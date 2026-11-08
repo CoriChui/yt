@@ -1,19 +1,16 @@
 #!/usr/bin/env node
 // Guard hook entry: node hooks/guard.mjs <pre-bash|pre-write|session-start>.
 // Reads the hook's JSON from stdin. Prints nothing outside video folders and
-// this repo, so other projects are not touched.
+// this repo, so other projects are not touched. Inside a video folder any
+// internal error denies the call: a guard that crashes must not let it through.
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { buildContext } from './lib/context.mjs'
-import { decidePreBash, decidePreWrite, sessionStartSummary, shellParts } from './lib/decide.mjs'
+import { buildContext, videoRoot } from './lib/context.mjs'
+import { decidePreBash, decidePreWrite, sessionStartSummary } from './lib/decide.mjs'
 
 const event = process.argv[2]
-let input = {}
-try { input = JSON.parse(readFileSync(0, 'utf8') || '{}') } catch { process.exit(0) }
-
-const ctx = buildContext({ cwd: input.cwd ?? process.cwd(), env: process.env })
-if (!ctx) process.exit(0)
+const MAX = 512 * 1024 * 1024
 
 function emit(result) {
   if (result.decision === 'allow') return
@@ -22,17 +19,44 @@ function emit(result) {
   }))
 }
 
-function stagedDiff(cwd) {
-  try { return execFileSync('git', ['diff', '--cached', '-U0'], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }) } catch { return '' }
+function git(args, cwd) {
+  return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: MAX })
 }
 
-if (event === 'pre-bash') {
-  const command = input.tool_input?.command ?? ''
-  const isCommit = shellParts(command).some(w => w[0] === 'git' && w.includes('commit'))
-  emit(decidePreBash(command, ctx, isCommit ? { diff: stagedDiff(ctx.cwd) } : undefined))
-} else if (event === 'pre-write') {
-  emit(decidePreWrite(input.tool_input?.file_path, ctx))
-} else if (event === 'session-start' && ctx.kind === 'video') {
-  const pad = join(ctx.root, 'scratchpad.md')
-  process.stdout.write(sessionStartSummary(ctx, existsSync(pad) ? readFileSync(pad, 'utf8') : ''))
+// What a commit will record, read the way the commit itself will read it.
+function commitDiff({ dir, all, paths }) {
+  const tail = paths.length ? ['--', ...paths] : []
+  if (!all && !paths.length) {
+    return { diff: git(['diff', '--cached', '-U0'], dir), names: git(['diff', '--cached', '--name-only'], dir).split('\n').filter(Boolean) }
+  }
+  try {
+    return { diff: git(['diff', 'HEAD', '-U0', ...tail], dir), names: git(['diff', 'HEAD', '--name-only', ...tail], dir).split('\n').filter(Boolean) }
+  } catch {
+    // No commit yet: the index plus the working tree.
+    const diff = git(['diff', '--cached', '-U0', ...tail], dir) + git(['diff', '-U0', ...tail], dir)
+    const names = (git(['diff', '--cached', '--name-only', ...tail], dir) + git(['diff', '--name-only', ...tail], dir)).split('\n').filter(Boolean)
+    return { diff, names }
+  }
+}
+
+let input = null
+try {
+  input = JSON.parse(readFileSync(0, 'utf8') || '{}')
+  const ctx = buildContext({ cwd: input.cwd ?? process.cwd(), env: process.env })
+  if (ctx) {
+    if (event === 'pre-bash') emit(decidePreBash(input.tool_input?.command ?? '', ctx, commitDiff))
+    else if (event === 'pre-write') emit(decidePreWrite(input.tool_input?.file_path, ctx))
+    else if (event === 'session-start' && ctx.kind === 'video') {
+      const pad = join(ctx.root, 'scratchpad.md')
+      process.stdout.write(sessionStartSummary(ctx, existsSync(pad) ? readFileSync(pad, 'utf8') : ''))
+    }
+  }
+} catch (e) {
+  let inVideo = false
+  try { inVideo = Boolean(videoRoot({ cwd: input?.cwd ?? process.cwd(), env: process.env })) } catch { inVideo = true }
+  if (inVideo) {
+    const reason = `the yt guard failed (${e.message}), so it blocks this call. Run yt doctor.`
+    if (event === 'session-start') process.stdout.write(`yt guard problem: ${e.message}`)
+    else emit({ decision: 'deny', reason })
+  }
 }

@@ -53,3 +53,63 @@ test('session start prints the slug in a video folder', () => {
   const r = run('session-start', { cwd: dir })
   assert.match(r.stdout, /my-slug/)
 })
+
+function videoWith(text) {
+  const dir = mkdtempSync(join(tmpdir(), 'yt-broken-'))
+  writeFileSync(join(dir, 'video.json'), text)
+  return dir
+}
+const decision = r => (r.stdout ? JSON.parse(r.stdout).hookSpecificOutput.permissionDecision : `none (exit ${r.status}, ${r.stderr.trim().split('\n')[0]})`)
+
+for (const [label, text] of [
+  ['bad JSON', '{ not json'],
+  ['slug is a number', JSON.stringify({ slug: 5, title: 'V', pitch: { id: 'abcdef12' } })],
+  ['paths.raw is a string', JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'abcdef12' }, paths: { raw: 'raw' } })],
+  ['paths.raw holds a number', JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'abcdef12' }, paths: { raw: [5] } })],
+  ['paths is null', JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'abcdef12' }, paths: null })],
+  ['guard is off', JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'abcdef12' }, guard: 'off' })],
+  ['a bad guard regex', JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'abcdef12' }, guard: { denyCommands: ['('] } })],
+  ['the file is null', 'null'],
+  ['the file is a list', '[]'],
+  ['slug is missing', JSON.stringify({ title: 'V', pitch: { id: 'abcdef12' } })],
+]) {
+  test(`with ${label} in video.json, rm in raw and a write into raw are still denied`, () => {
+    const dir = videoWith(text)
+    assert.equal(decision(run('pre-bash', { cwd: dir, tool_input: { command: 'rm raw/a.mp4' } })), 'deny')
+    assert.equal(decision(run('pre-write', { cwd: dir, tool_input: { file_path: join(dir, 'raw', 'a.mp4') } })), 'deny')
+  })
+}
+
+test('a broken video.json is named in the deny reason', () => {
+  const dir = videoWith(JSON.stringify({ slug: 5, title: 'V', pitch: { id: 'abcdef12' } }))
+  const r = run('pre-bash', { cwd: dir, tool_input: { command: 'rm raw/a.mp4' } })
+  assert.match(JSON.parse(r.stdout).hookSpecificOutput.permissionDecisionReason, /video\.json.*slug/)
+})
+
+test('malformed hook input inside a video folder is denied', () => {
+  const dir = videoWith(JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'abcdef12' } }))
+  const r = spawnSync(process.execPath, [guard, 'pre-bash'], { input: '{ nope', cwd: dir, encoding: 'utf8', env: { ...process.env, YT_PROJECT: '' } })
+  assert.equal(decision(r), 'deny')
+})
+
+for (const event of ['pre-write', 'session-start']) {
+  test(`${event} prints nothing outside video folders`, () => {
+    const dir = mkdtempSync(join(tmpdir(), 'yt-plain-'))
+    const r = run(event, { cwd: dir, tool_input: { file_path: join(dir, 'a.txt') } })
+    assert.equal(r.status, 0)
+    assert.equal(r.stdout, '')
+  })
+}
+
+test('a staged diff over 1 MB is still checked', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'yt-bigdiff-'))
+  const git = (...a) => spawnSync('git', a, { cwd: dir, encoding: 'utf8' })
+  git('init', '-q')
+  writeFileSync(join(dir, 'big.txt'), 'x'.repeat(100).concat('\n').repeat(14000))
+  writeFileSync(join(dir, 'note.md'), `made by ${['cl', 'au', 'de'].join('')}\n`)
+  git('add', '.')
+  const fakeRepo = mkdtempSync(join(tmpdir(), 'yt-video-'))
+  writeFileSync(join(fakeRepo, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'abcdef12' } }))
+  const r = run('pre-bash', { cwd: fakeRepo, tool_input: { command: `git -C ${dir} commit -m x` } })
+  assert.equal(decision(r), 'deny')
+})

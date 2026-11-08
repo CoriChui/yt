@@ -1,19 +1,30 @@
 // Works out where a hook runs: a video folder, this foundation repo, or neither.
-import { existsSync } from 'node:fs'
-import { join, resolve, sep } from 'node:path'
+import { existsSync, readdirSync } from 'node:fs'
+import { isAbsolute, join, resolve, sep } from 'node:path'
 import { FOUNDATION_ROOT } from '../../tools/core/lib/foundation.mjs'
 import { findProjectRoot, loadConfig } from '../../tools/core/lib/project.mjs'
 
+export function videoRoot({ cwd, env }) {
+  if (env.YT_PROJECT && existsSync(join(env.YT_PROJECT, 'video.json'))) return resolve(env.YT_PROJECT)
+  return findProjectRoot(resolve(cwd))
+}
+
+// OBS records the whole machine, so any video's recording state counts. Without
+// a known output folder, every folder under the output base is checked.
+function isRecording(config, root) {
+  const output = config.paths?.output
+  if (output) return existsSync(join(isAbsolute(output) ? output : resolve(root, output), 'state', 'recording.json'))
+  const base = config.paths?.outputBase
+  if (!base || !existsSync(base)) return false
+  return readdirSync(base).some(d => existsSync(join(base, d, 'state', 'recording.json')))
+}
+
 export function buildContext({ cwd, env }) {
   const dir = resolve(cwd)
-  let root = null
-  if (env.YT_PROJECT && existsSync(join(env.YT_PROJECT, 'video.json'))) root = resolve(env.YT_PROJECT)
-  else root = findProjectRoot(dir)
+  const root = videoRoot({ cwd, env })
   if (root) {
     const { config, errors } = loadConfig(root)
-    const output = config.paths?.output
-    const recording = Boolean(output && existsSync(join(output, 'state', 'recording.json')))
-    return { kind: 'video', root, cwd: dir, config, configErrors: errors, recording }
+    return { kind: 'video', root, cwd: dir, config, configErrors: errors, recording: isRecording(config, root) }
   }
   if (dir === FOUNDATION_ROOT || dir.startsWith(FOUNDATION_ROOT + sep)) {
     const { config } = loadConfig(null)

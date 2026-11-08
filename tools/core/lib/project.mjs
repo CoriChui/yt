@@ -57,6 +57,18 @@ function expandPaths(config, home) {
   return { ...config, paths, scout }
 }
 
+function badRegexes(config) {
+  const out = []
+  for (const key of ['denyCommands', 'askCommands', 'heavyCommands']) {
+    for (const [i, p] of (config.guard?.[key] ?? []).entries()) {
+      try { new RegExp(p) } catch (e) { out.push(`/guard/${key}/${i} is not a valid pattern: ${e.message}`) }
+    }
+  }
+  return out
+}
+
+// An invalid video.json is never merged: the defaults are used alone, so a wrong
+// type can't switch a guard off, and the errors say what to fix.
 export function loadConfig(root, { home = homedir() } = {}) {
   const defaults = readDefaults()
   if (root === null) return { config: expandPaths(defaults, home), errors: [] }
@@ -67,6 +79,10 @@ export function loadConfig(root, { home = homedir() } = {}) {
   } catch (e) {
     return { config: expandPaths(defaults, home), errors: [`${file}: ${e.message}`] }
   }
-  const errors = validate('video', local)
+  const errors = [
+    ...validate('video', local).map(m => m.replace(/^video\.json: /, `${file}: `)),
+    ...(local && typeof local === 'object' ? badRegexes(local).map(m => `${file}: ${m}`) : []),
+  ]
+  if (errors.length) return { config: expandPaths(defaults, home), errors }
   return { config: expandPaths(deepMerge(defaults, local), home), errors }
 }

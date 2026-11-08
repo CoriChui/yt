@@ -68,7 +68,22 @@ test('broken JSON reports file and position', () => {
 test('missing slug reports the pointer', () => {
   const root = tmp(); video(root, { title: 'x', pitch: { id: 'abcdef' } })
   const { errors } = loadConfig(root)
-  assert.ok(errors.includes("video.json: must have required property 'slug'"), errors.join('\n'))
+  assert.ok(errors.includes(`${join(root, 'video.json')}: must have required property 'slug'`), errors.join('\n'))
+})
+
+test('an invalid video.json is not merged: the defaults apply alone', () => {
+  const root = tmp(); video(root, { ...GOOD, slug: 5, paths: { raw: 'raw' }, guard: 'off' })
+  const { config, errors } = loadConfig(root)
+  assert.ok(errors.length > 0)
+  assert.deepEqual(config.paths.raw, ['raw', 'casts'])
+  assert.ok(config.guard.denyCommands.length > 0)
+})
+
+test('a guard pattern that is not a valid regex is an error', () => {
+  const root = tmp(); video(root, { ...GOOD, guard: { denyCommands: ['('] } })
+  const { config, errors } = loadConfig(root)
+  assert.match(errors.join('\n'), /\/guard\/denyCommands\/0 is not a valid pattern/)
+  assert.notDeepEqual(config.guard.denyCommands, ['('])
 })
 
 test('wrong type reports the JSON pointer', () => {
