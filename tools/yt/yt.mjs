@@ -19,5 +19,7 @@ if (found.error) {
   console.error(found.error)
   process.exit(2)
 }
-const r = spawnSync(process.execPath, [join(toolsDir, found.entry), ...rest], { stdio: 'inherit' })
+const r = found.exec
+  ? spawnSync(join(dirname(toolsDir), found.exec), rest, { stdio: 'inherit' })
+  : spawnSync(process.execPath, [join(toolsDir, found.entry), ...rest], { stdio: 'inherit' })
 process.exit(r.status ?? 1)
