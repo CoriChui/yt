@@ -3,9 +3,10 @@
 // video's config. One line per check; exit 1 if anything fails.
 import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 import { FOUNDATION_ROOT, rtPaths, runtimeName } from '../core/lib/foundation.mjs'
 import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
-import { checkAccessibility, checkBannedWord, checkBinaries, checkConfig, checkGenerated, checkNode, checkParentInstructions, checkPluginEnv, checkResolve } from './lib/checks.mjs'
+import { checkAccessibility, checkBannedWord, checkBinaries, checkConfig, checkGenerated, checkNode, checkParentInstructions, checkPluginEnv, checkResolve, checkShellYt } from './lib/checks.mjs'
 
 function which(bin) {
   try { return execFileSync('/usr/bin/which', [bin], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() || null } catch { return null }
@@ -36,6 +37,7 @@ const checks = [
   ...checkGenerated(FOUNDATION_ROOT, rt.manifestDirName, existsSync),
   checkResolve(resolveVersion(), config.resolve.maxTestedMajor),
   checkAccessibility(() => execFileSync('osascript', ['-e', 'tell application "System Events" to get UI elements enabled'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })),
+  checkShellYt(() => execFileSync('zsh', ['-ic', 'whence -v yt'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 10000 }), join(FOUNDATION_ROOT, 'bin', 'yt')),
   checkBannedWord(root ? [FOUNDATION_ROOT, root] : [FOUNDATION_ROOT], gitGrep),
 ]
 if (rootError) checks.push({ name: 'video folder', level: 'fail', detail: rootError, fix: 'unset YT_PROJECT or point it at a folder with video.json' })

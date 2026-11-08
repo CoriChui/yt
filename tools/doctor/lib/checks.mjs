@@ -51,6 +51,16 @@ export function checkAccessibility(run) {
   }
 }
 
+// run() returns what an interactive zsh says for `whence -v yt`. An alias wins
+// over PATH (the oh-my-zsh yarn plugin maps yt to yarn test).
+export function checkShellYt(run, ytPath) {
+  const fix = 'run ./install and say yes to the shell profile block (it removes the alias), then open a new terminal'
+  let said
+  try { said = String(run()).trim() } catch { return warn('yt in your shell', 'could not ask zsh what yt is', fix) }
+  if (said === `yt is ${ytPath}`) return ok('yt in your shell', ytPath)
+  return warn('yt in your shell', `${said}, not ${ytPath}`, fix)
+}
+
 export function findParentInstructionFiles(dir, name, exists) {
   const found = []
   let d = dirname(dir)

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { checkNode, checkBinaries, checkPluginEnv, checkGenerated, checkResolve, checkAccessibility, findParentInstructionFiles, checkParentInstructions, checkBannedWord, checkConfig } from '../lib/checks.mjs'
+import { checkNode, checkBinaries, checkPluginEnv, checkGenerated, checkResolve, checkAccessibility, checkShellYt, findParentInstructionFiles, checkParentInstructions, checkBannedWord, checkConfig } from '../lib/checks.mjs'
 
 test('checkNode fails below 22.12', () => {
   assert.equal(checkNode('22.11.0').level, 'fail')
@@ -67,4 +67,20 @@ test('checkConfig passes clean config and lists errors', () => {
   const c = checkConfig(["video.json: must have required property 'slug'"])
   assert.equal(c.level, 'fail')
   assert.match(c.detail, /slug/)
+})
+
+test('checkShellYt is ok when the shell finds the foundation yt', () => {
+  assert.equal(checkShellYt(() => 'yt is /f/bin/yt\n', '/f/bin/yt').level, 'ok')
+})
+
+test('checkShellYt warns on a yt alias and names the fix', () => {
+  const c = checkShellYt(() => 'yt is an alias for yarn test\n', '/f/bin/yt')
+  assert.equal(c.level, 'warn')
+  assert.match(c.detail, /alias for yarn test/)
+  assert.match(c.fix, /\.\/install/)
+})
+
+test('checkShellYt warns when another yt comes first or the shell fails', () => {
+  assert.equal(checkShellYt(() => 'yt is /usr/local/bin/yt\n', '/f/bin/yt').level, 'warn')
+  assert.equal(checkShellYt(() => { throw new Error('no zsh') }, '/f/bin/yt').level, 'warn')
 })
