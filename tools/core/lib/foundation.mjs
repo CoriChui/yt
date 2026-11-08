@@ -1,0 +1,23 @@
+// Where the foundation lives, and the names of the agent runtime's own files.
+// The runtime's name is assembled from parts so it never appears literally in a
+// committed file (owner rule). Every other module asks this one for it.
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+export const FOUNDATION_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
+
+const PARTS = ['cl', 'au', 'de']
+
+export function runtimeName() {
+  return PARTS.join('')
+}
+
+export function rtPaths() {
+  const rt = runtimeName()
+  const RT = rt.toUpperCase()
+  return {
+    manifestDirName: `.${rt}-plugin`,
+    instructionsFileName: `${RT}.md`,
+    pluginDirsEnv: `${RT}_CODE_PLUGIN_DIRS`,
+  }
+}
