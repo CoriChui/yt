@@ -27,7 +27,7 @@ Success for v1: a new topic goes from a picked pitch to a Resolve timeline with 
 - Windows or Linux support. The pipeline uses Apple Vision OCR, VideoToolbox and osascript.
 - Resolve Studio features or the paid scripting API.
 - Porting the game-only tools from nes-rebuild: capture, game, sidebyside, trace/tview, sprites, playtest, judge, publish, coordinator, chip audio and the episode's motion scenes. They stay there.
-- Merging the brainstorm scout into this repo. It stays its own repo and is called from here.
+- The scout was a non-goal here. It has since moved into this repo at `scout/`; see `workspace/features/scout-move/spec.md`.
 - A GUI.
 
 ## Anti-goals
