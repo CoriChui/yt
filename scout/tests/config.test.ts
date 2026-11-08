@@ -2,10 +2,18 @@ import { describe, it, expect } from 'vitest';
 import { readConfig, loadSources, loadChannels } from '../src/config.js';
 
 describe('readConfig', () => {
+  it('takes TZ_SCOUT when set', () => {
+    expect(readConfig({ TZ_SCOUT: 'Etc/GMT-5' }, [], 'Etc/GMT+3').tz).toBe('Etc/GMT-5');
+  });
+
+  it('defaults to the machine zone, else UTC, never a zone written in the code', () => {
+    expect(readConfig({}, [], 'Etc/GMT+3').tz).toBe('Etc/GMT+3');
+    expect(readConfig({}, [], '').tz).toBe('UTC');
+  });
+
   it('uses the spec defaults when env is empty', () => {
     const c = readConfig({});
     expect(c.ytDailyBudget).toBe(5000);
-    expect(c.tz).toBe('Asia/Tashkent');
     expect(c.digestMinRank).toBe(9);
     expect(c.dryRun).toBe(true);
   });

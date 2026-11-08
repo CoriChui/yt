@@ -53,7 +53,7 @@ function fillEverything() {
 
 beforeEach(() => {
   db = freshDb();
-  Object.assign(config, { tz: 'Asia/Tashkent', ytDailyBudget: 5000 });
+  Object.assign(config, { tz: 'Etc/GMT-5', ytDailyBudget: 5000 });
   vi.mocked(currentOutliers).mockReturnValue([]);
   vi.mocked(risingSignals).mockReturnValue([]);
 });
@@ -65,6 +65,12 @@ describe('buildPack', () => {
     expect(section(pack, 'Your videos')).toContain('none yet');
     expect(section(pack, 'Breakout videos')).toContain('none');
     expect(pack).toContain('YouTube 0/5,000 units');
+  });
+
+  it('the header shows the UTC offset, not the zone name', () => {
+    const first = buildPack(NOW).split('\n')[0];
+    expect(first).toMatch(/\(UTC\+5\)$/);
+    expect(first).not.toContain('GMT');
   });
 
   it('caps breakouts at 15 and rising signals at 20', () => {

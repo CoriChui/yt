@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { freshDb } from '../helpers.js';
 import { dueSlot, markSent, isSent } from '../../src/out/slots.js';
 
-const TZ = 'Asia/Tashkent'; // UTC+5
+const TZ = 'Etc/GMT-5'; // UTC+5, a zone that names no place
 const at = (local: string) => new Date(`${local}+05:00`);
 const none = () => false;
 

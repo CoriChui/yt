@@ -23,7 +23,7 @@ export function formatPitch(p: Pitch): string {
   if (p.short) lines.push(`<i>Short:</i> ${esc(p.short)}`);
   if (p.promote?.length) lines.push(`<i>Post to:</i> ${esc(p.promote.join(', '))}`);
   for (const e of p.evidence.slice(0, MAX_EVIDENCE)) {
-    const extra = e.ratio ? ` — ${e.ratio}x usual views` : e.multiple ? ` — ${e.multiple}x usual` : e.tier === 'top' ? ' — major lab' : '';
+    const extra = e.ratio ? ` · ${e.ratio}x usual views` : e.multiple ? ` · ${e.multiple}x usual` : e.tier === 'top' ? ' · major lab' : '';
     lines.push(`• <a href="${esc(e.url)}">${esc(clip(e.label, 120))}</a>${extra}`);
   }
   return lines.join('\n');
@@ -50,7 +50,7 @@ export function formatWeekly(
   if (channels.length) {
     blocks.push(
       ['<b>Channels worth adding</b>', ...channels.map((c) =>
-        `• <a href="https://www.youtube.com/channel/${esc(c.channelId)}">${esc(c.title || c.channelId)}</a> — ${c.bestRatio.toFixed(1)}x outlier`)].join('\n'),
+        `• <a href="https://www.youtube.com/channel/${esc(c.channelId)}">${esc(c.title || c.channelId)}</a> · ${c.bestRatio.toFixed(1)}x outlier`)].join('\n'),
     );
   }
   return splitMessage(blocks);

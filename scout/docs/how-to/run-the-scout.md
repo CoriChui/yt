@@ -20,7 +20,9 @@ keeps collecting and posts saved pitches to a Telegram forum topic.
    - Optional, for Telegram: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_GROUP_CHAT_ID` (a forum supergroup) and
      `TELEGRAM_THREAD_ID` (the topic the scout posts to). Open the topic in Telegram Web: the number after
      the group id in the URL is the thread id. Without a token every send is a dry run.
-   - Optional: `GITHUB_TOKEN` (unauthenticated GitHub search is enough), `TZ_SCOUT`, `DIGEST_MIN_RANK`.
+   - Optional: `GITHUB_TOKEN` (unauthenticated GitHub search is enough), `DIGEST_MIN_RANK`, and `TZ_SCOUT`
+     for the digest and weekly times (default: this machine's zone, else UTC; the pack header shows only the
+     UTC offset).
 3. Build the watchlist once: `just seed-channels` (about 800 YouTube units). It writes
    `config/channels.yaml` with ~60 channels found by the discovery queries. Delete the ones that are
    not in your space. It refuses to overwrite a non-empty list; `just seed-channels --force` replaces it.

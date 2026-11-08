@@ -54,7 +54,7 @@ function addGraded(p: Pitch) {
 beforeEach(() => {
   db = freshDb();
   vi.clearAllMocks();
-  Object.assign(config, { dryRun: false, tz: 'Asia/Tashkent', digestMinRank: 9 });
+  Object.assign(config, { dryRun: false, tz: 'Etc/GMT-5', digestMinRank: 9 });
 });
 
 describe('runPass', () => {

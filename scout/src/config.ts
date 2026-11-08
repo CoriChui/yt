@@ -23,7 +23,10 @@ const num = (v: string | undefined, d: number): number => {
   return v !== undefined && v !== '' && Number.isFinite(n) ? n : d;
 };
 
-export function readConfig(env: Env = process.env, argv: string[] = process.argv): Config {
+const machineZone = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone ?? '';
+
+/** The time zone defaults to the machine's own (else UTC), so the code never names a place; TZ_SCOUT overrides it. */
+export function readConfig(env: Env = process.env, argv: string[] = process.argv, systemZone = machineZone()): Config {
   const tgToken = env.TELEGRAM_BOT_TOKEN ?? '';
   return {
     ytKey: env.YOUTUBE_API_KEY ?? '',
@@ -35,7 +38,7 @@ export function readConfig(env: Env = process.env, argv: string[] = process.argv
     googleClientId: env.GOOGLE_OAUTH_CLIENT_ID ?? '',
     googleClientSecret: env.GOOGLE_OAUTH_CLIENT_SECRET ?? '',
     githubToken: env.GITHUB_TOKEN ?? '',
-    tz: env.TZ_SCOUT || 'Asia/Tashkent',
+    tz: env.TZ_SCOUT || systemZone || 'UTC',
     digestMinRank: num(env.DIGEST_MIN_RANK, 9),
     dryRun: !tgToken || argv.includes('--dry-run'),
   };

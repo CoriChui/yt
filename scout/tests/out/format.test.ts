@@ -72,4 +72,21 @@ describe('message kinds', () => {
   it('alert leads with breakout', () => {
     expect(formatAlert(pitch())[0]).toMatch(/Breakout/);
   });
+  it('no message text uses an em-dash', () => {
+    const p = pitch({
+      evidence: [
+        { kind: 'video', ref: 'v', url: 'https://youtu.be/v', label: 'Ch: vid', ratio: 6 },
+        { kind: 'signal', ref: 's', url: 'https://x.test', label: 'HN: s', multiple: 4 },
+        { kind: 'signal', ref: 't', url: 'https://y.test', label: 'Lab: t', tier: 'top' },
+      ],
+    });
+    const all = [
+      ...formatDigest([p], 'ok'),
+      ...formatAlert(p),
+      ...formatWeekly([{ pitch: p, direction: 'rising' }], [{ title: 'New Ch', channelId: 'UCn', bestRatio: 7.5 }]),
+    ].join('\n');
+    expect(all).toContain('6x usual views');
+    expect(all).toContain('7.5x outlier');
+    expect(all).not.toContain('\u2014');
+  });
 });

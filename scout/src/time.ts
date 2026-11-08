@@ -22,6 +22,17 @@ export function localDate(d: Date, tz: string): string {
   return `${p.year}-${p.month}-${p.day}`;
 }
 
+/** The zone's offset at that moment, e.g. UTC+5 or UTC+5:30, for display without naming a place. */
+export function utcOffset(d: Date, tz: string): string {
+  const name = new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'longOffset' })
+    .formatToParts(d)
+    .find((p) => p.type === 'timeZoneName')?.value ?? 'GMT';
+  const m = /^GMT([+-])(\d{2}):(\d{2})$/.exec(name);
+  if (!m) return 'UTC';
+  const [, sign, hh, mm] = m;
+  return `UTC${sign}${Number(hh)}${mm === '00' ? '' : `:${mm}`}`;
+}
+
 /** YouTube quota resets at midnight Pacific, so quota days are Pacific dates. */
 export function pacificDay(d: Date): string {
   return localDate(d, 'America/Los_Angeles');
