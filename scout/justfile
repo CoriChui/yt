@@ -1,0 +1,78 @@
+set dotenv-load
+
+# install dependencies
+install:
+    npm install
+
+# run the scheduler (keeps running)
+dev *args:
+    npx tsx src/index.ts {{args}}
+
+# one scheduler pass: collect, breakout alert, health
+once *args:
+    npx tsx src/index.ts --once {{args}}
+
+# send today's digest now
+digest *args:
+    npx tsx src/index.ts --digest-once {{args}}
+
+# send the weekly shortlist now
+weekly *args:
+    npx tsx src/index.ts --weekly-once {{args}}
+
+# build config/channels.yaml from discovery searches (~800 YouTube units)
+seed-channels *args:
+    npx tsx src/index.ts --seed-channels {{args}}
+
+# collect, then print the evidence pack (also saved to data/pack.md)
+scout:
+    npx tsx src/index.ts --scout
+
+# print the evidence pack from what is already collected
+pack:
+    npx tsx src/index.ts --pack
+
+# save pitches written in a session (JSON array, see docs/how-to/scout-in-a-session.md)
+[positional-arguments]
+add-pitches file:
+    npx tsx src/index.ts --add-pitches "$@"
+
+# record a reaction to a pitch: taken, skipped or liked
+[positional-arguments]
+verdict id word *reason:
+    npx tsx src/index.ts --verdict "$@"
+
+# import outlier-finder results (outliers.json) so pitches can cite them as o:<videoId>
+[positional-arguments]
+import-outliers +files:
+    npx tsx src/index.ts --import-outliers "$@"
+
+# run the outlier finder once per query and import the results (no quota, 1 to 3 minutes a query)
+[positional-arguments]
+find-outliers +queries:
+    npx tsx src/index.ts --find-outliers "$@"
+
+# link a pitch to the upload it became: planned packaging shows next to the shipped one
+[positional-arguments]
+shipped id video:
+    npx tsx src/index.ts --shipped "$@"
+
+# one-time Google sign-in for the channel's private analytics (see docs/how-to/connect-youtube-analytics.md)
+auth-youtube:
+    npx tsx src/index.ts --auth-youtube
+
+# YouTube search suggestions for a topic (no quota)
+[positional-arguments]
+suggest +topic:
+    npx tsx src/index.ts --suggest "$@"
+
+# most viewed videos on a topic in the last 30 days (about 101 quota units)
+[positional-arguments]
+made +topic:
+    npx tsx src/index.ts --made "$@"
+
+test:
+    npx vitest run
+
+types:
+    npx tsc --noEmit

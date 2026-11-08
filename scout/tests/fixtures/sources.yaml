@@ -1,0 +1,9 @@
+discoveryQueries:
+  - ai builds a game
+subreddits:
+  - gamedev
+feeds:
+  - name: Lab
+    url: https://example.com/rss
+    tier: top
+hnMinPoints: 100

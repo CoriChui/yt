@@ -1,0 +1,4 @@
+channels:
+  - id: UC1
+    label: One
+    tags: [ai]

@@ -5,3 +5,6 @@ node_modules/
 spike/
 hooks/hooks.json
 .*-plugin/
+scout/data/
+scout/.env
+scout/node_modules/

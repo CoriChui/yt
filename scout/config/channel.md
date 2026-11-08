@@ -1,0 +1,37 @@
+# Agent Devlog: channel profile
+
+The scout reads this file before writing pitches. Edit it whenever the channel changes.
+
+## What the channel is
+
+Agent Devlog (@AgentDevlog) is a new YouTube channel. The owner builds things with AI on camera and shows the
+real process. A video has to be entertaining, useful or trendy (ideally more than one) so it
+earns views and subscribers.
+
+- Format: real screen and terminal recordings (most of the video) plus simple diagrams.
+  The owner's own voiceover, read from a script written after recording.
+- AI use is always disclosed. The work should feel effortful and tasteful, not generated.
+- Builds are original creations. The channel may take inspiration from a trending game,
+  tool or meme, but never copies its code, levels, art, music, characters or name.
+- One video takes about a week from idea to upload, sometimes a few days.
+
+## Standing rules (a pitch that breaks one is useless)
+
+- No face on camera.
+- No talk of money, the owner's country or the owner's employer.
+- No copying of another game or product. A trending game can be the hook
+  ("AI rebuilds the mechanic behind X"), the build itself must be original.
+- It has to be something the owner builds and films, not commentary or news.
+
+## Angles
+
+Exactness ("frame for frame") is one angle, not the whole pitch. Name the angle that carries each pitch:
+exactness, can AI do it, AI against humans, struggle, challenge, personal journey, mystery, nostalgia,
+showing the result, or warning. Prefer pitches with a second angle. How each is measured, and the numbers
+once they're in: `docs/explanation/what-viewers-respond-to.md`.
+
+## Done and planned
+
+- Episode 1 (in production): AI agents reverse engineer an NES game's engine behavior and rebuild
+  it frame for frame in TypeScript, with an original game on top (new name, art, sound).
+- Episode 2 (planned): the same series, with a code coordinator automating the handoffs.

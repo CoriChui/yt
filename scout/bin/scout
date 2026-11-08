@@ -1,0 +1,14 @@
+#!/bin/sh
+# scout <recipe> [args...]: runs a scout recipe from any folder. `scout --summary` lists them.
+# just runs each recipe in the scout's own folder, so config/, data/ and .env resolve there.
+set -e
+self=$0
+while [ -L "$self" ]; do
+  link=$(readlink "$self")
+  case $link in
+    /*) self=$link ;;
+    *) self=$(dirname "$self")/$link ;;
+  esac
+done
+root=$(cd "$(dirname "$self")/.." && pwd)
+exec just --justfile "$root/justfile" --working-directory "$root" "$@"

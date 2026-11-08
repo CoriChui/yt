@@ -1,0 +1,196 @@
+import cron from 'node-cron';
+import { config } from './config.js';
+import { runCatchUp, runDigest, runPass, runWeekly } from './run.js';
+import { seedChannels } from './yt/discovery.js';
+import { unitsUsedToday } from './yt/api.js';
+import { readFileSync } from 'node:fs';
+import { runScout } from './session/scout.js';
+import { addPitches } from './session/add.js';
+import { addVerdict } from './session/verdicts.js';
+import { importOutliers } from './session/outliers.js';
+import { linkShipped } from './session/shipped.js';
+import { findOutliers } from './session/finder.js';
+import { basename, dirname, resolve } from 'node:path';
+import { execFile } from 'node:child_process';
+import { authorize, keychainStore } from './yt/oauth.js';
+import { ensureReachJob } from './yt/analytics.js';
+import { setState } from './db.js';
+import { suggestFor } from './hooks/suggest.js';
+import { searchRecent } from './yt/recent.js';
+
+const argv = process.argv.slice(2);
+const has = (flag: string) => argv.includes(flag);
+/** The arguments after a flag, up to the next flag. */
+const after = (flag: string): string[] => {
+  const rest = argv.slice(argv.indexOf(flag) + 1);
+  const end = rest.findIndex((a) => a.startsWith('--'));
+  return end === -1 ? rest : rest.slice(0, end);
+};
+
+/** A session command: prints one line and exits with code 1 on any error. */
+async function command(fn: () => Promise<void> | void): Promise<void> {
+  try {
+    await fn();
+  } catch (e) {
+    console.error(e instanceof Error ? e.message : String(e));
+    process.exitCode = 1;
+  }
+}
+
+async function session(): Promise<boolean> {
+  const now = new Date();
+  if (has('--scout') || has('--pack')) {
+    await command(async () => {
+      process.stdout.write(await runScout(now, has('--scout')));
+    });
+    return true;
+  }
+  if (has('--add-pitches')) {
+    await command(() => {
+      const [file] = after('--add-pitches');
+      if (!file) throw new Error('usage: --add-pitches <file.json>');
+      let input: unknown;
+      try {
+        input = JSON.parse(readFileSync(file, 'utf8'));
+      } catch (e) {
+        throw new Error(`cannot read ${file}: ${e instanceof Error ? e.message : String(e)}`);
+      }
+      for (const r of addPitches(input, now)) {
+        const tail = r.id ? ` ${r.id.slice(0, 8)} rank ${r.rank}` : ` (${r.reason})`;
+        console.log(`${r.status}: ${r.title}${tail}`);
+      }
+    });
+    return true;
+  }
+  if (has('--import-outliers')) {
+    await command(() => {
+      const files = after('--import-outliers');
+      if (!files.length) throw new Error('usage: --import-outliers <outliers.json>...');
+      for (const file of files) {
+        let input: unknown;
+        try {
+          input = JSON.parse(readFileSync(file, 'utf8'));
+        } catch (e) {
+          throw new Error(`cannot read ${file}: ${e instanceof Error ? e.message : String(e)}`);
+        }
+        const n = importOutliers(input, basename(dirname(resolve(file))), now);
+        console.log(`imported ${n} outliers from ${file}`);
+      }
+    });
+    return true;
+  }
+  if (has('--find-outliers')) {
+    await command(async () => {
+      const results = await findOutliers(after('--find-outliers'), now);
+      for (const r of results) {
+        if (r.error) console.log(`"${r.query}": failed (${r.error})`);
+        else if (!r.count) console.log(`"${r.query}": no outliers, so this search can't back packaging`);
+        else console.log(`"${r.query}": imported ${r.count} outliers from ${r.folder}`);
+      }
+      if (results.every((r) => r.error)) process.exitCode = 1;
+    });
+    return true;
+  }
+  if (has('--shipped')) {
+    await command(() => {
+      const [id, video] = after('--shipped');
+      if (!id || !video) throw new Error('usage: --shipped <pitch-id> <video id or link>');
+      const p = linkShipped(id, video);
+      console.log(`shipped: ${p.title} -> ${p.videoId}`);
+    });
+    return true;
+  }
+  if (has('--auth-youtube')) {
+    await command(async () => {
+      const token = await authorize(keychainStore(), (url) => {
+        console.log(`Opening Google sign-in. If no browser opens, visit:\n${url}`);
+        execFile('open', [url], () => {});
+      });
+      console.log('signed in; the refresh token is in the login Keychain (agent-devlog-scout)');
+      // A new sign-in may be another account or brand channel: look the job up again.
+      setState('reach_job_id', null);
+      console.log(`reach report job: ${await ensureReachJob(token)}`);
+    });
+    return true;
+  }
+  if (has('--verdict')) {
+    await command(() => {
+      const [id, word, ...reason] = after('--verdict');
+      if (!id || !word) throw new Error('usage: --verdict <pitch-id> <taken|skipped|liked> [reason]');
+      const p = addVerdict(id, word, reason.join(' '), now);
+      console.log(`${word}: ${p.title}`);
+    });
+    return true;
+  }
+  if (has('--suggest')) {
+    await command(async () => {
+      const topic = after('--suggest').join(' ');
+      if (!topic) throw new Error('usage: --suggest <topic>');
+      const list = await suggestFor(topic, now);
+      console.log(list.length
+        ? `${list.map((s) => `- q:${s}`).join('\n')}\nsaved: cite any of these as evidence`
+        : 'no suggestions (or the endpoint did not answer)');
+    });
+    return true;
+  }
+  if (has('--made')) {
+    await command(async () => {
+      const topic = after('--made').join(' ');
+      if (!topic) throw new Error('usage: --made <topic>');
+      const hits = await searchRecent(topic, now);
+      console.log(hits.length
+        ? hits.map((h) => `- ${h.views.toLocaleString('en-US')} views · ${h.channel}: ${h.title} · ${h.url}`).join('\n')
+        : 'nothing in the last 30 days');
+      console.log(`YouTube units today ${unitsUsedToday()}`);
+    });
+    return true;
+  }
+  return false;
+}
+
+let busy = false;
+/** One job at a time: a slow pass must not overlap the next tick. */
+async function exclusive(name: string, fn: () => Promise<unknown>): Promise<void> {
+  if (busy) {
+    console.log(`[scheduler] ${name} skipped, previous job still running`);
+    return;
+  }
+  busy = true;
+  const t0 = Date.now();
+  try {
+    await fn();
+  } catch (e) {
+    console.error(`[scheduler] ${name} failed: ${e instanceof Error ? e.message : String(e)}`);
+  } finally {
+    busy = false;
+    console.log(`[scheduler] ${name} done in ${((Date.now() - t0) / 1000).toFixed(1)}s, YouTube units today ${unitsUsedToday()}`);
+  }
+}
+
+async function main(): Promise<void> {
+  if (await session()) return;
+  console.log(`video-idea-scout · tz ${config.tz} · telegram ${config.dryRun ? 'dry run' : 'live'}`);
+  if (!config.ytKey) console.warn('YOUTUBE_API_KEY not set: YouTube collectors will fail');
+
+  if (has('--seed-channels')) {
+    const n = await seedChannels('config/channels.yaml', { force: has('--force') });
+    console.log(`wrote ${n} channels to config/channels.yaml (YouTube units today ${unitsUsedToday()})`);
+    return;
+  }
+  if (has('--once')) return exclusive('pass', () => runPass());
+  if (has('--digest-once')) return exclusive('digest', () => runDigest());
+  if (has('--weekly-once')) return exclusive('weekly', () => runWeekly());
+
+  const opts = { timezone: config.tz };
+  cron.schedule('0 */3 * * *', () => void exclusive('pass', () => runPass()), opts);
+  cron.schedule('0 8 * * *', () => void exclusive('catch-up', () => runCatchUp()), opts);
+  cron.schedule('0 10 * * 0', () => void exclusive('catch-up', () => runCatchUp()), opts);
+  cron.schedule('*/15 * * * *', () => void exclusive('catch-up', () => runCatchUp()), opts);
+  console.log('scheduler running: pass every 3h, digest 08:00, weekly Sunday 10:00, catch-up every 15 min');
+  await exclusive('catch-up', () => runCatchUp());
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

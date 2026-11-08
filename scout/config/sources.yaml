@@ -1,0 +1,36 @@
+# Sources for the scout. Edit freely; the next pass picks changes up.
+
+# YouTube discovery searches (search.list, 100 units each, twice a day)
+discoveryQueries:
+  - AI builds a game
+  - I let AI agents build
+  - ai agents survive island
+  - AI coding agent experiment
+  - AI vs human challenge
+  - ai agent goes rogue
+  - ai reverse engineering
+  - retro game dev from scratch
+
+# Subreddits read through hot RSS (no votes; position in hot is the score)
+subreddits:
+  - artificial
+  - LocalLLaMA
+  - singularity
+  - ChatGPTCoding
+  - vibecoding
+  - gamedev
+  - indiegaming
+  - programming
+
+# Release feeds. tier top = major AI lab, can trigger a breakout alert on its own.
+# Checked 2026-11-04: each returned items. Some lab sites have no RSS; their news reaches us via HN and Simon Willison.
+feeds:
+  - { name: OpenAI, url: "https://openai.com/news/rss.xml", tier: top }
+  - { name: Google AI, url: "https://blog.google/technology/ai/rss/", tier: top }
+  - { name: Google DeepMind, url: "https://deepmind.google/blog/rss.xml", tier: top }
+  - { name: Mistral, url: "https://mistral.ai/rss.xml", tier: normal }
+  - { name: Hugging Face, url: "https://huggingface.co/blog/feed.xml", tier: normal }
+  - { name: Simon Willison, url: "https://simonwillison.net/atom/everything/", tier: normal }
+  - { name: GitHub Changelog, url: "https://github.blog/changelog/feed/", tier: normal }
+
+hnMinPoints: 100
