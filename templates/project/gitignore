@@ -1,0 +1,5 @@
+moments/
+raw/
+casts/
+.local/
+.DS_Store

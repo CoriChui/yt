@@ -1,0 +1,88 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { slugify, planScaffold, conflicts } from '../lib/scaffold.mjs'
+import { validate } from '../../core/lib/validate.mjs'
+
+const here = dirname(fileURLToPath(import.meta.url))
+const fixture = join(here, 'fixtures', 'pitch.json')
+const initCli = join(here, '..', 'init.mjs')
+const pitch = { id: '5a3c9e21-7b4d', title: 'Agent builds a timer', build: 'A timer.', whyNow: 'Sample.', packaging: { title: 'One Page, One Timer', query: 'ai agent cli' } }
+const base = { dir: '/v/timer', slug: 'timer', pitch, foundationRoot: '/f', instructionsFileName: 'RT.md', outputBase: '/m/yt' }
+
+test('slugify makes a lowercase dash slug', () => {
+  assert.equal(slugify('Agent Builds a CLI, Fast!'), 'agent-builds-a-cli-fast')
+})
+
+test('slugify keeps slugs to 48 characters at a word break', () => {
+  const s = slugify('An agent builds a tiny command-line timer from a one-page spec')
+  assert.equal(s, 'an-agent-builds-a-tiny-command-line-timer-from-a')
+  assert.ok(s.length <= 48)
+})
+
+test('plan writes video.json that validates', () => {
+  const vj = planScaffold(base).files.find(f => f.path === '/v/timer/video.json')
+  const obj = JSON.parse(vj.content)
+  assert.deepEqual(validate('video', obj), [])
+  assert.equal(obj.pitch.id, pitch.id)
+  assert.equal(obj.title, pitch.title)
+  assert.match(obj.disclosure.spoken, /The calls and the voice are mine/)
+})
+
+test('instructions file imports foundation AGENTS.md then the local one', () => {
+  const f = planScaffold(base).files.find(f => f.path === '/v/timer/RT.md')
+  assert.equal(f.content, '@/f/AGENTS.md\n@AGENTS.md\n')
+})
+
+test('plan creates the stage folders and the output state folder', () => {
+  const { dirs } = planScaffold(base)
+  for (const d of ['hook', 'moments', 'packaging', 'measure']) assert.ok(dirs.includes(`/v/timer/${d}`), d)
+  assert.ok(dirs.includes('/m/yt/timer/state'))
+})
+
+test('AGENTS.md carries the pitch', () => {
+  const a = planScaffold(base).files.find(f => f.path === '/v/timer/AGENTS.md').content
+  assert.match(a, /5a3c9e21-7b4d/)
+  assert.match(a, /One Page, One Timer/)
+})
+
+test('conflicts lists every existing file', () => {
+  const plan = planScaffold(base)
+  const taken = new Set(['/v/timer/video.json', '/v/timer/cut.json'])
+  assert.deepEqual(conflicts(plan, p => taken.has(p)).sort(), ['/v/timer/cut.json', '/v/timer/video.json'])
+})
+
+function runInit(dir, extra = []) {
+  const out = mkdtempSync(join(tmpdir(), 'yt-out-'))
+  const r = spawnSync(process.execPath, [initCli, '--pitch', '5a3c9e21', '--fixture', fixture, '--no-git', '--dir', dir, '--output-base', out, ...extra], { encoding: 'utf8' })
+  return { ...r, out }
+}
+
+test('init with --fixture works with no scout database', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'yt-init-'))
+  const r = runInit(dir)
+  assert.equal(r.status, 0, r.stderr)
+  const vj = JSON.parse(readFileSync(join(dir, 'video.json'), 'utf8'))
+  assert.equal(vj.slug, 'an-agent-builds-a-tiny-command-line-timer-from-a')
+  for (const f of ['AGENTS.md', 'scratchpad.md', 'brief.md', 'cut.json', 'motion.json', '.gitignore']) assert.ok(existsSync(join(dir, f)), f)
+})
+
+test('init creates the output folder with state/', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'yt-init-'))
+  const r = runInit(dir, ['--slug', 'timer'])
+  assert.equal(r.status, 0, r.stderr)
+  assert.ok(existsSync(join(r.out, 'timer', 'state')))
+})
+
+test('init exits 1 and writes nothing when video.json exists', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'yt-init-'))
+  writeFileSync(join(dir, 'video.json'), '{}')
+  const r = runInit(dir)
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /video\.json/)
+  assert.equal(existsSync(join(dir, 'AGENTS.md')), false)
+})
