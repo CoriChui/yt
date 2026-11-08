@@ -59,6 +59,12 @@ The App Store build reads and writes under `~/Movies`, and a script it runs may 
 
 Decision: the menu import stays the default, and the manual import is the fallback. The ported script keeps the save, switch and reopen steps, and it takes its paths from config.
 
+### 6. Hook ask in bypass mode
+
+Tested 2026-11-09 after the branch review. In a headless session in bypass mode, a hook answering `ask` on `git push` stopped the push. There was nobody to ask, so the call was blocked and the session saw the reason. Whether an interactive session in bypass mode shows the prompt or blocks it has not been checked. Either way the push doesn't go through without the owner.
+
+Decision: keep `ask` for pushes. When the owner first pushes from a video folder in an interactive bypass session, note what happens here.
+
 ## Consequences
 
 The plan stands as written. Hook wiring is generated with absolute paths, the manifest is generated, the prefix stays the same, and the Resolve menu import is the default.
