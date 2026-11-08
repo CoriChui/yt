@@ -1,7 +1,7 @@
 # 0002. Runtime spike results
 
-Status: accepted (Resolve check pending)
-Date: 2026-11-08
+Status: accepted
+Date: 2026-11-08 (Resolve check 2026-11-09)
 
 ## Context
 
@@ -41,8 +41,24 @@ Decision: `yt init` writes that two-line file.
 
 ### 5. Resolve 20.2.2 menu import
 
-Pending. Resolve was open with the owner's work when the spike ran, so the test waits for the owner's go-ahead. Until it passes, the manual import is the fallback.
+Passed on the App Store build. The spike wrote two 3-second test clips (ffmpeg `testsrc2` and `sine`, 25 fps, under `~/Movies/yt/spike/`), a hand-written FCPXML 1.9 with both clips on the spine, and a small Lua file naming the FCPXML, the timeline name, the report path and two markers. A copy of the import script, called `yt_import.lua`, went into the build's sandboxed script folder (`~/Library/Containers/com.blackmagic-design.DaVinciResolveLite/Data/Library/Application Support/Fusion/Scripts/Utility`). An `osascript` click through System Events on Workspace > Scripts > yt_import ran it. The plain Scripts path worked, so the Utility submenu path was not needed. The report:
+
+```
+first_project=<the owner's open project>
+first_saved=true
+project=yt-spike
+frames=150
+items=2
+offline=0
+markers=2 of 2
+spike_saved=true
+first_reopened=yes
+```
+
+The App Store build reads and writes under `~/Movies`, and a script it runs may switch projects. The script saves the open project first, works in a project of its own, and reopens the first project at the end.
+
+Decision: the menu import stays the default, and the manual import is the fallback. The ported script keeps the save, switch and reopen steps, and it takes its paths from config.
 
 ## Consequences
 
-The plan stands as written. Hook wiring is generated with absolute paths; the manifest is generated; no change to the prefix.
+The plan stands as written. Hook wiring is generated with absolute paths, the manifest is generated, the prefix stays the same, and the Resolve menu import is the default.
