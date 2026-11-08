@@ -7,7 +7,7 @@ Once per machine:
 
 Per video:
 
-1. Pick the idea in the brainstorm scout: `/scout`, then `just verdict <id> taken "why"`.
+1. Pick the idea with the scout: `/yt:scout`, then `/yt:verdict <id> taken "why"`.
 2. Make an empty folder for the video, for example `~/Desktop/web/youtube/<slug>`, and open a session in it.
 3. Type `/yt:start` and give the pitch id. It shows the pitch, proposes a slug, writes the folder and runs `yt doctor`.
 

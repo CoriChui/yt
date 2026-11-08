@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { findProjectRoot, resolveProjectRoot, loadConfig, expandHome } from '../lib/project.mjs'
 import { validate } from '../lib/validate.mjs'
+import { FOUNDATION_ROOT } from '../lib/foundation.mjs'
 
 function tmp() { return mkdtempSync(join(tmpdir(), 'yt-project-')) }
 function video(dir, obj) { writeFileSync(join(dir, 'video.json'), typeof obj === 'string' ? obj : JSON.stringify(obj)) }
@@ -36,7 +37,19 @@ test('loadConfig merges objects and replaces arrays', () => {
   const { config, errors } = loadConfig(root)
   assert.deepEqual(errors, [])
   assert.deepEqual(config.paths.raw, ['x'])
-  assert.match(config.scout.root, /brainstorm$/)
+})
+
+test('loadConfig puts the default scout in the foundation folder', () => {
+  const root = tmp(); video(root, GOOD)
+  const { config } = loadConfig(root)
+  assert.equal(config.scout.root, join(FOUNDATION_ROOT, 'scout'))
+  assert.equal(config.scout.db, 'data/scout.db')
+})
+
+test('loadConfig keeps an absolute or home scout root', () => {
+  const root = tmp(); video(root, { ...GOOD, scout: { root: '~/elsewhere' } })
+  const { config } = loadConfig(root, { home: '/Users/someone' })
+  assert.equal(config.scout.root, '/Users/someone/elsewhere')
 })
 
 test('loadConfig fills paths.output from slug', () => {

@@ -1,6 +1,6 @@
 {
   "paths": { "outputBase": "~/Movies/yt", "raw": ["raw", "casts"] },
-  "scout": { "root": "~/Desktop/web/youtube/brainstorm", "db": "data/scout.db", "fixture": null },
+  "scout": { "root": "scout", "db": "data/scout.db", "fixture": null },
   "guard": {
     "denyCommands": ["googleapis\\.com/upload/youtube", "\\byoutube\\b.*\\bupload\\b", "\\bbutler\\s+push\\b"],
     "askCommands": ["^\\s*git\\s+push\\b"],

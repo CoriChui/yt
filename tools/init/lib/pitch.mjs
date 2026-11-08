@@ -1,5 +1,7 @@
-// Reads one pitch from the brainstorm scout, read only. A fixture file (an array
-// of rows in the scout's column names) can stand in for the database.
+// Reads one pitch from the scout database, without writing to it. A fixture file
+// (an array of rows in the scout's column names) can stand in for the database.
+// The database is in WAL mode, and its side files are gone after the scout closes
+// cleanly; a -readonly open then fails, so it opens normally with query_only on.
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 
@@ -30,10 +32,10 @@ function toPitch(row) {
 }
 
 function rowsFromDb(prefix, dbPath, exec, exists) {
-  if (!exists(dbPath)) throw new Error(`no scout database at ${dbPath}. Run "just pack" in the scout repo first, or pass a fixture.`)
+  if (!exists(dbPath)) throw new Error(`no scout database at ${dbPath}. Run "yt scout pack" first, or pass a fixture.`)
   const quoted = `'${prefix.replaceAll("'", "''")}'`
   const sql = `select * from pitches where substr(id, 1, ${prefix.length}) = ${quoted}`
-  const out = exec('sqlite3', ['-readonly', '-json', dbPath, sql], { encoding: 'utf8' })
+  const out = exec('sqlite3', ['-cmd', 'PRAGMA query_only=ON', '-json', dbPath, sql], { encoding: 'utf8' })
   return out.trim() ? JSON.parse(out) : []
 }
 

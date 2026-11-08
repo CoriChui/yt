@@ -50,7 +50,10 @@ function expandPaths(config, home) {
   if (paths.outputBase) paths.outputBase = expandHome(paths.outputBase, home)
   if (paths.output) paths.output = expandHome(paths.output, home)
   else if (paths.outputBase && config.slug) paths.output = join(paths.outputBase, config.slug)
-  const scout = config.scout ? { ...config.scout, root: expandHome(config.scout.root, home) } : config.scout
+  // A relative scout root is inside the foundation (the default is its scout/ folder).
+  const scout = config.scout
+    ? { ...config.scout, root: resolve(FOUNDATION_ROOT, expandHome(config.scout.root, home)) }
+    : config.scout
   return { ...config, paths, scout }
 }
 

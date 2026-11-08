@@ -1,6 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { join, dirname } from 'node:path'
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { findPitch } from '../lib/pitch.mjs'
 
@@ -23,8 +26,8 @@ test('short prefix is rejected', () => {
   assert.throws(() => findPitch('abc', { dbPath: '/nope', fixturePath }), /at least 6/)
 })
 
-test('missing database names the path and suggests just pack', () => {
-  assert.throws(() => findPitch('5a3c9e21', { dbPath: '/no/such/scout.db' }), /\/no\/such\/scout\.db.*just pack/s)
+test('missing database names the path and suggests yt scout pack', () => {
+  assert.throws(() => findPitch('5a3c9e21', { dbPath: '/no/such/scout.db' }), /\/no\/such\/scout\.db.*yt scout pack/s)
 })
 
 test('unknown id says so', () => {
@@ -44,6 +47,23 @@ test('a quote in the prefix cannot break the query', () => {
   const exec = (cmd, args) => { seen = { cmd, args }; return '[]' }
   assert.throws(() => findPitch("abc'def", { dbPath: '/tmp', exec, exists: () => true }), /no pitch/)
   assert.equal(seen.cmd, 'sqlite3')
-  assert.ok(seen.args.includes('-readonly'))
+  assert.ok(seen.args.includes('PRAGMA query_only=ON'))
   assert.match(seen.args.at(-1), /'abc''def'/)
+})
+
+test('reads a WAL database whose side files were removed on a clean close', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'yt-pitch-'))
+  const db = join(dir, 'scout.db')
+  try {
+    execFileSync('sqlite3', [db, `pragma journal_mode=wal;
+      create table pitches(id text, title text, build text, why_now text, axes text, evidence text,
+        scores text, packaging text, promote text, short text, risk text, effort_days int);
+      insert into pitches values('abcdef12', 'A title', 'A build', 'Now', '["useful"]', '[]',
+        '{}', '{"title":"T"}', '[]', 'A short', null, 2);`])
+    rmSync(`${db}-wal`, { force: true })
+    rmSync(`${db}-shm`, { force: true })
+    assert.equal(findPitch('abcdef', { dbPath: db }).title, 'A title')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })

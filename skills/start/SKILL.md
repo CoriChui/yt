@@ -1,6 +1,6 @@
 ---
 name: start
-description: Scaffold a new video folder from a brainstorm scout pitch. Run it in an empty folder the owner made for one video.
+description: Scaffold a new video folder from a scout pitch. Run it in an empty folder the owner made for one video.
 disable-model-invocation: true
 ---
 
