@@ -1,6 +1,7 @@
 // The checks behind yt doctor. Each returns { name, level, detail, fix? } where
 // level is 'ok', 'warn' or 'fail'. All inputs are injected so tests stay offline.
 import { dirname, join } from 'node:path'
+import { findBannedWord } from '../../core/lib/text-rules.mjs'
 
 const ok = (name, detail) => ({ name, level: 'ok', detail })
 const warn = (name, detail, fix) => ({ name, level: 'warn', detail, fix })
@@ -87,4 +88,22 @@ export function checkBannedWord(repoDirs, gitGrep) {
 export function checkConfig(errors) {
   if (!errors.length) return ok('video.json', 'valid')
   return fail('video.json', errors.join('; '), 'fix video.json; tools use the defaults until then')
+}
+
+// Tracked file names (from git ls-files) that contain the runtime word, shaped
+// like git grep lines so checkBannedWord can report them.
+export function trackedNameHits(lsFiles) {
+  return lsFiles.split('\n').filter(n => n && findBannedWord(n).length).map(n => `${n}:0:(file name)`)
+}
+
+// run() feeds the hook command wired in hooks.json a delete in a probe video
+// folder's raw/ and returns its output. Anything but a deny means the guards are off.
+export function checkHookProbe(run) {
+  const fix = 'run ./install again (it rewrites the hook wiring with the current node), then open a new session'
+  let out
+  try { out = String(run()) } catch (e) { return fail('guards work', `the wired hook command failed: ${e.message}`, fix) }
+  try {
+    if (JSON.parse(out).hookSpecificOutput?.permissionDecision === 'deny') return ok('guards work', 'the wired hook denied a delete in raw/')
+  } catch { /* not JSON */ }
+  return fail('guards work', `the wired hook did not deny a delete in raw/ (it printed ${out.trim() ? JSON.stringify(out.trim().slice(0, 80)) : 'nothing'})`, fix)
 }

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { checkNode, checkBinaries, checkPluginEnv, checkGenerated, checkResolve, checkAccessibility, checkShellYt, findParentInstructionFiles, checkParentInstructions, checkBannedWord, checkConfig } from '../lib/checks.mjs'
+import { checkNode, checkBinaries, checkPluginEnv, checkGenerated, checkResolve, checkAccessibility, checkShellYt, findParentInstructionFiles, checkParentInstructions, checkBannedWord, checkConfig, trackedNameHits, checkHookProbe } from '../lib/checks.mjs'
 
 test('checkNode fails below 22.12', () => {
   assert.equal(checkNode('22.11.0').level, 'fail')
@@ -83,4 +83,20 @@ test('checkShellYt warns on a yt alias and names the fix', () => {
 test('checkShellYt warns when another yt comes first or the shell fails', () => {
   assert.equal(checkShellYt(() => 'yt is /usr/local/bin/yt\n', '/f/bin/yt').level, 'warn')
   assert.equal(checkShellYt(() => { throw new Error('no zsh') }, '/f/bin/yt').level, 'warn')
+})
+
+test('trackedNameHits finds tracked file names with the runtime word, any case', () => {
+  const word = ['cl', 'au', 'de'].join('')
+  assert.deepEqual(trackedNameHits(`a.md\ndocs/${word.toUpperCase()}.md\nb.txt\n`), [`docs/${word.toUpperCase()}.md:0:(file name)`])
+  assert.deepEqual(trackedNameHits('a.md\n'), [])
+})
+
+test('checkHookProbe is ok only when the wired hook denies the probe', () => {
+  const denyOut = JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: 'raw' } })
+  assert.equal(checkHookProbe(() => denyOut).level, 'ok')
+  const silent = checkHookProbe(() => '')
+  assert.equal(silent.level, 'fail')
+  assert.match(silent.fix, /\.\/install/)
+  assert.equal(checkHookProbe(() => { throw new Error('exit 127: node not found') }).level, 'fail')
+  assert.match(checkHookProbe(() => { throw new Error('exit 127: node not found') }).detail, /127/)
 })

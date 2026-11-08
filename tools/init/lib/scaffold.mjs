@@ -53,3 +53,11 @@ export function planScaffold({ dir, slug, pitch, foundationRoot, instructionsFil
 export function conflicts(plan, exists) {
   return plan.files.map(f => f.path).filter(p => exists(p))
 }
+
+// .git/info/exclude with the instructions file listed. That file names the agent
+// runtime, so it must never be committed; exclude is untracked, unlike .gitignore.
+export function excludeWith(text, name) {
+  const lines = text.split('\n')
+  if (lines.includes(name)) return text
+  return `${text}${text && !text.endsWith('\n') ? '\n' : ''}${name}\n`
+}

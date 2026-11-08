@@ -2,11 +2,12 @@
 // yt doctor: checks the machine, the foundation and (inside a video folder) the
 // video's config. One line per check; exit 1 if anything fails.
 import { execFileSync } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { FOUNDATION_ROOT, rtPaths, runtimeName } from '../core/lib/foundation.mjs'
 import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
-import { checkAccessibility, checkBannedWord, checkBinaries, checkConfig, checkGenerated, checkNode, checkParentInstructions, checkPluginEnv, checkResolve, checkShellYt } from './lib/checks.mjs'
+import { checkAccessibility, checkBannedWord, checkBinaries, checkConfig, checkGenerated, checkNode, checkParentInstructions, checkPluginEnv, checkResolve, checkHookProbe, checkShellYt, trackedNameHits } from './lib/checks.mjs'
 
 function which(bin) {
   try { return execFileSync('/usr/bin/which', [bin], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() || null } catch { return null }
@@ -20,8 +21,25 @@ function resolveVersion() {
 
 function gitGrep(dir) {
   try {
-    return execFileSync('git', ['grep', '-i', '-n', '-I', '--untracked', runtimeName()], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+    let out = ''
+    try { out = execFileSync('git', ['grep', '-i', '-n', '-I', '--untracked', runtimeName()], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }) } catch { /* no match */ }
+    const names = execFileSync('git', ['ls-files'], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024 })
+    return out + trackedNameHits(names).map(l => `${l}\n`).join('')
   } catch { return '' }
+}
+
+// Runs the pre-bash command from hooks.json the way the runtime would.
+function probeHook() {
+  const wiring = JSON.parse(readFileSync(join(FOUNDATION_ROOT, 'hooks', 'hooks.json'), 'utf8'))
+  const command = wiring.hooks.PreToolUse.find(h => h.matcher === 'Bash').hooks[0].command
+  const dir = mkdtempSync(join(tmpdir(), 'yt-probe-'))
+  try {
+    writeFileSync(join(dir, 'video.json'), JSON.stringify({ slug: 'probe', title: 'Probe', pitch: { id: 'probe0' }, paths: { output: join(dir, 'out') } }))
+    const input = JSON.stringify({ cwd: dir, tool_input: { command: 'rm raw/probe.mp4' } })
+    return execFileSync('/bin/sh', ['-c', command], { cwd: dir, input, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'], timeout: 10000 })
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 }
 
 const rt = rtPaths()
@@ -35,6 +53,7 @@ const checks = [
   ...checkBinaries(config.doctor.binaries, which),
   checkPluginEnv(process.env, rt.pluginDirsEnv, FOUNDATION_ROOT),
   ...checkGenerated(FOUNDATION_ROOT, rt.manifestDirName, existsSync),
+  checkHookProbe(probeHook),
   checkResolve(resolveVersion(), config.resolve.maxTestedMajor),
   checkAccessibility(() => execFileSync('osascript', ['-e', 'tell application "System Events" to get UI elements enabled'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })),
   checkShellYt(() => execFileSync('zsh', ['-ic', 'whence -v yt'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 10000 }), join(FOUNDATION_ROOT, 'bin', 'yt')),

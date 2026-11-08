@@ -2,13 +2,13 @@
 // yt init --pitch <id-or-prefix> [--slug s] [--dir d] [--no-git] [--fixture pitch.json]
 // Scaffolds a video folder from a scout pitch. Never overwrites a file.
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { FOUNDATION_ROOT, rtPaths } from '../core/lib/foundation.mjs'
 import { expandHome, loadConfig } from '../core/lib/project.mjs'
 import { findPitch } from './lib/pitch.mjs'
-import { conflicts, planScaffold, slugify } from './lib/scaffold.mjs'
+import { conflicts, excludeWith, planScaffold, slugify } from './lib/scaffold.mjs'
 
 const { values } = parseArgs({
   options: {
@@ -49,6 +49,11 @@ for (const d of plan.dirs) mkdirSync(d, { recursive: true })
 for (const f of plan.files) writeFileSync(f.path, f.content, { flag: 'wx' })
 
 if (!values['no-git'] && !existsSync(join(dir, '.git'))) execFileSync('git', ['init', '-q'], { cwd: dir })
+if (existsSync(join(dir, '.git'))) {
+  const exclude = join(dir, '.git', 'info', 'exclude')
+  mkdirSync(dirname(exclude), { recursive: true })
+  writeFileSync(exclude, excludeWith(existsSync(exclude) ? readFileSync(exclude, 'utf8') : '', rtPaths().instructionsFileName))
+}
 
 console.log(`video folder ready: ${dir}`)
 console.log(`slug: ${slug}`)

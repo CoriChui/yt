@@ -5,7 +5,8 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { slugify, planScaffold, conflicts } from '../lib/scaffold.mjs'
+import { slugify, planScaffold, conflicts, excludeWith } from '../lib/scaffold.mjs'
+import { rtPaths } from '../../core/lib/foundation.mjs'
 import { validate } from '../../core/lib/validate.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -85,4 +86,23 @@ test('init exits 1 and writes nothing when video.json exists', () => {
   assert.equal(r.status, 1)
   assert.match(r.stderr, /video\.json/)
   assert.equal(existsSync(join(dir, 'AGENTS.md')), false)
+})
+
+test('excludeWith adds the instructions file to .git/info/exclude once', () => {
+  const name = rtPaths().instructionsFileName
+  assert.equal(excludeWith('', name), `${name}\n`)
+  assert.equal(excludeWith('# git ls-files --others --exclude-from=.git/info/exclude\n', name), `# git ls-files --others --exclude-from=.git/info/exclude\n${name}\n`)
+  assert.equal(excludeWith(`x\n${name}\n`, name), `x\n${name}\n`)
+  assert.equal(excludeWith('x', name), `x\n${name}\n`)
+})
+
+test('init with git lists the instructions file in .git/info/exclude', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'yt-init-'))
+  const out = mkdtempSync(join(tmpdir(), 'yt-out-'))
+  const r = spawnSync(process.execPath, [initCli, '--pitch', '5a3c9e21', '--fixture', fixture, '--dir', dir, '--output-base', out], { encoding: 'utf8' })
+  assert.equal(r.status, 0, r.stderr)
+  const name = rtPaths().instructionsFileName
+  assert.ok(readFileSync(join(dir, '.git', 'info', 'exclude'), 'utf8').split('\n').includes(name))
+  const status = spawnSync('git', ['status', '--porcelain'], { cwd: dir, encoding: 'utf8', env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null' } }).stdout
+  assert.ok(!status.includes(name), status)
 })
