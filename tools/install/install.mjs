@@ -8,7 +8,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline/promises'
 import { FOUNDATION_ROOT, rtPaths } from '../core/lib/foundation.mjs'
-import { applyProfileBlock, profileBlock, renderHooks, renderManifest } from './lib/render.mjs'
+import { applyProfileBlock, npmInstalls, profileBlock, renderHooks, renderManifest } from './lib/render.mjs'
 
 const args = new Set(process.argv.slice(2))
 const pkg = JSON.parse(readFileSync(join(FOUNDATION_ROOT, 'package.json'), 'utf8'))
@@ -36,7 +36,7 @@ if (major < 22 || (major === 22 && minor < 12)) {
 
 // Later phases add steps here (OCR helper, Resolve import script).
 const STEPS = [
-  ['install npm packages', () => { execFileSync('npm', ['ci', '--silent'], { cwd: FOUNDATION_ROOT, stdio: 'inherit' }) }],
+  ...npmInstalls().map(({ label, args }) => [label, () => { execFileSync('npm', args, { cwd: FOUNDATION_ROOT, stdio: 'inherit' }) }]),
   ['write the plugin manifest (untracked)', () => {
     const dir = join(FOUNDATION_ROOT, rt.manifestDirName)
     mkdirSync(dir, { recursive: true })

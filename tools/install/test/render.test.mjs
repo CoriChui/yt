@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { renderManifest, renderHooks, profileBlock, applyProfileBlock, BLOCK_START, BLOCK_END } from '../lib/render.mjs'
+import { renderManifest, renderHooks, profileBlock, applyProfileBlock, BLOCK_START, BLOCK_END, npmInstalls } from '../lib/render.mjs'
 
 test('manifest names the plugin yt', () => {
   const m = JSON.parse(renderManifest({ version: '0.1.0' }))
@@ -49,4 +49,11 @@ test('a second apply changes nothing', () => {
 test('profile block quotes a repo path with spaces and dollar signs', () => {
   const b = profileBlock({ repoRoot: '/My Drive/$yt', pluginDirsEnv: 'X' })
   assert.match(b, /export X="\/My Drive\/\\\$yt"/)
+})
+
+test('npm installs cover the foundation and the scout', () => {
+  assert.deepEqual(npmInstalls(), [
+    { label: 'install npm packages', args: ['ci', '--silent'] },
+    { label: 'install the scout npm packages', args: ['ci', '--silent', '--prefix', 'scout'] },
+  ])
 })

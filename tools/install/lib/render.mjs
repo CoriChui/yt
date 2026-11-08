@@ -55,3 +55,11 @@ export function applyProfileBlock(existing, block) {
   const sepr = existing.endsWith('\n') ? '\n' : '\n\n'
   return existing + sepr + block
 }
+
+// npm ci runs in the foundation root; the scout keeps its own packages.
+export function npmInstalls() {
+  return [
+    { label: 'install npm packages', args: ['ci', '--silent'] },
+    { label: 'install the scout npm packages', args: ['ci', '--silent', '--prefix', 'scout'] },
+  ]
+}
