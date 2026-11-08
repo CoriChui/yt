@@ -1,0 +1,3 @@
+#!/bin/sh
+# One-time setup for the yt foundation. Safe to run again.
+exec node "$(dirname "$0")/tools/install/install.mjs" "$@"
