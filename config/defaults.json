@@ -1,0 +1,11 @@
+{
+  "paths": { "outputBase": "~/Movies/yt", "raw": ["raw", "casts"] },
+  "scout": { "root": "~/Desktop/web/youtube/brainstorm", "db": "data/scout.db", "fixture": null },
+  "guard": {
+    "denyCommands": ["googleapis\\.com/upload/youtube", "\\byoutube\\b.*\\bupload\\b", "\\bbutler\\s+push\\b"],
+    "askCommands": ["^\\s*git\\s+push\\b"],
+    "heavyCommands": ["\\bffmpeg\\b", "\\byt\\s+build\\b", "\\bremotion\\s+render\\b", "\\bwhisper-cli\\b"]
+  },
+  "resolve": { "maxTestedMajor": 20 },
+  "doctor": { "binaries": ["ffmpeg", "ffprobe", "yt-dlp", "whisper-cli", "asciinema", "just", "sqlite3"] }
+}

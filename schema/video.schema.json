@@ -1,0 +1,49 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "video.json",
+  "description": "The one config file of a video folder. Values here override config/defaults.json.",
+  "type": "object",
+  "required": ["slug", "title", "pitch"],
+  "properties": {
+    "slug": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+    "title": { "type": "string" },
+    "pitch": {
+      "type": "object",
+      "required": ["id"],
+      "properties": { "id": { "type": "string" } }
+    },
+    "paths": {
+      "type": "object",
+      "properties": {
+        "outputBase": { "type": "string" },
+        "output": { "type": "string" },
+        "raw": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "disclosure": {
+      "type": "object",
+      "properties": { "spoken": { "type": "string" }, "description": { "type": "string" } }
+    },
+    "story": {
+      "type": "object",
+      "properties": { "artifact": { "type": "string" }, "use": { "type": "string" }, "claim": { "type": "string" } }
+    },
+    "scout": {
+      "type": "object",
+      "properties": {
+        "root": { "type": "string" },
+        "db": { "type": "string" },
+        "fixture": { "type": ["string", "null"] }
+      }
+    },
+    "guard": {
+      "type": "object",
+      "properties": {
+        "denyCommands": { "type": "array", "items": { "type": "string" } },
+        "askCommands": { "type": "array", "items": { "type": "string" } },
+        "heavyCommands": { "type": "array", "items": { "type": "string" } }
+      }
+    }
+  },
+  "additionalProperties": true
+}

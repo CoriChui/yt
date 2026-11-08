@@ -1,0 +1,69 @@
+// Finds the video folder (the nearest video.json) and loads its config on top of
+// the foundation defaults.
+import { existsSync, readFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
+import { FOUNDATION_ROOT } from './foundation.mjs'
+import { validate } from './validate.mjs'
+
+export function findProjectRoot(startDir) {
+  let dir = resolve(startDir)
+  for (;;) {
+    if (existsSync(join(dir, 'video.json'))) return dir
+    const up = dirname(dir)
+    if (up === dir) return null
+    dir = up
+  }
+}
+
+export function resolveProjectRoot({ cwd, env }) {
+  if (env.YT_PROJECT) {
+    const root = resolve(env.YT_PROJECT)
+    if (!existsSync(join(root, 'video.json'))) throw new Error(`YT_PROJECT is ${root}, but there is no video.json there`)
+    return root
+  }
+  return findProjectRoot(cwd)
+}
+
+export function expandHome(p, home = homedir()) {
+  if (p === '~') return home
+  return p.startsWith('~/') ? join(home, p.slice(2)) : p
+}
+
+function isPlainObject(v) {
+  return v !== null && typeof v === 'object' && !Array.isArray(v)
+}
+
+export function deepMerge(base, over) {
+  if (!isPlainObject(base) || !isPlainObject(over)) return over === undefined ? base : over
+  const out = { ...base }
+  for (const [k, v] of Object.entries(over)) out[k] = deepMerge(base[k], v)
+  return out
+}
+
+function readDefaults() {
+  return JSON.parse(readFileSync(join(FOUNDATION_ROOT, 'config', 'defaults.json'), 'utf8'))
+}
+
+function expandPaths(config, home) {
+  const paths = { ...config.paths }
+  if (paths.outputBase) paths.outputBase = expandHome(paths.outputBase, home)
+  if (paths.output) paths.output = expandHome(paths.output, home)
+  else if (paths.outputBase && config.slug) paths.output = join(paths.outputBase, config.slug)
+  const scout = config.scout ? { ...config.scout, root: expandHome(config.scout.root, home) } : config.scout
+  return { ...config, paths, scout }
+}
+
+export function loadConfig(root, { home = homedir() } = {}) {
+  const defaults = readDefaults()
+  if (root === null) return { config: expandPaths(defaults, home), errors: [] }
+  const file = join(root, 'video.json')
+  let local
+  try {
+    local = JSON.parse(readFileSync(file, 'utf8'))
+  } catch (e) {
+    return { config: expandPaths(defaults, home), errors: [`${file}: ${e.message}`] }
+  }
+  const errors = validate('video', local)
+  return { config: expandPaths(deepMerge(defaults, local), home), errors }
+}

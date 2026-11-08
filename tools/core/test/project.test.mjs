@@ -1,0 +1,74 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { findProjectRoot, resolveProjectRoot, loadConfig, expandHome } from '../lib/project.mjs'
+import { validate } from '../lib/validate.mjs'
+
+function tmp() { return mkdtempSync(join(tmpdir(), 'yt-project-')) }
+function video(dir, obj) { writeFileSync(join(dir, 'video.json'), typeof obj === 'string' ? obj : JSON.stringify(obj)) }
+const GOOD = { slug: 'my-video', title: 'My video', pitch: { id: 'abc123def' } }
+
+test('findProjectRoot walks up to video.json', () => {
+  const root = tmp(); video(root, GOOD)
+  const deep = join(root, 'b', 'c'); mkdirSync(deep, { recursive: true })
+  assert.equal(findProjectRoot(deep), root)
+})
+
+test('findProjectRoot returns null with no video.json', () => {
+  assert.equal(findProjectRoot(tmp()), null)
+})
+
+test('YT_PROJECT wins over cwd', () => {
+  const a = tmp(); video(a, GOOD)
+  const b = tmp(); video(b, GOOD)
+  assert.equal(resolveProjectRoot({ cwd: a, env: { YT_PROJECT: b } }), b)
+})
+
+test('YT_PROJECT without video.json is an error naming the path', () => {
+  const b = tmp()
+  assert.throws(() => resolveProjectRoot({ cwd: tmp(), env: { YT_PROJECT: b } }), new RegExp(b))
+})
+
+test('loadConfig merges objects and replaces arrays', () => {
+  const root = tmp(); video(root, { ...GOOD, paths: { raw: ['x'] } })
+  const { config, errors } = loadConfig(root)
+  assert.deepEqual(errors, [])
+  assert.deepEqual(config.paths.raw, ['x'])
+  assert.match(config.scout.root, /brainstorm$/)
+})
+
+test('loadConfig fills paths.output from slug', () => {
+  const root = tmp(); video(root, GOOD)
+  const { config } = loadConfig(root, { home: '/Users/someone' })
+  assert.equal(config.paths.output, '/Users/someone/Movies/yt/my-video')
+})
+
+test('broken JSON reports file and position', () => {
+  const root = tmp(); video(root, '{"slug": "x",')
+  const { errors } = loadConfig(root)
+  assert.match(errors[0], /video\.json/)
+  assert.match(errors[0], /position|line/)
+})
+
+test('missing slug reports the pointer', () => {
+  const root = tmp(); video(root, { title: 'x', pitch: { id: 'abcdef' } })
+  const { errors } = loadConfig(root)
+  assert.ok(errors.includes("video.json: must have required property 'slug'"), errors.join('\n'))
+})
+
+test('wrong type reports the JSON pointer', () => {
+  assert.deepEqual(validate('video', { ...GOOD, title: 5 }), ['video.json: /title must be string'])
+})
+
+test('defaults alone validate as a config base', () => {
+  const { config, errors } = loadConfig(null)
+  assert.deepEqual(errors, [])
+  assert.equal(config.resolve.maxTestedMajor, 20)
+})
+
+test('expandHome only expands a leading tilde', () => {
+  assert.equal(expandHome('~/Movies', '/h'), '/h/Movies')
+  assert.equal(expandHome('/a/~/b', '/h'), '/a/~/b')
+})
