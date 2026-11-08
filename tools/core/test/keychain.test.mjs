@@ -1,0 +1,18 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { keychainSecret } from '../lib/keychain.mjs'
+
+test('keychainSecret passes service and account as args, no shell', () => {
+  const calls = []
+  const exec = (cmd, args, opts) => { calls.push({ cmd, args, opts }); return 'pw\n' }
+  assert.equal(keychainSecret({ service: 'obs-websocket', account: 'my video' }, exec), 'pw')
+  assert.equal(calls[0].cmd, 'security')
+  assert.deepEqual(calls[0].args, ['find-generic-password', '-s', 'obs-websocket', '-a', 'my video', '-w'])
+  assert.notEqual(calls[0].opts?.shell, true)
+})
+
+test('keychainSecret error names service and account, not a value', () => {
+  const exec = () => { const e = new Error('security: SecKeychainSearchCopyNext: The specified item could not be found'); e.status = 44; throw e }
+  assert.throws(() => keychainSecret({ service: 'obs-websocket', account: 'acct' }, exec),
+    { message: 'no secret in the Keychain for service obs-websocket, account acct' })
+})
