@@ -2,3 +2,6 @@ handoff/
 .local/
 node_modules/
 .DS_Store
+spike/
+hooks/hooks.json
+.*-plugin/
