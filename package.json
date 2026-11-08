@@ -1,0 +1,14 @@
+{
+  "name": "yt-foundation",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "description": "Video production foundation: the yt command, skills, agents and guard hooks.",
+  "engines": { "node": ">=22.12" },
+  "scripts": {
+    "test": "node --test 'tools/**/test/*.test.mjs' 'hooks/test/*.test.mjs'"
+  },
+  "dependencies": {
+    "ajv": "8.20.0"
+  }
+}

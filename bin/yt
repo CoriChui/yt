@@ -1,0 +1,3 @@
+#!/bin/sh
+# yt <tool> [args...]. See docs/how-to/start-a-video.md.
+exec node "$(dirname "$0")/../tools/yt/yt.mjs" "$@"
