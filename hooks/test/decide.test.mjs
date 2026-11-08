@@ -1,0 +1,101 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { decidePreBash, decidePreWrite, sessionStartSummary, addedLines } from '../lib/decide.mjs'
+import { loadConfig } from '../../tools/core/lib/project.mjs'
+import { runtimeName } from '../../tools/core/lib/foundation.mjs'
+
+const { config: defaults } = loadConfig(null)
+const root = '/v/my-video'
+function ctx(over = {}) {
+  return { kind: 'video', root, cwd: root, config: { ...defaults, slug: 'my-video', title: 'My video', pitch: { id: 'abcdef12' } }, configErrors: [], recording: false, ...over }
+}
+
+test('upload command is denied in a video folder', () => {
+  const r = decidePreBash('curl -T v.mp4 https://www.googleapis.com/upload/youtube/v3/videos', ctx())
+  assert.equal(r.decision, 'deny')
+  assert.match(r.reason, /owner/)
+})
+
+test('git push asks', () => {
+  assert.equal(decidePreBash('git push origin main', ctx()).decision, 'ask')
+})
+
+test('git push after another command still asks', () => {
+  assert.equal(decidePreBash('npm test && git push', ctx()).decision, 'ask')
+})
+
+test('ffmpeg is denied only while recording', () => {
+  assert.equal(decidePreBash('ffmpeg -i a.mp4 b.mp4', ctx()).decision, 'allow')
+  const r = decidePreBash('ffmpeg -i a.mp4 b.mp4', ctx({ recording: true }))
+  assert.equal(r.decision, 'deny')
+  assert.match(r.reason, /recording/)
+})
+
+test('rm inside raw is denied, rm elsewhere is allowed', () => {
+  assert.equal(decidePreBash('rm raw/a.mp4', ctx()).decision, 'deny')
+  assert.equal(decidePreBash('rm -f casts/x.cast', ctx()).decision, 'deny')
+  assert.equal(decidePreBash('rm notes.txt', ctx()).decision, 'allow')
+})
+
+test('a path with spaces inside raw is still caught', () => {
+  assert.equal(decidePreBash('rm "raw/2026-11-08 18-17-00.mp4"', ctx()).decision, 'deny')
+})
+
+test('moving a file out of raw and redirecting into raw are denied', () => {
+  assert.equal(decidePreBash('mv raw/a.mp4 /tmp/a.mp4', ctx()).decision, 'deny')
+  assert.equal(decidePreBash('echo x > raw/a.mp4', ctx()).decision, 'deny')
+  assert.equal(decidePreBash('cd raw && rm a.mp4', ctx({ cwd: root })).decision, 'deny')
+})
+
+test('commit with the runtime word in the diff is denied with file:line', () => {
+  const diff = `diff --git a/docs/a.md b/docs/a.md\n+++ b/docs/a.md\n@@ -0,0 +1,2 @@\n+fine\n+made by ${runtimeName()}\n`
+  const r = decidePreBash('git commit -m "Add docs"', ctx(), { diff })
+  assert.equal(r.decision, 'deny')
+  assert.match(r.reason, /docs\/a\.md:2/)
+})
+
+test('commit message with an em-dash is denied', () => {
+  const r = decidePreBash('git commit -m "Add docs \u2014 first pass"', ctx(), { diff: '' })
+  assert.equal(r.decision, 'deny')
+  assert.match(r.reason, /em-dash/)
+})
+
+test('em-dash in an added markdown line is denied, in code it is allowed', () => {
+  const md = `+++ b/a.md\n@@ -0,0 +1 @@\n+one \u2014 two\n`
+  const js = `+++ b/a.mjs\n@@ -0,0 +1 @@\n+// one \u2014 two\n`
+  assert.equal(decidePreBash('git commit -m "x"', ctx(), { diff: md }).decision, 'deny')
+  assert.equal(decidePreBash('git commit -m "x"', ctx(), { diff: js }).decision, 'allow')
+})
+
+test('commit rule also runs in the foundation repo, other rules do not', () => {
+  const f = ctx({ kind: 'foundation' })
+  const diff = `+++ b/x.md\n@@ -0,0 +1 @@\n+${runtimeName()}\n`
+  assert.equal(decidePreBash('git commit -m "x"', f, { diff }).decision, 'deny')
+  assert.equal(decidePreBash('git push', f).decision, 'allow')
+  assert.equal(decidePreBash('rm raw/a.mp4', f).decision, 'allow')
+})
+
+test('writing into raw is denied', () => {
+  assert.equal(decidePreWrite(`${root}/raw/new.mp4`, ctx()).decision, 'deny')
+  assert.equal(decidePreWrite(`${root}/cut.json`, ctx()).decision, 'allow')
+})
+
+test('broken video.json still applies the default guards', () => {
+  const broken = ctx({ configErrors: ['/v/my-video/video.json: Unexpected end of JSON input'] })
+  assert.equal(decidePreBash('curl https://www.googleapis.com/upload/youtube/v3/videos', broken).decision, 'deny')
+  assert.match(sessionStartSummary(broken, ''), /video\.json: Unexpected end/)
+})
+
+test('session start lists open scratchpad items', () => {
+  const s = sessionStartSummary(ctx(), '# Scratchpad\n- [ ] find the missing shot at 3:10\n- [x] done thing\n')
+  assert.match(s, /my-video/)
+  assert.match(s, /find the missing shot at 3:10/)
+  assert.doesNotMatch(s, /done thing/)
+})
+
+test('addedLines tracks file and new line numbers', () => {
+  const diff = '+++ b/a.md\n@@ -3,0 +4,2 @@\n+x\n+y\n+++ b/b.md\n@@ -1 +1 @@\n-old\n+new\n'
+  assert.deepEqual(addedLines(diff), [
+    { file: 'a.md', line: 4, text: 'x' }, { file: 'a.md', line: 5, text: 'y' }, { file: 'b.md', line: 1, text: 'new' },
+  ])
+})
