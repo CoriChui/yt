@@ -1,0 +1,70 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { checkNode, checkBinaries, checkPluginEnv, checkGenerated, checkResolve, checkAccessibility, findParentInstructionFiles, checkParentInstructions, checkBannedWord, checkConfig } from '../lib/checks.mjs'
+
+test('checkNode fails below 22.12', () => {
+  assert.equal(checkNode('22.11.0').level, 'fail')
+  assert.equal(checkNode('22.14.0').level, 'ok')
+  assert.equal(checkNode('24.1.0').level, 'ok')
+})
+
+test('checkBinaries reports each missing tool with a fix', () => {
+  const which = b => (b === 'ffmpeg' ? '/opt/homebrew/bin/ffmpeg' : null)
+  const [a, b] = checkBinaries(['ffmpeg', 'yt-dlp'], which)
+  assert.equal(a.level, 'ok')
+  assert.equal(b.level, 'fail')
+  assert.match(b.fix, /brew install yt-dlp/)
+})
+
+test('checkPluginEnv wants the variable to include the repo root', () => {
+  assert.equal(checkPluginEnv({}, 'X_DIRS', '/r').level, 'fail')
+  assert.equal(checkPluginEnv({ X_DIRS: '/other' }, 'X_DIRS', '/r').level, 'fail')
+  assert.equal(checkPluginEnv({ X_DIRS: '/r' }, 'X_DIRS', '/r').level, 'ok')
+})
+
+test('checkGenerated wants the manifest and the hook wiring', () => {
+  const r = checkGenerated('/r', '.rt-plugin', p => p.endsWith('hooks.json'))
+  assert.deepEqual(r.map(c => c.level), ['fail', 'ok'])
+  assert.match(r[0].fix, /\.\/install/)
+})
+
+test('checkResolve warns above the tested major and when missing', () => {
+  const c = checkResolve('21.1.0', 20)
+  assert.equal(c.level, 'warn')
+  assert.match(c.detail, /menu import untested/)
+  assert.equal(checkResolve('20.2.2', 20).level, 'ok')
+  assert.equal(checkResolve(null, 20).level, 'warn')
+})
+
+test('checkAccessibility warns when System Events refuses', () => {
+  assert.equal(checkAccessibility(() => 'true\n').level, 'ok')
+  assert.equal(checkAccessibility(() => 'false\n').level, 'warn')
+  const denied = () => { const e = new Error('execution error: Not authorized to send Apple events to System Events. (-1743)'); throw e }
+  assert.equal(checkAccessibility(denied).level, 'warn')
+})
+
+test('findParentInstructionFiles finds files above the folder only', () => {
+  const have = new Set(['/a/RT.md', '/a/b/c/RT.md'])
+  assert.deepEqual(findParentInstructionFiles('/a/b/c', 'RT.md', p => have.has(p)), ['/a/RT.md'])
+})
+
+test('a parent instructions file fails and names the path', () => {
+  const c = checkParentInstructions('/a/b', 'RT.md', p => p === '/a/RT.md')
+  assert.equal(c.level, 'fail')
+  assert.match(c.detail, /\/a\/RT\.md/)
+})
+
+test('checkBannedWord fails with file and line', () => {
+  const grep = dir => (dir === '/r' ? 'docs/a.md:3:some text\n' : '')
+  const c = checkBannedWord(['/r', '/v'], grep)
+  assert.equal(c.level, 'fail')
+  assert.match(c.detail, /\/r: docs\/a\.md:3/)
+  assert.equal(checkBannedWord(['/v'], grep).level, 'ok')
+})
+
+test('checkConfig passes clean config and lists errors', () => {
+  assert.equal(checkConfig([]).level, 'ok')
+  const c = checkConfig(["video.json: must have required property 'slug'"])
+  assert.equal(c.level, 'fail')
+  assert.match(c.detail, /slug/)
+})

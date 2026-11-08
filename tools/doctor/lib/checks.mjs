@@ -1,0 +1,80 @@
+// The checks behind yt doctor. Each returns { name, level, detail, fix? } where
+// level is 'ok', 'warn' or 'fail'. All inputs are injected so tests stay offline.
+import { dirname, join } from 'node:path'
+
+const ok = (name, detail) => ({ name, level: 'ok', detail })
+const warn = (name, detail, fix) => ({ name, level: 'warn', detail, fix })
+const fail = (name, detail, fix) => ({ name, level: 'fail', detail, fix })
+
+const BREW = { 'whisper-cli': 'whisper-cpp', ffprobe: 'ffmpeg' }
+
+export function checkNode(version) {
+  const [major, minor] = version.split('.').map(Number)
+  if (major > 22 || (major === 22 && minor >= 12)) return ok('node', version)
+  return fail('node', `${version} is too old`, 'install Node 22.12 or newer')
+}
+
+export function checkBinaries(list, which) {
+  return list.map(b => {
+    const at = which(b)
+    return at ? ok(b, at) : fail(b, 'not on PATH', `brew install ${BREW[b] ?? b}`)
+  })
+}
+
+export function checkPluginEnv(env, varName, repoRoot) {
+  const value = env[varName]
+  const dirs = (value ?? '').split(':').filter(Boolean)
+  if (dirs.includes(repoRoot)) return ok('skills loaded', 'the foundation is in the plugin-dir variable')
+  return fail('skills loaded', value ? `the plugin-dir variable is set but does not include ${repoRoot}` : 'the plugin-dir variable is not set', 'run ./install and say yes to the shell profile block, then open a new terminal')
+}
+
+export function checkGenerated(repoRoot, manifestDirName, exists) {
+  return [
+    [join(repoRoot, manifestDirName, 'plugin.json'), 'plugin manifest'],
+    [join(repoRoot, 'hooks', 'hooks.json'), 'hook wiring'],
+  ].map(([p, name]) => (exists(p) ? ok(name, p) : fail(name, `${p} is missing`, 'run ./install')))
+}
+
+export function checkResolve(version, maxTestedMajor) {
+  if (!version) return warn('resolve', 'DaVinci Resolve not found in /Applications', 'install the free edition 20.x; builds still write the timeline file')
+  const major = Number(version.split('.')[0])
+  if (major > maxTestedMajor) return warn('resolve', `${version}: menu import untested on ${major}.x; manual import is the fallback`, `stay on ${maxTestedMajor}.x until the import is tested`)
+  return ok('resolve', version)
+}
+
+export function checkAccessibility(run) {
+  try {
+    if (String(run()).trim() === 'true') return ok('accessibility', 'the terminal may click menus')
+    throw new Error('UI scripting is off')
+  } catch {
+    return warn('accessibility', 'the terminal may not click menus, so the Resolve import falls back to manual', 'System Settings > Privacy & Security > Accessibility: allow your terminal app')
+  }
+}
+
+export function findParentInstructionFiles(dir, name, exists) {
+  const found = []
+  let d = dirname(dir)
+  for (;;) {
+    if (exists(join(d, name))) found.push(join(d, name))
+    const up = dirname(d)
+    if (up === d) return found
+    d = up
+  }
+}
+
+export function checkParentInstructions(dir, name, exists) {
+  const found = findParentInstructionFiles(dir, name, exists)
+  if (!found.length) return ok('parent instructions', 'none above this folder')
+  return fail('parent instructions', `found above this video folder: ${found.join(', ')}`, 'move or remove it; it changes what every session here reads')
+}
+
+export function checkBannedWord(repoDirs, gitGrep) {
+  const hits = repoDirs.flatMap(dir => gitGrep(dir).split('\n').filter(Boolean).map(l => `${dir}: ${l.split(':').slice(0, 2).join(':')}`))
+  if (!hits.length) return ok('outward text', 'the runtime name appears nowhere tracked')
+  return fail('outward text', hits.slice(0, 5).join('; '), 'remove the word from those files before committing')
+}
+
+export function checkConfig(errors) {
+  if (!errors.length) return ok('video.json', 'valid')
+  return fail('video.json', errors.join('; '), 'fix video.json; tools use the defaults until then')
+}
