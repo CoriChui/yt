@@ -1,0 +1,24 @@
+[
+  {
+    "id": "5a3c9e21-7b4d-4f10-9c2e-8d1f0a6b2c77",
+    "created_at": "2026-11-08T10:00:00.000Z",
+    "title": "An agent builds a tiny command-line timer from a one-page spec",
+    "build": "A one-page spec for a terminal countdown timer. One coding agent builds it while the owner watches and corrects it.",
+    "why_now": "Sample pitch for tests and the sample project. Not a real pitch.",
+    "axes": "[\"useful\"]",
+    "evidence": "[{\"kind\":\"note\",\"ref\":\"sample\",\"url\":\"\"}]",
+    "effort_days": 1,
+    "trend_life_days": 30,
+    "strength": 10,
+    "status": "taken",
+    "scores": "{\"entertaining\":2,\"useful\":3,\"trendy\":1}",
+    "rank": 6,
+    "already_made": null,
+    "risk": "None, it is a sample.",
+    "rising_again": 0,
+    "short": "The timer ringing for the first time.",
+    "promote": "[]",
+    "packaging": "{\"title\":\"I Gave an Agent One Page. It Built a Timer.\",\"thumbnail\":\"terminal timer at 00:01\",\"query\":\"ai agent builds cli\",\"outliers\":[]}",
+    "video_id": null
+  }
+]

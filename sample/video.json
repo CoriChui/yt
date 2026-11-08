@@ -1,0 +1,11 @@
+{
+  "slug": "sample",
+  "title": "An agent builds a tiny command-line timer from a one-page spec",
+  "pitch": {
+    "id": "5a3c9e21-7b4d-4f10-9c2e-8d1f0a6b2c77"
+  },
+  "disclosure": {
+    "spoken": "AI agents did the building and helped draft this script. The calls and the voice are mine.",
+    "description": "Made with AI agents, which built the project and helped draft the script. Every event shown is real footage or a real log. The voice and the decisions are mine."
+  }
+}

@@ -1,0 +1,24 @@
+# Start a new video
+
+Once per machine:
+
+1. In this repo run `./install`. Say yes to the shell profile block.
+2. Open a new terminal and run `yt doctor`. Fix anything marked FAIL; each line says how.
+
+Per video:
+
+1. Pick the idea in the brainstorm scout: `/scout`, then `just verdict <id> taken "why"`.
+2. Make an empty folder for the video, for example `~/Desktop/web/youtube/<slug>`, and open a session in it.
+3. Type `/yt:start` and give the pitch id. It shows the pitch, proposes a slug, writes the folder and runs `yt doctor`.
+
+What you get:
+
+- `video.json`: the one config file. Edit it to change paths, wording or thresholds for this video.
+- `AGENTS.md`: the pitch and your notes for this video.
+- `scratchpad.md`: the incident log and the Decisions list.
+- `brief.md`: the story brief to fill in and approve.
+- `cut.json`, `motion.json`: the edit's source of truth, empty for now.
+- `hook/`, `moments/`, `packaging/`, `measure/`: one folder per stage.
+- `~/Movies/yt/<slug>/`: where every render and timeline goes.
+
+Without the scout, `yt init --pitch <id> --fixture <pitch.json>` takes a pitch from a JSON file in the scout's column format. `tools/init/test/fixtures/pitch.json` is an example.
