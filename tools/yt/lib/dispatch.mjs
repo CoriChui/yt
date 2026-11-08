@@ -16,3 +16,24 @@ export function resolveTool(name) {
   }
   return { error: `unknown tool "${name}". Tools: ${Object.keys(TOOLS).join(', ')}` }
 }
+
+// The scout recipes yt may run, with how many arguments each takes (a number is
+// exact, '+' or '*' means one or more, any). just reads extra words after a
+// recipe with fixed arguments as more recipes, so those counts are enforced.
+// digest, weekly, dev and once send messages or run unattended: never from yt.
+const SCOUT_RECIPES = {
+  scout: 0, pack: 0, 'add-pitches': 1, verdict: '+', 'import-outliers': '+', 'find-outliers': '+',
+  shipped: 2, suggest: '+', made: '+', 'seed-channels': '*', 'auth-youtube': 0, install: 0, test: 0, types: 0,
+}
+const NEVER_FROM_YT = ['digest', 'weekly', 'dev', 'once']
+
+export function scoutArgsError(args) {
+  const [recipe, ...rest] = args
+  if (args.length === 1 && (recipe === '--summary' || recipe === '--list')) return null
+  if (NEVER_FROM_YT.includes(recipe)) return `scout ${recipe} sends messages or runs unattended, so it is not run from yt`
+  if (!Object.hasOwn(SCOUT_RECIPES, recipe ?? '')) return `"${recipe ?? ''}" is not a scout recipe. Recipes: ${Object.keys(SCOUT_RECIPES).join(', ')}`
+  const n = SCOUT_RECIPES[recipe]
+  if (n === '+' && rest.length === 0) return `scout ${recipe} needs at least one argument`
+  if (typeof n === 'number' && rest.length !== n) return n === 0 ? `scout ${recipe} takes no arguments` : `scout ${recipe} takes ${n} argument${n > 1 ? 's' : ''}`
+  return null
+}

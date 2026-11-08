@@ -3,7 +3,7 @@
 import { spawnSync } from 'node:child_process'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { TOOLS, resolveTool } from './lib/dispatch.mjs'
+import { TOOLS, resolveTool, scoutArgsError } from './lib/dispatch.mjs'
 
 const toolsDir = dirname(dirname(fileURLToPath(import.meta.url)))
 const [name, ...rest] = process.argv.slice(2)
@@ -17,6 +17,11 @@ if (!name || name === 'help' || name === '--help' || name === '-h') {
 const found = resolveTool(name)
 if (found.error) {
   console.error(found.error)
+  process.exit(2)
+}
+const bad = name === 'scout' ? scoutArgsError(rest) : null
+if (bad) {
+  console.error(bad)
   process.exit(2)
 }
 const r = found.exec
