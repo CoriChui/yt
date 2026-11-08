@@ -2,7 +2,7 @@
 
 Once per machine:
 
-1. In this repo run `./install`. Say yes to the shell profile block.
+1. In this repo run `./install` in a terminal and say yes to the shell profile block. Where it can't ask (a `!` command in a session), run `./install --yes`.
 2. Open a new terminal and run `yt doctor`. Fix anything marked FAIL; each line says how.
 
 Per video:

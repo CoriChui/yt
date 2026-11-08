@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 // One-time setup. Safe to run again. Writes the untracked runtime files, shows
 // the shell profile block and adds it only after a yes, then runs yt doctor.
-//   ./install [--no-profile]
+//   ./install [--yes | --no-profile]
 import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline/promises'
 import { FOUNDATION_ROOT, rtPaths } from '../core/lib/foundation.mjs'
-import { applyProfileBlock, npmInstalls, profileBlock, renderHooks, renderManifest } from './lib/render.mjs'
+import { applyProfileBlock, npmInstalls, profileAction, profileBlock, renderHooks, renderManifest } from './lib/render.mjs'
 
 const args = new Set(process.argv.slice(2))
 const pkg = JSON.parse(readFileSync(join(FOUNDATION_ROOT, 'package.json'), 'utf8'))
@@ -52,18 +52,21 @@ const profile = join(homedir(), '.zshrc')
 const block = profileBlock({ repoRoot: FOUNDATION_ROOT, pluginDirsEnv: rt.pluginDirsEnv })
 const current = existsSync(profile) ? readFileSync(profile, 'utf8') : ''
 const next = applyProfileBlock(current, block)
-if (next === current) {
+const action = profileAction({ changed: next !== current, tty: Boolean(process.stdin.isTTY), yes: args.has('--yes'), noProfile: args.has('--no-profile') })
+const applyIt = () => {
+  writeFileSync(profile, next)
+  console.log(`Added to ${profile}. Open a new terminal (or run: source ~/.zshrc) so yt and the skills load.`)
+}
+if (action === 'unchanged') {
   console.log(`- shell profile ... already set in ${profile}`)
-} else if (args.has('--no-profile')) {
+} else if (action === 'skip') {
   console.log(`- shell profile ... skipped. Add this to ${profile} yourself:\n\n${block}`)
 } else {
   console.log(`\nThis block goes into ${profile}:\n\n${block}`)
-  if (await askYes('Add it?')) {
-    writeFileSync(profile, next)
-    console.log('Added. Open a new terminal (or run: source ~/.zshrc) so yt and the skills load.')
-  } else {
-    console.log('Not added. Add it yourself when ready.')
-  }
+  if (action === 'apply') applyIt()
+  else if (action === 'ask' && (await askYes('Add it?'))) applyIt()
+  else if (action === 'no-terminal') console.log('Not added: there is no terminal to ask in. Run ./install --yes to add it, or run ./install in a terminal.')
+  else console.log('Not added. Add it yourself when ready.')
 }
 
 const doctor = join(FOUNDATION_ROOT, 'tools', 'doctor', 'doctor.mjs')

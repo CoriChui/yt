@@ -63,3 +63,12 @@ export function npmInstalls() {
     { label: 'install the scout npm packages', args: ['ci', '--silent', '--prefix', 'scout'] },
   ]
 }
+
+// What install does with the shell profile block. Without a terminal it cannot
+// ask, so it applies only with --yes and otherwise says why it did nothing.
+export function profileAction({ changed, tty, yes, noProfile }) {
+  if (!changed) return 'unchanged'
+  if (noProfile) return 'skip'
+  if (yes) return 'apply'
+  return tty ? 'ask' : 'no-terminal'
+}

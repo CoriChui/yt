@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { renderManifest, renderHooks, profileBlock, applyProfileBlock, BLOCK_START, BLOCK_END, npmInstalls } from '../lib/render.mjs'
+import { renderManifest, renderHooks, profileBlock, applyProfileBlock, BLOCK_START, BLOCK_END, npmInstalls, profileAction } from '../lib/render.mjs'
 
 test('manifest names the plugin yt', () => {
   const m = JSON.parse(renderManifest({ version: '0.1.0' }))
@@ -56,4 +56,12 @@ test('npm installs cover the foundation and the scout', () => {
     { label: 'install npm packages', args: ['ci', '--silent'] },
     { label: 'install the scout npm packages', args: ['ci', '--silent', '--prefix', 'scout'] },
   ])
+})
+
+test('profileAction: --yes applies without a terminal, no terminal and no flag says why', () => {
+  assert.equal(profileAction({ changed: false, tty: false, yes: false, noProfile: false }), 'unchanged')
+  assert.equal(profileAction({ changed: true, tty: false, yes: false, noProfile: true }), 'skip')
+  assert.equal(profileAction({ changed: true, tty: false, yes: true, noProfile: false }), 'apply')
+  assert.equal(profileAction({ changed: true, tty: true, yes: false, noProfile: false }), 'ask')
+  assert.equal(profileAction({ changed: true, tty: false, yes: false, noProfile: false }), 'no-terminal')
 })
