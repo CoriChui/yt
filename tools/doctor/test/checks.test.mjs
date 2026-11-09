@@ -166,3 +166,13 @@ test('checkScreenRecording warns when the terminal may not take screenshots', ()
   assert.match(no.fix, /Screen Recording/)
   assert.equal(checkScreenRecording(() => { throw new Error('x') }).level, 'warn')
 })
+
+import { checkNoRecall } from '../lib/checks.mjs'
+
+test('checkNoRecall says whether the recall guard is live in an interactive zsh', () => {
+  assert.equal(checkNoRecall(() => 'precmd_x\n_yt_no_recall\n').level, 'ok')
+  const off = checkNoRecall(() => '')
+  assert.equal(off.level, 'warn')
+  assert.match(off.fix, /\.\/install/)
+  assert.equal(checkNoRecall(() => { throw new Error('no zsh') }).level, 'warn')
+})

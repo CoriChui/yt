@@ -28,16 +28,29 @@ function dq(s) {
   return `"${String(s).replace(/["\\$`]/g, c => `\\${c}`)}"`
 }
 
-export function profileBlock({ repoRoot, pluginDirsEnv }) {
+// The lines that change state on camera and must not come back with the up arrow (config guard.noRecall).
+export const NO_RECALL = ['yt marker*', 'yt hook pick*', 'yt scout verdict*', 'just verdict*', 'yt rec stop*', 'yt rec start*', 'yt obs setup*']
+
+// A config glob as a zsh pattern: * stays a wildcard, every other special character is literal.
+const zshPattern = p => String(p).replace(/[\\ ()|<>~#^?[\]"'$`;&!]/g, c => `\\${c}`)
+
+export function profileBlock({ repoRoot, pluginDirsEnv, noRecall = NO_RECALL }) {
   const bin = `${repoRoot}/bin`
+  const root = dq(repoRoot)
+  const v = pluginDirsEnv
   return [
     BLOCK_START,
     `export PATH=${dq(bin).slice(0, -1)}:$PATH"`,
-    `export ${pluginDirsEnv}=${dq(repoRoot)}`,
+    '# the foundation joins the plugin dirs once, after any that are already set',
+    `case ":\${${v}:-}:" in *:${root}:*) ;; *) export ${v}="\${${v}:+\$${v}:}"${root} ;; esac`,
     '# oh-my-zsh\'s yarn plugin aliases yt to "yarn test"; the yt command needs the name',
     'unalias yt 2>/dev/null',
-    '# keep on-camera state changes out of arrow-key recall (zsh)',
-    'HISTORY_IGNORE="(${HISTORY_IGNORE:+$HISTORY_IGNORE|}yt marker*|yt * approve*)"',
+    '# on-camera state changes never come back with the up arrow: zsh drops a line this hook refuses',
+    '# from recall once the next line runs (HISTORY_IGNORE would only keep it out of the history file)',
+    'if [ -n "$ZSH_VERSION" ]; then',
+    `  _yt_no_recall() { [[ \${1%%$'\\n'} == (${noRecall.map(zshPattern).join('|')}) ]] && return 1; return 0 }`,
+    '  autoload -Uz add-zsh-hook && add-zsh-hook zshaddhistory _yt_no_recall',
+    'fi',
     BLOCK_END,
     '',
   ].join('\n')
@@ -45,7 +58,8 @@ export function profileBlock({ repoRoot, pluginDirsEnv }) {
 
 export function applyProfileBlock(existing, block) {
   const start = existing.indexOf(BLOCK_START)
-  const end = existing.indexOf(BLOCK_END)
+  // the end marker that closes this block; a stray one above the start doesn't count
+  const end = start >= 0 ? existing.indexOf(BLOCK_END, start) : -1
   if (start >= 0 && end > start) {
     let after = end + BLOCK_END.length
     if (existing[after] === '\n') after++

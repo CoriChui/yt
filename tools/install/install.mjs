@@ -59,7 +59,7 @@ const STEPS = [
 for (const [name, fn] of STEPS) await step(name, fn)
 
 const profile = join(homedir(), '.zshrc')
-const block = profileBlock({ repoRoot: FOUNDATION_ROOT, pluginDirsEnv: rt.pluginDirsEnv })
+const block = profileBlock({ repoRoot: FOUNDATION_ROOT, pluginDirsEnv: rt.pluginDirsEnv, noRecall: loadConfig(null).config.guard.noRecall })
 const current = existsSync(profile) ? readFileSync(profile, 'utf8') : ''
 const next = applyProfileBlock(current, block)
 const action = profileAction({ changed: next !== current, tty: Boolean(process.stdin.isTTY), yes: args.has('--yes'), noProfile: args.has('--no-profile') })

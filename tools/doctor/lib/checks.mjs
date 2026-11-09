@@ -164,3 +164,12 @@ export function checkScreenRecording(run) {
   } catch { /* fall through */ }
   return warn('screen recording', 'the terminal may not take window screenshots, so the watchdog cannot see a stalled capture', fix)
 }
+
+// The up-arrow guard is live: run() lists an interactive zsh's zshaddhistory hooks.
+export function checkNoRecall(run) {
+  const fix = 'run ./install and say yes to the shell profile block, then open a new terminal'
+  try {
+    if (String(run()).split('\n').includes('_yt_no_recall')) return ok('no up-arrow recall', 'markers, picks and verdicts never come back with the up arrow')
+  } catch { /* fall through */ }
+  return warn('no up-arrow recall', 'the up arrow can bring back a marker, a pick or a verdict in your shell', fix)
+}
