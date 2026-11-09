@@ -1028,10 +1028,96 @@ Each item gets a test that fails first, in the owning tool's test folder. Items 
 - [ ] Commit per tool, `Fix deferred minors in <tool>`.
 - [ ] Phase review: one fresh reviewer on the Phase 5 range with this section's Review Focus; Critical and Important fixed in one pass with a failing test first; minors to the ledger.
 
-## Phases 6 to 7 (outline; each gets task-level detail here before it starts)
+## Phase 6: Storyboard
 
-### Phase 6: Storyboard
-- `yt storyboard`: HTML and PNG contact sheet, one frame per beat (verify proof frames, focus stills, motion stills, slates) with the voice line and the timeline time. `/yt:paper-edit` shows it, and offers the existing meme-finder user skill on the script when the owner asks.
+Goal: before anything renders, the owner reads the paper edit (the story in words, by timeline time) and judges a storyboard (one real frame per beat with its voice line and timeline time), then approves it by name. A final render refuses a cut whose storyboard was not approved.
+
+Sources: `handoff/PROMPT.md` (step 6, "a frame per beat from real footage, for the owner to judge before anything renders"), `handoff/knowledge/workflow.md` (Stage 7 paper edit; gap 2 "no visual storyboard": a sheet from the cut list, one still per beat, focus `--still`, motion `--still`, a slate for placeholders, judged before voice and renders, without needing every beat filled). What exists: verify's proof frames (`<out>/verify/<cut>/NN-<scene>.jpg`), `yt cut focus --still`, `yt motion render --still`, `lib/slate.mjs`, the timeline clock in `lib/timeline.mjs`.
+
+Rulings made before the phase starts (my calls; the owner can overturn any at plan review):
+- The storyboard gets its own frames and never runs a render: footage beats take a frame from the source at the beat's middle (or its `at`), push-in beats and graphics use an existing focus or motion still and fall back to the source frame marked "no render yet", and placeholders are a drawn card with their text. So it works on a half-built cut, which is when the owner needs it.
+- The sheet is two files: an HTML page (frames side by side with time, label, voice line, and what the frame is) and a PNG contact sheet of the same, for a phone or a chat. Notes come back by timeline time, as with every other review.
+- Approval is recorded with the owner's words and a hash of the beats' content, like `yt hook pick`. A changed cut makes the approval stale. `yt build` says so; `yt build --final` refuses. `yt storyboard approve` prints its undo and joins the no-recall list.
+- The meme finder is the owner's own user skill. `/yt:paper-edit` offers it on the script when the owner asks, and never runs it on its own.
+
+Phase 6 Review Focus (each has a test in the owning task):
+1. A cut with placeholders, a beat with speed 2, a missing source file and a beat with no voice still gives a full sheet: every beat has a tile, the missing source says so on its tile, and the times match `yt cut lint`. Tasks 42, 43.
+2. A voice line with quotes, colons, `%`, `<`, non-Latin text or 300 characters is shown whole and safe in the HTML and wrapped (never cut silently) in the PNG. Task 44.
+3. Changing one beat's voice or source after approval makes `yt build --final` refuse and name the change; changing nothing keeps the approval. Task 45.
+4. An empty cut, or a cut file that doesn't parse, gives a plain message and exit 1, never an empty sheet. Tasks 42, 44.
+
+### Task 42: The paper edit
+
+**Files:**
+- Create: `tools/roughcut/lib/paper.mjs` (`paperEdit(cut, { config, verify }) -> markdown`), `tools/roughcut/test/paper.test.mjs`
+- Modify: `tools/roughcut/cut.mjs` (`yt cut paper [cut.json]` writes `<video>/paper-edit.md`)
+
+**Interfaces:**
+- One line per beat under its scene heading: timeline time and length, beat number and label, what the picture is (source and source time, graphic, or placeholder), the voice line in full, the evidence kind, the decisions it covers, and the verify status when verify's `report.json` exists. Times come from `timelineStarts`, the same clock as lint and the FCPXML.
+- The header gives the total length, the beat count, and the cut file's hash (the same hash the storyboard approval uses).
+
+- [ ] Tests: the sample cut gives three beats with lint's times; a speed-2 beat shows its timeline length; a placeholder says so; decisions and verify status show; an empty cut and a broken cut file give plain errors. Run. Expected: FAIL.
+- [ ] Implement. `npm test`. Expected: all pass.
+- [ ] Commit `Write the paper edit from the cut list`.
+
+### Task 43: One frame per beat
+
+**Files:**
+- Create: `tools/storyboard/lib/frames.mjs` (`planFrames(cut, { config, out }) -> [{ beat, kind, file, note }]`, `extractFrames(plan)`), `tools/storyboard/test/frames.test.mjs`
+
+**Interfaces:**
+- `kind`: `footage` (a frame from the source at the beat's middle, or `at`, as JPG under `<out>/storyboard/frames/`), `focus` (the focus still when one exists for the beat's current focus key), `motion` (the shot's motion still), `placeholder` (no image; the card text), `missing` (the source file is gone: the tile says which).
+- A push-in or graphic beat with no still yet falls back to the footage frame (or the card) with the note "no render yet".
+- Frames are cached by source path, size, mtime and time, like the OCR cache.
+
+- [ ] Tests (sample clips made by the existing fixture): one plan entry per beat in order; footage frames land at the beat's middle in source time; a speed-2 beat picks the middle of its source span; a missing source gives `missing`; a placeholder gives its card; an existing motion still is used, an absent one falls back with the note; a second run reuses cached frames. Run. Expected: FAIL.
+- [ ] Implement. `npm test`. Expected: all pass.
+- [ ] Commit `Pick one frame per beat for the storyboard`.
+
+### Task 44: The sheet: HTML and PNG
+
+**Files:**
+- Create: `tools/storyboard/storyboard.mjs` (`yt storyboard [cut.json]`), `tools/storyboard/lib/sheet.mjs` (`sheetHtml(tiles)`, `sheetPng(tiles, file)`), `tools/storyboard/test/sheet.test.mjs`
+- Modify: `tools/yt/lib/dispatch.mjs`, `config/defaults.json` (`storyboard: { columns: 3, tileWidth: 640 }`)
+
+**Interfaces:**
+- `<out>/storyboard/<cut>-storyboard.html`: a self-contained page (frames referenced from `frames/`), tiles in timeline order with the timeline time large, beat number, label, scene, the voice line in full, the evidence kind, and the frame's note. Everything from the cut list is HTML-escaped.
+- `<out>/storyboard/<cut>-storyboard.png`: the same tiles made with ffmpeg (each frame scaled to the tile, a caption band under it with time, label and the voice line wrapped to the tile width; text passed through `textfile`, never inline, so no character can break the filter).
+- Prints both paths and the paper edit's path.
+
+- [ ] Tests: the HTML escapes quotes, `<` and `&` and keeps non-Latin text; a 300-character voice line wraps in the PNG caption (every word appears in the caption files); the PNG has one tile per beat in `columns` columns (checked by its size); an empty cut refuses. Run. Expected: FAIL.
+- [ ] Implement. `npm test`. Expected: all pass.
+- [ ] Commit `Draw the storyboard as an HTML page and a PNG sheet`.
+
+### Task 45: The owner's approval
+
+**Files:**
+- Create: `tools/storyboard/lib/approval.mjs`, test
+- Modify: `tools/storyboard/storyboard.mjs` (`approve --words "<owner's words>"`, `approve --clear`, `status`), `tools/roughcut/build.mjs` (warn without a current approval; `--final` refuses), `config/defaults.json` (`guard.noRecall` gets `yt storyboard approve*`), `tools/yt/test/undo.test.mjs` (the new command and its undo)
+
+**Interfaces:**
+- `cutHash(cut)`: sha256 of the beats' content (source, in, out or dur, speed, voice, fx, shot, placeholder text), in order; not of formatting or notes.
+- `storyboard/approvals.jsonl` in the video folder (tracked: it is the owner's verdict): `{ at, hash, words }` and `{ at, cleared: hash }`. The newest live entry counts.
+- `yt storyboard approve` prints `undo: yt storyboard approve --clear`. `status` says approved, stale (with the beats that changed, by timeline time), or none.
+
+- [ ] Tests: approve then status is current; editing one beat's voice makes it stale and names that beat by timeline time; moving a note or reformatting keeps it current; clear voids it; `yt build --final` refuses on stale or none, `yt build` warns; the undo line is in the audit. Run. Expected: FAIL.
+- [ ] Implement. `npm test`. Expected: all pass.
+- [ ] Commit `Record the owner's storyboard approval and hold final renders to it`.
+
+### Task 46: The `/yt:paper-edit` skill, docs and the sample run
+
+**Files:**
+- Create: `skills/paper-edit/SKILL.md`, `docs/how-to/judge-a-storyboard.md`
+
+**Interfaces:**
+- `/yt:paper-edit` (owner-typed): runs `yt cut paper` and `yt storyboard`, shows both, takes the owner's notes by timeline time, changes the cut list through the editor, rebuilds the sheet, and records the verdict with `yt storyboard approve --words "<the owner's words>"` only on the owner's yes. When the owner asks, it offers the meme finder on the script.
+
+- [ ] Tests: the skill is typed-only and passes the text rules; the docs name every command. `npm test`. Expected: all pass.
+- [ ] Runnable result: `yt cut paper` and `yt storyboard` on the sample; look at the PNG; give the owner both paths. The owner's approval is theirs to give.
+- [ ] Commit `Add the paper-edit skill and the storyboard how-to`.
+- [ ] Phase review: one fresh reviewer on the Phase 6 range with this section's Review Focus; Critical and Important fixed in one pass with a failing test first; minors to the ledger.
+
+## Phase 7 (outline; gets task-level detail here before it starts)
 
 ### Phase 7: Audio, packaging, measure
 - Port `audio` without chip (cleanup, loudness, transcribe, script-check) and add retime-to-voice and final captions. `/yt:voiceover`.
