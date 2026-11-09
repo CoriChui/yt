@@ -742,13 +742,173 @@ Phase 3 Review Focus (each has a test in the owning task):
 - [ ] Commit `Add the build skill, the editor, video-qa and critic agents`.
 - [ ] Phase review: one fresh reviewer on the Phase 3 range with this section's Review Focus; Critical and Important fixed in one pass with a failing test first; minors to the ledger.
 
-## Phases 4 to 7 (outline; each gets task-level detail here before it starts)
+## Phase 4: Recording stack
 
-### Phase 4: Recording stack
-- Port `obs` (Keychain service and account from `video.json`), `rec` (start, stop, status, check, preflight, watchdog; writes `state/recording.json` for the hooks), `marker` with the jsonl log and `yt marker undo`, `cast` and cast-to-video, the clean app-window capture with sound, the zellij layout and clean-env from config.
-- New: `yt rec test` (guard 1) and the sandbox message "can't reach OBS from here" (guard 9). Doctor gains OBS checks.
-- `/yt:record-prep` and `/yt:moments`; port `moments` with source adapters and a transcript fixture.
-- Runnable result: record the sample's 2 to 3 minute session and mine its moments.
+Goal: the owner can set up OBS from config, test each new kind of shot, record a terminal session and a clean app window with sound, drop markers they can undo, turn casts into video, and mine the session into `moments/moments.json`. Runnable result: the sample's two to three minute session is recorded with the foundation's own tools and its moments are mined.
+
+Source: nes-rebuild `tools/obs`, `tools/rec`, `tools/marker`, `tools/cast`, `tools/moments`, `tools/zellij`, and the window launcher in `tools/game/lib/game.mjs` (`chromeArgs` only). The inventory with file:line is in the scratchpad report `phase4-inventory.md`; its facts are summarised here where a task needs them. Same port rule as Phase 3: copy, run the copied tests unchanged, then generalise behind config with new tests written first. Keep the comments that record OBS and macOS behaviour learned by experiment (the OBS 33.0.1 crash on listing `display_uuid` or `application`, blank screenshots of GPU windows, never removing an input).
+
+Names: `yt obs scene|setup|window`, `yt rec start|stop|status|check|preflight|test|watch`, `yt marker <name>` and `yt marker undo`, `yt session start|pane`, `yt app open <name>`, `yt cast video <file>`, `yt moments`.
+
+State: everything `rec`, `marker` and the watchdog write lives in `<out>/state/` (`recording.json`, `rec.log`, `rec-rate.json`, `markers.jsonl`, `watch.pid`, `caffeinate.pid`, `rec-tests.jsonl`), never in the video repo. Casts go to `<video>/casts/` (already a protected raw folder). OBS keeps writing where its own settings say.
+
+Rulings made before the phase starts (my calls; the owner can overturn any of them at plan review):
+- `yt marker` sends the websocket request `CreateRecordChapter` (obs-websocket 5.5, OBS 30.2 or newer, Hybrid MP4 only) through the OBS client. The `obs-cmd` CLI is dropped: one dependency fewer and one password path.
+- The OBS password stays in the Keychain under `obs.keychain` in config, default service `obs-websocket`, account `yt`. The owner adds that entry once by typing `security add-generic-password -s obs-websocket -a yt -w` (it asks for the password; nothing lands in history). The episode-1 entry is not reused because its account name is an episode word.
+- `recording.json` counts as recording only while the watchdog pid it names is alive. A crashed `rec` must not block heavy jobs forever. The hook check stays a file read plus `process.kill(pid, 0)`, inside its 150 ms budget.
+- `yt obs setup` creates missing scenes and inputs from config and never edits or removes an existing one. It prints the plan first; `--apply` makes the changes. `/yt:record-prep` asks the owner before `--apply`.
+- Episode-only moment sources (judge, coordinator, handoff questions, `Publish ` commits) and the status strip stay behind. Moments get string ids so `yt hook check` can use them.
+- The terminal session is started by a Node command, not a shell script, so the clean-env pattern is built from `runtimeName()` parts and the vendor word never sits in a committed file.
+- Carried from Phase 3: `./install` fetches the Remotion usage skills at the pinned commit (`motion.skillsCommit: "a2824c67f8b4585c294a8101db9f9f0ad3c643f8"`), since today they are only on this machine.
+
+Phase 4 Review Focus (each has a test in the owning task):
+1. OBS closed, websocket off, wrong password, and a sandbox that blocks the port each give a different plain message; the sandbox one says "can't reach OBS from here" and that it says nothing about whether OBS is recording. Task 26.
+2. A `recording.json` left behind by a crash (dead watchdog pid) does not count as recording, and `yt rec status` clears it. Task 27.
+3. A marker sent while OBS is not recording, or not reachable, is still logged with `chapter: false` and the reason; `yt marker undo` voids the last live marker and prints what it voided; undo with nothing to undo exits 1 and changes nothing. Task 30.
+4. A config scene whose input is not a window capture is never "recreated" by the watchdog (today it loops). Task 28.
+5. A transcript line the adapter doesn't know (new type, missing fields) is skipped and counted, never a crash; rerunning `yt moments` keeps every id it gave before. Task 33.
+
+### Task 26: OBS client and config
+
+**Files:**
+- Create: `tools/obs/obs.mjs` (router: `scene`, `setup`, `window`), `tools/obs/lib/obs.mjs` (port of `obs.mjs` without the emulator helpers), `tools/obs/lib/reach.mjs`, `tools/obs/test/obs.test.mjs` (3 copied cases, emulator fixtures renamed neutral) plus new
+- Modify: `config/defaults.json`, `schema/video.schema.json` (`obs`, `recording` blocks), `tools/yt/` dispatch
+
+**Interfaces:**
+- Config: `obs: { url: "ws://localhost:4455", timeoutMs: 5000, keychain: { service: "obs-websocket", account: "yt" } }`; `recording: { scenes: { "<name>": { input, kind: "window"|"display"|"app", window: "<regex string>", shot: "window"|"region", audio: { muted: [...], live: [...] }, tracks: [1] } }, liveScene: "Terminal", session: null (slug), panes: [{ name: "agent", cwd: ".", agent: true }], watch: {...}, preflight: { minFreeGb: 50, heavyCpu: 150, heavyIgnore: ["OBS", "WindowServer", "kernel_task"] } }`. The defaults hold one `Terminal` scene with a window regex built from the session name; nothing names an episode.
+- Produces: `obsRequests(requests, { config, password? })`, `ObsError`, `resolveScene(scenes, wanted)`, `pickWindow(items, re, ignore)`, `createChapter(name, { config })`.
+- Produces: `reach(url, { connect, obsRunning }) -> { ok } | { ok: false, why: 'not-running' | 'websocket-off' | 'auth' | 'blocked', message }`. A TCP probe with `node:net` gives the error code; `pgrep -x obs` says whether OBS runs. Refused plus OBS running means websocket off; EPERM, EACCES or a timeout while OBS runs means blocked: "can't reach OBS from here (a sandbox may block the port). This says nothing about whether OBS is recording." An auth close or a Hello with no Identified means a wrong password, named by service and account, never the value.
+- `yt obs scene <name>` ports `scene.mjs`; `yt obs window <scene>` re-points a window capture to the newest matching window (the watchdog's `recreate`, without removing the input).
+
+- [ ] Copy, run copied tests. Expected: PASS after import edits.
+- [ ] New tests: each `reach` case above with fake `connect` and `obsRunning`; the password never appears in an error; config validates and rejects a scene with an unknown `kind`; `obsRequests` with a fake WebSocket server (`node:http` upgrade on a free port) does Hello, Identify with auth, one request and a failed request becoming `ObsError "<type> failed: <comment>"`. Run. Expected: FAIL.
+- [ ] Implement. `npm test`. Expected: all pass.
+- [ ] Commit `Port the OBS client and add the recording config`.
+
+### Task 27: `yt rec start|stop|status` and the recording state
+
+**Files:**
+- Create: `tools/rec/rec.mjs` (router), `tools/rec/lib/state.mjs`, `tools/rec/lib/control.mjs` (start, stop, status as functions taking `deps`: `obs`, `spawn`, `now`, `sleep`, `fs`), `tools/rec/lib/session.mjs` and `lib/watch.mjs` (ports), tests `session.test.mjs` and `watch.test.mjs` (copied, `coord-` case dropped) plus `state.test.mjs`, `control.test.mjs`
+- Modify: `hooks/lib/context.mjs` (`isRecording` checks the pid)
+
+**Interfaces:**
+- `recording.json`: `{ "startedAt": ISO, "watchPid": n, "scene": "Terminal", "video": "<slug>" }`. Written by `start` once OBS says `outputActive`, removed by `stop` and by the watchdog when it sees the recording end.
+- Produces: `readRecording(stateDir, { alive }) -> { recording, stale, state }`, `writeRecording`, `clearRecording`. `alive(pid)` is `process.kill(pid, 0)` behind a seam.
+- `start [--force]` refuses when preflight's audio checks fail (Task 28) and when the live scene has no passing `yt rec test` (Task 29), unless `--force`. Starts caffeinate and the detached watchdog. `stop` keeps the double-StopRecord retry, with the magic indexes named (`retryAfterChecks: 20`). `status` prints recording state, timecode, scene, watchdog and the last 3 log lines, and clears a stale file with a log line.
+
+- [ ] Copy the two lib files and their tests. Run. Expected: PASS.
+- [ ] New tests: stale file (dead pid) is not recording and `status` clears it; `start` with a fake OBS writes the file with the pid and refuses without a passing test for the scene; `stop` removes the file; `isRecording` in the hooks ignores a stale file and stays under 150 ms on a folder of 50 videos. Run. Expected: FAIL.
+- [ ] Implement. `npm test`. Expected: all pass.
+- [ ] Commit `Port rec start, stop and status with a recording state the hooks trust`.
+
+### Task 28: Preflight, check and the watchdog
+
+**Files:**
+- Create: `tools/rec/lib/preflight.mjs` (each check a function `(deps, config) -> { name, ok, detail }`), `tools/rec/lib/watchdog.mjs` (one `step(state, deps)` per interval, so the loop is testable), tests
+- Modify: `tools/rec/rec.mjs` (`check`, `preflight`, `watch`)
+
+**Interfaces:**
+- Preflight checks, in the episode-1 order: recording, full speed (>= 0.95), watchdog, capture live, audio per `recording.scenes[*].audio` (muted inputs muted, live inputs unmuted), terminal session running, every `agent: true` pane is an asciinema cast with an agent inside, no agent pane floating, no extra floating pane, no heavy job outside the session (`preflight.heavyCpu`, `heavyIgnore`), free disk on the volume of `paths.outputBase` above `minFreeGb`, caffeinate alive. Prints `ok/FAIL <name> (detail)`, exit 1 on any FAIL.
+- Watchdog markers go through the marker library (Task 30), not a spawned script. A non-ObsError in one step is logged with its stack and the loop goes on; three in a row stop it with a log line and a marker.
+- Only scenes with `kind: "window"` are sampled or recreated.
+- The zellij layout parse no longer depends on an 8-space indent (parse the KDL block structure).
+
+- [ ] New tests: a fake OBS and fake shell give one FAIL per check with its detail; a scene with `kind: "display"` is never recreated; a thrown `Error` in a step is logged and the next step runs; three in a row stop the loop; `parseLayout` reads a dump with 4-space and tab indents. Run. Expected: FAIL.
+- [ ] Implement. `npm test`. Expected: all pass.
+- [ ] Commit `Port preflight, check and the watchdog`.
+
+### Task 29: `yt rec test` (guard 1)
+
+**Files:**
+- Create: `tools/rec/lib/shot-test.mjs` (pure judging), I/O in `rec.mjs test`, `tools/rec/test/shot-test.test.mjs`, fixture clips made by ffmpeg in the test (a moving `testsrc2` with a sine tone on track 1 and silence on track 2; a still frame)
+
+**Interfaces:**
+- `yt rec test <scene> [--seconds 10]`: refuses while recording; switches to the scene, records `--seconds`, stops, then measures the file. Pictures: distinct frames per second (ffmpeg `mpdecimate`, counted). Sound: `volumedetect` mean and max per audio stream. Expected tracks come from `recording.scenes[scene].tracks`.
+- Produces: `judgeShot({ fps, distinctPerSec, tracks: [{ index, meanDb, maxDb }] }, expect, th) -> { ok, lines }`. Fails when distinct pictures per second are under `th.minDistinctPerSec` (default 5) while the source should move, or when an expected track's max is under `th.silentDb` (default -60 dB): "track 2 is silent (max -91 dB): this scene records no sound".
+- Appends `{ at, scene, ok, lines, file }` to `rec-tests.jsonl`; `rec start` reads it. The test file is left where OBS wrote it and its path printed (never deleted).
+
+- [ ] New tests: the moving clip with a tone passes; the still clip fails on pictures; the silent track fails and names it; `rec start` refuses a scene whose last test failed. Run. Expected: FAIL.
+- [ ] Implement. `npm test`. Expected: all pass.
+- [ ] Commit `Add yt rec test, the picture and sound test`.
+
+### Task 30: Markers and undo
+
+**Files:**
+- Create: `tools/marker/marker.mjs`, `tools/marker/lib/log.mjs`, `tools/marker/test/marker.test.mjs` (4 copied cases moved from the fake `obs-cmd` to a fake chapter function) plus new
+
+**Interfaces:**
+- `yt marker <name...>`: appends `{ id, at, name, chapter, error? }` to `markers.jsonl` (`id` is `k-` plus a counter), sends `CreateRecordChapter`, and prints `marker k-7 "<name>" logged. Undo: yt marker undo`.
+- `yt marker undo`: appends `{ at, void: "k-7" }` and prints what it voided. OBS chapters can't be removed, so the log wins; readers skip voided ids.
+- Produces: `readMarkers(text) -> [{ id, at, name, chapter }]` with voided ones dropped, used by moments.
+
+- [ ] Copy tests with the fake. Run. Expected: PASS after the seam change.
+- [ ] New tests: undo voids the last live marker and a second undo voids the one before; undo with none exits 1 and appends nothing; `readMarkers` skips voided ids; the print names the undo command. Run. Expected: FAIL.
+- [ ] Implement. `npm test`. Expected: all pass.
+- [ ] Commit `Add yt marker with an undo the edit respects`.
+
+### Task 31: Terminal session and casts
+
+**Files:**
+- Create: `tools/session/session.mjs` (`start`, `pane`), `tools/session/lib/layout.mjs` (KDL from `recording.panes`), `tools/session/lib/clean-env.mjs`, `tools/cast/cast.mjs` (`video`), `tools/cast/lib/cast.mjs` (port), tests (cast copied; clean-env cases rewritten in Node; layout new)
+- Modify: `config/defaults.json` (`cast: { theme, fonts, fontDirs, fontSize: 38, fps: 30, crf: 16 }`, the owner's current terminal theme and font as defaults)
+
+**Interfaces:**
+- `yt session start`: builds the layout (one pane per `recording.panes` entry, each running `yt session pane <name>`), a clean env (drops variables whose names start with the runtime's prefixes, built from `runtimeName()`, plus `AI_AGENT` and `ENABLE_*AI_MCP_SERVERS`), sets `YT_PROJECT` and `RECORDING=1`, then attaches to or creates the zellij session `recording.session ?? slug`. Hover-tip options kept.
+- `yt session pane <name>`: `asciinema rec --quiet --title <name> --command $SHELL <video>/casts/<YYYY-MM-DD-HHMMSS>-<name>.cast`, or a plain shell with a warning when asciinema is missing.
+- `yt cast video <cast> [--from T] [--to T] [--speed N] [--out f]`: port of `cast2video`, theme and fonts from config; `--speed` validated as a number.
+
+- [ ] Copy the cast lib and its tests. Run. Expected: PASS (the MP4 case skips without agg).
+- [ ] New tests: the layout has one pane per config entry with the right cwd and command; clean env drops the runtime's variables and keeps `PATH`, `HOME`, `TERM`; no committed file under `tools/session` holds the vendor word (checked by the existing doctor grep); a bad `--speed` is refused. Run. Expected: FAIL.
+- [ ] Implement. `npm test`. Expected: all pass.
+- [ ] Commit `Port the recorded terminal session and cast to video`.
+
+### Task 32: Clean app window and OBS scene setup
+
+**Files:**
+- Create: `tools/app/app.mjs` (`open`), `tools/app/lib/browser.mjs` (`chromeArgs` port, neutral), `tools/obs/lib/setup.mjs` (plan and apply), tests
+- Modify: `config/defaults.json` (`apps: {}`; each entry `{ url, width, height, scene }`; `browser.path` for Chrome)
+
+**Interfaces:**
+- `yt app open <name>`: starts the browser in app mode with its own empty profile in `<out>/state/profiles/<name>` and audio in the main process (`AudioServiceOutOfProcess` off, so the window capture records its sound), waits for the new window, re-points the scene's window input to it.
+- `yt obs setup [--apply]`: `planSetup(obsState, config) -> [{ action: 'create-scene' | 'create-input' | 'add-item', ... }]`; prints the plan; `--apply` runs only create actions. Window inputs are `screen_capture` with `{ type: 1, show_cursor: false }`. It never lists `display_uuid` or an app capture's `application` (OBS 33.0.1 crashes).
+
+- [ ] New tests: `chromeArgs` keeps the audio and empty-profile flags; `planSetup` on an OBS that has the scene but not the input plans one input and nothing else; an existing input with other settings is left alone; the plan never holds a remove or set-settings action. Run. Expected: FAIL.
+- [ ] Implement. `npm test`. Expected: all pass.
+- [ ] Commit `Add the clean app window and OBS scene setup from config`.
+
+### Task 33: `yt moments` with source adapters
+
+**Files:**
+- Create: `tools/moments/moments.mjs`, `tools/moments/lib/find.mjs` (port, episode sources dropped), `tools/moments/lib/sources.mjs` (adapters), `tools/moments/lib/ids.mjs`, `tools/moments/test/fixtures/transcript.jsonl` (shape of a real one, neutral content), tests (`find.test.mjs` generic cases copied) plus new
+- Modify: `config/defaults.json` (`moments: { longToolMs: 120000, turnGapMs: 60000, approxMs: 30000, sessionLogs: null }`)
+
+**Interfaces:**
+- Adapters, each `{ name, read(ctx) -> lines, toMoments(lines, ctx) -> moments }`: `transcript` (the runtime's session log folder for each agent pane's cwd; the folder name is built with `runtimeName()`; `sessionLogs` overrides it), `markers` (via `readMarkers`), `rec-log`, `git` (the video repo), `footage` and `casts` (for `where`).
+- Produces: `momentId(m) -> 'm-' + 8 hex of sha1(at|side|kind|text)`; `mergeMoments(old, fresh)` keeps every old id.
+- `yt moments [--since T] [--until T]` writes `moments/moments.json` (`[{ id, at, side, kind, text, where }]`, the shape `yt hook check` reads) and `moments/moments.md`, and prints coverage gaps: moments with no footage or cast covering them. With `--gaps`, it appends one scratchpad Log row per new gap, never twice for the same id.
+
+- [ ] Copy generic tests. Run. Expected: PASS.
+- [ ] New tests: the fixture transcript gives prompts, turn ends, a correction, a tool error and a long run; an unknown line type is skipped and counted; a rerun keeps old ids and adds new ones; voided markers do not become moments; a gap row is appended once; `yt hook check` on the written file finds the ids. Run. Expected: FAIL.
+- [ ] Implement. `npm test`. Expected: all pass.
+- [ ] Commit `Port moments with source adapters and stable ids`.
+
+### Task 34: Doctor, install, skills, docs and the sample recording
+
+**Files:**
+- Create: `skills/record-prep/SKILL.md`, `skills/moments/SKILL.md`, `docs/how-to/record-a-session.md` (written for this repo), `docs/how-to/find-moments.md`
+- Modify: `tools/doctor/lib/checks.mjs` (OBS 30.2 or newer; Keychain entry present, value never read into output; websocket reachable as a warning; asciinema, agg, zellij present; Screen Recording permission for the terminal, which the watchdog's screenshots need), `tools/install/` (Remotion skills at `motion.skillsCommit`), `sample/video.json` (one Terminal scene, one agent pane)
+
+**Interfaces:**
+- `/yt:record-prep` (owner-typed): runs `yt obs setup` and shows the plan, asks before `--apply`, runs `yt rec test` for each new kind of shot, `yt session start`, then gives the owner every command written in full, ending with `yt rec start` and `yt rec preflight`.
+- `/yt:moments` (owner-typed): runs `yt moments --gaps`, then shows the gaps and the moment count.
+
+- [ ] New tests: each doctor check's ok and fail line with fakes; install fetches the skills at the pinned commit into `skills/` and they stay ignored; both skills are typed-only and pass the text rules. Run. Expected: FAIL.
+- [ ] Implement. `npm test`. Expected: all pass.
+- [ ] Runnable result, needs the owner: the Keychain entry (they type the command) and a yes before OBS records. With both: `yt obs setup`, `yt rec test Terminal`, `yt session start`, an agent builds the sample's tiny timer in the recorded pane for two to three minutes with two markers and one undo, `yt rec stop`, `yt cast video`, `yt moments`, then `yt hook check` on the sample. Expected: a passing shot test, a cast and its MP4, `moments.json` with ids, the voided marker absent.
+- [ ] Commit `Add the record-prep and moments skills, doctor checks and docs`.
+- [ ] Phase review: one fresh reviewer on the Phase 4 range with this section's Review Focus; Critical and Important fixed in one pass with a failing test first; minors to the ledger.
+
+## Phases 5 to 7 (outline; each gets task-level detail here before it starts)
 
 ### Phase 5: Remaining guards
 - Recalibrated still-picture rule on a labelled set (guard 5), the optional wall test for walled-agent series (guard 7), undo printed by every verdict or approval command (rest of guard 10; `yt marker undo` lands in phase 4), the waiver report for changed sources.
