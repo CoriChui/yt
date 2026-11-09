@@ -322,6 +322,24 @@
               }
             },
             "additionalProperties": false
+          },
+          "decisions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^D\\d+$"
+            }
+          },
+          "evidence": {
+            "enum": [
+              "footage",
+              "cast",
+              "log",
+              "report",
+              "render",
+              "illustration",
+              "demo-later"
+            ]
           }
         },
         "additionalProperties": false,
@@ -331,6 +349,27 @@
             "out"
           ]
         }
+      }
+    },
+    "cuts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "decision",
+          "why"
+        ],
+        "properties": {
+          "decision": {
+            "type": "string",
+            "pattern": "^D\\d+$"
+          },
+          "why": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
       }
     }
   },

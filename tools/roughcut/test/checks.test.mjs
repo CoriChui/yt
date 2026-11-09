@@ -1,0 +1,141 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { loadConfig } from '../../core/lib/project.mjs'
+import { validate } from '../../core/lib/validate.mjs'
+import { coverage, decisionsFrom } from '../lib/coverage.mjs'
+import { honesty } from '../lib/honesty.mjs'
+import { linePicture } from '../lib/picture.mjs'
+import { analyzeStory } from '../lib/story.mjs'
+
+const { config } = loadConfig(null)
+const scratchpad = `# Scratchpad
+
+## Log
+
+| time | rec offset | what | fix | edit note |
+|---|---|---|---|---|
+
+## Decisions
+
+One line per owner-approved decision: \`- D1 (YYYY-MM-DD HH:MM): what was decided\`. The coverage check maps each one to a beat or to an explicit cut.
+
+- D1 (2026-11-09 10:00): open on the timer ringing
+- D2 (2026-11-09 10:05): show the first correction
+- D3 (2026-11-09 10:10): skip the install step
+
+## Open items
+- D9 (2026-11-09 11:00): not a decision, it is under another heading
+`
+const beat = over => ({ label: 'b', src: 'A', in: 0, dur: 2, evidence: 'footage', ...over })
+const cut = beats => ({ media: { A: '/m/a.mp4', T: '/m/card.mp4' }, beats })
+
+test('decisions are read from the Decisions section only', () => {
+  assert.deepEqual(decisionsFrom(scratchpad).map(d => d.id), ['D1', 'D2', 'D3'])
+  assert.equal(decisionsFrom(scratchpad)[0].text, 'open on the timer ringing')
+  assert.deepEqual(decisionsFrom('# no decisions here'), [])
+})
+
+test('coverage: a decision maps to a beat or an explicit cut', () => {
+  const c = { ...cut([beat({ label: 'Ring', decisions: ['D1'] }), beat({ label: 'Fix', decisions: ['D2', 'D7'] })]), cuts: [{ decision: 'D3', why: 'the install is dull' }] }
+  const r = coverage(decisionsFrom(scratchpad), c)
+  assert.deepEqual(r.uncovered, [])
+  assert.deepEqual(r.unknown, [{ id: 'D7', beat: 2 }])
+  const none = coverage(decisionsFrom(scratchpad), cut([beat({ decisions: ['D1'] })]))
+  assert.deepEqual(none.uncovered.map(d => d.id), ['D2', 'D3'])
+})
+
+test('the cut schema takes decisions, evidence and explicit cuts', () => {
+  const c = { ...cut([beat({ decisions: ['D1'] })]), cuts: [{ decision: 'D3', why: 'dull' }] }
+  assert.deepEqual(validate('cut', c), [])
+  assert.notDeepEqual(validate('cut', { ...c, cuts: [{ decision: 'D3' }] }), [], 'an explicit cut needs its reason')
+  assert.notDeepEqual(validate('cut', cut([beat({ evidence: 'vibes' })])), [])
+})
+
+test('honesty: every beat that is not a placeholder says what it shows', () => {
+  const r = honesty(cut([beat({ evidence: undefined, label: 'Bare' }), { label: 'Slate', placeholder: 3 }]), { config })
+  assert.equal(r.length, 1)
+  assert.match(r[0], /^beat 1 "Bare" at 0:00\.0: /)
+  assert.match(r[0], /evidence/)
+})
+
+test('honesty: an illustration says so in its heading or its voice line', () => {
+  const ill = beat({ label: 'Bytes', src: 'T', type: 'graphic', evidence: 'illustration' })
+  const shots = heading => [{ name: 's', composition: 'Card', beat: 1, props: { title: heading } }]
+  assert.equal(honesty(cut([ill]), { config, shots: shots('How the bytes move') }).length, 1)
+  assert.deepEqual(honesty(cut([ill]), { config, shots: shots('How the bytes move (illustration)') }), [])
+  assert.deepEqual(honesty(cut([{ ...ill, voice: 'This is an illustration of the layout.' }]), { config, shots: [] }), [])
+})
+
+test('honesty: a demo recorded later says so in the voice', () => {
+  const demo = beat({ label: 'Demo', evidence: 'demo-later', voice: 'Here is how the timer works.' })
+  assert.equal(honesty(cut([demo]), { config }).length, 1)
+  assert.deepEqual(honesty(cut([{ ...demo, voice: 'I re-ran it later to show how the timer works.' }]), { config }), [])
+})
+
+test('line vs picture: a spoken number must be on screen', () => {
+  const said = beat({ label: 'Tries', voice: 'It took 47 tries.' })
+  const r = linePicture(cut([said]), { config })
+  assert.equal(r.length, 1)
+  assert.match(r[0], /^beat 1 "Tries" at 0:00\.0: /)
+  assert.match(r[0], /47/)
+  assert.deepEqual(linePicture(cut([{ ...said, numbersShown: ['47'] }]), { config }), [])
+  assert.deepEqual(linePicture(cut([{ ...said, verify: ['47 tries'] }]), { config }), [])
+  assert.deepEqual(linePicture(cut([said]), { config, ocrByBeat: { 1: 'attempt 47 of 47' } }), [])
+  assert.equal(linePicture(cut([{ ...said, voice: 'It took forty-seven tries.' }]), { config }).length, 1)
+})
+
+test('line vs picture: a named thing must be on screen too', () => {
+  const named = beat({ label: 'Tool', voice: 'Then it opened Ghostty and ran `npm test`.' })
+  const r = linePicture(cut([named]), { config }).join('\n')
+  assert.match(r, /Ghostty/)
+  assert.match(r, /npm test/)
+  assert.deepEqual(linePicture(cut([named]), { config, ocrByBeat: { 1: 'ghostty  $ npm test' } }), [])
+  assert.deepEqual(linePicture(cut([beat({ voice: 'The timer rang. It rang again.' })]), { config }), [], 'sentence-first capitals are not names')
+})
+
+test('line vs picture: a graphic beat counts its own text as shown', () => {
+  const g = beat({ label: 'Card', src: 'T', type: 'graphic', evidence: 'render', voice: 'Three checks, then Ship.' })
+  const shots = [{ name: 'c', composition: 'Card', beat: 1, props: { title: 'Ship', items: ['3 checks'] } }]
+  assert.deepEqual(linePicture(cut([g]), { config, shots }), [])
+})
+
+test('the connectives finding names the configured words', () => {
+  const voiced = { beats: [{ label: 'a', src: 'A', in: 0, dur: 2, voice: 'It rang and it rang and it rang.' }] }
+  const f = analyzeStory(voiced, { ...config.story, connectives: ['moreover', 'hence'] }).findings.find(x => x.rule === 'connectives')
+  assert.match(f.detail, /moreover\/hence/)
+})
+
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const yt = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'yt', 'yt.mjs')
+function video(c, { pad = scratchpad, motion = { shots: [] } } = {}) {
+  const dir = mkdtempSync(join(tmpdir(), 'yt-checks-'))
+  writeFileSync(join(dir, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'p' } }))
+  writeFileSync(join(dir, 'cut.json'), JSON.stringify(c))
+  writeFileSync(join(dir, 'scratchpad.md'), pad)
+  writeFileSync(join(dir, 'motion.json'), JSON.stringify(motion))
+  return dir
+}
+const run = (dir, ...args) => spawnSync(process.execPath, [yt, 'cut', ...args], { cwd: dir, encoding: 'utf8', env: { ...process.env, YT_PROJECT: '' } })
+
+test('yt cut coverage lists uncovered and unknown decisions and exits 1', () => {
+  const r = run(video(cut([beat({ label: 'Ring', decisions: ['D1', 'D8'] })])), 'coverage')
+  assert.equal(r.status, 1)
+  assert.match(r.stdout, /D2 .*show the first correction.* maps to no beat/)
+  assert.match(r.stdout, /beat 1 "Ring" at 0:00\.0 names D8/)
+  const ok = run(video({ ...cut([beat({ decisions: ['D1', 'D2'] })]), cuts: [{ decision: 'D3', why: 'dull' }] }), 'coverage')
+  assert.equal(ok.status, 0, ok.stdout)
+})
+
+test('yt cut honesty runs honesty and line vs picture with the motion list', () => {
+  const g = beat({ label: 'Card', src: 'T', type: 'graphic', evidence: 'illustration', voice: 'Three steps.' })
+  const motion = { shots: [{ name: 'c', composition: 'Card', beat: 1, props: { title: 'Three steps (illustration)', items: ['3'] } }] }
+  assert.equal(run(video(cut([g]), { motion }), 'honesty').status, 0)
+  const bad = run(video(cut([beat({ label: 'Tries', voice: 'It took 47 tries.' })])), 'honesty')
+  assert.equal(bad.status, 1)
+  assert.match(bad.stdout, /beat 1 "Tries".*47/)
+})

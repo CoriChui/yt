@@ -217,7 +217,7 @@ export function analyzeStory(cut, { thresholds = {}, connectives = [], starts = 
   if (status.length) add('status-line', 'warn', `voice of ${T.statusMaxWords} words or fewer, or only sentences of ${T.statusSentenceMaxWords} or fewer, and no peak: ${status.map((b) => `"${b.voice.trim()}"`).join(', ')}`, status);
 
   // 7 connectives
-  if (wordsTotal && connRate < T.connectivesPer1000) add('connectives', 'warn', `${connRate} because/but/so/then/which per 1,000 spoken words (${connTotal} in ${wordsTotal}), wanted ${T.connectivesPer1000}`);
+  if (wordsTotal && connRate < T.connectivesPer1000) add('connectives', 'warn', `${connRate} ${connectives.join('/')} per 1,000 spoken words (${connTotal} in ${wordsTotal}), wanted ${T.connectivesPer1000}`);
 
   // 8 number-without-picture
   for (const b of bs) {

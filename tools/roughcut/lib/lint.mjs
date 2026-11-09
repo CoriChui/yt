@@ -35,6 +35,13 @@ function schemaProblem(raw, starts, line) {
   return `beat ${i + 1}${label} at ${fmtTimeline(starts[i] ?? 0)}: ${reason}`
 }
 
+/** For checks that read the raw cut list: i -> 'beat 3 "Ring" at 0:07.5'. Works on a broken cut too. */
+export function rawPlacer(raw, config) {
+  const fps = Number.isInteger(raw?.fps) && raw.fps > 0 ? raw.fps : config.timeline.fps
+  const starts = lenientStarts(raw ?? {}, fps)
+  return i => `beat ${i + 1}${raw.beats?.[i]?.label ? ` "${raw.beats[i].label}"` : ''} at ${fmtTimeline(starts[i] ?? 0)}`
+}
+
 export function lint(raw, { config }) {
   const fps = Number.isInteger(raw?.fps) && raw.fps > 0 ? raw.fps : config.timeline.fps
   const starts = lenientStarts(raw ?? {}, fps)

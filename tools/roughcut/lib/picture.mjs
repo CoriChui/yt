@@ -1,0 +1,37 @@
+// Guard 6, line vs picture: a number or a named thing in the voice line must be on screen,
+// in numbersShown, the beat's verify text or target, the graphic's own text, or the OCR text
+// of the beat's frames (ocrByBeat, keyed by 1-based beat number). AGENTS.md: "A number is
+// spoken only when the picture shows it."
+import { rawPlacer } from './lint.mjs'
+import { numbersIn } from './story.mjs'
+import { shotText, strings } from './honesty.mjs'
+
+/** Names in a voice line: `code spans` and capitalised words that don't start a sentence. */
+export function namesIn(voice, ignore = []) {
+  const skip = new Set(ignore.map(w => w.toLowerCase()))
+  const out = [...String(voice).matchAll(/`([^`]+)`/g)].map(m => m[1].trim())
+  const plain = String(voice).replace(/`[^`]+`/g, ' ')
+  for (const m of plain.matchAll(/\b[A-Z][A-Za-z0-9]+\b/g)) {
+    const before = plain.slice(0, m.index).trimEnd()
+    if (before === '' || /[.!?:]$/.test(before)) continue
+    if (!skip.has(m[0].toLowerCase())) out.push(m[0])
+  }
+  return [...new Set(out)]
+}
+
+export function linePicture(cut, { config, ocrByBeat = null, shots = [] }) {
+  const where = rawPlacer(cut, config)
+  const out = []
+  ;(cut.beats ?? []).forEach((b, i) => {
+    const voice = String(b?.voice ?? '').trim()
+    if (!voice) return
+    const shown = [...strings(b.numbersShown), ...strings(b.verify), ...strings(b.fx?.target), shotText(shots, i + 1), ocrByBeat?.[i + 1] ?? ''].join(' ')
+    const shownNumbers = new Set(numbersIn(shown))
+    const numbers = [...new Set(numbersIn(voice))].filter(n => !shownNumbers.has(n))
+    const lower = shown.toLowerCase()
+    const names = namesIn(voice, config.picture.ignoreWords).filter(n => !lower.includes(n.toLowerCase()))
+    if (numbers.length) out.push(`${where(i)}: said but not on screen: ${numbers.join(', ')} (show it, or add it to numbersShown only if the picture really shows it)`)
+    if (names.length) out.push(`${where(i)}: named but not on screen: ${names.join(', ')}`)
+  })
+  return out
+}

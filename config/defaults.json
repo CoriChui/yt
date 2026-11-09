@@ -22,6 +22,8 @@
     },
     "connectives": ["because", "but", "so", "then", "which"]
   },
+  "honesty": { "laterWords": ["later", "re-ran", "re-run", "demo"] },
+  "picture": { "ignoreWords": ["I", "OK"] },
   "timeline": { "fps": 60, "width": 3840, "height": 2160 },
   "guard": {
     "denyCommands": ["googleapis\\.com/upload/youtube", "\\byoutube\\b.*\\bupload\\b", "\\bbutler\\s+push\\b"],
