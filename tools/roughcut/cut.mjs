@@ -9,6 +9,7 @@
 // yt cut preview [cut.json] [-o out.mp4] [--focus] [--height 1080]     one watchable file of the whole cut
 // yt cut qa [cut.json] [--changed | --beats 3,5] [--gate] [--baseline] [--preview file.mp4]   the QA gate; exit 1 when it is closed
 // yt cut install-resolve                                       installs the Resolve menu script
+// yt cut paper [cut.json]                                       the paper edit: the story in words, written to paper-edit.md
 // yt cut calibrate-still [--labels file]                         the still-picture limit against labelled clips
 // The cut list defaults to cut.json in the video folder. yt build runs these in order.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -31,8 +32,9 @@ import { preview } from './preview.mjs'
 import { fmtTimeline } from './lib/timeline.mjs'
 import { luaString, resolveScriptDirs } from './lib/resolve.mjs'
 import { runQa } from './qa.mjs'
+import { paperEdit } from './lib/paper.mjs'
 
-const USAGE = 'usage: yt cut lint|story|coverage|honesty|verify|focus|timeline|preview|qa [cut.json] [options] | yt cut install-resolve | yt cut calibrate-still [--labels file]'
+const USAGE = 'usage: yt cut lint|story|coverage|honesty|verify|focus|timeline|preview|qa [cut.json] [options] | yt cut paper [cut.json] | yt cut install-resolve | yt cut calibrate-still [--labels file]'
 
 function fail(msg, code = 1) {
   console.error(`yt cut: ${msg}`)
@@ -240,6 +242,16 @@ else if (sub === 'timeline') runTimelineCmd(rest)
 else if (sub === 'focus') await runFocusCmd(rest)
 else if (sub === 'preview') runPreviewCmd(rest)
 else if (sub === 'qa') await runQaCmd(rest)
+else if (sub === 'paper') {
+  const { root, config, file, raw } = context(rest)
+  let verify = null
+  try { verify = JSON.parse(readFileSync(join(verifyDir(config, file), 'report.json'), 'utf8')) } catch { /* no verify run yet */ }
+  try {
+    const out = join(root, 'paper-edit.md')
+    writeFileSync(out, paperEdit(raw, { config, verify }))
+    console.log(`yt cut: paper edit in ${out}`)
+  } catch (e) { fail(e.message) }
+}
 else if (sub === 'install-resolve') installResolve()
 else if (sub === 'calibrate-still') {
   let root = null
