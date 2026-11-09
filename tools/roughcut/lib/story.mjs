@@ -49,8 +49,18 @@ export function numberWords(tok) {
   }
   return [...w, ...(frac ? ['point', ...[...frac].map((d) => ONES[Number(d)])] : [])];
 }
+// Known limits, read the plain way for now: a clock time ("10:05" is ten five, not ten oh five), money ("$5"
+// is five, with no dollars) and a minus sign ("-3" is three).
 const NUM = /\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?/g;
 const letterRuns = (s) => s.split(/[^A-Za-z]+/).filter(Boolean);
+const ORDINAL = { one: 'first', two: 'second', three: 'third', five: 'fifth', eight: 'eighth', nine: 'ninth', twelve: 'twelfth' };
+/** The last word of a number as an ordinal: one -> first, twenty-one -> twenty-first, twenty -> twentieth. */
+const ordinal = (word) => {
+  const parts = word.split('-');
+  const last = parts.pop();
+  const o = ORDINAL[last] ?? (last.endsWith('y') ? `${last.slice(0, -1)}ieth` : `${last}th`);
+  return [...parts, o].join('-');
+};
 const tokenSpoken = (tok) => {
   if (!/\d/.test(tok)) return [tok];
   const out = [];
@@ -59,6 +69,12 @@ const tokenSpoken = (tok) => {
   for (const m of tok.matchAll(NUM)) {
     out.push(...letterRuns(tok.slice(last, m.index)), ...numberWords(m[0]));
     last = m.index + m[0].length;
+    // 1st, 2nd, 3rd, 4th: the suffix makes the number an ordinal
+    const suffix = /^(st|nd|rd|th)(?![A-Za-z])/i.exec(tok.slice(last));
+    if (suffix && !m[0].includes('.')) {
+      out.push(ordinal(out.pop()));
+      last += suffix[0].length;
+    }
     if (percent && tok[last] === '%') {
       out.push('percent');
       percent = false;

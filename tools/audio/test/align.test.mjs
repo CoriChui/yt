@@ -86,3 +86,31 @@ test('formatCompare names each missing, extra and changed word with its time in 
   assert.match(formatCompare(r2), /missing from the voice \(1\)\n {2}after recording 0:01\.5 {2}"delta epsilon"/);
   assert.match(formatCompare(r2), /extra in the voice \(1\)\n {2}recording 0:00\.4 {2}"beta"/);
 });
+
+test('ordinals are read as ordinals: 1st, 2nd, 3rd, 4th, 21st, 100th', () => {
+  assert.deepEqual(spokenTokens('1st 2nd 3rd 4th 12th 20th 21st 100th'), ['first', 'second', 'third', 'fourth', 'twelfth', 'twentieth', 'twenty-first', 'one', 'hundredth']);
+  assert.deepEqual(normalizeWord('21st'), ['twenty', 'first']);
+  // the script says "1st", whisper wrote "first": no difference
+  const r = compare(say('the first take'), 'the 1st take');
+  assert.equal(r.changed.length + r.missing.length + r.extra.length, 0);
+});
+
+test('a changed number is named once, not once per spoken word', () => {
+  const r = compare(say('In 2005 it ran.'), 'In 1986 it ran.');
+  assert.equal(r.changed.length, 1);
+  assert.equal(r.changed[0].script, '1986');
+  assert.equal(r.changed[0].said, '2005');
+  assert.match(formatCompare(r), /script "1986" {2}said "2005"/);
+  const m = compare(say('In it ran.'), 'In 1986 it ran.');
+  assert.equal(m.missing[0].word, '1986');
+  // two written words that are the same still show twice
+  const twice = compare(say('it ran'), 'it ran very very');
+  assert.equal(twice.missing[0].word, 'very very');
+});
+
+test('pace per paragraph counts words the way the cue sheet does', () => {
+  const text = 'In 1986, about 40% of the tools were well-known.';
+  const r = compare(say(text), text);
+  assert.equal(r.paragraphs[0].words, spokenWords(text));
+  assert.equal(r.paragraphs[0].words, 11);
+});

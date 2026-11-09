@@ -1,6 +1,6 @@
 // Compare what was said with what the script says, word by word.
 
-import { spokenTokens } from '../../roughcut/lib/story.mjs';
+import { spokenTokens, spokenWords } from '../../roughcut/lib/story.mjs';
 
 const NUMBER_WORDS = new Set(['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety', 'hundred', 'thousand', 'million', 'billion']);
 
@@ -25,21 +25,30 @@ function dropNumberAnd(tokens) {
   return tokens.filter((t, i) => !(t.n === 'and' && tokens[i - 1] && NUMBER_WORDS.has(tokens[i - 1].n) && tokens[i + 1] && NUMBER_WORDS.has(tokens[i + 1].n)));
 }
 
-/** Tokens for the transcript: [{n, word, start, end}], one written word may give several. */
+/** Tokens for the transcript: [{n, word, wi, start, end}], one written word (index wi) may give several. */
 export function tokensFromWords(words) {
   const toks = [];
-  for (const w of words) for (const n of normalizeWord(w.word)) toks.push({ n, word: w.word, start: w.start, end: w.end });
+  words.forEach((w, wi) => {
+    for (const n of normalizeWord(w.word)) toks.push({ n, word: w.word, wi, start: w.start, end: w.end });
+  });
   return dropNumberAnd(toks);
 }
 
-/** Tokens for the script, with the paragraph index (paragraphs are separated by blank lines). */
+/** The written words behind a run of tokens, each once ("1986" gives three tokens but is one word). */
+const writtenWords = (toks) => toks.filter((t, i) => i === 0 || t.wi !== toks[i - 1].wi).map((t) => t.word).join(' ');
+
+/** Tokens for the script, with the paragraph index (paragraphs are separated by blank lines) and the written word's index wi. */
 export function tokensFromScript(text) {
   const toks = [];
   const paras = text.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+  let wi = 0;
   paras.forEach((p, para) => {
-    for (const word of p.split(/\s+/)) for (const n of normalizeWord(word)) toks.push({ n, word, para });
+    for (const word of p.split(/\s+/)) {
+      for (const n of normalizeWord(word)) toks.push({ n, word, para, wi });
+      wi++;
+    }
   });
-  return { tokens: dropNumberAnd(toks), paragraphs: paras.length };
+  return { tokens: dropNumberAnd(toks), paragraphs: paras.length, texts: paras };
 }
 
 /** Edit script by longest common subsequence. Ops: eq, del (in script only), ins (in transcript only). */
@@ -70,7 +79,7 @@ export function diffTokens(script, spoken) {
  */
 export function compare(words, scriptText) {
   const spoken = tokensFromWords(words);
-  const { tokens: script, paragraphs } = tokensFromScript(scriptText);
+  const { tokens: script, paragraphs, texts } = tokensFromScript(scriptText);
   const ops = diffTokens(script, spoken);
   const missing = [];
   const extra = [];
@@ -90,20 +99,21 @@ export function compare(words, scriptText) {
     const said = inss.map((o) => spoken[o.t]);
     const wrote = dels.map((o) => script[o.s]);
     if (dels.length && inss.length) {
-      changed.push({ script: wrote.map((t) => t.word).join(' '), said: said.map((t) => t.word).join(' '), at: said[0].start, end: said[said.length - 1].end });
+      changed.push({ script: writtenWords(wrote), said: writtenWords(said), at: said[0].start, end: said[said.length - 1].end });
       // a changed word still anchors timing for its paragraph
       dels.forEach((o, x) => { matched[o.s] = said[Math.min(x, said.length - 1)]; });
     } else if (dels.length) {
-      missing.push({ word: wrote.map((t) => t.word).join(' '), near: lastTime });
+      missing.push({ word: writtenWords(wrote), near: lastTime });
     } else {
-      extra.push({ word: said.map((t) => t.word).join(' '), at: said[0].start, end: said[said.length - 1].end });
+      extra.push({ word: writtenWords(said), at: said[0].start, end: said[said.length - 1].end });
     }
   }
   const paras = [];
   for (let p = 0; p < paragraphs; p++) {
     const idx = script.map((t, i) => (t.para === p ? i : -1)).filter((i) => i >= 0);
     const hit = idx.map((i) => matched[i]).filter(Boolean);
-    const scriptWords = script.filter((t) => t.para === p).length;
+    // counted the way the cue sheet counts (spokenWords), so the two paces agree
+    const scriptWords = spokenWords(texts[p]);
     if (!hit.length) {
       paras.push({ paragraph: p + 1, words: scriptWords, start: null, end: null, seconds: null, wpm: null });
       continue;
