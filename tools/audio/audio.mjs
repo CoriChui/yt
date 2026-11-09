@@ -3,6 +3,7 @@
 // yt audio loudness <file> [--fix]                 measure against audio.targetLufs / peakDbtp; --fix normalizes
 // yt audio transcribe <voice> [--glossary file]    words.json, srt and txt from whisper.cpp (audio.model)
 // yt audio script-check <words.json> [script.txt]  what was said against the script (default voiceover.txt)
+// yt audio script [cut.json]                      voiceover.txt (what the owner reads) and the cue sheet
 //
 // Every output goes to <output>/audio/. Nothing is ever written into voice/ or another raw folder.
 import { spawnSync } from 'node:child_process';
@@ -16,9 +17,11 @@ import { compare, formatCompare } from './lib/align.mjs';
 import { audioDir, cleanupArgs, fixArgs, measureArgs, modelPath, outputProblem, whisperArgs, whisperInputArgs } from './lib/args.mjs';
 import { splitCaptions, toSrt } from './lib/captions.mjs';
 import { formatReport, judge, parseLoudnorm } from './lib/loudness.mjs';
+import { voiceoverScript } from './lib/script.mjs';
 import { checkGlossary, parseGlossary, wordsFromWhisper } from './lib/whisper.mjs';
+import { fmtTimeline } from '../roughcut/lib/timeline.mjs';
 
-const USAGE = 'usage: yt audio cleanup <in> [--deess] | loudness <file> [--fix] | transcribe <voice> [--glossary file] | script-check <words.json> [script.txt]';
+const USAGE = 'usage: yt audio script [cut.json] | cleanup <in> [--deess] | loudness <file> [--fix] | transcribe <voice> [--glossary file] | script-check <words.json> [script.txt]';
 
 function fail(msg) {
   console.error(`yt audio: ${msg}`);
@@ -75,6 +78,7 @@ function input(ctx, file) {
 
 /** An output file in <output>/audio, refused when it would land in a raw folder or on its input. */
 function output(ctx, name, from = null) {
+  if (!ctx.config.paths?.output) fail('no output folder: video.json needs a slug (or paths.output)');
   const dir = audioDir(ctx.config);
   const file = path.join(dir, name);
   const bad = outputProblem(file, ctx);
@@ -186,7 +190,40 @@ function scriptCheck(ctx, argv) {
   process.exitCode = r.changed.length + r.missing.length + r.extra.length ? 1 : 0;
 }
 
-const COMMANDS = { cleanup, loudness, transcribe, 'script-check': scriptCheck };
+function readCutFile(ctx, file) {
+  const p = path.resolve(file ?? path.join(ctx.root, 'cut.json'));
+  try {
+    return { file: p, raw: JSON.parse(fs.readFileSync(p, 'utf8')) };
+  } catch (e) {
+    fail(`could not read the cut list ${p}: ${e.message}`);
+  }
+}
+
+// The script is made from the cut list's voice lines; edit those, then run this again.
+function script(ctx, argv) {
+  const { pos } = parseArgs(argv, {});
+  if (pos.length > 1) fail('usage: yt audio script [cut.json]');
+  const { raw } = readCutFile(ctx, pos[0]);
+  let s;
+  try {
+    s = voiceoverScript(raw, { maxWpm: ctx.config.audio.maxWpm, config: ctx.config });
+  } catch (e) {
+    fail(`${e.message}\nrun yt cut lint first`);
+  }
+  const txt = path.join(ctx.root, 'voiceover.txt');
+  const bad = outputProblem(txt, ctx);
+  if (bad) fail(bad);
+  const cues = output(ctx, 'voiceover-cues.md');
+  fs.writeFileSync(txt, s.text);
+  fs.writeFileSync(cues, s.cues);
+  const voiced = s.lines.filter((l) => l.voice);
+  console.log(`${voiced.length} voice lines, ${voiced.reduce((a, l) => a + l.words, 0)} words`);
+  for (const l of s.lines.filter((x) => x.flags.includes('too fast'))) console.log(`  too fast: beat ${l.beat} "${l.label}" at ${fmtTimeline(l.start)}, ${l.words} words in ${l.length.toFixed(1)} s is ${l.wpm} wpm (over ${ctx.config.audio.maxWpm})`);
+  console.log(`wrote ${txt}`);
+  console.log(`wrote ${cues}`);
+}
+
+const COMMANDS = { script, cleanup, loudness, transcribe, 'script-check': scriptCheck };
 
 const [cmd, ...rest] = process.argv.slice(2);
 if (!Object.hasOwn(COMMANDS, cmd ?? '')) {
