@@ -102,6 +102,7 @@
   },
   "apps": {},
   "browser": { "path": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" },
+  "moments": { "longToolMs": 120000, "turnGapMs": 60000, "approxMs": 30000, "sessionLogs": null, "entrypoints": ["cli"], "footageDirs": ["~/Movies"] },
   "cast": {
     "theme": "1e1e2e,cdd6f4,45475a,f38ba8,a6e3a1,f9e2af,89b4fa,f5c2e7,94e2d5,a6adc8,585b70,f37799,89d88b,ebd391,74a8fc,f2aede,6bd7ca,bac2de",
     "fonts": "MesloLGLDZ Nerd Font Mono,STIX Two Math,Apple Symbols",
