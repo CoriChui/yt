@@ -83,6 +83,11 @@
   },
   "loudness": { "maxStepLu": null, "windowSec": 3 },
   "voice": { "file": null },
+  "packaging": {
+    "titleMax": 60, "closeSec": 20, "privacyWordsFile": null,
+    "vendorNames": ["OpenAI", "ChatGPT", "GPT", "Gemini", "Copilot", "Codex", "DeepSeek", "Grok", "Llama", "Mistral"],
+    "stockPhrases": ["dive into", "deep dive", "delve", "let's dive", "game-changer", "game changer", "unleash", "unlock the power", "seamless", "elevate", "in today's fast-paced", "it's worth noting", "buckle up", "without further ado", "journey", "revolutionize", "harness the power", "the world of", "perfectly", "flawless", "first try", "fully automated"]
+  },
   "audio": {
     "model": "~/Library/Caches/yt/whisper/ggml-large-v3-turbo.bin", "language": "en",
     "cleanup": ["highpass=f=80", "afftdn=nr=8:nf=-50:tn=0"], "deess": "deesser=i=0.3",

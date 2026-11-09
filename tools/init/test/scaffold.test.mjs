@@ -113,3 +113,11 @@ test('the project template and the sample ignore outlier caches, thumbnails and 
     for (const p of ['hook/outliers/cache/', 'hook/outliers/thumbs/', 'hook/outliers/sheet.png']) assert.ok(lines.includes(p), `${file}: ${p}`)
   }
 })
+
+test('plan writes the packaging answers template, with no synthetic answer until the owner gives one', () => {
+  const f = planScaffold(base).files.find(f => f.path === '/v/timer/packaging/upload.json')
+  assert.ok(f, 'no packaging/upload.json planned')
+  const u = JSON.parse(f.content)
+  assert.equal(u.description, 'description.md')
+  assert.deepEqual(u.synthetic, { answer: null, why: '' })
+})
