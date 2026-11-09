@@ -1,0 +1,146 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { loadConfig } from '../../core/lib/project.mjs'
+import { buildSteps, finalLine, readHandoff, runBuild, summaryLine, tail } from '../build.mjs'
+import { judgeReport, manualSteps, parseReport, runResolve } from '../lib/resolve-click.mjs'
+
+const { config } = loadConfig(null)
+const yt = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'yt', 'yt.mjs')
+const names = steps => steps.map(s => s.name)
+const args = (steps, n) => steps.find(s => s.name === n).argv.slice(1)
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'yt-build-'))
+
+test('a round runs every check in the spec order, honesty after verify so it has the OCR text', () => {
+  const steps = buildSteps('/v/cut.json', { config, root: '/v' })
+  assert.deepEqual(names(steps), ['lint', 'story', 'coverage', 'verify', 'honesty', 'focus', 'timeline', 'preview', 'qa'])
+  assert.deepEqual(args(steps, 'timeline'), ['cut', 'timeline', '/v/cut.json', '--focus'])
+  assert.deepEqual(args(steps, 'preview'), ['cut', 'preview', '/v/cut.json', '--focus'])
+  assert.deepEqual(args(steps, 'qa'), ['cut', 'qa', '/v/cut.json', '--changed', '--gate'])
+})
+
+test('options: finals, a full gate, no verify, and the Resolve import last', () => {
+  const steps = buildSteps('/v/cut.json', { config, root: '/v', final: true, all: true, verify: false, resolve: true })
+  assert.deepEqual(names(steps), ['lint', 'story', 'coverage', 'honesty', 'focus', 'timeline', 'preview', 'qa', 'resolve'])
+  assert.ok(args(steps, 'focus').includes('--final'))
+  assert.ok(!args(steps, 'qa').includes('--changed'))
+  assert.equal(steps.at(-1).resolve, true)
+})
+
+test('a video with a captions script rebuilds its captions right before the timeline', () => {
+  const steps = buildSteps('/v/cut.json', { config: { ...config, captions: { ...config.captions, script: 'subs.mjs' } }, root: '/v' })
+  assert.deepEqual(names(steps).slice(5, 8), ['focus', 'captions', 'timeline'])
+  assert.deepEqual(steps.find(s => s.name === 'captions').argv, ['/v/subs.mjs', '/v/cut.json'])
+})
+
+test('stops at the first failing step, shows its last lines, and logs the times', async () => {
+  const dir = tmp()
+  const printed = []
+  let clock = 0
+  const ran = []
+  const run = async step => {
+    ran.push(step.name)
+    clock += 1500
+    return step.name === 'coverage' ? { ok: false, output: 'line 1\nD2 maps to no beat\n' } : { ok: true, output: `${step.name} done\n` }
+  }
+  const res = await runBuild(buildSteps('/v/cut.json', { config, root: '/v' }), { run, logDir: dir, label: 'cut', now: () => clock, print: l => printed.push(l) })
+  assert.equal(res.ok, false)
+  assert.deepEqual(ran, ['lint', 'story', 'coverage'])
+  assert.ok(printed.some(l => l.includes('FAILED') && l.startsWith('  coverage')))
+  assert.ok(printed.some(l => l.includes('D2 maps to no beat')))
+  const log = fs.readFileSync(path.join(dir, 'timings.jsonl'), 'utf8').trim().split('\n').map(l => JSON.parse(l))
+  assert.deepEqual(log[0].steps.map(s => [s.name, s.ok, s.sec]), [['lint', true, 1.5], ['story', true, 1.5], ['coverage', false, 1.5]])
+})
+
+test('summary lines read in seconds under a minute and minutes above', () => {
+  assert.match(summaryLine({ name: 'qa', ok: true, sec: 125 }), /qa +ok +2 min 05 s/)
+  assert.deepEqual(tail('a\n\nb\nc\n', 2), ['b', 'c'])
+})
+
+const report = 'project=sample\ntimeline=Sample rough cut 2026-11-09 13:24\nframes=300\nitems=3\noffline=0\nmarkers=3 of 3\naudio_tracks=2\nhook_check=SKIP\n'
+
+test('the Resolve report is read and judged: offline clips, missing markers and errors fail', () => {
+  const r = parseReport(report)
+  assert.deepEqual([r.timeline, r.items, r.offline, r.markersAdded, r.markersOf], ['Sample rough cut 2026-11-09 13:24', 3, 0, 3, 3])
+  assert.deepEqual(judgeReport(r), [])
+  assert.match(judgeReport(parseReport(report.replace('offline=0', 'offline=1'))).join(), /offline/)
+  assert.match(judgeReport(parseReport(report.replace('markers=3 of 3', 'markers=2 of 3'))).join(), /markers/)
+  assert.match(judgeReport(parseReport('error=Resolve could not import /x.fcpxml\n')).join(), /could not import/)
+  assert.match(judgeReport(parseReport(report.replace('hook_check=SKIP', 'hook_check=FAIL'))).join(), /hook/)
+})
+
+test('the manual steps name the FCPXML, the project and the marker script, and say Resolve has nothing yet', () => {
+  const text = manualSteps({ fcpxml: '/m/cut.fcpxml', project: 'sample', scriptName: 'yt_import', why: 'no Accessibility permission' }).join('\n')
+  assert.match(text, /Resolve does not have the new timeline yet/)
+  assert.match(text, /no Accessibility permission/)
+  assert.match(text, /\/m\/cut\.fcpxml/)
+  assert.match(text, /File > Import > Timeline/)
+  assert.match(text, /Workspace > Scripts > yt_import/)
+})
+
+function fakes(over = {}) {
+  let mtime = 1
+  const d = {
+    running: () => true,
+    accessible: () => true,
+    click: () => { mtime = 2; return { exitCode: 0 } },
+    sleep: async () => {},
+    now: (() => { let t = 0; return () => (t += 2000) })(),
+    reportMtime: () => mtime,
+    readReport: () => report,
+    ...over,
+  }
+  return d
+}
+const spec = { fcpxml: '/m/cut.fcpxml', project: 'sample', scriptName: 'yt_import', waitSec: 10 }
+
+test('a click that writes a good report brings the timeline back', async () => {
+  const r = await runResolve(spec, fakes())
+  assert.equal(r.ok, true)
+  assert.equal(r.timeline, 'Sample rough cut 2026-11-09 13:24')
+})
+
+test('Resolve closed, no Accessibility permission, or no report in time each give the manual steps', async () => {
+  for (const [over, why] of [[{ running: () => false }, /not running/], [{ accessible: () => false }, /Accessibility/], [{ click: () => ({ exitCode: null }) }, /playback/]]) {
+    const r = await runResolve(spec, fakes(over))
+    assert.equal(r.ok, false)
+    assert.match(r.output, why)
+    assert.match(r.output, /Resolve does not have the new timeline yet/)
+  }
+})
+
+test('a report with an offline clip fails and still gives the manual steps', async () => {
+  const r = await runResolve(spec, fakes({ readReport: () => report.replace('offline=0', 'offline=1') }))
+  assert.equal(r.ok, false)
+  assert.match(r.output, /offline/)
+})
+
+test('the last line always names the timeline and says whether Resolve has it', () => {
+  assert.match(finalLine({ timelineName: 'Cut 1', project: 'sample' }, { resolve: true, ok: true }), /Timeline "Cut 1" is in Resolve, project "sample"/)
+  assert.match(finalLine({ timelineName: 'Cut 1', project: 'sample' }, { resolve: true, ok: false }), /"Cut 1" is built, but Resolve does not have it yet/)
+  assert.match(finalLine({ timelineName: 'Cut 1', project: 'sample' }, { resolve: false, ok: true }), /Resolve was not touched/)
+  assert.match(finalLine(null, { resolve: false, ok: false }), /No new timeline/)
+})
+
+test('the hand-off file gives the timeline name, the FCPXML and the report path', () => {
+  const f = path.join(tmp(), 'next-import.lua')
+  fs.writeFileSync(f, 'return {\n  fcpxml = "/m/cut.fcpxml",\n  timelineName = "Cut \\"one\\" 2026",\n  project = "sample",\n  report = "/m/resolve-report.txt",\n}\n')
+  assert.deepEqual(readHandoff(f), { fcpxml: '/m/cut.fcpxml', timelineName: 'Cut "one" 2026', project: 'sample', report: '/m/resolve-report.txt' })
+  assert.equal(readHandoff(path.join(tmp(), 'none.lua')), null)
+})
+
+test('yt build refuses while OBS records', () => {
+  const dir = tmp()
+  const out = path.join(dir, 'Movies', 'b')
+  fs.writeFileSync(path.join(dir, 'video.json'), JSON.stringify({ slug: 'b', title: 'B', pitch: { id: 'p' }, paths: { outputBase: path.join(dir, 'Movies') } }))
+  fs.writeFileSync(path.join(dir, 'cut.json'), JSON.stringify({ media: {}, beats: [{ label: 'a', placeholder: 1 }] }))
+  fs.mkdirSync(path.join(out, 'state'), { recursive: true })
+  fs.writeFileSync(path.join(out, 'state', 'recording.json'), '{}')
+  const r = spawnSync(process.execPath, [yt, 'build'], { cwd: dir, encoding: 'utf8', env: { ...process.env, YT_PROJECT: '' } })
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /recording/)
+})

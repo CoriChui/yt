@@ -1,0 +1,156 @@
+#!/usr/bin/env node
+// yt build [cut.json] [--final] [--all] [--resolve] [--no-verify]
+//
+// One editing round in the spec's order: lint, story, coverage, verify, honesty (after verify, so the
+// line-vs-picture check has the OCR text), focus renders, captions (when config captions.script is
+// set), timeline, preview, the QA gate (--changed beats unless --all), and with --resolve the import
+// into Resolve. Each step's full output goes to a log under <video output>/build; the screen gets one
+// line per step with its time, and the last lines of the step that failed. Stops at the first failure.
+// Every run appends its step times to timings.jsonl, so the slow step is measured, not guessed.
+// Refuses to start while OBS records (renders make a recording stutter). The last line always names
+// the timeline and says whether Resolve has it.
+import { spawn } from 'node:child_process'
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { isRecording } from '../../hooks/lib/context.mjs'
+import { expandHome, loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
+import { machine, runResolve } from './lib/resolve-click.mjs'
+
+const here = path.dirname(fileURLToPath(import.meta.url))
+const YT = path.join(here, '..', 'yt', 'yt.mjs')
+// Lines of a failed step's output shown on screen (the rest is in its log).
+export const FAIL_TAIL = 15
+
+/** The steps of one round, in order: [{ name, argv }] (argv for node), or { name, resolve: true }. */
+export function buildSteps(cutFile, { config, root, final = false, all = false, resolve = false, verify = true }) {
+  const y = (...a) => [YT, 'cut', ...a]
+  const steps = [
+    { name: 'lint', argv: y('lint', cutFile) },
+    { name: 'story', argv: y('story', cutFile) },
+    { name: 'coverage', argv: y('coverage', cutFile) },
+  ]
+  if (verify) steps.push({ name: 'verify', argv: y('verify', cutFile) })
+  steps.push({ name: 'honesty', argv: y('honesty', cutFile) })
+  steps.push({ name: 'focus', argv: y('focus', cutFile, ...(final ? ['--final'] : [])) })
+  // the timeline puts captions.srt on its own track, so a captions script rebuilds it from this cut first
+  if (config.captions?.script) steps.push({ name: 'captions', argv: [path.resolve(root, expandHome(config.captions.script)), cutFile] })
+  steps.push(
+    { name: 'timeline', argv: y('timeline', cutFile, '--focus') },
+    { name: 'preview', argv: y('preview', cutFile, '--focus') },
+    { name: 'qa', argv: y('qa', cutFile, ...(all ? [] : ['--changed']), '--gate') },
+  )
+  if (resolve) steps.push({ name: 'resolve', resolve: true })
+  return steps
+}
+
+/** Last non-empty lines of a text. */
+export const tail = (text, n) => String(text).split('\n').filter(l => l.trim()).slice(-n)
+
+const fmtSec = s => (s >= 60 ? `${Math.floor(s / 60)} min ${String(Math.round(s % 60)).padStart(2, '0')} s` : `${s.toFixed(1)} s`)
+
+/** One summary line per step: "  qa        ok     2 min 05 s  <note>". */
+export const summaryLine = ({ name, ok, sec, note = '' }) => `  ${name.padEnd(9)} ${(ok ? 'ok' : 'FAILED').padEnd(7)}${fmtSec(sec).padStart(10)}  ${note}`.trimEnd()
+
+/**
+ * Runs the steps in order and stops at the first failure. run(step, logFile) resolves { ok, output }.
+ * Returns { ok, steps: [{ name, ok, sec, note, log }] } and appends a line to timings.jsonl in logDir.
+ */
+export async function runBuild(steps, { run, logDir, label, now = () => Date.now(), print = console.log }) {
+  fs.mkdirSync(logDir, { recursive: true })
+  const done = []
+  const t0 = now()
+  for (const step of steps) {
+    const log = path.join(logDir, `${label}-${step.name}.log`)
+    const s0 = now()
+    const { ok, output } = await run(step, log)
+    const sec = (now() - s0) / 1000
+    const row = { name: step.name, ok, sec, note: ok ? (tail(output, 1)[0] ?? '').slice(0, 100) : `see ${log}`, log }
+    done.push(row)
+    print(summaryLine(row))
+    if (!ok) {
+      for (const l of tail(output, FAIL_TAIL)) print(`    ${l}`)
+      break
+    }
+  }
+  const ok = done.length === steps.length && done.every(s => s.ok)
+  const total = (now() - t0) / 1000
+  print(`  ${'total'.padEnd(9)} ${(ok ? 'ok' : 'stopped').padEnd(7)}${fmtSec(total).padStart(10)}`)
+  fs.appendFileSync(path.join(logDir, 'timings.jsonl'), JSON.stringify({ at: new Date(t0).toISOString(), cut: label, ok, total: +total.toFixed(1), steps: done.map(({ name, ok: o, sec }) => ({ name, ok: o, sec: +sec.toFixed(1) })) }) + '\n')
+  return { ok, steps: done }
+}
+
+/** Runs node with argv, all output to logFile. */
+function runNode(step, logFile) {
+  return new Promise(resolve => {
+    const fd = fs.openSync(logFile, 'w')
+    const child = spawn(process.execPath, step.argv, { stdio: ['ignore', fd, fd] })
+    child.on('close', code => {
+      fs.closeSync(fd)
+      resolve({ ok: code === 0, output: fs.readFileSync(logFile, 'utf8') })
+    })
+    child.on('error', e => {
+      fs.closeSync(fd)
+      resolve({ ok: false, output: e.message })
+    })
+  })
+}
+
+const unlua = s => s.replace(/\\(.)/g, (_, c) => ({ n: '\n', r: '\r' })[c] ?? c)
+
+/** The fields of next-import.lua that the build reports: { fcpxml, timelineName, project, report }, or null. */
+export function readHandoff(file) {
+  if (!fs.existsSync(file)) return null
+  const text = fs.readFileSync(file, 'utf8')
+  const field = k => {
+    const m = new RegExp(`\\b${k} = "((?:[^"\\\\]|\\\\.)*)"`).exec(text)
+    return m ? unlua(m[1]) : null
+  }
+  return { fcpxml: field('fcpxml'), timelineName: field('timelineName'), project: field('project'), report: field('report') }
+}
+
+/** The last line of a round: the timeline, and whether Resolve has it. handoff is null when no timeline was built. */
+export function finalLine(handoff, { resolve, ok }) {
+  if (!handoff) return 'No new timeline was built this round.'
+  if (resolve && ok) return `Timeline "${handoff.timelineName}" is in Resolve, project "${handoff.project}". Open it there.`
+  if (resolve) return `Timeline "${handoff.timelineName}" is built, but Resolve does not have it yet: import it by hand (steps above).`
+  return `Timeline "${handoff.timelineName}" is built. Resolve was not touched; run yt build --resolve to import it.`
+}
+
+export async function build({ root, config, file }, opts = {}) {
+  if (isRecording(config, root)) {
+    console.error('yt build: OBS is recording; renders would make the recording stutter. Run it after yt rec stop.')
+    return false
+  }
+  const label = path.basename(file, '.json')
+  const logDir = path.join(config.paths.output, 'build')
+  const handoffFile = path.join(config.paths.outputBase, 'next-import.lua')
+  const steps = buildSteps(file, { config, root, ...opts })
+  console.log(`yt build ${label}: ${steps.map(s => s.name).join(', ')}  (logs in ${logDir})`)
+  const resolveStep = async (_step, log) => {
+    const h = readHandoff(handoffFile)
+    const r = await runResolve({ fcpxml: h.fcpxml, project: h.project, scriptName: config.resolve.scriptName, waitSec: config.resolve.waitSec }, machine(h.report))
+    fs.writeFileSync(log, r.output + '\n')
+    return r
+  }
+  const { ok, steps: done } = await runBuild(steps, { run: (s, log) => (s.resolve ? resolveStep(s, log) : runNode(s, log)), logDir, label })
+  const built = done.some(s => s.name === 'timeline' && s.ok)
+  const resolveRow = done.find(s => s.name === 'resolve')
+  console.log(finalLine(built ? readHandoff(handoffFile) : null, { resolve: Boolean(opts.resolve) && Boolean(resolveRow), ok: Boolean(resolveRow?.ok) }))
+  return ok
+}
+
+export async function main(args) {
+  let root
+  try { root = resolveProjectRoot({ cwd: process.cwd(), env: process.env }) } catch (e) { console.error(`yt build: ${e.message}`); return false }
+  if (!root) { console.error(`yt build: run it in a video folder (no video.json in ${process.cwd()} or above)`); return false }
+  const { config, errors } = loadConfig(root)
+  for (const e of errors) console.error(`yt build: config problem, defaults used: ${e}`)
+  const file = path.resolve(args.find(a => !a.startsWith('--')) ?? path.join(root, 'cut.json'))
+  if (!fs.existsSync(file)) { console.error(`yt build: no cut list at ${file}`); return false }
+  return build({ root, config, file }, { final: args.includes('--final'), all: args.includes('--all'), resolve: args.includes('--resolve'), verify: !args.includes('--no-verify') })
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main(process.argv.slice(2)).then(ok => process.exit(ok ? 0 : 1))
+}

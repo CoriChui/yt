@@ -1,0 +1,98 @@
+// The Resolve import, run by `yt build --resolve`: clicks Workspace > Scripts > <script> in DaVinci
+// Resolve, waits for the script's report, and judges it (every clip online, every marker added). It
+// needs Resolve open, Accessibility permission for the terminal, and no playback (Resolve holds its
+// menus while it plays). When any of that fails, the owner gets the manual steps and a plain line
+// that Resolve does not have the new timeline yet. The parts that touch the machine are passed in
+// (deps), so every path can be tested.
+import { spawn, spawnSync } from 'node:child_process'
+import fs from 'node:fs'
+
+/** Workspace > Scripts > <name>, with or without the Utility submenu the App Store build adds. */
+export const menuPaths = name => [
+  `menu item "${name}" of menu 1 of menu item "Scripts" of menu 1 of menu bar item "Workspace" of menu bar 1`,
+  `menu item "${name}" of menu 1 of menu item "Utility" of menu 1 of menu item "Scripts" of menu 1 of menu bar item "Workspace" of menu bar 1`,
+]
+
+/** The import script's key=value report. */
+export function parseReport(text) {
+  const kv = {}
+  for (const line of String(text).split('\n')) {
+    const i = line.indexOf('=')
+    if (i > 0 && !(line.slice(0, i) in kv)) kv[line.slice(0, i)] = line.slice(i + 1)
+  }
+  const m = /^(\d+) of (\d+)$/.exec(kv.markers ?? '')
+  return {
+    project: kv.project ?? null, timeline: kv.timeline ?? null, error: kv.error ?? null, hookCheck: kv.hook_check ?? null,
+    items: kv.items === undefined ? null : Number(kv.items), offline: kv.offline === undefined ? null : Number(kv.offline),
+    markersAdded: m ? Number(m[1]) : null, markersOf: m ? Number(m[2]) : null,
+  }
+}
+
+/** What is wrong with an import, from its report. */
+export function judgeReport(r) {
+  const out = []
+  if (r.error) out.push(`Resolve said: ${r.error}`)
+  if (!r.timeline) out.push('the report names no timeline')
+  if (r.offline) out.push(`${r.offline} clip(s) are offline in Resolve`)
+  if (r.markersOf !== null && r.markersAdded !== r.markersOf) out.push(`only ${r.markersAdded} of ${r.markersOf} markers were added`)
+  if (r.hookCheck === 'FAIL') out.push('the hook audio check failed (resolve.hookAudioCheck)')
+  return out
+}
+
+/** What the owner does by hand, and the plain line that Resolve has nothing new yet. */
+export function manualSteps({ fcpxml, project, scriptName, why }) {
+  return [
+    `Resolve does not have the new timeline yet (${why}).`,
+    'To import it by hand:',
+    `  1. Open DaVinci Resolve and the project "${project}".`,
+    `  2. File > Import > Timeline, and pick ${fcpxml}`,
+    `  3. Workspace > Scripts > ${scriptName}, for the beat markers (or skip it; the clips are already in place).`,
+  ]
+}
+
+/** The real machine: Resolve's process, System Events, the report file. */
+export function machine(reportFile) {
+  return {
+    running: () => spawnSync('pgrep', ['-x', 'Resolve']).status === 0,
+    accessible: () => {
+      const r = spawnSync('osascript', ['-e', 'tell application "System Events" to get UI elements enabled'], { encoding: 'utf8' })
+      return r.status === 0 && r.stdout.trim() === 'true'
+    },
+    // the click waits for the script and Resolve holds its menus during playback: run it detached
+    click: path => {
+      const child = spawn('osascript', ['-e', `tell application "System Events" to tell process "Resolve" to click ${path}`], { stdio: 'ignore', detached: true })
+      child.unref()
+      return child
+    },
+    sleep: ms => new Promise(r => setTimeout(r, ms)),
+    now: () => Date.now(),
+    reportMtime: () => (fs.existsSync(reportFile) ? fs.statSync(reportFile).mtimeMs : 0),
+    readReport: () => fs.readFileSync(reportFile, 'utf8'),
+  }
+}
+
+/** spec: { fcpxml, project, scriptName, waitSec }. Returns { ok, output, timeline? }. */
+export async function runResolve(spec, deps) {
+  const fail = (why, extra = []) => ({ ok: false, output: [...extra, ...manualSteps({ ...spec, why })].join('\n') })
+  if (!deps.running()) return fail('DaVinci Resolve is not running: open it, then run yt build --resolve again')
+  if (!deps.accessible()) return fail('the terminal has no Accessibility permission: System Settings > Privacy & Security > Accessibility')
+  const before = deps.reportMtime()
+  let got = false
+  for (const p of menuPaths(spec.scriptName)) {
+    const child = deps.click(p)
+    const start = deps.now()
+    while (deps.now() - start < spec.waitSec * 1000) {
+      await deps.sleep(2000)
+      if (deps.reportMtime() > before) { got = true; break }
+      if (child.exitCode !== null && child.exitCode !== 0) break // that menu path does not exist
+    }
+    if (got) break
+  }
+  if (!got) return fail(`no report from the import script within ${spec.waitSec} s: is playback stopped, and is the script installed (yt cut install-resolve)?`)
+  await deps.sleep(1000) // let the script finish writing
+  const text = deps.readReport()
+  const r = parseReport(text)
+  const problems = judgeReport(r)
+  if (problems.length) return fail(problems.join('; '), text.trim().split('\n'))
+  return { ok: true, output: text.trim(), timeline: r.timeline }
+}
