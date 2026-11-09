@@ -1,0 +1,201 @@
+// yt motion render <motion.json> [--only name,name] [--still [--at 2,5.5]] [--final] [--force] [--concurrency N] [--keys]
+//
+// Renders every shot in a motion list with Remotion. A motion list (the video folder's motion.json):
+//   { "out": "", "cut": "cut.json",
+//     "defaults": { "Card": { ...props shared by all Card shots } },
+//     "shots": [ { "name": "title", "composition": "Card", "beat": 3, "props": { ... } } ] }
+// out defaults to <video output>/motion. A shot's length is props.seconds, or the length of the cut-list
+// beat it names (a 1-based number, or the start of a label), so the render always fits the edit.
+// Every shot also gets the look from config (theme) and the cut list's frame (video).
+// --still writes one PNG per shot (its last frame) instead of a video, for a quick look.
+// Media in props: "file:~/path.png" is linked (or copied) into public/_assets and replaced by its public
+// name; "dir:~/frames" links a whole folder; "frame:~/video.mp4@12.5" is a still taken from a video.
+// Drafts (default) are half size, written as <name>.draft.mp4; --final renders full size as <name>.mp4.
+// A render is kept when its key (<file>.key: the resolved props, the code of the scene that draws it,
+// the profile) is unchanged; --force renders anyway. --keys prints the current keys and stops.
+// One bundle and one browser serve every shot of a run.
+import { spawnSync } from 'node:child_process'
+import crypto from 'node:crypto'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+
+import { expandHome, findProjectRoot, loadConfig } from '../core/lib/project.mjs'
+import { PROFILES, assetSignature, keyFile, profileFile, readKey, renderKey } from './lib/cache.mjs'
+import { lengthOf, shotProps } from './lib/shots.mjs'
+
+const here = path.dirname(fileURLToPath(import.meta.url))
+const CONCURRENCY = 6
+const REMOTION_VERSION = JSON.parse(fs.readFileSync(path.join(here, 'package.json'), 'utf8')).dependencies.remotion
+// A draft is half size, so a video wider than this is swapped for a half-size copy (same picture, same
+// sound). Frame extraction costs about as much as the pixels it hands over.
+const PROXY_OVER = 2200
+const srcDir = path.join(here, 'src')
+const publicDir = path.join(here, 'public')
+
+class MotionError extends Error {}
+const fail = m => { throw new MotionError(m) }
+
+const assetName = (key, ext) => `_assets/${crypto.createHash('sha1').update(key).digest('hex').slice(0, 12)}${ext}`
+const link = (src, dest) => {
+  // a hard link where possible (same disk, no copy); Remotion's server doesn't follow symlinks
+  try { fs.linkSync(src, dest) } catch { fs.copyFileSync(src, dest) }
+}
+
+function makeMedia(rel) {
+  function media(value) {
+    if (value.startsWith('file:')) {
+      const src = rel(value.slice(5))
+      if (!fs.existsSync(src)) fail(`missing file ${src}`)
+      const name = assetName(src, path.extname(src))
+      const dest = path.join(publicDir, name)
+      if (!fs.existsSync(dest)) link(src, dest)
+      return name
+    }
+    if (value.startsWith('dir:')) {
+      const src = rel(value.slice(4))
+      if (!fs.existsSync(src)) fail(`missing folder ${src}`)
+      const name = assetName(src, '')
+      const dest = path.join(publicDir, name)
+      fs.mkdirSync(dest, { recursive: true })
+      for (const f of fs.readdirSync(src)) if (!fs.existsSync(path.join(dest, f))) link(path.join(src, f), path.join(dest, f))
+      return name
+    }
+    if (value.startsWith('frame:')) {
+      const at = value.lastIndexOf('@')
+      const src = rel(value.slice(6, at))
+      const sec = Number(value.slice(at + 1))
+      if (!fs.existsSync(src)) fail(`missing video ${src}`)
+      // the source's change time is part of the key, so a re-rendered video never serves a stale still
+      const name = assetName(`${src}@${sec}@${fs.statSync(src).mtimeMs}`, '.png')
+      const dest = path.join(publicDir, name)
+      if (!fs.existsSync(dest)) {
+        const r = spawnSync('ffmpeg', ['-v', 'error', '-ss', String(sec), '-i', src, '-frames:v', '1', '-y', dest], { encoding: 'utf8' })
+        if (r.status !== 0) fail(`frame from ${src} at ${sec}: ${r.stderr.trim()}`)
+      }
+      return name
+    }
+    return value
+  }
+  function halfSize(name) {
+    const src = path.join(publicDir, name)
+    const probe = spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width', '-of', 'csv=p=0', src], { encoding: 'utf8' })
+    if (!(Number(probe.stdout.trim()) > PROXY_OVER)) return name
+    const half = `${name.replace(/\.[^.]+$/, '')}-${Math.round(fs.statSync(src).mtimeMs)}.half.mp4`
+    const dest = path.join(publicDir, half)
+    if (!fs.existsSync(dest)) {
+      const r = spawnSync('ffmpeg', ['-v', 'error', '-i', src, '-vf', 'scale=trunc(iw/4)*2:-2', '-c:v', 'libx264', '-crf', '14', '-preset', 'fast', '-g', '30', '-pix_fmt', 'yuv420p', '-c:a', 'copy', '-y', `${dest}.part.mp4`], { encoding: 'utf8' })
+      if (r.status !== 0) fail(`half-size copy of ${name}: ${r.stderr.trim().split('\n').slice(-3).join('\n')}`)
+      fs.renameSync(`${dest}.part.mp4`, dest)
+    }
+    return half
+  }
+  const resolveMedia = (v, prof) =>
+    typeof v === 'string'
+      ? prof === 'draft' && /^file:.*\.(mp4|mov|m4v)$/i.test(v) ? halfSize(media(v)) : media(v)
+      : Array.isArray(v)
+        ? v.map(x => resolveMedia(x, prof))
+        : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, resolveMedia(x, prof)])) : v
+  return resolveMedia
+}
+
+/** Loads a motion list with its video's config and cut list. */
+export function openList(listFile) {
+  const list = JSON.parse(fs.readFileSync(listFile, 'utf8'))
+  const root = findProjectRoot(path.dirname(listFile))
+  const { config } = loadConfig(root)
+  const rel = p => path.resolve(path.dirname(listFile), expandHome(p))
+  const out = list.out ? rel(list.out) : path.join(config.paths.output, 'motion')
+  const cut = list.cut ? JSON.parse(fs.readFileSync(rel(list.cut), 'utf8')) : null
+  return { list, config, rel, out, cut }
+}
+
+export async function main(args) {
+  if (!args[0]) fail('usage: yt motion render <motion.json> [--only a,b] [--still] [--final]')
+  const listFile = path.resolve(args[0])
+  const { list, config, rel, out, cut } = openList(listFile)
+  const oi = args.indexOf('--only')
+  const only = oi >= 0 ? args[oi + 1].split(',') : null
+  const still = args.includes('--still')
+  const force = args.includes('--force')
+  const profile = args.includes('--final') ? 'final' : 'draft'
+  const ci = args.indexOf('--concurrency')
+  const concurrency = ci >= 0 ? Number(args[ci + 1]) : CONCURRENCY
+  const ai = args.indexOf('--at')
+  const atSecs = ai >= 0 ? args[ai + 1].split(',').map(Number) : null
+  fs.mkdirSync(path.join(publicDir, '_assets'), { recursive: true })
+  const resolveMedia = makeMedia(rel)
+
+  const prepare = (shot, prof) => {
+    const comp = shot.composition ?? 'Card'
+    const props = resolveMedia(shotProps(list, shot, { config, cut }), prof)
+    try { props.seconds = lengthOf(shot, props, cut) } catch (e) { fail(e.message) }
+    if (!(props.seconds > 0)) fail(`${shot.name}: no length (props.seconds or a cut-list beat)`)
+    return { shot, comp, props }
+  }
+  const keyOf = (p, prof) => renderKey({ comp: p.comp, props: p.props, srcDir, profile: prof, media: assetSignature(p.props, publicDir), remotion: REMOTION_VERSION })
+
+  if (args.includes('--keys')) {
+    const keys = {}
+    for (const shot of list.shots) keys[shot.name] = { draft: keyOf(prepare(shot, 'draft'), 'draft'), final: keyOf(prepare(shot, 'final'), 'final') }
+    console.log(JSON.stringify(keys))
+    return true
+  }
+
+  fs.mkdirSync(out, { recursive: true })
+  const todo = []
+  for (const shot of list.shots) {
+    if (only && !only.includes(shot.name)) continue
+    const p = prepare(shot, profile)
+    const fps = p.props.video.fps
+    const last = Math.round(p.props.seconds * fps) - 1
+    const jobs = still
+      ? (atSecs ?? [null]).map(sec => ({ file: profileFile(path.join(out, sec === null ? `${shot.name}.png` : `${shot.name}@${sec}.png`), profile), frame: sec === null ? last : Math.min(last, Math.round(sec * fps)) }))
+      : [{ file: profileFile(path.join(out, `${shot.name}.mp4`), profile), key: keyOf(p, profile) }]
+    for (const job of jobs) {
+      if (!still && !force && fs.existsSync(job.file) && readKey(job.file) === job.key) {
+        console.log(`  ${shot.name}: current, kept ${job.file}`)
+        continue
+      }
+      todo.push({ ...p, ...job })
+    }
+  }
+  if (!todo.length) return true
+
+  const { bundle } = await import('@remotion/bundler')
+  const { selectComposition, renderMedia, renderStill } = await import('@remotion/renderer')
+  const t0 = Date.now()
+  const bundleOut = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-motion-bundle-'))
+  try {
+    const serveUrl = await bundle({ entryPoint: path.join(srcDir, 'index.ts'), outDir: bundleOut, publicDir })
+    console.log(`  bundled in ${((Date.now() - t0) / 1000).toFixed(1)} s`)
+    const { scale, bitrate } = PROFILES[profile]
+    for (const t of todo) {
+      const t1 = Date.now()
+      const composition = await selectComposition({ serveUrl, id: t.comp, inputProps: t.props, logLevel: 'error' })
+      const part = `${t.file}.part${path.extname(t.file)}`
+      try {
+        if (still) await renderStill({ composition, serveUrl, inputProps: t.props, output: part, frame: t.frame, scale, imageFormat: 'png', logLevel: 'error' })
+        else await renderMedia({ composition, serveUrl, inputProps: t.props, outputLocation: part, codec: 'h264', scale, hardwareAcceleration: 'if-possible', videoBitrate: bitrate, concurrency, logLevel: 'error' })
+      } catch (e) {
+        fail(`${t.shot.name}: ${String(e?.message ?? e).split('\n').slice(0, 5).join('\n')}`)
+      }
+      fs.renameSync(part, t.file)
+      if (!still) {
+        // what it was rendered from, so a check can tell a stale render from a current one
+        fs.writeFileSync(`${t.file}.props.json`, JSON.stringify(shotProps(list, t.shot, { config, cut })))
+        fs.writeFileSync(keyFile(t.file), t.key)
+      }
+      console.log(`  ${t.shot.name}: ${t.props.seconds.toFixed(1)} s -> ${t.file} (${((Date.now() - t1) / 1000).toFixed(0)} s, ${profile})`)
+    }
+  } finally {
+    fs.rmSync(bundleOut, { recursive: true, force: true })
+  }
+  return true
+}
+
+export { MotionError }
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main(process.argv.slice(2)).catch(e => { console.error(`yt motion: ${e.message}`); process.exit(1) })
+}

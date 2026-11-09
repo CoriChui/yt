@@ -1,0 +1,32 @@
+// The look of every scene comes in as the `theme` prop, written by the renderer from config
+// ("look.motion"), so one colour map serves the whole video and a change to it re-renders.
+// The fallback here is deliberately plain: it only shows in the studio, before a theme is given.
+
+export type Theme = {
+  colors: { bg: string; panel: string; line: string; ink: string; dim: string; match: string; fail: string; accent: string };
+  highlight: { fail: string; point: string; pass: string; quote: string; number: string };
+  stage: string;
+  font: string;
+  mono: string;
+};
+
+const PLAIN: Theme = {
+  colors: { bg: '#000000', panel: '#111111', line: '#333333', ink: '#ffffff', dim: '#888888', match: '#00cc66', fail: '#ff3333', accent: '#3399ff' },
+  highlight: { fail: '#ff3333', point: '#ffcc00', pass: '#00cc66', quote: '#ffcc00', number: '#ffcc00' },
+  stage: '#000000',
+  font: 'Helvetica, Arial, sans-serif',
+  mono: 'Menlo, monospace',
+};
+
+export const useTheme = (theme?: Partial<Theme>): Theme => ({
+  ...PLAIN,
+  ...(theme ?? {}),
+  colors: { ...PLAIN.colors, ...(theme?.colors ?? {}) },
+  highlight: { ...PLAIN.highlight, ...(theme?.highlight ?? {}) },
+});
+
+/** Timing defaults, in seconds (callouts 0.2-0.4, reveals 0.5-1.5 per step, ease-out). */
+export const TIMING = { callout: 0.3, step: 0.8, stagger: 0.08 };
+
+/** The frame a scene is rendered at; the renderer passes the cut list's (or config's) frame. */
+export type Video = { width: number; height: number; fps: number };

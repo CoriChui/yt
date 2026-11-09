@@ -35,7 +35,16 @@
     }
   },
   "captions": { "srt": "captions.srt", "width": 1920, "height": 1080, "fps": 30, "style": "FontName=Inter,FontSize=13,BorderStyle=3,Outline=4,Shadow=0,BackColour=&H40000000,MarginV=24" },
-  "look": { "slateFont": "/System/Library/Fonts/Supplemental/Arial.ttf", "slateInk": "0xece6da", "slatePaper": "0x1e1e2e" },
+  "look": {
+    "slateFont": "/System/Library/Fonts/Supplemental/Arial.ttf", "slateInk": "0xece6da", "slatePaper": "0x1e1e2e",
+    "motion": {
+      "colors": { "bg": "#1e1e2e", "panel": "#26263a", "line": "#3a3a52", "ink": "#ece6da", "dim": "#7c7c8c", "match": "#58d854", "fail": "#f83800", "accent": "#3cbcfc" },
+      "highlight": { "fail": "#f87171", "point": "#f2b33d", "pass": "#4fd27a", "quote": "#f2b33d", "number": "#f2b33d" },
+      "stage": "#0a0c14",
+      "font": "-apple-system, 'Helvetica Neue', Arial, sans-serif",
+      "mono": "Menlo, monospace"
+    }
+  },
   "guard": {
     "denyCommands": ["googleapis\\.com/upload/youtube", "\\byoutube\\b.*\\bupload\\b", "\\bbutler\\s+push\\b"],
     "askCommands": ["^\\s*git\\s+push\\b"],

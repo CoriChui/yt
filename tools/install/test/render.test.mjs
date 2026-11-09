@@ -51,10 +51,11 @@ test('profile block quotes a repo path with spaces and dollar signs', () => {
   assert.match(b, /export X="\/My Drive\/\\\$yt"/)
 })
 
-test('npm installs cover the foundation and the scout', () => {
+test('npm installs cover the foundation, the scout and the motion engine (no install scripts there)', () => {
   assert.deepEqual(npmInstalls(), [
     { label: 'install npm packages', args: ['ci', '--silent'] },
     { label: 'install the scout npm packages', args: ['ci', '--silent', '--prefix', 'scout'] },
+    { label: 'install the motion npm packages (Remotion)', args: ['ci', '--silent', '--ignore-scripts', '--prefix', 'tools/motion'] },
   ])
 })
 

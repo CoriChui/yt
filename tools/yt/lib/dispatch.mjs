@@ -6,6 +6,7 @@ export const TOOLS = {
   doctor: 'doctor/doctor.mjs',
   hook: 'hook/hook.mjs',
   init: 'init/init.mjs',
+  motion: 'motion/motion.mjs',
   outliers: 'outliers/outliers.mjs',
   pitch: 'init/pitch.mjs',
   root: 'core/root.mjs',

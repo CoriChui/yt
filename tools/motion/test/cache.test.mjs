@@ -1,0 +1,150 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+
+import { PROFILES, assetSignature, closure, keyFile, pickRender, profileFile, renderKey, sceneFile, sceneHash } from '../lib/cache.mjs';
+
+/** A tiny src/ tree: Scene imports ./common; Other is unrelated. */
+function tree() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cache-test-'));
+  const src = path.join(dir, 'src');
+  fs.mkdirSync(path.join(src, 'v2'), { recursive: true });
+  fs.writeFileSync(path.join(src, 'common.tsx'), 'export const a = 1;\n');
+  fs.writeFileSync(path.join(src, 'v2', 'parts.tsx'), "import { a } from '../common';\nexport const p = a;\n");
+  fs.writeFileSync(path.join(src, 'Scene.tsx'), "import { p } from './v2/parts';\nexport const Scene = () => p;\n");
+  fs.writeFileSync(path.join(src, 'Other.tsx'), 'export const Other = () => 2;\n');
+  fs.writeFileSync(path.join(src, 'Root.tsx'), "import { Scene } from './Scene';\nimport { Other } from './Other';\n");
+  return { dir, src };
+}
+const key = (src, over = {}) => renderKey({ comp: 'Scene', props: { seconds: 5, text: 'x' }, srcDir: src, profile: 'draft', ...over });
+// the hash of a scene is remembered within a process; tests that edit files need a fresh path each time
+const fresh = () => tree();
+
+test('same inputs give the same key, whatever the key order in props', () => {
+  const { src } = fresh();
+  assert.equal(key(src), key(src));
+  assert.equal(key(src, { props: { text: 'x', seconds: 5 } }), key(src));
+});
+
+test('a changed prop, profile, media file or version gives a new key', () => {
+  const { src } = fresh();
+  const base = key(src);
+  assert.notEqual(key(src, { props: { seconds: 5, text: 'y' } }), base);
+  assert.notEqual(key(src, { profile: 'final' }), base);
+  assert.notEqual(key(src, { media: ['_assets/a.mp4|10|1'] }), base);
+  assert.notEqual(key(src, { remotion: '4.0.531' }), base);
+});
+
+test('scene code: its own file and its imports change the key, other scenes do not', () => {
+  const t = fresh();
+  assert.equal(sceneFile(t.src, 'Scene'), path.join(t.src, 'Scene.tsx'));
+  assert.deepEqual(closure(path.join(t.src, 'Scene.tsx')).map((f) => path.relative(t.src, f)), ['Scene.tsx', 'common.tsx', path.join('v2', 'parts.tsx')]);
+  const before = key(t.src);
+  // the sources of other scenes
+  fs.writeFileSync(path.join(t.src, 'Other.tsx'), 'export const Other = () => 3;\n');
+  fs.writeFileSync(path.join(t.src, 'Root.tsx'), '// changed\n');
+  assert.equal(sceneHash(t.src, 'Scene'), sceneHash(t.src, 'Scene'));
+  // memo is per process: use a copy of the tree for the "after" checks
+  const u = fresh();
+  fs.writeFileSync(path.join(u.src, 'Other.tsx'), 'export const Other = () => 3;\n');
+  assert.equal(key(u.src), before);
+  const v = fresh();
+  fs.writeFileSync(path.join(v.src, 'common.tsx'), 'export const a = 2;\n');
+  assert.notEqual(key(v.src), before);
+  const w = fresh();
+  fs.writeFileSync(path.join(w.src, 'Scene.tsx'), "import { p } from './v2/parts';\nexport const Scene = () => p + 1;\n");
+  assert.notEqual(key(w.src), before);
+});
+
+test('an unknown scene falls back to all of src/', () => {
+  const a = fresh();
+  const b = fresh();
+  const k1 = renderKey({ comp: 'Nope', props: {}, srcDir: a.src, profile: 'final' });
+  fs.writeFileSync(path.join(b.src, 'Other.tsx'), 'export const Other = () => 9;\n');
+  assert.notEqual(renderKey({ comp: 'Nope', props: {}, srcDir: b.src, profile: 'final' }), k1);
+});
+
+test('asset signature follows the real file and folder contents', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'assets-test-'));
+  fs.mkdirSync(path.join(dir, '_assets', 'seq'), { recursive: true });
+  fs.writeFileSync(path.join(dir, '_assets', 'a.png'), 'aaa');
+  fs.writeFileSync(path.join(dir, '_assets', 'seq', '1.png'), '1');
+  const props = { image: '_assets/a.png', frames: '_assets/seq', text: 'HELLO', nested: [{ x: '_assets/missing.png' }] };
+  const s1 = assetSignature(props, dir);
+  assert.equal(s1.length, 2);
+  assert.deepEqual(assetSignature(props, dir), s1);
+  fs.writeFileSync(path.join(dir, '_assets', 'seq', '2.png'), '22');
+  assert.equal(assetSignature(props, dir).length, 3);
+  fs.writeFileSync(path.join(dir, '_assets', 'a.png'), 'aaaa');
+  assert.notDeepEqual(assetSignature(props, dir)[0], s1[0]);
+});
+
+test('draft and final get different files', () => {
+  assert.equal(profileFile('/o/x.mp4', 'final'), '/o/x.mp4');
+  assert.equal(profileFile('/o/x.mp4', 'draft'), '/o/x.draft.mp4');
+  assert.equal(profileFile('/o/x@2.png', 'draft'), '/o/x@2.draft.png');
+  assert.equal(PROFILES.draft.scale, 0.5);
+});
+
+test('pickRender: a current final, else a current draft', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pick-test-'));
+  const fin = path.join(dir, 's.mp4');
+  const dra = path.join(dir, 's.draft.mp4');
+  const keys = { final: 'F1', draft: 'D1' };
+  assert.equal(pickRender(fin, keys), null);
+  fs.writeFileSync(dra, 'd');
+  fs.writeFileSync(keyFile(dra), 'D1');
+  assert.deepEqual(pickRender(fin, keys), { file: dra, profile: 'draft', stale: false });
+  fs.writeFileSync(fin, 'f');
+  fs.writeFileSync(keyFile(fin), 'F1');
+  assert.deepEqual(pickRender(fin, keys), { file: fin, profile: 'final', stale: false });
+  // the final goes stale (scene code changed): the current draft wins over it
+  assert.equal(pickRender(fin, { final: 'F2', draft: 'D1' }).file, dra);
+  // no keys known: the newest keyed render, marked stale
+  assert.equal(pickRender(fin, null).file, fin);
+  assert.equal(pickRender(fin, null).stale, true);
+});
+
+test('pickRender: with keys unknown, a keyless old final loses to a keyed draft', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pick-test-'));
+  const fin = path.join(dir, 's.mp4');
+  const dra = path.join(dir, 's.draft.mp4');
+  fs.writeFileSync(fin, 'old final, no key');
+  fs.writeFileSync(dra, 'd');
+  fs.writeFileSync(keyFile(dra), 'D1');
+  assert.equal(pickRender(fin, null).file, dra);
+});
+
+test('pickRender: an unkeyed or mismatched final never beats a current draft', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pick-test-'));
+  const fin = path.join(dir, 's.mp4');
+  const dra = path.join(dir, 's.draft.mp4');
+  // an old final with no key file, newer on disk than the draft
+  fs.writeFileSync(dra, 'd');
+  fs.writeFileSync(keyFile(dra), 'D1');
+  fs.writeFileSync(fin, 'f');
+  const later = new Date(Date.now() + 60000);
+  fs.utimesSync(fin, later, later);
+  assert.deepEqual(pickRender(fin, { final: 'F1', draft: 'D1' }), { file: dra, profile: 'draft', stale: false });
+  // the same with a final whose key is simply different
+  fs.writeFileSync(keyFile(fin), 'OLD');
+  assert.deepEqual(pickRender(fin, { final: 'F1', draft: 'D1' }), { file: dra, profile: 'draft', stale: false });
+});
+
+test('pickRender: nothing current still returns the newest render, marked stale, never null', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pick-test-'));
+  const fin = path.join(dir, 's.mp4');
+  const dra = path.join(dir, 's.draft.mp4');
+  // a keyed draft whose key no longer matches (the plan changed), and no final at all
+  fs.writeFileSync(dra, 'd');
+  fs.writeFileSync(keyFile(dra), 'D-old');
+  assert.deepEqual(pickRender(fin, { final: 'F1', draft: 'D1' }), { file: dra, profile: 'draft', stale: true });
+  // with an unkeyed final as well, the newer file is the one used
+  fs.writeFileSync(fin, 'f');
+  const later = new Date(Date.now() + 60000);
+  fs.utimesSync(fin, later, later);
+  assert.equal(pickRender(fin, { final: 'F1', draft: 'D1' }).file, fin);
+  assert.equal(pickRender(fin, { final: 'F1', draft: 'D1' }).stale, true);
+});

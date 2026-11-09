@@ -121,3 +121,13 @@ test('checkDtd wants the pinned DTD with the right checksum', () => {
   assert.equal(missing.level, 'fail')
   assert.match(missing.fix, /\.\/install/)
 })
+
+import { checkRemotion } from '../lib/checks.mjs'
+
+test('checkRemotion wants the installed Remotion to be the pinned one', () => {
+  assert.equal(checkRemotion('4.0.530', '4.0.530').level, 'ok')
+  const off = checkRemotion('4.0.530', '4.0.531')
+  assert.equal(off.level, 'fail')
+  assert.match(off.fix, /\.\/install/)
+  assert.equal(checkRemotion('4.0.530', null).level, 'fail')
+})

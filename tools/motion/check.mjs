@@ -1,0 +1,92 @@
+// yt motion check <motion.json> [--only a,b] [--width 640]
+//
+// Phone check for rendered shots: takes frames from each render at a quarter, half, three quarters
+// and the end, shrinks them to a phone's in-feed size (640 px wide by default), and reads them with
+// on-device OCR. Every text the shot's props put on screen must be read back from at least one of
+// them (a slip of one letter in eight is allowed); anything that can't is listed as too small or too
+// busy for a phone. Lists that reveal unevenly are listed too.
+import { spawnSync } from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { pathToFileURL } from 'node:url'
+
+import { ocrImages } from '../roughcut/lib/ocr.mjs'
+import { norm } from '../roughcut/lib/verify.mjs'
+import { bunchedReveals } from './lib/reveals.mjs'
+import { profileFile } from './lib/cache.mjs'
+import { openList } from './render.mjs'
+
+// prop keys whose strings are drawn on screen
+const SHOWN = new Set(['text', 'heading', 'line', 'question', 'caption', 'tag', 'label', 'who', 'time', 'name', 'mono'])
+
+/** Texts a shot shows, from its props. */
+export function shownTexts(props) {
+  const found = []
+  const walk = (v, key) => {
+    if (typeof v === 'string') {
+      if (SHOWN.has(key) && v.trim() && !v.startsWith('file:') && !v.startsWith('frame:')) found.push(v)
+    } else if (Array.isArray(v)) v.forEach(x => walk(x, key))
+    else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) if (k !== 'theme' && k !== 'video') walk(x, k)
+  }
+  walk(props, '')
+  return [...new Set(found)]
+}
+
+/** Edit distance between `want` and the closest stretch of `text` (Levenshtein, substring form). */
+export function closest(want, text) {
+  let prev = new Array(text.length + 1).fill(0)
+  for (let i = 1; i <= want.length; i++) {
+    const cur = [i]
+    for (let j = 1; j <= text.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (want[i - 1] === text[j - 1] ? 0 : 1))
+    prev = cur
+  }
+  return Math.min(...prev)
+}
+
+export async function main(args) {
+  if (!args[0]) throw new Error('usage: yt motion check <motion.json> [--only a,b] [--width 640] [--final]')
+  const opt = (n, d) => (args.indexOf(n) >= 0 ? args[args.indexOf(n) + 1] : d)
+  const only = opt('--only') ? opt('--only').split(',') : null
+  const width = Number(opt('--width', 640))
+  const { list, out, config } = openList(path.resolve(args[0]))
+  const profile = args.includes('--final') ? 'final' : 'draft'
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-motion-check-'))
+  let bad = 0
+  try {
+    for (const shot of list.shots) {
+      if (only && !only.includes(shot.name)) continue
+      const file = profileFile(path.join(out, `${shot.name}.mp4`), profile)
+      if (!fs.existsSync(file)) {
+        console.log(`  ${shot.name}: no render`)
+        continue
+      }
+      const props = { ...(list.defaults?.[shot.composition ?? 'Card'] ?? {}), ...shot.props }
+      const texts = shownTexts(props)
+      for (const b of bunchedReveals(props)) {
+        bad++
+        console.log(`  ${shot.name}: reveals bunch up in ${b.path || 'props'}: at ${b.times.join(', ')} (gaps ${b.gaps.join(', ')}, ${b.ratio}x)`)
+      }
+      const len = Number(spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file], { encoding: 'utf8' }).stdout)
+      const pngs = [0.25, 0.5, 0.75, 0.99].map((f, k) => {
+        const png = path.join(tmp, `${shot.name}-${k}.png`)
+        spawnSync('ffmpeg', ['-v', 'error', '-ss', String(len * f), '-i', file, '-frames:v', '1', '-vf', `scale=${width}:-2:flags=area`, '-y', png])
+        return png
+      })
+      const read = await ocrImages(pngs, { languages: config.privacy?.ocrLanguages ?? [] })
+      // letters and digits only: OCR often drops a period or reads an apostrophe as a quote
+      const bare = s => norm(s).replace(/[^a-z0-9]+/g, '')
+      const all = bare([...read.values()].flat().join(' '))
+      const missing = texts.filter(t => closest(bare(t), all) > Math.floor(bare(t).length / 8))
+      if (missing.length) bad++
+      console.log(`  ${shot.name}: ${texts.length - missing.length}/${texts.length} readable at ${width} px${missing.length ? `; not read: ${missing.map(m => JSON.stringify(m)).join(', ')}` : ''}`)
+    }
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+  return bad === 0
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main(process.argv.slice(2)).then(ok => process.exit(ok ? 0 : 1), e => { console.error(`yt motion: ${e.message}`); process.exit(1) })
+}

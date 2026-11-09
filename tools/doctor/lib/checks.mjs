@@ -126,3 +126,10 @@ export function checkDtd(dtd, sha256Of) {
   if (got !== dtd.sha256) return fail('FCPXML DTD', `${dtd.file} has the wrong checksum`, 'delete it and run ./install')
   return ok('FCPXML DTD', dtd.file)
 }
+
+// The Remotion the motion engine runs on must be the one pinned in tools/motion/package.json.
+export function checkRemotion(pinned, installed) {
+  if (!installed) return fail('remotion', 'not installed in tools/motion', 'run ./install')
+  if (installed !== pinned) return fail('remotion', `${installed} installed, ${pinned} pinned`, 'run ./install (npm ci in tools/motion)')
+  return ok('remotion', installed)
+}
