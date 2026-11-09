@@ -1,0 +1,74 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const here = dirname(fileURLToPath(import.meta.url))
+const cli = join(here, '..', 'outliers.mjs')
+const yt = join(here, '..', '..', 'yt', 'yt.mjs')
+const fake = join(here, 'fixtures', 'fake-yt-dlp.mjs')
+chmodSync(fake, 0o755)
+
+function run(cfg, env = {}) {
+  const dir = mkdtempSync(join(tmpdir(), 'yt-outliers-'))
+  const file = join(dir, 'config.json')
+  writeFileSync(file, JSON.stringify(cfg))
+  const r = spawnSync(process.execPath, [cli, 'search', file], { cwd: dir, encoding: 'utf8', env: { ...process.env, YT_PROJECT: '', ...env } })
+  const result = join(dir, cfg.out ?? '.', 'outliers.json')
+  return { ...r, dir, rows: existsSync(result) ? JSON.parse(readFileSync(result, 'utf8')) : null }
+}
+
+function fixtureRows(n) {
+  return Array.from({ length: n }, (_, i) => ({ id: `s${i}`, title: `t${i}`, channel: 'c', channel_id: 'c', view_count: 1000 * (i + 1), duration: 600, queries: ['q'], channelMedian: 1000, score: i + 1 }))
+}
+
+test('search with a fixture writes outliers.json and outliers.md without yt-dlp', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'yt-fixture-'))
+  const fixture = join(dir, 'rows.json')
+  writeFileSync(fixture, JSON.stringify(fixtureRows(6)))
+  const r = run({ queries: ['q'], fixture, top: 4, out: '.' }, { YT_DLP: '/nonexistent/yt-dlp' })
+  assert.equal(r.status, 0, r.stderr)
+  assert.equal(r.rows.length, 4)
+  assert.deepEqual(r.rows.map(x => x.rank), [1, 2, 3, 4])
+  assert.deepEqual(r.rows.map(x => x.score), [6, 5, 4, 3])
+  assert.ok(existsSync(join(r.dir, 'outliers.md')))
+})
+
+test('search runs yt-dlp through YT_DLP and ranks by channel median', () => {
+  const r = run({ queries: ['ai agent cli'], thumbs: false, skipNewest: 0, out: 'res' }, { YT_DLP: fake })
+  assert.equal(r.status, 0, r.stderr)
+  assert.equal(r.rows[0].id, 'vid1')
+  assert.equal(r.rows[0].score, 10)
+  assert.equal(r.rows[1].score, 2)
+  assert.ok(!r.rows.some(x => x.id === 'short1'))
+  assert.ok(!existsSync(join(r.dir, 'res', 'thumbs')))
+})
+
+test("the scout's config shape works", () => {
+  // finder.ts CONFIG plus queries, exactly as the scout writes it.
+  const r = run({ perQuery: 20, channelSample: 30, minViews: 20000, minDurationSec: 180, top: 40, out: '.', queries: ['ai agent cli'], thumbs: false }, { YT_DLP: fake })
+  assert.equal(r.status, 0, r.stderr)
+  assert.ok(existsSync(join(r.dir, 'outliers.json')))
+  assert.equal(r.rows[0].id, 'vid1')
+})
+
+test('a config without queries exits 1 and says so', () => {
+  const r = run({ out: '.' }, { YT_DLP: fake })
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /"queries" list/)
+})
+
+test('a missing yt-dlp is named in the error', () => {
+  const r = run({ queries: ['q'], thumbs: false }, { YT_DLP: '/nonexistent/yt-dlp' })
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /\/nonexistent\/yt-dlp/)
+})
+
+test('yt outliers with no subcommand prints usage and exits 2', () => {
+  const r = spawnSync(process.execPath, [yt, 'outliers'], { encoding: 'utf8' })
+  assert.equal(r.status, 2)
+  assert.match(r.stderr, /usage: yt outliers search/)
+})

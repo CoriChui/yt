@@ -4,6 +4,7 @@
 export const TOOLS = {
   doctor: 'doctor/doctor.mjs',
   init: 'init/init.mjs',
+  outliers: 'outliers/outliers.mjs',
   pitch: 'init/pitch.mjs',
   root: 'core/root.mjs',
   scout: { exec: 'scout/bin/scout' },
