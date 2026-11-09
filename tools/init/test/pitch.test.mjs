@@ -1,8 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { join, dirname } from 'node:path'
-import { execFileSync } from 'node:child_process'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { execFileSync, spawnSync } from 'node:child_process'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { findPitch } from '../lib/pitch.mjs'
@@ -22,16 +22,28 @@ test('ambiguous prefix lists the matching ids', () => {
   assert.throws(() => findPitch('5a3c9e', { dbPath: '/nope', fixturePath }), /5a3c9e21-.*5a3c9e99-|5a3c9e99-.*5a3c9e21-/s)
 })
 
-test('short prefix is rejected', () => {
-  assert.throws(() => findPitch('abc', { dbPath: '/nope', fixturePath }), /at least 6/)
+test('short prefix is rejected, and the error says how to fix it', () => {
+  assert.throws(() => findPitch('abc', { dbPath: '/nope', fixturePath }), /at least 6.*use more of the id/s)
 })
 
-test('missing database names the path and suggests yt scout pack', () => {
-  assert.throws(() => findPitch('5a3c9e21', { dbPath: '/no/such/scout.db' }), /\/no\/such\/scout\.db.*yt scout pack/s)
+test('missing database names the path and points at /yt:scout', () => {
+  assert.throws(() => findPitch('5a3c9e21', { dbPath: '/no/such/scout.db' }), e => /\/no\/such\/scout\.db.*\/yt:scout/s.test(e.message) && !/yt scout pack/.test(e.message))
 })
 
-test('unknown id says so', () => {
-  assert.throws(() => findPitch('ffffffff', { dbPath: '/nope', fixturePath }), /no pitch with id ffffffff/)
+test('unknown id says so, and where to look', () => {
+  assert.throws(() => findPitch('ffffffff', { dbPath: '/nope', fixturePath }), /no pitch with id ffffffff in .*pitch\.json.*check the id/s)
+  const exec = () => '[]'
+  assert.throws(() => findPitch('ffffffff', { dbPath: '/m/scout.db', exec, exists: () => true }), /no pitch with id ffffffff in \/m\/scout\.db.*\/yt:scout/s)
+})
+
+test('yt pitch reports config problems instead of ignoring them', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'yt-pitch-cfg-'))
+  writeFileSync(join(dir, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'p' }, obs: { keychain: { service: 'x' } } }))
+  const cli = join(dirname(fileURLToPath(import.meta.url)), '..', 'pitch.mjs')
+  const r = spawnSync(process.execPath, [cli, FULL, '--fixture', fixturePath], { cwd: dir, encoding: 'utf8', env: { ...process.env, YT_PROJECT: dir } })
+  assert.equal(r.status, 0, r.stderr)
+  assert.match(r.stderr, /yt pitch: config problem/)
+  assert.equal(JSON.parse(r.stdout).id, FULL)
 })
 
 test('packaging and evidence are parsed from JSON text', () => {
