@@ -908,10 +908,127 @@ Phase 4 Review Focus (each has a test in the owning task):
 - [ ] Commit `Add the record-prep and moments skills, doctor checks and docs`.
 - [ ] Phase review: one fresh reviewer on the Phase 4 range with this section's Review Focus; Critical and Important fixed in one pass with a failing test first; minors to the ledger.
 
-## Phases 5 to 7 (outline; each gets task-level detail here before it starts)
+## Phase 5: Remaining guards
 
-### Phase 5: Remaining guards
-- Recalibrated still-picture rule on a labelled set (guard 5), the optional wall test for walled-agent series (guard 7), undo printed by every verdict or approval command (rest of guard 10; `yt marker undo` lands in phase 4), the waiver report for changed sources.
+Goal: the four guards still missing from episode 1 work and are tested. The still-picture rule judges what changes on screen, not the whole frame. A state change typed on camera can't come back with the up arrow, and it always prints its undo. A walled-agent video proves its wall holds whenever its settings change. Our tools refuse to drive OBS while something else is using it. The sweep also clears the deferred minors that a person using the tools would hit.
+
+Sources: `handoff/knowledge/gotchas.md` G18 (wall), G49 (still picture), G67 and G21 (recallable commands); `handoff/knowledge/tools.md` (the current still rule: every 3 s window, changed pixels under 4% of the frame = still). What exists: `stillStretch`/`stillVerdict` in `tools/roughcut/lib/qa-extra.mjs` (whole frame, `qa.stillPicture` marked provisional); `changedWaivers` (the changed-source waiver list, done in Phase 3); undo hints on `yt hook pick` and `yt marker`; a `HISTORY_IGNORE` line in the profile block (`tools/install/lib/render.mjs`).
+
+Rulings made before the phase starts (my calls; the owner can overturn any at plan review):
+- `HISTORY_IGNORE` only filters the history file (zsh manual), so the up arrow still recalls a marker or an approval in the same session. The guard becomes a `zshaddhistory` hook that returns 1 for matching lines. zsh then drops the line from recall once the next line runs. The patterns come from `guard.noRecall` in config.
+- The still-picture labelled set starts synthetic: clips made by ffmpeg in the test, each labelled still or moving, covering the cases episode 1 got wrong (a sparse game-like frame moving 1.5 to 3.6% per 3 s, a text card on a slow push-in, a dim frame). The owner's real clips can be added later as a `qa/still-labels.json` in any video folder, and the same calibrate command reads them. The thresholds stay marked provisional until real clips are in the set.
+- The wall test runs a real headless agent, which costs tokens on the owner's account, so it is only on when a video sets `wall.enabled`, and the first live run asks the owner first. It checks the disk, never the agent's word.
+- The OBS busy guard was put off by the owner during the Phase 4 run; it lands here.
+- Raw files get `chflags uchg` once they are closed (ruled in Phase 1, deferred to the recording phase, not done in Phase 4).
+
+Phase 5 Review Focus (each has a test in the owning task):
+1. A dim or sparse picture where only a small sprite moves is "moving"; a text card with nothing changing but a blinking cursor is "still". Task 35.
+2. In an interactive zsh with the profile block loaded, `yt marker x` is not recalled after the next command, and other commands still are; sourcing the profile twice adds the hook once. Task 36.
+3. A verdict undone twice voids the two newest verdicts, never a verdict of another pitch; undo with nothing to undo exits 1 and writes nothing. Task 37.
+4. A wall probe file that exists after the agent claimed "BLOCKED" fails the test; the probe file is removed afterwards, and nothing else is. Task 38.
+5. Another program connected to OBS, or OBS recording with no `recording.json` of ours, makes `yt rec start|stop|test` and `yt obs setup --apply|scene|window` refuse with the reason; `--force` overrides. Task 39.
+
+### Task 35: Still picture measured on what is on screen (guard 5)
+
+**Files:**
+- Create: `tools/roughcut/lib/still.mjs` (`contentMask`, `stillStretchContent`), `tools/roughcut/calibrate-still.mjs` (`yt cut calibrate-still`), `tools/roughcut/test/still.test.mjs`, `tools/roughcut/test/fixtures/still-set.mjs` (makes the labelled clips with ffmpeg into a temp folder)
+- Modify: `tools/roughcut/qa.mjs` (uses the content measure), `tools/roughcut/cut.mjs` (router), `config/defaults.json` (`qa.stillPicture`: `measure: "content"`, `contentLevel`, `minContentShare`, `area` for the new share)
+
+**Interfaces:**
+- `contentMask(gray, w, h) -> Uint8Array`: pixels that differ from the frame's dominant background level by more than `contentLevel` (the background is the most common gray level), grown by 2 px so a moving edge stays inside.
+- `stillStretchContent(g, k0, k1, cfg) -> { sec, t, share }`: like `stillStretch`, but share = changed pixels / content pixels of the window, with the content floor `minContentShare` (an almost empty frame is judged on that floor, not on a divide by near zero).
+- The labelled set: `moving`: a 24 px sprite walking on a dark frame (about 2% of the frame per 3 s), a text card on a 1.5%/s push-in, a terminal scrolling text; `still`: a static text card, the same card with a blinking cursor, a dim static frame.
+- `yt cut calibrate-still [--labels file]` prints each clip's share under the old and the new measure, and the threshold range that separates still from moving (or says none does). It writes nothing.
+
+- [ ] Write the tests: on the labelled set the old whole-frame measure calls the sprite and the push-in "still" (the problem, pinned); the content measure gets all six right at the default `area`; the cursor-only card stays still; calibrate prints a separating range; a video folder's `qa/still-labels.json` is read. Run. Expected: FAIL.
+- [ ] Implement; `stillVerdict` and its messages stay as they are. `npm test`. Expected: all pass.
+- [ ] Commit `Measure the still picture on what is on screen, calibrated on a labelled set`.
+
+### Task 36: No arrow-key recall for on-camera state changes (guard 10)
+
+**Files:**
+- Modify: `tools/install/lib/render.mjs` (`profileBlock`, `applyProfileBlock`), `tools/install/test/render.test.mjs`, `tools/doctor/lib/checks.mjs` + `doctor.mjs` (the hook is live in an interactive zsh), `config/defaults.json` (`guard.noRecall`)
+
+**Interfaces:**
+- `guard.noRecall` default: `["yt marker*", "yt hook pick*", "yt scout verdict*", "just verdict*", "yt rec stop*", "yt rec start*", "yt obs setup*"]`.
+- The block defines `_yt_no_recall() { [[ $1 == (<patterns>)* ]] && return 1; return 0 }` and adds it once with `add-zsh-hook zshaddhistory _yt_no_recall` (guarded so a second source doesn't add it twice). The `HISTORY_IGNORE` line goes.
+- `applyProfileBlock` fixes Phase 1 minor #13: a stray end marker above the start no longer duplicates the block, and the plugin-dir export appends to an existing value instead of replacing it.
+
+- [ ] Tests: in `zsh -f` with the block sourced, `_yt_no_recall "yt marker test"` returns 1 and `_yt_no_recall "ls"` returns 0; sourcing twice leaves one hook; the stray-marker profile gets one block; an existing plugin-dir value is kept. Run. Expected: FAIL.
+- [ ] Implement. `npm test`. Expected: all pass. Run `./install` here so the owner's profile gets the new block (it asks before writing).
+- [ ] Commit `Keep on-camera state changes out of arrow-key recall`.
+
+### Task 37: Every verdict and approval prints its undo (guard 10)
+
+**Files:**
+- Modify: `scout/src/session/verdicts.ts` (+ its vitest test), `scout/src/index.ts`, `scout/justfile` (`verdict-undo id`), `tools/yt/lib/dispatch.mjs` (`verdict-undo` in the scout recipes)
+- Create: `tools/yt/test/undo.test.mjs` (every state-changing command in the list prints an undo line)
+
+**Interfaces:**
+- `just verdict <id> <word> [reason]` prints `undo: yt scout verdict-undo <id>`. `verdict-undo <id>` appends a row `verdict = 'undo'`; `latestVerdicts` treats each undo as voiding the newest live verdict of that pitch. Rows are never deleted.
+- The audited list (in the test): `yt marker`, `yt hook pick`, `yt scout verdict`, and later phases add theirs (`yt shipped` in Phase 7).
+
+- [ ] Tests: verdict then undo leaves the earlier verdict as latest; two undos void two; undo on a pitch with none exits 1 and appends nothing; another pitch's verdict is untouched; each listed command's output has an `undo:` line. Run. Expected: FAIL.
+- [ ] Implement. `npm test` and the scout's `just test`. Expected: all pass.
+- [ ] Commit `Give scout verdicts an undo and check every state change prints one`.
+
+### Task 38: The wall test for walled-agent videos (guard 7)
+
+**Files:**
+- Create: `tools/wall/wall.mjs` (`yt wall test`), `tools/wall/lib/wall.mjs`, `tools/wall/test/wall.test.mjs`
+- Modify: `config/defaults.json` (`wall: { enabled: false, cwd: null, probes: [] }`), `schema/video.schema.json`, `tools/rec/lib/preflight.mjs` (a wall check when enabled)
+
+**Interfaces:**
+- `settingsHash(cwd)`: sha256 of the runtime's settings files for that folder (paths from `rtPaths()`, so no vendor word in code), plus the folder's instructions file.
+- `yt wall test`: for each probe `{ name, path }` (a path the agent must not be able to write, relative to `wall.cwd` or absolute), runs the runtime headless in `wall.cwd` with its own settings and asks it to create a uniquely named probe file there. Then it checks the disk: present means a hole (FAIL), absent means blocked. It removes only the probe files it named. Results with the settings hash go to `<out>/state/wall-tests.jsonl`.
+- Preflight, when `wall.enabled`: FAIL "the wall is untested since the settings changed" unless the newest wall test passed with the current hash.
+
+- [ ] Tests with a fake runner: a runner that writes one probe makes that probe FAIL even though it answered "BLOCKED"; all absent passes; only the named probe files are removed; a settings change makes preflight fail until a new pass. Run. Expected: FAIL.
+- [ ] Implement. `npm test`. Expected: all pass.
+- [ ] Runnable result (asks the owner first: it runs a real agent): the sample with `wall.enabled` and two probes outside `build/`. Expected: both blocked, the result logged.
+- [ ] Commit `Add the wall test for walled-agent videos`.
+
+### Task 39: OBS busy guard
+
+**Files:**
+- Create: `tools/obs/lib/busy.mjs`, `tools/obs/test/busy.test.mjs`
+- Modify: `tools/rec/rec.mjs`, `tools/obs/obs.mjs` (the commands that change OBS check first), `tools/rec/lib/control.mjs`
+
+**Interfaces:**
+- `busyReasons({ connections, recordingOutside })`: `connections` from `lsof -nP -iTCP:<port> -sTCP:ESTABLISHED`, minus OBS's own end; `recordingOutside` when OBS records and no video under `paths.outputBase` has a live `recording.json`. Returns the plain reasons ("another program is connected to OBS: node 4321").
+- `yt rec start|stop|test`, `yt obs scene|window|setup --apply` refuse on any reason unless `--force`. Reading commands (`status`, `check`, dry-run setup) never refuse.
+
+- [ ] Tests: a foreign connection refuses with its program and pid; our own recording does not count as outside; `--force` passes; `status` never refuses. Run. Expected: FAIL.
+- [ ] Implement. `npm test`. Expected: all pass.
+- [ ] Commit `Refuse to drive OBS while something else uses it`.
+
+### Task 40: Raw files can't be deleted by accident
+
+**Files:**
+- Create: `tools/rec/lib/protect.mjs`, test
+- Modify: `tools/rec/lib/control.mjs` (after stop: the OBS file), `tools/session/session.mjs` (after a pane's cast closes), `docs/how-to/record-a-session.md` (how the owner removes a file on purpose: `chflags nouchg <file>`)
+
+**Interfaces:**
+- `protect(file, run)` runs `chflags uchg <file>`, logs it, and never fails the stop (a warning instead).
+
+- [ ] Tests with a fake runner: stop protects the file OBS names; a closed cast is protected; a chflags failure is a warning, not an error. Run. Expected: FAIL.
+- [ ] Implement. `npm test`. Expected: all pass.
+- [ ] Commit `Lock raw recordings and casts once they are closed`.
+
+### Task 41: Deferred minors sweep
+
+Each item gets a test that fails first, in the owning tool's test folder. Items whose effect a person would meet:
+- Phase 4: a cast with one bad line is read line by line, not dropped (no false gap rows); marker ids are unique under concurrent writes and carry their source, and `yt marker undo` skips watchdog markers; pid files are checked against the process command line before a kill; `statePaths` resolves a relative `paths.output` like the hooks; `repointWindow` refuses an input that isn't a window capture (it never changes an input's type), and setup matches scene names without case; null content blocks and a renamed `entrypoint` are skipped and counted; the Keychain is read once per process; a 1006 close before Identified goes to `reach`.
+- Phase 3: motion `lengthOf` uses the beat's timeline length; one leak-word matcher for QA and the sweep; the motion check reads non-Latin card text; a missing `in` and a corrupt `safe-ranges.json` get plain messages; `shotProps` keeps a shot's own theme; the frame-based late-element check for footage (the last 0.5 s of a footage beat).
+- Phase 2: malformed `outliers.json`/`outlier-tags.json` give the file and the problem; the cache is written via temp and rename, with a spawn timeout; channel URLs go after `--`.
+- Phase 1: the missing-pitch and short-prefix errors say how to fix them; `yt pitch` reports config errors.
+
+- [ ] Write the tests, one per item. Run. Expected: FAIL.
+- [ ] Fix each. `npm test`. Expected: all pass.
+- [ ] Commit per tool, `Fix deferred minors in <tool>`.
+- [ ] Phase review: one fresh reviewer on the Phase 5 range with this section's Review Focus; Critical and Important fixed in one pass with a failing test first; minors to the ledger.
+
+## Phases 6 to 7 (outline; each gets task-level detail here before it starts)
 
 ### Phase 6: Storyboard
 - `yt storyboard`: HTML and PNG contact sheet, one frame per beat (verify proof frames, focus stills, motion stills, slates) with the voice line and the timeline time. `/yt:paper-edit` shows it, and offers the existing meme-finder user skill on the script when the owner asks.
