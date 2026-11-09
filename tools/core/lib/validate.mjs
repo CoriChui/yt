@@ -9,7 +9,7 @@ const Ajv = AjvModule.default ?? AjvModule
 const ajv = new Ajv({ allErrors: true })
 const compiled = new Map()
 
-const FILES = { video: 'video.json', 'hook-candidates': 'hook/candidates.json' }
+const FILES = { video: 'video.json', 'hook-candidates': 'hook/candidates.json', cut: 'cut.json' }
 
 function validator(name) {
   if (!compiled.has(name)) {

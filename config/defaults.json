@@ -15,6 +15,7 @@
     "aiHeadline": { "lift": 0.56, "n": 107, "pattern": "^\\W*(the\\s+)?ai\\b|^\\W*(an?\\s+)?ai\\s+agents?\\b" },
     "methodPatterns": ["^\\W*(so\\s+)?how\\s+(do|did|can|could|would|does)\\s+(you|we|i|they|one|an?\\s+\\w+)\\b"]
   },
+  "timeline": { "fps": 60, "width": 3840, "height": 2160 },
   "guard": {
     "denyCommands": ["googleapis\\.com/upload/youtube", "\\byoutube\\b.*\\bupload\\b", "\\bbutler\\s+push\\b"],
     "askCommands": ["^\\s*git\\s+push\\b"],
