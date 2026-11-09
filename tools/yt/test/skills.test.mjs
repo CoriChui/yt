@@ -62,7 +62,7 @@ for (const { dir, text } of skills) {
 
 test('the build stage skill and the knowledge skills exist', () => {
   const names = skills.map(s => s.dir)
-  for (const n of ['build', 'story-principles', 'video-qa']) assert.ok(names.includes(n), `missing skills/${n}`)
+  for (const n of ['build', 'story-principles', 'video-qa', 'record-prep', 'moments']) assert.ok(names.includes(n), `missing skills/${n}`)
 })
 
 const agentsDir = join(FOUNDATION_ROOT, 'agents')

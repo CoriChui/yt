@@ -7,7 +7,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { FOUNDATION_ROOT, rtPaths, runtimeName } from '../core/lib/foundation.mjs'
 import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
-import { checkAccessibility, checkBannedWord, checkBinaries, checkConfig, checkGenerated, checkNode, checkParentInstructions, checkPluginEnv, checkResolve, checkHookProbe, checkShellYt, trackedNameHits, checkFfmpegFeatures, checkDtd, checkRemotion } from './lib/checks.mjs'
+import { checkAccessibility, checkBannedWord, checkBinaries, checkConfig, checkGenerated, checkNode, checkParentInstructions, checkPluginEnv, checkResolve, checkHookProbe, checkShellYt, trackedNameHits, checkFfmpegFeatures, checkDtd, checkRemotion, checkObs, checkObsKeychain, checkObsReach, checkScreenRecording } from './lib/checks.mjs'
+import { reach } from '../obs/lib/reach.mjs'
 import { createHash } from 'node:crypto'
 import { expandHome } from '../core/lib/project.mjs'
 
@@ -19,6 +20,17 @@ function resolveVersion() {
   try {
     return execFileSync('defaults', ['read', '/Applications/DaVinci Resolve.app/Contents/Info.plist', 'CFBundleShortVersionString'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
   } catch { return null }
+}
+
+function obsVersion() {
+  try {
+    return execFileSync('defaults', ['read', '/Applications/OBS.app/Contents/Info.plist', 'CFBundleShortVersionString'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
+  } catch { return null }
+}
+
+// looks the entry up without -w, so the password itself is never read
+function keychainHas({ service, account }) {
+  try { execFileSync('security', ['find-generic-password', '-s', service, '-a', account], { stdio: 'ignore' }); return true } catch { return false }
 }
 
 function gitGrep(dir) {
@@ -60,6 +72,10 @@ const checks = [
   checkDtd({ ...config.fcpxml.dtd, file: expandHome(config.fcpxml.dtd.file) }, file => (existsSync(file) ? createHash('sha256').update(readFileSync(file)).digest('hex') : null)),
   checkRemotion(JSON.parse(readFileSync(join(FOUNDATION_ROOT, 'tools/motion/package.json'), 'utf8')).dependencies.remotion, (() => { try { return JSON.parse(readFileSync(join(FOUNDATION_ROOT, 'tools/motion/node_modules/remotion/package.json'), 'utf8')).version } catch { return null } })()),
   checkResolve(resolveVersion(), config.resolve.maxTestedMajor),
+  checkObs(obsVersion()),
+  checkObsKeychain(config.obs.keychain, keychainHas),
+  checkObsReach(await reach(config.obs.url)),
+  checkScreenRecording(() => execFileSync('osascript', ['-l', 'JavaScript', '-e', "ObjC.import('CoreGraphics'); $.CGPreflightScreenCaptureAccess()"], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 5000 })),
   checkAccessibility(() => execFileSync('osascript', ['-e', 'tell application "System Events" to get UI elements enabled'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })),
   checkShellYt(() => execFileSync('zsh', ['-ic', 'whence -v yt'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 10000 }), join(FOUNDATION_ROOT, 'bin', 'yt')),
   checkBannedWord(root ? [FOUNDATION_ROOT, root] : [FOUNDATION_ROOT], gitGrep),

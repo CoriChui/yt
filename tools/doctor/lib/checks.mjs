@@ -133,3 +133,34 @@ export function checkRemotion(pinned, installed) {
   if (installed !== pinned) return fail('remotion', `${installed} installed, ${pinned} pinned`, 'run ./install (npm ci in tools/motion)')
   return ok('remotion', installed)
 }
+
+// OBS 30.2 is the first with chapter markers (Hybrid MP4), which yt marker needs.
+export function checkObs(version) {
+  if (!version) return warn('obs', 'OBS not found in /Applications', 'install OBS 30.2 or newer to record')
+  const [major, minor] = version.split('.').map(Number)
+  if (major > 30 || (major === 30 && minor >= 2)) return ok('obs', version)
+  return fail('obs', `${version}: chapter markers need 30.2 or newer`, 'update OBS')
+}
+
+// exists(keychain) looks the entry up without reading its value.
+export function checkObsKeychain(keychain, exists) {
+  const entry = `service ${keychain.service}, account ${keychain.account}`
+  if (exists(keychain)) return ok('OBS password', `in the Keychain (${entry})`)
+  return warn('OBS password', `no Keychain entry (${entry}); recording needs it when the websocket has a password`, `security add-generic-password -s ${keychain.service} -a ${keychain.account} -w   (it asks for the password)`)
+}
+
+// r: what reach() said about the websocket.
+export function checkObsReach(r) {
+  if (r.ok) return ok('OBS websocket', 'reachable')
+  return warn('OBS websocket', r.message, r.why === 'websocket-off' ? 'OBS > Tools > WebSocket Server Settings: enable it' : 'open OBS before recording')
+}
+
+// The watchdog compares screenshots of the recorded window, which needs Screen Recording permission.
+// run() -> 'true' | 'false' (CGPreflightScreenCaptureAccess for the terminal).
+export function checkScreenRecording(run) {
+  const fix = 'System Settings > Privacy & Security > Screen Recording: allow your terminal app'
+  try {
+    if (String(run()).trim() === 'true') return ok('screen recording', 'the terminal may take window screenshots')
+  } catch { /* fall through */ }
+  return warn('screen recording', 'the terminal may not take window screenshots, so the watchdog cannot see a stalled capture', fix)
+}

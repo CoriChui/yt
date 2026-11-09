@@ -131,3 +131,38 @@ test('checkRemotion wants the installed Remotion to be the pinned one', () => {
   assert.match(off.fix, /\.\/install/)
   assert.equal(checkRemotion('4.0.530', null).level, 'fail')
 })
+
+import { checkObs, checkObsKeychain, checkObsReach, checkScreenRecording } from '../lib/checks.mjs'
+
+test('checkObs wants OBS 30.2 or newer, for chapter markers', () => {
+  assert.equal(checkObs('33.0.1').level, 'ok')
+  assert.equal(checkObs('30.2.0').level, 'ok')
+  const old = checkObs('30.1.2')
+  assert.equal(old.level, 'fail')
+  assert.match(old.detail, /markers need 30\.2/)
+  assert.equal(checkObs(null).level, 'warn')
+})
+
+test('checkObsKeychain says whether the entry exists and how to add it, never a value', () => {
+  const k = { service: 'obs-websocket', account: 'yt' }
+  assert.equal(checkObsKeychain(k, () => true).level, 'ok')
+  const none = checkObsKeychain(k, () => false)
+  assert.equal(none.level, 'warn')
+  assert.match(none.detail, /service obs-websocket, account yt/)
+  assert.equal(none.fix, 'security add-generic-password -s obs-websocket -a yt -w   (it asks for the password)')
+})
+
+test('checkObsReach passes on a connection and warns with the reason otherwise', () => {
+  assert.equal(checkObsReach({ ok: true }).level, 'ok')
+  const off = checkObsReach({ ok: false, why: 'websocket-off', message: 'OBS is running but its websocket server is off' })
+  assert.equal(off.level, 'warn')
+  assert.match(off.detail, /websocket server is off/)
+})
+
+test('checkScreenRecording warns when the terminal may not take screenshots', () => {
+  assert.equal(checkScreenRecording(() => 'true').level, 'ok')
+  const no = checkScreenRecording(() => 'false')
+  assert.equal(no.level, 'warn')
+  assert.match(no.fix, /Screen Recording/)
+  assert.equal(checkScreenRecording(() => { throw new Error('x') }).level, 'warn')
+})

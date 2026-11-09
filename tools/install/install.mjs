@@ -10,6 +10,7 @@ import { createInterface } from 'node:readline/promises'
 import { FOUNDATION_ROOT, rtPaths } from '../core/lib/foundation.mjs'
 import { expandHome, loadConfig } from '../core/lib/project.mjs'
 import { ensureDtd } from '../roughcut/lib/fcpxml-validate.mjs'
+import { ensureRemotionSkills } from './lib/remotion-skills.mjs'
 import { applyProfileBlock, npmInstalls, profileAction, profileBlock, renderHooks, renderManifest } from './lib/render.mjs'
 
 const args = new Set(process.argv.slice(2))
@@ -46,6 +47,10 @@ const STEPS = [
   ['fetch the pinned FCPXML DTD into the cache (Apple\'s file, not kept in the repo)', async () => {
     const { config } = loadConfig(null)
     await ensureDtd({ ...config.fcpxml.dtd, file: expandHome(config.fcpxml.dtd.file) })
+  }],
+  ['fetch the Remotion usage skills at the pinned commit (upstream, not kept in the repo)', () => {
+    const { config } = loadConfig(null)
+    return ensureRemotionSkills({ repo: config.motion.skillsRepo, commit: config.motion.skillsCommit, dest: join(FOUNDATION_ROOT, 'skills') })
   }],
   ['write the hook wiring (untracked)', () => {
     writeFileSync(join(FOUNDATION_ROOT, 'hooks', 'hooks.json'), renderHooks({ nodePath: process.execPath, guardPath: join(FOUNDATION_ROOT, 'hooks', 'guard.mjs') }))
