@@ -7,7 +7,7 @@ import { join } from 'node:path';
 
 import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs';
 import { ObsError, obsRequests, pickWindow, repointWindow, windowRegex } from '../obs/lib/obs.mjs';
-import { sceneConfig } from '../rec/lib/audio.mjs';
+import { sceneConfig, shellArg } from '../rec/lib/audio.mjs';
 import { statePaths } from '../rec/lib/state.mjs';
 import { chromeArgs } from './lib/browser.mjs';
 
@@ -45,7 +45,7 @@ try {
   }
   if (id === null) fail(`the window opened, but none matches ${re} for "${scene.input}": check recording.scenes.${scene.name}.window`);
   await repointWindow(obs, scene, re, { ignore: before });
-  console.log(`app: "${name}" is open; OBS "${scene.input}" captures window ${id}. Show it: yt obs scene ${scene.name}`);
+  console.log(`app: "${name}" is open; OBS "${scene.input}" captures window ${id}. Show it: yt obs scene ${shellArg(scene.name)}`);
 } catch (e) {
   if (!(e instanceof ObsError)) throw e;
   fail(e.message);

@@ -7,7 +7,7 @@ import { appendFileSync, mkdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { ObsError, resolveScene } from '../../obs/lib/obs.mjs';
-import { sceneConfig } from './audio.mjs';
+import { sceneConfig, shellArg } from './audio.mjs';
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
@@ -115,6 +115,6 @@ export async function runShotTest(ctx, sceneName, { seconds = 10 } = {}) {
   appendFileSync(join(ctx.state, 'rec-tests.jsonl'), JSON.stringify({ at: ctx.now().toISOString(), scene: cfg.name, ok: verdict.ok, lines: verdict.lines.filter((l) => l.startsWith('FAIL')).map((l) => l.replace(/^FAIL\s+/, '')), file: outputPath }) + '\n');
   return {
     ok: verdict.ok,
-    lines: [`rec test: ${cfg.name}, ${seconds} s, kept at ${outputPath}`, ...verdict.lines, verdict.ok ? `rec test: ${cfg.name} passed` : `rec test: ${cfg.name} FAILED. Fix it and run yt rec test ${cfg.name} again.`],
+    lines: [`rec test: ${cfg.name}, ${seconds} s, kept at ${outputPath}`, ...verdict.lines, verdict.ok ? `rec test: ${cfg.name} passed` : `rec test: ${cfg.name} FAILED. Fix it and run yt rec test ${shellArg(cfg.name)} again.`],
   };
 }

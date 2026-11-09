@@ -51,7 +51,7 @@ function ctxFor({ active = true, statusThrows = false, running = true, stopsAfte
     }
     if (type === 'StopRecord') { stopAsked = true; return { outputPath: '/m/a.mp4' } }
     if (type === 'StartRecord') { on = true; return {} }
-    if (type === 'GetCurrentProgramScene') return { currentProgramSceneName: 'Terminal' }
+    if (type === 'GetCurrentProgramScene') return { currentProgramSceneName: 'yt Terminal' }
     if (type === 'GetInputList') return { inputs: [{ inputName: 'Mic/Aux' }] }
     if (type === 'GetInputMute') return { inputMuted: false }
     return {}
@@ -191,16 +191,16 @@ test('#U4 a shot test that fails mid-way stops the recording and puts the scene 
   const obs = async reqs => reqs.map(([type, data]) => {
     sent.push([type, data])
     if (type === 'GetRecordStatus') return { outputActive: on }
-    if (type === 'GetSceneList') return { scenes: [{ sceneName: 'Terminal' }, { sceneName: 'App' }] }
+    if (type === 'GetSceneList') return { scenes: [{ sceneName: 'yt Terminal' }, { sceneName: 'App' }] }
     if (type === 'GetCurrentProgramScene') return { currentProgramSceneName: 'App' }
     if (type === 'StartRecord') { on = true; return {} }
     if (type === 'StopRecord') { on = false; return { outputPath: '/m/t.mp4' } }
     return {}
   })
   const ctx = { config: { ...base, slug: 'v' }, obs, state: mkdtempSync(join(tmpdir(), 'yt-u4-')), sleep: async () => { throw new Error('interrupted') }, now: () => new Date(), fileReady: async () => true, measure: () => ({}) }
-  await assert.rejects(runShotTest(ctx, 'Terminal'), /interrupted/)
+  await assert.rejects(runShotTest(ctx, 'yt Terminal'), /interrupted/)
   assert.ok(sent.some(([t]) => t === 'StopRecord'), 'the recording was stopped')
-  assert.deepEqual(sent.filter(([t]) => t === 'SetCurrentProgramScene').map(([, d]) => d.sceneName), ['Terminal', 'App'])
+  assert.deepEqual(sent.filter(([t]) => t === 'SetCurrentProgramScene').map(([, d]) => d.sceneName), ['yt Terminal', 'App'])
 })
 
 test('#U5 a log write that throws does not kill the watchdog', async () => {

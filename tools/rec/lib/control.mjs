@@ -5,7 +5,7 @@
 import { rmSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { audioProblems, sceneConfig } from './audio.mjs';
+import { audioProblems, sceneConfig, shellArg } from './audio.mjs';
 import { appendLog, clearRecording, lastLogLines, lastShotTest, readRecording, writeRecording } from './state.mjs';
 
 const START_POLLS = 20; // x 250 ms for OBS to report the new recording
@@ -55,7 +55,7 @@ async function startProblems(ctx, scene) {
   if (!cfg) return [`scene ${scene} is not in recording.scenes, so it has no audio or shot test to check`];
   const out = await audioProblems(ctx.obs, cfg);
   const shot = lastShotTest(ctx.state, cfg.name);
-  if (!shot) out.push(`no yt rec test for scene ${cfg.name} yet: run yt rec test ${cfg.name}, or use --force`);
+  if (!shot) out.push(`no yt rec test for scene ${cfg.name} yet: run yt rec test ${shellArg(cfg.name)}, or use --force`);
   else if (!shot.ok) out.push(`the last yt rec test for ${cfg.name} failed (${(shot.lines ?? []).join('; ')}): fix it and test again, or use --force`);
   return out;
 }

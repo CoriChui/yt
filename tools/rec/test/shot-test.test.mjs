@@ -61,21 +61,21 @@ test('runShotTest records the scene, keeps the file and logs the result for rec 
   const obs = async reqs => reqs.map(([type, data]) => {
     sent.push([type, data])
     if (type === 'GetRecordStatus') return { outputActive: on }
-    if (type === 'GetSceneList') return { scenes: [{ sceneName: 'Terminal' }] }
+    if (type === 'GetSceneList') return { scenes: [{ sceneName: 'yt Terminal' }] }
     if (type === 'StartRecord') { on = true; return {} }
     if (type === 'StopRecord') { on = false; return { outputPath: '/m/test.mp4' } }
     return {}
   })
   const ctx = { config: { ...base, slug: 'v' }, obs, state, sleep: async () => {}, now: () => new Date('2026-11-09T10:00:00.000Z'), fileReady: async () => true,
     measure: () => ({ fps: 30, distinctPerSec: 30, tracks: [] }) }
-  const r = await runShotTest(ctx, 'terminal', { seconds: 10 })
+  const r = await runShotTest(ctx, 'YT terminal', { seconds: 10 })
   assert.equal(r.ok, true, r.lines.join('\n'))
   assert.deepEqual(sent.filter(([t]) => ['SetCurrentProgramScene', 'StartRecord', 'StopRecord'].includes(t)).map(([t]) => t), ['SetCurrentProgramScene', 'StartRecord', 'StopRecord'])
   assert.match(r.lines.join('\n'), /\/m\/test\.mp4/)
   const logged = JSON.parse(readFileSync(join(state, 'rec-tests.jsonl'), 'utf8').trim())
-  assert.deepEqual({ scene: logged.scene, ok: logged.ok, file: logged.file }, { scene: 'Terminal', ok: true, file: '/m/test.mp4' })
+  assert.deepEqual({ scene: logged.scene, ok: logged.ok, file: logged.file }, { scene: 'yt Terminal', ok: true, file: '/m/test.mp4' })
   on = true
-  const busy = await runShotTest(ctx, 'Terminal', { seconds: 10 })
+  const busy = await runShotTest(ctx, 'yt Terminal', { seconds: 10 })
   assert.equal(busy.ok, false)
   assert.match(busy.lines.join('\n'), /OBS is recording: stop it first/)
   await assert.rejects(runShotTest(ctx, 'Nope', { seconds: 10 }), /no scene "Nope" in recording\.scenes/)

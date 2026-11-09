@@ -11,7 +11,7 @@ import { readRecording, writeRecording } from '../lib/state.mjs'
 const base = loadConfig(null).config
 
 // A fake OBS: recording flips on with StartRecord and off with StopRecord; every request is kept.
-function fakeObs({ active = false, scene = 'Terminal', inputs = { 'Mic/Aux': true } } = {}) {
+function fakeObs({ active = false, scene = 'yt Terminal', inputs = { 'Mic/Aux': true } } = {}) {
   const sent = []
   let on = active
   let ms = 0
@@ -47,7 +47,7 @@ function ctx(over = {}) {
     ...over,
   }
 }
-const passed = (dir, scene = 'Terminal', ok = true) => writeFileSync(join(dir, 'rec-tests.jsonl'), JSON.stringify({ at: '1', scene, ok, lines: ok ? [] : ['track 1 is silent'] }) + '\n')
+const passed = (dir, scene = 'yt Terminal', ok = true) => writeFileSync(join(dir, 'rec-tests.jsonl'), JSON.stringify({ at: '1', scene, ok, lines: ok ? [] : ['track 1 is silent'] }) + '\n')
 
 test('start records, writes recording.json with the watchdog pid, and keeps the Mac awake', async () => {
   const c = ctx()
@@ -58,7 +58,7 @@ test('start records, writes recording.json with the watchdog pid, and keeps the 
   assert.ok(sent.includes('StartRecord'))
   const rec = readRecording(c.state, { alive: c.alive })
   assert.equal(rec.recording, true)
-  assert.deepEqual({ watchPid: rec.state.watchPid, scene: rec.state.scene, video: rec.state.video }, { watchPid: 4242, scene: 'Terminal', video: 'v' })
+  assert.deepEqual({ watchPid: rec.state.watchPid, scene: rec.state.scene, video: rec.state.video }, { watchPid: 4242, scene: 'yt Terminal', video: 'v' })
   assert.equal(c.caf.started, 1)
   assert.match(r.lines.at(-1), /recording on .*watchdog running/)
 })
@@ -68,10 +68,10 @@ test('start refuses a scene with no passing shot test, unless forced', async () 
   const { obs, sent } = fakeObs()
   const r = await start({ ...c, obs })
   assert.equal(r.ok, false)
-  assert.match(r.lines.join('\n'), /no yt rec test for scene Terminal yet: run yt rec test Terminal, or use --force/)
+  assert.match(r.lines.join('\n'), /no yt rec test for scene yt Terminal yet: run yt rec test "yt Terminal", or use --force/)
   assert.ok(!sent.includes('StartRecord'))
-  passed(c.state, 'Terminal', false)
-  assert.match((await start({ ...c, obs })).lines.join('\n'), /the last yt rec test for Terminal failed \(track 1 is silent\)/)
+  passed(c.state, 'yt Terminal', false)
+  assert.match((await start({ ...c, obs })).lines.join('\n'), /the last yt rec test for yt Terminal failed \(track 1 is silent\)/)
   const forced = await start({ ...c, obs }, { force: true })
   assert.equal(forced.ok, true)
   assert.ok(sent.includes('StartRecord'))
@@ -92,7 +92,7 @@ test('start says when the live scene is not the configured one', async () => {
   passed(c.state, 'App')
   const { obs } = fakeObs({ scene: 'App' })
   const r = await start({ ...c, obs })
-  assert.match(r.lines.join('\n'), /live scene is App, not Terminal/)
+  assert.match(r.lines.join('\n'), /live scene is App, not yt Terminal/)
 })
 
 test('stop ends the recording, the watchdog and caffeinate, and removes recording.json', async () => {

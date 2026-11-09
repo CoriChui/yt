@@ -13,7 +13,7 @@ const config = {
 }
 
 // A fake world for one watchdog: OBS state, the session, and everything the watchdog did.
-function world({ scene = 'Terminal', active = true } = {}) {
+function world({ scene = 'yt Terminal', active = true } = {}) {
   const w = { scene, active, t: 0, logs: [], markers: [], recreated: [], sampled: [], cleared: 0, samples: [] }
   w.deps = {
     config,
@@ -52,8 +52,8 @@ test('two stalled samples in a row repoint the window and drop a marker', async 
   w.samples = [{ win: 'a', obs: 'x' }, { win: 'b', obs: 'x' }, { win: 'c', obs: 'x' }]
   const wd = createWatchdog(w.deps)
   for (let i = 0; i < 3; i++) { w.t += 10_000; await wd.step() }
-  assert.deepEqual(w.recreated, ['Terminal window'])
-  assert.deepEqual(w.markers, ['capture restarted (Terminal)'])
+  assert.deepEqual(w.recreated, ['yt terminal window'])
+  assert.deepEqual(w.markers, ['capture restarted (yt Terminal)'])
 })
 
 test('a recording that was seen and then stopped ends the watch and clears recording.json', async () => {
@@ -84,10 +84,10 @@ test('checkCapture: two samples, a stalled capture is repointed, other scene kin
   const { checkCapture } = await import('../lib/watchdog.mjs')
   const w = world()
   w.samples = [{ win: 'a', obs: 'x' }, { win: 'b', obs: 'x' }]
-  assert.deepEqual(await checkCapture({ ...w.deps, sleep: async () => {} }), { scene: 'Terminal', state: 'stalled, recreated' })
-  assert.deepEqual(w.recreated, ['Terminal window'])
+  assert.deepEqual(await checkCapture({ ...w.deps, sleep: async () => {} }), { scene: 'yt Terminal', state: 'stalled, recreated' })
+  assert.deepEqual(w.recreated, ['yt terminal window'])
   w.samples = [{ win: 'a', obs: 'x' }, { win: 'b', obs: 'y' }]
-  assert.deepEqual(await checkCapture({ ...w.deps, sleep: async () => {} }), { scene: 'Terminal', state: 'live' })
+  assert.deepEqual(await checkCapture({ ...w.deps, sleep: async () => {} }), { scene: 'yt Terminal', state: 'live' })
   const d = world({ scene: 'Screen' })
   assert.deepEqual(await checkCapture({ ...d.deps, sleep: async () => {} }), { scene: 'Screen', state: 'not watched' })
   assert.deepEqual(d.sampled, [])

@@ -13,7 +13,7 @@ How to get OBS ready, test each kind of shot, record, drop markers and stop. The
 ## Before each recording
 
 1. `yt obs setup` lists the scenes and inputs `recording.scenes` needs that OBS doesn't have yet. `yt obs setup --apply` creates them. It never edits or removes what is already there (`tools/obs/lib/setup.mjs`).
-2. Type `yt session start` in the terminal window the Terminal scene captures (an agent can't do it for you: it takes over that window). It opens the recorded terminal: one zellij pane per entry in `recording.panes`, each a shell inside asciinema, saved to `<video>/casts/`. The panes don't inherit the agent session's environment (`tools/session/lib/session.mjs`).
+2. Type `yt session start` in the terminal window the "yt Terminal" scene captures (an agent can't do it for you: it takes over that window). It opens the recorded terminal: one zellij pane per entry in `recording.panes`, each a shell inside asciinema, saved to `<video>/casts/`. The panes don't inherit the agent session's environment (`tools/session/lib/session.mjs`).
 3. For an app shot, add it to `apps` (`url`, `scene`, size) and run `yt app open <name>`. It opens a browser window with its own empty profile and its sound in the main process, so the window capture records the sound too, and points the scene's capture at the new window.
 4. `yt rec test <scene>` for every new kind of shot. It records 10 seconds, then measures the file: distinct pictures a second (a frozen capture has almost none) and the loudness of each audio track listed in the scene's `tracks`. Keep the window moving while it runs. The file stays where OBS wrote it. A terminal scene expects no audio track.
 

@@ -1,6 +1,9 @@
 // The OBS audio a scene needs: inputs in audio.muted must be muted (a missing one is fine, nothing to
 // hear), inputs in audio.live must exist and be on. Used by rec start and rec preflight.
 
+/** A scene name as the owner types it in a command: quoted when it has a space ("yt Terminal"). */
+export const shellArg = (s) => (/^[\w./:-]+$/.test(s) ? s : `"${String(s).replace(/(["\\$`])/g, '\\$1')}"`);
+
 export function sceneConfig(config, scene) {
   const scenes = config.recording?.scenes ?? {};
   const key = Object.keys(scenes).find((k) => k.toLowerCase() === String(scene).toLowerCase());

@@ -91,9 +91,9 @@
   "obs": { "url": "ws://localhost:4455", "timeoutMs": 5000, "keychain": { "service": "obs-websocket", "account": "yt" } },
   "recording": {
     "scenes": {
-      "Terminal": { "input": "Terminal window", "kind": "window", "window": "^\\[Ghostty\\] {session}\\b", "shot": "window", "audio": { "muted": ["Mic/Aux"], "live": [] }, "tracks": [] }
+      "yt Terminal": { "input": "yt terminal window", "kind": "window", "window": "^\\[Ghostty\\] {session}\\b", "shot": "window", "audio": { "muted": ["Mic/Aux"], "live": [] }, "tracks": [] }
     },
-    "liveScene": "Terminal",
+    "liveScene": "yt Terminal",
     "session": null,
     "panes": [{ "name": "agent", "cwd": ".", "agent": true }],
     "watch": { "intervalMs": 10000, "startGraceMs": 30000, "heavyEveryMs": 60000, "stallNeeded": 2, "speedMin": 0.95, "speedNeeded": 2, "lagFrames": 30, "rateEveryMs": 60000, "rateWindowMs": 3000, "rateMinObsPerSec": 5, "rateWindowMoving": 0.6, "rateNeeded": 2 },

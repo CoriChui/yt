@@ -44,3 +44,16 @@ test('the plan only ever creates: no remove and no settings change, and apply se
   await applySetup(async reqs => { sent.push(...reqs.map(r => r[0])); return reqs.map(() => ({})) }, [...plan, { action: 'add-item', sceneName: 'App', inputName: 'App window' }])
   assert.deepEqual([...new Set(sent)].sort(), ['CreateInput', 'CreateScene', 'CreateSceneItem'])
 })
+
+test('the default scene and input names start with yt, so setup never adds into a scene the owner already has', async () => {
+  const { loadConfig } = await import('../../core/lib/project.mjs')
+  const { config } = loadConfig(null)
+  for (const [name, scene] of Object.entries(config.recording.scenes)) {
+    assert.match(name, /^yt /, name)
+    assert.match(scene.input, /^yt /, scene.input)
+  }
+  assert.match(config.recording.liveScene, /^yt /)
+  // the owner's own "Terminal" scene with its own capture: setup plans only the yt scene and its input
+  const plan = planSetup({ scenes: ['Terminal'], inputs: [{ inputName: 'Recording window', inputKind: 'screen_capture' }], items: { Terminal: ['Recording window'] } }, config)
+  assert.ok(plan.every(a => a.sceneName.startsWith('yt ')), JSON.stringify(plan))
+})

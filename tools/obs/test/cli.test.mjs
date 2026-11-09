@@ -36,7 +36,7 @@ test('yt obs scene with OBS out of reach says why and exits 1', () => {
 test('yt obs window refuses a scene that is not in the config', () => {
   const r = run(video(), 'window', 'Nope')
   assert.equal(r.status, 1)
-  assert.match(r.stderr, /no scene "Nope" in recording\.scenes \(have: Terminal\)/)
+  assert.match(r.stderr, /no scene "Nope" in recording\.scenes \(have: yt Terminal\)/)
 })
 
 test('yt obs setup takes only --apply', () => {
