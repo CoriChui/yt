@@ -6,7 +6,7 @@ import { unitsUsedToday } from './yt/api.js';
 import { readFileSync } from 'node:fs';
 import { runScout } from './session/scout.js';
 import { addPitches } from './session/add.js';
-import { addVerdict } from './session/verdicts.js';
+import { addVerdict, undoVerdict, verdictUndoHint } from './session/verdicts.js';
 import { importOutliers } from './session/outliers.js';
 import { linkShipped } from './session/shipped.js';
 import { findOutliers } from './session/finder.js';
@@ -119,6 +119,16 @@ async function session(): Promise<boolean> {
       if (!id || !word) throw new Error('usage: --verdict <pitch-id> <taken|skipped|liked> [reason]');
       const p = addVerdict(id, word, reason.join(' '), now);
       console.log(`${word}: ${p.title}`);
+      console.log(verdictUndoHint(p.id));
+    });
+    return true;
+  }
+  if (has('--verdict-undo')) {
+    await command(() => {
+      const [id] = after('--verdict-undo');
+      if (!id) throw new Error('usage: --verdict-undo <pitch-id>');
+      const { pitch, voided } = undoVerdict(id, now);
+      console.log(`undone: ${voided.verdict} on ${pitch.title} (${voided.at})`);
     });
     return true;
   }

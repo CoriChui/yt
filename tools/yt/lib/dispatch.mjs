@@ -34,7 +34,7 @@ export function resolveTool(name) {
 // recipe with fixed arguments as more recipes, so those counts are enforced.
 // digest, weekly, dev and once send messages or run unattended: never from yt.
 const SCOUT_RECIPES = {
-  scout: 0, pack: 0, 'add-pitches': 1, verdict: '+', 'import-outliers': '+', 'find-outliers': '+',
+  scout: 0, pack: 0, 'add-pitches': 1, verdict: '+', 'verdict-undo': 1, 'import-outliers': '+', 'find-outliers': '+',
   shipped: 2, suggest: '+', made: '+', 'seed-channels': '*', 'auth-youtube': 0, install: 0, test: 0, types: 0,
 }
 const NEVER_FROM_YT = ['digest', 'weekly', 'dev', 'once']

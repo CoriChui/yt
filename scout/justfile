@@ -42,6 +42,10 @@ add-pitches file:
 verdict id word *reason:
     npx tsx src/index.ts --verdict "$@"
 
+# void the newest verdict of a pitch (rows are kept; the edit and the digest skip it)
+verdict-undo id:
+    npx tsx src/index.ts --verdict-undo "$@"
+
 # import outlier-finder results (outliers.json) so pitches can cite them as o:<videoId>
 [positional-arguments]
 import-outliers +files:

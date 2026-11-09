@@ -30,6 +30,8 @@ export function utcOffset(d: Date, tz: string): string {
   const m = /^GMT([+-])(\d{2}):(\d{2})$/.exec(name);
   if (!m) return 'UTC';
   const [, sign, hh, mm] = m;
+  // newer ICU writes UTC itself as GMT+00:00 (older wrote plain GMT)
+  if (hh === '00' && mm === '00') return 'UTC';
   return `UTC${sign}${Number(hh)}${mm === '00' ? '' : `:${mm}`}`;
 }
 
