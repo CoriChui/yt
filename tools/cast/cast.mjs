@@ -69,7 +69,7 @@ const cut = from || to ? `-${String(from ?? 'start').replaceAll(':', '')}-${Stri
 const name = `${path.basename(input).replace(/\.cast$/, '')}${cut}.mp4`;
 // in a video folder the render goes to the video's output, never next to the raw cast
 const out = path.resolve(outArg ?? (root ? path.join(config.paths.output, 'casts', name) : path.join(path.dirname(input), name)));
-const inRaw = (p) => root && (config.paths.raw ?? ['raw', 'casts']).some((d) => {
+const inRaw = (p) => root && (config.paths.raw ?? ['raw', 'casts', 'voice']).some((d) => {
   const rel = path.relative(path.resolve(root, d), p);
   return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
 });

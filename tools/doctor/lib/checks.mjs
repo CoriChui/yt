@@ -173,3 +173,10 @@ export function checkNoRecall(run) {
   } catch { /* fall through */ }
   return warn('no up-arrow recall', 'the up arrow can bring back a marker, a pick or a verdict in your shell', fix)
 }
+
+// The whisper model yt audio transcribe reads (config audio.model). yt audio prints this same fix line.
+export function checkWhisperModel(file, exists) {
+  if (exists(file)) return ok('whisper model', file)
+  const name = file.split('/').pop()
+  return fail('whisper model', `missing at ${file}`, `mkdir -p ${dirname(file)} && curl -L -o ${file} https://huggingface.co/ggerganov/whisper.cpp/resolve/main/${name}   (or set audio.model in video.json to a model file you have)`)
+}

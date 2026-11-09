@@ -99,3 +99,9 @@ test('addedLines tracks file and new line numbers', () => {
     { file: 'a.md', line: 4, text: 'x' }, { file: 'a.md', line: 5, text: 'y' }, { file: 'b.md', line: 1, text: 'new' },
   ])
 })
+
+test('the voice recording folder is raw: no delete, no write', () => {
+  assert.equal(decidePreBash('rm voice/take1.wav', ctx()).decision, 'deny')
+  assert.equal(decidePreWrite(`${root}/voice/take1.clean.wav`, ctx()).decision, 'deny')
+  assert.equal(decidePreBash('rm voice/take1.wav', ctx({ config: { ...ctx().config, paths: { raw: 'broken' } } })).decision, 'deny')
+})

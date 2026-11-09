@@ -3,6 +3,7 @@
 // run with the arguments unchanged.
 export const TOOLS = {
   app: 'app/app.mjs',
+  audio: 'audio/audio.mjs',
   build: 'roughcut/build.mjs',
   cast: 'cast/cast.mjs',
   cut: 'roughcut/cut.mjs',

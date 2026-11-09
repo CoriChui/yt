@@ -1,0 +1,196 @@
+#!/usr/bin/env node
+// yt audio cleanup <in> [--deess]                  the gentle voice chain (config audio.cleanup)
+// yt audio loudness <file> [--fix]                 measure against audio.targetLufs / peakDbtp; --fix normalizes
+// yt audio transcribe <voice> [--glossary file]    words.json, srt and txt from whisper.cpp (audio.model)
+// yt audio script-check <words.json> [script.txt]  what was said against the script (default voiceover.txt)
+//
+// Every output goes to <output>/audio/. Nothing is ever written into voice/ or another raw folder.
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs';
+import { checkWhisperModel } from '../doctor/lib/checks.mjs';
+import { compare, formatCompare } from './lib/align.mjs';
+import { audioDir, cleanupArgs, fixArgs, measureArgs, modelPath, outputProblem, whisperArgs, whisperInputArgs } from './lib/args.mjs';
+import { splitCaptions, toSrt } from './lib/captions.mjs';
+import { formatReport, judge, parseLoudnorm } from './lib/loudness.mjs';
+import { checkGlossary, parseGlossary, wordsFromWhisper } from './lib/whisper.mjs';
+
+const USAGE = 'usage: yt audio cleanup <in> [--deess] | loudness <file> [--fix] | transcribe <voice> [--glossary file] | script-check <words.json> [script.txt]';
+
+function fail(msg) {
+  console.error(`yt audio: ${msg}`);
+  process.exit(1);
+}
+
+function run(cmd, args, hint) {
+  const r = spawnSync(cmd, args, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+  if (r.error) fail(`${cmd} not found (${hint}): ${r.error.message}`);
+  return r;
+}
+
+const tail = (stderr) => String(stderr ?? '').trim().split('\n').slice(-6).join('\n');
+
+/** pos: positional args; opt: named options. flags maps a name to 'bool' or 'val'. */
+function parseArgs(argv, flags) {
+  const pos = [];
+  const opt = {};
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (!a.startsWith('--')) {
+      pos.push(a);
+      continue;
+    }
+    const name = a.slice(2);
+    if (!(name in flags)) fail(`unknown option ${a}\n${USAGE}`);
+    if (flags[name] === 'bool') opt[name] = true;
+    else if (i + 1 >= argv.length) fail(`${a} needs a value`);
+    else opt[name] = argv[++i];
+  }
+  return { pos, opt };
+}
+
+function project() {
+  let root;
+  try {
+    root = resolveProjectRoot({ cwd: process.cwd(), env: process.env });
+  } catch (e) {
+    fail(e.message);
+  }
+  if (!root) fail(`run yt audio in a video folder (no video.json in ${process.cwd()} or above)`);
+  const { config, errors } = loadConfig(root);
+  for (const e of errors) console.error(`yt audio: config problem, defaults used: ${e}`);
+  return { root, config };
+}
+
+const stem = (f) => path.basename(f, path.extname(f));
+
+function input(ctx, file) {
+  const p = path.resolve(file);
+  if (!fs.existsSync(p)) fail(`no such file: ${p}`);
+  return p;
+}
+
+/** An output file in <output>/audio, refused when it would land in a raw folder or on its input. */
+function output(ctx, name, from = null) {
+  const dir = audioDir(ctx.config);
+  const file = path.join(dir, name);
+  const bad = outputProblem(file, ctx);
+  if (bad) fail(bad);
+  if (from && path.resolve(from) === file) fail(`the output would overwrite its input ${from}`);
+  fs.mkdirSync(dir, { recursive: true });
+  return file;
+}
+
+function cleanup(ctx, argv) {
+  const { pos, opt } = parseArgs(argv, { deess: 'bool' });
+  if (pos.length !== 1) fail('usage: yt audio cleanup <in> [--deess]');
+  const src = input(ctx, pos[0]);
+  const out = output(ctx, `${stem(src)}.clean.wav`, src);
+  const args = cleanupArgs(src, out, ctx.config.audio, { deess: Boolean(opt.deess) });
+  const r = run('ffmpeg', args, 'brew install ffmpeg');
+  if (r.status !== 0) fail(`ffmpeg failed:\n${tail(r.stderr)}`);
+  console.log(`filters: ${args[args.indexOf('-af') + 1]}`);
+  console.log(`wrote ${out}`);
+}
+
+function measure(file, audio) {
+  const r = run('ffmpeg', measureArgs(file, audio), 'brew install ffmpeg');
+  if (r.status !== 0) fail(`ffmpeg could not read ${file}:\n${tail(r.stderr)}`);
+  return parseLoudnorm(r.stderr);
+}
+
+function loudness(ctx, argv) {
+  const { pos, opt } = parseArgs(argv, { fix: 'bool' });
+  if (pos.length !== 1) fail('usage: yt audio loudness <file> [--fix]');
+  const a = ctx.config.audio;
+  const src = input(ctx, pos[0]);
+  const out = opt.fix ? output(ctx, `${stem(src)}.loud.wav`, src) : null;
+  const m = measure(src, a);
+  const v = judge(m, a.targetLufs, a.peakDbtp, a.toleranceLu);
+  console.log(formatReport(m, v, a.targetLufs, a.peakDbtp));
+  if (!out) {
+    process.exitCode = v.pass ? 0 : 1;
+    return;
+  }
+  const r = run('ffmpeg', fixArgs(src, m, out, a), 'brew install ffmpeg');
+  if (r.status !== 0) fail(`ffmpeg failed:\n${tail(r.stderr)}`);
+  const after = measure(out, a);
+  const v2 = judge(after, a.targetLufs, a.peakDbtp, a.toleranceLu);
+  console.log(`\nafter the fix, ${out}`);
+  console.log(formatReport(after, v2, a.targetLufs, a.peakDbtp));
+  process.exitCode = v2.pass ? 0 : 1;
+}
+
+function transcribe(ctx, argv) {
+  const { pos, opt } = parseArgs(argv, { glossary: 'val' });
+  if (pos.length !== 1) fail('usage: yt audio transcribe <voice> [--glossary file]');
+  const src = input(ctx, pos[0]);
+  const model = modelPath(ctx.config.audio, ctx.root);
+  const m = checkWhisperModel(model, fs.existsSync);
+  if (m.level !== 'ok') fail(`whisper model ${m.detail}\nfix: ${m.fix}`);
+  let terms = [];
+  if (opt.glossary) terms = parseGlossary(fs.readFileSync(input(ctx, opt.glossary), 'utf8'));
+  const name = stem(src);
+  const files = { words: output(ctx, `${name}.words.json`), srt: output(ctx, `${name}.srt`), txt: output(ctx, `${name}.txt`) };
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-audio-'));
+  try {
+    const wav = path.join(tmp, 'voice.wav');
+    const conv = run('ffmpeg', whisperInputArgs(src, wav), 'brew install ffmpeg');
+    if (conv.status !== 0) fail(`ffmpeg could not read ${src}:\n${tail(conv.stderr)}`);
+    const w = run('whisper-cli', whisperArgs(wav, path.join(tmp, 'w'), ctx.config.audio, { model, terms }), 'brew install whisper-cpp');
+    if (w.status !== 0) fail(`whisper-cli failed:\n${tail(w.stderr)}`);
+    const words = wordsFromWhisper(JSON.parse(fs.readFileSync(path.join(tmp, 'w.json'), 'utf8')));
+    if (!words.length) fail('no speech found');
+    const cues = splitCaptions(words);
+    fs.writeFileSync(files.words, `${JSON.stringify(words, null, 1)}\n`);
+    fs.writeFileSync(files.srt, toSrt(cues));
+    fs.writeFileSync(files.txt, `${words.map((x) => x.word).join(' ')}\n`);
+    console.log(`${words.length} words, ${cues.length} captions, ${words[words.length - 1].end.toFixed(1)} s of recording`);
+    console.log(`wrote ${files.words} (and .srt, .txt)`);
+    if (terms.length) {
+      const g = checkGlossary(terms, words);
+      console.log(`\nglossary: ${g.found.length} of ${terms.length} terms heard`);
+      for (const f of g.found) console.log(`  ok       ${f.term} (${f.count}x)`);
+      for (const x of g.missing) {
+        console.log(`  missing  ${x.term}`);
+        for (const l of x.likely) console.log(`           maybe "${l.heard}" at recording ${l.at.toFixed(1)} s`);
+      }
+    }
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+function readWords(file) {
+  let words;
+  try {
+    words = JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch (e) {
+    fail(`could not read the words file ${file}: ${e.message}`);
+  }
+  if (!Array.isArray(words) || !words.every((w) => typeof w?.word === 'string' && Number.isFinite(w.start) && Number.isFinite(w.end))) fail(`${file} is not a words file (a list of { word, start, end }); yt audio transcribe writes one`);
+  return words;
+}
+
+function scriptCheck(ctx, argv) {
+  const { pos } = parseArgs(argv, {});
+  if (pos.length < 1 || pos.length > 2) fail('usage: yt audio script-check <words.json> [script.txt]');
+  const words = readWords(input(ctx, pos[0]));
+  const script = pos[1] ? input(ctx, pos[1]) : path.join(ctx.root, 'voiceover.txt');
+  if (!fs.existsSync(script)) fail(`no script at ${script}; yt audio script writes it from the cut list`);
+  const r = compare(words, fs.readFileSync(script, 'utf8'));
+  console.log(formatCompare(r));
+  process.exitCode = r.changed.length + r.missing.length + r.extra.length ? 1 : 0;
+}
+
+const COMMANDS = { cleanup, loudness, transcribe, 'script-check': scriptCheck };
+
+const [cmd, ...rest] = process.argv.slice(2);
+if (!Object.hasOwn(COMMANDS, cmd ?? '')) {
+  console.error(USAGE);
+  process.exit(cmd ? 1 : 0);
+}
+await COMMANDS[cmd](project(), rest);

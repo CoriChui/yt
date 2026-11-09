@@ -75,7 +75,7 @@ test('an invalid video.json is not merged: the defaults apply alone', () => {
   const root = tmp(); video(root, { ...GOOD, slug: 5, paths: { raw: 'raw' }, guard: 'off' })
   const { config, errors } = loadConfig(root)
   assert.ok(errors.length > 0)
-  assert.deepEqual(config.paths.raw, ['raw', 'casts'])
+  assert.deepEqual(config.paths.raw, ['raw', 'casts', 'voice'])
   assert.ok(config.guard.denyCommands.length > 0)
 })
 

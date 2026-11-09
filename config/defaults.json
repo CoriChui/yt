@@ -1,5 +1,5 @@
 {
-  "paths": { "outputBase": "~/Movies/yt", "raw": ["raw", "casts"] },
+  "paths": { "outputBase": "~/Movies/yt", "raw": ["raw", "casts", "voice"] },
   "scout": { "root": "scout", "db": "data/scout.db", "fixture": null },
   "outliers": { "perQuery": 20, "channelSample": 30, "skipNewest": 5, "minViews": 20000, "minDurationSec": 180, "maxFollowers": 5000000, "top": 40, "thumbs": true },
   "hook": {
@@ -82,6 +82,11 @@
     "stillPicture": { "provisional": true, "measure": "content", "maxSec": 3, "cardMaxSec": 6, "area": 0.04, "contentArea": 0.03, "contentLevel": 24, "minContentShare": 0.01, "revealHoldMaxSec": 4 }
   },
   "loudness": { "maxStepLu": null, "windowSec": 3 },
+  "audio": {
+    "model": "~/Library/Caches/yt/whisper/ggml-large-v3-turbo.bin", "language": "en",
+    "cleanup": ["highpass=f=80", "afftdn=nr=8:nf=-50:tn=0"], "deess": "deesser=i=0.3",
+    "targetLufs": -14, "peakDbtp": -1, "lra": 11, "toleranceLu": 1, "rate": 48000
+  },
   "guard": {
     "denyCommands": ["googleapis\\.com/upload/youtube", "\\byoutube\\b.*\\bupload\\b", "\\bbutler\\s+push\\b"],
     "askCommands": ["^\\s*git\\s+push\\b"],

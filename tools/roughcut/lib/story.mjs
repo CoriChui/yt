@@ -20,35 +20,57 @@ import { fmtTimeline } from './timeline.mjs';
 // fx keys that point at something on screen (a push-in, spotlight, chip or annotation)
 const POINTING_FX = ['zoom', 'isolate', 'target', 'lit', 'chips', 'spotlight', 'annotate', 'annotations'];
 
-// ---- spoken words (numerals count as the words it takes to say them). A captions script must count
-// words with this same function, so caption pacing and these checks can't drift apart. ----
-const below1000 = (n) => (n >= 100 ? 2 + (n % 100 ? 1 : 0) : n ? 1 : 0);
-function spokenNumber(tok) {
+// ---- spoken words (numerals read as people say them: "1986" is nineteen eighty-six, "40%" forty percent,
+// "3.5" three point five). The script check, the voice timing, caption pacing and these checks all read
+// numbers through spokenTokens, so none of them can drift apart. A compound like "eighty-six" is one word. ----
+const ONES = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+const TENS_WORDS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+const SCALE_WORDS = ['', 'thousand', 'million', 'billion', 'trillion', 'quadrillion', 'quintillion'];
+const under100 = (n) => (n < 20 ? ONES[n] : TENS_WORDS[Math.floor(n / 10)] + (n % 10 ? `-${ONES[n % 10]}` : ''));
+const under1000 = (n) => (n >= 100 ? [ONES[Math.floor(n / 100)], 'hundred', ...(n % 100 ? [under100(n % 100)] : [])] : n ? [under100(n)] : []);
+
+/** One numeral ("1986", "82,922", "3.5") as the words it takes to say it. */
+export function numberWords(tok) {
   const [int, frac] = tok.replace(/,/g, '').split('.');
   const n = Number(int);
   let w;
   if (!tok.includes(',') && /^\d{4}$/.test(int) && n >= 1100 && n <= 2099 && n % 100 && !(n >= 2000 && n < 2010)) {
-    w = 2 + (n % 100 < 10 ? 1 : 0);
+    // a year: nineteen eighty-six, nineteen oh five
+    w = [under100(Math.floor(n / 100)), ...(n % 100 < 10 ? ['oh', ONES[n % 100]] : [under100(n % 100)])];
   } else if (n === 0) {
-    w = 1;
+    w = ['zero'];
   } else {
-    w = 0;
+    w = [];
     let g = n;
     for (let scale = 0; g > 0; scale++, g = Math.floor(g / 1000)) {
       const part = g % 1000;
-      if (part) w += below1000(part) + (scale ? 1 : 0);
+      if (part) w = [...under1000(part), ...(scale ? [SCALE_WORDS[scale] ?? 'zillion'] : []), ...w];
     }
   }
-  return w + (frac ? 1 + frac.length : 0);
+  return [...w, ...(frac ? ['point', ...[...frac].map((d) => ONES[Number(d)])] : [])];
 }
 const NUM = /\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?/g;
-const tokenWords = (tok) => {
-  if (!/\d/.test(tok)) return 1;
-  const nums = tok.match(NUM) ?? [];
-  const rest = tok.replace(NUM, ' ').split(/[^A-Za-z]+/).filter(Boolean).length;
-  return Math.max(1, nums.reduce((a, x) => a + spokenNumber(x), 0) + rest + (tok.includes('%') ? 1 : 0));
+const letterRuns = (s) => s.split(/[^A-Za-z]+/).filter(Boolean);
+const tokenSpoken = (tok) => {
+  if (!/\d/.test(tok)) return [tok];
+  const out = [];
+  let last = 0;
+  let percent = tok.includes('%');
+  for (const m of tok.matchAll(NUM)) {
+    out.push(...letterRuns(tok.slice(last, m.index)), ...numberWords(m[0]));
+    last = m.index + m[0].length;
+    if (percent && tok[last] === '%') {
+      out.push('percent');
+      percent = false;
+    }
+  }
+  out.push(...letterRuns(tok.slice(last)));
+  if (percent) out.push('percent');
+  return out;
 };
-export const spokenWords = (s) => String(s ?? '').trim().split(/\s+/).filter(Boolean).reduce((a, t) => a + tokenWords(t), 0);
+/** A line as the words it takes to say it: words stay as written, numerals become words. */
+export const spokenTokens = (s) => String(s ?? '').trim().split(/\s+/).filter(Boolean).flatMap(tokenSpoken);
+export const spokenWords = (s) => spokenTokens(s).length;
 
 // ---- numbers in text ----
 const UNITS = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19 };

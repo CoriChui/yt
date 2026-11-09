@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { checkNode, checkBinaries, checkPluginEnv, checkGenerated, checkResolve, checkAccessibility, checkShellYt, findParentInstructionFiles, checkParentInstructions, checkBannedWord, checkConfig, trackedNameHits, checkHookProbe } from '../lib/checks.mjs'
+import { checkNode, checkBinaries, checkPluginEnv, checkGenerated, checkResolve, checkAccessibility, checkShellYt, findParentInstructionFiles, checkParentInstructions, checkBannedWord, checkConfig, trackedNameHits, checkHookProbe, checkWhisperModel } from '../lib/checks.mjs'
 
 test('checkNode fails below 22.12', () => {
   assert.equal(checkNode('22.11.0').level, 'fail')
@@ -175,4 +175,13 @@ test('checkNoRecall says whether the recall guard is live in an interactive zsh'
   assert.equal(off.level, 'warn')
   assert.match(off.fix, /\.\/install/)
   assert.equal(checkNoRecall(() => { throw new Error('no zsh') }).level, 'warn')
+})
+
+test('checkWhisperModel fails with a fix line when the model file is missing', () => {
+  assert.equal(checkWhisperModel('/c/whisper/ggml-large-v3-turbo.bin', () => true).level, 'ok')
+  const c = checkWhisperModel('/c/whisper/ggml-large-v3-turbo.bin', () => false)
+  assert.equal(c.level, 'fail')
+  assert.match(c.detail, /\/c\/whisper\/ggml-large-v3-turbo\.bin/)
+  assert.match(c.fix, /ggml-large-v3-turbo\.bin/)
+  assert.match(c.fix, /audio\.model/)
 })

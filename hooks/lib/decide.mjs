@@ -8,7 +8,7 @@ import { commitSpec, expandPath, gitCall, hits, isInside, realish, touchedPaths,
 export { shellParts } from './shell.mjs'
 
 const ALLOW = { decision: 'allow' }
-const DEFAULT_RAW = ['raw', 'casts']
+const DEFAULT_RAW = ['raw', 'casts', 'voice']
 // Files whose text people read, so the em-dash rule applies. Code is left alone.
 const TEXT_FILES = new Set(['.md', '.markdown', '.txt', '.json', '.yaml', '.yml'])
 
