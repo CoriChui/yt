@@ -148,7 +148,8 @@ test('the real OCR helper compiles and reads drawn text', { skip: process.platfo
   const env = process.env.YT_OCR_BIN
   delete process.env.YT_OCR_BIN
   try {
-    const lines = (await ocrBoxes([img], { languages: ['ja-JP'], cacheDir: join(dir, 'cache') })).get(img)
+    // the normal cache folder: the helper compiles once per source change, not on every test run
+    const lines = (await ocrBoxes([img], { languages: ['ja-JP'] })).get(img)
     assert.ok(lines.some(l => /COUNTDOWN 42/.test(l.text)), JSON.stringify(lines))
   } finally {
     if (env !== undefined) process.env.YT_OCR_BIN = env

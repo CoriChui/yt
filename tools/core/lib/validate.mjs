@@ -2,11 +2,20 @@
 // shaped like "video.json: /recording/fps must be integer".
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import AjvModule from 'ajv'
+import { createRequire } from 'node:module'
 import { FOUNDATION_ROOT } from './foundation.mjs'
 
-const Ajv = AjvModule.default ?? AjvModule
-const ajv = new Ajv({ allErrors: true, allowUnionTypes: true })
+// ajv loads on the first validation, not on import: the guard hook imports this module and must
+// answer fast outside video folders, where nothing is validated.
+let ajv = null
+function getAjv() {
+  if (!ajv) {
+    const AjvModule = createRequire(import.meta.url)('ajv')
+    const Ajv = AjvModule.default ?? AjvModule
+    ajv = new Ajv({ allErrors: true, allowUnionTypes: true })
+  }
+  return ajv
+}
 const compiled = new Map()
 
 const FILES = { video: 'video.json', 'hook-candidates': 'hook/candidates.json', cut: 'cut.json' }
@@ -14,7 +23,7 @@ const FILES = { video: 'video.json', 'hook-candidates': 'hook/candidates.json', 
 function validator(name) {
   if (!compiled.has(name)) {
     const schema = JSON.parse(readFileSync(join(FOUNDATION_ROOT, 'schema', `${name}.schema.json`), 'utf8'))
-    compiled.set(name, ajv.compile(schema))
+    compiled.set(name, getAjv().compile(schema))
   }
   return compiled.get(name)
 }
