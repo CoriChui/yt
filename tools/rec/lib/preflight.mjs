@@ -1,0 +1,53 @@
+// rec preflight: everything that must be true before an on-camera step. Each check reads the world
+// through `d`, so the whole list can be tested with fakes. Returns [{ name, ok, detail }] in order.
+import path from 'node:path';
+
+import { extraFloating } from './session.mjs';
+
+/**
+ * d: { recordStatus(), now() ms, sleep(ms), watchPid(), checkCapture() -> { scene, state }, audio() ->
+ * problems, layout() -> parsed layout or null, session, agentPanes, paneRunsSomething(name) -> bool|null,
+ * heavyJobs() -> [{ comm, cpu }], freeGb(), minFreeGb, speedMin, caffeinateAlive() }.
+ * opts: { allow, ignorePrefix } for floating panes (yt rec preflight --allow-floating, --ignore-floating).
+ */
+export async function runPreflight(d, opts = {}) {
+  const out = [];
+  const check = (name, ok, detail = '') => out.push({ name, ok: Boolean(ok), detail });
+
+  const st = await d.recordStatus();
+  check('OBS is recording', st.outputActive, st.outputActive ? st.outputTimecode : 'run: yt rec start');
+  if (st.outputActive) {
+    const t0 = d.now();
+    await d.sleep(3000);
+    const ratio = ((await d.recordStatus()).outputDuration - st.outputDuration) / Math.max(1, d.now() - t0);
+    check('recording at full speed', ratio >= d.speedMin, `${Math.round(ratio * 100)}%`);
+  }
+  const watch = d.watchPid();
+  check('watchdog running', watch, watch ? '' : 'run: yt rec start');
+  const live = await d.checkCapture();
+  check('capture live (not stalled)', live.state !== 'stalled, recreated', `${live.scene}: ${live.state}`);
+  const audio = await d.audio();
+  check('OBS audio for the live scene', audio.length === 0, audio.join('; '));
+
+  const layout = d.layout();
+  check('recording session running', layout, layout ? d.session : `no zellij session ${d.session}: run yt session start`);
+  for (const name of d.agentPanes) {
+    const casting = layout?.panes[name] === 'asciinema';
+    check(`${name} pane records a terminal cast`, casting, casting ? '' : `the ${name} pane is not an asciinema cast: start it with yt session start`);
+    const running = d.paneRunsSomething(name);
+    check(`${name} agent running in its pane`, running === true, running ? '' : `start the agent in the ${name} pane`);
+  }
+  const loose = (layout?.floatingNames ?? []).filter((n) => d.agentPanes.includes(n));
+  check('agent panes in the layout', layout && loose.length === 0, loose.length ? `${loose.join(', ')} floating: the watchdog puts it back within 10 s` : '');
+  const extra = layout ? extraFloating(layout, opts) : 1;
+  const relaxed = opts.allow || opts.ignorePrefix ? ` beyond ${[opts.allow ? `${opts.allow} allowed` : '', opts.ignorePrefix ? `${opts.ignorePrefix}* panes` : ''].filter(Boolean).join(' and ')}` : '';
+  check(`no floating pane on screen${relaxed}`, layout && extra === 0, layout && extra ? 'exit the shell (hiding it brings it back with the next floating pane)' : '');
+
+  const heavy = await d.heavyJobs();
+  check('no heavy jobs outside the recording', heavy.length === 0, heavy.map((p) => `${path.basename(p.comm)} ${Math.round(p.cpu)}%`).join(', '));
+  const free = d.freeGb();
+  check('disk space for recording', free > d.minFreeGb, `${Math.round(free)} GB free`);
+  const awake = d.caffeinateAlive();
+  check('Mac kept awake (caffeinate)', awake, awake ? '' : 'run: yt rec start');
+  return out;
+}

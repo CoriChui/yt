@@ -40,6 +40,10 @@ export async function start(ctx, { force = false } = {}) {
   const scene = await programScene(obs);
   const want = config.recording?.liveScene;
   if (want && scene.toLowerCase() !== want.toLowerCase()) lines.push(`rec: live scene is ${scene}, not ${want}`);
+  if (ctx.checkCapture) {
+    const live = await ctx.checkCapture(2000);
+    if (live.state === 'stalled, recreated') lines.push(`rec: ${live.scene} capture was stalled, repointed it`);
+  }
   const problems = await startProblems(ctx, scene);
   if (problems.length && !force) return { ok: false, lines: [...lines, 'rec: not starting:', ...problems.map((p) => `  ${p}`)] };
   if (problems.length) lines.push(`rec: starting anyway (--force): ${problems.join('; ')}`);

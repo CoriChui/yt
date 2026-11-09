@@ -93,3 +93,13 @@ test('floating panes on screen beyond what preflight was told to allow', async (
   assert.throws(() => preflightOptions(['--ignore-floating']), /--ignore-floating takes a name prefix/);
   assert.throws(() => preflightOptions(['--bogus']), /unknown option/);
 });
+
+test('layout: floating panes are found whatever the indent', () => {
+  const dump = (indent) => ['layout {', `${indent}tab name="main" hide_floating_panes=false {`, `${indent}${indent}pane command="asciinema" name="agent" cwd="." {`, `${indent}${indent}}`, `${indent}${indent}floating_panes {`, `${indent}${indent}${indent}pane name="shell" cwd="." {`, `${indent}${indent}${indent}}`, `${indent}${indent}}`, `${indent}}`, '}'].join('\n');
+  for (const indent of ['  ', '    ', '\t']) {
+    const l = parseLayout(dump(indent));
+    assert.equal(l.floating, 1, JSON.stringify(indent));
+    assert.deepEqual(l.floatingNames, ['shell']);
+    assert.deepEqual(l.panes, { agent: 'asciinema' });
+  }
+});

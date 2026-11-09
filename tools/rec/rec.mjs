@@ -3,6 +3,11 @@
 //                          and caffeinate (no sleep while recording); writes <out>/state/recording.json
 // yt rec stop              stop recording, the watchdog and caffeinate; removes recording.json
 // yt rec status            recording or not, timecode, speed, scene, watchdog, last log lines
+// yt rec check             one capture check of the live scene (repoints a stalled window), then its
+//                          capture rate in distinct pictures a second; exit 1 when choppy
+// yt rec preflight [--allow-floating <n>] [--ignore-floating <prefix>]
+//                          everything that must be true before an on-camera step; exit 1 on any FAIL
+// yt rec watch             the watchdog (yt rec start runs it in the background)
 // How-to: docs/how-to/record-a-session.md.
 import { spawn } from 'node:child_process'
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -10,16 +15,28 @@ import { fileURLToPath } from 'node:url'
 
 import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
 import { ObsError, obsRequests } from '../obs/lib/obs.mjs'
+import { createChapter } from '../obs/lib/obs.mjs'
+import { audioProblems, sceneConfig } from './lib/audio.mjs'
 import { start, status, stop } from './lib/control.mjs'
-import { pidAlive, statePaths } from './lib/state.mjs'
+import { runPreflight } from './lib/preflight.mjs'
+import { makeProbe } from './lib/probe.mjs'
+import { preflightOptions } from './lib/session.mjs'
+import { appendLog, clearRecording, pidAlive, statePaths } from './lib/state.mjs'
+import { checkCapture, createWatchdog, runWatch } from './lib/watchdog.mjs'
+import { classifyRate } from './lib/watch.mjs'
 
-const USAGE = 'usage: yt rec start [--force] | stop | status'
+const USAGE = 'usage: yt rec start [--force] | stop | status | check | preflight [--allow-floating <n>] [--ignore-floating <prefix>]'
 const [step, ...rest] = process.argv.slice(2)
-const STEPS = { start, stop, status }
-if (!Object.hasOwn(STEPS, step) || rest.some((a) => !(step === 'start' && a === '--force'))) {
-  console.error(USAGE)
+const STEPS = ['start', 'stop', 'status', 'check', 'preflight', 'watch']
+let floatOpts = {}
+const usage = (msg = USAGE) => {
+  console.error(msg)
   process.exit(2)
 }
+if (!STEPS.includes(step)) usage()
+if (step === 'preflight') {
+  try { floatOpts = preflightOptions(rest) } catch (e) { usage(`yt rec preflight: ${e.message}`) }
+} else if (rest.some((a) => !(step === 'start' && a === '--force'))) usage()
 const fail = (msg) => {
   console.error(`yt rec ${step}: ${msg}`)
   process.exit(1)
@@ -46,9 +63,18 @@ const readPid = (file) => {
   }
 }
 
+const obs = (requests) => obsRequests(requests, { config })
+const probe = makeProbe(config, obs)
+const log = (msg) => appendLog(paths.dir, msg)
+// the watchdog's markers; Task 30 moves this onto the marker log
+const marker = (name) => createChapter(name, { config }).catch((e) => log(`marker "${name}": ${e.message}`))
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+const world = { config, obs, now: () => Date.now(), log, marker, sleep, ...probe, writeRate: (r) => writeFileSync(paths.rate, JSON.stringify({ at: new Date().toISOString(), ...r })), clearRecording: () => clearRecording(paths.dir) }
+
 const ctx = {
   config,
-  obs: (requests) => obsRequests(requests, { config }),
+  obs,
+  checkCapture: (gapMs) => checkCapture(world, gapMs),
   state: paths.dir,
   alive: pidAlive,
   watchPid: () => readPid(paths.watchPid),
@@ -76,8 +102,55 @@ const ctx = {
   sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
 }
 
+async function check() {
+  const { scene, state } = await checkCapture(world)
+  const lines = [`rec: ${scene} capture ${state}`]
+  const cfg = sceneConfig(config, scene)
+  if (cfg?.kind !== 'window' || state === 'stalled, recreated') return { ok: true, lines }
+  const rate = await probe.measureRate(cfg)
+  const w = config.recording.watch
+  const verdict = classifyRate(rate, { minObsPerSec: w.rateMinObsPerSec, windowMoving: w.rateWindowMoving })
+  const note = { still: 'the window is not moving enough to judge: make it move and run again', choppy: `CHOPPY: the window moves but OBS gives under ${w.rateMinObsPerSec} pictures a second`, ok: 'ok' }[verdict]
+  lines.push(`rec: ${cfg.name} capture rate: ${rate.obs.toFixed(1)} pictures/s in OBS (${note})`)
+  return { ok: verdict !== 'choppy', lines }
+}
+
+async function preflight() {
+  const pf = config.recording.preflight
+  const results = await runPreflight({
+    ...probe,
+    recordStatus: async () => (await obs([['GetRecordStatus']]))[0],
+    now: () => Date.now(),
+    sleep,
+    watchPid: ctx.watchPid,
+    checkCapture: () => checkCapture(world, 2000),
+    audio: async () => {
+      const [prog] = await obs([['GetCurrentProgramScene']])
+      return audioProblems(obs, sceneConfig(config, prog.currentProgramSceneName ?? prog.sceneName))
+    },
+    minFreeGb: pf.minFreeGb,
+    speedMin: pf.speedMin,
+    caffeinateAlive: () => Boolean(readPid(paths.caffeinatePid)),
+  }, floatOpts)
+  const failed = results.filter((r) => !r.ok)
+  const lines = results.map((r) => `${r.ok ? 'ok  ' : 'FAIL'}  ${r.name}${r.detail ? `  (${r.detail})` : ''}`)
+  lines.push(failed.length ? `preflight: ${failed.length} failed. Fix these before going on camera.` : 'preflight: all clear')
+  log(`preflight: ${failed.length ? `${failed.length} failed: ${failed.map((r) => r.name).join('; ')}` : 'all clear'}`)
+  return { ok: failed.length === 0, lines }
+}
+
+async function watch() {
+  writeFileSync(paths.watchPid, String(process.pid))
+  log('watch: started')
+  const end = await runWatch(createWatchdog(world), { sleep, log, marker, intervalMs: config.recording.watch.intervalMs })
+  rmSync(paths.watchPid, { force: true })
+  rmSync(paths.rate, { force: true })
+  return { ok: end === 'done', lines: [] }
+}
+
 try {
-  const r = await STEPS[step](ctx, { force: rest.includes('--force') })
+  const run = { start, stop, status }[step]
+  const r = run ? await run(ctx, { force: rest.includes('--force') }) : await { check, preflight, watch }[step]()
   for (const line of r.lines) console.log(line)
   process.exit(r.ok ? 0 : 1)
 } catch (e) {

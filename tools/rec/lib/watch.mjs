@@ -140,17 +140,17 @@ export function pictureRates(winPrints, obsPrints, seconds) {
  * 'choppy' | 'ok' | 'still'. Still means the window isn't moving (a mostly idle terminal) or there
  * were too few screenshots, so a low OBS rate says nothing.
  */
-export function classifyRate({ obs, moving }) {
-  if (moving === null || moving === undefined || moving < RATE_WINDOW_MOVING) return 'still';
-  return obs < RATE_MIN_OBS_PER_SEC ? 'choppy' : 'ok';
+export function classifyRate({ obs, moving }, { minObsPerSec = RATE_MIN_OBS_PER_SEC, windowMoving = RATE_WINDOW_MOVING } = {}) {
+  if (moving === null || moving === undefined || moving < windowMoving) return 'still';
+  return obs < minObsPerSec ? 'choppy' : 'ok';
 }
 
 /** Feeds rate samples in; says when to recreate the source (after `needed` choppy samples in a row). */
-export function createChoppy(needed = RATE_NEEDED) {
+export function createChoppy(needed = RATE_NEEDED, th = {}) {
   let choppy = 0;
   return {
     next(rates) {
-      const state = classifyRate(rates);
+      const state = classifyRate(rates, th);
       if (state === 'choppy') choppy++;
       else if (state === 'ok') choppy = 0; // a still window says nothing, so it leaves the count alone
       if (choppy >= needed) {

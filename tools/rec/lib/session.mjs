@@ -5,10 +5,43 @@ export function parseLayout(kdl) {
   const hideFloating = /hide_floating_panes=true/.test(kdl);
   const panes = {};
   for (const m of kdl.matchAll(/pane command="([^"]+)" name="([^"]+)"/g)) panes[m[2]] = m[1];
-  const block = kdl.match(/floating_panes\s*\{([\s\S]*?)\n\s{8}\}/);
-  const floating = block ? (block[1].match(/^\s*pane\b/gm) ?? []).length : 0;
-  const floatingNames = block ? [...block[1].matchAll(/^\s*pane\b[^\n]*\bname="([^"]+)"/gm)].map((m) => m[1]) : [];
+  const body = floatingBody(kdl);
+  // only panes directly inside floating_panes count, not blocks nested in them
+  const top = body === null ? [] : topLevelLines(body);
+  const floating = top.filter((l) => /^\s*pane\b/.test(l)).length;
+  const floatingNames = top.map((l) => l.match(/^\s*pane\b[^\n]*\bname="([^"]+)"/)?.[1]).filter(Boolean);
   return { hideFloating, floating, floatingNames, panes };
+}
+
+/** The text inside `floating_panes { ... }`, found by matching braces (any indent), or null. */
+function floatingBody(kdl) {
+  const m = /floating_panes\s*\{/.exec(kdl);
+  if (!m) return null;
+  const open = m.index + m[0].length;
+  let depth = 1;
+  let quoted = false;
+  for (let i = open; i < kdl.length; i++) {
+    const c = kdl[i];
+    if (quoted) {
+      if (c === '\\') i++;
+      else if (c === '"') quoted = false;
+    } else if (c === '"') quoted = true;
+    else if (c === '{') depth++;
+    else if (c === '}' && --depth === 0) return kdl.slice(open, i);
+  }
+  return null;
+}
+
+/** The lines of a block body that are at its own level (depth 0 when the line starts). */
+function topLevelLines(body) {
+  const out = [];
+  let depth = 0;
+  for (const line of body.split('\n')) {
+    if (depth === 0) out.push(line);
+    const bare = line.replace(/"(?:[^"\\]|\\.)*"/g, '');
+    depth += (bare.match(/\{/g) ?? []).length - (bare.match(/\}/g) ?? []).length;
+  }
+  return out;
 }
 
 /** `zellij action list-panes` -> { title: pane id } */
