@@ -40,7 +40,7 @@ export function transcriptMoments(entries, side, { longToolMs = 120_000, turnGap
     }
     if (e.type === 'user' && Array.isArray(content)) {
       for (const b of content) {
-        if (b.type !== 'tool_result') continue;
+        if (b?.type !== 'tool_result') continue;
         const started = toolStart.get(b.tool_use_id);
         if (started && at - started.at >= longToolMs) {
           const min = Math.round((at - started.at) / 60000);
@@ -56,10 +56,11 @@ export function transcriptMoments(entries, side, { longToolMs = 120_000, turnGap
     }
     if (e.type === 'assistant' && Array.isArray(content)) {
       for (const b of content) {
+        if (!b) continue;
         if (b.type === 'tool_use') toolStart.set(b.id, { at, name: b.name, what: firstLine(b.input?.description ?? b.input?.command ?? JSON.stringify(b.input ?? {}), 90) });
         if (b.type === 'text' && CORRECTION.test(b.text)) out.push({ at, side, kind: 'correction', text: sentenceWith(b.text, CORRECTION) });
       }
-      const texts = content.filter((b) => b.type === 'text').map((b) => b.text).join('\n');
+      const texts = content.filter((b) => b?.type === 'text').map((b) => b.text).join('\n');
       const next = main[i + 1];
       const endsTurn = texts && (!next || (next.type === 'user' && typeof next.message?.content === 'string') || Date.parse(next.timestamp) - at > turnGapMs);
       if (endsTurn) out.push({ at, side, kind: 'turn-done', text: firstLine(texts) });

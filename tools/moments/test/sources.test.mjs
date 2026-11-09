@@ -107,3 +107,44 @@ test('yt moments writes moments.json with ids that yt hook check can use, keeps 
   assert.equal(readFileSync(join(root, 'scratchpad.md'), 'utf8'), pad1, 'no gap row twice')
   assert.match(readFileSync(join(root, 'moments', 'moments.md'), 'utf8'), /m-[0-9a-f]{8}/)
 })
+
+test('a cast with one bad line (a partial last line) is kept; the bad line is skipped', () => {
+  const root = videoFolder()
+  const cast = join(root, 'casts', '2026-11-09-100000-agent.cast')
+  writeFileSync(cast, readFileSync(cast, 'utf8') + '[3.5, "o", "half a li')
+  const { config } = loadConfig(root)
+  const r = collectMoments({ config, root, since: Date.parse('2026-11-09T09:00:00Z'), until: Date.parse('2026-11-09T12:00:00Z'), run: () => ({ status: 1, stdout: '' }) })
+  assert.deepEqual(r.footage.map(f => [f.name, f.wallMs]), [['cast 2026-11-09-100000-agent.cast', 210_000]])
+  assert.deepEqual(r.moments.find(m => m.kind === 'prompt').where, ['cast 2026-11-09-100000-agent.cast @ 0:00:00'], 'no false gap')
+})
+
+test('a null block inside message content is skipped and counted, not a crash', () => {
+  const lines = [
+    { type: 'user', timestamp: '2026-11-09T10:00:00.000Z', entrypoint: 'cli', message: { content: 'Build it' } },
+    { type: 'assistant', timestamp: '2026-11-09T10:00:05.000Z', message: { content: [null, { type: 'text', text: 'Turns out it was a string.' }] } },
+    { type: 'user', timestamp: '2026-11-09T10:00:06.000Z', message: { content: [null, { type: 'tool_result', tool_use_id: 'x', content: 'ok' }] } },
+  ].map(l => JSON.stringify(l)).join('\n')
+  const { entries, skipped } = readTranscript(lines)
+  assert.equal(skipped['null content block'], 2)
+  const kinds = transcriptMoments(entries, 'agent').map(m => m.kind)
+  assert.ok(kinds.includes('correction'))
+})
+
+test('sessions that do not count as interactive are counted, so a renamed entrypoint is not silent', () => {
+  const root = videoFolder()
+  const { config } = loadConfig(root)
+  config.moments.entrypoints = ['terminal']
+  const r = collectMoments({ config, root, since: Date.parse('2026-11-09T09:00:00Z'), until: Date.parse('2026-11-09T12:00:00Z'), run: () => ({ status: 1, stdout: '' }) })
+  assert.equal(r.sessions.length, 0)
+  assert.equal(r.nonInteractive, 1)
+})
+
+test('yt moments prints how many sessions it skipped as not interactive', () => {
+  const root = videoFolder()
+  const cfg = JSON.parse(readFileSync(join(root, 'video.json'), 'utf8'))
+  cfg.moments.entrypoints = ['terminal']
+  writeFileSync(join(root, 'video.json'), JSON.stringify(cfg))
+  const r = spawnSync(process.execPath, [yt, 'moments', '--since', '2026-11-09T09:00:00Z', '--until', '2026-11-09T12:00:00Z'], { cwd: root, encoding: 'utf8', env: { ...process.env, YT_PROJECT: root } })
+  assert.equal(r.status, 0, r.stderr)
+  assert.match(r.stdout, /1 session skipped as not interactive/)
+})

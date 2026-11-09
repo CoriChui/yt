@@ -33,7 +33,14 @@ export function readTranscript(text) {
     }
     if (e?.type !== 'user' && e?.type !== 'assistant') skip(String(e?.type ?? 'line without a type'));
     else if (!e.timestamp || !Number.isFinite(Date.parse(e.timestamp))) skip(`${e.type} line without a timestamp`);
-    else entries.push(e);
+    else {
+      const content = e.message?.content;
+      if (Array.isArray(content) && content.some((b) => b == null)) {
+        for (const b of content) if (b == null) skip('null content block');
+        e = { ...e, message: { ...e.message, content: content.filter((b) => b != null) } };
+      }
+      entries.push(e);
+    }
   }
   return { entries, skipped };
 }
@@ -53,7 +60,14 @@ function castFootage(dir) {
       const nl = text.indexOf('\n');
       const header = JSON.parse(text.slice(0, nl));
       let t = 0;
-      for (const line of text.slice(nl + 1).split('\n')) if (line.trim()) t += JSON.parse(line)[0];
+      // one bad line (a partial last line after a crash) is skipped, not the whole cast
+      for (const line of text.slice(nl + 1).split('\n')) {
+        if (!line.trim()) continue;
+        try {
+          const step = JSON.parse(line)[0];
+          if (Number.isFinite(step)) t += step;
+        } catch {}
+      }
       return [{ name: `cast ${f}`, start: header.timestamp * 1000, wallMs: t * 1000, approx: false }];
     } catch {
       return [];
@@ -80,7 +94,8 @@ const defaultRun = (cmd, args) => spawnSync(cmd, args, { encoding: 'utf8' });
 
 /**
  * ctx: { config, root, since, until (ms), run(cmd, args) -> { status, stdout }, home }.
- * Returns { moments: [{ id, at (ISO), side, kind, text, marker?, where }], sessions, footage, skipped, voidedMarkers }.
+ * Returns { moments: [{ id, at (ISO), side, kind, text, marker?, where }], sessions, footage, skipped, voidedMarkers,
+ * nonInteractive (sessions in the window left out as not interactive: a renamed entrypoint shows here) }.
  */
 export function collectMoments({ config, root, since, until, run = defaultRun, home = homedir() }) {
   const mc = config.moments ?? {};
@@ -90,6 +105,7 @@ export function collectMoments({ config, root, since, until, run = defaultRun, h
   let moments = [];
   const sessions = [];
   const skipped = {};
+  let nonInteractive = 0;
 
   for (const pane of panes) {
     const dir = sessionLogDir(logsBase, resolve(root, pane.cwd ?? '.'));
@@ -100,13 +116,17 @@ export function collectMoments({ config, root, since, until, run = defaultRun, h
       // interactive sessions only: a headless test run is not a story beat
       const interactive = t.entries.some((e) => e.type === 'user' && entrypoints.includes(e.entrypoint));
       const stamps = t.entries.map((e) => Date.parse(e.timestamp));
-      if (!interactive || !stamps.length || Math.max(...stamps) < since || Math.min(...stamps) > until) continue;
+      if (!stamps.length || Math.max(...stamps) < since || Math.min(...stamps) > until) continue;
+      if (!interactive) {
+        nonInteractive++;
+        continue;
+      }
       sessions.push({ side: pane.name, file: f, from: Math.min(...stamps), to: Math.max(...stamps) });
       moments.push(...transcriptMoments(t.entries, pane.name, { longToolMs: mc.longToolMs, turnGapMs: mc.turnGapMs }));
     }
   }
 
-  const paths = statePaths(config);
+  const paths = statePaths(config, root);
   const markerText = readJsonLines(paths.markers);
   moments.push(...markerMoments(readMarkers(markerText)));
   const voidedMarkers = new Set(markerText.split('\n').flatMap((l) => { try { const e = JSON.parse(l); return e?.void ? [e.void] : []; } catch { return []; } }));
@@ -136,7 +156,7 @@ export function collectMoments({ config, root, since, until, run = defaultRun, h
       const out = { at: new Date(m.at).toISOString(), side: m.side, kind: m.kind, text: m.text };
       return { id: momentId(out), ...out, ...(m.marker ? { marker: m.marker } : {}), where: locate(m.at, footage) };
     });
-  return { moments, sessions, footage, skipped, voidedMarkers };
+  return { moments, sessions, footage, skipped, voidedMarkers, nonInteractive };
 }
 
 const cell = (s) => String(s).replace(/\|/g, '\\|').replace(/\n/g, ' ');

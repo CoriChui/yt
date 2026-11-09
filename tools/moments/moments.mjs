@@ -85,6 +85,7 @@ writeFileSync(join(dir, 'moments.md'), [
 const gaps = r.moments.filter((m) => !m.where.length);
 console.log(`moments: ${r.moments.length} in this window (${countText}); ${all.length} in moments/moments.json`);
 console.log(`sessions: ${r.sessions.map((s) => `${s.side} ${clock(new Date(s.from).toISOString())}-${clock(new Date(s.to).toISOString())}`).join(', ') || 'none found for the agent panes'}`);
+if (r.nonInteractive) console.log(`sessions: ${r.nonInteractive} session${r.nonInteractive === 1 ? '' : 's'} skipped as not interactive (no user line with an entrypoint in moments.entrypoints; check that setting if this is wrong)`);
 const skipped = Object.entries(r.skipped).map(([k, n]) => `${n} ${k}`).join(', ');
 if (skipped) console.log(`transcript lines skipped: ${skipped}`);
 console.log(gaps.length ? `gaps: ${gaps.length} moment${gaps.length === 1 ? '' : 's'} with no footage or cast` : 'gaps: none');
