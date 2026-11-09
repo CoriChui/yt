@@ -3,7 +3,7 @@
 // text card on a slow push-in counted as "still". This one counts changed pixels over what is on screen:
 // the pixels that differ from the frame's background. A frame with almost nothing on it is judged on a
 // floor share (minContentShare), not on a divide by near zero. Calibrated on the labelled set in
-// test/fixtures/still-set.mjs; `yt cut calibrate-still` reruns it on a video's own labelled clips.
+// lib/still-set.mjs; `yt cut calibrate-still` reruns it on a video's own labelled clips.
 import { spawnSync } from 'node:child_process';
 
 /** The most common gray level of a frame: its background. */

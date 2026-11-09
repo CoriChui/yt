@@ -137,14 +137,17 @@ export async function status(ctx) {
   const { obs } = ctx;
   const lines = [];
   const rec = readRecording(ctx.state, { alive: ctx.alive });
-  if (rec.stale) {
+  const st = await statusOrGone(ctx, lines);
+  if (!st) return { ok: true, lines };
+  if (rec.stale && st.outputActive) {
+    // OBS still records: the file stays (it is our take), but the watchdog has to come back
+    lines.push(`rec: the watchdog died while OBS records: run yt rec start to bring it back (watchdog ${rec.state.watchPid} is gone)`);
+  } else if (rec.stale) {
     clearRecording(ctx.state);
     const msg = `cleared a stale recording.json (watchdog ${rec.state.watchPid} is gone)`;
     log(ctx, `rec: ${msg}`);
     lines.push(`rec: ${msg}`);
   }
-  const st = await statusOrGone(ctx, lines);
-  if (!st) return { ok: true, lines };
   const scene = await programScene(obs);
   let pace = '';
   if (st.outputActive) {

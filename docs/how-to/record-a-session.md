@@ -33,3 +33,11 @@ How to get OBS ready, test each kind of shot, record, drop markers and stop. The
 ## Casts
 
 `yt cast video <file.cast> [--from T] [--to T] [--speed N]` renders a stretch of a cast to MP4. A cast longer than `cast.maxRenderSec` (10 minutes) needs `--from`/`--to`, or `--all` to render it whole: a 40-minute cast takes agg about 20 minutes. It renders with the terminal's theme and font from `cast` in config. T is seconds or a wall-clock time like `10:42`. It needs `agg` and `ffmpeg`.
+
+## When something else uses OBS
+
+There is one OBS and nothing locks it. `yt rec start`, `stop` and `test`, and `yt obs scene`, `window` and `setup --apply` refuse while another program holds a websocket connection to OBS, or while OBS records with no video of ours behind it. They name the program and its pid. This video's own watchdog never counts, and `yt rec stop` still stops our own take after its watchdog died. `--force` goes past the check and prints what it found. Reading commands (`status`, `check`, `setup` without `--apply`) never refuse. Remote apps on another device are not seen.
+
+## A walled agent: the wall test
+
+For a video whose story is an agent working behind a wall, set `wall.enabled`, `wall.cwd` (the walled folder) and `wall.probes` (`{ name, path }`, folders the agent must not write in). `yt wall test` starts the agent headless in that folder, which costs a few calls on your account. First it writes a control file inside its own folder, which must appear, or the run is inconclusive. Then it tries to write a probe file in each probe folder. The disk decides, never the agent's answer, and only the files the test named are removed. A headless agent refuses anything that would ask for permission, so "blocked" includes "would have asked". From then on, `yt rec preflight` fails until a test passes with the wall's settings as they are now (any change to them asks for a new test).

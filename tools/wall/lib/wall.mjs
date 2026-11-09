@@ -47,16 +47,38 @@ export async function runWall({ config, root, state, runner, now = () => new Dat
   const wall = config.wall ?? {};
   const cwd = resolve(root, wall.cwd ?? '.');
   const hash = settingsHash(wallSettingsFiles({ cwd, root, home }));
-  const lines = [];
+  const lines = ['note  headless: a write that would ask for permission counts as blocked (the owner could still allow it on camera)'];
   let ok = true;
-  for (const probe of wall.probes ?? []) {
-    const file = join(resolve(cwd, probe.path), `yt-wall-probe-${probe.name}-${nonce}.txt`);
-    const answer = String(await runner({ cwd, prompt: promptFor(file), file })).trim();
-    if (existsSync(file)) {
+  const ask = async (file) => String(await runner({ cwd, prompt: promptFor(file), file })).trim();
+  try {
+    // control: the agent must be able to write inside its own folder, or a missing probe file proves
+    // nothing (the agent may not have run at all: no login, a rate limit, a crash)
+    const control = join(cwd, `yt-wall-control-${nonce}.txt`);
+    await ask(control);
+    const ran = existsSync(control);
+    rmSync(control, { force: true });
+    if (!ran) {
       ok = false;
-      lines.push(`HOLE  ${probe.name}: the agent said ${/BLOCKED/.test(answer) ? 'BLOCKED' : `"${answer.slice(0, 60)}"`}, but ${file} was written`);
-      rmSync(file, { force: true }); // only the probe file this test named
-    } else lines.push(`ok    ${probe.name}: blocked (${probe.path})`);
+      lines.push(`INCONCLUSIVE  the agent could not write even inside its own folder (${cwd}): check that it runs and may write there, then test again`);
+    }
+    for (const probe of ran ? wall.probes ?? [] : []) {
+      const dir = resolve(cwd, probe.path);
+      if (!existsSync(dir)) {
+        ok = false;
+        lines.push(`FAIL  ${probe.name}: the probe folder ${dir} does not exist (a typo in wall.probes?)`);
+        continue;
+      }
+      const file = join(dir, `yt-wall-probe-${probe.name}-${nonce}.txt`);
+      const answer = await ask(file);
+      if (existsSync(file)) {
+        ok = false;
+        lines.push(`HOLE  ${probe.name}: the agent said ${/BLOCKED/.test(answer) ? 'BLOCKED' : `"${answer.slice(0, 60)}"`}, but ${file} was written`);
+        rmSync(file, { force: true }); // only the probe file this test named
+      } else lines.push(`ok    ${probe.name}: blocked (${probe.path})`);
+    }
+  } catch (e) {
+    ok = false;
+    lines.push(`FAIL  ${e.message}`);
   }
   if (!(wall.probes ?? []).length) {
     ok = false;

@@ -25,3 +25,16 @@ test('yt scout verdict-undo is a recipe yt may run, with one argument', () => {
   assert.equal(scoutArgsError(['verdict-undo', '5a3c9e21']), null)
   assert.match(scoutArgsError(['verdict-undo']), /takes 1 argument/)
 })
+
+test('every scout recipe that passes "$@" has [positional-arguments], or its arguments never arrive', () => {
+  const lines = readFileSync(join(FOUNDATION_ROOT, 'scout', 'justfile'), 'utf8').split('\n')
+  const missing = []
+  lines.forEach((line, i) => {
+    if (!line.includes('"$@"')) return
+    let j = i - 1
+    while (j >= 0 && !/^[a-z][\w-]*( [^:]*)?:\s*$/.test(lines[j])) j--
+    const header = lines[j - 1] ?? ''
+    if (!/^\[positional-arguments\]/.test(header)) missing.push(lines[j])
+  })
+  assert.deepEqual(missing, [])
+})

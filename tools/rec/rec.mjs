@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url'
 import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
 import { ObsError, obsRequests } from '../obs/lib/obs.mjs'
 import { obsProcessRunning } from '../obs/lib/reach.mjs'
-import { checkBusy } from '../obs/lib/busy.mjs'
+import { busyFor } from '../obs/lib/busy.mjs'
 import { protect } from './lib/protect.mjs'
 import { isRecording } from '../../hooks/lib/context.mjs'
 import { createChapter } from '../obs/lib/obs.mjs'
@@ -176,11 +176,11 @@ async function watch() {
 }
 
 // someone else using OBS: commands that change it keep out (reading ones never do), unless --force
-if (['start', 'stop', 'test'].includes(step) && !force) {
+if (['start', 'stop', 'test'].includes(step)) {
   try {
-    const port = Number(new URL(config.obs.url).port || 4455)
-    const reasons = await checkBusy({ port, ownPids: [process.pid, ctx.watchPid()].filter(Boolean), recordingNow: async () => (await obs([['GetRecordStatus']]))[0].outputActive, oursRecording: () => isRecording(config, root) })
-    if (reasons.length) fail(`OBS is busy: ${reasons.join('; ')}. Wait for it, or use --force.`)
+    const reasons = await busyFor({ config, root, watchPid: ctx.watchPid(), forStop: step === 'stop', recordingFile: paths.recording, recordingNow: async () => (await obs([['GetRecordStatus']]))[0].outputActive })
+    if (reasons.length && !force) fail(`OBS is busy: ${reasons.join('; ')}. Wait for it, or use --force.`)
+    if (reasons.length) console.log(`rec: going past a busy OBS (--force): ${reasons.join('; ')}`)
   } catch (e) {
     if (!(e instanceof ObsError)) throw e // OBS out of reach: the step itself says why
   }

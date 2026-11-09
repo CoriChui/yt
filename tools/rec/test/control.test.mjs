@@ -116,3 +116,12 @@ test('status clears a stale recording file and says so', async () => {
   assert.match(r.lines.join('\n'), /cleared a stale recording\.json \(watchdog 999999 is gone\)/)
   assert.equal(existsSync(join(c.state, 'recording.json')), false)
 })
+
+test('status keeps the recording state when the watchdog died but OBS still records, and says so', async () => {
+  const c = ctx()
+  writeRecording(c.state, { startedAt: 'x', watchPid: 999999, scene: 'yt Terminal', video: 'v' })
+  const { obs } = fakeObs({ active: true })
+  const r = await status({ ...c, obs })
+  assert.match(r.lines.join('\n'), /the watchdog died while OBS records: run yt rec start to bring it back/)
+  assert.equal(existsSync(join(c.state, 'recording.json')), true)
+})

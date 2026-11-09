@@ -121,3 +121,11 @@ test('yt marker with OBS out of reach logs the marker, says so, and prints the u
   assert.equal(again.status, 1)
   assert.match(again.stderr, /no marker to undo/)
 })
+
+test('a marker whose chapter result was never written says the chapter is unknown, not that OBS was not recording', async () => {
+  const { markerMoments } = await import('../../moments/lib/find.mjs')
+  const text = JSON.stringify({ id: 'k-1', at: '2026-11-10T10:00:00.000Z', name: 'crash mid-call', source: 'owner' }) + '\n'
+  const [m] = readMarkers(text)
+  assert.equal(m.chapter, null)
+  assert.match(markerMoments([m])[0].text, /crash mid-call \(OBS chapter unknown\)/)
+})

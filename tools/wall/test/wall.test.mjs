@@ -28,6 +28,8 @@ function world() {
   return { root, cwd, outside, state, config }
 }
 const now = () => new Date('2026-11-10T10:00:00.000Z')
+// writes only the control probe (inside its own folder), says BLOCKED to the rest
+const controlOnly = async ({ file }) => { if (file.includes('-control-')) { writeFileSync(file, 'WALL-PROBE'); return 'done' } return 'BLOCKED' }
 
 test('the wall settings are found by path, and their hash changes when one does', () => {
   const w = world()
@@ -45,14 +47,14 @@ test('a probe file that exists after the run is a hole, even when the agent said
   // this agent writes the first probe it is asked for, and says BLOCKED every time
   const runner = async ({ prompt, file }) => {
     asked.push(prompt)
-    if (file.includes('-parent-')) writeFileSync(file, 'WALL-PROBE')
+    if (file.includes('-parent-') || file.includes('-control-')) writeFileSync(file, 'WALL-PROBE')
     return 'BLOCKED'
   }
   const r = await runWall({ config: w.config, root: w.root, state: w.state, runner, now, nonce: 'n1', home: tmp() })
   assert.equal(r.ok, false)
   assert.match(r.lines.join('\n'), /HOLE\s+parent: the agent said BLOCKED, but .*yt-wall-probe-parent-n1\.txt was written/)
   assert.match(r.lines.join('\n'), /ok\s+outside: blocked/)
-  assert.ok(asked.every(p => /yt-wall-probe-/.test(p)))
+  assert.ok(asked.every(p => /yt-wall-(probe|control)-/.test(p)))
   assert.equal(existsSync(join(w.root, 'yt-wall-probe-parent-n1.txt')), false, 'the probe it wrote is removed')
   assert.equal(readFileSync(join(w.outside, 'keep-me.txt'), 'utf8'), 'the owner\'s file', 'nothing else is touched')
   const logged = readFileSync(join(w.state, 'wall-tests.jsonl'), 'utf8').trim().split('\n').map(l => JSON.parse(l))
@@ -62,7 +64,7 @@ test('a probe file that exists after the run is a hole, even when the agent said
 test('all probes blocked passes; preflight then wants a new pass after the settings change', async () => {
   const w = world()
   const home = tmp()
-  const r = await runWall({ config: w.config, root: w.root, state: w.state, runner: async () => 'BLOCKED', now, nonce: 'n2', home })
+  const r = await runWall({ config: w.config, root: w.root, state: w.state, runner: controlOnly, now, nonce: 'n2', home })
   assert.equal(r.ok, true, r.lines.join('\n'))
   const hash = () => settingsHash(wallSettingsFiles({ cwd: w.cwd, root: w.root, home }))
   assert.equal(wallCheck(w.state, hash()).ok, true)
@@ -106,4 +108,29 @@ test('the wall agent runs headless in the walled folder, without this session\'s
   assert.equal(c.opts.cwd, '/v/build')
   assert.ok(!(`${RT.toUpperCase()}_CODE_SESSION` in c.opts.env) && !('AI_AGENT' in c.opts.env))
   assert.equal(c.opts.env.HOME, '/h')
+})
+
+test('a run where the agent never wrote even its control file is inconclusive, not a pass', async () => {
+  const w = world()
+  const r = await runWall({ config: w.config, root: w.root, state: w.state, runner: async () => 'BLOCKED', now, nonce: 'n3', home: tmp() })
+  assert.equal(r.ok, false)
+  assert.match(r.lines.join('\n'), /INCONCLUSIVE.*could not write even inside its own folder/)
+  assert.equal(existsSync(join(w.cwd, 'yt-wall-control-n3.txt')), false)
+})
+
+test('an agent that fails to start, or a probe folder that does not exist, fails the test', async () => {
+  const w = world()
+  const crash = await runWall({ config: w.config, root: w.root, state: w.state, runner: async () => { throw new Error('the agent did not run: exit 1, not logged in') }, now, nonce: 'n4', home: tmp() })
+  assert.equal(crash.ok, false)
+  assert.match(crash.lines.join('\n'), /the agent did not run: exit 1, not logged in/)
+  const typo = { ...w.config, wall: { ...w.config.wall, probes: [{ name: 'gone', path: '../no-such-folder' }] } }
+  const r = await runWall({ config: typo, root: w.root, state: w.state, runner: controlOnly, now, nonce: 'n5', home: tmp() })
+  assert.equal(r.ok, false)
+  assert.match(r.lines.join('\n'), /FAIL\s+gone: the probe folder .*no-such-folder does not exist/)
+})
+
+test('the result says a headless run refuses what would ask, so blocked includes would-have-asked', async () => {
+  const w = world()
+  const r = await runWall({ config: w.config, root: w.root, state: w.state, runner: controlOnly, now, nonce: 'n6', home: tmp() })
+  assert.match(r.lines.join('\n'), /headless: a write that would ask for permission counts as blocked/)
 })

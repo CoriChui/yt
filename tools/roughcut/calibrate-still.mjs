@@ -4,9 +4,9 @@
 // frame (the old rule) and on what is on screen (the rule the QA gate uses), and the range of limits that
 // calls every clip right. Labels: --labels, else <video>/qa/still-labels.json ([{ file, label: "still" |
 // "moving", from?, to? }], files relative to the video folder), else the built-in labelled set. It writes
-// nothing: a new limit goes into config by hand, with the owner, and stays provisional until real clips
+// nothing (the built-in clips go to a temp folder that is removed): a new limit goes into config by hand, with the owner, and stays provisional until real clips
 // from the channel are in the set.
-import { existsSync, mkdtempSync, readFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 
@@ -19,13 +19,15 @@ export function main(args, { root, config }) {
   const i = args.indexOf('--labels')
   const labelsFile = i >= 0 ? resolve(args[i + 1] ?? '') : root && existsSync(join(root, 'qa', 'still-labels.json')) ? join(root, 'qa', 'still-labels.json') : null
   let clips
+  let tmp = null
   if (labelsFile) {
     const list = JSON.parse(readFileSync(labelsFile, 'utf8'))
     if (!Array.isArray(list) || !list.every((c) => c?.file && ['still', 'moving'].includes(c.label))) throw new Error(`${labelsFile}: a list of { file, label: "still" | "moving" }`)
     clips = list.map((c) => ({ ...c, name: basename(c.file), file: resolve(root ?? '.', c.file) }))
     console.log(`labels: ${labelsFile}`)
   } else {
-    clips = makeStillSet(mkdtempSync(join(tmpdir(), 'yt-still-set-')))
+    tmp = mkdtempSync(join(tmpdir(), 'yt-still-set-'))
+    clips = makeStillSet(tmp)
     console.log('labels: the built-in labelled set')
   }
   const sp = config.qa.stillPicture
@@ -45,5 +47,6 @@ export function main(args, { root, config }) {
   }
   console.log(line('frame', sp.area))
   console.log(line('content', sp.contentArea))
+  if (tmp) rmSync(tmp, { recursive: true, force: true })
   return true
 }

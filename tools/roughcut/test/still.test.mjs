@@ -69,3 +69,8 @@ test('yt cut calibrate-still reads a video folder\'s labels and prints the separ
   assert.match(r.stdout, /content: still at or below [\d.]+%, moving from [\d.]+%/)
   assert.match(r.stdout, /limit now [\d.]+%: inside/)
 })
+
+test('the calibration encodes video, so the hooks hold it back while OBS records', () => {
+  const heavy = config.guard.heavyCommands.map(p => new RegExp(p))
+  assert.ok(heavy.some(re => re.test('yt cut calibrate-still')))
+})

@@ -77,7 +77,7 @@ export function markerMoments(lines) {
     // the marker's id, so a later undo can drop it from moments.json; without a chapter, the logged
     // reason (OBS may well have been recording and only out of reach)
     marker: m.id,
-    text: `${m.name}${m.chapter ? '' : ` (logged only, no OBS chapter${m.error ? `: ${m.error}` : ''})`}`,
+    text: `${m.name}${m.chapter ? '' : m.chapter === null ? ' (OBS chapter unknown)' : ` (logged only, no OBS chapter${m.error ? `: ${m.error}` : ''})`}`,
   }));
 }
 

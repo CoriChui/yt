@@ -86,7 +86,7 @@
     "denyCommands": ["googleapis\\.com/upload/youtube", "\\byoutube\\b.*\\bupload\\b", "\\bbutler\\s+push\\b"],
     "askCommands": ["^\\s*git\\s+push\\b"],
     "noRecall": ["yt marker*", "yt hook pick*", "yt scout verdict*", "just verdict*", "yt rec stop*", "yt rec start*", "yt obs setup*"],
-    "heavyCommands": ["\\bffmpeg\\b", "\\byt\\s+build\\b", "\\bremotion\\s+render\\b", "\\bwhisper-cli\\b", "\\byt\\s+cast\\b", "\\bagg\\b"]
+    "heavyCommands": ["\\bffmpeg\\b", "\\byt\\s+build\\b", "\\bremotion\\s+render\\b", "\\bwhisper-cli\\b", "\\byt\\s+cast\\b", "\\bagg\\b", "\\byt\\s+cut\\s+calibrate-still\\b"]
   },
   "resolve": { "maxTestedMajor": 20, "scriptName": "yt_import", "project": null, "hookAudioCheck": false, "waitSec": 180 },
   "obs": { "url": "ws://localhost:4455", "timeoutMs": 5000, "keychain": { "service": "obs-websocket", "account": "yt" } },

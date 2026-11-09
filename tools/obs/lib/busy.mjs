@@ -2,6 +2,9 @@
 // recording, switching scenes or holding the websocket. Commands that change OBS (start and stop a
 // recording, the shot test, switching scenes, setup) keep out then, unless --force; reading commands never do.
 import { spawnSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+
+import { isRecording } from '../../../hooks/lib/context.mjs';
 
 /** The programs with a websocket connection to OBS, from `lsof -nP -iTCP:<port> -sTCP:ESTABLISHED`. OBS's own end is left out. */
 export function obsClients(lsofText, port) {
@@ -31,4 +34,15 @@ export async function checkBusy({ port, ownPids, recordingNow, oursRecording, ru
   const clients = obsClients(run('lsof', ['-nP', `-iTCP:${port}`, '-sTCP:ESTABLISHED']).stdout ?? '', port);
   const recordingOutside = (await recordingNow()) && !oursRecording();
   return busyReasons({ clients, ownPids, recordingOutside });
+}
+
+/**
+ * The busy check for one video. watchPid: this video's own watchdog, never someone else. forStop: a
+ * recording.json of this video counts as ours even when its watchdog died, so yt rec stop can still stop
+ * our own take. recordingNow() -> OBS says it records.
+ */
+export async function busyFor({ config, root, watchPid = null, forStop = false, recordingFile = null, recordingNow, run }) {
+  const port = Number(new URL(config.obs?.url ?? 'ws://localhost:4455').port || 4455);
+  const ours = () => isRecording(config, root) || Boolean(forStop && recordingFile && existsSync(recordingFile));
+  return checkBusy({ port, ownPids: [process.pid, watchPid].filter(Boolean), recordingNow, oursRecording: ours, ...(run ? { run } : {}) });
 }

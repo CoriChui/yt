@@ -33,7 +33,9 @@ export function readMarkers(text) {
     .filter((e) => isMarker(e) && !voided.has(e.id))
     .map((e) => {
       const r = results.get(e.id);
-      return r ? { ...e, chapter: r.chapter, ...(r.error ? { error: r.error } : {}) } : e;
+      if (r) return { ...e, chapter: r.chapter, ...(r.error ? { error: r.error } : {}) };
+      // no result line (a crash during the chapter call): OBS may or may not have made one
+      return 'chapter' in e ? e : { ...e, chapter: null };
     });
 }
 

@@ -28,7 +28,8 @@ if (!config.wall?.enabled) fail('wall.enabled is false in this video\'s config, 
 const runner = async ({ cwd, prompt }) => {
   const c = agentCall({ cwd, prompt, env: process.env, root });
   const r = spawnSync(c.cmd, c.args, c.opts);
-  if (r.error) throw new Error(`could not run the agent: ${r.error.message}`);
+  if (r.error) throw new Error(`the agent did not run: ${r.error.message}`);
+  if (r.status !== 0) throw new Error(`the agent did not run: exit ${r.status}, ${String(r.stderr || r.stdout).trim().split('\n').pop()}`);
   return r.stdout;
 };
 const r = await runWall({ config, root, state: statePaths(config, root).dir, runner });
