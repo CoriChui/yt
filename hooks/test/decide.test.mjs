@@ -105,3 +105,11 @@ test('the voice recording folder is raw: no delete, no write', () => {
   assert.equal(decidePreWrite(`${root}/voice/take1.clean.wav`, ctx()).decision, 'deny')
   assert.equal(decidePreBash('rm voice/take1.wav', ctx({ config: { ...ctx().config, paths: { raw: 'broken' } } })).decision, 'deny')
 })
+
+test('the heavy yt audio steps wait until the recording stops; the light ones do not', () => {
+  for (const c of ['yt audio transcribe voice/take1.wav', 'yt audio cleanup voice/take1.wav', 'yt audio loudness a.wav --fix']) {
+    assert.equal(decidePreBash(c, ctx({ recording: true })).decision, 'deny', c)
+    assert.equal(decidePreBash(c, ctx()).decision, 'allow', c)
+  }
+  assert.equal(decidePreBash('yt audio script', ctx({ recording: true })).decision, 'allow')
+})
