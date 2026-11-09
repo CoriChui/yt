@@ -21,8 +21,8 @@ This plan covers phase 0 (spike) and phase 1 (skeleton) task by task. Phases 2 t
 - Node >= 22.12. One runtime dependency in phase 1: `ajv`, pinned to an exact version (`npm view ajv version` at install time, written without `^`).
 - Tests: `npm test` runs `node --test 'tools/**/test/*.test.mjs' 'hooks/test/*.test.mjs'`. Pure functions in `lib/`, I/O in entry files, same as nes-rebuild.
 - Never read `~/Desktop/web/youtube/nes-rebuild/research/`. Never copy names, quotes or cartridge-specific content from `nes-rebuild/video/`.
-- The brainstorm repo is read only: never run its scheduler, digest or anything that sends messages. Its database is opened with `sqlite3 -readonly`.
-- Commits: the owner says yes to each one. Every task ends by showing the proposed message and file list and waiting. Never push.
+- The scout (now `scout/` in this repo) never runs its scheduler, digest or anything that sends messages. Its database is opened with `sqlite3 -cmd 'PRAGMA query_only=ON'` (a `-readonly` open fails on the WAL file once its side files are gone).
+- Commits: the owner pre-approved every commit in this repo on 2026-11-09. Commit finished, tested work and report the ids. Pushes, merges and history rewrites still need a yes each time. Never push.
 - Resolve: do not upgrade past 20.x. The doctor warns when the installed major version is above `resolve.maxTestedMajor` (20).
 
 ## Review Focus
@@ -391,15 +391,170 @@ Phase 1 is done when the owner can run `./install`, open any new folder, type `/
 
 ---
 
-## Phases 2 to 7 (outline; each gets task-level detail here before it starts)
+## Phase 2: Hook stage
 
-### Phase 2: Hook stage
-- Port `outliers` from nes-rebuild as `yt outliers` (copy class), with config for queries and a fixture path.
-- Add `hook` to config: the angle families and lifts with sample sizes from `handoff/knowledge/story.md` sections 1a and 2 (mystery 2.86 n=14, result-show 2.0 n=20, warning 1.67 n=18, how-to 1.54 n=52, AI as headline 0.56 n=107, constraint and person about 1.1), marked provisional.
-- `yt hook candidates` writes `hook/candidates.json` and `.md`: for each family a sentence, the facts it rests on (pitch evidence ids before recording, moment ids after), score from the table plus the three-signal check from the scout's `what-viewers-respond-to.md`, 2 to 3 titles, a first-20-seconds draft. A method question is scored as context.
-- `yt hook check` drops candidates whose facts do not map to moment ids.
-- `skills/hook/SKILL.md` (`/yt:hook`) runs both modes and hands the candidates to the existing bakeoff skill as a round of its own.
-- Runnable result: `/yt:hook` on the sample project produces scored candidates and a bakeoff report.
+Goal: `/yt:hook` on the sample project gives scored hook candidates across five angle families and a bakeoff report, and after recording it drops candidates whose facts did not happen.
+
+How the work splits: the agent writes the sentences, titles and first-20-seconds drafts into `hook/candidates.json`, because a script cannot write them. The CLI does what a script can decide: validate the file, check every fact points at something real, score from the lift table and the three-signal check, flag method questions and AI-as-headline openers, rank, write the report and the bakeoff brief, record the owner's pick, and in check mode drop candidates whose facts do not map to moment ids.
+
+Phase 2 Review Focus (each has a test in the owning task):
+1. A fact whose ref points at nothing (a typo in an outlier id, a pitch evidence ref the pitch does not have): `yt hook score` names the candidate, the fact and the ref, and exits 1. Never scores it. Task 13.
+2. A family with no candidate and no `skipped` reason: exit 1 naming the family. Task 13.
+3. The picked candidate dropped in check mode: exit 1 and the reply says which facts did not map. Task 14.
+4. `moments/` is untracked because it quotes transcripts: `hook/check.md` (tracked) lists moment ids and the candidate's own fact text, never moment text. Task 14.
+5. `yt outliers search` run by the scout's `find-outliers` with the scout's config shape (`perQuery, channelSample, minViews, minDurationSec, top, out: '.', queries`) writes `outliers.json` next to the config. Task 11.
+
+### Task 11: `yt outliers` (port)
+
+**Files:**
+- Create: `tools/outliers/outliers.mjs`, `tools/outliers/lib/score.mjs` (copied from nes-rebuild `tools/outliers/`), `tools/outliers/lib/render.mjs`
+- Create: `tools/outliers/test/score.test.mjs` (copied), `tools/outliers/test/search.test.mjs`, `tools/outliers/test/fixtures/fake-yt-dlp.mjs`
+- Modify: `tools/yt/lib/dispatch.mjs` (add `outliers`), `config/defaults.json` (add `outliers`), `docs/how-to/find-outlier-videos.md` (new, written for this repo)
+
+**Interfaces:**
+- Produces: `yt outliers search <config.json>` writes `<out>/outliers.json` (ranked array, same fields as nes-rebuild: `id, title, channel, channel_id, view_count, duration, queries, channelMedian, score, rank, followers, upload_date`), `<out>/outliers.md`, and unless `thumbs: false`, `<out>/thumbs/` and `<out>/sheet.png`. `yt outliers early <out dir> <channel url>... [--first N]` unchanged.
+- Produces: config `outliers: { perQuery: 20, channelSample: 30, skipNewest: 5, minViews: 20000, minDurationSec: 180, maxFollowers: 5000000, top: 40, thumbs: true }`; values in the search config file win over these.
+- Produces: a search config may carry `"fixture": "<path to an outliers.json>"`. Then no yt-dlp call happens: the rows are read from the fixture, re-ranked by score, cut to `top`, and written out as above (no thumbnails).
+- Produces: the yt-dlp binary is `process.env.YT_DLP ?? 'yt-dlp'`, so tests can point at a fake.
+
+- [ ] **Step 1: Copy `lib/score.mjs` and `test/score.test.mjs`, run them.** Expected: PASS (it is a port; the copy is proven by its own tests). Change only the header comment if it names the old repo.
+- [ ] **Step 2: Write `search.test.mjs`.** Tests:
+  - `search with a fixture writes outliers.json and outliers.md without yt-dlp`: `YT_DLP=/nonexistent`, config `{queries:['q'], fixture, out:'.'}`; exit 0; `outliers.json` length equals `min(top, rows)`; ranks 1..n in score order.
+  - `search runs yt-dlp through YT_DLP and ranks by channel median`: the fake prints canned JSON for `ytsearchN:` and `/videos` URLs; `thumbs:false`; the top row's `score` equals its views over the fake channel's median.
+  - `the scout's config shape works`: the exact object from `scout/src/session/finder.ts` `CONFIG` plus `queries`; exit 0 and `outliers.json` sits next to the config file.
+  - `a config without queries exits 1 and says so`: stderr matches `/"queries" list/`.
+  - `yt outliers with no subcommand prints usage and exits 2`.
+- [ ] **Step 3: Run them.** Expected: FAIL (no `tools/outliers/outliers.mjs`).
+- [ ] **Step 4: Port `outliers.mjs`.** Same flow as nes-rebuild. Changes: defaults from `loadConfig(root).config.outliers` (root may be null); `YT_DLP`; `fixture`; `thumbs`; usage exits 2; markdown building moves to `lib/render.mjs` as `renderMarkdown(ranked, meta) -> string` so the date is passed in, not read inside. Errors name the file or the binary.
+- [ ] **Step 5: Run `npm test`.** Expected: all pass.
+- [ ] **Step 6: Point the scout at it.** In `scout/.env`, set `OUTLIER_FINDER=~/Desktop/web/youtube/video-editing/bin/yt outliers` by editing that one line in place. Never print the file; verify with `grep -q '^OUTLIER_FINDER=.*/bin/yt outliers$' scout/.env && echo ok`. Expected: `ok`. Then `yt scout test`. Expected: the scout suite passes (its finder tests inject the runner).
+- [ ] **Step 7: Commit** `Add yt outliers, ported from nes-rebuild`.
+
+### Task 12: The angle table and the scoring library
+
+**Files:**
+- Modify: `config/defaults.json` (add `hook`), `schema/video.schema.json` (allow a `hook` override object)
+- Create: `schema/hook-candidates.schema.json`, `tools/hook/lib/score.mjs`, `tools/hook/test/score.test.mjs`
+
+**Interfaces:**
+- Produces, in `config/defaults.json`:
+  ```json
+  "hook": {
+    "provisional": true,
+    "source": "310 outlier videos, 301 channels, 25 searches, 2026-11-07; comments from 15 videos; replay peaks from 25 videos. One rater. Replace with the channel's own data.",
+    "families": {
+      "mystery":       { "lift": 2.86, "n": 14, "signals": { "clicks": "yes", "talk": "yes", "attention": "weak" } },
+      "result-show":   { "lift": 2.0,  "n": 20, "signals": { "clicks": "yes", "talk": "yes", "attention": "yes" } },
+      "how-to":        { "lift": 1.54, "n": 52, "signals": { "clicks": "yes", "talk": "yes", "attention": "yes" }, "note": "attention only with a designed visual" },
+      "warning":       { "lift": 1.67, "n": 18, "signals": { "clicks": "yes", "talk": "unmeasured", "attention": "unmeasured" } },
+      "personal-stake":{ "lift": 1.1,  "n": 134, "signals": { "clicks": "weak", "talk": "yes", "attention": "yes" }, "note": "constraint 1.07 n=56, first person 1.15 n=78" }
+    },
+    "aiHeadline": { "lift": 0.56, "n": 107, "pattern": "^\\W*(the\\s+)?ai\\b|^\\W*(an?\\s+)?ai\\s+agents?\\b" },
+    "methodPatterns": ["^\\W*(so\\s+)?how\\s+(do|did|can|could|would|does)\\s+(you|we|i|they|one|an?\\s+\\w+)\\b"]
+  }
+  ```
+  The signal values are the story evidence's own mapping (result, how-it-works with a designed visual: all three; mystery and twist: two to three; humor and personality: talk and attention; warning: clicks only measured). Nothing here names a topic.
+- Produces, `schema/hook-candidates.schema.json`: `{ candidates: [ { id: string, family: one of the five, sentence, facts: [{ text, ref }] (min 1), titles: [string] (2 to 3), first20: string } | { id, family, skipped: string } ] }`. A `ref` is `evidence:<ref>` (a pitch evidence ref), `o:<videoId>` (an outlier row), `planned:<what will be filmed>` (allowed before recording only), or `moment:<id>`.
+- Produces, `tools/hook/lib/score.mjs`:
+  - `isMethodQuestion(sentence: string, patterns: string[]) -> boolean`
+  - `isAiHeadline(sentence: string, pattern: string) -> boolean`
+  - `signalsWon(signals) -> number` (counts `"yes"`)
+  - `verdictFor(won: number) -> 'lead' | 'maybe' | 'title only'` (3, 2, 1 or fewer)
+  - `localAngleStats(outliers: Row[], tags: {id, family}[]) -> { [family]: { n, median } }` (median of `score` over tagged rows found in `outliers`)
+  - `factProblems(candidate, { evidenceRefs: Set<string>, outlierIds: Set<string>, momentIds: Set<string> | null, mode: 'score' | 'check' }) -> string[]` (each problem names the fact text and the ref)
+  - `scoreCandidates(doc, { table, outliers, tags, evidenceRefs }) -> { rows, problems }`. Rows rank by `verdict` (lead, maybe, title only), then by `lift`. A method question gets `role: 'context'`, `verdict: 'context'` and sorts last. An AI-as-headline opener gets the `aiHeadline` lift in place of its family's and a note. `problems` lists unknown refs, families with neither a candidate nor `skipped`, banned-word and em-dash hits in sentences and titles (through `text-rules.mjs`).
+
+- [ ] **Step 1: Write `score.test.mjs`.** Tests with these assertions:
+  - `a method question is context, not a stake`: `isMethodQuestion('So how do you build a timer from one page?', defaults.hook.methodPatterns)` is true; `isMethodQuestion('Why did the timer ring twice?', …)` is false; a scored doc with that method sentence has the row `verdict === 'context'` and it is last.
+  - `AI as the opener takes the AI headline lift`: `'AI agents built a timer in an hour'` row has `lift === 0.56` and a note matching `/AI as the headline/`.
+  - `three signals lead, two maybe, clicks only is a title`: `verdictFor(3) === 'lead'`, `verdictFor(2) === 'maybe'`, `verdictFor(1) === 'title only'`; with defaults, result-show and how-to are `lead`, warning is `title only`.
+  - `rows rank by verdict, then lift`: result-show (lead, 2.0) before how-to (lead, 1.54) before mystery (maybe, 2.86).
+  - `unknown refs are problems that name the fact and the ref`: a fact `{text:'x', ref:'o:nope'}` gives a problem matching `/o:nope/` and `/x/`.
+  - `planned refs pass in score mode and fail in check mode`.
+  - `a family with no candidate and no skipped reason is a problem`; a `skipped` one is not.
+  - `local angle stats use only tagged rows that exist`: tags for 3 rows, one id unknown; `n === 2` and `median` is theirs.
+  - `an em-dash in a title is a problem`.
+  - `the table is complete`: every family in `defaults.hook.families` has a number `lift`, an integer `n` and all three signals, each `yes`, `weak` or `unmeasured`; and `validate('video', { slug:'s', title:'t', pitch:{id:'p'}, hook:{ families:{ mystery:{ lift:3 } } } })` is `[]`.
+- [ ] **Step 2: Run.** Expected: FAIL (module missing).
+- [ ] **Step 3: Implement** the config, schema and library.
+- [ ] **Step 4: Run `npm test`.** Expected: all pass.
+- [ ] **Step 5: Commit** `Add the hook angle table and scoring`.
+
+### Task 13: `yt hook score` and `yt hook pick`
+
+**Files:**
+- Create: `tools/hook/hook.mjs`, `tools/hook/lib/report.mjs`, `tools/hook/test/hook.test.mjs`
+- Create: `sample/hook/candidates.json` (five families, sample timer topic only), `sample/hook/outlier-tags.json`, `sample/fixtures/outliers.json` (8 made-up rows, ids `sample01` to `sample08`, titles about terminal tools, marked as sample data in the md header)
+- Modify: `tools/yt/lib/dispatch.mjs` (add `hook`), `templates/project/gitignore` (add `hook/outliers/cache/` and `hook/outliers/thumbs/`)
+
+**Interfaces:**
+- Consumes: Task 12's `scoreCandidates`, `factProblems`; `findPitch` (pitch evidence refs from the pitch's `evidence` JSON, each `ref`); `loadConfig`, `resolveProjectRoot`; `validate('hook-candidates', doc)`.
+- Produces: `yt hook score` in a video folder reads `hook/candidates.json`, `hook/outliers/outliers.json` (optional), `hook/outlier-tags.json` (optional), and the pitch. Writes `hook/candidates.md` (ranked rows: id, family, verdict, lift and n, signals, local stats for the family if tagged, sentence, titles, first20, facts with refs; header says the table is provisional and its source) and `hook/bakeoff-brief.md` (the round is about the hook sentence only; lists every non-skipped candidate with its facts; asks judges to score the stranger test, the three signals and honesty; says a method question is context). Exit 0, or 1 with every problem printed, writing nothing.
+- Produces: `yt hook pick <id> --words "<owner's words>"` writes `hook/pick.json` `{ id, family, sentence, words, at }` and prints `undo: yt hook pick --clear`. `--clear` removes it. Unknown id: exit 1. Missing `--words`: exit 2 (the owner's words are always recorded).
+- Produces: `report.mjs` exports `renderCandidates(rows, meta) -> string` and `renderBrief(rows, meta) -> string`, both pure.
+
+- [ ] **Step 1: Write `hook.test.mjs`** (each test copies `sample/` into a temp folder and runs `tools/hook/hook.mjs` there with `--fixture sample/fixtures/pitch.json`):
+  - `score on the sample writes candidates.md and bakeoff-brief.md`: exit 0; `candidates.md` lists all five families; the method-question candidate in the sample shows `context`.
+  - `a fact pointing at a missing outlier exits 1 and writes nothing`: edit one ref to `o:missing`; stderr names `o:missing`; `candidates.md` does not exist.
+  - `a missing family exits 1 and names it`.
+  - `pick records the owner's words and prints undo`: `pick c2 --words "this one, it shows the result"`; `pick.json.words` matches; stdout matches `/undo: yt hook pick --clear/`.
+  - `pick without --words exits 2`; `pick unknown exits 1`; `pick --clear removes pick.json`.
+  - `score outside a video folder exits 1 and says to run it in one`.
+- [ ] **Step 2: Run.** Expected: FAIL.
+- [ ] **Step 3: Implement** `hook.mjs` (argument parsing and file I/O only) and `report.mjs`.
+- [ ] **Step 4: Run `npm test`.** Expected: all pass. Then in the sample: `cd sample && yt outliers search hook/outliers.config.json` (config with `"fixture": "../fixtures/outliers.json"`, `"out": "outliers"`) then `yt hook score --fixture fixtures/pitch.json`. Expected: both exit 0. Read `sample/hook/candidates.md` and check the ranking by eye against the table.
+- [ ] **Step 5: Commit** `Add yt hook score and yt hook pick`.
+
+### Task 14: `yt hook check`
+
+**Files:**
+- Modify: `tools/hook/hook.mjs`, `tools/hook/lib/report.mjs` (`renderCheck`)
+- Create: `tools/hook/test/check.test.mjs`, `tools/hook/test/fixtures/moments.json`
+
+**Interfaces:**
+- Consumes: `factProblems` in `check` mode; `moments/moments.json`, an array whose items have at least a string `id`.
+- Produces: `yt hook check` writes `hook/check.json` `{ kept: [id], dropped: [{ id, unmapped: [{ text, ref }] }], pick: id | null, pickKept: boolean }` and `hook/check.md` (ids and the candidates' own fact text only, never moment text). Exit 0 when the pick is kept or there is no pick; 1 when the pick is dropped; 1 with a clear message when `moments/moments.json` is missing ("run /yt:moments first").
+- Ruling to carry to Phase 4: the ported `moments` tool must write `moments/moments.json` with a stable string `id` per moment, because check mode reads only that.
+
+- [ ] **Step 1: Write `check.test.mjs`:**
+  - `facts mapped to real moment ids are kept`.
+  - `a candidate with a planned or evidence ref is dropped and the ref is listed`.
+  - `a candidate with a moment id that does not exist is dropped`.
+  - `a dropped pick exits 1 and says which facts did not map`.
+  - `check.md never contains moment text`: the fixture moment has `what: 'SECRET-TRANSCRIPT-LINE'`; `check.md` does not include it.
+  - `no moments file exits 1 and names /yt:moments`.
+- [ ] **Step 2: Run.** Expected: FAIL.
+- [ ] **Step 3: Implement.**
+- [ ] **Step 4: Run `npm test`.** Expected: all pass.
+- [ ] **Step 5: Commit** `Add yt hook check`.
+
+### Task 15: The `/yt:hook` skill, docs and the sample run
+
+**Files:**
+- Create: `skills/hook/SKILL.md`, `docs/how-to/test-a-hook.md`
+- Modify: `docs/how-to/start-a-video.md` (next step points to `/yt:hook`), `sample/hook/` (the outputs of the run, minus ignored folders)
+
+**Interfaces:**
+- Consumes: Tasks 11 to 14; the user-level bakeoff skill.
+- Produces: `/yt:hook` (frontmatter `disable-model-invocation: true`, as every stage skill; the skills test already checks this).
+
+The skill, in order. Score mode (no `moments/moments.json`, or the owner says "before recording"):
+1. Read `video.json` and `yt pitch <id>`. Take the pitch's search from `packaging.query`.
+2. Write `hook/outliers.config.json` with that search plus 2 to 4 searches that a stranger would type for the same result, one per angle family where it fits, `"out": "outliers"`. Run `yt outliers search hook/outliers.config.json`, then `yt scout import-outliers hook/outliers/outliers.json` so later pitches can cite the rows.
+3. Tag the top 20 titles by family into `hook/outlier-tags.json` (title words only; untaggable rows are left out).
+4. Write `hook/candidates.json`: one candidate per family, or `skipped` with the reason. Each fact is true and has a ref. The sentence names a question about the result, a person or a mystery, in words a stranger gets. A method question may be written, and is scored as context.
+5. Run `yt hook score`. Fix every problem it prints by changing the candidates, never by inventing a ref.
+6. Run the bakeoff skill on `hook/bakeoff-brief.md` as its own round. Save its report to `hook/bakeoff.md`.
+7. Show the owner the top pick with its one reason, the runner-up, and the table caveat (provisional). Wait. Record the owner's choice with `yt hook pick <id> --words "<their words>"`.
+
+Check mode (`moments/moments.json` exists): re-point each fact of the kept candidates at the moment that shows it, only where a moment really shows it; run `yt hook check`; tell the owner plainly if the pick was dropped and why, and offer the best kept candidate.
+
+- [ ] **Step 1: Write the skill and the how-to.** Run `npm test`. Expected: the skills test passes (name, description, `disable-model-invocation`, every `yt scout <recipe>` it names exists).
+- [ ] **Step 2: Runnable result.** In a temp copy of `sample/`, follow the skill in score mode with the fixture outliers. Expected: `candidates.md`, `bakeoff-brief.md` and `bakeoff.md` exist, `yt hook score` exits 0. Then add `tools/hook/test/fixtures/moments.json` as `moments/moments.json` and run check mode. Expected: `check.md` exists, exit code matches whether the pick survived.
+- [ ] **Step 3: Commit** `Add the /yt:hook skill and the hook how-to`.
+- [ ] **Step 4: Phase review.** One fresh reviewer on the Phase 2 range (`git merge-base main HEAD`..HEAD) with this section's Review Focus. Critical and Important fixed in one pass, each with a test that failed first; minors to the ledger.
+
+## Phases 3 to 7 (outline; each gets task-level detail here before it starts)
 
 ### Phase 3: Rough-cut core
 - Port `roughcut` (generalize): cut list schema in `schema/`, lint (prints timeline times beside source times), story checks with thresholds in config, coverage check against the scratchpad's Decisions list, honesty check, verify with the OCR helper and cache, focus with content-hash renders, captions overlay (ProRes 4444), FCPXML validated against a pinned DTD, preview, QA gate with waivers and `--changed`, `build` with per-step logs and timings, Resolve import with the manual fallback. The Lua script becomes `yt_import.lua` with paths from config. All outputs under `paths.output`.
