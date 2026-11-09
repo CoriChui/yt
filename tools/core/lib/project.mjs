@@ -64,6 +64,11 @@ function badRegexes(config) {
       try { new RegExp(p) } catch (e) { out.push(`/guard/${key}/${i} is not a valid pattern: ${e.message}`) }
     }
   }
+  const hook = [...(config.hook?.methodPatterns ?? []).map((p, i) => [`/hook/methodPatterns/${i}`, p])]
+  if (typeof config.hook?.aiHeadline?.pattern === 'string') hook.push(['/hook/aiHeadline/pattern', config.hook.aiHeadline.pattern])
+  for (const [where, p] of hook) {
+    try { new RegExp(p, 'i') } catch (e) { out.push(`${where} is not a valid pattern: ${e.message}`) }
+  }
   return out
 }
 

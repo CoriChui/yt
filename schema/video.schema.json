@@ -36,6 +36,35 @@
         "fixture": { "type": ["string", "null"] }
       }
     },
+    "hook": {
+      "type": "object",
+      "properties": {
+        "families": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "lift": { "type": "number" },
+              "n": { "type": "integer" },
+              "signals": {
+                "type": "object",
+                "properties": {
+                  "clicks": { "enum": ["yes", "weak", "unmeasured"] },
+                  "talk": { "enum": ["yes", "weak", "unmeasured"] },
+                  "attention": { "enum": ["yes", "weak", "unmeasured"] }
+                }
+              }
+            }
+          }
+        },
+        "aiHeadline": {
+          "type": "object",
+          "properties": { "lift": { "type": "number" }, "n": { "type": "integer" }, "pattern": { "type": "string" } }
+        },
+        "methodPatterns": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "outliers": { "type": "object" },
     "guard": {
       "type": "object",
       "properties": {

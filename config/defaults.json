@@ -2,6 +2,19 @@
   "paths": { "outputBase": "~/Movies/yt", "raw": ["raw", "casts"] },
   "scout": { "root": "scout", "db": "data/scout.db", "fixture": null },
   "outliers": { "perQuery": 20, "channelSample": 30, "skipNewest": 5, "minViews": 20000, "minDurationSec": 180, "maxFollowers": 5000000, "top": 40, "thumbs": true },
+  "hook": {
+    "provisional": true,
+    "source": "310 outlier videos, 301 channels, 25 searches, 2026-11-07; comments from 15 videos; replay peaks from 25 videos. One rater. Replace with the channel's own data.",
+    "families": {
+      "mystery": { "lift": 2.86, "n": 14, "signals": { "clicks": "yes", "talk": "yes", "attention": "weak" } },
+      "result-show": { "lift": 2.0, "n": 20, "signals": { "clicks": "yes", "talk": "yes", "attention": "yes" } },
+      "how-to": { "lift": 1.54, "n": 52, "signals": { "clicks": "yes", "talk": "yes", "attention": "yes" }, "note": "attention only with a designed visual" },
+      "warning": { "lift": 1.67, "n": 18, "signals": { "clicks": "yes", "talk": "unmeasured", "attention": "unmeasured" } },
+      "personal-stake": { "lift": 1.1, "n": 134, "signals": { "clicks": "weak", "talk": "yes", "attention": "yes" }, "note": "constraint 1.07 n=56, first person 1.15 n=78" }
+    },
+    "aiHeadline": { "lift": 0.56, "n": 107, "pattern": "^\\W*(the\\s+)?ai\\b|^\\W*(an?\\s+)?ai\\s+agents?\\b" },
+    "methodPatterns": ["^\\W*(so\\s+)?how\\s+(do|did|can|could|would|does)\\s+(you|we|i|they|one|an?\\s+\\w+)\\b"]
+  },
   "guard": {
     "denyCommands": ["googleapis\\.com/upload/youtube", "\\byoutube\\b.*\\bupload\\b", "\\bbutler\\s+push\\b"],
     "askCommands": ["^\\s*git\\s+push\\b"],

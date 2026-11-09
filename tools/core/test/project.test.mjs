@@ -86,6 +86,15 @@ test('a guard pattern that is not a valid regex is an error', () => {
   assert.notDeepEqual(config.guard.denyCommands, ['('])
 })
 
+test('a hook pattern that is not a valid regex is an error', () => {
+  const root = tmp(); video(root, { ...GOOD, hook: { methodPatterns: ['('], aiHeadline: { pattern: '[' } } })
+  const { config, errors } = loadConfig(root)
+  const all = errors.join('\n')
+  assert.match(all, /\/hook\/methodPatterns\/0 is not a valid pattern/)
+  assert.match(all, /\/hook\/aiHeadline\/pattern is not a valid pattern/)
+  assert.notDeepEqual(config.hook.methodPatterns, ['('])
+})
+
 test('wrong type reports the JSON pointer', () => {
   assert.deepEqual(validate('video', { ...GOOD, title: 5 }), ['video.json: /title must be string'])
 })
