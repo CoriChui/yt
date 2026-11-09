@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { DEFAULT_QA } from './qa-config.mjs';
+import { leakHits } from './leak-words.mjs';
 
 // ---- thresholds (each with why) ----
 // The values live in config/defaults.json under qa.pixels; each comment below names its key and default.
@@ -328,8 +329,8 @@ export function isOrphan(inks, lineCounts, th = DEFAULT_QA.pixels) {
 
 /**
  * Text that should not be on screen. opts: { username, leak: string[], patterns: regex sources }. Returns [{ what, text }], unique per
- * (what, text). Leak words match whole words, case ignored. A leak word in a script without spaces between
- * words (Japanese, Chinese) matches anywhere in the line, spaces ignored.
+ * (what, text). Leak words match as lib/leak-words.mjs says: whole words with case, accents and punctuation
+ * folded; a word in a script without spaces between words (Japanese, Chinese) anywhere in the line.
  */
 export function privacy(lines, { username = '', leak = [], patterns = [], th = DEFAULT_QA.pixels } = {}) {
   const private_ = patterns.map((p) => new RegExp(p, 'i'));
@@ -359,28 +360,10 @@ export function privacy(lines, { username = '', leak = [], patterns = [], th = D
         if (m) add('private text', m[0]);
       }
     }
-    const flat = ` ${t.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()} `;
-    const tight = t.toLowerCase().replace(/\s+/g, '');
-    for (const w of leak) {
-      if (!w) continue;
-      if (NON_LATIN.test(w) ? tight.includes(w.replace(/\s+/g, '')) : flat.includes(` ${w} `)) add('leak word', w);
-    }
+    for (const w of leakHits(t, leak)) add('leak word', w);
   }
   return [...found.values()];
 }
 
-// A word with letters outside ASCII and Latin-1 (kana, kanji, hangul...): matched without word boundaries.
-const NON_LATIN = /[^\u0000-\u024f]/;
-
-/**
- * Words from a leak-words file: one per line, # comments and blanks skipped, lowercased. Latin words get
- * their punctuation squashed to spaces; words in other scripts are kept as written, spaces removed.
- */
-export function parseLeakWords(text) {
-  return text
-    .split('\n')
-    .map((s) => s.trim())
-    .filter((s) => s && !s.startsWith('#'))
-    .map((s) => (NON_LATIN.test(s) ? s.toLowerCase().replace(/\s+/g, '') : s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()))
-    .filter(Boolean);
-}
+// Words from a leak-words file, read the same way the sweep reads them (lib/leak-words.mjs).
+export { parseLeakWords } from './leak-words.mjs';

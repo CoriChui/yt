@@ -6,7 +6,8 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { ocrBoxes, ocrCache } from '../lib/ocr.mjs'
-import { leakHits, safeRanges, unsafeOverlaps } from '../lib/safe-ranges.mjs'
+import { leakHits, parseLeakWords as sweepWords, safeRanges, unsafeOverlaps } from '../lib/safe-ranges.mjs'
+import { parseLeakWords as qaWords, privacy } from '../lib/qa-pixels.mjs'
 import { readCut } from '../lib/cut.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -54,6 +55,19 @@ test('leak words: Latin words match whole words, others match anywhere', () => {
   assert.deepEqual(leakHits(['my secretproject is here'], ['secret']), [])
   assert.deepEqual(leakHits(['the Secret plan'], ['secret']), ['secret'])
   assert.deepEqual(leakHits(['会社名テスト'], ['会社名']), ['会社名'])
+})
+
+test('the QA gate and the sweep use one leak-word matcher: punctuation, accents and case fold the same way', () => {
+  const file = '# names\nJosé Núñez\nsecret_word\nacme  # my employer\n会社名\n'
+  const cases = ['JOSE NUNEZ was here', 'josé núñez', 'the secret-word shows', 'Secret.Word', 'ACME corp', '会社名テスト', 'acmeish', 'secretword', 'nothing']
+  for (const text of cases) {
+    const qa = privacy([{ text, x: 0.3, y: 0.3, w: 0.3, h: 0.05 }], { leak: qaWords(file) }).filter(f => f.what === 'leak word').map(f => f.text).sort()
+    const sweep = leakHits([text], sweepWords(file)).sort()
+    assert.deepEqual(qa, sweep, text)
+  }
+  assert.deepEqual(leakHits(['JOSE NUNEZ was here'], sweepWords(file)).length, 1)
+  assert.deepEqual(leakHits(['Secret.Word'], sweepWords(file)).length, 1)
+  assert.deepEqual(leakHits(['acmeish', 'secretword'], sweepWords(file)), [])
 })
 
 test('safe ranges: leak frames and frozen stretches are unsafe, the rest is safe', () => {

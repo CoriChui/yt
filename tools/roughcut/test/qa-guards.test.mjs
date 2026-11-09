@@ -72,3 +72,37 @@ test('with no limit set only the largest step warns, once; a 9 LU step fails at 
   assert.deepEqual(loudnessSteps(lufs, 9.5), [], 'inside the limit nothing is reported');
   assert.deepEqual(loudnessSteps([-20, -26], 6), [], 'a step of exactly the limit is let through');
 });
+
+// Small gray frames as the QA gate reads them: 30 fps, 16x9, a block of `px` pixels turned white from frame `from` on.
+function grayClip({ seconds = 3, fps = 30, w = 16, h = 9, blocks = [] } = {}) {
+  const n = w * h;
+  const count = Math.round(seconds * fps);
+  const buf = new Uint8Array(n * count).fill(40);
+  for (let k = 0; k < count; k++) for (const bl of blocks) if (k >= bl.from && k < (bl.to ?? count)) for (let i = bl.at; i < bl.at + bl.px; i++) buf[k * n + i] = 230;
+  return { buf, n, count, fps, w, h };
+}
+
+test('footage: a new element that appears in the last half second of the beat is flagged as a warning', async () => {
+  const { lateFootage } = await import('../lib/qa-guards.mjs');
+  // the beat runs 0 to 3 s; at 2.8 s a block of 20 of 144 pixels appears
+  const g = grayClip({ blocks: [{ at: 30, px: 20, from: 84 }] });
+  const f = lateFootage(g, { start: 0, end: 3 });
+  assert.equal(f.length, 1);
+  assert.equal(f[0].rule, 'late-element');
+  assert.equal(f[0].severity, 'warn');
+  assert.ok(Math.abs(f[0].t - 2.8) < 0.05, String(f[0].t));
+  assert.match(f[0].evidence, /last 0\.5 s/);
+});
+
+test('footage: an element that came in earlier, a tiny change, or a picture moving all along is not a late element', async () => {
+  const { lateFootage } = await import('../lib/qa-guards.mjs');
+  assert.deepEqual(lateFootage(grayClip({ blocks: [{ at: 30, px: 20, from: 45 }] }), { start: 0, end: 3 }), [], 'in at 1.5 s');
+  assert.deepEqual(lateFootage(grayClip({ blocks: [{ at: 30, px: 2, from: 84 }] }), { start: 0, end: 3 }), [], 'two pixels');
+  // a scroll: a different block lights up every few frames from the start
+  const moving = Array.from({ length: 30 }, (_, i) => ({ at: (i * 7) % 120, px: 20, from: i * 3, to: i * 3 + 3 }));
+  assert.deepEqual(lateFootage(grayClip({ blocks: moving }), { start: 0, end: 3 }), [], 'busy all along');
+  // a beat later in the preview: only its own frames count
+  const two = grayClip({ seconds: 6, blocks: [{ at: 30, px: 20, from: 174 }] });
+  assert.equal(lateFootage(two, { start: 3, end: 6 }).length, 1);
+  assert.deepEqual(lateFootage(two, { start: 0, end: 3 }), []);
+});

@@ -4,19 +4,11 @@
 // then names every beat that crosses an unsafe span. Each entry keeps the file's size and
 // modification time, so a replaced recording is never judged by an old sweep.
 import fs from 'node:fs'
+import { leakHits } from './leak-words.mjs'
 import { beatWhere, fmtSource, timelineStarts } from './timeline.mjs'
 
-const latin = w => /^[\p{Script=Latin}\p{N}\s'_-]+$/u.test(w)
-const escape = w => w.replace(/[.*+?^${}()|[\]\\]/g, c => `\\${c}`)
-
-/** Leak words seen in a frame's lines. Latin words match whole words, any case; other scripts match anywhere. */
-export function leakHits(lines, words) {
-  const text = lines.join(' ')
-  return words.filter(w => w && (latin(w) ? new RegExp(`(?<![\\p{L}\\p{N}])${escape(w)}(?![\\p{L}\\p{N}])`, 'iu').test(text) : text.includes(w)))
-}
-
-/** The words of a leak-word file: one per line, # comments and blank lines skipped. */
-export const parseLeakWords = text => String(text).split('\n').map(l => l.replace(/#.*/, '').trim()).filter(Boolean)
+// One matcher for the sweep and the QA gate: lib/leak-words.mjs.
+export { leakHits, parseLeakWords } from './leak-words.mjs'
 
 function merge(spans) {
   const out = []

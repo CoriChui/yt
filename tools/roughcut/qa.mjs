@@ -37,7 +37,7 @@ import { beatLoudness, readLoudness } from './lib/loudness.mjs';
 import * as xt from './lib/qa-extra.mjs';
 import { checkFocusProps, lateHighlights } from './lib/qa-focus.mjs';
 import * as gl from './lib/qa-glyphs.mjs';
-import { lateElement, loudnessSteps, sameGraphic } from './lib/qa-guards.mjs';
+import { lateElement, lateFootage, loudnessSteps, sameGraphic } from './lib/qa-guards.mjs';
 import * as mk from './lib/qa-marks.mjs';
 import { checkPlan } from './lib/qa-plan.mjs';
 import * as px from './lib/qa-pixels.mjs';
@@ -442,6 +442,8 @@ async function pixelChecks(I, flag, plans, fxTargets, meta) {
             const big = j.share >= th.inBeat.jumpErrorShare;
             flag(b, 'in-beat-jump', big ? 'error' : 'warn', j.kind === 'flash' ? `the picture flashes to something else for ${j.frames} frames at ${(j.t - b.start).toFixed(1)} s into the beat (${(j.share * 100).toFixed(0)}% of it changes) and comes back` : `the picture changes by ${(j.share * 100).toFixed(0)}% at ${(j.t - b.start).toFixed(1)} s into the beat, which the camera and spotlight do not explain`, j.t);
           }
+          // something new arriving in the last half second of the beat (lateElement does this for motion shots)
+          for (const f of lateFootage(gray, { start: b.start, end: b.end, guards: th.guards, inBeat: th.inBeat })) flag(b, f.rule, f.severity, f.evidence, f.t);
           if (sparse) {
             const hit = xt.choppyEvidence(sourcePictures(b, plan?.camFrom ? th.inBeat.settleAfter : th.inBeat.startSkip, cut, th), th);
             if (hit) {

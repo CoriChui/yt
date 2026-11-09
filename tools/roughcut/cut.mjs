@@ -62,7 +62,13 @@ function runLint(args) {
     // warnings only: beats that cross an unsafe span of their recording (guard 8)
     const ranges = join(config.paths.output, 'verify', 'safe-ranges.json')
     if (existsSync(ranges)) {
-      for (const w of unsafeOverlaps(readCut(raw, { config }), JSON.parse(readFileSync(ranges, 'utf8')))) console.log(`warning: ${w}`)
+      let saved
+      try {
+        saved = JSON.parse(readFileSync(ranges, 'utf8'))
+      } catch (e) {
+        fail(`could not read ${ranges}: ${e.message}. Run yt cut verify --sweep again to rewrite it.`)
+      }
+      for (const w of unsafeOverlaps(readCut(raw, { config }), saved)) console.log(`warning: ${w}`)
     }
   }
   report('lint', problems, file)

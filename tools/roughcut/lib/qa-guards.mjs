@@ -1,5 +1,6 @@
 // Guards for `yt cut qa` that read the cut list and the motion shot list, not pixels:
 //   lateElement   a graphic's item still arriving in the last half second of its shot
+//   lateFootage   the same for footage, from the small gray frames the gate already reads
 //   sameGraphic   the same picture shown twice (identity, not a look-alike check on pixels)
 //   loudnessSteps a jump in loudness between neighbouring beats
 // Pure functions of made-up-able data. Thresholds come from config (qa.guards, loudness).
@@ -44,6 +45,40 @@ export function lateElement(shot, { seconds, th } = {}) {
   return revealed(shot, t)
     .filter((it) => it.at + it.dur > seconds - t.lateElementSec + 1e-6)
     .map((it) => ({ rule: 'late-element', severity: 'error', evidence: `"${it.text}" comes in at ${it.at.toFixed(1)} s and is fully there at ${(it.at + it.dur).toFixed(1)} s of a ${seconds.toFixed(1)} s shot: it must be on screen for the last ${t.lateElementSec} s` }));
+}
+
+const sharesChanged = (g, a, b, level) => {
+  let c = 0;
+  for (let i = 0; i < g.n; i++) if (Math.abs(g.buf[a * g.n + i] - g.buf[b * g.n + i]) > level) c++;
+  return c / g.n;
+};
+
+/**
+ * A new element in the last lateElementSec of a footage beat. g: the gate's small gray frames ({ buf, n,
+ * count, fps }); start, end: the beat on the preview, in seconds. The picture must be calm (each frame
+ * step under qa.inBeat.calmShare) for the same length before the tail; then a tail frame that differs
+ * from the last calm one by qa.guards.lateFootageShare or more is a late element. Footage moving all
+ * along is not judged. A warning: footage can't be retimed the way a graphic can.
+ * Returns [{ rule: 'late-element', severity: 'warn', evidence, t (seconds on the preview) }].
+ */
+export function lateFootage(gray, { start, end, guards, inBeat } = {}) {
+  const t = g(guards);
+  const ib = { ...DEFAULT_QA.inBeat, ...inBeat };
+  const fps = gray.fps;
+  const tail = Math.round(t.lateElementSec * fps);
+  const first = Math.ceil(start * fps);
+  const last = Math.min(gray.count - 1, Math.ceil(end * fps - 1e-6) - 2); // clear of the cut to the next beat
+  const tailFrom = Math.ceil((end - t.lateElementSec) * fps - 1e-6);
+  const ref = tailFrom - 1;
+  if (ref - tail < first + 1 || last <= tailFrom) return [];
+  for (let k = ref - tail + 1; k <= ref; k++) if (sharesChanged(gray, k - 1, k, ib.changedLevel) > ib.calmShare) return [];
+  for (let k = tailFrom; k <= last; k++) {
+    const share = sharesChanged(gray, ref, k, ib.changedLevel);
+    if (share < t.lateFootageShare) continue;
+    const into = k / fps - start;
+    return [{ rule: 'late-element', severity: 'warn', t: k / fps, evidence: `something new comes in at ${into.toFixed(1)} s of a ${(end - start).toFixed(1)} s beat (${(share * 100).toFixed(0)}% of the picture changes): end the beat before it comes in, or let it run on so it is on screen for the last ${t.lateElementSec} s` }];
+  }
+  return [];
 }
 
 // What makes two shots the same picture. The length is left out (the same card can run longer); the look

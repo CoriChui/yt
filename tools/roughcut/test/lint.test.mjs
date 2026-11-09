@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -109,4 +109,24 @@ test('yt cut outside a video folder exits 1 and says so', () => {
   const r = run(mkdtempSync(join(tmpdir(), 'yt-none-')), 'lint')
   assert.equal(r.status, 1)
   assert.match(r.stderr, /video folder/)
+})
+
+test('a clip beat with no in or no length says what is missing, not "undefined"', () => {
+  const noIn = { ...good, beats: [{ label: 'Hook', src: 'A', dur: 6 }] }
+  assert.throws(() => readCut(noIn, { config }), e => /beat 1 "Hook".*in is missing/.test(e.message) && !/undefined/.test(e.message))
+  const noDur = { ...good, beats: [{ label: 'Hook', src: 'A', in: 0 }] }
+  assert.throws(() => readCut(noDur, { config }), e => /dur or out is missing/.test(e.message) && !/undefined/.test(e.message))
+})
+
+test('yt cut lint with a corrupt safe-ranges.json names the file and the problem, no stack trace', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'yt-cut-'))
+  writeFileSync(join(dir, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'p' }, paths: { output: join(dir, 'out') } }))
+  writeFileSync(join(dir, 'cut.json'), JSON.stringify(good))
+  mkdirSync(join(dir, 'out', 'verify'), { recursive: true })
+  writeFileSync(join(dir, 'out', 'verify', 'safe-ranges.json'), '{"A": {"file": ')
+  const r = run(dir, 'lint')
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /safe-ranges\.json/)
+  assert.match(r.stderr, /yt cut verify --sweep/)
+  assert.doesNotMatch(r.stderr, /    at /)
 })

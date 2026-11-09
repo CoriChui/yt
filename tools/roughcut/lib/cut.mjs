@@ -83,6 +83,8 @@ export function readCut(cut, { config = null } = {}) {
         return;
       }
       if (!b?.src || !(b.src in media)) throw new Error(`src "${b?.src ?? ''}" is not in media`);
+      if (b.in === undefined) throw new Error('in is missing: where the clip starts in its source (h:mm:ss, m:ss or seconds)');
+      if (b.out === undefined && b.dur === undefined) throw new Error('dur or out is missing: how long the clip runs, or where it ends');
       const pad = b.pad === undefined ? 0 : parseTime(b.pad, 'pad');
       const inSec = Math.max(0, parseTime(b.in, 'in') - pad);
       let durSec;
