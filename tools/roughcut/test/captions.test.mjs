@@ -47,3 +47,13 @@ test('captions: args, key changes with the text, and a real render keeps the pic
   assert.ok(alpha(1) > 1, 'the caption shows');
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('the caption overlay makes its folder on a video with no output yet', { skip: spawnSync('ffmpeg', ['-version']).status !== 0 && 'no ffmpeg' }, () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-capdir-'));
+  const srt = path.join(dir, 'captions.srt');
+  fs.writeFileSync(srt, '1\n00:00:00,100 --> 00:00:00,900\nHello.\n');
+  const { config } = loadConfig(null);
+  const out = path.join(dir, 'out', 'preview', 'captions-overlay.mov');
+  const r = overlay2(srt, 1, { ...config.captions, width: 320, height: 180, fps: 10 }, out);
+  assert.ok(fs.existsSync(r.file));
+});
