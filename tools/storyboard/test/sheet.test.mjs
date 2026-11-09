@@ -148,3 +148,12 @@ test('yt storyboard is a tool and refuses an empty cut', () => {
   assert.equal(r.status, 1)
   assert.match(r.stderr, /the cut list has no beats/)
 })
+
+test('a PNG still (a graphic) makes a tile as well as a JPG frame does', { skip: !hasFfmpeg && 'no ffmpeg' }, () => {
+  const dir = mkdtempSync(join(tmpdir(), 'yt-sheet-png-'))
+  const png = join(dir, 'title.draft.png')
+  spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=640x360', '-frames:v', '1', png])
+  const out = join(dir, 'sheet.png')
+  sheetPng([tile({ image: png, kind: 'motion' })], out, { columns: 1, tileWidth: 320, work: join(dir, 'work') })
+  assert.ok(existsSync(out))
+})

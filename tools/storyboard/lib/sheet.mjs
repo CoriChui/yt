@@ -176,7 +176,7 @@ export function sheetPng(tiles, file, { columns = 3, tileWidth = 640, work, head
   tiles.forEach((t, i) => {
     const band = `pad=${w}:${tileH}:0:0:color=0x1b1b24,${lines(`cap_${i}`, captions[i], 10, h + 8, size, 'white')},format=rgb24`;
     if (t.image) {
-      ff(['-pattern_type', 'none', '-i', t.image, '-frames:v', '1', '-vf', `scale=${w}:${h}:force_original_aspect_ratio=decrease,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2:color=black,${band}`, tileName(i)], work);
+      ff(['-f', 'image2', '-pattern_type', 'none', '-i', t.image, '-frames:v', '1', '-vf', `scale=${w}:${h}:force_original_aspect_ratio=decrease,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2:color=black,${band}`, tileName(i)], work);
     } else {
       const card = wrapLine(t.card ?? t.note ?? '', Math.floor(max * 0.8));
       const top = Math.round(h / 2 - (card.length * (size + 8)) / 2);
