@@ -11,7 +11,7 @@ yt moments --since 10:00 --until 11:30
 
 The sources are in `tools/moments/lib/sources.mjs`:
 
-- The session transcript of every agent pane in `recording.panes` (`agent: true`): prompts, the end of each agent turn, self-corrections, tool errors and long tool runs. Only interactive sessions count (`moments.entrypoints`). The runtime's log folder is found from the pane's working folder; `moments.sessionLogs` points somewhere else.
+- The session transcript of every agent pane in `recording.panes` (`agent: true`): prompts, the end of each agent turn, self-corrections, tool errors, long tool runs, and permission waits (a tool call that sat waiting for a person to answer its prompt, told apart from a long run by the transcript's permission decision). Only interactive sessions count (`moments.entrypoints`). The runtime's log folder is found from the pane's working folder; `moments.sessionLogs` points somewhere else.
 - `<out>/state/markers.jsonl`, without the markers `yt marker undo` voided.
 - `<out>/state/rec.log`: stalls, render lag, recording start and stop.
 - Commits in the git repos the agent panes work in.

@@ -169,9 +169,9 @@ test('#7 a marker voided after mining is dropped from moments.json on the next r
   assert.equal(markerMoments([{ id: 'k-3', at: '2026-11-09T10:00:00.000Z', name: 'n', chapter: true }])[0].marker, 'k-3')
 })
 
-test('#8 the record-prep skill has the owner start the session in the recorded window', () => {
+test('#8 the session window is never the agent\'s own terminal: yt session start opens a new one', () => {
   const text = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'skills', 'record-prep', 'SKILL.md'), 'utf8')
-  assert.match(text, /the owner types `yt session start` in the terminal window the scene captures/)
+  assert.match(text, /`yt session start` opens its own terminal window/)
 })
 
 test('#U1 a repointed capture becomes a moment', () => {

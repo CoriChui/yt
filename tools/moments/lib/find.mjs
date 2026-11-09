@@ -21,6 +21,17 @@ export function transcriptMoments(entries, side, { longToolMs = 120_000, turnGap
   const main = entries.filter((e) => !e.isSidechain && e.timestamp && (e.type === 'user' || e.type === 'assistant'));
   const toolStart = new Map();
   let lastErrorAt = -Infinity;
+  // A tool call whose prompt a person answered (permissionDecision.source "user_...") waited for that
+  // answer, and so did every call in flight at the same time. Their gap is a permission wait, not a run.
+  const starts = new Map();
+  const waits = [];
+  for (const e of main) {
+    for (const b of Array.isArray(e.message?.content) ? e.message.content : []) {
+      if (e.type === 'assistant' && b?.type === 'tool_use') starts.set(b.id, Date.parse(e.timestamp));
+      if (e.type === 'user' && b?.type === 'tool_result' && /^user/.test(e.permissionDecision?.source ?? '') && starts.has(b.tool_use_id)) waits.push([starts.get(b.tool_use_id), Date.parse(e.timestamp)]);
+    }
+  }
+  const waited = (from, to) => waits.some(([a, b]) => a < to && from < b && Math.min(b, to) - Math.max(a, from) >= (to - from) / 2);
   main.forEach((e, i) => {
     const at = Date.parse(e.timestamp);
     const content = e.message?.content;
@@ -32,7 +43,9 @@ export function transcriptMoments(entries, side, { longToolMs = 120_000, turnGap
         if (b.type !== 'tool_result') continue;
         const started = toolStart.get(b.tool_use_id);
         if (started && at - started.at >= longToolMs) {
-          out.push({ at: started.at, side, kind: 'long-run', text: `${started.name} ran ${Math.round((at - started.at) / 60000)} min: ${started.what}` });
+          const min = Math.round((at - started.at) / 60000);
+          if (waited(started.at, at)) out.push({ at: started.at, side, kind: 'permission-wait', text: `${started.name} waited ${min} min for a permission answer: ${started.what}` });
+          else out.push({ at: started.at, side, kind: 'long-run', text: `${started.name} ran ${min} min: ${started.what}` });
         }
         if (b.is_error && at - lastErrorAt > 120_000) {
           const msg = typeof b.content === 'string' ? b.content : (b.content ?? []).map((c) => c.text ?? '').join(' ');

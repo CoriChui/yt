@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// yt cast video <cast> [--from T] [--to T] [--out file.mp4] [--speed N]
+// yt cast video <cast> [--from T] [--to T] [--all] [--out file.mp4] [--speed N]
 //
 // Renders a terminal cast (<video>/casts/) to an MP4 that looks like the recording window: the theme,
 // font and size in config.cast, at config.cast.fps. T is seconds into the cast or a wall-clock time
@@ -12,9 +12,9 @@ import path from 'node:path';
 import { isRecording } from '../../hooks/lib/context.mjs';
 import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs';
 import { cleanForRender, cutCast, lengthOf, parseCast, serializeCast, toOffset } from './lib/cast.mjs';
-import { aggArgs } from './lib/render.mjs';
+import { aggArgs, renderPlan } from './lib/render.mjs';
 
-const USAGE = 'usage: yt cast video <cast> [--from T] [--to T] [--out file.mp4] [--speed N]';
+const USAGE = 'usage: yt cast video <cast> [--from T] [--to T] [--all] [--out file.mp4] [--speed N]';
 const [sub, ...args] = process.argv.slice(2);
 const usage = (msg = USAGE) => {
   console.error(msg);
@@ -35,6 +35,8 @@ const opt = (name) => {
 const from = opt('--from');
 const to = opt('--to');
 const outArg = opt('--out');
+const all = args.includes('--all');
+if (all) args.splice(args.indexOf('--all'), 1);
 const speedArg = opt('--speed') ?? '1';
 const speed = Number(speedArg);
 if (!/^\d+(\.\d+)?$/.test(speedArg) || !(speed > 0)) usage('yt cast video: --speed takes a positive number, like 2 or 0.5');
@@ -50,6 +52,8 @@ const input = path.resolve(args[0]);
 if (!fs.existsSync(input)) fail(`no cast at ${input}`);
 // a render is a heavy job: it would make a running recording stutter
 if (root && isRecording(config, root)) fail('OBS is recording; a render would make the recording stutter. Run it after yt rec stop.');
+const plan = renderPlan(lengthOf(parseCast(fs.readFileSync(input, 'utf8'))), { from, to, all }, config.cast.maxRenderSec);
+if (!plan.ok) usage(`yt cast video: ${plan.error}`);
 for (const tool of ['agg', 'ffmpeg']) {
   if (spawnSync('which', [tool]).status !== 0) fail(`${tool} not installed (brew install ${tool})`);
 }

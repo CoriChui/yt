@@ -40,7 +40,7 @@ test('yt session is registered and checks its arguments', () => {
   writeFileSync(join(dir, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'p' } }))
   const run = (...a) => spawnSync(process.execPath, [yt, 'session', ...a], { cwd: dir, encoding: 'utf8', env: { ...process.env, YT_PROJECT: dir } })
   assert.equal(run().status, 2)
-  assert.match(run('pane').stderr, /usage: yt session start \| pane <name>/)
+  assert.match(run('pane').stderr, /usage: yt session start \| attach \| pane <name>/)
   const r = run('pane', 'nope')
   assert.equal(r.status, 1)
   assert.match(r.stderr, /no pane "nope" in recording\.panes \(have: agent\)/)

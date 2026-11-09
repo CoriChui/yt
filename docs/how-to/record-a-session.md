@@ -13,9 +13,10 @@ How to get OBS ready, test each kind of shot, record, drop markers and stop. The
 ## Before each recording
 
 1. `yt obs setup` lists the scenes and inputs `recording.scenes` needs that OBS doesn't have yet. `yt obs setup --apply` creates them. It never edits or removes what is already there (`tools/obs/lib/setup.mjs`).
-2. Type `yt session start` in the terminal window the "yt Terminal" scene captures (an agent can't do it for you: it takes over that window). It opens the recorded terminal: one zellij pane per entry in `recording.panes`, each a shell inside asciinema, saved to `<video>/casts/`. The panes don't inherit the agent session's environment (`tools/session/lib/session.mjs`).
+2. `yt session start` opens the recording window: a new instance of the terminal app (`recording.terminalApp`) with the fixed title `recording.windowTitle`, so it never lands as a tab next to your other work, and the scene's window pattern finds it. Then `yt obs window "yt Terminal"` points the capture at it. It holds the recorded terminal: one zellij pane per entry in `recording.panes`, each a shell inside asciinema, saved to `<video>/casts/`. The panes don't inherit the agent session's environment (`tools/session/lib/session.mjs`).
 3. For an app shot, add it to `apps` (`url`, `scene`, size) and run `yt app open <name>`. It opens a browser window with its own empty profile and its sound in the main process, so the window capture records the sound too, and points the scene's capture at the new window.
-4. `yt rec test <scene>` for every new kind of shot. It records 10 seconds, then measures the file: distinct pictures a second (a frozen capture has almost none) and the loudness of each audio track listed in the scene's `tracks`. Keep the window moving while it runs. The file stays where OBS wrote it. A terminal scene expects no audio track.
+4. Start the agent once in each agent pane, off camera, and answer its first-run questions (folder trust, the video's rule files, tool approvals). Pick the permission mode for the take so it doesn't stop on a prompt on camera.
+5. `yt rec test <scene>` for every new kind of shot. It records 10 seconds, then measures the file: distinct pictures a second (a frozen capture has almost none) and the loudness of each audio track listed in the scene's `tracks`. Keep the window moving while it runs. The file stays where OBS wrote it. A terminal scene expects no audio track.
 
 ## Recording
 
@@ -31,4 +32,4 @@ How to get OBS ready, test each kind of shot, record, drop markers and stop. The
 
 ## Casts
 
-`yt cast video <file.cast> [--from T] [--to T] [--speed N]` renders a cast to MP4 with the terminal's theme and font from `cast` in config. T is seconds or a wall-clock time like `10:42`. It needs `agg` and `ffmpeg`.
+`yt cast video <file.cast> [--from T] [--to T] [--speed N]` renders a stretch of a cast to MP4. A cast longer than `cast.maxRenderSec` (10 minutes) needs `--from`/`--to`, or `--all` to render it whole: a 40-minute cast takes agg about 20 minutes. It renders with the terminal's theme and font from `cast` in config. T is seconds or a wall-clock time like `10:42`. It needs `agg` and `ffmpeg`.

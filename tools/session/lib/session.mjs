@@ -30,6 +30,24 @@ export function cleanEnv(env, { root }) {
   return { ...out, YT_PROJECT: root, RECORDING: '1' };
 }
 
+/** A word for a shell command line: single-quoted, so spaces and quotes in paths survive. */
+export const shellQuote = (s) => `'${String(s).replace(/'/g, "'\\''")}'`;
+
+/** The recording window's fixed title. The scene's window pattern finds it by this. */
+export function sessionTitle(config) {
+  const session = config.recording?.session ?? config.slug;
+  return String(config.recording?.windowTitle ?? '{session} | recording').replaceAll('{session}', session);
+}
+
+/**
+ * `open` arguments for the recording window: a new instance of the terminal app (-n), so it can't land
+ * as a tab in the owner's window and show their other tabs on camera. Window restore is off (it would
+ * reopen the owner's tabs), and the title is fixed (a new instance doesn't take the title zellij sets).
+ */
+export function windowLaunch({ app, title, root, node, yt }) {
+  return ['-na', app, '--args', '--window-save-state=never', `--title=${title}`, `--working-directory=${root}`, `--command=${shellQuote(node)} ${shellQuote(yt)} session attach`];
+}
+
 const pad = (n) => String(n).padStart(2, '0');
 /** <video>/casts/<YYYY-MM-DD-HHMMSS>-<pane>.cast, in local time. */
 export function castFile(root, name, d = new Date()) {
