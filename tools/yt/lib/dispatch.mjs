@@ -19,6 +19,7 @@ export const TOOLS = {
   root: 'core/root.mjs',
   scout: { exec: 'scout/bin/scout' },
   session: 'session/session.mjs',
+  storyboard: 'storyboard/storyboard.mjs',
   wall: 'wall/wall.mjs',
 }
 
