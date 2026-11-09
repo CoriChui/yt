@@ -43,7 +43,7 @@
     {
       "id": "c3",
       "family": "how-to",
-      "sentence": "The three corrections that turned one page into a working terminal timer.",
+      "sentence": "The corrections that turned one page into a working terminal timer.",
       "facts": [
         {
           "text": "the owner corrects the agent while it builds",
@@ -56,9 +56,9 @@
       ],
       "titles": [
         "Build a Terminal Timer From One Page",
-        "3 Fixes That Made the Timer Work"
+        "The Fixes That Made the Timer Work"
       ],
-      "first20": "The timer rings. Then a fast pass over the three corrections, each one on screen."
+      "first20": "The timer rings. Then a fast pass over each correction, one on screen at a time."
     },
     {
       "id": "c4",

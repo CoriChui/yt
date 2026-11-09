@@ -10,6 +10,7 @@ Per video:
 1. Pick the idea with the scout: `/yt:scout`, then `/yt:verdict <id> taken "why"`.
 2. Make an empty folder for the video, for example `~/Desktop/web/youtube/<slug>`, and open a session in it.
 3. Type `/yt:start` and give the pitch id. It shows the pitch, proposes a slug, writes the folder and runs `yt doctor`.
+4. Type `/yt:hook` to write and test the hook sentence before any edit work. See [test-a-hook.md](test-a-hook.md).
 
 What you get:
 
