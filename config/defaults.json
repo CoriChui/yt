@@ -82,10 +82,12 @@
     "stillPicture": { "provisional": true, "measure": "content", "maxSec": 3, "cardMaxSec": 6, "area": 0.04, "contentArea": 0.03, "contentLevel": 24, "minContentShare": 0.01, "revealHoldMaxSec": 4 }
   },
   "loudness": { "maxStepLu": null, "windowSec": 3 },
+  "voice": { "file": null },
   "audio": {
     "model": "~/Library/Caches/yt/whisper/ggml-large-v3-turbo.bin", "language": "en",
     "cleanup": ["highpass=f=80", "afftdn=nr=8:nf=-50:tn=0"], "deess": "deesser=i=0.3",
-    "targetLufs": -14, "peakDbtp": -1, "lra": 11, "toleranceLu": 1, "rate": 48000, "maxWpm": 180
+    "targetLufs": -14, "peakDbtp": -1, "lra": 11, "toleranceLu": 1, "rate": 48000, "maxWpm": 180,
+    "lead": 0.25, "tail": 0.3
   },
   "guard": {
     "denyCommands": ["googleapis\\.com/upload/youtube", "\\byoutube\\b.*\\bupload\\b", "\\bbutler\\s+push\\b"],

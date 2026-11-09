@@ -1,6 +1,6 @@
 // A fingerprint of what the viewer sees and hears in a cut. Per beat, in order, the values as the cut list
 // reads them (so "in": 4 and "in": "0:04" are the same): the recording's path and the span taken from it
-// (a pad that moves the start counts), speed, mute, push-in, graphic or footage, and the voice line. A
+// (a pad that moves the start counts), speed, mute, push-in, graphic or footage, the voice line and where it starts (voiceAt). A
 // placeholder counts with its length and the text its slate draws (scene, label, note, see slate.mjs). A
 // beat with a motion shot counts that shot's composition and props, defaults included. The cut's music
 // counts once for the whole cut. Labels and notes of footage beats, scene names and formatting are left
@@ -37,6 +37,8 @@ function seen(cut, b, motionShot) {
     fx: b?.fx ?? null,
     type: b?.type === 'graphic' ? 'graphic' : 'footage',
     voice: String(b?.voice ?? '').replace(/\s+/g, ' ').trim(),
+    // only once set, so cuts made before yt audio retime keep their fingerprint
+    ...(b?.voiceAt !== undefined ? { voiceAt: b.voiceAt } : {}),
     shot,
   }
 }

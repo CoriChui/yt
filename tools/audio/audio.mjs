@@ -4,6 +4,7 @@
 // yt audio transcribe <voice> [--glossary file]    words.json, srt and txt from whisper.cpp (audio.model)
 // yt audio script-check <words.json> [script.txt]  what was said against the script (default voiceover.txt)
 // yt audio script [cut.json]                      voiceover.txt (what the owner reads) and the cue sheet
+// yt audio retime <words.json> [--write]          each beat timed to its line in the recording; --write applies it
 //
 // Every output goes to <output>/audio/. Nothing is ever written into voice/ or another raw folder.
 import { spawnSync } from 'node:child_process';
@@ -11,17 +12,18 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs';
+import { expandHome, loadConfig, resolveProjectRoot } from '../core/lib/project.mjs';
 import { checkWhisperModel } from '../doctor/lib/checks.mjs';
 import { compare, formatCompare } from './lib/align.mjs';
 import { audioDir, cleanupArgs, fixArgs, measureArgs, modelPath, outputProblem, whisperArgs, whisperInputArgs } from './lib/args.mjs';
 import { splitCaptions, toSrt } from './lib/captions.mjs';
 import { formatReport, judge, parseLoudnorm } from './lib/loudness.mjs';
+import { retimePlan, timingFile, voiceSpans } from './lib/retime.mjs';
 import { voiceoverScript } from './lib/script.mjs';
 import { checkGlossary, parseGlossary, wordsFromWhisper } from './lib/whisper.mjs';
 import { fmtTimeline } from '../roughcut/lib/timeline.mjs';
 
-const USAGE = 'usage: yt audio script [cut.json] | cleanup <in> [--deess] | loudness <file> [--fix] | transcribe <voice> [--glossary file] | script-check <words.json> [script.txt]';
+const USAGE = 'usage: yt audio script [cut.json] | cleanup <in> [--deess] | loudness <file> [--fix] | transcribe <voice> [--glossary file] | script-check <words.json> [script.txt] | retime <words.json> [cut.json] [--write]';
 
 function fail(msg) {
   console.error(`yt audio: ${msg}`);
@@ -223,7 +225,63 @@ function script(ctx, argv) {
   console.log(`wrote ${cues}`);
 }
 
-const COMMANDS = { script, cleanup, loudness, transcribe, 'script-check': scriptCheck };
+/** Positional JSON files told apart by their content: a words file is a list, a cut list has beats. */
+function jsonArgs(ctx, pos) {
+  const got = {};
+  for (const f of pos) {
+    const p = input(ctx, f);
+    let v;
+    try {
+      v = JSON.parse(fs.readFileSync(p, 'utf8'));
+    } catch (e) {
+      fail(`could not read ${p}: ${e.message}`);
+    }
+    if (Array.isArray(v)) got.wordsFile = p;
+    else if (Array.isArray(v?.beats)) got.cut = { file: p, raw: v };
+    else fail(`${p} is neither a words file nor a cut list`);
+  }
+  return got;
+}
+
+/** Seconds of each recording, or nothing for one ffprobe can't read (then a beat may grow as far as it needs). */
+function sourceLengths(raw) {
+  const out = {};
+  for (const [key, file] of Object.entries(raw.media ?? {})) {
+    const r = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', expandHome(String(file))], { encoding: 'utf8' });
+    const sec = Number(String(r.stdout ?? '').trim());
+    if (!r.error && r.status === 0 && sec > 0) out[key] = sec;
+  }
+  return out;
+}
+
+// The proposal goes to <output>/audio/retime.json every time; cut.json changes only with --write.
+function retime(ctx, argv) {
+  const { pos, opt } = parseArgs(argv, { write: 'bool' });
+  const got = jsonArgs(ctx, pos);
+  if (!got.wordsFile || pos.length > 2) fail('usage: yt audio retime <words.json> [cut.json] [--write]');
+  const words = readWords(got.wordsFile);
+  const { file, raw } = got.cut ?? readCutFile(ctx);
+  const a = ctx.config.audio;
+  let plan, spans;
+  try {
+    spans = voiceSpans(words, (raw.beats ?? []).map((b) => b.voice ?? ''), raw.beats ?? []);
+    plan = retimePlan(raw, spans, { lead: a.lead, tail: a.tail, config: ctx.config, sourceLen: sourceLengths(raw) });
+  } catch (e) {
+    fail(`${e.message}\nrun yt cut lint first`);
+  }
+  const saved = output(ctx, path.basename(timingFile(ctx.config)));
+  fs.writeFileSync(saved, `${JSON.stringify({ words: got.wordsFile, cut: file, lead: a.lead, tail: a.tail, spans, proposal: plan.beats.filter((b) => Object.keys(b.set).length), written: Boolean(opt.write && plan.changed) }, null, 1)}\n`);
+  console.log(plan.report);
+  console.log(`wrote ${saved}`);
+  if (!plan.changed) console.log('cut.json already follows the voice');
+  else if (!opt.write) console.log('cut.json not changed; run again with --write to apply');
+  else {
+    fs.writeFileSync(file, `${JSON.stringify(plan.cut, null, 2)}\n`);
+    console.log(`wrote ${file}`);
+  }
+}
+
+const COMMANDS = { script, retime, cleanup, loudness, transcribe, 'script-check': scriptCheck };
 
 const [cmd, ...rest] = process.argv.slice(2);
 if (!Object.hasOwn(COMMANDS, cmd ?? '')) {

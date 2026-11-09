@@ -58,3 +58,9 @@ test('overruns: a clip past the end of its file is caught', () => {
   assert.match(msgs[0], /Publish 02.*5274\.0 s.*5273\.0 s/);
 });
 
+
+test('voiceAt is read as seconds from the beat start, and a bad one is placed on the timeline', () => {
+  const c = readCut({ media: { M: '/m/x.mp4' }, beats: [{ label: 'a', src: 'M', in: 0, dur: 2, voice: 'Hi.', voiceAt: 0.25 }] })
+  assert.equal(c.beats[0].voiceAt, 0.25)
+  assert.throws(() => readCut({ media: { M: '/m/x.mp4' }, beats: [{ label: 'a', src: 'M', in: 0, dur: 2, voiceAt: -1 }] }), /beat 1 "a" at 0:00\.0: voiceAt must be seconds from the beat start/)
+})

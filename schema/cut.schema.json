@@ -303,6 +303,11 @@
           "voice": {
             "type": "string"
           },
+          "voiceAt": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 600
+          },
           "refrain": {
             "type": "boolean"
           },

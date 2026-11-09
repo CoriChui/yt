@@ -25,9 +25,12 @@ function markerText(b) {
  * bed (optional): { file, sec }, a music track as long as the timeline, connected under the first
  * clip on its own audio lane. overlay (optional): { file, sec, width, height, fps }, a transparent
  * video as long as the timeline (the temporary captions), connected over the first clip on lane 1.
+ * voice (optional): { file, sec, channels, rate, pieces: [{ beat, srcFrame, durFrames, startFrame }] }, the
+ * recorded voice, one piece per voiced beat (tools/audio/lib/retime.mjs voicePieces), each connected on lane -2
+ * to the clip or gap it starts in, at its timeline frame.
  * Returns the FCPXML document as a string.
  */
-export function buildFcpxml(cut, probes, bed = null, overlay = null) {
+export function buildFcpxml(cut, probes, bed = null, overlay = null, voice = null) {
   const { fps } = cut;
   const lines = [];
   const res = [];
@@ -64,6 +67,18 @@ export function buildFcpxml(cut, probes, bed = null, overlay = null) {
     res.push(`      <media-rep kind="original-media" src="${esc(pathToFileURL(overlay.file).href)}"/>`);
     res.push('    </asset>');
   }
+  let voiceId = null;
+  if (voice) {
+    voiceId = `r${next++}`;
+    res.push(`    <asset id="${voiceId}" name="${esc(path.basename(voice.file))}" start="0s" duration="${rt(frames(voice.sec, fps), fps)}" hasAudio="1" audioSources="1" audioChannels="${voice.channels}" audioRate="${voice.rate}">`);
+    res.push(`      <media-rep kind="original-media" src="${esc(pathToFileURL(voice.file).href)}"/>`);
+    res.push('    </asset>');
+  }
+  // the voice pieces that start inside the element at [at, at + dur), connected in its own time
+  const voiceLines = (at, dur, parentStart) =>
+    (voice?.pieces ?? [])
+      .filter((p) => p.startFrame >= at && p.startFrame < at + dur)
+      .map((p) => `            <asset-clip ref="${voiceId}" lane="-2" name="Voice beat ${p.beat}" offset="${rt(parentStart + p.startFrame - at, fps)}" start="${rt(p.srcFrame, fps)}" duration="${rt(p.durFrames, fps)}" audioRole="dialogue"/>`);
   const spine = [];
   let offset = 0;
   // the bed hangs off the first element; a connected clip's offset is in its parent's own time
@@ -79,6 +94,7 @@ export function buildFcpxml(cut, probes, bed = null, overlay = null) {
       spine.push(`          <gap name="${esc(`PLACEHOLDER ${b.label}`)}" offset="${rt(offset, fps)}" start="0s" duration="${rt(dur, fps)}">`);
       // connected clips before markers: the order the FCPXML DTD requires
       if (offset === 0) spine.push(...bedLine(0));
+      spine.push(...voiceLines(offset, dur, 0));
       spine.push(`            <marker start="0s" duration="${rt(1, fps)}" value="${esc(`PLACEHOLDER: ${markerText(b)}`)}"/>`);
       spine.push('          </gap>');
     } else {
@@ -86,6 +102,7 @@ export function buildFcpxml(cut, probes, bed = null, overlay = null) {
       spine.push(`          <asset-clip ref="${assetId[b.src]}" name="${esc([b.scene, b.label].filter(Boolean).join(' '))}" offset="${rt(offset, fps)}" start="${rt(start, fps)}" duration="${rt(dur, fps)}" tcFormat="NDF">`);
       if (b.mute) spine.push('            <adjust-volume amount="-96dB"/>');
       if (offset === 0) spine.push(...bedLine(start));
+      spine.push(...voiceLines(offset, dur, start));
       spine.push(`            <marker start="${rt(start, fps)}" duration="${rt(1, fps)}" value="${text}"/>`);
       spine.push('          </asset-clip>');
     }

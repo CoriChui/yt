@@ -57,3 +57,9 @@ test('a broken cut still has a fingerprint, and never throws', () => {
   assert.equal(typeof cutHash(broken), 'string')
   assert.equal(beatHashes(broken).length, 3)
 })
+
+test('voiceAt counts once it is set: where the voice starts is something the viewer hears', () => {
+  const h = cutHash(sample)
+  assert.notEqual(cutHash(edit((c) => { c.beats[1].voiceAt = 0.25 })), h)
+  assert.notEqual(cutHash(edit((c) => { c.beats[1].voiceAt = 0.25 })), cutHash(edit((c) => { c.beats[1].voiceAt = 0.5 })))
+})

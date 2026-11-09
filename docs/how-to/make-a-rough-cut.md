@@ -23,6 +23,7 @@ The fields the checks read:
 
 - `evidence`: what the picture really is: `footage`, `cast`, `log`, `report`, `render`, `illustration` or `demo-later`. An illustration says "illustration" in its heading or its voice line; a demo recorded later says so in the voice.
 - `voice`: the spoken line. Every number and name in it must be on screen: in `numbersShown`, `verify`, the graphic's own text, or the text OCR finds in the clip.
+- `voiceAt`: where the voice line starts, in timeline seconds from the beat start. `yt audio retime` sets it from the real recording (the lead, 0.25 s by default) and lengthens a beat whose line runs over; it changes `cut.json` only with `--write`.
 - `verify`: text that must be on screen during the clip (with `search`, the seconds around the clip to look in).
 - `fx`: the push-in and highlight: `zoom`, `target`, `isolate` (`match`, `fail` or `ink`), `kind`, `blur`, `blurText`, `hide`, `drift`, `pop`, `stage`. There are no label chips; facts go in the voice or a graphic's heading.
 - `shows` (`artifact`, `process`, `explain`, `card`, `person`), `peak` (`reveal`, `fail`, `twist`, `difference`, `joke`, `quote`), `goal`, `built`: the story checks read these.

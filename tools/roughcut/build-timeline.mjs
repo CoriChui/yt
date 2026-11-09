@@ -10,6 +10,8 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { expandHome } from '../core/lib/project.mjs'
+import { outputProblem } from '../audio/lib/args.mjs'
+import { loadTiming, matchSpans, voicePieces } from '../audio/lib/retime.mjs'
 import { captionOverlay } from './lib/captions.mjs'
 import { overruns, readCut } from './lib/cut.mjs'
 import { buildFcpxml, frames as toFrames } from './lib/fcpxml.mjs'
@@ -19,7 +21,7 @@ import { beatMarkers, importFile } from './lib/resolve.mjs'
 import { renderSpeed } from './lib/retime.mjs'
 import { slateArgs, slateFile, slateText } from './lib/slate.mjs'
 import { contentName, silentCopy } from './lib/stable.mjs'
-import { fmtTimeline } from './lib/timeline.mjs'
+import { fmtTimeline, timelineStarts } from './lib/timeline.mjs'
 
 export function probe(file) {
   if (!fs.existsSync(file)) throw new Error(`missing file: ${file}`)
@@ -32,6 +34,41 @@ export function probe(file) {
   if (!v) throw new Error(`no video in ${file}`)
   const [num, den] = String(v.r_frame_rate).split('/').map(Number)
   return { width: v.width, height: v.height, fps: den ? num / den : num, durationSec: Number(j.format.duration), audioChannels: a ? a.channels : 0, audioRate: a ? Number(a.sample_rate) : 0 }
+}
+
+/** An audio file's length, channels and rate. */
+export function probeAudio(file) {
+  if (!fs.existsSync(file)) throw new Error(`missing file: ${file}`)
+  const r = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_type,channels,sample_rate', '-show_entries', 'format=duration', '-of', 'json', file], { encoding: 'utf8' })
+  if (r.error) throw new Error(`ffprobe not found (brew install ffmpeg): ${r.error.message}`)
+  if (r.status !== 0) throw new Error(`ffprobe failed on ${file}: ${r.stderr.trim()}`)
+  const j = JSON.parse(r.stdout)
+  const a = j.streams.find(x => x.codec_type === 'audio')
+  if (!a) throw new Error(`no audio in ${file}`)
+  return { durationSec: Number(j.format.duration), channels: a.channels, rate: Number(a.sample_rate) }
+}
+
+/**
+ * The recorded voice for the timeline (config voice.file), cut into one piece per voiced beat at the times
+ * yt audio retime found, or null when no voice file is set. Lines that run past their beat are named.
+ */
+export function voiceTrack({ root, config, raw }, read) {
+  if (!config.voice?.file) return null
+  const file = path.resolve(root, expandHome(config.voice.file))
+  const timing = loadTiming(config)
+  if (!timing) throw new Error(`voice.file is set, but the voice is not timed yet: run yt audio retime <words.json> --write first`)
+  const a = probeAudio(file)
+  const lead = timing.lead ?? config.audio.lead
+  const tail = timing.tail ?? config.audio.tail
+  const pieces = voicePieces(raw, read, matchSpans(raw, timing.spans, { config }), { lead, tail, recordingSec: a.durationSec })
+  const ends = timelineStarts(read)
+  const warnings = pieces
+    .map(p => ({ p, over: p.toTimeline(p.to) - ends[p.beat - 1].end }))
+    .filter(x => x.over > 0)
+    .map(x => `beat ${x.p.beat} at ${fmtTimeline(ends[x.p.beat - 1].start)}: its line runs ${x.over.toFixed(1)} s past the beat; run yt audio retime --write`)
+  // a file in a raw folder is used as it is: nothing is written next to a recording
+  const named = outputProblem(file, { root, config }) ? file : contentName(file)
+  return { file: named, sec: a.durationSec, channels: a.channels, rate: a.rate, pieces, warnings }
 }
 
 /** Renders missing slates and turns placeholder beats into clips of them. */
@@ -75,6 +112,8 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
   const out = config.paths.output
   const outFile = path.join(out, path.basename(file).replace(/\.json$/i, '') + '.fcpxml')
   let cut = readCut(raw, { config })
+  // the voice is placed on the beats as written (speed, focus renders and slates keep each beat's frames)
+  const voice = voiceTrack({ root, config, raw }, cut)
   // the recordings as written: readable, and no clip runs past its file (named by its source time)
   const probes = {}
   const missing = []
@@ -124,7 +163,7 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
   const srt = path.resolve(root, expandHome(config.captions.srt ?? 'captions.srt'))
   let captions = !noCaptions && fs.existsSync(srt) ? captionOverlay(srt, timelineSec, config.captions, path.join(out, 'preview', 'captions-overlay.mov')) : null
   if (captions) captions = { ...captions, file: contentName(captions.file, fs.readFileSync(`${captions.file}.key`, 'utf8')) }
-  const { xml, totalSec } = buildFcpxml(cut, probes, bed, captions)
+  const { xml, totalSec } = buildFcpxml(cut, probes, bed, captions, voice)
   fs.mkdirSync(out, { recursive: true })
   fs.writeFileSync(outFile, xml)
   const check = validateFcpxml(outFile, { dtd: expandHome(config.fcpxml.dtd.file) })
@@ -155,6 +194,8 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
   console.log(`  timeline "${timelineName}", ${fmtTimeline(totalSec)} long: ${cut.beats.length - holes} clips, ${holes} placeholders${gaps ? ' (gaps)' : ` (slates, ${made} new)`}, ${sped} retimed${focus ? `, ${focused} with focus renders` : ''}`)
   if (bed) console.log(`  music bed: ${bed.file} (${bed.placed.length} cues, its own audio track)`)
   if (captions) console.log(`  captions: ${captions.file}${captions.fresh ? ' (new)' : ''} on track V2`)
+  if (voice) console.log(`  voice: ${voice.file} (${voice.pieces.length} lines, its own audio track)`)
+  for (const w of voice?.warnings ?? []) console.log(`  warning: ${w}`)
   console.log(`  Resolve: Workspace > Scripts > ${config.resolve.scriptName} imports it into the project "${config.resolve.project ?? config.slug}"`)
   if (!outFile.startsWith(path.join(os.homedir(), 'Movies') + path.sep)) console.log('  Note: the App Store Resolve can only read ~/Movies; this file is outside it')
   return { fcpxml: outFile, timelineName, totalSec, handoff, report: path.join(out, 'resolve-report.txt'), markers: markers.length }

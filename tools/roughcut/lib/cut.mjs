@@ -68,6 +68,11 @@ export function readCut(cut, { config = null } = {}) {
       if (!(typeof b.speed === 'number' && b.speed > 0 && b.speed <= 30)) problems.push(`${where}: speed must be a number above 0, up to 30`);
       else base.speed = b.speed;
     }
+    // where the voice line starts, in timeline seconds from the beat start (yt audio retime sets it)
+    if (b?.voiceAt !== undefined) {
+      if (!(typeof b.voiceAt === 'number' && b.voiceAt >= 0 && b.voiceAt <= 600)) problems.push(`${where}: voiceAt must be seconds from the beat start (0 or more)`);
+      else base.voiceAt = b.voiceAt;
+    }
     if (b?.search !== undefined) {
       try {
         base.searchSec = parseTime(b.search, 'search');
