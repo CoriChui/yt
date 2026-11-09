@@ -29,6 +29,8 @@ import { preflightOptions } from './lib/session.mjs'
 import { appendLog, clearRecording, pidAlive, statePaths } from './lib/state.mjs'
 import { fileSettled, measureClip, runShotTest } from './lib/shot-test.mjs'
 import { checkCapture, createWatchdog, runWatch } from './lib/watchdog.mjs'
+import { settingsHash, wallCheck, wallSettingsFiles } from '../wall/lib/wall.mjs'
+import { resolve as resolvePath } from 'node:path'
 import { classifyRate } from './lib/watch.mjs'
 
 const USAGE = 'usage: yt rec start [--force] | stop | status | check | preflight [--allow-floating <n>] [--ignore-floating <prefix>] | test <scene> [--seconds <n>]'
@@ -149,6 +151,7 @@ async function preflight() {
     minFreeGb: pf.minFreeGb,
     speedMin: pf.speedMin,
     caffeinateAlive: () => Boolean(readPid(paths.caffeinatePid)),
+    wall: config.wall?.enabled ? () => wallCheck(paths.dir, settingsHash(wallSettingsFiles({ cwd: resolvePath(root, config.wall.cwd ?? '.'), root }))) : null,
   }, floatOpts)
   const failed = results.filter((r) => !r.ok)
   const lines = results.map((r) => `${r.ok ? 'ok  ' : 'FAIL'}  ${r.name}${r.detail ? `  (${r.detail})` : ''}`)

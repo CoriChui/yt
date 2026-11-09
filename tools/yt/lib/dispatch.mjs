@@ -19,6 +19,7 @@ export const TOOLS = {
   root: 'core/root.mjs',
   scout: { exec: 'scout/bin/scout' },
   session: 'session/session.mjs',
+  wall: 'wall/wall.mjs',
 }
 
 export function resolveTool(name) {

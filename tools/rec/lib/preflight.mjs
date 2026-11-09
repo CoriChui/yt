@@ -7,7 +7,7 @@ import { extraFloating } from './session.mjs';
 /**
  * d: { recordStatus(), now() ms, sleep(ms), watchPid(), checkCapture() -> { scene, state }, audio() ->
  * problems, layout() -> parsed layout or null, session, agentPanes, paneRunsSomething(name) -> bool|null,
- * paneCasting(name) -> bool, heavyJobs() -> [{ comm, cpu }], freeGb(), minFreeGb, speedMin, caffeinateAlive() }.
+ * paneCasting(name) -> bool, wall?() -> { ok, detail }, heavyJobs() -> [{ comm, cpu }], freeGb(), minFreeGb, speedMin, caffeinateAlive() }.
  * opts: { allow, ignorePrefix } for floating panes (yt rec preflight --allow-floating, --ignore-floating).
  */
 export async function runPreflight(d, opts = {}) {
@@ -48,6 +48,11 @@ export async function runPreflight(d, opts = {}) {
   check('no heavy jobs outside the recording', heavy.length === 0, heavy.map((p) => `${path.basename(p.comm)} ${Math.round(p.cpu)}%`).join(', '));
   const free = d.freeGb();
   check('disk space for recording', free > d.minFreeGb, `${Math.round(free)} GB free`);
+  // only for a video that turns the wall on (wall.enabled)
+  if (d.wall) {
+    const w = d.wall();
+    check('the wall holds (tested since its settings changed)', w.ok, w.detail);
+  }
   const awake = d.caffeinateAlive();
   check('Mac kept awake (caffeinate)', awake, awake ? '' : 'run: yt rec start');
   return out;
