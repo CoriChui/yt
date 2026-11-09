@@ -187,12 +187,18 @@ export function bandOnScreen(samples, t, { th, frame } = {}) {
 /** Rules whose flags belong to the cut as a whole; a --changed run works them out again instead of carrying them over. */
 const GLOBAL_RULES = new Set(['stale-preview', 'length', 'markers', 'offline', 'gap', 'no-render', 'structure', 'continuity', 'same-graphic', 'loudness-step', 'waiver', 'hook-audio']);
 
-/** The key of what a beat shows: the render's key, or the clip and its cut for raw footage. */
-function beatKey(b, cut, pick) {
+/**
+ * The key of what a beat shows: the render's key, or for raw footage the clip, its cut and the recording
+ * itself (path, size, modification time), so a recording replaced under the same name counts as changed
+ * and its privacy check runs again.
+ */
+export function beatKey(b, cut, pick) {
   if (b.kind !== 'clip') return 'placeholder';
   if (b.type !== 'footage') return xt.renderKey(cut.media[b.src]);
   if (pick) return xt.renderKey(pick.file);
-  return `raw:${b.src}:${b.b.inSec}:${b.b.durSec}:${b.speed}`;
+  const file = cut.media[b.src];
+  const sig = sourceSignature(file);
+  return `raw:${file}:${sig.size}:${sig.mtimeMs}:${b.b.inSec}:${b.b.durSec}:${b.speed}`;
 }
 
 function readJson(file, fallback) {

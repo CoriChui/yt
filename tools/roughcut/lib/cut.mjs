@@ -18,20 +18,10 @@
 
 import { expandHome } from '../../core/lib/project.mjs';
 import { readMusic } from './music.mjs';
-import { beatFrames, beatWhere, fmtTimeline, timelineStarts } from './timeline.mjs';
+import { beatWhere, fmtTimeline, parseTime, rawStarts, timelineStarts } from './timeline.mjs';
 
-/** "1:27:51", "27:51", "51", "51.5" or a number -> seconds. */
-export function parseTime(v, what = 'time') {
-  if (typeof v === 'number' && Number.isFinite(v) && v >= 0) return v;
-  const s = String(v ?? '').trim();
-  if (/^\d+(\.\d+)?$/.test(s)) return Number(s);
-  const m = /^(?:(\d+):)?(?:(\d{1,2}):)?(\d{1,2}(?:\.\d+)?)$/.exec(s);
-  if (!m || s === '') throw new Error(`bad ${what} "${v}": use h:mm:ss, m:ss or seconds`);
-  // one colon -> m:ss, two -> h:mm:ss
-  const parts = s.split(':').map(Number);
-  if (parts.some((n, i) => i > 0 && n >= 60)) throw new Error(`bad ${what} "${v}": minutes and seconds go up to 59`);
-  return parts.reduce((acc, n) => acc * 60 + n, 0);
-}
+export { parseTime };
+
 
 /**
  * Checks a cut list and returns it normalized:
@@ -54,13 +44,11 @@ export function readCut(cut, { config = null } = {}) {
   }
   if (!Array.isArray(cut.beats) || !cut.beats.length) problems.push('beats must be a non-empty list');
   const beats = [];
-  // the timeline position of each beat, from the beats read so far (a broken beat adds nothing)
+  // the timeline position of each beat, on the same forgiving clock as lint (lib/timeline.mjs rawStarts)
   const clockFps = Number.isInteger(fps) && fps > 0 ? fps : 60;
-  let atFrame = 0;
+  const starts = rawStarts(cut.beats ?? [], clockFps);
   (cut.beats ?? []).forEach((b, i) => {
-    const where = `beat ${i + 1}${b?.label ? ` "${b.label}"` : ''} at ${fmtTimeline(atFrame / clockFps)}`;
-    const before = beats.length;
-    const advance = () => { if (beats.length > before) atFrame += beatFrames(beats[beats.length - 1], clockFps); };
+    const where = `beat ${i + 1}${b?.label ? ` "${b.label}"` : ''} at ${fmtTimeline(starts[i]?.start ?? 0)}`;
     const base = { scene: String(b?.scene ?? ''), label: String(b?.label ?? ''), note: String(b?.note ?? '') };
     if (!base.label) problems.push(`${where}: needs a label`);
     // for `roughcut verify`: text that must be on screen during the clip, and how far around it to look
@@ -92,18 +80,17 @@ export function readCut(cut, { config = null } = {}) {
         const durSec = parseTime(b.placeholder, 'placeholder length');
         if (durSec <= 0) throw new Error('placeholder length must be more than 0');
         beats.push({ ...base, kind: 'placeholder', durSec });
-        advance();
         return;
       }
       if (!b?.src || !(b.src in media)) throw new Error(`src "${b?.src ?? ''}" is not in media`);
       const pad = b.pad === undefined ? 0 : parseTime(b.pad, 'pad');
       const inSec = Math.max(0, parseTime(b.in, 'in') - pad);
       let durSec;
+      if (b.out !== undefined && b.dur !== undefined) throw new Error('dur and out are both set; keep one');
       if (b.out !== undefined) durSec = parseTime(b.out, 'out') - inSec;
       else durSec = parseTime(b.dur, 'dur') + (parseTime(b.in, 'in') - inSec);
       if (!(durSec > 0)) throw new Error('out must come after in');
       beats.push({ ...base, kind: 'clip', src: b.src, inSec, durSec });
-      advance();
     } catch (e) {
       problems.push(`${where}: ${e.message}`);
     }

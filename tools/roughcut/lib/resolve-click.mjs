@@ -28,9 +28,10 @@ export function parseReport(text) {
   }
 }
 
-/** What is wrong with an import, from its report. */
-export function judgeReport(r) {
+/** What is wrong with an import, from its report. expected: the timeline name this build made. */
+export function judgeReport(r, { expected = null } = {}) {
   const out = []
+  if (expected && r.timeline && r.timeline !== expected) out.push(`Resolve imported "${r.timeline}", not "${expected}": another build took the import`)
   if (r.error) out.push(`Resolve said: ${r.error}`)
   if (!r.timeline) out.push('the report names no timeline')
   if (r.offline) out.push(`${r.offline} clip(s) are offline in Resolve`)
@@ -71,7 +72,7 @@ export function machine(reportFile) {
   }
 }
 
-/** spec: { fcpxml, project, scriptName, waitSec }. Returns { ok, output, timeline? }. */
+/** spec: { fcpxml, project, scriptName, waitSec, expected }. Returns { ok, output, timeline? }. */
 export async function runResolve(spec, deps) {
   const fail = (why, extra = []) => ({ ok: false, output: [...extra, ...manualSteps({ ...spec, why })].join('\n') })
   if (!deps.running()) return fail('DaVinci Resolve is not running: open it, then run yt build --resolve again')
@@ -92,7 +93,7 @@ export async function runResolve(spec, deps) {
   await deps.sleep(1000) // let the script finish writing
   const text = deps.readReport()
   const r = parseReport(text)
-  const problems = judgeReport(r)
+  const problems = judgeReport(r, { expected: spec.expected ?? null })
   if (problems.length) return fail(problems.join('; '), text.trim().split('\n'))
   return { ok: true, output: text.trim(), timeline: r.timeline }
 }

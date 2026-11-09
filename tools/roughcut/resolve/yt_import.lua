@@ -5,7 +5,8 @@
 -- a short report that `yt build` reads.
 
 local spec = dofile("__NEXT_IMPORT__")
-local out = io.open(spec.report, "w")
+-- the report is written to a part file and renamed when done, so a reader never sees half of it
+local out = io.open(spec.report .. ".part", "w")
 local function log(k, v) out:write(k .. "=" .. tostring(v) .. "\n") end
 
 local ok, err = pcall(function()
@@ -80,3 +81,5 @@ local ok, err = pcall(function()
 end)
 if not ok then log("error", err) end
 out:close()
+os.remove(spec.report)
+os.rename(spec.report .. ".part", spec.report)

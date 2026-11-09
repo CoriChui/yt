@@ -101,7 +101,8 @@
         ],
         "properties": {
           "scene": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^[^/\\\\]*$"
           },
           "label": {
             "type": "string",
@@ -340,6 +341,9 @@
               "illustration",
               "demo-later"
             ]
+          },
+          "hookEnd": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false,

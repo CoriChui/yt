@@ -11,6 +11,7 @@
 // yt cut install-resolve                                       installs the Resolve menu script
 // The cut list defaults to cut.json in the video folder. yt build runs these in order.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
@@ -206,6 +207,9 @@ function installResolve() {
   const next = join(config.paths.outputBase, 'next-import.lua')
   mkdirSync(dir, { recursive: true })
   writeFileSync(join(dir, `${config.resolve.scriptName}.lua`), src.split('"__NEXT_IMPORT__"').join(luaString(next)))
+  // what the installed script reads, so yt build can tell when a video writes its hand-off elsewhere
+  mkdirSync(join(homedir(), 'Library', 'Caches', 'yt'), { recursive: true })
+  writeFileSync(join(homedir(), 'Library', 'Caches', 'yt', 'resolve-handoff'), next + '\n')
   console.log(`yt cut: installed ${config.resolve.scriptName} for the ${appStore ? 'App Store' : 'downloaded'} Resolve in`)
   console.log(`  ${dir}`)
   console.log(`  it reads ${next}`)

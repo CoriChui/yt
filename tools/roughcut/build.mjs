@@ -11,6 +11,7 @@
 // the timeline and says whether Resolve has it.
 import { spawn } from 'node:child_process'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { isRecording } from '../../hooks/lib/context.mjs'
@@ -19,6 +20,8 @@ import { machine, runResolve } from './lib/resolve-click.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const YT = path.join(here, '..', 'yt', 'yt.mjs')
+// The hand-off file the installed Resolve script reads, as yt cut install-resolve recorded it.
+export const INSTALLED = path.join(os.homedir(), 'Library', 'Caches', 'yt', 'resolve-handoff')
 // Lines of a failed step's output shown on screen (the rest is in its log).
 export const FAIL_TAIL = 15
 
@@ -100,13 +103,27 @@ const unlua = s => s.replace(/\\(.)/g, (_, c) => ({ n: '\n', r: '\r' })[c] ?? c)
 
 /** The fields of next-import.lua that the build reports: { fcpxml, timelineName, project, report }, or null. */
 export function readHandoff(file) {
-  if (!fs.existsSync(file)) return null
-  const text = fs.readFileSync(file, 'utf8')
+  return fs.existsSync(file) ? readHandoffText(fs.readFileSync(file, 'utf8')) : null
+}
+
+export function readHandoffText(text) {
   const field = k => {
     const m = new RegExp(`\\b${k} = "((?:[^"\\\\]|\\\\.)*)"`).exec(text)
     return m ? unlua(m[1]) : null
   }
   return { fcpxml: field('fcpxml'), timelineName: field('timelineName'), project: field('project'), report: field('report') }
+}
+
+/**
+ * Whether a hand-off is this build's: its FCPXML sits in this video's output folder and it names the timeline
+ * this build made. Returns null when it is, else why not.
+ */
+export function checkHandoff(h, { output, expected, installed = null, handoffFile = null }) {
+  if (!h) return 'there is no hand-off file; run yt cut timeline'
+  if (installed && handoffFile && path.resolve(installed) !== path.resolve(handoffFile)) return `the installed Resolve script reads ${installed}, but this video writes ${handoffFile}; run yt cut install-resolve in this video folder`
+  if (!h.fcpxml || !path.resolve(h.fcpxml).startsWith(path.resolve(output) + path.sep)) return `the hand-off is for another video (${h.fcpxml})`
+  if (expected && h.timelineName !== expected) return `the hand-off names another timeline ("${h.timelineName}", this build made "${expected}")`
+  return null
 }
 
 /** The last line of a round: the timeline, and whether Resolve has it. handoff is null when no timeline was built. */
@@ -127,16 +144,32 @@ export async function build({ root, config, file }, opts = {}) {
   const handoffFile = path.join(config.paths.outputBase, 'next-import.lua')
   const steps = buildSteps(file, { config, root, ...opts })
   console.log(`yt build ${label}: ${steps.map(s => s.name).join(', ')}  (logs in ${logDir})`)
+  // the hand-off as this build's timeline step wrote it: another video's build may write the shared file
+  // while this one previews and gates, so it is put back just before the click, and the report must name it
+  let mine = null
   const resolveStep = async (_step, log) => {
-    const h = readHandoff(handoffFile)
-    const r = await runResolve({ fcpxml: h.fcpxml, project: h.project, scriptName: config.resolve.scriptName, waitSec: config.resolve.waitSec }, machine(h.report))
+    const h = mine && readHandoffText(mine.text)
+    const installed = fs.existsSync(INSTALLED) ? fs.readFileSync(INSTALLED, 'utf8').trim() : null
+    const wrong = checkHandoff(h, { output: config.paths.output, expected: h?.timelineName, installed, handoffFile })
+    if (wrong) {
+      fs.writeFileSync(log, wrong + '\n')
+      return { ok: false, output: wrong }
+    }
+    fs.writeFileSync(handoffFile, mine.text)
+    const r = await runResolve({ fcpxml: h.fcpxml, project: h.project, scriptName: config.resolve.scriptName, waitSec: config.resolve.waitSec, expected: h.timelineName }, machine(h.report))
     fs.writeFileSync(log, r.output + '\n')
     return r
   }
-  const { ok, steps: done } = await runBuild(steps, { run: (s, log) => (s.resolve ? resolveStep(s, log) : runNode(s, log)), logDir, label })
+  const run = async (s, log) => {
+    if (s.resolve) return resolveStep(s, log)
+    const r = await runNode(s, log)
+    if (s.name === 'timeline' && r.ok && fs.existsSync(handoffFile)) mine = { text: fs.readFileSync(handoffFile, 'utf8') }
+    return r
+  }
+  const { ok, steps: done } = await runBuild(steps, { run, logDir, label })
   const built = done.some(s => s.name === 'timeline' && s.ok)
   const resolveRow = done.find(s => s.name === 'resolve')
-  console.log(finalLine(built ? readHandoff(handoffFile) : null, { resolve: Boolean(opts.resolve) && Boolean(resolveRow), ok: Boolean(resolveRow?.ok) }))
+  console.log(finalLine(built && mine ? readHandoffText(mine.text) : null, { resolve: Boolean(opts.resolve) && Boolean(resolveRow), ok: Boolean(resolveRow?.ok) }))
   return ok
 }
 

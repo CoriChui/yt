@@ -65,6 +65,12 @@ const stampOf = d => {
   return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}`
 }
 
+/** With the hook audio check on, the hook's end must be marked (hookEnd: true on a beat); else the check passes on nothing. */
+export function hookEndProblem(raw, hookAudioCheck) {
+  if (!hookAudioCheck) return null
+  return (raw.beats ?? []).some(b => b?.hookEnd) ? null : 'resolve.hookAudioCheck is on, but no beat has hookEnd: true; mark the last beat of the hook'
+}
+
 export function runTimeline({ root, config, file, raw }, { gaps = false, noCaptions = false, focus = null, now = new Date() } = {}) {
   const out = config.paths.output
   const outFile = path.join(out, path.basename(file).replace(/\.json$/i, '') + '.fcpxml')
@@ -126,6 +132,8 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
 
   const timelineName = `${cut.name} ${stampOf(now)}`
   // the end of the hook (the first beat marked hookEnd), for the optional hook audio check
+  const hookProblem = hookEndProblem(raw, config.resolve.hookAudioCheck)
+  if (hookProblem) throw new Error(hookProblem)
   let hookEndFrame = 0
   if (config.resolve.hookAudioCheck) {
     let at = 0

@@ -11,7 +11,7 @@ import { expandHome } from '../core/lib/project.mjs'
 import { readCut } from './lib/cut.mjs'
 import { ocrCache, ocrImages } from './lib/ocr.mjs'
 import { parseLeakWords, safeRanges } from './lib/safe-ranges.mjs'
-import { beatWhere, fmtSource, fmtTimeline, timelineStarts } from './lib/timeline.mjs'
+import { beatWhere, fmtSource, fmtTimeline, parseTime, timelineStarts } from './lib/timeline.mjs'
 import { judge, searchWindow } from './lib/verify.mjs'
 
 function ffmpeg(argv) {
@@ -40,6 +40,21 @@ async function sampleText(media, from, to, step, { cache, languages, jobs, tmp }
     fs.rmSync(dir, { recursive: true, force: true })
   }
   return times.map(t => ({ t, lines: cache.get(cache.key(media, t)) ?? [] }))
+}
+
+/**
+ * The cut list with each moved clip's in set to where its text first shows, and its out moved by the same
+ * amount so the clip keeps its length. results: the verify report's rows. Returns a new cut list.
+ */
+export function applyMoves(raw, results) {
+  const out = structuredClone(raw)
+  for (const r of results.filter(x => x.status === 'moved')) {
+    const b = out.beats[r.beat - 1]
+    const delta = r.suggestInSec - parseTime(b.in, 'in')
+    b.in = fmtSource(r.suggestInSec)
+    if (b.out !== undefined) b.out = fmtSource(parseTime(b.out, 'out') + delta)
+  }
+  return out
 }
 
 export const verifyDir = (config, file) => path.join(config.paths.output, 'verify', path.basename(file).replace(/\.json$/i, ''))
@@ -91,8 +106,9 @@ export async function runVerify({ root, config, file, raw }, { only = null, writ
     console.log(`yt cut verify: ${count('ok')} ok, ${count('moved')} moved, ${count('missing')} missing, ${count('unchecked')} unchecked (no text named)`)
     console.log(`  proof frames and report.json in ${outDir}`)
     if (write && count('moved')) {
-      for (const r of results.filter(x => x.status === 'moved')) raw.beats[r.beat - 1].in = r.suggestIn
-      fs.writeFileSync(file, JSON.stringify(raw, null, 2) + '\n')
+      // a fresh read: edits made to the cut list while OCR ran are kept
+      const fresh = JSON.parse(fs.readFileSync(file, 'utf8'))
+      fs.writeFileSync(file, JSON.stringify(applyMoves(fresh, results), null, 2) + '\n')
       console.log(`  --write: moved ${count('moved')} clip(s) in ${file}; run verify again`)
     }
     return count('moved') + count('missing') === 0

@@ -87,6 +87,17 @@ export function pickFocus(dir, beat) {
   return pickRender(file, all ? (all[path.basename(file, '.mp4')] ?? null) : null);
 }
 
+/** What a beat's work clip was cut from: the recording's path, size and modification time and the cut, so a
+ * recording replaced under the same name is cut (and read) again. */
+export function clipStamp(src, inSec, durSec) {
+  let sig = 'missing';
+  try {
+    const s = fs.statSync(src);
+    sig = `${s.size}|${Math.round(s.mtimeMs)}`;
+  } catch { /* the cut step reports the missing file */ }
+  return `${src}|${sig}|${inSec}|${durSec}`;
+}
+
 /** A frame as grayscale bytes, one per pixel (ffmpeg decodes it). */
 function readGray(file, w, h) {
   const r = spawnSync('ffmpeg', ['-v', 'error', '-i', file, '-f', 'rawvideo', '-pix_fmt', 'gray', '-'], { maxBuffer: w * h + 1024 });
@@ -209,7 +220,7 @@ export async function focus({ root, config, file: listFile, raw }, { only = null
     // the clip itself, cut out of the recording (sound kept); the samples come from it, so they sit
     // on exactly the timeline the render plays
     const clip = path.join(work, `${key}.mp4`);
-    const cstamp = `${src}|${b.inSec}|${b.durSec}`;
+    const cstamp = clipStamp(src, b.inSec, b.durSec);
     if (!fs.existsSync(clip) || (fs.existsSync(`${clip}.src`) ? fs.readFileSync(`${clip}.src`, 'utf8') : '') !== cstamp) {
       run('ffmpeg', ['-v', 'error', '-ss', String(b.inSec), '-i', src, '-t', String(b.durSec), '-c:v', 'libx264', '-crf', '14', '-preset', 'fast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-y', clip]);
       fs.writeFileSync(`${clip}.src`, cstamp);

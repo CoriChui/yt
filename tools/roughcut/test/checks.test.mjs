@@ -54,7 +54,7 @@ test('the cut schema takes decisions, evidence and explicit cuts', () => {
 test('honesty: every beat that is not a placeholder says what it shows', () => {
   const r = honesty(cut([beat({ evidence: undefined, label: 'Bare' }), { label: 'Slate', placeholder: 3 }]), { config })
   assert.equal(r.length, 1)
-  assert.match(r[0], /^beat 1 "Bare" at 0:00\.0: /)
+  assert.match(r[0], /^beat 1 "Bare" at 0:00\.0 \(source A 0:00\): /)
   assert.match(r[0], /evidence/)
 })
 
@@ -76,7 +76,7 @@ test('line vs picture: a spoken number must be on screen', () => {
   const said = beat({ label: 'Tries', voice: 'It took 47 tries.' })
   const r = linePicture(cut([said]), { config })
   assert.equal(r.length, 1)
-  assert.match(r[0], /^beat 1 "Tries" at 0:00\.0: /)
+  assert.match(r[0], /^beat 1 "Tries" at 0:00\.0 \(source A 0:00\): /)
   assert.match(r[0], /47/)
   assert.deepEqual(linePicture(cut([{ ...said, numbersShown: ['47'] }]), { config }), [])
   assert.deepEqual(linePicture(cut([{ ...said, verify: ['47 tries'] }]), { config }), [])
@@ -126,7 +126,7 @@ test('yt cut coverage lists uncovered and unknown decisions and exits 1', () => 
   const r = run(video(cut([beat({ label: 'Ring', decisions: ['D1', 'D8'] })])), 'coverage')
   assert.equal(r.status, 1)
   assert.match(r.stdout, /D2 .*show the first correction.* maps to no beat/)
-  assert.match(r.stdout, /beat 1 "Ring" at 0:00\.0 names D8/)
+  assert.match(r.stdout, /beat 1 "Ring" at 0:00\.0 \(source A 0:00\) names D8/)
   const ok = run(video({ ...cut([beat({ decisions: ['D1', 'D2'] })]), cuts: [{ decision: 'D3', why: 'dull' }] }), 'coverage')
   assert.equal(ok.status, 0, ok.stdout)
 })

@@ -13,7 +13,7 @@ export function videoRoot({ cwd, env }) {
 // a known output folder, every folder under the output base is checked.
 export function isRecording(config, root) {
   const output = config.paths?.output
-  if (output) return existsSync(join(isAbsolute(output) ? output : resolve(root, output), 'state', 'recording.json'))
+  if (output && existsSync(join(isAbsolute(output) ? output : resolve(root, output), 'state', 'recording.json'))) return true
   const base = config.paths?.outputBase
   if (!base || !existsSync(base)) return false
   return readdirSync(base).some(d => existsSync(join(base, d, 'state', 'recording.json')))

@@ -42,3 +42,51 @@ export function beatWhere(cut, i, starts = timelineStarts(cut)) {
   const source = b.kind === 'clip' ? ` (source ${b.src} ${fmtSource(b.inSec)})` : ''
   return `beat ${i + 1}${label} at ${fmtTimeline(starts[i].start)}${source}`
 }
+
+/** "1:27:51", "27:51", "51", "51.5" or a number -> seconds. */
+export function parseTime(v, what = 'time') {
+  if (typeof v === 'number' && Number.isFinite(v) && v >= 0) return v
+  const s = String(v ?? '').trim()
+  if (/^\d+(\.\d+)?$/.test(s)) return Number(s)
+  const m = /^(?:(\d+):)?(?:(\d{1,2}):)?(\d{1,2}(?:\.\d+)?)$/.exec(s)
+  if (!m || s === '') throw new Error(`bad ${what} "${v}": use h:mm:ss, m:ss or seconds`)
+  // one colon -> m:ss, two -> h:mm:ss
+  const parts = s.split(':').map(Number)
+  if (parts.some((n, i) => i > 0 && n >= 60)) throw new Error(`bad ${what} "${v}": minutes and seconds go up to 59`)
+  return parts.reduce((acc, n) => acc * 60 + n, 0)
+}
+
+/**
+ * Where a beat of a raw cut list sits on the source and how long it runs, read the way readCut reads it
+ * (pad starts it earlier and keeps the end), or null when its length can't be read.
+ */
+export function rawSpan(b) {
+  try {
+    if (b?.placeholder !== undefined) {
+      const durSec = parseTime(b.placeholder, 'placeholder length')
+      return durSec > 0 ? { inSec: null, durSec, speed: 1 } : null
+    }
+    const given = b?.in === undefined ? 0 : parseTime(b.in, 'in')
+    const inSec = Math.max(0, given - (b?.pad === undefined ? 0 : parseTime(b.pad, 'pad')))
+    const durSec = b?.out !== undefined && b?.dur === undefined ? parseTime(b.out, 'out') - inSec : parseTime(b?.dur, 'dur') + (given - inSec)
+    const speed = typeof b?.speed === 'number' && b.speed > 0 ? b.speed : 1
+    return durSec > 0 ? { inSec, durSec, speed } : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Timeline starts for a raw cut list that may be broken: the one forgiving clock lint, readCut and the raw-cut
+ * checks all place beats by. A beat whose length can be read takes its time even when something else about it
+ * is wrong (a typo in src); a beat whose length can't be read takes none. [{ start, span }]
+ */
+export function rawStarts(beats, fps) {
+  let at = 0
+  return beats.map(b => {
+    const span = rawSpan(b)
+    const start = at / fps
+    if (span) at += beatFrames(span, fps)
+    return { start, span }
+  })
+}
