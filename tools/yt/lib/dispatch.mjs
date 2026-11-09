@@ -11,6 +11,7 @@ export const TOOLS = {
   obs: 'obs/obs.mjs',
   outliers: 'outliers/outliers.mjs',
   pitch: 'init/pitch.mjs',
+  rec: 'rec/rec.mjs',
   root: 'core/root.mjs',
   scout: { exec: 'scout/bin/scout' },
 }
