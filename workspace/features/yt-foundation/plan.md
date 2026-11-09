@@ -557,15 +557,192 @@ Check mode (`moments/moments.json` exists): re-point each planned fact at the mo
 - [ ] **Step 3: Commit** `Add the /yt:hook skill and the hook how-to`.
 - [ ] **Step 4: Phase review.** One fresh reviewer on the Phase 2 range (`git merge-base main HEAD`..HEAD) with this section's Review Focus. Critical and Important fixed in one pass, each with a test that failed first; minors to the ledger.
 
-## Phases 3 to 7 (outline; each gets task-level detail here before it starts)
+## Phase 3: Rough-cut core
 
-### Phase 3: Rough-cut core
-- Port `roughcut` (generalize): cut list schema in `schema/`, lint (prints timeline times beside source times), story checks with thresholds in config, coverage check against the scratchpad's Decisions list, honesty check, verify with the OCR helper and cache, focus with content-hash renders, captions overlay (ProRes 4444), FCPXML validated against a pinned DTD, preview, QA gate with waivers and `--changed`, `build` with per-step logs and timings, Resolve import with the manual fallback. The Lua script becomes `yt_import.lua` with paths from config. All outputs under `paths.output`.
-- Port `motion` (generalize): engine, cache, Focus scene and neutral scenes only, Remotion pinned to one exact version.
-- `/yt:build` skill and the editor, video-qa and critic agent definitions, plus the per-video `editor-notes.md` template.
-- Knowledge skills: `story-principles` (story-director split: guardrails already in `AGENTS.md`, principles and evidence here, with the corrected hook rule), `video-qa` (ported from the user-level skill), and the Remotion usage skills installed from upstream at a pinned commit, not vendored.
-- Guards landing here: 2 (timeline times), 3 (coverage), 4 (late element, loudness step, same graphic twice), 6 (line vs picture), 8 (safe ranges from verify).
-- Runnable result: `yt build` on the sample cut list produces a Resolve timeline.
+Goal: `yt build` on the sample cut list runs every check and puts a new timeline in Resolve, or prints the manual import steps and says plainly that Resolve does not have it.
+
+Source: nes-rebuild `tools/roughcut/` and `tools/motion/`, ported from the working tree (it has uncommitted edits to `Focus.tsx` and `scenes.test.mjs`). The inventory with file:line for everything below is in the scratchpad report `phase3-inventory.md`. Its facts are summarised here where a task needs them.
+
+Port rule: copy a file, run its own tests unchanged (they prove the copy), then generalise behind config with new tests written first. Keep the comments that record Resolve behaviour learned by experiment (`stable.mjs`, `slate.mjs`, `captions.mjs`, `resolve.mjs` headers). Every hard-coded `~/Movies/nes-rebuild` path becomes `config.paths.output`, passed in, never a module-level global.
+
+Names: `yt cut <step> [cut.json]` runs one step (lint, story, coverage, honesty, verify, focus, timeline, preview, qa, install-resolve); `yt build` runs them all in order; `yt motion render|check` drives Remotion. The cut file defaults to `<video>/cut.json`, the motion list to `<video>/motion.json`.
+
+Rulings made before the phase starts (owner said "go with your recommendations", 2026-11-09):
+- Focus label chips (`fx.chips`, `GapTag`) are not ported. AGENTS.md says no on-screen label chips; `yt cut lint` rejects `fx.chips` with that reason.
+- The "term" template (agent transcript shots) and the NES scenes stay behind. Ported scenes: Focus, Card, Lines, Compare, Quote, Picture, Title, Chapter, each read before it is kept; any that turns out topic-bound is dropped and ledgered.
+- The episode-1 hook audio rule (A1 empty in the hook) becomes `resolve.hookAudioCheck`, default false.
+- The second OCR language pass becomes `privacy.ocrLanguages`, default `["ja-JP"]` (today's behaviour, so nothing regresses).
+- Loudness step across a cut: measured and reported as a warning. `loudness.maxStepLu` stays null until the owner picks a value; null means warn only, never fail.
+- Vendor model names for blurring go to `privacy.blurWords` in config, never in code. Agent-folder path patterns come from `rtPaths()`, never a bracket trick.
+
+Phase 3 Review Focus (each has a test in the owning task):
+1. A cut list with a typo (unknown media key, bad timecode, `dur` and `out` both set): lint names the beat by number and label, its timeline time and the field, and exits 1. Task 16.
+2. Every report line about a beat prints its timeline time, with source time in brackets where there is one; timeline times come from one function with the same frame rounding as the FCPXML. Tasks 16, 19, 23.
+3. A `qa.allow` waiver on a privacy rule, a waiver without `why`, or a waiver naming no known rule: the gate fails and says which. Task 23.
+4. Resolve can't be clicked (no Accessibility permission, playback running, Resolve closed): `yt build` exits non-zero, prints the FCPXML path and the manual import steps, and says "Resolve does not have the new timeline yet". Task 24.
+5. A replaced recording with the same file name: the OCR and safe-range caches miss (key has path, size and mtime), never serve stale text. Task 19.
+
+### Task 16: Cut list schema, reader and timeline times
+
+**Files:**
+- Create: `schema/cut.schema.json`, `tools/roughcut/lib/cut.mjs` (port of RC `lib/cut.mjs`), `tools/roughcut/lib/timeline.mjs`, `tools/roughcut/test/cut.test.mjs` (the `parseTime`, `readCut`, `overruns` cases of RC `roughcut.test.mjs`), `tools/roughcut/test/timeline.test.mjs`
+- Modify: `config/defaults.json` (`timeline: { fps: 60, width: 3840, height: 2160 }`), `tools/core/lib/validate.mjs` (`FILES.cut = 'cut.json'`)
+
+**Interfaces:**
+- Produces: `readCut(cut, { config }) -> cut` (throws one Error listing every problem, each as `beat N "<label>" at <timeline time>: <field> <problem>`), `parseTime(v, what) -> seconds`, `overruns(cut, probes)`.
+- Produces: `beatFrames(beat, fps) -> int` (`max(1, floor(durSec * fps + 1e-6))`, the FCPXML rule), `timelineStarts(cut) -> [{ beat, startFrame, endFrame, start, end }]`, `fmtTimeline(sec) -> 'm:ss.s'`, `beatWhere(cut, i) -> 'beat 3 "label" at 0:12.5 (source A 1:27:51)'`.
+- Schema: the union of what `readCut`, `story` and `qa layout` read (inventory section 6), without `term` and `fx.chips`. `expandHome` comes from core.
+
+- [ ] Copy, run the copied tests. Expected: PASS after only import-path edits.
+- [ ] Write new tests: schema accepts the inventory's placeholder example and rejects `fx.chips`, `dur` with `out`, an unknown `shows` value; `timelineStarts` frames equal `beatMarkers` frames for a cut with speed 2 and a placeholder; `beatWhere` prints timeline and source times; `readCut` problem lines name the beat and its timeline time. Run. Expected: FAIL.
+- [ ] Implement. Run `npm test`. Expected: all pass.
+- [ ] Commit `Port the cut list reader and add timeline times`.
+
+### Task 17: `yt cut lint` and `yt cut story`
+
+**Files:**
+- Create: `tools/roughcut/cut.mjs` (subcommand router), `tools/roughcut/lib/lint.mjs`, `tools/roughcut/lib/story.mjs` (port), tests `story.test.mjs` (18, copied), `lint.test.mjs`
+- Modify: `tools/yt/lib/dispatch.mjs` (`cut`), `config/defaults.json` (`story.thresholds` with the eleven DEFAULTS values from RC `lib/story.mjs:16-28`, `story.connectives`), `schema/video.schema.json` (`story.thresholds`, `timeline`)
+
+**Interfaces:**
+- Produces: `lint(cutJson, { config, root }) -> { problems: string[] }` (schema errors via `validate('cut', …)` plus `readCut` problems, every one placed with `beatWhere`). `analyzeStory(cut, thresholds)` unchanged in logic; per-cut `story.thresholds` still override config.
+- Produces: `yt cut lint` and `yt cut story [--json]`: exit 1 on any error finding, stdout lines carry timeline times.
+
+- [ ] Copy story and its tests. Expected: PASS.
+- [ ] New tests: thresholds come from config and a cut's own `story.thresholds` wins; connectives from config; lint prints `beat 2 "…" at 0:06.0` for a bad timecode; lint rejects `fx.chips` naming the AGENTS.md rule; `yt cut lint` outside a video folder exits 1. Run. Expected: FAIL.
+- [ ] Implement. `npm test`. Expected: all pass.
+- [ ] Commit `Add yt cut lint and story`.
+
+### Task 18: Coverage, honesty and line vs picture
+
+**Files:**
+- Create: `tools/roughcut/lib/coverage.mjs`, `lib/honesty.mjs`, `lib/picture.mjs` (line vs picture), tests for each
+- Modify: `schema/cut.schema.json` (per beat `decisions: [id]`, `evidence: 'footage'|'cast'|'log'|'report'|'render'|'illustration'|'demo-later'`; top level `cuts: [{ decision, why }]`), `tools/roughcut/cut.mjs` (`coverage`, `honesty` subcommands)
+
+**Interfaces:**
+- Produces: `decisionsFrom(scratchpadText) -> [{ id, at, text }]` (reads `- D1 (YYYY-MM-DD HH:MM): text` lines under `## Decisions`, the format in `sample/scratchpad.md`), `coverage(decisions, cut) -> { uncovered: [id], unknown: [id] }` (unknown = a beat or cut names an id the scratchpad lacks).
+- Produces: `honesty(cut) -> problems`: every beat has `evidence`; `illustration` needs the word "illustration" in the graphic's heading prop or the voice line; `demo-later` needs a voice line that says it is a later demo (contains one of `honesty.laterWords` from config, default `["later", "re-run", "demo"]`).
+- Produces: `linePicture(cut, ocrByBeat = null) -> problems`: numbers in `voice` (`numbersIn` from story) must be in `numbersShown`, `verify` text, or the beat's OCR text when given; named objects are the capitalised or code-like tokens of `voice` (`/\b[A-Z][a-zA-Z0-9]+\b|`[^`]+`/`) checked the same way; error, not warning (AGENTS.md: "A number is spoken only when the picture shows it").
+
+- [ ] Tests first: a decision covered by a beat, one by `cuts`, one uncovered, one unknown id; a beat without `evidence`; an illustration graphic without the word; a demo-later beat whose voice does not say so; "it took 47 tries" with `numbersShown: ['47']` passes and without fails; OCR text containing `47` passes. Run. Expected: FAIL.
+- [ ] Implement. `npm test`. Expected: all pass.
+- [ ] Commit `Add the coverage, honesty and line-vs-picture checks`.
+
+### Task 19: OCR helper, verify and safe ranges
+
+**Files:**
+- Create: `tools/roughcut/ocr/ocr.swift` (copy), `lib/ocr.mjs` (port), `lib/verify.mjs` (port), `lib/safe-ranges.mjs`, `tools/roughcut/verify.mjs` (from RC `roughcut.mjs:110-165`), tests `verify.test.mjs` (5, copied), `ocr.test.mjs`, `safe-ranges.test.mjs`
+- Modify: `config/defaults.json` (`privacy: { ocrLanguages: ["ja-JP"], blurWords: [...], patterns: [...] }`, `verify: { searchSec: 20, stepSec: 1, jobs: 4 }`)
+
+**Interfaces:**
+- Produces: `ocrBinary({ cacheDir })` compiles to `~/Library/Caches/yt/ocr-<hash>`; the Swift source reads its extra languages from argv; `ocrImages(images, { jobs, run })` takes an injected runner so tests use a fake.
+- Produces: one `ocrCache(file)` keyed `<ocrVersion>:<absolute path>:<size>:<mtimeMs>@<t>`; the QA cache (Task 23) reuses it.
+- Produces: `yt cut verify [--write]` writes `<out>/verify/report.json` with `timeline` and `source` times per clip and prints both; `--write` rewrites `in` only for `moved` clips.
+- Produces: `safeRanges(samples, { leakWords, freeze, choppy }) -> { safe: [[from, to]], unsafe: [{ from, to, why }] }` written to `<out>/verify/safe-ranges.json` keyed by media key with path, size and mtime; `readCut` warns when a beat's source span crosses an unsafe range (guard 8). The sweep is explicit (`yt cut verify --sweep`), never automatic, and refuses while recording.
+
+- [ ] Copy, run copied tests. Expected: PASS.
+- [ ] New tests: cache misses when size or mtime changes for the same name; the verify report line carries timeline and source time; safe ranges merge adjacent safe samples and mark a leak-word frame unsafe with its word; a beat crossing an unsafe range warns with its timeline time; the darwin OCR test from RC `qa.test.mjs:296` runs only on darwin. Run. Expected: FAIL.
+- [ ] Implement. `npm test`. Expected: all pass.
+- [ ] Commit `Port verify and the OCR helper, add safe ranges`.
+
+### Task 20: Timeline: FCPXML, slates, music, captions, Resolve hand-off
+
+**Files:**
+- Create: `tools/roughcut/lib/{fcpxml,slate,music,captions,stable,resolve}.mjs` (ports), `tools/roughcut/timeline.mjs` (from RC `roughcut.mjs:242-355`, `probe`, `withSlates`), `tools/roughcut/resolve/yt_import.lua` (from `nes_rebuild_import.lua`), `schema/fcpxml/` (the pinned DTD and a `SOURCE.md` with its URL and sha256), `lib/fcpxml-validate.mjs`, `sample/fixtures/make-clips.mjs`, tests (RC `captions`, `music`, `resolve`, `stable` tests copied, plus new)
+- Modify: `config/defaults.json` (`resolve: { scriptName: "yt_import", hookAudioCheck: false, waitSec: 180 }`, `captions: { width: 1920, height: 1080, fps: 30, style: "<the libass string from RC captions.mjs:14>" }`, `look: { colors, slateFont }`), `sample/cut.json` (three beats on generated clips: one footage beat with `verify` text, one placeholder, one graphic), `tools/doctor/lib/checks.mjs` (ffmpeg has libass, `prores_ks`, `drawtext`; `xmllint` present)
+
+**Interfaces:**
+- Produces: `yt cut timeline` writes `<out>/<cut name>.fcpxml`, slates, silent copies, the music bed, the captions overlay, and `<out>/next-import.lua`; it validates the FCPXML with `xmllint --noout --dtdvalid schema/fcpxml/<dtd>` and fails on any error; it prints and returns the timeline name `<cut name> <YYYY-MM-DD HH:MM>`.
+- Produces: the Lua script reads `<out>/next-import.lua` through a path written into the installed copy at install time (`yt cut install-resolve` substitutes it), opens or creates the Resolve project named `resolve.project` (default the video slug), and writes `<out>/resolve-report.txt`.
+- Produces: `sample/fixtures/make-clips.mjs` makes two 6 s clips with ffmpeg lavfi (`testsrc2` plus `drawtext` of known words, and a tone) into `<out>/fixtures/`, so no real footage is needed until Phase 4.
+- DTD: find Apple's FCPXML 1.9 DTD with a web search before writing code (the global rule for compatibility questions). Pin the file, record the URL and sha256 in `SOURCE.md`. If no copy with a clear source exists, ledger a ruling and validate structurally instead (well-formed XML plus the elements Resolve reads), and tell the owner.
+
+- [ ] Copy, run copied tests. Expected: PASS after path and name edits (`stable.test.mjs` reads the Lua file by its new name).
+- [ ] New tests: no output path contains `nes-rebuild`; the Lua spec round trip (`importFile` output parsed back has the markers and the timeline name); `hookAudioCheck` false leaves the hook rule out of the spec; the FCPXML of the sample validates; a deliberately broken FCPXML fails validation with the line; captions and music tests skip cleanly when ffmpeg lacks the filter. Run. Expected: FAIL.
+- [ ] Implement. `npm test`. Expected: all pass. Run `node sample/fixtures/make-clips.mjs` then `yt cut timeline` in `sample/`. Expected: exit 0, prints the timeline name.
+- [ ] Commit `Port the timeline build and the Resolve hand-off`.
+
+### Task 21: Motion engine
+
+**Files:**
+- Create: `tools/motion/` with `package.json` (name `yt-motion`, the same exact pins: remotion, @remotion/bundler, cli, renderer, google-fonts 4.0.530, react and react-dom 19.3.1; lucide-react only if a kept scene uses it), `package-lock.json` (fresh `npm install --ignore-scripts`), `render.mjs`, `check.mjs` (top level behind `if (import.meta.url === …)`), `lib/cache.mjs`, `lib/reveals.mjs`, `src/{index.ts,Root.tsx,theme.ts,common.tsx,Focus.tsx}`, the kept neutral scenes, `src/PixelText.tsx` with its 5x7 font copied in, `src/kit.tsx` (only `Pill`), tests `cache.test.mjs`, `reveals.test.mjs`, trimmed `scenes.test.mjs`
+- Modify: `.gitignore` (`tools/motion/node_modules/`, `tools/motion/public/_assets/`), `tools/install/lib/render.mjs` (`npm ci --prefix tools/motion`), dispatch (`motion`), `tools/doctor` (Remotion version equals the pin)
+
+**Interfaces:**
+- Produces: `yt motion render <motion.json> [--only] [--still] [--final]` and `yt motion check`; outputs under `<out>/motion/`; `theme.ts` reads colours and fonts from a generated `theme.json` that `render.mjs` writes from `config.look`, so one colour map serves the whole video.
+- Focus drops `chips` and `GapTag`.
+
+- [ ] Copy, install, run copied tests. Expected: PASS.
+- [ ] New tests: Root registers exactly the kept compositions; no source file under `tools/motion/src` imports outside `tools/motion`; Focus has no chip prop; `theme.json` colours reach the scene props; importing `check.mjs` runs nothing. Run. Expected: FAIL.
+- [ ] Implement. `npm test`. Then `yt motion render sample/motion.json --still` on one Card shot. Expected: one PNG.
+- [ ] Commit `Port the motion engine with Focus and the neutral scenes`.
+
+### Task 22: Focus planning and preview
+
+**Files:**
+- Create: `tools/roughcut/lib/{focus,ink}.mjs` (ports), `tools/roughcut/focus.mjs`, `tools/roughcut/preview.mjs`, `lib/qa-voice.mjs` (port; drop the `'33'` special case), tests `focus.test.mjs` (32 copied, chip cases removed and ledgered), `ink.test.mjs` (8), `qa-voice.test.mjs` (7), `preview.test.mjs`
+- Modify: `config/defaults.json` (`focus` step and camera values, `preview` values from inventory section 4)
+
+**Interfaces:**
+- Produces: `yt cut focus [--only] [--plan] [--still] [--final]` and `yt cut preview`; frame size from `timeline` config, never 3840x2160 literals; blur words and patterns from `privacy`; speaker colours from `look`.
+- Produces: the focus and preview reports print timeline times (guard 2).
+
+- [ ] Copy, run copied tests. Expected: PASS after config wiring.
+- [ ] New tests: `plan()` with a 1920x1080 timeline scales the camera; blur words come from config and the default list is not in any source file; preview labels print timeline times. Run. Expected: FAIL.
+- [ ] Implement. `npm test`. Expected: all pass.
+- [ ] Commit `Port focus planning and the preview`.
+
+### Task 23: QA gate
+
+**Files:**
+- Create: `tools/roughcut/qa.mjs` (port, its 450-line `qa()` split into `collect`, `check`, `report` steps), `lib/{qa-plan,qa-pixels,qa-extra,qa-marks,qa-glyphs}.mjs` (ports), `lib/qa-focus.mjs` (`lateHighlights`, `checkFocusProps` lifted from RC `qa-term.mjs`), `lib/qa-guards.mjs` (late scene element, same graphic twice, loudness step), `lib/loudness.mjs` (small ffmpeg `ebur128` reader), tests copied (`qa`, `qa-extra` without term cases, `qa-voice`) plus new
+- Modify: `config/defaults.json` (`qa` thresholds grouped by family, the still-picture ones marked provisional for Phase 5; `loudness: { maxStepLu: null, windowSec: 3 }`)
+
+**Interfaces:**
+- Produces: `yt cut qa [--changed | --beats 3,5] [--gate]` writes `<out>/qa/<cut>-qa.{html,json}`; every flag has a timeline time.
+- Produces: waiver rules: `privacy-*` is never waivable; a waiver needs `why`; an `allow` entry that names no known rule or family is an error; the report lists waivers whose beat's source changed since the last gate.
+- Produces: `lateElement(shot, { lastSec: 0.5 })` from motion props (every revealed item's `at + dur` against the shot length) and from the last 0.5 s of frames for footage; `sameGraphic(beats, shots)` by identity (composition plus props, or `src` plus `in` plus `fx`), error unless `refrain`; `loudnessSteps(perBeatLufs, maxStepLu)`, warn only while `maxStepLu` is null.
+
+- [ ] Copy, run copied tests. Expected: PASS after config wiring.
+- [ ] New tests: privacy waiver refused; waiver without `why` refused; unknown allow name refused; changed-source waiver listed; a Card whose last item appears at 5.8 s of 6 s flags late; two beats with the same composition and props flag; a 9 LU step warns while `maxStepLu` is null and fails at 6. Run. Expected: FAIL.
+- [ ] Implement. `npm test`. Expected: all pass.
+- [ ] Commit `Port the QA gate and add the phase 3 guards`.
+
+### Task 24: `yt build` and the Resolve import
+
+**Files:**
+- Create: `tools/roughcut/build.mjs` (port), `tools/roughcut/lib/resolve-click.mjs` (menu click, Accessibility check, playback check, manual steps text), tests `build.test.mjs` (6 copied) plus new
+- Modify: dispatch (`build`), `docs/how-to/make-a-rough-cut.md` (new, written for this repo from RC's how-to rule lists)
+
+**Interfaces:**
+- Produces: `yt build [--final] [--all] [--resolve] [--no-verify]` runs lint, story, coverage, honesty, verify, focus, captions (when `captions.script` is set), timeline, preview, qa, resolve; per-step logs and `timings.jsonl` under `<out>/build/`; stops at the first failure and prints its last 15 lines.
+- Produces: refuses while `<out>/state/recording.json` says recording (the Phase 4 file; until then its absence means not recording). No OBS import.
+- Produces: the resolve step returns `{ ok, timeline, items, offline, markers }`; on any failure it prints the FCPXML path, the manual steps (File > Import > Timeline, pick the file, then run Workspace > Scripts > yt_import for the markers) and "Resolve does not have the new timeline yet", and exits 1. The final line always names the timeline and says whether it is in Resolve.
+
+- [ ] Copy, run copied tests. Expected: PASS.
+- [ ] New tests: step order; recording state refuses; an injected click runner that fails produces the manual steps text and exit 1; a report with `offline=1` fails; the final line names the timeline. Run. Expected: FAIL.
+- [ ] Implement. `npm test`. Expected: all pass.
+- [ ] Runnable result: ask the owner before clicking in Resolve (it opens a project on their machine). With a yes: `yt build --resolve` in `sample/`. Expected: a new timeline named in the reply, report `offline=0`, markers N of N. Without one: run without `--resolve` and report that Resolve was not touched.
+- [ ] Commit `Add yt build`.
+
+### Task 25: The `/yt:build` skill, agents and knowledge skills
+
+**Files:**
+- Create: `skills/build/SKILL.md`, `agents/editor.md`, `agents/video-qa.md`, `agents/critic.md`, `templates/project/editor-notes.md`, `skills/story-principles/SKILL.md`, `skills/video-qa/SKILL.md`, `docs/how-to/edit-a-video.md`
+- Modify: `tools/init/lib/scaffold.mjs` (writes `editor-notes.md`), `tools/install/` (installs the upstream Remotion usage skills at a pinned commit into the plugin's skills folder, untracked), `tools/yt/test/skills.test.mjs` (agents checked too)
+
+**Interfaces:**
+- `/yt:build`: owner-typed only. The agent writes or changes the cut list, a critic reads it cold, `yt build` runs, the reply gives timeline times, the gate result, the exact timeline name and frames looked at.
+- Agents: no hooks or permission fields (plugin agents ignore them, spec); editor is long-lived and resumed by message with the cut list as its contract; video-qa works a glitch report end to end and adds a failing test for each new glitch kind; critic gets the cut list and the brief, never the editor's reasoning.
+- `story-principles`: the principles and evidence from `handoff/knowledge/story.md` sections 1 to 4 written topic-neutral (no game names, no cartridge content), with the corrected hook rule; guardrails stay in `AGENTS.md`.
+- `video-qa`: ported from the user-level skill (the owner's user-level `video-qa` skill folder), paths changed to `yt cut qa`.
+- Remotion skills: the source repo and commit are looked up with a web search at task time and pinned in `config/defaults.json` (`motion.skillsCommit`); ask the owner before the first download.
+
+- [ ] Write the skills, agents and template. Tests: every agent file has name and description and no `hooks` or `permissionMode`; the template lands in a new video; `story-principles` and `video-qa` pass the banned-word and em-dash checks; no skill text names a game from episode 1 (list in the test, built from parts). `npm test`. Expected: all pass.
+- [ ] Commit `Add the build skill, the editor, video-qa and critic agents`.
+- [ ] Phase review: one fresh reviewer on the Phase 3 range with this section's Review Focus; Critical and Important fixed in one pass with a failing test first; minors to the ledger.
+
+## Phases 4 to 7 (outline; each gets task-level detail here before it starts)
 
 ### Phase 4: Recording stack
 - Port `obs` (Keychain service and account from `video.json`), `rec` (start, stop, status, check, preflight, watchdog; writes `state/recording.json` for the hooks), `marker` with the jsonl log and `yt marker undo`, `cast` and cast-to-video, the clean app-window capture with sound, the zellij layout and clean-env from config.
