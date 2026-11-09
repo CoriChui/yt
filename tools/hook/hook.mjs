@@ -1,17 +1,17 @@
 #!/usr/bin/env node
 // yt hook score [--fixture pitch.json] [--candidates file]   check, rank and report hook/candidates.json
 // yt hook pick <id> --words "<owner's words>" | --clear       record the owner's pick
-// yt hook check                                              after recording: drop candidates whose facts map to no moment
+// yt hook check [--fixture pitch.json]                       after recording: drop candidates whose planned facts never became moments
 // The agent writes the candidates; this checks and records. See skills/hook/SKILL.md.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
 import { validate } from '../core/lib/validate.mjs'
 import { findPitch } from '../init/lib/pitch.mjs'
-import { factProblems, scoreCandidates } from './lib/score.mjs'
+import { factProblems, pitchRefs, scoreCandidates } from './lib/score.mjs'
 import { renderBrief, renderCandidates, renderCheck } from './lib/report.mjs'
 
-const USAGE = 'usage: yt hook score [--fixture pitch.json] | yt hook pick <id> --words "<owner\'s words>" | yt hook pick --clear | yt hook check'
+const USAGE = 'usage: yt hook score [--fixture pitch.json] | yt hook pick <id> --words "<owner\'s words>" | yt hook pick --clear | yt hook check [--fixture pitch.json]'
 
 function fail(msg, code = 1) {
   console.error(`yt hook: ${msg}`)
@@ -70,18 +70,23 @@ function loadMoments(root, required) {
   return new Set(doc.value.map(m => m.id))
 }
 
+function loadPitch(config, fixture) {
+  try {
+    return findPitch(config.pitch.id, { dbPath: join(config.scout.root, config.scout.db), fixturePath: fixture ? resolve(fixture) : config.scout.fixture })
+  } catch (e) {
+    fail(`could not read pitch ${config.pitch?.id}, so its evidence can't be checked: ${e.message}`)
+  }
+}
+
+const loadOutliers = root => readJson(join(root, 'hook', 'outliers', 'outliers.json'), 'the outlier results').value ?? []
+
 function score(args) {
   const fixture = option(args, '--fixture')
   const candidatesFile = option(args, '--candidates')
   const { root, config } = project()
   const doc = loadCandidates(root, candidatesFile)
-  let pitch
-  try {
-    pitch = findPitch(config.pitch.id, { dbPath: join(config.scout.root, config.scout.db), fixturePath: fixture ? resolve(fixture) : config.scout.fixture })
-  } catch (e) {
-    fail(`could not read pitch ${config.pitch?.id}, so its evidence can't be checked: ${e.message}`)
-  }
-  const outliers = readJson(join(root, 'hook', 'outliers', 'outliers.json'), 'the outlier results').value ?? []
+  const pitch = loadPitch(config, fixture)
+  const outliers = loadOutliers(root)
   const tags = readJson(join(root, 'hook', 'outlier-tags.json'), 'the outlier tags').value ?? []
   const { rows, skipped, problems } = scoreCandidates(doc, { table: config.hook, outliers, tags, pitch, momentIds: loadMoments(root, false) })
   if (problems.length) fail(`fix these in the candidates, never by inventing a ref (nothing written):\n${problems.map(p => `  ${p}`).join('\n')}`)
@@ -120,7 +125,8 @@ function pick(args) {
   console.log('undo: yt hook pick --clear')
 }
 
-function check() {
+function check(args) {
+  const fixture = option(args, '--fixture')
   const { root, config } = project()
   const momentIds = loadMoments(root, true)
   const doc = loadCandidates(root)
@@ -130,12 +136,13 @@ function check() {
     const c = doc.candidates.find(x => x.id === picked.id)
     if (!c || c.skipped || c.sentence !== picked.sentence) fail(`the pick no longer matches hook/candidates.json: ${picked.id} "${picked.sentence}" ${!c || c.skipped ? 'is gone' : 'was rewritten after the owner picked it'}. Ask the owner and re-pick with yt hook pick (nothing written)`)
   }
-  const none = new Set()
+  const refs = pitchRefs(loadPitch(config, fixture))
+  for (const o of loadOutliers(root)) if (o?.id) refs.outlierIds.add(o.id)
   const kept = []
   const dropped = []
   for (const c of doc.candidates) {
     if (c.skipped) continue
-    const unmapped = c.facts.filter(f => factProblems({ id: c.id, facts: [f] }, { evidenceRefs: none, outlierIds: none, momentIds, mode: 'check' }).length)
+    const unmapped = c.facts.filter(f => factProblems({ id: c.id, facts: [f] }, { ...refs, momentIds, mode: 'check' }).length)
     if (unmapped.length) dropped.push({ id: c.id, unmapped: unmapped.map(({ text, ref }) => ({ text, ref })) })
     else kept.push(c.id)
   }
@@ -145,12 +152,12 @@ function check() {
   console.log(`yt hook: ${kept.length} kept (${kept.join(', ') || 'none'}), ${dropped.length} dropped (${dropped.map(d => d.id).join(', ') || 'none'}); see hook/check.md`)
   if (pick && !result.pickKept) {
     const facts = dropped.find(d => d.id === pick).unmapped.map(u => `  - ${u.text} (${u.ref})`).join('\n')
-    fail(`the owner's pick, ${pick}, was dropped. These facts map to no moment:\n${facts}`)
+    fail(`the owner's pick, ${pick}, was dropped. These facts did not hold:\n${facts}`)
   }
 }
 
 const [sub, ...rest] = process.argv.slice(2)
 if (sub === 'score') score(rest)
 else if (sub === 'pick') pick(rest)
-else if (sub === 'check') check()
+else if (sub === 'check') check(rest)
 else fail(USAGE, 2)

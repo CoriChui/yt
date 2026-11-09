@@ -395,7 +395,7 @@ Phase 1 is done when the owner can run `./install`, open any new folder, type `/
 
 Goal: `/yt:hook` on the sample project gives scored hook candidates across five angle families and a bakeoff report, and after recording it drops candidates whose facts did not happen.
 
-How the work splits: the agent writes the sentences, titles and first-20-seconds drafts into `hook/candidates.json`, because a script cannot write them. The CLI does what a script can decide: validate the file, check every fact points at something real, score from the lift table and the three-signal check, flag method questions and AI-as-headline openers, rank, write the report and the bakeoff brief, record the owner's pick, and in check mode drop candidates whose facts do not map to moment ids.
+How the work splits: the agent writes the sentences, titles and first-20-seconds drafts into `hook/candidates.json`, because a script cannot write them. The CLI does what a script can decide: validate the file, check every fact points at something real, score from the lift table and the three-signal check, flag method questions and AI-as-headline openers, rank, write the report and the bakeoff brief, record the owner's pick, and in check mode drop candidates whose planned facts did not become moment ids (owner's call 2026-11-09: evidence and outlier facts are existing records and only have to still resolve).
 
 Phase 2 Review Focus (each has a test in the owning task):
 1. A fact whose ref points at nothing (a typo in an outlier id, a pitch evidence ref the pitch does not have): `yt hook score` names the candidate, the fact and the ref, and exits 1. Never scores it. Task 13.
@@ -550,7 +550,7 @@ The skill, in order. Score mode (no `moments/moments.json`, or the owner says "b
 6. Run the bakeoff skill on `hook/bakeoff-brief.md` as its own round. Save its report to `hook/bakeoff.md`.
 7. The bakeoff picks on the sentences; the table only ordered them. Show the owner the bakeoff's top pick with its one reason, the runner-up, and the table caveat (provisional). Wait. Record the owner's choice with `yt hook pick <id> --words "<their words>"`.
 
-Check mode (`moments/moments.json` exists): re-point each fact of the kept candidates at the moment that shows it, only where a moment really shows it; run `yt hook check`; tell the owner plainly if the pick was dropped and why, and offer the best kept candidate.
+Check mode (`moments/moments.json` exists): re-point each planned fact at the moment that shows it, only where a moment really shows it; run `yt hook check`; tell the owner plainly if the pick was dropped and why, and offer the best kept candidate.
 
 - [ ] **Step 1: Write the skill and the how-to.** Run `npm test`. Expected: the skills test passes (name, description, `disable-model-invocation`, every `yt scout <recipe>` it names exists).
 - [ ] **Step 2: Runnable result.** In a temp copy of `sample/`, follow the skill in score mode with the fixture outliers. Expected: `candidates.md`, `bakeoff-brief.md` and `bakeoff.md` exist, `yt hook score` exits 0. Then add `tools/hook/test/fixtures/moments.json` as `moments/moments.json` and run check mode. Expected: `check.md` exists, exit code matches whether the pick survived.

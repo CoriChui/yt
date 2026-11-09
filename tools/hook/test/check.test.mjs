@@ -19,21 +19,22 @@ function recorded() {
   saveCandidates(dir, doc)
   return dir
 }
-const check = dir => hook(dir, 'check')
+const check = dir => hook(dir, 'check', '--fixture', 'fixtures/pitch.json')
 const result = dir => JSON.parse(readFileSync(join(dir, 'hook', 'check.json'), 'utf8'))
 
 test('facts mapped to real moment ids are kept', () => {
   const dir = recorded()
   const r = check(dir)
   assert.equal(r.status, 0, r.stderr)
-  assert.deepEqual(result(dir).kept.sort(), ['c2', 'c6'])
+  assert.deepEqual(result(dir).kept.sort(), ['c2', 'c3', 'c4', 'c6'])
 })
 
-test('a candidate with a planned or evidence ref is dropped and the ref is listed', () => {
+test('a planned fact that never became a moment drops the candidate; evidence and outlier facts stay', () => {
   const dir = recorded()
   check(dir)
   const c1 = result(dir).dropped.find(d => d.id === 'c1')
-  assert.deepEqual(c1.unmapped.map(u => u.ref).sort(), ['evidence:sample', 'planned:the timer rings at 00:00'])
+  assert.deepEqual(c1.unmapped.map(u => u.ref), ['planned:the timer rings at 00:00'])
+  assert.ok(result(dir).kept.includes('c3'), 'c3 rests on pitch evidence and an outlier row, both real')
   assert.ok(!result(dir).dropped.some(d => d.id === 'c5'), 'skipped families are neither kept nor dropped')
 })
 
@@ -52,7 +53,8 @@ test('a dropped pick exits 1 and says which facts did not map', () => {
   const r = check(dir)
   assert.equal(r.status, 1)
   assert.match(r.stderr, /c1/)
-  assert.match(r.stderr, /the spec is one page/)
+  assert.match(r.stderr, /the finished timer counts down and rings/)
+  assert.ok(!/the spec is one page/.test(r.stderr), 'the evidence fact still holds')
   assert.equal(result(dir).pick, 'c1')
   assert.equal(result(dir).pickKept, false)
 })
@@ -131,4 +133,23 @@ test('a pick whose sentence was rewritten after the owner picked stops check', (
   const r = check(dir)
   assert.equal(r.status, 1)
   assert.match(r.stderr, /no longer matches/)
+})
+
+test('an evidence or outlier ref that points at nothing drops the candidate after recording too', () => {
+  const dir = recorded()
+  const doc = candidates(dir)
+  doc.candidates.find(c => c.id === 'c3').facts[1].ref = 'o:gone'
+  doc.candidates.find(c => c.id === 'c4').facts[0].ref = 'evidence:nope'
+  saveCandidates(dir, doc)
+  check(dir)
+  assert.deepEqual(result(dir).dropped.find(d => d.id === 'c3').unmapped.map(u => u.ref), ['o:gone'])
+  assert.deepEqual(result(dir).dropped.find(d => d.id === 'c4').unmapped.map(u => u.ref), ['evidence:nope'])
+})
+
+test('check without a readable pitch exits 1 and writes nothing', () => {
+  const dir = recorded()
+  const r = hook(dir, 'check', '--fixture', 'fixtures/none.json')
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /pitch/)
+  assert.equal(existsSync(join(dir, 'hook', 'check.json')), false)
 })

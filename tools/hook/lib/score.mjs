@@ -76,7 +76,9 @@ export function pitchRefs(pitch) {
   return { evidenceRefs, outlierIds }
 }
 
-// Each problem names the candidate, the fact and the ref.
+// Each problem names the candidate, the fact and the ref. After recording (check
+// mode) a planned fact must have become a moment; evidence and outlier facts are
+// records that already exist, so they only have to still point at something real.
 export function factProblems(candidate, { evidenceRefs, outlierIds, momentIds, mode }) {
   const out = []
   for (const f of candidate.facts ?? []) {
@@ -85,10 +87,9 @@ export function factProblems(candidate, { evidenceRefs, outlierIds, momentIds, m
     const kind = i < 0 ? '' : ref.slice(0, i)
     const rest = i < 0 ? '' : ref.slice(i + 1)
     let why = null
-    if (mode === 'check' && kind !== 'moment') why = 'is not a moment id; after recording every fact must map to a moment'
-    else if (kind === 'evidence') { if (!evidenceRefs.has(rest)) why = "is not in the pitch's evidence" }
+    if (kind === 'evidence') { if (!evidenceRefs.has(rest)) why = "is not in the pitch's evidence" }
     else if (kind === 'o') { if (!outlierIds.has(rest)) why = "is not in hook/outliers/outliers.json or the pitch's outliers" }
-    else if (kind === 'planned') { /* allowed before recording */ }
+    else if (kind === 'planned') { if (mode === 'check') why = 'is planned, not filmed; after recording it must point at the moment that shows it' }
     else if (kind === 'moment') {
       if (!momentIds) why = 'is a moment id, but there is no moments/moments.json yet'
       else if (!momentIds.has(rest)) why = 'is not in moments/moments.json'

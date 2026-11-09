@@ -111,6 +111,16 @@ test('planned refs pass in score mode and fail in check mode', () => {
   assert.equal(factProblems(m, { ...base, momentIds: new Set(['m2']), mode: 'check' }).length, 1)
 })
 
+test('evidence and outlier refs are checked the same way in check mode', () => {
+  const refs = { evidenceRefs: new Set(['sample']), outlierIds: new Set(['row1']), momentIds: new Set(['m1']), mode: 'check' }
+  const facts = ref => factProblems({ id: 'c1', facts: [{ text: 't', ref }] }, refs).length
+  assert.equal(facts('evidence:sample'), 0)
+  assert.equal(facts('o:row1'), 0)
+  assert.equal(facts('evidence:other'), 1)
+  assert.equal(facts('o:row2'), 1)
+  assert.match(factProblems({ id: 'c1', facts: [{ text: 'it rings', ref: 'planned:the ring' }] }, refs)[0], /planned.*moment/)
+})
+
 test('a family with no candidate and no skipped reason is a problem', () => {
   const doc = allFamilies()
   doc.candidates = doc.candidates.filter(c => c.family !== 'warning')

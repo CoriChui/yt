@@ -67,7 +67,7 @@ export function renderBrief(rows, meta) {
 export function renderCheck(result, doc, meta) {
   const byId = new Map(doc.candidates.map(c => [c.id, c]))
   const out = [`# Hook check after recording: ${meta.title} (${meta.date})`, '']
-  if (result.pick) out.push(result.pickKept ? `The owner's pick, ${result.pick}, still holds: every fact maps to a moment.` : `The owner's pick, ${result.pick}, was dropped: some of its facts did not happen on the record.`, '')
+  if (result.pick) out.push(result.pickKept ? `The owner's pick, ${result.pick}, still holds: every planned fact was filmed and every ref is real.` : `The owner's pick, ${result.pick}, was dropped: some of its facts did not hold up after recording.`, '')
   out.push('## Kept', '')
   if (!result.kept.length) out.push('None.')
   for (const id of result.kept) {
@@ -78,7 +78,7 @@ export function renderCheck(result, doc, meta) {
   if (!result.dropped.length) out.push('None.')
   for (const d of result.dropped) {
     const c = byId.get(d.id)
-    out.push(`- ${d.id} (${c.family}): ${c.sentence}`, '  Facts with no moment:', ...d.unmapped.map(u => `  - ${u.text} (${u.ref})`))
+    out.push(`- ${d.id} (${c.family}): ${c.sentence}`, '  Facts that did not hold:', ...d.unmapped.map(u => `  - ${u.text} (${u.ref})`))
   }
   return out.join('\n') + '\n'
 }
