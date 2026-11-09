@@ -106,3 +106,10 @@ test('init with git lists the instructions file in .git/info/exclude', () => {
   const status = spawnSync('git', ['status', '--porcelain'], { cwd: dir, encoding: 'utf8', env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null' } }).stdout
   assert.ok(!status.includes(name), status)
 })
+
+test('the project template and the sample ignore outlier caches, thumbnails and the contact sheet', () => {
+  for (const file of [join(here, '..', '..', '..', 'templates', 'project', 'gitignore'), join(here, '..', '..', '..', 'sample', '.gitignore')]) {
+    const lines = readFileSync(file, 'utf8').split('\n')
+    for (const p of ['hook/outliers/cache/', 'hook/outliers/thumbs/', 'hook/outliers/sheet.png']) assert.ok(lines.includes(p), `${file}: ${p}`)
+  }
+})

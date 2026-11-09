@@ -32,12 +32,12 @@ The tools never write a sentence. You write the candidates; `yt hook score` chec
    yt hook pick <id> --words "<the owner's words>"
    ```
 
-   It prints the undo command; pass that on.
+   It prints the undo command; pass that on. Every pick and clear also stays in `hook/picks.jsonl`.
 
 ## Check mode (after recording)
 
 1. `moments/moments.json` must exist. If it does not, say the next step is `/yt:moments` and stop.
-2. For each candidate that is not skipped, re-point a fact at `moment:<id>` only where that moment really shows it. Leave a fact as it is when no moment shows it. Never stretch a moment to fit.
+2. For each candidate that is not skipped, re-point a fact at `moment:<id>` only where that moment really shows it. Leave a fact as it is when no moment shows it. Never stretch a moment to fit. Change only refs, never a sentence: the owner picked the words, and `yt hook check` stops if the picked sentence changed.
 3. Run `yt hook check`. It writes `hook/check.md` and `hook/check.json`.
 4. Tell the owner plainly whether the pick held. If it was dropped, list the facts that did not happen and offer the best kept candidate. The owner decides, and a new choice is recorded with `yt hook pick`.
 

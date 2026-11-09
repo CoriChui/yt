@@ -107,3 +107,16 @@ test('no subcommand prints usage and exits 2', () => {
   assert.equal(r.status, 2)
   assert.match(r.stderr, /usage: yt hook/)
 })
+
+test('every pick and clear is kept in picks.jsonl, and a replaced pick is named', () => {
+  const dir = sampleCopy()
+  hook(dir, 'pick', 'c2', '--words', 'first call')
+  const r = hook(dir, 'pick', 'c1', '--words', 'changed my mind')
+  assert.match(r.stdout, /replaces c2/)
+  assert.match(r.stdout, /first call/)
+  hook(dir, 'pick', '--clear')
+  const log = readFileSync(join(dir, 'hook', 'picks.jsonl'), 'utf8').trim().split('\n').map(l => JSON.parse(l))
+  assert.deepEqual(log.map(e => e.id ?? 'clear'), ['c2', 'c1', 'clear'])
+  assert.equal(log[0].words, 'first call')
+  assert.equal(log[1].words, 'changed my mind')
+})

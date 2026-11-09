@@ -94,3 +94,41 @@ test('score accepts moment refs once moments exist', () => {
   const r = hook(dir, 'score', '--fixture', 'fixtures/pitch.json')
   assert.equal(r.status, 0, r.stderr)
 })
+
+test('duplicate candidate ids are refused by score, pick and check', () => {
+  const dir = recorded()
+  const doc = candidates(dir)
+  doc.candidates.push({ ...doc.candidates.find(c => c.id === 'c2'), family: 'mystery' })
+  saveCandidates(dir, doc)
+  for (const args of [['score', '--fixture', 'fixtures/pitch.json'], ['pick', 'c2', '--words', 'x'], ['check']]) {
+    const r = hook(dir, ...args)
+    assert.equal(r.status, 1, args[0])
+    assert.match(r.stderr, /c2/, args[0])
+    assert.match(r.stderr, /more than once/, args[0])
+  }
+  assert.equal(existsSync(join(dir, 'hook', 'check.json')), false)
+})
+
+test('a pick whose candidate was removed stops check before it writes', () => {
+  const dir = recorded()
+  hook(dir, 'pick', 'c2', '--words', 'the result one')
+  const doc = candidates(dir)
+  doc.candidates = doc.candidates.filter(c => c.id !== 'c2')
+  saveCandidates(dir, doc)
+  const r = check(dir)
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /no longer matches/)
+  assert.equal(existsSync(join(dir, 'hook', 'check.json')), false)
+  assert.equal(existsSync(join(dir, 'hook', 'check.md')), false)
+})
+
+test('a pick whose sentence was rewritten after the owner picked stops check', () => {
+  const dir = recorded()
+  hook(dir, 'pick', 'c2', '--words', 'the result one')
+  const doc = candidates(dir)
+  doc.candidates.find(c => c.id === 'c2').sentence = 'A different sentence the owner never saw.'
+  saveCandidates(dir, doc)
+  const r = check(dir)
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /no longer matches/)
+})

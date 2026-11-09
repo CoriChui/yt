@@ -83,3 +83,14 @@ test('yt outliers with no subcommand prints usage and exits 2', () => {
   assert.equal(r.status, 2)
   assert.match(r.stderr, /usage: yt outliers search/)
 })
+
+test('fixture and out in video.json never reach a search config', () => {
+  const video = mkdtempSync(join(tmpdir(), 'yt-video-'))
+  const rows = join(video, 'rows.json')
+  writeFileSync(rows, JSON.stringify(fixtureRows(3)))
+  writeFileSync(join(video, 'video.json'), JSON.stringify({ slug: 'v', title: 't', pitch: { id: 'p' }, outliers: { fixture: rows, out: 'elsewhere' } }))
+  const r = run({ queries: ['ai agent cli'], thumbs: false }, { YT_DLP: fake, YT_PROJECT: video })
+  assert.equal(r.status, 0, r.stderr)
+  assert.equal(r.rows[0].id, 'vid1', 'searched with yt-dlp, not the fixture from video.json')
+  assert.ok(!existsSync(join(r.dir, 'elsewhere')))
+})

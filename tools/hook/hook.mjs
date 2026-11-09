@@ -3,7 +3,7 @@
 // yt hook pick <id> --words "<owner's words>" | --clear       record the owner's pick
 // yt hook check                                              after recording: drop candidates whose facts map to no moment
 // The agent writes the candidates; this checks and records. See skills/hook/SKILL.md.
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
 import { validate } from '../core/lib/validate.mjs'
@@ -50,6 +50,11 @@ function loadCandidates(root, file) {
   if (doc.missing) fail(`${path} does not exist; the agent writes it first (see /yt:hook)`)
   const errors = validate('hook-candidates', doc.value)
   if (errors.length) fail(`${path} does not match the candidates schema:\n${errors.map(e => `  ${e}`).join('\n')}`)
+  const seen = new Set()
+  for (const c of doc.value.candidates) {
+    if (seen.has(c.id)) fail(`${path}: candidate id ${c.id} is used more than once; every candidate needs its own id`)
+    seen.add(c.id)
+  }
   return doc.value
 }
 
@@ -90,9 +95,13 @@ function score(args) {
 function pick(args) {
   const { root } = project()
   const file = join(root, 'hook', 'pick.json')
+  // Every verdict stays on record: pick.json is the current pick, picks.jsonl the history.
+  const history = entry => appendFileSync(join(root, 'hook', 'picks.jsonl'), JSON.stringify(entry) + '\n')
+  const earlier = readJson(file, 'the pick').value ?? null
   if (args.includes('--clear')) {
     rmSync(file, { force: true })
-    console.log('yt hook: pick cleared')
+    history({ cleared: earlier?.id ?? null, at: new Date().toISOString() })
+    console.log(earlier ? `yt hook: pick ${earlier.id} cleared (the owner had said: "${earlier.words}"); it stays in hook/picks.jsonl` : 'yt hook: there was no pick')
     return
   }
   const words = option(args, '--words')
@@ -102,8 +111,12 @@ function pick(args) {
   const c = doc.candidates.find(x => x.id === id)
   if (!c) fail(`no candidate ${id} in hook/candidates.json`)
   if (c.skipped) fail(`${id} is a skipped family (${c.family}), not a candidate`)
-  writeFileSync(file, JSON.stringify({ id, family: c.family, sentence: c.sentence, words, at: new Date().toISOString() }, null, 2) + '\n')
+  const entry = { id, family: c.family, sentence: c.sentence, words, at: new Date().toISOString() }
+  mkdirSync(join(root, 'hook'), { recursive: true })
+  writeFileSync(file, JSON.stringify(entry, null, 2) + '\n')
+  history(entry)
   console.log(`yt hook: picked ${id} (${c.family}): "${c.sentence}"`)
+  if (earlier) console.log(`yt hook: this replaces ${earlier.id} (the owner had said: "${earlier.words}"); both stay in hook/picks.jsonl`)
   console.log('undo: yt hook pick --clear')
 }
 
@@ -111,7 +124,12 @@ function check() {
   const { root, config } = project()
   const momentIds = loadMoments(root, true)
   const doc = loadCandidates(root)
-  const pick = readJson(join(root, 'hook', 'pick.json'), 'the pick').value?.id ?? null
+  const picked = readJson(join(root, 'hook', 'pick.json'), 'the pick').value ?? null
+  const pick = picked?.id ?? null
+  if (picked) {
+    const c = doc.candidates.find(x => x.id === picked.id)
+    if (!c || c.skipped || c.sentence !== picked.sentence) fail(`the pick no longer matches hook/candidates.json: ${picked.id} "${picked.sentence}" ${!c || c.skipped ? 'is gone' : 'was rewritten after the owner picked it'}. Ask the owner and re-pick with yt hook pick (nothing written)`)
+  }
   const none = new Set()
   const kept = []
   const dropped = []

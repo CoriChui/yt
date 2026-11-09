@@ -86,10 +86,13 @@ function sheet(items, thumbsDir, out) {
 }
 
 // Defaults from config/defaults.json, then video.json, then the search config file.
+// fixture and out come only from the search config: a video.json fixture must never
+// reach a scout run started from inside a video folder.
 function settings(fileCfg) {
   let root = null
   try { root = resolveProjectRoot({ cwd: process.cwd(), env: process.env }) } catch { root = null }
-  return { ...loadConfig(root).config.outliers, ...fileCfg }
+  const { fixture: _f, out: _o, ...base } = loadConfig(root).config.outliers ?? {}
+  return { ...base, ...fileCfg }
 }
 
 function readJson(file, what) {

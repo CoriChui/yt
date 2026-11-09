@@ -10,7 +10,7 @@ Run `/yt:hook` in the video folder. The skill is in `skills/hook/SKILL.md`; the 
 2. It writes `hook/candidates.json`: at least one candidate per family (mystery, result-show, how-to, warning, personal-stake) or a reason for skipping one. Each candidate has the sentence, the facts it rests on with a ref for each, 2 or 3 titles and a first-20-seconds draft.
 3. `yt hook score` checks it and writes `hook/candidates.md` and `hook/bakeoff-brief.md`. It stops and writes nothing when a fact points at nothing, a family is missing, or a sentence or title breaks the outward text rules.
 4. The bakeoff judges the sentences in a round of their own and writes `hook/bakeoff.md`.
-5. You pick. `yt hook pick <id> --words "<your words>"` records it in `hook/pick.json`; `yt hook pick --clear` undoes it.
+5. You pick. `yt hook pick <id> --words "<your words>"` records it in `hook/pick.json`; `yt hook pick --clear` undoes it. Every pick and clear, with your words, also stays in `hook/picks.jsonl`, so a changed mind never loses the earlier call.
 
 How the list is ordered: each family has a lift from outlier data and a check of three signals (clicks, talk, attention), in `config/defaults.json` under `hook`. A family that wins all three is "lead", one that wins only clicks is "title only", a mix is "maybe". A method question is "context" and goes last. A sentence that opens with AI as the headline drops one level. The numbers come from one rater on about 300 videos and are provisional: they only order the list, and the bakeoff judges the sentences. A video can override them in `video.json` under `hook`.
 
