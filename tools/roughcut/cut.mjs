@@ -3,6 +3,7 @@
 // yt cut story [cut.json] [--json] the story shape checks, thresholds from config
 // yt cut coverage [cut.json]       every decision in scratchpad.md maps to a beat or an explicit cut
 // yt cut honesty [cut.json]        every beat says what it shows; spoken numbers and names are on screen
+// yt cut verify [cut.json] [--only 2,5] [--write] [--sweep]   text on screen, OCR for voiced clips, safe ranges
 // The cut list defaults to cut.json in the video folder. yt build runs these in order.
 import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -14,8 +15,10 @@ import { honesty } from './lib/honesty.mjs'
 import { linePicture } from './lib/picture.mjs'
 import { analyzeStory, formatReport } from './lib/story.mjs'
 import { timelineStarts } from './lib/timeline.mjs'
+import { unsafeOverlaps } from './lib/safe-ranges.mjs'
+import { runVerify, verifyDir } from './verify.mjs'
 
-const USAGE = 'usage: yt cut lint|story|coverage|honesty [cut.json] [--json]'
+const USAGE = 'usage: yt cut lint|story|coverage|honesty|verify [cut.json] [--json] [--only 2,5] [--write] [--sweep]'
 
 function fail(msg, code = 1) {
   console.error(`yt cut: ${msg}`)
@@ -28,7 +31,7 @@ function context(args) {
   if (!root) fail(`run yt cut in a video folder (no video.json in ${process.cwd()} or above)`)
   const { config, errors } = loadConfig(root)
   for (const e of errors) console.error(`yt cut: config problem, defaults used: ${e}`)
-  const file = resolve(args.find(a => !a.startsWith('--')) ?? resolve(root, 'cut.json'))
+  const file = resolve(args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--only') ?? resolve(root, 'cut.json'))
   let raw
   try {
     raw = JSON.parse(readFileSync(file, 'utf8'))
@@ -40,7 +43,15 @@ function context(args) {
 
 function runLint(args) {
   const { config, file, raw } = context(args)
-  report('lint', lint(raw, { config }).problems, file)
+  const { problems } = lint(raw, { config })
+  if (!problems.length) {
+    // warnings only: beats that cross an unsafe span of their recording (guard 8)
+    const ranges = join(config.paths.output, 'verify', 'safe-ranges.json')
+    if (existsSync(ranges)) {
+      for (const w of unsafeOverlaps(readCut(raw, { config }), JSON.parse(readFileSync(ranges, 'utf8')))) console.log(`warning: ${w}`)
+    }
+  }
+  report('lint', problems, file)
 }
 
 function runStory(args) {
@@ -84,10 +95,31 @@ function motionShots(root) {
   try { return JSON.parse(readFileSync(file, 'utf8')).shots ?? [] } catch (e) { fail(`could not read ${file}: ${e.message}`) }
 }
 
+// The OCR text of each voiced clip from the last yt cut verify, or null before the first one.
+function verifiedText(config, file) {
+  const r = join(verifyDir(config, file), 'report.json')
+  if (!existsSync(r)) return null
+  return Object.fromEntries(JSON.parse(readFileSync(r, 'utf8')).filter(x => x.ocrText !== undefined).map(x => [x.beat, x.ocrText]))
+}
+
+async function runVerifyCmd(args) {
+  const ctx = context(args)
+  const oi = args.indexOf('--only')
+  const only = oi >= 0 ? String(args[oi + 1] ?? '').split(',').map(Number).filter(Boolean) : null
+  let ok
+  try {
+    ok = await runVerify(ctx, { only, write: args.includes('--write'), sweep: args.includes('--sweep') })
+  } catch (e) {
+    fail(e.message)
+  }
+  if (!ok) process.exit(1)
+}
+
 function runHonesty(args) {
   const { root, config, file, raw } = context(args)
   const shots = motionShots(root)
-  report('honesty', [...honesty(raw, { config, shots }), ...linePicture(raw, { config, shots })], file)
+  const ocrByBeat = verifiedText(config, file)
+  report('honesty', [...honesty(raw, { config, shots }), ...linePicture(raw, { config, shots, ocrByBeat })], file)
 }
 
 const [sub, ...rest] = process.argv.slice(2)
@@ -95,4 +127,5 @@ if (sub === 'lint') runLint(rest)
 else if (sub === 'story') runStory(rest)
 else if (sub === 'coverage') runCoverage(rest)
 else if (sub === 'honesty') runHonesty(rest)
+else if (sub === 'verify') await runVerifyCmd(rest)
 else fail(USAGE, 2)

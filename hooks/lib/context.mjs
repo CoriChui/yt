@@ -11,7 +11,7 @@ export function videoRoot({ cwd, env }) {
 
 // OBS records the whole machine, so any video's recording state counts. Without
 // a known output folder, every folder under the output base is checked.
-function isRecording(config, root) {
+export function isRecording(config, root) {
   const output = config.paths?.output
   if (output) return existsSync(join(isAbsolute(output) ? output : resolve(root, output), 'state', 'recording.json'))
   const base = config.paths?.outputBase

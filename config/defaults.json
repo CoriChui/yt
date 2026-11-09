@@ -22,6 +22,8 @@
     },
     "connectives": ["because", "but", "so", "then", "which"]
   },
+  "privacy": { "ocrLanguages": ["ja-JP"], "leakWordsFile": null },
+  "verify": { "searchSec": 20, "stepSec": 1, "sweepStepSec": 1, "jobs": 4 },
   "honesty": { "laterWords": ["later", "re-ran", "re-run", "demo"] },
   "picture": { "ignoreWords": ["I", "OK"] },
   "timeline": { "fps": 60, "width": 3840, "height": 2160 },
