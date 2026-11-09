@@ -13,7 +13,7 @@
 // yt rec watch             the watchdog (yt rec start runs it in the background)
 // How-to: docs/how-to/record-a-session.md.
 import { spawn } from 'node:child_process'
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
@@ -30,6 +30,7 @@ import { runPreflight } from './lib/preflight.mjs'
 import { makeProbe } from './lib/probe.mjs'
 import { preflightOptions } from './lib/session.mjs'
 import { appendLog, clearRecording, pidAlive, statePaths } from './lib/state.mjs'
+import { readOurPid } from './lib/pids.mjs'
 import { fileSettled, measureClip, runShotTest } from './lib/shot-test.mjs'
 import { checkCapture, createWatchdog, runWatch } from './lib/watchdog.mjs'
 import { settingsHash, wallCheck, wallSettingsFiles } from '../wall/lib/wall.mjs'
@@ -73,16 +74,8 @@ try {
 } catch (e) {
   fail(e.message)
 }
-const paths = statePaths(config)
+const paths = statePaths(config, root)
 mkdirSync(paths.dir, { recursive: true })
-const readPid = (file) => {
-  try {
-    const pid = Number(readFileSync(file, 'utf8'))
-    return pidAlive(pid) ? pid : null
-  } catch {
-    return null
-  }
-}
 
 const obs = (requests) => obsRequests(requests, { config })
 const probe = makeProbe(config, obs, root)
@@ -103,7 +96,7 @@ const ctx = {
   protect: (file) => protect(file),
   state: paths.dir,
   alive: pidAlive,
-  watchPid: () => readPid(paths.watchPid),
+  watchPid: () => readOurPid(paths.watchPid, 'watch'),
   spawnWatch: () => {
     const child = spawn(process.execPath, [fileURLToPath(import.meta.url), 'watch'], { stdio: 'ignore', detached: true, env: { ...process.env, YT_PROJECT: process.env.YT_PROJECT ?? '' } })
     child.unref()
@@ -112,13 +105,13 @@ const ctx = {
   },
   caffeinate: {
     start: () => {
-      if (readPid(paths.caffeinatePid)) return
+      if (readOurPid(paths.caffeinatePid, 'caffeinate')) return
       const c = spawn('caffeinate', ['-dis'], { stdio: 'ignore', detached: true })
       c.unref()
       writeFileSync(paths.caffeinatePid, String(c.pid))
     },
     stop: () => {
-      const pid = readPid(paths.caffeinatePid)
+      const pid = readOurPid(paths.caffeinatePid, 'caffeinate')
       if (pid) process.kill(pid)
       rmSync(paths.caffeinatePid, { force: true })
     },
@@ -156,7 +149,7 @@ async function preflight() {
     },
     minFreeGb: pf.minFreeGb,
     speedMin: pf.speedMin,
-    caffeinateAlive: () => Boolean(readPid(paths.caffeinatePid)),
+    caffeinateAlive: () => Boolean(readOurPid(paths.caffeinatePid, 'caffeinate')),
     wall: config.wall?.enabled ? () => wallCheck(paths.dir, settingsHash(wallSettingsFiles({ cwd: resolvePath(root, config.wall.cwd ?? '.'), root }))) : null,
   }, floatOpts)
   const failed = results.filter((r) => !r.ok)

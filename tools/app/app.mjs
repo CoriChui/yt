@@ -35,7 +35,7 @@ const re = windowRegex(scene, config);
 const windows = async () => (await obs([['GetInputPropertiesListPropertyItems', { inputName: scene.input, propertyName: 'window' }]]))[0].propertyItems;
 try {
   const before = (await windows()).map((i) => i.itemValue);
-  const profile = join(statePaths(config).dir, 'profiles', name);
+  const profile = join(statePaths(config, root).dir, 'profiles', name);
   mkdirSync(profile, { recursive: true });
   spawn(config.browser.path, chromeArgs({ url: app.url, profile, width: app.width, height: app.height }), { stdio: 'ignore', detached: true }).unref();
   let id = null;

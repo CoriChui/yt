@@ -1,9 +1,9 @@
 // Works out where a hook runs: a video folder, this foundation repo, or neither.
 import { existsSync, readdirSync } from 'node:fs'
-import { isAbsolute, join, resolve, sep } from 'node:path'
+import { join, resolve, sep } from 'node:path'
 import { FOUNDATION_ROOT } from '../../tools/core/lib/foundation.mjs'
 import { findProjectRoot, loadConfig } from '../../tools/core/lib/project.mjs'
-import { readRecording } from '../../tools/rec/lib/state.mjs'
+import { readRecording, statePaths } from '../../tools/rec/lib/state.mjs'
 
 export function videoRoot({ cwd, env }) {
   if (env.YT_PROJECT && existsSync(join(env.YT_PROJECT, 'video.json'))) return resolve(env.YT_PROJECT)
@@ -15,7 +15,7 @@ export function videoRoot({ cwd, env }) {
 // whose watchdog is dead is left over from a crash and does not count.
 export function isRecording(config, root) {
   const output = config.paths?.output
-  if (output && readRecording(join(isAbsolute(output) ? output : resolve(root, output), 'state')).recording) return true
+  if (output && readRecording(statePaths(config, root).dir).recording) return true
   const base = config.paths?.outputBase
   if (!base || !existsSync(base)) return false
   return readdirSync(base).some(d => existsSync(join(base, d, 'state', 'recording.json')) && readRecording(join(base, d, 'state')).recording)

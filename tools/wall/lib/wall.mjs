@@ -9,6 +9,7 @@ import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 
 import { rtPaths, runtimeName } from '../../core/lib/foundation.mjs';
+import { cleanEnv } from '../../session/lib/session.mjs';
 
 /**
  * The files that make the wall: the runtime's settings in the walled folder and every folder above it up
@@ -74,4 +75,13 @@ export function wallCheck(state, hash) {
   if (last.hash !== hash) return { ok: false, detail: 'the wall settings changed since the last wall test: run yt wall test' };
   if (!last.ok) return { ok: false, detail: `the last wall test found a hole (${last.at}): fix the settings and run yt wall test` };
   return { ok: true, detail: `passed ${last.at}` };
+}
+
+/**
+ * How the wall agent is started: the runtime headless in the walled folder, with whatever settings that
+ * folder has (the wall itself), and without the calling session's agent variables, which would point it
+ * at the caller's session instead of a fresh one.
+ */
+export function agentCall({ cwd, prompt, env, root }) {
+  return { cmd: runtimeName(), args: ['-p', prompt, '--output-format', 'text'], opts: { cwd, encoding: 'utf8', timeout: 300_000, env: cleanEnv(env, { root }) } };
 }

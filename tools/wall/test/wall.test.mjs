@@ -96,3 +96,14 @@ test('the wall config validates, and yt wall is a tool', () => {
   assert.equal(r.status, 1)
   assert.match(r.stderr, /wall\.enabled is false/)
 })
+
+test('the wall agent runs headless in the walled folder, without this session\'s agent variables', async () => {
+  const { agentCall } = await import('../lib/wall.mjs')
+  const env = { PATH: '/bin', HOME: '/h', [`${RT.toUpperCase()}_CODE_SESSION`]: 'x', AI_AGENT: 'y' }
+  const c = agentCall({ cwd: '/v/build', prompt: 'p', env, root: '/v' })
+  assert.equal(c.cmd, RT)
+  assert.deepEqual(c.args, ['-p', 'p', '--output-format', 'text'])
+  assert.equal(c.opts.cwd, '/v/build')
+  assert.ok(!(`${RT.toUpperCase()}_CODE_SESSION` in c.opts.env) && !('AI_AGENT' in c.opts.env))
+  assert.equal(c.opts.env.HOME, '/h')
+})

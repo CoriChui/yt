@@ -78,3 +78,12 @@ test('the last shot test for a scene is found by name, whatever the case', () =>
   assert.equal(lastShotTest(dir, 'Terminal').at, '3')
   assert.equal(lastShotTest(dir, 'app').ok, true)
 })
+
+test('a relative paths.output resolves against the video root, the same way the hooks read it', () => {
+  const root = tmp()
+  const p = statePaths({ paths: { output: 'out' } }, root)
+  assert.equal(p.dir, join(root, 'out', 'state'))
+  writeRecording(p.dir, { startedAt: '2026-11-09T10:00:00.000Z', scene: 'Terminal', video: 'v' })
+  assert.equal(isRecording({ paths: { output: 'out' } }, root), true)
+  assert.equal(statePaths({ paths: { output: '/m/yt/v' } }, root).dir, '/m/yt/v/state', 'an absolute output stays as it is')
+})

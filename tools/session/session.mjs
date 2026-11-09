@@ -64,7 +64,7 @@ const env = cleanEnv(process.env, { root });
 const sessions = spawnSync('zellij', ['list-sessions', '--short'], { encoding: 'utf8', env });
 if (sessions.error) fail('zellij is not installed (brew install zellij)');
 if ((sessions.stdout ?? '').split('\n').includes(session)) process.exit(spawnSync('zellij', ['attach', session], { stdio: 'inherit', env }).status ?? 0);
-const layout = join(statePaths(config).dir, 'session-layout.kdl');
+const layout = join(statePaths(config, root).dir, 'session-layout.kdl');
 mkdirSync(dirname(layout), { recursive: true });
 writeFileSync(layout, layoutKdl({ panes, root, node: process.execPath, yt }));
 // No mouse hover tips: zellij 0.45 draws "Alt <Click> - group" help over the panes, on camera

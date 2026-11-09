@@ -1,10 +1,12 @@
 // The files rec, marker and the watchdog keep in <video output>/state/. The guard hooks read
 // recording.json too, so this module imports nothing beyond node:fs and node:path (hooks must be fast).
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { isAbsolute, join, resolve } from 'node:path';
 
-export function statePaths(config) {
-  const dir = join(config.paths.output, 'state');
+/** root is the video folder: a relative paths.output is read from there, as the hooks read it. */
+export function statePaths(config, root) {
+  const output = config.paths.output;
+  const dir = join(root && !isAbsolute(output) ? resolve(root, output) : output, 'state');
   return {
     dir,
     recording: join(dir, 'recording.json'),
