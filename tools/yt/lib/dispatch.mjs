@@ -3,6 +3,7 @@
 // run with the arguments unchanged.
 export const TOOLS = {
   build: 'roughcut/build.mjs',
+  cast: 'cast/cast.mjs',
   cut: 'roughcut/cut.mjs',
   doctor: 'doctor/doctor.mjs',
   hook: 'hook/hook.mjs',
@@ -15,6 +16,7 @@ export const TOOLS = {
   rec: 'rec/rec.mjs',
   root: 'core/root.mjs',
   scout: { exec: 'scout/bin/scout' },
+  session: 'session/session.mjs',
 }
 
 export function resolveTool(name) {
