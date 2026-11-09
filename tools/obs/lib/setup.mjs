@@ -9,6 +9,8 @@ const INPUTS = {
   app: { inputKind: 'screen_capture', inputSettings: { type: 2 } },
 };
 
+const sceneIn = (names, wanted) => names.find((n) => n.toLowerCase() === wanted.toLowerCase());
+
 /**
  * obsState: { scenes: [name], inputs: [{ inputName, inputKind }], items: { scene: [sourceName] } }.
  * Returns [{ action: 'create-scene' | 'create-input' | 'add-item', sceneName, inputName?, inputKind?,
@@ -17,8 +19,11 @@ const INPUTS = {
 export function planSetup(obsState, config) {
   const plan = [];
   const kinds = new Map(obsState.inputs.map((i) => [i.inputName, i.inputKind]));
-  for (const [sceneName, cfg] of Object.entries(config.recording?.scenes ?? {})) {
-    const sceneThere = obsState.scenes.includes(sceneName);
+  for (const [wanted, cfg] of Object.entries(config.recording?.scenes ?? {})) {
+    // scene names match without case (as resolveScene does); the plan uses the name OBS has
+    const there = sceneIn(obsState.scenes, wanted);
+    const sceneThere = there !== undefined;
+    const sceneName = there ?? wanted;
     if (!sceneThere) plan.push({ action: 'create-scene', sceneName });
     const inScene = sceneThere && (obsState.items[sceneName] ?? []).includes(cfg.input);
     if (inScene) continue;
@@ -52,8 +57,9 @@ export async function readObsState(obs, config) {
   const [{ scenes }, { inputs }] = await obs([['GetSceneList'], ['GetInputList', {}]]);
   const names = scenes.map((s) => s.sceneName);
   const items = {};
-  for (const name of Object.keys(config.recording?.scenes ?? {})) {
-    if (!names.includes(name)) continue;
+  for (const wanted of Object.keys(config.recording?.scenes ?? {})) {
+    const name = sceneIn(names, wanted);
+    if (name === undefined || items[name]) continue;
     const [{ sceneItems }] = await obs([['GetSceneItemList', { sceneName: name }]]);
     items[name] = sceneItems.map((i) => i.sourceName);
   }

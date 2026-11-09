@@ -4,7 +4,7 @@ import { test } from 'node:test'
 
 import { loadConfig } from '../../core/lib/project.mjs'
 import { validate } from '../../core/lib/validate.mjs'
-import { createChapter, ObsError, obsRequests, repointWindow, windowRegex } from '../lib/obs.mjs'
+import { createChapter, ObsError, obsRequests, readPasswordOnce, repointWindow, windowRegex } from '../lib/obs.mjs'
 import { reach } from '../lib/reach.mjs'
 
 const { config } = loadConfig(null)
@@ -102,6 +102,28 @@ test('obsRequests: a connection error is explained by reach', async () => {
   await assert.rejects(obsRequests([['GetVersion']], { config, WebSocketImpl: Broken, explain: async () => "can't reach OBS from here" }), /can't reach OBS from here/)
 })
 
+test('obsRequests: a 1006 close before Identified is explained by reach, with or without an error first', async () => {
+  class ErrorThenClose { constructor() { queueMicrotask(() => { this.onerror?.({}); this.onclose?.({ code: 1006 }) }) } close() {} }
+  class CloseOnly { constructor() { queueMicrotask(() => this.onclose?.({ code: 1006 })) } close() {} }
+  for (const WS of [ErrorThenClose, CloseOnly]) {
+    await assert.rejects(obsRequests([['GetVersion']], { config, WebSocketImpl: WS, explain: async () => "can't reach OBS from here" }), /can't reach OBS from here/, WS.name)
+  }
+})
+
+test('the Keychain password is read once per process for each entry; a failed read is tried again', () => {
+  let reads = 0
+  const read = () => { reads++; return 'pw' }
+  const k = { service: 'yt-test-once', account: String(process.pid) }
+  assert.equal(readPasswordOnce(k, read), 'pw')
+  assert.equal(readPasswordOnce(k, read), 'pw')
+  assert.equal(reads, 1)
+  readPasswordOnce({ ...k, account: 'other' }, read)
+  assert.equal(reads, 2)
+  const failing = { service: 'yt-test-once', account: 'missing' }
+  assert.throws(() => readPasswordOnce(failing, () => { throw new Error('none') }))
+  assert.equal(readPasswordOnce(failing, read), 'pw')
+})
+
 test('createChapter sends CreateRecordChapter with the name', async () => {
   const { Fake, sent } = fakeSocket(ok)
   await createChapter('first test run', { config, WebSocketImpl: Fake })
@@ -130,16 +152,26 @@ test('repointWindow points the input at the newest matching window without remov
     calls.push(...reqs)
     return reqs.map(([type]) => (type === 'GetInputPropertiesListPropertyItems'
       ? { propertyItems: [{ itemEnabled: true, itemName: '[Browser] App', itemValue: 10 }, { itemEnabled: true, itemName: '[Browser] App', itemValue: 12 }, { itemEnabled: true, itemName: '[Other] x', itemValue: 30 }] }
+      : type === 'GetInputSettings' ? { inputKind: 'screen_capture', inputSettings: { type: 1, window: 7 } }
       : {}))
   }
   const id = await repointWindow(obs, { input: 'App window', kind: 'window' }, /^\[Browser\] App/, { sleep: async () => {} })
   assert.equal(id, 12)
-  assert.deepEqual(calls.map(c => c[0]), ['GetInputPropertiesListPropertyItems', 'SetInputSettings', 'SetInputSettings'])
-  assert.deepEqual(calls[1][1].inputSettings, { type: 1, window: 0 })
-  assert.deepEqual(calls[2][1].inputSettings, { type: 1, window: 12, show_cursor: false })
+  assert.deepEqual(calls.map(c => c[0]), ['GetInputSettings', 'GetInputPropertiesListPropertyItems', 'SetInputSettings', 'SetInputSettings'])
+  assert.deepEqual(calls[2][1].inputSettings, { type: 1, window: 0 })
+  assert.deepEqual(calls[3][1].inputSettings, { type: 1, window: 12, show_cursor: false })
   assert.ok(!calls.some(c => /Remove/.test(c[0])))
   await assert.rejects(repointWindow(obs, { input: 'Screen', kind: 'display' }, /x/, { sleep: async () => {} }), /not a window capture/)
   await assert.rejects(repointWindow(obs, { input: 'App window', kind: 'window' }, /^\[None\]/, { sleep: async () => {} }), /no window matching/)
+})
+
+test('repointWindow refuses an input that is not a window capture in OBS, and never changes its type', async () => {
+  for (const answer of [{ inputKind: 'browser_source', inputSettings: { url: 'x' } }, { inputKind: 'screen_capture', inputSettings: { type: 0 } }, { inputKind: 'screen_capture', inputSettings: {} }]) {
+    const calls = []
+    const obs = async reqs => { calls.push(...reqs); return reqs.map(([type]) => (type === 'GetInputSettings' ? answer : { propertyItems: [{ itemEnabled: true, itemName: 'App', itemValue: 3 }] })) }
+    await assert.rejects(repointWindow(obs, { input: 'App window', kind: 'window' }, /App/, { sleep: async () => {} }), /is not a window capture in OBS/, JSON.stringify(answer))
+    assert.ok(!calls.some(c => c[0] === 'SetInputSettings'), 'no settings change')
+  }
 })
 
 test('a scene window pattern that is not a valid regex is named by the config loader', async () => {

@@ -57,3 +57,19 @@ test('the default scene and input names start with yt, so setup never adds into 
   const plan = planSetup({ scenes: ['Terminal'], inputs: [{ inputName: 'Recording window', inputKind: 'screen_capture' }], items: { Terminal: ['Recording window'] } }, config)
   assert.ok(plan.every(a => a.sceneName.startsWith('yt ')), JSON.stringify(plan))
 })
+
+test('scene names match without case, as resolveScene does, so setup never makes a second scene', async () => {
+  const plan = planSetup({ scenes: ['terminal', 'APP', 'Screen'], inputs: [{ inputName: 'Terminal window', inputKind: 'screen_capture' }, { inputName: 'App window', inputKind: 'screen_capture' }, { inputName: 'Display', inputKind: 'screen_capture' }], items: { terminal: ['Terminal window'], APP: [], Screen: ['Display'] } }, config)
+  assert.deepEqual(plan.map(a => [a.action, a.sceneName, a.inputName]), [['add-item', 'APP', 'App window']])
+  const { readObsState } = await import('../lib/setup.mjs')
+  const asked = []
+  const obs = async reqs => reqs.map(([type, data]) => {
+    if (type === 'GetSceneList') return { scenes: [{ sceneName: 'terminal' }] }
+    if (type === 'GetInputList') return { inputs: [] }
+    asked.push(data.sceneName)
+    return { sceneItems: [{ sourceName: 'Terminal window' }] }
+  })
+  const state = await readObsState(obs, config)
+  assert.deepEqual(asked, ['terminal'])
+  assert.deepEqual(state.items, { terminal: ['Terminal window'] })
+})

@@ -1,5 +1,5 @@
 // Minimal OBS websocket (v5) client. The password comes from the macOS Keychain entry named in config
-// (obs.keychain: service and account), read only when OBS asks for one.
+// (obs.keychain: service and account), read only when OBS asks for one, then kept for the process.
 //
 // Avoid GetInputPropertiesListPropertyItems on a screen capture's "display_uuid": in OBS 33.0.1 it
 // crashed OBS (null string in obs-websocket). Listing "window" is fine. Listing an sck_audio_capture's
@@ -17,8 +17,18 @@ const keychainOf = (config) => config?.obs?.keychain ?? { service: 'obs-websocke
 const entry = ({ service, account }) => `service ${service}, account ${account}`;
 // obs-websocket closes with 4009 when the authentication string is wrong
 const AUTH_FAILED = 4009;
+const ABNORMAL = 1006;
 
 const sha = (s) => crypto.createHash('sha256').update(s).digest('base64');
+
+// One Keychain read per entry per process: the capture-rate check connects every 20 ms.
+const passwords = new Map();
+/** The password for a Keychain entry, read on first use and kept in memory. A failed read is not kept. */
+export function readPasswordOnce(keychain, read = keychainSecret) {
+  const key = `${keychain.service}\n${keychain.account}`;
+  if (!passwords.has(key)) passwords.set(key, read(keychain));
+  return passwords.get(key);
+}
 
 /**
  * Sends requests in order on one connection. Resolves with each response's data; throws an ObsError on
@@ -30,7 +40,7 @@ export function obsRequests(requests, opts = {}) {
   const url = opts.url ?? config?.obs?.url ?? DEFAULT_URL;
   const timeoutMs = opts.timeoutMs ?? config?.obs?.timeoutMs ?? 5000;
   const keychain = keychainOf(config);
-  const readPassword = opts.readPassword ?? ((k) => keychainSecret(k));
+  const readPassword = opts.readPassword ?? ((k) => readPasswordOnce(k));
   const explain = opts.explain ?? (async (u) => (await reach(u)).message ?? 'OBS is not running or its websocket server is off');
   const WS = opts.WebSocketImpl ?? globalThis.WebSocket;
   return new Promise((resolve, reject) => {
@@ -60,13 +70,18 @@ export function obsRequests(requests, opts = {}) {
       const [requestType, requestData = {}] = requests[n];
       ws.send(JSON.stringify({ op: 6, d: { requestType, requestId: String(n), requestData } }));
     };
-    ws.onerror = () => {
-      if (settled) return;
+    let explaining = false;
+    const unreachable = () => {
+      if (settled || explaining) return;
+      explaining = true;
       explain(url).then((why) => finish(new ObsError(why)), () => finish(new ObsError('OBS is not running or its websocket server is off')));
     };
+    ws.onerror = unreachable;
     ws.onclose = (ev) => {
-      if (settled) return;
-      if (ev?.code === AUTH_FAILED) finish(new ObsError(`OBS refused the websocket password (Keychain ${entry(keychain)})`));
+      if (settled || explaining) return;
+      // an abnormal close before the handshake is a failed connection (newer Node fires it after the error)
+      if (ev?.code === ABNORMAL && !identified) unreachable();
+      else if (ev?.code === AUTH_FAILED) finish(new ObsError(`OBS refused the websocket password (Keychain ${entry(keychain)})`));
       else finish(new ObsError(`OBS closed the connection${ev?.code ? ` (code ${ev.code})` : ''}`));
     };
     ws.onmessage = (ev) => {
@@ -128,11 +143,17 @@ export function windowRegex(scene, config) {
 
 /**
  * Points a window capture at the newest window matching `re`. It goes through window 0 first, which
- * restarts a stalled capture. The input is never removed: removing it lost a scene once (2026-11-04).
+ * restarts a stalled capture. An input that is not a window capture in OBS is refused, not changed. The input is never removed: removing it lost a scene once (2026-11-04).
  * obs(requests) is the request function; returns the window id.
  */
 export async function repointWindow(obs, scene, re, { sleep = (ms) => new Promise((r) => setTimeout(r, ms)), ignore = [] } = {}) {
   if (scene.kind !== 'window') throw new ObsError(`"${scene.input}" is not a window capture, so it has no window to point at`);
+  // the input OBS has must already be a window capture: its type is the owner's, never changed here
+  const [{ inputKind, inputSettings }] = await obs([['GetInputSettings', { inputName: scene.input }]]);
+  if (inputKind !== 'screen_capture' || inputSettings?.type !== 1) {
+    const what = inputKind !== 'screen_capture' ? `a ${inputKind}` : 'a screen capture of another type';
+    throw new ObsError(`"${scene.input}" is not a window capture in OBS (it is ${what}); set it to a window capture in OBS, or point the scene at another input`);
+  }
   const [{ propertyItems }] = await obs([['GetInputPropertiesListPropertyItems', { inputName: scene.input, propertyName: 'window' }]]);
   const id = pickWindow(propertyItems, re, ignore);
   if (id == null) throw new ObsError(`no window matching ${re} for "${scene.input}"`);
