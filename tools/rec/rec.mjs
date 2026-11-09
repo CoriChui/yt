@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url'
 import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
 import { ObsError, obsRequests } from '../obs/lib/obs.mjs'
 import { createChapter } from '../obs/lib/obs.mjs'
+import { addMarker } from '../marker/lib/log.mjs'
 import { audioProblems, sceneConfig } from './lib/audio.mjs'
 import { start, status, stop } from './lib/control.mjs'
 import { runPreflight } from './lib/preflight.mjs'
@@ -77,8 +78,11 @@ const readPid = (file) => {
 const obs = (requests) => obsRequests(requests, { config })
 const probe = makeProbe(config, obs)
 const log = (msg) => appendLog(paths.dir, msg)
-// the watchdog's markers; Task 30 moves this onto the marker log
-const marker = (name) => createChapter(name, { config }).catch((e) => log(`marker "${name}": ${e.message}`))
+// the watchdog's markers go into the same log as the owner's, so the edit and moments see them
+const marker = async (name) => {
+  const m = await addMarker(paths.markers, name, { chapter: (n) => createChapter(n, { config }) })
+  if (!m.chapter) log(`marker ${m.id} "${name}" logged without an OBS chapter: ${m.error}`)
+}
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const world = { config, obs, now: () => Date.now(), log, marker, sleep, ...probe, writeRate: (r) => writeFileSync(paths.rate, JSON.stringify({ at: new Date().toISOString(), ...r })), clearRecording: () => clearRecording(paths.dir) }
 
