@@ -44,6 +44,15 @@ export function closest(want, text) {
   return Math.min(...prev)
 }
 
+// letters and digits only, in any script: OCR often drops a period or reads an apostrophe as a quote
+const bare = s => norm(s).replace(/[^\p{L}\p{N}]+/gu, '')
+
+/** The texts OCR did not read back from the lines it found (a slip of one letter in eight is allowed). */
+export function notRead(texts, lines) {
+  const all = bare(lines.join(' '))
+  return texts.filter(t => closest(bare(t), all) > Math.floor(bare(t).length / 8))
+}
+
 export async function main(args) {
   if (!args[0]) throw new Error('usage: yt motion check <motion.json> [--only a,b] [--width 640] [--final]')
   const opt = (n, d) => (args.indexOf(n) >= 0 ? args[args.indexOf(n) + 1] : d)
@@ -74,10 +83,7 @@ export async function main(args) {
         return png
       })
       const read = await ocrImages(pngs, { languages: config.privacy?.ocrLanguages ?? [] })
-      // letters and digits only: OCR often drops a period or reads an apostrophe as a quote
-      const bare = s => norm(s).replace(/[^a-z0-9]+/g, '')
-      const all = bare([...read.values()].flat().join(' '))
-      const missing = texts.filter(t => closest(bare(t), all) > Math.floor(bare(t).length / 8))
+      const missing = notRead(texts, [...read.values()].flat())
       if (missing.length) bad++
       console.log(`  ${shot.name}: ${texts.length - missing.length}/${texts.length} readable at ${width} px${missing.length ? `; not read: ${missing.map(m => JSON.stringify(m)).join(', ')}` : ''}`)
     }

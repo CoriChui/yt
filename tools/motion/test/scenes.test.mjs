@@ -61,6 +61,26 @@ test('a shot takes its length from props.seconds, or its beat by number or label
   assert.throws(() => lengthOf({ name: 'x', beat: 9 }, {}, cut), /x: no beat 9/)
 })
 
+test('a shot length is the beat\'s timeline length: out, timecode strings, pad and frame rounding', () => {
+  const c = { fps: 30, beats: [
+    { label: 'Out', src: 'A', in: '1:00', out: '1:04' },
+    { label: 'Timecode', src: 'A', in: '0:10', dur: '0:02.5' },
+    { label: 'Padded', src: 'A', in: 10, dur: 2, pad: 0.5 },
+    { label: 'Odd', src: 'A', in: 0, dur: 1, speed: 3 },
+    { label: 'Broken', src: 'A', in: 'soon', dur: 2 },
+  ] }
+  assert.equal(lengthOf({ name: 'x', beat: 'Out' }, {}, c), 4)
+  assert.equal(lengthOf({ name: 'x', beat: 'Timecode' }, {}, c), 2.5)
+  assert.equal(lengthOf({ name: 'x', beat: 'Padded' }, {}, c), 2.5)
+  assert.equal(lengthOf({ name: 'x', beat: 'Odd' }, {}, c), 10 / 30)
+  assert.throws(() => lengthOf({ name: 'x', beat: 'Broken' }, {}, c), /x: beat Broken has no length/)
+})
+
+test('a shot keeps its own theme prop; the config look is only the default', () => {
+  const own = { name: 'x', composition: 'Card', props: { theme: { ink: 'red' } } }
+  assert.deepEqual(shotProps(list, own, { config, cut }).theme, { ink: 'red' })
+})
+
 test('importing check.mjs or render.mjs runs nothing', () => {
   for (const f of ['check.mjs', 'render.mjs']) {
     const r = spawnSync(process.execPath, ['-e', `import(${JSON.stringify(join(motion, f))}).then(() => console.log('imported'))`], { encoding: 'utf8' })
@@ -73,4 +93,13 @@ test('yt motion with no subcommand prints usage and exits 2', () => {
   const r = spawnSync(process.execPath, [join(motion, '..', 'yt', 'yt.mjs'), 'motion'], { encoding: 'utf8' })
   assert.equal(r.status, 2)
   assert.match(r.stderr, /usage: yt motion render/)
+})
+
+test('the phone check reads non-Latin card text: it is not readable unless OCR read it back', async () => {
+  const { notRead } = await import('../check.mjs')
+  assert.deepEqual(notRead(['ひみつの画面'], ['まったく別の文字列']), ['ひみつの画面'])
+  assert.deepEqual(notRead(['ひみつの画面'], ['タイトル ひみつの画面']), [])
+  assert.deepEqual(notRead(['Привет мир'], ['привет, мир']), [])
+  assert.deepEqual(notRead(["It's done."], ['Its done']), [])
+  assert.deepEqual(notRead(['One page, one timer'], ['nothing']), ['One page, one timer'])
 })

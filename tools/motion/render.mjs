@@ -131,7 +131,7 @@ export async function main(args) {
   const prepare = (shot, prof) => {
     const comp = shot.composition ?? 'Card'
     const props = resolveMedia(shotProps(list, shot, { config, cut }), prof)
-    try { props.seconds = lengthOf(shot, props, cut) } catch (e) { fail(e.message) }
+    try { props.seconds = lengthOf(shot, props, cut, cut?.fps ?? config.timeline.fps) } catch (e) { fail(e.message) }
     if (!(props.seconds > 0)) fail(`${shot.name}: no length (props.seconds or a cut-list beat)`)
     return { shot, comp, props }
   }
