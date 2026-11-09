@@ -1,8 +1,13 @@
 #!/usr/bin/env node
 // Stands in for yt-dlp in tests: canned JSON for a search, a channel listing
 // and a video page. Channel c1 uploads get 10k views each, c2 uploads 25k.
+import { appendFileSync } from 'node:fs'
+
 const args = process.argv.slice(2)
 const target = args[args.length - 1]
+// FAKE_YTDLP_LOG: one line of arguments per call; FAKE_YTDLP_SLEEP: seconds to hang first
+if (process.env.FAKE_YTDLP_LOG) appendFileSync(process.env.FAKE_YTDLP_LOG, JSON.stringify(args) + '\n')
+if (process.env.FAKE_YTDLP_SLEEP) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, Number(process.env.FAKE_YTDLP_SLEEP) * 1000)
 const out = v => process.stdout.write(JSON.stringify(v))
 
 const search = target.match(/^ytsearch\d+:(.*)$/)

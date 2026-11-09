@@ -94,3 +94,35 @@ test('fixture and out in video.json never reach a search config', () => {
   assert.equal(r.rows[0].id, 'vid1', 'searched with yt-dlp, not the fixture from video.json')
   assert.ok(!existsSync(join(r.dir, 'elsewhere')))
 })
+
+test('every yt-dlp target, channel URLs too, goes after --', () => {
+  const log = join(mkdtempSync(join(tmpdir(), 'yt-dlp-log-')), 'calls.jsonl')
+  const r = run({ queries: ['ai agent cli'], thumbs: false, skipNewest: 0, out: 'res' }, { YT_DLP: fake, FAKE_YTDLP_LOG: log })
+  assert.equal(r.status, 0, r.stderr)
+  const calls = readFileSync(log, 'utf8').trim().split('\n').map(l => JSON.parse(l))
+  assert.ok(calls.some(a => a.at(-1).includes('/channel/')), 'a channel listing was asked for')
+  for (const a of calls) assert.equal(a.at(-2), '--', JSON.stringify(a))
+  const e = spawnSync(process.execPath, [cli, 'early', join(r.dir, 'early'), 'https://www.youtube.com/channel/c1'], { encoding: 'utf8', env: { ...process.env, YT_PROJECT: '', YT_DLP: fake, FAKE_YTDLP_LOG: log } })
+  assert.equal(e.status, 0, e.stderr)
+  const last = readFileSync(log, 'utf8').trim().split('\n').map(l => JSON.parse(l)).at(-1)
+  assert.deepEqual(last.slice(-2), ['--', 'https://www.youtube.com/channel/c1/videos'])
+})
+
+test('a yt-dlp call that hangs is stopped after YT_DLP_TIMEOUT_SEC and named', () => {
+  const r = run({ queries: ['q'], thumbs: false }, { YT_DLP: fake, FAKE_YTDLP_SLEEP: '5', YT_DLP_TIMEOUT_SEC: '1' })
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /yt-dlp.*did not finish in 1 s/)
+})
+
+test('a cache file is written whole or not at all', async () => {
+  const { writeJsonAtomic } = await import('../lib/cache.mjs')
+  const dir = mkdtempSync(join(tmpdir(), 'yt-outliers-cache-'))
+  const file = join(dir, 'c', 'search-x.json')
+  writeJsonAtomic(file, { a: 1 })
+  assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')), { a: 1 })
+  const halfWrite = (p, data) => { writeFileSync(p, data.slice(0, 3)); throw new Error('disk full') }
+  assert.throws(() => writeJsonAtomic(file, { a: 2, long: 'x'.repeat(100) }, { write: halfWrite }), /disk full/)
+  assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')), { a: 1 }, 'the old cache is untouched')
+  const { readdirSync } = await import('node:fs')
+  assert.deepEqual(readdirSync(join(dir, 'c')), ['search-x.json'], 'no temp file left behind')
+})

@@ -24,7 +24,7 @@ Other settings, with their defaults from `config/defaults.json` (`outliers`): `p
 
 ## Without the network
 
-Add `"fixture": "<path to an outliers.json>"` to the config. The rows are read from that file, ranked by score and cut to `top`, and nothing is fetched. The sample project and the tests use this. `YT_DLP` points the tool at another yt-dlp binary.
+Add `"fixture": "<path to an outliers.json>"` to the config. The rows are read from that file, ranked by score and cut to `top`, and nothing is fetched. The sample project and the tests use this. `YT_DLP` points the tool at another yt-dlp binary. Each yt-dlp call stops after 300 s; `YT_DLP_TIMEOUT_SEC` changes that.
 
 ## A channel's first uploads
 

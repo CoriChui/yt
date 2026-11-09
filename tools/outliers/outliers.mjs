@@ -10,6 +10,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
+import { cached } from './lib/cache.mjs'
 import { baseline, earliest, rank } from './lib/score.mjs'
 import { fmtDur, fmtViews, renderMarkdown } from './lib/render.mjs'
 import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
@@ -18,26 +19,19 @@ const fail = msg => {
   console.error(`yt outliers: ${msg}`)
   process.exit(1)
 }
-const DAY = 24 * 3600 * 1000
 const YT_DLP = process.env.YT_DLP || 'yt-dlp'
 const today = () => new Date().toLocaleDateString('sv')
 
-function ytdlp(args) {
-  const r = spawnSync(YT_DLP, ['--no-warnings', ...args], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 })
+// a hung call (a stalled network, a prompt) stops after this many seconds
+const TIMEOUT_SEC = Number(process.env.YT_DLP_TIMEOUT_SEC) > 0 ? Number(process.env.YT_DLP_TIMEOUT_SEC) : 300
+
+// The target (a search, a channel or a video URL) goes after --, so it is never read as an option.
+function ytdlp(args, target) {
+  const r = spawnSync(YT_DLP, ['--no-warnings', ...args, '--', target], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, timeout: TIMEOUT_SEC * 1000 })
+  if (r.error?.code === 'ETIMEDOUT') fail(`${YT_DLP} did not finish in ${TIMEOUT_SEC} s for ${target}; try again, or set YT_DLP_TIMEOUT_SEC higher`)
   if (r.error) fail(`could not run ${YT_DLP} (brew install yt-dlp, or set YT_DLP): ${r.error.message}`)
   if (r.status !== 0) return null
   return JSON.parse(r.stdout)
-}
-
-// JSON from cache if younger than maxAgeDays, else from fn().
-function cached(file, maxAgeDays, fn) {
-  if (fs.existsSync(file) && Date.now() - fs.statSync(file).mtimeMs < maxAgeDays * DAY) return JSON.parse(fs.readFileSync(file, 'utf8'))
-  const v = fn()
-  if (v !== null) {
-    fs.mkdirSync(path.dirname(file), { recursive: true })
-    fs.writeFileSync(file, JSON.stringify(v))
-  }
-  return v
 }
 
 const key = s => crypto.createHash('sha256').update(s).digest('hex').slice(0, 12)
@@ -47,7 +41,7 @@ function channelEntries(cacheDir, channelUrl, limit) {
   const args = ['--flat-playlist', '-J']
   if (limit) args.push('--playlist-end', String(limit))
   return cached(path.join(cacheDir, `channel-${key(channelUrl + (limit ?? 'all'))}.json`), 7, () => {
-    const d = ytdlp([...args, `${channelUrl.replace(/\/$/, '')}/videos`])
+    const d = ytdlp(args, `${channelUrl.replace(/\/$/, '')}/videos`)
     return d ? { channel: d.channel ?? d.title, followers: d.channel_follower_count ?? null, entries: (d.entries ?? []).map(e => ({ id: e.id, title: e.title, view_count: e.view_count, duration: e.duration })) } : null
   })
 }
@@ -133,7 +127,7 @@ async function search(cfgFile) {
   const cacheDir = path.join(out, 'cache')
   const hits = []
   for (const [i, q] of cfg.queries.entries()) {
-    const d = cached(path.join(cacheDir, `search-${key(q + cfg.perQuery)}.json`), 7, () => ytdlp(['--flat-playlist', '-J', `ytsearch${cfg.perQuery}:${q}`]))
+    const d = cached(path.join(cacheDir, `search-${key(q + cfg.perQuery)}.json`), 7, () => ytdlp(['--flat-playlist', '-J'], `ytsearch${cfg.perQuery}:${q}`))
     const n = (d?.entries ?? []).length
     for (const e of d?.entries ?? []) hits.push({ id: e.id, title: e.title, channel: e.channel, channel_id: e.channel_id, view_count: e.view_count, duration: e.duration, query: q })
     console.log(`  search ${i + 1}/${cfg.queries.length}: ${n} results for "${q}"`)
@@ -157,7 +151,7 @@ async function search(cfgFile) {
     h.rank = i + 1
     h.followers = followers.get(h.channel_id)
     const d = cached(path.join(cacheDir, `video-${h.id}.json`), 30, () => {
-      const v = ytdlp(['-J', '--skip-download', `https://www.youtube.com/watch?v=${h.id}`])
+      const v = ytdlp(['-J', '--skip-download'], `https://www.youtube.com/watch?v=${h.id}`)
       return v ? { upload_date: v.upload_date, like_count: v.like_count, chapters: (v.chapters ?? []).length, description: (v.description ?? '').slice(0, 300) } : null
     })
     Object.assign(h, d ?? {})
