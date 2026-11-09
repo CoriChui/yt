@@ -17,8 +17,13 @@
     {
       "scene": "S01",
       "label": "Hook",
-      "placeholder": 3,
-      "note": "the timer ringing, full screen"
+      "src": "A",
+      "in": 0,
+      "dur": 1,
+      "evidence": "footage",
+      "shows": "artifact",
+      "built": true,
+      "note": "the timer, full screen"
     },
     {
       "scene": "S02",
@@ -29,7 +34,7 @@
       "verify": [
         "TIMER"
       ],
-      "voice": "It counts down from 10.",
+      "voice": "It counts down, one second at a time.",
       "evidence": "footage",
       "shows": "artifact",
       "built": true,
