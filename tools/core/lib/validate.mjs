@@ -23,5 +23,6 @@ export function validate(schemaName, obj) {
   const check = validator(schemaName)
   if (check(obj)) return []
   const file = FILES[schemaName] ?? `${schemaName}.json`
-  return check.errors.map(e => `${file}: ${e.instancePath ? `${e.instancePath} ` : ''}${e.message}`)
+  const extra = e => (e.keyword === 'additionalProperties' ? `: ${e.params.additionalProperty}` : '')
+  return check.errors.map(e => `${file}: ${e.instancePath ? `${e.instancePath} ` : ''}${e.message}${extra(e)}`)
 }

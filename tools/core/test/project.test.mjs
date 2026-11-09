@@ -109,3 +109,8 @@ test('expandHome only expands a leading tilde', () => {
   assert.equal(expandHome('~/Movies', '/h'), '/h/Movies')
   assert.equal(expandHome('/a/~/b', '/h'), '/a/~/b')
 })
+
+test('a schema error for an unknown field names the field', () => {
+  const errors = validate('hook-candidates', { candidates: [], extra: 1 })
+  assert.match(errors.join('\n'), /must NOT have additional properties: extra/)
+})

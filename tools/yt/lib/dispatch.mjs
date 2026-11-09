@@ -2,6 +2,7 @@
 // relative to tools/; {exec} is a program relative to the foundation root,
 // run with the arguments unchanged.
 export const TOOLS = {
+  cut: 'roughcut/cut.mjs',
   doctor: 'doctor/doctor.mjs',
   hook: 'hook/hook.mjs',
   init: 'init/init.mjs',
