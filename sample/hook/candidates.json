@@ -1,0 +1,105 @@
+{
+  "candidates": [
+    {
+      "id": "c1",
+      "family": "mystery",
+      "sentence": "One page of plain text. Why was that enough for an agent to build a timer that works?",
+      "facts": [
+        {
+          "text": "the spec is one page",
+          "ref": "evidence:sample"
+        },
+        {
+          "text": "the finished timer counts down and rings",
+          "ref": "planned:the timer rings at 00:00"
+        }
+      ],
+      "titles": [
+        "One Page Was Enough. Why?",
+        "Why One Page Built a Working Timer"
+      ],
+      "first20": "The timer hits 00:00 and rings. Then the one page it was built from slides past."
+    },
+    {
+      "id": "c2",
+      "family": "result-show",
+      "sentence": "This timer was built by an agent from one page, and here it is ringing.",
+      "facts": [
+        {
+          "text": "the finished timer rings",
+          "ref": "planned:the timer rings at 00:00"
+        },
+        {
+          "text": "the spec is one page",
+          "ref": "evidence:sample"
+        }
+      ],
+      "titles": [
+        "I Gave an Agent One Page. It Built a Timer.",
+        "A Timer From One Page of Text"
+      ],
+      "first20": "Cold open on the timer ringing, full screen, then the page."
+    },
+    {
+      "id": "c3",
+      "family": "how-to",
+      "sentence": "The three corrections that turned one page into a working terminal timer.",
+      "facts": [
+        {
+          "text": "the owner corrects the agent while it builds",
+          "ref": "evidence:sample"
+        },
+        {
+          "text": "a timer video found by this search beat its channel 6x",
+          "ref": "o:sample03"
+        }
+      ],
+      "titles": [
+        "Build a Terminal Timer From One Page",
+        "3 Fixes That Made the Timer Work"
+      ],
+      "first20": "The timer rings. Then a fast pass over the three corrections, each one on screen."
+    },
+    {
+      "id": "c4",
+      "family": "how-to",
+      "sentence": "So how do you build a timer from one page?",
+      "facts": [
+        {
+          "text": "the spec is one page",
+          "ref": "evidence:sample"
+        }
+      ],
+      "titles": [
+        "How to Build a Timer From One Page",
+        "One Page, One Timer"
+      ],
+      "first20": "The page on screen, then the empty terminal."
+    },
+    {
+      "id": "c5",
+      "family": "warning",
+      "skipped": "Nothing in a sample timer build warns anyone honestly."
+    },
+    {
+      "id": "c6",
+      "family": "personal-stake",
+      "sentence": "I wrote one page and only stepped in when the agent got it wrong.",
+      "facts": [
+        {
+          "text": "the owner watches and corrects the agent",
+          "ref": "evidence:sample"
+        },
+        {
+          "text": "the owner steps in at least once",
+          "ref": "planned:the first correction"
+        }
+      ],
+      "titles": [
+        "I Only Stepped In When It Broke",
+        "One Page, One Agent, My Corrections"
+      ],
+      "first20": "The agent typing, then the owner's first correction, then the timer ringing."
+    }
+  ]
+}

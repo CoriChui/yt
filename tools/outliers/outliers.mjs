@@ -122,7 +122,7 @@ async function search(cfgFile) {
       .sort((a, b) => b.score - a.score || (b.view_count ?? 0) - (a.view_count ?? 0))
       .slice(0, cfg.top)
       .map((r, i) => ({ ...r, rank: i + 1 }))
-    write(out, ranked, { date: today(), cfg, fixture })
+    write(out, ranked, { date: today(), cfg, fixture: cfg.fixture })
     console.log(`yt outliers: ${ranked.length} videos from the fixture in ${path.join(out, 'outliers.md')}`)
     return
   }

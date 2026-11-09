@@ -37,6 +37,17 @@ test('search with a fixture writes outliers.json and outliers.md without yt-dlp'
   assert.ok(existsSync(join(r.dir, 'outliers.md')))
 })
 
+test('the fixture header shows the path as written, not an absolute one', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'yt-fixture-'))
+  writeFileSync(join(dir, 'rows.json'), JSON.stringify(fixtureRows(2)))
+  writeFileSync(join(dir, 'c.json'), JSON.stringify({ queries: ['q'], fixture: 'rows.json', out: 'res' }))
+  const r = spawnSync(process.execPath, [cli, 'search', join(dir, 'c.json')], { cwd: dir, encoding: 'utf8', env: { ...process.env, YT_PROJECT: '' } })
+  assert.equal(r.status, 0, r.stderr)
+  const md = readFileSync(join(dir, 'res', 'outliers.md'), 'utf8')
+  assert.match(md, /Read from the fixture rows\.json,/)
+  assert.ok(!md.includes(dir), 'no absolute path in the report')
+})
+
 test('search runs yt-dlp through YT_DLP and ranks by channel median', () => {
   const r = run({ queries: ['ai agent cli'], thumbs: false, skipNewest: 0, out: 'res' }, { YT_DLP: fake })
   assert.equal(r.status, 0, r.stderr)

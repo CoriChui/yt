@@ -3,6 +3,7 @@
 // run with the arguments unchanged.
 export const TOOLS = {
   doctor: 'doctor/doctor.mjs',
+  hook: 'hook/hook.mjs',
   init: 'init/init.mjs',
   outliers: 'outliers/outliers.mjs',
   pitch: 'init/pitch.mjs',

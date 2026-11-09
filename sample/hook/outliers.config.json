@@ -1,0 +1,7 @@
+{
+  "queries": [
+    "ai agent builds cli"
+  ],
+  "fixture": "../fixtures/outliers.json",
+  "out": "outliers"
+}
