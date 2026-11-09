@@ -19,6 +19,8 @@ import { fileURLToPath } from 'node:url'
 import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
 import { ObsError, obsRequests } from '../obs/lib/obs.mjs'
 import { obsProcessRunning } from '../obs/lib/reach.mjs'
+import { checkBusy } from '../obs/lib/busy.mjs'
+import { isRecording } from '../../hooks/lib/context.mjs'
 import { createChapter } from '../obs/lib/obs.mjs'
 import { addMarker } from '../marker/lib/log.mjs'
 import { audioProblems, sceneConfig } from './lib/audio.mjs'
@@ -33,7 +35,7 @@ import { settingsHash, wallCheck, wallSettingsFiles } from '../wall/lib/wall.mjs
 import { resolve as resolvePath } from 'node:path'
 import { classifyRate } from './lib/watch.mjs'
 
-const USAGE = 'usage: yt rec start [--force] | stop | status | check | preflight [--allow-floating <n>] [--ignore-floating <prefix>] | test <scene> [--seconds <n>]'
+const USAGE = 'usage: yt rec start [--force] | stop [--force] | status | check | preflight [--allow-floating <n>] [--ignore-floating <prefix>] | test <scene> [--seconds <n>] [--force]'
 const [step, ...rest] = process.argv.slice(2)
 const STEPS = ['start', 'stop', 'status', 'check', 'preflight', 'test', 'watch']
 let floatOpts = {}
@@ -43,15 +45,17 @@ const usage = (msg = USAGE) => {
   process.exit(2)
 }
 if (!STEPS.includes(step)) usage()
+const force = rest.includes('--force') && ['start', 'stop', 'test'].includes(step)
+if (force) rest.splice(rest.indexOf('--force'), 1)
 if (step === 'test') {
   const [scene, ...more] = rest
-  if (!scene || scene.startsWith('--') || !(more.length === 0 || (more.length === 2 && more[0] === '--seconds'))) usage('usage: yt rec test <scene> [--seconds <n>]')
+  if (!scene || scene.startsWith('--') || !(more.length === 0 || (more.length === 2 && more[0] === '--seconds'))) usage('usage: yt rec test <scene> [--seconds <n>] [--force]')
   const seconds = more.length ? Number(more[1]) : null
   if (more.length && !(Number.isInteger(seconds) && seconds >= 3 && seconds <= 120)) usage('yt rec test: --seconds takes a whole number from 3 to 120')
   testArgs = { scene, seconds }
 } else if (step === 'preflight') {
   try { floatOpts = preflightOptions(rest) } catch (e) { usage(`yt rec preflight: ${e.message}`) }
-} else if (rest.some((a) => !(step === 'start' && a === '--force'))) usage()
+} else if (rest.length) usage()
 const fail = (msg) => {
   console.error(`yt rec ${step}: ${msg}`)
   process.exit(1)
@@ -176,9 +180,20 @@ async function watch() {
   return { ok: end === 'done', lines: [] }
 }
 
+// someone else using OBS: commands that change it keep out (reading ones never do), unless --force
+if (['start', 'stop', 'test'].includes(step) && !force) {
+  try {
+    const port = Number(new URL(config.obs.url).port || 4455)
+    const reasons = await checkBusy({ port, ownPids: [process.pid, ctx.watchPid()].filter(Boolean), recordingNow: async () => (await obs([['GetRecordStatus']]))[0].outputActive, oursRecording: () => isRecording(config, root) })
+    if (reasons.length) fail(`OBS is busy: ${reasons.join('; ')}. Wait for it, or use --force.`)
+  } catch (e) {
+    if (!(e instanceof ObsError)) throw e // OBS out of reach: the step itself says why
+  }
+}
+
 try {
   const run = { start, stop, status }[step]
-  const r = run ? await run(ctx, { force: rest.includes('--force') }) : await { check, preflight, test: shotTest, watch }[step]()
+  const r = run ? await run(ctx, { force }) : await { check, preflight, test: shotTest, watch }[step]()
   for (const line of r.lines) console.log(line)
   process.exit(r.ok ? 0 : 1)
 } catch (e) {

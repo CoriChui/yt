@@ -7,9 +7,13 @@
 import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
 import { ObsError, obsRequests, repointWindow, resolveScene, windowRegex } from './lib/obs.mjs'
 import { applySetup, describe, planSetup, readObsState } from './lib/setup.mjs'
+import { checkBusy } from './lib/busy.mjs'
+import { isRecording } from '../../hooks/lib/context.mjs'
 
-const USAGE = 'usage: yt obs scene <name> | window <scene> | setup [--apply]'
-const [step, ...rest] = process.argv.slice(2)
+const USAGE = 'usage: yt obs scene <name> | window <scene> | setup [--apply]  (--force: change OBS even while something else uses it)'
+const [step, ...args] = process.argv.slice(2)
+const force = args.includes('--force')
+const rest = args.filter((a) => a !== '--force')
 const okArgs = step === 'setup' ? rest.length === 0 || (rest.length === 1 && rest[0] === '--apply') : ['scene', 'window'].includes(step) && rest.length === 1
 if (!okArgs) {
   console.error(USAGE)
@@ -30,6 +34,17 @@ try {
   fail(e.message)
 }
 const obs = (requests) => obsRequests(requests, { config })
+
+// someone else using OBS: switching scenes, repointing and setup keep out, unless --force
+if (!force && (step !== 'setup' || rest[0] === '--apply')) {
+  try {
+    const port = Number(new URL(config.obs.url).port || 4455)
+    const reasons = await checkBusy({ port, ownPids: [process.pid], recordingNow: async () => (await obs([['GetRecordStatus']]))[0].outputActive, oursRecording: () => isRecording(config, process.cwd()) })
+    if (reasons.length) fail(`OBS is busy: ${reasons.join('; ')}. Wait for it, or use --force.`)
+  } catch (e) {
+    if (!(e instanceof ObsError)) throw e
+  }
+}
 
 try {
   if (step === 'scene') {
