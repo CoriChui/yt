@@ -1,29 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
-import { cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { join } from 'node:path'
+import { candidates, hook, sampleCopy, saveCandidates } from './helpers.mjs'
 
-const here = dirname(fileURLToPath(import.meta.url))
-const tools = join(here, '..', '..')
-const cli = join(tools, 'hook', 'hook.mjs')
-const sample = join(tools, '..', 'sample')
-const env = { ...process.env, YT_PROJECT: '' }
-
-// A copy of the sample's inputs (no generated hook files) with the fixture outlier search already run.
-function sampleCopy() {
-  const dir = mkdtempSync(join(tmpdir(), 'yt-hook-'))
-  cpSync(sample, dir, { recursive: true, filter: src => !/\/(moments|hook\/outliers|hook\/(candidates|bakeoff-brief|bakeoff|check)\.md|hook\/(pick|check)\.json)$|\/(moments|hook\/outliers)\//.test(src) })
-  const r = spawnSync(process.execPath, [join(tools, 'outliers', 'outliers.mjs'), 'search', 'hook/outliers.config.json'], { cwd: dir, encoding: 'utf8', env })
-  assert.equal(r.status, 0, r.stderr)
-  return dir
-}
-const hook = (dir, ...args) => spawnSync(process.execPath, [cli, ...args], { cwd: dir, encoding: 'utf8', env })
 const score = dir => hook(dir, 'score', '--fixture', 'fixtures/pitch.json')
-const candidates = dir => JSON.parse(readFileSync(join(dir, 'hook', 'candidates.json'), 'utf8'))
-const saveCandidates = (dir, doc) => writeFileSync(join(dir, 'hook', 'candidates.json'), JSON.stringify(doc))
 
 test('score on the sample writes candidates.md and bakeoff-brief.md', () => {
   const dir = sampleCopy()
