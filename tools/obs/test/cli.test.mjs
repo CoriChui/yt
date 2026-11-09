@@ -38,3 +38,9 @@ test('yt obs window refuses a scene that is not in the config', () => {
   assert.equal(r.status, 1)
   assert.match(r.stderr, /no scene "Nope" in recording\.scenes \(have: Terminal\)/)
 })
+
+test('yt obs setup takes only --apply', () => {
+  const r = run(video(), 'setup', '--now')
+  assert.equal(r.status, 2)
+  assert.match(r.stderr, /setup \[--apply\]/)
+})
