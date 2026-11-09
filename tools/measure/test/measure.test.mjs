@@ -150,5 +150,10 @@ test('yt measure writes the dated reading with dips mapped to beats', () => {
   assert.equal(reading.impressions.partial, true)
   assert.match(r.stdout, /dip at 1:12\.0, beat 3 "Long log"/)
   assert.match(r.stdout, /impressions 4000 \(partial/)
+  // the findings go to the notes for yt measure propose; reading again replaces them
+  const notes = () => readFileSync(join(f.dir, 'Movies', 'measure-notes.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l))
+  assert.deepEqual(notes().map((n) => [n.video, n.label, n.type, n.at]), [['v', '48h', 'dip', '1:12.0'], ['v', '48h', 'replay', reading.replays[0].at]])
+  assert.equal(f.run('measure', '--label', '48h').status, 0)
+  assert.equal(notes().length, 2)
   assert.match(f.run('measure', '--label', 'soon').stderr, /--label is 48h or 7d/)
 })

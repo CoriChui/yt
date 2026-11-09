@@ -116,9 +116,9 @@ const strings = (v) => (v == null ? [] : Array.isArray(v) ? v.flatMap(strings) :
 
 // ---- timeline ----
 export const beatLen = (b) => (b.dur ?? b.placeholder ?? 0) / (b.speed ?? 1);
-const isFootage = (b) => b.type === 'footage' || (!b.type && b.kind !== 'placeholder' && b.src && b.placeholder === undefined);
+export const isFootage = (b) => b.type === 'footage' || (!b.type && b.kind !== 'placeholder' && b.src && b.placeholder === undefined);
 const isMotion = (b) => b.type === 'graphic';
-const hasPointing = (b) => !!b.held || (b.fx && typeof b.fx === 'object' && POINTING_FX.some((k) => b.fx[k] !== undefined && b.fx[k] !== false && !(Array.isArray(b.fx[k]) && !b.fx[k].length)));
+export const hasPointing = (b) => !!b.held || (b.fx && typeof b.fx === 'object' && POINTING_FX.some((k) => b.fx[k] !== undefined && b.fx[k] !== false && !(Array.isArray(b.fx[k]) && !b.fx[k].length)));
 
 const mmss = fmtTimeline;
 const pct = (x) => Math.round(x * 10) / 10;

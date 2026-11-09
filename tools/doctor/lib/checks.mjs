@@ -180,3 +180,15 @@ export function checkWhisperModel(file, exists) {
   const name = file.split('/').pop()
   return fail('whisper model', `missing at ${file}`, `mkdir -p ${dirname(file)} && curl -L -o ${file} https://huggingface.co/ggerganov/whisper.cpp/resolve/main/${name}   (or set audio.model in video.json to a model file you have)`)
 }
+
+// The channel's analytics, before the first upload: the reach reports reach back only 30 days from the day the
+// report job was made, so the job has to exist first. state: the scout's analytics_status and reach_job_id,
+// or null when there is no scout database.
+export function checkAnalytics(state) {
+  const fix = 'yt scout auth-youtube   (signs in to the channel and makes the reach report job)'
+  if (!state) return fail('analytics', 'no scout database, so analytics is not connected', fix)
+  if (state.analytics_status && state.analytics_status !== 'ok' && state.analytics_status !== 'not connected') return fail('analytics', `the last pull failed: ${state.analytics_status}`, fix)
+  if (!state.reach_job_id) return fail('analytics', 'no reach report job yet: impressions and click rate before it are lost', fix)
+  if (state.analytics_status === 'not connected') return fail('analytics', 'not connected', fix)
+  return ok('analytics', `connected, reach job ${state.reach_job_id}`)
+}

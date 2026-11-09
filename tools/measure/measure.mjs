@@ -3,7 +3,10 @@
 //                                  measure/shipped.json, prints when the 48 h and 7 d readings are due
 // yt shipped --clear              undoes it here (the scout keeps its link until the next yt shipped)
 // yt measure [--label 48h|7d]     reads the upload through the scout's video-detail and keeps the reading in
-//                                  measure/<label>.json: numbers, the curve on the timeline, dips and replays by beat
+//                                  measure/<label>.json: numbers, the curve on the timeline, dips and replays by beat,
+//                                  and adds its findings to <outputBase>/measure-notes.jsonl
+// yt measure propose              groups the findings of every video; a kind seen in two videos is a proposal,
+//                                  printed and written to measure/proposals.md. Config is never changed here.
 //
 // The scout overwrites its tables on every run, so the dated copy lives here, in the video folder (tracked).
 // Nothing here uploads or posts; the only network calls are the scout's read-only ones.
@@ -15,6 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs';
 import { fmtTimeline } from '../roughcut/lib/timeline.mjs';
 import { scoutArgsError } from '../yt/lib/dispatch.mjs';
+import { findingsOf, formatProposals, mergeNotes, proposalsFrom, readNotes } from './lib/proposals.mjs';
 import { buildReading, LABELS, labelFor, videoIdOf } from './lib/retention.mjs';
 
 const DAY = 864e5;
@@ -74,7 +78,27 @@ function shipped({ root, config }, argv) {
   console.log('undo: yt shipped --clear');
 }
 
-function measure({ root, config }, argv) {
+const notesFile = (config) => path.join(config.paths.outputBase, 'measure-notes.jsonl');
+
+function propose({ root, config }) {
+  const file = notesFile(config);
+  const notes = readNotes(fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '');
+  const list = proposalsFrom(notes, config);
+  const out = path.join(root, 'measure', 'proposals.md');
+  fs.mkdirSync(path.dirname(out), { recursive: true });
+  fs.writeFileSync(out, formatProposals(list, { notes }));
+  console.log(`yt measure propose: ${notes.length} findings from ${new Set(notes.map((n) => n.video)).size} videos (${file})`);
+  for (const p of list) console.log(`  ${p.text}`);
+  if (!list.length) console.log('  no kind is seen in two videos yet: one video\'s dip is a note');
+  console.log(`wrote measure/proposals.md; config is not changed: the owner says yes to each proposal`);
+}
+
+function measure(ctx, argv) {
+  if (argv[0] === 'propose') {
+    if (argv.length > 1) fail('measure', 'usage: yt measure propose');
+    return propose(ctx);
+  }
+  const { root, config } = ctx;
   let label = null;
   const pos = [];
   for (let i = 0; i < argv.length; i++) {
@@ -108,6 +132,12 @@ function measure({ root, config }, argv) {
   if (!reading.dips.length && !reading.replays.length) console.log(`  no dip over ${config.measure.dipPoints} points and no replay rise`);
   for (const w of reading.warnings) console.log(`  warning: ${w}`);
   console.log(`${replaced ? 'replaced' : 'wrote'} measure/${reading.label}.json`);
+  // the findings, for yt measure propose across videos
+  const findings = findingsOf(reading, { video: config.slug, raw, config });
+  const nf = notesFile(config);
+  fs.mkdirSync(path.dirname(nf), { recursive: true });
+  fs.writeFileSync(nf, mergeNotes(fs.existsSync(nf) ? fs.readFileSync(nf, 'utf8') : '', findings));
+  console.log(`noted ${findings.length} finding${findings.length === 1 ? '' : 's'} in ${nf}`);
   return { reading, out };
 }
 
