@@ -12,6 +12,7 @@ export const TOOLS = {
   init: 'init/init.mjs',
   moments: 'moments/moments.mjs',
   marker: 'marker/marker.mjs',
+  measure: 'measure/measure.mjs',
   motion: 'motion/motion.mjs',
   obs: 'obs/obs.mjs',
   outliers: 'outliers/outliers.mjs',
@@ -21,6 +22,7 @@ export const TOOLS = {
   root: 'core/root.mjs',
   scout: { exec: 'scout/bin/scout' },
   session: 'session/session.mjs',
+  shipped: 'measure/shipped.mjs',
   storyboard: 'storyboard/storyboard.mjs',
   wall: 'wall/wall.mjs',
 }
@@ -39,7 +41,7 @@ export function resolveTool(name) {
 // digest, weekly, dev and once send messages or run unattended: never from yt.
 const SCOUT_RECIPES = {
   scout: 0, pack: 0, 'add-pitches': 1, verdict: '+', 'verdict-undo': 1, 'import-outliers': '+', 'find-outliers': '+',
-  shipped: 2, suggest: '+', made: '+', 'seed-channels': '*', 'auth-youtube': 0, install: 0, test: 0, types: 0,
+  shipped: 2, 'video-detail': 1, suggest: '+', made: '+', 'seed-channels': '*', 'auth-youtube': 0, install: 0, test: 0, types: 0,
 }
 const NEVER_FROM_YT = ['digest', 'weekly', 'dev', 'once']
 

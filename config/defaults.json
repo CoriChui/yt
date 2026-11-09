@@ -83,6 +83,7 @@
   },
   "loudness": { "maxStepLu": null, "windowSec": 3 },
   "voice": { "file": null },
+  "measure": { "dipPoints": 5, "windowSec": 5 },
   "packaging": {
     "titleMax": 60, "closeSec": 20, "privacyWordsFile": null,
     "vendorNames": ["OpenAI", "ChatGPT", "GPT", "Gemini", "Copilot", "Codex", "DeepSeek", "Grok", "Llama", "Mistral"],
@@ -97,7 +98,7 @@
   "guard": {
     "denyCommands": ["googleapis\\.com/upload/youtube", "\\byoutube\\b.*\\bupload\\b", "\\bbutler\\s+push\\b"],
     "askCommands": ["^\\s*git\\s+push\\b"],
-    "noRecall": ["yt marker*", "yt hook pick*", "yt scout verdict*", "just verdict*", "yt rec stop*", "yt rec start*", "yt obs setup*", "yt storyboard approve*"],
+    "noRecall": ["yt shipped*", "yt marker*", "yt hook pick*", "yt scout verdict*", "just verdict*", "yt rec stop*", "yt rec start*", "yt obs setup*", "yt storyboard approve*"],
     "heavyCommands": ["\\bffmpeg\\b", "\\byt\\s+build\\b", "\\bremotion\\s+render\\b", "\\bwhisper-cli\\b", "\\byt\\s+cast\\b", "\\byt\\s+audio\\s+(?:cleanup|loudness|transcribe)\\b", "\\bagg\\b", "\\byt\\s+cut\\s+calibrate-still\\b", "\\byt\\s+storyboard\\b(?!\\s+(?:approve|status)\\b)"]
   },
   "resolve": { "maxTestedMajor": 20, "scriptName": "yt_import", "project": null, "hookAudioCheck": false, "waitSec": 180 },

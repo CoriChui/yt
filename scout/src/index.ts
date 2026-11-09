@@ -13,7 +13,7 @@ import { findOutliers } from './session/finder.js';
 import { basename, dirname, resolve } from 'node:path';
 import { execFile } from 'node:child_process';
 import { authorize, keychainStore } from './yt/oauth.js';
-import { ensureReachJob } from './yt/analytics.js';
+import { ensureReachJob, videoDetail } from './yt/analytics.js';
 import { setState } from './db.js';
 import { suggestFor } from './hooks/suggest.js';
 import { searchRecent } from './yt/recent.js';
@@ -97,6 +97,14 @@ async function session(): Promise<boolean> {
       if (!id || !video) throw new Error('usage: --shipped <pitch-id> <video id or link>');
       const p = linkShipped(id, video);
       console.log(`shipped: ${p.title} -> ${p.videoId}`);
+    });
+    return true;
+  }
+  if (has('--video-detail')) {
+    await command(async () => {
+      const [id] = after('--video-detail');
+      if (!id) throw new Error('usage: --video-detail <video-id>');
+      console.log(JSON.stringify(await videoDetail(id, now), null, 2));
     });
     return true;
   }

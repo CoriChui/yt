@@ -1,0 +1,85 @@
+// A measure reading: the scout's numbers for one upload (scout video-detail), with the retention curve put on
+// the cut's timeline. The upload is the final cut, so a second into the video is the same second on the
+// timeline; each point names the beat there (timelineStarts, the clock every other report uses). The reach
+// report arrives about 2 days late, so impressions and click rate read before 3 days are marked partial.
+import { readCut } from '../../roughcut/lib/cut.mjs';
+import { fmtTimeline, timelineStarts } from '../../roughcut/lib/timeline.mjs';
+import { findDips, findReplays } from './dips.mjs';
+
+export const PARTIAL_HOURS = 72;
+export const LABELS = ['48h', '7d'];
+
+/** The 11-character video id from an id, a watch link, a youtu.be link or a Shorts link; null otherwise. */
+export function videoIdOf(s) {
+  const t = String(s ?? '').trim();
+  if (/^[A-Za-z0-9_-]{11}$/.test(t)) return t;
+  const m = /(?:[?&]v=|youtu\.be\/|\/shorts\/)([A-Za-z0-9_-]{11})(?![A-Za-z0-9_-])/.exec(t);
+  return m ? m[1] : null;
+}
+
+/** The beat (1-based) playing at a timeline second; past the end, the last beat. */
+export function beatAt(starts, sec) {
+  const i = starts.findIndex((s) => sec >= s.start - 1e-6 && sec < s.end - 1e-6);
+  return i < 0 ? starts.length : i + 1;
+}
+
+const r2 = (x) => Math.round(x * 100) / 100;
+
+/** The curve on the timeline: [{ ratio, sec, at, watch (points, 100 = everyone), relative, beat }]. */
+export function mapCurve(retention, durationSec, read) {
+  const starts = timelineStarts(read);
+  return [...retention]
+    .sort((a, b) => a.ratio - b.ratio)
+    .map((p) => {
+      const sec = r2(p.ratio * durationSec);
+      return { ratio: p.ratio, sec, at: fmtTimeline(sec), watch: r2(p.watchRatio * 100), relative: p.relative, beat: beatAt(starts, sec) };
+    });
+}
+
+/** The label a reading gets when none is given: 48h before 4 days, else 7d. */
+export const labelFor = (ageHours) => (ageHours < 96 ? '48h' : '7d');
+
+/**
+ * detail: scout video-detail output. Returns the reading kept in measure/<label>.json: the numbers, the curve
+ * on the timeline, the dips and replays with their beat's label, shows and peak, and warnings.
+ */
+export function buildReading(detail, { label, shippedAt, raw, config }) {
+  const read = readCut(raw, { config });
+  const starts = timelineStarts(read);
+  const cutSec = starts.at(-1)?.end ?? 0;
+  const since = Date.parse(detail.publishedAt ?? '') || Date.parse(shippedAt ?? '');
+  const ageHours = Number.isFinite(since) ? Math.round((Date.parse(detail.fetchedAt) - since) / 36e5) : null;
+  const retention = mapCurve(detail.retention ?? [], detail.durationSec, read);
+  const opts = { ...config.measure, durationSec: detail.durationSec };
+  const named = (e) => ({ ...e, label: raw.beats[e.beat - 1]?.label ?? '', shows: raw.beats[e.beat - 1]?.shows ?? null, peak: raw.beats[e.beat - 1]?.peak ?? null });
+  const partial = ageHours === null || ageHours < PARTIAL_HOURS;
+  const warnings = [];
+  if (Math.abs(detail.durationSec - cutSec) > 1) warnings.push(`the upload is ${fmtTimeline(detail.durationSec)}, the cut is ${fmtTimeline(cutSec)}: beats are mapped by timeline time, so check the cut is the one uploaded`);
+  if (detail.reach?.error) warnings.push(`the reach report could not be read: ${detail.reach.error}`);
+  return {
+    label,
+    takenAt: detail.fetchedAt,
+    videoId: detail.videoId,
+    title: detail.title,
+    publishedAt: detail.publishedAt,
+    ageHours,
+    durationSec: detail.durationSec,
+    cutSec: r2(cutSec),
+    views: detail.views,
+    averageViewDuration: detail.averageViewDuration,
+    averageViewPercentage: detail.averageViewPercentage,
+    impressions: {
+      value: detail.reach?.impressions ?? 0,
+      ctr: detail.reach?.ctr ?? null,
+      days: detail.reach?.days ?? 0,
+      lastDay: detail.reach?.lastDay ?? null,
+      partial,
+      ...(partial ? { note: 'the reach report arrives about 2 days late; read impressions and click rate at 7 d' } : {}),
+    },
+    traffic: detail.traffic ?? [],
+    retention,
+    dips: findDips(retention, opts).map(named),
+    replays: findReplays(retention, opts).map(named),
+    warnings,
+  };
+}

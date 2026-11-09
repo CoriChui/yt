@@ -62,6 +62,11 @@ find-outliers +queries:
 shipped id video:
     npx tsx src/index.ts --shipped "$@"
 
+# one video's retention, traffic, stats and reach as JSON (read only; yt measure keeps the dated copy)
+[positional-arguments]
+video-detail id:
+    npx tsx src/index.ts --video-detail "$@"
+
 # one-time Google sign-in for the channel's private analytics (see docs/how-to/connect-youtube-analytics.md)
 auth-youtube:
     npx tsx src/index.ts --auth-youtube
