@@ -18,6 +18,7 @@ import { isRecording } from '../../hooks/lib/context.mjs'
 import { storyboardGate } from '../storyboard/lib/approval.mjs'
 import { expandHome, loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
 import { machine, runResolve } from './lib/resolve-click.mjs'
+import { motionListFor } from './lib/shot-beats.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const YT = path.join(here, '..', 'yt', 'yt.mjs')
@@ -144,7 +145,7 @@ export async function build({ root, config, file }, opts = {}) {
   let raw = null
   try { raw = JSON.parse(fs.readFileSync(file, 'utf8')) } catch { /* lint reports a broken cut list */ }
   if (raw?.beats?.length) {
-    const gate = storyboardGate(root, raw, { config, final: Boolean(opts.final) })
+    const gate = storyboardGate(root, raw, { config, final: Boolean(opts.final), motion: motionListFor(file, root)?.list ?? null })
     if (!gate.ok) {
       console.error(`yt build: ${gate.message}`)
       return false

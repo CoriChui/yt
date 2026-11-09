@@ -12,7 +12,9 @@
 // name; "dir:~/frames" links a whole folder; "frame:~/video.mp4@12.5" is a still taken from a video.
 // Drafts (default) are half size, written as <name>.draft.mp4; --final renders full size as <name>.mp4.
 // A render is kept when its key (<file>.key: the resolved props, the code of the scene that draws it,
-// the profile) is unchanged; --force renders anyway. --keys prints the current keys and stops.
+// the profile) is unchanged; --force renders anyway. A plain still gets a key too (with its frame), so the
+// storyboard can tell a stale still from a current one. --keys prints the current keys and stops:
+// { name: { draft, final, still: { draft, final } } }.
 // One bundle and one browser serve every shot of a run.
 import { spawnSync } from 'node:child_process'
 import crypto from 'node:crypto'
@@ -135,11 +137,17 @@ export async function main(args) {
     if (!(props.seconds > 0)) fail(`${shot.name}: no length (props.seconds or a cut-list beat)`)
     return { shot, comp, props }
   }
-  const keyOf = (p, prof) => renderKey({ comp: p.comp, props: p.props, srcDir, profile: prof, media: assetSignature(p.props, publicDir), remotion: REMOTION_VERSION })
+  const keyOf = (p, prof, still = null) => renderKey({ comp: p.comp, props: p.props, srcDir, profile: prof, media: assetSignature(p.props, publicDir), remotion: REMOTION_VERSION, still })
+  // the plain still (no --at) is the last frame; its key lets a reader tell a stale still from a current one
+  const lastFrame = p => Math.round(p.props.seconds * p.props.format.fps) - 1
 
   if (args.includes('--keys')) {
     const keys = {}
-    for (const shot of list.shots) keys[shot.name] = { draft: keyOf(prepare(shot, 'draft'), 'draft'), final: keyOf(prepare(shot, 'final'), 'final') }
+    for (const shot of list.shots) {
+      const d = prepare(shot, 'draft')
+      const f = prepare(shot, 'final')
+      keys[shot.name] = { draft: keyOf(d, 'draft'), final: keyOf(f, 'final'), still: { draft: keyOf(d, 'draft', lastFrame(d)), final: keyOf(f, 'final', lastFrame(f)) } }
+    }
     console.log(JSON.stringify(keys))
     return true
   }
@@ -152,7 +160,7 @@ export async function main(args) {
     const fps = p.props.format.fps
     const last = Math.round(p.props.seconds * fps) - 1
     const jobs = still
-      ? (atSecs ?? [null]).map(sec => ({ file: profileFile(path.join(out, sec === null ? `${shot.name}.png` : `${shot.name}@${sec}.png`), profile), frame: sec === null ? last : Math.min(last, Math.round(sec * fps)) }))
+      ? (atSecs ?? [null]).map(sec => ({ file: profileFile(path.join(out, sec === null ? `${shot.name}.png` : `${shot.name}@${sec}.png`), profile), frame: sec === null ? last : Math.min(last, Math.round(sec * fps)), ...(sec === null ? { key: keyOf(p, profile, last) } : {}) }))
       : [{ file: profileFile(path.join(out, `${shot.name}.mp4`), profile), key: keyOf(p, profile) }]
     for (const job of jobs) {
       if (!still && !force && fs.existsSync(job.file) && readKey(job.file) === job.key) {
@@ -187,7 +195,7 @@ export async function main(args) {
         // what it was rendered from, so a check can tell a stale render from a current one
         fs.writeFileSync(`${t.file}.props.json`, JSON.stringify(shotProps(list, t.shot, { config, cut })))
         fs.writeFileSync(keyFile(t.file), t.key)
-      }
+      } else if (t.key) fs.writeFileSync(keyFile(t.file), t.key)
       console.log(`  ${t.shot.name}: ${t.props.seconds.toFixed(1)} s -> ${t.file} (${((Date.now() - t1) / 1000).toFixed(0)} s, ${profile})`)
     }
   } finally {

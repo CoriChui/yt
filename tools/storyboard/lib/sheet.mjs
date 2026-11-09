@@ -1,20 +1,31 @@
 // The storyboard sheet, two ways: an HTML page and a PNG contact sheet of the same tiles. A tile is one
 // beat: its frame (or a card), the timeline time large, the beat number, label and scene, the voice line
-// in full, and what the frame is. Everything from the cut list is escaped in the HTML; in the PNG, text
-// reaches ffmpeg only through files with expansion off, so no character can break a filter.
+// in full, and what the frame is. Both name the cut's fingerprint, the one the owner's approval records.
+// Everything from the cut list is escaped in the HTML; in the PNG, text reaches ffmpeg only through files
+// with expansion off, and ffmpeg runs inside the work folder with bare file names, so no character in the
+// text or in a path can break a filter. The HTML is the full-fidelity copy: the PNG draws with one font,
+// and how well it shapes scripts like Arabic depends on the ffmpeg build.
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { existsSync, mkdirSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { extname, join, relative, sep } from 'node:path';
+
+import { expandHome } from '../../core/lib/project.mjs';
 
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 const KIND = { footage: 'source frame', focus: 'push-in render', motion: 'graphic', placeholder: 'placeholder', missing: 'missing' };
 
-/** tiles: [{ beat, time, len, label, scene, voice, evidence, kind, image, card, note }]. htmlDir: where the page is written (images are linked relative to it). */
-export function sheetHtml(tiles, { title, htmlDir }) {
+// a relative link with each segment URL-encoded, so # ? % and spaces in a path still load
+const href = (from, to) => relative(from, to).split(sep).map((s) => (s === '..' ? s : encodeURIComponent(s))).join('/');
+
+/**
+ * tiles: [{ beat, time, len, label, scene, voice, evidence, kind, image, card, note }]. htmlDir: where the page
+ * is written (images are linked relative to it). hash: the cut's fingerprint.
+ */
+export function sheetHtml(tiles, { title, htmlDir, hash = null }) {
   const cards = tiles.map((t) => {
     const picture = t.image
-      ? `<img src="${esc(relative(htmlDir, t.image))}" alt="beat ${t.beat}">`
+      ? `<img src="${esc(href(htmlDir, t.image))}" alt="beat ${t.beat}">`
       : `<div class="card ${t.kind}">${esc(t.card ?? t.note ?? '')}</div>`;
     const voice = String(t.voice ?? '').trim() ? esc(t.voice) : '<span class="none">no voice line</span>';
     const foot = [t.evidence, KIND[t.kind] ?? t.kind, t.note].filter(Boolean).map(esc).join(' · ');
@@ -49,7 +60,7 @@ export function sheetHtml(tiles, { title, htmlDir }) {
 </head>
 <body>
 <h1>${esc(title)}</h1>
-<p class="sub">${tiles.length} beats. Times are timeline times: give notes by them.</p>
+<p class="sub">${tiles.length} beats.${hash ? ` Cut ${esc(String(hash).slice(0, 8))}.` : ''} Times are timeline times: give notes by them.</p>
 <main>
 ${cards.join('\n')}
 </main>
@@ -58,12 +69,40 @@ ${cards.join('\n')}
 `;
 }
 
-/** Splits text into lines of at most `max` characters, at spaces (a longer word gets a line of its own). */
+// East Asian wide and fullwidth characters (and most emoji) take two columns
+const WIDE = /[ᄀ-ᅟ⺀-〾ぁ-㏿㐀-䶿一-鿿ꀀ-꓏가-힣豈-﫿︰-﹏＀-｠￠-￦\u{1F300}-\u{1F64F}\u{1F900}-\u{1F9FF}\u{20000}-\u{3FFFD}]/u;
+
+/** The width of a text in columns: a wide character counts 2. */
+export const textWidth = (s) => [...String(s)].reduce((n, c) => n + (WIDE.test(c) ? 2 : 1), 0);
+
+/** The longest start of a text that fits in `max` columns. */
+function fit(text, max) {
+  let out = '';
+  for (const c of text) {
+    if (textWidth(out + c) > max) break;
+    out += c;
+  }
+  return out;
+}
+
+/** A word wider than `max` in pieces that fit (text with no spaces, like CJK, is one long word). */
+function pieces(word, max) {
+  const out = [];
+  let rest = word;
+  while (textWidth(rest) > max) {
+    const p = fit(rest, max) || [...rest][0];
+    out.push(p);
+    rest = rest.slice(p.length);
+  }
+  return rest ? [...out, rest] : out;
+}
+
+/** Splits text into lines at most `max` columns wide, at spaces; a wider word is broken into pieces. */
 export function wrapLine(text, max) {
   const lines = [];
   let cur = '';
-  for (const word of String(text).split(/\s+/).filter(Boolean)) {
-    if (cur && (cur + ' ' + word).length > max) {
+  for (const word of String(text).split(/\s+/).filter(Boolean).flatMap((w) => pieces(w, max))) {
+    if (cur && textWidth(`${cur} ${word}`) > max) {
       lines.push(cur);
       cur = word;
     } else cur = cur ? `${cur} ${word}` : word;
@@ -76,51 +115,87 @@ export function wrapLine(text, max) {
 export function captionLines(t, max) {
   const voice = String(t.voice ?? '').trim();
   return [
-    `${t.time}  beat ${t.beat}  ${t.label ?? ''}`.slice(0, max),
+    fit(`${t.time}  beat ${t.beat}  ${t.label ?? ''}`, max),
     ...(voice ? wrapLine(voice, max) : ['(no voice line)']),
     ...(t.note ? wrapLine(t.note, max) : []),
   ];
 }
 
-const ff = (args) => {
-  const r = spawnSync('ffmpeg', ['-v', 'error', '-y', ...args], { encoding: 'utf8' });
+// fonts with wide coverage that ship with macOS, tried after the configured ones
+const FALLBACK_FONTS = ['/System/Library/Fonts/Supplemental/Arial Unicode.ttf', '/System/Library/Fonts/Supplemental/Arial.ttf'];
+
+/** The font file the PNG draws with: storyboard.font, then look.slateFont, then a macOS font with wide coverage. Null: ffmpeg's default. */
+export function pickFont(config) {
+  return [config.storyboard?.font, config.look?.slateFont, ...FALLBACK_FONTS].filter(Boolean).map((f) => expandHome(f)).find((f) => existsSync(f)) ?? null;
+}
+
+const even = (n) => Math.ceil(n / 2) * 2;
+
+const ff = (args, cwd) => {
+  const r = spawnSync('ffmpeg', ['-v', 'error', '-y', ...args], { encoding: 'utf8', cwd });
   if (r.status !== 0) throw new Error(`ffmpeg: ${(r.stderr || '').trim().split('\n').pop()}`);
 };
 
-/** The PNG contact sheet: tiles of tileWidth in `columns` columns, each with its caption band. */
-export function sheetPng(tiles, file, { columns = 3, tileWidth = 640, work }) {
+/** Throws, naming the tile, unless every tile file is w x h (the tile filter drops frames when the size changes). */
+export function checkTiles(files, w, h) {
+  for (const f of files) {
+    const r = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', f], { encoding: 'utf8' });
+    const [fw, fh] = r.stdout.trim().split(',').map(Number);
+    if (fw !== w || fh !== h) throw new Error(`storyboard tile ${f.split(sep).pop()} is ${fw}x${fh}, the others are ${w}x${h}`);
+  }
+}
+
+/**
+ * The PNG contact sheet: tiles of tileWidth in `columns` columns, each with its caption band, under a header
+ * line when one is given. font: a font file (pickFont). Every tile has the same even size and pixel format.
+ * Returns the layout: { tileW, tileH, top, columns, rows, fontSize, maxChars }.
+ */
+export function sheetPng(tiles, file, { columns = 3, tileWidth = 640, work, header = null, font = null }) {
   if (!tiles.length) throw new Error('the cut list has no beats');
   rmSync(work, { recursive: true, force: true });
   mkdirSync(work, { recursive: true });
-  const w = tileWidth;
-  const h = Math.round((w * 9) / 16 / 2) * 2;
-  const font = Math.max(12, Math.round(w / 30));
-  const lineH = font + 6;
-  const max = Math.floor(w / (font * 0.56));
+  // ffmpeg runs in work and every file a filter names is a bare name there, so the path never reaches a filter
+  const fontArg = font ? `fontfile=font${extname(font)}:` : '';
+  if (font) symlinkSync(font, join(work, `font${extname(font)}`));
+  const w = even(tileWidth);
+  const h = even((w * 9) / 16);
+  const size = Math.max(12, Math.round(w / 30));
+  const lineH = size + 6;
+  const max = Math.floor((w - 20) / (size * 0.56));
   const captions = tiles.map((t) => captionLines(t, max));
-  const capH = Math.max(...captions.map((c) => c.length)) * lineH + 16;
-  const text = (f, x, y, size, color) => `drawtext=textfile='${f}':expansion=none:fontsize=${size}:fontcolor=${color}:x=${x}:y=${y}`;
+  const capH = even(Math.max(...captions.map((c) => c.length)) * lineH + 16);
+  const tileH = h + capH;
+  const text = (f, x, y, sz, color) => `drawtext=${fontArg}textfile=${f}:expansion=none:fontsize=${sz}:fontcolor=${color}:x=${x}:y=${y}`;
   // one drawtext per line: drawtext draws a newline inside a text file as a missing-glyph box
-  const lines = (stem, list, x, y0, size, color) => list.map((l, k) => {
+  const lines = (stem, list, x, y0, sz, color) => list.map((l, k) => {
     const f = `${stem}_${k}.txt`;
-    writeFileSync(f, l);
-    return text(f, x, typeof y0 === 'number' ? y0 + k * (size + 6) : `${y0}+${k * (size + 6)}`, size, color);
+    writeFileSync(join(work, f), l);
+    return text(f, x, y0 + k * (sz + 6), sz, color);
   }).join(',');
+  const tileName = (i) => `tile_${String(i).padStart(4, '0')}.png`;
   tiles.forEach((t, i) => {
-    const band = `pad=${w}:${h + capH}:0:0:color=0x1b1b24,${lines(join(work, `cap_${i}`), captions[i], 10, h + 8, font, 'white')}`;
-    const out = join(work, `tile_${String(i).padStart(4, '0')}.png`);
+    const band = `pad=${w}:${tileH}:0:0:color=0x1b1b24,${lines(`cap_${i}`, captions[i], 10, h + 8, size, 'white')},format=rgb24`;
     if (t.image) {
-      ff(['-i', t.image, '-frames:v', '1', '-vf', `scale=${w}:${h}:force_original_aspect_ratio=decrease,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2:color=black,${band}`, out]);
+      ff(['-pattern_type', 'none', '-i', t.image, '-frames:v', '1', '-vf', `scale=${w}:${h}:force_original_aspect_ratio=decrease,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2:color=black,${band}`, tileName(i)], work);
     } else {
       const card = wrapLine(t.card ?? t.note ?? '', Math.floor(max * 0.8));
-      const top = Math.round(h / 2 - (card.length * (font + 8)) / 2);
-      ff(['-f', 'lavfi', '-i', `color=c=${t.kind === 'missing' ? '0x3a1c1c' : '0x2a2a36'}:s=${w}x${h}`, '-frames:v', '1', '-vf', `${lines(join(work, `card_${i}`), card, '(w-text_w)/2', top, font + 2, '0xb8b8c8')},${band}`, out]);
+      const top = Math.round(h / 2 - (card.length * (size + 8)) / 2);
+      ff(['-f', 'lavfi', '-i', `color=c=${t.kind === 'missing' ? '0x3a1c1c' : '0x2a2a36'}:s=${w}x${h}`, '-frames:v', '1', '-vf', `${lines(`card_${i}`, card, '(w-text_w)/2', top, size + 2, '0xb8b8c8')},${band}`, tileName(i)], work);
     }
   });
   const rows = Math.ceil(tiles.length / columns);
   // the tile filter only writes a full grid, so blank tiles fill the last row
-  for (let i = tiles.length; i < rows * columns; i++) ff(['-f', 'lavfi', '-i', `color=c=0x111118:s=${w}x${h + capH}`, '-frames:v', '1', join(work, `tile_${String(i).padStart(4, '0')}.png`)]);
-  const count = readdirSync(work).filter((f) => f.startsWith('tile_')).length;
-  if (count !== rows * columns) throw new Error(`expected ${rows * columns} tiles, made ${count}`);
-  ff(['-framerate', '1', '-i', join(work, 'tile_%04d.png'), '-vf', `tile=${columns}x${rows}:padding=8:margin=8:color=0x111118`, '-frames:v', '1', file]);
+  for (let i = tiles.length; i < rows * columns; i++) ff(['-f', 'lavfi', '-i', `color=c=0x111118:s=${w}x${tileH}`, '-frames:v', '1', '-vf', 'format=rgb24', tileName(i)], work);
+  const made = readdirSync(work).filter((f) => f.startsWith('tile_')).sort();
+  if (made.length !== rows * columns) throw new Error(`expected ${rows * columns} tiles, made ${made.length}`);
+  checkTiles(made.map((f) => join(work, f)), w, tileH);
+  const band = header ? even(size + 20) : 0;
+  let vf = `tile=${columns}x${rows}:padding=8:margin=8:color=0x111118`;
+  if (header) {
+    writeFileSync(join(work, 'header.txt'), fit(header, Math.floor((columns * w) / (size * 0.56))));
+    vf += `,pad=iw:ih+${band}:0:${band}:color=0x111118,${text('header.txt', 8, Math.round(band / 2), size, '0xf5c26b')}`;
+  }
+  // -update: one picture, so a % in the sheet's own path is never read as a frame number
+  ff(['-framerate', '1', '-i', 'tile_%04d.png', '-vf', vf, '-frames:v', '1', '-update', '1', file], work);
+  return { tileW: w, tileH, top: band + 8, columns, rows, fontSize: size, maxChars: max };
 }

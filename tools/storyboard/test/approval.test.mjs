@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
 import { loadConfig } from '../../core/lib/project.mjs'
+import { cutHash } from '../../roughcut/lib/cut-hash.mjs'
 import { approve, approvalStatus, clearApproval, storyboardGate } from '../lib/approval.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -14,10 +15,13 @@ const sample = JSON.parse(readFileSync(join(here, '..', '..', '..', 'sample', 'c
 const { config } = loadConfig(null)
 const root = () => mkdtempSync(join(tmpdir(), 'yt-appr-'))
 const now = () => new Date('2026-11-10T12:00:00.000Z')
+// the storyboard the owner was shown: its sidecar record
+const shown = (cut, motion = null) => ({ hash: cutHash(cut, { motion }), at: now().toISOString() })
+const hasFfmpeg = spawnSync('ffmpeg', ['-version']).status === 0
 
 test('an approval holds while the cut stays the same, and goes stale with the beat that changed', () => {
   const r = root()
-  approve(r, sample, 'looks right', { config, now })
+  approve(r, sample, 'looks right', { config, record: shown(sample), now })
   assert.equal(approvalStatus(r, sample, { config }).state, 'approved')
   const tidied = structuredClone(sample)
   tidied.beats[0].note = 'moved a note'
@@ -29,15 +33,42 @@ test('an approval holds while the cut stays the same, and goes stale with the be
   assert.deepEqual(s.changed, ['beat 2 at 0:01.0'])
   const longer = { ...sample, beats: [...sample.beats, { label: 'More', placeholder: 2 }] }
   assert.deepEqual(approvalStatus(r, longer, { config }).changed, ['beat 4 at 0:08.0 is new'])
+  const music = { ...sample, music: [{ src: 'A', from: 1 }] }
+  assert.deepEqual(approvalStatus(r, music, { config }).changed, ['the music'])
 })
 
 test('clear voids the newest approval; with nothing to clear it writes nothing', () => {
   const r = root()
   assert.equal(clearApproval(r, { now }), null)
   assert.equal(existsSync(join(r, 'storyboard', 'approvals.jsonl')), false)
-  approve(r, sample, 'yes', { config, now })
+  approve(r, sample, 'yes', { config, record: shown(sample), now })
   assert.equal(clearApproval(r, { now }).words, 'yes')
   assert.equal(approvalStatus(r, sample, { config }).state, 'none')
+})
+
+test('an approval is refused for a cut nobody saw, a cut that does not read, or no beats', () => {
+  const r = root()
+  assert.throws(() => approve(r, sample, 'yes', { config, record: null, now }), /make the storyboard with yt storyboard and show it first/)
+  const changed = structuredClone(sample)
+  changed.beats[1].voice = 'A new line.'
+  assert.throws(() => approve(r, changed, 'yes', { config, record: shown(sample), now }), /make the storyboard with yt storyboard and show it first/, 'the sheet shows another cut')
+  const broken = structuredClone(sample)
+  broken.beats[0].src = 'nope'
+  assert.throws(() => approve(r, broken, 'yes', { config, record: shown(broken), now }), /the cut list has problems: run yt cut lint/)
+  assert.throws(() => approve(r, { ...sample, beats: [] }, 'yes', { config, record: shown({ ...sample, beats: [] }), now }), /the cut list has no beats/)
+  assert.equal(existsSync(join(r, 'storyboard', 'approvals.jsonl')), false, 'nothing recorded')
+})
+
+test('a cut list with problems never crashes status or the build gate', () => {
+  const r = root()
+  approve(r, sample, 'yes', { config, record: shown(sample), now })
+  const broken = structuredClone(sample)
+  broken.beats[0].src = 'nope'
+  broken.beats[1].in = 'x:y'
+  const s = approvalStatus(r, broken, { config })
+  assert.equal(s.state, 'broken')
+  assert.match(s.message, /the cut list has problems: run yt cut lint/)
+  assert.deepEqual(storyboardGate(r, broken, { config, final: true }), { ok: true, message: null }, 'lint, the first step, stops the build and names the problems')
 })
 
 test('the gate: a final build needs a current approval, a rough build only warns', () => {
@@ -48,7 +79,7 @@ test('the gate: a final build needs a current approval, a rough build only warns
   const rough = storyboardGate(r, sample, { config, final: false })
   assert.equal(rough.ok, true)
   assert.match(rough.message, /not approved/)
-  approve(r, sample, 'go', { config, now })
+  approve(r, sample, 'go', { config, record: shown(sample), now })
   const changed = structuredClone(sample)
   changed.beats[0].in = 0.5
   const stale = storyboardGate(r, changed, { config, final: true })
@@ -57,13 +88,23 @@ test('the gate: a final build needs a current approval, a rough build only warns
   assert.deepEqual(storyboardGate(r, sample, { config, final: true }), { ok: true, message: null })
 })
 
-test('approve prints its undo, and is kept out of up-arrow recall', () => {
-  const yt = join(here, '..', '..', 'yt', 'yt.mjs')
+const yt = join(here, '..', '..', 'yt', 'yt.mjs')
+function video(cut = sample) {
   const dir = root()
-  writeFileSync(join(dir, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'p' }, paths: { output: join(dir, 'out') } }))
-  writeFileSync(join(dir, 'cut.json'), JSON.stringify(sample))
+  writeFileSync(join(dir, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'p' }, paths: { output: join(dir, 'out'), outputBase: join(dir, 'base') } }))
+  writeFileSync(join(dir, 'cut.json'), JSON.stringify(cut))
   const run = (...a) => spawnSync(process.execPath, [yt, 'storyboard', ...a], { cwd: dir, encoding: 'utf8', env: { ...process.env, YT_PROJECT: dir } })
+  return { dir, run }
+}
+
+test('approve needs the storyboard made first, prints its undo, and is kept out of up-arrow recall', { skip: !hasFfmpeg && 'no ffmpeg' }, () => {
+  const { run } = video()
   assert.equal(run('approve').status, 2, 'approve needs the owner\'s words')
+  const early = run('approve', '--words', 'looks right to me')
+  assert.equal(early.status, 1)
+  assert.match(early.stderr, /make the storyboard with yt storyboard and show it first/)
+  const made = run()
+  assert.equal(made.status, 0, made.stderr)
   const ok = run('approve', '--words', 'looks right to me')
   assert.equal(ok.status, 0, ok.stderr)
   assert.match(ok.stdout, /undo: yt storyboard approve --clear/)
@@ -71,4 +112,42 @@ test('approve prints its undo, and is kept out of up-arrow recall', () => {
   assert.match(run('approve', '--clear').stdout, /cleared/)
   assert.match(run('status').stdout, /not approved/)
   assert.ok(config.guard.noRecall.includes('yt storyboard approve*'))
+})
+
+test('the undo works on a broken cut, and a cut path before --clear is not mistaken for a flag value', () => {
+  const r = root()
+  approve(r, sample, 'yes', { config, record: shown(sample), now })
+  const { dir, run } = video()
+  mkdirSync(join(dir, 'storyboard'))
+  writeFileSync(join(dir, 'storyboard', 'approvals.jsonl'), readFileSync(join(r, 'storyboard', 'approvals.jsonl')))
+  writeFileSync(join(dir, 'cut.json'), '{ not json')
+  const c = run('cut.json', '--clear')
+  assert.equal(c.status, 2, 'approve comes first')
+  const cleared = run('approve', 'cut.json', '--clear')
+  assert.equal(cleared.status, 0, cleared.stderr)
+  assert.match(cleared.stdout, /cleared the approval/)
+})
+
+test('status on a cut list with problems names yt cut lint, with no stack trace', () => {
+  const broken = structuredClone(sample)
+  broken.beats[0].src = 'nope'
+  const { run } = video(broken)
+  const s = run('status')
+  assert.match(s.stdout + s.stderr, /the cut list has problems: run yt cut lint/)
+  assert.doesNotMatch(s.stderr, /at .*\.mjs:\d+/)
+})
+
+test('yt storyboard takes no frames while OBS records, and the hooks hold it back; approve and status stay free', () => {
+  const { dir, run } = video()
+  mkdirSync(join(dir, 'base', 'other', 'state'), { recursive: true })
+  writeFileSync(join(dir, 'base', 'other', 'state', 'recording.json'), '{}')
+  const r = run()
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /OBS is recording/)
+  assert.equal(existsSync(join(dir, 'out', 'storyboard')), false, 'no frames taken')
+  assert.match(run('status').stdout, /not approved yet/)
+  const heavy = config.guard.heavyCommands.map(p => new RegExp(p))
+  const blocked = (c) => heavy.some(re => re.test(c))
+  for (const c of ['yt storyboard', 'yt storyboard cut.json', 'cd v && yt storyboard']) assert.ok(blocked(c), c)
+  for (const c of ['yt storyboard approve --words "yes"', 'yt storyboard approve --clear', 'yt storyboard status']) assert.ok(!blocked(c), c)
 })

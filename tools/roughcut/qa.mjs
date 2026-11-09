@@ -28,6 +28,7 @@ import { fileURLToPath } from 'node:url';
 
 import { expandHome } from '../core/lib/project.mjs';
 import { closure, sceneFile } from '../motion/lib/cache.mjs';
+import { shotsByBeat } from './lib/shot-beats.mjs';
 import { focusDir, focusFile, pickFocus } from './focus.mjs';
 import { readCut } from './lib/cut.mjs';
 import { readFx, privatePatterns, GLIDE_AT, GLIDE_DUR } from './lib/focus.mjs';
@@ -93,15 +94,8 @@ export function checkResolveReport(text, { items, frames, name }) {
   return out;
 }
 
-/** The motion shot that draws each beat: Map of beat number to shot. A shot names its beat by number or label start. */
-export function shotsByBeat(shots, beats) {
-  const out = new Map();
-  for (const s of shots) {
-    const b = typeof s.beat === 'number' ? beats[s.beat - 1] : beats.find((x) => String(x.label ?? '').startsWith(s.beat ?? '\u0000'));
-    if (b && !out.has(b.n)) out.set(b.n, s);
-  }
-  return out;
-}
+// The motion shot that draws each beat (lib/shot-beats.mjs, shared with the storyboard and the cut fingerprint).
+export { shotsByBeat }
 
 function planFor(shots, beat, dir) {
   const name = path.basename(focusFile(dir, beat.b), '.mp4');

@@ -33,6 +33,7 @@ import { fmtTimeline } from './lib/timeline.mjs'
 import { luaString, resolveScriptDirs } from './lib/resolve.mjs'
 import { runQa } from './qa.mjs'
 import { paperEdit } from './lib/paper.mjs'
+import { motionListFor } from './lib/shot-beats.mjs'
 
 const USAGE = 'usage: yt cut lint|story|coverage|honesty|verify|focus|timeline|preview|qa [cut.json] [options] | yt cut paper [cut.json] | yt cut install-resolve | yt cut calibrate-still [--labels file]'
 
@@ -248,7 +249,7 @@ else if (sub === 'paper') {
   try { verify = JSON.parse(readFileSync(join(verifyDir(config, file), 'report.json'), 'utf8')) } catch { /* no verify run yet */ }
   try {
     const out = join(root, 'paper-edit.md')
-    writeFileSync(out, paperEdit(raw, { config, verify }))
+    writeFileSync(out, paperEdit(raw, { config, verify, motion: motionListFor(file, root)?.list ?? null }))
     console.log(`yt cut: paper edit in ${out}`)
   } catch (e) { fail(e.message) }
 }

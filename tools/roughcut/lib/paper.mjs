@@ -14,16 +14,21 @@ function picture(raw, b) {
   return `${graphic}${b.src} ${fmtSource(b.inSec)}${speed}`
 }
 
-/** cut: the raw cut list. verify: verify's report.json rows ({ beat, status }), when there is one. */
-export function paperEdit(cut, { config, verify = null } = {}) {
+/**
+ * cut: the raw cut list. verify: verify's report.json rows ({ beat, label, src, status }), when there is one.
+ * A row counts only for the beat with its number, label and source, so a reordered cut never shows another
+ * beat's status. motion: the parsed motion list, for the fingerprint.
+ */
+export function paperEdit(cut, { config, verify = null, motion = null } = {}) {
   if (!Array.isArray(cut.beats) || !cut.beats.length) throw new Error('the cut list has no beats')
   const read = readCut(cut, { config })
   const starts = timelineStarts(read)
-  const status = new Map((verify ?? []).map((r) => [r.beat, r.status]))
+  const rows = Array.isArray(verify) ? verify : []
+  const statusOf = (raw, n) => rows.find((r) => r?.beat === n && r.label === String(raw.label ?? '') && (r.src ?? null) === (raw.src ?? null))?.status
   const out = [
     `# Paper edit: ${cut.name ?? 'cut'}`,
     '',
-    `${cut.beats.length} beats, ${fmtTimeline(starts.at(-1).end)} long. Cut ${cutHash(cut).slice(0, 8)}. Times are timeline times.`,
+    `${cut.beats.length} beats, ${fmtTimeline(starts.at(-1).end)} long. Cut ${cutHash(cut, { motion }).slice(0, 8)}. Times are timeline times.`,
   ]
   let scene
   read.beats.forEach((b, i) => {
@@ -36,7 +41,8 @@ export function paperEdit(cut, { config, verify = null } = {}) {
     if (raw.evidence) parts.push(raw.evidence)
     let line = `- **${fmtTimeline(starts[i].start)}** beat ${i + 1} "${raw.label ?? ''}" (${secs(starts[i].end - starts[i].start)}): ${parts.join(', ')}.`
     if (raw.decisions?.length) line += ` Decisions ${raw.decisions.join(', ')}.`
-    if (status.has(i + 1)) line += ` Verify: ${status.get(i + 1)}.`
+    const status = statusOf(raw, i + 1)
+    if (status) line += ` Verify: ${status}.`
     out.push(line, `  > ${String(raw.voice ?? '').trim() ? String(raw.voice).trim().replace(/\n+/g, ' ') : '(no voice line)'}`)
   })
   return out.join('\n') + '\n'

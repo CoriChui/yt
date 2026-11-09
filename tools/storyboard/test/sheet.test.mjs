@@ -1,15 +1,17 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
 import { resolveTool } from '../../yt/lib/dispatch.mjs'
-import { captionLines, sheetHtml, sheetPng, wrapLine } from '../lib/sheet.mjs'
+import { loadConfig } from '../../core/lib/project.mjs'
+import { captionLines, checkTiles, pickFont, sheetHtml, sheetPng, textWidth, wrapLine } from '../lib/sheet.mjs'
 
 const hasFfmpeg = spawnSync('ffmpeg', ['-version']).status === 0
+const skipFf = !hasFfmpeg && 'no ffmpeg'
 const tile = (over = {}) => ({ beat: 1, time: '0:01.0', len: 4, label: 'Beat', scene: 'S01', voice: 'A line.', evidence: 'footage', kind: 'footage', image: null, ...over })
 
 test('the HTML shows every field and escapes what the cut list says', () => {
@@ -51,6 +53,89 @@ test('the PNG has one tile per beat in the configured columns', { skip: !hasFfmp
   assert.equal(w, 3 * 320 + 4 * 8, 'three tiles across with an 8 px gap and margin')
   assert.ok(h > 2 * 180, 'two rows of frames plus their captions')
   for (const f of readdirSync(join(dir, 'work')).filter(f => f.endsWith('.txt'))) assert.ok(!readFileSync(join(dir, 'work', f), 'utf8').includes('\n'), `${f}: one line per text file (a newline draws as a box)`)
+})
+
+// the share of a region's pixels that are the sheet's background colour
+function bgShare(file, x, y, w, h) {
+  const r = spawnSync('ffmpeg', ['-v', 'error', '-i', file, '-vf', `crop=${w}:${h}:${x}:${y},format=rgb24`, '-f', 'rawvideo', '-'], { maxBuffer: 1e8 })
+  let bg = 0
+  for (let i = 0; i < r.stdout.length; i += 3) if (r.stdout[i] === 0x11 && r.stdout[i + 1] === 0x11 && r.stdout[i + 2] === 0x18) bg++
+  return bg / (r.stdout.length / 3)
+}
+const probe = (f) => spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', f], { encoding: 'utf8' }).stdout.trim().split(',').map(Number)
+const testImage = (dir) => {
+  const img = join(dir, 'a.jpg')
+  spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=640x360', '-frames:v', '1', '-update', '1', img])
+  return img
+}
+
+test('at tile width 640 with a 3-line caption, every cell of the PNG holds its tile', { skip: skipFf }, () => {
+  const dir = mkdtempSync(join(tmpdir(), 'yt-sheet-'))
+  const img = testImage(dir)
+  const voice = 'word '.repeat(16).trim()
+  const tiles = [tile({ image: img, voice }), tile({ beat: 2, kind: 'placeholder', card: 'later', voice }), tile({ beat: 3, image: img, voice })]
+  const out = join(dir, 'sheet.png')
+  const L = sheetPng(tiles, out, { columns: 2, tileWidth: 640, work: join(dir, 'work') })
+  assert.equal(L.tileH % 2, 0, 'an even tile height')
+  const [w, h] = probe(out)
+  assert.equal(w, 2 * 640 + 3 * 8)
+  assert.equal(h, L.top + L.rows * L.tileH + (L.rows - 1) * 8 + 8)
+  tiles.forEach((_, i) => {
+    const x = 8 + (i % 2) * (640 + 8)
+    const y = L.top + Math.floor(i / 2) * (L.tileH + 8)
+    assert.ok(bgShare(out, x, y, 640, L.tileH) < 0.5, `cell ${i + 1} holds its tile`)
+  })
+})
+
+test('tiles of different sizes are refused before tiling, by name', { skip: skipFf }, () => {
+  const dir = mkdtempSync(join(tmpdir(), 'yt-sheet-'))
+  const a = join(dir, 'tile_0000.png')
+  const b = join(dir, 'tile_0001.png')
+  spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=s=64x36', '-frames:v', '1', a])
+  spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=s=64x38', '-frames:v', '1', b])
+  assert.throws(() => checkTiles([a, b], 64, 36), /tile_0001\.png is 64x38, the others are 64x36/)
+  assert.doesNotThrow(() => checkTiles([a], 64, 36))
+})
+
+test('the sheet names the cut fingerprint: in the HTML and in a header line of the PNG', { skip: skipFf }, () => {
+  const html = sheetHtml([tile()], { title: 't', htmlDir: '/o', hash: '1a2b3c4d5e6f' })
+  assert.match(html, /Cut 1a2b3c4d\b/)
+  const dir = mkdtempSync(join(tmpdir(), 'yt-sheet-'))
+  const out = join(dir, 'sheet.png')
+  const L = sheetPng([tile({ image: testImage(dir) })], out, { columns: 1, tileWidth: 320, work: join(dir, 'work'), header: 'Storyboard: c  Cut 1a2b3c4d' })
+  assert.ok(L.top > 8, 'a header band above the tiles')
+  assert.ok(bgShare(out, 8, 0, 300, L.top) < 0.995, 'the header line is drawn')
+})
+
+test('CJK captions wrap by their width (wide characters count 2) and the PNG draws them with a wide font', { skip: skipFf }, () => {
+  assert.equal(textWidth('ab'), 2)
+  assert.equal(textWidth('終わった'), 8)
+  const voice = 'タイマーは一秒ずつ数えて、終わるとベルが鳴ります。これは一つの仕様から一つのエージェントが作りました。'
+  const dir = mkdtempSync(join(tmpdir(), 'yt-sheet-'))
+  const out = join(dir, 'sheet.png')
+  const { config } = loadConfig(null)
+  const font = pickFont(config)
+  assert.ok(font && existsSync(font), 'a font file that exists')
+  if (existsSync(config.storyboard.font ?? '')) assert.equal(font, config.storyboard.font, 'the wide-coverage storyboard font comes before the slate font')
+  assert.equal(pickFont({ storyboard: { font: '/no/such.ttf' }, look: { slateFont: font } }), font, 'a missing font falls back')
+  const L = sheetPng([tile({ image: testImage(dir), voice }), tile({ beat: 2, kind: 'placeholder', card: '後で' })], out, { columns: 2, tileWidth: 320, work: join(dir, 'work'), font })
+  const lines = captionLines(tile({ voice }), L.maxChars)
+  assert.ok(lines.length > 2, 'the line wraps')
+  for (const l of lines) assert.ok(10 + textWidth(l) * L.fontSize * 0.56 <= 320, `"${l}" fits the tile`)
+  assert.equal(lines.slice(1).join(''), voice, 'no character lost')
+})
+
+test('a work folder with a quote, a colon, a percent and a hash in its path still makes the PNG', { skip: skipFf }, () => {
+  const dir = join(mkdtempSync(join(tmpdir(), 'yt-sheet-')), "v'id:1 %d #2")
+  mkdirSync(dir)
+  const out = join(dir, 'sheet.png')
+  sheetPng([tile({ image: testImage(dir) }), tile({ beat: 2, kind: 'placeholder', card: 'later' })], out, { columns: 2, tileWidth: 320, work: join(dir, 'work'), header: 'Cut 1a2b3c4d' })
+  assert.ok(existsSync(out))
+})
+
+test('image paths in the HTML are URL-encoded segment by segment', () => {
+  const html = sheetHtml([tile({ image: '/o/storyboard/frames/a #1?x%.jpg' })], { title: 't', htmlDir: '/o/storyboard' })
+  assert.match(html, /src="frames\/a%20%231%3Fx%25\.jpg"/)
 })
 
 const yt = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'yt', 'yt.mjs')

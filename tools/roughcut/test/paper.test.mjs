@@ -31,10 +31,27 @@ test('a fast beat shows its timeline length, a placeholder says so, decisions an
     { label: 'Fast', src: 'A', in: 10, dur: 4, speed: 2, voice: 'Quick.', evidence: 'footage', decisions: ['D2'] },
     { label: 'Later', placeholder: 3, note: 'the bell rings here' },
   ] }
-  const md = paperEdit(cut, { config, verify: [{ beat: 1, status: 'ok' }] })
+  const md = paperEdit(cut, { config, verify: [{ beat: 1, label: 'Fast', src: 'A', status: 'ok' }] })
   assert.match(md, /beat 1 "Fast" \(2\.0 s\): A 0:10 at 2x, footage\. Decisions D2\. Verify: ok\./)
   assert.match(md, /beat 2 "Later" \(3\.0 s\): placeholder \(the bell rings here\)/)
   assert.match(md, /> \(no voice line\)/)
+})
+
+test('a verify row shows only on the beat it was made for: number, label and source must match', () => {
+  const cut = { ...sample, beats: [
+    { label: 'One', src: 'A', in: 0, dur: 2, evidence: 'footage' },
+    { label: 'Two', src: 'A', in: 4, dur: 2, evidence: 'footage' },
+  ] }
+  const verify = [{ beat: 1, label: 'Two', src: 'A', status: 'missing' }, { beat: 2, label: 'Two', src: 'C', status: 'ok' }, { beat: 1, label: 'One', src: 'A', status: 'ok' }]
+  const md = paperEdit(cut, { config, verify })
+  assert.match(md, /beat 1 "One" .*Verify: ok\./)
+  assert.doesNotMatch(md, /Verify: missing/, 'a row for a beat that moved shows nowhere')
+  assert.doesNotMatch(md.split('\n').find(l => l.includes('beat 2 "Two"')), /Verify/, 'another source: no status')
+})
+
+test('the header names the fingerprint with the motion list in it', () => {
+  const motion = { shots: [{ name: 'title', composition: 'Card', beat: 3, props: { lines: [{ text: 'x' }] } }] }
+  assert.ok(paperEdit(sample, { config, motion }).includes(cutHash(sample, { motion }).slice(0, 8)))
 })
 
 test('the cut hash follows what the viewer sees and hears, not notes or formatting', () => {
