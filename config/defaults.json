@@ -50,6 +50,38 @@
       "mono": "Menlo, monospace"
     }
   },
+  "qa": {
+    "gate": { "ssimChanged": 0.985, "baselineAt": [0.25, 0.5, 0.75], "lengthTolSec": 1.5, "zoomed": 1.05, "spotAt": 0.72 },
+    "plan": {
+      "sideWarnPx": 4, "sideErrorPx": 14, "noScrollFrac": 0.5, "reversalPx": 3, "spotJumpPx": 60, "spotAgreeFrac": 0.5, "spotMinSec": 1,
+      "scaleTol": 0.03, "unionCover": 0.6, "unionTaller": 60, "spotFade": 0.4, "slideLit": 0.25, "spotSlidePx": 60, "flickerMaxSamples": 3,
+      "panelSmallShare": 0.6, "panelMinDim": 0.85
+    },
+    "pixels": {
+      "qaFps": 4, "cutSkipStart": 0.2, "cutSkipEnd": 0.1, "labelStrip": 0.93, "edgeFrac": 0.004, "edgeRun": 2, "paneEdge": 0.01, "bandLines": 3,
+      "edgeMinChars": 3, "stuckFrac": 0.9, "stuckMinSec": 2.5, "freezeNoise": 0.001, "freezeMin": 1.5, "orphanInk": 0.006, "orphanLines": 4,
+      "orphanShare": 0.6, "inkContrast": 40, "dupBits": 14, "dupMad": 5, "dupMinSec": 1.5, "blackMin": 0.2, "blackPix": 0.06, "blackAllow": 0.2,
+      "paneMarkers": ["\\bSCROLL:", "\\bPIN\\s*\\[", "\\bEXIT\\s*CODE"],
+      "busyWords": ["calling", "thinking", "running", "working", "loading", "waiting", "processing", "generating", "searching"]
+    },
+    "inBeat": {
+      "grayFps": 30, "grayW": 160, "grayH": 90, "changedLevel": 16, "flashGap": 3, "jumpShare": 0.15, "jumpSpan": 6, "calmShare": 0.03, "calmFrames": 6,
+      "jumpErrorShare": 0.4, "jumpAbrupt": 0.3, "settleAfter": 1.15, "startSkip": 0.35, "endSkip": 0.2, "planMargin": 0.4, "motionMinChanges": 3,
+      "dupPx": 3, "dropExtra": 0.08, "dropSlideshow": 0.5, "sparseMaxLines": 6, "continuityGapSec": 120
+    },
+    "source": { "minPicturesPerSec": 1, "choppyMinSec": 2 },
+    "spotText": { "maxBoxes": 4, "zoom": 3, "flagEmpty": true, "wordsFrac": 0.7 },
+    "marks": {
+      "markFps": 10, "markW": 640, "markH": 360, "vividChroma": 35, "vividMin": 60, "newLookback": 3, "nearPx": 2, "birthMinPx": 2, "settleFrames": 3,
+      "growFactor": 2, "growSlackPx": 4, "growFinal": 4, "stillPx": 2, "stillSec": 0.5, "drawFrames": 2, "companyMinPx": 10, "companyPx": 4, "dotPx": 8,
+      "enclosePx": 6, "strokeThickPx": 8, "strokeMinPx": 80, "markAspect": 4, "markMinPx": 20
+    },
+    "glyphs": { "bigFrac": 0.2, "holeMinPx": 150, "closePx": 1 },
+    "focus": { "lateAt": 0.7, "drawAfterKind": 0.55 },
+    "guards": { "lateElementSec": 0.5, "revealSec": 0.5, "cardStartSec": 0.25, "cardStepSec": 0.8 },
+    "stillPicture": { "provisional": true, "maxSec": 3, "cardMaxSec": 6, "area": 0.04, "revealHoldMaxSec": 4 }
+  },
+  "loudness": { "maxStepLu": null, "windowSec": 3 },
   "guard": {
     "denyCommands": ["googleapis\\.com/upload/youtube", "\\byoutube\\b.*\\bupload\\b", "\\bbutler\\s+push\\b"],
     "askCommands": ["^\\s*git\\s+push\\b"],

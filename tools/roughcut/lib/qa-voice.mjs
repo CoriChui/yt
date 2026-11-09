@@ -14,7 +14,6 @@ export function contentWords(text) {
   const out = new Set();
   for (let w of clock(text).toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)) {
     if (/^\d+$/.test(w) && Number(w) <= 20) w = NUM[Number(w)];
-    else if (w === '33') w = 'thirty-three';
     if (STOP.has(w) || w.length < 2) continue;
     out.add(w.length > 3 ? w.replace(/s$/, '') : w);
   }
@@ -52,8 +51,7 @@ export function highlightVoice(beats, caps) {
   const out = [];
   for (const b of beats) {
     // a clock or a bare number has no words to compare
-    const termHl = [].concat(b.term?.highlights ?? b.term?.highlight ?? []).map((h) => h?.text);
-    const targets = [...[].concat(b.fx?.target ?? []), ...termHl].filter((t) => typeof t === 'string' && /[a-z]/i.test(t));
+    const targets = [].concat(b.fx?.target ?? []).filter((t) => typeof t === 'string' && /[a-z]/i.test(t));
     if (!targets.length && !b.about) continue;
     const said = spokenDuring(caps, b.start, b.end);
     if (!said.length) continue; // silent stretch: nothing is being said over it

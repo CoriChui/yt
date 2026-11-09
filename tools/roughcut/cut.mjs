@@ -7,6 +7,7 @@
 // yt cut focus [cut.json] [--only 8,14] [--plan] [--still] [--final]   push-in and spotlight renders for fx beats
 // yt cut timeline [cut.json] [--gaps] [--no-captions] [--focus] the FCPXML for Resolve and the import hand-off
 // yt cut preview [cut.json] [-o out.mp4] [--focus] [--height 1080]     one watchable file of the whole cut
+// yt cut qa [cut.json] [--changed | --beats 3,5] [--gate] [--baseline] [--preview file.mp4]   the QA gate; exit 1 when it is closed
 // yt cut install-resolve                                       installs the Resolve menu script
 // The cut list defaults to cut.json in the video folder. yt build runs these in order.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -27,8 +28,9 @@ import { focus, focusDir, pickFocus } from './focus.mjs'
 import { preview } from './preview.mjs'
 import { fmtTimeline } from './lib/timeline.mjs'
 import { luaString, resolveScriptDirs } from './lib/resolve.mjs'
+import { runQa } from './qa.mjs'
 
-const USAGE = 'usage: yt cut lint|story|coverage|honesty|verify|focus|timeline|preview [cut.json] [options] | yt cut install-resolve'
+const USAGE = 'usage: yt cut lint|story|coverage|honesty|verify|focus|timeline|preview|qa [cut.json] [options] | yt cut install-resolve'
 
 function fail(msg, code = 1) {
   console.error(`yt cut: ${msg}`)
@@ -41,7 +43,7 @@ function context(args) {
   if (!root) fail(`run yt cut in a video folder (no video.json in ${process.cwd()} or above)`)
   const { config, errors } = loadConfig(root)
   for (const e of errors) console.error(`yt cut: config problem, defaults used: ${e}`)
-  const file = resolve(args.find((a, i) => !a.startsWith('-') && !['--only', '-o', '--height'].includes(args[i - 1])) ?? resolve(root, 'cut.json'))
+  const file = resolve(args.find((a, i) => !a.startsWith('-') && !['--only', '-o', '--height', '--beats', '--preview'].includes(args[i - 1])) ?? resolve(root, 'cut.json'))
   let raw
   try {
     raw = JSON.parse(readFileSync(file, 'utf8'))
@@ -166,6 +168,22 @@ function runPreviewCmd(args) {
   }
 }
 
+async function runQaCmd(args) {
+  const ctx = context(args)
+  const bi = args.indexOf('--beats')
+  const pi = args.indexOf('--preview')
+  const beats = bi >= 0 ? String(args[bi + 1] ?? '').split(',').map(Number).filter(Boolean) : null
+  if (bi >= 0 && !beats.length) fail('--beats needs beat numbers, like --beats 3,5')
+  if (beats && args.includes('--changed')) fail('use --beats or --changed, not both')
+  let ok
+  try {
+    ok = await runQa(ctx, { beats, changed: args.includes('--changed'), gate: args.includes('--gate'), baseline: args.includes('--baseline'), preview: pi >= 0 ? resolve(args[pi + 1]) : null })
+  } catch (e) {
+    fail(e.message)
+  }
+  if (!ok) process.exit(1)
+}
+
 function runTimelineCmd(args) {
   const ctx = context(args)
   try {
@@ -210,5 +228,6 @@ else if (sub === 'verify') await runVerifyCmd(rest)
 else if (sub === 'timeline') runTimelineCmd(rest)
 else if (sub === 'focus') await runFocusCmd(rest)
 else if (sub === 'preview') runPreviewCmd(rest)
+else if (sub === 'qa') await runQaCmd(rest)
 else if (sub === 'install-resolve') installResolve()
 else fail(USAGE, 2)

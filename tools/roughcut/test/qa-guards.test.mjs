@@ -1,0 +1,74 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { lateElement, loudnessSteps, sameGraphic } from '../lib/qa-guards.mjs';
+
+const card = (props, name = 'c1') => ({ name, composition: 'Card', props });
+
+test('a Card whose last item appears at 5.8 s of 6 s is late', () => {
+  const f = lateElement(card({ lines: [{ text: 'one', at: 0.5 }, { text: 'two', at: 5.8 }] }), { seconds: 6 });
+  assert.equal(f.length, 1);
+  assert.equal(f[0].rule, 'late-element');
+  assert.equal(f[0].severity, 'error');
+  assert.match(f[0].evidence, /"two"/);
+  assert.match(f[0].evidence, /5\.8 s/);
+});
+
+test('an item that has been fully on screen for the last half second is not late', () => {
+  assert.deepEqual(lateElement(card({ lines: [{ text: 'one', at: 5.0 }] }), { seconds: 6 }), []);
+  assert.equal(lateElement(card({ lines: [{ text: 'one', at: 5.2 }] }), { seconds: 6 }).length, 1, 'still arriving in the last half second');
+});
+
+test('lines with no "at" come in at the card start plus one step each', () => {
+  // the Card scene: first line at 0.25 s, then 0.8 s apart; the fifth would come in at 3.45 s
+  const lines = [1, 2, 3, 4, 5].map((n) => ({ text: `line ${n}` }));
+  assert.equal(lateElement(card({ lines }), { seconds: 4 }).length, 1);
+  assert.deepEqual(lateElement(card({ lines }), { seconds: 6 }), []);
+  assert.deepEqual(lateElement(card({ lines, step: 0.5 }), { seconds: 4 }), [], 'the card own step is used');
+});
+
+test('items nested in the props count, an item may carry its own reveal length, and the limit is configurable', () => {
+  const shot = { name: 'x', composition: 'Other', props: { rows: [{ a: 1, at: 2, dur: 1.6 }], footer: { items: [{ at: 1 }] } } };
+  assert.equal(lateElement(shot, { seconds: 4 }).length, 1);
+  assert.deepEqual(lateElement(shot, { seconds: 4, th: { lateElementSec: 0.3, revealSec: 0.5, cardStartSec: 0.25, cardStepSec: 0.8 } }), []);
+  assert.deepEqual(lateElement({ name: 'y', composition: 'Other', props: { title: 'no items' } }, { seconds: 4 }), []);
+});
+
+const beat = (n, o = {}) => ({ n, label: `b${n}`, kind: 'clip', src: `s${n}`, b: { inSec: 0, durSec: 3 }, ...o });
+
+test('two beats with the same composition and props are the same graphic', () => {
+  const shots = new Map([[1, card({ lines: [{ text: 'same' }] }, 's1')], [2, card({ lines: [{ text: 'same' }] }, 's2')], [3, card({ lines: [{ text: 'other' }] }, 's3')]]);
+  const f = sameGraphic([beat(1), beat(2), beat(3)], shots);
+  assert.equal(f.length, 1);
+  assert.equal(f[0].beat, 2);
+  assert.equal(f[0].rule, 'same-graphic');
+  assert.equal(f[0].severity, 'error');
+  assert.match(f[0].evidence, /beat 1/);
+});
+
+test('the seconds a graphic runs do not make it a different graphic, and a refrain is let through', () => {
+  const shots = new Map([[1, card({ lines: [{ text: 'same' }], seconds: 3 }, 's1')], [2, card({ lines: [{ text: 'same' }], seconds: 5 }, 's2')]]);
+  assert.equal(sameGraphic([beat(1), beat(2)], shots).length, 1);
+  assert.deepEqual(sameGraphic([beat(1), beat(2, { refrain: true })], shots), []);
+});
+
+test('footage is the same when src, in and fx match', () => {
+  const clip = (n, o = {}) => ({ n, label: `b${n}`, kind: 'clip', src: 'A', fx: o.fx, b: { inSec: o.inSec ?? 10, durSec: o.dur ?? 2 }, refrain: o.refrain });
+  assert.equal(sameGraphic([clip(1), clip(2, { dur: 4 })], new Map()).length, 1, 'a different length is the same picture');
+  assert.deepEqual(sameGraphic([clip(1), clip(2, { inSec: 11 })], new Map()), []);
+  assert.deepEqual(sameGraphic([clip(1), clip(2, { fx: { zoom: true, target: 'x' } })], new Map()), []);
+  assert.equal(sameGraphic([clip(1, { fx: { target: 'x', zoom: true } }), clip(2, { fx: { zoom: true, target: 'x' } })], new Map()).length, 1, 'key order does not matter');
+  assert.deepEqual(sameGraphic([clip(1), { n: 2, label: 'slate', kind: 'placeholder' }, { n: 3, label: 'slate', kind: 'placeholder' }], new Map()), [], 'placeholders are not graphics');
+});
+
+test('with no limit set only the largest step warns, once; a 9 LU step fails at 6', () => {
+  const lufs = [-20, -29, -30, null, -20];
+  // no limit picked yet (loudness.maxStepLu null): one warning naming the largest step, so a long cut is not buried in notes
+  const warn = loudnessSteps(lufs, null);
+  assert.deepEqual(warn.map((s) => [s.beat, s.severity, Math.round(s.step)]), [[2, 'warn', -9]]);
+  assert.deepEqual(loudnessSteps([-20, -20.05], null), [], 'no step, no warning');
+  const strict = loudnessSteps(lufs, 6);
+  assert.deepEqual(strict.map((s) => [s.beat, s.severity]), [[2, 'error']]);
+  assert.deepEqual(loudnessSteps(lufs, 9.5), [], 'inside the limit nothing is reported');
+  assert.deepEqual(loudnessSteps([-20, -26], 6), [], 'a step of exactly the limit is let through');
+});

@@ -1,0 +1,93 @@
+// Waivers in the cut list: a beat can say "qa": { "allow": ["floating-pane"], "why": "..." } to let a rule
+// through on that beat. The rules for a waiver:
+//   - privacy rules (privacy, privacy-*) are never waivable
+//   - a waiver needs a written reason (why)
+//   - every name in allow must be a known rule, or a family (the part of a rule before its first dash
+//     that other rules share, such as "spot" for spot-flicker)
+// A waiver that breaks one of these is an error of its own (rule "waiver", itself not waivable). The report
+// also lists waivers whose beat's source file changed since the last gate, because the reason may no longer hold.
+
+import fs from 'node:fs';
+
+/** Every rule the gate can raise. A waiver may name one of these or a family of them. */
+export const RULES = [
+  // plan checks
+  'target-missing', 'spot-flicker', 'spot-boxes', 'spot-scroll-lag', 'spot-jump', 'spot-short', 'spot-slide', 'spot-text',
+  'camera-drift', 'camera-reversal', 'camera-scale', 'camera-pump', 'small-panel', 'glide-off-target', 'plan-missing',
+  // pixel checks
+  'edge-cut', 'floating-pane', 'stuck', 'in-beat-jump', 'source-choppy', 'frame-drops', 'orphan', 'still-picture', 'black', 'near-duplicate', 'changed',
+  'privacy-account', 'privacy-path', 'privacy-leak', 'privacy-text',
+  // the cut as a whole
+  'gap', 'offline', 'no-render', 'stale-preview', 'length', 'markers', 'structure', 'continuity', 'hook-audio', 'highlight-voice',
+  // motion scenes and focus props
+  'premature-mark', 'mark-order', 'glyph-artifact', 'highlight-late', 'highlight-style',
+  // guards
+  'late-element', 'same-graphic', 'loudness-step',
+  // the waiver rules themselves
+  'waiver',
+];
+
+const waives = (allow, rule) => allow.some((a) => rule === a || rule.startsWith(`${a}-`));
+const isPrivacy = (name) => name === 'privacy' || name.startsWith('privacy-');
+const isKnown = (name) => RULES.some((r) => r === name || r.startsWith(`${name}-`));
+
+/** Waiver problems for the beats: [{ beat, label, rule: 'waiver', severity: 'error', evidence }]. beats carry { n, label, allow, why }. */
+export function checkWaivers(beats) {
+  const out = [];
+  const err = (b, evidence) => out.push({ beat: b.n, label: b.label, rule: 'waiver', severity: 'error', evidence });
+  for (const b of beats) {
+    if (!b.allow?.length) continue;
+    if (!String(b.why ?? '').trim()) err(b, `waives ${b.allow.map((a) => `"${a}"`).join(', ')} with no "why": a waiver needs a written reason in qa.why`);
+    for (const a of b.allow) {
+      if (isPrivacy(a)) err(b, `waives "${a}": privacy rules cannot be waived; fix what is on screen`);
+      else if (!isKnown(a)) err(b, `waives "${a}", which is no known rule or family (a typo?)`);
+    }
+  }
+  return out;
+}
+
+/** Sorts the flags and moves waived ones to `waived`. A privacy flag and a waiver error are never waived. */
+export function applyWaivers(flags, beats) {
+  const byN = new Map(beats.map((b) => [b.n, b]));
+  const kept = [];
+  const waived = [];
+  for (const f of flags) {
+    const b = byN.get(f.beat);
+    if (b && !isPrivacy(f.rule) && f.rule !== 'waiver' && waives(b.allow ?? [], f.rule)) waived.push({ ...f, why: b.why });
+    else kept.push(f);
+  }
+  const order = (a, b) => a.t - b.t || a.beat - b.beat || a.rule.localeCompare(b.rule) || a.evidence.localeCompare(b.evidence);
+  return { flags: kept.sort(order), waived: waived.sort(order) };
+}
+
+/** What identifies a source file for the gate state: its size and modification time, null when it is gone. */
+export function sourceSignature(file) {
+  try {
+    const s = fs.statSync(file);
+    return { size: s.size, mtimeMs: Math.round(s.mtimeMs) };
+  } catch {
+    return { size: null, mtimeMs: null };
+  }
+}
+
+/**
+ * Waivers whose beat's source file is not the one the last gate saw. beats carry { n, label, allow, why, source };
+ * last: the gate state's record, { [n]: { label, size, mtimeMs } }. A beat the last gate did not record is not
+ * listed (nothing to compare). Returns [{ beat, label, allow, why, reason }].
+ */
+export function changedWaivers(beats, last) {
+  const out = [];
+  for (const b of beats) {
+    const was = last?.[b.n];
+    if (!b.allow?.length || !was || was.label !== b.label) continue;
+    const now = sourceSignature(b.source);
+    let reason = null;
+    if (was.size === now.size && was.mtimeMs === now.mtimeMs) continue;
+    if (now.size === null) reason = 'the source file is missing now';
+    else if (was.size === null) reason = 'the source file was missing at the last gate';
+    else if (was.size !== now.size) reason = `the source file changed size (${was.size} to ${now.size} bytes)`;
+    else reason = 'the source file was modified (same size, new modification time)';
+    out.push({ beat: b.n, label: b.label, allow: b.allow, why: b.why, reason });
+  }
+  return out;
+}

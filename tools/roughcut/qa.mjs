@@ -1,0 +1,770 @@
+// yt cut qa [cut.json] [--beats 8,13] [--changed] [--gate] [--baseline] [--preview file.mp4]
+//
+// A deterministic check of the rough cut for the glitches that are easy to see and tedious to find:
+// text cut off by a push-in, a camera that drifts, a flickering spotlight, stuck or empty shots,
+// floating panes, repeated shots, private text on screen, black frames, and beats that changed since the
+// last good run, marks drawn before their animation, a missing chapter card, hard cuts inside a beat,
+// dropped frames, a choppy source recording and spotlights on the wrong text. Three layers:
+//   1. plan checks, from the shot plans in the focus folder (lib/qa-plan.mjs)
+//   2. pixel checks, from the rendered preview (lib/qa-pixels.mjs, lib/qa-extra.mjs)
+//   3. guards on the cut as a whole (lib/qa-guards.mjs): a late element, the same graphic twice, a loudness step
+// plus a regression layer (--baseline stores a few reference frames per beat; a normal run compares).
+//
+// The run has three steps: collect (read the cut, the plans, the earlier state), check (run the layers,
+// produce flags) and report (waivers, the files, the state). Output: <output>/qa/<cut name>-qa.html and
+// .json; exit code 1 when any error is left after waivers. Every flag carries the beat's timeline time
+// (lib/timeline.mjs) so it can be found in the editor.
+//
+// A beat can waive rules in the cut list: "qa": { "allow": ["floating-pane"], "why": "..." } (lib/qa-waivers.mjs).
+// A family name waives every rule that starts with it plus a dash. Privacy rules cannot be waived, a waiver
+// needs a why, and an unknown name is an error. --changed checks only the beats whose render changed since
+// the last run (the others keep their last flags); --gate prints only the errors and fails on a stale
+// preview. Thresholds are in config/defaults.json under qa (and loudness); a video.json can override them.
+
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { expandHome } from '../core/lib/project.mjs';
+import { closure, sceneFile } from '../motion/lib/cache.mjs';
+import { focusDir, focusFile, pickFocus } from './focus.mjs';
+import { readCut } from './lib/cut.mjs';
+import { readFx, privatePatterns, GLIDE_AT, GLIDE_DUR } from './lib/focus.mjs';
+import { ocrBoxes, ocrCache } from './lib/ocr.mjs';
+import { fmtSource, fmtTimeline, timelineStarts } from './lib/timeline.mjs';
+import { beatLoudness, readLoudness } from './lib/loudness.mjs';
+import * as xt from './lib/qa-extra.mjs';
+import { checkFocusProps, lateHighlights } from './lib/qa-focus.mjs';
+import * as gl from './lib/qa-glyphs.mjs';
+import { lateElement, loudnessSteps, sameGraphic } from './lib/qa-guards.mjs';
+import * as mk from './lib/qa-marks.mjs';
+import { checkPlan } from './lib/qa-plan.mjs';
+import * as px from './lib/qa-pixels.mjs';
+import { renderHtml } from './lib/qa-report.mjs';
+import { applyWaivers, changedWaivers, checkWaivers, sourceSignature } from './lib/qa-waivers.mjs';
+import { highlightVoice, readCaptions } from './lib/qa-voice.mjs';
+import { leakWords } from './verify.mjs';
+
+export { applyWaivers };
+
+/** Where the gate's files go: <output>/qa. */
+export const qaDir = (config) => path.join(config.paths.output, 'qa');
+
+const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'beat';
+
+/**
+ * The beats with their place on the preview (start, end: exact seconds, as the preview is cut), their place
+ * on the timeline (tlStart, tlEnd: frame-rounded, as the FCPXML) and their waivers.
+ */
+export function layout({ raw, config }) {
+  const cut = readCut(raw, { config });
+  const starts = timelineStarts(cut);
+  let start = 0;
+  const beats = cut.beats.map((b, i) => {
+    const r = raw.beats[i] ?? {};
+    const len = b.durSec / (b.speed ?? 1);
+    const o = {
+      n: i + 1, i, label: b.label, scene: b.scene, kind: b.kind, type: r.type ?? 'footage', refrain: !!r.refrain, fx: b.fx, verify: b.verify,
+      speed: b.speed ?? 1, src: b.src, b, start, len, end: start + len, tlStart: starts[i].start, tlEnd: starts[i].end,
+      held: r.held ?? null, about: r.about ?? '', shows: r.shows ?? null, peak: r.peak ?? null, voice: r.voice ?? '',
+      allow: [].concat(r.qa?.allow ?? []), why: r.qa?.why ?? '', source: b.kind === 'clip' ? cut.media[b.src] : null,
+    };
+    start += len;
+    return o;
+  });
+  return { cut, beats, starts, total: start, tlTotal: starts[starts.length - 1].end };
+}
+
+/** Reads the Resolve import report ("key=value" lines) and says what looks wrong. */
+export function checkResolveReport(text, { items, frames, name }) {
+  const kv = Object.fromEntries(text.split('\n').filter((l) => l.includes('=')).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
+  const out = [];
+  if (Number(kv.offline) > 0) out.push({ rule: 'offline', severity: 'error', evidence: `Resolve reports ${kv.offline} offline item(s)` });
+  if (kv.items !== undefined && Number(kv.items) !== items) out.push({ rule: 'markers', severity: 'warn', evidence: `Resolve imported ${kv.items} items, the cut has ${items} beats (import is out of date)` });
+  const m = /^(\d+) of (\d+)$/.exec(kv.markers ?? '');
+  if (m && (m[1] !== m[2] || Number(m[2]) !== items)) out.push({ rule: 'markers', severity: 'warn', evidence: `Resolve added ${m[1]} of ${m[2]} markers for ${items} beats` });
+  if (kv.frames !== undefined && Number(kv.frames) !== frames) out.push({ rule: 'length', severity: 'warn', evidence: `Resolve timeline is ${kv.frames} frames, the cut adds up to ${frames} (import is out of date)` });
+  // PASS and FAIL come from the import script when the video turns the hook audio rule on; SKIP when it does not
+  if (kv.hook_check === 'FAIL') out.push({ rule: 'hook-audio', severity: 'error', evidence: `Resolve still has sound in the hook: ${kv.hook_a1_items} item(s) on A1, bed "${kv.bed_file}" (expected "${kv.bed_expected}")` });
+  else if (kv.hook_check !== undefined && !['PASS', 'SKIP'].includes(kv.hook_check)) out.push({ rule: 'hook-audio', severity: 'warn', evidence: `the Resolve report has hook_check=${kv.hook_check}, which is not PASS, FAIL or SKIP` });
+  if (kv.timeline && name && !kv.timeline.startsWith(name)) out.push({ rule: 'markers', severity: 'warn', evidence: `Resolve report is for "${kv.timeline}", not "${name}"` });
+  return out;
+}
+
+/** The motion shot that draws each beat: Map of beat number to shot. A shot names its beat by number or label start. */
+export function shotsByBeat(shots, beats) {
+  const out = new Map();
+  for (const s of shots) {
+    const b = typeof s.beat === 'number' ? beats[s.beat - 1] : beats.find((x) => String(x.label ?? '').startsWith(s.beat ?? '\u0000'));
+    if (b && !out.has(b.n)) out.set(b.n, s);
+  }
+  return out;
+}
+
+function planFor(shots, beat, dir) {
+  const name = path.basename(focusFile(dir, beat.b), '.mp4');
+  const s = shots.find((x) => x.name === name);
+  return s ? s.props : null;
+}
+
+/** The seconds into a shot at which the spotlight fades in (it changes the whole picture's brightness). */
+function spotReveal(plan, gate) {
+  if (!plan.spot) return [];
+  const cam = plan.samples.some((s) => s.cam);
+  const at = plan.spotAt ?? (cam ? gate.spotAt : 0.3);
+  return [{ from: at - 0.1, to: at + 0.55 }];
+}
+
+/** Gray frames of what a beat shows, from its render (or the clip itself when it has none), as the beat plays. */
+function beatClip(b, pick, cut, w, h, fps, from = 0, len = b.len) {
+  if (pick) return xt.clipGray(pick.file, from, len, fps, w, h);
+  return xt.clipGray(cut.media[b.src], b.b.inSec + from * b.speed, len * b.speed, fps * b.speed, w, h);
+}
+
+/** Is there any pixel change at all in the beat, looked at closely (the "stuck" test for sparse footage)? */
+function hiResMoves(b, pick, cut, th) {
+  return xt.anyChange(beatClip(b, pick, cut, 480, 270, 10), { cfg: th });
+}
+
+/**
+ * Repeated frames in a sparse footage beat, with where they come from. The render is read after the push-in has
+ * settled and compared with the same stretch of the source recording. Returns flags [{ severity, evidence }].
+ */
+function frameDrops(b, pick, cut, from, th) {
+  const len = b.len - from - th.inBeat.endSkip;
+  if (len < 1) return [];
+  const hi = xt.repeatStats(beatClip(b, pick, cut, 480, 270, 30, from, len), 1, { cfg: th });
+  if (hi.changes < th.inBeat.motionMinChanges) return [];
+  const pct = (v) => `${(v * 100).toFixed(0)}%`;
+  const src = pick ? xt.repeatStats(xt.clipGray(cut.media[b.src], b.b.inSec + from * b.speed, len * b.speed, 30 * b.speed, 480, 270), 1, { cfg: th }) : hi;
+  const what = `${pct(hi.share)} of the frames repeat the one before (${hi.repeats} of ${hi.frames})`;
+  if (pick && hi.share - src.share >= th.inBeat.dropExtra) return [{ severity: 'error', evidence: `${what}, the source recording only ${pct(src.share)}: the render drops or doubles frames` }];
+  if (hi.share >= th.inBeat.dropSlideshow) return [{ severity: 'warn', evidence: `${what}${pick ? `, the source recording ${pct(src.share)}` : ''}: the recording itself updates only now and then, so it comes from the source` }];
+  return [];
+}
+
+/** Distinct pictures a second in the beat's source recording (not the render), from `from` seconds in to just before the end. */
+function sourcePictures(b, from, cut, th) {
+  const len = b.len - from - th.inBeat.endSkip;
+  if (len <= 0) return { changes: 0, seconds: 0, perSec: 0 };
+  const g = xt.clipGray(cut.media[b.src], b.b.inSec + from * b.speed, len * b.speed, 30 * b.speed, 480, 270);
+  return xt.picturesPerSec(g, len, th);
+}
+
+/**
+ * Camera scale actually on screen at shot time t. A shot opens at its framing; one that follows footage of the
+ * same recording (camFrom: its plan's glide start) eases in from that camera over the glide's own window.
+ */
+export function zoomAt(samples, t, camFrom = null) {
+  let cur = null;
+  for (const s of samples) if (s.t <= t + 1e-9) cur = s;
+  if (!cur?.cam) return 1;
+  if (!camFrom) return cur.cam.s;
+  const k = Math.min(1, Math.max(0, (t - GLIDE_AT) / GLIDE_DUR));
+  return camFrom.s + (cur.cam.s - camFrom.s) * k;
+}
+
+/** The rows around the target line where the camera puts them, as 0..1 of the picture, or null. */
+export function bandOnScreen(samples, t, { th, frame } = {}) {
+  const gate = th?.gate ?? { zoomed: 1.05 };
+  const lines = th?.pixels?.bandLines ?? 3;
+  const W = frame?.width ?? 3840;
+  const H = frame?.height ?? 2160;
+  let cur = null;
+  for (const s of samples) if (s.t <= t + 1e-9) cur = s;
+  if (!cur?.cam || !cur.target || cur.cam.s < gate.zoomed) return null;
+  const { s, ty } = cur.cam;
+  // with several targets the target box is the union of their lines: a line is as tall as the shortest of them
+  const h = (cur.spots?.length ? Math.min(...cur.spots.map((r) => r.h)) : cur.target.h) * s;
+  // sideways, the target's pane (when the plan has one); another pane running off the side is not ours
+  const f = cur.frame;
+  const x0 = f ? Math.max(0, (f.x * s + cur.cam.tx) / W) : 0;
+  const x1 = f ? Math.min(1, ((f.x + f.w) * s + cur.cam.tx) / W) : 1;
+  return { x0, x1, y0: (cur.target.y * s + ty - lines * h) / H, y1: ((cur.target.y + cur.target.h) * s + ty + lines * h) / H };
+}
+
+/** Rules whose flags belong to the cut as a whole; a --changed run works them out again instead of carrying them over. */
+const GLOBAL_RULES = new Set(['stale-preview', 'length', 'markers', 'offline', 'gap', 'no-render', 'structure', 'continuity', 'same-graphic', 'loudness-step', 'waiver', 'hook-audio']);
+
+/** The key of what a beat shows: the render's key, or the clip and its cut for raw footage. */
+function beatKey(b, cut, pick) {
+  if (b.kind !== 'clip') return 'placeholder';
+  if (b.type !== 'footage') return xt.renderKey(cut.media[b.src]);
+  if (pick) return xt.renderKey(pick.file);
+  return `raw:${b.src}:${b.b.inSec}:${b.b.durSec}:${b.speed}`;
+}
+
+function readJson(file, fallback) {
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch {
+    return fallback;
+  }
+}
+
+// ---- step 1: collect ----
+
+/** Reads everything a run needs: the cut, the motion shots, the focus plans and renders, the earlier state. No checks. */
+export function collect({ root, config, file, raw }, opts = {}) {
+  const lay = layout({ raw, config });
+  const th = config.qa;
+  // the frame the focus plans were made in: the cut's own size (which defaults to the timeline config)
+  const frame = { width: lay.cut.width, height: lay.cut.height };
+  const cutBase = path.basename(file, '.json');
+  const dir = qaDir(config);
+  fs.mkdirSync(dir, { recursive: true });
+  const focus = focusDir(config);
+  const motion = readJson(path.join(root, 'motion.json'), null);
+  const shots = (readJson(path.join(focus, 'shots-all.json'), null) ?? readJson(path.join(focus, 'shots.json'), { shots: [] })).shots ?? [];
+  // the renders the timeline plays, for every beat (the keys of --changed need them all)
+  const picks = new Map();
+  for (const b of lay.beats) if (b.kind === 'clip' && b.fx) {
+    const p = pickFocus(focus, b.b);
+    if (p) picks.set(b.n, p);
+  }
+  const keys = Object.fromEntries(lay.beats.map((b) => [b.n, { label: b.label, key: beatKey(b, lay.cut, picks.get(b.n)) }]));
+  const statePath = path.join(dir, `${cutBase}-qa-state.json`);
+  const saved = readJson(statePath, null);
+  // an older state file was the beat keys alone
+  const last = saved ? (saved.beats ? saved : { beats: saved, waivers: {} }) : null;
+  let onlyList = opts.beats ?? null;
+  let changed = null;
+  if (opts.changed && last) {
+    changed = xt.changedBeats(keys, last.beats);
+    onlyList = changed;
+  }
+  const only = onlyList ? new Set(onlyList) : null;
+  const previewDir = path.join(config.paths.output, 'preview');
+  const previewFile = opts.preview ?? [path.join(previewDir, `${cutBase}-focus.mp4`), path.join(previewDir, `${cutBase}.mp4`)].find((f) => fs.existsSync(f)) ?? path.join(previewDir, `${cutBase}-focus.mp4`);
+  const captions = path.resolve(root, expandHome(config.captions?.srt ?? 'captions.srt'));
+  return {
+    root, config, th, frame, file, cutBase, dir, focus, motion, shots, picks, keys, last, only, changed, statePath, previewFile,
+    captionsFile: captions, statePathBase: path.join(dir, `${cutBase}-qa`), ...lay, opts,
+    shotFor: shotsByBeat(motion?.shots ?? [], lay.beats),
+    sel: (b) => !only || only.has(b.n),
+  };
+}
+
+// ---- step 2: check ----
+
+/** OCR lines per frame file, cached by the preview and the second the frame is from (lib/ocr.mjs ocrCache). */
+async function readText(I, items) {
+  const cache = ocrCache(path.join(I.dir, 'ocr-cache.json'), { languages: I.config.privacy?.ocrLanguages ?? [] });
+  const keyOf = (it) => cache.key(I.previewFile, it.t) + (it.crop ? `#${it.crop}` : '');
+  const todo = items.filter((it) => cache.get(keyOf(it)) === undefined);
+  if (todo.length) {
+    process.stderr.write(`  reading text in ${todo.length} frames (first run is slow; results are cached)\n`);
+    const got = await ocrBoxes(todo.map((it) => it.file), { jobs: 6, languages: I.config.privacy?.ocrLanguages ?? [] });
+    for (const it of todo) cache.set(keyOf(it), (got.get(it.file) ?? []).map((l) => ({ text: l.text, box: l.box })));
+    cache.save();
+  }
+  return new Map(items.map((it) => [it.file, cache.get(keyOf(it))]));
+}
+
+/** The cut list itself: gaps, offline media, missing renders, waivers, sequences, jumps, guards. */
+function cutChecks(I, flag, byN) {
+  const { beats, cut, motion } = I;
+  for (const b of beats) {
+    if (b.kind === 'placeholder') flag(b, 'gap', 'error', 'still a placeholder: the timeline shows a slate here');
+    else if (b.src in cut.media && !fs.existsSync(cut.media[b.src])) flag(b, 'offline', 'error', `media ${cut.media[b.src]} is missing`);
+    if (b.kind === 'clip' && b.fx && I.sel(b) && !I.picks.get(b.n)) flag(b, 'no-render', 'warn', 'the shot has effects in the cut list but no current render (missing, or its key is out of date), so the timeline plays the raw clip');
+  }
+  for (const f of checkWaivers(beats)) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
+  if (motion) {
+    for (const f of xt.checkSequence(xt.chapterCards(beats, I.shotFor, motion.defaults ?? {}))) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
+  }
+  for (const f of xt.continuity(beats, I.th)) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
+  for (const f of sameGraphic(beats, I.shotFor)) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
+  // a motion shot's items arrive before the last half second of the shot
+  for (const b of beats) {
+    const shot = I.shotFor.get(b.n);
+    if (!shot || !I.sel(b)) continue;
+    const withDefaults = { ...shot, props: { ...(motion.defaults?.[shot.composition] ?? {}), ...shot.props } };
+    for (const f of lateElement(withDefaults, { seconds: shot.props?.seconds ?? b.len, th: I.th.guards })) flag(b, f.rule, f.severity, f.evidence, b.start + Math.min(b.len, (shot.props?.seconds ?? b.len)) - I.th.guards.lateElementSec);
+  }
+  // highlights against the voice: the caption pacing says which words play while a highlight is on screen
+  if (fs.existsSync(I.captionsFile)) {
+    const timed = beats.map((b) => ({ n: b.n, label: b.label, start: b.tlStart, end: b.tlEnd, fx: b.fx, about: b.about }));
+    for (const f of highlightVoice(timed, readCaptions(fs.readFileSync(I.captionsFile, 'utf8')))) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
+  }
+}
+
+/** Layer 1: the plan checks, from each focus render's plan. Returns { plans, fxTargets }. */
+function planChecks(I, flag, byN) {
+  const { beats, th, frame, config } = I;
+  const plans = new Map();
+  const fxTargets = new Map();
+  for (const b of beats) {
+    if (b.kind !== 'clip' || !b.fx || !I.sel(b)) continue;
+    // the plan of the render the preview plays (its props file), else the current shot list
+    let props = null;
+    if (I.picks.get(b.n)) props = readJson(`${I.picks.get(b.n).file}.props.json`, null);
+    props = props ?? planFor(I.shots, b, I.focus);
+    if (!props) {
+      if (I.picks.get(b.n)) flag(b, 'plan-missing', 'warn', 'no shot plan for this render (run yt cut focus --plan)');
+      continue;
+    }
+    plans.set(b.n, props);
+    let targets = [];
+    try {
+      targets = readFx(b.fx, b.verify, { blurWords: config.privacy?.blurWords ?? [] }).targets;
+    } catch {
+      /* the cut list check reports bad fx */
+    }
+    fxTargets.set(b.n, targets);
+    for (const f of checkPlan(props.samples, { spot: props.spot, spotAt: props.spotAt, targets: targets.length, camFrom: props.camFrom, th: th.plan, frame })) flag(b, f.rule, f.severity, f.evidence, b.start + f.t);
+  }
+  for (const f of xt.cameraPump(beats, plans, { frame })) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
+  return { plans, fxTargets };
+}
+
+/** Layer 2: the pixel checks on the preview. Returns what the report needs to draw thumbnails. */
+async function pixelChecks(I, flag, plans, fxTargets, meta) {
+  const { beats, th, frame, cut, picks, config, total } = I;
+  const preview = I.previewFile;
+  const out = { thumbs: null, frameFiles: [], tmp: null, stale: null, perBeat: null };
+  if (!fs.existsSync(preview)) {
+    flag(beats[0], 'stale-preview', 'error', `no preview at ${preview} (run yt cut preview --focus); pixel checks skipped`, 0);
+    return out;
+  }
+  const pm = fs.statSync(preview).mtimeMs;
+  // the cut list is left out on purpose: a waiver edit must not make the preview stale (a changed beat shows as a length or baseline change)
+  const newer = [...picks].map(([n, p]) => [`beat ${n} render ${path.basename(p.file)}`, fs.statSync(p.file).mtimeMs]).filter(([, m]) => m > pm + 1000);
+  if (newer.length) {
+    out.stale = newer.map(([n]) => n);
+    flag(beats[0], 'stale-preview', 'warn', `the preview is older than ${out.stale.length} input(s) (${out.stale.slice(0, 3).join(', ')}${out.stale.length > 3 ? ', ...' : ''}); rebuild it with yt cut preview --focus`, 0);
+  }
+  const dur = px.durationOf(preview);
+  meta.previewSec = Number(dur.toFixed(3));
+  if (Math.abs(dur - total) > th.gate.lengthTolSec) flag(beats[0], 'length', 'error', `the preview is ${dur.toFixed(1)} s, the beats add up to ${total.toFixed(1)} s`, 0);
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-qa-'));
+  out.tmp = tmp;
+  const P = th.pixels;
+  try {
+    // one pass over the preview: a jpg every quarter second for reading text, every frame small and gray for
+    // near-duplicates and hard cuts inside a beat, and the frozen and black stretches (frozen only where a beat is checked)
+    const ranges = I.only ? beats.filter(I.sel).map((b) => [b.start, b.end]) : null;
+    const gray = xt.readPreview(preview, path.join(tmp, 'f'), { jpgFps: P.qaFps, ranges: ranges?.length ? ranges : null, freezeNoise: P.freezeNoise, freezeMin: P.freezeMin, blackMin: P.blackMin, blackPix: P.blackPix, duration: dur, cfg: th });
+    const frameFiles = gray.files;
+    out.frameFiles = frameFiles;
+    const small = { w: gray.w, h: gray.h, frames: frameFiles.map((_, i) => xt.grayAt(gray, i / P.qaFps)) };
+    const { freeze, black } = gray;
+    // samples per beat: index k is the frame at k / fps
+    const at = (k) => k / P.qaFps;
+    const perBeat = beats.map((b) => {
+      const ks = [];
+      for (let k = 0; k < frameFiles.length; k++) if (at(k) >= b.start + P.cutSkipStart && at(k) < b.end - P.cutSkipEnd) ks.push(k);
+      if (!ks.length) {
+        const k = Math.min(frameFiles.length - 1, Math.round(((b.start + b.end) / 2) * P.qaFps));
+        if (k >= 0) ks.push(k);
+      }
+      return ks;
+    });
+    out.perBeat = perBeat;
+    const wanted = new Set();
+    beats.forEach((b, i) => I.sel(b) && perBeat[i].forEach((k) => wanted.add(k)));
+    const need = [...wanted].sort((a, b) => a - b);
+    const lines = await readText(I, need.map((k) => ({ file: frameFiles[k], t: at(k) })));
+    const linesAt = (k) => lines.get(frameFiles[k]) ?? [];
+
+    const username = os.userInfo().username;
+    let leak = [];
+    try {
+      leak = px.parseLeakWords((leakWords(config, I.root) ?? []).join('\n'));
+    } catch (e) {
+      flag(beats[0], 'privacy-leak', 'warn', `${e.message}, so leak words were not checked`, 0);
+    }
+    const patterns = privatePatterns(config.privacy?.patterns ?? []);
+    const privacyRule = { 'account name': 'privacy-account', 'account name (part)': 'privacy-account', 'local path': 'privacy-path', 'leak word': 'privacy-leak', 'private text': 'privacy-text' };
+
+    const spotCheck = [];
+    const mids = new Map();
+    beats.forEach((b, i) => {
+      if (!perBeat[i].length) return;
+      const midK = perBeat[i].reduce((best, k) => (Math.abs(at(k) - (b.start + b.end) / 2) < Math.abs(at(best) - (b.start + b.end) / 2) ? k : best), perBeat[i][0]);
+      mids.set(b.n, midK);
+      if (!I.sel(b)) return;
+      const plan = plans.get(b.n);
+      const footage = b.type === 'footage';
+      const samples = perBeat[i].map((k) => {
+        const tl = at(k) - b.start;
+        let check = true;
+        let pane = null;
+        if (footage) {
+          // after the push-in has settled, only the ends of the lines around the target count; the rows come from where
+          // the target line really is in the rendered frame (the plan's idea of it can lag behind the camera)
+          pane = plan ? bandOnScreen(plan.samples, tl, { th, frame }) : null;
+          if (pane) pane = px.bandFromRender(pane, linesAt(k), fxTargets.get(b.n) ?? [], P);
+          check = !!pane && tl >= GLIDE_AT + GLIDE_DUR;
+        }
+        return { k, t: at(k), tl, lines: linesAt(k), check, band: pane };
+      });
+      for (const f of px.edgeCut(samples, P)) flag(b, 'edge-cut', footage ? 'warn' : 'error', f.evidence, f.t);
+      for (const f of px.floatingPane(samples, P)) flag(b, 'floating-pane', 'error', f.evidence, f.t);
+      // private text: one flag per distinct thing
+      const seen = new Set();
+      for (const s of samples) {
+        for (const p of px.privacy(s.lines, { username, leak, patterns, th: P })) {
+          const key = `${p.what}|${p.text}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          flag(b, privacyRule[p.what] ?? 'privacy-text', 'error', `${p.what} on screen: "${p.text}"`, s.t);
+        }
+      }
+      if (footage) {
+        const frozen = px.coverage(freeze, b.start, b.end);
+        const st = px.stuckText(samples, P);
+        const lineCounts = samples.map((x) => px.pictureLines(x.lines, P).length).sort((x, y) => x - y);
+        const sparse = (lineCounts[Math.floor(lineCounts.length / 2)] ?? 0) <= th.inBeat.sparseMaxLines;
+        if (b.len >= P.stuckMinSec && (frozen >= P.stuckFrac || st.unchanged)) {
+          // sparse footage (a game, a diagram): a small figure moving is fine; stuck means no pixel changes at all
+          const moving = sparse && gray ? hiResMoves(b, picks.get(b.n), cut, th) : false;
+          if (!moving) {
+            const why = frozen >= P.stuckFrac ? `the picture does not change for ${(frozen * 100).toFixed(0)}% of the beat` : 'the text on screen is the same in every sample';
+            flag(b, 'stuck', frozen >= P.stuckFrac && st.busy ? 'error' : 'warn', `${why}${st.busy ? ` (shows "${st.busy}")` : ''}${sparse ? '; not a single pixel changes' : ''}`);
+          }
+        }
+        // a hard change of the whole picture in the middle of the beat (a pane closing, a jump to other content)
+        if (gray) {
+          const explained = plan ? xt.explainedByPlan(plan.samples, { spot: !!plan.spot, glide: !!plan.camFrom, cfg: th }).concat(spotReveal(plan, th.gate)) : [{ from: 0, to: th.inBeat.startSkip }];
+          const k0 = Math.ceil((b.start + th.inBeat.startSkip) * gray.fps);
+          const k1 = Math.floor((b.end - th.inBeat.endSkip) * gray.fps);
+          const ex = explained.map((e) => ({ ...e, from: b.start + e.from, to: b.start + e.to }));
+          for (const j of xt.jumps(gray, k0, k1, { explained: ex, cfg: th })) {
+            const big = j.share >= th.inBeat.jumpErrorShare;
+            flag(b, 'in-beat-jump', big ? 'error' : 'warn', j.kind === 'flash' ? `the picture flashes to something else for ${j.frames} frames at ${(j.t - b.start).toFixed(1)} s into the beat (${(j.share * 100).toFixed(0)}% of it changes) and comes back` : `the picture changes by ${(j.share * 100).toFixed(0)}% at ${(j.t - b.start).toFixed(1)} s into the beat, which the camera and spotlight do not explain`, j.t);
+          }
+          if (sparse) {
+            const hit = xt.choppyEvidence(sourcePictures(b, plan?.camFrom ? th.inBeat.settleAfter : th.inBeat.startSkip, cut, th), th);
+            if (hit) {
+              if (!b.held) flag(b, 'source-choppy', 'error', `${hit}; if it is meant (a held result), give the beat a "held" label`);
+              else if (!xt.heldOnScreen(b.held, samples)) flag(b, 'source-choppy', 'error', `${hit}; the beat says it holds "${b.held}" but that text is not on screen`);
+            }
+            for (const d of frameDrops(b, picks.get(b.n), cut, plan?.camFrom ? th.inBeat.settleAfter : th.inBeat.startSkip, th)) flag(b, 'frame-drops', d.severity, d.evidence);
+          }
+        }
+        if (plan?.spot) spotCheck.push({ b, plan, k: perBeat[i] });
+        const inks = perBeat[i].map((k) => px.inkFraction(small.frames[k] ?? new Uint8Array(small.w * small.h), small.w, small.h, P));
+        if (px.isOrphan(inks, samples.map((s) => px.pictureLines(s.lines, P).length), P)) flag(b, 'orphan', 'warn', `the picture is nearly empty (${(inks.reduce((a, c) => a + c, 0) / inks.length * 100).toFixed(1)}% ink, at most ${P.orphanLines} lines of text)`);
+      }
+      // a picture that barely changes for seconds, on beats that are meant to show something happening
+      if (gray && (b.shows === 'artifact' || b.shows === 'person' || b.shows === 'explain' || b.shows === 'card')) {
+        const k0 = Math.ceil((b.start + th.inBeat.startSkip) * gray.fps);
+        const k1 = Math.floor((b.end - th.inBeat.endSkip) * gray.fps);
+        const st = xt.stillStretch(gray, k0, k1, { cfg: th });
+        const v = xt.stillVerdict(b, { ...st, t: st.t - b.start }, xt.heldOnScreen(b.held, samples), th);
+        if (v) flag(b, 'still-picture', v.severity, v.evidence);
+      }
+      const blk = px.coverage(black, b.start, b.end) * b.len;
+      if (blk > P.blackAllow) flag(b, 'black', 'error', `${blk.toFixed(1)} s of black frames`);
+    });
+
+    // near-duplicates: the middle frame of each beat against every earlier beat
+    const hashes = new Map();
+    for (const [n, k] of mids) {
+      const f = small.frames[k];
+      if (f) hashes.set(n, { hash: px.dhash(f, small.w, small.h, P), frame: f });
+    }
+    for (const b of beats) {
+      if (!I.sel(b) || b.refrain || b.len < P.dupMinSec || !hashes.has(b.n)) continue;
+      for (const a of beats) {
+        if (a.n >= b.n || a.refrain || a.len < P.dupMinSec || !hashes.has(a.n)) continue;
+        const A = hashes.get(a.n);
+        const B = hashes.get(b.n);
+        const bits = px.hamming(A.hash, B.hash);
+        if (bits > P.dupBits) continue;
+        const d = px.mad(A.frame, B.frame, small.w, small.h, P);
+        if (d <= P.dupMad) {
+          flag(b, 'near-duplicate', 'warn', `looks like beat ${a.n} (${a.label}): ${bits} of 256 hash bits and ${d.toFixed(1)} gray levels apart`);
+          break;
+        }
+      }
+    }
+
+    // ---- text under each lit spotlight box: read the box on the rendered frame, it must hold the target
+    const crops = [];
+    for (const { b, plan, k } of spotCheck) {
+      const targets = fxTargets.get(b.n) ?? [];
+      if (!targets.length || !k.length) continue;
+      const from = plan.samples.some((x) => x.cam) ? GLIDE_AT + GLIDE_DUR + 0.2 : 0.8;
+      const done = new Set();
+      for (const smp of plan.samples) {
+        if (smp.t < from || !smp.seen || !smp.target) continue;
+        const rects = xt.spotRects(smp, frame);
+        const key = rects.map((r) => [r.x0, r.y0, r.x1, r.y1].map((v) => Math.round(v * 60)).join(',')).join('|');
+        if (done.has(key)) continue;
+        done.add(key);
+        if (done.size > th.spotText.maxBoxes) break;
+        const kk = Math.min(k[k.length - 1], Math.max(k[0], Math.round((b.start + smp.t) * P.qaFps)));
+        rects.forEach((r) => crops.push({ b, t: b.start + smp.t, kk, rect: r, targets }));
+      }
+    }
+    if (crops.length) {
+      crops.forEach((c, j) => {
+        const r = c.rect;
+        const x0 = Math.max(0, r.x0);
+        const y0 = Math.max(0, r.y0);
+        const x1 = Math.min(1, r.x1);
+        const y1 = Math.min(1, r.y1);
+        c.file = path.join(tmp, `spot-${j}.png`);
+        c.crop = [x0, y0, x1, y1].map((v) => v.toFixed(4)).join(',');
+        px.cropImage(frameFiles[c.kk], c.file, x0, y0, x1 - x0, y1 - y0, th.spotText.zoom);
+      });
+      const read = await readText(I, crops.map((c) => ({ file: c.file, t: at(c.kk), crop: c.crop })));
+      const said = new Set();
+      for (const c of crops) {
+        const text = (read.get(c.file) ?? []).map((l) => l.text).join(' ').trim();
+        if (xt.spotTextOk(text, c.targets, th) || (!text && !th.spotText.flagEmpty)) continue;
+        const key = `${c.b.n}|${text}`;
+        if (said.has(key)) continue;
+        said.add(key);
+        flag(c.b, 'spot-text', 'error', text ? `the lit box at ${(c.t - c.b.start).toFixed(1)} s is around "${text.slice(0, 60)}", not the target "${c.targets[0]}"` : `the lit box at ${(c.t - c.b.start).toFixed(1)} s has no readable text in it (the target is "${c.targets[0]}")`, c.t);
+      }
+    }
+
+    // ---- regression against the baseline
+    const bdir = path.join(I.dir, 'baseline');
+    const names = new Map();
+    const baseName = (b) => {
+      let s = slug(b.label);
+      if (names.has(s)) s += `-${b.n}`;
+      names.set(s, true);
+      return s;
+    };
+    const refs = beats.map((b, i) => ({ b, name: baseName(b), ks: th.gate.baselineAt.map((f) => perBeat[i][Math.min(perBeat[i].length - 1, Math.floor(f * perBeat[i].length))]).filter((k) => k !== undefined) }));
+    if (I.opts.baseline) {
+      const keep = new Set();
+      for (const r of refs) {
+        if (!I.sel(r.b)) continue;
+        r.ks.forEach((k, j) => {
+          fs.mkdirSync(bdir, { recursive: true });
+          fs.copyFileSync(frameFiles[k], path.join(bdir, `${r.name}-${j + 1}.jpg`));
+        });
+      }
+      for (const r of refs) r.ks.forEach((_, j) => keep.add(`${r.name}-${j + 1}.jpg`));
+      if (!I.only && fs.existsSync(bdir)) for (const f of fs.readdirSync(bdir)) if (f.endsWith('.jpg') && !keep.has(f)) fs.rmSync(path.join(bdir, f));
+      meta.baseline = `stored ${refs.filter((r) => I.sel(r.b)).length} beats`;
+    } else if (fs.existsSync(bdir) && fs.readdirSync(bdir).some((f) => f.endsWith('.jpg'))) {
+      for (const r of refs) {
+        if (!I.sel(r.b)) continue;
+        const scores = [];
+        r.ks.forEach((k, j) => {
+          const ref = path.join(bdir, `${r.name}-${j + 1}.jpg`);
+          if (fs.existsSync(ref)) scores.push({ k, s: px.ssim(ref, frameFiles[k]) });
+        });
+        if (!scores.length) flag(r.b, 'changed', 'info', 'new beat: no baseline frame (run --baseline when you are happy with the cut)');
+        else {
+          const worst = scores.reduce((a, c) => (c.s < a.s ? c : a));
+          if (worst.s < th.gate.ssimChanged) flag(r.b, 'changed', 'warn', `differs from the baseline: SSIM ${worst.s.toFixed(3)} (limit ${th.gate.ssimChanged})`, at(worst.k));
+        }
+      }
+    }
+
+    // ---- the step in loudness between neighbouring beats (needs the preview's sound)
+    const lufs = beatLoudness(readLoudness(preview), beats, { windowSec: config.loudness.windowSec });
+    meta.loudness = beats.map((b, i) => ({ beat: b.n, lufs: lufs[i] }));
+    for (const s of loudnessSteps(lufs, config.loudness.maxStepLu ?? null)) {
+      const b = beats[s.beat - 1];
+      const limit = config.loudness.maxStepLu ?? null;
+      flag(b, 'loudness-step', s.severity, `${Math.abs(s.step).toFixed(1)} LU ${s.step > 0 ? 'louder' : 'quieter'} than beat ${s.beat - 1} (${s.from.toFixed(1)} to ${s.to.toFixed(1)} LUFS)${limit === null ? '; the largest step in the cut, a warning until loudness.maxStepLu is set' : `; the limit is ${limit} LU`}`);
+    }
+
+    // ---- thumbnails for the flags (drawn after all flags are in)
+    out.attachThumbs = (flags) => {
+      out.thumbs = new Map();
+      for (const f of flags) {
+        const k = Math.min(frameFiles.length - 1, Math.max(0, Math.round(f.t * P.qaFps)));
+        if (!out.thumbs.has(k)) out.thumbs.set(k, px.thumbDataUri(frameFiles[k]));
+        f.frame = k;
+      }
+    };
+  } catch (e) {
+    fs.rmSync(tmp, { recursive: true, force: true });
+    out.tmp = null;
+    throw e;
+  }
+  return out;
+}
+
+/** Motion scenes: marks drawn before their animation, two marks on one text, outlined digits with inner lines. */
+function motionChecks(I, flag) {
+  const { motion, beats, cut, th } = I;
+  if (!motion) return;
+  const srcDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'motion', 'src');
+  for (const b of beats) {
+    const shot = I.shotFor.get(b.n);
+    if (b.type === 'footage' || b.kind !== 'clip' || !I.sel(b) || !shot) continue;
+    const file = cut.media[b.src];
+    if (!file || !fs.existsSync(file)) continue;
+    const len = Math.min(b.b.durSec, px.durationOf(file) - b.b.inSec);
+    if (len <= 0.5) continue;
+    const fr = mk.rgbFrames(file, b.b.inSec, len);
+    for (const f of mk.checkMarks(mk.trackShapes(fr.frames, fr.w, fr.h, th.marks), th.marks.markFps, th.marks)) flag(b, f.rule, 'error', f.evidence, b.start + f.t);
+    const num = { ...(motion.defaults?.[shot.composition] ?? {}), ...shot.props }.num;
+    if (num !== undefined && /^\d+$/.test(String(num))) {
+      const at = Math.max(b.b.inSec, b.b.inSec + len - 0.6);
+      const big = mk.rgbFrames(file, at, 0.1, 10, 1280, 720);
+      const r = big.frames[0] ? gl.checkOutline(big.frames[0], 1280, 720, num, th.glyphs, th.marks) : null;
+      if (r) {
+        let cause = '';
+        try {
+          const entry = sceneFile(srcDir, shot.composition);
+          const hits = entry ? gl.lintOutlines(closure(entry)) : [];
+          if (hits.length) cause = ` (the scene code draws outlined text with no mask: ${hits.map((h) => `${h.file}:${h.line}`).join(', ')})`;
+        } catch {
+          /* no scene code to point at */
+        }
+        flag(b, r.rule, 'error', r.evidence + cause, b.start + len - 0.6);
+      }
+    }
+  }
+}
+
+/** Footage beats with a highlight: the same underline, finished in time. */
+function focusPropChecks(I, flag) {
+  for (const b of I.beats.filter((x) => I.sel(x) && x.fx)) {
+    const props = planFor(I.shots, b, I.focus);
+    if (props && props.composition === undefined) for (const f of [...checkFocusProps(props), ...lateHighlights(props, I.th.focus)]) flag(b, f.rule, f.severity, f.evidence);
+  }
+}
+
+/** Resolve report sanity. */
+function resolveChecks(I, flag) {
+  const reportFile = I.opts.resolveReport ?? path.join(I.config.paths.output, 'resolve-report.txt');
+  if (I.only) return;
+  if (fs.existsSync(reportFile)) {
+    const frames = I.starts[I.starts.length - 1].endFrame;
+    for (const f of checkResolveReport(fs.readFileSync(reportFile, 'utf8'), { items: I.beats.length, frames, name: I.cut.name })) flag(I.beats[0], f.rule, f.severity, f.evidence, 0);
+  } else {
+    flag(I.beats[0], 'markers', 'info', 'no Resolve import report yet (run the import script in Resolve)', 0);
+  }
+}
+
+/** Runs every layer. Returns { flags, meta, pixels } where pixels holds the frames for the report's thumbnails. */
+export async function check(I) {
+  const { beats, opts } = I;
+  const flags = [];
+  const flag = (b, rule, severity, evidence, t = null) => flags.push({ beat: b.n, label: b.label, scene: b.scene, t: t ?? b.start, rule, severity, evidence });
+  const byN = new Map(beats.map((b) => [b.n, b]));
+  const meta = { cut: path.basename(I.file), beats: beats.length, timelineSec: Number(I.tlTotal.toFixed(3)), fps: I.th.pixels.qaFps, mode: opts.changed ? (I.last ? `changed: ${I.changed.length} of ${beats.length} beats` : 'changed: no earlier run, all beats') : I.only ? `beats ${[...I.only].join(',')}` : 'full' };
+  cutChecks(I, flag, byN);
+  const { plans, fxTargets } = planChecks(I, flag, byN);
+  const pixels = await pixelChecks(I, flag, plans, fxTargets, meta);
+  try {
+    motionChecks(I, flag);
+    focusPropChecks(I, flag);
+    resolveChecks(I, flag);
+  } catch (e) {
+    if (pixels.tmp) fs.rmSync(pixels.tmp, { recursive: true, force: true });
+    throw e;
+  }
+  return { flags, meta, pixels };
+}
+
+// ---- step 3: report ----
+
+/** Carries the last flags of the beats a --changed run did not look at, applies waivers, writes the files and the state. */
+export function report(I, { flags, meta, pixels }) {
+  const { beats, opts } = I;
+  const base = I.statePathBase;
+  const byN = new Map(beats.map((b) => [b.n, b]));
+  // a --changed run keeps the last flags of the beats it did not look at
+  if (opts.changed && I.last && I.only) {
+    try {
+      const prev = JSON.parse(fs.readFileSync(`${base}.json`, 'utf8'));
+      const labelOf = new Map(beats.map((b) => [b.n, b.label]));
+      let carried = 0;
+      for (const f of [...prev.flags, ...prev.waived]) {
+        if (I.only.has(f.beat) || GLOBAL_RULES.has(f.rule) || labelOf.get(f.beat) !== f.label) continue;
+        const { why, at, timeline, ...rest } = f;
+        flags.push(rest);
+        carried++;
+      }
+      meta.carried = carried;
+    } catch {
+      /* no earlier report: nothing to carry */
+    }
+  }
+  // the gate before an import needs a current preview: a stale one is an error
+  if (opts.gate) for (const f of flags) if (f.rule === 'stale-preview' && f.severity === 'warn') f.severity = 'error';
+
+  const { flags: kept, waived } = applyWaivers(flags, beats);
+  const counts = { error: 0, warn: 0, info: 0 };
+  for (const f of kept) counts[f.severity]++;
+  if (pixels.attachThumbs) pixels.attachThumbs(kept);
+  // the timeline moment of a flag: the beat's frame-rounded start plus how far into the beat the preview moment is
+  const place = (f) => {
+    const b = byN.get(f.beat);
+    const off = Math.min(Math.max(0, f.t - b.start), b.len);
+    const tl = b.tlStart + off;
+    const source = b.kind === 'clip' ? ` (source ${b.src} ${fmtSource(b.b.inSec + off * b.speed)})` : '';
+    return { ...f, timeline: Number(tl.toFixed(3)), at: fmtTimeline(tl), where: `beat ${b.n}${b.label ? ` "${b.label}"` : ''} at ${fmtTimeline(tl)}${source}` };
+  };
+  const clean = ({ frame, ...f }) => f;
+
+  // waivers whose beat's source changed since the last gate; a gate run records the files it saw
+  const waiversChanged = changedWaivers(beats, I.last?.waivers ?? {});
+  const result = {
+    meta: { ...meta, counts, waived: waived.length, stale: pixels.stale ?? undefined },
+    flags: kept.map(place).map(clean),
+    waived: waived.map(place).map(clean),
+    waiversChanged: waiversChanged.map((w) => ({ ...w, where: place({ beat: w.beat, t: byN.get(w.beat).start }).where })),
+  };
+  const html = renderHtml(result, kept, pixels.thumbs, opts.now ?? new Date());
+  fs.writeFileSync(`${base}.json`, JSON.stringify(result, null, 2) + '\n');
+  fs.writeFileSync(`${base}.html`, html);
+  if (pixels.tmp) fs.rmSync(pixels.tmp, { recursive: true, force: true });
+
+  // remember what each checked beat looked like, so --changed knows what to check next time, and
+  // (on a gate) the size and time of every waived beat's source, so the next gate can list the ones that changed
+  const previewThere = fs.existsSync(I.previewFile);
+  if (!opts.noState && (previewThere || opts.gate)) {
+    const state = { beats: I.only && I.last ? { ...I.last.beats } : {}, waivers: { ...(I.last?.waivers ?? {}) } };
+    if (previewThere) {
+      for (const b of beats) if (I.sel(b)) state.beats[b.n] = I.keys[b.n];
+      for (const n of Object.keys(state.beats)) if (!byN.has(Number(n))) delete state.beats[n];
+    }
+    if (opts.gate) {
+      state.waivers = {};
+      for (const b of beats) if (b.allow.length) state.waivers[b.n] = { label: b.label, ...sourceSignature(b.source) };
+    }
+    fs.writeFileSync(I.statePath, JSON.stringify(state, null, 1) + '\n');
+  }
+  return { ...result, files: { html: `${base}.html`, json: `${base}.json` }, ok: counts.error === 0 };
+}
+
+/** The whole run: collect, check, report. ctx is { root, config, file, raw } as the other steps take. */
+export async function qa(ctx, opts = {}) {
+  const I = collect(ctx, opts);
+  const found = await check(I);
+  return report(I, found);
+}
+
+/** The CLI body: prints a short summary, returns true when there are no errors. */
+export async function runQa(ctx, opts = {}) {
+  const t0 = Date.now();
+  const r = await qa(ctx, opts);
+  const c = r.meta.counts;
+  const secs = ((Date.now() - t0) / 1000).toFixed(0);
+  console.log(`yt cut qa${opts.gate ? ' --gate' : ''}: ${c.error} errors, ${c.warn} warnings, ${c.info} notes, ${r.meta.waived} waived (${r.meta.mode}, ${secs} s)`);
+  const listWaivers = () => {
+    for (const w of r.waiversChanged) console.log(`  waiver to re-check: ${w.where}: "${w.allow.join('", "')}" (${w.why}); ${w.reason}`);
+  };
+  if (opts.gate) {
+    // the gate before a Resolve import: just what blocks it
+    for (const f of r.flags.filter((x) => x.severity === 'error')) console.log(`  ${f.where}: ${f.rule}: ${f.evidence}`);
+    listWaivers();
+    console.log(r.ok ? '  gate open: no errors' : '  gate closed: fix the errors above (or waive a real exception in the cut list), rebuild the preview, run again');
+    console.log(`  ${r.files.html}`);
+    return r.ok;
+  }
+  const worst = r.flags.filter((f) => f.severity !== 'info');
+  const rules = {};
+  for (const f of worst) (rules[f.rule] ??= []).push(`${f.beat} (${f.at})`);
+  for (const [rule, ns] of Object.entries(rules).sort()) console.log(`  ${rule.padEnd(18)} beats ${[...new Set(ns)].join(', ')}`);
+  listWaivers();
+  if (r.meta.baseline) console.log(`  baseline: ${r.meta.baseline}`);
+  console.log(`  ${r.files.html}\n  ${r.files.json}`);
+  return r.ok;
+}
