@@ -46,6 +46,7 @@ import { renderHtml } from './lib/qa-report.mjs';
 import { applyWaivers, changedWaivers, checkWaivers, sourceSignature } from './lib/qa-waivers.mjs';
 import { measureStill } from './lib/still.mjs';
 import { highlightVoice, readCaptions } from './lib/qa-voice.mjs';
+import { voiceInputs } from './lib/voice-mix.mjs';
 import { leakWords } from './verify.mjs';
 
 export { applyWaivers };
@@ -331,7 +332,9 @@ async function pixelChecks(I, flag, plans, fxTargets, meta) {
   }
   const pm = fs.statSync(preview).mtimeMs;
   // the cut list is left out on purpose: a waiver edit must not make the preview stale (a changed beat shows as a length or baseline change)
-  const newer = [...picks].map(([n, p]) => [`beat ${n} render ${path.basename(p.file)}`, fs.statSync(p.file).mtimeMs]).filter(([, m]) => m > pm + 1000);
+  // the voice recording and its timing too: the preview mixes the voice in, so the loudness and voice checks hear it
+  const voiced = voiceInputs({ root: I.root, config }).filter(([, f]) => fs.existsSync(f)).map(([n, f]) => [n, fs.statSync(f).mtimeMs]);
+  const newer = [...[...picks].map(([n, p]) => [`beat ${n} render ${path.basename(p.file)}`, fs.statSync(p.file).mtimeMs]), ...voiced].filter(([, m]) => m > pm + 1000);
   if (newer.length) {
     out.stale = newer.map(([n]) => n);
     flag(beats[0], 'stale-preview', 'warn', `the preview is older than ${out.stale.length} input(s) (${out.stale.slice(0, 3).join(', ')}${out.stale.length > 3 ? ', ...' : ''}); rebuild it with yt cut preview --focus`, 0);

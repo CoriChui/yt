@@ -290,3 +290,23 @@ test('config/defaults.json holds every threshold the checks read, by family; the
   const top = fs.readFileSync(path.join(here, '..', 'qa.mjs'), 'utf8');
   for (const m of top.matchAll(/\bth\.(gate|pixels|inBeat|spotText|marks|glyphs|focus|guards|plan|source)\.([a-zA-Z]+)\b/g)) assert.ok(m[2] in config.qa[m[1]], `qa.mjs: th.${m[1]}.${m[2]} is not in qa.${m[1]}`);
 });
+
+test('a preview older than the voice recording or its timing is stale, so the gate checks the sound with the voice in it', { skip, timeout: 120000 }, async () => {
+  const p0 = project();
+  const voice = path.join(p0.root, 'take1.wav');
+  ff(['-f', 'lavfi', '-i', 'sine=f=220:d=2', voice]);
+  const p = project({ video: { voice: { file: voice } } });
+  const timing = path.join(p.out, 'audio', 'retime.json');
+  fs.mkdirSync(path.dirname(timing), { recursive: true });
+  fs.writeFileSync(timing, JSON.stringify({ spans: [] }));
+  const later = new Date(Date.now() + 60000);
+  fs.utimesSync(timing, later, later);
+  const r = await gate(p, { gate: true });
+  const f = r.flags.find((x) => x.rule === 'stale-preview');
+  assert.ok(f, JSON.stringify(r.flags.map((x) => x.rule)));
+  assert.equal(f.severity, 'error');
+  assert.match(f.evidence, /the voice timing/);
+  // no voice set: the same folder has no stale preview
+  const q = await gate(project(), { gate: true });
+  assert.ok(!q.flags.some((x) => x.rule === 'stale-preview'));
+});

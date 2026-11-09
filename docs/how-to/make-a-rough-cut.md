@@ -38,3 +38,7 @@ Every report prints a beat as `beat 3 "label" at 0:07.5 (source A 1:27:51)`: the
 ## Safe ranges
 
 `yt cut verify --sweep` reads whole recordings for leak words (`privacy.leakWordsFile` in `video.json`, a file outside the repo) and frozen stretches. It writes `<output>/verify/safe-ranges.json`, and `yt cut lint` then warns about every beat that crosses an unsafe span. The sweep is slow and refuses while OBS records.
+
+## The voice in the preview
+
+Once the voice is recorded and timed (`voice.file` in `video.json`, then `yt audio retime <words.json> --write`), `yt cut preview` plays each beat's piece of the recording where the timeline has it: the beat start plus `voiceAt`, the same pieces the FCPXML voice track gets. The clips' own sound drops by `audio.duckDb` (-12 dB) while the voice speaks. A preview older than the recording or `<output>/audio/retime.json` is stale for `yt cut qa`, so the gate's loudness check always hears the voice. With no `voice.file` the preview is the clips alone, as before.

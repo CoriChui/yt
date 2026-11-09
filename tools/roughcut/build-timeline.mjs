@@ -11,7 +11,6 @@ import os from 'node:os'
 import path from 'node:path'
 import { expandHome } from '../core/lib/project.mjs'
 import { outputProblem } from '../audio/lib/args.mjs'
-import { loadTiming, matchSpans, voicePieces } from '../audio/lib/retime.mjs'
 import { captionOverlay } from './lib/captions.mjs'
 import { overruns, readCut } from './lib/cut.mjs'
 import { buildFcpxml, frames as toFrames } from './lib/fcpxml.mjs'
@@ -21,7 +20,8 @@ import { beatMarkers, importFile } from './lib/resolve.mjs'
 import { renderSpeed } from './lib/retime.mjs'
 import { slateArgs, slateFile, slateText } from './lib/slate.mjs'
 import { contentName, silentCopy } from './lib/stable.mjs'
-import { fmtTimeline, timelineStarts } from './lib/timeline.mjs'
+import { fmtTimeline } from './lib/timeline.mjs'
+import { probeAudio, voicePlan } from './lib/voice-mix.mjs'
 
 export function probe(file) {
   if (!fs.existsSync(file)) throw new Error(`missing file: ${file}`)
@@ -36,39 +36,18 @@ export function probe(file) {
   return { width: v.width, height: v.height, fps: den ? num / den : num, durationSec: Number(j.format.duration), audioChannels: a ? a.channels : 0, audioRate: a ? Number(a.sample_rate) : 0 }
 }
 
-/** An audio file's length, channels and rate. */
-export function probeAudio(file) {
-  if (!fs.existsSync(file)) throw new Error(`missing file: ${file}`)
-  const r = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_type,channels,sample_rate', '-show_entries', 'format=duration', '-of', 'json', file], { encoding: 'utf8' })
-  if (r.error) throw new Error(`ffprobe not found (brew install ffmpeg): ${r.error.message}`)
-  if (r.status !== 0) throw new Error(`ffprobe failed on ${file}: ${r.stderr.trim()}`)
-  const j = JSON.parse(r.stdout)
-  const a = j.streams.find(x => x.codec_type === 'audio')
-  if (!a) throw new Error(`no audio in ${file}`)
-  return { durationSec: Number(j.format.duration), channels: a.channels, rate: Number(a.sample_rate) }
-}
+export { probeAudio }
 
 /**
  * The recorded voice for the timeline (config voice.file), cut into one piece per voiced beat at the times
  * yt audio retime found, or null when no voice file is set. Lines that run past their beat are named.
  */
 export function voiceTrack({ root, config, raw }, read) {
-  if (!config.voice?.file) return null
-  const file = path.resolve(root, expandHome(config.voice.file))
-  const timing = loadTiming(config)
-  if (!timing) throw new Error(`voice.file is set, but the voice is not timed yet: run yt audio retime <words.json> --write first`)
-  const a = probeAudio(file)
-  const lead = timing.lead ?? config.audio.lead
-  const tail = timing.tail ?? config.audio.tail
-  const pieces = voicePieces(raw, read, matchSpans(raw, timing.spans, { config }), { lead, tail, recordingSec: a.durationSec })
-  const ends = timelineStarts(read)
-  const warnings = pieces
-    .map(p => ({ p, over: p.toTimeline(p.to) - ends[p.beat - 1].end }))
-    .filter(x => x.over > 0)
-    .map(x => `beat ${x.p.beat} at ${fmtTimeline(ends[x.p.beat - 1].start)}: its line runs ${x.over.toFixed(1)} s past the beat; run yt audio retime --write`)
+  const plan = voicePlan({ root, config, raw }, read)
+  if (!plan) return null
   // a file in a raw folder is used as it is: nothing is written next to a recording
-  const named = outputProblem(file, { root, config }) ? file : contentName(file)
-  return { file: named, sec: a.durationSec, channels: a.channels, rate: a.rate, pieces, warnings }
+  const named = outputProblem(plan.file, { root, config }) ? plan.file : contentName(plan.file)
+  return { ...plan, file: named }
 }
 
 /** Renders missing slates and turns placeholder beats into clips of them. */

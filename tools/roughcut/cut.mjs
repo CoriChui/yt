@@ -173,7 +173,8 @@ function runPreviewCmd(args) {
   try {
     const r = preview(ctx, { out: oi >= 0 ? args[oi + 1] : join(ctx.config.paths.output, 'preview', `${ctx.file.replace(/^.*\//, '').replace(/\.json$/i, '')}${useFocus ? '-focus' : ''}.mp4`), useFocus, height: hi >= 0 ? Number(args[hi + 1]) : 1080 })
     console.log(`yt cut preview: ${r.dest}`)
-    console.log(`  ${fmtTimeline(r.seconds)} long, ${r.beats} beats${r.music ? `, ${r.music} music cues` : ''}`)
+    console.log(`  ${fmtTimeline(r.seconds)} long, ${r.beats} beats${r.music ? `, ${r.music} music cues` : ''}${r.voice ? `, ${r.voice} voice lines` : ''}`)
+    for (const w of r.warnings ?? []) console.log(`  warning: ${w}`)
   } catch (e) {
     fail(e.message)
   }

@@ -4,7 +4,9 @@
 // cut from its source (or its focus render with --focus, or its slate from yt cut timeline when it is
 // still a placeholder), sped as the cut says, scaled to one size, joined in order, with the beat's
 // timeline time and label burned in small at the bottom. Not the final render: the timeline in
-// Resolve is. Segments are cached in <video output>/preview/parts/.
+// Resolve is. Segments are cached in <video output>/preview/parts/. When the voice is recorded and timed
+// (config voice.file, yt audio retime), each beat's piece of it plays where the timeline has it, with the
+// artifact's own sound lowered under it by audio.duckDb.
 
 import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -18,6 +20,7 @@ import { musicBed } from './lib/music.mjs';
 import { atempo } from './lib/retime.mjs';
 import { slateFile } from './lib/slate.mjs';
 import { beatWhere, fmtTimeline, timelineStarts } from './lib/timeline.mjs';
+import { voiceMixArgs, voicePlan } from './lib/voice-mix.mjs';
 
 export { atempo };
 
@@ -46,9 +49,10 @@ export function previewInput(b, focused) {
   return focused ? { inSec: 0, readSec: len, speed: 1 } : { inSec: b.inSec, readSec: b.durSec, speed: b.speed ?? 1 };
 }
 
-export function preview({ config, file: listFile, raw }, { out = null, useFocus = false, height = 1080 } = {}) {
+export function preview({ root = null, config, file: listFile, raw }, { out = null, useFocus = false, height = 1080 } = {}) {
   const cut = readCut(raw, { config });
   const starts = timelineStarts(cut);
+  const voice = voicePlan({ root: root ?? path.dirname(listFile), config, raw }, cut);
   const DIR = path.join(config.paths.output, 'preview');
   const width = Math.round((height * 16) / 9 / 2) * 2;
   const pad = config.look.slatePaper;
@@ -85,12 +89,16 @@ export function preview({ config, file: listFile, raw }, { out = null, useFocus 
   const listTxt = path.join(parts, 'concat.txt');
   fs.writeFileSync(listTxt, files.map((f) => `file '${f}'`).join('\n'));
   const dest = out ? path.resolve(out) : path.join(DIR, `${path.basename(listFile, '.json')}${useFocus ? '-focus' : ''}.mp4`);
-  // the music bed, timed to this preview's beats, mixed under the clips' own sound
+  // the music bed, timed to this preview's beats, and the voice, mixed with the clips' own sound
   const bed = musicBed(cut, lens, path.join(parts, 'music-bed.wav'));
-  if (bed) {
+  if (bed || voice?.pieces.length) {
     const joined = path.join(parts, 'joined.mp4');
     run(['-v', 'error', '-f', 'concat', '-safe', '0', '-i', listTxt, '-c', 'copy', '-y', joined]);
-    run(['-v', 'error', '-i', joined, '-i', bed.file, '-filter_complex', '[0:a][1:a]amix=inputs=2:normalize=0:duration=first[a]', '-map', '0:v', '-map', '[a]', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', '-y', dest]);
+    const previewStarts = lens.map((_, i) => lens.slice(0, i).reduce((a, b) => a + b, 0));
+    run(voiceMixArgs({
+      joined, voice: voice?.pieces.length ? voice.file : null, pieces: voice?.pieces ?? [], fps: cut.fps, previewStarts,
+      timelineStarts: starts.map((s) => s.startFrame), duckDb: config.audio?.duckDb ?? 0, out: dest, bed: bed?.file ?? null,
+    }));
   } else run(['-v', 'error', '-f', 'concat', '-safe', '0', '-i', listTxt, '-c', 'copy', '-movflags', '+faststart', '-y', dest]);
-  return { dest, seconds: t, beats: files.length, music: bed?.placed.length ?? 0 };
+  return { dest, seconds: t, beats: files.length, music: bed?.placed.length ?? 0, voice: voice?.pieces.length ?? 0, warnings: voice?.warnings ?? [] };
 }
