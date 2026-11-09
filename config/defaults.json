@@ -79,7 +79,7 @@
     "glyphs": { "bigFrac": 0.2, "holeMinPx": 150, "closePx": 1 },
     "focus": { "lateAt": 0.7, "drawAfterKind": 0.55 },
     "guards": { "lateElementSec": 0.5, "revealSec": 0.5, "cardStartSec": 0.25, "cardStepSec": 0.8 },
-    "stillPicture": { "provisional": true, "maxSec": 3, "cardMaxSec": 6, "area": 0.04, "revealHoldMaxSec": 4 }
+    "stillPicture": { "provisional": true, "measure": "content", "maxSec": 3, "cardMaxSec": 6, "area": 0.04, "contentArea": 0.03, "contentLevel": 24, "minContentShare": 0.01, "revealHoldMaxSec": 4 }
   },
   "loudness": { "maxStepLu": null, "windowSec": 3 },
   "guard": {

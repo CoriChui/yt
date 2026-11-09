@@ -43,6 +43,7 @@ import { checkPlan } from './lib/qa-plan.mjs';
 import * as px from './lib/qa-pixels.mjs';
 import { renderHtml } from './lib/qa-report.mjs';
 import { applyWaivers, changedWaivers, checkWaivers, sourceSignature } from './lib/qa-waivers.mjs';
+import { measureStill } from './lib/still.mjs';
 import { highlightVoice, readCaptions } from './lib/qa-voice.mjs';
 import { leakWords } from './verify.mjs';
 
@@ -458,7 +459,8 @@ async function pixelChecks(I, flag, plans, fxTargets, meta) {
       if (gray && (b.shows === 'artifact' || b.shows === 'person' || b.shows === 'explain' || b.shows === 'card')) {
         const k0 = Math.ceil((b.start + th.inBeat.startSkip) * gray.fps);
         const k1 = Math.floor((b.end - th.inBeat.endSkip) * gray.fps);
-        const st = xt.stillStretch(gray, k0, k1, { cfg: th });
+        // measured on what is on screen (qa.stillPicture.measure), not the whole frame: see lib/still.mjs
+        const st = measureStill(gray, k0, k1, th);
         const v = xt.stillVerdict(b, { ...st, t: st.t - b.start }, xt.heldOnScreen(b.held, samples), th);
         if (v) flag(b, 'still-picture', v.severity, v.evidence);
       }

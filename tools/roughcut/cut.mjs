@@ -9,6 +9,7 @@
 // yt cut preview [cut.json] [-o out.mp4] [--focus] [--height 1080]     one watchable file of the whole cut
 // yt cut qa [cut.json] [--changed | --beats 3,5] [--gate] [--baseline] [--preview file.mp4]   the QA gate; exit 1 when it is closed
 // yt cut install-resolve                                       installs the Resolve menu script
+// yt cut calibrate-still [--labels file]                         the still-picture limit against labelled clips
 // The cut list defaults to cut.json in the video folder. yt build runs these in order.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -31,7 +32,7 @@ import { fmtTimeline } from './lib/timeline.mjs'
 import { luaString, resolveScriptDirs } from './lib/resolve.mjs'
 import { runQa } from './qa.mjs'
 
-const USAGE = 'usage: yt cut lint|story|coverage|honesty|verify|focus|timeline|preview|qa [cut.json] [options] | yt cut install-resolve'
+const USAGE = 'usage: yt cut lint|story|coverage|honesty|verify|focus|timeline|preview|qa [cut.json] [options] | yt cut install-resolve | yt cut calibrate-still [--labels file]'
 
 function fail(msg, code = 1) {
   console.error(`yt cut: ${msg}`)
@@ -234,4 +235,10 @@ else if (sub === 'focus') await runFocusCmd(rest)
 else if (sub === 'preview') runPreviewCmd(rest)
 else if (sub === 'qa') await runQaCmd(rest)
 else if (sub === 'install-resolve') installResolve()
+else if (sub === 'calibrate-still') {
+  let root = null
+  try { root = resolveProjectRoot({ cwd: process.cwd(), env: process.env }) } catch {}
+  const { config } = loadConfig(root)
+  try { (await import('./calibrate-still.mjs')).main(rest, { root, config }) } catch (e) { fail(e.message) }
+}
 else fail(USAGE, 2)
