@@ -11,6 +11,9 @@ const fold = (s) => String(s).normalize('NFD').replace(/(\p{Script=Latin})\p{M}+
 const flat = (s) => fold(s).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const tight = (s) => fold(s).replace(/\s+/g, '');
 
+/** Text in the form Latin words are matched in: folded, punctuation turned to single spaces. */
+export const leakFlat = flat;
+
 /** The form a word is matched in. */
 export const leakKey = (word) => (OTHER_SCRIPT.test(word) ? tight(word) : flat(word));
 

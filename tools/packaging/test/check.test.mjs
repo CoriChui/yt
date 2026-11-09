@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 
-import { runtimeName } from '../../core/lib/foundation.mjs'
+import { makerName, runtimeName } from '../../core/lib/foundation.mjs'
 import { loadConfig } from '../../core/lib/project.mjs'
 import { checkPackaging, privacyWords, vendorWords } from '../lib/check.mjs'
 
@@ -37,11 +37,11 @@ const UPLOAD = {
   pinned: 'Which key would you add to the timer?',
   synthetic: { answer: 'no', why: 'Everything shown is real footage of the build.' },
 }
-const DESCRIPTION = `A timer from a one-page spec, built live.\n\n${DESC_LINE}\n`
+const DESCRIPTION = `A timer from a one-page spec, built live.\n\n${DESC_LINE}\n\n0:00 Hook\n0:12 Build\n0:30 End\n`
 const clone = (x) => JSON.parse(JSON.stringify(x))
 
-function run({ upload = UPLOAD, description = DESCRIPTION, cut = CUT, privacy = [], cfg = config, thumb = { width: 1280, height: 720 } } = {}) {
-  return checkPackaging({ upload: clone(upload), description, cut: clone(cut), config: cfg, thumbnail: thumb, privacy })
+function run({ upload = UPLOAD, description = DESCRIPTION, cut = CUT, privacy = [], cfg = config, thumb = { width: 1280, height: 720 }, thumbnailOcr, voice } = {}) {
+  return checkPackaging({ upload: clone(upload), description, cut: clone(cut), config: cfg, thumbnail: thumb, privacy, thumbnailOcr, voice })
 }
 const where = (problems) => problems.map((p) => `${p.where}: ${p.message}`).join('\n')
 
@@ -124,4 +124,63 @@ test('the thumbnail must be 1280x720', () => {
   assert.match(where(run({ thumb: { width: 1920, height: 1080 } })), /^thumbnail: 1920x1080; the platform wants 1280x720/m)
   assert.match(where(run({ thumb: null })), /^thumbnail: no thumbnail\.png/m)
   assert.match(where(run({ upload: { ...UPLOAD, thumbnailText: undefined } })), /^upload\.json: no thumbnailText/m)
+})
+
+test('family names without a version, versions glued on, and the built names glued to a word all fail', () => {
+  assert.match(where(run({ upload: { ...UPLOAD, title: 'Opus built my timer' } })), /^title: names an AI model or vendor \(Opus\)/m)
+  assert.match(where(run({ upload: { ...UPLOAD, title: 'Sonnet 4 built my timer' } })), /^title: names an AI model or vendor \(Sonnet\)/m)
+  assert.match(where(run({ upload: { ...UPLOAD, title: 'GPT4o built my timer' } })), /^title: names an AI model or vendor \(GPT\)/m)
+  const glued = `${runtimeName()[0].toUpperCase()}${runtimeName().slice(1)}Code built my timer`
+  assert.match(where(run({ upload: { ...UPLOAD, title: glued } })), /^title: names an AI model or vendor/m)
+  assert.match(where(run({ upload: { ...UPLOAD, pinned: `Seen ${makerName()}AI do this?` } })), /^pinned: names an AI model or vendor/m)
+  assert.match(where(run({ upload: { ...UPLOAD, thumbnailText: 'MIDJOURNEY ART' } })), /^thumbnail text: names an AI model or vendor \(Midjourney\)/m)
+  // a plain word that only starts like a name is fine
+  assert.deepEqual(run({ upload: { ...UPLOAD, title: 'A timer from a one-page spec, Opusculum' } }), [])
+})
+
+test('the text read off the thumbnail image gets the same rules, and words not in thumbnailText fail', () => {
+  assert.deepEqual(run({ thumbnailOcr: ['ONE PAGE'] }), [])
+  const r = where(run({ thumbnailOcr: ['ONE PAGE', 'opus'] }))
+  assert.match(r, /^thumbnail image: names an AI model or vendor \(Opus\)/m)
+  assert.match(r, /^thumbnail image: words on the image that thumbnailText does not list \(opus\)/m)
+})
+
+test('chapters are checked where the platform reads them: the description', () => {
+  const desc = (lines) => `A timer.\n\n${DESC_LINE}\n\n${lines.join('\n')}\n`
+  const two = where(run({ description: desc(['0:00 Intro', '0:03 Middle']) }))
+  assert.match(two, /^description chapters: 2 chapters; the platform needs at least 3/m)
+  assert.match(two, /^description chapters: chapter 1 "Intro" at 0:00 is 3 s long/m)
+  assert.match(two, /^description chapters: "0:12 Build" from upload\.json is not in the description/m)
+  assert.match(where(run({ description: `A timer.\n\n${DESC_LINE}\n` })), /^description chapters: none; the platform reads chapters from the description/m)
+  const late = where(run({ upload: { ...UPLOAD, chapters: ['0:00 Hook', '0:12 Build', '0:30 End', '1:30 Later'] }, description: desc(['0:00 Hook', '0:12 Build', '0:30 End', '1:30 Later']) }))
+  assert.match(late, /^chapters: chapter 4 "Later" at 1:30 starts after the video ends at 1:00/m)
+  assert.match(late, /^description chapters: chapter 4 "Later" at 1:30 starts after the video ends at 1:00/m)
+})
+
+test('the disclosure in the description must stand as written, not inside a sentence that changes it', () => {
+  assert.match(where(run({ description: `A timer.\n${DESC_LINE} Not.\n\n0:00 Hook\n0:12 Build\n0:30 End\n` })), /^description: the disclosure from video\.json/m)
+  assert.match(where(run({ description: `A timer. It is a lie that ${DESC_LINE}\n\n0:00 Hook\n0:12 Build\n0:30 End\n` })), /^description: the disclosure from video\.json/m)
+  // across a line break and with curly quotes it still counts
+  assert.deepEqual(run({ description: `A timer.\n\nMade with AI agents.\nThe voice and the decisions are mine.\n\n0:00 Hook\n0:12 Build\n0:30 End\n` }), [])
+})
+
+test('with the voice timed, the disclosure is placed where its words are said, not where its beat starts', () => {
+  const cut = clone(CUT)
+  cut.beats[2].voice = `Here is one more thing. ${SPOKEN}`
+  const cfg = { ...config, packaging: { ...config.packaging, closeSec: 25 } }
+  // untimed: the beat starts at 0:30, before the close at 0:35
+  assert.deepEqual(run({ cut, cfg }), [])
+  const w = (word, start) => ({ word, start, end: start + 0.4 })
+  const words = [
+    ...'Here is one more thing.'.split(' ').map((x, k) => w(x, 20 + k * 1.2)),
+    ...SPOKEN.split(' ').map((x, k) => w(x, 26 + k * 0.25)),
+  ]
+  const spans = [
+    { beat: 1, voice: 'It counts down.', from: 1, to: 2 },
+    { beat: 2, voice: 'The spec was one page.', from: 5, to: 7 },
+    { beat: 3, voice: cut.beats[2].voice, from: 20, to: words.at(-1).end },
+    { beat: 4, voice: 'Now it rings.', from: 40, to: 41 },
+  ]
+  const r = where(run({ cut, cfg, voice: { spans, words, lead: 0.25, tail: 0.3 } }))
+  assert.match(r, /^voice: beat 3 "Disclose" at 0:30\.0: the disclosure is said at 0:36\.\d, in the last 25 s; move it before 0:35\.0/m)
 })

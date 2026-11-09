@@ -86,7 +86,7 @@
   "measure": { "dipPoints": 5, "windowSec": 5 },
   "packaging": {
     "titleMax": 60, "closeSec": 20, "privacyWordsFile": null,
-    "vendorNames": ["OpenAI", "ChatGPT", "GPT", "Gemini", "Copilot", "Codex", "DeepSeek", "Grok", "Llama", "Mistral"],
+    "vendorNames": ["OpenAI", "ChatGPT", "GPT", "Gemini", "Gemma", "Bard", "Copilot", "Codex", "DeepSeek", "Grok", "Llama", "Mistral", "Mixtral", "Qwen", "Perplexity", "Opus", "Sonnet", "Haiku", "Fable", "Midjourney", "DALL-E", "DALLE", "Stable Diffusion", "Imagen", "Ideogram", "Sora", "Veo", "Runway ML", "ElevenLabs", "Eleven Labs", "Murf", "Cursor AI", "Windsurf", "Devin", "Aider", "Replit", "Tabnine", "Codeium"],
     "stockPhrases": ["dive into", "deep dive", "delve", "let's dive", "game-changer", "game changer", "unleash", "unlock the power", "seamless", "elevate", "in today's fast-paced", "it's worth noting", "buckle up", "without further ado", "journey", "revolutionize", "harness the power", "the world of", "perfectly", "flawless", "first try", "fully automated"]
   },
   "audio": {

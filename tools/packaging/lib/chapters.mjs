@@ -1,4 +1,5 @@
-// Chapters by the platform's rules: the first at 0:00, at least 3, each at least 10 s, in order. The lines
+// Chapters by the platform's rules: the first at 0:00, at least 3, each at least 10 s, in order, none
+// after the video ends. The lines
 // come from the cut's scenes at their timeline times (the same clock as every other report), named after the
 // scene without its code ("S02 The build" -> "The build"; a bare "S03" takes its first beat's label).
 import { readCut } from '../../roughcut/lib/cut.mjs';
@@ -40,6 +41,10 @@ export function chapterProblems(lines, totalSec) {
   parsed.forEach((c, k) => {
     if (k && c.sec <= parsed[k - 1].sec) {
       out.push(`${named(k, c)} starts before the one above it`);
+      return;
+    }
+    if (c.sec >= totalSec) {
+      out.push(`${named(k, c)} starts after the video ends at ${fmtChapter(totalSec)}`);
       return;
     }
     const end = k + 1 < parsed.length ? parsed[k + 1].sec : totalSec;

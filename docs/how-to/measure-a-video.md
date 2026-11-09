@@ -16,12 +16,13 @@ In the video folder, run `yt shipped <video id or link>`. It links the folder's 
 
 The reading puts the retention curve on the timeline: the upload is the final cut, so a second of the video is the same second of the timeline, and each point names the beat there (`tools/measure/lib/retention.mjs`). A warning says when the upload and the cut differ in length.
 
-- A dip: the curve falls more than `measure.dipPoints` (5) points within `measure.windowSec` (5 s), after the first 3% of the video. It is read on the curve's running low, so the way back down after a replay bump does not count. It sits where the steepest step of the fall starts (`tools/measure/lib/dips.mjs`).
+- A dip: the curve falls more than `measure.dipPoints` (5) points within `measure.windowSec` (5 s), after the first 3% of the video. It is read on the curve's running low, so the way back down after a replay bump does not count. It sits where the steepest step of the fall starts (`tools/measure/lib/dips.mjs`). The window is never shorter than one step of the curve: the platform gives 100 points, so on a video over about 8 minutes the points sit more than 5 s apart.
+- An end drop: a dip inside the last `packaging.closeSec` (20 s) or the last 5% of the video, whichever is longer. Everyone leaves at the end screen, so it is printed but never becomes a finding.
 - A replay: the curve rises by more than the same number of points within the same window. It sits at the top of the rise.
 - Impressions and click rate read before 3 days are marked partial: the reach report arrives about 2 days late.
 
 ## Findings and proposals
 
-Each reading adds its findings to `<outputBase>/measure-notes.jsonl`: a dip or replay at a beat, with the beat's `shows`, `peak` and length. Reading the same video and label again replaces its findings.
+Each reading adds its findings to `<outputBase>/measure-notes.jsonl`: a dip or replay at a beat, with the beat's `shows`, `peak` and length. Reading the same video and label again replaces its findings, even when the new reading finds none. When the upload and the cut differ by more than 1 s, the reading is kept but no findings are noted, since the beats may not line up.
 
 `yt measure propose` groups the findings by kind (`tools/measure/lib/proposals.mjs`). One video's dip is a note. A kind seen in two videos becomes a proposal, for example `story.thresholds.plainFootageSec 6 -> 5: dips at plain footage over 5 s in <video A> 1:12.0 and <video B> 0:48.0`. Proposals are printed and written to `measure/proposals.md`. The tool never changes config: the owner says yes to each one, and the change lands as its own commit (`/yt:after-publish`).

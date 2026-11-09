@@ -4,13 +4,17 @@
 //
 // packaging/upload.json in the video folder: { title, description: "description.md", thumbnail, thumbnailText,
 // chapters, pinned, synthetic: { answer: "yes" | "no", why } }. The description and thumbnail sit next to it.
+// The check reads the text off the thumbnail image (tools/roughcut/lib/ocr.mjs) and holds it to the same rules.
+// Once the voice is timed (yt audio retime), the spoken disclosure is placed where its words are said.
 // The check writes a 320x180 copy of the thumbnail to <output>/packaging/ for the phone-size look. Nothing
 // here uploads, publishes or posts: the owner does that.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { loadTiming, matchSpans } from '../audio/lib/retime.mjs';
 import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs';
+import { ocrImages } from '../roughcut/lib/ocr.mjs';
 import { chaptersFromCut } from './lib/chapters.mjs';
 import { checkPackaging, privacyWords, THUMB } from './lib/check.mjs';
 
@@ -56,7 +60,33 @@ function imageSize(file) {
   return { width: Number(m[1]), height: Number(m[2]) };
 }
 
-function check({ root, config }, argv) {
+/** The text lines on the thumbnail image (the same on-device OCR the QA gate uses): { lines, problem }. */
+async function thumbnailText(file) {
+  try {
+    return { lines: (await ocrImages([file], { jobs: 1 })).get(file) ?? [], problem: null };
+  } catch (e) {
+    return { lines: null, problem: `could not read the text on the image: ${e.message}` };
+  }
+}
+
+/** The timed voice for the disclosure check, once yt audio retime has run: { voice, problem }. */
+function timedVoice(root, config, raw) {
+  try {
+    const t = loadTiming(config);
+    if (!t) return { voice: null, problem: null };
+    let words = null;
+    try {
+      words = t.words ? JSON.parse(fs.readFileSync(t.words, 'utf8')) : null;
+    } catch {
+      words = null;
+    }
+    return { voice: { spans: matchSpans(raw, t.spans, { config }), words, lead: t.lead ?? config.audio.lead, tail: t.tail ?? config.audio.tail }, problem: null };
+  } catch (e) {
+    return { voice: null, problem: e.message };
+  }
+}
+
+async function check({ root, config }, argv) {
   const pos = argv.filter((a) => !a.startsWith('--'));
   const file = uploadFile(root);
   if (!fs.existsSync(file)) fail(`no packaging/upload.json in ${root}; start from the foundation's ${TEMPLATE}`);
@@ -67,8 +97,13 @@ function check({ root, config }, argv) {
   const thumbFile = path.resolve(dir, upload.thumbnail ?? 'thumbnail.png');
   const thumbnail = imageSize(thumbFile);
   const priv = privacyWords(config, { root });
-  const problems = checkPackaging({ upload, description, cut: cutOf(root, pos), config, thumbnail, privacy: priv.words });
+  const ocr = thumbnail ? await thumbnailText(thumbFile) : { lines: null, problem: null };
+  const raw = cutOf(root, pos);
+  const timed = timedVoice(root, config, raw);
+  const problems = checkPackaging({ upload, description, cut: raw, config, thumbnail, privacy: priv.words, thumbnailOcr: ocr.lines, voice: timed.voice });
   if (priv.problem) problems.push({ where: 'privacy', message: priv.problem });
+  if (ocr.problem) problems.push({ where: 'thumbnail image', message: ocr.problem });
+  if (timed.problem) problems.push({ where: 'voice', message: timed.problem });
   // the phone check: the thumbnail at the size a phone shows it
   let small = null;
   if (thumbnail) {
@@ -112,4 +147,4 @@ if (!Object.hasOwn(COMMANDS, cmd ?? '')) {
   console.error(USAGE);
   process.exit(cmd ? 1 : 0);
 }
-COMMANDS[cmd](project(), rest);
+await COMMANDS[cmd](project(), rest);

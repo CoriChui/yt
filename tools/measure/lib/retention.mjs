@@ -36,12 +36,19 @@ export function mapCurve(retention, durationSec, read) {
     });
 }
 
+/**
+ * Where the end drop starts: the last packaging.closeSec of the video or its last 5%, whichever is longer.
+ * Everyone leaves at the end screen, so a fall there says nothing about a beat.
+ */
+export const endDropFrom = (durationSec, config) => durationSec - Math.max(Number(config?.packaging?.closeSec) || 0, 0.05 * durationSec);
+
 /** The label a reading gets when none is given: 48h before 4 days, else 7d. */
 export const labelFor = (ageHours) => (ageHours < 96 ? '48h' : '7d');
 
 /**
  * detail: scout video-detail output. Returns the reading kept in measure/<label>.json: the numbers, the curve
- * on the timeline, the dips and replays with their beat's label, shows and peak, and warnings.
+ * on the timeline, the dips and replays with their beat's label, shows and peak, the end drops (dips in the
+ * closing run, kept apart: they never become findings), and warnings.
  */
 export function buildReading(detail, { label, shippedAt, raw, config }) {
   const read = readCut(raw, { config });
@@ -53,8 +60,10 @@ export function buildReading(detail, { label, shippedAt, raw, config }) {
   const opts = { ...config.measure, durationSec: detail.durationSec };
   const named = (e) => ({ ...e, label: raw.beats[e.beat - 1]?.label ?? '', shows: raw.beats[e.beat - 1]?.shows ?? null, peak: raw.beats[e.beat - 1]?.peak ?? null });
   const partial = ageHours === null || ageHours < PARTIAL_HOURS;
+  const endFrom = endDropFrom(detail.durationSec, config);
+  const dips = findDips(retention, opts).map(named);
   const warnings = [];
-  if (Math.abs(detail.durationSec - cutSec) > 1) warnings.push(`the upload is ${fmtTimeline(detail.durationSec)}, the cut is ${fmtTimeline(cutSec)}: beats are mapped by timeline time, so check the cut is the one uploaded`);
+  if (Math.abs(detail.durationSec - cutSec) > 1) warnings.push(`the upload is ${fmtTimeline(detail.durationSec)}, the cut is ${fmtTimeline(cutSec)}: beats are mapped by timeline time, so check the cut is the one uploaded; no findings are noted for yt measure propose`);
   if (detail.reach?.error) warnings.push(`the reach report could not be read: ${detail.reach.error}`);
   return {
     label,
@@ -78,7 +87,8 @@ export function buildReading(detail, { label, shippedAt, raw, config }) {
     },
     traffic: detail.traffic ?? [],
     retention,
-    dips: findDips(retention, opts).map(named),
+    dips: dips.filter((d) => d.sec < endFrom - 1e-6),
+    endDrops: dips.filter((d) => d.sec >= endFrom - 1e-6),
     replays: findReplays(retention, opts).map(named),
     warnings,
   };

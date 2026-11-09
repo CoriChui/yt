@@ -55,10 +55,10 @@ test('two videos with the same kind of dip give one proposal naming both', () =>
 
 test('re-reading the same video and label replaces its notes instead of adding to them', () => {
   const a = findingsOf(reading('48h', 66, 2), { video: 'timer', raw: cutWith(64, 8), config })
-  const once = mergeNotes('', a)
-  const twice = mergeNotes(once, a)
+  const once = mergeNotes('', a, { video: 'timer', label: '48h' })
+  const twice = mergeNotes(once, a, { video: 'timer', label: '48h' })
   assert.equal(twice.trim().split('\n').length, 1)
-  const other = mergeNotes(twice, findingsOf(reading('7d', 66, 2), { video: 'timer', raw: cutWith(64, 8), config }))
+  const other = mergeNotes(twice, findingsOf(reading('7d', 66, 2), { video: 'timer', raw: cutWith(64, 8), config }), { video: 'timer', label: '7d' })
   assert.equal(other.trim().split('\n').length, 2)
 })
 
@@ -97,4 +97,12 @@ test('doctor fails until analytics is connected and the reach report job exists'
   assert.equal(checkAnalytics(null).level, 'warn')
   assert.match(checkAnalytics(null).detail, /no scout database/)
   assert.match(checkAnalytics({ analytics_status: 'Google said no', reach_job_id: 'job1' }).detail, /Google said no/)
+})
+
+test('a re-read that finds nothing clears that video and label\'s earlier findings', () => {
+  const a = findingsOf(reading('48h', 66, 2), { video: 'timer', raw: cutWith(64, 8), config })
+  const b = findingsOf(reading('48h', 48, 2), { video: 'clock', raw: cutWith(45, 5.5), config })
+  const before = mergeNotes(mergeNotes('', a, { video: 'timer', label: '48h' }), b, { video: 'clock', label: '48h' })
+  const after = mergeNotes(before, [], { video: 'timer', label: '48h' })
+  assert.deepEqual(after.trim().split('\n').map((l) => JSON.parse(l).video), ['clock'])
 })

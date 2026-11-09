@@ -111,7 +111,12 @@ function measure(ctx, argv) {
   if (!fs.existsSync(sf)) fail('measure', 'no measure/shipped.json: run yt shipped <video id> after the owner uploads');
   const ship = JSON.parse(fs.readFileSync(sf, 'utf8'));
   const cutFile = path.resolve(pos[0] ?? path.join(root, 'cut.json'));
-  const raw = JSON.parse(fs.readFileSync(cutFile, 'utf8'));
+  let raw;
+  try {
+    raw = JSON.parse(fs.readFileSync(cutFile, 'utf8'));
+  } catch (e) {
+    fail('measure', `could not read the cut list ${cutFile}: ${e.code === 'ENOENT' ? 'no such file' : e.message}`);
+  }
   let detail;
   try {
     detail = JSON.parse(scout(config, ['video-detail', ship.videoId], 'measure'));
@@ -119,7 +124,12 @@ function measure(ctx, argv) {
     fail('measure', `the scout's video-detail did not print JSON: ${e.message}`);
   }
   const age = (Date.parse(detail.fetchedAt) - Date.parse(detail.publishedAt || ship.at)) / 36e5;
-  const reading = buildReading(detail, { label: label ?? labelFor(age), shippedAt: ship.at, raw, config });
+  let reading;
+  try {
+    reading = buildReading(detail, { label: label ?? labelFor(age), shippedAt: ship.at, raw, config });
+  } catch (e) {
+    fail('measure', `could not read the cut list ${cutFile}: ${e.message}`);
+  }
   const out = path.join(root, 'measure', `${reading.label}.json`);
   const replaced = fs.existsSync(out);
   fs.writeFileSync(out, JSON.stringify(reading, null, 2) + '\n');
@@ -129,14 +139,19 @@ function measure(ctx, argv) {
   console.log(`  impressions ${reading.impressions.value} (${reading.impressions.partial ? 'partial: ' + reading.impressions.note : `${reading.impressions.days} days`}), click rate ${pct(reading.impressions.ctr)}`);
   for (const d of reading.dips) console.log(`  dip at ${d.at}, beat ${d.beat} "${d.label}"${d.shows ? ` (${d.shows})` : ''}: ${d.points} points from ${d.from} to ${d.to}`);
   for (const r of reading.replays) console.log(`  replay at ${r.at}, beat ${r.beat} "${r.label}"${r.peak ? ` (peak: ${r.peak})` : ''}: up ${r.points} points`);
+  for (const d of reading.endDrops) console.log(`  end drop at ${d.at}, beat ${d.beat} "${d.label}": ${d.points} points (the end screen; not a finding)`);
   if (!reading.dips.length && !reading.replays.length) console.log(`  no dip over ${config.measure.dipPoints} points and no replay rise`);
   for (const w of reading.warnings) console.log(`  warning: ${w}`);
   console.log(`${replaced ? 'replaced' : 'wrote'} measure/${reading.label}.json`);
-  // the findings, for yt measure propose across videos
+  // the findings, for yt measure propose across videos; only when the beats line up with the upload
+  if (Math.abs(reading.durationSec - reading.cutSec) > 1) {
+    console.log(`no findings noted: the upload and the cut differ by more than 1 s, so the beats may not line up (${notesFile(config)} is unchanged)`);
+    return { reading, out };
+  }
   const findings = findingsOf(reading, { video: config.slug, raw, config });
   const nf = notesFile(config);
   fs.mkdirSync(path.dirname(nf), { recursive: true });
-  fs.writeFileSync(nf, mergeNotes(fs.existsSync(nf) ? fs.readFileSync(nf, 'utf8') : '', findings));
+  fs.writeFileSync(nf, mergeNotes(fs.existsSync(nf) ? fs.readFileSync(nf, 'utf8') : '', findings, { video: config.slug, label: reading.label }));
   console.log(`noted ${findings.length} finding${findings.length === 1 ? '' : 's'} in ${nf}`);
   return { reading, out };
 }

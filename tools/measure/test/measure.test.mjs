@@ -157,3 +157,63 @@ test('yt measure writes the dated reading with dips mapped to beats', () => {
   assert.equal(notes().length, 2)
   assert.match(f.run('measure', '--label', 'soon').stderr, /--label is 48h or 7d/)
 })
+
+// A 100-point curve with a 10-point cliff at 50%: the points are durationSec/100 apart, so a long video's
+// points sit further apart than measure.windowSec.
+function cliff(durationSec) {
+  const cut = { name: 'C', fps: 30, media: {}, beats: [{ label: 'A', placeholder: durationSec / 2 }, { label: 'B', placeholder: durationSec / 2 }] }
+  const ret = Array.from({ length: 100 }, (_, k) => ({ ratio: (k + 1) / 100, watchRatio: (k + 1) / 100 <= 0.5 ? 0.8 : 0.7, relative: 0.5 }))
+  return mapCurve(ret, durationSec, readCut(cut))
+}
+
+for (const sec of [180, 600, 900]) {
+  test(`a 10-point cliff at 50% of a ${sec} s video is a dip, however far apart the curve's points are`, () => {
+    const dips = findDips(cliff(sec), { ...M, durationSec: sec })
+    assert.equal(dips.length, 1, JSON.stringify(dips))
+    assert.equal(dips[0].beat, 2)
+    assert.equal(dips[0].points, 10)
+  })
+}
+
+test('the drop at the end screen is an end drop: printed, kept out of the dips and the findings', () => {
+  // a 7-point fall at 4:55 of a 300 s video, inside the last closeSec (20 s)
+  const ret = DETAIL.retention.map((p) => (p.ratio * 300 > 295 ? { ...p, watchRatio: p.watchRatio - 0.07 } : p))
+  const r = buildReading({ ...DETAIL, retention: ret }, { label: '48h', shippedAt: '2026-11-08T10:00:00Z', raw: CUT, config: defaults })
+  assert.deepEqual(r.dips.map((d) => d.at), ['1:12.0'])
+  assert.equal(r.endDrops.length, 1)
+  assert.equal(r.endDrops[0].beat, 4)
+  assert.ok(r.endDrops[0].sec > 290)
+  const f = folder()
+  writeFileSync(join(f.scout, 'detail.json'), JSON.stringify({ ...DETAIL, retention: ret }))
+  writeFileSync(join(f.root, 'measure', 'shipped.json'), JSON.stringify({ videoId: 'abcdefghijk', at: '2026-11-08T10:00:00Z' }))
+  const out = f.run('measure', '--label', '48h')
+  assert.equal(out.status, 0, out.stderr)
+  assert.match(out.stdout, /end drop at 4:5\d\.\d/)
+  const notes = readFileSync(join(f.dir, 'Movies', 'measure-notes.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l))
+  assert.deepEqual(notes.filter((n) => n.type === 'dip').map((n) => n.at), ['1:12.0'])
+})
+
+test('yt measure on a missing or broken cut list says so plainly and exits 1', () => {
+  const f = folder()
+  writeFileSync(join(f.root, 'measure', 'shipped.json'), JSON.stringify({ videoId: 'abcdefghijk', at: '2026-11-08T10:00:00Z' }))
+  const missing = f.run('measure', '--label', '48h', 'nope.json')
+  assert.equal(missing.status, 1)
+  assert.match(missing.stderr, /^yt measure: .*nope\.json/m)
+  assert.doesNotMatch(missing.stderr, /at .*\.mjs:\d+/)
+  writeFileSync(join(f.root, 'cut.json'), '{ not json')
+  const broken = f.run('measure', '--label', '48h')
+  assert.equal(broken.status, 1)
+  assert.match(broken.stderr, /^yt measure: .*cut\.json/m)
+  assert.doesNotMatch(broken.stderr, /at .*\.mjs:\d+/)
+})
+
+test('yt measure keeps the reading but notes no findings when the upload and the cut differ by more than 1 s', () => {
+  const f = folder()
+  writeFileSync(join(f.scout, 'detail.json'), JSON.stringify({ ...DETAIL, durationSec: 320 }))
+  writeFileSync(join(f.root, 'measure', 'shipped.json'), JSON.stringify({ videoId: 'abcdefghijk', at: '2026-11-08T10:00:00Z' }))
+  const r = f.run('measure', '--label', '48h')
+  assert.equal(r.status, 0, r.stderr)
+  assert.ok(existsSync(join(f.root, 'measure', '48h.json')))
+  assert.match(r.stdout, /no findings noted/)
+  assert.ok(!existsSync(join(f.dir, 'Movies', 'measure-notes.jsonl')))
+})

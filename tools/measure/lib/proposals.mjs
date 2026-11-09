@@ -34,9 +34,12 @@ export function findingsOf(reading, { video, raw, config = null }) {
   return [...(reading.dips ?? []).map((e) => one('dip', e)), ...(reading.replays ?? []).map((e) => one('replay', e))];
 }
 
-/** The notes file's text with this reading's findings in place of any earlier ones for the same video and label. */
-export function mergeNotes(text, findings) {
-  const drop = new Set(findings.map((f) => `${f.video}\u0000${f.label}`));
+/**
+ * The notes file's text with this reading's findings in place of any earlier ones for the same video and label.
+ * video and label are passed, so a re-read that finds nothing still clears the old findings.
+ */
+export function mergeNotes(text, findings, { video, label }) {
+  const drop = new Set([`${video}\u0000${label}`]);
   const kept = String(text ?? '')
     .split('\n')
     .filter(Boolean)
