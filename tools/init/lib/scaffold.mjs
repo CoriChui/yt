@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { FOUNDATION_ROOT } from '../../core/lib/foundation.mjs'
 
 const MAX_SLUG = 48
-const TEMPLATES = ['AGENTS.md', 'scratchpad.md', 'brief.md', 'cut.json', 'motion.json']
+const TEMPLATES = ['AGENTS.md', 'scratchpad.md', 'brief.md', 'editor-notes.md', 'cut.json', 'motion.json']
 const STAGE_DIRS = ['hook', 'moments', 'packaging', 'measure']
 
 export const DEFAULT_DISCLOSURE = {

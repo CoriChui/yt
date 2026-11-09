@@ -1,0 +1,22 @@
+---
+name: build
+description: One editing round for this video. The editor changes the cut list, a critic reads it cold, yt build runs every check and imports into Resolve, and the reply names the new timeline. Run it in a video folder after the owner gives notes or asks for a cut.
+argument-hint: "[the owner's notes, with timeline times]"
+disable-model-invocation: true
+---
+
+# One editing round
+
+Notes: $ARGUMENTS
+
+Run this in a video folder (one with `video.json`). The cut list (`cut.json`) is the contract: every change to the edit is a change to it. `editor-notes.md` holds what the last round knew: the current version, open items, banned patterns, how to build. Read both first.
+
+1. **Place every note.** The owner gives timeline times. Map each note to a beat by its timeline time (`yt cut lint` and `yt cut story` print every beat's time). When a note doesn't match the beat at that time, find the beat it means and say which one you took. Never trust a beat number.
+2. **Send the round to the editor.** One long-lived editor agent per video, named `editor-<slug>`. If it exists, resume it by message; never start a second one. Give it the notes with timeline times, the beats you mapped them to, and the report you want back: what changed by timeline time, the gate result, the timeline name, and the frames it looked at. The editor changes `cut.json`, and `motion.json` when a graphic changes, and nothing else.
+3. **Critic, cold.** Start the critic agent on the new `cut.json` and `brief.md` only. Don't send the editor's reasoning: a reviewer handed a conclusion tends to agree with it. Pass its findings back to the editor in one message, and repeat once at most.
+4. **Build.** `yt build --resolve`. It runs lint, story, coverage, verify, honesty, focus, timeline, preview and the QA gate, then imports into Resolve. It stops at the first failure and shows that step's last lines. Fix the cause, never the symptom, and run it again. Waivers need a written reason; privacy is never waived.
+5. **Look.** Pull frames from the preview across every beat that changed, every 0.25 s around each change, and look at them. A green gate is not proof the owner's note is fixed.
+6. **Update `editor-notes.md`**: the version, what changed, what is still open, any new banned pattern.
+7. **Report, under 10 lines:** each note and what was done, by timeline time; the gate result; whether the new timeline is in Resolve, with its exact name (the last line `yt build` prints says it); and what is not done.
+
+Never run `yt build` while OBS records: it refuses, and so should you. If Resolve could not be clicked, `yt build` prints the manual import steps. Pass them on and say plainly that Resolve does not have the new timeline yet.

@@ -1,0 +1,47 @@
+# Edit a video
+
+The edit is a cut list, `cut.json`, in the video folder. An editor agent changes it, the checks and the QA gate judge it, and Resolve gets a new timeline each round. You give notes with timeline times and judge the result in Resolve.
+
+## A round
+
+Type `/yt:build` with your notes, for example:
+
+```
+/yt:build 0:42 the highlight lands on the wrong line; 1:10 too long, cut the install
+```
+
+The skill (`skills/build/SKILL.md`) does this:
+
+1. It places each note on the beat at that timeline time.
+2. It resumes the video's one editor agent, `editor-<slug>`, with the notes. The editor changes `cut.json` (and `motion.json` for graphics) and keeps `editor-notes.md` up to date.
+3. A critic agent reads the new cut list and the brief cold, without the editor's reasoning, and the editor answers its points once.
+4. `yt build --resolve` runs the whole round and imports the new timeline into Resolve.
+5. The reply gives each note and what was done, by timeline time; the gate result; and the exact name of the new timeline, saying whether Resolve has it.
+
+## What yt build runs
+
+In order, stopping at the first failure:
+
+- `lint`: the cut list against its schema; every problem names the beat and its timeline time.
+- `story`: the story's shape (artifact share, goal by 0:30, peaks, status lines, connectives), thresholds from `config/defaults.json` (`story`).
+- `coverage`: every decision in `scratchpad.md`'s Decisions list maps to a beat (`decisions` on the beat) or an explicit cut (`cuts`, with the reason).
+- `verify`: the text each clip names (`verify`) is on screen, and the text inside each voiced clip is read for the next step.
+- `honesty`: every beat says what it shows (`evidence`); an illustration or a later demo says so; spoken numbers and names are on screen.
+- `focus`: push-in and highlight renders for beats with `fx`.
+- `captions`: when `captions.script` is set in `video.json`, the script rebuilds `captions.srt` from this cut.
+- `timeline`: the FCPXML, checked against Apple's FCPXML 1.9 DTD, and the import hand-off.
+- `preview`: one watchable file of the whole cut, each beat's timeline time burned in.
+- `qa`: the QA gate on the changed beats (`--all` for every beat).
+- `resolve` (with `--resolve`): clicks Workspace > Scripts > yt_import in Resolve and reads its report.
+
+Each step's full output is in `<output>/build/`, and `timings.jsonl` there keeps every round's step times. `yt build` refuses to run while OBS records.
+
+If Resolve can't be clicked (it's closed, playing back, or the terminal has no Accessibility permission), `yt build` prints the FCPXML path and the steps to import it by hand, and says Resolve does not have the new timeline yet.
+
+## Once per machine
+
+`yt cut install-resolve` copies the import script into Resolve's script folder (the App Store build's sandbox when that is the one installed). Restart Resolve once.
+
+## Running one step
+
+Every step is also `yt cut <step>`, for example `yt cut story` or `yt cut qa --beats 3,5`. `yt motion render` renders the motion list's graphics; `yt motion check` reads them back at phone size.
