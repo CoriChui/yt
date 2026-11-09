@@ -46,3 +46,9 @@ test('fixFilter feeds the measurement back in', () => {
   assert.match(f, /offset=-0.05/);
   assert.match(f, /linear=true/);
 });
+
+test('the fix aims below the true-peak ceiling, since the filter can overshoot it slightly', () => {
+  const f = fixFilter(parseLoudnorm(STDERR), -14, -1, 11, 0.5);
+  assert.match(f, /:TP=-1\.5:/);
+  assert.match(fixFilter(parseLoudnorm(STDERR)), /:TP=-1\.5:/, 'the margin defaults to 0.5 dB');
+});

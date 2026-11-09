@@ -186,9 +186,9 @@ export function checkWhisperModel(file, exists) {
 // or null when there is no scout database.
 export function checkAnalytics(state) {
   const fix = 'yt scout auth-youtube   (signs in to the channel and makes the reach report job)'
-  if (!state) return fail('analytics', 'no scout database, so analytics is not connected', fix)
-  if (state.analytics_status && state.analytics_status !== 'ok' && state.analytics_status !== 'not connected') return fail('analytics', `the last pull failed: ${state.analytics_status}`, fix)
-  if (!state.reach_job_id) return fail('analytics', 'no reach report job yet: impressions and click rate before it are lost', fix)
-  if (state.analytics_status === 'not connected') return fail('analytics', 'not connected', fix)
+  if (!state) return warn('analytics', 'no scout database, so analytics is not connected', fix)
+  if (state.analytics_status && state.analytics_status !== 'ok' && state.analytics_status !== 'not connected') return warn('analytics', `the last pull failed: ${state.analytics_status}`, fix)
+  if (!state.reach_job_id) return warn('analytics', 'no reach report job yet: impressions and click rate before it are lost', fix)
+  if (state.analytics_status === 'not connected') return warn('analytics', 'not connected', fix)
   return ok('analytics', `connected, reach job ${state.reach_job_id}`)
 }

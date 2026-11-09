@@ -90,10 +90,11 @@ test('yt measure propose prints and writes the proposals and never changes confi
 test('doctor fails until analytics is connected and the reach report job exists', () => {
   assert.equal(checkAnalytics({ analytics_status: 'ok', reach_job_id: 'job1' }).level, 'ok')
   const noJob = checkAnalytics({ analytics_status: 'ok', reach_job_id: null })
-  assert.equal(noJob.level, 'fail')
+  assert.equal(noJob.level, 'warn', 'a warning: it matters before the first upload, not for recording or building')
   assert.match(noJob.detail, /no reach report job/)
   assert.match(noJob.fix, /yt scout auth-youtube/)
-  assert.equal(checkAnalytics({ analytics_status: 'not connected', reach_job_id: null }).level, 'fail')
+  assert.equal(checkAnalytics({ analytics_status: 'not connected', reach_job_id: null }).level, 'warn')
+  assert.equal(checkAnalytics(null).level, 'warn')
   assert.match(checkAnalytics(null).detail, /no scout database/)
   assert.match(checkAnalytics({ analytics_status: 'Google said no', reach_job_id: 'job1' }).detail, /Google said no/)
 })

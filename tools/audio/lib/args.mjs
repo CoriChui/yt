@@ -29,7 +29,7 @@ export function whisperArgs(wav, outBase, audio, { model = modelPath(audio), ter
 export const measureArgs = (file, audio) => ['-hide_banner', '-nostats', '-i', file, '-af', measureFilter(audio.targetLufs, audio.peakDbtp, audio.lra), '-f', 'null', '-'];
 
 /** Second pass: one fixed gain from the measurement, at the configured rate. */
-export const fixArgs = (input, m, out, audio) => ['-hide_banner', '-nostats', '-y', '-i', input, '-af', fixFilter(m, audio.targetLufs, audio.peakDbtp, audio.lra), '-ar', String(audio.rate), ...wavCodec(out), out];
+export const fixArgs = (input, m, out, audio) => ['-hide_banner', '-nostats', '-y', '-i', input, '-af', fixFilter(m, audio.targetLufs, audio.peakDbtp, audio.lra, audio.peakMargin ?? 0.5), '-ar', String(audio.rate), ...wavCodec(out), out];
 
 export const modelPath = (audio, root = null) => {
   const p = expandHome(audio.model);
