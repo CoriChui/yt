@@ -12,6 +12,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs';
+import { protect } from '../rec/lib/protect.mjs';
 import { statePaths } from '../rec/lib/state.mjs';
 import { castFile, cleanEnv, layoutKdl, sessionTitle, windowLaunch } from './lib/session.mjs';
 
@@ -42,7 +43,10 @@ if (step === 'pane') {
   }
   const file = castFile(root, name);
   mkdirSync(dirname(file), { recursive: true });
-  process.exit(spawnSync('asciinema', ['rec', '--quiet', '--title', name, '--command', shell, file], { stdio: 'inherit' }).status ?? 0);
+  const r = spawnSync('asciinema', ['rec', '--quiet', '--title', name, '--command', shell, file], { stdio: 'inherit' });
+  // the cast is closed: lock it against an accidental delete
+  if (existsSync(file)) console.error(`yt session pane: ${protect(file).line}`);
+  process.exit(r.status ?? 0);
 }
 
 const yt = join(dirname(dirname(fileURLToPath(import.meta.url))), 'yt', 'yt.mjs');

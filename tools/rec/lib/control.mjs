@@ -126,6 +126,8 @@ export async function stop(ctx) {
       return { ok: false, lines };
     }
     lines.push(`rec: stopped, ${outputPath}`);
+    // the raw recording is closed now: lock it against an accidental delete
+    if (ctx.protect && outputPath) lines.push(`rec: ${ctx.protect(outputPath).line}`);
   } else lines.push('rec: was not recording');
   clearAll(ctx);
   return { ok: true, lines };

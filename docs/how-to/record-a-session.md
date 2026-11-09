@@ -24,7 +24,7 @@ How to get OBS ready, test each kind of shot, record, drop markers and stop. The
 - `yt rec preflight` before every on-camera step. All clear or fix it first. `--allow-floating <n>` and `--ignore-floating <prefix>` relax the floating-pane check.
 - `yt marker <what happened>` drops a chapter and logs it in `<out>/state/markers.jsonl` with an id. It prints `Undo: yt marker undo`. OBS can't remove a chapter, so undo voids the marker in the log, and everything that reads markers skips it.
 - `yt rec status` and `yt rec check` look at the recording and the capture without changing anything, except that `check` repoints a stalled window capture.
-- `yt rec stop` stops OBS, the watchdog and caffeinate, and removes `recording.json`.
+- `yt rec stop` stops OBS, the watchdog and caffeinate, and removes `recording.json`. It then locks the file OBS wrote (`chflags uchg`), and each cast is locked when its pane closes, so a raw file can't be deleted or written over by accident. To move or remove one on purpose, unlock it first: `chflags nouchg <file>`.
 
 ## The watchdog
 

@@ -20,6 +20,7 @@ import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
 import { ObsError, obsRequests } from '../obs/lib/obs.mjs'
 import { obsProcessRunning } from '../obs/lib/reach.mjs'
 import { checkBusy } from '../obs/lib/busy.mjs'
+import { protect } from './lib/protect.mjs'
 import { isRecording } from '../../hooks/lib/context.mjs'
 import { createChapter } from '../obs/lib/obs.mjs'
 import { addMarker } from '../marker/lib/log.mjs'
@@ -99,6 +100,7 @@ const ctx = {
   obs,
   checkCapture: (gapMs) => checkCapture(world, gapMs),
   obsRunning: () => obsProcessRunning(),
+  protect: (file) => protect(file),
   state: paths.dir,
   alive: pidAlive,
   watchPid: () => readPid(paths.watchPid),
