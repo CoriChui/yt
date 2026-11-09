@@ -43,7 +43,7 @@ test('config values reach the ffmpeg and whisper arguments', () => {
   const m = measureArgs('/in.wav', AUDIO)
   assert.equal(m[m.indexOf('-af') + 1], 'loudnorm=I=-16:TP=-2:LRA=9:print_format=json')
   const f = fixArgs('/in.wav', { i: -20, tp: -5, lra: 3, thresh: -30, offset: 0.1 }, '/out.wav', AUDIO)
-  assert.match(f[f.indexOf('-af') + 1], /^loudnorm=I=-16:TP=-2:LRA=9:measured_I=-20:/)
+  assert.match(f[f.indexOf('-af') + 1], /^loudnorm=I=-16:TP=-2.5:LRA=9:measured_I=-20:/, 'the fix aims audio.peakMargin under the ceiling')
   assert.equal(f[f.indexOf('-ar') + 1], '44100')
   // the tolerance comes from config too
   assert.equal(judge({ i: -16.7, tp: -3 }, AUDIO.targetLufs, AUDIO.peakDbtp, AUDIO.toleranceLu).pass, false)
