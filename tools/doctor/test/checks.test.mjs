@@ -100,3 +100,24 @@ test('checkHookProbe is ok only when the wired hook denies the probe', () => {
   assert.equal(checkHookProbe(() => { throw new Error('exit 127: node not found') }).level, 'fail')
   assert.match(checkHookProbe(() => { throw new Error('exit 127: node not found') }).detail, /127/)
 })
+
+import { checkFfmpegFeatures, checkDtd } from '../lib/checks.mjs'
+
+test('checkFfmpegFeatures wants subtitles, drawtext and prores_ks', () => {
+  const full = { filters: ' T.. subtitles  V->V  Render text\n T.C drawtext  V->V  Draw text', encoders: ' V....D prores_ks  Apple ProRes (iCodec Pro)' }
+  assert.equal(checkFfmpegFeatures(arg => full[arg]).level, 'ok')
+  const r = checkFfmpegFeatures(arg => (arg === 'filters' ? full.filters.replace('subtitles', 'nothing') : full.encoders))
+  assert.equal(r.level, 'fail')
+  assert.match(r.detail, /subtitles/)
+  assert.match(r.fix, /libass/)
+  assert.equal(checkFfmpegFeatures(() => { throw new Error('no ffmpeg') }).level, 'fail')
+})
+
+test('checkDtd wants the pinned DTD with the right checksum', () => {
+  const dtd = { file: '/c/FCPXMLv1_9.dtd', sha256: 'abc' }
+  assert.equal(checkDtd(dtd, () => 'abc').level, 'ok')
+  assert.equal(checkDtd(dtd, () => 'zzz').level, 'fail')
+  const missing = checkDtd(dtd, () => null)
+  assert.equal(missing.level, 'fail')
+  assert.match(missing.fix, /\.\/install/)
+})

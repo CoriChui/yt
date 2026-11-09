@@ -4,9 +4,12 @@
 // yt cut coverage [cut.json]       every decision in scratchpad.md maps to a beat or an explicit cut
 // yt cut honesty [cut.json]        every beat says what it shows; spoken numbers and names are on screen
 // yt cut verify [cut.json] [--only 2,5] [--write] [--sweep]   text on screen, OCR for voiced clips, safe ranges
+// yt cut timeline [cut.json] [--gaps] [--no-captions]          the FCPXML for Resolve and the import hand-off
+// yt cut install-resolve                                       installs the Resolve menu script
 // The cut list defaults to cut.json in the video folder. yt build runs these in order.
-import { existsSync, readFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
 import { readCut } from './lib/cut.mjs'
 import { lint, rawPlacer } from './lib/lint.mjs'
@@ -17,8 +20,10 @@ import { analyzeStory, formatReport } from './lib/story.mjs'
 import { timelineStarts } from './lib/timeline.mjs'
 import { unsafeOverlaps } from './lib/safe-ranges.mjs'
 import { runVerify, verifyDir } from './verify.mjs'
+import { runTimeline } from './build-timeline.mjs'
+import { luaString, resolveScriptDirs } from './lib/resolve.mjs'
 
-const USAGE = 'usage: yt cut lint|story|coverage|honesty|verify [cut.json] [--json] [--only 2,5] [--write] [--sweep]'
+const USAGE = 'usage: yt cut lint|story|coverage|honesty|verify|timeline [cut.json] [options] | yt cut install-resolve'
 
 function fail(msg, code = 1) {
   console.error(`yt cut: ${msg}`)
@@ -115,6 +120,34 @@ async function runVerifyCmd(args) {
   if (!ok) process.exit(1)
 }
 
+function runTimelineCmd(args) {
+  const ctx = context(args)
+  try {
+    runTimeline(ctx, { gaps: args.includes('--gaps'), noCaptions: args.includes('--no-captions') })
+  } catch (e) {
+    fail(e.message)
+  }
+}
+
+// Copies the menu script into Resolve's script folder (the App Store build's sandbox when it is
+// installed), with the path of the next import written in.
+function installResolve() {
+  let root = null
+  try { root = resolveProjectRoot({ cwd: process.cwd(), env: process.env }) } catch { root = null }
+  const { config } = loadConfig(root)
+  const dirs = resolveScriptDirs()
+  const appStore = existsSync(dirname(dirname(dirname(dirs.appStore))))
+  const dir = appStore ? dirs.appStore : dirs.download
+  const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'resolve', 'yt_import.lua'), 'utf8')
+  const next = join(config.paths.outputBase, 'next-import.lua')
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(join(dir, `${config.resolve.scriptName}.lua`), src.split('"__NEXT_IMPORT__"').join(luaString(next)))
+  console.log(`yt cut: installed ${config.resolve.scriptName} for the ${appStore ? 'App Store' : 'downloaded'} Resolve in`)
+  console.log(`  ${dir}`)
+  console.log(`  it reads ${next}`)
+  console.log(`  Restart Resolve once; then Workspace > Scripts > ${config.resolve.scriptName}`)
+}
+
 function runHonesty(args) {
   const { root, config, file, raw } = context(args)
   const shots = motionShots(root)
@@ -128,4 +161,6 @@ else if (sub === 'story') runStory(rest)
 else if (sub === 'coverage') runCoverage(rest)
 else if (sub === 'honesty') runHonesty(rest)
 else if (sub === 'verify') await runVerifyCmd(rest)
+else if (sub === 'timeline') runTimelineCmd(rest)
+else if (sub === 'install-resolve') installResolve()
 else fail(USAGE, 2)

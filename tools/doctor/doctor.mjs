@@ -7,7 +7,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { FOUNDATION_ROOT, rtPaths, runtimeName } from '../core/lib/foundation.mjs'
 import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
-import { checkAccessibility, checkBannedWord, checkBinaries, checkConfig, checkGenerated, checkNode, checkParentInstructions, checkPluginEnv, checkResolve, checkHookProbe, checkShellYt, trackedNameHits } from './lib/checks.mjs'
+import { checkAccessibility, checkBannedWord, checkBinaries, checkConfig, checkGenerated, checkNode, checkParentInstructions, checkPluginEnv, checkResolve, checkHookProbe, checkShellYt, trackedNameHits, checkFfmpegFeatures, checkDtd } from './lib/checks.mjs'
+import { createHash } from 'node:crypto'
+import { expandHome } from '../core/lib/project.mjs'
 
 function which(bin) {
   try { return execFileSync('/usr/bin/which', [bin], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() || null } catch { return null }
@@ -54,6 +56,8 @@ const checks = [
   checkPluginEnv(process.env, rt.pluginDirsEnv, FOUNDATION_ROOT),
   ...checkGenerated(FOUNDATION_ROOT, rt.manifestDirName, existsSync),
   checkHookProbe(probeHook),
+  checkFfmpegFeatures(kind => execFileSync('ffmpeg', ['-hide_banner', `-${kind}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })),
+  checkDtd({ ...config.fcpxml.dtd, file: expandHome(config.fcpxml.dtd.file) }, file => (existsSync(file) ? createHash('sha256').update(readFileSync(file)).digest('hex') : null)),
   checkResolve(resolveVersion(), config.resolve.maxTestedMajor),
   checkAccessibility(() => execFileSync('osascript', ['-e', 'tell application "System Events" to get UI elements enabled'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })),
   checkShellYt(() => execFileSync('zsh', ['-ic', 'whence -v yt'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 10000 }), join(FOUNDATION_ROOT, 'bin', 'yt')),

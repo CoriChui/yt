@@ -6,7 +6,7 @@ import AjvModule from 'ajv'
 import { FOUNDATION_ROOT } from './foundation.mjs'
 
 const Ajv = AjvModule.default ?? AjvModule
-const ajv = new Ajv({ allErrors: true })
+const ajv = new Ajv({ allErrors: true, allowUnionTypes: true })
 const compiled = new Map()
 
 const FILES = { video: 'video.json', 'hook-candidates': 'hook/candidates.json', cut: 'cut.json' }

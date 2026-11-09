@@ -1,0 +1,61 @@
+// What DaVinci Resolve needs beyond the FCPXML: Resolve imports the clips but not their names or
+// markers, so the import script (resolve/yt_import.lua, run from Workspace > Scripts) adds a
+// timeline marker per beat from a small Lua file that yt cut timeline writes: <outputBase>/next-import.lua,
+// the next import for whichever video was built last.
+
+import os from 'node:os';
+import path from 'node:path';
+
+import { frames } from './fcpxml.mjs';
+
+/** A Lua string literal. */
+export const luaString = (s) =>
+  '"' + String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n').replace(/\r/g, '\\r') + '"';
+
+/** Timeline markers: one per beat at its start frame. Placeholders red, clips blue. */
+export function beatMarkers(cut) {
+  let at = 0;
+  return cut.beats.map((b) => {
+    const m = {
+      frame: at,
+      color: b.kind === 'placeholder' ? 'Red' : 'Blue',
+      name: [b.scene, b.label].filter(Boolean).join(' '),
+      note: b.note || '',
+    };
+    at += Math.max(1, frames(b.durSec, cut.fps));
+    return m;
+  });
+}
+
+/** The Lua file the Resolve script reads: what to import, its name, and the markers. */
+export function importFile({ fcpxml, timelineName, project, markers, report, hookAudioCheck = false, hookEndFrame = 0, bedFile = '' }) {
+  const rows = markers.map((m) => `    { frame = ${m.frame}, color = ${luaString(m.color)}, name = ${luaString(m.name)}, note = ${luaString(m.note)} },`);
+  return [
+    '-- Written by yt cut timeline. Read by the yt_import script in DaVinci Resolve.',
+    'return {',
+    `  fcpxml = ${luaString(fcpxml)},`,
+    `  timelineName = ${luaString(timelineName)},`,
+    `  project = ${luaString(project ?? '')},`,
+    `  report = ${luaString(report)},`,
+    `  hookAudioCheck = ${hookAudioCheck ? 'true' : 'false'},`,
+    `  hookEndFrame = ${hookEndFrame},`,
+    `  bedFile = ${luaString(bedFile)},`,
+    '  markers = {',
+    ...rows,
+    '  },',
+    '}',
+    '',
+  ].join('\n');
+}
+
+/**
+ * Where Resolve looks for menu scripts. The Mac App Store build is sandboxed and reads its own
+ * container; the download from Blackmagic reads Application Support.
+ */
+export function resolveScriptDirs(home = os.homedir()) {
+  return {
+    appStore: path.join(home, 'Library/Containers/com.blackmagic-design.DaVinciResolveLite/Data/Library/Application Support/Fusion/Scripts/Utility'),
+    download: path.join(home, 'Library/Application Support/Blackmagic Design/DaVinci Resolve/Fusion/Scripts/Utility'),
+  };
+}
+

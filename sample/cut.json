@@ -1,10 +1,21 @@
 {
-  "name": "sample",
-  "fps": 60,
-  "width": 3840,
-  "height": 2160,
-  "media": {},
-  "story": {},
+  "name": "Sample rough cut",
+  "fps": 30,
+  "width": 1920,
+  "height": 1080,
+  "media": {
+    "A": "~/Movies/yt/sample/fixtures/clip-a.mp4",
+    "C": "~/Movies/yt/sample/fixtures/card.mp4"
+  },
+  "story": {
+    "artifact": "a terminal countdown timer",
+    "use": "it counts down and rings",
+    "claim": "it was built from one page by one agent"
+  },
   "music": [],
-  "beats": []
+  "beats": [
+    { "scene": "S01", "label": "Hook", "placeholder": 3, "note": "the timer ringing, full screen" },
+    { "scene": "S02", "label": "The timer counts down", "src": "A", "in": 1, "dur": 4, "verify": ["TIMER"], "voice": "It counts down from 10.", "evidence": "footage", "shows": "artifact", "built": true, "goal": true, "peak": "reveal" },
+    { "scene": "S03", "label": "Title card", "src": "C", "in": 0, "dur": 3, "type": "graphic", "evidence": "render", "shows": "card" }
+  ]
 }

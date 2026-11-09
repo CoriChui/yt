@@ -107,3 +107,22 @@ export function checkHookProbe(run) {
   } catch { /* not JSON */ }
   return fail('guards work', `the wired hook did not deny a delete in raw/ (it printed ${out.trim() ? JSON.stringify(out.trim().slice(0, 80)) : 'nothing'})`, fix)
 }
+
+// ffmpeg features the timeline needs: libass for the captions overlay, freetype for slates, and
+// the ProRes 4444 encoder for a caption track with transparency. run('filters'|'encoders') -> text.
+export function checkFfmpegFeatures(run) {
+  let filters, encoders
+  try { filters = run('filters'); encoders = run('encoders') } catch (e) { return fail('ffmpeg features', `could not ask ffmpeg: ${e.message}`, 'brew install ffmpeg') }
+  const has = (text, name) => new RegExp(`\\s${name}\\s`).test(` ${text} `)
+  const missing = [...['subtitles', 'drawtext'].filter(f => !has(filters, f)), ...(has(encoders, 'prores_ks') ? [] : ['prores_ks'])]
+  if (!missing.length) return ok('ffmpeg features', 'subtitles, drawtext, prores_ks')
+  return fail('ffmpeg features', `missing: ${missing.join(', ')}`, 'install an ffmpeg built with libass and freetype (brew install ffmpeg)')
+}
+
+// The pinned FCPXML DTD in the cache. sha256Of(file) -> hex, or null when the file is missing.
+export function checkDtd(dtd, sha256Of) {
+  const got = sha256Of(dtd.file)
+  if (got === null) return fail('FCPXML DTD', `missing at ${dtd.file}`, 'run ./install (it downloads the pinned DTD)')
+  if (got !== dtd.sha256) return fail('FCPXML DTD', `${dtd.file} has the wrong checksum`, 'delete it and run ./install')
+  return ok('FCPXML DTD', dtd.file)
+}

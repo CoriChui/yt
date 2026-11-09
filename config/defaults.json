@@ -27,11 +27,20 @@
   "honesty": { "laterWords": ["later", "re-ran", "re-run", "demo"] },
   "picture": { "ignoreWords": ["I", "OK"] },
   "timeline": { "fps": 60, "width": 3840, "height": 2160 },
+  "fcpxml": {
+    "dtd": {
+      "file": "~/Library/Caches/yt/FCPXMLv1_9.dtd",
+      "url": "https://raw.githubusercontent.com/CommandPost/CommandPost/eba9bf48dcf1b0a15c9a6effe9a1dff534d60a67/src/extensions/cp/apple/fcpxml/dtd/FCPXMLv1_9.dtd",
+      "sha256": "a93b8974035de3b7da4956800db64078c5dee0dab5e5d985f4b21be9ea912db2"
+    }
+  },
+  "captions": { "srt": "captions.srt", "width": 1920, "height": 1080, "fps": 30, "style": "FontName=Inter,FontSize=13,BorderStyle=3,Outline=4,Shadow=0,BackColour=&H40000000,MarginV=24" },
+  "look": { "slateFont": "/System/Library/Fonts/Supplemental/Arial.ttf", "slateInk": "0xece6da", "slatePaper": "0x1e1e2e" },
   "guard": {
     "denyCommands": ["googleapis\\.com/upload/youtube", "\\byoutube\\b.*\\bupload\\b", "\\bbutler\\s+push\\b"],
     "askCommands": ["^\\s*git\\s+push\\b"],
     "heavyCommands": ["\\bffmpeg\\b", "\\byt\\s+build\\b", "\\bremotion\\s+render\\b", "\\bwhisper-cli\\b"]
   },
-  "resolve": { "maxTestedMajor": 20 },
-  "doctor": { "binaries": ["ffmpeg", "ffprobe", "yt-dlp", "whisper-cli", "asciinema", "just", "sqlite3"] }
+  "resolve": { "maxTestedMajor": 20, "scriptName": "yt_import", "project": null, "hookAudioCheck": false, "waitSec": 180 },
+  "doctor": { "binaries": ["ffmpeg", "ffprobe", "yt-dlp", "whisper-cli", "asciinema", "just", "sqlite3", "xmllint", "swiftc"] }
 }
