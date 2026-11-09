@@ -80,7 +80,9 @@
         "askCommands": { "type": "array", "items": { "type": "string" } },
         "heavyCommands": { "type": "array", "items": { "type": "string" } }
       }
-    }
+    },
+    "obs": {"type": "object", "additionalProperties": false, "properties": {"url": {"type": "string", "pattern": "^wss?://"}, "timeoutMs": {"type": "integer", "minimum": 100}, "keychain": {"type": "object", "additionalProperties": false, "required": ["service", "account"], "properties": {"service": {"type": "string", "minLength": 1}, "account": {"type": "string", "minLength": 1}}}}},
+    "recording": {"type": "object", "additionalProperties": false, "properties": {"scenes": {"type": "object", "additionalProperties": {"type": "object", "additionalProperties": false, "required": ["input", "kind"], "properties": {"input": {"type": "string", "minLength": 1}, "kind": {"enum": ["window", "display", "app"]}, "window": {"type": ["string", "null"]}, "shot": {"enum": ["window", "region"]}, "audio": {"type": "object", "additionalProperties": false, "properties": {"muted": {"type": "array", "items": {"type": "string"}}, "live": {"type": "array", "items": {"type": "string"}}}}, "tracks": {"type": "array", "items": {"type": "integer", "minimum": 1, "maximum": 6}}}}}, "liveScene": {"type": "string"}, "session": {"type": ["string", "null"], "pattern": "^[A-Za-z0-9._-]+$"}, "panes": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["name"], "properties": {"name": {"type": "string", "pattern": "^[A-Za-z0-9_-]+$"}, "cwd": {"type": "string"}, "agent": {"type": "boolean"}}}}, "watch": {"type": "object", "additionalProperties": {"type": "number", "minimum": 0}}, "preflight": {"type": "object", "additionalProperties": false, "properties": {"minFreeGb": {"type": "number", "minimum": 0}, "speedMin": {"type": "number", "minimum": 0}, "heavyCpu": {"type": "number", "minimum": 0}, "heavyIgnore": {"type": "array", "items": {"type": "string"}}}}}}
   },
   "additionalProperties": true
 }

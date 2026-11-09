@@ -66,6 +66,9 @@ function badRegexes(config) {
   }
   const hook = [...(config.hook?.methodPatterns ?? []).map((p, i) => [`/hook/methodPatterns/${i}`, p])]
   if (typeof config.hook?.aiHeadline?.pattern === 'string') hook.push(['/hook/aiHeadline/pattern', config.hook.aiHeadline.pattern])
+  for (const [name, scene] of Object.entries(config.recording?.scenes ?? {})) {
+    if (typeof scene?.window === 'string') hook.push([`/recording/scenes/${name}/window`, scene.window])
+  }
   for (const [where, p] of hook) {
     try { new RegExp(p, 'i') } catch (e) { out.push(`${where} is not a valid pattern: ${e.message}`) }
   }

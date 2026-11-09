@@ -8,6 +8,7 @@ export const TOOLS = {
   hook: 'hook/hook.mjs',
   init: 'init/init.mjs',
   motion: 'motion/motion.mjs',
+  obs: 'obs/obs.mjs',
   outliers: 'outliers/outliers.mjs',
   pitch: 'init/pitch.mjs',
   root: 'core/root.mjs',
