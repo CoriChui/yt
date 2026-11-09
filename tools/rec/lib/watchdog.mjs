@@ -13,7 +13,7 @@ import { classify, createChoppy, createLag, createSpeed, createWatch, ownerFloat
 const fmtRate = (r) => `${r.obs.toFixed(1)} pictures/s in OBS, window ${r.moving === null || r.moving === undefined ? 'not judged' : `changed in ${Math.round(r.moving * 100)}% of its screenshots`}`;
 
 /**
- * d: { config, obs(requests), now() ms, log(msg), marker(name), layout(), reembed(layout) -> names,
+ * d: { config, obs(requests), now() ms, log(msg), marker(name), layout(), reembed(layout) -> names, paneCasting(name),
  * heavyJobs(), sample(sceneCfg) -> { win, obs }, measureRate(sceneCfg) -> { win, obs, moving },
  * recreate(sceneCfg) -> window id, writeRate(obj), clearRecording(), ignorePrefix? }.
  */
@@ -33,9 +33,24 @@ export function createWatchdog(d) {
   let lastHeavy = -Infinity;
   let lastRate = -Infinity;
   let scene = null;
+  let goneRounds = 0;
+  const GONE_ROUNDS = 3;
 
   async function step() {
-    const [st] = await d.obs([['GetRecordStatus']]);
+    let st;
+    try {
+      [st] = await d.obs([['GetRecordStatus']]);
+      goneRounds = 0;
+    } catch (e) {
+      // OBS quit or crashed: nothing can be recording, so after a few rounds the state is cleared and
+      // the watch ends (else the hooks would block heavy jobs for good). OBS alive but out of reach
+      // is an ordinary error: it may well still be recording.
+      if (!(e instanceof ObsError) || d.obsRunning?.() !== false) throw e;
+      if (++goneRounds < GONE_ROUNDS) return { done: false };
+      d.clearRecording();
+      d.log(`watch: OBS is gone (not running for ${GONE_ROUNDS} rounds), cleared the recording state, exiting`);
+      return { done: true };
+    }
     if (!st.outputActive) {
       // OBS takes a moment to report a new recording as active; only a recording that was seen running
       // and then stopped ends the watch (or none showing up within the start grace)
@@ -63,7 +78,7 @@ export function createWatchdog(d) {
     } else if (!floatNow && floatShown) d.log(`watch: floating panes hidden again at ${tc}`);
     floatShown = floatNow;
     for (const name of agentPanes) {
-      if (layout?.panes[name] !== 'asciinema' && !castWarned.has(name)) {
+      if (!d.paneCasting(name) && !castWarned.has(name)) {
         d.log(`watch: the ${name} pane is not recording a terminal cast`);
         castWarned.add(name);
       }
@@ -152,7 +167,10 @@ export async function checkCapture(d, gapMs = 3000) {
  * loop goes on: a dead watchdog would make the guards think nothing records. Three errors in a row
  * drop one marker so the edit can find the stretch.
  */
-export async function runWatch(wd, { sleep, log, marker, intervalMs }) {
+export async function runWatch(wd, { sleep, log: rawLog, marker: rawMarker, intervalMs }) {
+  // a log or marker that throws (a full disk) must not end the watch either
+  const log = (m) => { try { rawLog(m); } catch {} };
+  const marker = async (m) => { try { await rawMarker(m); } catch {} };
   let errors = 0;
   let last = null;
   for (;;) {
@@ -166,7 +184,7 @@ export async function runWatch(wd, { sleep, log, marker, intervalMs }) {
       const msg = e instanceof ObsError ? e.message : String(e.stack ?? e).split('\n').slice(0, 3).join(' | ');
       if (msg !== last) log(`watch: ${msg}`);
       last = msg;
-      if (errors === 3) await marker('watchdog errors').catch(() => {});
+      if (errors === 3) await marker('watchdog errors');
     }
     if (r?.done) return 'done';
     await sleep(r?.waitMs ?? intervalMs);

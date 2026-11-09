@@ -17,6 +17,7 @@ const good = () => ({
   session: 'v',
   agentPanes: ['agent'],
   paneRunsSomething: () => true,
+  paneCasting: () => true,
   heavyJobs: async () => [],
   freeGb: () => 400,
   minFreeGb: 50,
@@ -54,7 +55,6 @@ test('preflight: each broken thing is one FAIL with its detail', async () => {
   }
   const noSession = (await runPreflight({ ...good(), layout: () => null })).filter(c => !c.ok).map(c => c.name)
   assert.ok(noSession.includes('recording session running'))
-  assert.ok(noSession.includes('agent pane records a terminal cast'))
 })
 
 test('preflight: allowed and ignored floating panes do not count', async () => {

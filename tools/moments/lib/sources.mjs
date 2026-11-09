@@ -80,7 +80,7 @@ const defaultRun = (cmd, args) => spawnSync(cmd, args, { encoding: 'utf8' });
 
 /**
  * ctx: { config, root, since, until (ms), run(cmd, args) -> { status, stdout }, home }.
- * Returns { moments: [{ id, at (ISO), side, kind, text, where }], sessions, footage, skipped }.
+ * Returns { moments: [{ id, at (ISO), side, kind, text, marker?, where }], sessions, footage, skipped, voidedMarkers }.
  */
 export function collectMoments({ config, root, since, until, run = defaultRun, home = homedir() }) {
   const mc = config.moments ?? {};
@@ -107,7 +107,9 @@ export function collectMoments({ config, root, since, until, run = defaultRun, h
   }
 
   const paths = statePaths(config);
-  moments.push(...markerMoments(readMarkers(readJsonLines(paths.markers))));
+  const markerText = readJsonLines(paths.markers);
+  moments.push(...markerMoments(readMarkers(markerText)));
+  const voidedMarkers = new Set(markerText.split('\n').flatMap((l) => { try { const e = JSON.parse(l); return e?.void ? [e.void] : []; } catch { return []; } }));
   if (existsSync(paths.log)) moments.push(...recMoments(readFileSync(paths.log, 'utf8')));
 
   const repos = new Set();
@@ -132,9 +134,9 @@ export function collectMoments({ config, root, since, until, run = defaultRun, h
     .filter((m) => m.at >= since && m.at <= until)
     .map((m) => {
       const out = { at: new Date(m.at).toISOString(), side: m.side, kind: m.kind, text: m.text };
-      return { id: momentId(out), ...out, where: locate(m.at, footage) };
+      return { id: momentId(out), ...out, ...(m.marker ? { marker: m.marker } : {}), where: locate(m.at, footage) };
     });
-  return { moments, sessions, footage, skipped };
+  return { moments, sessions, footage, skipped, voidedMarkers };
 }
 
 const cell = (s) => String(s).replace(/\|/g, '\\|').replace(/\n/g, ' ');

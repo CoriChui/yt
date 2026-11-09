@@ -85,7 +85,7 @@
   "guard": {
     "denyCommands": ["googleapis\\.com/upload/youtube", "\\byoutube\\b.*\\bupload\\b", "\\bbutler\\s+push\\b"],
     "askCommands": ["^\\s*git\\s+push\\b"],
-    "heavyCommands": ["\\bffmpeg\\b", "\\byt\\s+build\\b", "\\bremotion\\s+render\\b", "\\bwhisper-cli\\b"]
+    "heavyCommands": ["\\bffmpeg\\b", "\\byt\\s+build\\b", "\\bremotion\\s+render\\b", "\\bwhisper-cli\\b", "\\byt\\s+cast\\b", "\\bagg\\b"]
   },
   "resolve": { "maxTestedMajor": 20, "scriptName": "yt_import", "project": null, "hookAudioCheck": false, "waitSec": 180 },
   "obs": { "url": "ws://localhost:4455", "timeoutMs": 5000, "keychain": { "service": "obs-websocket", "account": "yt" } },

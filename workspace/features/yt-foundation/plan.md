@@ -899,7 +899,7 @@ Phase 4 Review Focus (each has a test in the owning task):
 - Modify: `tools/doctor/lib/checks.mjs` (OBS 30.2 or newer; Keychain entry present, value never read into output; websocket reachable as a warning; asciinema, agg, zellij present; Screen Recording permission for the terminal, which the watchdog's screenshots need), `tools/install/` (Remotion skills at `motion.skillsCommit`), `sample/video.json` (one Terminal scene, one agent pane)
 
 **Interfaces:**
-- `/yt:record-prep` (owner-typed): runs `yt obs setup` and shows the plan, asks before `--apply`, runs `yt rec test` for each new kind of shot, `yt session start`, then gives the owner every command written in full, ending with `yt rec start` and `yt rec preflight`.
+- `/yt:record-prep` (owner-typed): runs `yt obs setup` and shows the plan, asks before `--apply`, runs `yt rec test` for each new kind of shot, then gives the owner every command written in full: `yt session start` (typed by the owner in the captured terminal window; it takes over a terminal), `yt rec start` and `yt rec preflight`.
 - `/yt:moments` (owner-typed): runs `yt moments --gaps`, then shows the gaps and the moment count.
 
 - [ ] New tests: each doctor check's ok and fail line with fakes; install fetches the skills at the pinned commit into `skills/` and they stay ignored; both skills are typed-only and pass the text rules. Run. Expected: FAIL.

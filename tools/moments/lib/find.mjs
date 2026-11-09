@@ -60,7 +60,10 @@ export function markerMoments(lines) {
     at: Date.parse(m.at),
     side: 'obs',
     kind: /^Unnamed|^marker$/.test(m.name) ? 'hand-marker' : 'marker',
-    text: `${m.name}${m.chapter ? '' : ' (logged only, OBS not recording)'}`,
+    // the marker's id, so a later undo can drop it from moments.json; without a chapter, the logged
+    // reason (OBS may well have been recording and only out of reach)
+    marker: m.id,
+    text: `${m.name}${m.chapter ? '' : ` (logged only, no OBS chapter${m.error ? `: ${m.error}` : ''})`}`,
   }));
 }
 
@@ -69,7 +72,7 @@ export function recMoments(text) {
   return text.split('\n').filter(Boolean).flatMap((line) => {
     const [iso, ...rest] = line.split(' ');
     const msg = rest.join(' ');
-    if (!/recreated|render lag|falling behind|recording (started|stopped)/.test(msg)) return [];
+    if (!/recreated|repointed|render lag|falling behind|recording (started|stopped)|OBS is gone/.test(msg)) return [];
     return [{ at: Date.parse(iso), side: 'obs', kind: 'recording', text: msg.replace(/^(watch|rec|check): /, '') }];
   });
 }

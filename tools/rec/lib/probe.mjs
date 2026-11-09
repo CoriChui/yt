@@ -4,6 +4,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
+import { join } from 'node:path';
 
 import { repointWindow, windowRegex } from '../../obs/lib/obs.mjs';
 import { heavyOutsiders, paneIds, parseLayout } from './session.mjs';
@@ -55,8 +56,22 @@ function windowPrintAsync(args, file) {
   });
 }
 
+const ereEscape = (s) => String(s).replace(/[.[\]()*+?{}|^$\\]/g, '\\$&');
+
+/**
+ * The pgrep -f pattern for a pane's cast: asciinema recording with the pane's title into this video's
+ * casts folder. zellij reports the pane's own process (node, which runs yt session pane), so the cast
+ * is found by its process instead. Scoped to the folder, so another video's pane of the same name
+ * doesn't count.
+ */
+export function castPattern(name, castsDir) {
+  return `asciinema rec .*--title ${ereEscape(name)} .*${ereEscape(castsDir)}/`;
+}
+
 /** Everything preflight, check and the watchdog read from the machine, for one video's config. */
-export function makeProbe(config, obs) {
+export function makeProbe(config, obs, root) {
+  const castsDir = join(root, 'casts');
+  const castPid = (name) => sh('pgrep', ['-f', castPattern(name, castsDir)]).stdout?.trim().split('\n')[0] || null;
   const session = config.recording?.session ?? config.slug;
   const agentPanes = (config.recording?.panes ?? []).filter((p) => p.agent).map((p) => p.name);
   const shot = (cfg) => ['GetSourceScreenshot', { sourceName: cfg.input, imageFormat: 'png', imageWidth: 320 }];
@@ -89,9 +104,11 @@ export function makeProbe(config, obs) {
       const again = new Set(sample().map((p) => p.pid));
       return first.filter((p) => again.has(p.pid));
     },
+    /** Is the pane's asciinema cast running? */
+    paneCasting: (name) => Boolean(castPid(name)),
     /** Is an agent (or anything) running inside the pane's cast, beyond the plain shell? */
     paneRunsSomething(name) {
-      const rec = sh('pgrep', ['-f', `asciinema rec .*--title ${name}( |$)`]).stdout?.trim().split('\n')[0];
+      const rec = castPid(name);
       if (!rec) return null;
       const shells = sh('pgrep', ['-P', rec]).stdout.trim().split('\n').filter(Boolean);
       return shells.some((pid) => sh('pgrep', ['-P', pid]).stdout.trim() !== '');

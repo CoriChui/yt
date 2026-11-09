@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url'
 
 import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
 import { ObsError, obsRequests } from '../obs/lib/obs.mjs'
+import { obsProcessRunning } from '../obs/lib/reach.mjs'
 import { createChapter } from '../obs/lib/obs.mjs'
 import { addMarker } from '../marker/lib/log.mjs'
 import { audioProblems, sceneConfig } from './lib/audio.mjs'
@@ -55,8 +56,9 @@ const fail = (msg) => {
 }
 
 let config
+let root
 try {
-  const root = resolveProjectRoot({ cwd: process.cwd(), env: process.env })
+  root = resolveProjectRoot({ cwd: process.cwd(), env: process.env })
   if (!root) fail('run it in a video folder (no video.json found)')
   const loaded = loadConfig(root)
   if (loaded.errors.length) fail(loaded.errors.join('\n'))
@@ -76,7 +78,7 @@ const readPid = (file) => {
 }
 
 const obs = (requests) => obsRequests(requests, { config })
-const probe = makeProbe(config, obs)
+const probe = makeProbe(config, obs, root)
 const log = (msg) => appendLog(paths.dir, msg)
 // the watchdog's markers go into the same log as the owner's, so the edit and moments see them
 const marker = async (name) => {
@@ -84,12 +86,13 @@ const marker = async (name) => {
   if (!m.chapter) log(`marker ${m.id} "${name}" logged without an OBS chapter: ${m.error}`)
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
-const world = { config, obs, now: () => Date.now(), log, marker, sleep, ...probe, writeRate: (r) => writeFileSync(paths.rate, JSON.stringify({ at: new Date().toISOString(), ...r })), clearRecording: () => clearRecording(paths.dir) }
+const world = { config, obs, now: () => Date.now(), log, marker, sleep, obsRunning: () => obsProcessRunning(), ...probe, writeRate: (r) => writeFileSync(paths.rate, JSON.stringify({ at: new Date().toISOString(), ...r })), clearRecording: () => clearRecording(paths.dir) }
 
 const ctx = {
   config,
   obs,
   checkCapture: (gapMs) => checkCapture(world, gapMs),
+  obsRunning: () => obsProcessRunning(),
   state: paths.dir,
   alive: pidAlive,
   watchPid: () => readPid(paths.watchPid),

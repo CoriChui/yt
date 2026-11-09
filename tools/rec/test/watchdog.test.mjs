@@ -28,6 +28,7 @@ function world({ scene = 'Terminal', active = true } = {}) {
     marker: async name => { w.markers.push(name) },
     layout: () => ({ hideFloating: false, floating: 0, floatingNames: [], panes: { agent: 'asciinema' } }),
     reembed: () => [],
+    paneCasting: () => true,
     heavyJobs: async () => [],
     sample: async cfg => { w.sampled.push(cfg.input); return w.samples.shift() ?? { win: 'a', obs: 'x' } },
     measureRate: async () => ({ win: 1, obs: 20, moving: 0.8 }),

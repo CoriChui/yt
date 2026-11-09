@@ -18,7 +18,17 @@ export function tcpConnect(host, port, timeoutMs = 2000) {
   });
 }
 
-export const obsProcessRunning = () => spawnSync('pgrep', ['-x', 'obs']).status === 0;
+/**
+ * true, false, or null when it can't tell. macOS names the process "OBS" and pgrep matches case, so the
+ * name is matched without case. A pgrep that fails some other way (a sandbox) is "can't tell".
+ */
+export function obsProcessRunning(run = (cmd, args) => spawnSync(cmd, args)) {
+  const r = run('pgrep', ['-xi', 'obs']);
+  if (r.error) return null;
+  if (r.status === 0) return true;
+  if (r.status === 1) return false;
+  return null;
+}
 
 const MESSAGES = {
   'not-running': 'OBS is not running',
@@ -27,13 +37,14 @@ const MESSAGES = {
 };
 
 /** { ok: true } or { ok: false, why: 'not-running' | 'websocket-off' | 'blocked', message }. */
-export async function reach(url, { connect = tcpConnect, obsRunning = obsProcessRunning } = {}) {
+export async function reach(url, { connect = tcpConnect, obsRunning = () => obsProcessRunning() } = {}) {
   const u = new URL(url);
   const r = await connect(u.hostname, Number(u.port || 4455));
   if (r.ok) return { ok: true };
   let why;
-  if (r.code === 'EPERM' || r.code === 'EACCES') why = 'blocked';
-  else if (!obsRunning()) why = 'not-running';
+  const running = obsRunning();
+  if (r.code === 'EPERM' || r.code === 'EACCES' || running === null) why = 'blocked';
+  else if (running === false) why = 'not-running';
   else why = r.code === 'ECONNREFUSED' ? 'websocket-off' : 'blocked';
   return { ok: false, why, message: MESSAGES[why] };
 }

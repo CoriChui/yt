@@ -23,6 +23,32 @@ const programScene = async (obs) => {
 };
 const log = (ctx, msg) => appendLog(ctx.state, msg, ctx.now);
 
+/** The recording state, the watchdog and caffeinate, all ended. */
+function clearAll(ctx) {
+  clearRecording(ctx.state);
+  const pid = ctx.watchPid();
+  if (pid) ctx.kill(pid);
+  rmSync(join(ctx.state, 'watch.pid'), { force: true });
+  ctx.caffeinate.stop();
+}
+
+/**
+ * OBS's record status, or null when OBS is gone: then nothing can be recording, so the state is
+ * cleared (else the hooks would block heavy jobs for good). OBS alive but out of reach throws: the
+ * state stays, since it may well be recording.
+ */
+async function statusOrGone(ctx, lines) {
+  try {
+    return await status_(ctx.obs);
+  } catch (e) {
+    if (ctx.obsRunning?.() !== false) throw e;
+    clearAll(ctx);
+    log(ctx, 'rec: OBS is not running, cleared the recording state');
+    lines.push('rec: OBS is not running: cleared the recording state, the watchdog and caffeinate');
+    return null;
+  }
+}
+
 /** What must hold before recording starts: the scene's audio, and a passing shot test for it. */
 async function startProblems(ctx, scene) {
   const cfg = sceneConfig(ctx.config, scene);
@@ -45,9 +71,12 @@ export async function start(ctx, { force = false } = {}) {
     if (live.state === 'stalled, recreated') lines.push(`rec: ${live.scene} capture was stalled, repointed it`);
   }
   const problems = await startProblems(ctx, scene);
-  if (problems.length && !force) return { ok: false, lines: [...lines, 'rec: not starting:', ...problems.map((p) => `  ${p}`)] };
-  if (problems.length) lines.push(`rec: starting anyway (--force): ${problems.join('; ')}`);
   let st = await status_(obs);
+  // OBS already records (started from its own window): always take it over, so the hooks and the
+  // watchdog know; the problems are only warnings then
+  if (st.outputActive && problems.length) lines.push(`rec: already recording, so the watchdog started anyway. Fix these: ${problems.join('; ')}`);
+  else if (problems.length && !force) return { ok: false, lines: [...lines, 'rec: not starting:', ...problems.map((p) => `  ${p}`)] };
+  else if (problems.length) lines.push(`rec: starting anyway (--force): ${problems.join('; ')}`);
   let startedAt;
   if (!st.outputActive) {
     await obs([['StartRecord']]);
@@ -71,7 +100,8 @@ export async function start(ctx, { force = false } = {}) {
 export async function stop(ctx) {
   const { obs } = ctx;
   const lines = [];
-  const st = await status_(obs);
+  const st = await statusOrGone(ctx, lines);
+  if (!st) return { ok: true, lines };
   if (st.outputActive) {
     const [{ outputPath }] = await obs([['StopRecord']]);
     let stopped = false;
@@ -89,14 +119,15 @@ export async function stop(ctx) {
         await obs([['StopRecord']]).catch(() => {});
       }
     }
-    lines.push(stopped ? `rec: stopped, ${outputPath}` : `rec: asked OBS to stop, but it still says recording after 2 min (${outputPath})`);
     log(ctx, `rec: recording ${stopped ? 'stopped' : 'stop requested, still active'}, ${outputPath}`);
+    if (!stopped) {
+      // still recording: keep the state and the watchdog, so the hooks keep blocking heavy jobs
+      lines.push(`rec: asked OBS to stop, but it still says recording after 2 min (${outputPath}). Stop it in OBS, then run yt rec stop again.`);
+      return { ok: false, lines };
+    }
+    lines.push(`rec: stopped, ${outputPath}`);
   } else lines.push('rec: was not recording');
-  clearRecording(ctx.state);
-  const pid = ctx.watchPid();
-  if (pid) ctx.kill(pid);
-  rmSync(join(ctx.state, 'watch.pid'), { force: true });
-  ctx.caffeinate.stop();
+  clearAll(ctx);
   return { ok: true, lines };
 }
 
@@ -110,7 +141,8 @@ export async function status(ctx) {
     log(ctx, `rec: ${msg}`);
     lines.push(`rec: ${msg}`);
   }
-  const st = await status_(obs);
+  const st = await statusOrGone(ctx, lines);
+  if (!st) return { ok: true, lines };
   const scene = await programScene(obs);
   let pace = '';
   if (st.outputActive) {

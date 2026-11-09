@@ -7,7 +7,7 @@ import { extraFloating } from './session.mjs';
 /**
  * d: { recordStatus(), now() ms, sleep(ms), watchPid(), checkCapture() -> { scene, state }, audio() ->
  * problems, layout() -> parsed layout or null, session, agentPanes, paneRunsSomething(name) -> bool|null,
- * heavyJobs() -> [{ comm, cpu }], freeGb(), minFreeGb, speedMin, caffeinateAlive() }.
+ * paneCasting(name) -> bool, heavyJobs() -> [{ comm, cpu }], freeGb(), minFreeGb, speedMin, caffeinateAlive() }.
  * opts: { allow, ignorePrefix } for floating panes (yt rec preflight --allow-floating, --ignore-floating).
  */
 export async function runPreflight(d, opts = {}) {
@@ -32,8 +32,9 @@ export async function runPreflight(d, opts = {}) {
   const layout = d.layout();
   check('recording session running', layout, layout ? d.session : `no zellij session ${d.session}: run yt session start`);
   for (const name of d.agentPanes) {
-    const casting = layout?.panes[name] === 'asciinema';
-    check(`${name} pane records a terminal cast`, casting, casting ? '' : `the ${name} pane is not an asciinema cast: start it with yt session start`);
+    // by process: zellij names the pane's own command (node running yt session pane), not asciinema
+    const casting = d.paneCasting(name);
+    check(`${name} pane records a terminal cast`, casting, casting ? '' : `no asciinema cast for the ${name} pane: start the session with yt session start`);
     const running = d.paneRunsSomething(name);
     check(`${name} agent running in its pane`, running === true, running ? '' : `start the agent in the ${name} pane`);
   }

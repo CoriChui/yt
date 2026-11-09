@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+import { isRecording } from '../../hooks/lib/context.mjs';
 import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs';
 import { cleanForRender, cutCast, lengthOf, parseCast, serializeCast, toOffset } from './lib/cast.mjs';
 import { aggArgs } from './lib/render.mjs';
@@ -47,6 +48,8 @@ const { config, errors } = loadConfig(root);
 if (errors.length) fail(errors.join('\n'));
 const input = path.resolve(args[0]);
 if (!fs.existsSync(input)) fail(`no cast at ${input}`);
+// a render is a heavy job: it would make a running recording stutter
+if (root && isRecording(config, root)) fail('OBS is recording; a render would make the recording stutter. Run it after yt rec stop.');
 for (const tool of ['agg', 'ffmpeg']) {
   if (spawnSync('which', [tool]).status !== 0) fail(`${tool} not installed (brew install ${tool})`);
 }
@@ -58,7 +61,16 @@ if (b <= a) fail(`--to (${b}s) must come after --from (${a}s)`);
 const clip = cleanForRender(cutCast(cast, Math.max(0, a), b));
 if (!clip.events.length) fail('no output in that window');
 
-const out = path.resolve(outArg ?? input.replace(/\.cast$/, '') + (from || to ? `-${String(from ?? 'start').replaceAll(':', '')}-${String(to ?? 'end').replaceAll(':', '')}` : '') + '.mp4');
+const cut = from || to ? `-${String(from ?? 'start').replaceAll(':', '')}-${String(to ?? 'end').replaceAll(':', '')}` : '';
+const name = `${path.basename(input).replace(/\.cast$/, '')}${cut}.mp4`;
+// in a video folder the render goes to the video's output, never next to the raw cast
+const out = path.resolve(outArg ?? (root ? path.join(config.paths.output, 'casts', name) : path.join(path.dirname(input), name)));
+const inRaw = (p) => root && (config.paths.raw ?? ['raw', 'casts']).some((d) => {
+  const rel = path.relative(path.resolve(root, d), p);
+  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+});
+if (out === input || inRaw(out)) fail(`${out} is in a raw folder (${(config.paths.raw ?? []).join(', ')}): raw recordings and casts are never written over. Pick another --out.`);
+fs.mkdirSync(path.dirname(out), { recursive: true });
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-cast-'));
 try {
   fs.writeFileSync(path.join(tmp, 'clip.cast'), serializeCast(clip));

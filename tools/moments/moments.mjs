@@ -66,7 +66,7 @@ if (existsSync(file)) {
     fail(`${file}: ${e.message}`);
   }
 }
-const all = mergeMoments(old, r.moments);
+const all = mergeMoments(old, r.moments, { voidedMarkers: r.voidedMarkers });
 writeFileSync(file, JSON.stringify(all, null, 2) + '\n');
 
 const clock = (iso) => new Date(iso).toLocaleTimeString('en-GB');

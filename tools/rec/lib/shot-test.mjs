@@ -90,11 +90,24 @@ export async function runShotTest(ctx, sceneName, { seconds = 10 } = {}) {
   const [st] = await ctx.obs([['GetRecordStatus']]);
   if (st.outputActive) return { ok: false, lines: ['rec test: OBS is recording: stop it first (yt rec stop). The test makes its own short recording.'] };
   const [{ scenes }] = await ctx.obs([['GetSceneList']]);
-  await ctx.obs([['SetCurrentProgramScene', { sceneName: resolveScene(scenes, cfg.name) }]]);
-  await ctx.obs([['StartRecord']]);
-  await ctx.sleep(seconds * 1000);
-  const [{ outputPath }] = await ctx.obs([['StopRecord']]);
-  for (let i = 0; i < 60 && (await ctx.obs([['GetRecordStatus']]))[0].outputActive; i++) await ctx.sleep(500);
+  const [prog] = await ctx.obs([['GetCurrentProgramScene']]);
+  const before = prog.currentProgramSceneName ?? prog.sceneName;
+  const target = resolveScene(scenes, cfg.name);
+  await ctx.obs([['SetCurrentProgramScene', { sceneName: target }]]);
+  let outputPath = null;
+  let recording = false;
+  try {
+    await ctx.obs([['StartRecord']]);
+    recording = true;
+    await ctx.sleep(seconds * 1000);
+    [{ outputPath }] = await ctx.obs([['StopRecord']]);
+    recording = false;
+    for (let i = 0; i < 60 && (await ctx.obs([['GetRecordStatus']]))[0].outputActive; i++) await ctx.sleep(500);
+  } finally {
+    // an interrupted test never leaves OBS recording with no state file and no watchdog
+    if (recording) await ctx.obs([['StopRecord']]).catch(() => {});
+    if (before && before !== target) await ctx.obs([['SetCurrentProgramScene', { sceneName: before }]]).catch(() => {});
+  }
   if (!(await ctx.fileReady(outputPath))) return { ok: false, lines: [`rec test: OBS did not finish writing ${outputPath}`] };
   const t = ctx.config.recording?.test ?? {};
   const verdict = judgeShot(ctx.measure(outputPath), { tracks: cfg.tracks ?? [] }, { minDistinctPerSec: t.minDistinctPerSec ?? 5, silentDb: t.silentDb ?? -60 });

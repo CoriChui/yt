@@ -8,9 +8,12 @@ export function momentId(m) {
   return `m-${crypto.createHash('sha1').update(`${iso(m.at)}|${m.side}|${m.kind}|${m.text}`).digest('hex').slice(0, 8)}`;
 }
 
-/** Every old moment stays (by id); fresh ones are added, and one seen again takes its fresh `where`. Sorted by time. */
-export function mergeMoments(old, fresh) {
-  const byId = new Map(old.map((m) => [m.id, m]));
+/**
+ * Every old moment stays (by id), except a marker moment whose marker has since been voided; fresh ones
+ * are added, and one seen again takes its fresh `where`. Sorted by time.
+ */
+export function mergeMoments(old, fresh, { voidedMarkers = new Set() } = {}) {
+  const byId = new Map(old.filter((m) => !(m.marker && voidedMarkers.has(m.marker))).map((m) => [m.id, m]));
   for (const m of fresh) byId.set(m.id, { ...(byId.get(m.id) ?? {}), ...m });
   return [...byId.values()].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
 }
