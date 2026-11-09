@@ -89,7 +89,7 @@ const probe = makeProbe(config, obs, root)
 const log = (msg) => appendLog(paths.dir, msg)
 // the watchdog's markers go into the same log as the owner's, so the edit and moments see them
 const marker = async (name) => {
-  const m = await addMarker(paths.markers, name, { chapter: (n) => createChapter(n, { config }) })
+  const m = await addMarker(paths.markers, name, { chapter: (n) => createChapter(n, { config }), source: 'watchdog' })
   if (!m.chapter) log(`marker ${m.id} "${name}" logged without an OBS chapter: ${m.error}`)
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))

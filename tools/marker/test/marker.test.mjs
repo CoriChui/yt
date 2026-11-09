@@ -21,7 +21,7 @@ test('creates a chapter and logs it', async () => {
   const m = await addMarker(file, 'matched step two', { chapter: async name => { sent.push(name) }, now })
   assert.deepEqual(sent, ['matched step two'])
   assert.equal(m.id, 'k-1')
-  const [entry] = lines(file)
+  const [entry] = readMarkers(readFileSync(file, 'utf8'))
   assert.deepEqual({ id: entry.id, name: entry.name, chapter: entry.chapter }, { id: 'k-1', name: 'matched step two', chapter: true })
   assert.ok(!Number.isNaN(Date.parse(entry.at)))
 })
@@ -30,7 +30,7 @@ test('still logs when OBS is not recording, and says so', async () => {
   const file = tmp()
   const m = await addMarker(file, 'first pass', { chapter: async () => { throw new ObsError('CreateRecordChapter failed: recording is not active') }, now })
   assert.equal(m.chapter, false)
-  const [entry] = lines(file)
+  const [entry] = readMarkers(readFileSync(file, 'utf8'))
   assert.equal(entry.chapter, false)
   assert.match(entry.error, /not active/)
 })
@@ -66,6 +66,29 @@ test('readMarkers skips voided ids and lines it cannot read', () => {
   assert.deepEqual(readMarkers(text).map(m => m.id), ['k-2'])
 })
 
+test('two markers made at the same time get different ids, even when the chapter call is slow', async () => {
+  const file = tmp()
+  const slow = () => new Promise(r => setTimeout(r, 30))
+  const [a, b] = await Promise.all([
+    addMarker(file, 'owner one', { chapter: slow, now, source: 'owner' }),
+    addMarker(file, 'stall', { chapter: slow, now, source: 'watchdog' }),
+  ])
+  assert.notEqual(a.id, b.id)
+  const live = readMarkers(readFileSync(file, 'utf8'))
+  assert.deepEqual(live.map(m => [m.name, m.source, m.chapter]).sort(), [['owner one', 'owner', true], ['stall', 'watchdog', true]])
+})
+
+test('undo skips watchdog markers and voids the newest owner marker', async () => {
+  const file = tmp()
+  const chapter = async () => {}
+  await addMarker(file, 'mine', { chapter, now, source: 'owner' })
+  await addMarker(file, 'capture stalled', { chapter, now, source: 'watchdog' })
+  const undone = await undoMarker(file, { now })
+  assert.equal(undone.name, 'mine')
+  assert.deepEqual(readMarkers(readFileSync(file, 'utf8')).map(m => m.name), ['capture stalled'], 'the watchdog marker still counts')
+  assert.equal(await undoMarker(file, { now }), null, 'only a watchdog marker is left: nothing to undo')
+})
+
 const yt = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'yt', 'yt.mjs')
 function video() {
   const dir = mkdtempSync(join(tmpdir(), 'yt-marker-cli-'))
@@ -90,6 +113,7 @@ test('yt marker with OBS out of reach logs the marker, says so, and prints the u
   assert.match(r.stderr + r.stdout, /Undo: yt marker undo/)
   const [entry] = lines(join(dir, 'out', 'state', 'markers.jsonl'))
   assert.equal(entry.name, 'first test')
+  assert.equal(entry.source, 'owner')
   const u = run(dir, 'undo')
   assert.equal(u.status, 0)
   assert.match(u.stdout, /voided marker k-1 "first test"/)
