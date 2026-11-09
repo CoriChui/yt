@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { compare } from './align.mjs';
+import { isRecording, sha256File } from './source.mjs';
 import { readCut } from '../../roughcut/lib/cut.mjs';
 import { fmtTimeline, parseTime, rawSpan, timelineStarts } from '../../roughcut/lib/timeline.mjs';
 
@@ -154,8 +155,14 @@ export function voicePieces(raw, read, spans, { lead, tail, recordingSec = Infin
 /** Where yt audio retime keeps the timing of the voice: <output>/audio/retime.json. */
 export const timingFile = (config) => path.join(config.paths.output, 'audio', 'retime.json');
 
-/** The saved timing, or null before the first yt audio retime. Throws on a file that can't be read. */
-export function loadTiming(config) {
+const CHANGED = 'the voice changed since retime: run yt audio retime again';
+
+/**
+ * The saved timing, or null before the first yt audio retime. Throws on a file that can't be read, and when
+ * the voice is not the one that was timed: the words file was written again after the retime, or voiceFile
+ * (config voice.file, when given) is not the recording the words were heard from.
+ */
+export function loadTiming(config, { voiceFile = null } = {}) {
   const file = timingFile(config);
   if (!fs.existsSync(file)) return null;
   let t;
@@ -165,5 +172,9 @@ export function loadTiming(config) {
     throw new Error(`could not read ${file}: ${e.message}; run yt audio retime again`);
   }
   if (!Array.isArray(t?.spans)) throw new Error(`${file} has no spans; run yt audio retime again`);
+  if (!t.wordsHash || !t.recording) throw new Error(`${file} does not name the recording it timed; run yt audio retime again`);
+  if (!t.words || !fs.existsSync(t.words)) throw new Error(`the words file ${t.words} is gone; run yt audio retime again`);
+  if (sha256File(t.words) !== t.wordsHash) throw new Error(`${CHANGED} (${t.words} was written again after it)`);
+  if (voiceFile && !isRecording(t.recording, voiceFile)) throw new Error(`${CHANGED} (voice.file ${voiceFile} is not the recording it timed, ${t.recording.path})`);
   return { ...t, file };
 }

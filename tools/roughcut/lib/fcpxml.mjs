@@ -5,6 +5,8 @@
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
 
+import { fmtTimeline } from './timeline.mjs';
+
 export const FCPXML_VERSION = '1.9';
 
 export const esc = (s) =>
@@ -75,9 +77,11 @@ export function buildFcpxml(cut, probes, bed = null, overlay = null, voice = nul
     res.push('    </asset>');
   }
   // the voice pieces that start inside the element at [at, at + dur), connected in its own time
+  const placed = new Set();
   const voiceLines = (at, dur, parentStart) =>
     (voice?.pieces ?? [])
       .filter((p) => p.startFrame >= at && p.startFrame < at + dur)
+      .map((p) => (placed.add(p), p))
       .map((p) => `            <asset-clip ref="${voiceId}" lane="-2" name="Voice beat ${p.beat}" offset="${rt(parentStart + p.startFrame - at, fps)}" start="${rt(p.srcFrame, fps)}" duration="${rt(p.durFrames, fps)}" audioRole="dialogue"/>`);
   const spine = [];
   let offset = 0;
@@ -108,6 +112,13 @@ export function buildFcpxml(cut, probes, bed = null, overlay = null, voice = nul
     }
     offset += dur;
   }
+  // a piece pushed past the last beat has no element to hang off: name it, never drop it without a word
+  const problems = (voice?.pieces ?? [])
+    .filter((p) => !placed.has(p))
+    .map((p) => {
+      const b = cut.beats[p.beat - 1];
+      return `voice beat ${p.beat}${b?.label ? ` "${b.label}"` : ''} starts at ${fmtTimeline(p.startFrame / fps)}, after the timeline ends at ${fmtTimeline(offset / fps)}; it is not on the timeline: lower its voiceAt or run yt audio retime --write`;
+    });
   lines.push('<?xml version="1.0" encoding="UTF-8"?>');
   lines.push('<!DOCTYPE fcpxml>');
   lines.push(`<fcpxml version="${FCPXML_VERSION}">`);
@@ -124,5 +135,5 @@ export function buildFcpxml(cut, probes, bed = null, overlay = null, voice = nul
   lines.push('    </event>');
   lines.push('  </library>');
   lines.push('</fcpxml>');
-  return { xml: lines.join('\n') + '\n', totalSec: offset / fps };
+  return { xml: lines.join('\n') + '\n', totalSec: offset / fps, problems };
 }

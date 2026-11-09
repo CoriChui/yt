@@ -3,7 +3,8 @@
 // fixture from macOS say, and one optional test (YT_TEST_WHISPER=1) runs the real model.
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
@@ -65,7 +66,8 @@ function videoFolder(over = {}) {
   mkdirSync(join(root, 'voice'), { recursive: true })
   writeFileSync(join(root, 'voice', 'take1.wav'), 'not really audio')
   writeFileSync(join(dir, 'model.bin'), 'model')
-  const video = { slug: 'v', title: 'V', pitch: { id: 'p1' }, paths: { output: join(dir, 'out') }, audio: { model: join(dir, 'model.bin'), language: 'de' }, ...over }
+  const { env: _env, ...rest } = over
+  const video = { slug: 'v', title: 'V', pitch: { id: 'p1' }, paths: { output: join(dir, 'out') }, audio: { model: join(dir, 'model.bin'), language: 'de' }, ...rest }
   writeFileSync(join(root, 'video.json'), JSON.stringify(video))
   const bin = join(dir, 'bin')
   mkdirSync(bin)
@@ -75,8 +77,10 @@ function videoFolder(over = {}) {
   // whisper-cli: logs its arguments, writes the full JSON a short phrase would give
   const json = { transcription: [{ tokens: [{ text: ' It', offsets: { from: 100, to: 300 } }, { text: ' counts', offsets: { from: 300, to: 700 } }, { text: ' down.', offsets: { from: 700, to: 1200 } }] }] }
   writeFileSync(join(bin, 'whisper-cli'), `#!${process.execPath}\nconst fs = require('fs'); const a = process.argv.slice(2); fs.appendFileSync(${JSON.stringify(log)}, 'whisper ' + JSON.stringify(a) + '\\n'); fs.writeFileSync(a[a.indexOf('-of') + 1] + '.json', ${JSON.stringify(JSON.stringify(json))})\n`)
-  for (const b of ['ffmpeg', 'whisper-cli']) chmodSync(join(bin, b), 0o755)
-  const run = (...args) => spawnSync(process.execPath, [cli, ...args], { cwd: root, encoding: 'utf8', env: { ...process.env, YT_PROJECT: '', PATH: `${bin}:${process.env.PATH}` } })
+  // chflags: logs its arguments; exits 1 when the video says so (to test the warning)
+  writeFileSync(join(bin, 'chflags'), `#!${process.execPath}\nconst fs = require('fs'); fs.appendFileSync(${JSON.stringify(log)}, 'chflags ' + JSON.stringify(process.argv.slice(2)) + '\\n'); if (process.env.FAKE_CHFLAGS_FAIL) { console.error('Operation not permitted'); process.exit(1) }\n`)
+  for (const b of ['ffmpeg', 'whisper-cli', 'chflags']) chmodSync(join(bin, b), 0o755)
+  const run = (...args) => spawnSync(process.execPath, [cli, ...args], { cwd: root, encoding: 'utf8', env: { ...process.env, YT_PROJECT: '', PATH: `${bin}:${process.env.PATH}`, ...(over.env ?? {}) } })
   const calls = () => (existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n').map((l) => { const i = l.indexOf(' '); return { bin: l.slice(0, i), args: JSON.parse(l.slice(i + 1)) } }) : [])
   return { dir, root, out: join(dir, 'out', 'audio'), run, calls }
 }
@@ -100,15 +104,16 @@ test('cleanup writes next to the other outputs, never into voice/', () => {
   const v = videoFolder()
   const r = v.run('cleanup', 'voice/take1.wav', '--deess')
   assert.equal(r.status, 0, r.stderr)
-  const f = v.calls()[0].args
-  assert.equal(f[f.length - 1], join(v.out, 'take1.clean.wav'))
+  const f = v.calls().find((c) => c.bin === 'ffmpeg').args
+  assert.equal(f[f.length - 1], join(v.out, 'take1.clean.part.wav'))
+  assert.ok(existsSync(join(v.out, 'take1.clean.wav')) && !existsSync(join(v.out, 'take1.clean.part.wav')))
   assert.match(f[f.indexOf('-af') + 1], /deesser/)
   // an output folder inside voice/ is refused before ffmpeg runs
   const bad = videoFolder({ paths: { output: 'voice/out' } })
   const r2 = bad.run('cleanup', 'voice/take1.wav')
   assert.equal(r2.status, 1)
   assert.match(r2.stderr, /voice/)
-  assert.deepEqual(bad.calls(), [])
+  assert.deepEqual(bad.calls().filter((c) => c.bin === 'ffmpeg'), [])
 })
 
 test('a missing whisper model stops transcribe with the same fix line as yt doctor', () => {
@@ -142,9 +147,10 @@ test('cleanup and loudness --fix on a spoken fixture land on the target', { skip
   // loudnorm needs more than 3 s to measure, so the fixture is about 11 s of speech
   const text = 'It counts down, one second at a time. When it reaches zero, it rings. The agent built it from a one page spec, and the tests passed on the first full run. Then it added a pause key and a help text.'
   assert.equal(spawnSync('say', ['-o', join(dir, 'say.aiff'), text]).status, 0)
-  assert.equal(spawnSync('ffmpeg', ['-v', 'error', '-y', '-i', join(dir, 'say.aiff'), '-ar', '48000', join(root, 'voice', 'take1.wav')]).status, 0)
+  // the take sits outside voice/: a take read from a raw folder is locked for real, and a test leaves none behind
+  assert.equal(spawnSync('ffmpeg', ['-v', 'error', '-y', '-i', join(dir, 'say.aiff'), '-ar', '48000', join(root, 'take1.wav')]).status, 0)
   const run = (...a) => spawnSync(process.execPath, [cli, ...a], { cwd: root, encoding: 'utf8', env: { ...process.env, YT_PROJECT: '' } })
-  const c = run('cleanup', 'voice/take1.wav')
+  const c = run('cleanup', 'take1.wav')
   assert.equal(c.status, 0, c.stderr)
   const clean = join(dir, 'out', 'audio', 'take1.clean.wav')
   const l = run('loudness', clean, '--fix')
@@ -160,11 +166,60 @@ test('the real whisper model hears a spoken fixture', { skip: process.env.YT_TES
   mkdirSync(join(root, 'voice'), { recursive: true })
   const audio = process.env.YT_TEST_WHISPER_MODEL ? { model: process.env.YT_TEST_WHISPER_MODEL } : {}
   writeFileSync(join(root, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'p1' }, paths: { output: join(dir, 'out') }, audio }))
-  assert.equal(spawnSync('say', ['-o', join(root, 'voice', 'take1.aiff'), 'In 1986, about 40% of the tools were well-known.']).status, 0)
+  assert.equal(spawnSync('say', ['-o', join(root, 'take1.aiff'), 'In 1986, about 40% of the tools were well-known.']).status, 0)
   writeFileSync(join(root, 'voiceover.txt'), 'In 1986, about 40% of the tools were well-known.\n')
   const run = (...a) => spawnSync(process.execPath, [cli, ...a], { cwd: root, encoding: 'utf8', env: { ...process.env, YT_PROJECT: '' } })
-  const t = run('transcribe', 'voice/take1.aiff')
+  const t = run('transcribe', 'take1.aiff')
   assert.equal(t.status, 0, t.stderr)
   const s = run('script-check', join(dir, 'out', 'audio', 'take1.words.json'))
   assert.equal(s.status, 0, s.stdout)
+})
+
+test('transcribe writes a note of the recording next to the words file: path, size, mtime and hash', () => {
+  const v = videoFolder()
+  assert.equal(v.run('transcribe', 'voice/take1.wav').status, 0)
+  const src = JSON.parse(readFileSync(join(v.out, 'take1.words.source.json'), 'utf8'))
+  const take = join(realpathSync(v.root), 'voice', 'take1.wav')
+  assert.equal(src.recording.path, take)
+  assert.equal(src.recording.size, statSync(take).size)
+  assert.equal(src.recording.mtimeMs, statSync(take).mtimeMs)
+  assert.equal(src.recording.sha256, createHash('sha256').update(readFileSync(take)).digest('hex'))
+})
+
+test('a recording read from a raw folder is locked; a lock that fails is a warning', () => {
+  const v = videoFolder()
+  assert.equal(v.run('transcribe', 'voice/take1.wav').status, 0)
+  assert.deepEqual(v.calls().filter((c) => c.bin === 'chflags').map((c) => c.args), [['uchg', join(realpathSync(v.root), 'voice', 'take1.wav')]])
+  // outside a raw folder: no lock
+  writeFileSync(join(v.root, 'loose.wav'), 'x')
+  const before = v.calls().length
+  assert.equal(v.run('cleanup', 'loose.wav').status, 0)
+  assert.deepEqual(v.calls().slice(before).filter((c) => c.bin === 'chflags'), [])
+  const w = videoFolder({ env: { FAKE_CHFLAGS_FAIL: '1' } })
+  const r = w.run('cleanup', 'voice/take1.wav')
+  assert.equal(r.status, 0, r.stderr)
+  assert.match(r.stderr + r.stdout, /warning: could not lock .*take1\.wav/)
+})
+
+const sha = (f) => createHash('sha256').update(readFileSync(f)).digest('hex')
+
+test('a second cleanup or loudness --fix never changes a file an earlier timeline linked', { skip: !has('ffmpeg') && 'no ffmpeg' }, () => {
+  const dir = mkdtempSync(join(tmpdir(), 'yt-audio-link-'))
+  const root = join(dir, 'video')
+  mkdirSync(root, { recursive: true })
+  writeFileSync(join(root, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'p1' }, paths: { output: join(dir, 'out') } }))
+  const tone = (f) => assert.equal(spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', `sine=f=${f}:d=5`, '-ar', '48000', join(root, 'take.wav')]).status, 0)
+  const run = (...a) => spawnSync(process.execPath, [cli, ...a], { cwd: root, encoding: 'utf8', env: { ...process.env, YT_PROJECT: '' } })
+  for (const [cmd, args, name] of [['cleanup', [], 'take.clean.wav'], ['loudness', ['--fix'], 'take.loud.wav']]) {
+    tone(220)
+    run(cmd, 'take.wav', ...args)
+    const out = join(dir, 'out', 'audio', name)
+    const linked = join(dir, 'out', 'audio', `linked-${name}`)
+    linkSync(out, linked)
+    const was = sha(linked)
+    tone(660)
+    run(cmd, 'take.wav', ...args)
+    assert.equal(sha(linked), was, `${cmd}: the linked file changed`)
+    assert.notEqual(sha(out), was, `${cmd}: the output was not rewritten`)
+  }
 })

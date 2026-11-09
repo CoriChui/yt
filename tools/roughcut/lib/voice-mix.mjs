@@ -38,7 +38,7 @@ export function voiceInputs({ root, config }) {
 export function voicePlan({ root, config, raw }, read) {
   const file = voiceFile({ root, config });
   if (!file) return null;
-  const timing = loadTiming(config);
+  const timing = loadTiming(config, { voiceFile: file });
   if (!timing) throw new Error('voice.file is set, but the voice is not timed yet: run yt audio retime <words.json> --write first');
   const a = probeAudio(file);
   const lead = timing.lead ?? config.audio.lead;

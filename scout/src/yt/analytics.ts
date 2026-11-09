@@ -296,7 +296,8 @@ export interface VideoDetail {
 /**
  * One named video's numbers, from its publish day to today: length and title (Data API), stats, the retention
  * curve and traffic (Analytics API, also kept in own_retention and own_traffic), and impressions with click rate
- * from the reach reports downloaded so far. A failing reach report is named, not fatal. Read only on Google's side.
+ * from the reach reports downloaded so far. A failing reach report is named, not fatal. It reads only, with one
+ * exception: syncReach creates the reach reporting job on Google's side (a POST) when none exists yet.
  */
 export async function videoDetail(id: string, now: Date, store: TokenStore = keychainStore()): Promise<VideoDetail> {
   if (!config.googleClientId || !config.googleClientSecret || !store.get()) {

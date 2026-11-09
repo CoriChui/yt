@@ -104,6 +104,10 @@ test('the voice recording folder is raw: no delete, no write', () => {
   assert.equal(decidePreBash('rm voice/take1.wav', ctx()).decision, 'deny')
   assert.equal(decidePreWrite(`${root}/voice/take1.clean.wav`, ctx()).decision, 'deny')
   assert.equal(decidePreBash('rm voice/take1.wav', ctx({ config: { ...ctx().config, paths: { raw: 'broken' } } })).decision, 'deny')
+  // a video's own list adds to the defaults; it never drops voice/
+  const own = ctx({ config: { ...ctx().config, paths: { raw: ['footage'] } } })
+  assert.equal(decidePreBash('rm voice/take1.wav', own).decision, 'deny')
+  assert.equal(decidePreBash('rm footage/a.mp4', own).decision, 'deny')
 })
 
 test('the heavy yt audio steps wait until the recording stops; the light ones do not', () => {

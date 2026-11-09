@@ -14,7 +14,8 @@ const TEXT_FILES = new Set(['.md', '.markdown', '.txt', '.json', '.yaml', '.yml'
 
 function rawDirs(ctx) {
   const list = ctx.config.paths?.raw
-  const raw = Array.isArray(list) && list.every(p => typeof p === 'string') ? list : DEFAULT_RAW
+  // a video's own list adds to the defaults; it never drops one
+  const raw = Array.isArray(list) && list.every(p => typeof p === 'string') ? [...new Set([...DEFAULT_RAW, ...list])] : DEFAULT_RAW
   return raw.map(p => {
     const e = expandPath(p)
     return realish(isAbsolute(e) ? e : resolve(ctx.root, e))

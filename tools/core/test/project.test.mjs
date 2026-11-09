@@ -32,11 +32,13 @@ test('YT_PROJECT without video.json is an error naming the path', () => {
   assert.throws(() => resolveProjectRoot({ cwd: tmp(), env: { YT_PROJECT: b } }), new RegExp(b))
 })
 
-test('loadConfig merges objects and replaces arrays', () => {
-  const root = tmp(); video(root, { ...GOOD, paths: { raw: ['x'] } })
+test('loadConfig merges objects and replaces arrays, but paths.raw adds to the defaults', () => {
+  const root = tmp(); video(root, { ...GOOD, paths: { raw: ['x', 'raw'] }, privacy: { blurWords: ['y'] } })
   const { config, errors } = loadConfig(root)
   assert.deepEqual(errors, [])
-  assert.deepEqual(config.paths.raw, ['x'])
+  assert.deepEqual(config.privacy.blurWords, ['y'])
+  // voice, casts and raw stay protected whatever a video lists
+  assert.deepEqual(config.paths.raw, ['raw', 'casts', 'voice', 'x'])
 })
 
 test('loadConfig puts the default scout in the foundation folder', () => {

@@ -92,5 +92,8 @@ export function loadConfig(root, { home = homedir() } = {}) {
     ...(local && typeof local === 'object' ? badRegexes(local).map(m => `${file}: ${m}`) : []),
   ]
   if (errors.length) return { config: expandPaths(defaults, home), errors }
-  return { config: expandPaths(deepMerge(defaults, local), home), errors }
+  const merged = deepMerge(defaults, local)
+  // Raw folders add to the defaults: a video's own list never drops voice/, casts/ or raw/ from protection.
+  if (Array.isArray(local.paths?.raw)) merged.paths = { ...merged.paths, raw: [...new Set([...(defaults.paths?.raw ?? []), ...local.paths.raw])] }
+  return { config: expandPaths(merged, home), errors }
 }

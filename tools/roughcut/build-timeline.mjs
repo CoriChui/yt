@@ -142,7 +142,7 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
   const srt = path.resolve(root, expandHome(config.captions.srt ?? 'captions.srt'))
   let captions = !noCaptions && fs.existsSync(srt) ? captionOverlay(srt, timelineSec, config.captions, path.join(out, 'preview', 'captions-overlay.mov')) : null
   if (captions) captions = { ...captions, file: contentName(captions.file, fs.readFileSync(`${captions.file}.key`, 'utf8')) }
-  const { xml, totalSec } = buildFcpxml(cut, probes, bed, captions, voice)
+  const { xml, totalSec, problems } = buildFcpxml(cut, probes, bed, captions, voice)
   fs.mkdirSync(out, { recursive: true })
   fs.writeFileSync(outFile, xml)
   const check = validateFcpxml(outFile, { dtd: expandHome(config.fcpxml.dtd.file) })
@@ -175,6 +175,7 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
   if (captions) console.log(`  captions: ${captions.file}${captions.fresh ? ' (new)' : ''} on track V2`)
   if (voice) console.log(`  voice: ${voice.file} (${voice.pieces.length} lines, its own audio track)`)
   for (const w of voice?.warnings ?? []) console.log(`  warning: ${w}`)
+  for (const p of problems) console.log(`  problem: ${p}`)
   console.log(`  Resolve: Workspace > Scripts > ${config.resolve.scriptName} imports it into the project "${config.resolve.project ?? config.slug}"`)
   if (!outFile.startsWith(path.join(os.homedir(), 'Movies') + path.sep)) console.log('  Note: the App Store Resolve can only read ~/Movies; this file is outside it')
   return { fcpxml: outFile, timelineName, totalSec, handoff, report: path.join(out, 'resolve-report.txt'), markers: markers.length }

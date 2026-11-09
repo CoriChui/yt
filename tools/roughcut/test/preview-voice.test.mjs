@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 
 import { loadConfig } from '../../core/lib/project.mjs';
+import { writeSource } from '../../audio/lib/source.mjs';
 import { duckFilter, voiceMixArgs } from '../lib/voice-mix.mjs';
 import { preview } from '../preview.mjs';
 
@@ -57,6 +58,7 @@ function project({ withVoice }) {
   fs.writeFileSync(path.join(root, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'p1' }, paths: { outputBase: out }, ...(withVoice ? { voice: { file: voice } } : {}) }));
   if (withVoice) {
     fs.writeFileSync(path.join(dir, 'w.json'), JSON.stringify(say('one two three', 5.0)));
+    writeSource(path.join(dir, 'w.json'), voice);
     const r = spawnSync(process.execPath, [yt, 'audio', 'retime', path.join(dir, 'w.json'), '--write'], { cwd: root, encoding: 'utf8', env: { ...process.env, YT_PROJECT: '' } });
     assert.equal(r.status, 0, r.stdout + r.stderr);
   }

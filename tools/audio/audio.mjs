@@ -21,6 +21,9 @@ import { splitCaptions, toSrt } from './lib/captions.mjs';
 import { formatReport, judge, parseLoudnorm } from './lib/loudness.mjs';
 import { finalCaptions } from './lib/final-captions.mjs';
 import { loadTiming, matchSpans, retimePlan, timingFile, voiceSpans } from './lib/retime.mjs';
+import { readSource, sha256File, sourceFile, writeSource } from './lib/source.mjs';
+import { protect } from '../rec/lib/protect.mjs';
+import { voiceFile } from '../roughcut/lib/voice-mix.mjs';
 import { readCut } from '../roughcut/lib/cut.mjs';
 import { voiceoverScript } from './lib/script.mjs';
 import { checkGlossary, parseGlossary, wordsFromWhisper } from './lib/whisper.mjs';
@@ -81,6 +84,31 @@ function input(ctx, file) {
   return p;
 }
 
+/** A recording read from a raw folder (voice/, raw/, casts/) is locked once read, so it is never written over. */
+function recording(ctx, file) {
+  const p = input(ctx, file);
+  if (outputProblem(p, ctx)) {
+    const r = protect(p);
+    if (!r.ok) console.error(`yt audio: warning: ${r.line}`);
+  }
+  return p;
+}
+
+/**
+ * Runs ffmpeg into <out>.part, then renames it over out. A rename leaves the old file's inode with any hard
+ * link to it (the timeline links the voice under a content name), so an older timeline never hears the new take.
+ */
+function ffmpegInto(out, args) {
+  const ext = path.extname(out);
+  const part = `${out.slice(0, out.length - ext.length)}.part${ext}`;
+  const r = run('ffmpeg', args(part), 'brew install ffmpeg');
+  if (r.status !== 0) {
+    fs.rmSync(part, { force: true });
+    fail(`ffmpeg failed:\n${tail(r.stderr)}`);
+  }
+  fs.renameSync(part, out);
+}
+
 /** An output file in <output>/audio, refused when it would land in a raw folder or on its input. */
 function output(ctx, name, from = null) {
   if (!ctx.config.paths?.output) fail('no output folder: video.json needs a slug (or paths.output)');
@@ -96,12 +124,12 @@ function output(ctx, name, from = null) {
 function cleanup(ctx, argv) {
   const { pos, opt } = parseArgs(argv, { deess: 'bool' });
   if (pos.length !== 1) fail('usage: yt audio cleanup <in> [--deess]');
-  const src = input(ctx, pos[0]);
+  const src = recording(ctx, pos[0]);
   const out = output(ctx, `${stem(src)}.clean.wav`, src);
-  const args = cleanupArgs(src, out, ctx.config.audio, { deess: Boolean(opt.deess) });
-  const r = run('ffmpeg', args, 'brew install ffmpeg');
-  if (r.status !== 0) fail(`ffmpeg failed:\n${tail(r.stderr)}`);
-  console.log(`filters: ${args[args.indexOf('-af') + 1]}`);
+  const args = (to) => cleanupArgs(src, to, ctx.config.audio, { deess: Boolean(opt.deess) });
+  ffmpegInto(out, args);
+  const a = args(out);
+  console.log(`filters: ${a[a.indexOf('-af') + 1]}`);
   console.log(`wrote ${out}`);
 }
 
@@ -115,7 +143,7 @@ function loudness(ctx, argv) {
   const { pos, opt } = parseArgs(argv, { fix: 'bool' });
   if (pos.length !== 1) fail('usage: yt audio loudness <file> [--fix]');
   const a = ctx.config.audio;
-  const src = input(ctx, pos[0]);
+  const src = recording(ctx, pos[0]);
   const out = opt.fix ? output(ctx, `${stem(src)}.loud.wav`, src) : null;
   const m = measure(src, a);
   const v = judge(m, a.targetLufs, a.peakDbtp, a.toleranceLu);
@@ -124,8 +152,7 @@ function loudness(ctx, argv) {
     process.exitCode = v.pass ? 0 : 1;
     return;
   }
-  const r = run('ffmpeg', fixArgs(src, m, out, a), 'brew install ffmpeg');
-  if (r.status !== 0) fail(`ffmpeg failed:\n${tail(r.stderr)}`);
+  ffmpegInto(out, (to) => fixArgs(src, m, to, a));
   const after = measure(out, a);
   const v2 = judge(after, a.targetLufs, a.peakDbtp, a.toleranceLu);
   console.log(`\nafter the fix, ${out}`);
@@ -136,10 +163,11 @@ function loudness(ctx, argv) {
 function transcribe(ctx, argv) {
   const { pos, opt } = parseArgs(argv, { glossary: 'val' });
   if (pos.length !== 1) fail('usage: yt audio transcribe <voice> [--glossary file]');
-  const src = input(ctx, pos[0]);
+  input(ctx, pos[0]);
   const model = modelPath(ctx.config.audio, ctx.root);
   const m = checkWhisperModel(model, fs.existsSync);
   if (m.level !== 'ok') fail(`whisper model ${m.detail}\nfix: ${m.fix}`);
+  const src = recording(ctx, pos[0]);
   let terms = [];
   if (opt.glossary) terms = parseGlossary(fs.readFileSync(input(ctx, opt.glossary), 'utf8'));
   const name = stem(src);
@@ -157,8 +185,9 @@ function transcribe(ctx, argv) {
     fs.writeFileSync(files.words, `${JSON.stringify(words, null, 1)}\n`);
     fs.writeFileSync(files.srt, toSrt(cues));
     fs.writeFileSync(files.txt, `${words.map((x) => x.word).join(' ')}\n`);
+    writeSource(files.words, src);
     console.log(`${words.length} words, ${cues.length} captions, ${words[words.length - 1].end.toFixed(1)} s of recording`);
-    console.log(`wrote ${files.words} (and .srt, .txt)`);
+    console.log(`wrote ${files.words} (and .srt, .txt, and ${path.basename(sourceFile(files.words))}: which recording it is)`);
     if (terms.length) {
       const g = checkGlossary(terms, words);
       console.log(`\nglossary: ${g.found.length} of ${terms.length} terms heard`);
@@ -263,6 +292,8 @@ function retime(ctx, argv) {
   const got = jsonArgs(ctx, pos);
   if (!got.wordsFile || pos.length > 2) fail('usage: yt audio retime <words.json> [cut.json] [--write]');
   const words = readWords(got.wordsFile);
+  const heardFrom = readSource(got.wordsFile);
+  if (!heardFrom) fail(`no note of the recording next to ${got.wordsFile} (${path.basename(sourceFile(got.wordsFile))}); run yt audio transcribe on the take again, so the timing names its recording`);
   const { file, raw } = got.cut ?? readCutFile(ctx);
   const a = ctx.config.audio;
   let plan, spans;
@@ -273,7 +304,7 @@ function retime(ctx, argv) {
     fail(`${e.message}\nrun yt cut lint first`);
   }
   const saved = output(ctx, path.basename(timingFile(ctx.config)));
-  fs.writeFileSync(saved, `${JSON.stringify({ words: got.wordsFile, cut: file, lead: a.lead, tail: a.tail, spans, proposal: plan.beats.filter((b) => Object.keys(b.set).length), written: Boolean(opt.write && plan.changed) }, null, 1)}\n`);
+  fs.writeFileSync(saved, `${JSON.stringify({ words: got.wordsFile, wordsHash: sha256File(got.wordsFile), recording: heardFrom, cut: file, lead: a.lead, tail: a.tail, spans, proposal: plan.beats.filter((b) => Object.keys(b.set).length), written: Boolean(opt.write && plan.changed) }, null, 1)}\n`);
   console.log(plan.report);
   console.log(`wrote ${saved}`);
   if (!plan.changed) console.log('cut.json already follows the voice');
@@ -293,7 +324,7 @@ function captions(ctx, argv) {
   const srt = path.resolve(ctx.root, expandHome(ctx.config.captions.srt ?? 'captions.srt'));
   let timing;
   try {
-    timing = loadTiming(ctx.config);
+    timing = loadTiming(ctx.config, { voiceFile: voiceFile(ctx) });
   } catch (e) {
     fail(e.message);
   }

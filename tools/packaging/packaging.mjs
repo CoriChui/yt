@@ -15,6 +15,7 @@ import path from 'node:path';
 import { loadTiming, matchSpans } from '../audio/lib/retime.mjs';
 import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs';
 import { ocrImages } from '../roughcut/lib/ocr.mjs';
+import { voiceFile } from '../roughcut/lib/voice-mix.mjs';
 import { chaptersFromCut } from './lib/chapters.mjs';
 import { checkPackaging, privacyWords, THUMB } from './lib/check.mjs';
 
@@ -72,7 +73,7 @@ async function thumbnailText(file) {
 /** The timed voice for the disclosure check, once yt audio retime has run: { voice, problem }. */
 function timedVoice(root, config, raw) {
   try {
-    const t = loadTiming(config);
+    const t = loadTiming(config, { voiceFile: voiceFile({ root, config }) });
     if (!t) return { voice: null, problem: null };
     let words = null;
     try {

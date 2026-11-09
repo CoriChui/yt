@@ -13,6 +13,7 @@ import { timelineStarts } from '../../roughcut/lib/timeline.mjs'
 import { DUR_MAX, LINE_MAX, toSrt } from '../lib/captions.mjs'
 import { finalCaptions } from '../lib/final-captions.mjs'
 import { retimePlan, voicePieces, voiceSpans } from '../lib/retime.mjs'
+import { writeSource } from '../lib/source.mjs'
 
 const cli = join(dirname(fileURLToPath(import.meta.url)), '..', 'audio.mjs')
 const say = (text, t0, per = 0.4) => text.split(' ').map((word, i) => ({ word, start: +(t0 + i * per).toFixed(3), end: +(t0 + i * per + 0.3).toFixed(3) }))
@@ -102,6 +103,8 @@ test('yt audio captions writes config captions.srt from the timed voice, and lea
   writeFileSync(join(root, 'cut.json'), JSON.stringify(CUT))
   writeFileSync(join(root, 'captions.srt'), '1\n00:00:00,000 --> 00:00:01,000\nestimated\n')
   writeFileSync(join(dir, 'w.json'), JSON.stringify(WORDS))
+  writeFileSync(join(dir, 'take1.wav'), 'take one')
+  writeSource(join(dir, 'w.json'), join(dir, 'take1.wav'))
   const run = (...a) => spawnSync(process.execPath, [cli, ...a], { cwd: root, encoding: 'utf8', env: { ...process.env, YT_PROJECT: '' } })
   let r = run('captions', 'cut.json')
   assert.equal(r.status, 0, r.stderr)

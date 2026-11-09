@@ -13,7 +13,9 @@ import { readCut } from '../../roughcut/lib/cut.mjs'
 import { buildFcpxml } from '../../roughcut/lib/fcpxml.mjs'
 import { validateFcpxml } from '../../roughcut/lib/fcpxml-validate.mjs'
 import { timelineStarts } from '../../roughcut/lib/timeline.mjs'
-import { matchSpans, retimePlan, voicePieces, voiceSpans } from '../lib/retime.mjs'
+import { loadTiming, matchSpans, retimePlan, voicePieces, voiceSpans } from '../lib/retime.mjs'
+import { writeSource } from '../lib/source.mjs'
+import { voicePlan } from '../../roughcut/lib/voice-mix.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const cli = join(here, '..', 'audio.mjs')
@@ -119,6 +121,8 @@ test('yt audio retime writes a proposal and changes cut.json only with --write',
   const text = `${JSON.stringify(CUT, null, 2)}\n`
   writeFileSync(join(root, 'cut.json'), text)
   writeFileSync(join(dir, 'take1.words.json'), JSON.stringify(WORDS))
+  writeFileSync(join(dir, 'take1.wav'), 'take one')
+  writeSource(join(dir, 'take1.words.json'), join(dir, 'take1.wav'))
   const run = (...a) => spawnSync(process.execPath, [cli, 'retime', ...a], { cwd: root, encoding: 'utf8', env: { ...process.env, YT_PROJECT: '' } })
   const r = run(join(dir, 'take1.words.json'))
   assert.equal(r.status, 0, r.stderr)
@@ -198,10 +202,88 @@ test('yt cut timeline puts the voice on its own track when voice.file is set and
   assert.equal(r.status, 1)
   assert.match(r.stderr, /yt audio retime/)
   writeFileSync(join(dir, 'w.json'), JSON.stringify(WORDS))
+  writeSource(join(dir, 'w.json'), voice)
   assert.equal(run('audio', 'retime', join(dir, 'w.json'), '--write').status, 0)
   r = run('cut', 'timeline', '--gaps')
   assert.equal(r.status, 0, r.stdout + r.stderr)
   assert.match(r.stdout, /voice: .*take1\.clean\.loud-[0-9a-f]{8}\.wav \(3 lines, its own audio track\)/)
   const xml = readFileSync(join(out, 'cut.fcpxml'), 'utf8')
   assert.equal((xml.match(/name="Voice beat \d"/g) || []).length, 3)
+  // a piece pushed past the end of the timeline is named, not dropped without a word
+  const late = JSON.parse(readFileSync(join(root, 'cut.json'), 'utf8'))
+  late.beats[3].voiceAt = 10
+  writeFileSync(join(root, 'cut.json'), JSON.stringify(late))
+  r = run('cut', 'timeline', '--gaps')
+  assert.match(r.stdout, /problem: voice beat 4 "Pause" starts at .*, after the timeline ends at .*; it is not on the timeline/)
+})
+
+test('a voice piece that starts after the timeline ends is a problem, not a silent drop', () => {
+  const plan = retimePlan(clone(CUT), voiceSpans(WORDS, PARAS, CUT.beats), CFG)
+  plan.cut.beats[3].voiceAt = 10
+  const cut = readCut(plan.cut)
+  const pieces = voicePieces(plan.cut, cut, voiceSpans(WORDS, PARAS, CUT.beats), CFG)
+  const probe = { width: 1920, height: 1080, fps: 30, durationSec: 60, audioChannels: 2, audioRate: 48000 }
+  const { xml, problems } = buildFcpxml(cut, { A: probe }, null, null, { file: '/m/voice.wav', sec: 10, channels: 1, rate: 48000, pieces })
+  assert.equal((xml.match(/name="Voice beat \d"/g) || []).length, 2)
+  assert.equal(problems.length, 1)
+  assert.match(problems[0], /^voice beat 4 "Pause" starts at \d+:\d+\.\d, after the timeline ends at \d+:\d+\.\d; it is not on the timeline/)
+})
+
+// Two takes in a video folder, the words of take 2 timed by yt audio retime.
+function twoTakes() {
+  const dir = mkdtempSync(join(tmpdir(), 'yt-retake-'))
+  const root = join(dir, 'video')
+  mkdirSync(root)
+  const take = (n, text) => { const f = join(dir, `take${n}.wav`); writeFileSync(f, text); return f }
+  const take1 = take(1, 'the first take')
+  const take2 = take(2, 'the second take, longer')
+  const words = join(dir, 'take2.words.json')
+  writeFileSync(words, JSON.stringify(WORDS))
+  writeSource(words, take2)
+  writeFileSync(join(root, 'cut.json'), JSON.stringify(CUT))
+  const video = (voice) => writeFileSync(join(root, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'p1' }, paths: { output: join(dir, 'out') }, voice: { file: voice } }))
+  video(take2)
+  const run = (...a) => spawnSync(process.execPath, [cli, ...a], { cwd: root, encoding: 'utf8', env: { ...process.env, YT_PROJECT: '' } })
+  const r = run('retime', words, '--write')
+  assert.equal(r.status, 0, r.stderr)
+  const config = () => loadConfig(root).config
+  const raw = () => JSON.parse(readFileSync(join(root, 'cut.json'), 'utf8'))
+  return { dir, root, take1, take2, words, video, run, config, raw }
+}
+
+test('retime records the words file hash and the recording it timed', () => {
+  const t = twoTakes()
+  const saved = JSON.parse(readFileSync(join(t.dir, 'out', 'audio', 'retime.json'), 'utf8'))
+  assert.match(saved.wordsHash, /^[0-9a-f]{64}$/)
+  assert.equal(saved.recording.path, t.take2)
+  assert.match(saved.recording.sha256, /^[0-9a-f]{64}$/)
+  assert.ok(loadTiming(t.config(), { voiceFile: t.take2 }))
+})
+
+test('voice.file pointing at take 1 with the spans of take 2 is refused', () => {
+  const t = twoTakes()
+  t.video(t.take1)
+  assert.throws(() => loadTiming(t.config(), { voiceFile: t.take1 }), /the voice changed since retime: run yt audio retime again/)
+  assert.throws(() => voicePlan({ root: t.root, config: t.config(), raw: t.raw() }, readCut(t.raw())), /the voice changed since retime: run yt audio retime again/)
+  const c = t.run('captions')
+  assert.equal(c.status, 1)
+  assert.match(c.stderr, /the voice changed since retime: run yt audio retime again/)
+})
+
+test('words transcribed again without a retime are refused', () => {
+  const t = twoTakes()
+  writeFileSync(t.words, JSON.stringify(WORDS.map((w) => ({ ...w, start: w.start + 0.5, end: w.end + 0.5 }))))
+  assert.throws(() => loadTiming(t.config(), { voiceFile: t.take2 }), /the voice changed since retime: run yt audio retime again/)
+  const c = t.run('captions')
+  assert.equal(c.status, 1)
+  assert.match(c.stderr, /the voice changed since retime: run yt audio retime again/)
+})
+
+test('retime refuses a words file with no note of its recording', () => {
+  const t = twoTakes()
+  const bare = join(t.dir, 'bare.words.json')
+  writeFileSync(bare, JSON.stringify(WORDS))
+  const r = t.run('retime', bare)
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /run yt audio transcribe/)
 })
