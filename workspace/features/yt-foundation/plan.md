@@ -454,22 +454,25 @@ Phase 2 Review Focus (each has a test in the owning task):
   }
   ```
   The signal values are the story evidence's own mapping (result, how-it-works with a designed visual: all three; mystery and twist: two to three; humor and personality: talk and attention; warning: clicks only measured). Nothing here names a topic.
-- Produces, `schema/hook-candidates.schema.json`: `{ candidates: [ { id: string, family: one of the five, sentence, facts: [{ text, ref }] (min 1), titles: [string] (2 to 3), first20: string } | { id, family, skipped: string } ] }`. A `ref` is `evidence:<ref>` (a pitch evidence ref), `o:<videoId>` (an outlier row), `planned:<what will be filmed>` (allowed before recording only), or `moment:<id>`.
+- Produces, `schema/hook-candidates.schema.json`: `{ candidates: [ { id: string, family: one of the five, sentence, facts: [{ text, ref }] (min 1), titles: [string] (2 to 3), first20: string } | { id, family, skipped: string } ] }`. A `ref` is `evidence:<ref>` (a pitch evidence `ref` as stored: a bare video id, `q:<search>`, `c:<comment id>` or `hn:<id>`), `o:<videoId>` (a row of `hook/outliers/outliers.json`, or a `ref` in the pitch's `packaging.outliers`, which holds evidence objects `{ kind: 'video', ref: <bare video id>, ... }`, or the `ref` of a pitch evidence item of kind `video`), `planned:<what will be filmed>` (allowed before recording only), or `moment:<id>`.
 - Produces, `tools/hook/lib/score.mjs`:
   - `isMethodQuestion(sentence: string, patterns: string[]) -> boolean`
-  - `isAiHeadline(sentence: string, pattern: string) -> boolean`
-  - `signalsWon(signals) -> number` (counts `"yes"`)
-  - `verdictFor(won: number) -> 'lead' | 'maybe' | 'title only'` (3, 2, 1 or fewer)
+  - `isAiHeadline(sentence: string, pattern: string) -> boolean` (compiles with the `i` flag in code; JSON patterns cannot carry flags, and `methodPatterns` get `i` too)
+  - `verdictFor(signals) -> 'lead' | 'maybe' | 'title only' | 'unproven'` (looks at which signals are `yes`: all three is `lead`; clicks alone is `title only`; none is `unproven`; any other mix, attention alone included, is `maybe`)
+  - `dropVerdict(v) -> verdict` (one level down: lead, maybe, title only, unproven)
   - `localAngleStats(outliers: Row[], tags: {id, family}[]) -> { [family]: { n, median } }` (median of `score` over tagged rows found in `outliers`)
+  - `pitchRefs(pitch) -> { evidenceRefs: Set<string>, outlierIds: Set<string> }` (parses the pitch's `evidence` and `packaging` JSON strings; `packaging.outliers` items may be objects with `ref` or, in old rows, bare strings)
   - `factProblems(candidate, { evidenceRefs: Set<string>, outlierIds: Set<string>, momentIds: Set<string> | null, mode: 'score' | 'check' }) -> string[]` (each problem names the fact text and the ref)
-  - `scoreCandidates(doc, { table, outliers, tags, evidenceRefs }) -> { rows, problems }`. Rows rank by `verdict` (lead, maybe, title only), then by `lift`. A method question gets `role: 'context'`, `verdict: 'context'` and sorts last. An AI-as-headline opener gets the `aiHeadline` lift in place of its family's and a note. `problems` lists unknown refs, families with neither a candidate nor `skipped`, banned-word and em-dash hits in sentences and titles (through `text-rules.mjs`).
+  - `scoreCandidates(doc, { table, outliers, tags, pitch }) -> { rows, problems }`. Rows rank by `verdict` (lead, maybe, title only), then by `lift`. A method question gets `role: 'context'`, `verdict: 'context'` and sorts last. An AI-as-headline opener drops one verdict level, shows the `aiHeadline` lift beside its family's, and gets a note. The order comes from the family table, so it is the same family order on every run: it orders the list, it does not judge the sentences. `problems` lists unknown refs, families with neither a candidate nor `skipped`, banned-word and em-dash hits in sentences and titles (through `text-rules.mjs`).
 
 - [ ] **Step 1: Write `score.test.mjs`.** Tests with these assertions:
   - `a method question is context, not a stake`: `isMethodQuestion('So how do you build a timer from one page?', defaults.hook.methodPatterns)` is true; `isMethodQuestion('Why did the timer ring twice?', …)` is false; a scored doc with that method sentence has the row `verdict === 'context'` and it is last.
-  - `AI as the opener takes the AI headline lift`: `'AI agents built a timer in an hour'` row has `lift === 0.56` and a note matching `/AI as the headline/`.
-  - `three signals lead, two maybe, clicks only is a title`: `verdictFor(3) === 'lead'`, `verdictFor(2) === 'maybe'`, `verdictFor(1) === 'title only'`; with defaults, result-show and how-to are `lead`, warning is `title only`.
+  - `AI as the opener drops a verdict level`: a result-show candidate `'AI agents built a timer in an hour'` has `verdict === 'maybe'`, shows `aiLift === 0.56`, a note matching `/AI as the headline/`, and ranks below a plain result-show candidate; `'ai agents built…'` (lower case) is caught too.
+  - `the verdict reads which signals won`: all three `yes` is `lead`; `{clicks:'yes', talk:'weak', attention:'unmeasured'}` is `title only`; `{clicks:'weak', talk:'unmeasured', attention:'yes'}` is `maybe`; none `yes` is `unproven`; with defaults, result-show and how-to are `lead`, warning is `title only`, mystery and personal-stake are `maybe`.
+  - `method questions match in any case`: `'HOW DO YOU build a timer?'` is a method question.
   - `rows rank by verdict, then lift`: result-show (lead, 2.0) before how-to (lead, 1.54) before mystery (maybe, 2.86).
   - `unknown refs are problems that name the fact and the ref`: a fact `{text:'x', ref:'o:nope'}` gives a problem matching `/o:nope/` and `/x/`.
+  - `refs use the scout's real shapes`: with a pitch whose `evidence` is `[{kind:'video',ref:'ntO2eQ2iu6o'},{kind:'search',ref:'q:ai agent cli'},{kind:'request',ref:'c:UgxAbC'}]` and `packaging` `{outliers:[{kind:'video',ref:'SVn2z-IzFNY'}]}`, the refs `evidence:ntO2eQ2iu6o`, `evidence:q:ai agent cli`, `evidence:c:UgxAbC`, `o:SVn2z-IzFNY` and `o:ntO2eQ2iu6o` all pass with no outliers file; `o:SVn2z-IzFNX` fails; a bare-string `packaging.outliers` entry also counts.
   - `planned refs pass in score mode and fail in check mode`.
   - `a family with no candidate and no skipped reason is a problem`; a `skipped` one is not.
   - `local angle stats use only tagged rows that exist`: tags for 3 rows, one id unknown; `n === 2` and `median` is theirs.
@@ -489,7 +492,7 @@ Phase 2 Review Focus (each has a test in the owning task):
 
 **Interfaces:**
 - Consumes: Task 12's `scoreCandidates`, `factProblems`; `findPitch` (pitch evidence refs from the pitch's `evidence` JSON, each `ref`); `loadConfig`, `resolveProjectRoot`; `validate('hook-candidates', doc)`.
-- Produces: `yt hook score` in a video folder reads `hook/candidates.json`, `hook/outliers/outliers.json` (optional), `hook/outlier-tags.json` (optional), and the pitch. Writes `hook/candidates.md` (ranked rows: id, family, verdict, lift and n, signals, local stats for the family if tagged, sentence, titles, first20, facts with refs; header says the table is provisional and its source) and `hook/bakeoff-brief.md` (the round is about the hook sentence only; lists every non-skipped candidate with its facts; asks judges to score the stranger test, the three signals and honesty; says a method question is context). Exit 0, or 1 with every problem printed, writing nothing.
+- Produces: `yt hook score` in a video folder reads `hook/candidates.json`, `hook/outliers/outliers.json` (optional), `hook/outlier-tags.json` (optional), and the pitch. Writes `hook/candidates.md` (ranked rows: id, family, verdict, lift and n, signals, local stats for the family if tagged, sentence, titles, first20, facts with refs; header says the table is provisional, gives its source, and says the table only orders the list while the bakeoff judges the sentences) and `hook/bakeoff-brief.md` (the round is about the hook sentence only; lists every non-skipped candidate with its facts; asks judges to score the stranger test, the three signals and honesty; says a method question is context). Exit 0, or 1 with every problem printed, writing nothing.
 - Produces: `yt hook pick <id> --words "<owner's words>"` writes `hook/pick.json` `{ id, family, sentence, words, at }` and prints `undo: yt hook pick --clear`. `--clear` removes it. Unknown id: exit 1. Missing `--words`: exit 2 (the owner's words are always recorded).
 - Produces: `report.mjs` exports `renderCandidates(rows, meta) -> string` and `renderBrief(rows, meta) -> string`, both pure.
 
@@ -545,7 +548,7 @@ The skill, in order. Score mode (no `moments/moments.json`, or the owner says "b
 4. Write `hook/candidates.json`: one candidate per family, or `skipped` with the reason. Each fact is true and has a ref. The sentence names a question about the result, a person or a mystery, in words a stranger gets. A method question may be written, and is scored as context.
 5. Run `yt hook score`. Fix every problem it prints by changing the candidates, never by inventing a ref.
 6. Run the bakeoff skill on `hook/bakeoff-brief.md` as its own round. Save its report to `hook/bakeoff.md`.
-7. Show the owner the top pick with its one reason, the runner-up, and the table caveat (provisional). Wait. Record the owner's choice with `yt hook pick <id> --words "<their words>"`.
+7. The bakeoff picks on the sentences; the table only ordered them. Show the owner the bakeoff's top pick with its one reason, the runner-up, and the table caveat (provisional). Wait. Record the owner's choice with `yt hook pick <id> --words "<their words>"`.
 
 Check mode (`moments/moments.json` exists): re-point each fact of the kept candidates at the moment that shows it, only where a moment really shows it; run `yt hook check`; tell the owner plainly if the pick was dropped and why, and offer the best kept candidate.
 
