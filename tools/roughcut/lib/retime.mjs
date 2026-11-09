@@ -12,14 +12,14 @@ function run(bin, args) {
   return r.stdout
 }
 
-/** atempo filters for any speed (one atempo takes 0.5 to 2). */
+/** ffmpeg atempo takes 0.5..2 per filter; chain them for other speeds. */
 export function atempo(speed) {
   const parts = []
   let s = speed
-  while (s > 2) { parts.push(2); s /= 2 }
-  while (s < 0.5) { parts.push(0.5); s /= 0.5 }
-  parts.push(s)
-  return parts.map(p => `atempo=${p}`).join(',')
+  while (s < 0.5) { parts.push('atempo=0.5'); s /= 0.5 }
+  while (s > 2) { parts.push('atempo=2'); s /= 2 }
+  parts.push(`atempo=${s.toFixed(4)}`)
+  return parts.join(',')
 }
 
 export function speedFile(dir, beat) {

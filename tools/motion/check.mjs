@@ -27,7 +27,7 @@ export function shownTexts(props) {
     if (typeof v === 'string') {
       if (SHOWN.has(key) && v.trim() && !v.startsWith('file:') && !v.startsWith('frame:')) found.push(v)
     } else if (Array.isArray(v)) v.forEach(x => walk(x, key))
-    else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) if (k !== 'theme' && k !== 'video') walk(x, k)
+    else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) if (k !== 'theme' && k !== 'format') walk(x, k)
   }
   walk(props, '')
   return [...new Set(found)]

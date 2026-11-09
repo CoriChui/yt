@@ -22,7 +22,12 @@
     },
     "connectives": ["because", "but", "so", "then", "which"]
   },
-  "privacy": { "ocrLanguages": ["ja-JP"], "leakWordsFile": null },
+  "privacy": {
+    "ocrLanguages": ["ja-JP"],
+    "leakWordsFile": null,
+    "blurWords": ["Opus 5.5", "Sonnet 5.5", "Haiku 4.5", "Fable 5.5"],
+    "patterns": ["Desktop/web"]
+  },
   "verify": { "searchSec": 20, "stepSec": 1, "sweepStepSec": 1, "jobs": 4 },
   "honesty": { "laterWords": ["later", "re-ran", "re-run", "demo"] },
   "picture": { "ignoreWords": ["I", "OK"] },

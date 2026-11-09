@@ -19,7 +19,7 @@ test('Root registers exactly the kept scenes, each sized from its props', () => 
   const ids = [...root.matchAll(/\['(\w+)', \w+,/g)].map(m => m[1])
   assert.deepEqual(ids.sort(), ['Card', 'Focus'])
   assert.match(root, /calculateMetadata/)
-  assert.match(root, /props\.video/)
+  assert.match(root, /props\.format/)
 })
 
 test('no scene imports anything outside tools/motion', () => {
@@ -45,12 +45,13 @@ test('scenes take their colours and fonts from the theme prop', () => {
 const list = { defaults: { Card: { step: 0.6 } }, shots: [{ name: 'title', composition: 'Card', beat: 3, props: { lines: [{ text: 'One page, one timer' }] } }] }
 const cut = { fps: 30, width: 1920, height: 1080, beats: [{ label: 'Hook', placeholder: 3 }, { label: 'Clip', src: 'A', in: 0, dur: 4 }, { label: 'Title card', src: 'C', in: 0, dur: 3, speed: 1.5 }] }
 
-test('shot props get the defaults, the theme from config and the video size from the cut list', () => {
+test('shot props get the defaults, the theme from config and the frame from the cut list, without touching a scene\'s own video prop', () => {
   const p = shotProps(list, list.shots[0], { config, cut })
   assert.equal(p.step, 0.6)
-  assert.deepEqual(p.video, { width: 1920, height: 1080, fps: 30 })
+  assert.deepEqual(p.format, { width: 1920, height: 1080, fps: 30 })
+  assert.equal(shotProps(list, { ...list.shots[0], composition: 'Focus', props: { video: 'file:/m/clip.mp4' } }, { config, cut }).video, 'file:/m/clip.mp4')
   assert.deepEqual(p.theme, config.look.motion)
-  assert.equal(shotProps(list, list.shots[0], { config, cut: null }).video.fps, config.timeline.fps)
+  assert.equal(shotProps(list, list.shots[0], { config, cut: null }).format.fps, config.timeline.fps)
 })
 
 test('a shot takes its length from props.seconds, or its beat by number or label', () => {

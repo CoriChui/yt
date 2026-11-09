@@ -28,5 +28,5 @@ export const useTheme = (theme?: Partial<Theme>): Theme => ({
 /** Timing defaults, in seconds (callouts 0.2-0.4, reveals 0.5-1.5 per step, ease-out). */
 export const TIMING = { callout: 0.3, step: 0.8, stagger: 0.08 };
 
-/** The frame a scene is rendered at; the renderer passes the cut list's (or config's) frame. */
-export type Video = { width: number; height: number; fps: number };
+/** The frame a scene is rendered at (the format prop); the renderer passes the cut list's (or config's). */
+export type Format = { width: number; height: number; fps: number };

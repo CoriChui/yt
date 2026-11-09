@@ -6,7 +6,7 @@
 //     "shots": [ { "name": "title", "composition": "Card", "beat": 3, "props": { ... } } ] }
 // out defaults to <video output>/motion. A shot's length is props.seconds, or the length of the cut-list
 // beat it names (a 1-based number, or the start of a label), so the render always fits the edit.
-// Every shot also gets the look from config (theme) and the cut list's frame (video).
+// Every shot also gets the look from config (theme) and the cut list's frame (format).
 // --still writes one PNG per shot (its last frame) instead of a video, for a quick look.
 // Media in props: "file:~/path.png" is linked (or copied) into public/_assets and replaced by its public
 // name; "dir:~/frames" links a whole folder; "frame:~/video.mp4@12.5" is a still taken from a video.
@@ -103,7 +103,8 @@ function makeMedia(rel) {
 /** Loads a motion list with its video's config and cut list. */
 export function openList(listFile) {
   const list = JSON.parse(fs.readFileSync(listFile, 'utf8'))
-  const root = findProjectRoot(path.dirname(listFile))
+  // a list written outside the video folder (focus shots) names its video
+  const root = list.video ?? findProjectRoot(path.dirname(listFile))
   const { config } = loadConfig(root)
   const rel = p => path.resolve(path.dirname(listFile), expandHome(p))
   const out = list.out ? rel(list.out) : path.join(config.paths.output, 'motion')
@@ -148,7 +149,7 @@ export async function main(args) {
   for (const shot of list.shots) {
     if (only && !only.includes(shot.name)) continue
     const p = prepare(shot, profile)
-    const fps = p.props.video.fps
+    const fps = p.props.format.fps
     const last = Math.round(p.props.seconds * fps) - 1
     const jobs = still
       ? (atSecs ?? [null]).map(sec => ({ file: profileFile(path.join(out, sec === null ? `${shot.name}.png` : `${shot.name}@${sec}.png`), profile), frame: sec === null ? last : Math.min(last, Math.round(sec * fps)) }))

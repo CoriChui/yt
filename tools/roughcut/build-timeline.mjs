@@ -65,7 +65,7 @@ const stampOf = d => {
   return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}`
 }
 
-export function runTimeline({ root, config, file, raw }, { gaps = false, noCaptions = false, media: extraMedia = null, now = new Date() } = {}) {
+export function runTimeline({ root, config, file, raw }, { gaps = false, noCaptions = false, focus = null, now = new Date() } = {}) {
   const out = config.paths.output
   const outFile = path.join(out, path.basename(file).replace(/\.json$/i, '') + '.fcpxml')
   let cut = readCut(raw, { config })
@@ -78,11 +78,17 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
   if (missing.length) throw new Error(`can't read the media:\n  ${missing.join('\n  ')}`)
   const over = overruns(cut, probes)
   if (over.length) throw new Error(`clips past the end of their file:\n  ${over.join('\n  ')}`)
-  // a beat that changes speed and has no rendered focus move: a retimed clip of its own
-  const media = { ...cut.media, ...(extraMedia ?? {}) }
+  // a beat with a focus render (focus: { 'focus-<i>': file }) plays the render, already cut and retimed;
+  // a beat that changes speed without one becomes a retimed clip of its own
+  const media = { ...cut.media, ...(focus ?? {}) }
   let sped = 0
+  let focused = 0
   const beats = cut.beats.map((b, i) => {
-    if (b.kind !== 'clip' || (b.speed ?? 1) === 1 || b.src.startsWith('focus-')) return b
+    if (focus?.[`focus-${i}`]) {
+      focused++
+      return { ...b, src: `focus-${i}`, inSec: 0, durSec: b.durSec / (b.speed ?? 1), speed: 1 }
+    }
+    if (b.kind !== 'clip' || (b.speed ?? 1) === 1) return b
     media[`speed-${i}`] = renderSpeed(b, cut.media[b.src], path.join(out, 'retimed'))
     sped++
     return { ...b, src: `speed-${i}`, inSec: 0, durSec: b.durSec / b.speed, speed: 1 }
@@ -138,7 +144,7 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
 
   const holes = cut.beats.filter(b => b.placeholder || b.kind === 'placeholder').length
   console.log(`yt cut timeline: ${outFile}`)
-  console.log(`  timeline "${timelineName}", ${fmtTimeline(totalSec)} long: ${cut.beats.length - holes} clips, ${holes} placeholders${gaps ? ' (gaps)' : ` (slates, ${made} new)`}, ${sped} retimed`)
+  console.log(`  timeline "${timelineName}", ${fmtTimeline(totalSec)} long: ${cut.beats.length - holes} clips, ${holes} placeholders${gaps ? ' (gaps)' : ` (slates, ${made} new)`}, ${sped} retimed${focus ? `, ${focused} with focus renders` : ''}`)
   if (bed) console.log(`  music bed: ${bed.file} (${bed.placed.length} cues, its own audio track)`)
   if (captions) console.log(`  captions: ${captions.file}${captions.fresh ? ' (new)' : ''} on track V2`)
   console.log(`  Resolve: Workspace > Scripts > ${config.resolve.scriptName} imports it into the project "${config.resolve.project ?? config.slug}"`)

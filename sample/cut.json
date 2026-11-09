@@ -14,8 +14,42 @@
   },
   "music": [],
   "beats": [
-    { "scene": "S01", "label": "Hook", "placeholder": 3, "note": "the timer ringing, full screen" },
-    { "scene": "S02", "label": "The timer counts down", "src": "A", "in": 1, "dur": 4, "verify": ["TIMER"], "voice": "It counts down from 10.", "evidence": "footage", "shows": "artifact", "built": true, "goal": true, "peak": "reveal" },
-    { "scene": "S03", "label": "Title card", "src": "C", "in": 0, "dur": 3, "type": "graphic", "evidence": "render", "shows": "card" }
+    {
+      "scene": "S01",
+      "label": "Hook",
+      "placeholder": 3,
+      "note": "the timer ringing, full screen"
+    },
+    {
+      "scene": "S02",
+      "label": "The timer counts down",
+      "src": "A",
+      "in": 1,
+      "dur": 4,
+      "verify": [
+        "TIMER"
+      ],
+      "voice": "It counts down from 10.",
+      "evidence": "footage",
+      "shows": "artifact",
+      "built": true,
+      "goal": true,
+      "peak": "reveal",
+      "fx": {
+        "zoom": true,
+        "isolate": "match",
+        "target": "TIMER"
+      }
+    },
+    {
+      "scene": "S03",
+      "label": "Title card",
+      "src": "C",
+      "in": 0,
+      "dur": 3,
+      "type": "graphic",
+      "evidence": "render",
+      "shows": "card"
+    }
   ]
 }

@@ -4,7 +4,9 @@
 // yt cut coverage [cut.json]       every decision in scratchpad.md maps to a beat or an explicit cut
 // yt cut honesty [cut.json]        every beat says what it shows; spoken numbers and names are on screen
 // yt cut verify [cut.json] [--only 2,5] [--write] [--sweep]   text on screen, OCR for voiced clips, safe ranges
-// yt cut timeline [cut.json] [--gaps] [--no-captions]          the FCPXML for Resolve and the import hand-off
+// yt cut focus [cut.json] [--only 8,14] [--plan] [--still] [--final]   push-in and spotlight renders for fx beats
+// yt cut timeline [cut.json] [--gaps] [--no-captions] [--focus] the FCPXML for Resolve and the import hand-off
+// yt cut preview [cut.json] [-o out.mp4] [--focus] [--height 1080]     one watchable file of the whole cut
 // yt cut install-resolve                                       installs the Resolve menu script
 // The cut list defaults to cut.json in the video folder. yt build runs these in order.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -21,9 +23,12 @@ import { timelineStarts } from './lib/timeline.mjs'
 import { unsafeOverlaps } from './lib/safe-ranges.mjs'
 import { runVerify, verifyDir } from './verify.mjs'
 import { runTimeline } from './build-timeline.mjs'
+import { focus, focusDir, pickFocus } from './focus.mjs'
+import { preview } from './preview.mjs'
+import { fmtTimeline } from './lib/timeline.mjs'
 import { luaString, resolveScriptDirs } from './lib/resolve.mjs'
 
-const USAGE = 'usage: yt cut lint|story|coverage|honesty|verify|timeline [cut.json] [options] | yt cut install-resolve'
+const USAGE = 'usage: yt cut lint|story|coverage|honesty|verify|focus|timeline|preview [cut.json] [options] | yt cut install-resolve'
 
 function fail(msg, code = 1) {
   console.error(`yt cut: ${msg}`)
@@ -36,7 +41,7 @@ function context(args) {
   if (!root) fail(`run yt cut in a video folder (no video.json in ${process.cwd()} or above)`)
   const { config, errors } = loadConfig(root)
   for (const e of errors) console.error(`yt cut: config problem, defaults used: ${e}`)
-  const file = resolve(args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--only') ?? resolve(root, 'cut.json'))
+  const file = resolve(args.find((a, i) => !a.startsWith('-') && !['--only', '-o', '--height'].includes(args[i - 1])) ?? resolve(root, 'cut.json'))
   let raw
   try {
     raw = JSON.parse(readFileSync(file, 'utf8'))
@@ -120,10 +125,51 @@ async function runVerifyCmd(args) {
   if (!ok) process.exit(1)
 }
 
+// The focus renders the timeline uses with --focus: beat index -> media key and file.
+function focusMedia(ctx) {
+  const cut = readCut(ctx.raw, { config: ctx.config })
+  const media = {}
+  const stale = []
+  cut.beats.forEach((b, i) => {
+    if (b.kind !== 'clip' || !b.fx) return
+    const pick = pickFocus(focusDir(ctx.config), b)
+    if (!pick) return
+    if (pick.stale) stale.push(i + 1)
+    media[`focus-${i}`] = pick.file
+  })
+  if (stale.length) console.log(`  ${stale.length} focus render(s) are not current (beats ${stale.join(', ')}): run yt cut focus to refresh them`)
+  return media
+}
+
+async function runFocusCmd(args) {
+  const ctx = context(args)
+  const oi = args.indexOf('--only')
+  const only = oi >= 0 ? String(args[oi + 1] ?? '').split(',').map(Number).filter(Boolean) : null
+  try {
+    await focus(ctx, { only, plan: args.includes('--plan'), still: args.includes('--still'), final: args.includes('--final') })
+  } catch (e) {
+    fail(e.message)
+  }
+}
+
+function runPreviewCmd(args) {
+  const ctx = context(args)
+  const oi = args.indexOf('-o')
+  const hi = args.indexOf('--height')
+  const useFocus = args.includes('--focus')
+  try {
+    const r = preview(ctx, { out: oi >= 0 ? args[oi + 1] : join(ctx.config.paths.output, 'preview', `${ctx.file.replace(/^.*\//, '').replace(/\.json$/i, '')}${useFocus ? '-focus' : ''}.mp4`), useFocus, height: hi >= 0 ? Number(args[hi + 1]) : 1080 })
+    console.log(`yt cut preview: ${r.dest}`)
+    console.log(`  ${fmtTimeline(r.seconds)} long, ${r.beats} beats${r.music ? `, ${r.music} music cues` : ''}`)
+  } catch (e) {
+    fail(e.message)
+  }
+}
+
 function runTimelineCmd(args) {
   const ctx = context(args)
   try {
-    runTimeline(ctx, { gaps: args.includes('--gaps'), noCaptions: args.includes('--no-captions') })
+    runTimeline(ctx, { gaps: args.includes('--gaps'), noCaptions: args.includes('--no-captions'), focus: args.includes('--focus') ? focusMedia(ctx) : null })
   } catch (e) {
     fail(e.message)
   }
@@ -162,5 +208,7 @@ else if (sub === 'coverage') runCoverage(rest)
 else if (sub === 'honesty') runHonesty(rest)
 else if (sub === 'verify') await runVerifyCmd(rest)
 else if (sub === 'timeline') runTimelineCmd(rest)
+else if (sub === 'focus') await runFocusCmd(rest)
+else if (sub === 'preview') runPreviewCmd(rest)
 else if (sub === 'install-resolve') installResolve()
 else fail(USAGE, 2)

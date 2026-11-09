@@ -1,6 +1,6 @@
 // What one shot of the motion list gives its scene, before media are resolved: the composition's
 // defaults, the shot's own props, the look from config (theme) and the frame from the cut list
-// (video), so every scene matches the timeline it goes into.
+// (format), so every scene matches the timeline it goes into.
 
 /** props.seconds, else the length of the cut-list beat the shot names (1-based number or label start). */
 export function lengthOf(shot, props, cut) {
@@ -19,6 +19,6 @@ export function shotProps(list, shot, { config, cut }) {
     ...(list.defaults?.[comp] ?? {}),
     ...shot.props,
     theme: config.look.motion,
-    video: { width: cut?.width ?? t.width, height: cut?.height ?? t.height, fps: cut?.fps ?? t.fps },
+    format: { width: cut?.width ?? t.width, height: cut?.height ?? t.height, fps: cut?.fps ?? t.fps },
   }
 }
