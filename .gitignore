@@ -10,3 +10,4 @@ scout/.env
 scout/node_modules/
 tools/motion/node_modules/
 tools/motion/public/
+skills/remotion-*/

@@ -7,8 +7,10 @@ import { FOUNDATION_ROOT } from '../../core/lib/foundation.mjs'
 import { findBannedWord, findEmDashes } from '../../core/lib/text-rules.mjs'
 
 const skillsDir = join(FOUNDATION_ROOT, 'skills')
+// Upstream skills (the Remotion usage skills) are installed into skills/ but ignored by git: not ours to hold to these rules.
+const ignored = dir => { try { execFileSync('git', ['-C', FOUNDATION_ROOT, 'check-ignore', '-q', `skills/${dir}/`]); return true } catch { return false } }
 const skills = readdirSync(skillsDir, { withFileTypes: true })
-  .filter(d => d.isDirectory())
+  .filter(d => d.isDirectory() && !ignored(d.name))
   .map(d => ({ dir: d.name, text: readFileSync(join(skillsDir, d.name, 'SKILL.md'), 'utf8') }))
 
 function frontmatter(text) {
