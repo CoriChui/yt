@@ -7,6 +7,9 @@
 //                          capture rate in distinct pictures a second; exit 1 when choppy
 // yt rec preflight [--allow-floating <n>] [--ignore-floating <prefix>]
 //                          everything that must be true before an on-camera step; exit 1 on any FAIL
+// yt rec test <scene> [--seconds <n>]
+//                          the picture and sound test before a new kind of shot: records n seconds
+//                          (default 10), measures the file, keeps it, logs the result for rec start
 // yt rec watch             the watchdog (yt rec start runs it in the background)
 // How-to: docs/how-to/record-a-session.md.
 import { spawn } from 'node:child_process'
@@ -22,19 +25,27 @@ import { runPreflight } from './lib/preflight.mjs'
 import { makeProbe } from './lib/probe.mjs'
 import { preflightOptions } from './lib/session.mjs'
 import { appendLog, clearRecording, pidAlive, statePaths } from './lib/state.mjs'
+import { fileSettled, measureClip, runShotTest } from './lib/shot-test.mjs'
 import { checkCapture, createWatchdog, runWatch } from './lib/watchdog.mjs'
 import { classifyRate } from './lib/watch.mjs'
 
-const USAGE = 'usage: yt rec start [--force] | stop | status | check | preflight [--allow-floating <n>] [--ignore-floating <prefix>]'
+const USAGE = 'usage: yt rec start [--force] | stop | status | check | preflight [--allow-floating <n>] [--ignore-floating <prefix>] | test <scene> [--seconds <n>]'
 const [step, ...rest] = process.argv.slice(2)
-const STEPS = ['start', 'stop', 'status', 'check', 'preflight', 'watch']
+const STEPS = ['start', 'stop', 'status', 'check', 'preflight', 'test', 'watch']
 let floatOpts = {}
+let testArgs = null
 const usage = (msg = USAGE) => {
   console.error(msg)
   process.exit(2)
 }
 if (!STEPS.includes(step)) usage()
-if (step === 'preflight') {
+if (step === 'test') {
+  const [scene, ...more] = rest
+  if (!scene || scene.startsWith('--') || !(more.length === 0 || (more.length === 2 && more[0] === '--seconds'))) usage('usage: yt rec test <scene> [--seconds <n>]')
+  const seconds = more.length ? Number(more[1]) : null
+  if (more.length && !(Number.isInteger(seconds) && seconds >= 3 && seconds <= 120)) usage('yt rec test: --seconds takes a whole number from 3 to 120')
+  testArgs = { scene, seconds }
+} else if (step === 'preflight') {
   try { floatOpts = preflightOptions(rest) } catch (e) { usage(`yt rec preflight: ${e.message}`) }
 } else if (rest.some((a) => !(step === 'start' && a === '--force'))) usage()
 const fail = (msg) => {
@@ -139,6 +150,13 @@ async function preflight() {
   return { ok: failed.length === 0, lines }
 }
 
+async function shotTest() {
+  const shotCtx = { config, obs, state: paths.dir, sleep, now: () => new Date(), fileReady: (f) => fileSettled(f, sleep), measure: measureClip }
+  const r = await runShotTest(shotCtx, testArgs.scene, { seconds: testArgs.seconds ?? config.recording.test?.seconds ?? 10 })
+  log(`test: ${testArgs.scene} ${r.ok ? 'passed' : 'failed'}`)
+  return r
+}
+
 async function watch() {
   writeFileSync(paths.watchPid, String(process.pid))
   log('watch: started')
@@ -150,7 +168,7 @@ async function watch() {
 
 try {
   const run = { start, stop, status }[step]
-  const r = run ? await run(ctx, { force: rest.includes('--force') }) : await { check, preflight, watch }[step]()
+  const r = run ? await run(ctx, { force: rest.includes('--force') }) : await { check, preflight, test: shotTest, watch }[step]()
   for (const line of r.lines) console.log(line)
   process.exit(r.ok ? 0 : 1)
 } catch (e) {

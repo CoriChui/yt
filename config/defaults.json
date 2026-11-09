@@ -91,12 +91,13 @@
   "obs": { "url": "ws://localhost:4455", "timeoutMs": 5000, "keychain": { "service": "obs-websocket", "account": "yt" } },
   "recording": {
     "scenes": {
-      "Terminal": { "input": "Terminal window", "kind": "window", "window": "^\\[Ghostty\\] {session}\\b", "shot": "window", "audio": { "muted": ["Mic/Aux"], "live": [] }, "tracks": [1] }
+      "Terminal": { "input": "Terminal window", "kind": "window", "window": "^\\[Ghostty\\] {session}\\b", "shot": "window", "audio": { "muted": ["Mic/Aux"], "live": [] }, "tracks": [] }
     },
     "liveScene": "Terminal",
     "session": null,
     "panes": [{ "name": "agent", "cwd": ".", "agent": true }],
     "watch": { "intervalMs": 10000, "startGraceMs": 30000, "heavyEveryMs": 60000, "stallNeeded": 2, "speedMin": 0.95, "speedNeeded": 2, "lagFrames": 30, "rateEveryMs": 60000, "rateWindowMs": 3000, "rateMinObsPerSec": 5, "rateWindowMoving": 0.6, "rateNeeded": 2 },
+    "test": { "seconds": 10, "minDistinctPerSec": 5, "silentDb": -60 },
     "preflight": { "minFreeGb": 50, "speedMin": 0.95, "heavyCpu": 150, "heavyIgnore": ["OBS", "WindowServer", "kernel_task"] }
   },
   "doctor": { "binaries": ["ffmpeg", "ffprobe", "yt-dlp", "whisper-cli", "asciinema", "just", "sqlite3", "xmllint", "swiftc"] }

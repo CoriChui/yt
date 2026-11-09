@@ -44,3 +44,12 @@ test('yt rec check with OBS out of reach says why and exits 1', () => {
   assert.equal(r.status, 1)
   assert.match(r.stderr, /^yt rec check: (OBS is not running|OBS is running but its websocket server is off|can't reach OBS from here)/)
 })
+
+test('yt rec test needs a scene and a whole number of seconds', () => {
+  const none = run(video(), 'test')
+  assert.equal(none.status, 2)
+  assert.match(none.stderr, /usage: yt rec test <scene> \[--seconds <n>\]/)
+  const bad = run(video(), 'test', 'Terminal', '--seconds', 'x')
+  assert.equal(bad.status, 2)
+  assert.match(bad.stderr, /--seconds takes a whole number from 3 to 120/)
+})
