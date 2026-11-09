@@ -1117,10 +1117,133 @@ Phase 6 Review Focus (each has a test in the owning task):
 - [ ] Commit `Add the paper-edit skill and the storyboard how-to`.
 - [ ] Phase review: one fresh reviewer on the Phase 6 range with this section's Review Focus; Critical and Important fixed in one pass with a failing test first; minors to the ledger.
 
-## Phase 7 (outline; gets task-level detail here before it starts)
+## Phase 7: Audio, packaging, measure
 
-### Phase 7: Audio, packaging, measure
-- Port `audio` without chip (cleanup, loudness, transcribe, script-check) and add retime-to-voice and final captions. `/yt:voiceover`.
-- `/yt:packaging` and `yt packaging check` (disclosure placement, no model name, privacy words, title length, outward text rules, synthetic-content answer recorded).
-- `yt shipped`, `/yt:after-publish` with the Analytics API retention curve and the Reporting API for impressions and click rate, the retention-to-beat join, and threshold proposals. The reporting job is created before the first upload.
-- v1 acceptance: the sample project runs from pitch to a Resolve timeline with captions and a passing gate, with an approved storyboard.
+Goal: the owner records the voice once and the cut follows it: cleaned, at the loudness target, transcribed, checked against the script, each beat timed to where its line really is, and the final captions made from the real words. Packaging is drafted, then checked against the rules before the owner uploads. After the upload, the video is measured at 48 h and 7 d, dips and replays are mapped to beats by timeline time, and repeated findings become proposed threshold changes for the owner. v1 ends with the sample going from pitch to a Resolve timeline with real-voice captions and a passing gate, with a storyboard the owner approved.
+
+Sources: the inventory in the scratchpad report `phase7-inventory.md`; nes-rebuild `tools/audio/` (ported without the chiptune parts), its `voiceover` and `subs` scripts (described, not copied); the scout's YouTube code (`scout/src/yt/oauth.ts`, `analytics.ts`, `session/shipped.ts`); `handoff/knowledge/story.md` (titles, thumbnails, disclosure placement, dips and replay peaks) and `workflow.md` (stages 13 to 18).
+
+Rulings made before the phase starts (my calls; the owner can overturn any at plan review):
+- Numbers are read one way everywhere. The script check, the voice timing and the captions all use `spokenWords` from `story.mjs` (years read as people say them); the ported `align.mjs` stops having its own reading.
+- The voice recording lives in `<video>/voice/`, a raw folder (added to `paths.raw`: never deleted, locked once closed). Everything made from it goes to `<out>/audio/`.
+- Retiming never rewrites the cut list silently. `yt audio retime` writes a proposal (each beat's new `voiceAt` and, where the line runs over, its new length) and a report by timeline time. `--write` applies it to `cut.json`, which git keeps the history of. `voiceAt` joins the cut schema.
+- The voice goes onto the timeline as its own audio track, one piece per beat, cut from the recording at the beat's line. The artifact's sound stays under it, as AGENTS.md says.
+- Packaging answers live in `packaging/upload.json` in the video folder: the chosen title, the description file, the chapters, the pinned question, and the answer to the platform's synthetic or altered content question with the owner's reason. That answer was nowhere in episode 1; `yt packaging check` fails without it.
+- Measuring keeps its own history. The scout overwrites its tables on every run, so `yt measure` copies what it reads into `measure/<label>.json` in the video folder (tracked), dated. Findings across videos go to `<outputBase>/measure-notes.jsonl`; a finding seen in two videos becomes a proposal, never a config change: the owner approves each one. The scout learns to fetch one named video's retention (today it only fetches the newest 10).
+- The impressions report arrives about 2 days late, so a 48 h reading marks impressions and click rate as partial instead of reporting a low number.
+- Nothing here uploads, publishes or posts. The guard already denies upload commands.
+
+Phase 7 Review Focus (each has a test in the owning task):
+1. A script line with numerals, a year, a percent and a hyphenated word matches the same words spoken; a missing, extra or changed word is named with its time. Task 47.
+2. A beat whose spoken line is longer than the beat gets a longer proposed length; a line spoken across two beats is split at the script's paragraph; a beat with no voice keeps its length; nothing changes in `cut.json` without `--write`. Task 49.
+3. Final captions never cross a beat cut by more than the configured slack, never exceed 2 lines of 42 characters or 7 seconds, and sit at timeline times that match the voice track. Task 50.
+4. `yt packaging check` fails on: a model or vendor name in the title, description or thumbnail text; the disclosure missing from the description or not spoken before the close, or spoken as the last words; a privacy word; an em-dash or stock phrase; a title over the limit; chapters that break the platform's rules; no synthetic-content answer. Each failure names where. Task 51.
+5. A retention dip of more than 5 points is mapped to the beat at that timeline time; a reading taken at 48 h marks impressions as partial; two videos with the same kind of dip give one proposal, and nothing in config changes. Tasks 52, 53.
+
+### Task 47: `yt audio` (port without the chiptune parts)
+
+**Files:**
+- Create: `tools/audio/audio.mjs` (`cleanup`, `loudness`, `transcribe`, `script-check`), `tools/audio/lib/{whisper,align,loudness,captions}.mjs` (ports), tests copied (`whisper`, `align`, `loudness`, `captions`; the `chip` test stays behind) plus new
+- Modify: `config/defaults.json` (`audio: { model, language: "en", cleanup: [...], deess, targetLufs: -14, peakDbtp: -1, lra: 11, toleranceLu: 1, rate: 48000 }`; `paths.raw` gets `voice`), `schema/video.schema.json`, `tools/yt/lib/dispatch.mjs`, `tools/doctor/lib/checks.mjs` (the whisper model file exists)
+
+**Interfaces:**
+- `yt audio cleanup <in> [--deess]`, `yt audio loudness <file> [--fix]`, `yt audio transcribe <voice> [--glossary file]`, `yt audio script-check <words.json> [script.txt]` (the script defaults to the one Task 48 writes). Outputs in `<out>/audio/`. Never writes into `voice/`.
+- `align.mjs` reads numbers through `spokenWords` from `tools/roughcut/lib/story.mjs`.
+
+- [ ] Copy the libs and their tests; drop the chiptune imports and lines; run the copied tests. Expected: PASS after import edits.
+- [ ] New tests: a year in the script matches the year spoken; config values reach the ffmpeg and whisper arguments; an output path inside `voice/` is refused; the model path missing gives the doctor's fix line. Run. Expected: FAIL.
+- [ ] Implement. `npm test`. Expected: all pass.
+- [ ] Commit `Port the audio tool without the chiptune parts`.
+
+### Task 48: The voiceover script
+
+**Files:**
+- Create: `tools/audio/lib/script.mjs`, test
+- Modify: `tools/audio/audio.mjs` (`yt audio script [cut.json]`)
+
+**Interfaces:**
+- Writes `<video>/voiceover.txt` (one paragraph per beat with a voice line, the format `script-check` reads) and `<out>/audio/voiceover-cues.md` (per line: timeline time, beat, length, words, the words per minute the beat allows, and flags: silent beat, too fast over `audio.maxWpm` 180). Words are counted with `spokenWords`.
+
+- [ ] Tests: paragraph per voiced beat in timeline order; wpm from the beat's timeline length; a too-fast beat is flagged with its time. Run. Expected: FAIL.
+- [ ] Implement. `npm test`. Expected: all pass.
+- [ ] Commit `Write the voiceover script and its cue sheet from the cut list`.
+
+### Task 49: Retime the cut to the real voice
+
+**Files:**
+- Create: `tools/audio/lib/retime.mjs` (`voiceSpans(words, scriptParagraphs, beats) -> [{ beat, from, to }]`, `retimePlan(cut, spans, cfg)`), test
+- Modify: `tools/audio/audio.mjs` (`yt audio retime <words.json> [--write]`), `schema/cut.schema.json` (`voiceAt`), `config/defaults.json` (`audio.lead: 0.25`, `audio.tail: 0.3`), `tools/roughcut/build-timeline.mjs` and `lib/fcpxml.mjs` (the voice track), `config` (`voice.file` per video)
+
+**Interfaces:**
+- `voiceSpans` aligns the transcript to the script's paragraphs with the LCS from `align.mjs`, so each voiced beat gets the time span of its own words in the recording.
+- `retimePlan` proposes per beat `voiceAt` (the lead before the line) and a longer `dur` when the line plus lead and tail outruns the beat (the extra comes from the source after the beat's out, or a held last frame when there is none). Writes `<out>/audio/retime.json` and prints each change by timeline time. `--write` applies it to `cut.json`.
+- The FCPXML gets a voice track: per voiced beat, the recording from its span, placed at beat start plus `voiceAt`.
+
+- [ ] Tests: spans from a transcript fixture; an overrunning line lengthens its beat by the right frames; a line split across two beats; a beat with no voice unchanged; no write without `--write`; the FCPXML voice clip sits at the beat's timeline time and validates against the DTD. Run. Expected: FAIL.
+- [ ] Implement. `npm test`. Expected: all pass.
+- [ ] Commit `Retime the cut to the real voice and put the voice on the timeline`.
+
+### Task 50: Final captions from the real voice
+
+**Files:**
+- Create: `tools/audio/lib/final-captions.mjs`, test
+- Modify: `tools/audio/audio.mjs` (`yt audio captions [words.json]`), `config/defaults.json` (`captions.script` points at it; `audio.captionSlack: 0.2`)
+
+**Interfaces:**
+- Moves each word from recording time to timeline time through the beat spans, then cuts captions with the ported `splitCaptions` (2 lines of 42, 1 to 7 s), never across a beat cut by more than `captionSlack`. Writes `config.captions.srt`, which `yt build` already overlays.
+
+- [ ] Tests: words land at their beat's timeline time; limits hold; no caption spans a cut; the srt round-trips through `readCaptions` in `qa-voice.mjs`. Run. Expected: FAIL.
+- [ ] Implement. `npm test`. Expected: all pass.
+- [ ] Commit `Make the final captions from the real voice`.
+
+### Task 51: Packaging and its check
+
+**Files:**
+- Create: `tools/packaging/packaging.mjs` (`yt packaging check | chapters`), `tools/packaging/lib/{check,chapters}.mjs`, tests, `skills/packaging/SKILL.md`, `skills/voiceover/SKILL.md`
+- Modify: `config/defaults.json` (`packaging: { titleMax: 60, stockPhrases: [...], vendorNames: [...], privacyWordsFile: null, closeSec: 20 }`), `schema/video.schema.json`, `templates/project/` (a `packaging/upload.json` template)
+
+**Interfaces:**
+- `packaging/upload.json`: `{ title, description: "description.md", thumbnail, chapters, pinned, synthetic: { answer: "yes" | "no", why } }`.
+- `yt packaging chapters` writes chapter lines from the scenes and timeline times (starts at 0:00, at least 3, each at least 10 s, per the platform's rules).
+- `yt packaging check`: each rule of Review Focus 4, the spoken disclosure checked against the cut's voice lines and timeline times (spoken before the last `closeSec`, never the last voiced words), vendor and model names from `vendorNames` plus `privacy.blurWords` plus the runtime name, privacy words from the owner's file outside the repo, and the thumbnail at 1280x720 with a 320x180 preview written for the phone check.
+- `/yt:voiceover` and `/yt:packaging` are owner-typed skills.
+
+- [ ] Tests: one per failure in Review Focus 4, plus a clean set passing; chapters follow the rules or name the scene too short. Run. Expected: FAIL.
+- [ ] Implement. `npm test`. Expected: all pass.
+- [ ] Commit `Add the packaging check, chapters, and the voiceover and packaging skills`.
+
+### Task 52: `yt shipped` and the measure snapshot
+
+**Files:**
+- Create: `tools/measure/measure.mjs` (`yt shipped <video-id> | --clear`, `yt measure [--label 48h|7d]`), `tools/measure/lib/{retention,dips}.mjs`, tests
+- Modify: `scout/src/yt/analytics.ts` + `scout/src/index.ts` + `scout/justfile` (`video-detail <id>`: fetch one video's retention, traffic and stats, print them as JSON), `scout` vitest, `tools/yt/lib/dispatch.mjs` (`video-detail` in the scout recipes), `tools/yt/test/undo.test.mjs` (`yt shipped` prints its undo), `config/defaults.json` (`measure: { dipPoints: 5, windowSec: 5 }`)
+
+**Interfaces:**
+- `yt shipped <video-id>` links the pitch in `video.json` to the upload (through the scout), writes `measure/shipped.json` `{ videoId, at }`, prints when the 48 h and 7 d readings are due, and its undo.
+- `yt measure` runs the scout's `video-detail`, then writes `measure/<label>.json`: the retention curve in seconds and timeline time, average view percentage, impressions and click rate (marked partial before 3 days), and the dips and replay rises mapped to beats with `timelineStarts` of the final cut.
+- A dip: the curve falls more than `dipPoints` within `windowSec`, after the first 3% of the video.
+
+- [ ] Tests (fake scout output): the curve maps ratio to seconds to beats; a 6-point fall at 1:12 names the beat at 1:12; a rise is a replay; a 48 h reading marks impressions partial; shipped prints its undo; the scout's `video-detail` with a stubbed fetch. Run. Expected: FAIL.
+- [ ] Implement. `npm test` and the scout's `just test`. Expected: all pass.
+- [ ] Commit `Link the upload and keep dated measure readings mapped to beats`.
+
+### Task 53: Proposals and `/yt:after-publish`
+
+**Files:**
+- Create: `tools/measure/lib/proposals.mjs`, test, `skills/after-publish/SKILL.md`, `docs/how-to/measure-a-video.md`
+- Modify: `tools/measure/measure.mjs` (`yt measure propose`), `tools/doctor/lib/checks.mjs` (analytics connected and the reach report job exists before the first upload)
+
+**Interfaces:**
+- Each reading appends its findings (dip at a beat with the beat's `shows`, peak kind and length) to `<outputBase>/measure-notes.jsonl`. `yt measure propose` groups them by kind; a kind seen in two videos becomes a proposal (`story.thresholds.plainFootageSec 6 -> 5: dips at plain footage over 5 s in <video A> 1:12 and <video B> 0:48`). Proposals are printed and written to `measure/proposals.md`; config is never changed by the tool.
+- `/yt:after-publish` (owner-typed): at 48 h and 7 d, runs the reading, shows dips and replays by timeline time with the beat and its frame from the storyboard, and the proposals; applies a change to `config/defaults.json` only on the owner's yes, as a commit.
+
+- [ ] Tests: one video's dip is a note, not a proposal; two videos give one proposal naming both; config untouched; doctor fails when no reach job exists. Run. Expected: FAIL.
+- [ ] Implement. `npm test`. Expected: all pass.
+- [ ] Commit `Turn repeated findings into proposals and add the after-publish skill`.
+
+### Task 54: v1 acceptance on the sample
+
+- [ ] The owner records one 30 s clip reading the sample's `voiceover.txt` into `sample/voice/` (tests use a `say` fixture only; it never goes into a video).
+- [ ] `yt audio cleanup`, `loudness --fix`, `transcribe`, `script-check`, `retime --write`, `captions`, then `yt storyboard` and the owner's approval, then `yt build --resolve`, with the owner's yes for the Resolve import, their own project closed first (the Phase 3 deferral).
+- [ ] Expected: a new timeline in Resolve with the voice track and real-voice captions, offline 0, markers N of N, QA gate passing, storyboard approved for this cut. The final line of `yt build` names the timeline.
+- [ ] Phase review: one fresh reviewer on the Phase 7 range with this section's Review Focus; Critical and Important fixed in one pass with a failing test first; minors to the ledger. Then the whole-branch summary for the owner, and the merge question.
