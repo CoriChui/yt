@@ -28,7 +28,8 @@ In order, stopping at the first failure:
 - `verify`: the text each clip names (`verify`) is on screen, and the text inside each voiced clip is read for the next step.
 - `honesty`: every beat says what it shows (`evidence`); an illustration or a later demo says so; spoken numbers and names are on screen.
 - `focus`: push-in and highlight renders for beats with `fx`.
-- `captions`: when `captions.script` is set in `video.json`, the script rebuilds `captions.srt` from this cut.
+- `captions`: `yt audio captions` (config `captions.script`) rebuilds `captions.srt` from the real voice once `yt audio retime` has timed it, at the same timeline times as the voice track. Before that it leaves `captions.srt` as it is. Set `captions.script` to `null` in `video.json` to skip the step, or to a node script of your own.
+- `timeline` also puts the recorded voice on its own audio track when `voice.file` in `video.json` names it (the loudness-fixed file in `<output>/audio/`): one piece per voiced beat, starting `voiceAt` into the beat.
 - `timeline`: the FCPXML, checked against Apple's FCPXML 1.9 DTD, and the import hand-off.
 - `preview`: one watchable file of the whole cut, each beat's timeline time burned in.
 - `qa`: the QA gate on the changed beats (`--all` for every beat).

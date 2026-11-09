@@ -17,7 +17,7 @@ const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'yt-build-'))
 
 test('a round runs every check in the spec order, honesty after verify so it has the OCR text', () => {
   const steps = buildSteps('/v/cut.json', { config, root: '/v' })
-  assert.deepEqual(names(steps), ['lint', 'story', 'coverage', 'verify', 'honesty', 'focus', 'timeline', 'preview', 'qa'])
+  assert.deepEqual(names(steps), ['lint', 'story', 'coverage', 'verify', 'honesty', 'focus', 'captions', 'timeline', 'preview', 'qa'])
   assert.deepEqual(args(steps, 'timeline'), ['cut', 'timeline', '/v/cut.json', '--focus'])
   assert.deepEqual(args(steps, 'preview'), ['cut', 'preview', '/v/cut.json', '--focus'])
   assert.deepEqual(args(steps, 'qa'), ['cut', 'qa', '/v/cut.json', '--changed', '--gate'])
@@ -25,7 +25,7 @@ test('a round runs every check in the spec order, honesty after verify so it has
 
 test('options: finals, a full gate, no verify, and the Resolve import last', () => {
   const steps = buildSteps('/v/cut.json', { config, root: '/v', final: true, all: true, verify: false, resolve: true })
-  assert.deepEqual(names(steps), ['lint', 'story', 'coverage', 'honesty', 'focus', 'timeline', 'preview', 'qa', 'resolve'])
+  assert.deepEqual(names(steps), ['lint', 'story', 'coverage', 'honesty', 'focus', 'captions', 'timeline', 'preview', 'qa', 'resolve'])
   assert.ok(args(steps, 'focus').includes('--final'))
   assert.ok(!args(steps, 'qa').includes('--changed'))
   assert.equal(steps.at(-1).resolve, true)
@@ -35,6 +35,13 @@ test('a video with a captions script rebuilds its captions right before the time
   const steps = buildSteps('/v/cut.json', { config: { ...config, captions: { ...config.captions, script: 'subs.mjs' } }, root: '/v' })
   assert.deepEqual(names(steps).slice(5, 8), ['focus', 'captions', 'timeline'])
   assert.deepEqual(steps.find(s => s.name === 'captions').argv, ['/v/subs.mjs', '/v/cut.json'])
+})
+
+test('by default the captions step is yt audio captions, run on the cut list', () => {
+  assert.equal(config.captions.script, 'yt audio captions')
+  assert.deepEqual(args(buildSteps('/v/cut.json', { config, root: '/v' }), 'captions'), ['audio', 'captions', '/v/cut.json'])
+  const none = buildSteps('/v/cut.json', { config: { ...config, captions: { ...config.captions, script: null } }, root: '/v' })
+  assert.ok(!names(none).includes('captions'))
 })
 
 test('stops at the first failing step, shows its last lines, and logs the times', async () => {

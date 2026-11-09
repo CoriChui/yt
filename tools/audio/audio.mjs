@@ -5,6 +5,7 @@
 // yt audio script-check <words.json> [script.txt]  what was said against the script (default voiceover.txt)
 // yt audio script [cut.json]                      voiceover.txt (what the owner reads) and the cue sheet
 // yt audio retime <words.json> [--write]          each beat timed to its line in the recording; --write applies it
+// yt audio captions [words.json] [cut.json]       the final captions (config captions.srt) from the timed voice
 //
 // Every output goes to <output>/audio/. Nothing is ever written into voice/ or another raw folder.
 import { spawnSync } from 'node:child_process';
@@ -18,12 +19,14 @@ import { compare, formatCompare } from './lib/align.mjs';
 import { audioDir, cleanupArgs, fixArgs, measureArgs, modelPath, outputProblem, whisperArgs, whisperInputArgs } from './lib/args.mjs';
 import { splitCaptions, toSrt } from './lib/captions.mjs';
 import { formatReport, judge, parseLoudnorm } from './lib/loudness.mjs';
-import { retimePlan, timingFile, voiceSpans } from './lib/retime.mjs';
+import { finalCaptions } from './lib/final-captions.mjs';
+import { loadTiming, matchSpans, retimePlan, timingFile, voiceSpans } from './lib/retime.mjs';
+import { readCut } from '../roughcut/lib/cut.mjs';
 import { voiceoverScript } from './lib/script.mjs';
 import { checkGlossary, parseGlossary, wordsFromWhisper } from './lib/whisper.mjs';
 import { fmtTimeline } from '../roughcut/lib/timeline.mjs';
 
-const USAGE = 'usage: yt audio script [cut.json] | cleanup <in> [--deess] | loudness <file> [--fix] | transcribe <voice> [--glossary file] | script-check <words.json> [script.txt] | retime <words.json> [cut.json] [--write]';
+const USAGE = 'usage: yt audio script [cut.json] | cleanup <in> [--deess] | loudness <file> [--fix] | transcribe <voice> [--glossary file] | script-check <words.json> [script.txt] | retime <words.json> [cut.json] [--write] | captions [words.json] [cut.json]';
 
 function fail(msg) {
   console.error(`yt audio: ${msg}`);
@@ -281,7 +284,45 @@ function retime(ctx, argv) {
   }
 }
 
-const COMMANDS = { script, retime, cleanup, loudness, transcribe, 'script-check': scriptCheck };
+// yt build runs this right before the timeline (config captions.script). Before the voice is timed it leaves
+// captions.srt as it is, so a cut with estimated captions still builds.
+function captions(ctx, argv) {
+  const { pos } = parseArgs(argv, {});
+  const got = jsonArgs(ctx, pos);
+  if (pos.length > 2) fail('usage: yt audio captions [words.json] [cut.json]');
+  const srt = path.resolve(ctx.root, expandHome(ctx.config.captions.srt ?? 'captions.srt'));
+  let timing;
+  try {
+    timing = loadTiming(ctx.config);
+  } catch (e) {
+    fail(e.message);
+  }
+  if (!timing) {
+    console.log(`no voice timed yet (no ${timingFile(ctx.config)}): ${srt} left as it is`);
+    return;
+  }
+  const wordsFile = got.wordsFile ?? timing.words;
+  if (!wordsFile || !fs.existsSync(wordsFile)) fail(`the words file ${wordsFile} is gone; run yt audio retime <words.json> again`);
+  const words = readWords(wordsFile);
+  const { raw } = got.cut ?? readCutFile(ctx);
+  const a = ctx.config.audio;
+  let r;
+  try {
+    const read = readCut(raw, { config: ctx.config });
+    r = finalCaptions(words, raw, read, matchSpans(raw, timing.spans, { config: ctx.config }), { lead: timing.lead ?? a.lead, tail: timing.tail ?? a.tail, slack: a.captionSlack });
+  } catch (e) {
+    fail(e.message);
+  }
+  const bad = outputProblem(srt, ctx);
+  if (bad) fail(bad);
+  fs.mkdirSync(path.dirname(srt), { recursive: true });
+  fs.writeFileSync(srt, toSrt(r.cues));
+  console.log(`${r.cues.length} captions from ${words.length - r.dropped.length} words of ${path.basename(wordsFile)}`);
+  if (r.dropped.length) console.log(`  not captioned (said between lines, so not on the voice track): ${r.dropped.map((w) => `"${w.word}"${w.timeline != null ? ` at ${fmtTimeline(w.timeline)}` : ` at recording ${w.start.toFixed(1)} s`}`).join(', ')}`);
+  console.log(`wrote ${srt}`);
+}
+
+const COMMANDS = { script, retime, captions, cleanup, loudness, transcribe, 'script-check': scriptCheck };
 
 const [cmd, ...rest] = process.argv.slice(2);
 if (!Object.hasOwn(COMMANDS, cmd ?? '')) {

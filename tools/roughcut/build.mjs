@@ -2,9 +2,9 @@
 // yt build [cut.json] [--final] [--all] [--resolve] [--no-verify]
 //
 // One editing round in the spec's order: lint, story, coverage, verify, honesty (after verify, so the
-// line-vs-picture check has the OCR text), focus renders, captions (when config captions.script is
-// set), timeline, preview, the QA gate (--changed beats unless --all), and with --resolve the import
-// into Resolve. Each step's full output goes to a log under <video output>/build; the screen gets one
+// line-vs-picture check has the OCR text), focus renders, captions (config captions.script, by default
+// yt audio captions), timeline, preview, the QA gate (--changed beats unless --all), and with --resolve
+// the import into Resolve. Each step's full output goes to a log under <video output>/build; the screen gets one
 // line per step with its time, and the last lines of the step that failed. Stops at the first failure.
 // Every run appends its step times to timings.jsonl, so the slow step is measured, not guessed.
 // Refuses to start while OBS records (renders make a recording stutter). The last line always names
@@ -38,8 +38,13 @@ export function buildSteps(cutFile, { config, root, final = false, all = false, 
   if (verify) steps.push({ name: 'verify', argv: y('verify', cutFile) })
   steps.push({ name: 'honesty', argv: y('honesty', cutFile) })
   steps.push({ name: 'focus', argv: y('focus', cutFile, ...(final ? ['--final'] : [])) })
-  // the timeline puts captions.srt on its own track, so a captions script rebuilds it from this cut first
-  if (config.captions?.script) steps.push({ name: 'captions', argv: [path.resolve(root, expandHome(config.captions.script)), cutFile] })
+  // the timeline puts captions.srt on its own track, so a captions script rebuilds it from this cut first:
+  // "yt <tool> ..." runs a yt command (the default, yt audio captions), anything else is a node script
+  const script = config.captions?.script
+  if (script) {
+    const ytCommand = /^yt\s+/.test(script) ? script.trim().split(/\s+/).slice(1) : null
+    steps.push({ name: 'captions', argv: ytCommand ? [YT, ...ytCommand, cutFile] : [path.resolve(root, expandHome(script)), cutFile] })
+  }
   steps.push(
     { name: 'timeline', argv: y('timeline', cutFile, '--focus') },
     { name: 'preview', argv: y('preview', cutFile, '--focus') },

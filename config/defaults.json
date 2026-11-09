@@ -39,7 +39,7 @@
       "sha256": "a93b8974035de3b7da4956800db64078c5dee0dab5e5d985f4b21be9ea912db2"
     }
   },
-  "captions": { "srt": "captions.srt", "width": 1920, "height": 1080, "fps": 30, "style": "FontName=Inter,FontSize=13,BorderStyle=3,Outline=4,Shadow=0,BackColour=&H40000000,MarginV=24" },
+  "captions": { "srt": "captions.srt", "script": "yt audio captions", "width": 1920, "height": 1080, "fps": 30, "style": "FontName=Inter,FontSize=13,BorderStyle=3,Outline=4,Shadow=0,BackColour=&H40000000,MarginV=24" },
   "look": {
     "slateFont": "/System/Library/Fonts/Supplemental/Arial.ttf", "slateInk": "0xece6da", "slatePaper": "0x1e1e2e",
     "motion": {
@@ -87,7 +87,7 @@
     "model": "~/Library/Caches/yt/whisper/ggml-large-v3-turbo.bin", "language": "en",
     "cleanup": ["highpass=f=80", "afftdn=nr=8:nf=-50:tn=0"], "deess": "deesser=i=0.3",
     "targetLufs": -14, "peakDbtp": -1, "lra": 11, "toleranceLu": 1, "rate": 48000, "maxWpm": 180,
-    "lead": 0.25, "tail": 0.3
+    "lead": 0.25, "tail": 0.3, "captionSlack": 0.2
   },
   "guard": {
     "denyCommands": ["googleapis\\.com/upload/youtube", "\\byoutube\\b.*\\bupload\\b", "\\bbutler\\s+push\\b"],
