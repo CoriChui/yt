@@ -120,3 +120,24 @@ test('every pick and clear is kept in picks.jsonl, and a replaced pick is named'
   assert.equal(log[0].words, 'first call')
   assert.equal(log[1].words, 'changed my mind')
 })
+
+test('a malformed outliers.json or outlier-tags.json names the file and the problem, exit 1, no stack trace', async () => {
+  const { writeFileSync } = await import('node:fs')
+  const bad = [
+    ['hook/outliers/outliers.json', '{"id": "x"}', /outliers\.json.*must be a list/],
+    ['hook/outliers/outliers.json', '[1, 2]', /outliers\.json.*each .*an object with an id/],
+    ['hook/outlier-tags.json', '{"x": 1}', /outlier-tags\.json.*must be a list/],
+    ['hook/outlier-tags.json', '[null]', /outlier-tags\.json.*each .*an object with an id/],
+    ['hook/outlier-tags.json', '[{"id": ', /outlier-tags\.json.*not valid JSON/],
+  ]
+  for (const [file, text, want] of bad) {
+    const dir = sampleCopy()
+    writeFileSync(join(dir, file), text)
+    for (const step of [['score', '--fixture', 'fixtures/pitch.json']]) {
+      const r = hook(dir, ...step)
+      assert.equal(r.status, 1, `${file} ${text}`)
+      assert.match(r.stderr, want, `${file} ${text}`)
+      assert.doesNotMatch(r.stderr, /    at /, `${file} ${text}`)
+    }
+  }
+})

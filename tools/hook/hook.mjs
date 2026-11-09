@@ -78,7 +78,18 @@ function loadPitch(config, fixture) {
   }
 }
 
-const loadOutliers = root => readJson(join(root, 'hook', 'outliers', 'outliers.json'), 'the outlier results').value ?? []
+// A list of rows, each an object with an id, or an empty list when the file isn't there yet.
+function loadRows(file, what, fix) {
+  const doc = readJson(file, what)
+  if (doc.missing) return []
+  if (!Array.isArray(doc.value)) fail(`${file}: ${what} must be a list (a JSON array); ${fix}`)
+  const i = doc.value.findIndex(r => !r || typeof r !== 'object' || typeof r.id !== 'string' || !r.id)
+  if (i >= 0) fail(`${file}: ${what} must hold rows that are each an object with an id; entry ${i + 1} is not. ${fix}`)
+  return doc.value
+}
+
+const loadOutliers = root => loadRows(join(root, 'hook', 'outliers', 'outliers.json'), 'the outlier results', 'run yt outliers search again to rewrite it')
+const loadTags = root => loadRows(join(root, 'hook', 'outlier-tags.json'), 'the outlier tags', 'the agent writes it from outliers.json (see /yt:hook)')
 
 function score(args) {
   const fixture = option(args, '--fixture')
@@ -87,7 +98,7 @@ function score(args) {
   const doc = loadCandidates(root, candidatesFile)
   const pitch = loadPitch(config, fixture)
   const outliers = loadOutliers(root)
-  const tags = readJson(join(root, 'hook', 'outlier-tags.json'), 'the outlier tags').value ?? []
+  const tags = loadTags(root)
   const { rows, skipped, problems } = scoreCandidates(doc, { table: config.hook, outliers, tags, pitch, momentIds: loadMoments(root, false) })
   if (problems.length) fail(`fix these in the candidates, never by inventing a ref (nothing written):\n${problems.map(p => `  ${p}`).join('\n')}`)
   const meta = { date: new Date().toLocaleDateString('sv'), title: config.title, slug: config.slug, table: config.hook, skipped }
