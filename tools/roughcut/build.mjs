@@ -15,6 +15,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { isRecording } from '../../hooks/lib/context.mjs'
+import { storyboardGate } from '../storyboard/lib/approval.mjs'
 import { expandHome, loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
 import { machine, runResolve } from './lib/resolve-click.mjs'
 
@@ -138,6 +139,17 @@ export async function build({ root, config, file }, opts = {}) {
   if (isRecording(config, root)) {
     console.error('yt build: OBS is recording; renders would make the recording stutter. Run it after yt rec stop.')
     return false
+  }
+  // the owner judges the storyboard before anything renders for real
+  let raw = null
+  try { raw = JSON.parse(fs.readFileSync(file, 'utf8')) } catch { /* lint reports a broken cut list */ }
+  if (raw?.beats?.length) {
+    const gate = storyboardGate(root, raw, { config, final: Boolean(opts.final) })
+    if (!gate.ok) {
+      console.error(`yt build: ${gate.message}`)
+      return false
+    }
+    if (gate.message) console.log(`yt build: note: ${gate.message}`)
   }
   const label = path.basename(file, '.json')
   const logDir = path.join(config.paths.output, 'build')

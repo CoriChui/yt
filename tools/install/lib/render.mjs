@@ -29,7 +29,7 @@ function dq(s) {
 }
 
 // The lines that change state on camera and must not come back with the up arrow (config guard.noRecall).
-export const NO_RECALL = ['yt marker*', 'yt hook pick*', 'yt scout verdict*', 'just verdict*', 'yt rec stop*', 'yt rec start*', 'yt obs setup*']
+export const NO_RECALL = ['yt marker*', 'yt hook pick*', 'yt scout verdict*', 'just verdict*', 'yt rec stop*', 'yt rec start*', 'yt obs setup*', 'yt storyboard approve*']
 
 // A config glob as a zsh pattern: * stays a wildcard, every other special character is literal.
 const zshPattern = p => String(p).replace(/[\\ ()|<>~#^?[\]"'$`;&!]/g, c => `\\${c}`)

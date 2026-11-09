@@ -11,3 +11,8 @@ export function cutHash(cut) {
   const beats = (cut.beats ?? []).map((b) => Object.fromEntries(SEEN.filter((k) => b[k] !== undefined).map((k) => [k, stable(b[k])])))
   return crypto.createHash('sha256').update(JSON.stringify(beats)).digest('hex')
 }
+
+/** The same fingerprint per beat, in order, so a stale approval can name the beats that changed. */
+export function beatHashes(cut) {
+  return (cut.beats ?? []).map((b) => crypto.createHash('sha256').update(JSON.stringify(Object.fromEntries(SEEN.filter((k) => b[k] !== undefined).map((k) => [k, stable(b[k])])))).digest('hex').slice(0, 16))
+}

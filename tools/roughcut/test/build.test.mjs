@@ -144,3 +144,12 @@ test('yt build refuses while OBS records', () => {
   assert.equal(r.status, 1)
   assert.match(r.stderr, /recording/)
 })
+
+test('yt build --final refuses a cut whose storyboard the owner has not approved', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-build-final-'))
+  fs.writeFileSync(path.join(dir, 'video.json'), JSON.stringify({ slug: 'b', title: 'B', pitch: { id: 'p' }, paths: { output: path.join(dir, 'out') } }))
+  fs.writeFileSync(path.join(dir, 'cut.json'), JSON.stringify({ media: {}, beats: [{ label: 'a', placeholder: 1 }] }))
+  const r = spawnSync(process.execPath, [yt, 'build', '--final'], { cwd: dir, encoding: 'utf8', env: { ...process.env, YT_PROJECT: '' } })
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /storyboard is not approved/)
+})

@@ -2,22 +2,39 @@
 // yt storyboard [cut.json]   one real frame per beat with its voice line and timeline time, as an HTML
 //                            page and a PNG sheet in <out>/storyboard/, plus the paper edit in the video
 //                            folder. Never renders: it works on a half-built cut.
+// yt storyboard approve --words "<the owner's words>"   record the owner's yes for the cut as it is now
+// yt storyboard approve --clear                          void the newest approval (the undo)
+// yt storyboard status                                   approved, stale (with the beats that changed), or not
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 
 import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs';
 import { readCut } from '../roughcut/lib/cut.mjs';
 import { paperEdit } from '../roughcut/lib/paper.mjs';
+import { verifyDir } from '../roughcut/verify.mjs';
 import { fmtTimeline, timelineStarts } from '../roughcut/lib/timeline.mjs';
 import { extractFrames, planFrames } from './lib/frames.mjs';
 import { sheetHtml, sheetPng } from './lib/sheet.mjs';
+import { approvalStatus, approve, clearApproval } from './lib/approval.mjs';
 
-const args = process.argv.slice(2);
+const argv = process.argv.slice(2);
+const sub = ['approve', 'status'].includes(argv[0]) ? argv[0] : null;
+const args = sub ? argv.slice(1) : argv;
 const fail = (msg, code = 1) => {
   console.error(`yt storyboard: ${msg}`);
   process.exit(code);
 };
-if (args.some((a) => a.startsWith('-'))) fail('usage: yt storyboard [cut.json]', 2);
+const USAGE = 'usage: yt storyboard [cut.json] | approve --words "<the owner\'s words>" | approve --clear | status';
+let words = null;
+let clear = false;
+if (sub === 'approve') {
+  const w = args.indexOf('--words');
+  clear = args.includes('--clear');
+  if (w >= 0) words = String(args[w + 1] ?? '').trim();
+  if (clear === Boolean(words) || (w >= 0 && !words)) fail(USAGE, 2);
+  args.splice(0, args.length, ...args.filter((a, i) => a !== '--clear' && a !== '--words' && i !== w + 1));
+}
+if (args.some((a) => a.startsWith('-'))) fail(USAGE, 2);
 
 const root = resolveProjectRoot({ cwd: process.cwd(), env: process.env });
 if (!root) fail('run it in a video folder (no video.json found)');
@@ -30,6 +47,25 @@ try {
 } catch (e) {
   fail(`could not read the cut list ${file}: ${e.message}`);
 }
+if (sub === 'approve' && clear) {
+  const c = clearApproval(root);
+  console.log(c ? `storyboard: cleared the approval of ${c.at} ("${c.words}")` : 'storyboard: there was no approval to clear');
+  process.exit(c ? 0 : 1);
+}
+if (sub === 'approve') {
+  const a = approve(root, raw, words);
+  console.log(`storyboard: approved cut ${a.hash.slice(0, 8)} with the owner's words "${words}"`);
+  console.log('undo: yt storyboard approve --clear');
+  process.exit(0);
+}
+if (sub === 'status') {
+  const s = approvalStatus(root, raw, { config });
+  if (s.state === 'approved') console.log(`storyboard: approved ${s.approval.at}, "${s.approval.words}"`);
+  else if (s.state === 'stale') console.log(`storyboard: not approved any more; changed since ${s.approval.at}: ${s.changed.join(', ')}`);
+  else console.log('storyboard: not approved yet');
+  process.exit(0);
+}
+
 let shots = [];
 try {
   if (existsSync(join(root, 'motion.json'))) shots = JSON.parse(readFileSync(join(root, 'motion.json'), 'utf8')).shots ?? [];
@@ -58,7 +94,11 @@ try {
   const png = join(dir, `${base}-storyboard.png`);
   sheetPng(tiles, png, { columns: sb.columns ?? 3, tileWidth: sb.tileWidth ?? 640, work: join(dir, 'work') });
   const paper = join(root, 'paper-edit.md');
-  writeFileSync(paper, paperEdit(raw, { config }));
+  let verify = null;
+  try {
+    verify = JSON.parse(readFileSync(join(verifyDir(config, file), 'report.json'), 'utf8'));
+  } catch {}
+  writeFileSync(paper, paperEdit(raw, { config, verify }));
   const stand = tiles.filter((t) => t.note).length;
   console.log(`storyboard: ${tiles.length} beats, ${fmtTimeline(starts.at(-1).end)} long${stand ? `, ${stand} with a stand-in frame` : ''}`);
   console.log(`  page   ${html}`);
