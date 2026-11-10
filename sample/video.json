@@ -16,5 +16,8 @@
         "agent": true
       }
     ]
+  },
+  "voice": {
+    "file": "~/Movies/yt/sample/audio/take1.clean.loud.wav"
   }
 }

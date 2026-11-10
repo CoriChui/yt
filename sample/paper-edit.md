@@ -1,6 +1,6 @@
 # Paper edit: Sample rough cut
 
-3 beats, 0:08.0 long. Cut 575e0bf1. Times are timeline times.
+3 beats, 0:08.0 long. Cut 27559f1e. Times are timeline times.
 
 ## S01
 
