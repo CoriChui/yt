@@ -82,7 +82,7 @@
     "stillPicture": { "provisional": true, "measure": "content", "maxSec": 3, "cardMaxSec": 6, "area": 0.04, "contentArea": 0.03, "contentLevel": 24, "minContentShare": 0.01, "revealHoldMaxSec": 4 }
   },
   "loudness": { "maxStepLu": null, "windowSec": 3 },
-  "voice": { "file": null },
+  "voice": { "file": null, "base": "voice-base.json", "changes": "voice-changes.json", "approved": "voice-approved.json" },
   "measure": { "dipPoints": 5, "windowSec": 5 },
   "packaging": {
     "titleMax": 60, "closeSec": 20, "privacyWordsFile": null,

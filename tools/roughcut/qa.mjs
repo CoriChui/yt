@@ -46,7 +46,7 @@ import * as px from './lib/qa-pixels.mjs';
 import { renderHtml } from './lib/qa-report.mjs';
 import { applyWaivers, changedWaivers, checkWaivers, sourceSignature } from './lib/qa-waivers.mjs';
 import { measureStill } from './lib/still.mjs';
-import { highlightVoice, readCaptions } from './lib/qa-voice.mjs';
+import { checkApprovedVoice, highlightVoice, readCaptions } from './lib/qa-voice.mjs';
 import { voiceInputs } from './lib/voice-mix.mjs';
 import { leakWords } from './verify.mjs';
 
@@ -182,7 +182,7 @@ export function bandOnScreen(samples, t, { th, frame } = {}) {
 }
 
 /** Rules whose flags belong to the cut as a whole; a --changed run works them out again instead of carrying them over. */
-const GLOBAL_RULES = new Set(['stale-preview', 'length', 'markers', 'offline', 'gap', 'no-render', 'structure', 'continuity', 'same-graphic', 'loudness-step', 'waiver', 'hook-audio']);
+const GLOBAL_RULES = new Set(['stale-preview', 'length', 'markers', 'offline', 'gap', 'no-render', 'structure', 'continuity', 'same-graphic', 'loudness-step', 'waiver', 'hook-audio', 'voice-approved']);
 
 /**
  * The key of what a beat shows: the render's key, or for raw footage the clip, its cut and the recording
@@ -284,6 +284,12 @@ function cutChecks(I, flag, byN) {
     if (!shot || !I.sel(b)) continue;
     const withDefaults = { ...shot, props: { ...(motion.defaults?.[shot.composition] ?? {}), ...shot.props } };
     for (const f of lateElement(withDefaults, { seconds: shot.props?.seconds ?? b.len, th: I.th.guards })) flag(b, f.rule, f.severity, f.evidence, b.start + Math.min(b.len, (shot.props?.seconds ?? b.len)) - I.th.guards.lateElementSec);
+  }
+  // every voice line is the owner-approved one (the list is built by yt voice approve from the owner's changes)
+  {
+    const approvedFile = path.resolve(I.root, expandHome(I.config.voice.approved));
+    if (fs.existsSync(approvedFile)) for (const f of checkApprovedVoice(beats, readJson(approvedFile, {}))) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
+    else flag(beats[0], 'voice-approved', 'info', `no approved voice list (${path.basename(approvedFile)}): voice lines are not checked; yt voice approve builds it`, 0);
   }
   // highlights against the voice: the caption pacing says which words play while a highlight is on screen
   if (fs.existsSync(I.captionsFile)) {

@@ -358,3 +358,22 @@ test('a preview older than the voice recording or its timing is stale, so the ga
   const q = await gate(project(), { gate: true });
   assert.ok(!q.flags.some((x) => x.rule === 'stale-preview'));
 });
+
+test('voice-approved: no list is info only; a list makes a reverted or unapproved line an error, and a waiver can let one through', { skip, timeout: 120000 }, async () => {
+  const p = project({ beats: [
+    { scene: 'S1', label: 'One', src: 'A', in: 0, dur: 3, voice: 'It counts down.' },
+    { scene: 'S2', label: 'Two', src: 'A', in: 3, dur: 3, voice: 'We ran it once.' },
+  ] });
+  const none = await gate(p);
+  const info = none.flags.find((f) => f.rule === 'voice-approved');
+  assert.equal(info.severity, 'info');
+  assert.match(info.evidence, /no approved voice list/);
+  fs.writeFileSync(path.join(p.root, 'voice-approved.json'), JSON.stringify({ One: 'It counts down.', Two: 'We ran it twice.' }));
+  const r = await gate(p);
+  assert.deepEqual(r.flags.filter((f) => f.rule === 'voice-approved').map((f) => [f.beat, f.severity]), [[2, 'error']]);
+  assert.equal(r.ok, false);
+  p.raw.beats[1].qa = { allow: ['voice-approved'], why: 'owner said keep this take for now' };
+  p.write(p.raw);
+  const w = await gate(p);
+  assert.equal(w.ok, true, JSON.stringify(errors(w)));
+});

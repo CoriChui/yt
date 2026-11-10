@@ -110,3 +110,19 @@ export function wordSpan(caps, from, to, text) {
   }
   return best === null ? null : { start: Math.max(0, +(best.start - from).toFixed(2)), end: Math.max(0, +(best.end - from).toFixed(2)) };
 }
+
+/**
+ * Every beat's voice line must be the owner-approved one (approved: { beat label: line }). An approved line that
+ * reverted, a line nobody approved and a beat with no approved line are all errors.
+ */
+export function checkApprovedVoice(beats, approved) {
+  const out = [];
+  const clip = (s) => (s.length > 70 ? `${s.slice(0, 67)}...` : s);
+  for (const b of beats) {
+    const have = (b.voice ?? '').trim();
+    if (!have) continue;
+    if (!Object.hasOwn(approved, b.label)) out.push({ beat: b.n, rule: 'voice-approved', severity: 'error', evidence: `the voice line "${clip(have)}" has no approved line for this beat; add it to the voice changes file and run yt voice approve` });
+    else if (approved[b.label] !== have) out.push({ beat: b.n, rule: 'voice-approved', severity: 'error', evidence: `the voice line is not the approved one: it says "${clip(have)}", the approved line is "${clip(approved[b.label])}"` });
+  }
+  return out;
+}

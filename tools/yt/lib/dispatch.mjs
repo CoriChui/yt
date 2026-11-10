@@ -25,6 +25,7 @@ export const TOOLS = {
   shipped: 'measure/shipped.mjs',
   stats: 'roughcut/stats.mjs',
   storyboard: 'storyboard/storyboard.mjs',
+  voice: 'voice/voice.mjs',
   wall: 'wall/wall.mjs',
 }
 
