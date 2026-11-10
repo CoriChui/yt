@@ -36,6 +36,7 @@
         "artifact": { "type": "string" }, "use": { "type": "string" }, "claim": { "type": "string" },
         "thresholds": { "type": "object", "additionalProperties": { "type": "number" } },
         "connectives": { "type": "array", "items": { "type": "string" } },
+        "bannedWords": { "type": "array", "items": { "type": "string", "minLength": 1 } },
         "numberAllow": { "type": "array", "items": { "type": "string", "minLength": 1 } }
       }
     },

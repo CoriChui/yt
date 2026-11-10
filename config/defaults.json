@@ -21,6 +21,7 @@
       "statusMaxWords": 5, "statusSentenceMaxWords": 4, "connectivesPer1000": 15, "plainFootageSec": 6, "endCardSec": 6
     },
     "connectives": ["because", "but", "so", "then", "which"],
+    "bannedWords": [],
     "numberAllow": [
       "{number} (?:times|frames|ticks|beats|steps) (?:a|per|every|each) (?:second|minute|hour|day)\\b",
       "{number} ?(?:frames per second|fps|hz|hertz)\\b"
@@ -56,6 +57,7 @@
   },
   "qa": {
     "severity": {},
+    "illustration": { "words": ["illustration", "made up", "made-up", "not real", "not the real thing"] },
     "gate": { "ssimChanged": 0.985, "baselineAt": [0.25, 0.5, 0.75], "lengthTolSec": 1.5, "zoomed": 1.05, "spotAt": 0.72 },
     "plan": {
       "sideWarnPx": 4, "sideErrorPx": 14, "noScrollFrac": 0.5, "reversalPx": 3, "spotJumpPx": 60, "spotAgreeFrac": 0.5, "spotMinSec": 1,

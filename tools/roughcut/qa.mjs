@@ -48,6 +48,7 @@ import { applySeverity, rulesKey } from './lib/qa-state.mjs';
 import { applyWaivers, changedWaivers, checkWaivers, sourceSignature } from './lib/qa-waivers.mjs';
 import { measureStill } from './lib/still.mjs';
 import { checkApprovedVoice, highlightVoice, readCaptions } from './lib/qa-voice.mjs';
+import { checkDesignWords, checkIllustrations, checkVoiceWords } from './lib/qa-words.mjs';
 import { voiceInputs } from './lib/voice-mix.mjs';
 import { leakWords } from './verify.mjs';
 
@@ -72,7 +73,7 @@ export function layout({ raw, config }) {
     const o = {
       n: i + 1, i, label: b.label, scene: b.scene, kind: b.kind, type: r.type ?? 'footage', refrain: !!r.refrain, fx: b.fx, verify: b.verify,
       speed: b.speed ?? 1, src: b.src, b, start, len, end: start + len, tlStart: starts[i].start, tlEnd: starts[i].end,
-      held: r.held ?? null, about: r.about ?? '', shows: r.shows ?? null, peak: r.peak ?? null, voice: r.voice ?? '',
+      held: r.held ?? null, evidence: r.evidence ?? null, about: r.about ?? '', shows: r.shows ?? null, peak: r.peak ?? null, voice: r.voice ?? '',
       allow: [].concat(r.qa?.allow ?? []), why: r.qa?.why ?? '', source: b.kind === 'clip' ? cut.media[b.src] : null,
     };
     start += len;
@@ -183,7 +184,7 @@ export function bandOnScreen(samples, t, { th, frame } = {}) {
 }
 
 /** Rules whose flags belong to the cut as a whole; a --changed run works them out again instead of carrying them over. */
-const GLOBAL_RULES = new Set(['stale-preview', 'length', 'markers', 'offline', 'gap', 'no-render', 'structure', 'continuity', 'same-graphic', 'loudness-step', 'waiver', 'hook-audio', 'voice-approved']);
+const GLOBAL_RULES = new Set(['stale-preview', 'length', 'markers', 'offline', 'gap', 'no-render', 'structure', 'continuity', 'same-graphic', 'loudness-step', 'waiver', 'hook-audio', 'voice-approved', 'banned-design-word', 'banned-voice-word', 'illustration-label']);
 
 /**
  * The key of what a beat shows: the render's key, or for raw footage the clip, its cut and the recording
@@ -268,6 +269,20 @@ async function readText(I, items) {
   });
 }
 
+/**
+ * Rules about words, from the data alone (lib/qa-words.mjs). They look at every beat on every run, and a --changed run
+ * works them out again instead of carrying them over (GLOBAL_RULES), so a changed word list shows at once.
+ */
+function wordChecks(I, flag, byN) {
+  const words = I.config.story?.bannedWords ?? [];
+  const items = (I.motion?.shots ?? []).flatMap((shot) => {
+    const n = [...shotsByBeat([shot], I.beats).keys()][0];
+    return n === undefined ? [] : [{ beat: n, shot }];
+  });
+  const found = [...checkDesignWords(items, words), ...checkVoiceWords(I.beats, words), ...checkIllustrations(I.beats, items, I.th.illustration.words)];
+  for (const f of found) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
+}
+
 /** The cut list itself: gaps, offline media, missing renders, waivers, sequences, jumps, guards. */
 function cutChecks(I, flag, byN) {
   const { beats, cut, motion } = I;
@@ -282,6 +297,7 @@ function cutChecks(I, flag, byN) {
   }
   for (const f of xt.continuity(beats, I.th)) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
   for (const f of sameGraphic(beats, I.shotFor)) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
+  wordChecks(I, flag, byN);
   // a motion shot's items arrive before the last half second of the shot
   for (const b of beats) {
     const shot = I.shotFor.get(b.n);

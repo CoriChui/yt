@@ -23,6 +23,8 @@ export const RULES = [
   'premature-mark', 'mark-order', 'glyph-artifact', 'highlight-late', 'highlight-style',
   // guards
   'late-element', 'same-graphic', 'loudness-step',
+  // words
+  'banned-design-word', 'banned-voice-word', 'illustration-label',
   // the waiver rules themselves
   'waiver',
 ];
