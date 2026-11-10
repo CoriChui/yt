@@ -20,7 +20,7 @@ import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
 import { readCut } from './lib/cut.mjs'
 import { lint, rawPlacer } from './lib/lint.mjs'
 import { coverage, decisionsFrom } from './lib/coverage.mjs'
-import { honesty } from './lib/honesty.mjs'
+import { honesty, shotText } from './lib/honesty.mjs'
 import { linePicture } from './lib/picture.mjs'
 import { analyzeStory, formatReport } from './lib/story.mjs'
 import { timelineStarts } from './lib/timeline.mjs'
@@ -78,14 +78,24 @@ function runLint(args) {
 }
 
 function runStory(args) {
-  const { config, raw } = context(args)
+  const { root, config, file, raw } = context(args)
   let starts
   try {
     starts = timelineStarts(readCut(raw, { config }))
   } catch (e) {
     fail(`${e.message}\nrun yt cut lint first`)
   }
-  const result = analyzeStory(raw, { ...config.story, starts })
+  // what the picture draws besides the cut list's own fields: motion shot text and the text OCR read in the clips
+  const shownText = {}
+  const ocr = verifiedText(config, file) ?? {}
+  const shots = motionShots(root)
+  for (let n = 1; n <= (raw.beats ?? []).length; n++) shownText[n] = `${shotText(shots, n)} ${ocr[n] ?? ''}`
+  let result
+  try {
+    result = analyzeStory(raw, { ...config.story, starts, shownText })
+  } catch (e) {
+    fail(`${e.message}`)
+  }
   console.log(args.includes('--json') ? JSON.stringify(result, null, 2) : formatReport(result))
   if (result.findings.some(f => f.level === 'error')) process.exit(1)
 }

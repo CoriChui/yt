@@ -20,7 +20,11 @@
       "artifactShareWarn": 30, "artifactShareError": 20, "artifactFirstBy": 20, "goalBy": 30, "minPeaks": 3, "minPeakTypes": 2,
       "statusMaxWords": 5, "statusSentenceMaxWords": 4, "connectivesPer1000": 15, "plainFootageSec": 6, "endCardSec": 6
     },
-    "connectives": ["because", "but", "so", "then", "which"]
+    "connectives": ["because", "but", "so", "then", "which"],
+    "numberAllow": [
+      "{number} (?:times|frames|ticks|beats|steps) (?:a|per|every|each) (?:second|minute|hour|day)\\b",
+      "{number} ?(?:frames per second|fps|hz|hertz)\\b"
+    ]
   },
   "privacy": {
     "ocrLanguages": ["ja-JP"],

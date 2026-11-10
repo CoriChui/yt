@@ -1,7 +1,8 @@
 // Story checker for cut lists: pure functions, no file access.
-// analyzeStory(cut, { thresholds, connectives, starts }) -> { stats, findings }, formatReport(result) -> text.
+// analyzeStory(cut, { thresholds, connectives, starts, numberAllow, shownText }) -> { stats, findings }, formatReport(result) -> text.
 // thresholds and connectives come from config (config/defaults.json "story"); starts from
-// lib/timeline.mjs, so beat times match the FCPXML frame for frame.
+// lib/timeline.mjs, so beat times match the FCPXML frame for frame. numberAllow (config story.numberAllow) lists
+// phrases whose numbers need no picture; shownText is { beat number: text } the motion shots draw or OCR reads.
 //
 // Reads these optional fields (docs/how-to/make-a-rough-cut.md):
 //   top level  story: { artifact, use, claim, thresholds? }
@@ -128,6 +129,28 @@ export function numbersIn(text) {
   return out;
 }
 
+const NUMW = 'zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|billion';
+// {number} in an allow pattern stands for a numeral ("60", "1,200") or spoken number ("sixty", "two hundred", "twenty-four")
+const NUMBER_PATTERN = `(?:\\d[\\d,.]*|(?:${NUMW})(?:[\\s-]+(?:and[\\s-]+)?(?:${NUMW}))*)`;
+
+/** The regular expressions of config story.numberAllow (case-insensitive; {number} is expanded). A bad pattern throws. */
+export function numberAllowRes(patterns) {
+  return (patterns ?? []).map((p) => {
+    try {
+      return new RegExp(`\\b${String(p).replaceAll('{number}', NUMBER_PATTERN)}`, 'gi');
+    } catch (e) {
+      throw new Error(`story.numberAllow: bad pattern "${p}": ${e.message}`);
+    }
+  });
+}
+
+/** The voice with the phrases of the allow list (numberAllowRes) taken out: what is left must be shown. */
+export function withoutAllowed(voice, allowRes) {
+  let out = String(voice ?? '');
+  for (const re of allowRes) out = out.replace(re, ' ');
+  return out;
+}
+
 const strings = (v) => (v == null ? [] : Array.isArray(v) ? v.flatMap(strings) : typeof v === 'object' ? Object.values(v).flatMap(strings) : [String(v)]);
 
 // ---- timeline ----
@@ -140,7 +163,8 @@ const mmss = fmtTimeline;
 const pct = (x) => Math.round(x * 10) / 10;
 
 /** Checks the story of a cut list. Returns { stats, findings }; each finding is { rule, level, beats: [{n, start, label}], detail }. */
-export function analyzeStory(cut, { thresholds = {}, connectives = [], starts = null } = {}) {
+export function analyzeStory(cut, { thresholds = {}, connectives = [], starts = null, numberAllow = [], shownText = {} } = {}) {
+  const allowRes = numberAllowRes(numberAllow);
   const story = cut.story ?? {};
   const T = { ...thresholds, ...(story.thresholds ?? {}) };
   const escape = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, (c) => `\\${c}`);
@@ -257,13 +281,14 @@ export function analyzeStory(cut, { thresholds = {}, connectives = [], starts = 
   // 7 connectives
   if (wordsTotal && connRate < T.connectivesPer1000) add('connectives', 'warn', `${connRate} ${connectives.join('/')} per 1,000 spoken words (${connTotal} in ${wordsTotal}), wanted ${T.connectivesPer1000}`);
 
-  // 8 number-without-picture
+  // 8 number-without-picture: a number the voice says must be on screen (an error). Plain rates in numberAllow
+  // ("sixty times a second") are taken out of the voice first; they need no picture.
   for (const b of bs) {
-    const said = numbersIn(b.voice);
+    const said = numbersIn(withoutAllowed(b.voice, allowRes));
     if (!said.length) continue;
-    const shown = new Set([...numbersIn(strings(b.verify).join(' ')), ...numbersIn(strings(b.fx?.chips).join(' ')), ...strings(b.numbersShown).flatMap((s) => numbersIn(s))]);
+    const shown = new Set([...numbersIn(strings(b.verify).join(' ')), ...numbersIn(strings(b.fx?.chips).join(' ')), ...numbersIn(strings(b.fx?.target).join(' ')), ...strings(b.numbersShown).flatMap((s) => numbersIn(s)), ...numbersIn(shownText[b.n])]);
     const missing = [...new Set(said)].filter((n) => !shown.has(n));
-    if (missing.length) add('number-without-picture', 'warn', `said but not shown: ${missing.join(', ')}`, [b]);
+    if (missing.length) add('number-without-picture', 'error', `said but not shown: ${missing.join(', ')}`, [b]);
   }
 
   // 9 plain-footage-narration

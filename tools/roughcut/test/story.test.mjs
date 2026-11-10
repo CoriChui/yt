@@ -126,6 +126,43 @@ test('number-without-picture: numerals and spoken numbers must be on screen', ()
   assert.equal(find(analyzeStory(c), 'number-without-picture'), undefined);
 });
 
+test('number-without-picture is an error, and names the beat', () => {
+  const c = good();
+  c.beats[1].voice = 'It ran 40 times because we asked, but then it stopped.';
+  const f = find(analyzeStory(c), 'number-without-picture');
+  assert.equal(f.level, 'error');
+  assert.equal(f.beats[0].n, 2);
+});
+
+test('number-without-picture: plain rates from the allow list need no picture, a bare count still does', () => {
+  const c = good();
+  c.beats[0].voice = 'It redraws sixty times a second because the loop is tight, but nothing else moves, so it stays calm, then it ends, which is fine.';
+  assert.equal(find(analyzeStory(c), 'number-without-picture'), undefined);
+  c.beats[0].voice = 'It runs at twenty-four frames per second and two hundred times a second, because we asked, but it is fine, so we keep it, then we go, which is it.';
+  assert.equal(find(analyzeStory(c), 'number-without-picture'), undefined);
+  c.beats[0].voice = 'It ran sixty times because we asked, but it is fine, so we keep it, then we go, which is it.';
+  assert.match(find(analyzeStory(c), 'number-without-picture').detail, /60/);
+  // a number next to an allowed phrase is still checked
+  c.beats[0].voice = 'It ran 40 tests, sixty times a second, because we asked, but it is fine, so we keep it, then we go, which is it.';
+  assert.match(find(analyzeStory(c), 'number-without-picture').detail, /40/);
+  assert.doesNotMatch(find(analyzeStory(c), 'number-without-picture').detail, /60/);
+});
+
+test('number-without-picture: the allow list is config, and a bad pattern says so', () => {
+  const c = good();
+  c.beats[0].voice = 'It has seven lanes, because we said so, but it is fine, so we keep it, then we go, which is it.';
+  assert.ok(find(analyze(c, { ...config.story, numberAllow: [] }), 'number-without-picture'));
+  assert.equal(find(analyze(c, { ...config.story, numberAllow: ['{number} lanes'] }), 'number-without-picture'), undefined);
+  assert.throws(() => analyze(c, { ...config.story, numberAllow: ['(unclosed'] }), /numberAllow/);
+});
+
+test('number-without-picture: text a motion shot draws or OCR reads on the beat counts as shown', () => {
+  const c = good();
+  c.beats[2].voice = 'It took 12 tries, because it fails, but it is fine, so we keep it, then we go, which is it.';
+  assert.ok(find(analyzeStory(c), 'number-without-picture'));
+  assert.equal(find(analyze(c, { ...config.story, shownText: { 3: '12 tries' } }), 'number-without-picture'), undefined);
+});
+
 test('numbersIn and spokenWords', () => {
   assert.deepEqual(numbersIn('82,922 numbers, 3.5 s and twenty-one'), [82922, 3.5, 21]);
   assert.deepEqual(numbersIn('One judge run, one wrong. Thirty-three drops to eighteen'), [33, 18]);

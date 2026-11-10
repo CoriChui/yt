@@ -84,6 +84,17 @@ test('line vs picture: a spoken number must be on screen', () => {
   assert.equal(linePicture(cut([{ ...said, voice: 'It took forty-seven tries.' }]), { config }).length, 1)
 })
 
+test('line vs picture: a plain rate in the config allow list needs no picture, any other number still does', () => {
+  const rate = beat({ label: 'Rate', voice: 'It redraws sixty times a second.' })
+  assert.deepEqual(linePicture(cut([rate]), { config }), [])
+  const mixed = beat({ label: 'Mixed', voice: 'It ran 47 tests, sixty times a second.' })
+  const r = linePicture(cut([mixed]), { config })
+  assert.equal(r.length, 1)
+  assert.match(r[0], /47/)
+  assert.doesNotMatch(r[0], /60/)
+  assert.equal(linePicture(cut([rate]), { config: { ...config, story: { ...config.story, numberAllow: [] } } }).length, 1)
+})
+
 test('line vs picture: a named thing must be on screen too', () => {
   const named = beat({ label: 'Tool', voice: 'Then it opened Ghostty and ran `npm test`.' })
   const r = linePicture(cut([named]), { config }).join('\n')

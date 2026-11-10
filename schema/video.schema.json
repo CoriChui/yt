@@ -35,7 +35,8 @@
       "properties": {
         "artifact": { "type": "string" }, "use": { "type": "string" }, "claim": { "type": "string" },
         "thresholds": { "type": "object", "additionalProperties": { "type": "number" } },
-        "connectives": { "type": "array", "items": { "type": "string" } }
+        "connectives": { "type": "array", "items": { "type": "string" } },
+        "numberAllow": { "type": "array", "items": { "type": "string", "minLength": 1 } }
       }
     },
     "scout": {
