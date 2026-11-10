@@ -24,7 +24,8 @@
     "bannedWords": [],
     "numberAllow": [
       "{number} (?:times|frames|ticks|beats|steps) (?:a|per|every|each) (?:second|minute|hour|day)\\b",
-      "{number} ?(?:frames per second|fps|hz|hertz)\\b"
+      "{number} ?(?:frames per second|fps|hz|hertz)\\b",
+      "{number} (?!(?:seconds?|secs?|minutes?|mins?|hours?|hrs?|days?|weeks?|months?|years?|ms|milliseconds?|times|percent|dollars?|bucks|euros?|cents?|points?|pts|scores?|versions?|bytes|kb|mb|gb)\\b)[a-z]+s\\b"
     ]
   },
   "privacy": {

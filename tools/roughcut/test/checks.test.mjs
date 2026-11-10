@@ -73,26 +73,39 @@ test('honesty: a demo recorded later says so in the voice', () => {
 })
 
 test('line vs picture: a spoken number must be on screen', () => {
-  const said = beat({ label: 'Tries', voice: 'It took 47 tries.' })
+  const said = beat({ label: 'Tries', voice: 'It took 47 seconds.' })
   const r = linePicture(cut([said]), { config })
   assert.equal(r.length, 1)
   assert.match(r[0], /^beat 1 "Tries" at 0:00\.0 \(source A 0:00\): /)
   assert.match(r[0], /47/)
   assert.deepEqual(linePicture(cut([{ ...said, numbersShown: ['47'] }]), { config }), [])
-  assert.deepEqual(linePicture(cut([{ ...said, verify: ['47 tries'] }]), { config }), [])
+  assert.deepEqual(linePicture(cut([{ ...said, verify: ['47 seconds'] }]), { config }), [])
   assert.deepEqual(linePicture(cut([said]), { config, ocrByBeat: { 1: 'attempt 47 of 47' } }), [])
-  assert.equal(linePicture(cut([{ ...said, voice: 'It took forty-seven tries.' }]), { config }).length, 1)
+  assert.equal(linePicture(cut([{ ...said, voice: 'It took forty-seven seconds.' }]), { config }).length, 1)
 })
 
 test('line vs picture: a plain rate in the config allow list needs no picture, any other number still does', () => {
   const rate = beat({ label: 'Rate', voice: 'It redraws sixty times a second.' })
   assert.deepEqual(linePicture(cut([rate]), { config }), [])
-  const mixed = beat({ label: 'Mixed', voice: 'It ran 47 tests, sixty times a second.' })
+  const mixed = beat({ label: 'Mixed', voice: 'It ran 47 percent, sixty times a second.' })
   const r = linePicture(cut([mixed]), { config })
   assert.equal(r.length, 1)
   assert.match(r[0], /47/)
   assert.doesNotMatch(r[0], /60/)
   assert.equal(linePicture(cut([rate]), { config: { ...config, story: { ...config.story, numberAllow: [] } } }).length, 1)
+})
+
+test('line vs picture: a bare count of things needs no picture, a measurement still does', () => {
+  for (const v of ['It ran a hundred lines.', 'It ran three agents.', 'It ran 40 files.']) {
+    assert.deepEqual(linePicture(cut([beat({ label: 'C', voice: v })]), { config }), [], v)
+  }
+  for (const v of ['It took 40 seconds.', 'It was 3 times faster.', 'It got 40 points.', 'It used 40 percent.', 'It ran 40.']) {
+    assert.equal(linePicture(cut([beat({ label: 'M', voice: v })]), { config }).length, 1, v)
+  }
+  const r = linePicture(cut([beat({ label: 'X', voice: 'It ran 3 agents for 40 seconds.' })]), { config })
+  assert.equal(r.length, 1)
+  assert.match(r[0], /40/)
+  assert.doesNotMatch(r[0], /\b3\b/)
 })
 
 test('line vs picture: a named thing must be on screen too', () => {
@@ -146,7 +159,7 @@ test('yt cut honesty runs honesty and line vs picture with the motion list', () 
   const g = beat({ label: 'Card', src: 'T', type: 'graphic', evidence: 'illustration', voice: 'Three steps.' })
   const motion = { shots: [{ name: 'c', composition: 'Card', beat: 1, props: { title: 'Three steps (illustration)', items: ['3'] } }] }
   assert.equal(run(video(cut([g]), { motion }), 'honesty').status, 0)
-  const bad = run(video(cut([beat({ label: 'Tries', voice: 'It took 47 tries.' })])), 'honesty')
+  const bad = run(video(cut([beat({ label: 'Tries', voice: 'It took 47 seconds.' })])), 'honesty')
   assert.equal(bad.status, 1)
   assert.match(bad.stdout, /beat 1 "Tries".*47/)
 })

@@ -114,7 +114,7 @@ test('connectives: rate per 1,000 spoken words', () => {
 
 test('number-without-picture: numerals and spoken numbers must be on screen', () => {
   const c = good();
-  c.beats[0].voice = 'It took 12 tries and thirty-three runs, because it fails.';
+  c.beats[0].voice = 'It took 12 seconds and thirty-three minutes, because it fails.';
   let r = analyzeStory(c);
   assert.match(find(r, 'number-without-picture').detail, /12, 33/);
   c.beats[0].verify = ['passed: 12 of 12'];
@@ -143,9 +143,26 @@ test('number-without-picture: plain rates from the allow list need no picture, a
   c.beats[0].voice = 'It ran sixty times because we asked, but it is fine, so we keep it, then we go, which is it.';
   assert.match(find(analyzeStory(c), 'number-without-picture').detail, /60/);
   // a number next to an allowed phrase is still checked
-  c.beats[0].voice = 'It ran 40 tests, sixty times a second, because we asked, but it is fine, so we keep it, then we go, which is it.';
+  c.beats[0].voice = 'It ran 40 percent, sixty times a second, because we asked, but it is fine, so we keep it, then we go, which is it.';
   assert.match(find(analyzeStory(c), 'number-without-picture').detail, /40/);
   assert.doesNotMatch(find(analyzeStory(c), 'number-without-picture').detail, /60/);
+});
+
+test('number-without-picture: a bare count of things needs no picture, a measurement still does', () => {
+  const tail = ', because we asked, but it is fine, so we keep it, then we go, which is it.';
+  const c = good();
+  for (const ok of ['It ran a hundred lines', 'It ran three agents', 'It ran 40 files', 'It ran forty-seven tries']) {
+    c.beats[0].voice = ok + tail;
+    assert.equal(find(analyzeStory(c), 'number-without-picture'), undefined, ok);
+  }
+  for (const bad of ['It took 40 seconds', 'It took 2 minutes', 'It took 3 hours', 'It took 5 days', 'It took 9 weeks', 'It took 300 ms', 'It cost 40 dollars', 'It was 3 times faster', 'It got 40 points', 'It shipped 3 versions', 'It used 40 percent', 'It ran 40']) {
+    c.beats[0].voice = bad + tail;
+    assert.match(find(analyzeStory(c), 'number-without-picture')?.detail ?? '', /\d/, bad);
+  }
+  c.beats[0].voice = 'It ran 3 agents for 40 seconds' + tail;
+  const d = find(analyzeStory(c), 'number-without-picture').detail;
+  assert.match(d, /40/);
+  assert.doesNotMatch(d, /\b3\b/);
 });
 
 test('number-without-picture: the allow list is config, and a bad pattern says so', () => {
@@ -158,9 +175,9 @@ test('number-without-picture: the allow list is config, and a bad pattern says s
 
 test('number-without-picture: text a motion shot draws or OCR reads on the beat counts as shown', () => {
   const c = good();
-  c.beats[2].voice = 'It took 12 tries, because it fails, but it is fine, so we keep it, then we go, which is it.';
+  c.beats[2].voice = 'It took 12 seconds, because it fails, but it is fine, so we keep it, then we go, which is it.';
   assert.ok(find(analyzeStory(c), 'number-without-picture'));
-  assert.equal(find(analyze(c, { ...config.story, shownText: { 3: '12 tries' } }), 'number-without-picture'), undefined);
+  assert.equal(find(analyze(c, { ...config.story, shownText: { 3: '12 seconds' } }), 'number-without-picture'), undefined);
 });
 
 test('numbersIn and spokenWords', () => {
