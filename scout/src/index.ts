@@ -17,6 +17,7 @@ import { ensureReachJob, videoDetail } from './yt/analytics.js';
 import { setState } from './db.js';
 import { suggestFor } from './hooks/suggest.js';
 import { searchRecent } from './yt/recent.js';
+import { recordPick } from './idea/ledger.js';
 
 const argv = process.argv.slice(2);
 const has = (flag: string) => argv.includes(flag);
@@ -126,6 +127,7 @@ async function session(): Promise<boolean> {
       const [id, word, ...reason] = after('--verdict');
       if (!id || !word) throw new Error('usage: --verdict <pitch-id> <taken|skipped|liked> [reason]');
       const p = addVerdict(id, word, reason.join(' '), now);
+      recordPick(p.id, word, now);
       console.log(`${word}: ${p.title}`);
       console.log(verdictUndoHint(p.id));
     });
@@ -136,6 +138,7 @@ async function session(): Promise<boolean> {
       const [id] = after('--verdict-undo');
       if (!id) throw new Error('usage: --verdict-undo <pitch-id>');
       const { pitch, voided } = undoVerdict(id, now);
+      if (voided.verdict === 'taken') recordPick(pitch.id, 'undo-taken', now);
       console.log(`undone: ${voided.verdict} on ${pitch.title} (${voided.at})`);
     });
     return true;
