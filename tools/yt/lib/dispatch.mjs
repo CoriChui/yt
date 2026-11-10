@@ -23,6 +23,7 @@ export const TOOLS = {
   scout: { exec: 'scout/bin/scout' },
   session: 'session/session.mjs',
   shipped: 'measure/shipped.mjs',
+  stats: 'roughcut/stats.mjs',
   storyboard: 'storyboard/storyboard.mjs',
   wall: 'wall/wall.mjs',
 }

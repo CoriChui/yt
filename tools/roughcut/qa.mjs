@@ -27,6 +27,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { expandHome } from '../core/lib/project.mjs';
+import { errorsByRule, writeStepStats } from '../core/lib/timings.mjs';
 import { closure, sceneFile } from '../motion/lib/cache.mjs';
 import { shotsByBeat } from './lib/shot-beats.mjs';
 import { focusDir, focusFile, pickFocus } from './focus.mjs';
@@ -798,6 +799,7 @@ export async function runQa(ctx, opts = {}) {
   const r = await qa(ctx, opts);
   const c = r.meta.counts;
   const secs = ((Date.now() - t0) / 1000).toFixed(0);
+  writeStepStats({ qa: { errors: c.error, warnings: c.warn, rules: errorsByRule(r.flags), mode: r.meta.mode } });
   console.log(`yt cut qa${opts.gate ? ' --gate' : ''}: ${c.error} errors, ${c.warn} warnings, ${c.info} notes, ${r.meta.waived} waived (${r.meta.mode}, ${secs} s)`);
   const listWaivers = () => {
     for (const w of r.waiversChanged) console.log(`  waiver to re-check: ${w.where}: "${w.allow.join('", "')}" (${w.why}); ${w.reason}`);

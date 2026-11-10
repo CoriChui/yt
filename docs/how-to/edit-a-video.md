@@ -35,7 +35,7 @@ In order, stopping at the first failure:
 - `qa`: the QA gate on the changed beats (`--all` for every beat).
 - `resolve` (with `--resolve`): clicks Workspace > Scripts > yt_import in Resolve and reads its report.
 
-Each step's full output is in `<output>/build/`, and `timings.jsonl` there keeps every round's step times. `yt build` refuses to run while OBS records.
+Each step's full output is in `<output>/build/`, and `timings.jsonl` there keeps every round's step times (see [Read the build timings](read-build-timings.md)). `yt build` refuses to run while OBS records.
 
 If Resolve can't be clicked (it's closed, playing back, or the terminal has no Accessibility permission), `yt build` prints the FCPXML path and the steps to import it by hand, and says Resolve does not have the new timeline yet.
 

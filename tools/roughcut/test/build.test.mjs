@@ -160,3 +160,16 @@ test('yt build --final refuses a cut whose storyboard the owner has not approved
   assert.equal(r.status, 1)
   assert.match(r.stderr, /storyboard is not approved/)
 })
+
+test('a step that writes sub-timings to its side file has them kept in timings.jsonl', async () => {
+  const dir = tmp()
+  const run = async step => {
+    if (step.name === 'focus') fs.writeFileSync(step.stats, JSON.stringify({ motion: { shots: [{ name: 'a', sec: 3, cached: false, why: ['props'] }] } }))
+    return { ok: true, output: 'done\n' }
+  }
+  await runBuild([{ name: 'lint', argv: [] }, { name: 'focus', argv: [] }], { run, logDir: dir, label: 'cut', print: () => {} })
+  const row = JSON.parse(fs.readFileSync(path.join(dir, 'timings.jsonl'), 'utf8').trim())
+  assert.equal(row.kind, 'build')
+  assert.equal(row.steps.find(s => s.name === 'focus').detail.motion.shots[0].name, 'a')
+  assert.equal(row.steps.find(s => s.name === 'lint').detail, undefined)
+})

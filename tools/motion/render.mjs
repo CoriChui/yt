@@ -24,6 +24,7 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 import { expandHome, findProjectRoot, loadConfig } from '../core/lib/project.mjs'
+import { recordMotionRun, whyOf } from '../core/lib/timings.mjs'
 import { PROFILES, assetSignature, changedParts, encodeOptions, keyFile, keyParts, partsFile, profileFile, readKey, renderKey } from './lib/cache.mjs'
 import { lengthOf, shotProps } from './lib/shots.mjs'
 
@@ -117,6 +118,10 @@ export function openList(listFile) {
 export async function main(args) {
   if (!args[0]) fail('usage: yt motion render <motion.json> [--only a,b] [--still] [--final]')
   const listFile = path.resolve(args[0])
+  whyOf() // --why "text": what this run is for, kept in timings.jsonl
+  const runAt = new Date().toISOString()
+  const runT0 = Date.now()
+  const shots = [] // for timings.jsonl: each shot's seconds, frames, whether it was kept, and why it re-rendered
   const { list, config, rel, out, cut } = openList(listFile)
   const oi = args.indexOf('--only')
   const only = oi >= 0 ? args[oi + 1].split(',') : null
@@ -165,6 +170,7 @@ export async function main(args) {
     for (const job of jobs) {
       if (!still && !force && fs.existsSync(job.file) && readKey(job.file) === job.key) {
         console.log(`  ${shot.name}: current, kept ${job.file}`)
+        shots.push({ name: shot.name, sec: 0, frames: Math.round(p.props.seconds * fps), cached: true })
         continue
       }
       let old = null
@@ -173,7 +179,7 @@ export async function main(args) {
       todo.push({ ...p, ...job, why })
     }
   }
-  if (!todo.length) return true
+  if (!todo.length) { recordMotionRun({ profile, concurrency, sec: +((Date.now() - runT0) / 1000).toFixed(1), shots }, { config, at: runAt }); return true }
 
   const { bundle } = await import('@remotion/bundler')
   const { selectComposition, renderMedia, renderStill } = await import('@remotion/renderer')
@@ -200,10 +206,12 @@ export async function main(args) {
         fs.writeFileSync(keyFile(t.file), t.key)
         fs.writeFileSync(partsFile(t.file), JSON.stringify(t.parts))
       } else if (t.key) fs.writeFileSync(keyFile(t.file), t.key)
+      shots.push({ name: t.shot.name, sec: +((Date.now() - t1) / 1000).toFixed(1), frames: still ? 1 : Math.round(t.props.seconds * t.props.format.fps), cached: false, why: t.why ?? undefined })
       console.log(`  ${t.shot.name}: ${t.props.seconds.toFixed(1)} s -> ${t.file} (${((Date.now() - t1) / 1000).toFixed(0)} s, ${profile}${t.why ? `, changed: ${t.why.join(', ')}` : ''})`)
     }
   } finally {
     fs.rmSync(bundleOut, { recursive: true, force: true })
+    recordMotionRun({ profile, concurrency, sec: +((Date.now() - runT0) / 1000).toFixed(1), shots }, { config, at: runAt })
   }
   return true
 }

@@ -1,12 +1,13 @@
 #!/usr/bin/env node
-// yt build [cut.json] [--final] [--all] [--resolve] [--no-verify]
+// yt build [cut.json] [--final] [--all] [--resolve] [--no-verify] [--why "text"]
 //
 // One editing round in the spec's order: lint, story, coverage, verify, honesty (after verify, so the
 // line-vs-picture check has the OCR text), focus renders, captions (config captions.script, by default
 // yt audio captions), timeline, preview, the QA gate (--changed beats unless --all), and with --resolve
 // the import into Resolve. Each step's full output goes to a log under <video output>/build; the screen gets one
 // line per step with its time, and the last lines of the step that failed. Stops at the first failure.
-// Every run appends its step times to timings.jsonl, so the slow step is measured, not guessed.
+// Every run appends its step times to timings.jsonl (yt stats reads it), so the slow step is measured, not guessed.
+// --why "text" says what the run is for.
 // Refuses to start while OBS records (renders make a recording stutter). The last line always names
 // the timeline and says whether Resolve has it.
 import { spawn } from 'node:child_process'
@@ -17,6 +18,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { isRecording } from '../../hooks/lib/context.mjs'
 import { storyboardGate } from '../storyboard/lib/approval.mjs'
 import { expandHome, loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
+import { logRun, readStepStats, whyOf } from '../core/lib/timings.mjs'
 import { machine, runResolve } from './lib/resolve-click.mjs'
 import { motionListFor } from './lib/shot-beats.mjs'
 
@@ -72,10 +74,14 @@ export async function runBuild(steps, { run, logDir, label, now = () => Date.now
   const t0 = now()
   for (const step of steps) {
     const log = path.join(logDir, `${label}-${step.name}.log`)
+    // the step writes its sub-timings (shots, QA rules) to this file; the build reads it after the step
+    const stats = path.join(logDir, `${label}-${step.name}.stats.json`)
+    fs.rmSync(stats, { force: true })
+    step.stats = stats
     const s0 = now()
     const { ok, output } = await run(step, log)
     const sec = (now() - s0) / 1000
-    const row = { name: step.name, ok, sec, note: ok ? (tail(output, 1)[0] ?? '').slice(0, 100) : `see ${log}`, log }
+    const row = { name: step.name, ok, sec, note: ok ? (tail(output, 1)[0] ?? '').slice(0, 100) : `see ${log}`, log, detail: readStepStats(stats) ?? undefined }
     done.push(row)
     print(summaryLine(row))
     if (!ok) {
@@ -86,7 +92,7 @@ export async function runBuild(steps, { run, logDir, label, now = () => Date.now
   const ok = done.length === steps.length && done.every(s => s.ok)
   const total = (now() - t0) / 1000
   print(`  ${'total'.padEnd(9)} ${(ok ? 'ok' : 'stopped').padEnd(7)}${fmtSec(total).padStart(10)}`)
-  fs.appendFileSync(path.join(logDir, 'timings.jsonl'), JSON.stringify({ at: new Date(t0).toISOString(), cut: label, ok, total: +total.toFixed(1), steps: done.map(({ name, ok: o, sec }) => ({ name, ok: o, sec: +sec.toFixed(1) })) }) + '\n')
+  logRun('build', { at: new Date(t0).toISOString(), cut: label, ok, total: +total.toFixed(1), steps: done.map(({ name, ok: o, sec, detail }) => ({ name, ok: o, sec: +sec.toFixed(1), ...(detail ? { detail } : {}) })) }, path.join(logDir, 'timings.jsonl'))
   return { ok, steps: done }
 }
 
@@ -94,7 +100,7 @@ export async function runBuild(steps, { run, logDir, label, now = () => Date.now
 function runNode(step, logFile) {
   return new Promise(resolve => {
     const fd = fs.openSync(logFile, 'w')
-    const child = spawn(process.execPath, step.argv, { stdio: ['ignore', fd, fd] })
+    const child = spawn(process.execPath, step.argv, { stdio: ['ignore', fd, fd], env: { ...process.env, ...(step.stats ? { YT_STEP_STATS: step.stats } : {}) } })
     child.on('close', code => {
       fs.closeSync(fd)
       resolve({ ok: code === 0, output: fs.readFileSync(logFile, 'utf8') })
@@ -192,12 +198,13 @@ export async function build({ root, config, file }, opts = {}) {
 }
 
 export async function main(args) {
+  whyOf() // --why "text": what this run is for, kept in timings.jsonl
   let root
   try { root = resolveProjectRoot({ cwd: process.cwd(), env: process.env }) } catch (e) { console.error(`yt build: ${e.message}`); return false }
   if (!root) { console.error(`yt build: run it in a video folder (no video.json in ${process.cwd()} or above)`); return false }
   const { config, errors } = loadConfig(root)
   for (const e of errors) console.error(`yt build: config problem, defaults used: ${e}`)
-  const file = path.resolve(args.find(a => !a.startsWith('--')) ?? path.join(root, 'cut.json'))
+  const file = path.resolve(args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--why') ?? path.join(root, 'cut.json'))
   if (!fs.existsSync(file)) { console.error(`yt build: no cut list at ${file}`); return false }
   return build({ root, config, file }, { final: args.includes('--final'), all: args.includes('--all'), resolve: args.includes('--resolve'), verify: !args.includes('--no-verify') })
 }
