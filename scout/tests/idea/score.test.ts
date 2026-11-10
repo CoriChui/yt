@@ -1,0 +1,141 @@
+import { describe, it, expect, beforeEach } from 'vitest';
+import { freshDb } from '../helpers.js';
+import { getDb } from '../../src/db.js';
+import { upsertSignal } from '../../src/hooks/types.js';
+import { loadIdeaConfig } from '../../src/idea/config.js';
+import { ideaTerms, matchSignals } from '../../src/idea/signals.js';
+import { codeParts, judgeParts, overall, readJudge, tieGroups, verdictOf } from '../../src/idea/score.js';
+import type { Judge, NicheStats, Part, SignalMatch } from '../../src/idea/types.js';
+
+const cfg = loadIdeaConfig();
+const NOW = new Date('2026-11-10T12:00:00Z');
+const daysAgo = (n: number) => new Date(NOW.getTime() - n * 86400_000);
+
+const stats: NicheStats = {
+  n: 40, hiddenSubs: 2, small: 20, winners: 9, smallWinners: 6, breakoutShare: 0.3, thin: false,
+  day28: { p25: 2000, p50: 10000, p75: 30000 }, viewsPerDay: 900, likesPer1k: 38, commentsPer1k: 4, lengthMin: 11,
+};
+const noSignals: SignalMatch = { recent: [], asks: [] };
+const base = { stats, made: [], suggestions: ['a', 'b'], signals: noSignals, effortDays: 4, trendLifeDays: 30, failures: {} };
+const part = (parts: Part[], key: string) => parts.find((p) => p.key === key)!;
+
+const judge = (over: Partial<Judge> = {}): Record<string, unknown> => ({
+  packaging: { score: 80, why: 'stands apart', refs: ['o:abc'] },
+  impact: { score: 80, why: 'opens a series', refs: ['c:1'] },
+  feasibility: { score: 80, why: 'four days', refs: ['effortDays'], pass: true },
+  grades: { entertaining: 4, useful: 3, trendy: 4 },
+  rulesOk: true, strong: 'small channels win', risk: 'a small build', better: 'one prompt only',
+  ...over,
+});
+
+describe('ideaTerms', () => {
+  it('keeps the words that matter', () => {
+    const t = ideaTerms('An AI agent builds a CLI timer');
+    expect(t).toEqual(expect.arrayContaining(['agent', 'builds', 'cli', 'timer']));
+    expect(t).not.toContain('an');
+  });
+});
+
+describe('matchSignals', () => {
+  beforeEach(() => freshDb());
+  it('takes recent signals and viewer asks that share 2 or more words with the idea', () => {
+    upsertSignal({ id: 'hn:1', source: 'hn', url: 'u1', title: 'Agent builds a timer in Rust', score: 300 }, daysAgo(3));
+    upsertSignal({ id: 'hn:2', source: 'hn', url: 'u2', title: 'Agent builds a timer again', score: 50 }, daysAgo(20));
+    upsertSignal({ id: 'reddit:3', source: 'reddit', url: 'u3', title: 'Timer only', score: 1 }, daysAgo(1));
+    const ins = getDb().prepare('INSERT INTO comment_requests (id, video_id, text, likes, published_at, fetched_at) VALUES (?, ?, ?, ?, ?, ?)');
+    ins.run('c1', 'v', 'please make an agent build a timer', 12, NOW.toISOString(), NOW.toISOString());
+    ins.run('c2', 'v', 'more timer videos', 3, NOW.toISOString(), NOW.toISOString());
+    const m = matchSignals(ideaTerms('agent builds timer'), NOW, cfg);
+    expect(m.recent.map((r) => r.id)).toEqual(['hn:1']);
+    expect(m.asks.map((a) => a.id)).toEqual(['c1']);
+  });
+});
+
+describe('codeParts', () => {
+  it('scores demand, breakout, competition, trend and influence from the data', () => {
+    const p = codeParts({ ...base, made: [{ url: 'x', title: 't', channel: 'c', views: 1 }, { url: 'y', title: 't', channel: 'c', views: 1 }] }, cfg);
+    expect(part(p, 'demand').score).toBe(60);
+    expect(part(p, 'breakout').score).toBe(60);
+    expect(part(p, 'competition').score).toBe(70);
+    expect(part(p, 'trend').score).toBe(0);
+    expect(p.every((x) => x.kind === 'code')).toBe(true);
+    expect(p.reduce((s, x) => s + x.weight, 0)).toBe(60);
+  });
+  it('a trend that ends before upload scores 0 and says so', () => {
+    const signals: SignalMatch = { recent: [{ id: 'hn:1', source: 'hn', title: 't', score: 100, url: 'u' }], asks: [] };
+    const t = part(codeParts({ ...base, signals, effortDays: 5, trendLifeDays: 10 }, cfg), 'trend');
+    expect(t.score).toBe(0);
+    expect(t.why).toMatch(/ends before upload/);
+    expect(part(codeParts({ ...base, signals }, cfg), 'trend').score).toBe(20);
+  });
+  it('influence adds HN points, other signals and a big maker', () => {
+    const signals: SignalMatch = { recent: [{ id: 'hn:1', source: 'hn', title: 't', score: 200, url: 'u' }, { id: 'reddit:1', source: 'reddit', title: 't', score: 1, url: 'u' }], asks: [] };
+    const made = [{ url: 'x', title: 't', channel: 'big', views: 50000 }];
+    expect(part(codeParts({ ...base, signals, made }, cfg), 'influence').score).toBe(70);
+  });
+  it('a failed step fails its parts instead of guessing', () => {
+    const p = codeParts({ ...base, stats: null, made: null, failures: { sample: 'no network', made: 'quota' } }, cfg);
+    expect(part(p, 'demand')).toMatchObject({ score: null, failed: 'no network' });
+    expect(part(p, 'breakout')).toMatchObject({ score: null, failed: 'no network' });
+    expect(part(p, 'competition')).toMatchObject({ score: null, failed: 'quota' });
+  });
+});
+
+describe('readJudge', () => {
+  it('accepts a full judge file', () => {
+    expect(typeof readJudge(judge())).toBe('object');
+  });
+  it('refuses a part with no refs, naming the part', () => {
+    expect(readJudge(judge({ impact: { score: 80, why: 'x', refs: [] } }))).toMatch(/impact/);
+  });
+  it('refuses a score outside 0 to 100 and grades outside 1 to 5', () => {
+    expect(readJudge(judge({ packaging: { score: 120, why: 'x', refs: ['o:a'] } }))).toMatch(/packaging/);
+    expect(readJudge(judge({ grades: { entertaining: 6, useful: 3, trendy: 3 } }))).toMatch(/grades/);
+  });
+  it('refuses a broken channel rule without saying which', () => {
+    expect(readJudge(judge({ rulesOk: false }))).toMatch(/ruleBroken/);
+  });
+});
+
+describe('overall', () => {
+  const all = (score: number | null, failKey?: string): Part[] => {
+    const code = codeParts(base, cfg).map((p) => ({ ...p, score, failed: undefined }));
+    const j = judgeParts(readJudge(judge()) as Judge, cfg).map((p) => ({ ...p, score }));
+    return [...code, ...j].map((p) => (p.key === failKey ? { ...p, score: null, failed: 'no network' } : p));
+  };
+  it('adds the weighted parts up', () => {
+    expect(overall(all(80), stats, cfg)).toEqual({ total: 80, partial: false, capped: false });
+  });
+  it('a failed part counts 0 and marks the total partial', () => {
+    expect(overall(all(80, 'competition'), stats, cfg)).toEqual({ total: 72, partial: true, capped: false });
+  });
+  it('a thin niche caps the total at 60', () => {
+    expect(overall(all(80), { ...stats, thin: true }, cfg)).toEqual({ total: 60, partial: false, capped: true });
+  });
+});
+
+describe('tieGroups', () => {
+  it('groups totals within 5 points of the group top', () => {
+    expect(tieGroups([74, 71, 58], 5)).toEqual([[0, 1], [2]]);
+    expect(tieGroups([74, 69, 64], 5)).toEqual([[0, 1], [2]]);
+    expect(tieGroups([50, 80], 5)).toEqual([[1], [0]]);
+  });
+});
+
+describe('verdictOf', () => {
+  const j = (over: Partial<Judge> = {}) => readJudge(judge(over)) as Judge;
+  it('go, change and drop by the totals, and the feasibility gate', () => {
+    expect(verdictOf(70, j(), cfg).word).toBe('go');
+    expect(verdictOf(50, j(), cfg).word).toBe('change');
+    expect(verdictOf(40, j(), cfg).word).toBe('drop');
+    const fail = j({ feasibility: { score: 20, why: 'three weeks of work', refs: ['effortDays'], pass: false } });
+    expect(verdictOf(70, fail, cfg)).toMatchObject({ word: 'change' });
+    expect(verdictOf(70, fail, cfg).reason).toMatch(/three weeks of work/);
+    expect(verdictOf(40, fail, cfg).word).toBe('drop');
+  });
+  it('a broken channel rule drops the idea and names the rule', () => {
+    const v = verdictOf(90, j({ rulesOk: false, ruleBroken: 'copies a game' }), cfg);
+    expect(v).toMatchObject({ word: 'drop' });
+    expect(v.reason).toMatch(/copies a game/);
+  });
+});

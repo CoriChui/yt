@@ -1,0 +1,34 @@
+import { getDb } from '../db.js';
+import type { IdeaConfig } from './config.js';
+import type { SignalMatch } from './types.js';
+
+const STOP = new Set(['the', 'and', 'for', 'with', 'from', 'into', 'that', 'this', 'you', 'your', 'our', 'are', 'was', 'how', 'what', 'why', 'one', 'can', 'just', 'its', 'has', 'have']);
+/** A signal or a viewer ask counts when it shares at least this many words with the idea. */
+const MIN_SHARED = 2;
+
+const words = (text: string) => text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+
+/** The idea's words that matter: 3 letters or more, no filler words, each once. */
+export function ideaTerms(text: string): string[] {
+  return [...new Set(words(text).filter((w) => w.length >= 3 && !STOP.has(w)))];
+}
+
+const shared = (terms: string[], text: string) => {
+  const have = new Set(words(text));
+  return terms.filter((t) => have.has(t)).length;
+};
+
+/** Recent community signals and viewer asks about the idea, from what the scout already collected. */
+export function matchSignals(terms: string[], now: Date, cfg: IdeaConfig): SignalMatch {
+  const since = new Date(now.getTime() - cfg.trendDays.value * 86400_000).toISOString();
+  const signals = getDb()
+    .prepare('SELECT id, source, title, score, url FROM signals WHERE last_seen >= ? ORDER BY score DESC')
+    .all(since) as SignalMatch['recent'];
+  const asks = getDb()
+    .prepare('SELECT id, text, likes FROM comment_requests ORDER BY likes DESC')
+    .all() as SignalMatch['asks'];
+  return {
+    recent: signals.filter((s) => shared(terms, s.title) >= MIN_SHARED),
+    asks: asks.filter((a) => shared(terms, a.text) >= MIN_SHARED),
+  };
+}

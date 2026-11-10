@@ -1,0 +1,139 @@
+import type { RecentVideo } from '../yt/recent.js';
+import type { IdeaConfig } from './config.js';
+import type { Judge, JudgePart, NicheStats, Part, PartKey, SignalMatch } from './types.js';
+
+export const LABELS: Record<PartKey, string> = {
+  demand: 'Demand', breakout: 'Small channels win', competition: 'Competition', trend: 'Trend', influence: 'Influence',
+  packaging: 'Packaging', impact: 'Impact', feasibility: 'Can you make it',
+};
+
+/** Points per matching search suggestion, and their cap. */
+const PER_SUGGESTION = 5;
+const SUGGESTION_MAX = 20;
+/** Competition: points lost per video made on it in the last 30 days. */
+const PER_MADE = 15;
+/** Trend: points per recent signal about the idea. */
+const PER_SIGNAL = 20;
+/** Influence: HN points per influence point, points per other signal, and the bonus for a maker above the niche. */
+const HN_DIV = 5;
+const PER_OTHER = 10;
+const BIG_MAKER = 20;
+
+const clamp = (n: number) => Math.max(0, Math.min(100, Math.round(n)));
+const k = (n: number) => (n >= 1000 ? `${Math.round(n / 100) / 10}k` : String(Math.round(n)));
+
+export interface CodeInput {
+  stats: NicheStats | null;
+  made: RecentVideo[] | null;
+  suggestions: string[] | null;
+  signals: SignalMatch;
+  effortDays: number;
+  trendLifeDays: number;
+  failures: Record<string, string>;
+}
+
+/** The parts the code computes from data (at least 60 of the 100 points). */
+export function codeParts(i: CodeInput, cfg: IdeaConfig): Part[] {
+  const mk = (key: PartKey, score: number | null, why: string, sources: string[] = [], failed?: string): Part => ({
+    key, label: LABELS[key], kind: 'code', weight: cfg.weights[key].weight, score: failed ? null : score, why, sources, ...(failed ? { failed } : {}),
+  });
+  const sampleFailed = i.failures.sample ?? (i.stats ? undefined : 'no sample');
+  const s = i.stats;
+  const sugg = i.suggestions ?? [];
+
+  const demand = s?.day28
+    ? mk('demand', clamp(25 * Math.log10(s.day28.p50) - 50 + Math.min(SUGGESTION_MAX, PER_SUGGESTION * sugg.length)),
+        `typical small-channel video gets about ${k(s.day28.p50)} views by day 28; ${sugg.length} matching search suggestions${i.suggestions ? '' : ' (suggestions failed)'}`,
+        sugg.map((q) => `q:${q}`))
+    : mk('demand', null, 'no day-28 numbers', [], sampleFailed ?? 'no small-channel videos with a date');
+
+  const breakout = s && s.breakoutShare !== null
+    ? mk('breakout', clamp(s.breakoutShare * 200), `${s.smallWinners} of ${s.small} small-channel videos beat ${cfg.winnerX.value}x their usual views${s.thin ? ' (too thin to judge)' : ''}`)
+    : mk('breakout', null, 'no small-channel videos', [], sampleFailed ?? 'no small-channel videos');
+
+  const competition = i.made
+    ? mk('competition', clamp(100 - PER_MADE * i.made.length), `${i.made.length} made in the last 30 days`, i.made.map((m) => m.url))
+    : mk('competition', null, 'not checked', [], i.failures.made ?? 'not checked in the quick pass');
+
+  const ends = i.trendLifeDays < i.effortDays + cfg.buildBufferDays.value;
+  const recent = i.signals.recent;
+  const trend = mk('trend', ends ? 0 : clamp(PER_SIGNAL * recent.length),
+    ends
+      ? `the trend ends before upload (${i.trendLifeDays} days left, about ${i.effortDays + cfg.buildBufferDays.value} days to upload)`
+      : `${recent.length} signals about it in the last ${cfg.trendDays.value} days`,
+    recent.map((r) => r.id));
+
+  const hn = recent.filter((r) => r.source === 'hn').reduce((t, r) => t + r.score, 0);
+  const others = recent.filter((r) => r.source !== 'hn').length;
+  const p75 = s?.day28?.p75 ?? Infinity;
+  const bigMaker = (i.made ?? []).some((m) => m.views > p75);
+  const influence = mk('influence', clamp(hn / HN_DIV + PER_OTHER * others + (bigMaker ? BIG_MAKER : 0)),
+    `${hn} HN points, ${others} other signals${bigMaker ? ', a recent maker above the niche' : ''}`,
+    recent.map((r) => r.url));
+
+  return [demand, breakout, competition, trend, influence];
+}
+
+const isPart = (v: unknown): v is JudgePart => {
+  const p = v as JudgePart;
+  return !!p && typeof p.score === 'number' && p.score >= 0 && p.score <= 100 && typeof p.why === 'string'
+    && Array.isArray(p.refs) && p.refs.length > 0 && p.refs.every((r) => typeof r === 'string' && r.trim() !== '');
+};
+const text = (v: unknown) => typeof v === 'string' && v.trim() !== '';
+
+/** The scorer agent's judge.json, or the reason it is refused. */
+export function readJudge(raw: unknown): Judge | string {
+  if (!raw || typeof raw !== 'object') return 'judge.json is not an object';
+  const r = raw as Record<string, unknown>;
+  for (const key of ['packaging', 'impact', 'feasibility'] as const) {
+    if (!isPart(r[key])) return `${key} needs a score 0 to 100, a why, and at least one ref`;
+  }
+  if (typeof (r.feasibility as { pass?: unknown }).pass !== 'boolean') return 'feasibility needs pass: true or false';
+  const g = r.grades as Record<string, unknown> | undefined;
+  if (!g || !['entertaining', 'useful', 'trendy'].every((a) => Number.isInteger(g[a]) && (g[a] as number) >= 1 && (g[a] as number) <= 5)) {
+    return 'grades need entertaining, useful and trendy as whole numbers 1 to 5';
+  }
+  if (typeof r.rulesOk !== 'boolean') return 'rulesOk must be true or false';
+  if (!r.rulesOk && !text(r.ruleBroken)) return 'rulesOk is false: ruleBroken must say which rule';
+  for (const key of ['strong', 'risk', 'better'] as const) if (!text(r[key])) return `${key} is missing`;
+  return r as unknown as Judge;
+}
+
+export function judgeParts(j: Judge, cfg: IdeaConfig): Part[] {
+  return (['packaging', 'impact', 'feasibility'] as const).map((key) => ({
+    key, label: LABELS[key], kind: 'judge' as const, weight: cfg.weights[key].weight, score: clamp(j[key].score), why: j[key].why, sources: j[key].refs,
+  }));
+}
+
+/** The total: weighted parts, a failed part counts 0; a thin niche caps it. */
+export function overall(parts: Part[], stats: NicheStats | null, cfg: IdeaConfig): { total: number; partial: boolean; capped: boolean } {
+  const raw = Math.round(parts.reduce((t, p) => t + ((p.score ?? 0) * p.weight) / 100, 0));
+  const partial = parts.some((p) => p.score === null || p.failed);
+  const capped = !!stats?.thin && raw > cfg.thin.cap;
+  return { total: capped ? cfg.thin.cap : raw, partial, capped };
+}
+
+/** Indexes grouped high to low; a group holds totals within `gap` of its top. */
+export function tieGroups(totals: number[], gap: number): number[][] {
+  const order = totals.map((t, i) => [t, i] as const).sort((a, b) => b[0] - a[0]);
+  const groups: number[][] = [];
+  let top = Infinity;
+  for (const [t, i] of order) {
+    if (groups.length && top - t <= gap) groups[groups.length - 1].push(i);
+    else {
+      groups.push([i]);
+      top = t;
+    }
+  }
+  return groups;
+}
+
+export function verdictOf(total: number, j: Judge, cfg: IdeaConfig): { word: 'go' | 'change' | 'drop'; reason: string } {
+  if (!j.rulesOk) return { word: 'drop', reason: `breaks a channel rule: ${j.ruleBroken}` };
+  if (!j.feasibility.pass) {
+    return { word: total < cfg.verdict.change ? 'drop' : 'change', reason: `can't be made well in a week: ${j.feasibility.why}` };
+  }
+  if (total >= cfg.verdict.go) return { word: 'go', reason: `scores ${total}. ${j.strong}` };
+  if (total >= cfg.verdict.change) return { word: 'change', reason: `scores ${total}. ${j.better}` };
+  return { word: 'drop', reason: `scores ${total}. ${j.risk}` };
+}
