@@ -24,7 +24,7 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 import { expandHome, findProjectRoot, loadConfig } from '../core/lib/project.mjs'
-import { PROFILES, assetSignature, encodeOptions, keyFile, profileFile, readKey, renderKey } from './lib/cache.mjs'
+import { PROFILES, assetSignature, changedParts, encodeOptions, keyFile, keyParts, partsFile, profileFile, readKey, renderKey } from './lib/cache.mjs'
 import { lengthOf, shotProps } from './lib/shots.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -161,13 +161,16 @@ export async function main(args) {
     const last = Math.round(p.props.seconds * fps) - 1
     const jobs = still
       ? (atSecs ?? [null]).map(sec => ({ file: profileFile(path.join(out, sec === null ? `${shot.name}.png` : `${shot.name}@${sec}.png`), profile), frame: sec === null ? last : Math.min(last, Math.round(sec * fps)), ...(sec === null ? { key: keyOf(p, profile, last) } : {}) }))
-      : [{ file: profileFile(path.join(out, `${shot.name}.mp4`), profile), key: keyOf(p, profile) }]
+      : [{ file: profileFile(path.join(out, `${shot.name}.mp4`), profile), key: keyOf(p, profile), parts: keyParts({ comp: p.comp, props: p.props, srcDir, profile, media: assetSignature(p.props, publicDir), remotion: REMOTION_VERSION }) }]
     for (const job of jobs) {
       if (!still && !force && fs.existsSync(job.file) && readKey(job.file) === job.key) {
         console.log(`  ${shot.name}: current, kept ${job.file}`)
         continue
       }
-      todo.push({ ...p, ...job })
+      let old = null
+      try { old = JSON.parse(fs.readFileSync(partsFile(job.file), 'utf8')) } catch { /* none saved */ }
+      const why = still ? null : force ? ['forced'] : !fs.existsSync(job.file) ? ['no render yet'] : changedParts(old, job.parts)
+      todo.push({ ...p, ...job, why })
     }
   }
   if (!todo.length) return true
@@ -195,8 +198,9 @@ export async function main(args) {
         // what it was rendered from, so a check can tell a stale render from a current one
         fs.writeFileSync(`${t.file}.props.json`, JSON.stringify(shotProps(list, t.shot, { config, cut })))
         fs.writeFileSync(keyFile(t.file), t.key)
+        fs.writeFileSync(partsFile(t.file), JSON.stringify(t.parts))
       } else if (t.key) fs.writeFileSync(keyFile(t.file), t.key)
-      console.log(`  ${t.shot.name}: ${t.props.seconds.toFixed(1)} s -> ${t.file} (${((Date.now() - t1) / 1000).toFixed(0)} s, ${profile})`)
+      console.log(`  ${t.shot.name}: ${t.props.seconds.toFixed(1)} s -> ${t.file} (${((Date.now() - t1) / 1000).toFixed(0)} s, ${profile}${t.why ? `, changed: ${t.why.join(', ')}` : ''})`)
     }
   } finally {
     fs.rmSync(bundleOut, { recursive: true, force: true })

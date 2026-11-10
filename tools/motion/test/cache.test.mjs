@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-import { PROFILES, assetSignature, closure, encodeOptions, keyFile, pickRender, profileFile, renderKey, sceneFile, sceneHash } from '../lib/cache.mjs';
+import { PROFILES, assetSignature, changedParts, closure, encodeOptions, keyFile, keyParts, pickRender, profileFile, renderKey, sceneFile, sceneHash } from '../lib/cache.mjs';
 
 /** A tiny src/ tree: Scene imports ./common; Other is unrelated. */
 function tree() {
@@ -162,4 +162,38 @@ test('pickRender: nothing current still returns the newest render, marked stale,
   fs.utimesSync(fin, later, later);
   assert.equal(pickRender(fin, { final: 'F1', draft: 'D1' }).file, fin);
   assert.equal(pickRender(fin, { final: 'F1', draft: 'D1' }).stale, true);
+});
+
+test('scene code: a comment or spacing edit keeps the key; a 1 px edit changes it', () => {
+  const write = (src, body) => fs.writeFileSync(path.join(src, 'Scene.tsx'), body);
+  const scene = (w, extra = '') => `import { p } from './v2/parts';\n${extra}export const Scene = () => {\n  const size = ${w};\n  return <div style={{ width: size, height: 20 }}>{p}</div>;\n};\n`;
+  const a = fresh();
+  write(a.src, scene(100));
+  const base = key(a.src);
+  const b = fresh();
+  write(b.src, scene(100, '// a note about the scene\n/* and a block comment */\n').replace('return <div', 'return   <div'));
+  assert.equal(key(b.src), base, 'comments and spacing');
+  const d = fresh();
+  write(d.src, scene(101));
+  assert.notEqual(key(d.src), base, 'one pixel wider');
+});
+
+test('a scene file that does not parse still keys by its text', () => {
+  const a = fresh();
+  fs.writeFileSync(path.join(a.src, 'Scene.tsx'), 'export const Scene = () => {{{ 1');
+  const k1 = key(a.src);
+  const b = fresh();
+  fs.writeFileSync(path.join(b.src, 'Scene.tsx'), 'export const Scene = () => {{{ 2');
+  assert.notEqual(key(b.src), k1);
+});
+
+test('keyParts and changedParts name what made a render out of date', () => {
+  const { src } = fresh();
+  const parts = (over = {}) => keyParts({ comp: 'Scene', props: { seconds: 5, text: 'x' }, srcDir: src, profile: 'draft', ...over });
+  const now = parts();
+  assert.deepEqual(Object.keys(now).sort(), ['code', 'media', 'profile', 'props', 'remotion']);
+  assert.deepEqual(changedParts(now, parts()), ['key only']);
+  assert.deepEqual(changedParts(now, parts({ props: { seconds: 5, text: 'y' } })), ['props']);
+  assert.deepEqual(changedParts(now, parts({ profile: 'final', media: ['_assets/a.mp4|1|1'] })), ['media', 'profile']);
+  assert.deepEqual(changedParts(null, now), ['no saved parts']);
 });

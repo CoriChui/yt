@@ -5,13 +5,17 @@
 // (draft or final). It is stored next to the video as `<video>.key`.
 //
 // "The code of the scene" = the scene's own file plus every file it imports from src/ (followed
-// through relative imports), hashed by content. A change to another scene doesn't touch it. If the
-// scene's file can't be found, the key falls back to all of src/, which is always safe.
+// through relative imports), hashed by what esbuild makes of it when it minifies whitespace and syntax: comments
+// and spacing do not count, anything that changes what the code does does. Names are kept as written (esbuild picks
+// short names from the file's letter counts, so a comment edit could rename them). A change to another scene
+// doesn't touch it. If the scene's file can't be found, the key falls back to all of src/, which is always safe.
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+
+import { transformSync } from 'esbuild';
 
 // Both profiles encode in software (x264 at a constant quality). The hardware encoder at a fixed bitrate refreshed a
 // near-still picture in bursts (5 changed frames, then 7 identical), and a thin line growing across it moved every
@@ -75,6 +79,24 @@ export function closure(entry) {
   return [...seen].sort();
 }
 
+const LOADERS = { '.tsx': 'tsx', '.ts': 'ts', '.jsx': 'jsx', '.js': 'js', '.mjs': 'js', '.json': 'json' };
+const minified = new Map();
+/** A source file as esbuild minifies it (the same text after a comment or spacing edit); the raw text if it does not parse. */
+export function codeOf(file) {
+  const text = fs.readFileSync(file, 'utf8');
+  const k = `${file}\0${sha(text)}`;
+  if (!minified.has(k)) {
+    let out;
+    try {
+      out = transformSync(text, { loader: LOADERS[path.extname(file)] ?? 'tsx', minifyWhitespace: true, minifySyntax: true, jsx: 'preserve', legalComments: 'none' }).code;
+    } catch {
+      out = text; // a file esbuild cannot read keys by its raw text: still safe
+    }
+    minified.set(k, out);
+  }
+  return minified.get(k);
+}
+
 const memo = new Map();
 /** Hash of the code that draws scene `comp`. */
 export function sceneHash(srcDir, comp) {
@@ -82,7 +104,7 @@ export function sceneHash(srcDir, comp) {
   if (memo.has(k)) return memo.get(k);
   const entry = sceneFile(srcDir, comp);
   const files = entry ? closure(entry) : walk(srcDir).sort();
-  const h = sha(files.map((f) => `${path.relative(srcDir, f)}\n${fs.readFileSync(f)}`).join('\0'));
+  const h = sha(files.map((f) => `${path.relative(srcDir, f)}\n${codeOf(f)}`).join('\0'));
   memo.set(k, h);
   return h;
 }
@@ -119,10 +141,30 @@ export const stable = (v) =>
  * The key of one render. `props` is the shot's final props (length included, media unresolved);
  * `media` from assetSignature; `remotion` the pinned version.
  */
+/** What of a profile changes the picture. */
+const profileParts = (p) => [p.name, p.scale, p.bitrate ?? null, p.crf ?? null, p.preset ?? null, p.jpegQuality ?? null];
+
 export function renderKey({ comp, props, srcDir, profile, media = [], remotion = '', still = null }) {
   const p = typeof profile === 'string' ? PROFILES[profile] : profile;
-  return sha(JSON.stringify({ comp, props: stable(props), code: sceneHash(srcDir, comp), profile: [p.name, p.scale, p.bitrate ?? null, p.crf ?? null, p.preset ?? null, p.jpegQuality ?? null], media, remotion, still }));
+  return sha(JSON.stringify({ comp, props: stable(props), code: sceneHash(srcDir, comp), profile: profileParts(p), media, remotion, still }));
 }
+
+/** The parts of a key, each hashed: which one changed tells why a shot was rendered again. */
+export function keyParts({ comp, props, srcDir, profile, media = [], remotion = '', still = null }) {
+  const p = typeof profile === 'string' ? PROFILES[profile] : profile;
+  const h = (v) => sha(JSON.stringify(v)).slice(0, 10);
+  return { props: h(stable(props)), code: h(sceneHash(srcDir, comp)), media: h(media), profile: h([...profileParts(p), still]), remotion };
+}
+
+/** Why a render is out of date: the parts that differ from the ones saved with it. */
+export function changedParts(old, now) {
+  if (!old) return ['no saved parts'];
+  const d = Object.keys(now).filter((k) => old[k] !== now[k]);
+  return d.length ? d : ['key only'];
+}
+
+/** Where a render's key parts are kept, next to it. */
+export const partsFile = (file) => `${file}.parts.json`;
 
 export const keyFile = (file) => `${file}.key`;
 export const readKey = (file) => (fs.existsSync(keyFile(file)) ? fs.readFileSync(keyFile(file), 'utf8').trim() : null);
