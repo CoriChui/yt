@@ -44,6 +44,7 @@ import * as mk from './lib/qa-marks.mjs';
 import { checkPlan } from './lib/qa-plan.mjs';
 import * as px from './lib/qa-pixels.mjs';
 import { renderHtml } from './lib/qa-report.mjs';
+import { applySeverity, rulesKey } from './lib/qa-state.mjs';
 import { applyWaivers, changedWaivers, checkWaivers, sourceSignature } from './lib/qa-waivers.mjs';
 import { measureStill } from './lib/still.mjs';
 import { checkApprovedVoice, highlightVoice, readCaptions } from './lib/qa-voice.mjs';
@@ -233,8 +234,11 @@ export function collect({ root, config, file, raw }, opts = {}) {
   const last = saved ? (saved.beats ? saved : { beats: saved, waivers: {} }) : null;
   let onlyList = opts.beats ?? null;
   let changed = null;
+  // the rules that made the carried flags: when the QA code or its settings changed, no flag is carried over
+  const rules = rulesKey(config);
+  const rulesChanged = !!last && last.rules !== rules;
   if (opts.changed && last) {
-    changed = xt.changedBeats(keys, last.beats);
+    changed = rulesChanged ? lay.beats.map((b) => b.n) : xt.changedBeats(keys, last.beats);
     onlyList = changed;
   }
   const only = onlyList ? new Set(onlyList) : null;
@@ -242,7 +246,7 @@ export function collect({ root, config, file, raw }, opts = {}) {
   const previewFile = opts.preview ?? [path.join(previewDir, `${cutBase}-focus.mp4`), path.join(previewDir, `${cutBase}.mp4`)].find((f) => fs.existsSync(f)) ?? path.join(previewDir, `${cutBase}-focus.mp4`);
   const captions = path.resolve(root, expandHome(config.captions?.srt ?? 'captions.srt'));
   return {
-    root, config, th, frame, file, cutBase, dir, focus, motion, shots, picks, keys, last, only, changed, statePath, previewFile,
+    root, config, th, frame, file, cutBase, dir, focus, motion, shots, picks, keys, last, only, changed, statePath, previewFile, rules, rulesChanged,
     captionsFile: captions, statePathBase: path.join(dir, `${cutBase}-qa`), ...lay, opts,
     shotFor: shotsByBeat(motion?.shots ?? [], lay.beats),
     sel: (b) => !only || only.has(b.n),
@@ -714,7 +718,7 @@ export async function check(I) {
   const flagInto = (list) => (b, rule, severity, evidence, t = null) => list.push({ beat: b.n, label: b.label, scene: b.scene, t: t ?? b.start, rule, severity, evidence });
   const flag = Object.assign(flagInto(flags), { into: flagInto, list: flags });
   const byN = new Map(beats.map((b) => [b.n, b]));
-  const meta = { cut: path.basename(I.file), beats: beats.length, timelineSec: Number(I.tlTotal.toFixed(3)), fps: I.th.pixels.qaFps, mode: opts.changed ? (I.last ? `changed: ${I.changed.length} of ${beats.length} beats` : 'changed: no earlier run, all beats') : I.only ? `beats ${[...I.only].join(',')}` : 'full' };
+  const meta = { cut: path.basename(I.file), beats: beats.length, timelineSec: Number(I.tlTotal.toFixed(3)), fps: I.th.pixels.qaFps, mode: opts.changed ? (I.last ? `changed: ${I.changed.length} of ${beats.length} beats${I.rulesChanged ? ' (QA rules changed)' : ''}` : 'changed: no earlier run, all beats') : I.only ? `beats ${[...I.only].join(',')}` : 'full' };
   cutChecks(I, flag, byN);
   const { plans, fxTargets } = planChecks(I, flag, byN);
   const pixels = await pixelChecks(I, flag, plans, fxTargets, meta);
@@ -756,7 +760,7 @@ export function report(I, { flags, meta, pixels }) {
   // the gate before an import needs a current preview: a stale one is an error
   if (opts.gate) for (const f of flags) if (f.rule === 'stale-preview' && f.severity === 'warn') f.severity = 'error';
 
-  const { flags: kept, waived } = applyWaivers(flags, beats);
+  const { flags: kept, waived } = applyWaivers(applySeverity(flags, I.th.severity), beats);
   const counts = { error: 0, warn: 0, info: 0 };
   for (const f of kept) counts[f.severity]++;
   if (pixels.attachThumbs) pixels.attachThumbs(kept);
@@ -787,7 +791,8 @@ export function report(I, { flags, meta, pixels }) {
   // (on a gate) the size and time of every waived beat's source, so the next gate can list the ones that changed
   const previewThere = fs.existsSync(I.previewFile);
   if (!opts.noState && (previewThere || opts.gate)) {
-    const state = { beats: I.only && I.last ? { ...I.last.beats } : {}, waivers: { ...(I.last?.waivers ?? {}) } };
+    // a partial run keeps the beats it did not check only when they were checked by the same rules
+    const state = { rules: I.rules, beats: I.only && I.last && !I.rulesChanged ? { ...I.last.beats } : {}, waivers: { ...(I.last?.waivers ?? {}) } };
     if (previewThere) {
       for (const b of beats) if (I.sel(b)) state.beats[b.n] = I.keys[b.n];
       for (const n of Object.keys(state.beats)) if (!byN.has(Number(n))) delete state.beats[n];
