@@ -1,0 +1,45 @@
+import { readFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { parse } from 'yaml';
+import type { PartKey } from './types.js';
+
+/** The idea score's numbers (config/idea.yaml). Every one carries the reason it is set that way. */
+export interface IdeaConfig {
+  weights: Record<PartKey, { weight: number; kind: 'code' | 'judge'; reason: string }>;
+  smallChannel: { min: number; max: number; reason: string };
+  winnerX: { value: number; reason: string };
+  thin: { minSmall: number; cap: number; reason: string };
+  tieGap: { value: number; reason: string };
+  trendDays: { value: number; reason: string };
+  buildBufferDays: { value: number; reason: string };
+  verdict: { go: number; change: number; reason: string };
+  decay: { points: [number, number][]; reason: string };
+  subsPer1k: { low: number; high: number; source: string; reason: string };
+  reportsDir: string;
+}
+
+const PARTS: PartKey[] = ['demand', 'breakout', 'competition', 'trend', 'influence', 'packaging', 'impact', 'feasibility'];
+const NEEDS_REASON = ['smallChannel', 'winnerX', 'thin', 'tieGap', 'trendDays', 'buildBufferDays', 'verdict', 'decay', 'subsPer1k'] as const;
+const MIN_CODE = 60;
+
+const hasReason = (v: unknown) => typeof (v as { reason?: unknown })?.reason === 'string' && (v as { reason: string }).reason.trim() !== '';
+
+export const DEFAULT_IDEA_CONFIG = join(import.meta.dirname, '..', '..', 'config', 'idea.yaml');
+
+export function loadIdeaConfig(file = DEFAULT_IDEA_CONFIG, home = homedir()): IdeaConfig {
+  const c = parse(readFileSync(file, 'utf8')) as IdeaConfig;
+  for (const k of PARTS) {
+    const w = c.weights?.[k];
+    if (!w || typeof w.weight !== 'number') throw new Error(`${file}: weights.${k} is missing`);
+    if (!hasReason(w)) throw new Error(`${file}: weights.${k} has no reason`);
+  }
+  for (const k of NEEDS_REASON) if (!hasReason(c[k])) throw new Error(`${file}: ${k} has no reason`);
+  const total = PARTS.reduce((s, k) => s + c.weights[k].weight, 0);
+  if (total !== 100) throw new Error(`${file}: weights add up to ${total}, not 100`);
+  const code = PARTS.filter((k) => c.weights[k].kind === 'code').reduce((s, k) => s + c.weights[k].weight, 0);
+  if (code < MIN_CODE) throw new Error(`${file}: code parts carry ${code}, at least ${MIN_CODE} needed`);
+  const dir = String(c.reportsDir ?? '~/Movies/yt/ideas');
+  c.reportsDir = dir === '~' ? home : dir.startsWith('~/') ? join(home, dir.slice(2)) : dir;
+  return c;
+}
