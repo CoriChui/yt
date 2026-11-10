@@ -11,6 +11,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { cached } from './lib/cache.mjs'
+import { videoDetail } from './lib/detail.mjs'
 import { baseline, earliest, rank } from './lib/score.mjs'
 import { fmtDur, fmtViews, renderMarkdown } from './lib/render.mjs'
 import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
@@ -150,10 +151,8 @@ async function search(cfgFile) {
   for (const [i, h] of ranked.entries()) {
     h.rank = i + 1
     h.followers = followers.get(h.channel_id)
-    const d = cached(path.join(cacheDir, `video-${h.id}.json`), 30, () => {
-      const v = ytdlp(['-J', '--skip-download'], `https://www.youtube.com/watch?v=${h.id}`)
-      return v ? { upload_date: v.upload_date, like_count: v.like_count, chapters: (v.chapters ?? []).length, description: (v.description ?? '').slice(0, 300) } : null
-    })
+    // video2-: the detail gained comment_count, so older cache files are not reused
+    const d = cached(path.join(cacheDir, `video2-${h.id}.json`), 30, () => videoDetail(ytdlp(['-J', '--skip-download'], `https://www.youtube.com/watch?v=${h.id}`)))
     Object.assign(h, d ?? {})
     if (cfg.thumbs) await thumb(h.id, path.join(thumbsDir, `${h.id}.jpg`))
     process.stdout.write(`\r  details ${i + 1}/${ranked.length}`)

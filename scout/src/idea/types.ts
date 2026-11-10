@@ -1,0 +1,126 @@
+/** The data types of the idea score (one file, so every step uses the same names). */
+import type { RecentVideo } from '../yt/recent.js';
+
+/** One video from the outlier finder's fair-sample run. */
+export interface NicheVideo {
+  id: string;
+  title: string;
+  channel: string;
+  channelId: string;
+  /** Subscribers, null when the channel hides them. */
+  subs: number | null;
+  views: number;
+  durationS: number;
+  /** YYYY-MM-DD */
+  uploadDate: string | null;
+  likes: number | null;
+  comments: number | null;
+  channelMedian: number;
+  /** views / the channel's usual views */
+  score: number;
+  queries: string[];
+}
+
+/** One idea to check: written by the agent from the owner's words or from a scouted pitch. */
+export interface IdeaInput {
+  slug: string;
+  title: string;
+  /** 3 or 4 searches a viewer would type */
+  searches: string[];
+  /** the main topic, for suggestions and the crowding check */
+  topic: string;
+  effortDays: number;
+  trendLifeDays: number;
+  /** the add-pitches fields except scores */
+  pitch: Record<string, unknown>;
+}
+
+export interface NicheStats {
+  n: number;
+  hiddenSubs: number;
+  small: number;
+  winners: number;
+  smallWinners: number;
+  breakoutShare: number | null;
+  thin: boolean;
+  day28: { p25: number; p50: number; p75: number } | null;
+  viewsPerDay: number | null;
+  likesPer1k: number | null;
+  commentsPer1k: number | null;
+  lengthMin: number | null;
+}
+
+export interface Outlook {
+  views: { low: number; high: number } | null;
+  subs: { low: number; high: number; rough: true; source: string } | null;
+  confidence: { n: number; widthX: number | null; checked: number; low: boolean; notes: string[] };
+}
+
+export interface SignalMatch {
+  recent: { id: string; source: string; title: string; score: number; url: string }[];
+  asks: { id: string; text: string; likes: number }[];
+}
+
+export type PartKey = 'demand' | 'breakout' | 'competition' | 'trend' | 'influence' | 'packaging' | 'impact' | 'feasibility';
+
+export interface Part {
+  key: PartKey;
+  label: string;
+  kind: 'code' | 'judge';
+  weight: number;
+  score: number | null;
+  why: string;
+  sources: string[];
+  failed?: string;
+}
+
+export interface JudgePart {
+  score: number;
+  why: string;
+  refs: string[];
+}
+
+/** What the separate scorer agent writes (judge.json). */
+export interface Judge {
+  packaging: JudgePart;
+  impact: JudgePart;
+  feasibility: JudgePart & { pass: boolean };
+  grades: { entertaining: number; useful: number; trendy: number };
+  rulesOk: boolean;
+  ruleBroken?: string;
+  strong: string;
+  risk: string;
+  better: string;
+}
+
+/** What idea-gather collects (evidence.json). */
+export interface Evidence {
+  version: 1;
+  at: string;
+  dir: string;
+  cheap: boolean;
+  idea: IdeaInput;
+  sample: NicheVideo[];
+  stats: NicheStats | null;
+  made: RecentVideo[] | null;
+  suggestions: string[] | null;
+  signals: SignalMatch;
+  /** code parts only */
+  parts: Part[];
+  outlook: Outlook;
+  failures: Record<string, string>;
+}
+
+export interface ScoredIdea {
+  evidence: Evidence;
+  judge: Judge;
+  parts: Part[];
+  total: number;
+  partial: boolean;
+  capped: boolean;
+  verdict: { word: 'go' | 'change' | 'drop'; reason: string };
+  pitchId: string | null;
+  saved: string;
+  /** links to alternative reports, when this idea has them */
+  alternatives?: { title: string; report: string; total: number }[];
+}
