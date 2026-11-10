@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-import { PROFILES, assetSignature, closure, keyFile, pickRender, profileFile, renderKey, sceneFile, sceneHash } from '../lib/cache.mjs';
+import { PROFILES, assetSignature, closure, encodeOptions, keyFile, pickRender, profileFile, renderKey, sceneFile, sceneHash } from '../lib/cache.mjs';
 
 /** A tiny src/ tree: Scene imports ./common; Other is unrelated. */
 function tree() {
@@ -86,6 +86,21 @@ test('draft and final get different files', () => {
   assert.equal(profileFile('/o/x.mp4', 'draft'), '/o/x.draft.mp4');
   assert.equal(profileFile('/o/x@2.png', 'draft'), '/o/x@2.draft.png');
   assert.equal(PROFILES.draft.scale, 0.5);
+});
+
+test('both profiles encode in software at a constant quality, never the hardware encoder at a fixed bitrate', () => {
+  assert.deepEqual(encodeOptions('draft'), { hardwareAcceleration: 'disable', crf: 18, x264Preset: 'veryfast', jpegQuality: 95 });
+  assert.deepEqual(encodeOptions('final'), { hardwareAcceleration: 'disable', crf: 14, x264Preset: 'faster', jpegQuality: 95 });
+  for (const o of [encodeOptions('draft'), encodeOptions('final')]) assert.equal('videoBitrate' in o, false);
+});
+
+test('a render made with the old encoder settings gets a new key', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'enc-key-'));
+  fs.writeFileSync(path.join(dir, 'A.tsx'), 'export const A = () => null;');
+  const base = { comp: 'A', props: {}, srcDir: dir };
+  const old = { name: 'draft', scale: 0.5, bitrate: '12M', suffix: '.draft' };
+  assert.notEqual(renderKey({ ...base, profile: 'draft' }), renderKey({ ...base, profile: old }));
+  assert.notEqual(renderKey({ ...base, profile: 'draft' }), renderKey({ ...base, profile: { ...PROFILES.draft, crf: 20 } }));
 });
 
 test('pickRender: a current final, else a current draft', () => {

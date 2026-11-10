@@ -24,7 +24,7 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 import { expandHome, findProjectRoot, loadConfig } from '../core/lib/project.mjs'
-import { PROFILES, assetSignature, keyFile, profileFile, readKey, renderKey } from './lib/cache.mjs'
+import { PROFILES, assetSignature, encodeOptions, keyFile, profileFile, readKey, renderKey } from './lib/cache.mjs'
 import { lengthOf, shotProps } from './lib/shots.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -179,14 +179,14 @@ export async function main(args) {
   try {
     const serveUrl = await bundle({ entryPoint: path.join(srcDir, 'index.ts'), outDir: bundleOut, publicDir })
     console.log(`  bundled in ${((Date.now() - t0) / 1000).toFixed(1)} s`)
-    const { scale, bitrate } = PROFILES[profile]
+    const { scale } = PROFILES[profile]
     for (const t of todo) {
       const t1 = Date.now()
       const composition = await selectComposition({ serveUrl, id: t.comp, inputProps: t.props, logLevel: 'error' })
       const part = `${t.file}.part${path.extname(t.file)}`
       try {
         if (still) await renderStill({ composition, serveUrl, inputProps: t.props, output: part, frame: t.frame, scale, imageFormat: 'png', logLevel: 'error' })
-        else await renderMedia({ composition, serveUrl, inputProps: t.props, outputLocation: part, codec: 'h264', scale, hardwareAcceleration: 'if-possible', videoBitrate: bitrate, concurrency, logLevel: 'error' })
+        else await renderMedia({ composition, serveUrl, inputProps: t.props, outputLocation: part, codec: 'h264', scale, ...encodeOptions(profile), concurrency, logLevel: 'error' })
       } catch (e) {
         fail(`${t.shot.name}: ${String(e?.message ?? e).split('\n').slice(0, 5).join('\n')}`)
       }

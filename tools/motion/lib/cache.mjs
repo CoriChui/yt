@@ -13,12 +13,21 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+// Both profiles encode in software (x264 at a constant quality). The hardware encoder at a fixed bitrate refreshed a
+// near-still picture in bursts (5 changed frames, then 7 identical), and a thin line growing across it moved every
+// second frame. jpegQuality is the browser's frame capture (the renderer's default is 80); 95 cost nothing measurable.
 export const PROFILES = {
   // half size, for rough cuts and review
-  draft: { name: 'draft', scale: 0.5, bitrate: '12M', suffix: '.draft' },
+  draft: { name: 'draft', scale: 0.5, crf: 18, preset: 'veryfast', jpegQuality: 95, suffix: '.draft' },
   // full 3840x2160
-  final: { name: 'final', scale: 1, bitrate: '30M', suffix: '' },
+  final: { name: 'final', scale: 1, crf: 14, preset: 'faster', jpegQuality: 95, suffix: '' },
 };
+
+/** The encoder options a render passes to renderMedia for this profile. */
+export function encodeOptions(profile) {
+  const p = typeof profile === 'string' ? PROFILES[profile] : profile;
+  return { hardwareAcceleration: 'disable', crf: p.crf, x264Preset: p.preset, jpegQuality: p.jpegQuality };
+}
 
 const sha = (s) => crypto.createHash('sha1').update(s).digest('hex');
 const EXT = ['.tsx', '.ts', '.jsx', '.js', '.mjs', '.json'];
@@ -112,7 +121,7 @@ export const stable = (v) =>
  */
 export function renderKey({ comp, props, srcDir, profile, media = [], remotion = '', still = null }) {
   const p = typeof profile === 'string' ? PROFILES[profile] : profile;
-  return sha(JSON.stringify({ comp, props: stable(props), code: sceneHash(srcDir, comp), profile: [p.name, p.scale, p.bitrate], media, remotion, still }));
+  return sha(JSON.stringify({ comp, props: stable(props), code: sceneHash(srcDir, comp), profile: [p.name, p.scale, p.bitrate ?? null, p.crf ?? null, p.preset ?? null, p.jpegQuality ?? null], media, remotion, still }));
 }
 
 export const keyFile = (file) => `${file}.key`;
