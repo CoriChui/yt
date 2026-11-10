@@ -5,7 +5,8 @@ This repo is the shared base for every video. No video is made inside it. Each v
 Three pieces load into every session once `./install` has run:
 
 - `bin/yt`, on PATH. One command for every tool: `yt doctor`, `yt init`, `yt pitch`, and later `yt build`, `yt rec` and the rest. The code is in `tools/<name>/`, with pure functions in `lib/` and tests in `test/`.
-- The skills in `skills/`, called as `/yt:<stage>`. A stage skill only runs when the owner types it.
+- The commands in `commands/`, one file per stage, called as `/yt:<stage>`. A command only runs when the owner types it (`disable-model-invocation: true`).
+- The skills in `skills/`: knowledge that loads on its own when the work needs it (`story-principles`, `video-qa`, and the Remotion skills that `./install` fetches). `tools/yt/test/skills.test.mjs` keeps the two apart: a typed-only stage can't sit in `skills/`.
 - The guard hooks in `hooks/guard.mjs`. Before a shell command or a file write they check the rules a script can decide: no uploads, `git push` needs a yes, no heavy jobs while recording, raw footage is never deleted or overwritten, commits carry no em-dashes and never name the agent runtime. Outside video folders and this repo they do nothing.
 
 A video folder is any folder with a `video.json` (`tools/core/lib/project.mjs` walks up to find it, or reads `YT_PROJECT`). Its values sit on top of `config/defaults.json`; `schema/video.schema.json` says what is allowed. Outputs (renders, timelines, QA reports) go to `~/Movies/yt/<slug>/`, because the App Store build of Resolve can only read `~/Movies` by itself.

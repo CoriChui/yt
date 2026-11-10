@@ -2,7 +2,7 @@
 // yt hook score [--fixture pitch.json] [--candidates file]   check, rank and report hook/candidates.json
 // yt hook pick <id> --words "<owner's words>" | --clear       record the owner's pick
 // yt hook check [--fixture pitch.json]                       after recording: drop candidates whose planned facts never became moments
-// The agent writes the candidates; this checks and records. See skills/hook/SKILL.md.
+// The agent writes the candidates; this checks and records. See commands/hook.md.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'

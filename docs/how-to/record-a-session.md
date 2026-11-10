@@ -1,6 +1,6 @@
 # Record a session
 
-How to get OBS ready, test each kind of shot, record, drop markers and stop. The `/yt:record-prep` skill walks through the same steps. Everything here reads the video's config: `obs` (websocket and Keychain entry), `recording` (scenes, panes, watchdog and preflight thresholds), `apps` and `cast` in `video.json` over `config/defaults.json`.
+How to get OBS ready, test each kind of shot, record, drop markers and stop. The `/yt:record-prep` command walks through the same steps. Everything here reads the video's config: `obs` (websocket and Keychain entry), `recording` (scenes, panes, watchdog and preflight thresholds), `apps` and `cast` in `video.json` over `config/defaults.json`.
 
 ## Once per machine
 

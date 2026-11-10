@@ -1,6 +1,6 @@
 # Find moments after a recording
 
-`yt moments` (or the `/yt:moments` skill) turns a recording into a list of moments for the edit. Run it in the video folder after `yt rec stop`.
+`yt moments` (or the `/yt:moments` command) turns a recording into a list of moments for the edit. Run it in the video folder after `yt rec stop`.
 
 ```
 yt moments --gaps

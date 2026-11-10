@@ -2,7 +2,7 @@
 
 The hook is the one sentence a stranger hears in the first 20 seconds. Episode 1 carried one untested method question through ten edit versions, so now the hook is tested on its own, against outlier data and across angle families, before any edit work. After recording it's checked again against what really happened.
 
-Run `/yt:hook` in the video folder. The skill is in `skills/hook/SKILL.md`; the tools are in `tools/hook/` and `tools/outliers/`.
+Run `/yt:hook` in the video folder. The command is in `commands/hook.md`; the tools are in `tools/hook/` and `tools/outliers/`.
 
 ## Before recording
 

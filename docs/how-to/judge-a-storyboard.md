@@ -1,6 +1,6 @@
 # Judge a storyboard
 
-Before anything renders for real, the owner reads the story in words and looks at one real frame per beat. The `/yt:paper-edit` skill runs these steps with the owner; the commands below are what it uses.
+Before anything renders for real, the owner reads the story in words and looks at one real frame per beat. The `/yt:paper-edit` command runs these steps with the owner; the shell commands below are what it uses.
 
 ## The paper edit
 
