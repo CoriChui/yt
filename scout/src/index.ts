@@ -18,6 +18,8 @@ import { setState } from './db.js';
 import { suggestFor } from './hooks/suggest.js';
 import { searchRecent } from './yt/recent.js';
 import { recordPick } from './idea/ledger.js';
+import { compareIdeas, gatherIdea, scoreIdea } from './idea/run.js';
+import type { IdeaInput } from './idea/types.js';
 
 const argv = process.argv.slice(2);
 const has = (flag: string) => argv.includes(flag);
@@ -119,6 +121,44 @@ async function session(): Promise<boolean> {
       // A new sign-in may be another account or brand channel: look the job up again.
       setState('reach_job_id', null);
       console.log(`reach report job: ${await ensureReachJob(token)}`);
+    });
+    return true;
+  }
+  if (has('--idea-gather')) {
+    await command(async () => {
+      const [file] = after('--idea-gather');
+      if (!file) throw new Error('usage: --idea-gather <idea.json> [--cheap] (an absolute path)');
+      let input: unknown;
+      try {
+        input = JSON.parse(readFileSync(file, 'utf8'));
+      } catch (e) {
+        throw new Error(`cannot read ${file}: ${e instanceof Error ? e.message : String(e)}`);
+      }
+      const e = await gatherIdea(input as IdeaInput, { now, cheap: has('--cheap') });
+      for (const p of e.parts) console.log(`  ${p.label}: ${p.failed ? `failed: ${p.failed}` : p.score}`);
+      console.log(`folder: ${e.dir}`);
+    });
+    return true;
+  }
+  if (has('--idea-score')) {
+    await command(() => {
+      const [dir] = after('--idea-score');
+      if (!dir) throw new Error('usage: --idea-score <idea folder>');
+      const s = scoreIdea(dir, now);
+      if (typeof s === 'string') throw new Error(s);
+      const o = s.evidence.outlook;
+      console.log(`${s.verdict.word}: ${s.judge.rulesOk ? `${s.total} of 100${s.partial ? ' (partial)' : ''}${s.capped ? ' (too thin, capped)' : ''}` : 'not scored'}. ${s.verdict.reason}`);
+      if (o.views) console.log(`outlook: ${o.views.low} to ${o.views.high} views, ${o.subs?.low} to ${o.subs?.high} subscribers (rough) after 28 days`);
+      console.log(s.saved);
+      console.log(`report: ${dir}/report.html`);
+    });
+    return true;
+  }
+  if (has('--idea-compare')) {
+    await command(() => {
+      const dirs = after('--idea-compare');
+      if (!dirs.length) throw new Error('usage: --idea-compare <idea folder>...');
+      console.log(`compare: ${compareIdeas(dirs, now)}`);
     });
     return true;
   }

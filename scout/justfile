@@ -37,6 +37,21 @@ pack:
 add-pitches file:
     npx tsx src/index.ts --add-pitches "$@"
 
+# gather the evidence for one idea (an absolute path to idea.json); --cheap skips the made search
+[positional-arguments]
+idea-gather +args:
+    npx tsx src/index.ts --idea-gather "$@"
+
+# add up one idea's score once judge.json is written: saves the pitch, the forecast and the report
+[positional-arguments]
+idea-score dir:
+    npx tsx src/index.ts --idea-score "$@"
+
+# put scored ideas side by side on one page
+[positional-arguments]
+idea-compare +dirs:
+    npx tsx src/index.ts --idea-compare "$@"
+
 # record a reaction to a pitch: taken, skipped or liked
 [positional-arguments]
 verdict id word *reason:
