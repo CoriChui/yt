@@ -39,9 +39,11 @@ export function nicheStats(videos: NicheVideo[], cfg: IdeaConfig, now: Date): Ni
   const small = videos.filter((v) => v.subs !== null && v.subs >= min && v.subs <= max);
   const smallWinners = small.filter(isWinner).length;
   const winners = videos.filter(isWinner);
+  // past the curve's last point the curve says nothing, and old videos in search results are the ones that lasted
+  const curveEnd = cfg.decay.points[cfg.decay.points.length - 1][0];
   const d28 = small.flatMap((v) => {
     const age = ageOf(v, now);
-    return age === null ? [] : [day28(v.views, Math.max(age, 0), cfg)];
+    return age === null || age > curveEnd ? [] : [day28(v.views, Math.max(age, 0), cfg)];
   });
   const p25 = percentile(d28, 0.25);
   const perDay = winners.flatMap((v) => {

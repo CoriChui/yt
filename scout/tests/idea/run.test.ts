@@ -30,7 +30,7 @@ const finder = async (cfgPath: string) => {
 };
 const stubs = { run: finder, made: async () => [{ url: 'u', title: 'An agent builds a timer app', channel: 'X', views: 3000 }], suggest: async () => ['ai build app from scratch'] };
 const judge = {
-  packaging: { score: 70, why: 'stands apart', refs: ['o:v1'] }, impact: { score: 60, why: 'opens a series', refs: ['c:1'] },
+  packaging: { score: 70, why: 'stands apart', refs: ['o:v1'] }, impact: { score: 60, why: 'opens a series', refs: ['channel.md'] },
   feasibility: { score: 85, why: 'four days', refs: ['effortDays'], pass: true }, grades: { entertaining: 4, useful: 3, trendy: 4 },
   rulesOk: true, strong: 'small channels win', risk: 'a small build', better: 'one prompt only',
 };
@@ -43,9 +43,23 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 
+const inZone = <T>(tz: string, f: () => T): T => {
+  const was = process.env.TZ;
+  process.env.TZ = tz;
+  try {
+    return f();
+  } finally {
+    if (was === undefined) delete process.env.TZ;
+    else process.env.TZ = was;
+  }
+};
+
 describe('ideaDir', () => {
   it('is a dated folder with a clean slug', () => {
-    expect(ideaDir(idea({ slug: 'Timer: "1 page"!' }), NOW, cfg)).toBe(join(root, 'ideas', '2026-11-10-timer-1-page'));
+    expect(inZone('UTC', () => ideaDir(idea({ slug: 'Timer: "1 page"!' }), NOW, cfg))).toBe(join(root, 'ideas', '2026-11-10-timer-1-page'));
+  });
+  it('uses the local day, not the UTC one', () => {
+    expect(inZone('Pacific/Auckland', () => ideaDir(idea(), NOW, cfg))).toBe(join(root, 'ideas', '2026-11-11-timer'));
   });
 });
 
@@ -94,6 +108,28 @@ describe('gatherIdea', () => {
   it('an empty suggestion list is not known, not zero', async () => {
     const e = await gatherIdea(idea(), { now: NOW, cfg, ...stubs, suggest: async () => [], log: () => {} });
     expect(e.suggestions).toBeNull();
+    expect(e.typed).toBeNull();
+  });
+  it('asks YouTube to complete each search and keeps the ones it suggests', async () => {
+    const asked: string[] = [];
+    const suggest = async (q: string) => {
+      asked.push(q);
+      return q === 'agent coding challenge' ? ['agent coding challenge 2026', 'agent code'] : ['something else'];
+    };
+    const e = await gatherIdea(idea(), { now: NOW, cfg, ...stubs, suggest, log: () => {} });
+    expect(asked).toEqual(idea().searches);
+    expect(e.typed).toEqual([{ search: 'agent coding challenge', suggestion: 'agent coding challenge 2026' }]);
+    expect(e.suggestions).toEqual(['something else', 'agent coding challenge 2026', 'agent code']);
+    expect(e.parts[0].why).toMatch(/1 of 3 searches YouTube suggests/);
+  });
+  it('gathering again moves the old judge.json aside, since it judged other evidence', async () => {
+    const e = await gatherIdea(idea(), { now: NOW, cfg, ...stubs, log: () => {} });
+    writeFileSync(join(e.dir, 'judge.json'), JSON.stringify(judge));
+    const lines: string[] = [];
+    await gatherIdea(idea(), { now: NOW, cfg, ...stubs, log: (l) => lines.push(l) });
+    expect(existsSync(join(e.dir, 'judge.json'))).toBe(false);
+    expect(existsSync(join(e.dir, 'judge.old.json'))).toBe(true);
+    expect(lines.join('\n')).toMatch(/judge\.old\.json/);
   });
   it('refuses an idea without a slug, a topic or a pitch', async () => {
     await expect(gatherIdea(idea({ topic: undefined as unknown as string }), { now: NOW, cfg, ...stubs, log: () => {} })).rejects.toThrow('the idea needs a slug, a topic and a pitch');
@@ -157,7 +193,8 @@ describe('scoreIdea', () => {
   });
   it('a failed search gives an incomplete verdict, saves nothing and freezes no forecast', async () => {
     const e = await gatherIdea(idea(), { now: NOW, cfg, ...stubs, run: async () => { throw new Error('no network'); }, log: () => {} });
-    writeFileSync(join(e.dir, 'judge.json'), JSON.stringify(judge));
+    // no videos came back, so the scorer can only cite what exists
+    writeFileSync(join(e.dir, 'judge.json'), JSON.stringify({ ...judge, packaging: { score: 70, why: 'stands apart', refs: ['searches'] } }));
     const s = scoreIdea(e.dir, NOW, { cfg, ledger });
     if (typeof s === 'string') throw new Error(s);
     expect(s.verdict.word).toBe('change');
@@ -176,6 +213,51 @@ describe('scoreIdea', () => {
     writeFileSync(join(e.dir, 'judge.json'), JSON.stringify({ ...judge, impact: { score: 60, why: 'x', refs: [] } }));
     expect(scoreIdea(e.dir, NOW, { cfg, ledger })).toMatch(/^judge\.json: impact/);
     expect(readLedger(ledger)).toEqual([]);
+  });
+  it('refuses a judge ref that is not in the evidence', async () => {
+    const e = await gatherIdea(idea(), { now: NOW, cfg, ...stubs, log: () => {} });
+    writeFileSync(join(e.dir, 'judge.json'), JSON.stringify({ ...judge, packaging: { score: 70, why: 'x', refs: ['o:made-up'] } }));
+    expect(scoreIdea(e.dir, NOW, { cfg, ledger })).toMatch(/^judge\.json: packaging ref "o:made-up" is not in the evidence/);
+    expect(existsSync(join(e.dir, 'report.html'))).toBe(false);
+  });
+  it('links alternatives listed by a path relative to the idea folder', async () => {
+    const e = await gatherIdea(idea(), { now: NOW, cfg, ...stubs, log: () => {} });
+    const alt = join(root, 'ideas', 'alt');
+    mkdirSync(alt, { recursive: true });
+    copyFileSync(join(e.dir, 'evidence.json'), join(alt, 'evidence.json'));
+    writeFileSync(join(alt, 'judge.json'), JSON.stringify(judge));
+    scoreIdea(alt, NOW, { cfg, ledger, save: false });
+    writeFileSync(join(e.dir, 'judge.json'), JSON.stringify(judge));
+    writeFileSync(join(e.dir, 'alternatives.json'), JSON.stringify(['../alt']));
+    const s = scoreIdea(e.dir, NOW, { cfg, ledger });
+    if (typeof s === 'string') throw new Error(s);
+    expect(s.alternatives?.map((a) => a.report)).toEqual([join(alt, 'report.html')]);
+  });
+  it('refuses an alternative that is not scored yet instead of leaving it off', async () => {
+    const e = await gatherIdea(idea(), { now: NOW, cfg, ...stubs, log: () => {} });
+    writeFileSync(join(e.dir, 'judge.json'), JSON.stringify(judge));
+    writeFileSync(join(e.dir, 'alternatives.json'), JSON.stringify([join(root, 'ideas', 'nope')]));
+    expect(scoreIdea(e.dir, NOW, { cfg, ledger })).toBe(`alternatives.json lists ${join(root, 'ideas', 'nope')}, which is not scored yet: run idea-score on it first`);
+    writeFileSync(join(e.dir, 'alternatives.json'), JSON.stringify({ dir: 'x' }));
+    expect(scoreIdea(e.dir, NOW, { cfg, ledger })).toBe('alternatives.json must be a list of folders');
+  });
+  it('without saving, the forecast is frozen but no pitch is saved; scoring again with saving saves it', async () => {
+    getDb().prepare('INSERT INTO suggestions (query, suggestion, first_seen, last_seen) VALUES (?, ?, ?, ?)').run('t', 'x', NOW.toISOString(), NOW.toISOString());
+    const big = async (cfgPath: string) => {
+      const c = JSON.parse(readFileSync(cfgPath, 'utf8')) as { out: string };
+      writeFileSync(join(c.out, 'outliers.json'), JSON.stringify(Array.from({ length: 14 }, (_, i) => row(i, 30000 * (i + 1), 2000))));
+    };
+    const e = await gatherIdea(idea(), { now: NOW, cfg, ...stubs, run: big, log: () => {} });
+    writeFileSync(join(e.dir, 'judge.json'), JSON.stringify(judge));
+    const draft = scoreIdea(e.dir, NOW, { cfg, ledger, save: false });
+    if (typeof draft === 'string') throw new Error(draft);
+    expect(draft.pitchId).toBeNull();
+    expect(draft.saved).toMatch(/^not saved: scored without saving/);
+    expect((getDb().prepare('SELECT COUNT(*) AS n FROM pitches').get() as { n: number }).n).toBe(0);
+    const kept = scoreIdea(e.dir, NOW, { cfg, ledger });
+    if (typeof kept === 'string') throw new Error(kept);
+    expect(kept.pitchId).not.toBeNull();
+    expect(readLedger(ledger).map((r) => (r.type === 'score' ? r.pitchId : 'x'))).toEqual([null, kept.pitchId]);
   });
   it('a broken channel rule is not saved and not scored in the ledger', async () => {
     const e = await gatherIdea(idea(), { now: NOW, cfg, ...stubs, log: () => {} });
@@ -200,6 +282,12 @@ describe('compareIdeas', () => {
     const out = compareIdeas(dirs, NOW, cfg);
     expect(out.endsWith('compare.html')).toBe(true);
     expect(readFileSync(out, 'utf8')).toContain('Pick one idea');
+  });
+  it('names the compare folder by the local day and time', async () => {
+    const e = await gatherIdea(idea(), { now: NOW, cfg, ...stubs, log: () => {} });
+    writeFileSync(join(e.dir, 'judge.json'), JSON.stringify(judge));
+    scoreIdea(e.dir, NOW, { cfg, ledger });
+    expect(inZone('Pacific/Auckland', () => compareIdeas([e.dir], NOW, cfg))).toBe(join(root, 'ideas', '2026-11-11-compare-0100', 'compare.html'));
   });
   it('refuses a folder that was never scored', () => {
     expect(() => compareIdeas([join(root, 'nope')], NOW, cfg)).toThrow(/not scored yet/);

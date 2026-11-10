@@ -173,8 +173,9 @@ function winners(s: ScoredIdea, cfg: IdeaConfig): string {
 
 function details(s: ScoredIdea): string {
   const e = s.evidence;
-  const demand = `<div class="card"><h2>Demand</h2><div class="kv">${e.idea.searches.map((q) => `<span>${esc(q)}</span><b class="num">${e.sample.filter((v) => v.queries.includes(q)).length} videos</b>`).join('')}</div>
-<div class="tags">${(e.suggestions ?? []).map((q) => `<span class="tag">${esc(q)}</span>`).join('') || '<span class="meta">no matching search suggestions</span>'}</div></div>`;
+  const typed = new Set((e.typed ?? []).map((t) => t.search));
+  const demand = `<div class="card"><h2>Demand <em>searches YouTube suggests are marked</em></h2><div class="kv">${e.idea.searches.map((q) => `<span>${esc(q)}${typed.has(q) ? ' · <b>suggested</b>' : ''}</span><b class="num">${e.sample.filter((v) => v.queries.includes(q)).length} videos</b>`).join('')}</div>
+<div class="tags">${(e.suggestions ?? []).slice(0, 12).map((q) => `<span class="tag">${esc(q)}</span>`).join('') || `<span class="meta">${e.suggestions === null ? 'search suggestions not known' : 'no search suggestions'}</span>`}</div></div>`;
   const made = `<div class="card"><h2>Who already made it <em>last 30 days</em></h2>${e.made === null
     ? `<p class="meta">${esc(e.failures.made ? `failed: ${e.failures.made}` : 'not checked in the quick pass')}</p>`
     : e.made.length ? `<div class="kv">${e.made.map((m) => `<span>${esc(m.title)} · ${esc(m.channel)}</span><b class="num">${fmt(m.views)}</b>`).join('')}</div>` : '<p class="meta">Nobody in the last 30 days.</p>'}</div>`;

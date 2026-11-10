@@ -18,7 +18,7 @@ export type LedgerRow =
       total: number;
       partial: boolean;
       parts: { key: PartKey; score: number | null; weight: number }[];
-      weightsVersion: string;
+      configVersion: string;
       outlook: Outlook;
     }
   | { type: 'pick' | 'unpick'; at: string; pitchId: string };
@@ -68,6 +68,14 @@ export function recordPick(pitchId: string, verdict: string, now: Date, file = l
   if (verdict === 'undo-taken') appendLedger({ type: 'unpick', at: now.toISOString(), pitchId }, file);
 }
 
-export function weightsVersion(cfg: IdeaConfig): string {
-  return createHash('sha1').update(JSON.stringify(cfg.weights)).digest('hex').slice(0, 8);
+/** Every value that changes a score, without the words: reasons, the source line, the reports folder. */
+function numbers(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(numbers);
+  if (!v || typeof v !== 'object') return v;
+  return Object.fromEntries(Object.entries(v).filter(([k]) => !['reason', 'source', 'reportsDir'].includes(k)).map(([k, x]) => [k, numbers(x)]));
+}
+
+/** Which scoring numbers a forecast was made with: a change to any weight or threshold gives a new version. */
+export function configVersion(cfg: IdeaConfig): string {
+  return createHash('sha1').update(JSON.stringify(numbers(cfg))).digest('hex').slice(0, 8);
 }

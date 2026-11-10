@@ -143,8 +143,8 @@ async function session(): Promise<boolean> {
   if (has('--idea-score')) {
     await command(() => {
       const [dir] = after('--idea-score');
-      if (!dir) throw new Error('usage: --idea-score <idea folder>');
-      const s = scoreIdea(dir, now);
+      if (!dir) throw new Error('usage: --idea-score <idea folder> [--no-save]');
+      const s = scoreIdea(dir, now, { save: !has('--no-save') });
       if (typeof s === 'string') throw new Error(s);
       const o = s.evidence.outlook;
       console.log(`${s.verdict.word}: ${s.judge.rulesOk ? `${s.total} of 100${s.partial ? ' (partial)' : ''}${s.capped ? ' (too thin, capped)' : ''}` : 'not scored'}. ${s.verdict.reason}`);

@@ -1,14 +1,13 @@
 import type { RecentVideo } from '../yt/recent.js';
 import type { IdeaConfig } from './config.js';
-import type { Judge, JudgePart, NicheStats, Part, PartKey, SignalMatch } from './types.js';
+import type { Evidence, Judge, JudgePart, NicheStats, Part, PartKey, SignalMatch } from './types.js';
 
 export const LABELS: Record<PartKey, string> = {
   demand: 'Demand', breakout: 'Small channels win', competition: 'Competition', trend: 'Trend', influence: 'Influence',
   packaging: 'Packaging', impact: 'Impact', feasibility: 'Can you make it',
 };
 
-/** Points per matching search suggestion, and their cap. */
-const PER_SUGGESTION = 5;
+/** Demand bonus when YouTube suggests every one of the idea's searches; fewer get their share. */
 const SUGGESTION_MAX = 20;
 /** Competition: points lost per video made on it in the last 30 days. */
 const PER_MADE = 15;
@@ -31,7 +30,10 @@ export interface CodeInput {
   stats: NicheStats | null;
   made: RecentVideo[] | null;
   madeChecked?: number | null;
-  suggestions: string[] | null;
+  /** the suggestions showing the searches people type, null when not known */
+  typed: string[] | null;
+  /** how many searches the idea has */
+  searches: number;
   signals: SignalMatch;
   effortDays: number;
   trendLifeDays: number;
@@ -45,10 +47,10 @@ export function codeParts(i: CodeInput, cfg: IdeaConfig): Part[] {
   });
   const sampleFailed = i.failures.sample ?? (i.stats ? undefined : 'no sample');
   const s = i.stats;
-  const sugg = i.suggestions ?? [];
+  const sugg = i.typed ?? [];
 
-  const suggLine = i.suggestions ? `${sugg.length} matching search suggestion${sugg.length === 1 ? '' : 's'}` : 'search suggestions not known';
-  const bonus = Math.min(SUGGESTION_MAX, PER_SUGGESTION * sugg.length);
+  const suggLine = i.typed ? `${sugg.length} of ${i.searches} searches YouTube suggests` : 'search suggestions not known';
+  const bonus = i.searches > 0 ? Math.min(SUGGESTION_MAX, (SUGGESTION_MAX * sugg.length) / i.searches) : 0;
   const weight = s ? Math.min(1, s.small / cfg.thin.minSmall) : 0;
   const shrink = (data: number) => LOW_PRIOR + (data - LOW_PRIOR) * weight;
   const demandData = s?.day28 ? 25 * Math.log10(s.day28.p50) - 50 : LOW_PRIOR;
@@ -96,6 +98,27 @@ const isPart = (v: unknown): v is JudgePart => {
   return !!p && typeof p.score === 'number' && p.score >= 0 && p.score <= 100 && typeof p.why === 'string'
     && Array.isArray(p.refs) && p.refs.length > 0 && p.refs.every((r) => typeof r === 'string' && r.trim() !== '');
 };
+const REF_HELP = 'cite o:<video id>, q:<suggestion or search>, c:<ask id>, a signal id or url, a made-video url, an idea field (effortDays), stats.<field>, outlook or channel.md';
+
+/** The first judge ref that points at nothing in the evidence, as the reason to refuse; null when all are real. */
+export function refProblem(j: Judge, e: Evidence): string | null {
+  const known = new Set<string>(['channel.md', 'outlook']);
+  for (const v of e.sample ?? []) known.add(`o:${v.id}`).add(`v:${v.id}`);
+  for (const q of e.suggestions ?? []) known.add(`q:${q}`);
+  for (const t of e.typed ?? []) known.add(`q:${t.suggestion}`);
+  for (const q of e.idea?.searches ?? []) known.add(`q:${q}`);
+  for (const a of e.signals?.asks ?? []) known.add(`c:${a.id}`);
+  for (const r of e.signals?.recent ?? []) known.add(r.id).add(r.url);
+  for (const m of e.made ?? []) known.add(m.url);
+  for (const k of Object.keys(e.idea ?? {})) known.add(k);
+  for (const k of Object.keys(e.stats ?? {})) known.add(`stats.${k}`);
+  for (const key of ['packaging', 'impact', 'feasibility'] as const) {
+    const bad = j[key].refs.find((r) => !known.has(r.trim()));
+    if (bad !== undefined) return `${key} ref "${bad}" is not in the evidence: ${REF_HELP}`;
+  }
+  return null;
+}
+
 const text = (v: unknown) => typeof v === 'string' && v.trim() !== '';
 
 /** The scorer agent's judge.json, or the reason it is refused. */

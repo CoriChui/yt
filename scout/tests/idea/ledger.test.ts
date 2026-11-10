@@ -3,7 +3,7 @@ import { appendFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loadIdeaConfig } from '../../src/idea/config.js';
-import { appendLedger, latestScore, ledgerFile, pickedIds, readLedger, recordPick, weightsVersion, type LedgerRow } from '../../src/idea/ledger.js';
+import { appendLedger, latestScore, ledgerFile, pickedIds, readLedger, recordPick, configVersion, type LedgerRow } from '../../src/idea/ledger.js';
 
 const NOW = new Date('2026-11-10T12:00:00Z');
 let dir: string;
@@ -11,7 +11,7 @@ let file: string;
 
 const score = (pitchId: string, at: string, total: number): LedgerRow => ({
   type: 'score', at, pitchId, slug: 'timer', report: '/r/report.html', total, partial: false,
-  parts: [{ key: 'demand', score: 60, weight: 20 }], weightsVersion: 'abcd1234',
+  parts: [{ key: 'demand', score: 60, weight: 20 }], configVersion: 'abcd1234',
   outlook: { views: { low: 1, high: 2 }, subs: null, confidence: { n: 1, widthX: 2, checked: 0, low: true, notes: [] } },
 });
 
@@ -45,10 +45,14 @@ describe('the forecast ledger', () => {
     expect(pickedIds(readLedger(file))).toEqual(new Set());
     expect(readLedger(file).length).toBe(2);
   });
-  it('the weights version changes when a weight changes', () => {
+  it('the config version changes with any scoring number, not with a reason or the reports folder', () => {
     const c = loadIdeaConfig();
-    const v = weightsVersion(c);
+    const v = configVersion(c);
     expect(v).toMatch(/^[0-9a-f]{8}$/);
-    expect(weightsVersion({ ...c, weights: { ...c.weights, demand: { ...c.weights.demand, weight: 19 } } })).not.toBe(v);
+    expect(configVersion({ ...c, weights: { ...c.weights, demand: { ...c.weights.demand, weight: 19 } } })).not.toBe(v);
+    expect(configVersion({ ...c, winnerX: { ...c.winnerX, value: 4 } })).not.toBe(v);
+    expect(configVersion({ ...c, decay: { ...c.decay, points: [[1, 0.3], [28, 1]] } })).not.toBe(v);
+    expect(configVersion({ ...c, winnerX: { ...c.winnerX, reason: 'other words' } })).toBe(v);
+    expect(configVersion({ ...c, reportsDir: '/elsewhere' })).toBe(v);
   });
 });

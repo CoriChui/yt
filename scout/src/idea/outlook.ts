@@ -2,6 +2,7 @@ import type { IdeaConfig } from './config.js';
 import type { NicheStats, Outlook } from './types.js';
 
 export const NEW_CHANNEL_NOTE = 'a new channel usually lands below this range';
+export const SAMPLE_BIAS_NOTE = 'search results favour videos that did well, so this range may read high';
 export const LOW_CONFIDENCE_NOTE = 'low confidence: a ranking of niches, not a promise';
 /** Forecasts that must have been checked against real results before the low-confidence note goes. */
 const CHECKED_FOR_CONFIDENCE = 3;
@@ -33,6 +34,7 @@ export function growthOutlook(stats: NicheStats, cfg: IdeaConfig, checked: numbe
       low,
       notes: [
         ...(stats.thin ? [`too few small-channel videos for a range: ${stats.small}`] : []),
+        ...(views ? [SAMPLE_BIAS_NOTE] : []),
         NEW_CHANNEL_NOTE,
         ...(low ? [LOW_CONFIDENCE_NOTE] : []),
       ],

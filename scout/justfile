@@ -42,9 +42,9 @@ add-pitches file:
 idea-gather +args:
     npx tsx src/index.ts --idea-gather "$@"
 
-# add up one idea's score once judge.json is written: saves the pitch, the forecast and the report
+# add up one idea's score once judge.json is written: saves the pitch (not with --no-save), the forecast and the report
 [positional-arguments]
-idea-score dir:
+idea-score +args:
     npx tsx src/index.ts --idea-score "$@"
 
 # put scored ideas side by side on one page

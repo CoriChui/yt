@@ -4,8 +4,9 @@ import { getDb } from '../../src/db.js';
 import { upsertSignal } from '../../src/hooks/types.js';
 import { loadIdeaConfig } from '../../src/idea/config.js';
 import { ideaTerms, matchSignals } from '../../src/idea/signals.js';
-import { codeParts, judgeParts, overall, readJudge, tieGroups, verdictOf } from '../../src/idea/score.js';
-import type { Judge, NicheStats, Part, SignalMatch } from '../../src/idea/types.js';
+import { codeParts, judgeParts, overall, readJudge, refProblem, tieGroups, verdictOf } from '../../src/idea/score.js';
+import { suggestedAs } from '../../src/idea/signals.js';
+import type { Evidence, Judge, NicheStats, Part, SignalMatch } from '../../src/idea/types.js';
 
 const cfg = loadIdeaConfig();
 const NOW = new Date('2026-11-10T12:00:00Z');
@@ -16,7 +17,7 @@ const stats: NicheStats = {
   day28: { p25: 2000, p50: 10000, p75: 30000 }, viewsPerDay: 900, likesPer1k: 38, commentsPer1k: 4, lengthMin: 11,
 };
 const noSignals: SignalMatch = { recent: [], asks: [] };
-const base = { stats, made: [], suggestions: ['a', 'b'], signals: noSignals, effortDays: 4, trendLifeDays: 30, failures: {} };
+const base = { stats, made: [], typed: ['a', 'b'], searches: 4, signals: noSignals, effortDays: 4, trendLifeDays: 30, failures: {} };
 const part = (parts: Part[], key: string) => parts.find((p) => p.key === key)!;
 
 const judge = (over: Partial<Judge> = {}): Record<string, unknown> => ({
@@ -62,12 +63,12 @@ describe('codeParts', () => {
     expect(p.reduce((s, x) => s + x.weight, 0)).toBe(60);
   });
   it('a thin niche pulls demand and breakout toward a low prior, by how few videos there are', () => {
-    const p = codeParts({ ...base, suggestions: ['a'], stats: { ...stats, small: 2, smallWinners: 1, breakoutShare: 0.5, thin: true } }, cfg);
+    const p = codeParts({ ...base, typed: ['a'], stats: { ...stats, small: 2, smallWinners: 1, breakoutShare: 0.5, thin: true } }, cfg);
     expect(part(p, 'breakout')).toMatchObject({ score: 38 });
     expect(part(p, 'breakout').why).toMatch(/too thin to judge/);
     expect(part(p, 'demand').score).toBe(34);
     expect(part(p, 'demand').why).toMatch(/too thin to judge/);
-    expect(part(p, 'demand').why).toMatch(/1 matching search suggestion;|1 matching search suggestion$/);
+    expect(part(p, 'demand').why).toMatch(/1 of 4 searches YouTube suggests/);
   });
   it('a trend that ends before upload scores 0 and says so', () => {
     const signals: SignalMatch = { recent: [{ id: 'hn:1', source: 'hn', title: 't', score: 100, url: 'u' }], asks: [] };
@@ -91,13 +92,49 @@ describe('codeParts', () => {
     expect(c.why).toBe('0 of the 50 most-viewed recent videos on the topic are about this idea');
   });
   it('unknown suggestions are said, not counted as none', () => {
-    expect(part(codeParts({ ...base, suggestions: null }, cfg), 'demand').why).toMatch(/search suggestions not known/);
+    expect(part(codeParts({ ...base, typed: null }, cfg), 'demand').why).toMatch(/search suggestions not known/);
+  });
+  it('the suggestion bonus counts the searches YouTube suggests, scaled to how many searches there are', () => {
+    expect(part(codeParts({ ...base, typed: ['a', 'b', 'c'], searches: 3 }, cfg), 'demand').score).toBe(70);
+    expect(part(codeParts({ ...base, typed: [], searches: 3 }, cfg), 'demand').score).toBe(50);
+    expect(part(codeParts({ ...base, typed: ['a b'], searches: 3 }, cfg), 'demand').sources).toEqual(['q:a b']);
   });
   it('a failed step fails its parts instead of guessing', () => {
     const p = codeParts({ ...base, stats: null, made: null, failures: { sample: 'no network', made: 'quota' } }, cfg);
     expect(part(p, 'demand')).toMatchObject({ score: null, failed: 'no network' });
     expect(part(p, 'breakout')).toMatchObject({ score: null, failed: 'no network' });
     expect(part(p, 'competition')).toMatchObject({ score: null, failed: 'quota' });
+  });
+});
+
+describe('suggestedAs', () => {
+  it('finds the suggestion that is the search or starts with it', () => {
+    expect(suggestedAs('AI builds app', ['ai builds app from spec', 'ai builds'])).toBe('ai builds app from spec');
+    expect(suggestedAs('ai builds app', ['ai builds app'])).toBe('ai builds app');
+    expect(suggestedAs('ai builds app', ['ai builds apps', 'how ai builds app'])).toBeNull();
+  });
+});
+
+describe('refProblem', () => {
+  const ev = {
+    idea: { slug: 's', title: 't', searches: ['a'], topic: 't', effortDays: 4, trendLifeDays: 30, pitch: {} },
+    sample: [{ id: 'abc' }], stats, typed: [{ search: 'a', suggestion: 'a b' }], suggestions: ['a b'],
+    made: [{ url: 'https://youtu.be/m', title: 't', channel: 'c', views: 1 }],
+    signals: { recent: [{ id: 'hn:9', source: 'hn', title: 't', score: 1, url: 'https://news/9' }], asks: [{ id: '1', text: 'x', likes: 1 }] },
+  } as unknown as Evidence;
+  it('accepts refs that point into the evidence', () => {
+    const j = readJudge(judge({
+      packaging: { score: 80, why: 'x', refs: ['o:abc', 'v:abc', 'q:a b', 'q:a'] },
+      impact: { score: 80, why: 'x', refs: ['c:1', 'hn:9', 'https://news/9', 'https://youtu.be/m', 'channel.md', 'outlook'] },
+      feasibility: { score: 80, why: 'x', refs: ['effortDays', 'stats.day28'], pass: true },
+    })) as Judge;
+    expect(refProblem(j, ev)).toBeNull();
+  });
+  it('names a made-up ref and the part that cites it', () => {
+    const j = readJudge(judge({ packaging: { score: 80, why: 'x', refs: ['o:abc', 'o:xyz'] } })) as Judge;
+    expect(refProblem(j, ev)).toMatch(/packaging ref "o:xyz" is not in the evidence/);
+    const k = readJudge(judge({ feasibility: { score: 80, why: 'x', refs: ['stats.nope'], pass: true } })) as Judge;
+    expect(refProblem(k, ev)).toMatch(/feasibility ref "stats.nope"/);
   });
 });
 

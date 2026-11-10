@@ -46,9 +46,9 @@ For each idea, write `idea.json` in a scratch folder outside the repo:
 
 1. Write one idea input from the owner's words. Keep their idea; do not improve it here.
 2. `yt scout idea-gather <abs path>/idea.json`, then score it (below).
-3. Make 3 alternatives: 2 repackagings of the same build (a different angle, title and thumbnail) and 1 shaped as episode 1 of a series. Each gets its own folder next to the main one, with a copy of the main `evidence.json` (no new searches; change only `idea.title`, `idea.slug` and `idea.pitch` to the alternative's) and its own scorer `judge.json`. Score each. The code numbers are recomputed from the data at score time, so editing anything else in `evidence.json` changes nothing.
-4. Write `alternatives.json` in the main idea's folder (a list of the alternative folders) and run `yt scout idea-score <main folder>` again so the report links them.
-5. Show the summary and ask whether to take it. On a yes, record it with `yt scout verdict <id> taken "<their words>"`. The summary: verdict and score, the outlook with its confidence notes, the four top stats, the main risk, the alternatives with their scores, and the report path.
+3. Make 3 alternatives: 2 repackagings of the same build (a different angle, title and thumbnail) and 1 shaped as episode 1 of a series. Each gets its own folder next to the main one, with a copy of the main `evidence.json` (no new searches; change only `idea.title`, `idea.slug` and `idea.pitch` to the alternative's) and its own scorer `judge.json`. Score each with `yt scout idea-score <alt folder> --no-save`, so untaken alternatives never reach the scout's digest. The code numbers are recomputed from the data at score time, so editing anything else in `evidence.json` changes nothing.
+4. Write `alternatives.json` in the main idea's folder (a list of the alternative folders; a relative path is read from the main folder) and run `yt scout idea-score <main folder>` again so the report links them. It refuses a listed folder that is not scored yet.
+5. Show the summary and ask whether to take it. On a yes, record it with `yt scout verdict <id> taken "<their words>"`. If the owner takes an alternative instead, run `yt scout idea-score <alt folder>` without `--no-save` first: that saves it and prints its id. The summary: verdict and score, the outlook with its confidence notes, the four top stats, the main risk, the alternatives with their scores, and the report path.
 
 ## Score one idea
 
@@ -68,8 +68,8 @@ For each idea, write `idea.json` in a scratch folder outside the repo:
    - Packaging: does the title and thumbnail stand apart from the top results, carry an angle that works, and make a promise the video can pay by 0:20.
    - Impact: series potential (3 next episodes named, else at most 50), viewers asking for it, subscribers per view of small-channel winners, fit with the channel.
    - Feasibility: fits the week, a working result on screen by 0:20, what could go wrong on camera. `pass: false` when it does not fit.
-   - Every score cites at least one ref from the evidence. A broken channel rule sets `rulesOk: false` and `ruleBroken`.
-2. `yt scout idea-score <abs path to the folder>`. It refuses a bad `judge.json` and says why; have the scorer fix it.
+   - Every score cites at least one ref from the evidence: `o:<video id>` from `sample`, `q:<suggestion or search>`, `c:<ask id>`, a signal id or url, a `made` video url, an idea field (`effortDays`, `searches`), `stats.<field>`, `outlook` or `channel.md`. `idea-score` refuses any other ref. A broken channel rule sets `rulesOk: false` and `ruleBroken`.
+2. `yt scout idea-score <abs path to the folder>`. It refuses a bad `judge.json` and says why; have the scorer fix it. Gathering again moves an old `judge.json` to `judge.old.json`: score it again.
 3. If it prints `rejected:` for the pitch, fix the pitch's refs in the folder's `evidence.json` (`idea.pitch`) with real evidence: the suggestions the gather saved are `q:` refs, its winners are `o:` refs. Then run `idea-score` again. Never invent a ref to make it pass.
 
 ## Rules

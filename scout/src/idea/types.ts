@@ -27,7 +27,7 @@ export interface IdeaInput {
   title: string;
   /** 3 or 4 searches a viewer would type */
   searches: string[];
-  /** the main topic, for suggestions and the crowding check */
+  /** the main topic, for the crowding check and the signal match */
   topic: string;
   effortDays: number;
   trendLifeDays: number;
@@ -105,7 +105,10 @@ export interface Evidence {
   made: RecentVideo[] | null;
   /** how many recent videos on the topic the crowding check looked at (made keeps the ones about the idea) */
   madeChecked: number | null;
+  /** every suggestion YouTube gave for the idea's searches (each is a q: ref) */
   suggestions: string[] | null;
+  /** the searches YouTube suggests as typed, each with the suggestion that showed it */
+  typed: { search: string; suggestion: string }[] | null;
   signals: SignalMatch;
   /** code parts only */
   parts: Part[];

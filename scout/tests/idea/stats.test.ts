@@ -61,6 +61,11 @@ describe('nicheStats', () => {
     expect(s.commentsPer1k).toBeCloseTo(5);
     expect(s.lengthMin).toBe(10);
   });
+  it('leaves videos older than the decay curve out of the day-28 numbers', () => {
+    const old = vid('old', 900000, 5000, { uploadDate: '2023-01-01' });
+    expect(nicheStats([...fixture(), old], cfg, NOW).day28).toEqual(nicheStats(fixture(), cfg, NOW).day28);
+    expect(nicheStats([...fixture(), old], cfg, NOW).small).toBe(13);
+  });
   it('a niche with fewer than 12 small-channel videos is too thin', () => {
     expect(nicheStats(fixture(11), cfg, NOW).thin).toBe(true);
   });
@@ -81,11 +86,12 @@ describe('growthOutlook', () => {
     expect(o.confidence.low).toBe(true);
     expect(o.confidence.notes).toContain('a new channel usually lands below this range');
     expect(o.confidence.notes).toContain('low confidence: a ranking of niches, not a promise');
+    expect(o.confidence.notes).toContain('search results favour videos that did well, so this range may read high');
   });
   it('after 3 checked forecasts it drops the low-confidence note, keeps the new-channel note', () => {
     const o = growthOutlook(stats({ p25: 2000, p50: 5000, p75: 9000 }), cfg, 3);
     expect(o.confidence.low).toBe(false);
-    expect(o.confidence.notes).toEqual(['a new channel usually lands below this range']);
+    expect(o.confidence.notes).toEqual(['search results favour videos that did well, so this range may read high', 'a new channel usually lands below this range']);
   });
   it('a thin niche gives no range: too few small-channel videos', () => {
     const o = growthOutlook({ ...stats({ p25: 3000, p50: 6000, p75: 9000 }), small: 2, thin: true }, cfg, 0);
