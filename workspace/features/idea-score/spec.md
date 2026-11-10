@@ -131,11 +131,21 @@ The code adds the parts up. The agent never writes the total.
 - Likely views: the 25th to 75th percentile of day-28 views of small-channel videos in the fair sample.
   Ages are evened out to day 28 by a decay curve in config.
 - New subscribers: views times a subscribers-per-1,000-views range. Public data has no per-video
-  subscriber gain, so the first version uses a labelled stand-in. After 2 of the owner's videos it is
-  replaced by the channel's own `subscribersGained` per 1,000 views, once the owner approves.
+  subscriber gain, so until the owner has 2 videos the page shows a rough range from a general rule,
+  marked "rough, from a general rule" next to the number (owner's choice). The rule and its source sit in
+  config with the reason. After 2 of the owner's videos, the page shows the channel's own
+  `subscribersGained` per 1,000 views next to the rough range, and the rough one is dropped once the owner
+  approves.
 - Confidence: the sample size, how wide the range is, and the ledger record. Until 3 forecasts have been
   checked, the page says "low confidence: a ranking of niches, not a promise". It also says "a new channel
   usually lands below this range" until the owner's own videos say otherwise.
+
+### Run-time budget
+
+All searches run, both the winners run and the fair-sample run (owner's choice). That is about 10 to 25
+minutes to check one idea and 30 to 60 minutes for a scout run. The command says at the start how long it
+expects to take, prints progress per search, and reuses finder results from the last 7 days for the same
+search instead of running it again.
 
 ### Verdicts and ties
 
