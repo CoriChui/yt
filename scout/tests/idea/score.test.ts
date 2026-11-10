@@ -67,6 +67,7 @@ describe('codeParts', () => {
     expect(t.score).toBe(0);
     expect(t.why).toMatch(/ends before upload/);
     expect(part(codeParts({ ...base, signals }, cfg), 'trend').score).toBe(20);
+    expect(part(codeParts({ ...base, signals }, cfg), 'trend').why).toBe('1 signal about it in the last 14 days');
   });
   it('influence adds HN points, other signals and a big maker', () => {
     const signals: SignalMatch = { recent: [{ id: 'hn:1', source: 'hn', title: 't', score: 200, url: 'u' }, { id: 'reddit:1', source: 'reddit', title: 't', score: 1, url: 'u' }], asks: [] };

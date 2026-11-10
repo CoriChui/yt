@@ -60,7 +60,7 @@ export function codeParts(i: CodeInput, cfg: IdeaConfig): Part[] {
   const trend = mk('trend', ends ? 0 : clamp(PER_SIGNAL * recent.length),
     ends
       ? `the trend ends before upload (${i.trendLifeDays} days left, about ${i.effortDays + cfg.buildBufferDays.value} days to upload)`
-      : `${recent.length} signals about it in the last ${cfg.trendDays.value} days`,
+      : `${recent.length} signal${recent.length === 1 ? '' : 's'} about it in the last ${cfg.trendDays.value} days`,
     recent.map((r) => r.id));
 
   const hn = recent.filter((r) => r.source === 'hn').reduce((t, r) => t + r.score, 0);
@@ -68,7 +68,7 @@ export function codeParts(i: CodeInput, cfg: IdeaConfig): Part[] {
   const p75 = s?.day28?.p75 ?? Infinity;
   const bigMaker = (i.made ?? []).some((m) => m.views > p75);
   const influence = mk('influence', clamp(hn / HN_DIV + PER_OTHER * others + (bigMaker ? BIG_MAKER : 0)),
-    `${hn} HN points, ${others} other signals${bigMaker ? ', a recent maker above the niche' : ''}`,
+    `${hn} HN points, ${others} other signal${others === 1 ? '' : 's'}${bigMaker ? ', a recent maker above the niche' : ''}`,
     recent.map((r) => r.url));
 
   return [demand, breakout, competition, trend, influence];
