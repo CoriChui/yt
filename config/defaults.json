@@ -57,6 +57,7 @@
   },
   "qa": {
     "severity": {},
+    "replay": { "minSec": 0.3 },
     "illustration": { "words": ["illustration", "made up", "made-up", "not real", "not the real thing"] },
     "gate": { "ssimChanged": 0.985, "baselineAt": [0.25, 0.5, 0.75], "lengthTolSec": 1.5, "zoomed": 1.05, "spotAt": 0.72 },
     "plan": {
