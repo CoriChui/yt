@@ -136,7 +136,7 @@ test('the last line always names the timeline and says whether Resolve has it', 
 test('the hand-off file gives the timeline name, the FCPXML and the report path', () => {
   const f = path.join(tmp(), 'next-import.lua')
   fs.writeFileSync(f, 'return {\n  fcpxml = "/m/cut.fcpxml",\n  timelineName = "Cut \\"one\\" 2026",\n  project = "sample",\n  report = "/m/resolve-report.txt",\n}\n')
-  assert.deepEqual(readHandoff(f), { fcpxml: '/m/cut.fcpxml', timelineName: 'Cut "one" 2026', project: 'sample', report: '/m/resolve-report.txt' })
+  assert.deepEqual(readHandoff(f), { fcpxml: '/m/cut.fcpxml', timelineName: 'Cut "one" 2026', project: 'sample', report: '/m/resolve-report.txt', cutHash: null })
   assert.equal(readHandoff(path.join(tmp(), 'none.lua')), null)
 })
 

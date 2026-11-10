@@ -11,6 +11,7 @@ import { test } from 'node:test';
 import { loadConfig } from '../../core/lib/project.mjs';
 import { writeSource } from '../../audio/lib/source.mjs';
 import { duckFilter, voiceMixArgs } from '../lib/voice-mix.mjs';
+import { cutStampOf, readStamp } from '../lib/stamp.mjs';
 import { preview } from '../preview.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -73,6 +74,13 @@ test('the preview plays the voice at the beat start plus voiceAt, cut from where
   // beat 2 starts at 2.0 s; the piece starts lead (0.25) before the first word, which lands at 2.0 + voiceAt (0.25)
   assert.ok(meanDb(r.dest, 0.1, 1.9) < -80, `silence before the line, got ${meanDb(r.dest, 0.1, 1.9)} dB`);
   assert.ok(meanDb(r.dest, 2.4, 3.4) > -30, `the voice during the line, got ${meanDb(r.dest, 2.4, 3.4)} dB`);
+});
+
+test('the preview is stamped with the cut list it was made from', { skip, timeout: 120000 }, () => {
+  const p = project({ withVoice: false });
+  const ctx = p.ctx();
+  const r = preview(ctx);
+  assert.equal(readStamp(r.dest).cutHash, cutStampOf({ raw: ctx.raw, file: ctx.file, root: ctx.root }));
 });
 
 test('without a voice file the preview is the clips alone', { skip, timeout: 120000 }, () => {

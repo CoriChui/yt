@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { loadConfig } from '../../core/lib/project.mjs';
+import { cutStampOf, writeStamp } from '../lib/stamp.mjs';
 import { qa } from '../qa.mjs';
 
 export const here = path.dirname(fileURLToPath(import.meta.url));
@@ -54,6 +55,9 @@ export function project({ video = {}, cut = {}, beats = null, loud = 0, motion =
 export async function gate(p, opts = {}, ocr = 'TIMER 10', box = null) {
   // the stand-in OCR says something new each call, so the read text from the last call is dropped
   fs.rmSync(path.join(p.out, 'qa', 'ocr-content-cache.json'), { force: true });
+  // these tests are about the rules, not the stamp: the preview counts as made from the cut list as it is now
+  const ctx = p.ctx();
+  writeStamp(path.join(p.out, 'preview', 'cut-focus.mp4'), cutStampOf(ctx), { cut: p.file });
   const was = [process.env.YT_OCR_BIN, process.env.FAKE_OCR_TEXT, process.env.FAKE_OCR_BOX];
   process.env.YT_OCR_BIN = fake;
   process.env.FAKE_OCR_TEXT = ocr;

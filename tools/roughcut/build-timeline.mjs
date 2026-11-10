@@ -2,8 +2,8 @@
 // place. Placeholders become slates (a dark card naming the missing shot), unless --gaps; a beat that
 // changes speed becomes its own retimed clip; a muted beat plays a copy with no audio stream. Reads
 // each recording with ffprobe, stops before writing if a clip is missing or runs past its file,
-// checks the FCPXML against the pinned DTD, and writes <outputBase>/next-import.lua for the Resolve
-// menu script, which imports the timeline and adds a marker per beat (Resolve ignores FCPXML markers
+// checks the FCPXML against the pinned DTD, and writes <outputBase>/next-import.lua (the main cut, cut.json) or next-import-<list name>.lua
+// (any other list) for the Resolve menu script, which imports the timeline and adds a marker per beat (Resolve ignores FCPXML markers
 // and clip names). Returns the timeline name.
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -16,10 +16,11 @@ import { overruns, readCut } from './lib/cut.mjs'
 import { buildFcpxml, frames as toFrames } from './lib/fcpxml.mjs'
 import { validateFcpxml } from './lib/fcpxml-validate.mjs'
 import { musicBed } from './lib/music.mjs'
-import { beatMarkers, importFile } from './lib/resolve.mjs'
+import { beatMarkers, importFile, importFileName } from './lib/resolve.mjs'
 import { renderSpeed } from './lib/retime.mjs'
 import { slateArgs, slateFile, slateText } from './lib/slate.mjs'
 import { contentName, silentCopy } from './lib/stable.mjs'
+import { cutStampOf } from './lib/stamp.mjs'
 import { fmtTimeline } from './lib/timeline.mjs'
 import { probeAudio, voicePlan } from './lib/voice-mix.mjs'
 
@@ -161,11 +162,11 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
     }
   }
   const markers = beatMarkers({ ...cut, beats: cut.beats.map(b => (b.placeholder ? { ...b, kind: 'placeholder' } : b)) })
-  const handoff = path.join(config.paths.outputBase, 'next-import.lua')
+  const handoff = path.join(config.paths.outputBase, importFileName(file, root))
   fs.mkdirSync(path.dirname(handoff), { recursive: true })
   fs.writeFileSync(handoff, importFile({
     fcpxml: outFile, timelineName, project: config.resolve.project ?? config.slug, markers, report: path.join(out, 'resolve-report.txt'),
-    hookAudioCheck: config.resolve.hookAudioCheck, hookEndFrame, bedFile: bed ? path.basename(bed.file) : '',
+    hookAudioCheck: config.resolve.hookAudioCheck, hookEndFrame, bedFile: bed ? path.basename(bed.file) : '', cutHash: cutStampOf({ raw, file, root }),
   }))
 
   const holes = cut.beats.filter(b => b.placeholder || b.kind === 'placeholder').length
@@ -176,7 +177,8 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
   if (voice) console.log(`  voice: ${voice.file} (${voice.pieces.length} lines, its own audio track)`)
   for (const w of voice?.warnings ?? []) console.log(`  warning: ${w}`)
   for (const p of problems) console.log(`  problem: ${p}`)
-  console.log(`  Resolve: Workspace > Scripts > ${config.resolve.scriptName} imports it into the project "${config.resolve.project ?? config.slug}"`)
+  if (path.basename(handoff) === 'next-import.lua') console.log(`  Resolve: Workspace > Scripts > ${config.resolve.scriptName} imports it into the project "${config.resolve.project ?? config.slug}"`)
+  else console.log(`  Resolve: not the main cut, so its import file is ${path.basename(handoff)} (next-import.lua is left alone; copy it over to import this list)`)
   if (!outFile.startsWith(path.join(os.homedir(), 'Movies') + path.sep)) console.log('  Note: the App Store Resolve can only read ~/Movies; this file is outside it')
   return { fcpxml: outFile, timelineName, totalSec, handoff, report: path.join(out, 'resolve-report.txt'), markers: markers.length }
 }

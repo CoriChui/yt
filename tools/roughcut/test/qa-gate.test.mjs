@@ -10,6 +10,7 @@ import { test } from 'node:test';
 import { loadConfig } from '../../core/lib/project.mjs';
 import { runtimeName } from '../../core/lib/foundation.mjs';
 import { ocrStats } from '../lib/ocr.mjs';
+import { cutStampOf, writeStamp } from '../lib/stamp.mjs';
 import { qa } from '../qa.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -51,6 +52,8 @@ function project({ video = {}, cut = {}, beats = null, loud = 0, motion = null }
   const file = path.join(root, 'cut.json');
   fs.writeFileSync(file, JSON.stringify(raw));
   if (motion) fs.writeFileSync(path.join(root, 'motion.json'), JSON.stringify(motion));
+  // the preview as yt cut preview leaves it: stamped with the cut list it was made from
+  writeStamp(path.join(prev, 'cut-focus.mp4'), cutStampOf({ raw, file, root }), { cut: file });
   const ctx = () => ({ root, config: loadConfig(root).config, file, raw: JSON.parse(fs.readFileSync(file, 'utf8')) });
   return { root, out: path.join(out, 'gate'), clip, file, raw, ctx, write: (r) => fs.writeFileSync(file, JSON.stringify(r)) };
 }
@@ -376,4 +379,37 @@ test('voice-approved: no list is info only; a list makes a reverted or unapprove
   p.write(p.raw);
   const w = await gate(p);
   assert.equal(w.ok, true, JSON.stringify(errors(w)));
+});
+
+test('a preview made from another cut list, or with no stamp, is refused by the gate', { skip, timeout: 120000 }, async () => {
+  const p = project();
+  assert.ok(!(await gate(p)).flags.some((f) => f.rule === 'stale-preview'), 'a stamped preview of this cut list passes');
+  // the cut list changes after the preview was made
+  p.raw.beats[1].dur = 2.5;
+  p.write(p.raw);
+  const r = await gate(p);
+  const f = r.flags.find((x) => x.rule === 'stale-preview');
+  assert.equal(f?.severity, 'error');
+  assert.match(f.evidence, /different cut list/);
+  assert.match(f.evidence, /yt cut preview --focus/);
+  assert.equal(r.ok, false);
+  // a tidy-up of labels does not make it stale
+  const q = project();
+  q.raw.beats[0].label = 'Renamed';
+  q.write(q.raw);
+  assert.ok(!(await gate(q)).flags.some((x) => x.rule === 'stale-preview'));
+  // no stamp at all
+  const u = project();
+  fs.rmSync(path.join(u.out, 'preview', 'cut-focus.mp4.cut-stamp.json'));
+  const n = (await gate(u)).flags.find((x) => x.rule === 'stale-preview');
+  assert.equal(n?.severity, 'error');
+  assert.match(n.evidence, /no cut stamp/);
+});
+
+test('the QA report says which cut list it was made from', { skip, timeout: 120000 }, async () => {
+  const p = project();
+  const r = await gate(p);
+  const json = JSON.parse(fs.readFileSync(r.files.json, 'utf8'));
+  assert.equal(json.meta.cutHash, cutStampOf({ raw: p.raw, file: p.file, root: p.root }));
+  assert.ok(fs.readFileSync(r.files.html, 'utf8').includes(`<meta name="yt-cut-hash" content="${json.meta.cutHash}">`));
 });

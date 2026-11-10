@@ -39,6 +39,12 @@ Every report prints a beat as `beat 3 "label" at 0:07.5 (source A 1:27:51)`: the
 
 `yt cut verify --sweep` reads whole recordings for leak words (`privacy.leakWordsFile` in `video.json`, a file outside the repo) and frozen stretches. It writes `<output>/verify/safe-ranges.json`, and `yt cut lint` then warns about every beat that crosses an unsafe span. The sweep is slow and refuses while OBS records.
 
+## Which cut list a file was made from
+
+`yt cut preview` writes a stamp beside the preview (`<preview>.cut-stamp.json`), `yt cut timeline` writes it into the Resolve import file (`cutHash`), and the QA report carries it too. The stamp is the fingerprint from `tools/roughcut/lib/cut-hash.mjs`: it changes when a beat, a recording, the music or a motion shot changes, and not when you only rename a label or a note. `yt cut qa` fails the gate on a preview with another stamp or none (`stale-preview`), and `yt build --resolve` will not click in an import file whose stamp is not the cut list's now. The fix is always to run the build again. Tools that make their own previews call `cutStampOf`, `writeStamp` and `checkStamp` from `tools/roughcut/lib/stamp.mjs`.
+
+Only the video's main cut, `cut.json`, writes `next-import.lua`. Any other list (an options cut, a test cut) writes `next-import-<list name>.lua`, and `yt build --resolve` refuses it. To import such a list on purpose, copy its file over `next-import.lua` yourself.
+
 ## The voice in the preview
 
 Once the voice is recorded and timed (`voice.file` in `video.json`, then `yt audio retime <words.json> --write`), `yt cut preview` plays each beat's piece of the recording where the timeline has it: the beat start plus `voiceAt`, the same pieces the FCPXML voice track gets. The clips' own sound drops by `audio.duckDb` (-12 dB) while the voice speaks. A preview older than the recording or `<output>/audio/retime.json` is stale for `yt cut qa`, so the gate's loudness check always hears the voice. With no `voice.file` the preview is the clips alone, as before.

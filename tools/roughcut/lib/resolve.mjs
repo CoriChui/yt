@@ -27,8 +27,19 @@ export function beatMarkers(cut) {
   });
 }
 
+/**
+ * The import file a cut list writes. Only the video's main cut (cut.json in the video folder) writes next-import.lua, the file
+ * the Resolve menu script imports; any other list (an options cut, a test cut) writes next-import-<list name>.lua, so it can
+ * never replace the main cut's import by accident. To import such a list on purpose, copy its file over next-import.lua.
+ * root: the video folder; without it the file name decides.
+ */
+export const importFileName = (listFile, root = null) => {
+  const main = root ? path.resolve(listFile) === path.resolve(root, 'cut.json') : path.basename(listFile) === 'cut.json';
+  return main ? 'next-import.lua' : `next-import-${path.basename(listFile, '.json')}.lua`;
+};
+
 /** The Lua file the Resolve script reads: what to import, its name, and the markers. */
-export function importFile({ fcpxml, timelineName, project, markers, report, hookAudioCheck = false, hookEndFrame = 0, bedFile = '' }) {
+export function importFile({ fcpxml, timelineName, project, markers, report, hookAudioCheck = false, hookEndFrame = 0, bedFile = '', cutHash = '' }) {
   const rows = markers.map((m) => `    { frame = ${m.frame}, color = ${luaString(m.color)}, name = ${luaString(m.name)}, note = ${luaString(m.note)} },`);
   return [
     '-- Written by yt cut timeline. Read by the yt_import script in DaVinci Resolve.',
@@ -40,6 +51,8 @@ export function importFile({ fcpxml, timelineName, project, markers, report, hoo
     `  hookAudioCheck = ${hookAudioCheck ? 'true' : 'false'},`,
     `  hookEndFrame = ${hookEndFrame},`,
     `  bedFile = ${luaString(bedFile)},`,
+    // the fingerprint of the cut list this was made from (lib/stamp.mjs); the build refuses a hand-off that does not match
+    `  cutHash = ${luaString(cutHash)},`,
     '  markers = {',
     ...rows,
     '  },',

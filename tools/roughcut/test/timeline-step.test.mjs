@@ -109,6 +109,19 @@ function video({ beats, extra = {} } = {}) {
 }
 const cut = (dir, ...args) => spawnSync(process.execPath, [yt, 'cut', ...args], { cwd: dir, encoding: 'utf8', env: { ...process.env, YT_PROJECT: '' } })
 
+test('an options cut list never overwrites the main import file, and the hand-off carries the cut list stamp', { skip: (!has('ffmpeg') && 'no ffmpeg') || (!canValidate && 'no DTD or xmllint (run ./install)') }, () => {
+  const { dir, base } = video()
+  assert.equal(cut(dir, 'timeline').status, 0)
+  const main = readFileSync(join(base, 'next-import.lua'), 'utf8')
+  assert.match(main, /cutHash = "[0-9a-f]{64}"/)
+  writeFileSync(join(dir, 'options.json'), JSON.stringify({ ...JSON.parse(readFileSync(join(dir, 'cut.json'), 'utf8')), name: 'Options' }))
+  const r = cut(dir, 'timeline', 'options.json')
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  assert.equal(readFileSync(join(base, 'next-import.lua'), 'utf8'), main, 'the main import file is untouched')
+  assert.ok(existsSync(join(base, 'next-import-options.lua')))
+  assert.match(r.stdout, /not the main cut.*next-import-options\.lua/)
+})
+
 test('yt cut timeline writes the FCPXML and the hand-off under the video output and names the timeline', { skip: (!has('ffmpeg') && 'no ffmpeg') || (!canValidate && 'no DTD or xmllint (run ./install)') }, () => {
   const { dir, base, out } = video()
   const r = cut(dir, 'timeline')

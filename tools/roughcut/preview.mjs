@@ -19,6 +19,7 @@ import { focusDir, pickFocus } from './focus.mjs';
 import { musicBed } from './lib/music.mjs';
 import { atempo } from './lib/retime.mjs';
 import { slateFile } from './lib/slate.mjs';
+import { cutStampOf, writeStamp } from './lib/stamp.mjs';
 import { beatWhere, fmtTimeline, timelineStarts } from './lib/timeline.mjs';
 import { voiceMixArgs, voicePlan } from './lib/voice-mix.mjs';
 
@@ -100,5 +101,7 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
       timelineStarts: starts.map((s) => s.startFrame), duckDb: config.audio?.duckDb ?? 0, out: dest, bed: bed?.file ?? null,
     }));
   } else run(['-v', 'error', '-f', 'concat', '-safe', '0', '-i', listTxt, '-c', 'copy', '-movflags', '+faststart', '-y', dest]);
+  // which cut list this was made from; yt cut qa refuses a preview whose stamp is not the cut list's now
+  writeStamp(dest, cutStampOf({ raw, file: listFile, root }), { cut: listFile });
   return { dest, seconds: t, beats: files.length, music: bed?.placed.length ?? 0, voice: voice?.pieces.length ?? 0, warnings: voice?.warnings ?? [] };
 }

@@ -20,7 +20,9 @@ import { storyboardGate } from '../storyboard/lib/approval.mjs'
 import { expandHome, loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
 import { logRun, readStepStats, whyOf } from '../core/lib/timings.mjs'
 import { machine, runResolve } from './lib/resolve-click.mjs'
+import { importFileName } from './lib/resolve.mjs'
 import { motionListFor } from './lib/shot-beats.mjs'
+import { cutStampOf } from './lib/stamp.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const YT = path.join(here, '..', 'yt', 'yt.mjs')
@@ -124,18 +126,22 @@ export function readHandoffText(text) {
     const m = new RegExp(`\\b${k} = "((?:[^"\\\\]|\\\\.)*)"`).exec(text)
     return m ? unlua(m[1]) : null
   }
-  return { fcpxml: field('fcpxml'), timelineName: field('timelineName'), project: field('project'), report: field('report') }
+  return { fcpxml: field('fcpxml'), timelineName: field('timelineName'), project: field('project'), report: field('report'), cutHash: field('cutHash') || null }
 }
 
 /**
  * Whether a hand-off is this build's: its FCPXML sits in this video's output folder and it names the timeline
- * this build made. Returns null when it is, else why not.
+ * this build made, and (with cutHash, the stamp of the cut list now) it was made from this cut list. Returns null when it is, else why not.
  */
-export function checkHandoff(h, { output, expected, installed = null, handoffFile = null }) {
+export function checkHandoff(h, { output, expected, installed = null, handoffFile = null, cutHash = null }) {
   if (!h) return 'there is no hand-off file; run yt cut timeline'
   if (installed && handoffFile && path.resolve(installed) !== path.resolve(handoffFile)) return `the installed Resolve script reads ${installed}, but this video writes ${handoffFile}; run yt cut install-resolve in this video folder`
   if (!h.fcpxml || !path.resolve(h.fcpxml).startsWith(path.resolve(output) + path.sep)) return `the hand-off is for another video (${h.fcpxml})`
   if (expected && h.timelineName !== expected) return `the hand-off names another timeline ("${h.timelineName}", this build made "${expected}")`
+  if (cutHash) {
+    if (!h.cutHash) return 'the hand-off has no cut stamp, so it cannot be shown to match the cut list; run yt cut timeline'
+    if (h.cutHash !== cutHash) return `the hand-off was made from a different cut list (stamp ${h.cutHash.slice(0, 8)}, the cut list now ${cutHash.slice(0, 8)}); run yt cut timeline`
+  }
   return null
 }
 
@@ -165,16 +171,26 @@ export async function build({ root, config, file }, opts = {}) {
   }
   const label = path.basename(file, '.json')
   const logDir = path.join(config.paths.output, 'build')
-  const handoffFile = path.join(config.paths.outputBase, 'next-import.lua')
+  const handoffName = importFileName(file, root)
+  const handoffFile = path.join(config.paths.outputBase, handoffName)
   const steps = buildSteps(file, { config, root, ...opts })
   console.log(`yt build ${label}: ${steps.map(s => s.name).join(', ')}  (logs in ${logDir})`)
   // the hand-off as this build's timeline step wrote it: another video's build may write the shared file
   // while this one previews and gates, so it is put back just before the click, and the report must name it
   let mine = null
   const resolveStep = async (_step, log) => {
+    // only the main cut is clicked in: the menu script reads next-import.lua, which no other list may write
+    if (handoffName !== 'next-import.lua') {
+      const why = `${path.basename(file)} is not the main cut (cut.json), so it is not imported by the build; its import file is ${handoffName}, copy it over next-import.lua to import it on purpose`
+      fs.writeFileSync(log, why + '\n')
+      return { ok: false, output: why }
+    }
+    // the cut list as it is now, read again: an edit made while the round ran makes the hand-off stale
+    let nowRaw = null
+    try { nowRaw = JSON.parse(fs.readFileSync(file, 'utf8')) } catch { /* lint reported it */ }
     const h = mine && readHandoffText(mine.text)
     const installed = fs.existsSync(INSTALLED) ? fs.readFileSync(INSTALLED, 'utf8').trim() : null
-    const wrong = checkHandoff(h, { output: config.paths.output, expected: h?.timelineName, installed, handoffFile })
+    const wrong = checkHandoff(h, { output: config.paths.output, expected: h?.timelineName, installed, handoffFile, cutHash: nowRaw ? cutStampOf({ raw: nowRaw, file, root }) : null })
     if (wrong) {
       fs.writeFileSync(log, wrong + '\n')
       return { ok: false, output: wrong }

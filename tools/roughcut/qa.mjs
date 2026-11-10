@@ -44,6 +44,7 @@ import * as mk from './lib/qa-marks.mjs';
 import { checkPlan } from './lib/qa-plan.mjs';
 import * as px from './lib/qa-pixels.mjs';
 import { renderHtml } from './lib/qa-report.mjs';
+import { checkStamp, cutStampOf } from './lib/stamp.mjs';
 import { applySeverity, rulesKey } from './lib/qa-state.mjs';
 import { applyWaivers, changedWaivers, checkWaivers, sourceSignature } from './lib/qa-waivers.mjs';
 import { measureStill } from './lib/still.mjs';
@@ -252,6 +253,7 @@ export function collect({ root, config, file, raw }, opts = {}) {
   const previewFile = opts.preview ?? [path.join(previewDir, `${cutBase}-focus.mp4`), path.join(previewDir, `${cutBase}.mp4`)].find((f) => fs.existsSync(f)) ?? path.join(previewDir, `${cutBase}-focus.mp4`);
   const captions = path.resolve(root, expandHome(config.captions?.srt ?? 'captions.srt'));
   return {
+    stamp: cutStampOf({ raw, file, root }),
     root, config, th, frame, file, cutBase, dir, focus, motion, shots, picks, keys, last, only, changed, statePath, previewFile, rules, rulesChanged,
     captionsFile: captions, statePathBase: path.join(dir, `${cutBase}-qa`), ...lay, opts,
     shotFor: shotsByBeat(motion?.shots ?? [], lay.beats),
@@ -370,6 +372,9 @@ async function pixelChecks(I, flag, plans, fxTargets, meta) {
     flag(beats[0], 'stale-preview', 'error', `no preview at ${preview} (run yt cut preview --focus); pixel checks skipped`, 0);
     return out;
   }
+  // the preview must come from this cut list: a stale picture is never judged as if it were the cut
+  const wrong = checkStamp(preview, I.stamp, { fix: 'yt cut preview --focus', what: 'the preview' });
+  if (wrong) flag(beats[0], 'stale-preview', 'warn', wrong, 0);
   const pm = fs.statSync(preview).mtimeMs;
   // the cut list is left out on purpose: a waiver edit must not make the preview stale (a changed beat shows as a length or baseline change)
   // the voice recording and its timing too: the preview mixes the voice in, so the loudness and voice checks hear it
@@ -869,7 +874,7 @@ export function report(I, { flags, meta, pixels }) {
   // waivers whose beat's source changed since the last gate; a gate run records the files it saw
   const waiversChanged = changedWaivers(beats, I.last?.waivers ?? {});
   const result = {
-    meta: { ...meta, counts, waived: waived.length, stale: pixels.stale ?? undefined },
+    meta: { ...meta, cutHash: I.stamp, counts, waived: waived.length, stale: pixels.stale ?? undefined },
     flags: kept.map(place).map(clean),
     waived: waived.map(place).map(clean),
     waiversChanged: waiversChanged.map((w) => ({ ...w, where: place({ beat: w.beat, t: byN.get(w.beat).start }).where })),

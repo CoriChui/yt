@@ -18,7 +18,7 @@ export function renderHtml(result, kept, thumbs, now) {
   const waivedRows = result.waived.map((f) => `<li>${esc(f.where)} ${esc(f.rule)}: ${esc(f.evidence)} <em>(waived: ${esc(f.why)})</em></li>`).join('');
   const changedRows = (result.waiversChanged ?? []).map((w) => `<li>${esc(w.where)}: ${esc(w.allow.join(', '))} <em>(${esc(w.why)})</em>: ${esc(w.reason)}</li>`).join('');
   return `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${result.meta.cutHash ? `<meta name="yt-cut-hash" content="${esc(result.meta.cutHash)}">` : ''}
 <title>Cut check ${esc(result.meta.cut)}</title>
 <style>
 :root{--bg:#fafafa;--fg:#1c1e2b;--mut:#6b6f80;--card:#fff;--line:#e2e4ec;--err:#c0262d;--warn:#b86e00;--info:#4a6fa5}
