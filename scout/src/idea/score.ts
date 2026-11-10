@@ -18,6 +18,8 @@ const PER_SIGNAL = 20;
 const HN_DIV = 5;
 const PER_OTHER = 10;
 const BIG_MAKER = 20;
+/** Where a data part sits when the niche is too thin to say anything. */
+const NEUTRAL = 50;
 
 const clamp = (n: number) => Math.max(0, Math.min(100, Math.round(n)));
 const k = (n: number) => (n >= 1000 ? `${Math.round(n / 100) / 10}k` : String(Math.round(n)));
@@ -41,14 +43,17 @@ export function codeParts(i: CodeInput, cfg: IdeaConfig): Part[] {
   const s = i.stats;
   const sugg = i.suggestions ?? [];
 
-  const demand = s?.day28
-    ? mk('demand', clamp(25 * Math.log10(s.day28.p50) - 50 + Math.min(SUGGESTION_MAX, PER_SUGGESTION * sugg.length)),
-        `typical small-channel video gets about ${k(s.day28.p50)} views by day 28; ${sugg.length} matching search suggestions${i.suggestions ? '' : ' (suggestions failed)'}`,
-        sugg.map((q) => `q:${q}`))
-    : mk('demand', null, 'no day-28 numbers', [], sampleFailed ?? 'no small-channel videos with a date');
+  const suggLine = `${sugg.length} matching search suggestion${sugg.length === 1 ? '' : 's'}${i.suggestions ? '' : ' (suggestions failed)'}`;
+  const bonus = Math.min(SUGGESTION_MAX, PER_SUGGESTION * sugg.length);
+  // a thin niche says nothing either way, so its data parts sit at a neutral middle instead of a strong number
+  const demand = s?.thin
+    ? mk('demand', clamp(NEUTRAL + bonus), `too thin to judge (${s.small} small-channel videos); ${suggLine}`, sugg.map((q) => `q:${q}`))
+    : s?.day28
+      ? mk('demand', clamp(25 * Math.log10(s.day28.p50) - 50 + bonus), `typical small-channel video gets about ${k(s.day28.p50)} views by day 28; ${suggLine}`, sugg.map((q) => `q:${q}`))
+      : mk('demand', null, 'no day-28 numbers', [], sampleFailed ?? 'no small-channel videos with a date');
 
   const breakout = s && s.breakoutShare !== null
-    ? mk('breakout', clamp(s.breakoutShare * 200), `${s.smallWinners} of ${s.small} small-channel videos beat ${cfg.winnerX.value}x their usual views${s.thin ? ' (too thin to judge)' : ''}`)
+    ? mk('breakout', s.thin ? NEUTRAL : clamp(s.breakoutShare * 200), `${s.smallWinners} of ${s.small} small-channel videos beat ${cfg.winnerX.value}x their usual views${s.thin ? ' (too thin to judge)' : ''}`)
     : mk('breakout', null, 'no small-channel videos', [], sampleFailed ?? 'no small-channel videos');
 
   const competition = i.made

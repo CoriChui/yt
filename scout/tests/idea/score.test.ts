@@ -61,6 +61,14 @@ describe('codeParts', () => {
     expect(p.every((x) => x.kind === 'code')).toBe(true);
     expect(p.reduce((s, x) => s + x.weight, 0)).toBe(60);
   });
+  it('a thin niche puts demand and breakout at a neutral 50 and says so', () => {
+    const p = codeParts({ ...base, suggestions: ['a'], stats: { ...stats, small: 2, smallWinners: 1, breakoutShare: 0.5, thin: true } }, cfg);
+    expect(part(p, 'breakout')).toMatchObject({ score: 50 });
+    expect(part(p, 'breakout').why).toMatch(/too thin to judge/);
+    expect(part(p, 'demand').score).toBe(55);
+    expect(part(p, 'demand').why).toMatch(/too thin to judge/);
+    expect(part(p, 'demand').why).toMatch(/1 matching search suggestion;|1 matching search suggestion$/);
+  });
   it('a trend that ends before upload scores 0 and says so', () => {
     const signals: SignalMatch = { recent: [{ id: 'hn:1', source: 'hn', title: 't', score: 100, url: 'u' }], asks: [] };
     const t = part(codeParts({ ...base, signals, effortDays: 5, trendLifeDays: 10 }, cfg), 'trend');
