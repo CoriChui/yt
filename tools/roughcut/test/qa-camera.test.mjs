@@ -78,13 +78,13 @@ test('the rule names are known to the waiver check', () => {
   for (const r of ['camera-move', 'caption-overlap']) assert.ok(RULES.includes(r), r);
 });
 
-const graphicBeats = [
+const graphicBeats = () => [
   { scene: 'S1', label: 'One', src: 'A', in: 0, dur: 3 },
   { scene: 'S2', label: 'Card', src: 'G', in: 0, dur: 3, type: 'graphic', evidence: 'render' },
 ];
 
 test('a designed beat whose picture pushes in is flagged camera-move (warning); a still one and a peak beat are not', { skip, timeout: 180000 }, async () => {
-  const p = project({ beats: graphicBeats });
+  const p = project({ beats: graphicBeats() });
   writePreview(p, "zoompan=z='1+0.0012*on':d=1:s=640x360:fps=30");
   const r = await gate(p);
   const hit = only(r, 'camera-move');
@@ -108,7 +108,7 @@ test('a designed beat whose picture pushes in is flagged camera-move (warning); 
 });
 
 test('content text in the lowest part of a designed beat is flagged caption-overlap (warning); footage beats are not checked', { skip, timeout: 180000 }, async () => {
-  const p = project({ beats: graphicBeats });
+  const p = project({ beats: graphicBeats() });
   writePreview(p);
   const low = await gate(p, {}, 'SOME CONTENT TEXT', '0.1,0.82,0.5,0.06');
   assert.deepEqual(only(low, 'caption-overlap').map((f) => [f.beat, f.severity]), [[2, 'warn']]);
@@ -118,7 +118,7 @@ test('content text in the lowest part of a designed beat is flagged caption-over
 });
 
 test('a --changed run keeps a designed beat flag it did not look at', { skip, timeout: 180000 }, async () => {
-  const p = project({ beats: graphicBeats });
+  const p = project({ beats: graphicBeats() });
   writePreview(p);
   await gate(p, { gate: false }, 'SOME CONTENT TEXT', '0.1,0.82,0.5,0.06');
   const idle = await gate(p, { gate: false, changed: true }, 'SOME CONTENT TEXT', '0.1,0.82,0.5,0.06');

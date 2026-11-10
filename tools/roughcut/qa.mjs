@@ -48,6 +48,7 @@ import { applySeverity, rulesKey } from './lib/qa-state.mjs';
 import { applyWaivers, changedWaivers, checkWaivers, sourceSignature } from './lib/qa-waivers.mjs';
 import { measureStill } from './lib/still.mjs';
 import { checkCamera, checkCaptionZone, fitMove, grayOfFile, linesInCaptionZone } from './lib/qa-camera.mjs';
+import { checkEdgeRows, checkEmptyStart, contentShare, edgeInk, rgbFrame } from './lib/qa-designed.mjs';
 import { checkCardRows, checkRealFootage } from './lib/qa-layout.mjs';
 import { checkReplay } from './lib/qa-replay.mjs';
 import { checkApprovedVoice, highlightVoice, readCaptions } from './lib/qa-voice.mjs';
@@ -708,6 +709,24 @@ async function designedChecks(I, flag, pixels) {
   const lines = await readText(I, picks.map(({ k }) => ({ file: files[k] })));
   const zoneRows = picks.map(({ b, k }) => ({ beat: b.n, at: k / fps, lines: linesInCaptionZone(lines.get(files[k]) ?? [], Z, I.th.pixels.labelStrip) })).filter((r) => r.lines.length);
   for (const f of checkCaptionZone(zoneRows, Z)) flag(I.beats[f.beat - 1], f.rule, f.severity, f.evidence, f.t);
+  // ink on the top, left and right edges, from three of the jpgs of each beat
+  const E = I.th.edgeText;
+  const edgeRows = await Promise.all(beats.map(async (b) => {
+    const ks = [...new Set(E.at.map((f) => frameOf(b, b.start + f * b.len)))];
+    const got = await Promise.all(ks.map((k) => rgbFrame(files[k], { w: E.w, h: E.h })));
+    const samples = [];
+    ks.forEach((k, j) => got[j] && samples.push({ at: +(k / fps).toFixed(2), ...edgeInk(got[j], E.w, E.h, E) }));
+    return { beat: b.n, samples };
+  }));
+  for (const f of checkEdgeRows(edgeRows, E)) flag(I.beats[f.beat - 1], f.rule, f.severity, f.evidence, f.t);
+  // a card that shows content from its first moments: frames straight from the preview at the start of the beat
+  const S = I.th.emptyStart;
+  const startRows = await Promise.all(beats.map(async (b) => {
+    const ts = S.at.filter((t) => t < b.len);
+    const got = await Promise.all(ts.map((t) => rgbFrame(I.previewFile, { t: b.start + t, w: S.w, h: S.h })));
+    return { beat: b.n, shares: got.filter(Boolean).map((f) => contentShare(f, S.w, S.h, S)) };
+  }));
+  for (const f of checkEmptyStart(startRows, S)) flag(I.beats[f.beat - 1], f.rule, f.severity, f.evidence);
 }
 
 /** Motion scenes: marks drawn before their animation, two marks on one text, outlined digits with inner lines. */

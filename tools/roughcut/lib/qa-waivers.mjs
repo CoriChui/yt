@@ -26,7 +26,7 @@ export const RULES = [
   // layout
   'card-row', 'real-footage-count',
   // designed beats
-  'camera-move', 'caption-overlap',
+  'camera-move', 'caption-overlap', 'edge-text', 'empty-start',
   // repeated footage
   'replayed-footage',
   // words

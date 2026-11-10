@@ -79,3 +79,8 @@ export function writePreview(p, vf = 'null') {
   if (!fs.existsSync(still)) ff(['-f', 'lavfi', '-i', 'testsrc2=s=640x360:r=1', '-frames:v', '1', still]);
   ff(['-loop', '1', '-framerate', '30', '-t', '6', '-i', still, '-f', 'lavfi', '-i', 'sine=f=440:d=6', '-vf', `${vf},scale=320:180,format=yuv420p`, '-af', 'volume=-30dB', '-shortest', path.join(p.out, 'preview', 'cut-focus.mp4')]);
 }
+
+/** A preview that is a flat dark card (320x180, 6 s) with `vf` drawn on it, and a quiet tone. */
+export function writeCardPreview(p, vf = 'null') {
+  ff(['-f', 'lavfi', '-i', 'color=c=0x1e1e2e:s=320x180:r=30:d=6', '-f', 'lavfi', '-i', 'sine=f=440:d=6', '-vf', `${vf},format=yuv420p`, '-af', 'volume=-30dB', '-shortest', path.join(p.out, 'preview', 'cut-focus.mp4')]);
+}
