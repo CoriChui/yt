@@ -158,6 +158,32 @@ export async function cropImagePooled(src, dest, x, y, w, h, zoom = 3) {
   if (r.status !== 0) throw new Error(`ffmpeg failed: ${String(r.stderr).trim().split('\n').slice(-3).join('\n')}`);
 }
 
+/** A copy of an image with a white border of `pad` pixels on every side, through the shared ffmpeg pool. */
+export async function padImagePooled(src, dest, pad) {
+  const r = await ffmpeg(['-nostdin', '-hide_banner', '-v', 'error', '-i', src, '-vf', `pad=iw+${2 * pad}:ih+${2 * pad}:${pad}:${pad}:color=white`, '-frames:v', '1', '-y', dest]);
+  if (r.error) throw new Error(`ffmpeg not found: ${r.error.message}`);
+  if (r.status !== 0) throw new Error(`ffmpeg failed: ${String(r.stderr).trim().split('\n').slice(-3).join('\n')}`);
+}
+
+/**
+ * Reads the text of crops (read(files) -> Map file -> lines). A crop that reads as empty is read once more on a
+ * padded copy (makeCopy(file) -> file): the OCR can miss text that touches the crop's edge, and a small change in
+ * the encoded picture can flip that. A crop that stays empty is still empty. Text that was found is never replaced.
+ */
+export async function readWithRetry(read, files, makeCopy) {
+  const first = await read(files);
+  const empty = files.filter((f) => !(first.get(f) ?? []).some((l) => String(l.text ?? '').trim()));
+  if (!empty.length) return first;
+  const copies = await Promise.all(empty.map(makeCopy));
+  const again = await read(copies);
+  const out = new Map(first);
+  empty.forEach((f, i) => {
+    const lines = again.get(copies[i]) ?? [];
+    if (lines.some((l) => String(l.text ?? '').trim())) out.set(f, lines);
+  });
+  return out;
+}
+
 /** A small jpg of a frame, as a data URI (for the report). */
 export function thumbDataUri(file, width = 480) {
   const r = ff(['-v', 'error', '-i', file, '-frames:v', '1', '-vf', `scale=${width}:-2`, '-q:v', '5', '-f', 'image2pipe', '-c:v', 'mjpeg', '-'], { binary: true });

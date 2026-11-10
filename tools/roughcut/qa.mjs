@@ -570,7 +570,16 @@ async function pixelChecks(I, flag, plans, fxTargets, meta) {
         c.crop = [x0, y0, x1, y1].map((v) => v.toFixed(4)).join(',');
         await px.cropImagePooled(frameFiles[c.kk], c.file, x0, y0, x1 - x0, y1 - y0, th.spotText.zoom);
       }));
-      const read = await readText(I, crops.map((c) => ({ file: c.file })));
+      // a box read as empty is read again with a margin around it: the OCR misses text touching the crop's edge
+      const read = await px.readWithRetry(
+        (files) => readText(I, files.map((file) => ({ file }))),
+        crops.map((c) => c.file),
+        async (f) => {
+          const copy = f.replace(/\.png$/, '-pad.png');
+          await px.padImagePooled(f, copy, th.spotText.retryPad);
+          return copy;
+        },
+      );
       const said = new Set();
       for (const c of crops) {
         const text = (read.get(c.file) ?? []).map((l) => l.text).join(' ').trim();

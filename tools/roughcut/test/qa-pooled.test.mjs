@@ -52,3 +52,31 @@ test('previewJpgs writes the same jpgs as the full preview read, byte for byte',
   assert.equal(only.length, full.files.length);
   full.files.forEach((f, i) => assert.ok(fs.readFileSync(f).equals(fs.readFileSync(only[i])), `jpg ${i}`));
 }));
+
+import { padImagePooled, readWithRetry } from '../lib/qa-pixels.mjs';
+
+test('readWithRetry: a crop read as empty is read again on a padded copy; text that is there stays as read', async () => {
+  const lines = (t) => (t ? [{ text: t }] : []);
+  const seen = [];
+  const read = async (files) => {
+    seen.push(files);
+    return new Map(files.map((f) => [f, lines(f.endsWith('-pad.png') ? 'TIMER' : f === 'b.png' ? 'OTHER' : '')]));
+  };
+  const pad = async (f) => f.replace(/\.png$/, '-pad.png');
+  const out = await readWithRetry(read, ['a.png', 'b.png'], pad);
+  assert.deepEqual(out.get('a.png'), lines('TIMER'), 'the empty crop is read on its padded copy');
+  assert.deepEqual(out.get('b.png'), lines('OTHER'), 'a crop with text is not read again');
+  assert.deepEqual(seen, [['a.png', 'b.png'], ['a-pad.png']]);
+  const still = await readWithRetry(async (fs_) => new Map(fs_.map((f) => [f, []])), ['c.png'], pad);
+  assert.deepEqual(still.get('c.png'), [], 'a crop that stays empty stays empty');
+});
+
+test('padImagePooled makes the picture bigger by the pad on every side', { skip: spawnSync('ffmpeg', ['-version']).status !== 0 && 'no ffmpeg' }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-pad-'));
+  const src = path.join(dir, 'a.png');
+  assert.equal(spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=red:s=40x20', '-frames:v', '1', src]).status, 0);
+  const dest = path.join(dir, 'a-pad.png');
+  await padImagePooled(src, dest, 10);
+  const r = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', dest], { encoding: 'utf8' });
+  assert.equal(r.stdout.trim(), '60,40');
+});

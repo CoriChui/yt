@@ -74,7 +74,7 @@
       "dupPx": 3, "dropExtra": 0.08, "dropSlideshow": 0.5, "sparseMaxLines": 6, "continuityGapSec": 120
     },
     "source": { "minPicturesPerSec": 1, "choppyMinSec": 2 },
-    "spotText": { "maxBoxes": 4, "zoom": 3, "flagEmpty": true, "wordsFrac": 0.7 },
+    "spotText": { "maxBoxes": 4, "zoom": 3, "flagEmpty": true, "wordsFrac": 0.7, "retryPad": 100 },
     "marks": {
       "markFps": 10, "markW": 640, "markH": 360, "vividChroma": 35, "vividMin": 60, "newLookback": 3, "nearPx": 2, "birthMinPx": 2, "settleFrames": 3,
       "growFactor": 2, "growSlackPx": 4, "growFinal": 4, "stillPx": 2, "stillSec": 0.5, "drawFrames": 2, "companyMinPx": 10, "companyPx": 4, "dotPx": 8,
