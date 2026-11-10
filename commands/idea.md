@@ -1,0 +1,79 @@
+---
+name: idea
+description: Find a video idea, or check the owner's, and score it from visible parts with a growth outlook and a report page. With no argument it scouts and shows the top 3 side by side; with the owner's idea it checks that one and suggests 3 alternatives. Nothing is published.
+argument-hint: "[your idea, or nothing to scout]"
+disable-model-invocation: true
+---
+
+# Find or check an idea
+
+Idea: $ARGUMENTS
+
+Read first: `$(yt root)/scout/config/channel.md` (the channel and its rules) and `$(yt root)/docs/how-to/find-an-idea.md` (what each part of the score means). The numbers live in `$(yt root)/scout/config/idea.yaml`.
+
+Say how long it will take before starting: about 3 to 9 minutes of searching per idea, more for a scout run. Every scout command runs as `yt scout <recipe>`. Pass absolute paths to the idea recipes: they run in the scout's own folder.
+
+## Write an idea input
+
+For each idea, write `idea.json` in a scratch folder outside the repo:
+
+```json
+{
+  "slug": "timer-from-a-spec",
+  "title": "An agent builds a tiny command-line timer from a one-page spec",
+  "searches": ["ai builds app from spec", "agent coding challenge", "ai makes a cli tool"],
+  "topic": "ai builds a timer",
+  "effortDays": 4,
+  "trendLifeDays": 30,
+  "pitch": { "...": "the add-pitches fields except scores, as in scout/docs/how-to/scout-in-a-session.md" }
+}
+```
+
+- `searches`: 3 or 4 things a viewer would type. `packaging.query` in the pitch is one of them.
+- `effortDays` and `trendLifeDays`: honest guesses. The score checks the trend outlives the build.
+- The pitch's `packaging.outliers` must be `o:` videos found by its own search. `idea-gather` imports them, so cite them after it runs, then run it again only if you changed the searches.
+
+## No argument: scout
+
+1. `yt scout scout`, then write 3 to 8 pitches from the evidence pack as idea inputs.
+2. `yt scout idea-gather <abs path>/idea.json --cheap` for each (the quick pass skips the crowding check).
+3. Take the top 5 by their code parts to the full pass: `yt scout idea-gather <abs path>/idea.json`.
+4. Score each one (below).
+5. `yt scout idea-compare <the 3 best idea folders>`. Show the three: score, outlook, verdict and the main risk. Ideas within 5 points are a tie: say so, never rank them. Give the compare page path and ask the owner to pick.
+6. Record the pick with `/yt:verdict <id> taken "<their words>"`. That marks the forecast as picked. The next step is `/yt:start`.
+
+## With an argument: check the owner's idea
+
+1. Write one idea input from the owner's words. Keep their idea; do not improve it here.
+2. `yt scout idea-gather <abs path>/idea.json`, then score it (below).
+3. Make 3 alternatives: 2 repackagings of the same build (a different angle, title and thumbnail) and 1 shaped as episode 1 of a series. Each gets its own folder next to the main one, with a copy of the main `evidence.json` (no new searches; set its `idea.title`, `idea.slug` and `idea.pitch` to the alternative's) and its own scorer `judge.json`. Score each.
+4. Write `alternatives.json` in the main idea's folder (a list of the alternative folders) and run `yt scout idea-score <main folder>` again so the report links them.
+5. Show the summary: verdict and score, the outlook with its confidence notes, the four top stats, the main risk, the alternatives with their scores, and the report path. Ask whether to take it.
+
+## Score one idea
+
+1. Start a separate scorer agent. Give it only the idea folder's `evidence.json`, `$(yt root)/scout/config/channel.md` and `$(yt root)/skills/story-principles/SKILL.md`, never the reasoning of whoever wrote the pitch. It writes `judge.json` in the folder:
+
+   ```json
+   {
+     "packaging": { "score": 0, "why": "...", "refs": ["o:<id>"] },
+     "impact": { "score": 0, "why": "...", "refs": ["c:<id>"] },
+     "feasibility": { "score": 0, "why": "...", "refs": ["effortDays"], "pass": true },
+     "grades": { "entertaining": 1, "useful": 1, "trendy": 1 },
+     "rulesOk": true,
+     "strong": "...", "risk": "...", "better": "..."
+   }
+   ```
+
+   - Packaging: does the title and thumbnail stand apart from the top results, carry an angle that works, and make a promise the video can pay by 0:20.
+   - Impact: series potential (3 next episodes named, else at most 50), viewers asking for it, subscribers per view of small-channel winners, fit with the channel.
+   - Feasibility: fits the week, a working result on screen by 0:20, what could go wrong on camera. `pass: false` when it does not fit.
+   - Every score cites at least one ref from the evidence. A broken channel rule sets `rulesOk: false` and `ruleBroken`.
+2. `yt scout idea-score <abs path to the folder>`. It refuses a bad `judge.json` and says why; have the scorer fix it.
+
+## Rules
+
+- Never say "likely to succeed" or promise views. The outlook is a range, and the page says how sure it is.
+- A failed step stays failed on the page. Never fill a number in.
+- Never run the `dev`, `once`, `digest` or `weekly` recipes: they send messages or run unattended.
+- Nothing is published. The reports stay in `~/Movies/yt/ideas/`.

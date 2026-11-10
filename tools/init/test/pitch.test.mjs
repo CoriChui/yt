@@ -26,14 +26,14 @@ test('short prefix is rejected, and the error says how to fix it', () => {
   assert.throws(() => findPitch('abc', { dbPath: '/nope', fixturePath }), /at least 6.*use more of the id/s)
 })
 
-test('missing database names the path and points at /yt:scout', () => {
-  assert.throws(() => findPitch('5a3c9e21', { dbPath: '/no/such/scout.db' }), e => /\/no\/such\/scout\.db.*\/yt:scout/s.test(e.message) && !/yt scout pack/.test(e.message))
+test('missing database names the path and points at /yt:idea', () => {
+  assert.throws(() => findPitch('5a3c9e21', { dbPath: '/no/such/scout.db' }), e => /\/no\/such\/scout\.db.*\/yt:idea/s.test(e.message) && !/yt scout pack/.test(e.message))
 })
 
 test('unknown id says so, and where to look', () => {
   assert.throws(() => findPitch('ffffffff', { dbPath: '/nope', fixturePath }), /no pitch with id ffffffff in .*pitch\.json.*check the id/s)
   const exec = () => '[]'
-  assert.throws(() => findPitch('ffffffff', { dbPath: '/m/scout.db', exec, exists: () => true }), /no pitch with id ffffffff in \/m\/scout\.db.*\/yt:scout/s)
+  assert.throws(() => findPitch('ffffffff', { dbPath: '/m/scout.db', exec, exists: () => true }), /no pitch with id ffffffff in \/m\/scout\.db.*\/yt:idea/s)
 })
 
 test('yt pitch reports config problems instead of ignoring them', () => {

@@ -8,6 +8,7 @@ import { parseArgs } from 'node:util'
 import { FOUNDATION_ROOT, rtPaths } from '../core/lib/foundation.mjs'
 import { expandHome, loadConfig } from '../core/lib/project.mjs'
 import { findPitch } from './lib/pitch.mjs'
+import { ideaReportFor } from './lib/idea.mjs'
 import { conflicts, excludeWith, planScaffold, slugify } from './lib/scaffold.mjs'
 
 const { values } = parseArgs({
@@ -40,7 +41,8 @@ try {
 const slug = values.slug ?? slugify(pitch.title)
 if (!/^[a-z0-9][a-z0-9-]*$/.test(slug)) fail(`slug "${slug}" must be lowercase letters, digits and dashes`)
 const outputBase = expandHome(values['output-base'] ?? config.paths.outputBase)
-const plan = planScaffold({ dir, slug, pitch, foundationRoot: FOUNDATION_ROOT, instructionsFileName: rtPaths().instructionsFileName, outputBase })
+const ideaReport = ideaReportFor(pitch.id, join(dirname(join(config.scout.root, config.scout.db)), 'forecasts.jsonl'))
+const plan = planScaffold({ dir, slug, pitch, foundationRoot: FOUNDATION_ROOT, instructionsFileName: rtPaths().instructionsFileName, outputBase, ideaReport })
 
 const taken = conflicts(plan, existsSync)
 if (taken.length) fail(`nothing written; these already exist:\n${taken.map(p => `  ${p}`).join('\n')}`)
@@ -58,4 +60,5 @@ if (existsSync(join(dir, '.git'))) {
 console.log(`video folder ready: ${dir}`)
 console.log(`slug: ${slug}`)
 console.log(`pitch: ${pitch.id} "${pitch.title}"`)
+if (ideaReport) console.log(`idea report: ${ideaReport}`)
 console.log(`outputs: ${join(outputBase, slug)}`)

@@ -32,9 +32,10 @@ const EPISODE_WORDS = [['bal', 'loon'], ['n', 'es'], ['cart', 'ridge'], ['ghi', 
 // Recipes that send messages or run unattended. No skill may call them.
 const NEVER = ['dev', 'once', 'digest', 'weekly']
 
-test('the scout commands exist', () => {
+test('one idea command; the five it replaced are gone', () => {
   const names = commands.map(c => c.name)
-  for (const n of ['scout', 'outliers', 'check-idea', 'verdict', 'suggest', 'made', 'shipped']) assert.ok(names.includes(n), `missing commands/${n}.md`)
+  for (const n of ['idea', 'verdict', 'shipped']) assert.ok(names.includes(n), `missing commands/${n}.md`)
+  for (const n of ['scout', 'outliers', 'check-idea', 'suggest', 'made']) assert.ok(!names.includes(n), `commands/${n}.md is replaced by /yt:idea`)
 })
 
 test('a name is either a command or a skill, never both', () => {

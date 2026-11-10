@@ -29,7 +29,7 @@ function template(name) {
   return readFileSync(join(FOUNDATION_ROOT, 'templates', 'project', name), 'utf8')
 }
 
-export function planScaffold({ dir, slug, pitch, foundationRoot, instructionsFileName, outputBase }) {
+export function planScaffold({ dir, slug, pitch, foundationRoot, instructionsFileName, outputBase, ideaReport }) {
   const values = {
     slug,
     title: pitch.title,
@@ -39,7 +39,7 @@ export function planScaffold({ dir, slug, pitch, foundationRoot, instructionsFil
     packagingTitle: pitch.packaging?.title ?? '(none)',
     packagingQuery: pitch.packaging?.query ?? '(none)',
   }
-  const video = { slug, title: pitch.title, pitch: { id: pitch.id }, disclosure: { ...DEFAULT_DISCLOSURE } }
+  const video = { slug, title: pitch.title, pitch: { id: pitch.id }, ...(ideaReport ? { idea: { report: ideaReport } } : {}), disclosure: { ...DEFAULT_DISCLOSURE } }
   const files = [
     { path: join(dir, 'video.json'), content: JSON.stringify(video, null, 2) + '\n' },
     ...TEMPLATES.map(t => ({ path: join(dir, t), content: fill(template(t), values) })),

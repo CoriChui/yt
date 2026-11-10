@@ -12,6 +12,11 @@
       "required": ["id"],
       "properties": { "id": { "type": "string" } }
     },
+    "idea": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": { "report": { "type": "string", "minLength": 1 } }
+    },
     "paths": {
       "type": "object",
       "properties": {

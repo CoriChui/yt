@@ -4,6 +4,9 @@ The main way to run the scout: collect from a terminal, then have the coding ass
 turn the evidence into pitches and talk them through with you. No model API key is needed for this.
 Setup and the optional scheduler (`just dev`, Telegram) are in [run-the-scout.md](run-the-scout.md).
 
+In a foundation session, `/yt:idea` runs this loop for you and scores every idea from visible parts, with a
+growth outlook and a report page: see the foundation's `docs/how-to/find-an-idea.md`.
+
 ## The loop
 
 1. **Collect.** `just scout` runs every collector, then prints the evidence pack (also saved to

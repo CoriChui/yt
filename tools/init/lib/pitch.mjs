@@ -32,7 +32,7 @@ function toPitch(row) {
 }
 
 function rowsFromDb(prefix, dbPath, exec, exists) {
-  if (!exists(dbPath)) throw new Error(`no scout database at ${dbPath}. Run /yt:scout first to make pitches, or pass --fixture <file>.`)
+  if (!exists(dbPath)) throw new Error(`no scout database at ${dbPath}. Run /yt:idea first to make pitches, or pass --fixture <file>.`)
   const quoted = `'${prefix.replaceAll("'", "''")}'`
   const sql = `select * from pitches where substr(id, 1, ${prefix.length}) = ${quoted}`
   const out = exec('sqlite3', ['-cmd', 'PRAGMA query_only=ON', '-json', dbPath, sql], { encoding: 'utf8' })
@@ -48,7 +48,7 @@ export function findPitch(idOrPrefix, { dbPath, fixturePath = null, exec = execF
   if (rows.length === 0) {
     throw new Error(fixturePath
       ? `no pitch with id ${prefix} in ${fixturePath} (a fixture file, not the scout database): check the id`
-      : `no pitch with id ${prefix} in ${dbPath}: check the id against the scout's pitches (/yt:scout)`)
+      : `no pitch with id ${prefix} in ${dbPath}: check the id against the scout's pitches (/yt:idea)`)
   }
   if (rows.length > 1) throw new Error(`prefix ${prefix} matches ${rows.length} pitches: ${rows.map(r => r.id).join(', ')}. Use more of the id.`)
   return toPitch(rows[0])

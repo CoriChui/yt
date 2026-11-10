@@ -121,3 +121,9 @@ test('plan writes the packaging answers template, with no synthetic answer until
   assert.equal(u.description, 'description.md')
   assert.deepEqual(u.synthetic, { answer: null, why: '' })
 })
+
+test('video.json links the idea report when the pitch has one, and has no idea key otherwise', () => {
+  const vj = p => JSON.parse(p.files.find(f => f.path === '/v/timer/video.json').content)
+  assert.deepEqual(vj(planScaffold({ ...base, ideaReport: '/x/report.html' })).idea, { report: '/x/report.html' })
+  assert.equal('idea' in vj(planScaffold(base)), false)
+})
