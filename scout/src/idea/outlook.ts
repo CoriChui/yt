@@ -11,7 +11,8 @@ const CHECKED_FOR_CONFIDENCE = 3;
  * range from the config's general rule. `checked`: how many past forecasts were compared with real results.
  */
 export function growthOutlook(stats: NicheStats, cfg: IdeaConfig, checked: number): Outlook {
-  const d = stats.day28;
+  // a range from a handful of videos would be false precision
+  const d = stats.thin ? null : stats.day28;
   const views = d ? { low: Math.round(d.p25), high: Math.round(d.p75) } : null;
   const subs = views
     ? {
@@ -30,7 +31,11 @@ export function growthOutlook(stats: NicheStats, cfg: IdeaConfig, checked: numbe
       widthX: views && views.low > 0 ? Math.round((views.high / views.low) * 10) / 10 : null,
       checked,
       low,
-      notes: [NEW_CHANNEL_NOTE, ...(low ? [LOW_CONFIDENCE_NOTE] : [])],
+      notes: [
+        ...(stats.thin ? [`too few small-channel videos for a range: ${stats.small}`] : []),
+        NEW_CHANNEL_NOTE,
+        ...(low ? [LOW_CONFIDENCE_NOTE] : []),
+      ],
     },
   };
 }

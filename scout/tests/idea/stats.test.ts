@@ -87,6 +87,12 @@ describe('growthOutlook', () => {
     expect(o.confidence.low).toBe(false);
     expect(o.confidence.notes).toEqual(['a new channel usually lands below this range']);
   });
+  it('a thin niche gives no range: too few small-channel videos', () => {
+    const o = growthOutlook({ ...stats({ p25: 3000, p50: 6000, p75: 9000 }), small: 2, thin: true }, cfg, 0);
+    expect(o.views).toBeNull();
+    expect(o.subs).toBeNull();
+    expect(o.confidence.notes).toContain('too few small-channel videos for a range: 2');
+  });
   it('with no day-28 numbers both ranges are empty and the notes stay', () => {
     const o = growthOutlook(stats(null), cfg, 0);
     expect(o.views).toBeNull();

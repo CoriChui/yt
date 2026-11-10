@@ -27,7 +27,7 @@ const finder = async (cfgPath: string) => {
   const c = JSON.parse(readFileSync(cfgPath, 'utf8')) as { out: string };
   writeFileSync(join(c.out, 'outliers.json'), JSON.stringify(Array.from({ length: 14 }, (_, i) => row(i, 1000 * (i + 1), 2000))));
 };
-const stubs = { run: finder, made: async () => [{ url: 'u', title: 'Agent writes a todo app', channel: 'X', views: 3000 }], suggest: async () => ['ai build app from scratch'] };
+const stubs = { run: finder, made: async () => [{ url: 'u', title: 'An agent builds a timer app', channel: 'X', views: 3000 }], suggest: async () => ['ai build app from scratch'] };
 const judge = {
   packaging: { score: 70, why: 'stands apart', refs: ['o:v1'] }, impact: { score: 60, why: 'opens a series', refs: ['c:1'] },
   feasibility: { score: 85, why: 'four days', refs: ['effortDays'], pass: true }, grades: { entertaining: 4, useful: 3, trendy: 4 },
@@ -57,6 +57,14 @@ describe('gatherIdea', () => {
     expect(e.made?.length).toBe(1);
     expect(e.outlook.views).not.toBeNull();
     expect(e.failures).toEqual({});
+  });
+  it('counts only made videos about the same idea', async () => {
+    const made = async () => [
+      { url: 'u1', title: 'An agent builds a timer app in one day', channel: 'A', views: 3000 },
+      { url: 'u2', title: 'Building real-time animation with a big model', channel: 'B', views: 19000000 },
+    ];
+    const e = await gatherIdea(idea(), { now: NOW, cfg, ...stubs, made, log: () => {} });
+    expect(e.made?.map((m) => m.url)).toEqual(['u1']);
   });
   it('the quick pass skips the made search without calling it a failure', async () => {
     const e = await gatherIdea(idea(), { now: NOW, cfg, ...stubs, cheap: true, made: async () => { throw new Error('should not run'); }, log: () => {} });

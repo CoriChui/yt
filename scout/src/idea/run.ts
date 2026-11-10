@@ -9,7 +9,7 @@ import { growthOutlook } from './outlook.js';
 import { renderCompare, renderReport } from './report.js';
 import { runSample, type FinderRun } from './sample.js';
 import { codeParts, judgeParts, overall, readJudge, verdictOf } from './score.js';
-import { ideaTerms, matchSignals } from './signals.js';
+import { aboutIdea, ideaTerms, matchSignals } from './signals.js';
 import { nicheStats } from './stats.js';
 import type { Evidence, IdeaInput, ScoredIdea } from './types.js';
 
@@ -52,6 +52,7 @@ export async function gatherIdea(idea: IdeaInput, o: GatherOptions): Promise<Evi
   const n = idea.searches.length;
   log(`about ${n} to ${n * 3} minutes: ${n} searches, 1 to 3 minutes each${o.cheap ? ' (quick pass)' : ''}`);
   const failures: Record<string, string> = {};
+  const terms = ideaTerms(`${idea.title} ${idea.topic}`);
 
   log('searching: the outlier finder, every result');
   const sample = await runSample(idea.searches, dir, o.now, o.run);
@@ -70,13 +71,14 @@ export async function gatherIdea(idea: IdeaInput, o: GatherOptions): Promise<Evi
   if (!o.cheap) {
     log('who made it in the last 30 days');
     try {
-      made = await (o.made ?? ((t, now) => searchRecent(t, now)))(idea.topic, o.now);
+      // the search returns the most viewed recent videos on the topic; only the ones about this idea count
+      made = (await (o.made ?? ((t, now) => searchRecent(t, now)))(idea.topic, o.now)).filter((m) => aboutIdea(terms, m.title));
     } catch (e) {
       failures.made = msg(e);
     }
   }
 
-  const signals = matchSignals(ideaTerms(`${idea.title} ${idea.topic}`), o.now, cfg);
+  const signals = matchSignals(terms, o.now, cfg);
   const stats = sample.error && !sample.videos.length ? null : nicheStats(sample.videos, cfg, o.now);
   const parts = codeParts({ stats, made, suggestions, signals, effortDays: idea.effortDays, trendLifeDays: idea.trendLifeDays, failures }, cfg);
   const evidence: Evidence = {

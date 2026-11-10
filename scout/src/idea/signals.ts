@@ -18,6 +18,9 @@ const shared = (terms: string[], text: string) => {
   return terms.filter((t) => have.has(t)).length;
 };
 
+/** Whether a title or comment is about the idea: it shares at least 2 of the idea's words. */
+export const aboutIdea = (terms: string[], text: string): boolean => shared(terms, text) >= MIN_SHARED;
+
 /** Recent community signals and viewer asks about the idea, from what the scout already collected. */
 export function matchSignals(terms: string[], now: Date, cfg: IdeaConfig): SignalMatch {
   const since = new Date(now.getTime() - cfg.trendDays.value * 86400_000).toISOString();
@@ -28,7 +31,7 @@ export function matchSignals(terms: string[], now: Date, cfg: IdeaConfig): Signa
     .prepare('SELECT id, text, likes FROM comment_requests ORDER BY likes DESC')
     .all() as SignalMatch['asks'];
   return {
-    recent: signals.filter((s) => shared(terms, s.title) >= MIN_SHARED),
-    asks: asks.filter((a) => shared(terms, a.text) >= MIN_SHARED),
+    recent: signals.filter((s) => aboutIdea(terms, s.title)),
+    asks: asks.filter((a) => aboutIdea(terms, a.text)),
   };
 }
