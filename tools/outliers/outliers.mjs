@@ -125,7 +125,8 @@ async function search(cfgFile) {
     return
   }
 
-  const cacheDir = path.join(out, 'cache')
+  // a cache folder in the config is shared across runs (the idea score keeps one for all ideas)
+  const cacheDir = cfg.cache ? path.resolve(base, cfg.cache) : path.join(out, 'cache')
   const hits = []
   for (const [i, q] of cfg.queries.entries()) {
     const d = cached(path.join(cacheDir, `search-${key(q + cfg.perQuery)}.json`), 7, () => ytdlp(['--flat-playlist', '-J'], `ytsearch${cfg.perQuery}:${q}`))

@@ -18,8 +18,11 @@ const PER_SIGNAL = 20;
 const HN_DIV = 5;
 const PER_OTHER = 10;
 const BIG_MAKER = 20;
-/** Where a data part sits when the niche is too thin to say anything. */
-const NEUTRAL = 50;
+/**
+ * Where a data part starts when the niche is too thin: low, so missing data never outranks real weak data.
+ * A thin niche's own number counts in proportion to how many small-channel videos it has.
+ */
+const LOW_PRIOR = 25;
 
 const clamp = (n: number) => Math.max(0, Math.min(100, Math.round(n)));
 const k = (n: number) => (n >= 1000 ? `${Math.round(n / 100) / 10}k` : String(Math.round(n)));
@@ -27,6 +30,7 @@ const k = (n: number) => (n >= 1000 ? `${Math.round(n / 100) / 10}k` : String(Ma
 export interface CodeInput {
   stats: NicheStats | null;
   made: RecentVideo[] | null;
+  madeChecked?: number | null;
   suggestions: string[] | null;
   signals: SignalMatch;
   effortDays: number;
@@ -43,21 +47,29 @@ export function codeParts(i: CodeInput, cfg: IdeaConfig): Part[] {
   const s = i.stats;
   const sugg = i.suggestions ?? [];
 
-  const suggLine = `${sugg.length} matching search suggestion${sugg.length === 1 ? '' : 's'}${i.suggestions ? '' : ' (suggestions failed)'}`;
+  const suggLine = i.suggestions ? `${sugg.length} matching search suggestion${sugg.length === 1 ? '' : 's'}` : 'search suggestions not known';
   const bonus = Math.min(SUGGESTION_MAX, PER_SUGGESTION * sugg.length);
-  // a thin niche says nothing either way, so its data parts sit at a neutral middle instead of a strong number
-  const demand = s?.thin
-    ? mk('demand', clamp(NEUTRAL + bonus), `too thin to judge (${s.small} small-channel videos); ${suggLine}`, sugg.map((q) => `q:${q}`))
-    : s?.day28
-      ? mk('demand', clamp(25 * Math.log10(s.day28.p50) - 50 + bonus), `typical small-channel video gets about ${k(s.day28.p50)} views by day 28; ${suggLine}`, sugg.map((q) => `q:${q}`))
-      : mk('demand', null, 'no day-28 numbers', [], sampleFailed ?? 'no small-channel videos with a date');
+  const weight = s ? Math.min(1, s.small / cfg.thin.minSmall) : 0;
+  const shrink = (data: number) => LOW_PRIOR + (data - LOW_PRIOR) * weight;
+  const demandData = s?.day28 ? 25 * Math.log10(s.day28.p50) - 50 : LOW_PRIOR;
+  const demand = s && s.n === 0
+    ? mk('demand', null, 'no videos', [], 'no videos in the sample')
+    : s?.thin
+      ? mk('demand', clamp(shrink(demandData) + bonus), `too thin to judge (${s.small} small-channel videos); ${suggLine}`, sugg.map((q) => `q:${q}`))
+      : s?.day28
+        ? mk('demand', clamp(demandData + bonus), `typical small-channel video gets about ${k(s.day28.p50)} views by day 28; ${suggLine}`, sugg.map((q) => `q:${q}`))
+        : mk('demand', null, 'no day-28 numbers', [], sampleFailed ?? 'no small-channel videos with a date');
 
   const breakout = s && s.breakoutShare !== null
-    ? mk('breakout', s.thin ? NEUTRAL : clamp(s.breakoutShare * 200), `${s.smallWinners} of ${s.small} small-channel videos beat ${cfg.winnerX.value}x their usual views${s.thin ? ' (too thin to judge)' : ''}`)
+    ? mk('breakout', clamp(s.thin ? shrink(s.breakoutShare * 200) : s.breakoutShare * 200), `${s.smallWinners} of ${s.small} small-channel videos beat ${cfg.winnerX.value}x their usual views${s.thin ? ' (too thin to judge)' : ''}`)
     : mk('breakout', null, 'no small-channel videos', [], sampleFailed ?? 'no small-channel videos');
 
   const competition = i.made
-    ? mk('competition', clamp(100 - PER_MADE * i.made.length), `${i.made.length} made in the last 30 days`, i.made.map((m) => m.url))
+    ? mk('competition', clamp(100 - PER_MADE * i.made.length),
+        i.madeChecked != null
+          ? `${i.made.length} of the ${i.madeChecked} most-viewed recent videos on the topic are about this idea`
+          : `${i.made.length} made in the last 30 days`,
+        i.made.map((m) => m.url))
     : mk('competition', null, 'not checked', [], i.failures.made ?? 'not checked in the quick pass');
 
   const ends = i.trendLifeDays < i.effortDays + cfg.buildBufferDays.value;
@@ -118,23 +130,22 @@ export function overall(parts: Part[], stats: NicheStats | null, cfg: IdeaConfig
   return { total: capped ? cfg.thin.cap : raw, partial, capped };
 }
 
-/** Indexes grouped high to low; a group holds totals within `gap` of its top. */
+/** Indexes grouped high to low; a total joins the group while it is within `gap` of the one before it. */
 export function tieGroups(totals: number[], gap: number): number[][] {
   const order = totals.map((t, i) => [t, i] as const).sort((a, b) => b[0] - a[0]);
   const groups: number[][] = [];
-  let top = Infinity;
+  let prev = Infinity;
   for (const [t, i] of order) {
-    if (groups.length && top - t <= gap) groups[groups.length - 1].push(i);
-    else {
-      groups.push([i]);
-      top = t;
-    }
+    if (groups.length && prev - t <= gap) groups[groups.length - 1].push(i);
+    else groups.push([i]);
+    prev = t;
   }
   return groups;
 }
 
-export function verdictOf(total: number, j: Judge, cfg: IdeaConfig): { word: 'go' | 'change' | 'drop'; reason: string } {
+export function verdictOf(total: number, j: Judge, cfg: IdeaConfig, sampleFailed?: string): { word: 'go' | 'change' | 'drop'; reason: string } {
   if (!j.rulesOk) return { word: 'drop', reason: `breaks a channel rule: ${j.ruleBroken}` };
+  if (sampleFailed) return { word: 'change', reason: `incomplete: the search failed (${sampleFailed}); run idea-gather again` };
   if (!j.feasibility.pass) {
     return { word: total < cfg.verdict.change ? 'drop' : 'change', reason: `can't be made well in a week: ${j.feasibility.why}` };
   }

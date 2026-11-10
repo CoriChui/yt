@@ -61,11 +61,11 @@ describe('codeParts', () => {
     expect(p.every((x) => x.kind === 'code')).toBe(true);
     expect(p.reduce((s, x) => s + x.weight, 0)).toBe(60);
   });
-  it('a thin niche puts demand and breakout at a neutral 50 and says so', () => {
+  it('a thin niche pulls demand and breakout toward a low prior, by how few videos there are', () => {
     const p = codeParts({ ...base, suggestions: ['a'], stats: { ...stats, small: 2, smallWinners: 1, breakoutShare: 0.5, thin: true } }, cfg);
-    expect(part(p, 'breakout')).toMatchObject({ score: 50 });
+    expect(part(p, 'breakout')).toMatchObject({ score: 38 });
     expect(part(p, 'breakout').why).toMatch(/too thin to judge/);
-    expect(part(p, 'demand').score).toBe(55);
+    expect(part(p, 'demand').score).toBe(34);
     expect(part(p, 'demand').why).toMatch(/too thin to judge/);
     expect(part(p, 'demand').why).toMatch(/1 matching search suggestion;|1 matching search suggestion$/);
   });
@@ -81,6 +81,17 @@ describe('codeParts', () => {
     const signals: SignalMatch = { recent: [{ id: 'hn:1', source: 'hn', title: 't', score: 200, url: 'u' }, { id: 'reddit:1', source: 'reddit', title: 't', score: 1, url: 'u' }], asks: [] };
     const made = [{ url: 'x', title: 't', channel: 'big', views: 50000 }];
     expect(part(codeParts({ ...base, signals, made }, cfg), 'influence').score).toBe(70);
+  });
+  it('an empty sample fails demand instead of scoring it', () => {
+    const empty = { ...stats, n: 0, small: 0, smallWinners: 0, breakoutShare: null, thin: true, day28: null };
+    expect(part(codeParts({ ...base, stats: empty }, cfg), 'demand')).toMatchObject({ score: null, failed: 'no videos in the sample' });
+  });
+  it('says how many recent videos were checked for competition', () => {
+    const c = part(codeParts({ ...base, made: [], madeChecked: 50 }, cfg), 'competition');
+    expect(c.why).toBe('0 of the 50 most-viewed recent videos on the topic are about this idea');
+  });
+  it('unknown suggestions are said, not counted as none', () => {
+    expect(part(codeParts({ ...base, suggestions: null }, cfg), 'demand').why).toMatch(/search suggestions not known/);
   });
   it('a failed step fails its parts instead of guessing', () => {
     const p = codeParts({ ...base, stats: null, made: null, failures: { sample: 'no network', made: 'quota' } }, cfg);
@@ -126,7 +137,9 @@ describe('overall', () => {
 describe('tieGroups', () => {
   it('groups totals within 5 points of the group top', () => {
     expect(tieGroups([74, 71, 58], 5)).toEqual([[0, 1], [2]]);
-    expect(tieGroups([74, 69, 64], 5)).toEqual([[0, 1], [2]]);
+    expect(tieGroups([74, 71, 68], 5)).toEqual([[0, 1, 2]]);
+    expect(tieGroups([74, 69, 64], 5)).toEqual([[0, 1, 2]]);
+    expect(tieGroups([80, 70], 5)).toEqual([[0], [1]]);
     expect(tieGroups([50, 80], 5)).toEqual([[1], [0]]);
   });
 });
@@ -141,6 +154,11 @@ describe('verdictOf', () => {
     expect(verdictOf(70, fail, cfg)).toMatchObject({ word: 'change' });
     expect(verdictOf(70, fail, cfg).reason).toMatch(/three weeks of work/);
     expect(verdictOf(40, fail, cfg).word).toBe('drop');
+  });
+  it('a failed search makes the verdict incomplete, never go or drop', () => {
+    const v = verdictOf(90, j(), cfg, 'no network');
+    expect(v.word).toBe('change');
+    expect(v.reason).toMatch(/incomplete.*no network.*again/);
   });
   it('a broken channel rule drops the idea and names the rule', () => {
     const v = verdictOf(90, j({ rulesOk: false, ruleBroken: 'copies a game' }), cfg);

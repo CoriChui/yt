@@ -23,8 +23,8 @@ afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
 describe('sampleConfig', () => {
   it('asks the finder for every result: no view floor, no thumbnails', () => {
-    expect(sampleConfig(['a b'], '/x')).toEqual({
-      queries: ['a b'], out: '/x', perQuery: 20, minViews: 0, minDurationSec: 180, top: 1000, thumbs: false,
+    expect(sampleConfig(['a b'], '/x', '/c')).toEqual({
+      queries: ['a b'], out: '/x', cache: '/c', perQuery: 40, minViews: 0, minDurationSec: 180, top: 1000, thumbs: false,
     });
   });
 });
@@ -72,6 +72,13 @@ describe('runSample', () => {
     const n = (getDb().prepare('SELECT COUNT(*) AS n FROM packaging_outliers').get() as { n: number }).n;
     expect(n).toBe(1);
     expect(dirname(join(dir, 'finder', 'config.json'))).toBe(join(dir, 'finder'));
+  });
+  it('a finder that finds nothing is a failure, not an empty niche', async () => {
+    const run = async (cfgPath: string) => {
+      const cfg = JSON.parse(readFileSync(cfgPath, 'utf8')) as { out: string };
+      writeFileSync(join(cfg.out, 'outliers.json'), '[]');
+    };
+    expect(await runSample(['q'], dir, NOW, run)).toEqual({ videos: [], error: 'the finder found no videos (yt-dlp offline or blocked?)' });
   });
   it('a failed finder gives no videos and the reason', async () => {
     const r = await runSample(['q'], dir, NOW, async () => {

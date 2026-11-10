@@ -103,6 +103,8 @@ export interface Evidence {
   sample: NicheVideo[];
   stats: NicheStats | null;
   made: RecentVideo[] | null;
+  /** how many recent videos on the topic the crowding check looked at (made keeps the ones about the idea) */
+  madeChecked: number | null;
   suggestions: string[] | null;
   signals: SignalMatch;
   /** code parts only */

@@ -39,16 +39,16 @@ For each idea, write `idea.json` in a scratch folder outside the repo:
 2. `yt scout idea-gather <abs path>/idea.json --cheap` for each (the quick pass skips the crowding check).
 3. Take the top 5 by their code parts to the full pass: `yt scout idea-gather <abs path>/idea.json`.
 4. Score each one (below).
-5. `yt scout idea-compare <the 3 best idea folders>`. Show the three: score, outlook, verdict and the main risk. Ideas within 5 points are a tie: say so, never rank them. Give the compare page path and ask the owner to pick.
-6. Record the pick with `/yt:verdict <id> taken "<their words>"`. That marks the forecast as picked. The next step is `/yt:start`.
+5. Pick the 3 best by score, with at least 2 different angles among them (the angle each pitch names in `whyNow`). `yt scout idea-compare <their 3 folders>`. Show the three: score, outlook, verdict and the main risk. Ideas within 5 points are a tie: say so, never rank them. Give the compare page path and ask the owner to pick.
+6. Record the pick with `yt scout verdict <id> taken "<their words>"` (the id is in the `saved:` line). That marks the forecast as picked and prints its undo. The next step is `/yt:start`.
 
 ## With an argument: check the owner's idea
 
 1. Write one idea input from the owner's words. Keep their idea; do not improve it here.
 2. `yt scout idea-gather <abs path>/idea.json`, then score it (below).
-3. Make 3 alternatives: 2 repackagings of the same build (a different angle, title and thumbnail) and 1 shaped as episode 1 of a series. Each gets its own folder next to the main one, with a copy of the main `evidence.json` (no new searches; set its `idea.title`, `idea.slug` and `idea.pitch` to the alternative's) and its own scorer `judge.json`. Score each.
+3. Make 3 alternatives: 2 repackagings of the same build (a different angle, title and thumbnail) and 1 shaped as episode 1 of a series. Each gets its own folder next to the main one, with a copy of the main `evidence.json` (no new searches; change only `idea.title`, `idea.slug` and `idea.pitch` to the alternative's) and its own scorer `judge.json`. Score each. The code numbers are recomputed from the data at score time, so editing anything else in `evidence.json` changes nothing.
 4. Write `alternatives.json` in the main idea's folder (a list of the alternative folders) and run `yt scout idea-score <main folder>` again so the report links them.
-5. Show the summary: verdict and score, the outlook with its confidence notes, the four top stats, the main risk, the alternatives with their scores, and the report path. Ask whether to take it.
+5. Show the summary and ask whether to take it. On a yes, record it with `yt scout verdict <id> taken "<their words>"`. The summary: verdict and score, the outlook with its confidence notes, the four top stats, the main risk, the alternatives with their scores, and the report path.
 
 ## Score one idea
 

@@ -121,11 +121,13 @@ function band(r: { low: number; high: number }): string {
 
 function outlook(s: ScoredIdea): string {
   const o = s.evidence.outlook;
+  const hidden = s.evidence.stats?.hiddenSubs ?? 0;
+  const hiddenLine = hidden ? ` ${hidden} channel${hidden === 1 ? ' hides its' : 's hide their'} subscriber count and ${hidden === 1 ? 'is' : 'are'} left out.` : '';
   return `<div class="card"><h2>Growth outlook <em>after 28 days</em></h2>
 <div class="pair"><div><div class="lbl">Likely views</div><div class="big num">${range(o.views)}</div></div>
 <div><div class="lbl">New subscribers (rough, from a general rule)</div><div class="big num">${range(o.subs)}</div></div></div>
 ${o.views ? `<div class="lbl">Where small channels in this niche land, middle half</div>${band(o.views)}` : ''}
-<div class="notes">${o.confidence.notes.map((n) => esc(n.charAt(0).toUpperCase() + n.slice(1))).join('. ')}. Based on ${o.confidence.n} small-channel videos; ${o.confidence.checked} of your forecasts checked so far.</div></div>`;
+<div class="notes">${o.confidence.notes.map((n) => esc(n.charAt(0).toUpperCase() + n.slice(1))).join('. ')}. Based on ${o.confidence.n} small-channel videos; ${o.confidence.checked} of your forecasts checked so far.${hiddenLine}</div></div>`;
 }
 
 function topStats(s: ScoredIdea, cfg: IdeaConfig): string {
@@ -204,10 +206,18 @@ export function renderReport(s: ScoredIdea, cfg: IdeaConfig): string {
 }
 
 export function renderCompare(list: ScoredIdea[], cfg: IdeaConfig): string {
-  const sorted = [...list].sort((a, b) => b.total - a.total);
-  const groups = tieGroups(sorted.map((s) => s.total), cfg.tieGap.value);
+  // dropped ideas (a broken channel rule) have no score: they go last and never tie or win a row
+  const scoredOnes = [...list].filter((s) => s.judge.rulesOk).sort((a, b) => b.total - a.total);
+  const sorted = [...scoredOnes, ...list.filter((s) => !s.judge.rulesOk)];
+  const groups = tieGroups(scoredOnes.map((s) => s.total), cfg.tieGap.value);
   const label = new Map<number, string>();
-  for (const g of groups) for (const i of g) label.set(i, g.length > 1 ? 'tie' : String(i + 1));
+  let letter = 0;
+  for (const g of groups) {
+    const name = g.length > 1 ? `tie ${String.fromCharCode(65 + letter++)}` : null;
+    for (const i of g) label.set(i, name ?? String(i + 1));
+  }
+  sorted.forEach((s, i) => { if (!s.judge.rulesOk) label.set(i, 'dropped'); });
+  const topTied = (groups[0]?.length ?? 0) > 1;
   const cards = sorted.map((s, i) => {
     const o = s.evidence.outlook;
     return `<div class="idea"><div class="rank">${label.get(i)}</div><h3>${esc(s.evidence.idea.title)}</h3>
@@ -219,7 +229,7 @@ export function renderCompare(list: ScoredIdea[], cfg: IdeaConfig): string {
   type Row = [string, (s: ScoredIdea) => number | null, (s: ScoredIdea) => string, 'max' | 'min' | null];
   const st = (s: ScoredIdea) => s.evidence.stats;
   const rows: Row[] = [
-    ['Overall score', (s) => s.total, (s) => String(s.total), 'max'],
+    ['Overall score', (s) => (s.judge.rulesOk && !topTied ? s.total : null), (s) => (s.judge.rulesOk ? String(s.total) : 'not scored'), 'max'],
     ['Likely views, 28 days', (s) => s.evidence.outlook.views?.high ?? null, (s) => range(s.evidence.outlook.views), 'max'],
     ['New subscribers (rough)', (s) => s.evidence.outlook.subs?.high ?? null, (s) => range(s.evidence.outlook.subs), 'max'],
     ['Beat their usual views', (s) => st(s)?.winners ?? null, (s) => fmt(st(s)?.winners ?? null), 'max'],
@@ -230,7 +240,7 @@ export function renderCompare(list: ScoredIdea[], cfg: IdeaConfig): string {
     ['Typical length', () => null, (s) => (st(s)?.lengthMin != null ? `${Math.round(st(s)!.lengthMin!)} min` : 'not known'), null],
   ];
   const table = rows.map(([name, val, show, dir]) => {
-    const vals = sorted.map(val);
+    const vals = sorted.map((s) => (s.judge.rulesOk ? val(s) : null));
     const known = vals.filter((v): v is number => v !== null);
     // a best value only means something when the values differ
     const best = dir && known.length > 1 && new Set(known).size > 1 ? (dir === 'max' ? Math.max(...known) : Math.min(...known)) : null;

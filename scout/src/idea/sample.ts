@@ -16,8 +16,12 @@ export type FinderRun = (configPath: string) => Promise<void>;
 const IMPORT_MIN_VIEWS = 20000;
 const IMPORT_TOP = 40;
 
-export function sampleConfig(queries: string[], out: string): Record<string, unknown> {
-  return { queries, out, perQuery: 20, minViews: 0, minDurationSec: 180, top: 1000, thumbs: false };
+/**
+ * 40 results a search: small-channel videos are a minority of search results, and 20 rarely gave enough of them.
+ * `cache` is a folder shared by every idea, so a recheck within 7 days reuses the searches.
+ */
+export function sampleConfig(queries: string[], out: string, cache?: string): Record<string, unknown> {
+  return { queries, out, ...(cache ? { cache } : {}), perQuery: 40, minViews: 0, minDurationSec: 180, top: 1000, thumbs: false };
 }
 
 const FINDER = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'tools', 'outliers', 'outliers.mjs');
@@ -59,17 +63,20 @@ export async function runSample(
   dir: string,
   now: Date,
   run: FinderRun = runFoundationFinder,
+  cache?: string,
 ): Promise<{ videos: NicheVideo[]; error?: string }> {
   const out = join(dir, 'finder');
   mkdirSync(out, { recursive: true });
   const result = join(out, 'outliers.json');
   rmSync(result, { force: true });
   const cfg = join(out, 'config.json');
-  writeFileSync(cfg, `${JSON.stringify(sampleConfig(queries, out), null, 2)}\n`);
+  writeFileSync(cfg, `${JSON.stringify(sampleConfig(queries, out, cache), null, 2)}\n`);
   try {
     await run(cfg);
     const rows = JSON.parse(readFileSync(result, 'utf8')) as unknown;
     if (!Array.isArray(rows)) throw new Error('the finder wrote no list of videos');
+    // the finder writes an empty list when yt-dlp cannot reach YouTube: that is a failure, not an empty niche
+    if (!rows.length) throw new Error('the finder found no videos (yt-dlp offline or blocked?)');
     importOutliers(winnersForImport(rows), 'idea', now);
     return { videos: rows.map((r) => toNicheVideo(r as Record<string, unknown>)).filter((v): v is NicheVideo => v !== null) };
   } catch (e) {

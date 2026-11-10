@@ -5,7 +5,7 @@
 - `/yt:idea` with no argument scouts. It writes 3 to 8 pitches, gives each a quick pass, gives the best 5 the full pass, and shows the top 3 side by side. You pick one.
 - `/yt:idea <your idea>` checks yours. You get the report, a short summary and 3 alternatives: 2 new packagings of the same build and 1 shaped as episode 1 of a series.
 
-Searching takes 1 to 3 minutes per search, 3 or 4 searches per idea. The command says how long before it starts.
+Searching takes 1 to 3 minutes per search, 3 or 4 searches per idea, 40 results each. The command says how long before it starts. Searches are kept for 7 days in `~/Movies/yt/ideas/.finder-cache`, so checking an idea again soon is faster.
 
 ## What the score is
 
@@ -13,7 +13,7 @@ One score out of 100, built from parts you can see. Code computes 60 of the poin
 
 - **Demand (20):** how many views a typical small-channel video in this niche gets by day 28, plus matching YouTube search suggestions.
 - **Small channels win (15):** the share of small-channel videos (1k to 10k subscribers) that beat 3x their channel's usual views. Channels under 1k are left out because their ratios run wild.
-- **Competition (10):** how many videos on it came out in the last 30 days. Fewer is better.
+- **Competition (10):** how many of the 50 most-viewed videos on the topic from the last 30 days are about this idea. Fewer is better.
 - **Trend (10):** talk about it on HN, Reddit, GitHub and release feeds in the last 14 days. It scores 0 when the trend ends before your upload.
 - **Influence (5):** who is talking about it and how far they reach.
 
@@ -25,7 +25,7 @@ A separate scorer agent gives the other 40. It sees only the evidence, never the
 
 A broken channel rule (face, money, country, employer, copying, not something you build and film) drops the idea with no score.
 
-The verdict is go at 65 or more, change at 45 to 64, and drop under 45. When fewer than 12 small-channel videos exist, the niche is too thin to judge and the score is capped at 60. Ideas within 5 points of each other are a tie. A step that failed (no network, no quota) shows as failed and marks the score partial. It is never filled in with a guess.
+The verdict is go at 65 or more, change at 45 to 64, and drop under 45. When fewer than 12 small-channel videos exist, the niche is too thin to judge: demand and "small channels win" are pulled toward a low 25 in proportion to how few videos there are, the score is capped at 60, and the page gives no views range. Ideas within 5 points of each other are a tie. A step that failed (no network, no quota) shows as failed and marks the score partial. It is never filled in with a guess. When the search itself failed, the verdict is "incomplete, run again", and nothing is saved or frozen.
 
 ## The growth outlook
 

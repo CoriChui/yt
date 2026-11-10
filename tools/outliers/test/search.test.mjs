@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -125,4 +125,12 @@ test('a cache file is written whole or not at all', async () => {
   assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')), { a: 1 }, 'the old cache is untouched')
   const { readdirSync } = await import('node:fs')
   assert.deepEqual(readdirSync(join(dir, 'c')), ['search-x.json'], 'no temp file left behind')
+})
+
+test('a cache folder in the config is shared across runs, so a recheck tomorrow reuses the searches', () => {
+  const shared = mkdtempSync(join(tmpdir(), 'yt-outliers-cache-'))
+  const r = run({ queries: ['ai agent cli'], thumbs: false, skipNewest: 0, out: 'res', cache: shared }, { YT_DLP: fake })
+  assert.equal(r.status, 0, r.stderr)
+  assert.ok(readdirSync(shared).some(f => f.startsWith('search-')), 'the search is cached in the shared folder')
+  assert.equal(existsSync(join(r.dir, 'res', 'cache')), false)
 })
