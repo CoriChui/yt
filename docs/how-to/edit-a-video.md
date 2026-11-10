@@ -1,6 +1,6 @@
 # Edit a video
 
-The edit is a cut list, `cut.json`, in the video folder. An editor agent changes it, the checks and the QA gate judge it, and Resolve gets a new timeline each round. You give notes with timeline times and judge the result in Resolve.
+The edit is a cut list, `cut.json`, in the video folder. A fresh editor agent changes it each round (see [Keep token use down](keep-token-use-down.md)), the checks and the QA gate judge it, and Resolve gets a new timeline each round. You give notes with timeline times and judge the result in Resolve.
 
 ## A round
 
@@ -13,7 +13,7 @@ Type `/yt:build` with your notes, for example:
 The skill (`commands/build.md`) does this:
 
 1. It places each note on the beat at that timeline time.
-2. It resumes the video's one editor agent, `editor-<slug>`, with the notes. The editor changes `cut.json` (and `motion.json` for graphics) and keeps `editor-notes.md` up to date.
+2. It starts a fresh editor agent with the notes and a pointer to the handoff. The editor changes `cut.json` (and `motion.json` for graphics), updates `editor-notes.md`, reports once and ends.
 3. A critic agent reads the new cut list and the brief cold, without the editor's reasoning, and the editor answers its points once.
 4. `yt build --resolve` runs the whole round and imports the new timeline into Resolve.
 5. The reply gives each note and what was done, by timeline time; the gate result; and the exact name of the new timeline, saying whether Resolve has it.

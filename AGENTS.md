@@ -92,7 +92,12 @@ Where a check enforces a rule, the check is named in brackets. Some named checks
 
 ## Working with agents
 
-- One long-lived editor agent per video, resumed by message each round, with the cut list as its contract. Name it when you start it.
+- A fresh helper agent per task (editor, critic, QA). The cut list is the editor's contract; `editor-notes.md` and the handoff carry memory between rounds. The brief is the task plus a pointer to the handoff and the files it needs. The agent sends one final report in the owner's short format and ends.
+- Resume an agent only while its context is under about 150k. After that it writes a handoff and a fresh agent takes over.
+- No idle repeats. Nothing after the report unless something changed. The lead answers a no-news notification in one line at most, and batches the owner's notes into one task while a build runs.
+- At each phase boundary (storyboard approved, cut locked, before the voice recording, before packaging) the lead writes a handoff, then the owner clears the session and says "Read <handoff> and continue". Handoffs live in the agent runtime's user folder under `handoffs/<video folder name>/`, outside the repo, never committed. [yt tokens shows the folder]
+- Mechanical checks are scripts, not agents: leak scans, timing, repeated pictures, commit paths. Agents are for judgment.
+- Measure with `yt tokens`. Over about 150k to 200k context per message and a few hundred messages: hand over. See `docs/how-to/keep-token-use-down.md`.
 - Brief every agent like a peer: the goal, the files, what is ruled out, and the exact report you want (timeline times, gate result, timeline name, frames to check).
 - Reviewers get the material, not your conclusion. An agent handed a hypothesis tends to confirm it.
 - One writer per file at a time. Never two agents editing the cut list at once.

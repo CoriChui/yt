@@ -11,4 +11,6 @@ Walk the cut in timeline order (`yt cut story` prints each beat's time) and judg
 - Peaks: how many, which kinds, and does each have a setup?
 - Honesty: does any line claim more than its picture shows?
 
+You are a fresh agent for one read. Send one report and end. Send nothing after it unless the lead gives you a changed cut.
+
 Report in under 15 lines, most important first, each with a timeline time and one concrete change. Say what works too, in one line. Don't rewrite the cut yourself.
