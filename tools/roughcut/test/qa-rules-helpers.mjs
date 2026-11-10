@@ -51,22 +51,31 @@ export function project({ video = {}, cut = {}, beats = null, loud = 0, motion =
   return { root, out: path.join(out, 'gate'), clip, file, raw, ctx, write: (r) => fs.writeFileSync(file, JSON.stringify(r)) };
 }
 
-export async function gate(p, opts = {}, ocr = 'TIMER 10') {
+export async function gate(p, opts = {}, ocr = 'TIMER 10', box = null) {
   // the stand-in OCR says something new each call, so the read text from the last call is dropped
   fs.rmSync(path.join(p.out, 'qa', 'ocr-content-cache.json'), { force: true });
-  const was = [process.env.YT_OCR_BIN, process.env.FAKE_OCR_TEXT];
+  const was = [process.env.YT_OCR_BIN, process.env.FAKE_OCR_TEXT, process.env.FAKE_OCR_BOX];
   process.env.YT_OCR_BIN = fake;
   process.env.FAKE_OCR_TEXT = ocr;
+  if (box) process.env.FAKE_OCR_BOX = box;
+  else delete process.env.FAKE_OCR_BOX;
   const quiet = process.stderr.write;
   process.stderr.write = () => true;
   try {
     return await qa(p.ctx(), { gate: true, ...opts });
   } finally {
     process.stderr.write = quiet;
-    for (const [k, v] of [['YT_OCR_BIN', was[0]], ['FAKE_OCR_TEXT', was[1]]]) v === undefined ? delete process.env[k] : (process.env[k] = v);
+    for (const [k, v] of [['YT_OCR_BIN', was[0]], ['FAKE_OCR_TEXT', was[1]], ['FAKE_OCR_BOX', was[2]]]) v === undefined ? delete process.env[k] : (process.env[k] = v);
   }
 }
 
 
 export const errors = (r) => r.flags.filter((f) => f.severity === 'error');
 export const only = (r, rule) => r.flags.filter((f) => f.rule === rule);
+
+/** Writes a preview for the project: `vf` is applied to a still picture looped for 6 s (a textured test card), with a quiet tone. */
+export function writePreview(p, vf = 'null') {
+  const still = path.join(p.root, 'still.png');
+  if (!fs.existsSync(still)) ff(['-f', 'lavfi', '-i', 'testsrc2=s=640x360:r=1', '-frames:v', '1', still]);
+  ff(['-loop', '1', '-framerate', '30', '-t', '6', '-i', still, '-f', 'lavfi', '-i', 'sine=f=440:d=6', '-vf', `${vf},scale=320:180,format=yuv420p`, '-af', 'volume=-30dB', '-shortest', path.join(p.out, 'preview', 'cut-focus.mp4')]);
+}

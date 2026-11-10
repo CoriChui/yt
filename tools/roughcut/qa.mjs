@@ -47,6 +47,7 @@ import { renderHtml } from './lib/qa-report.mjs';
 import { applySeverity, rulesKey } from './lib/qa-state.mjs';
 import { applyWaivers, changedWaivers, checkWaivers, sourceSignature } from './lib/qa-waivers.mjs';
 import { measureStill } from './lib/still.mjs';
+import { checkCamera, checkCaptionZone, fitMove, grayOfFile, linesInCaptionZone } from './lib/qa-camera.mjs';
 import { checkReplay } from './lib/qa-replay.mjs';
 import { checkApprovedVoice, highlightVoice, readCaptions } from './lib/qa-voice.mjs';
 import { checkDesignWords, checkIllustrations, checkVoiceWords } from './lib/qa-words.mjs';
@@ -670,6 +671,38 @@ async function pixelChecks(I, flag, plans, fxTargets, meta) {
   return out;
 }
 
+/**
+ * Designed beats (a motion graphic: type "graphic"): the picture holds still, and no content text sits where the captions land.
+ * Both read the preview's quarter-second jpgs the pixel layer already wrote (the text through the content cache). A beat marked
+ * as a peak (cut list "peak", or props.peak on its shot) may push in. Each flag is a warning.
+ */
+async function designedChecks(I, flag, pixels) {
+  const files = pixels.frameFiles ?? [];
+  const beats = I.beats.filter((b) => b.kind === 'clip' && b.type === 'graphic' && I.sel(b) && b.len > 0);
+  if (!files.length || !beats.length) return;
+  const fps = I.th.pixels.qaFps;
+  const frameOf = (b, t) => {
+    const lo = Math.ceil(b.start * fps);
+    const hi = Math.min(files.length - 1, Math.max(lo, Math.floor((b.end - 0.05) * fps)));
+    return Math.min(hi, Math.max(lo, Math.round(t * fps)));
+  };
+  const C = I.th.camera;
+  const moving = beats.filter((b) => b.len >= C.minBeatSec && !b.peak && I.shotFor.get(b.n)?.props?.peak !== true);
+  const rows = await Promise.all(moving.map(async (b) => {
+    const ka = frameOf(b, b.start + C.fromAt * b.len);
+    const kb = frameOf(b, b.start + C.toAt * b.len);
+    if (kb <= ka) return null;
+    const [a, c] = await Promise.all([grayOfFile(files[ka]), grayOfFile(files[kb])]);
+    return a && c ? { beat: b.n, move: fitMove(a, c), span: (kb - ka) / fps / b.len } : null;
+  }));
+  for (const f of checkCamera(rows.filter(Boolean), C)) flag(I.beats[f.beat - 1], f.rule, f.severity, f.evidence);
+  const Z = I.th.captionZone;
+  const picks = beats.flatMap((b) => [...new Set(Z.at.map((f) => frameOf(b, b.start + f * b.len - (f > 0.9 ? 0.05 : 0))))].map((k) => ({ b, k })));
+  const lines = await readText(I, picks.map(({ k }) => ({ file: files[k] })));
+  const zoneRows = picks.map(({ b, k }) => ({ beat: b.n, at: k / fps, lines: linesInCaptionZone(lines.get(files[k]) ?? [], Z, I.th.pixels.labelStrip) })).filter((r) => r.lines.length);
+  for (const f of checkCaptionZone(zoneRows, Z)) flag(I.beats[f.beat - 1], f.rule, f.severity, f.evidence, f.t);
+}
+
 /** Motion scenes: marks drawn before their animation, two marks on one text, outlined digits with inner lines. */
 async function motionChecks(I, flag) {
   const { motion, beats, cut, th } = I;
@@ -743,6 +776,7 @@ export async function check(I) {
   const { plans, fxTargets } = planChecks(I, flag, byN);
   const pixels = await pixelChecks(I, flag, plans, fxTargets, meta);
   try {
+    await designedChecks(I, flag, pixels);
     await motionChecks(I, flag);
     focusPropChecks(I, flag);
     resolveChecks(I, flag);
