@@ -34,10 +34,17 @@ render (only changed shots), timeline, preview, `yt cut qa --gate` (exit 0), loo
 - Marks: a mark visible before it draws, two marks on one word, outline glyph artefacts.
 - Content: stuck beats, nearly empty frames, a hard cut inside a beat, near-duplicate beats, the same graphic twice, an element arriving in a beat's last half second.
 - Footage: frame drops and choppy sources (it says which).
+- Repeated footage (warning): `replayed-footage`, the same source frames in two beats (a beat marked `refrain` is let through).
+- Words (warnings): `banned-design-word` and `banned-voice-word` for the list in `story.bannedWords` (quoted text is exempt through a shot's `props.verbatim`); `illustration-label`, a beat marked as an illustration (cut list `evidence: "illustration"` or `props.illustration` on its shot) says so on screen or in the voice.
+- Designed beats (type `graphic`, warnings): `camera-move` (the whole picture scales or shifts over the beat; a beat with `peak` may), `caption-overlap` (content text in the caption zone), `edge-text` (something touches the top, left or right edge), `empty-start` (nothing but background for the first 0.4 s).
+- Highlights (warning): `underline-offset`, the underline of an `fx.kind` highlight sits within one row of its phrase.
+- Layout from the data (warnings, off until config names what to look at): `card-row` (`qa.cardRow.scenes`), `real-footage-count` (`qa.realFootage.srcs`).
 - Sound: a loudness jump between neighbouring beats.
 - Privacy: account name, local paths, leak words, in any script.
 - Structure: numbered sequences with gaps, missing renders, length mismatches.
 - Regression: a fix changing other beats.
+
+New rules start as warnings, so they do not close the gate. Thresholds are in `config/defaults.json` under `qa.*` (a `video.json` can override them). `qa.severity` moves one rule: `{ "camera-move": "error" }` promotes it once a video trusts it. A `--changed` run recomputes every beat when the QA code or its settings changed since the last run, so a flag made by older rules is never carried forward. The word, replay, card-row and footage-count rules read the cut list and the motion list, not pixels, so they run over the whole cut on every run.
 
 ## Triage
 

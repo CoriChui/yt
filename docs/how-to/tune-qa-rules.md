@@ -1,0 +1,38 @@
+# Tune the QA rules
+
+`yt cut qa` and `yt build` run the rules named in `skills/video-qa/SKILL.md`. This page is about the settings. Every number lives in `config/defaults.json` under `qa`, and a `video.json` can override any of them (the video's value wins, key by key).
+
+## New rules are warnings
+
+A rule that is new to the framework raises a warning, never an error, so it cannot close the gate by surprise. When a video has seen it be right a few times, promote it:
+
+```json
+{ "qa": { "severity": { "camera-move": "error" } } }
+```
+
+`info` and `warn` work the same way. Privacy and waiver flags are not moved.
+
+## The word list
+
+`story.bannedWords` is a list of words or short phrases that must not appear in designed text (`banned-design-word`) or in the voice (`banned-voice-word`). It is empty by default. A word matches whole, with an optional plural s. Text copied from a log or a quote stays as written: list its path in the shot's `props.verbatim`, for example `"verbatim": ["lines[0].text"]`.
+
+## Illustrations
+
+A beat with `"evidence": "illustration"` (or a motion shot with `props.illustration`) must say so in a line on screen or in the voice. The words that count are `qa.illustration.words`.
+
+## Designed beats
+
+A beat of type `graphic` is checked for `camera-move`, `caption-overlap`, `edge-text` and `empty-start`. The settings are `qa.camera`, `qa.captionZone`, `qa.edgeText` and `qa.emptyStart`. A beat with a `peak` in the cut list (or `props.peak` on its shot) may push in. A picture that bleeds off the edge on purpose is a waiver: `"qa": { "allow": ["edge-text"], "why": "..." }`.
+
+## Layout rules that need config
+
+- `card-row`: name the scenes that draw a row of cards in `qa.cardRow.scenes`, as `{ "<composition>": { "cards": "<props key>", "cardWidth": 800, "gap": 60 } }` (widths in px on the timeline canvas). Margins are shares of the canvas width.
+- `real-footage-count`: list the sources whose raw recordings should stay few in `qa.realFootage.srcs`, and the cap in `qa.realFootage.max`.
+
+## Underlines
+
+`underline-offset` reads the preview frames of a footage beat with an `fx.kind` highlight, finds the phrase by OCR and looks for the highlight colour (`look.motion.highlight`) within one row under it.
+
+## After a rule changes
+
+The QA state file keeps a fingerprint of the QA code and the settings it reads. When it differs, `yt cut qa --changed` checks every beat again, so no flag made by older rules is carried over.
