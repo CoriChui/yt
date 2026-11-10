@@ -63,6 +63,7 @@
     "realFootage": { "srcs": [], "max": 3, "skipLabels": [] },
     "edgeText": { "band": 3, "contrast": 90, "limit": 0.03, "at": [0.15, 0.5, 0.9], "w": 480, "h": 270 },
     "emptyStart": { "at": [0.1, 0.2, 0.3, 0.4], "contrast": 40, "minShare": 0.005, "w": 480, "h": 270 },
+    "underline": { "tol": 60, "minShare": 0.04, "minPx": 6, "maxRows": 1, "settle": 0.15, "w": 960, "h": 540 },
     "captionZone": { "top": 0.78, "minChars": 3, "at": [0.35, 0.6, 0.85, 0.97] },
     "illustration": { "words": ["illustration", "made up", "made-up", "not real", "not the real thing"] },
     "gate": { "ssimChanged": 0.985, "baselineAt": [0.25, 0.5, 0.75], "lengthTolSec": 1.5, "zoomed": 1.05, "spotAt": 0.72 },

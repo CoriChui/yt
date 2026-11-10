@@ -51,6 +51,7 @@ import { checkCamera, checkCaptionZone, fitMove, grayOfFile, linesInCaptionZone 
 import { checkEdgeRows, checkEmptyStart, contentShare, edgeInk, rgbFrame } from './lib/qa-designed.mjs';
 import { checkCardRows, checkRealFootage } from './lib/qa-layout.mjs';
 import { checkReplay } from './lib/qa-replay.mjs';
+import { checkUnderlineRows, hexRgb, phraseLine, underlineBelow } from './lib/qa-underline.mjs';
 import { checkApprovedVoice, highlightVoice, readCaptions } from './lib/qa-voice.mjs';
 import { checkDesignWords, checkIllustrations, checkVoiceWords } from './lib/qa-words.mjs';
 import { voiceInputs } from './lib/voice-mix.mjs';
@@ -528,6 +529,17 @@ async function pixelChecks(I, flag, plans, fxTargets, meta) {
             }
             for (const d of await frameDrops(b, picks.get(b.n), cut, plan?.camFrom ? th.inBeat.settleAfter : th.inBeat.startSkip, th)) flag(b, 'frame-drops', d.severity, d.evidence);
           }
+        }
+        // the highlight's underline sits under its phrase (warning; lib/qa-underline.mjs)
+        const color = plan?.kind ? config.look?.motion?.highlight?.[plan.kind] : null;
+        const phrase = fxTargets.get(b.n)?.[0];
+        if (color && phrase) {
+          const U = th.underline;
+          const from = (plan.kindAt ?? plan.spotAt ?? 0.3) + th.focus.drawAfterKind + U.settle;
+          const hits = samples.filter((x) => x.tl >= from).map((x) => ({ x, line: phraseLine(x.lines, String(phrase), P.labelStrip) })).filter((h) => h.line);
+          const got = await Promise.all(hits.map((h) => rgbFrame(frameFiles[h.x.k], { w: U.w, h: U.h })));
+          const rows = hits.map((h, j) => (got[j] ? { beat: b.n, at: h.x.t, ...underlineBelow(got[j], U.w, U.h, h.line.box, hexRgb(color), U) } : null)).filter(Boolean);
+          for (const f of checkUnderlineRows(rows, U)) flag(b, f.rule, f.severity, f.evidence, f.t);
         }
         if (plan?.spot) spot = { b, plan, k: perBeat[i] };
         const inks = perBeat[i].map((k) => px.inkFraction(small.frames[k] ?? new Uint8Array(small.w * small.h), small.w, small.h, P));

@@ -23,6 +23,8 @@ export const RULES = [
   'premature-mark', 'mark-order', 'glyph-artifact', 'highlight-late', 'highlight-style',
   // guards
   'late-element', 'same-graphic', 'loudness-step',
+  // highlights
+  'underline-offset',
   // layout
   'card-row', 'real-footage-count',
   // designed beats
