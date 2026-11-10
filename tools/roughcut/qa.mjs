@@ -32,7 +32,7 @@ import { shotsByBeat } from './lib/shot-beats.mjs';
 import { focusDir, focusFile, pickFocus } from './focus.mjs';
 import { readCut } from './lib/cut.mjs';
 import { readFx, privatePatterns, GLIDE_AT, GLIDE_DUR } from './lib/focus.mjs';
-import { ocrBoxes, ocrCache } from './lib/ocr.mjs';
+import { ocrContentCache } from './lib/ocr.mjs';
 import { fmtSource, fmtTimeline, timelineStarts } from './lib/timeline.mjs';
 import { beatLoudness, readLoudness } from './lib/loudness.mjs';
 import * as xt from './lib/qa-extra.mjs';
@@ -250,18 +250,17 @@ export function collect({ root, config, file, raw }, opts = {}) {
 
 // ---- step 2: check ----
 
-/** OCR lines per frame file, cached by the preview and the second the frame is from (lib/ocr.mjs ocrCache). */
+/**
+ * OCR lines per frame file, cached by what is in the frame (lib/ocr.mjs ocrContentCache), so a rebuilt preview or a crop that
+ * was read before costs nothing. items are { file }; one batch reads all the new frames.
+ */
 async function readText(I, items) {
-  const cache = ocrCache(path.join(I.dir, 'ocr-cache.json'), { languages: I.config.privacy?.ocrLanguages ?? [] });
-  const keyOf = (it) => cache.key(I.previewFile, it.t) + (it.crop ? `#${it.crop}` : '');
-  const todo = items.filter((it) => cache.get(keyOf(it)) === undefined);
-  if (todo.length) {
-    process.stderr.write(`  reading text in ${todo.length} frames (first run is slow; results are cached)\n`);
-    const got = await ocrBoxes(todo.map((it) => it.file), { jobs: 6, languages: I.config.privacy?.ocrLanguages ?? [] });
-    for (const it of todo) cache.set(keyOf(it), (got.get(it.file) ?? []).map((l) => ({ text: l.text, box: l.box })));
-    cache.save();
-  }
-  return new Map(items.map((it) => [it.file, cache.get(keyOf(it))]));
+  I.ocr ??= ocrContentCache(path.join(I.dir, 'ocr-content-cache.json'), { languages: I.config.privacy?.ocrLanguages ?? [] });
+  return I.ocr.read(items.map((it) => it.file), {
+    jobs: 6,
+    cacheDir: I.config.paths.cacheDir,
+    note: (n) => process.stderr.write(`  reading text in ${n} frames (first run is slow; results are cached)\n`),
+  });
 }
 
 /** The cut list itself: gaps, offline media, missing renders, waivers, sequences, jumps, guards. */
@@ -369,7 +368,7 @@ async function pixelChecks(I, flag, plans, fxTargets, meta) {
     const wanted = new Set();
     beats.forEach((b, i) => I.sel(b) && perBeat[i].forEach((k) => wanted.add(k)));
     const need = [...wanted].sort((a, b) => a - b);
-    const lines = await readText(I, need.map((k) => ({ file: frameFiles[k], t: at(k) })));
+    const lines = await readText(I, need.map((k) => ({ file: frameFiles[k] })));
     const linesAt = (k) => lines.get(frameFiles[k]) ?? [];
 
     const username = os.userInfo().username;
@@ -530,7 +529,7 @@ async function pixelChecks(I, flag, plans, fxTargets, meta) {
         c.crop = [x0, y0, x1, y1].map((v) => v.toFixed(4)).join(',');
         await px.cropImagePooled(frameFiles[c.kk], c.file, x0, y0, x1 - x0, y1 - y0, th.spotText.zoom);
       }));
-      const read = await readText(I, crops.map((c) => ({ file: c.file, t: at(c.kk), crop: c.crop })));
+      const read = await readText(I, crops.map((c) => ({ file: c.file })));
       const said = new Set();
       for (const c of crops) {
         const text = (read.get(c.file) ?? []).map((l) => l.text).join(' ').trim();

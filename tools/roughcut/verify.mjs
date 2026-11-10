@@ -28,14 +28,14 @@ function durationOf(file) {
 }
 
 /** OCR lines at each time in [from, to] by step, through the cache. */
-async function sampleText(media, from, to, step, { cache, languages, jobs, tmp }) {
+async function sampleText(media, from, to, step, { cache, languages, jobs, tmp, cacheDir }) {
   const times = []
   for (let t = from; t <= to + 1e-9; t += step) times.push(Math.round(t * 10) / 10)
   if (times.some(t => cache.get(cache.key(media, t)) === undefined)) {
     const dir = fs.mkdtempSync(path.join(tmp, 'w-'))
     ffmpeg(['-ss', String(from), '-t', String(to - from + step), '-i', media, '-an', '-vf', `fps=1/${step},scale=1920:-2`, path.join(dir, '%05d.png')])
     const pngs = fs.readdirSync(dir).sort().map(f => path.join(dir, f)).slice(0, times.length)
-    const lines = await ocrImages(pngs, { jobs, languages })
+    const lines = await ocrImages(pngs, { jobs, languages, cacheDir })
     pngs.forEach((p, k) => cache.set(cache.key(media, times[k]), lines.get(p)))
     cache.save()
     fs.rmSync(dir, { recursive: true, force: true })
@@ -88,7 +88,7 @@ export async function runVerify({ root, config, file, raw }, { only = null, writ
       if (!fs.existsSync(media)) throw new Error(`${beatWhere(cut, i, starts)}: missing file ${media}`)
       const voiced = String(raw.beats[i].voice ?? '').trim() !== ''
       const span = b.verify ? searchWindow(b, v.searchSec) : voiced ? { from: b.inSec, to: b.inSec + b.durSec } : null
-      const samples = span ? await sampleText(media, span.from, span.to, v.stepSec, { cache, languages, jobs: v.jobs, tmp }) : []
+      const samples = span ? await sampleText(media, span.from, span.to, v.stepSec, { cache, languages, jobs: v.jobs, tmp, cacheDir: config.paths.cacheDir }) : []
       const verdict = judge(b, samples)
       const inClip = samples.filter(s => s.t >= b.inSec - 1e-9 && s.t <= b.inSec + b.durSec + 1e-9)
       const at = verdict.found?.[0]?.first ?? b.inSec + Math.min(1, b.durSec / 2)
@@ -140,7 +140,7 @@ async function runSweep({ root, config, cut, cache, languages, tmp }) {
     const media = cut.media[key]
     const duration = durationOf(media)
     const step = config.verify.sweepStepSec
-    const samples = words?.length ? await sampleText(media, 0, Math.max(0, duration - step / 2), step, { cache, languages, jobs: config.verify.jobs, tmp }) : []
+    const samples = words?.length ? await sampleText(media, 0, Math.max(0, duration - step / 2), step, { cache, languages, jobs: config.verify.jobs, tmp, cacheDir: config.paths.cacheDir }) : []
     const frozen = frozenSpans(media).map(f => ({ from: f.from, to: Math.min(f.to, duration) }))
     const st = fs.statSync(media)
     ranges[key] = { file: media, size: st.size, mtimeMs: st.mtimeMs, duration, ...safeRanges({ duration, step, samples, leakWords: words ?? [], frozen }) }

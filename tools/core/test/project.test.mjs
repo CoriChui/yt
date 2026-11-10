@@ -116,3 +116,12 @@ test('a schema error for an unknown field names the field', () => {
   const errors = validate('hook-candidates', { candidates: [], extra: 1 })
   assert.match(errors.join('\n'), /must NOT have additional properties: extra/)
 })
+
+test('the cache folder comes from config: a default under the home folder, set by paths.cacheDir', () => {
+  const root = tmp(); video(root, GOOD)
+  assert.equal(loadConfig(root, { home: '/h' }).config.paths.cacheDir, '/h/Library/Caches/yt')
+  const other = tmp(); video(other, { ...GOOD, paths: { cacheDir: '~/somewhere' } })
+  const { config, errors } = loadConfig(other, { home: '/h' })
+  assert.deepEqual(errors, [])
+  assert.equal(config.paths.cacheDir, '/h/somewhere')
+})

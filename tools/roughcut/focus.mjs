@@ -252,7 +252,7 @@ export async function focus({ root, config, file: listFile, raw }, { only = null
     if (cached?.key === ckey) for (const img of j.imgs) boxes.set(img, cached.lines[path.basename(img)] ?? []);
     else todo.push({ j, cacheFile, ckey });
   }
-  const read = await ocrBoxes(todo.flatMap((t) => t.j.imgs), { languages });
+  const read = await ocrBoxes(todo.flatMap((t) => t.j.imgs), { languages, cacheDir: config.paths.cacheDir });
   for (const { j, cacheFile, ckey } of todo) {
     const lines = {};
     for (const img of j.imgs) {

@@ -82,7 +82,7 @@ export async function main(args) {
         spawnSync('ffmpeg', ['-v', 'error', '-ss', String(len * f), '-i', file, '-frames:v', '1', '-vf', `scale=${width}:-2:flags=area`, '-y', png])
         return png
       })
-      const read = await ocrImages(pngs, { languages: config.privacy?.ocrLanguages ?? [] })
+      const read = await ocrImages(pngs, { languages: config.privacy?.ocrLanguages ?? [], cacheDir: config.paths.cacheDir })
       const missing = notRead(texts, [...read.values()].flat())
       if (missing.length) bad++
       console.log(`  ${shot.name}: ${texts.length - missing.length}/${texts.length} readable at ${width} px${missing.length ? `; not read: ${missing.map(m => JSON.stringify(m)).join(', ')}` : ''}`)

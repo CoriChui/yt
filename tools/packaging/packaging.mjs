@@ -62,9 +62,9 @@ function imageSize(file) {
 }
 
 /** The text lines on the thumbnail image (the same on-device OCR the QA gate uses): { lines, problem }. */
-async function thumbnailText(file) {
+async function thumbnailText(file, config) {
   try {
-    return { lines: (await ocrImages([file], { jobs: 1 })).get(file) ?? [], problem: null };
+    return { lines: (await ocrImages([file], { jobs: 1, cacheDir: config.paths.cacheDir })).get(file) ?? [], problem: null };
   } catch (e) {
     return { lines: null, problem: `could not read the text on the image: ${e.message}` };
   }
@@ -98,7 +98,7 @@ async function check({ root, config }, argv) {
   const thumbFile = path.resolve(dir, upload.thumbnail ?? 'thumbnail.png');
   const thumbnail = imageSize(thumbFile);
   const priv = privacyWords(config, { root });
-  const ocr = thumbnail ? await thumbnailText(thumbFile) : { lines: null, problem: null };
+  const ocr = thumbnail ? await thumbnailText(thumbFile, config) : { lines: null, problem: null };
   const raw = cutOf(root, pos);
   const timed = timedVoice(root, config, raw);
   const problems = checkPackaging({ upload, description, cut: raw, config, thumbnail, privacy: priv.words, thumbnailOcr: ocr.lines, voice: timed.voice });

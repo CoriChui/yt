@@ -7,13 +7,15 @@
 import { spawn, spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { loadConfig } from '../../core/lib/project.mjs';
+
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SOURCE = path.join(here, '..', 'ocr', 'ocr.swift');
-export const DEFAULT_CACHE_DIR = path.join(os.homedir(), 'Library', 'Caches', 'yt');
+// The folder for the compiled helper is paths.cacheDir in the config (callers pass config.paths.cacheDir); the default is the config's own default.
+export const defaultCacheDir = () => loadConfig(null).config.paths.cacheDir;
 
 /** Short id of the OCR program's source: part of every cache key, so results are redone when the OCR changes. */
 export function ocrVersion() {
@@ -21,7 +23,7 @@ export function ocrVersion() {
 }
 
 /** Path to the OCR program: YT_OCR_BIN, or the compiled helper (compiled if needed). */
-export function ocrBinary({ cacheDir = DEFAULT_CACHE_DIR } = {}) {
+export function ocrBinary({ cacheDir = defaultCacheDir() } = {}) {
   if (process.env.YT_OCR_BIN) return process.env.YT_OCR_BIN;
   const bin = path.join(cacheDir, `ocr-${ocrVersion()}`);
   if (fs.existsSync(bin)) return bin;
@@ -34,6 +36,9 @@ export function ocrBinary({ cacheDir = DEFAULT_CACHE_DIR } = {}) {
 
 const options = (o) => (typeof o === 'number' ? { jobs: o } : o ?? {});
 
+/** How many frames the OCR helper read in this process, how many came from a cache, and how many batches were sent. */
+export const ocrStats = { read: 0, cached: 0, calls: 0 };
+
 /** Text lines per image: Map(path -> lines[]). opts: { jobs, languages, bin, cacheDir } (a number means jobs). */
 export async function ocrImages(images, opts) {
   const boxes = await ocrBoxes(images, opts);
@@ -43,6 +48,8 @@ export async function ocrImages(images, opts) {
 /** Like ocrImages, with each line's box: Map(path -> [{text, box: [x, y, w, h]}]), 0..1, origin top left. */
 export async function ocrBoxes(images, opts) {
   const { jobs = 4, languages = [], bin = ocrBinary(options(opts)) } = options(opts);
+  ocrStats.calls++;
+  ocrStats.read += images.length;
   const lang = languages.flatMap((l) => ['--lang', l]);
   const out = new Map(images.map((p) => [p, []]));
   const chunks = Array.from({ length: Math.min(jobs, images.length) }, (_, k) => images.filter((_, i) => i % jobs === k));
@@ -92,6 +99,39 @@ export function ocrCache(file, { languages = [] } = {}) {
     save: () => {
       fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.writeFileSync(file, JSON.stringify(data));
+    },
+  };
+}
+
+/**
+ * A JSON cache of OCR lines keyed by what is in the frame: "<ocr version>+<languages>:<sha1 of the file>". A frame read once
+ * (a jpg of the preview, a crop) costs nothing on the next run, whatever its file name, and the same picture twice in a batch is read once.
+ * read(files, { jobs, bin, cacheDir, note }) gives Map(file -> [{text, box}]); note(n) is called before n frames are read.
+ */
+export function ocrContentCache(file, { languages = [] } = {}) {
+  let data = {};
+  try {
+    data = JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch {
+    // no cache yet
+  }
+  const version = `${ocrVersion()}+${languages.join(',')}`;
+  return {
+    async read(files, { jobs = 6, bin, cacheDir, note = null } = {}) {
+      if (!files.length) return new Map();
+      const keyOf = new Map(files.map((f) => [f, `${version}:${crypto.createHash('sha1').update(fs.readFileSync(f)).digest('hex')}`]));
+      const byKey = new Map();
+      for (const f of files) if (data[keyOf.get(f)] === undefined && !byKey.has(keyOf.get(f))) byKey.set(keyOf.get(f), f);
+      ocrStats.cached += files.length - byKey.size;
+      if (byKey.size) {
+        const todo = [...byKey.values()];
+        if (note) note(todo.length);
+        const got = await ocrBoxes(todo, { jobs, languages, bin, cacheDir });
+        for (const [k, f] of byKey) data[k] = (got.get(f) ?? []).map((l) => ({ text: l.text, box: l.box }));
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, JSON.stringify(data));
+      }
+      return new Map(files.map((f) => [f, data[keyOf.get(f)]]));
     },
   };
 }

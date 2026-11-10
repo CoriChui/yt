@@ -9,6 +9,7 @@ import { test } from 'node:test';
 
 import { loadConfig } from '../../core/lib/project.mjs';
 import { runtimeName } from '../../core/lib/foundation.mjs';
+import { ocrStats } from '../lib/ocr.mjs';
 import { qa } from '../qa.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -56,7 +57,7 @@ function project({ video = {}, cut = {}, beats = null, loud = 0, motion = null }
 
 async function gate(p, opts = {}, ocr = 'TIMER 10') {
   // the stand-in OCR says something new each call, so the read text from the last call is dropped
-  fs.rmSync(path.join(p.out, 'qa', 'ocr-cache.json'), { force: true });
+  fs.rmSync(path.join(p.out, 'qa', 'ocr-content-cache.json'), { force: true });
   const was = [process.env.YT_OCR_BIN, process.env.FAKE_OCR_TEXT];
   process.env.YT_OCR_BIN = fake;
   process.env.FAKE_OCR_TEXT = ocr;
@@ -237,7 +238,7 @@ test('yt cut qa --gate exits 1 when the gate closes and 0 when it is open', { sk
   const open = run(p, 'TIMER 10');
   assert.equal(open.status, 0, open.stdout + open.stderr);
   assert.match(open.stdout, /gate open/);
-  fs.rmSync(path.join(p.out, 'qa', 'ocr-cache.json'));
+  fs.rmSync(path.join(p.out, 'qa', 'ocr-content-cache.json'));
   const closed = run(p, 'path /Users/someone/x');
   assert.equal(closed.status, 1, closed.stdout + closed.stderr);
   assert.match(closed.stdout, /gate closed/);
@@ -261,15 +262,35 @@ test('the fixture video.json is valid, so the tests read the config they mean to
   assert.deepEqual(loadConfig(p.root).errors, []);
 });
 
-test('the text read from the preview is cached by the preview file (path, size, modification time), in one cache', { skip, timeout: 120000 }, async () => {
+test('the text read from the preview is cached by the frame\'s content (OCR version, languages, sha1), in one cache', { skip, timeout: 120000 }, async () => {
   const p = project();
   await gate(p);
-  const file = path.join(p.out, 'qa', 'ocr-cache.json');
+  const file = path.join(p.out, 'qa', 'ocr-content-cache.json');
   // the helper drops the cache before a run; read what one run wrote
   const keys = Object.keys(JSON.parse(fs.readFileSync(file, 'utf8')));
   assert.ok(keys.length > 0);
+  assert.ok(keys.every((k) => /^[0-9a-f]{12}\+[^:]*:[0-9a-f]{40}$/.test(k)), keys[0]);
+});
+
+test('a rebuilt preview with the same pictures reads no frame again', { skip, timeout: 120000 }, async () => {
+  const p = project();
+  await gate(p);
   const preview = path.join(p.out, 'preview', 'cut-focus.mp4');
-  assert.ok(keys.every((k) => k.includes(`${preview}:${fs.statSync(preview).size}:${Math.round(fs.statSync(preview).mtimeMs)}@`)), keys[0]);
+  const later = new Date(Date.now() + 5000);
+  fs.utimesSync(preview, later, later);
+  const read0 = ocrStats.read;
+  const cached0 = ocrStats.cached;
+  process.env.YT_OCR_BIN = fake;
+  const quiet = process.stderr.write;
+  process.stderr.write = () => true;
+  try {
+    await qa(p.ctx(), { gate: true });
+  } finally {
+    process.stderr.write = quiet;
+    delete process.env.YT_OCR_BIN;
+  }
+  assert.equal(ocrStats.read - read0, 0);
+  assert.ok(ocrStats.cached - cached0 > 0);
 });
 
 test('config/defaults.json holds every threshold the checks read, by family; the still-picture ones are provisional', () => {

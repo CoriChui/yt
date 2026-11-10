@@ -22,6 +22,7 @@
       "properties": {
         "outputBase": { "type": "string" },
         "output": { "type": "string" },
+        "cacheDir": { "type": "string" },
         "raw": { "type": "array", "items": { "type": "string" } }
       }
     },

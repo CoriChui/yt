@@ -48,6 +48,7 @@ function readDefaults() {
 function expandPaths(config, home) {
   const paths = { ...config.paths }
   if (paths.outputBase) paths.outputBase = expandHome(paths.outputBase, home)
+  if (paths.cacheDir) paths.cacheDir = expandHome(paths.cacheDir, home)
   if (paths.output) paths.output = expandHome(paths.output, home)
   else if (paths.outputBase && config.slug) paths.output = join(paths.outputBase, config.slug)
   // A relative scout root is inside the foundation (the default is its scout/ folder).

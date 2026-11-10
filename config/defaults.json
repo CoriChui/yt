@@ -1,5 +1,5 @@
 {
-  "paths": { "outputBase": "~/Movies/yt", "raw": ["raw", "casts", "voice"] },
+  "paths": { "outputBase": "~/Movies/yt", "cacheDir": "~/Library/Caches/yt", "raw": ["raw", "casts", "voice"] },
   "scout": { "root": "scout", "db": "data/scout.db", "fixture": null },
   "outliers": { "perQuery": 20, "channelSample": 30, "skipNewest": 5, "minViews": 20000, "minDurationSec": 180, "maxFollowers": 5000000, "top": 40, "thumbs": true },
   "hook": {
