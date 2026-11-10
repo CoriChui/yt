@@ -59,7 +59,7 @@ test('a broken cut still has a fingerprint, and never throws', () => {
 })
 
 test('voiceAt counts once it is set: where the voice starts is something the viewer hears', () => {
-  const h = cutHash(sample)
+  const h = cutHash(edit((c) => { delete c.beats[1].voiceAt }))
   assert.notEqual(cutHash(edit((c) => { c.beats[1].voiceAt = 0.25 })), h)
   assert.notEqual(cutHash(edit((c) => { c.beats[1].voiceAt = 0.25 })), cutHash(edit((c) => { c.beats[1].voiceAt = 0.5 })))
 })
