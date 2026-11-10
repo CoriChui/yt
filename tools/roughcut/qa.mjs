@@ -48,6 +48,7 @@ import { applySeverity, rulesKey } from './lib/qa-state.mjs';
 import { applyWaivers, changedWaivers, checkWaivers, sourceSignature } from './lib/qa-waivers.mjs';
 import { measureStill } from './lib/still.mjs';
 import { checkCamera, checkCaptionZone, fitMove, grayOfFile, linesInCaptionZone } from './lib/qa-camera.mjs';
+import { checkCardRows, checkRealFootage } from './lib/qa-layout.mjs';
 import { checkReplay } from './lib/qa-replay.mjs';
 import { checkApprovedVoice, highlightVoice, readCaptions } from './lib/qa-voice.mjs';
 import { checkDesignWords, checkIllustrations, checkVoiceWords } from './lib/qa-words.mjs';
@@ -186,7 +187,7 @@ export function bandOnScreen(samples, t, { th, frame } = {}) {
 }
 
 /** Rules whose flags belong to the cut as a whole; a --changed run works them out again instead of carrying them over. */
-const GLOBAL_RULES = new Set(['stale-preview', 'length', 'markers', 'offline', 'gap', 'no-render', 'structure', 'continuity', 'same-graphic', 'loudness-step', 'waiver', 'hook-audio', 'voice-approved', 'banned-design-word', 'banned-voice-word', 'illustration-label', 'replayed-footage']);
+const GLOBAL_RULES = new Set(['stale-preview', 'length', 'markers', 'offline', 'gap', 'no-render', 'structure', 'continuity', 'same-graphic', 'loudness-step', 'waiver', 'hook-audio', 'voice-approved', 'banned-design-word', 'banned-voice-word', 'illustration-label', 'replayed-footage', 'card-row', 'real-footage-count']);
 
 /**
  * The key of what a beat shows: the render's key, or for raw footage the clip, its cut and the recording
@@ -303,6 +304,12 @@ function cutChecks(I, flag, byN) {
   // the same source frames in two beats (worked out for the whole cut every run, like the word rules)
   const clips = beats.filter((b) => b.kind === 'clip').map((b) => ({ n: b.n, src: b.src, inSec: b.b?.inSec, durSec: b.b?.durSec, speed: b.speed, refrain: b.refrain }));
   for (const f of checkReplay(clips, I.th.replay)) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
+  // layout from the data (off until config names a scene or a source)
+  const shotItems = (motion?.shots ?? []).flatMap((shot) => {
+    const n = [...shotsByBeat([shot], beats).keys()][0];
+    return n === undefined ? [] : [{ beat: n, shot }];
+  });
+  for (const f of [...checkCardRows(shotItems, I.frame.width, I.th.cardRow), ...checkRealFootage(beats, I.th.realFootage)]) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
   // a motion shot's items arrive before the last half second of the shot
   for (const b of beats) {
     const shot = I.shotFor.get(b.n);

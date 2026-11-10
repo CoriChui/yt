@@ -59,6 +59,8 @@
     "severity": {},
     "replay": { "minSec": 0.3 },
     "camera": { "maxMove": 0.015, "fromAt": 0.3, "toAt": 0.95, "minBeatSec": 2, "minDiff": 0.6, "maxGain": 0.75 },
+    "cardRow": { "safeMargin": 0.05, "centreTol": 0.008, "minShare": 0.8, "minCards": 3, "scenes": {} },
+    "realFootage": { "srcs": [], "max": 3, "skipLabels": [] },
     "captionZone": { "top": 0.78, "minChars": 3, "at": [0.35, 0.6, 0.85, 0.97] },
     "illustration": { "words": ["illustration", "made up", "made-up", "not real", "not the real thing"] },
     "gate": { "ssimChanged": 0.985, "baselineAt": [0.25, 0.5, 0.75], "lengthTolSec": 1.5, "zoomed": 1.05, "spotAt": 0.72 },
