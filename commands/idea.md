@@ -70,6 +70,7 @@ For each idea, write `idea.json` in a scratch folder outside the repo:
    - Feasibility: fits the week, a working result on screen by 0:20, what could go wrong on camera. `pass: false` when it does not fit.
    - Every score cites at least one ref from the evidence. A broken channel rule sets `rulesOk: false` and `ruleBroken`.
 2. `yt scout idea-score <abs path to the folder>`. It refuses a bad `judge.json` and says why; have the scorer fix it.
+3. If it prints `rejected:` for the pitch, fix the pitch's refs in the folder's `evidence.json` (`idea.pitch`) with real evidence: the suggestions the gather saved are `q:` refs, its winners are `o:` refs. Then run `idea-score` again. Never invent a ref to make it pass.
 
 ## Rules
 
