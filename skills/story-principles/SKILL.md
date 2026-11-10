@@ -58,6 +58,10 @@ An angle that wins clicks, talk and attention is safe to lead with; one that win
 - Titles: the constraint named, first person for builds, effort as a number. Median winner 50 characters. Never overclaim ("perfectly", "first try", "fully automated").
 - Thumbnails: 3 to 6 words beat 0 to 2. An object as the character works for a faceless channel. Before/after and identical side-by-sides score low. Keep the bottom-right corner clear for the duration badge.
 
+## Grading a whole cut
+
+Use `rubric.md` next to this file: ten weighted dimensions, scored against the comparison set, each with the cheapest fix that would raise it.
+
 ## Not proven yet
 
 The channel's own retention and click-through; stake-first against method-first hooks on this channel; whether naming tools in a story title helps; faces on thumbnails; what feels finished. Build no hard rule on these.

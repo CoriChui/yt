@@ -89,3 +89,13 @@ for (const name of ['editor', 'video-qa', 'critic']) {
     assert.deepEqual(findBannedWord(text), [])
   })
 }
+
+test('the story rubric weights add up to 100 and the skill points at it', () => {
+  const text = readFileSync(join(skillsDir, 'story-principles', 'rubric.md'), 'utf8')
+  const weights = [...text.matchAll(/^\| [^|]+ \| (\d+) \|/gm)].map(m => Number(m[1]))
+  assert.equal(weights.length, 10)
+  assert.equal(weights.reduce((a, b) => a + b, 0), 100)
+  assert.deepEqual(findBannedWord(text), [])
+  assert.deepEqual(findEmDashes(text), [])
+  assert.match(readFileSync(join(skillsDir, 'story-principles', 'SKILL.md'), 'utf8'), /rubric\.md/)
+})
