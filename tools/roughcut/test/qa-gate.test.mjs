@@ -293,6 +293,33 @@ test('a rebuilt preview with the same pictures reads no frame again', { skip, ti
   assert.ok(ocrStats.cached - cached0 > 0);
 });
 
+test('a --changed run with no changed beat reads only the thumbnail jpgs, and says what a full run says', { skip, timeout: 180000 }, async () => {
+  const p = project({ loud: 20 });
+  const real = spawnSync('which', ['ffmpeg'], { encoding: 'utf8' }).stdout.trim();
+  const shim = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-shim-'));
+  const log = path.join(shim, 'calls.log');
+  fs.writeFileSync(path.join(shim, 'ffmpeg'), `#!/bin/sh\necho "$@" >> "${log}"\nexec "${real}" "$@"\n`, { mode: 0o755 });
+  const was = process.env.PATH;
+  const calls = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '');
+  const full = await gate(p);
+  process.env.PATH = `${shim}${path.delimiter}${was}`;
+  try {
+    const idle = await gate(p, { changed: true });
+    assert.match(idle.meta.mode, /changed: 0 of 2 beats/);
+    assert.ok(!/freezedetect|blackdetect/.test(calls()), 'no full pass over the preview');
+    assert.ok(/fps=4/.test(calls()), 'the jpgs are written');
+    // (the Resolve report note is only made by a full run, as before)
+    const key = (r) => r.flags.filter((f) => f.rule !== 'markers').map((f) => `${f.beat}|${f.rule}|${f.severity}|${f.evidence}`).sort();
+    assert.deepEqual(key(idle), key(full));
+    const html = (r) => fs.readFileSync(r.files.html, 'utf8').match(/data:image\/jpeg;base64,[A-Za-z0-9+/=]+/g) ?? [];
+    assert.ok(html(full).length > 0, 'the flags have thumbnails to compare');
+    assert.deepEqual(html(idle), html(full));
+  } finally {
+    process.env.PATH = was;
+    fs.rmSync(shim, { recursive: true, force: true });
+  }
+});
+
 test('config/defaults.json holds every threshold the checks read, by family; the still-picture ones are provisional', () => {
   const { config } = loadConfig(null);
   assert.deepEqual(config.loudness, { maxStepLu: null, windowSec: 3 });

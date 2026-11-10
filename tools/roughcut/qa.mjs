@@ -344,7 +344,46 @@ async function pixelChecks(I, flag, plans, fxTargets, meta) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-qa-'));
   out.tmp = tmp;
   const P = th.pixels;
+  // the parts both kinds of run share: the leak words, the loudness steps, the thumbnails of the flags
+  const readLeak = () => {
+    try {
+      return px.parseLeakWords((leakWords(config, I.root) ?? []).join('\n'));
+    } catch (e) {
+      flag(beats[0], 'privacy-leak', 'warn', `${e.message}, so leak words were not checked`, 0);
+      return [];
+    }
+  };
+  const loudnessChecks = () => {
+    const lufs = beatLoudness(readLoudness(preview), beats, { windowSec: config.loudness.windowSec });
+    meta.loudness = beats.map((b, i) => ({ beat: b.n, lufs: lufs[i] }));
+    for (const s of loudnessSteps(lufs, config.loudness.maxStepLu ?? null)) {
+      const b = beats[s.beat - 1];
+      const limit = config.loudness.maxStepLu ?? null;
+      flag(b, 'loudness-step', s.severity, `${Math.abs(s.step).toFixed(1)} LU ${s.step > 0 ? 'louder' : 'quieter'} than beat ${s.beat - 1} (${s.from.toFixed(1)} to ${s.to.toFixed(1)} LUFS)${limit === null ? '; the largest step in the cut, a warning until loudness.maxStepLu is set' : `; the limit is ${limit} LU`}`);
+    }
+  };
+  const thumbnails = (frameFiles) => {
+    out.attachThumbs = (flags) => {
+      out.thumbs = new Map();
+      for (const f of flags) {
+        const k = Math.min(frameFiles.length - 1, Math.max(0, Math.round(f.t * P.qaFps)));
+        if (!out.thumbs.has(k)) out.thumbs.set(k, px.thumbDataUri(frameFiles[k]));
+        f.frame = k;
+      }
+    };
+  };
   try {
+    if (I.only && !beats.some(I.sel)) {
+      // no beat to check (a --changed run where nothing changed): the flags of this run are about the whole cut, and they need
+      // thumbnails. Only the quarter-second jpgs are written, the same files the full pass writes, without the full-rate gray
+      // read and the freeze and black scans that only beat checks use.
+      out.frameFiles = xt.previewJpgs(preview, path.join(tmp, 'f'), P.qaFps);
+      readLeak();
+      if (I.opts.baseline) meta.baseline = 'stored 0 beats';
+      loudnessChecks();
+      thumbnails(out.frameFiles);
+      return out;
+    }
     // one pass over the preview: a jpg every quarter second for reading text, every frame small and gray for
     // near-duplicates and hard cuts inside a beat, and the frozen and black stretches (frozen only where a beat is checked)
     const ranges = I.only ? beats.filter(I.sel).map((b) => [b.start, b.end]) : null;
@@ -372,12 +411,7 @@ async function pixelChecks(I, flag, plans, fxTargets, meta) {
     const linesAt = (k) => lines.get(frameFiles[k]) ?? [];
 
     const username = os.userInfo().username;
-    let leak = [];
-    try {
-      leak = px.parseLeakWords((leakWords(config, I.root) ?? []).join('\n'));
-    } catch (e) {
-      flag(beats[0], 'privacy-leak', 'warn', `${e.message}, so leak words were not checked`, 0);
-    }
+    const leak = readLeak();
     const patterns = privatePatterns(config.privacy?.patterns ?? []);
     const privacyRule = { 'account name': 'privacy-account', 'account name (part)': 'privacy-account', 'local path': 'privacy-path', 'leak word': 'privacy-leak', 'private text': 'privacy-text' };
 
@@ -584,24 +618,10 @@ async function pixelChecks(I, flag, plans, fxTargets, meta) {
       }
     }
 
-    // ---- the step in loudness between neighbouring beats (needs the preview's sound)
-    const lufs = beatLoudness(readLoudness(preview), beats, { windowSec: config.loudness.windowSec });
-    meta.loudness = beats.map((b, i) => ({ beat: b.n, lufs: lufs[i] }));
-    for (const s of loudnessSteps(lufs, config.loudness.maxStepLu ?? null)) {
-      const b = beats[s.beat - 1];
-      const limit = config.loudness.maxStepLu ?? null;
-      flag(b, 'loudness-step', s.severity, `${Math.abs(s.step).toFixed(1)} LU ${s.step > 0 ? 'louder' : 'quieter'} than beat ${s.beat - 1} (${s.from.toFixed(1)} to ${s.to.toFixed(1)} LUFS)${limit === null ? '; the largest step in the cut, a warning until loudness.maxStepLu is set' : `; the limit is ${limit} LU`}`);
-    }
+    loudnessChecks();
 
     // ---- thumbnails for the flags (drawn after all flags are in)
-    out.attachThumbs = (flags) => {
-      out.thumbs = new Map();
-      for (const f of flags) {
-        const k = Math.min(frameFiles.length - 1, Math.max(0, Math.round(f.t * P.qaFps)));
-        if (!out.thumbs.has(k)) out.thumbs.set(k, px.thumbDataUri(frameFiles[k]));
-        f.frame = k;
-      }
-    };
+    thumbnails(frameFiles);
   } catch (e) {
     fs.rmSync(tmp, { recursive: true, force: true });
     out.tmp = null;
