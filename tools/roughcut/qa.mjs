@@ -113,27 +113,27 @@ function spotReveal(plan, gate) {
 }
 
 /** Gray frames of what a beat shows, from its render (or the clip itself when it has none), as the beat plays. */
-function beatClip(b, pick, cut, w, h, fps, from = 0, len = b.len) {
-  if (pick) return xt.clipGray(pick.file, from, len, fps, w, h);
-  return xt.clipGray(cut.media[b.src], b.b.inSec + from * b.speed, len * b.speed, fps * b.speed, w, h);
+async function beatClip(b, pick, cut, w, h, fps, from = 0, len = b.len) {
+  if (pick) return xt.clipGrayPooled(pick.file, from, len, fps, w, h);
+  return xt.clipGrayPooled(cut.media[b.src], b.b.inSec + from * b.speed, len * b.speed, fps * b.speed, w, h);
 }
 
 /** Is there any pixel change at all in the beat, looked at closely (the "stuck" test for sparse footage)? */
-function hiResMoves(b, pick, cut, th) {
-  return xt.anyChange(beatClip(b, pick, cut, 480, 270, 10), { cfg: th });
+async function hiResMoves(b, pick, cut, th) {
+  return xt.anyChange(await beatClip(b, pick, cut, 480, 270, 10), { cfg: th });
 }
 
 /**
  * Repeated frames in a sparse footage beat, with where they come from. The render is read after the push-in has
  * settled and compared with the same stretch of the source recording. Returns flags [{ severity, evidence }].
  */
-function frameDrops(b, pick, cut, from, th) {
+async function frameDrops(b, pick, cut, from, th) {
   const len = b.len - from - th.inBeat.endSkip;
   if (len < 1) return [];
-  const hi = xt.repeatStats(beatClip(b, pick, cut, 480, 270, 30, from, len), 1, { cfg: th });
+  const hi = xt.repeatStats(await beatClip(b, pick, cut, 480, 270, 30, from, len), 1, { cfg: th });
   if (hi.changes < th.inBeat.motionMinChanges) return [];
   const pct = (v) => `${(v * 100).toFixed(0)}%`;
-  const src = pick ? xt.repeatStats(xt.clipGray(cut.media[b.src], b.b.inSec + from * b.speed, len * b.speed, 30 * b.speed, 480, 270), 1, { cfg: th }) : hi;
+  const src = pick ? xt.repeatStats(await xt.clipGrayPooled(cut.media[b.src], b.b.inSec + from * b.speed, len * b.speed, 30 * b.speed, 480, 270), 1, { cfg: th }) : hi;
   const what = `${pct(hi.share)} of the frames repeat the one before (${hi.repeats} of ${hi.frames})`;
   if (pick && hi.share - src.share >= th.inBeat.dropExtra) return [{ severity: 'error', evidence: `${what}, the source recording only ${pct(src.share)}: the render drops or doubles frames` }];
   if (hi.share >= th.inBeat.dropSlideshow) return [{ severity: 'warn', evidence: `${what}${pick ? `, the source recording ${pct(src.share)}` : ''}: the recording itself updates only now and then, so it comes from the source` }];
@@ -141,10 +141,10 @@ function frameDrops(b, pick, cut, from, th) {
 }
 
 /** Distinct pictures a second in the beat's source recording (not the render), from `from` seconds in to just before the end. */
-function sourcePictures(b, from, cut, th) {
+async function sourcePictures(b, from, cut, th) {
   const len = b.len - from - th.inBeat.endSkip;
   if (len <= 0) return { changes: 0, seconds: 0, perSec: 0 };
-  const g = xt.clipGray(cut.media[b.src], b.b.inSec + from * b.speed, len * b.speed, 30 * b.speed, 480, 270);
+  const g = await xt.clipGrayPooled(cut.media[b.src], b.b.inSec + from * b.speed, len * b.speed, 30 * b.speed, 480, 270);
   return xt.picturesPerSec(g, len, th);
 }
 
@@ -382,13 +382,19 @@ async function pixelChecks(I, flag, plans, fxTargets, meta) {
     const patterns = privatePatterns(config.privacy?.patterns ?? []);
     const privacyRule = { 'account name': 'privacy-account', 'account name (part)': 'privacy-account', 'local path': 'privacy-path', 'leak word': 'privacy-leak', 'private text': 'privacy-text' };
 
-    const spotCheck = [];
     const mids = new Map();
     beats.forEach((b, i) => {
       if (!perBeat[i].length) return;
-      const midK = perBeat[i].reduce((best, k) => (Math.abs(at(k) - (b.start + b.end) / 2) < Math.abs(at(best) - (b.start + b.end) / 2) ? k : best), perBeat[i][0]);
-      mids.set(b.n, midK);
-      if (!I.sel(b)) return;
+      mids.set(b.n, perBeat[i].reduce((best, k) => (Math.abs(at(k) - (b.start + b.end) / 2) < Math.abs(at(best) - (b.start + b.end) / 2) ? k : best), perBeat[i][0]));
+    });
+    // every beat is checked at once: the ffmpeg reads inside wait for a free slot of the shared pool (lib/ffpool.mjs). A beat's
+    // flags are gathered apart and added in beat order, so the report reads the same as when the beats were checked one by one.
+    const outer = flag;
+    const perBeatChecks = await Promise.all(beats.map(async (b, i) => {
+      const mine = [];
+      const flag = outer.into(mine);
+      let spot = null;
+      if (!perBeat[i].length || !I.sel(b)) return { flags: mine, spot };
       const plan = plans.get(b.n);
       const footage = b.type === 'footage';
       const samples = perBeat[i].map((k) => {
@@ -423,7 +429,7 @@ async function pixelChecks(I, flag, plans, fxTargets, meta) {
         const sparse = (lineCounts[Math.floor(lineCounts.length / 2)] ?? 0) <= th.inBeat.sparseMaxLines;
         if (b.len >= P.stuckMinSec && (frozen >= P.stuckFrac || st.unchanged)) {
           // sparse footage (a game, a diagram): a small figure moving is fine; stuck means no pixel changes at all
-          const moving = sparse && gray ? hiResMoves(b, picks.get(b.n), cut, th) : false;
+          const moving = sparse && gray ? await hiResMoves(b, picks.get(b.n), cut, th) : false;
           if (!moving) {
             const why = frozen >= P.stuckFrac ? `the picture does not change for ${(frozen * 100).toFixed(0)}% of the beat` : 'the text on screen is the same in every sample';
             flag(b, 'stuck', frozen >= P.stuckFrac && st.busy ? 'error' : 'warn', `${why}${st.busy ? ` (shows "${st.busy}")` : ''}${sparse ? '; not a single pixel changes' : ''}`);
@@ -442,15 +448,15 @@ async function pixelChecks(I, flag, plans, fxTargets, meta) {
           // something new arriving in the last half second of the beat (lateElement does this for motion shots)
           for (const f of lateFootage(gray, { start: b.start, end: b.end, guards: th.guards, inBeat: th.inBeat })) flag(b, f.rule, f.severity, f.evidence, f.t);
           if (sparse) {
-            const hit = xt.choppyEvidence(sourcePictures(b, plan?.camFrom ? th.inBeat.settleAfter : th.inBeat.startSkip, cut, th), th);
+            const hit = xt.choppyEvidence(await sourcePictures(b, plan?.camFrom ? th.inBeat.settleAfter : th.inBeat.startSkip, cut, th), th);
             if (hit) {
               if (!b.held) flag(b, 'source-choppy', 'error', `${hit}; if it is meant (a held result), give the beat a "held" label`);
               else if (!xt.heldOnScreen(b.held, samples)) flag(b, 'source-choppy', 'error', `${hit}; the beat says it holds "${b.held}" but that text is not on screen`);
             }
-            for (const d of frameDrops(b, picks.get(b.n), cut, plan?.camFrom ? th.inBeat.settleAfter : th.inBeat.startSkip, th)) flag(b, 'frame-drops', d.severity, d.evidence);
+            for (const d of await frameDrops(b, picks.get(b.n), cut, plan?.camFrom ? th.inBeat.settleAfter : th.inBeat.startSkip, th)) flag(b, 'frame-drops', d.severity, d.evidence);
           }
         }
-        if (plan?.spot) spotCheck.push({ b, plan, k: perBeat[i] });
+        if (plan?.spot) spot = { b, plan, k: perBeat[i] };
         const inks = perBeat[i].map((k) => px.inkFraction(small.frames[k] ?? new Uint8Array(small.w * small.h), small.w, small.h, P));
         if (px.isOrphan(inks, samples.map((s) => px.pictureLines(s.lines, P).length), P)) flag(b, 'orphan', 'warn', `the picture is nearly empty (${(inks.reduce((a, c) => a + c, 0) / inks.length * 100).toFixed(1)}% ink, at most ${P.orphanLines} lines of text)`);
       }
@@ -465,7 +471,13 @@ async function pixelChecks(I, flag, plans, fxTargets, meta) {
       }
       const blk = px.coverage(black, b.start, b.end) * b.len;
       if (blk > P.blackAllow) flag(b, 'black', 'error', `${blk.toFixed(1)} s of black frames`);
-    });
+      return { flags: mine, spot };
+    }));
+    const spotCheck = [];
+    for (const r of perBeatChecks) {
+      outer.list.push(...r.flags);
+      if (r.spot) spotCheck.push(r.spot);
+    }
 
     // near-duplicates: the middle frame of each beat against every earlier beat
     const hashes = new Map();
@@ -508,7 +520,7 @@ async function pixelChecks(I, flag, plans, fxTargets, meta) {
       }
     }
     if (crops.length) {
-      crops.forEach((c, j) => {
+      await Promise.all(crops.map(async (c, j) => {
         const r = c.rect;
         const x0 = Math.max(0, r.x0);
         const y0 = Math.max(0, r.y0);
@@ -516,8 +528,8 @@ async function pixelChecks(I, flag, plans, fxTargets, meta) {
         const y1 = Math.min(1, r.y1);
         c.file = path.join(tmp, `spot-${j}.png`);
         c.crop = [x0, y0, x1, y1].map((v) => v.toFixed(4)).join(',');
-        px.cropImage(frameFiles[c.kk], c.file, x0, y0, x1 - x0, y1 - y0, th.spotText.zoom);
-      });
+        await px.cropImagePooled(frameFiles[c.kk], c.file, x0, y0, x1 - x0, y1 - y0, th.spotText.zoom);
+      }));
       const read = await readText(I, crops.map((c) => ({ file: c.file, t: at(c.kk), crop: c.crop })));
       const said = new Set();
       for (const c of crops) {
@@ -553,13 +565,18 @@ async function pixelChecks(I, flag, plans, fxTargets, meta) {
       if (!I.only && fs.existsSync(bdir)) for (const f of fs.readdirSync(bdir)) if (f.endsWith('.jpg') && !keep.has(f)) fs.rmSync(path.join(bdir, f));
       meta.baseline = `stored ${refs.filter((r) => I.sel(r.b)).length} beats`;
     } else if (fs.existsSync(bdir) && fs.readdirSync(bdir).some((f) => f.endsWith('.jpg'))) {
-      for (const r of refs) {
-        if (!I.sel(r.b)) continue;
-        const scores = [];
-        r.ks.forEach((k, j) => {
+      // the SSIM reads of every beat go through the pool together; the flags are added in beat order
+      const scored = await Promise.all(refs.map(async (r) => {
+        if (!I.sel(r.b)) return null;
+        const got = await Promise.all(r.ks.map(async (k, j) => {
           const ref = path.join(bdir, `${r.name}-${j + 1}.jpg`);
-          if (fs.existsSync(ref)) scores.push({ k, s: px.ssim(ref, frameFiles[k]) });
-        });
+          return fs.existsSync(ref) ? { k, s: await px.ssimPooled(ref, frameFiles[k]) } : null;
+        }));
+        return got.filter(Boolean);
+      }));
+      for (const [ri, r] of refs.entries()) {
+        if (!I.sel(r.b)) continue;
+        const scores = scored[ri];
         if (!scores.length) flag(r.b, 'changed', 'info', 'new beat: no baseline frame (run --baseline when you are happy with the cut)');
         else {
           const worst = scores.reduce((a, c) => (c.s < a.s ? c : a));
@@ -595,23 +612,27 @@ async function pixelChecks(I, flag, plans, fxTargets, meta) {
 }
 
 /** Motion scenes: marks drawn before their animation, two marks on one text, outlined digits with inner lines. */
-function motionChecks(I, flag) {
+async function motionChecks(I, flag) {
   const { motion, beats, cut, th } = I;
   if (!motion) return;
+  const outer = flag;
   const srcDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'motion', 'src');
-  for (const b of beats) {
+  // the beats are read together through the ffmpeg pool; each one's flags are added in beat order
+  const perBeat = await Promise.all(beats.map(async (b) => {
+    const mine = [];
+    const flag = outer.into(mine);
     const shot = I.shotFor.get(b.n);
-    if (b.type === 'footage' || b.kind !== 'clip' || !I.sel(b) || !shot) continue;
+    if (b.type === 'footage' || b.kind !== 'clip' || !I.sel(b) || !shot) return mine;
     const file = cut.media[b.src];
-    if (!file || !fs.existsSync(file)) continue;
+    if (!file || !fs.existsSync(file)) return mine;
     const len = Math.min(b.b.durSec, px.durationOf(file) - b.b.inSec);
-    if (len <= 0.5) continue;
-    const fr = mk.rgbFrames(file, b.b.inSec, len);
+    if (len <= 0.5) return mine;
+    const fr = await mk.rgbFramesPooled(file, b.b.inSec, len);
     for (const f of mk.checkMarks(mk.trackShapes(fr.frames, fr.w, fr.h, th.marks), th.marks.markFps, th.marks)) flag(b, f.rule, 'error', f.evidence, b.start + f.t);
     const num = { ...(motion.defaults?.[shot.composition] ?? {}), ...shot.props }.num;
     if (num !== undefined && /^\d+$/.test(String(num))) {
       const at = Math.max(b.b.inSec, b.b.inSec + len - 0.6);
-      const big = mk.rgbFrames(file, at, 0.1, 10, 1280, 720);
+      const big = await mk.rgbFramesPooled(file, at, 0.1, 10, 1280, 720);
       const r = big.frames[0] ? gl.checkOutline(big.frames[0], 1280, 720, num, th.glyphs, th.marks) : null;
       if (r) {
         let cause = '';
@@ -625,7 +646,9 @@ function motionChecks(I, flag) {
         flag(b, r.rule, 'error', r.evidence + cause, b.start + len - 0.6);
       }
     }
-  }
+    return mine;
+  }));
+  for (const list of perBeat) outer.list.push(...list);
 }
 
 /** Footage beats with a highlight: the same underline, finished in time. */
@@ -652,14 +675,16 @@ function resolveChecks(I, flag) {
 export async function check(I) {
   const { beats, opts } = I;
   const flags = [];
-  const flag = (b, rule, severity, evidence, t = null) => flags.push({ beat: b.n, label: b.label, scene: b.scene, t: t ?? b.start, rule, severity, evidence });
+  // flag.into(list) adds to another list (a beat checked on its own), flag.list is the run's own list
+  const flagInto = (list) => (b, rule, severity, evidence, t = null) => list.push({ beat: b.n, label: b.label, scene: b.scene, t: t ?? b.start, rule, severity, evidence });
+  const flag = Object.assign(flagInto(flags), { into: flagInto, list: flags });
   const byN = new Map(beats.map((b) => [b.n, b]));
   const meta = { cut: path.basename(I.file), beats: beats.length, timelineSec: Number(I.tlTotal.toFixed(3)), fps: I.th.pixels.qaFps, mode: opts.changed ? (I.last ? `changed: ${I.changed.length} of ${beats.length} beats` : 'changed: no earlier run, all beats') : I.only ? `beats ${[...I.only].join(',')}` : 'full' };
   cutChecks(I, flag, byN);
   const { plans, fxTargets } = planChecks(I, flag, byN);
   const pixels = await pixelChecks(I, flag, plans, fxTargets, meta);
   try {
-    motionChecks(I, flag);
+    await motionChecks(I, flag);
     focusPropChecks(I, flag);
     resolveChecks(I, flag);
   } catch (e) {

@@ -9,6 +9,7 @@
 
 import { spawnSync } from 'node:child_process';
 
+import { ffmpeg } from './ffpool.mjs';
 import { DEFAULT_QA } from './qa-config.mjs';
 
 // ---- thresholds (each with why) ----
@@ -55,15 +56,24 @@ import { DEFAULT_QA } from './qa-config.mjs';
 // qa.marks.markAspect = 4
 // A mark that is not a dot must have at least this many pixels (below that it is a speck).
 // qa.marks.markMinPx = 20
-/** Reads RGB frames of a video part: { w, h, frames }. start/dur in seconds of `video`. */
-export function rgbFrames(video, start, dur, fps = DEFAULT_QA.marks.markFps, w = DEFAULT_QA.marks.markW, h = DEFAULT_QA.marks.markH) {
-  const r = spawnSync('ffmpeg', ['-nostdin', '-hide_banner', '-v', 'error', '-ss', String(start), '-t', String(dur), '-i', video, '-an', '-vf', `fps=${fps},scale=${w}:${h}:flags=area,format=rgb24`, '-f', 'rawvideo', '-'], { maxBuffer: 1024 * 1024 * 1024 });
+const rgbArgs = (video, start, dur, fps, w, h) => ['-nostdin', '-hide_banner', '-v', 'error', '-ss', String(start), '-t', String(dur), '-i', video, '-an', '-vf', `fps=${fps},scale=${w}:${h}:flags=area,format=rgb24`, '-f', 'rawvideo', '-'];
+function rgbOf(r, w, h) {
   if (r.error) throw new Error(`ffmpeg not found: ${r.error.message}`);
   const buf = r.stdout;
   const n = w * h * 3;
   const frames = [];
   for (let o = 0; o + n <= buf.length; o += n) frames.push(new Uint8Array(buf.buffer, buf.byteOffset + o, n));
   return { w, h, frames };
+}
+
+/** Reads RGB frames of a video part: { w, h, frames }. start/dur in seconds of `video`. */
+export function rgbFrames(video, start, dur, fps = DEFAULT_QA.marks.markFps, w = DEFAULT_QA.marks.markW, h = DEFAULT_QA.marks.markH) {
+  return rgbOf(spawnSync('ffmpeg', rgbArgs(video, start, dur, fps, w, h), { maxBuffer: 1024 * 1024 * 1024 }), w, h);
+}
+
+/** rgbFrames through the shared ffmpeg pool (lib/ffpool.mjs): the same frames, read when a slot is free. */
+export async function rgbFramesPooled(video, start, dur, fps = DEFAULT_QA.marks.markFps, w = DEFAULT_QA.marks.markW, h = DEFAULT_QA.marks.markH) {
+  return rgbOf(await ffmpeg(rgbArgs(video, start, dur, fps, w, h), { maxBuffer: 1024 * 1024 * 1024 }), w, h);
 }
 
 /** Mask (1 = vivid) of one RGB frame. */

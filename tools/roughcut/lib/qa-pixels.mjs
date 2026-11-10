@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { ffmpeg } from './ffpool.mjs';
 import { DEFAULT_QA } from './qa-config.mjs';
 import { leakHits } from './leak-words.mjs';
 
@@ -127,16 +128,34 @@ export function detectBlack(video, th = DEFAULT_QA.pixels) {
   return parseBlack(String(r.stderr));
 }
 
-/** SSIM between two images (scaled to 960x540), 0..1. */
-export function ssim(a, b) {
-  const r = ff(['-v', 'info', '-i', a, '-i', b, '-lavfi', '[0:v]scale=960:540,format=gray[x];[1:v]scale=960:540,format=gray[y];[x][y]ssim', '-f', 'null', '-'], { allowFail: true });
+const ssimArgs = (a, b) => ['-v', 'info', '-i', a, '-i', b, '-lavfi', '[0:v]scale=960:540,format=gray[x];[1:v]scale=960:540,format=gray[y];[x][y]ssim', '-f', 'null', '-'];
+const ssimOf = (r) => {
   const m = /All:([\d.]+)/.exec(String(r.stderr));
   return m ? Number(m[1]) : 0;
+};
+
+/** SSIM between two images (scaled to 960x540), 0..1. */
+export function ssim(a, b) {
+  return ssimOf(ff(ssimArgs(a, b), { allowFail: true }));
 }
+
+/** ssim through the shared ffmpeg pool (lib/ffpool.mjs). */
+export async function ssimPooled(a, b) {
+  return ssimOf(await ffmpeg(['-nostdin', '-hide_banner', ...ssimArgs(a, b)]));
+}
+
+const cropArgs = (src, dest, x, y, w, h, zoom) => ['-v', 'error', '-i', src, '-vf', `crop=iw*${w.toFixed(5)}:ih*${h.toFixed(5)}:iw*${x.toFixed(5)}:ih*${y.toFixed(5)},scale=iw*${zoom}:ih*${zoom}:flags=lanczos`, '-frames:v', '1', '-y', dest];
 
 /** Cuts a box (fractions of the picture) out of an image and enlarges it, to a png. */
 export function cropImage(src, dest, x, y, w, h, zoom = 3) {
-  ff(['-v', 'error', '-i', src, '-vf', `crop=iw*${w.toFixed(5)}:ih*${h.toFixed(5)}:iw*${x.toFixed(5)}:ih*${y.toFixed(5)},scale=iw*${zoom}:ih*${zoom}:flags=lanczos`, '-frames:v', '1', '-y', dest]);
+  ff(cropArgs(src, dest, x, y, w, h, zoom));
+}
+
+/** cropImage through the shared ffmpeg pool (lib/ffpool.mjs). */
+export async function cropImagePooled(src, dest, x, y, w, h, zoom = 3) {
+  const r = await ffmpeg(['-nostdin', '-hide_banner', ...cropArgs(src, dest, x, y, w, h, zoom)]);
+  if (r.error) throw new Error(`ffmpeg not found: ${r.error.message}`);
+  if (r.status !== 0) throw new Error(`ffmpeg failed: ${String(r.stderr).trim().split('\n').slice(-3).join('\n')}`);
 }
 
 /** A small jpg of a frame, as a data URI (for the report). */

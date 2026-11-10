@@ -8,6 +8,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 
 import { GLIDE_TARGET_IN, glideShows } from './focus.mjs';
+import { ffmpeg } from './ffpool.mjs';
 import { DEFAULT_FRAME, DEFAULT_QA } from './qa-config.mjs';
 
 // ---- thresholds (each with why) ----
@@ -82,6 +83,15 @@ export function readPreview(video, dir, { jpgFps = 4, ranges = null, freezeNoise
   if (start !== null && duration) freeze.push({ start, end: duration });
   const black = [...log.matchAll(/black_start:([\d.]+)\s+black_end:([\d.]+)/g)].map((m) => ({ start: Number(m[1]), end: Number(m[2]) }));
   return { buf: r.stdout, n, count: Math.floor(r.stdout.length / n), w, h, fps, files, freeze, black };
+}
+
+/** Only the jpgs of readPreview (the same files, byte for byte: the same filter on the same frames), for a run that checks no beat. */
+export function previewJpgs(video, dir, jpgFps = 4) {
+  fs.mkdirSync(dir, { recursive: true });
+  const r = spawnSync('ffmpeg', ['-nostdin', '-hide_banner', '-nostats', '-v', 'error', '-i', video, '-an', '-vf', `fps=${jpgFps}`, '-q:v', '3', '-y', `${dir}/%05d.jpg`]);
+  if (r.error) throw new Error(`ffmpeg not found: ${r.error.message}`);
+  if (r.status !== 0) throw new Error(`ffmpeg failed: ${String(r.stderr).trim().split('\n').slice(-3).join('\n')}`);
+  return fs.readdirSync(dir).filter((f) => f.endsWith('.jpg')).sort().map((f) => `${dir}/${f}`);
 }
 
 /** The small gray picture nearest to time t (seconds), as a Uint8Array view. */
@@ -192,12 +202,21 @@ export function anyChange(g, { cfg = DEFAULT_QA, px = 2, level = cfg.inBeat.chan
   return false;
 }
 
-/** A clip's gray frames at `w` x `h` (a segment of a file, the segment's own timeline). */
-export function clipGray(file, start, dur, fps, w = 480, h = 270) {
-  const r = spawnSync('ffmpeg', ['-nostdin', '-hide_banner', '-v', 'error', '-ss', String(start), '-t', String(dur), '-i', file, '-an', '-vf', `fps=${fps},scale=${w}:${h}:flags=area,format=gray`, '-f', 'rawvideo', '-'], { maxBuffer: 1024 * 1024 * 1024 });
+const clipGrayArgs = (file, start, dur, fps, w, h) => ['-nostdin', '-hide_banner', '-v', 'error', '-ss', String(start), '-t', String(dur), '-i', file, '-an', '-vf', `fps=${fps},scale=${w}:${h}:flags=area,format=gray`, '-f', 'rawvideo', '-'];
+const grayOf = (r, w, h, fps) => {
   if (r.error) throw new Error(`ffmpeg not found: ${r.error.message}`);
   const n = w * h;
   return { buf: r.stdout, n, count: Math.floor(r.stdout.length / n), w, h, fps };
+};
+
+/** A clip's gray frames at `w` x `h` (a segment of a file, the segment's own timeline). */
+export function clipGray(file, start, dur, fps, w = 480, h = 270) {
+  return grayOf(spawnSync('ffmpeg', clipGrayArgs(file, start, dur, fps, w, h), { maxBuffer: 1024 * 1024 * 1024 }), w, h, fps);
+}
+
+/** clipGray through the shared ffmpeg pool (lib/ffpool.mjs): the same frames, read when a slot is free. */
+export async function clipGrayPooled(file, start, dur, fps, w = 480, h = 270) {
+  return grayOf(await ffmpeg(clipGrayArgs(file, start, dur, fps, w, h), { maxBuffer: 1024 * 1024 * 1024 }), w, h, fps);
 }
 
 // ---- choppy source ----

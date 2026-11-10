@@ -9,6 +9,7 @@ import path from 'node:path'
 import { isRecording } from '../../hooks/lib/context.mjs'
 import { expandHome } from '../core/lib/project.mjs'
 import { readCut } from './lib/cut.mjs'
+import { ffmpeg as pooled } from './lib/ffpool.mjs'
 import { ocrCache, ocrImages } from './lib/ocr.mjs'
 import { parseLeakWords, safeRanges } from './lib/safe-ranges.mjs'
 import { beatWhere, fmtSource, fmtTimeline, parseTime, timelineStarts } from './lib/timeline.mjs'
@@ -80,6 +81,7 @@ export async function runVerify({ root, config, file, raw }, { only = null, writ
     fs.rmSync(outDir, { recursive: true, force: true })
     fs.mkdirSync(outDir, { recursive: true })
     const results = []
+    const proofs = []
     for (const [i, b] of cut.beats.entries()) {
       if (b.kind !== 'clip' || (only && !only.includes(i + 1))) continue
       const media = cut.media[b.src]
@@ -91,7 +93,8 @@ export async function runVerify({ root, config, file, raw }, { only = null, writ
       const inClip = samples.filter(s => s.t >= b.inSec - 1e-9 && s.t <= b.inSec + b.durSec + 1e-9)
       const at = verdict.found?.[0]?.first ?? b.inSec + Math.min(1, b.durSec / 2)
       const proof = path.join(outDir, `${String(i + 1).padStart(2, '0')}-${b.scene || 'beat'}.jpg`)
-      ffmpeg(['-ss', String(at), '-i', media, '-frames:v', '1', '-vf', 'scale=1280:-2', '-q:v', '4', proof])
+      // written below, all at once through the ffmpeg pool (the one-frame seeks into big recordings are most of the time here)
+      proofs.push(pooled(['-nostdin', '-v', 'error', '-y', '-ss', String(at), '-i', media, '-frames:v', '1', '-vf', 'scale=1280:-2', '-q:v', '4', proof]))
       const r = {
         beat: i + 1, scene: b.scene, label: b.label, src: b.src, timeline: fmtTimeline(starts[i].start), source: fmtSource(b.inSec), dur: b.durSec,
         ...verdict, suggestIn: verdict.suggestIn === undefined ? undefined : fmtSource(verdict.suggestIn), suggestInSec: verdict.suggestIn,
@@ -101,6 +104,7 @@ export async function runVerify({ root, config, file, raw }, { only = null, writ
       const extra = r.status === 'moved' ? ` -> in ${r.suggestIn}` : r.status === 'missing' ? ` (not found: ${verdict.found.filter(f => f.first === null).map(f => `"${f.text}"`).join(', ')})` : ''
       console.log(`  ${beatWhere(cut, i, starts)}  ${r.status}${extra}`)
     }
+    for (const r of await Promise.all(proofs)) if (r.error || r.status !== 0) throw new Error(`ffmpeg: ${(r.stderr || String(r.error)).trim()}`)
     fs.writeFileSync(path.join(outDir, 'report.json'), JSON.stringify(results, null, 2) + '\n')
     const count = s => results.filter(r => r.status === s).length
     console.log(`yt cut verify: ${count('ok')} ok, ${count('moved')} moved, ${count('missing')} missing, ${count('unchecked')} unchecked (no text named)`)
