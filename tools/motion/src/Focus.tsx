@@ -6,6 +6,7 @@ import React from 'react';
 import { AbsoluteFill, Easing, Img, OffthreadVideo, interpolate, spring, staticFile, useVideoConfig } from 'remotion';
 
 import { easeOut, reveal, useT } from './common';
+import { fadeOut, riseIn, slideGone, SLIDE_SEC } from './popMotion.mjs';
 import { Theme, useTheme } from './theme';
 
 type Rect = { x: number; y: number; w: number; h: number };
@@ -60,16 +61,27 @@ export type PopProps = {
   y: number;
   h: number;
   tilt: number;
+  /** how it comes in: the default pop (a springy scale from nothing), or 'rise': a soft fade and a short rise (popMotion.mjs) */
+  enter?: 'pop' | 'rise';
+  /** how it leaves: the default pop-off (a spin and a fast slide), 'slide-right': a plain slide off the right edge with an ease-in,
+   * or 'fade': a plain fade (popMotion.mjs) */
+  exit?: 'slide-right' | 'fade';
 };
 
 export const Pop: React.FC<{ pop: PopProps; t: number }> = ({ pop, t }) => {
   const { fps, width, height } = useVideoConfig();
   if (t < pop.at) return null;
-  const inK = spring({ frame: (t - pop.at) * fps, fps, config: { damping: 9, stiffness: 190, mass: 0.7 } });
+  const rise = pop.enter === 'rise';
+  const fade = pop.exit === 'fade';
+  const slide = pop.exit === 'slide-right';
+  const inK = rise ? 1 : spring({ frame: (t - pop.at) * fps, fps, config: { damping: 9, stiffness: 190, mass: 0.7 } });
+  const enter = rise ? riseIn(pop, t) : { opacity: 1, dy: 0 };
   const outStart = pop.at + pop.hold;
-  const outK = interpolate(t, [outStart, outStart + 0.3], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.in(Easing.cubic) });
-  if (outK >= 1) return null;
-  const dir = pop.x >= 0.5 ? 1 : -1;
+  const outK = fade ? 0 : interpolate(t, [outStart, outStart + (slide ? SLIDE_SEC : 0.3)], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.in(Easing.cubic) });
+  const opacity = enter.opacity * (fade ? fadeOut(pop, t) : 1);
+  if (outK >= 1 || opacity <= 0) return null;
+  const dir = slide ? 1 : pop.x >= 0.5 ? 1 : -1;
+  const gone = slide ? slideGone(pop, width, height) : 1500; // far enough that the whole card has left the frame
   return (
     <Img
       src={staticFile(pop.image)}
@@ -78,7 +90,8 @@ export const Pop: React.FC<{ pop: PopProps; t: number }> = ({ pop, t }) => {
         left: pop.x * width,
         top: pop.y * height,
         height: pop.h * height,
-        transform: `translate(-50%, -50%) translateX(${dir * outK * 1500}px) rotate(${pop.tilt + dir * outK * 6}deg) scale(${Math.max(0, inK)})`,
+        opacity,
+        transform: `translate(-50%, -50%) translateY(${enter.dy * height}px) translateX(${dir * outK * gone}px) rotate(${slide || fade ? pop.tilt : pop.tilt + dir * outK * 6}deg) scale(${Math.max(0, inK)})`,
         filter: 'drop-shadow(0 34px 44px rgba(0,0,0,0.7)) drop-shadow(0 6px 10px rgba(0,0,0,0.5))',
       }}
     />

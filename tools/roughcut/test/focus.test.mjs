@@ -372,3 +372,33 @@ test('the account name tail is blurred, but a tail of a leak word does not blur 
   const p = plan(fx, samples, { x: 0, y: 0, w: 1000, h: 1000 }, 1000, 1000, { privateWords: ['secret project'], account: 'sampleaccount9', refine: null });
   assert.equal(p.samples[0].blur.length, 1, 'only the line with the name piece is blurred');
 });
+
+test('a pop card can rise in and leave by fade or slide; the springy pop stays the default', async () => {
+  const pop = { image: '/x/card.png', at: 2.5, hold: 1.2, x: 0.5, y: 0.611, h: 0.46, tilt: 0, enter: 'rise', exit: 'fade' };
+  assert.deepEqual(readFx({ pop }, []).pop, pop);
+  assert.deepEqual(readFx({ pop: { ...pop, enter: 'pop', exit: 'slide-right' } }, []).pop.exit, 'slide-right');
+  assert.throws(() => readFx({ pop: { ...pop, enter: 'spin' } }, []), /enter/);
+  assert.throws(() => readFx({ pop: { ...pop, exit: 'drop' } }, []), /exit/);
+  const m = await import('../../motion/src/popMotion.mjs');
+  // the rise: invisible and low at its start (dy is a fraction of the frame height), eased, in place after RISE_SEC
+  assert.deepEqual(m.riseIn(pop, 2.5), { opacity: 0, dy: m.RISE_FRAC });
+  assert.ok(Math.abs(m.RISE_FRAC * 1080 - 24) < 1e-9);
+  assert.ok(m.riseIn(pop, 2.6).opacity > 0.5);
+  assert.deepEqual(m.riseIn(pop, 2.5 + m.RISE_SEC), { opacity: 1, dy: 0 });
+  // the fade: whole until at + hold, gone FADE_OUT_SEC later
+  assert.equal(m.fadeOut(pop, 3.69), 1);
+  assert.ok(Math.abs(m.fadeOut(pop, 3.7 + m.FADE_OUT_SEC / 2) - 0.5) < 1e-9);
+  assert.equal(m.fadeOut(pop, 3.95), 0);
+  assert.ok(Math.abs(m.fadeGoneAt(pop) - 3.95) < 1e-9);
+  // the slide: far enough right that the whole card has left the frame, whatever the frame size
+  const far = m.slideGone({ ...pop, x: 0.5, h: 0.46 }, 1920, 1080);
+  assert.ok(far >= 1920 / 2 + 0.46 * 1080 * 1.2 - 1e-9);
+  assert.equal(m.SLIDE_SEC, 0.4);
+  // the scene keeps the springy pop and the spin-off when neither is set
+  const fs = await import('node:fs');
+  const focus = fs.readFileSync(new URL('../../motion/src/Focus.tsx', import.meta.url), 'utf8');
+  assert.match(focus, /const inK = rise \? 1 : spring\(/);
+  assert.match(focus, /pop\.enter === 'rise'/);
+  assert.match(focus, /pop\.exit === 'fade'/);
+  assert.match(focus, /pop\.exit === 'slide-right'/);
+});

@@ -130,3 +130,11 @@ test('yt cut lint with a corrupt safe-ranges.json names the file and the problem
   assert.match(r.stderr, /yt cut verify --sweep/)
   assert.doesNotMatch(r.stderr, /    at /)
 })
+
+test('lint accepts a pop card that rises in and fades out, and rejects an unknown motion', () => {
+  const pop = { image: '/x/card.png', at: 0.5, hold: 1, x: 0.5, y: 0.5, h: 0.4, tilt: 0 }
+  const withPop = extra => ({ ...good, beats: [{ ...good.beats[0], fx: { pop: { ...pop, ...extra } } }] })
+  assert.deepEqual(lint(withPop({ enter: 'rise', exit: 'fade' }), { config }).problems.filter(p => /pop/.test(p)), [])
+  assert.deepEqual(lint(withPop({ exit: 'slide-right' }), { config }).problems.filter(p => /pop/.test(p)), [])
+  assert.ok(lint(withPop({ enter: 'spin' }), { config }).problems.some(p => /pop/.test(p) && /enter/.test(p)))
+})

@@ -14,6 +14,7 @@
 //           "blurUnion": true,            blur one box around all of them (a banner) instead of each line
 //           "blurGrowLeft": 0.06,         and that much more to their left (an icon next to them)
 //           "pop": { "image": "~/card.png", "at": 0.6, "hold": 1.2, "x": 0.72, "y": 0.5, "h": 0.33, "tilt": 5 },
+//             (optional "enter": "rise" for a soft fade and short rise instead of the springy pop, "exit": "fade" or "slide-right")
 //                                         a card that springs in over the footage and slides out
 //           "kind": "fail",             the highlight's style: fail (red glow underline, rest dimmed), point (amber marker sweep),
 //                                         pass (green wipe), quote (speaker tag + underline, needs "speaker"), number;
@@ -28,6 +29,9 @@
 import { runtimeName } from '../../core/lib/foundation.mjs';
 import { norm } from './verify.mjs';
 
+/** How a pop card comes in and goes (motion/src/Focus.tsx Pop, motion/src/popMotion.mjs). */
+export const POP_ENTER = new Set(['pop', 'rise']);
+export const POP_EXIT = new Set(['slide-right', 'fade']);
 /** The highlight kinds: each has one style, drawn when its words are spoken (see motion/src/Focus.tsx). */
 export const HIGHLIGHT_KINDS = ['fail', 'point', 'pass', 'quote', 'number'];
 /** A spotlight with no kind of its own: red for a fail, green for a match, the amber marker otherwise. */
@@ -74,6 +78,8 @@ export function readFx(fx, verify = [], { blurWords = [] } = {}) {
     if (typeof q.image !== 'string' || !q.image) throw new Error('fx.pop needs an image path');
     for (const k of ['at', 'hold', 'x', 'y', 'h', 'tilt']) if (typeof q[k] !== 'number' || !Number.isFinite(q[k])) throw new Error(`fx.pop.${k} must be a number`);
     if (!(q.hold > 0) || !(q.h > 0 && q.h <= 1)) throw new Error('fx.pop needs hold above 0 and h from 0 to 1');
+    if (q.enter !== undefined && !POP_ENTER.has(q.enter)) throw new Error(`fx.pop.enter "${q.enter}" is not one of ${[...POP_ENTER].join(', ')}`);
+    if (q.exit !== undefined && !POP_EXIT.has(q.exit)) throw new Error(`fx.pop.exit "${q.exit}" is not one of ${[...POP_EXIT].join(', ')}`);
   }
   return out;
 }

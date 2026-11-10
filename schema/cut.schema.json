@@ -224,7 +224,21 @@
                 "type": "number"
               },
               "pop": {
-                "type": "object"
+                "type": "object",
+                "properties": {
+                  "enter": {
+                    "enum": [
+                      "pop",
+                      "rise"
+                    ]
+                  },
+                  "exit": {
+                    "enum": [
+                      "slide-right",
+                      "fade"
+                    ]
+                  }
+                }
               },
               "kind": {
                 "enum": [
