@@ -157,3 +157,19 @@ test('a PNG still (a graphic) makes a tile as well as a JPG frame does', { skip:
   sheetPng([tile({ image: png, kind: 'motion' })], out, { columns: 1, tileWidth: 320, work: join(dir, 'work') })
   assert.ok(existsSync(out))
 })
+
+test('without a timeline the page is byte-identical to the old one', () => {
+  const tiles = [tile(), tile({ beat: 2, image: '/o/storyboard/frames/a.png', note: 'n' })]
+  const golden = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'sheet-golden.html'), 'utf8')
+  assert.equal(sheetHtml(tiles, { title: 'T', htmlDir: '/o/storyboard', hash: 'abcdef0123' }), golden)
+  assert.equal(sheetHtml(tiles, { title: 'T', htmlDir: '/o/storyboard', hash: 'abcdef0123', timeline: null }), golden)
+})
+
+test('a timeline puts its css in the style, its lanes before main and its script before the end of body', () => {
+  const timeline = { css: '.tl-x{color:red}', body: '<section id="tl-lanes">LANES</section>', script: '<script>/*S*/</script>' }
+  const html = sheetHtml([tile()], { title: 'T', htmlDir: '/o', timeline })
+  assert.ok(html.includes('.tl-x{color:red}'))
+  assert.ok(html.indexOf('LANES') < html.indexOf('<main>'))
+  assert.ok(html.indexOf('/*S*/') > html.indexOf('</main>'))
+  assert.ok(html.indexOf('/*S*/') < html.indexOf('</body>'))
+})

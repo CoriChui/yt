@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>T</title>
+<style>
+  :root { --bg: #111118; --tile: #1b1b24; --text: #e6e6ef; --dim: #8a8aa0; --accent: #f5c26b; }
+  body { margin: 0; padding: 16px; background: var(--bg); color: var(--text); font: 15px/1.45 -apple-system, "Helvetica Neue", Arial, sans-serif; }
+  h1 { font-size: 18px; margin: 0 0 4px; } .sub { color: var(--dim); margin: 0 0 16px; }
+  main { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+  article { background: var(--tile); border-radius: 8px; overflow: hidden; }
+  img, .card { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: contain; background: #000; }
+  .card { display: flex; align-items: center; justify-content: center; text-align: center; padding: 12px; box-sizing: border-box; color: var(--dim); font-style: italic; }
+  .card.missing { color: #ff8a80; }
+  .meta { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; padding: 10px 12px 0; color: var(--dim); }
+  .time { color: var(--accent); font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .label { color: var(--text); font-weight: 600; }
+  .voice { margin: 6px 12px; } .none { color: var(--dim); font-style: italic; }
+  .foot { margin: 0 12px 12px; color: var(--dim); font-size: 13px; }
+</style>
+</head>
+<body>
+<h1>T</h1>
+<p class="sub">2 beats. Cut abcdef01. Times are timeline times: give notes by them.</p>
+<main>
+<article>
+  <div class="card footage"></div>
+  <div class="meta"><span class="time">0:01.0</span><span>beat 1</span><span class="label">Beat</span><span class="scene">S01</span><span class="len">4.0 s</span></div>
+  <p class="voice">A line.</p>
+  <p class="foot">footage · source frame</p>
+</article>
+<article>
+  <img src="frames/a.png" alt="beat 2">
+  <div class="meta"><span class="time">0:01.0</span><span>beat 2</span><span class="label">Beat</span><span class="scene">S01</span><span class="len">4.0 s</span></div>
+  <p class="voice">A line.</p>
+  <p class="foot">footage · source frame · n</p>
+</article>
+</main>
+</body>
+</html>

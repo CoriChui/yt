@@ -25,6 +25,7 @@ import { fmtTimeline, timelineStarts } from '../roughcut/lib/timeline.mjs';
 import { extractFrames, planFrames } from './lib/frames.mjs';
 import { builtPlan, builtPreview, builtTiles, chunk, sheetNames } from './lib/built.mjs';
 import { pickFont, sheetHtml, sheetPng } from './lib/sheet.mjs';
+import { timelinePage } from './lib/timeline-page.mjs';
 import { approvalStatus, approve, clearApproval, readSheetRecord, sheetRecordFile, writeSheetRecord } from './lib/approval.mjs';
 
 const argv = process.argv.slice(2);
@@ -129,7 +130,9 @@ try {
   const title = `Storyboard: ${raw.name ?? base}`;
   const hash = cutHash(raw, { motion: motion?.list ?? null });
   const html = join(dir, `${base}-storyboard.html`);
-  writeFileSync(html, sheetHtml(tiles, { title, htmlDir: dir, hash }));
+  // a timeline that cannot be built is one warning and a page without it; the cards are never lost
+  const timeline = timelinePage(raw, { config, file, root, htmlDir: dir, motion: motion?.list ?? null, frames: tiles });
+  writeFileSync(html, sheetHtml(tiles, { title, htmlDir: dir, hash, timeline }));
   const png = join(dir, `${base}-storyboard.png`);
   sheetPng(tiles, png, { columns: sb.columns ?? 3, tileWidth: sb.tileWidth ?? 640, work: join(dir, 'work'), header: `${title}   Cut ${hash.slice(0, 8)}`, font: pickFont(config) });
   // written last: approve takes it as proof the owner could see this cut
@@ -146,5 +149,6 @@ try {
   console.log(`  sheet  ${png}`);
   console.log(`  paper  ${paper}`);
 } catch (e) {
-  fail(e.message);
+  // a cut the reader rejects: the problems, then one line saying where to see them all
+  fail(/cut list problems/.test(e.message) && !/yt cut lint/.test(e.message) ? `${e.message.trimEnd()}\n  run yt cut lint` : e.message);
 }

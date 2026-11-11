@@ -12,3 +12,13 @@ test('the storyboard how-to names every command and reads like a person wrote it
   assert.deepEqual(findEmDashes(doc), [])
   assert.deepEqual(findBannedWord(doc), [])
 })
+
+test('the how-to explains the timeline: its lanes, its keys and its one setting', () => {
+  const doc = readFileSync(join(FOUNDATION_ROOT, 'docs', 'how-to', 'judge-a-storyboard.md'), 'utf8')
+  assert.ok(doc.includes('Read the timeline'))
+  assert.ok(doc.includes('storyboard.timeline.minBlockPx'))
+  for (const lane of ['Scenes', 'Beats', 'Voice', 'Picture share', 'Decisions']) assert.ok(doc.includes(lane), lane)
+  assert.match(doc, /estimated/)
+  assert.match(doc, /measured/)
+  assert.match(doc, /space/i)
+})

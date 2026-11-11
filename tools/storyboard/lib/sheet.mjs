@@ -20,9 +20,10 @@ const href = (from, to) => relative(from, to).split(sep).map((s) => (s === '..' 
 
 /**
  * tiles: [{ beat, time, len, label, scene, voice, evidence, kind, image, card, note }]. htmlDir: where the page
- * is written (images are linked relative to it). hash: the cut's fingerprint.
+ * is written (images are linked relative to it). hash: the cut's fingerprint. timeline: { css, body, script }
+ * from timelineHtml, or null for the page as it always was.
  */
-export function sheetHtml(tiles, { title, htmlDir, hash = null }) {
+export function sheetHtml(tiles, { title, htmlDir, hash = null, timeline = null }) {
   const cards = tiles.map((t) => {
     const picture = t.image
       ? `<img src="${esc(href(htmlDir, t.image))}" alt="beat ${t.beat}">`
@@ -56,15 +57,15 @@ export function sheetHtml(tiles, { title, htmlDir, hash = null }) {
   .label { color: var(--text); font-weight: 600; }
   .voice { margin: 6px 12px; } .none { color: var(--dim); font-style: italic; }
   .foot { margin: 0 12px 12px; color: var(--dim); font-size: 13px; }
-</style>
+${timeline ? timeline.css + '\n' : ''}</style>
 </head>
 <body>
 <h1>${esc(title)}</h1>
 <p class="sub">${tiles.length} beats.${hash ? ` Cut ${esc(String(hash).slice(0, 8))}.` : ''} Times are timeline times: give notes by them.</p>
-<main>
+${timeline ? timeline.body + '\n' : ''}<main>
 ${cards.join('\n')}
 </main>
-</body>
+${timeline ? timeline.script + '\n' : ''}</body>
 </html>
 `;
 }

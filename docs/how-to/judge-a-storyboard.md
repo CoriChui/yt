@@ -23,6 +23,21 @@ The storyboard never renders (`tools/storyboard/lib/frames.mjs`):
 
 So the storyboard works on a half-built cut. Notes come back by timeline time, as with every other review. Settings: `storyboard.columns`, `storyboard.tileWidth` and `storyboard.font` in config.
 
+## Read the timeline
+
+The top of the storyboard page is a timeline of the whole cut, drawn before the cards (`tools/storyboard/lib/timeline-html.mjs`). Its times and counts are the ones `yt cut story` and `yt cut lint` print, and every time on it is a timeline time. The lanes, top to bottom:
+
+- Time: a ruler with a tick every 10 s (every 30 s or 60 s on a long cut), and a marker where `yt cut story` has a finding.
+- Scenes: one band per scene, in order. A scene that comes back later is a new band.
+- Beats: one block per beat, as wide as the beat is long. A block never gets narrower than `storyboard.timeline.minBlockPx` (default 6 pixels), so a very short beat can still be clicked. The lanes then widen and scroll, and everything stays lined up. Peaks are marked.
+- Voice: where each voice line starts and how long it runs. The lane's heading says where the timing comes from: estimated (words and the temporary voice's speed, which is a guess), or measured (a recording or a draft voice). A line that runs past its beat shows how far.
+- Picture share: what each beat shows, from its `shows` tag. A meme beat has its own colour. An untagged beat is grey.
+- Decisions: the beats that carry a decision.
+
+Click a beat to open its side panel: its details, with the frame when there is one. Left and right arrows go to the previous and next beat. Space plays and pauses when the page has a draft video.
+
+If the timeline cannot be built, `yt storyboard` prints one line, leaves it out and still writes the cards. A cut list the reader rejects stops the command and points at `yt cut lint`. A broken `motion.json` or `report.json` is named on stderr and left out; the page is still made.
+
 ## The owner's verdict
 
 - `yt storyboard approve --words "<the owner's words>"` records the owner's yes for the cut as it is now, in `storyboard/approvals.jsonl` in the video folder (tracked). It prints its undo. It refuses when the storyboard on disk was made for another version of the cut (make it with `yt storyboard` and show it first), and when the cut list has problems or no beats.
