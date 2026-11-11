@@ -5,6 +5,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { FOUNDATION_ROOT } from '../../core/lib/foundation.mjs'
 import { findBannedWord, findEmDashes } from '../../core/lib/text-rules.mjs'
+import { scoutArgsError } from '../lib/dispatch.mjs'
 
 const skillsDir = join(FOUNDATION_ROOT, 'skills')
 const commandsDir = join(FOUNDATION_ROOT, 'commands')
@@ -64,6 +65,8 @@ for (const { kind, name, where, text } of [...skills, ...commands]) {
   test(`${where} only names scout recipes that exist`, () => {
     for (const [, recipe] of text.matchAll(/yt scout ([a-z][\w-]*)/g)) {
       assert.ok(recipes.includes(recipe), `yt scout ${recipe} is not a scout recipe`)
+      // the scout having it is not enough: yt scout runs only the recipes it lets through
+      assert.doesNotMatch(scoutArgsError([recipe, 'x']) ?? '', /not a scout recipe/, `yt scout refuses ${recipe}`)
       assert.ok(!NEVER.includes(recipe), `yt scout ${recipe} must not be called from a skill`)
     }
   })
