@@ -7,7 +7,8 @@ import { expandHome } from '../../core/lib/project.mjs'
 
 export const PY_SCRIPTS = ['search', 'fetch', 'process', 'vault']
 
-export function memeSettings(config) {
+// MEME_VAULT in the environment beats memes.vault, the same as the python scripts.
+export function memeSettings(config, { env = process.env } = {}) {
   const m = config.memes ?? {}
   return {
     density: m.density,
@@ -15,7 +16,7 @@ export function memeSettings(config) {
     bans: m.bans ?? [],
     maxBelowVoiceDb: m.maxBelowVoiceDb,
     soundMaxSec: m.soundMaxSec,
-    vault: expandHome(m.vault, homedir()),
+    vault: expandHome(env.MEME_VAULT || m.vault, homedir()),
   }
 }
 
@@ -24,6 +25,6 @@ export function memeSettings(config) {
 export function pyArgs(sub, args, { config, env = process.env }) {
   if (!PY_SCRIPTS.includes(sub)) throw new Error(`no python script for "${sub}"`)
   const out = { ...env }
-  if (!env.MEME_VAULT) out.MEME_VAULT = memeSettings(config).vault
+  if (!env.MEME_VAULT) out.MEME_VAULT = memeSettings(config, { env }).vault
   return { cmd: 'python3', argv: ['-I', '-B', join(FOUNDATION_ROOT, 'tools', 'meme', 'py', `${sub}.py`), ...args], env: out }
 }

@@ -76,3 +76,11 @@ test('heavyCommands match yt meme get, page and apply but not beats or list', ()
   for (const c of ['yt meme get 3', 'yt meme page', 'yt   meme apply --dry-run']) assert.ok(heavy(c), c)
   for (const c of ['yt meme beats', 'yt meme list', 'yt meme check', 'yt meme vault find x']) assert.ok(!heavy(c), c)
 })
+
+test('memeSettings: MEME_VAULT beats memes.vault (with ~ expanded), and config is the fallback', () => {
+  const cfg = { memes: { vault: '~/FromConfig' } }
+  assert.equal(memeSettings(cfg, { env: { MEME_VAULT: '~/FromEnv' } }).vault, join(homedir(), 'FromEnv'))
+  assert.equal(memeSettings(cfg, { env: { MEME_VAULT: '' } }).vault, join(homedir(), 'FromConfig'))
+  assert.equal(memeSettings(cfg, { env: {} }).vault, join(homedir(), 'FromConfig'))
+  assert.equal(pyArgs('vault', [], { config: cfg, env: { MEME_VAULT: '/already/set' } }).env.MEME_VAULT, '/already/set')
+})

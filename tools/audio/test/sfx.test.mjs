@@ -159,3 +159,21 @@ test('voiceMixArgs takes the sfx bed as one more input, after the music bed', ()
   assert.deepEqual(b.filter((x, i) => b[i - 1] === '-i'), ['j.mp4', 'sfx.wav']);
   assert.match(b[b.indexOf('-filter_complex') + 1], /\[art\]\[1:a\]amix=inputs=2/);
 });
+
+test('readSfx: a meme cue resolves in memeDir and skips the library', () => {
+  const problems = [];
+  const got = readSfx([{ at: 2, file: 'wow.mp3', meme: 'wow', gain: -9 }], { has: () => false, dir: '/lib', memeDir: '/out/memes', hasMeme: (f) => f === 'wow.mp3', totalSec: 10, problems });
+  assert.deepEqual(problems, []);
+  assert.deepEqual(got, [{ at: 2, file: 'wow.mp3', gain: -9, pitch: 0, meme: 'wow' }]);
+  const miss = [];
+  readSfx([{ at: 3, file: 'gone.mp3', meme: 'wow' }], { has: () => true, dir: '/lib', memeDir: '/out/memes', hasMeme: () => false, totalSec: 10, problems: miss });
+  assert.match(miss[0], /sfx cue 1: meme file "gone.mp3" at 3 is not in the meme folder \(\/out\/memes\)/);
+});
+
+test('readSfx: a library cue is unchanged', () => {
+  const problems = [];
+  const got = readSfx([{ at: 1, file: 'tick.wav' }], { ...lib(), memeDir: '/out/memes', hasMeme: () => true, totalSec: 10, problems });
+  assert.deepEqual(problems, []);
+  assert.deepEqual(got, [{ at: 1, file: 'tick.wav', gain: -6, pitch: 0 }]);
+  assert.ok(!('meme' in got[0]));
+});

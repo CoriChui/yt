@@ -30,10 +30,10 @@ export const sfxDir = (config) => path.resolve(FOUNDATION_ROOT, expandHome(sfxSe
 const round3 = (x) => Math.round(x * 1000) / 1000;
 
 /**
- * Checks the cut list's sfx cues. Returns [{ at, file, gain, pitch }] and pushes problems. totalSec: the cut's length;
+ * Checks the cut list's sfx cues. Returns [{ at, file, gain, pitch }] (plus meme for a meme cue, whose file is looked up in memeDir) and pushes problems. totalSec: the cut's length;
  * dir and has(file) say what the library holds (the defaults read config and the disk).
  */
-export function readSfx(list, { config = null, dir = sfxDir(config), has = (f) => fs.existsSync(path.join(dir, f)), totalSec = Infinity, problems }) {
+export function readSfx(list, { config = null, dir = sfxDir(config), has = (f) => fs.existsSync(path.join(dir, f)), memeDir = null, hasMeme = (f) => fs.existsSync(path.join(memeDir, f)), totalSec = Infinity, problems }) {
   if (list === undefined) return [];
   if (!Array.isArray(list)) {
     problems.push('sfx must be a list of cues');
@@ -58,7 +58,13 @@ export function readSfx(list, { config = null, dir = sfxDir(config), has = (f) =
         bad(e.message);
       }
     }
-    if (typeof c.file !== 'string' || !c.file || c.file !== path.basename(c.file)) bad('file must be a name in the library folder, with no path');
+    if (c.meme !== undefined && (typeof c.meme !== 'string' || !/^[a-z0-9][a-z0-9-]*$/.test(c.meme))) bad('meme must be a vault id (lowercase letters, digits and dashes)');
+    // a meme cue's file is in the video's meme folder, not in the sound library
+    if (c.meme !== undefined) {
+      if (typeof c.file !== 'string' || !c.file || c.file !== path.basename(c.file)) bad('file must be a name in the meme folder, with no path');
+      else if (!memeDir) bad('no output folder to find the meme file in');
+      else if (!hasMeme(c.file)) bad(`meme file "${c.file}" at ${c.at} is not in the meme folder (${memeDir}); run yt meme get`);
+    } else if (typeof c.file !== 'string' || !c.file || c.file !== path.basename(c.file)) bad('file must be a name in the library folder, with no path');
     else if (!has(c.file)) bad(`file "${c.file}" is not in the sound library (${dir}); see assets/sfx/SOURCES.md`);
     const num = (v, d, name, lo, hi) => {
       if (v === undefined) return d;
@@ -67,7 +73,7 @@ export function readSfx(list, { config = null, dir = sfxDir(config), has = (f) =
     };
     const gain = num(c.gain, DEFAULT_GAIN, 'gain', -60, 0);
     const pitch = num(c.pitch, 0, 'pitch', -12, 12);
-    if (ok) out.push({ at, file: c.file, gain, pitch });
+    if (ok) out.push(c.meme === undefined ? { at, file: c.file, gain, pitch } : { at, file: c.file, gain, pitch, meme: c.meme });
   });
   return out;
 }

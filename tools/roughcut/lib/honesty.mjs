@@ -15,7 +15,7 @@ export function honesty(cut, { config, shots = [] }) {
   const where = rawPlacer(cut, config)
   const out = []
   ;(cut.beats ?? []).forEach((b, i) => {
-    if (b?.placeholder !== undefined) return
+    if (b?.placeholder !== undefined || b?.meme !== undefined) return
     const voice = String(b.voice ?? '')
     if (!b.evidence) out.push(`${where(i)}: needs evidence (footage, cast, log, report, render, illustration or demo-later): what is this picture, really?`)
     if (b.evidence === 'illustration' && !/illustration/i.test(`${shotText(shots, i + 1)} ${voice}`)) {

@@ -195,7 +195,8 @@ export function analyzeStory(cut, { thresholds = {}, connectives = [], starts = 
 
   // shares count only tagged beats
   const tagged = bs.filter((b) => SHOWS.includes(b.shows));
-  const untagged = bs.filter((b) => !SHOWS.includes(b.shows));
+  // a meme beat is a joke, not part of the story, so it is never counted as untagged
+  const untagged = bs.filter((b) => !SHOWS.includes(b.shows) && b.meme === undefined);
   const taggedSec = tagged.reduce((a, b) => a + b.len, 0);
   const share = Object.fromEntries(SHOWS.map((k) => [k, taggedSec ? pct((tagged.filter((b) => b.shows === k).reduce((a, b) => a + b.len, 0) / taggedSec) * 100) : 0]));
 

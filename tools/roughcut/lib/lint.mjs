@@ -1,6 +1,10 @@
 // yt cut lint: the cut list against its schema and the reader's own checks. Every
 // problem names the beat, its label and its timeline time, so the owner can find it.
 import { validate } from '../../core/lib/validate.mjs'
+import { existsSync } from 'node:fs'
+import { expandHome } from '../../core/lib/project.mjs'
+import { memeSettings } from '../../meme/lib/py.mjs'
+import { vaultIds } from '../../meme/lib/vault.mjs'
 import { readCut } from './cut.mjs'
 import { fmtSource, fmtTimeline, rawStarts } from './timeline.mjs'
 
@@ -33,7 +37,28 @@ export function rawPlacer(raw, config) {
   }
 }
 
-export function lint(raw, { config }) {
+// Meme beats and meme cues: the id is in the vault and the file is there. The vault is read only when the cut
+// has a meme, so a video without memes never touches it. An injected vault (a Set of ids) wins.
+function memeProblems(raw, { config, vault, where }) {
+  const beats = Array.isArray(raw?.beats) ? raw.beats : []
+  const cues = Array.isArray(raw?.sfx) ? raw.sfx : []
+  const memeBeats = beats.map((b, i) => [b, i]).filter(([b]) => typeof b?.meme === 'string')
+  const memeCues = cues.map((c, i) => [c, i]).filter(([c]) => typeof c?.meme === 'string')
+  if (!memeBeats.length && !memeCues.length) return []
+  const ids = vault ?? vaultIds(memeSettings(config).vault)
+  const out = []
+  for (const [b, i] of memeBeats) {
+    if (!ids.has(b.meme)) out.push(`${where(i)}: meme "${b.meme}" is not in the vault; run yt meme get`)
+    const file = typeof raw.media?.[b.src] === 'string' ? expandHome(raw.media[b.src]) : null
+    if (file && !existsSync(file)) out.push(`${where(i)}: meme "${b.meme}" file is missing (${file}); run yt meme get`)
+  }
+  for (const [c, i] of memeCues) {
+    if (!ids.has(c.meme)) out.push(`sfx cue ${i + 1} at ${c.at}: meme "${c.meme}" is not in the vault; run yt meme get`)
+  }
+  return out
+}
+
+export function lint(raw, { config, vault = null }) {
   const fps = Number.isInteger(raw?.fps) && raw.fps > 0 ? raw.fps : config.timeline.fps
   const starts = rawStarts(Array.isArray(raw?.beats) ? raw.beats : [], fps).map(s => s.start)
   const problems = validate('cut', raw).map(l => {
@@ -45,5 +70,6 @@ export function lint(raw, { config }) {
   } catch (e) {
     problems.push(...e.message.split('\n').slice(1).map(s => s.trim()).filter(Boolean))
   }
+  problems.push(...memeProblems(raw, { config, vault, where: rawPlacer(raw, config) }))
   return { problems: [...new Set(problems)] }
 }

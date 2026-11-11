@@ -95,3 +95,8 @@ test('schema: story.dates in video.json and mediaDates in the cut list', () => {
   assert.deepEqual(validate('cut', cut([beat()], { mediaDates: { A: '2026-11-08' } })), [])
   assert.notDeepEqual(validate('cut', cut([beat()], { mediaDates: { A: 'yesterday' } })), [])
 })
+
+test('footage dates skip meme beats', () => {
+  const raw = cut([beat({ src: 'B', meme: 'wow', evidence: 'illustration' })])
+  assert.deepEqual(footageProblems(raw, { config: withStory(['2026-11-09']), dates: { B: { date: '2019-03-03', via: 'file name' } } }), [])
+})
