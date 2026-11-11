@@ -120,3 +120,103 @@ test('a push-in beat with no current focus render shows its source frame, marked
   assert.equal(s.source, w.clip)
   assert.match(s.note, /push-in render is out of date/)
 })
+
+// status and why: one case per rule
+function statusWorld(shots, beats) {
+  const w = world()
+  const list = { out: 'renders', shots }
+  writeFileSync(w.motion.file, JSON.stringify(list))
+  const cut = { ...w.cut, beats }
+  return { ...w, cut, motion: { file: w.motion.file, list } }
+}
+const plan = (w, motionKeys = w.motionKeys) => planFrames(w.cut, { config: w.config, motion: w.motion, motionKeys })
+const render = (w, file, key) => {
+  writeFileSync(join(w.renders, file), 'x')
+  writeFileSync(join(w.renders, `${file}.key`), key)
+}
+
+test('status: a placeholder alone is a card, a missing source is a card with an error', { skip }, () => {
+  const w = statusWorld([], [
+    { label: 'Later', placeholder: 3, note: 'n' },
+    { label: 'Gone', src: 'G', in: 0, dur: 2, evidence: 'footage' },
+  ])
+  const [a, b] = plan(w)
+  assert.equal(a.status, 'card')
+  assert.ok(a.why)
+  assert.equal(a.error, undefined)
+  assert.equal(b.status, 'card')
+  assert.equal(b.error, true)
+  assert.match(b.why, /gone\.mp4/)
+})
+
+test('status: a placeholder with a shot and no render yet is a card, not an error', { skip }, () => {
+  const w = statusWorld([{ name: 's', beat: 1 }], [{ label: 'Later', placeholder: 3, note: 'n' }])
+  const [p] = plan(w)
+  assert.equal(p.kind, 'placeholder')
+  assert.equal(p.status, 'card')
+  assert.equal(p.why, 'shot not rendered yet')
+  assert.equal(p.error, undefined)
+})
+
+test('status: a stand-in shot is a stand-in on a placeholder and on a real beat', { skip }, () => {
+  const w = statusWorld([{ name: 's', beat: 1, standin: true }, { name: 't', beat: 2, standin: true }], [
+    { label: 'Later', placeholder: 3, note: 'n' },
+    { label: 'Real', src: 'A', in: 0, dur: 3, type: 'graphic', evidence: 'render' },
+  ])
+  render(w, 's.draft.png', 'SS')
+  render(w, 't.draft.png', 'ST')
+  const keys = { s: { draft: 'D', final: 'F', still: { draft: 'SS', final: 'SFS' } }, t: { draft: 'D', final: 'F', still: { draft: 'ST', final: 'SFT' } } }
+  const [a, b] = plan(w, () => keys)
+  assert.equal(a.kind, 'motion')
+  assert.equal(a.status, 'standin')
+  assert.equal(b.status, 'standin')
+})
+
+test('status: no render yet and an out of date render are stand-ins', { skip }, () => {
+  const w = statusWorld([{ name: 's', beat: 2 }, { name: 'o', beat: 3 }], [
+    { label: 'Plain', src: 'A', in: 0, dur: 3, evidence: 'footage' },
+    { label: 'None', src: 'A', in: 0, dur: 3, type: 'graphic', evidence: 'render' },
+    { label: 'Old', src: 'A', in: 0, dur: 3, type: 'graphic', evidence: 'render' },
+  ])
+  render(w, 'o.png', 'old')
+  const keys = { s: { draft: 'D', final: 'F', still: { draft: 'a', final: 'b' } }, o: { draft: 'D', final: 'F', still: { draft: 'c', final: 'd' } } }
+  const [plain, none, old] = plan(w, () => keys)
+  assert.equal(plain.status, 'final')
+  assert.equal(none.status, 'standin')
+  assert.equal(old.status, 'standin')
+})
+
+test('status: a current push-in and a current graphic are final, a draft graphic says draft size', { skip }, () => {
+  const w = statusWorld([{ name: 'g', beat: 1 }, { name: 'h', beat: 2 }], [
+    { label: 'Fin', src: 'A', in: 0, dur: 3, type: 'graphic', evidence: 'render' },
+    { label: 'Draft', src: 'A', in: 0, dur: 3, type: 'graphic', evidence: 'render' },
+  ])
+  render(w, 'g.png', 'SFG')
+  render(w, 'h.draft.png', 'SDH')
+  const keys = { g: { draft: 'x', final: 'y', still: { draft: 'SDG', final: 'SFG' } }, h: { draft: 'x', final: 'y', still: { draft: 'SDH', final: 'SFH' } } }
+  const [fin, draft] = plan(w, () => keys)
+  assert.equal(fin.status, 'final')
+  assert.doesNotMatch(fin.why, /draft size/)
+  assert.equal(draft.status, 'final')
+  assert.match(draft.why, /draft size$/)
+
+  const z = statusWorld([], [{ label: 'Zoom', src: 'A', in: 4, dur: 2, fx: { zoom: true, target: 'x' }, evidence: 'footage' }])
+  assert.equal(plan(z)[0].status, 'standin', 'no push-in render yet')
+  const fdir = focusDir(z.config)
+  mkdirSync(fdir, { recursive: true })
+  const read = readCut(z.cut, { config: z.config }).beats[0]
+  writeFileSync(focusFile(fdir, read).replace(/\.mp4$/, '.draft.mp4'), 'old')
+  assert.equal(plan(z)[0].status, 'standin', 'an old push-in gives way to the source frame')
+})
+
+test('status: a placeholder with a current shot render shows the render and is not wired in yet', { skip }, () => {
+  const w = statusWorld([{ name: 'e', beat: 1 }], [{ label: 'Later', placeholder: 3, note: 'n' }])
+  render(w, 'e.png', 'SFE')
+  const keys = { e: { draft: 'x', final: 'y', still: { draft: 'SDE', final: 'SFE' } } }
+  const [p] = plan(w, () => keys)
+  assert.equal(p.kind, 'motion')
+  assert.equal(p.file, join(w.renders, 'e.png'))
+  assert.equal(p.status, 'final')
+  assert.match(p.why, /real render, not wired into the cut yet/)
+  assert.equal(extractFrames([p], { dir: join(w.out, 'f') })[0].status, 'final', 'extractFrames keeps it')
+})

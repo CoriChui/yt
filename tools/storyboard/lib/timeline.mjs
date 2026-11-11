@@ -9,6 +9,7 @@ import { estimateVoice } from '../../roughcut/lib/voice-estimate.mjs'
 
 const DEFAULT_WPM = 165
 const DEFAULT_LEAD = 0.25
+const STATUS_WORD = { card: 'card', standin: 'stand-in', final: 'final' }
 const finite = v => typeof v === 'number' && Number.isFinite(v)
 const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi)
 
@@ -81,8 +82,8 @@ export function buildTimeline(raw, inputs) {
       decisions: Array.isArray(r.decisions) ? r.decisions : [],
       hash8: hashes[i].slice(0, 8),
       ...(frameByBeat.has(i + 1) ? { frame: frameByBeat.get(i + 1) } : {}),
-      status: null,
-      why: null,
+      status: STATUS_WORD[frameByBeat.get(i + 1)?.status] ?? null,
+      why: frameByBeat.get(i + 1)?.why ?? null,
     }
   })
   const totalSec = beats.length ? beats.at(-1).end : 0
@@ -103,8 +104,17 @@ export function buildTimeline(raw, inputs) {
     ticks: tickList(totalSec, config?.storyboard?.timeline?.tickBreaks),
     numbers: result.stats,
     findings: result.findings,
-    counts: { final: 0, standin: 0, card: 0 },
+    counts: countStatus(frameByBeat, beats.length),
   }
+}
+
+function countStatus(frameByBeat, n) {
+  const counts = { final: 0, standin: 0, card: 0 }
+  for (let i = 1; i <= n; i++) {
+    const s = frameByBeat.get(i)?.status
+    if (s in counts) counts[s]++
+  }
+  return counts
 }
 
 // Voice source, best first: the recording (measured), a current draft (measured), then the estimate.

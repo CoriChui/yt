@@ -24,9 +24,9 @@ const LABELS = { ruler: 'Time', scenes: 'Scenes', beats: 'Beats', voice: 'Voice'
 
 // One place that says how a status looks: outline style and a glyph, so it reads in greyscale.
 const STATUS = {
-  final: { glyph: '✓', dash: '', width: 2.5, word: 'final' },
-  'stand-in': { glyph: '~', dash: '4 2', width: 2, word: 'stand-in' },
-  card: { glyph: '○', dash: '1 2', width: 2, word: 'card' },
+  final: { glyph: 'F', dash: '', width: 2.5, word: 'final' },
+  'stand-in': { glyph: 'S', dash: '4 2', width: 2, word: 'stand-in' },
+  card: { glyph: 'C', dash: '1 2', width: 2, word: 'card' },
 };
 function statusMark(status) {
   const s = STATUS[status];

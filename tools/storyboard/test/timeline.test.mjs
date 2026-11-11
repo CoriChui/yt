@@ -240,6 +240,22 @@ test('frames fill beats[i].frame by beat number', () => {
   assert.equal(t.beats[0].frame, undefined)
 })
 
+test('status and why copy from the frames, counts sum them', () => {
+  const raw = loadFixtureCut()
+  const frames = [
+    { beat: 1, status: 'final', why: 'real footage' },
+    { beat: 2, status: 'standin', why: 'no render yet' },
+    { beat: 3, status: 'standin', why: 'x' },
+    { beat: 4, status: 'card', why: 'placeholder' },
+  ]
+  const t = buildTimeline(raw, { ...base, frames })
+  assert.equal(t.beats[0].status, 'final')
+  assert.equal(t.beats[1].status, 'stand-in', 'the page word has a hyphen')
+  assert.equal(t.beats[1].why, 'no render yet')
+  assert.deepEqual(t.counts, { final: 1, standin: 2, card: 1 })
+  assert.deepEqual(buildTimeline(raw, base).counts, { final: 0, standin: 0, card: 0 })
+})
+
 test('a motion list changes the hashes of the beats it covers', () => {
   const raw = loadFixtureCut()
   const motion = { shots: [{ beat: 3, composition: 'Card', props: { title: 'Hi' } }] }
