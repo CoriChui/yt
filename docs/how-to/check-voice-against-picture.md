@@ -6,7 +6,7 @@ AGENTS.md says a number is spoken only when the picture shows it. The line-vs-pi
 yt audio picture [cut.json]
 ```
 
-`yt build` runs it as the `picture` step, after `captions` and before `timeline`, when `voice.file` is set. It is an error: the build stops.
+`yt build` runs it as the `picture` step, after `captions` and before `timeline`. With a real timed voice a miss is an error and the build stops. With a draft voice it is a warning.
 
 ## What it needs
 
@@ -50,4 +50,4 @@ Fix by moving the reveal earlier (`at` in the shot), moving the line in the voic
 - `beforeSec` (0.5): how long before the word starts the text may already be on screen.
 - `afterSec` (1): how long after the word ends it may still arrive.
 - `ocrStepSec` (0.5): the gap between OCR frames in a footage window.
-- `level` (`error`): `warn` lists the misses and lets the build go on.
+- `level` (`error`): the level for a real voice. `warn` lists the misses and lets the build go on. A draft voice is always `warn`.

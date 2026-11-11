@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { checkVoicePicture, saidTargets, shotTexts } from '../lib/picture-sync.mjs';
+import { checkVoicePicture, draftLines, draftSpeech, linesHash, saidTargets, shotTexts } from '../lib/picture-sync.mjs';
 
 const config = { picture: { ignoreWords: ['I'] }, story: { numberAllow: ['{number} (?:times|frames) (?:a|per) second'] }, audio: { pictureSync: { beforeSec: 0.5, afterSec: 1, ocrStepSec: 0.5, level: 'error' } } };
 
@@ -148,4 +148,12 @@ test('saidTargets: a name the transcript split in two words is found, with the t
 test('saidTargets: the written text has no trailing punctuation', () => {
   const t = saidTargets({ voice: 'The score was forty two.', words: say('the score was 42.'), config });
   assert.equal(t[0].said, '42');
+});
+
+test('draftLines, draftSpeech and linesHash: the voiced lines of a cut, the text for say, and a hash that changes with any line or voice', () => {
+  const raw = { beats: [{ voice: 'One.' }, {}, { voice: ' Two\n  three. ' }] };
+  assert.deepEqual(draftLines(raw), ['One.', 'Two three.']);
+  assert.equal(draftSpeech(['One.', 'Two.']), 'One. [[slnc 800]] Two.');
+  assert.notEqual(linesHash(['a'], 'Samantha'), linesHash(['b'], 'Samantha'));
+  assert.notEqual(linesHash(['a'], 'Samantha'), linesHash(['a'], 'Daniel'));
 });

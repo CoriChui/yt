@@ -79,7 +79,9 @@ function videoFolder(over = {}) {
   writeFileSync(join(bin, 'whisper-cli'), `#!${process.execPath}\nconst fs = require('fs'); const a = process.argv.slice(2); fs.appendFileSync(${JSON.stringify(log)}, 'whisper ' + JSON.stringify(a) + '\\n'); fs.writeFileSync(a[a.indexOf('-of') + 1] + '.json', ${JSON.stringify(JSON.stringify(json))})\n`)
   // chflags: logs its arguments; exits 1 when the video says so (to test the warning)
   writeFileSync(join(bin, 'chflags'), `#!${process.execPath}\nconst fs = require('fs'); fs.appendFileSync(${JSON.stringify(log)}, 'chflags ' + JSON.stringify(process.argv.slice(2)) + '\\n'); if (process.env.FAKE_CHFLAGS_FAIL) { console.error('Operation not permitted'); process.exit(1) }\n`)
-  for (const b of ['ffmpeg', 'whisper-cli', 'chflags']) chmodSync(join(bin, b), 0o755)
+  // say: logs its arguments, makes the output file
+  writeFileSync(join(bin, 'say'), `#!${process.execPath}\nconst fs = require('fs'); const a = process.argv.slice(2); fs.appendFileSync(${JSON.stringify(log)}, 'say ' + JSON.stringify(a) + '\\n'); fs.writeFileSync(a[a.indexOf('-o') + 1], 'aiff')\n`)
+  for (const b of ['ffmpeg', 'whisper-cli', 'chflags', 'say']) chmodSync(join(bin, b), 0o755)
   const run = (...args) => spawnSync(process.execPath, [cli, ...args], { cwd: root, encoding: 'utf8', env: { ...process.env, YT_PROJECT: '', PATH: `${bin}:${process.env.PATH}`, ...(over.env ?? {}) } })
   const calls = () => (existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n').map((l) => { const i = l.indexOf(' '); return { bin: l.slice(0, i), args: JSON.parse(l.slice(i + 1)) } }) : [])
   return { dir, root, out: join(dir, 'out', 'audio'), run, calls }
@@ -236,4 +238,33 @@ test('picture says so in one line and passes while there is no real voice, and w
   const s = set.run('picture')
   assert.equal(s.status, 0, s.stderr)
   assert.match(s.stdout, /not timed yet/)
+})
+
+const ONE_LINE_CUT = JSON.stringify({ name: 'C', fps: 30, media: {}, beats: [{ label: 'A', placeholder: 3, voice: 'It counts down.' }] })
+
+test('picture --draft makes a draft voice with say in <out>/audio, times it, and only warns; it never touches voice.file or retime.json', () => {
+  const v = videoFolder()
+  writeFileSync(join(v.root, 'cut.json'), ONE_LINE_CUT)
+  const r = v.run('picture', '--draft')
+  assert.equal(r.status, 0, r.stderr)
+  assert.match(r.stdout, /draft voice/)
+  const say = v.calls().find((c) => c.bin === 'say').args
+  assert.equal(say[say.indexOf('-v') + 1], 'Samantha')
+  assert.equal(say.at(-1), 'It counts down.')
+  assert.ok(existsSync(join(v.out, 'draft-voice.wav')) && existsSync(join(v.out, 'draft-voice.words.json')))
+  assert.ok(!existsSync(join(v.out, 'retime.json')), 'the draft is never the voice timing')
+  assert.ok(!readFileSync(join(v.root, 'video.json'), 'utf8').includes('draft-voice'))
+  // the next run, with no flag, reuses it; a changed line asks for --draft again
+  const again = v.run('picture')
+  assert.equal(again.status, 0, again.stderr)
+  assert.match(again.stdout, /draft voice/)
+  assert.equal(v.calls().filter((c) => c.bin === 'say').length, 1)
+  writeFileSync(join(v.root, 'cut.json'), ONE_LINE_CUT.replace('It counts down.', 'It stops.'))
+  assert.match(v.run('picture').stdout, /draft voice is out of date/)
+})
+
+test('picture with no real voice and no draft says how to make one', () => {
+  const v = videoFolder()
+  writeFileSync(join(v.root, 'cut.json'), ONE_LINE_CUT)
+  assert.match(v.run('picture').stdout, /picture --draft/)
 })
