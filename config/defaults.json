@@ -115,6 +115,12 @@
     "focus": { "lateAt": 0.7, "drawAfterKind": 0.55 },
     "guards": { "lateElementSec": 0.5, "lateFootageShare": 0.04, "revealSec": 0.5, "cardStartSec": 0.25, "cardStepSec": 0.8 },
     "stillPicture": { "provisional": true, "measure": "content", "maxSec": 3, "cardMaxSec": 6, "area": 0.04, "contentArea": 0.03, "contentLevel": 24, "minContentShare": 0.01, "revealHoldMaxSec": 4 }
+    "look": {
+      "provisional": true, "deadArea": 0.02,
+      "staggerMin": 7, "staggerTol": 0.01,
+      "fps": 6, "fitShrink": 2, "minDiff": 0.6, "maxGain": 0.75, "linearMinSteps": 4, "linearMinSpeed": 0.08, "linearCv": 0.15,
+      "refDir": "skills/motion-craft/refs", "refBlocks": [16, 9], "refFrames": 8, "refW": 64, "refH": 36, "refMaxDistance": 0.25
+    },
   },
   "loudness": { "maxStepLu": null, "windowSec": 3 },
   "voice": { "file": null, "base": "voice-base.json", "changes": "voice-changes.json", "approved": "voice-approved.json" },

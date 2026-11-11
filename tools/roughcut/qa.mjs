@@ -56,6 +56,8 @@ import { checkEdgeRows, checkEmptyStart, contentShare, edgeInk, rgbFrame } from 
 import { checkCardRows, checkRealFootage } from './lib/qa-layout.mjs';
 import { checkReplay } from './lib/qa-replay.mjs';
 import { checkUnderlineRows, hexRgb, phraseLine, underlineBelow } from './lib/qa-underline.mjs';
+import { deadStretch, linearMoves, moveSpeeds, oneStagger, referenceFlag, staggerSets, stripDistance } from './lib/qa-look.mjs';
+import { readStrip, stripFile } from './lib/ref-strip.mjs';
 import { checkApprovedVoice, highlightVoice, readCaptions } from './lib/qa-voice.mjs';
 import { checkDesignWords, checkIllustrations, checkQuoteSources, checkVoiceWords } from './lib/qa-words.mjs';
 import { voiceInputs } from './lib/voice-mix.mjs';
@@ -193,7 +195,7 @@ export function bandOnScreen(samples, t, { th, frame } = {}) {
 }
 
 /** Rules whose flags belong to the cut as a whole; a --changed run works them out again instead of carrying them over. */
-const GLOBAL_RULES = new Set(['stale-preview', 'length', 'markers', 'offline', 'gap', 'no-render', 'structure', 'continuity', 'same-graphic', 'loudness-step', 'waiver', 'hook-audio', 'voice-approved', 'banned-design-word', 'banned-voice-word', 'illustration-label', 'replayed-footage', 'card-row', 'real-footage-count', 'privacy-props', 'privacy-final']);
+const GLOBAL_RULES = new Set(['stale-preview', 'length', 'markers', 'offline', 'gap', 'no-render', 'structure', 'continuity', 'same-graphic', 'loudness-step', 'waiver', 'hook-audio', 'voice-approved', 'banned-design-word', 'banned-voice-word', 'one-stagger', 'illustration-label', 'replayed-footage', 'card-row', 'real-footage-count', 'privacy-props', 'privacy-final']);
 
 /**
  * The key of what a beat shows: the render's key, or for raw footage the clip, its cut and the recording
@@ -626,6 +628,14 @@ async function pixelChecks(I, flag, plans, fxTargets, meta) {
         const v = xt.stillVerdict(b, { ...st, t: st.t - b.start }, xt.heldOnScreen(b.held, samples), th);
         if (v) flag(b, 'still-picture', v.severity, v.evidence);
       }
+      // look rules on designed scenes (lib/qa-look.mjs): a long still hold, a move at constant speed
+      if (gray && b.type === 'graphic' && b.len > 0) {
+        const k0 = Math.ceil((b.start + th.inBeat.startSkip) * gray.fps);
+        const k1 = Math.floor((b.end - th.inBeat.endSkip) * gray.fps);
+        const dead = deadStretch(gray, k0, k1, { cfg: th, deadSec: I.config.motion?.deadSec ?? 4 });
+        if (dead) flag(b, dead.rule, dead.severity, dead.evidence, b.start + dead.t);
+        for (const f of linearMoves(moveSpeeds(gray, Math.ceil(b.start * gray.fps), Math.floor(b.end * gray.fps), { cfg: th }), { cfg: th, t0: b.start })) flag(b, f.rule, f.severity, f.evidence, f.t);
+      }
       const blk = px.coverage(black, b.start, b.end) * b.len;
       if (blk > P.blackAllow) flag(b, 'black', 'error', `${blk.toFixed(1)} s of black frames`);
       return { flags: mine, spot };
@@ -793,6 +803,19 @@ async function designedChecks(I, flag, pixels) {
   const lines = await readText(I, picks.map(({ k }) => ({ file: files[k] })));
   const zoneRows = picks.map(({ b, k }) => ({ beat: b.n, at: k / fps, lines: linesInCaptionZone(lines.get(files[k]) ?? [], Z, I.th.pixels.labelStrip) })).filter((r) => r.lines.length);
   for (const f of checkCaptionZone(zoneRows, Z)) flag(I.beats[f.beat - 1], f.rule, f.severity, f.evidence, f.t);
+  // each designed scene against the reference strip of its kind, when there is one (lib/ref-strip.mjs)
+  const L = I.th.look;
+  await Promise.all(beats.map(async (b) => {
+    const shot = I.shotFor.get(b.n);
+    const file = shot ? stripFile(shot.composition, { cfg: I.th }) : null;
+    const strip = file ? readStrip(file) : null;
+    if (!strip || b.len < 1) return;
+    const g = await xt.clipGrayPooled(I.previewFile, b.start, b.len, L.refFrames / b.len, L.refW, L.refH);
+    const samples = Array.from({ length: g.count }, (_, i) => ({ at: (i + 0.5) / g.count, gray: g.buf.subarray(i * g.n, (i + 1) * g.n), w: g.w, h: g.h }));
+    if (!samples.length) return;
+    const f = referenceFlag(stripDistance(strip, samples, { cfg: I.th }), shot.composition, { cfg: I.th });
+    if (f) flag(b, f.rule, f.severity, f.evidence);
+  }));
   // ink on the top, left and right edges, from three of the jpgs of each beat
   const E = I.th.edgeText;
   const edgeRows = await Promise.all(beats.map(async (b) => {
@@ -853,6 +876,20 @@ async function motionChecks(I, flag) {
   for (const list of perBeat) outer.list.push(...list);
 }
 
+/** Designed shots whose siblings arrive at one equal gap (lib/qa-look.mjs). Reads the motion props, so it runs on every run. */
+function staggerChecks(I, flag) {
+  for (const shot of I.motion?.shots ?? []) {
+    const n = [...shotsByBeat([shot], I.beats).keys()][0];
+    const b = n === undefined ? null : I.beats[n - 1];
+    if (!b) continue;
+    const props = { ...(I.motion?.defaults?.[shot.composition] ?? {}), ...shot.props };
+    for (const set of staggerSets(props, { min: I.th.look.staggerMin })) {
+      const f = oneStagger(set.starts, { path: set.path, cfg: I.th });
+      if (f) flag(b, f.rule, f.severity, f.evidence);
+    }
+  }
+}
+
 /** Footage beats with a highlight: the same underline, finished in time. */
 function focusPropChecks(I, flag) {
   for (const b of I.beats.filter((x) => I.sel(x) && x.fx)) {
@@ -883,6 +920,7 @@ export async function check(I) {
   const byN = new Map(beats.map((b) => [b.n, b]));
   const meta = { cut: path.basename(I.file), beats: beats.length, timelineSec: Number(I.tlTotal.toFixed(3)), fps: I.th.pixels.qaFps, mode: opts.changed ? (I.last ? `changed: ${I.changed.length} of ${beats.length} beats${I.rulesChanged ? ' (QA rules changed)' : ''}` : 'changed: no earlier run, all beats') : I.only ? `beats ${[...I.only].join(',')}` : 'full' };
   cutChecks(I, flag, byN);
+  staggerChecks(I, flag);
   const { plans, fxTargets } = planChecks(I, flag, byN);
   const pixels = await pixelChecks(I, flag, plans, fxTargets, meta);
   if (opts.final) {
