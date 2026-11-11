@@ -32,7 +32,7 @@
   "privacy": {
     "ocrLanguages": ["ja-JP"],
     "leakWordsFile": null,
-    "blurWords": ["Opus 5.5", "Sonnet 5.5", "Haiku 4.5", "Fable 5.5"],
+    "blurWords": ["Opus 5.5", "Sonnet 5.5", "Haiku 5.5", "Fable 5.1", "Haiku 4.5", "Fable 5.5"],
     "patterns": ["Desktop/web"],
     "finalScan": {
       "fps": "all", "titleBand": 0.07, "listingMin": 3, "gapSec": 0.25,
