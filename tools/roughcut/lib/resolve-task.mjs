@@ -1,0 +1,82 @@
+// Run a one-off Lua task inside the open Resolve through the installed menu script (the same click
+// the import uses). The menu script runs a waiting <outputBase>/next-<task>.lua instead of an import,
+// once, and deletes it. Used by prune-resolve and the doctor smoke test. The machine parts are passed
+// in (deps, as lib/resolve-click.mjs does), so the flow is testable without Resolve.
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+import { luaString, resolveScriptDirs } from './resolve.mjs'
+import { menuPaths } from './resolve-click.mjs'
+
+const here = path.dirname(fileURLToPath(import.meta.url))
+export const resolveDir = path.join(here, '..', 'resolve')
+
+/** A JS value as a Lua literal (strings, numbers, booleans, arrays, plain objects). */
+export function luaValue(v) {
+  if (v === null || v === undefined) return 'nil'
+  if (typeof v === 'string') return luaString(v)
+  if (typeof v === 'number' || typeof v === 'boolean') return String(v)
+  if (Array.isArray(v)) return `{ ${v.map(luaValue).join(', ')} }`
+  return `{ ${Object.entries(v).map(([k, x]) => `${k} = ${luaValue(x)}`).join(', ')} }`
+}
+
+/** Install the menu script (the one the import uses) for the Resolve build on this Mac. Returns what it did. */
+export function installMenuScript(config, home = os.homedir()) {
+  const dirs = resolveScriptDirs(home)
+  const appStore = fs.existsSync(path.dirname(path.dirname(path.dirname(dirs.appStore))))
+  const dir = appStore ? dirs.appStore : dirs.download
+  const src = fs.readFileSync(path.join(resolveDir, 'yt_import.lua'), 'utf8')
+  const next = path.join(config.paths.outputBase, 'next-import.lua')
+  fs.mkdirSync(dir, { recursive: true })
+  fs.writeFileSync(path.join(dir, `${config.resolve.scriptName}.lua`), src.split('"__NEXT_IMPORT__"').join(luaString(next)))
+  // what the installed script reads, so yt build can tell when a video writes its hand-off elsewhere
+  fs.mkdirSync(path.join(home, 'Library', 'Caches', 'yt'), { recursive: true })
+  fs.writeFileSync(path.join(home, 'Library', 'Caches', 'yt', 'resolve-handoff'), next + '\n')
+  return { appStore, dir, next }
+}
+
+/**
+ * Run lua/<luaFile> with SPEC replaced by spec, as the task <task>. The Lua writes spec.report.
+ * deps: { running, accessible, click, sleep, now, reportMtime, readReport, write, remove }.
+ * Returns { ok, text?, why? }.
+ */
+export async function runTask({ task, luaFile, spec, config, waitSec = 120 }, deps) {
+  if (!deps.running()) return { ok: false, why: 'DaVinci Resolve is not running: open the project, then run again' }
+  if (!deps.accessible()) return { ok: false, why: 'the terminal has no Accessibility permission: System Settings > Privacy & Security > Accessibility' }
+  const taskFile = path.join(config.paths.outputBase, `next-${task}.lua`)
+  const body = fs.readFileSync(path.join(resolveDir, luaFile), 'utf8')
+  if (!body.includes('local spec = SPEC')) throw new Error(`${luaFile} has no SPEC line`)
+  deps.write(taskFile, body.replace('local spec = SPEC', `local spec = ${luaValue(spec)}`))
+  const before = deps.reportMtime()
+  let got = false
+  let missing = 0
+  try {
+    for (const p of menuPaths(config.resolve.scriptName)) {
+      const child = deps.click(p)
+      const start = deps.now()
+      while (deps.now() - start < waitSec * 1000) {
+        await deps.sleep(1500)
+        if (deps.reportMtime() > before) { got = true; break }
+        if (child.exitCode !== null && child.exitCode !== 0) { missing++; break }
+      }
+      if (got) break
+    }
+  } finally {
+    deps.remove(taskFile)
+  }
+  if (!got && missing === menuPaths(config.resolve.scriptName).length) return { ok: false, why: `Workspace > Scripts has no ${config.resolve.scriptName}: run yt cut install-resolve, then restart Resolve once` }
+  if (!got) return { ok: false, why: `no report within ${waitSec} s: is playback stopped, and was Resolve restarted once after yt cut install-resolve?` }
+  await deps.sleep(500)
+  return { ok: true, text: deps.readReport() }
+}
+
+/** The real machine, with the report file this task reads. */
+export function realDeps(machine, reportFile) {
+  return {
+    ...machine(reportFile),
+    write: (f, text) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text) },
+    remove: (f) => fs.rmSync(f, { force: true }),
+  }
+}

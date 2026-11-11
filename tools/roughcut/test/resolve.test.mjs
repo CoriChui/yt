@@ -44,6 +44,13 @@ test('slates: text, stable names, ffmpeg arguments', () => {
   assert.equal(vf.split(',drawtext=').length, 2); // one drawtext per line
   assert.ok(vf.includes('textfile=/t0.txt') && vf.includes('textfile=/t1.txt'));
   assert.equal(a[a.length - 1], '/o.mp4');
+  // with the backdrop png the slate is that picture held, not a flat colour
+  const b2 = slateArgs({ textFiles: ['/t0.txt'], out: '/o.mp4', durSec: 2, fps: 60, width: 3840, height: 2160, font: '/f.ttf', ink: '0xece6da', paper: '0x1e1e2e', image: '/s/backdrop.png' });
+  assert.ok(b2.join(' ').includes('-loop 1 -framerate 60 -t 2 -i /s/backdrop.png'));
+  assert.ok(!b2.join(' ').includes('color=c='));
+  // a new backdrop makes new slates
+  assert.notEqual(slateFile('/s', b, cut, { edge: '#0d0f1b' }), slateFile('/s', b, cut, {}));
+  assert.equal(slateFile('/s', b, cut, {}), slateFile('/s', b, cut, {}));
 });
 
 test('resolve script folders for both builds', () => {

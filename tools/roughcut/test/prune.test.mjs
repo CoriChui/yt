@@ -1,0 +1,181 @@
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { test } from 'node:test'
+
+import { formatPlan, isRaw, parseInventory, planPrune } from '../lib/prune.mjs'
+import { luaValue, runTask } from '../lib/resolve-task.mjs'
+import { main, parseArgs } from '../prune-resolve.mjs'
+
+const T = (uid, name, clips) => `timeline=${uid}\t${name}\t${clips.join(',')}`
+const C = (uid, type, file, name = uid) => `clip=${uid}\t${type}\t${file}\t${name}`
+const inventory = (rows) => ['project=demo', 'current=t4', ...rows, 'done=yes'].join('\n')
+const ROWS = [
+  T('t1', 'Ep 2026-11-01 10:00', ['a']),
+  T('t2', 'Ep 2026-11-02 10:00', ['a', 'b']),
+  T('t3', 'Ep 2026-11-03 10:00', ['c']),
+  T('t4', 'Ep 2026-11-04 10:00', ['d']),
+  T('t5', 'Hand made', ['e']),
+  C('a', 'Video', '/m/a.mp4'),
+  C('b', 'Video', '/m/b.mp4'),
+  C('c', 'Video', '/m/c.mp4'),
+  C('d', 'Video', '/m/d.mp4'),
+  C('e', 'Video', '/m/e.mp4'),
+  C('f', 'Video', '/m/f.mp4'),
+  C('g', 'Video', '/video/raw/g.mp4'),
+  C('h', 'Generator', ''),
+  C('tl', 'Timeline', ''),
+]
+const opts = { keepNewest: 2, rawDirs: ['raw', 'casts'], root: '/video', project: 'demo' }
+
+test('parseInventory reads the key=value and tab rows', () => {
+  const inv = parseInventory(inventory(ROWS))
+  assert.equal(inv.project, 'demo')
+  assert.equal(inv.current, 't4')
+  assert.equal(inv.timelines.length, 5)
+  assert.deepEqual(inv.timelines[1].clips, ['a', 'b'])
+  assert.equal(inv.clips[1].file, '/m/b.mp4')
+  assert.ok(inv.done)
+})
+
+test('the newest N stay, older ones go, and a hand-made timeline is never a candidate', () => {
+  const plan = planPrune(parseInventory(inventory(ROWS)), opts)
+  assert.deepEqual(plan.keep.map((t) => t.uid), ['t4', 't3'])
+  assert.deepEqual(plan.drop.map((t) => t.uid), ['t2', 't1'])
+  assert.equal(plan.otherKept, 1)
+})
+
+test('the open timeline stays even when it is old', () => {
+  const inv = parseInventory(inventory(ROWS).replace('current=t4', 'current=t1'))
+  const plan = planPrune(inv, opts)
+  assert.deepEqual(plan.keep.map((t) => t.uid).sort(), ['t1', 't3', 't4'])
+  assert.deepEqual(plan.drop.map((t) => t.uid), ['t2'])
+})
+
+test('clips: only those no kept or other timeline uses, never raw, never file-less, never Timeline rows', () => {
+  const plan = planPrune(parseInventory(inventory(ROWS)), opts)
+  // a, b used only by dropped timelines; f used by nothing; c, d, e stay; g is raw; h has no path
+  assert.deepEqual(plan.dropClips.map((c) => c.uid).sort(), ['a', 'b', 'f'])
+  assert.deepEqual(plan.rawKept.map((c) => c.uid), ['g'])
+  assert.deepEqual(plan.noPathKept.map((c) => c.uid), ['h'])
+  assert.equal(plan.clipsTotal, 8)
+})
+
+test('a clip used by a kept timeline stays even if a dropped one also uses it', () => {
+  const inv = parseInventory(inventory([T('t1', 'Ep 2026-11-01 10:00', ['a']), T('t2', 'Ep 2026-11-02 10:00', ['a']), T('t4', 'Ep 2026-11-04 10:00', []), C('a', 'Video', '/m/a.mp4')]))
+  const plan = planPrune(inv, { ...opts, keepNewest: 2 })
+  assert.deepEqual(plan.drop.map((t) => t.uid), ['t1'])
+  assert.equal(plan.dropClips.length, 0)
+})
+
+test('isRaw: under a raw folder of the video, or in a folder of that name', () => {
+  assert.ok(isRaw('/video/raw/x.mp4', ['raw'], '/video'))
+  assert.ok(isRaw('/elsewhere/casts/x.mp4', ['casts'], '/video'))
+  assert.ok(isRaw('/abs/rec/x.mp4', ['/abs/rec'], '/video'))
+  assert.ok(!isRaw('/video/render/x.mp4', ['raw', 'casts'], '/video'))
+  assert.ok(!isRaw('/video/rawish/x.mp4', ['raw'], '/video'))
+  assert.ok(!isRaw('', ['raw'], '/video'))
+})
+
+test('problems: another project open, an empty project, a Resolve error', () => {
+  assert.match(planPrune(parseInventory(inventory(ROWS)), { ...opts, project: 'other' }).problems[0], /not "other"/)
+  assert.match(planPrune(parseInventory('project=demo\ndone=yes'), opts).problems[0], /no timelines/)
+  assert.match(planPrune(parseInventory('error=boom\ndone=yes'), opts).problems[0], /boom/)
+  assert.match(formatPlan(planPrune(parseInventory('error=boom'), opts)).join('\n'), /problem: Resolve said: boom/)
+})
+
+test('the plan text marks drop rows and says a dry run changed nothing', () => {
+  const plan = planPrune(parseInventory(inventory(ROWS)), opts)
+  const text = formatPlan(plan).join('\n')
+  assert.match(text, /drop  Ep 2026-11-01 10:00/)
+  assert.match(text, /Dry run: nothing changed/)
+  assert.match(formatPlan(plan, { apply: true }).join('\n'), /never deleted/)
+})
+
+test('luaValue writes strings, numbers, lists and tables', () => {
+  assert.equal(luaValue({ mode: 'apply', n: 2, ok: true, ids: ['a"b'], none: null }), '{ mode = "apply", n = 2, ok = true, ids = { "a\\"b" }, none = nil }')
+})
+
+test('parseArgs: --keep needs a whole number', () => {
+  assert.deepEqual(parseArgs([], 3), { keep: 3, apply: false })
+  assert.deepEqual(parseArgs(['--keep', '5', '--apply'], 3), { keep: 5, apply: true })
+  assert.throws(() => parseArgs(['--keep', '0'], 3), /1 or more/)
+})
+
+// A fake Resolve: answers the inventory, and records the apply spec.
+function fakeFlow(apply) {
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'prune-'))
+  const config = { slug: 'demo', paths: { outputBase: out, raw: ['raw'] }, resolve: { scriptName: 'yt_import', project: null, prune: { keepNewest: 2 } } }
+  const files = {}
+  let mtime = 0
+  let report = ''
+  const calls = []
+  const deps = {
+    running: () => true, accessible: () => true,
+    click: () => { const spec = files[path.join(out, 'next-prune.lua')]; calls.push(spec); report = /mode = "inventory"/.test(spec) ? inventory(ROWS) : 'deleted_timelines=2 of 2 true\napplied=yes\ndone=yes'; mtime += 1; return { exitCode: null } },
+    sleep: async () => {}, now: () => 0,
+    reportMtime: () => mtime, readReport: () => report,
+    write: (f, t) => { files[f] = t }, remove: (f) => { delete files[f] },
+  }
+  const lines = []
+  return { config, deps, lines, calls, files, run: () => main(apply ? ['--apply'] : [], { root: '/video', config, deps, log: (l) => lines.push(l) }) }
+}
+
+test('dry run asks Resolve once, reads only, and never sends a delete', async () => {
+  const f = fakeFlow(false)
+  assert.equal(await f.run(), 0)
+  assert.equal(f.calls.length, 1)
+  assert.match(f.calls[0], /mode = "inventory"/)
+  assert.ok(!f.calls.some((c) => /mode = "apply"/.test(c)))
+  assert.match(f.lines.join('\n'), /dry run/)
+  assert.deepEqual(f.files, {}, 'the task file is removed')
+})
+
+test('--apply sends the exact ids the plan showed', async () => {
+  const f = fakeFlow(true)
+  assert.equal(await f.run(), 0)
+  assert.equal(f.calls.length, 2)
+  assert.match(f.calls[1], /mode = "apply"/)
+  assert.match(f.calls[1], /timelines = \{ "t2", "t1" \}/)
+  assert.match(f.calls[1], /clips = \{ "a", "b", "f" \}/)
+  assert.ok(!/"g"/.test(f.calls[1]), 'a raw clip is never sent')
+  assert.match(f.lines.join('\n'), /applied=yes/)
+})
+
+test('runTask says why when Resolve is not running', async () => {
+  const r = await runTask({ task: 'prune', luaFile: 'prune.lua', spec: {}, config: { paths: { outputBase: '/x' }, resolve: { scriptName: 'yt_import' } } }, { running: () => false })
+  assert.equal(r.ok, false)
+  assert.match(r.why, /not running/)
+})
+
+test('the Lua scripts name the spec token and the waiting task files', () => {
+  const dir = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'resolve')
+  const prune = fs.readFileSync(path.join(dir, 'prune.lua'), 'utf8')
+  assert.match(prune, /local spec = SPEC/)
+  assert.match(prune, /DeleteTimelines/)
+  const imp = fs.readFileSync(path.join(dir, 'yt_import.lua'), 'utf8')
+  assert.match(imp, /next-prune\.lua/)
+})
+
+test('prune.lua compiles', { skip: spawnSync('which', ['luajit']).status !== 0 && 'no luajit' }, () => {
+  const dir = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'resolve')
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'prune-lua-'))
+  fs.writeFileSync(path.join(tmp, 'p.lua'), fs.readFileSync(path.join(dir, 'prune.lua'), 'utf8').replace('local spec = SPEC', 'local spec = {}'))
+  assert.equal(spawnSync('luajit', ['-b', path.join(tmp, 'p.lua'), path.join(tmp, 'p.bc')]).status, 0)
+})
+
+test('the Resolve and text view how-tos name their commands and read like a person wrote them', async () => {
+  const { FOUNDATION_ROOT } = await import('../../core/lib/foundation.mjs')
+  const { findBannedWord, findEmDashes } = await import('../../core/lib/text-rules.mjs')
+  const read = (f) => fs.readFileSync(path.join(FOUNDATION_ROOT, 'docs', 'how-to', f), 'utf8')
+  const resolveDoc = read('import-into-resolve.md')
+  for (const c of ['yt cut prune-resolve', '--apply', 'resolve.pinnedVersion', 'yt doctor --resolve-smoke', 'resolve.prune.keepNewest']) assert.ok(resolveDoc.includes(c), c)
+  const textDoc = read('read-a-cut-as-text.md')
+  for (const c of ['cut-qa.txt', 'yt storyboard --built', 'storyboard.sheetBeats']) assert.ok(textDoc.includes(c), c)
+  for (const d of [resolveDoc, textDoc]) {
+    assert.deepEqual(findEmDashes(d), [])
+    assert.deepEqual(findBannedWord(d), [])
+  }
+})

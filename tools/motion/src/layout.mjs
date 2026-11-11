@@ -4,6 +4,9 @@
 // little slack is kept so a wider word never pushes a row past the box.
 
 export const RATIO = { sans: 0.56, mono: 0.62 }
+/** the share of the frame height a scene's content may use is 0.92: a 4 percent margin above and below (nothing is reserved for captions) */
+export const FILL = 0.92
+export const FILL_MARGIN = Math.round(1080 * (1 - FILL) / 2)
 const SLACK = 1.1
 
 /** How many rows `text` takes at font size `size` in a box `w` wide. */
@@ -30,14 +33,24 @@ export function fitSize(text, { w, h, max = 96, min = 36, lh = 1.3, ratio = RATI
 /**
  * Lines stacked top to bottom: [{ size, rows, y, h }] in design units, centred in a box `h` high (or from `top`).
  * The base size follows the number of lines; a long line shrinks to fit two rows; if the stack is still too tall
- * every size shrinks together.
+ * every size shrinks together. With `grow` a short list is set bigger until the stack fills the box (full height).
  */
-export function stack(lines, { w = 1560, h = 1080, margin = 140, top, gap = 0.5, lh = 1.25, ratio = RATIO.sans } = {}) {
+export function stack(lines, { w = 1560, h = 1080, margin = FILL_MARGIN, top, gap = 0.5, lh = 1.25, ratio = RATIO.sans, grow = false, maxSize = 240 } = {}) {
   const base = lines.length <= 2 ? 92 : lines.length <= 3 ? 80 : lines.length <= 5 ? 64 : 52
   let sizes = lines.map(l => fitSize(l, { w, h: base * lh * 2, max: base, min: 30, lh, ratio }))
   const gapOf = ss => Math.round(Math.max(...ss) * gap)
   const tall = ss => lines.reduce((sum, l, i) => sum + rowsOf(l, ss[i], w, ratio) * ss[i] * lh, 0) + gapOf(ss) * (lines.length - 1)
   for (let n = 0; n < 20 && tall(sizes) > h - 2 * margin; n++) sizes = sizes.map(s => Math.max(26, Math.round(s * 0.95)))
+  // full height: with `grow` the whole stack is set bigger, step by step, until it spans the box or a line would take another row
+  if (grow) {
+    const rows0 = lines.map((l, i) => rowsOf(l, sizes[i], w, ratio))
+    for (let n = 0; n < 80; n++) {
+      const next = sizes.map(s => Math.min(maxSize, Math.round(s * 1.03) + 1))
+      if (next.every((s, i) => s === sizes[i])) break
+      if (tall(next) > h - 2 * margin || next.some((s, i) => rowsOf(lines[i], s, w, ratio) > rows0[i])) break
+      sizes = next
+    }
+  }
   const g = gapOf(sizes)
   const heights = lines.map((l, i) => rowsOf(l, sizes[i], w, ratio) * sizes[i] * lh)
   const all = heights.reduce((a, b) => a + b, 0) + g * (lines.length - 1)

@@ -1,11 +1,23 @@
 // Turns whisper.cpp's full JSON (-ojf) into plain words, and checks a glossary against them.
 
-/** Words with times in seconds, from whisper-cli full JSON. Sub-word tokens are glued back together. */
-export function wordsFromWhisper(json) {
+/**
+ * Words with times in seconds, from whisper-cli full JSON. Sub-word tokens are glued back together.
+ * With opts.offsetSec (the audio.wordTiming offset) a word start is the previous token's DTW time
+ * plus that offset: whisper's DTW time sits at a token's end, so the word before it ends where this one starts.
+ * A word without a usable previous DTW time (t_dtw missing or -1, or the first word) keeps its plain start.
+ */
+export function wordsFromWhisper(json, opts = {}) {
+  const useDtw = Number.isFinite(opts.offsetSec);
   const words = [];
   let cur = null;
+  let prevDtw = null; // DTW time (s) of the token before the current word, or null
+  let lastDtw = null; // DTW time (s) of the last real token seen
   const flush = () => {
-    if (cur && cur.word.trim()) words.push({ word: cur.word.trim(), start: round(cur.start), end: round(cur.end) });
+    if (cur && cur.word.trim()) {
+      let start = cur.start;
+      if (useDtw && cur.prevDtw != null) start = Math.min(Math.max(0, cur.prevDtw + opts.offsetSec), Math.max(0, cur.end - 0.01));
+      words.push({ word: cur.word.trim(), start: round(start), end: round(cur.end) });
+    }
     cur = null;
   };
   for (const seg of json.transcription ?? []) {
@@ -16,11 +28,12 @@ export function wordsFromWhisper(json) {
       const to = t.offsets.to / 1000;
       if (/^\s/.test(text) || !cur) {
         flush();
-        cur = { word: text, start: from, end: to };
+        cur = { word: text, start: from, end: to, prevDtw: lastDtw };
       } else {
         cur.word += text;
         cur.end = to;
       }
+      lastDtw = Number.isFinite(t.t_dtw) && t.t_dtw >= 0 ? t.t_dtw / 100 : null; // t_dtw is in 10 ms units
     }
     flush(); // a segment never continues a word of the next one
   }

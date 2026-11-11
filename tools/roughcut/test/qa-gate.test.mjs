@@ -413,3 +413,23 @@ test('the QA report says which cut list it was made from', { skip, timeout: 1200
   assert.equal(json.meta.cutHash, cutStampOf({ raw: p.raw, file: p.file, root: p.root }));
   assert.ok(fs.readFileSync(r.files.html, 'utf8').includes(`<meta name="yt-cut-hash" content="${json.meta.cutHash}">`));
 });
+
+test('the run writes a text view next to the json: every beat with its time, the voice line and the text read on screen', { skip, timeout: 120000 }, async () => {
+  const p = project({ beats: [
+    { scene: 'S1', label: 'One', src: 'A', in: 0, dur: 3, voice: 'First line spoken.' },
+    { scene: 'S2', label: 'Two', src: 'A', in: 3, dur: 3 },
+  ] });
+  const r = await gate(p, {}, 'TIMER 10');
+  assert.equal(r.files.text, path.join(p.out, 'qa', 'cut-qa.txt'));
+  const t = fs.readFileSync(r.files.text, 'utf8');
+  assert.match(t, /^Cut check text view: /);
+  assert.match(t, /Beat 1 "One" 0:00\.0 to 0:03\.0/);
+  assert.match(t, /Beat 2 "Two" 0:03\.0 to 0:06\.0/);
+  assert.match(t, /voice: First line spoken\./);
+  assert.match(t, /on screen: TIMER 10/);
+  assert.match(t, /Word times: no voice timing yet/);
+  assert.ok(t.length < 12000, 'about 12 KB at most');
+  // a --changed run that reads nothing keeps what the last run read
+  const again = await gate(p, { changed: true });
+  assert.match(fs.readFileSync(again.files.text, 'utf8'), /on screen: TIMER 10/);
+});

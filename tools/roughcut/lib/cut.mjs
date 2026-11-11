@@ -10,6 +10,7 @@
 //     { "scene": "S01", "label": "Hook", "placeholder": 25 }
 //   ],
 //   "music": [ { "src": "music-title", "from": 1, "to": 3, "gain": -8 } ]   (optional, lib/music.mjs)
+//   "sfx": [ { "at": "0:07.5", "file": "tick.wav", "gain": -9 } ]   (optional, tools/audio/lib/sfx.mjs)
 // }
 //
 // "in" is a timecode (h:mm:ss, m:ss, or seconds, decimals allowed) inside the source; "dur" is
@@ -17,6 +18,7 @@
 // sources whose timecodes are approximate.
 
 import { expandHome } from '../../core/lib/project.mjs';
+import { readSfx } from '../../audio/lib/sfx.mjs';
 import { readMusic } from './music.mjs';
 import { beatWhere, fmtTimeline, parseTime, rawStarts, timelineStarts } from './timeline.mjs';
 
@@ -104,8 +106,11 @@ export function readCut(cut, { config = null } = {}) {
   });
   // the music bed under the beats (lib/music.mjs)
   const music = readMusic(cut.music, media, beats.length, problems);
+  // the sound cues, placed by timeline time (tools/audio/lib/sfx.mjs)
+  const totalSec = beats.reduce((a, b) => a + b.durSec / (b.speed ?? 1), 0);
+  const sfx = readSfx(cut.sfx, { config, totalSec, problems });
   if (problems.length) throw new Error(`cut list problems:\n  ${problems.join('\n  ')}`);
-  return { name: String(cut.name ?? 'Rough cut'), fps, width, height, media, beats, music };
+  return { name: String(cut.name ?? 'Rough cut'), fps, width, height, media, beats, music, sfx };
 }
 
 /** Clips that run past their source's length, as messages. probes: {key: {durationSec}} */

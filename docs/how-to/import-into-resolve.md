@@ -29,3 +29,34 @@ The App Store build of Resolve is sandboxed and reads only the Movies folder by 
 Only the video's main cut, `cut.json`, writes `next-import.lua`. Any other list writes `next-import-<list name>.lua`, and `yt build --resolve` refuses it. See [cut-stamps.md](../explanation/cut-stamps.md).
 
 After an import, read the report Resolve wrote. A warning from the QA step that talks about the import (the `markers` rule) can come from the import before.
+
+## Clean up old timelines
+
+Every build adds a timeline named `<cut name> <date> <time>`, and its clips stay in the Media Pool. After a few rounds the project is full of them. This removes the old ones:
+
+```
+yt cut prune-resolve            # a dry run: lists what it would delete, changes nothing
+yt cut prune-resolve --apply    # deletes exactly what the dry run listed
+```
+
+Run the dry run first and read the list. Open the video's project in Resolve and stop playback, as for an import.
+
+- The newest `resolve.prune.keepNewest` timelines stay (3 by default), and `--keep N` overrides it for one run. The timeline that is open always stays.
+- Only timelines whose name ends in a build stamp are candidates (`resolve.prune.pattern`). A timeline you made by hand is never touched, and its clips count as in use.
+- A Media Pool clip is dropped only when no timeline that stays uses it. Clips under the `paths.raw` folders (raw, casts, voice) are never dropped, and neither are pool items with no file (generators, titles).
+- The files on disk are never deleted. Clips leave the Media Pool only.
+- It works on the project named by `resolve.project` (the video's slug by default) and stops if another project is open.
+
+How it works: the Lua script `tools/roughcut/resolve/prune.lua` only reads Resolve and lists its timelines and clips. The plan is made in `tools/roughcut/lib/prune.mjs`. With `--apply` the script runs again and deletes the timelines and clips the plan named, by id. It runs through the same menu script as the import, so run `yt cut install-resolve` once and restart Resolve after you update the foundation.
+
+## Pin the Resolve version
+
+`resolve.maxTestedMajor` makes `yt doctor` warn on a newer major version. `resolve.pinnedVersion` (for example `"20.2"`, or `"20.2.2"`) is stricter: doctor warns on any other version. It is empty until you set it.
+
+To check that scripting still works on the installed version:
+
+```
+yt doctor --resolve-smoke
+```
+
+It makes a one-second black clip, imports it into a throwaway project named `yt-smoke` through the menu script, and checks the report: the Lua script ran, one clip came in, and the version matches the pin if there is one. It only runs when you ask for it, and never in `npm test`. It does not touch the project you work in, except that Resolve saves it before it switches. Delete the `yt-smoke` project when you are done.

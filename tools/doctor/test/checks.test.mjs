@@ -185,3 +185,12 @@ test('checkWhisperModel fails with a fix line when the model file is missing', (
   assert.match(c.fix, /ggml-large-v3-turbo\.bin/)
   assert.match(c.fix, /audio\.model/)
 })
+
+test('checkResolve warns when the version is not the pin, and accepts a minor of the pinned line', () => {
+  assert.equal(checkResolve('20.2.2', 20, '20.2.2').level, 'ok')
+  assert.equal(checkResolve('20.2.2', 20, '20.2').level, 'ok')
+  const c = checkResolve('20.3.0', 20, '20.2.2')
+  assert.equal(c.level, 'warn')
+  assert.match(c.detail, /not the pinned 20\.2\.2/)
+  assert.equal(checkResolve('20.3.0', 20, null).level, 'ok')
+})

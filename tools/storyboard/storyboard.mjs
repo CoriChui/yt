@@ -4,6 +4,9 @@
 //                            folder. Never renders: it works on a half-built cut. Both name the cut's
 //                            fingerprint, also kept in <out>/storyboard/<cut>-storyboard.json for approve.
 //                            Refused while OBS records (it runs ffmpeg once per beat).
+// yt storyboard --built [cut.json]   a contact sheet of the BUILT cut: one frame per beat from the built preview,
+//                            the beat number and timeline time on each tile, one image per 12 beats, in
+//                            <out>/storyboard/<cut>-built-N.png. For the critic. Never touches the approval.
 // yt storyboard approve --words "<the owner's words>"   record the owner's yes for the cut as it is now,
 //                                                        once its storyboard was made and shown
 // yt storyboard approve --clear                          void the newest approval (the undo)
@@ -20,6 +23,7 @@ import { motionListFor } from '../roughcut/lib/shot-beats.mjs';
 import { verifyDir } from '../roughcut/verify.mjs';
 import { fmtTimeline, timelineStarts } from '../roughcut/lib/timeline.mjs';
 import { extractFrames, planFrames } from './lib/frames.mjs';
+import { builtPlan, builtPreview, builtTiles, chunk, sheetNames } from './lib/built.mjs';
 import { pickFont, sheetHtml, sheetPng } from './lib/sheet.mjs';
 import { approvalStatus, approve, clearApproval, readSheetRecord, sheetRecordFile, writeSheetRecord } from './lib/approval.mjs';
 
@@ -30,7 +34,7 @@ const fail = (msg, code = 1) => {
   console.error(`yt storyboard: ${msg}`);
   process.exit(code);
 };
-const USAGE = 'usage: yt storyboard [cut.json] | approve [cut.json] --words "<the owner\'s words>" | approve --clear | status [cut.json]';
+const USAGE = 'usage: yt storyboard [--built] [cut.json] | approve [cut.json] --words "<the owner\'s words>" | approve --clear | status [cut.json]';
 let words = null;
 let clear = false;
 if (sub === 'approve') {
@@ -41,6 +45,8 @@ if (sub === 'approve') {
   // drop the flags and the value after --words (only when there is a --words)
   args = args.filter((a, i) => a !== '--clear' && a !== '--words' && !(w >= 0 && i === w + 1));
 }
+const built = !sub && args.includes('--built');
+if (built) args = args.filter((a) => a !== '--built');
 if (args.some((a) => a.startsWith('-'))) fail(USAGE, 2);
 
 const root = resolveProjectRoot({ cwd: process.cwd(), env: process.env });
@@ -81,6 +87,28 @@ if (sub === 'status') {
 }
 
 if (isRecording(config, root)) fail('OBS is recording; taking frames would make the recording stutter. Run it after yt rec stop.');
+if (built) {
+  try {
+    const pv = builtPreview({ config, file, raw, root });
+    if (pv.problem) fail(pv.problem);
+    const dir = join(config.paths.output, 'storyboard');
+    mkdirSync(dir, { recursive: true });
+    const sb = config.storyboard ?? {};
+    const width = sb.builtTileWidth ?? sb.tileWidth ?? 640;
+    const items = extractFrames(builtPlan(raw, { config, previewFile: pv.file }), { dir: join(dir, 'frames'), width });
+    const base = basename(file, '.json');
+    const parts = chunk(builtTiles(items).map((t) => ({ ...t, compact: true })), sb.sheetBeats ?? 12);
+    const names = sheetNames(dir, base, parts.length);
+    const hash = cutHash(raw, { motion: motion?.list ?? null });
+    parts.forEach((tiles, i) => sheetPng(tiles, names[i], { columns: sb.builtColumns ?? sb.columns ?? 3, tileWidth: width, work: join(dir, `work-built-${i + 1}`), header: `Built cut: ${raw.name ?? base}   Cut ${hash.slice(0, 8)}   beats ${tiles[0].beat} to ${tiles.at(-1).beat}`, font: pickFont(config) }));
+    const missing = items.filter((t) => !t.image).length;
+    console.log(`storyboard --built: cut ${hash.slice(0, 8)}, ${items.length} beats in ${parts.length} image${parts.length === 1 ? '' : 's'} (${fmtTimeline(timelineStarts(readCut(raw, { config })).at(-1).end)} long)${missing ? `, ${missing} frame(s) could not be taken` : ''}`);
+    for (const n of names) console.log(`  sheet  ${n}`);
+    process.exit(0);
+  } catch (e) {
+    fail(e.message);
+  }
+}
 try {
   const dir = join(config.paths.output, 'storyboard');
   mkdirSync(dir, { recursive: true });

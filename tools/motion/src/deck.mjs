@@ -30,8 +30,8 @@ const Y = [0, -22, -40, 18, 18]
 const ROT = [-1, 2.2, 4, -2.5, -2.5]
 const SHADE = [0, 0.12, 0.28, 0.4, 0.4]
 
-/** the card's place and size in the design box */
-export const CARD = { left: 240, top: 125, w: 1440, h: 830 }
+/** the card's place and size in the design box: the card is 880 of 1080 tall and the stack behind it reaches about 95 percent (full height) */
+export const CARD = { left: 200, top: 119, w: 1520, h: 880 }
 
 /** where a card at position `pos` is drawn; a negative pos slides it off to the left with a slight spin */
 export function deckPose(pos) {

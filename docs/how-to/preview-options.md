@@ -23,6 +23,10 @@ One page, `<output>/previews/<slug>/index.html`. It opens from disk and needs no
 
 A voice line that needs more time than its sketch has is flagged on the page and in the terminal. That means the seconds in the spec are too short for the words.
 
+## Notes on the page
+
+Under the options there is a notes box. Pin a frame of the current clip or of the sketch, write the note, add it, and copy all of them as one numbered batch with timeline times. See [review notes](review-notes.md).
+
 ## Steps
 
 1. Fact-check the claim an option makes first (a log, a re-run of the real code). Put the source in the option's `check.source`. A checked option without a source is refused.

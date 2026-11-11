@@ -5,6 +5,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import vm from 'node:vm';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -255,4 +256,38 @@ test('yt cut preview <spec> dispatches on the file: a spec makes the sketch page
   const c = run(p.specFile, '--no-voice');
   assert.equal(c.status, 1);
   assert.match(c.stderr, /different cut list/);
+});
+
+test('the options page has pinned review notes: numbered, timeline times, one batch to copy', { skip, timeout: 120000 }, async () => {
+  const p = project();
+  preview(p.ctx);
+  const r = await sketchPreview({ root: p.root, config: p.config, file: p.specFile, raw: p.spec }, { voice: false, log: () => {} });
+  const html = fs.readFileSync(r.page, 'utf8');
+  assert.equal((html.match(/class="pins"/g) ?? []).length, p.spec.options.length);
+  assert.match(html, /id="rn"/);
+  assert.match(html, /Copy all as one batch/);
+  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+  for (const s of scripts) new vm.Script(s); // every inline script is valid
+  const all = scripts.find((s) => s.includes('var list=[]'));
+  const notes = all.slice(all.indexOf('(function(){\nvar list=[]'));
+  // a hand-made page: two pins buttons, a clip that has played 1.5 s into the second replaced beat, an option 0.5 s in
+  const els = {};
+  const el = (extra = {}) => ({ handlers: {}, value: '', textContent: '', children: [], dataset: {}, addEventListener(t, f) { this.handlers[t] = f; }, appendChild(c) { this.children.push(c); }, focus() {}, set innerHTML(v) { this.children = []; }, ...extra });
+  for (const id of ['nl', 'nt', 'nx', 'nmsg', 'nf', 'nclear', 'ncopy']) els[id] = el();
+  const sec = { querySelector: (q) => (q === 'video' ? { currentTime: 4.5 } : { currentTime: 0.5 }) };
+  const box = el({ dataset: { opt: 'card', now: JSON.stringify([{ c: 0, len: 3, tl: 0 }, { c: 3, len: 3, tl: 10 }]), new: '10' }, closest: () => sec });
+  const copied = [];
+  const ctx = { document: { getElementById: (id) => els[id], querySelectorAll: () => [box], createElement: () => el() }, localStorage: { getItem: () => null, setItem() {} }, location: { pathname: '/x' }, navigator: { clipboard: { writeText: (t) => { copied.push(t); return { then: (ok) => ok() }; } } } };
+  vm.runInNewContext(notes, ctx);
+  const click = (side) => box.handlers.click({ target: { closest: () => ({ dataset: { side } }) } });
+  click('now');
+  assert.equal(els.nt.value, '0:11.5', 'the 4.5 s mark of the clip is 1.5 s into the second beat, which starts at 10 s');
+  els.nx.value = 'title is late';
+  els.nf.handlers.submit({ preventDefault() {} });
+  click('new');
+  assert.equal(els.nt.value, '0:10.5');
+  els.nx.value = 'draw the wire first';
+  els.nf.handlers.submit({ preventDefault() {} });
+  els.ncopy.handlers.click();
+  assert.deepEqual(copied, ['1. 0:11.5 (card, now) title is late\n2. 0:10.5 (card, new) draw the wire first']);
 });

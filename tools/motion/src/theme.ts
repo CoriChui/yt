@@ -6,6 +6,8 @@ export type Theme = {
   colors: { bg: string; panel: string; line: string; ink: string; dim: string; match: string; fail: string; accent: string };
   highlight: { fail: string; point: string; pass: string; quote: string; number: string };
   stage: string;
+  /** the one backdrop of every shot (config look.motion.backdrop); see backdrop.mjs. Left out, the neutral default is used. */
+  backdrop?: Record<string, unknown>;
   font: string;
   mono: string;
   /** a hand-written face for doodles and loops (same idea as look.sketch.font) */
@@ -32,8 +34,11 @@ export const useTheme = (theme?: Partial<Theme>): Theme => ({
   paper: { ...PLAIN.paper, ...(theme?.paper ?? {}) },
 });
 
-/** Timing defaults, in seconds (callouts 0.2-0.4, reveals 0.5-1.5 per step, ease-out). */
-export const TIMING = { callout: 0.3, step: 0.8, stagger: 0.08 };
+/**
+ * Seconds between lines that have no time of their own (Card, Lines, Deck): a fallback for the voice's word times. The moves themselves
+ * take their durations and curves from the kit's token table (kit/tokens.mjs), not from here.
+ */
+export const TIMING = { step: 0.8 };
 
 /** The frame a scene is rendered at (the format prop); the renderer passes the cut list's (or config's). */
 export type Format = { width: number; height: number; fps: number };

@@ -11,6 +11,7 @@ import { Lines } from './Lines';
 import { Notes } from './Notes';
 import { Picture } from './Picture';
 import { Quote } from './Quote';
+import { KitPreview } from './kit/Preview';
 import { Format } from './theme';
 
 const STUDIO: Format = { width: 1920, height: 1080, fps: 30 };
@@ -25,6 +26,7 @@ const scenes: [string, React.FC<any>, Defaults][] = [
   ['Lines', Lines, { seconds: 5, lines: [{ text: 'A line' }, { text: 'Another line' }] }],
   ['Quote', Quote, { seconds: 5, text: 'A quote', who: 'Someone', source: 'a log' }],
   ['Deck', Deck, { seconds: 6, cards: [{ title: 'First' }, { title: 'Second' }] }],
+  ['KitPreview', KitPreview, { seconds: 12 }],
   ['Notes', Notes, { seconds: 5, pages: [{ lines: ['A line of text'] }] }],
 ];
 

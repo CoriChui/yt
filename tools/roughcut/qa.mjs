@@ -45,15 +45,22 @@ import * as mk from './lib/qa-marks.mjs';
 import { checkPlan } from './lib/qa-plan.mjs';
 import * as px from './lib/qa-pixels.mjs';
 import { renderHtml } from './lib/qa-report.mjs';
+import { beatTextFromFrames, mergeBeatText, renderTranscript, textFile, timelineWords } from './lib/qa-transcript.mjs';
+import { voiceFile } from './lib/voice-mix.mjs';
 import { checkStamp, cutStampOf } from './lib/stamp.mjs';
 import { applySeverity, rulesKey } from './lib/qa-state.mjs';
 import { applyWaivers, changedWaivers, checkWaivers, sourceSignature } from './lib/qa-waivers.mjs';
 import { measureStill } from './lib/still.mjs';
 import { checkCamera, checkCaptionZone, fitMove, grayOfFile, linesInCaptionZone } from './lib/qa-camera.mjs';
-import { checkEdgeRows, checkEmptyStart, contentShare, edgeInk, rgbFrame } from './lib/qa-designed.mjs';
+import { checkEdgeRows, checkEmptyEnd, checkEmptyStart, contentShare, edgeInk, rgbFrame } from './lib/qa-designed.mjs';
 import { checkCardRows, checkRealFootage } from './lib/qa-layout.mjs';
+import { checkHeadingOverlap } from './lib/qa-heading.mjs';
 import { checkReplay } from './lib/qa-replay.mjs';
 import { checkUnderlineRows, hexRgb, phraseLine, underlineBelow } from './lib/qa-underline.mjs';
+import { heightFlags } from './lib/qa-height.mjs';
+import { backdropFlags } from './lib/qa-backdrop.mjs';
+import { deadStretch, linearMoves, moveSpeeds, oneStagger, referenceFlag, staggerSets, stripDistance } from './lib/qa-look.mjs';
+import { readStrip, stripFile } from './lib/ref-strip.mjs';
 import { checkApprovedVoice, highlightVoice, readCaptions } from './lib/qa-voice.mjs';
 import { checkDesignWords, checkIllustrations, checkQuoteSources, checkVoiceWords } from './lib/qa-words.mjs';
 import { voiceInputs } from './lib/voice-mix.mjs';
@@ -191,7 +198,7 @@ export function bandOnScreen(samples, t, { th, frame } = {}) {
 }
 
 /** Rules whose flags belong to the cut as a whole; a --changed run works them out again instead of carrying them over. */
-const GLOBAL_RULES = new Set(['stale-preview', 'length', 'markers', 'offline', 'gap', 'no-render', 'structure', 'continuity', 'same-graphic', 'loudness-step', 'waiver', 'hook-audio', 'voice-approved', 'banned-design-word', 'banned-voice-word', 'illustration-label', 'replayed-footage', 'card-row', 'real-footage-count', 'privacy-props', 'privacy-final']);
+const GLOBAL_RULES = new Set(['stale-preview', 'length', 'markers', 'offline', 'gap', 'no-render', 'structure', 'continuity', 'same-graphic', 'loudness-step', 'waiver', 'hook-audio', 'voice-approved', 'banned-design-word', 'banned-voice-word', 'one-stagger', 'illustration-label', 'replayed-footage', 'card-row', 'real-footage-count', 'privacy-props', 'privacy-final']);
 
 /**
  * The key of what a beat shows: the render's key, or for raw footage the clip, its cut and the recording
@@ -255,7 +262,7 @@ export function collect({ root, config, file, raw }, opts = {}) {
   const captions = path.resolve(root, expandHome(config.captions?.srt ?? 'captions.srt'));
   return {
     stamp: cutStampOf({ raw, file, root }),
-    root, config, th, frame, file, cutBase, dir, focus, motion, shots, picks, keys, last, only, changed, statePath, previewFile, rules, rulesChanged,
+    root, config, raw, th, frame, file, cutBase, dir, focus, motion, shots, picks, keys, last, only, changed, statePath, previewFile, rules, rulesChanged,
     captionsFile: captions, statePathBase: path.join(dir, `${cutBase}-qa`), ...lay, opts,
     shotFor: shotsByBeat(motion?.shots ?? [], lay.beats),
     sel: (b) => !only || only.has(b.n),
@@ -372,6 +379,7 @@ function cutChecks(I, flag, byN) {
     return n === undefined ? [] : [{ beat: n, shot }];
   });
   for (const f of [...checkCardRows(shotItems, I.frame.width, I.th.cardRow), ...checkRealFootage(beats, I.th.realFootage)]) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
+  for (const f of checkHeadingOverlap(shotItems)) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
   // a motion shot's items arrive before the last half second of the shot
   for (const b of beats) {
     const shot = I.shotFor.get(b.n);
@@ -515,6 +523,11 @@ async function pixelChecks(I, flag, plans, fxTargets, meta) {
     const need = [...wanted].sort((a, b) => a - b);
     const lines = await readText(I, need.map((k) => ({ file: frameFiles[k] })));
     const linesAt = (k) => lines.get(frameFiles[k]) ?? [];
+    // what each checked beat shows in words, for the text view next to the report (lib/qa-transcript.mjs)
+    I.beatText = {};
+    beats.forEach((b, i) => {
+      if (I.sel(b) && perBeat[i].length) I.beatText[b.n] = { label: b.label ?? '', lines: beatTextFromFrames(perBeat[i].map((k) => frameFiles[k]), lines, th.pixels) };
+    });
 
     const username = os.userInfo().username;
     const leak = readLeak();
@@ -618,6 +631,14 @@ async function pixelChecks(I, flag, plans, fxTargets, meta) {
         const st = measureStill(gray, k0, k1, th);
         const v = xt.stillVerdict(b, { ...st, t: st.t - b.start }, xt.heldOnScreen(b.held, samples), th);
         if (v) flag(b, 'still-picture', v.severity, v.evidence);
+      }
+      // look rules on designed scenes (lib/qa-look.mjs): a long still hold, a move at constant speed
+      if (gray && b.type === 'graphic' && b.len > 0) {
+        const k0 = Math.ceil((b.start + th.inBeat.startSkip) * gray.fps);
+        const k1 = Math.floor((b.end - th.inBeat.endSkip) * gray.fps);
+        const dead = deadStretch(gray, k0, k1, { cfg: th, deadSec: I.config.motion?.deadSec ?? 4 });
+        if (dead) flag(b, dead.rule, dead.severity, dead.evidence, b.start + dead.t);
+        for (const f of linearMoves(moveSpeeds(gray, Math.ceil(b.start * gray.fps), Math.floor(b.end * gray.fps), { cfg: th }), { cfg: th, t0: b.start })) flag(b, f.rule, f.severity, f.evidence, f.t);
       }
       const blk = px.coverage(black, b.start, b.end) * b.len;
       if (blk > P.blackAllow) flag(b, 'black', 'error', `${blk.toFixed(1)} s of black frames`);
@@ -778,7 +799,7 @@ async function designedChecks(I, flag, pixels) {
     const kb = frameOf(b, b.start + C.toAt * b.len);
     if (kb <= ka) return null;
     const [a, c] = await Promise.all([grayOfFile(files[ka]), grayOfFile(files[kb])]);
-    return a && c ? { beat: b.n, move: fitMove(a, c), span: (kb - ka) / fps / b.len } : null;
+    return a && c ? { beat: b.n, move: fitMove(a, c), span: (kb - ka) / fps / b.len, sec: b.len } : null;
   }));
   for (const f of checkCamera(rows.filter(Boolean), C)) flag(I.beats[f.beat - 1], f.rule, f.severity, f.evidence);
   const Z = I.th.captionZone;
@@ -786,6 +807,19 @@ async function designedChecks(I, flag, pixels) {
   const lines = await readText(I, picks.map(({ k }) => ({ file: files[k] })));
   const zoneRows = picks.map(({ b, k }) => ({ beat: b.n, at: k / fps, lines: linesInCaptionZone(lines.get(files[k]) ?? [], Z, I.th.pixels.labelStrip) })).filter((r) => r.lines.length);
   for (const f of checkCaptionZone(zoneRows, Z)) flag(I.beats[f.beat - 1], f.rule, f.severity, f.evidence, f.t);
+  // each designed scene against the reference strip of its kind, when there is one (lib/ref-strip.mjs)
+  const L = I.th.look;
+  await Promise.all(beats.map(async (b) => {
+    const shot = I.shotFor.get(b.n);
+    const file = shot ? stripFile(shot.composition, { cfg: I.th }) : null;
+    const strip = file ? readStrip(file) : null;
+    if (!strip || b.len < 1) return;
+    const g = await xt.clipGrayPooled(I.previewFile, b.start, b.len, L.refFrames / b.len, L.refW, L.refH);
+    const samples = Array.from({ length: g.count }, (_, i) => ({ at: (i + 0.5) / g.count, gray: g.buf.subarray(i * g.n, (i + 1) * g.n), w: g.w, h: g.h }));
+    if (!samples.length) return;
+    const f = referenceFlag(stripDistance(strip, samples, { cfg: I.th }), shot.composition, { cfg: I.th });
+    if (f) flag(b, f.rule, f.severity, f.evidence);
+  }));
   // ink on the top, left and right edges, from three of the jpgs of each beat
   const E = I.th.edgeText;
   const edgeRows = await Promise.all(beats.map(async (b) => {
@@ -804,6 +838,15 @@ async function designedChecks(I, flag, pixels) {
     return { beat: b.n, shares: got.filter(Boolean).map((f) => contentShare(f, S.w, S.h, S)) };
   }));
   for (const f of checkEmptyStart(startRows, S)) flag(I.beats[f.beat - 1], f.rule, f.severity, f.evidence);
+  // a card whose content has left before the end: frames straight from the preview, the last moment backwards
+  const N = I.th.emptyEnd;
+  const count = Math.ceil(N.maxSec / N.step) + 2;
+  const endRows = await Promise.all(beats.map(async (b) => {
+    const ts = Array.from({ length: count }, (_, i) => b.len - 0.04 - i * N.step).filter((t) => t > 0);
+    const got = await Promise.all(ts.map((t) => rgbFrame(I.previewFile, { t: b.start + t, w: N.w, h: N.h })));
+    return { beat: b.n, shares: got.filter(Boolean).map((f) => contentShare(f, N.w, N.h, N)) };
+  }));
+  for (const f of checkEmptyEnd(endRows, N)) flag(I.beats[f.beat - 1], f.rule, f.severity, f.evidence);
 }
 
 /** Motion scenes: marks drawn before their animation, two marks on one text, outlined digits with inner lines. */
@@ -846,6 +889,20 @@ async function motionChecks(I, flag) {
   for (const list of perBeat) outer.list.push(...list);
 }
 
+/** Designed shots whose siblings arrive at one equal gap (lib/qa-look.mjs). Reads the motion props, so it runs on every run. */
+function staggerChecks(I, flag) {
+  for (const shot of I.motion?.shots ?? []) {
+    const n = [...shotsByBeat([shot], I.beats).keys()][0];
+    const b = n === undefined ? null : I.beats[n - 1];
+    if (!b) continue;
+    const props = { ...(I.motion?.defaults?.[shot.composition] ?? {}), ...shot.props };
+    for (const set of staggerSets(props, { min: I.th.look.staggerMin })) {
+      const f = oneStagger(set.starts, { path: set.path, cfg: I.th });
+      if (f) flag(b, f.rule, f.severity, f.evidence);
+    }
+  }
+}
+
 /** Footage beats with a highlight: the same underline, finished in time. */
 function focusPropChecks(I, flag) {
   for (const b of I.beats.filter((x) => I.sel(x) && x.fx)) {
@@ -876,6 +933,7 @@ export async function check(I) {
   const byN = new Map(beats.map((b) => [b.n, b]));
   const meta = { cut: path.basename(I.file), beats: beats.length, timelineSec: Number(I.tlTotal.toFixed(3)), fps: I.th.pixels.qaFps, mode: opts.changed ? (I.last ? `changed: ${I.changed.length} of ${beats.length} beats${I.rulesChanged ? ' (QA rules changed)' : ''}` : 'changed: no earlier run, all beats') : I.only ? `beats ${[...I.only].join(',')}` : 'full' };
   cutChecks(I, flag, byN);
+  staggerChecks(I, flag);
   const { plans, fxTargets } = planChecks(I, flag, byN);
   const pixels = await pixelChecks(I, flag, plans, fxTargets, meta);
   if (opts.final) {
@@ -884,6 +942,12 @@ export async function check(I) {
   }
   try {
     await designedChecks(I, flag, pixels);
+    if (fs.existsSync(I.previewFile) && !I.opts.layoutOnly) {
+      // frame height of designed beats, and one backdrop for every beat (lib/qa-height.mjs, lib/qa-backdrop.mjs)
+      const sel = (list) => list.filter((b) => I.sel(b) && b.len > 0).map((b) => ({ ...b, n: b.n, start: b.start, end: b.end }));
+      for (const f of heightFlags(I.previewFile, sel(beats.filter((b) => b.kind === 'clip' && b.type === 'graphic')), I.config)) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
+      for (const f of backdropFlags(I.previewFile, sel(beats.filter((b) => b.kind === 'clip')), I.config)) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
+    }
     await motionChecks(I, flag);
     focusPropChecks(I, flag);
     resolveChecks(I, flag);
@@ -895,6 +959,25 @@ export async function check(I) {
 }
 
 // ---- step 3: report ----
+
+/**
+ * The text view of the cut (lib/qa-transcript.mjs) and the text read in each beat's frames, kept in <base>-text.json so a
+ * --changed run still shows the beats it did not read. A failure here never fails the QA run: the view says what went wrong.
+ */
+function writeTextView(I, result) {
+  const { beats, opts } = I;
+  const keep = `${I.statePathBase}-text.json`;
+  try {
+    const text = mergeBeatText(readJson(keep, {}), I.beatText ?? {}, beats);
+    if (!opts.noState) fs.writeFileSync(keep, JSON.stringify(text));
+    const shots = new Map();
+    for (const [n, s] of shotsByBeat(I.motion?.shots ?? [], beats)) shots.set(n, { ...s, props: { ...(I.motion?.defaults?.[s.composition] ?? {}), ...s.props } });
+    const w = timelineWords({ raw: I.raw, read: I.cut, config: I.config, voiceFile: voiceFile({ root: I.root, config: I.config }) });
+    fs.writeFileSync(textFile(I.statePathBase), renderTranscript({ result, beats, shots, words: w.words, wordsNote: w.note, text, th: I.th }));
+  } catch (e) {
+    fs.writeFileSync(textFile(I.statePathBase), `Cut check text view: not written (${e.message})\n`);
+  }
+}
 
 /** Carries the last flags of the beats a --changed run did not look at, applies waivers, writes the files and the state. */
 export function report(I, { flags, meta, pixels }) {
@@ -946,6 +1029,7 @@ export function report(I, { flags, meta, pixels }) {
   const html = renderHtml(result, kept, pixels.thumbs, opts.now ?? new Date());
   fs.writeFileSync(`${base}.json`, JSON.stringify(result, null, 2) + '\n');
   fs.writeFileSync(`${base}.html`, html);
+  writeTextView(I, result);
   if (pixels.tmp) fs.rmSync(pixels.tmp, { recursive: true, force: true });
 
   // remember what each checked beat looked like, so --changed knows what to check next time, and
@@ -964,7 +1048,7 @@ export function report(I, { flags, meta, pixels }) {
     }
     fs.writeFileSync(I.statePath, JSON.stringify(state, null, 1) + '\n');
   }
-  return { ...result, files: { html: `${base}.html`, json: `${base}.json` }, ok: counts.error === 0 };
+  return { ...result, files: { html: `${base}.html`, json: `${base}.json`, text: textFile(base) }, ok: counts.error === 0 };
 }
 
 /** The whole run: collect, check, report. ctx is { root, config, file, raw } as the other steps take. */
@@ -1000,6 +1084,6 @@ export async function runQa(ctx, opts = {}) {
   for (const [rule, ns] of Object.entries(rules).sort()) console.log(`  ${rule.padEnd(18)} beats ${[...new Set(ns)].join(', ')}`);
   listWaivers();
   if (r.meta.baseline) console.log(`  baseline: ${r.meta.baseline}`);
-  console.log(`  ${r.files.html}\n  ${r.files.json}`);
+  console.log(`  ${r.files.html}\n  ${r.files.json}\n  ${r.files.text} (text view: read this before asking for frames)`);
   return r.ok;
 }

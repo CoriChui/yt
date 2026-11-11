@@ -1,0 +1,32 @@
+# Add sound cues
+
+A sound cue is a short effect, one per visual event: a tick when a line lands, a soft thud when a card sets down. Cues come from the sound library in `assets/sfx/` and nowhere else. Never make or synthesise a cue. Every file in the folder has a line in `assets/sfx/SOURCES.md` (name, URL, licence, date), so a claim on a file can be answered in minutes. `SOURCES.md` also lists what to download by hand; the folder starts empty.
+
+Place cues with an `sfx` list in the cut list:
+
+```json
+"sfx": [
+  { "at": "0:07.5", "file": "tick_001.ogg", "gain": -9 },
+  { "at": 31, "file": "impactSoft_medium_000.ogg", "pitch": -2 }
+]
+```
+
+`at` is a timeline time (`h:mm:ss`, `m:ss` or seconds). `file` is a name in the library, with no path. `gain` is in dB (-60 to 0, -6 by default). `pitch` is in semitones (-12 to 12, 0 by default); a small change helps when a cue repeats. `lint` checks the time is inside the cut and the file is in the library.
+
+## How loud
+
+AGENTS.md: a cue sits at least 12 dB under the voice and never peaks above it. The preview mix measures the voice recording's peak and the cue file's peak, and turns a cue down until `file peak + gain` is `audio.sfx.maxBelowVoiceDb` (12) under the voice peak. It never turns one up. A turned-down cue is named in the warnings of `yt cut preview`. With no voice recording there is nothing to hold the cues under, so their levels are as written and the preview says so.
+
+Each cue ends with a short fade-out, `audio.sfx.tailMs` (150 ms). The cues are mixed as one bed next to the voice and the music bed, so the loudness check (`loudness-step`, the preview's level) counts them. The voice duck (`audio.duckDb`) lowers the clips' own sound only, not the cues.
+
+## Check
+
+- `yt audio sfx list` lists the library and names any file with no SOURCES line.
+- `yt audio sfx check [cut.json]` lists the cues with their levels against the voice ceiling and names a cue whose file has no SOURCES line.
+- `yt cut lint` fails on a cue whose file is not in the library.
+
+## Settings
+
+`audio.sfx` in `config/defaults.json`: `dir` (default `assets/sfx`, relative to the foundation), `maxBelowVoiceDb` (12) and `tailMs` (150). A video's `video.json` can change them.
+
+The cues are in the preview mix, not yet in the FCPXML: add the same sounds in Resolve from the library when the cut is imported.

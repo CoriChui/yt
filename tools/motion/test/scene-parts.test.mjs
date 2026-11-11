@@ -4,7 +4,7 @@ import { test } from 'node:test'
 
 import { sceneProblems, CHECKED_SCENES } from '../lib/props.mjs'
 import { CARD, deckBehind, deckPose, deckProgress } from '../src/deck.mjs'
-import { fitSize, RATIO, rowsOf, stack } from '../src/layout.mjs'
+import { FILL, FILL_MARGIN, fitSize, RATIO, rowsOf, stack } from '../src/layout.mjs'
 import { loopPath } from '../src/loop.mjs'
 import { pieces, sheetRows, sheetSize } from '../src/notesText.mjs'
 import { doneAt, markedWords, wordsShown } from '../src/quoteMarks.mjs'
@@ -41,6 +41,19 @@ test('stack: lines are placed top to bottom without overlap, inside the margins,
   }
   const one = stack(['One'], {})[0]
   assert.ok(Math.abs(one.y + one.h / 2 - 540) < 2, 'a single line is centred')
+})
+
+test('stack with grow: a short list fills the frame height (92 percent), a line never takes another row, and the width still limits', () => {
+  const lines = ['Three tries', 'Two failed', 'One worked']
+  const boxes = stack(lines, { w: 1520, grow: true })
+  const span = boxes[2].y + boxes[2].h - boxes[0].y
+  assert.ok(span >= 0.85 * 1080 && span <= 0.92 * 1080 + 1, `spans ${span}`)
+  assert.ok(boxes[0].y >= FILL_MARGIN - 1 && boxes[2].y + boxes[2].h <= 1080 - FILL_MARGIN + 1)
+  assert.ok(boxes.every(b => b.rows === 1))
+  assert.ok(boxes[0].size > stack(lines, { w: 1520 })[0].size)
+  const wide = stack(['a line that is long enough to be limited by the width of the box long'], { w: 1520, grow: true })[0]
+  assert.ok(wide.rows <= 2, 'the width limits it, not the height')
+  assert.equal(FILL, 0.92)
 })
 
 test('stack: fewer lines are set bigger', () => {
@@ -106,7 +119,8 @@ test('two sheets sit inside the frame, apart from each other and from the edges'
   const leftEdge = 960 - 60 - S.w
   const rightEdge = 960 + 60 + S.w
   assert.ok(leftEdge >= 96 && 1920 - rightEdge >= 96, 'at least 5 percent of the width from each edge')
-  assert.ok(S.h <= 1080 - 2 * 100)
+  assert.ok(S.h <= 1080 * FILL && S.h + 24 >= 1080 * 0.85, 'a sheet fills the frame height (full height, no caption reserve)')
+  assert.ok(sheetSize(1).h <= 1080 * FILL && sheetSize(1).h + 24 >= 1080 * 0.85)
 })
 
 // ---- deck
@@ -190,7 +204,8 @@ test('prop checks: Doodle', () => {
   const pop = { image: 'file:~/a.png', at: 0.3, hold: 2, x: 0.5, y: 0.5, h: 0.4, tilt: -3 }
   assert.deepEqual(sceneProblems('Doodle', { pop }), [])
   assert.match(sceneProblems('Doodle', {})[0], /needs pop/)
-  assert.match(sceneProblems('Doodle', { pop: { ...pop, hold: undefined } })[0], /pop\.hold/)
+  assert.deepEqual(sceneProblems('Doodle', { pop: { ...pop, hold: undefined } }), [], 'no hold: the card leaves as the shot ends')
+  assert.match(sceneProblems('Doodle', { pop: { ...pop, hold: 'long' } })[0], /pop\.hold/)
   assert.match(sceneProblems('Doodle', { pop: { ...pop, x: 3 } })[0], /pop\.x/)
   assert.match(sceneProblems('Doodle', { pop: { ...pop, h: 1.4 } })[0], /pop\.h/)
 })
@@ -232,4 +247,12 @@ test('prop checks: Notes', () => {
   assert.match(sceneProblems('Notes', { pages: [{ ...page, glow: 'missing' }] })[0], /glow "missing" is not in its lines/)
   assert.match(sceneProblems('Notes', { pages: [{ lines: Array(40).fill('line') }] })[0], /cut lines/)
   assert.match(sceneProblems('Notes', { pages: [{ ...page, from: 'left' }, { ...page, from: 'left' }] }).join(), /different sides/)
+})
+
+test('Doodle exit: with a hold it starts at + hold; without one it ends with the shot, so the stage is never left empty', async () => {
+  const { exitStart } = await import('../src/popMotion.mjs')
+  assert.equal(exitStart({ at: 0.3, hold: 2.2 }, 4, 0.44), 2.5)
+  assert.ok(Math.abs(exitStart({ at: 0.3 }, 4, 0.44) - 3.56) < 1e-9)
+  assert.ok(Math.abs(exitStart({ at: 0.3 }, 7, 0.44) - 6.56) < 1e-9, 'a longer shot, a later exit')
+  assert.equal(exitStart({ at: 0.3 }, 0.5, 0.44), 0.8, 'a very short shot keeps the card up half a second first')
 })

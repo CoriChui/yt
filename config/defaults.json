@@ -60,7 +60,8 @@
     "motion": {
       "colors": { "bg": "#1e1e2e", "panel": "#26263a", "line": "#3a3a52", "ink": "#ece6da", "dim": "#7c7c8c", "match": "#58d854", "fail": "#f83800", "accent": "#3cbcfc" },
       "highlight": { "fail": "#f87171", "point": "#f2b33d", "pass": "#4fd27a", "quote": "#f2b33d", "number": "#f2b33d" },
-      "stage": "#0a0c14",
+      "stage": "#151618",
+      "backdrop": { "centre": "#26272b", "edge": "#151618", "vignette": 1.6, "cy": 0.45, "shotHeight": 0.92, "radius": 8, "shadow": { "blur": 30, "alpha": 0.55, "dy": 14 }, "grid": false },
       "font": "-apple-system, 'Helvetica Neue', Arial, sans-serif",
       "mono": "Menlo, monospace",
       "hand": "\"Bradley Hand\", \"Comic Sans MS\", cursive",
@@ -75,6 +76,7 @@
     }
   },
   "preview": { "voice": { "name": "Samantha", "wpm": 165 }, "leadSec": 0.25, "maxLengthDiffSec": 0.5 },
+  "review": { "host": "0.0.0.0", "port": 0, "idleMinutes": 60 },
   "qa": {
     "severity": {},
     "replay": { "minSec": 0.3 },
@@ -83,8 +85,11 @@
     "realFootage": { "srcs": [], "max": 3, "skipLabels": [] },
     "edgeText": { "band": 3, "contrast": 90, "limit": 0.03, "at": [0.15, 0.5, 0.9], "w": 480, "h": 270 },
     "emptyStart": { "at": [0.1, 0.2, 0.3, 0.4], "contrast": 40, "minShare": 0.005, "w": 480, "h": 270 },
+    "emptyEnd": { "maxSec": 0.5, "step": 0.1, "contrast": 40, "minShare": 0.005, "w": 480, "h": 270 },
     "underline": { "tol": 60, "minShare": 0.04, "minPx": 6, "maxRows": 1, "settle": 0.15, "w": 960, "h": 540 },
     "captionZone": { "top": 0.78, "minChars": 3, "at": [0.35, 0.6, 0.85, 0.97] },
+    "height": { "minShare": 0.85, "fill": 0.92, "at": [0.4, 0.7, 0.92], "w": 480, "h": 270, "contentDiff": 16, "contentLine": 0.03 },
+    "backdrop": { "tolerance": 6, "patch": 0.04, "fullSpread": 24, "roughness": 3, "minBeats": 3, "at": [0.2, 0.5, 0.8], "w": 480, "h": 270 },
     "illustration": { "words": ["illustration", "made up", "made-up", "not real", "not the real thing"] },
     "gate": { "ssimChanged": 0.985, "baselineAt": [0.25, 0.5, 0.75], "lengthTolSec": 1.5, "zoomed": 1.05, "spotAt": 0.72 },
     "plan": {
@@ -114,6 +119,13 @@
     "glyphs": { "bigFrac": 0.2, "holeMinPx": 150, "closePx": 1 },
     "focus": { "lateAt": 0.7, "drawAfterKind": 0.55 },
     "guards": { "lateElementSec": 0.5, "lateFootageShare": 0.04, "revealSec": 0.5, "cardStartSec": 0.25, "cardStepSec": 0.8 },
+    "look": {
+      "provisional": true, "deadArea": 0.02,
+      "staggerMin": 7, "staggerTol": 0.01,
+      "fps": 6, "fitShrink": 2, "minDiff": 0.6, "maxGain": 0.75, "linearMinSteps": 4, "linearMinSpeed": 0.08, "linearCv": 0.15,
+      "refDir": "skills/motion-craft/refs", "refBlocks": [16, 9], "refFrames": 8, "refW": 64, "refH": 36, "refMaxDistance": 0.25
+    },
+    "batch": { "enabled": false, "adapter": null, "keychain": null, "lookFrames": 4, "maxFrames": 400 },
     "stillPicture": { "provisional": true, "measure": "content", "maxSec": 3, "cardMaxSec": 6, "area": 0.04, "contentArea": 0.03, "contentLevel": 24, "minContentShare": 0.01, "revealHoldMaxSec": 4 }
   },
   "loudness": { "maxStepLu": null, "windowSec": 3 },
@@ -129,7 +141,9 @@
     "cleanup": ["highpass=f=80", "afftdn=nr=8:nf=-50:tn=0"], "deess": "deesser=i=0.3",
     "targetLufs": -14, "peakDbtp": -1, "peakMargin": 0.5, "lra": 11, "toleranceLu": 1, "rate": 48000, "maxWpm": 180,
     "lead": 0.25, "tail": 0.3, "captionSlack": 0.2, "duckDb": -12,
-    "pictureSync": { "beforeSec": 0.5, "afterSec": 1, "ocrStepSec": 0.5, "level": "error" }
+    "pictureSync": { "beforeSec": 0.5, "afterSec": 1, "ocrStepSec": 0.5, "level": "error" },
+    "sfx": { "dir": "assets/sfx", "maxBelowVoiceDb": 12, "tailMs": 150 },
+    "wordTiming": { "dtw": true, "preset": "large.v3.turbo", "offsetSec": 0.14, "calibrated": false }
   },
   "guard": {
     "denyCommands": ["googleapis\\.com/upload/youtube", "\\byoutube\\b.*\\bupload\\b", "\\bbutler\\s+push\\b"],
@@ -137,7 +151,7 @@
     "noRecall": ["yt shipped*", "yt marker*", "yt hook pick*", "yt scout verdict*", "just verdict*", "yt rec stop*", "yt rec start*", "yt obs setup*", "yt storyboard approve*"],
     "heavyCommands": ["\\bffmpeg\\b", "\\byt\\s+build\\b", "\\bremotion\\s+render\\b", "\\bwhisper-cli\\b", "\\byt\\s+cast\\b", "\\byt\\s+audio\\s+(?:cleanup|loudness|transcribe)\\b", "\\bagg\\b", "\\byt\\s+cut\\s+calibrate-still\\b", "\\byt\\s+storyboard\\b(?!\\s+(?:approve|status)\\b)"]
   },
-  "resolve": { "maxTestedMajor": 20, "scriptName": "yt_import", "project": null, "hookAudioCheck": false, "waitSec": 180 },
+  "resolve": { "maxTestedMajor": 20, "pinnedVersion": null, "scriptName": "yt_import", "project": null, "hookAudioCheck": false, "waitSec": 180, "prune": { "keepNewest": 3, "pattern": "\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}$" } },
   "obs": { "url": "ws://localhost:4455", "timeoutMs": 5000, "keychain": { "service": "obs-websocket", "account": "yt" } },
   "recording": {
     "scenes": {
@@ -155,8 +169,11 @@
   "apps": {},
   "browser": { "path": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" },
   "moments": { "longToolMs": 120000, "turnGapMs": 60000, "approxMs": 30000, "sessionLogs": null, "entrypoints": ["cli"], "footageDirs": ["~/Movies"] },
-  "motion": { "skillsRepo": "https://github.com/remotion-dev/skills.git", "skillsCommit": "a2824c67f8b4585c294a8101db9f9f0ad3c643f8" },
-  "storyboard": { "columns": 3, "tileWidth": 640, "font": "/System/Library/Fonts/Supplemental/Arial Unicode.ttf" },
+  "motion": {
+    "skillsRepo": "https://github.com/remotion-dev/skills.git", "skillsCommit": "a2824c67f8b4585c294a8101db9f9f0ad3c643f8",
+    "tokens": {}, "transitions": { "budget": 3 }, "deadSec": 4, "grain": 0.02, "drift": 0.005, "peakDrift": 0.02
+  },
+  "storyboard": { "columns": 3, "tileWidth": 640, "sheetBeats": 12, "font": "/System/Library/Fonts/Supplemental/Arial Unicode.ttf" },
   "wall": { "enabled": false, "cwd": null, "probes": [] },
   "cast": {
     "theme": "1e1e2e,cdd6f4,45475a,f38ba8,a6e3a1,f9e2af,89b4fa,f5c2e7,94e2d5,a6adc8,585b70,f37799,89d88b,ebd391,74a8fc,f2aede,6bd7ca,bac2de",

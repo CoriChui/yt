@@ -4,7 +4,7 @@
 //                    is a real improvement on no move, and larger than qa.camera.maxMove (scaled by the span)
 //   caption-overlap  OCR lines whose bottom is below qa.captionZone.top of the frame (the burned-in label strip is not content)
 
-import { DEFAULT_QA } from './qa-config.mjs';
+import { DEFAULT_MOTION, DEFAULT_QA } from './qa-config.mjs';
 import { ffmpeg } from './ffpool.mjs';
 
 export const GRAY_W = 240;
@@ -62,13 +62,22 @@ export function fitMove(a, b, w = GRAY_W, h = GRAY_H) {
   return { scale: best.s, dx: best.dx / w, dy: best.dy / h, gain: base > 0 ? best.d / base : 1, base };
 }
 
-/** Does the move exceed the budget? span: the share of the beat the two frames are apart. Returns the problem text or null. */
-export function cameraProblem(m, span = 1, th = DEFAULT_QA.camera) {
+/**
+ * The scale a beat may gain from the kit's own slow drift (tools/motion/src/kit): `rate` a second (config motion.drift, or motion.peakDrift on a
+ * story peak) over the `sec` seconds the two frames are apart (the beat's length times span). The drift is the kit's, capped by config, so it is not a camera move.
+ */
+export const driftAllowance = (drift, sec, span = 1) => Math.max(0, drift?.rate ?? 0) * Math.max(0, sec ?? 0) * Math.max(0, span);
+
+/**
+ * Does the move exceed the budget? span: the share of the beat the two frames are apart. `drift` is the scale the kit's drift may add (driftAllowance);
+ * it widens the scale budget only, a shift is never the kit's drift. Returns the problem text or null.
+ */
+export function cameraProblem(m, span = 1, th = DEFAULT_QA.camera, drift = 0) {
   const budget = th.maxMove * Math.max(0.2, span);
   if (m.base < th.minDiff || m.gain > th.maxGain) return null; // nothing differs, or no move explains the difference
   const sc = Math.abs(m.scale - 1);
   const sh = Math.max(Math.abs(m.dx), Math.abs(m.dy));
-  if (sc >= budget) return `the whole picture scales by ${(sc * 100).toFixed(1)}% over the beat (at most ${(th.maxMove * 100).toFixed(1)}%): a camera move`;
+  if (sc >= budget + drift) return `the whole picture scales by ${(sc * 100).toFixed(1)}% over the beat (at most ${(th.maxMove * 100).toFixed(1)}%): a camera move`;
   if (sh >= budget) return `the whole picture moves by ${(sh * 100).toFixed(1)}% of the frame over the beat (at most ${(th.maxMove * 100).toFixed(1)}%): a camera move`;
   return null;
 }
@@ -79,11 +88,11 @@ export async function grayOfFile(file) {
   return r.status === 0 && r.stdout.length === GRAY_W * GRAY_H ? new Uint8Array(r.stdout) : null;
 }
 
-/** rows: [{ beat, move, span }] */
-export function checkCamera(rows, th = DEFAULT_QA.camera) {
+/** rows: [{ beat, move, span, sec? }]; sec is the beat's length, which gives the kit's drift its allowance (drift: { rate } from config motion.drift). */
+export function checkCamera(rows, th = DEFAULT_QA.camera, drift = DEFAULT_MOTION.drift !== undefined ? { rate: DEFAULT_MOTION.drift } : null) {
   const flags = [];
   for (const r of rows) {
-    const p = cameraProblem(r.move, r.span, th);
+    const p = cameraProblem(r.move, r.span, th, r.sec ? driftAllowance(drift, r.sec, r.span) : 0);
     if (p) flags.push({ beat: r.beat, rule: 'camera-move', severity: 'warn', evidence: p });
   }
   return flags;

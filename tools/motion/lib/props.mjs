@@ -20,9 +20,10 @@ const CHECKS = {
   },
   Doodle(p, bad) {
     const o = p.pop
-    if (!o || typeof o !== 'object') return bad('needs pop: { image, at, hold, x, y, h, tilt }')
+    if (!o || typeof o !== 'object') return bad('needs pop: { image, at, hold (optional), x, y, h, tilt }')
     if (!isStr(o.image)) bad('pop needs image ("file:~/path.png")')
-    for (const k of ['at', 'hold', 'x', 'y', 'h', 'tilt']) if (!isNum(o[k])) bad(`pop.${k} must be a number`)
+    for (const k of ['at', 'x', 'y', 'h', 'tilt']) if (!isNum(o[k])) bad(`pop.${k} must be a number`)
+    if (o.hold !== undefined && !isNum(o.hold)) bad('pop.hold must be a number (or left out: the card then leaves as the shot ends)')
     if (isNum(o.x) && (o.x < 0 || o.x > 1)) bad('pop.x is a fraction of the frame width (0 to 1)')
     if (isNum(o.y) && (o.y < 0 || o.y > 1)) bad('pop.y is a fraction of the frame height (0 to 1)')
     if (isNum(o.h) && (o.h <= 0 || o.h > 0.9)) bad('pop.h is a fraction of the frame height (up to 0.9)')
