@@ -6,6 +6,7 @@
 // yt audio script [cut.json]                      voiceover.txt (what the owner reads) and the cue sheet
 // yt audio retime <words.json> [--write]          each beat timed to its line in the recording; --write applies it
 // yt audio captions [words.json] [cut.json]       the final captions (config captions.srt) from the timed voice
+// yt audio picture [cut.json]                     every number and name said is on screen at the word (config audio.pictureSync)
 //
 // Every output goes to <output>/audio/. Nothing is ever written into voice/ or another raw folder.
 import { spawnSync } from 'node:child_process';
@@ -20,16 +21,20 @@ import { audioDir, cleanupArgs, fixArgs, measureArgs, modelPath, outputProblem, 
 import { splitCaptions, toSrt } from './lib/captions.mjs';
 import { formatReport, judge, parseLoudnorm } from './lib/loudness.mjs';
 import { finalCaptions } from './lib/final-captions.mjs';
-import { loadTiming, matchSpans, retimePlan, timingFile, voiceSpans } from './lib/retime.mjs';
+import { loadTiming, matchSpans, retimePlan, timingFile, voicePieces, voiceSpans } from './lib/retime.mjs';
 import { readSource, sha256File, sourceFile, writeSource } from './lib/source.mjs';
 import { protect } from '../rec/lib/protect.mjs';
 import { voiceFile } from '../roughcut/lib/voice-mix.mjs';
 import { readCut } from '../roughcut/lib/cut.mjs';
 import { voiceoverScript } from './lib/script.mjs';
 import { checkGlossary, parseGlossary, wordsFromWhisper } from './lib/whisper.mjs';
-import { fmtTimeline } from '../roughcut/lib/timeline.mjs';
+import { fmtTimeline, timelineStarts } from '../roughcut/lib/timeline.mjs';
+import { checkVoicePicture } from './lib/picture-sync.mjs';
+import { motionListFor, shotsByBeat } from '../roughcut/lib/shot-beats.mjs';
+import { ocrCache } from '../roughcut/lib/ocr.mjs';
+import { sampleText } from '../roughcut/verify.mjs';
 
-const USAGE = 'usage: yt audio script [cut.json] | cleanup <in> [--deess] | loudness <file> [--fix] | transcribe <voice> [--glossary file] | script-check <words.json> [script.txt] | retime <words.json> [cut.json] [--write] | captions [words.json] [cut.json]';
+const USAGE = 'usage: yt audio script [cut.json] | cleanup <in> [--deess] | loudness <file> [--fix] | transcribe <voice> [--glossary file] | script-check <words.json> [script.txt] | retime <words.json> [cut.json] [--write] | captions [words.json] [cut.json] | picture [cut.json]';
 
 function fail(msg) {
   console.error(`yt audio: ${msg}`);
@@ -353,7 +358,72 @@ function captions(ctx, argv) {
   console.log(`wrote ${srt}`);
 }
 
-const COMMANDS = { script, retime, captions, cleanup, loudness, transcribe, 'script-check': scriptCheck };
+// yt build runs this after the captions step once a real voice is timed. Before that it says so and passes.
+async function picture(ctx, argv) {
+  const { pos } = parseArgs(argv, {});
+  if (pos.length > 1) fail('usage: yt audio picture [cut.json]');
+  if (!voiceFile(ctx)) {
+    console.log('yt audio picture: no real voice yet (voice.file is not set), nothing to check');
+    return;
+  }
+  let timing;
+  try {
+    timing = loadTiming(ctx.config, { voiceFile: voiceFile(ctx) });
+  } catch (e) {
+    fail(e.message);
+  }
+  if (!timing) {
+    console.log(`yt audio picture: the voice is not timed yet (no ${timingFile(ctx.config)}), nothing to check`);
+    return;
+  }
+  const { file, raw } = readCutFile(ctx, pos[0]);
+  const a = ctx.config.audio;
+  const words = readWords(timing.words);
+  let read, pieces;
+  try {
+    read = readCut(raw, { config: ctx.config });
+    pieces = voicePieces(raw, read, matchSpans(raw, timing.spans, { config: ctx.config }), { lead: timing.lead ?? a.lead, tail: timing.tail ?? a.tail });
+  } catch (e) {
+    fail(e.message);
+  }
+  const starts = timelineStarts(read);
+  const beats = read.beats.map((b, i) => ({ n: i + 1, label: b.label ?? '', start: starts[i].start, end: starts[i].end, kind: b.kind }));
+  const byBeat = raw.beats.map((_, i) => pieces.find((p) => p.beat === i + 1) ?? null);
+  const heard = byBeat.map((p) => (p ? words.filter((w) => w.start >= p.from - 0.011 && w.end <= p.to + 0.011) : null));
+  const motion = motionListFor(file, ctx.root)?.list ?? {};
+  const shots = (motion.shots ?? []).map((shot) => ({ shot, n: [...shotsByBeat([shot], raw.beats).keys()][0] }));
+  const shotsOf = (b) => shots.filter((x) => x.n === b.n).map((x) => ({ ...x.shot, props: { ...(motion.defaults?.[x.shot.composition] ?? {}), ...x.shot.props } }));
+  // footage: OCR of the source frames under the window, read through the verify step's cache
+  const step = a.pictureSync?.ocrStepSec ?? 0.5;
+  const languages = ctx.config.privacy?.ocrLanguages ?? [];
+  const cache = ocrCache(path.join(ctx.config.paths.output, 'verify', 'ocr-cache.json'), { languages });
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-picture-'));
+  const footageText = async (b, from, to) => {
+    const rb = read.beats[b.n - 1];
+    const media = read.media?.[rb.src];
+    if (rb.kind !== 'clip' || !media || !fs.existsSync(media)) return [];
+    const speed = rb.speed ?? 1;
+    const src = (t) => rb.inSec + (t - b.start) * speed;
+    const lo = Math.floor((src(from) + 1e-9) / step) * step;
+    const hi = Math.max(lo, Math.min(src(to), rb.inSec + rb.durSec));
+    const samples = await sampleText(media, Math.max(0, lo), hi, step, { cache, languages, jobs: ctx.config.verify.jobs, tmp, cacheDir: ctx.config.paths.cacheDir });
+    return samples.map((s) => ({ t: b.start + (s.t - rb.inSec) / speed, text: s.lines.join(' ') }));
+  };
+  let r;
+  try {
+    r = await checkVoicePicture({ beats, raws: raw.beats, words: heard, toTimeline: byBeat.map((p) => p?.toTimeline ?? null), config: ctx.config, shotsOf, footageText });
+  } catch (e) {
+    fail(e.message);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+  for (const p of r.problems) console.log(`${p.level}: ${p.message}`);
+  const errors = r.problems.filter((p) => p.level === 'error').length;
+  console.log(`yt audio picture: ${r.checked} number(s) and name(s) said, ${r.problems.length} not on screen at the word`);
+  if (errors) fail(`${errors} voice-to-picture problem(s) in ${file}`);
+}
+
+const COMMANDS = { picture, script, retime, captions, cleanup, loudness, transcribe, 'script-check': scriptCheck };
 
 const [cmd, ...rest] = process.argv.slice(2);
 if (!Object.hasOwn(COMMANDS, cmd ?? '')) {

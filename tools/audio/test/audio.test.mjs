@@ -223,3 +223,17 @@ test('a second cleanup or loudness --fix never changes a file an earlier timelin
     assert.notEqual(sha(out), was, `${cmd}: the output was not rewritten`)
   }
 })
+
+test('picture says so in one line and passes while there is no real voice, and while it is not timed', () => {
+  const none = videoFolder()
+  writeFileSync(join(none.root, 'cut.json'), JSON.stringify({ name: 'C', fps: 30, media: {}, beats: [{ label: 'A', placeholder: 2, voice: 'It ran forty two checks.' }] }))
+  const r = none.run('picture')
+  assert.equal(r.status, 0, r.stderr)
+  assert.match(r.stdout, /no real voice yet/)
+  assert.equal(r.stdout.trim().split('\n').length, 1)
+  const set = videoFolder({ voice: { file: '/nowhere/voice.wav' } })
+  writeFileSync(join(set.root, 'cut.json'), JSON.stringify({ name: 'C', fps: 30, media: {}, beats: [{ label: 'A', placeholder: 2, voice: 'It ran forty two checks.' }] }))
+  const s = set.run('picture')
+  assert.equal(s.status, 0, s.stderr)
+  assert.match(s.stdout, /not timed yet/)
+})

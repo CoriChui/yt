@@ -28,7 +28,7 @@ function durationOf(file) {
 }
 
 /** OCR lines at each time in [from, to] by step, through the cache. */
-async function sampleText(media, from, to, step, { cache, languages, jobs, tmp, cacheDir }) {
+export async function sampleText(media, from, to, step, { cache, languages, jobs, tmp, cacheDir }) {
   const times = []
   for (let t = from; t <= to + 1e-9; t += step) times.push(Math.round(t * 10) / 10)
   if (times.some(t => cache.get(cache.key(media, t)) === undefined)) {

@@ -12,14 +12,14 @@ import { DEFAULT_QA } from './qa-config.mjs';
 
 const g = (th) => ({ ...DEFAULT_QA.guards, ...th });
 
-/** Every revealed item of a shot: [{ text, at, dur }]. An object with a numeric `at` anywhere in the props is one. */
+/** Every revealed item of a shot: [{ text, at, dur, node }] (node: the props object it is). An object with a numeric `at` anywhere in the props is one. */
 function revealed(shot, th) {
   const items = [];
   const label = (o) => String(o.text ?? o.label ?? o.name ?? o.title ?? 'an item').slice(0, 40);
   const walk = (v) => {
     if (Array.isArray(v)) v.forEach(walk);
     else if (v && typeof v === 'object') {
-      if (typeof v.at === 'number') items.push({ text: label(v), at: v.at, dur: typeof v.dur === 'number' ? v.dur : th.revealSec });
+      if (typeof v.at === 'number') items.push({ text: label(v), at: v.at, dur: typeof v.dur === 'number' ? v.dur : th.revealSec, node: v });
       for (const x of Object.values(v)) walk(x);
     }
   };
@@ -28,7 +28,7 @@ function revealed(shot, th) {
   if (shot.composition === 'Card' || shot.composition === 'Lines') {
     const step = typeof shot.props?.step === 'number' ? shot.props.step : th.cardStepSec;
     (shot.props?.lines ?? []).forEach((l, i) => {
-      if (l && typeof l.at !== 'number') items.push({ text: label(l), at: th.cardStartSec + i * step, dur: th.revealSec });
+      if (l && typeof l.at !== 'number') items.push({ text: label(l), at: th.cardStartSec + i * step, dur: th.revealSec, node: l });
     });
   }
   // the Deck scene: a card with no `at` comes forward at 0.8 s plus one step per card before it (the first is there from the start);
@@ -36,16 +36,19 @@ function revealed(shot, th) {
   if (shot.composition === 'Deck') {
     const step = typeof shot.props?.step === 'number' ? shot.props.step : 1.6;
     (shot.props?.cards ?? []).forEach((c, i) => {
-      if (i > 0 && c && typeof c.at !== 'number') items.push({ text: label(c), at: 0.8 + i * step, dur: th.revealSec });
+      if (i > 0 && c && typeof c.at !== 'number') items.push({ text: label(c), at: 0.8 + i * step, dur: th.revealSec, node: c });
     });
   }
   if (shot.composition === 'Notes') {
     (shot.props?.pages ?? []).forEach((p, i) => {
-      if (p && typeof p.at !== 'number') items.push({ text: `sheet ${i + 1}`, at: 0.2 + i * 0.8, dur: th.revealSec });
+      if (p && typeof p.at !== 'number') items.push({ text: `sheet ${i + 1}`, at: 0.2 + i * 0.8, dur: th.revealSec, node: p });
     });
   }
   return items;
 }
+
+/** The revealed items of a shot with config qa.guards thresholds (missing ones default): [{ text, at, dur, node }]. */
+export const revealedItems = (shot, th) => revealed(shot, g(th));
 
 /**
  * Items of a motion shot that are still arriving in the last `lateElementSec` of its `seconds`: `at` plus the

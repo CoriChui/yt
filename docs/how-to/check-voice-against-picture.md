@@ -1,0 +1,53 @@
+# Check the voice against the picture
+
+AGENTS.md says a number is spoken only when the picture shows it. The line-vs-picture check (`yt cut honesty`) already asks that every number and name in a voice line is on screen somewhere in its beat. This check asks it at the right moment: once the real voice is timed, every number and name must be on screen when the word is said.
+
+```
+yt audio picture [cut.json]
+```
+
+`yt build` runs it as the `picture` step, after `captions` and before `timeline`, when `voice.file` is set. It is an error: the build stops.
+
+## What it needs
+
+- `voice.file` in `video.json` and a timed voice (`yt audio retime ... --write`, see [time-the-voice.md](time-the-voice.md)). It reads the word times from the words file that retime names, and moves each word to the timeline through the same voice pieces the FCPXML and the captions use.
+- With no `voice.file`, or a voice that is not timed yet, it prints one line saying so and passes. A draft is never failed for lacking a voice. A voice that changed since the timing is a failure, as in the captions step.
+
+## What it checks
+
+For each voiced beat it finds the numbers and names the line says, with the time of the words in the recording:
+
+- Numbers and names are the ones the line-vs-picture check uses: `numbersIn`, the plain rates and bare counts of `story.numberAllow`, and `namesIn` with `picture.ignoreWords`. A number said as "forty two" or heard as "42" is the same number. A name the transcript split in two words ("kettle wick") is still found.
+- Things in the script that were not heard are not checked here. `yt audio script-check` names those.
+
+The text must be on screen at some moment between `beforeSec` before the word starts and `afterSec` after it ends, on the timeline. The window can reach into the next or the previous beat.
+
+- Designed beats (a motion shot in `motion.json` draws them): read from the props, no frames. Text with no reveal time of its own is there from the start. A Lines or Card line, a Deck card or a Notes sheet is there from its `at`, or from the scene's default time (the same defaults the `late-element` rule uses). Text counts when it is on screen at any moment of the window. Every string in the props counts, except timing, file and colour keys. A number counts only under `num`, `number`, `value` or `count`.
+- Footage beats: OCR of the source frames under the window, every `ocrStepSec`, read through the verify OCR cache (`<output>/verify/ocr-cache.json`). A footage beat's `numbersShown` and `held` text count for the whole beat, as in the line-vs-picture check.
+- A graphic beat with no shot in `motion.json` is read as footage.
+
+## What it says
+
+One line per miss, by timeline time:
+
+```
+error: beat 3 "Title card" at 0:05.0: "42" said at 0:05.8 is on screen only from 0:08.2, after 0:07.3 (the window is 0.5 s before the word to 1 s after it)
+error: beat 3 "Title card" at 0:05.0: "42" said at 0:05.8 is not on screen between 0:05.3 and 0:07.3 (...); on screen instead: "Result", "all green"
+```
+
+Fix by moving the reveal earlier (`at` in the shot), moving the line in the voice (a retake, with the owner), or showing the thing in the picture. Do not add the number to `numbersShown` unless the picture really shows it.
+
+## Known limits
+
+- A footage beat whose focus plan crops or dims the text is judged on the whole frame, not on the crop.
+- A designed text that leaves the screen early is still counted as shown from its reveal to the end of the shot.
+- OCR can misread small text. A beat with proof text in `verify` or `held` that is really on screen can be claimed with `numbersShown`.
+
+## Config
+
+`audio.pictureSync` in `config/defaults.json` (a `video.json` can override it):
+
+- `beforeSec` (0.5): how long before the word starts the text may already be on screen.
+- `afterSec` (1): how long after the word ends it may still arrive.
+- `ocrStepSec` (0.5): the gap between OCR frames in a footage window.
+- `level` (`error`): `warn` lists the misses and lets the build go on.

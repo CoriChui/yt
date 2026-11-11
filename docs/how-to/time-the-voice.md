@@ -13,7 +13,8 @@ Every output goes to `<output>/audio/`. Nothing is written into `voice/` or anot
 5. `yt audio retime <words.json>` writes a proposal to `<output>/audio/retime.json` and prints each change by timeline time. For each voiced beat it sets `voiceAt`, the start of the line, with a lead of `audio.lead` (0.25 s) and a tail of `audio.tail` (0.3 s). Where lead, line and tail run past the beat, the beat grows. The extra comes from the source after the beat's `out`, or the slate stays up longer for a placeholder. Show the beats that grow and the lines never heard. Run it again with `--write` only on the owner's yes: that is the one step that changes `cut.json`.
 6. Set `voice.file` in `video.json` to the same leveled file that was transcribed. After a retake, or after the words are transcribed again, run retime again. The timeline, the captions and the packaging check refuse a voice that is not the one timed.
 7. `yt audio captions` writes `captions.srt` (config `captions.srt`) from the real voice, at the same timeline times as the voice track.
-8. `yt cut preview --focus`, then `yt build`.
+8. `yt audio picture` checks that every number and name said is on screen at the word: [check-voice-against-picture.md](check-voice-against-picture.md). `yt build` runs it once the voice is timed.
+9. `yt cut preview --focus`, then `yt build`.
 
 ## What the voice changes in the build
 

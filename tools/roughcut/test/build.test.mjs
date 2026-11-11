@@ -46,6 +46,13 @@ test('by default the captions step is yt audio captions, run on the cut list', (
   assert.ok(!names(none).includes('captions'))
 })
 
+test('with a real voice set, the voice-to-picture check runs after the captions and before the timeline', () => {
+  const steps = buildSteps('/v/cut.json', { config: { ...config, voice: { ...config.voice, file: '/v/voice.wav' } }, root: '/v' })
+  assert.deepEqual(names(steps).slice(5, 9), ['focus', 'captions', 'picture', 'timeline'])
+  assert.deepEqual(args(steps, 'picture'), ['audio', 'picture', '/v/cut.json'])
+  assert.ok(!names(buildSteps('/v/cut.json', { config, root: '/v' })).includes('picture'))
+})
+
 test('stops at the first failing step, shows its last lines, and logs the times', async () => {
   const dir = tmp()
   const printed = []
