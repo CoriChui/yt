@@ -27,7 +27,7 @@ So the storyboard works on a half-built cut. Notes come back by timeline time, a
 
 The top of the storyboard page is a timeline of the whole cut, drawn before the cards (`tools/storyboard/lib/timeline-html.mjs`). Its times and counts are the ones `yt cut story` and `yt cut lint` print, and every time on it is a timeline time. The lanes, top to bottom:
 
-- Time: a ruler with a tick every 10 s (every 30 s or 60 s on a long cut), and a marker where `yt cut story` has a finding.
+- Time: a ruler with a tick every 10 s (every 30 s or 60 s on a long cut), and a marker at every beat a `yt cut story` finding names.
 - Scenes: one band per scene, in order. A scene that comes back later is a new band.
 - Beats: one block per beat, as wide as the beat is long. A block never gets narrower than `storyboard.timeline.minBlockPx` (default 6 pixels), so a very short beat can still be clicked. The lanes then widen and scroll, and everything stays lined up. Peaks are marked.
 - Voice: where each voice line starts and how long it runs. The lane's heading says where the timing comes from: estimated (words and the temporary voice's speed, which is a guess), or measured (a recording or a draft voice). A line that runs past its beat shows how far.

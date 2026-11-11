@@ -252,12 +252,19 @@ test('Unicode, spaces, #, ?, % and quotes in labels come through unchanged and e
   assert.equal(JSON.parse(dataOf(p)).beats[0].label, label)
 })
 
-test('the numbers line shows the model numbers, and each finding with a beat gets a ruler marker', () => {
+test('the numbers line shows the model numbers, and every beat a finding names gets a ruler marker', () => {
   const t = build(loadFixtureCut())
   const p = timelineHtml(t, { config })
   assert.ok(p.body.includes(`${t.numbers.artifactPct}%`))
   assert.match(p.body, /story-missing/)
-  assert.equal((p.body.match(/class="tl-find /g) || []).length, t.findings.filter((f) => f.beats.length).length)
+  const many = t.findings.find((f) => f.beats.length > 1)
+  assert.ok(many, 'the fixture has a finding on several beats')
+  assert.equal((p.body.match(/class="tl-find /g) || []).length, t.findings.reduce((s, f) => s + f.beats.length, 0))
+  // each marker of that finding names all its beats
+  const all = `(beats ${many.beats.map((b) => b.n).join(', ')})`
+  const titles = [...p.body.matchAll(/<path class="tl-find [^>]*><title>([^<]*)<\/title>/g)].map((m) => m[1]).filter((x) => x.includes(` ${many.rule}:`))
+  assert.equal(titles.length, many.beats.length)
+  for (const x of titles) assert.ok(x.endsWith(all), x)
 })
 
 test('the status outline is in the stylesheet, not overridden, and selection and focus keep it', () => {

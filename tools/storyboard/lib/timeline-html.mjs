@@ -165,11 +165,15 @@ export function timelineHtml(timeline, { config, draft = null, htmlDir = null } 
     labelEnd = from + w;
     ruler += `<text class="tl-tick-label" x="${atEnd ? x - 3 : x + 3}" y="11"${atEnd ? ' text-anchor="end"' : ''}>${esc(k.label)}</text>`;
   }
+  // one marker at the start of every beat a finding names; each marker's tooltip lists all of them
   for (const f of finds) {
-    const x = X(f.beats[0].start ?? 0);
     const c = f.level === 'error' ? fail : warn;
     const y = LANES.ruler;
-    ruler += `<path class="tl-find ${esc(f.level)}" d="M${x - 4} ${y} L${x + 4} ${y} L${x} ${y - 9} Z" fill="${esc(c)}"><title>${esc(f.level)} ${esc(f.rule)}: ${esc(f.detail)} (beat ${esc(f.beats[0].n)})</title></path>`;
+    const where = f.beats.length > 1 ? `beats ${f.beats.map((b) => b.n).join(', ')}` : `beat ${f.beats[0].n}`;
+    for (const b of f.beats) {
+      const x = X(b.start ?? 0);
+      ruler += `<path class="tl-find ${esc(f.level)}" d="M${x - 4} ${y} L${x + 4} ${y} L${x} ${y - 9} Z" fill="${esc(c)}"><title>${esc(f.level)} ${esc(f.rule)}: ${esc(f.detail)} (${esc(where)})</title></path>`;
+    }
   }
   if (!beats.length) ruler += emptyNote('ruler', 'no beats');
   else if (!finds.length) ruler += emptyNote('ruler', 'no findings').replace('x="6"', `x="${Math.max(6, Math.min(W - 70, 6))}"`).replace(/y="\d+"/, `y="${LANES.ruler - 3}"`);
