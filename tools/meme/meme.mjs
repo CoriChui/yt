@@ -15,9 +15,10 @@ import { memeDir } from './lib/vault.mjs'
 import { YouTubeBlocked, getMemes } from './lib/get.mjs'
 import { motionListFor } from '../roughcut/lib/shot-beats.mjs'
 import { PY_SCRIPTS, memeSettings, pyArgs } from './lib/py.mjs'
-import { cutStampOf } from '../roughcut/lib/stamp.mjs'
+import { cutStamp, cutStampOf } from '../roughcut/lib/stamp.mjs'
+import { clipWindow, cutClips, pageHtml, previewClock, previewProblem } from './lib/page.mjs'
 
-const USAGE = 'usage: yt meme search|fetch|process|vault|beats|check|list|edit|get|cut <args>'
+const USAGE = 'usage: yt meme search|fetch|process|vault|beats|check|list|edit|get|cut|page <args>'
 
 function passthrough(sub, args, { config }) {
   const { cmd, argv, env } = pyArgs(sub, args, { config })
@@ -161,6 +162,38 @@ const cutCmd = guarded(([file], ctx) => {
   return 0
 })
 
+// yt meme page: <output>/memes/index.html, with a clip of the meme preview around each meme. Refuses without a
+// meme preview that matches cut.memes.json. Times are meme-cut times, mapped to preview times beat by beat.
+const pageCmd = guarded(([file], ctx) => {
+  const cut = loadCut(file, ctx)
+  const { proposal, stale } = loadProposal(cut, ctx)
+  if (staleNote(stale)) return 1
+  const dir = memeDir(ctx.config)
+  const cutFile = join(dir, 'cut.memes.json')
+  const previewFile = join(ctx.config.paths.output, 'preview', 'cut.memes.mp4')
+  const problem = previewProblem({ previewFile, cutFile, root: ctx.root })
+  if (problem) throw new Error(problem)
+  const found = motionListFor(cut.path, ctx.root)
+  const r = insertMemes(cut.raw, found?.list ?? null, proposal, {
+    memeDir: dir, videoDir: dirname(cut.path), motionDir: found ? dirname(found.file) : null, beats: cut.beats,
+  })
+  const onDisk = JSON.parse(readFileSync(cutFile, 'utf8'))
+  if (cutStamp(r.cut, { motion: r.motion }) !== cutStampOf({ raw: onDisk, file: cutFile, root: ctx.root })) {
+    throw new Error('cut.memes.json does not match the proposal now; run yt meme cut and yt cut preview again')
+  }
+  const clock = previewClock(onDisk, { config: ctx.config })
+  const items = proposal.memes.filter((m) => r.map[m.n] != null).map((m) => ({ n: m.n, ...clipWindow(m, r.map[m.n], clock) }))
+  const ffmpeg = (args) => {
+    const x = spawnSync('ffmpeg', args, { encoding: 'utf8' })
+    return { status: x.error ? 1 : (x.status ?? 1), stderr: x.error ? x.error.message : x.stderr }
+  }
+  const { clips } = cutClips(items, { previewFile, outDir: join(dir, 'page'), ffmpeg })
+  const out = join(dir, 'index.html')
+  writeAll([[out, pageHtml(proposal, r.map, { clips, beats: cut.beats })]])
+  console.log(out)
+  return 0
+})
+
 // subcommand -> (args, { config, root }) => exit code
 export const HANDLERS = {
   ...Object.fromEntries(PY_SCRIPTS.map(s => [s, (args, ctx) => passthrough(s, args, ctx)])),
@@ -170,6 +203,7 @@ export const HANDLERS = {
   edit: editCmd,
   get: getCmd,
   cut: cutCmd,
+  page: pageCmd,
 }
 
 export async function main(argv) {
