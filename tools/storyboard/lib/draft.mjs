@@ -49,15 +49,20 @@ const probeSeconds = (file) => {
   return r.status === 0 && Number.isFinite(s) ? s : null
 }
 
-/** The sidecar of this cut's draft with `video` and `sidecarFile` added, or null when there is none or it cannot be read. */
+/**
+ * The sidecar of this cut's draft with `video` and `sidecarFile` added, or null when there is none. A sidecar that
+ * cannot be read or has the wrong shape is { broken: true, why, video, sidecarFile }, so the page names it.
+ */
 export function readDraft(config, file) {
   const p = draftPaths(config, file)
+  if (!fs.existsSync(p.sidecar)) return null
+  const broken = { broken: true, why: `the draft file ${path.basename(p.sidecar)} cannot be read, run yt storyboard --draft`, video: p.video, sidecarFile: p.sidecar }
   try {
     const d = JSON.parse(fs.readFileSync(p.sidecar, 'utf8'))
-    if (!d || typeof d !== 'object' || !Array.isArray(d.beats)) return null
+    if (!d || typeof d !== 'object' || Array.isArray(d) || !Array.isArray(d.beats)) return broken
     return { ...d, video: p.video, sidecarFile: p.sidecar }
   } catch {
-    return null
+    return broken
   }
 }
 
@@ -67,6 +72,7 @@ export function readDraft(config, file) {
  */
 export function draftState(draft, { raw, file, root = null, totalSec, maxDiffSec = 0.5, readSeconds = probeSeconds }) {
   if (!draft) return { ok: false, why: 'no draft yet' }
+  if (draft.broken) return { ok: false, why: draft.why }
   if (!draft.video || !fs.existsSync(draft.video)) return { ok: false, why: 'the draft video is gone' }
   const now = cutStampOf({ raw, file, root })
   if (checkStamp(draft.video, now, { fix: 'yt storyboard --draft' }) || draft.cutHash !== now) return { ok: false, why: OUT_OF_DATE }

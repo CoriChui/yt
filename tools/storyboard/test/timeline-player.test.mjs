@@ -89,3 +89,11 @@ test('a draft made without say shows the estimate with the reason, and its notes
   assert.ok(line, 'the draft line is there')
   assert.match(line[1], /Notes: no draft voice: say not found; beat 3: its picture x\.mp4 is gone, so the draft shows the slate instead\./)
 })
+
+test('a draft file that cannot be read is its own line on the page, not "No draft video yet"', () => {
+  const r = timelinePage(raw, ctx({ broken: true, why: 'the draft file cut-draft.json cannot be read, run yt storyboard --draft' }))
+  assert.ok(r)
+  assert.match(r.body, /No usable draft video: the draft file cut-draft\.json cannot be read, run yt storyboard --draft\./)
+  assert.doesNotMatch(r.body, /No draft video yet/)
+  assert.doesNotMatch(r.body, /<video/)
+})

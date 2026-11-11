@@ -222,6 +222,19 @@ test('readDraft and draftState: none, current, a changed cut, a gone video, a wr
   assert.equal(draftPaths(p.config, p.file).sidecar, path.join(p.out, 'v', 'storyboard', 'cut-draft.json'))
 })
 
+test('a draft file that cannot be read has its own reason, never "no draft yet"', async () => {
+  const p = project()
+  const base = { raw: p.ctx().raw, file: p.file, root: p.root, totalSec: 7, maxDiffSec: 0.5, readSeconds: () => 7 }
+  const { sidecar } = draftPaths(p.config, p.file)
+  fs.mkdirSync(path.dirname(sidecar), { recursive: true })
+  for (const text of ['{ not json', '[1, 2]', '{"beats": "x"}']) {
+    fs.writeFileSync(sidecar, text)
+    const d = readDraft(p.config, p.file)
+    assert.equal(d?.broken, true, text)
+    assert.deepEqual(draftState(d, base), { ok: false, why: 'the draft file cut-draft.json cannot be read, run yt storyboard --draft' })
+  }
+})
+
 test('a draft whose stamp was lost is out of date', async () => {
   const p = project()
   const r = await makeDraft(p.ctx(), { recording: () => false, say: null, ff: fakeFf(), run: fakeRun() })
