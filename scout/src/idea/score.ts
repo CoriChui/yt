@@ -76,19 +76,28 @@ export function codeParts(i: CodeInput, cfg: IdeaConfig): Part[] {
 
   const ends = i.trendLifeDays < i.effortDays + cfg.buildBufferDays.value;
   const recent = i.signals.recent;
+  const w = i.signals.window;
+  // the scout had collected nothing in the window: that is missing data, never a quiet 0
+  const noSignalData = w && w.total === 0
+    ? `no signals collected in the last ${cfg.trendDays.value} days${w.newest ? ` (newest is from ${w.newest.slice(0, 10)})` : ''}: run the scout`
+    : undefined;
+  const ageDays = w?.newest ? Math.floor((Date.parse(w.asOf) - Date.parse(w.newest)) / 86400_000) : 0;
+  const stale = ageDays >= 1 ? `; the newest collected signal is ${ageDays} day${ageDays === 1 ? '' : 's'} old` : '';
   const trend = mk('trend', ends ? 0 : clamp(PER_SIGNAL * recent.length),
     ends
       ? `the trend ends before upload (${i.trendLifeDays} days left, about ${i.effortDays + cfg.buildBufferDays.value} days to upload)`
-      : `${recent.length} signal${recent.length === 1 ? '' : 's'} about it in the last ${cfg.trendDays.value} days`,
-    recent.map((r) => r.id));
+      : `${recent.length} signal${recent.length === 1 ? '' : 's'} about it in the last ${cfg.trendDays.value} days${stale}`,
+    recent.map((r) => r.id), ends ? undefined : noSignalData);
 
   const hn = recent.filter((r) => r.source === 'hn').reduce((t, r) => t + r.score, 0);
   const others = recent.filter((r) => r.source !== 'hn').length;
   const p75 = s?.day28?.p75 ?? Infinity;
   const bigMaker = (i.made ?? []).some((m) => m.views > p75);
+  // influence reads both the signals and the recent makers: with either missing it is incomplete, not low
+  const influenceFailed = noSignalData ?? (i.made ? undefined : i.failures.made ?? 'not checked in the quick pass');
   const influence = mk('influence', clamp(hn / HN_DIV + PER_OTHER * others + (bigMaker ? BIG_MAKER : 0)),
     `${hn} HN points, ${others} other signal${others === 1 ? '' : 's'}${bigMaker ? ', a recent maker above the niche' : ''}`,
-    recent.map((r) => r.url));
+    recent.map((r) => r.url), influenceFailed);
 
   return [demand, breakout, competition, trend, influence];
 }

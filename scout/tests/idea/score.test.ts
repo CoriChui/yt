@@ -52,6 +52,37 @@ describe('matchSignals', () => {
   });
 });
 
+describe('missing signal data', () => {
+  beforeEach(() => freshDb());
+  it('matchSignals reports how many signals the window holds and how old the newest one is', () => {
+    expect(matchSignals(ideaTerms('agent builds timer'), NOW, cfg).window).toEqual({ total: 0, newest: null, asOf: NOW.toISOString() });
+    upsertSignal({ id: 'hn:1', source: 'hn', url: 'u1', title: 'Unrelated post', score: 3 }, daysAgo(4));
+    upsertSignal({ id: 'hn:2', source: 'hn', url: 'u2', title: 'Old post', score: 3 }, daysAgo(30));
+    const w = matchSignals(ideaTerms('agent builds timer'), NOW, cfg).window!;
+    expect(w.total).toBe(1);
+    expect(w.newest).toBe(daysAgo(4).toISOString());
+  });
+  it('trend and influence fail, not score 0, when no signal was collected in the window', () => {
+    const signals: SignalMatch = { recent: [], asks: [], window: { total: 0, newest: null, asOf: NOW.toISOString() } };
+    const p = codeParts({ ...base, signals }, cfg);
+    expect(part(p, 'trend')).toMatchObject({ score: null });
+    expect(part(p, 'trend').failed).toMatch(/no signals/);
+    expect(part(p, 'influence')).toMatchObject({ score: null });
+  });
+  it('signals that exist but none about the idea is a real 0, and a stale newest signal is said', () => {
+    const signals: SignalMatch = { recent: [], asks: [], window: { total: 400, newest: daysAgo(4).toISOString(), asOf: NOW.toISOString() } };
+    const t = part(codeParts({ ...base, signals }, cfg), 'trend');
+    expect(t.score).toBe(0);
+    expect(t.failed).toBeUndefined();
+    expect(t.why).toMatch(/newest collected signal is 4 days old/);
+  });
+  it('influence fails when the made-videos check did not run', () => {
+    const p = codeParts({ ...base, made: null, failures: { made: 'quota' } }, cfg);
+    expect(part(p, 'influence')).toMatchObject({ score: null });
+    expect(part(p, 'influence').failed).toMatch(/quota/);
+  });
+});
+
 describe('codeParts', () => {
   it('scores demand, breakout, competition, trend and influence from the data', () => {
     const p = codeParts({ ...base, made: [{ url: 'x', title: 't', channel: 'c', views: 1 }, { url: 'y', title: 't', channel: 'c', views: 1 }] }, cfg);

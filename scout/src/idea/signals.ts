@@ -35,11 +35,14 @@ export function matchSignals(terms: string[], now: Date, cfg: IdeaConfig): Signa
   const signals = getDb()
     .prepare('SELECT id, source, title, score, url FROM signals WHERE last_seen >= ? ORDER BY score DESC')
     .all(since) as SignalMatch['recent'];
+  // how much the scout had collected: zero signals in the window is missing data, not "nobody talks about it"
+  const newest = (getDb().prepare('SELECT MAX(last_seen) AS t FROM signals').get() as { t: string | null }).t;
   const asks = getDb()
     .prepare('SELECT id, text, likes FROM comment_requests ORDER BY likes DESC')
     .all() as SignalMatch['asks'];
   return {
     recent: signals.filter((s) => aboutIdea(terms, s.title)),
     asks: asks.filter((a) => aboutIdea(terms, a.text)),
+    window: { total: signals.length, newest, asOf: now.toISOString() },
   };
 }

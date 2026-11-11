@@ -59,6 +59,8 @@ export interface Outlook {
 export interface SignalMatch {
   recent: { id: string; source: string; title: string; score: number; url: string }[];
   asks: { id: string; text: string; likes: number }[];
+  /** what the scout's database held when the idea was checked; absent in evidence gathered before this was recorded */
+  window?: { total: number; newest: string | null; asOf: string };
 }
 
 export type PartKey = 'demand' | 'breakout' | 'competition' | 'trend' | 'influence' | 'packaging' | 'impact' | 'feasibility';
