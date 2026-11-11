@@ -185,6 +185,19 @@ test('status: a truthy standin flag that is not true counts as a stand-in too (l
   assert.equal(b.status, 'standin')
 })
 
+test('status: a StandIn scene is a stand-in with no flag, or standin: false', { skip }, () => {
+  const w = statusWorld([{ name: 's', beat: 1, composition: 'StandIn' }, { name: 't', beat: 2, composition: 'StandIn', standin: false }], [
+    { label: 'Later', placeholder: 3, note: 'n' },
+    { label: 'Real', src: 'A', in: 0, dur: 3, type: 'graphic', evidence: 'render' },
+  ])
+  render(w, 's.draft.png', 'SS')
+  render(w, 't.draft.png', 'ST')
+  const keys = { s: { draft: 'D', final: 'F', still: { draft: 'SS', final: 'SFS' } }, t: { draft: 'D', final: 'F', still: { draft: 'ST', final: 'SFT' } } }
+  const [a, b] = plan(w, () => keys)
+  assert.equal(a.status, 'standin')
+  assert.equal(b.status, 'standin')
+})
+
 test('status: no render yet and an out of date render are stand-ins', { skip }, () => {
   const w = statusWorld([{ name: 's', beat: 2 }, { name: 'o', beat: 3 }], [
     { label: 'Plain', src: 'A', in: 0, dur: 3, evidence: 'footage' },

@@ -78,6 +78,15 @@ test('a final gate refuses a standin shot on a beat; a plain gate does not', { s
   assert.deepEqual(hits(await gate(p)), []);
 });
 
+test('a StandIn scene with no flag, or standin: false, is still refused in a final', { skip, timeout: 120000 }, async () => {
+  for (const extra of [{ standin: undefined }, { standin: false }]) {
+    const p = project({ shots: [shot(extra)] });
+    const r = await gate(p, { final: true });
+    assert.equal(hits(r).length, 1, JSON.stringify(extra));
+    assert.equal(r.ok, false);
+  }
+});
+
 test('a standin shot that no beat uses is not a stand-in in the cut', { skip, timeout: 120000 }, async () => {
   const p = project({ shots: [shot({ beat: 9 })] });
   assert.deepEqual(hits(await gate(p, { final: true })), []);
@@ -124,6 +133,7 @@ test('a build with a stand-in shot on a placeholder beat plays the slate, never 
   const files = Object.values(cut.media);
   assert.equal(files.length, 1);
   assert.ok(files[0].startsWith(path.join(dir, 'slates')), files[0]);
-  assert.ok(!files.some((f) => f.includes(motionOut)));
+  assert.ok(fs.existsSync(files[0]), 'the slate was made');
+  assert.ok(!Object.values(cut.media).includes(path.join(motionOut, 's.mp4')));
   assert.equal(cut.beats[0].placeholder, true);
 });

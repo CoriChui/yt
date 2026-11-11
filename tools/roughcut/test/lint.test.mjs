@@ -23,6 +23,15 @@ const good = {
   ],
 }
 
+test('lint reads the motion shots: a standin flag that is not true or false is a problem', () => {
+  assert.deepEqual(lint(good, { config, motion: [{ name: 'a', standin: true }, { name: 'b', standin: false }, { name: 'c' }] }).problems.filter(p => /standin/.test(p)), [])
+  for (const v of ['true', 1]) {
+    const p = lint(good, { config, motion: [{ name: 'a', standin: v }] }).problems.filter(x => /standin/.test(x))
+    assert.equal(p.length, 1)
+    assert.match(p[0], /standin must be true or false/)
+  }
+})
+
 test('story thresholds come from config, and the cut can still override them', () => {
   assert.equal(config.story.thresholds.goalBy, 30)
   const late = { ...good, beats: [{ label: 'Pad', placeholder: 25, shows: 'process' }, ...good.beats] }

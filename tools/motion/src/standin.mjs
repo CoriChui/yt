@@ -15,10 +15,10 @@ export function standInHeading(forWhat) {
 }
 
 /**
- * Whether a shot is a stand-in. The flag is meant to be a boolean (standinFlagProblem refuses anything else), but any
+ * Whether a shot is a stand-in: the StandIn scene always is, whatever the flag says. The flag is meant to be a boolean (standinFlagProblem refuses anything else), but any
  * truthy value counts here, so a mistyped flag can never hide a stand-in from the footage check, the status or the final gate.
  */
-export const isStandin = shot => Boolean(shot?.standin)
+export const isStandin = shot => shot?.composition === 'StandIn' || Boolean(shot?.standin)
 
 /** A sentence when a shot's `standin` flag is there and is not true or false, else null. */
 export function standinFlagProblem(shot) {

@@ -66,8 +66,8 @@ function context(args) {
 }
 
 function runLint(args) {
-  const { config, file, raw } = context(args)
-  const { problems } = lint(raw, { config })
+  const { root, config, file, raw } = context(args)
+  const { problems } = lint(raw, { config, motion: motionShots(root) })
   if (!problems.length) {
     // warnings only: beats that cross an unsafe span of their recording (guard 8)
     const ranges = join(config.paths.output, 'verify', 'safe-ranges.json')

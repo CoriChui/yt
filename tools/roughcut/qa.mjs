@@ -65,7 +65,7 @@ import { linearMoves, moveSpeeds, oneStagger, referenceFlag, staggerSets, stripD
 import { readStrip, stripFile } from './lib/ref-strip.mjs';
 import { checkApprovedVoice, highlightVoice, readCaptions } from './lib/qa-voice.mjs';
 import { standinProblems } from './lib/qa-standin.mjs';
-import { checkDesignWords,checkIllustrations, checkQuoteSources, checkVoiceWords } from './lib/qa-words.mjs';
+import { checkDesignWords, checkIllustrations, checkQuoteSources, checkVoiceWords } from './lib/qa-words.mjs';
 import { voiceInputs } from './lib/voice-mix.mjs';
 import { leakWords } from './verify.mjs';
 

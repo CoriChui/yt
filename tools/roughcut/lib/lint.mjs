@@ -5,6 +5,7 @@ import { existsSync } from 'node:fs'
 import { expandHome } from '../../core/lib/project.mjs'
 import { memeSettings } from '../../meme/lib/py.mjs'
 import { vaultIds } from '../../meme/lib/vault.mjs'
+import { standinFlagProblem } from '../../motion/src/standin.mjs'
 import { readCut } from './cut.mjs'
 import { fmtSource, fmtTimeline, rawStarts } from './timeline.mjs'
 
@@ -58,7 +59,7 @@ function memeProblems(raw, { config, vault, where }) {
   return out
 }
 
-export function lint(raw, { config, vault = null }) {
+export function lint(raw, { config, vault = null, motion = [] }) {
   const fps = Number.isInteger(raw?.fps) && raw.fps > 0 ? raw.fps : config.timeline.fps
   const starts = rawStarts(Array.isArray(raw?.beats) ? raw.beats : [], fps).map(s => s.start)
   const problems = validate('cut', raw).map(l => {
@@ -71,5 +72,10 @@ export function lint(raw, { config, vault = null }) {
     problems.push(...e.message.split('\n').slice(1).map(s => s.trim()).filter(Boolean))
   }
   problems.push(...memeProblems(raw, { config, vault, where: rawPlacer(raw, config) }))
+  // the motion shots: a standin flag is true or false, nothing else
+  for (const shot of motion ?? []) {
+    const bad = standinFlagProblem(shot)
+    if (bad) problems.push(bad)
+  }
   return { problems: [...new Set(problems)] }
 }

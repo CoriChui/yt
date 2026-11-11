@@ -52,7 +52,7 @@ Some scenes do not depend on a recording: a diagram, a title card, a chart of nu
 2. Render only that shot: `yt motion render <motion.json> --only <name>` (check `yt rec status` first, and add `--still` for a quick look). The render is kept while its props, its scene code and the look do not change, so the final build reuses it.
 3. Run `yt storyboard`. The beat shows the real render, marked "real render, not wired into the cut yet" while it is still a placeholder.
 
-A scene that does need a recording (a screen that has not been filmed) can have a stand-in: a `StandIn` shot, or any shot with `"standin": true` (true or false, nothing else; lint refuses `"true"` or `1`). It is drawn, says "STAND-IN, illustration" in its heading and never points at footage. The page marks it "stand-in". One shot per beat.
+A scene that does need a recording (a screen that has not been filmed) can have a stand-in: a `StandIn` shot, or any shot with `"standin": true` (true or false, nothing else; `yt cut lint` refuses `"true"` or `1`). A `StandIn` shot is a stand-in whatever its flag says. It is drawn, says "STAND-IN, illustration" in its heading and never points at footage. The page marks it "stand-in". One shot per beat.
 
 A stand-in is replaced, not kept. When the real scene exists, change the shot to it and remove the flag. A stand-in never reaches a final: `yt cut qa --final` and `yt build --final` refuse a cut where a `standin` shot draws a beat, or a placeholder is still in it, with the rule `standin-in-final`. No waiver covers it, not by name and not by the family name `standin`. Without `--final`, a build still plays the slate for a placeholder and never puts a stand-in render in the FCPXML or the real preview. Only the storyboard draft shows the stand-in.
 
