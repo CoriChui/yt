@@ -34,12 +34,36 @@ An angle that wins clicks, talk and attention is safe to lead with; one that win
 - Connective words (because, but, so, then) at 25 to 35 per 1,000 words in comparable scripts; bare status lines ("Built. Judged.") at about 0%. Strong evidence: all three comparison groups agree. Fix delivery, not content: a plain definition at the moment of need, a question before an explanation, a doubt before a reveal.
 - Pair each number with an object. Speak a number only when the picture shows it.
 
+- Shape: hook (constraint, artifact, goal; 20 to 30 s), a short setup with designed visuals, attempts that each end in a result told with its consequence, the turn (a failure or a twist), the payoff on the artifact, what is next over the artifact.
+- No bare status lines. Tell a result with what it means. A callback is a plain statement ("That fix from the start? This is it."), never a question.
+- Quotes get reading time, with the voice off their words. Silence is fine at the biggest result.
+- "I" is for the owner, and it reports a decision, a doubt or a cost, never admin ("I carry it"). Give the goal by 0:30 and decisions with a reason ("I didn't like X, so").
+- Honesty answers skepticism: the method (a wall, a judge, hidden tests) gets one line and one picture, as the answer to "it just copied". Not a section.
+- No jargon a viewer cannot see. If a term has no picture, use a plain word or show it first.
+
 ## Peaks and tension
 
 - Plan 3 to 5 peaks of at least two kinds (reveal, fail, twist, labelled difference, dry joke, quotable odd moment), one in every third of the video, each with a setup in the 30 seconds before it.
 - Never more than two wins in a row without a risk, a doubt or a reaction. A stretch of "it worked" with no open loop was the likeliest big drop in a past cut.
 - Plant the real drama early as an open loop. Keep real chronology; reversing it cost a candidate several honesty repairs.
 - A setup stretch with no person, joke or result reads as distant. Cap it near 35 s; the human problem first, the definition second.
+
+## Shot choices
+
+- Pick the footage at the moment the line appears, check it (`yt cut verify`), give it a push-in or a spotlight. Colours keep one meaning across the video.
+- Artifact footage must be smooth. A source that changes picture less than once a second is held pictures: mark it `held`, keep it short, and say so. Prefer a labelled render from the real code, or a new session with its real date, over stretching choppy footage.
+- A motion scene explains one mechanism, revealed in the order the voice says it.
+- Cards are short, three lines at most. The end screen runs over the artifact, not a still card.
+- A comparison peaks only when the sides differ and are labelled. An exact match gets one short verdict at the payoff.
+
+## Choosing and critiquing
+
+- Restate an ambiguous creative ask in one line, or a quick sketch, before building it.
+- For any choice that changes picture or pacing, go up the ladder: fact-check the claim against logs or the real code; sketches and the pacing strip (`yt cut preview <spec>`); the owner picks; the real render; then a hard fact check and a cold viewer. Do not skip a rung.
+- The critique pass before the owner sees a cut: `yt cut story`, `yt cut verify`, `yt cut focus --plan`, `yt motion check` (every text readable at phone size), then each voice line against the record (numbers from judge or test runs, times from session logs, who typed what from the panes). A line with no source is cut or rewritten.
+- After every structural change, match voice to picture again (every said number, name and result is on screen near its word) and repeat until a round comes back clean. Hook beats the owner locked are out of scope.
+- Grade with `rubric.md` against the comparison set, not in a vacuum. Then a cold reviewer watches the cut and is given the cut, never your conclusions.
+- `yt cut beat` draws a few beats for a quick look; `yt cut qa` is the gate.
 
 ## Endings
 
