@@ -12,11 +12,12 @@ import { memeBeats } from './lib/beats.mjs'
 import { applyEdit, checkProposal, listLines, proposalFile, readProposal, writeProposal } from './lib/proposal.mjs'
 import { insertMemes } from './lib/insert.mjs'
 import { memeDir } from './lib/vault.mjs'
+import { YouTubeBlocked, getMemes } from './lib/get.mjs'
 import { motionListFor } from '../roughcut/lib/shot-beats.mjs'
-import { PY_SCRIPTS, pyArgs } from './lib/py.mjs'
+import { PY_SCRIPTS, memeSettings, pyArgs } from './lib/py.mjs'
 import { cutStampOf } from '../roughcut/lib/stamp.mjs'
 
-const USAGE = 'usage: yt meme search|fetch|process|vault|beats|check|list|edit|cut <args>'
+const USAGE = 'usage: yt meme search|fetch|process|vault|beats|check|list|edit|get|cut <args>'
 
 function passthrough(sub, args, { config }) {
   const { cmd, argv, env } = pyArgs(sub, args, { config })
@@ -111,6 +112,31 @@ function writeAll(files) {
   for (const [tmp, file] of tmps) renameSync(tmp, file)
 }
 
+// yt meme get: fetch and process each pick into <output>/memes. Writes the proposal back, also after a YouTube block.
+const getCmd = guarded(([file], ctx) => {
+  const cut = loadCut(file, ctx)
+  const { file: pf, proposal, stale } = loadProposal(cut, ctx)
+  if (staleNote(stale)) return 1
+  const run = (sub, args) => {
+    const { cmd, argv, env } = pyArgs(sub, args, { config: ctx.config })
+    const r = spawnSync(cmd, argv, { env, encoding: 'utf8' })
+    if (r.error) return { status: 1, stdout: '', stderr: `could not run ${cmd}: ${r.error.message}` }
+    return { status: r.status ?? 1, stdout: r.stdout, stderr: r.stderr }
+  }
+  try {
+    const r = getMemes(proposal, { memeDir: memeDir(ctx.config), settings: memeSettings(ctx.config), run })
+    writeProposal(pf, r.proposal)
+    r.notes.forEach((n) => console.log(n))
+    return 0
+  } catch (e) {
+    if (!(e instanceof YouTubeBlocked)) throw e
+    if (e.proposal) writeProposal(pf, e.proposal)
+    e.notes.forEach((n) => console.log(n))
+    console.error(`yt meme: ${e.message}`)
+    return 3
+  }
+})
+
 // yt meme cut: <output>/memes/cut.memes.json (and motion.json when the cut has a motion list) with the memes in.
 // It never writes the video's own cut.json.
 const cutCmd = guarded(([file], ctx) => {
@@ -142,6 +168,7 @@ export const HANDLERS = {
   check: checkCmd,
   list: listCmd,
   edit: editCmd,
+  get: getCmd,
   cut: cutCmd,
 }
 

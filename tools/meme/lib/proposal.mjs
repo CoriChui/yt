@@ -47,13 +47,15 @@ function memeTime(m, b) {
   return b.end
 }
 
-/** One line per non-struck meme, then one line for the length change. */
+/** One line per live meme, one `dropped:` line per meme the fetch gave up on, then one line for the length change. */
 export function listLines(p, beats) {
-  const live = (p.memes ?? []).filter((m) => !m.struck)
+  const live = (p.memes ?? []).filter((m) => !m.struck && !m.dropped)
+  const gone = (p.memes ?? []).filter((m) => !m.struck && m.dropped)
   const lines = live.map((m) => {
     const b = beats[m.after - 1]
     return `${fmtTimeline(memeTime(m, b))} beat ${b.n} "${b.label}": ${m.name} (${m.kind}), ${m.why ?? ''}`.replace(/, $/, '')
   })
+  lines.push(...gone.map((m) => `dropped: ${m.name} (${m.kind}), ${m.dropped.why}`))
   const clips = live.filter((m) => m.kind === 'clip')
   if (!clips.length) return [...lines, 'No clip memes: the cut keeps its length.']
   const sec = clips.reduce((a, m) => a + (m.candidates[m.pick]?.durSec ?? 0), 0)

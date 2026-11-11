@@ -217,3 +217,9 @@ test('yt meme cut refuses a stale proposal and names /yt:memes', () => {
     assert.ok(!existsSync(join(p.dir, 'cut.memes.json')))
   } finally { rmSync(p.base, { recursive: true, force: true }) }
 })
+
+test('a dropped meme (no file) stays out of the cut', () => {
+  const r = run(RAW, MOTION, [meme({ file: null, dropped: { why: 'download failed' } })])
+  assert.equal(r.cut.beats.length, 4)
+  assert.deepEqual(r.map, {})
+})

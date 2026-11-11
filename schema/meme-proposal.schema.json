@@ -37,6 +37,8 @@
           },
           "file": { "type": ["string", "null"] },
           "raw": { "type": ["string", "null"] },
+          "fetchedUrl": { "type": ["string", "null"] },
+          "dropped": { "type": "object", "required": ["why"], "properties": { "why": { "type": "string" } } },
           "section": { "type": ["object", "string", "null"] },
           "durSec": { "type": ["number", "null"], "minimum": 0 },
           "struck": { "type": "boolean" },

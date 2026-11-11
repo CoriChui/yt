@@ -81,3 +81,11 @@ test('applyEdit names unknown numbers and bad text as problems', () => {
   assert.equal(r.proposal.memes[0].struck, false)
   assert.equal(r.proposal.memes[0].pick, 0)
 })
+
+test('listLines: a dropped meme gets its own line before the length line and adds no length', () => {
+  const lines = listLines(prop([meme({ n: 1 }), meme({ n: 2, id: 'g', name: 'galaxy brain', file: null, dropped: { why: 'download failed' }, candidates: [cand(9)] })]), beats)
+  assert.equal(lines.length, 3)
+  assert.equal(lines[1], 'dropped: galaxy brain (clip), download failed')
+  assert.match(lines[2], /^With the clip memes in/)
+  assert.doesNotMatch(lines[2], /9\.\d/)
+})
