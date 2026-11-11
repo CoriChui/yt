@@ -38,6 +38,10 @@ The header line under the title counts the beats by picture: "12 final, 6 stand-
 
 Click a beat to open its side panel: its details, the text of its decisions, the beat's hash, its status and why, and verify's status when `yt cut verify` has run, with the frame when there is one. A verify row counts for a beat only when its number, label and source all match. Left and right arrows go to the previous and next beat. Space plays and pauses when the page has a draft video.
 
+The draft video sits under the header, with a time readout (a timeline time) and the name of the beat that is playing. Make it with `yt storyboard --draft`: the whole cut at draft size, the best picture each beat has, and a temporary computer voice (draft voice). A plain `yt storyboard` never makes one; it only shows the last one while it still matches. While it plays, the red line moves along every lane and the selected beat follows the video. Click a beat or press an arrow key and the video jumps to the start of that beat. The Voice lane says "draft voice, measured" only when the draft is current.
+
+When the draft is out of date (the cut changed since, or the video is a different length from the cut), the video is gone, or its file cannot be read, the page shows one line with the reason and the command, and play stays off. The lanes, clicks and arrow keys still work.
+
 If the timeline cannot be built, `yt storyboard` prints one line, leaves it out and still writes the cards. A cut list the reader rejects stops the command and points at `yt cut lint`. A broken `motion.json` or `report.json` is named on stderr and left out; a scratchpad without a Decisions list or an approval file that cannot be read is one line too, and the page is still made.
 
 ## The owner's verdict

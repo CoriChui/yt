@@ -11,7 +11,7 @@ import { beatAtX, laneLayout, navSource, timeToX } from './timeline-nav.mjs';
 
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 // a relative link with each segment URL-encoded, so # ? % and spaces in a path still load (same as sheet.mjs)
-const hrefTo = (from, to) => relative(from, to).split(sep).map((x) => (x === '..' ? x : encodeURIComponent(x))).join('/');
+export const hrefTo = (from, to) => relative(from, to).split(sep).map((x) => (x === '..' ? x : encodeURIComponent(x))).join('/');
 const num = (v) => (Number.isFinite(v) ? Math.round(v * 100) / 100 : 0);
 // JSON for a <script type="application/json"> block: no raw `<` (so no </script> or <!--), no line separators
 const jsonForScript = (v) => JSON.stringify(v).replace(/</g, '\\u003c').replace(/[\u2028\u2029]/g, (c) => '\\u' + c.charCodeAt(0).toString(16));
@@ -54,6 +54,7 @@ const CSS = `
 .tl code{color:#e6e6ef}
 .tl .tl-player{margin:8px 0}
 .tl .tl-player video{display:block;max-width:640px;width:100%;background:#000}
+.tl .tl-draftline{margin:4px 0;color:#8a8aa0}
 .tl .tl-readout{margin:4px 0;font-variant-numeric:tabular-nums}
 .tl .tl-lanes{display:flex;align-items:flex-start;margin:8px 0}
 .tl .tl-labels{flex:0 0 150px;font-size:11px;color:#8a8aa0}
@@ -281,9 +282,12 @@ export function timelineHtml(timeline, { config, draft = null, htmlDir = null } 
   const openList = decModel?.open?.length ? `<ul class="tl-open">${decModel.open.map((d) => `<li><strong>${esc(d.id)}</strong> is on no beat and in no cut: ${esc(d.text)}</li>`).join('')}</ul>` : '';
 
   // player
-  const videoOk = draft?.ok === true && draft.videoHref;
+  // a draft whose parts do not line up with the beats is never played: the page falls back with one line
+  const fits = draft?.ok === true && draft.videoHref && Array.isArray(draft.beats) && beats.length > 0 && draft.beats.length === beats.length;
+  if (draft?.ok === true && !fits) draft = { ok: false, why: 'the draft does not match this cut, run yt storyboard --draft' };
+  const videoOk = fits;
   const player = videoOk
-    ? `<div class="tl-player"><video id="tl-video" src="${esc(draft.videoHref)}" controls preload="metadata"></video></div>`
+    ? `<div class="tl-player"><video id="tl-video" src="${esc(draft.videoHref)}" controls preload="metadata"></video><p class="tl-draftline">Draft video: matches this cut.</p></div>`
     : `<div class="tl-player"><p class="tl-nodraft">${draft?.ok === false && draft.why ? `No usable draft video: ${esc(draft.why)}. ` : 'No draft video yet. '}Run <code>yt storyboard --draft</code> to make one. The lanes and keys still work.</p></div>`;
   const readout = `<p class="tl-readout"><span id="tl-time">0:00.0</span> <span id="tl-name"></span></p>`;
 
@@ -343,10 +347,6 @@ function movePlayhead(t) {
   setText('tl-time', fmt(t));
   return x;
 }
-function videoTime(t) {
-  var i = beatAt(beats, t), b = draft.beats[i];
-  return b.previewStart + Math.min(Math.max(t - b.start, 0), b.previewLen);
-}
 function fill(i) {
   var b = beats[i];
   document.getElementById('tl-panel-empty').hidden = true;
@@ -398,7 +398,7 @@ function select(i, seekTo, source) {
     if (movesPage(source)) row.scrollIntoView({ block: 'nearest' });
   }
   if (seekTo != null) {
-    if (video && draft) video.currentTime = videoTime(seekTo);
+    if (video && draft) video.currentTime = timelineToVideo(draft.beats, beats, seekTo);
     var x = movePlayhead(seekTo);
     if (scroll && (x < scroll.scrollLeft || x > scroll.scrollLeft + scroll.clientWidth)) scroll.scrollLeft = Math.max(0, x - 40);
   }

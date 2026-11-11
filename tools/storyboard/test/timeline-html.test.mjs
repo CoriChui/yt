@@ -208,6 +208,39 @@ test('with no draft the page says so and gives the command; with a draft it embe
   assert.equal(JSON.parse(dataOf(ok)).draft.beats.length, 12)
 })
 
+test('a draft whose parts do not match the beats is not played', () => {
+  const t = build(loadFixtureCut())
+  const beats = t.beats.slice(0, 5).map((b, i) => ({ start: b.start, end: b.end, previewStart: i * 5, previewLen: 5 }))
+  const p = timelineHtml(t, { config, draft: { ok: true, videoHref: 'a.mp4', beats } })
+  assert.doesNotMatch(p.body, /<video/)
+  assert.match(p.body, /does not match/)
+  assert.equal(JSON.parse(dataOf(p)).draft, null)
+  const none = timelineHtml(t, { config, draft: { ok: true, videoHref: 'a.mp4', beats: [] } })
+  assert.doesNotMatch(none.body, /<video/)
+})
+
+test('a quote in the video link cannot leave the src attribute', () => {
+  const t = build(loadFixtureCut())
+  const beats = t.beats.map((b, i) => ({ start: b.start, end: b.end, previewStart: i * 5, previewLen: 5 }))
+  const p = timelineHtml(t, { config, draft: { ok: true, videoHref: 'x" onerror="alert(1)\'.mp4', beats } })
+  assert.doesNotMatch(p.body, /<video[^>]*" onerror=/)
+  assert.match(p.body, /src="x&quot; onerror=&quot;alert\(1\)&#39;\.mp4"/)
+})
+
+test('the page says plainly whether the draft is current, and the player has the readout', () => {
+  const t = build(loadFixtureCut())
+  const beats = t.beats.map((b, i) => ({ start: b.start, end: b.end, previewStart: i * 5, previewLen: 5 }))
+  const ok = timelineHtml(t, { config, draft: { ok: true, videoHref: 'a.mp4', beats } })
+  assert.match(ok.body, /Draft video: matches this cut/)
+  assert.match(ok.body, /id="tl-time"/)
+  assert.match(ok.body, /id="tl-name"/)
+  assert.doesNotMatch(all(ok), /https?:|\/\/cdn/)
+  const stale = timelineHtml(t, { config, draft: { ok: false, why: 'the draft is out of date, run yt storyboard --draft' } })
+  assert.match(stale.body, /out of date/)
+  assert.doesNotMatch(stale.body, /matches this cut/)
+  assert.ok((stale.body.match(/class="tl-lane"/g) || []).length >= 5)
+})
+
 test('Unicode, spaces, #, ?, % and quotes in labels come through unchanged and escaped', () => {
   const raw = loadFixtureCut()
   const label = 'مرحبا 終わった #1 100% a?b "q" \'s\''

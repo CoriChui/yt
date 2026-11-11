@@ -32,3 +32,14 @@ test('the how-to explains the decisions lane, the approval line and the fallback
   assert.match(doc, /verify/i)
   assert.match(doc, /approvals\.jsonl/)
 })
+
+test('the how-to and the paper-edit command name yt storyboard --draft and the draft states', () => {
+  const doc = readFileSync(join(FOUNDATION_ROOT, 'docs', 'how-to', 'judge-a-storyboard.md'), 'utf8')
+  assert.ok(doc.includes('yt storyboard --draft'))
+  assert.match(doc, /out of date/)
+  assert.match(doc, /draft voice/)
+  const cmd = readFileSync(join(FOUNDATION_ROOT, 'commands', 'paper-edit.md'), 'utf8')
+  assert.ok(cmd.includes('yt storyboard --draft'))
+  assert.deepEqual(findEmDashes(doc + cmd), [])
+  assert.deepEqual(findBannedWord(doc + cmd), [])
+})

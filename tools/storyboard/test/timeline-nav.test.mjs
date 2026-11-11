@@ -6,7 +6,7 @@ import { test } from 'node:test'
 
 import { loadConfig } from '../../core/lib/project.mjs'
 import {
-  laneLayout, timeToX, xToTime, beatAt, beatAtX, stepBeat, videoToTimeline, navSource,
+  laneLayout, timeToX, xToTime, beatAt, beatAtX, stepBeat, videoToTimeline, timelineToVideo, navSource,
 } from '../lib/timeline-nav.mjs'
 import { buildTimeline } from '../lib/timeline.mjs'
 import { loadFixtureCut, syntheticCut } from './helpers.mjs'
@@ -153,4 +153,21 @@ test('navSource run through new Function gives the same answers as the direct ca
     assert.equal(api.stepBeat(i, d, 80), stepBeat(i, d, 80))
     assert.equal(api.videoToTimeline(draft, t), videoToTimeline(draft, t))
   }
+})
+
+test('videoToTimeline answers 0 for an empty draft instead of throwing', () => {
+  assert.equal(videoToTimeline([], 3), 0)
+  assert.equal(videoToTimeline([], -1), 0)
+})
+
+test('timelineToVideo maps a timeline time into its part, and survives a draft shorter than the beats', () => {
+  const beats = [{ start: 0, end: 4 }, { start: 4, end: 6 }, { start: 6, end: 9 }]
+  const draft = [{ start: 0, end: 4, previewStart: 0, previewLen: 4 }, { start: 4, end: 6, previewStart: 4, previewLen: 2 }]
+  assert.equal(timelineToVideo(draft, beats, 1), 1)
+  assert.equal(timelineToVideo(draft, beats, 5), 5)
+  // a time past the end of the draft's parts clamps to the last part
+  assert.equal(timelineToVideo(draft, beats, 8), 6)
+  assert.equal(timelineToVideo([], beats, 8), 0)
+  const api = new Function(`${navSource()}\nreturn { timelineToVideo }`)()
+  assert.equal(api.timelineToVideo(draft, beats, 8), 6)
 })

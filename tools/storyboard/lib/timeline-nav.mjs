@@ -70,11 +70,21 @@ export function stepBeat(i, dir, count) {
 
 /** Draft video time v to timeline time: find the beat by previewStart, then offset inside it. */
 export function videoToTimeline(draftBeats, v) {
+  if (!draftBeats.length) return 0
   let at = 0
   for (let i = 0; i < draftBeats.length; i++) if (draftBeats[i].previewStart <= v) at = i
   const b = draftBeats[at]
   const t = b.start + (v - b.previewStart)
   return t < b.start ? b.start : t > b.end ? b.end : t
+}
+
+/** Timeline time t to draft video time: the part of the beat holding t, clamped to the last part when the draft has fewer parts than the cut has beats. */
+export function timelineToVideo(draftBeats, beats, t) {
+  if (!draftBeats.length) return 0
+  const i = Math.min(beatAt(beats, t), draftBeats.length - 1)
+  const b = draftBeats[i]
+  const start = beats[i] ? beats[i].start : b.start
+  return b.previewStart + Math.min(Math.max(t - start, 0), b.previewLen)
 }
 
 /** x for a scene label: at its scene's start, or at the left edge of the view while the scene is partly scrolled out, never past its end. */
@@ -102,7 +112,7 @@ export function movesPage(source) {
 
 /** The JS text of the functions above, for the page. */
 export function navSource() {
-  return [laneLayout, beatAt, beatAtX, timeToX, xToTime, stepBeat, videoToTimeline, labelX, scrollToRow, rowTopIn, movesPage]
+  return [laneLayout, beatAt, beatAtX, timeToX, xToTime, stepBeat, videoToTimeline, timelineToVideo, labelX, scrollToRow, rowTopIn, movesPage]
     .map((fn) => fn.toString())
     .join('\n\n')
 }
