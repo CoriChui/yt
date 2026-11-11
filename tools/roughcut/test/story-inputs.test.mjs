@@ -73,7 +73,31 @@ test('a motion.json next to the cut is found', () => {
   } finally { fs.rmSync(dir, { recursive: true, force: true }) }
 })
 
-test('a malformed report.json gives no OCR text and does not throw; a good one is read', () => {
+// capture what is written to stderr while fn runs
+function stderrOf(fn) {
+  const lines = []
+  const real = console.error
+  console.error = (...a) => { lines.push(a.join(' ')) }
+  try { return { out: fn(), lines } } finally { console.error = real }
+}
+
+test('OCR text from report.json reaches the story numbers', () => {
+  const cut = { ...CUT, beats: [{ scene: 'S01', label: 'Tries', placeholder: 6, shows: 'artifact', voice: 'It took 47 seconds.' }, ...CUT.beats.slice(1)] }
+  const dir = video()
+  try {
+    const { config } = loadConfig(dir)
+    const file = path.join(dir, 'cut.json')
+    const report = path.join(verifyDir(config, file), 'report.json')
+    fs.mkdirSync(path.dirname(report), { recursive: true })
+    const before = JSON.stringify(analyzeCut(cut, { config, file, root: dir }).result.findings.filter(f => f.rule === 'number-without-picture'))
+    assert.match(before, /47/)
+    fs.writeFileSync(report, JSON.stringify([{ beat: 1, ocrText: '47 seconds on the clock' }]))
+    const after = JSON.stringify(analyzeCut(cut, { config, file, root: dir }).result.findings.filter(f => f.rule === 'number-without-picture'))
+    assert.doesNotMatch(after, /47/)
+  } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('a report.json that is not JSON, or not a list, warns once and gives no OCR text', () => {
   const dir = video()
   try {
     const { config } = loadConfig(dir)
@@ -82,8 +106,33 @@ test('a malformed report.json gives no OCR text and does not throw; a good one i
     fs.mkdirSync(path.dirname(report), { recursive: true })
     const clean = analyzeCut(CUT, { config, file, root: dir }).result
     fs.writeFileSync(report, '{not json')
-    assert.deepEqual(analyzeCut(CUT, { config, file, root: dir }).result, clean)
-    fs.writeFileSync(report, JSON.stringify([{ beat: 1, ocrText: 'ring ring' }]))
-    assert.ok(analyzeCut(CUT, { config, file, root: dir }).result.stats)
+    let r = stderrOf(() => analyzeCut(CUT, { config, file, root: dir }))
+    assert.deepEqual(r.out.result, clean)
+    assert.equal(r.lines.length, 1)
+    assert.ok(r.lines[0].includes(report) && /not valid JSON/.test(r.lines[0]), r.lines[0])
+    fs.writeFileSync(report, '{"beat": 1}')
+    r = stderrOf(() => analyzeCut(CUT, { config, file, root: dir }))
+    assert.deepEqual(r.out.result, clean)
+    assert.equal(r.lines.length, 1)
+    assert.match(r.lines[0], /expected a list/)
+  } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('a malformed motion.json warns once and gives no shots', () => {
+  const dir = video({ 'motion.json': '{oops' })
+  try {
+    const { config } = loadConfig(dir)
+    const r = stderrOf(() => analyzeCut(CUT, { config, file: path.join(dir, 'cut.json'), root: dir }))
+    assert.deepEqual(r.out.shots, [])
+    assert.equal(r.lines.length, 1)
+    assert.ok(r.lines[0].includes('motion.json') && /not valid JSON/.test(r.lines[0]), r.lines[0])
+  } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('clean inputs print no warning', () => {
+  const dir = video()
+  try {
+    const { config } = loadConfig(dir)
+    assert.deepEqual(stderrOf(() => analyzeCut(CUT, { config, file: path.join(dir, 'cut.json'), root: dir })).lines, [])
   } finally { fs.rmSync(dir, { recursive: true, force: true }) }
 })
