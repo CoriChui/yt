@@ -3,7 +3,7 @@
 // Later stages add their own subcommands to HANDLERS.
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
 import { validate } from '../core/lib/validate.mjs'
@@ -11,14 +11,17 @@ import { readCut } from '../roughcut/lib/cut.mjs'
 import { memeBeats } from './lib/beats.mjs'
 import { applyEdit, checkProposal, listLines, proposalFile, readProposal, writeProposal } from './lib/proposal.mjs'
 import { insertMemes } from './lib/insert.mjs'
-import { memeDir } from './lib/vault.mjs'
+import { applyMemes } from './lib/apply.mjs'
+import { lint } from '../roughcut/lib/lint.mjs'
+import { fmtTimeline } from '../roughcut/lib/timeline.mjs'
+import { memeDir, vaultIds } from './lib/vault.mjs'
 import { YouTubeBlocked, getMemes } from './lib/get.mjs'
 import { motionListFor } from '../roughcut/lib/shot-beats.mjs'
 import { PY_SCRIPTS, memeSettings, pyArgs } from './lib/py.mjs'
 import { cutStamp, cutStampOf } from '../roughcut/lib/stamp.mjs'
 import { clipWindow, cutClips, pageHtml, previewClock, previewProblem } from './lib/page.mjs'
 
-const USAGE = 'usage: yt meme search|fetch|process|vault|beats|check|list|edit|get|cut|page <args>'
+const USAGE = 'usage: yt meme search|fetch|process|vault|beats|check|list|edit|get|cut|page|apply <args>'
 
 function passthrough(sub, args, { config }) {
   const { cmd, argv, env } = pyArgs(sub, args, { config })
@@ -194,6 +197,48 @@ const pageCmd = guarded(([file], ctx) => {
   return 0
 })
 
+// Runs a python meme script and returns { status, stdout, stderr } for getMemes and applyMemes.
+const runPy = (config) => (sub, args) => {
+  const { cmd, argv, env } = pyArgs(sub, args, { config })
+  const r = spawnSync(cmd, argv, { env, encoding: 'utf8' })
+  if (r.error) return { status: 1, stdout: '', stderr: `could not run ${cmd}: ${r.error.message}` }
+  return { status: r.status ?? 1, stdout: r.stdout, stderr: r.stderr }
+}
+
+// yt meme apply: store each meme in the vault, write cut.memes.json and motion.json with the real vault ids,
+// lint the cut with the vault. The owner's --apply is the yes for every meme. The video's slug is config.slug,
+// else the name of the output folder. It never writes the video's own cut.json.
+const applyCmd = guarded(([file], ctx) => {
+  const cut = loadCut(file, ctx)
+  const { file: pf, proposal, stale } = loadProposal(cut, ctx)
+  if (staleNote(stale)) return 1
+  const dir = memeDir(ctx.config)
+  const found = motionListFor(cut.path, ctx.root)
+  const slug = ctx.config.slug || basename(ctx.config.paths.output)
+  const r = applyMemes(proposal, cut.raw, found?.list ?? null, {
+    memeDir: dir, run: runPy(ctx.config), slug, beats: cut.beats, videoDir: dirname(cut.path), motionDir: found ? dirname(found.file) : null,
+  })
+  const cutOut = join(dir, 'cut.memes.json')
+  const motionOut = join(dir, 'motion.json')
+  writeAll([
+    [pf, JSON.stringify(r.proposal, null, 2) + '\n'],
+    [cutOut, JSON.stringify(r.cut, null, 2) + '\n'],
+    ...(r.motion ? [[motionOut, JSON.stringify(r.motion, null, 2) + '\n']] : []),
+  ])
+  if (!r.motion) rmSync(motionOut, { force: true })
+  r.warnings.forEach((w) => console.error(`yt meme: ${w}`))
+  const { problems } = lint(r.cut, { config: ctx.config, vault: vaultIds(memeSettings(ctx.config).vault) })
+  if (problems.length) {
+    problems.forEach((p) => console.error(p))
+    return 1
+  }
+  console.log(`cut: ${cutOut}`)
+  if (r.motion) console.log(`motion: ${motionOut}`)
+  for (const m of r.proposal.memes.filter((x) => r.map[x.n] != null)) console.log(`${fmtTimeline(r.map[m.n])} ${m.name} (${m.kind})`)
+  r.dropped.forEach((d) => console.log(`dropped: ${d.name}, ${d.why}`))
+  return 0
+})
+
 // subcommand -> (args, { config, root }) => exit code
 export const HANDLERS = {
   ...Object.fromEntries(PY_SCRIPTS.map(s => [s, (args, ctx) => passthrough(s, args, ctx)])),
@@ -204,6 +249,7 @@ export const HANDLERS = {
   get: getCmd,
   cut: cutCmd,
   page: pageCmd,
+  apply: applyCmd,
 }
 
 export async function main(argv) {

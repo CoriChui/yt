@@ -23,7 +23,7 @@ function absMedia(v, dir) {
   if (Array.isArray(v)) return v.map((x) => absMedia(x, dir))
   return v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, absMedia(x, dir)])) : v
 }
-const inCut = (m) => !m.struck && m.file
+const inCut = (m) => !m.struck && !m.dropped && m.file
 
 /**
  * insertMemes(raw, motion, proposal, { memeDir, videoDir, beats, motionDir }) -> { cut, motion, map }.
