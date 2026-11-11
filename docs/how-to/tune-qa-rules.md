@@ -22,7 +22,7 @@ A beat with `"evidence": "illustration"` (or a motion shot with `props.illustrat
 
 ## Designed beats
 
-A beat of type `graphic` is checked for `camera-move`, `caption-overlap`, `edge-text` and `empty-start`. The settings are `qa.camera`, `qa.captionZone`, `qa.edgeText` and `qa.emptyStart`. A beat with a `peak` in the cut list (or `props.peak` on its shot) may push in. A picture that bleeds off the edge on purpose is a waiver: `"qa": { "allow": ["edge-text"], "why": "..." }`.
+A beat of type `graphic` is checked for `camera-move`, `caption-overlap`, `edge-text` and `empty-start`. The settings are `qa.camera`, `qa.captionZone`, `qa.edgeText` and `qa.emptyStart`. A beat with a `peak` in the cut list (or `props.peak` on its shot) may push in. A designed beat is also checked for `frame-height` (settings `qa.height`) and every beat for `backdrop-mismatch` (settings `qa.backdrop`): one backdrop for the whole video, and designed content that uses the frame height. Both are warnings; a deliberate exception is a waiver. A picture that bleeds off the edge on purpose is a waiver: `"qa": { "allow": ["edge-text"], "why": "..." }`.
 
 ## Layout rules that need config
 

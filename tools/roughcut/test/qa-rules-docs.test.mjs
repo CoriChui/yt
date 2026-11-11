@@ -9,7 +9,7 @@ import { loadConfig } from '../../core/lib/project.mjs';
 import { RULES } from '../lib/qa-waivers.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
-const NEW = ['banned-design-word', 'banned-voice-word', 'illustration-label', 'quote-source', 'replayed-footage', 'camera-move', 'caption-overlap', 'card-row', 'edge-text', 'empty-start', 'real-footage-count', 'underline-offset', 'dead-stretch', 'one-stagger', 'linear-move', 'reference-distance'];
+const NEW = ['banned-design-word', 'banned-voice-word', 'illustration-label', 'quote-source', 'replayed-footage', 'camera-move', 'caption-overlap', 'card-row', 'edge-text', 'empty-start', 'real-footage-count', 'underline-offset', 'frame-height', 'backdrop-mismatch', 'dead-stretch', 'one-stagger', 'linear-move', 'reference-distance'];
 
 test('every ported rule is in the video-qa skill and is a known rule name', () => {
   const skill = fs.readFileSync(path.join(root, 'skills', 'video-qa', 'SKILL.md'), 'utf8');

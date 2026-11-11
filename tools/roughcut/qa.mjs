@@ -56,6 +56,8 @@ import { checkEdgeRows, checkEmptyStart, contentShare, edgeInk, rgbFrame } from 
 import { checkCardRows, checkRealFootage } from './lib/qa-layout.mjs';
 import { checkReplay } from './lib/qa-replay.mjs';
 import { checkUnderlineRows, hexRgb, phraseLine, underlineBelow } from './lib/qa-underline.mjs';
+import { heightFlags } from './lib/qa-height.mjs';
+import { backdropFlags } from './lib/qa-backdrop.mjs';
 import { deadStretch, linearMoves, moveSpeeds, oneStagger, referenceFlag, staggerSets, stripDistance } from './lib/qa-look.mjs';
 import { readStrip, stripFile } from './lib/ref-strip.mjs';
 import { checkApprovedVoice, highlightVoice, readCaptions } from './lib/qa-voice.mjs';
@@ -795,7 +797,7 @@ async function designedChecks(I, flag, pixels) {
     const kb = frameOf(b, b.start + C.toAt * b.len);
     if (kb <= ka) return null;
     const [a, c] = await Promise.all([grayOfFile(files[ka]), grayOfFile(files[kb])]);
-    return a && c ? { beat: b.n, move: fitMove(a, c), span: (kb - ka) / fps / b.len } : null;
+    return a && c ? { beat: b.n, move: fitMove(a, c), span: (kb - ka) / fps / b.len, sec: b.len } : null;
   }));
   for (const f of checkCamera(rows.filter(Boolean), C)) flag(I.beats[f.beat - 1], f.rule, f.severity, f.evidence);
   const Z = I.th.captionZone;
@@ -929,6 +931,12 @@ export async function check(I) {
   }
   try {
     await designedChecks(I, flag, pixels);
+    if (fs.existsSync(I.previewFile) && !I.opts.layoutOnly) {
+      // frame height of designed beats, and one backdrop for every beat (lib/qa-height.mjs, lib/qa-backdrop.mjs)
+      const sel = (list) => list.filter((b) => I.sel(b) && b.len > 0).map((b) => ({ ...b, n: b.n, start: b.start, end: b.end }));
+      for (const f of heightFlags(I.previewFile, sel(beats.filter((b) => b.kind === 'clip' && b.type === 'graphic')), I.config)) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
+      for (const f of backdropFlags(I.previewFile, sel(beats.filter((b) => b.kind === 'clip')), I.config)) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
+    }
     await motionChecks(I, flag);
     focusPropChecks(I, flag);
     resolveChecks(I, flag);
