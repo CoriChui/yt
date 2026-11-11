@@ -376,7 +376,12 @@ function select(i, seekTo) {
   fill(i);
   // the list follows the selection inside its own box (no page jump)
   var list = document.querySelector('.tl-list'), row = list && list.querySelector('.tl-row.tl-sel');
-  if (row) list.scrollTop = scrollToRow(list.scrollTop, list.clientHeight, row.offsetTop, row.offsetHeight);
+  if (row) {
+    var rr = row.getBoundingClientRect(), lr = list.getBoundingClientRect();
+    list.scrollTop = scrollToRow(list.scrollTop, list.clientHeight, rowTopIn(rr.top, lr.top, list.scrollTop), rr.height);
+    // the box can still run past the window's bottom: then move the page, the least that shows the row
+    row.scrollIntoView({ block: 'nearest' });
+  }
   if (seekTo != null) {
     if (video && draft) video.currentTime = videoTime(seekTo);
     var x = movePlayhead(seekTo);

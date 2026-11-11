@@ -164,3 +164,21 @@ test('scene labels carry their scene span, and the index sits in its own scroll 
   assert.match(p.css, /\.tl \.tl-list\{[^}]*overflow-y:auto/)
   assert.match(p.css, /\.tl \.tl-list\{[^}]*max-height:/)
 })
+
+// round 3: in a real browser the row was inside the list box but the box itself ran off the bottom of the window
+import { rowTopIn } from '../lib/timeline-nav.mjs'
+
+test('a row position inside the list is measured from rects, not from offsetTop (a table is the offset parent)', () => {
+  assert.equal(rowTopIn(978, 460, 302), 820, 'row rect top 978, list rect top 460, list scrolled 302')
+  assert.equal(rowTopIn(500, 460, 0), 40)
+})
+
+test('the list box is short enough to sit in the window, and a selection that is still off-screen scrolls the page the nearest way', () => {
+  const p = page(loadFixtureCut())
+  const vh = Number(p.css.match(/\.tl \.tl-list\{[^}]*max-height:(\d+)vh/)?.[1])
+  assert.ok(vh > 0 && vh <= 60, 'max-height in vh, at most 60')
+  assert.ok(navSource().includes('function rowTopIn'))
+  assert.match(p.script, /rowTopIn\(/)
+  assert.match(p.script, /scrollIntoView\(\{ block: 'nearest' \}\)/)
+  assert.doesNotMatch(p.script, /offsetTop/)
+})

@@ -90,9 +90,14 @@ export function scrollToRow(viewTop, viewH, rowTop, rowH) {
   return viewTop
 }
 
+/** A row's top inside a scroll box's content, from the two rects and the box's scrollTop (offsetTop would measure from the table). */
+export function rowTopIn(rowRectTop, boxRectTop, scrollTop) {
+  return rowRectTop - boxRectTop + scrollTop
+}
+
 /** The JS text of the functions above, for the page. */
 export function navSource() {
-  return [laneLayout, beatAt, beatAtX, timeToX, xToTime, stepBeat, videoToTimeline, labelX, scrollToRow]
+  return [laneLayout, beatAt, beatAtX, timeToX, xToTime, stepBeat, videoToTimeline, labelX, scrollToRow, rowTopIn]
     .map((fn) => fn.toString())
     .join('\n\n')
 }
