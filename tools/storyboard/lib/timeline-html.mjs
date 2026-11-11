@@ -34,62 +34,79 @@ function statusMark(status) {
   return s ? { attr: ` data-status="${status}"`, glyph: s.glyph, word: s.word } : null;
 }
 
+// the page's own dark palette (sheet.mjs :root): --bg #111118, --tile #1b1b24, --text #e6e6ef, --dim #8a8aa0, --accent #f5c26b.
+// Every text colour here holds 4.5 to 1 against every background it can sit on (timeline-look.test.mjs).
 const CSS = `
-.tl{font:13px/1.4 -apple-system,"Helvetica Neue",Arial,sans-serif;color:#1d2329;margin:0 0 24px;padding:12px 16px;border-bottom:1px solid #cfd6dc}
-.tl h2{margin:0 0 4px;font-size:20px}
-.tl .tl-sub{margin:0 0 8px;color:#5b6670}
+.tl{font:13px/1.4 -apple-system,"Helvetica Neue",Arial,sans-serif;color:#e6e6ef;margin:0 0 24px;padding:12px 0;border-bottom:1px solid #2c2c3a}
+.tl h2{margin:0 0 4px;font-size:20px;color:#e6e6ef}
+.tl .tl-sub{margin:0 0 8px;color:#8a8aa0}
 .tl .tl-numbers{margin:8px 0;display:flex;flex-wrap:wrap;gap:4px 16px}
-.tl .tl-numbers span strong{font-weight:600}
+.tl .tl-numbers span strong{font-weight:600;color:#f5c26b}
 .tl .tl-finds{margin:4px 0 8px;padding-left:18px}
-.tl .tl-finds .error{color:#d0433a}.tl .tl-finds .warn{color:#b3601a}
+.tl .tl-finds .error{color:#ff8a80}.tl .tl-finds .warn{color:#f0a050}
+.tl .tl-nodraft{color:#8a8aa0}
+.tl code{color:#e6e6ef}
 .tl .tl-player{margin:8px 0}
 .tl .tl-player video{display:block;max-width:640px;width:100%;background:#000}
 .tl .tl-readout{margin:4px 0;font-variant-numeric:tabular-nums}
 .tl .tl-lanes{display:flex;align-items:flex-start;margin:8px 0}
-.tl .tl-labels{flex:0 0 150px;font-size:11px;color:#5b6670}
-.tl .tl-lbl{box-sizing:border-box;overflow:hidden;padding:2px 6px 0 0;border-bottom:1px solid #eef1f3}
+.tl .tl-labels{flex:0 0 150px;font-size:11px;color:#8a8aa0}
+.tl .tl-lbl{box-sizing:border-box;overflow:hidden;padding:2px 6px 0 0;border-bottom:1px solid #2c2c3a}
 .tl .tl-lbl small{display:block;font-size:10px;line-height:1.2}
 .tl .tl-scroll{flex:1 1 auto;min-width:0;overflow-x:auto;position:relative}
-.tl .tl-lane{display:block;border-bottom:1px solid #eef1f3}
-.tl .tl-empty{font-size:11px;fill:#5b6670}
-.tl .tl-beat{cursor:pointer;stroke:#fff;stroke-width:1}
-.tl .tl-beat[data-status="final"]{stroke:#1d2329;stroke-width:2.5}
-.tl .tl-beat[data-status="stand-in"]{stroke:#1d2329;stroke-width:2;stroke-dasharray:4 2}
-.tl .tl-beat[data-status="card"]{stroke:#1d2329;stroke-width:2;stroke-dasharray:1 2}
-.tl .tl-beat.tl-sel{outline:3px solid #1d2329;outline-offset:-4px}
-.tl .tl-beat:focus{outline:3px solid #2f7fd1;outline-offset:2px}
+.tl .tl-lane{display:block;border-bottom:1px solid #2c2c3a}
+.tl .tl-empty{font-size:11px;fill:#8a8aa0}
+.tl .tl-beat{cursor:pointer;stroke:#111118;stroke-width:1}
+.tl .tl-beat[data-status="final"]{stroke:#e6e6ef;stroke-width:2.5}
+.tl .tl-beat[data-status="stand-in"]{stroke:#e6e6ef;stroke-width:2;stroke-dasharray:4 2}
+.tl .tl-beat[data-status="card"]{stroke:#e6e6ef;stroke-width:2;stroke-dasharray:1 2}
+.tl .tl-beat.tl-sel{outline:3px solid #e6e6ef;outline-offset:-4px}
+.tl .tl-beat:focus{outline:3px solid #f5c26b;outline-offset:2px}
 .tl .tl-panel img{display:block;max-width:100%;max-height:260px;margin:0 0 8px}
 .tl .tl-panel img[hidden]{display:none}
-.tl .tl-num{font-size:11px;fill:#fff;text-anchor:middle;pointer-events:none}
-.tl .tl-mark{font-size:11px;fill:#fff;text-anchor:end;pointer-events:none}
-.tl .tl-peak{stroke:#1d2329;stroke-width:1;pointer-events:none}
-.tl .tl-scene{stroke:#fff;stroke-width:1}
-.tl .tl-scene-name{font-size:11px;fill:#1d2329;pointer-events:none}
-.tl .tl-tick{stroke:#8b96a0;stroke-width:1}
-.tl .tl-tick-label{font-size:10px;fill:#5b6670}
-.tl .tl-find{stroke:#fff;stroke-width:1}
-.tl .tl-dec{stroke:#8a5fbf;stroke-width:2}
-.tl .tl-dec-label{font-size:10px;fill:#1d2329}
-.tl .tl-ph{stroke:#d0433a;stroke-width:2;pointer-events:none}
-.tl .tl-legend,.tl .tl-status-legend{display:flex;flex-wrap:wrap;gap:4px 14px;margin:4px 0;font-size:11px;color:#5b6670}
+.tl .tl-num{font-size:11px;text-anchor:middle;pointer-events:none}
+.tl .tl-mark{font-size:11px;text-anchor:end;pointer-events:none}
+.tl .tl-peak{stroke:#e6e6ef;stroke-width:1;pointer-events:none}
+.tl .tl-scene{stroke:#111118;stroke-width:1}
+.tl .tl-scene-name{font-size:11px;fill:#e6e6ef;pointer-events:none}
+.tl .tl-tick{stroke:#8a8aa0;stroke-width:1}
+.tl .tl-tick-label{font-size:10px;fill:#8a8aa0}
+.tl .tl-find{stroke:#111118;stroke-width:1}
+.tl .tl-dec{stroke:#b99be0;stroke-width:2}
+.tl .tl-dec-label{font-size:10px;fill:#e6e6ef}
+.tl .tl-ph{stroke:#ff8a80;stroke-width:2;pointer-events:none}
+.tl .tl-legend,.tl .tl-status-legend{display:flex;flex-wrap:wrap;gap:4px 14px;margin:4px 0;font-size:11px;color:#8a8aa0}
 .tl .tl-key{display:inline-flex;align-items:center;gap:4px}
-.tl .tl-key i{display:inline-block;width:12px;height:12px;border:1px solid #fff;box-shadow:0 0 0 1px #cfd6dc}
+.tl .tl-key i{display:inline-block;width:12px;height:12px;border:1px solid #111118;box-shadow:0 0 0 1px #8a8aa0}
 .tl .tl-key i.tl-warnkey{background:#d97a2b}
+.tl .tl-split{display:flex;align-items:flex-start;gap:16px;margin:12px 0}
+.tl .tl-split .tl-index{flex:1 1 auto;min-width:0;width:auto;margin:0}
 .tl .tl-index{border-collapse:collapse;width:100%;margin:12px 0;font-size:12px}
-.tl .tl-index th,.tl .tl-index td{text-align:left;padding:2px 8px 2px 0;border-bottom:1px solid #eef1f3;font-weight:normal}
-.tl .tl-index .tl-scene-row th{font-weight:600;padding-top:8px;background:#f3f5f7}
+.tl .tl-index th,.tl .tl-index td{text-align:left;padding:2px 8px 2px 0;border-bottom:1px solid #2c2c3a;font-weight:normal;color:#e6e6ef}
+.tl .tl-index thead th{color:#8a8aa0}
+.tl .tl-index .tl-scene-row th{font-weight:600;padding-top:8px;background:#1b1b24;color:#f5c26b}
 .tl .tl-row{cursor:pointer}
-.tl .tl-row:hover{background:#f3f5f7}
-.tl .tl-row:focus{outline:2px solid #2f7fd1;outline-offset:-2px}
-.tl .tl-row.tl-sel{background:#e4eef9}
+.tl .tl-row:hover{background:#20202c}
+.tl .tl-row:focus{outline:2px solid #f5c26b;outline-offset:-2px}
+.tl .tl-row.tl-sel{background:#202036;box-shadow:inset 3px 0 0 #f5c26b}
 .tl .tl-sw{display:inline-block;width:10px;height:10px;margin-right:4px;vertical-align:baseline}
-.tl .tl-over-flag{color:#b3601a;font-weight:600}
-.tl .tl-panel{border:1px solid #cfd6dc;padding:8px 12px;margin:8px 0;max-width:720px}
-.tl .tl-panel dl{margin:0;display:grid;grid-template-columns:110px 1fr;gap:2px 8px}
-.tl .tl-panel dt{color:#5b6670}
+.tl .tl-over-flag{color:#f0a050;font-weight:600}
+.tl .tl-panel{flex:0 0 360px;box-sizing:border-box;position:sticky;top:8px;max-height:calc(100vh - 16px);overflow-y:auto;border:1px solid #2c2c3a;background:#1b1b24;padding:8px 12px;margin:0}
+.tl .tl-panel dl{margin:0;display:grid;grid-template-columns:90px 1fr;gap:2px 8px}
+.tl .tl-panel dt{color:#8a8aa0}
 .tl .tl-panel dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
 .tl .tl-panel [hidden]{display:none}
 `;
+
+// WCAG contrast, to pick dark or light text for a block colour
+const lum = (hex) => {
+  const h = /^#[0-9a-f]{6}$/i.test(hex) ? hex : '#888888';
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrast = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+const inkOn = (bg) => (contrast('#0b0b10', bg) >= contrast('#ffffff', bg) ? '#0b0b10' : '#ffffff');
+const SCENE_FILLS = ['#2a2a3c', '#363650'];
 
 const colorOf = (config, shows) => {
   if (shows === 'meme') return MEME;
@@ -128,9 +145,17 @@ export function timelineHtml(timeline, { config, draft = null, htmlDir = null } 
   // ruler: ticks, then finding markers
   const finds = (timeline.findings ?? []).filter((f) => f.beats?.length);
   let ruler = '';
+  // a label that would touch the one before it (6 px a character at 10 px) is dropped; its tick stays
+  let labelEnd = -Infinity;
   for (const k of timeline.ticks ?? []) {
     const x = X(k.sec);
-    ruler += `<line class="tl-tick" x1="${x}" x2="${x}" y1="14" y2="${LANES.ruler}"/><text class="tl-tick-label" x="${x + (x > W - 44 ? -3 : 3)}" y="11"${x > W - 44 ? ' text-anchor="end"' : ''}>${esc(k.label)}</text>`;
+    const w = String(k.label).length * 6;
+    const atEnd = x + 3 + w > W;
+    const from = atEnd ? x - 3 - w : x + 3;
+    ruler += `<line class="tl-tick" x1="${x}" x2="${x}" y1="14" y2="${LANES.ruler}"/>`;
+    if (from < labelEnd + 4 || from < 0) continue;
+    labelEnd = from + w;
+    ruler += `<text class="tl-tick-label" x="${atEnd ? x - 3 : x + 3}" y="11"${atEnd ? ' text-anchor="end"' : ''}>${esc(k.label)}</text>`;
   }
   for (const f of finds) {
     const x = X(f.beats[0].start ?? 0);
@@ -147,7 +172,7 @@ export function timelineHtml(timeline, { config, draft = null, htmlDir = null } 
     const x = X(s.start);
     const x2 = X(s.end);
     const w = Math.max(1, x2 - x);
-    scenes += `<rect class="tl-scene" x="${x}" y="1" width="${num(w)}" height="${LANES.scenes - 2}" fill="${i % 2 ? '#e6ebef' : '#d5dde3'}"><title>${esc(s.scene)}, beats ${s.from} to ${s.to}, ${esc(fmtTimeline(s.start))}</title></rect><text class="tl-scene-name" x="${x + 4}" y="15">${esc(s.scene)}</text>`;
+    scenes += `<rect class="tl-scene" x="${x}" y="1" width="${num(w)}" height="${LANES.scenes - 2}" fill="${SCENE_FILLS[i % 2]}"><title>${esc(s.scene)}, beats ${s.from} to ${s.to}, ${esc(fmtTimeline(s.start))}</title></rect><text class="tl-scene-name" x="${x + 4}" y="15">${esc(s.scene)}</text>`;
   });
   if (!scenes) scenes = emptyNote('scenes', 'no scenes');
 
@@ -160,8 +185,10 @@ export function timelineHtml(timeline, { config, draft = null, htmlDir = null } 
     if (mark) anyStatus = true;
     const label = `beat ${b.n}, ${b.time}, ${num(b.len)} s: ${b.label ?? ''}${b.status ? `, ${b.status}` : ''}`;
     beatLane += `<rect class="tl-beat" data-n="${b.n}" tabindex="0" x="${num(k.x)}" y="2" width="${num(k.w)}" height="${LANES.beats - 4}" fill="${esc(colorOf(config, b.shows))}"${mark ? mark.attr : ''} role="button" aria-label="${esc(label)}"><title>${esc(label)}</title></rect>`;
-    if (k.w >= 18) beatLane += `<text class="tl-num" x="${num(k.x + k.w / 2)}" y="30">${b.n}</text>`;
-    if (mark && k.w >= 12) beatLane += `<text class="tl-mark ${esc(b.status)}" x="${num(k.x + k.w - 3)}" y="${LANES.beats - 6}">${mark.glyph}</text>`;
+    const fillHex = colorOf(config, b.shows);
+    // the number needs about 6 px a digit and 4 px of air; the text colour is picked for the block colour
+    if (k.w >= String(b.n).length * 6 + 4) beatLane += `<text class="tl-num" x="${num(k.x + k.w / 2)}" y="30" fill="${inkOn(fillHex)}">${b.n}</text>`;
+    if (mark && k.w >= 12) beatLane += `<text class="tl-mark ${esc(b.status)}" x="${num(k.x + k.w - 3)}" y="${LANES.beats - 6}" fill="${inkOn(fillHex)}">${mark.glyph}</text>`;
     if (b.peak) {
       const cx = num(k.x + k.w / 2);
       beatLane += `<path class="tl-peak" data-peak="${esc(b.peak)}" d="M${cx} 3 L${num(cx + 6)} 9 L${cx} 15 L${num(cx - 6)} 9 Z" fill="${esc(peakColor(config, b.peak))}"><title>peak: ${esc(b.peak)}, beat ${b.n}</title></path>`;
@@ -277,7 +304,7 @@ export function timelineHtml(timeline, { config, draft = null, htmlDir = null } 
 
   const body = `<section class="tl" id="timeline">${head}${numbers}${looseHtml}${player}${readout}
 <div class="tl-lanes"><div class="tl-labels">${labels}</div><div class="tl-scroll" id="tl-scroll">${Object.values(lanes).join('')}</div></div>
-${legend}${index}${panel}
+${legend}<div class="tl-split">${index}${panel}</div>
 <script type="application/json" id="tl-data">${jsonForScript(data)}</script></section>`;
 
   return { css: CSS, body, script: `<script>${PAGE_JS.replace('/*NAV*/', navSource())}</script>` };

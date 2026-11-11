@@ -56,12 +56,13 @@ test('a broken motion list falls back with a line and never crashes the command'
 
 test('a malformed report.json is named on stderr and the page is still written', { skip }, () => {
   const v = video(plain(2))
-  const vd = join(v.dir, 'out', 'verify')
+  // verifyDir is <output>/verify/<cut name>/report.json
+  const vd = join(v.dir, 'out', 'verify', 'cut')
   mkdirSync(vd, { recursive: true })
   writeFileSync(join(vd, 'report.json'), '{ broken')
-  writeFileSync(join(v.dir, 'out', 'report.json'), '{ broken')
   const r = v.run()
   assert.equal(r.status, 0, r.stderr)
+  assert.match(r.stderr, /report\.json/)
   assert.match(v.page(), /<main>/)
 })
 

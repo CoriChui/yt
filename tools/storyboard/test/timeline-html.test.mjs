@@ -238,7 +238,7 @@ test('the status outline is in the stylesheet, not overridden, and selection and
   assert.match(rects[2], /data-status="card"/)
   assert.doesNotMatch(rects.join(''), / stroke(-width|-dasharray)?=/, 'no presentation attribute for the stylesheet to override')
   const rule = (sel) => p.css.match(new RegExp(sel.replace(/[[\]"]/g, '\\$&') + '\\{([^}]*)\\}'))?.[1] ?? ''
-  assert.match(rule('.tl .tl-beat[data-status="final"]'), /stroke:#1d2329/)
+  assert.match(rule('.tl .tl-beat[data-status="final"]'), /stroke:#e6e6ef/)
   assert.match(rule('.tl .tl-beat[data-status="stand-in"]'), /stroke-dasharray:4 2/)
   assert.match(rule('.tl .tl-beat[data-status="card"]'), /stroke-dasharray:1 2/)
   // selection and focus use outline, never stroke, and differ from each other
