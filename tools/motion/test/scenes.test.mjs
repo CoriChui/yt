@@ -17,16 +17,18 @@ const { config } = loadConfig(null)
 test('Root registers exactly the kept scenes, each sized from its props', () => {
   const root = read('Root.tsx')
   const ids = [...root.matchAll(/\['(\w+)', \w+,/g)].map(m => m[1])
-  assert.deepEqual(ids.sort(), ['Card', 'Deck', 'Doodle', 'Focus', 'Lines', 'Notes', 'Picture', 'Quote'])
+  // KitPreview is the kit's own look-at-it composition, not a scene a video uses
+  assert.deepEqual(ids.sort(), ['Card', 'Deck', 'Doodle', 'Focus', 'KitPreview', 'Lines', 'Notes', 'Picture', 'Quote'])
   assert.match(root, /calculateMetadata/)
   assert.match(root, /props\.format/)
 })
 
-test('no scene imports anything outside tools/motion', () => {
+test('no scene imports anything outside tools/motion, except the one reading-time rule the kit reads', () => {
+  const shared = resolve(motion, '..', 'core', 'lib', 'reading.mjs')
   for (const f of files(src)) {
     for (const m of readFileSync(f, 'utf8').matchAll(/from '(\.[^']+)'/g)) {
       const target = resolve(dirname(f), m[1])
-      assert.ok(target.startsWith(motion + '/'), `${f} imports ${m[1]}`)
+      assert.ok(target.startsWith(motion + '/') || target === shared, `${f} imports ${m[1]}`)
     }
   }
 })

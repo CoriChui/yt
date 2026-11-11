@@ -155,7 +155,10 @@
   "apps": {},
   "browser": { "path": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" },
   "moments": { "longToolMs": 120000, "turnGapMs": 60000, "approxMs": 30000, "sessionLogs": null, "entrypoints": ["cli"], "footageDirs": ["~/Movies"] },
-  "motion": { "skillsRepo": "https://github.com/remotion-dev/skills.git", "skillsCommit": "a2824c67f8b4585c294a8101db9f9f0ad3c643f8" },
+  "motion": {
+    "skillsRepo": "https://github.com/remotion-dev/skills.git", "skillsCommit": "a2824c67f8b4585c294a8101db9f9f0ad3c643f8",
+    "tokens": {}, "transitions": { "budget": 3 }, "deadSec": 4, "grain": 0.02, "drift": 0.005, "peakDrift": 0.02
+  },
   "storyboard": { "columns": 3, "tileWidth": 640, "sheetBeats": 12, "font": "/System/Library/Fonts/Supplemental/Arial Unicode.ttf" },
   "wall": { "enabled": false, "cwd": null, "probes": [] },
   "cast": {
