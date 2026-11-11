@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { FOUNDATION_ROOT, rtPaths, runtimeName } from '../core/lib/foundation.mjs'
 import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
-import { checkAccessibility, checkBannedWord, checkBinaries, checkPython, checkConfig, checkGenerated, checkNode, checkParentInstructions, checkPluginEnv, checkResolve, checkHookProbe, checkShellYt, trackedNameHits, checkFfmpegFeatures, checkDtd, checkRemotion, checkObs, checkObsKeychain, checkObsReach, checkScreenRecording, checkNoRecall, checkWhisperModel, checkAnalytics } from './lib/checks.mjs'
+import { checkAccessibility, checkBannedWord, checkBinaries, checkPython, checkConfig, checkGenerated, checkNode, checkParentInstructions, checkPluginEnv, checkResolve, checkHookProbe, checkShellYt, trackedNameHits, checkFfmpegFeatures, checkDtd, checkRemotion, checkObs, checkObsKeychain, checkObsReach, checkScreenRecording, checkNoRecall, checkWhisperModel, checkAnalytics, checkDraftVoice } from './lib/checks.mjs'
 import { reach } from '../obs/lib/reach.mjs'
 import { createHash } from 'node:crypto'
 import { expandHome } from '../core/lib/project.mjs'
@@ -105,7 +105,7 @@ if (process.argv.includes('--resolve-smoke')) {
   checks.push(await runSmoke(config, { cacheDir: expandHome(config.paths.cacheDir), install: installMenuScript }))
 }
 if (rootError) checks.push({ name: 'video folder', level: 'fail', detail: rootError, fix: 'unset YT_PROJECT or point it at a folder with video.json' })
-if (root) checks.push(checkConfig(errors), checkParentInstructions(root, rt.instructionsFileName, existsSync))
+if (root) checks.push(checkConfig(errors), checkDraftVoice(config, root),checkParentInstructions(root, rt.instructionsFileName, existsSync))
 
 const mark = { ok: 'ok  ', warn: 'warn', fail: 'FAIL' }
 for (const c of checks) console.log(`${mark[c.level]} ${c.name}: ${c.detail}${c.fix && c.level !== 'ok' ? `\n       fix: ${c.fix}` : ''}`)
