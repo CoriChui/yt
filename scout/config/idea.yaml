@@ -19,6 +19,7 @@ minChecked:   { value: 20, reason: "competition is a share of the videos checked
 genericWords:
   words: [ai, agent, agents, model, models, tool, tools, generation, generator, video, videos, new, best, free, make, makes, build, builds]
   reason: "words that fit almost any AI video title; sharing them says nothing about being the same idea, so matching ignores them (plurals are folded first). Owner approved 2026-11-11"
+staleDays:    { value: 3, reason: "trend and influence read signals the scout collected; when the newest one is older than 3 days they describe the past, so they fail and ask for a new scout run. Owner approved 2026-11-11" }
 verdict:      { go: 65, change: 45, reason: "go at 65+, change at 45 to 64, drop under 45" }
 decay:
   # share of day-28 views a video has by this age (days); ages in between are interpolated

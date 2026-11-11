@@ -16,7 +16,8 @@ const stats: NicheStats = {
   n: 40, hiddenSubs: 2, small: 20, winners: 9, smallWinners: 6, breakoutShare: 0.3, thin: false,
   day28: { p25: 2000, p50: 10000, p75: 30000 }, viewsPerDay: 900, likesPer1k: 38, commentsPer1k: 4, lengthMin: 11,
 };
-const noSignals: SignalMatch = { recent: [], asks: [] };
+const fresh = { total: 400, newest: NOW.toISOString(), asOf: NOW.toISOString() };
+const noSignals: SignalMatch = { recent: [], asks: [], window: fresh };
 const base = { stats, made: [], madeChecked: 50, typed: ['a', 'b'], searches: 4, signals: noSignals, effortDays: 4, trendLifeDays: 30, failures: {} };
 const part = (parts: Part[], key: string) => parts.find((p) => p.key === key)!;
 
@@ -107,12 +108,28 @@ describe('missing signal data', () => {
     expect(part(p, 'trend').failed).toMatch(/no signals/);
     expect(part(p, 'influence')).toMatchObject({ score: null });
   });
-  it('signals that exist but none about the idea is a real 0, and a stale newest signal is said', () => {
-    const signals: SignalMatch = { recent: [], asks: [], window: { total: 400, newest: daysAgo(4).toISOString(), asOf: NOW.toISOString() } };
+  it('signals that exist but none about the idea is a real 0, and an older newest signal is said', () => {
+    const signals: SignalMatch = { recent: [], asks: [], window: { total: 400, newest: daysAgo(2).toISOString(), asOf: NOW.toISOString() } };
     const t = part(codeParts({ ...base, signals }, cfg), 'trend');
     expect(t.score).toBe(0);
     expect(t.failed).toBeUndefined();
-    expect(t.why).toMatch(/newest collected signal is 4 days old/);
+    expect(t.why).toMatch(/newest collected signal is 2 days old/);
+  });
+  it('trend and influence fail when the newest collected signal is older than 3 days', () => {
+    const hit = [{ id: 'hn:1', source: 'hn', title: 't', score: 100, url: 'u' }];
+    const at = (days: number): SignalMatch => ({ recent: hit, asks: [], window: { total: 400, newest: daysAgo(days).toISOString(), asOf: NOW.toISOString() } });
+    for (const key of ['trend', 'influence']) {
+      const p = part(codeParts({ ...base, signals: at(4) }, cfg), key);
+      expect(p.score).toBeNull();
+      expect(p.failed).toBe('the newest collected signal is 4 days old: run yt scout scout');
+    }
+    expect(part(codeParts({ ...base, signals: at(3) }, cfg), 'trend').score).toBe(20);
+    expect(part(codeParts({ ...base, signals: at(3.5) }, cfg), 'trend').failed).toMatch(/is 4 days old/);
+  });
+  it('trend and influence fail when the evidence has no signal window', () => {
+    const p = codeParts({ ...base, signals: { recent: [], asks: [] } }, cfg);
+    expect(part(p, 'trend').failed).toMatch(/no signal window/);
+    expect(part(p, 'influence').score).toBeNull();
   });
   it('influence fails when the made-videos check did not run', () => {
     const p = codeParts({ ...base, made: null, failures: { made: 'quota' } }, cfg);
@@ -140,7 +157,7 @@ describe('codeParts', () => {
     expect(part(p, 'demand').why).toMatch(/1 of 4 searches YouTube suggests/);
   });
   it('a trend that ends before upload scores 0 and says so', () => {
-    const signals: SignalMatch = { recent: [{ id: 'hn:1', source: 'hn', title: 't', score: 100, url: 'u' }], asks: [] };
+    const signals: SignalMatch = { recent: [{ id: 'hn:1', source: 'hn', title: 't', score: 100, url: 'u' }], asks: [], window: fresh };
     const t = part(codeParts({ ...base, signals, effortDays: 5, trendLifeDays: 10 }, cfg), 'trend');
     expect(t.score).toBe(0);
     expect(t.why).toMatch(/ends before upload/);
@@ -148,7 +165,7 @@ describe('codeParts', () => {
     expect(part(codeParts({ ...base, signals }, cfg), 'trend').why).toBe('1 signal about it in the last 14 days');
   });
   it('influence adds HN points, other signals and a big maker', () => {
-    const signals: SignalMatch = { recent: [{ id: 'hn:1', source: 'hn', title: 't', score: 200, url: 'u' }, { id: 'reddit:1', source: 'reddit', title: 't', score: 1, url: 'u' }], asks: [] };
+    const signals: SignalMatch = { recent: [{ id: 'hn:1', source: 'hn', title: 't', score: 200, url: 'u' }, { id: 'reddit:1', source: 'reddit', title: 't', score: 1, url: 'u' }], asks: [], window: fresh };
     const made = [{ url: 'x', title: 't', channel: 'big', views: 50000 }];
     expect(part(codeParts({ ...base, signals, made }, cfg), 'influence').score).toBe(70);
   });

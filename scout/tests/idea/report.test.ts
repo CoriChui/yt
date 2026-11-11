@@ -23,13 +23,13 @@ const video = (id: string, subs: number, score: number): NicheVideo => ({
 });
 
 function scored(over: Partial<ScoredIdea> = {}, title = 'An agent builds a timer'): ScoredIdea {
-  const code = codeParts({ stats, made: [], madeChecked: null, typed: ['ai timer'], searches: 3, signals: { recent: [], asks: [] }, effortDays: 4, trendLifeDays: 30, failures: {} }, cfg);
+  const code = codeParts({ stats, made: [], madeChecked: null, typed: ['ai timer'], searches: 3, signals: { recent: [], asks: [], window: { total: 9, newest: '2026-11-10T00:00:00Z', asOf: '2026-11-10T12:00:00Z' } }, effortDays: 4, trendLifeDays: 30, failures: {} }, cfg);
   return {
     evidence: {
       version: 1, at: '2026-11-10T12:00:00Z', dir: '/r', cheap: false,
       idea: { slug: 'timer', title, searches: ['ai builds timer'], topic: 'ai timer', effortDays: 4, trendLifeDays: 30, pitch: { title, packaging: { title: 'I gave an agent one page', thumbnail: 'ONE PAGE' } } },
       sample: [video('a', 5000, 9), video('b', 80000, 4), video('c', 3000, 1)], stats, made: [], madeChecked: null, suggestions: ['ai timer'], typed: [{ search: 'ai timer', suggestion: 'ai timer' }],
-      signals: { recent: [], asks: [] }, parts: code, outlook: growthOutlook(stats, cfg, 0), failures: {},
+      signals: { recent: [], asks: [], window: { total: 9, newest: '2026-11-10T00:00:00Z', asOf: '2026-11-10T12:00:00Z' } }, parts: code, outlook: growthOutlook(stats, cfg, 0), failures: {},
     },
     judge, parts: [...code, ...judgeParts(judge, cfg)], total: 74, partial: false, capped: false,
     verdict: { word: 'go', reason: 'scores 74. small channels win' }, pitchId: 'abcdef12-3456', saved: 'saved: abcdef12 rank 11',

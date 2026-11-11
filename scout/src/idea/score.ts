@@ -82,10 +82,14 @@ export function codeParts(i: CodeInput, cfg: IdeaConfig): Part[] {
   const recent = i.signals.recent;
   const w = i.signals.window;
   // the scout had collected nothing in the window: that is missing data, never a quiet 0
-  const noSignalData = i.oldMatchRule ? oldRule : w && w.total === 0
-    ? `no signals collected in the last ${cfg.trendDays.value} days${w.newest ? ` (newest is from ${w.newest.slice(0, 10)})` : ''}: run the scout`
-    : undefined;
-  const ageDays = w?.newest ? Math.floor((Date.parse(w.asOf) - Date.parse(w.newest)) / 86400_000) : 0;
+  const ageD = w?.newest ? (Date.parse(w.asOf) - Date.parse(w.newest)) / 86400_000 : 0;
+  const ageDays = Math.floor(ageD);
+  const noSignalData = i.oldMatchRule ? oldRule
+    : !w ? 'no signal window in the evidence: run idea-gather again'
+    : w.total === 0
+      // the scout had collected nothing in the window: that is missing data, never a quiet 0
+      ? `no signals collected in the last ${cfg.trendDays.value} days${w.newest ? ` (newest is from ${w.newest.slice(0, 10)})` : ''}: run the scout`
+      : ageD > cfg.staleDays.value ? `the newest collected signal is ${Math.ceil(ageD)} days old: run yt scout scout` : undefined;
   const stale = ageDays >= 1 ? `; the newest collected signal is ${ageDays} day${ageDays === 1 ? '' : 's'} old` : '';
   const trend = mk('trend', ends ? 0 : clamp(PER_SIGNAL * recent.length),
     ends

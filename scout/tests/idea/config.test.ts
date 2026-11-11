@@ -29,6 +29,8 @@ describe('loadIdeaConfig', () => {
     expect(c.minChecked.reason).toMatch(/2026-11-11/);
     expect(c.genericWords.words).toEqual(expect.arrayContaining(['ai', 'agent', 'tools', 'generation', 'free']));
     expect(c.genericWords.reason).toMatch(/2026-11-11/);
+    expect(c.staleDays.value).toBe(3);
+    expect(c.staleDays.reason).toMatch(/2026-11-11/);
     expect(c.decay.points[2]).toEqual([28, 1]);
   });
   it('expands ~ in the reports folder', () => {
