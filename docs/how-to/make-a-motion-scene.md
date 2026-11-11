@@ -1,9 +1,10 @@
 # Make a motion scene
 
-A designed beat looks right when it is built from the kit and a real reference, not invented from a text note. This page is the order of work and the brief to hand to the editor agent. The numbers and the rules are in `skills/motion-craft/` (load it first). The scenes and their props are in [render-motion-graphics.md](render-motion-graphics.md).
+A designed beat looks right when it is built from the kit and a real reference, not invented from a text note. Start from the idea, not from a liked shot: [design-a-motion-shot.md](design-a-motion-shot.md) comes first (one-sentence idea, three visual ideas, one picked with a reason, the hero, then motion). This page is the order of work and the brief to hand to the editor agent. The numbers and the rules are in `skills/motion-craft/` (load it first). The scenes and their props are in [render-motion-graphics.md](render-motion-graphics.md).
 
 ## Order of work
 
+0. Write the idea first ([design-a-motion-shot.md](design-a-motion-shot.md)): one sentence, three visual ideas, the pick and its reason, the hero. A reference below sets the quality bar and the numbers, not the design.
 1. Get a real reference: a screen recording, a screenshot of the look you want, or a clip cut into frames. If you have none, ask the owner. Reference strips are cut from the owner's own recordings or chosen previews, never from other people's videos, and no third-party frame is committed.
 2. Measure it. For each move: duration, curve, how far it travels, blur, stagger. Write the numbers down (see `skills/motion-craft/numbers.md` for how they were measured).
 3. Pick kit pieces from `tools/motion/src/kit/` by name: `Stage`, `Surface`, `Enter` (a kind), `Words`, `Wire`, `Mark`, `Push`, `Iris`, `Carry`, `Camera`. A number the kit lacks becomes a token in `tokens.mjs`, not a literal in the scene.
@@ -38,6 +39,9 @@ Copy it, fill the angle brackets, send it. End it with the last line, always.
 
 ```
 Scene: <name of the beat and its cut-list number, with timeline times>
+The idea: <one plain sentence a stranger understands>
+Three visual ideas, the pick and why: <three lines and the reason>
+The hero: <the one thing the eye follows>
 What it must show: <one sentence, from the record: what is on screen and why>
 Kit pieces: <for example Stage, Surface level 2, Enter tile, Words with times, Mark>
 Reference: <path to the strip or recording, and the moment in it, in its own time>
@@ -47,6 +51,6 @@ Hold times: holdFor(words) for every text, from config
 Transitions: <none (hard cut) or the type and the cause>
 Props kept: <the props that must still load from motion.json>
 Do first: a 20 second loop of <the hardest moment>. Then three versions, self-reviewed for equal stagger.
-Report: timeline times of each move, the stills you looked at, anything you were unsure about.
+Report: the idea sentence, timeline times of each move, the stills you looked at, anything you were unsure about.
 Ask me as many questions as you need before you start.
 ```

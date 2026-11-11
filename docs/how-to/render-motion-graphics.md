@@ -1,6 +1,6 @@
 # Render motion graphics
 
-A designed beat in the cut list (`"type": "graphic"`) plays a render from the motion list, `motion.json` in the video folder. Each shot of the list names a scene, gives it words and numbers as props, and `yt motion render` draws it with Remotion. The colours and faces come from `look.motion` in config, so every scene in a video matches.
+Design the shot from its idea first: [design-a-motion-shot.md](design-a-motion-shot.md). A designed beat in the cut list (`"type": "graphic"`) plays a render from the motion list, `motion.json` in the video folder. Each shot of the list names a scene, gives it words and numbers as props, and `yt motion render` draws it with Remotion. The colours and faces come from `look.motion` in config, so every scene in a video matches.
 
 ## Add a shot
 

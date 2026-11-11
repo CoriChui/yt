@@ -37,6 +37,10 @@ A scene is a function of `t` (seconds since its shot started). No wall clock, no
 11. Depth is CSS: a lighter step per level, a 1 px inner highlight, layered shadow, light from the top left, a light grain. No Three.js, no glow on more than one object in a frame, no gradient orbs.
 12. Motion never adds, reorders or implies anything the footage and the record do not show. A made-up picture says "illustration" in its own heading.
 
+## Idea first
+
+Before any reference or motion, write the shot's idea: one plain sentence, three different visual ideas, the one picked with a reason, the hero the eye follows. A liked shot is a quality bar, never a template to copy devices from. The full brief is `docs/how-to/design-a-motion-shot.md`. Every preview of a shot shows its idea sentence.
+
 ## Measure the reference, then build
 
 Three preview rounds once cost about an hour and a half; measuring the reference first would have saved a round.
@@ -50,7 +54,7 @@ Reference strips come from the owner's chosen previews or from the owner's own r
 
 ## Prompt habits (for the agent that builds, and for the lead that briefs it)
 
-- Brief with a real reference and the kit pieces by name. The brief template is in `docs/how-to/make-a-motion-scene.md`.
+- Brief with the shot's idea sentence first, then a real reference and the kit pieces by name. The brief template is in `docs/how-to/make-a-motion-scene.md`.
 - End every motion brief with "ask me as many questions as you need". An agent that guesses a timing is the usual source of a dull scene.
 - Ask for three to five versions of a hard moment, then have the agent self-review each one for equal stagger and for an idea that does not read muted before showing any.
 - Test a 20 second loop of the moment before a full scene. A loop is one render and one look.

@@ -1,0 +1,43 @@
+# Design a motion shot: idea first, motion second
+
+Use this for every new or redone motion shot, before any motion is built. Shots made by copying the devices of an earlier, liked shot (its glowing divider, its camera path, its badge) come out overloaded and miss what the new beat has to say. A liked shot sets the quality bar. It is not a template.
+
+## 1. The beat
+
+- The voice line or lines, the length, and what comes right before and after.
+- Who is watching: someone who knows nothing about the subject.
+
+## 2. What it tells
+
+- The one idea of the beat, in one plain sentence a stranger understands.
+- What the viewer should know after it. One thing, not three.
+
+## 3. The visual idea
+
+- Write down three different ways to show that one idea (a picture, a metaphor, an action, a comparison). Ideas, not layouts.
+- Pick one and say in one line why it shows the idea best.
+- Use real material (footage, logs, real text) wherever it proves something. A designed picture only explains, and its heading says it is an illustration.
+
+## 4. The hero
+
+- The one thing the eye follows, and what it does over the beat.
+- Everything else supports it or goes.
+
+## 5. Then the motion
+
+- The camera serves the idea: push in to what matters, follow the action, pull back to reveal. A hold stays still, there is no idle drift. A camera move between ideas is a transition with a cause and counts against the budget of `motion.transitions.budget`.
+- Time the picture to the words of the voice.
+- Craft is in `skills/motion-craft/`: settles without bounce, overlapping moves, one hero move at a time, a sound on each real visual event (see [add-sound-cues.md](add-sound-cues.md)).
+- Use kit pieces only when this idea needs them. Do not carry over devices from other shots by default.
+
+## 6. Cut
+
+- Remove every label, panel, line, glow and UI element that does not serve the idea. One faint glow behind the hero is the most a shot needs.
+
+## 7. Check before showing it
+
+- Watch it muted: can you tell the idea from the picture alone?
+- Watch it with the voice: does the picture land on the words?
+- Show the owner the one-sentence idea and the chosen visual idea together with the preview (put the idea sentence in the option's title or note in [preview-options.md](preview-options.md), or beside the render). The owner judges the idea first, then the motion.
+
+The build steps, kit pieces and brief template are in [make-a-motion-scene.md](make-a-motion-scene.md).
