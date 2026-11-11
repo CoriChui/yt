@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { bannedIn, bannedInShot, checkDesignWords, checkIllustrations, checkVoiceWords } from '../lib/qa-words.mjs';
+import { bannedIn, bannedInShot, checkDesignWords, checkIllustrations, checkQuoteSources, checkVoiceWords } from '../lib/qa-words.mjs';
 import { RULES } from '../lib/qa-waivers.mjs';
 import { gate, project, skip, only } from './qa-rules-helpers.mjs';
 
@@ -50,8 +50,29 @@ test('an illustration says so in a line on screen or in the voice; a marked shot
   assert.equal(checkIllustrations([beats[1]], [], words)[0].severity, 'warn');
 });
 
+test('a Quote needs who and a source: an error naming what is missing; other scenes are left alone', () => {
+  const q = (props, composition = 'Quote') => ({ beat: 4, shot: { name: 'q1', composition, props } });
+  assert.deepEqual(checkQuoteSources([q({ text: 'Words', who: 'Agent', source: 'log, line 9' })]), []);
+  const noSource = checkQuoteSources([q({ text: 'Words', who: 'Agent' })]);
+  assert.deepEqual(noSource.map((f) => [f.beat, f.rule, f.severity]), [[4, 'quote-source', 'error']]);
+  assert.match(noSource[0].evidence, /props\.source/);
+  assert.doesNotMatch(noSource[0].evidence, /props\.who/);
+  assert.match(checkQuoteSources([q({ text: 'Words', source: '   ' })])[0].evidence, /props\.who and props\.source/);
+  assert.deepEqual(checkQuoteSources([q({ text: 'Words' }, 'Card')]), []);
+  // the motion list's defaults count, so a shared source need not be repeated
+  assert.deepEqual(checkQuoteSources([q({ text: 'Words', who: 'Agent' })], { Quote: { source: 'session log' } }), []);
+});
+
+test('the words of a Quote scene are quoted as written: a banned word in them is not flagged, and the source is not drawn text', () => {
+  const shot = { name: 'q', composition: 'Quote', props: { text: 'a widget here', highlight: ['widget'], who: 'Agent', source: 'widget log' } };
+  assert.deepEqual(bannedInShot(shot, ['widget']), []);
+  assert.equal(bannedInShot({ ...shot, composition: 'Card' }, ['widget']).length, 2, 'only the quote scene is exempt');
+  const flags = checkDesignWords([{ beat: 1, shot: { ...shot, props: { ...shot.props, who: 'The widget' } } }], ['widget']);
+  assert.equal(flags.length, 1, 'who is designed text, so it still counts');
+});
+
 test('the new rule names are known to the waiver check', () => {
-  for (const r of ['banned-design-word', 'banned-voice-word', 'illustration-label']) assert.ok(RULES.includes(r), r);
+  for (const r of ['banned-design-word', 'banned-voice-word', 'illustration-label', 'quote-source']) assert.ok(RULES.includes(r), r);
 });
 
 test('the gate reads story.bannedWords from config: a warning that does not close the gate, and a waiver lets it through', { skip, timeout: 180000 }, async () => {

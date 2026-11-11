@@ -106,3 +106,24 @@ test('footage: an element that came in earlier, a tiny change, or a picture movi
   assert.equal(lateFootage(two, { start: 3, end: 6 }).length, 1);
   assert.deepEqual(lateFootage(two, { start: 0, end: 3 }), []);
 });
+
+test('the Lines scene reveals like a Card: a line with no "at" comes in at 0.25 s plus one step each', () => {
+  const lines = [1, 2, 3, 4, 5].map((n) => ({ text: `line ${n}` }));
+  const lns = (props) => ({ name: 'l1', composition: 'Lines', props });
+  assert.equal(lateElement(lns({ lines }), { seconds: 4 }).length, 1);
+  assert.deepEqual(lateElement(lns({ lines }), { seconds: 6 }), []);
+});
+
+test('Deck cards and Notes sheets with no "at" come in on their default times; the first card is there from the start', () => {
+  const deck = (props) => ({ name: 'd1', composition: 'Deck', props });
+  const cards = [{ title: 'a' }, { title: 'b' }, { title: 'c' }];
+  // the third card comes forward at 0.8 + 2 * 1.6 = 4.0 s
+  assert.equal(lateElement(deck({ cards }), { seconds: 4.2 }).length, 1);
+  assert.deepEqual(lateElement(deck({ cards }), { seconds: 6 }), []);
+  assert.deepEqual(lateElement(deck({ cards, step: 1 }), { seconds: 4 }), [], 'the deck own step is used');
+  const notes = (props) => ({ name: 'n1', composition: 'Notes', props });
+  const pages = [{ lines: ['x'] }, { lines: ['y'] }];
+  assert.equal(lateElement(notes({ pages }), { seconds: 1.4 }).length, 1);
+  assert.deepEqual(lateElement(notes({ pages }), { seconds: 3 }), []);
+  assert.deepEqual(lateElement(notes({ pages: [{ lines: ['x'], at: 0.2 }, { lines: ['y'], at: 0.5 }] }), { seconds: 3 }), []);
+});

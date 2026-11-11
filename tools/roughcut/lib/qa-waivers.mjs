@@ -32,7 +32,7 @@ export const RULES = [
   // repeated footage
   'replayed-footage',
   // words
-  'banned-design-word', 'banned-voice-word', 'illustration-label',
+  'banned-design-word', 'banned-voice-word', 'illustration-label', 'quote-source',
   // the waiver rules themselves
   'waiver',
 ];

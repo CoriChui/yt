@@ -24,11 +24,24 @@ function revealed(shot, th) {
     }
   };
   walk(shot.props ?? {});
-  // the Card scene: a line with no `at` comes in at the card start plus one step per line before it
-  if (shot.composition === 'Card') {
+  // the Card and Lines scenes: a line with no `at` comes in at the scene start plus one step per line before it
+  if (shot.composition === 'Card' || shot.composition === 'Lines') {
     const step = typeof shot.props?.step === 'number' ? shot.props.step : th.cardStepSec;
     (shot.props?.lines ?? []).forEach((l, i) => {
       if (l && typeof l.at !== 'number') items.push({ text: label(l), at: th.cardStartSec + i * step, dur: th.revealSec });
+    });
+  }
+  // the Deck scene: a card with no `at` comes forward at 0.8 s plus one step per card before it (the first is there from the start);
+  // the Notes scene: a sheet with no `at` lands at 0.2 s plus 0.8 s per sheet before it
+  if (shot.composition === 'Deck') {
+    const step = typeof shot.props?.step === 'number' ? shot.props.step : 1.6;
+    (shot.props?.cards ?? []).forEach((c, i) => {
+      if (i > 0 && c && typeof c.at !== 'number') items.push({ text: label(c), at: 0.8 + i * step, dur: th.revealSec });
+    });
+  }
+  if (shot.composition === 'Notes') {
+    (shot.props?.pages ?? []).forEach((p, i) => {
+      if (p && typeof p.at !== 'number') items.push({ text: `sheet ${i + 1}`, at: 0.2 + i * 0.8, dur: th.revealSec });
     });
   }
   return items;

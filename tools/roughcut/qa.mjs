@@ -54,7 +54,7 @@ import { checkCardRows, checkRealFootage } from './lib/qa-layout.mjs';
 import { checkReplay } from './lib/qa-replay.mjs';
 import { checkUnderlineRows, hexRgb, phraseLine, underlineBelow } from './lib/qa-underline.mjs';
 import { checkApprovedVoice, highlightVoice, readCaptions } from './lib/qa-voice.mjs';
-import { checkDesignWords, checkIllustrations, checkVoiceWords } from './lib/qa-words.mjs';
+import { checkDesignWords, checkIllustrations, checkQuoteSources, checkVoiceWords } from './lib/qa-words.mjs';
 import { voiceInputs } from './lib/voice-mix.mjs';
 import { leakWords } from './verify.mjs';
 
@@ -286,7 +286,7 @@ function wordChecks(I, flag, byN) {
     const n = [...shotsByBeat([shot], I.beats).keys()][0];
     return n === undefined ? [] : [{ beat: n, shot }];
   });
-  const found = [...checkDesignWords(items, words), ...checkVoiceWords(I.beats, words), ...checkIllustrations(I.beats, items, I.th.illustration.words)];
+  const found = [...checkDesignWords(items, words), ...checkVoiceWords(I.beats, words), ...checkIllustrations(I.beats, items, I.th.illustration.words), ...checkQuoteSources(items, I.motion?.defaults ?? {})];
   for (const f of found) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
 }
 

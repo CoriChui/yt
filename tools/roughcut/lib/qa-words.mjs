@@ -3,10 +3,11 @@
 //   banned-voice-word    the same list in a beat's voice line
 //   illustration-label   a beat marked as an illustration (evidence "illustration" in the cut list, or props.illustration
 //                        on its motion shot) says so in a line on screen or in the voice (words: qa.illustration.words)
+//   quote-source        a Quote shot without who said it and where the words are copied from (props.who, props.source)
 // A shot's props.verbatim lists the dotted paths of text that is quoted as it was written; those are exempt from the word list.
 // All three are warnings; qa.severity can promote one.
 
-const SKIP_KEYS = new Set(['file', 'image', 'frames', 'trace', 'src', 'video', 'color', 'kind', 'composition', 'id']);
+const SKIP_KEYS = new Set(['file', 'source', 'image', 'frames', 'trace', 'src', 'video', 'color', 'kind', 'composition', 'id']);
 const escape = (w) => String(w).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
 
 /** A regex for whole words (a plural s allowed) or phrases, or null for an empty list. */
@@ -25,11 +26,13 @@ export function bannedIn(text, words) {
 export function bannedInShot(shot, words) {
   if (!wordsRegex(words)) return [];
   const exempt = new Set(shot.props?.verbatim ?? []);
+  // a Quote scene's words are quoted as they were written, so they are exempt without being listed
+  const quoted = (p) => shot.composition === 'Quote' && (p === 'text' || p.startsWith('highlight['));
   const out = [];
   const walk = (o, p) => {
     if (typeof o === 'string') {
       const w = bannedIn(o, words);
-      if (w && !exempt.has(p)) out.push({ path: p, text: o, word: w });
+      if (w && !exempt.has(p) && !quoted(p)) out.push({ path: p, text: o, word: w });
     } else if (Array.isArray(o)) o.forEach((v, i) => walk(v, `${p}[${i}]`));
     else if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) if (!SKIP_KEYS.has(k) && k !== 'verbatim') walk(v, p ? `${p}.${k}` : k);
   };
@@ -75,6 +78,22 @@ export function checkIllustrations(beats, items, words) {
     if (!marked || !re) continue;
     if (re.test(b.voice ?? '') || mine.some((s) => drawn(s.props).some((t) => re.test(t)))) continue;
     flags.push({ beat: b.n, rule: 'illustration-label', severity: 'warn', evidence: `beat ${b.n} is marked as an illustration but no line on screen says so and the voice does not (one of: ${words.join(', ')}): put it in the graphic's own heading or in the voice` });
+  }
+  return flags;
+}
+
+/**
+ * Quote shots (composition "Quote") need who said it and a source: where the words are copied from (a file, a log line,
+ * a message id). Words with no record behind them are not a quote. items: [{ beat, shot }]; defaults: the motion list's
+ * defaults by composition. An error, because a quote with no source cannot be checked against the record.
+ */
+export function checkQuoteSources(items, defaults = {}) {
+  const flags = [];
+  for (const { beat, shot } of items) {
+    if (shot.composition !== 'Quote') continue;
+    const p = { ...(defaults.Quote ?? {}), ...(shot.props ?? {}) };
+    const missing = ['who', 'source'].filter((k) => typeof p[k] !== 'string' || !p[k].trim());
+    if (missing.length) flags.push({ beat, rule: 'quote-source', severity: 'error', evidence: `${shot.name}: a Quote needs ${missing.map((k) => `props.${k}`).join(' and ')} (who said it, and where the words are copied from: a file, a log line, a message id)` });
   }
   return flags;
 }
