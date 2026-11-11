@@ -26,7 +26,7 @@ The tools never write a sentence. You write the candidates; `yt hook score` chec
    Never invent an event, a number or a quote.
 5. Run `yt hook score`. If it prints problems, fix the candidates. Never fix a problem by inventing a ref.
 6. Run the bakeoff skill on `hook/bakeoff-brief.md` as a round of its own, about the sentence only. Save its report to `hook/bakeoff.md`.
-7. Show the owner: the bakeoff's pick with its one reason, the runner-up, and one line saying the angle table is provisional. Wait for the owner's choice. Record it with their words:
+7. Show the owner every candidate in the chat, not just ids or a file path. For each one: the full sentence, its family, its bakeoff score, and one short line on its weak spot (a skipped family gets one line with the reason). Put the bakeoff's pick first with its one reason, then the runner-up, then the rest in score order. Add one line saying the angle table is provisional. Never ask the owner to pick an id they haven't seen the sentence for. Wait for the owner's choice. Record it with their words:
 
    ```sh
    yt hook pick <id> --words "<the owner's words>"
