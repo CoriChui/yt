@@ -49,6 +49,8 @@ export type FocusProps = {
   mute?: boolean;
   /** a window on the stage: the footage sits on the one backdrop at the shot height (set by the planner) with soft corners and a soft shadow */
   stage?: boolean;
+  /** screen or pixel-art footage: scale the picture nearest-neighbour so its pixels stay sharp */
+  sharp?: boolean;
   theme?: Partial<Theme>;
   seconds: number;
 };
@@ -106,7 +108,7 @@ const roundRect = (x: number, y: number, w: number, h: number, r: number) =>
   `M${x + r} ${y} H${x + w - r} A${r} ${r} 0 0 1 ${x + w} ${y + r} V${y + h - r} A${r} ${r} 0 0 1 ${x + w - r} ${y + h} H${x + r} A${r} ${r} 0 0 1 ${x} ${y + h - r} V${y + r} A${r} ${r} 0 0 1 ${x + r} ${y} Z`;
 const mixRect = (a: Rect, b: Rect, k: number): Rect => ({ x: mix(a.x, b.x, k), y: mix(a.y, b.y, k), w: mix(a.w, b.w, k), h: mix(a.h, b.h, k) });
 
-export const Focus: React.FC<FocusProps> = ({ video, rate = 1, fit, samples, camAt = 0.3, camDur = 0.7, camFrom, spot, spotAt, kind, kindAt, speaker, topBand, fade, drift = 0, pop, mute = false, stage = false, theme, seconds }) => {
+export const Focus: React.FC<FocusProps> = ({ video, rate = 1, fit, samples, camAt = 0.3, camDur = 0.7, camFrom, spot, spotAt, kind, kindAt, speaker, topBand, fade, drift = 0, pop, mute = false, stage = false, sharp = false, theme, seconds }) => {
   const t = useT();
   const { width: W, height: H } = useVideoConfig();
   const th = useTheme(theme);
@@ -178,7 +180,7 @@ export const Focus: React.FC<FocusProps> = ({ video, rate = 1, fit, samples, cam
       <Backdrop theme={th} />
       <div style={{ position: 'absolute', left: 0, top: 0, width: W, height: H, transformOrigin: '50% 50%', transform: drift ? `scale(${dz})` : undefined }}>
       <div style={{ position: 'absolute', left: 0, top: 0, width: W, height: H, transformOrigin: '0 0', transform: `translate(${tx}px, ${ty}px) scale(${s})` }}>
-        <OffthreadVideo src={staticFile(video)} muted={mute} playbackRate={rate} style={{ position: 'absolute', left: fit.x, top: fit.y, width: fit.w, height: fit.h, ...(stage ? { borderRadius: shotRadius(bd, H / 1080), boxShadow: shotShadow(bd, H / 1080) } : {}) }} />
+        <OffthreadVideo src={staticFile(video)} muted={mute} playbackRate={rate} style={{ position: 'absolute', left: fit.x, top: fit.y, width: fit.w, height: fit.h, ...(stage ? { borderRadius: shotRadius(bd, H / 1080), boxShadow: shotShadow(bd, H / 1080) } : {}), ...(sharp ? { imageRendering: 'pixelated' as const } : {}) }} />
         {blur.map((r, i) => (
           <div key={`b${i}`} style={{ position: 'absolute', left: r.x, top: r.y, width: r.w, height: r.h, backdropFilter: 'blur(28px)', background: 'rgba(30,30,46,0.35)' }} />
         ))}

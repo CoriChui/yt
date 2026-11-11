@@ -22,6 +22,7 @@ import { backdropOf, edgeColor, shotBox } from '../motion/src/backdrop.mjs';
 import { main as renderShots } from '../motion/render.mjs';
 
 import { readCut } from './lib/cut.mjs';
+import { cropFilter, cropStamp } from './lib/screen.mjs';
 import { fillCam, fitRect, plan, readFx, rowGrid, snapCam } from './lib/focus.mjs';
 import { readCaptions, wordStart } from './lib/qa-voice.mjs';
 import { coverOf, inkSpan, paneOf, regionOf, snapToInk } from './lib/ink.mjs';
@@ -258,9 +259,11 @@ export async function focus({ root, config, file: listFile, raw }, { only = null
     // the clip itself, cut out of the recording (sound kept); the samples come from it, so they sit
     // on exactly the timeline the render plays
     const clip = path.join(work, `${key}.mp4`);
-    const cstamp = clipStamp(src, b.inSec, b.durSec);
+    // a screen source is cut to its picture (no window margin or title bar), so the shot is the picture alone on the backdrop
+    const screen = cut.screens?.[b.src] ?? null;
+    const cstamp = clipStamp(src, b.inSec, b.durSec) + cropStamp(screen?.crop);
     if (!fs.existsSync(clip) || (fs.existsSync(`${clip}.src`) ? fs.readFileSync(`${clip}.src`, 'utf8') : '') !== cstamp) {
-      run('ffmpeg', ['-v', 'error', '-ss', String(b.inSec), '-i', src, '-t', String(b.durSec), '-c:v', 'libx264', '-crf', '14', '-preset', 'fast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-y', clip]);
+      run('ffmpeg', ['-v', 'error', '-ss', String(b.inSec), '-i', src, '-t', String(b.durSec), ...(screen?.crop ? ['-vf', cropFilter(screen.crop)] : []), '-c:v', 'libx264', '-crf', '14', '-preset', 'fast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-y', clip]);
       fs.writeFileSync(`${clip}.src`, cstamp);
     }
     // OCR samples: a frame every STEP seconds of the clip, each taken with an exact seek
@@ -276,7 +279,7 @@ export async function focus({ root, config, file: listFile, raw }, { only = null
     }
     const imgs = fs.readdirSync(dir).filter((f) => f.endsWith('.jpg')).sort().map((f) => path.join(dir, f));
     frames.push(...imgs);
-    jobs.push({ b, i, fx, src, key, imgs, emit });
+    jobs.push({ b, i, fx, src, key, imgs, emit, screen });
   });
 
   // text found in the sample frames, cached next to each beat's frame folder: the frames only change with the
@@ -302,14 +305,14 @@ export async function focus({ root, config, file: listFile, raw }, { only = null
   // the last camera of each planned beat, by beat index: the next beat of the same recording starts from it
   const lastCam = new Map();
   const inks = [];
-  for (const { b, i, fx, src, key, imgs, emit } of jobs) {
+  for (const { b, i, fx, src, key, imgs, emit, screen } of jobs) {
     const speed = b.speed ?? 1;
     const ink = inkCache(path.join(work, `${key}.ink.json`), `${fs.readFileSync(path.join(work, `${key}.src`), 'utf8')}|${ocrVersion()}|${INK_CODE}`);
     inks.push(ink);
     const { w, h } = ink.memo('size', [], () => size(imgs[0]));
     // a footage window (fx.stage) sits on the one backdrop at the shot height (config look.motion.backdrop); other footage fills the frame
     const bd = backdropOf(config.look.motion.backdrop);
-    const fit = fx.stage ? shotBox(bd, W, H, w, h) : fitRect(w, h, W, H);
+    const fit = fx.stage || screen ? shotBox(bd, W, H, w, h) : fitRect(w, h, W, H);
     // sample k shows source time k*STEP; in the shot that's k*STEP/speed seconds
     const samples = imgs.map((img, k) => ({ t: (k * STEP) / speed, lines: boxes.get(img) ?? [] }));
     // each found box is snapped to the ink on its own frame, so a spotlight never splits a word
@@ -376,9 +379,10 @@ export async function focus({ root, config, file: listFile, raw }, { only = null
     if (fx.lit && fx.isolate) props.spotAt = -0.4;
     props.video = `file:${clip}`;
     if (b.mute) props.mute = true;
-    if (fx.stage) props.stage = true;
+    if (fx.stage || screen) props.stage = true;
+    if (screen?.sharp) props.sharp = true;
     if (fx.topBand) props.topBand = fx.topBand;
-    if (fade && !fx.stage) props.fade = fade;
+    if (fade && !fx.stage && !screen) props.fade = fade;
     if (fx.pop) props.pop = { ...fx.pop, image: `file:${fx.pop.image}` };
     shots.push({ name: key, composition: 'Focus', props });
     const t0 = p.samples.find((x) => x.target)?.target;

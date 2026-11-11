@@ -22,6 +22,16 @@ All of them are in `schema/cut.schema.json` under `fx`, and `tools/roughcut/lib/
 - `drift`: a slow push-in over the whole shot, up to 0.1 (10%). Gentle life for a text shot.
 - `pop`: a picture card that springs in over the footage and slides out. `stage`: the window sits on a stage backdrop with a soft shadow. `speaker`: see `kind`.
 
+## Screen and pixel-art footage
+
+A recording of a screen or of pixel art usually has a margin around the picture (a window frame, a title bar, a bar of another colour). Say what the picture is, once per source, in the cut list:
+
+```json
+"screens": { "A": { "crop": [904, 74, 2304, 2160], "sharp": true } }
+```
+
+`crop` is `[x, y, w, h]` in source pixels, w and h even. The clip is cut to that rectangle before anything else reads it, and changing the crop cuts it again. `sharp` scales the picture nearest-neighbour, so square pixels stay crisp. Every beat on that source becomes a focus shot with no `fx` needed: the picture sits alone on the one backdrop at the shot height (92%, `look.motion.backdrop.shotHeight`) with the shot's soft corners and shadow, and no box behind it. If the beat is about the window itself, crop less (keep its menu bar), but cover anything private.
+
 ## A highlight is an underline only
 
 Nothing is dimmed. A highlight draws one underline under the phrase and leaves the rest of the picture as it is ([0003](../decisions/0003-highlight-is-an-underline.md)). The one cover that remains is the pane frame: the pane the line sits in stays bright, and a neighbouring pane or a floating pane in front is covered, so no sliver of it shows. Some comments in `lib/focus.mjs` and `Focus.tsx` still say "dim"; the code does not.

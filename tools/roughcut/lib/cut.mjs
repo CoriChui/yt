@@ -11,6 +11,7 @@
 //   ],
 //   "music": [ { "src": "music-title", "from": 1, "to": 3, "gain": -8 } ]   (optional, lib/music.mjs)
 //   "sfx": [ { "at": "0:07.5", "file": "tick.wav", "gain": -9 } ]   (optional, tools/audio/lib/sfx.mjs)
+//   "screens": { "A": { "crop": [x, y, w, h], "sharp": true } }   (optional, lib/screen.mjs: crop a screen or pixel-art recording to its picture)
 // }
 //
 // "in" is a timecode (h:mm:ss, m:ss, or seconds, decimals allowed) inside the source; "dur" is
@@ -20,6 +21,7 @@
 import { expandHome } from '../../core/lib/project.mjs';
 import { readSfx } from '../../audio/lib/sfx.mjs';
 import { readMusic } from './music.mjs';
+import { readScreens } from './screen.mjs';
 import { beatWhere, fmtTimeline, parseTime, rawStarts, timelineStarts } from './timeline.mjs';
 
 export { parseTime };
@@ -45,6 +47,7 @@ export function readCut(cut, { config = null } = {}) {
     else media[k] = expandHome(p);
   }
   if (!Array.isArray(cut.beats) || !cut.beats.length) problems.push('beats must be a non-empty list');
+  const screens = readScreens(cut.screens, media, problems);
   const beats = [];
   // the timeline position of each beat, on the same forgiving clock as lint (lib/timeline.mjs rawStarts)
   const clockFps = Number.isInteger(fps) && fps > 0 ? fps : 60;
@@ -99,6 +102,8 @@ export function readCut(cut, { config = null } = {}) {
       if (b.out !== undefined) durSec = parseTime(b.out, 'out') - inSec;
       else durSec = parseTime(b.dur, 'dur') + (parseTime(b.in, 'in') - inSec);
       if (!(durSec > 0)) throw new Error('out must come after in');
+      // a beat on a screen source is a focus shot, so the clip is cropped and drawn on the backdrop (an empty fx asks for nothing else)
+      if (screens[b.src] && base.fx === undefined) base.fx = {};
       beats.push({ ...base, kind: 'clip', src: b.src, inSec, durSec });
     } catch (e) {
       problems.push(`${where}: ${e.message}`);
@@ -110,7 +115,7 @@ export function readCut(cut, { config = null } = {}) {
   const totalSec = beats.reduce((a, b) => a + b.durSec / (b.speed ?? 1), 0);
   const sfx = readSfx(cut.sfx, { config, totalSec, problems });
   if (problems.length) throw new Error(`cut list problems:\n  ${problems.join('\n  ')}`);
-  return { name: String(cut.name ?? 'Rough cut'), fps, width, height, media, beats, music, sfx };
+  return { name: String(cut.name ?? 'Rough cut'), fps, width, height, media, screens, beats, music, sfx };
 }
 
 /** Clips that run past their source's length, as messages. probes: {key: {durationSec}} */

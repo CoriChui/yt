@@ -56,6 +56,26 @@ test('yt cut focus --plan fits the clip to the cut list frame, names the video, 
   assert.ok(!('chips' in list.shots[0].props))
 })
 
+test('yt cut focus --plan on a screen source crops the clip to the picture, puts it on the backdrop and keeps its pixels sharp', { skip: !has('ffmpeg') && 'no ffmpeg' }, () => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'yt-screen-')))
+  const clip = join(dir, 'clip.mp4')
+  // a 640x360 recording whose picture is the 320x240 block at 100,40
+  assert.equal(spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=30:duration=4', '-pix_fmt', 'yuv420p', clip]).status, 0)
+  writeFileSync(join(dir, 'video.json'), JSON.stringify({ slug: 's', title: 'S', pitch: { id: 'p' }, paths: { outputBase: join(dir, 'Movies') } }))
+  writeFileSync(join(dir, 'cut.json'), JSON.stringify({ fps: 30, width: 1920, height: 1080, media: { A: clip }, screens: { A: { crop: [100, 40, 320, 240], sharp: true } }, beats: [
+    { scene: 'S02', label: 'Screen', src: 'A', in: 0, dur: 2 },
+  ] }))
+  const r = spawnSync(process.execPath, [yt, 'cut', 'focus', '--plan'], { cwd: dir, encoding: 'utf8', env: { ...process.env, YT_PROJECT: '', YT_OCR_BIN: fake } })
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  const list = JSON.parse(readFileSync(join(dir, 'Movies', 's', 'focus', 'shots.json'), 'utf8'))
+  const p = list.shots[0].props
+  assert.equal(p.sharp, true)
+  assert.equal(p.stage, true)
+  // the cropped picture is 4:3 and fills the shot height (92 percent), centred
+  assert.ok(Math.abs(p.fit.w / p.fit.h - 4 / 3) < 0.02, `${p.fit.w}x${p.fit.h}`)
+  assert.ok(Math.abs(p.fit.h / 1080 - 0.92) < 0.02)
+})
+
 test('yt cut preview uses the slates the timeline made, so a cut with placeholders still previews', { skip: !has('ffmpeg') && 'no ffmpeg' }, () => {
   const dir = mkdtempSync(join(tmpdir(), 'yt-preview-'))
   const clip = join(dir, 'clip.mp4')

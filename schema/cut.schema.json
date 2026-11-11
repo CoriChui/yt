@@ -30,6 +30,18 @@
         "minLength": 1
       }
     },
+    "screens": {
+      "type": "object",
+      "description": "Per source in media: crop a screen or pixel-art recording to its picture and keep its pixels sharp. See tools/roughcut/lib/screen.mjs.",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "crop": { "type": "array", "items": { "type": "integer", "minimum": 0 }, "minItems": 4, "maxItems": 4, "description": "[x, y, w, h] in source pixels; w and h even" },
+          "sharp": { "type": "boolean", "description": "nearest-neighbour scaling" }
+        },
+        "additionalProperties": false
+      }
+    },
     "mediaDates": {
       "type": "object",
       "additionalProperties": {
