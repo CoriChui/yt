@@ -43,7 +43,7 @@ A shot with a missing or wrong prop stops before it renders, with a sentence nam
 cd <video folder>
 yt motion render --only tries --still        # a PNG of the last frame, for a quick look
 yt motion render --only tries --still --at 0.8,2.5
-yt motion render --only tries                # a draft video (half size)
+yt motion render --only tries                # a draft video (a third size, 1280x720)
 yt motion check --only tries                 # reads the draft back at phone size
 yt cut beat --beats 5 --stills               # the beat's stills at 0.4, 2 and 4 seconds
 yt cut beat --beats 5                        # QA on the beat, the draft render, a contact sheet

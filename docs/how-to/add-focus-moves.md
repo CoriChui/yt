@@ -35,7 +35,7 @@ Every focus shot hides private text without being asked. `privatePatterns` in `l
 ```
 yt cut focus --plan     # find the targets, print what it would do, render nothing
 yt cut focus --still    # one frame per shot, 2 s in
-yt cut focus            # cut the clips and render drafts (half size)
+yt cut focus            # cut the clips and render drafts (a third size, 1280x720)
 yt cut focus --final    # the same at full size
 yt cut focus --only 8,14
 ```

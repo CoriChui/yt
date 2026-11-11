@@ -85,7 +85,7 @@ test('draft and final get different files', () => {
   assert.equal(profileFile('/o/x.mp4', 'final'), '/o/x.mp4');
   assert.equal(profileFile('/o/x.mp4', 'draft'), '/o/x.draft.mp4');
   assert.equal(profileFile('/o/x@2.png', 'draft'), '/o/x@2.draft.png');
-  assert.equal(PROFILES.draft.scale, 0.5);
+  assert.equal(PROFILES.draft.scale, 1 / 3, '1280x720 of the 3840x2160 timeline');
 });
 
 test('both profiles encode in software at a constant quality, never the hardware encoder at a fixed bitrate', () => {

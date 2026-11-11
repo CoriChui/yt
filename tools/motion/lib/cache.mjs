@@ -21,8 +21,8 @@ import { transformSync } from 'esbuild';
 // near-still picture in bursts (5 changed frames, then 7 identical), and a thin line growing across it moved every
 // second frame. jpegQuality is the browser's frame capture (the renderer's default is 80); 95 cost nothing measurable.
 export const PROFILES = {
-  // half size, for rough cuts and review
-  draft: { name: 'draft', scale: 0.5, crf: 18, preset: 'veryfast', jpegQuality: 95, suffix: '.draft' },
+  // a third of the size (1280x720 of the 3840x2160 timeline), for rough cuts and review. QA reads the cut at 1080p, so a draft is upscaled there.
+  draft: { name: 'draft', scale: 1 / 3, crf: 18, preset: 'veryfast', jpegQuality: 95, suffix: '.draft' },
   // full 3840x2160
   final: { name: 'final', scale: 1, crf: 14, preset: 'faster', jpegQuality: 95, suffix: '' },
 };

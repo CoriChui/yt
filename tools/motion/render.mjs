@@ -10,7 +10,7 @@
 // --still writes one PNG per shot (its last frame) instead of a video, for a quick look.
 // Media in props: "file:~/path.png" is linked (or copied) into public/_assets and replaced by its public
 // name; "dir:~/frames" links a whole folder; "frame:~/video.mp4@12.5" is a still taken from a video.
-// Drafts (default) are half size, written as <name>.draft.mp4; --final renders full size as <name>.mp4.
+// Drafts (default) are a third size (1280x720), written as <name>.draft.mp4; --final renders full size as <name>.mp4.
 // A render is kept when its key (<file>.key: the resolved props, the code of the scene that draws it,
 // the profile) is unchanged; --force renders anyway. A plain still gets a key too (with its frame), so the
 // storyboard can tell a stale still from a current one. --keys prints the current keys and stops:
@@ -32,7 +32,7 @@ import { lengthOf, shotProps } from './lib/shots.mjs'
 const here = path.dirname(fileURLToPath(import.meta.url))
 const CONCURRENCY = 6
 const REMOTION_VERSION = JSON.parse(fs.readFileSync(path.join(here, 'package.json'), 'utf8')).dependencies.remotion
-// A draft is half size, so a video wider than this is swapped for a half-size copy (same picture, same
+// A draft is a third size, so a video wider than this is swapped for a third-size copy (same picture, same
 // sound). Frame extraction costs about as much as the pixels it hands over.
 const PROXY_OVER = 2200
 const srcDir = path.join(here, 'src')
@@ -82,22 +82,22 @@ function makeMedia(rel) {
     }
     return value
   }
-  function halfSize(name) {
+  function thirdSize(name) {
     const src = path.join(publicDir, name)
     const probe = spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width', '-of', 'csv=p=0', src], { encoding: 'utf8' })
     if (!(Number(probe.stdout.trim()) > PROXY_OVER)) return name
-    const half = `${name.replace(/\.[^.]+$/, '')}-${Math.round(fs.statSync(src).mtimeMs)}.half.mp4`
-    const dest = path.join(publicDir, half)
+    const third = `${name.replace(/\.[^.]+$/, '')}-${Math.round(fs.statSync(src).mtimeMs)}.third.mp4`
+    const dest = path.join(publicDir, third)
     if (!fs.existsSync(dest)) {
-      const r = spawnSync('ffmpeg', ['-v', 'error', '-i', src, '-vf', 'scale=trunc(iw/4)*2:-2', '-c:v', 'libx264', '-crf', '14', '-preset', 'fast', '-g', '30', '-pix_fmt', 'yuv420p', '-c:a', 'copy', '-y', `${dest}.part.mp4`], { encoding: 'utf8' })
-      if (r.status !== 0) fail(`half-size copy of ${name}: ${r.stderr.trim().split('\n').slice(-3).join('\n')}`)
+      const r = spawnSync('ffmpeg', ['-v', 'error', '-i', src, '-vf', 'scale=trunc(iw/6)*2:-2', '-c:v', 'libx264', '-crf', '14', '-preset', 'fast', '-g', '30', '-pix_fmt', 'yuv420p', '-c:a', 'copy', '-y', `${dest}.part.mp4`], { encoding: 'utf8' })
+      if (r.status !== 0) fail(`third-size copy of ${name}: ${r.stderr.trim().split('\n').slice(-3).join('\n')}`)
       fs.renameSync(`${dest}.part.mp4`, dest)
     }
-    return half
+    return third
   }
   const resolveMedia = (v, prof) =>
     typeof v === 'string'
-      ? prof === 'draft' && /^file:.*\.(mp4|mov|m4v)$/i.test(v) ? halfSize(media(v)) : media(v)
+      ? prof === 'draft' && /^file:.*\.(mp4|mov|m4v)$/i.test(v) ? thirdSize(media(v)) : media(v)
       : Array.isArray(v)
         ? v.map(x => resolveMedia(x, prof))
         : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, resolveMedia(x, prof)])) : v
