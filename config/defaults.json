@@ -36,6 +36,7 @@
     "patterns": ["Desktop/web"]
   },
   "verify": { "searchSec": 20, "stepSec": 1, "sweepStepSec": 1, "jobs": 4 },
+  "footage": { "namePatterns": ["(?<y>\\d{4})-(?<m>\\d{2})-(?<d>\\d{2})[ _T]\\d{2}[-:.]\\d{2}", "(?<y>\\d{4})(?<m>\\d{2})(?<d>\\d{2})[_-]\\d{6}"] },
   "honesty": { "laterWords": ["later", "re-ran", "re-run", "demo"] },
   "picture": { "ignoreWords": ["I", "OK"] },
   "timeline": { "fps": 60, "width": 3840, "height": 2160 },

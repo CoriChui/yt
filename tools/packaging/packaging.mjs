@@ -17,6 +17,7 @@ import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs';
 import { ocrImages } from '../roughcut/lib/ocr.mjs';
 import { voiceFile } from '../roughcut/lib/voice-mix.mjs';
 import { chaptersFromCut } from './lib/chapters.mjs';
+import { readMediaDates } from '../roughcut/lib/footage-dates.mjs';
 import { checkPackaging, privacyWords, THUMB } from './lib/check.mjs';
 
 const USAGE = 'usage: yt packaging check [cut.json] | chapters [cut.json] [--write]';
@@ -101,7 +102,7 @@ async function check({ root, config }, argv) {
   const ocr = thumbnail ? await thumbnailText(thumbFile, config) : { lines: null, problem: null };
   const raw = cutOf(root, pos);
   const timed = timedVoice(root, config, raw);
-  const problems = checkPackaging({ upload, description, cut: raw, config, thumbnail, privacy: priv.words, thumbnailOcr: ocr.lines, voice: timed.voice });
+  const problems = checkPackaging({ upload, description, cut: raw, config, thumbnail, privacy: priv.words, thumbnailOcr: ocr.lines, voice: timed.voice, footageDates: readMediaDates(raw, config) });
   if (priv.problem) problems.push({ where: 'privacy', message: priv.problem });
   if (ocr.problem) problems.push({ where: 'thumbnail image', message: ocr.problem });
   if (timed.problem) problems.push({ where: 'voice', message: timed.problem });

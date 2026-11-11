@@ -11,6 +11,7 @@ import { FOUNDATION_ROOT, makerName, runtimeName } from '../../core/lib/foundati
 import { expandHome } from '../../core/lib/project.mjs';
 import { findEmDashes } from '../../core/lib/text-rules.mjs';
 import { readCut } from '../../roughcut/lib/cut.mjs';
+import { footageProblems } from '../../roughcut/lib/footage-dates.mjs';
 import { voicePieces } from '../../audio/lib/retime.mjs';
 import { leakFlat, leakHits, leakKey, parseLeakWords } from '../../roughcut/lib/leak-words.mjs';
 import { fmtTimeline, timelineStarts } from '../../roughcut/lib/timeline.mjs';
@@ -173,7 +174,7 @@ function imageProblems(lines, thumbnailText, rules) {
  * voice: { spans, words, lead, tail } once the voice is timed (spans placed on this cut), else null.
  * Returns [{ where, message }], empty when the set may go up.
  */
-export function checkPackaging({ upload, description, cut, config, thumbnail, privacy = [], thumbnailOcr = null, voice = null }) {
+export function checkPackaging({ upload, description, cut, config, thumbnail, privacy = [], thumbnailOcr = null, voice = null, footageDates = null }) {
   const pk = config.packaging ?? {};
   const rules = { vendors: vendorWords(config), privacy, stock: pk.stockPhrases ?? [] };
   const out = [];
@@ -190,6 +191,8 @@ export function checkPackaging({ upload, description, cut, config, thumbnail, pr
   }
 
   out.push(...spokenProblems(cut, config, pk.closeSec ?? 20, voice));
+  // a recording from another day than the story is said in the voice or the description (a warning in yt cut honesty, an error here)
+  if (footageDates) out.push(...footageProblems(cut, { config, dates: footageDates, description }).map((message) => ({ where: 'footage dates', message: message.replace(/^footage dates: /, '') })));
 
   if (typeof upload.thumbnailText !== 'string') out.push({ where: 'upload.json', message: 'no thumbnailText (the words on the thumbnail, "" for none)' });
   else {

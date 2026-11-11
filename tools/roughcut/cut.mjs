@@ -9,7 +9,7 @@
 // yt cut timeline [cut.json] [--gaps] [--no-captions] [--focus] the FCPXML for Resolve and the import hand-off
 // yt cut preview [cut.json] [-o out.mp4] [--focus] [--height 1080]     one watchable file of the whole cut
 // yt cut preview <spec.json> [--no-voice]                    the sketch preview: a spec with "options" (not "beats") makes one page to choose between edit options
-// yt cut qa [cut.json] [--changed | --beats 3,5] [--gate] [--baseline] [--preview file.mp4]   the QA gate; exit 1 when it is closed
+// yt cut qa [cut.json] [--changed | --beats 3,5] [--gate] [--final] [--baseline] [--preview file.mp4]   the QA gate; exit 1 when it is closed
 // yt cut install-resolve                                       installs the Resolve menu script
 // yt cut paper [cut.json]                                       the paper edit: the story in words, written to paper-edit.md
 // yt cut calibrate-still [--labels file]                         the still-picture limit against labelled clips
@@ -24,6 +24,7 @@ import { lint, rawPlacer } from './lib/lint.mjs'
 import { coverage, decisionsFrom } from './lib/coverage.mjs'
 import { honesty, shotText } from './lib/honesty.mjs'
 import { linePicture } from './lib/picture.mjs'
+import { footageProblems, readMediaDates } from './lib/footage-dates.mjs'
 import { analyzeStory, formatReport } from './lib/story.mjs'
 import { beatReadText } from '../core/lib/reading.mjs'
 import { timelineStarts } from './lib/timeline.mjs'
@@ -229,7 +230,7 @@ async function runQaCmd(args) {
   if (beats && args.includes('--changed')) fail('use --beats or --changed, not both')
   let ok
   try {
-    ok = await runQa(ctx, { beats, changed: args.includes('--changed'), gate: args.includes('--gate'), baseline: args.includes('--baseline'), preview: pi >= 0 ? resolve(args[pi + 1]) : null })
+    ok = await runQa(ctx, { beats, changed: args.includes('--changed'), gate: args.includes('--gate'), final: args.includes('--final'), baseline: args.includes('--baseline'), preview: pi >= 0 ? resolve(args[pi + 1]) : null })
   } catch (e) {
     fail(e.message)
   }
@@ -271,6 +272,15 @@ function runHonesty(args) {
   const { root, config, file, raw } = context(args)
   const shots = motionShots(root)
   const ocrByBeat = verifiedText(config, file)
+  // footage dates are warnings: listed, never a failure here (the packaging check holds them before an upload)
+  const up = join(root, 'packaging', 'upload.json')
+  let description = null
+  try {
+    const desc = join(root, 'packaging', JSON.parse(readFileSync(up, 'utf8')).description ?? 'description.md')
+    if (existsSync(desc)) description = readFileSync(desc, 'utf8')
+  } catch { /* no upload.json yet: the description is not written */ }
+  const dated = footageProblems(raw, { config, dates: readMediaDates(raw, config), description })
+  for (const w of dated) console.log(`warning: ${w}`)
   report('honesty', [...honesty(raw, { config, shots }), ...linePicture(raw, { config, shots, ocrByBeat })], file)
 }
 

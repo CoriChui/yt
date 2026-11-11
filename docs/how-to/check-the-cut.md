@@ -27,6 +27,23 @@ These numbers are provisional. They change when the channel's own retention data
 
 `yt cut coverage` checks that every decision in the Decisions list of `scratchpad.md` maps to a beat (`decisions` on the beat) or to an explicit entry in `cuts` with a reason.
 
+## Footage dates
+
+`yt cut honesty` also lists every beat whose recording was made on a different day than the story. It prints them as `warning:` lines and does not fail. The point: the voice or the description must say so, never an on-screen chip.
+
+Set the story's days in `video.json` as `"story": { "dates": ["2026-11-09"] }`. It is a list because one story can span days. With no `story.dates`, the check prints one warning that says how to set it.
+
+A recording's day is read in this order, and each line says which one it used:
+
+1. `mediaDates` in the cut list (`"A": "2026-11-09"`), for a file that lost its real date.
+2. The file name, by the patterns in `footage.namePatterns` (OBS names like `2026-11-09 22-17-51.mp4`). Folders do not count.
+3. The container's creation time (ffprobe).
+4. The file's modified time, the last resort.
+
+All days are in this machine's local time zone, including the container time (stored in UTC, converted). A recording that runs past midnight counts on the day it started, when the name says so.
+
+A beat is covered when it has `evidence: "demo-later"` (the honesty check then holds the later words in its voice), or when the description names the recording's day (`2026-11-08`, `8 November`, `Nov 8`). Each other beat is listed with its label, timeline time, recording day and story day. `yt packaging check` runs the same rule and makes it an error before an upload.
+
 ## Numbers and names in the voice
 
 `yt cut honesty` checks that every non-placeholder beat has `evidence`, that an illustration says "illustration" in its own heading or in the voice, that a demo recorded later says so in the voice (the words are `honesty.laterWords`), and that every number and name in the voice is on screen. A number is on screen when it is in `numbersShown`, in `verify`, in the graphic's own text, or in the text OCR reads from the beat's frames.
