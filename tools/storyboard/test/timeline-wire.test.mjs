@@ -101,3 +101,52 @@ test('the parts come back whole on a good cut', () => {
   assert.equal(typeof out.body, 'string')
   assert.match(out.script, /^<script/)
 })
+
+const PADFILE = '# Scratchpad\n## Decisions\n- D1 (a): first thing\n- D2 (b): second thing\n'
+
+test('decisions and approval reach the page from the files in the video folder', { skip }, () => {
+  const v = video(plain(2, { decisions: ['D1'] }), { 'scratchpad.md': PADFILE })
+  const r = v.run()
+  assert.equal(r.status, 0, r.stderr)
+  const html = v.page()
+  assert.match(html, /data-lane="decisions"/)
+  assert.match(html, /second thing/)
+  assert.match(html, /not approved yet/)
+})
+
+test('a scratchpad with no Decisions list gives one line, no lane, and the page', { skip }, () => {
+  const v = video(plain(2), { 'scratchpad.md': '# Scratchpad\n\n## Gaps\n- nothing\n' })
+  const r = v.run()
+  assert.equal(r.status, 0, r.stderr)
+  assert.equal((r.stderr.match(/scratchpad\.md/g) ?? []).length, 1)
+  assert.doesNotMatch(v.page(), /data-lane="decisions"/)
+  assert.match(v.page(), /<main>/)
+})
+
+test('no scratchpad at all is quiet', { skip }, () => {
+  const v = video(plain(2))
+  const r = v.run()
+  assert.equal(r.status, 0, r.stderr)
+  assert.doesNotMatch(r.stderr, /scratchpad/)
+})
+
+test('an approval file that cannot be read gives one line and the page', { skip }, () => {
+  const v = video(plain(2))
+  // a directory where the file should be: readFileSync throws EISDIR
+  mkdirSync(join(v.dir, 'storyboard', 'approvals.jsonl'), { recursive: true })
+  const r = v.run()
+  assert.equal(r.status, 0, r.stderr)
+  assert.equal((r.stderr.match(/approvals\.jsonl/g) ?? []).length, 1)
+  assert.match(v.page(), /approval could not be read/)
+  assert.match(v.page(), /<main>/)
+})
+
+test('verify statuses from report.json reach the side panel data', { skip }, () => {
+  const v = video(plain(2))
+  const vd = join(v.dir, 'out', 'verify', 'cut')
+  mkdirSync(vd, { recursive: true })
+  writeFileSync(join(vd, 'report.json'), JSON.stringify([{ beat: 1, label: 'B1', src: null, status: 'checked-ok' }]))
+  const r = v.run()
+  assert.equal(r.status, 0, r.stderr)
+  assert.match(v.page(), /checked-ok/)
+})

@@ -22,3 +22,13 @@ test('the how-to explains the timeline: its lanes, its keys and its one setting'
   assert.match(doc, /measured/)
   assert.match(doc, /space/i)
 })
+
+test('the how-to explains the decisions lane, the approval line and the fallbacks', () => {
+  const doc = readFileSync(join(FOUNDATION_ROOT, 'docs', 'how-to', 'judge-a-storyboard.md'), 'utf8')
+  assert.match(doc, /scratchpad\.md/)
+  assert.match(doc, /on no beat and in no cut/)
+  assert.match(doc, /as of when the page was made/)
+  assert.match(doc, /stand-in/)
+  assert.match(doc, /verify/i)
+  assert.match(doc, /approvals\.jsonl/)
+})

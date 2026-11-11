@@ -11,13 +11,14 @@
 //                                                        once its storyboard was made and shown
 // yt storyboard approve --clear                          void the newest approval (the undo)
 // yt storyboard status                                   approved, stale (with the beats that changed), or not
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 
 import { isRecording } from '../../hooks/lib/context.mjs';
 import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs';
 import { cutHash } from '../roughcut/lib/cut-hash.mjs';
 import { readCut } from '../roughcut/lib/cut.mjs';
+import { decisionsFrom } from '../roughcut/lib/coverage.mjs';
 import { paperEdit } from '../roughcut/lib/paper.mjs';
 import { motionListFor } from '../roughcut/lib/shot-beats.mjs';
 import { verifyDir } from '../roughcut/verify.mjs';
@@ -87,6 +88,44 @@ if (sub === 'status') {
   process.exit(0);
 }
 
+const note = (m) => console.error(`yt storyboard: ${m}`);
+// verify's rows, or null. A broken report is already named on stderr by the story numbers (analyzeCut), so it is
+// left out here without a second line.
+function readVerify(cfg, cutFile) {
+  try {
+    const rows = JSON.parse(readFileSync(join(verifyDir(cfg, cutFile), 'report.json'), 'utf8'));
+    return Array.isArray(rows) ? rows : null;
+  } catch {
+    return null;
+  }
+}
+// scratchpad.md as text, or null. One without a Decisions list is named once: the lane is left out.
+function readScratchpad(dir) {
+  const f = join(dir, 'scratchpad.md');
+  if (!existsSync(f)) return null;
+  try {
+    const text = readFileSync(f, 'utf8');
+    if (!decisionsFrom(text).length) {
+      note(`${f} has no Decisions list; the decisions lane is left out`);
+      return null;
+    }
+    return text;
+  } catch (e) {
+    note(`${f} could not be read (${e.message.split('\n')[0]}); the decisions lane is left out`);
+    return null;
+  }
+}
+// approvalStatus, as of now. An approval file that cannot be read is one line and a 'broken' state, never a crash.
+function readApproval(dir, cut, opts) {
+  try {
+    return approvalStatus(dir, cut, opts);
+  } catch (e) {
+    const f = join(dir, 'storyboard', 'approvals.jsonl');
+    note(`${f} could not be read (${e.message.split('\n')[0]}); the approval line says so`);
+    return { state: 'broken', approval: null, changed: [], message: 'the approval could not be read' };
+  }
+}
+
 if (isRecording(config, root)) fail('OBS is recording; taking frames would make the recording stutter. Run it after yt rec stop.');
 if (built) {
   try {
@@ -130,18 +169,18 @@ try {
   const title = `Storyboard: ${raw.name ?? base}`;
   const hash = cutHash(raw, { motion: motion?.list ?? null });
   const html = join(dir, `${base}-storyboard.html`);
+  // side files, each read here and handed over as plain data. A broken one is one stderr line and is left out.
+  const verify = readVerify(config, file);
+  const scratchpad = readScratchpad(root);
+  const approval = readApproval(root, raw, { config, motion: motion?.list ?? null });
   // a timeline that cannot be built is one warning and a page without it; the cards are never lost
-  const timeline = timelinePage(raw, { config, file, root, htmlDir: dir, motion: motion?.list ?? null, frames: tiles });
+  const timeline = timelinePage(raw, { config, file, root, htmlDir: dir, motion: motion?.list ?? null, frames: tiles, verify, approval, scratchpad });
   writeFileSync(html, sheetHtml(tiles, { title, htmlDir: dir, hash, timeline }));
   const png = join(dir, `${base}-storyboard.png`);
   sheetPng(tiles, png, { columns: sb.columns ?? 3, tileWidth: sb.tileWidth ?? 640, work: join(dir, 'work'), header: `${title}   Cut ${hash.slice(0, 8)}`, font: pickFont(config) });
   // written last: approve takes it as proof the owner could see this cut
   writeSheetRecord(sheetRecordFile(config, file), hash);
   const paper = join(root, 'paper-edit.md');
-  let verify = null;
-  try {
-    verify = JSON.parse(readFileSync(join(verifyDir(config, file), 'report.json'), 'utf8'));
-  } catch {}
   writeFileSync(paper, paperEdit(raw, { config, verify, motion: motion?.list ?? null }));
   const stand = tiles.filter((t) => t.note).length;
   console.log(`storyboard: cut ${hash.slice(0, 8)}, ${tiles.length} beats, ${fmtTimeline(starts.at(-1).end)} long${stand ? `, ${stand} with a note on the frame` : ''}`);

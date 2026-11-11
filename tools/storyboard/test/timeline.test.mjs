@@ -264,3 +264,76 @@ test('a motion list changes the hashes of the beats it covers', () => {
   assert.equal(b.hash8, cutHash(raw, { motion }).slice(0, 8))
   assert.equal(a.beats[0].hash8, b.beats[0].hash8)
 })
+
+// A real report.json (verify, read only) is a list of rows like these; a row counts for its own beat only.
+const PAD = [
+  '# Scratchpad',
+  '## Decisions',
+  '- D1 (2026-11-09 10:00): open on the render',
+  '- D2 (2026-11-09 10:05): cut the intro',
+  '- D3 (2026-11-09 10:10): name the tool',
+  '- D4 (2026-11-09 10:15): dropped idea',
+  '## Other',
+  '- D9 (x): not a decision',
+].join('\n')
+
+test('decisions: ticks and texts from the scratchpad, open ones are on no beat and in no cut', () => {
+  const raw = loadFixtureCut()
+  raw.cuts = [{ decision: 'D4', reason: 'too long' }]
+  const t = buildTimeline(raw, { ...base, scratchpad: PAD })
+  assert.deepEqual(t.decisions.ticks, [{ n: 3, ids: ['D1'] }, { n: 7, ids: ['D2'] }])
+  assert.equal(t.decisions.texts.D1, 'open on the render')
+  assert.equal(t.decisions.texts.D4, 'dropped idea')
+  assert.equal(t.decisions.texts.D9, undefined)
+  assert.deepEqual(t.decisions.open, [{ id: 'D3', text: 'name the tool' }])
+})
+
+test('decisions: no scratchpad, or one with no Decisions list, gives null', () => {
+  const raw = loadFixtureCut()
+  assert.equal(buildTimeline(raw, base).decisions, null)
+  assert.equal(buildTimeline(raw, { ...base, scratchpad: null }).decisions, null)
+  assert.equal(buildTimeline(raw, { ...base, scratchpad: '# Scratchpad\n\n## Gaps\n- a thing' }).decisions, null)
+  assert.equal(buildTimeline(raw, { ...base, scratchpad: 42 }).decisions, null)
+})
+
+test('verify: a row counts for its beat by number, label and source', () => {
+  const raw = loadFixtureCut()
+  const rows = [
+    { beat: 1, label: 'Opening', src: null, status: 'ok' },
+    { beat: 2, label: 'Not the label', src: null, status: 'bad' },
+    { beat: 4, label: 'First run', src: 'X', status: 'bad' },
+    { beat: 5, label: 'How a timer works', status: 'unchecked' },
+    null,
+    'junk',
+  ]
+  const t = buildTimeline(raw, { ...base, verify: rows })
+  assert.equal(t.beats[0].verify, 'ok')
+  assert.equal(t.beats[1].verify, null)
+  assert.equal(t.beats[3].verify, null)
+  assert.equal(t.beats[4].verify, 'unchecked')
+  assert.equal(t.beats[5].verify, null)
+})
+
+test('verify: a malformed report gives null statuses and no throw', () => {
+  const raw = loadFixtureCut()
+  for (const v of ['{ nope', '"x"', '{}', 7, undefined, null, [[], 3]]) {
+    const t = buildTimeline(raw, { ...base, verify: v })
+    assert.ok(t.beats.every(b => b.verify === null), String(v))
+  }
+})
+
+test('approval: none, approved, stale with the changed beats by timeline time, and broken', () => {
+  const raw = loadFixtureCut()
+  assert.deepEqual(buildTimeline(raw, base).approval, { state: 'none', changed: [], line: 'not approved yet' })
+  const ok = buildTimeline(raw, { ...base, approval: { state: 'approved', approval: { at: '2026-11-10T09:00:00.000Z', words: 'yes' }, changed: [] } }).approval
+  assert.equal(ok.state, 'approved')
+  assert.match(ok.line, /approved 2026-11-10/)
+  const stale = buildTimeline(raw, { ...base, approval: { state: 'stale', approval: { at: '2026-11-10T09:00:00.000Z' }, changed: ['beat 2 at 0:01.0', 'the music'] } }).approval
+  assert.equal(stale.state, 'stale')
+  assert.deepEqual(stale.changed, ['beat 2 at 0:01.0', 'the music'])
+  assert.match(stale.line, /beat 2 at 0:01\.0/)
+  const broken = buildTimeline(raw, { ...base, approval: { state: 'broken', message: 'the approval file could not be read' } }).approval
+  assert.equal(broken.state, 'broken')
+  assert.match(broken.line, /could not be read/)
+  assert.equal(buildTimeline(raw, { ...base, approval: { state: 'weird' } }).approval.state, 'none')
+})

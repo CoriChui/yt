@@ -44,6 +44,12 @@ const CSS = `
 .tl .tl-numbers span strong{font-weight:600;color:#f5c26b}
 .tl .tl-finds{margin:4px 0 8px;padding-left:18px}
 .tl .tl-finds .error{color:#ff8a80}.tl .tl-finds .warn{color:#f0a050}
+.tl .tl-approval{margin:0 0 8px;color:#8a8aa0}
+.tl .tl-approval strong{color:#e6e6ef;font-weight:600}
+.tl .tl-approval-stale{color:#f0a050}
+.tl .tl-approval-broken{color:#ff8a80}
+.tl .tl-approval-approved{color:#e6e6ef}
+.tl .tl-open{margin:4px 0 8px;padding-left:18px;color:#f0a050}
 .tl .tl-nodraft{color:#8a8aa0}
 .tl code{color:#e6e6ef}
 .tl .tl-player{margin:8px 0}
@@ -219,14 +225,18 @@ export function timelineHtml(timeline, { config, draft = null, htmlDir = null } 
   if (!share) share = emptyNote('share', 'no beats');
 
   // decisions
+  // the lane exists only when the scratchpad has a Decisions list (timeline.decisions is null otherwise)
+  const decModel = timeline.decisions ?? null;
   let decisions = '';
-  for (const b of beats) {
-    if (!b.decisions?.length) continue;
+  for (const tick of decModel?.ticks ?? []) {
+    const b = beats.find((q) => q.n === tick.n);
+    if (!b) continue;
     const x = X(b.start);
-    const ids = b.decisions.join(', ');
-    decisions += `<line class="tl-dec" x1="${x}" x2="${x}" y1="2" y2="9"/><text class="tl-dec-label" x="${x + 3}" y="17">${esc(ids)}<title>${esc(ids)} at beat ${b.n}</title></text>`;
+    const ids = tick.ids.join(', ');
+    const tip = tick.ids.map((id) => (decModel.texts?.[id] ? `${id}: ${decModel.texts[id]}` : id)).join('; ');
+    decisions += `<line class="tl-dec" x1="${x}" x2="${x}" y1="2" y2="9"/><text class="tl-dec-label" x="${x + 3}" y="17">${esc(ids)}<title>${esc(tip)} (beat ${b.n})</title></text>`;
   }
-  if (!decisions) decisions = emptyNote('decisions', 'no decisions');
+  if (decModel && !decisions) decisions = emptyNote('decisions', 'no decision sits on a beat');
 
   const lanes = {
     ruler: svgLane('ruler', W, ruler, 'Time ruler with findings'),
@@ -234,9 +244,9 @@ export function timelineHtml(timeline, { config, draft = null, htmlDir = null } 
     beats: svgLane('beats', W, beatLane, 'Beats'),
     voice: svgLane('voice', W, voice, `Voice: ${timeline.voice?.title ?? ''}`),
     share: svgLane('share', W, share, 'Picture share'),
-    decisions: svgLane('decisions', W, decisions, 'Decisions'),
+    ...(decModel ? { decisions: svgLane('decisions', W, decisions, 'Decisions') } : {}),
   };
-  const labels = Object.keys(LANES).map((l) => `<div class="tl-lbl" style="height:${LANES[l] + 1}px" title="${esc(l === 'voice' ? timeline.voice?.title : LABELS[l])}">${esc(LABELS[l])}${l === 'voice' ? `<small>${esc(timeline.voice?.title ?? '')}</small>` : ''}</div>`).join('');
+  const labels = Object.keys(LANES).filter((l) => decModel || l !== 'decisions').map((l) => `<div class="tl-lbl" style="height:${LANES[l] + 1}px" title="${esc(l === 'voice' ? timeline.voice?.title : LABELS[l])}">${esc(LABELS[l])}${l === 'voice' ? `<small>${esc(timeline.voice?.title ?? '')}</small>` : ''}</div>`).join('');
 
   // legend
   const kinds = [...Object.keys(config?.look?.sketch?.kinds ?? {}), 'meme'];
@@ -265,7 +275,10 @@ export function timelineHtml(timeline, { config, draft = null, htmlDir = null } 
   ].join('')}</div>`;
   const loose = (timeline.findings ?? []).filter((f) => !f.beats?.length);
   const looseHtml = loose.length ? `<ul class="tl-finds">${loose.map((f) => `<li class="${esc(f.level)}">${esc(f.level)} ${esc(f.rule)}: ${esc(f.detail)}</li>`).join('')}</ul>` : '';
-  const head = `<h2>${esc(timeline.title)}</h2><p class="tl-sub">${esc(timeline.totalLabel)}, ${esc(timeline.beatCount)} beats, cut ${esc(timeline.hash8)}${counted ? `, ${c.final ?? 0} final, ${c.standin ?? 0} stand-in, ${c.card ?? 0} card` : ''}</p>`;
+  const ap = timeline.approval ?? { state: 'none', line: 'not approved yet' };
+  const approvalHtml = `<p class="tl-approval tl-approval-${esc(ap.state)}"><strong>Approval</strong> (as of when this page was made): ${esc(ap.line)}</p>`;
+  const head = `<h2>${esc(timeline.title)}</h2><p class="tl-sub">${esc(timeline.totalLabel)}, ${esc(timeline.beatCount)} beats, cut ${esc(timeline.hash8)}${counted ? `, ${c.final ?? 0} final, ${c.standin ?? 0} stand-in, ${c.card ?? 0} card` : ''}</p>${approvalHtml}`;
+  const openList = decModel?.open?.length ? `<ul class="tl-open">${decModel.open.map((d) => `<li><strong>${esc(d.id)}</strong> is on no beat and in no cut: ${esc(d.text)}</li>`).join('')}</ul>` : '';
 
   // player
   const videoOk = draft?.ok === true && draft.videoHref;
@@ -291,19 +304,19 @@ export function timelineHtml(timeline, { config, draft = null, htmlDir = null } 
   const index = `<div class="tl-list">\n<table class="tl-index"><thead><tr><th>time</th><th>beat</th><th>label</th><th>length</th><th>shows</th><th>status</th><th>peak</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="8">no beats</td></tr>'}</tbody></table></div>`;
 
   // side panel: static frame, filled by the page script with textContent
-  const fields = [['label', 'Beat'], ['time', 'Time'], ['scene', 'Scene'], ['voice', 'Voice line'], ['goal', 'Goal'], ['evidence', 'Evidence'], ['note', 'Note'], ['decisions', 'Decisions'], ['shows', 'Shows'], ['peak', 'Peak'], ['status', 'Status'], ['why', 'Why'], ['frame', 'Picture'], ['hash', 'Beat hash']];
+  const fields = [['label', 'Beat'], ['time', 'Time'], ['scene', 'Scene'], ['voice', 'Voice line'], ['goal', 'Goal'], ['evidence', 'Evidence'], ['note', 'Note'], ['decisions', 'Decisions'], ['shows', 'Shows'], ['peak', 'Peak'], ['status', 'Status'], ['why', 'Why'], ['verify', 'Verify'], ['frame', 'Picture'], ['hash', 'Beat hash']];
   const panel = `<aside class="tl-panel" id="tl-panel" aria-live="polite"><p id="tl-panel-empty">Select a beat to read it in full.</p><img id="tl-f-img" alt="" hidden><dl id="tl-panel-fields" hidden>${fields.map(([id, name]) => `<dt>${name}</dt><dd id="tl-f-${id}"></dd>`).join('')}</dl></aside>`;
 
   // data block
   const draftBeats = beats.map((b) => ({
     n: b.n, label: b.label, scene: b.scene, start: b.start, end: b.end, time: b.time, len: b.len, shows: b.shows, peak: b.peak,
-    goal: b.goal, evidence: b.evidence, note: b.note, voice: b.voice, decisions: b.decisions, hash8: b.hash8,
-    status: b.status ?? null, why: b.why ?? null, over: overBy.get(b.n) ?? 0,
+    goal: b.goal, evidence: b.evidence, note: b.note, voice: b.voice, decisions: b.decisions, decisionTexts: (b.decisions ?? []).map((id) => (decModel?.texts?.[id] ? `${id}: ${decModel.texts[id]}` : id)), hash8: b.hash8,
+    status: b.status ?? null, why: b.why ?? null, verify: b.verify ?? null, over: overBy.get(b.n) ?? 0,
     frame: b.frame ? { kind: b.frame.kind ?? null, card: b.frame.card ?? null, note: b.frame.note ?? null, src: b.frame.image && htmlDir ? hrefTo(htmlDir, b.frame.image) : null } : null,
   }));
   const data = { title: timeline.title, totalSec: timeline.totalSec, beats: draftBeats, layout, draft: videoOk ? { videoHref: draft.videoHref, beats: draft.beats } : null };
 
-  const body = `<section class="tl" id="timeline">${head}${numbers}${looseHtml}${player}${readout}
+  const body = `<section class="tl" id="timeline">${head}${numbers}${looseHtml}${openList}${player}${readout}
 <div class="tl-lanes"><div class="tl-labels">${labels}</div><div class="tl-scroll" id="tl-scroll">${Object.values(lanes).join('')}</div></div>
 ${legend}<div class="tl-split">${index}${panel}</div>
 <script type="application/json" id="tl-data">${jsonForScript(data)}</script></section>`;
@@ -345,11 +358,12 @@ function fill(i) {
   setText('tl-f-goal', b.goal ? 'yes' : 'no');
   setText('tl-f-evidence', b.evidence || '');
   setText('tl-f-note', b.note || '');
-  setText('tl-f-decisions', (b.decisions && b.decisions.length) ? b.decisions.join(', ') : 'none');
+  setText('tl-f-decisions', (b.decisionTexts && b.decisionTexts.length) ? b.decisionTexts.join('\\n') : ((b.decisions && b.decisions.length) ? b.decisions.join(', ') : 'none'));
   setText('tl-f-shows', b.shows || 'untagged');
   setText('tl-f-peak', b.peak || 'none');
   setText('tl-f-status', b.status || 'not set');
   setText('tl-f-why', b.why || '');
+  setText('tl-f-verify', b.verify || 'not checked');
   setText('tl-f-frame', b.frame ? [b.frame.kind, b.frame.card, b.frame.note].filter(Boolean).join(', ') : '');
   var img = document.getElementById('tl-f-img');
   if (b.frame && b.frame.src) { img.setAttribute('src', b.frame.src); img.setAttribute('alt', 'frame of beat ' + b.n); img.hidden = false; }

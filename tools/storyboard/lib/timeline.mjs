@@ -2,6 +2,7 @@
 // buildTimeline is pure. It reads no file and runs no process; the story result, the voice planner, the
 // frame plan and the draft state all come in as inputs.
 import { beatHashes, cutHash } from '../../roughcut/lib/cut-hash.mjs'
+import { coverage, decisionsFrom } from '../../roughcut/lib/coverage.mjs'
 import { readCut } from '../../roughcut/lib/cut.mjs'
 import { analyzeStory } from '../../roughcut/lib/story.mjs'
 import { fmtTimeline, timelineStarts } from '../../roughcut/lib/timeline.mjs'
@@ -47,6 +48,8 @@ function segment(n, rawStart, rawEnd, beatEnd, totalSec) {
 /**
  * Builds the timeline model for a raw cut list.
  * inputs: { config, file, root, motion?, story?, voicePlan?, frames?, draft?, verify?, approval?, scratchpad? }
+ * verify is verify's report.json rows (or its text), approval is approvalStatus's answer, scratchpad is the text of scratchpad.md.
+ * Each of the three may be missing or broken; that gives null statuses, state 'none' or decisions null, never a throw.
  * story is analyzeCut's { result, starts, shots }; without it the story numbers are computed from the cut alone.
  * voicePlan(({ root, config, raw }, read)) returns the measured voice plan or null, and may throw on a stale timing.
  * frames are the extracted frame entries ({ beat, kind, image, ... }); draft is { ok, voiceLines: [{ n, sec }] }.
@@ -55,12 +58,13 @@ function segment(n, rawStart, rawEnd, beatEnd, totalSec) {
  * Throws when the cut list does not read.
  */
 export function buildTimeline(raw, inputs) {
-  const { config, root = null, motion = null, story = null, voicePlan = null, frames = [], draft = null } = inputs
+  const { config, root = null, motion = null, story = null, voicePlan = null, frames = [], draft = null, verify = null, approval = null, scratchpad = null } = inputs
   const read = readCut(raw, { config })
   const starts = story?.starts ?? timelineStarts(read)
   const hashes = beatHashes(raw, { motion })
   const frameByBeat = new Map((frames ?? []).map(f => [f.beat, f]))
   const rawBeats = raw.beats ?? []
+  const verifyRows = verifyRowsOf(verify)
 
   const beats = read.beats.map((b, i) => {
     const r = rawBeats[i] ?? {}
@@ -84,6 +88,7 @@ export function buildTimeline(raw, inputs) {
       ...(frameByBeat.has(i + 1) ? { frame: frameByBeat.get(i + 1) } : {}),
       status: STATUS_WORD[frameByBeat.get(i + 1)?.status] ?? null,
       why: frameByBeat.get(i + 1)?.why ?? null,
+      verify: verifyStatus(verifyRows, i + 1, r),
     }
   })
   const totalSec = beats.length ? beats.at(-1).end : 0
@@ -105,7 +110,50 @@ export function buildTimeline(raw, inputs) {
     numbers: result.stats,
     findings: result.findings,
     counts: countStatus(frameByBeat, beats.length),
+    decisions: decisionsOf(raw, beats, scratchpad),
+    approval: approvalOf(approval),
   }
+}
+
+// verify's rows as a list, from the parsed file or its text; anything else is no rows.
+function verifyRowsOf(verify) {
+  let rows = verify
+  if (typeof rows === 'string') {
+    try {
+      rows = JSON.parse(rows)
+    } catch {
+      return []
+    }
+  }
+  return Array.isArray(rows) ? rows : []
+}
+
+// A row counts only for the beat with its number, label and source, as the paper edit matches them.
+function verifyStatus(rows, n, raw) {
+  const row = rows.find(r => r && typeof r === 'object' && r.beat === n && r.label === String(raw.label ?? '') && (r.src ?? null) === (raw.src ?? null))
+  return typeof row?.status === 'string' ? row.status : null
+}
+
+// null when there is no Decisions list: the lane is dropped. open: decisions on no beat and in no cut.
+function decisionsOf(raw, beats, scratchpad) {
+  if (typeof scratchpad !== 'string') return null
+  const list = decisionsFrom(scratchpad)
+  if (!list.length) return null
+  return {
+    ticks: beats.filter(b => b.decisions.length).map(b => ({ n: b.n, ids: b.decisions })),
+    texts: Object.fromEntries(list.map(d => [d.id, d.text])),
+    open: coverage(list, raw).uncovered.map(d => ({ id: d.id, text: d.text })),
+  }
+}
+
+// What the approval says, as of when the page was made.
+function approvalOf(a) {
+  const state = a?.state
+  const changed = Array.isArray(a?.changed) ? a.changed.map(String) : []
+  if (state === 'approved') return { state, changed: [], line: `approved ${String(a.approval?.at ?? '').slice(0, 10)}`.trim() }
+  if (state === 'stale') return { state, changed, line: `changed since it was approved: ${changed.join(', ') || 'the cut as a whole'}` }
+  if (state === 'broken') return { state, changed: [], line: String(a.message ?? 'the approval could not be read') }
+  return { state: 'none', changed: [], line: 'not approved yet' }
 }
 
 function countStatus(frameByBeat, n) {

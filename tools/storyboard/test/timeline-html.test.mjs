@@ -33,7 +33,7 @@ test('text from the cut list never appears unescaped, and the data block cannot 
   raw.beats[0].note = NASTY
   raw.beats[2].decisions = [NASTY]
   raw.name = NASTY
-  const t = build(raw)
+  const t = build(raw, { scratchpad: `## Decisions\n- D1 (a): ${NASTY}\n` })
   const p = timelineHtml(t, { config })
   const out = all(p)
   assert.doesNotMatch(out, /<b>/)
@@ -151,9 +151,10 @@ test('a cut with nothing optional draws every lane with a note and no NaN or und
   const t = build(raw)
   const p = timelineHtml(t, { config })
   assert.doesNotMatch(all(p), /NaN|undefined|\[object/)
-  for (const lane of ['ruler', 'scenes', 'beats', 'voice', 'share', 'decisions']) assert.match(p.body, new RegExp(`data-lane="${lane}"`), lane)
+  for (const lane of ['ruler', 'scenes', 'beats', 'voice', 'share']) assert.match(p.body, new RegExp(`data-lane="${lane}"`), lane)
   assert.match(p.body, /no voice lines/)
-  assert.match(p.body, /no decisions/)
+  // with no scratchpad the decisions lane is dropped quietly
+  assert.doesNotMatch(p.body, /data-lane="decisions"/)
   assert.equal((p.body.match(/<tr class="tl-row"/g) || []).length, 2)
   assert.equal(JSON.parse(dataOf(p)).beats.length, 2)
 })
@@ -250,7 +251,8 @@ test('the status outline is in the stylesheet, not overridden, and selection and
 })
 
 test('lane svgs are groups and the focusable blocks have a role and a label', () => {
-  const p = timelineHtml(build(loadFixtureCut()), { config })
+  // six lanes once there is a Decisions list
+  const p = timelineHtml(build(loadFixtureCut(), { scratchpad: '## Decisions\n- D1 (a): x\n' }), { config })
   assert.doesNotMatch(p.body, /<svg[^>]*role="img"/)
   assert.equal((p.body.match(/<svg[^>]*role="group"[^>]*aria-label=/g) || []).length, 6)
   for (const m of p.body.matchAll(/<rect class="tl-beat"[^>]*>/g)) assert.match(m[0], /role="button" aria-label="beat \d+/)
@@ -282,4 +284,56 @@ test('a hidden panel image stays hidden: the stylesheet has a [hidden] rule and 
   const elseBranch = p.script.match(/else \{ img\.removeAttribute\('src'\);([^}]*)\}/)
   assert.ok(elseBranch, 'the no-image branch exists')
   assert.match(elseBranch[1], /img\.setAttribute\('alt', ''\)/)
+})
+
+const PAD = '## Decisions\n- D1 (a): open on the render\n- D2 (b): second <b>one</b>\n- D3 (c): nobody uses this\n'
+const buildFull = (raw, extra = {}) => build(raw, { scratchpad: PAD, ...extra })
+
+test('the decisions lane draws the ticks, open decisions are listed, and a model with none drops the lane', () => {
+  const raw = loadFixtureCut()
+  const p = timelineHtml(buildFull(raw), { config })
+  assert.match(p.body, /data-lane="decisions"/)
+  assert.match(p.body, /class="tl-dec"/)
+  assert.match(p.body, /class="tl-open"[\s\S]*D3[\s\S]*nobody uses this/)
+  assert.doesNotMatch(all(p), /<b>one/)
+  const bare = timelineHtml(build(raw), { config })
+  assert.doesNotMatch(bare.body, /data-lane="decisions"/)
+  assert.doesNotMatch(bare.body, /tl-open/)
+  assert.doesNotMatch(all(bare), /NaN|undefined|\[object/)
+})
+
+test('the header shows the counts line and the approval line as of when the page was made', () => {
+  const raw = loadFixtureCut()
+  const frames = raw.beats.map((_, i) => ({ beat: i + 1, status: i < 2 ? 'final' : i < 5 ? 'standin' : 'card' }))
+  const approval = { state: 'stale', approval: { at: '2026-11-10T09:00:00.000Z' }, changed: ['beat 2 at 0:01.0'] }
+  const p = timelineHtml(build(raw, { frames, approval }), { config })
+  assert.match(p.body, /2 final, 3 stand-in, 7 card/)
+  assert.match(p.body, /class="tl-approval[^"]*"[^>]*>(?:(?!<\/p>)[\s\S])*as of when this page was made(?:(?!<\/p>)[\s\S])*beat 2 at 0:01\.0/)
+  const none = timelineHtml(build(raw), { config })
+  assert.match(none.body, /not approved yet/)
+  assert.match(none.body, /as of when this page was made/)
+})
+
+test('the side panel data carries the decision text, hash8, status, why and verify, and the fields exist', () => {
+  const raw = loadFixtureCut()
+  const frames = [{ beat: 3, status: 'standin', why: 'shot not rendered yet' }]
+  const verify = [{ beat: 3, label: 'Setup', src: null, status: 'ok' }]
+  const p = timelineHtml(buildFull(raw, { frames, verify }), { config })
+  const b = JSON.parse(dataOf(p)).beats[2]
+  assert.deepEqual(b.decisionTexts, ['D1: open on the render'])
+  assert.equal(b.hash8.length, 8)
+  assert.equal(b.status, 'stand-in')
+  assert.equal(b.why, 'shot not rendered yet')
+  assert.equal(b.verify, 'ok')
+  assert.match(p.body, /id="tl-f-verify"/)
+  assert.match(p.script, /tl-f-verify/)
+  assert.match(p.script, /decisionTexts/)
+})
+
+test('a hostile approval line and open decision stay escaped', () => {
+  const raw = loadFixtureCut()
+  const approval = { state: 'broken', message: NASTY }
+  const p = timelineHtml(buildFull(raw, { approval, scratchpad: `## Decisions\n- D1 (a): ${NASTY}\n` }), { config })
+  assert.doesNotMatch(all(p), /<script>alert/)
+  assert.ok(!dataOf(p).includes('<'))
 })
