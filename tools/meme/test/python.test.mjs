@@ -24,7 +24,7 @@ function files(dir) {
 
 test('python meme tests pass', t => {
   if (pythonTooOld()) return t.skip('python3 3.11 or newer is needed')
-  const r = spawnSync('python3', ['-m', 'unittest', 'discover', '-s', join(pyDir, 'tests'), '-t', pyDir], { encoding: 'utf8', cwd: FOUNDATION_ROOT })
+  const r = spawnSync('python3', ['-m', 'unittest', 'discover', '-s', join(pyDir, 'tests'), '-t', pyDir], { encoding: 'utf8', cwd: FOUNDATION_ROOT, env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } })
   assert.equal(r.status, 0, r.stdout + r.stderr)
 })
 

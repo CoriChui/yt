@@ -7,13 +7,17 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { FOUNDATION_ROOT, rtPaths, runtimeName } from '../core/lib/foundation.mjs'
 import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
-import { checkAccessibility, checkBannedWord, checkBinaries, checkConfig, checkGenerated, checkNode, checkParentInstructions, checkPluginEnv, checkResolve, checkHookProbe, checkShellYt, trackedNameHits, checkFfmpegFeatures, checkDtd, checkRemotion, checkObs, checkObsKeychain, checkObsReach, checkScreenRecording, checkNoRecall, checkWhisperModel, checkAnalytics } from './lib/checks.mjs'
+import { checkAccessibility, checkBannedWord, checkBinaries, checkPython, checkConfig, checkGenerated, checkNode, checkParentInstructions, checkPluginEnv, checkResolve, checkHookProbe, checkShellYt, trackedNameHits, checkFfmpegFeatures, checkDtd, checkRemotion, checkObs, checkObsKeychain, checkObsReach, checkScreenRecording, checkNoRecall, checkWhisperModel, checkAnalytics } from './lib/checks.mjs'
 import { reach } from '../obs/lib/reach.mjs'
 import { createHash } from 'node:crypto'
 import { expandHome } from '../core/lib/project.mjs'
 
 function which(bin) {
   try { return execFileSync('/usr/bin/which', [bin], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() || null } catch { return null }
+}
+
+function pythonVersion() {
+  try { return execFileSync('python3', ['--version'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim() } catch { return null }
 }
 
 function resolveVersion() {
@@ -75,6 +79,7 @@ const { config, errors } = loadConfig(root)
 const checks = [
   checkNode(process.versions.node),
   ...checkBinaries(config.doctor.binaries, which),
+  checkPython(pythonVersion()),
   checkPluginEnv(process.env, rt.pluginDirsEnv, FOUNDATION_ROOT),
   ...checkGenerated(FOUNDATION_ROOT, rt.manifestDirName, existsSync),
   checkHookProbe(probeHook),

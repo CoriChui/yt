@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { checkNode, checkBinaries, checkPluginEnv, checkGenerated, checkResolve, checkAccessibility, checkShellYt, findParentInstructionFiles, checkParentInstructions, checkBannedWord, checkConfig, trackedNameHits, checkHookProbe, checkWhisperModel } from '../lib/checks.mjs'
+import { checkNode, checkPython, checkBinaries, checkPluginEnv, checkGenerated, checkResolve, checkAccessibility, checkShellYt, findParentInstructionFiles, checkParentInstructions, checkBannedWord, checkConfig, trackedNameHits, checkHookProbe, checkWhisperModel } from '../lib/checks.mjs'
 
 test('checkNode fails below 22.12', () => {
   assert.equal(checkNode('22.11.0').level, 'fail')
@@ -193,4 +193,19 @@ test('checkResolve warns when the version is not the pin, and accepts a minor of
   assert.equal(c.level, 'warn')
   assert.match(c.detail, /not the pinned 20\.2\.2/)
   assert.equal(checkResolve('20.3.0', 20, null).level, 'ok')
+})
+
+test('doctor: python under 3.11 fails with the brew fix', () => {
+  const old = checkPython('Python 3.9.6')
+  assert.equal(old.level, 'fail')
+  assert.match(old.fix, /brew install python@3\.12/)
+  assert.equal(checkPython('Python 3.10.14').level, 'fail')
+  assert.equal(checkPython('Python 3.11.0').level, 'ok')
+  assert.equal(checkPython('Python 3.13.1').level, 'ok')
+  assert.equal(checkPython(null).level, 'fail')
+})
+
+test('doctor: deno is in the default binaries and brew installs it', () => {
+  const [d] = checkBinaries(['deno'], () => null)
+  assert.match(d.fix, /brew install deno/)
 })

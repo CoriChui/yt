@@ -11,6 +11,7 @@ export const TOOLS = {
   doctor: 'doctor/doctor.mjs',
   hook: 'hook/hook.mjs',
   init: 'init/init.mjs',
+  meme: 'meme/meme.mjs',
   moments: 'moments/moments.mjs',
   marker: 'marker/marker.mjs',
   measure: 'measure/measure.mjs',
