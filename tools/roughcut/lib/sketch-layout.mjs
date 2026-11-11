@@ -19,8 +19,6 @@ export function wrap(text, chars) {
   return out;
 }
 const charsFor = (width, size) => Math.max(8, Math.floor(width / (size * 0.48)));
-const textLines = (x, y, width, text, size, opts = {}) =>
-  wrap(text, charsFor(width, size)).map((t, i) => ({ type: 'text', x, y: y + i * size * 1.15, text: t, size, ...opts }));
 
 /** One picture part placed in its cell { x, y, w, h }. stillSrc(part) -> an image the page can show (a data: address) for a still, or null. */
 function place(p, c, stillSrc) {
