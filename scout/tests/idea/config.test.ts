@@ -27,6 +27,8 @@ describe('loadIdeaConfig', () => {
     expect(c.subsPer1k).toMatchObject({ low: 0.5, high: 4.6 });
     expect(c.minChecked.value).toBe(20);
     expect(c.minChecked.reason).toMatch(/2026-11-11/);
+    expect(c.genericWords.words).toEqual(expect.arrayContaining(['ai', 'agent', 'tools', 'generation', 'free']));
+    expect(c.genericWords.reason).toMatch(/2026-11-11/);
     expect(c.decay.points[2]).toEqual([28, 1]);
   });
   it('expands ~ in the reports folder', () => {

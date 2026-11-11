@@ -3,7 +3,7 @@ import { freshDb } from '../helpers.js';
 import { getDb } from '../../src/db.js';
 import { upsertSignal } from '../../src/hooks/types.js';
 import { loadIdeaConfig } from '../../src/idea/config.js';
-import { ideaTerms, matchSignals } from '../../src/idea/signals.js';
+import { aboutMade, ideaTerms, matchSignals } from '../../src/idea/signals.js';
 import { codeParts, judgeParts, overall, readJudge, refProblem, tieGroups, verdictOf } from '../../src/idea/score.js';
 import { suggestedAs } from '../../src/idea/signals.js';
 import type { Evidence, Judge, NicheStats, Part, SignalMatch } from '../../src/idea/types.js';
@@ -31,9 +31,26 @@ const judge = (over: Partial<Judge> = {}): Record<string, unknown> => ({
 
 describe('ideaTerms', () => {
   it('keeps the words that matter', () => {
-    const t = ideaTerms('An AI agent builds a CLI timer');
-    expect(t).toEqual(expect.arrayContaining(['agent', 'builds', 'cli', 'timer']));
+    const t = ideaTerms('An AI agent builds a CLI timer', cfg);
+    expect(t).toEqual(expect.arrayContaining(['cli', 'timer']));
     expect(t).not.toContain('an');
+  });
+});
+
+describe('matching rule', () => {
+  it('folds simple plurals and ignores generic words', () => {
+    expect(ideaTerms('AI agents make new 3D worlds with models and tools', cfg)).toEqual(['world']);
+    expect(ideaTerms('Best free video generator boxes', cfg)).toEqual(['boxe']);
+  });
+  it('a plural in the title matches the singular in the idea', () => {
+    expect(aboutMade(ideaTerms('timer worlds', cfg), [], 'Timers and a world')).toBe(true);
+  });
+  it('a video that only shares the search topic words is not about the idea', () => {
+    const topic = ideaTerms('ai motion graphics tools', cfg);
+    const terms = ideaTerms('An AI agent makes a motion design showreel ai motion graphics tools', cfg);
+    expect(aboutMade(terms, topic, 'Motion graphics tutorial for beginners')).toBe(false);
+    expect(aboutMade(terms, topic, 'Motion design showreel in 2026')).toBe(true);
+    expect(aboutMade(terms, topic, 'Showreel only')).toBe(false);
   });
 });
 
@@ -44,21 +61,42 @@ describe('matchSignals', () => {
     upsertSignal({ id: 'hn:2', source: 'hn', url: 'u2', title: 'Agent builds a timer again', score: 50 }, daysAgo(20));
     upsertSignal({ id: 'reddit:3', source: 'reddit', url: 'u3', title: 'Timer only', score: 1 }, daysAgo(1));
     const ins = getDb().prepare('INSERT INTO comment_requests (id, video_id, text, likes, published_at, fetched_at) VALUES (?, ?, ?, ?, ?, ?)');
-    ins.run('c1', 'v', 'please make an agent build a timer', 12, NOW.toISOString(), NOW.toISOString());
+    ins.run('c1', 'v', 'please make a rust timer', 12, NOW.toISOString(), NOW.toISOString());
     ins.run('c2', 'v', 'more timer videos', 3, NOW.toISOString(), NOW.toISOString());
-    const m = matchSignals(ideaTerms('agent builds timer'), NOW, cfg);
+    const m = matchSignals(ideaTerms('rust timer', cfg), NOW, cfg);
     expect(m.recent.map((r) => r.id)).toEqual(['hn:1']);
     expect(m.asks.map((a) => a.id)).toEqual(['c1']);
+  });
+});
+
+describe('generic words do not match signals', () => {
+  beforeEach(() => freshDb());
+  it('a signal that shares only generic words with the idea is not about it', () => {
+    upsertSignal({ id: 'gh:1', source: 'github', url: 'u1', title: 'AI agent video generation tools', score: 1 }, daysAgo(1));
+    upsertSignal({ id: 'gh:2', source: 'github', url: 'u2', title: 'Endless worlds with Unreal', score: 1 }, daysAgo(1));
+    const m = matchSignals(ideaTerms('An AI agent builds an endless world in Unreal video generation', cfg), NOW, cfg);
+    expect(m.recent.map((r) => r.id)).toEqual(['gh:2']);
+  });
+});
+
+describe('evidence gathered with the old match rule', () => {
+  it('competition, trend and influence fail instead of using the old matches', () => {
+    const w = { total: 400, newest: daysAgo(1).toISOString(), asOf: NOW.toISOString() };
+    const p = codeParts({ ...base, signals: { recent: [], asks: [], window: w }, oldMatchRule: true }, cfg);
+    for (const k of ['competition', 'trend', 'influence']) {
+      expect(part(p, k).score).toBeNull();
+      expect(part(p, k).failed).toMatch(/old match rule: run idea-gather again/);
+    }
   });
 });
 
 describe('missing signal data', () => {
   beforeEach(() => freshDb());
   it('matchSignals reports how many signals the window holds and how old the newest one is', () => {
-    expect(matchSignals(ideaTerms('agent builds timer'), NOW, cfg).window).toEqual({ total: 0, newest: null, asOf: NOW.toISOString() });
+    expect(matchSignals(ideaTerms('agent builds timer', cfg), NOW, cfg).window).toEqual({ total: 0, newest: null, asOf: NOW.toISOString() });
     upsertSignal({ id: 'hn:1', source: 'hn', url: 'u1', title: 'Unrelated post', score: 3 }, daysAgo(4));
     upsertSignal({ id: 'hn:2', source: 'hn', url: 'u2', title: 'Old post', score: 3 }, daysAgo(30));
-    const w = matchSignals(ideaTerms('agent builds timer'), NOW, cfg).window!;
+    const w = matchSignals(ideaTerms('agent builds timer', cfg), NOW, cfg).window!;
     expect(w.total).toBe(1);
     expect(w.newest).toBe(daysAgo(4).toISOString());
   });

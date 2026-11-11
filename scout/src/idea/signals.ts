@@ -5,21 +5,41 @@ import type { SignalMatch } from './types.js';
 const STOP = new Set(['the', 'and', 'for', 'with', 'from', 'into', 'that', 'this', 'you', 'your', 'our', 'are', 'was', 'how', 'what', 'why', 'one', 'can', 'just', 'its', 'has', 'have']);
 /** A signal or a viewer ask counts when it shares at least this many words with the idea. */
 const MIN_SHARED = 2;
+/** The match rule evidence is gathered with; evidence without it was matched the old way (2 shared words, no stemming, no generic words). */
+export const MATCH_RULE = 2;
 
-const words = (text: string) => text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+/** Folds a simple plural: boxes stay boxes, "worlds" becomes "world", "ies" becomes "y"; short words and "ss", "us", "is" endings stay. */
+export function stem(w: string): string {
+  if (w.length > 4 && w.endsWith('ies')) return `${w.slice(0, -3)}y`;
+  if (w.length > 3 && w.endsWith('s') && !/(ss|us|is)$/.test(w)) return w.slice(0, -1);
+  return w;
+}
 
-/** The idea's words that matter: 3 letters or more, no filler words, each once. */
-export function ideaTerms(text: string): string[] {
-  return [...new Set(words(text).filter((w) => w.length >= 3 && !STOP.has(w)))];
+const words = (text: string) => text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).map(stem);
+
+/** The idea's words that matter: 3 letters or more, no filler or generic words, plurals folded, each once. */
+export function ideaTerms(text: string, cfg: IdeaConfig): string[] {
+  const generic = new Set(cfg.genericWords.words.map((w) => stem(w.toLowerCase())));
+  return [...new Set(words(text).filter((w) => w.length >= 3 && !STOP.has(w) && !generic.has(w)))];
 }
 
 const shared = (terms: string[], text: string) => {
   const have = new Set(words(text));
-  return terms.filter((t) => have.has(t)).length;
+  return terms.filter((t) => have.has(t));
 };
 
 /** Whether a title or comment is about the idea: it shares at least 2 of the idea's words. */
-export const aboutIdea = (terms: string[], text: string): boolean => shared(terms, text) >= MIN_SHARED;
+export const aboutIdea = (terms: string[], text: string): boolean => shared(terms, text).length >= MIN_SHARED;
+
+/**
+ * Whether a video found by searching the topic is about the idea. The search already returns videos that carry the
+ * topic's words, so those alone prove nothing: the title must share at least 2 of the idea's words and at least
+ * one of them must come from outside the topic.
+ */
+export const aboutMade = (terms: string[], topicTerms: string[], text: string): boolean => {
+  const got = shared(terms, text);
+  return got.length >= MIN_SHARED && got.some((t) => !topicTerms.includes(t));
+};
 
 const norm = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
 

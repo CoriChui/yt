@@ -28,7 +28,7 @@ const finder = async (cfgPath: string) => {
   const c = JSON.parse(readFileSync(cfgPath, 'utf8')) as { out: string };
   writeFileSync(join(c.out, 'outliers.json'), JSON.stringify(Array.from({ length: 14 }, (_, i) => row(i, 1000 * (i + 1), 2000))));
 };
-const stubs = { run: finder, made: async () => [{ url: 'u', title: 'An agent builds a timer app', channel: 'X', views: 3000 }], suggest: async () => ['ai build app from scratch'] };
+const stubs = { run: finder, made: async () => [{ url: 'u', title: 'A timer from a one-page spec', channel: 'X', views: 3000 }], suggest: async () => ['ai build app from scratch'] };
 const judge = {
   packaging: { score: 70, why: 'stands apart', refs: ['o:v1'] }, impact: { score: 60, why: 'opens a series', refs: ['channel.md'] },
   feasibility: { score: 85, why: 'four days', refs: ['effortDays'], pass: true }, grades: { entertaining: 4, useful: 3, trendy: 4 },
@@ -75,11 +75,31 @@ describe('gatherIdea', () => {
   });
   it('counts only made videos about the same idea', async () => {
     const made = async () => [
-      { url: 'u1', title: 'An agent builds a timer app in one day', channel: 'A', views: 3000 },
+      { url: 'u1', title: 'A timer from a spec on one page', channel: 'A', views: 3000 },
       { url: 'u2', title: 'Building real-time animation with a big model', channel: 'B', views: 19000000 },
     ];
     const e = await gatherIdea(idea(), { now: NOW, cfg, ...stubs, made, log: () => {} });
     expect(e.made?.map((m) => m.url)).toEqual(['u1']);
+  });
+  it('does not count videos that only share the search topic words, and records the match rule', async () => {
+    const made = async () => [
+      { url: 'u1', title: 'An agent builds a timer app in one day', channel: 'A', views: 3000 },
+      { url: 'u2', title: 'Timer for beginners', channel: 'B', views: 9000 },
+      { url: 'u3', title: 'Building a spec timer with one page', channel: 'C', views: 900 },
+    ];
+    const e = await gatherIdea(idea(), { now: NOW, cfg, ...stubs, made, log: () => {} });
+    expect(e.made?.map((m) => m.url)).toEqual(['u3']);
+    expect(e.matchRule).toBe(2);
+  });
+  it('rescoring evidence gathered with the old rule fails the parts that depend on it', async () => {
+    const e = await gatherIdea(idea(), { now: NOW, cfg, ...stubs, log: () => {} });
+    writeFileSync(join(e.dir, 'judge.json'), JSON.stringify(judge));
+    const old = JSON.parse(readFileSync(join(e.dir, 'evidence.json'), 'utf8'));
+    delete old.matchRule;
+    writeFileSync(join(e.dir, 'evidence.json'), JSON.stringify(old));
+    const s = scoreIdea(e.dir, NOW, { cfg, ledger, save: false });
+    if (typeof s === 'string') throw new Error(s);
+    for (const k of ['competition', 'trend', 'influence']) expect(s.parts.find((p) => p.key === k)?.failed).toMatch(/old match rule/);
   });
   it('the quick pass skips the made search without calling it a failure', async () => {
     const e = await gatherIdea(idea(), { now: NOW, cfg, ...stubs, cheap: true, made: async () => { throw new Error('should not run'); }, log: () => {} });

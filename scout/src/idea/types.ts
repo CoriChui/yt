@@ -98,6 +98,8 @@ export interface Judge {
 /** What idea-gather collects (evidence.json). */
 export interface Evidence {
   version: 1;
+  /** which match rule picked the made videos and signals; absent in evidence gathered before the rule changed */
+  matchRule?: number;
   at: string;
   dir: string;
   cheap: boolean;

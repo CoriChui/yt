@@ -36,6 +36,8 @@ export interface CodeInput {
   effortDays: number;
   trendLifeDays: number;
   failures: Record<string, string>;
+  /** the evidence was matched with the old rule: what depends on matching cannot be trusted */
+  oldMatchRule?: boolean;
 }
 
 /** The parts the code computes from data (at least 60 of the 100 points). */
@@ -66,7 +68,8 @@ export function codeParts(i: CodeInput, cfg: IdeaConfig): Part[] {
 
   // competition is the share of the checked videos that are not about the idea; a short list is no basis for a share
   const checked = i.madeChecked ?? null;
-  const tooFew = i.made && (checked === null ? 'the number of videos checked is not in the evidence: run idea-gather again' : checked < cfg.minChecked.value ? `too few checked (${checked})` : undefined);
+  const oldRule = 'gathered with the old match rule: run idea-gather again';
+  const tooFew = i.made && (i.oldMatchRule ? oldRule : checked === null ? 'the number of videos checked is not in the evidence: run idea-gather again' : checked < cfg.minChecked.value ? `too few checked (${checked})` : undefined);
   const competition = i.made
     ? mk('competition', checked ? clamp(100 * (1 - i.made.length / checked)) : 0,
         checked !== null
@@ -79,7 +82,7 @@ export function codeParts(i: CodeInput, cfg: IdeaConfig): Part[] {
   const recent = i.signals.recent;
   const w = i.signals.window;
   // the scout had collected nothing in the window: that is missing data, never a quiet 0
-  const noSignalData = w && w.total === 0
+  const noSignalData = i.oldMatchRule ? oldRule : w && w.total === 0
     ? `no signals collected in the last ${cfg.trendDays.value} days${w.newest ? ` (newest is from ${w.newest.slice(0, 10)})` : ''}: run the scout`
     : undefined;
   const ageDays = w?.newest ? Math.floor((Date.parse(w.asOf) - Date.parse(w.newest)) / 86400_000) : 0;

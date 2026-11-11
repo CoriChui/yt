@@ -9,7 +9,7 @@ import { growthOutlook } from './outlook.js';
 import { renderCompare, renderReport } from './report.js';
 import { runSample, type FinderRun } from './sample.js';
 import { codeParts, judgeParts, overall, readJudge, refProblem, verdictOf } from './score.js';
-import { aboutIdea, ideaTerms, matchSignals, suggestedAs } from './signals.js';
+import { aboutMade, ideaTerms, MATCH_RULE, matchSignals, suggestedAs } from './signals.js';
 import { nicheStats } from './stats.js';
 import type { Evidence, IdeaInput, ScoredIdea } from './types.js';
 
@@ -63,7 +63,8 @@ export async function gatherIdea(idea: IdeaInput, o: GatherOptions): Promise<Evi
   }
   log(`about ${n} to ${n * 3} minutes: ${n} searches, 1 to 3 minutes each${o.cheap ? ' (quick pass)' : ''}`);
   const failures: Record<string, string> = {};
-  const terms = ideaTerms(`${idea.title} ${idea.topic}`);
+  const terms = ideaTerms(`${idea.title} ${idea.topic}`, cfg);
+  const topicTerms = ideaTerms(idea.topic, cfg);
 
   log('searching: the outlier finder, every result');
   const sample = await runSample(idea.searches, dir, o.now, o.run, join(cfg.reportsDir, '.finder-cache'));
@@ -99,7 +100,7 @@ export async function gatherIdea(idea: IdeaInput, o: GatherOptions): Promise<Evi
       // the 50 most viewed recent videos on the topic (one search costs the same for 5 or 50); only the ones about this idea count
       const recent = await (o.made ?? ((t, now) => searchRecent(t, now, 50)))(idea.topic, o.now);
       madeChecked = recent.length;
-      made = recent.filter((m) => aboutIdea(terms, m.title));
+      made = recent.filter((m) => aboutMade(terms, topicTerms, m.title));
     } catch (e) {
       failures.made = msg(e);
     }
@@ -108,7 +109,7 @@ export async function gatherIdea(idea: IdeaInput, o: GatherOptions): Promise<Evi
   const signals = matchSignals(terms, o.now, cfg);
   const stats = sample.error && !sample.videos.length ? null : nicheStats(sample.videos, cfg, o.now);
   const evidence: Evidence = {
-    version: 1, at: o.now.toISOString(), dir, cheap: !!o.cheap, idea, sample: sample.videos, stats, made, madeChecked, suggestions, typed, signals,
+    version: 1, matchRule: MATCH_RULE, at: o.now.toISOString(), dir, cheap: !!o.cheap, idea, sample: sample.videos, stats, made, madeChecked, suggestions, typed, signals,
     parts: [], outlook: growthOutlook(stats ?? nicheStats([], cfg, o.now), cfg, 0), failures,
   };
   evidence.parts = computedParts(evidence, cfg);
@@ -124,7 +125,7 @@ function computedParts(e: Evidence, cfg: IdeaConfig) {
   return codeParts({
     stats: e.stats, made: e.made, madeChecked: e.madeChecked ?? null, typed: e.typed ? e.typed.map((t) => t.suggestion) : null,
     searches: e.idea.searches.length, signals: e.signals,
-    effortDays: e.idea.effortDays, trendLifeDays: e.idea.trendLifeDays, failures: e.failures ?? {},
+    effortDays: e.idea.effortDays, trendLifeDays: e.idea.trendLifeDays, failures: e.failures ?? {}, oldMatchRule: e.matchRule !== MATCH_RULE,
   }, cfg);
 }
 
