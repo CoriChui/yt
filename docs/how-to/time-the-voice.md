@@ -28,6 +28,20 @@ Every output goes to `<output>/audio/`. Nothing is written into `voice/` or anot
 
 `yt audio times [cut.json] [--draft]` writes `<output>/audio/word-times.json`. For each motion shot on a voiced beat it holds a list of `{ word, at }`, `at` in seconds from the shot start, one entry per script word that was heard. A word that was not heard has no entry, so nothing is made up. The voice is the timed recording, or a draft voice (`--draft`, made with macOS say) when there is no real one; the file says which. A shot that has `times` in `motion.json` keeps its own. The scenes read the list as the `times` prop of the shot; `tools/audio/lib/word-times.mjs` has `timesProp(config, shotName)` for the motion tool to call.
 
+## Calibrate the word times
+
+`yt audio transcribe` asks whisper for DTW word times (`audio.wordTiming` in config: `dtw`, `preset`, `offsetSec`, `calibrated`). A DTW time sits near the end of a token, so a word start is the previous token's DTW time plus `offsetSec`. A word with no DTW time keeps whisper's plain start. DTW needs flash attention off (`-nfa`), so the run is a bit slower.
+
+`offsetSec` is 0.14 s, a guess from a macOS say voice, where it put 32 of 35 word starts within 100 ms. Your voice may differ. Until `calibrated` is true, transcribe prints a line saying so.
+
+To calibrate on the real voice:
+
+1. Record three known words, spaced out, each with a clap or an OBS marker just before it. Example: clap, "alpha", clap, "bravo", clap, "charlie".
+2. Run `yt audio transcribe` on the take and open the words file.
+3. For each word, take the time of its clap or marker (from the waveform or the marker time) and subtract it from that word's `start`. Use the clap time plus the gap you left before the word as the true start.
+4. Take the median of the three differences. Add its negative to `offsetSec` (a start that is 0.05 s late means `offsetSec` goes down by 0.05).
+5. Set `audio.wordTiming.calibrated` to `true` in the video's config, and run transcribe again to check the starts.
+
 ## Approved lines
 
 Every voice line must be one the owner approved: [approve-voice-lines.md](approve-voice-lines.md). The format of the files is in [voice-changes.md](../reference/voice-changes.md).

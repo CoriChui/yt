@@ -18,9 +18,14 @@ export function cleanupArgs(input, out, audio, { deess = false } = {}) {
 /** The recording as whisper.cpp wants it. */
 export const whisperInputArgs = (input, wav) => ['-hide_banner', '-loglevel', 'error', '-y', '-i', input, ...WHISPER_INPUT, wav];
 
+/** True when audio.wordTiming.dtw asks for DTW word times. */
+export const dtwOn = (audio) => audio.wordTiming?.dtw === true;
+
 /** whisper-cli with full JSON output (-ojf) to <outBase>.json. terms: glossary words for the prompt. */
 export function whisperArgs(wav, outBase, audio, { model = modelPath(audio), terms = [] } = {}) {
   const args = ['-m', model, '-f', wav, '-l', audio.language, '-ojf', '-of', outBase, '-np'];
+  // DTW word times: one word per segment (-ml 1 -sow); -nfa because whisper gives no DTW times with flash attention on
+  if (dtwOn(audio)) args.push('-dtw', audio.wordTiming.preset ?? 'large.v3.turbo', '-nfa', '-ml', '1', '-sow');
   if (terms.length) args.push('--prompt', `Glossary: ${terms.join(', ')}.`);
   return args;
 }

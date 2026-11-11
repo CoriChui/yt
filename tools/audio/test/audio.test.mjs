@@ -40,6 +40,10 @@ test('config values reach the ffmpeg and whisper arguments', () => {
   const w = whisperArgs('/t/v.wav', '/t/w', AUDIO, { terms: ['Zellij', 'OBS'] })
   assert.deepEqual(w.slice(0, 6), ['-m', '/m/ggml-tiny.bin', '-f', '/t/v.wav', '-l', 'de'])
   assert.equal(w[w.indexOf('--prompt') + 1], 'Glossary: Zellij, OBS.')
+  assert.ok(!w.includes('-dtw'), 'DTW flags come only from audio.wordTiming.dtw')
+  const d = whisperArgs('/t/v.wav', '/t/w', { ...AUDIO, wordTiming: { dtw: true, preset: 'large.v3.turbo' } })
+  assert.deepEqual(d.slice(d.indexOf('-dtw')), ['-dtw', 'large.v3.turbo', '-nfa', '-ml', '1', '-sow'])
+  assert.deepEqual([defaults.audio.wordTiming.dtw, defaults.audio.wordTiming.calibrated], [true, false], 'DTW is on by default, not yet calibrated')
 
   const m = measureArgs('/in.wav', AUDIO)
   assert.equal(m[m.indexOf('-af') + 1], 'loudnorm=I=-16:TP=-2:LRA=9:print_format=json')

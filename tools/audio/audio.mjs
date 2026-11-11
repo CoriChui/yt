@@ -19,7 +19,7 @@ import path from 'node:path';
 import { expandHome, loadConfig, resolveProjectRoot } from '../core/lib/project.mjs';
 import { checkWhisperModel } from '../doctor/lib/checks.mjs';
 import { compare, formatCompare } from './lib/align.mjs';
-import { audioDir, cleanupArgs, fixArgs, measureArgs, modelPath, outputProblem, whisperArgs, whisperInputArgs } from './lib/args.mjs';
+import { audioDir, cleanupArgs, fixArgs, measureArgs, dtwOn, modelPath, outputProblem, whisperArgs, whisperInputArgs } from './lib/args.mjs';
 import { splitCaptions, toSrt } from './lib/captions.mjs';
 import { formatReport, judge, parseLoudnorm } from './lib/loudness.mjs';
 import { finalCaptions } from './lib/final-captions.mjs';
@@ -188,7 +188,8 @@ function transcribe(ctx, argv) {
     if (conv.status !== 0) fail(`ffmpeg could not read ${src}:\n${tail(conv.stderr)}`);
     const w = run('whisper-cli', whisperArgs(wav, path.join(tmp, 'w'), ctx.config.audio, { model, terms }), 'brew install whisper-cpp');
     if (w.status !== 0) fail(`whisper-cli failed:\n${tail(w.stderr)}`);
-    const words = wordsFromWhisper(JSON.parse(fs.readFileSync(path.join(tmp, 'w.json'), 'utf8')));
+    const wt = ctx.config.audio.wordTiming;
+    const words = wordsFromWhisper(JSON.parse(fs.readFileSync(path.join(tmp, 'w.json'), 'utf8')), dtwOn(ctx.config.audio) ? { offsetSec: wt.offsetSec ?? 0 } : {});
     if (!words.length) fail('no speech found');
     const cues = splitCaptions(words);
     fs.writeFileSync(files.words, `${JSON.stringify(words, null, 1)}\n`);
@@ -197,6 +198,7 @@ function transcribe(ctx, argv) {
     writeSource(files.words, src);
     console.log(`${words.length} words, ${cues.length} captions, ${words[words.length - 1].end.toFixed(1)} s of recording`);
     console.log(`wrote ${files.words} (and .srt, .txt, and ${path.basename(sourceFile(files.words))}: which recording it is)`);
+    if (dtwOn(ctx.config.audio) && !wt.calibrated) console.log(`word times use DTW with an offset of ${wt.offsetSec ?? 0} s, a guess from a synthetic voice. Calibrate it on your own voice: see "Calibrate the word times" in docs/how-to/time-the-voice.md`);
     if (terms.length) {
       const g = checkGlossary(terms, words);
       console.log(`\nglossary: ${g.found.length} of ${terms.length} terms heard`);
