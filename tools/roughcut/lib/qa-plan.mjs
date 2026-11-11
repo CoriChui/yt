@@ -273,7 +273,7 @@ export function checkPaneFlicker(samples) {
   if (!have.length || have.length === samples.length) return [];
   const odd = have.length <= samples.length - have.length ? have : samples.filter((s) => !s.frame);
   const t = odd[0].t;
-  return [{ rule: 'pane-flicker', severity: 'warn', t, evidence: `a pane frame covers the rest of the picture in ${have.length} of ${samples.length} samples of the shot (first at ${t} s): a pane stays for the whole shot, so this is a false one and part of the picture goes flat dark` }];
+  return [{ rule: 'pane-flicker', severity: 'error', t, evidence: `a pane frame covers the rest of the picture in ${have.length} of ${samples.length} samples of the shot (first at ${t} s): a pane stays for the whole shot, so this is a false one and part of the picture goes flat dark` }];
 }
 
 /**
