@@ -205,7 +205,7 @@ Modified: `tools/roughcut/cut.mjs` (runStory, preview command), `tools/roughcut/
 - [ ] **Step 2: Run** `node --test tools/storyboard/test/sheet.test.mjs tools/storyboard/test/timeline-wire.test.mjs tools/storyboard/test/docs.test.mjs`. Expected: FAIL.
 - [ ] **Step 3: Implement the option and the wiring.** Write the how-to section "Read the timeline": what each lane is, that the voice lane says estimated or measured, and the keys.
 - [ ] **Step 4: Run** `npm test`. Expected: all pass (about 1484 plus the new ones). Wait for it.
-- [ ] **Step 5: Manual check.** Copy nothing from the test case. Run `yt storyboard` in a scratch video folder made from `loadFixtureCut()`, and open the page with the browser agent (screenshot, console clean, click, arrows). Note the result in the commit body is not needed; report it to the lead.
+- [ ] **Step 5: Manual check.** Copy nothing from the test case. Run `yt storyboard` in a scratch video folder made from `loadFixtureCut()`, and open the page with the browser agent (screenshot, console clean, click, arrows). Report the screenshots to the lead.
 - [ ] **Step 6: Commit** (`git add` all changed and new paths; `git commit -m "Storyboard: the timeline on the page" -- <paths>`).
 
 ---
