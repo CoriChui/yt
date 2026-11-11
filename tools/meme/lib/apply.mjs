@@ -35,10 +35,12 @@ function addToVault(m, beat, run) {
  *   -> { proposal, cut, motion, map, ids, dropped, warnings }.
  * proposal comes back with vaultId set and dropped: { why } on a meme the vault refused (it is left out of the cut).
  * ids: meme number -> vault id for each placed meme. beats (memeBeats), videoDir and motionDir go to insertMemes.
+ * decision: a scratchpad decision id (D4). It is added to `decisions` on every meme beat and on the beat each sound reacts to.
  * run(sub, args) -> { status, stdout, stderr } runs a python script, as in getMemes.
  * A meme that already has a vaultId is not added again; vault used still runs once for each placed meme.
  */
-export function applyMemes(proposal, raw, motion, { memeDir, run, slug, beats, videoDir = null, motionDir = videoDir }) {
+export function applyMemes(proposal, raw, motion, { memeDir, run, slug, beats, videoDir = null, motionDir = videoDir, decision = null }) {
+  if (decision != null && !/^D\d+$/.test(decision)) throw new Error(`--decision "${decision}" is not a decision id like D4`)
   const out = structuredClone(proposal)
   const dropped = []
   const warnings = []
@@ -55,6 +57,16 @@ export function applyMemes(proposal, raw, motion, { memeDir, run, slug, beats, v
   // insertMemes names a meme by its id, so it gets the vault id (the vault may have added -2 to the name).
   const live = { ...out, memes: out.memes.filter((m) => m.vaultId).map((m) => ({ ...m, id: m.vaultId })) }
   const r = insertMemes(raw, motion, live, { memeDir, videoDir, motionDir, beats })
+  if (decision) {
+    // Every meme beat, and the beat each sound reacts to (its new number), names the decision, so coverage maps it.
+    const placed = live.memes.filter((m) => !m.struck && !m.dropped && m.file)
+    const clips = placed.filter((m) => m.kind === 'clip')
+    const targets = new Set(placed.filter((m) => m.kind === 'sound').map((m) => m.after + clips.filter((c) => c.after < m.after).length))
+    r.cut.beats.forEach((b, i) => {
+      if (!b.meme && !targets.has(i + 1)) return
+      if (!(b.decisions ?? []).includes(decision)) b.decisions = [...(b.decisions ?? []), decision]
+    })
+  }
   const ids = {}
   for (const m of live.memes) {
     if (m.struck || m.dropped || !m.file) continue

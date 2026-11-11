@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { loadConfig } from '../../core/lib/project.mjs'
 import { readCut } from '../../roughcut/lib/cut.mjs'
+import { coverage, decisionsFrom } from '../../roughcut/lib/coverage.mjs'
 import { lint } from '../../roughcut/lib/lint.mjs'
 import { memeBeats } from '../lib/beats.mjs'
 import { applyMemes } from '../lib/apply.mjs'
@@ -114,4 +115,33 @@ test('the applied cut passes lint', () => {
   const o = setup()
   const r = applyMemes({ memes: [o.make(1, 'clip-one')] }, RAW, null, opts(o))
   assert.deepEqual(lint(r.cut, { config: noVoice, vault: vaultIds(o.vault) }).problems, [])
+})
+
+test('a decision lands on every meme beat and on the beat each sound reacts to, without duplicates', () => {
+  const o = setup()
+  const clip = o.make(1, 'clip-one', { after: 1 })
+  const sound = o.make(2, 'boom', { kind: 'sound', after: 2, file: join(o.memeDir, 'boom.wav') })
+  writeFileSync(sound.file, 'x')
+  const raw = structuredClone(RAW)
+  raw.beats[1].decisions = ['D1', 'D4']
+  const r = applyMemes({ memes: [clip, sound] }, raw, null, opts(o, { decision: 'D4' }))
+  // new order: One, meme, Two
+  assert.deepEqual(r.cut.beats.map((b) => b.decisions ?? null), [null, ['D4'], ['D1', 'D4']])
+  const r2 = applyMemes({ memes: [clip, sound] }, raw, null, opts(o, { decision: 'D5' }))
+  assert.deepEqual(r2.cut.beats.map((b) => b.decisions ?? null), [null, ['D5'], ['D1', 'D4', 'D5']])
+})
+
+test('the cut copy passes coverage when the scratchpad holds the decision', () => {
+  const o = setup()
+  const raw = structuredClone(RAW)
+  const r = applyMemes({ memes: [o.make(1, 'clip-one')] }, raw, null, opts(o, { decision: 'D7' }))
+  const pad = '## Decisions\n\n- D7 (2026-11-12 10:00): --apply, "yes to every suggested meme"\n'
+  assert.deepEqual(coverage(decisionsFrom(pad), r.cut), { uncovered: [], unknown: [] })
+  const without = applyMemes({ memes: [o.make(1, 'clip-one')] }, raw, null, opts(o))
+  assert.equal(coverage(decisionsFrom(pad), without.cut).uncovered.length, 1)
+})
+
+test('a bad decision id is refused', () => {
+  const o = setup()
+  assert.throws(() => applyMemes({ memes: [] }, RAW, null, opts(o, { decision: 'yes' })), /not a decision id/)
 })

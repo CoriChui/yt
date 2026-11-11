@@ -208,7 +208,11 @@ const runPy = (config) => (sub, args) => {
 // yt meme apply: store each meme in the vault, write cut.memes.json and motion.json with the real vault ids,
 // lint the cut with the vault. The owner's --apply is the yes for every meme. The video's slug is config.slug,
 // else the name of the output folder. It never writes the video's own cut.json.
-const applyCmd = guarded(([file], ctx) => {
+const applyCmd = guarded((args, ctx) => {
+  const at = args.indexOf('--decision')
+  const decision = at >= 0 ? args[at + 1] : null
+  if (!decision || !/^D\d+$/.test(decision)) throw new Error('usage: yt meme apply --decision D4 [cut.json] (D4 is the owner\'s --apply line in the scratchpad Decisions list)')
+  const file = args.filter((_, i) => i !== at && i !== at + 1)[0]
   const cut = loadCut(file, ctx)
   const { file: pf, proposal, stale } = loadProposal(cut, ctx)
   if (staleNote(stale)) return 1
@@ -216,7 +220,7 @@ const applyCmd = guarded(([file], ctx) => {
   const found = motionListFor(cut.path, ctx.root)
   const slug = ctx.config.slug || basename(ctx.config.paths.output)
   const r = applyMemes(proposal, cut.raw, found?.list ?? null, {
-    memeDir: dir, run: runPy(ctx.config), slug, beats: cut.beats, videoDir: dirname(cut.path), motionDir: found ? dirname(found.file) : null,
+    memeDir: dir, run: runPy(ctx.config), slug, decision, beats: cut.beats, videoDir: dirname(cut.path), motionDir: found ? dirname(found.file) : null,
   })
   const cutOut = join(dir, 'cut.memes.json')
   const motionOut = join(dir, 'motion.json')

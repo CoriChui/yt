@@ -3,7 +3,7 @@
 Draft. Owner reviews before first real use.
 
 One meme per line: `name | aliases | kind | query | fits-when | year`.
-The query is the name passed to `scripts/search.py clips` or `sounds`. Every word in it (except filler like "meme", "sound", "the") must appear in a result title, so keep it short. On a miss, try one alias once.
+The query is the name passed to `yt meme search clips` or `sounds`. Every word in it (except filler like "meme", "sound", "the") must appear in a result title, so keep it short. On a miss, try one alias once.
 Year is when the meme first spread. `≥ 2025` and `unknown` mean: use fits-when as written and don't explain the meme from memory. "(owner to confirm)" marks fits-when text that is a guess from the name only.
 Kind `both` means a clip and a sound copy exist. The plan still picks one.
 

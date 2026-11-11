@@ -15,6 +15,6 @@ Run this in a video folder (one with `video.json` and `cut.json`). This is an ow
 2. **Show them.** Give the owner the page and the sheet paths, and the paper edit. Say how many beats have a stand-in frame. Look at the sheet yourself first: a tile that shows the wrong thing is your finding to raise, not theirs to catch.
 3. **Take the notes by timeline time.** Map each note to its beat by the time on its tile. Changes to the cut list go through a fresh editor agent (one task, one report, then it ends), then `yt storyboard` again and show the new sheet.
 4. **Record the verdict only on the owner's yes,** with their words: `yt storyboard approve --words "<the owner's words>"`. It prints its undo (`yt storyboard approve --clear`). `yt storyboard status` says whether the approval still matches the cut, and names the beats that changed since by timeline time. `yt build --final` refuses a cut without a current approval.
-5. **Memes, only when the owner asks.** Offer the owner's meme finder on the script (the voice lines from the paper edit). Never run it on your own, and keep whatever it finds out of the cut until the owner approves each one.
+5. **Memes, only when the owner asks.** Offer /yt:memes on this cut. --dry-run lists them, the default shows them in a preview, --apply puts every suggested one in (that is the owner's yes).
 
 Report under 10 lines: the beats and length, the stand-in frames, the notes and what changed by timeline time, and whether the storyboard is approved for this cut.
