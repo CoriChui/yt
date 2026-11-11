@@ -125,6 +125,16 @@
       "fps": 6, "fitShrink": 2, "minDiff": 0.6, "maxGain": 0.75, "linearMinSteps": 4, "linearMinSpeed": 0.08, "linearCv": 0.15,
       "refDir": "skills/motion-craft/refs", "refBlocks": [16, 9], "refFrames": 8, "refW": 64, "refH": 36, "refMaxDistance": 0.25
     },
+    "sound": {
+      "provisional": true, "fps": 30, "w": 240, "h": 135, "maxLagSec": 0.1, "swishLeadSec": 0.15, "pixelStep": 8, "minPixels": 12, "beforeSec": 0.25, "afterSec": 0.2, "swishPattern": "whoosh|swish|swoosh",
+      "why": {
+        "maxLagSec": "the ear takes a sound over 100 ms after the picture as late; the owner called a cue placed by guess 'completely off'",
+        "swishLeadSec": "a swish rides a fast move and may start a little before it, up to 150 ms",
+        "pixelStep": "grain and compression stay under 8 gray levels",
+        "minPixels": "a few stray pixels (grain) are not a change; 12 of 32400 is the smallest visible one",
+        "fps": "30 frames a second reads a change to 33 ms, finer than the 100 ms limit"
+      }
+    },
     "batch": { "enabled": false, "adapter": null, "keychain": null, "lookFrames": 4, "maxFrames": 400 },
     "stillPicture": { "provisional": true, "measure": "content", "maxSec": 3, "cardMaxSec": 6, "area": 0.04, "contentArea": 0.03, "contentLevel": 24, "minContentShare": 0.01, "revealHoldMaxSec": 4 }
   },

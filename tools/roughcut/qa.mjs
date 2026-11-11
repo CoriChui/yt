@@ -51,6 +51,7 @@ import { checkStamp, cutStampOf } from './lib/stamp.mjs';
 import { applySeverity, rulesKey } from './lib/qa-state.mjs';
 import { applyWaivers, changedWaivers, checkWaivers, sourceSignature } from './lib/qa-waivers.mjs';
 import { measureStill } from './lib/still.mjs';
+import { checkSound, cuesOnPreview, soundRows } from './lib/qa-sound.mjs';
 import { checkCamera, checkCaptionZone, declaresCamera, fitMove, grayOfFile, linesInCaptionZone } from './lib/qa-camera.mjs';
 import { checkEdgeRows, checkEmptyEnd, checkEmptyStart, contentShare, edgeInk, rgbFrame } from './lib/qa-designed.mjs';
 import { checkCardRows, checkRealFootage } from './lib/qa-layout.mjs';
@@ -943,6 +944,11 @@ export async function check(I) {
       const sel = (list) => list.filter((b) => I.sel(b) && b.len > 0).map((b) => ({ ...b, n: b.n, start: b.start, end: b.end }));
       for (const f of heightFlags(I.previewFile, sel(beats.filter((b) => b.kind === 'clip' && b.type === 'graphic')), I.config)) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
       for (const f of backdropFlags(I.previewFile, sel(beats.filter((b) => b.kind === 'clip')), I.config)) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
+    }
+    if (fs.existsSync(I.previewFile) && !I.opts.layoutOnly && I.cut.sfx?.length) {
+      // every sound cue lands 0 to 100 ms after a visual change at its spot (a swish up to 150 ms before one): a cue under nothing is off
+      const cues = cuesOnPreview(I.cut.sfx, beats, I.th.sound).filter((c) => I.sel(byN.get(c.n)));
+      for (const f of checkSound(await soundRows(I.previewFile, cues, I.th.sound), I.th.sound)) flag(byN.get(f.beat), f.rule, f.severity, f.evidence, f.t);
     }
     await motionChecks(I, flag);
     focusPropChecks(I, flag);

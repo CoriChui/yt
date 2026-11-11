@@ -21,6 +21,7 @@ Each cue ends with a short fade-out, `audio.sfx.tailMs` (150 ms). The cues are m
 
 ## Check
 
+- `yt cut qa` flags a cue with `sound-off` (a warning) when no visible change sits at its spot: a cue lands 0 to 100 ms after a change, and a swish (a file name with whoosh, swish or swoosh) may lead by up to 150 ms. It reads the preview around each cue. Settings and the reason for each number are in `qa.sound`.
 - `yt audio sfx list` lists the library and names any file with no SOURCES line.
 - `yt audio sfx check [cut.json]` lists the cues with their levels against the voice ceiling and names a cue whose file has no SOURCES line.
 - `yt cut lint` fails on a cue whose file is not in the library.

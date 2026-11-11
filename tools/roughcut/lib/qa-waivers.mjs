@@ -31,6 +31,8 @@ export const RULES = [
   'camera-move', 'caption-overlap', 'edge-text', 'empty-start', 'empty-end',
   // look of designed scenes (provisional)
   'frame-height', 'backdrop-mismatch', 'heading-overlap', 'one-stagger', 'linear-move', 'reference-distance',
+  // sound cues (provisional)
+  'sound-off',
   // repeated footage
   'replayed-footage',
   // words
