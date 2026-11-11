@@ -52,3 +52,5 @@ Once the voice is recorded and timed (`voice.file` in `video.json`, then `yt aud
 To fix a few beats without a full build, see [fix-one-beat.md](fix-one-beat.md).
 
 To choose between ways of doing a beat before rendering any, see [preview-options.md](preview-options.md).
+
+To add or change a designed shot (cards, quotes, pictures, decks), see [render-motion-graphics.md](render-motion-graphics.md).
