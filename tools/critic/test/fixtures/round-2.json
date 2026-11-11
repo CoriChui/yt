@@ -1,0 +1,14 @@
+{
+  "template": 1,
+  "note": "made up for the sample, not a real critique",
+  "dimensions": { "hook": 6, "artifact": 6, "peaks": 5, "presence": 5, "explanations": 5, "clarity": 7, "voice": 7, "honesty": 8, "pacing": 6, "packaging": 6 },
+  "beats": [
+    { "n": 1, "label": "Hook", "time": "0:00.0", "score": 7, "why": "the first line names the question about the result" },
+    { "n": 2, "label": "The timer counts down", "time": "0:01.0", "score": 6, "why": "the line now repeats what the screen shows" },
+    { "n": 3, "label": "Title card", "time": "0:05.0", "score": 3, "why": "still a still card" }
+  ],
+  "leaves": [
+    { "beat": "Title card", "time": "0:05.0", "why": "nothing changes on screen" },
+    { "beat": "The timer counts down", "time": "0:03.0", "why": "the same tick for four seconds" }
+  ]
+}

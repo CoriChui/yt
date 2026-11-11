@@ -6,6 +6,7 @@ export const TOOLS = {
   audio: 'audio/audio.mjs',
   build: 'roughcut/build.mjs',
   cast: 'cast/cast.mjs',
+  critic: 'critic/critic.mjs',
   cut: 'roughcut/cut.mjs',
   doctor: 'doctor/doctor.mjs',
   hook: 'hook/hook.mjs',
