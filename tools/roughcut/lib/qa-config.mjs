@@ -6,4 +6,5 @@ import fs from 'node:fs';
 const defaults = JSON.parse(fs.readFileSync(new URL('../../../config/defaults.json', import.meta.url), 'utf8'));
 
 export const DEFAULT_QA = defaults.qa;
+export const DEFAULT_MOTION = defaults.motion;
 export const DEFAULT_FRAME = { width: defaults.timeline.width, height: defaults.timeline.height };

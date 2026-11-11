@@ -23,6 +23,15 @@ To see every piece first, render the kit preview: `npx remotion still src/index.
 - Colours come from the theme. No literal colours in a scene.
 - Every number or name said in the voice is on screen from 0.5 s before to 1 s after the word (`yt audio picture`).
 
+## One backdrop and full height
+
+- Every shot sits on the one backdrop, set in config `look.motion.backdrop` (`centre`, `edge`, `vignette`, `shotHeight`, `radius`, `shadow`, `grid`). The framework default is a neutral dark. A channel puts its own colours in its own config, never in the framework default. The module is `tools/motion/src/backdrop.mjs`. The kit `Stage`, the generic scenes, `Focus`, `Card`, the slates and the focus fade colour all read it. The theme prop carries it (`theme.backdrop`), so a scene never draws its own background.
+- A shot fills the frame height: 92% (`shotHeight`, a 4% margin above and below). Nothing is reserved for captions. Build the layout for the full 1080 design height: `stack(lines, { grow: true })` sets a short list big enough to fill it; a quote is as big as its width allows.
+- Burned-in captions (config `captions`) are only for the final render, so they are left as they are and the preview has no caption strip. The old `qa.captionZone` rule is untouched. When a video burns captions, check by eye that no content sits where they land.
+- A plain hold drifts about 0.5% a second (`motion.drift`), centred on the shot's middle so the layout keeps its margin. A story peak may push at `motion.peakDrift`.
+- Scenes take the kit's token table as the `tokens` prop and the voice's word times as the `times` prop (`[{ word, at }]`, seconds from the shot start, written by the build). Land a line or a card on its word with `startsFor(text, times)` and `onVoice`. A word the voice did not say has no time, so the scene falls back to its own step.
+- Checks: `frame-height` warns when a shot's content spans under 85% of the frame height (`qa.height`). `backdrop-mismatch` warns when a shot's edge colour is off the video's most common one (`qa.backdrop`). Both live in `tools/roughcut/lib/qa-height.mjs` and `qa-backdrop.mjs`. `camera-move` allows the kit's own drift, up to the config rate over the beat.
+
 ## Brief for the editor agent
 
 Copy it, fill the angle brackets, send it. End it with the last line, always.
