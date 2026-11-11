@@ -86,7 +86,12 @@ if (sub === 'approve') {
   }
 }
 if (sub === 'status') {
-  const s = approvalStatus(root, raw, { config, motion: motion?.list ?? null });
+  let s;
+  try {
+    s = approvalStatus(root, raw, { config, motion: motion?.list ?? null });
+  } catch (e) {
+    fail(`${join(root, 'storyboard', 'approvals.jsonl')} could not be read (${String(e?.message ?? e).split('\n')[0]})`);
+  }
   if (s.state === 'broken') fail(s.message);
   if (s.state === 'approved') console.log(`storyboard: approved ${s.approval.at}, "${s.approval.words}"`);
   else if (s.state === 'stale') console.log(`storyboard: not approved any more; changed since ${s.approval.at}: ${s.changed.join(', ')}`);
