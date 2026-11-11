@@ -59,6 +59,7 @@ const CSS = `
 .tl .tl-beat.tl-sel{outline:3px solid #1d2329;outline-offset:-4px}
 .tl .tl-beat:focus{outline:3px solid #2f7fd1;outline-offset:2px}
 .tl .tl-panel img{display:block;max-width:100%;max-height:260px;margin:0 0 8px}
+.tl .tl-panel img[hidden]{display:none}
 .tl .tl-num{font-size:11px;fill:#fff;text-anchor:middle;pointer-events:none}
 .tl .tl-mark{font-size:11px;fill:#fff;text-anchor:end;pointer-events:none}
 .tl .tl-peak{stroke:#1d2329;stroke-width:1;pointer-events:none}
@@ -324,7 +325,7 @@ function fill(i) {
   setText('tl-f-frame', b.frame ? [b.frame.kind, b.frame.card, b.frame.note].filter(Boolean).join(', ') : '');
   var img = document.getElementById('tl-f-img');
   if (b.frame && b.frame.src) { img.setAttribute('src', b.frame.src); img.setAttribute('alt', 'frame of beat ' + b.n); img.hidden = false; }
-  else { img.removeAttribute('src'); img.hidden = true; }
+  else { img.removeAttribute('src'); img.setAttribute('alt', ''); img.hidden = true; }
   setText('tl-f-hash', b.hash8 || '');
   setText('tl-name', 'beat ' + b.n + ': ' + (b.label || ''));
 }

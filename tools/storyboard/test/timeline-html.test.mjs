@@ -275,3 +275,11 @@ test('the side panel gets the frame image with an escaped relative src, or the c
   const q = timelineHtml(t, { config })
   assert.equal(JSON.parse(dataOf(q)).beats[0].frame.src, null)
 })
+
+test('a hidden panel image stays hidden: the stylesheet has a [hidden] rule and the script clears alt', () => {
+  const p = timelineHtml(build(loadFixtureCut()), { config })
+  assert.match(p.css, /\.tl \.tl-panel img\[hidden\]\{display:none\}/)
+  const elseBranch = p.script.match(/else \{ img\.removeAttribute\('src'\);([^}]*)\}/)
+  assert.ok(elseBranch, 'the no-image branch exists')
+  assert.match(elseBranch[1], /img\.setAttribute\('alt', ''\)/)
+})
