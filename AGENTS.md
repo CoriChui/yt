@@ -74,13 +74,15 @@ Where a check enforces a rule, the check is named in brackets. Some named checks
 ## Look and sound
 
 - About 75% real footage plus simple designed visuals. Tasteful, not AI-looking. Hard cuts, motion inside the shot, one idea per frame, 0 to 3 words of text. A hard cut is the default. A push, iris, carry or camera move needs a cause (what became what) and counts against the video's transition budget.
-- A designed hold may sit near-still for at most about 4 seconds; after that something drifts, builds or pulses.
+- No idle drift on designed shots: a hold stays still. A deliberate camera move between ideas is fine, and so is a faint glow behind one hero object.
+- A designed shot starts from its idea: one sentence of what it tells, then the motion. A shot the owner liked is a quality bar, not a template to copy.
+- Real footage proves, designed pictures explain. Use the real page, the real code or the real terminal over a designed stand-in. Screen and game footage sits alone on the backdrop, cropped to its picture.
 - Dim-and-mark is allowed on designed text holds (the old text drops to about 30%, the new line lights). On footage a highlight stays an underline only, per decision 0003.
-- No on-screen label chips (dates, tags, counts, "real audio"). Facts the viewer must have for honesty go in the voice, in a graphic's own heading, or in the description.
+- No on-screen label chips (dates, tags, counts, "real audio") and no source or date captions under a shot. Facts the viewer must have for honesty go in the voice, in a graphic's own heading, or in the description notes.
 - No music bed under the voice unless the owner asks. The artifact's own sound plays low under the voice. Quiet effect cues are allowed: one per visual event, from the licensed library only, at least 12 dB under the voice, nothing agent-made.
 - No sudden loudness jumps between shots. Until the real voice exists, keep the artifact's sound flat; duck it against the real recording later. Effect cues count in the loudness check, and a cue never peaks above the voice. [QA loudness step]
 - Colours keep one meaning across the whole video. One backdrop for every shot in the video. A change of backdrop is a story beat the owner approved.
-- Drafts render at 1080p until the cut is locked. Push-ins only on about three peaks.
+- Until the cut is locked, motion drafts render at 720p and previews at 1080p. Push-ins only on about three peaks.
 - Quality first. Variety (memes, other footage) only when it is crisp; low-quality stickers are out.
 
 ## Talking to the owner
@@ -89,9 +91,11 @@ Where a check enforces a rule, the check is named in brackets. Some named checks
 - A report after edit work says what changed, the timeline name, time, tokens, error and warning counts, and what the owner must decide. No mechanics unless asked.
 - Before building an ambiguous creative ask, restate it in one line or a quick sketch.
 - Give timeline times, never source times. The owner reads every time as a timeline position. [yt build: lint]
-- After every build, say plainly whether the newest cut is in Resolve, and name the exact timeline to open. Each import makes a new timeline named with its time. [yt build: resolve]
+- The owner judges a cut on the Resolve timeline, not in an mp4. After every build, say plainly whether the newest cut is in Resolve, and name the exact timeline to open. Each import makes a new timeline named with its time. [yt build: resolve]
+- The Resolve import and prune run only in the video's own project. With another project open they refuse; they never switch projects on their own. [yt build: resolve]
 - Say what state a thing is in (written, built, rendered, checked, imported). Say plainly what is not done. Check on disk before saying a setting is true.
 - Drafts the owner will paste go in a plain fenced block, with notes outside it.
+- When the owner has to pick between options (hooks, titles, alternatives, bakeoff results), show every option in full in the chat with its score. Never ask them to pick an id or a file they have not seen.
 
 ## Outward text
 
@@ -105,6 +109,7 @@ Where a check enforces a rule, the check is named in brackets. Some named checks
 - No idle repeats. Nothing after the report unless something changed. The lead answers a no-news notification in one line at most, and batches the owner's notes into one task while a build runs.
 - At each phase boundary (storyboard approved, cut locked, before the voice recording, before packaging) the lead writes a handoff, then the owner clears the session and says "Read <handoff> and continue". Handoffs live in the agent runtime's user folder under `handoffs/<video folder name>/`, outside the repo, never committed. [yt tokens shows the folder]
 - Mechanical checks are scripts, not agents: leak scans, timing, repeated pictures, commit paths. Agents are for judgment.
+- A helper that starts a long job (a render, a build) waits for it in the foreground until the process ends, and never ends its turn while its job runs.
 - Measure with `yt tokens`. Over about 150k to 200k context per message and a few hundred messages: hand over. See `docs/how-to/keep-token-use-down.md`.
 - Brief every agent like a peer: the goal, the files, what is ruled out, and the exact report you want (timeline times, gate result, timeline name, frames to check).
 - Reviewers get the material, not your conclusion. An agent handed a hypothesis tends to confirm it.
