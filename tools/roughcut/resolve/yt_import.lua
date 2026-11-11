@@ -4,7 +4,27 @@
 -- project is saved first when it is another one), adds a timeline marker for every beat, and writes
 -- a short report that `yt build` reads.
 
-local spec = dofile("__NEXT_IMPORT__")
+local nextImport = "__NEXT_IMPORT__"
+
+-- A waiting task file beside the import file (next-prune.lua from yt cut prune-resolve, next-smoke.lua
+-- from yt doctor --resolve-smoke) runs instead of an import, once, and is deleted. The task writes its own report.
+local dir = nextImport:match("^(.*)/[^/]*$") or "."
+for _, name in ipairs({ "next-prune.lua", "next-smoke.lua" }) do
+  local path = dir .. "/" .. name
+  local f = io.open(path, "r")
+  if f then
+    f:close()
+    local okTask, errTask = pcall(dofile, path)
+    os.remove(path)
+    if not okTask then
+      local e = io.open(dir .. "/task-error.txt", "w")
+      if e then e:write("error=" .. tostring(errTask) .. "\ndone=yes\n") e:close() end
+    end
+    return
+  end
+end
+
+local spec = dofile(nextImport)
 -- the report is written to a part file and renamed when done, so a reader never sees half of it
 local out = io.open(spec.report .. ".part", "w")
 local function log(k, v) out:write(k .. "=" .. tostring(v) .. "\n") end

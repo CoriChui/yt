@@ -35,12 +35,12 @@ import { focus, focusDir, pickFocus } from './focus.mjs'
 import { beatLoop, parseBeats } from './beat.mjs'
 import { preview } from './preview.mjs'
 import { fmtTimeline } from './lib/timeline.mjs'
-import { luaString, resolveScriptDirs } from './lib/resolve.mjs'
+import { installMenuScript } from './lib/resolve-task.mjs'
 import { runQa } from './qa.mjs'
 import { paperEdit } from './lib/paper.mjs'
 import { motionListFor } from './lib/shot-beats.mjs'
 
-const USAGE = 'usage: yt cut lint|story|coverage|honesty|verify|focus|beat|timeline|preview|qa [cut.json] [options] | yt cut paper [cut.json] | yt cut install-resolve | yt cut calibrate-still [--labels file]'
+const USAGE = 'usage: yt cut lint|story|coverage|honesty|verify|focus|beat|timeline|preview|qa [cut.json] [options] | yt cut paper [cut.json] | yt cut install-resolve | yt cut prune-resolve [--keep N] [--apply] | yt cut calibrate-still [--labels file]'
 
 function fail(msg, code = 1) {
   console.error(`yt cut: ${msg}`)
@@ -252,20 +252,19 @@ function installResolve() {
   let root = null
   try { root = resolveProjectRoot({ cwd: process.cwd(), env: process.env }) } catch { root = null }
   const { config } = loadConfig(root)
-  const dirs = resolveScriptDirs()
-  const appStore = existsSync(dirname(dirname(dirname(dirs.appStore))))
-  const dir = appStore ? dirs.appStore : dirs.download
-  const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'resolve', 'yt_import.lua'), 'utf8')
-  const next = join(config.paths.outputBase, 'next-import.lua')
-  mkdirSync(dir, { recursive: true })
-  writeFileSync(join(dir, `${config.resolve.scriptName}.lua`), src.split('"__NEXT_IMPORT__"').join(luaString(next)))
-  // what the installed script reads, so yt build can tell when a video writes its hand-off elsewhere
-  mkdirSync(join(homedir(), 'Library', 'Caches', 'yt'), { recursive: true })
-  writeFileSync(join(homedir(), 'Library', 'Caches', 'yt', 'resolve-handoff'), next + '\n')
+  const { appStore, dir, next } = installMenuScript(config)
   console.log(`yt cut: installed ${config.resolve.scriptName} for the ${appStore ? 'App Store' : 'downloaded'} Resolve in`)
   console.log(`  ${dir}`)
   console.log(`  it reads ${next}`)
   console.log(`  Restart Resolve once; then Workspace > Scripts > ${config.resolve.scriptName}`)
+}
+
+async function runPruneCmd(args) {
+  let root = null
+  try { root = resolveProjectRoot({ cwd: process.cwd(), env: process.env }) } catch (e) { fail(e.message) }
+  if (!root) fail(`run yt cut prune-resolve in a video folder (no video.json in ${process.cwd()} or above)`)
+  const { config } = loadConfig(root)
+  try { process.exitCode = await (await import('./prune-resolve.mjs')).main(args, { root, config }) } catch (e) { fail(e.message) }
 }
 
 function runHonesty(args) {
@@ -306,6 +305,7 @@ else if (sub === 'paper') {
   } catch (e) { fail(e.message) }
 }
 else if (sub === 'install-resolve') installResolve()
+else if (sub === 'prune-resolve') await runPruneCmd(rest)
 else if (sub === 'calibrate-still') {
   let root = null
   try { root = resolveProjectRoot({ cwd: process.cwd(), env: process.env }) } catch {}

@@ -137,7 +137,7 @@
     "noRecall": ["yt shipped*", "yt marker*", "yt hook pick*", "yt scout verdict*", "just verdict*", "yt rec stop*", "yt rec start*", "yt obs setup*", "yt storyboard approve*"],
     "heavyCommands": ["\\bffmpeg\\b", "\\byt\\s+build\\b", "\\bremotion\\s+render\\b", "\\bwhisper-cli\\b", "\\byt\\s+cast\\b", "\\byt\\s+audio\\s+(?:cleanup|loudness|transcribe)\\b", "\\bagg\\b", "\\byt\\s+cut\\s+calibrate-still\\b", "\\byt\\s+storyboard\\b(?!\\s+(?:approve|status)\\b)"]
   },
-  "resolve": { "maxTestedMajor": 20, "scriptName": "yt_import", "project": null, "hookAudioCheck": false, "waitSec": 180 },
+  "resolve": { "maxTestedMajor": 20, "pinnedVersion": null, "scriptName": "yt_import", "project": null, "hookAudioCheck": false, "waitSec": 180, "prune": { "keepNewest": 3, "pattern": "\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}$" } },
   "obs": { "url": "ws://localhost:4455", "timeoutMs": 5000, "keychain": { "service": "obs-websocket", "account": "yt" } },
   "recording": {
     "scenes": {
@@ -156,7 +156,7 @@
   "browser": { "path": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" },
   "moments": { "longToolMs": 120000, "turnGapMs": 60000, "approxMs": 30000, "sessionLogs": null, "entrypoints": ["cli"], "footageDirs": ["~/Movies"] },
   "motion": { "skillsRepo": "https://github.com/remotion-dev/skills.git", "skillsCommit": "a2824c67f8b4585c294a8101db9f9f0ad3c643f8" },
-  "storyboard": { "columns": 3, "tileWidth": 640, "font": "/System/Library/Fonts/Supplemental/Arial Unicode.ttf" },
+  "storyboard": { "columns": 3, "tileWidth": 640, "sheetBeats": 12, "font": "/System/Library/Fonts/Supplemental/Arial Unicode.ttf" },
   "wall": { "enabled": false, "cwd": null, "probes": [] },
   "cast": {
     "theme": "1e1e2e,cdd6f4,45475a,f38ba8,a6e3a1,f9e2af,89b4fa,f5c2e7,94e2d5,a6adc8,585b70,f37799,89d88b,ebd391,74a8fc,f2aede,6bd7ca,bac2de",

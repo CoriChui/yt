@@ -1,0 +1,108 @@
+// The plan for `yt cut prune-resolve`. The Lua script only reads Resolve (an inventory of its timelines
+// and Media Pool clips); every decision is made here, in plain JS, so it can be tested on fixture data.
+// Rules: the newest N rough-cut timelines stay (the open one always stays); a timeline whose name does
+// not look like a build stamp is never a candidate and its clips count as used; a clip is dropped only
+// when nothing that stays uses it; a clip under a raw folder (paths.raw), or with no file path, is never dropped.
+import path from 'node:path'
+
+import { expandHome } from '../../core/lib/project.mjs'
+
+/** A build names its timeline "<cut name> YYYY-MM-DD HH:MM" (build-timeline.mjs). */
+export const DEFAULT_PATTERN = '\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}$'
+
+const STAMP = /(\d{4}-\d{2}-\d{2} \d{2}:\d{2})\s*$/
+
+/** The inventory Lua writes: key=value lines; timeline= and clip= rows are tab separated. */
+export function parseInventory(text) {
+  const inv = { project: null, current: null, error: null, done: false, timelines: [], clips: [] }
+  for (const line of String(text).split('\n')) {
+    const i = line.indexOf('=')
+    if (i <= 0) continue
+    const key = line.slice(0, i)
+    const val = line.slice(i + 1)
+    if (key === 'project') inv.project = val
+    else if (key === 'current') inv.current = val
+    else if (key === 'error') inv.error = val
+    else if (key === 'done') inv.done = val === 'yes'
+    else if (key === 'timeline') {
+      const [uid, name, clips = ''] = val.split('\t')
+      inv.timelines.push({ uid, name, clips: clips ? clips.split(',') : [] })
+    } else if (key === 'clip') {
+      const [uid, type = '', file = '', name = ''] = val.split('\t')
+      inv.clips.push({ uid, type, file, name })
+    }
+  }
+  return inv
+}
+
+/** True when a file sits in one of the raw folders: under the folder resolved from the video folder, or in a folder of that name. */
+export function isRaw(file, rawDirs, root, home) {
+  if (!file) return false
+  const f = path.resolve(file)
+  for (const dir of rawDirs ?? []) {
+    const abs = path.resolve(root ?? '/', expandHome(dir, home))
+    if (f === abs || f.startsWith(abs + path.sep)) return true
+    const name = path.basename(abs)
+    if (name && f.split(path.sep).slice(0, -1).includes(name)) return true
+  }
+  return false
+}
+
+/**
+ * What to delete. inv: parseInventory output. opts: { keepNewest, pattern, rawDirs, root, project, home }.
+ * Returns { problems, keep, drop, otherKept, clipsTotal, dropClips, rawKept, noPathKept }.
+ */
+export function planPrune(inv, { keepNewest = 3, pattern = DEFAULT_PATTERN, rawDirs = [], root = null, project = null, home } = {}) {
+  const problems = []
+  if (inv.error) problems.push(`Resolve said: ${inv.error}`)
+  if (project && inv.project && inv.project !== project) problems.push(`the open project is "${inv.project}", not "${project}": open it, then run again`)
+  if (!Number.isInteger(keepNewest) || keepNewest < 1) problems.push('keepNewest must be 1 or more')
+  const re = new RegExp(pattern)
+  const cands = []
+  const others = []
+  inv.timelines.forEach((t, order) => {
+    if (re.test(t.name)) cands.push({ ...t, order, stamp: (STAMP.exec(t.name) ?? [])[1] ?? '' })
+    else others.push(t)
+  })
+  // newest stamp first; the same stamp: the one listed later is the newer import
+  cands.sort((a, b) => (a.stamp < b.stamp ? 1 : a.stamp > b.stamp ? -1 : b.order - a.order))
+  const keep = []
+  const drop = []
+  cands.forEach((t, i) => (i < keepNewest || t.uid === inv.current || t.name === inv.current ? keep : drop).push(t))
+  const used = new Set()
+  for (const t of [...keep, ...others]) for (const c of t.clips) used.add(c)
+  let clipsTotal = 0
+  const dropClips = []
+  const rawKept = []
+  const noPathKept = []
+  for (const c of inv.clips) {
+    if (c.type === 'Timeline') continue
+    clipsTotal++
+    if (used.has(c.uid)) continue
+    if (!c.file) noPathKept.push(c)
+    else if (isRaw(c.file, rawDirs, root, home)) rawKept.push(c)
+    else dropClips.push(c)
+  }
+  if (!inv.timelines.length && !problems.length) problems.push('Resolve reported no timelines: nothing to plan')
+  return { problems, keep, drop, otherKept: others.length, clipsTotal, dropClips, rawKept, noPathKept }
+}
+
+const shortName = (c) => c.name || path.basename(c.file)
+
+/** The plan as lines for the terminal. */
+export function formatPlan(plan, { apply = false } = {}) {
+  const out = []
+  if (plan.problems.length) {
+    for (const p of plan.problems) out.push(`  problem: ${p}`)
+    return out
+  }
+  out.push(`  timelines: keep ${plan.keep.length}, drop ${plan.drop.length}, other timelines kept ${plan.otherKept}`)
+  for (const t of plan.keep) out.push(`    keep  ${t.name}`)
+  for (const t of plan.drop) out.push(`    drop  ${t.name}`)
+  out.push(`  Media Pool clips: ${plan.clipsTotal} in all, ${plan.dropClips.length} used by no kept timeline`)
+  for (const c of plan.dropClips) out.push(`    drop  ${shortName(c)}  (${c.file})`)
+  if (plan.rawKept.length) out.push(`  ${plan.rawKept.length} unused clip(s) under a raw folder stay: ${plan.rawKept.map(shortName).join(', ')}`)
+  if (plan.noPathKept.length) out.push(`  ${plan.noPathKept.length} unused clip(s) with no file (generators, titles) stay`)
+  out.push(apply ? '  Files on disk are never deleted; the clips leave the Media Pool only.' : '  Dry run: nothing changed. Run again with --apply to delete the rows marked drop.')
+  return out
+}

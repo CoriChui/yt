@@ -83,7 +83,7 @@ const checks = [
   checkAnalytics(scoutState(join(config.scout.root, config.scout.db))),
   checkDtd({ ...config.fcpxml.dtd, file: expandHome(config.fcpxml.dtd.file) }, file => (existsSync(file) ? createHash('sha256').update(readFileSync(file)).digest('hex') : null)),
   checkRemotion(JSON.parse(readFileSync(join(FOUNDATION_ROOT, 'tools/motion/package.json'), 'utf8')).dependencies.remotion, (() => { try { return JSON.parse(readFileSync(join(FOUNDATION_ROOT, 'tools/motion/node_modules/remotion/package.json'), 'utf8')).version } catch { return null } })()),
-  checkResolve(resolveVersion(), config.resolve.maxTestedMajor),
+  checkResolve(resolveVersion(), config.resolve.maxTestedMajor, config.resolve.pinnedVersion ?? null),
   checkObs(obsVersion()),
   checkObsKeychain(config.obs.keychain, keychainHas),
   checkObsReach(await reach(config.obs.url)),
@@ -93,6 +93,12 @@ const checks = [
   checkShellYt(() => execFileSync('zsh', ['-ic', 'whence -v yt'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 10000 }), join(FOUNDATION_ROOT, 'bin', 'yt')),
   checkBannedWord(root ? [FOUNDATION_ROOT, root] : [FOUNDATION_ROOT], gitGrep),
 ]
+// opt-in: it imports a fixture into Resolve, so it only runs when the owner asks (never in npm test)
+if (process.argv.includes('--resolve-smoke')) {
+  const { runSmoke } = await import('./lib/resolve-smoke.mjs')
+  const { installMenuScript } = await import('../roughcut/lib/resolve-task.mjs')
+  checks.push(await runSmoke(config, { cacheDir: expandHome(config.paths.cacheDir), install: installMenuScript }))
+}
 if (rootError) checks.push({ name: 'video folder', level: 'fail', detail: rootError, fix: 'unset YT_PROJECT or point it at a folder with video.json' })
 if (root) checks.push(checkConfig(errors), checkParentInstructions(root, rt.instructionsFileName, existsSync))
 

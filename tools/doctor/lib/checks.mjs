@@ -36,8 +36,9 @@ export function checkGenerated(repoRoot, manifestDirName, exists) {
   ].map(([p, name]) => (exists(p) ? ok(name, p) : fail(name, `${p} is missing`, 'run ./install')))
 }
 
-export function checkResolve(version, maxTestedMajor) {
+export function checkResolve(version, maxTestedMajor, pinned = null) {
   if (!version) return warn('resolve', 'DaVinci Resolve not found in /Applications', 'install the free edition 20.x; builds still write the timeline file')
+  if (pinned && version !== pinned && !version.startsWith(pinned + '.')) return warn('resolve', `${version} is not the pinned ${pinned} (resolve.pinnedVersion)`, `go back to ${pinned}, or run yt doctor --resolve-smoke on ${version} and update the pin`)
   const major = Number(version.split('.')[0])
   if (major > maxTestedMajor) return warn('resolve', `${version}: menu import untested on ${major}.x; manual import is the fallback`, `stay on ${maxTestedMajor}.x until the import is tested`)
   return ok('resolve', version)

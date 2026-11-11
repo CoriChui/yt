@@ -45,6 +45,8 @@ import * as mk from './lib/qa-marks.mjs';
 import { checkPlan } from './lib/qa-plan.mjs';
 import * as px from './lib/qa-pixels.mjs';
 import { renderHtml } from './lib/qa-report.mjs';
+import { beatTextFromFrames, mergeBeatText, renderTranscript, textFile, timelineWords } from './lib/qa-transcript.mjs';
+import { voiceFile } from './lib/voice-mix.mjs';
 import { checkStamp, cutStampOf } from './lib/stamp.mjs';
 import { applySeverity, rulesKey } from './lib/qa-state.mjs';
 import { applyWaivers, changedWaivers, checkWaivers, sourceSignature } from './lib/qa-waivers.mjs';
@@ -255,7 +257,7 @@ export function collect({ root, config, file, raw }, opts = {}) {
   const captions = path.resolve(root, expandHome(config.captions?.srt ?? 'captions.srt'));
   return {
     stamp: cutStampOf({ raw, file, root }),
-    root, config, th, frame, file, cutBase, dir, focus, motion, shots, picks, keys, last, only, changed, statePath, previewFile, rules, rulesChanged,
+    root, config, raw, th, frame, file, cutBase, dir, focus, motion, shots, picks, keys, last, only, changed, statePath, previewFile, rules, rulesChanged,
     captionsFile: captions, statePathBase: path.join(dir, `${cutBase}-qa`), ...lay, opts,
     shotFor: shotsByBeat(motion?.shots ?? [], lay.beats),
     sel: (b) => !only || only.has(b.n),
@@ -515,6 +517,11 @@ async function pixelChecks(I, flag, plans, fxTargets, meta) {
     const need = [...wanted].sort((a, b) => a - b);
     const lines = await readText(I, need.map((k) => ({ file: frameFiles[k] })));
     const linesAt = (k) => lines.get(frameFiles[k]) ?? [];
+    // what each checked beat shows in words, for the text view next to the report (lib/qa-transcript.mjs)
+    I.beatText = {};
+    beats.forEach((b, i) => {
+      if (I.sel(b) && perBeat[i].length) I.beatText[b.n] = { label: b.label ?? '', lines: beatTextFromFrames(perBeat[i].map((k) => frameFiles[k]), lines, th.pixels) };
+    });
 
     const username = os.userInfo().username;
     const leak = readLeak();
@@ -896,6 +903,25 @@ export async function check(I) {
 
 // ---- step 3: report ----
 
+/**
+ * The text view of the cut (lib/qa-transcript.mjs) and the text read in each beat's frames, kept in <base>-text.json so a
+ * --changed run still shows the beats it did not read. A failure here never fails the QA run: the view says what went wrong.
+ */
+function writeTextView(I, result) {
+  const { beats, opts } = I;
+  const keep = `${I.statePathBase}-text.json`;
+  try {
+    const text = mergeBeatText(readJson(keep, {}), I.beatText ?? {}, beats);
+    if (!opts.noState) fs.writeFileSync(keep, JSON.stringify(text));
+    const shots = new Map();
+    for (const [n, s] of shotsByBeat(I.motion?.shots ?? [], beats)) shots.set(n, { ...s, props: { ...(I.motion?.defaults?.[s.composition] ?? {}), ...s.props } });
+    const w = timelineWords({ raw: I.raw, read: I.cut, config: I.config, voiceFile: voiceFile({ root: I.root, config: I.config }) });
+    fs.writeFileSync(textFile(I.statePathBase), renderTranscript({ result, beats, shots, words: w.words, wordsNote: w.note, text, th: I.th }));
+  } catch (e) {
+    fs.writeFileSync(textFile(I.statePathBase), `Cut check text view: not written (${e.message})\n`);
+  }
+}
+
 /** Carries the last flags of the beats a --changed run did not look at, applies waivers, writes the files and the state. */
 export function report(I, { flags, meta, pixels }) {
   const { beats, opts } = I;
@@ -946,6 +972,7 @@ export function report(I, { flags, meta, pixels }) {
   const html = renderHtml(result, kept, pixels.thumbs, opts.now ?? new Date());
   fs.writeFileSync(`${base}.json`, JSON.stringify(result, null, 2) + '\n');
   fs.writeFileSync(`${base}.html`, html);
+  writeTextView(I, result);
   if (pixels.tmp) fs.rmSync(pixels.tmp, { recursive: true, force: true });
 
   // remember what each checked beat looked like, so --changed knows what to check next time, and
@@ -964,7 +991,7 @@ export function report(I, { flags, meta, pixels }) {
     }
     fs.writeFileSync(I.statePath, JSON.stringify(state, null, 1) + '\n');
   }
-  return { ...result, files: { html: `${base}.html`, json: `${base}.json` }, ok: counts.error === 0 };
+  return { ...result, files: { html: `${base}.html`, json: `${base}.json`, text: textFile(base) }, ok: counts.error === 0 };
 }
 
 /** The whole run: collect, check, report. ctx is { root, config, file, raw } as the other steps take. */
@@ -1000,6 +1027,6 @@ export async function runQa(ctx, opts = {}) {
   for (const [rule, ns] of Object.entries(rules).sort()) console.log(`  ${rule.padEnd(18)} beats ${[...new Set(ns)].join(', ')}`);
   listWaivers();
   if (r.meta.baseline) console.log(`  baseline: ${r.meta.baseline}`);
-  console.log(`  ${r.files.html}\n  ${r.files.json}`);
+  console.log(`  ${r.files.html}\n  ${r.files.json}\n  ${r.files.text} (text view: read this before asking for frames)`);
   return r.ok;
 }

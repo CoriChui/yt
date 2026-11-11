@@ -114,6 +114,8 @@ export function wrapLine(text, max) {
 /** The caption under a tile in the PNG: time, beat and label, then the voice line wrapped, then the note. */
 export function captionLines(t, max) {
   const voice = String(t.voice ?? '').trim();
+  // a contact sheet of a built cut: the beat number and the time only
+  if (t.compact) return [fit(`${t.time}  beat ${t.beat}  ${t.label ?? ''}`.trimEnd(), max)];
   return [
     fit(`${t.time}  beat ${t.beat}  ${t.label ?? ''}`, max),
     ...(voice ? wrapLine(voice, max) : ['(no voice line)']),
