@@ -82,7 +82,7 @@ Recommendation: A. The complaint is about the look, and only the scenes change t
 
 ### Part 1. Motion foundation
 
-1. Motion rules skill. New `skills/motion-craft/SKILL.md` with `numbers.md` and `known-mistakes.md`. Content: the token tables from `motion-measured.md` section 2 (duration by element size, easing by kind of move, stagger rules, blur, skew, drift, overshoot only on small tiles, dim level 25 to 30%, hold time of `0.4 + 0.33 * words` seconds), one hero move at a time, the transition recipes, and "measure the reference, then build" (three preview rounds cost about 1.5 hours; measuring first saves one). The known-mistakes list starts with the ten gaps in the measured report. A repeated owner note goes into it, not only into the video. Owner rules per channel stay in AGENTS.md. The skill names no episode content.
+1. Motion rules skill. New `skills/motion-craft/SKILL.md` with `numbers.md` and `known-mistakes.md`. Content: the token tables from `motion-measured.md` section 2 (duration by element size, easing by kind of move, stagger rules, blur, skew, drift, overshoot only on small tiles, dim level 25 to 30%, a measured hold time of `0.4 + 0.33 * words` seconds; see open call 11, since the framework's one reading-time number is in `tools/core/lib/reading.mjs`, 2 s plus 1 s per 3 words), one hero move at a time, the transition recipes, and "measure the reference, then build" (three preview rounds cost about 1.5 hours; measuring first saves one). The known-mistakes list starts with the ten gaps in the measured report. A repeated owner note goes into it, not only into the video. Owner rules per channel stay in AGENTS.md. The skill names no episode content.
 2. Shared kit, `tools/motion/src/kit/`. Port from v3 kit.tsx (337 lines): easing table, durations by kind, `durFor`, three springs (calm, tile, pop), the `chain` overlap sequencer, `crowd` stagger, `onVoice`, blur-to-sharp tracked text with letters one frame apart, speed-driven motion blur, `Surface` (layered shadow, light gradient, inner highlight), a seeded `Grain` tile, a `Scene` wrapper with idle drift, `Enter` by kind (tile, label, card, big, strip, layout), `Wire` with travelling dots, `Mark` for dim-and-mark, `bump` for arrival pulses. Everything reads `useCurrentFrame()` and no wall clock, so renders stay deterministic.
 3. Transitions, `tools/motion/src/kit/transitions.tsx` (v3: 150 lines): Push, Iris from a point, Carry (one object across the cut), Camera over one canvas, match on direction. Hard cut stays the default. A shot may declare a `transition` in `motion.json`; a QA rule counts them against the budget.
 4. Sound pass. New `tools/audio/sfx.mjs` and `tools/audio/lib/sfx.mjs`. An `sfx` list in the cut list (`{ at, file, gain, pitch? }`, placed like the music cues in `tools/roughcut/lib/music.mjs`), its own track per type, short tails, mixed into the preview with the voice duck that exists (`audio.duckDb`). Library in `assets/sfx/` with `SOURCES.md` (name, URL, licence, date). Sources in order: Kenney (CC0), Freesound filtered to CC0, YouTube Audio Library. About 16 sounds. CC0 gives legal safety, not Content ID immunity (tools check report), so the mix adds a short tail and a level change and SOURCES lets a claim be disputed in minutes. Kenney blocked a scripted fetch in the report, so those files are downloaded by hand in a browser.
@@ -170,6 +170,7 @@ Total: two build batches, one owner review, one fix round. Part 4 can move from 
 8. Word timing model: ggml-large-v3-turbo-q5_0 in place of the current file. Recommend test first, switch only if word times improve and `-dtw` works.
 9. Batch mode for frame QA sends frames to an outside service. Recommend build the writer and leave it off until the owner turns it on.
 10. Phone review on the local page only, no hosted review links. Recommend yes.
+11. Reading time. The kit's measured hold (0.4 s plus 0.33 s a word) is much shorter than the framework's reading-time rule from 2026-11-11 (2 s plus 1 s per 3 words, `story.thresholds.readBaseSec` and `readWordsPerSec`). There must be one number. Recommend keeping the one rule in `reading.mjs` and making the kit read it: the measured hold is how long text sits in fast showcase reels, not how long a first-time viewer needs.
 
 ## Rules for builders
 
@@ -178,13 +179,13 @@ Total: two build batches, one owner review, one fix round. Part 4 can move from 
 - Every sound and font ships under a licence that allows monetised use (CC0 or similar) with a line in a SOURCES file: name, URL, licence, date. No file without a line. Fonts are system fonts today (`look.motion.font`); a new font needs the same line and an OFL-style licence.
 - Each QA rule comes with a failing test written first.
 - No heavy jobs (full renders, ffmpeg scans, big test runs) while the owner records.
-- Commit only after the owner says yes, showing the message and the files. Never push.
+- Commits are pre-approved in this repo: explicit paths (`git commit -m ... -- <paths>`), then check `git show --stat HEAD`. Never push, merge or rewrite history without the owner's yes.
 - One writer per file at a time. Config edits go through the lead.
 - Report in the owner's short format: done, next, blocked, with timeline times where a time is meant.
 
 ## What this spec could not ground in the framework's code
 
-- Wave 4's word output. `wordsFromWhisper` and `align.mjs` exist, but the file where `yt build` keeps word times, and its shape, were not found in the code read for this spec. Part 1, item 5 depends on it.
+- Wave 4's word output is now in place: `retime.json` names the words file from `yt audio transcribe`, and `tools/audio/lib/picture-sync.mjs` moves each word onto the timeline through the voice pieces the captions use. Part 1, item 5 reads that, not a new file.
 - nes `fill.mjs` and `qa-height.mjs` were read only through commit stats, not line by line. The builder reads them before porting.
 - The look numbers were measured on the reference videos and the nes kit, not on this sample, so "the look in numbers" is true for those moments only. The skill should say so, and `qa.look` thresholds stay provisional.
 - Sound, word timing and phone review cannot be proved on the sample without a real voice and a phone.
