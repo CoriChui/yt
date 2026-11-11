@@ -8,6 +8,10 @@ export type Theme = {
   stage: string;
   font: string;
   mono: string;
+  /** a hand-written face for doodles and loops (same idea as look.sketch.font) */
+  hand: string;
+  /** sheets of paper (the Notes scene): the sheet, its text, its head line and rules, same names as look.sketch */
+  paper: { sheet: string; ink: string; graphite: string; rule: string };
 };
 
 const PLAIN: Theme = {
@@ -16,6 +20,8 @@ const PLAIN: Theme = {
   stage: '#000000',
   font: 'Helvetica, Arial, sans-serif',
   mono: 'Menlo, monospace',
+  hand: '"Bradley Hand", "Comic Sans MS", cursive',
+  paper: { sheet: '#f4f0e6', ink: '#1d1c1a', graphite: '#8a857a', rule: '#ddd6c6' },
 };
 
 export const useTheme = (theme?: Partial<Theme>): Theme => ({
@@ -23,6 +29,7 @@ export const useTheme = (theme?: Partial<Theme>): Theme => ({
   ...(theme ?? {}),
   colors: { ...PLAIN.colors, ...(theme?.colors ?? {}) },
   highlight: { ...PLAIN.highlight, ...(theme?.highlight ?? {}) },
+  paper: { ...PLAIN.paper, ...(theme?.paper ?? {}) },
 });
 
 /** Timing defaults, in seconds (callouts 0.2-0.4, reveals 0.5-1.5 per step, ease-out). */

@@ -26,6 +26,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { expandHome, findProjectRoot, loadConfig } from '../core/lib/project.mjs'
 import { recordMotionRun, whyOf } from '../core/lib/timings.mjs'
 import { PROFILES, assetSignature, changedParts, encodeOptions, keyFile, keyParts, partsFile, profileFile, readKey, renderKey } from './lib/cache.mjs'
+import { sceneProblems } from './lib/props.mjs'
 import { lengthOf, shotProps } from './lib/shots.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -140,6 +141,8 @@ export async function main(args) {
     const props = resolveMedia(shotProps(list, shot, { config, cut }), prof)
     try { props.seconds = lengthOf(shot, props, cut, cut?.fps ?? config.timeline.fps) } catch (e) { fail(e.message) }
     if (!(props.seconds > 0)) fail(`${shot.name}: no length (props.seconds or a cut-list beat)`)
+    const bad = sceneProblems(comp, props)
+    if (bad.length) fail(`${shot.name}: ${bad.join('; ')}`)
     return { shot, comp, props }
   }
   const keyOf = (p, prof, still = null) => renderKey({ comp: p.comp, props: p.props, srcDir, profile: prof, media: assetSignature(p.props, publicDir), remotion: REMOTION_VERSION, still })

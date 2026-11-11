@@ -18,7 +18,7 @@ import { profileFile } from './lib/cache.mjs'
 import { openList } from './render.mjs'
 
 // prop keys whose strings are drawn on screen
-const SHOWN = new Set(['text', 'heading', 'line', 'question', 'caption', 'tag', 'label', 'who', 'time', 'name', 'mono'])
+const SHOWN = new Set(['text', 'heading', 'line', 'question', 'caption', 'tag', 'label', 'who', 'time', 'name', 'mono', 'title'])
 
 /** Texts a shot shows, from its props. */
 export function shownTexts(props) {

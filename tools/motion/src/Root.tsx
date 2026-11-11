@@ -4,7 +4,13 @@ import React from 'react';
 import { Composition } from 'remotion';
 
 import { Card } from './Card';
+import { Deck } from './Deck';
+import { Doodle } from './Doodle';
 import { Focus } from './Focus';
+import { Lines } from './Lines';
+import { Notes } from './Notes';
+import { Picture } from './Picture';
+import { Quote } from './Quote';
 import { Format } from './theme';
 
 const STUDIO: Format = { width: 1920, height: 1080, fps: 30 };
@@ -14,6 +20,12 @@ type Defaults = { seconds: number; format?: Format } & Record<string, unknown>;
 const scenes: [string, React.FC<any>, Defaults][] = [
   ['Card', Card, { seconds: 4, lines: [{ text: 'A card' }] }],
   ['Focus', Focus, { seconds: 4, video: '', fit: { x: 0, y: 0, w: 1920, h: 1080 }, samples: [] }],
+  ['Picture', Picture, { seconds: 4, image: '' }],
+  ['Doodle', Doodle, { seconds: 4, pop: { image: '', at: 0.3, hold: 2.5, x: 0.5, y: 0.5, h: 0.5, tilt: -3 } }],
+  ['Lines', Lines, { seconds: 5, lines: [{ text: 'A line' }, { text: 'Another line' }] }],
+  ['Quote', Quote, { seconds: 5, text: 'A quote', who: 'Someone', source: 'a log' }],
+  ['Deck', Deck, { seconds: 6, cards: [{ title: 'First' }, { title: 'Second' }] }],
+  ['Notes', Notes, { seconds: 5, pages: [{ lines: ['A line of text'] }] }],
 ];
 
 export const Root: React.FC = () => (

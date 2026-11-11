@@ -53,7 +53,9 @@
       "highlight": { "fail": "#f87171", "point": "#f2b33d", "pass": "#4fd27a", "quote": "#f2b33d", "number": "#f2b33d" },
       "stage": "#0a0c14",
       "font": "-apple-system, 'Helvetica Neue', Arial, sans-serif",
-      "mono": "Menlo, monospace"
+      "mono": "Menlo, monospace",
+      "hand": "\"Bradley Hand\", \"Comic Sans MS\", cursive",
+      "paper": { "sheet": "#f4f0e6", "ink": "#1d1c1a", "graphite": "#8a857a", "rule": "#ddd6c6" }
     },
     "sketch": {
       "paper": "#fbfcfd", "ink": "#1d2329", "graphite": "#5b6670", "rule": "#cfd6dc",

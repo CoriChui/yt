@@ -17,7 +17,7 @@ const { config } = loadConfig(null)
 test('Root registers exactly the kept scenes, each sized from its props', () => {
   const root = read('Root.tsx')
   const ids = [...root.matchAll(/\['(\w+)', \w+,/g)].map(m => m[1])
-  assert.deepEqual(ids.sort(), ['Card', 'Focus'])
+  assert.deepEqual(ids.sort(), ['Card', 'Deck', 'Doodle', 'Focus', 'Lines', 'Notes', 'Picture', 'Quote'])
   assert.match(root, /calculateMetadata/)
   assert.match(root, /props\.format/)
 })
@@ -40,6 +40,40 @@ test('Focus has no label chips and no fixed frame size', () => {
 test('scenes take their colours and fonts from the theme prop', () => {
   for (const f of ['Focus.tsx', 'Card.tsx']) assert.match(read(f), /useTheme\(theme\)/, f)
   assert.ok(!/#[0-9a-f]{6}/i.test(read('Card.tsx')), 'no colour literals in Card')
+})
+
+const GENERIC = ['Picture', 'Doodle', 'Lines', 'Quote', 'Deck', 'Notes']
+
+test('the generic scenes take look and frame from props: the theme, no colour literals, no fixed frame size, no chips', () => {
+  for (const c of GENERIC) {
+    const f = read(`${c}.tsx`)
+    assert.match(f, new RegExp(`export const ${c}\\b`), `${c} is exported under its composition name (the render key finds the scene by it)`)
+    assert.match(f, /useTheme\(theme\)/, c)
+    assert.ok(!/#[0-9a-f]{6}\b/i.test(f), `no colour literal in ${c}`)
+    assert.ok(!/\b(3840|2160)\b/.test(f), `${c}: size comes from the composition`)
+    assert.ok(!/chips|Pill|ChipKind|GapTag/.test(f), `${c}: no label chips`)
+  }
+  assert.ok(!/#[0-9a-f]{6}\b/i.test(read('parts.tsx')), 'no colour literal in the shared parts')
+})
+
+test('no scene or part names an episode: no console-game or vendor words', () => {
+  const bad = new RegExp(['\\bROM\\b', 'cl' + 'aude'].join('|'), 'i')
+  for (const f of files(src)) assert.ok(!bad.test(readFileSync(f, 'utf8')), f)
+})
+
+test('the look from config carries the hand face and the paper colours the Notes scene uses', () => {
+  assert.equal(typeof config.look.motion.hand, 'string')
+  for (const k of ['sheet', 'ink', 'graphite', 'rule']) assert.match(config.look.motion.paper[k], /^#[0-9a-f]{6}$/i, k)
+  // the colour names that look.sketch and look.motion share mean the same thing in both
+  for (const k of ['accent', 'match', 'fail', 'ink']) assert.ok(k in config.look.motion.colors && (k in config.look.sketch.colors || k in config.look.sketch), k)
+})
+
+test('a shot of a generic scene gets the theme, the frame and its props from the list, media kept as written', () => {
+  const l = { shots: [{ name: 'q', composition: 'Quote', props: { text: 'Words', who: 'Agent', source: 'a log', seconds: 4 } }] }
+  const p = shotProps(l, l.shots[0], { config, cut })
+  assert.equal(p.who, 'Agent')
+  assert.deepEqual(p.theme, config.look.motion)
+  assert.equal(p.format.width, 1920)
 })
 
 const list = { defaults: { Card: { step: 0.6 } }, shots: [{ name: 'title', composition: 'Card', beat: 3, props: { lines: [{ text: 'One page, one timer' }] } }] }
