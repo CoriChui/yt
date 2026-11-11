@@ -265,7 +265,8 @@ export async function main(argv) {
   // Outside a video folder (or with a broken video.json) the defaults apply, so the vault commands work anywhere.
   let root = null
   try { root = resolveProjectRoot({ cwd: process.cwd(), env: process.env }) } catch { /* defaults */ }
-  const { config } = loadConfig(root)
+  const { config, errors } = loadConfig(root)
+  for (const e of errors ?? []) console.error(`yt meme: config problem, defaults used: ${e}`)
   return HANDLERS[sub](args, { config, root })
 }
 

@@ -89,3 +89,20 @@ test('listLines: a dropped meme gets its own line before the length line and add
   assert.match(lines[2], /^With the clip memes in/)
   assert.doesNotMatch(lines[2], /9\.\d/)
 })
+
+test('checkProposal flags a sound that would be cut off at the end of the cut', () => {
+  const end = beats.at(-1).end
+  const late = checkProposal(prop([meme({ kind: 'sound', name: 'boom', at: end - 0.1, candidates: [cand(1.5)] })]), { beats })
+  assert.match(late.join('\n'), /meme 1 "boom".*cut off/)
+  // a short sound needs at least 0.3 s
+  assert.match(checkProposal(prop([meme({ kind: 'sound', at: end - 0.2, candidates: [cand(0.1)] })]), { beats }).join('\n'), /cut off/)
+  assert.deepEqual(checkProposal(prop([meme({ kind: 'sound', at: end - 2, candidates: [cand(1.5)] })]), { beats }), [])
+  // no "at": it sits where its beat's line ends, held to the beat's end
+  const last = beats.length
+  assert.match(checkProposal(prop([meme({ kind: 'sound', after: last, candidates: [cand(5)] })]), { beats }).join('\n'), /cut off/)
+})
+
+test('listLines: the length uses the measured durSec over the candidate', () => {
+  const lines = listLines(prop([meme({ durSec: 1.5, candidates: [cand(9)] })]), beats)
+  assert.equal(lines.at(-1), 'With the clip memes in, the cut gets 1.5 s longer.')
+})

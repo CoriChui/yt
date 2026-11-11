@@ -145,3 +145,36 @@ test('a bad decision id is refused', () => {
   const o = setup()
   assert.throws(() => applyMemes({ memes: [] }, RAW, null, opts(o, { decision: 'yes' })), /not a decision id/)
 })
+
+test('the motion list keeps its own cut, and has no video when it had none', () => {
+  const o = setup()
+  const motion = { out: '', cut: 'cut.json', shots: [] }
+  const r = applyMemes({ memes: [o.make(1, 'clip-one')] }, RAW, motion, opts(o, { motionDir: '/video' }))
+  assert.equal(r.motion.cut, 'cut.json')
+  assert.equal('video' in r.motion, false)
+  const kept = applyMemes({ memes: [o.make(1, 'clip-one')] }, RAW, { ...motion, video: '/elsewhere' }, opts(o, { motionDir: '/video' }))
+  assert.equal(kept.motion.video, '/elsewhere')
+  assert.equal(kept.motion.cut, 'cut.json')
+})
+
+test('a swap after apply clears vaultId on get, and the next apply adds the new file', async () => {
+  const { getMemes } = await import('../lib/get.mjs')
+  const o = setup()
+  const first = applyMemes({ memes: [o.make(1, 'clip-one')] }, RAW, null, opts(o))
+  assert.equal(first.proposal.memes[0].vaultId, 'clip-one')
+  const swapped = structuredClone(first.proposal)
+  swapped.memes[0].candidates.push(cand('https://example.com/second'))
+  swapped.memes[0].pick = 1
+  writeFileSync(join(o.base, 'second-raw.mp4'), 'y')
+  const run = (sub, args) => {
+    if (sub === 'fetch') return { status: 0, stdout: JSON.stringify({ file: join(o.base, 'second-raw.mp4') }), stderr: '' }
+    writeFileSync(args[2], 'y')
+    return { status: 0, stdout: '', stderr: '' }
+  }
+  const got = getMemes(swapped, { memeDir: o.memeDir, settings: { soundMaxSec: 2 }, run, seconds: () => 3 })
+  assert.equal(got.proposal.memes[0].vaultId, null)
+  o.calls.length = 0
+  const again = applyMemes(got.proposal, RAW, null, opts(o))
+  assert.equal(o.calls.filter((c) => c[1] === 'add').length, 1)
+  assert.equal(again.proposal.memes[0].vaultId, 'clip-one-2')
+})

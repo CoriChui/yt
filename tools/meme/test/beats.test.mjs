@@ -34,7 +34,14 @@ test('voiceEnd is start + voiceAt + words at the preview wpm, null when unvoiced
 })
 
 test('a timed voice uses the voice plan pieces', () => {
-  const plan = () => ({ pieces: [{ beat: 2, from: 10, to: 12.5 }] })
+  const plan = () => ({ pieces: [{ beat: 2, from: 10, to: 12.5, toTimeline: (s) => s - 10 + 7 }] })
   const beats = memeBeats(raw, read, { config, plan })
-  assert.ok(Math.abs(beats[1].voiceEnd - (beats[1].start + 0.25 + 2.5)) < 1e-9)
+  assert.ok(Math.abs(beats[1].voiceEnd - 9.5) < 1e-9)
+})
+
+test('a beat with no voiceAt starts its line at the lead', () => {
+  const bare = { ...raw, beats: raw.beats.map((b) => { const { voiceAt, ...rest } = b; return rest }) }
+  const beats = memeBeats(bare, readCut(bare, { config }), { config: noVoice })
+  const words = 'It counts down, one second at a time.'.split(' ').length
+  assert.ok(Math.abs(beats[1].voiceEnd - (beats[1].start + config.audio.lead + (words * 60) / config.preview.voice.wpm)) < 1e-9)
 })

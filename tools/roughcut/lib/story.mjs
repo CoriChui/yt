@@ -253,7 +253,8 @@ export function analyzeStory(cut, { thresholds = {}, connectives = [], starts = 
     if (!firstBuilt) add('built-first', 'warn', 'no artifact beat has built: true (the thing this episode built)');
     else if (firstBuilt.start > T.artifactFirstBy) add('built-first', 'warn', `the built artifact first shows at ${mmss(firstBuilt.start)}, wanted by ${T.artifactFirstBy} s`, [firstBuilt]);
     // 3 artifact-last
-    const lastTwo = bs.slice(-2);
+    // a meme beat is a joke, so it never counts as one of the last two
+    const lastTwo = bs.filter((b) => b.meme === undefined).slice(-2);
     if (!lastTwo.some((b) => b.shows === 'artifact' || (b.shows === 'card' && b.over === 'artifact'))) add('artifact-last', 'warn', 'neither of the last two beats shows the artifact (or a card over it)', lastTwo);
     // 11 end-card
     const tail = [];

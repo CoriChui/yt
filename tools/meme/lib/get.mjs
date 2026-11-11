@@ -62,6 +62,7 @@ export function getMemes(proposal, { memeDir, settings, run, seconds = fileSecon
     if (m.struck) continue
     const file = join(memeDir, `${m.id}${m.kind === 'clip' ? '.mp4' : '.wav'}`)
     if (m.file && existsSync(m.file) && m.fetchedUrl === m.candidates[m.pick]?.url) {
+      delete m.dropped
       notes.push(`meme ${m.n} "${m.name}": reused`)
       continue
     }
@@ -88,6 +89,7 @@ export function getMemes(proposal, { memeDir, settings, run, seconds = fileSecon
     m.file = file
     m.raw = result.raw
     m.fetchedUrl = m.candidates[m.pick].url
+    m.vaultId = null
     m.section ??= null
     m.durSec = result.durSec
     delete m.dropped

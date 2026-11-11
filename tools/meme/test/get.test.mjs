@@ -131,3 +131,14 @@ test('the block error carries the notes of memes fetched before it', () => {
   const memes = [clip(), clip({ n: 3, id: 'clip-two', candidates: [cand('u9')] })]
   assert.throws(() => getMemes({ memes }, { ...o, run: fakeRun({ blocked: ['u9'] }).run }), (e) => e.notes.length === 1 && /fetched/.test(e.notes[0]))
 })
+
+test('the reuse path clears a stale dropped mark, so a vault-dropped meme is named no more', () => {
+  const o = setup()
+  const { proposal } = getMemes({ memes: [clip()] }, { ...o, run: fakeRun().run })
+  const marked = structuredClone(proposal)
+  marked.memes[0].dropped = { why: 'vault add failed: x' }
+  const again = fakeRun()
+  const r = getMemes(marked, { ...o, run: again.run })
+  assert.deepEqual(again.calls, [])
+  assert.equal(r.proposal.memes[0].dropped, undefined)
+})

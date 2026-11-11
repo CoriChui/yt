@@ -28,7 +28,11 @@ test('MEME_VAULT from config unless set', () => {
 })
 
 test('memeSettings reads the memes block', () => {
-  assert.deepEqual(memeSettings(config), { density: 'medium', media: 'both', bans: [], maxBelowVoiceDb: 6, soundMaxSec: 2, vault: join(homedir(), 'MemeVault') })
+  assert.deepEqual(memeSettings(config, { env: {} }), { density: 'medium', media: 'both', bans: [], maxBelowVoiceDb: 6, soundMaxSec: 2, vault: join(homedir(), 'MemeVault') })
+})
+
+test('memeSettings falls back to the spec defaults with no memes block', () => {
+  assert.deepEqual(memeSettings({}, { env: {} }), { density: 'medium', media: 'both', bans: [], maxBelowVoiceDb: 6, soundMaxSec: 2, vault: join(homedir(), 'MemeVault') })
 })
 
 test('unknown subcommand exits 2 with usage', () => {
@@ -66,14 +70,14 @@ test('a relative path resolves against the caller folder, not the foundation', (
 
 test('config memes block validates and has the spec defaults', () => {
   assert.deepEqual(defaults.memes, { density: 'medium', media: 'both', bans: [], maxBelowVoiceDb: 6, soundMaxSec: 2, vault: '~/MemeVault' })
-  assert.deepEqual(validate('video', { slug: 's', title: 'T', pitch: { id: 'p00001' }, memes: { density: 'high', bans: ['x'] } }), [])
+  assert.deepEqual(validate('video', { slug: 's', title: 'T', pitch: { id: 'p00001' }, memes: { density: 'heavy', bans: ['x'] } }), [])
   assert.ok(validate('video', { slug: 's', title: 'T', pitch: { id: 'p00001' }, memes: { nope: 1 } }).length > 0)
   assert.ok(validate('video', { slug: 's', title: 'T', pitch: { id: 'p00001' }, memes: { density: 'loud' } }).length > 0)
 })
 
 test('heavyCommands match yt meme get, page and apply but not beats or list', () => {
   const heavy = command => defaults.guard.heavyCommands.some(p => new RegExp(p).test(command))
-  for (const c of ['yt meme get 3', 'yt meme page', 'yt   meme apply --dry-run']) assert.ok(heavy(c), c)
+  for (const c of ['yt meme get 3', 'yt meme page', 'yt   meme apply --dry-run', 'yt meme fetch clip u', 'yt meme process sound a b']) assert.ok(heavy(c), c)
   for (const c of ['yt meme beats', 'yt meme list', 'yt meme check', 'yt meme vault find x']) assert.ok(!heavy(c), c)
 })
 
@@ -83,4 +87,15 @@ test('memeSettings: MEME_VAULT beats memes.vault (with ~ expanded), and config i
   assert.equal(memeSettings(cfg, { env: { MEME_VAULT: '' } }).vault, join(homedir(), 'FromConfig'))
   assert.equal(memeSettings(cfg, { env: {} }).vault, join(homedir(), 'FromConfig'))
   assert.equal(pyArgs('vault', [], { config: cfg, env: { MEME_VAULT: '/already/set' } }).env.MEME_VAULT, '/already/set')
+})
+
+test('a bad video.json value is printed as a config problem and the defaults apply', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'meme-cli-'))
+  try {
+    writeFileSync(join(dir, 'video.json'), JSON.stringify({ slug: 's', title: 'T', pitch: { id: 'p00001' }, memes: { density: 'loud' } }))
+    const env = { ...process.env, MEME_VAULT: join(dir, 'vault') }
+    const r = spawnSync('node', [entry, 'vault', 'find', 'zzz'], { encoding: 'utf8', cwd: dir, env })
+    assert.equal(r.status, 0, r.stderr)
+    assert.match(r.stderr, /yt meme: config problem, defaults used: .*density/)
+  } finally { rmSync(dir, { recursive: true, force: true }) }
 })

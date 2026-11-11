@@ -2,7 +2,6 @@
 // owner's strike and swap text. Times shown are current-cut timeline times.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { validate } from '../../core/lib/validate.mjs'
 import { cutStampOf } from '../../roughcut/lib/stamp.mjs'
 import { fmtTimeline } from '../../roughcut/lib/timeline.mjs'
 
@@ -23,6 +22,8 @@ export function readProposal(file, { raw, root = null, cutFile = null }) {
   return { proposal, stale: Boolean(proposal.cutStamp) && proposal.cutStamp !== now }
 }
 
+// A meme's length: its own measured length, else its picked candidate's (the same as insert.mjs).
+const secOf = (m) => m.durSec ?? m.candidates?.[m.pick]?.durSec ?? 0
 const tag = (m) => `meme ${m.n} "${m.name}"`
 
 /** Problems that need the owner or the suggester to act, as messages. beats (memeBeats) adds the cut-end and beat checks. */
@@ -33,6 +34,13 @@ export function checkProposal(p, { beats = null } = {}) {
   for (const m of p.memes ?? []) {
     if (m.kind === 'clip' && m.at != null) out.push(`${tag(m)}: a clip goes between beats, so it takes no "at"`)
     if (m.kind === 'sound' && m.at != null && end != null && m.at > end) out.push(`${tag(m)}: its time ${fmtTimeline(m.at)} is past the end of the cut (${fmtTimeline(end)})`)
+    else if (m.kind === 'sound' && end != null && beats[m.after - 1]) {
+      // the same time insertMemes uses: its "at", else where its beat's line ends (held to the beat's end)
+      const b = beats[m.after - 1]
+      const t = m.at ?? Math.min(b.voiceEnd ?? b.end, b.end)
+      const need = Math.max(secOf(m), 0.3)
+      if (end - t < need) out.push(`${tag(m)}: it starts at ${fmtTimeline(t)}, ${(end - t).toFixed(1)} s before the end of the cut (${fmtTimeline(end)}), so it would be cut off; move it earlier`)
+    }
     if (!(Number.isInteger(m.pick) && m.pick >= 0 && m.pick < (m.candidates?.length ?? 0))) out.push(`${tag(m)}: pick ${m.pick} is not one of its ${m.candidates?.length ?? 0} candidates`)
     if (beats && !beats[m.after - 1]) out.push(`${tag(m)}: there is no beat ${m.after} in the cut`)
     if (ids.has(m.id)) out.push(`${tag(m)}: duplicate id "${m.id}"`)
@@ -58,7 +66,7 @@ export function listLines(p, beats) {
   lines.push(...gone.map((m) => `dropped: ${m.name} (${m.kind}), ${m.dropped.why}`))
   const clips = live.filter((m) => m.kind === 'clip')
   if (!clips.length) return [...lines, 'No clip memes: the cut keeps its length.']
-  const sec = clips.reduce((a, m) => a + (m.candidates[m.pick]?.durSec ?? 0), 0)
+  const sec = clips.reduce((a, m) => a + secOf(m), 0)
   return [...lines, `With the clip memes in, the cut gets ${sec.toFixed(1)} s longer.`]
 }
 

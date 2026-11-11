@@ -25,7 +25,7 @@ Its `file` is a name in the video's meme folder (`<output>/memes/`, filled by `y
 
 ## How loud
 
-AGENTS.md: a cue sits at least 12 dB under the voice and never peaks above it. The preview mix measures the voice recording's peak and the cue file's peak, and turns a cue down until `file peak + gain` is `audio.sfx.maxBelowVoiceDb` (12) under the voice peak. A meme cue is held `memes.maxBelowVoiceDb` (6) under the voice instead, so the joke stays audible. Meme clip beats get the same 6 dB rule on their own sound. It never turns one up. A turned-down cue is named in the warnings of `yt cut preview`. With no voice recording there is nothing to hold the cues under, so their levels are as written and the preview says so.
+AGENTS.md: a cue sits at least 12 dB under the voice and never peaks above it. The preview mix measures the voice recording's peak and the cue file's peak, and turns a cue down until `file peak + gain` is `audio.sfx.maxBelowVoiceDb` (12) under the voice peak. A meme cue is held `memes.maxBelowVoiceDb` (6) under the voice instead, so the joke stays audible. Meme clip beats get the same 6 dB rule on their own sound. The mix only turns a cue down, never up. A turned-down cue is named in the warnings of `yt cut preview`, and the timeline build prints the same turn-down notes. With no voice recording there is nothing to hold the cues under, so their levels are as written and the preview says so.
 
 Each cue ends with a short fade-out, `audio.sfx.tailMs` (150 ms). The cues are mixed as one bed next to the voice and the music bed, so the loudness check (`loudness-step`, the preview's level) counts them. The voice duck (`audio.duckDb`) lowers the clips' own sound only, not the cues.
 

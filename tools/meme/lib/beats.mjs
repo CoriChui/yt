@@ -15,20 +15,21 @@ function timedPieces(raw, read, { config, root, plan }) {
 
 /**
  * [{ n, label, start, end, voice, voiceEnd, shows, peak, evidence, meme }], times in timeline seconds.
- * voiceEnd = start + voiceAt + spoken length: from the voice plan pieces when the voice is timed,
- * else from the word count at config.preview.voice.wpm. It is null for a beat with no voice line.
+ * voiceEnd: where the voice piece ends on the timeline when the voice is timed, else start + voiceAt (default
+ * config.audio.lead) + the word count at config.preview.voice.wpm. It is null for a beat with no voice line.
  */
 export function memeBeats(raw, read, { config, root = null, plan = null }) {
   const starts = timelineStarts(read)
   const pieces = timedPieces(raw, read, { config, root, plan })
   const wpm = config.preview?.voice?.wpm ?? 165
+  const lead = config.audio?.lead ?? 0.25
   return raw.beats.map((b, i) => {
     const voice = String(b.voice ?? '').replace(/\s+/g, ' ').trim() || null
     let voiceEnd = null
     if (voice) {
       const piece = pieces?.find((p) => p.beat === i + 1)
-      const spoken = piece ? piece.to - piece.from : (words(voice) * 60) / wpm
-      voiceEnd = starts[i].start + (b.voiceAt ?? 0) + spoken
+      // a timed piece knows where it ends on the timeline; else the line starts at voiceAt, or the lead, as retime does
+      voiceEnd = piece ? piece.toTimeline(piece.to) : starts[i].start + (b.voiceAt ?? lead) + (words(voice) * 60) / wpm
     }
     return {
       n: i + 1,

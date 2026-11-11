@@ -11,12 +11,12 @@ export const PY_SCRIPTS = ['search', 'fetch', 'process', 'vault']
 export function memeSettings(config, { env = process.env } = {}) {
   const m = config.memes ?? {}
   return {
-    density: m.density,
-    media: m.media,
+    density: m.density ?? 'medium',
+    media: m.media ?? 'both',
     bans: m.bans ?? [],
-    maxBelowVoiceDb: m.maxBelowVoiceDb,
-    soundMaxSec: m.soundMaxSec,
-    vault: expandHome(env.MEME_VAULT || m.vault, homedir()),
+    maxBelowVoiceDb: m.maxBelowVoiceDb ?? 6,
+    soundMaxSec: m.soundMaxSec ?? 2,
+    vault: expandHome(env.MEME_VAULT || m.vault || '~/MemeVault', homedir()),
   }
 }
 

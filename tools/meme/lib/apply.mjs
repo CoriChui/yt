@@ -74,5 +74,12 @@ export function applyMemes(proposal, raw, motion, { memeDir, run, slug, beats, v
     const u = run('vault', ['used', m.vaultId, '--video', slug])
     if (u.status !== 0) warnings.push(`meme ${m.n} "${m.name}": vault used failed: ${lastLine(u)}`)
   }
-  return { proposal: out, cut: r.cut, motion: r.motion, map: r.map, ids, dropped, warnings }
+  // insertMemes points the motion list at the preview copy. The video's own motion.json keeps its cut, and its video if it had one.
+  let outMotion = r.motion
+  if (outMotion && motion) {
+    outMotion = { ...outMotion, cut: motion.cut }
+    if (motion.video == null) delete outMotion.video
+    if (outMotion.cut === undefined) delete outMotion.cut
+  }
+  return { proposal: out, cut: r.cut, motion: outMotion, map: r.map, ids, dropped, warnings }
 }
