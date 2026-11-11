@@ -23,6 +23,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
+import { isRecording } from '../../hooks/lib/context.mjs'
 import { expandHome, findProjectRoot, loadConfig } from '../core/lib/project.mjs'
 import { recordMotionRun, whyOf } from '../core/lib/timings.mjs'
 import { PROFILES, assetSignature, changedParts, encodeOptions, keyFile, keyParts, partsFile, profileFile, readKey, renderKey } from './lib/cache.mjs'
@@ -131,6 +132,8 @@ export async function main(args) {
   const runT0 = Date.now()
   const shots = [] // for timings.jsonl: each shot's seconds, frames, whether it was kept, and why it re-rendered
   const { list, config, rel, out, cut } = openList(listFile)
+  // --keys renders nothing, so it stays allowed while OBS records
+  if (!args.includes('--keys') && isRecording(config, list.video ?? findProjectRoot(path.dirname(listFile)))) fail('OBS is recording; this renders with Remotion and ffmpeg and would make the recording stutter. Run it after yt rec stop.')
   const oi = args.indexOf('--only')
   const only = oi >= 0 ? args[oi + 1].split(',') : null
   const still = args.includes('--still')

@@ -13,6 +13,7 @@
 import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import { isRecording } from '../../hooks/lib/context.mjs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -58,7 +59,8 @@ export function previewInput(b, focused) {
 /** The segment cache key: everything that changes the part's picture or sound. */
 export const segmentKey = (parts) => crypto.createHash('sha1').update(JSON.stringify(parts)).digest('hex').slice(0, 16);
 
-export function preview({ root = null, config, file: listFile, raw }, { out = null, useFocus = false, height = 1080, pictureFor = null, voiceOverride = null, run = defaultRun } = {}) {
+export function preview({ root = null, config, file: listFile, raw }, { out = null, useFocus = false, height = 1080, pictureFor = null, voiceOverride = null, run = defaultRun, recording = () => isRecording(config, root ?? path.dirname(listFile)) } = {}) {
+  if (recording()) throw new Error('OBS is recording; this makes pictures and sound with ffmpeg and would make the recording stutter. Run it after yt rec stop.');
   const cut = readCut(raw, { config });
   const starts = timelineStarts(cut);
   const voice = voiceOverride ?? voicePlan({ root: root ?? path.dirname(listFile), config, raw }, cut);

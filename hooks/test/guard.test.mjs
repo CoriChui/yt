@@ -53,6 +53,22 @@ test('heavy job is denied while the recording state file exists', () => {
   assert.equal(JSON.parse(r.stdout).hookSpecificOutput.permissionDecision, 'deny')
 })
 
+test('yt motion render is denied while recording, yt motion render --keys is not', () => {
+  const mk = recording => {
+    const dir = mkdtempSync(join(tmpdir(), 'yt-video-'))
+    const out = join(dir, 'out')
+    mkdirSync(join(out, 'state'), { recursive: true })
+    if (recording) writeFileSync(join(out, 'state', 'recording.json'), '{}')
+    writeFileSync(join(dir, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'abcdef12' }, paths: { output: out } }))
+    return dir
+  }
+  const verdict = (dir, command) => { const r = run('pre-bash', { cwd: dir, tool_input: { command } }); return r.stdout ? JSON.parse(r.stdout).hookSpecificOutput.permissionDecision : 'allow' }
+  const rec = mk(true)
+  assert.equal(verdict(rec, 'yt motion render m.json'), 'deny')
+  assert.equal(verdict(rec, 'yt motion render m.json --keys'), 'allow')
+  assert.notEqual(verdict(mk(false), 'yt motion render m.json'), 'deny')
+})
+
 test('session start prints the slug in a video folder', () => {
   const dir = mkdtempSync(join(tmpdir(), 'yt-video-'))
   writeFileSync(join(dir, 'video.json'), JSON.stringify({ slug: 'my-slug', title: 'V', pitch: { id: 'abcdef12' } }))
