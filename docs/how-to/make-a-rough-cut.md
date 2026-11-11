@@ -50,3 +50,5 @@ Only the video's main cut, `cut.json`, writes `next-import.lua`. Any other list 
 Once the voice is recorded and timed (`voice.file` in `video.json`, then `yt audio retime <words.json> --write`), `yt cut preview` plays each beat's piece of the recording where the timeline has it: the beat start plus `voiceAt`, the same pieces the FCPXML voice track gets. The clips' own sound drops by `audio.duckDb` (-12 dB) while the voice speaks. A preview older than the recording or `<output>/audio/retime.json` is stale for `yt cut qa`, so the gate's loudness check always hears the voice. With no `voice.file` the preview is the clips alone, as before.
 
 To fix a few beats without a full build, see [fix-one-beat.md](fix-one-beat.md).
+
+To choose between ways of doing a beat before rendering any, see [preview-options.md](preview-options.md).

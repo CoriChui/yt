@@ -54,8 +54,16 @@
       "stage": "#0a0c14",
       "font": "-apple-system, 'Helvetica Neue', Arial, sans-serif",
       "mono": "Menlo, monospace"
+    },
+    "sketch": {
+      "paper": "#fbfcfd", "ink": "#1d2329", "graphite": "#5b6670", "rule": "#cfd6dc",
+      "font": "\"Bradley Hand\", \"Comic Sans MS\", cursive",
+      "colors": { "accent": "#2f7fd1", "warm": "#d97a2b", "match": "#2f9e55", "fail": "#d0433a", "note": "#8a5fbf" },
+      "kinds": { "artifact": "#2f9e55", "process": "#c08a2a", "explain": "#5a8fa8", "card": "#8b96a0", "person": "#8a5fbf" },
+      "peaks": { "reveal": "match", "fail": "fail", "default": "accent" }
     }
   },
+  "preview": { "voice": { "name": "Samantha", "wpm": 165 }, "leadSec": 0.25, "maxLengthDiffSec": 0.5 },
   "qa": {
     "severity": {},
     "replay": { "minSec": 0.3 },
