@@ -9,6 +9,7 @@ import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { draftVoiceProblems } from '../core/lib/draft-voice.mjs'
 import { expandHome } from '../core/lib/project.mjs'
 import { outputProblem } from '../audio/lib/args.mjs'
 import { limitedSfx, peakDb, renderCueFiles } from '../audio/lib/sfx.mjs'
@@ -91,6 +92,9 @@ export function hookEndProblem(raw, hookAudioCheck) {
 }
 
 export function runTimeline({ root, config, file, raw }, { gaps = false, noCaptions = false, focus = null, now = new Date() } = {}) {
+  // the temporary voice never goes into a timeline, final or not: stop before anything is written
+  const draft = draftVoiceProblems({ config, root, raw })
+  if (draft.length) throw new Error(`${draft.join('; ')}. The temporary voice is for the storyboard draft only and must be replaced by the real recording. This cannot be waived.`)
   const out = config.paths.output
   const outFile = path.join(out, path.basename(file).replace(/\.json$/i, '') + '.fcpxml')
   let cut = readCut(raw, { config })

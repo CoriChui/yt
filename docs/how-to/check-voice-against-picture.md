@@ -17,6 +17,8 @@ yt audio picture [cut.json]
 
 `yt audio picture --draft` makes a draft voice from the cut's voice lines with macOS `say` (voice and rate from `preview.voice`), with a pause between lines, and transcribes it. The files are `<output>/audio/draft-voice.wav`, `draft-voice.words.json` and `draft-voice.json` (a key of the lines and the voice). Each line is timed to its beat the way `retime` does it, in memory: `retime.json` and `video.json` are never written, so the draft can't pass for the owner's recording. The results are warnings and the build goes on.
 
+A draft voice never goes into a timeline or a final. If `voice.file` points at a draft voice file (`draft-sb-voice-*` or `draft-voice.*` in `<output>/audio`), `yt cut timeline` stops on every build, final or not, before it writes the FCPXML, and the QA rule `draft-voice-in-final` refuses it under `--final`. Neither can be waived. `yt doctor` checks it too.
+
 Later runs, and the build, reuse the draft while the lines are the same. A changed line prints "the draft voice is out of date" and checks nothing until `--draft` is run again. Once a real voice is set and timed, it is used instead and the draft is ignored.
 
 ## What it checks
