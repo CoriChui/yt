@@ -120,38 +120,45 @@ export async function makeDraft(ctx, { say, ff, run, recording = () => isRecordi
   let voiceOverride = { file: null, pieces: [], warnings: [] }
   const voiceLines = []
   if (sayOn && lines.length) {
-    const cache = path.join(out, 'previews', '.cache')
-    fs.mkdirSync(cache, { recursive: true })
-    const sayFn = say ?? undefined
-    const files = new Map()
-    const todo = [...new Set(lines.map((x) => x.line))]
-    for (let k = 0; k < todo.length; k += 4) {
-      await Promise.all(todo.slice(k, k + 4).map(async (l) => files.set(l, await tts(l, voice, cache, { ...(sayFn ? { say: sayFn } : {}), ...(ff ? { ff } : {}) }))))
+    // a say that fails (a voice not installed, odd text) gives a silent draft and a note, the same as no say
+    try {
+      const cache = path.join(out, 'previews', '.cache')
+      fs.mkdirSync(cache, { recursive: true })
+      const sayFn = say ?? undefined
+      const files = new Map()
+      const todo = [...new Set(lines.map((x) => x.line))]
+      for (let k = 0; k < todo.length; k += 4) {
+        await Promise.all(todo.slice(k, k + 4).map(async (l) => files.set(l, await tts(l, voice, cache, { ...(sayFn ? { say: sayFn } : {}), ...(ff ? { ff } : {}) }))))
+      }
+      const fps = read.fps
+      const lead = config.audio?.lead ?? 0.25
+      let at = 0
+      const pieces = lines.map(({ n, line }) => {
+        const sec = wavSec(files.get(line))
+        const durFrames = Math.max(1, Math.ceil(sec * fps - 1e-6))
+        const voiceAt = raw.beats[n - 1].voiceAt ?? lead
+        const piece = { beat: n, srcFrame: at, durFrames, startFrame: starts[n - 1].startFrame + Math.round(voiceAt * fps), src: files.get(line), sec }
+        at += durFrames
+        voiceLines.push({ n, sec: Math.round(sec * 1000) / 1000 })
+        return piece
+      })
+      const audioDir = path.join(out, 'audio')
+      fs.mkdirSync(audioDir, { recursive: true })
+      const wav = path.join(audioDir, `draft-sb-voice-${hash([voiceKey, fps, pieces.map((p) => p.durFrames)])}.wav`)
+      if (!fs.existsSync(wav)) {
+        // every line padded to whole frames so a piece's start frame is exact in the joined file
+        const args = pieces.flatMap((p) => ['-i', p.src])
+        const graph = pieces.map((p, k) => `[${k}:a]apad=whole_dur=${(p.durFrames / fps).toFixed(6)},atrim=duration=${(p.durFrames / fps).toFixed(6)}[a${k}]`).join(';')
+        args.push('-filter_complex', `${graph};${pieces.map((_, k) => `[a${k}]`).join('')}concat=n=${pieces.length}:v=0:a=1[a]`, '-map', '[a]', '-ar', '48000', '-ac', '2', '-c:a', 'pcm_s16le', `${wav}.part.wav`)
+        await (ff ?? defaultFfmpeg)(args)
+        fs.renameSync(`${wav}.part.wav`, wav)
+      }
+      voiceOverride = { file: wav, pieces: pieces.map(({ beat, srcFrame, durFrames, startFrame }) => ({ beat, srcFrame, durFrames, startFrame })), warnings: [] }
+    } catch (e) {
+      voiceLines.length = 0
+      voiceOverride = { file: null, pieces: [], warnings: [] }
+      notes.push(`no draft voice: ${String(e?.message ?? e).split('\n')[0]}`)
     }
-    const fps = read.fps
-    const lead = config.audio?.lead ?? 0.25
-    let at = 0
-    const pieces = lines.map(({ n, line }) => {
-      const sec = wavSec(files.get(line))
-      const durFrames = Math.max(1, Math.ceil(sec * fps - 1e-6))
-      const voiceAt = raw.beats[n - 1].voiceAt ?? lead
-      const piece = { beat: n, srcFrame: at, durFrames, startFrame: starts[n - 1].startFrame + Math.round(voiceAt * fps), src: files.get(line), sec }
-      at += durFrames
-      voiceLines.push({ n, sec: Math.round(sec * 1000) / 1000 })
-      return piece
-    })
-    const audioDir = path.join(out, 'audio')
-    fs.mkdirSync(audioDir, { recursive: true })
-    const wav = path.join(audioDir, `draft-sb-voice-${hash([voiceKey, fps, pieces.map((p) => p.durFrames)])}.wav`)
-    if (!fs.existsSync(wav)) {
-      // every line padded to whole frames so a piece's start frame is exact in the joined file
-      const args = pieces.flatMap((p) => ['-i', p.src])
-      const graph = pieces.map((p, k) => `[${k}:a]apad=whole_dur=${(p.durFrames / fps).toFixed(6)},atrim=duration=${(p.durFrames / fps).toFixed(6)}[a${k}]`).join(';')
-      args.push('-filter_complex', `${graph};${pieces.map((_, k) => `[a${k}]`).join('')}concat=n=${pieces.length}:v=0:a=1[a]`, '-map', '[a]', '-ar', '48000', '-ac', '2', '-c:a', 'pcm_s16le', `${wav}.part.wav`)
-      await (ff ?? defaultFfmpeg)(args)
-      fs.renameSync(`${wav}.part.wav`, wav)
-    }
-    voiceOverride = { file: wav, pieces: pieces.map(({ beat, srcFrame, durFrames, startFrame }) => ({ beat, srcFrame, durFrames, startFrame })), warnings: [] }
   }
 
   const height = config.storyboard?.draftHeight ?? 1080

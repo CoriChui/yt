@@ -119,6 +119,20 @@ test('no say: a silent draft, a note, and say never runs', async () => {
   assert.equal(fs.existsSync(path.join(p.out, 'v', 'audio')), false)
 })
 
+test('a say that fails (a voice not installed): a silent draft and a note, never an abort', async () => {
+  const p = project()
+  const run = []
+  const badSay = async () => {
+    throw new Error('say failed: Voice `Nobody\' not found.\nmore')
+  }
+  const r = await makeDraft(p.ctx(), { recording: () => false, say: badSay, ff: fakeFf(), run: fakeRun(run) })
+  assert.deepEqual(r.notes, ['no draft voice: say failed: Voice `Nobody\' not found.'])
+  assert.deepEqual(r.sidecar.notes, r.notes)
+  assert.deepEqual(r.sidecar.voiceLines, [])
+  assert.ok(!run.some((a) => a.includes('-filter_complex') && a.some((x) => /amix/.test(String(x)) && /atrim/.test(String(x)))), 'no voice mixed in')
+  assert.ok(fs.existsSync(r.dest))
+})
+
 test('the joined voice is audio/draft-sb-voice-*.wav, not voice.file, and the lines come from the shared cache', async () => {
   const p = project()
   const run = []
