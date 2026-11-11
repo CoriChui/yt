@@ -28,6 +28,8 @@ test('options: finals, a full gate, no verify, and the Resolve import last', () 
   assert.deepEqual(names(steps), ['lint', 'story', 'coverage', 'honesty', 'focus', 'captions', 'timeline', 'preview', 'qa', 'resolve'])
   assert.ok(args(steps, 'focus').includes('--final'))
   assert.ok(!args(steps, 'qa').includes('--changed'))
+  assert.ok(args(steps, 'qa').includes('--final'), 'the final scan runs in a final build')
+  assert.ok(!args(buildSteps('/v/cut.json', { config, root: '/v' }), 'qa').includes('--final'))
   assert.equal(steps.at(-1).resolve, true)
 })
 

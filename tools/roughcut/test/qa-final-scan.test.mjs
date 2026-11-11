@@ -1,0 +1,151 @@
+// The final leak scan and the props check through the QA gate, on a small made-up video with a stand-in OCR helper.
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { test } from 'node:test';
+
+import { loadConfig } from '../../core/lib/project.mjs';
+import { runtimeName } from '../../core/lib/foundation.mjs';
+import { ocrStats } from '../lib/ocr.mjs';
+import { cutStampOf, writeStamp } from '../lib/stamp.mjs';
+import { qa } from '../qa.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const fake = path.join(here, 'fixtures', 'fake-ocr.mjs');
+const yt = path.join(here, '..', '..', 'yt', 'yt.mjs');
+const ffmpegOk = spawnSync('ffmpeg', ['-version']).status === 0;
+const skip = !ffmpegOk && 'no ffmpeg';
+
+const ff = (args) => {
+  const r = spawnSync('ffmpeg', ['-v', 'error', '-y', ...args], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+};
+
+/**
+ * A video folder with a two-beat cut (3 s each), the clip and a preview of both beats. The second half of
+ * the preview is `loud` dB louder than the first when given. extra: more of video.json.
+ */
+function project({ video = {}, cut = {}, beats = null, loud = 0, motion = null } = {}) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-gate-'));
+  const out = path.join(root, 'out');
+  fs.writeFileSync(path.join(root, 'video.json'), JSON.stringify({ slug: 'gate', title: 'Gate try', pitch: { id: '5a3c9e21-7b4d-4f10-9c2e-8d1f0a6b2c77' }, paths: { outputBase: out }, ...video }));
+  const clip = path.join(root, 'clip.mp4');
+  ff(['-f', 'lavfi', '-i', 'mandelbrot=s=320x180:r=30,trim=duration=6', '-f', 'lavfi', '-i', 'sine=f=440:d=6', '-pix_fmt', 'yuv420p', '-shortest', clip]);
+  // a plain card, for the beats that stand for a motion graphic
+  const card = path.join(root, 'card.mp4');
+  ff(['-f', 'lavfi', '-i', 'color=c=0x1e1e2e:s=320x180:r=30:d=6', '-f', 'lavfi', '-i', 'sine=f=440:d=6', '-pix_fmt', 'yuv420p', '-shortest', card]);
+  const prev = path.join(out, 'gate', 'preview');
+  fs.mkdirSync(prev, { recursive: true });
+  ff(['-f', 'lavfi', '-i', 'mandelbrot=s=320x180:r=30,trim=duration=6', '-f', 'lavfi', '-i', 'sine=f=440:d=3', '-f', 'lavfi', '-i', 'sine=f=440:d=3',
+    '-filter_complex', `[1:a]volume=-30dB[a];[2:a]volume=${-30 + loud}dB[b];[a][b]concat=n=2:v=0:a=1[o]`, '-map', '0:v', '-map', '[o]', '-pix_fmt', 'yuv420p', path.join(prev, 'cut-focus.mp4')]);
+  const raw = {
+    name: 'Gate try', fps: 30, width: 320, height: 180, media: { A: clip, G: card },
+    beats: beats ?? [
+      { scene: 'S1', label: 'One', src: 'A', in: 0, dur: 3 },
+      { scene: 'S2', label: 'Two', src: 'A', in: 3, dur: 3 },
+    ],
+    ...cut,
+  };
+  const file = path.join(root, 'cut.json');
+  fs.writeFileSync(file, JSON.stringify(raw));
+  if (motion) fs.writeFileSync(path.join(root, 'motion.json'), JSON.stringify(motion));
+  // the preview as yt cut preview leaves it: stamped with the cut list it was made from
+  writeStamp(path.join(prev, 'cut-focus.mp4'), cutStampOf({ raw, file, root }), { cut: file });
+  const ctx = () => ({ root, config: loadConfig(root).config, file, raw: JSON.parse(fs.readFileSync(file, 'utf8')) });
+  return { root, out: path.join(out, 'gate'), clip, file, raw, ctx, write: (r) => fs.writeFileSync(file, JSON.stringify(r)) };
+}
+
+async function gate(p, opts = {}, ocr = 'TIMER 10') {
+  // the stand-in OCR says something new each call, so the read text from the last call is dropped
+  fs.rmSync(path.join(p.out, 'qa', 'ocr-content-cache.json'), { force: true });
+  const was = [process.env.YT_OCR_BIN, process.env.FAKE_OCR_TEXT];
+  process.env.YT_OCR_BIN = fake;
+  process.env.FAKE_OCR_TEXT = ocr;
+  const quiet = process.stderr.write;
+  process.stderr.write = () => true;
+  try {
+    return await qa(p.ctx(), { gate: true, ...opts });
+  } finally {
+    process.stderr.write = quiet;
+    for (const [k, v] of [['YT_OCR_BIN', was[0]], ['FAKE_OCR_TEXT', was[1]]]) v === undefined ? delete process.env[k] : (process.env[k] = v);
+  }
+}
+
+const errors = (r) => r.flags.filter((f) => f.severity === 'error');
+const final = (r, kind) => r.flags.filter((f) => f.rule === 'privacy-final' && (!kind || f.evidence.startsWith(kind)));
+const MODEL = loadConfig(null).config.privacy.blurWords[0];
+const TOP = '0.3,0.01,0.2,0.03';
+
+test('the final scan reads every frame and flags a model name, with the beat, the timeline time and no private text', { skip, timeout: 120000 }, async () => {
+  const p = project();
+  const off = await gate(p, {}, `status ${MODEL} ok`);
+  assert.deepEqual(off.flags.filter((f) => f.rule === 'privacy-final'), [], 'a normal gate does not run the final scan');
+  const r = await gate(p, { final: true }, `status ${MODEL} ok`);
+  const hits = final(r, 'model name');
+  assert.deepEqual(hits.map((f) => f.beat), [1, 2]);
+  assert.equal(hits[0].severity, 'error');
+  assert.match(hits[0].where, /beat 1 .* at 0:0/);
+  assert.match(hits[0].evidence, /^model name on screen at x 10%, y 10%, \d+ frames? from [\d.]+ to [\d.]+ s into the preview \(final scan of \d+ frames\)$/);
+  assert.ok(!hits[0].evidence.includes(MODEL), 'the model name itself is not in the message');
+  assert.equal(r.ok, false);
+  assert.ok(r.meta.finalScan.frames > 10);
+});
+
+test('the final scan finds a title bar in footage, a clean frame passes, and a waiver cannot let a hit through', { skip, timeout: 120000 }, async () => {
+  const p = project();
+  const bar = await gate(p, { final: true }, 'Ghostty', );
+  assert.deepEqual(final(bar, 'title bar').length, 0, 'the stand-in box sits low: the same word in the body is fine');
+  process.env.FAKE_OCR_BOX = TOP;
+  try {
+    const top = await gate(p, { final: true }, 'Ghostty');
+    assert.deepEqual(final(top, 'title bar').map((f) => f.beat), [1, 2]);
+    assert.ok(!top.flags.some((f) => f.rule === 'privacy-final' && f.evidence.includes('Ghostty')));
+    p.raw.beats[0].qa = { allow: ['privacy-final'], why: 'it is fine' };
+    p.write(p.raw);
+    const w = await gate(p, { final: true }, 'Ghostty');
+    assert.ok(w.flags.some((f) => f.rule === 'waiver' && /cannot be waived/.test(f.evidence)));
+    assert.ok(final(w, 'title bar').some((f) => f.beat === 1));
+  } finally {
+    delete process.env.FAKE_OCR_BOX;
+  }
+  const clean = await gate(project(), { final: true }, 'TIMER 10');
+  assert.deepEqual(clean.flags.filter((f) => f.rule.startsWith('privacy')), []);
+  assert.equal(clean.ok, true);
+});
+
+test('the final scan does not repeat what the normal pass already named on the same beat', { skip, timeout: 120000 }, async () => {
+  const p = project();
+  const r = await gate(p, { final: true }, 'see /Users/someone/secret/x');
+  assert.ok(r.flags.some((f) => f.rule === 'privacy-path'));
+  assert.ok(!final(r, 'home path').length);
+});
+
+test('the props check runs on every build, not only a final one, and names the prop, not the text', { skip, timeout: 120000 }, async () => {
+  const shot = (beat, text) => ({ name: `card${beat}`, composition: 'Card', beat, props: { lines: [{ text, at: 0.3 }], image: 'file:/Users/someone/pic.png' } });
+  const p = project({ motion: { defaults: {}, shots: [shot(1, `built with ${MODEL}`), shot(2, 'a clean card')] }, beats: [
+    { scene: 'S1', label: 'One', src: 'G', in: 0, dur: 3, type: 'graphic' },
+    { scene: 'S2', label: 'Two', src: 'G', in: 3, dur: 3, type: 'graphic' },
+  ] });
+  const r = await gate(p);
+  const hits = r.flags.filter((f) => f.rule === 'privacy-props');
+  assert.equal(hits.length, 1);
+  assert.equal(hits[0].beat, 1);
+  assert.equal(hits[0].severity, 'error');
+  assert.match(hits[0].evidence, /^model name in the props \(lines\[0\]\.text\), shot "card1"$/);
+  assert.equal(r.ok, false);
+  // a --changed run recomputes it instead of carrying it over: still one flag
+  const again = await gate(p, { changed: true });
+  assert.equal(again.flags.filter((f) => f.rule === 'privacy-props').length, 1);
+});
+
+test('both rules are known to the waiver check (which never lets a privacy rule through) and listed in the video-qa skill', async () => {
+  const { RULES } = await import('../lib/qa-waivers.mjs');
+  const skill = fs.readFileSync(path.join(here, '..', '..', '..', 'skills', 'video-qa', 'SKILL.md'), 'utf8');
+  for (const r of ['privacy-props', 'privacy-final']) {
+    assert.ok(RULES.includes(r), r);
+    assert.ok(skill.includes(`\`${r}\``), r);
+  }
+});

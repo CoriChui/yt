@@ -16,7 +16,7 @@ export const RULES = [
   'camera-drift', 'camera-reversal', 'camera-scale', 'camera-pump', 'small-panel', 'pane-flicker', 'glide-off-target', 'plan-missing',
   // pixel checks
   'edge-cut', 'floating-pane', 'stuck', 'in-beat-jump', 'source-choppy', 'frame-drops', 'orphan', 'still-picture', 'black', 'near-duplicate', 'changed',
-  'privacy-account', 'privacy-path', 'privacy-leak', 'privacy-text',
+  'privacy-account', 'privacy-path', 'privacy-leak', 'privacy-text', 'privacy-props', 'privacy-final',
   // the cut as a whole
   'gap', 'offline', 'no-render', 'stale-preview', 'length', 'markers', 'structure', 'continuity', 'hook-audio', 'highlight-voice', 'voice-approved',
   // motion scenes and focus props

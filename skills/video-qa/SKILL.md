@@ -41,7 +41,7 @@ render (only changed shots), timeline, preview, `yt cut qa --gate` (exit 0), loo
 - Highlights (warning): `underline-offset`, the underline of an `fx.kind` highlight sits within one row of its phrase.
 - Layout from the data (warnings, off until config names what to look at): `card-row` (`qa.cardRow.scenes`), `real-footage-count` (`qa.realFootage.srcs`).
 - Sound: a loudness jump between neighbouring beats.
-- Privacy: account name, local paths, leak words, in any script.
+- Privacy: account name, local paths, leak words, in any script. Two more rules, both errors and never waived: `privacy-props` reads the text of every designed shot's props on every build, and `privacy-final` is the final leak scan (`yt build --final`, `yt cut qa --final`): every frame the picture changes in, for a home path, a temp path of the agent runtime, a model name, a leak word, an app or emulator title bar (footage beats only) and a file listing. The message gives the kind and the position, never the text. Settings: `privacy.finalScan`. See `docs/how-to/final-leak-scan.md`.
 - Structure: numbered sequences with gaps, missing renders, length mismatches.
 - Regression: a fix changing other beats.
 

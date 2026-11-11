@@ -33,7 +33,14 @@
     "ocrLanguages": ["ja-JP"],
     "leakWordsFile": null,
     "blurWords": ["Opus 5.5", "Sonnet 5.5", "Haiku 4.5", "Fable 5.5"],
-    "patterns": ["Desktop/web"]
+    "patterns": ["Desktop/web"],
+    "finalScan": {
+      "fps": "all", "titleBand": 0.07, "listingMin": 3, "gapSec": 0.25,
+      "appNames": ["Android Emulator", "Simulator", "Xcode", "Ghostty", "iTerm", "iTerm2", "Visual Studio Code", "Finder", "System Settings", "Activity Monitor", "OBS Studio", "DaVinci Resolve", "Google Chrome", "Safari", "Slack"],
+      "titlePatterns": ["\\bemulator-\\d{4}\\b", "\\bPixel[_ ]\\w+[^\\n]*:\\d{4}\\b", "\\biPhone[^\\n]*\\biOS\\s*\\d+"],
+      "fileExts": ["js", "mjs", "cjs", "ts", "tsx", "jsx", "json", "md", "txt", "py", "sh", "yml", "yaml", "toml", "lock", "html", "css", "png", "jpg", "jpeg", "gif", "svg", "mp4", "mov", "wav", "mp3", "srt", "cast", "log", "csv", "pdf", "zip"],
+      "modelNames": []
+    }
   },
   "verify": { "searchSec": 20, "stepSec": 1, "sweepStepSec": 1, "jobs": 4 },
   "footage": { "namePatterns": ["(?<y>\\d{4})-(?<m>\\d{2})-(?<d>\\d{2})[ _T]\\d{2}[-:.]\\d{2}", "(?<y>\\d{4})(?<m>\\d{2})(?<d>\\d{2})[_-]\\d{6}"] },

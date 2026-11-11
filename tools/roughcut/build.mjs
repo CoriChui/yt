@@ -52,7 +52,7 @@ export function buildSteps(cutFile, { config, root, final = false, all = false, 
   steps.push(
     { name: 'timeline', argv: y('timeline', cutFile, '--focus') },
     { name: 'preview', argv: y('preview', cutFile, '--focus') },
-    { name: 'qa', argv: y('qa', cutFile, ...(all ? [] : ['--changed']), '--gate') },
+    { name: 'qa', argv: y('qa', cutFile, ...(all ? [] : ['--changed']), '--gate', ...(final ? ['--final'] : [])) },
   )
   if (resolve) steps.push({ name: 'resolve', resolve: true })
   return steps
