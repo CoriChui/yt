@@ -67,6 +67,7 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
   // the letterbox of footage that does not fill the frame is the one backdrop's edge colour, not a separate paper colour
   const pad = edgeHex(backdropOf(config.look.motion?.backdrop));
   const parts = path.join(DIR, 'parts');
+  const dest = out ? path.resolve(out) : path.join(DIR, `${path.basename(listFile, '.json')}${useFocus ? '-focus' : ''}.mp4`);
   fs.mkdirSync(parts, { recursive: true });
   // the voice's peak, measured once: the memes (clips and sounds) are held under it
   const voiceSrc = voice ? voice.file : voiceFile({ root: root ?? path.dirname(listFile), config });
@@ -80,6 +81,7 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
     // a draft's picture for this beat (a shot's render or still) is read like a focus render: from 0, for the beat's length.
     // It is asked for every beat, a placeholder included, and wins over the slate.
     const picture = pictureFor ? pictureFor(i, b) : null;
+    if (picture && !fs.existsSync(picture.file)) throw new Error(`${beatWhere(cut, i, starts)}: its picture file is missing: ${picture.file}`);
     // a placeholder with no picture plays its slate, made by yt cut timeline
     const slate = !picture && b.kind === 'placeholder' ? slateFile(path.join(config.paths.output, 'slates'), b, cut, config.look.motion?.backdrop ?? {}) : null;
     if (slate && !fs.existsSync(slate)) throw new Error(`${beatWhere(cut, i, starts)} is a placeholder and its slate is not made yet; run yt cut timeline first`);
@@ -92,11 +94,12 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
     const len = b.durSec / (b.speed ?? 1);
     const label = previewLabel(cut, i, starts);
     const memeGain = memes.gains[i] ?? 0;
-    const key = segmentKey([src, fs.statSync(src).mtimeMs, inSec, readSec, speed, label, height, 'pad1', b.mute ? 'mute' : '', ...(still ? ['loop'] : []), ...(memeGain ? ['meme', memeGain] : [])]);
+    const key = segmentKey([src, fs.statSync(src).mtimeMs, inSec, readSec, speed, label, height, 'pad1', b.mute || picture ? 'mute' : '', ...(still ? ['loop'] : []), ...(memeGain ? ['meme', memeGain] : [])]);
     const part = path.join(parts, `${key}.mp4`);
     if (!fs.existsSync(part)) {
       const v = `setpts=(PTS-STARTPTS)/${speed},scale=${width}:${height}:force_original_aspect_ratio=decrease:flags=lanczos,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:color=${pad},fps=30,tpad=stop_mode=clone:stop_duration=1,format=yuv420p,drawtext=text='${drawtextEscape(label)}':x=24:y=h-th-18:fontsize=${Math.round(height / 54)}:fontcolor=0x7c7c8c:box=1:boxcolor=${pad}@0.7:boxborderw=8`;
-      const audio = hasAudio(src) && !b.mute;
+      // a draft's picture is silent: a render's own sound would play under the draft voice
+      const audio = !picture && hasAudio(src) && !b.mute;
       const args = ['-v', 'error', ...(still ? ['-loop', '1', '-framerate', '30'] : []), '-ss', String(inSec), '-t', String(readSec), '-i', src];
       if (!audio) args.push('-f', 'lavfi', '-t', String(len), '-i', 'anullsrc=r=48000:cl=stereo');
       args.push('-filter_complex', `[0:v]${v}[v];${audio ? `[0:a]${atempo(speed)},${memeGain ? `volume=${Number(memeGain.toFixed(2))}dB,` : ''}aresample=48000,aformat=channel_layouts=stereo,apad[a]` : '[1:a]anull[a]'}`, '-map', '[v]', '-map', '[a]', '-t', String(len));
@@ -107,9 +110,12 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
     lens.push(len);
     t += len;
   });
+  // a draft voice must never be taken for the recorded one: the marker is written before anything is mixed, so a
+  // run that dies mid-way leaves the marker, not an unmarked draft. A normal run clears it only once it has succeeded.
+  const draftSide = `${dest}.draft-voice.json`;
+  if (voiceOverride) fs.writeFileSync(draftSide, JSON.stringify({ draftVoice: true }) + '\n');
   const listTxt = path.join(parts, 'concat.txt');
   fs.writeFileSync(listTxt, files.map((f) => `file '${f}'`).join('\n'));
-  const dest = out ? path.resolve(out) : path.join(DIR, `${path.basename(listFile, '.json')}${useFocus ? '-focus' : ''}.mp4`);
   // the music bed, timed to this preview's beats, and the voice, mixed with the clips' own sound
   const bed = musicBed(cut, lens, path.join(parts, 'music-bed.wav'));
   const previewStarts = lens.map((_, i) => lens.slice(0, i).reduce((a, b) => a + b, 0));
@@ -126,9 +132,6 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
   } else run(['-v', 'error', '-f', 'concat', '-safe', '0', '-i', listTxt, '-c', 'copy', '-movflags', '+faststart', '-y', dest]);
   // which cut list this was made from; yt cut qa refuses a preview whose stamp is not the cut list's now
   writeStamp(dest, cutStampOf({ raw, file: listFile, root }), { cut: listFile });
-  // a draft voice must never be taken for the recorded one: a sidecar says so, and a later preview of the same file clears it
-  const draftSide = `${dest}.draft-voice.json`;
-  if (voiceOverride) fs.writeFileSync(draftSide, JSON.stringify({ draftVoice: true }) + '\n');
-  else fs.rmSync(draftSide, { force: true });
+  if (!voiceOverride) fs.rmSync(draftSide, { force: true });
   return { dest, seconds: t, partStarts, partLens: lens, beats: files.length, music: bed?.placed.length ?? 0, sfx: cues?.placed.length ?? 0, voice: voice?.pieces.length ?? 0, warnings: [...(voice?.warnings ?? []), ...(memes.notes), ...(cues?.notes ?? [])] };
 }

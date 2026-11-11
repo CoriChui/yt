@@ -155,3 +155,29 @@ test('partStarts and partLens are preview seconds per beat and sum to the length
   assert.deepEqual(r.partStarts, [0, 3, 5]);
   assert.equal(r.partStarts.at(-1) + r.partLens.at(-1), r.seconds);
 });
+
+test('a picture beat is silent: a render with its own sound does not play under the draft voice', { skip, timeout: 120000 }, () => {
+  const p = project();
+  const render = path.join(p.dir, 'loud.mp4');
+  ff(['-f', 'lavfi', '-i', 'color=c=0x804020:s=320x180:r=30:d=2', '-f', 'lavfi', '-i', 'sine=frequency=500:duration=2', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', render]);
+  const base = capture(p);
+  const alt = capture(p, { pictureFor: (i) => (i === 1 ? { file: render } : null) });
+  assert.match(base.calls[1].join(' '), /\[0:a\]/);
+  const a = alt.calls[1].join(' ');
+  assert.doesNotMatch(a, /\[0:a\]/);
+  assert.match(a, /anullsrc/);
+});
+
+test('the draft-voice sidecar exists before the mix runs', { skip, timeout: 120000 }, () => {
+  const p = project();
+  const dest = path.join(p.dir, 'out.mp4');
+  let seen = null;
+  const pieces = [{ beat: 2, srcFrame: 0, durFrames: 30, startFrame: 95 }];
+  preview(p.ctx(), { out: dest, voiceOverride: { file: path.join(p.dir, 'd.wav'), pieces }, run: (args) => { if (args.at(-1) === dest) seen = fs.existsSync(`${dest}.draft-voice.json`); } });
+  assert.equal(seen, true);
+});
+
+test('a missing picture file names the beat', { skip, timeout: 120000 }, () => {
+  const p = project();
+  assert.throws(() => preview(p.ctx(), { run: () => {}, pictureFor: (i) => (i === 1 ? { file: path.join(p.dir, 'gone.png') } : null) }), /beat 2.*picture.*gone\.png/s);
+});
