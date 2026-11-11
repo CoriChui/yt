@@ -1,7 +1,7 @@
 // A temporary computer voice (made for the storyboard draft and the voice-to-picture check) must never reach a
 // final. One test, shared by the QA gate (rule draft-voice-in-final) and yt doctor. It reads three things:
 // voice.file pointing at a draft file, a preview the gate reads that has a .draft-voice.json marker next to it,
-// and any draft file named in the cut list.
+// and a draft file the cut list names as a file (media, sound cues, voice.file).
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -25,9 +25,20 @@ export function draftVoiceProblems({ config, root, raw = null, previews = [] }) 
       if (JSON.parse(fs.readFileSync(`${p}.draft-voice.json`, 'utf8')).draftVoice === true) out.push(`${path.basename(p)} was made with a draft voice: build the preview again without a voice override`);
     } catch { /* no marker, or one that cannot be read: not a draft */ }
   }
+  // only the keys that name a file: a label, voice line or note that mentions the name is text, and must never
+  // block a build (the timeline step refuses this on every build, with no waiver)
   if (raw) {
-    const hit = JSON.stringify(raw).match(/[^"\\/]*draft-(?:sb-voice-|voice\.)[^"\\]*/);
-    if (hit) out.push(`the cut list names a draft voice file (${hit[0]})`);
+    const hit = cutFiles(raw).find(isDraftFile);
+    if (hit) out.push(`the cut list names a draft voice file (${path.basename(hit)})`);
   }
   return out;
+}
+
+// the file paths a cut list names: media values, sound cue files and a voice.file
+function cutFiles(raw) {
+  const files = [];
+  if (raw.media && typeof raw.media === 'object') files.push(...Object.values(raw.media));
+  if (Array.isArray(raw.sfx)) files.push(...raw.sfx.map((c) => c?.file));
+  if (raw.voice && typeof raw.voice === 'object') files.push(raw.voice.file);
+  return files.filter((f) => typeof f === 'string' && f);
 }

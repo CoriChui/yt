@@ -72,7 +72,24 @@ test('draftVoiceProblems: voice.file in the draft files, a marker beside the pre
   const prev = path.join(dir, 'cut.mp4');
   fs.writeFileSync(`${prev}.draft-voice.json`, '{"draftVoice":true}');
   assert.equal(draftVoiceProblems({ config: {}, root: dir, previews: [prev] }).length, 1);
-  assert.equal(draftVoiceProblems({ config: {}, root: dir, raw: { x: '/o/audio/draft-sb-voice-1.wav' } }).length, 1);
+  assert.equal(draftVoiceProblems({ config: {}, root: dir, raw: { media: { V: '/o/audio/draft-sb-voice-1.wav' } } }).length, 1);
+});
+
+test('draftVoiceProblems reads only the cut list keys that name files: media, sfx files and voice.file', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-dvk-'));
+  const clean = { media: { A: '/o/raw/session.mp4' }, beats: [{ src: 'A', in: 0, dur: 1 }] };
+  const check = (raw) => draftVoiceProblems({ config: {}, root: dir, raw });
+  assert.equal(check({ ...clean, media: { A: '/o/raw/session.mp4', V: '~/Movies/x/audio/draft-voice.wav' } }).length, 1);
+  assert.equal(check({ ...clean, sfx: [{ at: '0:01', file: 'draft-sb-voice-ab12.wav' }] }).length, 1);
+  assert.equal(check({ ...clean, voice: { file: 'out/audio/draft-sb-voice-ab12.wav' } }).length, 1);
+  // a label, a voice line, a note or a decision that only mentions the name is text, not a file
+  const talk = structuredClone(clean);
+  talk.name = 'draft-voice.wav test';
+  talk.beats[0].label = 'why draft-voice.wav never ships';
+  talk.beats[0].voice = 'The file draft-sb-voice-ab12.wav is only for the storyboard.';
+  talk.beats[0].note = 'see draft-voice.words.json';
+  talk.beats[0].qa = { allow: ['x'], why: 'mentions draft-voice.wav' };
+  assert.deepEqual(check(talk), []);
 });
 
 test('the final gate refuses a draft voice file as voice.file, and a waiver cannot let it through', { skip, timeout: 120000 }, async () => {
