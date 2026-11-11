@@ -5,10 +5,13 @@
 // the text only as one JSON data block with every `<` written as <, and writes it with textContent.
 // Every x on every lane goes through timeToX (timeline-nav.mjs), never a plain seconds-to-pixels scale, so the
 // lanes stay in line when a minimum block width makes the lane wider than the page.
+import { relative, sep } from 'node:path';
 import { fmtTimeline } from '../../roughcut/lib/timeline.mjs';
 import { beatAtX, laneLayout, navSource, timeToX } from './timeline-nav.mjs';
 
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+// a relative link with each segment URL-encoded, so # ? % and spaces in a path still load (same as sheet.mjs)
+const hrefTo = (from, to) => relative(from, to).split(sep).map((x) => (x === '..' ? x : encodeURIComponent(x))).join('/');
 const num = (v) => (Number.isFinite(v) ? Math.round(v * 100) / 100 : 0);
 // JSON for a <script type="application/json"> block: no raw `<` (so no </script> or <!--), no line separators
 const jsonForScript = (v) => JSON.stringify(v).replace(/</g, '\\u003c').replace(/[\u2028\u2029]/g, (c) => '\\u' + c.charCodeAt(0).toString(16));
@@ -27,7 +30,8 @@ const STATUS = {
 };
 function statusMark(status) {
   const s = STATUS[status];
-  return s ? { stroke: ` stroke="#1d2329" stroke-width="${s.width}"${s.dash ? ` stroke-dasharray="${s.dash}"` : ''}`, glyph: s.glyph, word: s.word } : null;
+  // the outline itself is drawn by the stylesheet ([data-status] rules), because a stylesheet rule beats a presentation attribute
+  return s ? { attr: ` data-status="${status}"`, glyph: s.glyph, word: s.word } : null;
 }
 
 const CSS = `
@@ -49,8 +53,12 @@ const CSS = `
 .tl .tl-lane{display:block;border-bottom:1px solid #eef1f3}
 .tl .tl-empty{font-size:11px;fill:#5b6670}
 .tl .tl-beat{cursor:pointer;stroke:#fff;stroke-width:1}
-.tl .tl-beat:focus{outline:none;stroke:#1d2329;stroke-width:3}
-.tl .tl-beat.tl-sel{stroke:#1d2329;stroke-width:3}
+.tl .tl-beat[data-status="final"]{stroke:#1d2329;stroke-width:2.5}
+.tl .tl-beat[data-status="stand-in"]{stroke:#1d2329;stroke-width:2;stroke-dasharray:4 2}
+.tl .tl-beat[data-status="card"]{stroke:#1d2329;stroke-width:2;stroke-dasharray:1 2}
+.tl .tl-beat.tl-sel{outline:3px solid #1d2329;outline-offset:-4px}
+.tl .tl-beat:focus{outline:3px solid #2f7fd1;outline-offset:2px}
+.tl .tl-panel img{display:block;max-width:100%;max-height:260px;margin:0 0 8px}
 .tl .tl-num{font-size:11px;fill:#fff;text-anchor:middle;pointer-events:none}
 .tl .tl-mark{font-size:11px;fill:#fff;text-anchor:end;pointer-events:none}
 .tl .tl-peak{stroke:#1d2329;stroke-width:1;pointer-events:none}
@@ -94,16 +102,17 @@ const peakColor = (config, peak) => {
 
 function svgLane(lane, width, inner, label) {
   const h = LANES[lane];
-  return `<svg class="tl-lane" data-lane="${lane}" role="img" aria-label="${esc(label)}" width="${width}" height="${h}" viewBox="0 0 ${width} ${h}"><title>${esc(label)}</title>${inner}<line class="tl-ph" x1="0" x2="0" y1="0" y2="${h}"/></svg>`;
+  return `<svg class="tl-lane" data-lane="${lane}" role="group" aria-label="${esc(label)}" width="${width}" height="${h}" viewBox="0 0 ${width} ${h}"><title>${esc(label)}</title>${inner}<line class="tl-ph" x1="0" x2="0" y1="0" y2="${h}"/></svg>`;
 }
 const emptyNote = (lane, text) => `<text class="tl-empty" x="6" y="${Math.round(LANES[lane] / 2) + 4}">${esc(text)}</text>`;
 
 /**
  * timeline: the model from buildTimeline. config: the loaded config (look.sketch, story.thresholds, storyboard.timeline).
+ * htmlDir: the folder the page is written to; frame images are linked relative to it.
  * draft: { ok: true, videoHref, beats: [{ start, end, previewStart, previewLen }] } or { ok: false, why } or absent.
  * Returns { css, body, script }.
  */
-export function timelineHtml(timeline, { config, draft = null } = {}) {
+export function timelineHtml(timeline, { config, draft = null, htmlDir = null } = {}) {
   const beats = timeline.beats ?? [];
   const cfg = config?.storyboard?.timeline ?? {};
   const layout = laneLayout(beats, { pagePx: cfg.lanePx ?? 1100, minBlockPx: cfg.minBlockPx ?? 6 });
@@ -149,7 +158,7 @@ export function timelineHtml(timeline, { config, draft = null } = {}) {
     const mark = statusMark(b.status);
     if (mark) anyStatus = true;
     const label = `beat ${b.n}, ${b.time}, ${num(b.len)} s: ${b.label ?? ''}${b.status ? `, ${b.status}` : ''}`;
-    beatLane += `<rect class="tl-beat" data-n="${b.n}" tabindex="0" x="${num(k.x)}" y="2" width="${num(k.w)}" height="${LANES.beats - 4}" fill="${esc(colorOf(config, b.shows))}"${mark ? mark.stroke : ''}><title>${esc(label)}</title></rect>`;
+    beatLane += `<rect class="tl-beat" data-n="${b.n}" tabindex="0" x="${num(k.x)}" y="2" width="${num(k.w)}" height="${LANES.beats - 4}" fill="${esc(colorOf(config, b.shows))}"${mark ? mark.attr : ''} role="button" aria-label="${esc(label)}"><title>${esc(label)}</title></rect>`;
     if (k.w >= 18) beatLane += `<text class="tl-num" x="${num(k.x + k.w / 2)}" y="30">${b.n}</text>`;
     if (mark && k.w >= 12) beatLane += `<text class="tl-mark ${esc(b.status)}" x="${num(k.x + k.w - 3)}" y="${LANES.beats - 6}">${mark.glyph}</text>`;
     if (b.peak) {
@@ -254,14 +263,14 @@ export function timelineHtml(timeline, { config, draft = null } = {}) {
 
   // side panel: static frame, filled by the page script with textContent
   const fields = [['label', 'Beat'], ['time', 'Time'], ['scene', 'Scene'], ['voice', 'Voice line'], ['goal', 'Goal'], ['evidence', 'Evidence'], ['note', 'Note'], ['decisions', 'Decisions'], ['shows', 'Shows'], ['peak', 'Peak'], ['status', 'Status'], ['why', 'Why'], ['frame', 'Picture'], ['hash', 'Beat hash']];
-  const panel = `<aside class="tl-panel" id="tl-panel" aria-live="polite"><p id="tl-panel-empty">Select a beat to read it in full.</p><dl id="tl-panel-fields" hidden>${fields.map(([id, name]) => `<dt>${name}</dt><dd id="tl-f-${id}"></dd>`).join('')}</dl></aside>`;
+  const panel = `<aside class="tl-panel" id="tl-panel" aria-live="polite"><p id="tl-panel-empty">Select a beat to read it in full.</p><img id="tl-f-img" alt="" hidden><dl id="tl-panel-fields" hidden>${fields.map(([id, name]) => `<dt>${name}</dt><dd id="tl-f-${id}"></dd>`).join('')}</dl></aside>`;
 
   // data block
   const draftBeats = beats.map((b) => ({
     n: b.n, label: b.label, scene: b.scene, start: b.start, end: b.end, time: b.time, len: b.len, shows: b.shows, peak: b.peak,
     goal: b.goal, evidence: b.evidence, note: b.note, voice: b.voice, decisions: b.decisions, hash8: b.hash8,
     status: b.status ?? null, why: b.why ?? null, over: overBy.get(b.n) ?? 0,
-    frame: b.frame ? { kind: b.frame.kind ?? null, card: b.frame.card ?? null, note: b.frame.note ?? null } : null,
+    frame: b.frame ? { kind: b.frame.kind ?? null, card: b.frame.card ?? null, note: b.frame.note ?? null, src: b.frame.image && htmlDir ? hrefTo(htmlDir, b.frame.image) : null } : null,
   }));
   const data = { title: timeline.title, totalSec: timeline.totalSec, beats: draftBeats, layout, draft: videoOk ? { videoHref: draft.videoHref, beats: draft.beats } : null };
 
@@ -313,6 +322,9 @@ function fill(i) {
   setText('tl-f-status', b.status || 'not set');
   setText('tl-f-why', b.why || '');
   setText('tl-f-frame', b.frame ? [b.frame.kind, b.frame.card, b.frame.note].filter(Boolean).join(', ') : '');
+  var img = document.getElementById('tl-f-img');
+  if (b.frame && b.frame.src) { img.setAttribute('src', b.frame.src); img.setAttribute('alt', 'frame of beat ' + b.n); img.hidden = false; }
+  else { img.removeAttribute('src'); img.hidden = true; }
   setText('tl-f-hash', b.hash8 || '');
   setText('tl-name', 'beat ' + b.n + ': ' + (b.label || ''));
 }

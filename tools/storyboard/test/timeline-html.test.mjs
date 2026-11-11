@@ -85,7 +85,7 @@ test('scene bands match the model, a diamond per peak, ruler ticks match, one in
   assert.equal((p.body.match(/class="tl-tick"/g) || []).length, t.ticks.length)
   assert.equal((p.body.match(/<tr class="tl-row"/g) || []).length, t.beatCount)
   for (const s of t.scenes) assert.ok(p.body.includes(`>${s.scene}<`))
-  assert.match(p.body, /<svg[^>]*role="img"/)
+  assert.match(p.body, /<svg[^>]*role="group"/)
   assert.match(p.body, /<title>/)
 })
 
@@ -224,4 +224,54 @@ test('the numbers line shows the model numbers, and each finding with a beat get
   assert.ok(p.body.includes(`${t.numbers.artifactPct}%`))
   assert.match(p.body, /story-missing/)
   assert.equal((p.body.match(/class="tl-find /g) || []).length, t.findings.filter((f) => f.beats.length).length)
+})
+
+test('the status outline is in the stylesheet, not overridden, and selection and focus keep it', () => {
+  const t = build(loadFixtureCut())
+  t.beats[0].status = 'final'
+  t.beats[1].status = 'stand-in'
+  t.beats[2].status = 'card'
+  const p = timelineHtml(t, { config })
+  const rects = [...p.body.matchAll(/<rect class="tl-beat"[^>]*>/g)].map((m) => m[0])
+  assert.match(rects[0], /data-status="final"/)
+  assert.match(rects[1], /data-status="stand-in"/)
+  assert.match(rects[2], /data-status="card"/)
+  assert.doesNotMatch(rects.join(''), / stroke(-width|-dasharray)?=/, 'no presentation attribute for the stylesheet to override')
+  const rule = (sel) => p.css.match(new RegExp(sel.replace(/[[\]"]/g, '\\$&') + '\\{([^}]*)\\}'))?.[1] ?? ''
+  assert.match(rule('.tl .tl-beat[data-status="final"]'), /stroke:#1d2329/)
+  assert.match(rule('.tl .tl-beat[data-status="stand-in"]'), /stroke-dasharray:4 2/)
+  assert.match(rule('.tl .tl-beat[data-status="card"]'), /stroke-dasharray:1 2/)
+  // selection and focus use outline, never stroke, and differ from each other
+  const sel = rule('.tl .tl-beat.tl-sel')
+  const foc = rule('.tl .tl-beat:focus')
+  assert.ok(sel && foc)
+  assert.doesNotMatch(sel + foc, /stroke/)
+  assert.notEqual(sel, foc)
+})
+
+test('lane svgs are groups and the focusable blocks have a role and a label', () => {
+  const p = timelineHtml(build(loadFixtureCut()), { config })
+  assert.doesNotMatch(p.body, /<svg[^>]*role="img"/)
+  assert.equal((p.body.match(/<svg[^>]*role="group"[^>]*aria-label=/g) || []).length, 6)
+  for (const m of p.body.matchAll(/<rect class="tl-beat"[^>]*>/g)) assert.match(m[0], /role="button" aria-label="beat \d+/)
+})
+
+test('the side panel gets the frame image with an escaped relative src, or the card text', () => {
+  const raw = loadFixtureCut()
+  const t = build(raw)
+  const dir = '/out/storyboard'
+  t.beats[0].frame = { beat: 1, kind: 'footage', image: '/out/frames/a b#1?%20 "q".jpg' }
+  t.beats[1].frame = { beat: 2, kind: 'placeholder', image: null, card: 'the bell <rings> here' }
+  const p = timelineHtml(t, { config, htmlDir: dir })
+  const data = JSON.parse(dataOf(p))
+  assert.equal(data.beats[0].frame.src, '../frames/a%20b%231%3F%2520%20%22q%22.jpg')
+  assert.equal(data.beats[1].frame.src, null)
+  assert.equal(data.beats[1].frame.card, 'the bell <rings> here')
+  assert.match(p.body, /<img id="tl-f-img" alt="" hidden>/)
+  assert.doesNotMatch(p.body, /a b#1/)
+  assert.match(p.script, /tl-f-img/)
+  assert.match(p.script, /setAttribute\('src'/)
+  // no htmlDir: no src, the page still draws
+  const q = timelineHtml(t, { config })
+  assert.equal(JSON.parse(dataOf(q)).beats[0].frame.src, null)
 })
