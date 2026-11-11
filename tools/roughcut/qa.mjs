@@ -368,6 +368,8 @@ async function pixelChecks(I, flag, plans, fxTargets, meta) {
   const { beats, th, frame, cut, picks, config, total } = I;
   const preview = I.previewFile;
   const out = { thumbs: null, frameFiles: [], tmp: null, stale: null, perBeat: null };
+  // the beat loop (yt cut beat) checks the layout data of a few beats and never rebuilds the preview: no pixel layer, and an old preview is not a fault there
+  if (I.opts.layoutOnly) return out;
   if (!fs.existsSync(preview)) {
     flag(beats[0], 'stale-preview', 'error', `no preview at ${preview} (run yt cut preview --focus); pixel checks skipped`, 0);
     return out;
@@ -887,7 +889,7 @@ export function report(I, { flags, meta, pixels }) {
   // remember what each checked beat looked like, so --changed knows what to check next time, and
   // (on a gate) the size and time of every waived beat's source, so the next gate can list the ones that changed
   const previewThere = fs.existsSync(I.previewFile);
-  if (!opts.noState && (previewThere || opts.gate)) {
+  if (!opts.noState && !opts.layoutOnly && (previewThere || opts.gate)) {
     // a partial run keeps the beats it did not check only when they were checked by the same rules
     const state = { rules: I.rules, beats: I.only && I.last && !I.rulesChanged ? { ...I.last.beats } : {}, waivers: { ...(I.last?.waivers ?? {}) } };
     if (previewThere) {

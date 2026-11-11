@@ -181,7 +181,7 @@ export function prevCamOf(cut, i, lastCam) {
   return lastCam.get(i - 1) ?? null;
 }
 
-export async function focus({ root, config, file: listFile, raw }, { only = null, plan: plan_ = false, still = false, final = false } = {}) {
+export async function focus({ root, config, file: listFile, raw }, { only = null, plan: plan_ = false, still = false, stillAt = '2', final = false } = {}) {
   const subsFile = path.resolve(root, expandHome(config.captions.srt ?? 'captions.srt'));
   const subsCaps = fs.existsSync(subsFile) ? readCaptions(fs.readFileSync(subsFile, 'utf8')) : null;
   const cut = readCut(raw, { config });
@@ -365,6 +365,6 @@ export async function focus({ root, config, file: listFile, raw }, { only = null
   console.log(report.join('\n'));
   if (plan_) return shots.length;
   // renders whose key hasn't changed are kept by render.mjs
-  await renderShots([list, ...(still ? ['--still', '--at', '2'] : []), ...(final ? ['--final'] : [])]);
+  await renderShots([list, ...(still ? ['--still', '--at', String(stillAt)] : []), ...(final ? ['--final'] : [])]);
   return shots.length;
 }
