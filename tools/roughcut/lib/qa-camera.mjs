@@ -62,6 +62,12 @@ export function fitMove(a, b, w = GRAY_W, h = GRAY_H) {
   return { scale: best.s, dx: best.dx / w, dy: best.dy / h, gain: base > 0 ? best.d / base : 1, base };
 }
 
+/** Does the shot declare a camera move between ideas (transition type camera, with a cause)? Such a beat may move; the transition budget counts it. */
+export const declaresCamera = (shot) => {
+  const tr = shot?.transition;
+  return !!tr && typeof tr === 'object' && tr.type === 'camera' && String(tr.cause ?? '').trim() !== '';
+};
+
 /**
  * The scale a beat may gain from the kit's own slow drift (tools/motion/src/kit): `rate` a second (config motion.drift, or motion.peakDrift on a
  * story peak) over the `sec` seconds the two frames are apart (the beat's length times span). The drift is the kit's, capped by config, so it is not a camera move.

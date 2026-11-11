@@ -20,13 +20,11 @@ export const TOKENS = {
   motionBlur: { k: 0.01, max: 8 },
   /** share of the frame width a held thing creeps in 0.64 s while it holds (the measured carousel hold is 1.5 percent) */
   creep: 0.015,
-  /** drift: scale growth per second. `rate` on any designed hold, `peak` on a story peak. Nothing may ask for more. */
-  drift: { rate: 0.005, peak: 0.02 },
+  /** drift: scale growth per second, off by default (a hold stays still). A channel may set `rate` for a hold and `peak` for a story peak in config; nothing may ask for more. */
+  drift: { rate: 0, peak: 0 },
   /** old things drop to this level while the new one is marked (designed text holds only, never footage) */
   dim: 0.3,
   grain: 0.02,
-  /** a designed hold may sit near-still this long; after it something drifts, builds or pulses */
-  deadSec: 4,
   transitions: { budget: 3 },
 }
 
@@ -66,7 +64,7 @@ export function tokenProblems(tok) {
 }
 
 /**
- * The token table from config `motion`: the flat keys (drift, peakDrift, grain, deadSec, transitions.budget) first, then
+ * The token table from config `motion`: the flat keys (drift, peakDrift, grain, transitions.budget; an old deadSec is ignored) first, then
  * `motion.tokens` on top (a channel's own overrides). The renderer passes the result to a scene as its `tokens` prop.
  */
 export function tokensFromConfig(motion) {
@@ -74,7 +72,6 @@ export function tokensFromConfig(motion) {
   const flat = {}
   if (m.drift !== undefined || m.peakDrift !== undefined) flat.drift = { ...(m.drift !== undefined ? { rate: m.drift } : {}), ...(m.peakDrift !== undefined ? { peak: m.peakDrift } : {}) }
   if (m.grain !== undefined) flat.grain = m.grain
-  if (m.deadSec !== undefined) flat.deadSec = m.deadSec
   if (m.transitions?.budget !== undefined) flat.transitions = { budget: m.transitions.budget }
   return mergeTokens(m.tokens, mergeTokens(flat))
 }

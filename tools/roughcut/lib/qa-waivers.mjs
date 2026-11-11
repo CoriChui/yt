@@ -30,7 +30,7 @@ export const RULES = [
   // designed beats
   'camera-move', 'caption-overlap', 'edge-text', 'empty-start', 'empty-end',
   // look of designed scenes (provisional)
-  'frame-height', 'backdrop-mismatch', 'heading-overlap','dead-stretch', 'one-stagger', 'linear-move', 'reference-distance',
+  'frame-height', 'backdrop-mismatch', 'heading-overlap', 'one-stagger', 'linear-move', 'reference-distance',
   // repeated footage
   'replayed-footage',
   // words
@@ -39,9 +39,11 @@ export const RULES = [
   'waiver',
 ];
 
+/** Rules that no longer exist: an old waiver naming one is accepted and does nothing. */
+const RETIRED = ['dead-stretch'];
 const waives = (allow, rule) => allow.some((a) => rule === a || rule.startsWith(`${a}-`));
 const isPrivacy = (name) => name === 'privacy' || name.startsWith('privacy-');
-const isKnown = (name) => RULES.some((r) => r === name || r.startsWith(`${name}-`));
+const isKnown = (name) => RETIRED.includes(name) || RULES.some((r) => r === name || r.startsWith(`${name}-`));
 
 /** Waiver problems for the beats: [{ beat, label, rule: 'waiver', severity: 'error', evidence }]. beats carry { n, label, allow, why }. */
 export function checkWaivers(beats) {

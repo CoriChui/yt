@@ -16,7 +16,7 @@ They were measured frame by frame on 15 moments from four reference videos and o
 - `kit/tokens.mjs`: the number table (`TOKENS`), `durFor(frac)`, `driftRate`, `mergeTokens`.
 - `kit/ease.mjs`: one curve per kind of move (`EASE`), `ramp`, `mv`.
 - `kit/timing.mjs`: `chain` (overlap sequencer), `crowd`, `onVoice`, `holdFor`, `bump`, `creep`, `dimLevel`, `markK`.
-- `kit/kit.tsx`: `Stage` (backdrop, drift, grain), `Surface`, `Enter` by kind, `Words` (blur to sharp, tracked, letters), `Wire` (draws, then travelling dots), `Mark` (dim and mark), `MotionBlur`, `Grain`.
+- `kit/kit.tsx`: `Stage` (backdrop, optional drift, grain), `Surface`, `Enter` by kind, `Words` (blur to sharp, tracked, letters), `Wire` (draws, then travelling dots), `Mark` (dim and mark), `MotionBlur`, `Grain`.
 - `kit/transitions.tsx`: `Push`, `Iris`, `Carry`, `Camera` and `Layer`. Maths in `kit/transition-math.mjs`.
 - `KitPreview` (a composition in the motion Root): every piece in 12 seconds. Render a still of it to see what a piece looks like before you use it.
 
@@ -24,13 +24,13 @@ A scene is a function of `t` (seconds since its shot started). No wall clock, no
 
 ## The rules
 
-1. One hero move at a time. Everything else is still, a slow drift, or dimmed to about 30 percent. Two fast things at once and the viewer reads neither.
+1. One hero move at a time. Everything else is still or dimmed to about 30 percent. Two fast things at once and the viewer reads neither.
 2. Land, then hold, then act. After a hero entrance settles, nothing big moves for 0.4 to 0.6 s.
 3. A duration follows the size of the move, not one number for everything. Use `durFor` or the kind table. Nothing in the references uses one time for all sizes.
 4. One curve per kind of move (numbers.md, "Easing"). Opacity is linear, never a spring. Only small tiles overshoot. Wipes, slides, morphs and text land flat.
 5. Stagger is not one number. Letters one frame apart. Words on the voice (`onVoice`). Three to five siblings 0.33 s apart. A crowd (over 20) all done in about a second (`crowd`).
 6. Text the viewer must read stays up for `holdFor(words)`. This is the framework's one reading-time number (`tools/core/lib/reading.mjs`, config `story.thresholds`). The 0.4 s plus 0.33 s a word you may see in the reference notes is how long text sits in fast showcase reels. Never use it as a hold.
-7. A designed hold never sits near-still for more than `motion.deadSec` (4 s). After that something drifts, builds or pulses. `Stage` drifts the content at `motion.drift` (0.5 percent a second). A story peak may use `peak` (2 percent a second). Nothing may ask for more than the cap.
+7. A hold stays still. There is no idle drift: `motion.drift` and `motion.peakDrift` are 0 by default, and nothing may ask for more than the cap a channel sets. A deliberate camera move between ideas is fine (the `Camera` transition, with a cause, in the transition budget). A faint glow behind one hero object is fine.
 8. Dim-and-mark is for designed text holds only: the old line drops to about 30 percent while the new one lights, in the same frame. On footage a highlight stays an underline (docs/decisions/0003).
 9. A hard cut is the default. A transition needs a cause (what became what) and counts against the video's budget (config `motion.transitions.budget`, 3). Declare it in the shot: `"transition": { "type": "iris", "cause": "the click" }`. `transitionProblems` checks it.
 10. One backdrop for every shot in the video. Colours come from the theme (`look.motion`), never from a literal in a scene. No episode colours as defaults: the neutral dark is the default, a channel sets its own.
@@ -52,7 +52,7 @@ Reference strips come from the owner's chosen previews or from the owner's own r
 
 - Brief with a real reference and the kit pieces by name. The brief template is in `docs/how-to/make-a-motion-scene.md`.
 - End every motion brief with "ask me as many questions as you need". An agent that guesses a timing is the usual source of a dull scene.
-- Ask for three to five versions of a hard moment, then have the agent self-review each one for dead time (a stretch over `deadSec` with no change) before showing any.
+- Ask for three to five versions of a hard moment, then have the agent self-review each one for equal stagger and for an idea that does not read muted before showing any.
 - Test a 20 second loop of the moment before a full scene. A loop is one render and one look.
 - Send notes as one numbered batch with timeline times, not one at a time.
 - A note that repeats goes into known-mistakes.md, not only into the video.

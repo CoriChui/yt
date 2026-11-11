@@ -1,6 +1,6 @@
 // One picture held on screen: it fills the frame ('cover') or sits whole on the one backdrop at the shot height ('contain', for a
-// portrait picture or one that must not be cropped: soft corners, a soft shadow). A designed hold never sits still: it drifts toward
-// a point at the config rate (about 0.5 percent a second), or follows `push` (a slow push-in for a story peak, see AGENTS.md).
+// portrait picture or one that must not be cropped: soft corners, a soft shadow). A designed hold stays still unless config sets a drift
+// (motion.drift, off by default), or it follows `push` (a slow push-in for a story peak, see AGENTS.md).
 // Optional: a hand-drawn loop around one part of it, timed to the voice. The picture comes from the motion list ("file:~/path.png");
 // nothing here is drawn or invented. `imageSize` is the picture's own size, measured by the renderer, so the corners hug a contained picture.
 import React from 'react';

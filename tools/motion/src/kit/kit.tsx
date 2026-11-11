@@ -133,9 +133,9 @@ export const Grain: React.FC<{ opacity?: number; seed?: number }> = ({ opacity, 
 };
 
 /**
- * The stage of every kit scene: the backdrop over the whole frame, the 1920 x 1080 design box with a slow idle drift on the
- * content (the backdrop stays put), and the grain over everything. The drift is held to the config cap (`tokens.drift`): a plain
- * hold drifts 0.5 percent a second, a story peak (`peak`) 2 percent. `drift={0}` keeps a scene still.
+ * The stage of every kit scene: the backdrop over the whole frame, the 1920 x 1080 design box with an optional idle drift on the
+ * content (the backdrop stays put), and the grain over everything. The drift is off by default and held to the config cap
+ * (`tokens.drift`, motion.drift and motion.peakDrift): with the default config a scene stays still. `drift={0}` keeps a scene still.
  * The backdrop is the one every tool draws (look.motion.backdrop, backdrop.mjs).
  */
 export const Stage: React.FC<{ theme: Theme; tokens?: Partial<Tokens>; drift?: number; peak?: boolean; grain?: boolean; children: React.ReactNode }> = ({ theme, tokens, drift, peak, grain = true, children }) => {

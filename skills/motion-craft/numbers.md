@@ -71,12 +71,11 @@ Only small tiles bounce.
 | Wipe seed | a disc starts at the cause, radius about 3 px |
 | Glow | one object in a frame at most |
 
-## Drift (motion that never stops)
+## Drift (off by default)
 
-- A plain designed hold: scale grows 0.5 percent a second (`drift.rate`).
-- A story peak: 2 percent a second (`drift.peak`).
-- The scene or the config may ask for less, never more than the cap (`driftRate`).
-- The backdrop stays put. Only the content drifts.
+- A plain designed hold: `drift.rate` is 0. A story peak: `drift.peak` is 0. The owner ruled out idle drift.
+- A channel may set a cap in config (`motion.drift`, `motion.peakDrift`). The scene may ask for less, never more than the cap (`driftRate`).
+- The backdrop stays put. Only the content would drift.
 - Reference holds were measured creeping 2.3 percent of the width a second; the cap is lower on purpose.
 
 ## Surface (the finishing layer)

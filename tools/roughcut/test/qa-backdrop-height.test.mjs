@@ -6,8 +6,8 @@ import { test } from 'node:test';
 import { backdropOf } from '../../motion/src/backdrop.mjs';
 import { backdropModel, checkHeights, contentBox, heightVerdict, unionBox } from '../lib/qa-height.mjs';
 import { beatEdge, checkBackdropEdges, commonColour, cornerColours } from '../lib/qa-backdrop.mjs';
-import { DEFAULT_QA } from '../lib/qa-config.mjs';
-import { checkCamera, cameraProblem, driftAllowance } from '../lib/qa-camera.mjs';
+import { DEFAULT_MOTION, DEFAULT_QA } from '../lib/qa-config.mjs';
+import { checkCamera, cameraProblem, driftAllowance, declaresCamera } from '../lib/qa-camera.mjs';
 
 const W = 96;
 const H = 54;
@@ -86,4 +86,20 @@ test('camera-move: the kit drift is allowed up to the config rate, and more than
   assert.match(cameraProblem({ ...m, scale: 1.06 }, 0.65, cfg, allow), /camera move/);
   assert.deepEqual(checkCamera([{ beat: 2, move: m, span: 0.65, sec: 8 }], cfg, { rate: 0.005 }), []);
   assert.equal(checkCamera([{ beat: 2, move: m, span: 0.65 }], cfg, { rate: 0.005 }).length, 1, 'no length given: no allowance');
+});
+
+test('camera-move: a still hold passes with the default config, and the default allowance is zero', () => {
+  const still = { scale: 1.001, dx: 0, dy: 0, gain: 0.1, base: 5 };
+  assert.deepEqual(checkCamera([{ beat: 1, move: still, span: 0.65, sec: 8 }]), []);
+  assert.equal(driftAllowance({ rate: DEFAULT_MOTION.drift }, 8, 0.65), 0);
+  assert.equal(DEFAULT_MOTION.drift, 0);
+  assert.equal(DEFAULT_MOTION.peakDrift, 0);
+});
+
+test('camera-move: a shot that declares a camera transition (with its cause) may move, any other shot may not', () => {
+  assert.equal(declaresCamera({ transition: { type: 'camera', cause: 'the focus moves from the file to the test' } }), true);
+  assert.equal(declaresCamera({ transition: 'camera' }), false, 'no cause, no allowance');
+  assert.equal(declaresCamera({ transition: { type: 'iris', cause: 'x' } }), false);
+  assert.equal(declaresCamera({}), false);
+  assert.equal(declaresCamera(undefined), false);
 });

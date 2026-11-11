@@ -120,7 +120,7 @@
     "focus": { "lateAt": 0.7, "drawAfterKind": 0.55 },
     "guards": { "lateElementSec": 0.5, "lateFootageShare": 0.04, "revealSec": 0.5, "cardStartSec": 0.25, "cardStepSec": 0.8 },
     "look": {
-      "provisional": true, "deadArea": 0.02,
+      "provisional": true,
       "staggerMin": 7, "staggerTol": 0.01,
       "fps": 6, "fitShrink": 2, "minDiff": 0.6, "maxGain": 0.75, "linearMinSteps": 4, "linearMinSpeed": 0.08, "linearCv": 0.15,
       "refDir": "skills/motion-craft/refs", "refBlocks": [16, 9], "refFrames": 8, "refW": 64, "refH": 36, "refMaxDistance": 0.25
@@ -171,7 +171,7 @@
   "moments": { "longToolMs": 120000, "turnGapMs": 60000, "approxMs": 30000, "sessionLogs": null, "entrypoints": ["cli"], "footageDirs": ["~/Movies"] },
   "motion": {
     "skillsRepo": "https://github.com/remotion-dev/skills.git", "skillsCommit": "a2824c67f8b4585c294a8101db9f9f0ad3c643f8",
-    "tokens": {}, "transitions": { "budget": 3 }, "deadSec": 4, "grain": 0.02, "drift": 0.005, "peakDrift": 0.02
+    "tokens": {}, "transitions": { "budget": 3 }, "grain": 0.02, "drift": 0, "peakDrift": 0
   },
   "storyboard": { "columns": 3, "tileWidth": 640, "sheetBeats": 12, "font": "/System/Library/Fonts/Supplemental/Arial Unicode.ttf" },
   "wall": { "enabled": false, "cwd": null, "probes": [] },

@@ -1,6 +1,5 @@
 // Look rules for designed beats (a motion scene). The thresholds are in config qa.look and are provisional
 // (like qa.stillPicture): they are start values until the channel's own data replaces them. Every rule is a warning.
-//   dead-stretch        the picture stays near-still for longer than motion.deadSec (4 s): nothing drifts, builds or pulses
 //   one-stagger         more than six siblings arrive at equal gaps (one stagger for a whole crowd)
 //   linear-move         a whole-picture move at constant speed that is not a drift (an eased move speeds up and slows down)
 //   reference-distance  sampled frames of a scene against its reference strip in skills/motion-craft/refs/
@@ -8,24 +7,8 @@
 
 import { DEFAULT_QA } from './qa-config.mjs';
 import { fitMove } from './qa-camera.mjs';
-import { stillStretch } from './qa-extra.mjs';
 
-const DEAD_SEC = 4;
 const pct = (v, d = 1) => `${(v * 100).toFixed(d)}%`;
-
-// ---- dead-stretch ----
-
-/**
- * The longest near-still stretch of frames [k0, k1) of a gray clip g ({ buf, n, count, w, h, fps }), judged over windows of
- * deadSec seconds with at most qa.look.deadArea of the frame changing. Returns a flag { rule, severity, evidence, t } or null.
- * t is seconds into the clip. A drift that moves more than deadArea of the frame is motion, a drift that does not is still.
- */
-export function deadStretch(g, k0, k1, { cfg = DEFAULT_QA, deadSec = DEAD_SEC } = {}) {
-  const st = stillStretch(g, k0, k1, { cfg, sec: deadSec, area: cfg.look.deadArea });
-  if (st.sec <= 0) return null;
-  const sec = st.sec + 1 / g.fps;
-  return { rule: 'dead-stretch', severity: 'warn', t: st.t, evidence: `the picture is near-still for ${sec.toFixed(1)} s from ${st.t.toFixed(1)} s into the clip (at most ${deadSec} s): something should drift, build or pulse` };
-}
 
 // ---- one-stagger ----
 

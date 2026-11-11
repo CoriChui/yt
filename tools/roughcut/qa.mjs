@@ -51,7 +51,7 @@ import { checkStamp, cutStampOf } from './lib/stamp.mjs';
 import { applySeverity, rulesKey } from './lib/qa-state.mjs';
 import { applyWaivers, changedWaivers, checkWaivers, sourceSignature } from './lib/qa-waivers.mjs';
 import { measureStill } from './lib/still.mjs';
-import { checkCamera, checkCaptionZone, fitMove, grayOfFile, linesInCaptionZone } from './lib/qa-camera.mjs';
+import { checkCamera, checkCaptionZone, declaresCamera, fitMove, grayOfFile, linesInCaptionZone } from './lib/qa-camera.mjs';
 import { checkEdgeRows, checkEmptyEnd, checkEmptyStart, contentShare, edgeInk, rgbFrame } from './lib/qa-designed.mjs';
 import { checkCardRows, checkRealFootage } from './lib/qa-layout.mjs';
 import { checkHeadingOverlap } from './lib/qa-heading.mjs';
@@ -59,7 +59,7 @@ import { checkReplay } from './lib/qa-replay.mjs';
 import { checkUnderlineRows, hexRgb, phraseLine, underlineBelow } from './lib/qa-underline.mjs';
 import { heightFlags } from './lib/qa-height.mjs';
 import { backdropFlags } from './lib/qa-backdrop.mjs';
-import { deadStretch, linearMoves, moveSpeeds, oneStagger, referenceFlag, staggerSets, stripDistance } from './lib/qa-look.mjs';
+import { linearMoves, moveSpeeds, oneStagger, referenceFlag, staggerSets, stripDistance } from './lib/qa-look.mjs';
 import { readStrip, stripFile } from './lib/ref-strip.mjs';
 import { checkApprovedVoice, highlightVoice, readCaptions } from './lib/qa-voice.mjs';
 import { checkDesignWords, checkIllustrations, checkQuoteSources, checkVoiceWords } from './lib/qa-words.mjs';
@@ -632,12 +632,8 @@ async function pixelChecks(I, flag, plans, fxTargets, meta) {
         const v = xt.stillVerdict(b, { ...st, t: st.t - b.start }, xt.heldOnScreen(b.held, samples), th);
         if (v) flag(b, 'still-picture', v.severity, v.evidence);
       }
-      // look rules on designed scenes (lib/qa-look.mjs): a long still hold, a move at constant speed
+      // look rules on designed scenes (lib/qa-look.mjs): a move at constant speed
       if (gray && b.type === 'graphic' && b.len > 0) {
-        const k0 = Math.ceil((b.start + th.inBeat.startSkip) * gray.fps);
-        const k1 = Math.floor((b.end - th.inBeat.endSkip) * gray.fps);
-        const dead = deadStretch(gray, k0, k1, { cfg: th, deadSec: I.config.motion?.deadSec ?? 4 });
-        if (dead) flag(b, dead.rule, dead.severity, dead.evidence, b.start + dead.t);
         for (const f of linearMoves(moveSpeeds(gray, Math.ceil(b.start * gray.fps), Math.floor(b.end * gray.fps), { cfg: th }), { cfg: th, t0: b.start })) flag(b, f.rule, f.severity, f.evidence, f.t);
       }
       const blk = px.coverage(black, b.start, b.end) * b.len;
@@ -793,7 +789,7 @@ async function designedChecks(I, flag, pixels) {
     return Math.min(hi, Math.max(lo, Math.round(t * fps)));
   };
   const C = I.th.camera;
-  const moving = beats.filter((b) => b.len >= C.minBeatSec && !b.peak && I.shotFor.get(b.n)?.props?.peak !== true);
+  const moving = beats.filter((b) => b.len >= C.minBeatSec && !b.peak && I.shotFor.get(b.n)?.props?.peak !== true && !declaresCamera(I.shotFor.get(b.n)));
   const rows = await Promise.all(moving.map(async (b) => {
     const ka = frameOf(b, b.start + C.fromAt * b.len);
     const kb = frameOf(b, b.start + C.toAt * b.len);
@@ -801,7 +797,7 @@ async function designedChecks(I, flag, pixels) {
     const [a, c] = await Promise.all([grayOfFile(files[ka]), grayOfFile(files[kb])]);
     return a && c ? { beat: b.n, move: fitMove(a, c), span: (kb - ka) / fps / b.len, sec: b.len } : null;
   }));
-  for (const f of checkCamera(rows.filter(Boolean), C)) flag(I.beats[f.beat - 1], f.rule, f.severity, f.evidence);
+  for (const f of checkCamera(rows.filter(Boolean), C, { rate: I.config.motion?.drift ?? 0 })) flag(I.beats[f.beat - 1], f.rule, f.severity, f.evidence);
   const Z = I.th.captionZone;
   const picks = beats.flatMap((b) => [...new Set(Z.at.map((f) => frameOf(b, b.start + f * b.len - (f > 0.9 ? 0.05 : 0))))].map((k) => ({ b, k })));
   const lines = await readText(I, picks.map(({ k }) => ({ file: files[k] })));

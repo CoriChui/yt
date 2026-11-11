@@ -75,13 +75,22 @@ test('tokenProblems names a number that breaks the spec', () => {
   assert.match(tokenProblems(mergeTokens({ dur: { tile: 2 } })).join(' '), /dur/)
 })
 
-test('driftRate: a designed hold drifts at the config rate, a story peak at the peak rate, and neither goes past the cap', () => {
-  assert.equal(driftRate(TOKENS), 0.005)
-  assert.equal(driftRate(TOKENS, { peak: true }), 0.02)
-  assert.equal(driftRate(TOKENS, { rate: 0.5 }), 0.005, 'a scene asking for more is held to the cap')
-  assert.equal(driftRate(TOKENS, { rate: 0.5, peak: true }), 0.02)
-  assert.equal(driftRate(TOKENS, { rate: 0 }), 0, 'a scene may ask for none')
-  assert.equal(driftRate(TOKENS, { rate: -1 }), 0)
+test('drift is off by default: a hold and a story peak stay still until a channel sets a rate in config', () => {
+  assert.equal(TOKENS.drift.rate, 0)
+  assert.equal(TOKENS.drift.peak, 0)
+  assert.equal(driftRate(TOKENS), 0)
+  assert.equal(driftRate(TOKENS, { rate: 0.5 }), 0, 'asking for drift does not beat the config cap')
+  assert.equal(driftRate(TOKENS, { peak: true, rate: 0.5 }), 0)
+})
+
+test('driftRate: with a channel cap, a hold drifts at the config rate, a story peak at the peak rate, and neither goes past the cap', () => {
+  const T = mergeTokens({ drift: { rate: 0.005, peak: 0.02 } })
+  assert.equal(driftRate(T), 0.005)
+  assert.equal(driftRate(T, { peak: true }), 0.02)
+  assert.equal(driftRate(T, { rate: 0.5 }), 0.005, 'a scene asking for more is held to the cap')
+  assert.equal(driftRate(T, { rate: 0.5, peak: true }), 0.02)
+  assert.equal(driftRate(T, { rate: 0 }), 0, 'a scene may ask for none')
+  assert.equal(driftRate(T, { rate: -1 }), 0)
 })
 
 test('driftScale grows slowly with time and starts at 1', () => {
@@ -274,12 +283,13 @@ test('tokensFromConfig: the flat motion keys and motion.tokens land in the table
   assert.equal(t.drift.rate, 0.004)
   assert.equal(t.drift.peak, 0.015)
   assert.equal(t.grain, 0.03)
-  assert.equal(t.deadSec, 3)
+  assert.equal(t.deadSec, undefined, 'an old deadSec is ignored: the 4 s hold rule is gone')
+  assert.equal(TOKENS.deadSec, undefined)
   assert.equal(t.transitions.budget, 2)
   assert.equal(t.dim, 0.28)
   assert.equal(t.dur.tile, 0.25)
   assert.equal(t.dur.layout, TOKENS.dur.layout)
   assert.equal(tokensFromConfig({ drift: 0.004, tokens: { drift: { rate: 0.003 } } }).drift.rate, 0.003, 'motion.tokens overrides the flat key')
   assert.deepEqual(tokenProblems(t), [])
-  assert.equal(TOKENS.drift.rate, 0.005, 'the default table is untouched')
+  assert.equal(TOKENS.drift.rate, 0, 'the default table is untouched')
 })

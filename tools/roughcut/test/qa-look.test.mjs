@@ -1,4 +1,4 @@
-// Look rules: dead-stretch, one-stagger, linear-move, reference-distance (lib/qa-look.mjs).
+// Look rules: one-stagger, linear-move, reference-distance (lib/qa-look.mjs).
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -7,7 +7,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 
 import { DEFAULT_QA } from '../lib/qa-config.mjs';
-import { blocks, deadStretch, linearMoves, moveSpeeds, oneStagger, referenceFlag, staggerSets, stripDistance } from '../lib/qa-look.mjs';
+import { blocks, linearMoves, moveSpeeds, oneStagger, referenceFlag, staggerSets, stripDistance } from '../lib/qa-look.mjs';
 import { RULES } from '../lib/qa-waivers.mjs';
 
 const W = 160;
@@ -30,22 +30,6 @@ const texture = (shift = 0) => {
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) g[y * W + x] = 128 + 60 * Math.sin((x - shift) / 5 + y / 7) + 40 * Math.sin((x - shift) / 2.3 - y / 3.1);
   return g;
 };
-
-test('dead-stretch: a frozen designed scene is flagged, a scene that keeps moving is not', () => {
-  const still = clip(30 * 7, () => box(40));
-  const f = deadStretch(still, 0, still.count);
-  assert.equal(f.rule, 'dead-stretch');
-  assert.equal(f.severity, 'warn');
-  assert.match(f.evidence, /near-still for 7\.\d s/);
-  const moving = clip(30 * 7, (k) => box(5 + k / 2));
-  assert.equal(deadStretch(moving, 0, moving.count), null);
-});
-
-test('dead-stretch: a hold shorter than motion.deadSec passes, and the limit is the argument', () => {
-  const g = clip(30 * 8, (k) => (k < 30 * 3 ? box(40) : box(40 + (k - 90))));
-  assert.equal(deadStretch(g, 0, g.count), null);
-  assert.ok(deadStretch(g, 0, g.count, { deadSec: 2 }));
-});
 
 test('one-stagger: more than six siblings at equal gaps are flagged', () => {
   const eight = Array.from({ length: 8 }, (_, i) => ({ text: String(i), at: 0.5 + i * 0.08 }));
@@ -112,8 +96,10 @@ test('reference-distance: a scene like its strip passes, a different look is fla
 });
 
 test('the look rules are known rule names with their settings in config', () => {
-  for (const r of ['dead-stretch', 'one-stagger', 'linear-move', 'reference-distance']) assert.ok(RULES.includes(r), r);
+  for (const r of ['one-stagger', 'linear-move', 'reference-distance']) assert.ok(RULES.includes(r), r);
   assert.equal(DEFAULT_QA.look.provisional, true);
+  assert.ok(!RULES.includes('dead-stretch'), 'the 4 s hold rule is gone');
+  assert.equal(DEFAULT_QA.look.deadArea, undefined);
 });
 
 // ---- through the gate ----
@@ -121,23 +107,6 @@ import { cutStrip, readStrip } from '../lib/ref-strip.mjs';
 import { gate, only, project, skip, writeCardPreview, writePreview } from './qa-rules-helpers.mjs';
 
 const oneCard = () => [{ scene: 'S1', label: 'Card', src: 'G', in: 0, dur: 6, type: 'graphic', evidence: 'render' }];
-
-test('gate: a designed beat that holds still for longer than motion.deadSec gets dead-stretch (warning); one that keeps moving does not', { skip, timeout: 180000 }, async () => {
-  const p = project({ beats: oneCard(), video: { motion: { deadSec: 2 } } });
-  writePreview(p, 'null');
-  const r = await gate(p);
-  assert.deepEqual(only(r, 'dead-stretch').map((f) => [f.beat, f.severity]), [[1, 'warn']]);
-  assert.equal(r.ok, true, 'a warning does not close the gate');
-  writePreview(p, "rotate=0.4*t:fillcolor=black,scale=640:360");
-  assert.deepEqual(only(await gate(p), 'dead-stretch'), []);
-  // a waiver by rule
-  writePreview(p, 'null');
-  p.raw.beats[0].qa = { allow: ['dead-stretch'], why: 'a held title card' };
-  p.write(p.raw);
-  const w = await gate(p);
-  assert.deepEqual(only(w, 'dead-stretch'), []);
-  assert.ok(w.waived.some((f) => f.rule === 'dead-stretch'));
-});
 
 test('gate: a picture that pans at constant speed gets linear-move (warning), a still one does not', { skip, timeout: 180000 }, async () => {
   const p = project({ beats: oneCard() });
@@ -178,4 +147,9 @@ test('gate: a scene far from its reference strip gets reference-distance (warnin
   assert.deepEqual(only(r, 'reference-distance').map((f) => [f.beat, f.severity]), [[1, 'warn']]);
   assert.match(only(r, 'reference-distance')[0].evidence, /Lines scene is \d+% away/);
   assert.equal(readStrip(path.join(refs, 'lines.json')).frames.length, same.frames.length);
+});
+
+test('a waiver that still names the retired dead-stretch rule is not an error', async () => {
+  const { checkWaivers } = await import('../lib/qa-waivers.mjs');
+  assert.deepEqual(checkWaivers([{ n: 1, label: 'a', allow: ['dead-stretch'], why: 'a held title card' }]), []);
 });
