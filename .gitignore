@@ -13,3 +13,4 @@ tools/motion/public/
 skills/remotion-*/
 skills/.remotion-skills-commit
 .superpowers/
+__pycache__/

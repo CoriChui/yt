@@ -116,6 +116,10 @@
             "minimum": -60,
             "maximum": 0
           },
+          "meme": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
           "pitch": {
             "type": "number",
             "minimum": -12,
@@ -203,6 +207,10 @@
           },
           "mute": {
             "type": "boolean"
+          },
+          "meme": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
           },
           "verify": {
             "type": [

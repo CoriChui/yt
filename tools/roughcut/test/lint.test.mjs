@@ -138,3 +138,62 @@ test('lint accepts a pop card that rises in and fades out, and rejects an unknow
   assert.deepEqual(lint(withPop({ exit: 'slide-right' }), { config }).problems.filter(p => /pop/.test(p)), [])
   assert.ok(lint(withPop({ enter: 'spin' }), { config }).problems.some(p => /pop/.test(p) && /enter/.test(p)))
 })
+
+test('lint: a meme beat or cue not in the vault is a problem naming the beat and its time; no vault read without memes', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'yt-lint-meme-'))
+  const file = join(dir, 'wow.mp4')
+  writeFileSync(file, 'x')
+  const mk = extra => ({ name: 'M', media: { A: '/m/a.mp4', M: file }, beats: [
+    { label: 'One', src: 'A', in: 0, dur: 4, evidence: 'footage' },
+    { label: 'Joke', src: 'M', in: 0, dur: 2, meme: 'wow', evidence: 'illustration' },
+  ], ...extra })
+  const cfg = { ...config, paths: { ...config.paths, output: dir }, memes: { ...config.memes, vault: join(dir, 'no-vault') } }
+  const bad = lint(mk(), { config: cfg, vault: new Set() }).problems
+  assert.ok(bad.some(p => /beat 2 "Joke" at 0:04\.0.*meme "wow" is not in the vault/.test(p)), bad.join('\n'))
+  assert.deepEqual(lint(mk(), { config: cfg, vault: new Set(['wow']) }).problems.filter(p => /meme/.test(p)), [])
+  // without an injected vault the configured folder is read: an empty one holds nothing
+  withEnv(undefined, () => assert.ok(lint(mk(), { config: cfg }).problems.some(p => /not in the vault/.test(p))))
+  // no meme in the cut: the vault is never read (a throwing Set proves it)
+  const none = { name: 'N', media: { A: '/m/a.mp4' }, beats: [{ label: 'One', src: 'A', in: 0, dur: 4, evidence: 'footage' }] }
+  assert.deepEqual(lint(none, { config: { ...cfg, memes: { ...cfg.memes, vault: '/definitely/not/here' } } }).problems.filter(p => /meme|vault/.test(p)), [])
+  const cue = lint(mk({ sfx: [{ at: '0:01', file: 'x.mp3', meme: 'boom' }] }), { config: cfg, vault: new Set(['wow']) }).problems
+  assert.ok(cue.some(p => /sfx cue 1 at 0:01: meme "boom" is not in the vault/.test(p)), cue.join('\n'))
+})
+
+test('missing meme file is a lint problem, for a beat and a cue', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'yt-lint-meme-'))
+  mkdirSync(join(dir, 'memes'))
+  writeFileSync(join(dir, 'memes', 'here.mp3'), 'x')
+  const raw = { name: 'M', media: { A: '/m/a.mp4', M: join(dir, 'gone.mp4') }, beats: [
+    { label: 'One', src: 'A', in: 0, dur: 4, evidence: 'footage' },
+    { label: 'Joke', src: 'M', in: 0, dur: 2, meme: 'wow', evidence: 'illustration' },
+  ], sfx: [{ at: '0:01', file: 'here.mp3', meme: 'wow' }, { at: '0:02', file: 'gone.mp3', meme: 'wow' }] }
+  const cfg = { ...config, paths: { ...config.paths, output: dir } }
+  const p = lint(raw, { config: cfg, vault: new Set(['wow']) }).problems
+  assert.ok(p.some(x => /beat 2 "Joke" at 0:04\.0.*file is missing/.test(x)), p.join('\n'))
+  assert.ok(p.some(x => /sfx cue 2: meme file "gone\.mp3" at 0:02 is not in the meme folder/.test(x)), p.join('\n'))
+  assert.ok(!p.some(x => /sfx cue 1/.test(x)), p.join('\n'))
+})
+
+// runs fn with MEME_VAULT set to value (or removed when undefined), then puts it back
+function withEnv(value, fn) {
+  const old = process.env.MEME_VAULT
+  if (value === undefined) delete process.env.MEME_VAULT
+  else process.env.MEME_VAULT = value
+  try { return fn() } finally { if (old === undefined) delete process.env.MEME_VAULT; else process.env.MEME_VAULT = old }
+}
+
+test('lint: with no injected vault, MEME_VAULT in the environment is the vault that is read', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'yt-lint-env-'))
+  const vault = join(dir, 'vault')
+  mkdirSync(vault)
+  writeFileSync(join(vault, 'vault.jsonl'), '{"id":"wow"}\n')
+  const file = join(dir, 'wow.mp4')
+  writeFileSync(file, 'x')
+  const raw = { name: 'M', media: { A: '/m/a.mp4', M: file }, beats: [
+    { label: 'One', src: 'A', in: 0, dur: 4, evidence: 'footage' },
+    { label: 'Joke', src: 'M', in: 0, dur: 2, meme: 'wow', evidence: 'illustration' },
+  ] }
+  const cfg = { ...config, paths: { ...config.paths, output: dir }, memes: { ...config.memes, vault: join(dir, 'other') } }
+  withEnv(vault, () => assert.deepEqual(lint(raw, { config: cfg }).problems.filter(p => /meme|vault/.test(p)), []))
+})

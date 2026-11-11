@@ -20,6 +20,7 @@
 
 import { expandHome } from '../../core/lib/project.mjs';
 import { readSfx } from '../../audio/lib/sfx.mjs';
+import { memeDir } from '../../meme/lib/vault.mjs';
 import { readMusic } from './music.mjs';
 import { readScreens } from './screen.mjs';
 import { beatWhere, fmtTimeline, parseTime, rawStarts, timelineStarts } from './timeline.mjs';
@@ -64,6 +65,8 @@ export function readCut(cut, { config = null } = {}) {
     }
     // for `roughcut focus`: the push-in, spotlight and chips (see lib/focus.mjs); speed 0.5 = half speed
     if (b?.fx !== undefined) base.fx = b.fx;
+    // a meme beat: the vault id of the meme it shows (yt meme)
+    if (typeof b?.meme === 'string') base.meme = b.meme;
     // mute: the clip's own sound is not wanted (the timeline sets its volume to nothing, focus renders and previews carry none)
     if (b?.mute !== undefined) {
       if (typeof b.mute !== 'boolean') problems.push(`${where}: mute must be true or false`);
@@ -113,7 +116,7 @@ export function readCut(cut, { config = null } = {}) {
   const music = readMusic(cut.music, media, beats.length, problems);
   // the sound cues, placed by timeline time (tools/audio/lib/sfx.mjs)
   const totalSec = beats.reduce((a, b) => a + b.durSec / (b.speed ?? 1), 0);
-  const sfx = readSfx(cut.sfx, { config, totalSec, problems });
+  const sfx = readSfx(cut.sfx, { config, memeDir: config?.paths?.output ? memeDir(config) : null, totalSec, problems });
   if (problems.length) throw new Error(`cut list problems:\n  ${problems.join('\n  ')}`);
   return { name: String(cut.name ?? 'Rough cut'), fps, width, height, media, screens, beats, music, sfx };
 }

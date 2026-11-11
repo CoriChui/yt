@@ -79,7 +79,8 @@ Where a check enforces a rule, the check is named in brackets. Some named checks
 - Real footage proves, designed pictures explain. Use the real page, the real code or the real terminal over a designed stand-in. Screen and game footage sits alone on the backdrop, cropped to its picture.
 - Dim-and-mark is allowed on designed text holds (the old text drops to about 30%, the new line lights). On footage a highlight stays an underline only, per decision 0003.
 - No on-screen label chips (dates, tags, counts, "real audio") and no source or date captions under a shot. Facts the viewer must have for honesty go in the voice, in a graphic's own heading, or in the description notes.
-- No music bed under the voice unless the owner asks. The artifact's own sound plays low under the voice. Quiet effect cues are allowed: one per visual event, from the licensed library only, at least 12 dB under the voice, nothing agent-made.
+- No music bed under the voice unless the owner asks. The artifact's own sound plays low under the voice. Quiet effect cues are allowed: one per visual event, from the licensed library only (memes: next line), at least 12 dB under the voice, nothing agent-made.
+- Memes come from the owner's meme vault with their source recorded, peak at least 6 dB under the voice, and a meme sound lasts 2 s at most. They go in only through /yt:memes; --apply is the owner's yes for every suggested one. [yt cut lint, preview and timeline]
 - No sudden loudness jumps between shots. Until the real voice exists, keep the artifact's sound flat; duck it against the real recording later. Effect cues count in the loudness check, and a cue never peaks above the voice. [QA loudness step]
 - Colours keep one meaning across the whole video. One backdrop for every shot in the video. A change of backdrop is a story beat the owner approved.
 - Until the cut is locked, motion drafts render at 720p and previews at 1080p. Push-ins only on about three peaks.

@@ -163,3 +163,9 @@ test('yt cut honesty runs honesty and line vs picture with the motion list', () 
   assert.equal(bad.status, 1)
   assert.match(bad.stdout, /beat 1 "Tries".*47/)
 })
+
+test('honesty skips meme beats', () => {
+  const r = honesty(cut([beat({ evidence: undefined, label: 'Joke', meme: 'wow' }), beat({ evidence: undefined, label: 'Bare' })]), { config })
+  assert.equal(r.length, 1)
+  assert.match(r[0], /Bare/)
+})

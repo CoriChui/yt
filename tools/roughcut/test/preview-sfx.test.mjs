@@ -70,3 +70,33 @@ test('the preview mixes a cue at its time, under the voice peak, and is silent e
   assert.ok(peakDb(voice) > -7);
   assert.ok(r.warnings.some((w) => /turned down/.test(w)));
 });
+
+test('preview segment key changes with the meme gain', { skip, timeout: 120000 }, () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-prev-meme-'));
+  const root = path.join(dir, 'video');
+  const out = path.join(dir, 'Movies');
+  fs.mkdirSync(path.join(out, 'v', 'audio'), { recursive: true });
+  fs.mkdirSync(root);
+  const clip = path.join(dir, 'clip.mp4');
+  ff(['-f', 'lavfi', '-i', 'color=c=0x202030:s=320x180:r=30:d=4', '-f', 'lavfi', '-i', 'sine=frequency=500:duration=4:sample_rate=48000', '-af', 'volume=7', '-t', '4', '-shortest', '-pix_fmt', 'yuv420p', '-c:a', 'aac', clip]);
+  const cut = { name: 'Meme', fps: 30, width: 320, height: 180, media: { A: clip }, beats: [{ label: 'Meme', src: 'A', in: 0, dur: 2, meme: 'wow' }, { label: 'Said', src: 'A', in: 2, dur: 2, voice: 'one two three' }] };
+  const file = path.join(root, 'cut.json');
+  fs.writeFileSync(file, JSON.stringify(cut));
+  const run = (level) => {
+    const voice = path.join(out, 'v', 'audio', `take-${level}.wav`);
+    ff(['-f', 'lavfi', '-i', 'sine=frequency=1000:duration=3:sample_rate=48000', '-af', `volume=${level}`, voice]);
+    fs.writeFileSync(path.join(root, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'p1' }, paths: { outputBase: out }, voice: { file: voice } }));
+    fs.writeFileSync(path.join(dir, 'w.json'), JSON.stringify(say('one two three', 1)));
+    writeSource(path.join(dir, 'w.json'), voice);
+    const t = spawnSync(process.execPath, [yt, 'audio', 'retime', path.join(dir, 'w.json'), '--write'], { cwd: root, encoding: 'utf8', env: { ...process.env, YT_PROJECT: '' } });
+    assert.equal(t.status, 0, t.stdout + t.stderr);
+    return preview({ root, config: loadConfig(root).config, file, raw: cut });
+  };
+  const parts = path.join(out, 'v', 'preview', 'parts');
+  const a = run(4);
+  const first = fs.readdirSync(parts).filter((f) => f.endsWith('.mp4') && f !== 'joined.mp4').sort();
+  assert.ok(a.warnings.some((w) => /meme wow/.test(w)), a.warnings.join('|'));
+  const b = run(1);
+  const second = fs.readdirSync(parts).filter((f) => f.endsWith('.mp4') && f !== 'joined.mp4').sort();
+  assert.ok(second.length > first.length, 'a different voice peak gives a different meme gain and a new segment');
+});

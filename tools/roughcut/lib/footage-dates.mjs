@@ -81,7 +81,7 @@ export function dateMentioned(text, iso) {
  */
 export function footageProblems(raw, { config, dates, description = null }) {
   const days = config.story?.dates
-  const shown = (raw.beats ?? []).some(b => b?.placeholder === undefined && b?.src && b.src in (raw.media ?? {}))
+  const shown = (raw.beats ?? []).some(b => b?.placeholder === undefined && b?.meme === undefined && b?.src && b.src in (raw.media ?? {}))
   if (!shown) return []
   if (!Array.isArray(days) || !days.length) {
     return ['footage dates: no story date; set story.dates in video.json, for example "story": { "dates": ["YYYY-MM-DD"] } (the days the story happened, local time) so the check can compare recordings']
@@ -90,7 +90,7 @@ export function footageProblems(raw, { config, dates, description = null }) {
   const out = []
   const unread = new Set()
   ;(raw.beats ?? []).forEach((b, i) => {
-    if (b?.placeholder !== undefined || !b?.src || !(b.src in (raw.media ?? {}))) return
+    if (b?.placeholder !== undefined || b?.meme !== undefined || !b?.src || !(b.src in (raw.media ?? {}))) return
     const found = dates?.[b.src]
     if (!found) {
       if (!unread.has(b.src)) out.push(`footage dates: media "${b.src}" has no readable date (file missing or no date in its name); add "mediaDates": { "${b.src}": "YYYY-MM-DD" } to the cut list`)

@@ -12,7 +12,7 @@ To write one in a round of the edit, see [make-a-rough-cut.md](../how-to/make-a-
 - `mediaDates`: optional, a recording's day by media key, `"A": "2026-11-09"` (`YYYY-MM-DD`, local time). It wins over the file name, the container time and the file's modified time. Use it when a copied file lost its real date. See "Footage dates" in [check-the-cut.md](../how-to/check-the-cut.md). The story's own days are `story.dates` in `video.json` (a list, since one story can span days).
 - `story`: `artifact`, `use` and `claim` in plain words, plus `thresholds` that override the story checks for this cut (names in [check-the-cut.md](../how-to/check-the-cut.md)).
 - `music`: cues, see below.
-- `sfx`: sound cues placed by timeline time, see [add-sound-cues.md](../how-to/add-sound-cues.md).
+- `sfx`: sound cues placed by timeline time, see [add-sound-cues.md](../how-to/add-sound-cues.md). A cue with `meme` (a vault id) is a meme sound: its `file` is a name in `<output>/memes/`, its source comes from the vault, and it is held at least 6 dB under the voice instead of 12.
 - `cuts`: decisions from `scratchpad.md` that were cut on purpose, each `{ "decision": "D3", "why": "..." }`.
 - `beats`: the list. At least one.
 
@@ -30,6 +30,7 @@ Timecodes (`in`, `out`, `dur`, `pad`, `search`) are `h:mm:ss`, `m:ss` or seconds
 - `pad`: starts the clip that many seconds earlier and keeps the end. Use it where the timecode is only approximate.
 - `speed`: above 0, up to 30. A beat that has a speed and no `fx` becomes its own retimed clip, so no speed is set by hand in Resolve. Its timeline length is `dur / speed`.
 - `mute`: the clip's own sound is not wanted.
+- `meme`: a vault id. The beat is a meme clip: its `src` is a media key that points into `<output>/memes/`. `lint` fails an id that is not in the meme vault or a file that is missing. `honesty` and `footage-dates` skip it, `verify` does not apply, and the story checks count it as a reaction, never as the artifact. Its own sound is held at least `memes.maxBelowVoiceDb` (6) dB under the voice peak in the preview and in Resolve. `/yt:memes --apply` writes these beats; see [add-memes.md](../how-to/add-memes.md).
 
 ## Fields the checks read
 

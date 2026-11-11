@@ -15,6 +15,17 @@ export function checkNode(version) {
   return fail('node', `${version} is too old`, 'install Node 22.12 or newer')
 }
 
+// version is the output of python3 --version ("Python 3.12.4"), or null when python3 is missing.
+export function checkPython(version) {
+  const fix = 'brew install python@3.12'
+  if (!version) return fail('python3', 'not on PATH', fix)
+  const m = /(\d+)\.(\d+)(?:\.\d+)?/.exec(version)
+  if (!m) return fail('python3', `could not read the version from "${version.trim()}"`, fix)
+  const [major, minor] = [Number(m[1]), Number(m[2])]
+  if (major > 3 || (major === 3 && minor >= 11)) return ok('python3', `${m[0]}`)
+  return fail('python3', `${m[0]} is too old (the meme scripts need 3.11 or newer)`, fix)
+}
+
 export function checkBinaries(list, which) {
   return list.map(b => {
     const at = which(b)

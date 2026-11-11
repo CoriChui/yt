@@ -283,3 +283,12 @@ test('reading-time: enough time, no words, or no readText passed is no finding; 
   assert.equal(lvl(analyze(c, slow), 'reading-time'), 'warn');
   assert.equal(find(analyze({ ...c, story: { ...story, thresholds: { readBaseSec: 0.5, readWordsPerSec: 6 } } }, slow), 'reading-time'), undefined);
 });
+
+test('story: meme beats are not counted as untagged', () => {
+  const cut = good();
+  cut.beats.push(clip({ label: 'joke', shows: undefined, meme: 'wow' }), clip({ label: 'bare', shows: undefined }));
+  const r = analyzeStory(cut);
+  assert.equal(r.stats.untagged, 1);
+  assert.match(find(r, 'untagged').detail, /^1 of /);
+  assert.deepEqual(find(r, 'untagged').beats.map((b) => b.label), ['bare']);
+});
