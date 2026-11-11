@@ -1,0 +1,38 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "voice-claims.json",
+  "description": "The claim manifest: { beat label: [claim] }. Each claim covers a part of the beat's voice line, says whether it was observed or derived, and cites its source once. yt voice claims and yt cut honesty check every claim against its source.",
+  "type": "object",
+  "additionalProperties": { "type": "array", "items": { "$ref": "#/definitions/claim" } },
+  "definitions": {
+    "claim": {
+      "type": "object",
+      "required": ["says", "basis", "source"],
+      "properties": {
+        "says": { "description": "The words of the line this claim covers. They must be inside the line.", "type": "string", "minLength": 1 },
+        "basis": { "description": "observed: the source shows it as it is said. derived: worked out from the sources, and how says how.", "enum": ["observed", "derived"] },
+        "how": { "description": "For a derived claim: how the sources give this.", "type": "string", "minLength": 1 },
+        "source": { "oneOf": [{ "$ref": "#/definitions/source" }, { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/source" } }] },
+        "approved": { "description": "The owner approved this claim.", "type": "boolean" },
+        "words": { "description": "What the owner said when they approved it, in their own words.", "type": "string", "minLength": 1 }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        { "if": { "properties": { "basis": { "const": "derived" } }, "required": ["basis"] }, "then": { "required": ["how"] } },
+        { "if": { "properties": { "approved": { "const": true } }, "required": ["approved"] }, "then": { "required": ["words"] } }
+      ]
+    },
+    "source": {
+      "type": "object",
+      "properties": {
+        "moment": { "description": "A moment id from moments/moments.json.", "type": "string", "minLength": 1 },
+        "side": { "description": "The moment's side must be this (obs or agent).", "type": "string" },
+        "kind": { "description": "The moment's kind must be this (prompt, marker, turn-done, ...).", "type": "string" },
+        "file": { "description": "A file in the video folder.", "type": "string", "minLength": 1 },
+        "quote": { "description": "Text that must be in the file. The numbers and names of the claim are matched against it.", "type": "string", "minLength": 1 },
+        "at": { "description": "A timestamp in local time: YYYY-MM-DD HH:MM:SS (or an ISO time with a zone).", "type": "string", "minLength": 1 }
+      },
+      "additionalProperties": false
+    }
+  }
+}

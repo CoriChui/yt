@@ -24,6 +24,7 @@ import { lint, rawPlacer } from './lib/lint.mjs'
 import { coverage, decisionsFrom } from './lib/coverage.mjs'
 import { honesty, shotText } from './lib/honesty.mjs'
 import { linePicture } from './lib/picture.mjs'
+import { runClaims } from './lib/claims-run.mjs'
 import { footageProblems, readMediaDates } from './lib/footage-dates.mjs'
 import { analyzeStory, formatReport } from './lib/story.mjs'
 import { beatReadText } from '../core/lib/reading.mjs'
@@ -281,7 +282,10 @@ function runHonesty(args) {
   } catch { /* no upload.json yet: the description is not written */ }
   const dated = footageProblems(raw, { config, dates: readMediaDates(raw, config), description })
   for (const w of dated) console.log(`warning: ${w}`)
-  report('honesty', [...honesty(raw, { config, shots }), ...linePicture(raw, { config, shots, ocrByBeat })], file)
+  // claims: contradictions fail, a number or name with no claim is a warning
+  const claimed = runClaims(root, config, raw)
+  for (const w of claimed.warnings) console.log(`warning: ${w}`)
+  report('honesty', [...honesty(raw, { config, shots }), ...linePicture(raw, { config, shots, ocrByBeat }), ...claimed.errors], file)
 }
 
 const [sub, ...rest] = process.argv.slice(2)
