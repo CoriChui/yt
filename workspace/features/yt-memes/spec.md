@@ -6,7 +6,7 @@ Status: draft for owner review. Date: 2026-11-11.
 
 The owner wants memes in their videos: the loud gaming and brainrot kind. That means reaction clips (galaxy brain, The Rock eyebrow, "a few moments later") and meme sounds (vine boom, fahhh, bruh). The hard part is remembering which meme fits a moment, then finding a clean copy.
 
-A meme finder exists today as a separate tool: `/meme:find` in the user skills folder (`<user skills folder>/meme`). It is Python 3.11 with the standard library only and has 172 tests. Its design is in `~/Desktop/web/youtube/memes/workspace/features/meme-finder/spec.md`. It works on a pasted script, splits the script into its own beats, and writes numbered files to `./memes/`.
+A meme finder exists today as a separate tool: `/meme:find` in the user skills folder (`<user skills folder>/meme`). It is Python 3.11 with the standard library only and has 172 tests. Its design is in `history/meme-finder-spec.md` (its research: `history/meme-search-design-report.md`). It works on a pasted script, splits the script into its own beats, and writes numbered files to `./memes/`.
 
 That doesn't fit how videos are made now:
 - The edit lives in `cut.json`, with timeline times.
@@ -15,7 +15,7 @@ That doesn't fit how videos are made now:
 
 The owner wants memes to be part of the yt framework, not a separate tool. The command reads the current cut, suggests memes, and shows them in the preview. A dry run shows the suggestions in chat only. Another argument puts them straight into the timeline.
 
-The design comes from a bakeoff of four designs. The report is `~/Desktop/web/youtube/memes/docs/bakeoffs/2026-11-11-memes-in-yt.md`. The owner picked "merged": the proposed design (a preview video of a meme copy of the cut, plus an approve page, applied through the editor) with the native-track design's sound handling grafted in.
+The design comes from a bakeoff of four designs. The report is `history/bakeoff-2026-11-11.md`. The owner picked "merged": the proposed design (a preview video of a meme copy of the cut, plus an approve page, applied through the editor) with the native-track design's sound handling grafted in.
 
 ## Goals
 
