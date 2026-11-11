@@ -131,10 +131,10 @@ describe('missing signal data', () => {
     expect(part(p, 'trend').failed).toMatch(/no signal window/);
     expect(part(p, 'influence').score).toBeNull();
   });
-  it('influence fails when the made-videos check did not run', () => {
+  it('influence no longer reads the made-videos check, so that check failing does not fail it', () => {
     const p = codeParts({ ...base, made: null, failures: { made: 'quota' } }, cfg);
-    expect(part(p, 'influence')).toMatchObject({ score: null });
-    expect(part(p, 'influence').failed).toMatch(/quota/);
+    expect(part(p, 'influence').failed).toBeUndefined();
+    expect(part(p, 'competition').failed).toMatch(/quota/);
   });
 });
 
@@ -156,6 +156,10 @@ describe('codeParts', () => {
     expect(part(p, 'demand').why).toMatch(/too thin to judge/);
     expect(part(p, 'demand').why).toMatch(/1 of 4 searches YouTube suggests/);
   });
+  it('influence stays at most 100', () => {
+    const signals: SignalMatch = { recent: [{ id: 'hn:1', source: 'hn', title: 't', score: 900, url: 'u' }], asks: [], window: fresh };
+    expect(part(codeParts({ ...base, signals }, cfg), 'influence').score).toBe(100);
+  });
   it('a trend that ends before upload scores 0 and says so', () => {
     const signals: SignalMatch = { recent: [{ id: 'hn:1', source: 'hn', title: 't', score: 100, url: 'u' }], asks: [], window: fresh };
     const t = part(codeParts({ ...base, signals, effortDays: 5, trendLifeDays: 10 }, cfg), 'trend');
@@ -164,10 +168,12 @@ describe('codeParts', () => {
     expect(part(codeParts({ ...base, signals }, cfg), 'trend').score).toBe(20);
     expect(part(codeParts({ ...base, signals }, cfg), 'trend').why).toBe('1 signal about it in the last 14 days');
   });
-  it('influence adds HN points, other signals and a big maker', () => {
+  it('influence adds HN points and other signals, with no bonus for a big maker', () => {
     const signals: SignalMatch = { recent: [{ id: 'hn:1', source: 'hn', title: 't', score: 200, url: 'u' }, { id: 'reddit:1', source: 'reddit', title: 't', score: 1, url: 'u' }], asks: [], window: fresh };
     const made = [{ url: 'x', title: 't', channel: 'big', views: 50000 }];
-    expect(part(codeParts({ ...base, signals, made }, cfg), 'influence').score).toBe(70);
+    const i = part(codeParts({ ...base, signals, made }, cfg), 'influence');
+    expect(i.score).toBe(50);
+    expect(i.why).toBe('200 HN points, 1 other signal');
   });
   it('an empty sample fails demand instead of scoring it', () => {
     const empty = { ...stats, n: 0, small: 0, smallWinners: 0, breakoutShare: null, thin: true, day28: null };

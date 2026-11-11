@@ -11,10 +11,9 @@ export const LABELS: Record<PartKey, string> = {
 const SUGGESTION_MAX = 20;
 /** Trend: points per recent signal about the idea. */
 const PER_SIGNAL = 20;
-/** Influence: HN points per influence point, points per other signal, and the bonus for a maker above the niche. */
+/** Influence: HN points per influence point, and points per other signal. */
 const HN_DIV = 5;
 const PER_OTHER = 10;
-const BIG_MAKER = 20;
 /**
  * Where a data part starts when the niche is too thin: low, so missing data never outranks real weak data.
  * A thin niche's own number counts in proportion to how many small-channel videos it has.
@@ -99,13 +98,9 @@ export function codeParts(i: CodeInput, cfg: IdeaConfig): Part[] {
 
   const hn = recent.filter((r) => r.source === 'hn').reduce((t, r) => t + r.score, 0);
   const others = recent.filter((r) => r.source !== 'hn').length;
-  const p75 = s?.day28?.p75 ?? Infinity;
-  const bigMaker = (i.made ?? []).some((m) => m.views > p75);
-  // influence reads both the signals and the recent makers: with either missing it is incomplete, not low
-  const influenceFailed = noSignalData ?? (i.made ? undefined : i.failures.made ?? 'not checked in the quick pass');
-  const influence = mk('influence', clamp(hn / HN_DIV + PER_OTHER * others + (bigMaker ? BIG_MAKER : 0)),
-    `${hn} HN points, ${others} other signal${others === 1 ? '' : 's'}${bigMaker ? ', a recent maker above the niche' : ''}`,
-    recent.map((r) => r.url), influenceFailed);
+  const influence = mk('influence', clamp(hn / HN_DIV + PER_OTHER * others),
+    `${hn} HN points, ${others} other signal${others === 1 ? '' : 's'}`,
+    recent.map((r) => r.url), noSignalData);
 
   return [demand, breakout, competition, trend, influence];
 }
