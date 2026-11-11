@@ -73,11 +73,13 @@ Where a check enforces a rule, the check is named in brackets. Some named checks
 
 ## Look and sound
 
-- About 75% real footage plus simple designed visuals. Tasteful, not AI-looking. Hard cuts, motion inside the shot, one idea per frame, 0 to 3 words of text.
+- About 75% real footage plus simple designed visuals. Tasteful, not AI-looking. Hard cuts, motion inside the shot, one idea per frame, 0 to 3 words of text. A hard cut is the default. A push, iris, carry or camera move needs a cause (what became what) and counts against the video's transition budget.
+- A designed hold may sit near-still for at most about 4 seconds; after that something drifts, builds or pulses.
+- Dim-and-mark is allowed on designed text holds (the old text drops to about 30%, the new line lights). On footage a highlight stays an underline only, per decision 0003.
 - No on-screen label chips (dates, tags, counts, "real audio"). Facts the viewer must have for honesty go in the voice, in a graphic's own heading, or in the description.
-- No music bed under the voice unless the owner asks. The artifact's own sound plays low under the voice.
-- No sudden loudness jumps between shots. Until the real voice exists, keep the artifact's sound flat; duck it against the real recording later. [QA loudness step]
-- Colours keep one meaning across the whole video.
+- No music bed under the voice unless the owner asks. The artifact's own sound plays low under the voice. Quiet effect cues are allowed: one per visual event, from the licensed library only, at least 12 dB under the voice, nothing agent-made.
+- No sudden loudness jumps between shots. Until the real voice exists, keep the artifact's sound flat; duck it against the real recording later. Effect cues count in the loudness check, and a cue never peaks above the voice. [QA loudness step]
+- Colours keep one meaning across the whole video. One backdrop for every shot in the video. A change of backdrop is a story beat the owner approved.
 - Drafts render at 1080p until the cut is locked. Push-ins only on about three peaks.
 - Quality first. Variety (memes, other footage) only when it is crisp; low-quality stickers are out.
 
