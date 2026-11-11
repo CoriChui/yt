@@ -142,7 +142,7 @@ describe('codeParts', () => {
   it('scores demand, breakout, competition, trend and influence from the data', () => {
     const p = codeParts({ ...base, made: [{ url: 'x', title: 't', channel: 'c', views: 1 }, { url: 'y', title: 't', channel: 'c', views: 1 }] }, cfg);
     expect(part(p, 'demand').score).toBe(60);
-    expect(part(p, 'breakout').score).toBe(60);
+    expect(part(p, 'breakout').score).toBe(30);
     expect(part(p, 'competition').score).toBe(96);
     expect(part(p, 'trend').score).toBe(0);
     expect(p.every((x) => x.kind === 'code')).toBe(true);
@@ -150,7 +150,7 @@ describe('codeParts', () => {
   });
   it('a thin niche pulls demand and breakout toward a low prior, by how few videos there are', () => {
     const p = codeParts({ ...base, typed: ['a'], stats: { ...stats, small: 2, smallWinners: 1, breakoutShare: 0.5, thin: true } }, cfg);
-    expect(part(p, 'breakout')).toMatchObject({ score: 38 });
+    expect(part(p, 'breakout')).toMatchObject({ score: 29 });
     expect(part(p, 'breakout').why).toMatch(/too thin to judge/);
     expect(part(p, 'demand').score).toBe(34);
     expect(part(p, 'demand').why).toMatch(/too thin to judge/);
@@ -178,6 +178,12 @@ describe('codeParts', () => {
   it('an empty sample fails demand instead of scoring it', () => {
     const empty = { ...stats, n: 0, small: 0, smallWinners: 0, breakoutShare: null, thin: true, day28: null };
     expect(part(codeParts({ ...base, stats: empty }, cfg), 'demand')).toMatchObject({ score: null, failed: 'no videos in the sample' });
+  });
+  it('breakout is the share of small-channel winners times the configured factor, not saturating at 50%', () => {
+    const b = (share: number, small = 12) => part(codeParts({ ...base, stats: { ...stats, small, smallWinners: Math.round(share * small), breakoutShare: share } }, cfg), 'breakout').score;
+    expect(b(11 / 12)).toBe(92);
+    expect(b(0.5)).toBe(50);
+    expect(b(1)).toBe(100);
   });
   it('competition is the share of checked videos not about the idea', () => {
     const m = (n: number) => Array.from({ length: n }, (_, i) => ({ url: `u${i}`, title: 't', channel: 'c', views: 1 }));

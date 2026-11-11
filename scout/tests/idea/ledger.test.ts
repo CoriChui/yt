@@ -55,6 +55,7 @@ describe('the forecast ledger', () => {
     expect(configVersion({ ...c, minChecked: { ...c.minChecked, value: 30 } })).not.toBe(v);
     expect(configVersion({ ...c, genericWords: { ...c.genericWords, words: ['ai'] } })).not.toBe(v);
     expect(configVersion({ ...c, staleDays: { ...c.staleDays, value: 5 } })).not.toBe(v);
+    expect(configVersion({ ...c, breakoutScale: { ...c.breakoutScale, value: 200 } })).not.toBe(v);
     expect(configVersion({ ...c, winnerX: { ...c.winnerX, reason: 'other words' } })).toBe(v);
     expect(configVersion({ ...c, reportsDir: '/elsewhere' })).toBe(v);
   });

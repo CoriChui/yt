@@ -62,7 +62,7 @@ export function codeParts(i: CodeInput, cfg: IdeaConfig): Part[] {
         : mk('demand', null, 'no day-28 numbers', [], sampleFailed ?? 'no small-channel videos with a date');
 
   const breakout = s && s.breakoutShare !== null
-    ? mk('breakout', clamp(s.thin ? shrink(s.breakoutShare * 200) : s.breakoutShare * 200), `${s.smallWinners} of ${s.small} small-channel videos beat ${cfg.winnerX.value}x their usual views${s.thin ? ' (too thin to judge)' : ''}`)
+    ? mk('breakout', clamp(s.thin ? shrink(s.breakoutShare * cfg.breakoutScale.value) : s.breakoutShare * cfg.breakoutScale.value), `${s.smallWinners} of ${s.small} small-channel videos beat ${cfg.winnerX.value}x their usual views${s.thin ? ' (too thin to judge)' : ''}`)
     : mk('breakout', null, 'no small-channel videos', [], sampleFailed ?? 'no small-channel videos');
 
   // competition is the share of the checked videos that are not about the idea; a short list is no basis for a share

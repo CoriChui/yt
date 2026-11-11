@@ -31,6 +31,8 @@ describe('loadIdeaConfig', () => {
     expect(c.genericWords.reason).toMatch(/2026-11-11/);
     expect(c.staleDays.value).toBe(3);
     expect(c.staleDays.reason).toMatch(/2026-11-11/);
+    expect(c.breakoutScale.value).toBe(100);
+    expect(c.breakoutScale.reason).toMatch(/2026-11-11/);
     expect(c.decay.points[2]).toEqual([28, 1]);
   });
   it('expands ~ in the reports folder', () => {
