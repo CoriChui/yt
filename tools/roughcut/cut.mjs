@@ -9,6 +9,8 @@
 // yt cut timeline [cut.json] [--gaps] [--no-captions] [--focus] the FCPXML for Resolve and the import hand-off
 // yt cut preview [cut.json] [-o out.mp4] [--focus] [--height 1080]     one watchable file of the whole cut
 // yt cut preview <spec.json> [--no-voice]                    the sketch preview: a spec with "options" (not "beats") makes one page to choose between edit options
+// yt cut review [cut.json] [--port N] | --notes [--clear]    phone review notes on a local page, and the saved notes as one numbered batch
+// yt cut qa-batch write|submit|fetch|read      bulk frame QA as a batch job (off by default, qa.batch.enabled)
 // yt cut qa [cut.json] [--changed | --beats 3,5] [--gate] [--final] [--baseline] [--preview file.mp4]   the QA gate; exit 1 when it is closed
 // yt cut install-resolve                                       installs the Resolve menu script
 // yt cut paper [cut.json]                                       the paper edit: the story in words, written to paper-edit.md
@@ -40,7 +42,7 @@ import { runQa } from './qa.mjs'
 import { paperEdit } from './lib/paper.mjs'
 import { motionListFor } from './lib/shot-beats.mjs'
 
-const USAGE = 'usage: yt cut lint|story|coverage|honesty|verify|focus|beat|timeline|preview|qa [cut.json] [options] | yt cut paper [cut.json] | yt cut install-resolve | yt cut prune-resolve [--keep N] [--apply] | yt cut calibrate-still [--labels file]'
+const USAGE = 'usage: yt cut lint|story|coverage|honesty|verify|focus|beat|timeline|preview|review|qa|qa-batch [cut.json] [options] | yt cut paper [cut.json] | yt cut install-resolve | yt cut prune-resolve [--keep N] [--apply] | yt cut calibrate-still [--labels file]'
 
 function fail(msg, code = 1) {
   console.error(`yt cut: ${msg}`)
@@ -53,7 +55,7 @@ function context(args) {
   if (!root) fail(`run yt cut in a video folder (no video.json in ${process.cwd()} or above)`)
   const { config, errors } = loadConfig(root)
   for (const e of errors) console.error(`yt cut: config problem, defaults used: ${e}`)
-  const file = resolve(args.find((a, i) => !a.startsWith('-') && !['--only', '-o', '--height', '--beats', '--preview'].includes(args[i - 1])) ?? resolve(root, 'cut.json'))
+  const file = resolve(args.find((a, i) => !a.startsWith('-') && !['--only', '-o', '--height', '--beats', '--preview', '--port'].includes(args[i - 1])) ?? resolve(root, 'cut.json'))
   let raw
   try {
     raw = JSON.parse(readFileSync(file, 'utf8'))
@@ -293,6 +295,8 @@ else if (sub === 'timeline') runTimelineCmd(rest)
 else if (sub === 'focus') await runFocusCmd(rest)
 else if (sub === 'beat') await runBeatCmd(rest)
 else if (sub === 'preview') await runPreviewCmd(rest)
+else if (sub === 'review') { if (!(await (await import('./review.mjs')).runReview(context(rest), rest))) process.exit(1) }
+else if (sub === 'qa-batch') { if (!(await (await import('./qa-batch.mjs')).runBatch(context(rest.slice(1)), rest))) process.exit(1) }
 else if (sub === 'qa') await runQaCmd(rest)
 else if (sub === 'paper') {
   const { root, config, file, raw } = context(rest)

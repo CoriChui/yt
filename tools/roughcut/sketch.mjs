@@ -394,6 +394,8 @@ function html({ spec, rows, beats, media, nowStill, theme, stampShort, voice, vo
       const used = o.panels.map((p, j) => ({ p, j, sec: panelSec(spec, p) })).filter((x) => x.sec > 0)
       const optLen = used.reduce((s, x) => s + x.sec, 0)
       const starts = used.map((_, i) => used.slice(0, i).reduce((s, x) => s + x.sec, 0))
+      // the clip joins the replaced beats one after another: where each starts in the clip and on the timeline
+      const nowSegs = o.replaces.reduce((a, n) => [...a, { c: a.length ? a[a.length - 1].c + a[a.length - 1].len : 0, len: beats[n - 1].len, tl: beats[n - 1].start }], [])
       const nowCards = o.replaces
         .map((n) => `<figure class="panel"><img src="${dataUri(nowStill.get(n), 'image/jpeg')}" alt="beat ${n} as it is now"><figcaption><span class="dur">beat ${n} at ${fmtTimeline(beats[n - 1].start)} · ${beats[n - 1].len.toFixed(1)} s</span><span class="cap">${esc(beats[n - 1].voice || '(no voice)')}</span></figcaption></figure>`)
         .join('')
@@ -408,6 +410,7 @@ function html({ spec, rows, beats, media, nowStill, theme, stampShort, voice, vo
       return `<section class="opt ${o.check.status}" aria-labelledby="h-${esc(o.id)}">
   <div class="mhead"><h2 id="h-${esc(o.id)}">${esc(o.title)}</h2><span class="verdict v-${o.check.status}">${badge[o.check.status]}</span></div>
   <p class="meta">Replaces beat${o.replaces.length > 1 ? 's' : ''} ${beatList(o.replaces)} (${nowLen.toFixed(1)} s now, about ${optLen.toFixed(1)} s as sketched${o.estimate ? `; estimate by kind of shot: ${Object.entries(o.estimate).filter(([, v]) => v > 0).map(([k, v]) => `${esc(k)} ${v} s`).join(', ')}` : ''}).${o.check.note ? ` ${esc(o.check.note)}` : ''}${o.check.source ? ` <span class="src">Source: ${esc(o.check.source)}</span>` : ''}</p>
+  <div class="pins" data-opt="${esc(o.id)}" data-now="${esc(JSON.stringify(nowSegs))}" data-new="${beats[o.replaces[0] - 1].start}"><button type="button" data-side="now">Pin this frame of Now</button><button type="button" data-side="new">Pin this moment of Option</button></div>
   <div class="cols">
     <div><div class="lab now">Now · ${nowLen.toFixed(1)} s</div><video controls preload="metadata" poster="${dataUri(nowStill.get(o.replaces[0]), 'image/jpeg')}" src="${dataUri(m.nowClip, 'video/mp4')}"></video><div class="board">${nowCards}</div></div>
     <div><div class="lab optl">Option · ${optLen.toFixed(1)} s</div><div class="bm" data-starts="${esc(JSON.stringify(starts))}"><div class="stage">${stage}<div class="sub" hidden></div></div><audio controls preload="auto" src="${dataUri(m.optAudio, 'audio/mp4')}"></audio></div><div class="board">${optCards}</div></div>
@@ -447,6 +450,9 @@ video{width:100%;aspect-ratio:16/9;background:#000;border-radius:4px;display:blo
 .track span.pk::after{content:"";position:absolute;left:50%;top:-1px;width:8px;height:8px;transform:translate(-50%,0) rotate(45deg);background:var(--sheet);border:2px solid var(--pk)}
 ${kindCss}
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;font:12px ui-monospace,Menlo,monospace;color:var(--graphite)}.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:5px;vertical-align:-2px}
+.pins{display:flex;flex-wrap:wrap;gap:8px}.pins button,#rn button{font:600 14px system-ui,sans-serif;min-height:44px;padding:0 14px;border:1px solid var(--ink);border-radius:6px;background:var(--sheet);color:var(--ink)}
+#rn form{display:grid;grid-template-columns:110px 1fr auto;gap:8px}#rn input{font:16px system-ui,sans-serif;min-height:44px;padding:0 10px;border:1px solid var(--rule);border-radius:6px;min-width:0}
+.nl{margin:0;padding-left:22px;display:grid;gap:4px}.nb{display:flex;flex-wrap:wrap;gap:8px;align-items:center}@media (max-width:560px){#rn form{grid-template-columns:1fr}}
 footer{font:12px ui-monospace,Menlo,monospace;color:var(--graphite)}
 </style></head><body><div class="wrap">
 <header style="display:grid;gap:10px"><div class="eyebrow">Edit options · sketch preview</div><h1>${esc(spec.title ?? spec.slug)}</h1>${spec.note ? `<p>${esc(spec.note)}</p>` : ''}${spec.recommended ? `<p class="meta">Recommended: ${esc([].concat(spec.recommended).join(', '))}.</p>` : ''}
@@ -454,6 +460,11 @@ footer{font:12px ui-monospace,Menlo,monospace;color:var(--graphite)}
 <section class="box" aria-label="Pacing strip"><h2>Pacing strip</h2><div class="strip">${strip}</div>
 <div class="legend">${legend}</div></section>
 ${sections}
+<section class="box" id="rn" aria-label="Review notes"><h2>Review notes</h2>
+<p class="meta">Pin a frame above, write the note, add it. Times are timeline times (a pin in an option counts from where the option starts). Send all notes as one batch.</p>
+<ol id="nl" class="nl"></ol>
+<form id="nf" autocomplete="off"><input id="nt" aria-label="Timeline time" placeholder="pin a frame, or type m:ss.s"><input id="nx" aria-label="Note" placeholder="What should change here?"><button type="submit">Add note</button></form>
+<div class="nb"><button type="button" id="ncopy">Copy all as one batch</button><button type="button" id="nclear">Clear</button><span id="nmsg" class="meta"></span></div></section>
 <footer>Made from cut list ${esc(stampShort)}. A new build of the cut makes this page stale.</footer>
 </div><script>
 document.querySelectorAll('.bm').forEach(function(bm){
@@ -461,6 +472,29 @@ document.querySelectorAll('.bm').forEach(function(bm){
   function show(t){var k=0;for(var i=0;i<starts.length;i++)if(t>=starts[i])k=i;panels.forEach(function(p,i){p.hidden=i!==k});var v=panels[k]?panels[k].dataset.voice:'';sub.textContent=v;sub.hidden=!v}
   ['timeupdate','seeked','play','ended'].forEach(function(ev){a.addEventListener(ev,function(){show(a.currentTime)})});show(0)
 })
+
+(function(){
+var list=[],nl=document.getElementById('nl'),nt=document.getElementById('nt'),nx=document.getElementById('nx'),msg=document.getElementById('nmsg'),KEY='yt-options-notes-'+location.pathname;
+function fmt(s){var t=Math.round(s*10),m=Math.floor(t/600);return m+':'+((t-m*600)/10).toFixed(1).padStart(4,'0')}
+function parse(v){var m=/^(?:(\\d+):)?(\\d+(?:\\.\\d+)?)$/.exec(String(v).trim());return m?(m[1]?Number(m[1])*60:0)+Number(m[2]):null}
+function line(n,i){return (i+1)+'. '+fmt(n.at)+(n.opt?' ('+n.opt+(n.side==='new'?', new':', now')+')':'')+' '+n.text}
+function draw(){nl.innerHTML='';list.forEach(function(n,i){var li=document.createElement('li');li.textContent=line(n,i).replace(/^\\d+\\. /,'');nl.appendChild(li)});try{localStorage.setItem(KEY,JSON.stringify(list))}catch(e){}}
+try{list=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){list=[]}draw();
+var pinned={opt:null,side:null};
+document.querySelectorAll('.pins').forEach(function(box){box.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;
+ var sec=box.closest('section'),side=b.dataset.side,at;
+ if(side==='now'){var v=sec.querySelector('video'),t=v.currentTime,segs=JSON.parse(box.dataset.now),h=segs[0];segs.forEach(function(x){if(t>=x.c-1e-6)h=x});at=h.tl+Math.min(Math.max(0,t-h.c),h.len)}
+ else{var a=sec.querySelector('.bm audio');at=Number(box.dataset.new)+a.currentTime}
+ pinned={opt:box.dataset.opt,side:side};nt.value=fmt(at);msg.textContent='Pinned '+fmt(at)+' ('+box.dataset.opt+', '+side+'). Write the note.';nx.focus()})});
+document.getElementById('nf').addEventListener('submit',function(e){e.preventDefault();var at=parse(nt.value),text=nx.value.replace(/\\s+/g,' ').trim();
+ if(at===null){msg.textContent='Time looks wrong: use m:ss.s';return}if(!text){msg.textContent='Write the note first';return}
+ list.push({at:at,text:text,opt:pinned.opt,side:pinned.side});nx.value='';nt.value='';pinned={opt:null,side:null};msg.textContent='Added note '+list.length;draw()});
+document.getElementById('nclear').addEventListener('click',function(){list=[];draw();msg.textContent='Cleared'});
+document.getElementById('ncopy').addEventListener('click',function(){var txt=list.map(line).join('\\n');if(!txt){msg.textContent='No notes yet';return}
+ function done(){msg.textContent='Copied '+list.length+' notes as one batch'}
+ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(done,function(){nx.value=txt;msg.textContent='Copy blocked: the batch is in the note box, select it'});
+ else{nx.value=txt;msg.textContent='Select the text in the note box and copy it'}})
+})();
 </script></body></html>
 `
 }

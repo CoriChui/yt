@@ -76,6 +76,7 @@
   },
   "preview": { "voice": { "name": "Samantha", "wpm": 165 }, "leadSec": 0.25, "maxLengthDiffSec": 0.5 },
   "qa": {
+  "review": { "host": "0.0.0.0", "port": 0, "idleMinutes": 60 },
     "severity": {},
     "replay": { "minSec": 0.3 },
     "camera": { "maxMove": 0.015, "fromAt": 0.3, "toAt": 0.95, "minBeatSec": 2, "minDiff": 0.6, "maxGain": 0.75 },
@@ -123,6 +124,8 @@
     },
   },
   "loudness": { "maxStepLu": null, "windowSec": 3 },
+    "batch": { "enabled": false, "adapter": null, "keychain": null, "lookFrames": 4, "maxFrames": 400 },
+    "stillPicture": { "provisional": true, "measure": "content", "maxSec": 3, "cardMaxSec": 6, "area": 0.04, "contentArea": 0.03, "contentLevel": 24, "minContentShare": 0.01, "revealHoldMaxSec": 4 }
   "voice": { "file": null, "base": "voice-base.json", "changes": "voice-changes.json", "approved": "voice-approved.json" },
   "measure": { "dipPoints": 5, "windowSec": 5 },
   "packaging": {
