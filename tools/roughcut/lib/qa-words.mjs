@@ -7,7 +7,9 @@
 // A shot's props.verbatim lists the dotted paths of text that is quoted as it was written; those are exempt from the word list.
 // All three are warnings; qa.severity can promote one.
 
-const SKIP_KEYS = new Set(['file', 'source', 'image', 'frames', 'trace', 'src', 'video', 'color', 'kind', 'composition', 'id']);
+import { standInHeading } from '../../motion/src/standin.mjs';
+
+const SKIP_KEYS =new Set(['file', 'source', 'image', 'frames', 'trace', 'src', 'video', 'color', 'kind', 'composition', 'id']);
 const escape = (w) => String(w).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
 
 /** A regex for whole words (a plural s allowed) or phrases, or null for an empty list. */
@@ -76,7 +78,9 @@ export function checkIllustrations(beats, items, words) {
     const mine = items.filter((x) => x.beat === b.n).map((x) => x.shot);
     const marked = b.evidence === 'illustration' || mine.some((s) => s.props?.illustration);
     if (!marked || !re) continue;
-    if (re.test(b.voice ?? '') || mine.some((s) => drawn(s.props).some((t) => re.test(t)))) continue;
+    // a StandIn scene writes its own heading ("STAND-IN, illustration: ..."), which is not in its props
+    const headed = (s) => s.composition === 'StandIn' && re.test(standInHeading(s.props?.forWhat));
+    if (re.test(b.voice ?? '') || mine.some((s) => headed(s) || drawn(s.props).some((t) => re.test(t)))) continue;
     flags.push({ beat: b.n, rule: 'illustration-label', severity: 'warn', evidence: `beat ${b.n} is marked as an illustration but no line on screen says so and the voice does not (one of: ${words.join(', ')}): put it in the graphic's own heading or in the voice` });
   }
   return flags;

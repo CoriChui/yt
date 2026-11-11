@@ -1,0 +1,68 @@
+// The StandIn scene and the standin flag: a drawn stand-in for footage not recorded yet. It says "STAND-IN, illustration"
+// in its own heading and never points at real or rehearsal footage (no file:, dir: or frame: value at any depth).
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { sceneProblems } from '../lib/props.mjs'
+import { standInHeading } from '../src/standin.mjs'
+import { checkIllustrations } from '../../roughcut/lib/qa-words.mjs'
+
+const here = path.dirname(fileURLToPath(import.meta.url))
+const good = { seconds: 6, panes: 4, captions: ['one', 'two', 'three', 'four'], forWhat: 'the four-pane layout' }
+
+test('a clean StandIn has no problems', () => {
+  assert.deepEqual(sceneProblems('StandIn', good), [])
+  assert.deepEqual(sceneProblems('StandIn', { ...good, line: 'moving text' }), [])
+})
+
+test('panes outside 1 to 6, a caption count that is not the pane count, and an empty forWhat are problems', () => {
+  assert.ok(sceneProblems('StandIn', { ...good, panes: 0, captions: [] }).length >= 1)
+  assert.ok(sceneProblems('StandIn', { ...good, panes: 7, captions: Array(7).fill('x') }).length >= 1)
+  assert.ok(sceneProblems('StandIn', { ...good, panes: 2.5 }).length >= 1)
+  assert.match(sceneProblems('StandIn', { ...good, captions: ['a', 'b'] }).join(), /captions/)
+  assert.match(sceneProblems('StandIn', { ...good, forWhat: ' ' }).join(), /forWhat/)
+})
+
+test('a file:, dir: or frame: value at any depth is a problem', () => {
+  for (const v of ['file:~/a.mp4', 'dir:~/frames', 'frame:~/x.png']) {
+    assert.match(sceneProblems('StandIn', { ...good, extra: { deep: [v] } }).join(), /file:|dir:|frame:/, v)
+    assert.match(sceneProblems('StandIn', { ...good, captions: ['a', v, 'c', 'd'] }).join(), /file:|dir:|frame:/, v)
+  }
+})
+
+test('a shot with standin: true is checked the same way, whatever its scene', () => {
+  const props = { seconds: 3, lines: [{ text: 'x' }], image: 'file:~/rehearsal.png' }
+  assert.deepEqual(sceneProblems('Card', props), [])
+  assert.match(sceneProblems('Card', props, { standin: true }).join(), /stand-in/i)
+  assert.deepEqual(sceneProblems('Card', { seconds: 3, lines: [{ text: 'x' }] }, { standin: true }), [])
+})
+
+test('the heading says STAND-IN and illustration and passes the illustration-label rule', () => {
+  const h = standInHeading('the four-pane layout')
+  assert.match(h, /STAND-IN/)
+  assert.match(h, /illustration/)
+  assert.match(h, /four-pane layout/)
+  const shot = { name: 's', composition: 'StandIn', standin: true, props: good }
+  const flags = checkIllustrations([{ n: 1, voice: '', evidence: 'illustration' }], [{ beat: 1, shot }], ['illustration'])
+  assert.deepEqual(flags, [])
+})
+
+test('StandIn is registered in Root.tsx', () => {
+  const root = fs.readFileSync(path.join(here, '..', 'src', 'Root.tsx'), 'utf8')
+  assert.match(root, /\['StandIn', StandIn,/)
+  assert.match(root, /from '\.\/StandIn'/)
+})
+
+test('render refuses a standin shot that carries a file: prop, before the media resolver rewrites it', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-standin-'))
+  fs.writeFileSync(path.join(dir, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'p' }, paths: { output: path.join(dir, 'out') } }))
+  const list = path.join(dir, 'motion.json')
+  fs.writeFileSync(list, JSON.stringify({ shots: [{ name: 'c', composition: 'Card', standin: true, props: { seconds: 2, lines: [{ text: 'x' }], image: 'file:/nope/a.png' } }] }))
+  const r = spawnSync(process.execPath, [path.join(here, '..', 'render.mjs'), list, '--keys'], { encoding: 'utf8' })
+  assert.notEqual(r.status, 0)
+  assert.match(r.stderr + r.stdout, /stand-in never points at footage/)
+})

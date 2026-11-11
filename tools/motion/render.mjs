@@ -148,7 +148,13 @@ export async function main(args) {
 
   const prepare = (shot, prof) => {
     const comp = shot.composition ?? 'Card'
-    const props = resolveMedia(shotProps(list, shot, { config, cut }), prof)
+    const raw = shotProps(list, shot, { config, cut })
+    // a stand-in is checked before the media resolver turns file:, dir: and frame: values into asset paths
+    if (comp === 'StandIn' || shot.standin === true) {
+      const early = sceneProblems(comp, raw, { standin: true })
+      if (early.length) fail(`${shot.name}: ${early.join('; ')}`)
+    }
+    const props = resolveMedia(raw, prof)
     // a contained picture sits on the backdrop with its corners on the picture itself, so the scene needs the picture's size
     if (comp === 'Picture' && typeof props.image === 'string' && props.imageSize === undefined) {
       const size = pictureSize(path.join(publicDir, props.image))
@@ -156,7 +162,7 @@ export async function main(args) {
     }
     try { props.seconds = lengthOf(shot, props, cut, cut?.fps ?? config.timeline.fps) } catch (e) { fail(e.message) }
     if (!(props.seconds > 0)) fail(`${shot.name}: no length (props.seconds or a cut-list beat)`)
-    const bad = sceneProblems(comp, props)
+    const bad = sceneProblems(comp, props, { standin: shot.standin === true })
     if (bad.length) fail(`${shot.name}: ${bad.join('; ')}`)
     return { shot, comp, props }
   }
