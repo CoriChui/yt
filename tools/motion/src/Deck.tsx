@@ -11,7 +11,8 @@ import { CARD, deckPose, deckProgress } from './deck.mjs';
 import { Enter, Surface, bump, onVoice, startsFor, useTokens } from './kit';
 import type { Tokens } from './kit';
 import { fitSize } from './layout.mjs';
-import { Heading, Scene } from './sceneKit';
+import { deckExtent } from './heading.mjs';
+import { Fit, Heading, Scene } from './sceneKit';
 import { Theme, useTheme } from './theme';
 
 export type DeckCard = {
@@ -57,6 +58,7 @@ const Body: React.FC<{ t: number; th: Theme } & Pick<DeckProps, 'cards' | 'step'
   return (
     <>
       <Heading text={heading} t={t} theme={th} />
+      <Fit extent={deckExtent()} heading={heading}>
       <Enter t={t} at={0} kind="big" dy={900} scale={1}>
         {cards
           .map((c, i) => ({ c, i, pose: deckPose(i - prog) }))
@@ -97,6 +99,7 @@ const Body: React.FC<{ t: number; th: Theme } & Pick<DeckProps, 'cards' | 'step'
             );
           })}
       </Enter>
+      </Fit>
     </>
   );
 };

@@ -11,6 +11,7 @@ import { useT } from './common';
 import { driftRate, mergeTokens } from './kit';
 import type { Tokens } from './kit';
 import { Backdrop, Frame, Loop } from './parts';
+import { contentArea, headingBox } from './heading.mjs';
 import { Heading } from './sceneKit';
 import { Theme, useTheme } from './theme';
 
@@ -46,13 +47,16 @@ export const Picture: React.FC<PictureProps> = ({ image, fit = 'cover', push = 0
   const src = staticFile(image);
   const b = backdropOf(th.backdrop);
   const k = height / 1080;
-  const box = fit === 'contain' ? (imageSize ? shotBox(b, width, height, imageSize.w, imageSize.h) : { x: 0, y: (height * (1 - b.shotHeight)) / 2, w: width, h: height * b.shotHeight }) : null;
+  // a heading leaves a band at the top: the picture (cover or contain) takes what is left below it, never the heading's place
+  const area = headingBox(heading) ? contentArea(heading) : undefined;
+  const fallback = area ? { x: 0, y: (area.y0 * height) / 1080, w: width, h: (area.h * height) / 1080 } : { x: 0, y: (height * (1 - b.shotHeight)) / 2, w: width, h: height * b.shotHeight };
+  const box = fit === 'contain' ? (imageSize ? shotBox(b, width, height, imageSize.w, imageSize.h, area) : fallback) : area ? fallback : null;
   return (
     <AbsoluteFill style={{ overflow: 'hidden' }}>
       <Backdrop theme={th} />
       <div style={{ position: 'absolute', inset: 0, transform: `scale(${scale})`, transformOrigin: `${originX * 100}% ${originY * 100}%` }}>
         {box ? (
-          <Img src={src} style={{ position: 'absolute', left: box.x, top: box.y, width: box.w, height: box.h, objectFit: 'contain', borderRadius: shotRadius(b, k), boxShadow: shotShadow(b, k), imageRendering: pixelated ? 'pixelated' : 'auto' }} />
+          <Img src={src} style={{ position: 'absolute', left: box.x, top: box.y, width: box.w, height: box.h, objectFit: fit === 'contain' ? 'contain' : 'cover', borderRadius: shotRadius(b, k), boxShadow: shotShadow(b, k), imageRendering: pixelated ? 'pixelated' : 'auto' }} />
         ) : (
           <Img src={src} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', imageRendering: pixelated ? 'pixelated' : 'auto' }} />
         )}

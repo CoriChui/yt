@@ -64,12 +64,17 @@ export const edgeHex = b => `0x${b.edgeRgb.map(v => v.toString(16).padStart(2, '
 /** a faint dot grid as CSS style, or null when the grid is off */
 export const gridStyle = b => (b.grid ? { backgroundImage: 'radial-gradient(rgba(255,255,255,0.05) 2px, transparent 2.5px)', backgroundSize: '64px 64px' } : null)
 
-/** where a picture srcW x srcH sits on a W x H frame: fitted inside the shot height (and the frame width), centred */
-export function shotBox(b, W, H, srcW, srcH) {
-  const s = Math.min(W / srcW, (H * b.shotHeight) / srcH)
+/**
+ * where a picture srcW x srcH sits on a W x H frame: fitted inside the shot height (and the frame width), centred.
+ * `area` ({ y0, y1 } in 1080p design units) is the band left under a heading: the picture is fitted and centred in it instead.
+ */
+export function shotBox(b, W, H, srcW, srcH, area) {
+  const availH = area ? ((area.y1 - area.y0) * H) / 1080 : H * b.shotHeight
+  const cy = area ? (((area.y0 + area.y1) / 2) * H) / 1080 : H / 2
+  const s = Math.min(W / srcW, availH / srcH)
   const w = srcW * s
   const h = srcH * s
-  return { x: (W - w) / 2, y: (H - h) / 2, w, h }
+  return { x: (W - w) / 2, y: cy - h / 2, w, h }
 }
 
 /** the corner radius for a canvas k times the 1080p size */

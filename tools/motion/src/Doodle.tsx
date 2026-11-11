@@ -9,7 +9,8 @@ import { useT } from './common';
 import { Enter, mv, ramp, useTokens } from './kit';
 import type { Tokens } from './kit';
 import { type PopProps } from './Focus';
-import { Heading, Scene } from './sceneKit';
+import { doodleExtent } from './heading.mjs';
+import { Fit, Heading, Scene } from './sceneKit';
 import { Theme, useTheme } from './theme';
 
 export type DoodleProps = {
@@ -34,9 +35,11 @@ const Body: React.FC<{ t: number; th: Theme; pop: PopProps; heading?: string }> 
   if (t > out + 1 || alpha <= 0) return <Heading text={heading} t={t} theme={th} />;
   return (
     <>
+      <Fit extent={doodleExtent(p)} heading={heading}>
       <Enter t={t} at={p.at} kind="card" dy={30} scale={0.94} style={{ opacity: alpha, translate: `${gone * 2400}px 0px` }}>
         <Img src={staticFile(p.image)} style={{ position: 'absolute', left: p.x * 1920, top: p.y * 1080, height: h, transform: `translate(-50%, -50%) rotate(${p.tilt}deg)`, filter: 'drop-shadow(0 34px 44px rgba(0,0,0,0.7)) drop-shadow(0 6px 10px rgba(0,0,0,0.5))' }} />
       </Enter>
+      </Fit>
       <Heading text={heading} t={t} theme={th} />
     </>
   );

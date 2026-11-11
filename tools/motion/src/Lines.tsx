@@ -8,6 +8,7 @@ import { useT } from './common';
 import { Words, onVoice, startsFor, useTokens } from './kit';
 import type { Tokens } from './kit';
 import { stack } from './layout.mjs';
+import { contentArea } from './heading.mjs';
 import { Heading, Scene } from './sceneKit';
 import { Theme, TIMING, useTheme } from './theme';
 
@@ -28,9 +29,9 @@ export type LinesProps = {
 const Body: React.FC<{ t: number; th: Theme } & Pick<LinesProps, 'lines' | 'step' | 'heading' | 'times'>> = ({ t, th, lines, step = TIMING.step, heading, times }) => {
   const tok = useTokens();
   // full height: the stack spans 92 percent of the frame, set bigger when the list is short
-  // (a heading takes the top 90 units: the stack fills what is left)
-  const lift = heading ? 90 : 0;
-  const boxes = stack(lines.map((l) => l.text), { w: 1520, h: 1080 - lift, grow: true }).map((b) => ({ ...b, y: b.y + lift }));
+  // (a heading takes a band at the top, see heading.mjs: the stack fills what is left)
+  const area = contentArea(heading);
+  const boxes = stack(lines.map((l) => l.text), { w: 1520, h: area.h, margin: 0, grow: true }).map((b) => ({ ...b, y: b.y + area.y0 }));
   let from = 0;
   return (
     <>

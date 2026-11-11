@@ -10,7 +10,8 @@ import { useT } from './common';
 import { Enter, Surface, mv, ramp, useTokens } from './kit';
 import type { Tokens } from './kit';
 import { pieces, sheetSize } from './notesText.mjs';
-import { Heading, Scene } from './sceneKit';
+import { notesExtent } from './heading.mjs';
+import { Fit, Heading, Scene } from './sceneKit';
 import { Theme, useTheme } from './theme';
 
 export type NotesPage = {
@@ -45,6 +46,7 @@ const Body: React.FC<{ t: number; th: Theme } & Pick<NotesProps, 'pages' | 'cove
   return (
     <>
       <Heading text={heading} t={t} theme={th} />
+      <Fit extent={notesExtent(pages.length)} heading={heading}>
       {!single ? <div style={{ position: 'absolute', left: 958, top: 120, width: 3, height: 840, backgroundImage: `linear-gradient(${th.colors.line} 50%, transparent 50%)`, backgroundSize: '3px 16px', opacity: ramp(t, 0.2, 0.6) }} /> : null}
       {pages.map((p, i) => {
         const at = p.at ?? 0.2 + i * 0.8;
@@ -82,6 +84,7 @@ const Body: React.FC<{ t: number; th: Theme } & Pick<NotesProps, 'pages' | 'cove
           </Enter>
         );
       })}
+      </Fit>
     </>
   );
 };
