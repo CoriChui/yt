@@ -13,9 +13,9 @@ One score out of 100, built from parts you can see. Code computes 60 of the poin
 
 - **Demand (20):** how many views a typical small-channel video in this niche gets by day 28, plus up to 20 for the idea's searches that YouTube suggests as you type (a search it suggests is one people really type).
 - **Small channels win (15):** the share of small-channel videos (1k to 10k subscribers) that beat 3x their channel's usual views. Channels under 1k are left out because their ratios run wild.
-- **Competition (10):** how many of the 50 most-viewed videos on the topic from the last 30 days are about this idea. Fewer is better.
-- **Trend (10):** talk about it on HN, Reddit, GitHub and release feeds in the last 14 days. It scores 0 when the trend ends before your upload.
-- **Influence (5):** who is talking about it and how far they reach.
+- **Competition (10):** how many of the most-viewed videos on the topic from the last 30 days (up to 50; YouTube sometimes returns fewer, and the report says how many were checked) are about this idea. Fewer is better.
+- **Trend (10):** talk about it on HN, Reddit, GitHub and release feeds in the last 14 days. It scores 0 when the trend ends before your upload. When the scout collected no signals at all in those 14 days, the part shows as failed, not 0, and the report says how old the newest collected signal is.
+- **Influence (5):** who is talking about it and how far they reach. It fails when the signals or the recent-makers check are missing.
 
 A separate scorer agent gives the other 40. It sees only the evidence, never the pitch writer's reasons, and it cites a source for every score. A source that is not in the evidence is refused:
 
