@@ -60,3 +60,5 @@ Do not render while OBS records.
 ## Checking a few beats
 
 To see the result of one beat without a full build: [fix-one-beat.md](fix-one-beat.md). To see an underline draw frame by frame, the contact sheet has a row for it.
+
+Focus keeps the results of its pixel work on the sample frames (snapping boxes to ink, covers, panes) in `<work>/src/<shot>.ink.json`, next to the OCR cache. The key is the sample frames, the OCR version and the code of `focus.mjs` and `ink.mjs`, so a run that changes nothing decodes no frames and `yt cut focus --plan` is fast. Delete the file to start it again.

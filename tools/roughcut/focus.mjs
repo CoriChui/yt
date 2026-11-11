@@ -159,6 +159,43 @@ function commonColor(rgb, w, h, box) {
   return `#${bg.toString(16).padStart(6, '0')}`;
 }
 
+// ---- results of the pixel work on the sample frames, cached with them ----
+// The key is the sample frames' own stamp (clip, step), the OCR version and this code (ink.mjs and this file), so any change to what
+// is read or how it is measured starts the cache afresh. Values go through JSON with -0, NaN and the infinities kept, so a cached
+// result is the value the code computed.
+const INK_CODE = crypto.createHash('sha256').update(fs.readFileSync(path.join(here, 'lib', 'ink.mjs'))).update(fs.readFileSync(fileURLToPath(import.meta.url))).digest('hex').slice(0, 12);
+const encode = (v) => JSON.stringify(v, (_, x) => (typeof x === 'number' && (!Number.isFinite(x) || Object.is(x, -0)) ? { $num: Object.is(x, -0) ? '-0' : String(x) } : x));
+const decode = (s) => JSON.parse(s, (_, x) => (x && typeof x === 'object' && typeof x.$num === 'string' && Object.keys(x).length === 1 ? (x.$num === '-0' ? -0 : Number(x.$num)) : x));
+
+/** memo(name, args, compute): compute() once per (name, args) and key; save() writes the entries this run used. */
+export function inkCache(file, key) {
+  let data = {};
+  try {
+    const j = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (j.key === key) data = j.data;
+  } catch {
+    /* no cache yet */
+  }
+  const used = new Set();
+  let dirty = false;
+  return {
+    memo(name, args, compute) {
+      const k = `${name}:${encode(args)}`;
+      used.add(k);
+      if (!(k in data)) {
+        data[k] = encode({ v: compute() });
+        dirty = true;
+      }
+      return decode(data[k]).v;
+    },
+    save() {
+      if (!dirty && used.size === Object.keys(data).length) return;
+      fs.writeFileSync(file, JSON.stringify({ key, data: Object.fromEntries([...used].map((k) => [k, data[k]])) }));
+      dirty = false;
+    },
+  };
+}
+
 /** A frame as RGB bytes, three per pixel. */
 function readRgb(file, w, h) {
   const r = spawnSync('ffmpeg', ['-v', 'error', '-i', file, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { maxBuffer: w * h * 3 + 1024 });
@@ -264,9 +301,12 @@ export async function focus({ root, config, file: listFile, raw }, { only = null
   }
   // the last camera of each planned beat, by beat index: the next beat of the same recording starts from it
   const lastCam = new Map();
+  const inks = [];
   for (const { b, i, fx, src, key, imgs, emit } of jobs) {
     const speed = b.speed ?? 1;
-    const { w, h } = size(imgs[0]);
+    const ink = inkCache(path.join(work, `${key}.ink.json`), `${fs.readFileSync(path.join(work, `${key}.src`), 'utf8')}|${ocrVersion()}|${INK_CODE}`);
+    inks.push(ink);
+    const { w, h } = ink.memo('size', [], () => size(imgs[0]));
     // a footage window (fx.stage) sits on the one backdrop at the shot height (config look.motion.backdrop); other footage fills the frame
     const bd = backdropOf(config.look.motion.backdrop);
     const fit = fx.stage ? shotBox(bd, W, H, w, h) : fitRect(w, h, W, H);
@@ -278,11 +318,11 @@ export async function focus({ root, config, file: listFile, raw }, { only = null
       if (!grays.has(k)) grays.set(k, readGray(imgs[k], w, h));
       return grays.get(k);
     };
-    const refine = (k, box) => snapToInk(grayOf(k), w, h, box);
-    const cover = (k, box) => coverOf(readRgb(imgs[k], w, h), w, h, box);
-    const span = (k, box) => inkSpan(grayOf(k), w, h, box);
-    const pane = (k, box) => paneOf(grayOf(k), w, h, box);
-    const region = (k, box) => regionOf(grayOf(k), w, h, box);
+    const refine = (k, box) => ink.memo('refine', [k, box], () => snapToInk(grayOf(k), w, h, box));
+    const cover = (k, box) => ink.memo('cover', [k, box], () => coverOf(readRgb(imgs[k], w, h), w, h, box));
+    const span = (k, box) => ink.memo('span', [k, box], () => inkSpan(grayOf(k), w, h, box));
+    const pane = (k, box) => ink.memo('pane', [k, box], () => paneOf(grayOf(k), w, h, box));
+    const region = (k, box) => ink.memo('region', [k, box], () => regionOf(grayOf(k), w, h, box));
     const p = plan(fx, samples, fit, W, H, { privateWords: [os.userInfo().username, ...leakWords], patterns: config.privacy?.patterns ?? [], account: os.userInfo().username, refine, cover, span, pane, region, prevCam: prevCamOf(cut, i, lastCam) });
     lastCam.set(i, [...p.samples].reverse().find((x) => x.cam)?.cam ?? null);
     if (!emit) continue;
@@ -351,6 +391,8 @@ export async function focus({ root, config, file: listFile, raw }, { only = null
         `${covered ? `, ${covered} covered` : ''}${blurred ? `, up to ${blurred} blurred` : ''}`,
     );
   }
+
+  for (const ink of inks) ink.save();
 
   const list = path.join(FOCUS_DIR, 'shots.json');
   // the list carries the video and the cut list, so the renderer uses this video's look and frame
