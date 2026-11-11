@@ -120,6 +120,14 @@ test('Resolve closed, no Accessibility permission, or no report in time each giv
   }
 })
 
+test('a Scripts menu without the import script says to install it, not that the wait ran out', async () => {
+  const r = await runResolve(spec, fakes({ click: () => ({ exitCode: 1 }) }))
+  assert.equal(r.ok, false)
+  assert.match(r.output, /Workspace > Scripts has no yt_import/)
+  assert.match(r.output, /yt cut install-resolve/)
+  assert.doesNotMatch(r.output, /within 10 s/)
+})
+
 test('a report with an offline clip fails and still gives the manual steps', async () => {
   const r = await runResolve(spec, fakes({ readReport: () => report.replace('offline=0', 'offline=1') }))
   assert.equal(r.ok, false)

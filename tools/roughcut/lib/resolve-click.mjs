@@ -79,15 +79,19 @@ export async function runResolve(spec, deps) {
   if (!deps.accessible()) return fail('the terminal has no Accessibility permission: System Settings > Privacy & Security > Accessibility')
   const before = deps.reportMtime()
   let got = false
+  let missing = 0
   for (const p of menuPaths(spec.scriptName)) {
     const child = deps.click(p)
     const start = deps.now()
     while (deps.now() - start < spec.waitSec * 1000) {
       await deps.sleep(2000)
       if (deps.reportMtime() > before) { got = true; break }
-      if (child.exitCode !== null && child.exitCode !== 0) break // that menu path does not exist
+      if (child.exitCode !== null && child.exitCode !== 0) { missing++; break } // that menu path does not exist
     }
     if (got) break
+  }
+  if (!got && missing === menuPaths(spec.scriptName).length) {
+    return fail(`Workspace > Scripts has no ${spec.scriptName}: run yt cut install-resolve in this video folder, then restart Resolve once`)
   }
   if (!got) return fail(`no report from the import script within ${spec.waitSec} s: is playback stopped, and is the script installed (yt cut install-resolve)?`)
   await deps.sleep(1000) // let the script finish writing
