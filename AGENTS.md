@@ -66,6 +66,9 @@ Where a check enforces a rule, the check is named in brackets. Some named checks
 - Plan 3 to 5 peaks of at least two kinds, each with a setup in the 30 seconds before it. Never more than two wins in a row without a risk, a doubt or a reaction. [yt build: story]
 - Entertaining over complex. Name and show the tools. Slide real documents past as texture; do not read them. Dense screens of numbers are a dip, not depth. Seeing beats numbers.
 - Real chronology is kept. Do not reverse it for a better opening.
+- "I" in the voice is the owner only. No jargon a viewer cannot see on screen.
+- A choice that changes picture or pacing goes up the ladder: fact check, sketch, owner pick, real render, then a hard fact check and a cold viewer. [yt cut preview]
+- After every structural change, run a voice-to-picture round and repeat it until one comes back clean. Hook beats the owner locked are out of scope.
 - Thresholds are provisional until the channel's own retention data replaces them. One video's dip is a note; two is a rule.
 
 ## Look and sound
@@ -75,11 +78,14 @@ Where a check enforces a rule, the check is named in brackets. Some named checks
 - No music bed under the voice unless the owner asks. The artifact's own sound plays low under the voice.
 - No sudden loudness jumps between shots. Until the real voice exists, keep the artifact's sound flat; duck it against the real recording later. [QA loudness step]
 - Colours keep one meaning across the whole video.
+- Drafts render at 1080p until the cut is locked. Push-ins only on about three peaks.
 - Quality first. Variety (memes, other footage) only when it is crisp; low-quality stickers are out.
 
 ## Talking to the owner
 
 - Answer first, in plain short sentences. Status updates: done, next, blocked, under 10 lines. One or two bold phrases at most.
+- A report after edit work says what changed, the timeline name, time, tokens, error and warning counts, and what the owner must decide. No mechanics unless asked.
+- Before building an ambiguous creative ask, restate it in one line or a quick sketch.
 - Give timeline times, never source times. The owner reads every time as a timeline position. [yt build: lint]
 - After every build, say plainly whether the newest cut is in Resolve, and name the exact timeline to open. Each import makes a new timeline named with its time. [yt build: resolve]
 - Say what state a thing is in (written, built, rendered, checked, imported). Say plainly what is not done. Check on disk before saying a setting is true.
