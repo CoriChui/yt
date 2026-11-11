@@ -115,7 +115,7 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
   const draftSide = `${dest}.draft-voice.json`;
   if (voiceOverride) fs.writeFileSync(draftSide, JSON.stringify({ draftVoice: true }) + '\n');
   const listTxt = path.join(parts, 'concat.txt');
-  fs.writeFileSync(listTxt, files.map((f) => `file '${f}'`).join('\n'));
+  fs.writeFileSync(listTxt, files.map((f) => `file '${f.replace(/'/g, "'\\''")}'`).join('\n'));
   // the music bed, timed to this preview's beats, and the voice, mixed with the clips' own sound
   const bed = musicBed(cut, lens, path.join(parts, 'music-bed.wav'));
   const previewStarts = lens.map((_, i) => lens.slice(0, i).reduce((a, b) => a + b, 0));

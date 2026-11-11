@@ -54,7 +54,7 @@ export function voiceTrack({ root, config, raw }, read) {
 }
 
 /** Renders missing slates and turns placeholder beats into clips of them. */
-function withSlates(cut, dir, look) {
+export function withSlates(cut, dir, look) {
   fs.mkdirSync(dir, { recursive: true })
   let made = 0
   const media = { ...cut.media }
