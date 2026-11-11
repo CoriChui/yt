@@ -204,7 +204,8 @@ test('prop checks: Doodle', () => {
   const pop = { image: 'file:~/a.png', at: 0.3, hold: 2, x: 0.5, y: 0.5, h: 0.4, tilt: -3 }
   assert.deepEqual(sceneProblems('Doodle', { pop }), [])
   assert.match(sceneProblems('Doodle', {})[0], /needs pop/)
-  assert.match(sceneProblems('Doodle', { pop: { ...pop, hold: undefined } })[0], /pop\.hold/)
+  assert.deepEqual(sceneProblems('Doodle', { pop: { ...pop, hold: undefined } }), [], 'no hold: the card leaves as the shot ends')
+  assert.match(sceneProblems('Doodle', { pop: { ...pop, hold: 'long' } })[0], /pop\.hold/)
   assert.match(sceneProblems('Doodle', { pop: { ...pop, x: 3 } })[0], /pop\.x/)
   assert.match(sceneProblems('Doodle', { pop: { ...pop, h: 1.4 } })[0], /pop\.h/)
 })
@@ -246,4 +247,12 @@ test('prop checks: Notes', () => {
   assert.match(sceneProblems('Notes', { pages: [{ ...page, glow: 'missing' }] })[0], /glow "missing" is not in its lines/)
   assert.match(sceneProblems('Notes', { pages: [{ lines: Array(40).fill('line') }] })[0], /cut lines/)
   assert.match(sceneProblems('Notes', { pages: [{ ...page, from: 'left' }, { ...page, from: 'left' }] }).join(), /different sides/)
+})
+
+test('Doodle exit: with a hold it starts at + hold; without one it ends with the shot, so the stage is never left empty', async () => {
+  const { exitStart } = await import('../src/popMotion.mjs')
+  assert.equal(exitStart({ at: 0.3, hold: 2.2 }, 4, 0.44), 2.5)
+  assert.ok(Math.abs(exitStart({ at: 0.3 }, 4, 0.44) - 3.56) < 1e-9)
+  assert.ok(Math.abs(exitStart({ at: 0.3 }, 7, 0.44) - 6.56) < 1e-9, 'a longer shot, a later exit')
+  assert.equal(exitStart({ at: 0.3 }, 0.5, 0.44), 0.8, 'a very short shot keeps the card up half a second first')
 })

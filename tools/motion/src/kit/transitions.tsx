@@ -65,7 +65,7 @@ export const Iris: React.FC<{ t: number; at: number; dur?: number; cx: number; c
 
 /**
  * Carry: one object crosses the cut. The shell morphs from rect `a` to rect `b`; `A` (anchored at its top left) fades out over the
- * first 45 percent and `B` fades in from 35 percent, so the words swap while the shell moves. `shell` draws the surface (so the caller
+ * first 40 percent and `B` fades in from 50 percent, so the words swap while the shell moves and never show together. `shell` draws the surface (so the caller
  * picks its look) and gets the live rect.
  */
 export const Carry: React.FC<{

@@ -4,6 +4,8 @@
 //                Thresholds: qa.edgeText. A picture that bleeds off the edge on purpose is a waiver.
 //   empty-start  the card shows nothing but its background at every sample of its first moments, so the viewer sees an empty
 //                frame. Thresholds: qa.emptyStart.
+//   empty-end    the content has left and the card shows nothing but its background for more than qa.emptyEnd.maxSec at the end of
+//                the beat, so the viewer sees an empty frame before the cut. Thresholds: qa.emptyEnd (provisional).
 import { DEFAULT_QA } from './qa-config.mjs';
 import { ffmpeg } from './ffpool.mjs';
 
@@ -64,4 +66,21 @@ export function checkEmptyStart(rows, th = DEFAULT_QA.emptyStart) {
   return rows
     .filter((r) => r.shares.length >= 3 && r.shares.every((x) => x < th.minShare))
     .map((r) => ({ beat: r.beat, rule: 'empty-start', severity: 'warn', evidence: `a designed card shows nothing but its background for its first ${sec} s: start its picture within ${(sec / 2).toFixed(1)} s` }));
+}
+
+/**
+ * rows: [{ beat, shares }]; shares are the content shares of the frames at the end of the beat, the last moment first, one per
+ * qa.emptyEnd.step seconds. The run of empty frames from the end is the empty tail; it is flagged when it is longer than maxSec.
+ * At least three frames are needed to say.
+ */
+export function checkEmptyEnd(rows, th = DEFAULT_QA.emptyEnd) {
+  const flags = [];
+  for (const r of rows) {
+    if (r.shares.length < 3) continue;
+    let run = 0;
+    while (run < r.shares.length && r.shares[run] < th.minShare) run++;
+    const sec = +(run * th.step).toFixed(2);
+    if (sec > th.maxSec) flags.push({ beat: r.beat, rule: 'empty-end', severity: 'warn', evidence: `a designed card shows nothing but its background for its last ${sec} s (limit ${th.maxSec} s): let its content stay to the end, or end the shot when the content leaves` });
+  }
+  return flags;
 }

@@ -28,3 +28,6 @@ export const fadeGoneAt = pop => pop.at + pop.hold + FADE_OUT_SEC
 
 /** Pixels a sliding card travels to the right so the whole card has left a width x height frame (the card is taken as 1.2 times its height wide). */
 export const slideGone = (pop, width, height) => width - pop.x * width + pop.h * height * 1.2
+
+/** When a Doodle's exit starts, in seconds of the shot. With a `hold` it is at + hold; without one the exit ends with the shot (it starts `exitSec` before the end, never before the card has been up half a second), so the stage is never left empty. */
+export const exitStart = (pop, seconds, exitSec) => (pop.hold === undefined ? Math.max(pop.at + 0.5, seconds - exitSec) : pop.at + pop.hold)

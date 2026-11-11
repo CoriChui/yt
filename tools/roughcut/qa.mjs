@@ -52,7 +52,7 @@ import { applySeverity, rulesKey } from './lib/qa-state.mjs';
 import { applyWaivers, changedWaivers, checkWaivers, sourceSignature } from './lib/qa-waivers.mjs';
 import { measureStill } from './lib/still.mjs';
 import { checkCamera, checkCaptionZone, fitMove, grayOfFile, linesInCaptionZone } from './lib/qa-camera.mjs';
-import { checkEdgeRows, checkEmptyStart, contentShare, edgeInk, rgbFrame } from './lib/qa-designed.mjs';
+import { checkEdgeRows, checkEmptyEnd, checkEmptyStart, contentShare, edgeInk, rgbFrame } from './lib/qa-designed.mjs';
 import { checkCardRows, checkRealFootage } from './lib/qa-layout.mjs';
 import { checkHeadingOverlap } from './lib/qa-heading.mjs';
 import { checkReplay } from './lib/qa-replay.mjs';
@@ -838,6 +838,15 @@ async function designedChecks(I, flag, pixels) {
     return { beat: b.n, shares: got.filter(Boolean).map((f) => contentShare(f, S.w, S.h, S)) };
   }));
   for (const f of checkEmptyStart(startRows, S)) flag(I.beats[f.beat - 1], f.rule, f.severity, f.evidence);
+  // a card whose content has left before the end: frames straight from the preview, the last moment backwards
+  const N = I.th.emptyEnd;
+  const count = Math.ceil(N.maxSec / N.step) + 2;
+  const endRows = await Promise.all(beats.map(async (b) => {
+    const ts = Array.from({ length: count }, (_, i) => b.len - 0.04 - i * N.step).filter((t) => t > 0);
+    const got = await Promise.all(ts.map((t) => rgbFrame(I.previewFile, { t: b.start + t, w: N.w, h: N.h })));
+    return { beat: b.n, shares: got.filter(Boolean).map((f) => contentShare(f, N.w, N.h, N)) };
+  }));
+  for (const f of checkEmptyEnd(endRows, N)) flag(I.beats[f.beat - 1], f.rule, f.severity, f.evidence);
 }
 
 /** Motion scenes: marks drawn before their animation, two marks on one text, outlined digits with inner lines. */

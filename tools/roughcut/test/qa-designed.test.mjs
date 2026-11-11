@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { checkEdgeRows, checkEmptyStart, contentShare, edgeInk } from '../lib/qa-designed.mjs';
+import { checkEdgeRows, checkEmptyEnd, checkEmptyStart, contentShare, edgeInk } from '../lib/qa-designed.mjs';
 import { RULES } from '../lib/qa-waivers.mjs';
 import { gate, only, project, skip, writeCardPreview } from './qa-rules-helpers.mjs';
 
@@ -52,8 +52,18 @@ test('a designed beat is flagged empty-start only when every early sample is emp
   assert.match(checkEmptyStart([{ beat: 2, shares: [0, 0, 0, 0] }], e)[0].evidence, /first 0\.4 s/);
 });
 
+test('a designed beat is flagged empty-end only when the last samples are empty for longer than the limit', () => {
+  const e = { maxSec: 0.5, step: 0.1, minShare: 0.005 };
+  // shares run from the last moment backwards, one per step
+  assert.deepEqual(checkEmptyEnd([{ beat: 2, shares: [0, 0, 0, 0, 0, 0, 0.3, 0.3] }], e).map((f) => [f.beat, f.rule, f.severity]), [[2, 'empty-end', 'warn']]);
+  assert.match(checkEmptyEnd([{ beat: 2, shares: [0, 0, 0, 0, 0, 0, 0.3, 0.3] }], e)[0].evidence, /last 0\.6 s/);
+  assert.deepEqual(checkEmptyEnd([{ beat: 2, shares: [0, 0, 0, 0, 0, 0.3, 0.3] }], e), [], 'a tail of exactly the limit is fine');
+  assert.deepEqual(checkEmptyEnd([{ beat: 2, shares: [0.2, 0, 0, 0, 0, 0, 0] }], e), [], 'content at the very end');
+  assert.deepEqual(checkEmptyEnd([{ beat: 2, shares: [0, 0] }], e), [], 'too few frames read to say');
+});
+
 test('the rule names are known to the waiver check', () => {
-  for (const r of ['edge-text', 'empty-start']) assert.ok(RULES.includes(r), r);
+  for (const r of ['edge-text', 'empty-start', 'empty-end']) assert.ok(RULES.includes(r), r);
 });
 
 const beatsList = () => [
@@ -87,6 +97,19 @@ test('a designed beat with nothing on it for its first 0.4 s is flagged empty-st
   p.raw.beats[1].qa = { allow: ['empty-start'], why: 'it fades in from the dark on purpose' };
   p.write(p.raw);
   assert.deepEqual(only(await gate(p), 'empty-start'), []);
+});
+
+test('a designed beat whose content has left before its end is flagged empty-end (warning); one that holds to the end is not', { skip, timeout: 180000 }, async () => {
+  const p = project({ beats: beatsList() });
+  writeCardPreview(p, "drawbox=x=40:y=60:w=240:h=60:color=white:t=fill:enable='between(t,3.05,4.6)'");
+  const r = await gate(p);
+  assert.deepEqual(only(r, 'empty-end').map((f) => [f.beat, f.severity]), [[2, 'warn']]);
+  writeCardPreview(p, "drawbox=x=40:y=60:w=240:h=60:color=white:t=fill:enable='gte(t,3.05)'");
+  assert.deepEqual(only(await gate(p), 'empty-end'), []);
+  writeCardPreview(p, "drawbox=x=40:y=60:w=240:h=60:color=white:t=fill:enable='between(t,3.05,4.6)'");
+  p.raw.beats[1].qa = { allow: ['empty-end'], why: 'it leaves on purpose' };
+  p.write(p.raw);
+  assert.deepEqual(only(await gate(p), 'empty-end'), []);
 });
 
 test('a --changed run keeps these flags for a beat it did not look at', { skip, timeout: 180000 }, async () => {

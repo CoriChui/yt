@@ -30,14 +30,14 @@ export function irisAt(t, at, dur, cx, cy, W = BOX.w, H = BOX.h) {
   return { state: 'during', k, r: 3 + k * maxR, maxR }
 }
 
-/** Carry: the rect of the carried object at t (in-out cubic) and the visibility of the old and new content. */
+/** Carry: the rect of the carried object at t (in-out cubic) and the visibility of the old and new content (the old one is gone before the new one starts, so two texts never overlap). */
 export function carryAt(t, at, a, b, dur = 0.57, ease = 'inOut') {
   const k = EASE[ease](ramp(t, at, at + dur))
   return {
     k,
     rect: { x: lerp(k, 0, 1, a.x, b.x), y: lerp(k, 0, 1, a.y, b.y), w: lerp(k, 0, 1, a.w, b.w), h: lerp(k, 0, 1, a.h, b.h) },
-    outA: 1 - ramp(k, 0, 0.45),
-    inB: ramp(k, 0.35, 0.9),
+    outA: 1 - ramp(k, 0, 0.4),
+    inB: ramp(k, 0.5, 0.9),
   }
 }
 

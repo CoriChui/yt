@@ -22,7 +22,7 @@ A beat with `"evidence": "illustration"` (or a motion shot with `props.illustrat
 
 ## Designed beats
 
-A beat of type `graphic` is checked for `camera-move`, `caption-overlap`, `edge-text` and `empty-start`. The settings are `qa.camera`, `qa.captionZone`, `qa.edgeText` and `qa.emptyStart`. A beat with a `peak` in the cut list (or `props.peak` on its shot) may push in. A designed beat is also checked for `frame-height` (settings `qa.height`) and every beat for `backdrop-mismatch` (settings `qa.backdrop`): one backdrop for the whole video, and designed content that uses the frame height. Both are warnings; a deliberate exception is a waiver. A picture that bleeds off the edge on purpose is a waiver: `"qa": { "allow": ["edge-text"], "why": "..." }`.
+A beat of type `graphic` is checked for `camera-move`, `caption-overlap`, `edge-text`, `empty-start` and `empty-end`. The settings are `qa.camera`, `qa.captionZone`, `qa.edgeText`, `qa.emptyStart` and `qa.emptyEnd`. `empty-end` reads the last frames of the beat backwards, and flags a tail of nothing but background longer than `maxSec` (0.5 s, a provisional number until the channel has its own data). A shot that holds its content to the end never trips it. A beat with a `peak` in the cut list (or `props.peak` on its shot) may push in. A designed beat is also checked for `frame-height` (settings `qa.height`) and every beat for `backdrop-mismatch` (settings `qa.backdrop`): one backdrop for the whole video, and designed content that uses the frame height. Both are warnings; a deliberate exception is a waiver. A picture that bleeds off the edge on purpose is a waiver: `"qa": { "allow": ["edge-text"], "why": "..." }`.
 
 ## Layout rules that need config
 

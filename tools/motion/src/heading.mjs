@@ -87,6 +87,7 @@ export function headingLayout(composition, props = {}) {
   const boxes = []
   switch (composition) {
     case 'Picture': boxes.push({ what: 'picture', y0: a.y0, y1: a.y1 }); break
+    case 'Card':
     case 'Lines': boxes.push({ what: 'lines', y0: a.y0, y1: a.y1 }); break
     case 'Deck': boxes.push({ what: 'cards', ...fitted(deckExtent(), heading) }); break
     case 'Notes': boxes.push({ what: 'sheets', ...fitted(notesExtent(Array.isArray(props.pages) ? props.pages.length : 1), heading) }); break

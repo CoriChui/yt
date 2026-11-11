@@ -9,12 +9,14 @@ import { useT } from './common';
 import { Enter, mv, ramp, useTokens } from './kit';
 import type { Tokens } from './kit';
 import { type PopProps } from './Focus';
+import { exitStart } from './popMotion.mjs';
 import { doodleExtent } from './heading.mjs';
 import { Fit, Heading, Scene } from './sceneKit';
 import { Theme, useTheme } from './theme';
 
 export type DoodleProps = {
-  pop: PopProps;
+  /** `hold` is optional: left out, the card leaves as the shot ends (so the stage is never empty at the end) */
+  pop: Omit<PopProps, 'hold'> & { hold?: number };
   /** a small heading at the top; a made-up picture says "illustration" here */
   heading?: string;
   tokens?: Partial<Tokens>;
@@ -22,14 +24,15 @@ export type DoodleProps = {
   seconds: number;
 };
 
-const Body: React.FC<{ t: number; th: Theme; pop: PopProps; heading?: string }> = ({ t, th, pop, heading }) => {
+const Body: React.FC<{ t: number; th: Theme; pop: DoodleProps['pop']; heading?: string; seconds: number }> = ({ t, th, pop, heading, seconds }) => {
   const tok = useTokens();
   const p = { exit: 'slide-right' as const, ...pop };
-  const out = p.at + p.hold;
   const fade = p.exit === 'fade';
+  const exitSec = fade ? tok.fade.card : tok.dur.wipe + 0.1;
+  const out = exitStart(p, seconds, exitSec);
   const slide = p.exit === 'slide-right';
   // the exit: an ease-in slide off the right edge, or a plain fade
-  const gone = slide ? mv(t, out, tok.dur.wipe + 0.1, 'wipe') : 0;
+  const gone = slide ? mv(t, out, exitSec, 'wipe') : 0;
   const alpha = fade ? 1 - ramp(t, out, out + tok.fade.card) : 1;
   const h = p.h * 1080;
   if (t > out + 1 || alpha <= 0) return <Heading text={heading} t={t} theme={th} />;
@@ -45,12 +48,12 @@ const Body: React.FC<{ t: number; th: Theme; pop: PopProps; heading?: string }> 
   );
 };
 
-export const Doodle: React.FC<DoodleProps> = ({ pop, heading, tokens, theme }) => {
+export const Doodle: React.FC<DoodleProps> = ({ pop, heading, tokens, theme, seconds }) => {
   const t = useT();
   const th = useTheme(theme);
   return (
     <Scene theme={th} tokens={tokens}>
-      <Body t={t} th={th} pop={pop} heading={heading} />
+      <Body t={t} th={th} pop={pop} heading={heading} seconds={seconds} />
     </Scene>
   );
 };

@@ -189,6 +189,15 @@ test('carry: the shell morphs between two rects, old content fades out first, ne
   assert.ok(m.outA + m.inB < 1.9)
 })
 
+test('carry: the old and the new words are never on screen together (they would garble where they overlap)', () => {
+  const a = { x: 100, y: 100, w: 400, h: 200 }
+  const b = { x: 900, y: 500, w: 800, h: 400 }
+  for (let i = 0; i <= 120; i++) {
+    const c = carryAt(1 + (0.57 * i) / 120, 1, a, b, 0.57)
+    assert.equal(Math.min(c.outA, c.inB), 0, `at step ${i}: out ${c.outA}, in ${c.inB}`)
+  }
+})
+
 test('camera: holds at each stop and glides between them', () => {
   const keys = [{ t: 0, x: 960, y: 540, z: 1 }, { t: 3, x: 1400, y: 700, z: 1.5 }, { t: 6, x: 400, y: 300, z: 1 }]
   assert.deepEqual({ x: cameraAt(keys, 0).x, z: cameraAt(keys, 0).z }, { x: 960, z: 1 })
