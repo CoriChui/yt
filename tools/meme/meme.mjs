@@ -2,11 +2,18 @@
 // yt meme search|fetch|process|vault <args>   run the meme scripts (python3, exit codes pass through)
 // Later stages add their own subcommands to HANDLERS.
 import { spawnSync } from 'node:child_process'
+import { existsSync, readFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
+import { validate } from '../core/lib/validate.mjs'
+import { readCut } from '../roughcut/lib/cut.mjs'
+import { memeBeats } from './lib/beats.mjs'
+import { applyEdit, checkProposal, listLines, proposalFile, readProposal, writeProposal } from './lib/proposal.mjs'
 import { PY_SCRIPTS, pyArgs } from './lib/py.mjs'
+import { cutStampOf } from '../roughcut/lib/stamp.mjs'
 
-const USAGE = 'usage: yt meme search|fetch|process|vault <args>'
+const USAGE = 'usage: yt meme search|fetch|process|vault|beats|check|list|edit <args>'
 
 function passthrough(sub, args, { config }) {
   const { cmd, argv, env } = pyArgs(sub, args, { config })
@@ -18,9 +25,85 @@ function passthrough(sub, args, { config }) {
   return r.status ?? 1
 }
 
+// The current cut: the file named, or cut.json in the video folder. Throws a short message when there is none.
+function loadCut(file, { config, root }) {
+  const path = file ? resolve(file) : root && join(root, 'cut.json')
+  if (!path || !existsSync(path)) throw new Error(file ? `no cut list at ${path}` : 'run this in a video folder, or name the cut list')
+  const raw = JSON.parse(readFileSync(path, 'utf8'))
+  const read = readCut(raw, { config })
+  return { raw, read, path, beats: memeBeats(raw, read, { config, root }) }
+}
+
+// Runs fn and turns a thrown Error into one line and exit code 1.
+function guarded(fn) {
+  return (args, ctx) => {
+    try {
+      return fn(args, ctx)
+    } catch (e) {
+      console.error(`yt meme: ${e.message}`)
+      return 1
+    }
+  }
+}
+
+const loadProposal = (cut, { config, root }) => {
+  const file = proposalFile(config)
+  if (!existsSync(file)) throw new Error(`no proposal yet at ${file}`)
+  return { file, ...readProposal(file, { raw: cut.raw, root, cutFile: cut.path }) }
+}
+
+function staleNote(stale) {
+  if (stale) console.error('yt meme: the cut changed since this proposal was made; run /yt:memes again')
+  return stale
+}
+
+const beatsCmd = guarded(([file], ctx) => {
+  console.log(JSON.stringify(loadCut(file, ctx).beats, null, 2))
+  return 0
+})
+
+const checkCmd = guarded(([file], ctx) => {
+  const cut = loadCut(file, ctx)
+  const { file: pf, proposal, stale } = loadProposal(cut, ctx)
+  const problems = [...validate('meme-proposal', proposal), ...checkProposal(proposal, { beats: cut.beats })]
+  if (stale) problems.push('the cut changed since this proposal was made; run /yt:memes again')
+  if (problems.length) {
+    problems.forEach((p) => console.error(p))
+    return 1
+  }
+  if (!proposal.cutStamp) writeProposal(pf, { ...proposal, cutStamp: cutStampOf({ raw: cut.raw, file: cut.path, root: ctx.root }) })
+  console.log(`proposal ok: ${proposal.memes.length} memes`)
+  return 0
+})
+
+const listCmd = guarded(([file], ctx) => {
+  const cut = loadCut(file, ctx)
+  const { proposal, stale } = loadProposal(cut, ctx)
+  if (staleNote(stale)) return 1
+  console.log(listLines(proposal, cut.beats).join('\n'))
+  return 0
+})
+
+const editCmd = guarded(([text, file], ctx) => {
+  if (!text) throw new Error('usage: yt meme edit "strike 2, 5; swap 3 to 1"')
+  const cut = loadCut(file, ctx)
+  const { file: pf, proposal, stale } = loadProposal(cut, ctx)
+  if (staleNote(stale)) return 1
+  const r = applyEdit(proposal, text)
+  r.problems.forEach((p) => console.error(p))
+  if (r.problems.length) return 1
+  writeProposal(pf, r.proposal)
+  console.log(listLines(r.proposal, cut.beats).join('\n'))
+  return 0
+})
+
 // subcommand -> (args, { config, root }) => exit code
 export const HANDLERS = {
   ...Object.fromEntries(PY_SCRIPTS.map(s => [s, (args, ctx) => passthrough(s, args, ctx)])),
+  beats: beatsCmd,
+  check: checkCmd,
+  list: listCmd,
+  edit: editCmd,
 }
 
 export async function main(argv) {
