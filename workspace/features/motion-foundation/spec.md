@@ -1,6 +1,6 @@
 # Spec: motion foundation wave
 
-Status: draft for the owner. Branch feature/motion-foundation. No code in this document.
+Status: approved by the owner on 2026-11-11 ("ok" to the lead's pick on every open call below: approach A; AGENTS.md items 1, 2, 3, 5, 6, 7 yes and 4 unchanged; drift allowed, capped in config; neutral default backdrop with the owner's navy in their channel config; captions only in the final render; sound cues yes, library only; at most 3 transitions per video; test the word-timing model before switching; batch frame QA built but off; phone notes on the local page only; one reading-time number, `reading.mjs`, which the kit reads). Branch feature/motion-foundation. No code in this document.
 
 ## Intent
 
