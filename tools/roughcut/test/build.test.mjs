@@ -6,7 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { loadConfig } from '../../core/lib/project.mjs'
-import { buildSteps, finalLine, readHandoff, runBuild, summaryLine, tail } from '../build.mjs'
+import { buildSteps, detailLines, finalLine, readHandoff, runBuild, summaryLine, summaryText, tail } from '../build.mjs'
 import { judgeReport, manualSteps, parseReport, runResolve } from '../lib/resolve-click.mjs'
 
 const { config } = loadConfig(null)
@@ -194,4 +194,27 @@ test('a step that writes sub-timings to its side file has them kept in timings.j
   assert.equal(row.kind, 'build')
   assert.equal(row.steps.find(s => s.name === 'focus').detail.motion.shots[0].name, 'a')
   assert.equal(row.steps.find(s => s.name === 'lint').detail, undefined)
+})
+
+test('the build prints where the time went and saves the same text as <cut>-summary.log', async () => {
+  const dir = tmp()
+  const printed = []
+  const run = async step => {
+    if (step.name === 'focus') fs.writeFileSync(step.stats, JSON.stringify({ motion: { profile: 'draft', sec: 9, shots: [{ name: 'a', sec: 5, cached: false }, { name: 'b', sec: 0, cached: true }, { name: 'c', sec: 3, cached: false }] } }))
+    if (step.name === 'qa') fs.writeFileSync(step.stats, JSON.stringify({ qa: { errors: 0, warnings: 4, mode: 'changed', phases: { pixels: 12.34, ocr: 5 } } }))
+    return { ok: true, output: 'done\n' }
+  }
+  await runBuild([{ name: 'focus', argv: [] }, { name: 'qa', argv: [] }], { run, logDir: dir, label: 'cut', print: l => printed.push(l) })
+  const text = printed.join('\n')
+  assert.match(text, /total\s+ok[\s\S]*focus: motion renders 9\.0 s \(draft\), 2 rendered, 1 cached; slowest a 5\.0 s, c 3\.0 s/)
+  assert.match(text, /qa: pixels 12\.3 s, ocr 5\.0 s/)
+  const saved = fs.readFileSync(path.join(dir, 'cut-summary.log'), 'utf8')
+  assert.match(saved, /motion renders 9\.0 s/)
+  assert.match(saved, /total\s+ok/)
+})
+
+test('detailLines: a step without detail has none, and a qa step without phases shows its counts', () => {
+  assert.deepEqual(detailLines({ name: 'story', ok: true, sec: 1 }), [])
+  assert.deepEqual(detailLines({ name: 'qa', detail: { qa: { errors: 0, warnings: 4, mode: 'changed' } } }), ['qa: 0 errors, 4 warnings (changed)'])
+  assert.match(summaryText([{ name: 'story', ok: true, sec: 1 }], 1, true), /story +ok +1\.0 s\n +total +ok +1\.0 s/)
 })

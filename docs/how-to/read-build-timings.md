@@ -22,6 +22,8 @@ It prints:
 
 Every `yt build` and every `yt motion render` run appends one line to `timings.jsonl` in `<output>/build/` (`paths.output` in `video.json`, under `paths.outputBase`). A motion render started by a build is not a line of its own: its per-shot times are kept inside the build's `focus` step. QA error counts per rule are kept inside the build's `qa` step.
 
+At the end of a build the screen also shows where the time went: the total, then the motion renders (profile, how many shots rendered or kept, the slowest) and the QA counts or phases. The same text is saved as `<cut list name>-summary.log` next to the step logs, and `yt stats` prints the last build the same way.
+
 Set `YT_TIMINGS_DIR` to read and write the file somewhere else. `yt stats --file path/to/timings.jsonl` reads any file.
 
 Add `--why "owner note: zooms"` to `yt build` or `yt motion render` to say what the run is for. It shows in the last list of `yt stats`.

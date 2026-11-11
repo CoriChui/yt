@@ -6,6 +6,7 @@ import fs from 'node:fs'
 import { pathToFileURL } from 'node:url'
 
 import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
+import { detailLines } from './build.mjs'
 import { timingsFile } from '../core/lib/timings.mjs'
 
 const median = (a) => {
@@ -76,6 +77,7 @@ export function computeStats(lines, { since = null, idleMin = 10 } = {}) {
     runs: rows.length,
     builds: { count: builds.length, ok: builds.filter((b) => b.ok).length, failed: builds.filter((b) => !b.ok).length, failedAtStep: failSteps, totalMin: r1(builds.reduce((a, b) => a + (b.total ?? 0), 0) / 60) },
     steps,
+    lastBuild: builds.length ? { at: builds[builds.length - 1].at, ok: builds[builds.length - 1].ok, total: builds[builds.length - 1].total, steps: (builds[builds.length - 1].steps ?? []).map((x) => ({ name: x.name, ok: x.ok, sec: x.sec, detail: detailLines(x) })) } : null,
     motion: { runs: motion.length, totalMin: r1(motion.reduce((a, m) => a + (m.sec ?? 0), 0) / 60), shotsRendered: motion.reduce((a, m) => a + (m.shots ?? []).filter((s) => !s.cached).length, 0) },
     beatLoops: { runs: beats.length, stages: Object.fromEntries(Object.entries(beatStages).map(([k, v]) => [k, { median: r1(median(v)), max: r1(Math.max(...v)) }])) },
     slowestShots: slowest,
@@ -97,6 +99,14 @@ export function formatStats(st) {
   out.push('')
   out.push('step         runs   median      max     total')
   for (const [k, v] of Object.entries(st.steps)) out.push(`  ${k.padEnd(10)} ${String(v.runs).padStart(4)} ${fmt(v.median).padStart(8)} ${fmt(v.max).padStart(8)} ${fmt(v.total).padStart(9)}`)
+  if (st.lastBuild) {
+    out.push('')
+    out.push(`last build (${String(st.lastBuild.at).slice(0, 16)}, ${st.lastBuild.ok ? 'ok' : 'stopped'}, ${fmt(st.lastBuild.total)}):`)
+    for (const x of st.lastBuild.steps) {
+      out.push(`  ${x.name.padEnd(10)} ${x.ok ? 'ok' : 'FAILED'} ${fmt(x.sec).padStart(8)}`)
+      for (const l of x.detail) out.push(`      ${l}`)
+    }
+  }
   out.push('')
   out.push(`motion render runs: ${st.motion.runs} (${st.motion.totalMin} min outside builds, ${st.motion.shotsRendered} shots rendered)`)
   if (st.beatLoops.runs) out.push(`beat loops: ${st.beatLoops.runs}; ${Object.entries(st.beatLoops.stages).map(([k, v]) => `${k} ${fmt(v.median)} median`).join(', ')}`)

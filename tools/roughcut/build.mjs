@@ -72,6 +72,30 @@ const fmtSec = s => (s >= 60 ? `${Math.floor(s / 60)} min ${String(Math.round(s 
 export const summaryLine = ({ name, ok, sec, note = '' }) => `  ${name.padEnd(9)} ${(ok ? 'ok' : 'FAILED').padEnd(7)}${fmtSec(sec).padStart(10)}  ${note}`.trimEnd()
 
 /**
+ * Where a step's time went, one line each: focus gives its motion renders (profile, how many rendered or kept, the slowest shots),
+ * qa gives its phases when it timed them, else its counts. Printed at the end of a build and written to <cut>-summary.log.
+ */
+export function detailLines(row) {
+  const d = row.detail ?? {}
+  const out = []
+  const sec = x => `${Number(x).toFixed(1)} s`
+  if (d.motion) {
+    const shots = d.motion.shots ?? []
+    const cached = shots.filter(x => x.cached).length
+    const slow = shots.filter(x => !x.cached).sort((a, b) => b.sec - a.sec).slice(0, 3).map(x => `${x.name} ${sec(x.sec)}`)
+    out.push(`${row.name}: motion renders ${sec(d.motion.sec)} (${d.motion.profile}), ${shots.length - cached} rendered, ${cached} cached${slow.length ? `; slowest ${slow.join(', ')}` : ''}`)
+  }
+  if (d.qa?.phases) out.push(`${row.name}: ${Object.entries(d.qa.phases).filter(([, v]) => typeof v === 'number').map(([k, v]) => `${k} ${sec(v)}`).join(', ')}`)
+  else if (d.qa) out.push(`${row.name}: ${d.qa.errors} errors, ${d.qa.warnings} warnings${d.qa.mode ? ` (${d.qa.mode})` : ''}`)
+  return out
+}
+
+/** The end-of-build text: a line per step with its time, the total, then the detail lines. */
+export function summaryText(done, total, ok) {
+  return [...done.map(summaryLine), `  ${'total'.padEnd(9)} ${(ok ? 'ok' : 'stopped').padEnd(7)}${fmtSec(total).padStart(10)}`, ...done.flatMap(detailLines).map(l => `    ${l}`)].join('\n')
+}
+
+/**
  * Runs the steps in order and stops at the first failure. run(step, logFile) resolves { ok, output }.
  * Returns { ok, steps: [{ name, ok, sec, note, log }] } and appends a line to timings.jsonl in logDir.
  */
@@ -99,6 +123,8 @@ export async function runBuild(steps, { run, logDir, label, now = () => Date.now
   const ok = done.length === steps.length && done.every(s => s.ok)
   const total = (now() - t0) / 1000
   print(`  ${'total'.padEnd(9)} ${(ok ? 'ok' : 'stopped').padEnd(7)}${fmtSec(total).padStart(10)}`)
+  for (const l of done.flatMap(detailLines)) print(`    ${l}`)
+  try { fs.writeFileSync(path.join(logDir, `${label}-summary.log`), `${new Date(t0).toISOString()}\n${summaryText(done, total, ok)}\n`) } catch { /* a log must not fail a build */ }
   logRun('build', { at: new Date(t0).toISOString(), cut: label, ok, total: +total.toFixed(1), steps: done.map(({ name, ok: o, sec, detail }) => ({ name, ok: o, sec: +sec.toFixed(1), ...(detail ? { detail } : {}) })) }, path.join(logDir, 'timings.jsonl'))
   return { ok, steps: done }
 }
