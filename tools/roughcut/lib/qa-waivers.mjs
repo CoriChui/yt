@@ -39,6 +39,8 @@ export const RULES = [
   'banned-design-word', 'banned-voice-word', 'illustration-label', 'quote-source',
   // a draft voice in a final (never waivable)
   'draft-voice-in-final',
+  // a stand-in or a placeholder in a final (never waivable)
+  'standin-in-final',
   // the waiver rules themselves
   'waiver',
 ];

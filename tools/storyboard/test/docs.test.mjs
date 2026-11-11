@@ -43,3 +43,17 @@ test('the how-to and the paper-edit command name yt storyboard --draft and the d
   assert.deepEqual(findEmDashes(doc + cmd), [])
   assert.deepEqual(findBannedWord(doc + cmd), [])
 })
+
+test('the early-render routine is in the how-to, the motion how-to and the paper-edit command', () => {
+  const read = (...p) => readFileSync(join(FOUNDATION_ROOT, ...p), 'utf8')
+  const docs = read('docs', 'how-to', 'judge-a-storyboard.md') + read('docs', 'how-to', 'render-motion-graphics.md')
+  const cmd = read('commands', 'paper-edit.md')
+  for (const t of [docs, cmd]) {
+    assert.ok(t.includes('yt motion render <motion.json> --only <name>'))
+    assert.ok(t.includes('standin'))
+  }
+  assert.match(docs, /standin-in-final/)
+  assert.match(docs, /replaced, not kept/)
+  assert.deepEqual(findEmDashes(docs + cmd), [])
+  assert.deepEqual(findBannedWord(docs + cmd), [])
+})

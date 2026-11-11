@@ -29,6 +29,7 @@ import { recordMotionRun, whyOf } from '../core/lib/timings.mjs'
 import { PROFILES, assetSignature, changedParts, encodeOptions, keyFile, keyParts, partsFile, profileFile, readKey, renderKey } from './lib/cache.mjs'
 import { sceneProblems } from './lib/props.mjs'
 import { lengthOf, shotProps } from './lib/shots.mjs'
+import { isStandin, standinFlagProblem } from './src/standin.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const CONCURRENCY = 6
@@ -148,9 +149,11 @@ export async function main(args) {
 
   const prepare = (shot, prof) => {
     const comp = shot.composition ?? 'Card'
+    const flag = standinFlagProblem(shot)
+    if (flag) fail(flag)
     const raw = shotProps(list, shot, { config, cut })
     // a stand-in is checked before the media resolver turns file:, dir: and frame: values into asset paths
-    if (comp === 'StandIn' || shot.standin === true) {
+    if (comp === 'StandIn' || isStandin(shot)) {
       const early = sceneProblems(comp, raw, { standin: true })
       if (early.length) fail(`${shot.name}: ${early.join('; ')}`)
     }
@@ -162,7 +165,7 @@ export async function main(args) {
     }
     try { props.seconds = lengthOf(shot, props, cut, cut?.fps ?? config.timeline.fps) } catch (e) { fail(e.message) }
     if (!(props.seconds > 0)) fail(`${shot.name}: no length (props.seconds or a cut-list beat)`)
-    const bad = sceneProblems(comp, props, { standin: shot.standin === true })
+    const bad = sceneProblems(comp, props, { standin: isStandin(shot) })
     if (bad.length) fail(`${shot.name}: ${bad.join('; ')}`)
     return { shot, comp, props }
   }

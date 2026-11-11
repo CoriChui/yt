@@ -15,6 +15,7 @@ import { focusDir, pickFocus } from '../../roughcut/focus.mjs'
 import { readCut } from '../../roughcut/lib/cut.mjs'
 import { shotsByBeat } from '../../roughcut/lib/shot-beats.mjs'
 import { profileFile, readKey } from '../../motion/lib/cache.mjs'
+import { isStandin as standinShot } from '../../motion/src/standin.mjs'
 
 const RENDER = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'motion', 'render.mjs')
 
@@ -70,7 +71,7 @@ export function planFrames(cut, { config, motion = null, motionKeys = currentMot
     const raw = cut.beats[i]
     const n = i + 1
     const shot = shotFor.get(n)
-    const isStandin = shot?.standin === true
+    const isStandin = standinShot(shot)
     // a placeholder with no shot is a card; with a shot it shows the shot's render once there is one
     if (b.kind === 'placeholder' && !shot) {
       return { beat: n, kind: 'placeholder', card: raw.note || raw.label || 'placeholder', status: 'card', why: 'a placeholder, nothing drawn or filmed yet' }

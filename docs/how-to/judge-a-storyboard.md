@@ -44,6 +44,18 @@ When the draft is out of date (the cut changed since, or the video is a differen
 
 If the timeline cannot be built, `yt storyboard` prints one line, leaves it out and still writes the cards. A cut list the reader rejects stops the command and points at `yt cut lint`. A broken `motion.json` or `report.json` is named on stderr and left out; a scratchpad without a Decisions list or an approval file that cannot be read is one line too, and the page is still made.
 
+## Early renders and stand-ins
+
+Some scenes do not depend on a recording: a diagram, a title card, a chart of numbers that already exist. Render those early, so the owner judges the real picture and the final reuses the render.
+
+1. Add the scene as a shot in `motion.json` and name its beat. Leave the beat a placeholder if nothing is filmed yet.
+2. Render only that shot: `yt motion render <motion.json> --only <name>` (check `yt rec status` first, and add `--still` for a quick look). The render is kept while its props, its scene code and the look do not change, so the final build reuses it.
+3. Run `yt storyboard`. The beat shows the real render, marked "real render, not wired into the cut yet" while it is still a placeholder.
+
+A scene that does need a recording (a screen that has not been filmed) can have a stand-in: a `StandIn` shot, or any shot with `"standin": true` (true or false, nothing else; lint refuses `"true"` or `1`). It is drawn, says "STAND-IN, illustration" in its heading and never points at footage. The page marks it "stand-in". One shot per beat.
+
+A stand-in is replaced, not kept. When the real scene exists, change the shot to it and remove the flag. A stand-in never reaches a final: `yt cut qa --final` and `yt build --final` refuse a cut where a `standin` shot draws a beat, or a placeholder is still in it, with the rule `standin-in-final`. No waiver covers it, not by name and not by the family name `standin`. Without `--final`, a build still plays the slate for a placeholder and never puts a stand-in render in the FCPXML or the real preview. Only the storyboard draft shows the stand-in.
+
 ## The owner's verdict
 
 - `yt storyboard approve --words "<the owner's words>"` records the owner's yes for the cut as it is now, in `storyboard/approvals.jsonl` in the video folder (tracked). It prints its undo. It refuses when the storyboard on disk was made for another version of the cut (make it with `yt storyboard` and show it first), and when the cut list has problems or no beats.

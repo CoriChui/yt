@@ -14,6 +14,18 @@ export function standInHeading(forWhat) {
   return what ? `${STAND_IN_LABEL}: ${what}` : STAND_IN_LABEL
 }
 
+/**
+ * Whether a shot is a stand-in. The flag is meant to be a boolean (standinFlagProblem refuses anything else), but any
+ * truthy value counts here, so a mistyped flag can never hide a stand-in from the footage check, the status or the final gate.
+ */
+export const isStandin = shot => Boolean(shot?.standin)
+
+/** A sentence when a shot's `standin` flag is there and is not true or false, else null. */
+export function standinFlagProblem(shot) {
+  if (!shot || !Object.hasOwn(shot, 'standin') || typeof shot.standin === 'boolean') return null
+  return `${shot.name ?? 'a shot'}: standin must be true or false, not ${JSON.stringify(shot.standin)}`
+}
+
 /** every string in `value` (any depth) that starts with file:, dir: or frame: -> [{ path, text }] */
 export function footageRefs(value, base = '') {
   const out = []

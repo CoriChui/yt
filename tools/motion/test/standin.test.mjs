@@ -8,7 +8,7 @@ import path from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { sceneProblems } from '../lib/props.mjs'
-import { standInHeading } from '../src/standin.mjs'
+import { isStandin, standinFlagProblem, standInHeading } from '../src/standin.mjs'
 import { checkIllustrations } from '../../roughcut/lib/qa-words.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -65,4 +65,33 @@ test('render refuses a standin shot that carries a file: prop, before the media 
   const r = spawnSync(process.execPath, [path.join(here, '..', 'render.mjs'), list, '--keys'], { encoding: 'utf8' })
   assert.notEqual(r.status, 0)
   assert.match(r.stderr + r.stdout, /stand-in never points at footage/)
+})
+
+test('the caption does not bob: no idle sine drift in the scene, only the sweep repeats', () => {
+  const src = fs.readFileSync(path.join(here, '..', 'src', 'StandIn.tsx'), 'utf8')
+  assert.ok(!/Math\.sin\(/.test(src), 'an idle bob breaks the no-idle-drift rule')
+  assert.ok(!/\brise\b/.test(src))
+  assert.ok(/SWEEP/.test(src), 'the deliberate sweep stays')
+})
+
+test('the standin flag is a boolean: true is a stand-in, anything else truthy is a problem and still counts as one', () => {
+  assert.equal(isStandin({ standin: true }), true)
+  assert.equal(isStandin({ standin: false }), false)
+  assert.equal(isStandin({}), false)
+  assert.equal(isStandin({ standin: 'true' }), true)
+  assert.equal(isStandin({ standin: 1 }), true)
+  assert.equal(standinFlagProblem({ name: 'a', standin: true }), null)
+  assert.equal(standinFlagProblem({ name: 'a', standin: false }), null)
+  assert.equal(standinFlagProblem({ name: 'a' }), null)
+  for (const v of ['true', 1, 'yes', 0, null]) assert.match(standinFlagProblem({ name: 'a', standin: v }), /standin must be true or false/)
+})
+
+test('render refuses a standin flag that is not a boolean, even when the props carry footage', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-standin-'))
+  fs.writeFileSync(path.join(dir, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'p' }, paths: { output: path.join(dir, 'out') } }))
+  const list = path.join(dir, 'motion.json')
+  fs.writeFileSync(list, JSON.stringify({ shots: [{ name: 'c', composition: 'Card', standin: 'true', props: { seconds: 2, lines: [{ text: 'x' }], image: 'file:/nope/a.png' } }] }))
+  const r = spawnSync(process.execPath, [path.join(here, '..', 'render.mjs'), list, '--keys'], { encoding: 'utf8' })
+  assert.notEqual(r.status, 0)
+  assert.match(r.stderr + r.stdout, /standin must be true or false/)
 })
