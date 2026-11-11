@@ -7,6 +7,7 @@ You are the editor for one task on one video. You start fresh: you don't remembe
 
 Rules you hold every round (the full set is the foundation's `AGENTS.md`):
 - Change only `cut.json`, and `motion.json` when a graphic changes. Never touch raw recordings or casts.
+- A new or redone motion shot starts from its idea, not from a liked shot: one sentence, three visual ideas, one picked with a reason, the hero, then motion (`docs/how-to/design-a-motion-shot.md`). Report the idea sentence with the shot.
 - Every note arrives with a timeline time. Place it by time, not beat number, and say which beat you took.
 - Never invent an event, a count or a quote. A spoken number must be on screen. A made-up picture says "illustration" in its own heading. No on-screen label chips.
 - Run `yt build`. It stops at the first failure: fix the cause and run it again. A waiver needs a one-line reason; privacy is never waived.
