@@ -11,7 +11,13 @@ yt audio picture [cut.json]
 ## What it needs
 
 - `voice.file` in `video.json` and a timed voice (`yt audio retime ... --write`, see [time-the-voice.md](time-the-voice.md)). It reads the word times from the words file that retime names, and moves each word to the timeline through the same voice pieces the FCPXML and the captions use.
-- With no `voice.file`, or a voice that is not timed yet, it prints one line saying so and passes. A draft is never failed for lacking a voice. A voice that changed since the timing is a failure, as in the captions step.
+- With no real voice, or one that is not timed yet, the check runs on a draft voice if there is one (below). With neither it prints one line saying so and passes. A draft is never failed for lacking a voice. A voice that changed since the timing is a failure, as in the captions step.
+
+## The draft voice
+
+`yt audio picture --draft` makes a draft voice from the cut's voice lines with macOS `say` (voice and rate from `preview.voice`), with a pause between lines, and transcribes it. The files are `<output>/audio/draft-voice.wav`, `draft-voice.words.json` and `draft-voice.json` (a key of the lines and the voice). Each line is timed to its beat the way `retime` does it, in memory: `retime.json` and `video.json` are never written, so the draft can't pass for the owner's recording. The results are warnings and the build goes on.
+
+Later runs, and the build, reuse the draft while the lines are the same. A changed line prints "the draft voice is out of date" and checks nothing until `--draft` is run again. Once a real voice is set and timed, it is used instead and the draft is ignored.
 
 ## What it checks
 
