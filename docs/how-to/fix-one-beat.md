@@ -25,7 +25,7 @@ One PNG, one strip per beat, 4 pictures to a row: the start, the middle, the end
 
 - Sheet: `<output>/qa/beats/<cut>-<beats>.png`, for example `cut-2_5.png`. A new run removes the old sheet first.
 - Stills: next to the renders, in `<output>/focus` and the motion folder, as `name@seconds.draft.png`.
-- Each sheet and still has a stamp beside it, `<file>.cut-stamp.json`, with the fingerprint of the cut list it came from (see "Which cut list a file was made from" in [make-a-rough-cut.md](make-a-rough-cut.md)).
+- Each sheet and still has a stamp beside it, `<file>.cut-stamp.json`, with the fingerprint of the cut list it came from (see [cut-stamps.md](../explanation/cut-stamps.md)).
 - One line per run goes to `<output>/build/timings.jsonl` (kind `beat`, with the seconds of plan, qa, stills, video and sheet). `yt stats` reads it.
 
 Do not run it while OBS records: the renders are heavy.

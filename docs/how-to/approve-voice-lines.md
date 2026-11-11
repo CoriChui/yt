@@ -8,7 +8,7 @@ Every voice line in a cut must be a line the owner approved. The QA rule `voice-
 - `voice-changes.json`: the owner's changes, in order. This is the one you edit. Shape: `schema/voice-changes.schema.json`.
 - `voice-approved.json`: built by `yt voice approve` as `{ beat label: line }`. Never edit it by hand. Commit it with the changes file.
 
-The names are config (`voice.base`, `voice.changes`, `voice.approved` in `video.json`).
+The format is in [voice-changes.md](../reference/voice-changes.md). The names are config (`voice.base`, `voice.changes`, `voice.approved` in `video.json`).
 
 ## Build the list
 

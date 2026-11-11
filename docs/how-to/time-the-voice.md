@@ -1,0 +1,27 @@
+# Time the cut to the recorded voice
+
+Record the voice after the cut is locked. A line changed after the take means another take. The owner records. Never record for them. The slash command `/yt:voiceover` (`commands/voiceover.md`) walks these steps. This page says what each one writes and where.
+
+Every output goes to `<output>/audio/`. Nothing is written into `voice/` or another raw folder, and a take read from a raw folder is locked once read.
+
+## The steps
+
+1. `yt audio script` writes `voiceover.txt` (what the owner reads, one paragraph per voiced beat) in the video folder and the cue sheet `voiceover-cues.md` in `<output>/audio/`. It names the beats that run too fast (more words a minute than `audio.maxWpm`, 180 by default), by timeline time. Fix those lines in `cut.json` and run it again.
+2. After the take is in `voice/`: `yt audio cleanup voice/<take>` (add `--deess` if needed), then `yt audio loudness <the cleaned file> --fix`. The target is `audio.targetLufs` (-14). Do not run either while OBS records.
+3. `yt audio transcribe <the leveled file>` writes a words file and a note of which recording it came from. `--glossary <file>` helps with names the model may mishear.
+4. `yt audio script-check <words.json>` compares what was said with the script. It names every missing, extra or changed word with its time. A changed word in a number or a name is a retake or a script edit. The owner says which.
+5. `yt audio retime <words.json>` writes a proposal to `<output>/audio/retime.json` and prints each change by timeline time. For each voiced beat it sets `voiceAt`, the start of the line, with a lead of `audio.lead` (0.25 s) and a tail of `audio.tail` (0.3 s). Where lead, line and tail run past the beat, the beat grows. The extra comes from the source after the beat's `out`, or the slate stays up longer for a placeholder. Show the beats that grow and the lines never heard. Run it again with `--write` only on the owner's yes: that is the one step that changes `cut.json`.
+6. Set `voice.file` in `video.json` to the same leveled file that was transcribed. After a retake, or after the words are transcribed again, run retime again. The timeline, the captions and the packaging check refuse a voice that is not the one timed.
+7. `yt audio captions` writes `captions.srt` (config `captions.srt`) from the real voice, at the same timeline times as the voice track.
+8. `yt cut preview --focus`, then `yt build`.
+
+## What the voice changes in the build
+
+- `yt cut timeline` puts the voice on its own audio track: one piece per voiced beat, starting `voiceAt` into the beat.
+- `yt cut preview` plays the same pieces. The clips' own sound drops by `audio.duckDb` (-12 dB) while the voice speaks. A preview older than the recording or `<output>/audio/retime.json` is stale for the gate, so the loudness check always hears the voice. With no `voice.file` the preview is the clips alone.
+- The `captions` step of `yt build` rebuilds `captions.srt` once retime has run. The timeline draws it onto a transparent video on a track above the picture, named "Captions (temporary)", because a script cannot place a subtitle clip in Resolve. Turn the track off in Resolve to hide it. `yt cut timeline --no-captions` leaves it out.
+- Until the real voice exists, keep the clips' sound flat. Do not bake in a duck for a voice that is not there: it makes a loudness step at a cut. The QA rule `loudness-step` reads the level of neighbouring beats. It warns while `loudness.maxStepLu` in config is `null`, and errors above the limit once one is set.
+
+## Approved lines
+
+Every voice line must be one the owner approved: [approve-voice-lines.md](approve-voice-lines.md). The format of the files is in [voice-changes.md](../reference/voice-changes.md).

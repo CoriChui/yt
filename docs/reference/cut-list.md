@@ -1,0 +1,54 @@
+# The cut list
+
+`cut.json` in the video folder says beat by beat which recording or render plays and where. The format is `schema/cut.schema.json`. `tools/roughcut/lib/cut.mjs` (`readCut`) reads it and turns each beat into a timeline clip. `yt cut lint` checks both and names every problem by beat number, label and timeline time. The sample's `cut.json` is a working example.
+
+To write one in a round of the edit, see [make-a-rough-cut.md](../how-to/make-a-rough-cut.md).
+
+## The top
+
+- `name`: the timeline's name in Resolve. Each import adds the date and time.
+- `fps`, `width`, `height`: the timeline. Defaults come from `config/defaults.json` (`timeline`: 60 fps, 3840 by 2160). `fps` is a whole number from 1 to 120.
+- `media`: short keys to files, for example `"A": "~/Movies/yt/<slug>/raw/session.mp4"`. Beats and music cues use the keys.
+- `story`: `artifact`, `use` and `claim` in plain words, plus `thresholds` that override the story checks for this cut (names in [check-the-cut.md](../how-to/check-the-cut.md)).
+- `music`: cues, see below.
+- `cuts`: decisions from `scratchpad.md` that were cut on purpose, each `{ "decision": "D3", "why": "..." }`.
+- `beats`: the list. At least one.
+
+## A beat
+
+Every beat has a `label`. `scene` is an optional short name and `note` goes into the beat's Resolve marker. Then one of three kinds.
+
+- Footage: `src` (a `media` key), `in`, and `dur` or `out`. Never both. Optional `pad`, `speed` and `mute`.
+- Placeholder: `placeholder`, the length in seconds. The timeline shows a slate that names the missing shot, and the gate fails until it is filled.
+- Graphic: `"type": "graphic"`. The picture is the motion shot that names this beat (see [render-motion-graphics.md](../how-to/render-motion-graphics.md)).
+
+Timecodes (`in`, `out`, `dur`, `pad`, `search`) are `h:mm:ss`, `m:ss` or seconds, decimals allowed.
+
+- `in`: where the clip starts inside the recording.
+- `pad`: starts the clip that many seconds earlier and keeps the end. Use it where the timecode is only approximate.
+- `speed`: above 0, up to 30. A beat that has a speed and no `fx` becomes its own retimed clip, so no speed is set by hand in Resolve. Its timeline length is `dur / speed`.
+- `mute`: the clip's own sound is not wanted.
+
+## Fields the checks read
+
+- `evidence`: what the picture really is: `footage`, `cast`, `log`, `report`, `render`, `illustration` or `demo-later`.
+- `voice`: the spoken line. `voiceAt`: where it starts, in timeline seconds from the beat start (0 to 600). `yt audio retime --write` sets it.
+- `verify` (a text or a list) and `search` (seconds around the clip to look in): text that must be on screen during the clip.
+- `numbersShown`: numbers the picture shows that are not in `verify` or in the graphic's own text.
+- `about`: what a highlight is about, when its words cannot match the voice literally.
+- `fx`: the focus moves, described in [add-focus-moves.md](../how-to/add-focus-moves.md). `fx.chips` is refused by the schema: there are no on-screen label chips.
+- `shows`: `artifact`, `process`, `explain`, `card` or `person`.
+- `peak`: `reveal`, `fail`, `twist`, `difference`, `joke` or `quote`.
+- `goal`: this beat says the goal. `built`: an artifact beat that shows the thing this video built. `over: "artifact"`: a card shown over the artifact. `hookEnd`: the last beat of the hook (needed when `resolve.hookAudioCheck` is on).
+- `held`: label text for footage shown as a held picture on purpose.
+- `decisions`: scratchpad decisions this beat carries out, for example `["D1"]`. Each is `D` and a number.
+- `refrain`: the beat repeats an earlier picture on purpose.
+- `qa`: `{ "allow": ["rule-or-family"], "why": "one specific line" }` waives gate rules for this beat. See [check-the-cut.md](../how-to/check-the-cut.md).
+
+## Music
+
+Each cue has `src` (a `media` key) and `from` (a beat number from 1, counted from the first beat). Optional: `to` (a beat number, included; without it the cue plays its file once), `gain` in dB (-60 to 6), `fadeIn` and `fadeOut` in seconds (0 to 30; 0.5 in and 1 out by default), `in` (seconds into the file). Read by `tools/roughcut/lib/music.mjs`. See [add-music.md](../how-to/add-music.md).
+
+## Times in reports
+
+A beat prints as `beat 3 "label" at 0:07.5 (source A 1:27:51)`. The first time is the timeline, the one in brackets is the recording. The timeline time comes from `tools/roughcut/lib/timeline.mjs`, with the same frame rounding as the FCPXML.
