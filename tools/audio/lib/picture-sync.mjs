@@ -7,6 +7,8 @@
 //
 // What counts as a number or a name is not decided here: numbersIn, withoutAllowed (config story.numberAllow) and
 // namesIn are the ones the line-vs-picture check (tools/roughcut/lib/picture.mjs) uses.
+import crypto from 'node:crypto';
+
 import { revealedItems } from '../../roughcut/lib/qa-guards.mjs';
 import { namesIn } from '../../roughcut/lib/picture.mjs';
 import { numberAllowRes, numbersIn, withoutAllowed } from '../../roughcut/lib/story.mjs';
@@ -14,7 +16,16 @@ import { fmtTimeline } from '../../roughcut/lib/timeline.mjs';
 import { strings } from '../../core/lib/strings.mjs';
 import { normalizeWord, tokensFromWords } from './align.mjs';
 
-export const PICTURE_SYNC = { beforeSec: 0.5, afterSec: 1, ocrStepSec: 0.5, level: 'error' };
+/** The voiced lines of a cut, each on one line, in order. */
+export const draftLines = (raw) => (raw.beats ?? []).map((b) => String(b.voice ?? '').replace(/\s+/g, ' ').trim()).filter(Boolean);
+
+/** What a draft voice is asked to say: the lines with a pause between, so each starts clean. */
+export const draftSpeech = (lines) => lines.join(' [[slnc 800]] ');
+
+/** A key for the draft voice: it is out of date when a line or the voice name changes. */
+export const linesHash = (lines, voiceName) => crypto.createHash('sha256').update(JSON.stringify([voiceName, lines])).digest('hex');
+
+export const PICTURE_SYNC ={ beforeSec: 0.5, afterSec: 1, ocrStepSec: 0.5, level: 'error' };
 
 const NUMBER_WORD = /^(zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|billion)$/;
 const isNumeric = (w) => /\d/.test(w) || w.toLowerCase().split(/[-\s]+/).every((p) => NUMBER_WORD.test(p));

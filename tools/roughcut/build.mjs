@@ -3,7 +3,7 @@
 //
 // One editing round in the spec's order: lint, story, coverage, verify, honesty (after verify, so the
 // line-vs-picture check has the OCR text), focus renders, captions (config captions.script, by default
-// yt audio captions), the voice-to-picture check when voice.file is set, timeline, preview, the QA gate (--changed beats unless --all), and with --resolve
+// yt audio captions), the voice-to-picture check, timeline, preview, the QA gate (--changed beats unless --all), and with --resolve
 // the import into Resolve. Each step's full output goes to a log under <video output>/build; the screen gets one
 // line per step with its time, and the last lines of the step that failed. Stops at the first failure.
 // Every run appends its step times to timings.jsonl (yt stats reads it), so the slow step is measured, not guessed.
@@ -49,9 +49,9 @@ export function buildSteps(cutFile, { config, root, final = false, all = false, 
     const ytCommand = /^yt\s+/.test(script) ? script.trim().split(/\s+/).slice(1) : null
     steps.push({ name: 'captions', argv: ytCommand ? [YT, ...ytCommand, cutFile] : [path.resolve(root, expandHome(script)), cutFile] })
   }
-  // a real voice is set: every number and name said must be on screen at the word (yt audio picture; it passes
-  // with one line while the voice is not timed yet)
-  if (config.voice?.file) steps.push({ name: 'picture', argv: [YT, 'audio', 'picture', cutFile] })
+  // every number and name said must be on screen at the word: an error with a real timed voice, a warning with a draft
+  // (yt audio picture; it passes with one line when there is neither)
+  steps.push({ name: 'picture', argv: [YT, 'audio', 'picture', cutFile] })
   steps.push(
     { name: 'timeline', argv: y('timeline', cutFile, '--focus') },
     { name: 'preview', argv: y('preview', cutFile, '--focus') },

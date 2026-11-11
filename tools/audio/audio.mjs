@@ -6,7 +6,7 @@
 // yt audio script [cut.json]                      voiceover.txt (what the owner reads) and the cue sheet
 // yt audio retime <words.json> [--write]          each beat timed to its line in the recording; --write applies it
 // yt audio captions [words.json] [cut.json]       the final captions (config captions.srt) from the timed voice
-// yt audio picture [cut.json]                     every number and name said is on screen at the word (config audio.pictureSync)
+// yt audio picture [cut.json] [--draft]                     every number and name said is on screen at the word (config audio.pictureSync)
 //
 // Every output goes to <output>/audio/. Nothing is ever written into voice/ or another raw folder.
 import { spawnSync } from 'node:child_process';
@@ -29,12 +29,12 @@ import { readCut } from '../roughcut/lib/cut.mjs';
 import { voiceoverScript } from './lib/script.mjs';
 import { checkGlossary, parseGlossary, wordsFromWhisper } from './lib/whisper.mjs';
 import { fmtTimeline, timelineStarts } from '../roughcut/lib/timeline.mjs';
-import { checkVoicePicture } from './lib/picture-sync.mjs';
+import { checkVoicePicture, draftLines, draftSpeech, linesHash } from './lib/picture-sync.mjs';
 import { motionListFor, shotsByBeat } from '../roughcut/lib/shot-beats.mjs';
 import { ocrCache } from '../roughcut/lib/ocr.mjs';
 import { sampleText } from '../roughcut/verify.mjs';
 
-const USAGE = 'usage: yt audio script [cut.json] | cleanup <in> [--deess] | loudness <file> [--fix] | transcribe <voice> [--glossary file] | script-check <words.json> [script.txt] | retime <words.json> [cut.json] [--write] | captions [words.json] [cut.json] | picture [cut.json]';
+const USAGE = 'usage: yt audio script [cut.json] | cleanup <in> [--deess] | loudness <file> [--fix] | transcribe <voice> [--glossary file] | script-check <words.json> [script.txt] | retime <words.json> [cut.json] [--write] | captions [words.json] [cut.json] | picture [cut.json] [--draft]';
 
 function fail(msg) {
   console.error(`yt audio: ${msg}`);
@@ -358,31 +358,79 @@ function captions(ctx, argv) {
   console.log(`wrote ${srt}`);
 }
 
-// yt build runs this after the captions step once a real voice is timed. Before that it says so and passes.
-async function picture(ctx, argv) {
-  const { pos } = parseArgs(argv, {});
-  if (pos.length > 1) fail('usage: yt audio picture [cut.json]');
-  if (!voiceFile(ctx)) {
-    console.log('yt audio picture: no real voice yet (voice.file is not set), nothing to check');
-    return;
-  }
-  let timing;
+const DRAFT_HINT = 'yt audio picture --draft checks a draft voice (macOS say)';
+
+/**
+ * The draft voice for the voice-to-picture check: { words } when one is made (--draft) or kept from the same lines and
+ * voice, else { note }. The wav, words and a key live in <output>/audio as draft-voice.*; the draft is never voice.file
+ * and never written to retime.json, so it can't pass for the owner's recording.
+ */
+async function draftVoice(ctx, raw, make) {
+  const lines = draftLines(raw);
+  if (!lines.length) return { note: 'the cut has no voice lines' };
+  const voice = ctx.config.preview?.voice ?? { name: 'Samantha', wpm: 165 };
+  const hash = linesHash(lines, voice.name);
+  const wav = output(ctx, 'draft-voice.wav');
+  const words = output(ctx, 'draft-voice.words.json');
+  const key = output(ctx, 'draft-voice.json');
+  let kept = null;
   try {
-    timing = loadTiming(ctx.config, { voiceFile: voiceFile(ctx) });
-  } catch (e) {
-    fail(e.message);
+    kept = JSON.parse(fs.readFileSync(key, 'utf8')).hash;
+  } catch {
+    // no draft yet
   }
-  if (!timing) {
-    console.log(`yt audio picture: the voice is not timed yet (no ${timingFile(ctx.config)}), nothing to check`);
-    return;
+  if (kept !== hash || !fs.existsSync(words)) {
+    if (!make) return { note: kept && fs.existsSync(words) ? `the draft voice is out of date (a voice line changed): run yt audio picture --draft` : DRAFT_HINT };
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-draft-'));
+    try {
+      const aiff = path.join(tmp, 'draft.aiff');
+      const s = run('say', ['-v', voice.name, '-r', String(voice.wpm), '-o', aiff, draftSpeech(lines)], 'macOS only');
+      if (s.status !== 0) fail(`say failed:\n${tail(s.stderr)}`);
+      ffmpegInto(wav, (to) => ['-nostdin', '-y', '-i', aiff, '-ar', '48000', '-ac', '1', to]);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+    transcribe(ctx, [wav]);
+    fs.writeFileSync(key, `${JSON.stringify({ hash, voice: voice.name, note: 'a draft voice made with say; not a recording' })}\n`);
   }
+  return { words: readWords(words) };
+}
+
+// yt build runs this after the captions step. With a real timed voice a miss is an error; without one it checks
+// a draft voice (made by --draft) as warnings, and with neither it says so and passes.
+async function picture(ctx, argv) {
+  const { pos, opt } = parseArgs(argv, { draft: 'bool' });
+  if (pos.length > 1) fail('usage: yt audio picture [cut.json] [--draft]');
   const { file, raw } = readCutFile(ctx, pos[0]);
   const a = ctx.config.audio;
-  const words = readWords(timing.words);
+  let timing = null;
+  if (voiceFile(ctx)) {
+    try {
+      timing = loadTiming(ctx.config, { voiceFile: voiceFile(ctx) });
+    } catch (e) {
+      fail(e.message);
+    }
+  }
+  // a real, timed voice is judged at audio.pictureSync.level; without one, a draft voice (macOS say, made by
+  // --draft into <output>/audio, never voice.file) is judged as warnings
+  let words, config = ctx.config, draft = null;
+  if (timing) words = readWords(timing.words);
+  else {
+    draft = await draftVoice(ctx, raw, Boolean(opt.draft));
+    if (!draft.words) {
+      const why = voiceFile(ctx) ? `the voice is not timed yet (no ${timingFile(ctx.config)})` : 'no real voice yet (voice.file is not set)';
+      console.log(`yt audio picture: ${why}, nothing to check; ${draft.note}`);
+      return;
+    }
+    words = draft.words;
+    config = { ...ctx.config, audio: { ...a, pictureSync: { ...a.pictureSync, level: 'warn' } } };
+    console.log('yt audio picture: no real voice timed, checking the draft voice (macOS say); its results are warnings');
+  }
   let read, pieces;
   try {
     read = readCut(raw, { config: ctx.config });
-    pieces = voicePieces(raw, read, matchSpans(raw, timing.spans, { config: ctx.config }), { lead: timing.lead ?? a.lead, tail: timing.tail ?? a.tail });
+    const spans = timing ? matchSpans(raw, timing.spans, { config: ctx.config }) : voiceSpans(words, raw.beats.map((b) => b.voice ?? ''), raw.beats);
+    pieces = voicePieces(raw, read, spans, { lead: timing?.lead ?? a.lead, tail: timing?.tail ?? a.tail });
   } catch (e) {
     fail(e.message);
   }
@@ -411,13 +459,13 @@ async function picture(ctx, argv) {
   };
   let r;
   try {
-    r = await checkVoicePicture({ beats, raws: raw.beats, words: heard, toTimeline: byBeat.map((p) => p?.toTimeline ?? null), config: ctx.config, shotsOf, footageText });
+    r = await checkVoicePicture({ beats, raws: raw.beats, words: heard, toTimeline: byBeat.map((p) => p?.toTimeline ?? null), config, shotsOf, footageText });
   } catch (e) {
     fail(e.message);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
-  for (const p of r.problems) console.log(`${p.level}: ${p.message}`);
+  for (const p of r.problems) console.log(`${p.level === 'warn' ? 'warning' : p.level}${draft ? ' (draft voice)' : ''}: ${p.message}`);
   const errors = r.problems.filter((p) => p.level === 'error').length;
   console.log(`yt audio picture: ${r.checked} number(s) and name(s) said, ${r.problems.length} not on screen at the word`);
   if (errors) fail(`${errors} voice-to-picture problem(s) in ${file}`);
