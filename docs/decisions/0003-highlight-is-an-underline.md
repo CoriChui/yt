@@ -13,4 +13,4 @@ A highlight is an underline only, and nothing is dimmed. The underline draws und
 
 ## Consequences
 
-`tools/motion/src/Focus.tsx` sets `dimmed = false` for every kind. A beat's `fx.isolate` still picks the colour and the boxes, but darkens nothing. The QA rule `underline-offset` checks that the underline sits within one row of its phrase. Some comments in `tools/roughcut/lib/focus.mjs` and `Focus.tsx` still say "rest dimmed" and are out of date. How to ask for one: [add-focus-moves.md](../how-to/add-focus-moves.md).
+`tools/motion/src/Focus.tsx` sets `dimmed = false` for every kind. A beat's `fx.isolate` still picks the colour and the boxes, but darkens nothing. The QA rule `underline-offset` checks that the underline sits within one row of its phrase. How to ask for one: [add-focus-moves.md](../how-to/add-focus-moves.md).

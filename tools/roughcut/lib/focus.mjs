@@ -6,7 +6,7 @@
 //           "target": "6 of 6",           text to find (default: the beat's first verify text);
 //                                         a list means every one of them, boxed together
 //           "first": true,                only the first line that has it (top to bottom), not all
-//           "isolate": "fail",            dim everything but the target, border in match|fail|ink
+//           "isolate": "fail",            the highlight colour: match|fail|ink (nothing is dimmed)
 //           "hide": ["rec preflight"],    cover the lines that contain these texts
 //           "blur": ["v\\d+\\.\\d+"],     blur lines matching these patterns (regular expressions)
 //           "blurText": ["secret word"],     blur just these words wherever they appear (the box is narrowed to the words,
@@ -16,7 +16,7 @@
 //           "pop": { "image": "~/card.png", "at": 0.6, "hold": 1.2, "x": 0.72, "y": 0.5, "h": 0.33, "tilt": 5 },
 //             (optional "enter": "rise" for a soft fade and short rise instead of the springy pop, "exit": "fade" or "slide-right")
 //                                         a card that springs in over the footage and slides out
-//           "kind": "fail",             the highlight's style: fail (red glow underline, rest dimmed), point (amber marker sweep),
+//           "kind": "fail",             the highlight's style: fail (red glow underline), point (amber marker sweep),
 //                                         pass (green wipe), quote (speaker tag + underline, needs "speaker"), number;
 //                                         default from isolate: fail, pass (match) or point (ink)
 //           "speaker": { "name": "research", "clock": "13:26:43" },  the tag above a quote

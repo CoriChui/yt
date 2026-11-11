@@ -30,8 +30,8 @@ export type FocusProps = {
   /** spotlight color on the target, or none */
   spot?: 'match' | 'fail' | 'ink';
   spotAt?: number;
-  /** the highlight's style: fail (red glow underline, rest dimmed), point (amber marker sweep, nothing dimmed), pass (green wipe,
-   *  rest dimmed), quote (speaker tag and underline, rest dimmed) or number; it draws from kindAt, when its words are spoken */
+  /** the highlight's style: fail (red glow underline), point (amber marker sweep), pass (green wipe),
+   *  quote (speaker tag and underline) or number; none of them dims the rest of the picture; it draws from kindAt, when its words are spoken */
   kind?: 'fail' | 'point' | 'pass' | 'quote' | 'number';
   /** a band of the output's top covered in the pane's own colour: a half line the picture's top edge cuts (frame px) */
   topBand?: { h: number; color: string };
