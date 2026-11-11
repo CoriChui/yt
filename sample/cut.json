@@ -45,7 +45,11 @@
         "isolate": "match",
         "target": "TIMER"
       },
-      "voiceAt": 0.25
+      "voiceAt": 0.25,
+      "qa": {
+        "allow": ["spot-text"],
+        "why": "the fixture's moving stripe crosses the T of TIMER at 0:04.5 and the OCR reads it as L; the word is legible in the frame"
+      }
     },
     {
       "scene": "S03",
