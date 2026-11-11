@@ -1,10 +1,69 @@
 {
-  "name": "sample",
-  "fps": 60,
-  "width": 3840,
-  "height": 2160,
-  "media": {},
-  "story": {},
+  "name": "Sample rough cut",
+  "fps": 30,
+  "width": 1920,
+  "height": 1080,
+  "media": {
+    "A": "~/Movies/yt/sample/fixtures/clip-a.mp4",
+    "C": "~/Movies/yt/sample/fixtures/card.mp4"
+  },
+  "mediaDates": {
+    "A": "2026-11-11",
+    "C": "2026-11-11"
+  },
+  "story": {
+    "artifact": "a terminal countdown timer",
+    "use": "it counts down and rings",
+    "claim": "it was built from one page by one agent"
+  },
   "music": [],
-  "beats": []
+  "beats": [
+    {
+      "scene": "S01",
+      "label": "Hook",
+      "src": "A",
+      "in": 0,
+      "dur": 1,
+      "evidence": "footage",
+      "shows": "artifact",
+      "built": true,
+      "note": "the timer, full screen"
+    },
+    {
+      "scene": "S02",
+      "label": "The timer counts down",
+      "src": "A",
+      "in": 1,
+      "dur": 4,
+      "verify": [
+        "TIMER"
+      ],
+      "voice": "It counts down, one second at a time.",
+      "evidence": "footage",
+      "shows": "artifact",
+      "built": true,
+      "goal": true,
+      "peak": "reveal",
+      "fx": {
+        "zoom": true,
+        "isolate": "match",
+        "target": "TIMER"
+      },
+      "voiceAt": 0.25,
+      "qa": {
+        "allow": ["spot-text"],
+        "why": "the fixture's moving stripe crosses the T of TIMER at 0:04.5 and the OCR reads it as L; the word is legible in the frame"
+      }
+    },
+    {
+      "scene": "S03",
+      "label": "Title card",
+      "src": "C",
+      "in": 0,
+      "dur": 3,
+      "type": "graphic",
+      "evidence": "render",
+      "shows": "card"
+    }
+  ]
 }

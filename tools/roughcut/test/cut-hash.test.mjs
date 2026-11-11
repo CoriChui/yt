@@ -1,0 +1,65 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
+
+import { beatHashes, cutHash } from '../lib/cut-hash.mjs'
+
+const here = dirname(fileURLToPath(import.meta.url))
+const sample = JSON.parse(readFileSync(join(here, '..', '..', '..', 'sample', 'cut.json'), 'utf8'))
+const edit = (fn) => {
+  const c = structuredClone(sample)
+  fn(c)
+  return c
+}
+
+test('the fingerprint reads times the way the cut list does: 4 and "0:04" are the same', () => {
+  const h = cutHash(sample)
+  assert.equal(cutHash(edit((c) => { c.beats[1].in = '0:01'; c.beats[1].dur = '0:04' })), h)
+  assert.equal(cutHash(edit((c) => { c.beats[1].out = 5; delete c.beats[1].dur })), h, 'out 5 is dur 4 from 1')
+  assert.equal(cutHash(edit((c) => { c.beats[1].speed = 1; c.beats[1].mute = false; c.beats[1].pad = 0 })), h, 'defaults written out')
+  assert.equal(cutHash(edit((c) => { c.beats[1].voice = '  It counts down,\n one second at a time. ' })), h, 'spacing in the voice line')
+  assert.notEqual(cutHash(edit((c) => { c.beats[1].pad = 0.5 })), h, 'a pad moves the source start')
+  assert.notEqual(cutHash(edit((c) => { c.beats[1].mute = true })), h)
+})
+
+test('the fingerprint sees the media file, a placeholder slate, the music and the linked motion shot', () => {
+  const h = cutHash(sample)
+  assert.notEqual(cutHash(edit((c) => { c.media.A = '~/Movies/yt/sample/fixtures/other.mp4' })), h, 'another recording under the same key')
+  const ph = edit((c) => { c.beats.push({ scene: 'S04', label: 'Later', placeholder: 2, note: 'the bell' }) })
+  const hp = cutHash(ph)
+  assert.notEqual(cutHash(edit((c) => { c.beats.push({ scene: 'S04', label: 'Later', placeholder: 2, note: 'the bells' }) })), hp, 'the slate draws the note')
+  assert.notEqual(cutHash(edit((c) => { c.beats.push({ scene: 'S05', label: 'Later', placeholder: 2, note: 'the bell' }) })), hp, 'the slate draws the scene')
+  assert.notEqual(cutHash(edit((c) => { c.beats.push({ scene: 'S04', label: 'Sooner', placeholder: 2, note: 'the bell' }) })), hp, 'the slate draws the label')
+  assert.notEqual(cutHash(edit((c) => { c.music = [{ src: 'A', from: 1, gain: -8 }] })), h, 'a music bed')
+  const motion = { defaults: { Card: { size: 1 } }, shots: [{ name: 'title', composition: 'Card', beat: 'Title', props: { lines: [{ text: 'One' }] } }] }
+  const withShot = cutHash(sample, { motion })
+  assert.notEqual(withShot, h)
+  const changed = structuredClone(motion)
+  changed.shots[0].props.lines[0].text = 'Two'
+  const before = beatHashes(sample, { motion })
+  const after = beatHashes(sample, { motion: changed })
+  assert.deepEqual(after.map((x, i) => x === before[i]), [true, true, false], 'the shot is matched to beat 3 by its label')
+  const defaults = structuredClone(motion)
+  defaults.defaults.Card.size = 2
+  assert.notEqual(cutHash(sample, { motion: defaults }), withShot, 'the composition defaults are drawn too')
+})
+
+test('labels, notes, at and shot on a footage beat do not count', () => {
+  const h = cutHash(sample)
+  assert.equal(cutHash(edit((c) => { c.beats[0].at = 0.5; c.beats[0].shot = 'x'; c.beats[0].label = 'Renamed'; c.beats[0].note = 'moved' })), h)
+  assert.equal(beatHashes(sample).length, sample.beats.length)
+})
+
+test('a broken cut still has a fingerprint, and never throws', () => {
+  const broken = edit((c) => { c.beats[0].src = 'nope'; c.beats[1].in = 'x:y'; c.music = 'loud' })
+  assert.equal(typeof cutHash(broken), 'string')
+  assert.equal(beatHashes(broken).length, 3)
+})
+
+test('voiceAt counts once it is set: where the voice starts is something the viewer hears', () => {
+  const h = cutHash(edit((c) => { delete c.beats[1].voiceAt }))
+  assert.notEqual(cutHash(edit((c) => { c.beats[1].voiceAt = 0.25 })), h)
+  assert.notEqual(cutHash(edit((c) => { c.beats[1].voiceAt = 0.25 })), cutHash(edit((c) => { c.beats[1].voiceAt = 0.5 })))
+})

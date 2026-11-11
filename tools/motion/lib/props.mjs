@@ -1,0 +1,79 @@
+// What each generic scene needs in its props, checked before a render so a slip shows as a plain sentence
+// ("Quote: needs source") and not as a blank frame or a crash inside the renderer. Pure: props in, a list of
+// problems out. Scenes that are not listed here are not checked.
+import { markedWords } from '../src/quoteMarks.mjs'
+import { sheetRows } from '../src/notesText.mjs'
+
+const isStr = v => typeof v === 'string' && v.trim() !== ''
+const isNum = v => typeof v === 'number' && Number.isFinite(v)
+
+const CHECKS = {
+  Picture(p, bad) {
+    if (!isStr(p.image)) bad('needs image ("file:~/path.png")')
+    if (p.fit !== undefined && !['cover', 'contain'].includes(p.fit)) bad('fit is "cover" or "contain"')
+    if (p.push !== undefined && !(isNum(p.push) && p.push >= 0 && p.push <= 0.2)) bad('push is a number from 0 to 0.2')
+    const l = p.loop
+    if (l !== undefined) {
+      if (!['x', 'y', 'w', 'h', 'at'].every(k => isNum(l?.[k]))) bad('loop needs x, y, w, h (fractions of the frame) and at (seconds)')
+      else if (l.x < 0 || l.y < 0 || l.x + l.w > 1 || l.y + l.h > 1) bad('loop box is inside the frame (x, y, w, h are fractions from 0 to 1)')
+    }
+  },
+  Doodle(p, bad) {
+    const o = p.pop
+    if (!o || typeof o !== 'object') return bad('needs pop: { image, at, hold (optional), x, y, h, tilt }')
+    if (!isStr(o.image)) bad('pop needs image ("file:~/path.png")')
+    for (const k of ['at', 'x', 'y', 'h', 'tilt']) if (!isNum(o[k])) bad(`pop.${k} must be a number`)
+    if (o.hold !== undefined && !isNum(o.hold)) bad('pop.hold must be a number (or left out: the card then leaves as the shot ends)')
+    if (isNum(o.x) && (o.x < 0 || o.x > 1)) bad('pop.x is a fraction of the frame width (0 to 1)')
+    if (isNum(o.y) && (o.y < 0 || o.y > 1)) bad('pop.y is a fraction of the frame height (0 to 1)')
+    if (isNum(o.h) && (o.h <= 0 || o.h > 0.9)) bad('pop.h is a fraction of the frame height (up to 0.9)')
+  },
+  Lines(p, bad) {
+    if (!Array.isArray(p.lines) || p.lines.length < 1 || p.lines.length > 6) return bad('needs 1 to 6 lines')
+    p.lines.forEach((l, i) => {
+      if (!isStr(l?.text)) bad(`lines[${i}] needs text`)
+      if (l?.at !== undefined && !isNum(l.at)) bad(`lines[${i}].at must be a number (seconds)`)
+    })
+  },
+  Quote(p, bad) {
+    if (!isStr(p.text)) bad('needs text')
+    if (!isStr(p.who)) bad('needs who (who said it, from the record)')
+    if (!isStr(p.source)) bad('needs source (where the words are copied from: a file, a log line, a message id)')
+    if (p.highlight !== undefined && !Array.isArray(p.highlight)) bad('highlight is a list of phrases')
+    const words = isStr(p.text) ? p.text.split(/\s+/).filter(Boolean) : []
+    for (const h of p.highlight ?? []) if (words.length && markedWords(words, [String(h)]).size === 0) bad(`highlight "${h}" is not in the text`)
+  },
+  Deck(p, bad) {
+    if (!Array.isArray(p.cards) || p.cards.length < 2 || p.cards.length > 8) return bad('needs 2 to 8 cards')
+    p.cards.forEach((c, i) => {
+      if (!isStr(c?.title)) bad(`cards[${i}] needs title`)
+      if (!isStr(c?.image) && !isStr(c?.video)) bad(`cards[${i}] needs image or video`)
+      if (c?.at !== undefined && !isNum(c.at)) bad(`cards[${i}].at must be a number (seconds)`)
+    })
+    const ats = p.cards.slice(1).map(c => c?.at).filter(isNum)
+    if (ats.some((a, i) => i && a <= ats[i - 1])) bad('card times (at) must rise from card to card')
+  },
+  Notes(p, bad) {
+    if (!Array.isArray(p.pages) || p.pages.length < 1 || p.pages.length > 2) return bad('needs 1 or 2 pages')
+    p.pages.forEach((g, i) => {
+      if (!Array.isArray(g?.lines) || !g.lines.some(isStr) || !g.lines.every(l => typeof l === 'string')) return bad(`pages[${i}] needs lines (a list of text)`)
+      if (g.from !== undefined && !['left', 'right'].includes(g.from)) bad(`pages[${i}].from is "left" or "right"`)
+      if (isStr(g.glow) && !g.lines.some(l => l.toLowerCase().includes(g.glow.toLowerCase()))) bad(`pages[${i}].glow "${g.glow}" is not in its lines`)
+      const { rows, room } = sheetRows(g.lines, p.pages.length)
+      if (rows > room) bad(`pages[${i}] has ${rows} rows and the sheet holds ${room}: cut lines`)
+    })
+    if (p.pages.length === 2 && p.pages[0].from && p.pages[0].from === p.pages[1].from) bad('two sheets come in from different sides')
+    if (p.cover !== undefined && !(Array.isArray(p.cover) && p.cover.every(isStr))) bad('cover is a list of words')
+  },
+}
+
+/** The problems with a shot's props for scene `comp`: [string] (empty when it is fine or the scene is not listed). */
+export function sceneProblems(comp, props) {
+  const check = CHECKS[comp]
+  if (!check) return []
+  const out = []
+  check(props ?? {}, m => out.push(`${comp}: ${m}`))
+  return out
+}
+
+export const CHECKED_SCENES = Object.keys(CHECKS)

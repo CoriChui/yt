@@ -66,20 +66,28 @@ Where a check enforces a rule, the check is named in brackets. Some named checks
 - Plan 3 to 5 peaks of at least two kinds, each with a setup in the 30 seconds before it. Never more than two wins in a row without a risk, a doubt or a reaction. [yt build: story]
 - Entertaining over complex. Name and show the tools. Slide real documents past as texture; do not read them. Dense screens of numbers are a dip, not depth. Seeing beats numbers.
 - Real chronology is kept. Do not reverse it for a better opening.
+- "I" in the voice is the owner only. No jargon a viewer cannot see on screen.
+- A choice that changes picture or pacing goes up the ladder: fact check, sketch, owner pick, real render, then a hard fact check and a cold viewer. [yt cut preview]
+- After every structural change, run a voice-to-picture round and repeat it until one comes back clean. Hook beats the owner locked are out of scope.
 - Thresholds are provisional until the channel's own retention data replaces them. One video's dip is a note; two is a rule.
 
 ## Look and sound
 
-- About 75% real footage plus simple designed visuals. Tasteful, not AI-looking. Hard cuts, motion inside the shot, one idea per frame, 0 to 3 words of text.
+- About 75% real footage plus simple designed visuals. Tasteful, not AI-looking. Hard cuts, motion inside the shot, one idea per frame, 0 to 3 words of text. A hard cut is the default. A push, iris, carry or camera move needs a cause (what became what) and counts against the video's transition budget.
+- A designed hold may sit near-still for at most about 4 seconds; after that something drifts, builds or pulses.
+- Dim-and-mark is allowed on designed text holds (the old text drops to about 30%, the new line lights). On footage a highlight stays an underline only, per decision 0003.
 - No on-screen label chips (dates, tags, counts, "real audio"). Facts the viewer must have for honesty go in the voice, in a graphic's own heading, or in the description.
-- No music bed under the voice unless the owner asks. The artifact's own sound plays low under the voice.
-- No sudden loudness jumps between shots. Until the real voice exists, keep the artifact's sound flat; duck it against the real recording later. [QA loudness step]
-- Colours keep one meaning across the whole video.
+- No music bed under the voice unless the owner asks. The artifact's own sound plays low under the voice. Quiet effect cues are allowed: one per visual event, from the licensed library only, at least 12 dB under the voice, nothing agent-made.
+- No sudden loudness jumps between shots. Until the real voice exists, keep the artifact's sound flat; duck it against the real recording later. Effect cues count in the loudness check, and a cue never peaks above the voice. [QA loudness step]
+- Colours keep one meaning across the whole video. One backdrop for every shot in the video. A change of backdrop is a story beat the owner approved.
+- Drafts render at 1080p until the cut is locked. Push-ins only on about three peaks.
 - Quality first. Variety (memes, other footage) only when it is crisp; low-quality stickers are out.
 
 ## Talking to the owner
 
 - Answer first, in plain short sentences. Status updates: done, next, blocked, under 10 lines. One or two bold phrases at most.
+- A report after edit work says what changed, the timeline name, time, tokens, error and warning counts, and what the owner must decide. No mechanics unless asked.
+- Before building an ambiguous creative ask, restate it in one line or a quick sketch.
 - Give timeline times, never source times. The owner reads every time as a timeline position. [yt build: lint]
 - After every build, say plainly whether the newest cut is in Resolve, and name the exact timeline to open. Each import makes a new timeline named with its time. [yt build: resolve]
 - Say what state a thing is in (written, built, rendered, checked, imported). Say plainly what is not done. Check on disk before saying a setting is true.
@@ -92,7 +100,12 @@ Where a check enforces a rule, the check is named in brackets. Some named checks
 
 ## Working with agents
 
-- One long-lived editor agent per video, resumed by message each round, with the cut list as its contract. Name it when you start it.
+- A fresh helper agent per task (editor, critic, QA). The cut list is the editor's contract; `editor-notes.md` and the handoff carry memory between rounds. The brief is the task plus a pointer to the handoff and the files it needs. The agent sends one final report in the owner's short format and ends.
+- Resume an agent only while its context is under about 150k. After that it writes a handoff and a fresh agent takes over.
+- No idle repeats. Nothing after the report unless something changed. The lead answers a no-news notification in one line at most, and batches the owner's notes into one task while a build runs.
+- At each phase boundary (storyboard approved, cut locked, before the voice recording, before packaging) the lead writes a handoff, then the owner clears the session and says "Read <handoff> and continue". Handoffs live in the agent runtime's user folder under `handoffs/<video folder name>/`, outside the repo, never committed. [yt tokens shows the folder]
+- Mechanical checks are scripts, not agents: leak scans, timing, repeated pictures, commit paths. Agents are for judgment.
+- Measure with `yt tokens`. Over about 150k to 200k context per message and a few hundred messages: hand over. See `docs/how-to/keep-token-use-down.md`.
 - Brief every agent like a peer: the goal, the files, what is ruled out, and the exact report you want (timeline times, gate result, timeline name, frames to check).
 - Reviewers get the material, not your conclusion. An agent handed a hypothesis tends to confirm it.
 - One writer per file at a time. Never two agents editing the cut list at once.

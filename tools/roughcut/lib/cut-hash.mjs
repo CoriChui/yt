@@ -1,0 +1,70 @@
+// A fingerprint of what the viewer sees and hears in a cut. Per beat, in order, the values as the cut list
+// reads them (so "in": 4 and "in": "0:04" are the same): the recording's path and the span taken from it
+// (a pad that moves the start counts), speed, mute, push-in, graphic or footage, the voice line and where it starts (voiceAt). A
+// placeholder counts with its length and the text its slate draws (scene, label, note, see slate.mjs). A
+// beat with a motion shot counts that shot's composition and props, defaults included. The cut's music
+// counts once for the whole cut. Labels and notes of footage beats, scene names and formatting are left
+// out, so tidying the cut list never makes the owner's storyboard approval stale.
+//
+// The recording counts by its path only: re-encoding the same file in place does not change the fingerprint.
+// It never throws: a cut list with problems still gets a fingerprint (lint names the problems).
+import crypto from 'node:crypto'
+
+import { expandHome } from '../../core/lib/project.mjs'
+import { readMusic } from './music.mjs'
+import { shotsByBeat } from './shot-beats.mjs'
+import { slateText } from './slate.mjs'
+import { rawSpan } from './timeline.mjs'
+
+const stable = (v) => (Array.isArray(v) ? v.map(stable) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, stable(v[k])])) : v)
+const sha = (v) => crypto.createHash('sha256').update(JSON.stringify(stable(v))).digest('hex')
+const mediaPath = (cut, key) => (typeof cut.media?.[key] === 'string' ? expandHome(cut.media[key]) : null)
+
+/** What one beat shows and plays, normalized. motionShot: the shot that draws it, with the list's defaults. */
+function seen(cut, b, motionShot) {
+  const span = rawSpan(b)
+  const shot = motionShot ? { composition: motionShot.shot.composition ?? 'Card', props: { ...(motionShot.defaults ?? {}), ...(motionShot.shot.props ?? {}) } } : null
+  if (b?.placeholder !== undefined) {
+    const slate = slateText({ scene: String(b.scene ?? ''), label: String(b.label ?? ''), note: String(b.note ?? '') })
+    return { placeholder: span ? span.durSec : String(b.placeholder), slate, shot }
+  }
+  return {
+    src: mediaPath(cut, b?.src) ?? `unknown ${b?.src}`,
+    // an unreadable span keeps its raw values, so editing it still counts
+    span: span ? [span.inSec, span.durSec] : [b?.in, b?.out, b?.dur, b?.pad].map((v) => (v === undefined ? null : v)),
+    speed: typeof b?.speed === 'number' ? b.speed : 1,
+    mute: b?.mute === true,
+    fx: b?.fx ?? null,
+    type: b?.type === 'graphic' ? 'graphic' : 'footage',
+    voice: String(b?.voice ?? '').replace(/\s+/g, ' ').trim(),
+    // only once set, so cuts made before yt audio retime keep their fingerprint
+    ...(b?.voiceAt !== undefined ? { voiceAt: b.voiceAt } : {}),
+    shot,
+  }
+}
+
+/** The fingerprint per beat, in order, so a stale approval can name the beats that changed. motion: the parsed motion list. */
+export function beatHashes(cut, { motion = null } = {}) {
+  const beats = Array.isArray(cut?.beats) ? cut.beats : []
+  const byBeat = shotsByBeat(Array.isArray(motion?.shots) ? motion.shots : [], beats)
+  return beats.map((b, i) => {
+    const s = byBeat.get(i + 1)
+    return sha(seen(cut, b, s ? { shot: s, defaults: motion?.defaults?.[s.composition ?? 'Card'] } : null)).slice(0, 16)
+  })
+}
+
+/** The fingerprint of the music bed, read the way the cut list reads it. */
+export function musicHash(cut) {
+  const media = Object.fromEntries(Object.keys(cut?.media ?? {}).map((k) => [k, mediaPath(cut, k) ?? '']))
+  let music
+  try {
+    music = readMusic(cut?.music, media, Array.isArray(cut?.beats) ? cut.beats.length : 0, []).map((m) => ({ ...m, src: media[m.src] || m.src }))
+  } catch {
+    music = cut?.music ?? null
+  }
+  return sha(music ?? []).slice(0, 16)
+}
+
+export function cutHash(cut, { motion = null } = {}) {
+  return sha([beatHashes(cut, { motion }), musicHash(cut)])
+}

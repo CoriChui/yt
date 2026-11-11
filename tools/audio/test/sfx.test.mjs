@@ -1,0 +1,161 @@
+// Sound cues: the cut list's sfx list, where each cue lands in the preview, how loud it may be next to the voice,
+// and the ffmpeg graph that mixes them. The tone files here are TEST FIXTURES made with ffmpeg's sine source at run
+// time in a temp folder. They are never library sounds and never shipped.
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { test } from 'node:test';
+
+import { readCut } from '../../roughcut/lib/cut.mjs';
+import { lint } from '../../roughcut/lib/lint.mjs';
+import { cueCeilingDb, limitCues, peakDb, placeSfx, readSfx, sfxBed, sfxFilter, sfxSettings, toPreviewTime } from '../lib/sfx.mjs';
+import { voiceMixArgs } from '../../roughcut/lib/voice-mix.mjs';
+
+const has = (names) => (f) => names.includes(f);
+const lib = (names = ['tick.wav', 'pop.wav']) => ({ has: has(names), dir: '/lib' });
+
+/** A TEST FIXTURE tone: a sine of hz for sec seconds at peak vol (0..1; the sine source is 1/8 of full scale), written to dir/name. */
+function fixtureTone(dir, name, { hz = 440, sec = 0.5, vol = 0.5 } = {}) {
+  const file = path.join(dir, name);
+  const r = spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', `sine=frequency=${hz}:duration=${sec}:sample_rate=48000`, '-af', `volume=${vol * 8}`, '-c:a', 'pcm_s16le', file]);
+  assert.equal(r.status, 0, String(r.stderr));
+  return file;
+}
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'yt-sfx-test-'));
+
+test('sfxSettings: defaults, and the config keys win', () => {
+  assert.deepEqual(sfxSettings({}), { dir: 'assets/sfx', maxBelowVoiceDb: 12, tailMs: 150 });
+  assert.equal(sfxSettings({ audio: { sfx: { maxBelowVoiceDb: 15 } } }).maxBelowVoiceDb, 15);
+});
+
+test('readSfx: no list is no cues; a good cue is read with its defaults', () => {
+  const problems = [];
+  assert.deepEqual(readSfx(undefined, { ...lib(), totalSec: 10, problems }), []);
+  const got = readSfx([{ at: '0:02.5', file: 'tick.wav' }, { at: 4, file: 'pop.wav', gain: -9, pitch: 2 }], { ...lib(), totalSec: 10, problems });
+  assert.deepEqual(problems, []);
+  assert.deepEqual(got, [{ at: 2.5, file: 'tick.wav', gain: -6, pitch: 0 }, { at: 4, file: 'pop.wav', gain: -9, pitch: 2 }]);
+});
+
+test('readSfx: every problem is named by cue number', () => {
+  const problems = [];
+  readSfx([
+    { at: 3, file: 'missing.wav' },
+    { at: 99, file: 'tick.wav' },
+    { at: 1, file: '../tick.wav' },
+    { at: 1, file: 'tick.wav', gain: 3 },
+    { at: 1, file: 'tick.wav', pitch: 20 },
+    { file: 'tick.wav' },
+    'x',
+  ], { ...lib(), totalSec: 10, problems });
+  assert.equal(problems.length, 7);
+  assert.match(problems[0], /sfx cue 1: file "missing.wav" is not in the sound library/);
+  assert.match(problems[1], /sfx cue 2: at 99 is after the end of the cut/);
+  assert.match(problems[2], /sfx cue 3: file must be a name in the library/);
+  assert.match(problems[3], /sfx cue 4: gain is out of range/);
+  assert.match(problems[4], /sfx cue 5: pitch is out of range/);
+  assert.match(problems[5], /sfx cue 6: at is missing/);
+  assert.match(problems[6], /sfx cue 7: must be an object/);
+  assert.deepEqual(readSfx({}, { ...lib(), totalSec: 1, problems: [] }), []);
+});
+
+test('readCut and lint carry the sfx list', () => {
+  const cut = { fps: 30, width: 1920, height: 1080, media: {}, beats: [{ label: 'a', placeholder: 4 }, { label: 'b', placeholder: 4 }], sfx: [{ at: 5, file: 'nope.wav' }] };
+  const config = { timeline: { fps: 30, width: 1920, height: 1080 }, audio: { sfx: { dir: '/definitely/not/here' } } };
+  assert.match(lint(cut, { config }).problems.join('\n'), /sfx cue 1: file "nope.wav" is not in the sound library/);
+  const dir = tmp();
+  fixtureTone(dir, 'tick.wav');
+  const ok = readCut({ ...cut, sfx: [{ at: 5, file: 'tick.wav' }] }, { config: { ...config, audio: { sfx: { dir } } } });
+  assert.deepEqual(ok.sfx, [{ at: 5, file: 'tick.wav', gain: -6, pitch: 0 }]);
+  assert.deepEqual(readCut({ ...cut, sfx: undefined }, { config }).sfx, []);
+  fs.rmSync(dir, { recursive: true });
+});
+
+test('toPreviewTime: a timeline time goes to the same offset into the same beat of the preview', () => {
+  const timeline = [0, 4, 9];
+  const preview = [0, 4.1, 9.2];
+  assert.equal(toPreviewTime(5, timeline, preview), 5.1);
+  assert.equal(toPreviewTime(0, timeline, preview), 0);
+  assert.equal(toPreviewTime(10, timeline, preview), 10.2);
+});
+
+test('placeSfx: cues in preview time, sorted, cut off at the end', () => {
+  const cues = [{ at: 5, file: 'pop.wav', gain: -6, pitch: 0 }, { at: 1, file: 'tick.wav', gain: -6, pitch: 0 }];
+  const placed = placeSfx(cues, { timelineStarts: [0, 4], previewStarts: [0, 4.1], fileSec: (f) => (f === 'pop.wav' ? 2 : 0.5), totalSec: 6 });
+  assert.deepEqual(placed.map((p) => [p.file, p.startSec, p.durSec]), [['tick.wav', 1, 0.5], ['pop.wav', 5.1, 0.9]]);
+});
+
+test('cueCeilingDb and limitCues: a cue stays maxBelow dB under the voice peak and is turned down, never up', () => {
+  assert.equal(cueCeilingDb(-3, 12), -15);
+  assert.equal(cueCeilingDb(null, 12), null);
+  const placed = [
+    { file: 'loud.wav', gain: -6, startSec: 0, durSec: 1 },
+    { file: 'quiet.wav', gain: -6, startSec: 2, durSec: 1 },
+  ];
+  const peaks = { 'loud.wav': -1, 'quiet.wav': -30 };
+  const r = limitCues(placed, peaks, -15);
+  // loud: -1 - 6 = -7 dB, must be -15, so 8 dB lower; quiet: -36 already under
+  assert.deepEqual(r.cues.map((c) => c.gain), [-14, -6]);
+  assert.equal(r.notes.length, 1);
+  assert.match(r.notes[0], /loud.wav .* turned down 8.0 dB/);
+  assert.deepEqual(limitCues(placed, peaks, null).cues.map((c) => c.gain), [-6, -6]);
+  assert.match(limitCues(placed, peaks, null).notes[0], /no voice/);
+});
+
+test('sfxFilter: trim, pitch, gain, a short fade-out tail, delay, one mix at the full length', () => {
+  const placed = [{ file: 'tick.wav', gain: -9, pitch: 0, startSec: 1, durSec: 0.5 }, { file: 'pop.wav', gain: -12, pitch: 12, startSec: 2.25, durSec: 1 }];
+  const f = sfxFilter(placed, 6, { tailMs: 150 });
+  assert.match(f, /\[0:a\]atrim=duration=0.500/);
+  assert.match(f, /afade=t=out:st=0.350:d=0.150/);
+  assert.match(f, /volume=-9dB,adelay=1000\|1000\[c0\]/);
+  assert.match(f, /asetrate=96000,aresample=48000,atempo=0.5/);
+  assert.match(f, /adelay=2250\|2250\[c1\]/);
+  assert.match(f, /\[c0\]\[c1\]amix=inputs=2:normalize=0:dropout_transition=0,apad=whole_dur=6.000,atrim=duration=6.000\[sfx\]/);
+  assert.match(sfxFilter([placed[0]], 6, { tailMs: 0 }), /^\[0:a\]atrim.*volume=-9dB,adelay=1000\|1000\[c0\];\[c0\]anull,apad/);
+  assert.ok(!/afade/.test(sfxFilter([placed[0]], 6, { tailMs: 0 })));
+});
+
+test('peakDb measures a fixture tone', () => {
+  const dir = tmp();
+  const f = fixtureTone(dir, 'tone.wav', { vol: 0.5 });
+  const p = peakDb(f);
+  assert.ok(p > -6.5 && p < -5.5, `peak ${p}`);
+  fs.rmSync(dir, { recursive: true });
+});
+
+test('sfxBed: a cue never ends up above the voice ceiling, measured on the rendered bed', () => {
+  const dir = tmp();
+  fixtureTone(dir, 'loud.wav', { vol: 0.9, sec: 0.5 });
+  const voice = fixtureTone(dir, 'voice.wav', { vol: 0.5, hz: 200, sec: 2 });
+  const cut = { sfx: [{ at: 1, file: 'loud.wav', gain: 0, pitch: 0 }] };
+  const out = path.join(dir, 'bed.wav');
+  const bed = sfxBed(cut, { config: { audio: { sfx: { dir } } }, voiceFile: voice, timelineStarts: [0], previewStarts: [0], totalSec: 3, out });
+  assert.equal(bed.placed.length, 1);
+  const vp = peakDb(voice);
+  const bp = peakDb(out);
+  assert.ok(bp <= vp - 12 + 0.6, `bed peak ${bp} vs voice ${vp}`);
+  // a mono file loses 3 dB in the mono to stereo upmix, so the bed may sit a little under the ceiling
+  assert.ok(bp > vp - 12 - 4, `bed is not silent: ${bp}`);
+  assert.equal(bed.notes.length, 1);
+  // a second call with the same inputs keeps the file
+  const m1 = fs.statSync(out).mtimeMs;
+  sfxBed(cut, { config: { audio: { sfx: { dir } } }, voiceFile: voice, timelineStarts: [0], previewStarts: [0], totalSec: 3, out });
+  assert.equal(fs.statSync(out).mtimeMs, m1);
+  fs.rmSync(dir, { recursive: true });
+});
+
+test('sfxBed: no cues is no bed', () => {
+  assert.equal(sfxBed({ sfx: [] }, { config: {}, voiceFile: null, timelineStarts: [0], previewStarts: [0], totalSec: 3, out: '/x' }), null);
+});
+
+test('voiceMixArgs takes the sfx bed as one more input, after the music bed', () => {
+  const base = { joined: 'j.mp4', voice: 'v.wav', pieces: [{ beat: 1, startFrame: 0, srcFrame: 0, durFrames: 30 }], fps: 30, previewStarts: [0], timelineStarts: [0], duckDb: -12, out: 'o.mp4' };
+  const a = voiceMixArgs({ ...base, bed: 'bed.wav', sfx: 'sfx.wav' });
+  assert.deepEqual(a.filter((x, i) => a[i - 1] === '-i'), ['j.mp4', 'v.wav', 'bed.wav', 'sfx.wav']);
+  const fc = a[a.indexOf('-filter_complex') + 1];
+  assert.match(fc, /\[2:a\]\[3:a\]amix=inputs=4|\[art\]\[p0\]\[2:a\]\[3:a\]amix=inputs=4/);
+  const b = voiceMixArgs({ ...base, pieces: [], voice: null, sfx: 'sfx.wav' });
+  assert.deepEqual(b.filter((x, i) => b[i - 1] === '-i'), ['j.mp4', 'sfx.wav']);
+  assert.match(b[b.indexOf('-filter_complex') + 1], /\[art\]\[1:a\]amix=inputs=2/);
+});

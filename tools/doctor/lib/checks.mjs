@@ -36,8 +36,9 @@ export function checkGenerated(repoRoot, manifestDirName, exists) {
   ].map(([p, name]) => (exists(p) ? ok(name, p) : fail(name, `${p} is missing`, 'run ./install')))
 }
 
-export function checkResolve(version, maxTestedMajor) {
+export function checkResolve(version, maxTestedMajor, pinned = null) {
   if (!version) return warn('resolve', 'DaVinci Resolve not found in /Applications', 'install the free edition 20.x; builds still write the timeline file')
+  if (pinned && version !== pinned && !version.startsWith(pinned + '.')) return warn('resolve', `${version} is not the pinned ${pinned} (resolve.pinnedVersion)`, `go back to ${pinned}, or run yt doctor --resolve-smoke on ${version} and update the pin`)
   const major = Number(version.split('.')[0])
   if (major > maxTestedMajor) return warn('resolve', `${version}: menu import untested on ${major}.x; manual import is the fallback`, `stay on ${maxTestedMajor}.x until the import is tested`)
   return ok('resolve', version)
@@ -106,4 +107,89 @@ export function checkHookProbe(run) {
     if (JSON.parse(out).hookSpecificOutput?.permissionDecision === 'deny') return ok('guards work', 'the wired hook denied a delete in raw/')
   } catch { /* not JSON */ }
   return fail('guards work', `the wired hook did not deny a delete in raw/ (it printed ${out.trim() ? JSON.stringify(out.trim().slice(0, 80)) : 'nothing'})`, fix)
+}
+
+// ffmpeg features the timeline needs: libass for the captions overlay, freetype for slates, and
+// the ProRes 4444 encoder for a caption track with transparency. run('filters'|'encoders') -> text.
+export function checkFfmpegFeatures(run) {
+  let filters, encoders
+  try { filters = run('filters'); encoders = run('encoders') } catch (e) { return fail('ffmpeg features', `could not ask ffmpeg: ${e.message}`, 'brew install ffmpeg') }
+  const has = (text, name) => new RegExp(`\\s${name}\\s`).test(` ${text} `)
+  const missing = [...['subtitles', 'drawtext'].filter(f => !has(filters, f)), ...(has(encoders, 'prores_ks') ? [] : ['prores_ks'])]
+  if (!missing.length) return ok('ffmpeg features', 'subtitles, drawtext, prores_ks')
+  return fail('ffmpeg features', `missing: ${missing.join(', ')}`, 'install an ffmpeg built with libass and freetype (brew install ffmpeg)')
+}
+
+// The pinned FCPXML DTD in the cache. sha256Of(file) -> hex, or null when the file is missing.
+export function checkDtd(dtd, sha256Of) {
+  const got = sha256Of(dtd.file)
+  if (got === null) return fail('FCPXML DTD', `missing at ${dtd.file}`, 'run ./install (it downloads the pinned DTD)')
+  if (got !== dtd.sha256) return fail('FCPXML DTD', `${dtd.file} has the wrong checksum`, 'delete it and run ./install')
+  return ok('FCPXML DTD', dtd.file)
+}
+
+// The Remotion the motion engine runs on must be the one pinned in tools/motion/package.json.
+export function checkRemotion(pinned, installed) {
+  if (!installed) return fail('remotion', 'not installed in tools/motion', 'run ./install')
+  if (installed !== pinned) return fail('remotion', `${installed} installed, ${pinned} pinned`, 'run ./install (npm ci in tools/motion)')
+  return ok('remotion', installed)
+}
+
+// OBS 30.2 is the first with chapter markers (Hybrid MP4), which yt marker needs.
+export function checkObs(version) {
+  if (!version) return warn('obs', 'OBS not found in /Applications', 'install OBS 30.2 or newer to record')
+  const [major, minor] = version.split('.').map(Number)
+  if (major > 30 || (major === 30 && minor >= 2)) return ok('obs', version)
+  return fail('obs', `${version}: chapter markers need 30.2 or newer`, 'update OBS')
+}
+
+// exists(keychain) looks the entry up without reading its value.
+export function checkObsKeychain(keychain, exists) {
+  const entry = `service ${keychain.service}, account ${keychain.account}`
+  if (exists(keychain)) return ok('OBS password', `in the Keychain (${entry})`)
+  return warn('OBS password', `no Keychain entry (${entry}); recording needs it when the websocket has a password`, `security add-generic-password -s ${keychain.service} -a ${keychain.account} -w   (it asks for the password)`)
+}
+
+// r: what reach() said about the websocket.
+export function checkObsReach(r) {
+  if (r.ok) return ok('OBS websocket', 'reachable')
+  return warn('OBS websocket', r.message, r.why === 'websocket-off' ? 'OBS > Tools > WebSocket Server Settings: enable it' : 'open OBS before recording')
+}
+
+// The watchdog compares screenshots of the recorded window, which needs Screen Recording permission.
+// run() -> 'true' | 'false' (CGPreflightScreenCaptureAccess for the terminal).
+export function checkScreenRecording(run) {
+  const fix = 'System Settings > Privacy & Security > Screen Recording: allow your terminal app'
+  try {
+    if (String(run()).trim() === 'true') return ok('screen recording', 'the terminal may take window screenshots')
+  } catch { /* fall through */ }
+  return warn('screen recording', 'the terminal may not take window screenshots, so the watchdog cannot see a stalled capture', fix)
+}
+
+// The up-arrow guard is live: run() lists an interactive zsh's zshaddhistory hooks.
+export function checkNoRecall(run) {
+  const fix = 'run ./install and say yes to the shell profile block, then open a new terminal'
+  try {
+    if (String(run()).split('\n').includes('_yt_no_recall')) return ok('no up-arrow recall', 'markers, picks and verdicts never come back with the up arrow')
+  } catch { /* fall through */ }
+  return warn('no up-arrow recall', 'the up arrow can bring back a marker, a pick or a verdict in your shell', fix)
+}
+
+// The whisper model yt audio transcribe reads (config audio.model). yt audio prints this same fix line.
+export function checkWhisperModel(file, exists) {
+  if (exists(file)) return ok('whisper model', file)
+  const name = file.split('/').pop()
+  return fail('whisper model', `missing at ${file}`, `mkdir -p ${dirname(file)} && curl -L -o ${file} https://huggingface.co/ggerganov/whisper.cpp/resolve/main/${name}   (or set audio.model in video.json to a model file you have)`)
+}
+
+// The channel's analytics, before the first upload: the reach reports reach back only 30 days from the day the
+// report job was made, so the job has to exist first. state: the scout's analytics_status and reach_job_id,
+// or null when there is no scout database.
+export function checkAnalytics(state) {
+  const fix = 'yt scout auth-youtube   (signs in to the channel and makes the reach report job)'
+  if (!state) return warn('analytics', 'no scout database, so analytics is not connected', fix)
+  if (state.analytics_status && state.analytics_status !== 'ok' && state.analytics_status !== 'not connected') return warn('analytics', `the last pull failed: ${state.analytics_status}`, fix)
+  if (!state.reach_job_id) return warn('analytics', 'no reach report job yet: impressions and click rate before it are lost', fix)
+  if (state.analytics_status === 'not connected') return warn('analytics', 'not connected', fix)
+  return ok('analytics', `connected, reach job ${state.reach_job_id}`)
 }

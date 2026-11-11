@@ -1,0 +1,13 @@
+{
+  "template": 1,
+  "note": "made up for the sample, not a real critique",
+  "dimensions": { "hook": 5, "artifact": 6, "peaks": 4, "presence": 5, "explanations": 5, "clarity": 7, "voice": 6, "honesty": 8, "pacing": 5, "packaging": 6 },
+  "beats": [
+    { "n": 1, "label": "Hook", "time": "0:00.0", "score": 5, "why": "the timer shows, no line says what to watch for" },
+    { "n": 2, "label": "The timer counts down", "time": "0:01.0", "score": 7, "why": "it counts and the line gives the reason" },
+    { "n": 3, "label": "Title card", "time": "0:05.0", "score": 3, "why": "a card with nothing moving" }
+  ],
+  "leaves": [
+    { "beat": "Title card", "time": "0:05.0", "why": "nothing changes on screen" }
+  ]
+}

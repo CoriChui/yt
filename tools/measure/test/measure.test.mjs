@@ -1,0 +1,219 @@
+// yt shipped and yt measure, on a fake scout: the retention curve goes from ratio to seconds to beats, a fall
+// of more than measure.dipPoints names the beat at its timeline time, a rise is a replay, a reading before
+// 3 days marks impressions partial, and yt shipped prints when the readings are due and its undo.
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
+
+import { loadConfig } from '../../core/lib/project.mjs'
+import { readCut } from '../../roughcut/lib/cut.mjs'
+import { findDips, findReplays } from '../lib/dips.mjs'
+import { buildReading, mapCurve, videoIdOf } from '../lib/retention.mjs'
+
+const here = dirname(fileURLToPath(import.meta.url))
+const yt = join(here, '..', '..', 'yt', 'yt.mjs')
+const { config: defaults } = loadConfig(null)
+const M = defaults.measure
+
+// a 300 s cut: beats at 0:00, 0:30, 1:12 and 2:00
+const CUT = {
+  name: 'M', fps: 30, media: {},
+  beats: [
+    { label: 'Open', placeholder: 30, shows: 'artifact' },
+    { label: 'Spec', placeholder: 42, shows: 'explain' },
+    { label: 'Long log', placeholder: 48, shows: 'process' },
+    { label: 'Rings', placeholder: 180, shows: 'artifact', peak: 'reveal' },
+  ],
+}
+const read = readCut(CUT)
+
+/** The curve every 1% of a 300 s video (3 s apart): a slow decline, a 6-point fall at 1:12, a 4-point bump at 2:30. */
+function curve() {
+  return Array.from({ length: 100 }, (_, k) => {
+    const ratio = (k + 1) / 100
+    const sec = ratio * 300
+    let w = 0.8 - ratio * 0.1
+    if (sec > 72) w -= 0.06
+    if (sec >= 150 && sec <= 153) w += 0.06
+    return { ratio, watchRatio: +w.toFixed(4), relative: 0.5 }
+  })
+}
+const DETAIL = {
+  videoId: 'abcdefghijk', title: 'Timer', publishedAt: '2026-11-08T10:00:00Z', durationSec: 300, fetchedAt: '2026-11-10T10:00:00Z',
+  views: 420, averageViewDuration: 135, averageViewPercentage: 45, retention: curve(),
+  traffic: [{ source: 'YT_SEARCH', views: 300, minutes: 9 }], reach: { impressions: 4000, ctr: 0.035, days: 1, lastDay: '20261108' },
+}
+
+test('the curve maps ratio to seconds, timeline time and the beat there', () => {
+  const pts = mapCurve(DETAIL.retention, DETAIL.durationSec, read)
+  assert.equal(pts.length, 100)
+  assert.deepEqual(pts[9], { ratio: 0.1, sec: 30, at: '0:30.0', watch: 79, relative: 0.5, beat: 2 })
+  assert.equal(pts[23].beat, 3) // 72 s is where beat 3 starts
+})
+
+test('a 6-point fall at 1:12 names the beat at 1:12, with what it shows', () => {
+  const pts = mapCurve(DETAIL.retention, DETAIL.durationSec, read)
+  const dips = findDips(pts, { ...M, durationSec: 300 })
+  assert.equal(dips.length, 1)
+  assert.equal(dips[0].at, '1:12.0')
+  assert.equal(dips[0].beat, 3)
+  assert.ok(dips[0].points > 5 && dips[0].points < 7, String(dips[0].points))
+})
+
+test('a fall inside the first 3% is not a dip, and a fall under dipPoints is not one either', () => {
+  const pts = mapCurve(DETAIL.retention.map((p) => (p.ratio <= 0.02 ? { ...p, watchRatio: 1 } : p)), 300, read)
+  assert.equal(findDips(pts, { ...M, durationSec: 300 }).length, 1)
+  assert.equal(findDips(pts, { ...M, dipPoints: 7, durationSec: 300 }).length, 0)
+})
+
+test('a rise is a replay, at its top', () => {
+  const pts = mapCurve(DETAIL.retention, DETAIL.durationSec, read)
+  const r = findReplays(pts, { ...M, durationSec: 300 })
+  assert.equal(r.length, 1)
+  assert.equal(r[0].beat, 4)
+  assert.match(r[0].at, /^2:3[0-3]\.0$/)
+})
+
+test('a reading at 48 h marks impressions and click rate partial; at 7 d they are not', () => {
+  const r48 = buildReading(DETAIL, { label: '48h', shippedAt: '2026-11-08T10:00:00Z', raw: CUT, config: defaults })
+  assert.equal(r48.ageHours, 48)
+  assert.equal(r48.impressions.partial, true)
+  assert.match(r48.impressions.note, /about 2 days late/)
+  assert.equal(r48.dips[0].beat, 3)
+  assert.equal(r48.dips[0].label, 'Long log')
+  assert.equal(r48.dips[0].shows, 'process')
+  const r7 = buildReading({ ...DETAIL, fetchedAt: '2026-11-15T10:00:00Z' }, { label: '7d', shippedAt: '2026-11-08T10:00:00Z', raw: CUT, config: defaults })
+  assert.equal(r7.impressions.partial, false)
+})
+
+test('a cut that is not as long as the upload is named', () => {
+  const r = buildReading({ ...DETAIL, durationSec: 320 }, { label: '48h', shippedAt: '2026-11-08T10:00:00Z', raw: CUT, config: defaults })
+  assert.match(r.warnings.join('\n'), /the upload is 5:20\.0, the cut is 5:00\.0/)
+})
+
+test('video ids from an id or a link', () => {
+  assert.equal(videoIdOf('abcdefghijk'), 'abcdefghijk')
+  assert.equal(videoIdOf('https://www.youtube.com/watch?v=abcdefghijk&t=3'), 'abcdefghijk')
+  assert.equal(videoIdOf('https://youtu.be/abcdefghijk'), 'abcdefghijk')
+  assert.equal(videoIdOf('nope'), null)
+})
+
+/** A video folder and a fake scout that records its calls and prints DETAIL for video-detail. */
+function folder() {
+  const dir = mkdtempSync(join(tmpdir(), 'yt-measure-'))
+  const scout = join(dir, 'scout')
+  mkdirSync(join(scout, 'bin'), { recursive: true })
+  writeFileSync(join(scout, 'detail.json'), JSON.stringify(DETAIL))
+  const bin = join(scout, 'bin', 'scout')
+  writeFileSync(bin, '#!/bin/sh\nhere=$(dirname "$0")/..\necho "$@" >> "$here/calls.txt"\ncase "$1" in\n  video-detail) cat "$here/detail.json" ;;\n  shipped) echo "shipped: Timer -> $3" ;;\n  *) echo "no such recipe" >&2; exit 2 ;;\nesac\n')
+  chmodSync(bin, 0o755)
+  const root = join(dir, 'video')
+  mkdirSync(join(root, 'measure'), { recursive: true })
+  writeFileSync(join(root, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: '5a3c9e21' }, paths: { outputBase: join(dir, 'Movies') }, scout: { root: scout } }))
+  writeFileSync(join(root, 'cut.json'), JSON.stringify(CUT))
+  const run = (...a) => spawnSync(process.execPath, [yt, ...a], { cwd: root, encoding: 'utf8', env: { ...process.env, YT_PROJECT: '' } })
+  return { dir, root, scout, run, calls: () => (existsSync(join(scout, 'calls.txt')) ? readFileSync(join(scout, 'calls.txt'), 'utf8') : '') }
+}
+
+test('yt shipped links the pitch through the scout, writes measure/shipped.json, prints the due readings and its undo', () => {
+  const f = folder()
+  const r = f.run('shipped', 'https://youtu.be/abcdefghijk')
+  assert.equal(r.status, 0, r.stderr)
+  assert.match(f.calls(), /^shipped 5a3c9e21 abcdefghijk$/m)
+  const s = JSON.parse(readFileSync(join(f.root, 'measure', 'shipped.json'), 'utf8'))
+  assert.equal(s.videoId, 'abcdefghijk')
+  assert.ok(!Number.isNaN(Date.parse(s.at)))
+  assert.match(r.stdout, /48 h reading due .*: yt measure --label 48h/)
+  assert.match(r.stdout, /7 d reading due .*: yt measure --label 7d/)
+  assert.match(r.stdout, /undo: yt shipped --clear/)
+  const c = f.run('shipped', '--clear')
+  assert.equal(c.status, 0, c.stderr)
+  assert.ok(!existsSync(join(f.root, 'measure', 'shipped.json')))
+  assert.match(f.run('shipped', 'nope').stderr, /not a video id or link/)
+})
+
+test('yt measure writes the dated reading with dips mapped to beats', () => {
+  const f = folder()
+  assert.equal(f.run('measure').status, 1, 'no reading before yt shipped')
+  writeFileSync(join(f.root, 'measure', 'shipped.json'), JSON.stringify({ videoId: 'abcdefghijk', at: '2026-11-08T10:00:00Z' }))
+  const r = f.run('measure', '--label', '48h')
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  assert.match(f.calls(), /^video-detail abcdefghijk$/m)
+  const reading = JSON.parse(readFileSync(join(f.root, 'measure', '48h.json'), 'utf8'))
+  assert.equal(reading.label, '48h')
+  assert.equal(reading.takenAt, DETAIL.fetchedAt)
+  assert.equal(reading.retention.length, 100)
+  assert.equal(reading.impressions.partial, true)
+  assert.match(r.stdout, /dip at 1:12\.0, beat 3 "Long log"/)
+  assert.match(r.stdout, /impressions 4000 \(partial/)
+  // the findings go to the notes for yt measure propose; reading again replaces them
+  const notes = () => readFileSync(join(f.dir, 'Movies', 'measure-notes.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l))
+  assert.deepEqual(notes().map((n) => [n.video, n.label, n.type, n.at]), [['v', '48h', 'dip', '1:12.0'], ['v', '48h', 'replay', reading.replays[0].at]])
+  assert.equal(f.run('measure', '--label', '48h').status, 0)
+  assert.equal(notes().length, 2)
+  assert.match(f.run('measure', '--label', 'soon').stderr, /--label is 48h or 7d/)
+})
+
+// A 100-point curve with a 10-point cliff at 50%: the points are durationSec/100 apart, so a long video's
+// points sit further apart than measure.windowSec.
+function cliff(durationSec) {
+  const cut = { name: 'C', fps: 30, media: {}, beats: [{ label: 'A', placeholder: durationSec / 2 }, { label: 'B', placeholder: durationSec / 2 }] }
+  const ret = Array.from({ length: 100 }, (_, k) => ({ ratio: (k + 1) / 100, watchRatio: (k + 1) / 100 <= 0.5 ? 0.8 : 0.7, relative: 0.5 }))
+  return mapCurve(ret, durationSec, readCut(cut))
+}
+
+for (const sec of [180, 600, 900]) {
+  test(`a 10-point cliff at 50% of a ${sec} s video is a dip, however far apart the curve's points are`, () => {
+    const dips = findDips(cliff(sec), { ...M, durationSec: sec })
+    assert.equal(dips.length, 1, JSON.stringify(dips))
+    assert.equal(dips[0].beat, 2)
+    assert.equal(dips[0].points, 10)
+  })
+}
+
+test('the drop at the end screen is an end drop: printed, kept out of the dips and the findings', () => {
+  // a 7-point fall at 4:55 of a 300 s video, inside the last closeSec (20 s)
+  const ret = DETAIL.retention.map((p) => (p.ratio * 300 > 295 ? { ...p, watchRatio: p.watchRatio - 0.07 } : p))
+  const r = buildReading({ ...DETAIL, retention: ret }, { label: '48h', shippedAt: '2026-11-08T10:00:00Z', raw: CUT, config: defaults })
+  assert.deepEqual(r.dips.map((d) => d.at), ['1:12.0'])
+  assert.equal(r.endDrops.length, 1)
+  assert.equal(r.endDrops[0].beat, 4)
+  assert.ok(r.endDrops[0].sec > 290)
+  const f = folder()
+  writeFileSync(join(f.scout, 'detail.json'), JSON.stringify({ ...DETAIL, retention: ret }))
+  writeFileSync(join(f.root, 'measure', 'shipped.json'), JSON.stringify({ videoId: 'abcdefghijk', at: '2026-11-08T10:00:00Z' }))
+  const out = f.run('measure', '--label', '48h')
+  assert.equal(out.status, 0, out.stderr)
+  assert.match(out.stdout, /end drop at 4:5\d\.\d/)
+  const notes = readFileSync(join(f.dir, 'Movies', 'measure-notes.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l))
+  assert.deepEqual(notes.filter((n) => n.type === 'dip').map((n) => n.at), ['1:12.0'])
+})
+
+test('yt measure on a missing or broken cut list says so plainly and exits 1', () => {
+  const f = folder()
+  writeFileSync(join(f.root, 'measure', 'shipped.json'), JSON.stringify({ videoId: 'abcdefghijk', at: '2026-11-08T10:00:00Z' }))
+  const missing = f.run('measure', '--label', '48h', 'nope.json')
+  assert.equal(missing.status, 1)
+  assert.match(missing.stderr, /^yt measure: .*nope\.json/m)
+  assert.doesNotMatch(missing.stderr, /at .*\.mjs:\d+/)
+  writeFileSync(join(f.root, 'cut.json'), '{ not json')
+  const broken = f.run('measure', '--label', '48h')
+  assert.equal(broken.status, 1)
+  assert.match(broken.stderr, /^yt measure: .*cut\.json/m)
+  assert.doesNotMatch(broken.stderr, /at .*\.mjs:\d+/)
+})
+
+test('yt measure keeps the reading but notes no findings when the upload and the cut differ by more than 1 s', () => {
+  const f = folder()
+  writeFileSync(join(f.scout, 'detail.json'), JSON.stringify({ ...DETAIL, durationSec: 320 }))
+  writeFileSync(join(f.root, 'measure', 'shipped.json'), JSON.stringify({ videoId: 'abcdefghijk', at: '2026-11-08T10:00:00Z' }))
+  const r = f.run('measure', '--label', '48h')
+  assert.equal(r.status, 0, r.stderr)
+  assert.ok(existsSync(join(f.root, 'measure', '48h.json')))
+  assert.match(r.stdout, /no findings noted/)
+  assert.ok(!existsSync(join(f.dir, 'Movies', 'measure-notes.jsonl')))
+})

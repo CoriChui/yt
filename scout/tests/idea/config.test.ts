@@ -1,0 +1,45 @@
+import { describe, it, expect, afterEach } from 'vitest';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { loadIdeaConfig } from '../../src/idea/config.js';
+
+const SHIPPED = join(import.meta.dirname, '..', '..', 'config', 'idea.yaml');
+let dir = '';
+afterEach(() => dir && rmSync(dir, { recursive: true, force: true }));
+
+function variant(edit: (text: string) => string): string {
+  dir = mkdtempSync(join(tmpdir(), 'idea-cfg-'));
+  const f = join(dir, 'idea.yaml');
+  writeFileSync(f, edit(readFileSync(SHIPPED, 'utf8')));
+  return f;
+}
+
+describe('loadIdeaConfig', () => {
+  it('loads the shipped file: weights add up to 100, code parts to 60', () => {
+    const c = loadIdeaConfig(SHIPPED);
+    const all = Object.values(c.weights);
+    expect(all.reduce((s, w) => s + w.weight, 0)).toBe(100);
+    expect(all.filter((w) => w.kind === 'code').reduce((s, w) => s + w.weight, 0)).toBe(60);
+    expect(c.weights.demand.weight).toBe(20);
+    expect(c.smallChannel).toMatchObject({ min: 1000, max: 10000 });
+    expect(c.thin).toMatchObject({ minSmall: 12, cap: 60 });
+    expect(c.subsPer1k).toMatchObject({ low: 0.5, high: 4.6 });
+    expect(c.decay.points[2]).toEqual([28, 1]);
+  });
+  it('expands ~ in the reports folder', () => {
+    expect(loadIdeaConfig(SHIPPED).reportsDir).toBe(join(homedir(), 'Movies', 'yt', 'ideas'));
+  });
+  it('refuses weights that do not add up to 100', () => {
+    const f = variant((t) => t.replace('demand:      { weight: 20', 'demand:      { weight: 21'));
+    expect(() => loadIdeaConfig(f)).toThrow('weights add up to 101, not 100');
+  });
+  it('refuses code parts under 60', () => {
+    const f = variant((t) => t.replace('demand:      { weight: 20', 'demand:      { weight: 10').replace('packaging:   { weight: 15', 'packaging:   { weight: 25'));
+    expect(() => loadIdeaConfig(f)).toThrow('code parts carry 50, at least 60 needed');
+  });
+  it('refuses a number without its reason, naming it', () => {
+    const f = variant((t) => t.replace(/trend: +\{ weight: 10, kind: code, +reason: "[^"]*" \}/, 'trend:       { weight: 10, kind: code }'));
+    expect(() => loadIdeaConfig(f)).toThrow(/trend.*reason/);
+  });
+});

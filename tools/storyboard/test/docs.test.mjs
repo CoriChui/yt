@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { test } from 'node:test'
+
+import { FOUNDATION_ROOT } from '../../core/lib/foundation.mjs'
+import { findBannedWord, findEmDashes } from '../../core/lib/text-rules.mjs'
+
+test('the storyboard how-to names every command and reads like a person wrote it', () => {
+  const doc = readFileSync(join(FOUNDATION_ROOT, 'docs', 'how-to', 'judge-a-storyboard.md'), 'utf8')
+  for (const c of ['yt cut paper', 'yt storyboard', 'yt storyboard approve --words', 'yt storyboard approve --clear', 'yt storyboard status', 'yt build --final', '/yt:paper-edit']) assert.ok(doc.includes(c), c)
+  assert.deepEqual(findEmDashes(doc), [])
+  assert.deepEqual(findBannedWord(doc), [])
+})

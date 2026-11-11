@@ -1,0 +1,91 @@
+// yt packaging in a video folder: check reads packaging/upload.json, its description and thumbnail, writes a
+// 320x180 preview of the thumbnail for the phone check and exits 1 on any problem; chapters prints the lines
+// and writes them into upload.json only with --write. Nothing is uploaded.
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
+
+const here = dirname(fileURLToPath(import.meta.url))
+const yt = join(here, '..', '..', 'yt', 'yt.mjs')
+const ffmpegOk = spawnSync('ffmpeg', ['-version']).status === 0
+const fakeOcr = join(here, '..', '..', 'roughcut', 'test', 'fixtures', 'fake-ocr.mjs')
+
+const SPOKEN = 'AI agents did the building. The calls and the voice are mine.'
+const DESC = 'Made with AI agents. The voice and the decisions are mine.'
+
+function folder({ size = '1280x720', ocrText = 'ONE PAGE' } = {}) {
+  const dir = mkdtempSync(join(tmpdir(), 'yt-pack-'))
+  const root = join(dir, 'video')
+  mkdirSync(join(root, 'packaging'), { recursive: true })
+  const words = join(dir, 'private-words.txt')
+  writeFileSync(words, 'wonderland\n')
+  writeFileSync(join(root, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'p1' }, paths: { outputBase: join(dir, 'Movies') }, disclosure: { spoken: SPOKEN, description: DESC }, packaging: { privacyWordsFile: words } }))
+  const beats = [
+    { scene: 'S01 Hook', label: 'Open', placeholder: 12, voice: 'It counts down.' },
+    { scene: 'S02 Build', label: 'Spec', placeholder: 18, voice: SPOKEN },
+    { scene: 'S03 End', label: 'Runs', placeholder: 30, voice: 'Now it rings.' },
+  ]
+  writeFileSync(join(root, 'cut.json'), JSON.stringify({ name: 'P', fps: 30, media: {}, beats }))
+  writeFileSync(join(root, 'packaging', 'description.md'), `A timer from a one-page spec.\n\n${DESC}\n\n0:00 Hook\n0:12 Build\n0:30 End\n`)
+  writeFileSync(join(root, 'packaging', 'upload.json'), JSON.stringify({ title: 'A timer from a one-page spec', description: 'description.md', thumbnail: 'thumbnail.png', thumbnailText: 'ONE PAGE', chapters: [], pinned: 'Which key would you add?', synthetic: { answer: 'no', why: 'All real footage.' } }, null, 2))
+  if (ffmpegOk) assert.equal(spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', `color=c=0x101020:s=${size}:d=1`, '-frames:v', '1', join(root, 'packaging', 'thumbnail.png')]).status, 0)
+  const run = (...a) => spawnSync(process.execPath, [yt, 'packaging', ...a], { cwd: root, encoding: 'utf8', env: { ...process.env, YT_PROJECT: '', YT_OCR_BIN: fakeOcr, FAKE_OCR_TEXT: ocrText } })
+  return { dir, root, run, out: join(dir, 'Movies', 'v') }
+}
+
+test('yt packaging chapters prints the lines and writes them only with --write', () => {
+  const f = folder()
+  let r = f.run('chapters')
+  assert.equal(r.status, 0, r.stderr)
+  assert.match(r.stdout, /0:00 Hook\n0:12 Build\n0:30 End/)
+  assert.deepEqual(JSON.parse(readFileSync(join(f.root, 'packaging', 'upload.json'), 'utf8')).chapters, [])
+  r = f.run('chapters', '--write')
+  assert.equal(r.status, 0, r.stderr)
+  assert.deepEqual(JSON.parse(readFileSync(join(f.root, 'packaging', 'upload.json'), 'utf8')).chapters, ['0:00 Hook', '0:12 Build', '0:30 End'])
+  assert.match(r.stdout, /undo: git checkout packaging\/upload\.json/)
+})
+
+test('yt packaging check passes a clean set and writes the phone-size thumbnail', { skip: !ffmpegOk && 'no ffmpeg' }, () => {
+  const f = folder()
+  assert.equal(f.run('chapters', '--write').status, 0)
+  const r = f.run('check')
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  assert.match(r.stdout, /passed/)
+  const small = join(f.out, 'packaging', 'thumbnail-320x180.png')
+  assert.ok(existsSync(small))
+  const p = spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'csv=p=0:s=x', small], { encoding: 'utf8' })
+  assert.equal(p.stdout.trim(), '320x180')
+})
+
+test('yt packaging check fails and names each problem', { skip: !ffmpegOk && 'no ffmpeg' }, () => {
+  const f = folder({ size: '1920x1080' })
+  const u = JSON.parse(readFileSync(join(f.root, 'packaging', 'upload.json'), 'utf8'))
+  writeFileSync(join(f.root, 'packaging', 'upload.json'), JSON.stringify({ ...u, pinned: 'Ever been to Wonderland?' }))
+  const r = f.run('check')
+  assert.equal(r.status, 1)
+  assert.match(r.stdout, /thumbnail: 1920x1080; the platform wants 1280x720/)
+  assert.match(r.stdout, /pinned: a private word/)
+  assert.match(r.stdout, /chapters: 0 chapters/)
+})
+
+test('yt packaging check without upload.json says where the template is', () => {
+  const f = folder()
+  spawnSync('rm', [join(f.root, 'packaging', 'upload.json')])
+  const r = f.run('check')
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /no packaging\/upload\.json/)
+  assert.match(r.stderr, /templates\/project\/packaging\/upload\.json/)
+})
+
+test('yt packaging check reads the text off the thumbnail: a vendor word only in the image fails', { skip: !ffmpegOk && 'no ffmpeg' }, () => {
+  const f = folder({ ocrText: 'ONE PAGE GEMINI' })
+  assert.equal(f.run('chapters', '--write').status, 0)
+  const r = f.run('check')
+  assert.equal(r.status, 1, r.stdout + r.stderr)
+  assert.match(r.stdout, /thumbnail image: names an AI model or vendor \(Gemini\)/)
+  assert.match(r.stdout, /thumbnail image: words on the image that thumbnailText does not list \(gemini\)/)
+})

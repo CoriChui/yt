@@ -2,5 +2,7 @@
   "out": "",
   "cut": "cut.json",
   "defaults": {},
-  "shots": []
+  "shots": [
+    { "name": "title", "composition": "Card", "beat": 3, "props": { "lines": [{ "text": "One page, one timer" }, { "text": "built by one agent", "tone": "dim" }] } }
+  ]
 }

@@ -7,7 +7,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { FOUNDATION_ROOT, rtPaths, runtimeName } from '../core/lib/foundation.mjs'
 import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
-import { checkAccessibility, checkBannedWord, checkBinaries, checkConfig, checkGenerated, checkNode, checkParentInstructions, checkPluginEnv, checkResolve, checkHookProbe, checkShellYt, trackedNameHits } from './lib/checks.mjs'
+import { checkAccessibility, checkBannedWord, checkBinaries, checkConfig, checkGenerated, checkNode, checkParentInstructions, checkPluginEnv, checkResolve, checkHookProbe, checkShellYt, trackedNameHits, checkFfmpegFeatures, checkDtd, checkRemotion, checkObs, checkObsKeychain, checkObsReach, checkScreenRecording, checkNoRecall, checkWhisperModel, checkAnalytics } from './lib/checks.mjs'
+import { reach } from '../obs/lib/reach.mjs'
+import { createHash } from 'node:crypto'
+import { expandHome } from '../core/lib/project.mjs'
 
 function which(bin) {
   try { return execFileSync('/usr/bin/which', [bin], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() || null } catch { return null }
@@ -19,6 +22,17 @@ function resolveVersion() {
   } catch { return null }
 }
 
+function obsVersion() {
+  try {
+    return execFileSync('defaults', ['read', '/Applications/OBS.app/Contents/Info.plist', 'CFBundleShortVersionString'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
+  } catch { return null }
+}
+
+// looks the entry up without -w, so the password itself is never read
+function keychainHas({ service, account }) {
+  try { execFileSync('security', ['find-generic-password', '-s', service, '-a', account], { stdio: 'ignore' }); return true } catch { return false }
+}
+
 function gitGrep(dir) {
   try {
     let out = ''
@@ -26,6 +40,16 @@ function gitGrep(dir) {
     const names = execFileSync('git', ['ls-files'], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024 })
     return out + trackedNameHits(names).map(l => `${l}\n`).join('')
   } catch { return '' }
+}
+
+// The scout's analytics state, read only: { analytics_status, reach_job_id }, or null without a database.
+function scoutState(db) {
+  if (!existsSync(db)) return null
+  try {
+    const out = execFileSync('sqlite3', ['-cmd', 'PRAGMA query_only=ON', '-json', db, "select key, value from health_state where key in ('analytics_status', 'reach_job_id')"], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+    const rows = out.trim() ? JSON.parse(out) : []
+    return Object.fromEntries(['analytics_status', 'reach_job_id'].map(k => [k, rows.find(r => r.key === k)?.value ?? null]))
+  } catch { return null }
 }
 
 // Runs the pre-bash command from hooks.json the way the runtime would.
@@ -54,11 +78,27 @@ const checks = [
   checkPluginEnv(process.env, rt.pluginDirsEnv, FOUNDATION_ROOT),
   ...checkGenerated(FOUNDATION_ROOT, rt.manifestDirName, existsSync),
   checkHookProbe(probeHook),
-  checkResolve(resolveVersion(), config.resolve.maxTestedMajor),
+  checkFfmpegFeatures(kind => execFileSync('ffmpeg', ['-hide_banner', `-${kind}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })),
+  checkWhisperModel(expandHome(config.audio.model), existsSync),
+  checkAnalytics(scoutState(join(config.scout.root, config.scout.db))),
+  checkDtd({ ...config.fcpxml.dtd, file: expandHome(config.fcpxml.dtd.file) }, file => (existsSync(file) ? createHash('sha256').update(readFileSync(file)).digest('hex') : null)),
+  checkRemotion(JSON.parse(readFileSync(join(FOUNDATION_ROOT, 'tools/motion/package.json'), 'utf8')).dependencies.remotion, (() => { try { return JSON.parse(readFileSync(join(FOUNDATION_ROOT, 'tools/motion/node_modules/remotion/package.json'), 'utf8')).version } catch { return null } })()),
+  checkResolve(resolveVersion(), config.resolve.maxTestedMajor, config.resolve.pinnedVersion ?? null),
+  checkObs(obsVersion()),
+  checkObsKeychain(config.obs.keychain, keychainHas),
+  checkObsReach(await reach(config.obs.url)),
+  checkScreenRecording(() => execFileSync('osascript', ['-l', 'JavaScript', '-e', "ObjC.import('CoreGraphics'); $.CGPreflightScreenCaptureAccess()"], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 5000 })),
   checkAccessibility(() => execFileSync('osascript', ['-e', 'tell application "System Events" to get UI elements enabled'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })),
+  checkNoRecall(() => execFileSync('zsh', ['-ic', 'print -l -- $zshaddhistory_functions'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 10000 })),
   checkShellYt(() => execFileSync('zsh', ['-ic', 'whence -v yt'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 10000 }), join(FOUNDATION_ROOT, 'bin', 'yt')),
   checkBannedWord(root ? [FOUNDATION_ROOT, root] : [FOUNDATION_ROOT], gitGrep),
 ]
+// opt-in: it imports a fixture into Resolve, so it only runs when the owner asks (never in npm test)
+if (process.argv.includes('--resolve-smoke')) {
+  const { runSmoke } = await import('./lib/resolve-smoke.mjs')
+  const { installMenuScript } = await import('../roughcut/lib/resolve-task.mjs')
+  checks.push(await runSmoke(config, { cacheDir: expandHome(config.paths.cacheDir), install: installMenuScript }))
+}
 if (rootError) checks.push({ name: 'video folder', level: 'fail', detail: rootError, fix: 'unset YT_PROJECT or point it at a folder with video.json' })
 if (root) checks.push(checkConfig(errors), checkParentInstructions(root, rt.instructionsFileName, existsSync))
 

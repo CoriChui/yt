@@ -3,7 +3,7 @@ import { freshDb, jsonResponse } from '../helpers.js';
 import type { Db } from '../../src/db.js';
 import { getState, setState } from '../../src/db.js';
 import { config } from '../../src/config.js';
-import { ownAnalytics, parseCsv, syncOwnAnalytics } from '../../src/yt/analytics.js';
+import { ownAnalytics, parseCsv, syncOwnAnalytics, videoDetail } from '../../src/yt/analytics.js';
 import type { TokenStore } from '../../src/yt/oauth.js';
 
 const NOW = new Date('2026-11-20T09:00:00Z');
@@ -158,5 +158,51 @@ describe('syncOwnAnalytics', () => {
   it('fails with the sign-in hint when Google rejects the token', async () => {
     google([['oauth2.googleapis.com/token', { error: 'invalid_grant' }, 400]]);
     await expect(syncOwnAnalytics(NOW, store())).rejects.toThrow('just auth-youtube');
+  });
+});
+
+describe('videoDetail', () => {
+  const reachCsv = 'date,channel_id,video_id,video_thumbnail_impressions,video_thumbnail_impressions_ctr\n20261111,UCme,vidN,1000,0.05\n20261112,UCme,vidN,3000,0.03\n20261112,UCme,vidA,50,0.1\n';
+  const routes = (): Array<[string, unknown, number?]> => [
+    ['oauth2.googleapis.com/token', { access_token: 'at', expires_in: 3599 }],
+    ['youtube/v3/videos', { items: [{ id: 'vidN', snippet: { title: 'New one', publishedAt: '2026-11-18T09:00:00Z' }, contentDetails: { duration: 'PT5M12S' }, statistics: { viewCount: '420' } }] }],
+    ['dimensions=elapsedVideoTimeRatio', report(['elapsedVideoTimeRatio', 'audienceWatchRatio', 'relativeRetentionPerformance'], [[0.01, 1, 0.5], [0.02, 0.9, 0.5]])],
+    ['dimensions=insightTrafficSourceType', report(['insightTrafficSourceType', 'views', 'estimatedMinutesWatched'], [['YT_SEARCH', 300, 9]])],
+    ['metrics=views%2CestimatedMinutesWatched%2CaverageViewDuration%2CaverageViewPercentage', report(['views', 'estimatedMinutesWatched', 'averageViewDuration', 'averageViewPercentage'], [[400, 900, 135, 43.2]])],
+    ['/v1/jobs/job1/reports', { reports: [{ id: 'r1', createTime: '2026-11-13T00:00:00Z', downloadUrl: 'https://youtubereporting.googleapis.com/v1/media/r1' }] }],
+    ['/v1/jobs', { jobs: [{ id: 'job1', reportTypeId: 'channel_reach_basic_a1' }] }],
+    ['/v1/media/r1', reachCsv],
+  ];
+
+  it('fetches one named video: its length, stats, retention curve, traffic and reach, from its publish day', async () => {
+    const asked = google(routes());
+    const d = await videoDetail('vidN', NOW, store());
+    expect(d).toMatchObject({
+      videoId: 'vidN', title: 'New one', publishedAt: '2026-11-18T09:00:00Z', durationSec: 312, fetchedAt: NOW.toISOString(),
+      views: 400, averageViewDuration: 135, averageViewPercentage: 43.2,
+      retention: [{ ratio: 0.01, watchRatio: 1, relative: 0.5 }, { ratio: 0.02, watchRatio: 0.9, relative: 0.5 }],
+      traffic: [{ source: 'YT_SEARCH', views: 300, minutes: 9 }],
+      reach: { impressions: 4000, days: 2, lastDay: '20261112' },
+    });
+    expect(d.reach.ctr).toBeCloseTo((1000 * 0.05 + 3000 * 0.03) / 4000);
+    const curve = asked.find((u) => u.includes('elapsedVideoTimeRatio'))!;
+    expect(curve).toContain('filters=video%3D%3DvidN');
+    expect(curve).toContain('startDate=2026-11-18');
+    expect(curve).toContain('endDate=2026-11-20');
+    // the curve is kept for the pack too
+    expect(db.prepare('SELECT COUNT(*) n FROM own_retention WHERE video_id = ?').get('vidN')).toEqual({ n: 2 });
+  });
+
+  it('says what to run when analytics is not connected, and names a video that is not there', async () => {
+    await expect(videoDetail('vidN', NOW, store(null))).rejects.toThrow('just auth-youtube');
+    google([['oauth2.googleapis.com/token', { access_token: 'at', expires_in: 3599 }], ['youtube/v3/videos', { items: [] }]]);
+    await expect(videoDetail('vidX', NOW, store())).rejects.toThrow('vidX is not a video on this channel');
+  });
+
+  it('keeps the reading when the reach report fails, with the reason', async () => {
+    google([...routes().filter(([m]) => !m.startsWith('/v1')), ['/v1/jobs', { error: { message: 'down' } }, 500]]);
+    const d = await videoDetail('vidN', NOW, store());
+    expect(d.reach.impressions).toBe(0);
+    expect(d.reach.error).toMatch(/HTTP 500/);
   });
 });

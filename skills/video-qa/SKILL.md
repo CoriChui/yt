@@ -1,0 +1,66 @@
+---
+name: video-qa
+description: Checks a cut in a yt video folder before the owner sees it, and works an owner's glitch report end to end (locate by timeline time, find why QA missed it, fix the cause, add a rule, rebuild, gate, look at frames). Use in a yt video folder when a cut is about to go to Resolve or the owner reports a visual glitch.
+---
+
+# Video QA
+
+A scripted edit can be checked like code. Every glitch the owner can see is either in the data that drives a shot (the plan: camera path, highlight boxes, timings) or in the rendered pixels. Check both, gate the import on the result, and turn every glitch a person finds by eye into a rule, so the same kind never reaches them twice.
+
+**Nothing goes to the owner (a Resolve import, a preview) until the QA gate passes and you have looked at the frames you changed.**
+
+The tools: `yt cut qa [--changed | --beats 3,5] [--gate]` writes `<output>/qa/<cut>-qa.html` and `.json`; `yt build` runs the whole round in order. Every flag carries the beat's timeline time.
+
+## The loop for an owner's glitch report
+
+1. **Locate by time, not number.** The owner gives timeline times. Map the time to the beat in the cut list. If the beat has no such element, find the one that does and say which one you took.
+2. **Ask why QA missed it.** Run `yt cut qa --beats <n>` first. If a rule fired and was waived or ignored, that is the bug. If no rule covers it, the missing rule is part of the fix.
+3. **Fix the cause, not the instance.** One leaked path means the pattern list is incomplete; one blinking label means the drawing code has a state bug other shots share.
+4. **Add the rule.** A deterministic check plus a test that fails on the old render or plan. Confirm it fires on the real example before the fix lands (keep a copy of the old render).
+5. **Re-render only what changed**, then `yt build`.
+6. **Look.** Pull frames across the whole changed beat (every 0.25 s around the problem) and view them.
+7. **Import, then read the import report** (items, offline clips, markers), and give the owner the new timeline's exact name.
+8. **Log it** in `scratchpad.md`: time, what, cause, fix.
+
+## Gate order
+
+render (only changed shots), timeline, preview, `yt cut qa --gate` (exit 0), look at changed frames, import, check the import report. A stale preview makes the gate meaningless; rebuild it first. `yt build` keeps this order.
+
+## What the rule families catch
+
+- Plan: camera drift or reversal, highlight flicker, one-sample jumps, a box count that morphs, a target not found.
+- Text at edges: a push-in cutting lines.
+- Highlights: a box on the wrong text.
+- Panes (error): `pane-flicker`, a pane frame (the rest of the picture covered flat dark) in some samples of a shot and not in others: a false pane read off a busy picture.
+- Marks: a mark visible before it draws, two marks on one word, outline glyph artefacts.
+- Content: stuck beats, nearly empty frames, a hard cut inside a beat, near-duplicate beats, the same graphic twice, an element arriving in a beat's last half second.
+- Footage: frame drops and choppy sources (it says which).
+- Repeated footage (warning): `replayed-footage`, the same source frames in two beats (a beat marked `refrain` is let through).
+- Words (warnings): `banned-design-word` and `banned-voice-word` for the list in `story.bannedWords` (quoted text is exempt through a shot's `props.verbatim`); `illustration-label`, a beat marked as an illustration (cut list `evidence: "illustration"` or `props.illustration` on its shot) says so on screen or in the voice. `quote-source` (an error): a Quote shot (the framework's `Quote` scene) with no `props.who` or `props.source`, so its words have no record behind them.
+- Designed beats (type `graphic`, warnings): `camera-move` (the whole picture scales or shifts over the beat; a beat with `peak` may), `caption-overlap` (content text in the caption zone), `edge-text` (something touches the top, left or right edge), `empty-start` (nothing but background for the first 0.4 s), `empty-end` (nothing but background for more than 0.5 s at the end: the content left before the shot did; settings `qa.emptyEnd`, provisional).
+- Highlights (warning): `underline-offset`, the underline of an `fx.kind` highlight sits within one row of its phrase.
+- Layout from the data (warnings, off until config names what to look at): `card-row` (`qa.cardRow.scenes`), `real-footage-count` (`qa.realFootage.srcs`).
+- Sound: a loudness jump between neighbouring beats.
+- Privacy: account name, local paths, leak words, in any script. Two more rules, both errors and never waived: `privacy-props` reads the text of every designed shot's props on every build, and `privacy-final` is the final leak scan (`yt build --final`, `yt cut qa --final`): every frame the picture changes in, for a home path, a temp path of the agent runtime, a model name, a leak word, an app or emulator title bar (footage beats only) and a file listing. The message gives the kind and the position, never the text. Settings: `privacy.finalScan`. See `docs/how-to/final-leak-scan.md`.
+- Structure: numbered sequences with gaps, missing renders, length mismatches.
+- Regression: a fix changing other beats.
+- Frame and backdrop (warnings): `frame-height` (a designed beat's content spans under `qa.height.minShare` of the frame height), `backdrop-mismatch` (the empty edge of a beat differs from the video's most common edge colour by more than `qa.backdrop.tolerance`; full-bleed footage is skipped). Code in `lib/qa-height.mjs` and `lib/qa-backdrop.mjs`.
+- Headings (error): `heading-overlap`, a designed shot's heading box overlaps its content box, read from the layout data. A heading can be the "illustration" label, so it must stay clear and readable. Code in `lib/qa-heading.mjs`.
+- Look rules (provisional, warnings, settings in `qa.look`, code in `tools/roughcut/lib/qa-look.mjs`): `dead-stretch` (a designed beat stays near-still for longer than `motion.deadSec`, 4 s; something should drift, build or pulse), `one-stagger` (more than six siblings in a shot's props start at one equal gap; read from the motion props, so it runs over the whole cut), `linear-move` (the whole picture moves at constant speed above a drift; an eased move speeds up and slows down), `reference-distance` (frames of a scene are far from its strip in `skills/motion-craft/refs/<scene>.json`; no strip, no check). Strips are cut only from this repo's own renders with `node tools/roughcut/lib/ref-strip.mjs <video> <scene> <where it came from>`. A glitch the owner finds in the look becomes a rule here with a failing test first.
+
+New rules start as warnings, so they do not close the gate. Thresholds are in `config/defaults.json` under `qa.*` (a `video.json` can override them). `qa.severity` moves one rule: `{ "camera-move": "error" }` promotes it once a video trusts it. A `--changed` run recomputes every beat when the QA code or its settings changed since the last run, so a flag made by older rules is never carried forward. The word, replay, card-row and footage-count rules read the cut list and the motion list, not pixels, so they run over the whole cut on every run.
+
+## Triage
+
+- **Real glitch:** fix it, re-check that beat with `--beats`, look at frames.
+- **Known and accepted:** a waiver in the cut list (`qa.allow` with a one-line, specific `why`).
+- **Privacy: never waived, always covered.** A solid patch in the surrounding colour, trimmed so pane borders stay. Never blur private text: blur stays readable.
+- **Taste** (boring, untrustworthy, two shots that don't connect): QA can only list candidates. Show the owner frames; don't claim a pass.
+
+## Common mistakes
+
+- Fixing the reported beat only. Fix the shared cause and look for the same pattern elsewhere.
+- Importing because the gate is green. Look at the changed frames first.
+- Trusting beat numbers. Confirm by timeline time or content.
+- A new glitch fixed without a rule and a failing test.
+- Running heavy renders while OBS records. `yt build` refuses; don't work around it.

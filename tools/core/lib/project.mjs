@@ -48,6 +48,7 @@ function readDefaults() {
 function expandPaths(config, home) {
   const paths = { ...config.paths }
   if (paths.outputBase) paths.outputBase = expandHome(paths.outputBase, home)
+  if (paths.cacheDir) paths.cacheDir = expandHome(paths.cacheDir, home)
   if (paths.output) paths.output = expandHome(paths.output, home)
   else if (paths.outputBase && config.slug) paths.output = join(paths.outputBase, config.slug)
   // A relative scout root is inside the foundation (the default is its scout/ folder).
@@ -63,6 +64,14 @@ function badRegexes(config) {
     for (const [i, p] of (config.guard?.[key] ?? []).entries()) {
       try { new RegExp(p) } catch (e) { out.push(`/guard/${key}/${i} is not a valid pattern: ${e.message}`) }
     }
+  }
+  const hook = [...(config.hook?.methodPatterns ?? []).map((p, i) => [`/hook/methodPatterns/${i}`, p])]
+  if (typeof config.hook?.aiHeadline?.pattern === 'string') hook.push(['/hook/aiHeadline/pattern', config.hook.aiHeadline.pattern])
+  for (const [name, scene] of Object.entries(config.recording?.scenes ?? {})) {
+    if (typeof scene?.window === 'string') hook.push([`/recording/scenes/${name}/window`, scene.window])
+  }
+  for (const [where, p] of hook) {
+    try { new RegExp(p, 'i') } catch (e) { out.push(`${where} is not a valid pattern: ${e.message}`) }
   }
   return out
 }
@@ -84,5 +93,8 @@ export function loadConfig(root, { home = homedir() } = {}) {
     ...(local && typeof local === 'object' ? badRegexes(local).map(m => `${file}: ${m}`) : []),
   ]
   if (errors.length) return { config: expandPaths(defaults, home), errors }
-  return { config: expandPaths(deepMerge(defaults, local), home), errors }
+  const merged = deepMerge(defaults, local)
+  // Raw folders add to the defaults: a video's own list never drops voice/, casts/ or raw/ from protection.
+  if (Array.isArray(local.paths?.raw)) merged.paths = { ...merged.paths, raw: [...new Set([...(defaults.paths?.raw ?? []), ...local.paths.raw])] }
+  return { config: expandPaths(merged, home), errors }
 }

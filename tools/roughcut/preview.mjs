@@ -1,0 +1,112 @@
+// yt cut preview [cut.json] [-o out.mp4] [--focus] [--height 1080]
+//
+// A watchable preview of the whole cut, for a phone or for reading the voiceover against: every beat
+// cut from its source (or its focus render with --focus, or its slate from yt cut timeline when it is
+// still a placeholder), sped as the cut says, scaled to one size, joined in order, with the beat's
+// timeline time and label burned in small at the bottom. Not the final render: the timeline in
+// Resolve is. Segments are cached in <video output>/preview/parts/. When the voice is recorded and timed
+// (config voice.file, yt audio retime), each beat's piece of it plays where the timeline has it, with the
+// artifact's own sound lowered under it by audio.duckDb.
+
+import { spawnSync } from 'node:child_process';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+import { sfxBed } from '../audio/lib/sfx.mjs';
+import { readCut } from './lib/cut.mjs';
+import { focusDir, pickFocus } from './focus.mjs';
+import { musicBed } from './lib/music.mjs';
+import { atempo } from './lib/retime.mjs';
+import { backdropOf, edgeHex } from '../motion/src/backdrop.mjs';
+import { slateFile } from './lib/slate.mjs';
+import { cutStampOf, writeStamp } from './lib/stamp.mjs';
+import { beatWhere, fmtTimeline, timelineStarts } from './lib/timeline.mjs';
+import { voiceFile, voiceMixArgs, voicePlan } from './lib/voice-mix.mjs';
+
+export { atempo };
+
+/** The label burned into a beat's part: its timeline time, scene and label. */
+export const previewLabel = (cut, i, starts) => `beat ${i + 1} at ${fmtTimeline(starts[i].start)}  ${[cut.beats[i].scene, cut.beats[i].label].filter(Boolean).join(' ')}`.slice(0, 90);
+
+function run(args) {
+  const r = spawnSync('ffmpeg', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  if (r.error) throw new Error(`ffmpeg not found: ${r.error.message}`);
+  if (r.status !== 0) throw new Error(`ffmpeg failed: ${r.stderr.trim().split('\n').slice(-3).join('\n')}`);
+}
+
+const hasAudio = (file) =>
+  spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'a', '-show_entries', 'stream=index', '-of', 'csv=p=0', file], { encoding: 'utf8' }).stdout.trim() !== '';
+
+/** drawtext needs : \ ' and % escaped */
+export const drawtextEscape = (s) => s.replace(/\\/g, '\\\\\\\\').replace(/:/g, '\\:').replace(/'/g, '\u2019').replace(/%/g, '\\%');
+
+/**
+ * What a preview part reads from its source: { inSec, readSec, speed }. A focus render is already cut and
+ * retimed, so it is read from 0 for the beat's timeline length; reading it for the source length (durSec)
+ * cut slowed-down beats short and pushed every later beat early.
+ */
+export function previewInput(b, focused) {
+  const len = b.durSec / (b.speed ?? 1);
+  return focused ? { inSec: 0, readSec: len, speed: 1 } : { inSec: b.inSec, readSec: b.durSec, speed: b.speed ?? 1 };
+}
+
+export function preview({ root = null, config, file: listFile, raw }, { out = null, useFocus = false, height = 1080 } = {}) {
+  const cut = readCut(raw, { config });
+  const starts = timelineStarts(cut);
+  const voice = voicePlan({ root: root ?? path.dirname(listFile), config, raw }, cut);
+  const DIR = path.join(config.paths.output, 'preview');
+  const width = Math.round((height * 16) / 9 / 2) * 2;
+  // the letterbox of footage that does not fill the frame is the one backdrop's edge colour, not a separate paper colour
+  const pad = edgeHex(backdropOf(config.look.motion?.backdrop));
+  const parts = path.join(DIR, 'parts');
+  fs.mkdirSync(parts, { recursive: true });
+  const files = [];
+  const lens = [];
+  let t = 0;
+  cut.beats.forEach((b, i) => {
+    // a placeholder plays its slate, made by yt cut timeline
+    const slate = b.kind === 'placeholder' ? slateFile(path.join(config.paths.output, 'slates'), b, cut, config.look.motion?.backdrop ?? {}) : null;
+    if (slate && !fs.existsSync(slate)) throw new Error(`${beatWhere(cut, i, starts)} is a placeholder and its slate is not made yet; run yt cut timeline first`);
+    const pick = useFocus && b.fx && !slate ? pickFocus(focusDir(config), b) : null;
+    const focused = !!pick || !!slate;
+    const src = slate ?? (pick ? pick.file : cut.media[b.src]);
+    const { inSec, readSec, speed } = previewInput(b, focused);
+    const len = b.durSec / (b.speed ?? 1);
+    const label = previewLabel(cut, i, starts);
+    const key = crypto.createHash('sha1').update(JSON.stringify([src, fs.statSync(src).mtimeMs, inSec, readSec, speed, label, height, 'pad1', b.mute ? 'mute' : ''])).digest('hex').slice(0, 16);
+    const part = path.join(parts, `${key}.mp4`);
+    if (!fs.existsSync(part)) {
+      const v = `setpts=(PTS-STARTPTS)/${speed},scale=${width}:${height}:force_original_aspect_ratio=decrease:flags=lanczos,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:color=${pad},fps=30,tpad=stop_mode=clone:stop_duration=1,format=yuv420p,drawtext=text='${drawtextEscape(label)}':x=24:y=h-th-18:fontsize=${Math.round(height / 54)}:fontcolor=0x7c7c8c:box=1:boxcolor=${pad}@0.7:boxborderw=8`;
+      const audio = hasAudio(src) && !b.mute;
+      const args = ['-v', 'error', '-ss', String(inSec), '-t', String(readSec), '-i', src];
+      if (!audio) args.push('-f', 'lavfi', '-t', String(len), '-i', 'anullsrc=r=48000:cl=stereo');
+      args.push('-filter_complex', `[0:v]${v}[v];${audio ? `[0:a]${atempo(speed)},aresample=48000,aformat=channel_layouts=stereo,apad[a]` : '[1:a]anull[a]'}`, '-map', '[v]', '-map', '[a]', '-t', String(len));
+      args.push('-c:v', 'libx264', '-crf', '20', '-preset', 'veryfast', '-c:a', 'aac', '-b:a', '160k', '-y', part);
+      run(args);
+    }
+    files.push(part);
+    lens.push(len);
+    t += len;
+  });
+  const listTxt = path.join(parts, 'concat.txt');
+  fs.writeFileSync(listTxt, files.map((f) => `file '${f}'`).join('\n'));
+  const dest = out ? path.resolve(out) : path.join(DIR, `${path.basename(listFile, '.json')}${useFocus ? '-focus' : ''}.mp4`);
+  // the music bed, timed to this preview's beats, and the voice, mixed with the clips' own sound
+  const bed = musicBed(cut, lens, path.join(parts, 'music-bed.wav'));
+  const previewStarts = lens.map((_, i) => lens.slice(0, i).reduce((a, b) => a + b, 0));
+  // the sound cues, held under the voice's peak (config audio.sfx), as a second bed
+  const cues = sfxBed(cut, { config, voiceFile: voice ? voice.file : voiceFile({ root: root ?? path.dirname(listFile), config }), timelineStarts: starts.map((s) => s.start), previewStarts, totalSec: t, out: path.join(parts, 'sfx-bed.wav') });
+  if (bed || cues || voice?.pieces.length) {
+    const joined = path.join(parts, 'joined.mp4');
+    run(['-v', 'error', '-f', 'concat', '-safe', '0', '-i', listTxt, '-c', 'copy', '-y', joined]);
+    run(voiceMixArgs({
+      joined, voice: voice?.pieces.length ? voice.file : null, pieces: voice?.pieces ?? [], fps: cut.fps, previewStarts,
+      timelineStarts: starts.map((s) => s.startFrame), duckDb: config.audio?.duckDb ?? 0, out: dest, bed: bed?.file ?? null, sfx: cues?.file ?? null,
+    }));
+  } else run(['-v', 'error', '-f', 'concat', '-safe', '0', '-i', listTxt, '-c', 'copy', '-movflags', '+faststart', '-y', dest]);
+  // which cut list this was made from; yt cut qa refuses a preview whose stamp is not the cut list's now
+  writeStamp(dest, cutStampOf({ raw, file: listFile, root }), { cut: listFile });
+  return { dest, seconds: t, beats: files.length, music: bed?.placed.length ?? 0, sfx: cues?.placed.length ?? 0, voice: voice?.pieces.length ?? 0, warnings: [...(voice?.warnings ?? []), ...(cues?.notes ?? [])] };
+}

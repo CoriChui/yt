@@ -1,0 +1,27 @@
+# Read the build timings
+
+`yt stats` shows where the time of your rounds went. Run it in the video folder.
+
+```
+yt stats
+yt stats --since 2026-11-09T14:00Z
+yt stats --json
+yt stats --idle 20
+```
+
+It prints:
+
+- builds: how many ran, how many stopped, and at which step
+- median and max seconds per `yt build` step
+- motion render runs, and the slowest shots with how often each re-rendered and why (the changed parts of its render key, or forced)
+- the QA rules that raised the most errors
+- idle gaps between runs longer than 10 minutes (`--idle N` changes the limit)
+- what the runs were for, from `--why`
+
+## Where the data comes from
+
+Every `yt build` and every `yt motion render` run appends one line to `timings.jsonl` in `<output>/build/` (`paths.output` in `video.json`, under `paths.outputBase`). A motion render started by a build is not a line of its own: its per-shot times are kept inside the build's `focus` step. QA error counts per rule are kept inside the build's `qa` step.
+
+Set `YT_TIMINGS_DIR` to read and write the file somewhere else. `yt stats --file path/to/timings.jsonl` reads any file.
+
+Add `--why "owner note: zooms"` to `yt build` or `yt motion render` to say what the run is for. It shows in the last list of `yt stats`.

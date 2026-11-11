@@ -1,0 +1,32 @@
+// Which motion shot draws which beat, and where a cut's motion list lives. A shot names its beat by
+// number (1-based) or by the start of its label, the way the motion tool reads it (tools/motion/lib/shots.mjs).
+import { existsSync, readFileSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+
+/** Map of beat number to the motion shot that draws it. beats: raw or read beats; `n` is used when a beat has it. */
+export function shotsByBeat(shots, beats) {
+  const out = new Map()
+  for (const s of shots ?? []) {
+    const i = typeof s?.beat === 'number' ? s.beat - 1 : beats.findIndex((x) => String(x?.label ?? '').startsWith(s?.beat ?? '\u0000'))
+    const b = beats[i]
+    const n = b?.n ?? i + 1
+    if (b && !out.has(n)) out.set(n, s)
+  }
+  return out
+}
+
+/**
+ * The motion list for a cut: motion.json next to the cut file, else in the video folder. Returns
+ * { file, list } or null when there is none or it does not parse (the motion tool reports that).
+ */
+export function motionListFor(cutFile, root) {
+  const files = [join(dirname(resolve(cutFile)), 'motion.json'), root && join(root, 'motion.json')].filter(Boolean)
+  const file = files.find((f) => existsSync(f))
+  if (!file) return null
+  try {
+    const list = JSON.parse(readFileSync(file, 'utf8'))
+    return list && typeof list === 'object' ? { file, list } : null
+  } catch {
+    return null
+  }
+}

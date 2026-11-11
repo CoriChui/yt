@@ -1,0 +1,9 @@
+{
+  "The timer counts down": [
+    {
+      "says": "one second at a time",
+      "basis": "observed",
+      "source": { "file": "timer-spec.md", "quote": "prints the time left once a second" }
+    }
+  ]
+}

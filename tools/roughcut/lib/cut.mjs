@@ -1,0 +1,128 @@
+// The cut list: a JSON file that says, beat by beat, which recording to use and where.
+// The full shape is schema/cut.schema.json.
+//
+// {
+//   "name": "Sample rough cut",
+//   "fps": 60, "width": 3840, "height": 2160,         (the timeline; defaults from config "timeline")
+//   "media": { "A": "~/Movies/yt/sample/raw/session.mp4" },
+//   "beats": [
+//     { "scene": "S02", "label": "The timer rings", "src": "A", "in": "1:27:51", "dur": 12, "note": "..." },
+//     { "scene": "S01", "label": "Hook", "placeholder": 25 }
+//   ],
+//   "music": [ { "src": "music-title", "from": 1, "to": 3, "gain": -8 } ]   (optional, lib/music.mjs)
+//   "sfx": [ { "at": "0:07.5", "file": "tick.wav", "gain": -9 } ]   (optional, tools/audio/lib/sfx.mjs)
+// }
+//
+// "in" is a timecode (h:mm:ss, m:ss, or seconds, decimals allowed) inside the source; "dur" is
+// seconds, or "out" a timecode instead. "pad" (seconds, default 0) starts that much earlier, for
+// sources whose timecodes are approximate.
+
+import { expandHome } from '../../core/lib/project.mjs';
+import { readSfx } from '../../audio/lib/sfx.mjs';
+import { readMusic } from './music.mjs';
+import { beatWhere, fmtTimeline, parseTime, rawStarts, timelineStarts } from './timeline.mjs';
+
+export { parseTime };
+
+
+/**
+ * Checks a cut list and returns it normalized:
+ * { name, fps, width, height, media: {key: absPath}, beats: [{scene, label, note, kind, src?, inSec?, durSec}] }
+ * Throws one Error listing every problem found, each placed by beat number, label and timeline time.
+ * The timeline size defaults to config.timeline.
+ */
+export function readCut(cut, { config = null } = {}) {
+  const problems = [];
+  const size = config?.timeline ?? { fps: 60, width: 3840, height: 2160 };
+  const fps = cut.fps ?? size.fps;
+  const width = cut.width ?? size.width;
+  const height = cut.height ?? size.height;
+  if (!Number.isInteger(fps) || fps < 1 || fps > 120) problems.push(`fps must be a whole number from 1 to 120, got ${cut.fps}`);
+  if (!Number.isInteger(width) || !Number.isInteger(height) || width < 16 || height < 16) problems.push('width and height must be whole numbers of pixels');
+  const media = {};
+  for (const [k, p] of Object.entries(cut.media ?? {})) {
+    if (typeof p !== 'string' || !p) problems.push(`media "${k}" needs a file path`);
+    else media[k] = expandHome(p);
+  }
+  if (!Array.isArray(cut.beats) || !cut.beats.length) problems.push('beats must be a non-empty list');
+  const beats = [];
+  // the timeline position of each beat, on the same forgiving clock as lint (lib/timeline.mjs rawStarts)
+  const clockFps = Number.isInteger(fps) && fps > 0 ? fps : 60;
+  const starts = rawStarts(cut.beats ?? [], clockFps);
+  (cut.beats ?? []).forEach((b, i) => {
+    const where = `beat ${i + 1}${b?.label ? ` "${b.label}"` : ''} at ${fmtTimeline(starts[i]?.start ?? 0)}`;
+    const base = { scene: String(b?.scene ?? ''), label: String(b?.label ?? ''), note: String(b?.note ?? '') };
+    if (!base.label) problems.push(`${where}: needs a label`);
+    // for `roughcut verify`: text that must be on screen during the clip, and how far around it to look
+    if (b?.verify !== undefined) {
+      const v = [].concat(b.verify);
+      if (!v.length || v.some((s) => typeof s !== 'string' || !s.trim())) problems.push(`${where}: verify must be a text or a list of texts`);
+      else base.verify = v;
+    }
+    // for `roughcut focus`: the push-in, spotlight and chips (see lib/focus.mjs); speed 0.5 = half speed
+    if (b?.fx !== undefined) base.fx = b.fx;
+    // mute: the clip's own sound is not wanted (the timeline sets its volume to nothing, focus renders and previews carry none)
+    if (b?.mute !== undefined) {
+      if (typeof b.mute !== 'boolean') problems.push(`${where}: mute must be true or false`);
+      else if (b.mute) base.mute = true;
+    }
+    if (b?.speed !== undefined) {
+      if (!(typeof b.speed === 'number' && b.speed > 0 && b.speed <= 30)) problems.push(`${where}: speed must be a number above 0, up to 30`);
+      else base.speed = b.speed;
+    }
+    // where the voice line starts, in timeline seconds from the beat start (yt audio retime sets it)
+    if (b?.voiceAt !== undefined) {
+      if (!(typeof b.voiceAt === 'number' && b.voiceAt >= 0 && b.voiceAt <= 600)) problems.push(`${where}: voiceAt must be seconds from the beat start (0 or more)`);
+      else base.voiceAt = b.voiceAt;
+    }
+    if (b?.search !== undefined) {
+      try {
+        base.searchSec = parseTime(b.search, 'search');
+      } catch (e) {
+        problems.push(`${where}: ${e.message}`);
+      }
+    }
+    try {
+      if (b?.placeholder !== undefined) {
+        const durSec = parseTime(b.placeholder, 'placeholder length');
+        if (durSec <= 0) throw new Error('placeholder length must be more than 0');
+        beats.push({ ...base, kind: 'placeholder', durSec });
+        return;
+      }
+      if (!b?.src || !(b.src in media)) throw new Error(`src "${b?.src ?? ''}" is not in media`);
+      if (b.in === undefined) throw new Error('in is missing: where the clip starts in its source (h:mm:ss, m:ss or seconds)');
+      if (b.out === undefined && b.dur === undefined) throw new Error('dur or out is missing: how long the clip runs, or where it ends');
+      const pad = b.pad === undefined ? 0 : parseTime(b.pad, 'pad');
+      const inSec = Math.max(0, parseTime(b.in, 'in') - pad);
+      let durSec;
+      if (b.out !== undefined && b.dur !== undefined) throw new Error('dur and out are both set; keep one');
+      if (b.out !== undefined) durSec = parseTime(b.out, 'out') - inSec;
+      else durSec = parseTime(b.dur, 'dur') + (parseTime(b.in, 'in') - inSec);
+      if (!(durSec > 0)) throw new Error('out must come after in');
+      beats.push({ ...base, kind: 'clip', src: b.src, inSec, durSec });
+    } catch (e) {
+      problems.push(`${where}: ${e.message}`);
+    }
+  });
+  // the music bed under the beats (lib/music.mjs)
+  const music = readMusic(cut.music, media, beats.length, problems);
+  // the sound cues, placed by timeline time (tools/audio/lib/sfx.mjs)
+  const totalSec = beats.reduce((a, b) => a + b.durSec / (b.speed ?? 1), 0);
+  const sfx = readSfx(cut.sfx, { config, totalSec, problems });
+  if (problems.length) throw new Error(`cut list problems:\n  ${problems.join('\n  ')}`);
+  return { name: String(cut.name ?? 'Rough cut'), fps, width, height, media, beats, music, sfx };
+}
+
+/** Clips that run past their source's length, as messages. probes: {key: {durationSec}} */
+export function overruns(cut, probes) {
+  const out = [];
+  const starts = timelineStarts(cut);
+  cut.beats.forEach((b, i) => {
+    if (b.kind !== 'clip') return;
+    const len = probes[b.src]?.durationSec;
+    if (len !== undefined && b.inSec + b.durSec > len + 1e-6) {
+      out.push(`${beatWhere(cut, i, starts)}: ends at ${(b.inSec + b.durSec).toFixed(1)} s, but ${b.src} is ${len.toFixed(1)} s long`);
+    }
+  });
+  return out;
+}

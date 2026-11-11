@@ -1,0 +1,106 @@
+# Check the cut
+
+`yt build` runs the checks in a fixed order and stops at the first failure (the list is in [edit-a-video.md](edit-a-video.md)). Every check is also a command, `yt cut <step>`, so you can run one alone. This page says what each gate means and what to do when it fails.
+
+Run them in a video folder. Reports name a beat as `beat 3 "label" at 0:07.5 (source A 1:27:51)`. The first time is the timeline. The checks that read footage do not run while OBS records.
+
+## Before any render
+
+`yt cut lint` checks the cut list against `schema/cut.schema.json` and the reader's own rules. It needs no footage. Fix everything it names first.
+
+`yt cut story` checks the shape of the story from the cut list alone: no footage, no ffmpeg. It exits 1 when a rule is an error. A cut list with no `shows` tags still runs, with every beat reported as `untagged`. The rules, with the setting that moves each one in `story.thresholds` (defaults in `config/defaults.json`, a `video.json` or the cut's own `story.thresholds` override them):
+
+- `artifact-share`: the artifact is at least 30% of tagged runtime (warn below, error below 20%).
+- `artifact-first` and `built-first`: the first artifact beat, and the first beat with `built: true`, start by 20 s (warn).
+- `artifact-last`: one of the last two beats shows the artifact, or a card with `over: "artifact"` (warn).
+- `goal-early`: a `goal` beat starts by 30 s (error if none, warn if late).
+- `peaks`: at least 3 peaks of at least 2 kinds (warn).
+- `status-line`: a voice of 5 words or fewer, or only sentences of 4 or fewer, and no peak (warn).
+- `connectives`: because, but, so, then, which at least 15 per 1,000 spoken words (warn).
+- `number-without-picture`: a number the voice says is not on screen (error).
+- `plain-footage-narration`: footage over 6 s with a voice and no push-in, underline or `held` (warn).
+- `explain-designed`: `explain` must be a graphic or footage with a highlight (error).
+- `end-card`: trailing cards over 6 s in total without `over: "artifact"` (warn).
+- `reading-time`: the words a beat puts on screen need longer than the beat is on screen (warn). Reading time is `readBaseSec` (2) plus one second per `readWordsPerSec` (3) words, defined once in `tools/core/lib/reading.mjs`. A graphic's words are the text its shots in `motion.json` draw; a footage beat's are its `held` label. `verify` text is proof for the OCR check, not reading, and the voice is never counted. Raise `readBaseSec` or lower `readWordsPerSec` for slower reading.
+
+These numbers are provisional. They change when the channel's own retention data replaces them.
+
+`yt cut coverage` checks that every decision in the Decisions list of `scratchpad.md` maps to a beat (`decisions` on the beat) or to an explicit entry in `cuts` with a reason.
+
+## Footage dates
+
+`yt cut honesty` also lists every beat whose recording was made on a different day than the story. It prints them as `warning:` lines and does not fail. The point: the voice or the description must say so, never an on-screen chip.
+
+Set the story's days in `video.json` as `"story": { "dates": ["2026-11-09"] }`. It is a list because one story can span days. With no `story.dates`, the check prints one warning that says how to set it.
+
+A recording's day is read in this order, and each line says which one it used:
+
+1. `mediaDates` in the cut list (`"A": "2026-11-09"`), for a file that lost its real date.
+2. The file name, by the patterns in `footage.namePatterns` (OBS names like `2026-11-09 22-17-51.mp4`). Folders do not count.
+3. The container's creation time (ffprobe).
+4. The file's modified time, the last resort.
+
+All days are in this machine's local time zone, including the container time (stored in UTC, converted). A recording that runs past midnight counts on the day it started, when the name says so.
+
+A beat is covered when it has `evidence: "demo-later"` (the honesty check then holds the later words in its voice), or when the description names the recording's day (`2026-11-08`, `8 November`, `Nov 8`). Each other beat is listed with its label, timeline time, recording day and story day. `yt packaging check` runs the same rule and makes it an error before an upload.
+
+## Numbers and names in the voice
+
+`yt cut honesty` checks that every non-placeholder beat has `evidence`, that an illustration says "illustration" in its own heading or in the voice, that a demo recorded later says so in the voice (the words are `honesty.laterWords`), and that every number and name in the voice is on screen. A number is on screen when it is in `numbersShown`, in `verify`, in the graphic's own text, or in the text OCR reads from the beat's frames.
+
+Bare counts of things need no picture. The phrases in `story.numberAllow` are skipped. Each is a case-insensitive regular expression, and `{number}` stands for a numeral or a spoken number. The defaults cover rates ("sixty times a second", "twenty-four frames per second") and a number with a plural noun: "a hundred lines", "three agents", "40 files". Measurements are still checked: percentages, money, time spans and durations, multipliers ("three times faster"), scores, points, versions, and a number with no noun after it. The count pattern is a negative lookahead over those unit words. Add a unit to it to check more, or drop the entry to check every number. Add a phrase only for a rate or a count the viewer needs no picture for. The decision is [0004](../decisions/0004-bare-counts-need-no-picture.md).
+
+## Against the footage
+
+Timecodes worked out from logs can be wrong. A clip can name the text that must be on screen while it plays:
+
+```json
+{ "label": "Result", "src": "A", "in": "51:48", "dur": 6, "verify": "12 of 12", "search": 90 }
+```
+
+`yt cut verify` reads one frame a second from `search` seconds before the clip to `search` seconds after it, reads the text with on-device OCR, and says per clip:
+
+- `ok`: every text is on screen at some point while the clip plays.
+- `moved`: the text is there, but outside the clip. It prints a new `in`. `--write` puts those into the cut list. Run verify again after.
+- `missing`: the text is nowhere in the searched footage. Widen `search`, pick text that is really on screen (a pasted prompt shows as a paste marker, not its text), or look for a frozen stretch.
+- `unchecked`: the clip names no text.
+
+It exits with 1 while any clip is `moved` or `missing`. Proof frames and `report.json` go to `<output>/verify/`, and read text is cached in `<output>/verify/ocr-cache.json`, so a second run only reads new windows. Matching ignores case, spacing and line wraps. With two panes side by side, text from the other pane can land in the middle of a wrapped line, so pick text that sits on one line.
+
+`yt cut verify --sweep` reads whole recordings for leak words (`privacy.leakWordsFile` in `video.json`, a file outside the repo) and for frozen or choppy stretches. It writes `<output>/verify/safe-ranges.json`, and `yt cut lint` then warns about every beat that crosses an unsafe span. The sweep is slow and refuses while OBS records.
+
+## The QA gate
+
+`yt cut qa` reads the shot plans in `<output>/focus` and the preview from `yt cut preview --focus`, and writes `<output>/qa/<cut name>-qa.html` and `.json`: a card per flag with the beat, the timeline time, the rule, a still and the evidence. The same inputs give the same flags. It exits with 1 when any error is left. The rules are named in `skills/video-qa/SKILL.md`. Settings are in [tune-qa-rules.md](tune-qa-rules.md).
+
+An error is something to fix. A warning is something to look at. A note is information. A rule that is new to the framework starts as a warning. `pane-flicker` is an error ([0006](../decisions/0006-pane-flicker-is-an-error.md)).
+
+- `--gate` prints only the errors, and it turns a `stale-preview` warning into an error, so a gate never passes on frames that are not the ones in the timeline. Warnings do not block it.
+- `--changed` checks only the beats whose render changed since the last run. The other beats keep the flags of their last run, so the report still covers the whole cut. A beat that is new, renamed or checked for the first time counts as changed. All beats are checked again when the QA code or its settings changed.
+- `--beats 8,13` picks beats by hand and drops the flags of the others. `yt build --all` checks every beat.
+- `--baseline` stores a few frames per beat in `<output>/qa/baseline/` once a cut looks right. Later runs compare against them and list beats that changed, so a fix for one beat that quietly changed another shows up. Run it again after a change you meant to make.
+- `--preview <file>` judges another preview file.
+
+The first run reads the text in every sampled frame, which takes a minute or two. Results are cached by frame content (`<output>/qa/ocr-content-cache.json`), so later runs are quick. The frame and clip reads run through a pool of 8 ffmpeg processes (`tools/roughcut/lib/ffpool.mjs`). Do not run the gate while recording.
+
+## Waivers
+
+Some flags are on purpose: a floating pane that is the subject of the shot. Say so on the beat, with the reason, and the flag moves to a "waived" list at the bottom of the report:
+
+```json
+{ "label": "Published", "...": "...", "qa": { "allow": ["floating-pane"], "why": "the pane is the subject" } }
+```
+
+The rules, from `tools/roughcut/lib/qa-waivers.mjs`:
+
+- A waiver needs a written reason in `why`. Without one it is an error of its own (`waiver`).
+- A name must be a known rule or a family. A family is the part of a rule before its dash, so `"spot"` waives `spot-flicker`, `spot-jump`, `spot-short`, `spot-boxes`, `spot-slide` and `spot-text`. An unknown name is an error.
+- Privacy rules (`privacy`, `privacy-account`, `privacy-path`, `privacy-leak`, `privacy-text`) cannot be waived. Fix what is on screen.
+- A cut that really is in the footage, such as a command printing its result in the middle of a beat, is waived with `in-beat-jump`.
+- On a gate, the report lists waivers whose beat's source file changed since the last gate, because the reason may no longer hold.
+
+Waive a real exception. Do not ignore the gate.
+
+## Order before an import
+
+Render, build the timeline, rebuild the preview, `yt cut qa --gate`, look at the changed frames, import, read the import report. `yt build` keeps this order.

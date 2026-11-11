@@ -1,0 +1,122 @@
+[
+  {
+    "id": "sample02",
+    "title": "Sample: Why my CLI clock drifts one second a day",
+    "channel": "Sample Channel B",
+    "channel_id": "samplech2",
+    "view_count": 248000,
+    "duration": 480,
+    "queries": [
+      "ai agent builds cli"
+    ],
+    "channelMedian": 20000,
+    "score": 12.4,
+    "upload_date": "20260602",
+    "rank": 1
+  },
+  {
+    "id": "sample07",
+    "title": "Sample: My first command-line app, one year later",
+    "channel": "Sample Channel G",
+    "channel_id": "samplech7",
+    "view_count": 178000,
+    "duration": 780,
+    "queries": [
+      "ai agent builds cli"
+    ],
+    "channelMedian": 20000,
+    "score": 8.9,
+    "upload_date": "20260607",
+    "rank": 2
+  },
+  {
+    "id": "sample03",
+    "title": "Sample: An agent wrote my countdown app",
+    "channel": "Sample Channel C",
+    "channel_id": "samplech3",
+    "view_count": 120000,
+    "duration": 540,
+    "queries": [
+      "ai agent builds cli"
+    ],
+    "channelMedian": 20000,
+    "score": 6,
+    "upload_date": "20260603",
+    "rank": 3
+  },
+  {
+    "id": "sample05",
+    "title": "Sample: Stop writing shell timers like this",
+    "channel": "Sample Channel E",
+    "channel_id": "samplech5",
+    "view_count": 84000,
+    "duration": 660,
+    "queries": [
+      "ai agent builds cli"
+    ],
+    "channelMedian": 20000,
+    "score": 4.2,
+    "upload_date": "20260605",
+    "rank": 4
+  },
+  {
+    "id": "sample01",
+    "title": "Sample: I built a terminal timer in one evening",
+    "channel": "Sample Channel A",
+    "channel_id": "samplech1",
+    "view_count": 62000,
+    "duration": 420,
+    "queries": [
+      "ai agent builds cli"
+    ],
+    "channelMedian": 20000,
+    "score": 3.1,
+    "upload_date": "20260601",
+    "rank": 5
+  },
+  {
+    "id": "sample06",
+    "title": "Sample: How to build a CLI in 10 minutes",
+    "channel": "Sample Channel F",
+    "channel_id": "samplech6",
+    "view_count": 52000,
+    "duration": 720,
+    "queries": [
+      "ai agent builds cli"
+    ],
+    "channelMedian": 20000,
+    "score": 2.6,
+    "upload_date": "20260606",
+    "rank": 6
+  },
+  {
+    "id": "sample04",
+    "title": "Sample: 5 terminal tools I use every day",
+    "channel": "Sample Channel D",
+    "channel_id": "samplech4",
+    "view_count": 36000,
+    "duration": 600,
+    "queries": [
+      "ai agent builds cli"
+    ],
+    "channelMedian": 20000,
+    "score": 1.8,
+    "upload_date": "20260604",
+    "rank": 7
+  },
+  {
+    "id": "sample08",
+    "title": "Sample: The tiny timer that rings twice",
+    "channel": "Sample Channel H",
+    "channel_id": "samplech8",
+    "view_count": 24000,
+    "duration": 840,
+    "queries": [
+      "ai agent builds cli"
+    ],
+    "channelMedian": 20000,
+    "score": 1.2,
+    "upload_date": "20260608",
+    "rank": 8
+  }
+]

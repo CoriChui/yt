@@ -1,0 +1,30 @@
+[
+  {
+    "id": "sample01",
+    "family": "personal-stake"
+  },
+  {
+    "id": "sample02",
+    "family": "mystery"
+  },
+  {
+    "id": "sample03",
+    "family": "result-show"
+  },
+  {
+    "id": "sample05",
+    "family": "warning"
+  },
+  {
+    "id": "sample06",
+    "family": "how-to"
+  },
+  {
+    "id": "sample07",
+    "family": "personal-stake"
+  },
+  {
+    "id": "sample08",
+    "family": "mystery"
+  }
+]

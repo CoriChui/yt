@@ -1,0 +1,323 @@
+#!/usr/bin/env node
+// yt cut lint [cut.json]           the cut list against its schema; every problem placed on the timeline
+// yt cut story [cut.json] [--json] the story shape checks, thresholds from config
+// yt cut coverage [cut.json]       every decision in scratchpad.md maps to a beat or an explicit cut
+// yt cut honesty [cut.json]        every beat says what it shows; spoken numbers and names are on screen
+// yt cut verify [cut.json] [--only 2,5] [--write] [--sweep]   text on screen, OCR for voiced clips, safe ranges
+// yt cut focus [cut.json] [--only 8,14] [--plan] [--still] [--final]   push-in and spotlight renders for fx beats
+// yt cut beat [cut.json] --beats 6,24 [--stills]   plan, QA, draft render and a contact sheet for a few beats (no preview, no Resolve)
+// yt cut timeline [cut.json] [--gaps] [--no-captions] [--focus] the FCPXML for Resolve and the import hand-off
+// yt cut preview [cut.json] [-o out.mp4] [--focus] [--height 1080]     one watchable file of the whole cut
+// yt cut preview <spec.json> [--no-voice]                    the sketch preview: a spec with "options" (not "beats") makes one page to choose between edit options
+// yt cut review [cut.json] [--port N] | --notes [--clear]    phone review notes on a local page, and the saved notes as one numbered batch
+// yt cut qa-batch write|submit|fetch|read      bulk frame QA as a batch job (off by default, qa.batch.enabled)
+// yt cut qa [cut.json] [--changed | --beats 3,5] [--gate] [--final] [--baseline] [--preview file.mp4]   the QA gate; exit 1 when it is closed
+// yt cut install-resolve                                       installs the Resolve menu script
+// yt cut paper [cut.json]                                       the paper edit: the story in words, written to paper-edit.md
+// yt cut calibrate-still [--labels file]                         the still-picture limit against labelled clips
+// The cut list defaults to cut.json in the video folder. yt build runs these in order.
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
+import { readCut } from './lib/cut.mjs'
+import { lint, rawPlacer } from './lib/lint.mjs'
+import { coverage, decisionsFrom } from './lib/coverage.mjs'
+import { honesty, shotText } from './lib/honesty.mjs'
+import { linePicture } from './lib/picture.mjs'
+import { runClaims } from './lib/claims-run.mjs'
+import { footageProblems, readMediaDates } from './lib/footage-dates.mjs'
+import { analyzeStory, formatReport } from './lib/story.mjs'
+import { beatReadText } from '../core/lib/reading.mjs'
+import { timelineStarts } from './lib/timeline.mjs'
+import { unsafeOverlaps } from './lib/safe-ranges.mjs'
+import { runVerify, verifyDir } from './verify.mjs'
+import { runTimeline } from './build-timeline.mjs'
+import { focus, focusDir, pickFocus } from './focus.mjs'
+import { beatLoop, parseBeats } from './beat.mjs'
+import { preview } from './preview.mjs'
+import { fmtTimeline } from './lib/timeline.mjs'
+import { installMenuScript } from './lib/resolve-task.mjs'
+import { runQa } from './qa.mjs'
+import { paperEdit } from './lib/paper.mjs'
+import { motionListFor } from './lib/shot-beats.mjs'
+
+const USAGE = 'usage: yt cut lint|story|coverage|honesty|verify|focus|beat|timeline|preview|review|qa|qa-batch [cut.json] [options] | yt cut paper [cut.json] | yt cut install-resolve | yt cut prune-resolve [--keep N] [--apply] | yt cut calibrate-still [--labels file]'
+
+function fail(msg, code = 1) {
+  console.error(`yt cut: ${msg}`)
+  process.exit(code)
+}
+
+function context(args) {
+  let root
+  try { root = resolveProjectRoot({ cwd: process.cwd(), env: process.env }) } catch (e) { fail(e.message) }
+  if (!root) fail(`run yt cut in a video folder (no video.json in ${process.cwd()} or above)`)
+  const { config, errors } = loadConfig(root)
+  for (const e of errors) console.error(`yt cut: config problem, defaults used: ${e}`)
+  const file = resolve(args.find((a, i) => !a.startsWith('-') && !['--only', '-o', '--height', '--beats', '--preview', '--port'].includes(args[i - 1])) ?? resolve(root, 'cut.json'))
+  let raw
+  try {
+    raw = JSON.parse(readFileSync(file, 'utf8'))
+  } catch (e) {
+    fail(`could not read the cut list ${file}: ${e.message}`)
+  }
+  return { root, config, file, raw }
+}
+
+function runLint(args) {
+  const { config, file, raw } = context(args)
+  const { problems } = lint(raw, { config })
+  if (!problems.length) {
+    // warnings only: beats that cross an unsafe span of their recording (guard 8)
+    const ranges = join(config.paths.output, 'verify', 'safe-ranges.json')
+    if (existsSync(ranges)) {
+      let saved
+      try {
+        saved = JSON.parse(readFileSync(ranges, 'utf8'))
+      } catch (e) {
+        fail(`could not read ${ranges}: ${e.message}. Run yt cut verify --sweep again to rewrite it.`)
+      }
+      for (const w of unsafeOverlaps(readCut(raw, { config }), saved)) console.log(`warning: ${w}`)
+    }
+  }
+  report('lint', problems, file)
+}
+
+function runStory(args) {
+  const { root, config, file, raw } = context(args)
+  let starts
+  try {
+    starts = timelineStarts(readCut(raw, { config }))
+  } catch (e) {
+    fail(`${e.message}\nrun yt cut lint first`)
+  }
+  // what the picture draws besides the cut list's own fields: motion shot text and the text OCR read in the clips
+  const shownText = {}
+  const ocr = verifiedText(config, file) ?? {}
+  const shots = motionShots(root)
+  for (let n = 1; n <= (raw.beats ?? []).length; n++) shownText[n] = `${shotText(shots, n)} ${ocr[n] ?? ''}`
+  const readText = {}
+  ;(raw.beats ?? []).forEach((b, i) => { readText[i + 1] = beatReadText(b, i + 1, shots) })
+  let result
+  try {
+    result = analyzeStory(raw, { ...config.story, starts, shownText, readText })
+  } catch (e) {
+    fail(`${e.message}`)
+  }
+  console.log(args.includes('--json') ? JSON.stringify(result, null, 2) : formatReport(result))
+  if (result.findings.some(f => f.level === 'error')) process.exit(1)
+}
+
+// Prints the problems and exits 1, or says the step is clean.
+function report(step, problems, file) {
+  if (!problems.length) {
+    console.log(`yt cut ${step}: ${file} is clean`)
+    return
+  }
+  console.log(problems.join('\n'))
+  fail(`${problems.length} ${step} problem(s) in ${file}`)
+}
+
+function runCoverage(args) {
+  const { root, config, file, raw } = context(args)
+  const pad = join(root, 'scratchpad.md')
+  if (!existsSync(pad)) fail(`${pad} does not exist; the Decisions list lives there`)
+  const where = rawPlacer(raw, config)
+  const { uncovered, unknown } = coverage(decisionsFrom(readFileSync(pad, 'utf8')), raw)
+  report('coverage', [
+    ...uncovered.map(d => `${d.id} (${d.at}) "${d.text}" maps to no beat and no explicit cut; add it to a beat's decisions or to cuts with the reason`),
+    ...unknown.map(u => `${u.beat ? where(u.beat - 1) : 'an explicit cut'} names ${u.id}, which is not in the Decisions list of scratchpad.md`),
+  ], file)
+}
+
+function motionShots(root) {
+  const file = join(root, 'motion.json')
+  if (!existsSync(file)) return []
+  try { return JSON.parse(readFileSync(file, 'utf8')).shots ?? [] } catch (e) { fail(`could not read ${file}: ${e.message}`) }
+}
+
+// The OCR text of each voiced clip from the last yt cut verify, or null before the first one.
+function verifiedText(config, file) {
+  const r = join(verifyDir(config, file), 'report.json')
+  if (!existsSync(r)) return null
+  return Object.fromEntries(JSON.parse(readFileSync(r, 'utf8')).filter(x => x.ocrText !== undefined).map(x => [x.beat, x.ocrText]))
+}
+
+async function runVerifyCmd(args) {
+  const ctx = context(args)
+  const oi = args.indexOf('--only')
+  const only = oi >= 0 ? String(args[oi + 1] ?? '').split(',').map(Number).filter(Boolean) : null
+  let ok
+  try {
+    ok = await runVerify(ctx, { only, write: args.includes('--write'), sweep: args.includes('--sweep') })
+  } catch (e) {
+    fail(e.message)
+  }
+  if (!ok) process.exit(1)
+}
+
+// The focus renders the timeline uses with --focus: beat index -> media key and file.
+function focusMedia(ctx) {
+  const cut = readCut(ctx.raw, { config: ctx.config })
+  const media = {}
+  const stale = []
+  cut.beats.forEach((b, i) => {
+    if (b.kind !== 'clip' || !b.fx) return
+    const pick = pickFocus(focusDir(ctx.config), b)
+    if (!pick) return
+    if (pick.stale) stale.push(i + 1)
+    media[`focus-${i}`] = pick.file
+  })
+  if (stale.length) console.log(`  ${stale.length} focus render(s) are not current (beats ${stale.join(', ')}): run yt cut focus to refresh them`)
+  return media
+}
+
+async function runFocusCmd(args) {
+  const ctx = context(args)
+  const oi = args.indexOf('--only')
+  const only = oi >= 0 ? String(args[oi + 1] ?? '').split(',').map(Number).filter(Boolean) : null
+  try {
+    await focus(ctx, { only, plan: args.includes('--plan'), still: args.includes('--still'), final: args.includes('--final') })
+  } catch (e) {
+    fail(e.message)
+  }
+}
+
+async function runBeatCmd(args) {
+  const ctx = context(args)
+  const bi = args.indexOf('--beats')
+  let beats
+  try {
+    beats = parseBeats(bi >= 0 ? args[bi + 1] : '', (ctx.raw.beats ?? []).length)
+  } catch (e) {
+    fail(e.message)
+  }
+  let r
+  try {
+    r = await beatLoop(ctx, { beats, stills: args.includes('--stills') })
+  } catch (e) {
+    fail(e.message)
+  }
+  if (!r.ok) process.exit(1)
+}
+
+async function runPreviewCmd(args) {
+  const ctx = context(args)
+  // a file with "options" and no "beats" is a preview spec, not a cut list: the sketch preview
+  if (ctx.raw && Array.isArray(ctx.raw.options) && !Array.isArray(ctx.raw.beats)) {
+    const { runSketch } = await import('./sketch.mjs')
+    if (!(await runSketch(ctx, { voice: !args.includes('--no-voice') }))) process.exit(1)
+    return
+  }
+  const oi = args.indexOf('-o')
+  const hi = args.indexOf('--height')
+  const useFocus = args.includes('--focus')
+  try {
+    const r = preview(ctx, { out: oi >= 0 ? args[oi + 1] : join(ctx.config.paths.output, 'preview', `${ctx.file.replace(/^.*\//, '').replace(/\.json$/i, '')}${useFocus ? '-focus' : ''}.mp4`), useFocus, height: hi >= 0 ? Number(args[hi + 1]) : 1080 })
+    console.log(`yt cut preview: ${r.dest}`)
+    console.log(`  ${fmtTimeline(r.seconds)} long, ${r.beats} beats${r.music ? `, ${r.music} music cues` : ''}${r.voice ? `, ${r.voice} voice lines` : ''}`)
+    for (const w of r.warnings ?? []) console.log(`  warning: ${w}`)
+  } catch (e) {
+    fail(e.message)
+  }
+}
+
+async function runQaCmd(args) {
+  const ctx = context(args)
+  const bi = args.indexOf('--beats')
+  const pi = args.indexOf('--preview')
+  const beats = bi >= 0 ? String(args[bi + 1] ?? '').split(',').map(Number).filter(Boolean) : null
+  if (bi >= 0 && !beats.length) fail('--beats needs beat numbers, like --beats 3,5')
+  if (beats && args.includes('--changed')) fail('use --beats or --changed, not both')
+  let ok
+  try {
+    ok = await runQa(ctx, { beats, changed: args.includes('--changed'), gate: args.includes('--gate'), final: args.includes('--final'), baseline: args.includes('--baseline'), preview: pi >= 0 ? resolve(args[pi + 1]) : null })
+  } catch (e) {
+    fail(e.message)
+  }
+  if (!ok) process.exit(1)
+}
+
+function runTimelineCmd(args) {
+  const ctx = context(args)
+  try {
+    runTimeline(ctx, { gaps: args.includes('--gaps'), noCaptions: args.includes('--no-captions'), focus: args.includes('--focus') ? focusMedia(ctx) : null })
+  } catch (e) {
+    fail(e.message)
+  }
+}
+
+// Copies the menu script into Resolve's script folder (the App Store build's sandbox when it is
+// installed), with the path of the next import written in.
+function installResolve() {
+  let root = null
+  try { root = resolveProjectRoot({ cwd: process.cwd(), env: process.env }) } catch { root = null }
+  const { config } = loadConfig(root)
+  const { appStore, dir, next } = installMenuScript(config)
+  console.log(`yt cut: installed ${config.resolve.scriptName} for the ${appStore ? 'App Store' : 'downloaded'} Resolve in`)
+  console.log(`  ${dir}`)
+  console.log(`  it reads ${next}`)
+  console.log(`  Restart Resolve once; then Workspace > Scripts > ${config.resolve.scriptName}`)
+}
+
+async function runPruneCmd(args) {
+  let root = null
+  try { root = resolveProjectRoot({ cwd: process.cwd(), env: process.env }) } catch (e) { fail(e.message) }
+  if (!root) fail(`run yt cut prune-resolve in a video folder (no video.json in ${process.cwd()} or above)`)
+  const { config } = loadConfig(root)
+  try { process.exitCode = await (await import('./prune-resolve.mjs')).main(args, { root, config }) } catch (e) { fail(e.message) }
+}
+
+function runHonesty(args) {
+  const { root, config, file, raw } = context(args)
+  const shots = motionShots(root)
+  const ocrByBeat = verifiedText(config, file)
+  // footage dates are warnings: listed, never a failure here (the packaging check holds them before an upload)
+  const up = join(root, 'packaging', 'upload.json')
+  let description = null
+  try {
+    const desc = join(root, 'packaging', JSON.parse(readFileSync(up, 'utf8')).description ?? 'description.md')
+    if (existsSync(desc)) description = readFileSync(desc, 'utf8')
+  } catch { /* no upload.json yet: the description is not written */ }
+  const dated = footageProblems(raw, { config, dates: readMediaDates(raw, config), description })
+  for (const w of dated) console.log(`warning: ${w}`)
+  // claims: contradictions fail, a number or name with no claim is a warning
+  const claimed = runClaims(root, config, raw)
+  for (const w of claimed.warnings) console.log(`warning: ${w}`)
+  report('honesty', [...honesty(raw, { config, shots }), ...linePicture(raw, { config, shots, ocrByBeat }), ...claimed.errors], file)
+}
+
+const [sub, ...rest] = process.argv.slice(2)
+if (sub === 'lint') runLint(rest)
+else if (sub === 'story') runStory(rest)
+else if (sub === 'coverage') runCoverage(rest)
+else if (sub === 'honesty') runHonesty(rest)
+else if (sub === 'verify') await runVerifyCmd(rest)
+else if (sub === 'timeline') runTimelineCmd(rest)
+else if (sub === 'focus') await runFocusCmd(rest)
+else if (sub === 'beat') await runBeatCmd(rest)
+else if (sub === 'preview') await runPreviewCmd(rest)
+else if (sub === 'review') { if (!(await (await import('./review.mjs')).runReview(context(rest), rest))) process.exit(1) }
+else if (sub === 'qa-batch') { if (!(await (await import('./qa-batch.mjs')).runBatch(context(rest.slice(1)), rest))) process.exit(1) }
+else if (sub === 'qa') await runQaCmd(rest)
+else if (sub === 'paper') {
+  const { root, config, file, raw } = context(rest)
+  let verify = null
+  try { verify = JSON.parse(readFileSync(join(verifyDir(config, file), 'report.json'), 'utf8')) } catch { /* no verify run yet */ }
+  try {
+    const out = join(root, 'paper-edit.md')
+    writeFileSync(out, paperEdit(raw, { config, verify, motion: motionListFor(file, root)?.list ?? null }))
+    console.log(`yt cut: paper edit in ${out}`)
+  } catch (e) { fail(e.message) }
+}
+else if (sub === 'install-resolve') installResolve()
+else if (sub === 'prune-resolve') await runPruneCmd(rest)
+else if (sub === 'calibrate-still') {
+  let root = null
+  try { root = resolveProjectRoot({ cwd: process.cwd(), env: process.env }) } catch {}
+  const { config } = loadConfig(root)
+  try { (await import('./calibrate-still.mjs')).main(rest, { root, config }) } catch (e) { fail(e.message) }
+}
+else fail(USAGE, 2)

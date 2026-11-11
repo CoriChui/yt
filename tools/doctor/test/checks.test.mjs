@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { checkNode, checkBinaries, checkPluginEnv, checkGenerated, checkResolve, checkAccessibility, checkShellYt, findParentInstructionFiles, checkParentInstructions, checkBannedWord, checkConfig, trackedNameHits, checkHookProbe } from '../lib/checks.mjs'
+import { checkNode, checkBinaries, checkPluginEnv, checkGenerated, checkResolve, checkAccessibility, checkShellYt, findParentInstructionFiles, checkParentInstructions, checkBannedWord, checkConfig, trackedNameHits, checkHookProbe, checkWhisperModel } from '../lib/checks.mjs'
 
 test('checkNode fails below 22.12', () => {
   assert.equal(checkNode('22.11.0').level, 'fail')
@@ -99,4 +99,98 @@ test('checkHookProbe is ok only when the wired hook denies the probe', () => {
   assert.match(silent.fix, /\.\/install/)
   assert.equal(checkHookProbe(() => { throw new Error('exit 127: node not found') }).level, 'fail')
   assert.match(checkHookProbe(() => { throw new Error('exit 127: node not found') }).detail, /127/)
+})
+
+import { checkFfmpegFeatures, checkDtd } from '../lib/checks.mjs'
+
+test('checkFfmpegFeatures wants subtitles, drawtext and prores_ks', () => {
+  const full = { filters: ' T.. subtitles  V->V  Render text\n T.C drawtext  V->V  Draw text', encoders: ' V....D prores_ks  Apple ProRes (iCodec Pro)' }
+  assert.equal(checkFfmpegFeatures(arg => full[arg]).level, 'ok')
+  const r = checkFfmpegFeatures(arg => (arg === 'filters' ? full.filters.replace('subtitles', 'nothing') : full.encoders))
+  assert.equal(r.level, 'fail')
+  assert.match(r.detail, /subtitles/)
+  assert.match(r.fix, /libass/)
+  assert.equal(checkFfmpegFeatures(() => { throw new Error('no ffmpeg') }).level, 'fail')
+})
+
+test('checkDtd wants the pinned DTD with the right checksum', () => {
+  const dtd = { file: '/c/FCPXMLv1_9.dtd', sha256: 'abc' }
+  assert.equal(checkDtd(dtd, () => 'abc').level, 'ok')
+  assert.equal(checkDtd(dtd, () => 'zzz').level, 'fail')
+  const missing = checkDtd(dtd, () => null)
+  assert.equal(missing.level, 'fail')
+  assert.match(missing.fix, /\.\/install/)
+})
+
+import { checkRemotion } from '../lib/checks.mjs'
+
+test('checkRemotion wants the installed Remotion to be the pinned one', () => {
+  assert.equal(checkRemotion('4.0.530', '4.0.530').level, 'ok')
+  const off = checkRemotion('4.0.530', '4.0.531')
+  assert.equal(off.level, 'fail')
+  assert.match(off.fix, /\.\/install/)
+  assert.equal(checkRemotion('4.0.530', null).level, 'fail')
+})
+
+import { checkObs, checkObsKeychain, checkObsReach, checkScreenRecording } from '../lib/checks.mjs'
+
+test('checkObs wants OBS 30.2 or newer, for chapter markers', () => {
+  assert.equal(checkObs('33.0.1').level, 'ok')
+  assert.equal(checkObs('30.2.0').level, 'ok')
+  const old = checkObs('30.1.2')
+  assert.equal(old.level, 'fail')
+  assert.match(old.detail, /markers need 30\.2/)
+  assert.equal(checkObs(null).level, 'warn')
+})
+
+test('checkObsKeychain says whether the entry exists and how to add it, never a value', () => {
+  const k = { service: 'obs-websocket', account: 'yt' }
+  assert.equal(checkObsKeychain(k, () => true).level, 'ok')
+  const none = checkObsKeychain(k, () => false)
+  assert.equal(none.level, 'warn')
+  assert.match(none.detail, /service obs-websocket, account yt/)
+  assert.equal(none.fix, 'security add-generic-password -s obs-websocket -a yt -w   (it asks for the password)')
+})
+
+test('checkObsReach passes on a connection and warns with the reason otherwise', () => {
+  assert.equal(checkObsReach({ ok: true }).level, 'ok')
+  const off = checkObsReach({ ok: false, why: 'websocket-off', message: 'OBS is running but its websocket server is off' })
+  assert.equal(off.level, 'warn')
+  assert.match(off.detail, /websocket server is off/)
+})
+
+test('checkScreenRecording warns when the terminal may not take screenshots', () => {
+  assert.equal(checkScreenRecording(() => 'true').level, 'ok')
+  const no = checkScreenRecording(() => 'false')
+  assert.equal(no.level, 'warn')
+  assert.match(no.fix, /Screen Recording/)
+  assert.equal(checkScreenRecording(() => { throw new Error('x') }).level, 'warn')
+})
+
+import { checkNoRecall } from '../lib/checks.mjs'
+
+test('checkNoRecall says whether the recall guard is live in an interactive zsh', () => {
+  assert.equal(checkNoRecall(() => 'precmd_x\n_yt_no_recall\n').level, 'ok')
+  const off = checkNoRecall(() => '')
+  assert.equal(off.level, 'warn')
+  assert.match(off.fix, /\.\/install/)
+  assert.equal(checkNoRecall(() => { throw new Error('no zsh') }).level, 'warn')
+})
+
+test('checkWhisperModel fails with a fix line when the model file is missing', () => {
+  assert.equal(checkWhisperModel('/c/whisper/ggml-large-v3-turbo.bin', () => true).level, 'ok')
+  const c = checkWhisperModel('/c/whisper/ggml-large-v3-turbo.bin', () => false)
+  assert.equal(c.level, 'fail')
+  assert.match(c.detail, /\/c\/whisper\/ggml-large-v3-turbo\.bin/)
+  assert.match(c.fix, /ggml-large-v3-turbo\.bin/)
+  assert.match(c.fix, /audio\.model/)
+})
+
+test('checkResolve warns when the version is not the pin, and accepts a minor of the pinned line', () => {
+  assert.equal(checkResolve('20.2.2', 20, '20.2.2').level, 'ok')
+  assert.equal(checkResolve('20.2.2', 20, '20.2').level, 'ok')
+  const c = checkResolve('20.3.0', 20, '20.2.2')
+  assert.equal(c.level, 'warn')
+  assert.match(c.detail, /not the pinned 20\.2\.2/)
+  assert.equal(checkResolve('20.3.0', 20, null).level, 'ok')
 })

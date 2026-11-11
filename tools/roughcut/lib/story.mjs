@@ -1,0 +1,332 @@
+// Story checker for cut lists: pure functions, no file access.
+// analyzeStory(cut, { thresholds, connectives, starts, numberAllow, shownText }) -> { stats, findings }, formatReport(result) -> text.
+// thresholds and connectives come from config (config/defaults.json "story"); starts from
+// lib/timeline.mjs, so beat times match the FCPXML frame for frame. numberAllow (config story.numberAllow) lists
+// phrases whose numbers need no picture; shownText is { beat number: text } the motion shots draw or OCR reads;
+// readText is { beat number: text } the viewer has to read (core/lib/reading.mjs beatReadText), for reading-time.
+//
+// Reads these optional fields (docs/how-to/make-a-rough-cut.md):
+//   top level  story: { artifact, use, claim, thresholds? }
+//   per beat   shows (artifact|process|explain|card|person), peak (reveal|fail|twist|difference|joke|quote),
+//              goal: true, held: "label", numbersShown: [numbers], over: "artifact" (a card shown over the artifact),
+//              built: true (the artifact beat shows the thing this video built, not something it is measured against)
+// Without starts, timeline seconds are (dur ?? placeholder) / (speed ?? 1).
+// All thresholds are provisional: first guesses, tuned from real cuts. config.story.thresholds sets
+// them, and a cut's own story.thresholds overrides them.
+
+export const SHOWS = ['artifact', 'process', 'explain', 'card', 'person'];
+export const PEAKS = ['reveal', 'fail', 'twist', 'difference', 'joke', 'quote'];
+
+import { fmtTimeline } from './timeline.mjs';
+import { countWords, readingSec } from '../../core/lib/reading.mjs';
+
+// fx keys that point at something on screen (a push-in, spotlight, chip or annotation)
+const POINTING_FX = ['zoom', 'isolate', 'target', 'lit', 'chips', 'spotlight', 'annotate', 'annotations'];
+
+// ---- spoken words (numerals read as people say them: "1986" is nineteen eighty-six, "40%" forty percent,
+// "3.5" three point five). The script check, the voice timing, caption pacing and these checks all read
+// numbers through spokenTokens, so none of them can drift apart. A compound like "eighty-six" is one word. ----
+const ONES = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+const TENS_WORDS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+const SCALE_WORDS = ['', 'thousand', 'million', 'billion', 'trillion', 'quadrillion', 'quintillion'];
+const under100 = (n) => (n < 20 ? ONES[n] : TENS_WORDS[Math.floor(n / 10)] + (n % 10 ? `-${ONES[n % 10]}` : ''));
+const under1000 = (n) => (n >= 100 ? [ONES[Math.floor(n / 100)], 'hundred', ...(n % 100 ? [under100(n % 100)] : [])] : n ? [under100(n)] : []);
+
+/** One numeral ("1986", "82,922", "3.5") as the words it takes to say it. */
+export function numberWords(tok) {
+  const [int, frac] = tok.replace(/,/g, '').split('.');
+  const n = Number(int);
+  let w;
+  if (!tok.includes(',') && /^\d{4}$/.test(int) && n >= 1100 && n <= 2099 && n % 100 && !(n >= 2000 && n < 2010)) {
+    // a year: nineteen eighty-six, nineteen oh five
+    w = [under100(Math.floor(n / 100)), ...(n % 100 < 10 ? ['oh', ONES[n % 100]] : [under100(n % 100)])];
+  } else if (n === 0) {
+    w = ['zero'];
+  } else {
+    w = [];
+    let g = n;
+    for (let scale = 0; g > 0; scale++, g = Math.floor(g / 1000)) {
+      const part = g % 1000;
+      if (part) w = [...under1000(part), ...(scale ? [SCALE_WORDS[scale] ?? 'zillion'] : []), ...w];
+    }
+  }
+  return [...w, ...(frac ? ['point', ...[...frac].map((d) => ONES[Number(d)])] : [])];
+}
+// Known limits, read the plain way for now: a clock time ("10:05" is ten five, not ten oh five), money ("$5"
+// is five, with no dollars) and a minus sign ("-3" is three).
+const NUM = /\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?/g;
+const letterRuns = (s) => s.split(/[^A-Za-z]+/).filter(Boolean);
+const ORDINAL = { one: 'first', two: 'second', three: 'third', five: 'fifth', eight: 'eighth', nine: 'ninth', twelve: 'twelfth' };
+/** The last word of a number as an ordinal: one -> first, twenty-one -> twenty-first, twenty -> twentieth. */
+const ordinal = (word) => {
+  const parts = word.split('-');
+  const last = parts.pop();
+  const o = ORDINAL[last] ?? (last.endsWith('y') ? `${last.slice(0, -1)}ieth` : `${last}th`);
+  return [...parts, o].join('-');
+};
+const tokenSpoken = (tok) => {
+  if (!/\d/.test(tok)) return [tok];
+  const out = [];
+  let last = 0;
+  let percent = tok.includes('%');
+  for (const m of tok.matchAll(NUM)) {
+    out.push(...letterRuns(tok.slice(last, m.index)), ...numberWords(m[0]));
+    last = m.index + m[0].length;
+    // 1st, 2nd, 3rd, 4th: the suffix makes the number an ordinal
+    const suffix = /^(st|nd|rd|th)(?![A-Za-z])/i.exec(tok.slice(last));
+    if (suffix && !m[0].includes('.')) {
+      out.push(ordinal(out.pop()));
+      last += suffix[0].length;
+    }
+    if (percent && tok[last] === '%') {
+      out.push('percent');
+      percent = false;
+    }
+  }
+  out.push(...letterRuns(tok.slice(last)));
+  if (percent) out.push('percent');
+  return out;
+};
+/** A line as the words it takes to say it: words stay as written, numerals become words. */
+export const spokenTokens = (s) => String(s ?? '').trim().split(/\s+/).filter(Boolean).flatMap(tokenSpoken);
+export const spokenWords = (s) => spokenTokens(s).length;
+
+// ---- numbers in text ----
+const UNITS = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19 };
+const TENS = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
+const SCALES = { thousand: 1e3, million: 1e6, billion: 1e9 };
+
+/**
+ * Numbers in a text, as values: numerals ("82,922", "3.5") and spoken ("thirty-three", "twelve").
+ * A lone "one" is skipped (it is nearly always a pronoun: "one judge", "one wrong"), as are ordinals.
+ */
+export function numbersIn(text) {
+  const out = [];
+  const s = String(text ?? '');
+  for (const m of s.matchAll(NUM)) out.push(Number(m[0].replace(/,/g, '')));
+  const toks = s.replace(NUM, ' ').toLowerCase().split(/[^a-z]+/).filter(Boolean);
+  let run = null;
+  const flush = () => {
+    if (run && run.n > 0 && !(run.words === 1 && run.total + run.cur === 1)) out.push(run.total + run.cur);
+    run = null;
+  };
+  for (const t of toks) {
+    if (t in UNITS || t in TENS) {
+      run ??= { total: 0, cur: 0, words: 0, n: 0 };
+      run.cur += UNITS[t] ?? TENS[t];
+      run.words++;
+      run.n++;
+    } else if (t === 'hundred' && run) {
+      run.cur = (run.cur || 1) * 100;
+      run.words++;
+    } else if (t in SCALES && run) {
+      run.total += (run.cur || 1) * SCALES[t];
+      run.cur = 0;
+      run.words++;
+    } else if (t === 'and' && run && run.cur >= 100) {
+      // "one hundred and five"
+    } else flush();
+  }
+  flush();
+  return out;
+}
+
+const NUMW = 'zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|billion';
+// {number} in an allow pattern stands for a numeral ("60", "1,200") or spoken number ("sixty", "two hundred", "twenty-four")
+const NUMBER_PATTERN = `(?:\\d[\\d,.]*|(?:${NUMW})(?:[\\s-]+(?:and[\\s-]+)?(?:${NUMW}))*)`;
+
+/** The regular expressions of config story.numberAllow (case-insensitive; {number} is expanded). A bad pattern throws. */
+export function numberAllowRes(patterns) {
+  return (patterns ?? []).map((p) => {
+    try {
+      return new RegExp(`\\b${String(p).replaceAll('{number}', NUMBER_PATTERN)}`, 'gi');
+    } catch (e) {
+      throw new Error(`story.numberAllow: bad pattern "${p}": ${e.message}`);
+    }
+  });
+}
+
+/** The voice with the phrases of the allow list (numberAllowRes) taken out: what is left must be shown. */
+export function withoutAllowed(voice, allowRes) {
+  let out = String(voice ?? '');
+  for (const re of allowRes) out = out.replace(re, ' ');
+  return out;
+}
+
+const strings = (v) => (v == null ? [] : Array.isArray(v) ? v.flatMap(strings) : typeof v === 'object' ? Object.values(v).flatMap(strings) : [String(v)]);
+
+// ---- timeline ----
+export const beatLen = (b) => (b.dur ?? b.placeholder ?? 0) / (b.speed ?? 1);
+export const isFootage = (b) => b.type === 'footage' || (!b.type && b.kind !== 'placeholder' && b.src && b.placeholder === undefined);
+const isMotion = (b) => b.type === 'graphic';
+export const hasPointing = (b) => !!b.held || (b.fx && typeof b.fx === 'object' && POINTING_FX.some((k) => b.fx[k] !== undefined && b.fx[k] !== false && !(Array.isArray(b.fx[k]) && !b.fx[k].length)));
+
+const mmss = fmtTimeline;
+const pct = (x) => Math.round(x * 10) / 10;
+
+/** Checks the story of a cut list. Returns { stats, findings }; each finding is { rule, level, beats: [{n, start, label}], detail }. */
+export function analyzeStory(cut, { thresholds = {}, connectives = [], starts = null, numberAllow = [], shownText = {}, readText = {} } = {}) {
+  const allowRes = numberAllowRes(numberAllow);
+  const story = cut.story ?? {};
+  const T = { ...thresholds, ...(story.thresholds ?? {}) };
+  const escape = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, (c) => `\\${c}`);
+  const connectiveRe = connectives.length ? new RegExp(`\\b(${connectives.map(escape).join('|')})\\b`, 'g') : null;
+  const findings = [];
+  const add = (rule, level, detail, beats = []) =>
+    findings.push({ rule, level, detail, beats: beats.map((b) => ({ n: b.n, start: Math.round(b.start * 10) / 10, label: b.label })) });
+
+  let clock = 0;
+  const bs = (cut.beats ?? []).map((b, i) => {
+    const at = starts?.[i];
+    const start = at ? at.start : clock;
+    const len = at ? at.end - at.start : beatLen(b);
+    const x = { ...b, n: i + 1, start, len, label: b.label ?? '' };
+    clock = start + len;
+    return x;
+  });
+  const total = clock;
+
+  if (!story.artifact || !story.use || !story.claim) add('story-missing', 'warn', 'top level story needs artifact, use and claim (in words)');
+
+  for (const b of bs) {
+    if (b.shows !== undefined && !SHOWS.includes(b.shows)) add('bad-field', 'error', `shows "${b.shows}" is not one of ${SHOWS.join(', ')}`, [b]);
+    if (b.peak !== undefined && !PEAKS.includes(b.peak)) add('bad-field', 'error', `peak "${b.peak}" is not one of ${PEAKS.join(', ')}`, [b]);
+  }
+
+  // shares count only tagged beats
+  const tagged = bs.filter((b) => SHOWS.includes(b.shows));
+  const untagged = bs.filter((b) => !SHOWS.includes(b.shows));
+  const taggedSec = tagged.reduce((a, b) => a + b.len, 0);
+  const share = Object.fromEntries(SHOWS.map((k) => [k, taggedSec ? pct((tagged.filter((b) => b.shows === k).reduce((a, b) => a + b.len, 0) / taggedSec) * 100) : 0]));
+
+  const firstArtifact = bs.find((b) => b.shows === 'artifact');
+  const firstBuilt = bs.find((b) => b.shows === 'artifact' && b.built === true);
+  const goalBeat = bs.find((b) => b.goal === true);
+  const peaks = bs.filter((b) => PEAKS.includes(b.peak));
+  const peakTypes = [...new Set(peaks.map((b) => b.peak))];
+
+  // spoken words and connectives
+  let wordsTotal = 0;
+  let connTotal = 0;
+  for (const b of bs) {
+    const v = (b.voice ?? '').trim();
+    if (!v) continue;
+    wordsTotal += spokenWords(v);
+    connTotal += connectiveRe ? (v.toLowerCase().match(connectiveRe) ?? []).length : 0;
+  }
+  const connRate = wordsTotal ? pct((connTotal / wordsTotal) * 1000) : 0;
+
+  const stats = {
+    totalSec: Math.round(total * 10) / 10,
+    beats: bs.length,
+    tagged: tagged.length,
+    untagged: untagged.length,
+    artifactPct: share.artifact,
+    processPct: share.process,
+    explainPct: share.explain,
+    cardPct: share.card,
+    personPct: share.person,
+    firstArtifactSec: firstArtifact ? Math.round(firstArtifact.start * 10) / 10 : null,
+    firstBuiltSec: firstBuilt ? Math.round(firstBuilt.start * 10) / 10 : null,
+    goalSec: goalBeat ? Math.round(goalBeat.start * 10) / 10 : null,
+    peaks: peaks.map((b) => ({ n: b.n, start: Math.round(b.start * 10) / 10, peak: b.peak })),
+    peakTypes,
+    words: wordsTotal,
+    connectivesPer1000: connRate,
+  };
+
+  // 12 untagged
+  if (untagged.length) {
+    const rest = tagged.length ? `the share rules count only the ${tagged.length} tagged ones` : 'the share and artifact rules are skipped';
+    add('untagged', 'warn', `${untagged.length} of ${bs.length} beats have no shows; ${rest}`, untagged);
+  }
+
+  if (tagged.length) {
+    // 1 artifact-share
+    if (share.artifact < T.artifactShareError) add('artifact-share', 'error', `artifact is ${share.artifact}% of tagged runtime, error below ${T.artifactShareError}%`);
+    else if (share.artifact < T.artifactShareWarn) add('artifact-share', 'warn', `artifact is ${share.artifact}% of tagged runtime, warn below ${T.artifactShareWarn}%`);
+    // 2 artifact-first
+    if (!firstArtifact) add('artifact-first', 'warn', 'no beat shows the artifact');
+    else if (firstArtifact.start > T.artifactFirstBy) add('artifact-first', 'warn', `first artifact beat starts at ${mmss(firstArtifact.start)}, wanted by ${T.artifactFirstBy} s`, [firstArtifact]);
+    // 2b built-first: the thing this episode built, not only the original it is measured against
+    if (!firstBuilt) add('built-first', 'warn', 'no artifact beat has built: true (the thing this episode built)');
+    else if (firstBuilt.start > T.artifactFirstBy) add('built-first', 'warn', `the built artifact first shows at ${mmss(firstBuilt.start)}, wanted by ${T.artifactFirstBy} s`, [firstBuilt]);
+    // 3 artifact-last
+    const lastTwo = bs.slice(-2);
+    if (!lastTwo.some((b) => b.shows === 'artifact' || (b.shows === 'card' && b.over === 'artifact'))) add('artifact-last', 'warn', 'neither of the last two beats shows the artifact (or a card over it)', lastTwo);
+    // 11 end-card
+    const tail = [];
+    for (let i = bs.length - 1; i >= 0 && bs[i].shows === 'card'; i--) tail.unshift(bs[i]);
+    const bare = tail.filter((b) => b.over !== 'artifact');
+    const bareSec = bare.reduce((a, b) => a + b.len, 0);
+    if (bareSec > T.endCardSec) add('end-card', 'warn', `${pct(bareSec)} s of end cards without the artifact behind them, limit ${T.endCardSec} s`, bare);
+  }
+
+  // 4 goal-early
+  if (!goalBeat) add('goal-early', 'error', 'no beat has goal: true');
+  else if (goalBeat.start > T.goalBy) add('goal-early', 'warn', `the goal beat starts at ${mmss(goalBeat.start)}, wanted by ${T.goalBy} s`, [goalBeat]);
+
+  // 5 peaks
+  if (peaks.length < T.minPeaks || peakTypes.length < T.minPeakTypes) {
+    add('peaks', 'warn', `${peaks.length} peak(s) of ${peakTypes.length} type(s), wanted at least ${T.minPeaks} of ${T.minPeakTypes}; at ${peaks.map((b) => `${mmss(b.start)} ${b.peak}`).join(', ') || 'none'}`, peaks);
+  }
+
+  // 6 status-line
+  const status = bs.filter((b) => {
+    const v = (b.voice ?? '').trim();
+    if (!v || PEAKS.includes(b.peak)) return false;
+    const sentences = v.split(/(?<=[.!?])\s+/).filter(Boolean);
+    return spokenWords(v) <= T.statusMaxWords || sentences.every((x) => spokenWords(x) <= T.statusSentenceMaxWords);
+  });
+  if (status.length) add('status-line', 'warn', `voice of ${T.statusMaxWords} words or fewer, or only sentences of ${T.statusSentenceMaxWords} or fewer, and no peak: ${status.map((b) => `"${b.voice.trim()}"`).join(', ')}`, status);
+
+  // 7 connectives
+  if (wordsTotal && connRate < T.connectivesPer1000) add('connectives', 'warn', `${connRate} ${connectives.join('/')} per 1,000 spoken words (${connTotal} in ${wordsTotal}), wanted ${T.connectivesPer1000}`);
+
+  // 8 number-without-picture: a number the voice says must be on screen (an error). Plain rates in numberAllow
+  // ("sixty times a second") are taken out of the voice first; they need no picture.
+  for (const b of bs) {
+    const said = numbersIn(withoutAllowed(b.voice, allowRes));
+    if (!said.length) continue;
+    const shown = new Set([...numbersIn(strings(b.verify).join(' ')), ...numbersIn(strings(b.fx?.chips).join(' ')), ...numbersIn(strings(b.fx?.target).join(' ')), ...strings(b.numbersShown).flatMap((s) => numbersIn(s)), ...numbersIn(shownText[b.n])]);
+    const missing = [...new Set(said)].filter((n) => !shown.has(n));
+    if (missing.length) add('number-without-picture', 'error', `said but not shown: ${missing.join(', ')}`, [b]);
+  }
+
+  // 9 plain-footage-narration
+  const plain = bs.filter((b) => isFootage(b) && b.len > T.plainFootageSec && (b.voice ?? '').trim() && !hasPointing(b));
+  if (plain.length) add('plain-footage-narration', 'warn', `footage over ${T.plainFootageSec} s with voice and no push-in, spotlight, chip or annotation`, plain);
+
+  // 10 explain-designed
+  const bad = bs.filter((b) => b.shows === 'explain' && !(isMotion(b) || (isFootage(b) && hasPointing(b))));
+  if (bad.length) add('explain-designed', 'error', 'shows=explain must be a motion or render beat, or footage with an annotating fx', bad);
+
+  // 13 reading-time: the words a beat puts on screen (readText, from lib/reading.mjs) need longer than the beat is on screen
+  for (const b of bs) {
+    const words = countWords(readText[b.n]);
+    const need = readingSec(words, T);
+    if (need > b.len + 1e-6) add('reading-time', 'warn', `${words} words on screen need ${pct(need)} s to read, the beat is on screen ${pct(b.len)} s (${mmss(b.start)} to ${mmss(b.start + b.len)})`, [b]);
+  }
+
+  findings.sort((a, b) => (a.level === b.level ? 0 : a.level === 'error' ? -1 : 1));
+  return { stats, findings };
+}
+
+/** Plain-text report. */
+export function formatReport(result) {
+  const { stats: s, findings } = result;
+  const lines = [];
+  if (!findings.length) lines.push('no findings');
+  for (const f of findings) {
+    lines.push(`${f.level.toUpperCase().padEnd(5)} ${f.rule}: ${f.detail}`);
+    for (const b of f.beats.slice(0, 20)) lines.push(`        beat ${String(b.n).padStart(2)}  ${mmss(b.start).padStart(5)}  ${b.label}`);
+    if (f.beats.length > 20) lines.push(`        ... and ${f.beats.length - 20} more`);
+  }
+  const errors = findings.filter((f) => f.level === 'error').length;
+  const warns = findings.length - errors;
+  lines.push('');
+  lines.push(`summary: ${mmss(s.totalSec)}, ${s.beats} beats (${s.untagged} untagged); artifact ${s.artifactPct}%, process ${s.processPct}%, explain ${s.explainPct}%, card ${s.cardPct}%, person ${s.personPct}%`);
+  lines.push(`         first artifact ${s.firstArtifactSec === null ? 'none' : mmss(s.firstArtifactSec)}, first built ${s.firstBuiltSec === null ? 'none' : mmss(s.firstBuiltSec)}, goal ${s.goalSec === null ? 'none' : mmss(s.goalSec)}, peaks ${s.peaks.length} (${s.peaks.map((p) => `${mmss(p.start)} ${p.peak}`).join(', ') || 'none'}), connectives ${s.connectivesPer1000}/1000 words`);
+  lines.push(`         ${errors} error(s), ${warns} warning(s). Thresholds are provisional.`);
+  return lines.join('\n');
+}

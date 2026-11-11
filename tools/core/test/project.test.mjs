@@ -32,11 +32,13 @@ test('YT_PROJECT without video.json is an error naming the path', () => {
   assert.throws(() => resolveProjectRoot({ cwd: tmp(), env: { YT_PROJECT: b } }), new RegExp(b))
 })
 
-test('loadConfig merges objects and replaces arrays', () => {
-  const root = tmp(); video(root, { ...GOOD, paths: { raw: ['x'] } })
+test('loadConfig merges objects and replaces arrays, but paths.raw adds to the defaults', () => {
+  const root = tmp(); video(root, { ...GOOD, paths: { raw: ['x', 'raw'] }, privacy: { blurWords: ['y'] } })
   const { config, errors } = loadConfig(root)
   assert.deepEqual(errors, [])
-  assert.deepEqual(config.paths.raw, ['x'])
+  assert.deepEqual(config.privacy.blurWords, ['y'])
+  // voice, casts and raw stay protected whatever a video lists
+  assert.deepEqual(config.paths.raw, ['raw', 'casts', 'voice', 'x'])
 })
 
 test('loadConfig puts the default scout in the foundation folder', () => {
@@ -75,7 +77,7 @@ test('an invalid video.json is not merged: the defaults apply alone', () => {
   const root = tmp(); video(root, { ...GOOD, slug: 5, paths: { raw: 'raw' }, guard: 'off' })
   const { config, errors } = loadConfig(root)
   assert.ok(errors.length > 0)
-  assert.deepEqual(config.paths.raw, ['raw', 'casts'])
+  assert.deepEqual(config.paths.raw, ['raw', 'casts', 'voice'])
   assert.ok(config.guard.denyCommands.length > 0)
 })
 
@@ -84,6 +86,15 @@ test('a guard pattern that is not a valid regex is an error', () => {
   const { config, errors } = loadConfig(root)
   assert.match(errors.join('\n'), /\/guard\/denyCommands\/0 is not a valid pattern/)
   assert.notDeepEqual(config.guard.denyCommands, ['('])
+})
+
+test('a hook pattern that is not a valid regex is an error', () => {
+  const root = tmp(); video(root, { ...GOOD, hook: { methodPatterns: ['('], aiHeadline: { pattern: '[' } } })
+  const { config, errors } = loadConfig(root)
+  const all = errors.join('\n')
+  assert.match(all, /\/hook\/methodPatterns\/0 is not a valid pattern/)
+  assert.match(all, /\/hook\/aiHeadline\/pattern is not a valid pattern/)
+  assert.notDeepEqual(config.hook.methodPatterns, ['('])
 })
 
 test('wrong type reports the JSON pointer', () => {
@@ -99,4 +110,18 @@ test('defaults alone validate as a config base', () => {
 test('expandHome only expands a leading tilde', () => {
   assert.equal(expandHome('~/Movies', '/h'), '/h/Movies')
   assert.equal(expandHome('/a/~/b', '/h'), '/a/~/b')
+})
+
+test('a schema error for an unknown field names the field', () => {
+  const errors = validate('hook-candidates', { candidates: [], extra: 1 })
+  assert.match(errors.join('\n'), /must NOT have additional properties: extra/)
+})
+
+test('the cache folder comes from config: a default under the home folder, set by paths.cacheDir', () => {
+  const root = tmp(); video(root, GOOD)
+  assert.equal(loadConfig(root, { home: '/h' }).config.paths.cacheDir, '/h/Library/Caches/yt')
+  const other = tmp(); video(other, { ...GOOD, paths: { cacheDir: '~/somewhere' } })
+  const { config, errors } = loadConfig(other, { home: '/h' })
+  assert.deepEqual(errors, [])
+  assert.equal(config.paths.cacheDir, '/h/somewhere')
 })

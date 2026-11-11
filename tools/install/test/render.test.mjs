@@ -1,4 +1,5 @@
 import { test } from 'node:test'
+import { spawnSync } from 'node:child_process'
 import assert from 'node:assert/strict'
 import { renderManifest, renderHooks, profileBlock, applyProfileBlock, BLOCK_START, BLOCK_END, npmInstalls, profileAction } from '../lib/render.mjs'
 
@@ -20,11 +21,11 @@ test('hooks file uses absolute paths and the three events', () => {
 
 const block = profileBlock({ repoRoot: '/r/video-editing', pluginDirsEnv: 'X_PLUGIN_DIRS' })
 
-test('profile block sets PATH, the plugin dir and history ignore', () => {
+test('profile block sets PATH and adds the foundation to the plugin dir', () => {
   assert.ok(block.startsWith(BLOCK_START) && block.trimEnd().endsWith(BLOCK_END))
   assert.match(block, /export PATH="\/r\/video-editing\/bin:\$PATH"/)
-  assert.match(block, /export X_PLUGIN_DIRS="\/r\/video-editing"/)
-  assert.match(block, /HISTORY_IGNORE=.*yt marker\*/)
+  assert.match(block, /X_PLUGIN_DIRS/)
+  assert.doesNotMatch(block, /HISTORY_IGNORE=/, 'HISTORY_IGNORE only filters the history file; the recall guard is a zshaddhistory hook')
 })
 
 test('profile block removes a shell alias named yt (oh-my-zsh yarn plugin)', () => {
@@ -48,13 +49,50 @@ test('a second apply changes nothing', () => {
 
 test('profile block quotes a repo path with spaces and dollar signs', () => {
   const b = profileBlock({ repoRoot: '/My Drive/$yt', pluginDirsEnv: 'X' })
-  assert.match(b, /export X="\/My Drive\/\\\$yt"/)
+  const r = spawnSync('zsh', ['-f', '-c', `${b}\nprint -r -- "$X"`], { encoding: 'utf8' })
+  assert.equal(r.stdout.trim(), '/My Drive/$yt')
 })
 
-test('npm installs cover the foundation and the scout', () => {
+// the block run for real in a bare zsh (-f: no user config)
+const zsh = (script, env = {}) => spawnSync('zsh', ['-f', '-c', script], { encoding: 'utf8', env: { PATH: process.env.PATH, ...env } })
+const recall = profileBlock({ repoRoot: '/r/video-editing', pluginDirsEnv: 'X_PLUGIN_DIRS', noRecall: ['yt marker*', 'yt hook pick*', 'just verdict*'] })
+
+test('in zsh, an on-camera state change is kept out of recall and other lines are not', () => {
+  const r = zsh(`${recall}
+for l in 'yt marker first test' 'yt hook pick h2 --words "go"' 'just verdict 5a3c taken why' 'ls -la' 'yt marked' 'git status'; do
+  _yt_no_recall "$l"$'\n'; print -r -- "$? $l"
+done`)
+  assert.equal(r.status, 0, r.stderr)
+  assert.deepEqual(r.stdout.trim().split('\n'), [
+    '1 yt marker first test', '1 yt hook pick h2 --words "go"', '1 just verdict 5a3c taken why', '0 ls -la', '0 yt marked', '0 git status',
+  ])
+})
+
+test('sourcing the block twice adds the hook once and the foundation to the plugin dir once, keeping what was there', () => {
+  const r = zsh(`${recall}\n${recall}\nprint -r -- \${#zshaddhistory_functions}; print -r -- "$X_PLUGIN_DIRS"`, { X_PLUGIN_DIRS: '/other/plugin' })
+  assert.deepEqual(r.stdout.trim().split('\n'), ['1', '/other/plugin:/r/video-editing'])
+  assert.equal(zsh(`${recall}\nprint -r -- "$X_PLUGIN_DIRS"`).stdout.trim(), '/r/video-editing')
+})
+
+test('a stray end marker above the block does not make a second block', () => {
+  const stray = `${BLOCK_END}\nalias a=b\n${BLOCK_START}\nold\n${BLOCK_END}\n`
+  const out = applyProfileBlock(stray, block)
+  assert.equal(out.split(BLOCK_START).length - 1, 1)
+  assert.ok(out.includes(block))
+  assert.ok(out.startsWith(`${BLOCK_END}\nalias a=b\n`), 'the stray line and the owner\'s lines stay')
+})
+
+test('the recall patterns come from config', async () => {
+  const { loadConfig } = await import('../../core/lib/project.mjs')
+  const { config } = loadConfig(null)
+  for (const p of ['yt marker*', 'yt hook pick*', 'yt scout verdict*', 'just verdict*', 'yt rec stop*']) assert.ok(config.guard.noRecall.includes(p), p)
+})
+
+test('npm installs cover the foundation, the scout and the motion engine (no install scripts there)', () => {
   assert.deepEqual(npmInstalls(), [
     { label: 'install npm packages', args: ['ci', '--silent'] },
     { label: 'install the scout npm packages', args: ['ci', '--silent', '--prefix', 'scout'] },
+    { label: 'install the motion npm packages (Remotion)', args: ['ci', '--silent', '--ignore-scripts', '--prefix', 'tools/motion'] },
   ])
 })
 

@@ -1,0 +1,63 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "critic round",
+  "description": "What the cold-viewer critic hands in for one read of one cut: a score per beat with one line why, where a first-time viewer would leave, and the ten rubric scores. yt critic add checks it, adds the round number, date, cut fingerprint and rubric total, and appends it to critic/rounds.jsonl in the video folder.",
+  "type": "object",
+  "required": ["template", "dimensions", "beats", "leaves"],
+  "properties": {
+    "template": { "description": "The version of the cold-viewer template the critic followed.", "type": "integer", "minimum": 1 },
+    "dimensions": {
+      "description": "The rubric's ten dimensions, each 0 to 10. The total is worked out from them, never written by hand.",
+      "type": "object",
+      "required": ["hook", "artifact", "peaks", "presence", "explanations", "clarity", "voice", "honesty", "pacing", "packaging"],
+      "properties": {
+        "hook": { "$ref": "#/definitions/score" },
+        "artifact": { "$ref": "#/definitions/score" },
+        "peaks": { "$ref": "#/definitions/score" },
+        "presence": { "$ref": "#/definitions/score" },
+        "explanations": { "$ref": "#/definitions/score" },
+        "clarity": { "$ref": "#/definitions/score" },
+        "voice": { "$ref": "#/definitions/score" },
+        "honesty": { "$ref": "#/definitions/score" },
+        "pacing": { "$ref": "#/definitions/score" },
+        "packaging": { "$ref": "#/definitions/score" }
+      },
+      "additionalProperties": false
+    },
+    "beats": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["n", "label", "time", "score", "why"],
+        "properties": {
+          "n": { "description": "The beat's number in this cut. Numbers shift when beats move; the label is what rounds are matched by.", "type": "integer", "minimum": 1 },
+          "label": { "type": "string", "minLength": 1 },
+          "time": { "description": "The beat's timeline time, m:ss.s.", "type": "string", "pattern": "^\\d+:[0-5]\\d(\\.\\d)?$" },
+          "score": { "$ref": "#/definitions/score" },
+          "why": { "description": "One line.", "type": "string", "minLength": 1, "maxLength": 240 }
+        },
+        "additionalProperties": false
+      }
+    },
+    "leaves": {
+      "description": "Where a first-time viewer would leave, most likely first. Empty when nowhere.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["beat", "time", "why"],
+        "properties": {
+          "beat": { "description": "The label of the beat the viewer is in.", "type": "string", "minLength": 1 },
+          "time": { "type": "string", "pattern": "^\\d+:[0-5]\\d(\\.\\d)?$" },
+          "why": { "type": "string", "minLength": 1, "maxLength": 240 }
+        },
+        "additionalProperties": false
+      }
+    },
+    "note": { "description": "Free text about the round, for example that a test fixture is made up.", "type": "string" }
+  },
+  "additionalProperties": false,
+  "definitions": {
+    "score": { "type": "integer", "minimum": 0, "maximum": 10 }
+  }
+}

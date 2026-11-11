@@ -1,0 +1,201 @@
+// What a render depends on, and which render file a timeline should use.
+//
+// A render is reused when its key matches. The key covers: the shot's props as the scene gets them (media already resolved to public/ names, plus the size and
+// change time of the files behind those names), the code of the scene that draws it, the Remotion version, and the render profile
+// (draft or final). It is stored next to the video as `<video>.key`.
+//
+// "The code of the scene" = the scene's own file plus every file it imports from src/ (followed
+// through relative imports), hashed by what esbuild makes of it when it minifies whitespace and syntax: comments
+// and spacing do not count, anything that changes what the code does does. Names are kept as written (esbuild picks
+// short names from the file's letter counts, so a comment edit could rename them). A change to another scene
+// doesn't touch it. If the scene's file can't be found, the key falls back to all of src/, which is always safe.
+
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+import { transformSync } from 'esbuild';
+
+// Both profiles encode in software (x264 at a constant quality). The hardware encoder at a fixed bitrate refreshed a
+// near-still picture in bursts (5 changed frames, then 7 identical), and a thin line growing across it moved every
+// second frame. jpegQuality is the browser's frame capture (the renderer's default is 80); 95 cost nothing measurable.
+export const PROFILES = {
+  // half size, for rough cuts and review
+  draft: { name: 'draft', scale: 0.5, crf: 18, preset: 'veryfast', jpegQuality: 95, suffix: '.draft' },
+  // full 3840x2160
+  final: { name: 'final', scale: 1, crf: 14, preset: 'faster', jpegQuality: 95, suffix: '' },
+};
+
+/** The encoder options a render passes to renderMedia for this profile. */
+export function encodeOptions(profile) {
+  const p = typeof profile === 'string' ? PROFILES[profile] : profile;
+  return { hardwareAcceleration: 'disable', crf: p.crf, x264Preset: p.preset, jpegQuality: p.jpegQuality };
+}
+
+const sha = (s) => crypto.createHash('sha1').update(s).digest('hex');
+const EXT = ['.tsx', '.ts', '.jsx', '.js', '.mjs', '.json'];
+
+function walk(dir) {
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+    const p = path.join(dir, e.name);
+    return e.isDirectory() ? walk(p) : EXT.includes(path.extname(p)) ? [p] : [];
+  });
+}
+
+/** The file a relative import points at, or null. */
+function resolveImport(from, spec) {
+  const base = path.resolve(path.dirname(from), spec);
+  for (const c of [base, ...EXT.map((e) => base + e), ...EXT.map((e) => path.join(base, 'index' + e))]) {
+    if (fs.existsSync(c) && fs.statSync(c).isFile()) return c;
+  }
+  return null;
+}
+
+/** The src file that defines scene `comp` (`export const Comp` / `export function Comp`), or null. */
+export function sceneFile(srcDir, comp) {
+  const re = new RegExp(`export\\s+(?:const|function|class)\\s+${comp}\\b`);
+  for (const f of walk(srcDir).sort()) {
+    if (path.basename(f) === 'Root.tsx') continue;
+    if (re.test(fs.readFileSync(f, 'utf8'))) return f;
+  }
+  return null;
+}
+
+/** Files a source file pulls in through relative imports, itself included. */
+export function closure(entry) {
+  const seen = new Set();
+  const todo = [entry];
+  while (todo.length) {
+    const f = todo.pop();
+    if (seen.has(f)) continue;
+    seen.add(f);
+    const text = fs.readFileSync(f, 'utf8');
+    for (const m of text.matchAll(/(?:from|import)\s*\(?\s*['"](\.{1,2}\/[^'"]*)['"]/g)) {
+      const r = resolveImport(f, m[1]);
+      if (r) todo.push(r);
+    }
+  }
+  return [...seen].sort();
+}
+
+const LOADERS = { '.tsx': 'tsx', '.ts': 'ts', '.jsx': 'jsx', '.js': 'js', '.mjs': 'js', '.json': 'json' };
+const minified = new Map();
+/** A source file as esbuild minifies it (the same text after a comment or spacing edit); the raw text if it does not parse. */
+export function codeOf(file) {
+  const text = fs.readFileSync(file, 'utf8');
+  const k = `${file}\0${sha(text)}`;
+  if (!minified.has(k)) {
+    let out;
+    try {
+      out = transformSync(text, { loader: LOADERS[path.extname(file)] ?? 'tsx', minifyWhitespace: true, minifySyntax: true, jsx: 'preserve', legalComments: 'none' }).code;
+    } catch {
+      out = text; // a file esbuild cannot read keys by its raw text: still safe
+    }
+    minified.set(k, out);
+  }
+  return minified.get(k);
+}
+
+const memo = new Map();
+/** Hash of the code that draws scene `comp`. */
+export function sceneHash(srcDir, comp) {
+  const k = `${srcDir}|${comp}`;
+  if (memo.has(k)) return memo.get(k);
+  const entry = sceneFile(srcDir, comp);
+  const files = entry ? closure(entry) : walk(srcDir).sort();
+  const h = sha(files.map((f) => `${path.relative(srcDir, f)}\n${codeOf(f)}`).join('\0'));
+  memo.set(k, h);
+  return h;
+}
+
+/**
+ * Size and change time of every media file the (resolved) props point at: any string that names a
+ * file or folder under public/ (the "_assets/..." names media() hands out). Hard-linked clips share
+ * the source's inode, so this sees the real file's change.
+ */
+export function assetSignature(props, publicDir) {
+  const sigs = [];
+  const sig = (p, rel) => {
+    const st = fs.statSync(p);
+    if (st.isDirectory()) fs.readdirSync(p).sort().forEach((n) => sig(path.join(p, n), `${rel}/${n}`));
+    else sigs.push(`${rel}|${st.size}|${st.mtimeMs}`);
+  };
+  const walkv = (v) => {
+    if (typeof v === 'string') {
+      if (!v || v.length > 300 || v.includes('\n') || path.isAbsolute(v) || v.includes('..')) return;
+      const p = path.join(publicDir, v);
+      if (fs.existsSync(p)) sig(p, v);
+    } else if (Array.isArray(v)) v.forEach(walkv);
+    else if (v && typeof v === 'object') Object.values(v).forEach(walkv);
+  };
+  walkv(props);
+  return sigs.sort();
+}
+
+/** Props with object keys sorted, so key order in a shot list never changes the key. */
+export const stable = (v) =>
+  Array.isArray(v) ? v.map(stable) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, stable(v[k])])) : v;
+
+/**
+ * The key of one render. `props` is the shot's final props (length included, media unresolved);
+ * `media` from assetSignature; `remotion` the pinned version.
+ */
+/** What of a profile changes the picture. */
+const profileParts = (p) => [p.name, p.scale, p.bitrate ?? null, p.crf ?? null, p.preset ?? null, p.jpegQuality ?? null];
+
+export function renderKey({ comp, props, srcDir, profile, media = [], remotion = '', still = null }) {
+  const p = typeof profile === 'string' ? PROFILES[profile] : profile;
+  return sha(JSON.stringify({ comp, props: stable(props), code: sceneHash(srcDir, comp), profile: profileParts(p), media, remotion, still }));
+}
+
+/** The parts of a key, each hashed: which one changed tells why a shot was rendered again. */
+export function keyParts({ comp, props, srcDir, profile, media = [], remotion = '', still = null }) {
+  const p = typeof profile === 'string' ? PROFILES[profile] : profile;
+  const h = (v) => sha(JSON.stringify(v)).slice(0, 10);
+  return { props: h(stable(props)), code: h(sceneHash(srcDir, comp)), media: h(media), profile: h([...profileParts(p), still]), remotion };
+}
+
+/** Why a render is out of date: the parts that differ from the ones saved with it. */
+export function changedParts(old, now) {
+  if (!old) return ['no saved parts'];
+  const d = Object.keys(now).filter((k) => old[k] !== now[k]);
+  return d.length ? d : ['key only'];
+}
+
+/** Where a render's key parts are kept, next to it. */
+export const partsFile = (file) => `${file}.parts.json`;
+
+export const keyFile = (file) => `${file}.key`;
+export const readKey = (file) => (fs.existsSync(keyFile(file)) ? fs.readFileSync(keyFile(file), 'utf8').trim() : null);
+
+/** The path of a profile's render for a final-named file (`x.mp4` -> `x.draft.mp4` for a draft). */
+export const profileFile = (finalFile, profile) => {
+  const p = typeof profile === 'string' ? PROFILES[profile] : profile;
+  const ext = path.extname(finalFile);
+  return finalFile.slice(0, -ext.length) + p.suffix + ext;
+};
+
+/**
+ * Which render of a shot a timeline should use. `finalFile` is the final's path; `keys` the current
+ * key per profile ({final, draft}) or null when unknown (then the final if it exists, else the draft).
+ * A current final wins, then a current draft. A render whose key differs, or that has no key (made
+ * before keys existed), never beats a current one. When nothing is current, the newest existing
+ * render is still better than the raw clip (its name already ties it to the right clip), so it is
+ * returned as { file, stale: true } and the caller says so.
+ */
+export function pickRender(finalFile, keys = null) {
+  const order = ['final', 'draft'].map((n) => ({ n, file: profileFile(finalFile, n) })).filter((c) => fs.existsSync(c.file));
+  // keys unknown: the newest render made by this pipeline (it writes a key), else the newest at all;
+  // never a keyless older final just for being a final. Marked stale, since it can't be checked.
+  if (!keys) {
+    const byAge = [...order].sort((x, y) => Number(readKey(y.file) !== null) - Number(readKey(x.file) !== null) || fs.statSync(y.file).mtimeMs - fs.statSync(x.file).mtimeMs);
+    return byAge.length ? { file: byAge[0].file, profile: byAge[0].n, stale: true } : null;
+  }
+  for (const c of order) if (keys[c.n] && readKey(c.file) === keys[c.n]) return { file: c.file, profile: c.n, stale: false };
+  const newest = [...order].sort((x, y) => fs.statSync(y.file).mtimeMs - fs.statSync(x.file).mtimeMs)[0];
+  return newest ? { file: newest.file, profile: newest.n, stale: true } : null;
+}
+
+/** The scratch dir for a bundle. */
+export const bundleDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'motion-bundle-'));

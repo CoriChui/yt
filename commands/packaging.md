@@ -1,0 +1,22 @@
+---
+name: packaging
+description: Draft the title, thumbnail words, description, chapters and pinned question for this video, record the owner's answer to the synthetic content question, and run the packaging check. Never uploads. Run it in a video folder once the cut is final.
+argument-hint: "[notes from the owner]"
+disable-model-invocation: true
+---
+
+# Packaging
+
+Notes: $ARGUMENTS
+
+Run this in a video folder. The answers live in `packaging/upload.json`, with `description.md` and `thumbnail.png` next to it. Each one is the owner's call; draft, then wait for a yes.
+
+1. **Title.** Draft a few, under 60 characters. Name the build and the constraint, use a searchable noun, no overclaims ("perfectly", "first try", "fully automated"). Never name an AI model or vendor; "AI agents" is enough. For a close call, run a bakeoff and give one pick with one reason.
+2. **Thumbnail.** 1280x720, only pixels from the real work, 3 to 6 words, dark base, one bright subject. Put the words in `thumbnailText` (an empty string when there are none). The check reads the text off the image too, and fails on any word there that `thumbnailText` does not list.
+3. **Description.** Plain words, in `description.md`. Paste the disclosure from `video.json` exactly as approved, and say how any joke pictures were made without naming the tool. A recording gap goes here once if the voice does not say it.
+4. **Chapters.** `yt packaging chapters` prints a chapter per scene by timeline time. With the owner's yes, `yt packaging chapters --write` puts them in `upload.json`. Paste the same lines into `description.md`: the platform reads chapters from the description, and the check fails when they are not there. A scene under 10 s is named; merge it or give it time.
+5. **Pinned question.** One question about the artifact that "nice video" can't answer.
+6. **Synthetic content.** Ask the owner how they answer the platform's synthetic or altered content question, and write their answer (`yes` or `no`) and their reason in their words into `synthetic`. Never pick it for them.
+7. **Check.** `yt packaging check`. Fix every problem it names and run it again. Show the phone-size thumbnail it writes.
+
+Drafts the owner will paste go in a plain fenced block. Agents never upload, publish or post: when the check passes, the owner uploads.

@@ -12,3 +12,5 @@ Log every missing shot, mistake, glitch, rough edge, off-camera decision that is
 ## Decisions
 
 One line per owner-approved decision: `- D1 (YYYY-MM-DD HH:MM): what was decided`. The coverage check maps each one to a beat or to an explicit cut.
+
+- 2026-11-11 10:40 glitch: timeline 0:04.5 to 0:05.0, beat 2, right 55% of the picture flat dark. Cause: the pane finder read a bar edge as a pane border. Fix: no pane borders in a picture with no dominant background, rule pane-flicker. Edit note: none, rebuilt in "Sample rough cut 2026-11-11 10:45".

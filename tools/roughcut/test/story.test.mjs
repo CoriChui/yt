@@ -1,0 +1,285 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { analyzeStory as analyze, numbersIn, spokenWords } from '../lib/story.mjs';
+import { loadConfig } from '../../core/lib/project.mjs';
+
+// The thresholds live in config/defaults.json now; these tests run with the defaults.
+const { config } = loadConfig(null);
+const analyzeStory = (cut) => analyze(cut, config.story);
+
+const story = { artifact: 'a thing', use: 'use it', claim: 'it works' };
+const clip = (o) => ({ type: 'footage', src: 'A', in: 0, dur: 10, shows: 'artifact', ...o });
+const gfx = (o) => ({ type: 'graphic', src: 'g', dur: 10, ...o });
+const rules = (r) => r.findings.map((f) => f.rule);
+const find = (r, rule) => r.findings.find((f) => f.rule === rule);
+const lvl = (r, rule) => find(r, rule)?.level;
+
+// a cut that passes everything
+const good = () => ({
+  story,
+  beats: [
+    clip({ label: 'a', dur: 10, voice: 'It works because we built it, but the first try failed, so we fixed it, then it ran, which was the goal.', goal: true, built: true, peak: 'reveal', fx: { zoom: 1 } }),
+    clip({ label: 'b', dur: 10, voice: 'Then it broke, so we tried again, but it kept failing because of the wall.', peak: 'fail', fx: { chips: [['X', 'a']] } }),
+    gfx({ label: 'c', shows: 'explain', dur: 10, voice: 'This is why it works, because the loop is closed, so nothing drifts.', peak: 'twist' }),
+    clip({ label: 'd', dur: 10, voice: 'And so it ends, but with a result, which we then keep.', fx: { zoom: 1 } }),
+  ],
+});
+
+test('a good cut has no findings and prints stats', () => {
+  const r = analyzeStory(good());
+  assert.deepEqual(r.findings, []);
+  assert.equal(r.stats.artifactPct, 75);
+  assert.equal(r.stats.explainPct, 25);
+  assert.equal(r.stats.firstArtifactSec, 0);
+  assert.equal(r.stats.goalSec, 0);
+  assert.equal(r.stats.peaks.length, 3);
+});
+
+test('timeline seconds use dur or placeholder over speed', () => {
+  const r = analyzeStory({ story, beats: [clip({ label: 'a', dur: 10, speed: 0.5 }), { label: 'b', shows: 'card', placeholder: 4 }] });
+  assert.equal(r.stats.totalSec, 24);
+  assert.equal(r.stats.artifactPct, 83.3);
+});
+
+test('artifact-share: warn below 30, error below 20, thresholds overridable', () => {
+  const mk = (a, p, th) => ({ story: { ...story, thresholds: th }, beats: [clip({ label: 'a', dur: a }), clip({ label: 'p', shows: 'process', dur: p })] });
+  assert.equal(find(analyzeStory(mk(30, 70)), 'artifact-share'), undefined);
+  assert.equal(lvl(analyzeStory(mk(25, 75)), 'artifact-share'), 'warn');
+  assert.equal(lvl(analyzeStory(mk(10, 90)), 'artifact-share'), 'error');
+  assert.equal(find(analyzeStory(mk(10, 90, { artifactShareError: 5, artifactShareWarn: 8 })), 'artifact-share'), undefined);
+});
+
+test('artifact-first: first artifact beat must start by 20 s', () => {
+  const c = good();
+  c.beats.unshift(clip({ label: 'p', shows: 'process', dur: 25 }));
+  const r = analyzeStory(c);
+  assert.equal(lvl(r, 'artifact-first'), 'warn');
+  assert.equal(find(r, 'artifact-first').beats[0].start, 25);
+  assert.equal(lvl(analyzeStory({ story, beats: [clip({ label: 'p', shows: 'process' })] }), 'artifact-first'), 'warn');
+});
+
+test('artifact-last: artifact or a card over the artifact in the last two beats', () => {
+  const c = good();
+  c.beats.push({ label: 'end', shows: 'card', type: 'card', dur: 3 }, { label: 'end2', shows: 'card', type: 'card', dur: 3 });
+  assert.equal(lvl(analyzeStory(c), 'artifact-last'), 'warn');
+  c.beats[5].over = 'artifact';
+  assert.equal(find(analyzeStory(c), 'artifact-last'), undefined);
+});
+
+test('goal-early: error if missing, warn if late, ok by 30 s', () => {
+  const c = good();
+  delete c.beats[0].goal;
+  assert.equal(lvl(analyzeStory(c), 'goal-early'), 'error');
+  c.beats[3].goal = true; // starts at 30 s
+  assert.equal(find(analyzeStory(c), 'goal-early'), undefined);
+  c.beats.push(clip({ label: 'e', goal: true }));
+  c.beats[3].goal = false;
+  assert.equal(lvl(analyzeStory(c), 'goal-early'), 'warn');
+});
+
+test('peaks: need three beats with two types, and the report says where they sit', () => {
+  const c = good();
+  c.beats[1].peak = 'reveal';
+  c.beats[2].peak = 'reveal';
+  const r = analyzeStory(c);
+  assert.equal(lvl(r, 'peaks'), 'warn');
+  assert.equal(find(r, 'peaks').beats.length, 3);
+  assert.match(find(r, 'peaks').detail, /0:20\.0 reveal/); // one timeline time format everywhere: m:ss.s
+  delete c.beats[2].peak;
+  assert.equal(lvl(analyzeStory(c), 'peaks'), 'warn');
+});
+
+test('status-line: five words or fewer and no peak', () => {
+  const c = good();
+  c.beats[3].voice = 'Built.';
+  c.beats[1].voice = 'Eight of eight. Three for three.'; // 8 words with the peak
+  const r = analyzeStory(c);
+  assert.deepEqual(find(r, 'status-line').beats.map((b) => b.n), [4]);
+  c.beats[3].peak = 'joke';
+  assert.equal(find(analyzeStory(c), 'status-line'), undefined);
+  c.beats[3].voice = 'Judged. Three for three.'; // 5 words
+  c.beats[3].peak = undefined;
+  assert.equal(find(analyzeStory(c), 'status-line').beats.length, 1);
+});
+
+test('connectives: rate per 1,000 spoken words', () => {
+  const c = good();
+  for (const b of c.beats) b.voice = 'We ran the thing and it printed a result and we saved it.';
+  const r = analyzeStory(c);
+  assert.equal(lvl(r, 'connectives'), 'warn');
+  assert.equal(r.stats.connectivesPer1000, 0);
+  assert.equal(analyzeStory(good()).stats.connectivesPer1000 > 100, true);
+});
+
+test('number-without-picture: numerals and spoken numbers must be on screen', () => {
+  const c = good();
+  c.beats[0].voice = 'It took 12 seconds and thirty-three minutes, because it fails.';
+  let r = analyzeStory(c);
+  assert.match(find(r, 'number-without-picture').detail, /12, 33/);
+  c.beats[0].verify = ['passed: 12 of 12'];
+  c.beats[0].numbersShown = [33];
+  r = analyzeStory(c);
+  assert.equal(find(r, 'number-without-picture'), undefined);
+  c.beats[0].numbersShown = undefined;
+  c.beats[0].fx = { chips: [['33 RUNS', 'x']] };
+  assert.equal(find(analyzeStory(c), 'number-without-picture'), undefined);
+});
+
+test('number-without-picture is an error, and names the beat', () => {
+  const c = good();
+  c.beats[1].voice = 'It ran 40 times because we asked, but then it stopped.';
+  const f = find(analyzeStory(c), 'number-without-picture');
+  assert.equal(f.level, 'error');
+  assert.equal(f.beats[0].n, 2);
+});
+
+test('number-without-picture: plain rates from the allow list need no picture, a bare count still does', () => {
+  const c = good();
+  c.beats[0].voice = 'It redraws sixty times a second because the loop is tight, but nothing else moves, so it stays calm, then it ends, which is fine.';
+  assert.equal(find(analyzeStory(c), 'number-without-picture'), undefined);
+  c.beats[0].voice = 'It runs at twenty-four frames per second and two hundred times a second, because we asked, but it is fine, so we keep it, then we go, which is it.';
+  assert.equal(find(analyzeStory(c), 'number-without-picture'), undefined);
+  c.beats[0].voice = 'It ran sixty times because we asked, but it is fine, so we keep it, then we go, which is it.';
+  assert.match(find(analyzeStory(c), 'number-without-picture').detail, /60/);
+  // a number next to an allowed phrase is still checked
+  c.beats[0].voice = 'It ran 40 percent, sixty times a second, because we asked, but it is fine, so we keep it, then we go, which is it.';
+  assert.match(find(analyzeStory(c), 'number-without-picture').detail, /40/);
+  assert.doesNotMatch(find(analyzeStory(c), 'number-without-picture').detail, /60/);
+});
+
+test('number-without-picture: a bare count of things needs no picture, a measurement still does', () => {
+  const tail = ', because we asked, but it is fine, so we keep it, then we go, which is it.';
+  const c = good();
+  for (const ok of ['It ran a hundred lines', 'It ran three agents', 'It ran 40 files', 'It ran forty-seven tries']) {
+    c.beats[0].voice = ok + tail;
+    assert.equal(find(analyzeStory(c), 'number-without-picture'), undefined, ok);
+  }
+  for (const bad of ['It took 40 seconds', 'It took 2 minutes', 'It took 3 hours', 'It took 5 days', 'It took 9 weeks', 'It took 300 ms', 'It cost 40 dollars', 'It was 3 times faster', 'It got 40 points', 'It shipped 3 versions', 'It used 40 percent', 'It ran 40']) {
+    c.beats[0].voice = bad + tail;
+    assert.match(find(analyzeStory(c), 'number-without-picture')?.detail ?? '', /\d/, bad);
+  }
+  c.beats[0].voice = 'It ran 3 agents for 40 seconds' + tail;
+  const d = find(analyzeStory(c), 'number-without-picture').detail;
+  assert.match(d, /40/);
+  assert.doesNotMatch(d, /\b3\b/);
+});
+
+test('number-without-picture: the allow list is config, and a bad pattern says so', () => {
+  const c = good();
+  c.beats[0].voice = 'It has seven lanes, because we said so, but it is fine, so we keep it, then we go, which is it.';
+  assert.ok(find(analyze(c, { ...config.story, numberAllow: [] }), 'number-without-picture'));
+  assert.equal(find(analyze(c, { ...config.story, numberAllow: ['{number} lanes'] }), 'number-without-picture'), undefined);
+  assert.throws(() => analyze(c, { ...config.story, numberAllow: ['(unclosed'] }), /numberAllow/);
+});
+
+test('number-without-picture: text a motion shot draws or OCR reads on the beat counts as shown', () => {
+  const c = good();
+  c.beats[2].voice = 'It took 12 seconds, because it fails, but it is fine, so we keep it, then we go, which is it.';
+  assert.ok(find(analyzeStory(c), 'number-without-picture'));
+  assert.equal(find(analyze(c, { ...config.story, shownText: { 3: '12 seconds' } }), 'number-without-picture'), undefined);
+});
+
+test('numbersIn and spokenWords', () => {
+  assert.deepEqual(numbersIn('82,922 numbers, 3.5 s and twenty-one'), [82922, 3.5, 21]);
+  assert.deepEqual(numbersIn('One judge run, one wrong. Thirty-three drops to eighteen'), [33, 18]);
+  assert.deepEqual(numbersIn('two hundred and five'), [205]);
+  assert.equal(spokenWords('Eight of eight. 82,922 numbers.'), 3 + 5 + 1);
+});
+
+test('plain-footage-narration: footage over 6 s with voice and no pointing fx', () => {
+  const c = good();
+  c.beats[3].fx = undefined;
+  assert.equal(lvl(analyzeStory(c), 'plain-footage-narration'), 'warn');
+  c.beats[3].fx = { cropTop: 0.03 }; // a crop does not point at anything
+  assert.equal(lvl(analyzeStory(c), 'plain-footage-narration'), 'warn');
+  c.beats[3].fx = { target: [1, 2] };
+  assert.equal(find(analyzeStory(c), 'plain-footage-narration'), undefined);
+  c.beats[3].fx = undefined;
+  c.beats[3].held = 'CAPTURE: ONE PICTURE EVERY FEW SECONDS';
+  assert.equal(find(analyzeStory(c), 'plain-footage-narration'), undefined);
+  c.beats[3].held = undefined;
+  c.beats[3].dur = 6;
+  assert.equal(find(analyzeStory(c), 'plain-footage-narration'), undefined);
+});
+
+test('explain-designed: a motion beat, or footage with an annotating fx', () => {
+  const c = good();
+  c.beats[2] = clip({ label: 'c', shows: 'explain', voice: 'x' });
+  assert.equal(lvl(analyzeStory(c), 'explain-designed'), 'error');
+  c.beats[2].fx = { chips: [['A', 'b']] };
+  assert.equal(find(analyzeStory(c), 'explain-designed'), undefined);
+  c.beats[2] = { label: 'c', shows: 'explain', type: 'card', dur: 5 };
+  assert.equal(lvl(analyzeStory(c), 'explain-designed'), 'error');
+});
+
+test('end-card: trailing cards over 6 s need the artifact behind them', () => {
+  const c = good();
+  c.beats.push({ label: 'e1', shows: 'card', type: 'graphic', dur: 4 }, { label: 'e2', shows: 'card', type: 'graphic', dur: 4 });
+  assert.equal(lvl(analyzeStory(c), 'end-card'), 'warn');
+  c.beats[5].over = 'artifact';
+  assert.equal(find(analyzeStory(c), 'end-card'), undefined);
+  c.beats[4].over = 'artifact';
+  assert.equal(find(analyzeStory(c), 'end-card'), undefined);
+});
+
+test('untagged: listed, shares count only tagged beats, and an untagged cut skips share rules', () => {
+  const c = good();
+  c.beats.push({ label: 'u', type: 'graphic', dur: 100 });
+  const r = analyzeStory(c);
+  assert.equal(find(r, 'untagged').beats.length, 1);
+  assert.match(find(r, 'untagged').detail, /1 of 5/);
+  assert.equal(r.stats.artifactPct, 75);
+  const none = analyzeStory({ story, beats: [{ label: 'u', type: 'graphic', dur: 10 }] });
+  assert.ok(rules(none).includes('untagged'));
+  assert.ok(!rules(none).includes('artifact-share'));
+  assert.ok(!rules(none).includes('artifact-first'));
+});
+
+test('bad shows or peak values are errors; a missing story block warns', () => {
+  const c = good();
+  c.beats[0].shows = 'thing';
+  c.beats[1].peak = 'wow';
+  assert.equal(find(analyzeStory(c), 'bad-field').level, 'error');
+  assert.equal(analyzeStory(c).findings.filter((f) => f.rule === 'bad-field').length, 2);
+  c.story = undefined;
+  assert.equal(lvl(analyzeStory(c), 'story-missing'), 'warn');
+});
+
+test('built-first: the thing this episode built must show by 20 s, not only the original', () => {
+  const ok = analyzeStory({ story, beats: [clip({ label: 'original', dur: 10 }), clip({ label: 'ours', dur: 10, built: true })] });
+  assert.equal(ok.stats.firstBuiltSec, 10);
+  assert.ok(!rules(ok).includes('built-first'));
+  const late = analyzeStory({ story, beats: [clip({ label: 'original', dur: 25 }), clip({ label: 'ours', dur: 5, built: true })] });
+  assert.equal(lvl(late, 'built-first'), 'warn');
+  assert.match(find(late, 'built-first').detail, /0:25/);
+  assert.equal(lvl(analyzeStory({ story, beats: [clip({ label: 'original' })] }), 'built-first'), 'warn');
+});
+
+test('status-line: a voice made only of very short sentences is a status line', () => {
+  const r = analyzeStory({ story, beats: [clip({ label: 'a', voice: 'Eight of eight. Three for three.' }), clip({ label: 'b', voice: 'Twelve of twelve, including the six it had never seen.' })] });
+  const f = find(r, 'status-line');
+  assert.deepEqual(f.beats.map((b) => b.label), ['a']);
+});
+
+test('reading-time: on-screen words that need longer than the beat is on screen warn, with the beat and times', () => {
+  const c = good();
+  c.beats[2] = gfx({ label: 'c', shows: 'explain', dur: 3, voice: 'This is why it works, because the loop is closed, so nothing drifts.', peak: 'twist' });
+  const read = { 3: 'one two three four five six seven eight nine ten' };
+  const f = find(analyze(c, { ...config.story, readText: read }), 'reading-time');
+  assert.equal(f.level, 'warn');
+  assert.equal(f.beats[0].n, 3);
+  assert.match(f.detail, /10 words/);
+  assert.match(f.detail, /need 5\.3 s/);
+  assert.match(f.detail, /0:20\.0 to 0:23\.0/);
+});
+
+test('reading-time: enough time, no words, or no readText passed is no finding; thresholds override', () => {
+  const c = good();
+  assert.equal(find(analyze(c, { ...config.story, readText: { 1: 'one two three' } }), 'reading-time'), undefined);
+  assert.equal(find(analyze(c, config.story), 'reading-time'), undefined);
+  c.beats[0].dur = 3;
+  const slow = { ...config.story, readText: { 1: 'one two three four five six' } };
+  assert.equal(lvl(analyze(c, slow), 'reading-time'), 'warn');
+  assert.equal(find(analyze({ ...c, story: { ...story, thresholds: { readBaseSec: 0.5, readWordsPerSec: 6 } } }, slow), 'reading-time'), undefined);
+});

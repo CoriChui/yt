@@ -69,7 +69,7 @@ test('init with --fixture works with no scout database', () => {
   assert.equal(r.status, 0, r.stderr)
   const vj = JSON.parse(readFileSync(join(dir, 'video.json'), 'utf8'))
   assert.equal(vj.slug, 'an-agent-builds-a-tiny-command-line-timer-from-a')
-  for (const f of ['AGENTS.md', 'scratchpad.md', 'brief.md', 'cut.json', 'motion.json', '.gitignore']) assert.ok(existsSync(join(dir, f)), f)
+  for (const f of ['AGENTS.md', 'scratchpad.md', 'brief.md', 'editor-notes.md', 'cut.json', 'motion.json', '.gitignore']) assert.ok(existsSync(join(dir, f)), f)
 })
 
 test('init creates the output folder with state/', () => {
@@ -105,4 +105,25 @@ test('init with git lists the instructions file in .git/info/exclude', () => {
   assert.ok(readFileSync(join(dir, '.git', 'info', 'exclude'), 'utf8').split('\n').includes(name))
   const status = spawnSync('git', ['status', '--porcelain'], { cwd: dir, encoding: 'utf8', env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null' } }).stdout
   assert.ok(!status.includes(name), status)
+})
+
+test('the project template and the sample ignore outlier caches, thumbnails and the contact sheet', () => {
+  for (const file of [join(here, '..', '..', '..', 'templates', 'project', 'gitignore'), join(here, '..', '..', '..', 'sample', '.gitignore')]) {
+    const lines = readFileSync(file, 'utf8').split('\n')
+    for (const p of ['hook/outliers/cache/', 'hook/outliers/thumbs/', 'hook/outliers/sheet.png']) assert.ok(lines.includes(p), `${file}: ${p}`)
+  }
+})
+
+test('plan writes the packaging answers template, with no synthetic answer until the owner gives one', () => {
+  const f = planScaffold(base).files.find(f => f.path === '/v/timer/packaging/upload.json')
+  assert.ok(f, 'no packaging/upload.json planned')
+  const u = JSON.parse(f.content)
+  assert.equal(u.description, 'description.md')
+  assert.deepEqual(u.synthetic, { answer: null, why: '' })
+})
+
+test('video.json links the idea report when the pitch has one, and has no idea key otherwise', () => {
+  const vj = p => JSON.parse(p.files.find(f => f.path === '/v/timer/video.json').content)
+  assert.deepEqual(vj(planScaffold({ ...base, ideaReport: '/x/report.html' })).idea, { report: '/x/report.html' })
+  assert.equal('idea' in vj(planScaffold(base)), false)
 })

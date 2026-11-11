@@ -1,0 +1,44 @@
+---
+name: hook
+description: Write and test the hook sentence for this video across five angle families, run a bakeoff on it, and record the owner's pick. After recording, run it again to drop hooks whose facts did not happen.
+argument-hint: "[check]"
+disable-model-invocation: true
+---
+
+# The hook stage
+
+Mode: $ARGUMENTS
+
+Run this in a video folder (one with `video.json`). Use check mode when the owner says "check" or when `moments/moments.json` exists and recording is done. Otherwise use score mode. Say which mode in one line before starting.
+
+The tools never write a sentence. You write the candidates; `yt hook score` checks, ranks and reports them. The angle table in config is provisional and only orders the list. The bakeoff judges the sentences, and the owner picks.
+
+## Score mode (before recording)
+
+1. Read `video.json` and run `yt pitch <pitch id>`. The pitch's search is `packaging.query`. Note its `evidence` refs and `packaging.outliers` refs: a fact can point at those.
+2. If `video.json` has `idea.report`, the idea was scored with `/yt:idea`: read `evidence.json` next to that report and start from its `idea.searches`. Write `hook/outliers.config.json`: the pitch's search plus 2 to 4 searches a stranger would type to find the same result, with `"out": "outliers"`. Run `yt outliers search hook/outliers.config.json` (1 to 3 minutes a search, cached for 7 days). Then run `yt scout import-outliers hook/outliers/outliers.json` so later pitches can cite the rows.
+3. Tag the top 20 titles in `hook/outliers/outliers.md` by angle family from the title words alone, into `hook/outlier-tags.json` as `[{ "id": "<video id>", "family": "<family>" }]`. Leave out titles that fit no family. The families: `mystery`, `result-show`, `how-to`, `warning`, `personal-stake`.
+4. Write `hook/candidates.json` (schema: `$(yt root)/schema/hook-candidates.schema.json`). One candidate per family at least, or `{ "id", "family", "skipped": "<why>" }` when no honest one exists. Each candidate has:
+   - `sentence`: the line a stranger hears in the first 20 seconds. It names a question about the result, a person or a mystery, in plain words. A method question ("how do you do X?") may be written, and is scored as context, never as the stake.
+   - `facts`: every claim the sentence rests on, each with a `ref`: `evidence:<ref>` (the pitch's evidence), `o:<video id>` (an outlier row or a pitch outlier), or `planned:<what will be filmed>`. A planned fact is a promise the recording must keep.
+   - `titles`: 2 or 3, covering the angle, never naming the AI model or vendor.
+   - `first20`: what the picture shows in the first 20 seconds. The artifact working or the odd thing happening comes first.
+   Never invent an event, a number or a quote.
+5. Run `yt hook score`. If it prints problems, fix the candidates. Never fix a problem by inventing a ref.
+6. Run the bakeoff skill on `hook/bakeoff-brief.md` as a round of its own, about the sentence only. Save its report to `hook/bakeoff.md`.
+7. Show the owner: the bakeoff's pick with its one reason, the runner-up, and one line saying the angle table is provisional. Wait for the owner's choice. Record it with their words:
+
+   ```sh
+   yt hook pick <id> --words "<the owner's words>"
+   ```
+
+   It prints the undo command; pass that on. Every pick and clear also stays in `hook/picks.jsonl`.
+
+## Check mode (after recording)
+
+1. `moments/moments.json` must exist. If it does not, say the next step is `/yt:moments` and stop.
+2. For each candidate that is not skipped, re-point each `planned:` fact at the `moment:<id>` that really shows it. Leave it as it is when no moment shows it: the candidate is then dropped. Never stretch a moment to fit. Facts that point at the pitch's evidence or an outlier row stay as they are; they are records that already exist. Change only refs, never a sentence: the owner picked the words, and `yt hook check` stops if the picked sentence changed.
+3. Run `yt hook check` (add `--fixture <pitch.json>` when the pitch came from a file). It writes `hook/check.md` and `hook/check.json`.
+4. Tell the owner plainly whether the pick held. If it was dropped, list the facts that did not happen and offer the best kept candidate. The owner decides, and a new choice is recorded with `yt hook pick`.
+
+`moments/` quotes transcripts and is never committed. Do not copy moment text into anything under `hook/`.

@@ -1,0 +1,35 @@
+{
+  "slug": "closing-card",
+  "title": "Closing card: keep it or show the timer ringing",
+  "note": "Two options for the last beat of the sample cut. The first keeps it. The second shows the ring first, then a short card.",
+  "cut": "cut.json",
+  "shotSec": { "card": 3, "artifact": 2 },
+  "options": [
+    {
+      "id": "keep",
+      "title": "Keep the title card",
+      "check": { "status": "unchecked", "note": "no change to the picture" },
+      "replaces": [3],
+      "panels": [
+        { "sec": 3, "shows": "card", "kept": true, "voice": "That is the whole page, built once.", "draw": [{ "type": "box", "x": 70, "y": 50, "w": 180, "h": 70, "label": "title card", "size": 18 }] }
+      ]
+    },
+    {
+      "id": "ring-first",
+      "title": "Ring first, then a short card",
+      "check": { "status": "holds", "source": "sample/build/timer.test.js, the ring test", "note": "the timer rings at zero, so the shot is true to the build" },
+      "replaces": [3],
+      "panels": [
+        { "shows": "artifact", "voice": "At zero it rings.", "check": { "status": "holds", "note": "ring is in the test log" }, "draw": [
+          { "type": "screen", "label": "TIMER 00:00 and the bell" },
+          { "type": "ring", "n": 1, "m": 1, "label": "rings once" },
+          { "type": "text", "text": "same timer, last second" }
+        ] },
+        { "sec": 1.5, "shows": "card", "voice": "One page, one agent.", "draw": [
+          { "type": "text", "text": "one page, one agent" },
+          { "type": "arrow", "label": "built" }
+        ] }
+      ]
+    }
+  ]
+}

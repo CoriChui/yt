@@ -8,15 +8,18 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline/promises'
 import { FOUNDATION_ROOT, rtPaths } from '../core/lib/foundation.mjs'
+import { expandHome, loadConfig } from '../core/lib/project.mjs'
+import { ensureDtd } from '../roughcut/lib/fcpxml-validate.mjs'
+import { ensureRemotionSkills } from './lib/remotion-skills.mjs'
 import { applyProfileBlock, npmInstalls, profileAction, profileBlock, renderHooks, renderManifest } from './lib/render.mjs'
 
 const args = new Set(process.argv.slice(2))
 const pkg = JSON.parse(readFileSync(join(FOUNDATION_ROOT, 'package.json'), 'utf8'))
 const rt = rtPaths()
 
-function step(name, fn) {
+async function step(name, fn) {
   process.stdout.write(`- ${name} ... `)
-  const note = fn()
+  const note = await fn()
   console.log(note ?? 'ok')
 }
 
@@ -34,7 +37,6 @@ if (major < 22 || (major === 22 && minor < 12)) {
   process.exit(1)
 }
 
-// Later phases add steps here (OCR helper, Resolve import script).
 const STEPS = [
   ...npmInstalls().map(({ label, args }) => [label, () => { execFileSync('npm', args, { cwd: FOUNDATION_ROOT, stdio: 'inherit' }) }]),
   ['write the plugin manifest (untracked)', () => {
@@ -42,14 +44,22 @@ const STEPS = [
     mkdirSync(dir, { recursive: true })
     writeFileSync(join(dir, 'plugin.json'), renderManifest(pkg))
   }],
+  ['fetch the pinned FCPXML DTD into the cache (Apple\'s file, not kept in the repo)', async () => {
+    const { config } = loadConfig(null)
+    await ensureDtd({ ...config.fcpxml.dtd, file: expandHome(config.fcpxml.dtd.file) })
+  }],
+  ['fetch the Remotion usage skills at the pinned commit (upstream, not kept in the repo)', () => {
+    const { config } = loadConfig(null)
+    return ensureRemotionSkills({ repo: config.motion.skillsRepo, commit: config.motion.skillsCommit, dest: join(FOUNDATION_ROOT, 'skills') })
+  }],
   ['write the hook wiring (untracked)', () => {
     writeFileSync(join(FOUNDATION_ROOT, 'hooks', 'hooks.json'), renderHooks({ nodePath: process.execPath, guardPath: join(FOUNDATION_ROOT, 'hooks', 'guard.mjs') }))
   }],
 ]
-for (const [name, fn] of STEPS) step(name, fn)
+for (const [name, fn] of STEPS) await step(name, fn)
 
 const profile = join(homedir(), '.zshrc')
-const block = profileBlock({ repoRoot: FOUNDATION_ROOT, pluginDirsEnv: rt.pluginDirsEnv })
+const block = profileBlock({ repoRoot: FOUNDATION_ROOT, pluginDirsEnv: rt.pluginDirsEnv, noRecall: loadConfig(null).config.guard.noRecall })
 const current = existsSync(profile) ? readFileSync(profile, 'utf8') : ''
 const next = applyProfileBlock(current, block)
 const action = profileAction({ changed: next !== current, tty: Boolean(process.stdin.isTTY), yes: args.has('--yes'), noProfile: args.has('--no-profile') })

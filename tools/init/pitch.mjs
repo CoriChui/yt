@@ -14,7 +14,8 @@ if (!id) {
 }
 let root = null
 try { root = resolveProjectRoot({ cwd: process.cwd(), env: process.env }) } catch { root = null }
-const { config } = loadConfig(root)
+const { config, errors } = loadConfig(root)
+for (const e of errors) console.error(`yt pitch: config problem, defaults used: ${e}`)
 try {
   const pitch = findPitch(id, { dbPath: join(config.scout.root, config.scout.db), fixturePath: fixture ?? config.scout.fixture })
   console.log(JSON.stringify(pitch, null, 2))

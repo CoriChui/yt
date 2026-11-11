@@ -1,0 +1,58 @@
+# Render motion graphics
+
+A designed beat in the cut list (`"type": "graphic"`) plays a render from the motion list, `motion.json` in the video folder. Each shot of the list names a scene, gives it words and numbers as props, and `yt motion render` draws it with Remotion. The colours and faces come from `look.motion` in config, so every scene in a video matches.
+
+## Add a shot
+
+Add an entry to `shots` in `motion.json`:
+
+```json
+{ "name": "tries", "composition": "Lines", "beat": 5,
+  "props": { "lines": [{ "text": "Three tries" }, { "text": "Two failed", "tone": "fail" }, { "text": "One worked", "tone": "match" }] } }
+```
+
+- `name`: the render's file name. Use the same name as the beat's `src` render in the cut list.
+- `composition`: the scene. Left out, it is `Card`.
+- `beat`: the cut-list beat the shot belongs to (a number from 1, or the start of its label). The shot is as long as that beat, so the render fits the timeline. Or give `props.seconds`.
+- `props`: what the scene shows. Shots can share props through `defaults` (by scene name) at the top of the list.
+
+Media in props are written `"file:~/path.png"`, `"dir:~/frames"` or `"frame:~/video.mp4@12.5"` (a still from a video). Colours, fonts and the frame size are not props: the look comes from config and the frame from the cut list.
+
+## The scenes
+
+Times (`at`, `hold`, `glowAt`) are seconds from the start of the shot, so give them as the voice says the words. Keep every item on screen for the last half second of the shot: QA flags a late one (`late-element`).
+
+- `Card`: a heading and one to four lines. `lines: [{ text, at?, tone? }]`, `heading?`, `step?`.
+- `Lines`: lines that stack one at a time, left aligned. `lines: [{ text, at?, tone? }]` (1 to 6), `step?`, `heading?`. `tone` is `ink`, `dim`, `match`, `fail` or `accent`.
+- `Quote`: who said something, and the words coming in a few at a time. `text`, `who`, `time?`, `highlight?` (phrases that light up after the quote is in), `tone?`, `wps?` (words a second, default 6), `face?` (`sans` or `mono`). It also needs `source`: where the words are copied from (a file, a log line, a message id). The source is not drawn. QA checks it (`quote-source`, an error): words with no record behind them are not a quote.
+- `Picture`: one picture held on screen. `image`, `fit?` (`cover` or `contain`; contain sits the picture whole over a blurred copy), `push?` (a slow push-in, like 0.05; only for a story peak), `originX?`, `originY?`, `pixelated?`, `loop?` (`{ x, y, w, h, at }`, a hand-drawn loop around a part of the picture, as fractions of the frame), `heading?`.
+- `Doodle`: one picture card that pops in over the dark stage, holds, and slides off to the right. `pop: { image, at, hold, x, y, h, tilt }` (position and height are fractions of the frame, tilt in degrees; `enter` and `exit` work as in a pop over footage), `heading?`.
+- `Deck`: a deck of cards, one in front and the rest peeking out behind. `cards: [{ title, line?, image or video, at? }]` (2 to 8). The first card is in front from the start; the next comes forward at its `at`.
+- `Notes`: one or two paper sheets with lines copied from real files, one phrase lit like a marker. `pages: [{ file?, lines, glow?, from?, at? }]`, `cover?` (words hidden under a solid patch in the sheet's colour, for private text; never a blur), `glowAt?`, `heading?`. Nobody has to read the sheets, so keep the lines short and few.
+- `Focus`: a footage clip with a focus move. Made by `yt cut focus`, not written by hand.
+
+`heading` is the small line at the top. A made-up picture says "illustration" in it (QA: `illustration-label`). There are no label chips: facts the viewer needs go in the voice or in a heading.
+
+The shared parts (the design frame, entrances, heading, counting number, hand-drawn loop) are in `tools/motion/src/parts.tsx`. A new scene takes its look from `useTheme(theme)` and sizes from the frame, never from colour or pixel literals.
+
+A shot with a missing or wrong prop stops before it renders, with a sentence naming it (`Quote: needs source`). The checks are in `tools/motion/lib/props.mjs`.
+
+## Render one
+
+```
+cd <video folder>
+yt motion render --only tries --still        # a PNG of the last frame, for a quick look
+yt motion render --only tries --still --at 0.8,2.5
+yt motion render --only tries                # a draft video (half size)
+yt motion check --only tries                 # reads the draft back at phone size
+yt cut beat --beats 5 --stills               # the beat's stills at 0.4, 2 and 4 seconds
+yt cut beat --beats 5                        # QA on the beat, the draft render, a contact sheet
+```
+
+`yt cut beat` is the usual way: it renders the shot the beat names and checks it. See [fix-one-beat.md](fix-one-beat.md). `--final` renders at full size; do it once the cut is locked.
+
+A render is kept when nothing it depends on changed: its props, the code of its scene, the look in config, the frame, the media files. `--force` renders anyway, `--keys` prints the keys.
+
+Look at the stills before the video. Check that text does not touch the edges, that the words match the voice, and that the picture is not a stock look.
+
+Do not render while OBS records.

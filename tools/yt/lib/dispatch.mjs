@@ -2,11 +2,33 @@
 // relative to tools/; {exec} is a program relative to the foundation root,
 // run with the arguments unchanged.
 export const TOOLS = {
+  app: 'app/app.mjs',
+  audio: 'audio/audio.mjs',
+  build: 'roughcut/build.mjs',
+  cast: 'cast/cast.mjs',
+  critic: 'critic/critic.mjs',
+  cut: 'roughcut/cut.mjs',
   doctor: 'doctor/doctor.mjs',
+  hook: 'hook/hook.mjs',
   init: 'init/init.mjs',
+  moments: 'moments/moments.mjs',
+  marker: 'marker/marker.mjs',
+  measure: 'measure/measure.mjs',
+  motion: 'motion/motion.mjs',
+  obs: 'obs/obs.mjs',
+  outliers: 'outliers/outliers.mjs',
+  packaging: 'packaging/packaging.mjs',
   pitch: 'init/pitch.mjs',
+  rec: 'rec/rec.mjs',
   root: 'core/root.mjs',
   scout: { exec: 'scout/bin/scout' },
+  session: 'session/session.mjs',
+  shipped: 'measure/shipped.mjs',
+  stats: 'roughcut/stats.mjs',
+  tokens: 'tokens/tokens.mjs',
+  storyboard: 'storyboard/storyboard.mjs',
+  voice: 'voice/voice.mjs',
+  wall: 'wall/wall.mjs',
 }
 
 export function resolveTool(name) {
@@ -22,8 +44,8 @@ export function resolveTool(name) {
 // recipe with fixed arguments as more recipes, so those counts are enforced.
 // digest, weekly, dev and once send messages or run unattended: never from yt.
 const SCOUT_RECIPES = {
-  scout: 0, pack: 0, 'add-pitches': 1, verdict: '+', 'import-outliers': '+', 'find-outliers': '+',
-  shipped: 2, suggest: '+', made: '+', 'seed-channels': '*', 'auth-youtube': 0, install: 0, test: 0, types: 0,
+  scout: 0, pack: 0, 'add-pitches': 1, verdict: '+', 'verdict-undo': 1, 'import-outliers': '+', 'find-outliers': '+',
+  shipped: 2, 'video-detail': 1, suggest: '+', made: '+', 'seed-channels': '*', 'auth-youtube': 0, install: 0, test: 0, types: 0,
 }
 const NEVER_FROM_YT = ['digest', 'weekly', 'dev', 'once']
 

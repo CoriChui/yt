@@ -1,0 +1,87 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "voice-changes.json",
+  "description": "The owner-approved changes to the voice lines, applied in order to the frozen base cut. yt voice approve turns them into voice-approved.json, which the QA rule voice-approved checks every beat against. Every entry carries the owner's own words.",
+  "type": "array",
+  "items": {
+    "oneOf": [
+      {
+        "description": "Replace a whole line.",
+        "type": "object",
+        "required": ["from", "to", "v", "words"],
+        "properties": {
+          "from": { "type": "string", "minLength": 1 },
+          "to": { "type": "string", "minLength": 1 },
+          "v": { "$ref": "#/definitions/version" },
+          "words": { "$ref": "#/definitions/words" },
+          "why": { "type": "string" }
+        },
+        "additionalProperties": false
+      },
+      {
+        "description": "Replace a part of a line (the part must be in the line).",
+        "type": "object",
+        "required": ["from", "sub", "to", "v", "words"],
+        "properties": {
+          "from": { "type": "string", "minLength": 1 },
+          "sub": { "const": true },
+          "to": { "type": "string" },
+          "v": { "$ref": "#/definitions/version" },
+          "words": { "$ref": "#/definitions/words" },
+          "why": { "type": "string" }
+        },
+        "additionalProperties": false
+      },
+      {
+        "description": "A new beat's line, by its label.",
+        "type": "object",
+        "required": ["add", "label", "to", "v", "why", "words"],
+        "properties": {
+          "add": { "const": true },
+          "label": { "type": "string", "minLength": 1 },
+          "to": { "type": "string", "minLength": 1 },
+          "v": { "$ref": "#/definitions/version" },
+          "why": { "type": "string", "minLength": 1 },
+          "words": { "$ref": "#/definitions/words" }
+        },
+        "additionalProperties": false
+      },
+      {
+        "description": "An owner cut: the line leaves the approved list.",
+        "type": "object",
+        "required": ["cut", "from", "v", "why", "words"],
+        "properties": {
+          "cut": { "const": true },
+          "from": { "type": "string", "minLength": 1 },
+          "to": { "type": "string" },
+          "label": { "type": "string" },
+          "v": { "$ref": "#/definitions/version" },
+          "why": { "type": "string", "minLength": 1 },
+          "words": { "$ref": "#/definitions/words" }
+        },
+        "additionalProperties": false
+      },
+      {
+        "description": "A line kept under a new beat label.",
+        "type": "object",
+        "required": ["relabel", "v", "why", "words"],
+        "properties": {
+          "relabel": {
+            "type": "object",
+            "required": ["from", "to"],
+            "properties": { "from": { "type": "string", "minLength": 1 }, "to": { "type": "string", "minLength": 1 } },
+            "additionalProperties": false
+          },
+          "v": { "$ref": "#/definitions/version" },
+          "why": { "type": "string", "minLength": 1 },
+          "words": { "$ref": "#/definitions/words" }
+        },
+        "additionalProperties": false
+      }
+    ]
+  },
+  "definitions": {
+    "version": { "description": "The cut version the change was made in.", "type": ["string", "number"] },
+    "words": { "description": "What the owner said when they approved this change, in their own words.", "type": "string", "minLength": 1 }
+  }
+}

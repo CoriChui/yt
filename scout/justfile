@@ -37,10 +37,30 @@ pack:
 add-pitches file:
     npx tsx src/index.ts --add-pitches "$@"
 
+# gather the evidence for one idea (an absolute path to idea.json); --cheap skips the made search
+[positional-arguments]
+idea-gather +args:
+    npx tsx src/index.ts --idea-gather "$@"
+
+# add up one idea's score once judge.json is written: saves the pitch (not with --no-save), the forecast and the report
+[positional-arguments]
+idea-score +args:
+    npx tsx src/index.ts --idea-score "$@"
+
+# put scored ideas side by side on one page
+[positional-arguments]
+idea-compare +dirs:
+    npx tsx src/index.ts --idea-compare "$@"
+
 # record a reaction to a pitch: taken, skipped or liked
 [positional-arguments]
 verdict id word *reason:
     npx tsx src/index.ts --verdict "$@"
+
+# void the newest verdict of a pitch (rows are kept; the edit and the digest skip it)
+[positional-arguments]
+verdict-undo id:
+    npx tsx src/index.ts --verdict-undo "$@"
 
 # import outlier-finder results (outliers.json) so pitches can cite them as o:<videoId>
 [positional-arguments]
@@ -56,6 +76,11 @@ find-outliers +queries:
 [positional-arguments]
 shipped id video:
     npx tsx src/index.ts --shipped "$@"
+
+# one video's retention, traffic, stats and reach as JSON (read only; yt measure keeps the dated copy)
+[positional-arguments]
+video-detail id:
+    npx tsx src/index.ts --video-detail "$@"
 
 # one-time Google sign-in for the channel's private analytics (see docs/how-to/connect-youtube-analytics.md)
 auth-youtube:

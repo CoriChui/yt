@@ -12,7 +12,7 @@ describe('bin/scout', () => {
     try {
       const r = spawnSync(BIN, ['--summary'], { cwd: elsewhere, encoding: 'utf8' });
       expect(r.status).toBe(0);
-      for (const recipe of ['scout', 'find-outliers', 'add-pitches', 'verdict', 'suggest', 'made', 'shipped']) {
+      for (const recipe of ['scout', 'find-outliers', 'add-pitches', 'verdict', 'suggest', 'made', 'shipped', 'video-detail']) {
         expect(r.stdout.split(/\s+/)).toContain(recipe);
       }
     } finally {
