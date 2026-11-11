@@ -187,7 +187,8 @@ function voiceLane(raw, read, starts, totalSec, { config, root, voicePlan, draft
   }
 
   if (draft) {
-    if (draft.ok === true && Array.isArray(draft.voiceLines)) {
+    // a draft with no voice lines (say missing or failing) measured nothing: the estimate stands, with the reason
+    if (draft.ok === true && Array.isArray(draft.voiceLines) && draft.voiceLines.length) {
       const segments = draft.voiceLines
         .filter(l => starts[l?.n - 1] && finite(l.sec))
         .map(l => {
@@ -198,7 +199,7 @@ function voiceLane(raw, read, starts, totalSec, { config, root, voicePlan, draft
         })
       return { source: 'draft', title: 'draft voice, measured', segments }
     }
-    why ||= 'the draft voice is out of date'
+    why ||= draft.why || (draft.ok === true ? 'the draft has no voice' : 'the draft voice is out of date')
   }
 
   const segments = estimateVoice(raw, read, { config })

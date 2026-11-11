@@ -75,3 +75,17 @@ test('the voice lane says "draft voice, measured" only when the draft is current
   assert.doesNotMatch(stale.body, /draft voice, measured/)
   assert.match(stale.body, /out of date/)
 })
+
+test('a draft made without say shows the estimate with the reason, and its notes in one line', () => {
+  const s = spy()
+  const side = { ...sidecar(raw.beats.length, join(out, 'v.mp4')), voiceLines: [], notes: ['no draft voice: say not found', 'beat 3: its picture x.mp4 is gone, so the draft shows the slate instead'] }
+  timelinePage(raw, ctx(side), { ...s.hooks, state: () => ({ ok: true }) })
+  assert.deepEqual(s.seen.build, { ok: true, voiceLines: [], why: 'no draft voice: say not found' })
+  assert.deepEqual(s.seen.html.notes, side.notes)
+  const r = timelinePage(raw, ctx(side), { state: () => ({ ok: true }) })
+  assert.doesNotMatch(r.body, /draft voice, measured/)
+  assert.match(r.body, /estimated, 165 words a minute; no draft voice: say not found/)
+  const line = r.body.match(/<p class="tl-draftline">([^\n]*?)<\/p>/)
+  assert.ok(line, 'the draft line is there')
+  assert.match(line[1], /Notes: no draft voice: say not found; beat 3: its picture x\.mp4 is gone, so the draft shows the slate instead\./)
+})

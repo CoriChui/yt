@@ -30,14 +30,18 @@ export function timelinePage(raw, { config, file, root, htmlDir, motion = null, 
         why = 'the draft could not be checked, run yt storyboard --draft';
       }
     }
-    // measured voice only from a current draft (the lengths belong to the voice lines of that draft)
-    const voiceDraft = !draft ? null : ok ? { ok: true, voiceLines: draft.voiceLines ?? [] } : { ok: false };
+    // measured voice only from a current draft (the lengths belong to the voice lines of that draft); a draft
+    // with no voice lines hands its own reason to the voice lane, which then shows the estimate
+    const notes = Array.isArray(draft?.notes) ? draft.notes.filter((n) => typeof n === 'string' && n) : [];
+    const voiceLines = Array.isArray(draft?.voiceLines) ? draft.voiceLines : [];
+    const noVoice = notes.find((n) => n.startsWith('no draft voice')) ?? 'the draft has no voice';
+    const voiceDraft = !draft ? null : !ok ? { ok: false } : voiceLines.length ? { ok: true, voiceLines } : { ok: true, voiceLines, why: noVoice };
     const timeline = build(raw, { config, file, root, motion, story, frames, verify, approval, scratchpad, draft: voiceDraft });
     let pageDraft = null;
     if (draft && ok) {
       const tb = timeline.beats ?? [];
       const videoHref = htmlDir ? hrefTo(htmlDir, draft.video) : draft.video;
-      pageDraft = { ok: true, videoHref, beats: draft.beats.map((d, i) => ({ start: tb[i]?.start, end: tb[i]?.end, previewStart: d.previewStart, previewLen: d.previewLen })) };
+      pageDraft = { ok: true, videoHref, notes, beats: draft.beats.map((d, i) => ({ start: tb[i]?.start, end: tb[i]?.end, previewStart: d.previewStart, previewLen: d.previewLen })) };
     } else if (draft) {
       pageDraft = { ok: false, why };
     }

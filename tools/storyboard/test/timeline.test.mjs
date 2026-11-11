@@ -176,6 +176,17 @@ test('a current draft gives measured draft voice, a stale one does not', () => {
   assert.equal(stale.voice.title, 'estimated, 165 words a minute; the draft voice is out of date')
 })
 
+test('a current draft with no voice falls back to the estimate and says why', () => {
+  const raw = loadFixtureCut()
+  const said = buildTimeline(raw, { ...base, draft: { ok: true, voiceLines: [], why: 'no draft voice: say not found' } })
+  assert.equal(said.voice.source, 'estimated')
+  assert.equal(said.voice.title, 'estimated, 165 words a minute; no draft voice: say not found')
+  assert.equal(said.voice.segments.length, 4)
+  const bare = buildTimeline(raw, { ...base, draft: { ok: true, voiceLines: [] } })
+  assert.equal(bare.voice.source, 'estimated')
+  assert.equal(bare.voice.title, 'estimated, 165 words a minute; the draft has no voice')
+})
+
 test('the recording wins over the draft', () => {
   const raw = loadFixtureCut()
   const voicePlan = () => ({ pieces: [piece(1, 0.25, 1)] })

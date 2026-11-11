@@ -287,7 +287,7 @@ export function timelineHtml(timeline, { config, draft = null, htmlDir = null } 
   if (draft?.ok === true && !fits) draft = { ok: false, why: 'the draft does not match this cut, run yt storyboard --draft' };
   const videoOk = fits;
   const player = videoOk
-    ? `<div class="tl-player"><video id="tl-video" src="${esc(draft.videoHref)}" controls preload="metadata"></video><p class="tl-draftline">Draft video: matches this cut.</p></div>`
+    ? `<div class="tl-player"><video id="tl-video" src="${esc(draft.videoHref)}" controls preload="metadata"></video><p class="tl-draftline">Draft video: matches this cut.${draft.notes?.length ? ` Notes: ${draft.notes.map(esc).join('; ')}.` : ''}</p></div>`
     : `<div class="tl-player"><p class="tl-nodraft">${draft?.ok === false && draft.why ? `No usable draft video: ${esc(draft.why)}. ` : 'No draft video yet. '}Run <code>yt storyboard --draft</code> to make one. The lanes and keys still work.</p></div>`;
   const readout = `<p class="tl-readout"><span id="tl-time">0:00.0</span> <span id="tl-name"></span></p>`;
 
