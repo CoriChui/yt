@@ -5,7 +5,9 @@
 import React from 'react';
 import { AbsoluteFill, Easing, Img, OffthreadVideo, interpolate, spring, staticFile, useVideoConfig } from 'remotion';
 
+import { backdropOf, shotRadius, shotShadow } from './backdrop.mjs';
 import { easeOut, reveal, useT } from './common';
+import { Backdrop } from './parts';
 import { fadeOut, riseIn, slideGone, SLIDE_SEC } from './popMotion.mjs';
 import { Theme, useTheme } from './theme';
 
@@ -45,7 +47,7 @@ export type FocusProps = {
   pop?: PopProps;
   /** drop the clip's own sound */
   mute?: boolean;
-  /** a window on the stage: a soft glow and dot grid behind it instead of the flat fill, and a soft shadow under the window */
+  /** a window on the stage: the footage sits on the one backdrop at the shot height (set by the planner) with soft corners and a soft shadow */
   stage?: boolean;
   theme?: Partial<Theme>;
   seconds: number;
@@ -108,6 +110,7 @@ export const Focus: React.FC<FocusProps> = ({ video, rate = 1, fit, samples, cam
   const t = useT();
   const { width: W, height: H } = useVideoConfig();
   const th = useTheme(theme);
+  const bd = backdropOf(th.backdrop);
   const dz = 1 + drift * Math.min(1, t / Math.max(0.1, seconds));
   // the sample in force and the next one; moves happen in the last 0.2 s before the next sample
   let k = 0;
@@ -170,16 +173,12 @@ export const Focus: React.FC<FocusProps> = ({ video, rate = 1, fit, samples, cam
   const fr = frame ? (camNow || camFrom ? 1 : reveal(t, 0.2, 0.5)) : 0;
 
   return (
-    <AbsoluteFill style={{ backgroundColor: stage ? th.stage : th.colors.bg, overflow: 'hidden' }}>
-      {stage ? (
-        <>
-          <AbsoluteFill style={{ background: 'radial-gradient(ellipse 60% 55% at 50% 45%, rgba(60,188,252,0.15) 0%, transparent 70%)' }} />
-          <AbsoluteFill style={{ backgroundImage: 'radial-gradient(rgba(255,255,255,0.07) 2px, transparent 2.5px)', backgroundSize: '64px 64px', maskImage: 'radial-gradient(ellipse 80% 80% at 50% 50%, black 30%, transparent 100%)' }} />
-        </>
-      ) : null}
+    <AbsoluteFill style={{ overflow: 'hidden' }}>
+      {/* the one backdrop of every shot; a footage window (stage) sits on it at the shot height with soft corners and a soft shadow */}
+      <Backdrop theme={th} />
       <div style={{ position: 'absolute', left: 0, top: 0, width: W, height: H, transformOrigin: '50% 50%', transform: drift ? `scale(${dz})` : undefined }}>
       <div style={{ position: 'absolute', left: 0, top: 0, width: W, height: H, transformOrigin: '0 0', transform: `translate(${tx}px, ${ty}px) scale(${s})` }}>
-        <OffthreadVideo src={staticFile(video)} muted={mute} playbackRate={rate} style={{ position: 'absolute', left: fit.x, top: fit.y, width: fit.w, height: fit.h, ...(stage ? { borderRadius: 18, boxShadow: '0 50px 160px rgba(0,0,0,0.7), 0 8px 24px rgba(0,0,0,0.5)' } : {}) }} />
+        <OffthreadVideo src={staticFile(video)} muted={mute} playbackRate={rate} style={{ position: 'absolute', left: fit.x, top: fit.y, width: fit.w, height: fit.h, ...(stage ? { borderRadius: shotRadius(bd, H / 1080), boxShadow: shotShadow(bd, H / 1080) } : {}) }} />
         {blur.map((r, i) => (
           <div key={`b${i}`} style={{ position: 'absolute', left: r.x, top: r.y, width: r.w, height: r.h, backdropFilter: 'blur(28px)', background: 'rgba(30,30,46,0.35)' }} />
         ))}

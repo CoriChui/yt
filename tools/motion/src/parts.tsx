@@ -4,6 +4,7 @@
 import React from 'react';
 import { AbsoluteFill, interpolate, useVideoConfig } from 'remotion';
 
+import { backdropCss, backdropOf, edgeCss, gridStyle } from './backdrop.mjs';
 import { easeOut, reveal } from './common';
 import { loopPath } from './loop.mjs';
 import { Theme } from './theme';
@@ -16,28 +17,29 @@ export const useScale = () => {
   return Math.min(width / DESIGN.w, height / DESIGN.h);
 };
 
-/** The stage and the design box: children are placed in 1920 x 1080 units, centred in whatever the frame is. */
-export const Frame: React.FC<{ theme: Theme; children: React.ReactNode }> = ({ theme, children }) => {
+/** The one backdrop of every shot (look.motion.backdrop): a quiet vignette over the whole frame, a flat edge colour under it. */
+export const Backdrop: React.FC<{ theme: Pick<Theme, 'backdrop'> }> = ({ theme }) => {
+  const b = backdropOf(theme.backdrop);
+  const grid = gridStyle(b);
+  return (
+    <>
+      <AbsoluteFill style={{ backgroundColor: edgeCss(b), background: backdropCss(b) }} />
+      {grid ? <AbsoluteFill style={grid} /> : null}
+    </>
+  );
+};
+
+/** The backdrop and the design box: children are placed in 1920 x 1080 units, centred in whatever the frame is. `bare` leaves the backdrop out (a layer over a scene that has its own). */
+export const Frame: React.FC<{ theme: Theme; bare?: boolean; children: React.ReactNode }> = ({ theme, bare, children }) => {
   const { width, height } = useVideoConfig();
   const s = useScale();
   return (
-    <AbsoluteFill style={{ backgroundColor: theme.stage, fontFamily: theme.font, overflow: 'hidden' }}>
+    <AbsoluteFill style={{ fontFamily: theme.font, overflow: 'hidden' }}>
+      {bare ? null : <Backdrop theme={theme} />}
       <div style={{ position: 'absolute', left: (width - DESIGN.w * s) / 2, top: (height - DESIGN.h * s) / 2, width: DESIGN.w, height: DESIGN.h, transform: `scale(${s})`, transformOrigin: '0 0' }}>{children}</div>
     </AbsoluteFill>
   );
 };
-
-/** Fade and rise in at `at` seconds. Pass `style` for the position. */
-export const In: React.FC<{ t: number; at: number; dur?: number; y?: number; x?: number; style?: React.CSSProperties; children?: React.ReactNode }> = ({ t, at, dur = 0.5, y = 24, x = 0, style, children }) => {
-  const k = reveal(t, at, dur);
-  return <div style={{ ...style, opacity: k * ((style?.opacity as number) ?? 1), translate: `${(1 - k) * x}px ${(1 - k) * y}px` }}>{children}</div>;
-};
-
-/** A small heading at the top of the design box (a made-up picture says "illustration" here). */
-export const Heading: React.FC<{ text?: string; t: number; theme: Theme }> = ({ text, t, theme }) =>
-  text ? (
-    <div style={{ position: 'absolute', left: 160, right: 160, top: 88, textAlign: 'center', color: theme.colors.dim, fontSize: 34, letterSpacing: '0.08em', textTransform: 'uppercase', textShadow: '0 2px 12px rgba(0,0,0,0.5)', opacity: reveal(t, 0.1, 0.4) }}>{text}</div>
-  ) : null;
 
 /** A number counting from `from` to `to` between at and at + dur, with thousands separators. */
 export const count = (t: number, at: number, dur: number, from: number, to: number) =>

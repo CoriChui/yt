@@ -17,9 +17,9 @@ export function pieces(line, glow, cover = []) {
     .map(text => ({ text, covered: isCover(text), lit: !isCover(text) && !!glow && text.toLowerCase() === glow.toLowerCase() }))
 }
 
-/** The sheet's size and type in design units: one sheet is wide, two sit side by side. */
+/** The sheet's size and type in design units: one sheet is wide, two sit side by side. Both fill the frame height (900 of 1080; with the second sheet 24 lower and the tilt, the pair spans about 88 percent). */
 export function sheetSize(count) {
-  return count === 1 ? { w: 1300, h: 760, font: 34, lh: 1.5, pad: 56 } : { w: 760, h: 780, font: 26, lh: 1.45, pad: 44 }
+  return count === 1 ? { w: 1400, h: 900, font: 38, lh: 1.5, pad: 60 } : { w: 800, h: 900, font: 30, lh: 1.45, pad: 48 }
 }
 
 /** The rows a page's lines take on a sheet, wrapped, and the rows the sheet holds under its head. */

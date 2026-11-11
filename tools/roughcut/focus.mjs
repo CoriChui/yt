@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url';
 
 import { expandHome } from '../core/lib/project.mjs';
 import { pickRender } from '../motion/lib/cache.mjs';
+import { backdropOf, edgeColor, shotBox } from '../motion/src/backdrop.mjs';
 import { main as renderShots } from '../motion/render.mjs';
 
 import { readCut } from './lib/cut.mjs';
@@ -266,7 +267,9 @@ export async function focus({ root, config, file: listFile, raw }, { only = null
   for (const { b, i, fx, src, key, imgs, emit } of jobs) {
     const speed = b.speed ?? 1;
     const { w, h } = size(imgs[0]);
-    const fit = fitRect(w, h, W, H);
+    // a footage window (fx.stage) sits on the one backdrop at the shot height (config look.motion.backdrop); other footage fills the frame
+    const bd = backdropOf(config.look.motion.backdrop);
+    const fit = fx.stage ? shotBox(bd, W, H, w, h) : fitRect(w, h, W, H);
     // sample k shows source time k*STEP; in the shot that's k*STEP/speed seconds
     const samples = imgs.map((img, k) => ({ t: (k * STEP) / speed, lines: boxes.get(img) ?? [] }));
     // each found box is snapped to the ink on its own frame, so a spotlight never splits a word
@@ -300,7 +303,7 @@ export async function focus({ root, config, file: listFile, raw }, { only = null
         });
         if (p.camFrom) p.camFrom = snapCam(p.camFrom, grid, W, H, null);
         const sMean = p.samples.filter((x) => x.cam).reduce((a, x, _, arr) => a + x.cam.s / arr.length, 0) || 1;
-        fade = { h: Math.round(1.5 * grid.pitch * sMean), color: config.look.motion.stage };
+        fade = { h: Math.round(1.5 * grid.pitch * sMean), color: edgeColor(backdropOf(config.look.motion.backdrop)) };
       }
     }
     markScrolls(p.samples, clip, fit, w, h, speed);

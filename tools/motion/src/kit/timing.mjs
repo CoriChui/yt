@@ -58,3 +58,29 @@ export const grainStep = (frame, seed = 7919) => {
 
 /** how marked a line is at t (0 to 1): up over `dur` seconds from `at`, back down from `out`. Same frame for the old line dimming and the new one lighting. */
 export const markK = (t, at, out, dur = 0.3) => ramp(t, at, at + dur) * (out === undefined ? 1 : 1 - ramp(t, out, out + dur))
+
+const norm = w => String(w).toLowerCase().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}%]+$/gu, '')
+
+/**
+ * The start of each word of a scene's text, taken from the voice's word times ([{ word, at }] from the `times` prop, seconds from the
+ * shot start). Words are matched in order, ignoring case and punctuation: a scene never steps back in the voice, and a word that was not
+ * heard gets undefined (the scene then uses its own step, nothing is invented). `from` is where in `times` to start looking (the
+ * `next` of the call before), so several pieces of text on one shot share one pass. Returns { starts, next }.
+ */
+export function startsFor(text, times, from = 0) {
+  const words = String(text).split(/\s+/).filter(Boolean)
+  if (!Array.isArray(times) || !times.length) return { starts: words.map(() => undefined), next: from }
+  let k = from
+  const starts = words.map(w => {
+    const n = norm(w)
+    if (!n) return undefined
+    for (let j = k; j < times.length; j++) {
+      if (norm(times[j].word) === n) {
+        k = j + 1
+        return times[j].at
+      }
+    }
+    return undefined
+  })
+  return { starts, next: k }
+}

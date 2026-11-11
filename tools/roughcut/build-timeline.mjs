@@ -18,7 +18,7 @@ import { validateFcpxml } from './lib/fcpxml-validate.mjs'
 import { musicBed } from './lib/music.mjs'
 import { beatMarkers, importFile, importFileName } from './lib/resolve.mjs'
 import { renderSpeed } from './lib/retime.mjs'
-import { slateArgs, slateFile, slateText } from './lib/slate.mjs'
+import { backdropFile, slateArgs, slateFile, slateText } from './lib/slate.mjs'
 import { contentName, silentCopy } from './lib/stable.mjs'
 import { cutStampOf } from './lib/stamp.mjs'
 import { fmtTimeline } from './lib/timeline.mjs'
@@ -58,14 +58,14 @@ function withSlates(cut, dir, look) {
   const media = { ...cut.media }
   const beats = cut.beats.map((b, i) => {
     if (b.kind !== 'placeholder') return b
-    const file = slateFile(dir, b, cut)
+    const file = slateFile(dir, b, cut, look.motion?.backdrop ?? {})
     if (!fs.existsSync(file)) {
       const textFiles = slateText(b).split('\n').map((line, k) => {
         const f = path.join(os.tmpdir(), `yt-slate-${process.pid}-${i}-${k}.txt`)
         fs.writeFileSync(f, line)
         return f
       })
-      const r = spawnSync('ffmpeg', slateArgs({ textFiles, out: file, durSec: b.durSec, fps: cut.fps, width: cut.width, height: cut.height, font: look.slateFont, ink: look.slateInk, paper: look.slatePaper }), { encoding: 'utf8' })
+      const r = spawnSync('ffmpeg', slateArgs({ textFiles, out: file, durSec: b.durSec, fps: cut.fps, width: cut.width, height: cut.height, font: look.slateFont, ink: look.slateInk, paper: look.slatePaper, image: backdropFile(path.join(path.dirname(dir), 'backdrop'), look.motion?.backdrop, cut.width, cut.height) }), { encoding: 'utf8' })
       for (const f of textFiles) fs.rmSync(f, { force: true })
       if (r.error || r.status !== 0) throw new Error(`ffmpeg could not render the slate for "${b.label}": ${(r.stderr || String(r.error)).trim()}`)
       made++

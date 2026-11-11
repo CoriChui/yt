@@ -5,14 +5,14 @@
 import React, { createContext, useContext, useId } from 'react';
 import { AbsoluteFill, spring, useCurrentFrame, useVideoConfig } from 'remotion';
 
-import { DESIGN, useScale } from '../parts';
+import { Backdrop, DESIGN, useScale } from '../parts';
 import { Theme } from '../theme';
 import { alpha, shade } from './colors.mjs';
 import { EASE, clamp01, lerp, mv, ramp } from './ease.mjs';
 import { TOKENS, driftRate, mergeTokens } from './tokens.mjs';
-import { bump, chain, creep, crowd, dimLevel, driftScale, grainStep, holdFor, markK, onVoice, speedOf } from './timing.mjs';
+import { bump, chain, creep, crowd, dimLevel, driftScale, grainStep, holdFor, markK, onVoice, speedOf, startsFor } from './timing.mjs';
 
-export { EASE, TOKENS, bump, chain, clamp01, creep, crowd, dimLevel, driftRate, holdFor, lerp, markK, mergeTokens, mv, onVoice, ramp };
+export { EASE, TOKENS, bump, chain, clamp01, creep, crowd, dimLevel, driftRate, holdFor, lerp, markK, mergeTokens, mv, onVoice, ramp, startsFor };
 export { durFor } from './tokens.mjs';
 
 export type Tokens = typeof TOKENS;
@@ -136,7 +136,7 @@ export const Grain: React.FC<{ opacity?: number; seed?: number }> = ({ opacity, 
  * The stage of every kit scene: the backdrop over the whole frame, the 1920 x 1080 design box with a slow idle drift on the
  * content (the backdrop stays put), and the grain over everything. The drift is held to the config cap (`tokens.drift`): a plain
  * hold drifts 0.5 percent a second, a story peak (`peak`) 2 percent. `drift={0}` keeps a scene still.
- * The backdrop here is a neutral dark made from the theme's stage colour; one module for every tool's backdrop replaces it in the next batch.
+ * The backdrop is the one every tool draws (look.motion.backdrop, backdrop.mjs).
  */
 export const Stage: React.FC<{ theme: Theme; tokens?: Partial<Tokens>; drift?: number; peak?: boolean; grain?: boolean; children: React.ReactNode }> = ({ theme, tokens, drift, peak, grain = true, children }) => {
   const tok = mergeTokens(tokens) as Tokens;
@@ -144,12 +144,17 @@ export const Stage: React.FC<{ theme: Theme; tokens?: Partial<Tokens>; drift?: n
   const { width, height, fps } = useVideoConfig();
   const s = useScale();
   const t = frame / fps;
-  const k = s * driftScale(t, driftRate(tok, { rate: drift, peak }));
-  const stage = theme.stage;
+  // the drift passes through scale 1 in the middle of the shot (a plain hold shrinks a little at the start and grows a little at the end), so
+  // content laid out to fill 92 percent of the height never gets past its margin; a story peak pushes in from 1
+  const { durationInFrames } = useVideoConfig();
+  const rate = driftRate(tok, { rate: drift, peak });
+  // the box is scaled about its own centre, so it is placed unscaled at the frame's centre (a frame bigger than 1920 x 1080 scales it by s)
+  const k = s * (peak ? driftScale(t, rate) : 1 + rate * (t - durationInFrames / fps / 2));
   return (
     <TokenContext.Provider value={tok}>
-      <AbsoluteFill style={{ backgroundColor: stage, background: `radial-gradient(75% 85% at 50% 45%, ${shade(stage, 0.07)}, ${stage} 100%)`, fontFamily: theme.font, overflow: 'hidden' }}>
-        <div style={{ position: 'absolute', left: (width - DESIGN.w * s) / 2, top: (height - DESIGN.h * s) / 2, width: DESIGN.w, height: DESIGN.h, transform: `scale(${k})`, transformOrigin: '50% 50%' }}>{children}</div>
+      <AbsoluteFill style={{ fontFamily: theme.font, overflow: 'hidden' }}>
+        <Backdrop theme={theme} />
+        <div style={{ position: 'absolute', left: (width - DESIGN.w) / 2, top: (height - DESIGN.h) / 2, width: DESIGN.w, height: DESIGN.h, transform: `scale(${k})`, transformOrigin: '50% 50%' }}>{children}</div>
         {grain ? <Grain opacity={tok.grain} /> : null}
       </AbsoluteFill>
     </TokenContext.Provider>

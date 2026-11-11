@@ -104,6 +104,13 @@ function makeMedia(rel) {
   return resolveMedia
 }
 
+/** A picture's size in pixels ({ w, h }), or null when it can't be read. */
+function pictureSize(file) {
+  const r = spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', file], { encoding: 'utf8' })
+  const [w, h] = String(r.stdout).trim().split(',').map(Number)
+  return r.status === 0 && w > 0 && h > 0 ? { w, h } : null
+}
+
 /** Loads a motion list with its video's config and cut list. */
 export function openList(listFile) {
   const list = JSON.parse(fs.readFileSync(listFile, 'utf8'))
@@ -139,6 +146,11 @@ export async function main(args) {
   const prepare = (shot, prof) => {
     const comp = shot.composition ?? 'Card'
     const props = resolveMedia(shotProps(list, shot, { config, cut }), prof)
+    // a contained picture sits on the backdrop with its corners on the picture itself, so the scene needs the picture's size
+    if (comp === 'Picture' && typeof props.image === 'string' && props.imageSize === undefined) {
+      const size = pictureSize(path.join(publicDir, props.image))
+      if (size) props.imageSize = size
+    }
     try { props.seconds = lengthOf(shot, props, cut, cut?.fps ?? config.timeline.fps) } catch (e) { fail(e.message) }
     if (!(props.seconds > 0)) fail(`${shot.name}: no length (props.seconds or a cut-list beat)`)
     const bad = sceneProblems(comp, props)

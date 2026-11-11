@@ -19,6 +19,7 @@ import { readCut } from './lib/cut.mjs';
 import { focusDir, pickFocus } from './focus.mjs';
 import { musicBed } from './lib/music.mjs';
 import { atempo } from './lib/retime.mjs';
+import { backdropOf, edgeHex } from '../motion/src/backdrop.mjs';
 import { slateFile } from './lib/slate.mjs';
 import { cutStampOf, writeStamp } from './lib/stamp.mjs';
 import { beatWhere, fmtTimeline, timelineStarts } from './lib/timeline.mjs';
@@ -57,7 +58,8 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
   const voice = voicePlan({ root: root ?? path.dirname(listFile), config, raw }, cut);
   const DIR = path.join(config.paths.output, 'preview');
   const width = Math.round((height * 16) / 9 / 2) * 2;
-  const pad = config.look.slatePaper;
+  // the letterbox of footage that does not fill the frame is the one backdrop's edge colour, not a separate paper colour
+  const pad = edgeHex(backdropOf(config.look.motion?.backdrop));
   const parts = path.join(DIR, 'parts');
   fs.mkdirSync(parts, { recursive: true });
   const files = [];
@@ -65,7 +67,7 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
   let t = 0;
   cut.beats.forEach((b, i) => {
     // a placeholder plays its slate, made by yt cut timeline
-    const slate = b.kind === 'placeholder' ? slateFile(path.join(config.paths.output, 'slates'), b, cut) : null;
+    const slate = b.kind === 'placeholder' ? slateFile(path.join(config.paths.output, 'slates'), b, cut, config.look.motion?.backdrop ?? {}) : null;
     if (slate && !fs.existsSync(slate)) throw new Error(`${beatWhere(cut, i, starts)} is a placeholder and its slate is not made yet; run yt cut timeline first`);
     const pick = useFocus && b.fx && !slate ? pickFocus(focusDir(config), b) : null;
     const focused = !!pick || !!slate;

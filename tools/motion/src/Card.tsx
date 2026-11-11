@@ -5,6 +5,7 @@ import React from 'react';
 import { AbsoluteFill, useVideoConfig } from 'remotion';
 
 import { reveal, useT } from './common';
+import { Backdrop } from './parts';
 import { Theme, TIMING, useTheme } from './theme';
 
 export type CardLine = { text: string; at?: number; tone?: 'ink' | 'dim' | 'match' | 'fail' | 'accent' };
@@ -23,7 +24,8 @@ export const Card: React.FC<CardProps> = ({ heading, lines, step = TIMING.step, 
   const size = height * (lines.length === 1 ? 0.075 : 0.055);
   const start = 0.25;
   return (
-    <AbsoluteFill style={{ backgroundColor: th.colors.bg, fontFamily: th.font, justifyContent: 'center', alignItems: 'center', gap: size * 0.6 }}>
+    <AbsoluteFill style={{ fontFamily: th.font, justifyContent: 'center', alignItems: 'center', gap: size * 0.6 }}>
+      <Backdrop theme={th} />
       {heading ? (
         <div style={{ position: 'absolute', top: height * 0.1, color: th.colors.dim, fontSize: height * 0.03, letterSpacing: '0.08em', textTransform: 'uppercase', opacity: reveal(t, 0.1, 0.4) }}>{heading}</div>
       ) : null}
