@@ -38,8 +38,66 @@ function clockMatches(clock, ms, tol) {
   return false
 }
 
+// First person. The voice says "I" for the owner only, so each I, my or me outside a quote needs a claim
+// over those words whose source is an owner event: a typed prompt or an OBS marker (moment kinds below),
+// the owner's words in the voice-changes file, or a claim the owner approved with their words.
+// Quoted text is on-screen text or someone's typed words and is left out.
+const OWNER_KINDS = new Set(['prompt', 'marker', 'hand-marker'])
+const FIRST_PERSON = /(?<![\p{L}\p{N}'’-])(?:I(?:['’](?:m|ve|d|ll))?|[Mm]y|[Mm]e|[Mm]ine|[Mm]yself)(?![\p{L}\p{N}-])/gu
+const QUOTED = /"[^"]*"|“[^”]*”/g
+const blank = (s) => ' '.repeat(s.length)
+
+/** [{ at, word }] first-person words of a line outside quotes. */
+export function firstPersonIn(line) {
+  const text = String(line).replace(QUOTED, blank)
+  return [...text.matchAll(FIRST_PERSON)].map((m) => ({ at: m.index, word: m[0] }))
+}
+
 const stripClocks = (s) => String(s).replace(CLOCK, ' ').replace(DURATION, ' ')
 const sourcesOf = (c) => (c.source == null ? [] : [].concat(c.source))
+
+/** Does a claim rest on the owner? { owner } or { reason } (why a source is not an owner event). */
+function ownerEvent(c, srcs, byId, readFile, config) {
+  if (c.approved && String(c.words ?? '').trim()) return { owner: true }
+  const changes = String(config.voice?.changes ?? 'voice-changes.json')
+  const reasons = []
+  for (const s of srcs) {
+    if (s.moment) {
+      const m = byId.get(s.moment)
+      if (m && OWNER_KINDS.has(m.kind)) return { owner: true }
+      if (m) reasons.push(`${s.moment} is a ${m.kind} moment from ${m.side}, not an owner event`)
+    } else if (s.file) {
+      const same = s.file.replace(/^\.\//, '') === changes.replace(/^\.\//, '')
+      if (!same) reasons.push(`${s.file} is not an owner event (only the owner's words in ${changes} are)`)
+      else if (s.quote) {
+        let list = []
+        try {
+          list = JSON.parse(readFile(s.file) ?? '[]')
+        } catch { /* an unreadable file has no words */ }
+        if ((Array.isArray(list) ? list : []).some((e) => norm(e?.words).includes(norm(s.quote)))) return { owner: true }
+        reasons.push(`the quote is not in the owner's words in ${s.file}`)
+      } else reasons.push(`a source in ${s.file} needs a quote of the owner's words`)
+    } else reasons.push('a timestamp is not an owner event')
+  }
+  return { reason: reasons[0] }
+}
+
+/** Errors for the I, my and me of one line that no owner-sourced claim covers. */
+function firstPersonErrors(label, voice, ownerClaims, notOwner) {
+  if (!firstPersonIn(voice).length) return []
+  const text = String(voice).replace(/\s+/g, ' ')
+  const lower = text.toLowerCase()
+  const ranges = ownerClaims.flatMap((c) => {
+    const s = norm(c.says)
+    const at = lower.length === text.length ? lower.indexOf(s) : -1
+    return at < 0 ? [] : [[at, at + s.length]]
+  })
+  // hits are found in the whitespace-collapsed line so they share positions with the claims
+  const open = firstPersonIn(text).filter((h) => !ranges.some(([a, b]) => h.at >= a && h.at < b))
+  if (!open.length) return []
+  const words = [...new Set(open.map((h) => `"${h.word}"`))].join(', ')
+  return [`${label}: first person ${words} with no owner event as its source (a typed prompt, an OBS marker, or the owner's words in voice-changes). "I" in the voice is for the owner only.${notOwner.length ? ` ${notOwner[0]}` : ''}`]
+}
 
 /**
  * lines: { beat label: voice line }. claims: the manifest. moments: the moments.json list, or null when
@@ -53,6 +111,8 @@ export function checkClaims({ lines, claims, moments, readFile, config = {} }) {
   const byId = new Map((moments ?? []).map((m) => [m.id, m]))
   const allowRes = numberAllowRes(config.story?.numberAllow)
   let warnedNoMoments = false
+  const ownerBy = {}
+  const notOwnerBy = {}
 
   for (const [label, list] of Object.entries(claims ?? {})) {
     if (!(label in lines)) {
@@ -60,6 +120,8 @@ export function checkClaims({ lines, claims, moments, readFile, config = {} }) {
       continue
     }
     const line = norm(lines[label])
+    const ownerClaims = (ownerBy[label] = [])
+    const notOwner = (notOwnerBy[label] = [])
     list.forEach((c, i) => {
       const at = `${label}: claim ${i + 1} ("${String(c.says).slice(0, 40)}")`
       if (!line.includes(norm(c.says))) errors.push(`${at}: "says" is not in the line`)
@@ -106,6 +168,11 @@ export function checkClaims({ lines, claims, moments, readFile, config = {} }) {
           else instants.push({ ms, name: s.at })
         }
       }
+      if (!broken && !unchecked) {
+        const why = ownerEvent(c, srcs, byId, readFile, config)
+        if (why.owner) ownerClaims.push(c)
+        else if (why.reason) notOwner.push(`${at}: ${why.reason}`)
+      } else if (unchecked && !broken) ownerClaims.push(c)
       if (broken || unchecked || c.basis === 'derived') return
 
       const text = texts.join(' ')
@@ -133,6 +200,8 @@ export function checkClaims({ lines, claims, moments, readFile, config = {} }) {
       }
     })
   }
+
+  for (const [label, voice] of Object.entries(lines)) errors.push(...firstPersonErrors(label, voice, ownerBy[label] ?? [], notOwnerBy[label] ?? []))
 
   // numbers and names in a line that no claim covers
   for (const [label, voice] of Object.entries(lines)) {

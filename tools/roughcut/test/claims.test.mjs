@@ -184,3 +184,90 @@ test('yt cut honesty runs the claims check too', () => {
   const r = spawnSync('node', [yt, 'cut', 'honesty'], { cwd: root, encoding: 'utf8' });
   assert.match(r.stdout + r.stderr, /quote is not in/);
 });
+
+// first person: an "I" line needs an owner event as the source of that part of the line
+const ownerMoments = [
+  { id: 'm-own1', at: iso(22, 30, 0), side: 'agent', kind: 'prompt', text: 'make the timer count down' },
+  { id: 'm-own2', at: iso(22, 31, 0), side: 'obs', kind: 'marker', text: 'it broke' },
+  { id: 'm-own3', at: iso(22, 32, 0), side: 'obs', kind: 'hand-marker', text: 'Unnamed' },
+  { id: 'm-ag1', at: iso(22, 33, 0), side: 'agent', kind: 'turn-done', text: 'I fixed the timer' },
+  { id: 'm-ag2', at: iso(22, 34, 0), side: 'agent', kind: 'correction', text: 'I was wrong' },
+  { id: 'm-rec', at: iso(22, 35, 0), side: 'obs', kind: 'recording', text: 'recording started' },
+];
+const fpFiles = { ...files, 'voice-changes.json': JSON.stringify([{ from: 'a', to: 'b', v: 1, words: 'keep the I line, I said it' }]) };
+const fp = (lines, claims, over = {}) =>
+  checkClaims({ lines, claims, moments: ownerMoments, readFile: (p) => (p in fpFiles ? fpFiles[p] : null), config, ...over });
+const own = (says, source, extra = {}) => ({ says, basis: 'observed', source, ...extra });
+
+test('first person: an I line with no claim is an error', () => {
+  const r = fp({ A: 'I asked for a timer.' }, {});
+  assert.equal(r.errors.length, 1);
+  assert.match(r.errors[0], /A: .*first person.*"I"/);
+});
+
+test('first person: a claim on a typed prompt or an OBS marker covers the I', () => {
+  assert.deepEqual(fp({ A: 'I asked for a timer.' }, { A: [own('I asked for a timer', { moment: 'm-own1' })] }).errors, []);
+  assert.deepEqual(fp({ A: 'Then I hit the marker.' }, { A: [own('I hit the marker', { moment: 'm-own2' })] }).errors, []);
+  assert.deepEqual(fp({ A: 'Then I hit the marker.' }, { A: [own('I hit the marker', { moment: 'm-own3' })] }).errors, []);
+});
+
+test('first person: an agent turn or a recording event never covers an I', () => {
+  for (const id of ['m-ag1', 'm-ag2', 'm-rec']) {
+    const r = fp({ A: 'I fixed the timer.' }, { A: [own('I fixed the timer', { moment: id })] });
+    assert.equal(r.errors.length, 1, id);
+    assert.match(r.errors[0], /not an owner event/);
+  }
+});
+
+test('first person: the claim must cover the words that say I', () => {
+  const r = fp({ A: 'I asked for a timer. The agent built it.' }, { A: [own('The agent built it', { moment: 'm-own1' })] });
+  assert.equal(r.errors.length, 1);
+});
+
+test('first person: all forms are caught, my and me too', () => {
+  for (const line of ["I'm done.", "I've seen it.", "I'd say so.", 'That is my timer.', 'It gave me a bug.', 'I’m back.']) {
+    assert.equal(fp({ A: line }, {}).errors.length, 1, line);
+  }
+});
+
+test('first person: other words that contain i, my or me do not count', () => {
+  for (const line of ['It is a mime and limitless.', 'The timer ran, it is Items and Image.', 'The Roman numeral stays.']) {
+    assert.deepEqual(fp({ A: line }, {}).errors, [], line);
+  }
+});
+
+test('first person: an I inside quotes is on-screen text and does not count', () => {
+  assert.deepEqual(fp({ A: 'The screen says "I give up" and then it stops.' }, {}).errors, []);
+  assert.deepEqual(fp({ A: 'The screen says “I give up, it is my fault” and stops.' }, {}).errors, []);
+  // an I outside the quote still needs a source
+  assert.equal(fp({ A: 'I read "I give up" out loud.' }, {}).errors.length, 1);
+});
+
+test('first person: a quoted owner prompt can carry its own source', () => {
+  const r = fp({ A: 'I typed "make the timer count down" and waited.' }, { A: [own('I typed "make the timer count down" and waited', { moment: 'm-own1' })] });
+  assert.deepEqual(r.errors, []);
+});
+
+test('first person: the owner words in voice-changes cover an I', () => {
+  const src = { file: 'voice-changes.json', quote: 'keep the I line' };
+  assert.deepEqual(fp({ A: 'I kept the line.' }, { A: [own('I kept the line', src)] }).errors, []);
+});
+
+test('first person: a file that is not voice-changes is not an owner event', () => {
+  const r = fp({ A: 'I ran 12 tests.' }, { A: [own('I ran 12 tests', { file: 'notes/run.log', quote: 'ok 12 tests' })] });
+  assert.equal(r.errors.length, 1);
+  assert.match(r.errors[0], /not an owner event/);
+});
+
+test('first person: an approved claim with the owner words covers an I', () => {
+  const c = { says: 'I felt nothing', basis: 'derived', how: 'owner said it', approved: true, words: 'say that I felt nothing', source: { moment: 'm-ag1' } };
+  assert.deepEqual(fp({ A: 'I felt nothing.' }, { A: [c] }).errors, []);
+  const unapproved = { ...c, approved: false };
+  assert.equal(fp({ A: 'I felt nothing.' }, { A: [unapproved] }).errors.length, 1);
+});
+
+test('first person: with no moments.json a cited moment is not judged, and the existing warning stays', () => {
+  const r = fp({ A: 'I asked.' }, { A: [own('I asked', { moment: 'm-own1' })] }, { moments: null });
+  assert.deepEqual(r.errors, []);
+  assert.match(r.warnings.join('\n'), /no moments.json/);
+});

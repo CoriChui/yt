@@ -35,6 +35,10 @@ For an `observed` claim, the cited text is the moment's text plus each file's qu
 
 For a `derived` claim only the sources are checked (ids, files, quotes, timestamps). An unapproved one is a warning.
 
+## First person
+
+Every `I`, `I'm`, `I've`, `I'd`, `I'll`, `my`, `me`, `mine` and `myself` in a line, outside double quotes, must sit inside the `says` of a claim with an owner source: a moment of kind `prompt`, `marker` or `hand-marker`; the file named by `voice.changes` with a `quote` found in an entry's `words`; or a claim with `approved: true` and `words`. Otherwise it is an error. The check is `firstPersonIn` and `checkClaims` in `tools/roughcut/lib/claims.mjs`.
+
 Errors fail `yt voice claims` and the `honesty` step. Warnings are printed and do not: a number or name in a line that no claim covers, a derived claim that is not approved, no `moments.json`.
 
 Names the folder with `voice.claims` in `video.json` (default `voice-claims.json`).

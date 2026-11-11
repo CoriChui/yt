@@ -32,6 +32,9 @@ A contradiction is an error and stops the build:
 - a `kind` or `side` named in the source that the moment does not have;
 - `says` that is not in the line, or a claim for a beat with no voice line.
 
+- first person: an "I", "I'm", "I've", "I'd", "I'll", "my", "me", "mine" or "myself" outside quotes, with no claim over those words whose source is an owner event (see below);
+- a claim that has an owner source for the wrong reason is still wrong: the error names why the source is not an owner event.
+
 A derived claim skips the number and name match, because the number is worked out. Its sources must still exist, and it needs `how`.
 
 ## What only warns
@@ -50,3 +53,15 @@ yt voice claims --cut cut.v3.json
 `yt cut honesty` runs the same check, so `yt build` holds it. The names and the time limits are config (`voice.claims`, `voice.claimTol` in `video.json`).
 
 What it does not check: whether the quote means what the line says. It matches numbers, names and times. A person still reads the quote once, when the claim is written.
+
+## First person
+
+"I" in the voice is the owner only. Each first-person word outside quotes needs a claim whose `says` covers those words and whose source is one of these:
+
+- a moment of kind `prompt` (a prompt the owner typed), `marker` or `hand-marker` (an OBS marker). An agent turn, a correction, a long run, a commit or a recording event is not the owner.
+- a `file` source on `voice-changes.json` with a `quote` that is inside an entry's `words` (the owner's own words).
+- a claim the owner approved: `approved: true` with `words`.
+
+Words inside quotes ("..." or curly quotes) are not checked. They are on-screen text or someone's typed words. If the voice reads a typed prompt aloud, the quote stays free, and the `I` around it still needs a source. Without `moments.json` a cited moment is not judged (the usual warning stays).
+
+It is an error, not a warning: the rule is about honesty.
