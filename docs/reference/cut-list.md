@@ -12,6 +12,7 @@ To write one in a round of the edit, see [make-a-rough-cut.md](../how-to/make-a-
 - `mediaDates`: optional, a recording's day by media key, `"A": "2026-11-09"` (`YYYY-MM-DD`, local time). It wins over the file name, the container time and the file's modified time. Use it when a copied file lost its real date. See "Footage dates" in [check-the-cut.md](../how-to/check-the-cut.md). The story's own days are `story.dates` in `video.json` (a list, since one story can span days).
 - `story`: `artifact`, `use` and `claim` in plain words, plus `thresholds` that override the story checks for this cut (names in [check-the-cut.md](../how-to/check-the-cut.md)).
 - `music`: cues, see below.
+- `sfx`: sound cues placed by timeline time, see [add-sound-cues.md](../how-to/add-sound-cues.md).
 - `cuts`: decisions from `scratchpad.md` that were cut on purpose, each `{ "decision": "D3", "why": "..." }`.
 - `beats`: the list. At least one.
 

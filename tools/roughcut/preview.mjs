@@ -14,6 +14,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+import { sfxBed } from '../audio/lib/sfx.mjs';
 import { readCut } from './lib/cut.mjs';
 import { focusDir, pickFocus } from './focus.mjs';
 import { musicBed } from './lib/music.mjs';
@@ -21,7 +22,7 @@ import { atempo } from './lib/retime.mjs';
 import { slateFile } from './lib/slate.mjs';
 import { cutStampOf, writeStamp } from './lib/stamp.mjs';
 import { beatWhere, fmtTimeline, timelineStarts } from './lib/timeline.mjs';
-import { voiceMixArgs, voicePlan } from './lib/voice-mix.mjs';
+import { voiceFile, voiceMixArgs, voicePlan } from './lib/voice-mix.mjs';
 
 export { atempo };
 
@@ -92,16 +93,18 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
   const dest = out ? path.resolve(out) : path.join(DIR, `${path.basename(listFile, '.json')}${useFocus ? '-focus' : ''}.mp4`);
   // the music bed, timed to this preview's beats, and the voice, mixed with the clips' own sound
   const bed = musicBed(cut, lens, path.join(parts, 'music-bed.wav'));
-  if (bed || voice?.pieces.length) {
+  const previewStarts = lens.map((_, i) => lens.slice(0, i).reduce((a, b) => a + b, 0));
+  // the sound cues, held under the voice's peak (config audio.sfx), as a second bed
+  const cues = sfxBed(cut, { config, voiceFile: voice ? voice.file : voiceFile({ root: root ?? path.dirname(listFile), config }), timelineStarts: starts.map((s) => s.start), previewStarts, totalSec: t, out: path.join(parts, 'sfx-bed.wav') });
+  if (bed || cues || voice?.pieces.length) {
     const joined = path.join(parts, 'joined.mp4');
     run(['-v', 'error', '-f', 'concat', '-safe', '0', '-i', listTxt, '-c', 'copy', '-y', joined]);
-    const previewStarts = lens.map((_, i) => lens.slice(0, i).reduce((a, b) => a + b, 0));
     run(voiceMixArgs({
       joined, voice: voice?.pieces.length ? voice.file : null, pieces: voice?.pieces ?? [], fps: cut.fps, previewStarts,
-      timelineStarts: starts.map((s) => s.startFrame), duckDb: config.audio?.duckDb ?? 0, out: dest, bed: bed?.file ?? null,
+      timelineStarts: starts.map((s) => s.startFrame), duckDb: config.audio?.duckDb ?? 0, out: dest, bed: bed?.file ?? null, sfx: cues?.file ?? null,
     }));
   } else run(['-v', 'error', '-f', 'concat', '-safe', '0', '-i', listTxt, '-c', 'copy', '-movflags', '+faststart', '-y', dest]);
   // which cut list this was made from; yt cut qa refuses a preview whose stamp is not the cut list's now
   writeStamp(dest, cutStampOf({ raw, file: listFile, root }), { cut: listFile });
-  return { dest, seconds: t, beats: files.length, music: bed?.placed.length ?? 0, voice: voice?.pieces.length ?? 0, warnings: voice?.warnings ?? [] };
+  return { dest, seconds: t, beats: files.length, music: bed?.placed.length ?? 0, sfx: cues?.placed.length ?? 0, voice: voice?.pieces.length ?? 0, warnings: [...(voice?.warnings ?? []), ...(cues?.notes ?? [])] };
 }

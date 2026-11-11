@@ -80,6 +80,39 @@
         "additionalProperties": false
       }
     },
+    "sfx": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "at",
+          "file"
+        ],
+        "properties": {
+          "at": {
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "file": {
+            "type": "string",
+            "minLength": 1
+          },
+          "gain": {
+            "type": "number",
+            "minimum": -60,
+            "maximum": 0
+          },
+          "pitch": {
+            "type": "number",
+            "minimum": -12,
+            "maximum": 12
+          }
+        },
+        "additionalProperties": false
+      }
+    },
     "story": {
       "type": "object",
       "properties": {

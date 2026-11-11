@@ -14,7 +14,8 @@ Every output goes to `<output>/audio/`. Nothing is written into `voice/` or anot
 6. Set `voice.file` in `video.json` to the same leveled file that was transcribed. After a retake, or after the words are transcribed again, run retime again. The timeline, the captions and the packaging check refuse a voice that is not the one timed.
 7. `yt audio captions` writes `captions.srt` (config `captions.srt`) from the real voice, at the same timeline times as the voice track.
 8. `yt audio picture` checks that every number and name said is on screen at the word: [check-voice-against-picture.md](check-voice-against-picture.md). `yt build` runs it once the voice is timed.
-9. `yt cut preview --focus`, then `yt build`.
+9. `yt audio times` writes the start of each script word for the motion shots: see [Word times for scenes](#word-times-for-scenes). `yt build` runs it after the picture check.
+10. `yt cut preview --focus`, then `yt build`.
 
 ## What the voice changes in the build
 
@@ -22,6 +23,10 @@ Every output goes to `<output>/audio/`. Nothing is written into `voice/` or anot
 - `yt cut preview` plays the same pieces. The clips' own sound drops by `audio.duckDb` (-12 dB) while the voice speaks. A preview older than the recording or `<output>/audio/retime.json` is stale for the gate, so the loudness check always hears the voice. With no `voice.file` the preview is the clips alone.
 - The `captions` step of `yt build` rebuilds `captions.srt` once retime has run. The timeline draws it onto a transparent video on a track above the picture, named "Captions (temporary)", because a script cannot place a subtitle clip in Resolve. Turn the track off in Resolve to hide it. `yt cut timeline --no-captions` leaves it out.
 - Until the real voice exists, keep the clips' sound flat. Do not bake in a duck for a voice that is not there: it makes a loudness step at a cut. The QA rule `loudness-step` reads the level of neighbouring beats. It warns while `loudness.maxStepLu` in config is `null`, and errors above the limit once one is set.
+
+## Word times for scenes
+
+`yt audio times [cut.json] [--draft]` writes `<output>/audio/word-times.json`. For each motion shot on a voiced beat it holds a list of `{ word, at }`, `at` in seconds from the shot start, one entry per script word that was heard. A word that was not heard has no entry, so nothing is made up. The voice is the timed recording, or a draft voice (`--draft`, made with macOS say) when there is no real one; the file says which. A shot that has `times` in `motion.json` keeps its own. The scenes read the list as the `times` prop of the shot; `tools/audio/lib/word-times.mjs` has `timesProp(config, shotName)` for the motion tool to call.
 
 ## Approved lines
 

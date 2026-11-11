@@ -71,11 +71,11 @@ export function duckFilter(places, db) {
 
 /**
  * ffmpeg arguments that mix the voice pieces into a joined preview: input 0 the joined preview, then the
- * recording when there are pieces, then the music bed when given. The pieces land at their beat's start in this preview plus
+ * recording when there are pieces, then the music bed and the sound-cue bed (tools/audio/lib/sfx.mjs) when given. The pieces land at their beat's start in this preview plus
  * the same offset into the beat as on the timeline. previewStarts: each beat's start in the preview,
  * seconds. timelineStarts: each beat's start frame on the timeline.
  */
-export function voiceMixArgs({ joined, voice, pieces, fps, previewStarts, timelineStarts: startFrames, duckDb, out, bed = null }) {
+export function voiceMixArgs({ joined, voice, pieces, fps, previewStarts, timelineStarts: startFrames, duckDb, out, bed = null, sfx = null }) {
   const places = piecePlaces(pieces, { fps, previewStarts, timelineStarts: startFrames });
   const parts = [`[0:a]${duckFilter(places, duckDb)}[art]`];
   const labels = ['[art]'];
@@ -86,11 +86,14 @@ export function voiceMixArgs({ joined, voice, pieces, fps, previewStarts, timeli
       labels.push(`[p${k}]`);
     });
   }
-  if (bed) labels.push(`[${places.length ? 2 : 1}:a]`);
+  let next = places.length ? 2 : 1;
+  if (bed) labels.push(`[${next++}:a]`);
+  if (sfx) labels.push(`[${next++}:a]`);
   parts.push(`${labels.join('')}amix=inputs=${labels.length}:normalize=0:duration=first[a]`);
   const args = ['-v', 'error', '-i', joined];
   if (places.length) args.push('-i', voice);
   if (bed) args.push('-i', bed);
+  if (sfx) args.push('-i', sfx);
   args.push('-filter_complex', parts.join(';'), '-map', '0:v', '-map', '[a]', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', '-y', out);
   return args;
 }

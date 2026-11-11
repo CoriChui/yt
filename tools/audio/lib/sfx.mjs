@@ -1,0 +1,169 @@
+// Sound cues: short effect sounds from the licensed library (assets/sfx/, each with a line in SOURCES.md),
+// one quiet cue per visual event. AGENTS.md: from the library only, nothing agent-made, and a cue never
+// peaks above the voice.
+//
+// In the cut list:
+//   "sfx": [ { "at": "0:07.5", "file": "tick.wav", "gain": -9, "pitch": 2 } ]
+// at is a timeline time (h:mm:ss, m:ss or seconds). file is a name in the library folder (config audio.sfx.dir).
+// gain is in dB (default -6), pitch in semitones (default 0, -12 to 12). The mix gives each cue a short
+// fade-out tail (audio.sfx.tailMs) and turns it down until its peak is at least audio.sfx.maxBelowVoiceDb under the
+// voice's peak. The cues are mixed into the preview as one bed, next to the voice and the music bed. The loudness
+// check hears the preview, so the cues count in it.
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+
+import { expandHome } from '../../core/lib/project.mjs';
+import { FOUNDATION_ROOT } from '../../core/lib/foundation.mjs';
+import { fileSeconds } from '../../roughcut/lib/music.mjs';
+import { parseTime } from '../../roughcut/lib/timeline.mjs';
+
+export const SFX_DEFAULTS = { dir: 'assets/sfx', maxBelowVoiceDb: 12, tailMs: 150 };
+const DEFAULT_GAIN = -6;
+
+/** config audio.sfx with the defaults under it. */
+export const sfxSettings = (config) => ({ ...SFX_DEFAULTS, ...config?.audio?.sfx });
+
+/** The library folder, absolute (a relative dir is inside the foundation). */
+export const sfxDir = (config) => path.resolve(FOUNDATION_ROOT, expandHome(sfxSettings(config).dir));
+
+const round3 = (x) => Math.round(x * 1000) / 1000;
+
+/**
+ * Checks the cut list's sfx cues. Returns [{ at, file, gain, pitch }] and pushes problems. totalSec: the cut's length;
+ * dir and has(file) say what the library holds (the defaults read config and the disk).
+ */
+export function readSfx(list, { config = null, dir = sfxDir(config), has = (f) => fs.existsSync(path.join(dir, f)), totalSec = Infinity, problems }) {
+  if (list === undefined) return [];
+  if (!Array.isArray(list)) {
+    problems.push('sfx must be a list of cues');
+    return [];
+  }
+  const out = [];
+  list.forEach((c, i) => {
+    const where = `sfx cue ${i + 1}`;
+    if (!c || typeof c !== 'object' || Array.isArray(c)) return problems.push(`${where}: must be an object`);
+    let ok = true;
+    const bad = (msg) => {
+      problems.push(`${where}: ${msg}`);
+      ok = false;
+    };
+    let at = null;
+    if (c.at === undefined) bad('at is missing: the timeline time of the cue');
+    else {
+      try {
+        at = parseTime(c.at, 'at');
+        if (at > totalSec + 1e-6) bad(`at ${c.at} is after the end of the cut`);
+      } catch (e) {
+        bad(e.message);
+      }
+    }
+    if (typeof c.file !== 'string' || !c.file || c.file !== path.basename(c.file)) bad('file must be a name in the library folder, with no path');
+    else if (!has(c.file)) bad(`file "${c.file}" is not in the sound library (${dir}); see assets/sfx/SOURCES.md`);
+    const num = (v, d, name, lo, hi) => {
+      if (v === undefined) return d;
+      if (typeof v !== 'number' || !Number.isFinite(v) || v < lo || v > hi) bad(`${name} is out of range (${lo} to ${hi})`);
+      return v;
+    };
+    const gain = num(c.gain, DEFAULT_GAIN, 'gain', -60, 0);
+    const pitch = num(c.pitch, 0, 'pitch', -12, 12);
+    if (ok) out.push({ at, file: c.file, gain, pitch });
+  });
+  return out;
+}
+
+/** A timeline time as a time in the preview: the same offset into the same beat. Times are seconds. */
+export function toPreviewTime(t, timelineStarts, previewStarts) {
+  let i = 0;
+  while (i + 1 < timelineStarts.length && timelineStarts[i + 1] <= t + 1e-9) i++;
+  return previewStarts[i] + (t - timelineStarts[i]);
+}
+
+/** Cues placed in the preview, by start: [{ ...cue, startSec, durSec }]; a cue is cut off at the end of the preview. */
+export function placeSfx(cues, { timelineStarts, previewStarts, fileSec, totalSec }) {
+  return cues
+    .map((c) => {
+      const startSec = round3(toPreviewTime(c.at, timelineStarts, previewStarts));
+      return { ...c, startSec, durSec: round3(Math.min(fileSec(c.file), totalSec - startSec)) };
+    })
+    .filter((c) => c.durSec > 0)
+    .sort((a, b) => a.startSec - b.startSec);
+}
+
+/** Where a cue's peak must stay under: the voice's peak minus maxBelow dB, or null with no voice. */
+export const cueCeilingDb = (voicePeak, maxBelow) => (Number.isFinite(voicePeak) ? voicePeak - maxBelow : null);
+
+/**
+ * Turns down any cue whose peak (file peak plus its gain) is over the ceiling, never turns one up. peaks: file -> peak dB.
+ * Returns { cues, notes }. With no ceiling (no voice) the cues are as asked and a note says the levels were not checked.
+ */
+export function limitCues(placed, peaks, ceiling) {
+  if (ceiling === null) return { cues: placed, notes: placed.length ? ['no voice to compare the sound cues with: their levels are as written, not checked'] : [] };
+  const notes = [];
+  const cues = placed.map((c) => {
+    const over = peaks[c.file] + c.gain - ceiling;
+    if (over <= 0) return c;
+    notes.push(`${c.file} at ${c.startSec.toFixed(1)} s turned down ${over.toFixed(1)} dB to stay under the voice (peak ${(peaks[c.file] + c.gain).toFixed(1)} dB, ceiling ${ceiling.toFixed(1)} dB)`);
+    return { ...c, gain: round3(c.gain - over) };
+  });
+  return { cues, notes };
+}
+
+const n2 = (x) => String(Number(x.toFixed(2)));
+
+/** The ffmpeg graph that lays the placed cues (input i is cue i's file) into one stereo track totalSec long, as [sfx]. */
+export function sfxFilter(placed, totalSec, { tailMs = SFX_DEFAULTS.tailMs } = {}) {
+  const parts = placed.map((c, i) => {
+    const ms = Math.round(c.startSec * 1000);
+    const tail = Math.min(tailMs / 1000, c.durSec);
+    const ratio = 2 ** (c.pitch / 12);
+    const pitched = c.pitch ? `asetrate=${Math.round(48000 * ratio)},aresample=48000,atempo=${Number((1 / ratio).toFixed(4))},` : '';
+    return (
+      `[${i}:a]atrim=duration=${c.durSec.toFixed(3)},asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,${pitched}` +
+      // afade with d=0 falls back to its default length, so a zero tail is left out
+      (tail > 0 ? `afade=t=out:st=${(c.durSec - tail).toFixed(3)}:d=${tail.toFixed(3)},` : '') +
+      `volume=${n2(c.gain)}dB,adelay=${ms}|${ms}[c${i}]`
+    );
+  });
+  const mix = placed.length > 1 ? `${placed.map((_, i) => `[c${i}]`).join('')}amix=inputs=${placed.length}:normalize=0:dropout_transition=0,` : '[c0]anull,';
+  return `${parts.join(';')};${mix}apad=whole_dur=${totalSec.toFixed(3)},atrim=duration=${totalSec.toFixed(3)}[sfx]`;
+}
+
+/** The highest sample of an audio file, in dB (ffmpeg volumedetect). */
+export function peakDb(file) {
+  const r = spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-i', file, '-vn', '-af', 'volumedetect', '-f', 'null', '-'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  if (r.error) throw new Error(`ffmpeg not found: ${r.error.message}`);
+  const m = /max_volume:\s*(-?[\d.]+|-inf)\s*dB/.exec(r.stderr ?? '');
+  if (r.status !== 0 || !m) throw new Error(`could not measure the level of ${file}: ${String(r.stderr ?? '').trim().split('\n').slice(-2).join(' ')}`);
+  return m[1] === '-inf' ? -Infinity : Number(m[1]);
+}
+
+/**
+ * The sfx bed for a cut (from readCut) as one 48 kHz stereo WAV `out`, totalSec long: { file, placed, notes, sec }, or null
+ * without cues. timelineStarts and previewStarts: each beat's start on the timeline and in the preview, seconds.
+ * voiceFile: the voice recording the cues are held under, or null. Reuses `out` when it was made from the same cues,
+ * levels and files.
+ */
+export function sfxBed(cut, { config, voiceFile, timelineStarts, previewStarts, totalSec, out }) {
+  if (!cut.sfx?.length) return null;
+  const s = sfxSettings(config);
+  const dir = sfxDir(config);
+  const files = Object.fromEntries([...new Set(cut.sfx.map((c) => c.file))].map((f) => [f, path.join(dir, f)]));
+  for (const f of Object.values(files)) if (!fs.existsSync(f)) throw new Error(`sound file missing: ${f} (see assets/sfx/SOURCES.md)`);
+  const lens = {};
+  const placed = placeSfx(cut.sfx, { timelineStarts, previewStarts, fileSec: (f) => (lens[f] ??= fileSeconds(files[f])), totalSec });
+  const peaks = Object.fromEntries(Object.entries(files).map(([f, p]) => [f, peakDb(p)]));
+  const ceiling = voiceFile ? cueCeilingDb(peakDb(voiceFile), s.maxBelowVoiceDb) : null;
+  const { cues, notes } = limitCues(placed, peaks, ceiling);
+  const stamp = JSON.stringify([cues, totalSec, s.tailMs, Object.values(files).map((f) => [f, fs.statSync(f).mtimeMs])]);
+  if (!(fs.existsSync(out) && fs.existsSync(`${out}.json`) && fs.readFileSync(`${out}.json`, 'utf8') === stamp)) {
+    const args = ['-v', 'error', '-y'];
+    for (const c of cues) args.push('-i', files[c.file]);
+    args.push('-filter_complex', sfxFilter(cues, totalSec, { tailMs: s.tailMs }), '-map', '[sfx]', '-c:a', 'pcm_s16le', '-ar', '48000', `${out}.part.wav`);
+    const r = spawnSync('ffmpeg', args, { encoding: 'utf8' });
+    if (r.status !== 0) throw new Error(`ffmpeg (sfx bed): ${(r.stderr || '').trim().split('\n').slice(-3).join('\n')}`);
+    fs.renameSync(`${out}.part.wav`, out);
+    fs.writeFileSync(`${out}.json`, stamp);
+  }
+  return { file: out, placed: cues, notes, sec: totalSec };
+}

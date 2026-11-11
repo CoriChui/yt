@@ -17,7 +17,7 @@ const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'yt-build-'))
 
 test('a round runs every check in the spec order, honesty after verify so it has the OCR text', () => {
   const steps = buildSteps('/v/cut.json', { config, root: '/v' })
-  assert.deepEqual(names(steps), ['lint', 'story', 'coverage', 'verify', 'honesty', 'focus', 'captions', 'picture', 'timeline', 'preview', 'qa'])
+  assert.deepEqual(names(steps), ['lint', 'story', 'coverage', 'verify', 'honesty', 'focus', 'captions', 'picture', 'times', 'timeline', 'preview', 'qa'])
   assert.deepEqual(args(steps, 'timeline'), ['cut', 'timeline', '/v/cut.json', '--focus'])
   assert.deepEqual(args(steps, 'preview'), ['cut', 'preview', '/v/cut.json', '--focus'])
   assert.deepEqual(args(steps, 'qa'), ['cut', 'qa', '/v/cut.json', '--changed', '--gate'])
@@ -25,7 +25,7 @@ test('a round runs every check in the spec order, honesty after verify so it has
 
 test('options: finals, a full gate, no verify, and the Resolve import last', () => {
   const steps = buildSteps('/v/cut.json', { config, root: '/v', final: true, all: true, verify: false, resolve: true })
-  assert.deepEqual(names(steps), ['lint', 'story', 'coverage', 'honesty', 'focus', 'captions', 'picture', 'timeline', 'preview', 'qa', 'resolve'])
+  assert.deepEqual(names(steps), ['lint', 'story', 'coverage', 'honesty', 'focus', 'captions', 'picture', 'times', 'timeline', 'preview', 'qa', 'resolve'])
   assert.ok(args(steps, 'focus').includes('--final'))
   assert.ok(!args(steps, 'qa').includes('--changed'))
   assert.ok(args(steps, 'qa').includes('--final'), 'the final scan runs in a final build')
@@ -48,8 +48,14 @@ test('by default the captions step is yt audio captions, run on the cut list', (
 
 test('the voice-to-picture check runs after the captions and before the timeline, whatever the voice (it decides itself)', () => {
   const steps = buildSteps('/v/cut.json', { config, root: '/v' })
-  assert.deepEqual(names(steps).slice(5, 9), ['focus', 'captions', 'picture', 'timeline'])
+  assert.deepEqual(names(steps).slice(5, 10), ['focus', 'captions', 'picture', 'times', 'timeline'])
   assert.deepEqual(args(steps, 'picture'), ['audio', 'picture', '/v/cut.json'])
+})
+
+test('the word hand-off for the scenes (yt audio times) runs right after the picture check, on the same voice', () => {
+  const steps = buildSteps('/v/cut.json', { config, root: '/v' })
+  assert.equal(names(steps)[names(steps).indexOf('picture') + 1], 'times')
+  assert.deepEqual(args(steps, 'times'), ['audio', 'times', '/v/cut.json'])
 })
 
 test('stops at the first failing step, shows its last lines, and logs the times', async () => {

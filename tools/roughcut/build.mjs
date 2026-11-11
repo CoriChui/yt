@@ -52,6 +52,8 @@ export function buildSteps(cutFile, { config, root, final = false, all = false, 
   // every number and name said must be on screen at the word: an error with a real timed voice, a warning with a draft
   // (yt audio picture; it passes with one line when there is neither)
   steps.push({ name: 'picture', argv: [YT, 'audio', 'picture', cutFile] })
+  // the start of each script word per motion shot, for the scenes' `times` prop (yt audio times; one line when there is no voice)
+  steps.push({ name: 'times', argv: [YT, 'audio', 'times', cutFile] })
   steps.push(
     { name: 'timeline', argv: y('timeline', cutFile, '--focus') },
     { name: 'preview', argv: y('preview', cutFile, '--focus') },
