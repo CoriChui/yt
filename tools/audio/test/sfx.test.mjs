@@ -10,7 +10,7 @@ import { test } from 'node:test';
 
 import { readCut } from '../../roughcut/lib/cut.mjs';
 import { lint } from '../../roughcut/lib/lint.mjs';
-import { cueCeilingDb, limitCues, peakDb, placeSfx, readSfx, sfxBed, sfxFilter, sfxSettings, toPreviewTime } from '../lib/sfx.mjs';
+import { cueChain, cueCeilingDb, limitCues, limitedSfx, peakDb, placeSfx, readSfx, renderCueFiles, sfxBed, sfxFilter, sfxSettings, toPreviewTime } from '../lib/sfx.mjs';
 import { voiceMixArgs } from '../../roughcut/lib/voice-mix.mjs';
 
 const has = (names) => (f) => names.includes(f);
@@ -214,4 +214,71 @@ test('readSfx: a library cue is unchanged', () => {
   assert.deepEqual(problems, []);
   assert.deepEqual(got, [{ at: 1, file: 'tick.wav', gain: -6, pitch: 0 }]);
   assert.ok(!('meme' in got[0]));
+});
+
+test('sfxFilter output unchanged after the cueChain split', () => {
+  // recorded before cueChain existed: the preview mix must not change
+  const placed = [{ file: 'tick.wav', gain: -9, pitch: 0, startSec: 1, durSec: 0.5 }, { file: 'pop.wav', gain: -12.345, pitch: 12, startSec: 2.25, durSec: 1 }, { file: 'z.wav', gain: -3, pitch: -5, startSec: 0.004, durSec: 0.1 }];
+  assert.equal(
+    sfxFilter(placed, 6, { tailMs: 150 }),
+    '[0:a]atrim=duration=0.500,asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,afade=t=out:st=0.350:d=0.150,volume=-9dB,adelay=1000|1000[c0];[1:a]atrim=duration=1.000,asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,asetrate=96000,aresample=48000,atempo=0.5,afade=t=out:st=0.850:d=0.150,volume=-12.35dB,adelay=2250|2250[c1];[2:a]atrim=duration=0.100,asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,asetrate=35959,aresample=48000,atempo=1.3348,afade=t=out:st=0.000:d=0.100,volume=-3dB,adelay=4|4[c2];[c0][c1][c2]amix=inputs=3:normalize=0:dropout_transition=0,apad=whole_dur=6.000,atrim=duration=6.000[sfx]',
+  );
+  assert.equal(
+    sfxFilter([placed[0]], 6, { tailMs: 0 }),
+    '[0:a]atrim=duration=0.500,asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,volume=-9dB,adelay=1000|1000[c0];[c0]anull,apad=whole_dur=6.000,atrim=duration=6.000[sfx]',
+  );
+  // one cue's chain: no delay and no output label
+  assert.equal(cueChain(placed[0], 2, { tailMs: 150 }), '[2:a]atrim=duration=0.500,asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,afade=t=out:st=0.350:d=0.150,volume=-9dB');
+});
+
+test('renderCueFiles: rendered cue peak equals the preview\'s limited level within 1 dB', () => {
+  const dir = tmp();
+  fixtureTone(dir, 'loud.wav', { vol: 0.9, sec: 0.5 });
+  const voice = fixtureTone(dir, 'voice.wav', { vol: 0.5, hz: 200, sec: 2 });
+  const cut = { sfx: [{ at: 1, file: 'loud.wav', gain: 0, pitch: 0 }] };
+  const config = { audio: { sfx: { dir } } };
+  const vp = peakDb(voice);
+  const lim = limitedSfx(cut, { config, voicePeak: vp, timelineStarts: [0], previewStarts: [0], totalSec: 3 });
+  assert.equal(lim.cues.length, 1);
+  assert.ok(lim.cues[0].gain < 0, 'the cue was turned down');
+  // the preview bed, from the same cut and voice
+  const bedFile = path.join(dir, 'bed.wav');
+  sfxBed(cut, { config, voicePeak: vp, timelineStarts: [0], previewStarts: [0], totalSec: 3, out: bedFile });
+  const outDir = path.join(dir, 'cues');
+  const [r] = renderCueFiles(lim.cues, lim.files, { tailMs: lim.tailMs, outDir });
+  assert.equal(path.dirname(r.file), outDir);
+  assert.match(path.basename(r.file), /^loud-[0-9a-f]{16}\.wav$/);
+  assert.equal(r.at, 1);
+  assert.ok(Math.abs(r.durSec - 0.5) < 0.01, `length ${r.durSec}`);
+  const rp = peakDb(r.file);
+  const bp = peakDb(bedFile);
+  assert.ok(Math.abs(rp - bp) <= 1, `rendered cue ${rp} vs preview bed ${bp}`);
+  assert.ok(rp <= cueCeilingDb(vp, 12) + 0.6, `rendered cue ${rp} over the ceiling`);
+  const probe = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=channels,sample_rate', '-of', 'csv=p=0', r.file], { encoding: 'utf8' }).stdout.trim();
+  assert.equal(probe, '48000,2');
+  // the same cue again reuses the file; another gain is another file
+  const m1 = fs.statSync(r.file).mtimeMs;
+  assert.equal(renderCueFiles(lim.cues, lim.files, { tailMs: lim.tailMs, outDir })[0].file, r.file);
+  assert.equal(fs.statSync(r.file).mtimeMs, m1);
+  const [q] = renderCueFiles([{ ...lim.cues[0], gain: lim.cues[0].gain - 3 }], lim.files, { tailMs: lim.tailMs, outDir });
+  assert.notEqual(q.file, r.file);
+  fs.rmSync(dir, { recursive: true });
+});
+
+test('limitedSfx: no cues is null; a meme cue keeps its 6 dB ceiling, a library cue its 12', () => {
+  assert.equal(limitedSfx({ sfx: [] }, { config: {}, voicePeak: -3, timelineStarts: [0], previewStarts: [0], totalSec: 3 }), null);
+  const dir = tmp();
+  const out = path.join(dir, 'out');
+  fs.mkdirSync(path.join(out, 'memes'), { recursive: true });
+  fixtureTone(path.join(out, 'memes'), 'wow.wav', { vol: 0.9 });
+  fixtureTone(dir, 'wow.wav', { vol: 0.9 });
+  const config = { paths: { output: out }, audio: { sfx: { dir } }, memes: { maxBelowVoiceDb: 6, vault: '~/MemeVault' } };
+  const cut = { sfx: [{ at: 0, file: 'wow.wav', gain: 0, pitch: 0 }, { at: 1, file: 'wow.wav', gain: 0, pitch: 0, meme: 'wow' }] };
+  const lim = limitedSfx(cut, { config, voicePeak: -6, timelineStarts: [0], previewStarts: [0], totalSec: 3 });
+  const peak = peakDb(path.join(dir, 'wow.wav'));
+  assert.ok(Math.abs(peak + lim.cues[0].gain - -18) < 0.01);
+  assert.ok(Math.abs(peak + lim.cues[1].gain - -12) < 0.01);
+  assert.equal(lim.files['wow.wav'], path.join(dir, 'wow.wav'));
+  assert.equal(lim.files['meme:wow.wav'], path.join(out, 'memes', 'wow.wav'));
+  fs.rmSync(dir, { recursive: true });
 });

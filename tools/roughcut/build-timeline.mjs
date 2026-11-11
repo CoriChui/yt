@@ -11,10 +11,12 @@ import os from 'node:os'
 import path from 'node:path'
 import { expandHome } from '../core/lib/project.mjs'
 import { outputProblem } from '../audio/lib/args.mjs'
+import { limitedSfx, peakDb, renderCueFiles } from '../audio/lib/sfx.mjs'
 import { captionOverlay } from './lib/captions.mjs'
 import { overruns, readCut } from './lib/cut.mjs'
 import { buildFcpxml, frames as toFrames } from './lib/fcpxml.mjs'
 import { validateFcpxml } from './lib/fcpxml-validate.mjs'
+import { memeBeatGains } from './lib/meme-levels.mjs'
 import { musicBed } from './lib/music.mjs'
 import { beatMarkers, importFile, importFileName } from './lib/resolve.mjs'
 import { renderSpeed } from './lib/retime.mjs'
@@ -103,6 +105,10 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
   if (missing.length) throw new Error(`can't read the media:\n  ${missing.join('\n  ')}`)
   const over = overruns(cut, probes)
   if (over.length) throw new Error(`clips past the end of their file:\n  ${over.join('\n  ')}`)
+  // the voice's peak, measured once and only when something is held under it: the sound cues and the meme clips
+  const voicePeak = voice && (cut.sfx?.length || cut.beats.some(b => b.meme !== undefined)) ? peakDb(voice.file) : null
+  // meme clips are turned down on their timeline clip, the same as in the preview (measured on the recordings as written)
+  const memes = memeBeatGains(cut, { config, voicePeak })
   // a beat with a focus render (focus: { 'focus-<i>': file }) plays the render, already cut and retimed;
   // a beat that changes speed without one becomes a retimed clip of its own
   const media = { ...cut.media, ...(focus ?? {}) }
@@ -140,10 +146,18 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
   let bed = musicBed(cut, beatSec, outFile.replace(/\.fcpxml$/i, '') + '-music.wav')
   if (bed) bed = { ...bed, file: contentName(bed.file) }
   const timelineSec = beatSec.reduce((a, b) => a + b, 0)
+  // the sound cues, placed and held under the voice the same way as in the preview, each rendered to its own file at whole-frame starts
+  const beatStarts = beatSec.map((_, i) => beatSec.slice(0, i).reduce((a, b) => a + b, 0))
+  const sfx = limitedSfx(cut, { config, voicePeak, timelineStarts: beatStarts, previewStarts: beatStarts, totalSec: timelineSec })
+  const cueDir = path.join(out, 'build', 'cues')
+  const cues = sfx ? renderCueFiles(sfx.cues, sfx.files, { tailMs: sfx.tailMs, outDir: cueDir }).map((c, i) => ({
+    file: c.file, startFrame: Math.round(c.startSec * cut.fps), durFrames: Math.max(1, toFrames(c.durSec, cut.fps)),
+    name: c.meme !== undefined ? `Meme sound ${c.meme}` : `Sound cue ${sfx.cues[i].file}`,
+  })) : []
   const srt = path.resolve(root, expandHome(config.captions.srt ?? 'captions.srt'))
   let captions = !noCaptions && fs.existsSync(srt) ? captionOverlay(srt, timelineSec, config.captions, path.join(out, 'preview', 'captions-overlay.mov')) : null
   if (captions) captions = { ...captions, file: contentName(captions.file, fs.readFileSync(`${captions.file}.key`, 'utf8')) }
-  const { xml, totalSec, problems } = buildFcpxml(cut, probes, bed, captions, voice)
+  const { xml, totalSec, problems } = buildFcpxml(cut, probes, bed, captions, voice, { cues, beatGains: memes.gains })
   fs.mkdirSync(out, { recursive: true })
   fs.writeFileSync(outFile, xml)
   const check = validateFcpxml(outFile, { dtd: expandHome(config.fcpxml.dtd.file) })
@@ -175,6 +189,8 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
   if (bed) console.log(`  music bed: ${bed.file} (${bed.placed.length} cues, its own audio track)`)
   if (captions) console.log(`  captions: ${captions.file}${captions.fresh ? ' (new)' : ''} on track V2`)
   if (voice) console.log(`  voice: ${voice.file} (${voice.pieces.length} lines, its own audio track)`)
+  if (sfx) console.log(`  sound cues: ${cueDir} (${cues.length} cues, their own audio track)`)
+  for (const n of [...memes.notes, ...(sfx?.notes ?? [])]) console.log(`  note: ${n}`)
   for (const w of voice?.warnings ?? []) console.log(`  warning: ${w}`)
   for (const p of problems) console.log(`  problem: ${p}`)
   if (path.basename(handoff) === 'next-import.lua') console.log(`  Resolve: Workspace > Scripts > ${config.resolve.scriptName} imports it into the project "${config.resolve.project ?? config.slug}"`)
