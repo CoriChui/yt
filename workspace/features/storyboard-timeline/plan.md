@@ -72,6 +72,8 @@ Modified: `tools/roughcut/cut.mjs` (runStory, preview command), `tools/roughcut/
 
 ### Task 1: Fixtures, scale probe, and the three config numbers
 
+Decision (browser check): `minBlockPx` 6, `lanePx` 1100 and `tickBreaks` [300, 900] hold. The lane scrolls sideways when blocks would drop under 6 px; it never wraps. Ticks every 10 s, 30 s and 60 s read fine at 36 and 80 beats.
+
 **Files:**
 - Create: `tools/storyboard/test/fixtures/placeholder-cut.json`, `tools/storyboard/test/helpers.mjs`, `tools/storyboard/test/helpers.test.mjs`
 - Modify: `config/defaults.json` (add `storyboard.timeline`), `schema/video.schema.json:102` (storyboard block)

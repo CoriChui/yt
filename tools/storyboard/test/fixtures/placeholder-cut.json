@@ -1,0 +1,19 @@
+{
+  "name": "Placeholder cut",
+  "fps": 30,
+  "media": {},
+  "beats": [
+    { "scene": "S01", "label": "Opening", "placeholder": 6, "note": "the finished thing runs on its own", "evidence": "render", "shows": "artifact", "peak": "reveal", "goal": true, "voice": "Here is the timer, already counting down." },
+    { "scene": "S01", "label": "The question", "placeholder": 4, "note": "one plain sentence about the result", "shows": "card", "voice": "Does it ring on time?" },
+    { "scene": "S02", "label": "Setup", "placeholder": 8, "note": "the first attempt", "evidence": "log", "shows": "process", "decisions": ["D1"] },
+    { "scene": "S02", "label": "First run", "placeholder": 7, "evidence": "footage", "shows": "process", "voice": "The first run was a little early. It rang at the wrong second and it kept on ringing well past the moment it should have stopped, so the next step was to find out why that happened and fix it." },
+    { "scene": "S02", "label": "How a timer works", "placeholder": 5, "note": "an illustration of the loop", "evidence": "illustration", "shows": "explain" },
+    { "scene": "S02", "label": "Laugh", "meme": "placeholder-meme", "placeholder": 2 },
+    { "scene": "S03", "label": "The fix", "placeholder": 9, "evidence": "report", "shows": "process", "decisions": ["D2"] },
+    { "scene": "S03", "label": "Second run", "placeholder": 6, "evidence": "footage", "shows": "artifact", "peak": "fail" },
+    { "scene": "S03", "label": "Demo", "placeholder": 10, "evidence": "render", "shows": "artifact" },
+    { "scene": "S04", "label": "Loose beat", "placeholder": 3 },
+    { "scene": "S04", "label": "Result", "placeholder": 8, "evidence": "render", "shows": "artifact", "voice": "It rang on time." },
+    { "scene": "S04", "label": "Close", "placeholder": 4, "shows": "card" }
+  ]
+}
