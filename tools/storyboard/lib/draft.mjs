@@ -83,7 +83,7 @@ const voicedLines = (raw) => raw.beats.map((b, i) => ({ n: i + 1, line: typeof b
  * opts: say (null for "no say on this machine"), ff (voice file ffmpeg), run (preview ffmpeg), recording (the
  * OBS check), now. Returns { dest, sidecar (the object written), sidecarFile, notes }.
  */
-export async function makeDraft(ctx, { say, ff, run, recording = () => isRecording(ctx.config, ctx.root), now = new Date() } = {}) {
+export async function makeDraft(ctx, { say, ff, run, recording = () => isRecording(ctx.config, ctx.root), now = new Date(), plan: planner = planFrames } = {}) {
   if (recording()) throw new Error(RECORDING_MESSAGE)
   const { root, config, file, raw } = ctx
   const motion = ctx.motion === undefined ? motionListFor(file, root) : ctx.motion
@@ -95,8 +95,18 @@ export async function makeDraft(ctx, { say, ff, run, recording = () => isRecordi
   // an old sidecar must not outlive a run that dies half way
   fs.rmSync(paths.sidecar, { force: true })
 
-  const plan = planFrames(raw, { config, motion })
-  const pictureFor = draftPictures(plan)
+  const notes = []
+  const plan = planner(raw, { config, motion })
+  // a picture that vanished after the plan was made never aborts a draft: the beat falls back to its slate or its
+  // source frame, and the note names the beat and the file
+  const pick = draftPictures(plan)
+  const pics = read.beats.map((b, i) => {
+    const pic = pick(i, b)
+    if (!pic || fs.existsSync(pic.file)) return pic
+    notes.push(`beat ${i + 1}${raw.beats[i].label ? ` "${raw.beats[i].label}"` : ''}: its picture ${pic.file} is gone, so the draft shows ${b.kind === 'placeholder' ? 'the slate' : 'the source'} instead`)
+    return null
+  })
+  const pictureFor = (i) => pics[i]
   // a placeholder with no picture plays its slate: made here, the same way yt cut timeline makes them
   const needSlate = read.beats.filter((b, i) => b.kind === 'placeholder' && !pictureFor(i, b))
   if (needSlate.length) withSlates({ ...read, beats: needSlate }, path.join(out, 'slates'), config.look)
@@ -104,7 +114,6 @@ export async function makeDraft(ctx, { say, ff, run, recording = () => isRecordi
   // the temporary voice
   const voice = { name: config.preview?.voice?.name ?? 'Samantha', wpm: config.preview?.voice?.wpm ?? 165 }
   const lines = voicedLines(raw)
-  const notes = []
   const sayOn = say === null ? false : say === undefined ? sayAvailable() : true
   if (!sayOn) notes.push('no draft voice: say not found')
   const voiceKey = { ...voice, hash: hash(lines.map((x) => [x.n, x.line])) }

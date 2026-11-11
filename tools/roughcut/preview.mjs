@@ -88,16 +88,18 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
     const pick = !picture && useFocus && b.fx && !slate ? pickFocus(focusDir(config), b) : null;
     const focused = !!pick || !!slate || !!picture;
     const src = picture ? picture.file : slate ?? (pick ? pick.file : cut.media[b.src]);
+    // a picture shorter than its beat (a short render, footage that ends early) holds its last frame to the full beat length (tpad, then -t),
+    // so the part is always len long and the beats after it never move
     // a still holds for the whole beat; read once it would be one frame and the part would come out about 1 s
     const still = !!picture && /\.(png|jpe?g)$/i.test(src);
     const { inSec, readSec, speed } = previewInput(b, focused);
     const len = b.durSec / (b.speed ?? 1);
     const label = previewLabel(cut, i, starts);
     const memeGain = memes.gains[i] ?? 0;
-    const key = segmentKey([src, fs.statSync(src).mtimeMs, inSec, readSec, speed, label, height, 'pad1', b.mute || picture ? 'mute' : '', ...(still ? ['loop'] : []), ...(memeGain ? ['meme', memeGain] : [])]);
+    const key = segmentKey([src, fs.statSync(src).mtimeMs, inSec, readSec, speed, label, height, 'pad2', b.mute || picture ? 'mute' : '', ...(still ? ['loop'] : []), ...(memeGain ? ['meme', memeGain] : [])]);
     const part = path.join(parts, `${key}.mp4`);
     if (!fs.existsSync(part)) {
-      const v = `setpts=(PTS-STARTPTS)/${speed},scale=${width}:${height}:force_original_aspect_ratio=decrease:flags=lanczos,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:color=${pad},fps=30,tpad=stop_mode=clone:stop_duration=1,format=yuv420p,drawtext=text='${drawtextEscape(label)}':x=24:y=h-th-18:fontsize=${Math.round(height / 54)}:fontcolor=0x7c7c8c:box=1:boxcolor=${pad}@0.7:boxborderw=8`;
+      const v = `setpts=(PTS-STARTPTS)/${speed},scale=${width}:${height}:force_original_aspect_ratio=decrease:flags=lanczos,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:color=${pad},fps=30,tpad=stop_mode=clone:stop_duration=${len},format=yuv420p,drawtext=text='${drawtextEscape(label)}':x=24:y=h-th-18:fontsize=${Math.round(height / 54)}:fontcolor=0x7c7c8c:box=1:boxcolor=${pad}@0.7:boxborderw=8`;
       // a draft's picture is silent: a render's own sound would play under the draft voice
       const audio = !picture && hasAudio(src) && !b.mute;
       const args = ['-v', 'error', ...(still ? ['-loop', '1', '-framerate', '30'] : []), '-ss', String(inSec), '-t', String(readSec), '-i', src];

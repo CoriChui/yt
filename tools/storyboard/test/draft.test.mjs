@@ -239,3 +239,36 @@ test('a real small draft in a folder with spaces, #, ?, %, quotes and non-Latin 
   const audio = spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'a', '-show_entries', 'stream=index', '-of', 'csv=p=0', r.dest], { encoding: 'utf8' }).stdout.trim()
   assert.notEqual(audio, '')
 })
+
+// the picture's own frames at 30 fps, in seconds: the container takes the longer of picture and sound, which hid a short picture
+const durOf = (f) => Number(spawnSync('ffprobe', ['-v', 'error', '-count_packets', '-select_streams', 'v', '-show_entries', 'stream=nb_read_packets', '-of', 'csv=p=0', f], { encoding: 'utf8' }).stdout) / 30
+
+test('a render or footage shorter than its beat is held to the full beat length, so the sidecar never drifts', { skip, timeout: 240000 }, async () => {
+  const { preview } = await import('../../roughcut/preview.mjs')
+  const p = project()
+  const clip = path.join(p.dir, 'short.mp4')
+  const mk = (f, d) => assert.equal(spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', `color=c=0x202030:s=320x180:r=30:d=${d}`, '-pix_fmt', 'yuv420p', f]).status, 0)
+  mk(clip, 1)
+  const render = path.join(p.dir, 'render.mp4')
+  mk(render, 0.5)
+  const cut = { ...p.cut, media: { A: clip }, beats: [{ label: 'Short footage', src: 'A', in: 0, dur: 4 }, { label: 'Short render', src: 'A', in: 0, dur: 4 }, { label: 'Fine', src: 'A', in: 0, dur: 1 }] }
+  fs.writeFileSync(p.file, JSON.stringify(cut))
+  const ctx = { root: p.root, config: { ...loadConfig(p.root).config, storyboard: { draftHeight: 144 } }, file: p.file, raw: cut }
+  const r = preview(ctx, { height: 144, pictureFor: (i) => (i === 1 ? { file: render } : null), voiceOverride: { file: null, pieces: [] } })
+  assert.deepEqual(r.partLens, [4, 4, 1])
+  assert.ok(Math.abs(durOf(r.dest) - 9) < 0.15, `the video is ${durOf(r.dest)} s, the parts add up to 9`)
+  const plain = preview(ctx, { height: 144 })
+  assert.ok(Math.abs(durOf(plain.dest) - 9) < 0.15, `the plain preview is ${durOf(plain.dest)} s`)
+})
+
+test('a picture file that vanished after planning falls back to the beat\'s source and a note; the draft does not abort', async () => {
+  const p = project()
+  const gone = path.join(p.dir, 'gone-render.mp4')
+  const plan = (raw) => raw.beats.map((b, i) => (i === 1 ? { beat: 2, kind: 'motion', file: gone, status: 'final' } : { beat: i + 1, kind: 'footage', source: p.cut.media.A, t: 1, status: 'final' }))
+  const run = []
+  const r = await makeDraft(p.ctx(), { recording: () => false, say: null, ff: fakeFf(), run: fakeRun(run), plan })
+  assert.ok(fs.existsSync(r.dest))
+  assert.ok(r.notes.some((n) => /beat 2 "Two".*gone-render\.mp4.*gone/.test(n)), r.notes.join('|'))
+  assert.deepEqual(r.sidecar.notes, r.notes)
+  assert.ok(!run.some((a) => a.includes(gone)), 'the missing file is never an ffmpeg input')
+})
