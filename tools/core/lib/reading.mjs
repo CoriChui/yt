@@ -35,9 +35,9 @@ export function shownTexts(props) {
 
 /**
  * The words a viewer has to read in beat `n`: a graphic's drawn text (all its shots in motion.json), a footage
- * beat's `held` label and `verify` text. Never the voice.
+ * beat's `held` label. Never `verify` (proof text for the OCR check, not words the viewer must read) and never the voice.
  */
 export function beatReadText(beat, n, shots = []) {
   if (beat.type === 'graphic') return [...new Set((shots ?? []).filter(s => s.beat === n).flatMap(s => shownTexts(s.props)))].join(' ')
-  return [...strings(beat.held), ...strings(beat.verify)].join(' ')
+  return strings(beat.held).join(' ')
 }

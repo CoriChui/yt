@@ -26,9 +26,9 @@ test('shownTexts: drawn text only, no file refs, no repeats', () => {
   assert.deepEqual(shownTexts(props), ['One', 'a b'])
 })
 
-test('beatReadText: a graphic reads its shots, footage reads held and verify, never the voice', () => {
+test('beatReadText: a graphic reads its shots, footage reads its held label only, never verify or the voice', () => {
   const shots = [{ beat: 2, props: { text: 'one two three' } }, { beat: 3, props: { text: 'other' } }]
   assert.equal(beatReadText({ type: 'graphic', voice: 'lots of spoken words here' }, 2, shots), 'one two three')
-  assert.equal(beatReadText({ type: 'footage', src: 'A', held: 'a held label', verify: ['PASS 12', 'done'] }, 1, shots), 'a held label PASS 12 done')
+  assert.equal(beatReadText({ type: 'footage', src: 'A', held: 'a held label', verify: ['PASS 12', 'done'] }, 1, shots), 'a held label')
   assert.equal(beatReadText({ type: 'footage', src: 'A', voice: 'x y z' }, 1, shots), '')
 })
