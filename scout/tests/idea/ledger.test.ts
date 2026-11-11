@@ -52,6 +52,7 @@ describe('the forecast ledger', () => {
     expect(configVersion({ ...c, weights: { ...c.weights, demand: { ...c.weights.demand, weight: 19 } } })).not.toBe(v);
     expect(configVersion({ ...c, winnerX: { ...c.winnerX, value: 4 } })).not.toBe(v);
     expect(configVersion({ ...c, decay: { ...c.decay, points: [[1, 0.3], [28, 1]] } })).not.toBe(v);
+    expect(configVersion({ ...c, minChecked: { ...c.minChecked, value: 30 } })).not.toBe(v);
     expect(configVersion({ ...c, winnerX: { ...c.winnerX, reason: 'other words' } })).toBe(v);
     expect(configVersion({ ...c, reportsDir: '/elsewhere' })).toBe(v);
   });

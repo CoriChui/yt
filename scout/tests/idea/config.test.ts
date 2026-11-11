@@ -25,6 +25,8 @@ describe('loadIdeaConfig', () => {
     expect(c.smallChannel).toMatchObject({ min: 1000, max: 10000 });
     expect(c.thin).toMatchObject({ minSmall: 12, cap: 60 });
     expect(c.subsPer1k).toMatchObject({ low: 0.5, high: 4.6 });
+    expect(c.minChecked.value).toBe(20);
+    expect(c.minChecked.reason).toMatch(/2026-11-11/);
     expect(c.decay.points[2]).toEqual([28, 1]);
   });
   it('expands ~ in the reports folder', () => {

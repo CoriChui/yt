@@ -17,7 +17,7 @@ const stats: NicheStats = {
   day28: { p25: 2000, p50: 10000, p75: 30000 }, viewsPerDay: 900, likesPer1k: 38, commentsPer1k: 4, lengthMin: 11,
 };
 const noSignals: SignalMatch = { recent: [], asks: [] };
-const base = { stats, made: [], typed: ['a', 'b'], searches: 4, signals: noSignals, effortDays: 4, trendLifeDays: 30, failures: {} };
+const base = { stats, made: [], madeChecked: 50, typed: ['a', 'b'], searches: 4, signals: noSignals, effortDays: 4, trendLifeDays: 30, failures: {} };
 const part = (parts: Part[], key: string) => parts.find((p) => p.key === key)!;
 
 const judge = (over: Partial<Judge> = {}): Record<string, unknown> => ({
@@ -88,7 +88,7 @@ describe('codeParts', () => {
     const p = codeParts({ ...base, made: [{ url: 'x', title: 't', channel: 'c', views: 1 }, { url: 'y', title: 't', channel: 'c', views: 1 }] }, cfg);
     expect(part(p, 'demand').score).toBe(60);
     expect(part(p, 'breakout').score).toBe(60);
-    expect(part(p, 'competition').score).toBe(70);
+    expect(part(p, 'competition').score).toBe(96);
     expect(part(p, 'trend').score).toBe(0);
     expect(p.every((x) => x.kind === 'code')).toBe(true);
     expect(p.reduce((s, x) => s + x.weight, 0)).toBe(60);
@@ -117,6 +117,23 @@ describe('codeParts', () => {
   it('an empty sample fails demand instead of scoring it', () => {
     const empty = { ...stats, n: 0, small: 0, smallWinners: 0, breakoutShare: null, thin: true, day28: null };
     expect(part(codeParts({ ...base, stats: empty }, cfg), 'demand')).toMatchObject({ score: null, failed: 'no videos in the sample' });
+  });
+  it('competition is the share of checked videos not about the idea', () => {
+    const m = (n: number) => Array.from({ length: n }, (_, i) => ({ url: `u${i}`, title: 't', channel: 'c', views: 1 }));
+    expect(part(codeParts({ ...base, made: m(14), madeChecked: 50 }, cfg), 'competition').score).toBe(72);
+    expect(part(codeParts({ ...base, made: m(7), madeChecked: 41 }, cfg), 'competition').score).toBe(83);
+    expect(part(codeParts({ ...base, made: m(20), madeChecked: 20 }, cfg), 'competition').score).toBe(0);
+  });
+  it('competition fails, with the count, when fewer than 20 videos were checked', () => {
+    const c = part(codeParts({ ...base, made: [{ url: 'u', title: 't', channel: 'c', views: 1 }], madeChecked: 8 }, cfg), 'competition');
+    expect(c.score).toBeNull();
+    expect(c.failed).toBe('too few checked (8)');
+    expect(overall([c], null, cfg).partial).toBe(true);
+  });
+  it('competition fails when the checked count is not in the evidence', () => {
+    const c = part(codeParts({ ...base, made: [], madeChecked: null }, cfg), 'competition');
+    expect(c.score).toBeNull();
+    expect(c.failed).toMatch(/checked/);
   });
   it('says how many recent videos were checked for competition', () => {
     const c = part(codeParts({ ...base, made: [], madeChecked: 50 }, cfg), 'competition');

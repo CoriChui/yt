@@ -9,8 +9,6 @@ export const LABELS: Record<PartKey, string> = {
 
 /** Demand bonus when YouTube suggests every one of the idea's searches; fewer get their share. */
 const SUGGESTION_MAX = 20;
-/** Competition: points lost per video made on it in the last 30 days. */
-const PER_MADE = 15;
 /** Trend: points per recent signal about the idea. */
 const PER_SIGNAL = 20;
 /** Influence: HN points per influence point, points per other signal, and the bonus for a maker above the niche. */
@@ -66,12 +64,15 @@ export function codeParts(i: CodeInput, cfg: IdeaConfig): Part[] {
     ? mk('breakout', clamp(s.thin ? shrink(s.breakoutShare * 200) : s.breakoutShare * 200), `${s.smallWinners} of ${s.small} small-channel videos beat ${cfg.winnerX.value}x their usual views${s.thin ? ' (too thin to judge)' : ''}`)
     : mk('breakout', null, 'no small-channel videos', [], sampleFailed ?? 'no small-channel videos');
 
+  // competition is the share of the checked videos that are not about the idea; a short list is no basis for a share
+  const checked = i.madeChecked ?? null;
+  const tooFew = i.made && (checked === null ? 'the number of videos checked is not in the evidence: run idea-gather again' : checked < cfg.minChecked.value ? `too few checked (${checked})` : undefined);
   const competition = i.made
-    ? mk('competition', clamp(100 - PER_MADE * i.made.length),
-        i.madeChecked != null
-          ? `${i.made.length} of the ${i.madeChecked} most-viewed recent videos on the topic are about this idea`
+    ? mk('competition', checked ? clamp(100 * (1 - i.made.length / checked)) : 0,
+        checked !== null
+          ? `${i.made.length} of the ${checked} most-viewed recent videos on the topic are about this idea`
           : `${i.made.length} made in the last 30 days`,
-        i.made.map((m) => m.url))
+        i.made.map((m) => m.url), tooFew || undefined)
     : mk('competition', null, 'not checked', [], i.failures.made ?? 'not checked in the quick pass');
 
   const ends = i.trendLifeDays < i.effortDays + cfg.buildBufferDays.value;

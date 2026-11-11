@@ -15,6 +15,7 @@ thin:         { minSmall: 12, cap: 60, reason: "fewer small-channel videos than 
 tieGap:       { value: 5, reason: "judges and data vary by about this much" }
 trendDays:    { value: 14, reason: "signals older than two weeks are not a trend" }
 buildBufferDays: { value: 7, reason: "upload comes about a week after the build starts" }
+minChecked:   { value: 20, reason: "competition is a share of the videos checked; under 20 checked a share is noise, so the part fails instead of guessing. Owner approved 2026-11-11" }
 verdict:      { go: 65, change: 45, reason: "go at 65+, change at 45 to 64, drop under 45" }
 decay:
   # share of day-28 views a video has by this age (days); ages in between are interpolated
