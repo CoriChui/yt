@@ -41,6 +41,11 @@ test('a preview spec is told from a cut list by its options', () => {
   assert.equal(isPreviewSpec(null), false);
 });
 
+test('an option idea is optional, but when given it must be one text sentence', () => {
+  assert.deepEqual(checkSpec(spec({ options: [{ ...spec().options[0], idea: 'It rings at zero.' }] }), 6), []);
+  assert.match(checkSpec(spec({ options: [{ ...spec().options[0], idea: 5 }] }), 6).join('\n'), /"idea" must be text/);
+});
+
 test('a spec is checked: ids, check status, a source for checked options, replaced beats in order, known draw types', () => {
   assert.deepEqual(checkSpec(spec(), 6), []);
   const bad = spec();
@@ -166,7 +171,7 @@ function project() {
   const s = {
     slug: 'two-ways', title: 'Two ways', cut: 'cut.json',
     options: [
-      { id: 'keep', title: 'Keep it', check: { status: 'unchecked' }, replaces: [2], panels: [{ sec: 2, shows: 'process', draw: [{ type: 'screen', label: 'the second beat' }] }] },
+      { id: 'keep', title: 'Keep it', idea: 'The old card stays, nothing new to learn.', check: { status: 'unchecked' }, replaces: [2], panels: [{ sec: 2, shows: 'process', draw: [{ type: 'screen', label: 'the second beat' }] }] },
       { id: 'card', title: 'A card', check: { status: 'holds', source: 'a log' }, replaces: [2, 3], panels: [{ sec: 3, shows: 'card', voice: 'two words', draw: [{ type: 'text', text: 'a card' }] }] },
     ],
   };
@@ -182,6 +187,8 @@ test('a sketch preview is one page with every option, stamped with the cut list,
   const html = fs.readFileSync(r.page, 'utf8');
   assert.match(html, /<h2 id="h-keep">Keep it<\/h2>/);
   assert.match(html, /<h2 id="h-card">A card<\/h2>/);
+  assert.match(html, /<p class="idea">The old card stays, nothing new to learn\.<\/p>/);
+  assert.equal((html.match(/class="idea"/g) ?? []).length, 1);
   assert.match(html, /checked: holds/);
   assert.match(html, /<svg viewBox="0 0 320 180"/);
   assert.match(html, /<video controls/);

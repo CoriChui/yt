@@ -15,6 +15,7 @@ yt cut preview preview-options.json --no-voice
 
 One page, `<output>/previews/<slug>/index.html`. It opens from disk and needs no server. For each option:
 
+- Its idea sentence, if the option has an `idea`: one line under the heading, above the clips. For a motion shot it is the sentence the shot is built from (see [design a motion shot](design-a-motion-shot.md)). An option without one shows no line.
 - A pacing strip: the cut as it is now, and the cut with the option's sketches in place of the beats it replaces. Block colours are the beat kinds (`shows`), a diamond marks a peak.
 - The beats as they are now: a clip of the cut's preview and a still of each, with the same draft voice.
 - The sketches, rough and hand-drawn, each with its seconds, its voice line and its check badge.

@@ -32,6 +32,7 @@ The JSON file that `yt cut preview <spec.json>` reads. How to use it: [preview-o
 {
   "id": "ring-first",
   "title": "Ring first, then a short card",
+  "idea": "The timer ends and the ring says so before a word is spoken.",
   "check": { "status": "holds", "source": "build/timer.test.js, the ring test", "note": "true to the build" },
   "replaces": [3],
   "estimate": { "artifact": 2, "card": 1.5 },
@@ -40,6 +41,7 @@ The JSON file that `yt cut preview <spec.json>` reads. How to use it: [preview-o
 ```
 
 - `id`: unique in the spec. `title`: required.
+- `idea`: optional. One sentence on what the shot tells, in words a stranger gets. The page shows it under the option's heading, above the clips. A spec without it still works. Motion shots should have one: see [design-a-motion-shot.md](../how-to/design-a-motion-shot.md).
 - `check.status`: `holds`, `fails` or `unchecked`. `holds` and `fails` need `check.source`, what the check was run against. `note` is free text.
 - `replaces`: the beat numbers the option takes the place of, in order. They need not be next to each other.
 - `estimate`: optional. Seconds per kind of shot (`artifact`, `process`, `explain`, `card`, `person`) for the strip row, when the panels are not the real pacing.
@@ -80,4 +82,4 @@ The sheet is 320 x 180. A part with coordinates is drawn where it says. A part w
 
 ## Checks on the spec
 
-The run stops and lists every problem when: the slug is missing or not lowercase, an option has no unique id or no title, `check.status` is not one of the three, a checked option has no source, `replaces` is empty, out of range or out of order, an option has no panels, a panel has neither `sec` nor an estimate, a draw type is unknown, or `range` is not `[first, last]`.
+The run stops and lists every problem when: the slug is missing or not lowercase, an option has no unique id or no title, an `idea` is not text, `check.status` is not one of the three, a checked option has no source, `replaces` is empty, out of range or out of order, an option has no panels, a panel has neither `sec` nor an estimate, a draw type is unknown, or `range` is not `[first, last]`.

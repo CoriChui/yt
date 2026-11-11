@@ -51,6 +51,7 @@ export function checkSpec(spec, beatCount) {
     if (!o.id || ids.has(o.id)) out.push(`${where}: needs a unique "id"`)
     ids.add(o.id)
     if (!o.title) out.push(`${where}: needs a "title"`)
+    if (o.idea !== undefined && (typeof o.idea !== 'string' || !o.idea.trim())) out.push(`${where}: "idea" must be text, one sentence on what the shot tells`)
     if (!o.check || !STATUS.has(o.check.status)) out.push(`${where}: check.status must be holds, fails or unchecked`)
     else if (o.check.status !== 'unchecked' && !o.check.source) out.push(`${where}: a checked option names its source (check.source)`)
     const r = o.replaces ?? []
@@ -409,6 +410,7 @@ function html({ spec, rows, beats, media, nowStill, theme, stampShort, voice, vo
       const stage = used.map((x, i) => `<div class="bp" data-voice="${esc(x.p.voice ?? '')}"${i ? ' hidden' : ''}>${m.svgs[x.j]}</div>`).join('')
       return `<section class="opt ${o.check.status}" aria-labelledby="h-${esc(o.id)}">
   <div class="mhead"><h2 id="h-${esc(o.id)}">${esc(o.title)}</h2><span class="verdict v-${o.check.status}">${badge[o.check.status]}</span></div>
+  ${o.idea ? `<p class="idea">${esc(o.idea)}</p>` : ''}
   <p class="meta">Replaces beat${o.replaces.length > 1 ? 's' : ''} ${beatList(o.replaces)} (${nowLen.toFixed(1)} s now, about ${optLen.toFixed(1)} s as sketched${o.estimate ? `; estimate by kind of shot: ${Object.entries(o.estimate).filter(([, v]) => v > 0).map(([k, v]) => `${esc(k)} ${v} s`).join(', ')}` : ''}).${o.check.note ? ` ${esc(o.check.note)}` : ''}${o.check.source ? ` <span class="src">Source: ${esc(o.check.source)}</span>` : ''}</p>
   <div class="pins" data-opt="${esc(o.id)}" data-now="${esc(JSON.stringify(nowSegs))}" data-new="${beats[o.replaces[0] - 1].start}"><button type="button" data-side="now">Pin this frame of Now</button><button type="button" data-side="new">Pin this moment of Option</button></div>
   <div class="cols">
@@ -434,7 +436,7 @@ p{margin:0;max-width:72ch}.eyebrow{font:600 12px/1 ui-monospace,Menlo,monospace;
 .verdict{font:600 13px/1 ui-monospace,Menlo,monospace;padding:5px 9px;border-radius:99px;border:1px solid currentColor}
 .v-holds{color:var(--match)}.v-fails{color:var(--fail)}.v-unchecked{color:var(--graphite)}.v-kept{color:var(--graphite)}
 .pv{font:600 11px/1.3 ui-monospace,Menlo,monospace}
-.meta{font:14px/1.45 system-ui,sans-serif;color:var(--graphite)}.src{font:12px ui-monospace,Menlo,monospace}
+.idea{margin:0;font:600 16px/1.4 system-ui,sans-serif;color:var(--ink)}.meta{font:14px/1.45 system-ui,sans-serif;color:var(--graphite)}.src{font:12px ui-monospace,Menlo,monospace}
 .cols{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media (max-width:760px){.cols{grid-template-columns:1fr}}.cols>*{min-width:0}
 .lab{font:600 12px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;text-transform:uppercase;margin-bottom:8px}.now{color:var(--graphite)}.optl{color:var(--match)}
 video{width:100%;aspect-ratio:16/9;background:#000;border-radius:4px;display:block;margin-bottom:10px}

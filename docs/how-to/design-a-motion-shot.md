@@ -38,6 +38,6 @@ Use this for every new or redone motion shot, before any motion is built. Shots 
 
 - Watch it muted: can you tell the idea from the picture alone?
 - Watch it with the voice: does the picture land on the words?
-- Show the owner the one-sentence idea and the chosen visual idea together with the preview (put the idea sentence in the option's title or note in [preview-options.md](preview-options.md), or beside the render). The owner judges the idea first, then the motion.
+- Show the owner the one-sentence idea and the chosen visual idea together with the preview (put the idea sentence in the option's `idea` field, see [preview-options.md](preview-options.md); the page shows it above the clips). The owner judges the idea first, then the motion.
 
 The build steps, kit pieces and brief template are in [make-a-motion-scene.md](make-a-motion-scene.md).
