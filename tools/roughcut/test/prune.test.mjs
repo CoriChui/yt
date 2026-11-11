@@ -80,7 +80,7 @@ test('isRaw: under a raw folder of the video, or in a folder of that name', () =
 })
 
 test('problems: another project open, an empty project, a Resolve error', () => {
-  assert.match(planPrune(parseInventory(inventory(ROWS)), { ...opts, project: 'other' }).problems[0], /not "other"/)
+  assert.match(planPrune(parseInventory(inventory(ROWS)), { ...opts, project: 'other' }).problems[0], /open, but.*"other".*Nothing was changed/)
   assert.match(planPrune(parseInventory('project=demo\ndone=yes'), opts).problems[0], /no timelines/)
   assert.match(planPrune(parseInventory('error=boom\ndone=yes'), opts).problems[0], /boom/)
   assert.match(formatPlan(planPrune(parseInventory('error=boom'), opts)).join('\n'), /problem: Resolve said: boom/)

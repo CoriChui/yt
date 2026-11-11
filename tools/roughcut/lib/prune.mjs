@@ -55,7 +55,7 @@ export function isRaw(file, rawDirs, root, home) {
 export function planPrune(inv, { keepNewest = 3, pattern = DEFAULT_PATTERN, rawDirs = [], root = null, project = null, home } = {}) {
   const problems = []
   if (inv.error) problems.push(`Resolve said: ${inv.error}`)
-  if (project && inv.project && inv.project !== project) problems.push(`the open project is "${inv.project}", not "${project}": open it, then run again`)
+  if (project && inv.project && inv.project !== project) problems.push(`Resolve has "${inv.project}" open, but this video's project is "${project}". Open "${project}" in Resolve (File > Project Manager), then run again. Nothing was changed.`)
   if (!Number.isInteger(keepNewest) || keepNewest < 1) problems.push('keepNewest must be 1 or more')
   const re = new RegExp(pattern)
   const cands = []

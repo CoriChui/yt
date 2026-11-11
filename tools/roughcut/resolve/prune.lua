@@ -2,7 +2,7 @@
 -- by `yt cut prune-resolve`, which fills in SPEC). Two modes:
 --   inventory: only reads. Lists every timeline (with the Media Pool clips it uses) and every pool clip.
 --   apply:     deletes exactly the timelines and clips the plan named by unique id, then saves.
--- It touches only the project named in the spec. It never deletes files on disk.
+-- It touches only the project named in the spec, and refuses (never switches) when another is open. It never deletes files on disk.
 
 local spec = SPEC
 local out = io.open(spec.report .. ".part", "w")
@@ -27,10 +27,10 @@ local ok, err = pcall(function()
   local r = resolve or Resolve()
   local pm = r:GetProjectManager()
   local proj = pm:GetCurrentProject()
-  if not proj then error("no project is open") end
+  if not proj then error("Resolve has no project open. Open \"" .. tostring(spec.project) .. "\", then run again. Nothing was changed.") end
   log("project", proj:GetName())
   if spec.project and spec.project ~= "" and proj:GetName() ~= spec.project then
-    error("the open project is " .. proj:GetName() .. ", not " .. spec.project)
+    error("Resolve has \"" .. proj:GetName() .. "\" open, but this video's project is \"" .. spec.project .. "\". Open \"" .. spec.project .. "\" in Resolve (File > Project Manager), then run again. Nothing was changed.")
   end
   local mp = proj:GetMediaPool()
   local current = proj:GetCurrentTimeline()

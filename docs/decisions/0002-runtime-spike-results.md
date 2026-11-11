@@ -59,6 +59,8 @@ The App Store build reads and writes under `~/Movies`, and a script it runs may 
 
 Decision: the menu import stays the default, and the manual import is the fallback. The ported script keeps the save, switch and reopen steps, and it takes its paths from config.
 
+Update 2026-11-12: the import and prune no longer switch projects. They refuse when another project is open and name both projects (see [import-into-resolve.md](../how-to/import-into-resolve.md)). Only `yt doctor --resolve-smoke` still saves and switches, into its own `yt-smoke` project.
+
 ### 6. Hook ask in bypass mode
 
 Tested 2026-11-09 after the branch review. In a headless session in bypass mode, a hook answering `ask` on `git push` stopped the push. There was nobody to ask, so the call was blocked and the session saw the reason. Whether an interactive session in bypass mode shows the prompt or blocks it has not been checked. Either way the push doesn't go through without the owner.

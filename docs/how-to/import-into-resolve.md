@@ -14,7 +14,7 @@ It copies the script `yt_import` (`tools/roughcut/resolve/yt_import.lua`) into R
 
 `yt cut timeline` writes the FCPXML into `<output>/` and the hand-off `next-import.lua` into `paths.outputBase` (for example `~/Movies/yt/`). It checks the FCPXML against Apple's FCPXML 1.9 DTD first. Then in Resolve: Workspace > Scripts > `yt_import`.
 
-The script imports the timeline into the video's own Resolve project (`resolve.project` in config, `yt` by default). If another project is open it is saved first. The timeline name carries the date and time. It adds a marker at the start of every beat: red for a placeholder, blue for a clip, named from the scene and label, with the beat's `note`. It writes a report of the project, the timeline, the frame count, the clips, the offline clips and the markers added. `yt build` reads that report. A round fails if any clip is offline.
+Open the video's own project in Resolve first (`resolve.project` in config, `yt` by default). The script imports the timeline into the open project only when it is that one. With another project open, or none, it refuses and the report says which project is open and which one to open. It never saves, switches or creates a project on its own, and nothing is changed. The timeline name carries the date and time. It adds a marker at the start of every beat: red for a placeholder, blue for a clip, named from the scene and label, with the beat's `note`. It writes a report of the project, the timeline, the frame count, the clips, the offline clips and the markers added. `yt build` reads that report. A round fails if any clip is offline.
 
 Stop playback first. Resolve holds its menu while it plays. If Resolve is closed, playing, or the terminal has no Accessibility permission, `yt build --resolve` prints the FCPXML path and the steps, and says plainly that Resolve does not have the new timeline yet.
 
@@ -45,9 +45,9 @@ Run the dry run first and read the list. Open the video's project in Resolve and
 - Only timelines whose name ends in a build stamp are candidates (`resolve.prune.pattern`). A timeline you made by hand is never touched, and its clips count as in use.
 - A Media Pool clip is dropped only when no timeline that stays uses it. Clips under the `paths.raw` folders (raw, casts, voice) are never dropped, and neither are pool items with no file (generators, titles).
 - The files on disk are never deleted. Clips leave the Media Pool only.
-- It works on the project named by `resolve.project` (the video's slug by default) and stops if another project is open.
+- It works on the project named by `resolve.project` (the video's slug by default) and refuses, without switching, if another project is open. The message names both projects. Open the video's project in Resolve (File > Project Manager) and run it again.
 
-How it works: the Lua script `tools/roughcut/resolve/prune.lua` only reads Resolve and lists its timelines and clips. The plan is made in `tools/roughcut/lib/prune.mjs`. With `--apply` the script runs again and deletes the timelines and clips the plan named, by id. It runs through the same menu script as the import, so run `yt cut install-resolve` once and restart Resolve after you update the foundation.
+How it works: the Lua script `tools/roughcut/resolve/prune.lua` only reads Resolve and lists its timelines and clips. The plan is made in `tools/roughcut/lib/prune.mjs`. With `--apply` the script runs again and deletes the timelines and clips the plan named, by id. It runs through the same menu script as the import, so run `yt cut install-resolve` once and restart Resolve after you update the foundation. The copy in Resolve's script folder only changes when you run that command, so an older copy keeps the old behaviour until then.
 
 ## Pin the Resolve version
 
@@ -59,4 +59,4 @@ To check that scripting still works on the installed version:
 yt doctor --resolve-smoke
 ```
 
-It makes a one-second black clip, imports it into a throwaway project named `yt-smoke` through the menu script, and checks the report: the Lua script ran, one clip came in, and the version matches the pin if there is one. It only runs when you ask for it, and never in `npm test`. It does not touch the project you work in, except that Resolve saves it before it switches. Delete the `yt-smoke` project when you are done.
+It makes a one-second black clip, imports it into a throwaway project named `yt-smoke` through the menu script, and checks the report: the Lua script ran, one clip came in, and the version matches the pin if there is one. It only runs when you ask for it, and never in `npm test`. It is the one script that switches projects: Resolve saves the open project first, and the smoke clip goes into `yt-smoke`. Run it only when nothing unsaved is open. Delete the `yt-smoke` project when you are done.

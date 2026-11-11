@@ -1,8 +1,8 @@
 -- DaVinci Resolve menu script (Workspace > Scripts > yt_import). Installed by `yt cut install-resolve`,
 -- which writes the path of the next import (<outputBase>/next-import.lua) in place of the token below.
--- Imports the timeline `yt cut timeline` prepared last into the video's own Resolve project (the open
--- project is saved first when it is another one), adds a timeline marker for every beat, and writes
--- a short report that `yt build` reads.
+-- Imports the timeline `yt cut timeline` prepared last into the video's own Resolve project, adds a
+-- timeline marker for every beat, and writes a short report that `yt build` reads. It only runs when
+-- that project is the open one. With another project open it refuses; it never switches projects.
 
 local nextImport = "__NEXT_IMPORT__"
 
@@ -36,10 +36,9 @@ local ok, err = pcall(function()
   local want = spec.project
   if want == nil or want == "" then want = "yt" end
   if not proj or proj:GetName() ~= want then
-    if proj and proj:GetName() ~= "Untitled Project" then pm:SaveProject() end
-    proj = pm:LoadProject(want) or pm:CreateProject(want)
+    local open = proj and ("\"" .. proj:GetName() .. "\"") or "no project"
+    error("Resolve has " .. open .. " open, but this video's project is \"" .. want .. "\". Open \"" .. want .. "\" in Resolve (File > Project Manager), then run the import again. Nothing was changed.")
   end
-  if not proj then error("Resolve could not open or create the project " .. want) end
   log("project", proj:GetName())
   local mp = proj:GetMediaPool()
   local tl = mp:ImportTimelineFromFile(spec.fcpxml, { timelineName = spec.timelineName, importSourceClips = true })

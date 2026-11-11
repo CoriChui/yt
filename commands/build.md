@@ -19,4 +19,4 @@ Run this in a video folder (one with `video.json`). The cut list (`cut.json`) is
 6. **Update `editor-notes.md`**: the version, what changed, what is still open, any new banned pattern.
 7. **Report, under 10 lines:** each note and what was done, by timeline time; the gate result; whether the new timeline is in Resolve, with its exact name (the last line `yt build` prints says it); and what is not done.
 
-Never run `yt build` while OBS records: it refuses, and so should you. If Resolve could not be clicked, `yt build` prints the manual import steps. Pass them on and say plainly that Resolve does not have the new timeline yet.
+Never run `yt build` while OBS records: it refuses, and so should you. If Resolve could not be clicked, `yt build` prints the manual import steps. Pass them on and say plainly that Resolve does not have the new timeline yet. If Resolve has another project open, the import refuses and names both projects: tell the owner to open the video's project, then run the build again. Never switch projects for them.
