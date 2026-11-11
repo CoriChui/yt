@@ -2,18 +2,21 @@
 // yt meme search|fetch|process|vault <args>   run the meme scripts (python3, exit codes pass through)
 // Later stages add their own subcommands to HANDLERS.
 import { spawnSync } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
 import { validate } from '../core/lib/validate.mjs'
 import { readCut } from '../roughcut/lib/cut.mjs'
 import { memeBeats } from './lib/beats.mjs'
 import { applyEdit, checkProposal, listLines, proposalFile, readProposal, writeProposal } from './lib/proposal.mjs'
+import { insertMemes } from './lib/insert.mjs'
+import { memeDir } from './lib/vault.mjs'
+import { motionListFor } from '../roughcut/lib/shot-beats.mjs'
 import { PY_SCRIPTS, pyArgs } from './lib/py.mjs'
 import { cutStampOf } from '../roughcut/lib/stamp.mjs'
 
-const USAGE = 'usage: yt meme search|fetch|process|vault|beats|check|list|edit <args>'
+const USAGE = 'usage: yt meme search|fetch|process|vault|beats|check|list|edit|cut <args>'
 
 function passthrough(sub, args, { config }) {
   const { cmd, argv, env } = pyArgs(sub, args, { config })
@@ -97,6 +100,41 @@ const editCmd = guarded(([text, file], ctx) => {
   return 0
 })
 
+// Writes the files through temp files and renames, so a failed run leaves the old copies whole.
+function writeAll(files) {
+  const tmps = files.map(([file, text]) => {
+    mkdirSync(dirname(file), { recursive: true })
+    const tmp = `${file}.tmp-${process.pid}`
+    writeFileSync(tmp, text)
+    return [tmp, file]
+  })
+  for (const [tmp, file] of tmps) renameSync(tmp, file)
+}
+
+// yt meme cut: <output>/memes/cut.memes.json (and motion.json when the cut has a motion list) with the memes in.
+// It never writes the video's own cut.json.
+const cutCmd = guarded(([file], ctx) => {
+  const cut = loadCut(file, ctx)
+  const { proposal, stale } = loadProposal(cut, ctx)
+  if (staleNote(stale)) return 1
+  const dir = memeDir(ctx.config)
+  const found = motionListFor(cut.path, ctx.root)
+  const r = insertMemes(cut.raw, found?.list ?? null, proposal, {
+    memeDir: dir,
+    videoDir: dirname(cut.path),
+    motionDir: found ? dirname(found.file) : null,
+    beats: cut.beats,
+  })
+  const cutOut = join(dir, 'cut.memes.json')
+  const motionOut = join(dir, 'motion.json')
+  writeAll([[cutOut, JSON.stringify(r.cut, null, 2) + '\n'], ...(r.motion ? [[motionOut, JSON.stringify(r.motion, null, 2) + '\n']] : [])])
+  if (!r.motion) rmSync(motionOut, { force: true })
+  const left = (proposal.memes ?? []).filter((m) => !m.struck && !m.file)
+  left.forEach((m) => console.error(`yt meme: meme ${m.n} "${m.name}" has no file yet, left out`))
+  console.log(`${Object.keys(r.map).length} memes in: ${cutOut}${r.motion ? ` and ${motionOut}` : ''}`)
+  return 0
+})
+
 // subcommand -> (args, { config, root }) => exit code
 export const HANDLERS = {
   ...Object.fromEntries(PY_SCRIPTS.map(s => [s, (args, ctx) => passthrough(s, args, ctx)])),
@@ -104,6 +142,7 @@ export const HANDLERS = {
   check: checkCmd,
   list: listCmd,
   edit: editCmd,
+  cut: cutCmd,
 }
 
 export async function main(argv) {
