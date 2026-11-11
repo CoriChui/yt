@@ -13,7 +13,7 @@ import fs from 'node:fs';
 export const RULES = [
   // plan checks
   'target-missing', 'spot-flicker', 'spot-boxes', 'spot-scroll-lag', 'spot-jump', 'spot-short', 'spot-slide', 'spot-text',
-  'camera-drift', 'camera-reversal', 'camera-scale', 'camera-pump', 'small-panel', 'glide-off-target', 'plan-missing',
+  'camera-drift', 'camera-reversal', 'camera-scale', 'camera-pump', 'small-panel', 'pane-flicker', 'glide-off-target', 'plan-missing',
   // pixel checks
   'edge-cut', 'floating-pane', 'stuck', 'in-beat-jump', 'source-choppy', 'frame-drops', 'orphan', 'still-picture', 'black', 'near-duplicate', 'changed',
   'privacy-account', 'privacy-path', 'privacy-leak', 'privacy-text',

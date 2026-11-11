@@ -12,6 +12,18 @@ function background(gray, W, x0, y0, x1, y1) {
   return best;
 }
 
+/** The share (0..1) of the sampled pixels in a window that have the most common gray. A screen of text on a pane has one dominant background; a busy picture has none. */
+function backgroundShare(gray, W, x0, y0, x1, y1) {
+  const hist = new Uint32Array(256);
+  let n = 0;
+  for (let y = y0; y < y1; y += 2) for (let x = x0; x < x1; x += 2) { hist[gray[y * W + x]]++; n++; }
+  return n ? Math.max(...hist) / n : 0;
+}
+
+// Pane borders are only looked for where one background dominates the rows around the text: in a picture
+// of bars of colour every column "differs from the background" and the gaps between glyphs look like borders.
+const MIN_BG_SHARE = 0.3;
+
 /** Runs of true values, joining gaps shorter than `join`: [[start, end], ...] with end inclusive. */
 export function runs(flags, join = 0) {
   const out = [];
@@ -207,6 +219,7 @@ export function paneOf(gray, W, H, box, reach = 0.08, { contrast = 45 } = {}) {
     [by0, Math.min(H, by1 + r)],
   ].filter(([a, b]) => b - a >= 8);
   if (!windows.length) return [0, 1];
+  if (backgroundShare(gray, W, 0, Math.max(0, by0 - r), W, Math.min(H, by1 + r)) < MIN_BG_SHARE) return [0, 1];
   const bg = background(gray, W, 0, Math.max(0, by0 - r), W, Math.min(H, by1 + r));
   const tall = [];
   for (let x = 0; x < W; x++) {

@@ -31,6 +31,7 @@ render (only changed shots), timeline, preview, `yt cut qa --gate` (exit 0), loo
 - Plan: camera drift or reversal, highlight flicker, one-sample jumps, a box count that morphs, a target not found.
 - Text at edges: a push-in cutting lines.
 - Highlights: a box on the wrong text.
+- Panes (warning): `pane-flicker`, a pane frame (the rest of the picture covered flat dark) in some samples of a shot and not in others: a false pane read off a busy picture.
 - Marks: a mark visible before it draws, two marks on one word, outline glyph artefacts.
 - Content: stuck beats, nearly empty frames, a hard cut inside a beat, near-duplicate beats, the same graphic twice, an element arriving in a beat's last half second.
 - Footage: frame drops and choppy sources (it says which).

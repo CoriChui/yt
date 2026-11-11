@@ -479,3 +479,16 @@ test('stillVerdict: a long still card is a warning, a short one or a moving one 
   assert.equal(E.stillVerdict({ len: 10, shows: 'process' }, longStill, false), null);
   assert.equal(E.stillVerdict({ len: 10 }, longStill, false), null);
 });
+
+test('pane-flicker: a pane frame that is in some samples of a shot and not in others', () => {
+  const frame = { x: 0, y: 0, w: 1155, h: 1080 };
+  const at = (t, f) => ({ t, cam: { s: 1.41, tx: -787, ty: -222 }, target: { x: 723, y: 478, w: 337, h: 126 }, ...(f ? { frame: f, frameDim: 0.7 } : {}) });
+  // the real glitch: the last sample alone has a frame, and the rest of the picture goes flat dark
+  const popped = [at(0), at(0.5), at(1), at(1.5), at(2), at(2.5), at(3), at(3.5, frame)];
+  const flags = P.checkPaneFlicker(popped);
+  assert.deepEqual(flags.map((x) => [x.rule, x.severity, x.t]), [['pane-flicker', 'warn', 3.5]]);
+  assert.ok(P.checkPlan(popped).some((x) => x.rule === 'pane-flicker'));
+  // a pane that is there the whole shot, or never, is fine
+  assert.deepEqual(P.checkPaneFlicker([at(0, frame), at(0.5, frame), at(1, frame)]), []);
+  assert.deepEqual(P.checkPaneFlicker([at(0), at(0.5), at(1)]), []);
+});

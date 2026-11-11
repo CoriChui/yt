@@ -118,3 +118,18 @@ test('regionOf finds the floating pane around the text', async () => {
   const r = regionOf(g, W, H, [80 / W, 100 / H, 80 / W, 10 / H]);
   assert.deepEqual([Math.round(r[0] * W), Math.round(r[1] * H), Math.round(r[2] * W), Math.round(r[3] * H)], [51, 61, 300, 150]);
 });
+
+test('paneOf finds no pane in a busy picture (bars of colour, no quiet background)', async () => {
+  const { paneOf, regionOf } = await import('../lib/ink.mjs');
+  const W = 600;
+  const H = 300;
+  // six bars of different grays, no one of them a background; text-like stems on top of them
+  const bars = [76, 150, 226, 29, 105, 179];
+  const g = new Uint8Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) g[y * W + x] = bars[Math.floor(x / 100)];
+  for (let y = 100; y < 180; y++) for (let x = 200; x < 400; x++) g[y * W + x] = (x - 200) % 9 < 3 ? 255 : 90; // lettering on a label
+  for (let y = 100; y < 180; y++) { g[y * W + 411] = 255; g[y * W + 412] = 255; } // a stem just right of the box
+  const box = [200 / W, 100 / H, 190 / W, 80 / H];
+  assert.deepEqual(paneOf(g, W, H, box), [0, 1], 'no pane border in a picture with no background');
+  assert.deepEqual(regionOf(g, W, H, box), [0, 0, 1, 1]);
+});

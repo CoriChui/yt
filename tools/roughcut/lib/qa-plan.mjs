@@ -264,6 +264,19 @@ export function checkPanel(samples, { th = DEFAULT_QA.plan, frame = DEFAULT_FRAM
 }
 
 /**
+ * A pane frame (everything outside the pane covered flat dark) that is in some samples of a shot and not in others.
+ * A real pane stays put for the whole shot; one that comes and goes is a false pane the planner read off the picture,
+ * and the part of the screen outside it is covered for a moment (the right half of the picture went flat dark).
+ */
+export function checkPaneFlicker(samples) {
+  const have = samples.filter((s) => s.frame);
+  if (!have.length || have.length === samples.length) return [];
+  const odd = have.length <= samples.length - have.length ? have : samples.filter((s) => !s.frame);
+  const t = odd[0].t;
+  return [{ rule: 'pane-flicker', severity: 'warn', t, evidence: `a pane frame covers the rest of the picture in ${have.length} of ${samples.length} samples of the shot (first at ${t} s): a pane stays for the whole shot, so this is a false one and part of the picture goes flat dark` }];
+}
+
+/**
  * A shot that glides in from the earlier shot's camera (camFrom) while that camera does not show its target: the
  * first frames pan across a part of the screen that is now empty or something else, dimmed around the new pane,
  * before the camera settles. The in-beat-jump check
@@ -280,6 +293,6 @@ export function checkGlide(samples, camFrom, { frame = DEFAULT_FRAME } = {}) {
 
 /** All plan checks for one shot. Sorted by time, then rule. opts.camFrom: the plan's glide start, if any. */
 export function checkPlan(samples, opts = {}) {
-  const flags = [...checkSpot(samples, opts), ...checkSpotSlide(samples, opts), ...checkCamera(samples, opts), ...checkScale(samples, opts), ...checkPanel(samples, opts), ...checkGlide(samples, opts.camFrom, opts)];
+  const flags = [...checkSpot(samples, opts), ...checkSpotSlide(samples, opts), ...checkCamera(samples, opts), ...checkScale(samples, opts), ...checkPanel(samples, opts), ...checkPaneFlicker(samples), ...checkGlide(samples, opts.camFrom, opts)];
   return flags.sort((a, b) => a.t - b.t || a.rule.localeCompare(b.rule));
 }
