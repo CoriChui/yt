@@ -54,6 +54,7 @@ import { measureStill } from './lib/still.mjs';
 import { checkCamera, checkCaptionZone, fitMove, grayOfFile, linesInCaptionZone } from './lib/qa-camera.mjs';
 import { checkEdgeRows, checkEmptyStart, contentShare, edgeInk, rgbFrame } from './lib/qa-designed.mjs';
 import { checkCardRows, checkRealFootage } from './lib/qa-layout.mjs';
+import { checkHeadingOverlap } from './lib/qa-heading.mjs';
 import { checkReplay } from './lib/qa-replay.mjs';
 import { checkUnderlineRows, hexRgb, phraseLine, underlineBelow } from './lib/qa-underline.mjs';
 import { heightFlags } from './lib/qa-height.mjs';
@@ -378,6 +379,7 @@ function cutChecks(I, flag, byN) {
     return n === undefined ? [] : [{ beat: n, shot }];
   });
   for (const f of [...checkCardRows(shotItems, I.frame.width, I.th.cardRow), ...checkRealFootage(beats, I.th.realFootage)]) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
+  for (const f of checkHeadingOverlap(shotItems)) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
   // a motion shot's items arrive before the last half second of the shot
   for (const b of beats) {
     const shot = I.shotFor.get(b.n);

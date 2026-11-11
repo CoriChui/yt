@@ -30,7 +30,7 @@ export const RULES = [
   // designed beats
   'camera-move', 'caption-overlap', 'edge-text', 'empty-start',
   // look of designed scenes (provisional)
-  'frame-height', 'backdrop-mismatch', 'dead-stretch', 'one-stagger', 'linear-move', 'reference-distance',
+  'frame-height', 'backdrop-mismatch', 'heading-overlap','dead-stretch', 'one-stagger', 'linear-move', 'reference-distance',
   // repeated footage
   'replayed-footage',
   // words
