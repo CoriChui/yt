@@ -57,21 +57,17 @@ test('every text colour in the timeline css reads on the dark page, at 4.5 to 1 
   for (const t of texts) for (const bg of backgrounds) assert.ok(ratio(t.c, bg) >= 4.5, `${t.sel} ${t.c} on ${bg} is ${ratio(t.c, bg).toFixed(2)}`)
   const root = rs.find((r) => r.sel === '.tl')
   assert.ok(decl(root.body, 'color'), 'the section sets its own text colour')
-  assert.ok(!decl(root.body, 'background') || decl(root.body, 'background') === PAGE_BG || true)
+  // the section paints no background of its own, so the page's dark one shows through
+  assert.equal(decl(root.body, 'background'), undefined)
 })
 
 test('numbers on beat blocks and scene names read on their own fills', () => {
   for (const raw of [loadFixtureCut(), syntheticCut(36, 274)]) {
     const p = page(raw)
-    const num = p.css.match(/\.tl-num\{[^}]*\}/)?.[0] ?? ''
-    for (const m of p.body.matchAll(/<rect class="tl-beat"[^>]*?x="([\d.]+)"[^>]*?fill="(#[0-9a-f]{6})"/g)) {
-      const t = p.body.match(new RegExp(`<text class="tl-num" x="[\\d.]+" y="\\d+"( fill="(#[0-9a-f]{6})")?>`))
-      assert.ok(t, 'a number exists')
-      break
-    }
-    // every number text carries a fill chosen for its block
+    // every number text carries a fill chosen for its block (the dead loop that stood here is covered by this)
     const pairs = [...p.body.matchAll(/<rect class="tl-beat"[^>]*?fill="(#[0-9a-f]{6})"[^>]*>(?:<title>[^<]*<\/title>)?<\/rect><text class="tl-num"[^>]*?fill="(#[0-9a-f]{6})"/g)]
-    assert.ok(pairs.length > 3, num)
+    assert.ok(pairs.length > 3, 'number texts found')
+    assert.equal(pairs.length, (p.body.match(/class="tl-num"/g) ?? []).length, 'every number is paired with its block')
     for (const [, bg, fg] of pairs) assert.ok(ratio(fg, bg) >= 4.5, `${fg} on ${bg}`)
     const nameFill = decl(p.css.match(/\.tl \.tl-scene-name\{[^}]*\}/)[0].replace(/^[^{]*\{/, ''), 'fill')
     for (const m of p.body.matchAll(/<rect class="tl-scene"[^>]*fill="(#[0-9a-f]{6})"/g)) assert.ok(ratio(nameFill, m[1]) >= 4.5, `scene ${m[1]}`)
@@ -131,4 +127,40 @@ test('a block wide enough for its number carries it, so beat 35 of the real cut 
   const p = page(tail())
   const nums = new Set([...p.body.matchAll(/<text class="tl-num"[^>]*>(\d+)<\/text>/g)].map((m) => m[1]))
   for (const n of ['32', '33', '34', '35', '36']) assert.ok(nums.has(n), `beat ${n} has its number`)
+})
+
+// round 2 of the look: scene labels stay readable while the lane scrolls to a selection, and the list follows it
+import { labelX, scrollToRow, navSource } from '../lib/timeline-nav.mjs'
+
+test('a scene label stays at the left edge of the view while its scene is on screen, and never leaves the scene', () => {
+  assert.equal(labelX(100, 400, 40, 0), 104, 'scene fully in view: at its own start')
+  assert.equal(labelX(100, 400, 40, 250), 254, 'scrolled into the scene: follows the left edge')
+  assert.equal(labelX(100, 400, 40, 380), 356, 'near the end: stops so the text stays inside the scene')
+  assert.equal(labelX(100, 130, 40, 120), 104, 'a scene shorter than its label keeps the start')
+})
+
+test('the list scrolls the nearest way to show the selected row, and not at all when it is in view', () => {
+  assert.equal(scrollToRow(0, 300, 100, 20), 0, 'in view')
+  assert.equal(scrollToRow(0, 300, 400, 20), 120, 'below: its bottom lands at the bottom edge')
+  assert.equal(scrollToRow(500, 300, 450, 20), 450, 'above: its top lands at the top edge')
+  assert.equal(scrollToRow(0, 300, 290, 20), 10, 'half hidden at the bottom')
+})
+
+test('the page script uses both, from the same text the tests run', () => {
+  const p = page(loadFixtureCut())
+  assert.ok(navSource().includes('function labelX'))
+  assert.ok(navSource().includes('function scrollToRow'))
+  assert.match(p.script, /labelX\(/)
+  assert.match(p.script, /scrollToRow\(/)
+  assert.match(p.script, /\.tl-list/)
+})
+
+test('scene labels carry their scene span, and the index sits in its own scroll box', () => {
+  const p = page(loadFixtureCut())
+  const names = [...p.body.matchAll(/<text class="tl-scene-name"[^>]*>/g)].map((m) => m[0])
+  assert.ok(names.length >= 2)
+  for (const n of names) assert.match(n, /data-x0="[\d.]+" data-x1="[\d.]+" data-w="\d+"/)
+  assert.match(p.body, /<div class="tl-list">\s*<table class="tl-index"/)
+  assert.match(p.css, /\.tl \.tl-list\{[^}]*overflow-y:auto/)
+  assert.match(p.css, /\.tl \.tl-list\{[^}]*max-height:/)
 })

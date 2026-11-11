@@ -77,9 +77,22 @@ export function videoToTimeline(draftBeats, v) {
   return t < b.start ? b.start : t > b.end ? b.end : t
 }
 
+/** x for a scene label: at its scene's start, or at the left edge of the view while the scene is partly scrolled out, never past its end. */
+export function labelX(x0, x1, textW, scrollLeft) {
+  const follow = Math.min(scrollLeft + 4, x1 - textW - 4)
+  return Math.max(x0 + 4, follow)
+}
+
+/** The new scrollTop of a box so a row shows, moving as little as possible (none when it already shows). */
+export function scrollToRow(viewTop, viewH, rowTop, rowH) {
+  if (rowTop < viewTop) return rowTop
+  if (rowTop + rowH > viewTop + viewH) return rowTop + rowH - viewH
+  return viewTop
+}
+
 /** The JS text of the functions above, for the page. */
 export function navSource() {
-  return [laneLayout, beatAt, beatAtX, timeToX, xToTime, stepBeat, videoToTimeline]
+  return [laneLayout, beatAt, beatAtX, timeToX, xToTime, stepBeat, videoToTimeline, labelX, scrollToRow]
     .map((fn) => fn.toString())
     .join('\n\n')
 }

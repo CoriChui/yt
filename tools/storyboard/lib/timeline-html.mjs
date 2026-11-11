@@ -80,7 +80,8 @@ const CSS = `
 .tl .tl-key i{display:inline-block;width:12px;height:12px;border:1px solid #111118;box-shadow:0 0 0 1px #8a8aa0}
 .tl .tl-key i.tl-warnkey{background:#d97a2b}
 .tl .tl-split{display:flex;align-items:flex-start;gap:16px;margin:12px 0}
-.tl .tl-split .tl-index{flex:1 1 auto;min-width:0;width:auto;margin:0}
+.tl .tl-list{flex:1 1 auto;min-width:0;position:relative;max-height:60vh;overflow-y:auto}
+.tl .tl-split .tl-index{margin:0}
 .tl .tl-index{border-collapse:collapse;width:100%;margin:12px 0;font-size:12px}
 .tl .tl-index th,.tl .tl-index td{text-align:left;padding:2px 8px 2px 0;border-bottom:1px solid #2c2c3a;font-weight:normal;color:#e6e6ef}
 .tl .tl-index thead th{color:#8a8aa0}
@@ -172,7 +173,7 @@ export function timelineHtml(timeline, { config, draft = null, htmlDir = null } 
     const x = X(s.start);
     const x2 = X(s.end);
     const w = Math.max(1, x2 - x);
-    scenes += `<rect class="tl-scene" x="${x}" y="1" width="${num(w)}" height="${LANES.scenes - 2}" fill="${SCENE_FILLS[i % 2]}"><title>${esc(s.scene)}, beats ${s.from} to ${s.to}, ${esc(fmtTimeline(s.start))}</title></rect><text class="tl-scene-name" x="${x + 4}" y="15">${esc(s.scene)}</text>`;
+    scenes += `<rect class="tl-scene" x="${x}" y="1" width="${num(w)}" height="${LANES.scenes - 2}" fill="${SCENE_FILLS[i % 2]}"><title>${esc(s.scene)}, beats ${s.from} to ${s.to}, ${esc(fmtTimeline(s.start))}</title></rect><text class="tl-scene-name" x="${x + 4}" y="15" data-x0="${x}" data-x1="${x2}" data-w="${Math.ceil(String(s.scene).length * 6.5)}">${esc(s.scene)}</text>`;
   });
   if (!scenes) scenes = emptyNote('scenes', 'no scenes');
 
@@ -287,7 +288,7 @@ export function timelineHtml(timeline, { config, draft = null, htmlDir = null } 
       rows += `<tr class="tl-row" data-n="${b.n}" tabindex="0"><td>${esc(b.time)}</td><td>${b.n}</td><td>${esc(b.label)}</td><td>${num(b.len)} s</td><td><span class="tl-sw" style="background:${esc(colorOf(config, b.shows))}"></span>${esc(b.shows ?? 'untagged')}</td><td>${mark ? esc(mark.word) : ''}</td><td>${esc(b.peak ?? '')}</td><td>${overBy.has(b.n) ? '<span class="tl-over-flag">voice over</span>' : ''}</td></tr>`;
     }
   }
-  const index = `<table class="tl-index"><thead><tr><th>time</th><th>beat</th><th>label</th><th>length</th><th>shows</th><th>status</th><th>peak</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="8">no beats</td></tr>'}</tbody></table>`;
+  const index = `<div class="tl-list">\n<table class="tl-index"><thead><tr><th>time</th><th>beat</th><th>label</th><th>length</th><th>shows</th><th>status</th><th>peak</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="8">no beats</td></tr>'}</tbody></table></div>`;
 
   // side panel: static frame, filled by the page script with textContent
   const fields = [['label', 'Beat'], ['time', 'Time'], ['scene', 'Scene'], ['voice', 'Voice line'], ['goal', 'Goal'], ['evidence', 'Evidence'], ['note', 'Note'], ['decisions', 'Decisions'], ['shows', 'Shows'], ['peak', 'Peak'], ['status', 'Status'], ['why', 'Why'], ['frame', 'Picture'], ['hash', 'Beat hash']];
@@ -356,6 +357,14 @@ function fill(i) {
   setText('tl-f-hash', b.hash8 || '');
   setText('tl-name', 'beat ' + b.n + ': ' + (b.label || ''));
 }
+// scene names follow the left edge of the view, so a scrolled lane never leaves a scene unnamed
+function placeLabels() {
+  var names = document.querySelectorAll('.tl-scene-name'), left = scroll ? scroll.scrollLeft : 0;
+  for (var q = 0; q < names.length; q++) {
+    var n = names[q];
+    n.setAttribute('x', labelX(Number(n.getAttribute('data-x0')), Number(n.getAttribute('data-x1')), Number(n.getAttribute('data-w')), left));
+  }
+}
 function select(i, seekTo) {
   if (!beats.length) return;
   cur = i;
@@ -365,6 +374,9 @@ function select(i, seekTo) {
     els[k].classList.toggle('tl-sel', on);
   }
   fill(i);
+  // the list follows the selection inside its own box (no page jump)
+  var list = document.querySelector('.tl-list'), row = list && list.querySelector('.tl-row.tl-sel');
+  if (row) list.scrollTop = scrollToRow(list.scrollTop, list.clientHeight, row.offsetTop, row.offsetHeight);
   if (seekTo != null) {
     if (video && draft) video.currentTime = videoTime(seekTo);
     var x = movePlayhead(seekTo);
@@ -420,5 +432,7 @@ document.addEventListener('keydown', function (e) {
     if (video.paused) video.play(); else video.pause();
   }
 });
+scroll.addEventListener('scroll', placeLabels);
+placeLabels();
 if (beats.length) { fill(0); select(0, 0); }
 })();`;
