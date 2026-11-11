@@ -103,6 +103,44 @@ test('cueCeilingDb and limitCues: a cue stays maxBelow dB under the voice peak a
   assert.match(limitCues(placed, peaks, null).notes[0], /no voice/);
 });
 
+test('limitCues: a meme cue at -2 dB with voice peak -1 is turned down to -7', () => {
+  const placed = [{ file: 'wow.mp3', gain: 0, startSec: 0, durSec: 1, meme: 'wow' }];
+  const r = limitCues(placed, { 'meme:wow.mp3': -2 }, (c) => cueCeilingDb(-1, c.meme === undefined ? 12 : 6));
+  assert.equal(r.cues[0].gain, -5);
+  assert.equal(-2 + r.cues[0].gain, -7);
+  assert.match(r.notes[0], /wow.mp3 .* turned down 5.0 dB/);
+});
+
+test('limitCues: a library cue keeps the 12 dB ceiling', () => {
+  const placed = [{ file: 'tick.wav', gain: 0, startSec: 0, durSec: 1 }, { file: 'wow.mp3', gain: 0, startSec: 1, durSec: 1, meme: 'wow' }];
+  const r = limitCues(placed, { 'tick.wav': -2, 'meme:wow.mp3': -2 }, (c) => cueCeilingDb(-1, c.meme === undefined ? 12 : 6));
+  assert.deepEqual(r.cues.map((c) => c.gain), [-11, -5]);
+});
+
+test('sfxBed: a meme cue is read from the meme folder and held 6 dB under the voice', () => {
+  const dir = tmp();
+  const out = path.join(dir, 'out');
+  fs.mkdirSync(path.join(out, 'memes'), { recursive: true });
+  fixtureTone(path.join(out, 'memes'), 'wow.wav', { vol: 0.9, sec: 0.5 });
+  const voice = fixtureTone(dir, 'voice.wav', { vol: 0.5, hz: 200, sec: 2 });
+  const cut = { sfx: [{ at: 1, file: 'wow.wav', gain: 0, pitch: 0, meme: 'wow' }] };
+  const config = { paths: { output: out }, audio: { sfx: { dir } }, memes: { maxBelowVoiceDb: 6, vault: '~/MemeVault' } };
+  const bedFile = path.join(dir, 'bed.wav');
+  const args = { config, voiceFile: voice, timelineStarts: [0], previewStarts: [0], totalSec: 3, out: bedFile };
+  const bed = sfxBed(cut, args);
+  const vp = peakDb(voice);
+  const bp = peakDb(bedFile);
+  assert.ok(bp <= vp - 6 + 0.6 && bp > vp - 6 - 4, `bed ${bp} vs voice ${vp}`);
+  assert.equal(bed.notes.length, 1);
+  // the stamp changes when the file changes
+  const m1 = fs.statSync(bedFile).mtimeMs;
+  fixtureTone(path.join(out, 'memes'), 'wow.wav', { vol: 0.9, sec: 0.5, hz: 500 });
+  fs.utimesSync(path.join(out, 'memes', 'wow.wav'), new Date(), new Date(Date.now() + 5000));
+  sfxBed(cut, args);
+  assert.notEqual(fs.statSync(bedFile).mtimeMs, m1);
+  fs.rmSync(dir, { recursive: true });
+});
+
 test('sfxFilter: trim, pitch, gain, a short fade-out tail, delay, one mix at the full length', () => {
   const placed = [{ file: 'tick.wav', gain: -9, pitch: 0, startSec: 1, durSec: 0.5 }, { file: 'pop.wav', gain: -12, pitch: 12, startSec: 2.25, durSec: 1 }];
   const f = sfxFilter(placed, 6, { tailMs: 150 });

@@ -15,6 +15,8 @@ import path from 'node:path';
 
 import { expandHome } from '../../core/lib/project.mjs';
 import { FOUNDATION_ROOT } from '../../core/lib/foundation.mjs';
+import { memeDir } from '../../meme/lib/vault.mjs';
+import { memeSettings } from '../../meme/lib/py.mjs';
 import { fileSeconds } from '../../roughcut/lib/music.mjs';
 import { parseTime } from '../../roughcut/lib/timeline.mjs';
 
@@ -90,7 +92,7 @@ export function placeSfx(cues, { timelineStarts, previewStarts, fileSec, totalSe
   return cues
     .map((c) => {
       const startSec = round3(toPreviewTime(c.at, timelineStarts, previewStarts));
-      return { ...c, startSec, durSec: round3(Math.min(fileSec(c.file), totalSec - startSec)) };
+      return { ...c, startSec, durSec: round3(Math.min(fileSec(c.file, c), totalSec - startSec)) };
     })
     .filter((c) => c.durSec > 0)
     .sort((a, b) => a.startSec - b.startSec);
@@ -99,17 +101,25 @@ export function placeSfx(cues, { timelineStarts, previewStarts, fileSec, totalSe
 /** Where a cue's peak must stay under: the voice's peak minus maxBelow dB, or null with no voice. */
 export const cueCeilingDb = (voicePeak, maxBelow) => (Number.isFinite(voicePeak) ? voicePeak - maxBelow : null);
 
+/** The key a cue's file has in the peaks map: a meme cue's file is in another folder than a library one, so the names may repeat. */
+export const peakKey = (c) => (c.meme === undefined ? c.file : `meme:${c.file}`);
+
 /**
- * Turns down any cue whose peak (file peak plus its gain) is over the ceiling, never turns one up. peaks: file -> peak dB.
+ * Turns down any cue whose peak (file peak plus its gain) is over its ceiling, never turns one up. peaks: peakKey(cue) -> peak dB.
+ * ceilingOf: a number or null (one ceiling for all cues), or a function cue -> number or null.
  * Returns { cues, notes }. With no ceiling (no voice) the cues are as asked and a note says the levels were not checked.
  */
-export function limitCues(placed, peaks, ceiling) {
-  if (ceiling === null) return { cues: placed, notes: placed.length ? ['no voice to compare the sound cues with: their levels are as written, not checked'] : [] };
+export function limitCues(placed, peaks, ceilingOf) {
+  const of = typeof ceilingOf === 'function' ? ceilingOf : () => ceilingOf;
+  if (placed.length && placed.every((c) => of(c) === null)) return { cues: placed, notes: ['no voice to compare the sound cues with: their levels are as written, not checked'] };
   const notes = [];
   const cues = placed.map((c) => {
-    const over = peaks[c.file] + c.gain - ceiling;
+    const ceiling = of(c);
+    if (ceiling === null) return c;
+    const peak = peaks[peakKey(c)];
+    const over = peak + c.gain - ceiling;
     if (over <= 0) return c;
-    notes.push(`${c.file} at ${c.startSec.toFixed(1)} s turned down ${over.toFixed(1)} dB to stay under the voice (peak ${(peaks[c.file] + c.gain).toFixed(1)} dB, ceiling ${ceiling.toFixed(1)} dB)`);
+    notes.push(`${c.file} at ${c.startSec.toFixed(1)} s turned down ${over.toFixed(1)} dB to stay under the voice (peak ${(peak + c.gain).toFixed(1)} dB, ceiling ${ceiling.toFixed(1)} dB)`);
     return { ...c, gain: round3(c.gain - over) };
   });
   return { cues, notes };
@@ -147,24 +157,28 @@ export function peakDb(file) {
 /**
  * The sfx bed for a cut (from readCut) as one 48 kHz stereo WAV `out`, totalSec long: { file, placed, notes, sec }, or null
  * without cues. timelineStarts and previewStarts: each beat's start on the timeline and in the preview, seconds.
- * voiceFile: the voice recording the cues are held under, or null. Reuses `out` when it was made from the same cues,
+ * voiceFile: the voice recording the cues are held under, or null; voicePeak: its peak in dB when the caller already measured it.
+ * A meme cue's file is in the video's meme folder and is held memes.maxBelowVoiceDb under the voice; a library cue keeps audio.sfx.maxBelowVoiceDb. Reuses `out` when it was made from the same cues,
  * levels and files.
  */
-export function sfxBed(cut, { config, voiceFile, timelineStarts, previewStarts, totalSec, out }) {
+export function sfxBed(cut, { config, voiceFile = null, voicePeak = undefined, timelineStarts, previewStarts, totalSec, out }) {
   if (!cut.sfx?.length) return null;
   const s = sfxSettings(config);
   const dir = sfxDir(config);
-  const files = Object.fromEntries([...new Set(cut.sfx.map((c) => c.file))].map((f) => [f, path.join(dir, f)]));
+  const mdir = cut.sfx.some((c) => c.meme !== undefined) ? memeDir(config) : null;
+  const files = {};
+  for (const c of cut.sfx) files[peakKey(c)] = path.join(c.meme === undefined ? dir : mdir, c.file);
   for (const f of Object.values(files)) if (!fs.existsSync(f)) throw new Error(`sound file missing: ${f} (see assets/sfx/SOURCES.md)`);
   const lens = {};
-  const placed = placeSfx(cut.sfx, { timelineStarts, previewStarts, fileSec: (f) => (lens[f] ??= fileSeconds(files[f])), totalSec });
-  const peaks = Object.fromEntries(Object.entries(files).map(([f, p]) => [f, peakDb(p)]));
-  const ceiling = voiceFile ? cueCeilingDb(peakDb(voiceFile), s.maxBelowVoiceDb) : null;
-  const { cues, notes } = limitCues(placed, peaks, ceiling);
+  const placed = placeSfx(cut.sfx, { timelineStarts, previewStarts, fileSec: (f, c) => (lens[peakKey(c)] ??= fileSeconds(files[peakKey(c)])), totalSec });
+  const peaks = Object.fromEntries(Object.entries(files).map(([k, p]) => [k, peakDb(p)]));
+  const voice = voicePeak !== undefined ? voicePeak : voiceFile ? peakDb(voiceFile) : null;
+  const memeBelow = cut.sfx.some((c) => c.meme !== undefined) ? memeSettings(config).maxBelowVoiceDb : null;
+  const { cues, notes } = limitCues(placed, peaks, (c) => cueCeilingDb(voice, c.meme === undefined ? s.maxBelowVoiceDb : memeBelow));
   const stamp = JSON.stringify([cues, totalSec, s.tailMs, Object.values(files).map((f) => [f, fs.statSync(f).mtimeMs])]);
   if (!(fs.existsSync(out) && fs.existsSync(`${out}.json`) && fs.readFileSync(`${out}.json`, 'utf8') === stamp)) {
     const args = ['-v', 'error', '-y'];
-    for (const c of cues) args.push('-i', files[c.file]);
+    for (const c of cues) args.push('-i', files[peakKey(c)]);
     args.push('-filter_complex', sfxFilter(cues, totalSec, { tailMs: s.tailMs }), '-map', '[sfx]', '-c:a', 'pcm_s16le', '-ar', '48000', `${out}.part.wav`);
     const r = spawnSync('ffmpeg', args, { encoding: 'utf8' });
     if (r.status !== 0) throw new Error(`ffmpeg (sfx bed): ${(r.stderr || '').trim().split('\n').slice(-3).join('\n')}`);

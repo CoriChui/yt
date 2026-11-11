@@ -14,9 +14,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { sfxBed } from '../audio/lib/sfx.mjs';
+import { peakDb, sfxBed } from '../audio/lib/sfx.mjs';
 import { readCut } from './lib/cut.mjs';
 import { focusDir, pickFocus } from './focus.mjs';
+import { memeBeatGains } from './lib/meme-levels.mjs';
 import { musicBed } from './lib/music.mjs';
 import { atempo } from './lib/retime.mjs';
 import { backdropOf, edgeHex } from '../motion/src/backdrop.mjs';
@@ -52,6 +53,9 @@ export function previewInput(b, focused) {
   return focused ? { inSec: 0, readSec: len, speed: 1 } : { inSec: b.inSec, readSec: b.durSec, speed: b.speed ?? 1 };
 }
 
+/** The segment cache key: everything that changes the part's picture or sound. */
+export const segmentKey = (parts) => crypto.createHash('sha1').update(JSON.stringify(parts)).digest('hex').slice(0, 16);
+
 export function preview({ root = null, config, file: listFile, raw }, { out = null, useFocus = false, height = 1080 } = {}) {
   const cut = readCut(raw, { config });
   const starts = timelineStarts(cut);
@@ -62,6 +66,11 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
   const pad = edgeHex(backdropOf(config.look.motion?.backdrop));
   const parts = path.join(DIR, 'parts');
   fs.mkdirSync(parts, { recursive: true });
+  // the voice's peak, measured once: the memes (clips and sounds) are held under it
+  const voiceSrc = voice ? voice.file : voiceFile({ root: root ?? path.dirname(listFile), config });
+  const needsPeak = cut.sfx?.length || cut.beats.some((b) => b.meme !== undefined);
+  const voicePeak = needsPeak && voiceSrc ? peakDb(voiceSrc) : null;
+  const memes = memeBeatGains(cut, { config, voicePeak });
   const files = [];
   const lens = [];
   let t = 0;
@@ -75,14 +84,15 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
     const { inSec, readSec, speed } = previewInput(b, focused);
     const len = b.durSec / (b.speed ?? 1);
     const label = previewLabel(cut, i, starts);
-    const key = crypto.createHash('sha1').update(JSON.stringify([src, fs.statSync(src).mtimeMs, inSec, readSec, speed, label, height, 'pad1', b.mute ? 'mute' : ''])).digest('hex').slice(0, 16);
+    const memeGain = memes.gains[i] ?? 0;
+    const key = segmentKey([src, fs.statSync(src).mtimeMs, inSec, readSec, speed, label, height, 'pad1', b.mute ? 'mute' : '', ...(memeGain ? ['meme', memeGain] : [])]);
     const part = path.join(parts, `${key}.mp4`);
     if (!fs.existsSync(part)) {
       const v = `setpts=(PTS-STARTPTS)/${speed},scale=${width}:${height}:force_original_aspect_ratio=decrease:flags=lanczos,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:color=${pad},fps=30,tpad=stop_mode=clone:stop_duration=1,format=yuv420p,drawtext=text='${drawtextEscape(label)}':x=24:y=h-th-18:fontsize=${Math.round(height / 54)}:fontcolor=0x7c7c8c:box=1:boxcolor=${pad}@0.7:boxborderw=8`;
       const audio = hasAudio(src) && !b.mute;
       const args = ['-v', 'error', '-ss', String(inSec), '-t', String(readSec), '-i', src];
       if (!audio) args.push('-f', 'lavfi', '-t', String(len), '-i', 'anullsrc=r=48000:cl=stereo');
-      args.push('-filter_complex', `[0:v]${v}[v];${audio ? `[0:a]${atempo(speed)},aresample=48000,aformat=channel_layouts=stereo,apad[a]` : '[1:a]anull[a]'}`, '-map', '[v]', '-map', '[a]', '-t', String(len));
+      args.push('-filter_complex', `[0:v]${v}[v];${audio ? `[0:a]${atempo(speed)},${memeGain ? `volume=${Number(memeGain.toFixed(2))}dB,` : ''}aresample=48000,aformat=channel_layouts=stereo,apad[a]` : '[1:a]anull[a]'}`, '-map', '[v]', '-map', '[a]', '-t', String(len));
       args.push('-c:v', 'libx264', '-crf', '20', '-preset', 'veryfast', '-c:a', 'aac', '-b:a', '160k', '-y', part);
       run(args);
     }
@@ -97,7 +107,7 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
   const bed = musicBed(cut, lens, path.join(parts, 'music-bed.wav'));
   const previewStarts = lens.map((_, i) => lens.slice(0, i).reduce((a, b) => a + b, 0));
   // the sound cues, held under the voice's peak (config audio.sfx), as a second bed
-  const cues = sfxBed(cut, { config, voiceFile: voice ? voice.file : voiceFile({ root: root ?? path.dirname(listFile), config }), timelineStarts: starts.map((s) => s.start), previewStarts, totalSec: t, out: path.join(parts, 'sfx-bed.wav') });
+  const cues = sfxBed(cut, { config, voicePeak, timelineStarts: starts.map((s) => s.start), previewStarts, totalSec: t, out: path.join(parts, 'sfx-bed.wav') });
   if (bed || cues || voice?.pieces.length) {
     const joined = path.join(parts, 'joined.mp4');
     run(['-v', 'error', '-f', 'concat', '-safe', '0', '-i', listTxt, '-c', 'copy', '-y', joined]);
@@ -108,5 +118,5 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
   } else run(['-v', 'error', '-f', 'concat', '-safe', '0', '-i', listTxt, '-c', 'copy', '-movflags', '+faststart', '-y', dest]);
   // which cut list this was made from; yt cut qa refuses a preview whose stamp is not the cut list's now
   writeStamp(dest, cutStampOf({ raw, file: listFile, root }), { cut: listFile });
-  return { dest, seconds: t, beats: files.length, music: bed?.placed.length ?? 0, sfx: cues?.placed.length ?? 0, voice: voice?.pieces.length ?? 0, warnings: [...(voice?.warnings ?? []), ...(cues?.notes ?? [])] };
+  return { dest, seconds: t, beats: files.length, music: bed?.placed.length ?? 0, sfx: cues?.placed.length ?? 0, voice: voice?.pieces.length ?? 0, warnings: [...(voice?.warnings ?? []), ...(memes.notes), ...(cues?.notes ?? [])] };
 }
