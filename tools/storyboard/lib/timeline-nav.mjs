@@ -1,0 +1,85 @@
+// Pure maths for the storyboard timeline: lane layout, click and key steps, playhead.
+// No imports and no module state: navSource() returns the text of these functions so the
+// page runs exactly the code the tests run. Each function names only its arguments and
+// the other functions here. Every x on the page goes through timeToX, never a linear scale.
+
+/** Block widths proportional to seconds, raised to minBlockPx; x is the running sum. */
+export function laneLayout(beats, { pagePx, minBlockPx }) {
+  let total = 0
+  for (let i = 0; i < beats.length; i++) if (beats[i].end > total) total = beats[i].end
+  const scale = total > 0 ? pagePx / total : 0
+  const blocks = []
+  let x = 0
+  for (let i = 0; i < beats.length; i++) {
+    const w = Math.max(minBlockPx, (beats[i].end - beats[i].start) * scale)
+    blocks.push({ x, w })
+    x += w
+  }
+  return { widthPx: x, blocks }
+}
+
+/** Index of the last beat whose start is <= t, clamped to the first and last beat. */
+export function beatAt(beats, t) {
+  let at = 0
+  for (let i = 0; i < beats.length; i++) if (beats[i].start <= t) at = i
+  return at
+}
+
+/** Index of the block holding x (the last block starting at or before x), clamped. A click uses this. */
+export function beatAtX(layout, x) {
+  let at = 0
+  for (let i = 0; i < layout.blocks.length; i++) if (layout.blocks[i].x <= x) at = i
+  return at
+}
+
+/** Lane x for a timeline time: block x plus the fraction of the block, clamped to the lane. */
+export function timeToX(layout, beats, t) {
+  if (!beats.length) return 0
+  const i = beatAt(beats, t)
+  const b = beats[i]
+  const k = layout.blocks[i]
+  const len = b.end - b.start
+  let f = len > 0 ? (t - b.start) / len : 0
+  if (f < 0) f = 0
+  if (f > 1) f = 1
+  const x = k.x + f * k.w
+  return x < 0 ? 0 : x > layout.widthPx ? layout.widthPx : x
+}
+
+/** Timeline time for a lane x (inverse of timeToX), clamped to [0, total]. */
+export function xToTime(layout, beats, x) {
+  if (!beats.length) return 0
+  let total = 0
+  for (let i = 0; i < beats.length; i++) if (beats[i].end > total) total = beats[i].end
+  const cx = x < 0 ? 0 : x > layout.widthPx ? layout.widthPx : x
+  const i = beatAtX(layout, cx)
+  const b = beats[i]
+  const k = layout.blocks[i]
+  let f = k.w > 0 ? (cx - k.x) / k.w : 0
+  if (f < 0) f = 0
+  if (f > 1) f = 1
+  const t = b.start + f * (b.end - b.start)
+  return t < 0 ? 0 : t > total ? total : t
+}
+
+/** Previous or next beat index, clamped at both ends. */
+export function stepBeat(i, dir, count) {
+  const j = i + dir
+  return j < 0 ? 0 : j > count - 1 ? count - 1 : j
+}
+
+/** Draft video time v to timeline time: find the beat by previewStart, then offset inside it. */
+export function videoToTimeline(draftBeats, v) {
+  let at = 0
+  for (let i = 0; i < draftBeats.length; i++) if (draftBeats[i].previewStart <= v) at = i
+  const b = draftBeats[at]
+  const t = b.start + (v - b.previewStart)
+  return t < b.start ? b.start : t > b.end ? b.end : t
+}
+
+/** The JS text of the functions above, for the page. */
+export function navSource() {
+  return [laneLayout, beatAt, beatAtX, timeToX, xToTime, stepBeat, videoToTimeline]
+    .map((fn) => fn.toString())
+    .join('\n\n')
+}
