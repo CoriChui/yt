@@ -2,7 +2,8 @@
 // analyzeStory(cut, { thresholds, connectives, starts, numberAllow, shownText }) -> { stats, findings }, formatReport(result) -> text.
 // thresholds and connectives come from config (config/defaults.json "story"); starts from
 // lib/timeline.mjs, so beat times match the FCPXML frame for frame. numberAllow (config story.numberAllow) lists
-// phrases whose numbers need no picture; shownText is { beat number: text } the motion shots draw or OCR reads.
+// phrases whose numbers need no picture; shownText is { beat number: text } the motion shots draw or OCR reads;
+// readText is { beat number: text } the viewer has to read (core/lib/reading.mjs beatReadText), for reading-time.
 //
 // Reads these optional fields (docs/how-to/make-a-rough-cut.md):
 //   top level  story: { artifact, use, claim, thresholds? }
@@ -17,6 +18,7 @@ export const SHOWS = ['artifact', 'process', 'explain', 'card', 'person'];
 export const PEAKS = ['reveal', 'fail', 'twist', 'difference', 'joke', 'quote'];
 
 import { fmtTimeline } from './timeline.mjs';
+import { countWords, readingSec } from '../../core/lib/reading.mjs';
 
 // fx keys that point at something on screen (a push-in, spotlight, chip or annotation)
 const POINTING_FX = ['zoom', 'isolate', 'target', 'lit', 'chips', 'spotlight', 'annotate', 'annotations'];
@@ -163,7 +165,7 @@ const mmss = fmtTimeline;
 const pct = (x) => Math.round(x * 10) / 10;
 
 /** Checks the story of a cut list. Returns { stats, findings }; each finding is { rule, level, beats: [{n, start, label}], detail }. */
-export function analyzeStory(cut, { thresholds = {}, connectives = [], starts = null, numberAllow = [], shownText = {} } = {}) {
+export function analyzeStory(cut, { thresholds = {}, connectives = [], starts = null, numberAllow = [], shownText = {}, readText = {} } = {}) {
   const allowRes = numberAllowRes(numberAllow);
   const story = cut.story ?? {};
   const T = { ...thresholds, ...(story.thresholds ?? {}) };
@@ -298,6 +300,13 @@ export function analyzeStory(cut, { thresholds = {}, connectives = [], starts = 
   // 10 explain-designed
   const bad = bs.filter((b) => b.shows === 'explain' && !(isMotion(b) || (isFootage(b) && hasPointing(b))));
   if (bad.length) add('explain-designed', 'error', 'shows=explain must be a motion or render beat, or footage with an annotating fx', bad);
+
+  // 13 reading-time: the words a beat puts on screen (readText, from lib/reading.mjs) need longer than the beat is on screen
+  for (const b of bs) {
+    const words = countWords(readText[b.n]);
+    const need = readingSec(words, T);
+    if (need > b.len + 1e-6) add('reading-time', 'warn', `${words} words on screen need ${pct(need)} s to read, the beat is on screen ${pct(b.len)} s (${mmss(b.start)} to ${mmss(b.start + b.len)})`, [b]);
+  }
 
   findings.sort((a, b) => (a.level === b.level ? 0 : a.level === 'error' ? -1 : 1));
   return { stats, findings };

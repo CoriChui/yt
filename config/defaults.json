@@ -18,7 +18,8 @@
   "story": {
     "thresholds": {
       "artifactShareWarn": 30, "artifactShareError": 20, "artifactFirstBy": 20, "goalBy": 30, "minPeaks": 3, "minPeakTypes": 2,
-      "statusMaxWords": 5, "statusSentenceMaxWords": 4, "connectivesPer1000": 15, "plainFootageSec": 6, "endCardSec": 6
+      "statusMaxWords": 5, "statusSentenceMaxWords": 4, "connectivesPer1000": 15, "plainFootageSec": 6, "endCardSec": 6,
+      "readBaseSec": 2, "readWordsPerSec": 3
     },
     "connectives": ["because", "but", "so", "then", "which"],
     "bannedWords": [],

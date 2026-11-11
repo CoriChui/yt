@@ -261,3 +261,25 @@ test('status-line: a voice made only of very short sentences is a status line', 
   const f = find(r, 'status-line');
   assert.deepEqual(f.beats.map((b) => b.label), ['a']);
 });
+
+test('reading-time: on-screen words that need longer than the beat is on screen warn, with the beat and times', () => {
+  const c = good();
+  c.beats[2] = gfx({ label: 'c', shows: 'explain', dur: 3, voice: 'This is why it works, because the loop is closed, so nothing drifts.', peak: 'twist' });
+  const read = { 3: 'one two three four five six seven eight nine ten' };
+  const f = find(analyze(c, { ...config.story, readText: read }), 'reading-time');
+  assert.equal(f.level, 'warn');
+  assert.equal(f.beats[0].n, 3);
+  assert.match(f.detail, /10 words/);
+  assert.match(f.detail, /need 5\.3 s/);
+  assert.match(f.detail, /0:20\.0 to 0:23\.0/);
+});
+
+test('reading-time: enough time, no words, or no readText passed is no finding; thresholds override', () => {
+  const c = good();
+  assert.equal(find(analyze(c, { ...config.story, readText: { 1: 'one two three' } }), 'reading-time'), undefined);
+  assert.equal(find(analyze(c, config.story), 'reading-time'), undefined);
+  c.beats[0].dur = 3;
+  const slow = { ...config.story, readText: { 1: 'one two three four five six' } };
+  assert.equal(lvl(analyze(c, slow), 'reading-time'), 'warn');
+  assert.equal(find(analyze({ ...c, story: { ...story, thresholds: { readBaseSec: 0.5, readWordsPerSec: 6 } } }, slow), 'reading-time'), undefined);
+});

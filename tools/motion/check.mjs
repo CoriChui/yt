@@ -16,22 +16,9 @@ import { norm } from '../roughcut/lib/verify.mjs'
 import { bunchedReveals } from './lib/reveals.mjs'
 import { profileFile } from './lib/cache.mjs'
 import { openList } from './render.mjs'
+import { shownTexts } from '../core/lib/reading.mjs'
 
-// prop keys whose strings are drawn on screen
-const SHOWN = new Set(['text', 'heading', 'line', 'question', 'caption', 'tag', 'label', 'who', 'time', 'name', 'mono', 'title'])
-
-/** Texts a shot shows, from its props. */
-export function shownTexts(props) {
-  const found = []
-  const walk = (v, key) => {
-    if (typeof v === 'string') {
-      if (SHOWN.has(key) && v.trim() && !v.startsWith('file:') && !v.startsWith('frame:')) found.push(v)
-    } else if (Array.isArray(v)) v.forEach(x => walk(x, key))
-    else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) if (k !== 'theme' && k !== 'format') walk(x, k)
-  }
-  walk(props, '')
-  return [...new Set(found)]
-}
+export { shownTexts }
 
 /** Edit distance between `want` and the closest stretch of `text` (Levenshtein, substring form). */
 export function closest(want, text) {

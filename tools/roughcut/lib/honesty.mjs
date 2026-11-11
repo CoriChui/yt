@@ -3,7 +3,8 @@
 // recorded later says so in the voice. Placeholders are stand-ins and are skipped.
 import { rawPlacer } from './lint.mjs'
 
-export const strings = v => (v == null ? [] : Array.isArray(v) ? v.flatMap(strings) : typeof v === 'object' ? Object.values(v).flatMap(strings) : [String(v)])
+import { strings } from '../../core/lib/strings.mjs'
+export { strings }
 
 /** The text a motion shot draws for beat n (1-based), from the motion list. */
 export const shotText = (shots, n) => (shots ?? []).filter(s => s.beat === n).flatMap(s => strings(s.props)).join(' ')

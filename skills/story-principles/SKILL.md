@@ -36,7 +36,7 @@ An angle that wins clicks, talk and attention is safe to lead with; one that win
 
 - Shape: hook (constraint, artifact, goal; 20 to 30 s), a short setup with designed visuals, attempts that each end in a result told with its consequence, the turn (a failure or a twist), the payoff on the artifact, what is next over the artifact.
 - No bare status lines. Tell a result with what it means. A callback is a plain statement ("That fix from the start? This is it."), never a question.
-- Quotes get reading time, with the voice off their words. Silence is fine at the biggest result.
+- Quotes get reading time, with the voice off their words. The reading time is one number (`story.thresholds.readBaseSec` and `readWordsPerSec`), checked by `yt cut story` as `reading-time`. Silence is fine at the biggest result.
 - "I" is for the owner, and it reports a decision, a doubt or a cost, never admin ("I carry it"). Give the goal by 0:30 and decisions with a reason ("I didn't like X, so").
 - Honesty answers skepticism: the method (a wall, a judge, hidden tests) gets one line and one picture, as the answer to "it just copied". Not a section.
 - No jargon a viewer cannot see. If a term has no picture, use a plain word or show it first.

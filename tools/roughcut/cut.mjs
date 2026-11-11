@@ -25,6 +25,7 @@ import { coverage, decisionsFrom } from './lib/coverage.mjs'
 import { honesty, shotText } from './lib/honesty.mjs'
 import { linePicture } from './lib/picture.mjs'
 import { analyzeStory, formatReport } from './lib/story.mjs'
+import { beatReadText } from '../core/lib/reading.mjs'
 import { timelineStarts } from './lib/timeline.mjs'
 import { unsafeOverlaps } from './lib/safe-ranges.mjs'
 import { runVerify, verifyDir } from './verify.mjs'
@@ -93,9 +94,11 @@ function runStory(args) {
   const ocr = verifiedText(config, file) ?? {}
   const shots = motionShots(root)
   for (let n = 1; n <= (raw.beats ?? []).length; n++) shownText[n] = `${shotText(shots, n)} ${ocr[n] ?? ''}`
+  const readText = {}
+  ;(raw.beats ?? []).forEach((b, i) => { readText[i + 1] = beatReadText(b, i + 1, shots) })
   let result
   try {
-    result = analyzeStory(raw, { ...config.story, starts, shownText })
+    result = analyzeStory(raw, { ...config.story, starts, shownText, readText })
   } catch (e) {
     fail(`${e.message}`)
   }
