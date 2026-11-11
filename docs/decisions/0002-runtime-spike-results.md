@@ -59,7 +59,7 @@ The App Store build reads and writes under `~/Movies`, and a script it runs may 
 
 Decision: the menu import stays the default, and the manual import is the fallback. The ported script keeps the save, switch and reopen steps, and it takes its paths from config.
 
-Update 2026-11-12: the import and prune no longer switch projects. They refuse when another project is open and name both projects (see [import-into-resolve.md](../how-to/import-into-resolve.md)). Only `yt doctor --resolve-smoke` still saves and switches, into its own `yt-smoke` project.
+Update 2026-11-12: the import and prune no longer switch projects. They refuse when another project is open and name both projects (see [import-into-resolve.md](../how-to/import-into-resolve.md)). `yt doctor --resolve-smoke` does the same: it runs only when the `yt-smoke` project is open. No Resolve script switches projects.
 
 ### 6. Hook ask in bypass mode
 

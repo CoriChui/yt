@@ -38,6 +38,8 @@ resolve = { GetProjectManager = function() return pm end }
   if (script === 'yt_import.lua') {
     fs.writeFileSync(path.join(dir, 'next-import.lua'), `return { project = ${JSON.stringify(spec.project)}, fcpxml = "/x.fcpxml", timelineName = "T", report = ${JSON.stringify(report)}, markers = {} }`);
     main = lua.replace('__NEXT_IMPORT__', path.join(dir, 'next-import.lua'));
+  } else if (script === 'smoke.lua') {
+    main = lua.replace('local spec = SPEC', `local spec = { project = ${JSON.stringify(spec.project)}, fcpxml = "/x.fcpxml", timelineName = "T", report = ${JSON.stringify(report)} }`);
   } else {
     main = lua.replace('local spec = SPEC', `local spec = { mode = "inventory", project = ${JSON.stringify(spec.project)}, report = ${JSON.stringify(report)} }`);
   }
@@ -70,4 +72,22 @@ test('prune refuses another open project with a plain message naming both', { sk
   const r = run({ script: 'prune.lua', open: 'other work', spec: { project: 'my-video' } });
   assert.match(r.report, /error=.*other work.*my-video.*open.*Nothing was changed/i);
   assert.doesNotMatch(r.calls, /load|create|save|media pool/);
+});
+
+test('smoke refuses when another project is open, names both, never switches', { skip: !hasLua }, () => {
+  const r = run({ script: 'smoke.lua', open: 'other work', spec: { project: 'yt-smoke' } });
+  assert.match(r.report, /error=.*other work.*yt-smoke.*open.*Nothing was changed/i);
+  assert.doesNotMatch(r.calls, /load|create|save|import/);
+});
+
+test('smoke refuses when no project is open', { skip: !hasLua }, () => {
+  const r = run({ script: 'smoke.lua', open: null, spec: { project: 'yt-smoke' } });
+  assert.match(r.report, /error=.*yt-smoke/);
+  assert.doesNotMatch(r.calls, /load|create/);
+});
+
+test('smoke goes ahead when yt-smoke is already open', { skip: !hasLua }, () => {
+  const r = run({ script: 'smoke.lua', open: 'yt-smoke', spec: { project: 'yt-smoke' } });
+  assert.match(r.calls, /import/);
+  assert.doesNotMatch(r.calls, /load|create/);
 });

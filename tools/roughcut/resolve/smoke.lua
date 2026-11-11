@@ -1,7 +1,8 @@
 -- Run inside DaVinci Resolve by the yt_import menu script, from <outputBase>/next-smoke.lua (written
 -- by `yt doctor --resolve-smoke`, which fills in SPEC). Imports a one-clip fixture into the throwaway
 -- project spec.project and reports what Resolve did. It proves the Lua scripting path works on this
--- Resolve version. The open project is saved first and stays on disk; the fixture project is left for the owner to delete.
+-- Resolve version. It only runs when spec.project is the open project; with another project open it
+-- refuses and never switches. The fixture project is left for the owner to delete.
 
 local spec = SPEC
 local out = io.open(spec.report .. ".part", "w")
@@ -15,10 +16,9 @@ local ok, err = pcall(function()
   local pm = r:GetProjectManager()
   local proj = pm:GetCurrentProject()
   if not proj or proj:GetName() ~= spec.project then
-    if proj and proj:GetName() ~= "Untitled Project" then pm:SaveProject() end
-    proj = pm:LoadProject(spec.project) or pm:CreateProject(spec.project)
+    local open = proj and ("\"" .. proj:GetName() .. "\"") or "no project"
+    error("Resolve has " .. open .. " open, but the smoke check needs \"" .. spec.project .. "\". Open \"" .. spec.project .. "\" in Resolve (File > Project Manager; create it once if it is not there), then run the check again. Nothing was changed.")
   end
-  if not proj then error("Resolve could not open or create the project " .. spec.project) end
   log("project", proj:GetName())
   local mp = proj:GetMediaPool()
   local tl = mp:ImportTimelineFromFile(spec.fcpxml, { timelineName = spec.timelineName, importSourceClips = true })
