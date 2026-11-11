@@ -1,5 +1,5 @@
-// A stand-in never reaches a final: the gate refuses a standin shot on a beat and a leftover placeholder, no waiver lets
-// it through, and a plain build never puts a stand-in render into the cut (a placeholder beat plays the slate).
+// A stand-in never reaches a final: the gate refuses a standin shot on a beat and a leftover placeholder, and no waiver
+// lets it through. A plain build may still carry a stand-in (a placeholder beat plays the slate).
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
