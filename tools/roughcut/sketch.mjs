@@ -14,12 +14,13 @@
 // run when that video is not this cut: a different cut stamp, or a length that differs from the cut list's by
 // more than preview.maxLengthDiffSec (a build is running, or the cut list changed since the last build).
 
-import { spawn, spawnSync } from 'node:child_process'
+import { spawnSync } from 'node:child_process'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 
 import { isRecording } from '../../hooks/lib/context.mjs'
+import { tts, wavSec } from '../audio/lib/tts.mjs'
 import { expandHome } from '../core/lib/project.mjs'
 import { logRun, timingsFile } from '../core/lib/timings.mjs'
 import { readCut } from './lib/cut.mjs'
@@ -150,14 +151,6 @@ export function keptBeat(raw, n, { config = null, previewFile, at = 0.6 } = {}) 
   return { sec: +b.len.toFixed(2), shows: b.shows, voice: b.voice || undefined, kept: true, draw: [{ type: 'still', path: `${previewFile} @ ${sec} (beat ${n} as it is)` }] }
 }
 
-const run = (cmd, args) =>
-  new Promise((resolve, reject) => {
-    const p = spawn(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'] })
-    let err = ''
-    p.stderr.on('data', (d) => (err += d))
-    p.on('error', (e) => reject(new SketchError(`${cmd} could not run: ${e.message}`)))
-    p.on('close', (code) => (code === 0 ? resolve() : reject(new SketchError(`${cmd} failed: ${err.trim().split('\n').slice(-3).join('\n')}`))))
-  })
 const ff = async (args) => {
   const r = await ffmpeg(['-v', 'error', '-y', ...args])
   if (r.status !== 0) throw new SketchError(`ffmpeg failed: ${(r.error?.message ?? r.stderr).trim().split('\n').slice(-3).join('\n')}`)
@@ -170,21 +163,6 @@ async function poolAll(items, n, fn) {
   }))
   return out
 }
-
-/** One draft voice line as a 48 kHz stereo wav, cached by its text and voice. */
-async function tts(line, voice, cache) {
-  const out = path.join(cache, `tts-${hash([line, voice])}.wav`)
-  if (fs.existsSync(out)) return out
-  const aiff = path.join(cache, `tts-${process.pid}-${hash(line)}.aiff`)
-  await run('say', ['-v', voice.name, '-r', String(voice.wpm), '-o', aiff, line])
-  await ff(['-i', aiff, '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000', '-ac', '2', '-c:a', 'pcm_s16le', `${out}.part.wav`])
-  fs.renameSync(`${out}.part.wav`, out)
-  fs.rmSync(aiff, { force: true })
-  return out
-}
-
-/** Seconds in a 48 kHz stereo 16-bit wav of our own making (header of 44 bytes or a little more). */
-const wavSec = (file) => Math.max(0, fs.statSync(file).size - 78) / 192000
 
 /** Work on one output file runs once, even when two options ask for the same file at the same time. */
 const inFlight = new Map()
