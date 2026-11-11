@@ -95,9 +95,14 @@ export function rowTopIn(rowRectTop, boxRectTop, scrollTop) {
   return rowRectTop - boxRectTop + scrollTop
 }
 
+/** Whether a selection may scroll the page: only one the user made (click or key). Load and playback move the list box only. */
+export function movesPage(source) {
+  return source === 'user'
+}
+
 /** The JS text of the functions above, for the page. */
 export function navSource() {
-  return [laneLayout, beatAt, beatAtX, timeToX, xToTime, stepBeat, videoToTimeline, labelX, scrollToRow, rowTopIn]
+  return [laneLayout, beatAt, beatAtX, timeToX, xToTime, stepBeat, videoToTimeline, labelX, scrollToRow, rowTopIn, movesPage]
     .map((fn) => fn.toString())
     .join('\n\n')
 }

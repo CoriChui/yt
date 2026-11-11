@@ -182,3 +182,26 @@ test('the list box is short enough to sit in the window, and a selection that is
   assert.match(p.script, /scrollIntoView\(\{ block: 'nearest' \}\)/)
   assert.doesNotMatch(p.script, /offsetTop/)
 })
+
+// round 4: the page jumped on load and scrolled during playback, because every select ran scrollIntoView
+import { movesPage } from '../lib/timeline-nav.mjs'
+
+test('only a user selection (click or key) moves the page; load and playback move the list box only', () => {
+  assert.equal(movesPage('user'), true)
+  assert.equal(movesPage('load'), false)
+  assert.equal(movesPage('play'), false)
+  assert.equal(movesPage(undefined), false, 'an unnamed source never moves the page')
+})
+
+test('the page script gates scrollIntoView on movesPage and every select names its source', () => {
+  const p = page(loadFixtureCut())
+  assert.ok(navSource().includes('function movesPage'))
+  assert.match(p.script, /if \(movesPage\(source\)\) row\.scrollIntoView\(\{ block: 'nearest' \}\)/)
+  assert.match(p.script, /select\(0, 0, 'load'\)/)
+  assert.match(p.script, /select\(i, null, 'play'\)/)
+  assert.match(p.script, /function select\(i, seekTo, source\)/)
+  const calls = [...p.script.matchAll(/[^.\w]select\((.*?)\);/g)].map((m) => m[1])
+  assert.equal(calls.length, 7, 'every select call is found')
+  for (const a of calls) assert.match(a, /, '(user|load|play)'$/, `select(${a}) names its source`)
+  assert.equal(calls.filter((a) => a.endsWith("'user'")).length, 5, 'two lane clicks, a row click, the arrow keys, Enter')
+})

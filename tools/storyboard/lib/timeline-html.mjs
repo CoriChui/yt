@@ -365,7 +365,7 @@ function placeLabels() {
     n.setAttribute('x', labelX(Number(n.getAttribute('data-x0')), Number(n.getAttribute('data-x1')), Number(n.getAttribute('data-w')), left));
   }
 }
-function select(i, seekTo) {
+function select(i, seekTo, source) {
   if (!beats.length) return;
   cur = i;
   var els = document.querySelectorAll('#timeline [data-n]');
@@ -379,8 +379,9 @@ function select(i, seekTo) {
   if (row) {
     var rr = row.getBoundingClientRect(), lr = list.getBoundingClientRect();
     list.scrollTop = scrollToRow(list.scrollTop, list.clientHeight, rowTopIn(rr.top, lr.top, list.scrollTop), rr.height);
-    // the box can still run past the window's bottom: then move the page, the least that shows the row
-    row.scrollIntoView({ block: 'nearest' });
+    // the box can still run past the window's bottom: on a user pick move the page, the least that shows the row
+    // (never on load or playback, so the page does not jump on its own)
+    if (movesPage(source)) row.scrollIntoView({ block: 'nearest' });
   }
   if (seekTo != null) {
     if (video && draft) video.currentTime = videoTime(seekTo);
@@ -393,7 +394,7 @@ function follow() {
   var t = videoToTimeline(draft.beats, video.currentTime);
   movePlayhead(t);
   var i = beatAt(beats, t);
-  if (i !== cur && !video.paused) select(i, null);
+  if (i !== cur && !video.paused) select(i, null, 'play');
   if (!video.paused) requestAnimationFrame(follow);
 }
 if (video && draft) {
@@ -408,17 +409,17 @@ scroll.addEventListener('click', function (e) {
   var x = e.clientX - svg.getBoundingClientRect().left;
   if (svg.getAttribute('data-lane') === 'beats') {
     var i = beatAtX(layout, x);
-    select(i, beats[i].start);
+    select(i, beats[i].start, 'user');
   } else {
     var t = xToTime(layout, beats, x);
-    select(beatAt(beats, t), t);
+    select(beatAt(beats, t), t, 'user');
   }
 });
 document.getElementById('timeline').addEventListener('click', function (e) {
   var row = e.target.closest('.tl-row');
   if (!row) return;
   var n = Number(row.getAttribute('data-n'));
-  for (var i = 0; i < beats.length; i++) if (beats[i].n === n) { select(i, beats[i].start); return; }
+  for (var i = 0; i < beats.length; i++) if (beats[i].n === n) { select(i, beats[i].start, 'user'); return; }
 });
 document.addEventListener('keydown', function (e) {
   if (!beats.length) return;
@@ -427,10 +428,10 @@ document.addEventListener('keydown', function (e) {
     if (tag === 'VIDEO' || tag === 'INPUT') return;
     e.preventDefault();
     var j = stepBeat(cur, e.key === 'ArrowLeft' ? -1 : 1, beats.length);
-    select(j, beats[j].start);
+    select(j, beats[j].start, 'user');
   } else if (e.key === 'Enter' && e.target && e.target.getAttribute && e.target.getAttribute('data-n')) {
     var n = Number(e.target.getAttribute('data-n'));
-    for (var i = 0; i < beats.length; i++) if (beats[i].n === n) { select(i, beats[i].start); return; }
+    for (var i = 0; i < beats.length; i++) if (beats[i].n === n) { select(i, beats[i].start, 'user'); return; }
   } else if (e.key === ' ' && video && draft) {
     if (tag === 'VIDEO' || tag === 'BUTTON' || tag === 'INPUT') return;
     e.preventDefault();
@@ -439,5 +440,5 @@ document.addEventListener('keydown', function (e) {
 });
 scroll.addEventListener('scroll', placeLabels);
 placeLabels();
-if (beats.length) { fill(0); select(0, 0); }
+if (beats.length) { fill(0); select(0, 0, 'load'); }
 })();`;
