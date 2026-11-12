@@ -122,8 +122,8 @@ const ctx = {
 }
 
 async function check() {
-  const { scene, state } = await checkCapture(world)
-  const lines = [`rec: ${scene} capture ${state}`]
+  const { scene, state, why } = await checkCapture(world)
+  const lines = [`rec: ${scene} capture ${state}${why ? `: ${why}` : ''}`]
   const cfg = sceneConfig(config, scene)
   if (cfg?.kind !== 'window' || state === 'stalled, recreated') return { ok: true, lines }
   const rate = await probe.measureRate(cfg)

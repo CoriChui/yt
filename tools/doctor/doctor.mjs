@@ -5,9 +5,10 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { FOUNDATION_ROOT, rtPaths, runtimeName } from '../core/lib/foundation.mjs'
+import { FOUNDATION_ROOT, rtPaths } from '../core/lib/foundation.mjs'
 import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
-import { checkAccessibility, checkBannedWord, checkBinaries, checkPython, checkConfig, checkGenerated, checkNode, checkParentInstructions, checkPluginEnv, checkResolve, checkHookProbe, checkShellYt, trackedNameHits, checkFfmpegFeatures, checkDtd, checkRemotion, checkObs, checkObsKeychain, checkObsReach, checkScreenRecording, checkNoRecall, checkWhisperModel, checkAnalytics, checkDraftVoice, checkSfxLibrary } from './lib/checks.mjs'
+import { checkAccessibility, checkBannedWord, checkBinaries, checkPython, checkConfig, checkGenerated, checkNode, checkParentInstructions, checkPluginEnv, checkResolve, checkHookProbe, checkShellYt, checkFfmpegFeatures, checkDtd, checkRemotion, checkObs, checkObsKeychain, checkObsReach, checkScreenRecording, checkNoRecall, checkWhisperModel, checkAnalytics, checkDraftVoice, checkSfxLibrary } from './lib/checks.mjs'
+import { outwardTextHits } from './lib/outward.mjs'
 import { sfxDir, sfxSources } from '../audio/lib/sfx.mjs'
 import { reach } from '../obs/lib/reach.mjs'
 import { createHash } from 'node:crypto'
@@ -38,14 +39,8 @@ function keychainHas({ service, account }) {
   try { execFileSync('security', ['find-generic-password', '-s', service, '-a', account], { stdio: 'ignore' }); return true } catch { return false }
 }
 
-function gitGrep(dir) {
-  try {
-    let out = ''
-    try { out = execFileSync('git', ['grep', '-i', '-n', '-I', '--untracked', runtimeName()], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }) } catch { /* no match */ }
-    const names = execFileSync('git', ['ls-files'], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024 })
-    return out + trackedNameHits(names).map(l => `${l}\n`).join('')
-  } catch { return '' }
-}
+// gitignored files (scraped research in hook/outliers/) are not searched: see lib/outward.mjs
+const gitGrep = (dir) => outwardTextHits(dir).map(l => `${l}\n`).join('')
 
 // The scout's analytics state, read only: { analytics_status, reach_job_id }, or null without a database.
 function scoutState(db) {

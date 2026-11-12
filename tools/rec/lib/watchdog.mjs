@@ -143,15 +143,24 @@ export function createWatchdog(d) {
   return { step };
 }
 
+/** Why OBS's current scene has no capture to check, and what to do: one sentence pair for yt rec check. */
+export function notWatchedWhy(config, scene, cfg) {
+  const live = config.recording?.liveScene;
+  const go = live ? `switch OBS to "${live}" (recording.liveScene) and run yt rec check again` : 'switch OBS to a window capture scene from recording.scenes and run yt rec check again';
+  if (!cfg) return `OBS shows the scene "${scene}", which is not in recording.scenes, so there is no capture to check. To check the terminal capture, ${go}, or add "${scene}" to recording.scenes.`;
+  return `"${cfg.name}" is a ${cfg.kind} capture, not a window capture; only window captures stall, so only they are checked. To check the terminal capture, ${go}.`;
+}
+
 /**
  * One capture check of the live scene (rec start, check and preflight): two samples `gapMs` apart; a
- * stalled window capture is repointed. d: as createWatchdog, plus sleep(ms). Returns { scene, state }.
+ * stalled window capture is repointed. d: as createWatchdog, plus sleep(ms). Returns { scene, state },
+ * plus why (notWatchedWhy) when the scene has no window capture to check.
  */
 export async function checkCapture(d, gapMs = 3000) {
   const [prog] = await d.obs([['GetCurrentProgramScene']]);
   const scene = prog.currentProgramSceneName ?? prog.sceneName;
   const cfg = sceneConfig(d.config, scene);
-  if (cfg?.kind !== 'window') return { scene, state: 'not watched' };
+  if (cfg?.kind !== 'window') return { scene, state: 'not watched', why: notWatchedWhy(d.config, scene, cfg) };
   const a = await d.sample(cfg);
   await d.sleep(gapMs);
   const b = await d.sample(cfg);

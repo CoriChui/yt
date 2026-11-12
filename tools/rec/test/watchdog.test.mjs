@@ -89,6 +89,21 @@ test('checkCapture: two samples, a stalled capture is repointed, other scene kin
   w.samples = [{ win: 'a', obs: 'x' }, { win: 'b', obs: 'y' }]
   assert.deepEqual(await checkCapture({ ...w.deps, sleep: async () => {} }), { scene: 'yt Terminal', state: 'live' })
   const d = world({ scene: 'Screen' })
-  assert.deepEqual(await checkCapture({ ...d.deps, sleep: async () => {} }), { scene: 'Screen', state: 'not watched' })
+  const r = await checkCapture({ ...d.deps, sleep: async () => {} })
+  assert.equal(r.scene, 'Screen')
+  assert.equal(r.state, 'not watched')
   assert.deepEqual(d.sampled, [])
+})
+
+test('checkCapture says why a scene is not watched and what to do', async () => {
+  const { checkCapture } = await import('../lib/watchdog.mjs')
+  // a display capture: only window captures stall
+  const screen = await checkCapture({ ...world({ scene: 'Screen' }).deps, sleep: async () => {} })
+  assert.match(screen.why, /"Screen" is a display capture, not a window capture/)
+  assert.match(screen.why, /switch OBS to "yt Terminal" \(recording\.liveScene\) and run yt rec check again/)
+  // an OBS scene video.json does not know (OBS shows it while nothing records)
+  const other = await checkCapture({ ...world({ scene: 'Terminal', active: false }).deps, sleep: async () => {} })
+  assert.equal(other.state, 'not watched')
+  assert.match(other.why, /OBS shows the scene "Terminal", which is not in recording\.scenes/)
+  assert.match(other.why, /switch OBS to "yt Terminal" \(recording\.liveScene\) and run yt rec check again, or add "Terminal" to recording\.scenes/)
 })
