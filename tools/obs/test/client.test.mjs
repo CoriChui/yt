@@ -139,10 +139,12 @@ test('the recording config validates, and a scene kind or window pattern that is
   assert.equal(config.recording.scenes[config.recording.liveScene].kind, 'window')
 })
 
-test('windowRegex fills in the session name, escaped, and falls back to the slug', () => {
+test('windowRegex fills in the session name, escaped, and falls back to <slug>-rec', () => {
   const scene = { kind: 'window', window: '^\\[Ghostty\\] {session}\\b' }
-  assert.ok(windowRegex(scene, { slug: 'tiny.timer', recording: { session: null } }).test('[Ghostty] tiny.timer | agent'))
-  assert.ok(!windowRegex(scene, { slug: 'tiny.timer', recording: { session: null } }).test('[Ghostty] tinyXtimer | agent'))
+  assert.ok(windowRegex(scene, { slug: 'tiny.timer', recording: { session: null } }).test('[Ghostty] tiny.timer-rec | agent'))
+  assert.ok(!windowRegex(scene, { slug: 'tiny.timer', recording: { session: null } }).test('[Ghostty] tinyXtimer-rec | agent'))
+  // the owner's own window, named after the video, is not the recording window
+  assert.ok(!windowRegex(scene, { slug: 'tiny.timer', recording: { session: null } }).test('[Ghostty] tiny.timer | agent'))
   assert.ok(windowRegex(scene, { slug: 's', recording: { session: 'rec' } }).test('[Ghostty] rec | agent'))
 })
 

@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 
 import { runtimeName } from '../../core/lib/foundation.mjs'
 import { resolveTool } from '../../yt/lib/dispatch.mjs'
-import { castFile, cleanEnv, layoutKdl } from '../lib/session.mjs'
+import { attachPlan, castFile, cleanEnv, layoutKdl, recordingPanes, sessionName, sessionTitle } from '../lib/session.mjs'
 
 const RT = runtimeName().toUpperCase()
 
@@ -63,4 +63,118 @@ test('yt session is registered and checks its arguments', () => {
   const r = run('pane', 'nope')
   assert.equal(r.status, 1)
   assert.match(r.stderr, /no pane "nope" in recording\.panes \(have: agent\)/)
+})
+
+// ---- which zellij session is the recording one (privacy: never the owner's own workspace) ----
+const ROW_DUMP = (names = ['agent', 'notes'], { grid = false } = {}) => `layout {
+    cwd "/v/mdc"
+    tab name="main" focus=true hide_floating_panes=true {
+        pane split_direction="${grid ? 'horizontal' : 'vertical'}" {
+${names.map((n, i) => `            pane command="/n/node" name="${n}" cwd="/v/mdc"${i === 0 ? ' focus=true' : ''} size="50%" {
+                args "/f/tools/yt/yt.mjs" "session" "pane" "${n}"
+                start_suspended true
+            }`).join('\n')}
+        }
+    }
+    new_tab_template {
+        pane
+    }
+    swap_tiled_layout name="stacked" {
+        tab min_panes=5 {
+            pane split_direction="horizontal" {
+                pane
+                pane stacked=true
+            }
+        }
+    }
+}
+`
+const OWNER_DUMP = `layout {
+    cwd "/Users/me/mdc"
+    tab name="work" focus=true {
+        pane size=1 borderless=true {
+            plugin location="zellij:tab-bar"
+        }
+        pane split_direction="vertical" {
+            pane command="node" name="agent" cwd="/Users/me/mdc" {
+                args "agent-cli"
+            }
+            pane split_direction="horizontal" {
+                pane command="yazi" name="yazi"
+                pane command="lazygit" name="lazygit"
+            }
+        }
+    }
+}
+`
+// A fake zellij: answers list-sessions and dump-layout, and records every call. Nothing real runs.
+function fakeZellij({ sessions = [], dumps = {}, missing = false } = {}) {
+  const calls = []
+  const run = (cmd, args) => {
+    calls.push([cmd, ...args].join(' '))
+    if (missing) return { error: new Error('spawnSync zellij ENOENT'), status: null, stdout: '' }
+    if (args[0] === 'list-sessions') return { status: 0, stdout: sessions.map((s) => `${s}\n`).join('') }
+    if (args[0] === '-s' && args[2] === 'action' && args[3] === 'dump-layout') {
+      const d = dumps[args[1]]
+      return d === undefined ? { status: 1, stdout: '', stderr: 'Session not found' } : { status: 0, stdout: d }
+    }
+    return { status: 1, stdout: '' }
+  }
+  return { run, calls }
+}
+const PANES = [{ name: 'agent' }, { name: 'notes' }]
+
+test('the recording session is named <slug>-rec by default, so it never lands on a workspace named after the video', () => {
+  assert.equal(sessionName({ slug: 'mdc' }), 'mdc-rec')
+  assert.equal(sessionName({ slug: 'mdc', recording: { session: null } }), 'mdc-rec')
+  assert.equal(sessionName({ slug: 'mdc', recording: { session: 'my-take' } }), 'my-take')
+  assert.equal(sessionTitle({ slug: 'mdc', recording: { windowTitle: '{session} | recording' } }), 'mdc-rec | recording')
+})
+
+test('attach refuses a running session whose panes are not recording panes: it may be the owner\'s own workspace', () => {
+  const z = fakeZellij({ sessions: ['mdc', 'mdc-rec'], dumps: { 'mdc-rec': OWNER_DUMP } })
+  const plan = attachPlan({ session: 'mdc-rec', panes: PANES, run: z.run })
+  assert.equal(plan.action, 'refuse')
+  assert.match(plan.message, /"mdc-rec" is not this video's recording session/)
+  assert.match(plan.message, /recording\.session/)
+  assert.ok(z.calls.every((c) => /list-sessions|dump-layout/.test(c)), z.calls.join('\n'))
+})
+
+test('attach refuses a running session whose panes cannot be read, and says what to do', () => {
+  const z = fakeZellij({ sessions: ['mdc-rec'] })
+  const plan = attachPlan({ session: 'mdc-rec', panes: PANES, run: z.run })
+  assert.equal(plan.action, 'refuse')
+  assert.match(plan.message, /could not read the panes of the zellij session "mdc-rec"/)
+  assert.match(plan.message, /recording\.session/)
+})
+
+test('attach makes a new session when none by that name runs, and says zellij is missing when it is', () => {
+  assert.deepEqual(attachPlan({ session: 'mdc-rec', panes: PANES, run: fakeZellij({ sessions: ['mdc'] }).run }), { action: 'create' })
+  const plan = attachPlan({ session: 'mdc-rec', panes: PANES, run: fakeZellij({ missing: true }).run })
+  assert.equal(plan.action, 'fail')
+  assert.match(plan.message, /zellij is not installed/)
+})
+
+test('attach reuses the recording session quietly when its panes and layout match video.json', () => {
+  const z = fakeZellij({ sessions: ['mdc-rec'], dumps: { 'mdc-rec': ROW_DUMP() } })
+  assert.deepEqual(attachPlan({ session: 'mdc-rec', panes: PANES, run: z.run }), { action: 'attach', warnings: [] })
+  // the layout this tool writes reads back as the same recording panes
+  assert.deepEqual(recordingPanes(layoutKdl({ panes: PANES, root: '/v', node: '/n', yt: '/y' })), { names: ['agent', 'notes'], grid: false })
+})
+
+test('attach warns when the recording session has other panes or another layout than video.json, and says how to recreate it', () => {
+  const z = fakeZellij({ sessions: ['mdc-rec'], dumps: { 'mdc-rec': ROW_DUMP(['agent']) } })
+  const plan = attachPlan({ session: 'mdc-rec', panes: PANES, run: z.run })
+  assert.equal(plan.action, 'attach')
+  assert.equal(plan.warnings.length, 1)
+  assert.match(plan.warnings[0], /has the panes agent; video\.json has agent, notes/)
+  assert.match(plan.warnings[0], /zellij delete-session --force mdc-rec/)
+  assert.match(plan.warnings[0], /yt session start/)
+  const four = ['a', 'b', 'c', 'd'].map((name) => ({ name }))
+  const dump = (grid) => fakeZellij({ sessions: ['mdc-rec'], dumps: { 'mdc-rec': ROW_DUMP(['a', 'b', 'c', 'd'], { grid }) } }).run
+  assert.match(attachPlan({ session: 'mdc-rec', panes: four, layout: 'grid', run: dump(false) }).warnings.join('\n'), /laid out as a row; video\.json asks for a grid/)
+  assert.match(attachPlan({ session: 'mdc-rec', panes: four, layout: 'row', run: dump(true) }).warnings.join('\n'), /laid out as a grid; video\.json asks for a row/)
+  assert.deepEqual(attachPlan({ session: 'mdc-rec', panes: four, layout: 'grid', run: dump(true) }).warnings, [])
+  // nothing is closed or killed on its own
+  assert.ok(z.calls.every((c) => !/kill|delete/.test(c)), z.calls.join('\n'))
 })

@@ -7,6 +7,7 @@ import os from 'node:os';
 import { join } from 'node:path';
 
 import { repointWindow, windowRegex } from '../../obs/lib/obs.mjs';
+import { sessionName } from '../../session/lib/session.mjs';
 import { heavyOutsiders, paneIds, parseLayout } from './session.mjs';
 import { RATE_WINDOW_MS, pictureRates } from './watch.mjs';
 
@@ -72,7 +73,7 @@ export function castPattern(name, castsDir) {
 export function makeProbe(config, obs, root) {
   const castsDir = join(root, 'casts');
   const castPid = (name) => sh('pgrep', ['-f', castPattern(name, castsDir)]).stdout?.trim().split('\n')[0] || null;
-  const session = config.recording?.session ?? config.slug;
+  const session = sessionName(config);
   const agentPanes = (config.recording?.panes ?? []).filter((p) => p.agent).map((p) => p.name);
   const shot = (cfg) => ['GetSourceScreenshot', { sourceName: cfg.input, imageFormat: 'png', imageWidth: 320 }];
 

@@ -19,13 +19,13 @@ const { config: base } = loadConfig(null)
 test('1: yt session start opens its own terminal window with a title the scene pattern finds', () => {
   const config = { ...base, slug: 'tiny-timer' }
   const title = sessionTitle(config)
-  assert.equal(title, 'tiny-timer | recording')
+  assert.equal(title, 'tiny-timer-rec | recording')
   const scene = config.recording.scenes[config.recording.liveScene]
   assert.ok(windowRegex(scene, config).test(`[Ghostty] ${title}`), 'OBS finds the window by its fixed title')
   const args = windowLaunch({ app: '/Applications/Ghostty.app', title, root: '/v/my video', node: '/n/node', yt: '/f/tools/yt/yt.mjs' })
   assert.deepEqual(args.slice(0, 3), ['-na', '/Applications/Ghostty.app', '--args'])
   assert.ok(args.includes('--window-save-state=never'), 'a new instance does not reopen the owner\'s tabs')
-  assert.ok(args.includes('--title=tiny-timer | recording'))
+  assert.ok(args.includes('--title=tiny-timer-rec | recording'))
   assert.ok(args.includes('--working-directory=/v/my video'))
   assert.ok(args.includes("--command='/n/node' '/f/tools/yt/yt.mjs' session attach"), args.join('\n'))
 })
