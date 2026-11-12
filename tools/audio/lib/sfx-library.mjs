@@ -72,10 +72,13 @@ export function regionPeakDb(file, region) {
   return m[1] === '-inf' ? -Infinity : Number(m[1]);
 }
 
-/** Why a licence record cannot be offered, or null: it needs a licence and a page or licence URL, and CC0 for a Freesound sound. */
-function licenceProblem(rec) {
-  if (!rec.licence || (!rec.page_url && !rec.licence_url)) return 'licence record incomplete';
-  if (rec.source === 'freesound' && rec.licence !== 'CC0 1.0') return 'Freesound sound is not CC0';
+/**
+ * Why a sound cannot be offered or starred, or null: it needs a licence and a page or licence URL, and CC0 for a Freesound sound.
+ * Works on Entry field names (licence, pageUrl, licenceUrl, source).
+ */
+export function licenceProblem(e) {
+  if (!e.licence || (!e.pageUrl && !e.licenceUrl)) return 'licence record incomplete';
+  if (e.source === 'freesound' && e.licence !== 'CC0 1.0') return 'Freesound sound is not CC0';
   return null;
 }
 
@@ -105,7 +108,7 @@ export function buildIndex({ libraryDir, measure = defaultMeasure, regionsOf = d
       notOffered.push({ file, why: 'no licence record' });
       continue;
     }
-    const problem = licenceProblem(rec);
+    const problem = licenceProblem({ licence: rec.licence, pageUrl: rec.page_url, licenceUrl: rec.licence_url, source: rec.source });
     if (problem) {
       notOffered.push({ file, why: problem });
       continue;
@@ -146,8 +149,80 @@ const readJson = (file) => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(fil
 
 export const writeIndex = (libraryDir, index) => writeJson(path.join(libraryDir, 'index.json'), index);
 export const loadIndex = (libraryDir) => readJson(path.join(libraryDir, 'index.json'));
-export const readHouse = (libraryDir) => readJson(path.join(libraryDir, 'house.json')) ?? [];
-export const writeHouse = (libraryDir, ids) => writeJson(path.join(libraryDir, 'house.json'), ids);
+export const HOUSE_VERSION = 2;
+const houseFile = (libraryDir) => path.join(libraryDir, 'house.json');
+
+/** A kind as a safe lower case name: anything outside letters, marks and digits becomes "-", at most 24 letters (code points), or null when nothing is left. */
+export function normKind(word) {
+  const k = String(word ?? '')
+    .normalize('NFC')
+    .toLowerCase()
+    .normalize('NFC')
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, '-')
+    .replace(/^-+|-+$/g, '');
+  const cut = Array.from(k).slice(0, 24).join('').replace(/-+$/g, '');
+  return cut || null;
+}
+
+/** The house set: { version: 2, sounds: [{ id, kind|null }] } in star order. A missing file is empty; an old list of ids has no kinds. */
+export function readHouseSet(libraryDir) {
+  const raw = readJson(houseFile(libraryDir));
+  if (raw === null) return { version: HOUSE_VERSION, sounds: [] };
+  if (Array.isArray(raw) && raw.every((x) => typeof x === 'string')) return { version: HOUSE_VERSION, sounds: raw.map((id) => ({ id, kind: null })) };
+  const ok = raw && !Array.isArray(raw) && Array.isArray(raw.sounds) && raw.sounds.every((x) => x && typeof x.id === 'string' && (x.kind === null || typeof x.kind === 'string'));
+  if (!ok) throw new Error(`${houseFile(libraryDir)} is not a house set (a list of ids, or { version, sounds: [{ id, kind }] })`);
+  return { version: HOUSE_VERSION, sounds: raw.sounds.map((x) => ({ id: x.id, kind: x.kind })) };
+}
+export const writeHouseSet = (libraryDir, set) => writeJson(houseFile(libraryDir), { version: HOUSE_VERSION, sounds: set.sounds });
+/** The house ids, each once, in file order. */
+export const readHouse = (libraryDir) => [...new Set(readHouseSet(libraryDir).sounds.map((x) => x.id))];
+
+/** Star or unstar one (id, kind) pair. On adds it at the end of its kind; off removes that pair, or every pair of the id when no kind is given. */
+export function starHouse(libraryDir, { id, kind = null, on }) {
+  const set = readHouseSet(libraryDir);
+  let sounds = set.sounds;
+  if (on) {
+    if (!sounds.some((x) => x.id === id && x.kind === kind)) {
+      let at = sounds.length;
+      for (let i = sounds.length - 1; i >= 0; i--) if (sounds[i].kind === kind) { at = i + 1; break; }
+      sounds = [...sounds.slice(0, at), { id, kind }, ...sounds.slice(at)];
+    }
+  } else {
+    sounds = sounds.filter((x) => !(x.id === id && (kind === null || x.kind === kind)));
+  }
+  const next = { version: HOUSE_VERSION, sounds };
+  writeHouseSet(libraryDir, next);
+  return next;
+}
+
+/** Move a pair one place up (-1) or down (1) among the sounds of its kind. At either end nothing changes. */
+export function moveHouse(libraryDir, { id, kind, by }) {
+  const set = readHouseSet(libraryDir);
+  const slots = set.sounds.map((x, i) => (x.kind === kind ? i : -1)).filter((i) => i >= 0);
+  const at = slots.findIndex((i) => set.sounds[i].id === id);
+  const to = at + by;
+  if (at < 0 || to < 0 || to >= slots.length) return set;
+  const sounds = [...set.sounds];
+  [sounds[slots[at]], sounds[slots[to]]] = [sounds[slots[to]], sounds[slots[at]]];
+  const next = { version: HOUSE_VERSION, sounds };
+  writeHouseSet(libraryDir, next);
+  return next;
+}
+
+/** Each entry's name for a page: the file's name, and "<name> take <n>" for a take, numbered in time order within its file. */
+export function entryNames(entries) {
+  const names = new Map();
+  const byFile = new Map();
+  for (const e of entries) {
+    names.set(e.id, path.basename(e.file));
+    if (e.region) byFile.set(e.file, [...(byFile.get(e.file) ?? []), e]);
+  }
+  for (const takes of byFile.values()) takes.sort((a, b) => a.region.start - b.region.start).forEach((e, i) => names.set(e.id, `${path.basename(e.file)} take ${i + 1}`));
+  return names;
+}
+
+/** A sound under a subscription licence never joins the house set. */
+export const isSubscription = (entry) => /subscription/i.test(entry?.licence ?? '');
 
 /**
  * Alternatives for a cue, best first. Only entries that share a word with `current` (or with `query`, when given) are listed.

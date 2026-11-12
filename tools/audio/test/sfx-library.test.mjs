@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 
-import { INDEX_VERSION, buildIndex, entryId, loadIndex, rankAlternatives, readHouse, readManifest, wordsOf, writeHouse, writeIndex } from '../lib/sfx-library.mjs';
+import { INDEX_VERSION, buildIndex, entryId, loadIndex, rankAlternatives, readHouse, readManifest, starHouse, wordsOf, writeIndex } from '../lib/sfx-library.mjs';
 import { detectRegions, parseSilence } from '../lib/sfx-regions.mjs';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'yt-sfx-lib-test-'));
@@ -116,7 +116,8 @@ test('readManifest: a missing file is an empty map; index and house round trip',
   assert.deepEqual(readHouse(dir), []);
   writeIndex(dir, { entries: [], notOffered: [] });
   assert.deepEqual(loadIndex(dir), { entries: [], notOffered: [] });
-  writeHouse(dir, ['a', 'b']);
+  starHouse(dir, { id: 'a', on: true });
+  starHouse(dir, { id: 'b', on: true });
   assert.deepEqual(readHouse(dir), ['a', 'b']);
 });
 

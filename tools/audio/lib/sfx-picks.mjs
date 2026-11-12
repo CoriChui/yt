@@ -143,12 +143,45 @@ export function diffPicks(base, proposed, { entryOf = () => null, version } = {}
 }
 
 const sha = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
-const inGit = (dir) => {
-  for (let d = path.resolve(dir); ; d = path.dirname(d)) {
+/** True when dir is inside a git repo. The walk starts from the real path of the nearest existing ancestor, so a symlink into a repo counts. */
+/** A date as YYYY-MM-DD on this machine's clock (not UTC). */
+export const localDate = (now) => `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+/** A SOURCES.md field on one line: no "|" and no line breaks. */
+export const clean = (s) => String(s ?? '').replace(/[|\r\n]+/g, ' ').trim();
+
+export const inGitRepo = (dir) => {
+  let d = path.resolve(dir);
+  while (!fs.existsSync(d) && path.dirname(d) !== d) d = path.dirname(d);
+  try {
+    d = fs.realpathSync(d);
+  } catch {
+    /* keep the lexical path */
+  }
+  for (; ; d = path.dirname(d)) {
     if (fs.existsSync(path.join(d, '.git'))) return true;
     if (path.dirname(d) === d) return false;
   }
 };
+
+/**
+ * Cuts src (to region { start, end } when given) into a 48 kHz wav at out, with the deterministic flags the cue copies and the
+ * house export share. With overwrite false an existing out is refused: ffmpeg -n alone exits 0 without writing, so out is checked
+ * before the run and an "already exists" message in stderr also turns into a non-zero status. Returns the run result.
+ */
+export function cutToWav48({ run = spawnSync, src, region = null, out, overwrite = true }) {
+  if (!overwrite) {
+    try {
+      fs.lstatSync(out);
+      return { status: 1, stderr: `File '${out}' already exists. Exiting.` };
+    } catch {
+      /* free to write */
+    }
+  }
+  const cut = region ? ['-ss', String(region.start), '-to', String(region.end)] : [];
+  const r = run('ffmpeg', ['-v', 'error', overwrite ? '-y' : '-n', '-i', src, ...cut, '-ar', '48000', '-map_metadata', '-1', '-fflags', '+bitexact', '-flags:a', '+bitexact', out], { encoding: 'utf8' });
+  if (!overwrite && r && r.status === 0 && /already exists/.test(String(r.stderr ?? ''))) return { ...r, status: 1 };
+  return r;
+}
 
 /** SOURCES.md text with `lines` added at the end of the "In the library" list. */
 export function addSourceLines(text, lines) {
@@ -274,7 +307,7 @@ export function applyPicks({ config, root, cutFile, raw, picks, index = loadInde
   const toCopy = [...plan.values()].filter((x) => x.copy);
   const toList = [...plan.values()].filter((x) => x.needsLine);
   if (write) {
-    if (toCopy.length && inGit(dir)) throw new Error(`the cue folder ${dir} is inside a git repo; sound files never go there`);
+    if (toCopy.length && inGitRepo(dir)) throw new Error(`the cue folder ${dir} is inside a git repo; sound files never go there`);
     const mayList = toList.length || toCopy.some((x) => x.pending);
     if (mayList && srcLines === null) throw new Error(`no SOURCES.md at ${sourcesFile}`);
     if (mayList) addSourceLines(srcLines, ['x']); // refuses a SOURCES.md with no section, before any copy
@@ -297,7 +330,7 @@ export function applyPicks({ config, root, cutFile, raw, picks, index = loadInde
     if (x.entry.region) {
       // cut deterministically to a part file; a same-named file with the same bytes is the same take, so it is reused
       const part = path.join(dir, `.${x.name}.part.wav`);
-      const r = run('ffmpeg', ['-v', 'error', '-y', '-i', x.srcAbs, '-ss', String(x.entry.region.start), '-to', String(x.entry.region.end), '-ar', '48000', '-map_metadata', '-1', '-fflags', '+bitexact', '-flags:a', '+bitexact', part], { encoding: 'utf8' });
+      const r = cutToWav48({ run, src: x.srcAbs, region: x.entry.region, out: part });
       if (r.error || r.status !== 0) {
         fs.rmSync(part, { force: true });
         stop(x.name, (r.stderr || String(r.error)).trim().split('\n').slice(-2).join(' '));
@@ -348,8 +381,7 @@ export function applyPicks({ config, root, cutFile, raw, picks, index = loadInde
   sfx = buildSfx();
   lines = resolvedLines();
   const listNow = [...plan.values()].filter((x) => x.needsLine);
-  const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-  const clean = (s) => String(s ?? '').replace(/[|\r\n]+/g, ' ').trim();
+  const date = localDate(now);
   try {
     if (listNow.length) {
       const add = listNow.map((x) => `- ${x.name} | ${clean(x.entry.pageUrl || x.entry.licenceUrl)} | ${clean(x.entry.licence)} | ${date}`);

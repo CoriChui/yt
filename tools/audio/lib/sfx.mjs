@@ -30,15 +30,16 @@ export const SFX_DEFAULTS = {
   alternatives: 8,
   studio: { idleMinutes: 60, port: 0 },
   freesound: { maxSec: 6 },
+  house: { perKind: 16, kinds: ['tap', 'click', 'swish', 'whoosh', 'reveal', 'fail', 'impact', 'pop'] },
   maxBelowVoiceDb: 12,
   tailMs: 150,
 };
 const DEFAULT_GAIN = -6;
 
-/** config audio.sfx with the defaults under it (studio and freesound merge key by key). */
+/** config audio.sfx with the defaults under it (studio, freesound and house merge key by key). */
 export const sfxSettings = (config) => {
   const c = config?.audio?.sfx;
-  return { ...SFX_DEFAULTS, ...c, studio: { ...SFX_DEFAULTS.studio, ...c?.studio }, freesound: { ...SFX_DEFAULTS.freesound, ...c?.freesound } };
+  return { ...SFX_DEFAULTS, ...c, studio: { ...SFX_DEFAULTS.studio, ...c?.studio }, freesound: { ...SFX_DEFAULTS.freesound, ...c?.freesound }, house: { ...SFX_DEFAULTS.house, ...c?.house } };
 };
 
 /** The cue folder, absolute (a relative dir is inside the foundation). It lives outside the repo by default. */

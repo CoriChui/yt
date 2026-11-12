@@ -42,3 +42,36 @@ The studio and `find` print a Freesound search link, limited to CC0 sounds of at
 Only text. `assets/sfx/SOURCES.md` is committed, and `apply --write` adds a line there for each new sound (name, URL, licence, date). Commit that with the next foundation commit. No sound file is ever put in a repo.
 
 `yt doctor` warns when the library folder, the index or the cue folder is missing, and when `SOURCES.md` lists a sound the cue folder lacks. A missing library or index is fixed by `yt audio sfx index`. A missing cue folder needs nothing until you pick a sound: the first `yt audio sfx apply --write` makes it. A sound `SOURCES.md` lists can be fetched again from its URL there.
+
+## House sounds
+
+The house sounds are the channel's regular sounds: taps, swishes, reveals, fails. You pick them once by ear from the library and reuse them in every video, and in outside projects through an export.
+
+### Picking them
+
+`yt audio sfx house [--max-len S] [--fade S] [--port N]` opens a local page, the same way the studio does. It needs an index (`yt audio sfx index`). It only plays files, so it runs while OBS records.
+
+- One tab per kind: `tap, click, swish, whoosh, reveal, fail, impact, pop` (`audio.sfx.house.kinds`), plus any kind already starred. `Add kind` makes a new tab from a word; it stays after its first star.
+- Each tab lists the kind's house sounds first, numbered the way export names them (`tap-1`, `tap-2`), then up to 16 library sounds whose names share a word with the kind (`audio.sfx.house.perKind`). The search box looks for other words inside the tab.
+- Each row shows the name, source, licence, length and level, with Play and a star. A star puts the sound in the house set under that kind; a second click takes it out. The arrows move a house sound up or down. That order is the order of the export numbers.
+- A subscription sound (its licence says "subscription") is listed without a star. The house set stays forever-licensed.
+- A house sound that is no longer in the library says so, and can only be taken out.
+- Stars from before kinds existed show in a `no kind yet` tab. Star each of them under a kind, then take it out there.
+- `Play as the build plays it` plays every sound cut at `--max-len` seconds, with a linear fade over the last `--fade` seconds. It starts on when `--max-len` is given. A longer row says `cut at 0.9 s`; its length still shows the real one.
+
+The stars live in `house.json` next to the index (`~/Movies/yt/sfx/house.json`).
+
+### Exporting them
+
+`yt audio sfx house export <folder> [--kinds a,b] [--max-len S]` writes the house sounds as `<kind>-<n>.wav` (48 kHz), numbered from 1 in star order, and a `SOURCES.md` with one licence line per file. A take is cut to its own span. It never overwrites: it refuses a folder that already has any `<kind>-<n>` file or `SOURCES.md`, and a folder inside a git repo. With `--max-len` nothing is cut, but sounds longer than it are named. It refuses while OBS records.
+
+### For an outside build like nes-rebuild
+
+nes-rebuild's episode 1 plays each effect cut at 0.9 s with a 0.1 s fade, and rotates through numbered files per role (`<role>-<k>.wav`), so swapping the files is enough. Pick with its trim, then export into a folder outside any repo, and point its `folder` setting there. `--kinds` limits the export to the kinds that build uses.
+
+```
+yt audio sfx house --max-len 0.9 --fade 0.1
+yt audio sfx house export <folder> --max-len 0.9
+```
+
+nes-rebuild sets its own variants and gains. Nothing here hooks into its build.
