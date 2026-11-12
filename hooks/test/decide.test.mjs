@@ -117,3 +117,13 @@ test('the heavy yt audio steps wait until the recording stops; the light ones do
   }
   assert.equal(decidePreBash('yt audio script', ctx({ recording: true })).decision, 'allow')
 })
+
+test('a whole test suite waits until the recording stops; one named test file does not', () => {
+  for (const c of ['npm test', 'npm run test', 'npm test --silent', 'cd ../video-editing && npm test 2>&1 | tail', 'node tools/core/run-tests.mjs', "node --test 'tools/**/test/*.test.mjs'"]) {
+    assert.equal(decidePreBash(c, ctx({ recording: true })).decision, 'deny', c)
+    assert.equal(decidePreBash(c, ctx()).decision, 'allow', c)
+  }
+  for (const c of ['npm test -- tools/roughcut/test/lint.test.mjs', 'node tools/core/run-tests.mjs tools/roughcut/test/lint.test.mjs', 'node --test tools/roughcut/test/lint.test.mjs']) {
+    assert.equal(decidePreBash(c, ctx({ recording: true })).decision, 'allow', c)
+  }
+})
