@@ -21,10 +21,21 @@ test('freesoundSearchUrl carries the CC0 and duration filters in the site syntax
   assert.equal(u, 'https://freesound.org/search/?q=soft+click&f=license%3A%22Creative+Commons+0%22+duration%3A%5B0+TO+6%5D&d0=0&d1=6');
 });
 
-test('freesoundLicence', () => {
-  assert.equal(freesoundLicence('<a>Creative Commons 0</a>'), 'CC0 1.0');
-  assert.equal(freesoundLicence('<a href="http://creativecommons.org/publicdomain/zero/1.0/">x</a>'), 'CC0 1.0');
-  assert.equal(freesoundLicence('<a href="https://creativecommons.org/licenses/by/4.0/">Attribution 4.0</a>'), 'other');
+// The licence markup of a real sound page (https://freesound.org/s/531947/, checked 2026-11-13), trimmed: the sound's own licence is
+// the link titled "Go to the full license text". The CC0 page is the same markup with the CC0 link.
+const licenceBlock = (href, label) => `<div class="v-spacing-top-5 middle">
+  <span class="bw-icon-by text-light-grey text-30"></span> <a title="Go to the full license text" href="${href}" target="_blank" class="bw-link--black text-20 h-spacing-left-2 padding-right-4">${label}</a>
+</div>`;
+const PAGE_CC0 = licenceBlock('https://creativecommons.org/publicdomain/zero/1.0/', 'Creative Commons 0');
+const PAGE_BY = licenceBlock('https://creativecommons.org/licenses/by/4.0/', 'Attribution 4.0');
+const PAGE_BY_MENTIONING_CC0 = `<div class="description">Remix of a Creative Commons 0 sound, see <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0</a></div>${PAGE_BY}`;
+
+test('freesoundLicence reads the sound own licence link only', () => {
+  assert.equal(freesoundLicence(PAGE_CC0), 'CC0 1.0');
+  assert.equal(freesoundLicence(PAGE_BY), 'other');
+  assert.equal(freesoundLicence(PAGE_BY_MENTIONING_CC0), 'other');
+  assert.equal(freesoundLicence(`${PAGE_CC0}${PAGE_BY}`), 'other');
+  assert.equal(freesoundLicence('<p>Creative Commons 0</p><a href="https://creativecommons.org/publicdomain/zero/1.0/">x</a>'), null);
   assert.equal(freesoundLicence(''), null);
 });
 
@@ -47,7 +58,7 @@ test('fileDownloads files, rejects and sets aside as the brief says', async () =
   w(path.join(downloads, 'voice note.ogg'), 'mine');
   w(path.join(lib, 'inbox', 'mixkit', 'mixkit-pop-2358.wav'), 'old pop');
   w(path.join(lib, 'inbox', 'manifest.json'), JSON.stringify([{ file: 'mixkit/mixkit-pop-2358.wav', source: 'mixkit' }]));
-  const pages = { 'https://freesound.org/s/100/': '<a>Creative Commons 0</a>', 'https://freesound.org/s/200/': 'Attribution 4.0' };
+  const pages = { 'https://freesound.org/s/100/': PAGE_CC0, 'https://freesound.org/s/200/': PAGE_BY };
   const readPage = async (u) => {
     if (u.includes('/300/')) throw new Error('offline');
     return pages[u];
@@ -73,8 +84,45 @@ test('fileDownloads files, rejects and sets aside as the brief says', async () =
   assert.equal(mk.licence, 'Mixkit Sound Effects Free License');
   assert.equal(mk.licence_url, 'https://mixkit.co/license/#sfxFree');
   assert.equal(mk.licence_proof, 'https://mixkit.co/license/#sfxFree');
-  assert.equal(mk.pack_or_category, 'downloads');
+  assert.equal(mk.pack_or_category, 'mixkit');
   assert.ok(m.find((x) => x.file === 'mixkit/mixkit-pop-2358 (2).wav'));
+});
+
+function plainSetup(manifest) {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'yt-sfx-inbox-')));
+  const downloads = path.join(root, 'Downloads');
+  const lib = path.join(root, 'lib');
+  fs.mkdirSync(downloads);
+  fs.mkdirSync(path.join(lib, 'inbox'), { recursive: true });
+  fs.writeFileSync(path.join(downloads, 'mixkit-a-1.wav'), 'one');
+  fs.writeFileSync(path.join(downloads, 'mixkit-b-2.wav'), 'two');
+  if (manifest !== undefined) fs.writeFileSync(path.join(lib, 'inbox', 'manifest.json'), manifest);
+  return { downloads, lib };
+}
+
+test('a corrupt or non-list manifest refuses before anything moves', async () => {
+  for (const bad of ['{not json', '{"a":1}']) {
+    const { downloads, lib } = plainSetup(bad);
+    await assert.rejects(fileDownloads({ downloads, libraryDir: lib, now: NOW }), /manifest\.json.*nothing was moved/);
+    assert.deepEqual(fs.readdirSync(downloads).sort(), ['mixkit-a-1.wav', 'mixkit-b-2.wav']);
+    assert.equal(fs.readFileSync(path.join(lib, 'inbox', 'manifest.json'), 'utf8'), bad);
+  }
+});
+
+test('a move that fails part-way still leaves a record for each file already moved', async () => {
+  const { downloads, lib } = plainSetup('[]');
+  let n = 0;
+  const moveFile = (from, to) => {
+    if (++n === 2) throw new Error('EACCES: permission denied');
+    fs.renameSync(from, to);
+  };
+  await assert.rejects(
+    fileDownloads({ downloads, libraryDir: lib, now: NOW, moveFile }),
+    (e) => /EACCES/.test(e.message) && e.filed.length === 1,
+  );
+  assert.deepEqual(manifestOf(lib).map((r) => r.file), ['mixkit/mixkit-a-1.wav']);
+  assert.ok(fs.existsSync(path.join(lib, 'inbox', 'mixkit', 'mixkit-a-1.wav')));
+  assert.ok(fs.existsSync(path.join(downloads, 'mixkit-b-2.wav')));
 });
 
 // the command line, over a temp Downloads and library named by config

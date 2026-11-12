@@ -26,12 +26,21 @@ export function freesoundSearchUrl(words, maxSec) {
   return `https://freesound.org/search/?${q}`;
 }
 
-/** The licence a Freesound sound page names: 'CC0 1.0', 'other' (any other Creative Commons licence), or null. */
+/**
+ * The licence a Freesound sound page names, read from the sound's own licence link only (an <a> titled "Go to the full license text"):
+ * 'CC0 1.0', 'other' (any other licence, or two different licence links), or null (no such link). Text elsewhere on the page,
+ * such as the description or comments, is never read.
+ */
 export function freesoundLicence(html) {
-  const s = String(html ?? '');
-  if (/Creative Commons 0|creativecommons\.org\/publicdomain\/zero/i.test(s)) return 'CC0 1.0';
-  if (/Creative Commons|creativecommons\.org\/licenses|Attribution|Sampling\+/i.test(s)) return 'other';
-  return null;
+  const hrefs = [];
+  for (const [tag] of String(html ?? '').matchAll(/<a\b[^>]*>/gi)) {
+    if (!/\btitle\s*=\s*["']Go to the full license text["']/i.test(tag)) continue;
+    const h = /\bhref\s*=\s*["']([^"']*)["']/i.exec(tag);
+    hrefs.push(h ? h[1] : '');
+  }
+  if (!hrefs.length) return null;
+  const zero = (h) => /^https?:\/\/creativecommons\.org\/publicdomain\/zero\//i.test(h);
+  return hrefs.every(zero) ? 'CC0 1.0' : 'other';
 }
 
 const defaultReadPage = async (url) => {
@@ -80,9 +89,11 @@ function sameBytes(dir, file) {
  * Files the Freesound and Mixkit downloads in `downloads` into <libraryDir>/inbox/<source>/ and appends their records to
  * inbox/manifest.json (written once at the end, atomically). Other files are not touched and not listed.
  * readPage(url) gives a page's text; a Freesound file is filed only when its sound page says CC0.
+ * A corrupt manifest.json refuses before anything moves. If a move fails part-way, the records of what already moved are
+ * still written, and the error thrown carries `filed`, `left` and `duplicates`.
  * Returns { filed: [{from, to, record}], left: [{file, why}], duplicates: [{from, to}] }.
  */
-export async function fileDownloads({ downloads, libraryDir, readPage = defaultReadPage, now = new Date() }) {
+export async function fileDownloads({ downloads, libraryDir, readPage = defaultReadPage, now = new Date(), moveFile = move }) {
   const inbox = path.join(libraryDir, 'inbox');
   const dupDir = path.join(libraryDir, 'raw', 'duplicates');
   const fetched = now.toISOString().slice(0, 10);
@@ -99,69 +110,82 @@ export async function fileDownloads({ downloads, libraryDir, readPage = defaultR
     return x[0] === y[0] ? x[1] - y[1] || (x[2] < y[2] ? -1 : 1) : x[0] < y[0] ? -1 : 1;
   });
 
-  for (const name of names) {
-    const c = classifyDownload(name);
-    if (!c) continue;
-    const from = path.join(downloads, name);
-    const targetDir = path.join(inbox, c.source);
-
-    if (sameBytes(targetDir, from)) {
-      fs.mkdirSync(dupDir, { recursive: true });
-      const to = path.join(dupDir, freeName(dupDir, name));
-      move(from, to);
-      duplicates.push({ from, to });
-      continue;
+  const manifestFile = path.join(inbox, 'manifest.json');
+  let list = [];
+  if (fs.existsSync(manifestFile)) {
+    try {
+      list = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
+    } catch (e) {
+      throw new Error(`${manifestFile} is not valid JSON (${e.message}); nothing was moved`);
     }
-
-    let record;
-    if (c.source === 'freesound') {
-      const page = `https://freesound.org/s/${c.id}/`;
-      let html;
-      try {
-        html = await readPage(page);
-      } catch {
-        left.push({ file: name, why: 'could not read the Freesound page' });
-        continue;
-      }
-      const lic = freesoundLicence(html);
-      if (lic === null) {
-        left.push({ file: name, why: 'the Freesound page names no licence' });
-        continue;
-      }
-      if (lic !== 'CC0 1.0') {
-        left.push({ file: name, why: 'licence is not CC0' });
-        continue;
-      }
-      record = { source: 'freesound', pack_or_category: c.user, author: c.user, page_url: page, licence: 'CC0 1.0', licence_url: CC0_URL, licence_proof: page, fetched };
-    } else {
-      record = {
-        source: 'mixkit',
-        pack_or_category: 'downloads',
-        mixkit_id: c.id,
-        page_url: 'https://mixkit.co/free-sound-effects/',
-        preview_url: `https://assets.mixkit.co/active_storage/sfx/${c.id}/${c.id}-preview.mp3`,
-        ...MIXKIT_LICENCE,
-        licence_proof: MIXKIT_LICENCE.licence_url,
-        fetched,
-      };
-    }
-
-    fs.mkdirSync(targetDir, { recursive: true });
-    const final = freeName(targetDir, name);
-    const to = path.join(targetDir, final);
-    move(from, to);
-    record = { file: `${c.source}/${final}`, ...record };
-    filed.push({ from, to, record });
+    if (!Array.isArray(list)) throw new Error(`${manifestFile} must be a list of records; nothing was moved`);
   }
 
-  if (filed.length) {
-    const file = path.join(inbox, 'manifest.json');
-    const list = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : [];
-    if (!Array.isArray(list)) throw new Error(`${file} must be a list of records`);
-    list.push(...filed.map((f) => f.record));
-    const tmp = `${file}.part`;
-    fs.writeFileSync(tmp, `${JSON.stringify(list, null, 2)}\n`);
-    fs.renameSync(tmp, file);
+  let failure = null;
+  try {
+    for (const name of names) {
+      const c = classifyDownload(name);
+      if (!c) continue;
+      const from = path.join(downloads, name);
+      const targetDir = path.join(inbox, c.source);
+
+      if (sameBytes(targetDir, from)) {
+        fs.mkdirSync(dupDir, { recursive: true });
+        const to = path.join(dupDir, freeName(dupDir, name));
+        moveFile(from, to);
+        duplicates.push({ from, to });
+        continue;
+      }
+
+      let record;
+      if (c.source === 'freesound') {
+        const page = `https://freesound.org/s/${c.id}/`;
+        let html;
+        try {
+          html = await readPage(page);
+        } catch {
+          left.push({ file: name, why: 'could not read the Freesound page' });
+          continue;
+        }
+        const lic = freesoundLicence(html);
+        if (lic === null) {
+          left.push({ file: name, why: 'the Freesound page names no licence' });
+          continue;
+        }
+        if (lic !== 'CC0 1.0') {
+          left.push({ file: name, why: 'licence is not CC0' });
+          continue;
+        }
+        record = { source: 'freesound', pack_or_category: c.user, author: c.user, page_url: page, licence: 'CC0 1.0', licence_url: CC0_URL, licence_proof: page, fetched };
+      } else {
+        record = {
+          source: 'mixkit',
+          pack_or_category: 'mixkit',
+          mixkit_id: c.id,
+          page_url: 'https://mixkit.co/free-sound-effects/',
+          preview_url: `https://assets.mixkit.co/active_storage/sfx/${c.id}/${c.id}-preview.mp3`,
+          ...MIXKIT_LICENCE,
+          licence_proof: MIXKIT_LICENCE.licence_url,
+          fetched,
+        };
+      }
+
+      fs.mkdirSync(targetDir, { recursive: true });
+      const final = freeName(targetDir, name);
+      const to = path.join(targetDir, final);
+      moveFile(from, to);
+      record = { file: `${c.source}/${final}`, ...record };
+      filed.push({ from, to, record });
+    }
+  } catch (e) {
+    failure = e;
+  } finally {
+    if (filed.length) {
+      const tmp = `${manifestFile}.part`;
+      fs.writeFileSync(tmp, `${JSON.stringify([...list, ...filed.map((f) => f.record)], null, 2)}\n`);
+      fs.renameSync(tmp, manifestFile);
+    }
   }
+  if (failure) throw Object.assign(failure, { filed, left, duplicates });
   return { filed, left, duplicates };
 }

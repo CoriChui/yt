@@ -143,7 +143,11 @@ export function sfx(ctx, argv, { fail, readCutFile, voiceFile }) {
         for (const d of r.duplicates) console.log(`  duplicate: ${path.basename(d.from)} -> ${path.relative(lib, d.to)}`);
         if (r.filed.length) reindex(ctx, fail);
       },
-      (e) => fail(e.message),
+      (e) => {
+        // a failed move part-way: say what did move (its records are written), then fail
+        for (const f of e.filed ?? []) console.log(`  filed: ${path.basename(f.from)} -> ${f.record.file}`);
+        fail(e.message);
+      },
     );
   }
   if (sub === 'find') {
