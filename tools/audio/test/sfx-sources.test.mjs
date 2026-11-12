@@ -1,5 +1,5 @@
-// The sound library rule: every file in assets/sfx/ has a SOURCES line (name, URL, licence, date), and the library holds
-// only sound files. The "to fetch" list is not the library.
+// The sound library rule: every sound has a SOURCES line (name, URL, licence, date). The sounds live outside the repo; the
+// repo holds the list only.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -38,11 +38,12 @@ test('libraryProblems: a file with no line, a line with no file, a bad date, a n
   assert.ok(!p.some((m) => /notes.txt/.test(m)), 'a text file is not a sound and is ignored');
 });
 
-test('the shipped library: every file has a SOURCES line', () => {
+test('the repo holds the licence list and no sound file', () => {
   const dir = path.join(FOUNDATION_ROOT, 'assets', 'sfx');
-  const files = fs.readdirSync(dir);
-  const lines = parseSources(fs.readFileSync(path.join(dir, 'SOURCES.md'), 'utf8'));
-  assert.deepEqual(libraryProblems(files, lines), []);
-  // no test fixture or generated tone ever ships as a library sound
-  assert.ok(!files.some((f) => /fixture|sine|tone/i.test(f)));
+  assert.ok(!fs.readdirSync(dir).some((f) => /\.(wav|mp3|ogg|flac|aif|aiff|m4a)$/i.test(f)));
+  for (const l of parseSources(fs.readFileSync(path.join(dir, 'SOURCES.md'), 'utf8'))) {
+    assert.match(l.url, /^https?:\/\//, `${l.file}: URL`);
+    assert.ok(l.licence, `${l.file}: licence`);
+    assert.match(l.date, /^\d{4}-\d{2}-\d{2}$/, `${l.file}: date`);
+  }
 });

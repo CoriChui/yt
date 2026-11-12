@@ -307,7 +307,7 @@ test('sfx list names a file with no SOURCES line, check names a cue file the lib
   mkdirSync(lib)
   writeFileSync(join(lib, 'tick.wav'), 'x')
   writeFileSync(join(lib, 'SOURCES.md'), '## In the library\n\n## To fetch\n')
-  writeFileSync(join(v.root, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'p1' }, paths: { output: join(v.dir, 'out') }, audio: { model: join(v.dir, 'model.bin'), sfx: { dir: lib } } }))
+  writeFileSync(join(v.root, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'p1' }, paths: { output: join(v.dir, 'out') }, audio: { model: join(v.dir, 'model.bin'), sfx: { dir: lib, sources: join(lib, 'SOURCES.md') } } }))
   const l = v.run('sfx', 'list')
   assert.equal(l.status, 1)
   assert.match(l.stdout, /tick.wav  NO SOURCES LINE/)

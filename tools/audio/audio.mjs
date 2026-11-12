@@ -9,6 +9,10 @@
 // yt audio picture [cut.json] [--draft]                     every number and name said is on screen at the word (config audio.pictureSync)
 // yt audio times [cut.json] [--draft]                       per motion shot, the start of each script word from the shot start (the scenes' `times` prop)
 // yt audio sfx list | check [cut.json]                      the sound library, and the cut list's sound cues against it and the voice
+// yt audio sfx index | find <words...> [--limit N]           measure the licensed sound library into an index; search it by name
+// yt audio sfx inbox                                        file Freesound and Mixkit downloads into the library (then index)
+// yt audio sfx studio [cut.json] [--port N]                a local page to hear the cues over the preview and swap them
+// yt audio sfx apply [cut.json] [--write]                   show the studio's picks as cut list changes; --write saves them
 //
 // Every output goes to <output>/audio/. Nothing is ever written into voice/ or another raw folder.
 import { spawnSync } from 'node:child_process';
@@ -38,7 +42,7 @@ import { motionListFor, shotsByBeat } from '../roughcut/lib/shot-beats.mjs';
 import { ocrCache } from '../roughcut/lib/ocr.mjs';
 import { sampleText } from '../roughcut/verify.mjs';
 
-const USAGE = 'usage: yt audio script [cut.json] | cleanup <in> [--deess] | loudness <file> [--fix] | transcribe <voice> [--glossary file] | script-check <words.json> [script.txt] | retime <words.json> [cut.json] [--write] | captions [words.json] [cut.json] | picture [cut.json] [--draft] | times [cut.json] [--draft] | sfx list|check [cut.json]';
+const USAGE = 'usage: yt audio script [cut.json] | cleanup <in> [--deess] | loudness <file> [--fix] | transcribe <voice> [--glossary file] | script-check <words.json> [script.txt] | retime <words.json> [cut.json] [--write] | captions [words.json] [cut.json] | picture [cut.json] [--draft] | times [cut.json] [--draft] | sfx list|check [cut.json]|index|inbox|find <words...> [--limit N]|apply [cut.json] [--write]|studio [cut.json] [--port N]';
 
 function fail(msg) {
   console.error(`yt audio: ${msg}`);

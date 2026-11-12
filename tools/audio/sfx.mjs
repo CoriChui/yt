@@ -1,12 +1,22 @@
-// yt audio sfx list          the sound library (config audio.sfx.dir, assets/sfx/) against its SOURCES.md
+// yt audio sfx list          the sound library (config audio.sfx.dir) against its SOURCES.md (config audio.sfx.sources)
 // yt audio sfx check [cut]   the cut list's sound cues: each one's file, level and the ceiling the voice sets
+// yt audio sfx index         measure the sound library (config audio.sfx.library, its inbox/) into index.json
+// yt audio sfx inbox        file Freesound and Mixkit downloads (config audio.sfx.downloads) into the library inbox with their licence, then re-index
+// yt audio sfx find <words...> [--limit N]   search the index by file and folder names
+// yt audio sfx apply [cut.json] [--write]   the studio's picks by timeline time; --write copies the new sounds, adds their SOURCES lines and replaces sfx in cut.json
+// yt audio sfx studio [cut.json] [--port N]   a local page: the preview without its library cues, the cues played in the page, swaps saved as picks
 //
 // The library holds licensed files only (AGENTS.md and the motion spec: nothing synthesised or agent-made). Every
 // file has a SOURCES line: name | URL | licence | date.
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { cueCeilingDb, peakDb, sfxDir, sfxSettings } from './lib/sfx.mjs';
+import { expandHome } from '../core/lib/project.mjs';
+import { isRecording } from '../../hooks/lib/context.mjs';
+import { cueCeilingDb, peakDb, sfxDir, sfxLibrary, sfxSettings, sfxSources } from './lib/sfx.mjs';
+import { buildIndex, loadIndex, rankAlternatives, readHouse, writeIndex } from './lib/sfx-library.mjs';
+import { fileDownloads, freesoundSearchUrl } from './lib/sfx-inbox.mjs';
+import { applyPicks, readPicks } from './lib/sfx-picks.mjs';
 import { readCut } from '../roughcut/lib/cut.mjs';
 
 const SOUND = /\.(wav|mp3|ogg|flac|aif|aiff|m4a)$/i;
@@ -51,9 +61,34 @@ export function libraryProblems(files, lines) {
 function listing(config) {
   const dir = sfxDir(config);
   const files = fs.existsSync(dir) ? fs.readdirSync(dir) : [];
-  const srcFile = path.join(dir, 'SOURCES.md');
+  const srcFile = sfxSources(config);
   const lines = fs.existsSync(srcFile) ? parseSources(fs.readFileSync(srcFile, 'utf8')) : [];
-  return { dir, files, lines, problems: fs.existsSync(srcFile) ? libraryProblems(files, lines) : [`no SOURCES.md in ${dir}`] };
+  return { dir, files, lines, problems: fs.existsSync(srcFile) ? libraryProblems(files, lines) : [`no SOURCES.md at ${srcFile}`] };
+}
+
+/** The refusal every sound command that runs ffmpeg gives while OBS records. */
+export const RECORDING = 'OBS is recording; this measures sound with ffmpeg and would make the recording stutter. Run it after yt rec stop.';
+
+const refuseWhileRecording = (ctx, fail) => {
+  if (isRecording(ctx.config, ctx.root)) fail(RECORDING);
+};
+
+/** Measures the library into index.json and prints the summary. fail(message) must not return (it exits or throws). */
+export function reindex(ctx, fail) {
+  refuseWhileRecording(ctx, fail);
+  const lib = sfxLibrary(ctx.config);
+  let index;
+  try {
+    index = buildIndex({ libraryDir: lib, previous: loadIndex(lib) });
+  } catch (e) {
+    fail(e.message);
+  }
+  writeIndex(lib, index);
+  const counts = {};
+  for (const e of index.entries) counts[e.source] = (counts[e.source] ?? 0) + 1;
+  const summary = Object.entries(counts).map(([k, v]) => `${k} ${v}`).join(', ');
+  console.log(`${index.entries.length} sounds offered (${summary})`);
+  for (const n of index.notOffered) console.log(`  not offered: ${n.file} (${n.why})`);
 }
 
 /** The `yt audio sfx` command. helpers: fail, readCutFile, voiceFile from audio.mjs. */
@@ -98,5 +133,88 @@ export function sfx(ctx, argv, { fail, readCutFile, voiceFile }) {
     if (bad) fail(`${bad} cue(s) use a file with no SOURCES line`);
     return;
   }
-  fail('usage: yt audio sfx list | check [cut.json]');
+  if (sub === 'index') {
+    if (rest.length) fail('usage: yt audio sfx index');
+    return reindex(ctx, fail);
+  }
+  if (sub === 'inbox') {
+    if (rest.length) fail('usage: yt audio sfx inbox');
+    refuseWhileRecording(ctx, fail);
+    const lib = sfxLibrary(ctx.config);
+    return fileDownloads({ downloads: path.resolve(expandHome(sfxSettings(ctx.config).downloads)), libraryDir: lib }).then(
+      (r) => {
+        console.log(`${r.filed.length} filed, ${r.left.length} left in Downloads, ${r.duplicates.length} duplicate(s) set aside`);
+        for (const f of r.filed) console.log(`  filed: ${path.basename(f.from)} -> ${f.record.file}`);
+        for (const l of r.left) console.log(`  left: ${l.file} (${l.why})`);
+        for (const d of r.duplicates) console.log(`  duplicate: ${path.basename(d.from)} -> ${path.relative(lib, d.to)}`);
+        if (r.filed.length) reindex(ctx, fail);
+      },
+      (e) => {
+        // a failed move part-way: say what did move (its records are written), then fail
+        for (const f of e.filed ?? []) console.log(`  filed: ${path.basename(f.from)} -> ${f.record.file}`);
+        fail(e.message);
+      },
+    );
+  }
+  if (sub === 'find') {
+    const words = [];
+    let limit = sfxSettings(ctx.config).alternatives;
+    for (let i = 0; i < rest.length; i++) {
+      if (rest[i] === '--limit') {
+        limit = Number(rest[++i]);
+        if (!Number.isInteger(limit) || limit < 1) fail('--limit needs a whole number of 1 or more');
+      } else words.push(rest[i]);
+    }
+    if (!words.length) fail('usage: yt audio sfx find <words...> [--limit N]');
+    const lib = sfxLibrary(ctx.config);
+    const index = loadIndex(lib);
+    if (!index) fail('no index yet: run yt audio sfx index first');
+    const found = rankAlternatives({ entries: index.entries, house: readHouse(lib), current: null, query: words.join(' '), limit });
+    if (!found.length) console.log(`nothing in the library matches "${words.join(' ')}"`);
+    for (const e of found) console.log(`${e.id}  ${e.durSec.toFixed(2)} s  ${e.source}  ${e.licence}  ${e.file}`);
+    console.log(`Freesound: ${freesoundSearchUrl(words.join(' '), sfxSettings(ctx.config).freesound.maxSec)}`);
+    return;
+  }
+  if (sub === 'apply') {
+    const write = rest.includes('--write');
+    const pos = rest.filter((a) => a !== '--write');
+    if (pos.length > 1 || pos.some((a) => a.startsWith('--'))) fail('usage: yt audio sfx apply [cut.json] [--write]');
+    const { file, raw } = readCutFile(ctx, pos[0]);
+    let picks;
+    try {
+      picks = readPicks(ctx.config);
+    } catch (e) {
+      fail(e.message);
+    }
+    if (!picks) fail('no picks yet: open yt audio sfx studio');
+    if (write) refuseWhileRecording(ctx, fail);
+    let r;
+    try {
+      r = applyPicks({ config: ctx.config, root: ctx.root, cutFile: file, raw, picks, write });
+    } catch (e) {
+      fail(e.message);
+    }
+    if (!r.lines.length) return console.log('No changes. Nothing written.');
+    for (const l of r.lines) console.log(l);
+    for (const c of r.copies) console.log(`New sounds: ${c.name} (${c.licence})${c.pending ? ' (a file with this name is already in the cue folder; compared on --write)' : ''}`);
+    if (!write) console.log('Nothing written. Run again with --write to apply.');
+    else console.log('Written. Next: yt build. The new SOURCES.md lines go in the next foundation commit.');
+    return;
+  }
+  if (sub === 'studio') {
+    const pos = [];
+    let port;
+    for (let i = 0; i < rest.length; i++) {
+      if (rest[i] === '--port') {
+        port = Number(rest[++i]);
+        if (!Number.isInteger(port) || port < 0 || port > 65535) fail('--port needs a port number (0 picks a free one)');
+      } else pos.push(rest[i]);
+    }
+    if (pos.length > 1 || pos.some((a) => a.startsWith('--'))) fail('usage: yt audio sfx studio [cut.json] [--port N]');
+    refuseWhileRecording(ctx, fail);
+    const { file } = readCutFile(ctx, pos[0]);
+    // loaded here, not at the top: the studio pulls in the preview and server code the other subcommands do not need
+    return import('./sfx-studio.mjs').then(({ runStudio }) => runStudio(ctx, { cutFile: file, port })).catch((e) => fail(e.message));
+  }
+  fail('usage: yt audio sfx list | check [cut.json] | index | inbox | find <words...> [--limit N] | apply [cut.json] [--write] | studio [cut.json] [--port N]');
 }
