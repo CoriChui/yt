@@ -124,7 +124,8 @@ const send = (res, code, type, body, extra = {}) => {
   res.end(body);
 };
 
-function serveFile(req, res, file, type) {
+/** Sends a file, answering byte-range requests (a video element seeks with them). */
+export function serveFile(req, res, file, type) {
   const size = fs.statSync(file).size;
   const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? '');
   if (!m) {

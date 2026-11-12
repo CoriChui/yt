@@ -4,6 +4,7 @@
 // yt audio sfx inbox        file Freesound and Mixkit downloads (config audio.sfx.downloads) into the library inbox with their licence, then re-index
 // yt audio sfx find <words...> [--limit N]   search the index by file and folder names
 // yt audio sfx apply [cut.json] [--write]   the studio's picks by timeline time; --write copies the new sounds, adds their SOURCES lines and replaces sfx in cut.json
+// yt audio sfx studio [cut.json] [--port N]   a local page: the preview without its library cues, the cues played in the page, swaps saved as picks
 //
 // The library holds licensed files only (AGENTS.md and the motion spec: nothing synthesised or agent-made). Every
 // file has a SOURCES line: name | URL | licence | date.
@@ -65,12 +66,15 @@ function listing(config) {
   return { dir, files, lines, problems: fs.existsSync(srcFile) ? libraryProblems(files, lines) : [`no SOURCES.md at ${srcFile}`] };
 }
 
+/** The refusal every sound command that runs ffmpeg gives while OBS records. */
+export const RECORDING = 'OBS is recording; this measures sound with ffmpeg and would make the recording stutter. Run it after yt rec stop.';
+
 const refuseWhileRecording = (ctx, fail) => {
-  if (isRecording(ctx.config, ctx.root)) fail('OBS is recording; this measures sound with ffmpeg and would make the recording stutter. Run it after yt rec stop.');
+  if (isRecording(ctx.config, ctx.root)) fail(RECORDING);
 };
 
-/** Measures the library into index.json and prints the summary. */
-function reindex(ctx, fail) {
+/** Measures the library into index.json and prints the summary. fail(message) must not return (it exits or throws). */
+export function reindex(ctx, fail) {
   refuseWhileRecording(ctx, fail);
   const lib = sfxLibrary(ctx.config);
   let index;
@@ -197,5 +201,20 @@ export function sfx(ctx, argv, { fail, readCutFile, voiceFile }) {
     else console.log('Written. Next: yt build. The new SOURCES.md lines go in the next foundation commit.');
     return;
   }
-  fail('usage: yt audio sfx list | check [cut.json] | index | inbox | find <words...> [--limit N] | apply [cut.json] [--write]');
+  if (sub === 'studio') {
+    const pos = [];
+    let port;
+    for (let i = 0; i < rest.length; i++) {
+      if (rest[i] === '--port') {
+        port = Number(rest[++i]);
+        if (!Number.isInteger(port) || port < 0 || port > 65535) fail('--port needs a port number (0 picks a free one)');
+      } else pos.push(rest[i]);
+    }
+    if (pos.length > 1 || pos.some((a) => a.startsWith('--'))) fail('usage: yt audio sfx studio [cut.json] [--port N]');
+    refuseWhileRecording(ctx, fail);
+    const { file } = readCutFile(ctx, pos[0]);
+    // loaded here, not at the top: the studio pulls in the preview and server code the other subcommands do not need
+    return import('./sfx-studio.mjs').then(({ runStudio }) => runStudio(ctx, { cutFile: file, port })).catch((e) => fail(e.message));
+  }
+  fail('usage: yt audio sfx list | check [cut.json] | index | inbox | find <words...> [--limit N] | apply [cut.json] [--write] | studio [cut.json] [--port N]');
 }
