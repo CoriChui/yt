@@ -21,6 +21,7 @@ The owner wants one set of regular sounds for the channel (taps, swishes, reveal
 - Export never overwrites. It refuses a folder that already has any `<kind>-<n>.*` or `SOURCES.md` in it, and it refuses a folder inside a git repo. It makes the folder when it is missing.
 - Export refuses while OBS records (it runs ffmpeg). The page does not, since it only plays files.
 - Only sounds offered by the index can be starred: licensed, with a full licence record, Freesound CC0 only.
+- The house set stays forever-licensed (owner, 2026-11-13). A sound whose licence is a subscription (Epidemic Sound, once the library files such sounds; its licence text contains "subscription") is shown without a star in the picker, refused by the star route, and refused by export. A house set made before such sounds existed is checked again at export.
 - Text rules as everywhere: plain short words, no em-dashes, the vendor word never appears.
 
 ## Non-goals
