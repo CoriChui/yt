@@ -1,11 +1,11 @@
 // Writes the house set (the channel's regular sounds, starred by kind) into a folder as <kind>-<n>.wav files with a
-// SOURCES.md, for a project outside this one. Never overwrites, and leaves no part file behind.
+// SOURCES.md, for a project outside this one. Never overwrites, and a failed render leaves the folder as it was.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
 import { isSubscription, normKind } from './sfx-library.mjs';
-import { inGitRepo } from './sfx-picks.mjs';
+import { cutToWav48, inGitRepo } from './sfx-picks.mjs';
 
 function sampleRate(file) {
   const r = spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'a:0', '-show_entries', 'stream=sample_rate', '-of', 'csv=p=0', file], { encoding: 'utf8' });
@@ -13,14 +13,25 @@ function sampleRate(file) {
 }
 
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const NO_LINK = new Set(['EXDEV', 'ENOTSUP', 'EPERM', 'EMLINK']);
+const exists = (p) => {
+  try {
+    fs.lstatSync(p);
+    return true;
+  } catch {
+    return false;
+  }
+};
 
 /**
  * Checks, then writes. Returns { files: [{ name, id, kind, durSec, overMax }], sources }. Throws a plain message, writing
- * nothing, when a check fails. Each file is made as .<name>.part.wav, linked to its name (which fails rather than replaces)
- * and the part removed; SOURCES.md goes last with flag wx. A failure removes every part file and names the files already
- * linked. maxLen only marks the sounds longer than it; nothing is trimmed.
+ * nothing, when a check fails. Every part (.<name>.part.wav) is rendered first; a failed render removes the parts (and the
+ * folder, when this call made it) and nothing else is left. Only when all parts exist are they linked to their names (a link
+ * fails rather than replaces; a drive without links gets a copy that fails rather than replaces), the parts removed, and
+ * SOURCES.md written last with flag wx. A failure after some names are written removes the remaining parts and names what
+ * was written. maxLen only marks the sounds longer than it; nothing is trimmed.
  */
-export function exportHouse({ libraryDir, index, house, folder, kinds = null, maxLen = null, run = spawnSync, now = new Date() }) {
+export function exportHouse({ libraryDir, index, house, folder, kinds = null, maxLen = null, run = spawnSync, link = fs.linkSync, now = new Date() }) {
   const asked = kinds ? kinds.map((k) => normKind(k)) : null;
   if (asked) asked.forEach((k, i) => { if (!k) throw new Error(`"${kinds[i]}" is not a safe kind name`); });
   const byId = new Map((index?.entries ?? []).map((e) => [e.id, e]));
@@ -48,7 +59,7 @@ export function exportHouse({ libraryDir, index, house, folder, kinds = null, ma
   for (const [kind, sounds] of groups) {
     sounds.forEach((s, i) => {
       const entry = byId.get(s.id);
-      if (!entry) throw new Error(`${kind}: ${s.id} is no longer in the library; unstar it in yt audio sfx house`);
+      if (!entry || !fs.existsSync(path.join(libraryDir, 'inbox', entry.file))) throw new Error(`${kind}: ${s.id} is no longer in the library; unstar it in yt audio sfx house`);
       if (isSubscription(entry)) throw new Error(`${kind}: ${path.basename(entry.file)} is a subscription sound; the house set stays forever-licensed`);
       plan.push({ name: `${kind}-${i + 1}.wav`, kind, entry });
     });
@@ -61,47 +72,68 @@ export function exportHouse({ libraryDir, index, house, folder, kinds = null, ma
     const taken = [...groups.keys()].map((k) => new RegExp(`^${escapeRe(k)}-\\d+\\.`, 'i'));
     const clash = fs.readdirSync(dest).filter((f) => f.toLowerCase() === 'sources.md' || taken.some((re) => re.test(f)));
     if (clash.length) throw new Error(`${dest} already holds ${clash.join(', ')}; nothing is overwritten`);
+    const stray = plan.map((p) => `.${p.name}.part.wav`).filter((n) => exists(path.join(dest, n)));
+    if (stray.length) throw new Error(`${dest} already holds ${stray.join(', ')}; remove it first, nothing is overwritten`);
   }
 
   const created = !fs.existsSync(dest);
   fs.mkdirSync(dest, { recursive: true });
-  const parts = [];
-  const linked = [];
-  const date = now.toISOString().slice(0, 10);
-  const lines = [];
-  const files = [];
-  const fail = (what, why) => {
-    for (const p of parts) fs.rmSync(p, { force: true });
-    if (created && !linked.length) fs.rmSync(dest, { recursive: true, force: true });
-    throw new Error(`could not write ${what}: ${why}${linked.length ? `; already written and left in ${dest}: ${linked.join(', ')}` : ''}`);
+  const partOf = (p) => path.join(dest, `.${p.name}.part.wav`);
+  const made = [];
+  const dropParts = () => {
+    for (const part of made) fs.rmSync(part, { force: true });
+    made.length = 0;
+  };
+  const renderFailed = (name, why) => {
+    dropParts();
+    if (created) fs.rmSync(dest, { recursive: true, force: true });
+    throw new Error(`could not write ${name}: ${why}; nothing was written`);
   };
   for (const p of plan) {
     const e = p.entry;
     const src = path.join(libraryDir, 'inbox', e.file);
-    const part = path.join(dest, `.${p.name}.part.wav`);
-    parts.push(part);
+    const part = partOf(p);
+    made.push(part); // a part ffmpeg half wrote is removed too; none existed before (checked above)
     try {
       if (!e.region && /\.wav$/i.test(e.file) && sampleRate(src) === 48000) fs.copyFileSync(src, part, fs.constants.COPYFILE_EXCL);
       else {
-        const cut = e.region ? ['-ss', String(e.region.start), '-to', String(e.region.end)] : [];
-        const r = run('ffmpeg', ['-v', 'error', '-y', '-i', src, ...cut, '-ar', '48000', '-map_metadata', '-1', '-fflags', '+bitexact', '-flags:a', '+bitexact', part], { encoding: 'utf8' });
+        const r = cutToWav48({ run, src, region: e.region, out: part, overwrite: false });
         if (r.error || r.status !== 0) throw new Error((r.stderr || String(r.error)).trim().split('\n').slice(-2).join(' '));
       }
-      fs.linkSync(part, path.join(dest, p.name));
     } catch (err) {
-      fail(p.name, err.message);
+      renderFailed(p.name, err.message);
+    }
+  }
+
+  const linked = [];
+  const stop = (what, why) => {
+    dropParts();
+    throw new Error(`could not write ${what}: ${why}${linked.length ? `; already written and left in ${dest}: ${linked.join(', ')}` : ''}`);
+  };
+  for (const p of plan) {
+    const target = path.join(dest, p.name);
+    try {
+      try {
+        link(partOf(p), target);
+      } catch (err) {
+        if (!NO_LINK.has(err.code)) throw err;
+        fs.copyFileSync(partOf(p), target, fs.constants.COPYFILE_EXCL);
+      }
+    } catch (err) {
+      stop(p.name, err.message);
     }
     linked.push(p.name);
-    fs.rmSync(part, { force: true });
-    parts.pop();
-    lines.push(`- ${p.name} | ${e.pageUrl || e.licenceUrl} | ${e.licence} | ${date} | library ${e.id} (${e.file})`);
-    files.push({ name: p.name, id: e.id, kind: p.kind, durSec: e.durSec, overMax: maxLen !== null && e.durSec > maxLen });
   }
+  dropParts();
+
+  const date = now.toISOString().slice(0, 10);
+  const lines = plan.map((p) => `- ${p.name} | ${p.entry.pageUrl || p.entry.licenceUrl} | ${p.entry.licence} | ${date} | library ${p.entry.id} (${p.entry.file})`);
   const sources = `${lines.join('\n')}\n`;
   try {
     fs.writeFileSync(path.join(dest, 'SOURCES.md'), sources, { flag: 'wx' });
   } catch (err) {
-    fail('SOURCES.md', err.message);
+    stop('SOURCES.md', err.message);
   }
+  const files = plan.map((p) => ({ name: p.name, id: p.entry.id, kind: p.kind, durSec: p.entry.durSec, overMax: maxLen !== null && p.entry.durSec > maxLen }));
   return { files, sources };
 }

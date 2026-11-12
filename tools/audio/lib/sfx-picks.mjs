@@ -143,12 +143,29 @@ export function diffPicks(base, proposed, { entryOf = () => null, version } = {}
 }
 
 const sha = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+/** True when dir is inside a git repo. The walk starts from the real path of the nearest existing ancestor, so a symlink into a repo counts. */
 export const inGitRepo = (dir) => {
-  for (let d = path.resolve(dir); ; d = path.dirname(d)) {
+  let d = path.resolve(dir);
+  while (!fs.existsSync(d) && path.dirname(d) !== d) d = path.dirname(d);
+  try {
+    d = fs.realpathSync(d);
+  } catch {
+    /* keep the lexical path */
+  }
+  for (; ; d = path.dirname(d)) {
     if (fs.existsSync(path.join(d, '.git'))) return true;
     if (path.dirname(d) === d) return false;
   }
 };
+
+/**
+ * Cuts src (to region { start, end } when given) into a 48 kHz wav at out, with the deterministic flags the cue copies and the
+ * house export share. overwrite false makes ffmpeg refuse an existing out. Returns the run result.
+ */
+export function cutToWav48({ run = spawnSync, src, region = null, out, overwrite = true }) {
+  const cut = region ? ['-ss', String(region.start), '-to', String(region.end)] : [];
+  return run('ffmpeg', ['-v', 'error', overwrite ? '-y' : '-n', '-i', src, ...cut, '-ar', '48000', '-map_metadata', '-1', '-fflags', '+bitexact', '-flags:a', '+bitexact', out], { encoding: 'utf8' });
+}
 
 /** SOURCES.md text with `lines` added at the end of the "In the library" list. */
 export function addSourceLines(text, lines) {
@@ -297,7 +314,7 @@ export function applyPicks({ config, root, cutFile, raw, picks, index = loadInde
     if (x.entry.region) {
       // cut deterministically to a part file; a same-named file with the same bytes is the same take, so it is reused
       const part = path.join(dir, `.${x.name}.part.wav`);
-      const r = run('ffmpeg', ['-v', 'error', '-y', '-i', x.srcAbs, '-ss', String(x.entry.region.start), '-to', String(x.entry.region.end), '-ar', '48000', '-map_metadata', '-1', '-fflags', '+bitexact', '-flags:a', '+bitexact', part], { encoding: 'utf8' });
+      const r = cutToWav48({ run, src: x.srcAbs, region: x.entry.region, out: part });
       if (r.error || r.status !== 0) {
         fs.rmSync(part, { force: true });
         stop(x.name, (r.stderr || String(r.error)).trim().split('\n').slice(-2).join(' '));

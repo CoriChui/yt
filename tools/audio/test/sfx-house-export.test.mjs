@@ -132,13 +132,71 @@ test('a kind in house.json that is not a safe name is refused, writing nothing',
   }
 });
 
-test('a failure half way leaves no part files and overwrites nothing', () => {
+test('a render failure half way leaves the folder exactly as it was, with no file and no part', () => {
+  const s = setup();
+  fs.mkdirSync(s.folder, { recursive: true });
+  fs.writeFileSync(path.join(s.folder, 'keep.txt'), 'x');
+  let n = 0;
+  const run = (...a) => (++n === 3 ? { status: 1, stderr: 'boom' } : spawnSync(...a));
+  assert.throws(() => exportHouse({ ...s, run }), /boom/);
+  assert.deepEqual(names(s.folder), ['keep.txt']);
+});
+
+test('a link failure after some files are linked removes the parts and names what was written', () => {
   const s = setup();
   fs.mkdirSync(s.folder, { recursive: true });
   let n = 0;
-  const run = (...a) => (++n === 3 ? { status: 1, stderr: 'boom' } : spawnSync(...a));
-  assert.throws(() => exportHouse({ ...s, run }), (e) => /boom/.test(e.message) && /tap-1\.wav, tap-2\.wav/.test(e.message));
-  assert.deepEqual(names(s.folder), ['tap-1.wav', 'tap-2.wav']);
+  const link = (a, b) => {
+    if (++n === 2) throw Object.assign(new Error('disk says no'), { code: 'EIO' });
+    fs.linkSync(a, b);
+  };
+  assert.throws(() => exportHouse({ ...s, link }), (e) => /disk says no/.test(e.message) && /tap-1\.wav/.test(e.message));
+  assert.deepEqual(names(s.folder), ['tap-1.wav']);
+});
+
+test('a link that the drive does not support falls back to a copy', () => {
+  const s = setup();
+  const link = () => {
+    throw Object.assign(new Error('not supported'), { code: 'ENOTSUP' });
+  };
+  const r = exportHouse({ ...s, link });
+  assert.equal(r.files.length, 3);
+  assert.deepEqual(names(s.folder), ['SOURCES.md', 'swish-1.wav', 'tap-1.wav', 'tap-2.wav']);
+  assert.equal(probe(path.join(s.folder, 'tap-2.wav')).rate, 48000);
+});
+
+test('a folder that is a symlink into a git repo is refused, writing nothing', () => {
+  const s = setup();
+  const repo = tmp();
+  fs.mkdirSync(path.join(repo, '.git'));
+  fs.mkdirSync(path.join(repo, 'assets'));
+  const link = path.join(tmp(), 'sounds');
+  fs.symlinkSync(path.join(repo, 'assets'), link);
+  assert.throws(() => exportHouse({ ...s, folder: link }), /inside a git repo/);
+  assert.deepEqual(fs.readdirSync(path.join(repo, 'assets')), []);
+  // a folder that does not exist yet under such a link is refused too
+  assert.throws(() => exportHouse({ ...s, folder: path.join(link, 'new') }), /inside a git repo/);
+  assert.deepEqual(fs.readdirSync(path.join(repo, 'assets')), []);
+});
+
+test('a planted part file, even a symlink, is refused and nothing it points to changes', () => {
+  const s = setup();
+  fs.mkdirSync(s.folder, { recursive: true });
+  const victim = path.join(tmp(), 'victim.wav');
+  fs.writeFileSync(victim, 'precious');
+  fs.symlinkSync(victim, path.join(s.folder, '.tap-1.wav.part.wav'));
+  const before = names(s.folder);
+  assert.throws(() => exportHouse(s), /\.tap-1\.wav\.part\.wav/);
+  assert.equal(fs.readFileSync(victim, 'utf8'), 'precious');
+  assert.deepEqual(names(s.folder), before);
+  assert.ok(fs.lstatSync(path.join(s.folder, '.tap-1.wav.part.wav')).isSymbolicLink());
+});
+
+test('a starred sound whose file is gone is refused before anything is written', () => {
+  const s = setup();
+  fs.rmSync(path.join(s.libraryDir, 'inbox', 'a', 'cd.wav'));
+  assert.throws(() => exportHouse(s), /swish: e3 is no longer in the library; unstar it in yt audio sfx house/);
+  assert.equal(fs.existsSync(s.folder), false);
 });
 
 test('a failure on the first file removes the folder it made', () => {
