@@ -275,7 +275,8 @@ function post(url,data){
 }
 function save(){clearTimeout(saveTimer);saveTimer=setTimeout(push,200)}
 function push(){saveTimer=null;post('picks',body()).then(function(x){if(x.ok)setStatus(x.j.changes);else setStatus(0,'Not saved: '+x.j.error)})}
-window.addEventListener('pagehide',function(){if(saveTimer){clearTimeout(saveTimer);saveTimer=null;navigator.sendBeacon('picks',new Blob([body()],{type:'application/json'}))}});
+// text/plain: Chromium refuses a beacon Blob whose type is not CORS-safelisted; the server reads JSON whatever the type
+window.addEventListener('pagehide',function(){if(saveTimer){clearTimeout(saveTimer);saveTimer=null;navigator.sendBeacon('picks',new Blob([body()],{type:'text/plain'}))}});
 
 // keys
 window.addEventListener('keydown',function(e){

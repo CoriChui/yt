@@ -18,6 +18,8 @@ import { limitCues, toPreviewTime } from '../lib/sfx.mjs';
 import { timelineStarts } from '../../roughcut/lib/timeline.mjs';
 import { cutStampOf } from '../../roughcut/lib/stamp.mjs';
 import { ffFixture } from '../../core/test/ff-fixture.mjs';
+import { loadConfig } from '../../core/lib/project.mjs';
+import { preview } from '../../roughcut/preview.mjs';
 
 const AUDIO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'audio.mjs');
 const skip = spawnSync('ffmpeg', ['-version']).status !== 0 && 'no ffmpeg';
@@ -94,6 +96,9 @@ test('the page: a lane with one marker per cue at its timeline time, memes greye
   assert.equal((html.match(/class="marker/g) ?? []).length, 3);
   assert.match(html, /class="marker meme"[^>]*aria-disabled="true"/);
   assert.ok(html.includes(previewTimeOf.toString()), 'previewTimeOf is embedded from its source');
+  // the save on close: Chromium refuses a beacon Blob that is not a CORS-safelisted type
+  assert.match(html, /sendBeacon\('picks',new Blob\(\[body\(\)\],\{type:'text\/plain'\}\)\)/);
+  assert.ok(!/new Blob\([^)]*application\/json/.test(html));
   assert.ok(html.includes(limitedGainDb.toString()));
   assert.ok(!html.includes('freesound.org/apiv2'));
   assert.ok(!/[0-9a-f]{32}/.test(html), 'no token in the page');
@@ -243,7 +248,9 @@ test('the server: token, 127.0.0.1, ids not paths, sounds and preview, picks cla
   }
 });
 
-test('seeding: picks for this cut are kept; a hand-edited cue list moves them aside to sfx-picks.old.json', { skip, timeout: 120000 }, async () => {
+const oldFiles = (config) => fs.readdirSync(path.dirname(picksPath(config))).filter((f) => /^sfx-picks\.old/.test(f)).sort();
+
+test('seeding: picks for this cut are kept; a hand-edited cue list moves them aside to a dated old file, never over another', { skip, timeout: 120000 }, async () => {
   const kept = setup({ seed: ({ cutFile, raw, stamp }) => ({ cut: cutFile, stamp, base: raw.sfx, proposed: [{ at: 8, gain: -12, pitch: 0, id: 'c3', base: 0 }], updated: 'x' }) });
   const r1 = await startStudio(kept.ctx, { cutFile: kept.cutFile, previewFile: kept.previewFile, recording: () => false, log: () => {} });
   await r1.close();
@@ -253,10 +260,23 @@ test('seeding: picks for this cut are kept; a hand-edited cue list moves them as
   const logs = [];
   const r2 = await startStudio(moved.ctx, { cutFile: moved.cutFile, previewFile: moved.previewFile, recording: () => false, log: (l) => logs.push(l) });
   await r2.close();
-  const old = path.join(path.dirname(picksPath(moved.config)), 'sfx-picks.old.json');
-  assert.equal(JSON.parse(fs.readFileSync(old, 'utf8')).proposed[0].id, 'c3');
+  const [first, ...more] = oldFiles(moved.config);
+  assert.match(first, /^sfx-picks\.old-\d{8}-\d{6}\.json$/);
+  assert.deepEqual(more, []);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(moved.out, 'audio', first), 'utf8')).proposed[0].id, 'c3');
   assert.deepEqual(readPicks(moved.config).base, moved.raw.sfx);
-  assert.equal(logs.filter((l) => /sfx-picks\.old\.json/.test(l)).length, 1);
+  assert.equal(logs.filter((l) => l.includes(first)).length, 1, 'the line names the file');
+  // a second move-aside, in the same second, keeps both
+  const stamp = cutStampOf({ raw: moved.raw, file: moved.cutFile, root: moved.dir });
+  writePicks(moved.config, { cut: moved.cutFile, stamp, base: [{ at: 2, file: 'tick.wav' }], proposed: [{ at: 9, gain: -12, pitch: 0, id: 'c4', base: 0 }], updated: 'y' });
+  const logs2 = [];
+  const r4 = await startStudio(moved.ctx, { cutFile: moved.cutFile, previewFile: moved.previewFile, recording: () => false, log: (l) => logs2.push(l) });
+  await r4.close();
+  const both = oldFiles(moved.config);
+  assert.equal(both.length, 2);
+  assert.deepEqual(both.map((f) => JSON.parse(fs.readFileSync(path.join(moved.out, 'audio', f), 'utf8')).proposed[0].id).sort(), ['c3', 'c4']);
+  const second = both.find((f) => f !== first);
+  assert.equal(logs2.filter((l) => l.includes(second)).length, 1);
 
   // picks that apply --write already put in the cut (same order, times and levels; an id became a file name) start fresh quietly
   const applied = setup({
@@ -266,8 +286,50 @@ test('seeding: picks for this cut are kept; a hand-edited cue list moves them as
   const r3 = await startStudio(applied.ctx, { cutFile: applied.cutFile, previewFile: applied.previewFile, recording: () => false, log: (l) => quiet.push(l) });
   await r3.close();
   assert.deepEqual(quiet, []);
-  assert.equal(fs.existsSync(path.join(path.dirname(picksPath(applied.config)), 'sfx-picks.old.json')), false);
+  assert.deepEqual(oldFiles(applied.config), []);
   assert.deepEqual(readPicks(applied.config).base, applied.raw.sfx);
+});
+
+test('the cue-free preview: made from the cached parts with a cue file missing; a missing, stale or uncached preview says to run yt build', { skip, timeout: 180000 }, async () => {
+  const s = setup();
+  const clip = path.join(s.dir, 'clip.mp4');
+  ffFixture(['-f', 'lavfi', '-i', 'color=c=0x202030:s=320x180:r=30:d=8', '-f', 'lavfi', '-i', 'sine=frequency=300:duration=8', '-shortest', '-pix_fmt', 'yuv420p', '-c:a', 'aac', clip]);
+  const raw = {
+    name: 'Clip try', fps: 30, width: 320, height: 180, media: { A: clip },
+    beats: [{ scene: 'S1', label: 'One', src: 'A', in: 0, dur: 3 }, { scene: 'S2', label: 'Two', src: 'A', in: 3, dur: 4, speed: 2 }],
+    sfx: [{ at: '0:01.5', file: 'tick.wav', gain: -9 }],
+  };
+  fs.writeFileSync(s.cutFile, `${JSON.stringify(raw, null, 2)}\n`);
+  fs.writeFileSync(path.join(s.dir, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'abcdef12' }, paths: { output: s.out }, audio: { sfx: { dir: s.cues, library: s.lib, downloads: s.downloads } } }));
+  const ctx = { root: s.dir, config: loadConfig(s.dir).config };
+  const opts = { cutFile: s.cutFile, recording: () => false, log: () => {} };
+  const partFiles = () => fs.readdirSync(path.join(s.out, 'preview', 'parts')).filter((f) => /^[0-9a-f]{16}\.mp4$/.test(f));
+
+  await assert.rejects(startStudio(ctx, opts), /there is no preview of this cut yet: run yt build first/);
+
+  // the preview yt build makes, then the cue's file goes missing from the cue folder
+  preview({ root: s.dir, config: ctx.config, file: s.cutFile, raw }, { recording: () => false });
+  fs.rmSync(path.join(s.cues, 'tick.wav'));
+  const logs = [];
+  const r = await startStudio(ctx, { ...opts, log: (l) => logs.push(l) });
+  try {
+    assert.ok(logs.includes('Making the preview without library cues...'), logs.join('\n'));
+    assert.ok(fs.existsSync(path.join(s.out, 'preview', 'cut-nocues.mp4')));
+    assert.equal((await fetch(`${r.url}preview.mp4`, { headers: { range: 'bytes=0-9' } })).status, 206);
+    assert.equal((await fetch(r.url)).status, 200);
+    assert.equal((await fetch(`${r.url}cue/tick.wav`)).status, 404);
+  } finally {
+    await r.close();
+  }
+
+  // the cached parts are gone: refused, and nothing is rendered again
+  for (const f of partFiles()) fs.rmSync(path.join(s.out, 'preview', 'parts', f));
+  await assert.rejects(startStudio(ctx, opts), /the preview's cached parts are missing or old: run yt build first/);
+  assert.deepEqual(partFiles(), []);
+
+  // the cut changed since the preview was made
+  fs.writeFileSync(s.cutFile, JSON.stringify({ ...raw, beats: [raw.beats[0], { ...raw.beats[1], dur: 3 }] }));
+  await assert.rejects(startStudio(ctx, opts), /different cut list.*yt build first/);
 });
 
 test('the studio needs an index, refuses to start while recording, and stops when idle', { skip, timeout: 120000 }, async () => {

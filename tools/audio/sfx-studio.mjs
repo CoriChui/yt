@@ -8,6 +8,7 @@
 // Listens on 127.0.0.1 only, under a random token path, and stops after audio.sfx.studio.idleMinutes with no request.
 // Sounds are asked for by library id or by a cue-folder name the cut uses, never by path. It refuses to start while OBS
 // records (it makes the preview copy and measures levels with ffmpeg), and Check Downloads refuses while recording too.
+import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -81,14 +82,23 @@ function wasApplied(picks, sfx) {
   });
 }
 
+const pad2 = (n) => String(n).padStart(2, '0');
+
+/** A free name for picks moved aside: sfx-picks.old-<YYYYMMDD-HHMMSS>.json in local time, then -2, -3 ... when taken. */
+export function oldPicksName(dir, now = new Date()) {
+  const at = `${now.getFullYear()}${pad2(now.getMonth() + 1)}${pad2(now.getDate())}-${pad2(now.getHours())}${pad2(now.getMinutes())}${pad2(now.getSeconds())}`;
+  let name = path.join(dir, `sfx-picks.old-${at}.json`);
+  for (let n = 2; fs.existsSync(name); n++) name = path.join(dir, `sfx-picks.old-${at}-${n}.json`);
+  return name;
+}
+
 /**
  * The picks the studio opens with. Kept: a file for this cut and stamp whose base is the cut's cues now. Otherwise seeded fresh
  * from the cut. Old picks that still hold changes not applied (apply --write has not put them in the cut), or that cannot
- * be read, are moved to sfx-picks.old.json first, with one line: the owner's picks are never dropped silently.
+ * be read, are first moved to a new oldPicksName file, with one line: the owner's picks are never dropped or overwritten.
  */
 function openPicks({ config, cutAbs, stamp, raw, entryOf, log, now = new Date() }) {
   const file = picksPath(config);
-  const old = path.join(path.dirname(file), 'sfx-picks.old.json');
   let had = null;
   let why = null;
   try {
@@ -113,6 +123,7 @@ function openPicks({ config, cutAbs, stamp, raw, entryOf, log, now = new Date() 
     }
   }
   if (why) {
+    const old = oldPicksName(path.dirname(file), now);
     fs.renameSync(file, old);
     log(`yt audio sfx studio: the saved picks ${why}; moved them to ${old} and started fresh from cut.json`);
   }
@@ -168,13 +179,33 @@ function readBody(req, limit = 1024 * 1024) {
   });
 }
 
-/** The cue-free copy of the cut's preview, in the flavour of the stamped preview found. Throws the reason when there is none. */
+/**
+ * The cue-free copy of the cut's preview, in the flavour of the stamped preview found, made from the parts yt build cached.
+ * Refuses (run yt build first) when the preview is missing or stale, or when a beat's part would have to be rendered again:
+ * the studio never re-renders the picture. preview() gets the cut with only its meme cues, so a library cue file missing from
+ * the cue folder does not stop it (the cut stamp does not count sfx).
+ */
 function cueFreePreview({ root, config, cutAbs, raw, recording, log }) {
-  const found = findPreview({ root, config, file: cutAbs, raw });
+  let found;
+  try {
+    found = findPreview({ root, config, file: cutAbs, raw });
+  } catch (e) {
+    throw new Error(`${e.message} first`);
+  }
   if (!found) throw new Error('there is no preview of this cut yet: run yt build first');
   const out = path.join(config.paths.output, 'preview', `${path.basename(cutAbs, '.json')}-nocues.mp4`);
-  log('yt audio sfx studio: making the preview without the library cues...');
-  preview({ root, config, file: cutAbs, raw }, { out, useFocus: found.endsWith('-focus.mp4'), libraryCues: false, recording });
+  const parts = path.join(config.paths.output, 'preview', 'parts');
+  const memesOnly = { ...raw, sfx: (raw.sfx ?? []).filter((c) => c?.meme !== undefined) };
+  log('Making the preview without library cues...');
+  const run = (args) => {
+    // a beat's part is <parts>/<16 hex>.mp4; being asked for one means the cache yt build left is gone or old
+    const dest = args.at(-1);
+    if (path.dirname(dest) === parts && /^[0-9a-f]{16}\.mp4$/.test(path.basename(dest))) throw new Error("the preview's cached parts are missing or old: run yt build first");
+    const r = spawnSync('ffmpeg', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+    if (r.error) throw new Error(`ffmpeg not found: ${r.error.message}`);
+    if (r.status !== 0) throw new Error(`ffmpeg failed: ${String(r.stderr).trim().split('\n').slice(-3).join('\n')}`);
+  };
+  preview({ root, config, file: cutAbs, raw: memesOnly }, { out, useFocus: found.endsWith('-focus.mp4'), libraryCues: false, recording, run });
   return out;
 }
 
