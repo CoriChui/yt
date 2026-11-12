@@ -1,9 +1,11 @@
 #!/usr/bin/env node
-// yt cast video <cast> [--from T] [--to T] [--all] [--out file.mp4] [--speed N]
+// yt cast video <cast> [--from T] [--to T] [--all] [--out file.mp4] [--speed N] [--allow-unredacted]
+// yt cast redact <in.cast> [--terms <file>] [-o out.cast] [--check]   (see redact.mjs)
 //
-// Renders a terminal cast (<video>/casts/) to an MP4 that looks like the recording window: the theme,
+// video renders a terminal cast (<video>/casts/) to an MP4 that looks like the recording window: the theme,
 // font and size in config.cast, at config.cast.fps. T is seconds into the cast or a wall-clock time
-// "HH:MM[:SS]" on the cast's day. Needs agg and ffmpeg (brew install agg ffmpeg).
+// "HH:MM[:SS]" on the cast's day. Needs agg and ffmpeg (brew install agg ffmpeg). It refuses a cast with
+// private text in the rendered stretch (what yt cast redact --check finds) unless --allow-unredacted.
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -11,10 +13,12 @@ import path from 'node:path';
 
 import { isRecording } from '../../hooks/lib/context.mjs';
 import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs';
-import { cleanForRender, cutCast, lengthOf, parseCast, serializeCast, toOffset } from './lib/cast.mjs';
+import { cleanForRender, cutCast, inRawFolder, lengthOf, parseCast, serializeCast, toOffset } from './lib/cast.mjs';
+import { mask, scanCast, videoMatchers } from './lib/redact.mjs';
 import { aggArgs, renderPlan } from './lib/render.mjs';
+import { REDACT_USAGE, redactMain, when } from './redact.mjs';
 
-const USAGE = 'usage: yt cast video <cast> [--from T] [--to T] [--all] [--out file.mp4] [--speed N]';
+const USAGE = `usage: yt cast video <cast> [--from T] [--to T] [--all] [--out file.mp4] [--speed N] [--allow-unredacted]\n       ${REDACT_USAGE.replace('usage: ', '')}`;
 const [sub, ...args] = process.argv.slice(2);
 const usage = (msg = USAGE) => {
   console.error(msg);
@@ -24,6 +28,7 @@ const fail = (msg) => {
   console.error(`yt cast video: ${msg}`);
   process.exit(1);
 };
+if (sub === 'redact') process.exit(redactMain(args));
 if (sub !== 'video') usage();
 const opt = (name) => {
   const i = args.indexOf(name);
@@ -32,11 +37,16 @@ const opt = (name) => {
   args.splice(i, 2);
   return v;
 };
+const flag = (name) => {
+  const i = args.indexOf(name);
+  if (i >= 0) args.splice(i, 1);
+  return i >= 0;
+};
 const from = opt('--from');
 const to = opt('--to');
 const outArg = opt('--out');
-const all = args.includes('--all');
-if (all) args.splice(args.indexOf('--all'), 1);
+const all = flag('--all');
+const allowUnredacted = flag('--allow-unredacted');
 const speedArg = opt('--speed') ?? '1';
 const speed = Number(speedArg);
 if (!/^\d+(\.\d+)?$/.test(speedArg) || !(speed > 0)) usage('yt cast video: --speed takes a positive number, like 2 or 0.5');
@@ -52,28 +62,34 @@ const input = path.resolve(args[0]);
 if (!fs.existsSync(input)) fail(`no cast at ${input}`);
 // a render is a heavy job: it would make a running recording stutter
 if (root && isRecording(config, root)) fail('OBS is recording; a render would make the recording stutter. Run it after yt rec stop.');
-const plan = renderPlan(lengthOf(parseCast(fs.readFileSync(input, 'utf8'))), { from, to, all }, config.cast.maxRenderSec);
+const cast = parseCast(fs.readFileSync(input, 'utf8'));
+const a = toOffset(cast.header, from) ?? 0;
+const b = toOffset(cast.header, to) ?? Infinity;
+if (b <= a) fail(`--to (${b}s) must come after --from (${a}s)`);
+const stretch = cutCast(cast, Math.max(0, a), b);
+if (!allowUnredacted) {
+  // only output is drawn; the title sequences are dropped below anyway
+  const found = scanCast(stretch, videoMatchers({ root }).matchers).filter((f) => f.where === 'output');
+  if (found.length) {
+    const list = found.slice(0, 5).map((f) => `  ${when(stretch.header, f.t)}  ${mask(f.text)}  ${f.kind}`);
+    if (found.length > 5) list.push(`  and ${found.length - 5} more`);
+    fail(`${found.length} private match${found.length === 1 ? '' : 'es'} in what would render:\n${list.join('\n')}\nDraw them over first with yt cast redact ${args[0]} and render the .redacted.cast it writes, or pass --allow-unredacted.`);
+  }
+}
+const plan = renderPlan(lengthOf(cast), { from, to, all }, config.cast.maxRenderSec);
 if (!plan.ok) usage(`yt cast video: ${plan.error}`);
 for (const tool of ['agg', 'ffmpeg']) {
   if (spawnSync('which', [tool]).status !== 0) fail(`${tool} not installed (brew install ${tool})`);
 }
 
-const cast = parseCast(fs.readFileSync(input, 'utf8'));
-const a = toOffset(cast.header, from) ?? 0;
-const b = toOffset(cast.header, to) ?? Infinity;
-if (b <= a) fail(`--to (${b}s) must come after --from (${a}s)`);
-const clip = cleanForRender(cutCast(cast, Math.max(0, a), b));
+const clip = cleanForRender(stretch);
 if (!clip.events.length) fail('no output in that window');
 
 const cut = from || to ? `-${String(from ?? 'start').replaceAll(':', '')}-${String(to ?? 'end').replaceAll(':', '')}` : '';
 const name = `${path.basename(input).replace(/\.cast$/, '')}${cut}.mp4`;
 // in a video folder the render goes to the video's output, never next to the raw cast
 const out = path.resolve(outArg ?? (root ? path.join(config.paths.output, 'casts', name) : path.join(path.dirname(input), name)));
-const inRaw = (p) => root && (config.paths.raw ?? ['raw', 'casts', 'voice']).some((d) => {
-  const rel = path.relative(path.resolve(root, d), p);
-  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
-});
-if (out === input || inRaw(out)) fail(`${out} is in a raw folder (${(config.paths.raw ?? []).join(', ')}): raw recordings and casts are never written over. Pick another --out.`);
+if (out === input || inRawFolder(root, config.paths.raw, out)) fail(`${out} is in a raw folder (${(config.paths.raw ?? []).join(', ')}): raw recordings and casts are never written over. Pick another --out.`);
 fs.mkdirSync(path.dirname(out), { recursive: true });
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-cast-'));
 try {
