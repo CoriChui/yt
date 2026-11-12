@@ -7,8 +7,8 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { addEpidemic, epidemicPage } from '../lib/sfx-add.mjs';
-import { buildIndex, isSubscription, loadIndex, rankAlternatives, starHouse, writeIndex } from '../lib/sfx-library.mjs';
+import { addEpidemic, epidemicProof } from '../lib/sfx-add.mjs';
+import { buildIndex, isSubscription, licenceProblem, loadIndex, rankAlternatives, sourceFields, starHouse, writeIndex } from '../lib/sfx-library.mjs';
 import { exportHouse } from '../lib/sfx-house-export.mjs';
 import { applyPicks } from '../lib/sfx-picks.mjs';
 import { parseSources } from '../sfx.mjs';
@@ -32,15 +32,17 @@ function setup() {
   return { dir, lib, src };
 }
 
-test('epidemicPage builds the track page for sfx and for music', () => {
-  assert.equal(epidemicPage('abc123', 'sfx'), 'https://www.epidemicsound.com/sound-effects/tracks/abc123/');
-  assert.equal(epidemicPage('abc123', 'music'), 'https://www.epidemicsound.com/track/abc123/');
+const UUID = 'efe0683e-4f9a-4958-845a-33fc1b11000c';
+
+test('epidemicProof names the kind and the id', () => {
+  assert.equal(epidemicProof(UUID, 'sfx'), `epidemic sfx id ${UUID}`);
+  assert.equal(epidemicProof(UUID, 'music'), `epidemic music id ${UUID}`);
 });
 
 test('addEpidemic copies the file and writes the record', () => {
   const s = setup();
   fs.writeFileSync(path.join(s.src, 'Whoosh Fast.wav'), 'bytes one');
-  const r = addEpidemic({ files: [path.join(s.src, 'Whoosh Fast.wav')], libraryDir: s.lib, id: 'abc123', title: 'Whoosh Fast', now: NOW });
+  const r = addEpidemic({ files: [path.join(s.src, 'Whoosh Fast.wav')], libraryDir: s.lib, id: UUID, title: 'Whoosh Fast', now: NOW });
   assert.equal(r.added.length, 1);
   assert.equal(fs.readFileSync(path.join(s.lib, 'inbox', 'epidemic', 'Whoosh Fast.wav'), 'utf8'), 'bytes one');
   assert.ok(fs.existsSync(path.join(s.src, 'Whoosh Fast.wav')), 'the source stays');
@@ -50,9 +52,9 @@ test('addEpidemic copies the file and writes the record', () => {
     pack_or_category: 'epidemic',
     licence: 'Epidemic Sound subscription',
     licence_url: 'https://www.epidemicsound.com/licensing/',
-    page_url: 'https://www.epidemicsound.com/sound-effects/tracks/abc123/',
-    licence_proof: 'https://www.epidemicsound.com/sound-effects/tracks/abc123/',
-    epidemic_id: 'abc123',
+    page_url: null,
+    licence_proof: `epidemic sfx id ${UUID}`,
+    epidemic_id: UUID,
     title: 'Whoosh Fast',
     fetched: '2026-11-13',
   }]);
@@ -66,7 +68,8 @@ test('music kind and an explicit page', () => {
   addEpidemic({ files: [path.join(s.src, 'fx.wav')], libraryDir: s.lib, id: 'x9', title: 'Fx', page: 'https://www.epidemicsound.com/x/', now: NOW });
   const [m, f] = manifestOf(s.lib);
   assert.equal(m.pack_or_category, 'epidemic-music');
-  assert.equal(m.page_url, 'https://www.epidemicsound.com/track/m1/');
+  assert.equal(m.page_url, null);
+  assert.equal(m.licence_proof, 'epidemic music id m1');
   assert.equal(f.page_url, 'https://www.epidemicsound.com/x/');
   assert.equal(f.licence_proof, 'https://www.epidemicsound.com/x/');
 });
@@ -101,7 +104,12 @@ test('refusals happen before any copy and keep the manifest as it was', () => {
   assert.throws(() => addEpidemic({ ...base, id: 'a b/c' }), /id/);
   assert.throws(() => addEpidemic({ ...base, title: ' ' }), /title/);
   assert.throws(() => addEpidemic({ ...base, kind: 'loop' }), /kind/);
-  assert.throws(() => addEpidemic({ ...base, page: 'ftp://x' }), /page/);
+  for (const bad of ['ftp://x', 'http://www.epidemicsound.com/x/', 'https://epidemicsound.com.evil.example/x/', 'https://evil.example/www.epidemicsound.com/', 'https://www.epidemicsound.com@evil.example/', 'https://other.epidemicsound.com/x', 'not a url']) {
+    assert.throws(() => addEpidemic({ ...base, page: bad }), /page/, bad);
+  }
+  fs.writeFileSync(path.join(s.src, 'notes.txt'), 'x');
+  assert.throws(() => addEpidemic({ ...base, files: [path.join(s.src, 'notes.txt')] }), /not a sound file/);
+  assert.equal(fs.existsSync(path.join(s.lib, 'inbox', 'epidemic')), false);
   fs.writeFileSync(mf, '{nope');
   assert.throws(() => addEpidemic(base), /manifest\.json.*nothing was copied/);
   fs.writeFileSync(mf, '{"a":1}');
@@ -110,19 +118,97 @@ test('refusals happen before any copy and keep the manifest as it was', () => {
   assert.equal(fs.readFileSync(mf, 'utf8'), '{"a":1}');
 });
 
-test('a copy that fails part-way still records what was copied', () => {
+test('a copy that fails part-way records what was copied and removes only its own half-written target', () => {
   const s = setup();
   const a = path.join(s.src, 'a.wav');
   const b = path.join(s.src, 'b.wav');
   fs.writeFileSync(a, 'a');
   fs.writeFileSync(b, 'bb');
+  fs.mkdirSync(path.join(s.lib, 'inbox', 'epidemic'));
+  fs.writeFileSync(path.join(s.lib, 'inbox', 'epidemic', 'keep.wav'), 'someone else');
+  let n = 0;
+  const copyFile = (from, to) => {
+    if (++n === 2) {
+      fs.writeFileSync(to, 'half');
+      throw new Error('ENOSPC');
+    }
+    fs.copyFileSync(from, to, fs.constants.COPYFILE_EXCL);
+  };
+  assert.throws(() => addEpidemic({ files: [a, b], libraryDir: s.lib, id: 'i', title: 't', now: NOW, copyFile }), (e) => /ENOSPC/.test(e.message) && e.added.length === 1);
+  assert.deepEqual(manifestOf(s.lib).map((x) => x.file), ['epidemic/a.wav']);
+  assert.deepEqual(fs.readdirSync(path.join(s.lib, 'inbox', 'epidemic')).sort(), ['a.wav', 'keep.wav']);
+});
+
+test('a failed manifest write keeps the original error, names the copied files and says they are not recorded', () => {
+  const s = setup();
+  const a = path.join(s.src, 'a.wav');
+  fs.writeFileSync(a, 'a');
+  fs.mkdirSync(path.join(s.lib, 'inbox', 'manifest.json.part')); // the temp file cannot be written
+  assert.throws(
+    () => addEpidemic({ files: [a], libraryDir: s.lib, id: 'i', title: 't', now: NOW }),
+    (e) => /EISDIR/.test(e.message) && /epidemic\/a\.wav/.test(e.message) && /not recorded/.test(e.message) && e.added.length === 1 && e.recorded === false,
+  );
+  assert.equal(fs.existsSync(path.join(s.lib, 'inbox', 'manifest.json')), false);
+  // a copy failure and a write failure together: both are told
+  const b = path.join(s.src, 'b.wav');
+  fs.writeFileSync(b, 'b');
   let n = 0;
   const copyFile = (from, to) => {
     if (++n === 2) throw new Error('ENOSPC');
     fs.copyFileSync(from, to, fs.constants.COPYFILE_EXCL);
   };
-  assert.throws(() => addEpidemic({ files: [a, b], libraryDir: s.lib, id: 'i', title: 't', now: NOW, copyFile }), (e) => /ENOSPC/.test(e.message) && e.added.length === 1);
-  assert.deepEqual(manifestOf(s.lib).map((x) => x.file), ['epidemic/a.wav']);
+  const c = path.join(s.src, 'c.wav');
+  fs.writeFileSync(c, 'cc');
+  assert.throws(() => addEpidemic({ files: [c, b], libraryDir: s.lib, id: 'i', title: 't', now: NOW, copyFile }), (e) => /ENOSPC/.test(e.message) && /EISDIR/.test(e.message));
+});
+
+test('names with an apostrophe, a comma, Cyrillic and NFD marks are filed and offered', () => {
+  const s = setup();
+  const names = ["Don't Stop.wav", 'Games, Video, Negative Answer.wav', 'Звук клика.wav', 'Cafe\u0301 bell.wav'];
+  names.forEach((n, i) => sine(path.join(s.src, n), 300 + i * 100));
+  addEpidemic({ files: names.map((n) => path.join(s.src, n)), libraryDir: s.lib, id: 'i', title: 't', now: NOW });
+  const m = manifestOf(s.lib);
+  assert.equal(m.length, 4);
+  const index = buildIndex({ libraryDir: s.lib });
+  assert.equal(index.entries.length, 4, JSON.stringify(index.notOffered));
+  assert.deepEqual(index.notOffered, []);
+  // the same name in the other normal form is the same name: it clashes, it does not overwrite
+  const nfc = path.join(s.dir, 'other', 'Caf\u00e9 bell.wav');
+  fs.mkdirSync(path.dirname(nfc));
+  sine(nfc, 999);
+  addEpidemic({ files: [nfc], libraryDir: s.lib, id: 'j', title: 'u', now: NOW });
+  assert.equal(buildIndex({ libraryDir: s.lib }).entries.length, 5);
+});
+
+test('add on a file inbox filed without an id records the id on that entry and adds no copy', () => {
+  const s = cliSetup();
+  const dl = path.join(s.dir, 'Downloads');
+  fs.mkdirSync(dl);
+  fs.copyFileSync(path.join(s.src, 'Whoosh Fast.wav'), path.join(dl, 'ES_Soft Tap - Epidemic Sound.wav'));
+  assert.equal(yt(s.dir, 'inbox').status, 0);
+  assert.equal(manifestOf(s.lib)[0].epidemic_id, null);
+  const filed = path.join(s.lib, 'inbox', 'epidemic', 'ES_Soft Tap - Epidemic Sound.wav');
+  const r = yt(s.dir, 'add', filed, '--source', 'epidemic', '--id', UUID, '--title', 'Soft Tap');
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /0 added, 0 duplicate\(s\) set aside, 1 given an id/);
+  const m = manifestOf(s.lib);
+  assert.equal(m.length, 1);
+  assert.equal(m[0].epidemic_id, UUID);
+  assert.equal(m[0].licence_proof, `epidemic sfx id ${UUID}`);
+  assert.deepEqual(fs.readdirSync(path.join(s.lib, 'inbox', 'epidemic')), ['ES_Soft Tap - Epidemic Sound.wav']);
+  assert.equal(fs.existsSync(path.join(s.lib, 'raw', 'duplicates')), false);
+});
+
+test('licenceProblem and the SOURCES fields for records without a page', () => {
+  const base = { source: 'epidemic', licence: 'Epidemic Sound subscription', licenceUrl: 'https://www.epidemicsound.com/licensing/', pageUrl: null, proof: `epidemic sfx id ${UUID}` };
+  assert.equal(licenceProblem(base), null);
+  assert.equal(licenceProblem({ ...base, proof: 'epidemic download, id unknown: ES_x - Epidemic Sound.wav' }), null);
+  assert.match(licenceProblem({ ...base, proof: null }), /incomplete/);
+  assert.match(licenceProblem({ ...base, proof: '' }), /incomplete/);
+  assert.equal(licenceProblem({ ...base, pageUrl: 'https://www.epidemicsound.com/x/', proof: null }), null);
+  assert.deepEqual(sourceFields(base), { url: 'https://www.epidemicsound.com/licensing/', licence: `Epidemic Sound subscription (epidemic sfx id ${UUID})` });
+  assert.deepEqual(sourceFields({ ...base, pageUrl: 'https://www.epidemicsound.com/x/' }), { url: 'https://www.epidemicsound.com/x/', licence: 'Epidemic Sound subscription' });
+  assert.deepEqual(sourceFields({ source: 'kenney', licence: 'CC0 1.0', licenceUrl: 'https://x/l', pageUrl: null, proof: 'https://x/l' }), { url: 'https://x/l', licence: 'CC0 1.0' });
 });
 
 // the command line
@@ -179,12 +265,30 @@ test('add files, re-indexes, and the sound is offered by find with its subscript
   assert.match(again.stdout, /0 added, 1 duplicate\(s\) set aside/);
 });
 
+test('a multi-file add that fails part-way still re-indexes what was copied', () => {
+  const s = cliSetup();
+  const good = path.join(s.src, 'Whoosh Fast.wav');
+  const bad = path.join(s.src, 'Locked.wav');
+  sine(bad, 800);
+  fs.chmodSync(bad, 0o000);
+  try {
+    const r = yt(s.dir, 'add', good, bad, '--source', 'epidemic', '--id', UUID, '--title', 'Two');
+    assert.notEqual(r.status, 0);
+    assert.match(r.stdout, /1 sounds offered \(epidemic 1\)/);
+    assert.deepEqual(manifestOf(s.lib).map((x) => x.file), ['epidemic/Whoosh Fast.wav']);
+    assert.deepEqual(fs.readdirSync(path.join(s.lib, 'inbox', 'epidemic')), ['Whoosh Fast.wav']);
+    assert.ok(fs.existsSync(path.join(s.lib, 'index.json')));
+  } finally {
+    fs.chmodSync(bad, 0o644);
+  }
+});
+
 // licence safety: an added entry, through the real index
 test('an added Epidemic sound is subscription: offered in find, never exported to the house, and apply --write keeps the licence in SOURCES', () => {
   const s = setup();
   const f = path.join(s.src, 'Whoosh Fast.wav');
   sine(f);
-  addEpidemic({ files: [f], libraryDir: s.lib, id: 'abc123', title: 'Whoosh Fast', now: NOW });
+  addEpidemic({ files: [f], libraryDir: s.lib, id: UUID, title: 'Whoosh Fast', now: NOW });
   const index = buildIndex({ libraryDir: s.lib });
   writeIndex(s.lib, index);
   assert.equal(index.entries.length, 1);
@@ -213,6 +317,7 @@ test('an added Epidemic sound is subscription: offered in find, never exported t
   assert.equal(r.copies[0].licence, 'Epidemic Sound subscription');
   const line = parseSources(fs.readFileSync(sources, 'utf8')).find((l) => l.file.includes('whoosh'));
   assert.ok(line, 'a SOURCES line');
-  assert.equal(line.licence, 'Epidemic Sound subscription');
-  assert.equal(line.url, 'https://www.epidemicsound.com/sound-effects/tracks/abc123/');
+  assert.equal(line.licence, `Epidemic Sound subscription (epidemic sfx id ${UUID})`);
+  assert.equal(line.url, 'https://www.epidemicsound.com/licensing/');
+  assert.doesNotMatch(fs.readFileSync(sources, 'utf8'), /null|\|\s*\|/);
 });

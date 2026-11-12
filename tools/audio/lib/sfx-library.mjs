@@ -43,7 +43,8 @@ export function readManifest(libraryDir) {
   if (!fs.existsSync(f)) return new Map();
   const list = JSON.parse(fs.readFileSync(f, 'utf8'));
   if (!Array.isArray(list)) throw new Error(`${f} must be a list of records`);
-  return new Map(list.map((r) => [r.file, r]));
+  // keyed by the file's NFC form, so a name written in either normal form finds its record
+  return new Map(list.map((r) => [String(r.file).normalize('NFC'), r]));
 }
 
 /** Files under dir, as paths relative to it with "/" separators. */
@@ -78,8 +79,21 @@ export function regionPeakDb(file, region) {
  */
 export function licenceProblem(e) {
   if (!e.licence || (!e.pageUrl && !e.licenceUrl)) return 'licence record incomplete';
+  // an Epidemic record has no page of its own: it needs the track page, or the proof text that names its id
+  if (e.source === 'epidemic' && !e.pageUrl && !String(e.proof ?? '').trim()) return 'licence record incomplete';
   if (e.source === 'freesound' && e.licence !== 'CC0 1.0') return 'Freesound sound is not CC0';
   return null;
+}
+
+/**
+ * The URL and licence fields of a SOURCES.md line for an entry. The URL is the page, else the licence URL. When there is no page
+ * and the record's proof is text (an Epidemic id), the proof goes after the licence, so the line says which track it is.
+ */
+export function sourceFields(e) {
+  const proof = String(e.proof ?? '').trim();
+  const url = e.pageUrl || e.licenceUrl;
+  const licence = !e.pageUrl && proof && proof !== e.licenceUrl && !/^https?:\/\//.test(proof) ? `${e.licence} (${proof})` : e.licence;
+  return { url, licence };
 }
 
 /**
@@ -99,7 +113,7 @@ export function buildIndex({ libraryDir, measure = defaultMeasure, regionsOf = d
   const entries = [];
   const notOffered = [];
   for (const file of onDisk) {
-    const rec = manifest.get(file);
+    const rec = manifest.get(file.normalize('NFC'));
     if (!PLAYABLE.test(file)) {
       notOffered.push({ file, why: 'not a playable format' });
       continue;
@@ -108,7 +122,7 @@ export function buildIndex({ libraryDir, measure = defaultMeasure, regionsOf = d
       notOffered.push({ file, why: 'no licence record' });
       continue;
     }
-    const problem = licenceProblem({ licence: rec.licence, pageUrl: rec.page_url, licenceUrl: rec.licence_url, source: rec.source });
+    const problem = licenceProblem({ licence: rec.licence, pageUrl: rec.page_url, licenceUrl: rec.licence_url, source: rec.source, proof: rec.licence_proof });
     if (problem) {
       notOffered.push({ file, why: problem });
       continue;
@@ -136,7 +150,8 @@ export function buildIndex({ libraryDir, measure = defaultMeasure, regionsOf = d
     if (!takes.length) entries.push({ id: entryId(file), ...base, durSec: m.durSec, region: null });
     else takes.forEach((region, i) => entries.push({ id: entryId(file, region), ...base, peakDb: peaks[i], durSec: Math.round((region.end - region.start) * 1000) / 1000, region }));
   }
-  for (const file of manifest.keys()) if (!onDisk.includes(file) && !fs.existsSync(path.join(inbox, file))) notOffered.push({ file, why: 'file missing' });
+  const onDiskNfc = new Set(onDisk.map((f) => f.normalize('NFC')));
+  for (const file of manifest.keys()) if (!onDiskNfc.has(file) && !fs.existsSync(path.join(inbox, file))) notOffered.push({ file, why: 'file missing' });
   return { version: INDEX_VERSION, entries, notOffered };
 }
 

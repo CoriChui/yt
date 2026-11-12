@@ -1,4 +1,4 @@
-// Files sound downloads the owner made by hand (Freesound, Mixkit) from Downloads into the library inbox,
+// Files sound downloads the owner made by hand (Freesound, Mixkit, Epidemic Sound) from Downloads into the library inbox,
 // with a licence record each. Freesound is reached only by reading one public sound page per file.
 // Nothing is deleted. Files move; an exact byte copy of a filed file goes to raw/duplicates/.
 import crypto from 'node:crypto';
@@ -6,15 +6,21 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const FREESOUND = /^(\d+)__([^_].*?)__(.+)\.(wav|mp3|ogg|flac|aiff?|m4a)$/i;
+// An Epidemic Sound browser download, as the site names it (Content-Disposition): ES_<title> - Epidemic Sound.wav
+const EPIDEMIC = /^ES_(.+) - Epidemic Sound(?: \(\d+\))?\.(wav|mp3)$/i;
 const MIXKIT = /^mixkit-.+-(\d+)(?: \(\d+\))?\.(wav|mp3)$/i;
 
+export const EPIDEMIC_LICENCE = 'Epidemic Sound subscription';
+export const EPIDEMIC_LICENCE_URL = 'https://www.epidemicsound.com/licensing/';
 const CC0_URL = 'https://creativecommons.org/publicdomain/zero/1.0/';
 const MIXKIT_LICENCE = { licence: 'Mixkit Sound Effects Free License', licence_url: 'https://mixkit.co/license/#sfxFree' };
 
-/** What a file name in Downloads is: a Freesound or Mixkit download, or null. */
+/** What a file name in Downloads is: a Freesound, Mixkit or Epidemic Sound download, or null. */
 export function classifyDownload(name) {
   let m = FREESOUND.exec(name);
   if (m) return { source: 'freesound', id: m[1], user: m[2], title: m[3] };
+  m = EPIDEMIC.exec(name);
+  if (m) return { source: 'epidemic', title: m[1] };
   m = MIXKIT.exec(name);
   if (m) return { source: 'mixkit', id: m[1] };
   return null;
@@ -86,7 +92,7 @@ export function sameBytes(dir, file) {
 }
 
 /**
- * Files the Freesound and Mixkit downloads in `downloads` into <libraryDir>/inbox/<source>/ and appends their records to
+ * Files the Freesound, Mixkit and Epidemic Sound downloads in `downloads` into <libraryDir>/inbox/<source>/ and appends their records to
  * inbox/manifest.json (written once at the end, atomically). Other files are not touched and not listed.
  * readPage(url) gives a page's text; a Freesound file is filed only when its sound page says CC0.
  * A corrupt manifest.json refuses before anything moves. If a move fails part-way, the records of what already moved are
@@ -157,6 +163,19 @@ export async function fileDownloads({ downloads, libraryDir, readPage = defaultR
           continue;
         }
         record = { source: 'freesound', pack_or_category: c.user, author: c.user, page_url: page, licence: 'CC0 1.0', licence_url: CC0_URL, licence_proof: page, fetched };
+      } else if (c.source === 'epidemic') {
+        // a browser download carries no id: it is filed with a note, and yt audio sfx add can record the id later
+        record = {
+          source: 'epidemic',
+          pack_or_category: 'epidemic',
+          licence: EPIDEMIC_LICENCE,
+          licence_url: EPIDEMIC_LICENCE_URL,
+          page_url: null,
+          licence_proof: `epidemic download, id unknown: ${name}`,
+          epidemic_id: null,
+          title: c.title,
+          fetched,
+        };
       } else {
         record = {
           source: 'mixkit',
