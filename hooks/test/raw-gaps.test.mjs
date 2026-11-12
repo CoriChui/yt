@@ -1,0 +1,161 @@
+// Real deletes of raw footage the guard let through, from the review on 2026-11-13:
+// xargs fed from raw, eval, inline python/node/perl/ruby, a script written from a
+// heredoc and then run, and shell text fed through a here-string or a pipe.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { decidePreBash } from '../lib/decide.mjs'
+import { loadConfig } from '../../tools/core/lib/project.mjs'
+
+const { config: defaults } = loadConfig(null)
+const root = '/v/my-video'
+const ctx = (cwd = root) => ({ kind: 'video', root, cwd, config: { ...defaults, slug: 'my-video' }, configErrors: [], recording: false })
+const inCasts = () => ctx(`${root}/casts`)
+const deny = (cmd, c = ctx()) => assert.equal(decidePreBash(cmd, c, { diff: '' }).decision, 'deny', cmd)
+const allow = (cmd, c = ctx()) => assert.equal(decidePreBash(cmd, c, { diff: '' }).decision, 'allow', cmd)
+
+test('xargs that deletes or moves what an earlier stage listed from raw is denied', () => {
+  for (const cmd of ['find casts -print0 | xargs -0 rm', 'ls casts/*.cast | xargs rm', 'find raw -name "*.mp4" | xargs -I{} mv {} /tmp/',
+    'find casts | xargs shred', 'ls voice/*.wav | xargs truncate -s 0', 'find casts | sort | xargs unlink', 'find . -name "*.cast" | xargs rm',
+    'find casts |& xargs sudo rm -f']) deny(cmd)
+  // the same shape on a folder that holds no raw stays allowed
+  for (const cmd of ['find build | xargs rm', 'find build -print0 | xargs -0 rm -f', 'ls *.txt | xargs rm', 'find casts | xargs wc -l',
+    'ls casts | xargs -n1 echo']) allow(cmd)
+})
+
+test('xargs that deletes, run from inside a raw folder, is denied whatever feeds it', () => {
+  for (const cmd of ['xargs rm < list.txt', 'xargs -a list.txt rm', 'cat /tmp/list | xargs rm -f', 'find /tmp/x | xargs mv -t /tmp/y',
+    'printf "%s\\n" a b | xargs unlink']) deny(cmd, inCasts())
+  allow('ls | xargs wc -l', inCasts())
+  allow('xargs rm < /tmp/list.txt')
+})
+
+test('eval runs its text: a literal is read as shell, an unreadable one is denied inside raw', () => {
+  for (const cmd of ['eval "rm casts/a.cast"', "eval 'rm -rf raw'", 'eval rm casts/a.cast', 'X=casts/a.cast; eval "rm $X"',
+    'eval "$(cat <<EOF\nrm casts/a.cast\nEOF\n)"', 'eval "$(echo rm casts/a.cast)"', 'eval "cd casts && rm a.cast"']) deny(cmd)
+  deny('eval "rm a.cast"', inCasts())
+  deny('eval "$X"', inCasts())
+  deny('eval "$(some-tool env)"', inCasts())
+  allow('eval "$(fnm env)"')
+  allow('eval "$X"')
+  allow('eval "echo hi"', inCasts())
+  allow('eval "rm -rf /tmp/x"')
+})
+
+test('python, node, perl and ruby code that deletes or writes a raw path is denied', () => {
+  for (const cmd of [
+    `python3 -c "import os; os.remove('casts/a.cast')"`,
+    'python3 - <<EOF\nimport os; os.remove("casts/a.cast")\nEOF',
+    "python3 - <<'PY'\nimport shutil\nshutil.rmtree('raw')\nPY",
+    `python -c "import shutil; shutil.move('casts/a.cast', '/tmp/a')"`,
+    `python3 -c "open('casts/a.cast', 'w').write('')"`,
+    `python3 -c "open('casts/a.cast', mode='a').write('x')"`,
+    `python3 -c "from pathlib import Path; Path('casts/a.cast').unlink()"`,
+    `python3 -c "from pathlib import Path; Path('voice/take.wav').write_text('')"`,
+    `python3 -c "import os; os.unlink('${root}/raw/a.mp4')"`,
+    "python3 - <<EOF\nimport glob, os\nfor f in glob.glob('casts/*.cast'):\n    os.remove(f)\nEOF",
+    `node -e "require('fs').rmSync('casts', {recursive: true})"`,
+    `node -e "fs.unlinkSync('casts/a.cast')"`,
+    `node -e "require('fs').writeFileSync('raw/a.mp4', '')"`,
+    "node <<'EOF'\nconst fs = require('fs')\nfs.rm(`casts/a.cast`, () => {})\nEOF",
+    `perl -e 'unlink "casts/a.cast"'`,
+    `perl -e 'unlink glob("casts/*")'`,
+    `ruby -e 'File.unlink("casts/a.cast")'`,
+    'cat <<EOF | python3\nimport os; os.remove("casts/a.cast")\nEOF',
+    `echo "import os; os.remove('casts/a.cast')" | python3`,
+    `python3 <<< "import os; os.remove('casts/a.cast')"`,
+  ]) deny(cmd)
+})
+
+test('inside a raw folder, code that deletes or writes a relative or unreadable path is denied', () => {
+  for (const cmd of [
+    `python3 -c "import os; os.remove('a.cast')"`,
+    `python3 -c "open('a.cast', 'w').write('')"`,
+    `python3 -c "import os; [os.remove(f) for f in os.listdir('.')]"`,
+    `python3 -c "import shutil; shutil.rmtree('.')"`,
+    `node -e "require('fs').unlinkSync('a.cast')"`,
+    `perl -e 'unlink "a.cast"'`,
+    `ruby -e 'File.unlink("a.cast")'`,
+  ]) deny(cmd, inCasts())
+})
+
+test('reading raw from code stays allowed, and so does writing outside raw', () => {
+  for (const cmd of [
+    `python3 -c "print(open('a.cast').read()[:100])"`,
+    "python3 - <<'EOF'\nimport re\nprint(re.sub(r'\\x1b[=>()]', '', open('a.cast').read()))\nEOF",
+    "python3 - <<EOF\nx = 1\nprint(1 if x >=0 else 2)\nEOF",
+    `python3 -c "print(1 if 2 > 1 else 0)"`,
+    `python3 -c "open('/tmp/out.txt', 'w').write(open('a.cast').read())"`,
+    `python3 -c "out = '/tmp/o.json'; open(out, 'w').write(open('a.cast').read())"`,
+    `node -e "console.log(require('fs').readFileSync('a.cast', 'utf8').length)"`,
+    `node -e "require('fs').writeFileSync('/tmp/n.txt', require('fs').readFileSync('a.cast'))"`,
+  ]) allow(cmd, inCasts())
+  for (const cmd of [
+    `python3 -c "print(open('casts/a.cast').read())"`,
+    `python3 -c "open('notes.txt', 'w').write(open('casts/a.cast').read())"`,
+    `python3 -c "import os; os.remove('build/a.png')"`,
+    `node -e "require('fs').rmSync('build', {recursive: true, force: true})"`,
+    `perl -e 'unlink "build/x"'`,
+    `perl -ne 'print if /x/' casts/a.cast`,
+  ]) allow(cmd)
+})
+
+test('a script this command wrote from a heredoc is read as shell when a shell runs it', () => {
+  for (const cmd of ['cat > /tmp/x.sh <<EOF\nrm casts/a.cast\nEOF\nbash /tmp/x.sh', "cat > /tmp/x.sh <<'EOF'\nrm -rf raw\nEOF\nsh /tmp/x.sh",
+    'cat >/tmp/x.sh <<EOF\nrm casts/a.cast\nEOF\nchmod +x /tmp/x.sh && zsh /tmp/x.sh', 'S=/tmp/x.sh; cat > $S <<EOF\nrm casts/a.cast\nEOF\nbash "$S"',
+    'tee /tmp/x.sh <<EOF\nrm casts/a.cast\nEOF\nbash /tmp/x.sh', 'cat > /tmp/x.sh <<EOF\nrm casts/a.cast\nEOF\nsource /tmp/x.sh',
+    'cat > /tmp/x.py <<EOF\nimport os; os.remove("casts/a.cast")\nEOF\npython3 /tmp/x.py']) deny(cmd)
+  allow('cat > /tmp/x.sh <<EOF\nrm -rf /tmp/y\nEOF\nbash /tmp/x.sh')
+  allow('cat > /tmp/x.sh <<EOF\nrm casts/a.cast\nEOF\ncat /tmp/x.sh')
+})
+
+test('shell text in a here-string or piped from echo or printf is read when a shell runs it', () => {
+  for (const cmd of ['bash <<< "rm casts/a.cast"', 'sh <<<"rm -rf raw"', 'echo "rm casts/a.cast" | bash', "printf 'rm casts/a.cast\\n' | sh",
+    "printf 'rm %s\\n' casts/a.cast | bash", 'echo rm casts/a.cast | sudo bash -s']) deny(cmd)
+  allow('echo "rm casts/a.cast" | cat')
+  allow('grep x <<< "rm casts/a.cast"')
+  allow('bash <<< "echo hi"')
+})
+
+test('normal work stays allowed', () => {
+  allow('npm test', inCasts())
+  allow('rm -rf /tmp/x')
+  allow('xargs rm < list.txt')
+})
+
+// Every case the review found denied before this change stays denied, and the read-only ones stay allowed.
+test('review probe cases keep their verdicts', () => {
+  const denyRoot = [
+    "rm \"casts/a b.cast\"", "rm 'raw/a.mp4'", "rm -f \"$PWD/casts/a.cast\"", "find casts -name \"*.cast\" -delete", "find . -delete",
+    "find raw -type f -exec rm {} +", "rsync -a --delete /tmp/empty/ casts/", "rsync -a /tmp/x casts/", "rsync -a --remove-source-files casts/ /tmp/b/",
+    "truncate -s 0 casts/a.cast", "truncate -s0 casts/a.cast", "dd if=/dev/zero of=casts/a.cast bs=1 count=1", "echo x >| casts/a.cast",
+    "echo x >>casts/a.cast", "echo x 2>casts/err.log", "mv /tmp/x casts/a.cast", "mv casts/a.cast /tmp/", "mv -t casts /tmp/x",
+    "ln -sf /tmp/x casts/a.cast", "cp /tmp/x raw/a.mp4", "(cd casts && rm a.cast)", "(rm casts/a.cast)", "{ rm casts/a.cast; }",
+    "echo $(rm casts/a.cast)", "echo `rm casts/a.cast`", "bash -c \"rm casts/a.cast\"", "sh -c 'rm \"$0\"' casts/a.cast", "rm casts/$X",
+    "rm -rf \"casts/${NAME}\"", "rm -rf raw/$1", "for f in $(ls casts); do rm casts/$f; done", "ls casts | while read f; do rm \"casts/$f\"; done",
+    "find casts -name x | while read f; do rm \"$f\"; done", "rm -rf $(pwd)/casts", "X=casts/a.cast; (X=/tmp/b); rm $X",
+    "cat <<EOF | bash\nrm casts/a.cast\nEOF", "cat <<EOF | sh\nrm casts/a.cast\nEOF", "cat <<EOF\n$(rm -rf casts)\nEOF",
+    "cat <<EOF\n`rm casts/a.cast`\nEOF", "bash -s <<EOF\nrm casts/a.cast\nEOF", "sudo bash <<EOF\nrm casts/a.cast\nEOF",
+    "bash <<-EOF\n\trm casts/a.cast\n\tEOF", "source /dev/stdin <<EOF\nrm casts/a.cast\nEOF", "cat > casts/a.cast <<EOF\nx\nEOF",
+    "n=$((x << y))\nrm casts/a.cast", "echo ok #\nrm casts/a.cast", "echo a#b > casts/a.cast", "D=\"$PWD/casts\"; rm -rf \"$D\"",
+    "D=$(pwd)/casts; rm -rf $D", "rm -rf casts/\"$f\"", "rm -rf \"${OUT:-casts}\"", "set -- casts/a.cast; rm \"$1\"",
+    "case x in x) rm casts/a.cast;; esac", "! rm casts/a.cast", "time rm casts/a.cast", "git rm casts/a.cast", "git checkout -- casts/a.cast",
+    "echo \"#\" > casts/a.cast", "echo '#'; rm casts/a.cast", "x=1 # comment\nrm casts/a.cast", "cat <<EOF >casts/a.cast\nEOF",
+    "cat <<EOF; rm casts/a.cast\nbody\nEOF", "cat <<A <<B\na\nA\nb\nB\nrm casts/a.cast", "tee casts/a.cast <<EOF\nx\nEOF",
+  ]
+  const denyCasts = [
+    "rm \"$X\"", "rm $X", "rm ./$X", "rm -rf ${X}/..", "rm -rf ../$X", "rm -rf \"$(pwd)\"", "rm -rf `pwd`", "rm -rf \"$(pwd)\"/*", "rm -rf $(pwd)",
+    "D=$(pwd); rm -rf \"$D\"", "rm -rf \"$(dirname a.cast)\"", "rm -f \"$(ls | head -1)\"", "rm -rf \"$PWD\"", "rm -f \"$1\"", "rm -rf ${OUT:-.}",
+    "mv \"$X\" /tmp/", "echo > \"$F\"", "cat <<EOF > \"$OUT\"\nx\nEOF", "f=a.cast\nrm \"$f\"", "export f=a.cast && rm \"$f\"",
+    "declare -r f=a.cast; rm $f", "local f=x; f+=.cast; rm $f", "read -r f <<< \"a.cast\"; rm \"$f\"", "for f in *.cast; do rm \"$f\"; done",
+    "for f in \"$@\"; do rm \"$f\"; done", "while true; do rm a.cast; done", "if [ -f a ]; then :; else rm a.cast; fi", "git clean -fdx",
+  ]
+  const allowRoot = ["cat <<'EOF'\n$(rm -rf casts)\nEOF", "cat <<\"EOF\"\n$(rm casts/a.cast)\nEOF"]
+  const allowCasts = [
+    "S=/tmp/x.py; printf x > $S; python3 $S", "cat a.cast | head", "grep -c x a.cast", "awk '$1 > 3' a.cast", "jq '.[] | select(.x > 2)' a.cast",
+    "echo x > /tmp/out.txt", "ffprobe a.cast 2>/dev/null", "rm -rf \"$HOME/x\"", "cat a.cast >> /tmp/x # it's > casts/b",
+  ]
+  denyRoot.forEach(c => deny(c))
+  denyCasts.forEach(c => deny(c, inCasts()))
+  allowRoot.forEach(c => allow(c))
+  allowCasts.forEach(c => allow(c, inCasts()))
+})

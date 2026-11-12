@@ -3,12 +3,17 @@
 // foundation repo gets only the commit rule.
 import { extname, isAbsolute, resolve } from 'node:path'
 import { findBannedWord, findEmDashes } from '../../tools/core/lib/text-rules.mjs'
-import { commitSpec, expandPath, gitCall, isInside, realish, targetHits, touchedPaths, walk } from './shell.mjs'
+import { commitSpec, expandPath, gitCall, isInside, realish, targetHits, touchedPaths, unwrap, walk, withoutInputs } from './shell.mjs'
+import { codeHit } from './code.mjs'
 
 export { shellParts } from './shell.mjs'
 
 const ALLOW = { decision: 'allow' }
 const DEFAULT_RAW = ['raw', 'casts', 'voice']
+// What xargs may run that deletes, moves or empties the names it is fed.
+const XARGS_CHANGES = new Set(['rm', 'mv', 'shred', 'truncate', 'unlink', 'rmdir', 'srm', 'trash'])
+// Listing commands that list the folder they run in when given no path.
+const LISTS_HERE = new Set(['ls', 'find', 'fd', 'tree', 'du'])
 // Files whose text people read, so the em-dash rule applies. Code is left alone.
 const TEXT_FILES = new Set(['.md', '.markdown', '.txt', '.json', '.yaml', '.yml'])
 
@@ -99,21 +104,51 @@ export function decidePreBash(command, ctx, staged) {
   if (ctx.recording && matchesAny(command, g.heavyCommands)) return withWarning({ decision: 'deny', reason: 'OBS is recording; heavy jobs make the recording stutter. Run it after yt rec stop.' }, ctx)
   const dirs = rawDirs(ctx)
   let hit = null
+  let why = null
   let push = false
-  walk(command, cwd, (inv, words, here, vars) => {
+  const inRaw = here => dirs.some(d => isInside(realish(here), d))
+  walk(command, cwd, (inv, words, here, vars, info = {}) => {
     // $ parts: filled in from the command, else read as a glob, else (inside raw) a hit
     for (const p of hit ? [] : touchedPaths(inv, words, here)) {
       const t = targetHits(p.path, here, dirs, p.kind, vars)
       if (t !== null) { hit = resolve(here, expandPath(t)); break }
     }
+    if (!hit && inv?.via?.includes('xargs') && XARGS_CHANGES.has(inv.verb)) {
+      hit = xargsHit(info.upstream ?? [], here, dirs, vars, inRaw(here))
+      if (hit) why = `xargs ${inv.verb} would get names from there`
+    }
+    for (const c of hit ? [] : info.code ?? []) {
+      hit = codeHit(c.lang, c.text, here, dirs)
+      if (hit) { why = 'inline code deletes or writes there'; break }
+    }
+    if (!hit && info.opaque && inRaw(here)) { hit = realish(here); why = 'eval runs text the guard cannot read' }
     const git = gitCall(inv, here)
     if (git?.sub === 'push') push = true
     if (matchesAny(words.join(' '), g.askCommands)) push = true
     if (git && matchesAny(['git', git.sub, ...git.args].join(' '), g.askCommands)) push = true
   })
-  if (hit) return withWarning({ decision: 'deny', reason: `${hit} is or holds raw footage; it is never deleted, moved or overwritten by an agent` }, ctx)
+  if (hit) return withWarning({ decision: 'deny', reason: `${hit} is or holds raw footage; it is never deleted, moved or overwritten by an agent${why ? ` (${why})` : ''}` }, ctx)
   if (push) return withWarning({ decision: 'ask', reason: 'pushing needs the owner\'s yes every time' }, ctx)
   return ALLOW
+}
+
+// xargs that deletes what it is fed: a hit when it runs inside a raw folder, or
+// when an earlier stage of its pipeline names a raw path (find casts | xargs rm).
+function xargsHit(upstream, here, dirs, vars, inRaw) {
+  if (inRaw) return realish(here)
+  for (const words of upstream) {
+    const inv = unwrap(words)
+    if (!inv) continue
+    const names = withoutInputs(inv.args).filter(a => !a.startsWith('-') || a === '-')
+    // input files (< list) name what is fed too
+    words.forEach((w, i) => { if (/^\d*<$/.test(w) && words[i + 1]) names.push(words[i + 1]); else if (/^\d*<[^<]/.test(w)) names.push(w.replace(/^\d*</, '')) })
+    if (!names.length && LISTS_HERE.has(inv.verb)) names.push('.')
+    for (const n of names) {
+      const t = targetHits(n, here, dirs, 'tree', vars)
+      if (t !== null) return resolve(here, expandPath(t))
+    }
+  }
+  return null
 }
 
 export function decidePreWrite(filePath, ctx) {
