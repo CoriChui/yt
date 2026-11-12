@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 
-import { buildIndex, entryId, loadIndex, rankAlternatives, readHouse, readManifest, wordsOf, writeHouse, writeIndex } from '../lib/sfx-library.mjs';
+import { INDEX_VERSION, buildIndex, entryId, loadIndex, rankAlternatives, readHouse, readManifest, wordsOf, writeHouse, writeIndex } from '../lib/sfx-library.mjs';
 import { detectRegions, parseSilence } from '../lib/sfx-regions.mjs';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'yt-sfx-lib-test-'));
@@ -210,4 +210,63 @@ test('detectRegions: one take gives [], two takes give both, a failing run throw
   const two = 'silence_start: 1.5\nsilence_end: 2 | silence_duration: 0.5\n';
   assert.equal(detectRegions(f, { run: ok(two) }).length, 2);
   assert.throws(() => detectRegions(f, { run: () => ({ status: 1, stderr: 'boom' }) }), /could not look for takes/);
+});
+
+test('buildIndex: each take carries its own peak, measured over its own span', () => {
+  const dir = tmp();
+  fs.mkdirSync(path.join(dir, 'inbox', 'a'), { recursive: true });
+  const f = path.join(dir, 'inbox', 'a', 'two.wav');
+  // 1 s loud, 1 s silence, 1 s 20 dB quieter
+  const fmt = 'aformat=channel_layouts=mono:sample_rates=44100';
+  const r = spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'sine=frequency=500:duration=1', '-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=mono:d=1', '-f', 'lavfi', '-i', 'sine=frequency=700:duration=1',
+    '-filter_complex', `[0:a]${fmt}[a];[2:a]${fmt},volume=-20dB[q];[a][1:a][q]concat=n=3:v=0:a=1`, f]);
+  assert.equal(r.status, 0, String(r.stderr));
+  fs.writeFileSync(path.join(dir, 'inbox', 'manifest.json'), JSON.stringify([rec('a/two.wav')]));
+  const regionsOf = () => [{ start: 0, end: 1 }, { start: 2, end: 3 }];
+  const { entries } = buildIndex({ libraryDir: dir, regionsOf });
+  assert.equal(entries.length, 2);
+  const [loud, quiet] = entries.sort((x, y) => x.region.start - y.region.start);
+  assert.ok(loud.peakDb - quiet.peakDb > 15, `${loud.peakDb} vs ${quiet.peakDb}`);
+});
+
+test('buildIndex: the index has a version; an index of an older version (or none) is measured again', () => {
+  const dir = library(['a/x.wav'], [rec('a/x.wav')]);
+  const first = buildIndex({ libraryDir: dir, measure: fakeMeasure, regionsOf: noRegions });
+  assert.equal(first.version, INDEX_VERSION);
+  let measured = 0;
+  const measure = (f) => (measured++, fakeMeasure(f));
+  buildIndex({ libraryDir: dir, measure, regionsOf: noRegions, previous: first });
+  assert.equal(measured, 0, 'same version: reused');
+  const { version, ...unversioned } = first;
+  buildIndex({ libraryDir: dir, measure, regionsOf: noRegions, previous: unversioned });
+  assert.equal(measured, 1, 'no version: measured again');
+  buildIndex({ libraryDir: dir, measure, regionsOf: noRegions, previous: { ...first, version: version - 1 } });
+  assert.equal(measured, 2, 'older version: measured again');
+});
+
+test('buildIndex: a licence record without a licence or any URL, and a Freesound sound that is not CC0, are not offered', () => {
+  const files = ['k/no-licence.wav', 'k/no-urls.wav', 'k/page-only.wav', 'k/licence-url-only.wav', 'freesound/by.wav', 'freesound/zero.wav', 'k/by.wav'];
+  const dir = library(files, [
+    rec('k/no-licence.wav', { licence: undefined }),
+    rec('k/no-urls.wav', { page_url: undefined, licence_url: '' }),
+    rec('k/page-only.wav', { licence_url: undefined }),
+    rec('k/licence-url-only.wav', { page_url: undefined }),
+    rec('freesound/by.wav', { licence: 'CC BY 4.0' }),
+    rec('freesound/zero.wav'),
+    rec('k/by.wav', { licence: 'CC BY 4.0' }),
+  ]);
+  const { entries, notOffered } = buildIndex({ libraryDir: dir, measure: fakeMeasure, regionsOf: noRegions });
+  assert.deepEqual(entries.map((e) => e.file).sort(), ['freesound/zero.wav', 'k/by.wav', 'k/licence-url-only.wav', 'k/page-only.wav']);
+  const why = Object.fromEntries(notOffered.map((n) => [n.file, n.why]));
+  assert.deepEqual(why, { 'k/no-licence.wav': 'licence record incomplete', 'k/no-urls.wav': 'licence record incomplete', 'freesound/by.wav': 'Freesound sound is not CC0' });
+});
+
+test('buildIndex: a reused file whose record lost its CC0 licence is not offered either', () => {
+  const dir = library(['freesound/x.wav'], [rec('freesound/x.wav')]);
+  const first = buildIndex({ libraryDir: dir, measure: fakeMeasure, regionsOf: noRegions });
+  assert.equal(first.entries.length, 1);
+  fs.writeFileSync(path.join(dir, 'inbox', 'manifest.json'), JSON.stringify([rec('freesound/x.wav', { licence: 'CC BY-NC 4.0' })]));
+  const second = buildIndex({ libraryDir: dir, measure: fakeMeasure, regionsOf: noRegions, previous: first });
+  assert.deepEqual(second.entries, []);
+  assert.deepEqual(second.notOffered, [{ file: 'freesound/x.wav', why: 'Freesound sound is not CC0' }]);
 });

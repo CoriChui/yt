@@ -1,6 +1,7 @@
 // The searchable index of the local licensed sound library. The library folder holds inbox/ (the sounds and a
 // manifest.json with one licence record per file), and next to it index.json (this index) and house.json (the
 // owner's favourites). Search uses file and folder names only.
+import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -33,6 +34,9 @@ export function entryId(relPath, region = null) {
 
 const inboxDir = (libraryDir) => path.join(libraryDir, 'inbox');
 
+/** The index's format. 2: each take carries the peak of its own span. An index of another version is measured again in full. */
+export const INDEX_VERSION = 2;
+
 /** inbox/manifest.json as Map(file -> record). No file is an empty map. */
 export function readManifest(libraryDir) {
   const f = path.join(inboxDir(libraryDir), 'manifest.json');
@@ -56,16 +60,38 @@ function walk(dir, rel = '') {
 const defaultMeasure = (file) => ({ durSec: fileSeconds(file), peakDb: peakDb(file) });
 
 /**
- * The offered sounds of <libraryDir>/inbox: { entries, notOffered }. A sound is offered when it is a playable file with a
- * record in manifest.json. A file whose size and mtime match `previous` keeps its measurements and takes.
+ * The peak of one take in dB: volumedetect over start..end only. The span is cut with atrim in front of volumedetect; an
+ * output-side -ss/-to would drop frames only after the filter, so volumedetect would still hear the whole file.
+ */
+export function regionPeakDb(file, region) {
+  const af = `atrim=start=${region.start}:end=${region.end},volumedetect`;
+  const r = spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-i', file, '-vn', '-af', af, '-f', 'null', '-'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  if (r.error) throw new Error(`ffmpeg not found: ${r.error.message}`);
+  const m = /max_volume:\s*(-?[\d.]+|-inf)\s*dB/.exec(r.stderr ?? '');
+  if (r.status !== 0 || !m) throw new Error(`could not measure the level of ${file} from ${region.start} to ${region.end} s: ${String(r.stderr ?? '').trim().split('\n').slice(-2).join(' ')}`);
+  return m[1] === '-inf' ? -Infinity : Number(m[1]);
+}
+
+/** Why a licence record cannot be offered, or null: it needs a licence and a page or licence URL, and CC0 for a Freesound sound. */
+function licenceProblem(rec) {
+  if (!rec.licence || (!rec.page_url && !rec.licence_url)) return 'licence record incomplete';
+  if (rec.source === 'freesound' && rec.licence !== 'CC0 1.0') return 'Freesound sound is not CC0';
+  return null;
+}
+
+/**
+ * The offered sounds of <libraryDir>/inbox: { version, entries, notOffered }. A sound is offered when it is a playable file with a
+ * complete record in manifest.json (licenceProblem). A file whose size and mtime match `previous` (of this INDEX_VERSION) keeps its
+ * measurements and takes. A take's peakDb is measured over that take only (regionPeak).
  * Entry = { id, file, source, pack, licence, licenceUrl, pageUrl, proof, durSec, peakDb, words, region|null, size, mtimeMs }.
  */
-export function buildIndex({ libraryDir, measure = defaultMeasure, regionsOf = detectRegions, previous = null }) {
+export function buildIndex({ libraryDir, measure = defaultMeasure, regionsOf = detectRegions, regionPeak = regionPeakDb, previous = null }) {
   const inbox = inboxDir(libraryDir);
   const manifest = readManifest(libraryDir);
   const onDisk = fs.existsSync(inbox) ? walk(inbox).filter((f) => PLAYABLE.test(f) || OTHER_SOUND.test(f)) : [];
   const before = new Map();
-  for (const e of previous?.entries ?? []) before.set(e.file, [...(before.get(e.file) ?? []), e]);
+  const reusable = previous?.version === INDEX_VERSION ? previous.entries ?? [] : [];
+  for (const e of reusable) before.set(e.file, [...(before.get(e.file) ?? []), e]);
 
   const entries = [];
   const notOffered = [];
@@ -79,6 +105,11 @@ export function buildIndex({ libraryDir, measure = defaultMeasure, regionsOf = d
       notOffered.push({ file, why: 'no licence record' });
       continue;
     }
+    const problem = licenceProblem(rec);
+    if (problem) {
+      notOffered.push({ file, why: problem });
+      continue;
+    }
     const abs = path.join(inbox, file);
     const st = fs.statSync(abs);
     const meta = { source: rec.source, pack: rec.pack_or_category, licence: rec.licence, licenceUrl: rec.licence_url, pageUrl: rec.page_url, proof: rec.licence_proof ?? null };
@@ -89,19 +120,21 @@ export function buildIndex({ libraryDir, measure = defaultMeasure, regionsOf = d
     }
     let m;
     let takes;
+    let peaks;
     try {
       m = measure(abs);
       takes = regionsOf(abs);
+      peaks = takes.map((region) => regionPeak(abs, region));
     } catch (e) {
       notOffered.push({ file, why: `could not be read: ${String(e.message).split('\n')[0].slice(0, 120)}` });
       continue;
     }
     const base = { file, ...meta, peakDb: m.peakDb, words: wordsOf(file), size: st.size, mtimeMs: st.mtimeMs };
     if (!takes.length) entries.push({ id: entryId(file), ...base, durSec: m.durSec, region: null });
-    else for (const region of takes) entries.push({ id: entryId(file, region), ...base, durSec: Math.round((region.end - region.start) * 1000) / 1000, region });
+    else takes.forEach((region, i) => entries.push({ id: entryId(file, region), ...base, peakDb: peaks[i], durSec: Math.round((region.end - region.start) * 1000) / 1000, region }));
   }
   for (const file of manifest.keys()) if (!onDisk.includes(file) && !fs.existsSync(path.join(inbox, file))) notOffered.push({ file, why: 'file missing' });
-  return { entries, notOffered };
+  return { version: INDEX_VERSION, entries, notOffered };
 }
 
 const writeJson = (file, data) => {
