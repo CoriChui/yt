@@ -241,3 +241,33 @@ export function checkSfxLibrary(config, { exists, sourcesText, cueFiles }) {
   if (noCues) return warn('sound library', `the cue folder ${dir} does not exist yet`, `nothing to do until you pick a sound: ${cueFix}`)
   return ok('sound library', `${cueFiles.length} cue file(s), index present`)
 }
+
+// The video gitignore: lines of the template (templates/project/gitignore) a video folder's
+// .gitignore lacks. Folders made before a line joined the template miss it; scraped research in
+// hook/outliers/ then fails the outward text check. Comments and blank lines don't count, and
+// spacing or a leading slash doesn't make a line different.
+const ignoreLines = (text) => (text ?? '').split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('#'))
+const sameLine = (l) => l.replace(/^\//, '')
+
+export function missingGitignoreLines(templateText, folderText) {
+  const have = new Set(ignoreLines(folderText).map(sameLine))
+  return [...new Set(ignoreLines(templateText))].filter(l => !have.has(sameLine(l)))
+}
+
+export function checkGitignore(templateText, folderText) {
+  const missing = missingGitignoreLines(templateText, folderText)
+  if (!missing.length) return ok('video gitignore', 'has every template line')
+  const fix = 'yt doctor --fix-gitignore (it appends only the missing lines and prints them)'
+  if (folderText === null) return warn('video gitignore', 'no .gitignore in the video folder', fix)
+  return warn('video gitignore', `missing ${missing.length} template line${missing.length === 1 ? '' : 's'}: ${missing.join(', ')}`, fix)
+}
+
+// The .gitignore text with the missing template lines added at the end, under one comment line.
+// Nothing already there is removed or moved. { text, added }.
+export function appendGitignore(templateText, folderText) {
+  const added = missingGitignoreLines(templateText, folderText)
+  const old = folderText ?? ''
+  if (!added.length) return { text: old, added }
+  const head = old && !old.endsWith('\n') ? `${old}\n` : old
+  return { text: `${head}# added by yt doctor --fix-gitignore from the template\n${added.join('\n')}\n`, added }
+}

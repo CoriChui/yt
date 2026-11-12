@@ -5,6 +5,8 @@ Once per machine:
 1. In this repo run `./install` in a terminal and say yes to the shell profile block. Where it can't ask (a `!` command in a session), run `./install --yes`.
 2. Open a new terminal and run `yt doctor`. Fix anything marked FAIL; each line says how.
 
+In a video folder made before a line joined `templates/project/gitignore`, `yt doctor` warns and names the missing lines. `yt doctor --fix-gitignore` appends them to the folder's `.gitignore` and prints what it added. It never removes or reorders a line.
+
 Per video:
 
 1. Pick the idea with `/yt:idea` (no argument to scout, or your own idea to check it), then `/yt:verdict <id> taken "why"`. See [find-an-idea.md](find-an-idea.md).
