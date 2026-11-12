@@ -96,24 +96,56 @@ const UNITS = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, sev
 const TENS = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
 const SCALES = { thousand: 1e3, million: 1e6, billion: 1e9 };
 
+// A numeral glued to a letter ("3D", "4K", "mp4", "H264", "3.5s") is a name or a code, not a count the voice
+// says. A trailing "x" alone ("10x") is a multiplier and stays a number.
+const fusedToLetters = (s, start, end) => /[A-Za-z]/.test(s[start - 1] ?? '') || (/[A-Za-z]/.test(s[end] ?? '') && !/^x(?![A-Za-z0-9])/.test(s.slice(end)));
+
+// Whether a number word of value v carries on the spoken number in run: "twenty one", "one hundred five",
+// "two thousand twenty", and a year's second half. A year is only the usual shape: a teens or tens word
+// and then a tens word ("nineteen eighty", "twenty twenty"); "eleven twelve" and "ten twenty" stay two
+// numbers. Two units side by side are two numbers too ("two one" is not three).
+const isTens = (n) => n >= 20 && n <= 90 && n % 10 === 0;
+const carriesOn = (run, v) => {
+  const low = run.cur % 100;
+  if (run.cur === 0) return true;
+  if (low === 0) return true;
+  if (v < 10) return low >= 20 && low % 10 === 0;
+  return run.total === 0 && run.words === 1 && isTens(v) && ((run.cur >= 11 && run.cur <= 19) || isTens(run.cur));
+};
+
 /**
  * Numbers in a text, as values: numerals ("82,922", "3.5") and spoken ("thirty-three", "twelve").
  * A lone "one" is skipped (it is nearly always a pronoun: "one judge", "one wrong"), as are ordinals.
+ * Number words join only across spaces, hyphens and "and": "Round two: one story" is 2 (and a lone one),
+ * never 3. A numeral fused to letters ("3D", "mp4") is skipped unless codes is set; text on screen sets
+ * it, so "12s" in a picture still shows the 12 the voice says.
  */
-export function numbersIn(text) {
+export function numbersIn(text, { codes = false } = {}) {
   const out = [];
   const s = String(text ?? '');
-  for (const m of s.matchAll(NUM)) out.push(Number(m[0].replace(/,/g, '')));
-  const toks = s.replace(NUM, ' ').toLowerCase().split(/[^a-z]+/).filter(Boolean);
+  for (const m of s.matchAll(NUM)) {
+    if (!codes && fusedToLetters(s, m.index, m.index + m[0].length)) continue;
+    out.push(Number(m[0].replace(/,/g, '')));
+  }
+  // odd entries are words, even entries what stands between them; a numeral in between ends a run too
+  const parts = s.replace(NUM, ',').toLowerCase().split(/([a-z]+)/);
   let run = null;
   const flush = () => {
     if (run && run.n > 0 && !(run.words === 1 && run.total + run.cur === 1)) out.push(run.total + run.cur);
     run = null;
   };
-  for (const t of toks) {
+  for (let i = 0; i < parts.length; i++) {
+    const t = parts[i];
+    if (i % 2 === 0) {
+      if (/[^\s-]/.test(t)) flush();
+      continue;
+    }
     if (t in UNITS || t in TENS) {
+      const v = UNITS[t] ?? TENS[t];
+      if (run && !carriesOn(run, v)) flush();
       run ??= { total: 0, cur: 0, words: 0, n: 0 };
-      run.cur += UNITS[t] ?? TENS[t];
+      // a year's second half: nineteen eighty is 1980
+      run.cur = run.cur % 100 && v >= 10 ? run.cur * 100 + v : run.cur + v;
       run.words++;
       run.n++;
     } else if (t === 'hundred' && run) {
@@ -290,7 +322,9 @@ export function analyzeStory(cut, { thresholds = {}, connectives = [], starts = 
   for (const b of bs) {
     const said = numbersIn(withoutAllowed(b.voice, allowRes));
     if (!said.length) continue;
-    const shown = new Set([...numbersIn(strings(b.verify).join(' ')), ...numbersIn(strings(b.fx?.chips).join(' ')), ...numbersIn(strings(b.fx?.target).join(' ')), ...strings(b.numbersShown).flatMap((s) => numbersIn(s)), ...numbersIn(shownText[b.n])]);
+    // on screen a numeral glued to a unit ("12s") still shows the number
+    const onScreen = (t) => numbersIn(t, { codes: true });
+    const shown = new Set([...onScreen(strings(b.verify).join(' ')), ...onScreen(strings(b.fx?.chips).join(' ')), ...onScreen(strings(b.fx?.target).join(' ')), ...strings(b.numbersShown).flatMap(onScreen), ...onScreen(shownText[b.n])]);
     const missing = [...new Set(said)].filter((n) => !shown.has(n));
     if (missing.length) add('number-without-picture', 'error', `said but not shown: ${missing.join(', ')}`, [b]);
   }
