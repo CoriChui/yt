@@ -248,3 +248,87 @@ test('--write refuses while OBS records', () => {
   assert.match(r.stderr, /OBS is recording/);
   assert.equal(s.snapshot(), before);
 });
+
+// fix round 1
+
+test('apply repairs a broken cue list: the base cue file is gone and the pick replaces it', () => {
+  const s = setup();
+  fs.rmSync(path.join(s.cues, 'tick.wav'));
+  const r = s.run(s.picks([{ at: 7.5, id: 'c3', gain: -9, pitch: 0, base: 0 }]), { write: true });
+  assert.equal(r.copies.length, 1);
+  assert.equal(JSON.parse(fs.readFileSync(s.cutFile, 'utf8')).sfx[0].file, 'kenney-pack-click3.wav');
+  // a pick that keeps the missing file is still refused
+  const t = setup();
+  fs.rmSync(path.join(t.cues, 'tick.wav'));
+  assert.throws(() => t.run(t.picks([{ at: 7.5, file: 'tick.wav', gain: -9, pitch: 0, base: 0 }]), { write: true }), /tick\.wav/);
+});
+
+test('a small nudge is shown with milliseconds and written; the diff and the write agree', () => {
+  const s = setup();
+  const r = s.run(s.picks([{ at: 7.52, file: 'tick.wav', gain: -9, pitch: 0, base: 0 }]));
+  assert.deepEqual(r.lines, ['0:07.5 tick.wav: moved from 0:07.5 to 0:07.52']);
+  s.run(s.picks([{ at: 7.52, file: 'tick.wav', gain: -9, pitch: 0, base: 0 }]), { write: true });
+  assert.equal(JSON.parse(fs.readFileSync(s.cutFile, 'utf8')).sfx[0].at, '0:07.52');
+});
+
+test('no changes: no lines, and --write does not rewrite cut.json', () => {
+  const s = setup();
+  const before = s.snapshot();
+  const r = s.run(s.picks([{ at: 7.5, file: 'tick.wav', gain: -9, pitch: 0, base: 0 }]), { write: true });
+  assert.deepEqual(r, { lines: [], copies: [] });
+  assert.equal(s.snapshot(), before);
+  writePicks(s.config, s.picks([{ at: 7.5, file: 'tick.wav', gain: -9, pitch: 0, base: 0 }]));
+  fs.writeFileSync(path.join(s.lib, 'index.json'), JSON.stringify(s.index));
+  const out = cli(s, '--write');
+  assert.equal(out.status, 0, out.stderr);
+  assert.match(out.stdout, /^No changes\. Nothing written\.\n$/);
+  assert.equal(s.snapshot(), before);
+});
+
+test('removing a middle cue gives one removed line and keeps the later cues byte for byte', () => {
+  const s = setup();
+  const raw = { ...s.raw, sfx: [{ at: '0:05', file: 'tick.wav', gain: -9 }, { at: '0:10.0', file: 'tick.wav', gain: -3 }, { at: 20, file: 'tick.wav' }] };
+  fs.writeFileSync(s.cutFile, `${JSON.stringify(raw, null, 2)}\n`);
+  const picks = { cut: s.cutFile, stamp: cutStampOf({ raw, file: s.cutFile, root: s.dir }), base: raw.sfx, updated: 'x', proposed: [{ at: 5, file: 'tick.wav', gain: -9, pitch: 0, base: 0 }, { at: 20, file: 'tick.wav', gain: -6, pitch: 0, base: 2 }] };
+  const r = applyPicks({ config: s.config, root: s.dir, cutFile: s.cutFile, raw, picks, index: s.index, write: true });
+  assert.deepEqual(r.lines, ['0:10.0 removed: tick.wav']);
+  const after = JSON.parse(fs.readFileSync(s.cutFile, 'utf8'));
+  assert.deepEqual(after.sfx, [raw.sfx[0], raw.sfx[2]]);
+});
+
+test('new cues follow the form of the base cues: numbers when they are numbers, pitch only when carried', () => {
+  const s = setup();
+  const raw = { ...s.raw, sfx: [{ at: 7.5, file: 'tick.wav', gain: -9, pitch: 0 }] };
+  fs.writeFileSync(s.cutFile, `${JSON.stringify(raw, null, 2)}\n`);
+  const picks = { cut: s.cutFile, stamp: cutStampOf({ raw, file: s.cutFile, root: s.dir }), base: raw.sfx, updated: 'x', proposed: [{ at: 7.5, file: 'tick.wav', gain: -9, pitch: 0, base: 0 }, { at: 12.3456, id: 'c3', gain: -6, pitch: 0 }] };
+  applyPicks({ config: s.config, root: s.dir, cutFile: s.cutFile, raw, picks, index: s.index, write: true });
+  const after = JSON.parse(fs.readFileSync(s.cutFile, 'utf8'));
+  assert.deepEqual(after.sfx[1], { at: 12.346, file: 'kenney-pack-click3.wav', gain: -6, pitch: 0 });
+  // strings and no pitch key in the base: no pitch written for 0
+  const t = setup();
+  t.run(t.picks([{ at: 7.5, file: 'tick.wav', gain: -9, pitch: 0, base: 0 }, { at: 12.5, id: 'c3', gain: -6, pitch: 0 }]), { write: true });
+  assert.deepEqual(JSON.parse(fs.readFileSync(t.cutFile, 'utf8')).sfx[1], { at: '0:12.5', file: 'kenney-pack-click3.wav', gain: -6 });
+});
+
+test('a region picked again reuses the file it cut before and adds no SOURCES line', () => {
+  const s = setup();
+  s.run(s.picks([{ at: 1, id: 'r1', gain: -6, pitch: 0 }]), { write: true });
+  const sourcesAfterFirst = fs.readFileSync(s.sources, 'utf8');
+  // a second video with the same cue folder and SOURCES.md
+  const raw2 = { ...s.raw, name: 'T2', sfx: undefined };
+  const cut2 = path.join(s.dir, 'cut2.json');
+  fs.writeFileSync(cut2, `${JSON.stringify(raw2, null, 2)}\n`);
+  const picks2 = { cut: cut2, stamp: cutStampOf({ raw: raw2, file: cut2, root: s.dir }), base: [], updated: 'x', proposed: [{ at: 3, id: 'r1', gain: -6, pitch: 0 }] };
+  const dry = applyPicks({ config: s.config, root: s.dir, cutFile: cut2, raw: raw2, picks: picks2, index: s.index });
+  assert.equal(dry.copies[0].pending, true);
+  const r = applyPicks({ config: s.config, root: s.dir, cutFile: cut2, raw: raw2, picks: picks2, index: s.index, write: true });
+  assert.deepEqual(r.copies, []);
+  assert.equal(fs.readFileSync(s.sources, 'utf8'), sourcesAfterFirst);
+  assert.equal(JSON.parse(fs.readFileSync(cut2, 'utf8')).sfx[0].file, 'sonniss-pack-long-take1.wav');
+  assert.deepEqual(fs.readdirSync(s.cues).sort(), ['sonniss-pack-long-take1.wav', 'tick.wav']);
+  // a different file in the way is not overwritten: the take gets -2
+  fs.writeFileSync(path.join(s.cues, 'sonniss-pack-long-take1.wav'), 'other');
+  const r2 = applyPicks({ config: s.config, root: s.dir, cutFile: cut2, raw: raw2, picks: picks2, index: s.index, write: true });
+  assert.equal(r2.copies[0].name, 'sonniss-pack-long-take1-2.wav');
+  assert.equal(fs.readFileSync(path.join(s.cues, 'sonniss-pack-long-take1.wav'), 'utf8'), 'other');
+});

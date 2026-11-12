@@ -190,9 +190,9 @@ export function sfx(ctx, argv, { fail, readCutFile, voiceFile }) {
     } catch (e) {
       fail(e.message);
     }
-    if (!r.lines.length && !r.copies.length) console.log('No changes.');
+    if (!r.lines.length) return console.log('No changes. Nothing written.');
     for (const l of r.lines) console.log(l);
-    for (const c of r.copies) console.log(`New sounds: ${c.name} (${c.licence})`);
+    for (const c of r.copies) console.log(`New sounds: ${c.name} (${c.licence})${c.pending ? ' (a file with this name is already in the cue folder; compared on --write)' : ''}`);
     if (!write) console.log('Nothing written. Run again with --write to apply.');
     else console.log('Written. Next: yt build. The new SOURCES.md lines go in the next foundation commit.');
     return;

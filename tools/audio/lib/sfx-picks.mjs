@@ -83,30 +83,53 @@ const when = (at) => {
   return t === null ? String(at) : fmtTimeline(t);
 };
 
+// one threshold for "this cue moved": the precision the cut list is written in (milliseconds)
+const MOVED = 0.0005;
+
 /**
- * The changes from the cut's cues (base, raw JSON) to the proposed ones, one line each in timeline time. Cues are matched by index in
- * base; extra proposed ones are added, base ones past the end of the proposal are removed. entryOf(id) names a library pick that has no file yet.
+ * Which base cue each proposed cue came from: by its `base` index when any proposed cue carries one, else by position (old picks files).
+ * Returns { match: (baseCue|null)[] (parallel to proposed), removed: the base cues no proposed cue came from }.
+ */
+export function matchCues(base, proposed) {
+  const b = base ?? [];
+  const p = proposed ?? [];
+  const byRef = p.some((c) => Number.isInteger(c?.base));
+  const used = new Set();
+  const match = p.map((c, i) => {
+    const bi = byRef ? c?.base : i;
+    if (!Number.isInteger(bi) || bi < 0 || bi >= b.length || used.has(bi)) return null;
+    used.add(bi);
+    return b[bi];
+  });
+  return { match, removed: b.filter((_, i) => !used.has(i)) };
+}
+
+/**
+ * The changes from the cut's cues (base, raw JSON) to the proposed ones, one line each in timeline time. Proposed cues are matched to base
+ * cues by their `base` index (or by position when none has one); one with no base cue is added, a base cue no proposed cue came from is
+ * removed. entryOf(id) names a library pick that has no file yet.
  */
 export function diffPicks(base, proposed, { entryOf = () => null } = {}) {
   const lines = [];
   const nameOf = (c) => (c.file ?? (c.id ? (entryOf(c.id) ? promoteName(entryOf(c.id)) : c.id) : '?'));
+  const { match, removed } = matchCues(base, proposed);
   (proposed ?? []).forEach((p, i) => {
-    const b = base?.[i];
+    const b = match[i];
     if (!b) return lines.push(`${fmtTimeline(p.at)} added: ${nameOf(p)}`);
     const from = nameOf(b);
     const to = nameOf(p);
     const parts = [];
     const bt = timeOf(b.at);
-    if (bt === null || Math.abs(bt - p.at) > 0.05) parts.push(`moved from ${when(b.at)}`);
+    if (bt === null || Math.abs(bt - p.at) > MOVED) parts.push(bt !== null && Math.abs(bt - p.at) < 0.1 ? `moved from ${fmtAt(bt)} to ${fmtAt(p.at)}` : `moved from ${when(b.at)}`);
     if (from !== to) parts.push(`${from} to ${to}`);
     if (num(b.gain, GAIN) !== num(p.gain, GAIN)) parts.push(`gain ${shown(num(b.gain, GAIN))} to ${shown(num(p.gain, GAIN))} dB`);
     if (num(b.pitch, 0) !== num(p.pitch, 0)) parts.push(`pitch ${shown(num(b.pitch, 0))} to ${shown(num(p.pitch, 0))}`);
     if (!parts.length) return;
-    const head = from !== to ? parts.filter((x) => x.includes(' to ') && !x.startsWith('gain') && !x.startsWith('pitch')) : [];
+    const head = from !== to ? parts.filter((x) => / to /.test(x) && !/^(gain|pitch|moved)/.test(x)) : [];
     const rest = parts.filter((x) => !head.includes(x));
     lines.push(`${fmtTimeline(p.at)} ${head.length ? [...head, ...rest].join(', ') : `${to}: ${rest.join(', ')}`}`);
   });
-  for (const b of (base ?? []).slice((proposed ?? []).length)) lines.push(`${when(b.at)} removed: ${nameOf(b)}`);
+  for (const b of removed) lines.push(`${when(b.at)} removed: ${nameOf(b)}`);
   return lines;
 }
 
@@ -145,7 +168,8 @@ export function applyPicks({ config, root, cutFile, raw, picks, index = loadInde
   if (!Array.isArray(picks.proposed)) throw new Error('the picks file has no list of proposed cues');
   let cut;
   try {
-    cut = readCut(raw, { config });
+    // the current cue list is not checked here, so apply can repair a broken one; the proposed list is checked below
+    cut = readCut({ ...raw, sfx: undefined }, { config });
   } catch (e) {
     throw new Error(`cut.json does not pass its own checks: ${e.message}`);
   }
@@ -157,6 +181,9 @@ export function applyPicks({ config, root, cutFile, raw, picks, index = loadInde
   const sourcesFile = sfxSources(config);
   const entries = new Map((index?.entries ?? []).map((e) => [e.id, e]));
   const siblings = (e) => (index?.entries ?? []).filter((x) => x.file === e.file && x.region).sort((a, b) => a.region.start - b.region.start);
+
+  const refs = picks.proposed.filter((p) => p?.base !== undefined).map((p) => p.base);
+  if (refs.some((r, i) => !Number.isInteger(r) || r < 0 || r >= (picks.base ?? []).length || refs.indexOf(r) !== i)) throw new Error('the picks name a base cue that is not in the cut list; open the studio again');
 
   // which library entries are picked, in order of first use
   const picked = new Map();
@@ -188,9 +215,15 @@ export function applyPicks({ config, root, cutFile, raw, picks, index = loadInde
     let name = promoteName(entry, tried);
     let copy = true;
     let needsLine = true;
+    let pending = false;
     while (taken.has(name)) {
       const exists = present.find((f) => f.toLowerCase() === name);
-      if (exists && !entry.region && !planned.has(name) && sha(path.join(dir, exists)) === sha(srcAbs)) {
+      if (exists && !planned.has(name) && entry.region) {
+        // a cut region can only be compared once it is cut: that happens on write
+        pending = true;
+        break;
+      }
+      if (exists && !planned.has(name) && sha(path.join(dir, exists)) === sha(srcAbs)) {
         name = exists;
         copy = false;
         needsLine = !listed.has(exists.toLowerCase());
@@ -199,25 +232,32 @@ export function applyPicks({ config, root, cutFile, raw, picks, index = loadInde
       tried.add(name);
       name = promoteName(entry, tried);
     }
-    planned.add(name.toLowerCase());
+    if (!pending) planned.add(name.toLowerCase());
     taken.add(name.toLowerCase());
-    plan.set(id, { id, entry, name, copy, needsLine, srcAbs });
+    plan.set(id, { id, entry, name, copy, needsLine, srcAbs, pending });
   }
 
   // the cues as they would be written
   const memeOk = config?.paths?.output ? memeDir(config) : null;
-  const sfx = picks.proposed.map((p, i) => {
-    const b = picks.base?.[i];
-    const file = p.id !== undefined ? plan.get(p.id).name : p.file;
-    const gain = num(p.gain, GAIN);
-    const pitch = num(p.pitch, 0);
-    // a cue left as it was stays as written, so a tidy-up never reformats the owner's list
-    if (b && p.id === undefined && b.file === file && timeOf(b.at) !== null && Math.abs(timeOf(b.at) - p.at) < 0.0005 && num(b.gain, GAIN) === gain && num(b.pitch, 0) === pitch && b.meme === p.meme) return b;
-    const cue = { at: fmtAt(p.at), file, gain };
-    if (pitch) cue.pitch = pitch;
-    if (p.meme !== undefined) cue.meme = p.meme;
-    return cue;
-  });
+  // new cues are written in the form the cut's own cues use: numbers or "m:ss" strings, and pitch only where the cues carry it
+  const baseCues = picks.base ?? [];
+  const numeric = typeof baseCues.find((c) => c?.at !== undefined)?.at === 'number';
+  const carryPitch = baseCues.some((c) => c && 'pitch' in c);
+  const { match } = matchCues(picks.base, picks.proposed);
+  const buildSfx = () =>
+    picks.proposed.map((p, i) => {
+      const b = match[i];
+      const file = p.id !== undefined ? plan.get(p.id).name : p.file;
+      const gain = num(p.gain, GAIN);
+      const pitch = num(p.pitch, 0);
+      // a cue left as it was stays as written, so a tidy-up never reformats the owner's list (same test as the diff)
+      if (b && b.file === file && timeOf(b.at) !== null && Math.abs(timeOf(b.at) - p.at) <= MOVED && num(b.gain, GAIN) === gain && num(b.pitch, 0) === pitch && b.meme === p.meme) return b;
+      const cue = { at: numeric ? Math.round(p.at * 1000) / 1000 : fmtAt(p.at), file, gain };
+      if (pitch || carryPitch) cue.pitch = pitch;
+      if (p.meme !== undefined) cue.meme = p.meme;
+      return cue;
+    });
+  let sfx = buildSfx();
   const incoming = new Set([...plan.values()].map((x) => x.name));
   const problems = [];
   readSfx(sfx, { config, dir, has: (f) => incoming.has(f) || fs.existsSync(path.join(dir, f)), memeDir: memeOk, totalSec, problems });
@@ -226,13 +266,16 @@ export function applyPicks({ config, root, cutFile, raw, picks, index = loadInde
   const toList = [...plan.values()].filter((x) => x.needsLine);
   if (write) {
     if (toCopy.length && inGit(dir)) throw new Error(`the cue folder ${dir} is inside a git repo; sound files never go there`);
-    if (toList.length && srcLines === null) throw new Error(`no SOURCES.md at ${sourcesFile}`);
-    if (toList.length) addSourceLines(srcLines, ['x']); // refuses a SOURCES.md with no section, before any copy
+    const mayList = toList.length || toCopy.some((x) => x.pending);
+    if (mayList && srcLines === null) throw new Error(`no SOURCES.md at ${sourcesFile}`);
+    if (mayList) addSourceLines(srcLines, ['x']); // refuses a SOURCES.md with no section, before any copy
   }
 
-  const resolved = picks.proposed.map((p) => (p.id !== undefined ? { ...p, file: plan.get(p.id).name } : p));
-  const lines = diffPicks(picks.base ?? [], resolved);
-  const copies = toCopy.map((x) => ({ id: x.id, name: x.name, licence: x.entry.licence }));
+  const resolvedLines = () => diffPicks(picks.base ?? [], picks.proposed.map((p) => (p.id !== undefined ? { ...p, file: plan.get(p.id).name } : p)));
+  let lines = resolvedLines();
+  // nothing changes: nothing is written, not even cut.json
+  if (!lines.length) return { lines, copies: [] };
+  const copies = toCopy.map((x) => ({ id: x.id, name: x.name, licence: x.entry.licence, ...(x.pending ? { pending: true } : {}) }));
   if (!write) return { lines, copies };
 
   // writes: copies, then SOURCES.md, then cut.json
@@ -240,18 +283,44 @@ export function applyPicks({ config, root, cutFile, raw, picks, index = loadInde
   const stop = (name, why) => {
     throw new Error(`could not copy ${name}: ${why}${done.length ? `; already copied and left in ${dir}: ${done.join(', ')}` : ''}`);
   };
-  if (copies.length) fs.mkdirSync(dir, { recursive: true });
+  if (toCopy.length) fs.mkdirSync(dir, { recursive: true });
   for (const x of toCopy) {
-    const dest = path.join(dir, x.name);
     if (x.entry.region) {
+      // cut deterministically to a part file; a same-named file with the same bytes is the same take, so it is reused
       const part = path.join(dir, `.${x.name}.part.wav`);
-      const r = run('ffmpeg', ['-v', 'error', '-y', '-i', x.srcAbs, '-ss', String(x.entry.region.start), '-to', String(x.entry.region.end), '-ar', '48000', part], { encoding: 'utf8' });
+      const r = run('ffmpeg', ['-v', 'error', '-y', '-i', x.srcAbs, '-ss', String(x.entry.region.start), '-to', String(x.entry.region.end), '-ar', '48000', '-map_metadata', '-1', '-fflags', '+bitexact', '-flags:a', '+bitexact', part], { encoding: 'utf8' });
       if (r.error || r.status !== 0) {
         fs.rmSync(part, { force: true });
         stop(x.name, (r.stderr || String(r.error)).trim().split('\n').slice(-2).join(' '));
       }
+      if (x.pending) {
+        const mine = sha(part);
+        const tried = new Set();
+        let name = promoteName(x.entry, tried);
+        let reused = false;
+        while (taken.has(name)) {
+          const exists = present.find((f) => f.toLowerCase() === name);
+          if (exists && !planned.has(name) && sha(path.join(dir, exists)) === mine) {
+            reused = exists;
+            break;
+          }
+          tried.add(name);
+          name = promoteName(x.entry, tried);
+        }
+        if (reused) {
+          fs.rmSync(part, { force: true });
+          x.name = reused;
+          x.copy = false;
+          x.needsLine = !listed.has(reused.toLowerCase());
+          planned.add(reused.toLowerCase());
+          continue;
+        }
+        x.name = name;
+        taken.add(name);
+        planned.add(name);
+      }
       try {
-        fs.linkSync(part, dest);
+        fs.linkSync(part, path.join(dir, x.name));
       } catch (e) {
         fs.rmSync(part, { force: true });
         stop(x.name, e.message);
@@ -259,19 +328,22 @@ export function applyPicks({ config, root, cutFile, raw, picks, index = loadInde
       fs.rmSync(part, { force: true });
     } else {
       try {
-        fs.copyFileSync(x.srcAbs, dest, fs.constants.COPYFILE_EXCL);
+        fs.copyFileSync(x.srcAbs, path.join(dir, x.name), fs.constants.COPYFILE_EXCL);
       } catch (e) {
-        if (e.code !== 'EEXIST') fs.rmSync(dest, { force: true });
+        if (e.code !== 'EEXIST') fs.rmSync(path.join(dir, x.name), { force: true });
         stop(x.name, e.message);
       }
     }
     done.push(x.name);
   }
+  sfx = buildSfx();
+  lines = resolvedLines();
+  const listNow = [...plan.values()].filter((x) => x.needsLine);
   const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   const clean = (s) => String(s ?? '').replace(/[|\r\n]+/g, ' ').trim();
   try {
-    if (toList.length) {
-      const add = toList.map((x) => `- ${x.name} | ${clean(x.entry.pageUrl || x.entry.licenceUrl)} | ${clean(x.entry.licence)} | ${date}`);
+    if (listNow.length) {
+      const add = listNow.map((x) => `- ${x.name} | ${clean(x.entry.pageUrl || x.entry.licenceUrl)} | ${clean(x.entry.licence)} | ${date}`);
       fs.writeFileSync(`${sourcesFile}.part`, addSourceLines(srcLines, add));
       fs.renameSync(`${sourcesFile}.part`, sourcesFile);
     }
@@ -280,5 +352,5 @@ export function applyPicks({ config, root, cutFile, raw, picks, index = loadInde
   } catch (e) {
     throw new Error(`${e.message}${done.length ? `; already copied and left in ${dir}: ${done.join(', ')}` : ''}`);
   }
-  return { lines, copies };
+  return { lines, copies: toCopy.filter((x) => x.copy).map((x) => ({ id: x.id, name: x.name, licence: x.entry.licence })) };
 }
