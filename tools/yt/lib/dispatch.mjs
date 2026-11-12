@@ -1,6 +1,8 @@
 // Maps each `yt <tool>` subcommand to its entry. A string is a node file
 // relative to tools/; {exec} is a program relative to the foundation root,
 // run with the arguments unchanged.
+import { readFileSync } from 'node:fs'
+
 export const TOOLS = {
   app: 'app/app.mjs',
   audio: 'audio/audio.mjs',
@@ -60,4 +62,16 @@ export function scoutArgsError(args) {
   if (n === '+' && rest.length === 0) return `scout ${recipe} needs at least one argument`
   if (typeof n === 'number' && rest.length !== n) return n === 0 ? `scout ${recipe} takes no arguments` : `scout ${recipe} takes ${n} argument${n > 1 ? 's' : ''}`
   return null
+}
+
+/** The usage comment at the top of a tool's entry file (relative to tools/), without the comment marks. */
+export function helpText(entry) {
+  const lines = readFileSync(new URL(`../../${entry}`, import.meta.url), 'utf8').split('\n')
+  const out = []
+  for (const line of lines) {
+    if (line.startsWith('#!')) continue
+    if (!line.startsWith('//')) break
+    out.push(line.replace(/^\/\/ ?/, ''))
+  }
+  return out.join('\n')
 }

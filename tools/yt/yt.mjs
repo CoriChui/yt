@@ -3,7 +3,7 @@
 import { spawnSync } from 'node:child_process'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { TOOLS, resolveTool, scoutArgsError } from './lib/dispatch.mjs'
+import { TOOLS, helpText, resolveTool, scoutArgsError } from './lib/dispatch.mjs'
 
 const toolsDir = dirname(dirname(fileURLToPath(import.meta.url)))
 const [name, ...rest] = process.argv.slice(2)
@@ -18,6 +18,11 @@ const found = resolveTool(name)
 if (found.error) {
   console.error(found.error)
   process.exit(2)
+}
+// --help or -h prints the tool's usage comment and never runs it: few tools parse it, and some would start work
+if (found.entry && rest.some(a => a === '--help' || a === '-h')) {
+  console.log(helpText(found.entry))
+  process.exit(0)
 }
 const bad = name === 'scout' ? scoutArgsError(rest) : null
 if (bad) {
