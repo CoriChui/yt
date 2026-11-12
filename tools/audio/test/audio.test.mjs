@@ -18,7 +18,19 @@ import { judge } from '../lib/loudness.mjs'
 const here = dirname(fileURLToPath(import.meta.url))
 const cli = join(here, '..', 'audio.mjs')
 const { config: defaults } = loadConfig(null)
-const has = (bin) => spawnSync(bin, ['-version']).status === 0 || spawnSync('/usr/bin/which', [bin]).status === 0
+// say is only looked up: running it goes through the speech service, which can hang
+const has = (bin) => (bin !== 'say' && spawnSync(bin, ['-version'], { timeout: 10000 }).status === 0) || spawnSync('/usr/bin/which', [bin], { timeout: 10000 }).status === 0
+
+// macOS say goes through the system speech service, which can hang (16 minutes on 2026-11-13, blocking
+// the whole suite). A say that runs past the timeout is killed and the test skips: the cause is the
+// speech service, not our code. { ok: true } or { ok: false, skip: reason }; any other failure throws.
+const SAY_TIMEOUT_MS = 30000
+function speak(out, text, { timeoutMs = SAY_TIMEOUT_MS, env = process.env } = {}) {
+  const r = spawnSync('say', ['-o', out, text], { timeout: timeoutMs, killSignal: 'SIGKILL', env })
+  if (r.error?.code === 'ETIMEDOUT') return { ok: false, skip: `macOS say did not finish in ${timeoutMs / 1000} s; the system speech service is stuck, not our code` }
+  assert.equal(r.status, 0, `say failed: ${r.error?.message ?? r.stderr}`)
+  return { ok: true }
+}
 
 const AUDIO = { model: '/m/ggml-tiny.bin', language: 'de', cleanup: ['highpass=f=100', 'afftdn=nr=4'], deess: 'deesser=i=0.5', targetLufs: -16, peakDbtp: -2, lra: 9, toleranceLu: 0.5, rate: 44100 }
 
@@ -145,14 +157,26 @@ test('script-check reads voiceover.txt by default and exits 1 on a difference', 
 
 const canSpeak = process.platform === 'darwin' && has('say') && has('ffmpeg')
 
-test('cleanup and loudness --fix on a spoken fixture land on the target', { skip: !canSpeak && 'needs macOS say and ffmpeg' }, () => {
+test('a say that hangs is stopped after the timeout and gives a skip reason, not a failure', () => {
+  const bin = mkdtempSync(join(tmpdir(), 'yt-say-hang-'))
+  writeFileSync(join(bin, 'say'), `#!${process.execPath}\nsetInterval(() => {}, 1000)\n`)
+  chmodSync(join(bin, 'say'), 0o755)
+  const started = Date.now()
+  const r = speak(join(bin, 'out.aiff'), 'hello', { timeoutMs: 500, env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } })
+  assert.ok(Date.now() - started < 10000, 'the hung say was stopped')
+  assert.equal(r.ok, false)
+  assert.match(r.skip, /say did not finish in 0\.5 s.*speech service/)
+})
+
+test('cleanup and loudness --fix on a spoken fixture land on the target', { skip: !canSpeak && 'needs macOS say and ffmpeg' }, (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'yt-audio-real-'))
   const root = join(dir, 'video')
   mkdirSync(join(root, 'voice'), { recursive: true })
   writeFileSync(join(root, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'p1' }, paths: { output: join(dir, 'out') } }))
   // loudnorm needs more than 3 s to measure, so the fixture is about 11 s of speech
   const text = 'It counts down, one second at a time. When it reaches zero, it rings. The agent built it from a one page spec, and the tests passed on the first full run. Then it added a pause key and a help text.'
-  assert.equal(spawnSync('say', ['-o', join(dir, 'say.aiff'), text]).status, 0)
+  const said = speak(join(dir, 'say.aiff'), text)
+  if (!said.ok) return t.skip(said.skip)
   // the take sits outside voice/: a take read from a raw folder is locked for real, and a test leaves none behind
   assert.equal(spawnSync('ffmpeg', ['-v', 'error', '-y', '-i', join(dir, 'say.aiff'), '-ar', '48000', join(root, 'take1.wav')]).status, 0)
   const run = (...a) => spawnSync(process.execPath, [cli, ...a], { cwd: root, encoding: 'utf8', env: { ...process.env, YT_PROJECT: '' } })
@@ -166,17 +190,18 @@ test('cleanup and loudness --fix on a spoken fixture land on the target', { skip
 })
 
 // YT_TEST_WHISPER_MODEL points at another model file (the default is config audio.model)
-test('the real whisper model hears a spoken fixture', { skip: process.env.YT_TEST_WHISPER !== '1' && 'set YT_TEST_WHISPER=1 to run the real model' }, () => {
+test('the real whisper model hears a spoken fixture', { skip: process.env.YT_TEST_WHISPER !== '1' && 'set YT_TEST_WHISPER=1 to run the real model' }, (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'yt-audio-whisper-'))
   const root = join(dir, 'video')
   mkdirSync(join(root, 'voice'), { recursive: true })
   const audio = process.env.YT_TEST_WHISPER_MODEL ? { model: process.env.YT_TEST_WHISPER_MODEL } : {}
   writeFileSync(join(root, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'p1' }, paths: { output: join(dir, 'out') }, audio }))
-  assert.equal(spawnSync('say', ['-o', join(root, 'take1.aiff'), 'In 1986, about 40% of the tools were well-known.']).status, 0)
+  const said = speak(join(root, 'take1.aiff'), 'In 1986, about 40% of the tools were well-known.')
+  if (!said.ok) return t.skip(said.skip)
   writeFileSync(join(root, 'voiceover.txt'), 'In 1986, about 40% of the tools were well-known.\n')
   const run = (...a) => spawnSync(process.execPath, [cli, ...a], { cwd: root, encoding: 'utf8', env: { ...process.env, YT_PROJECT: '' } })
-  const t = run('transcribe', 'take1.aiff')
-  assert.equal(t.status, 0, t.stderr)
+  const tr = run('transcribe', 'take1.aiff')
+  assert.equal(tr.status, 0, tr.stderr)
   const s = run('script-check', join(dir, 'out', 'audio', 'take1.words.json'))
   assert.equal(s.status, 0, s.stdout)
 })

@@ -71,7 +71,7 @@ test('sayAvailable is false when the runner reports ENOENT, true when say runs',
   assert.equal(sayAvailable({ run: () => ({ status: 1 }) }), false)
 })
 
-const hasSay = !spawnSync('say', ['-v', '?']).error
+const hasSay = !spawnSync('say', ['-v', '?'], { timeout: 10000, killSignal: 'SIGKILL' }).error // a stuck speech service skips, never hangs the suite
 test('real say and ffmpeg make a short line', { skip: !hasSay && 'say is not installed' }, async () => {
   const dir = tmp()
   const f = await tts('Hi.', voice, dir)
