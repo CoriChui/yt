@@ -17,11 +17,12 @@ const STOP_WORDS = new Set(['wav', 'mp3', 'ogg', 'flac', 'm4a', 'mixkit', 'esm',
 /** Lower case words of a library path: split on separators and camelCase; numbers, stop words and one-letter bits are dropped. */
 export function wordsOf(relPath) {
   const parts = String(relPath)
-    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
-    .replace(/([A-Z])([A-Z][a-z])/g, '$1 $2')
+    .normalize('NFC')
+    .replace(/([\p{Ll}\p{N}])(\p{Lu})/gu, '$1 $2')
+    .replace(/(\p{Lu})(\p{Lu}\p{Ll})/gu, '$1 $2')
     .toLowerCase()
-    .split(/[^a-z0-9]+/);
-  return [...new Set(parts.filter((w) => w.length > 1 && !/^\d+$/.test(w) && !STOP_WORDS.has(w)))];
+    .split(/[^\p{L}\p{M}\p{N}]+/u);
+  return [...new Set(parts.filter((w) => w.length > 1 && !/^\p{N}+$/u.test(w) && !STOP_WORDS.has(w)))];
 }
 
 /** A stable id for a file, or for one take of it. */
@@ -86,9 +87,16 @@ export function buildIndex({ libraryDir, measure = defaultMeasure, regionsOf = d
       for (const e of old) entries.push({ ...e, ...meta });
       continue;
     }
-    const m = measure(abs);
+    let m;
+    let takes;
+    try {
+      m = measure(abs);
+      takes = regionsOf(abs);
+    } catch (e) {
+      notOffered.push({ file, why: `could not be read: ${String(e.message).split('\n')[0].slice(0, 120)}` });
+      continue;
+    }
     const base = { file, ...meta, peakDb: m.peakDb, words: wordsOf(file), size: st.size, mtimeMs: st.mtimeMs };
-    const takes = regionsOf(abs);
     if (!takes.length) entries.push({ id: entryId(file), ...base, durSec: m.durSec, region: null });
     else for (const region of takes) entries.push({ id: entryId(file, region), ...base, durSec: Math.round((region.end - region.start) * 1000) / 1000, region });
   }

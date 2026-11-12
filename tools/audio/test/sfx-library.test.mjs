@@ -8,7 +8,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 
 import { buildIndex, entryId, loadIndex, rankAlternatives, readHouse, readManifest, wordsOf, writeHouse, writeIndex } from '../lib/sfx-library.mjs';
-import { parseSilence } from '../lib/sfx-regions.mjs';
+import { detectRegions, parseSilence } from '../lib/sfx-regions.mjs';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'yt-sfx-lib-test-'));
 function tone(file) {
@@ -133,4 +133,81 @@ test('rankAlternatives: house first, current excluded, limit, query', () => {
   assert.equal(rankAlternatives({ entries, house: [], current: cur, limit: 1 }).length, 1);
   const q = rankAlternatives({ entries: [E('o/click.wav'), E('o/soft-click.wav')], house: [], current: null, query: 'soft click', limit: 8 });
   assert.equal(q[0].file, 'o/soft-click.wav');
+});
+
+test('buildIndex: one file that cannot be read does not stop the run', () => {
+  const dir = library(['a/good.wav', 'a/bad.wav'], [rec('a/good.wav'), rec('a/bad.wav')]);
+  const measure = (f) => {
+    if (f.endsWith('bad.wav')) throw new Error('ffprobe failed on bad.wav\nsecond line');
+    return fakeMeasure();
+  };
+  const { entries, notOffered } = buildIndex({ libraryDir: dir, measure, regionsOf: noRegions });
+  assert.deepEqual(entries.map((e) => e.file), ['a/good.wav']);
+  assert.equal(notOffered.length, 1);
+  assert.equal(notOffered[0].file, 'a/bad.wav');
+  assert.match(notOffered[0].why, /^could not be read: ffprobe failed on bad\.wav$/);
+});
+
+test('buildIndex: a take search that fails also names the file', () => {
+  const dir = library(['a/x.wav'], [rec('a/x.wav')]);
+  const regionsOf = () => {
+    throw new Error('silencedetect broke');
+  };
+  const { entries, notOffered } = buildIndex({ libraryDir: dir, measure: fakeMeasure, regionsOf });
+  assert.equal(entries.length, 0);
+  assert.match(notOffered[0].why, /could not be read: silencedetect broke/);
+});
+
+test('wordsOf: words from any alphabet', () => {
+  assert.deepEqual(wordsOf('звуки/Мягкий_клик-03.wav'), ['звуки', 'мягкий', 'клик']);
+  assert.deepEqual(wordsOf('café-hit.wav'), ['café', 'hit']);
+  // a name typed with a combining accent is the same word as the composed one
+  assert.deepEqual(wordsOf('café-hit.wav'), ['café', 'hit']);
+  assert.deepEqual(wordsOf('ÜberKlick.wav'), ['über', 'klick']);
+});
+
+test('buildIndex: a file with the same size and mtime is reused; a new mtime is measured again', () => {
+  const dir = library(['a/x.wav'], [rec('a/x.wav')]);
+  const first = buildIndex({ libraryDir: dir, measure: fakeMeasure, regionsOf: noRegions });
+  let measured = 0;
+  const measure = (f) => (measured++, fakeMeasure(f));
+  buildIndex({ libraryDir: dir, measure, regionsOf: noRegions, previous: first });
+  assert.equal(measured, 0);
+  const f = path.join(dir, 'inbox', 'a', 'x.wav');
+  fs.utimesSync(f, new Date(), new Date(Date.now() + 60_000));
+  buildIndex({ libraryDir: dir, measure, regionsOf: noRegions, previous: first });
+  assert.equal(measured, 1);
+});
+
+test('buildIndex: a file with takes is reused as all its takes, with the manifest read again', () => {
+  const dir = library(['a/long.wav'], [rec('a/long.wav')]);
+  const regionsOf = () => [{ start: 0, end: 0.1 }, { start: 0.1, end: 0.2 }];
+  const first = buildIndex({ libraryDir: dir, measure: fakeMeasure, regionsOf });
+  fs.writeFileSync(path.join(dir, 'inbox', 'manifest.json'), JSON.stringify([rec('a/long.wav', { licence_proof: 'new-proof.pdf', licence: 'CC-BY 4.0' })]));
+  let calls = 0;
+  const second = buildIndex({ libraryDir: dir, measure: () => (calls++, fakeMeasure()), regionsOf: () => (calls++, []), previous: first });
+  assert.equal(calls, 0);
+  assert.deepEqual(second.entries.map((e) => e.id), first.entries.map((e) => e.id));
+  assert.ok(second.entries.every((e) => e.proof === 'new-proof.pdf' && e.licence === 'CC-BY 4.0'));
+});
+
+function sine(file, sec) {
+  const r = spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', `sine=frequency=440:duration=${sec}`, file]);
+  assert.equal(r.status, 0, String(r.stderr));
+  return file;
+}
+
+test('detectRegions: a short file gives no takes and runs no silence search', () => {
+  const f = sine(path.join(tmp(), 'short.wav'), 0.5);
+  const run = () => assert.fail('ffmpeg must not be called for a short file');
+  assert.deepEqual(detectRegions(f, { run }), []);
+});
+
+test('detectRegions: one take gives [], two takes give both, a failing run throws', () => {
+  const f = sine(path.join(tmp(), 'long.wav'), 5);
+  const ok = (stderr) => () => ({ status: 0, stderr });
+  assert.deepEqual(detectRegions(f, { run: ok('') }), []);
+  const two = 'silence_start: 1.5\nsilence_end: 2 | silence_duration: 0.5\n';
+  assert.equal(detectRegions(f, { run: ok(two) }).length, 2);
+  assert.throws(() => detectRegions(f, { run: () => ({ status: 1, stderr: 'boom' }) }), /could not look for takes/);
 });
