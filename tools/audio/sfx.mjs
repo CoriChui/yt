@@ -1,12 +1,16 @@
 // yt audio sfx list          the sound library (config audio.sfx.dir) against its SOURCES.md (config audio.sfx.sources)
 // yt audio sfx check [cut]   the cut list's sound cues: each one's file, level and the ceiling the voice sets
+// yt audio sfx index         measure the sound library (config audio.sfx.library, its inbox/) into index.json
+// yt audio sfx find <words...> [--limit N]   search the index by file and folder names
 //
 // The library holds licensed files only (AGENTS.md and the motion spec: nothing synthesised or agent-made). Every
 // file has a SOURCES line: name | URL | licence | date.
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { cueCeilingDb, peakDb, sfxDir, sfxSettings, sfxSources } from './lib/sfx.mjs';
+import { isRecording } from '../../hooks/lib/context.mjs';
+import { cueCeilingDb, peakDb, sfxDir, sfxLibrary, sfxSettings, sfxSources } from './lib/sfx.mjs';
+import { buildIndex, loadIndex, rankAlternatives, readHouse, writeIndex } from './lib/sfx-library.mjs';
 import { readCut } from '../roughcut/lib/cut.mjs';
 
 const SOUND = /\.(wav|mp3|ogg|flac|aif|aiff|m4a)$/i;
@@ -98,5 +102,41 @@ export function sfx(ctx, argv, { fail, readCutFile, voiceFile }) {
     if (bad) fail(`${bad} cue(s) use a file with no SOURCES line`);
     return;
   }
-  fail('usage: yt audio sfx list | check [cut.json]');
+  if (sub === 'index') {
+    if (rest.length) fail('usage: yt audio sfx index');
+    if (isRecording(ctx.config, ctx.root)) fail('OBS is recording; this measures sound with ffmpeg and would make the recording stutter. Run it after yt rec stop.');
+    const lib = sfxLibrary(ctx.config);
+    let index;
+    try {
+      index = buildIndex({ libraryDir: lib, previous: loadIndex(lib) });
+    } catch (e) {
+      fail(e.message);
+    }
+    writeIndex(lib, index);
+    const counts = {};
+    for (const e of index.entries) counts[e.source] = (counts[e.source] ?? 0) + 1;
+    const summary = Object.entries(counts).map(([k, v]) => `${k} ${v}`).join(', ');
+    console.log(`${index.entries.length} sounds offered (${summary})`);
+    for (const n of index.notOffered) console.log(`  not offered: ${n.file} (${n.why})`);
+    return;
+  }
+  if (sub === 'find') {
+    const words = [];
+    let limit = sfxSettings(ctx.config).alternatives;
+    for (let i = 0; i < rest.length; i++) {
+      if (rest[i] === '--limit') {
+        limit = Number(rest[++i]);
+        if (!Number.isInteger(limit) || limit < 1) fail('--limit needs a whole number of 1 or more');
+      } else words.push(rest[i]);
+    }
+    if (!words.length) fail('usage: yt audio sfx find <words...> [--limit N]');
+    const lib = sfxLibrary(ctx.config);
+    const index = loadIndex(lib);
+    if (!index) fail('no index yet: run yt audio sfx index first');
+    const found = rankAlternatives({ entries: index.entries, house: readHouse(lib), current: null, query: words.join(' '), limit });
+    if (!found.length) console.log(`nothing in the library matches "${words.join(' ')}"`);
+    for (const e of found) console.log(`${e.id}  ${e.durSec.toFixed(2)} s  ${e.source}  ${e.licence}  ${e.file}`);
+    return;
+  }
+  fail('usage: yt audio sfx list | check [cut.json] | index | find <words...> [--limit N]');
 }
