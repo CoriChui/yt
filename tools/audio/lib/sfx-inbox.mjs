@@ -63,7 +63,7 @@ function move(from, to) {
 }
 
 /** A name free in dir: the name itself, or "name (2).ext", "name (3).ext"... */
-function freeName(dir, name) {
+export function freeName(dir, name) {
   if (!fs.existsSync(path.join(dir, name))) return name;
   const ext = path.extname(name);
   const base = name.slice(0, name.length - ext.length);
@@ -71,7 +71,7 @@ function freeName(dir, name) {
 }
 
 /** The file in dir with exactly these bytes, or null (size first, then sha256). */
-function sameBytes(dir, file) {
+export function sameBytes(dir, file) {
   if (!fs.existsSync(dir)) return null;
   const size = fs.statSync(file).size;
   let h = null;

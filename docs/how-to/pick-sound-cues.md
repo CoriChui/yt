@@ -30,6 +30,23 @@ Each cue of the cut, at its timeline time, with the file, gain and pitch. You ca
 
 The studio and `find` print a Freesound search link, limited to CC0 sounds of at most 6 seconds (`audio.sfx.freesound.maxSec`). Open it in your own browser, listen, and download the sound there. Then run `yt audio sfx inbox`. The tool uses no Freesound API and no key: the API's terms allow free use only for non-commercial projects, and the channel is monetized. So it uses the website search link, and reads the public sound page of each file you download. Only CC0 is filed, so no credit line is ever owed.
 
+## Epidemic Sound
+
+The channel pays for an Epidemic Sound subscription. Its sounds are good to use, with conditions:
+
+- A video is cleared only if it is published while the subscription is active, and the channel is safelisted with Epidemic. Trial downloads are not cleared.
+- So the licence is a subscription licence, not a forever one. The record says `Epidemic Sound subscription`, and the sound's SOURCES line carries that text, so the condition stays visible next to the file.
+- Epidemic sounds never join the house set. The house page lists them without a star (`subscription: not for the house set`), the server refuses a star, and the export refuses one that got into `house.json`. The house set stays forever-licensed.
+- They are offered everywhere else: `find` lists them, and the studio shows the licence in the alternatives row and in the current cue's line. `apply --write` copies the file into the cue folder and writes its SOURCES line with the licence and the track page.
+
+Both routes end in the same command, `yt audio sfx add <file...> --source epidemic --id <epidemic id> --title "<title>" [--page <url>] [--kind sfx|music]`. It copies each file into `inbox/epidemic/` and appends a record to `inbox/manifest.json`: the licence text, the licence URL (`https://www.epidemicsound.com/licensing/`), the track page (from `--page`, else built from the id: `.../sound-effects/tracks/<id>/` for sfx, `.../track/<id>/` for music), the id, the title and the local date. `--kind music` files it as `epidemic-music`. Then it re-indexes.
+
+The same rules as `inbox` apply. It never overwrites: a name clash gets ` (2)`, and a copy of a file already filed goes to `raw/duplicates/` with no new record. It reads the manifest first and refuses a broken one before anything is copied, and writes it atomically. It copies, so the source file stays where it was. It refuses while OBS records.
+
+The MCP route: an agent downloads the track through the Epidemic MCP server, by track id, into a scratch folder. Then it runs `yt audio sfx add` on the file with that id and the track's title.
+
+The browser route: download the sound on the Epidemic site (choose WAV or MP3 in your account preferences), then run `yt audio sfx add` on the file in `~/Downloads` with the id from the track page address. `yt audio sfx inbox` does not pick these files up. Epidemic's file names are not documented, so it cannot tell them from other downloads, and `add` is the only way in.
+
 ## Where the files live
 
 - The library: `~/Movies/yt/sfx` (`audio.sfx.library`). Filed downloads sit in `inbox/<source>/` with a licence record each in `inbox/manifest.json`. The index is `index.json`.
