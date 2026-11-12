@@ -14,6 +14,18 @@ export function decisionsFrom(text) {
   return out
 }
 
+/** List lines in the Decisions section that decisionsFrom does not read, so they are never dropped in silence: [{ line, text }], line 1-based. */
+export function unreadDecisionLines(text) {
+  const out = []
+  let inside = false
+  String(text ?? '').split('\n').forEach((line, i) => {
+    if (/^##\s/.test(line)) { inside = /^##\s+Decisions\s*$/i.test(line); return }
+    if (!inside || !/^\s*(?:[-*+]|\d+[.)])\s/.test(line)) return
+    if (!/^\s*-\s*(D\d+)\s*\(([^)]*)\):\s*(.+?)\s*$/.test(line)) out.push({ line: i + 1, text: line.trim() })
+  })
+  return out
+}
+
 /** { uncovered: [decision], unknown: [{ id, beat }] } where beat is 1-based, or 0 for an explicit cut. */
 export function coverage(decisions, cut) {
   const known = new Set(decisions.map(d => d.id))

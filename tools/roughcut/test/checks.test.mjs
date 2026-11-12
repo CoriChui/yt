@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { loadConfig } from '../../core/lib/project.mjs'
 import { validate } from '../../core/lib/validate.mjs'
-import { coverage, decisionsFrom } from '../lib/coverage.mjs'
+import { coverage, decisionsFrom, unreadDecisionLines } from '../lib/coverage.mjs'
 import { honesty } from '../lib/honesty.mjs'
 import { linePicture } from '../lib/picture.mjs'
 import { analyzeStory } from '../lib/story.mjs'
@@ -33,6 +33,18 @@ test('decisions are read from the Decisions section only', () => {
   assert.deepEqual(decisionsFrom(scratchpad).map(d => d.id), ['D1', 'D2', 'D3'])
   assert.equal(decisionsFrom(scratchpad)[0].text, 'open on the timer ringing')
   assert.deepEqual(decisionsFrom('# no decisions here'), [])
+})
+
+test('a list line in the Decisions section that is not read as a decision is named with its line number', () => {
+  const pad = ['# Pad', '## Decisions', 'One line per decision.', '', '- D1 (2026-11-09 10:00): kept', '- D2: no date', '* D3 (2026-11-09): star bullet', '1. D4 (2026-11-09): numbered', '- **D5** (2026-11-09): bold id', '## Open items', '- D9: not in the section'].join('\n')
+  assert.deepEqual(decisionsFrom(pad).map(d => d.id), ['D1'])
+  assert.deepEqual(unreadDecisionLines(pad), [
+    { line: 6, text: '- D2: no date' },
+    { line: 7, text: '* D3 (2026-11-09): star bullet' },
+    { line: 8, text: '1. D4 (2026-11-09): numbered' },
+    { line: 9, text: '- **D5** (2026-11-09): bold id' },
+  ])
+  assert.deepEqual(unreadDecisionLines(scratchpad), [])
 })
 
 test('coverage: a decision maps to a beat or an explicit cut', () => {

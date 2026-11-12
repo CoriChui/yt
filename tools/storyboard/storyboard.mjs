@@ -21,7 +21,7 @@ import { isRecording } from '../../hooks/lib/context.mjs';
 import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs';
 import { cutHash } from '../roughcut/lib/cut-hash.mjs';
 import { readCut } from '../roughcut/lib/cut.mjs';
-import { decisionsFrom } from '../roughcut/lib/coverage.mjs';
+import { decisionsFrom, unreadDecisionLines } from '../roughcut/lib/coverage.mjs';
 import { paperEdit } from '../roughcut/lib/paper.mjs';
 import { motionListFor } from '../roughcut/lib/shot-beats.mjs';
 import { verifyDir } from '../roughcut/verify.mjs';
@@ -116,6 +116,7 @@ function readScratchpad(dir) {
   if (!existsSync(f)) return null;
   try {
     const text = readFileSync(f, 'utf8');
+    for (const u of unreadDecisionLines(text)) note(`${f} line ${u.line} is not read as a decision: "${u.text}"; write it as - D1 (YYYY-MM-DD HH:MM): what was decided`);
     if (!decisionsFrom(text).length) {
       note(`${f} has no Decisions list; the decisions lane is left out`);
       return null;

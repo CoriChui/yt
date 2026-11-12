@@ -23,7 +23,7 @@ import { fileURLToPath } from 'node:url'
 import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
 import { readCut } from './lib/cut.mjs'
 import { lint, rawPlacer } from './lib/lint.mjs'
-import { coverage, decisionsFrom } from './lib/coverage.mjs'
+import { coverage, decisionsFrom, unreadDecisionLines } from './lib/coverage.mjs'
 import { honesty } from './lib/honesty.mjs'
 import { linePicture } from './lib/picture.mjs'
 import { runClaims } from './lib/claims-run.mjs'
@@ -111,8 +111,10 @@ function runCoverage(args) {
   const pad = join(root, 'scratchpad.md')
   if (!existsSync(pad)) fail(`${pad} does not exist; the Decisions list lives there`)
   const where = rawPlacer(raw, config)
-  const { uncovered, unknown } = coverage(decisionsFrom(readFileSync(pad, 'utf8')), raw)
+  const padText = readFileSync(pad, 'utf8')
+  const { uncovered, unknown } = coverage(decisionsFrom(padText), raw)
   report('coverage', [
+    ...unreadDecisionLines(padText).map(u => `scratchpad.md line ${u.line} is not read as a decision: "${u.text}"; write it as - D1 (YYYY-MM-DD HH:MM): what was decided`),
     ...uncovered.map(d => `${d.id} (${d.at}) "${d.text}" maps to no beat and no explicit cut; add it to a beat's decisions or to cuts with the reason`),
     ...unknown.map(u => `${u.beat ? where(u.beat - 1) : 'an explicit cut'} names ${u.id}, which is not in the Decisions list of scratchpad.md`),
   ], file)

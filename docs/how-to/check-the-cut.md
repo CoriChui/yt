@@ -25,7 +25,7 @@ Run them in a video folder. Reports name a beat as `beat 3 "label" at 0:07.5 (so
 
 These numbers are provisional. They change when the channel's own retention data replaces them.
 
-`yt cut coverage` checks that every decision in the Decisions list of `scratchpad.md` maps to a beat (`decisions` on the beat) or to an explicit entry in `cuts` with a reason.
+`yt cut coverage` checks that every decision in the Decisions list of `scratchpad.md` maps to a beat (`decisions` on the beat) or to an explicit entry in `cuts` with a reason. Each decision is one line, `- D1 (YYYY-MM-DD HH:MM): what was decided`. A list line in that section written another way is not read as a decision, so coverage names it by line number and fails, and `yt storyboard` notes it.
 
 ## Footage dates
 
