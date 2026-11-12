@@ -163,3 +163,61 @@ test('a missing file and a missing argument are plain errors', () => {
   assert.match(v.run().stderr, /usage: yt audio mixcheck/)
   assert.match(v.run('/nope/x.wav').stderr, /no such file/)
 })
+
+test('the tolerance edges: -13.0 and -15.0 pass, -12.9 and -15.1 fail', () => {
+  const mc = a.mixcheck
+  const base = { tp: -3, lra: 5, window: { start: 4, end: 7, s: -13 }, silences: [], samplePeak: -4 }
+  const level = (i) => judgeMix({ ...base, i }, a, mc).find((c) => c.name === 'integrated').level
+  assert.equal(level(-13.0), 'ok')
+  assert.equal(level(-15.0), 'ok')
+  assert.equal(level(-12.9), 'fail')
+  assert.equal(level(-15.1), 'fail')
+})
+
+test('a video.json can override audio.mixcheck, and bad values are config problems', () => {
+  const own = (mixcheck) => {
+    const dir = mkdtempSync(join(tmpdir(), 'yt-mixcfg-'))
+    writeFileSync(join(dir, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'p1' }, audio: { mixcheck } }))
+    return loadConfig(dir)
+  }
+  const ok = own({ maxJumpLu: 3, silenceSec: 5, silenceDb: -60 })
+  assert.deepEqual(ok.errors, [])
+  assert.deepEqual(ok.config.audio.mixcheck, { maxJumpLu: 3, silenceSec: 5, silenceDb: -60 })
+  assert.equal(own({ maxJumpLu: 3 }).config.audio.mixcheck.silenceSec, 3)
+  assert.ok(own({ maxJumpLu: 40 }).errors.length)
+  assert.ok(own({ silenceSec: 0.1 }).errors.length)
+  assert.ok(own({ silenceDb: -10 }).errors.length)
+  assert.ok(own({ nope: 1 }).errors.length)
+})
+
+test('a silent file is one fail line and exit 1', { skip }, () => {
+  const v = folder()
+  const f = v.make('silent.wav', 'anullsrc=r=48000:cl=mono:d=6')
+  const r = v.run(f)
+  assert.equal(r.status, 1, r.stdout + r.stderr)
+  assert.equal(r.stdout.trim().split('\n')[0], 'fail  no sound in this file')
+  assert.doesNotMatch(r.stderr, /loudnorm/)
+  const j = JSON.parse(v.run(f, '--json').stdout)
+  assert.equal(j.pass, false)
+  assert.deepEqual(j.checks.map((c) => [c.name, c.level]), [['sound', 'fail']])
+})
+
+test('a file under 3 s warns that it is too short for the 3 s check', { skip }, () => {
+  const v = folder()
+  const f = v.make('short.wav', sine(2), 'volume=2.4')
+  const r = v.run(f)
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  assert.match(r.stdout, /^warn {2}loudest 3 s +too short for the 3 s check/m)
+  assert.doesNotMatch(r.stdout, /-120/)
+})
+
+test('a file with no audio track says so', { skip }, () => {
+  const v = folder()
+  const f = join(v.dir, 'video-only.mp4')
+  const m = spawnSync('ffmpeg', ['-nostdin', '-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=black:s=64x64:d=2', '-pix_fmt', 'yuv420p', f], { encoding: 'utf8' })
+  assert.equal(m.status, 0, m.stderr)
+  const r = v.run(f)
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /no audio track in .*video-only\.mp4/)
+  assert.doesNotMatch(r.stderr, /could not read/)
+})

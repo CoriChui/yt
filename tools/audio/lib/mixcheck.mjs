@@ -30,8 +30,8 @@ export function loudestWindow(log) {
   }
   if (!frames.length) return null;
   // The short-term meter has seen less than 3 s before t = 3, so it only counts once the window is full.
-  const last = frames[frames.length - 1].t;
-  const full = last >= SHORT_TERM_SEC ? frames.filter((f) => f.t >= SHORT_TERM_SEC) : frames;
+  const full = frames.filter((f) => f.t >= SHORT_TERM_SEC);
+  if (!full.length) return null;
   let best = full[0];
   for (const f of full) if (f.s > best.s) best = f;
   return { start: Math.max(0, best.t - SHORT_TERM_SEC), end: best.t, s: best.s };
@@ -72,23 +72,31 @@ export function measureMix(file, a, mc, spawn = spawnSync) {
   const run = (list) => {
     const r = spawn('ffmpeg', list, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
     if (r.error) throw new Error(`ffmpeg not found (brew install ffmpeg): ${r.error.message}`);
+    if (/does not contain any stream|Stream map '0:a:0' matches no streams|matches no streams/.test(String(r.stderr))) throw new Error(`no audio track in ${file}`);
     if (r.status !== 0) throw new Error(`ffmpeg could not read ${file}: ${String(r.stderr).trim().split('\n').slice(-3).join(' ')}`);
     return String(r.stderr);
   };
-  const ln = parseLoudnorm(run(args.loudnorm));
+  const lnLog = run(args.loudnorm);
+  // Digital silence: loudnorm prints "-inf" for every value.
+  if (/"input_i"\s*:\s*"-inf"/.test(lnLog)) return { silent: true };
+  const ln = parseLoudnorm(lnLog);
   const scanLog = run(args.scan);
+  const duration = parseDuration(scanLog);
   return {
+    duration,
     i: ln.i,
     tp: ln.tp,
     lra: ln.lra,
     window: loudestWindow(scanLog),
-    silences: parseSilences(scanLog, parseDuration(scanLog)),
+    short: Number.isFinite(duration) && duration < SHORT_TERM_SEC,
+    silences: parseSilences(scanLog, duration),
     samplePeak: parseSamplePeak(scanLog),
   };
 }
 
 /** Each check as { name, level: ok|warn|fail, text, ...data }. The numbers come from measureMix. */
 export function judgeMix(m, a, mc) {
+  if (m.silent) return [{ name: 'sound', level: 'fail', text: 'no sound in this file' }];
   const checks = [];
   const delta = round1(m.i - a.targetLufs);
   const lufsOk = Math.abs(m.i - a.targetLufs) <= a.toleranceLu + 1e-9;
@@ -114,8 +122,10 @@ export function judgeMix(m, a, mc) {
       name: 'loudest3s', level: bad ? 'warn' : 'ok', value: round1(w.s), jumpLu: jump, max: mc.maxJumpLu, start: round1(w.start), end: round1(w.end),
       text: `loudest 3 s ${w.s.toFixed(1)} LUFS at ${fmtTimeline(w.start)}-${fmtTimeline(w.end)}  (${jump > 0 ? '+' : ''}${jump} LU over the whole, limit ${mc.maxJumpLu}${bad ? `: a jump the viewer will notice at ${fmtTimeline(w.start)}` : ''})`,
     });
+  } else if (m.short) {
+    checks.push({ name: 'loudest3s', level: 'warn', value: null, text: 'loudest 3 s too short for the 3 s check' });
   } else {
-    checks.push({ name: 'loudest3s', level: 'warn', value: null, text: 'loudest 3 s no sound found' });
+    checks.push({ name: 'loudest3s', level: 'warn', value: null, text: 'loudest 3 s no window found' });
   }
   const long = m.silences.filter((s) => s.duration > mc.silenceSec);
   checks.push({
