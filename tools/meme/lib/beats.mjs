@@ -1,8 +1,7 @@
 // The cut's beats as the meme suggester sees them: timeline times, the voice line and where it ends.
 import { timelineStarts } from '../../roughcut/lib/timeline.mjs'
+import { voiceEnd as estimateEnd } from '../../roughcut/lib/voice-estimate.mjs'
 import { voicePlan } from '../../roughcut/lib/voice-mix.mjs'
-
-const words = (s) => String(s).trim().split(/\s+/).filter(Boolean).length
 
 // The voice plan when the voice is timed, else null (no voice file, or not timed yet).
 function timedPieces(raw, read, { config, root, plan }) {
@@ -16,7 +15,7 @@ function timedPieces(raw, read, { config, root, plan }) {
 /**
  * [{ n, label, start, end, voice, voiceEnd, shows, peak, evidence, meme }], times in timeline seconds.
  * voiceEnd: where the voice piece ends on the timeline when the voice is timed, else start + voiceAt (default
- * config.audio.lead) + the word count at config.preview.voice.wpm. It is null for a beat with no voice line.
+ * config.audio.lead) + the spoken word count (numerals as words) at config.preview.voice.wpm. It is null for a beat with no voice line.
  */
 export function memeBeats(raw, read, { config, root = null, plan = null }) {
   const starts = timelineStarts(read)
@@ -29,7 +28,7 @@ export function memeBeats(raw, read, { config, root = null, plan = null }) {
     if (voice) {
       const piece = pieces?.find((p) => p.beat === i + 1)
       // a timed piece knows where it ends on the timeline; else the line starts at voiceAt, or the lead, as retime does
-      voiceEnd = piece ? piece.toTimeline(piece.to) : starts[i].start + (b.voiceAt ?? lead) + (words(voice) * 60) / wpm
+      voiceEnd = piece ? piece.toTimeline(piece.to) : estimateEnd(b, starts[i].start, { wpm, lead })
     }
     return {
       n: i + 1,

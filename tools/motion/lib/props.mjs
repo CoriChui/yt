@@ -3,6 +3,7 @@
 // problems out. Scenes that are not listed here are not checked.
 import { markedWords } from '../src/quoteMarks.mjs'
 import { sheetRows } from '../src/notesText.mjs'
+import { MAX_PANES, footageRefs } from '../src/standin.mjs'
 
 const isStr = v => typeof v === 'string' && v.trim() !== ''
 const isNum = v => typeof v === 'number' && Number.isFinite(v)
@@ -53,6 +54,13 @@ const CHECKS = {
     const ats = p.cards.slice(1).map(c => c?.at).filter(isNum)
     if (ats.some((a, i) => i && a <= ats[i - 1])) bad('card times (at) must rise from card to card')
   },
+  StandIn(p, bad) {
+    if (!Number.isInteger(p.panes) || p.panes < 1 || p.panes > MAX_PANES) bad(`panes is a whole number from 1 to ${MAX_PANES}`)
+    if (!Array.isArray(p.captions) || !p.captions.every(c => typeof c === 'string')) bad('captions is a list of text, one per pane')
+    else if (p.captions.length !== p.panes) bad(`captions needs one per pane (${p.panes} panes, ${p.captions.length} captions)`)
+    if (!isStr(p.forWhat)) bad('needs forWhat (what footage this stands in for: it goes in the heading)')
+    if (p.line !== undefined && typeof p.line !== 'string') bad('line is text')
+  },
   Notes(p, bad) {
     if (!Array.isArray(p.pages) || p.pages.length < 1 || p.pages.length > 2) return bad('needs 1 or 2 pages')
     p.pages.forEach((g, i) => {
@@ -67,12 +75,18 @@ const CHECKS = {
   },
 }
 
-/** The problems with a shot's props for scene `comp`: [string] (empty when it is fine or the scene is not listed). */
-export function sceneProblems(comp, props) {
+/**
+ * The problems with a shot's props for scene `comp`: [string] (empty when it is fine or the scene is not listed).
+ * A stand-in (the StandIn scene, or any shot with `standin: true` in `opts`) never points at footage: no file:, dir: or
+ * frame: value at any depth.
+ */
+export function sceneProblems(comp, props, opts = {}) {
   const check = CHECKS[comp]
-  if (!check) return []
   const out = []
-  check(props ?? {}, m => out.push(`${comp}: ${m}`))
+  if (check) check(props ?? {}, m => out.push(`${comp}: ${m}`))
+  if (comp === 'StandIn' || opts?.standin) {
+    for (const r of footageRefs(props ?? {})) out.push(`${comp}: a stand-in never points at footage, but ${r.path} is "${r.text}" (no file:, dir: or frame: value)`)
+  }
   return out
 }
 

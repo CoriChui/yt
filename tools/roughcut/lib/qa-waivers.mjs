@@ -37,6 +37,10 @@ export const RULES = [
   'replayed-footage',
   // words
   'banned-design-word', 'banned-voice-word', 'illustration-label', 'quote-source',
+  // a draft voice in a final (never waivable)
+  'draft-voice-in-final',
+  // a stand-in or a placeholder in a final (never waivable)
+  'standin-in-final',
   // the waiver rules themselves
   'waiver',
 ];
@@ -45,6 +49,9 @@ export const RULES = [
 const RETIRED = ['dead-stretch'];
 const waives = (allow, rule) => allow.some((a) => rule === a || rule.startsWith(`${a}-`));
 const isPrivacy = (name) => name === 'privacy' || name.startsWith('privacy-');
+/** Rules that can never be waived, by exact name or by a family that covers them ("draft", "draft-voice", "standin"). */
+export const NEVER_WAIVABLE = ['draft-voice-in-final', 'standin-in-final'];
+export const isNeverWaivable = (name) => isPrivacy(name) || NEVER_WAIVABLE.some((r) => r === name || r.startsWith(`${name}-`));
 const isKnown = (name) => RETIRED.includes(name) || RULES.some((r) => r === name || r.startsWith(`${name}-`));
 
 /** Waiver problems for the beats: [{ beat, label, rule: 'waiver', severity: 'error', evidence }]. beats carry { n, label, allow, why }. */
@@ -56,6 +63,7 @@ export function checkWaivers(beats) {
     if (!String(b.why ?? '').trim()) err(b, `waives ${b.allow.map((a) => `"${a}"`).join(', ')} with no "why": a waiver needs a written reason in qa.why`);
     for (const a of b.allow) {
       if (isPrivacy(a)) err(b, `waives "${a}": privacy rules cannot be waived; fix what is on screen`);
+      else if (isNeverWaivable(a)) err(b, `waives "${a}": a draft voice or stand-in cannot be waived into a final; use the real voice and real shots`);
       else if (!isKnown(a)) err(b, `waives "${a}", which is no known rule or family (a typo?)`);
     }
   }
@@ -69,7 +77,7 @@ export function applyWaivers(flags, beats) {
   const waived = [];
   for (const f of flags) {
     const b = byN.get(f.beat);
-    if (b && !isPrivacy(f.rule) && f.rule !== 'waiver' && waives(b.allow ?? [], f.rule)) waived.push({ ...f, why: b.why });
+    if (b && !isNeverWaivable(f.rule) && f.rule !== 'waiver' && waives(b.allow ?? [], f.rule)) waived.push({ ...f, why: b.why });
     else kept.push(f);
   }
   const order = (a, b) => a.t - b.t || a.beat - b.beat || a.rule.localeCompare(b.rule) || a.evidence.localeCompare(b.evidence);

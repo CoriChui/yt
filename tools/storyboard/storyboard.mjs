@@ -7,24 +7,30 @@
 // yt storyboard --built [cut.json]   a contact sheet of the BUILT cut: one frame per beat from the built preview,
 //                            the beat number and timeline time on each tile, one image per 12 beats, in
 //                            <out>/storyboard/<cut>-built-N.png. For the critic. Never touches the approval.
+// yt storyboard --draft [cut.json]   the same, then a draft video of the cut (best picture per beat, a temporary
+//                            computer voice) in <out>/storyboard/<cut>-draft.mp4, and the page again with it. A plain
+//                            run never makes a draft; it only shows the last one if it still matches the cut.
 // yt storyboard approve --words "<the owner's words>"   record the owner's yes for the cut as it is now,
 //                                                        once its storyboard was made and shown
 // yt storyboard approve --clear                          void the newest approval (the undo)
 // yt storyboard status                                   approved, stale (with the beats that changed), or not
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 
 import { isRecording } from '../../hooks/lib/context.mjs';
 import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs';
 import { cutHash } from '../roughcut/lib/cut-hash.mjs';
 import { readCut } from '../roughcut/lib/cut.mjs';
+import { decisionsFrom } from '../roughcut/lib/coverage.mjs';
 import { paperEdit } from '../roughcut/lib/paper.mjs';
 import { motionListFor } from '../roughcut/lib/shot-beats.mjs';
 import { verifyDir } from '../roughcut/verify.mjs';
 import { fmtTimeline, timelineStarts } from '../roughcut/lib/timeline.mjs';
+import { makeDraft, readDraft, RECORDING_MESSAGE } from './lib/draft.mjs';
 import { extractFrames, planFrames } from './lib/frames.mjs';
 import { builtPlan, builtPreview, builtTiles, chunk, sheetNames } from './lib/built.mjs';
 import { pickFont, sheetHtml, sheetPng } from './lib/sheet.mjs';
+import { timelinePage } from './lib/timeline-page.mjs';
 import { approvalStatus, approve, clearApproval, readSheetRecord, sheetRecordFile, writeSheetRecord } from './lib/approval.mjs';
 
 const argv = process.argv.slice(2);
@@ -34,7 +40,7 @@ const fail = (msg, code = 1) => {
   console.error(`yt storyboard: ${msg}`);
   process.exit(code);
 };
-const USAGE = 'usage: yt storyboard [--built] [cut.json] | approve [cut.json] --words "<the owner\'s words>" | approve --clear | status [cut.json]';
+const USAGE = 'usage: yt storyboard [--built | --draft] [cut.json] | approve [cut.json] --words "<the owner\'s words>" | approve --clear | status [cut.json]';
 let words = null;
 let clear = false;
 if (sub === 'approve') {
@@ -47,6 +53,8 @@ if (sub === 'approve') {
 }
 const built = !sub && args.includes('--built');
 if (built) args = args.filter((a) => a !== '--built');
+const draft = !sub && !built && args.includes('--draft');
+if (draft) args = args.filter((a) => a !== '--draft');
 if (args.some((a) => a.startsWith('-'))) fail(USAGE, 2);
 
 const root = resolveProjectRoot({ cwd: process.cwd(), env: process.env });
@@ -78,7 +86,12 @@ if (sub === 'approve') {
   }
 }
 if (sub === 'status') {
-  const s = approvalStatus(root, raw, { config, motion: motion?.list ?? null });
+  let s;
+  try {
+    s = approvalStatus(root, raw, { config, motion: motion?.list ?? null });
+  } catch (e) {
+    fail(`${join(root, 'storyboard', 'approvals.jsonl')} could not be read (${String(e?.message ?? e).split('\n')[0]})`);
+  }
   if (s.state === 'broken') fail(s.message);
   if (s.state === 'approved') console.log(`storyboard: approved ${s.approval.at}, "${s.approval.words}"`);
   else if (s.state === 'stale') console.log(`storyboard: not approved any more; changed since ${s.approval.at}: ${s.changed.join(', ')}`);
@@ -86,7 +99,45 @@ if (sub === 'status') {
   process.exit(0);
 }
 
-if (isRecording(config, root)) fail('OBS is recording; taking frames would make the recording stutter. Run it after yt rec stop.');
+const note = (m) => console.error(`yt storyboard: ${m}`);
+// verify's rows, or null. A broken report is already named on stderr by the story numbers (analyzeCut), so it is
+// left out here without a second line.
+function readVerify(cfg, cutFile) {
+  try {
+    const rows = JSON.parse(readFileSync(join(verifyDir(cfg, cutFile), 'report.json'), 'utf8'));
+    return Array.isArray(rows) ? rows : null;
+  } catch {
+    return null;
+  }
+}
+// scratchpad.md as text, or null. One without a Decisions list is named once: the lane is left out.
+function readScratchpad(dir) {
+  const f = join(dir, 'scratchpad.md');
+  if (!existsSync(f)) return null;
+  try {
+    const text = readFileSync(f, 'utf8');
+    if (!decisionsFrom(text).length) {
+      note(`${f} has no Decisions list; the decisions lane is left out`);
+      return null;
+    }
+    return text;
+  } catch (e) {
+    note(`${f} could not be read (${e.message.split('\n')[0]}); the decisions lane is left out`);
+    return null;
+  }
+}
+// approvalStatus, as of now. An approval file that cannot be read is one line and a 'broken' state, never a crash.
+function readApproval(dir, cut, opts) {
+  try {
+    return approvalStatus(dir, cut, opts);
+  } catch (e) {
+    const f = join(dir, 'storyboard', 'approvals.jsonl');
+    note(`${f} could not be read (${e.message.split('\n')[0]}); the approval line says so`);
+    return { state: 'broken', approval: null, changed: [], message: 'the approval could not be read' };
+  }
+}
+
+if (isRecording(config, root)) fail(RECORDING_MESSAGE);
 if (built) {
   try {
     const pv = builtPreview({ config, file, raw, root });
@@ -110,41 +161,58 @@ if (built) {
   }
 }
 try {
-  const dir = join(config.paths.output, 'storyboard');
-  mkdirSync(dir, { recursive: true });
-  const plan = planFrames(raw, { config, motion });
-  const read = readCut(raw, { config });
-  const starts = timelineStarts(read);
-  const sb = config.storyboard ?? {};
-  const tiles = extractFrames(plan, { dir: join(dir, 'frames'), width: sb.tileWidth ?? 640 }).map((p, i) => ({
-    ...p,
-    time: fmtTimeline(starts[i].start),
-    len: starts[i].end - starts[i].start,
-    label: raw.beats[i].label ?? '',
-    scene: raw.beats[i].scene ?? '',
-    voice: raw.beats[i].voice ?? '',
-    evidence: raw.beats[i].evidence ?? '',
-  }));
-  const base = basename(file, '.json');
-  const title = `Storyboard: ${raw.name ?? base}`;
-  const hash = cutHash(raw, { motion: motion?.list ?? null });
-  const html = join(dir, `${base}-storyboard.html`);
-  writeFileSync(html, sheetHtml(tiles, { title, htmlDir: dir, hash }));
-  const png = join(dir, `${base}-storyboard.png`);
-  sheetPng(tiles, png, { columns: sb.columns ?? 3, tileWidth: sb.tileWidth ?? 640, work: join(dir, 'work'), header: `${title}   Cut ${hash.slice(0, 8)}`, font: pickFont(config) });
-  // written last: approve takes it as proof the owner could see this cut
-  writeSheetRecord(sheetRecordFile(config, file), hash);
-  const paper = join(root, 'paper-edit.md');
-  let verify = null;
-  try {
-    verify = JSON.parse(readFileSync(join(verifyDir(config, file), 'report.json'), 'utf8'));
-  } catch {}
-  writeFileSync(paper, paperEdit(raw, { config, verify, motion: motion?.list ?? null }));
-  const stand = tiles.filter((t) => t.note).length;
-  console.log(`storyboard: cut ${hash.slice(0, 8)}, ${tiles.length} beats, ${fmtTimeline(starts.at(-1).end)} long${stand ? `, ${stand} with a note on the frame` : ''}`);
-  console.log(`  page   ${html}`);
-  console.log(`  sheet  ${png}`);
-  console.log(`  paper  ${paper}`);
+  // the page, made from what is on disk now (the draft included when it is current)
+  const buildPage = ({ quiet = false } = {}) => {
+    const draftNow = readDraft(config, file);
+    const dir = join(config.paths.output, 'storyboard');
+    mkdirSync(dir, { recursive: true });
+    const plan = planFrames(raw, { config, motion });
+    const read = readCut(raw, { config });
+    const starts = timelineStarts(read);
+    const sb = config.storyboard ?? {};
+    const tiles = extractFrames(plan, { dir: join(dir, 'frames'), width: sb.tileWidth ?? 640 }).map((p, i) => ({
+      ...p,
+      time: fmtTimeline(starts[i].start),
+      len: starts[i].end - starts[i].start,
+      label: raw.beats[i].label ?? '',
+      scene: raw.beats[i].scene ?? '',
+      voice: raw.beats[i].voice ?? '',
+      evidence: raw.beats[i].evidence ?? '',
+    }));
+    const base = basename(file, '.json');
+    const title = `Storyboard: ${raw.name ?? base}`;
+    const hash = cutHash(raw, { motion: motion?.list ?? null });
+    const html = join(dir, `${base}-storyboard.html`);
+    // side files, each read here and handed over as plain data. A broken one is one stderr line and is left out.
+    const verify = readVerify(config, file);
+    const scratchpad = readScratchpad(root);
+    const approval = readApproval(root, raw, { config, motion: motion?.list ?? null });
+    // a timeline that cannot be built is one warning and a page without it; the cards are never lost
+    const timeline = timelinePage(raw, { config, file, root, htmlDir: dir, motion: motion?.list ?? null, frames: tiles, verify, approval, scratchpad, draft: draftNow });
+    writeFileSync(html, sheetHtml(tiles, { title, htmlDir: dir, hash, timeline }));
+    const png = join(dir, `${base}-storyboard.png`);
+    sheetPng(tiles, png, { columns: sb.columns ?? 3, tileWidth: sb.tileWidth ?? 640, work: join(dir, 'work'), header: `${title}   Cut ${hash.slice(0, 8)}`, font: pickFont(config) });
+    // written last: approve takes it as proof the owner could see this cut
+    writeSheetRecord(sheetRecordFile(config, file), hash);
+    const paper = join(root, 'paper-edit.md');
+    writeFileSync(paper, paperEdit(raw, { config, verify, motion: motion?.list ?? null }));
+
+    if (quiet) return;
+    const stand = tiles.filter((t) => t.note).length;
+    console.log(`storyboard: cut ${hash.slice(0, 8)}, ${tiles.length} beats, ${fmtTimeline(starts.at(-1).end)} long${stand ? `, ${stand} with a note on the frame` : ''}`);
+    console.log(`  page   ${html}`);
+    console.log(`  sheet  ${png}`);
+    console.log(`  paper  ${paper}`);
+  };
+  buildPage();
+  if (draft) {
+    const r = await makeDraft({ root, config, file, raw, motion }, {});
+    for (const n of r.notes) note(n);
+    console.log(`draft: ${r.dest}`);
+    // once more, so the one command ends with a page that knows the new draft
+    buildPage({ quiet: true });
+  }
 } catch (e) {
-  fail(e.message);
+  // a cut the reader rejects: the problems, then one line saying where to see them all
+  fail(/cut list problems/.test(e.message) && !/yt cut lint/.test(e.message) ? `${e.message.trimEnd()}\n  run yt cut lint` : e.message);
 }

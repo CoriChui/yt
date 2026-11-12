@@ -23,11 +23,13 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
+import { isRecording } from '../../hooks/lib/context.mjs'
 import { expandHome, findProjectRoot, loadConfig } from '../core/lib/project.mjs'
 import { recordMotionRun, whyOf } from '../core/lib/timings.mjs'
 import { PROFILES, assetSignature, changedParts, encodeOptions, keyFile, keyParts, partsFile, profileFile, readKey, renderKey } from './lib/cache.mjs'
 import { sceneProblems } from './lib/props.mjs'
 import { lengthOf, shotProps } from './lib/shots.mjs'
+import { isStandin, standinFlagProblem } from './src/standin.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const CONCURRENCY = 6
@@ -131,6 +133,8 @@ export async function main(args) {
   const runT0 = Date.now()
   const shots = [] // for timings.jsonl: each shot's seconds, frames, whether it was kept, and why it re-rendered
   const { list, config, rel, out, cut } = openList(listFile)
+  // --keys renders nothing, so it stays allowed while OBS records
+  if (!args.includes('--keys') && isRecording(config, list.video ?? findProjectRoot(path.dirname(listFile)))) fail('OBS is recording; this renders with Remotion and ffmpeg and would make the recording stutter. Run it after yt rec stop.')
   const oi = args.indexOf('--only')
   const only = oi >= 0 ? args[oi + 1].split(',') : null
   const still = args.includes('--still')
@@ -145,7 +149,15 @@ export async function main(args) {
 
   const prepare = (shot, prof) => {
     const comp = shot.composition ?? 'Card'
-    const props = resolveMedia(shotProps(list, shot, { config, cut }), prof)
+    const flag = standinFlagProblem(shot)
+    if (flag) fail(flag)
+    const raw = shotProps(list, shot, { config, cut })
+    // a stand-in is checked before the media resolver turns file:, dir: and frame: values into asset paths
+    if (comp === 'StandIn' || isStandin(shot)) {
+      const early = sceneProblems(comp, raw, { standin: true })
+      if (early.length) fail(`${shot.name}: ${early.join('; ')}`)
+    }
+    const props = resolveMedia(raw, prof)
     // a contained picture sits on the backdrop with its corners on the picture itself, so the scene needs the picture's size
     if (comp === 'Picture' && typeof props.image === 'string' && props.imageSize === undefined) {
       const size = pictureSize(path.join(publicDir, props.image))
@@ -153,7 +165,7 @@ export async function main(args) {
     }
     try { props.seconds = lengthOf(shot, props, cut, cut?.fps ?? config.timeline.fps) } catch (e) { fail(e.message) }
     if (!(props.seconds > 0)) fail(`${shot.name}: no length (props.seconds or a cut-list beat)`)
-    const bad = sceneProblems(comp, props)
+    const bad = sceneProblems(comp, props, { standin: isStandin(shot) })
     if (bad.length) fail(`${shot.name}: ${bad.join('; ')}`)
     return { shot, comp, props }
   }

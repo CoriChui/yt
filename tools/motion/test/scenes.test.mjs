@@ -18,7 +18,7 @@ test('Root registers exactly the kept scenes, each sized from its props', () => 
   const root = read('Root.tsx')
   const ids = [...root.matchAll(/\['(\w+)', \w+,/g)].map(m => m[1])
   // KitPreview is the kit's own look-at-it composition, not a scene a video uses
-  assert.deepEqual(ids.sort(), ['Card', 'Deck', 'Doodle', 'Focus', 'KitPreview', 'Lines', 'Notes', 'Picture', 'Quote'])
+  assert.deepEqual(ids.sort(), ['Card', 'Deck', 'Doodle', 'Focus', 'KitPreview', 'Lines', 'Notes', 'Picture', 'Quote', 'StandIn'])
   assert.match(root, /calculateMetadata/)
   assert.match(root, /props\.format/)
 })

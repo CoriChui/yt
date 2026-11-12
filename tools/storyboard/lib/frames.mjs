@@ -15,6 +15,7 @@ import { focusDir, pickFocus } from '../../roughcut/focus.mjs'
 import { readCut } from '../../roughcut/lib/cut.mjs'
 import { shotsByBeat } from '../../roughcut/lib/shot-beats.mjs'
 import { profileFile, readKey } from '../../motion/lib/cache.mjs'
+import { isStandin as standinShot } from '../../motion/src/standin.mjs'
 
 const RENDER = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'motion', 'render.mjs')
 
@@ -41,8 +42,8 @@ export function motionOut(motion, config) {
  */
 function pickMotion(dir, name, keys) {
   const cands = ['final', 'draft'].flatMap((profile) => [
-    { file: profileFile(join(dir, `${name}.png`), profile), key: keys?.still?.[profile], still: true },
-    { file: profileFile(join(dir, `${name}.mp4`), profile), key: keys?.[profile], still: false },
+    { file: profileFile(join(dir, `${name}.png`), profile), key: keys?.still?.[profile], still: true, profile },
+    { file: profileFile(join(dir, `${name}.mp4`), profile), key: keys?.[profile], still: false, profile },
   ]).filter((c) => existsSync(c.file))
   const current = cands.find((c) => c.key && readKey(c.file) === c.key)
   if (current) return { ...current, stale: false }
@@ -53,7 +54,8 @@ function pickMotion(dir, name, keys) {
 /**
  * cut: the raw cut list. motion: { file, list } for the motion list (lib/shot-beats.mjs motionListFor), or
  * null. motionKeys: how the current render keys are found (the motion tool's --keys). Returns per beat
- * { beat, kind: 'footage' | 'focus' | 'motion' | 'placeholder' | 'missing', file?, source?, t?, card?, note? }.
+ * { beat, kind: 'footage' | 'focus' | 'motion' | 'placeholder' | 'missing', file?, source?, t?, card?, note?,
+ * status: 'card' | 'standin' | 'final', why, error? }.
  */
 export function planFrames(cut, { config, motion = null, motionKeys = currentMotionKeys }) {
   if (!Array.isArray(cut.beats) || !cut.beats.length) throw new Error('the cut list has no beats')
@@ -68,32 +70,45 @@ export function planFrames(cut, { config, motion = null, motionKeys = currentMot
   return read.beats.map((b, i) => {
     const raw = cut.beats[i]
     const n = i + 1
-    if (b.kind === 'placeholder') return { beat: n, kind: 'placeholder', card: raw.note || raw.label || 'placeholder' }
-    const source = read.media[b.src]
-    const footage = (note) => {
-      if (!source || !existsSync(source)) return { beat: n, kind: 'missing', note: `${source ? basename(source) : `media ${b.src}`} is missing` }
+    const shot = shotFor.get(n)
+    const isStandin = standinShot(shot)
+    // a placeholder with no shot is a card; with a shot it shows the shot's render once there is one
+    if (b.kind === 'placeholder' && !shot) {
+      return { beat: n, kind: 'placeholder', card: raw.note || raw.label || 'placeholder', status: 'card', why: 'a placeholder, nothing drawn or filmed yet' }
+    }
+    const source = b.kind === 'placeholder' ? null : read.media[b.src]
+    const footage = (note, why) => {
+      if (!source || !existsSync(source)) {
+        const gone = `${source ? basename(source) : `media ${b.src}`} is missing`
+        return { beat: n, kind: 'missing', note: gone, status: 'card', why: gone, error: true }
+      }
       const t = b.inSec + b.durSec / 2
-      return { beat: n, kind: 'footage', source, t, ...(note ? { note } : {}) }
+      return { beat: n, kind: 'footage', source, t, ...(note ? { note } : {}), status: why ? 'standin' : 'final', why: why ?? 'real footage' }
     }
     const mid = b.durSec / (b.speed ?? 1) / 2
-    const shot = shotFor.get(n)
     if (shot || raw.type === 'graphic') {
       const all = shot ? keysOf() : null
       const pick = shot && pickMotion(outDir, shot.name, all?.[shot.name] ?? null)
       if (pick) {
         const note = !pick.stale ? null : all ? 'graphic render is out of date' : 'could not check the graphic render is current: it may be out of date'
         const at = pick.still ? { file: pick.file } : { source: pick.file, t: mid }
-        return { beat: n, kind: 'motion', ...at, ...(note ? { note } : {}) }
+        const wired = b.kind === 'placeholder' ? 'real render, not wired into the cut yet' : 'a current render of the real scene'
+        let st
+        if (pick.stale) st = { status: 'standin', why: `${note}, so it stands in` }
+        else if (isStandin) st = { status: 'standin', why: `${wired}; a drawn stand-in, not the real scene` }
+        else st = { status: 'final', why: pick.profile === 'draft' ? `${wired}, draft size` : wired }
+        return { beat: n, kind: 'motion', ...at, ...(note ? { note } : {}), ...st }
       }
-      return footage('no render yet: the source frame stands in')
+      if (b.kind === 'placeholder') return { beat: n, kind: 'placeholder', card: raw.note || raw.label || 'placeholder', status: 'card', why: 'shot not rendered yet' }
+      return footage('no render yet: the source frame stands in', 'no render yet, the source frame stands in')
     }
     if (raw.fx) {
       const pick = pickFocus(focusDir(config), b)
       if (pick?.file && existsSync(pick.file)) {
-        if (!pick.stale) return { beat: n, kind: 'focus', source: pick.file, t: mid }
-        return footage('push-in render is out of date: the source frame stands in')
+        if (!pick.stale) return { beat: n, kind: 'focus', source: pick.file, t: mid, status: 'final', why: 'a current push-in render' }
+        return footage('push-in render is out of date: the source frame stands in', 'push-in render is out of date, the source frame stands in')
       }
-      return footage('no push-in render yet: the source frame stands in')
+      return footage('no push-in render yet: the source frame stands in', 'no push-in render yet, the source frame stands in')
     }
     return footage()
   })

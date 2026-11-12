@@ -161,3 +161,23 @@ test('yt cut install-resolve writes the next-import path into the installed scri
   assert.ok(src.includes(JSON.stringify(join(base, 'next-import.lua'))), src.slice(0, 400))
   assert.ok(!src.includes('__NEXT_IMPORT__'))
 })
+
+test('yt cut timeline refuses a draft voice.file on every build, before any FCPXML is written', { skip: !has('ffmpeg') && 'no ffmpeg' }, () => {
+  const { dir, out, base } = video({ extra: { voice: { file: 'Movies/tiny/audio/draft-sb-voice-ab12.wav' } } })
+  const r = cut(dir, 'timeline')
+  assert.notEqual(r.status, 0)
+  assert.match(r.stdout + r.stderr, /draft-sb-voice-ab12\.wav/)
+  assert.match(r.stdout + r.stderr, /storyboard draft only.*real recording/)
+  assert.deepEqual(existsSync(out) ? readdirSync(out).filter(f => f.endsWith('.fcpxml')) : [], [])
+  assert.ok(!existsSync(join(base, 'next-import.lua')))
+})
+
+test('a build stops at the timeline step on a draft voice: no preview, qa or Resolve import runs', async () => {
+  const { buildSteps, runBuild } = await import('../build.mjs')
+  const steps = buildSteps('/v/cut.json', { config, root: '/v', resolve: true })
+  const ran = []
+  const r = await runBuild(steps, { logDir: tmp(), label: 'x', print: () => {}, run: async s => { ran.push(s.name); return { ok: s.name !== 'timeline', output: 'draft voice' } } })
+  assert.equal(r.ok, false)
+  assert.equal(ran.at(-1), 'timeline')
+  assert.ok(!ran.includes('resolve') && !ran.includes('qa'))
+})

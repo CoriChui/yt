@@ -1,6 +1,7 @@
 // The checks behind yt doctor. Each returns { name, level, detail, fix? } where
 // level is 'ok', 'warn' or 'fail'. All inputs are injected so tests stay offline.
 import { dirname, join } from 'node:path'
+import { draftVoiceProblems } from '../../core/lib/draft-voice.mjs'
 import { findBannedWord } from '../../core/lib/text-rules.mjs'
 
 const ok = (name, detail) => ({ name, level: 'ok', detail })
@@ -175,6 +176,15 @@ export function checkScreenRecording(run) {
     if (String(run()).trim() === 'true') return ok('screen recording', 'the terminal may take window screenshots')
   } catch { /* fall through */ }
   return warn('screen recording', 'the terminal may not take window screenshots, so the watchdog cannot see a stalled capture', fix)
+}
+
+// A temporary computer voice must never be what a final uses: voice.file must not be a draft voice file.
+// Same test as the QA rule draft-voice-in-final. Returns the doctor shape plus { ok, message }.
+export function checkDraftVoice(config, root) {
+  const problems = draftVoiceProblems({ config, root })
+  if (!problems.length) return { ...ok('draft voice', 'voice.file is not a draft voice'), ok: true, message: 'voice.file is not a draft voice' }
+  const message = problems.join('; ')
+  return { ...fail('draft voice', message, 'set voice.file in video.json to the recorded voice (a draft voice is for the storyboard draft only)'), ok: false, message }
 }
 
 // The up-arrow guard is live: run() lists an interactive zsh's zshaddhistory hooks.

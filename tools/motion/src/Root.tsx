@@ -11,6 +11,7 @@ import { Lines } from './Lines';
 import { Notes } from './Notes';
 import { Picture } from './Picture';
 import { Quote } from './Quote';
+import { StandIn } from './StandIn';
 import { KitPreview } from './kit/Preview';
 import { Format } from './theme';
 
@@ -27,7 +28,8 @@ const scenes: [string, React.FC<any>, Defaults][] = [
   ['Quote', Quote, { seconds: 5, text: 'A quote', who: 'Someone', source: 'a log' }],
   ['Deck', Deck, { seconds: 6, cards: [{ title: 'First' }, { title: 'Second' }] }],
   ['KitPreview', KitPreview, { seconds: 12 }],
-  ['Notes', Notes, { seconds: 5, pages: [{ lines: ['A line of text'] }] }],
+  ['StandIn', StandIn, { seconds: 6, panes: 4, captions: ['One', 'Two', 'Three', 'Four'], forWhat: 'the four-pane layout' }],
+  ['Notes', Notes,{ seconds: 5, pages: [{ lines: ['A line of text'] }] }],
 ];
 
 export const Root: React.FC = () => (

@@ -188,7 +188,7 @@ test('prop checks: a good shot has no problems, and a scene that is not listed i
   assert.deepEqual(sceneProblems('Picture', ok), [])
   assert.deepEqual(sceneProblems('Card', {}), [])
   assert.deepEqual(sceneProblems('Whatever', null), [])
-  assert.deepEqual(CHECKED_SCENES.sort(), ['Deck', 'Doodle', 'Lines', 'Notes', 'Picture', 'Quote'])
+  assert.deepEqual(CHECKED_SCENES.sort(), ['Deck', 'Doodle', 'Lines', 'Notes', 'Picture', 'Quote', 'StandIn'])
 })
 
 test('prop checks: Picture', () => {

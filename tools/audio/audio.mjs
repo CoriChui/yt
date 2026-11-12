@@ -369,7 +369,8 @@ const DRAFT_HINT = 'yt audio picture --draft checks a draft voice (macOS say)';
 /**
  * The draft voice for the voice-to-picture check: { words } when one is made (--draft) or kept from the same lines and
  * voice, else { note }. The wav, words and a key live in <output>/audio as draft-voice.*; the draft is never voice.file
- * and never written to retime.json, so it can't pass for the owner's recording.
+ * and never written to retime.json, so it can't pass for the owner's recording. The QA rule draft-voice-in-final
+ * (tools/core/lib/draft-voice.mjs) refuses a final whose voice.file is one of these files.
  */
 async function draftVoice(ctx, raw, make) {
   const lines = draftLines(raw);

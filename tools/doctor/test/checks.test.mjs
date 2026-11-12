@@ -209,3 +209,16 @@ test('doctor: deno is in the default binaries and brew installs it', () => {
   const [d] = checkBinaries(['deno'], () => null)
   assert.match(d.fix, /brew install deno/)
 })
+
+test('checkDraftVoice fails when voice.file is a draft voice, passes for a recording', async () => {
+  const { checkDraftVoice } = await import('../lib/checks.mjs')
+  const cfg = file => ({ voice: { file }, paths: { output: '/v/out' } })
+  const good = checkDraftVoice(cfg('/v/voice.wav'), '/v')
+  assert.equal(good.level, 'ok')
+  assert.equal(good.ok, true)
+  const bad = checkDraftVoice(cfg('/v/out/audio/draft-sb-voice-ab12.wav'), '/v')
+  assert.equal(bad.level, 'fail')
+  assert.equal(bad.ok, false)
+  assert.match(bad.message, /draft voice/)
+  assert.ok(bad.fix)
+})

@@ -26,6 +26,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { draftVoiceProblems } from '../core/lib/draft-voice.mjs';
 import { expandHome } from '../core/lib/project.mjs';
 import { errorsByRule, writeStepStats } from '../core/lib/timings.mjs';
 import { closure, sceneFile } from '../motion/lib/cache.mjs';
@@ -63,6 +64,7 @@ import { backdropFlags } from './lib/qa-backdrop.mjs';
 import { linearMoves, moveSpeeds, oneStagger, referenceFlag, staggerSets, stripDistance } from './lib/qa-look.mjs';
 import { readStrip, stripFile } from './lib/ref-strip.mjs';
 import { checkApprovedVoice, highlightVoice, readCaptions } from './lib/qa-voice.mjs';
+import { standinProblems } from './lib/qa-standin.mjs';
 import { checkDesignWords, checkIllustrations, checkQuoteSources, checkVoiceWords } from './lib/qa-words.mjs';
 import { voiceInputs } from './lib/voice-mix.mjs';
 import { leakWords } from './verify.mjs';
@@ -199,7 +201,7 @@ export function bandOnScreen(samples, t, { th, frame } = {}) {
 }
 
 /** Rules whose flags belong to the cut as a whole; a --changed run works them out again instead of carrying them over. */
-const GLOBAL_RULES = new Set(['stale-preview', 'length', 'markers', 'offline', 'gap', 'no-render', 'structure', 'continuity', 'same-graphic', 'loudness-step', 'waiver', 'hook-audio', 'voice-approved', 'banned-design-word', 'banned-voice-word', 'one-stagger', 'illustration-label', 'replayed-footage', 'card-row', 'real-footage-count', 'privacy-props', 'privacy-final']);
+const GLOBAL_RULES = new Set(['stale-preview', 'length', 'markers', 'offline', 'gap', 'no-render', 'structure', 'continuity', 'same-graphic', 'loudness-step', 'waiver', 'hook-audio', 'voice-approved', 'banned-design-word', 'banned-voice-word', 'one-stagger', 'illustration-label', 'replayed-footage', 'card-row', 'real-footage-count', 'privacy-props', 'privacy-final', 'draft-voice-in-final', 'standin-in-final']);
 
 /**
  * The key of what a beat shows: the render's key, or for raw footage the clip, its cut and the recording
@@ -934,6 +936,11 @@ export async function check(I) {
   const { plans, fxTargets } = planChecks(I, flag, byN);
   const pixels = await pixelChecks(I, flag, plans, fxTargets, meta);
   if (opts.final) {
+    // a draft voice never reaches a final (not waivable); both preview names, since either can be the one the gate reads
+    const previews = [...new Set([I.previewFile, path.join(I.config.paths.output, 'preview', `${I.cutBase}.mp4`), path.join(I.config.paths.output, 'preview', `${I.cutBase}-focus.mp4`)])];
+    for (const evidence of draftVoiceProblems({ config: I.config, root: I.root, raw: I.raw, previews })) flag(beats[0], 'draft-voice-in-final', 'error', evidence, 0);
+    // a stand-in shot or a leftover placeholder never reaches a final (not waivable)
+    for (const p of standinProblems({ beats, shotFor: I.shotFor })) flag(p.beat, 'standin-in-final', 'error', p.evidence);
     await finalLeakScan(I, flag, flags.slice());
     if (I.finalScan) meta.finalScan = I.finalScan;
   }

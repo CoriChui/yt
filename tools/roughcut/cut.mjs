@@ -24,13 +24,12 @@ import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
 import { readCut } from './lib/cut.mjs'
 import { lint, rawPlacer } from './lib/lint.mjs'
 import { coverage, decisionsFrom } from './lib/coverage.mjs'
-import { honesty, shotText } from './lib/honesty.mjs'
+import { honesty } from './lib/honesty.mjs'
 import { linePicture } from './lib/picture.mjs'
 import { runClaims } from './lib/claims-run.mjs'
 import { footageProblems, readMediaDates } from './lib/footage-dates.mjs'
-import { analyzeStory, formatReport } from './lib/story.mjs'
-import { beatReadText } from '../core/lib/reading.mjs'
-import { timelineStarts } from './lib/timeline.mjs'
+import { formatReport } from './lib/story.mjs'
+import { analyzeCut } from './lib/story-inputs.mjs'
 import { unsafeOverlaps } from './lib/safe-ranges.mjs'
 import { runVerify, verifyDir } from './verify.mjs'
 import { runTimeline } from './build-timeline.mjs'
@@ -67,8 +66,8 @@ function context(args) {
 }
 
 function runLint(args) {
-  const { config, file, raw } = context(args)
-  const { problems } = lint(raw, { config })
+  const { root, config, file, raw } = context(args)
+  const { problems } = lint(raw, { config, motion: motionShots(root) })
   if (!problems.length) {
     // warnings only: beats that cross an unsafe span of their recording (guard 8)
     const ranges = join(config.paths.output, 'verify', 'safe-ranges.json')
@@ -87,24 +86,11 @@ function runLint(args) {
 
 function runStory(args) {
   const { root, config, file, raw } = context(args)
-  let starts
-  try {
-    starts = timelineStarts(readCut(raw, { config }))
-  } catch (e) {
-    fail(`${e.message}\nrun yt cut lint first`)
-  }
-  // what the picture draws besides the cut list's own fields: motion shot text and the text OCR read in the clips
-  const shownText = {}
-  const ocr = verifiedText(config, file) ?? {}
-  const shots = motionShots(root)
-  for (let n = 1; n <= (raw.beats ?? []).length; n++) shownText[n] = `${shotText(shots, n)} ${ocr[n] ?? ''}`
-  const readText = {}
-  ;(raw.beats ?? []).forEach((b, i) => { readText[i + 1] = beatReadText(b, i + 1, shots) })
   let result
   try {
-    result = analyzeStory(raw, { ...config.story, starts, shownText, readText })
+    ;({ result } = analyzeCut(raw, { config, file, root }))
   } catch (e) {
-    fail(`${e.message}`)
+    fail(e.message)
   }
   console.log(args.includes('--json') ? JSON.stringify(result, null, 2) : formatReport(result))
   if (result.findings.some(f => f.level === 'error')) process.exit(1)

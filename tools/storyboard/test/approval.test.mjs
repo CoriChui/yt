@@ -137,6 +137,18 @@ test('status on a cut list with problems names yt cut lint, with no stack trace'
   assert.doesNotMatch(s.stderr, /at .*\.mjs:\d+/)
 })
 
+test('status on an approval file that cannot be read is one plain line and a non-zero exit', () => {
+  const { dir, run } = video()
+  // a folder where the file should be: reading it throws EISDIR
+  mkdirSync(join(dir, 'storyboard', 'approvals.jsonl'), { recursive: true })
+  const s = run('status')
+  assert.notEqual(s.status, 0)
+  assert.equal(s.stdout, '')
+  assert.equal(s.stderr.trim().split('\n').length, 1, s.stderr)
+  assert.match(s.stderr, /^yt storyboard: .*approvals\.jsonl could not be read/)
+  assert.doesNotMatch(s.stderr, /at .*\.mjs:\d+/)
+})
+
 test('yt storyboard takes no frames while OBS records, and the hooks hold it back; approve and status stay free', () => {
   const { dir, run } = video()
   mkdirSync(join(dir, 'base', 'other', 'state'), { recursive: true })

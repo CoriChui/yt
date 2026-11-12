@@ -23,6 +23,39 @@ The storyboard never renders (`tools/storyboard/lib/frames.mjs`):
 
 So the storyboard works on a half-built cut. Notes come back by timeline time, as with every other review. Settings: `storyboard.columns`, `storyboard.tileWidth` and `storyboard.font` in config.
 
+## Read the timeline
+
+The top of the storyboard page is a timeline of the whole cut, drawn before the cards (`tools/storyboard/lib/timeline-html.mjs`). Its times and counts are the ones `yt cut story` and `yt cut lint` print, and every time on it is a timeline time. The lanes, top to bottom:
+
+- Time: a ruler with a tick every 10 s (every 30 s or 60 s on a long cut), and a marker at every beat a `yt cut story` finding names.
+- Scenes: one band per scene, in order. A scene that comes back later is a new band.
+- Beats: one block per beat, as wide as the beat is long. A block never gets narrower than `storyboard.timeline.minBlockPx` (default 6 pixels), so a very short beat can still be clicked. The lanes then widen and scroll, and everything stays lined up. Peaks are marked.
+- Voice: where each voice line starts and how long it runs. The lane's heading says where the timing comes from: estimated (words and the temporary voice's speed, which is a guess), or measured (a recording or a draft voice). A line that runs past its beat shows how far.
+- Picture share: what each beat shows, from its `shows` tag. A meme beat has its own colour. An untagged beat is grey.
+- Decisions: the beats that carry a decision, read from the Decisions list in `scratchpad.md`. The lane is left out when there is no scratchpad or it has no Decisions list. A decision that is on no beat and in no cut is listed under the numbers (the same check as `yt cut coverage`).
+
+The header line under the title counts the beats by picture: "12 final, 6 stand-in, 18 card". Under it is the approval line (approved, no longer matching with the changed beats by timeline time, or not approved yet), read from `storyboard/approvals.jsonl` as of when the page was made. It does not change while the page is open: run `yt storyboard` again to refresh it.
+
+Click a beat to open its side panel: its details, the text of its decisions, the beat's hash, its status and why, and verify's status when `yt cut verify` has run, with the frame when there is one. A verify row counts for a beat only when its number, label and source all match. Left and right arrows go to the previous and next beat. Space plays and pauses when the page has a draft video.
+
+The draft video sits under the header, with a time readout (a timeline time) and the name of the beat that is playing. Make it with `yt storyboard --draft`: the whole cut at draft size, the best picture each beat has, and a temporary computer voice (draft voice). A plain `yt storyboard` never makes one; it only shows the last one while it still matches. While it plays, the red line moves along every lane and the selected beat follows the video. Click a beat or press an arrow key and the video jumps to the start of that beat. The Voice lane says "draft voice, measured" only when the draft is current and has a voice. A draft made without one (no `say`, or `say` failed) keeps the estimate, and the lane's heading says why. Anything the draft noted (no voice, a picture that was gone) is one line under the video.
+
+When the draft is out of date (the cut changed since, or the video is a different length from the cut), the video is gone, or its file cannot be read, the page shows one line with the reason and the command, and play stays off. The lanes, clicks and arrow keys still work.
+
+If the timeline cannot be built, `yt storyboard` prints one line, leaves it out and still writes the cards. A cut list the reader rejects stops the command and points at `yt cut lint`. A broken `motion.json` or `report.json` is named on stderr and left out; a scratchpad without a Decisions list or an approval file that cannot be read is one line too, and the page is still made.
+
+## Early renders and stand-ins
+
+Some scenes do not depend on a recording: a diagram, a title card, a chart of numbers that already exist. Render those early, so the owner judges the real picture and the final reuses the render.
+
+1. Add the scene as a shot in `motion.json` and name its beat. Leave the beat a placeholder if nothing is filmed yet.
+2. Render only that shot: `yt motion render <motion.json> --only <name>` (check `yt rec status` first, and add `--still` for a quick look). The render is kept while its props, its scene code and the look do not change, so the final build reuses it.
+3. Run `yt storyboard`. The beat shows the real render, marked "real render, not wired into the cut yet" while it is still a placeholder.
+
+A scene that does need a recording (a screen that has not been filmed) can have a stand-in: a `StandIn` shot, or any shot with `"standin": true` (true or false, nothing else; `yt cut lint` refuses `"true"` or `1`). A `StandIn` shot is a stand-in whatever its flag says. It is drawn, says "STAND-IN, illustration" in its heading and never points at footage. The page marks it "stand-in". One shot per beat.
+
+A stand-in is replaced, not kept. When the real scene exists, change the shot to it and remove the flag. A stand-in never reaches a final: `yt cut qa --final` and `yt build --final` refuse a cut where a stand-in (a `StandIn` shot, or a shot with `"standin": true`) draws a beat, or a placeholder is still in it, with the rule `standin-in-final`. No waiver covers it, not by name and not by the family name `standin`. Only a final refuses it. A build without `--final` may take a stand-in to Resolve: a placeholder beat plays its slate, but a `graphic` beat drawn by a `StandIn` shot or a `standin` shot plays that render in the preview and the FCPXML, like any working cut.
+
 ## The owner's verdict
 
 - `yt storyboard approve --words "<the owner's words>"` records the owner's yes for the cut as it is now, in `storyboard/approvals.jsonl` in the video folder (tracked). It prints its undo. It refuses when the storyboard on disk was made for another version of the cut (make it with `yt storyboard` and show it first), and when the cut list has problems or no beats.

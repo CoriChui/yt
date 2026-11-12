@@ -55,4 +55,6 @@ A render is kept when nothing it depends on changed: its props, the code of its 
 
 Look at the stills before the video. Check that text does not touch the edges, that the words match the voice, and that the picture is not a stock look.
 
+To render a scene early, before the recording, use `yt motion render <motion.json> --only <name>`. A shot that stands in for footage not filmed yet carries `"standin": true` and is replaced, not kept, when the real scene exists; a final refuses it (`standin-in-final`). The routine is in [judge-a-storyboard.md](judge-a-storyboard.md).
+
 Do not render while OBS records.
