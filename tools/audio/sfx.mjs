@@ -1,4 +1,4 @@
-// yt audio sfx list          the sound library (config audio.sfx.dir, assets/sfx/) against its SOURCES.md
+// yt audio sfx list          the sound library (config audio.sfx.dir) against its SOURCES.md (config audio.sfx.sources)
 // yt audio sfx check [cut]   the cut list's sound cues: each one's file, level and the ceiling the voice sets
 //
 // The library holds licensed files only (AGENTS.md and the motion spec: nothing synthesised or agent-made). Every
@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { cueCeilingDb, peakDb, sfxDir, sfxSettings } from './lib/sfx.mjs';
+import { cueCeilingDb, peakDb, sfxDir, sfxSettings, sfxSources } from './lib/sfx.mjs';
 import { readCut } from '../roughcut/lib/cut.mjs';
 
 const SOUND = /\.(wav|mp3|ogg|flac|aif|aiff|m4a)$/i;
@@ -51,9 +51,9 @@ export function libraryProblems(files, lines) {
 function listing(config) {
   const dir = sfxDir(config);
   const files = fs.existsSync(dir) ? fs.readdirSync(dir) : [];
-  const srcFile = path.join(dir, 'SOURCES.md');
+  const srcFile = sfxSources(config);
   const lines = fs.existsSync(srcFile) ? parseSources(fs.readFileSync(srcFile, 'utf8')) : [];
-  return { dir, files, lines, problems: fs.existsSync(srcFile) ? libraryProblems(files, lines) : [`no SOURCES.md in ${dir}`] };
+  return { dir, files, lines, problems: fs.existsSync(srcFile) ? libraryProblems(files, lines) : [`no SOURCES.md at ${srcFile}`] };
 }
 
 /** The `yt audio sfx` command. helpers: fail, readCutFile, voiceFile from audio.mjs. */

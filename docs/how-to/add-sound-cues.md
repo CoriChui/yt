@@ -1,6 +1,6 @@
 # Add sound cues
 
-A sound cue is a short effect, one per visual event: a tick when a line lands, a soft thud when a card sets down. Cues come from the sound library in `assets/sfx/` and nowhere else. Never make or synthesise a cue. Every file in the folder has a line in `assets/sfx/SOURCES.md` (name, URL, licence, date), so a claim on a file can be answered in minutes. `SOURCES.md` also lists what to download by hand; the folder starts empty.
+A sound cue is a short effect, one per visual event: a tick when a line lands, a soft thud when a card sets down. Cues come from the cue folder (`audio.sfx.dir`, outside the repo) and nowhere else. Never make or synthesise a cue. Every file in the folder has a line in the repo's `assets/sfx/SOURCES.md` (name, URL, licence, date), so a claim on a file can be answered in minutes.
 
 Place cues with an `sfx` list in the cut list:
 
@@ -38,7 +38,7 @@ Each cue ends with a short fade-out, `audio.sfx.tailMs` (150 ms). The cues are m
 
 ## Settings
 
-`audio.sfx` in `config/defaults.json`: `dir` (default `assets/sfx`, relative to the foundation), `maxBelowVoiceDb` (12) and `tailMs` (150). A video's `video.json` can change them.
+`audio.sfx` in `config/defaults.json`: `dir` (default `~/Movies/yt/sfx/assets`, the cue folder outside the repo), `sources` (default `assets/sfx/SOURCES.md`, relative to the foundation), `maxBelowVoiceDb` (12) and `tailMs` (150). A video's `video.json` can change them.
 
 ## In Resolve
 

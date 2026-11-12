@@ -1,4 +1,4 @@
-// Sound cues: short effect sounds from the licensed library (assets/sfx/, each with a line in SOURCES.md),
+// Sound cues: short effect sounds from the licensed library (the cue folder, config audio.sfx.dir; each sound has a line in the repo's SOURCES.md),
 // one quiet cue per visual event. AGENTS.md: from the library only, nothing agent-made, and a cue never
 // peaks above the voice.
 //
@@ -22,14 +22,33 @@ import { memeSettings } from '../../meme/lib/py.mjs';
 import { fileSeconds } from '../../roughcut/lib/music.mjs';
 import { parseTime } from '../../roughcut/lib/timeline.mjs';
 
-export const SFX_DEFAULTS = { dir: 'assets/sfx', maxBelowVoiceDb: 12, tailMs: 150 };
+export const SFX_DEFAULTS = {
+  dir: '~/Movies/yt/sfx/assets',
+  sources: 'assets/sfx/SOURCES.md',
+  library: '~/Movies/yt/sfx',
+  downloads: '~/Downloads',
+  alternatives: 8,
+  studio: { idleMinutes: 60, port: 0 },
+  freesound: { maxSec: 6 },
+  maxBelowVoiceDb: 12,
+  tailMs: 150,
+};
 const DEFAULT_GAIN = -6;
 
-/** config audio.sfx with the defaults under it. */
-export const sfxSettings = (config) => ({ ...SFX_DEFAULTS, ...config?.audio?.sfx });
+/** config audio.sfx with the defaults under it (studio and freesound merge key by key). */
+export const sfxSettings = (config) => {
+  const c = config?.audio?.sfx;
+  return { ...SFX_DEFAULTS, ...c, studio: { ...SFX_DEFAULTS.studio, ...c?.studio }, freesound: { ...SFX_DEFAULTS.freesound, ...c?.freesound } };
+};
 
-/** The library folder, absolute (a relative dir is inside the foundation). */
+/** The cue folder, absolute (a relative dir is inside the foundation). It lives outside the repo by default. */
 export const sfxDir = (config) => path.resolve(FOUNDATION_ROOT, expandHome(sfxSettings(config).dir));
+
+/** The licence list (SOURCES.md), absolute. A relative path is inside the foundation. */
+export const sfxSources = (config) => path.resolve(FOUNDATION_ROOT, expandHome(sfxSettings(config).sources));
+
+/** The sound library folder (inbox, index, cue folder), absolute. */
+export const sfxLibrary = (config) => path.resolve(FOUNDATION_ROOT, expandHome(sfxSettings(config).library));
 
 const round3 = (x) => Math.round(x * 1000) / 1000;
 
@@ -69,7 +88,7 @@ export function readSfx(list, { config = null, dir = sfxDir(config), has = (f) =
       else if (!memeDir) bad('no output folder to find the meme file in');
       else if (!hasMeme(c.file)) bad(`meme file "${c.file}" at ${c.at} is not in the meme folder (${memeDir}); run yt meme get`);
     } else if (typeof c.file !== 'string' || !c.file || c.file !== path.basename(c.file)) bad('file must be a name in the library folder, with no path');
-    else if (!has(c.file)) bad(`file "${c.file}" is not in the sound library (${dir}); see assets/sfx/SOURCES.md`);
+    else if (!has(c.file)) bad(`file "${c.file}" is not in the sound library (${dir}); see ${sfxSources(config)}`);
     const num = (v, d, name, lo, hi) => {
       if (v === undefined) return d;
       if (typeof v !== 'number' || !Number.isFinite(v) || v < lo || v > hi) bad(`${name} is out of range (${lo} to ${hi})`);
@@ -175,7 +194,7 @@ export function limitedSfx(cut, { config, voicePeak, timelineStarts, previewStar
   const mdir = cut.sfx.some((c) => c.meme !== undefined) ? memeDir(config) : null;
   const files = {};
   for (const c of cut.sfx) files[peakKey(c)] = path.join(c.meme === undefined ? dir : mdir, c.file);
-  for (const f of Object.values(files)) if (!fs.existsSync(f)) throw new Error(`sound file missing: ${f} (see assets/sfx/SOURCES.md)`);
+  for (const f of Object.values(files)) if (!fs.existsSync(f)) throw new Error(`sound file missing: ${f} (see ${sfxSources(config)})`);
   const lens = {};
   const placed = placeSfx(cut.sfx, { timelineStarts, previewStarts, fileSec: (f, c) => (lens[peakKey(c)] ??= fileSeconds(files[peakKey(c)])), totalSec });
   const peaks = Object.fromEntries(Object.entries(files).map(([k, p]) => [k, peakDb(p)]));

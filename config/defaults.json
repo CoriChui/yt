@@ -152,7 +152,7 @@
     "targetLufs": -14, "peakDbtp": -1, "peakMargin": 0.5, "lra": 11, "toleranceLu": 1, "rate": 48000, "maxWpm": 180,
     "lead": 0.25, "tail": 0.3, "captionSlack": 0.2, "duckDb": -12,
     "pictureSync": { "beforeSec": 0.5, "afterSec": 1, "ocrStepSec": 0.5, "level": "error" },
-    "sfx": { "dir": "assets/sfx", "maxBelowVoiceDb": 12, "tailMs": 150 },
+    "sfx": { "dir": "~/Movies/yt/sfx/assets", "sources": "assets/sfx/SOURCES.md", "library": "~/Movies/yt/sfx", "downloads": "~/Downloads", "alternatives": 8, "studio": { "idleMinutes": 60, "port": 0 }, "freesound": { "maxSec": 6 }, "maxBelowVoiceDb": 12, "tailMs": 150 },
     "wordTiming": { "dtw": true, "preset": "large.v3.turbo", "offsetSec": 0.14, "calibrated": false }
   },
   "guard": {

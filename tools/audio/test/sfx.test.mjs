@@ -10,7 +10,8 @@ import { test } from 'node:test';
 
 import { readCut } from '../../roughcut/lib/cut.mjs';
 import { lint } from '../../roughcut/lib/lint.mjs';
-import { cueChain, cueCeilingDb, limitCues, limitedSfx, peakDb, placeSfx, readSfx, renderCueFiles, sfxBed, sfxFilter, sfxSettings, toPreviewTime } from '../lib/sfx.mjs';
+import { FOUNDATION_ROOT } from '../../core/lib/foundation.mjs';
+import { cueChain, cueCeilingDb, limitCues, limitedSfx, peakDb, placeSfx, readSfx, renderCueFiles, sfxBed, sfxDir, sfxFilter, sfxSettings, sfxSources, toPreviewTime } from '../lib/sfx.mjs';
 import { voiceMixArgs } from '../../roughcut/lib/voice-mix.mjs';
 
 const has = (names) => (f) => names.includes(f);
@@ -26,8 +27,25 @@ function fixtureTone(dir, name, { hz = 440, sec = 0.5, vol = 0.5 } = {}) {
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'yt-sfx-test-'));
 
 test('sfxSettings: defaults, and the config keys win', () => {
-  assert.deepEqual(sfxSettings({}), { dir: 'assets/sfx', maxBelowVoiceDb: 12, tailMs: 150 });
+  assert.deepEqual(sfxSettings({}), {
+    dir: '~/Movies/yt/sfx/assets',
+    sources: 'assets/sfx/SOURCES.md',
+    library: '~/Movies/yt/sfx',
+    downloads: '~/Downloads',
+    alternatives: 8,
+    studio: { idleMinutes: 60, port: 0 },
+    freesound: { maxSec: 6 },
+    maxBelowVoiceDb: 12,
+    tailMs: 150,
+  });
   assert.equal(sfxSettings({ audio: { sfx: { maxBelowVoiceDb: 15 } } }).maxBelowVoiceDb, 15);
+  assert.deepEqual(sfxSettings({ audio: { sfx: { studio: { port: 5 } } } }).studio, { idleMinutes: 60, port: 5 });
+});
+
+test('the cue folder is outside the repo and the licence list inside', () => {
+  assert.equal(sfxDir({}), path.join(os.homedir(), 'Movies/yt/sfx/assets'));
+  assert.equal(sfxSources({}), path.join(FOUNDATION_ROOT, 'assets/sfx/SOURCES.md'));
+  assert.ok(!sfxDir({}).startsWith(FOUNDATION_ROOT));
 });
 
 test('readSfx: no list is no cues; a good cue is read with its defaults', () => {
