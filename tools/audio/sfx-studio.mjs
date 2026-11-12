@@ -9,9 +9,7 @@
 // Sounds are asked for by library id or by a cue-folder name the cut uses, never by path. It refuses to start while OBS
 // records (it makes the preview copy and measures levels with ffmpeg), and Check Downloads refuses while recording too.
 import { spawnSync } from 'node:child_process';
-import crypto from 'node:crypto';
 import fs from 'node:fs';
-import http from 'node:http';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 
@@ -28,10 +26,10 @@ import { cueCeilingDb, peakDb, sfxDir, sfxLibrary, sfxSettings, sfxSources } fro
 import { fileDownloads, freesoundSearchUrl } from './lib/sfx-inbox.mjs';
 import { isSubscription, loadIndex, normKind, rankAlternatives, readHouse, starHouse, wordsOf } from './lib/sfx-library.mjs';
 import { PICKS_VERSION, diffPicks, matchCues, picksPath, readPicks, writePicks } from './lib/sfx-picks.mjs';
+import { SOUND_TYPES, json, notFound, readBody, send, startTokenServer } from './lib/sfx-server.mjs';
 import { studioPage } from './lib/sfx-studio-page.mjs';
 import { RECORDING, parseSources, reindex } from './sfx.mjs';
 
-const TYPES = { '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.flac': 'audio/flac', '.m4a': 'audio/mp4' };
 const GAIN = -6;
 const round3 = (x) => Math.round(x * 1000) / 1000;
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
@@ -154,53 +152,6 @@ function openPicks({ config, cutAbs, stamp, raw, entryOf, log, now = new Date() 
   const picks = { version: PICKS_VERSION, cut: cutAbs, stamp, base, proposed: seedProposed(base), updated: now.toISOString() };
   writePicks(config, picks);
   return picks;
-}
-
-const send = (res, code, type, body) => {
-  res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
-  res.end(body);
-};
-const json = (res, code, data) => send(res, code, 'application/json', JSON.stringify(data));
-const notFound = (res) => send(res, 404, 'text/plain', 'not found');
-
-/** The request path as decoded segments after the token, or null for a bad path (a segment holding "/", "\" or a dot segment). */
-function segmentsOf(reqUrl, token) {
-  const raw = String(reqUrl).split('?')[0].split('/');
-  if (raw[0] !== '' || raw[1] !== token) return null;
-  const segs = [];
-  for (const s of raw.slice(2)) {
-    let d;
-    try {
-      d = decodeURIComponent(s);
-    } catch {
-      return null;
-    }
-    if (d.includes('/') || d.includes('\\') || d === '.' || d === '..' || d.includes('\0')) return null;
-    segs.push(d);
-  }
-  return segs;
-}
-
-function readBody(req, limit = 1024 * 1024) {
-  return new Promise((resolve, reject) => {
-    let body = '';
-    req.setEncoding('utf8');
-    req.on('data', (c) => {
-      body += c;
-      if (body.length > limit) {
-        reject(new Error('too big'));
-        req.destroy();
-      }
-    });
-    req.on('end', () => {
-      try {
-        resolve(JSON.parse(body));
-      } catch {
-        reject(new Error('the body must be JSON'));
-      }
-    });
-    req.on('error', reject);
-  });
 }
 
 /**
@@ -362,34 +313,22 @@ export async function startStudio(ctx, opts = {}) {
       freesoundMaxSec: s.freesound.maxSec,
     });
 
-  const token = crypto.randomBytes(16).toString('hex');
-  let idle;
-  let stopped;
-  const closed = new Promise((r) => {
-    stopped = r;
-  });
-
   const handle = async (req, res, segs, query) => {
     const [head, ...more] = segs;
     const get = req.method === 'GET';
     const postTo = req.method === 'POST';
     if (get && segs.length === 1 && head === '') return send(res, 200, 'text/html; charset=utf-8', page());
-    if (segs.length === 0 && get) {
-      // the page's links are relative to the token folder
-      res.writeHead(302, { location: `/${token}/`, 'cache-control': 'no-store' });
-      return res.end();
-    }
     if (get && head === 'preview.mp4' && !more.length) return serveFile(req, res, video, 'video/mp4');
     if (get && head === 'sound' && more.length === 1) {
       const e = entries.get(more[0]);
       const abs = e && path.join(lib, 'inbox', e.file);
       if (!e || !fs.existsSync(abs)) return notFound(res);
-      return serveFile(req, res, abs, TYPES[path.extname(e.file).toLowerCase()] ?? 'application/octet-stream');
+      return serveFile(req, res, abs, SOUND_TYPES[path.extname(e.file).toLowerCase()] ?? 'application/octet-stream');
     }
     if (get && head === 'cue' && more.length === 1) {
       const f = cueFiles.get(more[0]);
       if (!f || f.missing || !fs.existsSync(f.abs)) return notFound(res);
-      return serveFile(req, res, f.abs, TYPES[path.extname(more[0]).toLowerCase()] ?? 'application/octet-stream');
+      return serveFile(req, res, f.abs, SOUND_TYPES[path.extname(more[0]).toLowerCase()] ?? 'application/octet-stream');
     }
     if (more.length) return notFound(res);
     if (get && head === 'alternatives') {
@@ -451,46 +390,8 @@ export async function startStudio(ctx, opts = {}) {
     return notFound(res);
   };
 
-  const server = http.createServer((req, res) => {
-    touch();
-    const segs = segmentsOf(req.url, token);
-    if (!segs) return notFound(res);
-    const query = new URL(req.url, 'http://127.0.0.1').searchParams;
-    handle(req, res, segs, query).catch((e) => {
-      if (!res.headersSent) json(res, e.message === 'too big' ? 413 : 400, { error: e.message });
-    });
-  });
-  const stop = () => {
-    clearTimeout(idle);
-    server.close();
-    server.closeIdleConnections?.();
-  };
-  function touch() {
-    clearTimeout(idle);
-    idle = setTimeout(stop, idleMinutes * 60000).unref();
-  }
-  server.on('close', () => stopped());
-  await new Promise((resolve, reject) => {
-    server.once('error', reject);
-    server.listen(port, '127.0.0.1', resolve);
-  });
-  touch();
-  const bound = server.address().port;
-  return {
-    url: `http://127.0.0.1:${bound}/${token}/`,
-    port: bound,
-    token,
-    idleMinutes,
-    picksFile: picksPath(config),
-    closed,
-    close: () =>
-      new Promise((r) => {
-        clearTimeout(idle);
-        if (!server.listening) return r();
-        server.close(() => r());
-        server.closeAllConnections?.();
-      }),
-  };
+  const server = await startTokenServer({ port, idleMinutes, handle });
+  return { ...server, idleMinutes, picksFile: picksPath(config) };
 }
 
 /** The command: starts the studio, prints the link, and runs until Ctrl-C or the idle stop. Throws a plain message on a refusal. */
