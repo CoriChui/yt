@@ -3,7 +3,7 @@
 // foundation repo gets only the commit rule.
 import { extname, isAbsolute, resolve } from 'node:path'
 import { findBannedWord, findEmDashes } from '../../tools/core/lib/text-rules.mjs'
-import { commitSpec, expandPath, gitCall, hits, isInside, realish, touchedPaths, walk } from './shell.mjs'
+import { commitSpec, expandPath, gitCall, isInside, realish, targetHits, touchedPaths, walk } from './shell.mjs'
 
 export { shellParts } from './shell.mjs'
 
@@ -100,10 +100,11 @@ export function decidePreBash(command, ctx, staged) {
   const dirs = rawDirs(ctx)
   let hit = null
   let push = false
-  walk(command, cwd, (inv, words, here) => {
-    if (!hit) {
-      const t = touchedPaths(inv, words, here).find(p => hits(p.path, here, dirs, p.kind))
-      if (t) hit = resolve(here, expandPath(t.path))
+  walk(command, cwd, (inv, words, here, vars) => {
+    // $ parts: filled in from the command, else read as a glob, else (inside raw) a hit
+    for (const p of hit ? [] : touchedPaths(inv, words, here)) {
+      const t = targetHits(p.path, here, dirs, p.kind, vars)
+      if (t !== null) { hit = resolve(here, expandPath(t)); break }
     }
     const git = gitCall(inv, here)
     if (git?.sub === 'push') push = true

@@ -111,3 +111,91 @@ test('addedLines keeps an added line that starts with ++', () => {
   const diff = '+++ b/a.md\n@@ -0,0 +1,2 @@\n+++ looks like a header\n+second\n'
   assert.deepEqual(addedLines(diff).map(a => a.text), ['++ looks like a header', 'second'])
 })
+
+// False denies seen from inside <video>/casts/ (2026-11-13): script text and unset variables read as targets.
+const inCasts = () => ctx({ cwd: `${root}/casts` })
+
+test('a heredoc body is script text, not shell: its regex characters are not write targets', () => {
+  allow(String.raw`python3 - <<EOF
+x = 'a'
+print(1 if x >=0 else 2)
+EOF`, inCasts())
+  allow(String.raw`python3 - <<'EOF'
+import re, sys
+# strip the cast's mode escapes, read only
+for line in open('a.cast'):
+    print(re.sub(r'\x1b[=>()]', '', line))
+EOF`, inCasts())
+  allow("cat <<-EOF | wc -l\n\tit's > here\n\tEOF", inCasts())
+})
+
+test('a variable the command set to a path outside raw is filled in, so writing there is allowed from inside casts', () => {
+  allow("S=/tmp/x.py; printf 'print(1)' > $S; python3 $S", inCasts())
+  allow('S=/tmp/x.py; printf x > $S; python3 $S', inCasts())
+  allow('echo x > "$HOME/notes.txt"', inCasts())
+  allow('T=$(mktemp); echo x > "$T"; rm -f "$T"', inCasts())
+  deny('T=casts/a.cast; echo x > $T')
+  deny('D=casts && rm -f "${D}/a.cast"')
+  deny('export T=raw/a.mp4; tee $T < /dev/null')
+})
+
+// From the independent review (2026-11-13): $ words the guard can't read must not slip a delete through.
+test('a $ part after a literal raw folder is read as a glob in that folder', () => {
+  for (const cmd of ['rm casts/$X', 'rm -rf "casts/${NAME}"', 'rm -rf raw/$1', 'rm -rf casts/"$f"', 'for f in $(ls casts); do rm casts/$f; done',
+    'ls casts | while read f; do rm "casts/$f"; done', 'rm -rf "${OUT:-casts}"']) deny(cmd)
+  // the same shape outside raw stays allowed
+  allow('rm -rf build/$X')
+  allow('rm -f "$TMPFILE"')
+})
+
+test('$(pwd), `pwd` and $PWD are the folder the command runs in', () => {
+  for (const cmd of ['rm -rf "$(pwd)"', 'rm -rf "$(pwd)"/*', 'rm -rf $(pwd)', 'rm -rf `pwd`', 'rm -rf "$PWD"', 'D=$(pwd); rm -rf "$D"']) deny(cmd, inCasts())
+  for (const cmd of ['rm -rf $(pwd)/casts', 'D=$(pwd)/casts; rm -rf $D', 'D="$PWD/casts"; rm -rf "$D"', 'rm -f "$PWD/casts/a.cast"']) deny(cmd)
+  allow('rm -rf "$(pwd)/build"')
+})
+
+test('inside a raw folder, a write target that starts with something unreadable is a hit; reading stays allowed', () => {
+  for (const cmd of ['rm "$X"', 'rm $X', 'rm ./$X', 'rm -rf ${X}/..', 'rm -rf "$(dirname a.cast)"', 'rm -f "$(ls | head -1)"', 'rm -f "$1"',
+    'rm -rf ${OUT:-.}', 'mv "$X" /tmp/', 'echo > "$F"', 'echo x > "$OUT"', 'echo x > ${OUT}/a', 'cat <<EOF > "$OUT"\nx\nEOF',
+    'read -r f <<< a.cast; rm "$f"', 'for f in "$@"; do rm "$f"; done', 'for f in *.cast; do rm "$f"; done']) deny(cmd, inCasts())
+  for (const cmd of ['cat "$X"', 'grep -c x "$F"', 'cp "$X" /tmp/x', 'ffprobe "$(ls | head -1)"', 'echo "$X" > /tmp/out.txt']) allow(cmd, inCasts())
+})
+
+test('a cd or an assignment inside ( ) ends with the subshell', () => {
+  deny('(cd /tmp); rm casts/a.cast')
+  deny('(cd /tmp) && rm casts/a.cast')
+  deny('X=casts/a.cast; (X=/tmp/b); rm $X')
+  deny('(cd casts && rm a.cast)')
+  deny('case x in x) rm casts/a.cast;; esac')
+})
+
+test('scripts given their arguments: sh -c and set -- fill in $0 and $1', () => {
+  deny('sh -c \'rm "$0"\' casts/a.cast')
+  deny('set -- casts/a.cast; rm "$1"')
+})
+
+test('a here-document that a shell runs is read as shell; substitutions in an unquoted one run too', () => {
+  for (const cmd of ['cat <<EOF | bash\nrm casts/a.cast\nEOF', 'cat <<EOF | sh\nrm casts/a.cast\nEOF', 'source /dev/stdin <<EOF\nrm casts/a.cast\nEOF',
+    '. /dev/stdin <<EOF\nrm casts/a.cast\nEOF', "cat <<'EOF' | sudo bash\nrm casts/a.cast\nEOF", 'bash -s <<EOF\nrm casts/a.cast\nEOF',
+    'cat <<EOF\n$(rm -rf casts)\nEOF', 'cat <<EOF\n`rm casts/a.cast`\nEOF', 'echo `rm casts/a.cast`', 'echo "$(rm casts/a.cast)"']) deny(cmd)
+  // a quoted delimiter keeps the body as text, and a heredoc read by another tool is data
+  allow("cat <<'EOF'\n$(rm -rf casts)\nEOF")
+  allow('cat <<"EOF"\n$(rm casts/a.cast)\nEOF')
+  allow('cat <<EOF | wc -l\nrm casts/a.cast\nEOF')
+})
+
+test('real writes into casts are still denied, around heredocs and comments too', () => {
+  deny('echo x > a.cast', inCasts())
+  deny('cat <<EOF > casts/a.cast\nx\nEOF')
+  deny("python3 - <<'EOF'\nprint(1)\nEOF\nrm casts/a.cast")
+  deny('bash <<EOF\nrm casts/a.cast\nEOF')
+  deny("echo ok # it's fine\nrm casts/a.cast")
+  deny('sed -i "" s/a/b/ a.cast', inCasts())
+  // loops, keywords and a cd through a variable do not hide a delete either
+  deny('for f in casts/*.cast; do rm "$f"; done')
+  deny('if true; then rm casts/a.cast; fi')
+  deny('D=casts; cd $D && rm a.cast')
+  deny('n=$((1 << 2)); rm casts/a.cast')
+  // a heredoc with no closing line is read as shell, so nothing hides behind it
+  deny('cat <<EOF\nrm casts/a.cast')
+})
