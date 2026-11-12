@@ -55,10 +55,11 @@ test('index prints the summary and the files it does not offer; find lists match
   const all = yt(dir, 'find', 'click');
   assert.equal(all.status, 0, all.stderr);
   const lines = all.stdout.trim().split('\n');
-  assert.equal(lines.length, 2);
+  assert.equal(lines.length, 3);
+  assert.match(lines[2], /^Freesound: https:\/\/freesound\.org\/search\/\?q=click/);
   assert.match(lines[0], /^[0-9a-f]{12}  0\.\d\d s  kenney  CC0 1\.0  kenney\/(soft|loud)-click\.wav$/);
 
-  assert.equal(yt(dir, 'find', 'click', '--limit', '1').stdout.trim().split('\n').length, 1);
+  assert.equal(yt(dir, 'find', 'click', '--limit', '1').stdout.trim().split('\n').length, 2);
   const bad = yt(dir, 'find', 'click', '--limit', 'x');
   assert.notEqual(bad.status, 0);
   assert.match(bad.stderr, /--limit needs a whole number/);
