@@ -164,3 +164,55 @@ test('inbox files a Mixkit download, re-indexes, and find shows the Freesound li
   assert.match(f.stdout, /^Freesound: https:\/\/freesound\.org\/search\/\?q=soft\+click&f=license/m);
   assert.match(f.stdout, /mixkit\/mixkit-soft-click-1124\.wav/);
 });
+
+// Epidemic Sound browser downloads: the download's Content-Disposition name is "ES_<title> - Epidemic Sound.<wav|mp3>"
+test('classifyDownload reads Epidemic names, with a (1) copy suffix, and leaves other ES_ names alone', () => {
+  const name = 'ES_Games, Video, Negative Answer, Disconnected - Epidemic Sound.wav';
+  assert.deepEqual(classifyDownload(name), { source: 'epidemic', title: 'Games, Video, Negative Answer, Disconnected' });
+  assert.deepEqual(classifyDownload('ES_Soft Tap - Epidemic Sound (1).mp3'), { source: 'epidemic', title: 'Soft Tap' });
+  assert.deepEqual(classifyDownload('es_Soft Tap - epidemic sound.WAV'), { source: 'epidemic', title: 'Soft Tap' });
+  assert.equal(classifyDownload('ES_foo.wav'), null);
+  assert.equal(classifyDownload('ES_foo - Someone Else.wav'), null);
+  assert.equal(classifyDownload('ES_foo - Epidemic Sound.ogg'), null);
+});
+
+test('fileDownloads files Epidemic downloads without an id, sets a copy aside and leaves ES_foo.wav', async () => {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'yt-sfx-inbox-')));
+  const downloads = path.join(root, 'Downloads');
+  const lib = path.join(root, 'lib');
+  fs.mkdirSync(downloads);
+  fs.mkdirSync(path.join(lib, 'inbox'), { recursive: true });
+  const name = 'ES_Games, Video, Negative Answer, Disconnected - Epidemic Sound.wav';
+  fs.writeFileSync(path.join(downloads, name), 'epidemic bytes');
+  fs.writeFileSync(path.join(downloads, name.replace('.wav', ' (1).wav')), 'epidemic bytes');
+  fs.writeFileSync(path.join(downloads, 'ES_foo.wav'), 'other');
+  const r = await fileDownloads({ downloads, libraryDir: lib, readPage: async () => { throw new Error('no page reads for Epidemic'); }, now: NOW });
+  assert.equal(r.filed.length, 1);
+  assert.equal(r.duplicates.length, 1);
+  assert.ok(fs.existsSync(path.join(lib, 'inbox', 'epidemic', name)));
+  assert.ok(fs.existsSync(path.join(downloads, 'ES_foo.wav')));
+  assert.deepEqual(manifestOf(lib), [{
+    file: `epidemic/${name}`,
+    source: 'epidemic',
+    pack_or_category: 'epidemic',
+    licence: 'Epidemic Sound subscription',
+    licence_url: 'https://www.epidemicsound.com/licensing/',
+    page_url: null,
+    licence_proof: `epidemic download, id unknown: ${name}`,
+    epidemic_id: null,
+    title: 'Games, Video, Negative Answer, Disconnected',
+    fetched: '2026-11-13',
+  }]);
+});
+
+test('inbox on the command line says an Epidemic file was filed without an id', () => {
+  const { dir, lib, downloads } = cliSetup();
+  const name = 'ES_Soft Tap - Epidemic Sound.wav';
+  const r0 = spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'sine=frequency=500:duration=0.2', path.join(downloads, name)]);
+  assert.equal(r0.status, 0, String(r0.stderr));
+  const r = yt(dir, 'inbox');
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /filed without an Epidemic id: ES_Soft Tap - Epidemic Sound\.wav; run yt audio sfx add .*--id <uuid>.* to record it/);
+  assert.match(r.stdout, /2 sounds offered \(epidemic 1, mixkit 1\)/);
+  assert.ok(fs.existsSync(path.join(lib, 'inbox', 'epidemic', name)));
+});

@@ -1,7 +1,8 @@
 // yt audio sfx list          the sound library (config audio.sfx.dir) against its SOURCES.md (config audio.sfx.sources)
 // yt audio sfx check [cut]   the cut list's sound cues: each one's file, level and the ceiling the voice sets
 // yt audio sfx index         measure the sound library (config audio.sfx.library, its inbox/) into index.json
-// yt audio sfx inbox        file Freesound and Mixkit downloads (config audio.sfx.downloads) into the library inbox with their licence, then re-index
+// yt audio sfx inbox        file Freesound, Mixkit and Epidemic Sound downloads (config audio.sfx.downloads) into the library inbox with their licence, then re-index
+// yt audio sfx add <file...> --source epidemic --id <id> --title "<title>" [--page <url>] [--kind sfx|music]   file Epidemic Sound downloads with a subscription licence record, then re-index
 // yt audio sfx find <words...> [--limit N]   search the index by file and folder names
 // yt audio sfx apply [cut.json] [--write]   the studio's picks by timeline time; --write copies the new sounds, adds their SOURCES lines and replaces sfx in cut.json
 // yt audio sfx studio [cut.json] [--port N]   a local page: the preview without its library cues, the cues played in the page, swaps saved as picks
@@ -18,6 +19,7 @@ import { isRecording } from '../../hooks/lib/context.mjs';
 import { cueCeilingDb, peakDb, sfxDir, sfxLibrary, sfxSettings, sfxSources } from './lib/sfx.mjs';
 import { buildIndex, loadIndex, rankAlternatives, readHouse, readHouseSet, writeIndex } from './lib/sfx-library.mjs';
 import { exportHouse } from './lib/sfx-house-export.mjs';
+import { addEpidemic } from './lib/sfx-add.mjs';
 import { fileDownloads, freesoundSearchUrl } from './lib/sfx-inbox.mjs';
 import { applyPicks, readPicks } from './lib/sfx-picks.mjs';
 import { readCut } from '../roughcut/lib/cut.mjs';
@@ -148,6 +150,7 @@ export function sfx(ctx, argv, { fail, readCutFile, voiceFile }) {
       (r) => {
         console.log(`${r.filed.length} filed, ${r.left.length} left in Downloads, ${r.duplicates.length} duplicate(s) set aside`);
         for (const f of r.filed) console.log(`  filed: ${path.basename(f.from)} -> ${f.record.file}`);
+        for (const f of r.filed) if (f.record.source === 'epidemic' && f.record.epidemic_id === null) console.log(`  filed without an Epidemic id: ${path.basename(f.from)}; run yt audio sfx add "${path.join(lib, 'inbox', f.record.file)}" --source epidemic --id <uuid> --title "${f.record.title}" to record it`);
         for (const l of r.left) console.log(`  left: ${l.file} (${l.why})`);
         for (const d of r.duplicates) console.log(`  duplicate: ${path.basename(d.from)} -> ${path.relative(lib, d.to)}`);
         if (r.filed.length) reindex(ctx, fail);
@@ -158,6 +161,38 @@ export function sfx(ctx, argv, { fail, readCutFile, voiceFile }) {
         fail(e.message);
       },
     );
+  }
+  if (sub === 'add') {
+    const usage = 'usage: yt audio sfx add <file...> --source epidemic --id <epidemic id> --title "<title>" [--page <url>] [--kind sfx|music]';
+    const files = [];
+    const o = {};
+    for (let i = 0; i < rest.length; i++) {
+      const a = rest[i];
+      if (['--source', '--id', '--title', '--page', '--kind'].includes(a)) {
+        if (i + 1 >= rest.length) fail(usage);
+        o[a.slice(2)] = rest[++i];
+      } else if (a.startsWith('--')) fail(usage);
+      else files.push(a);
+    }
+    if (!files.length || !o.source || !o.id || !o.title) fail(usage);
+    if (o.source !== 'epidemic') fail(`--source ${o.source} is not supported: only epidemic (Freesound and Mixkit go through yt audio sfx inbox)`);
+    refuseWhileRecording(ctx, fail);
+    let r;
+    try {
+      r = addEpidemic({ files: files.map((f) => path.resolve(f)), libraryDir: sfxLibrary(ctx.config), id: o.id, title: o.title, page: o.page ?? null, kind: o.kind ?? 'sfx' });
+    } catch (e) {
+      for (const a of e.added ?? []) console.log(`  added: ${path.basename(a.from)} -> ${a.record.file}`);
+      // what was copied and recorded is in the library now: measure it, then fail with the original error
+      if (e.recorded && e.added?.length) reindex(ctx, fail);
+      fail(e.message);
+    }
+    console.log(`${r.added.length} added, ${r.duplicates.length} duplicate(s) set aside${r.updated.length ? `, ${r.updated.length} given an id` : ''}`);
+    for (const u of r.updated) console.log(`  id recorded: ${path.basename(u.from)} -> ${u.file}`);
+    for (const a of r.added) console.log(`  added: ${path.basename(a.from)} -> ${a.record.file}`);
+    for (const d of r.duplicates) console.log(`  duplicate: ${path.basename(d.from)} -> ${path.relative(sfxLibrary(ctx.config), d.to)}`);
+    console.log('Epidemic sounds are for a video published while the subscription is active, on a safelisted channel. They never join the house set.');
+    if (r.added.length || r.updated.length) reindex(ctx, fail);
+    return;
   }
   if (sub === 'find') {
     const words = [];
@@ -274,5 +309,5 @@ export function sfx(ctx, argv, { fail, readCutFile, voiceFile }) {
     console.log(`Wrote ${r.files.length} files and SOURCES.md to ${path.resolve(pos[0])}.`);
     return;
   }
-  fail('usage: yt audio sfx list | check [cut.json] | index | inbox | find <words...> [--limit N] | apply [cut.json] [--write] | studio [cut.json] [--port N] | house [--max-len S] [--fade S] [--port N] | house export <folder> [--kinds a,b] [--max-len S]');
+  fail('usage: yt audio sfx list | check [cut.json] | index | inbox | add <file...> --source epidemic --id <id> --title <title> | find <words...> [--limit N] | apply [cut.json] [--write] | studio [cut.json] [--port N] | house [--max-len S] [--fade S] [--port N] | house export <folder> [--kinds a,b] [--max-len S]');
 }

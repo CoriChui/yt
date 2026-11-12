@@ -18,7 +18,7 @@ import { readCut } from '../../roughcut/lib/cut.mjs';
 import { cutStampOf } from '../../roughcut/lib/stamp.mjs';
 import { fmtTimeline, parseTime, timelineStarts } from '../../roughcut/lib/timeline.mjs';
 import { readSfx, sfxDir, sfxLibrary, sfxSources } from './sfx.mjs';
-import { loadIndex } from './sfx-library.mjs';
+import { loadIndex, sourceFields } from './sfx-library.mjs';
 
 export const picksPath = (config) => path.join(config.paths.output, 'audio', 'sfx-picks.json');
 
@@ -384,7 +384,10 @@ export function applyPicks({ config, root, cutFile, raw, picks, index = loadInde
   const date = localDate(now);
   try {
     if (listNow.length) {
-      const add = listNow.map((x) => `- ${x.name} | ${clean(x.entry.pageUrl || x.entry.licenceUrl)} | ${clean(x.entry.licence)} | ${date}`);
+      const add = listNow.map((x) => {
+        const f = sourceFields(x.entry);
+        return `- ${x.name} | ${clean(f.url)} | ${clean(f.licence)} | ${date}`;
+      });
       fs.writeFileSync(`${sourcesFile}.part`, addSourceLines(srcLines, add));
       fs.renameSync(`${sourcesFile}.part`, sourcesFile);
     }

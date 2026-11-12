@@ -4,7 +4,7 @@ The sound studio is a local page where you hear each cue of a cut over the previ
 
 ## The steps, in order
 
-1. `yt audio sfx inbox` files the Freesound and Mixkit sounds you downloaded by hand from `~/Downloads` (`audio.sfx.downloads`) into the library. It reads each Freesound sound page once to check the licence, and files a sound only when the page says CC0. Anything else stays in Downloads and is listed with the reason. Nothing is deleted. A byte-for-byte copy of a filed sound goes to `raw/duplicates/`. It runs `index` itself when it filed something.
+1. `yt audio sfx inbox` files the Freesound and Mixkit sounds you downloaded by hand from `~/Downloads` (`audio.sfx.downloads`) into the library. It reads each Freesound sound page once to check the licence, and files a sound only when the page says CC0. Anything else stays in Downloads and is listed with the reason. Epidemic Sound downloads (`ES_<title> - Epidemic Sound.wav`) are filed too, under a subscription licence; see [Epidemic Sound](#epidemic-sound). Nothing is deleted. A byte-for-byte copy of a filed sound goes to `raw/duplicates/`. It runs `index` itself when it filed something.
 2. `yt audio sfx index` measures every file in the library with ffmpeg and writes `index.json`. It prints how many sounds it offers per source, and a `not offered` line for each file it skips, with the reason: `not a playable format`, `no licence record`, `licence record incomplete` (no licence, or neither a page URL nor a licence URL), `Freesound sound is not CC0`, `could not be read`, or `file missing` (in `manifest.json` but not on disk). A file cut into takes gets each take's own level. Run it again after you add sounds.
 3. `yt audio sfx find soft click` searches the index by file and folder names only and prints the best matches, then a link to the same search on the Freesound website. `--limit N` changes how many it prints (default `audio.sfx.alternatives`, 8).
 4. `yt build` makes the normal preview. The studio needs it.
@@ -29,6 +29,33 @@ Each cue of the cut, at its timeline time, with the file, gain and pitch. You ca
 ## Freesound, through the browser
 
 The studio and `find` print a Freesound search link, limited to CC0 sounds of at most 6 seconds (`audio.sfx.freesound.maxSec`). Open it in your own browser, listen, and download the sound there. Then run `yt audio sfx inbox`. The tool uses no Freesound API and no key: the API's terms allow free use only for non-commercial projects, and the channel is monetized. So it uses the website search link, and reads the public sound page of each file you download. Only CC0 is filed, so no credit line is ever owed.
+
+## Epidemic Sound
+
+The channel pays for an Epidemic Sound subscription. Its sounds are good to use, with conditions:
+
+- A video is cleared only if it is published while the subscription is active, and the channel is safelisted with Epidemic. Trial downloads are not cleared.
+- So the licence is a subscription licence, not a forever one. The record says `Epidemic Sound subscription`, and the sound's SOURCES line carries that text, so the condition stays visible next to the file.
+- Epidemic sounds never join the house set. The house page lists them without a star (`subscription: not for the house set`), the server refuses a star, and the export refuses one that got into `house.json`. A house export never includes an Epidemic sound.
+- They are offered everywhere else: `find` lists them, and the studio shows the licence in the alternatives row and in the current cue's line. `apply --write` copies the file into the cue folder and writes its SOURCES line.
+- Epidemic WAVs are 96 kHz stereo, some 32-bit float, and a few peak above 0 dBFS. The index, the studio and the preview handle that; nothing needs converting first.
+
+Neither Epidemic's search nor its download gives a track page address, so the records have no page. A record made by `add` has `page_url: null` and `licence_proof: "epidemic sfx id <uuid>"` (`epidemic music id <uuid>` for music). The id is a UUID, like `efe0683e-4f9a-4958-845a-33fc1b11000c`. The SOURCES line then uses the licence page as its URL and puts the proof after the licence: `Epidemic Sound subscription (epidemic sfx id <uuid>)`. The line never carries an empty field or the word null.
+
+### The MCP route
+
+An agent downloads the track through the Epidemic MCP server, by track id, into a scratch folder. Then it runs `yt audio sfx add <file...> --source epidemic --id <uuid> --title "<title>" [--page <url>] [--kind sfx|music]`.
+
+- It copies each file into `inbox/epidemic/` and appends a record to `inbox/manifest.json`: licence text, licence URL (`https://www.epidemicsound.com/licensing/`), the id, the title, the proof and the local date. Then it re-indexes.
+- `--page` is only for an address you really have, and only `https://www.epidemicsound.com/...` is accepted. Then `page_url` and the proof are that address.
+- `--kind music` files it as `epidemic-music`.
+- Only sound files (wav, mp3, ogg, flac, m4a) are taken. It never overwrites: a name clash gets ` (2)`, and a copy of a file already filed goes to `raw/duplicates/` with no new record. It copies, so the source file stays. The manifest is read first and a broken one refuses before anything is copied. It is written atomically. If a copy fails part-way, what was copied is recorded and indexed, and the half-written file of the failed copy is removed. If the manifest itself cannot be written, the error says which files were copied and not recorded. It refuses while OBS records, and the recording guard denies it too.
+
+### The browser route
+
+Download the sound on the Epidemic site and run `yt audio sfx inbox`. Epidemic names the file `ES_<title> - Epidemic Sound.wav` (or `.mp3`), and inbox files it into `inbox/epidemic/` with the title from the name, `epidemic_id: null` and the proof `epidemic download, id unknown: <file name>`. It lists it as `filed without an Epidemic id`. Other `ES_` names are left in Downloads.
+
+To give it the id, run `yt audio sfx add <the filed file> --source epidemic --id <uuid> --title "<title>"` on the file in `inbox/epidemic/`. Inbox prints the command. Because the bytes are the same as the filed file, `add` writes the id and the proof on that record instead of making a copy. The sound is offered either way; the id only completes the record.
 
 ## Where the files live
 

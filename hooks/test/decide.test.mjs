@@ -119,7 +119,7 @@ test('the heavy yt audio steps wait until the recording stops; the light ones do
 })
 
 test("the sound studio's heavy steps wait until the recording stops", () => {
-  for (const c of ['yt audio sfx index', 'yt audio sfx inbox', 'yt audio sfx studio', 'yt audio sfx apply --write', 'yt audio sfx apply cut.json --write', 'yt audio sfx house export /tmp/x']) {
+  for (const c of ['yt audio sfx index', 'yt audio sfx inbox', 'yt audio sfx add a.wav --source epidemic --id x --title t', 'yt audio sfx studio', 'yt audio sfx apply --write', 'yt audio sfx apply cut.json --write', 'yt audio sfx house export /tmp/x']) {
     assert.equal(decidePreBash(c, ctx({ recording: true })).decision, 'deny', c)
     assert.equal(decidePreBash(c, ctx()).decision, 'allow', c)
   }

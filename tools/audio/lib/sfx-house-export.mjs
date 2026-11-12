@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { INDEX_VERSION, isSubscription, licenceProblem, normKind } from './sfx-library.mjs';
+import { INDEX_VERSION, isSubscription, licenceProblem, normKind, sourceFields } from './sfx-library.mjs';
 import { clean, cutToWav48, inGitRepo, localDate } from './sfx-picks.mjs';
 
 function sampleRate(file) {
@@ -136,7 +136,7 @@ export function exportHouse({ libraryDir, index, house, folder, kinds = null, ma
   dropParts();
 
   const date = localDate(now);
-  const lines = plan.map((p) => `- ${p.name} | ${clean(p.entry.pageUrl || p.entry.licenceUrl)} | ${clean(p.entry.licence)} | ${date} | library ${p.entry.id} (${clean(p.entry.file)})`);
+  const lines = plan.map((p) => `- ${p.name} | ${clean(sourceFields(p.entry).url)} | ${clean(sourceFields(p.entry).licence)} | ${date} | library ${p.entry.id} (${clean(p.entry.file)})`);
   const sources = `${lines.join('\n')}\n`;
   try {
     fs.writeFileSync(path.join(dest, 'SOURCES.md'), sources, { flag: 'wx' });
