@@ -8,6 +8,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { exportHouse } from '../lib/sfx-house-export.mjs';
+import { cutToWav48 } from '../lib/sfx-picks.mjs';
 import { RECORDING } from '../sfx.mjs';
 
 const AUDIO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'audio.mjs');
@@ -195,8 +196,20 @@ test('a planted part file, even a symlink, is refused and nothing it points to c
 test('a starred sound whose file is gone is refused before anything is written', () => {
   const s = setup();
   fs.rmSync(path.join(s.libraryDir, 'inbox', 'a', 'cd.wav'));
-  assert.throws(() => exportHouse(s), /swish: e3 is no longer in the library; unstar it in yt audio sfx house/);
+  assert.throws(() => exportHouse(s), /swish: cd\.wav has no file in the library right now \(a\/cd\.wav\); check the library drive, or unstar it in yt audio sfx house/);
   assert.equal(fs.existsSync(s.folder), false);
+});
+
+test('cutToWav48 with overwrite false fails on an existing file and leaves it unchanged', () => {
+  const s = setup();
+  const out = path.join(tmp(), 'o.wav');
+  fs.writeFileSync(out, 'mine');
+  const r = cutToWav48({ src: path.join(s.libraryDir, 'inbox', 'a', 'cd.wav'), out, overwrite: false });
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /already exists/);
+  assert.equal(fs.readFileSync(out, 'utf8'), 'mine');
+  const ok = cutToWav48({ src: path.join(s.libraryDir, 'inbox', 'a', 'cd.wav'), out: path.join(tmp(), 'n.wav'), overwrite: false });
+  assert.equal(ok.status, 0);
 });
 
 test('a failure on the first file removes the folder it made', () => {

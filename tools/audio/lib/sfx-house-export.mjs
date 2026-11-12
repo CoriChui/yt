@@ -59,7 +59,8 @@ export function exportHouse({ libraryDir, index, house, folder, kinds = null, ma
   for (const [kind, sounds] of groups) {
     sounds.forEach((s, i) => {
       const entry = byId.get(s.id);
-      if (!entry || !fs.existsSync(path.join(libraryDir, 'inbox', entry.file))) throw new Error(`${kind}: ${s.id} is no longer in the library; unstar it in yt audio sfx house`);
+      if (!entry) throw new Error(`${kind}: ${s.id} is no longer in the library; unstar it in yt audio sfx house`);
+      if (!fs.existsSync(path.join(libraryDir, 'inbox', entry.file))) throw new Error(`${kind}: ${path.basename(entry.file)} has no file in the library right now (${entry.file}); check the library drive, or unstar it in yt audio sfx house`);
       if (isSubscription(entry)) throw new Error(`${kind}: ${path.basename(entry.file)} is a subscription sound; the house set stays forever-licensed`);
       plan.push({ name: `${kind}-${i + 1}.wav`, kind, entry });
     });

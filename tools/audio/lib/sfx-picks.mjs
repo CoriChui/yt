@@ -160,11 +160,22 @@ export const inGitRepo = (dir) => {
 
 /**
  * Cuts src (to region { start, end } when given) into a 48 kHz wav at out, with the deterministic flags the cue copies and the
- * house export share. overwrite false makes ffmpeg refuse an existing out. Returns the run result.
+ * house export share. With overwrite false an existing out is refused: ffmpeg -n alone exits 0 without writing, so out is checked
+ * before the run and an "already exists" message in stderr also turns into a non-zero status. Returns the run result.
  */
 export function cutToWav48({ run = spawnSync, src, region = null, out, overwrite = true }) {
+  if (!overwrite) {
+    try {
+      fs.lstatSync(out);
+      return { status: 1, stderr: `File '${out}' already exists. Exiting.` };
+    } catch {
+      /* free to write */
+    }
+  }
   const cut = region ? ['-ss', String(region.start), '-to', String(region.end)] : [];
-  return run('ffmpeg', ['-v', 'error', overwrite ? '-y' : '-n', '-i', src, ...cut, '-ar', '48000', '-map_metadata', '-1', '-fflags', '+bitexact', '-flags:a', '+bitexact', out], { encoding: 'utf8' });
+  const r = run('ffmpeg', ['-v', 'error', overwrite ? '-y' : '-n', '-i', src, ...cut, '-ar', '48000', '-map_metadata', '-1', '-fflags', '+bitexact', '-flags:a', '+bitexact', out], { encoding: 'utf8' });
+  if (!overwrite && r && r.status === 0 && /already exists/.test(String(r.stderr ?? ''))) return { ...r, status: 1 };
+  return r;
 }
 
 /** SOURCES.md text with `lines` added at the end of the "In the library" list. */
