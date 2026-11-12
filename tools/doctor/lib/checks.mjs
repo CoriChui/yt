@@ -1,6 +1,6 @@
 // The checks behind yt doctor. Each returns { name, level, detail, fix? } where
 // level is 'ok', 'warn' or 'fail'. All inputs are injected so tests stay offline.
-import { dirname, join } from 'node:path'
+import { dirname, join, sep } from 'node:path'
 import { draftVoiceProblems } from '../../core/lib/draft-voice.mjs'
 import { findBannedWord } from '../../core/lib/text-rules.mjs'
 
@@ -86,10 +86,15 @@ export function findParentInstructionFiles(dir, name, exists) {
   }
 }
 
-export function checkParentInstructions(dir, name, exists) {
+// repoRoot: the git repo the video folder sits in, or null. A video kept inside a project's own repo (a release
+// video next to its game) reads that repo's file on purpose, so that one only warns; a file above the repo fails.
+export function checkParentInstructions(dir, name, exists, repoRoot = null) {
   const found = findParentInstructionFiles(dir, name, exists)
   if (!found.length) return ok('parent instructions', 'none above this folder')
-  return fail('parent instructions', `found above this video folder: ${found.join(', ')}`, 'move or remove it; it changes what every session here reads')
+  const inRepo = (f) => repoRoot && repoRoot !== dir && (dirname(f) === repoRoot || dirname(f).startsWith(repoRoot + sep))
+  const outside = found.filter((f) => !inRepo(f))
+  if (outside.length) return fail('parent instructions', `found above this video folder: ${outside.join(', ')}`, 'move or remove it; it changes what every session here reads')
+  return warn('parent instructions', `the same repo's file loads here too: ${found.join(', ')}`, 'fine for a video kept inside its project; check its rules agree with the video rules')
 }
 
 export function checkBannedWord(repoDirs, gitGrep) {

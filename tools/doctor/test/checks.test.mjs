@@ -54,6 +54,19 @@ test('a parent instructions file fails and names the path', () => {
   assert.match(c.detail, /\/a\/RT\.md/)
 })
 
+test('a parent instructions file inside the video folder\'s own repo only warns; one above that repo still fails', () => {
+  const inRepo = checkParentInstructions('/game/video/release', 'RT.md', p => p === '/game/RT.md', '/game')
+  assert.equal(inRepo.level, 'warn')
+  assert.match(inRepo.detail, /\/game\/RT\.md/)
+  assert.match(inRepo.detail, /same repo/)
+  const both = checkParentInstructions('/home/game/video', 'RT.md', p => p === '/home/game/RT.md' || p === '/home/RT.md', '/home/game')
+  assert.equal(both.level, 'fail')
+  assert.match(both.detail, /\/home\/RT\.md/)
+  assert.doesNotMatch(both.detail, /\/home\/game\/RT\.md/)
+  assert.equal(checkParentInstructions('/a/b', 'RT.md', p => p === '/a/RT.md', '/a/b').level, 'fail', 'a video folder that is its own repo')
+  assert.equal(checkParentInstructions('/a/b', 'RT.md', p => p === '/a/RT.md', null).level, 'fail', 'no repo')
+})
+
 test('checkBannedWord fails with file and line', () => {
   const grep = dir => (dir === '/r' ? 'docs/a.md:3:some text\n' : '')
   const c = checkBannedWord(['/r', '/v'], grep)

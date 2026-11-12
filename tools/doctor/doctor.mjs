@@ -2,7 +2,7 @@
 // yt doctor: checks the machine, the foundation and (inside a video folder) the
 // video's config. One line per check; exit 1 if anything fails.
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { FOUNDATION_ROOT, rtPaths, runtimeName } from '../core/lib/foundation.mjs'
@@ -105,7 +105,12 @@ if (process.argv.includes('--resolve-smoke')) {
   checks.push(await runSmoke(config, { cacheDir: expandHome(config.paths.cacheDir), install: installMenuScript }))
 }
 if (rootError) checks.push({ name: 'video folder', level: 'fail', detail: rootError, fix: 'unset YT_PROJECT or point it at a folder with video.json' })
-if (root) checks.push(checkConfig(errors), checkDraftVoice(config, root), checkParentInstructions(root, rt.instructionsFileName, existsSync))
+// the git repo the video folder sits in, if any: its own instructions file only warns (a video kept inside its project)
+const repoOf = (dir) => { try { return execFileSync('git', ['-C', dir, 'rev-parse', '--show-toplevel'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() || null } catch { return null } }
+if (root) {
+  const real = realpathSync(root)
+  checks.push(checkConfig(errors), checkDraftVoice(config, root), checkParentInstructions(real, rt.instructionsFileName, existsSync, repoOf(real)))
+}
 
 const mark = { ok: 'ok  ', warn: 'warn', fail: 'FAIL' }
 for (const c of checks) console.log(`${mark[c.level]} ${c.name}: ${c.detail}${c.fix && c.level !== 'ok' ? `\n       fix: ${c.fix}` : ''}`)

@@ -11,7 +11,7 @@ Three pieces load into every session once `./install` has run:
 
 A video folder is any folder with a `video.json` (`tools/core/lib/project.mjs` walks up to find it, or reads `YT_PROJECT`). Its values sit on top of `config/defaults.json`; `schema/video.schema.json` says what is allowed. Outputs (renders, timelines, QA reports) go to `~/Movies/yt/<slug>/`, because the App Store build of Resolve can only read `~/Movies` by itself.
 
-The rules every video follows are in `AGENTS.md`. Each video folder gets a small untracked instructions file that imports that file first and then the video's own `AGENTS.md`, so the shared rules always apply and the video only adds what is specific to it.
+The rules every video follows are in `AGENTS.md`. Each video folder gets a small untracked instructions file that imports that file first and then the video's own `AGENTS.md`, so the shared rules always apply and the video only adds what is specific to it. `yt doctor` fails when another instructions file sits above the video folder, since every session there would read it too. The exception is a video kept inside its own project's repo (a release video next to its game): that repo's file only warns.
 
 Files the agent runtime needs under its own name (the plugin manifest, the hook wiring, the per-video instructions file) are generated and untracked, because that name never goes into a committed file. `tools/core/lib/foundation.mjs` is the one place that builds it.
 
