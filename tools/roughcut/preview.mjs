@@ -59,7 +59,7 @@ export function previewInput(b, focused) {
 /** The segment cache key: everything that changes the part's picture or sound. */
 export const segmentKey = (parts) => crypto.createHash('sha1').update(JSON.stringify(parts)).digest('hex').slice(0, 16);
 
-export function preview({ root = null, config, file: listFile, raw }, { out = null, useFocus = false, height = 1080, pictureFor = null, voiceOverride = null, run = defaultRun, recording = () => isRecording(config, root ?? path.dirname(listFile)) } = {}) {
+export function preview({ root = null, config, file: listFile, raw }, { out = null, useFocus = false, height = 1080, pictureFor = null, voiceOverride = null, libraryCues = true, run = defaultRun, recording = () => isRecording(config, root ?? path.dirname(listFile)) } = {}) {
   if (recording()) throw new Error('OBS is recording; this makes pictures and sound with ffmpeg and would make the recording stutter. Run it after yt rec stop.');
   const cut = readCut(raw, { config });
   const starts = timelineStarts(cut);
@@ -125,7 +125,9 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
   const previewStarts = lens.map((_, i) => lens.slice(0, i).reduce((a, b) => a + b, 0));
   // the sound cues, held under the voice's peak (config audio.sfx), as a second bed
   const partStarts = previewStarts;
-  const cues = sfxBed(cut, { config, voicePeak, timelineStarts: starts.map((s) => s.start), previewStarts, totalSec: t, out: path.join(parts, 'sfx-bed.wav') });
+  // libraryCues false: the studio plays library cues itself, so this copy keeps only the meme sounds
+  const bedCut = libraryCues ? cut : { ...cut, sfx: (cut.sfx ?? []).filter((c) => c.meme !== undefined) };
+  const cues = sfxBed(bedCut, { config, voicePeak, timelineStarts: starts.map((s) => s.start), previewStarts, totalSec: t, out: path.join(parts, libraryCues ? 'sfx-bed.wav' : 'sfx-bed-nocues.wav') });
   if (bed || cues || voice?.pieces.length) {
     const joined = path.join(parts, 'joined.mp4');
     run(['-v', 'error', '-f', 'concat', '-safe', '0', '-i', listTxt, '-c', 'copy', '-y', joined]);
