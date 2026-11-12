@@ -20,6 +20,25 @@ test('the layout has one pane per config entry, each running yt session pane in 
   assert.doesNotMatch(kdl, /strip/)
 })
 
+test('a grid layout puts the panes in rows of two for four panes, each still running its yt session pane', () => {
+  const panes = ['p1', 'p2', 'p3', 'p4'].map((name) => ({ name, cwd: name, agent: true }))
+  const kdl = layoutKdl({ panes, root: '/v', node: '/n/node', yt: '/f/yt.mjs', layout: 'grid' })
+  assert.match(kdl, /pane split_direction="horizontal" \{\n {12}pane split_direction="vertical" \{\n {16}pane name="p1"[^\n]*focus=true[^\n]*\n {16}pane name="p2"[^\n]*\n {12}\}\n {12}pane split_direction="vertical" \{\n {16}pane name="p3"[^\n]*\n {16}pane name="p4"/)
+  assert.equal((kdl.match(/"session" "pane"/g) || []).length, 4)
+})
+
+test('a grid of three panes has two rows: two panes, then one', () => {
+  const panes = ['a', 'b', 'c'].map((name) => ({ name }))
+  const kdl = layoutKdl({ panes, root: '/v', node: '/n', yt: '/y', layout: 'grid' })
+  assert.equal((kdl.match(/split_direction="vertical"/g) || []).length, 2)
+  assert.match(kdl, /name="c"/)
+})
+
+test('the default layout keeps the panes side by side', () => {
+  const kdl = layoutKdl({ panes: [{ name: 'a' }, { name: 'b' }], root: '/v', node: '/n', yt: '/y' })
+  assert.doesNotMatch(kdl, /horizontal/)
+})
+
 test('the clean env drops agent-session variables and keeps the rest', () => {
   const env = { PATH: '/bin', HOME: '/h', TERM: 'xterm', [`${RT}_CODE_CHILD_SESSION`]: '1', [`${RT}CODE`]: '1', AI_AGENT: 'x', ENABLE_ABCAI_MCP_SERVERS: '1', NOT_IT: `${RT}_lookalike`, RECORDING: '0' }
   const out = cleanEnv(env, { root: '/v' })

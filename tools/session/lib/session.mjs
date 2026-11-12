@@ -7,14 +7,26 @@ import { runtimeName } from '../../core/lib/foundation.mjs';
 const q = (s) => `"${String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
 
 /**
- * One tab, the panes side by side, each running `yt session pane <name>` (a shell inside asciinema).
- * No tab or status bar, so the frame holds only the named panes. Zellij ignores relative pane cwds
- * unless the layout has an absolute base cwd, so the video folder is written in.
+ * One tab, each pane running `yt session pane <name>` (a shell inside asciinema). Layout "row" (the
+ * default) puts the panes side by side; "grid" puts them in rows of ceil(sqrt(n)), so four agents get
+ * a 2x2 grid with twice the line width of four columns. No tab or status bar, so the frame holds only
+ * the named panes. Zellij ignores relative pane cwds unless the layout has an absolute base cwd, so
+ * the video folder is written in.
  */
-export function layoutKdl({ panes, root, node, yt }) {
-  const lines = panes.map((p, i) =>
-    `            pane name=${q(p.name)} cwd=${q(p.cwd ?? '.')}${i === 0 ? ' focus=true' : ''} command=${q(node)} { args ${[yt, 'session', 'pane', p.name].map(q).join(' ')}; }`);
-  return ['layout {', `    cwd ${q(root)}`, '    tab name="main" focus=true {', '        pane split_direction="vertical" {', ...lines, '        }', '    }', '}', ''].join('\n');
+export function layoutKdl({ panes, root, node, yt, layout = 'row' }) {
+  const pane = (p, i, indent) =>
+    `${indent}pane name=${q(p.name)} cwd=${q(p.cwd ?? '.')}${i === 0 ? ' focus=true' : ''} command=${q(node)} { args ${[yt, 'session', 'pane', p.name].map(q).join(' ')}; }`;
+  const head = ['layout {', `    cwd ${q(root)}`, '    tab name="main" focus=true {'];
+  const tail = ['    }', '}', ''];
+  if (layout !== 'grid') {
+    return [...head, '        pane split_direction="vertical" {', ...panes.map((p, i) => pane(p, i, '            ')), '        }', ...tail].join('\n');
+  }
+  const cols = Math.ceil(Math.sqrt(panes.length));
+  const rows = [];
+  for (let r = 0; r < panes.length; r += cols) {
+    rows.push('            pane split_direction="vertical" {', ...panes.slice(r, r + cols).map((p, j) => pane(p, r + j, '                ')), '            }');
+  }
+  return [...head, '        pane split_direction="horizontal" {', ...rows, '        }', ...tail].join('\n');
 }
 
 /**
