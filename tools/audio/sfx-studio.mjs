@@ -26,7 +26,7 @@ import { parseTime, timelineStarts } from '../roughcut/lib/timeline.mjs';
 import { voiceFile } from '../roughcut/lib/voice-mix.mjs';
 import { cueCeilingDb, peakDb, sfxDir, sfxLibrary, sfxSettings, sfxSources } from './lib/sfx.mjs';
 import { fileDownloads, freesoundSearchUrl } from './lib/sfx-inbox.mjs';
-import { loadIndex, rankAlternatives, readHouse, wordsOf, writeHouse } from './lib/sfx-library.mjs';
+import { isSubscription, loadIndex, normKind, rankAlternatives, readHouse, starHouse, wordsOf } from './lib/sfx-library.mjs';
 import { PICKS_VERSION, diffPicks, matchCues, picksPath, readPicks, writePicks } from './lib/sfx-picks.mjs';
 import { studioPage } from './lib/sfx-studio-page.mjs';
 import { RECORDING, parseSources, reindex } from './sfx.mjs';
@@ -420,10 +420,10 @@ export async function startStudio(ctx, opts = {}) {
     if (postTo && head === 'house') {
       const body = await readBody(req);
       if (typeof body?.id !== 'string' || !entries.has(body.id)) return json(res, 400, { error: 'no such sound in the library' });
-      const house = readHouse(lib).filter((x) => x !== body.id);
-      if (body.on) house.push(body.id);
-      writeHouse(lib, house);
-      return json(res, 200, { ok: true, house });
+      if (body.on && isSubscription(entries.get(body.id))) return json(res, 400, { error: 'subscription sounds never go in the house set' });
+      const kind = body.kind === undefined || body.kind === null ? null : normKind(body.kind);
+      starHouse(lib, { id: body.id, kind, on: Boolean(body.on) });
+      return json(res, 200, { ok: true, house: readHouse(lib) });
     }
     if (postTo && head === 'inbox') {
       if (recording()) return json(res, 409, { error: RECORDING });

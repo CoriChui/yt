@@ -35,6 +35,7 @@ test('sfxSettings: defaults, and the config keys win', () => {
     alternatives: 8,
     studio: { idleMinutes: 60, port: 0 },
     freesound: { maxSec: 6 },
+    house: { perKind: 16, kinds: ['tap', 'click', 'swish', 'whoosh', 'reveal', 'fail', 'impact', 'pop'] },
     maxBelowVoiceDb: 12,
     tailMs: 150,
   });

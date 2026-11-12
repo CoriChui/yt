@@ -188,6 +188,8 @@ const post = (url, body) => fetch(url, { method: 'POST', headers: { 'content-typ
 
 test('the server: token, 127.0.0.1, ids not paths, sounds and preview, picks clamped, house, inbox refused while recording', { skip, timeout: 120000 }, async () => {
   const s = setup();
+  // a third sound under a subscription licence; it shares no word with the others, so the rankings do not move
+  fs.writeFileSync(path.join(s.lib, 'index.json'), JSON.stringify({ ...s.index, entries: [...s.index.entries, { ...s.index.entries[0], id: 'c5', file: 'kenney/click3.wav', licence: 'Pack subscription', words: ['zzz'] }] }));
   let recording = false;
   const logs = [];
   const r = await startStudio(s.ctx, { cutFile: s.cutFile, previewFile: s.previewFile, recording: () => recording, log: (l) => logs.push(l) });
@@ -249,7 +251,16 @@ test('the server: token, 127.0.0.1, ids not paths, sounds and preview, picks cla
     // the house set
     const h = await post(`${r.url}house`, { id: 'c4', on: true });
     assert.equal(h.status, 200);
-    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(s.lib, 'house.json'), 'utf8')), ['c4']);
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(s.lib, 'house.json'), 'utf8')), { version: 2, sounds: [{ id: 'c4', kind: null }] });
+    // a starred pair with a kind survives another star, and a subscription sound is refused
+    fs.writeFileSync(path.join(s.lib, 'house.json'), JSON.stringify({ version: 2, sounds: [{ id: 'c4', kind: 'tap' }] }));
+    assert.equal((await post(`${r.url}house`, { id: 'c3', on: true })).status, 200);
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(s.lib, 'house.json'), 'utf8')).sounds, [{ id: 'c4', kind: 'tap' }, { id: 'c3', kind: null }]);
+    await post(`${r.url}house`, { id: 'c3', on: false });
+    const sub = await post(`${r.url}house`, { id: 'c5', kind: 'swish', on: true });
+    assert.equal(sub.status, 400);
+    assert.equal((await sub.json()).error, 'subscription sounds never go in the house set');
+    fs.writeFileSync(path.join(s.lib, 'house.json'), JSON.stringify(['c4']));
     assert.equal((await (await fetch(`${r.url}alternatives?id=c3`)).json())[0].house, true);
     assert.equal((await post(`${r.url}house`, { id: '../x', on: true })).status, 400);
 
