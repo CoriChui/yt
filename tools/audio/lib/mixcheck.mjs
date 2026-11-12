@@ -1,0 +1,133 @@
+// The final mix check: one export, measured as a whole. It does not separate voice from music.
+// ffmpeg runs twice: loudnorm (integrated, true peak, range) and ebur128 + silencedetect + astats
+// (short-term loudness over time, silences, the highest sample).
+
+import { spawnSync } from 'node:child_process';
+
+import { parseLoudnorm } from './loudness.mjs';
+import { fmtTimeline } from '../../roughcut/lib/timeline.mjs';
+
+const SHORT_TERM_SEC = 3;
+const round1 = (n) => Math.round(n * 10) / 10;
+
+/** The two ffmpeg argument lists: the loudnorm measurement, and the scan for short-term, silence and peak. */
+export function mixcheckArgs(file, a, mc) {
+  const base = ['-nostdin', '-nostats', '-hide_banner', '-i', file, '-map', '0:a:0', '-vn'];
+  return {
+    loudnorm: [...base, '-af', `loudnorm=I=${a.targetLufs}:TP=${a.peakDbtp}:LRA=${a.lra}:print_format=json`, '-f', 'null', '-'],
+    scan: [...base, '-af', `ebur128=peak=true,silencedetect=n=${mc.silenceDb}dB:d=${mc.silenceSec},astats=measure_perchannel=none:measure_overall=Peak_level`, '-f', 'null', '-'],
+  };
+}
+
+/** From the ebur128 log: the loudest short-term (3 s) window as { start, end, s }, or null for a silent file. */
+export function loudestWindow(log) {
+  const frames = [];
+  for (const line of String(log).split('\n')) {
+    const x = /\bt:\s*([\d.]+)\s+TARGET:\s*-?\d+\s*LUFS\s+M:\s*(-?[\d.]+|-?inf)\s+S:\s*(-?[\d.]+|-?inf)/.exec(line);
+    if (!x) continue;
+    const s = Number(x[3]);
+    if (Number.isFinite(s)) frames.push({ t: Number(x[1]), s });
+  }
+  if (!frames.length) return null;
+  // The short-term meter has seen less than 3 s before t = 3, so it only counts once the window is full.
+  const last = frames[frames.length - 1].t;
+  const full = last >= SHORT_TERM_SEC ? frames.filter((f) => f.t >= SHORT_TERM_SEC) : frames;
+  let best = full[0];
+  for (const f of full) if (f.s > best.s) best = f;
+  return { start: Math.max(0, best.t - SHORT_TERM_SEC), end: best.t, s: best.s };
+}
+
+/** silencedetect lines as [{ start, end, duration }]. A silence still open at the end runs to the file's end. */
+export function parseSilences(log, durationSec) {
+  const out = [];
+  let open = null;
+  for (const line of String(log).split('\n')) {
+    const st = /silence_start:\s*(-?[\d.]+)/.exec(line);
+    if (st) open = Math.max(0, Number(st[1]));
+    const en = /silence_end:\s*(-?[\d.]+)\s*\|\s*silence_duration:\s*([\d.]+)/.exec(line);
+    if (en) {
+      out.push({ start: open ?? Math.max(0, Number(en[1]) - Number(en[2])), end: Number(en[1]), duration: Number(en[2]) });
+      open = null;
+    }
+  }
+  if (open !== null && Number.isFinite(durationSec) && durationSec > open) out.push({ start: open, end: durationSec, duration: durationSec - open });
+  return out;
+}
+
+export function parseDuration(log) {
+  const d = /Duration:\s*(\d+):(\d+):([\d.]+)/.exec(String(log));
+  return d ? Number(d[1]) * 3600 + Number(d[2]) * 60 + Number(d[3]) : NaN;
+}
+
+/** The highest sample level in dBFS from astats' Overall block, or null. */
+export function parseSamplePeak(log) {
+  const i = String(log).lastIndexOf('Overall');
+  const m = i < 0 ? null : /Peak level dB:\s*(-?[\d.]+|-?inf)/.exec(String(log).slice(i));
+  return m ? Number(m[1]) + 0 : null;
+}
+
+/** Runs both passes. Throws a plain Error when ffmpeg is missing or cannot read the file. */
+export function measureMix(file, a, mc, spawn = spawnSync) {
+  const args = mixcheckArgs(file, a, mc);
+  const run = (list) => {
+    const r = spawn('ffmpeg', list, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+    if (r.error) throw new Error(`ffmpeg not found (brew install ffmpeg): ${r.error.message}`);
+    if (r.status !== 0) throw new Error(`ffmpeg could not read ${file}: ${String(r.stderr).trim().split('\n').slice(-3).join(' ')}`);
+    return String(r.stderr);
+  };
+  const ln = parseLoudnorm(run(args.loudnorm));
+  const scanLog = run(args.scan);
+  return {
+    i: ln.i,
+    tp: ln.tp,
+    lra: ln.lra,
+    window: loudestWindow(scanLog),
+    silences: parseSilences(scanLog, parseDuration(scanLog)),
+    samplePeak: parseSamplePeak(scanLog),
+  };
+}
+
+/** Each check as { name, level: ok|warn|fail, text, ...data }. The numbers come from measureMix. */
+export function judgeMix(m, a, mc) {
+  const checks = [];
+  const delta = round1(m.i - a.targetLufs);
+  const lufsOk = Math.abs(m.i - a.targetLufs) <= a.toleranceLu + 1e-9;
+  checks.push({
+    name: 'integrated', level: lufsOk ? 'ok' : 'fail', value: round1(m.i), target: a.targetLufs, tolerance: a.toleranceLu,
+    text: `integrated  ${m.i.toFixed(1)} LUFS  (target ${a.targetLufs} +/- ${a.toleranceLu}${lufsOk ? '' : `, off by ${delta > 0 ? '+' : ''}${delta} LU`})`,
+  });
+  const peakOk = m.tp <= a.peakDbtp;
+  checks.push({
+    name: 'truePeak', level: peakOk ? 'ok' : 'fail', value: round1(m.tp), ceiling: a.peakDbtp,
+    text: `true peak   ${m.tp.toFixed(1)} dBTP  (ceiling ${a.peakDbtp}${peakOk ? '' : ', over'})`,
+  });
+  const lraOk = m.lra <= a.lra;
+  checks.push({
+    name: 'range', level: lraOk ? 'ok' : 'warn', value: round1(m.lra), max: a.lra,
+    text: `range       ${m.lra.toFixed(1)} LU  (up to ${a.lra}${lraOk ? '' : ', wide: quiet parts may be lost on phones'})`,
+  });
+  const w = m.window;
+  if (w) {
+    const jump = round1(w.s - m.i);
+    const bad = w.s - m.i > mc.maxJumpLu;
+    checks.push({
+      name: 'loudest3s', level: bad ? 'warn' : 'ok', value: round1(w.s), jumpLu: jump, max: mc.maxJumpLu, start: round1(w.start), end: round1(w.end),
+      text: `loudest 3 s ${w.s.toFixed(1)} LUFS at ${fmtTimeline(w.start)}-${fmtTimeline(w.end)}  (${jump > 0 ? '+' : ''}${jump} LU over the whole, limit ${mc.maxJumpLu}${bad ? `: a jump the viewer will notice at ${fmtTimeline(w.start)}` : ''})`,
+    });
+  } else {
+    checks.push({ name: 'loudest3s', level: 'warn', value: null, text: 'loudest 3 s no sound found' });
+  }
+  const long = m.silences.filter((s) => s.duration > mc.silenceSec);
+  checks.push({
+    name: 'silence', level: long.length ? 'warn' : 'ok', silences: long.map((s) => ({ start: round1(s.start), end: round1(s.end), duration: round1(s.duration) })),
+    text: long.length
+      ? `silence     ${long.length} over ${mc.silenceSec} s: ${long.map((s) => `${fmtTimeline(s.start)}-${fmtTimeline(s.end)} (${s.duration.toFixed(1)} s)`).join(', ')}`
+      : `silence     none over ${mc.silenceSec} s`,
+  });
+  const clipped = m.samplePeak !== null && m.samplePeak >= -0.001;
+  checks.push({
+    name: 'clipping', level: clipped ? 'fail' : 'ok', samplePeak: m.samplePeak === null ? null : round1(m.samplePeak),
+    text: `clipping    ${clipped ? 'a sample reaches 0 dBFS' : `highest sample ${m.samplePeak === null ? 'unknown' : `${m.samplePeak.toFixed(1)} dBFS`}`}`,
+  });
+  return checks;
+}
