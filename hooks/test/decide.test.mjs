@@ -118,6 +118,16 @@ test('the heavy yt audio steps wait until the recording stops; the light ones do
   assert.equal(decidePreBash('yt audio script', ctx({ recording: true })).decision, 'allow')
 })
 
+test("the sound studio's heavy steps wait until the recording stops", () => {
+  for (const c of ['yt audio sfx index', 'yt audio sfx inbox', 'yt audio sfx studio', 'yt audio sfx apply --write', 'yt audio sfx apply cut.json --write']) {
+    assert.equal(decidePreBash(c, ctx({ recording: true })).decision, 'deny', c)
+    assert.equal(decidePreBash(c, ctx()).decision, 'allow', c)
+  }
+  for (const c of ['yt audio sfx find soft click', 'yt audio sfx apply', 'yt audio sfx list']) {
+    assert.equal(decidePreBash(c, ctx({ recording: true })).decision, 'allow', c)
+  }
+})
+
 test('a whole test suite waits until the recording stops; one named test file does not', () => {
   for (const c of ['npm test', 'npm run test', 'npm test --silent', 'cd ../video-editing && npm test 2>&1 | tail', 'node tools/core/run-tests.mjs', "node --test 'tools/**/test/*.test.mjs'"]) {
     assert.equal(decidePreBash(c, ctx({ recording: true })).decision, 'deny', c)

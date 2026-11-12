@@ -13,6 +13,10 @@ Place cues with an `sfx` list in the cut list:
 
 `at` is a timeline time (`h:mm:ss`, `m:ss` or seconds). `file` is a name in the library, with no path. `gain` is in dB (-60 to 0, -6 by default). `pitch` is in semitones (-12 to 12, 0 by default); a small change helps when a cue repeats. `lint` checks the time is inside the cut and the file is in the library.
 
+## Pick cues by ear
+
+To hear the cues over the preview and swap them, use the sound studio: see [pick-sound-cues](pick-sound-cues.md). It also covers filing downloads (`yt audio sfx inbox`), the library index (`yt audio sfx index`), search (`yt audio sfx find <words>`) and writing the picks back to the cut list (`yt audio sfx apply --write`). The sound files live in the cue folder, `~/Movies/yt/sfx/assets` (`audio.sfx.dir`), outside the repo.
+
 ## Meme cues
 
 A sound meme is a cue with a `meme` field, the vault id of the meme:

@@ -3,6 +3,8 @@
 import { dirname, join, sep } from 'node:path'
 import { draftVoiceProblems } from '../../core/lib/draft-voice.mjs'
 import { findBannedWord } from '../../core/lib/text-rules.mjs'
+import { parseSources } from '../../audio/sfx.mjs'
+import { sfxDir, sfxLibrary } from '../../audio/lib/sfx.mjs'
 
 const ok = (name, detail) => ({ name, level: 'ok', detail })
 const warn = (name, detail, fix) => ({ name, level: 'warn', detail, fix })
@@ -218,4 +220,21 @@ export function checkAnalytics(state) {
   if (!state.reach_job_id) return warn('analytics', 'no reach report job yet: impressions and click rate before it are lost', fix)
   if (state.analytics_status === 'not connected') return warn('analytics', 'not connected', fix)
   return ok('analytics', `connected, reach job ${state.reach_job_id}`)
+}
+
+// The sound library outside the repo: the folder, its index and the cue folder exist, and every SOURCES.md line has its file.
+// Reads no Keychain. exists(path) and cueFiles (the cue folder's listing) are injected.
+export function checkSfxLibrary(config, { exists, sourcesText, cueFiles }) {
+  const lib = sfxLibrary(config)
+  const dir = sfxDir(config)
+  const fix = 'run yt audio sfx index (after filing downloads with yt audio sfx inbox)'
+  const missing = []
+  if (!exists(lib)) missing.push(`the library folder ${lib}`)
+  else if (!exists(join(lib, 'index.json'))) missing.push(`the index ${join(lib, 'index.json')}`)
+  if (!exists(dir)) missing.push(`the cue folder ${dir}`)
+  if (missing.length) return warn('sound library', `missing: ${missing.join(', ')}`, fix)
+  const have = new Set(cueFiles)
+  const lacking = parseSources(sourcesText).map(l => l.file).filter(f => !have.has(f))
+  if (lacking.length) return warn('sound library', `SOURCES.md lists ${lacking.join(', ')} but the cue folder lacks it`, 'the sound can be fetched again from its URL in SOURCES.md; put it in the cue folder')
+  return ok('sound library', `${cueFiles.length} cue file(s), index present`)
 }

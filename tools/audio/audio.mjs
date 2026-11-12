@@ -10,7 +10,9 @@
 // yt audio times [cut.json] [--draft]                       per motion shot, the start of each script word from the shot start (the scenes' `times` prop)
 // yt audio sfx list | check [cut.json]                      the sound library, and the cut list's sound cues against it and the voice
 // yt audio sfx index | find <words...> [--limit N]           measure the licensed sound library into an index; search it by name
+// yt audio sfx inbox                                        file Freesound and Mixkit downloads into the library (then index)
 // yt audio sfx studio [cut.json] [--port N]                a local page to hear the cues over the preview and swap them
+// yt audio sfx apply [cut.json] [--write]                   show the studio's picks as cut list changes; --write saves them
 //
 // Every output goes to <output>/audio/. Nothing is ever written into voice/ or another raw folder.
 import { spawnSync } from 'node:child_process';

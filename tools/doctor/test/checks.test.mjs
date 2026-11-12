@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { checkNode, checkPython, checkBinaries, checkPluginEnv, checkGenerated, checkResolve, checkAccessibility, checkShellYt, findParentInstructionFiles, checkParentInstructions, checkBannedWord, checkConfig, trackedNameHits, checkHookProbe, checkWhisperModel } from '../lib/checks.mjs'
+import { checkNode, checkPython, checkBinaries, checkPluginEnv, checkGenerated, checkResolve, checkAccessibility, checkShellYt, findParentInstructionFiles, checkParentInstructions, checkBannedWord, checkConfig, trackedNameHits, checkHookProbe, checkWhisperModel, checkSfxLibrary } from '../lib/checks.mjs'
 
 test('checkNode fails below 22.12', () => {
   assert.equal(checkNode('22.11.0').level, 'fail')
@@ -234,4 +234,32 @@ test('checkDraftVoice fails when voice.file is a draft voice, passes for a recor
   assert.equal(bad.ok, false)
   assert.match(bad.message, /draft voice/)
   assert.ok(bad.fix)
+})
+
+test('checkSfxLibrary warns for a missing library or index and names the fix', () => {
+  const config = { audio: { sfx: { dir: '/lib/assets', library: '/lib', sources: 'assets/sfx/SOURCES.md' } } }
+  const sourcesText = '## In the library\n\n- click.wav | https://example.com/c | CC0 | 2026-01-01\n'
+  const none = checkSfxLibrary(config, { exists: () => false, sourcesText, cueFiles: [] })
+  assert.equal(none.level, 'warn')
+  assert.match(none.fix, /yt audio sfx index/)
+  const noIndex = checkSfxLibrary(config, { exists: p => p !== '/lib/index.json', sourcesText, cueFiles: ['click.wav'] })
+  assert.equal(noIndex.level, 'warn')
+  assert.match(noIndex.detail, /index\.json/)
+  assert.match(noIndex.fix, /yt audio sfx index/)
+})
+
+test('checkSfxLibrary names a SOURCES file the cue folder lacks', () => {
+  const config = { audio: { sfx: { dir: '/lib/assets', library: '/lib', sources: 'assets/sfx/SOURCES.md' } } }
+  const sourcesText = '## In the library\n\n- click.wav | https://example.com/c | CC0 | 2026-01-01\n\n## To fetch\n\n- other.wav | x | y | z\n'
+  const c = checkSfxLibrary(config, { exists: () => true, sourcesText, cueFiles: ['tick.wav'] })
+  assert.equal(c.level, 'warn')
+  assert.match(c.detail, /click\.wav/)
+  assert.doesNotMatch(c.detail, /other\.wav/)
+  assert.match(c.fix, /fetched again from its URL/)
+})
+
+test('checkSfxLibrary is ok when everything exists and matches', () => {
+  const config = { audio: { sfx: { dir: '/lib/assets', library: '/lib', sources: 'assets/sfx/SOURCES.md' } } }
+  const sourcesText = '## In the library\n\n- click.wav | https://example.com/c | CC0 | 2026-01-01\n'
+  assert.equal(checkSfxLibrary(config, { exists: () => true, sourcesText, cueFiles: ['click.wav'] }).level, 'ok')
 })
