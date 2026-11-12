@@ -1,9 +1,13 @@
 #!/usr/bin/env node
 // yt session start        open the recording window: a new terminal app instance with a fixed title
 //                         (recording.windowTitle), running yt session attach. Needs no terminal of
-//                         its own, so an agent can run it.
+//                         its own, so an agent can run it. It checks the session first, here: a
+//                         refusal exits 1 and opens nothing, and warnings print before the window opens.
 // yt session attach       attach to the video's recorded zellij session, creating it from
-//                         recording.panes the first time (session name: recording.session, else the slug)
+//                         recording.panes the first time (session name: recording.session, else
+//                         "<slug>-rec"). A running session by that name that runs no recording pane is
+//                         refused (it may be the owner's own workspace); one made from other panes or
+//                         another layout is opened with a warning that says how to recreate it.
 // yt session pane <name>  a pane's shell inside asciinema, saved to <video>/casts/; the layout runs it.
 //                         The cast doesn't depend on OBS: a stalled OBS can't lose terminal output.
 import { spawnSync } from 'node:child_process';
@@ -14,7 +18,8 @@ import { fileURLToPath } from 'node:url';
 import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs';
 import { protect } from '../rec/lib/protect.mjs';
 import { statePaths } from '../rec/lib/state.mjs';
-import { castFile, cleanEnv, layoutKdl, sessionTitle, windowLaunch } from './lib/session.mjs';
+import { castFile, cleanEnv } from './lib/session.mjs';
+import { attachSession, startSession } from './lib/steps.mjs';
 
 const [step, ...rest] = process.argv.slice(2);
 if (!((['start', 'attach'].includes(step) && rest.length === 0) || (step === 'pane' && rest.length === 1))) {
@@ -31,7 +36,6 @@ if (!root) fail('run it in a video folder (no video.json found)');
 const { config, errors } = loadConfig(root);
 if (errors.length) fail(errors.join('\n'));
 const panes = config.recording?.panes ?? [];
-const session = config.recording?.session ?? config.slug;
 
 if (step === 'pane') {
   const name = rest[0];
@@ -49,24 +53,19 @@ if (step === 'pane') {
   process.exit(r.status ?? 0);
 }
 
-const yt = join(dirname(dirname(fileURLToPath(import.meta.url))), 'yt', 'yt.mjs');
-if (step === 'start') {
-  const app = config.recording?.terminalApp ?? '/Applications/Ghostty.app';
-  if (!existsSync(app)) fail(`no terminal app at ${app} (set recording.terminalApp)`);
-  const title = sessionTitle(config);
-  const r = spawnSync('open', windowLaunch({ app, title, root, node: process.execPath, yt }), { encoding: 'utf8' });
-  if (r.status !== 0) fail(`could not open ${app}: ${(r.stderr || '').trim()}`);
-  console.log(`session: opened a window titled "${title}" with the zellij session ${session}. Point OBS at it: yt obs window <scene>`);
-  process.exit(0);
-}
-
+// start and attach live in lib/steps.mjs; this is the real machine they run on. An existing session is
+// opened only when it is this video's recording session (never the owner's own workspace), and start
+// checks that in the caller's terminal before it opens any window.
 const env = cleanEnv(process.env, { root });
-const sessions = spawnSync('zellij', ['list-sessions', '--short'], { encoding: 'utf8', env });
-if (sessions.error) fail('zellij is not installed (brew install zellij)');
-if ((sessions.stdout ?? '').split('\n').includes(session)) process.exit(spawnSync('zellij', ['attach', session], { stdio: 'inherit', env }).status ?? 0);
-const layout = join(statePaths(config, root).dir, 'session-layout.kdl');
-mkdirSync(dirname(layout), { recursive: true });
-writeFileSync(layout, layoutKdl({ panes, root, node: process.execPath, yt, layout: config.recording?.layout }));
-// No mouse hover tips: zellij 0.45 draws "Alt <Click> - group" help over the panes, on camera
-const r = spawnSync('zellij', ['--session', session, '--new-session-with-layout', layout, 'options', '--mouse-hover-tips', 'false', '--mouse-hover-effects', 'false'], { stdio: 'inherit', env });
-process.exit(r.status ?? 0);
+const io = {
+  node: process.execPath,
+  yt: join(dirname(dirname(fileURLToPath(import.meta.url))), 'yt', 'yt.mjs'),
+  layoutPath: join(statePaths(config, root).dir, 'session-layout.kdl'),
+  exists: existsSync,
+  run: (cmd, args) => spawnSync(cmd, args, { encoding: 'utf8', env }),
+  interactive: (cmd, args) => spawnSync(cmd, args, { stdio: 'inherit', env }).status ?? 0,
+  writeLayout: (path, text) => { mkdirSync(dirname(path), { recursive: true }); writeFileSync(path, text); },
+  out: (line) => console.log(line),
+  err: (line) => console.error(line),
+};
+process.exit((step === 'start' ? startSession : attachSession)({ config, root, io }));

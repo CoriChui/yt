@@ -180,6 +180,41 @@ test('number-without-picture: text a motion shot draws or OCR reads on the beat 
   assert.equal(find(analyze(c, { ...config.story, shownText: { 3: '12 seconds' } }), 'number-without-picture'), undefined);
 });
 
+test('number-without-picture: number words split by punctuation are two numbers, not their sum', () => {
+  const c = good();
+  c.beats[0].voice = 'Round two: one short story.';
+  c.beats[0].numbersShown = ['2'];
+  assert.equal(find(analyzeStory(c), 'number-without-picture'), undefined);
+  assert.deepEqual(numbersIn('Round two: one short story.'), [2]);
+  assert.deepEqual(numbersIn('Ten. Nine, eight'), [10, 9, 8]);
+  assert.deepEqual(numbersIn('two one'), [2]);
+  assert.deepEqual(numbersIn('twenty-one, one hundred and five, two thousand twenty six'), [21, 105, 2026]);
+});
+
+test('numbersIn: two number words are a year only in the "nineteen eighty-six" shape', () => {
+  assert.deepEqual(numbersIn('eleven twelve'), [11, 12]);
+  assert.deepEqual(numbersIn('ten twenty'), [10, 20]);
+  assert.deepEqual(numbersIn('nineteen eighty-six'), [1986]);
+  assert.deepEqual(numbersIn('twenty twenty-six'), [2026]);
+  assert.deepEqual(numbersIn('nineteen ninety'), [1990]);
+});
+
+test('number-without-picture: a digit fused to letters (3D, 4K, mp4, H264) is not a spoken count', () => {
+  const c = good();
+  c.beats[0].voice = 'A camera in 3D space.';
+  assert.equal(find(analyzeStory(c), 'number-without-picture'), undefined);
+  assert.deepEqual(numbersIn('3D, 4K, an mp4 in H264'), []);
+  // on screen it still counts, so "12s" in a picture shows the 12 the voice says
+  c.beats[0].voice = 'It took 12 seconds.';
+  assert.equal(find(analyze(c, { ...config.story, shownText: { 1: 'took 12s' } }), 'number-without-picture'), undefined);
+});
+
+test('number-without-picture: a real count next to a fused code is still caught', () => {
+  const c = good();
+  c.beats[0].voice = 'It took 40 seconds to render one 4K frame.';
+  assert.match(find(analyzeStory(c), 'number-without-picture')?.detail ?? '', /^said but not shown: 40$/);
+});
+
 test('numbersIn and spokenWords', () => {
   assert.deepEqual(numbersIn('82,922 numbers, 3.5 s and twenty-one'), [82922, 3.5, 21]);
   assert.deepEqual(numbersIn('One judge run, one wrong. Thirty-three drops to eighteen'), [33, 18]);

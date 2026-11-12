@@ -1,0 +1,39 @@
+// yt doctor's outward text check on a video folder with scraped research (2026-11-13): other creators'
+// titles in hook/outliers/ name the runtime, and must neither be committed nor fail the check.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+import { FOUNDATION_ROOT, runtimeName } from '../../core/lib/foundation.mjs'
+import { outwardTextHits } from '../lib/outward.mjs'
+
+const SCRAPED = ['hook/outliers/outliers.json', 'hook/outliers/outliers.md']
+
+test('the video gitignore, and the sample video\'s, keep the scraped outlier lists out of git', () => {
+  for (const file of [join(FOUNDATION_ROOT, 'templates', 'project', 'gitignore'), join(FOUNDATION_ROOT, 'sample', '.gitignore')]) {
+    const lines = readFileSync(file, 'utf8').split('\n')
+    for (const s of SCRAPED) assert.ok(lines.includes(s), `${file} lacks ${s}`)
+  }
+})
+
+test('the outward text check skips scraped research the video gitignore covers, and still finds the word elsewhere', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'yt-outward-'))
+  try {
+    execFileSync('git', ['init', '-q'], { cwd: dir })
+    writeFileSync(join(dir, '.gitignore'), readFileSync(join(FOUNDATION_ROOT, 'templates', 'project', 'gitignore')))
+    mkdirSync(join(dir, 'hook', 'outliers'), { recursive: true })
+    const title = `I built a game with ${runtimeName()} in a day`
+    writeFileSync(join(dir, SCRAPED[0]), JSON.stringify([{ title }]))
+    writeFileSync(join(dir, SCRAPED[1]), `- ${title}\n`)
+    assert.deepEqual(outwardTextHits(dir), [])
+    writeFileSync(join(dir, 'notes.md'), `made with ${runtimeName()}\n`)
+    const hits = outwardTextHits(dir)
+    assert.equal(hits.length, 1)
+    assert.match(hits[0], /^notes\.md:1:/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

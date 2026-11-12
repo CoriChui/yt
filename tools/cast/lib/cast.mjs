@@ -44,12 +44,30 @@ export function cutCast({ header, events }, from = 0, to = Infinity) {
   return { header: { ...header, timestamp: header.timestamp + Math.max(0, from) }, events: out };
 }
 
-/** Terminal output only, with no-break spaces as plain spaces (fallback fonts draw them as glyphs). */
+// Sequences the shell and terminal integrations fill with user@host, file://host/path or folders: OSC 0, 1
+// and 2 (window and icon title), 6 and 7 (document and working folder), 1337 CurrentDir= and RemoteHost=
+// (iTerm2), and 633 (VS Code shell integration: Cwd=, the command line, marks). Ended by BEL or ST, or cut off
+// by the next ESC (a terminal drops an unfinished one there; the ESC itself starts the next sequence).
+const TITLE_OSC = /\x1b\](?:[01267]|633|1337(?=;(?:CurrentDir|RemoteHost)=));[^\x07\x1b]*(?:\x07|\x1b\\|(?=\x1b))/g;
+// an unfinished OSC at the end of an event: held for the next one (the shell's write can be split anywhere)
+const OSC_START = /\x1b(?:\][0-9]*(?:;[^\x07\x1b]*)?\x1b?)?$/;
+
+/**
+ * Terminal output only, with no-break spaces as plain spaces (fallback fonts draw them as glyphs), and
+ * without the title, folder and host sequences (TITLE_OSC): the user, host and paths never reach a render.
+ * A sequence split across events is dropped whole; the events keep their times.
+ */
 export function cleanForRender(cast) {
-  return {
-    header: cast.header,
-    events: cast.events.map(([i, code, data]) => [i, code, code === 'o' ? data.replaceAll(' ', ' ') : data]),
-  };
+  let held = '';
+  const events = cast.events.map(([i, code, data]) => {
+    if (code !== 'o') return [i, code, data];
+    let s = (held + data).replace(TITLE_OSC, '');
+    const tail = OSC_START.exec(s);
+    held = tail ? tail[0] : '';
+    if (tail) s = s.slice(0, tail.index);
+    return [i, code, s.replaceAll(' ', ' ')];
+  });
+  return { header: cast.header, events };
 }
 
 export function lengthOf({ events }) {

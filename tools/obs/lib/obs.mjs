@@ -8,6 +8,7 @@
 import crypto from 'node:crypto';
 
 import { keychainSecret } from '../../core/lib/keychain.mjs';
+import { sessionName } from '../../session/lib/session.mjs';
 import { reach } from './reach.mjs';
 
 export class ObsError extends Error {}
@@ -135,9 +136,9 @@ export function pickWindow(items, re, ignore = []) {
 
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** A scene's window pattern, with {session} filled in by the terminal session's name (the slug unless set). */
+/** A scene's window pattern, with {session} filled in by the terminal session's name ("<slug>-rec" unless set). */
 export function windowRegex(scene, config) {
-  const session = config.recording?.session ?? config.slug ?? '';
+  const session = sessionName(config);
   return new RegExp(String(scene.window ?? '').replaceAll('{session}', escapeRe(session)));
 }
 

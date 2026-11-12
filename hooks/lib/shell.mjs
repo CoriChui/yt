@@ -5,43 +5,176 @@
 // missed one can cost raw footage.
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { existsSync, realpathSync } from 'node:fs'
-import { homedir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 
 const CASELESS = process.platform === 'darwin'
 const SEPARATORS = new Set(['&&', '||', ';', '|', '|&', '&', '\n', '(', ')'])
 const REDIRECTS = new Set(['>', '>>', '>|', '&>', '&>>'])
 
+// A here-document at `<<` in command: { delim, strip, quoted, end } where end is
+// the index after the delimiter word, or null when it is not one. Only a plain
+// name (EOF, PY, 'EOF', "END") counts, so `$(( x << 2 ))` is not read as one.
+// quoted: the delimiter was quoted, so the shell expands nothing in the body.
+function heredocAt(command, i) {
+  let j = i + 2
+  const strip = command[j] === '-'
+  if (strip) j++
+  while (command[j] === ' ' || command[j] === '\t') j++
+  let delim = ''
+  let quoted = false
+  while (j < command.length && !/[\s;|&<>()]/.test(command[j])) {
+    const q = command[j]
+    if (q === "'" || q === '"') {
+      const close = command.indexOf(q, j + 1)
+      if (close < 0) return null
+      delim += command.slice(j + 1, close)
+      quoted = true
+      j = close + 1
+    } else if (q === '\\') { delim += command[j + 1] ?? ''; quoted = true; j += 2 } else { delim += q; j++ }
+  }
+  return /^[A-Za-z_][A-Za-z0-9_]*$/.test(delim) ? { delim, strip, quoted, end: j } : null
+}
+
+// The body of a here-document that starts after the newline at `from`: { body,
+// next } where next is the index of the newline that ends the delimiter line,
+// or null when no line closes it (then the text is read as shell, to be safe).
+function heredocBody(command, from, { delim, strip }) {
+  const lines = []
+  let at = from + 1
+  while (at <= command.length) {
+    const nl = command.indexOf('\n', at)
+    const line = command.slice(at, nl < 0 ? command.length : nl)
+    if ((strip ? line.replace(/^\t+/, '') : line) === delim) return { body: lines.join('\n'), next: nl < 0 ? command.length : nl }
+    lines.push(line)
+    if (nl < 0) break
+    at = nl + 1
+  }
+  return null
+}
+
+// The index of the `)` that closes the `(` at `open`, skipping quoted text, or
+// the end of the text when nothing closes it.
+function closeParen(text, open) {
+  let depth = 0
+  let quote = null
+  for (let i = open; i < text.length; i++) {
+    const c = text[i]
+    if (quote) { if (c === quote) quote = null; else if (c === '\\' && quote === '"') i++; continue }
+    if (c === "'" || c === '"') quote = c
+    else if (c === '\\') i++
+    else if (c === '(') depth++
+    else if (c === ')' && --depth === 0) return i
+  }
+  return text.length
+}
+
+// A command substitution at i: { text, inner, end } for `$(...)` and `...`
+// (inner is the command it runs; null for arithmetic `$((...))`), or null.
+function substitutionAt(text, i) {
+  if (text[i] === '$' && text[i + 1] === '(') {
+    const end = closeParen(text, i + 1)
+    const inner = text.slice(i + 2, end)
+    return { text: text.slice(i, end + 1), inner: text[i + 2] === '(' ? null : inner, end }
+  }
+  if (text[i] === '`') {
+    let end = i + 1
+    while (end < text.length && text[end] !== '`') end += text[end] === '\\' ? 2 : 1
+    return { text: text.slice(i, end + 1), inner: text.slice(i + 1, end), end }
+  }
+  return null
+}
+
+// The commands that `$(...)` and backticks in a text run (an unquoted heredoc body).
+export function substitutionsIn(text) {
+  const out = []
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === '\\') { i++; continue }
+    const s = substitutionAt(text, i)
+    if (s) { if (s.inner !== null) out.push(s.inner); i = s.end }
+  }
+  return out
+}
+
 // Splits a command into simple commands, each a list of words with quotes
-// removed. Redirect operators stay as their own words.
+// removed. Redirect operators stay as their own words. A comment is dropped.
+// A `$(...)` or backtick substitution stays whole inside its word, and the
+// command it runs is kept on the part as `subs`. A here-document's body is not
+// shell: it is kept on its command's part as `heredocs` ({ body, quoted }); walk
+// reads it when a shell runs it. Each part's `sep` is what ended it (`|`, `;`, ...).
 export function shellParts(command) {
   const parts = [[]]
   let word = null
   let quote = null
+  let pending = []
+  // how many ( ) subshells deep each part is, so a cd or assignment inside one ends with it
+  let level = 0
   const push = () => { if (word !== null) { parts.at(-1).push(word); word = null } }
-  const sepAt = () => { push(); parts.push([]) }
+  const sepAt = (s) => {
+    push()
+    parts.at(-1).sep = s
+    if (s === '(') level++
+    else if (s === ')') level = Math.max(0, level - 1)
+    const next = []
+    next.level = level
+    parts.push(next)
+  }
+  const substitution = (i) => {
+    const s = substitutionAt(command, i)
+    if (!s) return null
+    word = (word ?? '') + s.text
+    if (s.inner !== null) (parts.at(-1).subs ??= []).push(s.inner)
+    return s.end
+  }
   for (let i = 0; i < command.length; i++) {
     const c = command[i]
     if (quote) {
       if (c === quote) quote = null
       else if (c === '\\' && quote === '"' && i + 1 < command.length) word += command[++i]
+      else if (quote === '"' && (c === '$' || c === '`') && substitutionAt(command, i)) i = substitution(i)
       else word += c
       continue
     }
+    if ((c === '$' || c === '`') && substitutionAt(command, i)) { i = substitution(i); continue }
     if (c === "'" || c === '"') { quote = c; word ??= ''; continue }
     if (c === '\\' && i + 1 < command.length) {
       if (command[i + 1] === '\n') { i++; continue }
       word = (word ?? '') + command[++i]
       continue
     }
+    // a comment runs to the end of the line; its quotes and > are not shell
+    if (c === '#' && word === null) {
+      const nl = command.indexOf('\n', i)
+      i = (nl < 0 ? command.length : nl) - 1
+      continue
+    }
     const three = command.slice(i, i + 3)
     const two = command.slice(i, i + 2)
+    if (three === '<<<') { word = (word ?? '') + three; i += 2; continue }
+    if (two === '<<') {
+      const h = heredocAt(command, i)
+      if (h) { push(); pending.push({ ...h, part: parts.at(-1) }); i = h.end - 1; continue }
+    }
+    if (c === '\n' && pending.length) {
+      sepAt('\n')
+      let at = i
+      const open = pending
+      pending = []
+      for (const h of open) {
+        const b = heredocBody(command, at, h)
+        if (!b) break
+        ;(h.part.heredocs ??= []).push({ body: b.body, quoted: h.quoted })
+        at = b.next
+      }
+      i = at
+      continue
+    }
     if (three === '&>>') { push(); parts.at(-1).push('&>>'); i += 2; continue }
     if (two === '&>' || two === '>>' || two === '>|') { push(); parts.at(-1).push(two); i++; continue }
-    if (two === '&&' || two === '||' || two === '|&') { sepAt(); i++; continue }
+    if (two === '&&' || two === '||' || two === '|&') { sepAt(two); i++; continue }
     if (c === '>') { push(); parts.at(-1).push('>'); continue }
     if (c === '&' && word === null && REDIRECTS.has(parts.at(-1).at(-1))) { word = '&'; continue } // 2>&1
     if (c === '&' && word !== null && /^\d*>$/.test(word)) { word += c; continue }
-    if (SEPARATORS.has(c)) { sepAt(); continue }
+    if (SEPARATORS.has(c)) { sepAt(c); continue }
     if (c === ' ' || c === '\t') { push(); continue }
     word = (word ?? '') + c
   }
@@ -56,6 +189,8 @@ const WRAPPERS = {
   command: [], builtin: [], exec: ['-a'], nohup: [], time: [], nice: ['-n'], ionice: ['-c', '-n'],
   caffeinate: ['-t', '-w'], xargs: ['-I', '-n', '-P', '-L', '-d', '-E', '-s', '-J', '-R', '-S', '-a'],
   '{': [], '!': [],
+  // shell keywords that start a command list: `do rm x` runs rm
+  do: [], then: [], else: [], elif: [], if: [], while: [], until: [],
 }
 const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'fish'])
 const ASSIGN = /^[A-Za-z_][A-Za-z0-9_]*=/
@@ -248,22 +383,138 @@ export function touchedPaths(inv, words, cwd) {
   return out
 }
 
-// Visits every simple command, following cd/pushd and reading `sh -c` scripts.
-// visit(inv, words, cwd), where inv is unwrap(words) and may be null.
-export function walk(command, cwd, visit, depth = 0) {
+// What a word can stand for when the guard can't read it. UNSET: a plain $NAME
+// (or $1) no part of the command set. UNKNOWN: anything else, a `$(cmd)`, input
+// from `read`, `${x%y}`, `$@`. Only a word that is UNSET and nothing else may be
+// passed over, and only outside a raw folder (targetHits).
+export const UNSET = '\uE000'
+export const UNKNOWN = '\uE001'
+const PWD_SUB = /^(?:\$\(\s*pwd(?:\s+-[LP])?\s*\)|`\s*pwd(?:\s+-[LP])?\s*`)/
+const MKTEMP_SUB = /^(?:\$\(\s*mktemp\b[^)]*\)|`\s*mktemp\b[^`]*`)/
+const BRACED = /^\$\{([A-Za-z_][A-Za-z0-9_]*|[0-9]+)(?:(:?[-=])([^}]*)|([^}]*))\}/
+const OTHER_BRACED = /^\$\{[^}]*\}/
+const PLAIN = /^\$([A-Za-z_][A-Za-z0-9_]*|[0-9])/
+const SPECIAL = /^\$[@*#?$!-]/
+
+// Every spelling a word can have: $NAME and ${NAME} filled in from vars (name ->
+// list of values; a for loop gives several), ${NAME:-word} as both, $(pwd) and
+// $PWD as the folder the command runs in, $(mktemp) as a file in the temp
+// folder. What can't be read becomes UNSET or UNKNOWN. At most 64 spellings.
+export function expandWord(word, vars, here) {
+  let outs = ['']
+  const add = vals => { outs = outs.flatMap(o => vals.map(v => o + v)).slice(0, 64) }
+  for (let i = 0; i < word.length;) {
+    const rest = word.slice(i)
+    let m = PWD_SUB.exec(rest)
+    if (m) add([here])
+    else if ((m = MKTEMP_SUB.exec(rest))) add([join(tmpdir(), 'tmp.yt')])
+    else if (rest[0] === '$' || rest[0] === '`') {
+      const s = rest[1] === '(' || rest[0] === '`' ? substitutionAt(word, i) : null
+      if (s) { m = [s.text]; add([UNKNOWN]) }
+      else if ((m = BRACED.exec(rest))) {
+        const vals = vars.get(m[1])
+        if (m[4]) add([UNKNOWN])
+        else if (vals) add(vals)
+        else if (m[2]) add([...expandWord(m[3], vars, here), UNSET])
+        else add([UNSET])
+      } else if ((m = OTHER_BRACED.exec(rest)) || (m = SPECIAL.exec(rest))) add([UNKNOWN])
+      else if ((m = PLAIN.exec(rest))) add(vars.get(m[1]) ?? [UNSET])
+      else m = ['$']
+      if (m[0] === '$') add(['$'])
+    } else { m = [rest[0]]; outs = outs.map(o => o + rest[0]) }
+    i += m[0].length
+  }
+  return outs
+}
+
+// Whether touching `word` (a path, maybe with $ parts) reaches into a raw dir.
+// Returns the path it hits, with what can't be read shown as *, or null.
+// - A word with no $ part, or one filled in from the command itself, is tested as it is.
+// - Inside a raw folder, a word that starts with something unreadable hits: it
+//   can be anything in that folder, or the folder itself.
+// - Elsewhere, a word that is only an unset $NAME is passed over; any other
+//   unreadable part becomes a glob (`casts/$X` is `casts/*`) and is tested.
+export function targetHits(word, here, dirs, kind, vars) {
+  const inRaw = dirs.some(d => isInside(realish(here), d))
+  for (const c of expandWord(word, vars, here)) {
+    const glob = c.replaceAll(UNSET, '*').replaceAll(UNKNOWN, '*')
+    if (glob === c) { if (hits(c, here, dirs, kind)) return c; continue }
+    if (c === UNSET && !inRaw) continue
+    if (inRaw && (c[0] === UNSET || c[0] === UNKNOWN)) return glob
+    if (hits(glob, here, dirs, kind)) return glob
+  }
+  return null
+}
+
+const DECLARE = new Set(['export', 'declare', 'typeset', 'local', 'readonly'])
+
+// Variables a part sets for the commands after it: `X=a`, `export X=a`,
+// `for x in a b`, `set -- a b` ($1, $2), and `read x` (input: UNKNOWN).
+function setVars(words, inv, vars, here) {
+  const assign = w => {
+    const k = w.indexOf('=')
+    vars.set(w.slice(0, k), expandWord(w.slice(k + 1), vars, here))
+  }
+  if ((words[0] === 'for' || words[0] === 'select') && words[2] === 'in') {
+    const vals = words.slice(3).flatMap(w => expandWord(w, vars, here))
+    vars.set(words[1], vals.length ? vals : [UNSET])
+  } else if (!inv && words.every(w => ASSIGN.test(w))) words.forEach(assign)
+  else if (inv && DECLARE.has(inv.verb)) inv.args.filter(a => ASSIGN.test(a)).forEach(assign)
+  else if (inv?.verb === 'read') operands(inv.args, ['-a', '-d', '-n', '-N', '-p', '-t', '-u']).forEach(n => vars.set(n, [UNKNOWN]))
+  else if (inv?.verb === 'set' && inv.args[0] === '--') inv.args.slice(1).forEach((a, i) => vars.set(String(i + 1), expandWord(a, vars, here)))
+}
+
+const SOURCES = new Set(['source', '.'])
+const dashC = inv => inv.args.findIndex(a => /^-[a-zA-Z]*c[a-zA-Z]*$/.test(a))
+// A command that runs the shell text on its stdin: bash, sh -s, source /dev/stdin, . /dev/stdin.
+const runsStdin = inv => Boolean(inv) && ((SHELLS.has(inv.verb) && dashC(inv) < 0) || SOURCES.has(inv.verb))
+
+// Visits every simple command, following cd/pushd and reading `sh -c` scripts,
+// `$(...)` and backtick substitutions, here-documents a shell runs (`bash <<EOF`,
+// `cat <<EOF | bash`, `source /dev/stdin <<EOF`) and the substitutions in an
+// unquoted here-document. visit(inv, words, cwd, vars), where inv is unwrap(words)
+// and may be null, and vars the variables set so far (expandWord).
+export function walk(command, cwd, visit, depth = 0, vars = new Map([['HOME', [homedir()]], ['TMPDIR', [tmpdir()]]])) {
   let here = cwd
-  for (const words of shellParts(command)) {
+  const parts = shellParts(command)
+  const outer = []
+  parts.forEach((words, idx) => {
+    // entering ( ) keeps the folder and variables outside; leaving it brings them back
+    const level = words.level ?? 0
+    while (outer.length < level) outer.push({ vars: new Map(vars), here })
+    while (outer.length > level) ({ vars, here } = outer.pop())
     const inv = unwrap(words)
+    vars.set('PWD', [here])
+    const deeper = (text, v = new Map(vars)) => { if (depth < 4) walk(text, here, visit, depth + 1, v) }
+    for (const s of words.subs ?? []) deeper(s)
+    if (words.heredocs) {
+      // the body runs when this command, or one it pipes into, is a shell reading stdin
+      let runs = runsStdin(inv)
+      for (let j = idx; !runs && ['|', '|&'].includes(parts[j].sep) && j + 1 < parts.length; j++) runs = runsStdin(unwrap(parts[j + 1]))
+      for (const h of words.heredocs) {
+        if (runs) deeper(h.body)
+        else if (!h.quoted) substitutionsIn(h.body).forEach(s => deeper(s))
+      }
+    }
+    setVars(words, inv, vars, here)
     if (inv && (inv.verb === 'cd' || inv.verb === 'pushd')) {
       const to = operands(inv.args)[0]
+      const dest = to === undefined ? null : expandWord(to, vars, here)[0]
       if (to === undefined) here = homedir()
-      else if (to !== '-') here = resolve(here, expandPath(to))
-      continue
+      // an unreadable folder: stay put, so what follows is still checked against a real place
+      else if (to !== '-' && !dest.includes(UNSET) && !dest.includes(UNKNOWN)) here = resolve(here, expandPath(dest))
+      return
     }
-    if (inv && SHELLS.has(inv.verb) && depth < 3) {
-      const k = inv.args.findIndex(a => /^-[a-zA-Z]*c[a-zA-Z]*$/.test(a))
-      if (k >= 0 && inv.args[k + 1] !== undefined) { walk(inv.args[k + 1], here, visit, depth + 1); continue }
+    if (inv && SHELLS.has(inv.verb)) {
+      const k = dashC(inv)
+      if (k >= 0 && inv.args[k + 1] !== undefined) {
+        // sh -c 'script' a b: the script sees a as $0, b as $1
+        const v = new Map(vars)
+        inv.args.slice(k + 2).forEach((a, i) => v.set(String(i), expandWord(a, vars, here)))
+        deeper(inv.args[k + 1], v)
+        return
+      }
     }
-    visit(inv, words, here)
-  }
+    visit(inv, words, here, vars)
+  })
 }

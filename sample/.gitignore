@@ -6,5 +6,7 @@ casts/
 hook/outliers/cache/
 hook/outliers/thumbs/
 hook/outliers/sheet.png
+hook/outliers/outliers.json
+hook/outliers/outliers.md
 build/
 voice/

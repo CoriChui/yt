@@ -115,7 +115,7 @@ export function shotTexts(shot, guards = {}) {
   return out;
 }
 
-const matches = (target, text) => (target.kind === 'number' ? numbersIn(text).includes(target.value) : text.toLowerCase().includes(String(target.value).toLowerCase()));
+const matches = (target, text) => (target.kind === 'number' ? numbersIn(text, { codes: true }).includes(target.value) : text.toLowerCase().includes(String(target.value).toLowerCase()));
 const quoted = (list) => [...new Set(list)].slice(0, 4).map((t) => `"${String(t).replace(/\s+/g, ' ').trim().slice(0, 40)}"`).join(', ');
 
 /**

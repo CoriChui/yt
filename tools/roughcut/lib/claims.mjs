@@ -184,7 +184,7 @@ export function checkClaims({ lines, claims, moments, readFile, config = {} }) {
           }
         } else if (!text.includes(clock)) errors.push(`${at}: says ${clock} but ${clock} is not in the cited text`)
       }
-      const cited = new Set(numbersIn(text))
+      const cited = new Set(numbersIn(text, { codes: true }))
       for (const n of new Set(numbersIn(stripClocks(c.says)))) {
         if (!texts.length) errors.push(`${at}: says ${n} but the source has no text, so there is nothing to match it`)
         else if (!cited.has(n)) errors.push(`${at}: says ${n} but ${n} is not in the cited text`)
