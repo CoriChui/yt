@@ -246,6 +246,26 @@ test('checkSfxLibrary warns for a missing library or index and names the fix', (
   assert.equal(noIndex.level, 'warn')
   assert.match(noIndex.detail, /index\.json/)
   assert.match(noIndex.fix, /yt audio sfx index/)
+  assert.doesNotMatch(noIndex.fix, /apply --write/, 'the cue folder is there')
+  // everything missing: the index fix, and a word on the cue folder too
+  assert.match(none.detail, /the cue folder \/lib\/assets/)
+  assert.match(none.fix, /cue folder is made by the first yt audio sfx apply --write/)
+})
+
+test('checkSfxLibrary: a missing cue folder says the first apply --write makes it, not to run index', () => {
+  const config = { audio: { sfx: { dir: '/lib/assets', library: '/lib', sources: 'assets/sfx/SOURCES.md' } } }
+  const empty = '## In the library\n\n## To fetch\n\n- other.wav | x | y | z\n'
+  const c = checkSfxLibrary(config, { exists: p => p !== '/lib/assets', sourcesText: empty, cueFiles: [] })
+  assert.equal(c.level, 'warn')
+  assert.match(c.detail, /cue folder \/lib\/assets/)
+  assert.match(c.fix, /first yt audio sfx apply --write/)
+  assert.doesNotMatch(c.fix, /sfx index/)
+  // with sounds listed in SOURCES.md, those sounds are what is missing
+  const listed = '## In the library\n\n- click.wav | https://example.com/c | CC0 | 2026-01-01\n'
+  const l = checkSfxLibrary(config, { exists: p => p !== '/lib/assets', sourcesText: listed, cueFiles: [] })
+  assert.equal(l.level, 'warn')
+  assert.match(l.detail, /click\.wav/)
+  assert.match(l.fix, /fetched again from its URL/)
 })
 
 test('checkSfxLibrary names a SOURCES file the cue folder lacks', () => {

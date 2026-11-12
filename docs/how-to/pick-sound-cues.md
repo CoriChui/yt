@@ -20,18 +20,20 @@ The sound studio is a local page where you hear each cue of a cut over the previ
 Each cue of the cut, at its timeline time, with the file, gain and pitch. You can play the preview, swap a cue for one of the alternatives, change its gain or pitch, and hear it in place.
 
 - It plays the preview without the library cues, and plays the cues itself in the page. Meme sounds stay in the preview and are not edited there.
+- The cues follow the video's volume and mute. The video plays at normal speed only, since the cues are timed for it.
+- After a swap, `Back to the cut's sound` puts the cue's original sound back, so you can compare the two.
 - It refuses when the normal preview is missing or stale, and says to run `yt build` first.
 - It saves every change as you make it, and the last change is saved when you close it.
 - It listens on `127.0.0.1` only, on a random address, and stops after 60 idle minutes (`audio.sfx.studio.idleMinutes`). `--port` picks a port; the default lets the system choose one.
 
 ## Freesound, through the browser
 
-The studio and `find` print a Freesound search link, limited to CC0 sounds of at most 6 seconds (`audio.sfx.freesound.maxSec`). Open it in your own browser, listen, and download the sound there. Then run `yt audio sfx inbox`. The tool uses no Freesound API and no key: the API would need an account key, and a plain search link and one public sound page per file are enough. Only CC0 is filed, so no credit line is ever owed.
+The studio and `find` print a Freesound search link, limited to CC0 sounds of at most 6 seconds (`audio.sfx.freesound.maxSec`). Open it in your own browser, listen, and download the sound there. Then run `yt audio sfx inbox`. The tool uses no Freesound API and no key: the API's terms allow free use only for non-commercial projects, and the channel is monetized. So it uses the website search link, and reads the public sound page of each file you download. Only CC0 is filed, so no credit line is ever owed.
 
 ## Where the files live
 
 - The library: `~/Movies/yt/sfx` (`audio.sfx.library`). Filed downloads sit in `inbox/<source>/` with a licence record each in `inbox/manifest.json`. The index is `index.json`.
-- The cue folder: `~/Movies/yt/sfx/assets` (`audio.sfx.dir`). A cue's `file` is a name in this folder. A sound you pick from the library is copied here when you run `apply --write`.
+- The cue folder: `~/Movies/yt/sfx/assets` (`audio.sfx.dir`). A cue's `file` is a name in this folder. A sound you pick from the library is copied here when you run `apply --write`. The first `apply --write` makes the folder, so a new Mac has none until then.
 - The picks: `<output>/audio/sfx-picks.json`, per video. When a new set replaces old picks, the old file is moved aside to `sfx-picks.old-<YYYYMMDD-HHMMSS>.json`. Nothing is overwritten.
 - The licence list: `assets/sfx/SOURCES.md` in the foundation repo.
 
@@ -39,4 +41,4 @@ The studio and `find` print a Freesound search link, limited to CC0 sounds of at
 
 Only text. `assets/sfx/SOURCES.md` is committed, and `apply --write` adds a line there for each new sound (name, URL, licence, date). Commit that with the next foundation commit. No sound file is ever put in a repo.
 
-`yt doctor` warns when the library folder, the index or the cue folder is missing, and when `SOURCES.md` lists a sound the cue folder lacks. That sound can be fetched again from its URL in `SOURCES.md`.
+`yt doctor` warns when the library folder, the index or the cue folder is missing, and when `SOURCES.md` lists a sound the cue folder lacks. A missing library or index is fixed by `yt audio sfx index`. A missing cue folder needs nothing until you pick a sound: the first `yt audio sfx apply --write` makes it. A sound `SOURCES.md` lists can be fetched again from its URL there.

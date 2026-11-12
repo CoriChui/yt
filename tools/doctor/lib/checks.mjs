@@ -223,18 +223,21 @@ export function checkAnalytics(state) {
 }
 
 // The sound library outside the repo: the folder, its index and the cue folder exist, and every SOURCES.md line has its file.
-// Reads no Keychain. exists(path) and cueFiles (the cue folder's listing) are injected.
+// Reads no Keychain. exists(path) and cueFiles (the cue folder's listing) are injected. The library and index come from
+// yt audio sfx index; the cue folder is made by the first yt audio sfx apply --write, so its fix says that instead.
 export function checkSfxLibrary(config, { exists, sourcesText, cueFiles }) {
   const lib = sfxLibrary(config)
   const dir = sfxDir(config)
   const fix = 'run yt audio sfx index (after filing downloads with yt audio sfx inbox)'
+  const cueFix = `the cue folder is made by the first yt audio sfx apply --write`
+  const noCues = !exists(dir)
   const missing = []
   if (!exists(lib)) missing.push(`the library folder ${lib}`)
   else if (!exists(join(lib, 'index.json'))) missing.push(`the index ${join(lib, 'index.json')}`)
-  if (!exists(dir)) missing.push(`the cue folder ${dir}`)
-  if (missing.length) return warn('sound library', `missing: ${missing.join(', ')}`, fix)
-  const have = new Set(cueFiles)
+  if (missing.length) return warn('sound library', `missing: ${[...missing, ...(noCues ? [`the cue folder ${dir}`] : [])].join(', ')}`, noCues ? `${fix}; ${cueFix}` : fix)
+  const have = new Set(noCues ? [] : cueFiles)
   const lacking = parseSources(sourcesText).map(l => l.file).filter(f => !have.has(f))
-  if (lacking.length) return warn('sound library', `SOURCES.md lists ${lacking.join(', ')} but the cue folder lacks it`, 'the sound can be fetched again from its URL in SOURCES.md; put it in the cue folder')
+  if (lacking.length) return warn('sound library', `SOURCES.md lists ${lacking.join(', ')} but ${noCues ? `there is no cue folder ${dir}` : 'the cue folder lacks it'}`, 'the sound can be fetched again from its URL in SOURCES.md; put it in the cue folder')
+  if (noCues) return warn('sound library', `the cue folder ${dir} does not exist yet`, `nothing to do until you pick a sound: ${cueFix}`)
   return ok('sound library', `${cueFiles.length} cue file(s), index present`)
 }
