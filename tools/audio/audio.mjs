@@ -13,6 +13,7 @@
 // yt audio sfx inbox                                        file Freesound and Mixkit downloads into the library (then index)
 // yt audio sfx studio [cut.json] [--port N]                a local page to hear the cues over the preview and swap them
 // yt audio sfx apply [cut.json] [--write]                   show the studio's picks as cut list changes; --write saves them
+// yt audio sfx house export <folder> [--kinds a,b] [--max-len S]   write the starred house sounds as numbered wav files with their licences
 //
 // Every output goes to <output>/audio/. Nothing is ever written into voice/ or another raw folder.
 import { spawnSync } from 'node:child_process';

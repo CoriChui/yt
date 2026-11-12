@@ -5,6 +5,7 @@
 // yt audio sfx find <words...> [--limit N]   search the index by file and folder names
 // yt audio sfx apply [cut.json] [--write]   the studio's picks by timeline time; --write copies the new sounds, adds their SOURCES lines and replaces sfx in cut.json
 // yt audio sfx studio [cut.json] [--port N]   a local page: the preview without its library cues, the cues played in the page, swaps saved as picks
+// yt audio sfx house export <folder> [--kinds a,b] [--max-len S]   the starred sounds as <kind>-<n>.wav (48 kHz) plus SOURCES.md, for another project; never overwrites
 //
 // The library holds licensed files only (AGENTS.md and the motion spec: nothing synthesised or agent-made). Every
 // file has a SOURCES line: name | URL | licence | date.
@@ -14,7 +15,8 @@ import path from 'node:path';
 import { expandHome } from '../core/lib/project.mjs';
 import { isRecording } from '../../hooks/lib/context.mjs';
 import { cueCeilingDb, peakDb, sfxDir, sfxLibrary, sfxSettings, sfxSources } from './lib/sfx.mjs';
-import { buildIndex, loadIndex, rankAlternatives, readHouse, writeIndex } from './lib/sfx-library.mjs';
+import { buildIndex, loadIndex, rankAlternatives, readHouse, readHouseSet, writeIndex } from './lib/sfx-library.mjs';
+import { exportHouse } from './lib/sfx-house-export.mjs';
 import { fileDownloads, freesoundSearchUrl } from './lib/sfx-inbox.mjs';
 import { applyPicks, readPicks } from './lib/sfx-picks.mjs';
 import { readCut } from '../roughcut/lib/cut.mjs';
@@ -216,5 +218,39 @@ export function sfx(ctx, argv, { fail, readCutFile, voiceFile }) {
     // loaded here, not at the top: the studio pulls in the preview and server code the other subcommands do not need
     return import('./sfx-studio.mjs').then(({ runStudio }) => runStudio(ctx, { cutFile: file, port })).catch((e) => fail(e.message));
   }
-  fail('usage: yt audio sfx list | check [cut.json] | index | inbox | find <words...> [--limit N] | apply [cut.json] [--write] | studio [cut.json] [--port N]');
+  if (sub === 'house') {
+    if (rest[0] !== 'export') fail('usage: yt audio sfx house export <folder> [--kinds a,b] [--max-len S]');
+    const pos = [];
+    let kinds = null;
+    let maxLen = null;
+    const args = rest.slice(1);
+    for (let i = 0; i < args.length; i++) {
+      if (args[i] === '--kinds') {
+        kinds = String(args[++i] ?? '').split(',').map((k) => k.trim()).filter(Boolean);
+        if (!kinds.length) fail('--kinds needs kind names, like --kinds tap,click');
+      } else if (args[i] === '--max-len') {
+        maxLen = Number(args[++i]);
+        if (!(maxLen > 0)) fail('--max-len needs a length in seconds, like --max-len 0.9');
+      } else pos.push(args[i]);
+    }
+    if (pos.length !== 1 || pos[0].startsWith('--')) fail('usage: yt audio sfx house export <folder> [--kinds a,b] [--max-len S]');
+    refuseWhileRecording(ctx, fail);
+    const lib = sfxLibrary(ctx.config);
+    const index = loadIndex(lib);
+    if (!index) fail('no index yet: run yt audio sfx index first');
+    let r;
+    try {
+      r = exportHouse({ libraryDir: lib, index, house: readHouseSet(lib), folder: path.resolve(pos[0]), kinds, maxLen });
+    } catch (e) {
+      fail(e.message);
+    }
+    const byId = new Map(index.entries.map((e) => [e.id, e]));
+    for (const f of r.files) {
+      const e = byId.get(f.id);
+      console.log(`${f.name}  ${f.durSec.toFixed(2)} s  ${e.source}  ${e.licence}${f.overMax ? `  longer than ${maxLen} s: the outside build cuts it` : ''}`);
+    }
+    console.log(`Wrote ${r.files.length} files and SOURCES.md to ${path.resolve(pos[0])}.`);
+    return;
+  }
+  fail('usage: yt audio sfx list | check [cut.json] | index | inbox | find <words...> [--limit N] | apply [cut.json] [--write] | studio [cut.json] [--port N] | house export <folder> [--kinds a,b] [--max-len S]');
 }

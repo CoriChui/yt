@@ -143,7 +143,7 @@ export function diffPicks(base, proposed, { entryOf = () => null, version } = {}
 }
 
 const sha = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
-const inGit = (dir) => {
+export const inGitRepo = (dir) => {
   for (let d = path.resolve(dir); ; d = path.dirname(d)) {
     if (fs.existsSync(path.join(d, '.git'))) return true;
     if (path.dirname(d) === d) return false;
@@ -274,7 +274,7 @@ export function applyPicks({ config, root, cutFile, raw, picks, index = loadInde
   const toCopy = [...plan.values()].filter((x) => x.copy);
   const toList = [...plan.values()].filter((x) => x.needsLine);
   if (write) {
-    if (toCopy.length && inGit(dir)) throw new Error(`the cue folder ${dir} is inside a git repo; sound files never go there`);
+    if (toCopy.length && inGitRepo(dir)) throw new Error(`the cue folder ${dir} is inside a git repo; sound files never go there`);
     const mayList = toList.length || toCopy.some((x) => x.pending);
     if (mayList && srcLines === null) throw new Error(`no SOURCES.md at ${sourcesFile}`);
     if (mayList) addSourceLines(srcLines, ['x']); // refuses a SOURCES.md with no section, before any copy
