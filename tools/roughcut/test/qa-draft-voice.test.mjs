@@ -12,11 +12,12 @@ import { cutStampOf, writeStamp } from '../lib/stamp.mjs';
 import { checkWaivers, applyWaivers, isNeverWaivable, RULES } from '../lib/qa-waivers.mjs';
 import { draftVoiceProblems } from '../../core/lib/draft-voice.mjs';
 import { qa } from '../qa.mjs';
+import { ffFixture } from '../../core/test/ff-fixture.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const ffmpegOk = spawnSync('ffmpeg', ['-version']).status === 0;
 const skip = !ffmpegOk && 'no ffmpeg';
-const ff = (args) => assert.equal(spawnSync('ffmpeg', ['-v', 'error', '-y', ...args], { encoding: 'utf8' }).status, 0);
+const ff = (args) => ffFixture(args);
 
 function project(video = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-dv-'));

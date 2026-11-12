@@ -13,16 +13,14 @@ import { writeSource } from '../../audio/lib/source.mjs';
 import { duckFilter, voiceMixArgs } from '../lib/voice-mix.mjs';
 import { cutStampOf, readStamp } from '../lib/stamp.mjs';
 import { preview } from '../preview.mjs';
+import { ffFixture } from '../../core/test/ff-fixture.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const yt = path.join(here, '..', '..', 'yt', 'yt.mjs');
 const ffmpegOk = spawnSync('ffmpeg', ['-version']).status === 0;
 const skip = !ffmpegOk && 'no ffmpeg';
 
-const ff = (args) => {
-  const r = spawnSync('ffmpeg', ['-v', 'error', '-y', ...args], { encoding: 'utf8' });
-  assert.equal(r.status, 0, r.stderr);
-};
+const ff = (args) => ffFixture(args);
 
 /** Mean volume (dB) of a file's sound between two seconds; -91 is silence. */
 function meanDb(file, from, to) {

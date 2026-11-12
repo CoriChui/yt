@@ -14,11 +14,12 @@ import { checkWaivers, applyWaivers, isNeverWaivable, RULES } from '../lib/qa-wa
 import { withSlates } from '../build-timeline.mjs';
 import { readCut } from '../lib/cut.mjs';
 import { qa } from '../qa.mjs';
+import { ffFixture } from '../../core/test/ff-fixture.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const ffmpegOk = spawnSync('ffmpeg', ['-version']).status === 0;
 const skip = !ffmpegOk && 'no ffmpeg';
-const ff = (args) => assert.equal(spawnSync('ffmpeg', ['-v', 'error', '-y', ...args], { encoding: 'utf8' }).status, 0);
+const ff = (args) => ffFixture(args);
 
 function project({ shots = [], beats = null } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-si-'));

@@ -12,15 +12,13 @@ import { loadConfig } from '../../core/lib/project.mjs';
 import { peakDb } from '../../audio/lib/sfx.mjs';
 import { writeSource } from '../../audio/lib/source.mjs';
 import { preview } from '../preview.mjs';
+import { ffFixture } from '../../core/test/ff-fixture.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const yt = path.join(here, '..', '..', 'yt', 'yt.mjs');
 const skip = spawnSync('ffmpeg', ['-version']).status !== 0 && 'no ffmpeg';
 
-const ff = (args) => {
-  const r = spawnSync('ffmpeg', ['-v', 'error', '-y', ...args], { encoding: 'utf8' });
-  assert.equal(r.status, 0, r.stderr);
-};
+const ff = (args) => ffFixture(args);
 
 /** Peak (dB) of a file's sound between two seconds; -91 is silence. */
 function peakBetween(file, from, to) {

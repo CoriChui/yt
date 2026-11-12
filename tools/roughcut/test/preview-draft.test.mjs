@@ -13,15 +13,13 @@ import { loadConfig } from '../../core/lib/project.mjs';
 import { readCut } from '../lib/cut.mjs';
 import { slateFile } from '../lib/slate.mjs';
 import { preview } from '../preview.mjs';
+import { ffFixture } from '../../core/test/ff-fixture.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const GOLDEN = path.join(here, 'fixtures', 'preview-args.golden.json');
 const skip = spawnSync('ffmpeg', ['-version']).status !== 0 && 'no ffmpeg';
 
-const ff = (args) => {
-  const r = spawnSync('ffmpeg', ['-v', 'error', '-y', ...args], { encoding: 'utf8' });
-  assert.equal(r.status, 0, r.stderr);
-};
+const ff = (args) => ffFixture(args);
 const durOf = (file) => Number(spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file], { encoding: 'utf8' }).stdout);
 const pin = (file, iso) => fs.utimesSync(file, new Date(iso), new Date(iso));
 

@@ -10,6 +10,7 @@ import * as P from '../lib/qa-plan.mjs';
 import * as X from '../lib/qa-pixels.mjs';
 import { DEFAULT_QA } from '../lib/qa-config.mjs';
 import { ocrBoxes } from '../lib/ocr.mjs';
+import { ffFixture } from '../../core/test/ff-fixture.mjs';
 
 // ---- plan checks ----
 
@@ -235,8 +236,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'qa-test-'));
 const ffmpegOk = spawnSync('ffmpeg', ['-version']).status === 0;
 const make = (name, args) => {
   const f = path.join(tmp, name);
-  const r = spawnSync('ffmpeg', ['-v', 'error', '-y', ...args, f], { encoding: 'utf8' });
-  assert.equal(r.status, 0, r.stderr);
+  ffFixture([...args, f]);
   return f;
 };
 

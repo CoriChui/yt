@@ -1,5 +1,4 @@
 // Shared set-up for the QA rule tests: a small made-up video folder, a preview, a stand-in OCR helper.
-import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -9,16 +8,14 @@ import { fileURLToPath } from 'node:url';
 import { loadConfig } from '../../core/lib/project.mjs';
 import { cutStampOf, writeStamp } from '../lib/stamp.mjs';
 import { qa } from '../qa.mjs';
+import { ffFixture } from '../../core/test/ff-fixture.mjs';
 
 export const here = path.dirname(fileURLToPath(import.meta.url));
 const fake = path.join(here, 'fixtures', 'fake-ocr.mjs');
 export const ffmpegOk = spawnSync('ffmpeg', ['-version']).status === 0;
 export const skip = !ffmpegOk && 'no ffmpeg';
 
-const ff = (args) => {
-  const r = spawnSync('ffmpeg', ['-v', 'error', '-y', ...args], { encoding: 'utf8' });
-  assert.equal(r.status, 0, r.stderr);
-};
+const ff = (args) => ffFixture(args);
 
 /**
  * A video folder with a two-beat cut (3 s each), the clip and a preview of both beats. The second half of

@@ -12,6 +12,7 @@ import { runtimeName } from '../../core/lib/foundation.mjs';
 import { ocrStats } from '../lib/ocr.mjs';
 import { cutStampOf, writeStamp } from '../lib/stamp.mjs';
 import { qa } from '../qa.mjs';
+import { ffFixture } from '../../core/test/ff-fixture.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const fake = path.join(here, 'fixtures', 'fake-ocr.mjs');
@@ -19,10 +20,7 @@ const yt = path.join(here, '..', '..', 'yt', 'yt.mjs');
 const ffmpegOk = spawnSync('ffmpeg', ['-version']).status === 0;
 const skip = !ffmpegOk && 'no ffmpeg';
 
-const ff = (args) => {
-  const r = spawnSync('ffmpeg', ['-v', 'error', '-y', ...args], { encoding: 'utf8' });
-  assert.equal(r.status, 0, r.stderr);
-};
+const ff = (args) => ffFixture(args);
 
 /**
  * A video folder with a two-beat cut (3 s each), the clip and a preview of both beats. The second half of
