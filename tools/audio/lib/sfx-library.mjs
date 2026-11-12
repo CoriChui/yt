@@ -206,6 +206,18 @@ export function moveHouse(libraryDir, { id, kind, by }) {
   return next;
 }
 
+/** Each entry's name for a page: the file's name, and "<name> take <n>" for a take, numbered in time order within its file. */
+export function entryNames(entries) {
+  const names = new Map();
+  const byFile = new Map();
+  for (const e of entries) {
+    names.set(e.id, path.basename(e.file));
+    if (e.region) byFile.set(e.file, [...(byFile.get(e.file) ?? []), e]);
+  }
+  for (const takes of byFile.values()) takes.sort((a, b) => a.region.start - b.region.start).forEach((e, i) => names.set(e.id, `${path.basename(e.file)} take ${i + 1}`));
+  return names;
+}
+
 /** A sound under a subscription licence never joins the house set. */
 export const isSubscription = (entry) => /subscription/i.test(entry?.licence ?? '');
 

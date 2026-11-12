@@ -24,7 +24,7 @@ import { parseTime, timelineStarts } from '../roughcut/lib/timeline.mjs';
 import { voiceFile } from '../roughcut/lib/voice-mix.mjs';
 import { cueCeilingDb, peakDb, sfxDir, sfxLibrary, sfxSettings, sfxSources } from './lib/sfx.mjs';
 import { fileDownloads, freesoundSearchUrl } from './lib/sfx-inbox.mjs';
-import { isSubscription, loadIndex, normKind, rankAlternatives, readHouse, starHouse, wordsOf } from './lib/sfx-library.mjs';
+import { entryNames, isSubscription, loadIndex, normKind, rankAlternatives, readHouse, starHouse, wordsOf } from './lib/sfx-library.mjs';
 import { PICKS_VERSION, diffPicks, matchCues, picksPath, readPicks, writePicks } from './lib/sfx-picks.mjs';
 import { SOUND_TYPES, json, notFound, readBody, send, startTokenServer } from './lib/sfx-server.mjs';
 import { studioPage } from './lib/sfx-studio-page.mjs';
@@ -218,11 +218,7 @@ export async function startStudio(ctx, opts = {}) {
   let names;
   const loadEntries = () => {
     entries = new Map(index.entries.map((e) => [e.id, e]));
-    names = new Map();
-    const byFile = new Map();
-    for (const e of index.entries) if (e.region) byFile.set(e.file, [...(byFile.get(e.file) ?? []), e]);
-    for (const e of index.entries) names.set(e.id, path.basename(e.file));
-    for (const takes of byFile.values()) takes.sort((a, b) => a.region.start - b.region.start).forEach((e, i) => names.set(e.id, `${path.basename(e.file)} take ${i + 1}`));
+    names = entryNames(index.entries);
   };
   loadEntries();
   const entryOf = (id) => entries.get(id) ?? null;

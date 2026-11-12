@@ -5,6 +5,7 @@
 // yt audio sfx find <words...> [--limit N]   search the index by file and folder names
 // yt audio sfx apply [cut.json] [--write]   the studio's picks by timeline time; --write copies the new sounds, adds their SOURCES lines and replaces sfx in cut.json
 // yt audio sfx studio [cut.json] [--port N]   a local page: the preview without its library cues, the cues played in the page, swaps saved as picks
+// yt audio sfx house [--max-len S] [--fade S] [--port N]   a local page to star the channel's house sounds by kind, in order
 // yt audio sfx house export <folder> [--kinds a,b] [--max-len S]   the starred sounds as <kind>-<n>.wav (48 kHz) plus SOURCES.md, for another project; never overwrites
 //
 // The library holds licensed files only (AGENTS.md and the motion spec: nothing synthesised or agent-made). Every
@@ -218,8 +219,29 @@ export function sfx(ctx, argv, { fail, readCutFile, voiceFile }) {
     // loaded here, not at the top: the studio pulls in the preview and server code the other subcommands do not need
     return import('./sfx-studio.mjs').then(({ runStudio }) => runStudio(ctx, { cutFile: file, port })).catch((e) => fail(e.message));
   }
+  if (sub === 'house' && rest[0] !== 'export') {
+    const usage = 'usage: yt audio sfx house [--max-len S] [--fade S] [--port N]';
+    let port;
+    let maxLen = null;
+    let fade = null;
+    for (let i = 0; i < rest.length; i++) {
+      if (rest[i] === '--port') {
+        port = Number(rest[++i]);
+        if (!Number.isInteger(port) || port < 0 || port > 65535) fail('--port needs a port number (0 picks a free one)');
+      } else if (rest[i] === '--max-len') {
+        maxLen = Number(rest[++i]);
+        if (!(maxLen > 0) || !Number.isFinite(maxLen)) fail('--max-len needs a length in seconds, like --max-len 0.9');
+      } else if (rest[i] === '--fade') {
+        fade = Number(rest[++i]);
+        if (!(fade >= 0) || !Number.isFinite(fade)) fail('--fade needs a length in seconds, like --fade 0.1');
+      } else fail(usage);
+    }
+    if (fade !== null && maxLen === null) fail('--fade goes with --max-len, like --max-len 0.9 --fade 0.1');
+    if (fade !== null && fade > maxLen) fail('--fade must not be longer than --max-len');
+    // loaded here, not at the top: the page and its server are not needed by the other subcommands
+    return import('./sfx-house.mjs').then(({ runHouse }) => runHouse(ctx, { port, maxLen, fade })).catch((e) => fail(e.message));
+  }
   if (sub === 'house') {
-    if (rest[0] !== 'export') fail('usage: yt audio sfx house export <folder> [--kinds a,b] [--max-len S]');
     const pos = [];
     let kinds = null;
     let maxLen = null;
@@ -252,5 +274,5 @@ export function sfx(ctx, argv, { fail, readCutFile, voiceFile }) {
     console.log(`Wrote ${r.files.length} files and SOURCES.md to ${path.resolve(pos[0])}.`);
     return;
   }
-  fail('usage: yt audio sfx list | check [cut.json] | index | inbox | find <words...> [--limit N] | apply [cut.json] [--write] | studio [cut.json] [--port N] | house export <folder> [--kinds a,b] [--max-len S]');
+  fail('usage: yt audio sfx list | check [cut.json] | index | inbox | find <words...> [--limit N] | apply [cut.json] [--write] | studio [cut.json] [--port N] | house [--max-len S] [--fade S] [--port N] | house export <folder> [--kinds a,b] [--max-len S]');
 }
