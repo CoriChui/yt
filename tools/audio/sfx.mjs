@@ -3,6 +3,7 @@
 // yt audio sfx index         measure the sound library (config audio.sfx.library, its inbox/) into index.json
 // yt audio sfx inbox        file Freesound and Mixkit downloads (config audio.sfx.downloads) into the library inbox with their licence, then re-index
 // yt audio sfx find <words...> [--limit N]   search the index by file and folder names
+// yt audio sfx apply [cut.json] [--write]   the studio's picks by timeline time; --write copies the new sounds, adds their SOURCES lines and replaces sfx in cut.json
 //
 // The library holds licensed files only (AGENTS.md and the motion spec: nothing synthesised or agent-made). Every
 // file has a SOURCES line: name | URL | licence | date.
@@ -14,6 +15,7 @@ import { isRecording } from '../../hooks/lib/context.mjs';
 import { cueCeilingDb, peakDb, sfxDir, sfxLibrary, sfxSettings, sfxSources } from './lib/sfx.mjs';
 import { buildIndex, loadIndex, rankAlternatives, readHouse, writeIndex } from './lib/sfx-library.mjs';
 import { fileDownloads, freesoundSearchUrl } from './lib/sfx-inbox.mjs';
+import { applyPicks, readPicks } from './lib/sfx-picks.mjs';
 import { readCut } from '../roughcut/lib/cut.mjs';
 
 const SOUND = /\.(wav|mp3|ogg|flac|aif|aiff|m4a)$/i;
@@ -169,5 +171,31 @@ export function sfx(ctx, argv, { fail, readCutFile, voiceFile }) {
     console.log(`Freesound: ${freesoundSearchUrl(words.join(' '), sfxSettings(ctx.config).freesound.maxSec)}`);
     return;
   }
-  fail('usage: yt audio sfx list | check [cut.json] | index | inbox | find <words...> [--limit N]');
+  if (sub === 'apply') {
+    const write = rest.includes('--write');
+    const pos = rest.filter((a) => a !== '--write');
+    if (pos.length > 1 || pos.some((a) => a.startsWith('--'))) fail('usage: yt audio sfx apply [cut.json] [--write]');
+    const { file, raw } = readCutFile(ctx, pos[0]);
+    let picks;
+    try {
+      picks = readPicks(ctx.config);
+    } catch (e) {
+      fail(e.message);
+    }
+    if (!picks) fail('no picks yet: open yt audio sfx studio');
+    if (write) refuseWhileRecording(ctx, fail);
+    let r;
+    try {
+      r = applyPicks({ config: ctx.config, root: ctx.root, cutFile: file, raw, picks, write });
+    } catch (e) {
+      fail(e.message);
+    }
+    if (!r.lines.length && !r.copies.length) console.log('No changes.');
+    for (const l of r.lines) console.log(l);
+    for (const c of r.copies) console.log(`New sounds: ${c.name} (${c.licence})`);
+    if (!write) console.log('Nothing written. Run again with --write to apply.');
+    else console.log('Written. Next: yt build. The new SOURCES.md lines go in the next foundation commit.');
+    return;
+  }
+  fail('usage: yt audio sfx list | check [cut.json] | index | inbox | find <words...> [--limit N] | apply [cut.json] [--write]');
 }
