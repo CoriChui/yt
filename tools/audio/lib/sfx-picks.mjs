@@ -144,6 +144,11 @@ export function diffPicks(base, proposed, { entryOf = () => null, version } = {}
 
 const sha = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 /** True when dir is inside a git repo. The walk starts from the real path of the nearest existing ancestor, so a symlink into a repo counts. */
+/** A date as YYYY-MM-DD on this machine's clock (not UTC). */
+export const localDate = (now) => `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+/** A SOURCES.md field on one line: no "|" and no line breaks. */
+export const clean = (s) => String(s ?? '').replace(/[|\r\n]+/g, ' ').trim();
+
 export const inGitRepo = (dir) => {
   let d = path.resolve(dir);
   while (!fs.existsSync(d) && path.dirname(d) !== d) d = path.dirname(d);
@@ -376,8 +381,7 @@ export function applyPicks({ config, root, cutFile, raw, picks, index = loadInde
   sfx = buildSfx();
   lines = resolvedLines();
   const listNow = [...plan.values()].filter((x) => x.needsLine);
-  const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-  const clean = (s) => String(s ?? '').replace(/[|\r\n]+/g, ' ').trim();
+  const date = localDate(now);
   try {
     if (listNow.length) {
       const add = listNow.map((x) => `- ${x.name} | ${clean(x.entry.pageUrl || x.entry.licenceUrl)} | ${clean(x.entry.licence)} | ${date}`);

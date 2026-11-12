@@ -14,10 +14,11 @@ import path from 'node:path';
 
 import { serveFile } from '../roughcut/review.mjs';
 import { sfxLibrary, sfxSettings } from './lib/sfx.mjs';
-import { entryNames, isSubscription, loadIndex, moveHouse, normKind, rankAlternatives, readHouse, readHouseSet, starHouse, writeHouseSet } from './lib/sfx-library.mjs';
+import { INDEX_VERSION, entryNames, isSubscription, licenceProblem, loadIndex, moveHouse, normKind, rankAlternatives, readHouse, readHouseSet, starHouse, writeHouseSet } from './lib/sfx-library.mjs';
 import { housePage } from './lib/sfx-house-page.mjs';
 import { SOUND_TYPES, json, notFound, readBody, send, startTokenServer } from './lib/sfx-server.mjs';
 
+const OLD_INDEX = 'the library index is from an older version; run yt audio sfx index again';
 const JUNK_KIND = 'that is not a usable kind name';
 
 /** A kind from the page: null for none (missing, null or ''), its safe name, or a throw for a word with nothing usable in it. */
@@ -43,7 +44,9 @@ export async function startHouse(ctx, opts = {}) {
   const perKind = s.house.perKind;
   const lib = sfxLibrary(config);
   const indexFile = path.join(lib, 'index.json');
-  if (!loadIndex(lib)) throw new Error('no index yet: run yt audio sfx index first');
+  const first = loadIndex(lib);
+  if (!first) throw new Error('no index yet: run yt audio sfx index first');
+  if (first.version !== INDEX_VERSION) throw new Error(OLD_INDEX);
 
   // the index, read again when yt audio sfx index rewrote it while the page runs
   let seen = null;
@@ -61,6 +64,7 @@ export async function startHouse(ctx, opts = {}) {
     if (stamp === seen) return;
     const index = loadIndex(lib);
     if (!index) return;
+    if (index.version !== INDEX_VERSION) throw new Error(OLD_INDEX);
     seen = stamp;
     entries = index.entries;
     byId = new Map(entries.map((e) => [e.id, e]));
@@ -69,19 +73,40 @@ export async function startHouse(ctx, opts = {}) {
   fresh();
 
   const rowOf = (e) => ({ id: e.id, name: names.get(e.id), source: e.source, licence: e.licence, durSec: e.durSec, peakDb: e.peakDb, region: e.region ?? null, subscription: isSubscription(e) });
+  // the house set, with a broken file named by its path; such an error answers 500 (the page itself still loads)
+  const setNow = () => {
+    try {
+      return readHouseSet(lib);
+    } catch (e) {
+      const file = path.join(lib, 'house.json');
+      throw Object.assign(new Error(e.message.includes(file) ? e.message : `${file} could not be read: ${e.message}`), { status: 500 });
+    }
+  };
   const kindsNow = () => {
     const out = [...new Set(s.house.kinds.map(normKind).filter(Boolean))];
     let none = false;
-    for (const x of readHouseSet(lib).sounds) {
+    for (const x of setNow().sounds) {
       if (x.kind === null) none = true;
       else if (!out.includes(x.kind)) out.push(x.kind);
     }
     return none ? [...out, null] : out;
   };
 
-  const page = () => housePage({ kinds: kindsNow(), perKind, maxLen, fade });
+  const page = () => {
+    try {
+      return housePage({ kinds: kindsNow(), perKind, maxLen, fade });
+    } catch (e) {
+      if (e.status !== 500) throw e;
+      return housePage({ kinds: [...new Set(s.house.kinds.map(normKind).filter(Boolean))], perKind, maxLen, fade, error: e.message });
+    }
+  };
 
-  const handle = async (req, res, segs, query) => {
+  const handle = (req, res, segs, query) =>
+    route(req, res, segs, query).catch((e) => {
+      if (e.status === 500 && !res.headersSent) return json(res, 500, { error: e.message });
+      throw e;
+    });
+  const route = async (req, res, segs, query) => {
     const [head, ...more] = segs;
     const get = req.method === 'GET';
     const postTo = req.method === 'POST';
@@ -98,7 +123,7 @@ export async function startHouse(ctx, opts = {}) {
     if (get && head === 'kind') {
       const kind = kindOf(query.get('k'));
       const q = (query.get('q') ?? '').trim();
-      const set = readHouseSet(lib);
+      const set = setNow();
       const ids = set.sounds.filter((x) => x.kind === kind).map((x) => x.id);
       const starred = ids.map((id) => (byId.has(id) ? rowOf(byId.get(id)) : { id, name: id, missing: true }));
       // kind-less stars are only there to be given a kind: that tab lists no other sounds
@@ -109,17 +134,20 @@ export async function startHouse(ctx, opts = {}) {
     }
     if (postTo && head === 'star') {
       const body = await readBody(req);
+      setNow();
       const kind = kindOf(body?.kind);
       const id = body?.id;
       if (typeof id !== 'string') return json(res, 400, { error: 'no such sound in the library' });
-      if (body.on) {
+      if (body.on === true) {
         if (!byId.has(id)) return json(res, 400, { error: 'no such sound in the library' });
+        const bad = licenceProblem(byId.get(id));
+        if (bad) return json(res, 400, { error: `${names.get(id)} has an incomplete licence record (${bad}); run yt audio sfx index again` });
         if (isSubscription(byId.get(id))) return json(res, 400, { error: 'subscription sounds never go in the house set' });
         if (kind === null) return json(res, 400, { error: 'a house sound needs a kind' });
         starHouse(lib, { id, kind, on: true });
       } else {
         // only this pair: a sound gone from the index, or starred before kinds, can still be taken out
-        const set = readHouseSet(lib);
+        const set = setNow();
         if (!set.sounds.some((x) => x.id === id && x.kind === kind)) {
           if (!byId.has(id)) return json(res, 400, { error: 'no such sound in the library' });
         } else if (kind === null) writeHouseSet(lib, { sounds: set.sounds.filter((x) => !(x.id === id && x.kind === null)) });
@@ -132,6 +160,7 @@ export async function startHouse(ctx, opts = {}) {
       const kind = kindOf(body?.kind);
       if (typeof body?.id !== 'string') return json(res, 400, { error: 'no such sound in the house set' });
       if (body.by !== -1 && body.by !== 1) return json(res, 400, { error: 'by must be -1 (up) or 1 (down)' });
+      setNow();
       moveHouse(lib, { id: body.id, kind, by: body.by });
       return json(res, 200, { ok: true });
     }

@@ -30,6 +30,16 @@ test('normKind makes safe names', () => {
   assert.equal(normKind('a'.repeat(40)).length, 24);
 });
 
+test('normKind keeps combining marks, is idempotent, and cuts by letters not code units', () => {
+  assert.equal(normKind('\u0939\u093f\u0928\u094d\u0926\u0940'), '\u0939\u093f\u0928\u094d\u0926\u0940');
+  const x = `${'a'.repeat(23)}\u{1d400}${'b'.repeat(6)}`;
+  assert.equal(normKind(normKind(x)), normKind(x));
+  assert.equal(Array.from(normKind(x)).length, 24);
+  const ist = normKind('\u0130stanbul');
+  assert.ok(!ist.includes('-') && ist.endsWith('stanbul'), ist);
+  assert.equal(normKind('e\u0301'), '\u00e9', 'composed form');
+});
+
 test('one sound under two kinds, and unstarring one kind leaves the other', () => {
   const dir = tmp();
   starHouse(dir, { id: 'a', kind: 'tap', on: true });

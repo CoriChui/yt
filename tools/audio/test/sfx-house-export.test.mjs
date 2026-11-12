@@ -8,6 +8,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { exportHouse } from '../lib/sfx-house-export.mjs';
+import { INDEX_VERSION } from '../lib/sfx-library.mjs';
 import { cutToWav48 } from '../lib/sfx-picks.mjs';
 import { RECORDING } from '../sfx.mjs';
 
@@ -39,7 +40,7 @@ function setup() {
     entry({ id: 'e4', file: 'a/ok.wav', durSec: 0.5 }),
   ];
   const house = { version: 2, sounds: [{ id: 'e2', kind: 'tap' }, { id: 'e1', kind: 'tap' }, { id: 'e3', kind: 'swish' }] };
-  return { libraryDir: lib, index: { entries }, house, folder: path.join(tmp(), 'out'), now: new Date('2026-11-13T10:00:00Z') };
+  return { libraryDir: lib, index: { version: INDEX_VERSION, entries }, house, folder: path.join(tmp(), 'out'), now: new Date('2026-11-13T10:00:00Z') };
 }
 const names = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir).sort() : null);
 
@@ -124,11 +125,13 @@ test('a folder inside a git repo is refused, and kind-null stars are fine when -
   assert.deepEqual(exportHouse({ ...s, kinds: ['swish'] }).files.map((f) => f.name), ['swish-1.wav']);
 });
 
+const escRe = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 test('a kind in house.json that is not a safe name is refused, writing nothing', () => {
   for (const bad of ['../x', '', 'Tap']) {
     const s = setup();
     s.house.sounds.push({ id: 'e4', kind: bad });
-    assert.throws(() => exportHouse(s), new RegExp(`house\\.json has a kind "${bad.replace('.', '\\.')}" that is not a safe name; fix it in yt audio sfx house`));
+    assert.throws(() => exportHouse(s), new RegExp(`house\\.json has a kind "${bad.replace('.', '\\.')}" that is not a safe name; fix it in ${escRe(path.join(s.libraryDir, 'house.json'))}`));
     assert.equal(fs.existsSync(s.folder), false);
   }
 });
@@ -237,4 +240,52 @@ test('the command refuses while OBS records', () => {
   const r = cli({ recording: true, args: [path.join(tmp(), 'x')] });
   assert.notEqual(r.status, 0);
   assert.ok(r.stderr.includes(RECORDING), r.stderr);
+});
+
+test('SOURCES carries the local date, not the UTC one', () => {
+  const was = process.env.TZ;
+  process.env.TZ = 'Asia/Tashkent'; // UTC+5: 00:30 on the 13th here is still the 12th in UTC
+  try {
+    const s = setup();
+    exportHouse({ ...s, now: new Date(2026, 10, 13, 0, 30) });
+    assert.match(fs.readFileSync(path.join(s.folder, 'SOURCES.md'), 'utf8'), / \| 2026-11-13 \| /);
+  } finally {
+    if (was === undefined) delete process.env.TZ;
+    else process.env.TZ = was;
+  }
+});
+
+test('a pipe or a newline in a licence stays on one SOURCES line', () => {
+  const s = setup();
+  s.index.entries[0].licence = 'CC0 1.0 | custom\nterms';
+  s.index.entries[0].pageUrl = 'https://x/p|q';
+  exportHouse(s);
+  const lines = fs.readFileSync(path.join(s.folder, 'SOURCES.md'), 'utf8').trim().split('\n');
+  assert.equal(lines.length, 3);
+  assert.equal(lines[1], '- tap-2.wav | https://x/p q | CC0 1.0   custom terms | 2026-11-13 | library e1 (a/beep.ogg)');
+});
+
+test('the export checks the licence record itself and the index version, writing nothing', () => {
+  refuses((s) => { s.index.entries[0].licence = ''; }, /tap: beep\.ogg has an incomplete licence record \(licence record incomplete\); run yt audio sfx index again/);
+  refuses((s) => { Object.assign(s.index.entries[0], { source: 'freesound', licence: 'CC BY 4.0' }); }, /tap: beep\.ogg has an incomplete licence record \(Freesound sound is not CC0\); run yt audio sfx index again/);
+  refuses((s) => { Object.assign(s.index.entries[0], { pageUrl: '', licenceUrl: '' }); }, /incomplete licence record/);
+  refuses((s) => { s.index.version = 1; }, /the library index is from an older version; run yt audio sfx index again/);
+  refuses((s) => { delete s.index.version; }, /the library index is from an older version/);
+});
+
+test('a copy that fails half way leaves no half file', () => {
+  const s = setup();
+  s.house = { version: 2, sounds: [{ id: 'e1', kind: 'tap' }] };
+  const link = () => {
+    throw Object.assign(new Error('not supported'), { code: 'ENOTSUP' });
+  };
+  const copy = (src, dst, flags) => {
+    if (!/\.part\.wav$/.test(dst)) {
+      fs.writeFileSync(dst, 'half');
+      throw Object.assign(new Error('disk full'), { code: 'ENOSPC' });
+    }
+    fs.copyFileSync(src, dst, flags);
+  };
+  assert.throws(() => exportHouse({ ...s, link, copy }), /could not write tap-1\.wav: disk full/);
+  assert.deepEqual(names(s.folder), []);
 });

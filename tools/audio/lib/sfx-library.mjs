@@ -72,10 +72,13 @@ export function regionPeakDb(file, region) {
   return m[1] === '-inf' ? -Infinity : Number(m[1]);
 }
 
-/** Why a licence record cannot be offered, or null: it needs a licence and a page or licence URL, and CC0 for a Freesound sound. */
-function licenceProblem(rec) {
-  if (!rec.licence || (!rec.page_url && !rec.licence_url)) return 'licence record incomplete';
-  if (rec.source === 'freesound' && rec.licence !== 'CC0 1.0') return 'Freesound sound is not CC0';
+/**
+ * Why a sound cannot be offered or starred, or null: it needs a licence and a page or licence URL, and CC0 for a Freesound sound.
+ * Works on Entry field names (licence, pageUrl, licenceUrl, source).
+ */
+export function licenceProblem(e) {
+  if (!e.licence || (!e.pageUrl && !e.licenceUrl)) return 'licence record incomplete';
+  if (e.source === 'freesound' && e.licence !== 'CC0 1.0') return 'Freesound sound is not CC0';
   return null;
 }
 
@@ -105,7 +108,7 @@ export function buildIndex({ libraryDir, measure = defaultMeasure, regionsOf = d
       notOffered.push({ file, why: 'no licence record' });
       continue;
     }
-    const problem = licenceProblem(rec);
+    const problem = licenceProblem({ licence: rec.licence, pageUrl: rec.page_url, licenceUrl: rec.licence_url, source: rec.source });
     if (problem) {
       notOffered.push({ file, why: problem });
       continue;
@@ -149,16 +152,16 @@ export const loadIndex = (libraryDir) => readJson(path.join(libraryDir, 'index.j
 export const HOUSE_VERSION = 2;
 const houseFile = (libraryDir) => path.join(libraryDir, 'house.json');
 
-/** A kind as a safe lower case name: anything outside letters and digits becomes "-", at most 24 characters, or null when nothing is left. */
+/** A kind as a safe lower case name: anything outside letters, marks and digits becomes "-", at most 24 letters (code points), or null when nothing is left. */
 export function normKind(word) {
   const k = String(word ?? '')
     .normalize('NFC')
     .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 24)
-    .replace(/-+$/g, '');
-  return k || null;
+    .normalize('NFC')
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, '-')
+    .replace(/^-+|-+$/g, '');
+  const cut = Array.from(k).slice(0, 24).join('').replace(/-+$/g, '');
+  return cut || null;
 }
 
 /** The house set: { version: 2, sounds: [{ id, kind|null }] } in star order. A missing file is empty; an old list of ids has no kinds. */

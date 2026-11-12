@@ -52,7 +52,7 @@ li.empty{display:block;border:0;background:none;color:var(--mute);font-size:13px
 // the page's script; normKind and D (the data) are put in front of it
 const SCRIPT = `
 var $=function(id){return document.getElementById(id)};
-var cur=D.kinds.length?D.kinds[0]:'tap',qs={},asked=0,actx=null,loaded={},loading={},now=null;
+var cur=D.kinds.length?D.kinds[0]:'tap',qs=Object.create(null),asked=0,actx=null,loaded={},loading={},now=null;
 function keyOf(k){return k===null?'':k}
 function labelOf(k){return k===null?'no kind yet':k}
 function msg(text,err){var m=$('msg');m.textContent=text||'';m.className='msg'+(err?' err':'')}
@@ -206,19 +206,19 @@ pick(cur);
 
 /**
  * The page. kinds: the tabs, in order; null is the tab of stars with no kind ("no kind yet"). perKind: how many library sounds a
- * tab lists at most. maxLen and fade: seconds, or null; with maxLen the "Play as the build plays it" switch starts on.
+ * tab lists at most. error: a plain message shown at the top (a broken house file). maxLen and fade: seconds, or null; with maxLen the "Play as the build plays it" switch starts on.
  */
-export function housePage({ kinds, perKind, maxLen = null, fade = null }) {
+export function housePage({ kinds, perKind, maxLen = null, fade = null, error = null }) {
   const data = JSON.stringify({ kinds, perKind, maxLen, fade }).replace(/</g, '\\u003c');
   const tabs = kinds.map((k, i) => `<button type="button" role="tab" id="tab-${i}" data-k="${esc(keyOf(k))}" aria-controls="panel" aria-selected="false" tabindex="-1">${esc(labelOf(k))}</button>`).join('');
   const on = maxLen !== null && maxLen !== undefined;
-  const how = on ? `cut at ${maxLen} s, fading over the last ${fade ?? 0} s` : 'Start with --max-len S to use this.';
+  const how = on ? (fade ? `cut at ${maxLen} s, fading over the last ${fade} s` : `cut at ${maxLen} s`) : 'Start with --max-len S to use this.';
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>House sounds</title>
 <style>${STYLE}</style></head><body>
 <div class="wrap">
-<header><div><h1>House sounds</h1>
+${error ? `<p class="msg err" role="alert">${esc(error)}</p>\n` : ''}<header><div><h1>House sounds</h1>
 <p class="mute">Star the sounds the channel uses again and again. In each kind, the order of the stars is the order export numbers the files in. Up to ${Number(perKind) || 16} library sounds per kind.</p></div>
 <label class="switch"><input type="checkbox" id="asbuild" role="switch"${on ? ' checked' : ' disabled'}><span>Play as the build plays it<small>${esc(how)}</small></span></label>
 </header>

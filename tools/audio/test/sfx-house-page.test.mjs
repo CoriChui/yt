@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 
 import { housePage } from '../lib/sfx-house-page.mjs';
+import { INDEX_VERSION } from '../lib/sfx-library.mjs';
 import { startHouse } from '../sfx-house.mjs';
 import { ffFixture } from '../../core/test/ff-fixture.mjs';
 
@@ -227,9 +228,69 @@ test('yt audio sfx house without an index says to index first; bad flags print t
   const r = cli([]);
   assert.notEqual(r.status, 0);
   assert.match(r.stderr, /run yt audio sfx index first/);
-  for (const args of [['--max-len', '0'], ['--fade', '-1', '--max-len', '1'], ['--port', 'x'], ['extra']]) {
+  for (const args of [['--max-len', '0'], ['--fade', '-1', '--max-len', '1'], ['--fade', '0.1'], ['--max-len', '1', '--fade', '2'], ['--port', 'x'], ['extra']]) {
     const b = cli(args);
     assert.notEqual(b.status, 0, args.join(' '));
     assert.match(b.stderr, /--max-len|--fade|--port|usage: yt audio sfx house/, args.join(' '));
+  }
+});
+
+test('a broken house.json still serves the page, with the message; the routes that read it answer 500', { skip, timeout: 120000 }, async () => {
+  for (const bad of ['{"sounds": 5}', '{ nope']) {
+    const s = setup();
+    fs.writeFileSync(path.join(s.lib, 'house.json'), bad);
+    const r = await startHouse(s.ctx, { port: 0, idleMinutes: 5, log: () => {} });
+    try {
+      const res = await fetch(r.url);
+      assert.equal(res.status, 200);
+      assert.match(res.headers.get('content-type'), /text\/html/);
+      const html = await res.text();
+      assert.match(html, /role="alert"[^>]*>[^<]*house\.json/);
+      assert.equal((html.match(/role="tab"/g) ?? []).length, KINDS.length);
+      for (const [m, u, b] of [['GET', 'kinds'], ['GET', 'kind?k=tap'], ['POST', 'star', { id: 'e1', kind: 'tap', on: true }], ['POST', 'move', { id: 'e1', kind: 'tap', by: 1 }]]) {
+        const x = await fetch(`${r.url}${u}`, m === 'POST' ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) } : {});
+        assert.equal(x.status, 500, u);
+        assert.match((await x.json()).error, /house\.json/, u);
+      }
+      assert.equal(fs.readFileSync(path.join(s.lib, 'house.json'), 'utf8'), bad, 'left as it was');
+    } finally {
+      await r.close();
+    }
+  }
+});
+
+test('the page checks the licence record on a star and the index version at the start', { skip, timeout: 120000 }, async () => {
+  const s = setup();
+  s.index.entries[0].licence = '';
+  s.index.entries[1] = { ...s.index.entries[1], source: 'freesound', licence: 'CC BY 4.0' };
+  fs.writeFileSync(path.join(s.lib, 'index.json'), JSON.stringify(s.index));
+  const r = await startHouse(s.ctx, { port: 0, idleMinutes: 5, log: () => {} });
+  try {
+    for (const [id, why] of [['e1', 'licence record incomplete'], ['e2', 'Freesound sound is not CC0']]) {
+      const x = await post(`${r.url}star`, { id, kind: 'tap', on: true });
+      assert.equal(x.status, 400, id);
+      assert.match((await x.json()).error, new RegExp(`has an incomplete licence record \\(${why}\\); run yt audio sfx index again`));
+    }
+    assert.equal(fs.existsSync(path.join(s.lib, 'house.json')), false);
+  } finally {
+    await r.close();
+  }
+  fs.writeFileSync(path.join(s.lib, 'index.json'), JSON.stringify({ ...s.index, version: INDEX_VERSION - 1 }));
+  await assert.rejects(startHouse(s.ctx, { port: 0, idleMinutes: 5, log: () => {} }), /the library index is from an older version; run yt audio sfx index again/);
+});
+
+test('"on" must be exactly true to star, and the switch text has no fade wording without --fade', { skip, timeout: 120000 }, async () => {
+  const s = setup();
+  const r = await startHouse(s.ctx, { port: 0, idleMinutes: 5, maxLen: 0.9, log: () => {} });
+  try {
+    for (const on of ['false', 'true', 1, 'yes']) await post(`${r.url}star`, { id: 'e1', kind: 'tap', on });
+    assert.equal(fs.existsSync(path.join(s.lib, 'house.json')), false, 'nothing starred');
+    const html = await (await fetch(r.url)).text();
+    assert.match(html, /<small>cut at 0\.9 s<\/small>/);
+    assert.ok(!/fading/.test(html));
+    assert.match(housePage({ kinds: KINDS, perKind: 16, maxLen: 0.9, fade: 0.1 }), /cut at 0\.9 s, fading over the last 0\.1 s/);
+    assert.match(html, /qs=Object\.create\(null\)/);
+  } finally {
+    await r.close();
   }
 });

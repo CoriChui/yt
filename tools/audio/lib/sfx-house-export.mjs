@@ -4,8 +4,8 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { isSubscription, normKind } from './sfx-library.mjs';
-import { cutToWav48, inGitRepo } from './sfx-picks.mjs';
+import { INDEX_VERSION, isSubscription, licenceProblem, normKind } from './sfx-library.mjs';
+import { clean, cutToWav48, inGitRepo, localDate } from './sfx-picks.mjs';
 
 function sampleRate(file) {
   const r = spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'a:0', '-show_entries', 'stream=sample_rate', '-of', 'csv=p=0', file], { encoding: 'utf8' });
@@ -31,16 +31,17 @@ const exists = (p) => {
  * SOURCES.md written last with flag wx. A failure after some names are written removes the remaining parts and names what
  * was written. maxLen only marks the sounds longer than it; nothing is trimmed.
  */
-export function exportHouse({ libraryDir, index, house, folder, kinds = null, maxLen = null, run = spawnSync, link = fs.linkSync, now = new Date() }) {
+export function exportHouse({ libraryDir, index, house, folder, kinds = null, maxLen = null, run = spawnSync, link = fs.linkSync, copy = fs.copyFileSync, now = new Date() }) {
   const asked = kinds ? kinds.map((k) => normKind(k)) : null;
   if (asked) asked.forEach((k, i) => { if (!k) throw new Error(`"${kinds[i]}" is not a safe kind name`); });
+  if (index?.version !== INDEX_VERSION) throw new Error('the library index is from an older version; run yt audio sfx index again');
   const byId = new Map((index?.entries ?? []).map((e) => [e.id, e]));
 
   // readHouseSet does not re-normalise kinds: a hand-edited file could hold a path or an empty name
   for (const s of house.sounds) {
     if (s.kind === null) continue;
     const n = normKind(s.kind);
-    if (n === null || n !== s.kind) throw new Error(`house.json has a kind "${s.kind}" that is not a safe name; fix it in yt audio sfx house`);
+    if (n === null || n !== s.kind) throw new Error(`house.json has a kind "${s.kind}" that is not a safe name; fix it in ${path.join(libraryDir, 'house.json')}`);
   }
   if (!asked) {
     const none = house.sounds.filter((s) => s.kind === null).length;
@@ -60,6 +61,8 @@ export function exportHouse({ libraryDir, index, house, folder, kinds = null, ma
     sounds.forEach((s, i) => {
       const entry = byId.get(s.id);
       if (!entry) throw new Error(`${kind}: ${s.id} is no longer in the library; unstar it in yt audio sfx house`);
+      const bad = licenceProblem(entry);
+      if (bad) throw new Error(`${kind}: ${path.basename(entry.file)} has an incomplete licence record (${bad}); run yt audio sfx index again`);
       if (!fs.existsSync(path.join(libraryDir, 'inbox', entry.file))) throw new Error(`${kind}: ${path.basename(entry.file)} has no file in the library right now (${entry.file}); check the library drive, or unstar it in yt audio sfx house`);
       if (isSubscription(entry)) throw new Error(`${kind}: ${path.basename(entry.file)} is a subscription sound; the house set stays forever-licensed`);
       plan.push({ name: `${kind}-${i + 1}.wav`, kind, entry });
@@ -118,7 +121,12 @@ export function exportHouse({ libraryDir, index, house, folder, kinds = null, ma
         link(partOf(p), target);
       } catch (err) {
         if (!NO_LINK.has(err.code)) throw err;
-        fs.copyFileSync(partOf(p), target, fs.constants.COPYFILE_EXCL);
+        try {
+          copy(partOf(p), target, fs.constants.COPYFILE_EXCL);
+        } catch (e) {
+          if (e.code !== 'EEXIST') fs.rmSync(target, { force: true }); // never leave half a file under the real name
+          throw e;
+        }
       }
     } catch (err) {
       stop(p.name, err.message);
@@ -127,8 +135,8 @@ export function exportHouse({ libraryDir, index, house, folder, kinds = null, ma
   }
   dropParts();
 
-  const date = now.toISOString().slice(0, 10);
-  const lines = plan.map((p) => `- ${p.name} | ${p.entry.pageUrl || p.entry.licenceUrl} | ${p.entry.licence} | ${date} | library ${p.entry.id} (${p.entry.file})`);
+  const date = localDate(now);
+  const lines = plan.map((p) => `- ${p.name} | ${clean(p.entry.pageUrl || p.entry.licenceUrl)} | ${clean(p.entry.licence)} | ${date} | library ${p.entry.id} (${clean(p.entry.file)})`);
   const sources = `${lines.join('\n')}\n`;
   try {
     fs.writeFileSync(path.join(dest, 'SOURCES.md'), sources, { flag: 'wx' });
