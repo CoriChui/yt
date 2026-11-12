@@ -27,7 +27,7 @@ import { voiceFile } from '../roughcut/lib/voice-mix.mjs';
 import { cueCeilingDb, peakDb, sfxDir, sfxLibrary, sfxSettings, sfxSources } from './lib/sfx.mjs';
 import { fileDownloads, freesoundSearchUrl } from './lib/sfx-inbox.mjs';
 import { loadIndex, rankAlternatives, readHouse, wordsOf, writeHouse } from './lib/sfx-library.mjs';
-import { diffPicks, picksPath, readPicks, writePicks } from './lib/sfx-picks.mjs';
+import { PICKS_VERSION, diffPicks, matchCues, picksPath, readPicks, writePicks } from './lib/sfx-picks.mjs';
 import { studioPage } from './lib/sfx-studio-page.mjs';
 import { RECORDING, parseSources, reindex } from './sfx.mjs';
 
@@ -66,10 +66,16 @@ function seedProposed(base) {
   });
 }
 
-/** True when the cut's cues are what these picks proposed: apply --write ran (it keeps the order and the times). */
+/**
+ * True when the cut's cues are what these picks proposed: apply --write ran (it keeps the order and the times). The cut's cues
+ * must differ from the picks' base (apply wrote something), and a library pick must have changed the file at its cue: a swap
+ * keeps the time and the levels, so those alone cannot tell an applied swap from one still waiting.
+ */
 function wasApplied(picks, sfx) {
   const p = picks?.proposed;
   if (!Array.isArray(p) || !Array.isArray(sfx) || p.length !== sfx.length) return false;
+  if (isDeepStrictEqual(picks.base ?? [], sfx)) return false;
+  const { match } = matchCues(picks.base, p, picks.version);
   return p.every((c, i) => {
     const s = sfx[i];
     let at;
@@ -78,8 +84,20 @@ function wasApplied(picks, sfx) {
     } catch {
       return false;
     }
+    if (c?.id !== undefined && match[i] && match[i].file === s.file) return false;
     return Math.abs(at - c.at) <= 0.0005 && (s.gain ?? GAIN) === (c.gain ?? GAIN) && (s.pitch ?? 0) === (c.pitch ?? 0) && s.meme === c.meme && (c.file === undefined || c.file === s.file);
   });
+}
+
+/** Picks kept from a file with no version, as version 2: each proposed cue tied by `base` to the cut cue it was matched to. */
+function upgradePicks(picks) {
+  const { refs } = matchCues(picks.base, picks.proposed, picks.version);
+  const proposed = picks.proposed.map((c, i) => {
+    if (!c || typeof c !== 'object') return c;
+    const { base: _drop, ...rest } = c;
+    return refs[i] === null ? rest : { ...rest, base: refs[i] };
+  });
+  return { ...picks, version: PICKS_VERSION, proposed };
 }
 
 const pad2 = (n) => String(n).padStart(2, '0');
@@ -93,7 +111,8 @@ export function oldPicksName(dir, now = new Date()) {
 }
 
 /**
- * The picks the studio opens with. Kept: a file for this cut and stamp whose base is the cut's cues now. Otherwise seeded fresh
+ * The picks the studio opens with. Kept: a file for this cut and stamp whose base is the cut's cues now (one with no version is
+ * written back as version 2 first). Otherwise seeded fresh
  * from the cut. Old picks that still hold changes not applied (apply --write has not put them in the cut), or that cannot
  * be read, are first moved to a new oldPicksName file, with one line: the owner's picks are never dropped or overwritten.
  */
@@ -107,12 +126,17 @@ function openPicks({ config, cutAbs, stamp, raw, entryOf, log, now = new Date() 
     why = 'could not be read';
   }
   const base = raw.sfx ?? [];
-  if (had && had.cut === cutAbs && had.stamp === stamp && isDeepStrictEqual(had.base ?? [], base) && Array.isArray(had.proposed)) return had;
+  if (had && had.cut === cutAbs && had.stamp === stamp && isDeepStrictEqual(had.base ?? [], base) && Array.isArray(had.proposed)) {
+    if (had.version >= PICKS_VERSION) return had;
+    const upgraded = upgradePicks(had);
+    writePicks(config, upgraded);
+    return upgraded;
+  }
   // picks that apply --write already put in the cut, or that change nothing, are not worth keeping
   if (had && !why && !wasApplied(had, base)) {
     let open = 0;
     try {
-      open = diffPicks(had.base ?? [], had.proposed ?? [], { entryOf }).length;
+      open = diffPicks(had.base ?? [], had.proposed ?? [], { entryOf, version: had.version }).length;
     } catch {
       open = 1;
     }
@@ -127,7 +151,7 @@ function openPicks({ config, cutAbs, stamp, raw, entryOf, log, now = new Date() 
     fs.renameSync(file, old);
     log(`yt audio sfx studio: the saved picks ${why}; moved them to ${old} and started fresh from cut.json`);
   }
-  const picks = { cut: cutAbs, stamp, base, proposed: seedProposed(base), updated: now.toISOString() };
+  const picks = { version: PICKS_VERSION, cut: cutAbs, stamp, base, proposed: seedProposed(base), updated: now.toISOString() };
   writePicks(config, picks);
   return picks;
 }
@@ -281,7 +305,7 @@ export async function startStudio(ctx, opts = {}) {
   };
 
   let picks = openPicks({ config, cutAbs, stamp, raw, entryOf, log });
-  const changes = () => diffPicks(picks.base ?? [], picks.proposed, { entryOf }).length;
+  const changes = () => diffPicks(picks.base ?? [], picks.proposed, { entryOf, version: picks.version }).length;
   const memeSeeds = new Map(seedProposed(base).filter((c) => c.meme !== undefined).map((c) => [c.base, c]));
 
   /** The page's proposed list, checked and clamped; meme cues come back exactly as the cut has them. Throws a plain message. */
@@ -327,7 +351,8 @@ export async function startStudio(ctx, opts = {}) {
       beats,
       total,
       cues: picks.proposed.map((c) => ({ ...c, sound: soundOf(c) })),
-      base: seedProposed(base).map(({ at, gain, pitch, file, meme }) => ({ at, gain, pitch, file, meme })),
+      // each cut cue with its own sound, so the page can go back to it after a swap
+      base: seedProposed(base).map(({ at, gain, pitch, file, meme }) => ({ at, gain, pitch, file, meme, sound: meme === undefined ? soundOf({ file }) : null })),
       changes: changes(),
       voicePeak,
       ceilingDb,
@@ -388,7 +413,7 @@ export async function startStudio(ctx, opts = {}) {
     if (postTo && head === 'picks') {
       const body = await readBody(req);
       const proposed = cleanProposed(body?.proposed);
-      picks = { ...picks, proposed, updated: new Date().toISOString() };
+      picks = { ...picks, version: PICKS_VERSION, proposed, updated: new Date().toISOString() };
       writePicks(config, picks);
       return json(res, 200, { ok: true, changes: changes() });
     }

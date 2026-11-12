@@ -2,7 +2,8 @@
 //
 // The video plays the cut's preview with the library cues left out (meme sounds stay in it). The page plays each library
 // cue itself with Web Audio at its place in the preview (previewTimeOf), at its gain held under the voice (limitedGainDb),
-// with its pitch as the playback rate and a linear fade over its last tailMs. Every change is saved to the server at once;
+// with its pitch as the playback rate and a linear fade over its last tailMs, through one master gain that follows the video's
+// volume and mute. The video stays at normal speed, since the cues are timed for it. Every change is saved to the server at once;
 // the server answers how many changes are not applied yet. All links are relative: the token stays in the address bar only.
 import { fmtTimeline } from '../../roughcut/lib/timeline.mjs';
 import { cueSchedule, limitedGainDb, previewTimeOf, timelineTimeOf } from './sfx-studio-math.mjs';
@@ -95,12 +96,17 @@ function load(src){
 }
 function preloadAll(){cues.forEach(function(c){if(c.sound&&c.sound.src)load(c.sound.src).catch(function(){})})}
 function bufSec(buf,snd){return snd.region?snd.region.end-snd.region.start:buf.duration}
+// one master gain for every cue: it follows the video's volume, and is 0 while the video is muted
+var master=null;
+function follow(){if(master)master.gain.value=video.muted?0:video.volume}
+function masterOf(){var ac=ctx();if(!master){master=ac.createGain();master.connect(ac.destination);follow()}return master}
+video.addEventListener('volumechange',follow);
 function startNode(buf,snd,c,s,when){
  var ac=ctx(),src=ac.createBufferSource(),g=ac.createGain(),lin=Math.pow(10,levelOf(c,snd).gain/20),t0=when+s.wait;
  src.buffer=buf;src.playbackRate.value=ratioOf(c);
  g.gain.setValueAtTime(lin*s.startFactor,t0);
  if(s.fadeSec>0){if(s.fadeStart>0)g.gain.setValueAtTime(lin,t0+s.fadeStart);g.gain.linearRampToValueAtTime(0,t0+s.playSec)}
- src.connect(g);g.connect(ac.destination);
+ src.connect(g);g.connect(masterOf());
  src.start(t0,(snd.region?snd.region.start:0)+s.offset,s.duration);
  return src;
 }
@@ -133,6 +139,8 @@ setInterval(tick,150);
 video.addEventListener('play',function(){ctx();preloadAll();resync()});
 ['playing','seeked'].forEach(function(e){video.addEventListener(e,resync)});
 ['pause','seeking','waiting','ended','emptied'].forEach(function(e){video.addEventListener(e,stopAll)});
+// the cues are timed for normal speed: any other speed is set back to 1, and the cues are placed again
+video.addEventListener('ratechange',function(){if(video.playbackRate!==1)video.playbackRate=1;resync()});
 
 // the lane
 function pct(t){return Math.min(100,Math.max(0,t/D.total*100))+'%'}
@@ -182,6 +190,7 @@ function fill(){
  $('curname').textContent=snd?snd.name:'No sound yet: pick one below.';
  $('curmeta').textContent=snd?[snd.source,snd.licence,snd.durSec!=null?snd.durSec.toFixed(2)+' s':''].filter(Boolean).join(' · '):'';
  $('curplay').disabled=!(snd&&snd.src);
+ var b=baseOf(c);$('orig').hidden=!(b&&b.sound&&(c.id!==undefined||c.file!==b.file));
  var g=$('gain');g.min=Math.min(-30,Math.floor(c.gain));g.value=c.gain;$('gainv').textContent=c.gain+' dB';
  $('pitch').value=c.pitch||0;$('pitchv').textContent=(c.pitch>0?'+':'')+(c.pitch||0);
  $('timev').textContent=fmt(c.at);
@@ -203,6 +212,14 @@ $('tohead').addEventListener('click',function(){sel.at=round3(playheadAt());chan
 $('remove').addEventListener('click',function(){var i=cues.indexOf(sel);if(i<0)return;if(playing.has(sel)){stopNode(playing.get(sel));playing.delete(sel)}cues.splice(i,1);closePanel();save()});
 $('pclose').addEventListener('click',closePanel);
 $('curplay').addEventListener('click',function(){ctx();hear(sel.sound,sel)});
+// A/B: the cue that started in the cut goes back to the cut's own sound (its time, gain and pitch stay as they are)
+function baseOf(c){return c&&c.base!==undefined?D.base[c.base]:null}
+$('orig').addEventListener('click',function(){
+ var c=sel,b=baseOf(c);if(!b||!b.sound)return;
+ delete c.id;c.file=b.file;c.sound=b.sound;
+ if(c.sound.src)load(c.sound.src).catch(function(){});
+ changed(c);renderAlts(altList);
+});
 $('add').addEventListener('click',function(){select({at:round3(playheadAt()),gain:-6,pitch:0,sound:null,pending:true});$('q').focus()});
 
 // alternatives
@@ -299,7 +316,8 @@ renderRuler();renderLane();
 
 /**
  * The page. cues: the proposed cues, each with `sound` = { name, source, licence, durSec, peakDb, region, src, missing? } (src a
- * relative link, or null for a meme or a missing file). base: the cut's cues with `at` in seconds, to mark changed ones.
+ * relative link, or null for a meme or a missing file). base: the cut's cues with `at` in seconds, to mark changed ones, each with
+ * its own `sound` (null for a meme) for "Back to the cut's sound".
  * beats: [{ tlStart, pStart, tlLen, pLen }]. total: the timeline's length. changes: the server's count of changes not applied.
  * voicePeak and ceilingDb: null with no voice. alternatives: how many the panel lists at most.
  */
@@ -321,7 +339,7 @@ export function studioPage({ title, cutName, beats, total, cues, base = [], chan
 <div class="wrap">
 <header><h1>${esc(title)}</h1><span class="mute">${esc(cutName)}</span><p id="status" role="status">${esc(statusText(changes))}</p></header>
 <main>
-<video id="v" controls preload="auto" src="preview.mp4"></video>
+<video id="v" controls controlsList="noplaybackrate" preload="auto" src="preview.mp4"></video>
 <div class="lanehead"><h2>Sound cues</h2><span class="mute" id="levels">${esc(levels)}</span></div>
 <div id="lane" aria-label="Sound lane, in timeline time"><div id="ruler"></div><div id="marks">${markers}</div><div id="playhead"></div></div>
 <div class="under"><button type="button" class="main" id="add">Add cue at playhead</button><span id="clock" class="mute"></span>
@@ -333,7 +351,7 @@ export function studioPage({ title, cutName, beats, total, cues, base = [], chan
 <div id="edit" hidden>
 <div class="ph"><h2 id="ptitle">Cue</h2><button type="button" id="pclose">Close</button></div>
 <div id="cur"><b id="curname"></b><span id="curmeta" class="mute"></span></div>
-<div class="row"><button type="button" id="curplay">Play</button><button type="button" id="remove">Remove</button></div>
+<div class="row"><button type="button" id="curplay">Play</button><button type="button" id="orig" hidden>Back to the cut's sound</button><button type="button" id="remove">Remove</button></div>
 <label class="ctl"><span>Gain</span><input type="range" id="gain" min="-30" max="0" step="1"><output id="gainv"></output></label>
 <label class="ctl"><span>Pitch</span><input type="range" id="pitch" min="-12" max="12" step="1"><output id="pitchv"></output></label>
 <div class="row"><span>Time <b id="timev"></b></span><button type="button" id="back" aria-label="One frame back">-1 frame</button><button type="button" id="fwd" aria-label="One frame forward">+1 frame</button><button type="button" id="tohead">Set to playhead</button></div>

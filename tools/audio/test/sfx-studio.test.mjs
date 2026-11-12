@@ -8,6 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import vm from 'node:vm';
 
 import { cueSchedule, limitedGainDb, previewTimeOf, timelineTimeOf } from '../lib/sfx-studio-math.mjs';
 import { studioPage } from '../lib/sfx-studio-page.mjs';
@@ -116,6 +117,31 @@ test('the page: a lane with one marker per cue at its timeline time, memes greye
   assert.ok(!/changes? not applied/.test(voiced.replace(/<script[\s\S]*<\/script>/, '')));
 });
 
+const scriptOf = (html) => /<script>([\s\S]*)<\/script>/.exec(html)[1];
+const dataOf = (html) => JSON.parse(/\nvar D=(.*);\n/.exec(html)[1]);
+
+test('the page follows the video: one master gain at the video volume (0 when muted), no speed control, the speed held at 1', () => {
+  const html = studioPage(pageArgs());
+  assert.doesNotThrow(() => new vm.Script(scriptOf(html)), 'the inline script compiles');
+  assert.match(html, /<video id="v"[^>]* controlsList="noplaybackrate"/);
+  const js = scriptOf(html);
+  // every cue goes through the master; only the master reaches the speakers
+  assert.equal((js.match(/\.connect\(ac\.destination\)/g) ?? []).length, 1);
+  assert.match(js, /master\.connect\(ac\.destination\)/);
+  assert.match(js, /g\.connect\(masterOf\(\)\)/);
+  assert.match(js, /master\.gain\.value=video\.muted\?0:video\.volume/);
+  assert.match(js, /addEventListener\('volumechange',follow\)/);
+  assert.match(js, /addEventListener\('ratechange',function\(\)\{if\(video\.playbackRate!==1\)video\.playbackRate=1;resync\(\)\}\)/);
+});
+
+test("the page can take a cue back to the cut's own sound", () => {
+  const html = studioPage(pageArgs({ base: [{ at: 7.5, gain: -9, pitch: 0, file: 'tick.wav', sound: { name: 'tick.wav', source: 'cue folder', licence: 'CC0 1.0', durSec: 0.3, peakDb: -3, region: null, src: 'cue/tick.wav' } }, { at: 20, gain: -10, pitch: 0, file: 'boom.wav', meme: 'boom', sound: null }] }));
+  assert.match(html, /<button type="button" id="orig"[^>]*>Back to the cut's sound<\/button>/);
+  assert.equal(dataOf(html).base[0].sound.src, 'cue/tick.wav');
+  const js = scriptOf(html);
+  assert.match(js, /\$\('orig'\)\.addEventListener\('click'/);
+});
+
 // a temp video: cut.json (two placeholder beats, 30 s) with one cue-folder cue and one meme cue, a cue folder, and a library
 // with two whole files and an index written by hand
 function setup({ seed = null } = {}) {
@@ -185,6 +211,13 @@ test('the server: token, 127.0.0.1, ids not paths, sounds and preview, picks cla
     assert.equal(seeded.stamp, cutStampOf({ raw: s.raw, file: s.cutFile, root: s.dir }));
     assert.deepEqual(seeded.base, s.raw.sfx);
     assert.deepEqual(seeded.proposed, [{ at: 7.5, gain: -9, pitch: 0, file: 'tick.wav', base: 0 }, { at: 20, gain: -10, pitch: 0, file: 'boom.wav', meme: 'boom', base: 1 }]);
+    assert.equal(seeded.version, 2);
+    // the page knows each cut cue's own sound, to go back to it
+    const D = dataOf(html);
+    assert.equal(D.base[0].file, 'tick.wav');
+    assert.equal(D.base[0].sound.src, 'cue/tick.wav');
+    assert.equal(D.base[0].sound.name, 'tick.wav');
+    assert.equal(D.base[1].sound, null, 'a meme is not edited here');
 
     // sounds by id, cue-folder files by a bare name the cut uses, nothing else
     assert.equal((await fetch(`${r.url}sound/nope`)).status, 404);
@@ -230,6 +263,7 @@ test('the server: token, 127.0.0.1, ids not paths, sounds and preview, picks cla
     assert.deepEqual(saved[0], { at: 0, gain: 0, pitch: 12, file: 'tick.wav', base: 0 });
     assert.deepEqual(saved[1], { at: 30, gain: -60, pitch: -1, id: 'c4' });
     assert.deepEqual(saved[2], { at: 20, gain: -10, pitch: 0, file: 'boom.wav', meme: 'boom', base: 1 }, 'the meme cue comes back unchanged');
+    assert.equal(readPicks(s.config).version, 2, 'every save carries the version');
     // refused: an id not in the index, a cue-folder file the cut does not use, not JSON
     assert.equal((await post(`${r.url}picks`, { proposed: [{ at: 1, gain: -6, pitch: 0, id: 'nope' }] })).status, 400);
     assert.equal((await post(`${r.url}picks`, { proposed: [{ at: 1, gain: -6, pitch: 0, file: '../cut.json' }] })).status, 400);
@@ -288,6 +322,44 @@ test('seeding: picks for this cut are kept; a hand-edited cue list moves them as
   assert.deepEqual(quiet, []);
   assert.deepEqual(oldFiles(applied.config), []);
   assert.deepEqual(readPicks(applied.config).base, applied.raw.sfx);
+});
+
+test('seeding: a swap not applied yet is kept aside when a beat changes, even though times and levels match the cut', { skip, timeout: 120000 }, async () => {
+  // the owner swapped one sound only, closed the studio, then edited a beat (the cues untouched) and opened it again
+  const s = setup({ seed: ({ cutFile, raw, stamp }) => ({ version: 2, cut: cutFile, stamp, base: raw.sfx, proposed: [{ at: 7.5, gain: -9, pitch: 0, id: 'c3', base: 0 }, { at: 20, gain: -10, pitch: 0, file: 'boom.wav', meme: 'boom', base: 1 }], updated: 'x' }) });
+  const raw2 = { ...s.raw, beats: [s.raw.beats[0], { ...s.raw.beats[1], placeholder: 21 }] };
+  fs.writeFileSync(s.cutFile, `${JSON.stringify(raw2, null, 2)}\n`);
+  const logs = [];
+  const r = await startStudio(s.ctx, { cutFile: s.cutFile, previewFile: s.previewFile, recording: () => false, log: (l) => logs.push(l) });
+  await r.close();
+  const [old, ...more] = oldFiles(s.config);
+  assert.ok(old, 'the swap was moved aside, not dropped');
+  assert.deepEqual(more, []);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(s.out, 'audio', old), 'utf8')).proposed[0].id, 'c3');
+  assert.equal(logs.length, 1);
+  assert.match(logs[0], /earlier version of this cut/);
+  assert.ok(logs[0].includes(old));
+  assert.equal(readPicks(s.config).proposed[0].file, 'tick.wav', 'started fresh from the cut');
+
+  // the same swap after apply --write put it in the cut (the file at that cue changed) starts fresh quietly
+  const t = setup({ seed: ({ cutFile, raw, stamp }) => ({ version: 2, cut: cutFile, stamp, base: raw.sfx, proposed: [{ at: 7.5, gain: -9, pitch: 0, id: 'c3', base: 0 }, { at: 20, gain: -10, pitch: 0, file: 'boom.wav', meme: 'boom', base: 1 }], updated: 'x' }) });
+  fs.copyFileSync(path.join(t.cues, 'tick.wav'), path.join(t.cues, 'kenney-pack-click3.wav'));
+  const raw3 = { ...t.raw, sfx: [{ ...t.raw.sfx[0], file: 'kenney-pack-click3.wav' }, t.raw.sfx[1]] };
+  fs.writeFileSync(t.cutFile, `${JSON.stringify(raw3, null, 2)}\n`);
+  const quiet = [];
+  const r2 = await startStudio(t.ctx, { cutFile: t.cutFile, previewFile: t.previewFile, recording: () => false, log: (l) => quiet.push(l) });
+  await r2.close();
+  assert.deepEqual(quiet, []);
+  assert.deepEqual(oldFiles(t.config), []);
+});
+
+test('seeding: kept picks from a file with no version are written back as version 2 with each cue tied to its cut cue', { skip, timeout: 120000 }, async () => {
+  const s = setup({ seed: ({ cutFile, raw, stamp }) => ({ cut: cutFile, stamp, base: raw.sfx, proposed: [{ at: 8, gain: -12, pitch: 0, id: 'c3' }, { at: 20, gain: -10, pitch: 0, file: 'boom.wav', meme: 'boom' }], updated: 'x' }) });
+  const r = await startStudio(s.ctx, { cutFile: s.cutFile, previewFile: s.previewFile, recording: () => false, log: () => {} });
+  await r.close();
+  const p = readPicks(s.config);
+  assert.equal(p.version, 2);
+  assert.deepEqual(p.proposed, [{ at: 8, gain: -12, pitch: 0, id: 'c3', base: 0 }, { at: 20, gain: -10, pitch: 0, file: 'boom.wav', meme: 'boom', base: 1 }]);
 });
 
 test('the cue-free preview: made from the cached parts with a cue file missing; a missing, stale or uncached preview says to run yt build', { skip, timeout: 180000 }, async () => {

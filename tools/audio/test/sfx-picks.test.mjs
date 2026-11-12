@@ -28,6 +28,17 @@ test('promoteName gives a safe lower case name, -take for a region, and -2 for a
   assert.match(long, /\.mp3$/);
 });
 
+test('promoteName does not repeat the source: a pack named like it, or a stem that starts with it, is not written twice', () => {
+  const mixkit = (file, pack) => entry({ file, source: 'mixkit', pack });
+  assert.equal(promoteName(mixkit('mixkit/mixkit-pop-2358.wav', 'mixkit')), 'mixkit-pop-2358.wav');
+  assert.equal(promoteName(mixkit('mixkit/pop-2358.wav', 'Mixkit')), 'mixkit-pop-2358.wav', 'pack equals source after the name is made safe');
+  assert.equal(promoteName(mixkit('mixkit/mixkit-pop-2358.wav', 'ui')), 'mixkit-ui-pop-2358.wav');
+  assert.equal(promoteName(mixkit('mixkit/Mixkit_Pop.wav', 'ui')), 'mixkit-ui-pop.wav');
+  assert.equal(promoteName(mixkit('mixkit/mixkitpop.wav', 'ui')), 'mixkit-ui-mixkitpop.wav', 'only a whole leading part is dropped');
+  assert.equal(promoteName(mixkit('mixkit/mixkit-pop.wav', 'mixkit'), new Set(['mixkit-pop.wav'])), 'mixkit-pop-2.wav');
+  assert.equal(promoteName(entry({ file: 'k/click3.ogg', source: 'kenney', pack: 'ui' })), 'kenney-ui-click3.ogg', 'other names keep every part');
+});
+
 test('fmtAt writes the form the docs use', () => {
   assert.equal(fmtAt(7.5), '0:07.5');
   assert.equal(fmtAt(31), '0:31');
@@ -41,6 +52,16 @@ test('diffPicks gives changed, added and removed lines in timeline time', () => 
   assert.deepEqual(lines, ['0:07.5 tick_001.ogg to kenney-ui-audio-click3.ogg, gain -9 to -12 dB', '2:03.4 removed: gone.wav']);
   const more = diffPicks([{ at: 1, file: 'a.wav' }], [{ at: 1, file: 'a.wav' }, { at: 72, file: 'new.wav', gain: -6, pitch: 0 }]);
   assert.deepEqual(more, ['1:12.0 added: new.wav']);
+});
+
+test('diffPicks with version 2 matches by base only: removing every cut cue and adding one is one add and the removals', () => {
+  const base = [{ at: 1, file: 'a.wav' }, { at: 5, file: 'b.wav' }];
+  const added = [{ at: 1, gain: -6, pitch: 0, file: 'c.wav' }];
+  assert.deepEqual(diffPicks(base, added, { version: 2 }), ['0:01.0 added: c.wav', '0:01.0 removed: a.wav', '0:05.0 removed: b.wav']);
+  // a picks file with no version still matches by position when no cue names its base
+  assert.deepEqual(diffPicks(base, added), ['0:01.0 a.wav to c.wav', '0:05.0 removed: b.wav']);
+  // with base refs, version 2 is the same as before
+  assert.deepEqual(diffPicks(base, [{ at: 5, gain: -6, pitch: 0, file: 'b.wav', base: 1 }], { version: 2 }), ['0:01.0 removed: a.wav']);
 });
 
 test('picks are written atomically and read back', () => {
@@ -294,6 +315,16 @@ test('removing a middle cue gives one removed line and keeps the later cues byte
   assert.deepEqual(r.lines, ['0:10.0 removed: tick.wav']);
   const after = JSON.parse(fs.readFileSync(s.cutFile, 'utf8'));
   assert.deepEqual(after.sfx, [raw.sfx[0], raw.sfx[2]]);
+});
+
+test('version 2 picks: every cut cue removed and one added is written and shown as that, not as a move', () => {
+  const s = setup();
+  const picks = s.picks([{ at: 7.5, id: 'c3', gain: -9, pitch: 0 }], { version: 2 });
+  const dry = s.run(picks);
+  assert.deepEqual(dry.lines, ['0:07.5 added: kenney-pack-click3.wav', '0:07.5 removed: tick.wav']);
+  const r = s.run(picks, { write: true });
+  assert.deepEqual(r.lines, dry.lines);
+  assert.deepEqual(JSON.parse(fs.readFileSync(s.cutFile, 'utf8')).sfx, [{ at: '0:07.5', file: 'kenney-pack-click3.wav', gain: -9 }]);
 });
 
 test('new cues follow the form of the base cues: numbers when they are numbers, pitch only when carried', () => {

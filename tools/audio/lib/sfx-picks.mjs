@@ -1,8 +1,9 @@
 // The owner's sound picks from the studio, and what `yt audio sfx apply` does with them.
 //
 // The picks file is <output>/audio/sfx-picks.json:
-//   { cut: <absolute cut path>, stamp: <cutStampOf at studio start>, base: <cut.sfx as raw JSON>, proposed: ProposedCue[], updated: ISO }
-//   ProposedCue = { at: timeline seconds, gain, pitch, file?: cue-folder name, id?: library entry, meme?: vault id (then file is the meme file) }
+//   { version: 2, cut: <absolute cut path>, stamp: <cutStampOf at studio start>, base: <cut.sfx as raw JSON>, proposed: ProposedCue[], updated: ISO }
+//   ProposedCue = { at: timeline seconds, gain, pitch, file?: cue-folder name, id?: library entry, meme?: vault id (then file is the meme file),
+//                   base?: index of the cut cue it came from (with version 2, a cue without it is an added one) }
 //
 // apply shows the changes by timeline time. With write it copies the picked library sounds into the cue folder under safe
 // names, appends their licence lines to SOURCES.md and replaces only `sfx` in cut.json. Every check runs before the first write.
@@ -44,14 +45,18 @@ const safe = (s) => String(s ?? '').toLowerCase().replace(/[^a-z0-9.-]/g, '-').r
 
 /**
  * The cue-folder name of a library entry: <source>-<pack>-<file stem>[-take<N>]<ext>, lower case, only a-z 0-9 . and -,
- * at most 80 characters before the extension (a region is cut to .wav; N is entry.take, 1 when not known).
- * A name in `taken` (lower case) gets -2, -3 ... before the extension.
+ * at most 80 characters before the extension (a region is cut to .wav; N is entry.take, 1 when not known). The source is
+ * written once: a pack named like the source is left out, and so is a leading "<source>-" of the stem (mixkit-pop.wav, not
+ * mixkit-mixkit-mixkit-pop.wav). A name in `taken` (lower case) gets -2, -3 ... before the extension.
  */
 export function promoteName(entry, taken = new Set()) {
   const ext = entry.region ? '.wav' : `.${safe(path.extname(entry.file).slice(1)) || 'wav'}`;
-  const stem = path.basename(entry.file, path.extname(entry.file));
+  const source = safe(entry.source);
+  const pack = safe(entry.pack) === source ? '' : safe(entry.pack);
+  let stem = safe(path.basename(entry.file, path.extname(entry.file)));
+  if (source && stem.startsWith(`${source}-`)) stem = stem.slice(source.length + 1);
   const suffix = entry.region ? `-take${entry.take ?? 1}` : '';
-  const body = safe([entry.source, entry.pack, stem].map(safe).filter(Boolean).join('-') || 'sound');
+  const body = safe([source, pack, stem].filter(Boolean).join('-') || 'sound');
   const head = body.slice(0, Math.max(1, 80 - suffix.length)).replace(/[-.]+$/, '');
   const base = `${head}${suffix}`;
   let name = `${base}${ext}`;
@@ -86,33 +91,37 @@ const when = (at) => {
 // one threshold for "this cue moved": the precision the cut list is written in (milliseconds)
 const MOVED = 0.0005;
 
+/** The picks file format the studio writes. 2: a proposed cue that came from the cut always carries `base`; one without it was added. */
+export const PICKS_VERSION = 2;
+
 /**
- * Which base cue each proposed cue came from: by its `base` index when any proposed cue carries one, else by position (old picks files).
- * Returns { match: (baseCue|null)[] (parallel to proposed), removed: the base cues no proposed cue came from }.
+ * Which base cue each proposed cue came from. With version 2 or later: by its `base` index only. With no version (old picks files):
+ * by `base` when any proposed cue carries one, else by position.
+ * Returns { match: (baseCue|null)[] and refs: (base index|null)[] (both parallel to proposed), removed: the base cues no proposed cue came from }.
  */
-export function matchCues(base, proposed) {
+export function matchCues(base, proposed, version) {
   const b = base ?? [];
   const p = proposed ?? [];
-  const byRef = p.some((c) => Number.isInteger(c?.base));
+  const byRef = version >= PICKS_VERSION || p.some((c) => Number.isInteger(c?.base));
   const used = new Set();
-  const match = p.map((c, i) => {
+  const refs = p.map((c, i) => {
     const bi = byRef ? c?.base : i;
     if (!Number.isInteger(bi) || bi < 0 || bi >= b.length || used.has(bi)) return null;
     used.add(bi);
-    return b[bi];
+    return bi;
   });
-  return { match, removed: b.filter((_, i) => !used.has(i)) };
+  return { match: refs.map((bi) => (bi === null ? null : b[bi])), refs, removed: b.filter((_, i) => !used.has(i)) };
 }
 
 /**
  * The changes from the cut's cues (base, raw JSON) to the proposed ones, one line each in timeline time. Proposed cues are matched to base
- * cues by their `base` index (or by position when none has one); one with no base cue is added, a base cue no proposed cue came from is
- * removed. entryOf(id) names a library pick that has no file yet.
+ * cues as matchCues does (version: the picks file's); one with no base cue is added, a base cue no proposed cue came from is removed.
+ * entryOf(id) names a library pick that has no file yet.
  */
-export function diffPicks(base, proposed, { entryOf = () => null } = {}) {
+export function diffPicks(base, proposed, { entryOf = () => null, version } = {}) {
   const lines = [];
   const nameOf = (c) => (c.file ?? (c.id ? (entryOf(c.id) ? promoteName(entryOf(c.id)) : c.id) : '?'));
-  const { match, removed } = matchCues(base, proposed);
+  const { match, removed } = matchCues(base, proposed, version);
   (proposed ?? []).forEach((p, i) => {
     const b = match[i];
     if (!b) return lines.push(`${fmtTimeline(p.at)} added: ${nameOf(p)}`);
@@ -243,7 +252,7 @@ export function applyPicks({ config, root, cutFile, raw, picks, index = loadInde
   const baseCues = picks.base ?? [];
   const numeric = typeof baseCues.find((c) => c?.at !== undefined)?.at === 'number';
   const carryPitch = baseCues.some((c) => c && 'pitch' in c);
-  const { match } = matchCues(picks.base, picks.proposed);
+  const { match } = matchCues(picks.base, picks.proposed, picks.version);
   const buildSfx = () =>
     picks.proposed.map((p, i) => {
       const b = match[i];
@@ -271,7 +280,7 @@ export function applyPicks({ config, root, cutFile, raw, picks, index = loadInde
     if (mayList) addSourceLines(srcLines, ['x']); // refuses a SOURCES.md with no section, before any copy
   }
 
-  const resolvedLines = () => diffPicks(picks.base ?? [], picks.proposed.map((p) => (p.id !== undefined ? { ...p, file: plan.get(p.id).name } : p)));
+  const resolvedLines = () => diffPicks(picks.base ?? [], picks.proposed.map((p) => (p.id !== undefined ? { ...p, file: plan.get(p.id).name } : p)), { version: picks.version });
   let lines = resolvedLines();
   // nothing changes: nothing is written, not even cut.json
   if (!lines.length) return { lines, copies: [] };
