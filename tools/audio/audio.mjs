@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // yt audio cleanup <in> [--deess]                  the gentle voice chain (config audio.cleanup)
 // yt audio loudness <file> [--fix]                 measure against audio.targetLufs / peakDbtp; --fix normalizes
+// yt audio mixcheck <export.mp4|wav> [--json]     the finished export as a whole: loudness, true peak, range, loudest 3 s, long silences, clipping
 // yt audio transcribe <voice> [--glossary file]    words.json, srt and txt from whisper.cpp (audio.model)
 // yt audio script-check <words.json> [script.txt]  what was said against the script (default voiceover.txt)
 // yt audio script [cut.json]                      voiceover.txt (what the owner reads) and the cue sheet
@@ -37,14 +38,16 @@ import { readCut } from '../roughcut/lib/cut.mjs';
 import { voiceoverScript } from './lib/script.mjs';
 import { checkGlossary, parseGlossary, wordsFromWhisper } from './lib/whisper.mjs';
 import { fmtTimeline, timelineStarts } from '../roughcut/lib/timeline.mjs';
-import { sfx } from './sfx.mjs';
+import { sfx, RECORDING } from './sfx.mjs';
+import { isRecording } from '../../hooks/lib/context.mjs';
+import { judgeMix, measureMix } from './lib/mixcheck.mjs';
 import { shotWordTimes, wordTimesFile, writeWordTimes } from './lib/word-times.mjs';
 import { checkVoicePicture, draftLines, draftSpeech, linesHash } from './lib/picture-sync.mjs';
 import { motionListFor, shotsByBeat } from '../roughcut/lib/shot-beats.mjs';
 import { ocrCache } from '../roughcut/lib/ocr.mjs';
 import { sampleText } from '../roughcut/verify.mjs';
 
-const USAGE = 'usage: yt audio script [cut.json] | cleanup <in> [--deess] | loudness <file> [--fix] | transcribe <voice> [--glossary file] | script-check <words.json> [script.txt] | retime <words.json> [cut.json] [--write] | captions [words.json] [cut.json] | picture [cut.json] [--draft] | times [cut.json] [--draft] | sfx list|check [cut.json]|index|inbox|find <words...> [--limit N]|apply [cut.json] [--write]|studio [cut.json] [--port N]';
+const USAGE = 'usage: yt audio script [cut.json] | cleanup <in> [--deess] | loudness <file> [--fix] | mixcheck <export> [--json] | transcribe <voice> [--glossary file] | script-check <words.json> [script.txt] | retime <words.json> [cut.json] [--write] | captions [words.json] [cut.json] | picture [cut.json] [--draft] | times [cut.json] [--draft] | sfx list|check [cut.json]|index|inbox|find <words...> [--limit N]|apply [cut.json] [--write]|studio [cut.json] [--port N]';
 
 function fail(msg) {
   console.error(`yt audio: ${msg}`);
@@ -173,6 +176,27 @@ function loudness(ctx, argv) {
   console.log(`\nafter the fix, ${out}`);
   console.log(formatReport(after, v2, a.targetLufs, a.peakDbtp));
   process.exitCode = v2.pass ? 0 : 1;
+}
+
+function mixcheck(ctx, argv) {
+  const { pos, opt } = parseArgs(argv, { json: 'bool' });
+  if (pos.length !== 1) fail('usage: yt audio mixcheck <export.mp4|wav> [--json]');
+  if (isRecording(ctx.config, ctx.root)) fail(RECORDING);
+  const src = input(ctx, pos[0]);
+  let checks;
+  try {
+    checks = judgeMix(measureMix(src, ctx.config.audio, ctx.config.audio.mixcheck), ctx.config.audio, ctx.config.audio.mixcheck);
+  } catch (e) {
+    fail(e.message);
+  }
+  const failed = checks.some((c) => c.level === 'fail');
+  if (opt.json) {
+    console.log(JSON.stringify({ file: src, pass: !failed, checks: checks.map(({ text, ...c }) => c) }, null, 2));
+  } else {
+    for (const c of checks) console.log(`${c.level.padEnd(4)}  ${c.text}`);
+    console.log(failed ? 'FAIL' : checks.some((c) => c.level === 'warn') ? 'PASS with warnings' : 'PASS');
+  }
+  process.exitCode = failed ? 1 : 0;
 }
 
 function transcribe(ctx, argv) {
@@ -523,7 +547,7 @@ async function times(ctx, argv) {
   console.log(`yt audio times: ${words} word time(s) for ${Object.keys(shots).length} shot(s)${v.kind === 'draft' ? ' (draft voice, not a recording)' : ''}, wrote ${out}`);
 }
 
-const COMMANDS = { times, sfx: (ctx, argv) => sfx(ctx, argv, { fail, readCutFile, voiceFile }), picture, script, retime, captions, cleanup, loudness, transcribe, 'script-check': scriptCheck };
+const COMMANDS = { times, sfx: (ctx, argv) => sfx(ctx, argv, { fail, readCutFile, voiceFile }), picture, script, retime, captions, cleanup, loudness, mixcheck, transcribe, 'script-check': scriptCheck };
 
 const [cmd, ...rest] = process.argv.slice(2);
 if (!Object.hasOwn(COMMANDS, cmd ?? '')) {
