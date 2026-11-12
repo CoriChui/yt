@@ -213,7 +213,9 @@ export async function main(args) {
   const t0 = Date.now()
   const bundleOut = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-motion-bundle-'))
   try {
-    const serveUrl = await bundle({ entryPoint: path.join(srcDir, 'index.ts'), outDir: bundleOut, publicDir })
+    // symlinkPublicDir: link the public folder into the bundle instead of copying it on every render (it can hold
+    // footage); the cleanup below removes the link, never the folder it points to
+    const serveUrl = await bundle({ entryPoint: path.join(srcDir, 'index.ts'), outDir: bundleOut, publicDir, symlinkPublicDir: true })
     console.log(`  bundled in ${((Date.now() - t0) / 1000).toFixed(1)} s`)
     const { scale } = PROFILES[profile]
     for (const t of todo) {
