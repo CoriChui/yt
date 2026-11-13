@@ -7,20 +7,24 @@
 local nextImport = "__NEXT_IMPORT__"
 
 -- A waiting task file beside the import file (next-prune.lua from yt cut prune-resolve, next-smoke.lua
--- from yt doctor --resolve-smoke) runs instead of an import, once, and is deleted. The task writes its own report.
+-- from yt doctor --resolve-smoke, next-probe-music.lua from yt cut probe-music) runs instead of an import,
+-- once, and is deleted. The task writes its own report. A task that returns "waiting" (the music probe, when
+-- its own project is not the open one) is left in place and the import goes ahead as usual.
 local dir = nextImport:match("^(.*)/[^/]*$") or "."
-for _, name in ipairs({ "next-prune.lua", "next-smoke.lua" }) do
+for _, name in ipairs({ "next-prune.lua", "next-smoke.lua", "next-probe-music.lua" }) do
   local path = dir .. "/" .. name
   local f = io.open(path, "r")
   if f then
     f:close()
     local okTask, errTask = pcall(dofile, path)
-    os.remove(path)
-    if not okTask then
-      local e = io.open(dir .. "/task-error.txt", "w")
-      if e then e:write("error=" .. tostring(errTask) .. "\ndone=yes\n") e:close() end
+    if not (okTask and errTask == "waiting") then
+      os.remove(path)
+      if not okTask then
+        local e = io.open(dir .. "/task-error.txt", "w")
+        if e then e:write("error=" .. tostring(errTask) .. "\ndone=yes\n") e:close() end
+      end
+      return
     end
-    return
   end
 end
 
@@ -65,21 +69,31 @@ local ok, err = pcall(function()
   log("audio_tracks", tracks)
 
   -- Optional (resolve.hookAudioCheck): every audio item that starts before the end of the hook. A
-  -- video that opens silent wants none on A1, and A2 holding the current, content-hashed music bed.
+  -- video that opens silent wants none on A1, and every music clip in the hook one of this build's music
+  -- files (spec.musicFiles, one per cue, content-hashed or the ready track). A music clip is a file in the
+  -- list, a file in a music folder, or an old one-file music bed. Every listed file must be on the timeline.
   if spec.hookAudioCheck then
     local startF = tl:GetStartFrame()
     local hookEnd = startF + (spec.hookEndFrame or 0)
     local hookItems, a1InHook = 0, 0
-    local bedSeen = ""
+    local listed, seen = {}, {}
+    for _, n in ipairs(spec.musicFiles or {}) do listed[n] = true end
+    local stale, staleSeen = {}, {}
     for ti = 1, tracks do
       for _, it in pairs(tl:GetItemListInTrack("audio", ti) or {}) do
         if type(it) == "userdata" then
           local m = it:GetMediaPoolItem()
           local fname = m and (m:GetClipProperty("File Name") or "") or ""
-          if fname:find("music") then bedSeen = fname end
+          local fpath = m and (m:GetClipProperty("File Path") or "") or ""
+          local isMusic = listed[fname] or fpath:find("/music/", 1, true) or fname:find("%-music%-%x+%.wav$") or fname:find("%-music%.wav$")
+          if listed[fname] then seen[fname] = true end
           if it:GetStart() < hookEnd then
             hookItems = hookItems + 1
             if ti == 1 then a1InHook = a1InHook + 1 end
+            if isMusic and not listed[fname] and not staleSeen[fname] then
+              staleSeen[fname] = true
+              stale[#stale + 1] = fname
+            end
             local vol = "n/a"
             local okv, v = pcall(function() return it:GetProperty("Volume") end)
             if okv and v ~= nil then vol = tostring(v) end
@@ -88,11 +102,16 @@ local ok, err = pcall(function()
         end
       end
     end
+    local missing = {}
+    for _, n in ipairs(spec.musicFiles or {}) do
+      if not seen[n] then missing[#missing + 1] = n end
+    end
     log("hook_audio_items", hookItems)
     log("hook_a1_items", a1InHook)
-    log("bed_file", bedSeen)
-    log("bed_expected", spec.bedFile or "")
-    log("hook_check", (a1InHook == 0 and bedSeen == (spec.bedFile or "")) and "PASS" or "FAIL")
+    log("music_expected", #(spec.musicFiles or {}))
+    log("music_stale", table.concat(stale, ","))
+    log("music_missing", table.concat(missing, ","))
+    log("hook_check", (a1InHook == 0 and #stale == 0 and #missing == 0) and "PASS" or "FAIL")
   else
     log("hook_check", "SKIP")
   end

@@ -20,8 +20,9 @@ import { overruns, readCut } from './lib/cut.mjs'
 import { buildFcpxml, frames as toFrames } from './lib/fcpxml.mjs'
 import { validateFcpxml } from './lib/fcpxml-validate.mjs'
 import { memeBeatGains } from './lib/meme-levels.mjs'
-import { belowVoiceNotes, musicBed } from './lib/music.mjs'
+import { belowVoiceNotes, fileSeconds, musicClips, placeMusic } from './lib/music.mjs'
 import { beatMarkers, importFile, importFileName } from './lib/resolve.mjs'
+import { probePaths } from './probe-music.mjs'
 import { renderSpeed } from './lib/retime.mjs'
 import { backdropFile, slateArgs, slateFile, slateText } from './lib/slate.mjs'
 import { contentName, silentCopy } from './lib/stable.mjs'
@@ -87,6 +88,34 @@ const stampOf = d => {
   return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}`
 }
 
+/**
+ * The music cues as Resolve clips, one per cue (lib/music.mjs musicClips), for a cut whose beats last beatSec on the timeline.
+ * audio.music.resolveVolume picks the form: "baked" (each cue rendered with its level to <out>/build/music) or "keyframes"
+ * (the ready track with volume keyframes in audio.music.keyframeForm). Keyframes are meant for after the owner's probe
+ * passed (yt cut probe-music); without a passing probe on record the notes say so. Returns { clips, mode, notes }.
+ */
+export function timelineMusic({ cut, beatSec, config, speech, out }) {
+  const musicCfg = musicSettings(config)
+  const mode = musicCfg.resolveVolume
+  if (!cut.music?.length) return { clips: [], mode, notes: [] }
+  for (const c of cut.music) if (!fs.existsSync(cut.media[c.src])) throw new Error(`music file missing: ${cut.media[c.src]}`)
+  const lens = {}
+  const placed = placeMusic(cut.music, beatSec, src => (lens[src] ??= fileSeconds(cut.media[src])))
+  // the clip names carry the track's title from the music index, when the file is a library track
+  const lib = musicLibrary(config)
+  const index = loadMusicIndex(lib)
+  const titleOf = src => index?.entries?.find(e => e.ready && path.resolve(lib, e.ready) === path.resolve(cut.media[src]))?.title ?? null
+  const clips = musicClips(cut, placed, { mode, form: musicCfg.keyframeForm, speech: speech ?? [], duck: musicCfg.duck, fps: cut.fps, outDir: path.join(out, 'build', 'music'), titleOf })
+  const notes = []
+  if (mode === 'keyframes') {
+    let probe = null
+    try { probe = JSON.parse(fs.readFileSync(probePaths(config).result, 'utf8')) } catch { probe = null }
+    if (!probe?.pass) notes.push('audio.music.resolveVolume is "keyframes", but no passing music probe is on record (yt cut probe-music); if Resolve drops the keyframes, the music plays flat, without its duck, there')
+    else if (probe.valueForm !== musicCfg.keyframeForm) notes.push(`audio.music.keyframeForm is "${musicCfg.keyframeForm}", but the probe passed with "${probe.valueForm}"`)
+  }
+  return { clips, mode, notes }
+}
+
 /** With the hook audio check on, the hook's end must be marked (hookEnd: true on a beat); else the check passes on nothing. */
 export function hookEndProblem(raw, hookAudioCheck) {
   if (!hookAudioCheck) return null
@@ -147,17 +176,16 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
     return { ...b, src: key }
   })
   cut = { ...cut, media: media2, beats: beats2 }
-  // the music bed, timed to the beats exactly as the timeline lays them (whole frames)
+  // the music, one clip per cue, timed to the beats exactly as the timeline lays them (whole frames)
   const beatSec = cut.beats.map(b => Math.max(1, toFrames(b.durSec, cut.fps)) / cut.fps)
   // the music ducks around the voice's heard words, the same envelope as the preview and the studio
   const musicCfg = musicSettings(config)
   const speech = cut.music?.length ? speechOf({ root, config, raw, read: cut }) : null
-  let bed = musicBed(cut, beatSec, outFile.replace(/\.fcpxml$/i, '') + '-music.wav', { speech, duck: musicCfg.duck })
+  const music = timelineMusic({ cut, beatSec, config, speech, out })
   // an underVoice cue that stays too loud against the voice is named (the index has each track's loudness)
   const loudNotes = voice && cut.music?.some(c => c.underVoice)
     ? belowVoiceNotes({ cues: cut.music, media: cut.media, index: loadMusicIndex(musicLibrary(config)), libraryDir: musicLibrary(config), voiceLufs: measureLufs(voiceFile({ root, config }), spawnSync), belowVoiceLu: musicCfg.belowVoiceLu, depthDb: musicCfg.duck.depthDb })
     : []
-  if (bed) bed = { ...bed, file: contentName(bed.file) }
   const timelineSec = beatSec.reduce((a, b) => a + b, 0)
   // the sound cues, placed and held under the voice the same way as in the preview, each rendered to its own file at whole-frame starts
   const beatStarts = beatSec.map((_, i) => beatSec.slice(0, i).reduce((a, b) => a + b, 0))
@@ -170,7 +198,7 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
   const srt = path.resolve(root, expandHome(config.captions.srt ?? 'captions.srt'))
   let captions = !noCaptions && fs.existsSync(srt) ? captionOverlay(srt, timelineSec, config.captions, path.join(out, 'preview', 'captions-overlay.mov')) : null
   if (captions) captions = { ...captions, file: contentName(captions.file, fs.readFileSync(`${captions.file}.key`, 'utf8')) }
-  const { xml, totalSec, problems } = buildFcpxml(cut, probes, bed, captions, voice, { cues, beatGains: memes.gains })
+  const { xml, totalSec, problems } = buildFcpxml(cut, probes, null, captions, voice, { cues, beatGains: memes.gains, music: music.clips })
   fs.mkdirSync(out, { recursive: true })
   fs.writeFileSync(outFile, xml)
   const check = validateFcpxml(outFile, { dtd: expandHome(config.fcpxml.dtd.file) })
@@ -193,17 +221,17 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
   fs.mkdirSync(path.dirname(handoff), { recursive: true })
   fs.writeFileSync(handoff, importFile({
     fcpxml: outFile, timelineName, project: config.resolve.project ?? config.slug, markers, report: path.join(out, 'resolve-report.txt'),
-    hookAudioCheck: config.resolve.hookAudioCheck, hookEndFrame, bedFile: bed ? path.basename(bed.file) : '', cutHash: cutStampOf({ raw, file, root }),
+    hookAudioCheck: config.resolve.hookAudioCheck, hookEndFrame, musicFiles: [...new Set(music.clips.map(m => path.basename(m.file)))], cutHash: cutStampOf({ raw, file, root }),
   }))
 
   const holes = cut.beats.filter(b => b.placeholder || b.kind === 'placeholder').length
   console.log(`yt cut timeline: ${outFile}`)
   console.log(`  timeline "${timelineName}", ${fmtTimeline(totalSec)} long: ${cut.beats.length - holes} clips, ${holes} placeholders${gaps ? ' (gaps)' : ` (slates, ${made} new)`}, ${sped} retimed${focus ? `, ${focused} with focus renders` : ''}`)
-  if (bed) console.log(`  music bed: ${bed.file} (${bed.placed.length} cues, its own audio track)`)
+  if (music.clips.length) console.log(`  music: ${music.clips.length} cues, their own clips (${music.mode})`)
   if (captions) console.log(`  captions: ${captions.file}${captions.fresh ? ' (new)' : ''} on track V2`)
   if (voice) console.log(`  voice: ${voice.file} (${voice.pieces.length} lines, its own audio track)`)
   if (sfx) console.log(`  sound cues: ${cueDir} (${cues.length} cues, their own audio track)`)
-  for (const n of [...memes.notes, ...(sfx?.notes ?? []), ...loudNotes]) console.log(`  note: ${n}`)
+  for (const n of [...memes.notes, ...(sfx?.notes ?? []), ...loudNotes, ...music.notes]) console.log(`  note: ${n}`)
   for (const w of voice?.warnings ?? []) console.log(`  warning: ${w}`)
   for (const p of problems) console.log(`  problem: ${p}`)
   if (path.basename(handoff) === 'next-import.lua') console.log(`  Resolve: Workspace > Scripts > ${config.resolve.scriptName} imports it into the project "${config.resolve.project ?? config.slug}"`)

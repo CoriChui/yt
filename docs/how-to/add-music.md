@@ -14,6 +14,29 @@ Put the music file in `media` with a key, and place it with a `music` list in th
 
 `from` and `to` are beat numbers (from 1, both included). Without `to` the cue plays its file once, like a sting. `gain` is in dB. `in` starts that many seconds into the file. The fields are in [the cut list reference](../reference/cut-list.md). `lint` checks that `src` is a `media` key and the beat numbers exist.
 
-`yt cut timeline` renders one bed as long as the timeline, `<cut name>-music.wav` next to the FCPXML, and connects it under the first clip on its own audio lane, so it lands on a second track in Resolve. The preview mixes the same bed in. Both redo the bed only when the cues, the beat timings or the files change. Leave a gap in the list where a beat should be silent.
+The preview mixes the cues into one bed. It is redone only when the cues, the beat timings, the voice timing or the files change. Leave a gap in the list where a beat should be silent.
 
-Ducking under the voice is done in Resolve once the voice is recorded. The music counts in the cut's stamp ([cut-stamps.md](../explanation/cut-stamps.md)).
+Music goes down under the voice by itself, from the voice's word times (`tools/audio/lib/music-duck.mjs`): 10 dB down for a cue with `underVoice: true`, silent for a cue without it. The preview, the studio and Resolve use the same curve. The music counts in the cut's stamp ([cut-stamps.md](../explanation/cut-stamps.md)).
+
+## Music in Resolve
+
+`yt cut timeline` gives every music cue its own clip, named `Music <from>-<to> <title>`, on the music lane. A cue that starts before the one before it ends goes on a second music lane, so two clips never share a lane. How the level gets into Resolve depends on `audio.music.resolveVolume`:
+
+- `baked`, the default: each cue is rendered once to its own file in `<output>/build/music/`, with its in-point, length, gain, fades and duck in the file. The duck can't be edited in Resolve, and a trim has no handles.
+- `keyframes`: the clip is the whole track from its in-point, and its level is a volume curve of keyframes. The duck shows and can be edited in Resolve, and a trim has the rest of the track as handles. Use it only after the probe below passes on your Resolve.
+
+A clip moved in Resolve keeps its own duck shape, which then no longer matches the voice. Moving music there is fine for trying things; put the change back into the cut list.
+
+With `resolve.hookAudioCheck` on, the import checks that every music clip in the hook is one of this build's files and that every music file of the build is on the timeline.
+
+## The keyframe probe, once per Resolve version
+
+Nothing from Blackmagic says whether Resolve reads volume keyframes from an FCPXML file, or in which form. `yt cut probe-music` checks it on your Resolve:
+
+1. Run `yt cut probe-music`. It writes a test timeline (a tone whose level steps 0, -20, 0 and -40 dB by keyframes, once with dB values and once with gain factors) and leaves the probe waiting for Resolve. Nothing runs yet.
+2. In Resolve, create an empty project named `yt music probe` (once) and open it. Then Workspace > Scripts > yt_import. In that project the script imports the test timeline and renders its sound. In any other project the probe keeps waiting and the script imports as usual.
+3. Run `yt cut probe-music --measure`. It prints PASS or FAIL per step with the measured levels, and which value form Resolve read.
+
+If the render does not start, export the probe timeline's sound by hand (Deliver page, Export Video off, Format Wave, Codec Linear PCM) and run `yt cut probe-music --measure <the exported wav>`.
+
+On a PASS, set `audio.music.resolveVolume` to `keyframes` and `audio.music.keyframeForm` to the form it names, and record the result and the Resolve version in `docs/decisions/0007-music-volume-in-resolve.md`. The build prints a note while `keyframes` is set without a passing probe on record.

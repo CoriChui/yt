@@ -15,13 +15,19 @@
 // The level of every cue (fades, gain, ducking under the voice) is one curve from musicEnvelope in music-duck.mjs.
 // musicChain turns the curve into an ffmpeg volume expression; the preview and the Resolve render use that chain,
 // so they play the same level. The bed's cache stamp includes the speech and the duck settings.
+//
+// Resolve gets no bed: musicClips makes one clip per cue (audio.music.resolveVolume). "keyframes" points the clip at the
+// ready track from its in-point and writes the same curve as volume keyframes; "baked" renders each cue with musicChain to
+// its own file. Baked stays the default until the owner's probe import (yt cut probe-music) shows Resolve reads keyframes.
 
 import { spawnSync } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
 import { envelopeExpr, musicEnvelope } from '../../audio/lib/music-duck.mjs';
 import { MUSIC_DEFAULTS } from '../../audio/lib/music-library.mjs';
+import { frames } from './fcpxml.mjs';
 
 /** Checks the cut list's music cues. Returns [{src, from, to, gain, fadeIn, fadeOut, inSec, underVoice}] and pushes problems. */
 export function readMusic(list, media, beatCount, problems) {
@@ -169,4 +175,71 @@ export function musicBed(cut, beatsSec, out, { speech = null, duck = MUSIC_DEFAU
     fs.writeFileSync(`${out}.json`, stamp);
   }
   return { file: out, sec, placed };
+}
+
+/** A level as a keyframe value: "-12dB" (form "db"), or the linear gain factor, "0.251189" (form "linear"). */
+export const keyframeValue = (db, form = 'db') =>
+  form === 'linear' ? String(Number((10 ** (db / 20)).toFixed(6))) : `${Number(db.toFixed(2))}dB`;
+
+/**
+ * The music cues as Resolve clips, one per placed cue (placeMusic), in cut order: [{ file, startFrame, durFrames, inFrame,
+ * name, lane, fileFrames?, points? }] for buildFcpxml's extras.music. Each cue's level is musicEnvelope of its times and the
+ * speech, the same curve the preview plays.
+ *   mode "keyframes": the ready file itself from the in-point (inFrame), the curve as keyframes in the clip's own time, each
+ *     value in `form` ("db" or "linear", what the probe showed Resolve reads). Nothing is rendered.
+ *   mode "baked": each cue rendered once with musicChain alone to <outDir>/<track>-<hash>.wav (48 kHz stereo 24-bit), its
+ *     level in the file, inFrame 0. The hash covers the chain (so the curve), the track and its time stamp.
+ * Lanes: -1, or -4 for a cue that starts before the cue on lane -1 ends (then -5 and on, if -4 is busy too).
+ * titleOf(src) names the track in the clip name ("Music 2-5 <title>"); without it, the file's name stands in.
+ */
+export function musicClips(cut, placed, { mode = 'baked', form = 'db', speech = [], duck = MUSIC_DEFAULTS.duck, fps = cut.fps, outDir, titleOf = null } = {}) {
+  const lanes = new Array(placed.length);
+  const laneEnd = new Map();
+  const byStart = placed.map((_, i) => i).sort((a, b) => placed[a].startSec - placed[b].startSec || a - b);
+  for (const i of byStart) {
+    const s = Math.round(placed[i].startSec * fps);
+    let lane = -1;
+    if (laneEnd.get(lane) > s) for (lane = -4; laneEnd.get(lane) > s; lane--);
+    laneEnd.set(lane, s + Math.max(1, frames(placed[i].durSec, fps)));
+    lanes[i] = lane;
+  }
+  const lens = {};
+  return placed.map((p, i) => {
+    const file = cut.media[p.src];
+    if (!file || !fs.existsSync(file)) throw new Error(`music file missing: ${file ?? p.src}`);
+    const curve = musicEnvelope(p, speech ?? [], duck);
+    const startFrame = Math.round(p.startSec * fps);
+    const title = (titleOf && titleOf(p.src)) || path.basename(file, path.extname(file));
+    const name = `Music ${p.to ? `${p.from}-${p.to}` : p.from} ${title}`;
+    if (mode === 'keyframes') {
+      const fileFrames = frames((lens[file] ??= fileSeconds(file)), fps);
+      const inFrame = Math.round(p.inSec * fps);
+      const durFrames = Math.max(1, Math.min(frames(p.durSec, fps), fileFrames - inFrame));
+      // whole frames: two points that land in one frame keep the later level, the first point stays
+      const points = [];
+      for (const q of curve) {
+        const frame = inFrame + Math.round((q.t - p.startSec) * fps);
+        const value = keyframeValue(q.db, form);
+        if (points.length && points[points.length - 1].frame === frame) {
+          if (points.length > 1) points[points.length - 1] = { frame, value };
+        } else points.push({ frame, value });
+      }
+      return { file, startFrame, durFrames, inFrame, fileFrames, name, lane: lanes[i], points };
+    }
+    if (mode !== 'baked') throw new Error(`audio.music.resolveVolume must be "keyframes" or "baked", not "${mode}"`);
+    // the cue on its own: the chain from time 0, with the curve moved to the cue's start
+    const chain = musicChain({ ...p, startSec: 0 }, curve.map((q) => ({ t: q.t - p.startSec, db: q.db })));
+    const hash = crypto.createHash('sha1').update(JSON.stringify([chain, file, fs.statSync(file).mtimeMs])).digest('hex').slice(0, 16);
+    fs.mkdirSync(outDir, { recursive: true });
+    // Resolve shows the file name, not the clip name: keep the track's name in front of the hash
+    const out = path.join(outDir, `${path.basename(file, path.extname(file))}-${hash}.wav`);
+    if (!fs.existsSync(out)) {
+      const part = `${out}.part.wav`;
+      const r = spawnSync('ffmpeg', ['-v', 'error', '-y', '-i', file, '-filter_complex', `[0:a]${chain}[m]`, '-map', '[m]', '-c:a', 'pcm_s24le', '-ar', '48000', '-ac', '2', part], { encoding: 'utf8' });
+      if (r.error || r.status !== 0) throw new Error(`ffmpeg (music cue ${i + 1}): ${(r.stderr || String(r.error)).trim().split('\n').slice(-3).join('\n')}`);
+      fs.renameSync(part, out);
+    }
+    const durFrames = Math.max(1, Math.min(frames(p.durSec, fps), frames((lens[out] ??= fileSeconds(out)), fps)));
+    return { file: out, startFrame, durFrames, inFrame: 0, name, lane: lanes[i] };
+  });
 }

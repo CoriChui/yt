@@ -38,8 +38,11 @@ export const importFileName = (listFile, root = null) => {
   return main ? 'next-import.lua' : `next-import-${path.basename(listFile, '.json')}.lua`;
 };
 
-/** The Lua file the Resolve script reads: what to import, its name, and the markers. */
-export function importFile({ fcpxml, timelineName, project, markers, report, hookAudioCheck = false, hookEndFrame = 0, bedFile = '', cutHash = '' }) {
+/**
+ * The Lua file the Resolve script reads: what to import, its name, and the markers. musicFiles: the file names of this
+ * build's music clips (one per cue, lib/music.mjs musicClips), for the hook audio check.
+ */
+export function importFile({ fcpxml, timelineName, project, markers, report, hookAudioCheck = false, hookEndFrame = 0, musicFiles = [], cutHash = '' }) {
   const rows = markers.map((m) => `    { frame = ${m.frame}, color = ${luaString(m.color)}, name = ${luaString(m.name)}, note = ${luaString(m.note)} },`);
   return [
     '-- Written by yt cut timeline. Read by the yt_import script in DaVinci Resolve.',
@@ -50,7 +53,7 @@ export function importFile({ fcpxml, timelineName, project, markers, report, hoo
     `  report = ${luaString(report)},`,
     `  hookAudioCheck = ${hookAudioCheck ? 'true' : 'false'},`,
     `  hookEndFrame = ${hookEndFrame},`,
-    `  bedFile = ${luaString(bedFile)},`,
+    `  musicFiles = { ${musicFiles.map(luaString).join(', ')}${musicFiles.length ? ' ' : ''}},`,
     // the fingerprint of the cut list this was made from (lib/stamp.mjs); the build refuses a hand-off that does not match
     `  cutHash = ${luaString(cutHash)},`,
     '  markers = {',

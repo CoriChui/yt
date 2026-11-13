@@ -32,6 +32,7 @@ export const MUSIC_DEFAULTS = {
   overlapWarnSec: 1,
   belowVoiceLu: 18,
   resolveVolume: 'baked',
+  keyframeForm: 'db',
   subscriptionUntil: null,
   duck: { depthDb: -10, attackSec: 0.15, releaseSec: 0.6, minPauseSec: 1, floorDb: -60 },
 };

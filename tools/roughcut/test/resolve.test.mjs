@@ -1,4 +1,8 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { test } from 'node:test';
 
 import { readCut } from '../lib/cut.mjs';
@@ -51,6 +55,115 @@ test('slates: text, stable names, ffmpeg arguments', () => {
   // a new backdrop makes new slates
   assert.notEqual(slateFile('/s', b, cut, { edge: '#0d0f1b' }), slateFile('/s', b, cut, {}));
   assert.equal(slateFile('/s', b, cut, {}), slateFile('/s', b, cut, {}));
+});
+
+test('the hand-off carries the list of music clip files, not one bed file', () => {
+  const lua = importFile({ fcpxml: '/x.fcpxml', timelineName: 't', markers: [], report: '/r.txt', hookAudioCheck: true, hookEndFrame: 300, musicFiles: ['quiet-hours-aaaa1111.wav', 'b "2".wav'] });
+  assert.match(lua, /musicFiles = \{ "quiet-hours-aaaa1111\.wav", "b \\"2\\"\.wav" \},/);
+  assert.doesNotMatch(lua, /bedFile/);
+  assert.match(importFile({ fcpxml: '/x.fcpxml', timelineName: 't', markers: [], report: '/r.txt' }), /musicFiles = \{\s*\},/);
+});
+
+// The hook check in yt_import.lua, run under luajit against a fake Resolve timeline. Skipped when luajit is missing.
+const hasLua = spawnSync('luajit', ['-v']).status === 0;
+/** items: [{ track, start, end, name, path }] (frames from the timeline start). Returns the report as key=value pairs. */
+function hookRun({ items, musicFiles, hookEndFrame = 300 }) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hook-'));
+  const report = path.join(dir, 'report.txt');
+  const startF = 1000;
+  const tracks = Math.max(1, ...items.map((i) => i.track));
+  const rows = items.map((i) => `{ track = ${i.track}, s = ${startF + i.start}, e = ${startF + i.end}, name = ${JSON.stringify(i.name)}, path = ${JSON.stringify(i.path ?? `/x/${i.name}`)} }`).join(',\n');
+  const fake = `
+local rows = { ${rows} }
+local function item(r)
+  local it = newproxy(true)
+  local mt = getmetatable(it)
+  local m = { GetClipProperty = function(_, k) if k == "File Name" then return r.name end if k == "File Path" then return r.path end return "" end }
+  local api = { GetMediaPoolItem = function() return m end, GetStart = function() return r.s end, GetEnd = function() return r.e end, GetProperty = function() return 0 end }
+  mt.__index = api
+  return it
+end
+local tl = {}
+function tl:GetName() return "T" end
+function tl:GetStartFrame() return ${startF} end
+function tl:GetEndFrame() return ${startF + 600} end
+function tl:AddMarker() return true end
+function tl:GetTrackCount(kind) if kind == "audio" then return ${tracks} end return 1 end
+function tl:GetItemListInTrack(kind, ti)
+  local out = {}
+  if kind ~= "audio" then return out end
+  for _, r in ipairs(rows) do if r.track == ti then out[#out + 1] = item(r) end end
+  return out
+end
+local proj = {}
+function proj:GetName() return "my-video" end
+function proj:GetMediaPool() return { ImportTimelineFromFile = function() return tl end } end
+function proj:SetCurrentTimeline() return true end
+local pm = {}
+function pm:GetCurrentProject() return proj end
+function pm:SaveProject() return true end
+resolve = { GetProjectManager = function() return pm end }
+`;
+  fs.writeFileSync(path.join(dir, 'next-import.lua'), importFile({ fcpxml: '/x.fcpxml', timelineName: 'T', project: 'my-video', markers: [], report, hookAudioCheck: true, hookEndFrame, musicFiles }));
+  const lua = fs.readFileSync(new URL('../resolve/yt_import.lua', import.meta.url), 'utf8').replace('__NEXT_IMPORT__', path.join(dir, 'next-import.lua'));
+  fs.writeFileSync(path.join(dir, 'run.lua'), fake + '\n' + lua);
+  const r = spawnSync('luajit', [path.join(dir, 'run.lua')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  const text = fs.readFileSync(report, 'utf8');
+  fs.rmSync(dir, { recursive: true, force: true });
+  return Object.fromEntries(text.split('\n').filter((l) => l.includes('=')).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
+}
+
+const voiceItem = { track: 2, start: 100, end: 200, name: 'voice-abc.wav', path: '/o/voice-abc.wav' };
+
+test('hook check: every music clip in the hook is one of this build\'s music files, A1 is empty: PASS', { skip: !hasLua && 'no luajit' }, () => {
+  const kv = hookRun({
+    musicFiles: ['intro-11111111-aaaa.wav', 'later-22222222-bbbb.wav'],
+    items: [
+      { track: 3, start: 0, end: 280, name: 'intro-11111111-aaaa.wav', path: '/o/build/music/intro-11111111-aaaa.wav' },
+      { track: 3, start: 400, end: 500, name: 'later-22222222-bbbb.wav', path: '/o/build/music/later-22222222-bbbb.wav' },
+      voiceItem,
+    ],
+  });
+  assert.equal(kv.hook_check, 'PASS');
+  assert.equal(kv.hook_a1_items, '0');
+  assert.equal(kv.music_stale, '');
+  assert.equal(kv.music_missing, '');
+});
+
+test('hook check: an old music clip in the hook (a name not in the list) fails and is named', { skip: !hasLua && 'no luajit' }, () => {
+  const kv = hookRun({
+    musicFiles: ['intro-11111111-aaaa.wav'],
+    items: [
+      { track: 3, start: 0, end: 280, name: 'intro-11111111-aaaa.wav', path: '/o/build/music/intro-11111111-aaaa.wav' },
+      { track: 4, start: 50, end: 250, name: 'intro-11111111-0000.wav', path: '/o/build/music/intro-11111111-0000.wav' },
+      voiceItem,
+    ],
+  });
+  assert.equal(kv.hook_check, 'FAIL');
+  assert.match(kv.music_stale, /intro-11111111-0000\.wav/);
+});
+
+test('hook check: an old music bed still in the hook fails', { skip: !hasLua && 'no luajit' }, () => {
+  const kv = hookRun({ musicFiles: [], items: [{ track: 3, start: 0, end: 600, name: 'cut-music-ab12cd34.wav', path: '/o/cut-music-ab12cd34.wav' }] });
+  assert.equal(kv.hook_check, 'FAIL');
+  assert.match(kv.music_stale, /cut-music-ab12cd34\.wav/);
+});
+
+test('hook check: a keyframed ready track counts as music, and a listed file Resolve did not place is missing', { skip: !hasLua && 'no luajit' }, () => {
+  const kv = hookRun({
+    musicFiles: ['quiet-hours-aaaa1111.wav', 'gone-bbbb2222.wav'],
+    items: [{ track: 3, start: 0, end: 280, name: 'quiet-hours-aaaa1111.wav', path: '/Users/u/Movies/yt/music/ready/quiet-hours-aaaa1111.wav' }],
+  });
+  assert.equal(kv.hook_check, 'FAIL');
+  assert.equal(kv.music_stale, '');
+  assert.match(kv.music_missing, /gone-bbbb2222\.wav/);
+});
+
+test('hook check: anything on A1 in the hook fails, as before', { skip: !hasLua && 'no luajit' }, () => {
+  const kv = hookRun({ musicFiles: [], items: [{ track: 1, start: 0, end: 100, name: 'clip.mp4' }] });
+  assert.equal(kv.hook_check, 'FAIL');
+  assert.equal(kv.hook_a1_items, '1');
 });
 
 test('resolve script folders for both builds', () => {
