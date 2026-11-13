@@ -1,6 +1,7 @@
 // What each generic scene needs in its props, checked before a render so a slip shows as a plain sentence
 // ("Quote: needs source") and not as a blank frame or a crash inside the renderer. Pure: props in, a list of
-// problems out. Scenes that are not listed here are not checked.
+// problems out. Scenes that are not listed here are not checked. HyperFrames scenes (tools/motion/hf/<Scene>/) have their
+// own list, so a name can mean one scene on each engine.
 import { markedWords } from '../src/quoteMarks.mjs'
 import { sheetRows } from '../src/notesText.mjs'
 import { MAX_PANES, footageRefs } from '../src/standin.mjs'
@@ -75,13 +76,21 @@ const CHECKS = {
   },
 }
 
+const HF_CHECKS = {
+  // the small scene the render tests use
+  TestCard(p, bad) {
+    if (!isStr(p.heading)) bad('needs heading')
+    if (p.image !== undefined && !isStr(p.image)) bad('image is a picture ("file:~/path.png")')
+  },
+}
+
 /**
  * The problems with a shot's props for scene `comp`: [string] (empty when it is fine or the scene is not listed).
  * A stand-in (the StandIn scene, or any shot with `standin: true` in `opts`) never points at footage: no file:, dir: or
- * frame: value at any depth.
+ * frame: value at any depth. `opts.engine: 'hyperframes'` checks against the HyperFrames scenes' list.
  */
 export function sceneProblems(comp, props, opts = {}) {
-  const check = CHECKS[comp]
+  const check = (opts?.engine === 'hyperframes' ? HF_CHECKS : CHECKS)[comp]
   const out = []
   if (check) check(props ?? {}, m => out.push(`${comp}: ${m}`))
   if (comp === 'StandIn' || opts?.standin) {
@@ -91,3 +100,4 @@ export function sceneProblems(comp, props, opts = {}) {
 }
 
 export const CHECKED_SCENES = Object.keys(CHECKS)
+export const CHECKED_HF_SCENES = Object.keys(HF_CHECKS)

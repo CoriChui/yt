@@ -9,6 +9,11 @@
 // and spacing do not count, anything that changes what the code does does. Names are kept as written (esbuild picks
 // short names from the file's letter counts, so a comment edit could rename them). A change to another scene
 // doesn't touch it. If the scene's file can't be found, the key falls back to all of src/, which is always safe.
+//
+// A HyperFrames shot ("engine": "hyperframes") keys the same way with three changes: the code is its scene folder
+// (hf/<Scene>/, every file) plus what those files pull in (relative imports and `new URL('..', import.meta.url)`
+// reads, mostly from hf/_shared/); the pinned versions of the engine and its libraries stand in for the Remotion
+// version; and the key names its engine. A Remotion key is exactly what it was before HyperFrames existed.
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -22,9 +27,10 @@ import { transformSync } from 'esbuild';
 // second frame. jpegQuality is the browser's frame capture (the renderer's default is 80); 95 cost nothing measurable.
 export const PROFILES = {
   // a third of the size (1280x720 of the 3840x2160 timeline), for rough cuts and review. QA reads the cut at 1080p, so a draft is upscaled there.
-  draft: { name: 'draft', scale: 1 / 3, crf: 18, preset: 'veryfast', jpegQuality: 95, suffix: '.draft' },
+  // hfQuality: the HyperFrames encoder preset nearest the crf (its standard is crf 18, its high crf 15)
+  draft: { name: 'draft', scale: 1 / 3, crf: 18, preset: 'veryfast', jpegQuality: 95, suffix: '.draft', hfQuality: 'standard' },
   // full 3840x2160
-  final: { name: 'final', scale: 1, crf: 14, preset: 'faster', jpegQuality: 95, suffix: '' },
+  final: { name: 'final', scale: 1, crf: 14, preset: 'faster', jpegQuality: 95, suffix: '', hfQuality: 'high' },
 };
 
 /** The encoder options a render passes to renderMedia for this profile. */
@@ -64,19 +70,58 @@ export function sceneFile(srcDir, comp) {
 
 /** Files a source file pulls in through relative imports, itself included. */
 export function closure(entry) {
+  return follow([entry], () => []);
+}
+
+// Files reached from `entries` through relative imports, plus whatever `extra(file, text)` names; code files only are read.
+function follow(entries, extra) {
   const seen = new Set();
-  const todo = [entry];
+  const todo = [...entries];
   while (todo.length) {
     const f = todo.pop();
     if (seen.has(f)) continue;
     seen.add(f);
+    if (!EXT.includes(path.extname(f))) continue;
     const text = fs.readFileSync(f, 'utf8');
     for (const m of text.matchAll(/(?:from|import)\s*\(?\s*['"](\.{1,2}\/[^'"]*)['"]/g)) {
       const r = resolveImport(f, m[1]);
       if (r) todo.push(r);
     }
+    todo.push(...extra(f, text));
   }
   return [...seen].sort();
+}
+
+// every file under a folder, any extension; hidden files (.DS_Store) do not count
+const allFiles = (dir) =>
+  fs
+    .readdirSync(dir, { withFileTypes: true })
+    .filter((e) => !e.name.startsWith('.'))
+    .flatMap((e) => (e.isDirectory() ? allFiles(path.join(dir, e.name)) : [path.join(dir, e.name)]));
+
+// files a module reads next to itself: new URL('./x', import.meta.url); a folder counts with everything in it
+function urlRefs(file, text) {
+  const out = [];
+  for (const m of text.matchAll(/new\s+URL\(\s*['"](\.{1,2}\/[^'"]*)['"]\s*,\s*import\.meta\.url\s*\)/g)) {
+    const p = path.resolve(path.dirname(file), m[1]);
+    if (!fs.existsSync(p)) continue;
+    out.push(...(fs.statSync(p).isDirectory() ? allFiles(p) : [p]));
+  }
+  return out;
+}
+
+const contentOf = (f) => (EXT.includes(path.extname(f)) ? codeOf(f) : sha(fs.readFileSync(f)));
+
+/**
+ * Hash of what draws HyperFrames scene `scene`: every file in hfDir/<scene>/ and every file they pull in (relative
+ * imports, new URL(..., import.meta.url) reads), by content; code as esbuild minifies it, so a comment edit does not
+ * count. A scene that imports nothing from hf/_shared/ never changes when a shared file does. If the scene folder is
+ * missing, all of hfDir counts.
+ */
+export function hfSceneHash(hfDir, scene) {
+  const dir = path.join(hfDir, scene);
+  const files = fs.existsSync(dir) && fs.statSync(dir).isDirectory() ? follow(allFiles(dir), urlRefs) : allFiles(hfDir).sort();
+  return sha(files.map((f) => `${path.relative(hfDir, f)}\n${contentOf(f)}`).join('\0'));
 }
 
 const LOADERS = { '.tsx': 'tsx', '.ts': 'ts', '.jsx': 'jsx', '.js': 'js', '.mjs': 'js', '.json': 'json' };
@@ -144,15 +189,30 @@ export const stable = (v) =>
 /** What of a profile changes the picture. */
 const profileParts = (p) => [p.name, p.scale, p.bitrate ?? null, p.crf ?? null, p.preset ?? null, p.jpegQuality ?? null];
 
-export function renderKey({ comp, props, srcDir, profile, media = [], remotion = '', still = null }) {
+// engine: 'remotion' (the default) or 'hyperframes'. A HyperFrames key also takes hfDir (the scenes folder) and
+// versions (HF_VERSIONS); its profile part adds the encoder preset.
+const isHf = (engine) => {
+  if (engine === 'hyperframes') return true;
+  if (engine === 'remotion' || engine === undefined) return false;
+  throw new Error(`unknown engine ${engine}`);
+};
+const versionText = (versions) => Object.keys(versions).sort().map((k) => `${k}@${versions[k]}`).join(' ');
+
+export function renderKey({ comp, props, srcDir, profile, media = [], remotion = '', still = null, engine, hfDir, versions = {} }) {
   const p = typeof profile === 'string' ? PROFILES[profile] : profile;
+  if (isHf(engine)) {
+    return sha(JSON.stringify({ engine, comp, props: stable(props), code: hfSceneHash(hfDir, comp), profile: [...profileParts(p), p.hfQuality ?? null], media, versions: versionText(versions), still }));
+  }
   return sha(JSON.stringify({ comp, props: stable(props), code: sceneHash(srcDir, comp), profile: profileParts(p), media, remotion, still }));
 }
 
 /** The parts of a key, each hashed: which one changed tells why a shot was rendered again. */
-export function keyParts({ comp, props, srcDir, profile, media = [], remotion = '', still = null }) {
+export function keyParts({ comp, props, srcDir, profile, media = [], remotion = '', still = null, engine, hfDir, versions = {} }) {
   const p = typeof profile === 'string' ? PROFILES[profile] : profile;
   const h = (v) => sha(JSON.stringify(v)).slice(0, 10);
+  if (isHf(engine)) {
+    return { engine, props: h(stable(props)), code: h(hfSceneHash(hfDir, comp)), media: h(media), profile: h([...profileParts(p), p.hfQuality ?? null, still]), versions: versionText(versions) };
+  }
   return { props: h(stable(props)), code: h(sceneHash(srcDir, comp)), media: h(media), profile: h([...profileParts(p), still]), remotion };
 }
 
