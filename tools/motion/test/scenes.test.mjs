@@ -117,6 +117,13 @@ test('a shot keeps its own theme prop; the config look is only the default', () 
   assert.deepEqual(shotProps(list, own, { config, cut }).theme, { ink: 'red' })
 })
 
+test('a HyperFrames theme key set to undefined keeps the config value', () => {
+  const hf = { name: 'x', composition: 'Foo', engine: 'hyperframes', props: { theme: { font: undefined, ink: 'red' } } }
+  const t = shotProps(list, hf, { config, cut }).theme
+  assert.equal(t.font, config.look.motion.font)
+  assert.equal(t.ink, 'red')
+})
+
 test('importing check.mjs or render.mjs runs nothing', () => {
   for (const f of ['check.mjs', 'render.mjs']) {
     const r = spawnSync(process.execPath, ['-e', `import(${JSON.stringify(join(motion, f))}).then(() => console.log('imported'))`], { encoding: 'utf8' })

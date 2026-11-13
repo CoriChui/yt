@@ -33,7 +33,7 @@ export function lookProblems(look) {
   const l = isObj(look) ? look : {}
   for (const k of COLORS) if (!isObj(l.colors) || l.colors[k] === undefined) p.push(`look.motion.colors.${k} is missing`)
   for (const k of HIGHLIGHTS) if (!isObj(l.highlight) || l.highlight[k] === undefined) p.push(`look.motion.highlight.${k} is missing`)
-  for (const k of SINGLES) if (!HEX.test(String(l[k]))) p.push(`look.motion.${k} ${l[k] === undefined ? 'is missing' : `"${l[k]}"`}: a colour like #1a1b1e`)
+  for (const k of SINGLES) if (!HEX.test(String(l[k]))) p.push(`look.motion.${k} ${l[k] === undefined ? 'is missing' : `"${l[k]}"`}: a colour written #rrggbb`)
   for (const k of ['font', 'mono']) {
     try { faceOf(l[k], k) } catch (e) { p.push(e.message) }
   }

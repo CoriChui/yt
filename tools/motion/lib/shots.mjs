@@ -25,11 +25,11 @@ export function lengthOf(shot, props, cut, fps = cut?.fps ?? 30) {
 
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v)
 
-/** `over` laid over `base`, object by object; anything else in `over` replaces. Neither is changed. */
+/** `over` laid over `base`, object by object; anything else in `over` replaces, except `undefined`, which is skipped. Neither is changed. */
 function mergeDeep(base, over) {
   if (!isObj(over)) return base
   const out = { ...base }
-  for (const [k, v] of Object.entries(over)) out[k] = isObj(v) && isObj(base?.[k]) ? mergeDeep(base[k], v) : v
+  for (const [k, v] of Object.entries(over)) if (v !== undefined) out[k] = isObj(v) && isObj(base?.[k]) ? mergeDeep(base[k], v) : v
   return out
 }
 
