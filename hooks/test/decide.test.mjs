@@ -158,3 +158,77 @@ test('a hyperframes render or snapshot waits until the recording stops', () => {
     assert.equal(decidePreBash(c, ctx({ recording: true })).decision, 'deny', c)
   }
 })
+
+// The HyperFrames guard runs in the foundation repo too, where tools/motion has the CLI installed.
+const foundation = () => ctx({ kind: 'foundation', root: '/f', cwd: '/f' })
+const verdict = (c, x) => decidePreBash(c, x, { diff: '', names: [] })
+
+test('the hyperframes guard works in the foundation repo as well as in a video folder', () => {
+  for (const x of [ctx(), foundation()]) {
+    for (const c of ['npx hyperframes publish', 'hyperframes login', 'cd tools/motion && npx hyperframes share', './tools/motion/node_modules/.bin/hyperframes publish']) {
+      assert.equal(verdict(c, x).decision, 'deny', `${x.kind}: ${c}`)
+    }
+    assert.equal(verdict('npx hyperframes render . -o x.mp4', x).decision, 'allow', x.kind)
+  }
+})
+
+test('read-only npm commands that name hyperframes, and npm ci, stay allowed; installing a version is denied with the pin advice', () => {
+  for (const x of [ctx(), foundation()]) {
+    for (const c of ['npm ls hyperframes', 'npm view hyperframes', 'npm view hyperframes versions', 'npm why hyperframes', 'npm outdated', 'npm outdated hyperframes', 'npm ci', 'cd tools/motion && npm ci', 'npm --prefix tools/motion ls hyperframes']) {
+      assert.equal(verdict(c, x).decision, 'allow', `${x.kind}: ${c}`)
+    }
+    for (const c of ['npm install hyperframes@0.9.41', 'npm i hyperframes', 'cd tools/motion && npm install -E hyperframes@latest', 'npm update hyperframes']) {
+      const r = verdict(c, x)
+      assert.equal(r.decision, 'deny', `${x.kind}: ${c}`)
+      assert.match(r.reason, /bump the pin by editing tools\/motion\/package\.json, then npm ci/, c)
+    }
+    for (const c of ['npm exec hyperframes -- publish', 'npm run hyperframes -- publish', 'npm explore hyperframes -- npx hyperframes publish']) {
+      assert.equal(verdict(c, x).decision, 'deny', `${x.kind}: ${c}`)
+    }
+  }
+})
+
+test('after node, bun or deno only the entry script counts: a word that merely names hyperframes is not a call', () => {
+  const ok = [
+    'node ../../tools/roughcut/roughcut.mjs hyperframes cut.json', 'node ../../tools/roughcut/roughcut.mjs hyperframes cut.json --final',
+    'node tools/motion/render.mjs m.json --only hyperframes-demo', 'grep -r hyperframes docs/', 'git commit -m "hyperframes guard sees runners"',
+    'node --test tools/motion/test/render-hf.test.mjs hyperframes', 'bun tools/x.mjs hyperframes publish', 'deno run -A tools/x.ts hyperframes publish',
+    'bash scripts/x.sh hyperframes publish', 'node -e "console.log(1)" hyperframes publish',
+  ]
+  const bad = [
+    'node node_modules/hyperframes/bin/hyperframes.mjs publish', 'node --no-warnings tools/motion/node_modules/hyperframes/bin/hyperframes.mjs share',
+    'node node_modules/hyperframes/dist/cli.js publish', 'node tools/motion/node_modules/.bin/hyperframes login', 'bun node_modules/.bin/hyperframes publish',
+    'deno run -A npm:hyperframes publish', 'node -r ./x.cjs node_modules/hyperframes/bin/hyperframes.mjs publish', 'bun x hyperframes publish',
+    './node_modules/hyperframes/dist/cli.js publish',
+  ]
+  for (const x of [ctx(), foundation()]) {
+    for (const c of ok) assert.equal(verdict(c, x).decision, 'allow', `${x.kind}: ${c}`)
+    for (const c of bad) assert.equal(verdict(c, x).decision, 'deny', `${x.kind}: ${c}`)
+  }
+})
+
+test('the guard sees through timeout, stdbuf, arch, watch, nice, caffeinate and find -exec', () => {
+  const bad = [
+    'timeout 10 hyperframes publish', 'timeout -s KILL 10 npx hyperframes publish', 'timeout --kill-after=5 10m hyperframes publish',
+    'stdbuf -o0 hyperframes publish', 'stdbuf -o 0 -e 0 npx hyperframes publish', 'arch -arm64 hyperframes publish', 'arch -arch x86_64 npx hyperframes publish',
+    'watch hyperframes publish', 'watch -n 5 "npx hyperframes publish"', 'nice hyperframes publish', 'nice -n 5 hyperframes publish', 'caffeinate -i hyperframes publish',
+    'find . -exec hyperframes publish \\;', 'find . -name x -execdir npx hyperframes publish {} +', 'find . -ok hyperframes publish \\;',
+    'timeout 10 nice -n 2 stdbuf -o0 hyperframes publish', 'find . -exec grep -q x {} \\; -exec hyperframes publish \\;',
+  ]
+  const ok = ['timeout 600 hyperframes render .', 'nice -n 5 npx hyperframes snapshot . --at 1', "find . -name '*.html' -exec grep hyperframes {} \\;", 'find tools -name hyperframes', 'watch -n 2 ls hyperframes']
+  for (const x of [ctx(), foundation()]) {
+    for (const c of bad) assert.equal(verdict(c, x).decision, 'deny', `${x.kind}: ${c}`)
+    for (const c of ok) assert.equal(verdict(c, x).decision, 'allow', `${x.kind}: ${c}`)
+  }
+})
+
+test('hyperframes telemetry disable is allowed (it only saves the opt-out); enable and the rest stay denied', () => {
+  for (const x of [ctx(), foundation()]) {
+    for (const c of ['hyperframes telemetry disable', 'cd tools/motion && npx hyperframes telemetry disable', 'npx hyperframes telemetry DISABLE']) {
+      assert.equal(verdict(c, x).decision, 'allow', `${x.kind}: ${c}`)
+    }
+    for (const c of ['hyperframes telemetry enable', 'npx hyperframes telemetry', 'hyperframes telemetry --json enable', 'hyperframes telemetry disable && hyperframes telemetry enable']) {
+      assert.equal(verdict(c, x).decision, 'deny', `${x.kind}: ${c}`)
+    }
+  }
+})
