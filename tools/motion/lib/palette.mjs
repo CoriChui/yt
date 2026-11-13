@@ -74,7 +74,9 @@ export function colourLiterals(text) {
   add(AFTER_COLON, 1)
   // a var() fallback is a colour in waiting: the variable is unset and the literal draws
   const lineOf = at => clean.slice(0, at).split('\n').length
-  for (const v of varFallbacks(clean)) if (HAS_COLOUR.test(v.fallback)) hits.push({ at: v.at, line: lineOf(v.at), literal: v.whole.replace(/\s+/g, ' ') })
+  // a quoted fallback is a font or some text, never a colour ('Red Hat Display')
+  const unquoted = s => s.replace(/(["'])[^"'\n]*\1/g, '')
+  for (const v of varFallbacks(clean)) if (HAS_COLOUR.test(unquoted(v.fallback))) hits.push({ at: v.at, line: lineOf(v.at), literal: v.whole.replace(/\s+/g, ' ') })
   for (const m of clean.matchAll(VAR_STRING)) {
     const at = m.index + m[0].indexOf(m[2])
     if (HAS_COLOUR.test(m[2].slice(m[2].indexOf(',') + 1))) hits.push({ at, line: lineOf(at), literal: m[2].replace(/\s+/g, ' ') })

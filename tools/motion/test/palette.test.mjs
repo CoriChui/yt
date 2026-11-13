@@ -102,7 +102,7 @@ test('a colour in a var() fallback is a literal: a name, a hex or a colour funct
   for (let line = 1; line <= 6; line++) assert.ok(hits.some(h => h.line === line && h.literal.startsWith('var(')), `line ${line}: ${JSON.stringify(hits)}`)
   assert.ok(hits.some(h => h.literal === 'var(--nope, red)'))
   // a look variable, a plain fallback, a nested look variable, a template name and a font list are not literals
-  const good = ["a = 'color: var(--ink)'", "b = 'width: var(--w, 10px)'", "c = 'color: var(--ink, var(--dim))'", 'd = `var(${v})`', "e = 'font: var(--font, Inter, sans-serif)'", "f = 'margin: var(--m, calc(1px + 2px))'"].join('\n')
+  const good = ["a = 'color: var(--ink)'", "b = 'width: var(--w, 10px)'", "c = 'color: var(--ink, var(--dim))'", 'd = `var(${v})`', "e = 'font: var(--font, Inter, sans-serif)'", "f = 'margin: var(--m, calc(1px + 2px))'", "g = \"a{font-family:var(--f, 'Red Hat Display')}\"", "h = 'a{color:var(--x, transparent)}'"].join('\n')
   assert.deepEqual(colourLiterals(good), [])
 })
 

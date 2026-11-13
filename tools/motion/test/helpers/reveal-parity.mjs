@@ -2,7 +2,10 @@
 // reads when a HyperFrames page schedules the same word, so the HyperFrames ports can prove they reveal on the same frames.
 // Remotion side: the scene's .tsx is bundled for node once a process, with `remotion` swapped for a stub that keeps the real
 // package and takes the frame and the video config from a global, then server-rendered at every frame of the shot.
-// HyperFrames side: the page's `.w[data-at]` words and its first `data-lit-at`, read the way the browser script schedules them.
+// HyperFrames side: the page's `.w[data-at]` words, the entrances and fades around them, and its `data-lit-at`, read the way
+// the browser script schedules them. On both sides a word's opacity is its own times every parent's, and a frame past the
+// end of the shot is null.
+import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -19,6 +22,11 @@ const PROBE = '__revealProbe'
 
 /** A word is visible once its fade is past this share of full opacity. */
 export const VISIBLE = 0.002
+
+const framesOf = (seconds, fps) => {
+  if (!(Number.isFinite(seconds) && seconds > 0)) throw new Error(`the probe needs the shot's seconds, got ${seconds}`)
+  return Math.max(1, Math.round(seconds * fps))
+}
 
 /** The smallest whole frame `f >= 0` with `(f / fps - at) / fadeSec > VISIBLE`. */
 export function firstVisibleFrame(at, fps, fadeSec) {
@@ -91,6 +99,8 @@ function scenes() {
   return bundled
 }
 
+// ---- reading markup
+
 const unescape = s => s.replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (_, e) => {
   const k = e.toLowerCase()
   if (k[0] === '#') return String.fromCodePoint(k[1] === 'x' ? parseInt(k.slice(2), 16) : parseInt(k.slice(1), 10))
@@ -108,56 +118,98 @@ function styleOf(css = '') {
   return out
 }
 
-/** The words in one frame's markup, in page order: leaf `display:inline-block` spans, with their own opacity and whether they carry a colour. */
-function wordsIn(html) {
+const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr'])
+
+/**
+ * Every element of `html` as it closes, children before parents, with its tag, attributes, parent, how many child elements it
+ * has and its own text. Attribute values are escaped in both markups, so a plain tag pattern is enough.
+ */
+function elements(html) {
   const out = []
-  for (const m of html.matchAll(/<span\b([^>]*)>([^<]*)<\/span>/g)) {
-    const st = styleOf(attrsOf(m[1]).style)
-    if (st.display !== 'inline-block') continue
-    const o = st.opacity === undefined ? 1 : Number.parseFloat(st.opacity)
-    out.push({ text: unescape(m[2]), opacity: Number.isFinite(o) ? o : 1, colour: st.color !== undefined && st.color !== '' })
+  const root = { tag: '', attrs: {}, parent: null, kids: 0, text: '', seq: -1 }
+  const stack = [root]
+  let seq = 0
+  for (const m of html.matchAll(/<!--[\s\S]*?-->|<\/([a-zA-Z][\w-]*)\s*>|<([a-zA-Z][\w-]*)([^>]*)>|([^<]+)/g)) {
+    const top = stack[stack.length - 1]
+    if (m[1] !== undefined) {
+      if (top.tag !== m[1]) throw new Error(`the probe cannot read this markup: </${m[1]}> closes <${top.tag}>`)
+      out.push(stack.pop())
+    } else if (m[2] !== undefined) {
+      top.kids++
+      const el = { tag: m[2], attrs: attrsOf(m[3]), parent: top, kids: 0, text: '', seq: seq++ }
+      if (/\/\s*$/.test(m[3]) || VOID.has(m[2].toLowerCase())) out.push(el)
+      else stack.push(el)
+    } else if (m[4] !== undefined) top.text += m[4]
   }
+  if (stack.length > 1) throw new Error(`the probe cannot read this markup: <${stack[stack.length - 1].tag}> is never closed`)
   return out
 }
 
-/**
- * Where each word of `words` sits in `ref` (the last frame's words). A word inside an entrance that has not started is not in
- * the markup yet, so a frame may hold fewer words; they are matched from the end, so a missing word is always an earlier one.
- */
-function align(words, ref, frame) {
-  const at = new Array(words.length)
-  let j = ref.length - 1
-  for (let i = words.length - 1; i >= 0; i--) {
-    while (j >= 0 && ref[j].text !== words[i].text) j--
-    if (j < 0) throw new Error(`frame ${frame}: the word "${words[i].text}" is not among the last frame's words`)
-    at[i] = j--
-  }
-  return at
+const ancestors = el => {
+  const out = []
+  for (let p = el.parent; p && p.parent; p = p.parent) out.push(p)
+  return out
+}
+
+const opacityOf = el => {
+  const v = styleOf(el.attrs.style).opacity
+  const o = v === undefined ? 1 : Number.parseFloat(v)
+  return Number.isFinite(o) ? o : 1
 }
 
 /**
- * When each word of a Remotion scene first shows: the first frame whose own opacity is over VISIBLE (null when it never shows
- * inside the shot), in page order, and `litFrame`, the first frame a word carries a colour of its own (the highlight), or null.
+ * The words in one frame of Remotion markup, in page order: leaf `display:inline-block` spans, each with its opacity (its own
+ * times every parent's) and whether it carries a colour of its own.
+ */
+export function markupWords(html) {
+  const out = []
+  for (const el of elements(html)) {
+    if (el.tag !== 'span' || el.kids > 0) continue
+    const st = styleOf(el.attrs.style)
+    if (st.display !== 'inline-block') continue
+    const opacity = ancestors(el).reduce((o, p) => o * opacityOf(p), opacityOf(el))
+    out.push({ el, text: unescape(el.text), opacity, colour: st.color !== undefined && st.color !== '' })
+  }
+  // elements() lists children before parents, so leaves come in page order already; drop the element itself
+  return out.map(({ el, ...w }) => w)
+}
+
+/**
+ * Where each word of a frame sits among the last frame's words. A word inside an entrance that has not started is not in the
+ * markup yet, so a frame holds the last stretch of the last frame's words, exactly; anything else stops the probe.
+ */
+export function lastStretch(words, ref, frame) {
+  const from = ref.length - words.length
+  if (from < 0 || words.some((w, i) => w.text !== ref[from + i].text)) {
+    throw new Error(`frame ${frame}: its words [${words.map(w => JSON.stringify(w.text)).join(', ')}] are not the last ${words.length} of the last frame's [${ref.map(w => JSON.stringify(w.text)).join(', ')}]`)
+  }
+  return words.map((_, i) => from + i)
+}
+
+/**
+ * When each word of a Remotion scene first shows: the first frame whose opacity (its own times its parents') is over VISIBLE,
+ * null when it never shows inside the shot, in page order. `lit` is whether the word carries a colour of its own on the last
+ * frame (the highlight); `litFrame` is the first frame any word carries one, or null.
  */
 export async function remotionReveals(comp, props, { fps = 30, seconds } = {}) {
   if (!COMPS.includes(comp)) throw new Error(`remotionReveals: "${comp}" is not one of ${COMPS.join(', ')}`)
+  const total = framesOf(seconds, fps)
   const { render } = await scenes()
-  const total = Math.max(1, Math.round(seconds * fps))
   const cfg = { width: props.format?.width ?? 1920, height: props.format?.height ?? 1080, fps, durationInFrames: total, id: comp, defaultProps: {}, props }
   const frames = []
   try {
     for (let frame = 0; frame < total; frame++) {
       globalThis[PROBE] = { frame, config: cfg }
-      frames.push(wordsIn(render(comp, props)))
+      frames.push(markupWords(render(comp, props)))
     }
   } finally {
     delete globalThis[PROBE]
   }
   const ref = frames[total - 1]
-  const words = ref.map(w => ({ text: w.text, frame: null }))
+  const words = ref.map(w => ({ text: w.text, frame: null, lit: w.colour }))
   let litFrame = null
   frames.forEach((list, frame) => {
-    const at = align(list, ref, frame)
+    const at = lastStretch(list, ref, frame)
     list.forEach((w, i) => {
       if (words[at[i]].frame === null && w.opacity > VISIBLE) words[at[i]].frame = frame
       if (litFrame === null && w.colour) litFrame = frame
@@ -166,22 +218,74 @@ export async function remotionReveals(comp, props, { fps = 30, seconds } = {}) {
   return { words, litFrame }
 }
 
+const ramp = (t, at, dur) => Math.min(1, Math.max(0, (t - at) / dur))
+
 /**
- * When a HyperFrames page shows each word, read from the times it schedules: every `.w[data-at]` element in page order (its
- * text unescaped) at `firstVisibleFrame(at, fps, tokens.text.opacitySec)`, and the first `data-lit-at` as the first frame after it.
+ * When a HyperFrames page shows each word, read from the times it schedules. Every `.w[data-at]` element in page order (its text
+ * unescaped) fades over `tokens.text.opacitySec`; every parent `[data-enter]` fades over `tokens.fade[kind]`, a parent
+ * `[data-fade-at]` over `tokens.text.opacitySec`, a parent `[data-show-at]` steps on at its time. A word shows on the first frame
+ * where the product of those is over VISIBLE, or null past the end of the shot. `litFrame` is the first frame after the first
+ * `data-lit-at`, null past the end; a word is `lit` when it or a parent has class `lit` and the page lights inside the shot.
  */
-export function hfReveals(html, { fps = 30, tokens }) {
+export function hfReveals(html, { fps = 30, tokens, seconds } = {}) {
+  const total = framesOf(seconds, fps)
   const fade = tokens.text.opacitySec
+  const all = elements(html)
+  const classes = el => (el.attrs.class ?? '').split(/\s+/)
+  const firstLit = [...all].sort((a, b) => a.seq - b.seq).find(el => el.attrs['data-lit-at'] !== undefined)
+  let litFrame = firstLit ? firstFrameAfter(Number(firstLit.attrs['data-lit-at']), fps) : null
+  if (litFrame !== null && litFrame >= total) litFrame = null
   const words = []
-  let litFrame = null
-  for (const m of html.matchAll(/<([a-zA-Z][\w-]*)\b([^>]*)>/g)) {
-    const a = attrsOf(m[2])
-    if (litFrame === null && a['data-lit-at'] !== undefined) litFrame = firstFrameAfter(Number(a['data-lit-at']), fps)
-    if (a['data-at'] === undefined || !(a.class ?? '').split(/\s+/).includes('w')) continue
-    const rest = html.slice(m.index + m[0].length)
-    const leaf = rest.match(/^([^<]*)<\/([a-zA-Z][\w-]*)>/)
-    if (!leaf || leaf[2] !== m[1]) throw new Error(`hfReveals: a .w word must hold only text: ${m[0]}`)
-    words.push({ text: unescape(leaf[1]), frame: firstVisibleFrame(Number(a['data-at']), fps, fade) })
+  for (const el of all) {
+    if (el.attrs['data-at'] === undefined || !classes(el).includes('w')) continue
+    if (el.kids > 0) throw new Error(`hfReveals: a .w word must hold only text: <${el.tag} class="${el.attrs.class}"> has child elements`)
+    const at = Number(el.attrs['data-at'])
+    // every opacity the word sits under, as a function of time, and the earliest frame each allows
+    const parts = [t => ramp(t, at, fade)]
+    let from = firstVisibleFrame(at, fps, fade)
+    for (const p of ancestors(el)) {
+      const a = p.attrs
+      if (a['data-enter'] !== undefined) {
+        const s = Number(a['data-at'])
+        const d = tokens.fade[a['data-enter']]
+        if (!(d > 0)) throw new Error(`hfReveals: data-enter "${a['data-enter']}" has no fade in the tokens`)
+        parts.push(t => ramp(t, s, d))
+        from = Math.max(from, firstVisibleFrame(s, fps, d))
+      }
+      if (a['data-fade-at'] !== undefined) {
+        const s = Number(a['data-fade-at'])
+        parts.push(t => ramp(t, s, fade))
+        from = Math.max(from, firstVisibleFrame(s, fps, fade))
+      }
+      if (a['data-show-at'] !== undefined) {
+        const s = Number(a['data-show-at'])
+        parts.push(t => (t >= s ? 1 : 0))
+      }
+    }
+    let frame = from
+    while (frame < total && !(parts.reduce((o, f) => o * f(frame / fps), 1) > VISIBLE)) frame++
+    const lit = litFrame !== null && [el, ...ancestors(el)].some(p => classes(p).includes('lit'))
+    words.push({ text: unescape(el.text), frame: frame < total ? frame : null, lit })
   }
   return { words, litFrame }
+}
+
+/**
+ * Fails unless the Remotion and HyperFrames reveals match: the same words in the same order, each on the same frame, the same
+ * words lit, and the same `litFrame`. A null (never inside the shot) passes only when it is null on both sides.
+ */
+export function assertParity(remotion, hf, label) {
+  const out = []
+  const shown = w => `"${w.text}"`
+  if (remotion.words.length !== hf.words.length) out.push(`word count: Remotion ${remotion.words.length} [${remotion.words.map(shown).join(' ')}], HyperFrames ${hf.words.length} [${hf.words.map(shown).join(' ')}]`)
+  else {
+    remotion.words.forEach((r, i) => {
+      const h = hf.words[i]
+      if (r.text !== h.text) out.push(`word ${i}: Remotion ${shown(r)}, HyperFrames ${shown(h)}`)
+      else if (r.frame !== h.frame) out.push(`word ${i} ${shown(r)}: Remotion frame ${r.frame}, HyperFrames frame ${h.frame}`)
+      if (r.text === h.text && r.lit !== h.lit) out.push(`word ${i} ${shown(r)}: lit on Remotion ${r.lit}, on HyperFrames ${h.lit}`)
+    })
+  }
+  if (remotion.litFrame !== hf.litFrame) out.push(`litFrame: Remotion ${remotion.litFrame}, HyperFrames ${hf.litFrame}`)
+  if (out.length) assert.fail(`${label}: the reveals differ\n  ${out.join('\n  ')}`)
 }
