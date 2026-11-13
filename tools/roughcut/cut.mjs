@@ -70,9 +70,18 @@ function runLint(args) {
   const { root, config, file, raw } = context(args)
   // the timed voice's speech, when there is one; before it is timed, lint counts every voiced beat as speech
   let speech = null
+  let read = null
   try {
-    if (config.voice?.file) speech = speechOf({ root, config, raw, read: readCut(raw, { config }) })
-  } catch { /* not timed yet, or the cut list is broken: lint says so */ }
+    read = readCut(raw, { config })
+  } catch { /* a broken cut list: lint names the problems */ }
+  if (read && config.voice?.file) {
+    try {
+      speech = speechOf({ root, config, raw, read })
+    } catch (e) {
+      // not timed yet is normal and quiet; anything else is said once
+      if (!/not timed yet/.test(e.message)) console.log(`warning: the voice timing could not be read, so music overlap counts every voiced beat as speech: ${e.message}`)
+    }
+  }
   const { problems, warnings } = lint(raw, { config, motion: motionShots(root), speech })
   for (const w of warnings) console.log(`warning: ${w}`)
   if (!problems.length) {

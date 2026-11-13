@@ -50,6 +50,12 @@ export function musicEnvelope(cue, speech, duck) {
   var under = cue.underVoice ? Math.max(floor, gain + duck.depthDb) : floor;
   var fi = Math.max(0, Math.min(cue.fadeIn, dur));
   var fo = Math.max(0, Math.min(cue.fadeOut, dur));
+  // fades longer than the cue together are scaled down in proportion, so the curve stays in order
+  if (fi + fo > dur) {
+    var scale = dur / (fi + fo);
+    fi = fi * scale;
+    fo = fo * scale;
+  }
   // each curve below is a list of points in seconds from the cue start, and the cue's level is the lowest of them
   var curves = [];
   var fade = [{ t: 0, db: fi > 0 ? floor : gain }];

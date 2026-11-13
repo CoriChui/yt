@@ -56,15 +56,34 @@ test('musicEnvelope: a cue that starts inside speech starts down; no speech is f
 });
 
 test('musicEnvelope: a fade and a duck at once take the lower level at every point', () => {
-  // speech sits inside the fade-out
-  const p = musicEnvelope({ ...cue, underVoice: true }, [{ start: 118.5, end: 119.2 }], duck);
+  // speech 117 to 118.2 ends inside the fade-out (which starts at 118 and falls 26 dB a second); the up ramp climbs from -18
+  // at 118.2 at 16.667 dB a second, and meets the fade at 118.3125 s, -16.125 dB
+  const p = musicEnvelope({ ...cue, underVoice: true }, [{ start: 117, end: 118.2 }], duck);
+  near(dbAt(p, 117.5), -18);
+  near(dbAt(p, 118), -18, 1e-6); // the duck is lower than the fade, which has only just begun
+  near(dbAt(p, 118.2), -18);
+  near(dbAt(p, 118.3125), -16.125, 1e-6);
+  assert.ok(p.some((x) => Math.abs(x.t - 118.3125) < 1e-6), 'the crossing is a point');
+  near(dbAt(p, 118.5), -21); // after the crossing the fade is lower
+  near(dbAt(p, 119), -34);
   for (let t = 100; t <= 120; t += 0.05) {
-    const fade = Math.min(t < 101 ? -60 + 52 * (t - 100) : -8, t > 118 ? -8 - 52 * ((t - 118) / 2) : -8);
+    const fade = Math.min(t < 101 ? -60 + 52 * (t - 100) : -8, t > 118 ? -8 - 26 * (t - 118) : -8);
     assert.ok(dbAt(p, t) <= fade + 1e-6, `at ${t}: ${dbAt(p, t)} should not be above the fade ${fade}`);
   }
   // merged pauses: with minPauseSec 3.5 the 3 s gap closes and the level stays down
   const merged = musicEnvelope(cue, speech, { ...duck, minPauseSec: 3.5 });
   near(dbAt(merged, 110.5), -18);
+});
+
+test('musicEnvelope: fades longer than the cue are scaled down in proportion, so the curve stays in order', () => {
+  // 1 s cue, fadeIn 0.5 and fadeOut 1 (the defaults): scaled by 2/3 to 1/3 s in and 2/3 s out
+  const p = musicEnvelope({ startSec: 10, durSec: 1, gain: -8, fadeIn: 0.5, fadeOut: 1, underVoice: false }, [], duck);
+  assert.equal(p.length, 3);
+  near(p[0].t, 10); near(p[0].db, -60);
+  near(p[1].t, 10 + 1 / 3); near(p[1].db, -8);
+  near(p[2].t, 11); near(p[2].db, -60);
+  near(dbAt(p, 10.5), -21, 1e-4);
+  for (let i = 1; i < p.length; i++) assert.ok(p[i].t >= p[i - 1].t);
 });
 
 test('dbAt: linear in dB between points, the end values outside', () => {

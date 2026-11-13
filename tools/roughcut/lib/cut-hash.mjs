@@ -58,7 +58,7 @@ export function musicHash(cut) {
   const media = Object.fromEntries(Object.keys(cut?.media ?? {}).map((k) => [k, mediaPath(cut, k) ?? '']))
   let music
   try {
-    music = readMusic(cut?.music, media, Array.isArray(cut?.beats) ? cut.beats.length : 0, []).map((m) => ({ ...m, src: media[m.src] || m.src }))
+    music = readMusic(cut?.music, media, Array.isArray(cut?.beats) ? cut.beats.length : 0, []).map(({ underVoice, ...m }) => ({ ...m, ...(underVoice ? { underVoice } : {}), src: media[m.src] || m.src }))
   } catch {
     music = cut?.music ?? null
   }

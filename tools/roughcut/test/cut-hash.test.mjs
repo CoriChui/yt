@@ -4,7 +4,9 @@ import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-import { beatHashes, cutHash } from '../lib/cut-hash.mjs'
+import { createHash } from 'node:crypto'
+
+import { beatHashes, cutHash, musicHash } from '../lib/cut-hash.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const sample = JSON.parse(readFileSync(join(here, '..', '..', '..', 'sample', 'cut.json'), 'utf8'))
@@ -50,6 +52,19 @@ test('labels, notes, at and shot on a footage beat do not count', () => {
   const h = cutHash(sample)
   assert.equal(cutHash(edit((c) => { c.beats[0].at = 0.5; c.beats[0].shot = 'x'; c.beats[0].label = 'Renamed'; c.beats[0].note = 'moved' })), h)
   assert.equal(beatHashes(sample).length, sample.beats.length)
+})
+
+test('the music hash of a cue without underVoice is the shape it had before underVoice existed', () => {
+  const cut = edit((c) => { c.music = [{ src: 'A', from: 1, gain: -8 }] })
+  const old = [{ fadeIn: 0.5, fadeOut: 1, from: 1, gain: -8, inSec: 0, src: cut.media.A.replace(/^~/, process.env.HOME), to: null }]
+  const want = createHash('sha256').update(JSON.stringify(old)).digest('hex').slice(0, 16)
+  assert.equal(musicHash(cut), want)
+  assert.equal(musicHash(edit((c) => { c.music = [{ src: 'A', from: 1, gain: -8, underVoice: false }] })), want)
+})
+
+test('underVoice true changes the music hash', () => {
+  const plain = musicHash(edit((c) => { c.music = [{ src: 'A', from: 1, gain: -8 }] }))
+  assert.notEqual(musicHash(edit((c) => { c.music = [{ src: 'A', from: 1, gain: -8, underVoice: true }] })), plain)
 })
 
 test('a broken cut still has a fingerprint, and never throws', () => {

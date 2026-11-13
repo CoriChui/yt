@@ -13,6 +13,7 @@ import { voicePlan } from '../../roughcut/lib/voice-mix.mjs';
 export function speechIntervals({ pieces, words }) {
   const out = [];
   for (const w of words ?? []) {
+    // a word that crosses a piece edge is in no piece and is dropped
     const p = pieces.find((x) => w.start >= x.from - 1e-6 && w.end <= x.to + 1e-6);
     if (p) out.push({ start: p.toTimeline(w.start), end: p.toTimeline(w.end) });
   }
