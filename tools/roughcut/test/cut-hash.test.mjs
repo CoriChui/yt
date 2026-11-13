@@ -78,3 +78,16 @@ test('voiceAt counts once it is set: where the voice starts is something the vie
   assert.notEqual(cutHash(edit((c) => { c.beats[1].voiceAt = 0.25 })), h)
   assert.notEqual(cutHash(edit((c) => { c.beats[1].voiceAt = 0.25 })), cutHash(edit((c) => { c.beats[1].voiceAt = 0.5 })))
 })
+
+test('a shot that switches engine changes its beat only; a list without engine keeps the fingerprint it always had', () => {
+  const motion = { defaults: { Card: { size: 1 } }, shots: [{ name: 'title', composition: 'Card', beat: 'Title', props: { lines: [{ text: 'One' }] } }] }
+  const before = beatHashes(sample, { motion })
+  // the hashes this cut and list had before shots could name an engine: an approval made then stays current
+  assert.deepEqual(before, ['9cacac8d5317db1f', 'e1536efb7f29d662', 'bb6726fd12400e99'])
+  const said = structuredClone(motion)
+  said.shots[0].engine = 'remotion'
+  assert.deepEqual(beatHashes(sample, { motion: said }), before, '"engine": "remotion" is the default written out')
+  const hf = structuredClone(motion)
+  hf.shots[0].engine = 'hyperframes'
+  assert.deepEqual(beatHashes(sample, { motion: hf }).map((x, i) => x === before[i]), [true, true, false])
+})

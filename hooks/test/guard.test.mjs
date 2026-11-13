@@ -123,6 +123,12 @@ for (const event of ['pre-write', 'session-start']) {
   })
 }
 
+test('in the foundation repo a hyperframes publish is denied and a render is not', () => {
+  const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
+  assert.equal(decision(run('pre-bash', { cwd: join(root, 'tools', 'motion'), tool_input: { command: 'npx hyperframes publish' } })), 'deny')
+  assert.equal(run('pre-bash', { cwd: root, tool_input: { command: 'npx hyperframes render .' } }).stdout, '')
+})
+
 test('a staged diff over 1 MB is still checked', () => {
   const dir = mkdtempSync(join(tmpdir(), 'yt-bigdiff-'))
   const git = (...a) => spawnSync('git', a, { cwd: dir, encoding: 'utf8' })

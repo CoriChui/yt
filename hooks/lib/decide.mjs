@@ -1,6 +1,7 @@
 // Pure decisions for the guard hooks. Each returns { decision, reason }, where
 // decision is 'allow', 'ask' or 'deny'. Video folders get every rule; the
 // foundation repo gets only the commit rule.
+import { readFileSync } from 'node:fs'
 import { basename, extname, isAbsolute, resolve } from 'node:path'
 import { homedir, tmpdir } from 'node:os'
 import { findBannedWord, findEmDashes } from '../../tools/core/lib/text-rules.mjs'
@@ -90,6 +91,193 @@ function withWarning(result, ctx) {
   return { ...result, reason: `${result.reason} (config problem, defaults used: ${ctx.configErrors[0]})` }
 }
 
+// The HyperFrames engine may only render and snapshot (and print its version, and save the telemetry opt-out).
+// Everything else it can do talks to a network or an account. Fail closed: any invocation whose first word after the
+// flags is not one of those is denied, so a flag that takes a value ("--workers 4 publish") is denied too.
+// An invocation is the command itself (bare, a .bin path or a file of the package), a package runner (npx, pnpm dlx,
+// bunx, npm exec) given the package, or a script runner (node, bun, deno, sh) whose entry script is the package's bin or
+// entry file. Wrappers (timeout, nice, find -exec ...) are seen through. Code inside an interpreter string
+// (node -e "...execSync('npx hyperframes publish')") is read by the walk where it can be; a call built at run time can't be.
+const HF_OK = new Set(['render', 'snapshot'])
+const HF_EXT = String.raw`(?:\.(?:m?js|cjs|cmd|ps1|exe))?`
+const HF_NAME = new RegExp(`^hyperframes(?:-[\\w-]+)?(?:@\\S*)?${HF_EXT}$`, 'i')
+const HF_MAIN = new RegExp(`^hyperframes(?:@\\S*)?${HF_EXT}$`, 'i')
+const HF_FILE = /(?:^|\/)hyperframes\/(?:bin|dist)\/[^/]+$/
+const HF_MAIN_FILE = /(?:^|\/)hyperframes\/bin\/hyperframes\.m?js$/
+const noPrefix = w => w.replace(/^['"]+|['"]+$/g, '').replace(/^(?:npm|jsr):/, '')
+const isHfWord = w => { const s = noPrefix(w); return HF_NAME.test(s.split('/').pop()) || HF_FILE.test(s) }
+const isHfMain = w => { const s = noPrefix(w); return HF_MAIN.test(s.split('/').pop()) || HF_MAIN_FILE.test(s) }
+
+// Runners that run a package by name: any of their words that names hyperframes counts.
+const HF_PACKAGE_RUNNERS = new Set(['npx', 'pnpm', 'bunx', 'yarn', 'dlx', 'exec', 'env'])
+// Runners that run a script file: only the entry script counts. Flags that take a value, per runner.
+const HF_SCRIPT_RUNNERS = {
+  node: ['-e', '--eval', '-p', '--print', '-r', '--require', '--import', '--loader', '--experimental-loader', '-C', '--conditions', '--input-type', '--env-file', '--title', '--test-reporter', '--test-reporter-destination', '--test-name-pattern'],
+  bun: ['-r', '--preload', '--cwd', '--env-file', '--config', '-c'],
+  deno: ['--config', '-c', '--import-map', '--env-file', '--location', '--cert', '--lock', '--reload'],
+  sh: ['-o', '-O'], bash: ['-o', '-O'], zsh: ['-o', '-O'],
+}
+// Code a preload flag runs before the entry script: it counts too.
+const PRELOADS = new Set(['-r', '--require', '--import', '--loader', '--experimental-loader', '--preload'])
+// Wrappers that run the rest of their words as a command: flags that take a value, and how many plain words come first.
+const HF_WRAPPERS = {
+  timeout: { value: ['-s', '--signal', '-k', '--kill-after'], lead: 1 },
+  gtimeout: { value: ['-s', '--signal', '-k', '--kill-after'], lead: 1 },
+  stdbuf: { value: ['-i', '-o', '-e', '--input', '--output', '--error'], lead: 0 },
+  arch: { value: ['-arch', '-e', '-d'], lead: 0 },
+  nice: { value: ['-n', '--adjustment'], lead: 0 },
+  caffeinate: { value: ['-t', '-w'], lead: 0 },
+  nohup: { value: [], lead: 0 },
+  time: { value: [], lead: 0 },
+  watch: { value: ['-n', '--interval', '-d', '--differences', '-q', '--equexit'], lead: 0, shell: true },
+  taskpolicy: { value: ['-c', '-t', '-l', '-d', '-p', '-G'], lead: 0 },
+  // parallel runs its command with the words after ::: put in; seen as one shell line with them added at the end
+  parallel: { value: ['-j', '--jobs', '-S', '--sshlogin', '-a', '--arg-file', '--joblog', '--results', '-d', '--delimiter', '-I', '--colsep', '-n', '--max-args', '-N', '--timeout', '--delay', '--tagstring', '--env', '-E', '--workdir', '--wd'], lead: 0, shell: true, drop: /^:{3,4}\+?$/ },
+  // script [-q] [-t time] file command...; script -c "command" file runs a shell line
+  script: { value: ['-t', '-T', '-E', '-I', '-O', '-B'], lead: 1, line: ['-c', '--command'] },
+}
+// npm: these only read; these change what is installed; these run a package.
+const NPM_READS = new Set(['ls', 'list', 'la', 'll', 'view', 'v', 'info', 'show', 'why', 'explain', 'outdated', 'ci', 'clean-install', 'install-clean', 'ic'])
+const NPM_INSTALLS = new Set(['install', 'i', 'in', 'ins', 'inst', 'insta', 'instal', 'isnt', 'isnta', 'isntal', 'isntall', 'add', 'update', 'up', 'upgrade', 'udpate', 'uninstall', 'un', 'unlink', 'remove', 'rm', 'r', 'link', 'ln', 'install-test', 'it', 'dedupe', 'ddp'])
+const NPM_RUNS = new Set(['exec', 'x', 'run', 'run-script', 'rum', 'urn'])
+const NPM_VALUE = ['--prefix', '-w', '--workspace', '--registry', '--cache', '--userconfig', '--globalconfig', '--loglevel', '--tag', '--omit', '--include', '-C']
+// npm ci refuses a lockfile out of step with an edited pin, so the bump is a bare npm install
+export const HF_PIN_ADVICE = 'edit the pin in tools/motion/package.json, run npm install with no package name in tools/motion, then commit the lockfile'
+// the pinned CLI version; a call that names another one (npx hyperframes@latest) fetches an engine nobody checked
+const HF_PIN = (() => { try { return JSON.parse(readFileSync(new URL('../../tools/motion/package.json', import.meta.url), 'utf8')).dependencies.hyperframes ?? null } catch { return null } })()
+
+// The first plain word of args (flags in `value` take the next word), with its index, or -1.
+function firstPlain(args, value = []) {
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i]
+    if (a === '--') return i + 1 < args.length ? i + 1 : -1
+    if (!a.startsWith('-') || a === '-') return i
+    if (value.includes(a)) i++
+  }
+  return -1
+}
+
+// What a simple command runs under the wrappers the shell walk does not peel: [{ words }], or { text } for a wrapper
+// that runs its words as a shell line (watch). find -exec / -execdir / -ok / -okdir each run one command.
+function peelHfWrappers(words) {
+  for (let k = 0; k < 8 && words.length; k++) {
+    const inv = unwrap(words)
+    if (!inv) return []
+    if (inv.verb === 'find') {
+      const runs = []
+      for (let i = 0; i < inv.args.length; i++) {
+        if (!['-exec', '-execdir', '-ok', '-okdir'].includes(inv.args[i])) continue
+        let j = i + 1
+        while (j < inv.args.length && inv.args[j] !== ';' && inv.args[j] !== '+') j++
+        runs.push(...peelHfWrappers(inv.args.slice(i + 1, j)))
+        i = j
+      }
+      return runs
+    }
+    const w = HF_WRAPPERS[inv.verb]
+    if (!w) return [{ inv }]
+    if (w.line) {
+      const k = inv.args.findIndex(a => w.line.includes(a))
+      if (k >= 0) return inv.args[k + 1] === undefined ? [] : [{ text: inv.args[k + 1] }]
+    }
+    let i = 0
+    while (i < inv.args.length && inv.args[i].startsWith('-') && inv.args[i] !== '-') {
+      if (inv.args[i] === '--') { i++; break }
+      if (w.value.includes(inv.args[i])) i++
+      i++
+    }
+    i += w.lead
+    if (w.shell) return [{ text: inv.args.slice(i).filter(a => !w.drop?.test(a)).join(' ') }]
+    words = inv.args.slice(i)
+  }
+  return []
+}
+
+// The word that calls hyperframes in one invocation and the words after it: { word, rest }, { problem, reason }, or null.
+function hfCall(inv) {
+  if (isHfWord(inv.cmd)) return { word: inv.cmd, rest: inv.args }
+  const runner = HF_SCRIPT_RUNNERS[inv.verb]
+  if (runner) {
+    let args = inv.args
+    if (SHELLS.has(inv.verb) && args.some(a => /^-[a-zA-Z]*c[a-zA-Z]*$/.test(a))) return null // sh -c: the walk reads the script
+    let at = firstPlain(args, runner)
+    // bun x / deno run|x: the package or script comes next
+    if (inv.verb === 'bun' && args[at] === 'x') return pkgCall(args.slice(at + 1))
+    if ((inv.verb === 'bun' || inv.verb === 'deno') && ['run', 'x'].includes(args[at])) { args = args.slice(at + 1); at = firstPlain(args, runner) }
+    // node -e / -p: the words after the code are its arguments, not a script
+    if (args.slice(0, at < 0 ? args.length : at).some(a => /^(?:-e|--eval|-p|--print)(?:=|$)/.test(a))) at = -1
+    for (let i = 0; i < (at < 0 ? args.length : at); i++) {
+      if (PRELOADS.has(args[i]) && args[i + 1] !== undefined && isHfWord(args[i + 1])) return { word: args[i + 1], rest: [] }
+      const m = /^(--(?:require|import|loader|experimental-loader|preload))=(.+)$/.exec(args[i])
+      if (m && isHfWord(m[2])) return { word: m[2], rest: [] }
+    }
+    if (at >= 0 && isHfWord(args[at])) return { word: args[at], rest: args.slice(at + 1) }
+    return null
+  }
+  if (inv.verb === 'npm') {
+    const at = firstPlain(inv.args, NPM_VALUE)
+    if (at < 0) return null
+    const sub = inv.args[at].toLowerCase()
+    const rest = inv.args.slice(at + 1)
+    if (NPM_READS.has(sub)) return null
+    if (NPM_RUNS.has(sub)) return pkgCall(rest)
+    const named = rest.find(isHfWord)
+    if (!named) return null
+    if (NPM_INSTALLS.has(sub)) return { problem: `npm ${sub} ${named}`, reason: `npm ${sub} ${named}: ${HF_PIN_ADVICE}` }
+    return { problem: `npm ${sub} ${named}` }
+  }
+  if (HF_PACKAGE_RUNNERS.has(inv.verb)) return pkgCall(inv.args)
+  return null
+}
+function pkgCall(args) {
+  const at = args.findIndex(isHfWord)
+  return at < 0 ? null : { word: args[at], rest: args.slice(at + 1) }
+}
+
+// Whether a hyperframes call is one the guard lets through: null, or what is wrong with it.
+function hfSubProblem({ word, rest }) {
+  // a second tool in the same package (hyperframes-localize-fonts), or a file of it other than the CLI, is not render or snapshot
+  if (!isHfMain(word)) return word
+  const version = /^hyperframes@(.+)$/i.exec(noPrefix(word).split('/').pop().replace(/\.(?:m?js|cjs|cmd|ps1|exe)$/i, ''))?.[1]
+  if (version !== undefined && version !== HF_PIN) return { problem: word, reason: `${noPrefix(word)} is not the pinned ${HF_PIN ?? '(unreadable pin)'}; run the CLI installed in tools/motion` }
+  const plain = rest.map(r => r.replace(/^['"]+|['"]+$/g, '').toLowerCase())
+  for (let i = 0; i < plain.length; i++) {
+    const w = plain[i]
+    if (w === '--version') return null
+    if (w.startsWith('-')) continue
+    if (HF_OK.has(w)) return null
+    // telemetry disable only writes the opt-out to the local config
+    if (w === 'telemetry') {
+      const next = plain.slice(i + 1).find(x => !x.startsWith('-'))
+      return next === 'disable' && !plain.slice(i + 1).includes('--json') ? null : `hyperframes telemetry ${next ?? ''}`.trim()
+    }
+    return `hyperframes ${w}`
+  }
+  return 'hyperframes with no subcommand'
+}
+
+// The first hyperframes call the guard refuses in a command: { problem, reason? }, or null.
+function hyperframesCheck(command, cwd) {
+  let found = null
+  const look = (words, here, depth) => {
+    for (const r of peelHfWrappers(words)) {
+      if (found) return
+      if (r.text !== undefined) { if (depth < 4) { const f = hyperframesCheck(r.text, here); if (f) found = f } continue }
+      const call = hfCall(r.inv)
+      if (!call) continue
+      if (call.problem) { found = call; continue }
+      const p = hfSubProblem(call)
+      if (p) found = typeof p === 'string' ? { problem: p } : p
+    }
+  }
+  walk(command, cwd, (inv, words, here) => { if (!found && inv) look(words, here, 0) })
+  return found
+}
+
+export function hyperframesProblem(command, cwd) {
+  return hyperframesCheck(command, cwd)?.problem ?? null
+}
+
 // staged: { diff, names } for every commit, or a function spec => { diff, names }
 // that may throw when git can't say what the commit records.
 export function decidePreBash(command, ctx, staged) {
@@ -102,6 +290,9 @@ export function decidePreBash(command, ctx, staged) {
     const r = checkCommit(command, d)
     if (r) return withWarning(r, ctx)
   }
+  // the HyperFrames rule holds everywhere: the foundation repo is where tools/motion has the CLI installed
+  const hf = hyperframesCheck(command, cwd)
+  if (hf) return withWarning({ decision: 'deny', reason: hf.reason ?? `${hf.problem}: only hyperframes render, snapshot and telemetry disable are allowed (the rest talks to the network or an account)` }, ctx)
   if (ctx.kind !== 'video') return ALLOW
   const g = ctx.config.guard ?? {}
   if (matchesAny(command, g.denyCommands)) return withWarning({ decision: 'deny', reason: 'uploads and publishing are the owner\'s job' }, ctx)

@@ -2,7 +2,8 @@
 // reads them (so "in": 4 and "in": "0:04" are the same): the recording's path and the span taken from it
 // (a pad that moves the start counts), speed, mute, push-in, graphic or footage, the voice line and where it starts (voiceAt). A
 // placeholder counts with its length and the text its slate draws (scene, label, note, see slate.mjs). A
-// beat with a motion shot counts that shot's composition and props, defaults included. The cut's music
+// beat with a motion shot counts that shot's composition and props, defaults included, and its engine once it is
+// one other than the default (so a list written before engines existed keeps its fingerprint). The cut's music
 // counts once for the whole cut. Labels and notes of footage beats, scene names and formatting are left
 // out, so tidying the cut list never makes the owner's storyboard approval stale.
 //
@@ -23,7 +24,14 @@ const mediaPath = (cut, key) => (typeof cut.media?.[key] === 'string' ? expandHo
 /** What one beat shows and plays, normalized. motionShot: the shot that draws it, with the list's defaults. */
 function seen(cut, b, motionShot) {
   const span = rawSpan(b)
-  const shot = motionShot ? { composition: motionShot.shot.composition ?? 'Card', props: { ...(motionShot.defaults ?? {}), ...(motionShot.shot.props ?? {}) } } : null
+  const engine = motionShot?.shot.engine
+  const shot = motionShot
+    ? {
+        composition: motionShot.shot.composition ?? 'Card',
+        props: { ...(motionShot.defaults ?? {}), ...(motionShot.shot.props ?? {}) },
+        ...(engine !== undefined && engine !== 'remotion' ? { engine } : {}),
+      }
+    : null
   if (b?.placeholder !== undefined) {
     const slate = slateText({ scene: String(b.scene ?? ''), label: String(b.label ?? ''), note: String(b.note ?? '') })
     return { placeholder: span ? span.durSec : String(b.placeholder), slate, shot }

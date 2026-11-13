@@ -1,6 +1,7 @@
 // What each generic scene needs in its props, checked before a render so a slip shows as a plain sentence
 // ("Quote: needs source") and not as a blank frame or a crash inside the renderer. Pure: props in, a list of
-// problems out. Scenes that are not listed here are not checked.
+// problems out. Scenes that are not listed here are not checked. HyperFrames scenes (tools/motion/hf/<Scene>/) have their
+// own list, so a name can mean one scene on each engine.
 import { markedWords } from '../src/quoteMarks.mjs'
 import { sheetRows } from '../src/notesText.mjs'
 import { MAX_PANES, footageRefs } from '../src/standin.mjs'
@@ -75,13 +76,28 @@ const CHECKS = {
   },
 }
 
+const HF_CHECKS = {
+  // the small scene the render tests use
+  TestCard(p, bad) {
+    if (!isStr(p.heading)) bad('needs heading')
+    if (p.image !== undefined && !isStr(p.image)) bad('image is a picture ("file:~/path.png")')
+  },
+  // the game on a small TV, a push in, and a hard cut to the clip at full frame
+  IntoTheScreen(p, bad) {
+    if (!isStr(p.clip)) bad('needs clip')
+    if (p.clipStart !== undefined && !(isNum(p.clipStart) && p.clipStart >= 0)) bad('clipStart is where the clip starts playing, in seconds (0 or more)')
+    if (p.cutAt !== undefined && !(isNum(p.cutAt) && p.cutAt > 0 && (!isNum(p.seconds) || p.cutAt <= p.seconds))) bad(`cutAt is a time inside the shot, in seconds (more than 0, up to ${isNum(p.seconds) ? +p.seconds.toFixed(3) : 'the shot length'}); left out, it is 85% of the shot`)
+    if (p.device !== undefined && p.device !== 'crt-grey') bad('device is "crt-grey" (the only one so far)')
+  },
+}
+
 /**
  * The problems with a shot's props for scene `comp`: [string] (empty when it is fine or the scene is not listed).
  * A stand-in (the StandIn scene, or any shot with `standin: true` in `opts`) never points at footage: no file:, dir: or
- * frame: value at any depth.
+ * frame: value at any depth. `opts.engine: 'hyperframes'` checks against the HyperFrames scenes' list.
  */
 export function sceneProblems(comp, props, opts = {}) {
-  const check = CHECKS[comp]
+  const check = (opts?.engine === 'hyperframes' ? HF_CHECKS : CHECKS)[comp]
   const out = []
   if (check) check(props ?? {}, m => out.push(`${comp}: ${m}`))
   if (comp === 'StandIn' || opts?.standin) {
@@ -91,3 +107,4 @@ export function sceneProblems(comp, props, opts = {}) {
 }
 
 export const CHECKED_SCENES = Object.keys(CHECKS)
+export const CHECKED_HF_SCENES = Object.keys(HF_CHECKS)

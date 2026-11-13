@@ -52,7 +52,7 @@ function project({ voiceFileSet = false } = {}) {
 function capture(p, opts = {}) {
   const calls = [];
   const result = preview(p.ctx(), { ...opts, run: (args) => calls.push(args) });
-  const norm = JSON.parse(JSON.stringify(calls).split(p.dir).join('<TMP>').replace(/[0-9a-f]{16}\.mp4/g, 'KEY.mp4'));
+  const norm = JSON.parse(JSON.stringify(calls).split(p.dir).join('<TMP>').replace(/[0-9a-f]{16}\.mov/g, 'KEY.mov'));
   return { calls, norm, result };
 }
 
@@ -109,7 +109,7 @@ test('a PNG picture holds for the whole beat, not one second', { skip, timeout: 
   const r = preview(p.ctx(), { height: 180, pictureFor: (i) => (i === 1 ? { file: png } : null) });
   assert.ok(Math.abs(r.partLens[1] - 2) < 1e-9);
   const dir = path.join(p.config.paths.output, 'preview', 'parts');
-  const parts = fs.readdirSync(dir).filter((f) => f.endsWith('.mp4') && f !== 'joined.mp4');
+  const parts = fs.readdirSync(dir).filter((f) => f.endsWith('.mov') && f !== 'joined.mov');
   const lens = parts.map((f) => durOf(path.join(dir, f))).map((x) => Math.round(x * 10) / 10).sort();
   assert.deepEqual(lens, [2, 2, 3]);
   assert.ok(Math.abs(durOf(r.dest) - 7) < 0.3, `whole preview ${durOf(r.dest)}`);

@@ -11,8 +11,13 @@
     "@remotion/cli": "4.0.530",
     "@remotion/renderer": "4.0.530",
     "esbuild": "0.28.1",
+    "gsap": "3.13.0",
+    "hyperframes": "0.9.40",
+    "n8ao": "2.0.2",
+    "postprocessing": "6.39.6",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "remotion": "4.0.530"
+    "remotion": "4.0.530",
+    "three": "0.186.0"
   }
 }

@@ -12,7 +12,7 @@ import { loadConfig } from '../../core/lib/project.mjs';
 import { writeSource } from '../../audio/lib/source.mjs';
 import { ffFixture } from '../../core/test/ff-fixture.mjs';
 import { cutStamp } from '../lib/stamp.mjs';
-import { readStamp } from '../lib/stamp.mjs';
+import { PREVIEW_CLOCK, checkStamp, readStamp } from '../lib/stamp.mjs';
 import { preview } from '../preview.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -64,8 +64,9 @@ test('the preview bed is held under the voice (no underVoice); musicBed:false le
   const full = preview(p.ctx());
   assert.equal(full.music, 1);
   const clear = levelBetween(full.dest, 0.3, 1.0);
-  const bare = path.join(p.out, 'v', 'preview', 'cut-nomusic.mp4');
-  const r = preview(p.ctx(), { musicBed: false, out: bare });
+  // the studio's copy: no library cues and no music, under its own name
+  const bare = path.join(p.out, 'v', 'preview', 'cut-nocues-nomusic.mp4');
+  const r = preview(p.ctx(), { libraryCues: false, musicBed: false, out: bare });
   assert.equal(r.music, 0);
   assert.ok(levelBetween(bare, 0.3, 1.0) < -50, 'no music where the bed would play');
   assert.ok(levelBetween(bare, 1.45, 1.65) > -50, 'the meme sound is still there');
@@ -73,6 +74,8 @@ test('the preview bed is held under the voice (no underVoice); musicBed:false le
   // a cue without underVoice is held at the floor under the voice: the music adds nothing to the spoken window
   assert.ok(Math.abs(levelBetween(full.dest, 2.4, 3.2) - levelBetween(bare, 2.4, 3.2)) < 1, 'music is held silent under speech');
   assert.equal(readStamp(bare).cutHash, readStamp(full.dest).cutHash, 'the same cut fingerprint');
+  assert.equal(readStamp(bare).clock, PREVIEW_CLOCK, 'the copy is stamped with the frame clock, so the studio and QA take it');
+  assert.equal(checkStamp(bare, readStamp(full.dest).cutHash, { fix: 'yt build', clock: PREVIEW_CLOCK }), null);
   assert.equal(readStamp(bare).cutHash, cutStamp(JSON.parse(fs.readFileSync(p.file, 'utf8'))));
   assert.ok(levelBetween(full.dest, 0.3, 1.0) > -30, 'the normal preview keeps its bed');
 });
@@ -86,18 +89,40 @@ test('a draft voice counts each piece as one stretch of speech for the music', {
   assert.deepEqual(stamp[2], [{ start: 2.5, end: 3.5 }]);
 });
 
-test('the duck lines up with the voice when beats are not whole frames (40 beats of 1.01 s at 30 fps)', { skip, timeout: 180000 }, () => {
+test('the duck runs on the preview frame clock: 40 beats of 1.01 s at 30 fps are 30 frames each, and the duck meets the word', { skip, timeout: 180000 }, () => {
   const beats = Array.from({ length: 40 }, (_, i) => ({ label: `b${i + 1}`, src: 'A', in: 0, dur: 1.01, ...(i === 37 ? { voice: 'one two three' } : {}) }));
   const p = project({ beats, music: [{ src: 'M', from: 1, to: 40, gain: -6, fadeIn: 0, fadeOut: 0 }], sfx: [] });
-  // the voice line is beat 38; its first word is 1 frame plus 0.2333 s into the beat, which starts after 37 preview beats of
-  // 1.01 s (the timeline's beats are 30 frames each, so on the timeline clock the word would be 0.37 s early)
-  const word = 37 * 1.01 + 1 / 30 + (5.0 - 143 / 30);
+  // the voice line is beat 38; its first word is 1 frame plus 0.2333 s into the beat. Each beat is 30 whole frames on the
+  // timeline, and the preview keeps that clock, so the beat starts at 37 s in both (not 37 x 1.01 s)
+  const word = 37 + 1 / 30 + (5.0 - 143 / 30);
   const r = preview(p.ctx());
+  // beat 38 starts at 37 s (it is longer, timed to its line)
+  assert.deepEqual(r.partStarts.slice(36, 38).map((x) => Math.round(x * 1e6) / 1e6), [36, 37]);
   const bed = path.join(p.out, 'v', 'preview', 'parts', 'music-bed.wav');
   // the bed is a sine cue held at the floor under speech: it drops out where the duck starts (about 0.03 s before the word)
   const sd = spawnSync('ffmpeg', ['-v', 'info', '-nostats', '-i', bed, '-af', 'silencedetect=n=-50dB:d=0.3', '-f', 'null', '-'], { encoding: 'utf8' }).stderr;
   const start = Number(/silence_start: ([\d.]+)/.exec(sd)?.[1]);
   assert.ok(Math.abs(start - word) <= 1 / 30 + 0.04, `the duck is down at ${start}, the voice word is at ${word}`);
+  assert.equal(r.voice, 1);
+});
+
+test('on a 24 fps cut the preview edges round to 30 fps frames, and the duck still meets the voice where the preview plays it', { skip, timeout: 180000 }, () => {
+  // 13 frames at 24 fps is 16.25 preview frames, so every beat edge is rounded to a whole preview frame
+  const beats = Array.from({ length: 12 }, (_, i) => ({ label: `b${i + 1}`, src: 'A', in: 0, dur: 13 / 24, ...(i === 9 ? { voice: 'one two three' } : {}) }));
+  const p = project({ fps: 24, beats, music: [{ src: 'M', from: 1, to: 12, gain: -6, fadeIn: 0, fadeOut: 0 }], sfx: [] });
+  const r = preview(p.ctx());
+  for (const s of r.partStarts) assert.ok(Math.abs(s * 30 - Math.round(s * 30)) < 1e-6, `a part starts on a whole preview frame (${s})`);
+  // where the voice comes in, in a preview with no music
+  const bare = preview(p.ctx(), { musicBed: false });
+  const onset = Number(/silence_end: ([\d.]+)/.exec(spawnSync('ffmpeg', ['-v', 'info', '-nostats', '-i', bare.dest, '-vn', '-af', 'silencedetect=n=-40dB:d=0.3', '-f', 'null', '-'], { encoding: 'utf8' }).stderr)?.[1]);
+  const bed = path.join(p.out, 'v', 'preview', 'parts', 'music-bed.wav');
+  const down = Number(/silence_start: ([\d.]+)/.exec(spawnSync('ffmpeg', ['-v', 'info', '-nostats', '-i', bed, '-af', 'silencedetect=n=-50dB:d=0.3', '-f', 'null', '-'], { encoding: 'utf8' }).stderr)?.[1]);
+  assert.ok(Number.isFinite(onset) && Number.isFinite(down), `onset ${onset}, duck ${down}`);
+  // the speech the bed ducks around (its cache stamp) starts where the preview plays the voice, within a preview frame
+  const heard = JSON.parse(fs.readFileSync(`${bed}.json`, 'utf8'))[2];
+  assert.ok(Math.abs(heard[0].start - onset) <= 1 / 30, `the duck's speech starts at ${heard[0].start}, the voice comes in at ${onset}`);
+  // and the bed is down by then: the ramp ends at the first word, so it passes -50 dB within the attack (0.15 s) before it
+  assert.ok(onset - down >= 0 && onset - down <= 0.15 + 1 / 30, `the duck is down at ${down}, the voice comes in at ${onset}`);
   assert.equal(r.voice, 1);
 });
 

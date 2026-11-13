@@ -302,7 +302,7 @@ export function applyPicks({ config, root, cutFile, raw, picks, index = loadInde
   let sfx = buildSfx();
   const incoming = new Set([...plan.values()].map((x) => x.name));
   const problems = [];
-  readSfx(sfx, { config, dir, has: (f) => incoming.has(f) || fs.existsSync(path.join(dir, f)), memeDir: memeOk, totalSec, problems });
+  readSfx(sfx, { config, dir, has: (f) => incoming.has(f) || fs.existsSync(path.join(dir, f)), memeDir: memeOk, totalSec, fps: cut.fps, problems });
   if (problems.length) throw new Error(`the picks do not make a valid sound list:\n  ${problems.join('\n  ')}`);
   const toCopy = [...plan.values()].filter((x) => x.copy);
   const toList = [...plan.values()].filter((x) => x.needsLine);

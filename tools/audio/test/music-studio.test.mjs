@@ -16,7 +16,7 @@ import { drifted, gainCalls, laneRows, musicPlace, staleSources, timelineTimeOf 
 import { statusText, studioPage } from '../lib/sfx-studio-page.mjs';
 import { startStudio, studioBeats } from '../sfx-studio.mjs';
 import { placeMusic } from '../../roughcut/lib/music.mjs';
-import { cutStampOf, writeStamp } from '../../roughcut/lib/stamp.mjs';
+import { PREVIEW_CLOCK, cutStampOf, writeStamp } from '../../roughcut/lib/stamp.mjs';
 import { ffFixture } from '../../core/test/ff-fixture.mjs';
 
 const skip = spawnSync('ffmpeg', ['-version']).status !== 0 && 'no ffmpeg';
@@ -330,7 +330,7 @@ test('the studio start makes the copy with no library cues and no music', { skip
   // a stamped preview, as yt build leaves it
   const built = path.join(s.out, 'preview', 'cut.mp4');
   fs.copyFileSync(s.previewFile, built);
-  writeStamp(built, cutStampOf({ raw: s.raw, file: s.cutFile, root: s.dir }), { cut: s.cutFile });
+  writeStamp(built, cutStampOf({ raw: s.raw, file: s.cutFile, root: s.dir }), { cut: s.cutFile, clock: PREVIEW_CLOCK });
   const calls = [];
   const makePreview = (ctx, opts) => {
     calls.push({ ctx, opts });

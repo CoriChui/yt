@@ -1,0 +1,170 @@
+// One HyperFrames shot of a motion list: the media its props name are copied into a temp project (a clone on APFS,
+// so free, and never a link, so a write can't reach the owner's file), its scene module builds the project's other
+// files, the pinned engine renders it, and the result is checked against the profile before it is moved into place.
+// A failure leaves nothing at the shot's file.
+//
+// The scene contract: tools/motion/hf/<Scene>/scene.mjs exports
+// build(props, ctx) -> { files: { [relPath]: string | Buffer | { file } } } (async allowed), with an index.html among
+// the files. props are the shot's props as a Remotion scene gets them (media already resolved to "_assets/..." names,
+// which are also their paths inside the project). ctx is { width, height, fps, seconds, look, media, scratch }: the
+// frame the profile renders, the shot's length, the look (config look.motion, or the shot's own theme), media
+// ({ name: absolute path inside the project }; the copies are already there, so build can read a clip's length or a
+// picture's size) and scratch (an empty folder outside the project, removed after the shot, for files the scene makes
+// and hands back as { file }). The scene writes width, height, fps and seconds into its HTML: the engine takes the
+// size from the composition. It never returns a file at a media path.
+import { spawnSync } from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { pathToFileURL } from 'node:url'
+
+import { MotionError } from './errors.mjs'
+import { checkEngine, renderProject, writeProject } from './hf.mjs'
+
+const fail = m => { throw new MotionError(m) }
+const SCENE_NAME = /^[A-Za-z][A-Za-z0-9_-]*$/
+
+/** The module of HyperFrames scene `comp` in hfDir, or null when there is none (or the name could leave the folder). */
+export function hfSceneFile(hfDir, comp) {
+  if (typeof comp !== 'string' || !SCENE_NAME.test(comp)) return null
+  const f = path.join(hfDir, comp, 'scene.mjs')
+  return fs.existsSync(f) ? f : null
+}
+
+/** The frame a profile renders: the cut list's format at the profile's scale. */
+export const hfFrame = (format, profile) => ({ width: Math.round(format.width * profile.scale), height: Math.round(format.height * profile.scale), fps: format.fps })
+
+/** The media names in resolved props: strings that name a file or folder under publicDir (what the media resolver hands out). */
+export function mediaNames(props, publicDir) {
+  const out = new Set()
+  const walk = v => {
+    if (typeof v === 'string') {
+      if (!v.startsWith('_assets/') || v.length > 300 || v.includes('\n') || v.includes('..')) return
+      if (fs.existsSync(path.join(publicDir, v))) out.add(v)
+    } else if (Array.isArray(v)) v.forEach(walk)
+    else if (v && typeof v === 'object') Object.values(v).forEach(walk)
+  }
+  walk(props)
+  return [...out].sort()
+}
+
+/**
+ * Copies a media file (or a folder, file by file) into the project: a clone where the disk can (APFS: no bytes
+ * copied), else a plain copy. Never a hard link: a write into the project would then go through to the owner's recording.
+ */
+export function copyInto(src, dest) {
+  if (fs.statSync(src).isDirectory()) {
+    fs.mkdirSync(dest, { recursive: true })
+    for (const f of fs.readdirSync(src)) copyInto(path.join(src, f), path.join(dest, f))
+    return
+  }
+  fs.mkdirSync(path.dirname(dest), { recursive: true })
+  // COPYFILE_FICLONE clones when it can and copies when it can't
+  fs.copyFileSync(src, dest, fs.constants.COPYFILE_FICLONE)
+}
+
+/** Size, fps and frame count of a render's picture by ffprobe, or null when it can't be read. */
+export function probeRender(file) {
+  const r = spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height,r_frame_rate,nb_frames', '-of', 'json', file], { encoding: 'utf8' })
+  try {
+    const s = JSON.parse(r.stdout).streams[0]
+    const [n, d] = String(s.r_frame_rate).split('/').map(Number)
+    return { width: s.width, height: s.height, fps: n / (d || 1), frames: Number(s.nb_frames) }
+  } catch {
+    return null
+  }
+}
+
+/**
+ * What is wrong with a render against what was asked, as a sentence, or null. A still is checked for size only.
+ * want: { width, height, fps, frames, profile }.
+ */
+export function renderMismatch(got, want, still = false) {
+  if (!got) return 'the HyperFrames render could not be read back'
+  const say = (x, s) => (s ? `${x.width}x${x.height}` : `${x.width}x${x.height} at ${+x.fps.toFixed(3)} fps with ${x.frames} frames`)
+  const off = got.width !== want.width || got.height !== want.height || (!still && (Math.abs(got.fps - want.fps) > 1e-3 || got.frames !== want.frames))
+  return off ? `the HyperFrames render is ${say(got, still)}; the ${want.profile} profile wants ${say(want, still)} (the scene writes ctx.width, ctx.height, ctx.fps and ctx.seconds into its HTML)` : null
+}
+
+// the engine is checked once a run; a missing Chrome is left to the render, which fetches it
+let engineChecked = false
+function needEngine(run) {
+  if (engineChecked) return
+  const cli = checkEngine({ run, chrome: 'checked by the render' }).problems
+  if (cli.length) fail(`HyperFrames is not ready: ${cli.join('; ')}. Run yt doctor for the fix.`)
+  engineChecked = true
+}
+
+const firstLines = s => String(s ?? '').trim().split('\n').slice(0, 5).join('\n')
+
+// The temp files of the shots that are running. They hold copies of the media and every clip frame, so they go on a
+// normal end, an exit, Ctrl-C or SIGTERM. The handlers are installed once a process and never taken off: a signal
+// that comes in while a render blocks in spawnSync is only handled after it returns, maybe after the shot has ended,
+// and it must still stop the run.
+const live = new Set()
+const SIGNALS = { SIGINT: 2, SIGTERM: 15 }
+let guarded = false
+function cleanAll() {
+  for (const p of live) fs.rmSync(p, { recursive: true, force: true })
+  live.clear()
+}
+function guard() {
+  if (guarded) return
+  guarded = true
+  process.on('exit', cleanAll)
+  for (const [sig, n] of Object.entries(SIGNALS)) process.on(sig, () => { cleanAll(); process.exit(128 + n) })
+}
+
+/**
+ * Renders one HyperFrames job to t.file: a video, or with `still` one PNG of frame t.frame. t is a render.mjs job
+ * ({ shot, comp, props, file, frame }). Throws a MotionError that starts with the shot's name. `run` stands in for
+ * spawnSync in the engine calls (tests).
+ */
+export async function renderHfShot({ t, still, profile, hfDir, publicDir, workers = null, run = spawnSync }) {
+  const fps = t.props.format.fps
+  const frame = { ...hfFrame(t.props.format, profile), fps }
+  const seconds = t.props.seconds
+  guard()
+  const project = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-motion-hf-'))
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-motion-hf-scratch-'))
+  const ext = path.extname(t.file)
+  const part = `${t.file}.part${ext}`
+  const mine = [part, project, scratch]
+  for (const p of mine) live.add(p)
+  try {
+    // the media go in first, as copies, so build can read them (a clip's length, a picture's size)
+    const names = mediaNames(t.props, publicDir)
+    const media = Object.fromEntries(names.map(name => [name, path.join(project, name)]))
+    for (const name of names) copyInto(path.join(publicDir, name), media[name])
+    const mod = await import(pathToFileURL(hfSceneFile(hfDir, t.comp)).href)
+    if (typeof mod.build !== 'function') fail(`scene ${t.comp} has no build(props, ctx) export`)
+    let built
+    try {
+      built = await mod.build(t.props, { ...frame, seconds, look: t.props.theme, media, scratch })
+    } catch (e) {
+      fail(`scene ${t.comp} could not build: ${firstLines(e?.message ?? e)}`)
+    }
+    const files = built?.files
+    if (!files || typeof files !== 'object' || !(typeof files['index.html'] === 'string' || Buffer.isBuffer(files['index.html']))) fail(`scene ${t.comp} gave no index.html in its files`)
+    // a scene file at a media path (or inside a media folder), however it is spelled, would overwrite the media
+    const taken = Object.values(media)
+    for (const rel of Object.keys(files)) {
+      const dest = path.resolve(project, rel)
+      if (taken.some(m => dest === m || dest.startsWith(m + path.sep))) fail(`scene ${t.comp} wrote ${rel}, which is a media path; a scene never writes its media`)
+    }
+    writeProject(project, files)
+    needEngine(run)
+    renderProject({ dir: project, out: part, ...frame, seconds, quality: profile.hfQuality ?? 'high', still: still ? t.frame / fps : null, workers, run })
+    const bad = renderMismatch(probeRender(part), { ...frame, frames: Math.round(seconds * fps), profile: profile.name }, still)
+    if (bad) fail(bad)
+    fs.renameSync(part, t.file)
+  } catch (e) {
+    // a scene module that does not load (a syntax error) or a file that cannot be written also names the shot
+    fail(`${t.shot.name}: ${e instanceof MotionError ? e.message : firstLines(e?.message ?? e)}`)
+  } finally {
+    for (const p of mine) {
+      fs.rmSync(p, { recursive: true, force: true })
+      live.delete(p)
+    }
+  }
+}

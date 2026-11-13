@@ -10,7 +10,7 @@ import { test } from 'node:test';
 import { loadConfig } from '../../core/lib/project.mjs';
 import { runtimeName } from '../../core/lib/foundation.mjs';
 import { ocrStats } from '../lib/ocr.mjs';
-import { cutStampOf, writeStamp } from '../lib/stamp.mjs';
+import { PREVIEW_CLOCK, cutStampOf, writeStamp } from '../lib/stamp.mjs';
 import { qa } from '../qa.mjs';
 import { ffFixture } from '../../core/test/ff-fixture.mjs';
 
@@ -51,7 +51,7 @@ function project({ video = {}, cut = {}, beats = null, loud = 0, motion = null }
   fs.writeFileSync(file, JSON.stringify(raw));
   if (motion) fs.writeFileSync(path.join(root, 'motion.json'), JSON.stringify(motion));
   // the preview as yt cut preview leaves it: stamped with the cut list it was made from
-  writeStamp(path.join(prev, 'cut-focus.mp4'), cutStampOf({ raw, file, root }), { cut: file });
+  writeStamp(path.join(prev, 'cut-focus.mp4'), cutStampOf({ raw, file, root }), { cut: file, clock: PREVIEW_CLOCK });
   const ctx = () => ({ root, config: loadConfig(root).config, file, raw: JSON.parse(fs.readFileSync(file, 'utf8')) });
   return { root, out: path.join(out, 'gate'), clip, file, raw, ctx, write: (r) => fs.writeFileSync(file, JSON.stringify(r)) };
 }
@@ -156,6 +156,41 @@ test('waivers whose beat source changed since the last gate are listed in the re
   assert.match(fs.readFileSync(r.files.html, 'utf8'), /a held result/);
   // the gate that listed it records the new file, so the next one is quiet
   assert.deepEqual((await gate(p)).waiversChanged, []);
+});
+
+test('a HyperFrames beat gets one "prop checks skipped" note and no late-element, but illustration-label still runs on it', { skip, timeout: 120000 }, async () => {
+  const lines = [{ text: 'same', at: 0.3 }, { text: 'last', at: 2.8 }];
+  const p = project({ motion: { defaults: {}, shots: [
+    { name: 'card1', composition: 'Card', beat: 1, props: { lines } },
+    { name: 'tv2', composition: 'IntoTheScreen', engine: 'hyperframes', beat: 2, props: { illustration: true, lines } },
+  ] }, beats: [
+    { scene: 'S1', label: 'One', src: 'G', in: 0, dur: 3, type: 'graphic' },
+    { scene: 'S2', label: 'Two', src: 'G', in: 3, dur: 3, type: 'graphic' },
+  ] });
+  const r = await gate(p);
+  const on = (n, rule) => r.flags.filter((f) => f.beat === n && f.rule === rule);
+  assert.equal(on(1, 'late-element').length, 1, 'the Remotion beat with the same props is still checked');
+  assert.deepEqual(on(2, 'late-element'), [], JSON.stringify(r.flags.map((f) => [f.beat, f.rule])));
+  const note = on(2, 'hf-props');
+  assert.equal(note.length, 1);
+  assert.equal(note[0].severity, 'info');
+  assert.equal(note[0].evidence, 'prop checks skipped: HyperFrames scene');
+  assert.deepEqual(on(1, 'hf-props'), []);
+  assert.equal(on(2, 'illustration-label').length, 1, 'illustration-label reads text props, so it still runs');
+});
+
+test('quote-source is an honesty rule, so it still runs on a HyperFrames Quote shot', { skip, timeout: 120000 }, async () => {
+  const p = project({ motion: { defaults: {}, shots: [
+    { name: 'q2', composition: 'Quote', engine: 'hyperframes', beat: 2, props: { text: 'it works', who: 'the owner' } },
+  ] }, beats: [
+    { scene: 'S1', label: 'One', src: 'A', in: 0, dur: 3 },
+    { scene: 'S2', label: 'Two', src: 'G', in: 3, dur: 3, type: 'graphic' },
+  ] });
+  const r = await gate(p);
+  const on = (n, rule) => r.flags.filter((f) => f.beat === n && f.rule === rule);
+  assert.equal(on(2, 'hf-props').length, 1);
+  assert.equal(on(2, 'quote-source').length, 1, JSON.stringify(r.flags.map((f) => [f.beat, f.rule])));
+  assert.match(on(2, 'quote-source')[0].evidence, /props\.source/);
 });
 
 test('a late element in a motion shot and the same graphic twice are errors; a refrain is let through', { skip, timeout: 120000 }, async () => {
@@ -402,6 +437,19 @@ test('a preview made from another cut list, or with no stamp, is refused by the 
   const n = (await gate(u)).flags.find((x) => x.rule === 'stale-preview');
   assert.equal(n?.severity, 'error');
   assert.match(n.evidence, /no cut stamp/);
+});
+
+test('a preview built on the old clock (a stamp with no frame clock) is refused, even outside the gate', { skip, timeout: 120000 }, async () => {
+  const p = project();
+  const side = path.join(p.out, 'preview', 'cut-focus.mp4.cut-stamp.json');
+  const { clock, ...old } = JSON.parse(fs.readFileSync(side, 'utf8'));
+  assert.equal(clock, 'frames', 'a preview as yt cut preview leaves it now');
+  assert.ok(!(await gate(p, { gate: false })).flags.some((x) => x.rule === 'stale-preview'));
+  fs.writeFileSync(side, JSON.stringify(old));
+  const r = await gate(p, { gate: false });
+  const f = r.flags.find((x) => x.rule === 'stale-preview');
+  assert.equal(f?.severity, 'error');
+  assert.match(f.evidence, /^the preview was built on the old clock; rebuild it with yt cut preview --focus; pixel checks skipped$/);
 });
 
 test('the QA report says which cut list it was made from', { skip, timeout: 120000 }, async () => {
