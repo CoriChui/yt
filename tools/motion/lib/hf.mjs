@@ -32,14 +32,20 @@ const RESOLUTIONS = { '1920x1080': '1080p', '3840x2160': '4k', '2560x1440': '144
 /** The local CLI. */
 export const hfBin = () => path.join(motionDir, 'node_modules', '.bin', 'hyperframes')
 
-/** Writes a project folder: { 'index.html': text, 'vendor/x.js': text | Buffer }. A path that leaves the folder is refused. */
+/**
+ * Writes a project folder: { 'index.html': text, 'vendor/x.js': text | Buffer, 'frames/f0.png': { file: '/abs/f0.png' } }.
+ * A { file } value is copied from disk (a clone where the disk can, never a link), so big files never sit in memory.
+ * A path that leaves the folder is refused.
+ */
 export function writeProject(dir, files) {
   const root = path.resolve(dir)
   for (const [rel, data] of Object.entries(files)) {
     const dest = path.resolve(root, rel)
     if (dest !== root && !dest.startsWith(root + path.sep)) fail(`project file ${rel} is outside the project folder`)
     fs.mkdirSync(path.dirname(dest), { recursive: true })
-    fs.writeFileSync(dest, data)
+    if (typeof data === 'string' || Buffer.isBuffer(data)) fs.writeFileSync(dest, data)
+    else if (typeof data?.file === 'string' && fs.existsSync(data.file) && fs.statSync(data.file).isFile()) fs.copyFileSync(data.file, dest, fs.constants.COPYFILE_FICLONE)
+    else fail(`project file ${rel} is not text, a Buffer or { file } naming a file that exists`)
   }
 }
 

@@ -22,13 +22,14 @@ export function backdropCss(look) {
 
 /**
  * The index.html of a composition. The root takes the frame's width, height, fps and length from ctx, so the render
- * is the profile's size. `css` styles the page, `body` is the HTML inside the root, `script` adds tweens to `tl`, a
- * paused GSAP timeline that always spans the whole shot.
+ * is the profile's size. `head` goes in the head after the timeline library (more script tags: three.js, the 3D
+ * stage), `css` styles the page, `body` is the HTML inside the root, `script` adds tweens to `tl`, a paused GSAP
+ * timeline that always spans the whole shot.
  */
-export function page(ctx, { css = '', body = '', script = '' } = {}) {
+export function page(ctx, { head = '', css = '', body = '', script = '' } = {}) {
   const { width: w, height: h, fps, seconds } = ctx
   return `<!doctype html>
-<html><head><meta charset="utf-8"><script src="./vendor/gsap.min.js"></script>
+<html><head><meta charset="utf-8"><script src="./vendor/gsap.min.js"></script>${head}
 <style>html,body{margin:0;background:#000}#root{position:relative;overflow:hidden;width:${w}px;height:${h}px;${backdropCss(ctx.look)}}${css}</style></head>
 <body><div id="root" data-composition-id="root" data-width="${w}" data-height="${h}" data-start="0" data-duration="${seconds}" data-fps="${fps}">${body}</div>
 <script>

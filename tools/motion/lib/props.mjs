@@ -82,6 +82,13 @@ const HF_CHECKS = {
     if (!isStr(p.heading)) bad('needs heading')
     if (p.image !== undefined && !isStr(p.image)) bad('image is a picture ("file:~/path.png")')
   },
+  // the game on a small TV, a push in, and a hard cut to the clip at full frame
+  IntoTheScreen(p, bad) {
+    if (!isStr(p.clip)) bad('needs clip')
+    if (p.clipStart !== undefined && !(isNum(p.clipStart) && p.clipStart >= 0)) bad('clipStart is where the clip starts playing, in seconds (0 or more)')
+    if (p.cutAt !== undefined && !(isNum(p.cutAt) && p.cutAt > 0 && (!isNum(p.seconds) || p.cutAt <= p.seconds))) bad(`cutAt is a time inside the shot, in seconds (more than 0, up to ${isNum(p.seconds) ? +p.seconds.toFixed(3) : 'the shot length'}); left out, it is 85% of the shot`)
+    if (p.device !== undefined && p.device !== 'crt-grey') bad('device is "crt-grey" (the only one so far)')
+  },
 }
 
 /**

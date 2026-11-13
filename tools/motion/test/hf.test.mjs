@@ -43,6 +43,18 @@ test('writeProject writes nested files under the folder and refuses paths that l
   assert.throws(() => writeProject(dir, { '../escape.txt': 'x' }), MotionError)
 })
 
+test('writeProject copies a { file } value from disk (a copy, not a link) and refuses a missing one', () => {
+  const dir = tmp()
+  const src = path.join(tmp(), 'f00000.png')
+  fs.writeFileSync(src, 'frame')
+  writeProject(dir, { 'frames/f00000.png': { file: src } })
+  const dest = path.join(dir, 'frames/f00000.png')
+  assert.equal(fs.readFileSync(dest, 'utf8'), 'frame')
+  assert.notEqual(fs.statSync(dest).ino, fs.statSync(src).ino)
+  assert.throws(() => writeProject(dir, { 'x.png': { file: path.join(dir, 'nope.png') } }), MotionError)
+  assert.throws(() => writeProject(dir, { 'x.png': { nope: true } }), MotionError)
+})
+
 test('renderProject calls the CLI with render, the frame args and HF_ENV merged into the env', () => {
   const dir = tmp()
   const out = path.join(tmp(), 'shot.draft.mp4')

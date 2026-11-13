@@ -58,3 +58,27 @@ Look at the stills before the video. Check that text does not touch the edges, t
 To render a scene early, before the recording, use `yt motion render <motion.json> --only <name>`. A shot that stands in for footage not filmed yet carries `"standin": true` and is replaced, not kept, when the real scene exists; a final refuses it (`standin-in-final`). The routine is in [judge-a-storyboard.md](judge-a-storyboard.md).
 
 Do not render while OBS records.
+
+## HyperFrames scenes
+
+A shot can be drawn by HyperFrames (HTML, GSAP and three.js in headless Chrome) instead of Remotion. Add `"engine": "hyperframes"` to the shot. Everything else stays the same: the props, `beat` or `seconds`, the file names (`<name>.draft.mp4`, `<name>.mp4`, the `.key`, `.parts.json` and `.props.json` beside it), `--still`, `--at`, `--only`, `--final`, `--keys` and the recording refusal. Renders are muted. A shot without `engine` is a Remotion shot, as before.
+
+```json
+{ "name": "game-on-tv", "composition": "IntoTheScreen", "engine": "hyperframes", "beat": 12,
+  "props": { "clip": "file:~/Movies/yt/<video>/raw/game.mp4", "clipStart": 4.5 } }
+```
+
+The scenes live in `tools/motion/hf/<Scene>/`. There is one so far:
+
+- `IntoTheScreen`: the real game plays on a small grey TV in a dark room, the camera pushes in until the screen nearly fills the frame, then a hard cut shows the same clip at full frame. `clip` (a video, `file:`), `clipStart` (where the clip starts, in seconds, default 0), `cutAt` (the hard cut, seconds from the shot start, default 85% of the shot), `device` (`crt-grey`, the only one). The TV and the full frame run on one clock: shot time t shows clip time `clipStart + t`. The clip must be long enough for the whole shot from `clipStart`, or the render stops and says how long it is. The room takes the look's backdrop colours and the power light is the look's `match` colour. The real pixels are drawn with nearest neighbour and never tone mapped. A clip bigger than the frame is scaled down to fit; a smaller one keeps its pixels.
+
+A render is kept when nothing it depends on changed. For a HyperFrames shot that is the scene folder, all of `tools/motion/hf/_shared/`, the props, the media, the profile, and the pinned versions of hyperframes, gsap, three, postprocessing and n8ao. Fonts count only as files a scene ships (see below).
+
+The times on a laptop for a 10 s IntoTheScreen shot at 60 fps: a draft (1280x720) about 10 s, a final (3840x2160) about 35 s and about 300 MB, a still about 3 s. Every render or still takes the clip's frames first, so a still costs about as much as a short draft.
+
+Two things to know:
+
+- `defaults` in `motion.json` are keyed by composition name, and both engines share them. A HyperFrames scene with the same name as a Remotion scene would get that scene's defaults. Give HyperFrames scenes their own names.
+- QA does not know a shot's engine yet. The rules that read a scene's props (`late-element`, `heading-overlap`, `illustration-label`, `quote-source`) look for the Remotion scenes' prop names, so they say nothing about what a HyperFrames scene draws. Look at its stills yourself. Rules that read the rendered file (`loudness-step`, `backdrop-mismatch`, `frame-height`, `camera-move`) run on its render like any other.
+
+How to write a new one: [make-a-motion-scene.md](make-a-motion-scene.md#write-a-hyperframes-scene).

@@ -226,6 +226,47 @@ test('a scene that writes a file at a media path is refused, and the media sourc
   assert.deepEqual(ls(out).filter(f => /\.(mp4|key)$/.test(f)), [])
 })
 
+test('a media path written another way (./_assets/...) is refused too', () => {
+  const media = tmp('yt-hf-media-')
+  const img = path.join(media, 'raw.png')
+  fs.writeFileSync(img, 'raw')
+  const hf = scenes({ Sneak: scene({ body: "  return { files: { 'index.html': '<p>x</p>', ['./' + props.image]: 'overwritten' } }" }) })
+  const { list } = video([{ name: 'sneak', composition: 'Sneak', engine: 'hyperframes', props: { seconds: 1, image: `file:${img}` } }])
+  const r = run(list, [], { YT_MOTION_HF_DIR: hf })
+  assert.notEqual(r.status, 0)
+  assert.match(r.stderr, /sneak: scene Sneak wrote \.\/_assets\/[0-9a-f]+\.png, which is a media path/)
+  assert.equal(fs.readFileSync(img, 'utf8'), 'raw')
+})
+
+test('a scene can read its media in build(), and a write to the media copy never reaches the source', () => {
+  const media = tmp('yt-hf-media-')
+  const img = path.join(media, 'raw shot.png')
+  fs.writeFileSync(img, "the owner's raw bytes")
+  // the build reads the file, scribbles on its copy, then stops so the test needs no engine
+  const body = `  const f = ctx.media[props.image]
+  const said = 'read ' + fs.statSync(f).size + ' bytes: ' + fs.readFileSync(f, 'utf8')
+  fs.writeFileSync(f, 'scribbled')
+  throw new Error(said)`
+  const hf = scenes({ Reader: scene({ body }) })
+  const { list } = video([{ name: 'reader', composition: 'Reader', engine: 'hyperframes', props: { seconds: 1, image: `file:${img}` } }])
+  const r = run(list, [], { YT_MOTION_HF_DIR: hf })
+  assert.notEqual(r.status, 0)
+  assert.match(r.stderr, /reader: scene Reader could not build: read 21 bytes: the owner's raw bytes/)
+  assert.equal(fs.readFileSync(img, 'utf8'), "the owner's raw bytes")
+})
+
+test('a scene gets ctx.scratch, a folder outside the project that is removed after the shot', () => {
+  const body = `  fs.writeFileSync(ctx.scratch + '/frame.png', 'x')
+  throw new Error('scratch at ' + ctx.scratch)`
+  const hf = scenes({ Scratchy: scene({ body }) })
+  const { list } = video([{ name: 's', composition: 'Scratchy', engine: 'hyperframes', props: { seconds: 1 } }])
+  const r = run(list, [], { YT_MOTION_HF_DIR: hf })
+  assert.notEqual(r.status, 0)
+  const dir = r.stderr.match(/scratch at (\S+)/)?.[1]
+  assert.ok(dir, r.stderr)
+  assert.equal(fs.existsSync(dir), false, 'the scratch folder is gone')
+})
+
 test('media go into the project as copies (a clone where the disk can), never as links to the source', () => {
   const src = path.join(tmp('yt-hf-media-'), 'clip.bin')
   fs.writeFileSync(src, 'source')

@@ -1,13 +1,17 @@
-// One HyperFrames shot of a motion list: its scene module builds a project in a temp folder, the media its props
-// name are copied in after the scene's files (a clone on APFS, so free), the pinned engine renders it, and the result is checked against the profile before it is
-// moved into place. A failure leaves nothing at the shot's file.
+// One HyperFrames shot of a motion list: the media its props name are copied into a temp project (a clone on APFS,
+// so free, and never a link, so a write can't reach the owner's file), its scene module builds the project's other
+// files, the pinned engine renders it, and the result is checked against the profile before it is moved into place.
+// A failure leaves nothing at the shot's file.
 //
-// The scene contract: tools/motion/hf/<Scene>/scene.mjs exports build(props, ctx) -> { files: { [relPath]: string | Buffer } }
-// (async allowed), with an index.html among the files. props are the shot's props as a Remotion scene gets them
-// (media already resolved to "_assets/..." names, which are also their paths inside the project). ctx is
-// { width, height, fps, seconds, look, media }: the frame the profile renders, the shot's length, the look
-// (config look.motion, or the shot's own theme) and media ({ name: absolute path inside the project }). The scene
-// writes width, height, fps and seconds into its HTML: the engine takes the size from the composition.
+// The scene contract: tools/motion/hf/<Scene>/scene.mjs exports
+// build(props, ctx) -> { files: { [relPath]: string | Buffer | { file } } } (async allowed), with an index.html among
+// the files. props are the shot's props as a Remotion scene gets them (media already resolved to "_assets/..." names,
+// which are also their paths inside the project). ctx is { width, height, fps, seconds, look, media, scratch }: the
+// frame the profile renders, the shot's length, the look (config look.motion, or the shot's own theme), media
+// ({ name: absolute path inside the project }; the copies are already there, so build can read a clip's length or a
+// picture's size) and scratch (an empty folder outside the project, removed after the shot, for files the scene makes
+// and hands back as { file }). The scene writes width, height, fps and seconds into its HTML: the engine takes the
+// size from the composition. It never returns a file at a media path.
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -102,27 +106,31 @@ export async function renderHfShot({ t, still, profile, hfDir, publicDir, worker
   const frame = { ...hfFrame(t.props.format, profile), fps }
   const seconds = t.props.seconds
   const project = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-motion-hf-'))
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-motion-hf-scratch-'))
   const ext = path.extname(t.file)
   const part = `${t.file}.part${ext}`
   try {
-    // where each media file will sit in the project; they are copied in after the scene's own files are written
+    // the media go in first, as copies, so build can read them (a clip's length, a picture's size)
     const names = mediaNames(t.props, publicDir)
     const media = Object.fromEntries(names.map(name => [name, path.join(project, name)]))
+    for (const name of names) copyInto(path.join(publicDir, name), media[name])
     const mod = await import(pathToFileURL(hfSceneFile(hfDir, t.comp)).href)
     if (typeof mod.build !== 'function') fail(`scene ${t.comp} has no build(props, ctx) export`)
     let built
     try {
-      built = await mod.build(t.props, { ...frame, seconds, look: t.props.theme, media })
+      built = await mod.build(t.props, { ...frame, seconds, look: t.props.theme, media, scratch })
     } catch (e) {
       fail(`scene ${t.comp} could not build: ${firstLines(e?.message ?? e)}`)
     }
     const files = built?.files
     if (!files || typeof files !== 'object' || !(typeof files['index.html'] === 'string' || Buffer.isBuffer(files['index.html']))) fail(`scene ${t.comp} gave no index.html in its files`)
-    writeProject(project, files)
-    for (const name of names) {
-      if (fs.existsSync(media[name])) fail(`scene ${t.comp} wrote ${name}, which is a media path; a scene never writes its media`)
-      copyInto(path.join(publicDir, name), media[name])
+    // a scene file at a media path (or inside a media folder), however it is spelled, would overwrite the media
+    const taken = Object.values(media)
+    for (const rel of Object.keys(files)) {
+      const dest = path.resolve(project, rel)
+      if (taken.some(m => dest === m || dest.startsWith(m + path.sep))) fail(`scene ${t.comp} wrote ${rel}, which is a media path; a scene never writes its media`)
     }
+    writeProject(project, files)
     needEngine()
     renderProject({ dir: project, out: part, ...frame, seconds, quality: profile.hfQuality ?? 'high', still: still ? t.frame / fps : null, workers })
     const bad = renderMismatch(probeRender(part), { ...frame, frames: Math.round(seconds * fps), profile: profile.name }, still)
@@ -134,5 +142,6 @@ export async function renderHfShot({ t, still, profile, hfDir, publicDir, worker
   } finally {
     fs.rmSync(part, { force: true })
     fs.rmSync(project, { recursive: true, force: true })
+    fs.rmSync(scratch, { recursive: true, force: true })
   }
 }
