@@ -13,7 +13,7 @@ import { builtPreview } from '../lib/built.mjs'
 import { draftPaths, draftPictures, draftState, makeDraft, readDraft, RECORDING_MESSAGE } from '../lib/draft.mjs'
 
 const hasFfmpeg = spawnSync('ffmpeg', ['-version']).status === 0
-const hasSay = spawnSync('say', ['-v', '?']).status === 0
+const hasSay = spawnSync('say', ['-v', '?'], { timeout: 10000, killSignal: 'SIGKILL' }).status === 0 // a stuck speech service skips, never hangs the suite
 const skip = !hasFfmpeg && 'no ffmpeg'
 
 /** A video folder with a 3 beat cut: one voiced line on beat 1 (2 s), none on beat 2 (3 s), one on beat 3 (2 s). */
