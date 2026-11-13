@@ -15,7 +15,7 @@ import { focusDir, pickFocus } from '../../roughcut/focus.mjs'
 import { readCut } from '../../roughcut/lib/cut.mjs'
 import { shotsByBeat } from '../../roughcut/lib/shot-beats.mjs'
 import { profileFile, readKey } from '../../motion/lib/cache.mjs'
-import { isStandin as standinShot } from '../../motion/src/standin.mjs'
+import { isStandin as standinShot } from '../../motion/lib/standin.mjs'
 
 const RENDER = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'motion', 'render.mjs')
 

@@ -139,3 +139,7 @@ test('the phone check reads non-Latin card text: it is not readable unless OCR r
   assert.deepEqual(notRead(["It's done."], ['Its done']), [])
   assert.deepEqual(notRead(['One page, one timer'], ['nothing']), ['One page, one timer'])
 })
+
+test('src/ holds only Remotion code: no .mjs helper is left in src/ or src/kit/', () => {
+  assert.deepEqual(files(src).filter(f => f.endsWith('.mjs')), [])
+})

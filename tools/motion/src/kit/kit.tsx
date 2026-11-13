@@ -7,13 +7,13 @@ import { AbsoluteFill, spring, useCurrentFrame, useVideoConfig } from 'remotion'
 
 import { Backdrop, DESIGN, useScale } from '../parts';
 import { Theme } from '../theme';
-import { alpha, shade } from './colors.mjs';
-import { EASE, clamp01, lerp, mv, ramp } from './ease.mjs';
-import { TOKENS, driftRate, mergeTokens } from './tokens.mjs';
-import { bump, chain, creep, crowd, dimLevel, driftScale, grainStep, holdFor, markK, onVoice, speedOf, startsFor } from './timing.mjs';
+import { alpha, shade } from '../../lib/kit/colors.mjs';
+import { EASE, clamp01, lerp, mv, ramp } from '../../lib/kit/ease.mjs';
+import { TOKENS, driftRate, mergeTokens } from '../../lib/kit/tokens.mjs';
+import { bump, chain, creep, crowd, dimLevel, driftScale, grainStep, holdFor, markK, onVoice, speedOf, startsFor } from '../../lib/kit/timing.mjs';
 
 export { EASE, TOKENS, bump, chain, clamp01, creep, crowd, dimLevel, driftRate, holdFor, lerp, markK, mergeTokens, mv, onVoice, ramp, startsFor };
-export { durFor } from './tokens.mjs';
+export { durFor } from '../../lib/kit/tokens.mjs';
 
 export type Tokens = typeof TOKENS;
 export type Rect = { x: number; y: number; w: number; h: number };

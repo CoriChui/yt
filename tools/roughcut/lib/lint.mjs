@@ -5,7 +5,7 @@ import { existsSync } from 'node:fs'
 import { expandHome } from '../../core/lib/project.mjs'
 import { memeSettings } from '../../meme/lib/py.mjs'
 import { vaultIds } from '../../meme/lib/vault.mjs'
-import { standinFlagProblem } from '../../motion/src/standin.mjs'
+import { standinFlagProblem } from '../../motion/lib/standin.mjs'
 import { readCut } from './cut.mjs'
 import { fmtSource, fmtTimeline, rawStarts } from './timeline.mjs'
 

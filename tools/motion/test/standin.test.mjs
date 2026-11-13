@@ -8,7 +8,7 @@ import path from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { sceneProblems } from '../lib/props.mjs'
-import { isStandin, standinFlagProblem, standInHeading } from '../src/standin.mjs'
+import { isStandin, standinFlagProblem, standInHeading } from '../lib/standin.mjs'
 import { checkIllustrations } from '../../roughcut/lib/qa-words.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))

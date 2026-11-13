@@ -9,8 +9,8 @@ import React from 'react';
 import { useT } from './common';
 import { Enter, Surface, mv, ramp, useTokens } from './kit';
 import type { Tokens } from './kit';
-import { pieces, sheetSize } from './notesText.mjs';
-import { notesExtent } from './heading.mjs';
+import { pieces, sheetSize } from '../lib/notesText.mjs';
+import { notesExtent } from '../lib/heading.mjs';
 import { Fit, Heading, Scene } from './sceneKit';
 import { Theme, useTheme } from './theme';
 

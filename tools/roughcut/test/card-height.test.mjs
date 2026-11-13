@@ -8,7 +8,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { headingLayout } from '../../motion/src/heading.mjs';
+import { headingLayout } from '../../motion/lib/heading.mjs';
 import { main } from '../../motion/render.mjs';
 import { backdropModel, contentBox, heightVerdict } from '../lib/qa-height.mjs';
 import { DEFAULT_QA } from '../lib/qa-config.mjs';

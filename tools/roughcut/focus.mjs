@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 
 import { expandHome } from '../core/lib/project.mjs';
 import { pickRender } from '../motion/lib/cache.mjs';
-import { backdropOf, edgeColor, shotBox } from '../motion/src/backdrop.mjs';
+import { backdropOf, edgeColor, shotBox } from '../motion/lib/backdrop.mjs';
 import { main as renderShots } from '../motion/render.mjs';
 
 import { readCut } from './lib/cut.mjs';

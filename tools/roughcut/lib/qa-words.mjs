@@ -7,7 +7,7 @@
 // A shot's props.verbatim lists the dotted paths of text that is quoted as it was written; those are exempt from the word list.
 // All three are warnings; qa.severity can promote one.
 
-import { standInHeading } from '../../motion/src/standin.mjs';
+import { standInHeading } from '../../motion/lib/standin.mjs';
 
 const SKIP_KEYS =new Set(['file', 'source', 'image', 'frames', 'trace', 'src', 'video', 'color', 'kind', 'composition', 'id']);
 const escape = (w) => String(w).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');

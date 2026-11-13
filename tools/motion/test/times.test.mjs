@@ -3,9 +3,9 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { startsFor } from '../src/kit/timing.mjs'
+import { startsFor } from '../lib/kit/timing.mjs'
 import { shotProps } from '../lib/shots.mjs'
-import { tokensFromConfig } from '../src/kit/tokens.mjs'
+import { tokensFromConfig } from '../lib/kit/tokens.mjs'
 import { loadConfig } from '../../core/lib/project.mjs'
 
 const { config } = loadConfig(null)

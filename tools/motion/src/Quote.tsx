@@ -8,8 +8,8 @@ import React from 'react';
 import { reveal, useT } from './common';
 import { Enter, dimLevel, markK, onVoice, revealStyle, startsFor, useTokens } from './kit';
 import type { Tokens } from './kit';
-import { fitSize, RATIO } from './layout.mjs';
-import { doneAt, markedWords } from './quoteMarks.mjs';
+import { fitSize, RATIO } from '../lib/layout.mjs';
+import { doneAt, markedWords } from '../lib/quoteMarks.mjs';
 import { Scene } from './sceneKit';
 import { Theme, useTheme } from './theme';
 

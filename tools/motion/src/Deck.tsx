@@ -7,11 +7,11 @@ import React from 'react';
 import { Img, OffthreadVideo, Sequence, staticFile, useVideoConfig } from 'remotion';
 
 import { useT } from './common';
-import { CARD, deckPose, deckProgress } from './deck.mjs';
+import { CARD, deckPose, deckProgress } from '../lib/deck.mjs';
 import { Enter, Surface, bump, onVoice, startsFor, useTokens } from './kit';
 import type { Tokens } from './kit';
-import { fitSize } from './layout.mjs';
-import { deckExtent } from './heading.mjs';
+import { fitSize } from '../lib/layout.mjs';
+import { deckExtent } from '../lib/heading.mjs';
 import { Fit, Heading, Scene } from './sceneKit';
 import { Theme, useTheme } from './theme';
 

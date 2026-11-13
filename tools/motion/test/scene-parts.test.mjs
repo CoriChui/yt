@@ -3,11 +3,11 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import { sceneProblems, CHECKED_SCENES } from '../lib/props.mjs'
-import { CARD, deckBehind, deckPose, deckProgress } from '../src/deck.mjs'
-import { FILL, FILL_MARGIN, fitSize, RATIO, rowsOf, stack } from '../src/layout.mjs'
-import { loopPath } from '../src/loop.mjs'
-import { pieces, sheetRows, sheetSize } from '../src/notesText.mjs'
-import { doneAt, markedWords, wordsShown } from '../src/quoteMarks.mjs'
+import { CARD, deckBehind, deckPose, deckProgress } from '../lib/deck.mjs'
+import { FILL, FILL_MARGIN, fitSize, RATIO, rowsOf, stack } from '../lib/layout.mjs'
+import { loopPath } from '../lib/loop.mjs'
+import { pieces, sheetRows, sheetSize } from '../lib/notesText.mjs'
+import { doneAt, markedWords, wordsShown } from '../lib/quoteMarks.mjs'
 
 // ---- layout
 
@@ -250,7 +250,7 @@ test('prop checks: Notes', () => {
 })
 
 test('Doodle exit: with a hold it starts at + hold; without one it ends with the shot, so the stage is never left empty', async () => {
-  const { exitStart } = await import('../src/popMotion.mjs')
+  const { exitStart } = await import('../lib/popMotion.mjs')
   assert.equal(exitStart({ at: 0.3, hold: 2.2 }, 4, 0.44), 2.5)
   assert.ok(Math.abs(exitStart({ at: 0.3 }, 4, 0.44) - 3.56) < 1e-9)
   assert.ok(Math.abs(exitStart({ at: 0.3 }, 7, 0.44) - 6.56) < 1e-9, 'a longer shot, a later exit')

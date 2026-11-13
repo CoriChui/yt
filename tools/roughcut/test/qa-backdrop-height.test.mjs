@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { backdropOf } from '../../motion/src/backdrop.mjs';
+import { backdropOf } from '../../motion/lib/backdrop.mjs';
 import { backdropModel, checkHeights, contentBox, heightVerdict, unionBox } from '../lib/qa-height.mjs';
 import { beatEdge, checkBackdropEdges, commonColour, cornerColours } from '../lib/qa-backdrop.mjs';
 import { DEFAULT_MOTION, DEFAULT_QA } from '../lib/qa-config.mjs';

@@ -6,12 +6,12 @@
 import React from 'react';
 import { AbsoluteFill, Img, interpolate, staticFile, useVideoConfig } from 'remotion';
 
-import { backdropOf, shotBox, shotRadius, shotShadow } from './backdrop.mjs';
+import { backdropOf, shotBox, shotRadius, shotShadow } from '../lib/backdrop.mjs';
 import { useT } from './common';
 import { driftRate, mergeTokens } from './kit';
 import type { Tokens } from './kit';
 import { Backdrop, Frame, Loop } from './parts';
-import { contentArea, headingBox } from './heading.mjs';
+import { contentArea, headingBox } from '../lib/heading.mjs';
 import { Heading } from './sceneKit';
 import { Theme, useTheme } from './theme';
 

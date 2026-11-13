@@ -26,7 +26,7 @@ import { focusDir, pickFocus } from './focus.mjs';
 import { memeBeatGains } from './lib/meme-levels.mjs';
 import { musicBed } from './lib/music.mjs';
 import { atempo } from './lib/retime.mjs';
-import { backdropOf, edgeHex } from '../motion/src/backdrop.mjs';
+import { backdropOf, edgeHex } from '../motion/lib/backdrop.mjs';
 import { slateFile } from './lib/slate.mjs';
 import { PREVIEW_CLOCK, cutStampOf, writeStamp } from './lib/stamp.mjs';
 import { PREVIEW_FPS, beatWhere, fmtTimeline, previewSpans, timelineStarts } from './lib/timeline.mjs';

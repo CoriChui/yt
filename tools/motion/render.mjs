@@ -34,7 +34,7 @@ import { hfVersions as installedHfVersions } from './lib/hf.mjs'
 import { hfSceneFile, renderHfShot } from './lib/hf-shot.mjs'
 import { sceneProblems } from './lib/props.mjs'
 import { lengthOf, shotProps } from './lib/shots.mjs'
-import { isStandin, standinFlagProblem } from './src/standin.mjs'
+import { isStandin, standinFlagProblem } from './lib/standin.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const CONCURRENCY = 6

@@ -5,7 +5,7 @@
 
 import { timesProp } from '../../audio/lib/word-times.mjs'
 import { beatFrames, rawSpan } from '../../roughcut/lib/timeline.mjs'
-import { tokensFromConfig } from '../src/kit/tokens.mjs'
+import { tokensFromConfig } from './kit/tokens.mjs'
 
 /**
  * props.seconds, else the timeline length of the cut-list beat the shot names (1-based number or label

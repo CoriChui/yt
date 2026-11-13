@@ -29,7 +29,7 @@
 import { runtimeName } from '../../core/lib/foundation.mjs';
 import { norm } from './verify.mjs';
 
-/** How a pop card comes in and goes (motion/src/Focus.tsx Pop, motion/src/popMotion.mjs). */
+/** How a pop card comes in and goes (motion/src/Focus.tsx Pop, motion/lib/popMotion.mjs). */
 export const POP_ENTER = new Set(['pop', 'rise']);
 export const POP_EXIT = new Set(['slide-right', 'fade']);
 /** The highlight kinds: each has one style, drawn when its words are spoken (see motion/src/Focus.tsx). */

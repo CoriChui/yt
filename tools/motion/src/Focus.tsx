@@ -5,10 +5,10 @@
 import React from 'react';
 import { AbsoluteFill, Easing, Img, OffthreadVideo, interpolate, spring, staticFile, useVideoConfig } from 'remotion';
 
-import { backdropOf, shotRadius, shotShadow } from './backdrop.mjs';
+import { backdropOf, shotRadius, shotShadow } from '../lib/backdrop.mjs';
 import { easeOut, reveal, useT } from './common';
 import { Backdrop } from './parts';
-import { fadeOut, riseIn, slideGone, SLIDE_SEC } from './popMotion.mjs';
+import { fadeOut, riseIn, slideGone, SLIDE_SEC } from '../lib/popMotion.mjs';
 import { Theme, useTheme } from './theme';
 
 type Rect = { x: number; y: number; w: number; h: number };

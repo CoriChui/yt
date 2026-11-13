@@ -4,9 +4,9 @@
 import React from 'react';
 import { AbsoluteFill, interpolate, useVideoConfig } from 'remotion';
 
-import { backdropCss, backdropOf, edgeCss, gridStyle } from './backdrop.mjs';
+import { backdropCss, backdropOf, edgeCss, gridStyle } from '../lib/backdrop.mjs';
 import { easeOut, reveal } from './common';
-import { loopPath } from './loop.mjs';
+import { loopPath } from '../lib/loop.mjs';
 import { Theme } from './theme';
 
 export const DESIGN = { w: 1920, h: 1080 };

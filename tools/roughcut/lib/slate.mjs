@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
-import { backdropArgs, backdropOf } from '../../motion/src/backdrop.mjs';
+import { backdropArgs, backdropOf } from '../../motion/lib/backdrop.mjs';
 
 /** The lines a slate shows. */
 export function slateText(beat) {

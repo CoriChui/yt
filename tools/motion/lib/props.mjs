@@ -2,9 +2,9 @@
 // ("Quote: needs source") and not as a blank frame or a crash inside the renderer. Pure: props in, a list of
 // problems out. Scenes that are not listed here are not checked. HyperFrames scenes (tools/motion/hf/<Scene>/) have their
 // own list, so a name can mean one scene on each engine.
-import { markedWords } from '../src/quoteMarks.mjs'
-import { sheetRows } from '../src/notesText.mjs'
-import { MAX_PANES, footageRefs } from '../src/standin.mjs'
+import { markedWords } from './quoteMarks.mjs'
+import { sheetRows } from './notesText.mjs'
+import { MAX_PANES, footageRefs } from './standin.mjs'
 
 const isStr = v => typeof v === 'string' && v.trim() !== ''
 const isNum = v => typeof v === 'number' && Number.isFinite(v)

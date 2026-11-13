@@ -197,3 +197,16 @@ test('keyParts and changedParts name what made a render out of date', () => {
   assert.deepEqual(changedParts(now, parts({ profile: 'final', media: ['_assets/a.mp4|1|1'] })), ['media', 'profile']);
   assert.deepEqual(changedParts(null, now), ['no saved parts']);
 });
+
+test('scene code: a helper the scene imports from outside src/ counts in its key', () => {
+  // the hash is remembered per path within a process, so each helper version gets its own temp tree
+  const withHelper = (body) => {
+    const { dir, src } = fresh();
+    fs.mkdirSync(path.join(dir, 'lib'));
+    fs.writeFileSync(path.join(dir, 'lib', 'h.mjs'), body);
+    fs.writeFileSync(path.join(src, 'A.tsx'), "import { h } from '../lib/h.mjs';\nexport const A = () => h;\n");
+    return sceneHash(src, 'A');
+  };
+  assert.equal(withHelper('export const h = 1;\n'), withHelper('export const h = 1;\n'));
+  assert.notEqual(withHelper('export const h = 1;\n'), withHelper('export const h = 2;\n'));
+});

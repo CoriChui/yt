@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { HEADING, headingBox } from '../../motion/src/heading.mjs';
+import { HEADING, headingBox } from '../../motion/lib/heading.mjs';
 import { checkHeadingOverlap, overlapOf } from '../lib/qa-heading.mjs';
 
 const shot = (composition, props) => ({ name: `${composition}-1`, composition, props });
@@ -53,8 +53,8 @@ test('the old picture layout (a contained picture at 92 percent of the height) f
 });
 
 test('a contained picture with a heading is placed inside the band below it, for any picture shape', async () => {
-  const { backdropOf, shotBox } = await import('../../motion/src/backdrop.mjs');
-  const { contentArea } = await import('../../motion/src/heading.mjs');
+  const { backdropOf, shotBox } = await import('../../motion/lib/backdrop.mjs');
+  const { contentArea } = await import('../../motion/lib/heading.mjs');
   const a = contentArea('Illustration');
   const hb = headingBox('Illustration');
   for (const [w, h] of [[1920, 1080], [1000, 1800], [3000, 600]]) {

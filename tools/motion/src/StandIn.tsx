@@ -10,7 +10,7 @@ import { Enter, Surface, Words, alpha, mv, useTokens } from './kit';
 import type { Tokens } from './kit';
 import { Heading, Scene } from './sceneKit';
 import { Theme, useTheme } from './theme';
-import { paneBoxes, standInHeading } from './standin.mjs';
+import { paneBoxes, standInHeading } from '../lib/standin.mjs';
 
 export type StandInProps = {
   panes: number;

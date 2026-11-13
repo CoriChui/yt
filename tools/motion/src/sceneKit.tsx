@@ -3,7 +3,7 @@ import React from 'react';
 
 import { Enter, Stage, Words } from './kit';
 import type { Tokens } from './kit';
-import { fitToArea } from './heading.mjs';
+import { fitToArea } from '../lib/heading.mjs';
 import { Theme } from './theme';
 
 /** A small heading at the top of the design box (a made-up picture says "illustration" here). It comes in as a label: blur to sharp, a short rise. */

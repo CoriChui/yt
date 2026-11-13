@@ -60,7 +60,7 @@ A beat with a `speed` and no `fx` gets a plain retimed clip instead (`<scene>-sp
 
 ## What is cached
 
-- A render is reused when its `.key` file, next to it, still matches. The key is a hash of the shot's final props, the code of the scene (its file and what it imports in `tools/motion/src`, read through a minifier so a comment or spacing edit keeps the key), the Remotion version and the size (`tools/motion/lib/cache.mjs`). There is no version number to bump. Change a push-in or the scene's code and only the shots it touches render again.
+- A render is reused when its `.key` file, next to it, still matches. The key is a hash of the shot's final props, the code of the scene (its file and what it imports from `tools/motion/src` and `tools/motion/lib`, read through a minifier so a comment or spacing edit keeps the key), the Remotion version and the size (`tools/motion/lib/cache.mjs`). There is no version number to bump. Change a push-in or the scene's code and only the shots it touches render again.
 - The text read from each shot's sample frames is kept next to the clip (`<output>/focus/src/<key>.ocr.json`) until the clip or the OCR program changes. A focus run that changes nothing reads no frames.
 
 Both encode in software (x264). A hardware encoder made near-still pictures refresh in bursts, which showed as uneven pauses. Drafts use the `veryfast` preset (`tools/motion/lib/cache.mjs`).

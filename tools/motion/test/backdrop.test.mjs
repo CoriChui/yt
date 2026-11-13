@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { loadConfig } from '../../core/lib/project.mjs'
-import { DEFAULT_BACKDROP, backdropCss, backdropOf, backdropProblems, edgeColor, edgeCss, edgeHex, shotBox, shotRadius, shotShadow, vignetteExpr } from '../src/backdrop.mjs'
+import { DEFAULT_BACKDROP, backdropCss, backdropOf, backdropProblems, edgeColor, edgeCss, edgeHex, shotBox, shotRadius, shotShadow, vignetteExpr } from '../lib/backdrop.mjs'
 
 const { config } = loadConfig(null)
 

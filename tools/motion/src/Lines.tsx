@@ -7,8 +7,8 @@ import React from 'react';
 import { useT } from './common';
 import { Words, onVoice, startsFor, useTokens } from './kit';
 import type { Tokens } from './kit';
-import { stack } from './layout.mjs';
-import { contentArea } from './heading.mjs';
+import { stack } from '../lib/layout.mjs';
+import { contentArea } from '../lib/heading.mjs';
 import { Heading, Scene } from './sceneKit';
 import { Theme, TIMING, useTheme } from './theme';
 

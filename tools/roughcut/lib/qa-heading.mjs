@@ -1,8 +1,8 @@
 // heading-overlap: a designed shot's heading must not overlap its content. The heading ("illustration" on a made-up picture) is an
 // honesty label, so it has to stay readable: nothing of the shot's content may sit under it.
-// Worked out from the layout data of the scenes (tools/motion/src/heading.mjs, the numbers the scene draws from), not from pixels or OCR.
+// Worked out from the layout data of the scenes (tools/motion/lib/heading.mjs, the numbers the scene draws from), not from pixels or OCR.
 // Boxes are vertical spans in the 1080 design units. The rule is an error; waive it per beat with a reason like any other.
-import { headingLayout } from '../../motion/src/heading.mjs';
+import { headingLayout } from '../../motion/lib/heading.mjs';
 
 /** how many design units two vertical spans share (0 when they only touch or sit apart) */
 export const overlapOf = (a, b) => Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));

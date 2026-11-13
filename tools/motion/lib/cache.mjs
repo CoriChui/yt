@@ -4,7 +4,7 @@
 // change time of the files behind those names), the code of the scene that draws it, the Remotion version, and the render profile
 // (draft or final). It is stored next to the video as `<video>.key`.
 //
-// "The code of the scene" = the scene's own file plus every file it imports from src/ (followed
+// "The code of the scene" = the scene's own file plus every file it imports from src/ and lib/ (followed
 // through relative imports), hashed by what esbuild makes of it when it minifies whitespace and syntax: comments
 // and spacing do not count, anything that changes what the code does does. Names are kept as written (esbuild picks
 // short names from the file's letter counts, so a comment edit could rename them). A change to another scene

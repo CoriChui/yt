@@ -379,7 +379,7 @@ test('a pop card can rise in and leave by fade or slide; the springy pop stays t
   assert.deepEqual(readFx({ pop: { ...pop, enter: 'pop', exit: 'slide-right' } }, []).pop.exit, 'slide-right');
   assert.throws(() => readFx({ pop: { ...pop, enter: 'spin' } }, []), /enter/);
   assert.throws(() => readFx({ pop: { ...pop, exit: 'drop' } }, []), /exit/);
-  const m = await import('../../motion/src/popMotion.mjs');
+  const m = await import('../../motion/lib/popMotion.mjs');
   // the rise: invisible and low at its start (dy is a fraction of the frame height), eased, in place after RISE_SEC
   assert.deepEqual(m.riseIn(pop, 2.5), { opacity: 0, dy: m.RISE_FRAC });
   assert.ok(Math.abs(m.RISE_FRAC * 1080 - 24) < 1e-9);

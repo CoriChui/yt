@@ -11,7 +11,7 @@ import { useVideoConfig } from 'remotion';
 
 import { DESIGN } from '../parts';
 import { MotionBlur, Rect, speedBlur, useTokens } from './kit';
-import { cameraAt, carryAt, irisAt, pushAt, type CamKey } from './transition-math.mjs';
+import { cameraAt, carryAt, irisAt, pushAt, type CamKey } from '../../lib/kit/transition-math.mjs';
 
 export type { CamKey };
 const W = DESIGN.w;

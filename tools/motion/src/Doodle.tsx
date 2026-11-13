@@ -9,8 +9,8 @@ import { useT } from './common';
 import { Enter, mv, ramp, useTokens } from './kit';
 import type { Tokens } from './kit';
 import { type PopProps } from './Focus';
-import { exitStart } from './popMotion.mjs';
-import { doodleExtent } from './heading.mjs';
+import { exitStart } from '../lib/popMotion.mjs';
+import { doodleExtent } from '../lib/heading.mjs';
 import { Fit, Heading, Scene } from './sceneKit';
 import { Theme, useTheme } from './theme';
 
