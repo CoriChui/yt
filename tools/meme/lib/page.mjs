@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSyn
 import { join } from 'node:path'
 import { toPreviewTime } from '../../audio/lib/sfx.mjs'
 import { readCut } from '../../roughcut/lib/cut.mjs'
-import { checkStamp, cutStampOf } from '../../roughcut/lib/stamp.mjs'
+import { PREVIEW_CLOCK, checkStamp, cutStampOf } from '../../roughcut/lib/stamp.mjs'
 import { fmtTimeline, previewSpans, timelineStarts } from '../../roughcut/lib/timeline.mjs'
 
 export const CLIP_PAD_SEC = 2
@@ -130,7 +130,7 @@ export function previewProblem({ previewFile, cutFile, root = null }) {
   if (!existsSync(cutFile)) return `no meme cut at ${cutFile}; run yt meme cut`
   if (!existsSync(previewFile)) return `no meme preview at ${previewFile}; run yt cut preview ${cutFile}`
   const raw = JSON.parse(readFileSync(cutFile, 'utf8'))
-  return checkStamp(previewFile, cutStampOf({ raw, file: cutFile, root }), { fix: `yt cut preview ${cutFile}`, what: `the meme preview ${previewFile}` })
+  return checkStamp(previewFile, cutStampOf({ raw, file: cutFile, root }), { fix: `yt cut preview ${cutFile}`, what: `the meme preview ${previewFile}`, clock: PREVIEW_CLOCK })
 }
 
 /**

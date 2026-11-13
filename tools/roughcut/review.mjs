@@ -18,7 +18,7 @@ import { isRecording } from '../../hooks/lib/context.mjs';
 import { readCut } from './lib/cut.mjs';
 import { ffmpeg } from './lib/ffpool.mjs';
 import { addNote, archiveNotes, batchText, notesFile, readNotes } from './lib/review-notes.mjs';
-import { checkStamp, cutStampOf } from './lib/stamp.mjs';
+import { PREVIEW_CLOCK, checkStamp, cutStampOf } from './lib/stamp.mjs';
 import { fmtTimeline, previewSpans, timelineStarts } from './lib/timeline.mjs';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -103,8 +103,8 @@ export function findPreview({ root, config, file, raw }) {
   const base = path.join(config.paths.output, 'preview', path.basename(file, '.json'));
   const stamp = cutStampOf({ raw, file, root });
   const found = [`${base}-focus.mp4`, `${base}.mp4`].filter((f) => fs.existsSync(f));
-  for (const f of found) if (!checkStamp(f, stamp, { fix: 'yt build', what: 'the preview' })) return f;
-  if (found.length) throw new Error(checkStamp(found[0], stamp, { fix: 'yt build', what: 'the preview' }));
+  for (const f of found) if (!checkStamp(f, stamp, { fix: 'yt build', what: 'the preview', clock: PREVIEW_CLOCK })) return f;
+  if (found.length) throw new Error(checkStamp(found[0], stamp, { fix: 'yt build', what: 'the preview', clock: PREVIEW_CLOCK }));
   return null;
 }
 

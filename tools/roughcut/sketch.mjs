@@ -27,7 +27,7 @@ import { readCut } from './lib/cut.mjs'
 import { ffmpeg } from './lib/ffpool.mjs'
 import { layoutPanel, parseStillPath } from './lib/sketch-layout.mjs'
 import { esc, panelSvg, sketchTheme } from './lib/sketch-svg.mjs'
-import { checkStamp, cutStampOf, writeStamp } from './lib/stamp.mjs'
+import { PREVIEW_CLOCK, checkStamp, cutStampOf, writeStamp } from './lib/stamp.mjs'
 import { fmtTimeline, previewSpans, timelineStarts } from './lib/timeline.mjs'
 
 const STATUS = new Set(['holds', 'fails', 'unchecked'])
@@ -214,7 +214,7 @@ export function pickPreview(candidates, stamp) {
   if (!found.length) fail(`no preview of the cut at ${candidates[0]}: run yt build first`)
   const reasons = []
   for (const f of found) {
-    const why = checkStamp(f, stamp, { fix: 'yt build', what: `the preview ${path.basename(f)}` })
+    const why = checkStamp(f, stamp, { fix: 'yt build', what: `the preview ${path.basename(f)}`, clock: PREVIEW_CLOCK })
     if (!why) return f
     reasons.push(why)
   }

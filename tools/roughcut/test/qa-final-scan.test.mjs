@@ -10,7 +10,7 @@ import { test } from 'node:test';
 import { loadConfig } from '../../core/lib/project.mjs';
 import { runtimeName } from '../../core/lib/foundation.mjs';
 import { ocrStats } from '../lib/ocr.mjs';
-import { cutStampOf, writeStamp } from '../lib/stamp.mjs';
+import { PREVIEW_CLOCK, cutStampOf, writeStamp } from '../lib/stamp.mjs';
 import { qa } from '../qa.mjs';
 import { ffFixture } from '../../core/test/ff-fixture.mjs';
 
@@ -51,7 +51,7 @@ function project({ video = {}, cut = {}, beats = null, loud = 0, motion = null }
   fs.writeFileSync(file, JSON.stringify(raw));
   if (motion) fs.writeFileSync(path.join(root, 'motion.json'), JSON.stringify(motion));
   // the preview as yt cut preview leaves it: stamped with the cut list it was made from
-  writeStamp(path.join(prev, 'cut-focus.mp4'), cutStampOf({ raw, file, root }), { cut: file });
+  writeStamp(path.join(prev, 'cut-focus.mp4'), cutStampOf({ raw, file, root }), { cut: file, clock: PREVIEW_CLOCK });
   const ctx = () => ({ root, config: loadConfig(root).config, file, raw: JSON.parse(fs.readFileSync(file, 'utf8')) });
   return { root, out: path.join(out, 'gate'), clip, file, raw, ctx, write: (r) => fs.writeFileSync(file, JSON.stringify(r)) };
 }

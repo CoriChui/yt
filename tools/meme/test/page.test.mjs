@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { FOUNDATION_ROOT } from '../../core/lib/foundation.mjs'
 import { loadConfig } from '../../core/lib/project.mjs'
 import { findBannedWord, findEmDashes } from '../../core/lib/text-rules.mjs'
-import { cutStampOf, writeStamp } from '../../roughcut/lib/stamp.mjs'
+import { PREVIEW_CLOCK, cutStampOf, writeStamp } from '../../roughcut/lib/stamp.mjs'
 import { applyEdit } from '../lib/proposal.mjs'
 import { EDIT_TEXT_SRC, clipWindow, cutClips, pageHtml, previewClock, previewProblem, youtubeId } from '../lib/page.mjs'
 
@@ -79,7 +79,7 @@ test('page refuses a missing or stale meme preview', () => {
   assert.match(previewProblem({ previewFile, cutFile }), /no cut stamp/)
   writeStamp(previewFile, 'deadbeef'.repeat(8))
   assert.match(previewProblem({ previewFile, cutFile }), /different cut list/)
-  writeStamp(previewFile, cutStampOf({ raw: RAW, file: cutFile }))
+  writeStamp(previewFile, cutStampOf({ raw: RAW, file: cutFile }), { clock: PREVIEW_CLOCK })
   assert.equal(previewProblem({ previewFile, cutFile }), null)
   // the cut changes after the preview was made
   writeFileSync(cutFile, JSON.stringify({ ...RAW, beats: RAW.beats.slice(1) }))

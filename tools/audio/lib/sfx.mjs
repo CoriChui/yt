@@ -55,9 +55,12 @@ const round3 = (x) => Math.round(x * 1000) / 1000;
 
 /**
  * Checks the cut list's sfx cues. Returns [{ at, file, gain, pitch }] (plus meme for a meme cue, whose file is looked up in memeDir) and pushes problems. totalSec: the cut's length;
+ * fps: the timeline's frame rate, when totalSec is whole frames. A cue up to one frame past the end is let through: the studio saves
+ * the end as the total rounded to 3 places, which can be a hair past it, and placeSfx drops a cue that starts at or after the end anyway.
  * dir and has(file) say what the library holds (the defaults read config and the disk).
  */
-export function readSfx(list, { config = null, dir = sfxDir(config), has = (f) => fs.existsSync(path.join(dir, f)), memeDir = null, hasMeme = (f) => fs.existsSync(path.join(memeDir, f)), totalSec = Infinity, problems }) {
+export function readSfx(list, { config = null, dir = sfxDir(config), has = (f) => fs.existsSync(path.join(dir, f)), memeDir = null, hasMeme = (f) => fs.existsSync(path.join(memeDir, f)), totalSec = Infinity, fps = null, problems }) {
+  const endSec = totalSec + (fps ? 1 / fps : 0);
   if (list === undefined) return [];
   if (!Array.isArray(list)) {
     problems.push('sfx must be a list of cues');
@@ -77,7 +80,7 @@ export function readSfx(list, { config = null, dir = sfxDir(config), has = (f) =
     else {
       try {
         at = parseTime(c.at, 'at');
-        if (at > totalSec + 1e-6) bad(`at ${c.at} is after the end of the cut`);
+        if (at > endSec + 1e-6) bad(`at ${c.at} is after the end of the cut`);
       } catch (e) {
         bad(e.message);
       }

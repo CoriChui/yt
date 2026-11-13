@@ -28,7 +28,7 @@ import { musicBed } from './lib/music.mjs';
 import { atempo } from './lib/retime.mjs';
 import { backdropOf, edgeHex } from '../motion/src/backdrop.mjs';
 import { slateFile } from './lib/slate.mjs';
-import { cutStampOf, writeStamp } from './lib/stamp.mjs';
+import { PREVIEW_CLOCK, cutStampOf, writeStamp } from './lib/stamp.mjs';
 import { PREVIEW_FPS, beatWhere, fmtTimeline, previewSpans, timelineStarts } from './lib/timeline.mjs';
 import { voiceFile, voiceMixArgs, voicePlan } from './lib/voice-mix.mjs';
 
@@ -140,8 +140,8 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
       timelineStarts: starts.map((s) => s.startFrame), duckDb: config.audio?.duckDb ?? 0, out: dest, bed: bed?.file ?? null, sfx: cues?.file ?? null,
     }));
   } else run(['-v', 'error', '-f', 'concat', '-safe', '0', '-i', listTxt, '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', '-y', dest]);
-  // which cut list this was made from; yt cut qa refuses a preview whose stamp is not the cut list's now
-  writeStamp(dest, cutStampOf({ raw, file: listFile, root }), { cut: listFile });
+  // which cut list this was made from, and on which clock; yt cut qa refuses a preview whose stamp is not the cut list's now
+  writeStamp(dest, cutStampOf({ raw, file: listFile, root }), { cut: listFile, clock: PREVIEW_CLOCK });
   if (!voiceOverride) fs.rmSync(draftSide, { force: true });
   return { dest, seconds: t, partStarts, partLens: lens, beats: files.length, music: bed?.placed.length ?? 0, sfx: cues?.placed.length ?? 0, voice: voice?.pieces.length ?? 0, warnings: [...(voice?.warnings ?? []), ...(memes.notes), ...(cues?.notes ?? [])] };
 }

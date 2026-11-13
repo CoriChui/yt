@@ -12,7 +12,7 @@ import { isRecording } from '../../../hooks/lib/context.mjs'
 import { defaultFfmpeg, sayAvailable, tts, wavSec } from '../../audio/lib/tts.mjs'
 import { withSlates } from '../../roughcut/build-timeline.mjs'
 import { readCut } from '../../roughcut/lib/cut.mjs'
-import { checkStamp, cutStampOf } from '../../roughcut/lib/stamp.mjs'
+import { PREVIEW_CLOCK, checkStamp, cutStampOf } from '../../roughcut/lib/stamp.mjs'
 import { timelineStarts } from '../../roughcut/lib/timeline.mjs'
 import { motionListFor } from '../../roughcut/lib/shot-beats.mjs'
 import { preview } from '../../roughcut/preview.mjs'
@@ -75,7 +75,8 @@ export function draftState(draft, { raw, file, root = null, totalSec, maxDiffSec
   if (draft.broken) return { ok: false, why: draft.why }
   if (!draft.video || !fs.existsSync(draft.video)) return { ok: false, why: 'the draft video is gone' }
   const now = cutStampOf({ raw, file, root })
-  if (checkStamp(draft.video, now, { fix: 'yt storyboard --draft' }) || draft.cutHash !== now) return { ok: false, why: OUT_OF_DATE }
+  // a draft made on the old clock times its beats differently from the timeline: out of date like a changed cut
+  if (checkStamp(draft.video, now, { fix: 'yt storyboard --draft', clock: PREVIEW_CLOCK }) || draft.cutHash !== now) return { ok: false, why: OUT_OF_DATE }
   const sec = readSeconds(draft.video)
   if (sec == null || Math.abs(sec - totalSec) > maxDiffSec) return { ok: false, why: OUT_OF_DATE }
   return { ok: true }

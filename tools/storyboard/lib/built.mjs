@@ -6,7 +6,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { readCut } from '../../roughcut/lib/cut.mjs'
-import { checkStamp, cutStampOf } from '../../roughcut/lib/stamp.mjs'
+import { PREVIEW_CLOCK, checkStamp, cutStampOf } from '../../roughcut/lib/stamp.mjs'
 import { fmtTimeline, previewSpans, timelineStarts } from '../../roughcut/lib/timeline.mjs'
 
 export const SHEET_BEATS = 12
@@ -20,7 +20,7 @@ export function builtPreview({ config, file, raw, root }) {
   const dir = join(config.paths.output, 'preview')
   const found = [join(dir, `${base}-focus.mp4`), join(dir, `${base}.mp4`)].find((f) => existsSync(f))
   if (!found) return { problem: `no preview of ${base} in ${dir}: run yt cut preview (or yt build) first` }
-  const problem = checkStamp(found, cutStampOf({ raw, file, root }), { fix: 'yt cut preview' })
+  const problem = checkStamp(found, cutStampOf({ raw, file, root }), { fix: 'yt cut preview', clock: PREVIEW_CLOCK })
   return problem ? { problem } : { file: found }
 }
 
