@@ -11,7 +11,7 @@ import { after, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
 import { changedParts, hfSceneHash, keyParts, renderKey } from '../lib/cache.mjs'
-import { HF_VERSIONS, checkEngine } from '../lib/hf.mjs'
+import { HF_PINS, checkEngine } from '../lib/hf.mjs'
 import { copyInto } from '../lib/hf-shot.mjs'
 import { sceneProblems } from '../lib/props.mjs'
 
@@ -113,12 +113,27 @@ test('keyParts: a HyperFrames key names its engine and pinned versions; a Remoti
   const base = { comp: 'Card', props: { seconds: 2 }, srcDir: SRC, profile: 'draft' }
   const r = keyParts({ ...base, remotion: '4.0.0' })
   assert.deepEqual(Object.keys(r).sort(), ['code', 'media', 'profile', 'props', 'remotion'])
-  const h = keyParts({ ...base, engine: 'hyperframes', hfDir: hf, versions: HF_VERSIONS })
+  const h = keyParts({ ...base, engine: 'hyperframes', hfDir: hf, versions: HF_PINS })
   assert.equal(h.engine, 'hyperframes')
   assert.match(h.versions, /hyperframes@0\.9\.40/)
   assert.ok(changedParts(r, h).includes('engine'))
   assert.equal(renderKey({ ...base, remotion: '4.0.0' }), renderKey({ ...base, remotion: '4.0.0', engine: 'remotion' }))
-  assert.notEqual(renderKey({ ...base, engine: 'hyperframes', hfDir: hf, versions: HF_VERSIONS }), renderKey({ ...base, engine: 'hyperframes', hfDir: hf, versions: { ...HF_VERSIONS, three: '0.1.0' } }), 'a version bump re-renders')
+  assert.notEqual(renderKey({ ...base, engine: 'hyperframes', hfDir: hf, versions: HF_PINS }), renderKey({ ...base, engine: 'hyperframes', hfDir: hf, versions: { ...HF_PINS, three: '0.1.0' } }), 'a version bump re-renders')
+})
+
+test('a HyperFrames key takes the installed versions (esbuild too); a mismatch with the pins stops the run with "run npm ci"', async () => {
+  const { main } = await import('../render.mjs')
+  const { MotionError } = await import('../lib/errors.mjs')
+  const { list } = video([{ name: 't', composition: 'TestCard', engine: 'hyperframes', props: { seconds: 1, heading: 'Hello' } }])
+  const quiet = async (fn) => { const log = console.log; const out = []; console.log = (...a) => out.push(a.join(' ')); try { await fn() } finally { console.log = log } return out }
+  const keys = async (versions) => JSON.parse((await quiet(() => main([list, '--keys'], { hfVersions: () => versions }))).pop())
+  const a = await keys({ ...HF_PINS })
+  assert.deepEqual(a, keysOf(list), 'the real run keys with the installed versions, which match the pins here')
+  assert.notEqual((await keys({ ...HF_PINS, esbuild: '0.0.1' })).t.draft, a.t.draft, 'an esbuild change re-keys a HyperFrames shot')
+  await assert.rejects(quiet(() => main([list, '--keys'], { hfVersions: () => { throw new MotionError('three 9 is installed, 0.186.0 is pinned: run npm ci in tools/motion') } })), /run npm ci in tools\/motion/)
+  // a Remotion-only list never asks
+  const r = video([{ name: 'c', composition: 'Card', props: { seconds: 2, title: 'Hi' } }])
+  await quiet(() => main([r.list, '--keys'], { hfVersions: () => { throw new Error('asked') } }))
 })
 
 test('hfSceneHash: all of _shared counts for a scene that imports anything from it, and none of it for one that does not', () => {
@@ -298,9 +313,9 @@ test('SIGTERM during a blocking render stops the run (exit 143) and leaves no te
   write(child, `import fs from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { renderHfShot } from ${JSON.stringify(hfShot)}
-import { HF_VERSIONS } from ${JSON.stringify(versions)}
+import { HF_PINS } from ${JSON.stringify(versions)}
 const run = (cmd, args, opts) => {
-  if (args.includes('--version')) return { status: 0, stdout: HF_VERSIONS.hyperframes, stderr: '' }
+  if (args.includes('--version')) return { status: 0, stdout: HF_PINS.hyperframes, stderr: '' }
   fs.writeFileSync(${JSON.stringify(marker)}, 'x')
   spawnSync('sleep', ['3'])
   return { status: 1, stdout: '', stderr: 'stopped' }

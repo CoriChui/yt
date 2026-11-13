@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { checkNode, checkPython, checkBinaries, checkPluginEnv, checkGenerated, checkResolve, checkAccessibility, checkShellYt, findParentInstructionFiles, checkParentInstructions, checkBannedWord, checkConfig, trackedNameHits, checkHookProbe, checkWhisperModel, checkSfxLibrary, checkHyperframes } from '../lib/checks.mjs'
+import { checkNode, checkPython, checkBinaries, checkPluginEnv, checkGenerated, checkResolve, checkAccessibility, checkShellYt, findParentInstructionFiles, checkParentInstructions, checkBannedWord, checkConfig, trackedNameHits, checkHookProbe, checkWhisperModel, checkSfxLibrary, checkHyperframes, checkHfTelemetry } from '../lib/checks.mjs'
 
 test('checkNode fails below 22.12', () => {
   assert.equal(checkNode('22.11.0').level, 'fail')
@@ -309,4 +309,31 @@ test('checkHyperframes is ok with the version and Chrome', () => {
   const c = checkHyperframes({ ok: true, version: '0.9.40', chrome: '/x/chrome', problems: [] })
   assert.equal(c.level, 'ok')
   assert.match(c.detail, /0\.9\.40/)
+})
+
+// a HyperFrames config file in a temp folder; the real ~/.hyperframes is never read here
+async function hfConfig(text) {
+  const { mkdtempSync, writeFileSync, existsSync, readFileSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const file = join(mkdtempSync(join(tmpdir(), 'yt-hfconf-')), 'config.json')
+  if (text !== null) writeFileSync(file, text)
+  return { file, read: f => (existsSync(f) ? readFileSync(f, 'utf8') : null) }
+}
+
+test('checkHfTelemetry is ok when the HyperFrames config has telemetryEnabled: false', async () => {
+  const { file, read } = await hfConfig(JSON.stringify({ telemetryEnabled: false, commandCount: 3 }))
+  const c = checkHfTelemetry(file, read)
+  assert.equal(c.level, 'ok')
+  assert.match(c.detail, /off/)
+})
+
+test('checkHfTelemetry warns, with the disable command, when telemetry is on, unset, or the file is missing or broken', async () => {
+  for (const text of [JSON.stringify({ telemetryEnabled: true }), JSON.stringify({ commandCount: 1 }), null, '{ nope']) {
+    const { file, read } = await hfConfig(text)
+    const c = checkHfTelemetry(file, read)
+    assert.equal(c.level, 'warn', String(text))
+    assert.equal(c.fix, 'npx hyperframes telemetry disable (run inside tools/motion)', String(text))
+    assert.ok(c.detail.includes(file), c.detail)
+  }
 })

@@ -202,7 +202,7 @@ export const stable = (v) =>
 const profileParts = (p) => [p.name, p.scale, p.bitrate ?? null, p.crf ?? null, p.preset ?? null, p.jpegQuality ?? null];
 
 // engine: 'remotion' (the default) or 'hyperframes'. A HyperFrames key also takes hfDir (the scenes folder) and
-// versions (HF_VERSIONS); its profile part adds the encoder preset.
+// versions (hfVersions(): the installed engine, libraries and esbuild); its profile part adds the encoder preset.
 const isHf = (engine) => {
   if (engine === 'hyperframes') return true;
   if (engine === 'remotion' || engine === undefined) return false;

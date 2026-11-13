@@ -165,6 +165,18 @@ export function checkHyperframes(engine) {
   return ok('hyperframes', `${engine.version}, ${engine.chrome}`)
 }
 
+// The HyperFrames CLI sends usage data unless its config says no. Our renders set HYPERFRAMES_NO_TELEMETRY, a hand-run
+// npx hyperframes does not. read(file) -> text, or null when the file is missing. Telemetry is on until the file says false.
+export function checkHfTelemetry(file, read) {
+  const fix = 'npx hyperframes telemetry disable (run inside tools/motion)'
+  const text = read(file)
+  if (text === null) return warn('hyperframes telemetry', `${file} is missing, so telemetry is on for a hand-run CLI`, fix)
+  let cfg
+  try { cfg = JSON.parse(text) } catch { return warn('hyperframes telemetry', `${file} is not valid JSON`, fix) }
+  if (cfg?.telemetryEnabled === false) return ok('hyperframes telemetry', `off in ${file}`)
+  return warn('hyperframes telemetry', `${file} does not have telemetryEnabled: false`, fix)
+}
+
 // OBS 30.2 is the first with chapter markers (Hybrid MP4), which yt marker needs.
 export function checkObs(version) {
   if (!version) return warn('obs', 'OBS not found in /Applications', 'install OBS 30.2 or newer to record')

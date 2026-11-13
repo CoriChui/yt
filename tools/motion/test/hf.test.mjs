@@ -7,7 +7,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 
-import { HF_ENV, HF_VERSIONS, MotionError, checkEngine, hfBin, renderProject, writeProject } from '../lib/hf.mjs'
+import { HF_ENV, HF_PINS, MotionError, checkEngine, chromePath, hfBin, hfConfigFile, hfVersions, renderProject, writeProject } from '../lib/hf.mjs'
 
 const tmp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'yt-hf-')))
 
@@ -31,9 +31,50 @@ test('HF_ENV has the four switches that keep the engine offline and quiet', () =
   assert.ok(Object.values(HF_ENV).every(v => v === '1'))
 })
 
-test('HF_VERSIONS are the pins from package.json', () => {
-  assert.deepEqual(Object.keys(HF_VERSIONS).sort(), ['gsap', 'hyperframes', 'n8ao', 'postprocessing', 'three'])
-  assert.equal(HF_VERSIONS.hyperframes, '0.9.40')
+test('HF_PINS are the pins from package.json, esbuild included', () => {
+  assert.deepEqual(Object.keys(HF_PINS).sort(), ['esbuild', 'gsap', 'hyperframes', 'n8ao', 'postprocessing', 'three'])
+  assert.equal(HF_PINS.hyperframes, '0.9.40')
+})
+
+// a fake tools/motion: node_modules/<pkg>/package.json with the given versions (null leaves the package out)
+function fakeInstall(versions) {
+  const dir = tmp()
+  for (const [k, v] of Object.entries(versions)) {
+    if (v === null) continue
+    fs.mkdirSync(path.join(dir, 'node_modules', k), { recursive: true })
+    fs.writeFileSync(path.join(dir, 'node_modules', k, 'package.json'), JSON.stringify({ name: k, version: v }))
+  }
+  return dir
+}
+
+test('hfVersions reads the installed versions, not the pins', () => {
+  const pins = { hyperframes: '1.0.0', esbuild: '0.1.0' }
+  assert.deepEqual(hfVersions({ dir: fakeInstall(pins), pins }), pins)
+  // the real install matches its pins and names esbuild
+  const real = hfVersions()
+  assert.deepEqual(Object.keys(real).sort(), Object.keys(HF_PINS).sort())
+  assert.equal(real.esbuild, JSON.parse(fs.readFileSync(new URL('../node_modules/esbuild/package.json', import.meta.url), 'utf8')).version)
+})
+
+test('hfVersions stops with "run npm ci in tools/motion" when an installed version differs from its pin or is missing', () => {
+  const pins = { hyperframes: '1.0.0', three: '0.2.0' }
+  assert.throws(() => hfVersions({ dir: fakeInstall({ hyperframes: '1.0.1', three: '0.2.0' }), pins }), e => e instanceof MotionError && /hyperframes 1\.0\.1 is installed, 1\.0\.0 is pinned/.test(e.message) && /run npm ci in tools\/motion/.test(e.message))
+  assert.throws(() => hfVersions({ dir: fakeInstall({ hyperframes: '1.0.0', three: null }), pins }), /three is not installed.*run npm ci in tools\/motion/)
+})
+
+test('chromePath honours HYPERFRAMES_BROWSER_PATH when it names a file that exists', () => {
+  const home = tmp()
+  const bin = path.join(tmp(), 'chrome-headless-shell')
+  fs.writeFileSync(bin, '')
+  assert.equal(chromePath({ home, env: { HYPERFRAMES_BROWSER_PATH: bin } }), bin)
+  assert.equal(chromePath({ home, env: { HYPERFRAMES_BROWSER_PATH: path.dirname(bin) } }), null, 'a folder is not a browser')
+  assert.equal(chromePath({ home, env: { HYPERFRAMES_BROWSER_PATH: path.join(home, 'nope') } }), null)
+  assert.equal(chromePath({ home, env: {} }), null)
+})
+
+test('hfConfigFile is ~/.hyperframes/config.json, or the folder HYPERFRAMES_CONFIG_DIR names', () => {
+  assert.equal(hfConfigFile({ home: '/h', env: {} }), '/h/.hyperframes/config.json')
+  assert.equal(hfConfigFile({ home: '/h', env: { HYPERFRAMES_CONFIG_DIR: '/c' } }), '/c/config.json')
 })
 
 test('writeProject writes nested files under the folder and refuses paths that leave it', () => {

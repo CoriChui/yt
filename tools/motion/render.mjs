@@ -30,7 +30,7 @@ import { expandHome, findProjectRoot, loadConfig } from '../core/lib/project.mjs
 import { recordMotionRun, whyOf } from '../core/lib/timings.mjs'
 import { MotionError } from './lib/errors.mjs'
 import { PROFILES, assetSignature, changedParts, encodeOptions, keyFile, keyParts, partsFile, profileFile, readKey, renderKey } from './lib/cache.mjs'
-import { HF_VERSIONS } from './lib/hf.mjs'
+import { hfVersions as installedHfVersions } from './lib/hf.mjs'
 import { hfSceneFile, renderHfShot } from './lib/hf-shot.mjs'
 import { sceneProblems } from './lib/props.mjs'
 import { lengthOf, shotProps } from './lib/shots.mjs'
@@ -131,7 +131,8 @@ export function openList(listFile) {
   return { list, config, rel, out, cut }
 }
 
-export async function main(args) {
+// hfVersions: the installed HyperFrames key versions (injected by tests)
+export async function main(args, { hfVersions = installedHfVersions } = {}) {
   if (!args[0]) fail('usage: yt motion render <motion.json> [--only a,b] [--still] [--final]')
   const listFile = path.resolve(args[0])
   whyOf() // --why "text": what this run is for, kept in timings.jsonl
@@ -180,8 +181,10 @@ export async function main(args) {
     if (bad.length) fail(`${shot.name}: ${bad.join('; ')}`)
     return { shot, comp, props, engine }
   }
-  // what a key holds beside the scene and props: the Remotion version, or for HyperFrames the engine, its scenes folder and pins
-  const engineKey = p => (p.engine === 'hyperframes' ? { engine: 'hyperframes', hfDir, versions: HF_VERSIONS } : { remotion: REMOTION_VERSION })
+  // what a key holds beside the scene and props: the Remotion version, or for HyperFrames the engine, its scenes folder and
+  // the installed versions (read once, and only when a HyperFrames shot is keyed; an install that differs from the pins stops here)
+  let hfv = null
+  const engineKey = p => (p.engine === 'hyperframes' ? { engine: 'hyperframes', hfDir, versions: (hfv ??= hfVersions()) } : { remotion: REMOTION_VERSION })
   const keyOf = (p, prof, still = null) => renderKey({ comp: p.comp, props: p.props, srcDir, profile: prof, media: assetSignature(p.props, publicDir), still, ...engineKey(p) })
   // the plain still (no --at) is the last frame; its key lets a reader tell a stale still from a current one
   const lastFrame = p => Math.round(p.props.seconds * p.props.format.fps) - 1

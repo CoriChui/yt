@@ -24,7 +24,30 @@ export const HF_ENV = Object.freeze({
 })
 
 const deps = JSON.parse(fs.readFileSync(path.join(motionDir, 'package.json'), 'utf8')).dependencies
-export const HF_VERSIONS = Object.freeze(Object.fromEntries(['hyperframes', 'gsap', 'three', 'postprocessing', 'n8ao'].map(k => [k, deps[k]])))
+// what draws a HyperFrames shot besides its own code: the engine, the libraries scenes import, and esbuild (it bundles them)
+export const HF_PINS = Object.freeze(Object.fromEntries(['hyperframes', 'gsap', 'three', 'postprocessing', 'n8ao', 'esbuild'].map(k => [k, deps[k]])))
+
+/**
+ * The installed versions of the HyperFrames key packages, read from tools/motion/node_modules/<pkg>/package.json.
+ * A render key holds these, so it names what really drew the shot. One that is missing or differs from its pin stops
+ * the run: the install is not the one the pins describe.
+ */
+export function hfVersions({ dir = motionDir, pins = HF_PINS } = {}) {
+  const out = {}
+  const bad = []
+  for (const [k, pin] of Object.entries(pins)) {
+    let v = null
+    try { v = JSON.parse(fs.readFileSync(path.join(dir, 'node_modules', k, 'package.json'), 'utf8')).version ?? null } catch { /* not installed */ }
+    if (v === null) bad.push(`${k} is not installed`)
+    else if (v !== pin) bad.push(`${k} ${v} is installed, ${pin} is pinned`)
+    out[k] = v
+  }
+  if (bad.length) fail(`${bad.join('; ')}: run npm ci in tools/motion`)
+  return Object.freeze(out)
+}
+
+/** Where the HyperFrames CLI keeps its settings (telemetry among them): ~/.hyperframes/config.json, or HYPERFRAMES_CONFIG_DIR. */
+export const hfConfigFile = ({ home = os.homedir(), env = process.env } = {}) => path.join(env.HYPERFRAMES_CONFIG_DIR || path.join(home, '.hyperframes'), 'config.json')
 
 // the size presets `hyperframes render --resolution` knows (confirmed in `render --help`, 0.9.40)
 const RESOLUTIONS = { '1920x1080': '1080p', '3840x2160': '4k', '2560x1440': '1440p', '1080x1920': 'portrait', '2160x3840': 'portrait-4k', '1080x1080': 'square' }
@@ -93,8 +116,11 @@ export function renderProject({ dir, out, width, height, fps, seconds, quality =
   }
 }
 
-/** The headless Chrome HyperFrames downloads, or null. */
-export function chromePath({ home = os.homedir(), exists = fs.existsSync, list = d => fs.readdirSync(d) } = {}) {
+const isFile = p => { try { return fs.statSync(p).isFile() } catch { return false } }
+
+/** The Chrome HyperFrames will use: HYPERFRAMES_BROWSER_PATH when it names a file that exists, else the headless one it downloads, or null. */
+export function chromePath({ home = os.homedir(), env = process.env, exists = fs.existsSync, list = d => fs.readdirSync(d) } = {}) {
+  if (env.HYPERFRAMES_BROWSER_PATH && isFile(env.HYPERFRAMES_BROWSER_PATH)) return env.HYPERFRAMES_BROWSER_PATH
   const bases = [path.join(home, '.cache', 'hyperframes', 'chrome', 'chrome-headless-shell'), path.join(home, '.cache', 'puppeteer', 'chrome-headless-shell')]
   for (const base of bases) {
     let versions
@@ -118,7 +144,7 @@ export function checkEngine({ run = spawnSync, exists = fs.existsSync, chrome } 
     const r = run(hfBin(), ['--version'], { env: envFor(), encoding: 'utf8', timeout: 30000 })
     version = r.status === 0 ? String(r.stdout).trim().split('\n').pop().replace(/^v/, '') : null
     if (!version) problems.push('the HyperFrames CLI does not start')
-    else if (version !== HF_VERSIONS.hyperframes) problems.push(`the HyperFrames CLI is ${version}, ${HF_VERSIONS.hyperframes} is pinned`)
+    else if (version !== HF_PINS.hyperframes) problems.push(`the HyperFrames CLI is ${version}, ${HF_PINS.hyperframes} is pinned`)
   }
   const found = chrome === undefined ? chromePath() : chrome
   if (!found) problems.push('no headless Chrome for HyperFrames (it is fetched on the first render)')
