@@ -1,0 +1,76 @@
+// The Lines on HyperFrames, one to one with src/Lines.tsx: an optional heading and one to six lines that stack one at a time,
+// left aligned, each at its own moment. A line starts at its own `at`, else on the first of its words the voice says (the
+// `times` prop, less the voice lead), else one `step` after the line before. Its words land on their own voice times when
+// the line has no `at` and every word was heard, else they follow the line's start 0.06 s apart. Positions come from
+// contentArea and stack, the same helpers as the Remotion Lines; the font ratio is the embedded face's. Every word reveals on
+// the same frame as on Remotion (test/hf-lines.test.mjs measures both).
+import { contentArea } from '../../lib/heading.mjs'
+import { onVoice, startsFor } from '../../lib/kit/timing.mjs'
+import { mergeTokens } from '../../lib/kit/tokens.mjs'
+import { FONT_RATIO, stack } from '../../lib/layout.mjs'
+import { headingHtml, kitFiles, kitPage, wordsHtml } from '../_shared/kit.mjs'
+
+/** the line colours a Lines shot takes, each a look colour */
+export const TONES = Object.freeze(['ink', 'dim', 'match', 'fail', 'accent'])
+const STEP = 0.8 // seconds between lines without their own `at` or a heard word (TIMING.step on Remotion)
+const HEADING_AT = 0.1
+const HEADING_STEP = 0.05
+const WORD_STEP = 0.06
+const LEFT = 200
+const WIDTH = 1520
+
+/**
+ * Each line's start and its words' own starts, as the Remotion Lines works them out: one pass through `times` for all lines
+ * in order (a line with its own `at` still uses up the voice words it matches). `starts` is undefined when the words follow
+ * the line's start; else it is indexed like startsFor's words (the text split on runs of spaces), and laid on the words split
+ * on single spaces, as the Remotion Words does.
+ */
+function lineTimes(props, tokens) {
+  const { lines, step = STEP, times } = props
+  const lead = mergeTokens(tokens).stagger.voiceLead
+  let from = 0
+  return lines.map((l, i) => {
+    const found = startsFor(l.text, times, from)
+    from = found.next
+    const voice = found.starts.find(s => s !== undefined)
+    const at = l.at ?? (voice !== undefined ? onVoice(voice, lead) : 0.25 + i * step)
+    const starts = l.at === undefined && found.starts.every(s => s !== undefined) ? found.starts.map(s => onVoice(s, lead)) : undefined
+    return { at, starts }
+  })
+}
+
+/**
+ * When each word of the Lines starts, in page order: the heading's words, then each line's words. The text is split on single
+ * spaces like the Remotion Words, so a double space keeps its empty word. `tokens` gives the voice lead.
+ */
+export function revealPlan(props, tokens) {
+  const { heading, lines = [] } = props
+  const words = (text, at, gap, starts) => String(text).split(' ').map((w, i) => ({ text: w, at: starts?.[i] ?? at + i * gap }))
+  const plan = lineTimes({ ...props, lines }, tokens)
+  return {
+    words: [
+      ...(heading && String(heading).trim() ? words(heading, HEADING_AT, HEADING_STEP) : []),
+      ...lines.flatMap((l, i) => words(l.text, plan[i].at, WORD_STEP, plan[i].starts)),
+    ],
+  }
+}
+
+export async function build(props, ctx) {
+  const { heading, lines } = props
+  for (const [i, l] of lines.entries()) if (l.tone !== undefined && !TONES.includes(l.tone)) throw new Error(`Lines: lines[${i}].tone "${l.tone}" is one of ${TONES.join(', ')}`)
+  // the stack fills what the heading band leaves, set bigger when the list is short
+  const area = contentArea(heading)
+  const boxes = stack(lines.map(l => l.text), { w: WIDTH, h: area.h, margin: 0, grow: true, ratio: FONT_RATIO.sans })
+  const plan = lineTimes(props, props.tokens)
+  const body = [
+    headingHtml(heading, { at: HEADING_AT }),
+    ...lines.map((l, i) => {
+      const style = [
+        'position:absolute', `left:${LEFT}px`, `width:${WIDTH}px`, `top:${boxes[i].y + area.y0}px`,
+        `color:var(--c-${l.tone ?? 'ink'})`, `font-size:${boxes[i].size}px`, 'line-height:1.25', 'font-weight:600',
+      ]
+      return `<div class="line" style="${style.join(';')}">${wordsHtml(l.text, { at: plan[i].at, starts: plan[i].starts, step: WORD_STEP })}</div>`
+    }),
+  ].join('')
+  return { files: { 'index.html': kitPage(ctx, { tokens: props.tokens, body }), ...(await kitFiles()) } }
+}

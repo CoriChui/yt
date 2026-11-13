@@ -34,12 +34,23 @@ function edgeInk(png, band = 0.04) {
 }
 
 test('Card renders a still on HyperFrames from neutral props, and its text keeps off the frame edges', { skip, timeout: 300000 }, async () => {
+  await stillsKeepOffEdges([
+    { name: 'card', composition: 'Card', engine: 'hyperframes', props: { seconds: 3, heading: 'Three steps', lines: [{ text: 'Write the test' }, { text: 'Watch it fail', tone: 'fail' }, { text: 'Make it pass', tone: 'match' }] } },
+  ])
+})
+
+test('Lines renders a still on HyperFrames from neutral props, and its text keeps off the frame edges', { skip, timeout: 300000 }, async () => {
+  await stillsKeepOffEdges([
+    { name: 'lines', composition: 'Lines', engine: 'hyperframes', props: { seconds: 3, heading: 'What went wrong', lines: [{ text: 'The test ran twice' }, { text: 'The cache kept old frames', tone: 'fail' }, { text: 'One line fixed it', tone: 'match' }] } },
+    { name: 'lines-voice', composition: 'Lines', engine: 'hyperframes', props: { seconds: 3, lines: [{ text: 'Short' }, { text: 'and done.' }], times: [{ word: 'short', at: 0.3 }, { word: 'and', at: 0.9 }, { word: 'done', at: 1.1 }] } },
+  ])
+})
+
+/** Renders `shots` as stills through render.mjs into a temp folder and checks each keeps off the frame edges. */
+async function stillsKeepOffEdges(shots) {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'yt-hf-scenes-')))
   try {
     fs.writeFileSync(path.join(dir, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'abcdef12' }, paths: { output: path.join(dir, 'video-out') } }))
-    const shots = [
-      { name: 'card', composition: 'Card', engine: 'hyperframes', props: { seconds: 3, heading: 'Three steps', lines: [{ text: 'Write the test' }, { text: 'Watch it fail', tone: 'fail' }, { text: 'Make it pass', tone: 'match' }] } },
-    ]
     const list = path.join(dir, 'motion.json')
     fs.writeFileSync(list, JSON.stringify({ out: path.join(dir, 'out'), shots }))
     const log = console.log
@@ -54,4 +65,4 @@ test('Card renders a still on HyperFrames from neutral props, and its text keeps
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })
   }
-})
+}

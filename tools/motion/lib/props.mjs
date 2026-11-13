@@ -104,6 +104,15 @@ export function glyphProblems(props, texts) {
 
 const TONES = ['ink', 'dim', 'match', 'fail', 'accent']
 
+// No heading may be written as a falsy value or blank text (Remotion then draws none); anything else must be text.
+function headingAndStep(p, bad) {
+  if (p.heading && typeof p.heading !== 'string') bad('heading is text (leave it out, or write "", for no heading)')
+  if (p.step !== undefined && !(isNum(p.step) && p.step >= 0)) bad('step is a number of seconds, 0 or more')
+}
+
+// the texts a heading-and-lines shot draws, for glyphProblems; a blank heading draws nothing, so it is not checked
+const textsOf = p => [['heading', isStr(p.heading) ? p.heading : undefined, 'font'], ...p.lines.map((l, i) => [`lines[${i}].text`, l?.text, 'font'])]
+
 const HF_CHECKS = {
   // a heading and one or more lines on one card (hf/Card/scene.mjs)
   // Everything the Remotion Card draws is accepted, so a list flips engine with no edits: an empty line (text ''), no
@@ -115,10 +124,21 @@ const HF_CHECKS = {
       if (l?.at !== undefined && !isNum(l.at)) bad(`lines[${i}].at must be a number (seconds)`)
       if (l?.tone !== undefined && !TONES.includes(l.tone)) bad(`lines[${i}].tone is one of ${TONES.join(', ')}`)
     })
-    if (p.heading && !isStr(p.heading)) bad('heading is text (leave it out, or write "", for no heading)')
-    if (p.step !== undefined && !(isNum(p.step) && p.step >= 0)) bad('step is a number of seconds, 0 or more')
-    const texts = [['heading', p.heading || undefined, 'font'], ...p.lines.map((l, i) => [`lines[${i}].text`, l?.text, 'font'])]
-    for (const m of glyphProblems(p, texts)) bad(m)
+    headingAndStep(p, bad)
+    for (const m of glyphProblems(p, textsOf(p))) bad(m)
+  },
+  // one to six lines that stack one at a time, on the voice's word times (hf/Lines/scene.mjs)
+  // The Remotion Lines checks run as they are, so the same lines pass and fail on both engines. On top: what Remotion
+  // cannot draw as the author meant (a heading that is not text, a step that is not a number of seconds, a tone it does
+  // not know), and the glyph check.
+  Lines(p, bad) {
+    CHECKS.Lines(p, bad)
+    if (!Array.isArray(p.lines)) return
+    p.lines.forEach((l, i) => {
+      if (l?.tone !== undefined && !TONES.includes(l.tone)) bad(`lines[${i}].tone is one of ${TONES.join(', ')}`)
+    })
+    headingAndStep(p, bad)
+    for (const m of glyphProblems(p, textsOf(p))) bad(m)
   },
   // the small scene the render tests use
   TestCard(p, bad) {

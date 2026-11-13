@@ -36,11 +36,10 @@ test('HF_CHECKS.Card: a good Card has no problems; no lines, a line with no text
   assert.deepEqual(hf(full({ lines: [{ text: 'a', at: Number.NaN }] })), ['Card: lines[0].at must be a number (seconds)'])
   assert.deepEqual(hf(full({ lines: [{ text: 'a', tone: 'red' }] })), ['Card: lines[0].tone is one of ink, dim, match, fail, accent'])
   assert.deepEqual(hf(full({ heading: 7, lines: [{ text: 'a' }] })), ['Card: heading is text (leave it out, or write "", for no heading)'])
-  assert.deepEqual(hf(full({ heading: ' ', lines: [{ text: 'a' }] })), ['Card: heading is text (leave it out, or write "", for no heading)'])
   assert.deepEqual(hf(full({ step: 'slow', lines: [{ text: 'a' }] })), ['Card: step is a number of seconds, 0 or more'])
   assert.deepEqual(hf(full({ step: -1, lines: [{ text: 'a' }] })), ['Card: step is a number of seconds, 0 or more'])
   // what the Remotion Card draws today passes, so an old list flips engine with no edits
-  for (const ok of [{ heading: '' }, { heading: null }, { step: 0 }, { lines: [{ text: 'a' }, { text: '' }] }]) assert.deepEqual(hf(full({ lines: [{ text: 'a' }], ...ok })), [], JSON.stringify(ok))
+  for (const ok of [{ heading: '' }, { heading: null }, { heading: ' ' }, { step: 0 }, { lines: [{ text: 'a' }, { text: '' }] }]) assert.deepEqual(hf(full({ lines: [{ text: 'a' }], ...ok })), [], JSON.stringify(ok))
   // the Remotion list has no Card entry, so no old list stops rendering
   assert.deepEqual(sceneProblems('Card', {}), [])
 })
