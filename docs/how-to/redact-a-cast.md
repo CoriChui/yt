@@ -37,7 +37,13 @@ A long cast is fine: it is read in windows of a few MB. A 100 MB cast takes abou
   - After `password`, `passwd` or `secret`: 6 characters or more, anything but spaces and quotes. After `: ` only, one plain lowercase word followed by a space is prose and stays (`Password: required for this account`). After `=` or in a flag it is a password: `--password=supersecret` and `PGPASSWORD=postgresadmin` are covered.
   - A value of 16 digits or more counts as generated too (`token=12345678901234567890`).
   - After `Authorization:` (quoted too): the value after `Bearer`, `Basic`, `token` or `Digest` from 8 characters, a bare value from 16.
-- This machine's user name, host name (whole and its first part) and home path. A dash or underscore next to the user name does not hide it, so `testuser-dev` and `my_testuser` are covered too. Names shorter than 3 letters, and `localhost`, are skipped because they would hit ordinary words.
+- This machine's identity, read each time the tool runs and never stored anywhere:
+  - the user name, host name (whole and its first part) and home path;
+  - the macOS full name (`id -F`), whole and as each first and last name word of 3 letters or more;
+  - the computer name (`scutil --get ComputerName`, a straight or curly apostrophe either way) and the local host name (`scutil --get LocalHostName`);
+  - git `user.name` and `user.email`, from the video folder's git config, else the global one.
+
+  A dash or underscore next to the user name does not hide it, so `testuser-dev` and `my_testuser` are covered too. Values shorter than 3 characters, `localhost`, and values made only of common words (a git name of `user`, a computer called `MacBook Pro`) are skipped because they would hit ordinary text. A missing `scutil` or git config just leaves that value out. `yt cast video` checks with the same set.
 
 A find counts when its letters are split over two recorded chunks or broken up by colour codes. Text corrected with backspaces is read the way the screen ends up showing it.
 
@@ -51,10 +57,15 @@ The price: a key at the end of a line can take the first word of the next line w
 ## Known gaps
 
 - Text a program draws out of order with cursor moves (the second half first, or a gap filled in later) is not found. Neither the re-check nor the gate sees it.
-- A cast recorded on another machine has that machine's user name, host and home path, which the built-ins don't know. Put them in the terms file.
-- Your real name, the computer's display name and the git name and email are not built in. Add them to the terms file if they can show up (in `git log`, for one).
+- A cast recorded on another machine has that machine's names and paths, which the built-ins don't know. Put them in the terms file.
 - Joining lines can also cover ordinary words: a table row ending in `test` above one starting with `user` reads as the user name `testuser`, and both halves are covered.
-- A value after `key` or `token` with no digits and few capitals (a long lowercase passphrase) is read as a name, not a secret. Put such values in the terms file.
+- Some secrets don't look like one, so they stay readable:
+  - a value after `key` or `token` with no digits and few capitals, such as a long lowercase passphrase;
+  - a lowercase word after `: `, which reads as prose: `password: changeme # default`;
+  - a flag with a space before its value: `--db-password hunterhunter`;
+  - a short or all-lowercase key that a program pushed onto the line after `KEY: `.
+
+  The terms file covers all of these: put the value itself in `redact-terms.txt`, or in a file you pass with `--terms`.
 
 ## What the copy changes
 

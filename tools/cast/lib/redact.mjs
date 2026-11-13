@@ -106,30 +106,82 @@ const SHAPES = [
 // a dash or underscore next to a name does not protect it: testuser-dev and my_testuser are covered
 const WORD = (s) => `(?<![A-Za-z0-9])${escapeRe(s)}(?![A-Za-z0-9])`;
 
-/** The machine's own user, host and home, as builtinMatchers wants them. */
-export function whoAmI() {
+// A name with spaces or an apostrophe: any run of spaces between words, a straight or curly apostrophe.
+const NAME = (s) =>
+  `(?<![A-Za-z0-9])${[...s.trim()].map((c) => (/\s/.test(c) ? '[ \\t\\u00a0]+' : /['\u2019]/.test(c) ? "['\\u2019]" : escapeRe(c))).join('').replace(/(\[ \\t\\u00a0\]\+)+/g, '[ \\t\\u00a0]+')}(?![A-Za-z0-9])`;
+
+// Identity values that are ordinary words on their own: matching them would hide plain text everywhere.
+const COMMON = new Set(['user', 'users', 'admin', 'root', 'test', 'guest', 'owner', 'dev', 'developer', 'default', 'name', 'home',
+  'local', 'localhost', 'computer', 'mac', 'macbook', 'imac', 'mini', 'pro', 'air', 'staff', 'unknown', 'none', 'me', 'the', 'and']);
+// a value made only of common words ("Test User", "MacBook Pro") counts as one too
+const usable = (v) => typeof v === 'string' && v.trim().length >= 3 && !v.trim().toLowerCase().split(/[\s'\u2019-]+/).every((w) => COMMON.has(w) || w === 's');
+
+/** Runs a command and gives its first output line; '' when it is missing or fails. */
+function firstLine(cmd, args) {
+  const { spawnSync } = process.getBuiltinModule('node:child_process');
+  const r = spawnSync(cmd, args, { encoding: 'utf8', timeout: 3000 });
+  if (r.error || r.status !== 0) throw r.error ?? new Error(`${cmd} exited ${r.status}`);
+  return r.stdout;
+}
+
+/**
+ * The machine's own identity, read at run time and never stored: user, host and home, the macOS full name
+ * (id -F), the computer name and local host name (scutil), and git user.name and user.email (from the video
+ * folder's git config, else the global one). A command that is missing or fails gives ''. `run` is for tests.
+ */
+export function whoAmI({ root = null, run = firstLine } = {}) {
+  const ask = (cmd, ...args) => {
+    try {
+      return String(run(cmd, args) ?? '').split('\n')[0].trim();
+    } catch {
+      return '';
+    }
+  };
   let user = '';
   try {
     user = os.userInfo().username;
   } catch {}
-  return { user, host: os.hostname(), home: os.homedir() };
+  const git = (key) => (root ? ask('git', '-C', root, 'config', '--get', key) : ask('git', 'config', '--global', '--get', key));
+  return {
+    user, host: os.hostname(), home: os.homedir(),
+    fullName: ask('id', '-F'),
+    computerName: ask('scutil', '--get', 'ComputerName'),
+    localHostName: ask('scutil', '--get', 'LocalHostName'),
+    gitName: git('user.name'),
+    gitEmail: git('user.email'),
+  };
 }
 
 /**
- * Token shapes, plus the user name, host name (whole and its first part) and home path when given.
- * Names shorter than 3 letters and "localhost" are skipped: they would match ordinary words.
+ * Token shapes, plus the machine's identity when given: user name, host name (whole and its first part), home
+ * path, full name (whole, and each word of 3 letters or more), computer name, local host name, git name and
+ * email. Values shorter than 3 characters, "localhost" and common words on their own are skipped: they would
+ * match ordinary text.
  */
-export function builtinMatchers({ user, host, home } = {}) {
+export function builtinMatchers({ user, host, home, fullName, computerName, localHostName, gitName, gitEmail } = {}) {
   const out = SHAPES.map(([kind, src, flags, accept]) => ({ kind, re: new RegExp(src, flags), accept }));
   if (home && home.length > 1) out.push({ kind: 'home path', len: home.length, re: new RegExp(`${escapeRe(home.replace(/\/+$/, ''))}(?![A-Za-z0-9_-])`, 'gi') });
   if (user && user.length >= 3) out.push({ kind: 'user name', len: user.length, re: new RegExp(WORD(user), 'gi') });
   const hosts = host ? [...new Set([host, host.split('.')[0]])] : [];
   for (const h of hosts) if (h.length >= 3 && h.toLowerCase() !== 'localhost') out.push({ kind: 'host name', len: h.length, re: new RegExp(WORD(h), 'gi') });
+  const seen = new Set([user, ...hosts].filter(Boolean).map((v) => v.toLowerCase()));
+  const add = (kind, value) => {
+    if (!usable(value) || seen.has(value.trim().toLowerCase())) return;
+    seen.add(value.trim().toLowerCase());
+    out.push({ kind, len: value.length, re: new RegExp(NAME(value), 'giu') });
+  };
+  // whole values first, so a whole name is one find with its own kind
+  add('full name', fullName);
+  add('git name', gitName);
+  add('git email', gitEmail);
+  add('computer name', computerName);
+  add('host name', localHostName);
+  for (const part of (fullName ?? '').split(/\s+/)) if (/^\p{L}{3,}$/u.test(part)) add('full name', part);
   return out;
 }
 
 /** The terms files (each one given, plus the video's redact-terms.txt when there is one) and the built-ins. */
-export function videoMatchers({ root = null, termFiles = [], who = whoAmI() } = {}) {
+export function videoMatchers({ root = null, termFiles = [], who = whoAmI({ root }) } = {}) {
   const files = [...new Set(termFiles.map((f) => fs.realpathSync(path.resolve(f))))];
   const own = root ? path.join(root, 'redact-terms.txt') : null;
   if (own && fs.existsSync(own) && !files.includes(fs.realpathSync(own))) files.push(fs.realpathSync(own));
