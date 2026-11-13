@@ -96,7 +96,8 @@ Each stage ends with its tests green and is reviewed before the next one starts.
    - `checkRemotion`;
    - the remotion skills fetch and `motion.skillsRepo`, `skillsCommit`;
    - the `remotion render` heavy command;
-   - Remotion tests and docs.
+   - Remotion tests and docs;
+   - the downloaded `skills/remotion-*` copies in the foundation's checkouts. These folders are gitignored and fetched from upstream. The owner said yes to deleting them (2026-11-13), so agents stop loading skills that tell them to write Remotion.
 
    Docs and skills (`make-a-motion-scene`, `render-motion-graphics`, `add-focus-moves`, `foundation.md`, `motion-craft`, `video-qa`, `3d`) are rewritten for HyperFrames. A grep for "remotion" outside git history and the old feature specs finds nothing.
 
@@ -108,6 +109,26 @@ Each stage ends with its tests green and is reviewed before the next one starts.
 - No heavy job while OBS records. Renders refuse while OBS records, as today.
 - Text in code, docs and commits uses plain words, no em-dashes, and never the vendor word. No attribution lines.
 - Nothing in nes-rebuild, the owner's Resolve project or `sample/` is touched, except the stage 6 re-render of `sample/motion.json` through `yt motion render`.
+
+## Calls made for the builder (lead's calls, not the owner's)
+
+These answer the builder check. The owner can overrule any of them.
+
+- **Focus approvals and files.**
+  - Stage 5 adds an engine marker to a Focus beat's fingerprint in `cut-hash.mjs`, so approvals on Focus beats go stale when the picture changes.
+  - HyperFrames Focus renders get new file names, with the engine in the hash. The Remotion files that Resolve timelines point to are never overwritten.
+- **Focus on the sheet.** Focus inherits the shared stage, because the channel uses one backdrop per video. One Focus still from a real clip goes on the stage sheet next to its Remotion still. Footage stays the hero: no glow over the picture, only around it.
+- **`"engine": "remotion"`.**
+  - Between stages 6 and 7, an explicit `remotion` still renders on Remotion, as an escape hatch.
+  - After stage 7, it renders on HyperFrames with one printed note. It's hashed as `hyperframes`, so the approval goes stale, which is honest. No old list needs a hand edit.
+- **Fonts.**
+  - `look.motion.font` and `mono` default to Inter and JetBrains Mono, both embedded.
+  - A face that isn't embedded fails the render with a sentence naming the key and the embedded faces.
+  - The width ratios in `layout.mjs` are measured from the embedded fonts and set once. Wrap points that move show on the stage sheet.
+- **Depth is shading only:** light, shadow and layered surfaces. Every element keeps the position and size the shared geometry helpers compute, so `heading-overlap` and `card-row` stay true.
+- **Palette check scope.**
+  - It covers `hf/_shared/` and the ported shot types. `IntoTheScreen` and its 3D files are left out, per the non-goals, and listed as exempt in the check.
+  - The new colours (glow, light tint, shadow) become `look.motion` keys with defaults, so the owner can see and override them.
 
 ## Left to the builder
 
