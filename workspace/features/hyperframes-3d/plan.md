@@ -77,10 +77,28 @@
 
 **Interfaces:**
 - Consumes: Task 2's scene contract.
-- Produces: scene `IntoTheScreen` with props `clip` (`file:` video), `clipStart` (s, default 0), `cutAt` (s, default 85% of the length), `device` (`crt-grey`). Colours from `ctx.look`. Port from the bakeoff entry the owner picks; until told otherwise use `~/Movies/yt/bakeoff/2026-11-13-3d-skills/entries/e4/` (read-only; copy its code into the scene module shape, no runtime reference to the bakeoff folder).
+- Produces: scene `IntoTheScreen` with props `clip` (`file:` video), `clipStart` (s, default 0), `cutAt` (s, default 85% of the length), `device` (`crt-grey`). Colours from `ctx.look`. Owner's verdict (2026-11-13): keep entry D's framing, camera and taste (`~/Movies/yt/bakeoff/2026-11-13-3d-skills/entries/e4/`) and take entry A's surfaces, materials and lighting (`entries/e2/`). Both read-only; copy code into the scene module shape, no runtime reference to the bakeoff folder. The light rig, tone mapping, environment, grain and material helpers go into `tools/motion/hf/_shared/three-stage.js` so later 3D scenes share them.
 
 - [ ] Step 1: failing tests: missing `clip` stops with `IntoTheScreen: needs clip`; `cutAt` outside 0..seconds stops; `build` output contains no absolute path outside the temp project; smoke render (skip without Chrome) of a 3 s shot from a lavfi clip: right size, frame count, and the frame after `cutAt` is the clip at full frame (compare a downscaled frame with the clip frame, PSNR above a threshold).
 - [ ] Step 2: run, expect failures.
 - [ ] Step 3: port the scene; write the docs (how to write an HF scene: `build`, `ctx`, `_shared`, stills, what QA skips for now).
 - [ ] Step 4: render it once on the real episode-1 bakeoff clip (`~/Movies/yt/bakeoff/2026-11-13-3d-skills/input/gameplay.mp4`) from a scratch `motion.json` in the scratchpad, at draft and final, and look at stills at 1, 5 and just after the cut. Check OBS is not recording first.
 - [ ] Step 5: focused tests, full `npm test`, commit `IntoTheScreen: the first HyperFrames scene, the game on a 3D screen`.
+
+### Task 4: The `yt:3d` skill
+
+Owner, 2026-11-13: "build yt:3d on our channel rules plus HyperFrames, and borrow the material and lighting craft from threejs-skills. Combining them should keep D's framing and taste and add A's surfaces."
+
+**Files:**
+- Create: `skills/3d/SKILL.md` (plus reference files beside it if it grows past one page), following the layout of the other yt skills in `skills/` (read two of them first, for example `skills/motion-craft/`).
+- Modify: `docs/how-to/make-a-motion-scene.md` (point to the skill for 3D scenes), the skills index if the repo has one.
+- Test: `tools/motion/test/skill-3d.test.mjs` (the skill's file references exist; it names no file outside the repo; text rules).
+
+**Content:**
+- The channel rules from the bakeoff's `channel-3d` skill (`~/Movies/yt/bakeoff/2026-11-13-3d-skills/skills/set-hf-channel/channel-3d/SKILL.md`, read-only): one key light plus a soft fill and an environment, ACES or AgX tone mapping, one depth-of-field focus pull, gentle selective bloom, ambient occlusion, fine grain from a frame seed, a camera move with a cause landing on a hard cut, no idle drift, real pixels as the hero, no lens flares, nothing that reads as stock tech promo, the channel palette.
+- Material and lighting craft from `threejs-skills` (CloudAI-X, MIT; reviewed copy in `~/Movies/yt/bakeoff/2026-11-13-3d-skills/skills/set-hf-threejs/`): rewrite the useful parts in our own words (PBR material settings for plastic, glass, metal; environment maps; shadow settings; colour management), and credit the source with its licence in a short "Sources" line. Do not copy its text verbatim.
+- How to build in this framework: a HyperFrames scene in `tools/motion/hf/<Scene>/scene.mjs`, the shared stage in `hf/_shared/three-stage.js`, deterministic rendering (timeline-driven progress, `preserveDrawingBuffer`), stills before the final render, the render command, and what QA skips for HyperFrames shots in this stage.
+- The four other signature shots from the research report (commit city, the line that mattered, the world as a miniature, the cursor ident) as short recipes, marked "not built yet".
+- Text: plain short English, no em-dashes, the vendor word and the runtime folder name never appear.
+
+- [ ] Step 1: failing test (references exist, text rules); Step 2: run, expect failure; Step 3: write the skill; Step 4: test and full suite; Step 5: commit `yt:3d skill: channel 3D rules with HyperFrames, three.js materials and lighting`.
