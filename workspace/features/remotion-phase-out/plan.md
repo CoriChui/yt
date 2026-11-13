@@ -1,0 +1,619 @@
+# Remotion phase-out, part A: helpers move, shared stage, Card, Lines and Quote. Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Scope:** part A only (spec stages 1 and 2, up to and including the owner's stage sheet); stages 3 to 7 get a second plan after the owner's yes, because the shared stage's API is decided here.
+
+**Goal:** Move the pure helpers out of `tools/motion/src/`, build the HyperFrames shared stage (fonts, look, palette check, kit), port Card, Lines and Quote with reveal-time parity, and stop at the stage sheet for the owner.
+
+**Architecture:** Pure helpers live in `tools/motion/lib/` and serve both engines. The shared stage in `tools/motion/hf/_shared/` builds plain HTML in node (positions from the same geometry helpers as Remotion, start times written as `data-*` attributes), and one browser script turns those attributes into GSAP tweens. Parity tests measure the real Remotion scene in node and the HyperFrames page's attributes, frame by frame.
+
+**Tech Stack:** Node ESM, `node:test`, HyperFrames 0.9.40, GSAP 3.13.0, esbuild 0.28.1, React 19 server render (test probe only), ffmpeg, fontTools in the user's Python (one-off font measurement).
+
+**Spec:** `workspace/features/remotion-phase-out/spec.md`. Inventory: `2026-11-13-remotion-phase-out-inventory.md` in the owner's reports folder. Channel rules: `AGENTS.md`, "Look and sound".
+
+## Global Constraints
+
+Copied from the spec's Constraints section:
+- The pinned versions stay: hyperframes 0.9.40, gsap 3.13.0, three 0.186.0, postprocessing 6.39.6, n8ao 2.0.2, esbuild 0.28.1. No new runtime dependencies.
+- The HyperFrames guard, telemetry env and render-only calls from stage 1 stay as they are.
+- Each stage keeps `npm test` green, and Remotion shots keep working until stage 7.
+- No heavy job while OBS records. Renders refuse while OBS records, as today.
+- Text in code, docs and commits uses plain words, no em-dashes, and never the vendor word. No attribution lines.
+- Nothing in nes-rebuild, the owner's Resolve project or `sample/` is touched, except the stage 6 re-render of `sample/motion.json` through `yt motion render`.
+
+For this plan: every task ends with `npm test` green and one commit (commits are pre-approved in this repo, pushes are not). Renders go through `tools/motion/render.mjs` only. If `tools/motion/node_modules` is missing, run `npm ci --prefix tools/motion` once (the lockfile, no new packages).
+
+## Review Focus
+
+1. Text outside the embedded fonts (they are Latin-1 subsets: an arrow, Cyrillic, an emoji) in a Card, Lines or Quote shot: the HyperFrames render stops before drawing, naming the shot, the prop path and the character. Never a silent system-font glyph. (Tasks 3, 8, 9, 10.)
+2. A config whose `look.motion.font` or `mono` puts a system face first, or a shot with its own partial `theme`: the system face stops the render with a sentence naming the key and the embedded faces; a partial theme is merged over `look.motion` and never loses colours or faces. (Tasks 3, 4.)
+3. Text with HTML characters (`<`, `&`, quotes, apostrophes) in a heading, a line, a quote or `who`: shown as typed, same word count, same reveal frames as Remotion. (Tasks 6, 8, 10.)
+4. The same shot at draft (1280x720), 1080p and final (3840x2160): the same design-box HTML, only the scale differs. (Tasks 6, 8.)
+5. Voice word times that only partly match the text (a word not heard, a repeated word, punctuation, a word at 0): every word reveals on the same frame as on Remotion. (Tasks 7, 9, 10.)
+
+---
+
+## Decisions this plan makes
+
+The spec left these to the builder, or the code forced them:
+- **Where the helpers go.** The nine helpers go to `tools/motion/lib/<name>.mjs`; the five kit files go to `tools/motion/lib/kit/<name>.mjs`. Their own relative imports keep working at the new depth (`lib/kit/timing.mjs` still reaches `tools/core/lib/reading.mjs` by `../../../core/lib/reading.mjs`).
+- **`ease.mjs` is not pure today.** It imports `Easing` and `interpolate` from `remotion`. Task 2 rewrites it with plain maths, checked against Remotion's curves.
+- **Render keys in stage 1.** Every Remotion key (all ten compositions, video and still, draft and final) changes its `code` part: the scenes' import paths change (Task 1) and `ease.mjs` is rewritten (Task 2). Props, media, profile and version parts do not change. HyperFrames keys do not change in stage 1. Proof of no behaviour change: identical esbuild bundles per composition before and after Task 1, and Task 2's curve parity test.
+- **Render keys in stage 2.** Every Remotion key changes once more (the theme prop gains `light`, `glow`, `shadow` and the font stacks change), with the same picture. `IntoTheScreen` and `TestCard` keys change because `hf/_shared/` changes, with the same picture.
+- **Fonts and Remotion.** `look.motion.font` defaults to `Inter, -apple-system, 'Helvetica Neue', Arial, sans-serif` and `mono` to `'JetBrains Mono', Menlo, monospace`. HyperFrames draws only the first family and refuses one that is not embedded. Remotion, which has no embedded fonts, falls through to today's system face (Inter is not installed here), so its picture stays the same.
+- **Width ratios.** `layout.mjs` gains `FONT_RATIO`, measured once from the embedded faces; HyperFrames scenes pass it to `stack` and `fitSize`. `RATIO` stays for Remotion's system faces until stage 7 folds the two. So the sheet shows today's Remotion wraps next to the new ones.
+- **A HyperFrames shot's own theme** is merged over `look.motion` in `shotProps`, so the HyperFrames look never needs fallback colours of its own (which the palette check would refuse). Remotion shots keep today's behaviour.
+- **Not ported in part A:** Wire, Mark, the transitions and exit moves. Only KitPreview (retired in stage 6) uses Wire, Mark and the transitions; exits belong to Doodle and Focus (part B). The Remotion `Enter`'s directional motion blur is not ported: on Card's 24 px rise it stays under 1 px.
+- **Reveal parity is measured by frame.** A word is visible on the first frame whose fade is past `VISIBLE = 0.002`. Remotion is measured by server-rendering the real `.tsx` at every frame; HyperFrames by the `data-at` the page schedules from, with a unit test that the page schedules exactly those times.
+- **The look upgrade values** (light direction, layer shades, shadow sizes, glow size and strength) live in `DEPTH` in `hf/_shared/look.mjs`; their colours live in the new `look.motion` keys in `config/defaults.json`. The builder sets them in Task 6 and may tune them in Task 11; the owner judges them on the sheet.
+
+## File map
+
+Stage 1:
+- `tools/motion/lib/{backdrop,heading,standin,popMotion,deck,layout,quoteMarks,notesText,loop}.mjs` (moved from `src/`)
+- `tools/motion/lib/kit/{tokens,ease,timing,transition-math,colors}.mjs` (moved from `src/kit/`; `ease.mjs` rewritten)
+
+Stage 2 (new unless marked):
+- `tools/motion/hf/_shared/fonts/` (two woff2, two licence texts, `fonts.json`) and `fonts.mjs`: embedded faces
+- `tools/motion/hf/_shared/look.mjs`: the look on HyperFrames, `DEPTH`
+- `tools/motion/hf/_shared/kit.mjs`: page, words, heading, surface, entrances (node side)
+- `tools/motion/hf/_shared/kit-browser.mjs`: the one browser script that schedules tweens from attributes
+- `tools/motion/hf/_shared/stage.mjs` (modified): no colour literals, a `backdrop` option
+- `tools/motion/lib/palette.mjs`: the palette check
+- `tools/motion/hf/{Card,Lines,Quote}/scene.mjs`: the three ported scenes
+- `tools/motion/lib/props.mjs`, `lib/shots.mjs`, `lib/cache.mjs`, `lib/layout.mjs`, `config/defaults.json` (modified)
+- `tools/motion/test/helpers/reveal-parity.mjs`: the parity probe (test-only, not matched by the test glob)
+
+---
+
+### Task 1: Move the pure helpers to `tools/motion/lib`
+
+**Files:**
+- Move with `git mv`: `tools/motion/src/{backdrop,heading,standin,popMotion,deck,layout,quoteMarks,notesText,loop}.mjs` to `tools/motion/lib/`; `tools/motion/src/kit/{tokens,ease,timing,transition-math,colors}.mjs` to `tools/motion/lib/kit/`
+- Modify imports in Remotion code: `src/{Card,Deck,Doodle,Focus,Lines,Notes,Picture,Quote,StandIn}.tsx`, `src/{parts,sceneKit}.tsx` (`./x.mjs` to `../lib/x.mjs`); `src/kit/{kit.tsx,transitions.tsx,index.ts}` (`./x.mjs` to `../../lib/kit/x.mjs`)
+- Modify imports elsewhere: `tools/motion/render.mjs:37`; `tools/motion/lib/props.mjs:5-7` (now `./quoteMarks.mjs`, `./notesText.mjs`, `./standin.mjs`); `tools/motion/lib/shots.mjs:8` (`./kit/tokens.mjs`); `tools/roughcut/focus.mjs:21`, `tools/roughcut/preview.mjs:29`, `tools/roughcut/lib/slate.mjs:10`, `tools/roughcut/lib/qa-height.mjs:8`, `tools/roughcut/lib/qa-heading.mjs:5`, `tools/roughcut/lib/qa-standin.mjs:3`, `tools/roughcut/lib/lint.mjs:8`, `tools/roughcut/lib/qa-words.mjs:10`, `tools/storyboard/lib/frames.mjs:18`
+- Modify test imports: `tools/motion/test/{scene-parts,kit,standin,times,backdrop}.test.mjs`; `tools/roughcut/test/{qa-backdrop-height,qa-heading,focus,card-height}.test.mjs` (including the dynamic `import()` at `qa-heading.test.mjs:56-57` and `focus.test.mjs:382`)
+- Modify path mentions: header comment of `tools/motion/lib/cache.mjs` (a scene's code is its file plus what it imports from `src/` and `lib/`); comments in `tools/roughcut/lib/{qa-heading,qa-height,focus}.mjs`; `docs/how-to/make-a-motion-scene.md:29`, `docs/how-to/design-a-motion-shot.md:45`, `docs/how-to/add-focus-moves.md:63`; `skills/motion-craft/SKILL.md:16-20`, `skills/motion-craft/numbers.md:3`. Old feature specs under `workspace/features/` stay as written.
+- Test: `tools/motion/test/scenes.test.mjs`, `tools/motion/test/cache.test.mjs`
+
+**Interfaces:**
+- Consumes: nothing.
+- Produces: every moved module keeps its exports, at `tools/motion/lib/<name>.mjs` and `tools/motion/lib/kit/<name>.mjs`. Later tasks import from there only.
+
+- [ ] **Step 1: Record the before state.** In the session scratchpad write `bundle-hashes.mjs`: for each of `Card, Lines, Quote, Picture, Doodle, Deck, Notes, StandIn, Focus, KitPreview`, take `sceneFile(srcDir, comp)` from `lib/cache.mjs` as the entry, bundle it with esbuild `{ bundle: true, minify: true, format: 'esm', write: false, legalComments: 'none', external: ['react', 'react-dom', 'remotion', '@remotion/*'] }` and print `{ comp: sha256 }`. Save its output as `before.json`. Save `node tools/motion/render.mjs sample/motion.json --keys` as `keys-before.json` (keys only, renders nothing).
+
+- [ ] **Step 2: Write the failing test** in `tools/motion/test/scenes.test.mjs`:
+
+```js
+test('src/ holds only Remotion code: no .mjs helper is left in src/ or src/kit/', () => {
+  assert.deepEqual(files(src).filter(f => f.endsWith('.mjs')), [])
+})
+```
+
+And the guard in `tools/motion/test/cache.test.mjs` (passes before and after; it pins the key rule the move relies on):
+
+```js
+test('scene code: a helper the scene imports from outside src/ counts in its key', () => {
+  // temp tree: src/A.tsx imports '../lib/h.mjs'; editing h.mjs changes sceneHash(src, 'A')
+})
+```
+
+- [ ] **Step 3: Run** `npm test -- tools/motion/test/scenes.test.mjs`. Expected: FAIL, listing the 14 `.mjs` files.
+
+- [ ] **Step 4: Move and rewire.** `git mv` each file, then fix every import in the Files list. Check none is left: `grep -rnE "src/(kit/)?(backdrop|heading|standin|popMotion|deck|layout|quoteMarks|notesText|loop|tokens|ease|timing|transition-math|colors)\.mjs" tools hooks skills docs` prints nothing.
+
+- [ ] **Step 5: Run** `npm test -- tools/motion/test tools/roughcut/test tools/storyboard/test`. Expected: PASS, with the helper tests' only diff being import lines (`git diff -U0 -- '*.test.mjs' | grep '^[-+][^-+]' | grep -v import` prints nothing).
+
+- [ ] **Step 6: Prove no behaviour change.** Run `bundle-hashes.mjs` again into `after.json`. Expected: identical to `before.json` for all ten compositions. If one differs, diff the two bundles and stop with the diff in the report. Run `--keys` into `keys-after.json`: every Remotion key differs (the `code` part, moved paths), as the Decisions section says.
+
+- [ ] **Step 7: Run** `npm test`. Expected: PASS.
+
+- [ ] **Step 8: Commit**
+
+```bash
+git add -A tools/motion tools/roughcut tools/storyboard docs skills
+git commit -m "Move the pure motion helpers from src/ to lib/" -m "Every Remotion render key changes its code part because the scenes import the helpers from new paths. The esbuild bundle of each composition is byte-identical before and after."
+```
+
+### Task 2: Easing without Remotion
+
+**Files:**
+- Modify: `tools/motion/lib/kit/ease.mjs`
+- Create: `tools/motion/test/ease.test.mjs`
+- Modify: `tools/motion/test/scenes.test.mjs`
+
+**Interfaces:**
+- Consumes: Task 1's `lib/kit/ease.mjs`.
+- Produces: `clamp01`, `ramp`, `lerp(t, a, b, from, to)`, `EASE`, `mv(t, at, dur, ease = 'out')` with unchanged signatures and no import; new export `cubicBezier(x1, y1, x2, y2): (x: number) => number`.
+
+- [ ] **Step 1: Write the failing tests** in `tools/motion/test/ease.test.mjs` (the comparison imports `remotion` from `tools/motion/node_modules`; it goes away with Remotion in stage 7):
+
+```js
+test('every EASE curve matches the Remotion curve it replaces at 1001 points', () => {
+  // inOut: Easing.inOut(Easing.cubic), out: Easing.out(Easing.cubic), wipe: Easing.in(Easing.poly(2.2)),
+  // slide (0.15,0,0.25,1), draw (0.3,0.3,0.2,1), fan (0.35,0.5,0.55,1), dolly (0.25,0.5,0.35,1): Easing.bezier
+  // polynomials within 1e-12, beziers within 1e-6, linear exact
+})
+test('lerp matches interpolate with both sides clamped', () => { /* 200 random t, a < b, within 1e-12 */ })
+```
+
+In `scenes.test.mjs`:
+
+```js
+test('nothing in tools/motion/lib imports remotion, react or a .tsx file', () => { /* scan lib/**/*.mjs import specifiers */ })
+```
+
+- [ ] **Step 2: Run** `npm test -- tools/motion/test/ease.test.mjs tools/motion/test/scenes.test.mjs`. Expected: the purity test FAILS on `lib/kit/ease.mjs`.
+
+- [ ] **Step 3: Rewrite `lib/kit/ease.mjs`.** Polynomial curves as plain maths (`in(f) = f`, `out(f) = t => 1 - f(1 - t)`, `inOut(f) = t => t < 0.5 ? f(2t) / 2 : 1 - f(2(1 - t)) / 2`). `cubicBezier` written from the published bezier-easing method (Newton-Raphson on a sample table, binary subdivision fallback), not copied from Remotion's source. `lerp` clamps on both sides.
+
+- [ ] **Step 4: Run** `npm test -- tools/motion/test`. Expected: PASS (`kit.test.mjs` unchanged and green).
+
+- [ ] **Step 5: Run** `npm test`. Expected: PASS.
+
+- [ ] **Step 6: Commit**
+
+```bash
+git add tools/motion/lib/kit/ease.mjs tools/motion/test/ease.test.mjs tools/motion/test/scenes.test.mjs
+git commit -m "Write the easing curves without Remotion, so lib/ serves both engines" -m "Every Remotion render key changes its code part once more. The curves match Remotion's to 1e-6."
+```
+
+### Task 3: Embedded fonts
+
+**Files:**
+- Create: `tools/motion/hf/_shared/fonts/Inter.woff2` (a copy of `nes-rebuild/tools/hyperframes/fonts/Inter-400_700.woff2`), `tools/motion/hf/_shared/fonts/JetBrainsMono.woff2` (a copy of `JetBrainsMono-400.woff2`; the `-500` file there is byte-identical and is not copied). Copy, never link; nes-rebuild is read-only.
+- Create: `tools/motion/hf/_shared/fonts/OFL-Inter.txt`, `OFL-JetBrainsMono.txt` (the licence text from each upstream repo, `rsms/inter` `LICENSE.txt` and `JetBrains/JetBrainsMono` `OFL.txt`, at the tag matching the font's version where one exists; download into a new empty folder first)
+- Create: `tools/motion/hf/_shared/fonts/fonts.json`, `tools/motion/hf/_shared/fonts.mjs`
+- Modify: `tools/motion/lib/layout.mjs` (add `FONT_RATIO`), `config/defaults.json` (`look.motion.font`, `look.motion.mono`)
+- Modify: `docs/how-to/render-motion-graphics.md` (a short "Fonts on HyperFrames" section: the two faces, the licence files, the font stack rule, the Latin-1 limit)
+- Test: `tools/motion/test/hf-fonts.test.mjs`
+
+**Interfaces:**
+- Consumes: nothing.
+- Produces, in `hf/_shared/fonts.mjs`:
+  - `FACES: Face[]`, where `Face = { family, file, weight: [min, max], version, copyright, licence, licenceUrl, source, sha256, covers: [first, last][], ratio, ratioWeight }`
+  - `faceOf(stack: string, key: 'font' | 'mono'): Face`, throws `Error` with the sentence below
+  - `fontFiles(): Record<string, Buffer>` keyed `fonts/Inter.woff2`, `fonts/JetBrainsMono.woff2`
+  - `fontCss(): string` (one `@font-face` a face, `font-weight: <min> <max>`, `font-display: block`, `src: url(./fonts/<file>)`)
+  - `missingGlyphs(text: string, face: Face): string[]` (each missing character once, in order; whitespace ignored)
+- Produces, in `lib/layout.mjs`: `FONT_RATIO = { sans, mono }`.
+
+What `fonts.json` holds is measured once with fontTools (`python3`, user site, 4.63), never typed by hand: `version` and `copyright` from the name table (Inter `4.001`, `Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)`; JetBrains Mono `2.211`, `Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)`), `weight` from the `wght` axis (Inter 100 to 900, JetBrains Mono 400 to 800), `covers` from `getBestCmap()` as code point ranges, and `ratio`: the mean advance in em of the characters of `ratioSample` at `ratioWeight` (Inter at 600, the weight Card and Lines use; JetBrains Mono at 400), instanced with `fontTools.varLib.instancer`, rounded to 3 decimals. `ratioSample` is `"The quick brown fox jumps over the lazy dog, and 24 more tests passed."`. `source` names the nes-rebuild file and the copy date.
+
+- [ ] **Step 1: Write the failing tests** in `tools/motion/test/hf-fonts.test.mjs`:
+
+```js
+test('every embedded face is listed with its sha256, licence file and source, and nothing else is in fonts/', () => {
+  // sha256 of each woff2 equals face.sha256; licence file includes 'SIL OPEN FONT LICENSE' and face.copyright
+})
+test('faceOf takes the first family of a stack and refuses one that is not embedded', () => {
+  assert.equal(faceOf("Inter, -apple-system, sans-serif", 'font').family, 'Inter')
+  assert.equal(faceOf("'JetBrains Mono', Menlo, monospace", 'mono').family, 'JetBrains Mono')
+  assert.throws(() => faceOf('Georgia, serif', 'font'), { message: 'look.motion.font is "Georgia, serif": a HyperFrames shot draws only the embedded faces (Inter, JetBrains Mono). Put one of them first.' })
+})
+test('the default stacks start with the embedded faces and keep the old system faces after them', () => {
+  assert.equal(config.look.motion.font, "Inter, -apple-system, 'Helvetica Neue', Arial, sans-serif")
+  assert.equal(config.look.motion.mono, "'JetBrains Mono', Menlo, monospace")
+})
+test('missingGlyphs lists what a face does not draw', () => {
+  assert.deepEqual(missingGlyphs('a → b', inter), ['→'])
+  assert.deepEqual(missingGlyphs('Café, “quoted” × 2 at 15:04', inter), [])
+  assert.deepEqual(missingGlyphs('Привет', inter), ['П', 'р', 'и', 'в', 'е', 'т'])
+})
+test('fontCss declares each face from its file with its weight range and font-display block', () => {})
+test('FONT_RATIO is the ratio measured from the embedded faces, and mono is wider than sans', () => {})
+test('a font file under _shared counts in a HyperFrames key', () => { /* temp hfDir, change one byte of fonts/x.woff2, hfSceneHash changes */ })
+```
+
+- [ ] **Step 2: Run** `npm test -- tools/motion/test/hf-fonts.test.mjs`. Expected: FAIL (`fonts.mjs` not found).
+
+- [ ] **Step 3: Copy the fonts, fetch the licences, measure and write `fonts.json`.** Implement `fonts.mjs` (reads `fonts.json` through `new URL('./fonts/fonts.json', import.meta.url)`), add `FONT_RATIO` to `layout.mjs` with the measured values, change the two config defaults, write the doc section.
+
+- [ ] **Step 4: Run** `npm test -- tools/motion/test`. Expected: PASS.
+
+- [ ] **Step 5: Run** `npm test`. Expected: PASS.
+
+- [ ] **Step 6: Commit**
+
+```bash
+git add tools/motion/hf/_shared/fonts tools/motion/hf/_shared/fonts.mjs tools/motion/lib/layout.mjs config/defaults.json docs/how-to/render-motion-graphics.md tools/motion/test/hf-fonts.test.mjs
+git commit -m "Embed Inter and JetBrains Mono for HyperFrames shots, with their OFL licences" -m "Copied from nes-rebuild tools/hyperframes/fonts. The font stacks keep today's system faces after the embedded ones, so Remotion draws what it drew."
+```
+
+### Task 4: The look on HyperFrames
+
+**Files:**
+- Create: `tools/motion/hf/_shared/look.mjs`
+- Modify: `config/defaults.json` (`look.motion.light: "#ffffff"`, `look.motion.glow: "#ffffff"`, `look.motion.shadow: "#000000"`: today's highlight and shadow colours as starting values)
+- Modify: `tools/motion/lib/shots.mjs` (a HyperFrames shot's own `theme` is deep-merged over `config.look.motion`; a Remotion shot keeps `shot.props.theme ?? config.look.motion`)
+- Modify: `tools/motion/hf/_shared/stage.mjs` (no colour literal: the `backdropCss` fallbacks come from `lib/backdrop.mjs` `DEFAULT_BACKDROP`, and `html,body` take the backdrop's edge colour; new option `page(ctx, { ..., backdrop })`, a CSS background that replaces the root's)
+- Modify: `tools/motion/hf/TestCard/scene.mjs` (its colour comes from `lookOf(ctx.look)`, no literal fallback)
+- Test: `tools/motion/test/hf-look.test.mjs`, `tools/motion/test/times.test.mjs`
+
+**Interfaces:**
+- Consumes: `faceOf`, `FACES` (Task 3); `backdropOf` (`lib/backdrop.mjs`).
+- Produces, in `hf/_shared/look.mjs`:
+  - `lookProblems(look: object): string[]`: a missing `colors.*` or `highlight.*` key, a `light`, `glow` or `shadow` that is not `#rrggbb` (`look.motion.glow "red": a colour like #1a1b1e`), and `faceOf`'s sentence for `font` and `mono`
+  - `lookOf(look: object): Look`, throws `Error(lookProblems(look).join('; '))`. `Look` is the look with `backdrop` resolved by `backdropOf`, plus `face: Face` and `monoFace: Face`
+  - `cssVars(look: Look): string`: one `:root{...}` rule with `--c-<key>` per `colors` key, `--h-<key>` per `highlight` key, `--light`, `--glow`, `--shadow`, `--edge`, every value taken from the look
+  - `DEPTH`: the frozen look-upgrade numbers, read only inside `_shared/`
+- Produces, in `hf/_shared/stage.mjs`: `page(ctx, { head, css, body, script, backdrop })`.
+
+- [ ] **Step 1: Write the failing tests** in `tools/motion/test/hf-look.test.mjs`:
+
+```js
+test('lookOf on the config look gives Inter, JetBrains Mono, the backdrop and the three new colours', () => {})
+test('lookProblems names a missing colour, a bad light, glow or shadow, and a face that is not embedded', () => {})
+test('cssVars writes only values from the look', () => {
+  // for the config look: includes '--c-ink:#ece6da', '--h-quote:#f2b33d', '--shadow:#000000'
+})
+test('page keeps the IntoTheScreen backdrop for a config look, and the page behind the root is the edge colour', () => {
+  // root style includes 'radial-gradient(ellipse at 50% 45%, #26272b 0%, #151618 100%)'; html,body background #151618
+})
+test('page({ backdrop }) replaces the root background', () => {})
+```
+
+In `times.test.mjs`:
+
+```js
+test('shotProps: a HyperFrames shot with a partial theme gets it merged over look.motion; a Remotion shot keeps its theme as given', () => {
+  // hf: theme { colors: { ink: '#ffffff' } } gives config look with colors.ink '#ffffff' and every other key; remotion: the partial object as is
+})
+```
+
+- [ ] **Step 2: Run** `npm test -- tools/motion/test/hf-look.test.mjs tools/motion/test/times.test.mjs`. Expected: FAIL.
+
+- [ ] **Step 3: Implement** `look.mjs` (with a first `DEPTH`: light from the top left as today, three soft shadow layers, a faint glow; the builder's values), the config keys, the `shotProps` merge, the `stage.mjs` and `TestCard` changes.
+
+- [ ] **Step 4: Run** `npm test -- tools/motion/test`. Expected: PASS, `into-the-screen.test.mjs` and `render-hf.test.mjs` included.
+
+- [ ] **Step 5: Run** `npm test`. Expected: PASS.
+
+- [ ] **Step 6: Commit**
+
+```bash
+git add tools/motion/hf/_shared/look.mjs tools/motion/hf/_shared/stage.mjs tools/motion/hf/TestCard/scene.mjs tools/motion/lib/shots.mjs config/defaults.json tools/motion/test/hf-look.test.mjs tools/motion/test/times.test.mjs
+git commit -m "Give HyperFrames shots the config look, with light, glow and shadow colours"
+```
+
+### Task 5: The palette check
+
+**Files:**
+- Create: `tools/motion/lib/palette.mjs`
+- Modify: `docs/how-to/make-a-motion-scene.md` (one paragraph: HyperFrames scene code takes colours from the look; the check and its exempt list)
+- Test: `tools/motion/test/palette.test.mjs`
+
+**Interfaces:**
+- Consumes: nothing.
+- Produces:
+  - `PALETTE_EXEMPT = Object.freeze(['IntoTheScreen/', '_shared/three-stage.js'])` (paths relative to the hf folder; `IntoTheScreen` and its 3D stage, per the spec's non-goals)
+  - `colourLiterals(text: string): { line: number, literal: string }[]`: `#` plus 3, 4, 6 or 8 hex digits not followed by a word character and not preceded by `&`; `rgb(`, `rgba(`, `hsl(`, `hsla(` whose first argument starts with a digit or a dot. Lines whose trimmed text starts with `//`, `*` or `/*` are skipped.
+  - `paletteProblems(hfDir: string, exempt = PALETTE_EXEMPT): string[]`: every `.mjs`, `.js`, `.html` and `.css` file under `hfDir` (hidden files and exempt paths skipped), one sentence a literal: `<rel>:<line> <literal>: take colours from the look (hf/_shared/look.mjs), never a literal`
+
+Scope: everything under `tools/motion/hf/` except the exempt list, so every scene ported later is checked without a list to update. An id that reads as hex (`#face`) is flagged; rename it.
+
+- [ ] **Step 1: Write the failing tests** in `tools/motion/test/palette.test.mjs`:
+
+```js
+test('the HyperFrames scenes and the shared stage write no colour literal', () => {
+  assert.deepEqual(paletteProblems(realHfDir), [])
+})
+test('the exempt list is IntoTheScreen and its 3D stage, nothing else', () => {
+  assert.deepEqual([...PALETTE_EXEMPT], ['IntoTheScreen/', '_shared/three-stage.js'])
+})
+test('colourLiterals finds hex, rgb, rgba, hsl and hsla literals', () => {
+  // '#f00', '#ff0000', '#ff000080', 'rgb(1, 2, 3)', 'rgba(0,0,0,.5)', 'hsl(0 0% 0%)' each found with its line
+})
+test('an id selector, an HTML entity, a comment and a computed rgba are not literals', () => {
+  assert.deepEqual(colourLiterals("#root{}\n'&#39;'\n// #ff0000\n`rgba(${r}, ${g}, ${b}, ${a})`"), [])
+})
+test('a stray literal in a scene folder fails with its file, line and the fix', () => {
+  // temp hf dir Foo/scene.mjs, line 2 holds '#123456'
+  // -> ['Foo/scene.mjs:2 #123456: take colours from the look (hf/_shared/look.mjs), never a literal']
+})
+```
+
+- [ ] **Step 2: Run** `npm test -- tools/motion/test/palette.test.mjs`. Expected: FAIL (`palette.mjs` not found).
+
+- [ ] **Step 3: Implement** `palette.mjs` and the doc paragraph.
+
+- [ ] **Step 4: Run** `npm test -- tools/motion/test/palette.test.mjs`. Expected: PASS (the real hf folder is clean after Task 4).
+
+- [ ] **Step 5: Run** `npm test`. Expected: PASS.
+
+- [ ] **Step 6: Commit**
+
+```bash
+git add tools/motion/lib/palette.mjs tools/motion/test/palette.test.mjs docs/how-to/make-a-motion-scene.md
+git commit -m "Fail the tests on a colour literal in HyperFrames scene code"
+```
+
+### Task 6: The shared stage kit
+
+**Files:**
+- Create: `tools/motion/hf/_shared/kit.mjs`, `tools/motion/hf/_shared/kit-browser.mjs`
+- Modify: `tools/motion/lib/cache.mjs` (split the file list out of `hfSceneHash` as `hfSceneFiles`)
+- Test: `tools/motion/test/hf-kit.test.mjs`
+
+**Interfaces:**
+- Consumes: `lookOf`, `cssVars`, `DEPTH` (Task 4); `fontFiles`, `fontCss` (Task 3); `page`, `vendor`, `esc` (`stage.mjs`); `backdropOf`, `backdropCss`, `edgeCss`, `gridStyle` (`lib/backdrop.mjs`); `HEADING`, `headingBox` (`lib/heading.mjs`); `EASE` (`lib/kit/ease.mjs`); `grainStep`, `driftScale` (`lib/kit/timing.mjs`); `driftRate`, `mergeTokens` (`lib/kit/tokens.mjs`).
+- Produces, in `hf/_shared/kit.mjs`:
+  - `DESIGN = { w: 1920, h: 1080 }`
+  - `kitFiles(): Promise<Record<string, Buffer>>`: `vendor()`, `fontFiles()`, and `vendor/yt-kit.js` (an esbuild IIFE bundle of `kit-browser.mjs`, once a process, like `three.mjs`). `kit.mjs` names `kit-browser.mjs` through `new URL('./kit-browser.mjs', import.meta.url)`, so the render key follows its imports into `lib/`.
+  - `kitPage(ctx, { tokens, body, css = '', script = '' }): string`: `page()` with `fontCss()`, `cssVars(look)`, the lib backdrop (same CSS as Remotion's `Backdrop`, grid included), `#design` (1920 x 1080, placed at the frame centre and scaled by `s = min(w / 1920, h / 1080)` about its centre, as the Remotion `Stage`), `#grain` when `tokens.grain > 0`, the design box drift only when `driftRate(tokens) > 0` (the Remotion formula), `font-family` set to the look's face only, a `buildReady` promise that loads both faces and throws when `document.fonts.check` fails, then `YtKit.schedule(tl, root, TOKENS, { fps, seconds })` and the scene's `script`. Throws `lookOf`'s sentence.
+  - `wordsHtml(text: string, { at = 0, starts, step = 0.07 } = {}): string`: one `<span class="w" data-at="s">word</span>` a word, text escaped, `s = starts?.[i] ?? at + i * step` (the Remotion `Words` rule)
+  - `headingHtml(heading?: string, { at = 0.1 } = {}): string`: `''` for no heading or a blank one; else the Remotion `Heading` (top `HEADING.top`, `HEADING.size`, uppercase, tracked, centred between 160 and 1760, a label entrance with `dy` 10, words at `at`, step 0.05)
+  - `surfaceHtml(box: { x, y, w, h }, { level = 2, radius = 20, hero = false, enter } = {}): string`: one element at exactly the box, depth by shading only (layered gradients from one light direction, an edge highlight, soft shadows in `--shadow`); `hero` adds the faint glow in `--glow` behind it; `enter` takes the options of `enterAttrs` and adds its attributes
+  - `enterAttrs({ kind = 'card', at, dx = 0, dy = 30, scale = 1 }): string`: `data-enter`, `data-at`, `data-dx`, `data-dy`, `data-scale`
+  - The attribute contract `kit-browser.mjs` reads: `.w[data-at]` (word reveal), `[data-enter]` (entrance), `[data-fade-at]` (opacity only, linear over `text.opacitySec`), `[data-show-at]` (visible from that time, a step), `[data-dim-at]` (opacity to `tokens.dim`, linear over 0.3 s), `[data-lit-at]` with `data-lit="--h-quote"` (colour switch to that variable at `lit-at + 1e-6`, so it fires on the first frame after, like Remotion's `lit > 0`)
+- Produces, in `hf/_shared/kit-browser.mjs`: `schedule(tl, root, tokens, { fps, seconds }): void`, and `window.YtKit = { schedule }` when a `window` exists. A word: opacity 0 to 1 linear over `text.opacitySec`; blur `text.blur` to 0 over `text.blurSec`; tracking `text.trackEm` to 0 over `text.trackSec` on `EASE.out` with the `marginRight` compensation; rise `text.rise` to 0 over 0.3 s on `EASE.out`. An entrance: opacity over `fade[kind]`, move and scale over `dur[kind]` on the kind's curve (tile out, label out, card inOut, big dolly, strip slide, layout fan), soft blur `soft[kind]` clearing over `fade[kind] * 1.15`. Grain: one `set` every 2 frames with `grainStep`. GSAP takes the `EASE` functions as its `ease`.
+- Produces, in `lib/cache.mjs`: `hfSceneFiles(hfDir: string, scene: string): string[]` (absolute paths, sorted); `hfSceneHash` hashes exactly these.
+
+- [ ] **Step 1: Write the failing tests** in `tools/motion/test/hf-kit.test.mjs` (`schedule` runs in node against a fake `tl` that records `fromTo`, `to` and `set` calls, and a fake root whose `querySelectorAll` returns elements with `dataset`):
+
+```js
+test('kitPage writes the frame size, fps and length, and scales the design box to fit', () => {
+  // 1280x720 -> scale(0.6666666666666666); 1920x1080 -> scale(1); 3840x2160 -> scale(2)
+})
+test('every font-family in the page is an embedded face', () => {})
+test('kitPage stops with the look sentence for a system face', () => {})
+test('wordsHtml: one span per word with its start, escaped, stepping where no start is given', () => {
+  // wordsHtml('a <b> & "c"', { at: 1, step: 0.5 }) -> 4 spans, data-at 1, 1.5, 2, 2.5, texts 'a', '&lt;b&gt;', '&amp;', '&quot;c&quot;'
+})
+test('headingHtml is empty for no heading or a blank one, and sits at HEADING.top in HEADING.size', () => {})
+test('surfaceHtml keeps the box: left, top, width and height are the box, and no transform moves it', () => {
+  // hero adds a glow layer, a plain surface has none
+})
+test('schedule: a word fades in at its data-at over text.opacitySec, linear, and clears blur, tracking and rise', () => {})
+test('schedule: an entrance uses its kind duration, fade, soft blur and curve', () => {
+  // card: dur.card 0.57, fade.card 0.27, soft.card 7, ease === EASE.inOut
+})
+test('schedule: a dim goes to tokens.dim over 0.3 s; a lit colour switches at lit-at + 1e-6; a show is a step', () => {})
+test('a hold stays still: after the last reveal only grain steps are scheduled, and nothing drifts with the default tokens', () => {})
+test('grain steps every 2 frames by grainStep, and nothing is drawn at grain 0', () => {})
+```
+
+- [ ] **Step 2: Run** `npm test -- tools/motion/test/hf-kit.test.mjs`. Expected: FAIL (`kit.mjs` not found).
+
+- [ ] **Step 3: Implement** `kit.mjs`, `kit-browser.mjs` and `hfSceneFiles`. Set the `DEPTH` values and look colours you want the owner to see.
+
+- [ ] **Step 4: Run** `npm test -- tools/motion/test`. Expected: PASS (`render-hf.test.mjs` hash tests unchanged and green).
+
+- [ ] **Step 5: Run** `npm test`. Expected: PASS.
+
+- [ ] **Step 6: Commit**
+
+```bash
+git add tools/motion/hf/_shared/kit.mjs tools/motion/hf/_shared/kit-browser.mjs tools/motion/hf/_shared/look.mjs tools/motion/lib/cache.mjs tools/motion/test/hf-kit.test.mjs
+git commit -m "Build the HyperFrames shared stage: page, words, heading, surface and entrances"
+```
+
+### Task 7: The reveal-parity probe
+
+**Files:**
+- Create: `tools/motion/test/helpers/reveal-parity.mjs`
+- Test: `tools/motion/test/reveal-parity.test.mjs`
+
+**Interfaces:**
+- Consumes: `tokensFromConfig` (`lib/kit/tokens.mjs`), `loadConfig` (`tools/core/lib/project.mjs`), esbuild, `react`, `react-dom/server`, `remotion` (all installed).
+- Produces:
+  - `VISIBLE = 0.002`
+  - `firstVisibleFrame(at: number, fps: number, fadeSec: number): number`: the smallest whole `f >= 0` with `(f / fps - at) / fadeSec > VISIBLE`
+  - `sceneProps(props: object, { fps = 30, seconds }): object`: props plus `tokens` (`tokensFromConfig(config.motion)`), `theme` (`config.look.motion`), `format` (1920 x 1080 at `fps`) and `seconds`
+  - `remotionReveals(comp: 'Card' | 'Lines' | 'Quote', props: object, { fps, seconds }): Promise<{ words: { text: string, frame: number }[], litFrame: number | null }>`: esbuild bundles `src/<comp>.tsx` for node once a process, with `remotion` swapped for a stub that re-exports the real package and overrides `useCurrentFrame` and `useVideoConfig` from a global; `renderToStaticMarkup` at every frame; a word is a leaf `display:inline-block` span, in page order; its frame is the first whose own opacity is over `VISIBLE`; `litFrame` is the first frame a highlighted word carries a colour
+  - `hfReveals(html: string, { fps, tokens }): { words: { text, frame }[], litFrame: number | null }`: reads `.w[data-at]` spans in page order (text unescaped) with `firstVisibleFrame(at, fps, tokens.text.opacitySec)`, and the first `data-lit-at` as `litFrame = smallest f with f / fps > litAt`
+
+- [ ] **Step 1: Write the failing tests** in `tools/motion/test/reveal-parity.test.mjs`:
+
+```js
+test('firstVisibleFrame is the first frame whose fade is past VISIBLE', () => {
+  assert.equal(firstVisibleFrame(0.1, 30, 0.3), 4)
+  assert.equal(firstVisibleFrame(0.25 - 0.15, 30, 0.3), 4)
+  assert.equal(firstVisibleFrame(0, 30, 0.3), 1)
+})
+test('the probe reads a Remotion Lines line with its own at', async () => {
+  const r = await remotionReveals('Lines', sceneProps({ lines: [{ text: 'Two words', at: 1 }] }, { seconds: 2 }), { fps: 30, seconds: 2 })
+  assert.deepEqual(r.words.map(w => [w.text, w.frame]), [['Two', 31], ['words', 32]])
+})
+test('the probe reads when a Remotion Quote lights its phrase', async () => {
+  // { text: 'one two', who: 'A', source: 's', highlight: ['two'], wps: 4 }: words [['one', 13], ['two', 20]], litFrame 29
+})
+test('hfReveals reads data-at words and the lit time the same way', () => {})
+```
+
+- [ ] **Step 2: Run** `npm test -- tools/motion/test/reveal-parity.test.mjs`. Expected: FAIL (helper not found).
+
+- [ ] **Step 3: Implement** `reveal-parity.mjs`. Temp bundles go in `os.tmpdir()` and are removed at exit.
+
+- [ ] **Step 4: Run** `npm test -- tools/motion/test/reveal-parity.test.mjs`. Expected: PASS.
+
+- [ ] **Step 5: Run** `npm test`. Expected: PASS.
+
+- [ ] **Step 6: Commit**
+
+```bash
+git add tools/motion/test/helpers/reveal-parity.mjs tools/motion/test/reveal-parity.test.mjs
+git commit -m "Measure Remotion reveal frames in node, for the HyperFrames parity tests"
+```
+
+### Task 8: Card on HyperFrames
+
+**Files:**
+- Create: `tools/motion/hf/Card/scene.mjs`
+- Modify: `tools/motion/lib/props.mjs` (`HF_CHECKS.Card`, `glyphProblems`)
+- Test: `tools/motion/test/hf-card.test.mjs`, `tools/motion/test/hf-scenes-render.test.mjs` (new)
+
+**Interfaces:**
+- Consumes: `kitPage`, `kitFiles`, `wordsHtml`, `headingHtml`, `surfaceHtml`, `enterAttrs` (Task 6); `contentArea` (`lib/heading.mjs`); `stack`, `FONT_RATIO` (`lib/layout.mjs`); `faceOf`, `missingGlyphs` (Task 3); `remotionReveals`, `hfReveals`, `sceneProps` (Task 7); `hfSceneFiles` (Task 6).
+- Produces:
+  - `hf/Card/scene.mjs`: `build(props, ctx): Promise<{ files }>` and `revealPlan(props, tokens): { words: { text: string, at: number }[] }` (heading words, then each line's words; `build` writes exactly these as `data-at`)
+  - `lib/props.mjs`: `glyphProblems(props: object, texts: [where: string, text: string, key: 'font' | 'mono'][]): string[]`, sentence `lines[1].text has "→", which Inter does not draw (it covers Latin-1): use another character`; a stack that is not embedded gives `faceOf`'s sentence once. `HF_CHECKS.Card`: `lines` is a list of one or more, each with `text`, `at` a number when given, `tone` one of `ink, dim, match, fail, accent` when given, `heading` text when given, then `glyphProblems`. Remotion `CHECKS` stays without a Card entry, so no old list stops rendering.
+
+The Card copies `src/Card.tsx` one to one: the card at `{ x: 160, y: area.y0, w: 1600, h: area.h }` (radius 28, level 2, the hero glow, a card entrance at 0.05 with `dy` 24 and scale 0.97); the lines `class="line"` at left `card.x + 80`, width `card.w - 160`, top and font size from `stack(texts, { w: card.w - 160, h: card.h - 160, margin: 0, grow: true, ratio: FONT_RATIO.sans })` moved down by `card.y + 80`, line height 1.25, weight 600, colour `var(--c-<tone ?? 'ink'>)`; words at `l.at ?? 0.25 + i * step` (step 0.8 by default), 0.06 apart.
+
+- [ ] **Step 1: Write the failing tests** in `tools/motion/test/hf-card.test.mjs`:
+
+```js
+test('HF_CHECKS.Card: a good Card has no problems; no lines, a line with no text, a bad at or an unknown tone is named', () => {})
+test('HF_CHECKS.Card: a character the embedded face does not draw stops the shot with its path', () => {
+  // lines[1].text 'a → b' and heading 'Привет' each give the glyph sentence
+})
+test('Card on HyperFrames reveals every word on the frame the Remotion Card does', async () => {
+  // cases: the sample/motion.json Card props; a heading and 3 lines with step 0.5; a line with at 1.234 at 60 fps
+  // assert.deepEqual(hfReveals(html, ...).words, (await remotionReveals('Card', props, ...)).words)
+})
+test('Card places the card and each line where contentArea and stack put them, with and without a heading', () => {})
+test('Card text with <, & and quotes is shown as typed and keeps its reveal frames', async () => {})
+test('Card at 1280x720 and 3840x2160 gives the same design box, only the scale differs', async () => {})
+test('the Card key covers the fonts, the browser kit and the lib helpers it reaches', () => {
+  // hfSceneFiles(realHfDir, 'Card') includes _shared/fonts/Inter.woff2, _shared/kit-browser.mjs, lib/kit/ease.mjs, lib/layout.mjs
+})
+```
+
+In `tools/motion/test/hf-scenes-render.test.mjs` (skipped when the engine is not ready, the same way `render-hf.test.mjs` skips):
+
+```js
+test('Card renders a still on HyperFrames from neutral props, and its text keeps off the frame edges', () => {
+  // render.mjs main([list, '--still']) with engine 'hyperframes'; edge ink under 1% (the scenes-render.test.mjs measure)
+})
+```
+
+- [ ] **Step 2: Run** `npm test -- tools/motion/test/hf-card.test.mjs`. Expected: FAIL (no Card scene).
+
+- [ ] **Step 3: Implement** `hf/Card/scene.mjs`, `HF_CHECKS.Card` and `glyphProblems`.
+
+- [ ] **Step 4: Run** `npm test -- tools/motion/test/hf-card.test.mjs tools/motion/test/hf-scenes-render.test.mjs tools/motion/test/palette.test.mjs`. Expected: PASS.
+
+- [ ] **Step 5: Run** `npm test`. Expected: PASS.
+
+- [ ] **Step 6: Commit**
+
+```bash
+git add tools/motion/hf/Card tools/motion/lib/props.mjs tools/motion/test/hf-card.test.mjs tools/motion/test/hf-scenes-render.test.mjs
+git commit -m "Port Card to HyperFrames with the same props and reveal frames"
+```
+
+### Task 9: Lines on HyperFrames
+
+**Files:**
+- Create: `tools/motion/hf/Lines/scene.mjs`
+- Modify: `tools/motion/lib/props.mjs` (`HF_CHECKS.Lines`)
+- Test: `tools/motion/test/hf-lines.test.mjs`, `tools/motion/test/hf-scenes-render.test.mjs`
+
+**Interfaces:**
+- Consumes: as Task 8, plus `startsFor`, `onVoice` (`lib/kit/timing.mjs`), `glyphProblems` (Task 8).
+- Produces: `hf/Lines/scene.mjs` `build(props, ctx)` and `revealPlan(props, tokens): { words }`; `HF_CHECKS.Lines`: runs `CHECKS.Lines` (the same function, so the same props pass and fail), then `glyphProblems` on the heading and each line.
+
+The Lines copies `src/Lines.tsx`: lines at left 200, width 1520, top and size from `stack(texts, { w: 1520, h: area.h, margin: 0, grow: true, ratio: FONT_RATIO.sans })` moved down by `area.y0`; one `startsFor` pass through `times` for all lines in order; a line starts at `l.at`, else `onVoice(first heard word, tokens.stagger.voiceLead)`, else `0.25 + i * step`; its words take their own voice starts only when no `at` is set and every word was heard, else they step 0.06 from the line start.
+
+- [ ] **Step 1: Write the failing tests** in `tools/motion/test/hf-lines.test.mjs`:
+
+```js
+test('HF_CHECKS.Lines gives the same problems as CHECKS.Lines, plus missing glyphs', () => {})
+test('Lines on HyperFrames reveals every word on the frame the Remotion Lines does', async () => {
+  // cases: no times; every word heard; one word not heard; a repeated word ('go go go' with two heard);
+  // punctuation ('Done.' heard as 'done'); a word heard at 0; a line with its own at; six lines; a heading
+})
+test('Lines places each line where contentArea and stack put them', () => {})
+```
+
+In `hf-scenes-render.test.mjs`: `test('Lines renders a still on HyperFrames from neutral props, and its text keeps off the frame edges', ...)`.
+
+- [ ] **Step 2: Run** `npm test -- tools/motion/test/hf-lines.test.mjs`. Expected: FAIL.
+
+- [ ] **Step 3: Implement** the scene and the check.
+
+- [ ] **Step 4: Run** `npm test -- tools/motion/test/hf-lines.test.mjs tools/motion/test/hf-scenes-render.test.mjs tools/motion/test/palette.test.mjs`. Expected: PASS.
+
+- [ ] **Step 5: Run** `npm test`. Expected: PASS.
+
+- [ ] **Step 6: Commit**
+
+```bash
+git add tools/motion/hf/Lines tools/motion/lib/props.mjs tools/motion/test/hf-lines.test.mjs tools/motion/test/hf-scenes-render.test.mjs
+git commit -m "Port Lines to HyperFrames, on the voice word times like the Remotion scene"
+```
+
+### Task 10: Quote on HyperFrames
+
+**Files:**
+- Create: `tools/motion/hf/Quote/scene.mjs`
+- Modify: `tools/motion/lib/props.mjs` (`HF_CHECKS.Quote`)
+- Test: `tools/motion/test/hf-quote.test.mjs`, `tools/motion/test/hf-scenes-render.test.mjs`
+
+**Interfaces:**
+- Consumes: as Task 9, plus `fitSize` (`lib/layout.mjs`), `doneAt`, `markedWords` (`lib/quoteMarks.mjs`).
+- Produces: `hf/Quote/scene.mjs` `build(props, ctx)` and `revealPlan(props, tokens): { words: { text, at }[], litAt: number }`; `HF_CHECKS.Quote`: runs `CHECKS.Quote`, then `glyphProblems` on `text` (with `mono` when `face` is `mono`), `who` (`font`) and `time` (`mono`).
+
+The Quote copies `src/Quote.tsx`: a flex column at left 200, width 1520, full height, centred, gap 48; the `who` and `time` row (40 px, `who` in ink at 600, `time` in the mono face) with a label entrance at 0, `dy` 10; the words at `fitSize(text, { w: 1500, h: 760, max: 132, min: 40, lh: 1.35, ratio: FONT_RATIO[face] })`; word `i` starts at `onVoice(voice[i], lead)` when heard, else `0.4 + i / wps` (`wps` 6 by default); `litAt = max(doneAt(n, { start: 0.4, wps }), ...starts) + 0.3`. The open quote mark uses `data-fade-at` at the first word's start, the close mark `data-show-at` at the last word's start. A dimmed word is an outer span with `data-dim-at` around its reveal span, because two tweens on one opacity would fight. Marked words switch to `var(--c-<tone>)`, or `var(--h-quote)` with no tone, by `data-lit-at`.
+
+- [ ] **Step 1: Write the failing tests** in `tools/motion/test/hf-quote.test.mjs`:
+
+```js
+test('HF_CHECKS.Quote gives the same problems as CHECKS.Quote, plus missing glyphs in text, who and time', () => {})
+test('Quote on HyperFrames reveals every word and lights its phrases on the frames the Remotion Quote does', async () => {
+  // cases: no times at wps 6; wps 4; every word heard; one word not heard; a highlight that occurs twice;
+  // face mono; text with <, & and quotes in text and who; assert words and litFrame both equal
+})
+test('Quote sets its size by fitSize with the embedded ratio of its face', () => {})
+test('a dimmed word dims on its outer span and reveals on its inner one', () => {})
+```
+
+In `hf-scenes-render.test.mjs`: `test('Quote renders a still on HyperFrames from neutral props, and its text keeps off the frame edges', ...)`.
+
+- [ ] **Step 2: Run** `npm test -- tools/motion/test/hf-quote.test.mjs`. Expected: FAIL.
+
+- [ ] **Step 3: Implement** the scene and the check.
+
+- [ ] **Step 4: Run** `npm test -- tools/motion/test/hf-quote.test.mjs tools/motion/test/hf-scenes-render.test.mjs tools/motion/test/palette.test.mjs`. Expected: PASS.
+
+- [ ] **Step 5: Run** `npm test`. Expected: PASS.
+
+- [ ] **Step 6: Commit**
+
+```bash
+git add tools/motion/hf/Quote tools/motion/lib/props.mjs tools/motion/test/hf-quote.test.mjs tools/motion/test/hf-scenes-render.test.mjs
+git commit -m "Port Quote to HyperFrames, with the lit phrases on the same frame"
+```
+
+### Task 11: Render the stage sheet and stop for the owner
+
+**Files:**
+- Write outside the repo only: `~/Movies/yt/_stage-sheet/` (create it). Nothing goes in `sample/` or anywhere in the repo.
+- Read only: `sample/motion.json` (the Card's props), `~/Movies/yt/sample/focus/shots.json` and `~/Movies/yt/sample/focus/src/S02-96aaaa12.mp4` (the Focus shot and its clip).
+- Modify, only if a look value is tuned: `tools/motion/hf/_shared/look.mjs` (`DEPTH`), `config/defaults.json` (`light`, `glow`, `shadow`); then the tests, then a commit.
+
+**Interfaces:**
+- Consumes: `render.mjs` (`--still`, `--final`, `--at`, `--only`, `--why`); `kitPage`, `kitFiles`, `headingHtml` (Task 6); `writeProject`, `renderProject` (`lib/hf.mjs`); `backdropOf`, `shotBox` (`lib/backdrop.mjs`); `contentArea` (`lib/heading.mjs`); `stack`, `rowsOf`, `RATIO`, `FONT_RATIO` (`lib/layout.mjs`).
+- Produces: the sheet folder below, and a report to the lead.
+
+The sheet folder, exactly:
+- `cut.json`: `{ "fps": 30, "width": 1920, "height": 1080, "beats": [] }`, so `--final` renders at 1080p
+- `motion.json`: `out: "renders"`, `cut: "cut.json"`, six shots, each pair with the same props:
+  - `card-remotion` and `card-hf`: Card, `seconds` 3, `lines: [{ "text": "One page, one timer" }, { "text": "built by one agent", "tone": "dim" }]` (the props of `sample/motion.json`)
+  - `lines-remotion` and `lines-hf`: Lines, `seconds` 4, `heading: "What happened"`, `lines: [{ "text": "Three tries" }, { "text": "Two failed", "tone": "fail" }, { "text": "One worked", "tone": "match" }]`
+  - `quote-remotion` and `quote-hf`: Quote, `seconds` 5, `who: "Agent"`, `time: "15:04"`, `source: "a log"`, `text: "The fix is one line: check the length first."`, `highlight: ["one line"]`
+  - the `-hf` shots carry `"engine": "hyperframes"`
+- `renders/<name>.png`: the last frame of each of the six shots at 1920 x 1080
+- `renders/card-hf.mp4`, `lines-hf.mp4`, `quote-hf.mp4`: the three HyperFrames shots at 1080p
+- `focus/remotion@2.png`: the Remotion Focus still at 2 s, rendered from a copy of `~/Movies/yt/sample/focus/shots.json` with its `out` set to the `focus/` folder
+- `focus/clip@2.png`: the source clip's frame at 2 s (`ffmpeg -ss 2`)
+- `focus/illustration.png`: a HyperFrames stage frame at 1920 x 1080 with `focus/clip@2.png` placed at `shotBox(backdropOf(look.backdrop), 1920, 1080, clipW, clipH, contentArea(heading))` on the new stage, footage frame shading and glow around the picture, never over it; its own heading reads `Illustration: footage on the new stage`. Built by `focus/illustration.mjs` in this folder, which imports the repo's `kit.mjs` and `lib/hf.mjs` by absolute path and renders one still.
+- `sheet.png`: four rows by two columns of 960 x 540 tiles (left: today on Remotion; right: the new stage on HyperFrames), each row under a 60 px label band drawn with `look.slateFont`: `Card`, `Lines`, `Quote`, and `Focus: illustration only, the real Focus port comes in stage 5`
+- `preview.mp4`: `card-hf.mp4`, `lines-hf.mp4` and `quote-hf.mp4` back to back with hard cuts, 1920 x 1080 at 30 fps, 12 s, muted
+- `notes.txt`: the props of each pair, the frame (the last one, and 2 s for Focus), the look colours and `DEPTH` values used, every line whose row count differs between `RATIO` and `FONT_RATIO` for these props (wrap points that move), and the line `Focus: illustration; the real Focus port comes in stage 5.`
+
+- [ ] **Step 1: Write the lists.** Create the folder, `cut.json` and `motion.json` as above, and the Focus list copy.
+
+- [ ] **Step 2: Render the stills.** `node tools/motion/render.mjs ~/Movies/yt/_stage-sheet/motion.json --still --final --why "stage sheet"`. It refuses while OBS records; if it does, stop and report that. Expected: six PNGs at 1920 x 1080 (`ffprobe`).
+
+- [ ] **Step 3: Render the HyperFrames videos.** `node tools/motion/render.mjs ~/Movies/yt/_stage-sheet/motion.json --final --only card-hf,lines-hf,quote-hf --why "stage sheet"`. Expected: three mp4s, 1920 x 1080 at 30 fps, 90, 120 and 150 frames.
+
+- [ ] **Step 4: Make the Focus pair.** Render the Remotion Focus still with `--still --at 2 --final`, take the clip frame, write and run `focus/illustration.mjs`. Expected: three PNGs at 1920 x 1080.
+
+- [ ] **Step 5: Compose `sheet.png`, `preview.mp4` and `notes.txt`.** Expected: `ffprobe preview.mp4` gives 1920 x 1080, 30 fps, 12 s, no audio stream.
+
+- [ ] **Step 6: Look at every pair yourself** (read the PNGs). Check: each HyperFrames element sits where its Remotion twin sits, except for moved wraps listed in `notes.txt`; nothing is clipped or touches the frame edge; the glow is faint and behind the hero only; the Focus illustration says "illustration" in its own heading. If a look value needs tuning, change `DEPTH` or the look colours, run `npm test`, commit (`git commit -m "Tune the shared stage look for the stage sheet"`), and render again with `--force`.
+
+- [ ] **Step 7: Stop for the owner.** Report to the lead: the paths of `sheet.png`, the six stills, the Focus pair, `preview.mp4` and `notes.txt`; the look values used; the wrap changes; and that no other shot type is ported. The owner says yes, or gives notes. Record no approval yourself. Remotion stays meanwhile, and part B is planned only after the owner's yes.
