@@ -156,7 +156,12 @@ export function checkRemotion(pinned, installed) {
 
 // engine is checkEngine()'s answer: { ok, version, chrome, problems }. A warning, not a failure: Remotion shots still render.
 export function checkHyperframes(engine) {
-  if (!engine.ok) return warn('hyperframes', engine.problems.join('; '), 'cd tools/motion && npm ci (Chrome is fetched by the first HyperFrames render)')
+  if (!engine.ok) {
+    const fixes = []
+    if (engine.problems.some(p => /CLI/.test(p))) fixes.push('cd tools/motion && npm ci')
+    if (engine.problems.some(p => /Chrome/.test(p))) fixes.push('the first yt motion render of a HyperFrames shot fetches it (a headless Chrome); or point HYPERFRAMES_BROWSER_PATH at an installed chrome-headless-shell')
+    return warn('hyperframes', engine.problems.join('; '), fixes.join('; '))
+  }
   return ok('hyperframes', `${engine.version}, ${engine.chrome}`)
 }
 

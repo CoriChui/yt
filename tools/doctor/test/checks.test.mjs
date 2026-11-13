@@ -291,6 +291,20 @@ test('checkHyperframes warns with the fix when the pinned CLI or Chrome is missi
   assert.match(c.fix, /cd tools\/motion && npm ci/)
 })
 
+test('checkHyperframes missing CLI: the fix is npm ci, not a Chrome fetch', () => {
+  const c = checkHyperframes({ ok: false, version: null, chrome: '/x/chrome', problems: ['the HyperFrames CLI is not installed in tools/motion'] })
+  assert.match(c.fix, /cd tools\/motion && npm ci/)
+  assert.doesNotMatch(c.fix, /fetch/)
+})
+
+test('checkHyperframes missing Chrome: the fix says the first render fetches it, or how to point at one', () => {
+  const c = checkHyperframes({ ok: false, version: '0.9.40', chrome: null, problems: ['no headless Chrome for HyperFrames (it is fetched on the first render)'] })
+  assert.equal(c.level, 'warn')
+  assert.match(c.fix, /first yt motion render of a HyperFrames shot fetches it/)
+  assert.match(c.fix, /HYPERFRAMES_BROWSER_PATH/)
+  assert.doesNotMatch(c.fix, /npm ci/)
+})
+
 test('checkHyperframes is ok with the version and Chrome', () => {
   const c = checkHyperframes({ ok: true, version: '0.9.40', chrome: '/x/chrome', problems: [] })
   assert.equal(c.level, 'ok')

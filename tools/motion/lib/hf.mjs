@@ -8,10 +8,12 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { MotionError } from './errors.mjs'
+
 const here = path.dirname(fileURLToPath(import.meta.url))
 const motionDir = path.join(here, '..')
 
-export class MotionError extends Error {}
+export { MotionError }
 const fail = m => { throw new MotionError(m) }
 
 export const HF_ENV = Object.freeze({
@@ -42,11 +44,13 @@ export function writeProject(dir, files) {
 }
 
 const envFor = () => ({ ...process.env, ...HF_ENV })
-const firstLines = r => String(r.stderr || r.stdout || r.error?.message || 'no output').trim().split('\n').slice(0, 5).join('\n')
+// stderr first, then stdout (the CLI prints some errors there), then the spawn error
+const firstLines = r => [r.stderr, r.stdout, r.error?.message].map(s => String(s ?? '').trim()).filter(Boolean).join('\n').split('\n').slice(0, 5).join('\n') || 'no output'
 
-function call(run, cmd, args, cwd) {
+// step names what was running ("render", "snapshot", "mute and cut"), so the message never shows a flag
+function call(run, step, cmd, args, cwd) {
   const r = run(cmd, args, { cwd, env: envFor(), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
-  if (r.error || r.status !== 0) fail(`${path.basename(cmd)} ${args[0] ?? ''} failed:\n${firstLines(r)}`)
+  if (r.error || r.status !== 0) fail(`HyperFrames ${step} failed:\n${firstLines(r)}`)
   return r
 }
 
@@ -64,17 +68,17 @@ export function renderProject({ dir, out, width, height, fps, seconds, quality =
   try {
     const preset = RESOLUTIONS[`${width}x${height}`]
     if (still !== null) {
-      call(run, hfBin(), ['snapshot', dir, '--at', String(still), '--no-end', '-o', scratch], dir)
+      call(run, 'snapshot', hfBin(), ['snapshot', dir, '--at', String(still), '--no-end', '-o', scratch], dir)
       const png = fs.readdirSync(scratch).filter(f => f.endsWith('.png')).sort()[0]
       if (!png) fail('snapshot wrote no picture')
       fs.renameSync(path.join(scratch, png), part)
     } else {
       fs.mkdirSync(scratch, { recursive: true })
       const raw = path.join(scratch, `raw${ext}`)
-      call(run, hfBin(), ['render', dir, '-o', raw, '-f', String(fps), '-q', quality, ...(preset ? ['--resolution', preset] : []), '--quiet'], dir)
+      call(run, 'render', hfBin(), ['render', dir, '-o', raw, '-f', String(fps), '-q', quality, ...(preset ? ['--resolution', preset] : []), '--quiet'], dir)
       if (!fs.existsSync(raw)) fail('render wrote no video')
       // drop any audio track and cut to the length; a stream copy, no re-encode
-      call(run, 'ffmpeg', ['-v', 'error', '-y', '-i', raw, '-an', '-t', String(seconds), '-c:v', 'copy', '-movflags', '+faststart', part], dir)
+      call(run, 'mute and cut', 'ffmpeg', ['-v', 'error', '-y', '-i', raw, '-an', '-t', String(seconds), '-c:v', 'copy', '-movflags', '+faststart', part], dir)
     }
     fs.renameSync(part, out)
   } finally {

@@ -141,11 +141,14 @@ test('a whole test suite waits until the recording stops; one named test file do
 test('only hyperframes render and snapshot may run; every other subcommand is denied, however it is reached', () => {
   const bad = [
     'npx hyperframes share', 'npx -y hyperframes@0.9.40 publish', 'node_modules/.bin/hyperframes publish', 'cd tools/motion && ./node_modules/.bin/hyperframes login',
+    'hyperframes --foo bar share', 'hyperframes --workers 4 publish', 'hyperframes -o x share', 'hyperframes "share"', 'hyperframes SHARE', 'hyperframes',
+    'node /v/tools/motion/node_modules/hyperframes/bin/hyperframes.mjs share', 'node node_modules/hyperframes/bin/hyperframes.mjs --quiet 4 login', 'bunx hyperframes@latest Share', 'sh -c "npx hyperframes share"',
+    'hyperframes render . && hyperframes share', 'hyperframes-localize-fonts .', 'npx --package hyperframes share', 'FOO=1 npx hyperframes -x y cloud',
     'hyperframes tts "hello"', 'pnpm dlx hyperframes upload x', '/abs/tools/motion/node_modules/.bin/hyperframes --quiet deploy', 'hyperframes add block',
     ...['publish', 'share', 'upload', 'deploy', 'tts', 'generate', 'cloud', 'auth', 'login', 'add', 'feedback', 'usage', 'telemetry'].map(s => `npx hyperframes ${s}`),
   ]
   for (const c of bad) assert.equal(decidePreBash(c, ctx()).decision, 'deny', c)
-  for (const c of ['npx hyperframes render . -o out.mp4', 'node_modules/.bin/hyperframes snapshot . --at 1', 'hyperframes render --quiet', 'ls hyperframes', 'cd hyperframes && ls']) {
+  for (const c of ['npx hyperframes render . -o out.mp4', 'node_modules/.bin/hyperframes snapshot . --at 1', 'hyperframes render --quiet', 'hyperframes render', 'hyperframes snapshot', 'npx hyperframes render --output x.mp4', 'hyperframes --version', 'node node_modules/hyperframes/bin/hyperframes.mjs render . -o x.mp4', 'git add hyperframes', 'ls hyperframes', 'cd hyperframes && ls']) {
     assert.equal(decidePreBash(c, ctx()).decision, 'allow', c)
   }
 })

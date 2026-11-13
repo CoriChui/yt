@@ -88,6 +88,40 @@ test('renderProject leaves no out file and names stderr when the CLI fails', () 
   assert.deepEqual(fs.readdirSync(path.dirname(out)), [])
 })
 
+test('a failed snapshot leaves no PNG, names the step and shows stdout when stderr is empty', () => {
+  const out = path.join(tmp(), 'shot.png')
+  const run = () => ({ status: 1, stdout: 'bad composition', stderr: '' })
+  assert.throws(() => renderProject({ dir: tmp(), out, width: 1920, height: 1080, fps: 30, seconds: 1, still: 0.5, run }), e => {
+    assert.ok(e instanceof MotionError)
+    assert.match(e.message, /HyperFrames snapshot failed/)
+    assert.match(e.message, /bad composition/)
+    return true
+  })
+  assert.deepEqual(fs.readdirSync(path.dirname(out)), [])
+})
+
+test('a failed mute and cut step leaves no mp4, names the step not an ffmpeg flag, and shows stderr then stdout', () => {
+  const out = path.join(tmp(), 'shot.mp4')
+  const run = (cmd, args) => {
+    if (cmd === 'ffmpeg') return { status: 1, stdout: 'from stdout', stderr: 'from stderr' }
+    fs.writeFileSync(args[args.indexOf('-o') + 1], 'video')
+    return { status: 0, stdout: '', stderr: '' }
+  }
+  assert.throws(() => renderProject({ dir: tmp(), out, width: 1920, height: 1080, fps: 30, seconds: 1, run }), e => {
+    assert.ok(e instanceof MotionError)
+    assert.match(e.message, /HyperFrames mute and cut failed/)
+    assert.doesNotMatch(e.message, /ffmpeg -v/)
+    assert.match(e.message, /from stderr\nfrom stdout/)
+    return true
+  })
+  assert.deepEqual(fs.readdirSync(path.dirname(out)), [])
+})
+
+test('MotionError is one class for both engines', async () => {
+  const { MotionError: shared } = await import('../lib/errors.mjs')
+  assert.equal(shared, MotionError)
+})
+
 test('renderProject still: a snapshot at one second, saved as the out PNG', () => {
   const out = path.join(tmp(), 'shot.png')
   const { run, calls } = fakeRun()
