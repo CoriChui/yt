@@ -1,11 +1,12 @@
 #!/usr/bin/env node
-// yt cast video <cast> [--from T] [--to T] [--all] [--out file.mp4] [--speed N] [--allow-unredacted]
+// yt cast video <cast> [--from T] [--to T] [--all] [--out file.mp4] [--speed N] [--terms <file>]... [--allow-unredacted]
 // yt cast redact <in.cast> [--terms <file>] [-o out.cast] [--check]   (see redact.mjs)
 //
 // video renders a terminal cast (<video>/casts/) to an MP4 that looks like the recording window: the theme,
 // font and size in config.cast, at config.cast.fps. T is seconds into the cast or a wall-clock time
 // "HH:MM[:SS]" on the cast's day. Needs agg and ffmpeg (brew install agg ffmpeg). It refuses a cast with
-// private text in the rendered stretch (what yt cast redact --check finds) unless --allow-unredacted.
+// private text in the rendered stretch (what yt cast redact --check finds) unless --allow-unredacted. It checks
+// with the video's redact-terms.txt, each --terms file, and for a redacted copy the terms files in its sidecar.
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -13,12 +14,12 @@ import path from 'node:path';
 
 import { isRecording } from '../../hooks/lib/context.mjs';
 import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs';
-import { cleanForRender, cutCast, inRawFolder, lengthOf, parseCast, serializeCast, toOffset } from './lib/cast.mjs';
+import { cleanForRender, cutCast, inRawFolder, lengthOf, readCastFile, serializeCast, toOffset } from './lib/cast.mjs';
 import { mask, scanCast, videoMatchers } from './lib/redact.mjs';
 import { aggArgs, renderPlan } from './lib/render.mjs';
-import { REDACT_USAGE, redactMain, when } from './redact.mjs';
+import { REDACT_USAGE, redactMain, sidecarTerms, when } from './redact.mjs';
 
-const USAGE = `usage: yt cast video <cast> [--from T] [--to T] [--all] [--out file.mp4] [--speed N] [--allow-unredacted]\n       ${REDACT_USAGE.replace('usage: ', '')}`;
+const USAGE = `usage: yt cast video <cast> [--from T] [--to T] [--all] [--out file.mp4] [--speed N] [--terms <file>] [--allow-unredacted]\n       ${REDACT_USAGE.replace('usage: ', '')}`;
 const [sub, ...args] = process.argv.slice(2);
 const usage = (msg = USAGE) => {
   console.error(msg);
@@ -42,6 +43,8 @@ const flag = (name) => {
   if (i >= 0) args.splice(i, 1);
   return i >= 0;
 };
+const termFiles = [];
+for (let t; (t = opt('--terms')) !== undefined; ) termFiles.push(t);
 const from = opt('--from');
 const to = opt('--to');
 const outArg = opt('--out');
@@ -62,18 +65,21 @@ const input = path.resolve(args[0]);
 if (!fs.existsSync(input)) fail(`no cast at ${input}`);
 // a render is a heavy job: it would make a running recording stutter
 if (root && isRecording(config, root)) fail('OBS is recording; a render would make the recording stutter. Run it after yt rec stop.');
-const cast = parseCast(fs.readFileSync(input, 'utf8'));
+for (const f of termFiles) if (!fs.existsSync(f)) fail(`no terms file at ${path.resolve(f)}`);
+const cast = readCastFile(input);
 const a = toOffset(cast.header, from) ?? 0;
 const b = toOffset(cast.header, to) ?? Infinity;
 if (b <= a) fail(`--to (${b}s) must come after --from (${a}s)`);
 const stretch = cutCast(cast, Math.max(0, a), b);
 if (!allowUnredacted) {
   // only output is drawn; the title sequences are dropped below anyway
-  const found = scanCast(stretch, videoMatchers({ root }).matchers).filter((f) => f.where === 'output');
+  const side = sidecarTerms(input);
+  for (const f of side.missing) console.error(`yt cast video: warning: ${f}, named in the copy's terms sidecar, is gone; checking without it`);
+  const found = scanCast(stretch, videoMatchers({ root, termFiles: [...termFiles, ...side.files] }).matchers).filter((f) => f.where === 'output');
   if (found.length) {
     const list = found.slice(0, 5).map((f) => `  ${when(stretch.header, f.t)}  ${mask(f.text)}  ${f.kind}`);
     if (found.length > 5) list.push(`  and ${found.length - 5} more`);
-    fail(`${found.length} private match${found.length === 1 ? '' : 'es'} in what would render:\n${list.join('\n')}\nDraw them over first with yt cast redact ${args[0]} and render the .redacted.cast it writes, or pass --allow-unredacted.`);
+    fail(`${found.length} private match${found.length === 1 ? '' : 'es'} in what would render:\n${list.join('\n')}\nDraw them over first with yt cast redact ${args[0]}${termFiles.map((f) => ` --terms ${f}`).join('')} and render the .redacted.cast it writes, or pass --allow-unredacted.`);
   }
 }
 const plan = renderPlan(lengthOf(cast), { from, to, all }, config.cast.maxRenderSec);

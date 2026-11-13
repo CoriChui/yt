@@ -1,24 +1,46 @@
 // Draws over private text in a cast: tokens and keys, the user and host names, the home path and the
 // video's own words (redact-terms.txt). Each character is covered by a block of the same width in the
-// cell's own background colour, so nothing moves and the patch blends in, never a blur. Matching reads the
-// output as one stream of visible text, so a term split over two events or broken up by colour codes is
-// still found. Title, folder and host sequences are dropped first (dropTitles).
+// cell's own background colour, so nothing moves and the patch blends in, never a blur.
+//
+// Matching reads the output as one stream of visible text, in two views: the text as written (so a term
+// split over two events or broken up by colour codes is found), and the text as the screen shows it, with
+// hard line wraps joined (a newline plus indent or a box border, as TUIs wrap long lines) and backspace
+// corrections applied. The stream is read in windows of a few MB that overlap, so a cast of any size runs
+// in bounded memory. Title, folder, clipboard and link-target sequences are dropped or blanked first.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { dropTitles, TITLE_OSC } from './cast.mjs';
+import { dropOsc, TITLE_OSC } from './cast.mjs';
 
-const BLOCK = '\u2588';
+const BLOCK = '█';
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-// One escape sequence at a position: CSI, OSC (ended by BEL or ST, or cut off), DCS/SOS/PM/APC, or a short
-// ESC sequence. A lone ESC at the end counts as one too.
-const ESC_AT = /\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)?|[PX^_][^\x1b]*(?:\x1b\\)?|[ -/]*[0-~])?/y;
+// One escape sequence at a position: CSI, OSC (ended by BEL or ST, cut off by ESC, or aborted by CAN or SUB,
+// after which the text shows again), DCS/SOS/PM/APC, or a short ESC sequence. A lone ESC counts as one too.
+// The 8-bit forms of CSI (0x9B) and OSC (0x9D) count as well: a terminal reads them the same way.
+const ESC_AT = /\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b\x18\x1a]*(?:\x07|\x1b\\)?|[PX^_][^\x1b]*(?:\x1b\\)?|[ -/]*[0-~])?|\x9b[0-?]*[ -/]*[@-~]?|\x9d[^\x07\x1b\x18\x1a\x9c]*(?:\x07|\x1b\\|\x9c)?/y;
+const ESC_START = /[\x1b\x9b\x9d]/g;
+const SGR_SEQ = /^(?:\x1b\[|\x9b)([0-9;:]*)m$/;
+
+// What the redacted copy drops on top of the titles: OSC 52 (clipboard), all of OSC 1337 (iTerm2: user
+// variables, folders, files) and OSC 3008 (systemd context: user, cwd). An OSC 8 link keeps its text and loses
+// its target.
+// CAN and SUB abort an OSC and the text after them shows, so they are never swallowed.
+const REDACT_OSC = /\x1b\](?:(?:[01267]|633|1337|52|3008);[^\x07\x1b\x18\x1a]*|8;[^;\x07\x1b\x18\x1a]*;[^\x07\x1b\x18\x1a]*)(?:\x07|\x1b\\|(?=\x1b))/g;
+const redactOsc = (m) => (m.startsWith('\x1b]8;') ? '\x1b]8;;\x07' : '');
+
+// A hard wrap: optional trailing spaces and a right border, the line break, then a left border and indent.
+const BORDER = '[\\u2502\\u2503\\u2551\\u2506\\u2507\\u250a\\u250b\\u254e\\u254f|]';
+const WRAP_SRC = `[ \\t]*${BORDER}?[ \\t]*\\r?\\n[ \\t]*${BORDER}?[ \\t]*`;
+
+const WINDOW_RAW = 1 << 21; // stream units read per window, more when a window has little visible text
+const OVERLAP = 4096; // visible units carried into the next window: a match up to this long is always seen whole
+const LOOKBEHIND = 256; // context before a window's first accepted match, for look-behinds and the name before a value
 
 // --- matchers -------------------------------------------------------------------------------------------
 
-/** Terms from a terms file: one per line, # comments. Any case; a space, dash or underscore may be any of them or none. */
+/** Terms from a terms file: one per line, # comments. Any case; a space, dash, underscore or no-break space may be any of them or none. */
 export function termMatchers(text) {
   return String(text ?? '')
     .split('\n')
@@ -26,11 +48,15 @@ export function termMatchers(text) {
     .filter((l) => l && !l.startsWith('#'))
     .map((term) => ({
       kind: 'term',
-      re: new RegExp([...term].map((c) => (/[ _-]/.test(c) ? '[ \\t_-]?' : escapeRe(c))).join(''), 'giu'),
+      len: term.length,
+      re: new RegExp([...term].map((c) => (/[ _\u00a0-]/.test(c) ? '[ \\t\\u00a0_-]?' : escapeRe(c))).join(''), 'giu'),
     }));
 }
 
 const START = '(?<![A-Za-z0-9])';
+// a value after a name: the name and separator are matched, only group 1 is drawn over
+const NAMED = (names, value) => `(?:${names})["']?[ \\t]*[:=][ \\t]*["']?(${value})`;
+const B64 = (min) => `(?:[A-Za-z0-9+/_.~-]|%[0-9A-Fa-f]{2}){${min},}={0,2}`;
 const SHAPES = [
   ['GitHub token', `${START}gh[pousr]_[A-Za-z0-9]{30,}`, 'g'],
   ['GitHub token', `${START}github_pat_[A-Za-z0-9_]{22,}`, 'g'],
@@ -39,11 +65,14 @@ const SHAPES = [
   ['Slack token', `${START}xox[bap]-[A-Za-z0-9-]{10,}`, 'g'],
   ['AWS key', `${START}AKIA[0-9A-Z]{16}(?![A-Za-z0-9])`, 'g'],
   ['Epidemic key', `${START}epidemic_live_[A-Za-z0-9_-]{8,}`, 'g'],
-  // only the value: the name before it stays readable
-  ['secret value', `(?<=(?:token|key|secret)=["']?)[A-Za-z0-9+/_.-]{20,}={0,2}`, 'gi'],
-  ['secret value', `(?<=authorization:[ \\t]*(?:(?:bearer|basic|token)[ \\t]+)?)[A-Za-z0-9._~+/-]{16,}={0,2}`, 'gi'],
+  ['JWT', `(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]+\\.eyJ[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+`, 'g'],
+  ['secret value', NAMED('token|api[_-]?key|key', B64(16)), 'dgi'],
+  ['secret value', NAMED('password|passwd|secret', `[^\\s"'&;,<>]{6,}`), 'dgi'],
+  ['secret value', `authorization["']?[ \\t]*:[ \\t]*["']?(?:bearer|basic|token|digest)[ \\t]+(${B64(8)})`, 'dgi'],
+  ['secret value', `authorization["']?[ \\t]*:[ \\t]*["']?(${B64(16)})`, 'dgi'],
 ];
-const WORD = (s) => `(?<![A-Za-z0-9_-])${escapeRe(s)}(?![A-Za-z0-9_-])`;
+// a dash or underscore next to a name does not protect it: testuser-dev and my_testuser are covered
+const WORD = (s) => `(?<![A-Za-z0-9])${escapeRe(s)}(?![A-Za-z0-9])`;
 
 /** The machine's own user, host and home, as builtinMatchers wants them. */
 export function whoAmI() {
@@ -60,37 +89,76 @@ export function whoAmI() {
  */
 export function builtinMatchers({ user, host, home } = {}) {
   const out = SHAPES.map(([kind, src, flags]) => ({ kind, re: new RegExp(src, flags) }));
-  if (home && home.length > 1) out.push({ kind: 'home path', re: new RegExp(`${escapeRe(home.replace(/\/+$/, ''))}(?![A-Za-z0-9_-])`, 'gi') });
-  if (user && user.length >= 3) out.push({ kind: 'user name', re: new RegExp(WORD(user), 'gi') });
+  if (home && home.length > 1) out.push({ kind: 'home path', len: home.length, re: new RegExp(`${escapeRe(home.replace(/\/+$/, ''))}(?![A-Za-z0-9_-])`, 'gi') });
+  if (user && user.length >= 3) out.push({ kind: 'user name', len: user.length, re: new RegExp(WORD(user), 'gi') });
   const hosts = host ? [...new Set([host, host.split('.')[0]])] : [];
-  for (const h of hosts) if (h.length >= 3 && h.toLowerCase() !== 'localhost') out.push({ kind: 'host name', re: new RegExp(WORD(h), 'gi') });
+  for (const h of hosts) if (h.length >= 3 && h.toLowerCase() !== 'localhost') out.push({ kind: 'host name', len: h.length, re: new RegExp(WORD(h), 'gi') });
   return out;
 }
 
-/** The terms files (each --terms, plus the video's redact-terms.txt when there is one) and the built-ins. */
+/** The terms files (each one given, plus the video's redact-terms.txt when there is one) and the built-ins. */
 export function videoMatchers({ root = null, termFiles = [], who = whoAmI() } = {}) {
-  const files = termFiles.map((f) => path.resolve(f));
+  const files = [...new Set(termFiles.map((f) => fs.realpathSync(path.resolve(f))))];
   const own = root ? path.join(root, 'redact-terms.txt') : null;
-  if (own && fs.existsSync(own) && !files.includes(own)) files.push(own);
+  if (own && fs.existsSync(own) && !files.includes(fs.realpathSync(own))) files.push(fs.realpathSync(own));
   const matchers = files.flatMap((f) => termMatchers(fs.readFileSync(f, 'utf8')));
   return { matchers: [...matchers, ...builtinMatchers(who)], files };
 }
 
-/** Every match in a plain string, overlaps merged (the earliest start wins, then the longest, then list order). */
-function findAll(plain, matchers) {
+/** The overlap a window needs: OVERLAP, or more for a very long term (twice it, for wraps inside it). */
+function overlapFor(matchers) {
+  return Math.max(OVERLAP, ...matchers.map((m) => 2 * (m.len ?? 0) + LOOKBEHIND));
+}
+
+/** Every match in a string, not merged: { at (where the whole match starts), s, e (the part to cover), kind, order }. */
+function findAll(text, matchers) {
   const hits = [];
   matchers.forEach(({ kind, re }, order) => {
     re.lastIndex = 0;
-    for (const m of plain.matchAll(re)) if (m[0].length) hits.push({ start: m.index, end: m.index + m[0].length, kind, order });
+    for (const m of text.matchAll(re)) {
+      if (!m[0].length) continue;
+      const [s, e] = m.indices?.[1] ?? [m.index, m.index + m[0].length];
+      if (e > s) hits.push({ at: m.index, s, e, kind, order });
+    }
   });
-  hits.sort((a, b) => a.start - b.start || b.end - a.end || a.order - b.order);
+  return hits;
+}
+
+/** Hits with overlapping extents merged: the earliest start wins, then the longest, then list order. Segments are sorted ranges. */
+function mergeHits(hits) {
+  hits.sort((a, b) => a.segs[0][0] - b.segs[0][0] || b.segs.at(-1)[1] - a.segs.at(-1)[1] || a.order - b.order);
   const merged = [];
   for (const h of hits) {
     const last = merged.at(-1);
-    if (last && h.start < last.end) last.end = Math.max(last.end, h.end);
-    else merged.push({ ...h });
+    if (last && h.segs[0][0] < last.segs.at(-1)[1]) {
+      last.segs = unionSegs([...last.segs, ...h.segs]);
+      last.at = Math.min(last.at, h.at);
+    } else merged.push({ ...h, segs: [...h.segs] });
   }
   return merged;
+}
+
+function unionSegs(segs) {
+  segs.sort((a, b) => a[0] - b[0]);
+  const out = [];
+  for (const [s, e] of segs) {
+    const last = out.at(-1);
+    if (last && s <= last[1]) last[1] = Math.max(last[1], e);
+    else out.push([s, e]);
+  }
+  return out;
+}
+
+/** Sorted unit indices as ranges. */
+function toSegs(units) {
+  const sorted = [...new Set(units)].sort((a, b) => a - b);
+  const out = [];
+  for (const u of sorted) {
+    const last = out.at(-1);
+    if (last && u === last[1]) last[1]++;
+    else out.push([u, u + 1]);
+  }
+  return out;
 }
 
 // --- widths ---------------------------------------------------------------------------------------------
@@ -102,14 +170,14 @@ const WIDE = [[0x1100, 0x115f], [0x2e80, 0x303e], [0x3041, 0x33ff], [0x3400, 0x4
 export function charWidth(ch) {
   const cp = ch.codePointAt(0);
   if (cp < 0x20 || (cp >= 0x7f && cp < 0xa0)) return 0;
+  if (cp < 0x300) return 1;
   if (/[\p{Mn}\p{Me}\p{Cf}]/u.test(ch)) return 0;
   if (WIDE.some(([a, b]) => cp >= a && cp <= b) || /\p{Emoji_Presentation}/u.test(ch)) return 2;
   return 1;
 }
 
-// --- the output stream ----------------------------------------------------------------------------------
+// --- colour state ---------------------------------------------------------------------------------------
 
-const DEFAULT_SGR = Object.freeze({ attrs: Object.freeze([]), rev: false, fg: null, bg: null });
 const ATTR_OFF = { 22: ['1', '2'], 23: ['3'], 24: ['4'], 25: ['5', '6'], 28: ['8'], 29: ['9'], 55: ['53'] };
 
 /** The colour state after one SGR sequence's parameters. */
@@ -159,7 +227,32 @@ function applySgr(st, params) {
     else if ([1, 2, 3, 4, 5, 6, 8, 9, 53].includes(n)) attrs.add(String(n));
     else if (ATTR_OFF[n]) for (const a of ATTR_OFF[n]) attrs.delete(a);
   }
-  return Object.freeze({ attrs: Object.freeze([...attrs].sort((a, b) => a - b)), rev, fg, bg });
+  return { attrs: [...attrs].sort((a, b) => a - b), rev, fg, bg };
+}
+
+/** Colour states by number, so a window keeps one Int32 per character instead of an object. */
+function stateTable() {
+  const list = [{ attrs: [], rev: false, fg: null, bg: null }];
+  const ids = new Map([['||false||', 0]]);
+  const steps = new Map();
+  return {
+    list,
+    apply(id, params) {
+      const k = `${id}|${params}`;
+      let next = steps.get(k);
+      if (next === undefined) {
+        const st = applySgr(list[id], params);
+        const key = `${st.attrs.join(',')}||${st.rev}||${st.fg}||${st.bg}`;
+        next = ids.get(key);
+        if (next === undefined) {
+          next = list.push(st) - 1;
+          ids.set(key, next);
+        }
+        if (steps.size < 100000) steps.set(k, next);
+      }
+      return next;
+    },
+  };
 }
 
 const sgr = (parts) => `\x1b[${parts.join(';')}m`;
@@ -182,206 +275,398 @@ function patchColour(st, theme) {
   return theme ? sgr(['0', theme.bg]) : sgr(['0']);
 }
 
+// --- the engine -----------------------------------------------------------------------------------------
+
 /**
- * Splits a stream into visible characters, each with its place in the stream and the colour state it is
- * drawn with. `plain` is the visible text; `unit[k]` is the character behind UTF-16 unit k of `plain`.
+ * The visible characters of one window of the stream: `plain` (no-break spaces read as spaces), and for each
+ * of its units the place in the window (`pos`) and the colour state it is drawn with (`sid`). An escape that
+ * runs into the window's end is left for the next window unless this is the last one.
  */
-function tokenize(stream) {
-  const chars = [];
-  const unit = [];
-  let plain = '';
-  let st = DEFAULT_SGR;
+function tokenizeWindow(raw, sid0, final, table) {
+  const pos = new Int32Array(raw.length);
+  const sid = new Int32Array(raw.length);
+  const pieces = [];
+  let n = 0;
+  let cur = sid0;
   let i = 0;
-  while (i < stream.length) {
-    if (stream[i] === '\x1b') {
-      ESC_AT.lastIndex = i;
-      const m = ESC_AT.exec(stream);
-      const seq = m[0];
-      const csi = /^\x1b\[([0-9;:]*)m$/.exec(seq);
-      if (csi) st = applySgr(st, csi[1]);
-      i += seq.length;
-      continue;
+  while (i < raw.length) {
+    ESC_START.lastIndex = i;
+    const e = ESC_START.exec(raw)?.index ?? -1;
+    const stop = e < 0 ? raw.length : e;
+    if (stop > i) {
+      const piece = raw.slice(i, stop);
+      pieces.push(piece.includes('\u00a0') ? piece.replaceAll('\u00a0', ' ') : piece);
+      for (let k = i; k < stop; k++) {
+        pos[n] = k;
+        sid[n++] = cur;
+      }
     }
-    const ch = String.fromCodePoint(stream.codePointAt(i));
-    for (let u = 0; u < ch.length; u++) unit.push(chars.length);
-    chars.push({ s: i, e: i + ch.length, ch, st });
-    plain += ch;
-    i += ch.length;
+    if (e < 0) break;
+    ESC_AT.lastIndex = e;
+    const seq = ESC_AT.exec(raw)[0];
+    if (!final && e + seq.length >= raw.length) break;
+    const m = SGR_SEQ.exec(seq);
+    if (m) cur = table.apply(cur, m[1]);
+    i = e + seq.length;
   }
-  return { chars, unit, plain };
+  return { plain: pieces.join(''), pos, sid, n };
 }
 
-/** Matches in a stream: [{ start, end (character indices), kind, text }]. */
-function streamMatches(tok, matchers) {
-  return findAll(tok.plain, matchers).map((h) => ({
-    start: tok.unit[h.start],
-    end: tok.unit[h.end - 1] + 1,
-    kind: h.kind,
-    text: tok.plain.slice(h.start, h.end),
-  }));
+const decoder = new TextDecoder('utf-16le');
+
+const TIGHT_BORDER = new RegExp(`^[ \\t]{0,2}${BORDER}`);
+
+/**
+ * The window's text the way the screen shows it: hard wraps joined, and a backspace or carriage return moving
+ * the cursor back so the next characters overwrite. `map` gives each unit's place in `plain`. `wraps` lists
+ * each join ({ j: where in the text, full }): full when the line before it reaches the terminal width (within
+ * 8 cells) or a box border with at most two spaces before it, so the break is surely a wrap.
+ */
+function screenView(plain, cols, atStart) {
+  const units = new Uint16Array(plain.length);
+  const map = new Int32Array(plain.length);
+  const wraps = [];
+  const wrap = new RegExp(WRAP_SRC, 'g');
+  let next = wrap.exec(plain);
+  let len = 0;
+  let cur = 0;
+  let lineStart = 0;
+  let prevNl = atStart ? -1 : null; // a later window may start mid-line: its first line's width is unknown, so that break counts as full
+  for (let k = 0; k < plain.length; ) {
+    if (next && k === next.index) {
+      const nl = next.index + next[0].indexOf('\n');
+      const width = prevNl === null ? Infinity : nl - prevNl - 1 - (plain[nl - 1] === '\r' ? 1 : 0);
+      wraps.push({ j: len, full: width >= cols - 8 || TIGHT_BORDER.test(next[0]) });
+      prevNl = nl;
+      cur = len;
+      lineStart = len;
+      k += next[0].length;
+      next = wrap.exec(plain);
+      continue;
+    }
+    const u = plain.charCodeAt(k++);
+    if (u === 8) {
+      if (cur > lineStart) cur -= cur - 1 > lineStart && (units[cur - 1] & 0xfc00) === 0xdc00 ? 2 : 1;
+      continue;
+    }
+    if (u === 13) {
+      cur = lineStart;
+      continue;
+    }
+    units[cur] = u;
+    map[cur++] = k - 1;
+    if (cur > len) len = cur;
+  }
+  return { text: decoder.decode(new Uint8Array(units.buffer, 0, len * 2)), map, wraps };
+}
+
+const stickies = new WeakMap();
+/**
+ * Where the cover of a match ends when the match is cut at `j`: the end of its value, if the text from `at` to
+ * `j` is a whole match on its own; else null.
+ */
+function wholeUpTo(re, text, at, j) {
+  let y = stickies.get(re);
+  if (!y) stickies.set(re, (y = new RegExp(re.source, re.flags.replace('g', '') + 'y')));
+  const from = Math.max(0, at - LOOKBEHIND);
+  const sub = text.slice(from, j);
+  y.lastIndex = at - from;
+  const m = y.exec(sub);
+  if (!m || m.index + m[0].length !== sub.length) return null;
+  return from + (m.indices?.[1]?.[1] ?? sub.length);
+}
+
+/**
+ * The window's hits from both views, merged, in `plain` units. A joined match stops at a break that is not
+ * surely a wrap when its part before the break is already a whole match: a key that ends a short line does not
+ * take the next line's first word with it.
+ */
+function windowHits(plain, matchers, cols, atStart) {
+  const hits = findAll(plain, matchers).map((h) => ({ ...h, segs: [[h.s, h.e]], text: plain.slice(h.s, h.e) }));
+  const screen = screenView(plain, cols, atStart);
+  const { wraps } = screen;
+  for (const h of findAll(screen.text, matchers)) {
+    let lo = 0;
+    let hi = wraps.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (wraps[mid].j <= h.s) lo = mid + 1;
+      else hi = mid;
+    }
+    for (let w = lo; w < wraps.length && wraps[w].j < h.e; w++) {
+      if (wraps[w].full) continue;
+      const end = wholeUpTo(matchers[h.order].re, screen.text, h.at, wraps[w].j);
+      if (end !== null) {
+        h.e = Math.min(h.e, end);
+        break;
+      }
+    }
+    if (h.e <= h.s) continue;
+    const units = [];
+    for (let j = h.s; j < h.e; j++) units.push(screen.map[j]);
+    hits.push({ ...h, at: screen.map[h.at], segs: toSegs(units), text: screen.text.slice(h.s, h.e) });
+  }
+  return mergeHits(hits);
 }
 
 const coverable = (ch) => !/^[\s\p{Cc}]$/u.test(ch);
 
 /**
- * The edits that draw over the matched characters: runs of neighbouring characters with no escape between
- * them and inside one event, each replaced by blocks of the same width. Spaces and controls are left as they are.
+ * Scans a stream given as pieces (the output events in order). Returns the hits ({ piece, text, kind }) and,
+ * when `runs` is asked for, the runs to draw over: neighbouring characters in one piece with no escape between
+ * them and one colour state ({ piece, s, e (in the piece), w (cells), sid }). Spaces and controls are never covered.
  */
-function patchEdits(tok, matches, eventOf, paint) {
-  const edits = [];
-  for (const m of matches) {
-    let run = null;
-    for (let c = m.start; c < m.end; c++) {
-      const x = tok.chars[c];
-      if (!coverable(x.ch)) {
-        run = null;
-        continue;
-      }
-      if (run && run.e === x.s && eventOf(run.s) === eventOf(x.s)) {
-        run.e = x.e;
-        run.w += charWidth(x.ch);
-      } else {
-        run = { s: x.s, e: x.e, w: charWidth(x.ch), st: x.st };
-        edits.push(run);
-      }
-    }
-  }
-  return edits.map((r) => ({ s: r.s, e: r.e, text: paint(r.st, BLOCK.repeat(r.w)) }));
-}
-
-function applyEdits(s, edits, base = 0) {
-  let out = '';
-  let at = 0;
-  for (const ed of edits) {
-    out += s.slice(at, ed.s - base) + ed.text;
-    at = ed.e - base;
-  }
-  return out + s.slice(at);
-}
-
-/** Draws over a plain string (a title, typed input, a marker) with blocks in the current colour. */
-function redactPlain(s, matchers) {
-  const tok = tokenize(s);
-  const matches = streamMatches(tok, matchers);
-  const edits = patchEdits(tok, matches, () => 0, (_st, blocks) => blocks);
-  return { text: applyEdits(s, edits), count: matches.length, matches };
-}
-
-const HEADER_TEXT = ['title', 'command'];
-const WHERE = { i: 'input', m: 'marker' };
-
-/** Where each event starts in time, and its output as one stream with each event's offset. */
-function layout(events) {
-  const times = [];
-  let t = 0;
-  for (const e of events) times.push(Number((t += e[0]).toFixed(6)));
-  const outs = [];
-  let stream = '';
-  events.forEach((e, idx) => {
-    if (e[1] !== 'o') return;
-    outs.push({ idx, off: stream.length, len: e[2].length });
-    stream += e[2];
-  });
-  const eventOf = (pos) => {
+function scanStream(pieces, matchers, table, { runs: wantRuns = false, cols = 80, window = WINDOW_RAW } = {}) {
+  const starts = new Float64Array(pieces.length + 1);
+  for (let p = 0; p < pieces.length; p++) starts[p + 1] = starts[p] + pieces[p].length;
+  const total = starts[pieces.length];
+  const pieceOf = (g) => {
     let lo = 0;
-    let hi = outs.length - 1;
+    let hi = pieces.length - 1;
     while (lo < hi) {
       const mid = (lo + hi + 1) >> 1;
-      if (outs[mid].off <= pos) lo = mid;
+      if (starts[mid] <= g) lo = mid;
       else hi = mid - 1;
     }
     return lo;
   };
-  return { times, outs, stream, eventOf };
+  const slice = (g0, g1) => {
+    const out = [];
+    for (let p = pieceOf(g0); p < pieces.length && starts[p] < g1; p++) out.push(pieces[p].slice(Math.max(0, g0 - starts[p]), g1 - starts[p]));
+    return out.join('');
+  };
+  const overlap = overlapFor(matchers);
+  const hits = [];
+  const runs = [];
+  let g = 0;
+  let sid0 = 0;
+  let acceptFrom = 0;
+  let size = window;
+  let coveredTo = 0; // stream units before this are already drawn over
+  let extentEnd = 0; // a hit starting before this continues one already counted
+  for (;;) {
+    const gEnd = Math.min(total, g + size);
+    const final = gEnd >= total;
+    const tok = tokenizeWindow(slice(g, gEnd), sid0, final, table);
+    if (!final && tok.n < 2 * overlap + LOOKBEHIND) {
+      size *= 2;
+      continue;
+    }
+    const cut = final ? Infinity : tok.n - overlap;
+    for (const h of windowHits(tok.plain, matchers, cols, g === 0)) {
+      if (h.at < acceptFrom || h.at >= cut) continue;
+      const first = g + tok.pos[h.segs[0][0]];
+      const last = g + tok.pos[h.segs.at(-1)[1] - 1] + 1;
+      if (first >= extentEnd) hits.push({ piece: pieceOf(first), text: h.text, kind: h.kind });
+      extentEnd = Math.max(extentEnd, last);
+      if (!wantRuns) continue;
+      let run = null;
+      for (const [s, e] of h.segs) {
+        for (let k = s; k < e; ) {
+          const cp = tok.plain.codePointAt(k);
+          const ch = String.fromCodePoint(cp);
+          const at = g + tok.pos[k];
+          k += ch.length;
+          if (at < coveredTo || !coverable(ch)) {
+            run = null;
+            continue;
+          }
+          const sid = tok.sid[k - ch.length];
+          if (run && run.end === at && run.sid === sid && at < starts[run.piece + 1]) {
+            run.end = at + ch.length;
+            run.w += charWidth(ch);
+          } else {
+            const piece = pieceOf(at);
+            run = { piece, start: at, end: at + ch.length, w: charWidth(ch), sid };
+            runs.push(run);
+          }
+          coveredTo = at + ch.length;
+        }
+        run = null;
+      }
+    }
+    if (final) break;
+    const from = cut - LOOKBEHIND;
+    sid0 = tok.sid[from];
+    g += tok.pos[from];
+    acceptFrom = LOOKBEHIND;
+    size = window;
+  }
+  return { hits, runs: runs.map((r) => ({ piece: r.piece, s: r.start - starts[r.piece], e: r.end - starts[r.piece], w: r.w, sid: r.sid })) };
+}
+
+/** Draws runs over their pieces: `paint(sid, blocks)` gives the text for a run. */
+function applyRuns(pieces, runs, paint) {
+  const byPiece = new Map();
+  for (const r of runs) {
+    if (!byPiece.has(r.piece)) byPiece.set(r.piece, []);
+    byPiece.get(r.piece).push(r);
+  }
+  const out = new Map();
+  for (const [p, rs] of byPiece) {
+    rs.sort((a, b) => a.s - b.s);
+    let s = '';
+    let at = 0;
+    for (const r of rs) {
+      s += pieces[p].slice(at, r.s) + paint(r.sid, BLOCK.repeat(r.w));
+      at = r.e;
+    }
+    out.set(p, s + pieces[p].slice(at));
+  }
+  return out;
+}
+
+/** Every string in the header, with its path: title, command, term.type, tags.0, env.SHELL and so on. */
+function headerStrings(value, at = []) {
+  if (typeof value === 'string') return [{ path: at, text: value }];
+  if (value && typeof value === 'object') return Object.entries(value).flatMap(([k, v]) => headerStrings(v, [...at, k]));
+  return [];
+}
+const WHERE = { i: 'input', m: 'marker' };
+
+function timesOf(events) {
+  const times = new Float64Array(events.length);
+  let t = 0;
+  events.forEach((e, k) => {
+    t += e[0];
+    times[k] = Number(t.toFixed(6));
+  });
+  return times;
+}
+
+/** Scans or redacts the other text of a cast (every header string, typed input, markers), one string at a time. */
+function eachSmallText(cast, matchers, table, fn) {
+  for (const { path: p, text } of headerStrings(cast.header)) fn({ where: p.join('.'), path: p, idx: -1 }, scanStream([text], matchers, table, { runs: true }));
+  cast.events.forEach((e, idx) => {
+    if (WHERE[e[1]] && typeof e[2] === 'string') fn({ where: WHERE[e[1]], idx }, scanStream([e[2]], matchers, table, { runs: true }));
+  });
 }
 
 /**
- * Every private match in a cast, after title sequences are dropped: [{ t, where, kind, text }], where is
- * output, input, marker, title or command; t is seconds into the cast. Sorted by time.
+ * Every private match in a cast, after title sequences are dropped: { found: [{ t, where, kind, text }],
+ * titles }, where is output, input, marker, or the header field (title, command, term.type, tags.0, env.SHELL);
+ * t is seconds into the cast. Sorted by time.
  */
-export function scanCast(cast, matchers) {
-  const { header, events } = dropTitles(cast);
+export function scanCastInfo(cast, matchers, { window } = {}) {
+  const { cast: c, count: titles } = dropOsc(cast, TITLE_OSC);
+  const times = timesOf(c.events);
+  const table = stateTable();
   const found = [];
-  for (const k of HEADER_TEXT) {
-    if (typeof header[k] === 'string') for (const m of redactPlain(header[k], matchers).matches) found.push({ t: 0, seq: -1, where: k, kind: m.kind, text: m.text });
-  }
-  const { times, outs, stream, eventOf } = layout(events);
-  const tok = tokenize(stream);
-  for (const m of streamMatches(tok, matchers)) {
-    const o = outs[eventOf(tok.chars[m.start].s)];
-    found.push({ t: times[o.idx], seq: o.idx, where: 'output', kind: m.kind, text: m.text });
-  }
-  events.forEach((e, idx) => {
-    if (!WHERE[e[1]] || typeof e[2] !== 'string') return;
-    for (const m of redactPlain(e[2], matchers).matches) found.push({ t: times[idx], seq: idx, where: WHERE[e[1]], kind: m.kind, text: m.text });
+  eachSmallText(c, matchers, table, ({ where, idx }, r) => {
+    for (const h of r.hits) found.push({ t: idx < 0 ? 0 : times[idx], seq: idx, where, kind: h.kind, text: h.text });
   });
-  return found.sort((a, b) => a.seq - b.seq).map(({ seq, ...f }) => f);
+  const outIdx = [];
+  const pieces = [];
+  c.events.forEach((e, idx) => {
+    if (e[1] === 'o') {
+      outIdx.push(idx);
+      pieces.push(e[2]);
+    }
+  });
+  for (const h of scanStream(pieces, matchers, table, { cols: c.header.term?.cols ?? 80, window }).hits) {
+    const idx = outIdx[h.piece];
+    found.push({ t: times[idx], seq: idx, where: 'output', kind: h.kind, text: h.text });
+  }
+  found.sort((a, b) => a.seq - b.seq);
+  return { found: found.map(({ seq, ...f }) => f), titles };
+}
+
+export function scanCast(cast, matchers, opts) {
+  return scanCastInfo(cast, matchers, opts).found;
 }
 
 /**
- * A copy of the cast with title sequences dropped, the header env removed and every match drawn over:
- * in output with blocks in the cell's background colour (from the SGR state, or the theme's colours for
- * the default background), elsewhere with plain blocks. Returns { cast, count }.
+ * A copy of the cast with title, clipboard and other private sequences dropped, link targets blanked, the
+ * header env removed and every match drawn over: in output with blocks in the cell's background colour (from
+ * the SGR state, or the theme's colours for the default background), elsewhere with plain blocks.
+ * Returns { cast, count, dropped }.
  */
-export function redactCast(cast, matchers, { theme } = {}) {
+export function redactCast(cast, matchers, { theme, window } = {}) {
   const colours = themeColours(theme);
-  const { header, events } = dropTitles(cast);
+  const { cast: c, count: dropped } = dropOsc(cast, REDACT_OSC, redactOsc);
+  const table = stateTable();
   let count = 0;
-  const head = { ...header };
+  const head = structuredClone(c.header);
   delete head.env;
-  for (const k of HEADER_TEXT) {
-    if (typeof head[k] !== 'string') continue;
-    const r = redactPlain(head[k], matchers);
-    head[k] = r.text;
-    count += r.count;
-  }
-  const { outs, stream, eventOf } = layout(events);
-  const tok = tokenize(stream);
-  const matches = streamMatches(tok, matchers);
-  count += matches.length;
-  const edits = patchEdits(tok, matches, eventOf, (st, blocks) => patchColour(st, colours) + blocks + restore(st));
-  const byEvent = new Map();
-  for (const ed of edits) {
-    const o = outs[eventOf(ed.s)];
-    if (!byEvent.has(o.idx)) byEvent.set(o.idx, []);
-    byEvent.get(o.idx).push(ed);
-  }
-  const out = events.map((e, idx) => {
-    if (e[1] === 'o') {
-      const eds = byEvent.get(idx);
-      return eds ? [e[0], e[1], applyEdits(e[2], eds, outs[eventOf(eds[0].s)].off)] : e;
-    }
-    if (WHERE[e[1]] && typeof e[2] === 'string') {
-      const r = redactPlain(e[2], matchers);
-      count += r.count;
-      return [e[0], e[1], r.text];
-    }
-    return e;
+  const events = [...c.events];
+  eachSmallText(c, matchers, table, ({ path: p, idx }, r) => {
+    if (idx < 0 && p[0] === 'env') return; // dropped whole
+    count += r.hits.length;
+    if (!r.runs.length) return;
+    const text = idx < 0 ? p.reduce((o, k) => o[k], c.header) : c.events[idx][2];
+    const s = applyRuns([text], r.runs, (_sid, blocks) => blocks).get(0);
+    if (idx < 0) p.slice(0, -1).reduce((o, k) => o[k], head)[p.at(-1)] = s;
+    else events[idx] = [c.events[idx][0], c.events[idx][1], s];
   });
-  return { cast: { header: head, events: out }, count };
-}
-
-/** How many title, folder and host sequences dropTitles takes out of a cast's output. */
-export function countTitles(cast) {
-  return (cast.events.filter((e) => e[1] === 'o').map((e) => e[2]).join('').match(TITLE_OSC) ?? []).length;
+  const outIdx = [];
+  const pieces = [];
+  c.events.forEach((e, idx) => {
+    if (e[1] === 'o') {
+      outIdx.push(idx);
+      pieces.push(e[2]);
+    }
+  });
+  const r = scanStream(pieces, matchers, table, { runs: true, cols: c.header.term?.cols ?? 80, window });
+  count += r.hits.length;
+  for (const [p, s] of applyRuns(pieces, r.runs, (sid, blocks) => patchColour(table.list[sid], colours) + blocks + restore(table.list[sid]))) {
+    const e = c.events[outIdx[p]];
+    events[outIdx[p]] = [e[0], e[1], s];
+  }
+  return { cast: { header: head, events }, count, dropped };
 }
 
 // --- checking ---------------------------------------------------------------------------------------------
 
-// The re-check strips codes with its own pattern rather than the tokenizer above, so a bug there does not hide here.
-const STRIP = /\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)?|\x1b[PX^_][^\x1b]*(?:\x1b\\)?|\x1b[ -/]*[0-~]?/g;
+// The re-check strips codes and joins wraps with its own patterns rather than the engine above, so a bug
+// there does not hide here. It reads the output in overlapping windows cut at line ends.
+const STRIP = /\x9b[0-?]*[ -/]*[@-~]?|\x9d[^\x07\x1b\x18\x1a\x9c]*(?:\x07|\x1b\\|\x9c)?|\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b\x18\x1a]*(?:\x07|\x1b\\)?|\x1b[PX^_][^\x1b]*(?:\x1b\\)?|\x1b[ -/]*[0-~]?/g;
+const RECHECK_WRAP = /[ \t]*[\u2502\u2503\u2551\u2506\u2507\u250a\u250b\u254e\u254f|]?[ \t]*\r?\n[ \t]*[\u2502\u2503\u2551\u2506\u2507\u250a\u250b\u254e\u254f|]?[ \t]*/g;
+const plainOf = (t) => t.replace(STRIP, '').replaceAll('\u00a0', ' ');
+const screenOf = (t) => {
+  let s = plainOf(t).replace(RECHECK_WRAP, '');
+  for (let guard = 0; guard < 64 && /[^\x08\n]\x08/.test(s); guard++) s = s.replace(/[^\x08\n]\x08/g, '');
+  return s;
+};
+
+function* outputWindows(events, size) {
+  let buf = '';
+  for (const e of events) {
+    if (e[1] !== 'o') continue;
+    buf += e[2];
+    if (buf.length >= size) {
+      const nl = buf.lastIndexOf('\n');
+      const at = nl > size / 2 ? nl + 1 : buf.length;
+      yield [buf.slice(0, at), false];
+      buf = buf.slice(at);
+    }
+  }
+  yield [buf, true];
+}
 
 /** What is still readable in a cast's text (output, input, markers, title), masked. Empty when clean. */
-export function recheck(cast, matchers) {
-  const texts = [
-    cast.events.filter((e) => e[1] === 'o').map((e) => e[2]).join(''),
-    ...cast.events.filter((e) => WHERE[e[1]] && typeof e[2] === 'string').map((e) => e[2]),
-    ...HEADER_TEXT.map((k) => cast.header[k]).filter((v) => typeof v === 'string'),
-  ];
-  return texts.flatMap((t) => {
-    const plain = t.replace(STRIP, '');
-    return findAll(plain, matchers).map((h) => mask(plain.slice(h.start, h.end)));
-  });
+export function recheck(cast, matchers, { window = WINDOW_RAW } = {}) {
+  const left = new Set();
+  // matches that start in `tail` are left to the next window, which starts with it
+  const look = (full, tail = '') => {
+    for (const view of [plainOf, screenOf]) {
+      const v = view(full);
+      const end = tail ? v.length - view(tail).length : Infinity;
+      for (const h of findAll(v, matchers)) if (h.at < end) left.add(mask(v.slice(h.s, h.e)));
+    }
+  };
+  const overlap = overlapFor(matchers);
+  let tail = '';
+  for (const [seg, final] of outputWindows(cast.events, window)) {
+    const full = tail + seg;
+    let next = final ? '' : full.slice(-overlap * 2);
+    const nl = next.indexOf('\n');
+    if (nl >= 0 && nl < next.length - 1) next = next.slice(nl + 1);
+    look(full, next);
+    tail = next;
+  }
+  for (const e of cast.events) if (WHERE[e[1]] && typeof e[2] === 'string') look(e[2]);
+  for (const { text } of headerStrings(cast.header)) look(text);
+  return [...left];
 }
 
 /** A match shown without giving it away: its first few characters, stars for the rest, and its length. */
@@ -393,7 +678,7 @@ export function mask(text) {
 
 /** The rendered width of each line of terminal output (codes stripped, wide characters counted as two). */
 export function lineWidths(text) {
-  return tokenize(text)
-    .plain.split('\n')
+  return plainOf(text)
+    .split('\n')
     .map((line) => [...line].reduce((w, ch) => w + charWidth(ch), 0));
 }
