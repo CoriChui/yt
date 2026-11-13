@@ -26,7 +26,7 @@ For this plan: every task ends with `npm test` green and one commit (commits are
 
 ## Review Focus
 
-1. Text outside the embedded fonts (they are Latin-1 subsets: an arrow, Cyrillic, an emoji) in a Card, Lines or Quote shot: the HyperFrames render stops before drawing, naming the shot, the prop path and the character. Never a silent system-font glyph. (Tasks 3, 8, 9, 10.)
+1. Text outside the embedded fonts (the full upstream fonts; an emoji or a rare symbol) in a Card, Lines or Quote shot: the HyperFrames render stops before drawing, naming the shot, the prop path and the character. Never a silent system-font glyph. (Tasks 3, 8, 9, 10.)
 2. A config whose `look.motion.font` or `mono` puts a system face first, or a shot with its own partial `theme`: the system face stops the render with a sentence naming the key and the embedded faces; a partial theme is merged over `look.motion` and never loses colours or faces. (Tasks 3, 4.)
 3. Text with HTML characters (`<`, `&`, quotes, apostrophes) in a heading, a line, a quote or `who`: shown as typed, same word count, same reveal frames as Remotion. (Tasks 6, 8, 10.)
 4. The same shot at draft (1280x720), 1080p and final (3840x2160): the same design-box HTML, only the scale differs. (Tasks 6, 8.)
@@ -162,11 +162,11 @@ git commit -m "Write the easing curves without Remotion, so lib/ serves both eng
 ### Task 3: Embedded fonts
 
 **Files:**
-- Create: `tools/motion/hf/_shared/fonts/Inter.woff2` (a copy of `nes-rebuild/tools/hyperframes/fonts/Inter-400_700.woff2`), `tools/motion/hf/_shared/fonts/JetBrainsMono.woff2` (a copy of `JetBrainsMono-400.woff2`; the `-500` file there is byte-identical and is not copied). Copy, never link; nes-rebuild is read-only.
+- Create: `tools/motion/hf/_shared/fonts/Inter.woff2` (the full variable font `InterVariable.woff2` from the latest official `rsms/inter` GitHub release) and `tools/motion/hf/_shared/fonts/JetBrainsMono.woff2` (the full variable `JetBrainsMono[wght].woff2` from the latest official `JetBrains/JetBrainsMono` GitHub release). Download each release archive into a new empty folder, extract there, copy only the woff2. Ruling (lead, 2026-11-13): not the nes-rebuild Latin-1 subsets, so arrows, Cyrillic and other common text draw and old lists need no edit; the glyph check below still stops on anything the full fonts lack (emoji).
 - Create: `tools/motion/hf/_shared/fonts/OFL-Inter.txt`, `OFL-JetBrainsMono.txt` (the licence text from each upstream repo, `rsms/inter` `LICENSE.txt` and `JetBrains/JetBrainsMono` `OFL.txt`, at the tag matching the font's version where one exists; download into a new empty folder first)
 - Create: `tools/motion/hf/_shared/fonts/fonts.json`, `tools/motion/hf/_shared/fonts.mjs`
 - Modify: `tools/motion/lib/layout.mjs` (add `FONT_RATIO`), `config/defaults.json` (`look.motion.font`, `look.motion.mono`)
-- Modify: `docs/how-to/render-motion-graphics.md` (a short "Fonts on HyperFrames" section: the two faces, the licence files, the font stack rule, the Latin-1 limit)
+- Modify: `docs/how-to/render-motion-graphics.md` (a short "Fonts on HyperFrames" section: the two faces, the licence files, the font stack rule, what the faces do not cover)
 - Test: `tools/motion/test/hf-fonts.test.mjs`
 
 **Interfaces:**
@@ -179,7 +179,7 @@ git commit -m "Write the easing curves without Remotion, so lib/ serves both eng
   - `missingGlyphs(text: string, face: Face): string[]` (each missing character once, in order; whitespace ignored)
 - Produces, in `lib/layout.mjs`: `FONT_RATIO = { sans, mono }`.
 
-What `fonts.json` holds is measured once with fontTools (`python3`, user site, 4.63), never typed by hand: `version` and `copyright` from the name table (Inter `4.001`, `Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)`; JetBrains Mono `2.211`, `Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)`), `weight` from the `wght` axis (Inter 100 to 900, JetBrains Mono 400 to 800), `covers` from `getBestCmap()` as code point ranges, and `ratio`: the mean advance in em of the characters of `ratioSample` at `ratioWeight` (Inter at 600, the weight Card and Lines use; JetBrains Mono at 400), instanced with `fontTools.varLib.instancer`, rounded to 3 decimals. `ratioSample` is `"The quick brown fox jumps over the lazy dog, and 24 more tests passed."`. `source` names the nes-rebuild file and the copy date.
+What `fonts.json` holds is measured once with fontTools (`python3`, user site, 4.63), never typed by hand: `version` and `copyright` from the name table (whatever the downloaded release files say), `weight` from the `wght` axis (Inter 100 to 900, JetBrains Mono 400 to 800), `covers` from `getBestCmap()` as code point ranges, and `ratio`: the mean advance in em of the characters of `ratioSample` at `ratioWeight` (Inter at 600, the weight Card and Lines use; JetBrains Mono at 400), instanced with `fontTools.varLib.instancer`, rounded to 3 decimals. `ratioSample` is `"The quick brown fox jumps over the lazy dog, and 24 more tests passed."`. `source` names the release URL, its tag and the download date.
 
 - [ ] **Step 1: Write the failing tests** in `tools/motion/test/hf-fonts.test.mjs`:
 
@@ -197,9 +197,8 @@ test('the default stacks start with the embedded faces and keep the old system f
   assert.equal(config.look.motion.mono, "'JetBrains Mono', Menlo, monospace")
 })
 test('missingGlyphs lists what a face does not draw', () => {
-  assert.deepEqual(missingGlyphs('a → b', inter), ['→'])
-  assert.deepEqual(missingGlyphs('Café, “quoted” × 2 at 15:04', inter), [])
-  assert.deepEqual(missingGlyphs('Привет', inter), ['П', 'р', 'и', 'в', 'е', 'т'])
+  assert.deepEqual(missingGlyphs('ship it 🚀', inter), ['🚀'])
+  assert.deepEqual(missingGlyphs('Café, “quoted” × 2 at 15:04 → Привет', inter), [])
 })
 test('fontCss declares each face from its file with its weight range and font-display block', () => {})
 test('FONT_RATIO is the ratio measured from the embedded faces, and mono is wider than sans', () => {})
@@ -448,7 +447,7 @@ git commit -m "Measure Remotion reveal frames in node, for the HyperFrames parit
 - Consumes: `kitPage`, `kitFiles`, `wordsHtml`, `headingHtml`, `surfaceHtml`, `enterAttrs` (Task 6); `contentArea` (`lib/heading.mjs`); `stack`, `FONT_RATIO` (`lib/layout.mjs`); `faceOf`, `missingGlyphs` (Task 3); `remotionReveals`, `hfReveals`, `sceneProps` (Task 7); `hfSceneFiles` (Task 6).
 - Produces:
   - `hf/Card/scene.mjs`: `build(props, ctx): Promise<{ files }>` and `revealPlan(props, tokens): { words: { text: string, at: number }[] }` (heading words, then each line's words; `build` writes exactly these as `data-at`)
-  - `lib/props.mjs`: `glyphProblems(props: object, texts: [where: string, text: string, key: 'font' | 'mono'][]): string[]`, sentence `lines[1].text has "→", which Inter does not draw (it covers Latin-1): use another character`; a stack that is not embedded gives `faceOf`'s sentence once. `HF_CHECKS.Card`: `lines` is a list of one or more, each with `text`, `at` a number when given, `tone` one of `ink, dim, match, fail, accent` when given, `heading` text when given, then `glyphProblems`. Remotion `CHECKS` stays without a Card entry, so no old list stops rendering.
+  - `lib/props.mjs`: `glyphProblems(props: object, texts: [where: string, text: string, key: 'font' | 'mono'][]): string[]`, sentence `lines[1].text has "🚀", which Inter does not draw: use another character`; a stack that is not embedded gives `faceOf`'s sentence once. `HF_CHECKS.Card`: `lines` is a list of one or more, each with `text`, `at` a number when given, `tone` one of `ink, dim, match, fail, accent` when given, `heading` text when given, then `glyphProblems`. Remotion `CHECKS` stays without a Card entry, so no old list stops rendering.
 
 The Card copies `src/Card.tsx` one to one: the card at `{ x: 160, y: area.y0, w: 1600, h: area.h }` (radius 28, level 2, the hero glow, a card entrance at 0.05 with `dy` 24 and scale 0.97); the lines `class="line"` at left `card.x + 80`, width `card.w - 160`, top and font size from `stack(texts, { w: card.w - 160, h: card.h - 160, margin: 0, grow: true, ratio: FONT_RATIO.sans })` moved down by `card.y + 80`, line height 1.25, weight 600, colour `var(--c-<tone ?? 'ink'>)`; words at `l.at ?? 0.25 + i * step` (step 0.8 by default), 0.06 apart.
 
@@ -457,7 +456,7 @@ The Card copies `src/Card.tsx` one to one: the card at `{ x: 160, y: area.y0, w:
 ```js
 test('HF_CHECKS.Card: a good Card has no problems; no lines, a line with no text, a bad at or an unknown tone is named', () => {})
 test('HF_CHECKS.Card: a character the embedded face does not draw stops the shot with its path', () => {
-  // lines[1].text 'a → b' and heading 'Привет' each give the glyph sentence
+  // lines[1].text 'ship it 🚀' and heading '🎮 Start' each give the glyph sentence
 })
 test('Card on HyperFrames reveals every word on the frame the Remotion Card does', async () => {
   // cases: the sample/motion.json Card props; a heading and 3 lines with step 0.5; a line with at 1.234 at 60 fps
