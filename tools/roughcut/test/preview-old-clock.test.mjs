@@ -16,8 +16,6 @@ import { cutStampOf, stampPath } from '../lib/stamp.mjs';
 import { findPreview } from '../review.mjs';
 import { pickPreview } from '../sketch.mjs';
 
-const OLD = /this preview was built on the old clock: rebuild with yt build/;
-
 /** A video folder with a cut list and a preview file at <output>/preview/cut.mp4 whose stamp is old-style or new. */
 function project(t, { clock }) {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'yt-old-clock-')));
@@ -37,33 +35,36 @@ function project(t, { clock }) {
   return { root, config, file, raw, video, cutHash };
 }
 
-for (const [name, check] of [
+// [name, check (p) => the reason or null, the message an old-clock preview gets (null: the check gives its own short reason)]
+for (const [name, check, message] of [
   ['review findPreview', (p) => {
     try {
       return findPreview(p) === p.video ? null : 'not picked';
     } catch (e) {
       return e.message;
     }
-  }],
+  }, () => 'the preview was built on the old clock; rebuild it with yt build'],
   ['sketch pickPreview', (p) => {
     try {
       return pickPreview([p.video], p.cutHash) === p.video ? null : 'not picked';
     } catch (e) {
       return e.message;
     }
-  }],
-  ['storyboard builtPreview', (p) => builtPreview(p).problem ?? null],
-  ['meme page previewProblem', (p) => previewProblem({ previewFile: p.video, cutFile: p.file, root: p.root })],
+  }, () => 'the preview cut.mp4 was built on the old clock; rebuild it with yt build'],
+  ['storyboard builtPreview', (p) => builtPreview(p).problem ?? null, () => 'cut.mp4 was built on the old clock; rebuild it with yt cut preview'],
+  // the meme preview is made by yt cut preview on the meme cut, not by yt build: the message names that command
+  ['meme page previewProblem', (p) => previewProblem({ previewFile: p.video, cutFile: p.file, root: p.root }), (p) => `the meme preview ${p.video} was built on the old clock; rebuild it with yt cut preview ${p.file}`],
   ['storyboard draftState', (p) => {
     const totalSec = 3;
     const s = draftState({ video: p.video, cutHash: p.cutHash }, { raw: p.raw, file: p.file, root: p.root, totalSec, readSeconds: () => totalSec });
     return s.ok ? null : s.why;
-  }],
+  }, null],
 ]) {
   test(`${name}: a preview stamped without the frame clock is refused, one with it is taken`, (t) => {
-    const old = check(project(t, { clock: null }));
+    const p = project(t, { clock: null });
+    const old = check(p);
     assert.ok(old, 'the old-clock preview is refused');
-    if (name !== 'storyboard draftState') assert.match(old, OLD);
+    if (message) assert.equal(old, message(p));
     assert.equal(check(project(t, { clock: 'frames' })), null);
   });
 }

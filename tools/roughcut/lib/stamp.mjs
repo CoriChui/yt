@@ -32,7 +32,8 @@ export const stampPath = (file) => `${file}.cut-stamp.json`
  * It sits beside the cut hash, never in it: the cut did not change.
  */
 export const PREVIEW_CLOCK = 'frames'
-export const OLD_CLOCK = 'this preview was built on the old clock: rebuild with yt build'
+/** The reason a preview stamped without the clock is refused, naming what it is and the command that makes it again. */
+export const oldClock = (what, fix) => `${what} was built on the old clock; rebuild it with ${fix}`
 
 /** Writes the stamp beside a derived file. clock: PREVIEW_CLOCK for a preview. */
 export function writeStamp(file, stamp, { cut = null, now = new Date(), clock = null } = {}) {
@@ -51,12 +52,12 @@ export function readStamp(file) {
 
 /**
  * The reason a derived file does not match the current cut list, or null when it does. fix: the command that makes it again.
- * clock: the clock the file must be timed by (PREVIEW_CLOCK for a preview); a stamp without it gets OLD_CLOCK.
+ * clock: the clock the file must be timed by (PREVIEW_CLOCK for a preview); a stamp without it gets oldClock(what, fix).
  */
 export function checkStamp(file, current, { fix, what = path.basename(file), clock = null } = {}) {
   const s = readStamp(file)
   if (!s) return `${what} has no cut stamp (made before stamps, or by hand), so it cannot be shown to match the cut list; rebuild it with ${fix}`
   if (s.cutHash !== current) return `${what} was made from a different cut list (stamp ${s.cutHash.slice(0, 8)}, the cut list now ${current.slice(0, 8)}); rebuild it with ${fix}`
-  if (clock && s.clock !== clock) return OLD_CLOCK
+  if (clock && s.clock !== clock) return oldClock(what, fix)
   return null
 }

@@ -48,7 +48,7 @@ import * as px from './lib/qa-pixels.mjs';
 import { renderHtml } from './lib/qa-report.mjs';
 import { beatTextFromFrames, mergeBeatText, renderTranscript, textFile, timelineWords } from './lib/qa-transcript.mjs';
 import { voiceFile } from './lib/voice-mix.mjs';
-import { OLD_CLOCK, PREVIEW_CLOCK, checkStamp, cutStampOf } from './lib/stamp.mjs';
+import { PREVIEW_CLOCK, checkStamp, cutStampOf, oldClock } from './lib/stamp.mjs';
 import { applySeverity, rulesKey } from './lib/qa-state.mjs';
 import { applyWaivers, changedWaivers, checkWaivers, sourceSignature } from './lib/qa-waivers.mjs';
 import { measureStill } from './lib/still.mjs';
@@ -443,9 +443,10 @@ async function pixelChecks(I, flag, plans, fxTargets, meta) {
     return out;
   }
   // the preview must come from this cut list: a stale picture is never judged as if it were the cut
-  const wrong = checkStamp(preview, I.stamp, { fix: 'yt cut preview --focus', what: 'the preview', clock: PREVIEW_CLOCK });
+  const stampFix = { fix: 'yt cut preview --focus', what: 'the preview' };
+  const wrong = checkStamp(preview, I.stamp, { ...stampFix, clock: PREVIEW_CLOCK });
   // a preview on the old clock is the right cut at the wrong times: every frame read would miss its beat, so nothing is judged
-  if (wrong === OLD_CLOCK) {
+  if (wrong === oldClock(stampFix.what, stampFix.fix)) {
     flag(beats[0], 'stale-preview', 'error', `${wrong}; pixel checks skipped`, 0);
     return out;
   }

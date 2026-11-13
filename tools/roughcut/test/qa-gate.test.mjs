@@ -414,7 +414,7 @@ test('a preview built on the old clock (a stamp with no frame clock) is refused,
   const r = await gate(p, { gate: false });
   const f = r.flags.find((x) => x.rule === 'stale-preview');
   assert.equal(f?.severity, 'error');
-  assert.match(f.evidence, /this preview was built on the old clock: rebuild with yt build/);
+  assert.match(f.evidence, /^the preview was built on the old clock; rebuild it with yt cut preview --focus; pixel checks skipped$/);
 });
 
 test('the QA report says which cut list it was made from', { skip, timeout: 120000 }, async () => {
