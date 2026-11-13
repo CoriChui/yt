@@ -145,6 +145,50 @@ test('the sidecar names terms files relative to the video folder, and a missing 
   const gone = run(['video', copy], { cwd: root, project: root });
   assert.equal(gone.status, 1, gone.stderr);
   assert.match(gone.stderr, /words\/more\.txt.*is gone/);
+  // it says exactly what to do: put the file back where it was, or drop the stale sidecar and redact again
+  for (const r of [gone, run(['redact', copy, '--check'], { cwd: root, project: root })]) {
+    assert.equal(r.status, 1);
+    assert.ok(r.stderr.includes(`Restore it at ${fs.realpathSync(root)}/words/more.txt`) || r.stderr.includes(`Restore it at ${root}/words/more.txt`), r.stderr);
+    assert.match(r.stderr, /or delete .*a\.redacted\.cast\.terms\.json and run yt cast redact on the original cast again/);
+    assert.doesNotMatch(r.stderr, /--terms/);
+  }
+});
+
+// Third review: passwords on a command line, a key that word wrap pushed past "KEY: ", all-digit tokens
+
+test('passwords on a command line are covered: the prose rule only reads after ": "', () => {
+  const cases = [
+    ['mysql -u root --password=supersecret -h localhost', 'supersecret'],
+    ['PGPASSWORD=postgresadmin psql -U app', 'postgresadmin'],
+    ['GET /cb?client_secret=hunterhunter&state=1', 'hunterhunter'],
+    ['token=12345678901234567890', '12345678901234567890'],
+  ];
+  for (const [line, value] of cases) {
+    const text = strip(outText(redacted(castOf([0.1, 'o', `${line}\r\n`]))));
+    assert.ok(!text.includes(value), `${line} -> ${text}`);
+  }
+  const prose = strip(outText(redacted(castOf([0.1, 'o', 'Password: required for this account\r\n']))));
+  assert.ok(prose.includes('required for'), prose);
+});
+
+test('a key pushed to the next line after "KEY: " is covered, and the gate refuses it; a login prompt still is not joined', () => {
+  const hex = 'a8f9c2e1b7d4' + '5f6a7b8c9d0e1f2a3b4c5d6e7f8a';
+  const jwt = 'eyJ' + 'hbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.abcDEF123_-x';
+  for (const [first, value] of [['FREESOUND_API_KEY: ', hex], ['api_token: ', jwt], ['secret: ', 'Zx9' + 'qL2mN7pR4tV8']]) {
+    const cast = castOf([0.1, 'o', `${first}\r\n${value}\r\n$ ls\r\n`]);
+    assert.equal(scanCast(cast, all()).length, 1, first);
+    const text = strip(outText(redacted(cast)));
+    assert.ok(!text.includes(value.slice(0, 8)) && !text.includes(value.slice(-6)), `${first} -> ${text}`);
+  }
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cast-keywrap-'));
+  const input = path.join(dir, 'a.cast');
+  fs.writeFileSync(input, serializeCast(castOf([1, 'o', `FREESOUND_API_KEY: \r\n${hex}\r\n`], [2418, 'o', 'x'])));
+  const gate = run(['video', input], { cwd: dir });
+  assert.equal(gate.status, 1, gate.stderr);
+  assert.match(gate.stderr, /1 private match/);
+  // a prompt followed by prose stays apart
+  const login = strip(outText(redacted(castOf([0.1, 'o', `x@test-box's password: \r\nWelcome to Ubuntu 24.04 LTS\r\nLast login: Mon\r\n`]))));
+  assert.ok(login.includes('Welcome to Ubuntu'), login);
 });
 
 test('one leftover gives one STILL VISIBLE line', () => {

@@ -17,7 +17,7 @@ import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs';
 import { cleanForRender, cutCast, inRawFolder, lengthOf, readCastFile, serializeCast, toOffset } from './lib/cast.mjs';
 import { mask, scanCast, videoMatchers } from './lib/redact.mjs';
 import { aggArgs, renderPlan } from './lib/render.mjs';
-import { REDACT_USAGE, redactMain, sidecarTerms, when } from './redact.mjs';
+import { missingTermsMessage, REDACT_USAGE, redactMain, sidecarTerms, when } from './redact.mjs';
 
 const USAGE = `usage: yt cast video <cast> [--from T] [--to T] [--all] [--out file.mp4] [--speed N] [--terms <file>] [--allow-unredacted]\n       ${REDACT_USAGE.replace('usage: ', '')}`;
 const [sub, ...args] = process.argv.slice(2);
@@ -75,7 +75,7 @@ if (!allowUnredacted) {
   // only output is drawn; the title sequences are dropped below anyway
   const side = sidecarTerms(input, root);
   // a check without the words the copy was made with would pass words it should catch
-  if (side.missing.length) fail(`terms file ${side.missing.join(', ')} is gone, and this copy was made with it. Put it back, or pass --allow-unredacted after checking it yourself.`);
+  if (side.missing.length) fail(missingTermsMessage(input, side.missing, root));
   const found = scanCast(stretch, videoMatchers({ root, termFiles: [...termFiles, ...side.files] }).matchers).filter((f) => f.where === 'output');
   if (found.length) {
     const list = found.slice(0, 5).map((f) => `  ${when(stretch.header, f.t)}  ${mask(f.text)}  ${f.kind}`);

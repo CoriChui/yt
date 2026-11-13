@@ -47,6 +47,14 @@ export function sidecarPath(name, root, home = os.homedir()) {
   return root ? path.join(root, name) : null;
 }
 
+/** What to do when terms files a copy was made with are gone: put them back, or drop the stale sidecar and redact again. */
+export function missingTermsMessage(cast, missing, root) {
+  const one = missing.length === 1;
+  const where = missing.map((n) => sidecarPath(n, root) ?? `${n} in the video folder`);
+  return `terms file${one ? '' : 's'} ${missing.join(', ')} ${one ? 'is' : 'are'} gone, and this copy was made with ${one ? 'it' : 'them'}. ` +
+    `Restore ${one ? 'it' : 'them'} at ${where.join(', ')}, or delete ${cast}${SIDECAR} and run yt cast redact on the original cast again.`;
+}
+
 /** The terms files a redacted copy was made with, from its sidecar; [] when there is none. Missing files are named in `missing`. */
 export function sidecarTerms(cast, root) {
   const side = cast + SIDECAR;
@@ -122,7 +130,7 @@ export function redactMain(argv) {
   }
   // redacting a redacted copy again keeps the words it was made with
   const side = sidecarTerms(input, root);
-  if (side.missing.length) return fail(`terms file ${side.missing.join(', ')} is gone, and this copy was made with it. Put it back, or check with --terms.`);
+  if (side.missing.length) return fail(missingTermsMessage(input, side.missing, root));
   const { matchers, files } = videoMatchers({ root, termFiles: [...termFiles, ...side.files] });
   const termsNote = files.length ? `terms from ${files.map((f) => path.basename(f)).join(', ')} and the built-ins` : 'built-in patterns only (no terms file)';
 

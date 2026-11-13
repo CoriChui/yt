@@ -63,17 +63,30 @@ const KEYVAL = (min) => `(?:[A-Za-z0-9+/_~-]|%[0-9A-Fa-f]{2}){${min},}={0,2}`;
 const PASSVAL = `[^\\s"'&;,<>\\u2580-\\u259f]{6,}`;
 
 /**
- * A value that looks generated, as keys and tokens are: letters and digits mixed, or long with many capitals
- * (base64). Words and config names (customer_order_identifier) don't.
+ * A value that looks generated, as keys and tokens are: letters and digits mixed, 16 digits or more, or long
+ * with many capitals (base64). Words and config names (customer_order_identifier) don't.
  */
 export function looksGenerated(value) {
   const s = value.replace(/=+$/, '');
   if (/[0-9]/.test(s) && /[A-Za-z]/.test(s)) return true;
+  if (/^[0-9]{16,}$/.test(s)) return true;
   const upper = (s.match(/[A-Z]/g) ?? []).length;
   return s.length >= 24 && /[a-z]/.test(s) && upper / s.length >= 0.2;
 }
-// one plain lowercase word with a space after it is prose: "Password: required for this account"
-const notProse = (value, after) => !(/^[a-z]+$/.test(value) && after === ' ');
+
+/**
+ * Prose after a name, not a password: one plain lowercase word with a space after it, and only after ": "
+ * ("Password: required for this account"). After "=" or in a flag (--password=supersecret, PGPASSWORD=x) a
+ * lowercase word is a password.
+ */
+const notProse = (value, after, { prefix = '', before = '' } = {}) =>
+  !(/^[a-z]+$/.test(value) && after === ' ' && /:[ \t]+["']?$/.test(prefix) && before !== '-');
+
+/** Whether the first word at `at` looks generated: a JWT, long hex, or 12+ characters by looksGenerated. */
+function generatedWordAt(text, at) {
+  const word = /^["']?([^\s"',;]+)/.exec(text.slice(at, at + 4096))?.[1] ?? '';
+  return /^eyJ[\w-]+\.[\w-]+/.test(word) || /^[0-9a-f]{16,}$/i.test(word) || (word.length >= 12 && looksGenerated(word));
+}
 
 const SHAPES = [
   ['GitHub token', `${START}gh[pousr]_[A-Za-z0-9]{30,}`, 'g'],
@@ -145,7 +158,7 @@ function findAll(text, matchers) {
       const [s, e] = m.indices?.[1] ?? [m.index, m.index + m[0].length];
       if (e <= s) continue;
       const value = text.slice(s, e);
-      if (ONLY_BLOCKS.test(value) || (accept && !accept(value, text[e]))) continue;
+      if (ONLY_BLOCKS.test(value) || (accept && !accept(value, text[e], { prefix: text.slice(m.index, s), before: text[m.index - 1] ?? '' }))) continue;
       hits.push({ at: m.index, s, e, kind, order });
     }
   });
@@ -344,8 +357,9 @@ const decoder = new TextDecoder('utf-16le');
 
 // The start of a new prompt line: a prompt sign and a space, or user@host.
 export const PROMPT_START = /^(?:[$%#>❯➜»](?: |$)|[\w.-]+@[\w.-]+(?:[:\s]|$))/;
-// The end of a line that waits for input, like "password: ".
-const ASKS = (plain, brk) => plain[brk.index - 1] === ':' && /^[ \t]/.test(brk[0]);
+// The end of a line that waits for input, like "password: ", followed by a line that does not start with a
+// generated-looking word. Word-wrapping programs keep the space after "KEY: " and push the key to the next line.
+const ASKS = (plain, brk) => plain[brk.index - 1] === ':' && /^[ \t]/.test(brk[0]) && !generatedWordAt(plain, brk.index + brk[0].length);
 
 const stickies = new WeakMap();
 function sticky(re) {
@@ -357,7 +371,8 @@ function sticky(re) {
 /**
  * Whether the screen view joins the lines around a break. It does, so a wrapped key is covered to its end even
  * when a program wrapped it well short of the terminal width, unless the next line is clearly not the rest of
- * the one before: the line before waits for input (ends in ": "), the next line starts a new prompt, or the next
+ * the one before: the line before waits for input (ends in ": " and the next line does not start with a
+ * generated-looking word), the next line starts a new prompt, or the next
  * line starts with a whole match of its own (a second token on its own line). A match may run on into the first
  * word of the next line; one word too many covered is the price of never leaving a key's tail readable.
  */
@@ -371,7 +386,7 @@ function joins(plain, brk, matchers) {
     const m = y.exec(plain);
     if (!m || !m[0].length) continue;
     const [s, e] = m.indices?.[1] ?? [m.index, m.index + m[0].length];
-    if (!accept || accept(plain.slice(s, e), plain[e])) return false;
+    if (!accept || accept(plain.slice(s, e), plain[e], { prefix: plain.slice(m.index, s), before: plain[m.index - 1] ?? '' })) return false;
   }
   return true;
 }
@@ -645,7 +660,7 @@ const plainOf = (t) => t.replace(STRIP, '').replaceAll('\u00a0', ' ');
 // joins every wrap except after a line waiting for input ("password: ") or before a new prompt
 const screenOf = (t) => {
   let s = plainOf(t).replace(RECHECK_WRAP, (brk, at, all) =>
-    (all[at - 1] === ':' && /^[ \t]/.test(brk)) || PROMPT_START.test(all.slice(at + brk.length, at + brk.length + 80)) ? '\n' : '');
+    (all[at - 1] === ':' && /^[ \t]/.test(brk) && !generatedWordAt(all, at + brk.length)) || PROMPT_START.test(all.slice(at + brk.length, at + brk.length + 80)) ? '\n' : '');
   for (let guard = 0; guard < 64 && /[^\x08\n]\x08/.test(s); guard++) s = s.replace(/[^\x08\n]\x08/g, '');
   return s;
 };
