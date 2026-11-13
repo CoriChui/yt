@@ -3,7 +3,8 @@
 // problems out. Scenes that are not listed here are not checked. HyperFrames scenes (tools/motion/hf/<Scene>/) have their
 // own list, so a name can mean one scene on each engine.
 import { faceOf, missingGlyphs } from '../hf/_shared/fonts.mjs'
-import { markedWords } from './quoteMarks.mjs'
+import { startsFor } from './kit/timing.mjs'
+import { doneAt, markedWords } from './quoteMarks.mjs'
 import { sheetRows } from './notesText.mjs'
 import { MAX_PANES, footageRefs } from './standin.mjs'
 
@@ -114,6 +115,19 @@ function headingAndStep(p, bad) {
 // the texts a heading-and-lines shot draws, for glyphProblems; a blank heading draws nothing, so it is not checked
 const textsOf = p => [['heading', isStr(p.heading) ? p.heading : undefined, 'font'], ...p.lines.map((l, i) => [`lines[${i}].text`, l?.text, 'font'])]
 
+// the colour names a Quote tone may take: the Remotion theme's eight, and any the shot's theme adds (each is a look variable)
+const LOOK_COLORS = ['bg', 'panel', 'line', 'ink', 'dim', 'match', 'fail', 'accent']
+const quoteTones = p => [...new Set([...LOOK_COLORS, ...Object.keys(p.theme?.colors ?? {})])].filter(k => /^[a-z][\w-]*$/i.test(k))
+
+// Whether the Remotion Quote's sums give every word a start and the lit time a value (it stops on a lit time that is not a
+// number, phrases or not). The same sums as hf/Quote/scene.mjs revealPlan; the voice lead never makes a heard word not a number.
+function quotePaced(p) {
+  const { text, times, wps = 6 } = p
+  const voice = startsFor(text, times).starts
+  const starts = voice.map((v, i) => (v !== undefined ? v : 0.4 + i / wps))
+  return starts.every(Number.isFinite) && Number.isFinite(Math.max(doneAt(starts.length, { start: 0.4, wps }), ...starts))
+}
+
 const HF_CHECKS = {
   // a heading and one or more lines on one card (hf/Card/scene.mjs)
   // Everything the Remotion Card draws is accepted, so a list flips engine with no edits: an empty line (text ''), no
@@ -140,6 +154,23 @@ const HF_CHECKS = {
     })
     headingAndStep(p, bad)
     for (const m of glyphProblems(p, textsOf(p))) bad(m)
+  },
+  // who said it and the words, a few at a time, then the chosen phrases light (hf/Quote/scene.mjs)
+  // The Remotion Quote checks run as they are, so the same quotes pass and fail on both engines. On top: what Remotion cannot
+  // draw as the author meant, only where it reads it. A phrase that is not text (Remotion stops on it). A tone that is not a
+  // look colour, when there is a phrase to colour. A face it does not know (it would draw sans). A time that is not text or a
+  // number. A wps that leaves a word, or the lit time, with no time (Remotion draws a wps below 0, all at once). A time, tone or face written as "" or null
+  // is fine (no time, the quote colour, sans), as is a wps written as text. Then the glyph check.
+  Quote(p, bad) {
+    CHECKS.Quote(p, bad)
+    const marking = Array.isArray(p.highlight) && p.highlight.length > 0
+    if (marking) p.highlight.forEach((h, i) => { if (typeof h !== 'string') bad(`highlight[${i}] is text`) })
+    if (marking && p.tone && !quoteTones(p).includes(p.tone)) bad(`tone is one of ${quoteTones(p).join(', ')}`)
+    if (p.face && p.face !== 'sans' && p.face !== 'mono') bad('face is "sans" or "mono"')
+    if (p.time && typeof p.time !== 'string' && !isNum(p.time)) bad('time is text, as it is in the record ("15:04")')
+    if (isStr(p.text) && p.wps !== undefined && !quotePaced(p)) bad('wps is words a second, a number above 0')
+    const texts = [['text', p.text, p.face === 'mono' ? 'mono' : 'font'], ['who', p.who, 'font'], ['time', p.time || undefined, 'mono']]
+    for (const m of glyphProblems(p, texts)) bad(m)
   },
   // the small scene the render tests use
   TestCard(p, bad) {

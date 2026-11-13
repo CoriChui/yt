@@ -46,6 +46,13 @@ test('Lines renders a still on HyperFrames from neutral props, and its text keep
   ])
 })
 
+test('Quote renders a still on HyperFrames from neutral props, and its text keeps off the frame edges', { skip, timeout: 300000 }, async () => {
+  await stillsKeepOffEdges([
+    { name: 'quote', composition: 'Quote', engine: 'hyperframes', props: { seconds: 3, text: 'We shipped it on Friday and nothing broke', who: 'Sam', time: '15:04', source: 'chat.log line 4', highlight: ['nothing broke'] } },
+    { name: 'quote-mono', composition: 'Quote', engine: 'hyperframes', props: { seconds: 3, text: 'npm test: 42 passing, 0 failing', who: 'the test run', source: 'test.log', face: 'mono', tone: 'match', highlight: ['42 passing'], times: [{ word: 'npm', at: 0.2 }, { word: 'test', at: 0.4 }, { word: '42', at: 0.9 }] } },
+  ])
+})
+
 /** Renders `shots` as stills through render.mjs into a temp folder and checks each keeps off the frame edges. */
 async function stillsKeepOffEdges(shots) {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'yt-hf-scenes-')))
