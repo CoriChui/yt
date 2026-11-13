@@ -321,3 +321,11 @@ test('an added Epidemic sound is subscription: offered in find, never exported t
   assert.equal(line.url, 'https://www.epidemicsound.com/licensing/');
   assert.doesNotMatch(fs.readFileSync(sources, 'utf8'), /null|\|\s*\|/);
 });
+
+test('sfx add --kind music refuses and points to yt audio music add', () => {
+  const s = cliSetup();
+  const r = yt(s.dir, 'add', path.join(s.src, 'Whoosh Fast.wav'), '--source', 'epidemic', '--id', UUID, '--title', 'Song', '--kind', 'music');
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /yt audio music add/);
+  assert.equal(fs.existsSync(path.join(s.lib, 'inbox', 'epidemic')), false);
+});

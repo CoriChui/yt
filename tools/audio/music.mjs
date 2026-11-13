@@ -1,0 +1,143 @@
+// yt audio music add <file...> --id <uuid> --title <t> [--bpm N] [--moods a,b] [--genres a,b] [--edit-of <uuid> --target-sec S]
+//                                  file Epidemic music downloads into the music library, converted to 48 kHz with no clipping, then re-index
+// yt audio music inbox             file the owner's browser downloads (ES_ files of audio.music.minSec or more) from Downloads, then convert and re-index
+// yt audio music index             convert any track still without a ready file, then measure the library into index.json
+// yt audio music find <words...> [--bpm 80-110] [--min-sec S] [--limit N]   search the index by title, mood and genre
+//
+// The music library (config audio.music.library) is outside the repo. Subscription tracks never become house assets.
+import path from 'node:path';
+
+import { expandHome } from '../core/lib/project.mjs';
+import { isRecording } from '../../hooks/lib/context.mjs';
+import { addMusic, buildMusicIndex, convertMissing, convertReady, fileMusicDownloads, loadMusicIndex, musicLibrary, musicSettings, rankMusic, writeMusicIndex } from './lib/music-library.mjs';
+import { RECORDING } from './sfx.mjs';
+
+const USAGE = 'usage: yt audio music add <file...> --id <uuid> --title "<title>" [--bpm N] [--moods a,b] [--genres a,b] [--edit-of <uuid> --target-sec S] | inbox | index | find <words...> [--bpm 80-110] [--min-sec S] [--limit N]';
+
+const refuseWhileRecording = (ctx, fail) => {
+  if (isRecording(ctx.config, ctx.root)) fail(RECORDING);
+};
+
+const csv = (s) => String(s ?? '').split(',').map((x) => x.trim()).filter(Boolean);
+const num = (name, v, fail) => {
+  const n = Number(v);
+  if (!Number.isFinite(n) || n <= 0) fail(`${name} needs a number above 0`);
+  return n;
+};
+
+/** Converts what still has no ready file, measures the library into index.json and prints the summary. */
+export function reindexMusic(ctx, fail) {
+  refuseWhileRecording(ctx, fail);
+  const lib = musicLibrary(ctx.config);
+  const peakDb = musicSettings(ctx.config).peakDb;
+  try {
+    for (const r of convertMissing({ libraryDir: lib, peakDb })) console.log(`  converted: ${r.file} -> ${r.ready} (trim ${r.trim_db} dB)`);
+  } catch (e) {
+    for (const r of e.converted ?? []) console.log(`  converted: ${r.file} -> ${r.ready} (trim ${r.trim_db} dB)`);
+    fail(e.message);
+  }
+  let index;
+  try {
+    index = buildMusicIndex({ libraryDir: lib, previous: loadMusicIndex(lib) });
+  } catch (e) {
+    fail(e.message);
+  }
+  writeMusicIndex(lib, index);
+  console.log(`${index.entries.length} tracks offered`);
+  for (const n of index.notOffered) console.log(`  not offered: ${n.file} (${n.why})`);
+}
+
+/** The `yt audio music` command. helpers: fail from audio.mjs. */
+export function music(ctx, argv, { fail }) {
+  const [sub, ...rest] = argv;
+  const lib = musicLibrary(ctx.config);
+  const s = musicSettings(ctx.config);
+  if (sub === 'index') {
+    if (rest.length) fail('usage: yt audio music index');
+    return reindexMusic(ctx, fail);
+  }
+  if (sub === 'inbox') {
+    if (rest.length) fail('usage: yt audio music inbox');
+    refuseWhileRecording(ctx, fail);
+    let r;
+    try {
+      r = fileMusicDownloads({ downloads: path.resolve(expandHome(s.downloads)), libraryDir: lib, minSec: s.minSec });
+    } catch (e) {
+      for (const f of e.filed ?? []) console.log(`  filed: ${path.basename(f.from)} -> ${f.record.file}`);
+      return fail(e.message);
+    }
+    console.log(`${r.filed.length} filed, ${r.left.length} left in Downloads, ${r.duplicates.length} duplicate(s) set aside`);
+    for (const f of r.filed) console.log(`  filed: ${path.basename(f.from)} -> ${f.record.file}`);
+    for (const f of r.filed) console.log(`  filed without an Epidemic id: ${path.basename(f.from)}; run yt audio music add "${path.join(lib, 'inbox', f.record.file)}" --id <uuid> --title "${f.record.title}" to record it`);
+    for (const l of r.left) console.log(`  left: ${l.file} (${l.why})`);
+    for (const d of r.duplicates) console.log(`  duplicate: ${path.basename(d.from)} -> ${path.relative(lib, d.to)}`);
+    if (r.filed.length) reindexMusic(ctx, fail);
+    return undefined;
+  }
+  if (sub === 'add') {
+    const files = [];
+    const o = {};
+    for (let i = 0; i < rest.length; i++) {
+      const a = rest[i];
+      if (['--id', '--title', '--bpm', '--moods', '--genres', '--edit-of', '--target-sec'].includes(a)) {
+        if (i + 1 >= rest.length) fail(USAGE);
+        o[a.slice(2)] = rest[++i];
+      } else if (a.startsWith('--')) fail(USAGE);
+      else files.push(a);
+    }
+    if (!files.length || !o.id || !o.title) fail(USAGE);
+    refuseWhileRecording(ctx, fail);
+    let r;
+    try {
+      r = addMusic({
+        files: files.map((f) => path.resolve(f)),
+        libraryDir: lib,
+        id: o.id,
+        title: o.title,
+        bpm: o.bpm === undefined ? null : num('--bpm', o.bpm, fail),
+        moods: csv(o.moods),
+        genres: csv(o.genres),
+        editOf: o['edit-of'] ?? null,
+        targetSec: o['target-sec'] === undefined ? null : num('--target-sec', o['target-sec'], fail),
+        peakDb: s.peakDb,
+        convert: convertReady,
+      });
+    } catch (e) {
+      for (const a of e.added ?? []) console.log(`  added: ${path.basename(a.from)} -> ${a.record.file}`);
+      return fail(e.message);
+    }
+    console.log(`${r.added.length} added, ${r.duplicates.length} duplicate(s) set aside${r.updated.length ? `, ${r.updated.length} given an id` : ''}`);
+    for (const u of r.updated) console.log(`  id recorded: ${path.basename(u.from)} -> ${u.file}`);
+    for (const a of r.added) console.log(`  added: ${path.basename(a.from)} -> ${a.record.file}, ready ${a.record.ready} (trim ${a.record.trim_db} dB)`);
+    for (const d of r.duplicates) console.log(`  duplicate: ${path.basename(d.from)} -> ${path.relative(lib, d.to)}`);
+    console.log('Epidemic tracks are for a video published while the subscription is active, on a safelisted channel. They never join the house set.');
+    if (r.added.length || r.updated.length) reindexMusic(ctx, fail);
+    return undefined;
+  }
+  if (sub === 'find') {
+    const words = [];
+    let limit = s.candidates * 2;
+    let bpm = null;
+    let minSec = null;
+    for (let i = 0; i < rest.length; i++) {
+      if (rest[i] === '--limit') {
+        limit = Number(rest[++i]);
+        if (!Number.isInteger(limit) || limit < 1) fail('--limit needs a whole number of 1 or more');
+      } else if (rest[i] === '--bpm') {
+        const m = /^(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)$/.exec(rest[++i] ?? '');
+        if (!m || Number(m[1]) > Number(m[2])) fail('--bpm needs a range like 80-110');
+        bpm = [Number(m[1]), Number(m[2])];
+      } else if (rest[i] === '--min-sec') minSec = num('--min-sec', rest[++i], fail);
+      else if (rest[i].startsWith('--')) fail(USAGE);
+      else words.push(rest[i]);
+    }
+    if (!words.length && !bpm && minSec === null) fail('usage: yt audio music find <words...> [--bpm 80-110] [--min-sec S] [--limit N]');
+    const index = loadMusicIndex(lib);
+    if (!index) fail('no index yet: run yt audio music index first');
+    const found = rankMusic({ entries: index.entries, query: words.length ? words.join(' ') : null, limit, bpm, minSec });
+    if (!found.length) console.log(`nothing in the music library matches "${words.join(' ')}"`);
+    for (const e of found) console.log(`${e.id}  ${e.durSec.toFixed(1)} s  ${e.bpm ?? '?'} bpm  ${e.title}  [${[...e.moods, ...e.genres].join(', ')}]  ${e.ready}`);
+    return undefined;
+  }
+  return fail(USAGE);
+}

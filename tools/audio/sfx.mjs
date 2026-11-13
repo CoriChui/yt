@@ -20,6 +20,7 @@ import { cueCeilingDb, peakDb, sfxDir, sfxLibrary, sfxSettings, sfxSources } fro
 import { buildIndex, loadIndex, rankAlternatives, readHouse, readHouseSet, writeIndex } from './lib/sfx-library.mjs';
 import { exportHouse } from './lib/sfx-house-export.mjs';
 import { addEpidemic } from './lib/sfx-add.mjs';
+import { musicSettings } from './lib/music-library.mjs';
 import { fileDownloads, freesoundSearchUrl } from './lib/sfx-inbox.mjs';
 import { applyPicks, readPicks } from './lib/sfx-picks.mjs';
 import { readCut } from '../roughcut/lib/cut.mjs';
@@ -146,7 +147,7 @@ export function sfx(ctx, argv, { fail, readCutFile, voiceFile }) {
     if (rest.length) fail('usage: yt audio sfx inbox');
     refuseWhileRecording(ctx, fail);
     const lib = sfxLibrary(ctx.config);
-    return fileDownloads({ downloads: path.resolve(expandHome(sfxSettings(ctx.config).downloads)), libraryDir: lib }).then(
+    return fileDownloads({ downloads: path.resolve(expandHome(sfxSettings(ctx.config).downloads)), libraryDir: lib, musicMinSec: musicSettings(ctx.config).minSec }).then(
       (r) => {
         console.log(`${r.filed.length} filed, ${r.left.length} left in Downloads, ${r.duplicates.length} duplicate(s) set aside`);
         for (const f of r.filed) console.log(`  filed: ${path.basename(f.from)} -> ${f.record.file}`);
@@ -175,6 +176,7 @@ export function sfx(ctx, argv, { fail, readCutFile, voiceFile }) {
       else files.push(a);
     }
     if (!files.length || !o.source || !o.id || !o.title) fail(usage);
+    if (o.kind === 'music') fail('--kind music no longer files into the sound library: use yt audio music add <file> --id <uuid> --title "<title>" [--bpm N] [--moods a,b] [--genres a,b]');
     if (o.source !== 'epidemic') fail(`--source ${o.source} is not supported: only epidemic (Freesound and Mixkit go through yt audio sfx inbox)`);
     refuseWhileRecording(ctx, fail);
     let r;

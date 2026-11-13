@@ -16,6 +16,8 @@
 // yt audio sfx apply [cut.json] [--write]                   show the studio's picks as cut list changes; --write saves them
 // yt audio sfx house [--max-len S] [--fade S] [--port N]   a local page to star the house sounds by kind, played as a build plays them
 // yt audio sfx house export <folder> [--kinds a,b] [--max-len S]   write the starred house sounds as numbered wav files with their licences
+// yt audio music add <file...> --id <uuid> --title <t> [--bpm N] [--moods a,b] [--genres a,b] [--edit-of <uuid> --target-sec S]   file Epidemic music, converted to 48 kHz with no clipping
+// yt audio music inbox | index | find <words...> [--bpm 80-110] [--min-sec S] [--limit N]   file browser downloads; convert and measure the music library; search it
 //
 // Every output goes to <output>/audio/. Nothing is ever written into voice/ or another raw folder.
 import { spawnSync } from 'node:child_process';
@@ -39,6 +41,7 @@ import { voiceoverScript } from './lib/script.mjs';
 import { checkGlossary, parseGlossary, wordsFromWhisper } from './lib/whisper.mjs';
 import { fmtTimeline, timelineStarts } from '../roughcut/lib/timeline.mjs';
 import { sfx, RECORDING } from './sfx.mjs';
+import { music } from './music.mjs';
 import { isRecording } from '../../hooks/lib/context.mjs';
 import { judgeMix, measureMix } from './lib/mixcheck.mjs';
 import { shotWordTimes, wordTimesFile, writeWordTimes } from './lib/word-times.mjs';
@@ -47,7 +50,7 @@ import { motionListFor, shotsByBeat } from '../roughcut/lib/shot-beats.mjs';
 import { ocrCache } from '../roughcut/lib/ocr.mjs';
 import { sampleText } from '../roughcut/verify.mjs';
 
-const USAGE = 'usage: yt audio script [cut.json] | cleanup <in> [--deess] | loudness <file> [--fix] | mixcheck <export> [--json] | transcribe <voice> [--glossary file] | script-check <words.json> [script.txt] | retime <words.json> [cut.json] [--write] | captions [words.json] [cut.json] | picture [cut.json] [--draft] | times [cut.json] [--draft] | sfx list|check [cut.json]|index|inbox|find <words...> [--limit N]|apply [cut.json] [--write]|studio [cut.json] [--port N]';
+const USAGE = 'usage: yt audio script [cut.json] | cleanup <in> [--deess] | loudness <file> [--fix] | mixcheck <export> [--json] | transcribe <voice> [--glossary file] | script-check <words.json> [script.txt] | retime <words.json> [cut.json] [--write] | captions [words.json] [cut.json] | picture [cut.json] [--draft] | times [cut.json] [--draft] | sfx list|check [cut.json]|index|inbox|find <words...> [--limit N]|apply [cut.json] [--write]|studio [cut.json] [--port N] | music add|inbox|index|find';
 
 function fail(msg) {
   console.error(`yt audio: ${msg}`);
@@ -547,7 +550,7 @@ async function times(ctx, argv) {
   console.log(`yt audio times: ${words} word time(s) for ${Object.keys(shots).length} shot(s)${v.kind === 'draft' ? ' (draft voice, not a recording)' : ''}, wrote ${out}`);
 }
 
-const COMMANDS = { times, sfx: (ctx, argv) => sfx(ctx, argv, { fail, readCutFile, voiceFile }), picture, script, retime, captions, cleanup, loudness, mixcheck, transcribe, 'script-check': scriptCheck };
+const COMMANDS = { times, sfx: (ctx, argv) => sfx(ctx, argv, { fail, readCutFile, voiceFile }), music: (ctx, argv) => music(ctx, argv, { fail }), picture, script, retime, captions, cleanup, loudness, mixcheck, transcribe, 'script-check': scriptCheck };
 
 const [cmd, ...rest] = process.argv.slice(2);
 if (!Object.hasOwn(COMMANDS, cmd ?? '')) {

@@ -247,7 +247,8 @@ export function rankAlternatives({ entries, house, current, query = null, limit 
   const words = new Set(query !== null && query !== undefined ? wordsOf(query) : current?.words ?? []);
   const inHouse = new Set(house);
   const scored = entries
-    .filter((e) => e.id !== current?.id)
+    // tracks filed as epidemic-music before the music library existed stay in the sound index but are not offered for a sound cue
+    .filter((e) => e.id !== current?.id && e.pack !== 'epidemic-music')
     .map((e) => ({ e, shared: e.words.filter((w) => words.has(w)).length }))
     .filter((x) => x.shared > 0);
   const gap = (e) => (current ? Math.abs(e.durSec - current.durSec) : 0);

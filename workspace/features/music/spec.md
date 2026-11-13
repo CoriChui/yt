@@ -1,6 +1,8 @@
 # Spec: music, a music lane in the studio, ducking under the voice, music cues as clips in Resolve
 
-Status: draft for the owner's approval.
+Approved by the owner on 2026-11-13, with the defaults below.
+
+Status: approved.
 
 ## Intent
 
