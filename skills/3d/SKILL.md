@@ -61,7 +61,14 @@ Depth of field, bloom and ambient occlusion are channel rules when a shot uses t
 1. Make `tools/motion/hf/<Scene>/scene.mjs`. It exports `build(props, ctx)` and returns `{ files }` with an `index.html`. The contract is in the header of `tools/motion/lib/hf-shot.mjs` and in `docs/how-to/make-a-motion-scene.md` ("Write a HyperFrames scene"). Give the scene its own name: `defaults` in `motion.json` are keyed by name across both engines.
 2. Write the page with `page(ctx, { head: threeHead('device.js'), css, body, script })` from `tools/motion/hf/_shared/stage.mjs` and `tools/motion/hf/_shared/three.mjs`, and return `{ ...vendor(), ...(await threeFiles()) }` with your own files. A device can live in its own file, like `tools/motion/hf/IntoTheScreen/crt-grey.js`.
 3. Real footage: `clipFrames()` from `tools/motion/hf/_shared/clip.mjs` writes one PNG per shot frame into `ctx.scratch`; return them as `{ file }` values and load them in the page with `ThreeStage.frames`. Shot time t shows clip time `clipStart + t`, on the screen and after the cut.
-4. In the page, follow IntoTheScreen's order: `ThreeStage.renderer`, `ThreeStage.environment`, `ThreeStage.sweepRoom`, the device, `ThreeStage.contactShadow`, `ThreeStage.lightRig`, the camera and `ThreeStage.push`, `ThreeStage.grain`. Draw in `ThreeStage.onSeek` and register setup with `ThreeStage.ready('root', renderer.compileAsync(scene, camera).then(() => drawAt(0)))`.
+4. For the page script, copy `script()` from `tools/motion/hf/IntoTheScreen/scene.mjs` as the starting point and change what your shot needs. Keep its order:
+   - `ThreeStage.renderer({ canvas, width, height, scale, exposure })` (exposure 1 by default);
+   - `ThreeStage.environment(renderer, scene, { intensity })` (intensity 0.45 by default);
+   - `ThreeStage.sweepRoom(scene, { centre, edge })` with the look's backdrop colours;
+   - the device, then `ThreeStage.contactShadow(scene, footprint)` with `{ x, z, width, depth }` under it;
+   - `ThreeStage.lightRig(scene, { target, ground })`: `target` is a `THREE.Vector3` at the hero's middle, `ground` the room's edge colour. Optional `key`, `rim` and `fill` objects (`{ color, intensity, at }`, plus `shadowBox` on the key) change one light;
+   - the camera and `ThreeStage.push`, then `ThreeStage.grain`.
+   Draw in `ThreeStage.onSeek` and register setup with `ThreeStage.ready('root', renderer.compileAsync(scene, camera).then(() => drawAt(0)))`.
 5. Colours from `ctx.look`, sizes from `ctx.width` and `ctx.height`. Nothing points outside the project: no absolute paths, no network. Fonts ship as files.
 6. Check the props: add the scene to `HF_CHECKS` in `tools/motion/lib/props.mjs`, so a wrong prop stops with a sentence.
 7. Test it like `tools/motion/test/into-the-screen.test.mjs`: build output, a stop on a bad clip, a short real render that skips when headless Chrome is missing.
@@ -76,9 +83,9 @@ Determinism. The engine renders frames out of order, in several browsers at once
 
 ## Stills, render, QA
 
-- Add the shot to `motion.json` with `"engine": "hyperframes"` (`docs/how-to/render-motion-graphics.md`, "HyperFrames scenes").
-- Stills first: `yt motion render --only <name> --still --at 1,5,<just after the cut>`. Look at them yourself, next to the reference at the same times. Check: the first frame shows the device, the sheen is gone as the push lands, the game's blacks stay black, the cut lands on the frame you meant, no drift, flare or text you did not mean.
-- Then the draft: `yt motion render --only <name>` (1280x720). `--final` (3840x2160) once the cut is locked. A 10 s IntoTheScreen shot at 60 fps takes about 3 s a still, 10 s a draft, 35 s a final. Every still pulls all the clip's frames first.
+- Add the shot to the video's `motion.json`: its `name`, `"composition": "<Scene>"`, `"engine": "hyperframes"`, its `beat` and its props (`docs/how-to/render-motion-graphics.md`, "HyperFrames scenes"). In the video folder the list defaults to `motion.json`; the commands below name it anyway.
+- Stills first: `yt motion render <motion.json> --only <name> --still --at 1,5,<just after the cut>`. Look at them yourself, next to the reference at the same times. Check: the first frame shows the device, the sheen is gone as the push lands, the game's blacks stay black, the cut lands on the frame you meant, no drift, flare or text you did not mean.
+- Then the draft: `yt motion render <motion.json> --only <name>` (1280x720). `--final` (3840x2160) once the cut is locked. A 10 s IntoTheScreen shot at 60 fps takes about 3 s a still, 10 s a draft, 35 s a final. Every still pulls all the clip's frames first.
 - Never render while OBS records. The render refuses.
 - The engine is only ever called as `render` and `snapshot`, through `tools/motion/lib/hf.mjs`. Never run another HyperFrames subcommand.
 - The render key covers the scene folder, all of `tools/motion/hf/_shared/`, the props, the media, the profile and the pinned versions. Edit a shared file and every 3D shot renders again.
@@ -89,4 +96,4 @@ Determinism. The engine renders frames out of order, in several browsers at once
 - [materials-and-light.md](materials-and-light.md): materials, environment, lights, shadows, colour management, with the stage's numbers.
 - [signature-shots.md](signature-shots.md): the five signature 3D shots. One is built.
 
-Sources: the channel rules come from the channel-3d entry of the 2026-11-13 3D skills bakeoff; the material and lighting craft is rewritten from threejs-skills by CloudAI-X (MIT licence); the signature shots and taste rules come from the report `2026-11-13-hyperframes-3d-seedance.md` (sections B6 and B7).
+Sources: the channel rules come from the channel-3d entry of the 2026-11-13 3D skills bakeoff; the material and lighting craft is rewritten from threejs-skills by CloudAI-X (https://github.com/CloudAI-X/threejs-skills, MIT licence); the signature shots and taste rules come from the report `2026-11-13-hyperframes-3d-seedance.md` (sections B6 and B7).
