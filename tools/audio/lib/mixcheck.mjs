@@ -149,6 +149,9 @@ export function judgeMix(m, a, mc) {
 /** The condition of the Epidemic Sound subscription licence, as the checks print it. */
 export const SUBSCRIPTION_WARNING = 'uses Epidemic Sound subscription music; publish only while the subscription is active and the channel is safelisted';
 
+/** The note when the music index can't be loaded: why (no index, or the read error), then what to run. */
+export const musicIndexNote = (why) => `${why}, so subscription music could not be checked; run yt audio music index`;
+
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const dayOf = (d) => (d instanceof Date ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` : String(d ?? ''));
 

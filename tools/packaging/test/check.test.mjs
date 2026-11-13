@@ -220,3 +220,13 @@ test('subscription music is a problem when audio.music.subscriptionUntil was yes
 test('no music: no note and no problem, even after the subscription date', () => {
   assert.deepEqual(musicCheck({ cut: clone(CUT), config: until('2026-11-12'), entries: [ENTRY], today: '2026-11-13' }), { notes: [], problems: [] })
 })
+
+test('music with no readable music index is a note saying subscription music was not checked', () => {
+  const r = musicCheck({ cut: clone(withMusic), config, entries: null, today: '2026-11-13' })
+  assert.deepEqual(r.problems, [])
+  assert.equal(r.notes.length, 1)
+  assert.match(r.notes[0], /subscription/)
+  assert.match(r.notes[0], /run yt audio music index/)
+  // no music: nothing to check, so no note
+  assert.deepEqual(musicCheck({ cut: clone(CUT), config, entries: null, today: '2026-11-13' }), { notes: [], problems: [] })
+})

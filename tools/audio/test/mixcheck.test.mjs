@@ -64,7 +64,7 @@ function folder({ recording = false, music = null } = {}) {
   if (music) {
     // a music library fixture: an index only, no audio (mixcheck reads the licence, not the track)
     mkdirSync(lib, { recursive: true })
-    writeFileSync(join(lib, 'index.json'), JSON.stringify({ version: 1, entries: [ENTRY], notOffered: [] }))
+    if (music !== 'no index') writeFileSync(join(lib, 'index.json'), JSON.stringify({ version: 1, entries: [ENTRY], notOffered: [] }))
     writeFileSync(join(root, 'cut.json'), JSON.stringify(musicCut(music === 'none' ? [] : [{ src: 'music-quiet-hours', from: 1, to: 2, underVoice: true }], join(lib, ENTRY.ready))))
   }
   if (recording) {
@@ -294,4 +294,14 @@ test('a cut with no music gets no music line and no warning', { skip }, () => {
   const r = v.run(f)
   assert.equal(r.status, 0, r.stdout + r.stderr)
   assert.doesNotMatch(r.stdout, /music|subscription|licence/)
+})
+
+test('with no music index, a cue from the music library gets a warning that subscription music was not checked', { skip }, () => {
+  const v = folder({ music: 'no index' })
+  const f = v.make('x.wav', sine(10), 'volume=2.4')
+  const r = v.run(f)
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  assert.match(r.stdout, /^ok {4}music +1 cue, 1 under the voice$/m)
+  assert.match(r.stdout, /^warn {2}licence +there is no music index, so subscription music could not be checked; run yt audio music index/m)
+  assert.match(r.stdout, /PASS with warnings/)
 })

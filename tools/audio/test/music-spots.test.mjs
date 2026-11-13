@@ -51,6 +51,16 @@ test('musicSpots: a short silent stretch at a scene change is a break', () => {
   ]);
 });
 
+test('musicSpots: a silent stretch under 1 s at a scene change is not a break', () => {
+  const lens = [3, 4, 4, 4, 0.5, 4, 4, 4, 4];
+  const scenes = ['S01', 'S01', 'S01', 'S01', 'S02', 'S02', 'S02', 'S02', 'S02'];
+  const spots = musicSpots(cutOf(lens, scenes), { speech: null, voicedBeats: [2, 3, 4, 6, 7, 8], breakSec: 4 });
+  assert.deepEqual(spots.map((s) => s.kind), ['intro', 'end']);
+  // exactly 1 s is enough
+  const one = musicSpots(cutOf([3, 4, 4, 4, 1, 4, 4, 4, 4], scenes), { speech: null, voicedBeats: [2, 3, 4, 6, 7, 8], breakSec: 4 });
+  assert.deepEqual(one.map(({ kind, from, to }) => ({ kind, from, to })), [{ kind: 'intro', from: 1, to: 1 }, { kind: 'break', from: 5, to: 5 }, { kind: 'end', from: 9, to: 9 }]);
+});
+
 test('musicSpots: once the voice is timed, the speech decides which beats are silent', () => {
   // the words of beats 2 to 4 and 7 to 9, a little inside each beat; beats 5 and 6 have none
   const speech = [{ start: 3.5, end: 14.5 }, { start: 21.4, end: 32.6 }];

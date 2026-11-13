@@ -428,10 +428,12 @@ export function musicSourceLine(entry, date) {
 
 // a beat counts as voiced when the timed speech covers more of it than this (a word's tail over a beat edge does not count)
 const VOICED_OVERLAP_SEC = 0.1;
+// a silent stretch at a scene change is a break only from this long; a shorter one is too short for music
+const SCENE_BREAK_MIN_SEC = 1;
 
 /**
  * The places music fits by default, for /yt:music: the intro (the beats before the first voiced beat), the breaks (a run of
- * silent beats between voiced ones that lasts breakSec or more, or that sits at a scene change) and the end (the beats after
+ * silent beats between voiced ones that lasts breakSec or more, or that sits at a scene change and lasts 1 s or more) and the end (the beats after
  * the last voiced one). cut is the read cut (readCut). speech: the timed voice as [{ start, end }] timeline seconds, or null
  * before the voice is timed; then voicedBeats (beat numbers from 1 whose beat has a voice line) decides. A cut with no voice
  * at all is one intro spot over every beat. Spots are whole beats, because music cues start and end on beats.
@@ -463,7 +465,7 @@ export function musicSpots(cut, { speech = null, voicedBeats = [], breakSec = MU
     let j = i;
     while (j + 1 < last && !voiced[j + 1]) j++;
     const s = spot('break', i, j);
-    if (s.durSec >= breakSec - 1e-9 || sceneChange(i, j)) out.push(s);
+    if (s.durSec >= breakSec - 1e-9 || (s.durSec >= SCENE_BREAK_MIN_SEC - 1e-9 && sceneChange(i, j))) out.push(s);
     i = j;
   }
   if (last < beats.length - 1) out.push(spot('end', last + 1, beats.length - 1));

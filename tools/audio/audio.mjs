@@ -46,7 +46,7 @@ import { fmtTimeline, timelineStarts } from '../roughcut/lib/timeline.mjs';
 import { sfx, RECORDING } from './sfx.mjs';
 import { music } from './music.mjs';
 import { isRecording } from '../../hooks/lib/context.mjs';
-import { judgeMix, measureMix, musicChecks } from './lib/mixcheck.mjs';
+import { judgeMix, measureMix, musicChecks, musicIndexNote } from './lib/mixcheck.mjs';
 import { loadMusicIndex, musicLibrary, musicSettings } from './lib/music-library.mjs';
 import { shotWordTimes, wordTimesFile, writeWordTimes } from './lib/word-times.mjs';
 import { checkVoicePicture, draftLines, draftSpeech, linesHash } from './lib/picture-sync.mjs';
@@ -230,7 +230,7 @@ function mixMusic(ctx) {
   const checks = musicChecks({ cut, entries: index?.entries ?? [], today: new Date(), until: musicSettings(ctx.config).subscriptionUntil });
   // a cue from the music library that the index can't name may be subscription music: say so rather than pass quietly
   const fromLibrary = cut.music.some((c) => typeof cut.media?.[c?.src] === 'string' && path.resolve(expandHome(cut.media[c.src])).startsWith(lib + path.sep));
-  if (why && fromLibrary) checks.push({ name: 'licence', level: 'warn', text: `licence     ${why}, so the subscription tracks are not known; run yt audio music index` });
+  if (why && fromLibrary) checks.push({ name: 'licence', level: 'warn', text: `licence     ${musicIndexNote(why)}` });
   return checks;
 }
 

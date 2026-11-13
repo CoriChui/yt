@@ -18,7 +18,7 @@ This command proposes. It never picks. The owner listens in the studio, clicks U
 1. **Check the recorder.** Run `yt rec status`. If OBS is recording, stop and tell the owner: filing a track converts it with ffmpeg, which would make the recording stutter. The guard refuses `yt audio music add` while recording anyway.
 2. **Read the spots.** Run `yt audio music spots`. It lists the places music fits by default, each with its beats, timeline time and length:
    - `intro`: the beats before the first voice line;
-   - `break`: silent beats between voice lines that last `audio.music.breakSec` (4 s) or more, or sit at a scene change;
+   - `break`: silent beats between voice lines that last `audio.music.breakSec` (4 s) or more, or last 1 s or more at a scene change;
    - `end`: the beats after the last voice line.
    Use `yt audio music spots --json` when you want the numbers as data.
 3. **Read the story brief** (`brief.md` in the video folder), its "Music" section above all. Music goes under the voice only where that section asks for it, by beat or by scene. Each such ask becomes a spot of its own with `underVoice: true`, and its `ask` holds the brief's words exactly. With no Music section, or one that asks for nothing under the voice, no spot is under the voice. If the section says no music at all, write an empty proposal (`{ "spots": [] }`) and report that.

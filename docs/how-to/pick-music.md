@@ -13,7 +13,7 @@ Music comes from Epidemic Sound, through the channel's subscription. An agent ca
 5. `yt audio music apply --write` writes them: the new `SOURCES.md` lines first, then the `music` list and any new `media` keys in `cut.json`. Nothing else in the cut changes.
 6. `yt build` again, to hear the music in the preview and get it into Resolve.
 
-`yt audio music spots` prints the places music fits by default: the intro (before the first voice line), the breaks (4 s or more with no voice, `audio.music.breakSec`, or a silent stretch at a scene change) and the end (after the last voice line). Each comes with its beats, timeline time and length. `--json` prints the same as data.
+`yt audio music spots` prints the places music fits by default: the intro (before the first voice line), the breaks (4 s or more with no voice, `audio.music.breakSec`, or a silent stretch of 1 s or more at a scene change) and the end (after the last voice line). Each comes with its beats, timeline time and length. `--json` prints the same as data.
 
 `add`, `inbox` and `index` convert tracks with ffmpeg, so they refuse while OBS records and the recording guard denies them. `spots`, `find` and `apply` are light and run any time.
 
@@ -56,7 +56,7 @@ Epidemic tracks are licensed by the subscription. A video is cleared only when i
 
 - Every music `SOURCES.md` line ends with the condition: `publish only while subscribed, on a safelisted channel`.
 - `yt audio mixcheck` (in the video folder) prints a music line with the cues, the cues under the voice and the subscription tracks with their ids, and a warning with the condition.
-- `yt packaging check` prints the same as a note, which does not block. Set `audio.music.subscriptionUntil` to your renewal date (`YYYY-MM-DD`) and the note becomes a problem that blocks once that date has passed.
+- `yt packaging check` prints the same as a note, which does not block. When the cut has music but the music index can't be loaded, it notes that subscription music could not be checked. Set `audio.music.subscriptionUntil` to your renewal date (`YYYY-MM-DD`) and the note becomes a problem that blocks once that date has passed.
 - Epidemic tracks never join the house sound set or its export.
 
 ## Where the files live
@@ -66,7 +66,7 @@ Epidemic tracks are licensed by the subscription. A video is cleared only when i
 - Baked music clips for Resolve: `<output>/build/music/`.
 - The licence list: `assets/music/SOURCES.md` in the foundation repo (`audio.music.sources`).
 
-`yt doctor` warns when the library, its index, a record's ready file or a `SOURCES.md` line's ready file is missing, and when `keyframes` is set but the Resolve version is not the one the probe passed on.
+`yt doctor` warns when the library, its index, a record's ready file or a `SOURCES.md` line's ready file is missing, and when `keyframes` is set but no usable probe result is on record, or the Resolve version is not the one the probe passed on.
 
 ## What goes in git
 

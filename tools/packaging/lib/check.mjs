@@ -13,7 +13,7 @@ import { findEmDashes } from '../../core/lib/text-rules.mjs';
 import { readCut } from '../../roughcut/lib/cut.mjs';
 import { footageProblems } from '../../roughcut/lib/footage-dates.mjs';
 import { voicePieces } from '../../audio/lib/retime.mjs';
-import { musicNotes } from '../../audio/lib/mixcheck.mjs';
+import { musicIndexNote, musicNotes } from '../../audio/lib/mixcheck.mjs';
 import { musicSettings } from '../../audio/lib/music-library.mjs';
 import { leakFlat, leakHits, leakKey, parseLeakWords } from '../../roughcut/lib/leak-words.mjs';
 import { fmtTimeline, timelineStarts } from '../../roughcut/lib/timeline.mjs';
@@ -26,9 +26,14 @@ export { musicNotes };
 /**
  * Subscription music in the cut (the same notes yt audio mixcheck prints): { notes, problems: [{ where: 'music', message }] }.
  * The notes never block. A problem comes only when audio.music.subscriptionUntil is set and today is after it.
- * entries: the music index's entries; today: YYYY-MM-DD or a Date.
+ * entries: the music index's entries, or null when the index can't be loaded (then a cut with music gets one note saying
+ * so, `why` naming the reason); today: YYYY-MM-DD or a Date.
  */
-export function musicCheck({ cut, config, entries, today }) {
+export function musicCheck({ cut, config, entries, today, why = 'there is no music index' }) {
+  if (entries === null || entries === undefined) {
+    const hasMusic = Array.isArray(cut?.music) && cut.music.length > 0;
+    return { notes: hasMusic ? [musicIndexNote(why)] : [], problems: [] };
+  }
   const r = musicNotes({ cut, entries, today, until: musicSettings(config).subscriptionUntil });
   return { notes: r.notes, problems: r.problems.map((message) => ({ where: 'music', message })) };
 }

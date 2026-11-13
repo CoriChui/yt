@@ -109,15 +109,17 @@ async function check({ root, config }, argv) {
   if (ocr.problem) problems.push({ where: 'thumbnail image', message: ocr.problem });
   if (timed.problem) problems.push({ where: 'voice', message: timed.problem });
   // subscription music: a note that does not block, and a problem once audio.music.subscriptionUntil has passed
+  // a missing or unreadable index is a note too, so the check never passes music it could not look at
   const notes = [];
   if (Array.isArray(raw.music) && raw.music.length) {
-    let entries = [];
+    let entries = null;
+    let why;
     try {
-      entries = loadMusicIndex(musicLibrary(config))?.entries ?? [];
+      entries = loadMusicIndex(musicLibrary(config))?.entries ?? null;
     } catch (e) {
-      notes.push(`the music index could not be read (${e.message}), so subscription music was not checked; run yt audio music index`);
+      why = `the music index could not be read (${e.message})`;
     }
-    const music = musicCheck({ cut: raw, config, entries, today: new Date() });
+    const music = musicCheck({ cut: raw, config, entries, today: new Date(), ...(why ? { why } : {}) });
     notes.push(...music.notes);
     problems.push(...music.problems);
   }
