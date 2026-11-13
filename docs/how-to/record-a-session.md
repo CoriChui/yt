@@ -34,6 +34,8 @@ How to get OBS ready, test each kind of shot, record, drop markers and stop. The
 
 `yt cast video <file.cast> [--from T] [--to T] [--speed N]` renders a stretch of a cast to MP4. A cast longer than `cast.maxRenderSec` (10 minutes) needs `--from`/`--to`, or `--all` to render it whole: a 40-minute cast takes agg about 20 minutes. It renders with the terminal's theme and font from `cast` in config. T is seconds or a wall-clock time like `10:42`. It needs `agg` and `ffmpeg`.
 
+A cast can show tokens, your user name, the host and private paths. `yt cast redact <file.cast>` writes a copy with those drawn over, and `yt cast video` refuses a stretch that still has any unless you pass `--allow-unredacted`. See `docs/how-to/redact-a-cast.md`.
+
 ## When something else uses OBS
 
 There is one OBS and nothing locks it. `yt rec start`, `stop` and `test`, and `yt obs scene`, `window` and `setup --apply` refuse while another program holds a websocket connection to OBS, or while OBS records with no video of ours behind it. They name the program and its pid. This video's own watchdog never counts, and `yt rec stop` still stops our own take after its watchdog died. `--force` goes past the check and prints what it found. Reading commands (`status`, `check`, `setup` without `--apply`) never refuse. Remote apps on another device are not seen.
