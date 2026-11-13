@@ -88,3 +88,25 @@ test('css, html and js files are scanned, and the exempt stage path is skipped',
   const fix = 'take colours from the look (hf/_shared/look.mjs), never a literal'
   assert.deepEqual(paletteProblems(dir), [`Foo/a.css:2 #fff: ${fix}`, `Foo/b.html:2 white: ${fix}`, `Foo/c.js:1 rgb(1,2,3): ${fix}`])
 })
+
+test('a colour in a var() fallback is a literal: a name, a hex or a colour function after the first top-level comma', () => {
+  const bad = [
+    "a = 'color:var(--nope, red)'",
+    'b = `rgb(from var(--nope, red) r g b)`',
+    "c = 'background: var(--x, #fff)'",
+    "d = 'fill: var(--x, rgb(${r}, ${g}, ${b}))'",
+    "e = 'stroke: var(--x, var(--y, Navy))'",
+    "f = 'color: var(--x,oklch(0.5 0.1 20))'",
+  ].join('\n')
+  const hits = colourLiterals(bad)
+  for (let line = 1; line <= 6; line++) assert.ok(hits.some(h => h.line === line && h.literal.startsWith('var(')), `line ${line}: ${JSON.stringify(hits)}`)
+  assert.ok(hits.some(h => h.literal === 'var(--nope, red)'))
+  // a look variable, a plain fallback, a nested look variable, a template name and a font list are not literals
+  const good = ["a = 'color: var(--ink)'", "b = 'width: var(--w, 10px)'", "c = 'color: var(--ink, var(--dim))'", 'd = `var(${v})`', "e = 'font: var(--font, Inter, sans-serif)'", "f = 'margin: var(--m, calc(1px + 2px))'"].join('\n')
+  assert.deepEqual(colourLiterals(good), [])
+})
+
+test('a string that is a var() name with a colour fallback is a literal, so a template var() cannot take one in', () => {
+  const hits = colourLiterals("const v = '--nope, red'\nconst t = `rgb(from var(${v}) r g b)`\nconst w = '--ink, var(--dim)'")
+  assert.deepEqual(hits, [{ line: 1, literal: '--nope, red' }])
+})

@@ -22,6 +22,29 @@ const QUOTED = new RegExp(`(["'\`])\\s*(${NAMES})\\s*\\1`, 'gi')
 // a colour name as a CSS value: after a colon, among plain value words, ending the declaration or string
 const AFTER_COLON = new RegExp(`:[ \\t]*(?:[\\w.%#()-]+[ \\t]+)*?(${NAMES})(?![\\w-])(?=[ \\t]*(?:[;}"'\`!,)]|$))`, 'gim')
 
+// a colour anywhere in a piece of CSS: a hex, a colour function (even a templated one) or a colour name as a whole word
+const HAS_COLOUR = new RegExp(`#[0-9a-f]{3,8}(?![\\w])|(?<![\\w$.-])(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color-mix|color)\\(|(?<![\\w$.-])(?:${NAMES})(?![\\w-])`, 'i')
+// a string that is a var() name with a fallback ('--ink, red'), which a template can drop into `var(${v})`
+const VAR_STRING = /(["'`])\s*(--[\w-]+\s*,[^"'`\n]*)\1/g
+
+/** The fallback of every `var(` in `text` (what follows its first top-level comma), with the whole var() and its offset. */
+function varFallbacks(text) {
+  const out = []
+  for (const m of text.matchAll(/(?<![\w$.-])var\(/gi)) {
+    let depth = 1
+    let comma = -1
+    let i = m.index + m[0].length
+    for (; i < text.length && depth > 0; i++) {
+      const c = text[i]
+      if (c === '(') depth++
+      else if (c === ')') depth--
+      else if (c === ',' && depth === 1 && comma < 0) comma = i
+    }
+    if (comma >= 0) out.push({ at: m.index, whole: text.slice(m.index, i), fallback: text.slice(comma + 1, depth === 0 ? i - 1 : i) })
+  }
+  return out
+}
+
 /** `text` with comments blanked out and every newline kept, so offsets and line numbers stay true. */
 function stripComments(text) {
   const blank = s => s.replace(/[^\n]/g, ' ')
@@ -49,6 +72,13 @@ export function colourLiterals(text) {
   }
   add(QUOTED, 2)
   add(AFTER_COLON, 1)
+  // a var() fallback is a colour in waiting: the variable is unset and the literal draws
+  const lineOf = at => clean.slice(0, at).split('\n').length
+  for (const v of varFallbacks(clean)) if (HAS_COLOUR.test(v.fallback)) hits.push({ at: v.at, line: lineOf(v.at), literal: v.whole.replace(/\s+/g, ' ') })
+  for (const m of clean.matchAll(VAR_STRING)) {
+    const at = m.index + m[0].indexOf(m[2])
+    if (HAS_COLOUR.test(m[2].slice(m[2].indexOf(',') + 1))) hits.push({ at, line: lineOf(at), literal: m[2].replace(/\s+/g, ' ') })
+  }
   hits.sort((a, b) => a.at - b.at)
   const seen = new Set()
   return hits.filter(h => !seen.has(h.at) && seen.add(h.at)).map(({ line, literal }) => ({ line, literal }))
