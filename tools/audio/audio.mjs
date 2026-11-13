@@ -46,7 +46,7 @@ import { fmtTimeline, timelineStarts } from '../roughcut/lib/timeline.mjs';
 import { sfx, RECORDING } from './sfx.mjs';
 import { music } from './music.mjs';
 import { isRecording } from '../../hooks/lib/context.mjs';
-import { judgeMix, measureMix, musicChecks, musicIndexNote } from './lib/mixcheck.mjs';
+import { judgeMix, measureMix, musicChecks, musicIndexNote, musicRoots, unindexedMusic } from './lib/mixcheck.mjs';
 import { loadMusicIndex, musicLibrary, musicSettings } from './lib/music-library.mjs';
 import { shotWordTimes, wordTimesFile, writeWordTimes } from './lib/word-times.mjs';
 import { checkVoicePicture, draftLines, draftSpeech, linesHash } from './lib/picture-sync.mjs';
@@ -227,10 +227,11 @@ function mixMusic(ctx) {
   } catch (e) {
     why = `the music index could not be read (${e.message})`;
   }
-  const checks = musicChecks({ cut, entries: index?.entries ?? [], today: new Date(), until: musicSettings(ctx.config).subscriptionUntil });
-  // a cue from the music library that the index can't name may be subscription music: say so rather than pass quietly
-  const fromLibrary = cut.music.some((c) => typeof cut.media?.[c?.src] === 'string' && path.resolve(expandHome(cut.media[c.src])).startsWith(lib + path.sep));
-  if (why && fromLibrary) checks.push({ name: 'licence', level: 'warn', text: `licence     ${musicIndexNote(why)}` });
+  // a cue from where subscription music lives that the index doesn't name counts as subscription music (the same notes
+  // yt packaging check prints); with no index at all, one line says so instead of naming every cue
+  const roots = musicRoots(ctx.config);
+  const checks = musicChecks({ cut, entries: index?.entries ?? [], today: new Date(), until: musicSettings(ctx.config).subscriptionUntil, roots: why ? [] : roots, base: ctx.root });
+  if (why && unindexedMusic(cut, [], roots, ctx.root).length) checks.push({ name: 'licence', level: 'warn', text: `licence     ${musicIndexNote(why)}` });
   return checks;
 }
 

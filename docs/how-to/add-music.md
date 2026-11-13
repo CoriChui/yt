@@ -29,7 +29,7 @@ Music goes down under the voice by itself, from the voice's word times (`tools/a
 
 A clip moved in Resolve keeps its own duck shape, which then no longer matches the voice. Moving music there is fine for trying things; put the change back into the cut list.
 
-With `resolve.hookAudioCheck` on, the import checks that every music clip in the hook is one of this build's files and that every music file of the build is on the timeline.
+With `resolve.hookAudioCheck` on, the import checks that every music clip in the hook is one of this build's files and that every music file of the build is on the timeline. A music clip there is a file the build lists, an older render of one of those tracks (the same name with another hash), or an old one-file bed (`<cut>-music-<hex>.wav`). Sound cues and other audio don't count, even from an Epidemic download or a folder named `music`.
 
 ## The keyframe probe, once per Resolve version
 

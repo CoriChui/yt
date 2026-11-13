@@ -118,7 +118,7 @@ export function musicEnvelope(cue, speech, duck) {
 
 /**
  * An ffmpeg expression for the linear gain at time t (seconds, as the volume filter's own clock), where t is measured
- * from t0 (the timeline second at which the filter's t is 0). A flat sum of between() segments, each a straight line
+ * from t0 (the timeline second at which the filter's t is 0). A flat sum of gte()*lt() segments, each a straight line
  * in dB. Segments touch but never overlap; use it with volume=...:eval=frame.
  */
 export function envelopeExpr(points, t0) {
@@ -130,13 +130,14 @@ export function envelopeExpr(points, t0) {
     var from = a.t - t0;
     var to = b.t - t0;
     if (!(to > from)) continue;
-    // a segment stops a hair short of its end so the next one starts alone
-    var stop = i < points.length - 1 ? to - 0.000001 : to;
+    // a segment holds from its start up to but not at its end, where the next one starts, so every t is in exactly one
+    // segment; the last one keeps its end
+    var upTo = i < points.length - 1 ? 'lt' : 'lte';
     var slope = (b.db - a.db) / (to - from);
     // t is clipped to the segment, so outside it the power stays finite (0 times infinity is not a number, and it would
     // silence everything it is summed with)
     var level = a.db === b.db ? num(a.db) : num(a.db) + '+' + num(slope) + '*(clip(t,' + num(from) + ',' + num(to) + ')-' + num(from) + ')';
-    parts.push('between(t,' + num(from) + ',' + num(stop) + ')*pow(10,(' + level + ')/20)');
+    parts.push('gte(t,' + num(from) + ')*' + upTo + '(t,' + num(to) + ')*pow(10,(' + level + ')/20)');
   }
   return parts.length ? parts.join('+') : '1';
 }

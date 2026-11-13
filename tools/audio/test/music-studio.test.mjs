@@ -305,6 +305,42 @@ test('the server: tracks by index id and by a media key the music uses, alternat
   }
 });
 
+test('a music route that throws answers 500 and the studio keeps running', { skip, timeout: 120000 }, async () => {
+  const s = setup();
+  // a broken index entry (its ready file is not a path) makes the track route throw while it answers; the cut uses no
+  // music, so nothing reads that entry before the request
+  const index = JSON.parse(fs.readFileSync(path.join(s.mlib, 'index.json'), 'utf8'));
+  index.entries.push({ ...index.entries[0], id: 'm4', ready: 42 });
+  fs.writeFileSync(path.join(s.mlib, 'index.json'), JSON.stringify(index));
+  const { music, ...noMusic } = s.raw;
+  fs.writeFileSync(s.cutFile, `${JSON.stringify(noMusic, null, 2)}\n`);
+  const r = await startStudio(s.ctx, { cutFile: s.cutFile, previewFile: s.previewFile, recording: () => false, log: () => {} });
+  try {
+    const bad = await fetch(`${r.url}track/m4`);
+    assert.equal(bad.status, 500);
+    assert.equal(typeof (await bad.json()).error, 'string');
+    assert.equal((await fetch(`${r.url}track/m2`)).status, 200, 'the next request is answered');
+  } finally {
+    await r.close();
+  }
+});
+
+test('a music record can not be starred into the sound house set through the studio', { skip, timeout: 120000 }, async () => {
+  const s = setup();
+  const lib = s.config.audio.sfx.library;
+  const r = await startStudio(s.ctx, { cutFile: s.cutFile, previewFile: s.previewFile, recording: () => false, log: () => {} });
+  try {
+    for (const id of ['m1', 'm2']) {
+      const h = await post(`${r.url}house`, { id, kind: 'reveal', on: true });
+      assert.equal(h.status, 400, id);
+      assert.match((await h.json()).error, /no such sound in the library/);
+    }
+    assert.equal(fs.existsSync(path.join(lib, 'house.json')), false, 'the house set is never written');
+  } finally {
+    await r.close();
+  }
+});
+
 test('the music picks: kept for the same cut, moved aside when they hold changes for an older one', { skip, timeout: 120000 }, async () => {
   const s = setup();
   const r1 = await startStudio(s.ctx, { cutFile: s.cutFile, previewFile: s.previewFile, recording: () => false, log: () => {} });

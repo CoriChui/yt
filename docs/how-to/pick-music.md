@@ -56,6 +56,7 @@ Epidemic tracks are licensed by the subscription. A video is cleared only when i
 
 - Every music `SOURCES.md` line ends with the condition: `publish only while subscribed, on a safelisted channel`.
 - `yt audio mixcheck` (in the video folder) prints a music line with the cues, the cues under the voice and the subscription tracks with their ids, and a warning with the condition.
+- A cue file in the music library, or in the sound library's `inbox/epidemic/`, that the music index does not name (a stale index, or an old Epidemic music file from the sound library) counts as subscription music too. Both checks name it and print the condition. Run `yt audio music index`, or add the track.
 - `yt packaging check` prints the same as a note, which does not block. When the cut has music but the music index can't be loaded, it notes that subscription music could not be checked. Set `audio.music.subscriptionUntil` to your renewal date (`YYYY-MM-DD`) and the note becomes a problem that blocks once that date has passed.
 - Epidemic tracks never join the house sound set or its export.
 

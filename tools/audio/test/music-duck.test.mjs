@@ -93,10 +93,20 @@ test('dbAt: linear in dB between points, the end values outside', () => {
   near(dbAt(pts, 9), -20);
 });
 
-// A tiny evaluator: the expression uses only between(), clip(), +, *, - and pow(), so JS can run it as it is.
-const evalExpr = (expr, t) => new Function('t', 'between', 'pow', 'clip', `return ${expr};`)(t, (x, a, b) => (x >= a && x <= b ? 1 : 0), Math.pow, (x, a, b) => Math.min(b, Math.max(a, x)));
+// A tiny evaluator: the expression uses only ffmpeg's gte(), lt(), lte(), between(), clip(), +, *, - and pow(), so JS can
+// run it as it is.
+const evalExpr = (expr, t) =>
+  new Function('t', 'between', 'pow', 'clip', 'gte', 'lt', 'lte', `return ${expr};`)(
+    t,
+    (x, a, b) => (x >= a && x <= b ? 1 : 0),
+    Math.pow,
+    (x, a, b) => Math.min(b, Math.max(a, x)),
+    (x, a) => (x >= a ? 1 : 0),
+    (x, a) => (x < a ? 1 : 0),
+    (x, a) => (x <= a ? 1 : 0),
+  );
 
-test('envelopeExpr: a flat sum of between() segments that matches dbAt at 50 times', () => {
+test('envelopeExpr: a flat sum of gte()*lt() segments that matches dbAt at 50 times', () => {
   const pts = musicEnvelope(cue, speech, duck);
   const expr = envelopeExpr(pts, 100);
   assert.ok(!/if\(/.test(expr), 'no nested if');
@@ -111,6 +121,23 @@ test('envelopeExpr: finite at every time, even far from a steep ramp (a segment 
   const expr = envelopeExpr(pts, 0);
   for (const t of [0, 1, 10, 20.5, 30, 37.4, 37.55, 38, 39, 41]) assert.ok(Number.isFinite(evalExpr(expr, t)), `finite at ${t}`);
   near(evalExpr(expr, 5), 10 ** (-6 / 20), 1e-6);
+});
+
+test('envelopeExpr: at and around every segment boundary the gain is the envelope, never a 0 dropout', () => {
+  const pts = musicEnvelope(cue, speech, duck);
+  const expr = envelopeExpr(pts, 100);
+  assert.ok(pts.length > 3);
+  for (const p of pts) {
+    const rel = Math.round((p.t - 100) * 1e6) / 1e6;
+    for (const d of [-1e-6, -5e-7, -1e-7, 0, 1e-7, 5e-7, 1e-6]) {
+      const t = rel + d;
+      if (t < 0 || t > 20) continue;
+      const want = 10 ** (dbAt(pts, 100 + t) / 20);
+      const got = evalExpr(expr, t);
+      assert.ok(got > 0, `gain 0 at ${t}`);
+      near(got, want, 1e-4);
+    }
+  }
 });
 
 test('speechIntervals: each heard word inside a piece moves with the piece; words outside any piece are dropped', () => {

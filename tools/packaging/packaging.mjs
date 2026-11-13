@@ -119,7 +119,7 @@ async function check({ root, config }, argv) {
     } catch (e) {
       why = `the music index could not be read (${e.message})`;
     }
-    const music = musicCheck({ cut: raw, config, entries, today: new Date(), ...(why ? { why } : {}) });
+    const music = musicCheck({ cut: raw, config, entries, today: new Date(), base: root, ...(why ? { why } : {}) });
     notes.push(...music.notes);
     problems.push(...music.problems);
   }

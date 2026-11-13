@@ -521,8 +521,9 @@ export async function startStudio(ctx, opts = {}) {
     changes: musicChanges(),
   });
 
-  /** The music routes; undefined for any other path (the sound routes answer it). */
-  const musicHandle = (req, res, segs, query) => {
+  /** The music routes; NOT_MUSIC for any other path (the sound routes answer it). Async, so a throw reaches the server's catch. */
+  const NOT_MUSIC = Symbol('not a music route');
+  const musicHandle = async (req, res, segs, query) => {
     const [head, ...more] = segs;
     const get = req.method === 'GET';
     if (get && head === 'track' && more.length === 1) {
@@ -535,7 +536,7 @@ export async function startStudio(ctx, opts = {}) {
       if (!t || t.missing || !fs.existsSync(t.abs)) return Promise.resolve(notFound(res));
       return Promise.resolve(serveFile(req, res, t.abs, SOUND_TYPES[path.extname(t.abs).toLowerCase()] ?? 'application/octet-stream'));
     }
-    if (more.length) return undefined;
+    if (more.length) return NOT_MUSIC;
     if (get && head === 'music-alternatives') {
       const id = query.get('id');
       const src = query.get('src');
@@ -570,7 +571,7 @@ export async function startStudio(ctx, opts = {}) {
         return json(res, 200, { ok: true, changes: musicChanges() });
       });
     }
-    return undefined;
+    return NOT_MUSIC;
   };
 
   const handle = async (req, res, segs, query) => {
@@ -650,7 +651,11 @@ export async function startStudio(ctx, opts = {}) {
     return notFound(res);
   };
 
-  const server = await startTokenServer({ port, idleMinutes, handle: (req, res, segs, query) => musicHandle(req, res, segs, query) ?? handle(req, res, segs, query) });
+  const server = await startTokenServer({
+    port,
+    idleMinutes,
+    handle: async (req, res, segs, query) => ((await musicHandle(req, res, segs, query)) === NOT_MUSIC ? handle(req, res, segs, query) : undefined),
+  });
   return { ...server, idleMinutes, picksFile: picksPath(config), musicPicksFile: musicPicksPath(config) };
 }
 

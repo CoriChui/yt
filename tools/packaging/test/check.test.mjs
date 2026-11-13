@@ -221,6 +221,18 @@ test('no music: no note and no problem, even after the subscription date', () =>
   assert.deepEqual(musicCheck({ cut: clone(CUT), config: until('2026-11-12'), entries: [ENTRY], today: '2026-11-13' }), { notes: [], problems: [] })
 })
 
+test('a music cue the index does not name, from the music library or the Epidemic inbox, is a subscription note', () => {
+  const libs = { ...config, audio: { ...config.audio, music: { ...config.audio.music, library: '/lib/music' }, sfx: { ...config.audio.sfx, library: '/lib/sfx' } } }
+  for (const file of ['/lib/music/ready/old-take-0a1b2c3d.wav', '/lib/sfx/inbox/epidemic/ES_Night Drive.wav']) {
+    const r = musicCheck({ cut: clone({ ...withMusic, media: { 'music-quiet-hours': file } }), config: libs, entries: [ENTRY], today: '2026-11-13' })
+    assert.deepEqual(r.problems, [])
+    assert.match(r.notes.join('\n'), /not in the music index/)
+    assert.match(r.notes.join('\n'), /while the subscription is active/)
+  }
+  const own = musicCheck({ cut: clone({ ...withMusic, media: { 'music-quiet-hours': '/elsewhere/own-bed.wav' } }), config: libs, entries: [ENTRY], today: '2026-11-13' })
+  assert.deepEqual(own, { notes: [], problems: [] })
+})
+
 test('music with no readable music index is a note saying subscription music was not checked', () => {
   const r = musicCheck({ cut: clone(withMusic), config, entries: null, today: '2026-11-13' })
   assert.deepEqual(r.problems, [])

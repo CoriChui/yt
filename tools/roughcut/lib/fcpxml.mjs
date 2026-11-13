@@ -24,8 +24,7 @@ function markerText(b) {
 
 /**
  * cut: from readCut. probes: {key: {width, height, fps, durationSec, audioChannels, audioRate}}.
- * bed (optional): { file, sec }, a music track as long as the timeline, connected under the first
- * clip on its own audio lane. overlay (optional): { file, sec, width, height, fps }, a transparent
+ * overlay (optional): { file, sec, width, height, fps }, a transparent
  * video as long as the timeline (the temporary captions), connected over the first clip on lane 1.
  * voice (optional): { file, sec, channels, rate, pieces: [{ beat, srcFrame, durFrames, startFrame }] }, the
  * recorded voice, one piece per voiced beat (tools/audio/lib/retime.mjs voicePieces), each connected on lane -2
@@ -40,7 +39,7 @@ function markerText(b) {
  * (default: as far as its cues reach).
  * Returns { xml, totalSec, problems }; a voice piece, cue or music clip that starts after the last beat is named in problems.
  */
-export function buildFcpxml(cut, probes, bed = null, overlay = null, voice = null, { cues = [], beatGains = {}, music = [] } = {}) {
+export function buildFcpxml(cut, probes, overlay = null, voice = null, { cues = [], beatGains = {}, music = [] } = {}) {
   const { fps } = cut;
   const lines = [];
   const res = [];
@@ -59,13 +58,6 @@ export function buildFcpxml(cut, probes, bed = null, overlay = null, voice = nul
     const audio = p.audioChannels ? ` hasAudio="1" audioSources="1" audioChannels="${p.audioChannels}" audioRate="${p.audioRate || 48000}"` : '';
     res.push(`    <asset id="${id}" name="${esc(path.basename(cut.media[key]))}" start="0s" duration="${rt(frames(p.durationSec, fps), fps)}" hasVideo="1" format="${fmtId}"${audio}>`);
     res.push(`      <media-rep kind="original-media" src="${esc(pathToFileURL(cut.media[key]).href)}"/>`);
-    res.push('    </asset>');
-  }
-  let bedId = null;
-  if (bed) {
-    bedId = `r${next++}`;
-    res.push(`    <asset id="${bedId}" name="${esc(path.basename(bed.file))}" start="0s" duration="${rt(frames(bed.sec, fps), fps)}" hasAudio="1" audioSources="1" audioChannels="2" audioRate="48000">`);
-    res.push(`      <media-rep kind="original-media" src="${esc(pathToFileURL(bed.file).href)}"/>`);
     res.push('    </asset>');
   }
   let overId = null;
@@ -139,19 +131,16 @@ export function buildFcpxml(cut, probes, bed = null, overlay = null, voice = nul
       });
   const spine = [];
   let offset = 0;
-  // the bed hangs off the first element; a connected clip's offset is in its parent's own time
-  const bedLine = (parentStart) =>
-    [
-      ...(bedId ? [`            <asset-clip ref="${bedId}" lane="-1" name="Music bed" offset="${rt(parentStart, fps)}" start="0s" duration="${rt(frames(bed.sec, fps), fps)}" audioRole="music"/>`] : []),
-      ...(overId ? [`            <asset-clip ref="${overId}" lane="1" name="Captions (temporary)" offset="${rt(parentStart, fps)}" start="0s" duration="${rt(frames(overlay.sec, fps), fps)}"/>`] : []),
-    ];
+  // the captions overlay hangs off the first element; a connected clip's offset is in its parent's own time
+  const overlayLine = (parentStart) =>
+    overId ? [`            <asset-clip ref="${overId}" lane="1" name="Captions (temporary)" offset="${rt(parentStart, fps)}" start="0s" duration="${rt(frames(overlay.sec, fps), fps)}"/>`] : [];
   for (const [i, b] of cut.beats.entries()) {
     const dur = Math.max(1, frames(b.durSec, fps));
     const text = esc(markerText(b));
     if (b.kind === 'placeholder') {
       spine.push(`          <gap name="${esc(`PLACEHOLDER ${b.label}`)}" offset="${rt(offset, fps)}" start="0s" duration="${rt(dur, fps)}">`);
       // connected clips before markers: the order the FCPXML DTD requires
-      if (offset === 0) spine.push(...bedLine(0));
+      if (offset === 0) spine.push(...overlayLine(0));
       spine.push(...voiceLines(offset, dur, 0));
       spine.push(...musicLines(offset, dur, 0));
       spine.push(...cueLines(offset, dur, 0));
@@ -163,7 +152,7 @@ export function buildFcpxml(cut, probes, bed = null, overlay = null, voice = nul
       // adjust-volume comes before connected clips and markers in the DTD; a muted beat never has a gain
       if (b.mute) spine.push('            <adjust-volume amount="-96dB"/>');
       else if (beatGains[i]) spine.push(`            <adjust-volume amount="${Number(beatGains[i].toFixed(2))}dB"/>`);
-      if (offset === 0) spine.push(...bedLine(start));
+      if (offset === 0) spine.push(...overlayLine(start));
       spine.push(...voiceLines(offset, dur, start));
       spine.push(...musicLines(offset, dur, start));
       spine.push(...cueLines(offset, dur, start));

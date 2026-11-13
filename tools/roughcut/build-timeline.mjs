@@ -9,6 +9,7 @@ import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { isRecording } from '../../hooks/lib/context.mjs'
 import { draftVoiceProblems } from '../core/lib/draft-voice.mjs'
 import { expandHome } from '../core/lib/project.mjs'
 import { outputProblem } from '../audio/lib/args.mjs'
@@ -124,6 +125,33 @@ export function timelineMusic({ cut, beatSec, config, speech, out }) {
   return { clips, mode, notes }
 }
 
+/**
+ * The voice's integrated loudness (LUFS) for the music notes, measured with loudnorm once per voice file and then read from
+ * <out>/build/voice-lufs.json, keyed by the file's path, size and modification time. A file that could not be measured
+ * (null) is not kept, so the next build tries again. measure: (file) => LUFS or null.
+ */
+export function voiceLufs({ file, out, measure = f => measureLufs(f, spawnSync) }) {
+  const cacheFile = path.join(out, 'build', 'voice-lufs.json')
+  const st = fs.statSync(file)
+  const key = `${path.resolve(file)}:${st.size}:${st.mtimeMs}`
+  let cache = {}
+  try { cache = JSON.parse(fs.readFileSync(cacheFile, 'utf8')) } catch { cache = {} }
+  if (!cache || typeof cache !== 'object' || Array.isArray(cache)) cache = {}
+  if (typeof cache[key] === 'number') return cache[key]
+  const lufs = measure(file)
+  if (typeof lufs !== 'number' || !Number.isFinite(lufs)) return lufs ?? null
+  // one entry per voice file: an older take of the same path is dropped
+  for (const k of Object.keys(cache)) if (k.startsWith(`${path.resolve(file)}:`)) delete cache[k]
+  cache[key] = lufs
+  fs.mkdirSync(path.dirname(cacheFile), { recursive: true })
+  fs.writeFileSync(`${cacheFile}.part`, `${JSON.stringify(cache, null, 1)}\n`)
+  fs.renameSync(`${cacheFile}.part`, cacheFile)
+  return lufs
+}
+
+/** The refusal while OBS records, the same sentence yt cut preview prints. */
+const RECORDING = 'OBS is recording; this makes pictures and sound with ffmpeg and would make the recording stutter. Run it after yt rec stop.'
+
 /** With the hook audio check on, the hook's end must be marked (hookEnd: true on a beat); else the check passes on nothing. */
 export function hookEndProblem(raw, hookAudioCheck) {
   if (!hookAudioCheck) return null
@@ -131,6 +159,8 @@ export function hookEndProblem(raw, hookAudioCheck) {
 }
 
 export function runTimeline({ root, config, file, raw }, { gaps = false, noCaptions = false, focus = null, now = new Date() } = {}) {
+  // slates, retimes and the music render with ffmpeg: never while OBS records
+  if (isRecording(config, root)) throw new Error(RECORDING)
   // the temporary voice never goes into a timeline, final or not: stop before anything is written
   const draft = draftVoiceProblems({ config, root, raw })
   if (draft.length) throw new Error(`${draft.join('; ')}. The temporary voice is for the storyboard draft only and must be replaced by the real recording. This cannot be waived.`)
@@ -192,7 +222,7 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
   const music = timelineMusic({ cut, beatSec, config, speech, out })
   // an underVoice cue that stays too loud against the voice is named (the index has each track's loudness)
   const loudNotes = voice && cut.music?.some(c => c.underVoice)
-    ? belowVoiceNotes({ cues: cut.music, media: cut.media, index: loadMusicIndex(musicLibrary(config)), libraryDir: musicLibrary(config), voiceLufs: measureLufs(voiceFile({ root, config }), spawnSync), belowVoiceLu: musicCfg.belowVoiceLu, depthDb: musicCfg.duck.depthDb })
+    ? belowVoiceNotes({ cues: cut.music, media: cut.media, index: loadMusicIndex(musicLibrary(config)), libraryDir: musicLibrary(config), voiceLufs: voiceLufs({ file: voiceFile({ root, config }), out }), belowVoiceLu: musicCfg.belowVoiceLu, depthDb: musicCfg.duck.depthDb })
     : []
   const timelineSec = beatSec.reduce((a, b) => a + b, 0)
   // the sound cues, placed and held under the voice the same way as in the preview, each rendered to its own file at whole-frame starts
@@ -206,7 +236,7 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
   const srt = path.resolve(root, expandHome(config.captions.srt ?? 'captions.srt'))
   let captions = !noCaptions && fs.existsSync(srt) ? captionOverlay(srt, timelineSec, config.captions, path.join(out, 'preview', 'captions-overlay.mov')) : null
   if (captions) captions = { ...captions, file: contentName(captions.file, fs.readFileSync(`${captions.file}.key`, 'utf8')) }
-  const { xml, totalSec, problems } = buildFcpxml(cut, probes, null, captions, voice, { cues, beatGains: memes.gains, music: music.clips })
+  const { xml, totalSec, problems } = buildFcpxml(cut, probes, captions, voice, { cues, beatGains: memes.gains, music: music.clips })
   fs.mkdirSync(out, { recursive: true })
   fs.writeFileSync(outFile, xml)
   const check = validateFcpxml(outFile, { dtd: expandHome(config.fcpxml.dtd.file) })

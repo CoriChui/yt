@@ -55,9 +55,18 @@ export function readBody(req, limit = 1024 * 1024) {
 /**
  * Starts the token server. handle(req, res, segs, query) gets the decoded segments after the token and the query; it answers
  * the routes of the page. The token path without its slash is redirected to /<token>/ here, anything without the token is a 404,
- * and a handler that throws answers 413 for "too big" and 400 otherwise. The server stops after idleMinutes with no request.
+ * and a handler that throws (before or after it returns its promise) answers 413 for "too big", 500 for the server's own fault
+ * (a TypeError, a RangeError, a ReferenceError, or a system error with a code such as ENOENT) and 400 for any other refusal.
+ * The server keeps running either way. The server stops after idleMinutes with no request.
  * Resolves { url, port, token, close, closed }; closed resolves when the server stops (idle or close).
  */
+/** The answer code for an error a handler threw: see startTokenServer. */
+const statusOf = (e) => {
+  if (e?.message === 'too big') return 413;
+  if (e instanceof TypeError || e instanceof RangeError || e instanceof ReferenceError || typeof e?.code === 'string') return 500;
+  return 400;
+};
+
 export async function startTokenServer({ port = 0, idleMinutes, handle }) {
   const token = crypto.randomBytes(16).toString('hex');
   let idle;
@@ -76,9 +85,12 @@ export async function startTokenServer({ port = 0, idleMinutes, handle }) {
       return res.end();
     }
     const query = new URL(req.url, 'http://127.0.0.1').searchParams;
-    handle(req, res, segs, query).catch((e) => {
-      if (!res.headersSent) json(res, e.message === 'too big' ? 413 : 400, { error: e.message });
-    });
+    // a handler that throws before it returns its promise is caught here too, so one bad request never stops the server
+    Promise.resolve()
+      .then(() => handle(req, res, segs, query))
+      .catch((e) => {
+        if (!res.headersSent) json(res, statusOf(e), { error: String(e?.message ?? e) });
+      });
   });
   const stop = () => {
     clearTimeout(idle);

@@ -6,7 +6,6 @@ import path from 'node:path';
 import { test } from 'node:test';
 
 import { readCut } from '../lib/cut.mjs';
-import { buildFcpxml } from '../lib/fcpxml.mjs';
 import { fileSeconds, musicBed, placeMusic, readMusic } from '../lib/music.mjs';
 
 const media = { A: '/x/a.mp4', T: '/x/title.wav', S: '/x/sting.wav' };
@@ -64,15 +63,6 @@ test('musicBed: renders one track as long as the timeline, with the cue where it
   const again = musicBed(cut, [1, 2, 1], path.join(dir, 'bed.wav'));
   assert.equal(again.file, bed.file);
   fs.rmSync(dir, { recursive: true, force: true });
-});
-
-test('fcpxml: the bed is an audio-only asset connected under the first clip on lane -1', () => {
-  const cut = { name: 'T', fps: 60, width: 3840, height: 2160, media: { A: '/x/a.mp4' }, beats: [{ scene: 'S', label: 'one', note: '', kind: 'clip', src: 'A', inSec: 2, durSec: 3 }] };
-  const probes = { A: { width: 3840, height: 2160, fps: 60, durationSec: 10, audioChannels: 2, audioRate: 48000 } };
-  const { xml } = buildFcpxml(cut, probes, { file: '/x/bed.wav', sec: 3 });
-  assert.match(xml, /<asset id="r4" name="bed.wav" start="0s" duration="180\/60s" hasAudio="1"/);
-  assert.match(xml, /<asset-clip ref="r4" lane="-1" name="Music bed" offset="120\/60s" start="0s" duration="180\/60s" audioRole="music"\/>/);
-  assert.doesNotMatch(buildFcpxml(cut, probes).xml, /Music bed/);
 });
 
 test('readMusic: underVoice is a boolean, true is kept, a string is a problem', () => {

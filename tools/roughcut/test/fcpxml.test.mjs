@@ -76,10 +76,11 @@ const snapProbes = { A: { width: 3840, height: 2160, fps: 60, durationSec: 10, a
 function snapArgs() {
   const c = readCut({ name: 'Snap', media: { A: '/m/a.mp4' }, beats: [{ label: 'Gap', placeholder: 1 }, { label: 'Clip', src: 'A', in: 1, dur: 2, mute: true }, { label: 'Two', src: 'A', in: 4, dur: 1 }] });
   const voice = { file: '/m/voice.wav', sec: 5, channels: 1, rate: 48000, pieces: [{ beat: 2, srcFrame: 30, durFrames: 60, startFrame: 70 }, { beat: 3, srcFrame: 100, durFrames: 30, startFrame: 185 }] };
-  return [c, snapProbes, { file: '/m/bed.wav', sec: 4, placed: [] }, { file: '/m/caps.mov', sec: 4, width: 1920, height: 1080, fps: 30 }, voice];
+  return [c, snapProbes, { file: '/m/caps.mov', sec: 4, width: 1920, height: 1080, fps: 30 }, voice];
 }
-// recorded from buildFcpxml before cues and beat gains existed: a cut without them must import exactly as before
-const SNAP_BEFORE_CUES = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE fcpxml>\n<fcpxml version=\"1.9\">\n  <resources>\n    <format id=\"r1\" name=\"Timeline 3840x2160 60p\" frameDuration=\"1/60s\" width=\"3840\" height=\"2160\"/>\n    <format id=\"r2\" frameDuration=\"1/60s\" width=\"3840\" height=\"2160\"/>\n    <asset id=\"r3\" name=\"a.mp4\" start=\"0s\" duration=\"600/60s\" hasVideo=\"1\" format=\"r2\" hasAudio=\"1\" audioSources=\"1\" audioChannels=\"2\" audioRate=\"48000\">\n      <media-rep kind=\"original-media\" src=\"file:///m/a.mp4\"/>\n    </asset>\n    <asset id=\"r4\" name=\"bed.wav\" start=\"0s\" duration=\"240/60s\" hasAudio=\"1\" audioSources=\"1\" audioChannels=\"2\" audioRate=\"48000\">\n      <media-rep kind=\"original-media\" src=\"file:///m/bed.wav\"/>\n    </asset>\n    <format id=\"r5\" frameDuration=\"1/30s\" width=\"1920\" height=\"1080\"/>\n    <asset id=\"r6\" name=\"caps.mov\" start=\"0s\" duration=\"240/60s\" hasVideo=\"1\" format=\"r5\">\n      <media-rep kind=\"original-media\" src=\"file:///m/caps.mov\"/>\n    </asset>\n    <asset id=\"r7\" name=\"voice.wav\" start=\"0s\" duration=\"300/60s\" hasAudio=\"1\" audioSources=\"1\" audioChannels=\"1\" audioRate=\"48000\">\n      <media-rep kind=\"original-media\" src=\"file:///m/voice.wav\"/>\n    </asset>\n  </resources>\n  <library>\n    <event name=\"Snap\">\n      <project name=\"Snap\">\n        <sequence format=\"r1\" duration=\"240/60s\" tcStart=\"0s\" tcFormat=\"NDF\">\n          <spine>\n            <gap name=\"PLACEHOLDER Gap\" offset=\"0s\" start=\"0s\" duration=\"60/60s\">\n              <asset-clip ref=\"r4\" lane=\"-1\" name=\"Music bed\" offset=\"0s\" start=\"0s\" duration=\"240/60s\" audioRole=\"music\"/>\n              <asset-clip ref=\"r6\" lane=\"1\" name=\"Captions (temporary)\" offset=\"0s\" start=\"0s\" duration=\"240/60s\"/>\n              <marker start=\"0s\" duration=\"1/60s\" value=\"PLACEHOLDER: Gap\"/>\n            </gap>\n            <asset-clip ref=\"r3\" name=\"Clip\" offset=\"60/60s\" start=\"60/60s\" duration=\"120/60s\" tcFormat=\"NDF\">\n              <adjust-volume amount=\"-96dB\"/>\n              <asset-clip ref=\"r7\" lane=\"-2\" name=\"Voice beat 2\" offset=\"70/60s\" start=\"30/60s\" duration=\"60/60s\" audioRole=\"dialogue\"/>\n              <marker start=\"60/60s\" duration=\"1/60s\" value=\"Clip\"/>\n            </asset-clip>\n            <asset-clip ref=\"r3\" name=\"Two\" offset=\"180/60s\" start=\"240/60s\" duration=\"60/60s\" tcFormat=\"NDF\">\n              <asset-clip ref=\"r7\" lane=\"-2\" name=\"Voice beat 3\" offset=\"245/60s\" start=\"100/60s\" duration=\"30/60s\" audioRole=\"dialogue\"/>\n              <marker start=\"240/60s\" duration=\"1/60s\" value=\"Two\"/>\n            </asset-clip>\n          </spine>\n        </sequence>\n      </project>\n    </event>\n  </library>\n</fcpxml>\n";
+// recorded from buildFcpxml before cues and beat gains existed (the one-file music bed taken out since): a cut without them
+// must import exactly as before
+const SNAP_BEFORE_CUES = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE fcpxml>\n<fcpxml version=\"1.9\">\n  <resources>\n    <format id=\"r1\" name=\"Timeline 3840x2160 60p\" frameDuration=\"1/60s\" width=\"3840\" height=\"2160\"/>\n    <format id=\"r2\" frameDuration=\"1/60s\" width=\"3840\" height=\"2160\"/>\n    <asset id=\"r3\" name=\"a.mp4\" start=\"0s\" duration=\"600/60s\" hasVideo=\"1\" format=\"r2\" hasAudio=\"1\" audioSources=\"1\" audioChannels=\"2\" audioRate=\"48000\">\n      <media-rep kind=\"original-media\" src=\"file:///m/a.mp4\"/>\n    </asset>\n    <format id=\"r4\" frameDuration=\"1/30s\" width=\"1920\" height=\"1080\"/>\n    <asset id=\"r5\" name=\"caps.mov\" start=\"0s\" duration=\"240/60s\" hasVideo=\"1\" format=\"r4\">\n      <media-rep kind=\"original-media\" src=\"file:///m/caps.mov\"/>\n    </asset>\n    <asset id=\"r6\" name=\"voice.wav\" start=\"0s\" duration=\"300/60s\" hasAudio=\"1\" audioSources=\"1\" audioChannels=\"1\" audioRate=\"48000\">\n      <media-rep kind=\"original-media\" src=\"file:///m/voice.wav\"/>\n    </asset>\n  </resources>\n  <library>\n    <event name=\"Snap\">\n      <project name=\"Snap\">\n        <sequence format=\"r1\" duration=\"240/60s\" tcStart=\"0s\" tcFormat=\"NDF\">\n          <spine>\n            <gap name=\"PLACEHOLDER Gap\" offset=\"0s\" start=\"0s\" duration=\"60/60s\">\n              <asset-clip ref=\"r5\" lane=\"1\" name=\"Captions (temporary)\" offset=\"0s\" start=\"0s\" duration=\"240/60s\"/>\n              <marker start=\"0s\" duration=\"1/60s\" value=\"PLACEHOLDER: Gap\"/>\n            </gap>\n            <asset-clip ref=\"r3\" name=\"Clip\" offset=\"60/60s\" start=\"60/60s\" duration=\"120/60s\" tcFormat=\"NDF\">\n              <adjust-volume amount=\"-96dB\"/>\n              <asset-clip ref=\"r6\" lane=\"-2\" name=\"Voice beat 2\" offset=\"70/60s\" start=\"30/60s\" duration=\"60/60s\" audioRole=\"dialogue\"/>\n              <marker start=\"60/60s\" duration=\"1/60s\" value=\"Clip\"/>\n            </asset-clip>\n            <asset-clip ref=\"r3\" name=\"Two\" offset=\"180/60s\" start=\"240/60s\" duration=\"60/60s\" tcFormat=\"NDF\">\n              <asset-clip ref=\"r6\" lane=\"-2\" name=\"Voice beat 3\" offset=\"245/60s\" start=\"100/60s\" duration=\"30/60s\" audioRole=\"dialogue\"/>\n              <marker start=\"240/60s\" duration=\"1/60s\" value=\"Two\"/>\n            </asset-clip>\n          </spine>\n        </sequence>\n      </project>\n    </event>\n  </library>\n</fcpxml>\n";
 
 test('fcpxml: a cut with no cues and no meme gains is byte for byte what it was before', () => {
   const r = buildFcpxml(...snapArgs());
@@ -95,7 +96,7 @@ const twoCues = [
 const baseProbes = { B: { width: 4112, height: 2308, fps: 60, durationSec: 7666.8, audioChannels: 2, audioRate: 48000 } };
 
 test('fcpxml: two cues become lane -3 connected clips at their frames, inside the right spine element, before the marker', () => {
-  const { xml, problems } = buildFcpxml(readCut(base), baseProbes, null, null, null, { cues: twoCues, beatGains: {} });
+  const { xml, problems } = buildFcpxml(readCut(base), baseProbes, null, null, { cues: twoCues, beatGains: {} });
   assert.deepEqual(problems, []);
   // their own assets, after the existing ids (r1 timeline format, r2 and r3 the recording)
   assert.match(xml, /<asset id="r4" name="cue-aaa.wav" start="0s" duration="30\/60s" hasAudio="1" audioSources="1" audioChannels="2" audioRate="48000">\n {6}<media-rep kind="original-media" src="file:\/\/\/o\/build\/cues\/cue-aaa.wav"\/>/);
@@ -112,7 +113,7 @@ test('fcpxml: two cues become lane -3 connected clips at their frames, inside th
 test('fcpxml: a meme beat gets adjust-volume', () => {
   const c = readCut({ media: { M: '/m/x.mp4' }, beats: [{ label: 'a', src: 'M', in: 0, dur: 1 }, { label: 'meme', src: 'M', in: 1, dur: 1 }, { label: 'c', src: 'M', in: 2, dur: 1 }] });
   const probes = { M: { width: 1024, height: 1012, fps: 30, durationSec: 10, audioChannels: 2, audioRate: 48000 } };
-  const { xml } = buildFcpxml(c, probes, null, null, null, { cues: [], beatGains: { 1: -7.456, 2: 0 } });
+  const { xml } = buildFcpxml(c, probes, null, null, { cues: [], beatGains: { 1: -7.456, 2: 0 } });
   assert.equal((xml.match(/<adjust-volume /g) || []).length, 1);
   // right after the clip opens: the DTD puts adjust-volume before connected clips and markers
   assert.match(xml, /name="meme" offset="60\/60s" start="60\/60s" duration="60\/60s" tcFormat="NDF">\n\s*<adjust-volume amount="-7.46dB"\/>\n\s*<marker /);
@@ -120,17 +121,17 @@ test('fcpxml: a meme beat gets adjust-volume', () => {
 
 test('fcpxml: a cue past the end is named in problems, not dropped quietly', () => {
   const late = { file: '/o/build/cues/cue-ccc.wav', startFrame: 1020, durFrames: 10, name: 'Sound cue late.wav' };
-  const { xml, problems } = buildFcpxml(readCut(base), baseProbes, null, null, null, { cues: [twoCues[0], late], beatGains: {} });
+  const { xml, problems } = buildFcpxml(readCut(base), baseProbes, null, null, { cues: [twoCues[0], late], beatGains: {} });
   assert.equal((xml.match(/lane="-3"/g) || []).length, 1);
   assert.equal(problems.length, 1);
   assert.match(problems[0], /Sound cue late\.wav.*0:17\.0.*after the timeline ends at 0:17\.0/);
 });
 
 test('fcpxml with cues passes the DTD check', { skip: !canValidate && 'no DTD or xmllint (run ./install)' }, () => {
-  const [c, probes, bed, overlay, voice] = snapArgs();
+  const [c, probes, overlay, voice] = snapArgs();
   const cues = [{ file: '/o/cue-1.wav', startFrame: 10, durFrames: 20, name: 'Sound cue a.wav' }, { file: '/o/cue-2.wav', startFrame: 75, durFrames: 20, name: 'Meme sound b' }, { file: '/o/cue-3.wav', startFrame: 200, durFrames: 20, name: 'Sound cue c.wav' }];
   // beat 3 ("Two") has a gain; beat 2 is muted
-  const { xml } = buildFcpxml(c, probes, bed, overlay, voice, { cues, beatGains: { 2: -4 } });
+  const { xml } = buildFcpxml(c, probes, overlay, voice, { cues, beatGains: { 2: -4 } });
   assert.match(xml, /adjust-volume amount="-4dB"/);
   const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'yt-fcpxml-')), 'cues.fcpxml');
   fs.writeFileSync(f, xml);
@@ -145,7 +146,7 @@ const musicTwo = [
 ];
 
 test('fcpxml: two music cues are two clips, lane -1 and -4, audioRole music, start at the in-point, in the element they start in', () => {
-  const { xml, problems } = buildFcpxml(readCut(base), baseProbes, null, null, null, { cues: [], beatGains: {}, music: musicTwo });
+  const { xml, problems } = buildFcpxml(readCut(base), baseProbes, null, null, { cues: [], beatGains: {}, music: musicTwo });
   assert.deepEqual(problems, []);
   // their own assets after every other resource: a keyframed track is the whole ready file, a baked file its own length
   assert.match(xml, /<asset id="r4" name="quiet-hours-aaaa1111.wav" start="0s" duration="7200\/60s" hasAudio="1" audioSources="1" audioChannels="2" audioRate="48000">\n {6}<media-rep kind="original-media" src="file:\/\/\/lib\/ready\/quiet-hours-aaaa1111.wav"\/>/);
@@ -165,15 +166,15 @@ test('fcpxml: two music cues are two clips, lane -1 and -4, audioRole music, sta
 });
 
 test('fcpxml: one asset per ready track, music after the voice and before the sound cues, ids of a cut without music unchanged', () => {
-  const [c, probes, , , voice] = snapArgs();
+  const [c, probes, , voice] = snapArgs();
   const same = { file: '/lib/ready/t-1.wav', inFrame: 0, fileFrames: 900, lane: -1 };
   const music = [
     { ...same, startFrame: 70, durFrames: 20, name: 'Music 2-2 T' },
     { ...same, startFrame: 100, durFrames: 20, inFrame: 300, name: 'Music 2-2 T again', lane: -4 },
   ];
   const cues = [{ file: '/o/cue-1.wav', startFrame: 75, durFrames: 20, name: 'Sound cue a.wav' }];
-  const without = buildFcpxml(c, probes, null, null, voice, { cues });
-  const { xml } = buildFcpxml(c, probes, null, null, voice, { cues, music });
+  const without = buildFcpxml(c, probes, null, voice, { cues });
+  const { xml } = buildFcpxml(c, probes, null, voice, { cues, music });
   // the cue asset keeps its id; the music asset comes after it, once
   assert.equal(without.xml.match(/<asset id="(r\d+)" name="cue-1.wav"/)[1], xml.match(/<asset id="(r\d+)" name="cue-1.wav"/)[1]);
   assert.equal((xml.match(/name="t-1.wav"/g) || []).length, 1);
@@ -186,7 +187,7 @@ test('fcpxml: one asset per ready track, music after the voice and before the so
 
 test('fcpxml: a music cue past the end is named in problems', () => {
   const late = { file: '/o/m.wav', startFrame: 1020, durFrames: 10, inFrame: 0, name: 'Music 3-3 Late', lane: -1 };
-  const { xml, problems } = buildFcpxml(readCut(base), baseProbes, null, null, null, { music: [late] });
+  const { xml, problems } = buildFcpxml(readCut(base), baseProbes, null, null, { music: [late] });
   assert.doesNotMatch(xml, /lane="-1"/);
   assert.equal(problems.length, 1);
   assert.match(problems[0], /Music 3-3 Late.*0:17\.0.*after the timeline ends/);
@@ -200,7 +201,7 @@ test('fcpxml with keyframed and baked music passes the DTD check', { skip: !canV
     { file: '/lib/ready/l.wav', startFrame: 190, durFrames: 40, inFrame: 0, fileFrames: 600, name: 'Music 3-3 L', lane: -1, points: [{ frame: 0, value: '0.001' }, { frame: 40, value: '1' }] },
   ];
   const cues = [{ file: '/o/cue-1.wav', startFrame: 10, durFrames: 20, name: 'Sound cue a.wav' }];
-  const { xml } = buildFcpxml(c, probes, null, overlay, voice, { cues, beatGains: { 2: -4 }, music });
+  const { xml } = buildFcpxml(c, probes, overlay, voice, { cues, beatGains: { 2: -4 }, music });
   const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'yt-fcpxml-')), 'music.fcpxml');
   fs.writeFileSync(f, xml);
   assert.deepEqual(validateFcpxml(f, { dtd }).errors, []);

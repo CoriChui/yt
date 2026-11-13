@@ -87,7 +87,7 @@ export function probeFcpxml({ toneFile, fps = PROBE.fps }) {
     lane: -1,
     points: probePoints().map((p) => ({ frame: inFrame + Math.round(p.t * fps), value: keyframeValue(p.db, form) })),
   }));
-  return buildFcpxml(cut, {}, null, null, null, { music }).xml;
+  return buildFcpxml(cut, {}, null, null, { music }).xml;
 }
 
 /** The windows to measure on the render's timeline: four per clip, in form order. */

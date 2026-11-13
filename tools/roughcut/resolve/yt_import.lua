@@ -71,23 +71,34 @@ local ok, err = pcall(function()
   -- Optional (resolve.hookAudioCheck): every audio item that starts before the end of the hook. A
   -- video that opens silent wants none on A1, and every music clip in the hook one of this build's music
   -- files (spec.musicFiles, one per cue, content-hashed or the ready track). A music clip is a file in the
-  -- list, a file in a folder named music (any case), an Epidemic download as it came ("ES_... - Epidemic Sound"),
-  -- or an old one-file music bed. Every listed file must be on the timeline.
+  -- list, an older render of a listed track (the same name with another hash, or the ready track under a baked
+  -- clip and the reverse), or an old one-file music bed ("<cut>-music-<hex>.wav"). Other audio is not music,
+  -- wherever it lives: a sound cue from an Epidemic download, or a file in a folder named music.
+  -- Every listed file must be on the timeline.
   if spec.hookAudioCheck then
     local startF = tl:GetStartFrame()
     local hookEnd = startF + (spec.hookEndFrame or 0)
     local hookItems, a1InHook = 0, 0
     local listed, seen = {}, {}
     for _, n in ipairs(spec.musicFiles or {}) do listed[n] = true end
+    -- a name without its .wav, and without its trailing content hash (4 or more hex digits)
+    local function bare(s) return (s:gsub("%.[Ww][Aa][Vv]$", "")) end
+    local function unhashed(s) return (s:gsub("%-%x%x%x%x+$", "")) end
+    local function oldRender(fname)
+      local f = bare(fname)
+      for _, n in ipairs(spec.musicFiles or {}) do
+        local b = bare(n)
+        if unhashed(f) == unhashed(b) or f == unhashed(b) or unhashed(f) == b then return true end
+      end
+      return false
+    end
     local stale, staleSeen = {}, {}
     for ti = 1, tracks do
       for _, it in pairs(tl:GetItemListInTrack("audio", ti) or {}) do
         if type(it) == "userdata" then
           local m = it:GetMediaPoolItem()
           local fname = m and (m:GetClipProperty("File Name") or "") or ""
-          local fpath = m and (m:GetClipProperty("File Path") or "") or ""
-          local isMusic = listed[fname] or string.lower(fpath):find("/music/", 1, true) or fname:find("^ES_.* %- Epidemic Sound")
-            or fname:find("%-music%-%x+%.wav$") or fname:find("%-music%.wav$")
+          local isMusic = listed[fname] or fname:find("%-music%-%x+%.wav$") or oldRender(fname)
           if listed[fname] then seen[fname] = true end
           if it:GetStart() < hookEnd then
             hookItems = hookItems + 1

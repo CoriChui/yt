@@ -160,19 +160,42 @@ test('hook check: a keyframed ready track counts as music, and a listed file Res
   assert.match(kv.music_missing, /gone-bbbb2222\.wav/);
 });
 
-test('hook check: a music folder in any case and an Epidemic download name count as music', { skip: !hasLua && 'no luajit' }, () => {
+test('hook check: audio in a folder named music, and an Epidemic sound cue, are not music unless the build lists them: PASS', { skip: !hasLua && 'no luajit' }, () => {
   const kv = hookRun({
-    musicFiles: [],
+    musicFiles: ['intro-11111111-aaaa.wav'],
     items: [
-      { track: 3, start: 0, end: 280, name: 'bed.wav', path: '/Users/u/Movies/yt/ep1/Music/bed.wav' },
-      { track: 4, start: 10, end: 200, name: 'ES_Quiet Hours - Epidemic Sound.wav', path: '/Users/u/Downloads/ES_Quiet Hours - Epidemic Sound.wav' },
+      { track: 3, start: 0, end: 280, name: 'intro-11111111-aaaa.wav', path: '/o/build/music/intro-11111111-aaaa.wav' },
+      { track: 4, start: 10, end: 200, name: 'bed.wav', path: '/Users/u/Movies/yt/ep1/Music/bed.wav' },
+      { track: 5, start: 20, end: 40, name: 'ES_Tap 2 - Epidemic Sound-1a2b3c4d5e6f7a8b.wav', path: '/o/build/cues/ES_Tap 2 - Epidemic Sound-1a2b3c4d5e6f7a8b.wav' },
+      { track: 6, start: 30, end: 50, name: 'ES_Whoosh - Epidemic Sound.wav', path: '/Users/u/Movies/yt/sfx/inbox/epidemic/ES_Whoosh - Epidemic Sound.wav' },
       voiceItem,
     ],
   });
-  assert.equal(kv.hook_check, 'FAIL');
-  assert.match(kv.music_stale, /bed\.wav/);
-  assert.match(kv.music_stale, /ES_Quiet Hours - Epidemic Sound\.wav/);
-  assert.doesNotMatch(kv.music_stale, /voice/);
+  assert.equal(kv.music_stale, '');
+  assert.equal(kv.hook_check, 'PASS');
+});
+
+test('hook check: an older render of a listed track (the ready file or another baked clip of it) is stale music', { skip: !hasLua && 'no luajit' }, () => {
+  // baked now, keyframes before: the ready track is still on the timeline
+  const baked = hookRun({
+    musicFiles: ['quiet-hours-6f1c0a52-0123456789abcdef.wav'],
+    items: [
+      { track: 3, start: 0, end: 280, name: 'quiet-hours-6f1c0a52-0123456789abcdef.wav', path: '/o/build/music/quiet-hours-6f1c0a52-0123456789abcdef.wav' },
+      { track: 4, start: 0, end: 280, name: 'quiet-hours-6f1c0a52.wav', path: '/Users/u/Movies/yt/music/ready/quiet-hours-6f1c0a52.wav' },
+    ],
+  });
+  assert.equal(baked.hook_check, 'FAIL');
+  assert.match(baked.music_stale, /^quiet-hours-6f1c0a52\.wav$/);
+  // keyframes now, baked before: the old baked clip is still on the timeline
+  const keyed = hookRun({
+    musicFiles: ['quiet-hours-6f1c0a52.wav'],
+    items: [
+      { track: 3, start: 0, end: 280, name: 'quiet-hours-6f1c0a52.wav', path: '/Users/u/Movies/yt/music/ready/quiet-hours-6f1c0a52.wav' },
+      { track: 4, start: 0, end: 280, name: 'quiet-hours-6f1c0a52-0123456789abcdef.wav', path: '/o/build/music/quiet-hours-6f1c0a52-0123456789abcdef.wav' },
+    ],
+  });
+  assert.equal(keyed.hook_check, 'FAIL');
+  assert.match(keyed.music_stale, /^quiet-hours-6f1c0a52-0123456789abcdef\.wav$/);
 });
 
 test('hook check: anything on A1 in the hook fails, as before', { skip: !hasLua && 'no luajit' }, () => {
