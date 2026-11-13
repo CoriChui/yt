@@ -2,7 +2,9 @@
 
 The framework has no music of its own. A video has music only if the owner asks for it. By default there is none, and the artifact's own sound plays low under the voice.
 
-Put the music file in `media` with a key, and place it with a `music` list in the cut list:
+To find and pick Epidemic Sound tracks, use the flow in [pick-music.md](pick-music.md): `/yt:music` or `yt audio music add`, the studio's music lane, then `yt audio music apply --write`. It writes the `music` list below for you. This page is the list's format, how the duck works, and how music gets into Resolve.
+
+A music cue is a `media` key and a `music` list in the cut list:
 
 ```json
 "media": { "M": "~/Movies/yt/<slug>/music/bed.wav" },
@@ -12,11 +14,11 @@ Put the music file in `media` with a key, and place it with a `music` list in th
 ]
 ```
 
-`from` and `to` are beat numbers (from 1, both included). Without `to` the cue plays its file once, like a sting. `gain` is in dB. `in` starts that many seconds into the file. The fields are in [the cut list reference](../reference/cut-list.md). `lint` checks that `src` is a `media` key and the beat numbers exist.
+`from` and `to` are beat numbers (from 1, both included). Without `to` the cue plays its file once, like a sting. `gain` is in dB. `in` starts that many seconds into the file. `underVoice: true` lets the cue play under the voice (below). The fields are in [the cut list reference](../reference/cut-list.md). `lint` checks that `src` is a `media` key and the beat numbers exist. A track picked in the studio gets a key `music-<title>` that points at its ready file in the music library.
 
 The preview mixes the cues into one bed. It is redone only when the cues, the beat timings, the voice timing or the files change. Leave a gap in the list where a beat should be silent.
 
-Music goes down under the voice by itself, from the voice's word times (`tools/audio/lib/music-duck.mjs`): 10 dB down for a cue with `underVoice: true`, silent for a cue without it. The preview, the studio and Resolve use the same curve. The music counts in the cut's stamp ([cut-stamps.md](../explanation/cut-stamps.md)).
+Music goes down under the voice by itself, from the voice's word times (`tools/audio/lib/music-duck.mjs`): 10 dB down for a cue with `underVoice: true`, silent for a cue without it. The preview, the studio and Resolve use the same curve, so there is no ducking to set up by hand, in Fairlight or anywhere else. The settings are in [pick-music.md](pick-music.md#the-duck). The music counts in the cut's stamp ([cut-stamps.md](../explanation/cut-stamps.md)).
 
 ## Music in Resolve
 

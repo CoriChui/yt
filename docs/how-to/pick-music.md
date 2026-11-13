@@ -1,0 +1,73 @@
+# Pick music
+
+Music comes from Epidemic Sound, through the channel's subscription. An agent can propose tracks, but only you pick one: you click Use in the studio and run `apply --write` yourself. How a music cue is written in the cut list is in [add-music.md](add-music.md).
+
+## The flow, in order
+
+1. Get candidates into the music library, one of two ways.
+   - `/yt:music` in the video folder. It reads the spots and the story brief's "Music" section, searches Epidemic through its MCP server, files 3 to 5 tracks per spot (`audio.music.candidates`, 4 by default) and writes `<output>/audio/music-proposal.json`. It never picks a track (`commands/music.md`).
+   - By hand: download a track on the Epidemic site and run `yt audio music inbox`, or file an agent's download with `yt audio music add <file> --id <uuid> --title "<title>" [--bpm N] [--moods a,b] [--genres a,b]`.
+2. `yt build`. The studio plays the preview without the music, and the build makes it.
+3. `yt audio sfx studio`. The page has a music lane under the sound lane (below).
+4. `yt audio music apply` shows your music picks by timeline time and beat, with the licence lines it would add. It writes nothing.
+5. `yt audio music apply --write` writes them: the new `SOURCES.md` lines first, then the `music` list and any new `media` keys in `cut.json`. Nothing else in the cut changes.
+6. `yt build` again, to hear the music in the preview and get it into Resolve.
+
+`yt audio music spots` prints the places music fits by default: the intro (before the first voice line), the breaks (4 s or more with no voice, `audio.music.breakSec`, or a silent stretch at a scene change) and the end (after the last voice line). Each comes with its beats, timeline time and length. `--json` prints the same as data.
+
+`add`, `inbox` and `index` convert tracks with ffmpeg, so they refuse while OBS records and the recording guard denies them. `spots`, `find` and `apply` are light and run any time.
+
+## The music lane in the studio
+
+Each music cue is a bar from its start beat to its end beat, with its title. A spot from `/yt:music` that has no track yet is a dashed empty bar. Click a bar to open its panel:
+
+- Alternatives: the spot's proposed candidates first, then library tracks that share a word (title, mood, genre). The search box takes words or a mood. Use swaps the track.
+- The in-point: a slider, steps of 1 s, and of one bar when the BPM is known, and Play from here.
+- Start and end beats: drag the bar's ends, or use the one beat earlier or later buttons.
+- Level (-40 to 0 dB), fade in and fade out (0 to 10 s).
+- Under the voice: the `underVoice` switch.
+- Hear without duck plays the cue flat until you click it again, to compare. It never saves.
+- Back to the cut's music puts the cue back as `cut.json` has it. Remove takes the cue out, and Add music at playhead starts a new one on the beat under the playhead.
+
+Every change saves at once to `<output>/audio/music-picks.json`. Nothing in the studio writes `cut.json`.
+
+## The duck
+
+Music goes down while you speak and comes back in the pauses. The level curve comes from the voice's word times (`tools/audio/lib/music-duck.mjs`), and the preview, the studio and Resolve use the same curve. Before the voice is recorded, a draft preview uses the draft voice's lines. With no voice timed, nothing ducks, and the lane says so.
+
+The settings are in `audio.music.duck`: `depthDb` -10 (how far a cue with `underVoice` goes down), `attackSec` 0.15 (down, ending at the first word), `releaseSec` 0.6 (back up after the last word), `minPauseSec` 1 (a shorter pause stays down) and `floorDb` -60.
+
+## Under the voice
+
+A cue plays under the voice only with `underVoice: true`, and only where you asked for it: in the brief's "Music" section for `/yt:music`, or with the switch in the studio. Such a cue goes down by `depthDb`. A cue without it is held silent while you speak, so intro and end music gets out of the way when the voice comes in. `yt cut lint` warns about a cue that overlaps the voice by 1 s or more without it (`audio.music.overlapWarnSec`).
+
+## In Resolve
+
+Every music cue is its own clip, named `Music <from>-<to> <title>`. `audio.music.resolveVolume` picks how its level gets there:
+
+- `baked`, the default: each cue is rendered to its own file with its in-point, length, gain, fades and duck. The duck can't be edited in Resolve, and a trim has no handles.
+- `keyframes`: the clip is the whole track from its in-point, with the curve as volume keyframes. Use it only after `yt cut probe-music` passes on your Resolve ([add-music.md](add-music.md)).
+
+A clip you move in Resolve keeps its own duck shape, which then no longer matches the voice. Moving music there is fine for trying things. Put the change back through the studio, so the next build ducks it right.
+
+## The subscription condition
+
+Epidemic tracks are licensed by the subscription. A video is cleared only when it is published while the subscription is active and the channel is safelisted with Epidemic. So:
+
+- Every music `SOURCES.md` line ends with the condition: `publish only while subscribed, on a safelisted channel`.
+- `yt audio mixcheck` (in the video folder) prints a music line with the cues, the cues under the voice and the subscription tracks with their ids, and a warning with the condition.
+- `yt packaging check` prints the same as a note, which does not block. Set `audio.music.subscriptionUntil` to your renewal date (`YYYY-MM-DD`) and the note becomes a problem that blocks once that date has passed.
+- Epidemic tracks never join the house sound set or its export.
+
+## Where the files live
+
+- The music library: `~/Movies/yt/music` (`audio.music.library`). `inbox/epidemic/` holds the downloads as they came, `inbox/manifest.json` a licence record per track, `ready/` the converted 48 kHz files cuts point at, and `index.json` the measured tracks.
+- Per video, in `<output>/audio/`: `music-proposal.json` from `/yt:music` and `music-picks.json` from the studio.
+- Baked music clips for Resolve: `<output>/build/music/`.
+- The licence list: `assets/music/SOURCES.md` in the foundation repo (`audio.music.sources`).
+
+`yt doctor` warns when the library, its index, a record's ready file or a `SOURCES.md` line's ready file is missing, and when `keyframes` is set but the Resolve version is not the one the probe passed on.
+
+## What goes in git
+
+Only text. `cut.json` in the video's repo, and the lines `apply --write` adds to `assets/music/SOURCES.md`, which go in the next foundation commit. A music file is never put in a repo.

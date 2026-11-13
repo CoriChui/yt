@@ -3,6 +3,7 @@
 // yt audio music inbox             file the owner's browser downloads (ES_ files of audio.music.minSec or more) from Downloads, then convert and re-index
 // yt audio music index             convert any track still without a ready file, then measure the library into index.json
 // yt audio music find <words...> [--bpm 80-110] [--min-sec S] [--limit N]   search the index by title, mood and genre
+// yt audio music spots [cut.json] [--json]   the places music fits by default (intro, breaks, end), by beat and timeline time
 // yt audio music apply [cut.json] [--write]   show the studio's music picks by timeline time; --write adds the new SOURCES lines, then replaces music (and adds new media keys) in cut.json
 //
 // The music library (config audio.music.library) is outside the repo. Subscription tracks never become house assets.
@@ -10,11 +11,14 @@ import path from 'node:path';
 
 import { expandHome } from '../core/lib/project.mjs';
 import { isRecording } from '../../hooks/lib/context.mjs';
-import { addMusic, buildMusicIndex, convertMissing, convertReady, fileMusicDownloads, loadMusicIndex, musicLibrary, musicSettings, rankMusic, writeMusicIndex } from './lib/music-library.mjs';
+import { addMusic, buildMusicIndex, convertMissing, convertReady, fileMusicDownloads, loadMusicIndex, musicLibrary, musicSettings, musicSpots, rankMusic, writeMusicIndex } from './lib/music-library.mjs';
+import { speechOf } from './lib/speech.mjs';
+import { readCut } from '../roughcut/lib/cut.mjs';
+import { fmtTimeline } from '../roughcut/lib/timeline.mjs';
 import { applyMusicPicks, readMusicPicks } from './lib/music-picks.mjs';
 import { RECORDING } from './sfx.mjs';
 
-const USAGE = 'usage: yt audio music add <file...> --id <uuid> --title "<title>" [--bpm N] [--moods a,b] [--genres a,b] [--edit-of <uuid> --target-sec S] | inbox | index | find <words...> [--bpm 80-110] [--min-sec S] [--limit N] | apply [cut.json] [--write]';
+const USAGE = 'usage: yt audio music add <file...> --id <uuid> --title "<title>" [--bpm N] [--moods a,b] [--genres a,b] [--edit-of <uuid> --target-sec S] | inbox | index | find <words...> [--bpm 80-110] [--min-sec S] [--limit N] | spots [cut.json] [--json] | apply [cut.json] [--write]';
 
 const refuseWhileRecording = (ctx, fail) => {
   if (isRecording(ctx.config, ctx.root)) fail(RECORDING);
@@ -139,6 +143,40 @@ export function music(ctx, argv, { fail, readCutFile }) {
     const found = rankMusic({ entries: index.entries, query: words.length ? words.join(' ') : null, limit, bpm, minSec });
     if (!found.length) console.log(`nothing in the music library matches "${words.join(' ')}"`);
     for (const e of found) console.log(`${e.id}  ${e.durSec.toFixed(1)} s  ${e.bpm ?? '?'} bpm  ${e.title}  [${[...e.moods, ...e.genres].join(', ')}]  ${e.ready}`);
+    return undefined;
+  }
+  if (sub === 'spots') {
+    const json = rest.includes('--json');
+    const pos = rest.filter((a) => a !== '--json');
+    if (pos.length > 1 || pos.some((a) => a.startsWith('--'))) fail('usage: yt audio music spots [cut.json] [--json]');
+    const { file, raw } = readCutFile(ctx, pos[0]);
+    let read;
+    try {
+      read = readCut(raw, { config: ctx.config });
+    } catch (e) {
+      fail(`the cut list ${file} has problems; run yt cut lint: ${e.message.split('\n')[0]}`);
+    }
+    // the timed voice when there is one; before it is timed, every beat with a voice line counts as speech
+    let speech = null;
+    let note = null;
+    if (ctx.config.voice?.file) {
+      try {
+        speech = speechOf({ root: ctx.root, config: ctx.config, raw, read });
+      } catch (e) {
+        if (!/not timed yet/.test(e.message)) note = `the voice timing could not be read, so every beat with a voice line counts as speech: ${e.message}`;
+      }
+    }
+    const voicedBeats = (raw.beats ?? []).map((b, i) => (typeof b?.voice === 'string' && b.voice.trim() ? i + 1 : null)).filter(Boolean);
+    const spots = musicSpots(read, { speech, voicedBeats, breakSec: s.breakSec });
+    const voice = speech ? 'timed voice' : 'voice lines';
+    if (json) return console.log(JSON.stringify({ cut: file, voice, breakSec: s.breakSec, spots }, null, 2));
+    if (note) console.log(`warning: ${note}`);
+    console.log(`${spots.length} spot(s) for music in ${path.basename(file)}, from the ${voice} (a break is ${s.breakSec} s or more, or a scene change):`);
+    for (const p of spots) {
+      const beats = p.from === p.to ? `beat ${p.from}` : `beats ${p.from} to ${p.to}`;
+      console.log(`  ${p.kind.padEnd(5)}  ${beats.padEnd(15)}  ${fmtTimeline(p.startSec)} to ${fmtTimeline(p.startSec + p.durSec)}  ${p.durSec.toFixed(1)} s`);
+    }
+    console.log('Music plays under the voice only where the story brief\'s Music section asks for it.');
     return undefined;
   }
   if (sub === 'apply') {

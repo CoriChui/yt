@@ -9,7 +9,7 @@ import { test } from 'node:test'
 
 import { makerName, runtimeName } from '../../core/lib/foundation.mjs'
 import { loadConfig } from '../../core/lib/project.mjs'
-import { checkPackaging, privacyWords, vendorWords } from '../lib/check.mjs'
+import { checkPackaging, musicCheck, privacyWords, vendorWords } from '../lib/check.mjs'
 
 const { config: defaults } = loadConfig(null)
 const SPOKEN = 'AI agents did the building. The calls and the voice are mine.'
@@ -192,4 +192,31 @@ test('footage dates: a recording from another day is an error unless the voice o
   assert.match(where(run({ cut, cfg, footageDates: dates })), /^footage dates: beat 1 "Run" at 0:00\.0 .*recorded 2026-11-08 \(file name\), story 2026-11-09/m)
   assert.deepEqual(run({ cut, cfg, footageDates: dates, description: `${DESCRIPTION}\nThe first run was on 8 November.\n` }), [])
   assert.deepEqual(run({ cut: { ...cut, beats: cut.beats.map((b, i) => (i ? b : { ...b, evidence: 'demo-later' })) }, cfg, footageDates: dates }), [])
+})
+
+// subscription music: a note that does not block, and a problem only after audio.music.subscriptionUntil
+const TRACK = '6f1c0a52-1b2c-4d3e-8f90-0a1b2c3d4e5f'
+const ENTRY = { id: 'e1', ready: 'ready/quiet-hours-6f1c0a52.wav', title: 'Quiet Hours', epidemicId: TRACK, licence: 'Epidemic Sound subscription' }
+const withMusic = { ...CUT, media: { 'music-quiet-hours': `/lib/music/${ENTRY.ready}` }, music: [{ src: 'music-quiet-hours', from: 1, to: 2 }] }
+const until = (date) => ({ ...config, audio: { ...config.audio, music: { ...config.audio.music, subscriptionUntil: date } } })
+
+test('subscription music is a note naming the track, its id and the condition, not a problem', () => {
+  const r = musicCheck({ cut: clone(withMusic), config, entries: [ENTRY], today: '2026-11-13' })
+  assert.deepEqual(r.problems, [])
+  assert.match(r.notes.join('\n'), /Quiet Hours \(epidemic id 6f1c0a52-1b2c-4d3e-8f90-0a1b2c3d4e5f\)/)
+  assert.match(r.notes.join('\n'), /while the subscription is active and the channel is safelisted/)
+  // the rest of the check still passes: music never blocks on its own
+  assert.deepEqual(run({ cut: withMusic }), [])
+})
+
+test('subscription music is a problem when audio.music.subscriptionUntil was yesterday', () => {
+  const r = musicCheck({ cut: clone(withMusic), config: until('2026-11-12'), entries: [ENTRY], today: '2026-11-13' })
+  assert.equal(r.problems.length, 1)
+  assert.equal(r.problems[0].where, 'music')
+  assert.match(r.problems[0].message, /2026-11-12/)
+  assert.deepEqual(musicCheck({ cut: clone(withMusic), config: until('2026-11-13'), entries: [ENTRY], today: '2026-11-13' }).problems, [])
+})
+
+test('no music: no note and no problem, even after the subscription date', () => {
+  assert.deepEqual(musicCheck({ cut: clone(CUT), config: until('2026-11-12'), entries: [ENTRY], today: '2026-11-13' }), { notes: [], problems: [] })
 })

@@ -30,6 +30,10 @@ The one proof beat and the one honesty line.
 
 The artifact in use, one short close, then a wordless tail.
 
+## Music
+
+Where the owner wants music, in their words. By default music plays only where nobody speaks: the intro, the breaks, the end (`yt audio music spots`). Name each place music should play under the voice, by beat or scene, and say how it should feel. Write "none" for a video with no music. `/yt:music` reads this section.
+
 ## Packaging promise
 
 Title and thumbnail idea the cut has to deliver.

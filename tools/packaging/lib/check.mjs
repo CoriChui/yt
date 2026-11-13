@@ -13,11 +13,25 @@ import { findEmDashes } from '../../core/lib/text-rules.mjs';
 import { readCut } from '../../roughcut/lib/cut.mjs';
 import { footageProblems } from '../../roughcut/lib/footage-dates.mjs';
 import { voicePieces } from '../../audio/lib/retime.mjs';
+import { musicNotes } from '../../audio/lib/mixcheck.mjs';
+import { musicSettings } from '../../audio/lib/music-library.mjs';
 import { leakFlat, leakHits, leakKey, parseLeakWords } from '../../roughcut/lib/leak-words.mjs';
 import { fmtTimeline, timelineStarts } from '../../roughcut/lib/timeline.mjs';
 import { chapterProblems, parseChapter } from './chapters.mjs';
 
 export const THUMB = { width: 1280, height: 720 };
+
+export { musicNotes };
+
+/**
+ * Subscription music in the cut (the same notes yt audio mixcheck prints): { notes, problems: [{ where: 'music', message }] }.
+ * The notes never block. A problem comes only when audio.music.subscriptionUntil is set and today is after it.
+ * entries: the music index's entries; today: YYYY-MM-DD or a Date.
+ */
+export function musicCheck({ cut, config, entries, today }) {
+  const r = musicNotes({ cut, entries, today, until: musicSettings(config).subscriptionUntil });
+  return { notes: r.notes, problems: r.problems.map((message) => ({ where: 'music', message })) };
+}
 
 /** AI model and vendor names: packaging.vendorNames, privacy.blurWords, and the runtime and its maker (built, never written). */
 export function vendorWords(config) {

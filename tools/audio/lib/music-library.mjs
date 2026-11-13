@@ -20,6 +20,7 @@ import { addEpidemic } from './sfx-add.mjs';
 import { EPIDEMIC_LICENCE, EPIDEMIC_LICENCE_URL, classifyDownload, freeName, move, sameBytes } from './sfx-inbox.mjs';
 import { clean, localDate } from './sfx-picks.mjs';
 import { PLAYABLE, entryId, licenceProblem, readManifest, sourceFields, wordsOf } from './sfx-library.mjs';
+import { timelineStarts } from '../../roughcut/lib/timeline.mjs';
 
 export const MUSIC_DEFAULTS = {
   library: '~/Movies/yt/music',
@@ -421,4 +422,50 @@ export function rankMusic({ entries, query = null, current = null, limit = 8, bp
 export function musicSourceLine(entry, date) {
   const f = sourceFields(entry);
   return `- ${clean(path.basename(entry.ready))} | ${clean(f.url)} | ${clean(f.licence)} | ${date} | ${MUSIC_CONDITION}`;
+}
+
+// ---- the spots ----
+
+// a beat counts as voiced when the timed speech covers more of it than this (a word's tail over a beat edge does not count)
+const VOICED_OVERLAP_SEC = 0.1;
+
+/**
+ * The places music fits by default, for /yt:music: the intro (the beats before the first voiced beat), the breaks (a run of
+ * silent beats between voiced ones that lasts breakSec or more, or that sits at a scene change) and the end (the beats after
+ * the last voiced one). cut is the read cut (readCut). speech: the timed voice as [{ start, end }] timeline seconds, or null
+ * before the voice is timed; then voicedBeats (beat numbers from 1 whose beat has a voice line) decides. A cut with no voice
+ * at all is one intro spot over every beat. Spots are whole beats, because music cues start and end on beats.
+ * Returns [{ kind: 'intro'|'break'|'end', from, to, startSec, durSec }], from and to inclusive, in timeline order.
+ */
+export function musicSpots(cut, { speech = null, voicedBeats = [], breakSec = MUSIC_DEFAULTS.breakSec } = {}) {
+  const beats = timelineStarts(cut);
+  if (!beats.length) return [];
+  const listed = new Set(voicedBeats);
+  const voiced = beats.map((b) => {
+    if (!speech) return listed.has(b.beat);
+    let covered = 0;
+    for (const s of speech) covered += Math.max(0, Math.min(b.end, s.end) - Math.max(b.start, s.start));
+    return covered > VOICED_OVERLAP_SEC;
+  });
+  const spot = (kind, i, j) => ({ kind, from: i + 1, to: j + 1, startSec: beats[i].start, durSec: Math.round((beats[j].end - beats[i].start) * 1000) / 1000 });
+  const first = voiced.indexOf(true);
+  if (first < 0) return [spot('intro', 0, beats.length - 1)];
+  const last = voiced.lastIndexOf(true);
+  const scene = (i) => String(cut.beats[i]?.scene ?? '').trim();
+  const sceneChange = (i, j) => {
+    for (let k = i; k <= j + 1 && k < beats.length; k++) if (scene(k) && scene(k - 1) && scene(k) !== scene(k - 1)) return true;
+    return false;
+  };
+  const out = [];
+  if (first > 0) out.push(spot('intro', 0, first - 1));
+  for (let i = first + 1; i < last; i++) {
+    if (voiced[i]) continue;
+    let j = i;
+    while (j + 1 < last && !voiced[j + 1]) j++;
+    const s = spot('break', i, j);
+    if (s.durSec >= breakSec - 1e-9 || sceneChange(i, j)) out.push(s);
+    i = j;
+  }
+  if (last < beats.length - 1) out.push(spot('end', last + 1, beats.length - 1));
+  return out;
 }
