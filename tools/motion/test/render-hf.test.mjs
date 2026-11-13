@@ -101,7 +101,7 @@ test('--keys: a Remotion Card and a HyperFrames TestCard in one list both get ke
 
 test('--keys: the same scene name and props on the other engine gives a different key', () => {
   const hf = scenes({ Card: scene() })
-  const props = { seconds: 2, title: 'Hi' }
+  const props = { seconds: 2, lines: [{ text: 'Hi' }] } // good Card props on both engines
   const { list } = video([{ name: 'r', composition: 'Card', props }, { name: 'h', composition: 'Card', engine: 'hyperframes', props }])
   const k = keysOf(list, { YT_MOTION_HF_DIR: hf })
   assert.notEqual(k.r.draft, k.h.draft)

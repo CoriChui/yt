@@ -1,0 +1,57 @@
+// The ported kit scenes render a still on HyperFrames from neutral props, and their text keeps off the frame's edges.
+// Skipped with the reason when the engine or its headless Chrome is missing, as render-hf.test.mjs skips.
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { test } from 'node:test'
+
+import { checkEngine } from '../lib/hf.mjs'
+import { main } from '../render.mjs'
+
+const engine = checkEngine()
+const ffmpeg = spawnSync('ffmpeg', ['-version']).status === 0
+const skip = !engine.ok ? `HyperFrames engine not ready: ${engine.problems.join('; ')}` : ffmpeg ? false : 'ffmpeg is not installed'
+
+/** The share of pixels in the outer `band` of a PNG that differ from its corner pixel (gray, 0 to 1), as scenes-render.test.mjs measures. */
+function edgeInk(png, band = 0.04) {
+  const W = 480
+  const H = 270
+  const raw = spawnSync('ffmpeg', ['-v', 'error', '-i', png, '-vf', `scale=${W}:${H}:flags=area,format=gray`, '-f', 'rawvideo', '-'], { maxBuffer: 1 << 24 }).stdout
+  const bx = Math.round(W * band)
+  const by = Math.round(H * band)
+  let n = 0
+  let diff = 0
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      if (x >= bx && x < W - bx && y >= by && y < H - by) continue
+      n++
+      if (Math.abs(raw[y * W + x] - raw[0]) > 24) diff++
+    }
+  }
+  return diff / n
+}
+
+test('Card renders a still on HyperFrames from neutral props, and its text keeps off the frame edges', { skip, timeout: 300000 }, async () => {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'yt-hf-scenes-')))
+  try {
+    fs.writeFileSync(path.join(dir, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'abcdef12' }, paths: { output: path.join(dir, 'video-out') } }))
+    const shots = [
+      { name: 'card', composition: 'Card', engine: 'hyperframes', props: { seconds: 3, heading: 'Three steps', lines: [{ text: 'Write the test' }, { text: 'Watch it fail', tone: 'fail' }, { text: 'Make it pass', tone: 'match' }] } },
+    ]
+    const list = path.join(dir, 'motion.json')
+    fs.writeFileSync(list, JSON.stringify({ out: path.join(dir, 'out'), shots }))
+    const log = console.log
+    console.log = () => {}
+    try { assert.equal(await main([list, '--still']), true) } finally { console.log = log }
+    for (const s of shots) {
+      const png = path.join(dir, 'out', `${s.name}.draft.png`)
+      assert.ok(fs.existsSync(png) && fs.statSync(png).size > 2000, `${s.name}: a still was written`)
+      const share = edgeInk(png)
+      assert.ok(share < 0.01, `${s.name}: ${(share * 100).toFixed(1)}% of the outer 4% of the frame is drawn on`)
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})

@@ -1,0 +1,54 @@
+// The Card on HyperFrames, one to one with src/Card.tsx: an optional heading and one or more lines, each coming in at its
+// own time (timed to the voice with `at`, or one `step` apart), centred on one shaded card that spans what the heading band
+// leaves. Positions come from contentArea and stack, the same helpers as the Remotion Card; the font ratio is the embedded
+// face's. Every word reveals on the same frame as on Remotion (test/hf-card.test.mjs measures both).
+import { contentArea } from '../../lib/heading.mjs'
+import { FONT_RATIO, stack } from '../../lib/layout.mjs'
+import { headingHtml, kitFiles, kitPage, surfaceHtml, wordsHtml } from '../_shared/kit.mjs'
+
+/** the line colours a Card takes, each a look colour */
+export const TONES = Object.freeze(['ink', 'dim', 'match', 'fail', 'accent'])
+const STEP = 0.8 // seconds between lines without their own `at` (TIMING.step on Remotion)
+const HEADING_AT = 0.1
+const HEADING_STEP = 0.05
+const WORD_STEP = 0.06
+const PAD = 80
+
+const lineAt = (l, i, step) => l.at ?? 0.25 + i * step
+
+/**
+ * When each word of the Card starts, in page order: the heading's words, then each line's words. The text is split on
+ * single spaces like the Remotion Words, so a double space keeps its empty word. `tokens` is part of the scene contract
+ * the ported scenes share; the Card's times do not depend on them.
+ */
+export function revealPlan(props, tokens) {
+  const { heading, lines = [], step = STEP } = props
+  const words = (text, at, gap) => String(text).split(' ').map((w, i) => ({ text: w, at: at + i * gap }))
+  return {
+    words: [
+      ...(heading && String(heading).trim() ? words(heading, HEADING_AT, HEADING_STEP) : []),
+      ...lines.flatMap((l, i) => words(l.text, lineAt(l, i, step), WORD_STEP)),
+    ],
+  }
+}
+
+export async function build(props, ctx) {
+  const { heading, lines, step = STEP } = props
+  for (const [i, l] of lines.entries()) if (l.tone !== undefined && !TONES.includes(l.tone)) throw new Error(`Card: lines[${i}].tone "${l.tone}" is one of ${TONES.join(', ')}`)
+  // the card takes everything the heading band leaves; the lines are stacked inside it
+  const area = contentArea(heading)
+  const card = { x: 160, y: area.y0, w: 1600, h: area.h }
+  const boxes = stack(lines.map(l => l.text), { w: card.w - 2 * PAD, h: card.h - 2 * PAD, margin: 0, grow: true, ratio: FONT_RATIO.sans })
+  const body = [
+    headingHtml(heading, { at: HEADING_AT }),
+    surfaceHtml(card, { level: 2, radius: 28, hero: true, enter: { kind: 'card', at: 0.05, dy: 24, scale: 0.97 } }),
+    ...lines.map((l, i) => {
+      const style = [
+        'position:absolute', `left:${card.x + PAD}px`, `width:${card.w - 2 * PAD}px`, `top:${boxes[i].y + card.y + PAD}px`, 'text-align:center',
+        `color:var(--c-${l.tone ?? 'ink'})`, `font-size:${boxes[i].size}px`, 'line-height:1.25', 'font-weight:600',
+      ]
+      return `<div class="line" style="${style.join(';')}">${wordsHtml(l.text, { at: lineAt(l, i, step), step: WORD_STEP })}</div>`
+    }),
+  ].join('')
+  return { files: { 'index.html': kitPage(ctx, { tokens: props.tokens, body }), ...(await kitFiles()) } }
+}

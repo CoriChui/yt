@@ -2,6 +2,7 @@
 // ("Quote: needs source") and not as a blank frame or a crash inside the renderer. Pure: props in, a list of
 // problems out. Scenes that are not listed here are not checked. HyperFrames scenes (tools/motion/hf/<Scene>/) have their
 // own list, so a name can mean one scene on each engine.
+import { faceOf, missingGlyphs } from '../hf/_shared/fonts.mjs'
 import { markedWords } from './quoteMarks.mjs'
 import { sheetRows } from './notesText.mjs'
 import { MAX_PANES, footageRefs } from './standin.mjs'
@@ -76,7 +77,47 @@ const CHECKS = {
   },
 }
 
+// a character that would show as nothing between quotes is named by its code point
+const UNSEEN = /[\p{C}\p{M}\p{Z}]/u
+const named = ch => (UNSEEN.test(ch) ? `U+${ch.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')} (a character that does not show)` : `"${ch}"`)
+
+/**
+ * The characters a HyperFrames shot would draw with a face that has no glyph for them, as sentences. `texts` lists
+ * [where, text, key]: where the text sits in the props (lines[1].text), the text, and the look.motion stack it draws
+ * with ('font' or 'mono'). The stacks come from props.theme. A stack that is not an embedded face gives faceOf's
+ * sentence once, and its texts are not checked further. A text that is not a string is left to the shape checks.
+ */
+export function glyphProblems(props, texts) {
+  const out = []
+  const faces = new Map()
+  for (const [where, text, key] of texts) {
+    if (typeof text !== 'string') continue
+    if (!faces.has(key)) {
+      try { faces.set(key, faceOf(props?.theme?.[key], key)) } catch (e) { faces.set(key, null); out.push(e.message) }
+    }
+    const face = faces.get(key)
+    if (!face) continue
+    for (const ch of missingGlyphs(text, face)) out.push(`${where} has ${named(ch)}, which ${face.family} does not draw: use another character`)
+  }
+  return out
+}
+
+const TONES = ['ink', 'dim', 'match', 'fail', 'accent']
+
 const HF_CHECKS = {
+  // a heading and one or more lines on one card (hf/Card/scene.mjs)
+  Card(p, bad) {
+    if (!Array.isArray(p.lines) || p.lines.length < 1) return bad('needs lines (a list of one or more, each with text)')
+    p.lines.forEach((l, i) => {
+      if (!isStr(l?.text)) bad(`lines[${i}] needs text`)
+      if (l?.at !== undefined && !isNum(l.at)) bad(`lines[${i}].at must be a number (seconds)`)
+      if (l?.tone !== undefined && !TONES.includes(l.tone)) bad(`lines[${i}].tone is one of ${TONES.join(', ')}`)
+    })
+    if (p.heading !== undefined && !isStr(p.heading)) bad('heading is text')
+    if (p.step !== undefined && !(isNum(p.step) && p.step > 0)) bad('step is a number of seconds above 0')
+    const texts = [['heading', p.heading, 'font'], ...p.lines.map((l, i) => [`lines[${i}].text`, l?.text, 'font'])]
+    for (const m of glyphProblems(p, texts)) bad(m)
+  },
   // the small scene the render tests use
   TestCard(p, bad) {
     if (!isStr(p.heading)) bad('needs heading')
