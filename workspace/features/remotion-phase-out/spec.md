@@ -1,0 +1,117 @@
+# Remotion phase-out: every motion shot on HyperFrames
+
+On 2026-11-13 the owner said "We don't want to use renotion". Asked how far to take it, they said yes to a phase-out:
+- New shots use HyperFrames only.
+- The kit, the QA rules and the voice sync are ported into the foundation.
+- Remotion is deleted last, so old videos can still re-render until then.
+
+On the look, the owner said "yes, go" to this:
+- Each shot type is copied one-to-one, keeping its props, layout and timing.
+- The shared stage gets one look upgrade, approved once on a single sheet.
+- Bigger redesigns come later, one shot type at a time, only where the owner asks.
+
+Stage 1 (the adapter, `workspace/features/hyperframes-3d/spec.md`) is in main. The inventory this spec is built on is `2026-11-13-remotion-phase-out-inventory.md` in the owner's reports folder.
+
+## Why
+
+- The owner judged HyperFrames better on design in the 2026-11-11 blind bakeoff.
+- Ep1 (nes-rebuild) made its motion in HyperFrames with project-local tools.
+- The foundation kit is still Remotion, and the owner called its look flat and dashboard-like.
+- Two engines mean two sets of scene code, keys, QA paths and skills. One engine is less to keep right.
+
+## Goals
+
+- All shot types run on HyperFrames with the same props, so an existing `motion.json` renders with no edits other than the engine flip.
+- The shot types are Card, Lines, Quote, Picture, Doodle, Deck, Notes, StandIn and Focus.
+- Voice sync works on HyperFrames: scenes read the word-timed `times` exactly as the Remotion scenes do (`startsFor`, `onVoice`).
+- QA is as strong on a HyperFrames shot as it is on a Remotion shot today. No `hf-props` skip note is left.
+- `yt cut focus`, `yt cut beat`, the storyboard drafts, the preview and the Resolve import work end to end on HyperFrames.
+- Afterwards, the repo has no Remotion code, dependency, doctor check, skills fetch or doc page.
+
+## Non-goals
+
+- New shot types, or camera-move and spotlight redesigns of a shot type. These are later art passes, each with its own owner gate.
+- Changing nes-rebuild. Its ep1 pieces and its own Remotion scenes stay its own. Nothing in nes-rebuild is edited. Its `tools/hyperframes` is read only as a reference.
+- 60 fps finals. The profiles stay as they are.
+- Changing `IntoTheScreen` or the `yt:3d` rules.
+
+## Anti-goals
+
+These count as failures even if the code works:
+- An old cut list needs hand edits to render.
+- A QA rule that catches a fault on a Remotion shot misses the same fault on the HyperFrames version.
+- An owner approval quietly stays on a beat whose picture changed.
+- The new look is shipped without the owner's yes on the sheet.
+
+## Approaches considered
+
+1. **A one-to-one copy of today's kit look.** It's the fastest, and QA and the reference strips stay valid. But it carries over the flat look the owner already rejected.
+2. **A redesign per shot type, in the ep1 style.** It looks best, but needs ten art approvals. It also mixes the engine change with the look change, so when a shot looks wrong nobody can tell which caused it.
+3. **Picked: copy the structure, and upgrade the shared stage once.** Props, layout, timing and reveal order are copied, so old cut lists, QA and voice sync keep their meaning. The shared stage (backdrop, light, depth, fonts, palette) is upgraded once, in the ep1 style, and every shot type inherits it. The owner approves one sheet.
+
+## The shared stage (`tools/motion/hf/_shared/`)
+
+A plain DOM and GSAP kit that the shot types build on. It holds:
+- The stage at the profile size, the backdrop (`look.motion.backdrop`), the surface, enter and exit moves, word reveals, wire, mark and the transitions. They read `motion.tokens`, `grain`, `drift` and `transitions` through the same `tokensFromConfig` as today.
+- A `times` helper: the pure `kit/timing.mjs` moves to `lib/`, so both engines use one copy while both exist.
+- **Embedded fonts.** Inter and JetBrains Mono as woff2 under `hf/_shared/fonts/`, both under the SIL Open Font License, with the licence listed. The fonts are part of the render key. No system font is used.
+- **The look upgrade, in the ep1 style.** One light direction, real depth (layered surfaces with soft shadow), the faint glow behind one hero object that the channel rules allow, and the channel's backdrop. Holds stay still (no idle drift), as the channel rules say. The ep1 pieces in `nes-rebuild/tools/hyperframes` are the reference for the taste, read-only.
+- **A palette check**, after nes-rebuild's `check-palette.mjs`. Scene code takes colours only from the look and tokens. A stray hex or rgb literal fails the test suite. Colours keep one meaning across the video.
+
+## Owner gate: the stage sheet
+
+After the shared stage and the first three shot types (Card, Lines, Quote), the builder renders one comparison sheet:
+- each of the three as today's Remotion still next to the HyperFrames still, at the same props and the same frame;
+- plus a 1080p preview mp4 of the three.
+
+The owner says yes, or gives notes. No other shot type is ported on the new stage before that yes. If the owner prefers the old look, work stops there and the owner decides what's next. Remotion stays meanwhile.
+
+## Stages
+
+Each stage ends with its tests green and is reviewed before the next one starts.
+
+1. **Move the pure helpers out of `tools/motion/src/`.**
+   - The helpers: `backdrop`, `heading`, `standin`, `popMotion`, `deck`, `layout`, `quoteMarks`, `notesText`, `loop`, and `kit/{tokens,ease,timing,transition-math,colors}`.
+   - They move into `tools/motion/lib/`, and every import is rewired.
+   - No behaviour change: Remotion render keys stay byte-identical except for moved file paths. The builder says which keys change and why.
+2. **Build the shared stage**, with fonts, the look upgrade and the palette check. Then port Card, Lines and Quote. Then the owner gate.
+3. **Port Picture, Doodle, Deck, Notes and StandIn**, each with its `HF_CHECKS` entry. For each, a test shows that its reveal times match the Remotion scene's for the same props and `times`.
+4. **Bring QA up to strength on HyperFrames:**
+   - `heading-overlap`, `card-row`, `late-element` and `one-stagger` run on HyperFrames shots;
+   - reveal times come from the HyperFrames scene's own timing (`revealedItems`), which `picture-sync.mjs` also uses;
+   - the glyph-outline lint reads HyperFrames scene sources, not `.tsx`;
+   - the `reference-distance` strips are cut again from HyperFrames renders;
+   - the `notHf` and `isHfShot` skips are gone.
+5. **Port Focus.** `yt cut focus` and `yt cut beat` make HyperFrames Focus shots. Footage plays as video in the page, not one PNG per frame, and must be frame-exact: a test compares stills at known frames against ffmpeg's frames of the source. A 4K render may take no more than twice the Remotion render's time on the same shot. If it can't meet both, the builder stops and reports, with measurements, before trying nes-rebuild's ffmpeg-stage idea.
+6. **Flip the default.**
+   - A shot with no `engine` renders on HyperFrames.
+   - `cut-hash.mjs` treats a missing engine as `hyperframes`. Approvals on beats whose picture changes go stale and show as stale, never as approved.
+   - Re-render `sample/motion.json` (1 Card), and say what the release video's 3 StandIn drafts need. Their files live in the owner's output folder, and they're re-rendered only on the owner's yes.
+   - KitPreview is retired, not ported.
+7. **Delete Remotion:**
+   - the Remotion dependencies, `react` and `react-dom`, and the `studio` script;
+   - `src/*.tsx`, `index.ts` and `Root.tsx`;
+   - the Remotion branch of `render.mjs`, and `makeMedia` with `public/_assets`;
+   - `sceneHash` and `sceneFile`;
+   - `checkRemotion`;
+   - the remotion skills fetch and `motion.skillsRepo`, `skillsCommit`;
+   - the `remotion render` heavy command;
+   - Remotion tests and docs.
+
+   Docs and skills (`make-a-motion-scene`, `render-motion-graphics`, `add-focus-moves`, `foundation.md`, `motion-craft`, `video-qa`, `3d`) are rewritten for HyperFrames. A grep for "remotion" outside git history and the old feature specs finds nothing.
+
+## Constraints
+
+- The pinned versions stay: hyperframes 0.9.40, gsap 3.13.0, three 0.186.0, postprocessing 6.39.6, n8ao 2.0.2, esbuild 0.28.1. No new runtime dependencies.
+- The HyperFrames guard, telemetry env and render-only calls from stage 1 stay as they are.
+- Each stage keeps `npm test` green, and Remotion shots keep working until stage 7.
+- No heavy job while OBS records. Renders refuse while OBS records, as today.
+- Text in code, docs and commits uses plain words, no em-dashes, and never the vendor word. No attribution lines.
+- Nothing in nes-rebuild, the owner's Resolve project or `sample/` is touched, except the stage 6 re-render of `sample/motion.json` through `yt motion render`.
+
+## Left to the builder
+
+- The shared stage's internal API, as long as each shot type's props and reveal timing match the Remotion scene's.
+- How to measure reveal-time parity in tests.
+- The exact light and depth values, within the channel rules. The owner judges them on the sheet.
+- How Focus seeks video frames, within the frame-exact and time limits above.
