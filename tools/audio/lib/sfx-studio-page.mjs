@@ -441,6 +441,7 @@ mlane.addEventListener('click',function(e){
 // drag a bar's ends: the start snaps to beat starts, the end to beat ends
 // the lane holds the pointer while dragging (the bars are drawn again as it moves), so the drag never sticks
 mlane.addEventListener('pointerdown',function(e){
+ justDragged=false;
  var g=e.target.closest('.grip');if(!g)return;
  var b=g.closest('.mbar');drag={c:mcues[+b.dataset.i],edge:g.dataset.edge,moved:false};e.preventDefault();
  try{mlane.setPointerCapture(e.pointerId)}catch(x){}
@@ -458,14 +459,18 @@ mlane.addEventListener('pointermove',function(e){
   if(best!==c.to){c.to=best;drag.moved=true;renderMusic();if(c===msel)mfill()}
  }
 });
-function endDrag(){
+// up: the pointer was let go (not cancelled). A grip pressed and let go without a move is a click on its bar: the lane holds
+// the pointer, so the click that follows lands on the lane, not the bar, and is ignored
+function endDrag(up){
  var d=drag;drag=null;
- if(!d||!d.moved)return false;
- mrestart(d.c);msave();return true;
+ if(!d)return false;
+ if(d.moved){mrestart(d.c);msave()}
+ else if(up===true){mselect(d.c);seekTo(D.beats[d.c.from-1].tlStart)}
+ return true;
 }
-// the click that follows a drag's pointerup is not a click on the lane
-mlane.addEventListener('pointerup',function(){if(endDrag()){justDragged=true;setTimeout(function(){justDragged=false},0)}});
-['pointercancel','lostpointercapture'].forEach(function(t){mlane.addEventListener(t,endDrag)});
+// justDragged eats that one click; the next press clears it, in case no click came
+mlane.addEventListener('pointerup',function(){if(endDrag(true))justDragged=true});
+['pointercancel','lostpointercapture'].forEach(function(t){mlane.addEventListener(t,function(){endDrag(false)})});
 (function mframe(){mhead.style.left=pct(playheadAt());requestAnimationFrame(mframe)})();
 
 // playing: each cue's track at its place in the preview, through its own gain node, into the one master

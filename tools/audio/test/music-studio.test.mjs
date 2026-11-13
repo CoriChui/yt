@@ -92,7 +92,7 @@ test('drifted says when a playing cue is more than the limit away from the video
   assert.equal(drifted(10, 100, 100.5, 10.5, 0.05), false);
 });
 
-const sound = (title, src, o = {}) =>({ title, licence: 'Epidemic Sound subscription', bpm: 90, durSec: 40, src, ...o });
+const sound = (title, src, o = {}) => ({ title, licence: 'Epidemic Sound subscription', bpm: 90, durSec: 40, src, ...o });
 const pageArgs = (o = {}) => ({
   title: 'Sound studio',
   cutName: 'Try',
@@ -154,6 +154,8 @@ test('the page: a music lane with one bar per cue (beats, title, timeline times)
   assert.match(js, /setPointerCapture\(e\.pointerId\)/);
   assert.match(js, /'pointercancel'/);
   assert.match(js, /'lostpointercapture'/);
+  // a grip pressed and let go without a move selects its bar (the click after it lands on the lane and is ignored)
+  assert.match(js, /else if\(up===true\)\{mselect\(d\.c\);seekTo\(/);
   // auditions are decoded, played and dropped; decoded tracks no cue uses are dropped
   assert.match(js, /staleSources\(/);
   assert.match(js, /drifted\(/);
