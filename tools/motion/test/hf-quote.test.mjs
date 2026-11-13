@@ -11,6 +11,7 @@ import { build, revealPlan } from '../hf/Quote/scene.mjs'
 import { assertParity, hfReveals, remotionReveals, sceneProps } from './helpers/reveal-parity.mjs'
 import { hfSceneFiles } from '../lib/cache.mjs'
 import { FONT_RATIO, fitSize } from '../lib/layout.mjs'
+import { paceOf } from '../lib/quoteMarks.mjs'
 import { sceneProblems } from '../lib/props.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -49,7 +50,7 @@ test('HF_CHECKS.Quote gives the same problems as CHECKS.Quote, plus missing glyp
   assert.deepEqual(hf(full({})), ['Quote: needs text', 'Quote: needs who (who said it, from the record)', 'Quote: needs source (where the words are copied from: a file, a log line, a message id)'])
   assert.deepEqual(hf(full({ ...base, highlight: ['gone'] })), ['Quote: highlight "gone" is not in the text'])
   // what the Remotion Quote draws today passes, so an old list flips engine with no edits: no time or tone or face written as
-  // "" or null (no time drawn, the quote colour, the sans face), a time as a number, wps as a number in text, any times list
+  // "" or null (no time drawn, the quote colour, the sans face), a time as a number, wps as a number in text, any { word, at } times
   for (const ok of [
     { time: '' }, { time: null }, { time: 1504 }, { tone: '' }, { tone: null }, { face: '' }, { face: null }, { face: 'sans' },
     { wps: '4' }, { wps: 0.5 }, { times: [] }, { times: [{ word: 'it', at: 0 }] }, { tone: 'dim', highlight: ['never'] },
@@ -233,10 +234,32 @@ test('revealPlan follows the Remotion Quote: litAt waits for the slower of the w
   assert.equal(revealPlan(v, v.tokens).litAt, 3 - lead + 0.3)
 })
 
-test('Quote refuses a tone or a face it does not know even when the checks were skipped', async () => {
-  for (const bad of [{ tone: 'red;background:red', highlight: ['works'] }, { tone: 'toString', highlight: ['works'] }, { face: 'serif' }, { wps: 0 }, { wps: 0, times: [{ word: 'it', at: 0.2 }, { word: 'never', at: 0.5 }, { word: 'works', at: 0.9 }] }]) {
+test('a times list whose entries are not { word, at } is named, with or without a wps, never thrown', () => {
+  for (const times of [[null], [undefined], [{ at: 1 }], [{ word: 'it' }], ['it'], [3], [{ word: 'it', at: 0.2 }, null]]) {
+    for (const wps of [undefined, 4]) {
+      const p = full({ ...base, times, ...(wps === undefined ? {} : { wps }) })
+      assert.deepEqual(hf(p), ['Quote: times is a list of { word, at }'], JSON.stringify({ times, wps }))
+    }
+  }
+})
+
+test('paceOf is the one copy of the pace sums: revealPlan is paceOf with the voice lead, plus 0.3 s', () => {
+  for (const extra of [{}, { wps: 4 }, { wps: '4' }, { times: [{ word: 'c', at: 3 }] }, { times: [{ word: 'b', at: 0.1 }], wps: 2 }]) {
+    const p = full({ ...base, text: 'a b c', ...extra })
+    const lead = p.tokens.stagger.voiceLead
+    const pace = paceOf(p, lead)
+    const plan = revealPlan(p, p.tokens)
+    assert.deepEqual(plan.words.map(w => w.at), pace.starts, JSON.stringify(extra))
+    assert.deepEqual(plan.words.map(w => w.text), pace.words, JSON.stringify(extra))
+    assert.equal(plan.litAt, pace.done + 0.3, JSON.stringify(extra))
+  }
+  assert.deepEqual(paceOf({ text: 'a b', times: [{ word: 'b', at: 1 }] }, 0), { words: ['a', 'b'], starts: [0.4, 1], done: 1 })
+})
+
+test('Quote refuses a tone, a face or a times list it cannot read even when the checks were skipped', async () => {
+  for (const bad of [{ tone: 'red;background:red', highlight: ['works'] }, { tone: 'toString', highlight: ['works'] }, { face: 'serif' }, { wps: 0 }, { wps: 0, times: [{ word: 'it', at: 0.2 }, { word: 'never', at: 0.5 }, { word: 'works', at: 0.9 }] }, { times: [null] }, { times: [{ at: 1 }] }]) {
     const p = full({ ...base, ...bad })
-    await assert.rejects(build(p, ctxOf(p)), /Quote: (tone|face|wps)/, JSON.stringify(bad))
+    await assert.rejects(build(p, ctxOf(p)), /Quote: (tone|face|wps|times)/, JSON.stringify(bad))
   }
 })
 

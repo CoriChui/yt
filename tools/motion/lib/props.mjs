@@ -3,8 +3,7 @@
 // problems out. Scenes that are not listed here are not checked. HyperFrames scenes (tools/motion/hf/<Scene>/) have their
 // own list, so a name can mean one scene on each engine.
 import { faceOf, missingGlyphs } from '../hf/_shared/fonts.mjs'
-import { startsFor } from './kit/timing.mjs'
-import { doneAt, markedWords } from './quoteMarks.mjs'
+import { markedWords, paceOf, timesOk } from './quoteMarks.mjs'
 import { sheetRows } from './notesText.mjs'
 import { MAX_PANES, footageRefs } from './standin.mjs'
 
@@ -119,13 +118,12 @@ const textsOf = p => [['heading', isStr(p.heading) ? p.heading : undefined, 'fon
 const LOOK_COLORS = ['bg', 'panel', 'line', 'ink', 'dim', 'match', 'fail', 'accent']
 const quoteTones = p => [...new Set([...LOOK_COLORS, ...Object.keys(p.theme?.colors ?? {})])].filter(k => /^[a-z][\w-]*$/i.test(k))
 
-// Whether the Remotion Quote's sums give every word a start and the lit time a value (it stops on a lit time that is not a
-// number, phrases or not). The same sums as hf/Quote/scene.mjs revealPlan; the voice lead never makes a heard word not a number.
+// Whether the Remotion Quote's sums (paceOf, as hf/Quote/scene.mjs revealPlan uses them) give every word a start and the lit
+// time a value (it stops on a lit time that is not a number, phrases or not). Lead 0: the voice lead never makes a heard word
+// not a number.
 function quotePaced(p) {
-  const { text, times, wps = 6 } = p
-  const voice = startsFor(text, times).starts
-  const starts = voice.map((v, i) => (v !== undefined ? v : 0.4 + i / wps))
-  return starts.every(Number.isFinite) && Number.isFinite(Math.max(doneAt(starts.length, { start: 0.4, wps }), ...starts))
+  const { starts, done } = paceOf(p, 0)
+  return starts.every(Number.isFinite) && Number.isFinite(done)
 }
 
 const HF_CHECKS = {
@@ -168,7 +166,8 @@ const HF_CHECKS = {
     if (marking && p.tone && !quoteTones(p).includes(p.tone)) bad(`tone is one of ${quoteTones(p).join(', ')}`)
     if (p.face && p.face !== 'sans' && p.face !== 'mono') bad('face is "sans" or "mono"')
     if (p.time && typeof p.time !== 'string' && !isNum(p.time)) bad('time is text, as it is in the record ("15:04")')
-    if (isStr(p.text) && p.wps !== undefined && !quotePaced(p)) bad('wps is words a second, a number above 0')
+    if (!timesOk(p.times)) bad('times is a list of { word, at }')
+    else if (isStr(p.text) && p.wps !== undefined && !quotePaced(p)) bad('wps is words a second, a number above 0')
     const texts = [['text', p.text, p.face === 'mono' ? 'mono' : 'font'], ['who', p.who, 'font'], ['time', p.time || undefined, 'mono']]
     for (const m of glyphProblems(p, texts)) bad(m)
   },

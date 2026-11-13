@@ -1,5 +1,7 @@
 // Which words of a quote light up: `highlight` lists exact phrases; every place one occurs in the words is marked.
 // Punctuation does not count in the match ("works." matches "works"). Plain numbers and sets so a test can check them.
+// paceOf holds the Quote's pace sums, so the HyperFrames scene and its prop check share one copy.
+import { onVoice, startsFor } from './kit/timing.mjs'
 
 const bare = w => w.replace(/[^\p{L}\p{N}']/gu, '').toLowerCase()
 
@@ -23,3 +25,20 @@ export function wordsShown(t, { start = 0.4, wps = 6, total }) {
 
 /** The time the last word is in. */
 export const doneAt = (total, { start = 0.4, wps = 6 } = {}) => start + (total - 1) / wps
+
+const START = 0.4
+
+/** Whether a voice times list can be read: left out, or a list of { word (text), at (seconds) }. */
+export const timesOk = times => !Array.isArray(times) || times.every(t => t !== null && typeof t === 'object' && typeof t.word === 'string' && typeof t.at === 'number')
+
+/**
+ * The Quote's pace, with the Remotion Quote's own sums: its words (split on whitespace), when each starts (its voice time less
+ * `lead` when it was heard, else 0.4 + i / wps) and `done`, the slower of the wps pace and the last word. Read `times` with
+ * timesOk first.
+ */
+export function paceOf({ text, times, wps = 6 }, lead) {
+  const words = String(text).split(/\s+/).filter(Boolean)
+  const voice = startsFor(text, times).starts
+  const starts = words.map((_, i) => (voice[i] !== undefined ? onVoice(voice[i], lead) : START + i / wps))
+  return { words, starts, done: Math.max(doneAt(words.length, { start: START, wps }), ...starts) }
+}
