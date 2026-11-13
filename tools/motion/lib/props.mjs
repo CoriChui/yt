@@ -105,9 +105,10 @@ export function glyphProblems(props, texts) {
 const TONES = ['ink', 'dim', 'match', 'fail', 'accent']
 
 // No heading may be written as a falsy value or blank text (Remotion then draws none); anything else must be text.
+// A step of null is step 0 on Remotion (null * i is 0), so it passes and the scenes draw it the same way.
 function headingAndStep(p, bad) {
   if (p.heading && typeof p.heading !== 'string') bad('heading is text (leave it out, or write "", for no heading)')
-  if (p.step !== undefined && !(isNum(p.step) && p.step >= 0)) bad('step is a number of seconds, 0 or more')
+  if (p.step != null && !(isNum(p.step) && p.step >= 0)) bad('step is a number of seconds, 0 or more')
 }
 
 // the texts a heading-and-lines shot draws, for glyphProblems; a blank heading draws nothing, so it is not checked
@@ -129,8 +130,8 @@ const HF_CHECKS = {
   },
   // one to six lines that stack one at a time, on the voice's word times (hf/Lines/scene.mjs)
   // The Remotion Lines checks run as they are, so the same lines pass and fail on both engines. On top: what Remotion
-  // cannot draw as the author meant (a heading that is not text, a step that is not a number of seconds, a tone it does
-  // not know), and the glyph check.
+  // cannot draw as the author meant (a heading that is not text, a step that is set but is not 0 or more seconds, a tone
+  // it does not know), and the glyph check. A step left out or null is fine.
   Lines(p, bad) {
     CHECKS.Lines(p, bad)
     if (!Array.isArray(p.lines)) return

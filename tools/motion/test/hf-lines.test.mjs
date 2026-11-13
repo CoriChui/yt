@@ -42,10 +42,10 @@ test('HF_CHECKS.Lines gives the same problems as CHECKS.Lines, plus missing glyp
   assert.deepEqual(hf(full({})), ['Lines: needs 1 to 6 lines'])
   assert.deepEqual(hf(full({ lines: [{ text: 'a' }, { text: '' }] })), ['Lines: lines[1] needs text'])
   // what the Remotion Lines draws today passes, so an old list flips engine with no edits
-  for (const ok of [{ heading: '' }, { heading: null }, { heading: '   ' }, { step: 0 }, { times: [] }, { times: [{ word: 'a', at: 0 }] }, { lines: [{ text: 'a', at: -1 }] }]) {
+  for (const ok of [{ heading: '' }, { heading: null }, { heading: '   ' }, { step: 0 }, { step: null }, { times: [] }, { times: [{ word: 'a', at: 0 }] }, { lines: [{ text: 'a', at: -1 }] }]) {
     assert.deepEqual(hf(full({ lines: [{ text: 'a' }], ...ok })), [], JSON.stringify(ok))
   }
-  // what Remotion cannot draw as the author meant is named: a heading that is not text, a step that is not a number, an unknown tone
+  // what Remotion cannot draw as the author meant is named: a heading that is not text, a step that is set but is not 0 or more seconds, an unknown tone
   assert.deepEqual(hf(full({ heading: 7, lines: [{ text: 'a' }] })), ['Lines: heading is text (leave it out, or write "", for no heading)'])
   assert.deepEqual(hf(full({ step: 'slow', lines: [{ text: 'a' }] })), ['Lines: step is a number of seconds, 0 or more'])
   assert.deepEqual(hf(full({ step: -1, lines: [{ text: 'a' }] })), ['Lines: step is a number of seconds, 0 or more'])
@@ -127,7 +127,7 @@ test('Lines keeps the Remotion word quirks: a double space, a word with no lette
   assert.deepEqual(r.words.map(w => w.text), ['Tom', '&', '"Jerry"', 'if', 'a', '<', 'b', '&&', "it's", '"done"'])
 })
 
-test('the shapes the Remotion Lines takes today reveal the same here: no heading as "" or null, step 0', slow, async () => {
+test('the shapes the Remotion Lines takes today reveal the same here: no heading as "" or null, step 0 or null', slow, async () => {
   for (const heading of ['', null]) {
     const r = await parity({ heading, lines: [{ text: 'no heading here' }, { text: 'second' }] }, { seconds: 2 }, `heading ${JSON.stringify(heading)}`)
     assert.deepEqual(r.words.map(w => w.text), ['no', 'heading', 'here', 'second'])
@@ -135,6 +135,9 @@ test('the shapes the Remotion Lines takes today reveal the same here: no heading
   }
   const zero = await parity({ lines: [{ text: 'all at once' }, { text: 'together now' }], step: 0 }, { seconds: 2 }, 'step 0')
   assert.deepEqual(zero.words.map(w => w.frame), [8, 10, 12, 8, 10])
+  // step null is step 0 on Remotion (null * i is 0), not the default step, and the same here
+  const none = await parity({ lines: [{ text: 'all at once' }, { text: 'together now' }], step: null }, { seconds: 2 }, 'step null')
+  assert.deepEqual(none.words.map(w => w.frame), [8, 10, 12, 8, 10])
   // a spaces-only heading draws nothing on either engine: Remotion keeps two empty words in its markup, the page none,
   // and every other word reveals on the same frame
   const p = sceneProps({ heading: '  ', lines: [{ text: 'blank heading' }] }, { seconds: 2 })

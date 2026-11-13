@@ -39,7 +39,7 @@ test('HF_CHECKS.Card: a good Card has no problems; no lines, a line with no text
   assert.deepEqual(hf(full({ step: 'slow', lines: [{ text: 'a' }] })), ['Card: step is a number of seconds, 0 or more'])
   assert.deepEqual(hf(full({ step: -1, lines: [{ text: 'a' }] })), ['Card: step is a number of seconds, 0 or more'])
   // what the Remotion Card draws today passes, so an old list flips engine with no edits
-  for (const ok of [{ heading: '' }, { heading: null }, { heading: ' ' }, { step: 0 }, { lines: [{ text: 'a' }, { text: '' }] }]) assert.deepEqual(hf(full({ lines: [{ text: 'a' }], ...ok })), [], JSON.stringify(ok))
+  for (const ok of [{ heading: '' }, { heading: null }, { heading: ' ' }, { step: 0 }, { step: null }, { lines: [{ text: 'a' }, { text: '' }] }]) assert.deepEqual(hf(full({ lines: [{ text: 'a' }], ...ok })), [], JSON.stringify(ok))
   // the Remotion list has no Card entry, so no old list stops rendering
   assert.deepEqual(sceneProblems('Card', {}), [])
 })
@@ -96,7 +96,7 @@ test('Card on HyperFrames reveals every word on the frame the Remotion Card does
   assert.deepEqual(two.words.map(w => w.text), ['a', '', 'b'])
 })
 
-test('the shapes the Remotion Card takes today reveal the same here: no heading as "" or null, an empty line, step 0', slow, async () => {
+test('the shapes the Remotion Card takes today reveal the same here: no heading as "" or null, an empty line, step 0 or null', slow, async () => {
   for (const heading of ['', null]) {
     const r = await parity({ heading, lines: [{ text: 'no heading here' }, { text: 'second' }] }, { seconds: 2 }, `heading ${JSON.stringify(heading)}`)
     assert.deepEqual(r.words.map(w => w.text), ['no', 'heading', 'here', 'second'])
@@ -109,6 +109,9 @@ test('the shapes the Remotion Card takes today reveal the same here: no heading 
   assert.equal((await html(full({ lines: [{ text: 'before' }, { text: '' }, { text: 'after' }] }))).match(/class="line"/g).length, 3, 'the empty line keeps its place')
   const zero = await parity({ lines: [{ text: 'all at once' }, { text: 'together now' }], step: 0 }, { seconds: 2 }, 'step 0')
   assert.deepEqual(zero.words.map(w => w.frame), [8, 10, 12, 8, 10])
+  // step null is step 0 on Remotion (null * i is 0), not the default step, and the same here
+  const none = await parity({ lines: [{ text: 'all at once' }, { text: 'together now' }], step: null }, { seconds: 2 }, 'step null')
+  assert.deepEqual(none.words.map(w => w.frame), [8, 10, 12, 8, 10])
 })
 
 const styleOf = (page, cls) => [...page.matchAll(new RegExp(`<div class="${cls}"[^>]*style="([^"]*)"`, 'g'))].map(m => Object.fromEntries(m[1].split(';').map(d => d.split(':')).filter(d => d.length >= 2).map(([k, ...v]) => [k, v.join(':')])))
