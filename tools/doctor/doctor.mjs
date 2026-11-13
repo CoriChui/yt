@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 // yt doctor: checks the machine, the foundation and (inside a video folder) the
 // video's config. One line per check; exit 1 if anything fails.
+// yt doctor --fix-gitignore: appends the template gitignore lines the video folder's .gitignore lacks.
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { FOUNDATION_ROOT, rtPaths } from '../core/lib/foundation.mjs'
 import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
-import { checkAccessibility, checkBannedWord, checkBinaries, checkPython, checkConfig, checkGenerated, checkNode, checkParentInstructions, checkPluginEnv, checkResolve, checkHookProbe, checkShellYt, checkFfmpegFeatures, checkDtd, checkRemotion, checkObs, checkObsKeychain, checkObsReach, checkScreenRecording, checkNoRecall, checkWhisperModel, checkAnalytics, checkDraftVoice, checkSfxLibrary, checkHyperframes } from './lib/checks.mjs'
+import { checkAccessibility, checkBannedWord, checkBinaries, checkPython, checkConfig, checkGenerated, checkNode, checkParentInstructions, checkPluginEnv, checkResolve, checkHookProbe, checkShellYt, checkFfmpegFeatures, checkDtd, checkRemotion, checkObs, checkObsKeychain, checkObsReach, checkScreenRecording, checkNoRecall, checkWhisperModel, checkAnalytics, checkDraftVoice, checkSfxLibrary, checkHyperframes, checkGitignore, appendGitignore } from './lib/checks.mjs'
 import { outwardTextHits } from './lib/outward.mjs'
 import { sfxDir, sfxSources } from '../audio/lib/sfx.mjs'
 import { reach } from '../obs/lib/reach.mjs'
@@ -72,6 +73,24 @@ let root = null
 let rootError = null
 try { root = resolveProjectRoot({ cwd: process.cwd(), env: process.env }) } catch (e) { rootError = e.message }
 const { config, errors } = loadConfig(root)
+const TEMPLATE_GITIGNORE = join(FOUNDATION_ROOT, 'templates', 'project', 'gitignore')
+const readOrNull = (file) => (existsSync(file) ? readFileSync(file, 'utf8') : null)
+
+// the fix only: it appends, prints what it added, and runs no other check
+if (process.argv.includes('--fix-gitignore')) {
+  if (!root) {
+    console.log(rootError ?? 'not inside a video folder: run it from one')
+    process.exit(1)
+  }
+  const file = join(root, '.gitignore')
+  const { text, added } = appendGitignore(readFileSync(TEMPLATE_GITIGNORE, 'utf8'), readOrNull(file))
+  if (!added.length) console.log(`${file}: nothing to add, it has every template line`)
+  else {
+    writeFileSync(file, text)
+    console.log(`added to ${file}:\n${added.map(l => `  ${l}`).join('\n')}`)
+  }
+  process.exit(0)
+}
 
 const checks = [
   checkNode(process.versions.node),
@@ -108,7 +127,7 @@ if (rootError) checks.push({ name: 'video folder', level: 'fail', detail: rootEr
 const repoOf = (dir) => { try { return execFileSync('git', ['-C', dir, 'rev-parse', '--show-toplevel'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() || null } catch { return null } }
 if (root) {
   const real = realpathSync(root)
-  checks.push(checkConfig(errors), checkDraftVoice(config, root), checkParentInstructions(real, rt.instructionsFileName, existsSync, repoOf(real)))
+  checks.push(checkConfig(errors), checkDraftVoice(config, root), checkParentInstructions(real, rt.instructionsFileName, existsSync, repoOf(real)), checkGitignore(readFileSync(TEMPLATE_GITIGNORE, 'utf8'), readOrNull(join(root, '.gitignore'))))
 }
 
 const mark = { ok: 'ok  ', warn: 'warn', fail: 'FAIL' }
