@@ -138,6 +138,16 @@ test('a whole test suite waits until the recording stops; one named test file do
   }
 })
 
+test("the music library's heavy steps wait until the recording stops; spots, find and apply --write do not", () => {
+  for (const c of ['yt audio music add x.wav --id u --title t', 'yt audio music inbox', 'yt audio music index', 'yt cut probe-music']) {
+    assert.equal(decidePreBash(c, ctx({ recording: true })).decision, 'deny', c)
+    assert.equal(decidePreBash(c, ctx()).decision, 'allow', c)
+  }
+  for (const c of ['yt audio music find calm', 'yt audio music spots', 'yt audio music apply --write']) {
+    assert.equal(decidePreBash(c, ctx({ recording: true })).decision, 'allow', c)
+  }
+})
+
 test('only hyperframes render and snapshot may run; every other subcommand is denied, however it is reached', () => {
   const bad = [
     'npx hyperframes share', 'npx -y hyperframes@0.9.40 publish', 'node_modules/.bin/hyperframes publish', 'cd tools/motion && ./node_modules/.bin/hyperframes login',

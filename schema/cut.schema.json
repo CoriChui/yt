@@ -87,6 +87,9 @@
           "in": {
             "type": "number",
             "minimum": 0
+          },
+          "underVoice": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false

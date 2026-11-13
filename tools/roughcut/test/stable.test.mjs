@@ -39,10 +39,10 @@ test('a muted clip gets a copy with no audio stream, made once', () => {
   assert.equal(fs.statSync(out).mtimeMs, t);
 });
 
-test('the import file carries the end of the hook and the expected bed name for the Resolve check', () => {
-  const lua = importFile({ fcpxml: '/x.fcpxml', timelineName: 't', markers: [], report: '/r.txt', hookEndFrame: 3138, bedFile: 'ep1-cut-music-ab12cd34.wav' });
+test('the import file carries the end of the hook and the expected music files for the Resolve check', () => {
+  const lua = importFile({ fcpxml: '/x.fcpxml', timelineName: 't', markers: [], report: '/r.txt', hookEndFrame: 3138, musicFiles: ['intro-aaaa1111-0123456789abcdef.wav'] });
   assert.match(lua, /hookEndFrame = 3138,/);
-  assert.match(lua, /bedFile = "ep1-cut-music-ab12cd34\.wav",/);
+  assert.match(lua, /musicFiles = \{ "intro-aaaa1111-0123456789abcdef\.wav" \},/);
 });
 
 test('the Resolve script reports every audio item before the end of the hook and a pass or fail', () => {

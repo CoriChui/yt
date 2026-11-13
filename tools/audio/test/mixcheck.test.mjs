@@ -9,7 +9,7 @@ import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
 import { loadConfig } from '../../core/lib/project.mjs'
-import { judgeMix, loudestWindow, parseSamplePeak, parseSilences } from '../lib/mixcheck.mjs'
+import { judgeMix, loudestWindow, musicChecks, musicNotes, musicRoots, parseSamplePeak, parseSilences, SUBSCRIPTION_WARNING } from '../lib/mixcheck.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const cli = join(here, '..', 'audio.mjs')
@@ -55,11 +55,18 @@ test('judgeMix: a good mix is all ok; each limit has its own level', () => {
 })
 
 // A video folder with a stub-free PATH, so the real ffmpeg runs.
-function folder({ recording = false } = {}) {
+function folder({ recording = false, music = null } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'yt-mix-'))
   const root = join(dir, 'video')
   mkdirSync(root, { recursive: true })
-  writeFileSync(join(root, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'p1' }, paths: { output: join(dir, 'out') } }))
+  const lib = join(dir, 'music')
+  writeFileSync(join(root, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'p1' }, paths: { output: join(dir, 'out') }, audio: { music: { library: lib } } }))
+  if (music) {
+    // a music library fixture: an index only, no audio (mixcheck reads the licence, not the track)
+    mkdirSync(lib, { recursive: true })
+    if (music !== 'no index') writeFileSync(join(lib, 'index.json'), JSON.stringify({ version: 1, entries: [ENTRY], notOffered: [] }))
+    writeFileSync(join(root, 'cut.json'), JSON.stringify(musicCut(music === 'none' ? [] : [{ src: 'music-quiet-hours', from: 1, to: 2, underVoice: true }], join(lib, music === 'stale' ? 'ready/old-take-0a1b2c3d.wav' : ENTRY.ready))))
+  }
   if (recording) {
     mkdirSync(join(dir, 'out', 'state'), { recursive: true })
     writeFileSync(join(dir, 'out', 'state', 'recording.json'), JSON.stringify({ recording: true }))
@@ -74,6 +81,92 @@ function folder({ recording = false } = {}) {
   const run = (...args) => spawnSync(process.execPath, [cli, 'mixcheck', ...args], { cwd: root, encoding: 'utf8', env: { ...process.env, YT_PROJECT: '' } })
   return { dir, make, run }
 }
+
+const TRACK = '6f1c0a52-1b2c-4d3e-8f90-0a1b2c3d4e5f'
+const ENTRY = { id: 'e1', file: 'epidemic/ES_Quiet Hours.wav', ready: 'ready/quiet-hours-6f1c0a52.wav', title: 'Quiet Hours', epidemicId: TRACK, source: 'epidemic', licence: 'Epidemic Sound subscription', licenceUrl: 'https://www.epidemicsound.com/licensing/', pageUrl: null, proof: `epidemic music id ${TRACK}`, durSec: 120, peakDb: -1, lufs: -16, bpm: 90, moods: ['calm'], genres: ['ambient'], words: ['quiet', 'hours', 'calm', 'ambient'] }
+const musicCut = (music, readyFile) => ({
+  name: 'v', fps: 30,
+  media: { 'music-quiet-hours': readyFile, 'music-own': '/elsewhere/own-bed.wav' },
+  beats: [{ scene: 'S01', label: 'a', placeholder: 5, voice: 'One.' }, { scene: 'S01', label: 'b', placeholder: 5 }, { scene: 'S01', label: 'c', placeholder: 5 }],
+  ...(music.length ? { music } : {}),
+})
+
+test('musicNotes: one note naming each subscription track and its id, and the condition; none without music', () => {
+  const cut = musicCut([{ src: 'music-quiet-hours', from: 1, to: 2 }, { src: 'music-quiet-hours', from: 3 }], `/lib/${ENTRY.ready}`)
+  const r = musicNotes({ cut, entries: [ENTRY], today: '2026-11-13', until: null })
+  assert.equal(r.notes.length, 2)
+  assert.match(r.notes[0], /Quiet Hours \(epidemic id 6f1c0a52-1b2c-4d3e-8f90-0a1b2c3d4e5f\)/)
+  assert.equal(r.notes[0].match(/Quiet Hours/g).length, 1, 'a track used twice is named once')
+  assert.match(r.notes[1], /while the subscription is active/)
+  assert.match(r.notes[1], /safelisted/)
+  assert.deepEqual(r.problems, [])
+  assert.deepEqual(musicNotes({ cut: musicCut([], '/x.wav'), entries: [ENTRY], today: '2026-11-13', until: null }), { notes: [], problems: [] })
+  // music that is not from the library (no index entry) is not subscription music
+  const own = musicCut([{ src: 'music-own', from: 1 }], '/x.wav')
+  assert.deepEqual(musicNotes({ cut: own, entries: [ENTRY], today: '2026-11-13', until: null }), { notes: [], problems: [] })
+})
+
+test('musicNotes: a problem only when the subscription date is set and today is after it', () => {
+  const cut = musicCut([{ src: 'music-quiet-hours', from: 1 }], `/lib/${ENTRY.ready}`)
+  assert.deepEqual(musicNotes({ cut, entries: [ENTRY], today: '2026-11-13', until: '2026-11-13' }).problems, [])
+  assert.deepEqual(musicNotes({ cut, entries: [ENTRY], today: '2026-11-13', until: '2026-12-01' }).problems, [])
+  const late = musicNotes({ cut, entries: [ENTRY], today: '2026-11-13', until: '2026-11-12' })
+  assert.equal(late.problems.length, 1)
+  assert.match(late.problems[0], /2026-11-12/)
+  assert.match(late.problems[0], /subscriptionUntil/)
+  assert.deepEqual(musicNotes({ cut: musicCut([], '/x.wav'), entries: [ENTRY], today: '2026-11-13', until: '2026-11-12' }).problems, [])
+})
+
+test('musicChecks: the music line counts cues and cues under the voice; the licence line warns for subscription music', () => {
+  const cut = musicCut([{ src: 'music-quiet-hours', from: 1, to: 2, underVoice: true }, { src: 'music-own', from: 3 }], `/lib/${ENTRY.ready}`)
+  const checks = musicChecks({ cut, entries: [ENTRY], today: '2026-11-13', until: null })
+  assert.deepEqual(checks.map((c) => [c.name, c.level]), [['music', 'ok'], ['licence', 'warn']])
+  assert.match(checks[0].text, /2 cues, 1 under the voice/)
+  assert.match(checks[0].text, /Quiet Hours \(epidemic id 6f1c0a52/)
+  assert.ok(checks[1].text.includes(SUBSCRIPTION_WARNING))
+  assert.deepEqual(musicChecks({ cut: musicCut([], '/x.wav'), entries: [ENTRY], today: '2026-11-13', until: null }), [])
+  const late = musicChecks({ cut, entries: [ENTRY], today: '2026-11-13', until: '2026-11-01' })
+  assert.equal(late.find((c) => c.name === 'licence').level, 'fail')
+})
+
+// where subscription music lives: the music library, and the sound library's Epidemic downloads
+const ROOTS = ['/lib/music', '/lib/sfx/inbox/epidemic']
+
+test('musicRoots: the music library and the sound library inbox/epidemic, both absolute', () => {
+  assert.deepEqual(musicRoots({ audio: { music: { library: '/lib/music' }, sfx: { library: '/lib/sfx' } } }), ROOTS)
+})
+
+test('musicNotes: a cue file under the music library or the Epidemic inbox that the index does not name counts as subscription', () => {
+  const stale = musicCut([{ src: 'music-quiet-hours', from: 1 }], '/lib/music/ready/old-take-0a1b2c3d.wav')
+  const r = musicNotes({ cut: stale, entries: [ENTRY], today: '2026-11-13', until: null, roots: ROOTS })
+  assert.equal(r.notes.length, 2)
+  assert.match(r.notes[0], /old-take-0a1b2c3d\.wav/)
+  assert.match(r.notes[0], /not in the music index/)
+  assert.ok(r.notes[1].includes(SUBSCRIPTION_WARNING))
+  assert.deepEqual(r.problems, [])
+  assert.equal(musicNotes({ cut: stale, entries: [ENTRY], today: '2026-11-13', until: '2026-11-12', roots: ROOTS }).problems.length, 1)
+  // an old epidemic-music file from the sound library, used as music
+  const sfx = musicCut([{ src: 'music-quiet-hours', from: 1 }], '/lib/sfx/inbox/epidemic/ES_Night Drive.wav')
+  assert.match(musicNotes({ cut: sfx, entries: [ENTRY], today: '2026-11-13', until: null, roots: ROOTS }).notes[0], /ES_Night Drive\.wav/)
+  // a named track is named once, and the unnamed one is added
+  const both = { ...stale, media: { ...stale.media, 'music-own': `/lib/music/${ENTRY.ready}` }, music: [...stale.music, { src: 'music-own', from: 3 }] }
+  const n = musicNotes({ cut: both, entries: [ENTRY], today: '2026-11-13', until: null, roots: ROOTS }).notes
+  assert.equal(n.length, 3)
+  assert.match(n.join('\n'), /Quiet Hours/)
+  // music from anywhere else, or from a folder that only starts with the same name, is not subscription music
+  for (const file of ['/elsewhere/own-bed.wav', '/lib/music-other/x.wav', '/lib/sfx/inbox/freesound/x.wav']) {
+    const cut = musicCut([{ src: 'music-quiet-hours', from: 1 }], file)
+    assert.deepEqual(musicNotes({ cut, entries: [ENTRY], today: '2026-11-13', until: null, roots: ROOTS }), { notes: [], problems: [] }, file)
+  }
+})
+
+test('musicChecks: an unnamed cue from the music library gets the licence warning and is named on the music line', () => {
+  const cut = musicCut([{ src: 'music-quiet-hours', from: 1 }], '/lib/music/ready/old-take-0a1b2c3d.wav')
+  const checks = musicChecks({ cut, entries: [ENTRY], today: '2026-11-13', until: null, roots: ROOTS })
+  assert.deepEqual(checks.map((c) => [c.name, c.level]), [['music', 'ok'], ['licence', 'warn']])
+  assert.match(checks[0].text, /not in the music index: old-take-0a1b2c3d\.wav/)
+  assert.deepEqual(checks[0].unindexed, ['/lib/music/ready/old-take-0a1b2c3d.wav'])
+})
 
 // lavfi's sine has amplitude 1/8, so levels are set with volume.
 const sine = (sec) => `sine=f=440:r=48000:d=${sec}`
@@ -220,4 +313,43 @@ test('a file with no audio track says so', { skip }, () => {
   assert.equal(r.status, 1)
   assert.match(r.stderr, /no audio track in .*video-only\.mp4/)
   assert.doesNotMatch(r.stderr, /could not read/)
+})
+
+test('in a video folder whose cut uses a subscription track, mixcheck prints the music line and the warning', { skip }, () => {
+  const v = folder({ music: 'one' })
+  const f = v.make('m.wav', sine(10), 'volume=2.4')
+  const r = v.run(f)
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  assert.match(r.stdout, /^ok {4}music +1 cue, 1 under the voice; subscription: Quiet Hours \(epidemic id 6f1c0a52-1b2c-4d3e-8f90-0a1b2c3d4e5f\)/m)
+  assert.match(r.stdout, /^warn {2}licence +uses Epidemic Sound subscription music; publish only while the subscription is active and the channel is safelisted/m)
+  assert.match(r.stdout, /PASS with warnings/)
+  const j = JSON.parse(v.run(f, '--json').stdout)
+  assert.deepEqual(j.checks.slice(-2).map((c) => c.name), ['music', 'licence'])
+})
+
+test('a cue from the music library that the index does not name gets the licence warning', { skip }, () => {
+  const v = folder({ music: 'stale' })
+  const f = v.make('s.wav', sine(10), 'volume=2.4')
+  const r = v.run(f)
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  assert.match(r.stdout, /^ok {4}music +1 cue, 1 under the voice; not in the music index: old-take-0a1b2c3d\.wav/m)
+  assert.match(r.stdout, /^warn {2}licence +uses Epidemic Sound subscription music/m)
+})
+
+test('a cut with no music gets no music line and no warning', { skip }, () => {
+  const v = folder({ music: 'none' })
+  const f = v.make('n.wav', sine(10), 'volume=2.4')
+  const r = v.run(f)
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  assert.doesNotMatch(r.stdout, /music|subscription|licence/)
+})
+
+test('with no music index, a cue from the music library gets a warning that subscription music was not checked', { skip }, () => {
+  const v = folder({ music: 'no index' })
+  const f = v.make('x.wav', sine(10), 'volume=2.4')
+  const r = v.run(f)
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  assert.match(r.stdout, /^ok {4}music +1 cue, 1 under the voice$/m)
+  assert.match(r.stdout, /^warn {2}licence +there is no music index, so subscription music could not be checked; run yt audio music index/m)
+  assert.match(r.stdout, /PASS with warnings/)
 })

@@ -13,6 +13,7 @@
 // yt cut qa-batch write|submit|fetch|read      bulk frame QA as a batch job (off by default, qa.batch.enabled)
 // yt cut qa [cut.json] [--changed | --beats 3,5] [--gate] [--final] [--baseline] [--preview file.mp4]   the QA gate; exit 1 when it is closed
 // yt cut install-resolve                                       installs the Resolve menu script
+// yt cut probe-music [--measure [wav]]                         the one-time check that Resolve reads music volume keyframes (the owner runs it)
 // yt cut paper [cut.json]                                       the paper edit: the story in words, written to paper-edit.md
 // yt cut calibrate-still [--labels file]                         the still-picture limit against labelled clips
 // The cut list defaults to cut.json in the video folder. yt build runs these in order.
@@ -20,9 +21,10 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
+import { expandHome, loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
 import { readCut } from './lib/cut.mjs'
 import { lint, rawPlacer } from './lib/lint.mjs'
+import { speechOf } from '../audio/lib/speech.mjs'
 import { coverage, decisionsFrom, unreadDecisionLines } from './lib/coverage.mjs'
 import { honesty } from './lib/honesty.mjs'
 import { linePicture } from './lib/picture.mjs'
@@ -42,7 +44,7 @@ import { runQa } from './qa.mjs'
 import { paperEdit } from './lib/paper.mjs'
 import { motionListFor } from './lib/shot-beats.mjs'
 
-const USAGE = 'usage: yt cut lint|story|coverage|honesty|verify|focus|beat|timeline|preview|review|qa|qa-batch [cut.json] [options] | yt cut paper [cut.json] | yt cut install-resolve | yt cut prune-resolve [--keep N] [--apply] | yt cut calibrate-still [--labels file]'
+const USAGE = 'usage: yt cut lint|story|coverage|honesty|verify|focus|beat|timeline|preview|review|qa|qa-batch [cut.json] [options] | yt cut paper [cut.json] | yt cut install-resolve | yt cut probe-music [--measure [wav]] | yt cut prune-resolve [--keep N] [--apply] | yt cut calibrate-still [--labels file]'
 
 function fail(msg, code = 1) {
   console.error(`yt cut: ${msg}`)
@@ -67,7 +69,22 @@ function context(args) {
 
 function runLint(args) {
   const { root, config, file, raw } = context(args)
-  const { problems } = lint(raw, { config, motion: motionShots(root) })
+  // the timed voice's speech, when there is one; before it is timed, lint counts every voiced beat as speech
+  let speech = null
+  let read = null
+  try {
+    read = readCut(raw, { config })
+  } catch { /* a broken cut list: lint names the problems */ }
+  if (read && config.voice?.file) {
+    try {
+      speech = speechOf({ root, config, raw, read })
+    } catch (e) {
+      // not timed yet is normal and quiet; anything else is said once
+      if (!/not timed yet/.test(e.message)) console.log(`warning: the voice timing could not be read, so music overlap counts every voiced beat as speech: ${e.message}`)
+    }
+  }
+  const { problems, warnings } = lint(raw, { config, motion: motionShots(root), speech })
+  for (const w of warnings) console.log(`warning: ${w}`)
   if (!problems.length) {
     // warnings only: beats that cross an unsafe span of their recording (guard 8)
     const ranges = join(config.paths.output, 'verify', 'safe-ranges.json')
@@ -250,6 +267,14 @@ function installResolve() {
   console.log(`  Restart Resolve once; then Workspace > Scripts > ${config.resolve.scriptName}`)
 }
 
+// The music volume probe: written here, run by the owner in Resolve's "yt music probe" project, measured with --measure.
+async function runProbeMusicCmd(args) {
+  let root = null
+  try { root = resolveProjectRoot({ cwd: process.cwd(), env: process.env }) } catch { root = null }
+  const { config } = loadConfig(root)
+  try { process.exitCode = (await import('./probe-music.mjs')).main(args, { root, config, dtd: expandHome(config.fcpxml.dtd.file) }) } catch (e) { fail(e.message) }
+}
+
 async function runPruneCmd(args) {
   let root = null
   try { root = resolveProjectRoot({ cwd: process.cwd(), env: process.env }) } catch (e) { fail(e.message) }
@@ -302,6 +327,7 @@ else if (sub === 'paper') {
 }
 else if (sub === 'install-resolve') installResolve()
 else if (sub === 'prune-resolve') await runPruneCmd(rest)
+else if (sub === 'probe-music') await runProbeMusicCmd(rest)
 else if (sub === 'calibrate-still') {
   let root = null
   try { root = resolveProjectRoot({ cwd: process.cwd(), env: process.env }) } catch {}

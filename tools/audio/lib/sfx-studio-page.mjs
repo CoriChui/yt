@@ -5,17 +5,31 @@
 // with its pitch as the playback rate and a linear fade over its last tailMs, through one master gain that follows the video's
 // volume and mute. The video stays at normal speed, since the cues are timed for it. Every change is saved to the server at once;
 // the server answers how many changes are not applied yet. All links are relative: the token stays in the address bar only.
+//
+// Under the sound lane, the music lane: one bar per music cue from its start beat to its end beat, with the duck drawn inside
+// it, and a dashed bar for each proposed spot with no track yet. The page plays each music cue's track itself at its place in
+// the preview (the preview copy has no music bed), through its own gain node driven by the one envelope (musicEnvelope in
+// music-duck.mjs, embedded from its source), into the same master gain as the sound cues.
 import { fmtTimeline } from '../../roughcut/lib/timeline.mjs';
-import { cueSchedule, limitedGainDb, previewTimeOf, timelineTimeOf } from './sfx-studio-math.mjs';
+import { dbAt, mergeSpeech, musicEnvelope } from './music-duck.mjs';
+import { MUSIC_DEFAULTS } from './music-library.mjs';
+import { cueSchedule, drifted, gainCalls, laneRows, limitedGainDb, musicPlace, previewTimeOf, staleSources, timelineTimeOf } from './sfx-studio-math.mjs';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-/** The status line for n changes not applied, or '' for none. */
-export const statusText = (n) => (n > 0 ? `${n} ${n === 1 ? 'change' : 'changes'} not applied. Run: yt audio sfx apply` : '');
+/** The status line for n sound changes and m music changes not applied, or '' for none. The page embeds it from its source. */
+export function statusText(n, m) {
+  var count = function (k, what) { return k + ' ' + what + (k === 1 ? 'change' : 'changes'); };
+  m = m || 0;
+  if (n > 0 && m > 0) return count(n, 'sound ') + ' and ' + count(m, 'music ') + ' not applied. Run: yt audio sfx apply, then yt audio music apply';
+  if (m > 0) return count(m, 'music ') + ' not applied. Run: yt audio music apply';
+  if (n > 0) return count(n, '') + ' not applied. Run: yt audio sfx apply';
+  return '';
+}
 
 const STYLE = `
-:root{color-scheme:light dark;--bg:#f5f6f8;--card:#fff;--ink:#17191e;--mute:#5f6672;--line:#d9dde3;--accent:#2f6fdb;--cue:#2f6fdb;--changed:#c27a12;--new:#2a8a4a;--meme:#a3a9b3;--warn:#b5462f}
-@media (prefers-color-scheme:dark){:root{--bg:#131519;--card:#1c1f25;--ink:#eceef2;--mute:#9aa2ae;--line:#30353d;--accent:#6d9bf0;--cue:#6d9bf0;--changed:#e0a33c;--new:#5fc47f;--meme:#5b616b;--warn:#e07a62}}
+:root{color-scheme:light dark;--bg:#f5f6f8;--card:#fff;--ink:#17191e;--mute:#5f6672;--line:#d9dde3;--accent:#2f6fdb;--cue:#2f6fdb;--changed:#c27a12;--new:#2a8a4a;--meme:#a3a9b3;--warn:#b5462f;--music:#7a55c7;--musicbg:#ece6f8}
+@media (prefers-color-scheme:dark){:root{--bg:#131519;--card:#1c1f25;--ink:#eceef2;--mute:#9aa2ae;--line:#30353d;--accent:#6d9bf0;--cue:#6d9bf0;--changed:#e0a33c;--new:#5fc47f;--meme:#5b616b;--warn:#e07a62;--music:#a78bea;--musicbg:#2a2440}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,sans-serif}
 .wrap{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;max-width:1440px;margin:0 auto;padding:16px 20px 32px}
@@ -59,6 +73,23 @@ input[type=range]{width:100%}
 #alts .acts{grid-column:2;grid-row:1/span 2;display:flex;gap:4px;align-items:center}
 .star{min-width:30px}.star[aria-pressed=true]{color:var(--changed);border-color:var(--changed)}
 .msg{font-size:13px;color:var(--mute);white-space:pre-line}.msg.err{color:var(--warn)}.msg:empty{display:none}
+#mlane{position:relative;height:40px;background:var(--card);border:1px solid var(--line);border-radius:8px;cursor:pointer;overflow:hidden;user-select:none}
+#mbars{position:absolute;left:8px;right:8px;top:5px;bottom:5px}
+#mplayhead{position:absolute;top:0;bottom:0;left:0;width:0;margin:0 8px;border-left:2px solid var(--warn);pointer-events:none}
+.mbar{position:absolute;height:28px;min-height:0;padding:0 8px;border:1px solid var(--music);border-radius:5px;background:var(--musicbg);overflow:hidden;text-align:left;font-size:12px;white-space:nowrap;text-overflow:ellipsis}
+.mbar .mt{position:relative;z-index:1}.mbar .uv{position:relative;z-index:1;margin-left:6px;color:var(--music);font-weight:600}
+.mbar .duck{position:absolute;left:0;top:3px;width:100%;height:calc(100% - 6px);pointer-events:none;overflow:visible}
+.mbar .duck polyline{fill:none;stroke:var(--music);stroke-width:1.5}
+.mbar.changed{border-color:var(--changed)}.mbar.new{border-color:var(--new)}.mbar.on{outline:2px solid var(--ink);outline-offset:1px}
+.mbar.spot{border:1px dashed var(--mute);background:transparent;color:var(--mute)}
+.grip{position:absolute;top:0;bottom:0;width:8px;cursor:ew-resize;z-index:2}.grip.l{left:0}.grip.r{right:0}
+#medit{display:contents}#medit[hidden]{display:none}
+#mfind{display:flex;gap:6px}#mfind input{min-width:0;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:4px 8px}#mq{flex:1}#mbpm{width:84px}
+#malts{list-style:none;margin:0;padding:0;display:grid;gap:4px;max-height:40vh;overflow:auto}
+#malts li{display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:6px 8px;border:1px solid var(--line);border-radius:6px}
+#malts li.used{border-color:var(--accent)}#malts li.proposed .nm::after{content:" (proposed)";color:var(--music);font-size:12px}
+#malts .meta{grid-column:1;font-size:12px;color:var(--mute)}#malts .acts{grid-column:2;grid-row:1/span 2;display:flex;gap:4px;align-items:center}
+.sw{display:flex;align-items:center;gap:8px}
 `;
 
 // the page's script; the math functions and D (the data) are put in front of it
@@ -66,6 +97,7 @@ const SCRIPT = `
 var $=function(id){return document.getElementById(id)};
 var video=$('v'),lane=$('lane'),marks=$('marks'),head=$('playhead'),ruler=$('ruler');
 var cues=D.cues,sel=null,actx=null,loaded={},loading={},playing=new Map(),audition=null,saveTimer=null,altList=[];
+var schanges=D.changes,mchanges=D.music.changes;
 var LOOK=0.6;
 function fmt(s){return fmtTimeline(s)}
 function round3(x){return Math.round(x*1000)/1000}
@@ -79,7 +111,7 @@ function stateOf(c){
  if(!b||c.id!==undefined||c.file!==b.file||Math.abs(c.at-b.at)>0.0005||c.gain!==b.gain||(c.pitch||0)!==(b.pitch||0))return 'changed';
  return '';
 }
-function setStatus(n,err){var s=$('status');s.className=err?'err':'';s.textContent=err||(n>0?n+(n===1?' change':' changes')+' not applied. Run: yt audio sfx apply':'')}
+function setStatus(n,err){if(!err)schanges=n;var s=$('status');s.className=err?'err':'';s.textContent=err||statusText(schanges,mchanges)}
 
 // sound
 function ctx(){
@@ -124,8 +156,8 @@ function tick(){
   playing.set(c,s?startNode(buf,c.sound,c,s,actx.currentTime):null);
  });
 }
-function stopAll(){playing.forEach(stopNode);playing.clear()}
-function resync(){stopAll();tick()}
+function stopAll(){playing.forEach(stopNode);playing.clear();mstopAll()}
+function resync(){stopAll();tick();mtick()}
 function restart(c){if(playing.has(c)){stopNode(playing.get(c));playing.delete(c)}tick()}
 function hear(snd,c){
  stopNode(audition);audition=null;
@@ -135,8 +167,8 @@ function hear(snd,c){
   if(s){stopNode(audition);audition=startNode(buf,snd,c,s,ctx().currentTime)}
  }).catch(function(e){msg('altmsg',e.message,true)});
 }
-setInterval(tick,150);
-video.addEventListener('play',function(){ctx();preloadAll();resync()});
+setInterval(function(){tick();mtick()},150);
+video.addEventListener('play',function(){ctx();preloadAll();mpreloadAll();resync()});
 ['playing','seeked'].forEach(function(e){video.addEventListener(e,resync)});
 ['pause','seeking','waiting','ended','emptied'].forEach(function(e){video.addEventListener(e,stopAll)});
 // the cues are timed for normal speed: any other speed is set back to 1, and the cues are placed again
@@ -174,16 +206,17 @@ lane.addEventListener('click',function(e){
 function seekTo(t){video.currentTime=Math.max(0,previewTimeOf(t,D.beats))}
 function playheadAt(){return Math.min(D.total,timelineTimeOf(video.currentTime||0,D.beats))}
 (function frame(){var t=playheadAt();head.style.left=pct(t);$('clock').textContent=fmt(t)+' / '+fmt(D.total);requestAnimationFrame(frame)})();
-window.addEventListener('resize',function(){renderRuler();renderLane()});
+window.addEventListener('resize',function(){renderRuler();renderLane();renderMusic()});
 
 // the panel
 function msg(id,text,err){var m=$(id);m.textContent=text||'';m.className='msg'+(err?' err':'')}
 function select(c){
  if(sel&&sel.pending&&sel!==c)sel=null;
+ mdeselect();
  sel=c;$('empty').hidden=true;$('edit').hidden=false;
  $('q').value='';msg('inboxmsg','');fill();renderLane();loadAlts('');
 }
-function closePanel(){stopNode(audition);audition=null;sel=null;$('edit').hidden=true;$('empty').hidden=false;renderLane()}
+function closePanel(){stopNode(audition);audition=null;sel=null;$('edit').hidden=true;mdeselect();$('empty').hidden=false;renderLane()}
 function fill(){
  var c=sel,snd=c.sound;
  $('ptitle').textContent=(c.pending?'New cue at ':'Cue at ')+fmt(c.at);
@@ -298,7 +331,7 @@ window.addEventListener('pagehide',function(){if(saveTimer){clearTimeout(saveTim
 // keys
 window.addEventListener('keydown',function(e){
  var t=e.target,tag=t&&t.tagName,typing=tag==='TEXTAREA'||(tag==='INPUT'&&t.type!=='range');
- if(e.key==='Escape'){if(sel){e.preventDefault();closePanel()}return}
+ if(e.key==='Escape'){if(sel||msel){e.preventDefault();closePanel()}return}
  if(typing||e.metaKey||e.ctrlKey||e.altKey)return;
  if(e.key===' '){e.preventDefault();if(video.paused)video.play();else video.pause();return}
  if(tag==='INPUT')return;
@@ -314,15 +347,376 @@ window.addEventListener('keydown',function(e){
 renderRuler();renderLane();
 `;
 
+// the music lane's script, after the sound lane's (it uses its helpers: $, ctx, load, masterOf, stopNode, seekTo, playheadAt, post)
+const MSCRIPT = `
+// the music lane: M is D.music; each cue { from, to (null: a sting), gain, fadeIn, fadeOut, in, underVoice, src or id, base?, sound }
+var M=D.music,mcues=M.cues,msel=null,mplaying=new Map(),mflat=false,maudition=null,msaveTimer=null,maltList=[],drag=null,justDragged=false;
+// decoded tracks, kept only while a cue uses them (a 3 minute track is about 70 MB decoded); auditions are never kept
+var mloaded={},mloading={},DRIFT=0.05;
+var mlane=$('mlane'),mbars=$('mbars'),mhead=$('mplayhead'),NB=D.beats.length;
+// speech in preview seconds, the clock the preview and this page play on (the preview's bed does the same)
+var speechP=(M.speech||[]).map(function(x){return{start:previewTimeOf(x.start,D.beats),end:previewTimeOf(x.end,D.beats)}});
+function clampN(x,lo,hi){return Math.min(hi,Math.max(lo,x))}
+function noEnd(c){return c.to===null||c.to===undefined}
+function tlEndOf(b){var x=D.beats[b-1];return x.tlStart+x.tlLen}
+function beatsText(from,to){return to===null||to===undefined?'from beat '+from:(from===to?'beat '+from:'beats '+from+' to '+to)}
+function mlenOf(c){return c.sound&&c.sound.durSec!==null&&c.sound.durSec!==undefined?c.sound.durSec:null}
+function mplace(c){
+ var f=mlenOf(c),cc=c;
+ if(f===null&&noEnd(c))cc={from:c.from,to:c.from,in:c.in,fadeIn:c.fadeIn,fadeOut:c.fadeOut};
+ return musicPlace(cc,D.beats,f===null?Infinity:f);
+}
+// the one envelope; flat: as if nobody spoke (Hear without duck), the fades kept
+function menvelope(c,flat){var p=mplace(c);return musicEnvelope({startSec:p.startSec,durSec:p.durSec,gain:c.gain,fadeIn:p.fadeIn,fadeOut:p.fadeOut,underVoice:c.underVoice},flat?[]:speechP,M.duck)}
+function mspan(c){
+ var p=mplace(c),t0=D.beats[c.from-1].tlStart,to=noEnd(c)?null:c.to;
+ var full=to!==null&&Math.abs(p.durSec-(D.beats[to-1].pStart+D.beats[to-1].pLen-p.startSec))<1e-6;
+ return{t0:t0,t1:full?tlEndOf(to):timelineTimeOf(p.startSec+Math.max(0,p.durSec),D.beats),p:p};
+}
+function mtitle(c){return c.sound?c.sound.title:'no track yet'}
+function mstateOf(c){
+ if(c.base===undefined)return 'new';
+ var b=M.base[c.base],n=function(x){return x===null||x===undefined?null:x},near=function(x,y){return Math.abs(x-y)<=0.0005};
+ if(!b||c.id!==undefined||c.src!==b.src||c.from!==b.from||n(c.to)!==n(b.to)||c.gain!==b.gain||!near(c.fadeIn,b.fadeIn)||!near(c.fadeOut,b.fadeOut)||!near(c.in,b.in)||c.underVoice!==b.underVoice)return 'changed';
+ return '';
+}
+function wpct(d){return Math.min(100,Math.max(0,d/D.total*100))+'%'}
+function mspotOf(c){
+ if(c.spot!==undefined)return c.spot;
+ var to=noEnd(c)?c.from:c.to;
+ for(var i=0;i<M.spots.length;i++)if(M.spots[i].from<=to&&M.spots[i].to>=c.from)return M.spots[i].n;
+ return null;
+}
+function spotOpen(s){return !mcues.some(function(c){var to=noEnd(c)?c.from:c.to;return c.from<=s.to&&to>=s.from})}
+
+// the lane: bars on rows, so two cues that overlap are both seen
+function duckSvg(c,sp){
+ var pts=menvelope(c,false),w=sp.t1-sp.t0;
+ if(!(w>0)||!pts.length)return null;
+ var ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),pl=document.createElementNS(ns,'polyline');
+ svg.setAttribute('viewBox','0 0 1000 100');svg.setAttribute('preserveAspectRatio','none');svg.setAttribute('aria-hidden','true');svg.setAttribute('class','duck');
+ // 0 dB at the top of the bar, floorDb at the bottom
+ pl.setAttribute('points',pts.map(function(q){var x=(timelineTimeOf(q.t,D.beats)-sp.t0)/w*1000,y=clampN(q.db/M.duck.floorDb*100,0,100);return x.toFixed(1)+','+y.toFixed(1)}).join(' '));
+ pl.setAttribute('vector-effect','non-scaling-stroke');
+ svg.appendChild(pl);return svg;
+}
+function renderMusic(){
+ mbars.textContent='';
+ var items=mcues.map(function(c,i){return{c:c,i:i,sp:mspan(c)}});
+ M.spots.forEach(function(s){if(spotOpen(s))items.push({s:s,sp:{t0:D.beats[s.from-1].tlStart,t1:tlEndOf(s.to)}})});
+ var rows=laneRows(items.map(function(it){return it.sp})),nrows=0;
+ items.forEach(function(it,k){
+  var row=rows[k];nrows=Math.max(nrows,row+1);
+  var b=document.createElement('button'),t=document.createElement('span'),label,st='';
+  b.type='button';b.style.left=pct(it.sp.t0);b.style.width=wpct(it.sp.t1-it.sp.t0);b.style.top=(row*32)+'px';t.className='mt';
+  if(it.s){
+   var s=it.s;b.className='mbar spot';b.dataset.spot=s.n;
+   label='Proposed music spot '+fmt(it.sp.t0)+' to '+fmt(it.sp.t1)+', '+beatsText(s.from,s.to)+': '+(s.mood||'no mood given')+', '+s.candidates+(s.candidates===1?' candidate':' candidates');
+   t.textContent=s.mood||'proposed spot';b.appendChild(t);
+  }else{
+   var c=it.c;st=mstateOf(c);
+   b.className='mbar'+(c.underVoice?' voice':'')+(st?' '+st:'')+(c===msel?' on':'');b.dataset.i=it.i;
+   label='Music '+fmt(it.sp.t0)+' to '+fmt(it.sp.t1)+', '+beatsText(c.from,c.to)+': '+mtitle(c)+(c.underVoice?', under the voice':'');
+   t.textContent=mtitle(c);b.appendChild(t);
+   if(c.underVoice){var u=document.createElement('span');u.className='uv';u.textContent='under the voice';b.appendChild(u)}
+   var svg=duckSvg(c,it.sp);if(svg)b.appendChild(svg);
+   var gl=document.createElement('span');gl.className='grip l';gl.dataset.edge='from';b.appendChild(gl);
+   if(!noEnd(c)){var gr=document.createElement('span');gr.className='grip r';gr.dataset.edge='to';b.appendChild(gr)}
+  }
+  b.setAttribute('aria-label',label);b.title=label+(st?' ('+(st==='new'?'added':'changed')+')':'');
+  mbars.appendChild(b);
+ });
+ mlane.style.height=(Math.max(1,nrows)*32+8)+'px';
+}
+function laneTime(x){var r=mbars.getBoundingClientRect();return clampN((x-r.left)/r.width,0,1)*D.total}
+mlane.addEventListener('click',function(e){
+ if(justDragged){justDragged=false;return}
+ var b=e.target.closest('.mbar');
+ if(b){
+  if(b.dataset.spot!==undefined)return openSpot(+b.dataset.spot);
+  var c=mcues[+b.dataset.i];mselect(c);seekTo(D.beats[c.from-1].tlStart);return;
+ }
+ seekTo(laneTime(e.clientX));
+});
+// drag a bar's ends: the start snaps to beat starts, the end to beat ends
+// the lane holds the pointer while dragging (the bars are drawn again as it moves), so the drag never sticks
+mlane.addEventListener('pointerdown',function(e){
+ justDragged=false;
+ var g=e.target.closest('.grip');if(!g)return;
+ var b=g.closest('.mbar');drag={c:mcues[+b.dataset.i],edge:g.dataset.edge,moved:false};e.preventDefault();
+ try{mlane.setPointerCapture(e.pointerId)}catch(x){}
+});
+mlane.addEventListener('pointermove',function(e){
+ if(!drag)return;
+ var c=drag.c,t=laneTime(e.clientX),best=1,d=Infinity,i,a;
+ if(drag.edge==='from'){
+  for(i=1;i<=NB;i++){a=Math.abs(D.beats[i-1].tlStart-t);if(a<d){d=a;best=i}}
+  best=Math.min(best,noEnd(c)?NB:c.to);
+  if(best!==c.from){c.from=best;drag.moved=true;renderMusic();if(c===msel)mfill()}
+ }else{
+  for(i=1;i<=NB;i++){a=Math.abs(tlEndOf(i)-t);if(a<d){d=a;best=i}}
+  best=Math.max(best,c.from);
+  if(best!==c.to){c.to=best;drag.moved=true;renderMusic();if(c===msel)mfill()}
+ }
+});
+// up: the pointer was let go (not cancelled). A grip pressed and let go without a move is a click on its bar: the lane holds
+// the pointer, so the click that follows lands on the lane, not the bar, and is ignored
+function endDrag(up){
+ var d=drag;drag=null;
+ if(!d)return false;
+ if(d.moved){mrestart(d.c);msave()}
+ else if(up===true){mselect(d.c);seekTo(D.beats[d.c.from-1].tlStart)}
+ return true;
+}
+// justDragged eats that one click; the next press clears it, in case no click came
+mlane.addEventListener('pointerup',function(){if(endDrag(true))justDragged=true});
+['pointercancel','lostpointercapture'].forEach(function(t){mlane.addEventListener(t,function(){endDrag(false)})});
+(function mframe(){mhead.style.left=pct(playheadAt());requestAnimationFrame(mframe)})();
+
+// playing: each cue's track at its place in the preview, through its own gain node, into the one master
+function msrcOf(c){return c.sound&&c.sound.src&&!c.sound.missing?c.sound.src:null}
+// fetched and decoded, kept nowhere: auditions use this, so trying alternatives never piles up decoded tracks
+function mdecode(src){return fetch(src).then(function(r){if(!r.ok)throw new Error('could not load '+src);return r.arrayBuffer()}).then(function(b){return ctx().decodeAudioData(b)})}
+function mused(src){return mcues.some(function(c){return msrcOf(c)===src})}
+// a cue's track, kept while some cue uses it
+function mload(src){
+ if(mloaded[src])return Promise.resolve(mloaded[src]);
+ if(!mloading[src])mloading[src]=mdecode(src).then(function(buf){delete mloading[src];if(mused(src))mloaded[src]=buf;return buf},function(e){delete mloading[src];throw e});
+ return mloading[src];
+}
+// drops the decoded tracks no cue uses any more (after a swap, a back, a remove)
+function mprune(){staleSources(Object.keys(mloaded),mcues).forEach(function(s){delete mloaded[s]})}
+// a track that would not load is not asked for again until its cue gets another track
+function mfail(src){
+ var title=src;
+ mcues.forEach(function(c){if(msrcOf(c)===src){c.failedSrc=src;title=mtitle(c)}});
+ setStatus(schanges,'Could not load the music track '+title+'; it does not play here.');
+}
+function mwant(c){var s=msrcOf(c);if(!s||c.failedSrc===s||mloaded[s]||mloading[s])return;mload(s).catch(function(){mfail(s)})}
+function mpreloadAll(){mcues.forEach(mwant)}
+function mstart(buf,c,p,nowP,ctxNow){
+ var ac=ctx(),src=ac.createBufferSource(),g=ac.createGain(),into=Math.max(0,nowP-p.startSec),wait=Math.max(0,p.startSec-nowP);
+ src.buffer=buf;
+ gainCalls(menvelope(c,mflat&&c===msel),nowP,ctxNow,dbAt).forEach(function(k){g.gain[k.fn](k.value,k.at)});
+ src.connect(g);g.connect(masterOf());
+ src.start(ctxNow+wait,(c.in||0)+into,Math.max(0,p.durSec-into));
+ return src;
+}
+function mtick(){
+ if(!actx||video.paused||video.seeking||video.readyState<3)return;
+ var now=video.currentTime,at=actx.currentTime;
+ // a cue that drifted from the video (a stall, a slow frame) is placed again from where the video is
+ mplaying.forEach(function(v,c){if(v&&drifted(v.p0,v.ctx0,at,now,DRIFT)){stopNode(v.node);mplaying.delete(c)}});
+ mcues.forEach(function(c){
+  var s=msrcOf(c);if(!s||mplaying.has(c)||c.failedSrc===s)return;
+  var buf=mloaded[s];if(!buf){mwant(c);return}
+  var p=mplace(c);
+  if(!(p.durSec>0)||now>=p.startSec+p.durSec-1e-3){mplaying.set(c,null);return}
+  if(p.startSec-now>LOOK)return;
+  mplaying.set(c,{node:mstart(buf,c,p,now,at),p0:now,ctx0:at});
+ });
+}
+function mstopCue(c){var v=mplaying.get(c);if(v)stopNode(v.node);mplaying.delete(c)}
+function mstopAll(){mplaying.forEach(function(v){if(v)stopNode(v.node)});mplaying.clear()}
+function mrestart(c){mstopCue(c);mtick()}
+function mstopHear(){stopNode(maudition);maudition=null;$('mhere').textContent='Play from here'}
+function mhear(snd,gain,from){
+ mstopHear();
+ if(!snd||!snd.src)return;
+ (mloaded[snd.src]?Promise.resolve(mloaded[snd.src]):mdecode(snd.src)).then(function(buf){
+  var ac=ctx(),s=ac.createBufferSource(),g=ac.createGain();
+  s.buffer=buf;g.gain.setValueAtTime(Math.pow(10,gain/20),ac.currentTime);s.connect(g);g.connect(masterOf());
+  mstopHear();s.start(ac.currentTime,clampN(from,0,buf.duration));maudition=s;$('mhere').textContent='Stop';
+  s.onended=function(){if(maudition===s)mstopHear()};
+ }).catch(function(e){msg('maltmsg',e.message,true)});
+}
+video.addEventListener('play',mstopHear);
+
+// the panel
+function mdeselect(){
+ if(!msel)return;
+ mstopHear();
+ var was=msel;msel=null;
+ if(mflat){mflat=false;mrestart(was)}
+ $('medit').hidden=true;renderMusic();
+}
+function mselect(c){
+ if(msel&&msel!==c)mdeselect();
+ if(sel){stopNode(audition);audition=null;sel=null;$('edit').hidden=true;renderLane()}
+ msel=c;$('empty').hidden=true;$('medit').hidden=false;$('mq').value='';
+ mfill();renderMusic();mloadAlts();
+}
+function newCue(from,to){return{from:from,to:to,gain:-12,fadeIn:0.5,fadeOut:1,in:0,underVoice:false,sound:null,pending:true}}
+function openSpot(n){
+ var s=M.spots.find(function(x){return x.n===n});if(!s)return;
+ var c=newCue(s.from,s.to);c.spot=n;mselect(c);seekTo(D.beats[s.from-1].tlStart);
+}
+function barSec(c){return c.sound&&c.sound.bpm?4*60/c.sound.bpm:null}
+function mfill(){
+ var c=msel,snd=c.sound,dur=mlenOf(c),sp=mspan(c),s=null,n=mspotOf(c),i;
+ for(i=0;i<M.spots.length;i++)if(M.spots[i].n===n)s=M.spots[i];
+ $('mptitle').textContent=(c.pending?'New music at ':'Music at ')+fmt(sp.t0);
+ $('mname').textContent=snd?snd.title:'No track yet: pick one below.';
+ $('mmeta').textContent=snd?[snd.licence,snd.bpm?snd.bpm+' BPM':'',dur!==null?fmt(dur):'',snd.missing?'the file is missing, so it does not play here':''].filter(Boolean).join(' · '):'';
+ var notes=[];
+ if(s&&s.mood)notes.push('Proposed for this spot: '+s.mood);
+ if(s&&s.ask)notes.push('The brief asks for music under the voice here: '+s.ask);
+ msg('mask',notes.join('\\n'));
+ $('mbeats').textContent=beatsText(c.from,c.to)+', '+fmt(sp.t0)+' to '+fmt(sp.t1);
+ $('mfrom-').disabled=c.from<=1;$('mfrom+').disabled=c.from>=(noEnd(c)?NB:c.to);
+ $('mto-').disabled=noEnd(c)||c.to<=c.from;$('mto+').disabled=noEnd(c)||c.to>=NB;
+ var mi=$('min');mi.max=dur!==null?Math.max(0,dur-0.1).toFixed(1):'0';mi.value=c.in;mi.disabled=dur===null;$('minv').textContent=fmt(c.in);
+ var bs=barSec(c);$('minbar-').hidden=!bs;$('minbar+').hidden=!bs;
+ $('mgain').value=c.gain;$('mgainv').textContent=c.gain+' dB';
+ $('mfadein').value=c.fadeIn;$('mfadeinv').textContent=c.fadeIn.toFixed(1)+' s';
+ $('mfadeout').value=c.fadeOut;$('mfadeoutv').textContent=c.fadeOut.toFixed(1)+' s';
+ $('munder').checked=!!c.underVoice;
+ var under=c.underVoice?'drops '+(-M.duck.depthDb)+' dB (to '+Math.round(Math.max(M.duck.floorDb,c.gain+M.duck.depthDb))+' dB)':'goes silent';
+ $('mundernote').textContent=M.speech?'Under speech this cue '+under+' and comes back in the pauses.':'No voice timing yet: nothing ducks. Once the voice is timed, this cue '+under+' under speech.';
+ $('mflat').setAttribute('aria-pressed',mflat?'true':'false');
+ var b=c.base!==undefined?M.base[c.base]:null;$('morig').hidden=!(b&&mstateOf(c)==='changed');
+ $('mremove').hidden=!!c.pending;$('mplay').disabled=!msrcOf(c);$('mhere').disabled=!msrcOf(c);
+}
+function mchanged(c){if(c.pending)return mfill();mprune();mfill();renderMusic();mrestart(c);msave()}
+function inMax(c){var d=mlenOf(c);return d===null?Infinity:Math.max(0,d-0.001)}
+function setIn(v){var c=msel;c.in=round3(clampN(v,0,inMax(c)));mchanged(c)}
+$('min').addEventListener('input',function(){setIn(+this.value)});
+$('min-1').addEventListener('click',function(){setIn(msel.in-1)});
+$('min+1').addEventListener('click',function(){setIn(msel.in+1)});
+$('minbar-').addEventListener('click',function(){var b=barSec(msel);if(b)setIn(msel.in-b)});
+$('minbar+').addEventListener('click',function(){var b=barSec(msel);if(b)setIn(msel.in+b)});
+$('mhere').addEventListener('click',function(){if(maudition)mstopHear();else{ctx();mhear(msel.sound,msel.gain,msel.in)}});
+$('mplay').addEventListener('click',function(){ctx();seekTo(D.beats[msel.from-1].tlStart);video.play()});
+$('mgain').addEventListener('input',function(){msel.gain=+this.value;mchanged(msel)});
+$('mfadein').addEventListener('input',function(){msel.fadeIn=round3(+this.value);mchanged(msel)});
+$('mfadeout').addEventListener('input',function(){msel.fadeOut=round3(+this.value);mchanged(msel)});
+$('munder').addEventListener('change',function(){msel.underVoice=this.checked;mchanged(msel)});
+function moveBeat(edge,n){
+ var c=msel;
+ if(edge==='from')c.from=clampN(c.from+n,1,noEnd(c)?NB:c.to);else if(!noEnd(c))c.to=clampN(c.to+n,c.from,NB);
+ mchanged(c);
+}
+$('mfrom-').addEventListener('click',function(){moveBeat('from',-1)});
+$('mfrom+').addEventListener('click',function(){moveBeat('from',1)});
+$('mto-').addEventListener('click',function(){moveBeat('to',-1)});
+$('mto+').addEventListener('click',function(){moveBeat('to',1)});
+// heard flat until clicked again; never saved
+$('mflat').addEventListener('click',function(){mflat=!mflat;mfill();mrestart(msel)});
+$('morig').addEventListener('click',function(){
+ var c=msel,b=c.base!==undefined?M.base[c.base]:null;if(!b)return;
+ ['from','to','gain','fadeIn','fadeOut','in','underVoice','sound'].forEach(function(k){c[k]=b[k]});
+ delete c.id;c.src=b.src;mwant(c);
+ mchanged(c);mrenderAlts(maltList);
+});
+$('mremove').addEventListener('click',function(){
+ var c=msel,i=mcues.indexOf(c);if(i<0)return;
+ mstopCue(c);
+ mcues.splice(i,1);mprune();mdeselect();$('empty').hidden=false;msave();
+});
+$('mclose').addEventListener('click',function(){mdeselect();$('empty').hidden=false});
+$('madd').addEventListener('click',function(){
+ var t=playheadAt(),b=1;for(var i=1;i<=NB;i++)if(D.beats[i-1].tlStart<=t+1e-6)b=i;
+ mselect(newCue(b,b));$('mq').focus();
+});
+
+// alternatives: the spot's proposed candidates first, then the library by shared words
+function altSound(a){return{title:a.title,licence:a.licence,bpm:a.bpm,durSec:a.durSec,src:'track/'+encodeURIComponent(a.id)}}
+function mloadAlts(){
+ var c=msel,p=new URLSearchParams(),n=mspotOf(c),q=$('mq').value.trim(),bpm=$('mbpm').value.replace(/\\s+/g,'');
+ if(n!==null)p.set('spot',n);
+ if(c.id!==undefined)p.set('id',c.id);else if(c.src!==undefined)p.set('src',c.src);
+ if(q)p.set('q',q);
+ if(bpm)p.set('bpm',bpm);
+ fetch('music-alternatives?'+p).then(function(r){return r.json()}).then(function(list){if(msel===c)mrenderAlts(Array.isArray(list)?list:[],list.error)})
+  .catch(function(){msg('maltmsg','Could not reach the studio. Is it still running?',true)});
+}
+function mrenderAlts(list,note){
+ maltList=list;var ul=$('malts');ul.textContent='';
+ msg('maltmsg',note||(list.length?'':'No matches. Try other words or a mood.'));
+ list.forEach(function(a){
+  var li=document.createElement('li'),nm=document.createElement('span'),meta=document.createElement('span'),acts=document.createElement('span');
+  li.className=(msel&&msel.id===a.id?'used ':'')+(a.proposed?'proposed':'');
+  nm.className='nm';nm.textContent=a.title;
+  meta.className='meta';meta.textContent=[a.licence,a.bpm?a.bpm+' BPM':'',fmt(a.durSec),(a.moods||[]).join(', '),a.in!==null&&a.in!==undefined?'suggested in '+fmt(a.in):''].filter(Boolean).join(' · ');
+  acts.className='acts';
+  var play=document.createElement('button'),use=document.createElement('button');
+  play.type=use.type='button';play.textContent='Play';use.textContent='Use';
+  play.addEventListener('click',function(){ctx();mhear(altSound(a),msel?msel.gain:-12,a.in||0)});
+  use.addEventListener('click',function(){
+   var c=msel;c.id=a.id;delete c.src;c.sound=altSound(a);
+   if(a.in!==null&&a.in!==undefined)c.in=a.in;
+   c.in=round3(clampN(c.in,0,inMax(c)));
+   if(c.pending){delete c.pending;delete c.spot;mcues.push(c)}
+   mchanged(c);mwant(c);mrenderAlts(maltList);
+  });
+  acts.appendChild(play);acts.appendChild(use);
+  li.appendChild(nm);li.appendChild(acts);li.appendChild(meta);ul.appendChild(li);
+ });
+}
+$('mfind').addEventListener('submit',function(e){e.preventDefault();mloadAlts()});
+
+// saving: the whole music list at once; the answer is the count of music changes not applied
+function mbody(){return JSON.stringify({proposed:mcues.map(function(c){
+ var o={from:c.from,gain:c.gain,fadeIn:c.fadeIn,fadeOut:c.fadeOut,in:c.in,underVoice:!!c.underVoice};
+ if(!noEnd(c))o.to=c.to;
+ if(c.id!==undefined)o.id=c.id;else o.src=c.src;
+ if(c.base!==undefined)o.base=c.base;
+ return o})})}
+function msave(){clearTimeout(msaveTimer);msaveTimer=setTimeout(mpush,200)}
+function mpush(){msaveTimer=null;post('music-picks',mbody()).then(function(x){if(x.ok){mchanges=x.j.changes;setStatus(schanges)}else setStatus(0,'Music not saved: '+x.j.error)})}
+window.addEventListener('pagehide',function(){if(msaveTimer){clearTimeout(msaveTimer);msaveTimer=null;navigator.sendBeacon('music-picks',new Blob([mbody()],{type:'text/plain'}))}});
+
+renderMusic();
+`;
+
+const NO_MUSIC = { cues: [], base: [], speech: null, duck: MUSIC_DEFAULTS.duck, spots: [], changes: 0 };
+const beatsText = (from, to) => (to === null || to === undefined ? `from beat ${from}` : from === to ? `beat ${from}` : `beats ${from} to ${to}`);
+
+/** A music cue's place on the timeline: { t0, t1 }, by the same math as the page (musicPlace, then back to timeline time). */
+function musicSpan(c, beats) {
+  const f = c.sound?.durSec ?? null;
+  const noEnd = c.to === null || c.to === undefined;
+  const p = musicPlace(f === null && noEnd ? { ...c, to: c.from } : c, beats, f === null ? Infinity : f);
+  const t0 = beats[c.from - 1].tlStart;
+  const end = (b) => beats[b - 1].tlStart + beats[b - 1].tlLen;
+  const full = !noEnd && Math.abs(p.durSec - (beats[c.to - 1].pStart + beats[c.to - 1].pLen - p.startSec)) < 1e-6;
+  return { t0, t1: full ? end(c.to) : timelineTimeOf(p.startSec + Math.max(0, p.durSec), beats) };
+}
+
+/** The music lane as first drawn (the script draws it again with the duck line): one bar per cue, a dashed bar per open spot. */
+function musicBars(music, beats, total) {
+  const pos = (t0, t1) => `left:${Math.min(100, Math.max(0, (t0 / (total || 1)) * 100))}%;width:${Math.min(100, Math.max(0, ((t1 - t0) / (total || 1)) * 100))}%`;
+  const bars = music.cues.map((c, i) => {
+    const { t0, t1 } = musicSpan(c, beats);
+    const title = c.sound?.title ?? 'no track yet';
+    const label = `Music ${fmtTimeline(t0)} to ${fmtTimeline(t1)}, ${beatsText(c.from, c.to)}: ${title}${c.underVoice ? ', under the voice' : ''}`;
+    return `<button type="button" class="mbar${c.underVoice ? ' voice' : ''}" data-i="${i}" style="${pos(t0, t1)}" aria-label="${esc(label)}"><span class="mt">${esc(title)}</span></button>`;
+  });
+  const used = (s) => music.cues.some((c) => c.from <= s.to && (c.to ?? c.from) >= s.from);
+  for (const s of music.spots) {
+    if (used(s)) continue;
+    const t0 = beats[s.from - 1].tlStart;
+    const t1 = beats[s.to - 1].tlStart + beats[s.to - 1].tlLen;
+    const label = `Proposed music spot ${fmtTimeline(t0)} to ${fmtTimeline(t1)}, ${beatsText(s.from, s.to)}: ${s.mood || 'no mood given'}, ${s.candidates} ${s.candidates === 1 ? 'candidate' : 'candidates'}`;
+    bars.push(`<button type="button" class="mbar spot" data-spot="${s.n}" style="${pos(t0, t1)}" aria-label="${esc(label)}"><span class="mt">${esc(s.mood || 'proposed spot')}</span></button>`);
+  }
+  return bars.join('');
+}
+
 /**
  * The page. cues: the proposed cues, each with `sound` = { name, source, licence, durSec, peakDb, region, src, missing? } (src a
  * relative link, or null for a meme or a missing file). base: the cut's cues with `at` in seconds, to mark changed ones, each with
  * its own `sound` (null for a meme) for "Back to the cut's sound".
  * beats: [{ tlStart, pStart, tlLen, pLen }]. total: the timeline's length. changes: the server's count of changes not applied.
  * voicePeak and ceilingDb: null with no voice. alternatives: how many the panel lists at most.
+ * music: { cues, base, speech, duck, spots, changes }. cues: the music picks, each { from, to (null for a sting), gain, fadeIn,
+ * fadeOut, in, underVoice, src or id, base?, sound: { title, licence, bpm, durSec, src, missing? } }; base: the cut's own cues
+ * the same way (for "Back to the cut's music"); speech: [{ start, end }] in timeline seconds, or null with no voice timing;
+ * duck: audio.music.duck; spots: the proposal's spots { n, from, to, mood, ask, underVoice, candidates (a count) }; changes:
+ * the server's count of music changes not applied.
  */
-export function studioPage({ title, cutName, beats, total, cues, base = [], changes = 0, voicePeak, ceilingDb, tailMs, frameSec, alternatives, freesoundMaxSec }) {
-  const data = JSON.stringify({ beats, total, cues, base, voicePeak, ceilingDb, tailMs, frameSec, freesoundMaxSec }).replace(/</g, '\\u003c');
+export function studioPage({ title, cutName, beats, total, cues, base = [], changes = 0, voicePeak, ceilingDb, tailMs, frameSec, alternatives, freesoundMaxSec, music = NO_MUSIC }) {
+  const data = JSON.stringify({ beats, total, cues, base, changes, voicePeak, ceilingDb, tailMs, frameSec, freesoundMaxSec, music }).replace(/</g, '\\u003c');
   const markers = cues
     .map((c, i) => {
       const meme = c.meme !== undefined;
@@ -332,18 +726,23 @@ export function studioPage({ title, cutName, beats, total, cues, base = [], chan
     })
     .join('');
   const levels = ceilingDb === null || ceilingDb === undefined ? 'no voice yet: levels are not checked' : `cues are held under ${ceilingDb.toFixed(1)} dB, ${(voicePeak - ceilingDb).toFixed(0)} dB under the voice's peak`;
+  const duckText = music.speech ? `ducks under the voice: ${-music.duck.depthDb} dB down where a cue is marked under the voice, silent where it is not` : 'no voice timing yet: nothing ducks';
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}: ${esc(cutName)}</title>
 <style>${STYLE}</style></head><body>
 <div class="wrap">
-<header><h1>${esc(title)}</h1><span class="mute">${esc(cutName)}</span><p id="status" role="status">${esc(statusText(changes))}</p></header>
+<header><h1>${esc(title)}</h1><span class="mute">${esc(cutName)}</span><p id="status" role="status">${esc(statusText(changes, music.changes))}</p></header>
 <main>
 <video id="v" controls controlsList="noplaybackrate" preload="auto" src="preview.mp4"></video>
 <div class="lanehead"><h2>Sound cues</h2><span class="mute" id="levels">${esc(levels)}</span></div>
 <div id="lane" aria-label="Sound lane, in timeline time"><div id="ruler"></div><div id="marks">${markers}</div><div id="playhead"></div></div>
 <div class="under"><button type="button" class="main" id="add">Add cue at playhead</button><span id="clock" class="mute"></span>
 <span class="legend"><i style="background:var(--cue)"></i>as in the cut<i style="background:var(--changed)"></i>changed<i style="background:var(--new)"></i>added<i style="background:var(--meme)"></i>meme, read only</span></div>
+<div class="lanehead"><h2>Music</h2><span class="mute" id="mduck">${esc(duckText)}</span></div>
+<div id="mlane" aria-label="Music lane, in timeline time"><div id="mbars">${musicBars(music, beats, total)}</div><div id="mplayhead"></div></div>
+<div class="under"><button type="button" id="madd">Add music at playhead</button>
+<span class="legend"><i style="background:var(--music)"></i>a music cue, its line the level (top 0 dB)<i style="border:1px dashed var(--mute)"></i>a proposed spot with no track yet</span></div>
 <p class="mute" style="margin-top:8px">Space plays and pauses. Left and right go to the previous and next cue. Escape closes the panel. Times are timeline times.</p>
 </main>
 <aside aria-label="Cue">
@@ -364,6 +763,26 @@ export function studioPage({ title, cutName, beats, total, cues, base = [], chan
 <p class="mute" style="font-size:12px">Freesound opens in a new tab with CC0 sounds up to ${Number(freesoundMaxSec) || 6} s. Download there, then Check Downloads.</p>
 <p id="inboxmsg" class="msg"></p>
 </div>
+<div id="medit" hidden>
+<div class="ph"><h2 id="mptitle">Music</h2><button type="button" id="mclose">Close</button></div>
+<div id="mcur"><b id="mname"></b> <span id="mmeta" class="mute"></span></div>
+<p id="mask" class="msg"></p>
+<div class="row"><button type="button" id="mplay">Play in place</button><button type="button" id="morig" hidden>Back to the cut's music</button><button type="button" id="mremove">Remove</button></div>
+<div class="row"><span>Beats <b id="mbeats"></b></span></div>
+<div class="row"><button type="button" id="mfrom-" aria-label="Start one beat earlier">Start -1 beat</button><button type="button" id="mfrom+" aria-label="Start one beat later">Start +1 beat</button><button type="button" id="mto-" aria-label="End one beat earlier">End -1 beat</button><button type="button" id="mto+" aria-label="End one beat later">End +1 beat</button></div>
+<label class="ctl"><span>In</span><input type="range" id="min" min="0" max="1" step="0.1"><output id="minv"></output></label>
+<div class="row"><button type="button" id="min-1">-1 s</button><button type="button" id="min+1">+1 s</button><button type="button" id="minbar-">-1 bar</button><button type="button" id="minbar+">+1 bar</button><button type="button" id="mhere">Play from here</button></div>
+<label class="ctl"><span>Level</span><input type="range" id="mgain" min="-40" max="0" step="1"><output id="mgainv"></output></label>
+<label class="ctl"><span>Fade in</span><input type="range" id="mfadein" min="0" max="10" step="0.1"><output id="mfadeinv"></output></label>
+<label class="ctl"><span>Fade out</span><input type="range" id="mfadeout" min="0" max="10" step="0.1"><output id="mfadeoutv"></output></label>
+<label class="sw"><input type="checkbox" id="munder" role="switch"> Under the voice</label>
+<p id="mundernote" class="mute" style="font-size:13px"></p>
+<div class="row"><button type="button" id="mflat" aria-pressed="false">Hear without duck</button></div>
+<h3>Alternatives</h3>
+<form id="mfind" autocomplete="off"><input id="mq" type="search" placeholder="Words or a mood" aria-label="Search the music library"><input id="mbpm" placeholder="BPM 80-110" aria-label="BPM range"><button type="submit">Search</button></form>
+<p id="maltmsg" class="msg"></p>
+<ul id="malts"></ul>
+</div>
 </aside>
 </div>
 <script>
@@ -375,7 +794,17 @@ ${timelineTimeOf.toString()}
 ${limitedGainDb.toString()}
 ${cueSchedule.toString()}
 ${fmtTimeline.toString()}
+${statusText.toString()}
+${mergeSpeech.toString()}
+${dbAt.toString()}
+${musicEnvelope.toString()}
+${musicPlace.toString()}
+${gainCalls.toString()}
+${laneRows.toString()}
+${staleSources.toString()}
+${drifted.toString()}
 ${SCRIPT}
+${MSCRIPT}
 })();
 </script></body></html>
 `;

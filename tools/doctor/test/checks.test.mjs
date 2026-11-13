@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { checkNode, checkPython, checkBinaries, checkPluginEnv, checkGenerated, checkResolve, checkAccessibility, checkShellYt, findParentInstructionFiles, checkParentInstructions, checkBannedWord, checkConfig, trackedNameHits, checkHookProbe, checkWhisperModel, checkSfxLibrary, checkHyperframes, checkHfTelemetry } from '../lib/checks.mjs'
+import { checkNode, checkPython, checkBinaries, checkPluginEnv, checkGenerated, checkResolve, checkAccessibility, checkShellYt, findParentInstructionFiles, checkParentInstructions, checkBannedWord, checkConfig, trackedNameHits, checkHookProbe, checkWhisperModel, checkSfxLibrary, checkMusicLibrary, checkHyperframes, checkHfTelemetry } from '../lib/checks.mjs'
 
 test('checkNode fails below 22.12', () => {
   assert.equal(checkNode('22.11.0').level, 'fail')
@@ -282,6 +282,51 @@ test('checkSfxLibrary is ok when everything exists and matches', () => {
   const config = { audio: { sfx: { dir: '/lib/assets', library: '/lib', sources: 'assets/sfx/SOURCES.md' } } }
   const sourcesText = '## In the library\n\n- click.wav | https://example.com/c | CC0 | 2026-01-01\n'
   assert.equal(checkSfxLibrary(config, { exists: () => true, sourcesText, cueFiles: ['click.wav'] }).level, 'ok')
+})
+
+// the music library: /m with index.json, ready/ and a manifest; SOURCES.md lines name ready files
+const musicConfig = (over = {}) => ({ audio: { music: { library: '/m', sources: '/f/assets/music/SOURCES.md', ...over } } })
+const MUSIC_SOURCES = '## In the library\n\n- quiet-hours-6f1c0a52.wav | https://www.epidemicsound.com/licensing/ | Epidemic Sound subscription (epidemic music id 6f1c0a52-1b2c-4d3e-8f90-0a1b2c3d4e5f) | 2026-11-13 | publish only while subscribed, on a safelisted channel\n'
+const musicRecords = [{ file: 'epidemic/ES_Quiet Hours.wav', ready: 'ready/quiet-hours-6f1c0a52.wav' }]
+const allThere = { exists: () => true, sourcesText: MUSIC_SOURCES, readyFiles: ['quiet-hours-6f1c0a52.wav'], records: musicRecords, resolveVersion: '20.2.2', probeVersion: null }
+
+test('checkMusicLibrary passes when the folder, the index, every ready file and every SOURCES line are there', () => {
+  const c = checkMusicLibrary(musicConfig(), allThere)
+  assert.equal(c.level, 'ok', c.detail)
+  assert.equal(c.name, 'music library')
+})
+
+test('checkMusicLibrary warns for a missing index, a record with no ready file, and a SOURCES line with no ready file', () => {
+  const noIndex = checkMusicLibrary(musicConfig(), { ...allThere, exists: p => p !== '/m/index.json' })
+  assert.equal(noIndex.level, 'warn')
+  assert.match(noIndex.detail, /index\.json/)
+  assert.match(noIndex.fix, /yt audio music index/)
+  const noFolder = checkMusicLibrary(musicConfig(), { ...allThere, exists: () => false })
+  assert.equal(noFolder.level, 'warn')
+  assert.match(noFolder.detail, /\/m/)
+  const notConverted = checkMusicLibrary(musicConfig(), { ...allThere, sourcesText: '', readyFiles: [], records: [{ file: 'epidemic/ES_New.wav', ready: null }] })
+  assert.equal(notConverted.level, 'warn')
+  assert.match(notConverted.detail, /ES_New\.wav/)
+  assert.match(notConverted.fix, /yt audio music index/)
+  const gone = checkMusicLibrary(musicConfig(), { ...allThere, readyFiles: [] })
+  assert.equal(gone.level, 'warn')
+  assert.match(gone.detail, /SOURCES\.md lists quiet-hours-6f1c0a52\.wav/)
+  assert.match(gone.detail, /ES_Quiet Hours\.wav/, 'the record is named too')
+})
+
+test('checkMusicLibrary warns when Resolve gets keyframes and its version is not the one the probe passed on', () => {
+  const kf = musicConfig({ resolveVolume: 'keyframes' })
+  assert.equal(checkMusicLibrary(kf, { ...allThere, probeVersion: '20.2.2' }).level, 'ok')
+  const other = checkMusicLibrary(kf, { ...allThere, probeVersion: '20.1' })
+  assert.equal(other.level, 'warn')
+  assert.match(other.detail, /20\.2\.2/)
+  assert.match(other.detail, /20\.1/)
+  assert.match(other.fix, /yt cut probe-music/)
+  const none = checkMusicLibrary(kf, { ...allThere, probeVersion: null })
+  assert.equal(none.level, 'warn')
+  assert.match(none.fix, /yt cut probe-music/)
+  // baked music does not depend on the Resolve version
+  assert.equal(checkMusicLibrary(musicConfig(), { ...allThere, probeVersion: '20.1' }).level, 'ok')
 })
 
 test('checkHyperframes warns with the fix when the pinned CLI or Chrome is missing', () => {

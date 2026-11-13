@@ -5,6 +5,8 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { fileSeconds } from '../../roughcut/lib/music.mjs';
+
 const FREESOUND = /^(\d+)__([^_].*?)__(.+)\.(wav|mp3|ogg|flac|aiff?|m4a)$/i;
 // An Epidemic Sound browser download, as the site names it (Content-Disposition): ES_<title> - Epidemic Sound.wav
 const EPIDEMIC = /^ES_(.+) - Epidemic Sound(?: \(\d+\))?\.(wav|mp3)$/i;
@@ -58,7 +60,7 @@ const defaultReadPage = async (url) => {
 const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
 
 /** rename, or copy then unlink when the folders are on different disks. Nothing else is ever deleted. */
-function move(from, to) {
+export function move(from, to) {
   try {
     fs.renameSync(from, to);
   } catch (e) {
@@ -91,6 +93,15 @@ export function sameBytes(dir, file) {
   return null;
 }
 
+/** True when ffprobe reads the file and it lasts `minSec` or more; a file it cannot read is not long. */
+function isLong(file, minSec, measure) {
+  try {
+    return measure(file) >= minSec;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Files the Freesound, Mixkit and Epidemic Sound downloads in `downloads` into <libraryDir>/inbox/<source>/ and appends their records to
  * inbox/manifest.json (written once at the end, atomically). Other files are not touched and not listed.
@@ -99,7 +110,7 @@ export function sameBytes(dir, file) {
  * still written, and the error thrown carries `filed`, `left` and `duplicates`.
  * Returns { filed: [{from, to, record}], left: [{file, why}], duplicates: [{from, to}] }.
  */
-export async function fileDownloads({ downloads, libraryDir, readPage = defaultReadPage, now = new Date(), moveFile = move }) {
+export async function fileDownloads({ downloads, libraryDir, readPage = defaultReadPage, now = new Date(), moveFile = move, musicMinSec = null, measure = fileSeconds }) {
   const inbox = path.join(libraryDir, 'inbox');
   const dupDir = path.join(libraryDir, 'raw', 'duplicates');
   const fetched = now.toISOString().slice(0, 10);
@@ -134,6 +145,12 @@ export async function fileDownloads({ downloads, libraryDir, readPage = defaultR
       if (!c) continue;
       const from = path.join(downloads, name);
       const targetDir = path.join(inbox, c.source);
+
+      // an Epidemic download of musicMinSec or more is music: it is left for yt audio music inbox
+      if (c.source === 'epidemic' && musicMinSec !== null && isLong(from, musicMinSec, measure)) {
+        left.push({ file: name, why: 'music: run yt audio music inbox' });
+        continue;
+      }
 
       if (sameBytes(targetDir, from)) {
         fs.mkdirSync(dupDir, { recursive: true });

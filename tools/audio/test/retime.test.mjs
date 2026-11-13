@@ -171,7 +171,7 @@ test('the FCPXML voice clip sits at its beat timeline time and validates against
   const cut = readCut(plan.cut)
   const pieces = voicePieces(plan.cut, cut, voiceSpans(WORDS, PARAS, CUT.beats), CFG)
   const probe = { width: 1920, height: 1080, fps: 30, durationSec: 60, audioChannels: 2, audioRate: 48000 }
-  const { xml } = buildFcpxml(cut, { A: probe }, null, null, { file: '/m/voice.wav', sec: 10, channels: 1, rate: 48000, pieces })
+  const { xml } = buildFcpxml(cut, { A: probe }, null, { file: '/m/voice.wav', sec: 10, channels: 1, rate: 48000, pieces })
   assert.match(xml, /<asset id="r\d+" name="voice.wav" start="0s" duration="300\/30s" hasAudio="1" audioSources="1" audioChannels="1" audioRate="48000">/)
   // beat 3 "Ring" starts at frame 90 and its asset-clip starts at source frame 300; its piece starts lead-pre after it
   const ring = pieces[1]
@@ -223,7 +223,7 @@ test('a voice piece that starts after the timeline ends is a problem, not a sile
   const cut = readCut(plan.cut)
   const pieces = voicePieces(plan.cut, cut, voiceSpans(WORDS, PARAS, CUT.beats), CFG)
   const probe = { width: 1920, height: 1080, fps: 30, durationSec: 60, audioChannels: 2, audioRate: 48000 }
-  const { xml, problems } = buildFcpxml(cut, { A: probe }, null, null, { file: '/m/voice.wav', sec: 10, channels: 1, rate: 48000, pieces })
+  const { xml, problems } = buildFcpxml(cut, { A: probe }, null, { file: '/m/voice.wav', sec: 10, channels: 1, rate: 48000, pieces })
   assert.equal((xml.match(/name="Voice beat \d"/g) || []).length, 2)
   assert.equal(problems.length, 1)
   assert.match(problems[0], /^voice beat 4 "Pause" starts at \d+:\d+\.\d, after the timeline ends at \d+:\d+\.\d; it is not on the timeline/)

@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // yt audio cleanup <in> [--deess]                  the gentle voice chain (config audio.cleanup)
 // yt audio loudness <file> [--fix]                 measure against audio.targetLufs / peakDbtp; --fix normalizes
-// yt audio mixcheck <export.mp4|wav> [--json]     the finished export as a whole: loudness, true peak, range, loudest 3 s, long silences, clipping
+// yt audio mixcheck <export.mp4|wav> [--json]     the finished export as a whole: loudness, true peak, range, loudest 3 s, long silences, clipping,
+//                                                  and the cut's music: cues, cues under the voice, subscription tracks and their condition
 // yt audio transcribe <voice> [--glossary file]    words.json, srt and txt from whisper.cpp (audio.model)
 // yt audio script-check <words.json> [script.txt]  what was said against the script (default voiceover.txt)
 // yt audio script [cut.json]                      voiceover.txt (what the owner reads) and the cue sheet
@@ -16,6 +17,10 @@
 // yt audio sfx apply [cut.json] [--write]                   show the studio's picks as cut list changes; --write saves them
 // yt audio sfx house [--max-len S] [--fade S] [--port N]   a local page to star the house sounds by kind, played as a build plays them
 // yt audio sfx house export <folder> [--kinds a,b] [--max-len S]   write the starred house sounds as numbered wav files with their licences
+// yt audio music add <file...> --id <uuid> --title <t> [--bpm N] [--moods a,b] [--genres a,b] [--edit-of <uuid> --target-sec S]   file Epidemic music, converted to 48 kHz with no clipping
+// yt audio music inbox | index | find <words...> [--bpm 80-110] [--min-sec S] [--limit N]   file browser downloads; convert and measure the music library; search it
+// yt audio music spots [cut.json] [--json]                 the places music fits by default (intro, breaks, end), by timeline time
+// yt audio music apply [cut.json] [--write]                the studio's music picks; --write puts them in the cut
 //
 // Every output goes to <output>/audio/. Nothing is ever written into voice/ or another raw folder.
 import { spawnSync } from 'node:child_process';
@@ -39,15 +44,17 @@ import { voiceoverScript } from './lib/script.mjs';
 import { checkGlossary, parseGlossary, wordsFromWhisper } from './lib/whisper.mjs';
 import { fmtTimeline, timelineStarts } from '../roughcut/lib/timeline.mjs';
 import { sfx, RECORDING } from './sfx.mjs';
+import { music } from './music.mjs';
 import { isRecording } from '../../hooks/lib/context.mjs';
-import { judgeMix, measureMix } from './lib/mixcheck.mjs';
+import { judgeMix, measureMix, musicChecks, musicIndexNote, musicRoots, unindexedMusic } from './lib/mixcheck.mjs';
+import { loadMusicIndex, musicLibrary, musicSettings } from './lib/music-library.mjs';
 import { shotWordTimes, wordTimesFile, writeWordTimes } from './lib/word-times.mjs';
 import { checkVoicePicture, draftLines, draftSpeech, linesHash } from './lib/picture-sync.mjs';
 import { motionListFor, shotsByBeat } from '../roughcut/lib/shot-beats.mjs';
 import { ocrCache } from '../roughcut/lib/ocr.mjs';
 import { sampleText } from '../roughcut/verify.mjs';
 
-const USAGE = 'usage: yt audio script [cut.json] | cleanup <in> [--deess] | loudness <file> [--fix] | mixcheck <export> [--json] | transcribe <voice> [--glossary file] | script-check <words.json> [script.txt] | retime <words.json> [cut.json] [--write] | captions [words.json] [cut.json] | picture [cut.json] [--draft] | times [cut.json] [--draft] | sfx list|check [cut.json]|index|inbox|find <words...> [--limit N]|apply [cut.json] [--write]|studio [cut.json] [--port N]';
+const USAGE = 'usage: yt audio script [cut.json] | cleanup <in> [--deess] | loudness <file> [--fix] | mixcheck <export> [--json] | transcribe <voice> [--glossary file] | script-check <words.json> [script.txt] | retime <words.json> [cut.json] [--write] | captions [words.json] [cut.json] | picture [cut.json] [--draft] | times [cut.json] [--draft] | sfx list|check [cut.json]|index|inbox|find <words...> [--limit N]|apply [cut.json] [--write]|studio [cut.json] [--port N] | music add|inbox|index|find|spots [cut.json] [--json]|apply [cut.json] [--write]';
 
 function fail(msg) {
   console.error(`yt audio: ${msg}`);
@@ -189,6 +196,7 @@ function mixcheck(ctx, argv) {
   } catch (e) {
     fail(e.message);
   }
+  checks.push(...mixMusic(ctx));
   const failed = checks.some((c) => c.level === 'fail');
   if (opt.json) {
     console.log(JSON.stringify({ file: src, pass: !failed, checks: checks.map(({ text, ...c }) => c) }, null, 2));
@@ -197,6 +205,34 @@ function mixcheck(ctx, argv) {
     console.log(failed ? 'FAIL' : checks.some((c) => c.level === 'warn') ? 'PASS with warnings' : 'PASS');
   }
   process.exitCode = failed ? 1 : 0;
+}
+
+/** The video's music lines for mixcheck: from its cut.json and the music index. No cut list or no music: none. */
+function mixMusic(ctx) {
+  const cutFile = path.join(ctx.root, 'cut.json');
+  if (!fs.existsSync(cutFile)) return [];
+  let cut;
+  try {
+    cut = JSON.parse(fs.readFileSync(cutFile, 'utf8'));
+  } catch (e) {
+    return [{ name: 'music', level: 'warn', text: `music       could not read ${cutFile}: ${e.message}` }];
+  }
+  if (!Array.isArray(cut?.music) || !cut.music.length) return [];
+  const lib = musicLibrary(ctx.config);
+  let index = null;
+  let why = null;
+  try {
+    index = loadMusicIndex(lib);
+    if (!index) why = 'there is no music index';
+  } catch (e) {
+    why = `the music index could not be read (${e.message})`;
+  }
+  // a cue from where subscription music lives that the index doesn't name counts as subscription music (the same notes
+  // yt packaging check prints); with no index at all, one line says so instead of naming every cue
+  const roots = musicRoots(ctx.config);
+  const checks = musicChecks({ cut, entries: index?.entries ?? [], today: new Date(), until: musicSettings(ctx.config).subscriptionUntil, roots: why ? [] : roots, base: ctx.root });
+  if (why && unindexedMusic(cut, [], roots, ctx.root).length) checks.push({ name: 'licence', level: 'warn', text: `licence     ${musicIndexNote(why)}` });
+  return checks;
 }
 
 function transcribe(ctx, argv) {
@@ -547,7 +583,7 @@ async function times(ctx, argv) {
   console.log(`yt audio times: ${words} word time(s) for ${Object.keys(shots).length} shot(s)${v.kind === 'draft' ? ' (draft voice, not a recording)' : ''}, wrote ${out}`);
 }
 
-const COMMANDS = { times, sfx: (ctx, argv) => sfx(ctx, argv, { fail, readCutFile, voiceFile }), picture, script, retime, captions, cleanup, loudness, mixcheck, transcribe, 'script-check': scriptCheck };
+const COMMANDS = { times, sfx: (ctx, argv) => sfx(ctx, argv, { fail, readCutFile, voiceFile }), music: (ctx, argv) => music(ctx, argv, { fail, readCutFile }), picture, script, retime, captions, cleanup, loudness, mixcheck, transcribe, 'script-check': scriptCheck };
 
 const [cmd, ...rest] = process.argv.slice(2);
 if (!Object.hasOwn(COMMANDS, cmd ?? '')) {

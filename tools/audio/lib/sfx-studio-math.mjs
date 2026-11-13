@@ -55,3 +55,69 @@ export function cueSchedule(startP, bufSec, rate, nowP, tailSec) {
     startFactor: fadeStart < 0 && fade > 0 ? left / fade : 1,
   };
 }
+
+/**
+ * Where a music cue sits in the preview, the rule of placeMusic (tools/roughcut/lib/music.mjs) over the preview's beat lengths.
+ * cue: { from, to (null or missing: a sting, the track once from its in-point), in, fadeIn, fadeOut }; fileSec: the track's
+ * length. Returns { startSec, durSec, fadeIn, fadeOut } in preview seconds, the fades held to half the length each.
+ */
+export function musicPlace(cue, beats, fileSec) {
+  var last = beats[beats.length - 1];
+  var end = last.pStart + last.pLen;
+  var startSec = beats[cue.from - 1].pStart;
+  var left = fileSec - (cue.in || 0);
+  var to = cue.to === null || cue.to === undefined ? null : cue.to;
+  var want = to ? beats[to - 1].pStart + beats[to - 1].pLen - startSec : left;
+  var durSec = Math.min(want, left, end - startSec);
+  return { startSec: startSec, durSec: durSec, fadeIn: Math.min(cue.fadeIn, durSec / 2), fadeOut: Math.min(cue.fadeOut, durSec / 2) };
+}
+
+/**
+ * The Web Audio calls that play an envelope (musicEnvelope's points, in preview seconds) on a gain node, seen from preview time
+ * nowP when the audio clock reads ctxNow. dbAtFn is music-duck's dbAt. Returns [{ fn, value, at }]: one setValueAtTime at the
+ * level where playing starts, then one exponentialRampToValueAtTime per point still ahead (a ramp linear in dB, as the envelope
+ * is). Values are linear gains, never 0: the envelope's lowest level is its floorDb.
+ */
+export function gainCalls(points, nowP, ctxNow, dbAtFn) {
+  var lin = function (db) { return Math.pow(10, db / 20); };
+  var from = Math.max(nowP, points.length ? points[0].t : nowP);
+  var calls = [{ fn: 'setValueAtTime', value: lin(dbAtFn(points, from)), at: ctxNow + (from - nowP) }];
+  for (var i = 0; i < points.length; i++) {
+    if (points[i].t <= from + 1e-9) continue;
+    calls.push({ fn: 'exponentialRampToValueAtTime', value: lin(points[i].db), at: ctxNow + (points[i].t - nowP) });
+  }
+  return calls;
+}
+
+/**
+ * The lane row of each span [{ t0, t1 }] (timeline seconds), in the order given: by start time, each takes the first row that
+ * is free by its start (a span that only touches the one before shares its row), so two that overlap are never on one row.
+ */
+export function laneRows(spans) {
+  var order = spans.map(function (_, i) { return i; }).sort(function (a, b) { return spans[a].t0 - spans[b].t0 || a - b; });
+  var ends = [];
+  var rows = new Array(spans.length);
+  for (var k = 0; k < order.length; k++) {
+    var s = spans[order[k]];
+    var row = 0;
+    while (ends[row] !== undefined && ends[row] > s.t0 + 1e-6) row++;
+    ends[row] = s.t1;
+    rows[order[k]] = row;
+  }
+  return rows;
+}
+
+/** The decoded sources (cached) that no cue uses any more: [src], so the page can drop them. cues: [{ sound: { src } }]. */
+export function staleSources(cached, cues) {
+  var used = {};
+  for (var i = 0; i < cues.length; i++) if (cues[i].sound && cues[i].sound.src) used[cues[i].sound.src] = true;
+  return cached.filter(function (src) { return !used[src]; });
+}
+
+/**
+ * True when a cue that was started at preview time p0 (the audio clock then at ctx0) is now more than limitSec away from the
+ * video: where it should be (p0 plus the audio time since) against the video's own time.
+ */
+export function drifted(p0, ctx0, ctxNow, videoNow, limitSec) {
+  return Math.abs(p0 + (ctxNow - ctx0) - videoNow) > limitSec;
+}

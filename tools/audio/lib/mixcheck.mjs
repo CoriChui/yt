@@ -1,10 +1,18 @@
 // The final mix check: one export, measured as a whole. It does not separate voice from music.
 // ffmpeg runs twice: loudnorm (integrated, true peak, range) and ebur128 + silencedetect + astats
 // (short-term loudness over time, silences, the highest sample).
+// In a video folder it also reads the cut's music: how many cues, how many under the voice, and the Epidemic Sound
+// subscription tracks, which carry a publishing condition (musicNotes, shared with yt packaging check). A cue file where
+// subscription music lives (musicRoots) that the music index does not name counts as subscription too.
 
 import { spawnSync } from 'node:child_process';
+import path from 'node:path';
 
+import { expandHome } from '../../core/lib/project.mjs';
 import { parseLoudnorm } from './loudness.mjs';
+import { musicLibrary } from './music-library.mjs';
+import { sfxLibrary } from './sfx.mjs';
+import { isSubscription } from './sfx-library.mjs';
 import { fmtTimeline } from '../../roughcut/lib/timeline.mjs';
 
 const SHORT_TERM_SEC = 3;
@@ -139,5 +147,101 @@ export function judgeMix(m, a, mc) {
     name: 'clipping', level: clipped ? 'fail' : 'ok', samplePeak: m.samplePeak === null ? null : round1(m.samplePeak),
     text: `clipping    ${clipped ? 'a sample reaches 0 dBFS' : `highest sample ${m.samplePeak === null ? 'unknown' : `${m.samplePeak.toFixed(1)} dBFS`}`}`,
   });
+  return checks;
+}
+
+/** The condition of the Epidemic Sound subscription licence, as the checks print it. */
+export const SUBSCRIPTION_WARNING = 'uses Epidemic Sound subscription music; publish only while the subscription is active and the channel is safelisted';
+
+/** The note when the music index can't be loaded: why (no index, or the read error), then what to run. */
+export const musicIndexNote = (why) => `${why}, so subscription music could not be checked; run yt audio music index`;
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const dayOf = (d) => (d instanceof Date ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` : String(d ?? ''));
+
+/**
+ * The music library tracks the cut's music cues use whose licence is a subscription, in cue order, each once. A cue's media
+ * file is matched to an index entry by its ready file name (ready names carry the track id, so they are unique). Music from
+ * anywhere else has no entry and is not counted. entries: the music index's entries.
+ */
+export function subscriptionTracks(cut, entries) {
+  const byName = new Map((entries ?? []).filter((e) => e?.ready).map((e) => [path.basename(e.ready), e]));
+  const out = [];
+  for (const c of Array.isArray(cut?.music) ? cut.music : []) {
+    const file = cut.media?.[c?.src];
+    const e = typeof file === 'string' ? byName.get(path.basename(file)) : null;
+    if (e && isSubscription(e) && !out.includes(e)) out.push(e);
+  }
+  return out;
+}
+
+/** The folders where subscription music lives, absolute: the music library, and the sound library's Epidemic downloads. */
+export const musicRoots = (config) => [musicLibrary(config), path.join(sfxLibrary(config), 'inbox', 'epidemic')];
+
+/**
+ * The cut's music cue files that sit under one of `roots` but that the music index does not name (by ready file name), in
+ * cue order, each once, as absolute paths. A stale index, or an old epidemic-music file from the sound library used as
+ * music, lands here. base: the folder a relative media path is read from.
+ */
+export function unindexedMusic(cut, entries, roots = [], base = process.cwd()) {
+  if (!roots.length) return [];
+  const named = new Set((entries ?? []).filter((e) => e?.ready).map((e) => path.basename(e.ready)));
+  const under = (file) => roots.some((r) => file.startsWith(path.resolve(r) + path.sep));
+  const out = [];
+  for (const c of Array.isArray(cut?.music) ? cut.music : []) {
+    const raw = cut.media?.[c?.src];
+    if (typeof raw !== 'string' || !raw) continue;
+    const file = path.resolve(base, expandHome(raw));
+    if (under(file) && !named.has(path.basename(file)) && !out.includes(file)) out.push(file);
+  }
+  return out;
+}
+
+/**
+ * The publishing notes for subscription music, shared by yt audio mixcheck and yt packaging check. cut: the raw cut list;
+ * entries: the music index's entries; today and until: dates as YYYY-MM-DD (or a Date for today); until is
+ * audio.music.subscriptionUntil, or null; roots and base: as for unindexedMusic (no roots: only indexed tracks count).
+ * Returns { notes, problems }: with subscription music, one note naming each track and its Epidemic id, one naming the
+ * files the index does not name, and the condition; a problem only when until is set and today is after it. No such
+ * music: both empty.
+ */
+export function musicNotes({ cut, entries, today, until = null, roots = [], base }) {
+  const tracks = subscriptionTracks(cut, entries);
+  const unindexed = unindexedMusic(cut, entries, roots, base);
+  if (!tracks.length && !unindexed.length) return { notes: [], problems: [] };
+  const named = tracks.map((e) => `${e.title} (epidemic id ${e.epidemicId ?? 'unknown, run yt audio music add with the id'})`).join(', ');
+  const notes = [
+    ...(tracks.length ? [`subscription music: ${named}`] : []),
+    ...(unindexed.length ? [`music not in the music index, counted as subscription music: ${unindexed.map((f) => path.basename(f)).join(', ')} (run yt audio music index, or add the track)`] : []),
+    `this video ${SUBSCRIPTION_WARNING}`,
+  ];
+  const day = dayOf(today);
+  const problems = until && DATE.test(String(until)) && DATE.test(day) && day > until
+    ? [`the Epidemic Sound subscription ran until ${until} (audio.music.subscriptionUntil), and this video uses subscription music: renew it and set the new date, or swap the music, before publishing`]
+    : [];
+  return { notes, problems };
+}
+
+/**
+ * mixcheck's music lines for the cut: { name: 'music' } with the cue count, the cues under the voice, the subscription
+ * tracks and the files the index does not name (unindexedMusic), and { name: 'licence' } with the condition (a warn), or a fail once the subscription date has passed. No music: none.
+ */
+export function musicChecks({ cut, entries, today, until = null, roots = [], base }) {
+  const cues = Array.isArray(cut?.music) ? cut.music : [];
+  if (!cues.length) return [];
+  const under = cues.filter((c) => c?.underVoice === true).length;
+  const tracks = subscriptionTracks(cut, entries);
+  const unindexed = unindexedMusic(cut, entries, roots, base);
+  const { problems } = musicNotes({ cut, entries, today, until, roots, base });
+  const named = tracks.map((e) => `${e.title} (epidemic id ${e.epidemicId ?? 'unknown'})`).join(', ');
+  const checks = [{
+    name: 'music', level: 'ok', cues: cues.length, underVoice: under, subscription: tracks.map((e) => ({ title: e.title, epidemicId: e.epidemicId ?? null })), unindexed,
+    text: `music       ${cues.length} cue${cues.length === 1 ? '' : 's'}, ${under} under the voice${tracks.length ? `; subscription: ${named}` : ''}${unindexed.length ? `; not in the music index: ${unindexed.map((f) => path.basename(f)).join(', ')}` : ''}`,
+  }];
+  if (tracks.length || unindexed.length) {
+    checks.push(problems.length
+      ? { name: 'licence', level: 'fail', text: `licence     ${problems[0]}` }
+      : { name: 'licence', level: 'warn', text: `licence     ${SUBSCRIPTION_WARNING}` });
+  }
   return checks;
 }

@@ -108,7 +108,14 @@ export function checkResolveReport(text, { items, frames, name }) {
   if (m && (m[1] !== m[2] || Number(m[2]) !== items)) out.push({ rule: 'markers', severity: 'warn', evidence: `Resolve added ${m[1]} of ${m[2]} markers for ${items} beats` });
   if (kv.frames !== undefined && Number(kv.frames) !== frames) out.push({ rule: 'length', severity: 'warn', evidence: `Resolve timeline is ${kv.frames} frames, the cut adds up to ${frames} (import is out of date)` });
   // PASS and FAIL come from the import script when the video turns the hook audio rule on; SKIP when it does not
-  if (kv.hook_check === 'FAIL') out.push({ rule: 'hook-audio', severity: 'error', evidence: `Resolve still has sound in the hook: ${kv.hook_a1_items} item(s) on A1, bed "${kv.bed_file}" (expected "${kv.bed_expected}")` });
+  if (kv.hook_check === 'FAIL') {
+    // per-cue music clips name the old ones still in the hook and the ones Resolve did not place; an old report names its one bed
+    const parts = [`${kv.hook_a1_items ?? '?'} item(s) on A1`]
+    if (kv.music_stale) parts.push(`old music clips ${kv.music_stale}`)
+    if (kv.music_missing) parts.push(`music clips not on the timeline ${kv.music_missing}`)
+    if (kv.bed_file !== undefined) parts.push(`bed "${kv.bed_file}" (expected "${kv.bed_expected}")`)
+    out.push({ rule: 'hook-audio', severity: 'error', evidence: `the hook audio check failed in Resolve: ${parts.join(', ')}` });
+  }
   else if (kv.hook_check !== undefined && !['PASS', 'SKIP'].includes(kv.hook_check)) out.push({ rule: 'hook-audio', severity: 'warn', evidence: `the Resolve report has hook_check=${kv.hook_check}, which is not PASS, FAIL or SKIP` });
   if (kv.timeline && name && !kv.timeline.startsWith(name)) out.push({ rule: 'markers', severity: 'warn', evidence: `Resolve report is for "${kv.timeline}", not "${name}"` });
   return out;

@@ -50,7 +50,7 @@ Timecodes (`in`, `out`, `dur`, `pad`, `search`) are `h:mm:ss`, `m:ss` or seconds
 
 ## Music
 
-Each cue has `src` (a `media` key) and `from` (a beat number from 1, counted from the first beat). Optional: `to` (a beat number, included; without it the cue plays its file once), `gain` in dB (-60 to 6), `fadeIn` and `fadeOut` in seconds (0 to 30; 0.5 in and 1 out by default), `in` (seconds into the file). Read by `tools/roughcut/lib/music.mjs`. See [add-music.md](../how-to/add-music.md).
+Each cue has `src` (a `media` key) and `from` (a beat number from 1, counted from the first beat). Optional: `to` (a beat number, included; without it the cue plays its file once), `gain` in dB (-60 to 6), `fadeIn` and `fadeOut` in seconds (0 to 30; 0.5 in and 1 out by default), `in` (seconds into the file), `underVoice` (true or false, false by default). With `underVoice: true` the cue plays 10 dB down under the voice (`audio.music.duck.depthDb`); without it the cue is held silent while the voice speaks. Set it only where the owner asked for music under the voice. `lint` warns about a cue without it that overlaps the voice by 1 s or more. `underVoice` counts in the cut stamp. Read by `tools/roughcut/lib/music.mjs`. See [add-music.md](../how-to/add-music.md) and [pick-music.md](../how-to/pick-music.md).
 
 ## Times in reports
 

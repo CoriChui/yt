@@ -216,3 +216,18 @@ test('inbox on the command line says an Epidemic file was filed without an id', 
   assert.match(r.stdout, /2 sounds offered \(epidemic 1, mixkit 1\)/);
   assert.ok(fs.existsSync(path.join(lib, 'inbox', 'epidemic', name)));
 });
+
+test('fileDownloads leaves an ES_ file of the music minimum or more and says to run music inbox', async () => {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'yt-sfx-inbox-')));
+  const downloads = path.join(root, 'Downloads');
+  const lib = path.join(root, 'lib');
+  fs.mkdirSync(downloads);
+  fs.mkdirSync(path.join(lib, 'inbox'), { recursive: true });
+  fs.writeFileSync(path.join(downloads, 'ES_Long Song - Epidemic Sound.wav'), '30');
+  fs.writeFileSync(path.join(downloads, 'ES_Soft Tap - Epidemic Sound.wav'), '5');
+  const measure = (f) => Number(fs.readFileSync(f, 'utf8'));
+  const r = await fileDownloads({ downloads, libraryDir: lib, musicMinSec: 20, measure, now: NOW });
+  assert.deepEqual(r.filed.map((f) => path.basename(f.from)), ['ES_Soft Tap - Epidemic Sound.wav']);
+  assert.deepEqual(r.left, [{ file: 'ES_Long Song - Epidemic Sound.wav', why: 'music: run yt audio music inbox' }]);
+  assert.ok(fs.existsSync(path.join(downloads, 'ES_Long Song - Epidemic Sound.wav')));
+});
