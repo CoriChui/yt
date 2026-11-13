@@ -1,7 +1,8 @@
 // What one shot of the motion list gives its scene, before media are resolved: the composition's
 // defaults, the shot's own props, the look from config (theme, unless the shot has its own) and the
 // frame from the cut list (format), the kit tokens from config motion and the voice's word times, so every scene matches the timeline it goes into.
-// The backdrop (look.motion.backdrop) rides in the theme.
+// The backdrop (look.motion.backdrop) rides in the theme. A HyperFrames shot's own theme is merged over look.motion,
+// so its look never needs fallback colours; a Remotion shot keeps its theme as given.
 
 import { timesProp } from '../../audio/lib/word-times.mjs'
 import { beatFrames, rawSpan } from '../../roughcut/lib/timeline.mjs'
@@ -22,6 +23,16 @@ export function lengthOf(shot, props, cut, fps = cut?.fps ?? 30) {
   return beatFrames(span, fps) / fps
 }
 
+const isObj = v => v && typeof v === 'object' && !Array.isArray(v)
+
+/** `over` laid over `base`, object by object; anything else in `over` replaces. Neither is changed. */
+function mergeDeep(base, over) {
+  if (!isObj(over)) return base
+  const out = { ...base }
+  for (const [k, v] of Object.entries(over)) out[k] = isObj(v) && isObj(base?.[k]) ? mergeDeep(base[k], v) : v
+  return out
+}
+
 export function shotProps(list, shot, { config, cut }) {
   const comp = shot.composition ?? 'Card'
   const t = config.timeline
@@ -33,7 +44,7 @@ export function shotProps(list, shot, { config, cut }) {
     ...(times !== undefined ? { times } : {}),
     // the kit's token table from config motion (flat keys and motion.tokens), so a channel's numbers reach every scene
     tokens: props.tokens ?? tokensFromConfig(config.motion),
-    theme: shot.props?.theme ?? config.look.motion,
+    theme: shot.engine === 'hyperframes' ? mergeDeep(config.look.motion, shot.props?.theme) : shot.props?.theme ?? config.look.motion,
     format: { width: cut?.width ?? t.width, height: cut?.height ?? t.height, fps: cut?.fps ?? t.fps },
   }
 }

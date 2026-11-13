@@ -47,3 +47,15 @@ test('shotProps reads the word hand-off for the shot, and a shot with its own ti
   assert.equal(shotProps(l, l.shots[1], { config: cfg, cut: null }).times, undefined)
   assert.deepEqual(shotProps(l, l.shots[2], { config: cfg, cut: null }).times, [{ word: 'x', at: 1 }])
 })
+
+test('shotProps: a HyperFrames shot with a partial theme gets it merged over look.motion; a Remotion shot keeps its theme as given', () => {
+  const theme = { colors: { ink: '#ffffff' } }
+  const l = { shots: [{ name: 'a', engine: 'hyperframes', composition: 'Card', props: { theme } }, { name: 'b', composition: 'Card', props: { theme } }, { name: 'c', engine: 'hyperframes', composition: 'Card', props: {} }] }
+  const hf = shotProps(l, l.shots[0], { config, cut: null }).theme
+  assert.equal(hf.colors.ink, '#ffffff')
+  assert.equal(hf.colors.accent, config.look.motion.colors.accent)
+  assert.deepEqual(hf.backdrop, config.look.motion.backdrop)
+  assert.equal(config.look.motion.colors.ink, '#ece6da')
+  assert.deepEqual(shotProps(l, l.shots[1], { config, cut: null }).theme, theme)
+  assert.deepEqual(shotProps(l, l.shots[2], { config, cut: null }).theme, config.look.motion)
+})
