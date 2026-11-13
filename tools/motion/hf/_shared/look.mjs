@@ -17,23 +17,23 @@ export const DEPTH = Object.freeze({
   /** where the light comes from, as a step toward it: above and a little to the left. Every shadow falls the other way. */
   light: Object.freeze({ x: -0.35, y: -0.94 }),
   /** the lit edge: a hairline of the light colour along the edges that face the light */
-  rim: Object.freeze({ px: 1.5, alpha: 0.1 }),
+  rim: Object.freeze({ px: 2, alpha: 0.24 }),
   /** a hairline of the light colour all round, so a surface keeps its outline on the dark backdrop */
-  edge: 0.05,
+  edge: 0.07,
   /** level 1 to 3: how much light colour pools on the lit side, and how far the shadows reach (1 = the layers as given) */
   levels: Object.freeze([
-    Object.freeze({ sheen: 0.035, lift: 0.75 }),
-    Object.freeze({ sheen: 0.055, lift: 1 }),
-    Object.freeze({ sheen: 0.075, lift: 1.25 }),
+    Object.freeze({ sheen: 0.07, lift: 0.75 }),
+    Object.freeze({ sheen: 0.11, lift: 1 }),
+    Object.freeze({ sheen: 0.15, lift: 1.25 }),
   ]),
   /** three soft shadow layers, near to far: how far down (the sideways part follows the light), blur, strength */
   layers: Object.freeze([
-    Object.freeze({ dy: 0.3, blur: 0.6, alpha: 0.35 }),
-    Object.freeze({ dy: 1.2, blur: 2.4, alpha: 0.3 }),
-    Object.freeze({ dy: 3.2, blur: 6.4, alpha: 0.25 }),
+    Object.freeze({ dy: 0.3, blur: 1, alpha: 0.6 }),
+    Object.freeze({ dy: 1.6, blur: 3.6, alpha: 0.45 }),
+    Object.freeze({ dy: 4.4, blur: 10, alpha: 0.35 }),
   ]),
   /** a faint glow behind the one hero object: blur, spread and strength */
-  glow: Object.freeze({ blur: 8, spread: 0.5, alpha: 0.1 }),
+  glow: Object.freeze({ blur: 12, spread: 1.5, alpha: 0.16 }),
 })
 
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v)
