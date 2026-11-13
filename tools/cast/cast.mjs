@@ -73,8 +73,9 @@ if (b <= a) fail(`--to (${b}s) must come after --from (${a}s)`);
 const stretch = cutCast(cast, Math.max(0, a), b);
 if (!allowUnredacted) {
   // only output is drawn; the title sequences are dropped below anyway
-  const side = sidecarTerms(input);
-  for (const f of side.missing) console.error(`yt cast video: warning: ${f}, named in the copy's terms sidecar, is gone; checking without it`);
+  const side = sidecarTerms(input, root);
+  // a check without the words the copy was made with would pass words it should catch
+  if (side.missing.length) fail(`terms file ${side.missing.join(', ')} is gone, and this copy was made with it. Put it back, or pass --allow-unredacted after checking it yourself.`);
   const found = scanCast(stretch, videoMatchers({ root, termFiles: [...termFiles, ...side.files] }).matchers).filter((f) => f.where === 'output');
   if (found.length) {
     const list = found.slice(0, 5).map((f) => `  ${when(stretch.header, f.t)}  ${mask(f.text)}  ${f.kind}`);

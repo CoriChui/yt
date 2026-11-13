@@ -36,7 +36,8 @@ test('a 108-character key hard-wrapped at 80 columns is found and drawn over on 
   assert.equal(scanCast(cast, all()).length, 1);
   const text = redacted(cast);
   assert.doesNotMatch(text, /AAAA|ZZZZ|ant-api/);
-  assert.equal(text, `${'█'.repeat(80)}\r\n  ${'█'.repeat(28)}\r\nok\r\n`);
+  // "ok" on the next line goes too: the cover reads on into the next line rather than risk a readable tail
+  assert.equal(text, `${'█'.repeat(80)}\r\n  ${'█'.repeat(28)}\r\n██\r\n`);
   const left = recheck(castOf([0.1, 'o', `${key.slice(0, 80)}\r\n  ${key.slice(80)}\r\n`]), all());
   // the re-check joins every line break, so it may read on into the next word: at least the whole key
   assert.ok(left.some((l) => Number(/\((\d+) chars\)$/.exec(l)[1]) >= 108), `the re-check sees it whole too: ${left}`);

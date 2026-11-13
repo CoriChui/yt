@@ -7,6 +7,7 @@
 // way the exit code is 1 while anything private is readable.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs';
@@ -22,12 +23,43 @@ export function when(header, t) {
   return `${t.toFixed(1)} s${wall}`;
 }
 
+const inside = (dir, f) => {
+  const rel = path.relative(dir, f);
+  return rel !== '' && !rel.startsWith('..') && !path.isAbsolute(rel) ? rel : null;
+};
+
+/**
+ * How the sidecar names a terms file without the home path in it: relative to the video folder when it is in
+ * there, else "~/..." under the home folder, else as it is.
+ */
+export function sidecarName(file, root, home = os.homedir()) {
+  const real = realish(file);
+  const inRoot = root ? inside(realish(root), real) : null;
+  if (inRoot) return inRoot.split(path.sep).join('/');
+  const inHome = inside(realish(home), real);
+  return inHome ? `~/${inHome.split(path.sep).join('/')}` : real;
+}
+
+/** A sidecar name back to a path: null when it is relative and there is no video folder to read it from. */
+export function sidecarPath(name, root, home = os.homedir()) {
+  if (name.startsWith('~/')) return path.join(home, name.slice(2));
+  if (path.isAbsolute(name)) return name;
+  return root ? path.join(root, name) : null;
+}
+
 /** The terms files a redacted copy was made with, from its sidecar; [] when there is none. Missing files are named in `missing`. */
-export function sidecarTerms(cast) {
+export function sidecarTerms(cast, root) {
   const side = cast + SIDECAR;
   if (!fs.existsSync(side)) return { files: [], missing: [] };
   const listed = JSON.parse(fs.readFileSync(side, 'utf8')).termFiles ?? [];
-  return { files: listed.filter((f) => fs.existsSync(f)), missing: listed.filter((f) => !fs.existsSync(f)) };
+  const files = [];
+  const missing = [];
+  for (const name of listed) {
+    const p = sidecarPath(name, root);
+    if (p && fs.existsSync(p)) files.push(p);
+    else missing.push(name);
+  }
+  return { files, missing };
 }
 
 /** Same file on disk: one inode, whatever the spelling (case, symlinks, hard links). */
@@ -89,7 +121,8 @@ export function redactMain(argv) {
     return fail(`${input} is not a cast this tool reads: ${e.message}`);
   }
   // redacting a redacted copy again keeps the words it was made with
-  const side = sidecarTerms(input);
+  const side = sidecarTerms(input, root);
+  if (side.missing.length) return fail(`terms file ${side.missing.join(', ')} is gone, and this copy was made with it. Put it back, or check with --terms.`);
   const { matchers, files } = videoMatchers({ root, termFiles: [...termFiles, ...side.files] });
   const termsNote = files.length ? `terms from ${files.map((f) => path.basename(f)).join(', ')} and the built-ins` : 'built-in patterns only (no terms file)';
 
@@ -114,7 +147,7 @@ export function redactMain(argv) {
   cast = null;
   fs.mkdirSync(path.dirname(out), { recursive: true });
   writeCastFile(out, clean);
-  fs.writeFileSync(out + SIDECAR, JSON.stringify({ termFiles: files }, null, 2) + '\n');
+  fs.writeFileSync(out + SIDECAR, JSON.stringify({ termFiles: files.map((f) => sidecarName(f, root)) }, null, 2) + '\n');
   console.log(`yt cast redact: ${out}\n  ${count} drawn over, ${dropped} private sequence${dropped === 1 ? '' : 's'} dropped or blanked, ${termsNote}`);
   if (note) console.log(note);
   const left = recheck(clean, matchers);

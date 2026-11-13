@@ -20,29 +20,40 @@ yt cast redact casts/p1.cast
 
 It writes `p1.redacted.cast` and never touches the input. Beside the input is the default, but in a video folder the casts sit in `casts/`, a raw folder that agents never write into. So there the copy goes to the video's output folder instead, `<output>/casts/p1.redacted.cast`, and the tool says so. `-o <file>` picks another place. A path inside a raw folder is refused, and so is the input itself under any spelling: another case on a case-insensitive disk, a symlink or a hard link to it.
 
-Next to the copy it writes `p1.redacted.cast.terms.json`, which lists the terms files it used. It holds paths only, never the words. `yt cast video` reads it, so the copy is checked with the same words.
+Next to the copy it writes `p1.redacted.cast.terms.json`, which lists the terms files it used. It holds paths only, never the words: relative to the video folder (`redact-terms.txt`), or as `~/...`, so the home path isn't in it. `yt cast video` reads it, so the copy is checked with the same words. If a file it names is gone, `yt cast video` and `yt cast redact` refuse the copy rather than check it with fewer words.
 
-After writing, it reads the copy again with separate code and prints `STILL VISIBLE: <masked>` for anything it can still match, exiting 1. Don't use a copy that printed one of those. A clean re-check only means none of the patterns below match the copy's text. It does not prove the picture is clean (see the gaps below), so look at the rendered frames too: `docs/how-to/final-leak-scan.md`.
+After writing, it reads the copy again with separate code and prints `STILL VISIBLE: <masked>` for anything it can still match, one line per leftover, exiting 1. Don't use a copy that printed one of those. A clean re-check only means none of the patterns below match the copy's text. It does not prove the picture is clean (see the gaps below), so look at the rendered frames too: `docs/how-to/final-leak-scan.md`.
 
 Then render the copy: `yt cast video <output>/casts/p1.redacted.cast --from 10:42 --to 10:45`.
 
-A long cast is fine: it is read in windows of a few MB, so a 60 MB cast takes about a second and a few hundred MB of memory.
+A long cast is fine: it is read in windows of a few MB. A 100 MB cast takes about 3 seconds and under 1 GB of memory.
 
 ## What it looks for
 
 - Every line of the video's own `redact-terms.txt` (in the video folder, next to `video.json`), and of each `--terms <file>` you pass. One term per line, `#` starts a comment. Case does not matter, and a space, dash, underscore or no-break space in a term matches any of them or none, so `secret project` also finds `SECRET_PROJECT` and `secretproject`. The file holds the private words, so keep it out of git: new video folders ignore it, and the tool warns when `git check-ignore` says it is not ignored.
 - Token shapes: `ghp_`, `gho_` and the other GitHub prefixes, `github_pat_`, `glpat-`, `sk-`, `xoxb-`/`xoxa-`/`xoxp-`, `AKIA`, `epidemic_live_` and JWTs (`eyJ...eyJ...`).
-- The value after a name: `token`, `key`, `api_key`, `apiKey` (16 characters or more), `password`, `passwd`, `secret` (6 or more), with `=` or `:`, quoted or not (`"token": "..."`, `token: ...`, `API_KEY=...`). Percent-encoded values like `token=abc%2Bdef...` count. After `Authorization:` (quoted too), the value after `Bearer`, `Basic`, `token` or `Digest` counts from 8 characters, and a bare value from 16. Only the value is covered, the name stays.
+- The value after a name, with `=` or `:`, quoted or not (`"token": "..."`, `token: ...`, `API_KEY=...`). Only the value is covered, the name stays.
+  - After `token`, `api_key`, `apiKey` or `key` (a whole word: `monkey` doesn't count): 16 characters or more that look generated, meaning letters and digits mixed, or 24 or more with a fifth or more capitals (base64). Percent-encoded values like `token=abc%2Bdef...` count. After `key` a dot ends the value, so `Primary key: customer_order_identifier` and `"key": "editor.formatOnSave"` stay readable.
+  - After `password`, `passwd` or `secret`: 6 characters or more, anything but spaces and quotes. One plain lowercase word followed by a space is prose and stays (`Password: required for this account`).
+  - After `Authorization:` (quoted too): the value after `Bearer`, `Basic`, `token` or `Digest` from 8 characters, a bare value from 16.
 - This machine's user name, host name (whole and its first part) and home path. A dash or underscore next to the user name does not hide it, so `testuser-dev` and `my_testuser` are covered too. Names shorter than 3 letters, and `localhost`, are skipped because they would hit ordinary words.
 
-A find counts when its letters are split over two recorded chunks or broken up by colour codes. It also counts when a program wrapped it onto the next line with a real line break: the next line may start with an indent or a box border (`│`), and both lines are covered with the border left in place. Text corrected with backspaces is read the way the screen ends up showing it.
+A find counts when its letters are split over two recorded chunks or broken up by colour codes. Text corrected with backspaces is read the way the screen ends up showing it.
+
+A program can wrap a long key onto the next line with a real line break, at any width, so the tool reads every line as going on into the next one. The next line may start with an indent or a box border (`│`), and both lines are covered with the border left in place. It does not join two lines when:
+- the line before waits for input, ending in `: ` (`password: `);
+- the next line starts a new prompt (`$ `, `% `, `❯ `, `user@host`);
+- the next line starts with a whole find of its own, like a second token on its own line.
+
+The price: a key at the end of a line can take the first word of the next line with it. One extra covered word is safer than a readable tail.
 
 ## Known gaps
 
 - Text a program draws out of order with cursor moves (the second half first, or a gap filled in later) is not found. Neither the re-check nor the gate sees it.
-- A cast recorded on another machine has that machine's user name, host and home path, which the built-ins don't know. Put them in the terms file, or pass a terms file with them.
-- A key that a program wrapped at less than the terminal width, with no box border, and whose first line is already a whole key on its own, is covered on that first line only. A break counts as a sure wrap when the line before it reaches within 8 cells of the terminal width or ends at a box border. At any other break a match that is already whole stops there, so a key that ends a short line doesn't take the next line's first word with it.
+- A cast recorded on another machine has that machine's user name, host and home path, which the built-ins don't know. Put them in the terms file.
 - Your real name, the computer's display name and the git name and email are not built in. Add them to the terms file if they can show up (in `git log`, for one).
+- Joining lines can also cover ordinary words: a table row ending in `test` above one starting with `user` reads as the user name `testuser`, and both halves are covered.
+- A value after `key` or `token` with no digits and few capitals (a long lowercase passphrase) is read as a name, not a secret. Put such values in the terms file.
 
 ## What the copy changes
 

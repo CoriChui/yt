@@ -57,6 +57,24 @@ const START = '(?<![A-Za-z0-9])';
 // a value after a name: the name and separator are matched, only group 1 is drawn over
 const NAMED = (names, value) => `(?:${names})["']?[ \\t]*[:=][ \\t]*["']?(${value})`;
 const B64 = (min) => `(?:[A-Za-z0-9+/_.~-]|%[0-9A-Fa-f]{2}){${min},}={0,2}`;
+// after "key" a dotted value is a config name (editor.formatOnSave), so the value class has no dot
+const KEYVAL = (min) => `(?:[A-Za-z0-9+/_~-]|%[0-9A-Fa-f]{2}){${min},}={0,2}`;
+// a password is anything but spaces, quotes, separators and the block characters the copy draws
+const PASSVAL = `[^\\s"'&;,<>\\u2580-\\u259f]{6,}`;
+
+/**
+ * A value that looks generated, as keys and tokens are: letters and digits mixed, or long with many capitals
+ * (base64). Words and config names (customer_order_identifier) don't.
+ */
+export function looksGenerated(value) {
+  const s = value.replace(/=+$/, '');
+  if (/[0-9]/.test(s) && /[A-Za-z]/.test(s)) return true;
+  const upper = (s.match(/[A-Z]/g) ?? []).length;
+  return s.length >= 24 && /[a-z]/.test(s) && upper / s.length >= 0.2;
+}
+// one plain lowercase word with a space after it is prose: "Password: required for this account"
+const notProse = (value, after) => !(/^[a-z]+$/.test(value) && after === ' ');
+
 const SHAPES = [
   ['GitHub token', `${START}gh[pousr]_[A-Za-z0-9]{30,}`, 'g'],
   ['GitHub token', `${START}github_pat_[A-Za-z0-9_]{22,}`, 'g'],
@@ -66,8 +84,9 @@ const SHAPES = [
   ['AWS key', `${START}AKIA[0-9A-Z]{16}(?![A-Za-z0-9])`, 'g'],
   ['Epidemic key', `${START}epidemic_live_[A-Za-z0-9_-]{8,}`, 'g'],
   ['JWT', `(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]+\\.eyJ[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+`, 'g'],
-  ['secret value', NAMED('token|api[_-]?key|key', B64(16)), 'dgi'],
-  ['secret value', NAMED('password|passwd|secret', `[^\\s"'&;,<>]{6,}`), 'dgi'],
+  ['secret value', NAMED('token', B64(16)), 'dgi', looksGenerated],
+  ['secret value', NAMED('api[_-]?key|(?<![A-Za-z0-9])key', KEYVAL(16)), 'dgi', looksGenerated],
+  ['secret value', NAMED('password|passwd|secret', PASSVAL), 'dgi', notProse],
   ['secret value', `authorization["']?[ \\t]*:[ \\t]*["']?(?:bearer|basic|token|digest)[ \\t]+(${B64(8)})`, 'dgi'],
   ['secret value', `authorization["']?[ \\t]*:[ \\t]*["']?(${B64(16)})`, 'dgi'],
 ];
@@ -88,7 +107,7 @@ export function whoAmI() {
  * Names shorter than 3 letters and "localhost" are skipped: they would match ordinary words.
  */
 export function builtinMatchers({ user, host, home } = {}) {
-  const out = SHAPES.map(([kind, src, flags]) => ({ kind, re: new RegExp(src, flags) }));
+  const out = SHAPES.map(([kind, src, flags, accept]) => ({ kind, re: new RegExp(src, flags), accept }));
   if (home && home.length > 1) out.push({ kind: 'home path', len: home.length, re: new RegExp(`${escapeRe(home.replace(/\/+$/, ''))}(?![A-Za-z0-9_-])`, 'gi') });
   if (user && user.length >= 3) out.push({ kind: 'user name', len: user.length, re: new RegExp(WORD(user), 'gi') });
   const hosts = host ? [...new Set([host, host.split('.')[0]])] : [];
@@ -110,15 +129,24 @@ function overlapFor(matchers) {
   return Math.max(OVERLAP, ...matchers.map((m) => 2 * (m.len ?? 0) + LOOKBEHIND));
 }
 
-/** Every match in a string, not merged: { at (where the whole match starts), s, e (the part to cover), kind, order }. */
+const ONLY_BLOCKS = /^[\s\u2580-\u259f]*$/;
+
+/**
+ * Every match in a string, not merged: { at (where the whole match starts), s, e (the part to cover), kind,
+ * order }. A matcher's `accept(value, nextChar)` can turn a match down; a match of only the blocks the copy
+ * draws never counts.
+ */
 function findAll(text, matchers) {
   const hits = [];
-  matchers.forEach(({ kind, re }, order) => {
+  matchers.forEach(({ kind, re, accept }, order) => {
     re.lastIndex = 0;
     for (const m of text.matchAll(re)) {
       if (!m[0].length) continue;
       const [s, e] = m.indices?.[1] ?? [m.index, m.index + m[0].length];
-      if (e > s) hits.push({ at: m.index, s, e, kind, order });
+      if (e <= s) continue;
+      const value = text.slice(s, e);
+      if (ONLY_BLOCKS.test(value) || (accept && !accept(value, text[e]))) continue;
+      hits.push({ at: m.index, s, e, kind, order });
     }
   });
   return hits;
@@ -314,30 +342,59 @@ function tokenizeWindow(raw, sid0, final, table) {
 
 const decoder = new TextDecoder('utf-16le');
 
-const TIGHT_BORDER = new RegExp(`^[ \\t]{0,2}${BORDER}`);
+// The start of a new prompt line: a prompt sign and a space, or user@host.
+export const PROMPT_START = /^(?:[$%#>❯➜»](?: |$)|[\w.-]+@[\w.-]+(?:[:\s]|$))/;
+// The end of a line that waits for input, like "password: ".
+const ASKS = (plain, brk) => plain[brk.index - 1] === ':' && /^[ \t]/.test(brk[0]);
+
+const stickies = new WeakMap();
+function sticky(re) {
+  let y = stickies.get(re);
+  if (!y) stickies.set(re, (y = new RegExp(re.source, re.flags.replace('g', '') + 'y')));
+  return y;
+}
 
 /**
- * The window's text the way the screen shows it: hard wraps joined, and a backspace or carriage return moving
- * the cursor back so the next characters overwrite. `map` gives each unit's place in `plain`. `wraps` lists
- * each join ({ j: where in the text, full }): full when the line before it reaches the terminal width (within
- * 8 cells) or a box border with at most two spaces before it, so the break is surely a wrap.
+ * Whether the screen view joins the lines around a break. It does, so a wrapped key is covered to its end even
+ * when a program wrapped it well short of the terminal width, unless the next line is clearly not the rest of
+ * the one before: the line before waits for input (ends in ": "), the next line starts a new prompt, or the next
+ * line starts with a whole match of its own (a second token on its own line). A match may run on into the first
+ * word of the next line; one word too many covered is the price of never leaving a key's tail readable.
  */
-function screenView(plain, cols, atStart) {
+function joins(plain, brk, matchers) {
+  if (ASKS(plain, brk)) return false;
+  const at = brk.index + brk[0].length;
+  if (PROMPT_START.test(plain.slice(at, at + 80))) return false;
+  for (const { re, accept } of matchers) {
+    const y = sticky(re);
+    y.lastIndex = at;
+    const m = y.exec(plain);
+    if (!m || !m[0].length) continue;
+    const [s, e] = m.indices?.[1] ?? [m.index, m.index + m[0].length];
+    if (!accept || accept(plain.slice(s, e), plain[e])) return false;
+  }
+  return true;
+}
+
+/**
+ * The window's text the way the screen shows it: hard wraps joined (see joins), and a backspace or carriage
+ * return moving the cursor back so the next characters overwrite. `map` gives each unit's place in `plain`.
+ * A break that does not join stays a line break, which no match crosses.
+ */
+function screenView(plain, matchers) {
   const units = new Uint16Array(plain.length);
   const map = new Int32Array(plain.length);
-  const wraps = [];
   const wrap = new RegExp(WRAP_SRC, 'g');
   let next = wrap.exec(plain);
   let len = 0;
   let cur = 0;
   let lineStart = 0;
-  let prevNl = atStart ? -1 : null; // a later window may start mid-line: its first line's width is unknown, so that break counts as full
   for (let k = 0; k < plain.length; ) {
     if (next && k === next.index) {
-      const nl = next.index + next[0].indexOf('\n');
-      const width = prevNl === null ? Infinity : nl - prevNl - 1 - (plain[nl - 1] === '\r' ? 1 : 0);
-      wraps.push({ j: len, full: width >= cols - 8 || TIGHT_BORDER.test(next[0]) });
-      prevNl = nl;
+      if (!joins(plain, next, matchers)) {
+        units[len] = 10;
+        map[len++] = next.index + next[0].indexOf('\n');
+      }
       cur = len;
       lineStart = len;
       k += next[0].length;
@@ -357,51 +414,14 @@ function screenView(plain, cols, atStart) {
     map[cur++] = k - 1;
     if (cur > len) len = cur;
   }
-  return { text: decoder.decode(new Uint8Array(units.buffer, 0, len * 2)), map, wraps };
+  return { text: decoder.decode(new Uint8Array(units.buffer, 0, len * 2)), map };
 }
 
-const stickies = new WeakMap();
-/**
- * Where the cover of a match ends when the match is cut at `j`: the end of its value, if the text from `at` to
- * `j` is a whole match on its own; else null.
- */
-function wholeUpTo(re, text, at, j) {
-  let y = stickies.get(re);
-  if (!y) stickies.set(re, (y = new RegExp(re.source, re.flags.replace('g', '') + 'y')));
-  const from = Math.max(0, at - LOOKBEHIND);
-  const sub = text.slice(from, j);
-  y.lastIndex = at - from;
-  const m = y.exec(sub);
-  if (!m || m.index + m[0].length !== sub.length) return null;
-  return from + (m.indices?.[1]?.[1] ?? sub.length);
-}
-
-/**
- * The window's hits from both views, merged, in `plain` units. A joined match stops at a break that is not
- * surely a wrap when its part before the break is already a whole match: a key that ends a short line does not
- * take the next line's first word with it.
- */
-function windowHits(plain, matchers, cols, atStart) {
+/** The window's hits from both views, merged, in `plain` units. */
+function windowHits(plain, matchers) {
   const hits = findAll(plain, matchers).map((h) => ({ ...h, segs: [[h.s, h.e]], text: plain.slice(h.s, h.e) }));
-  const screen = screenView(plain, cols, atStart);
-  const { wraps } = screen;
+  const screen = screenView(plain, matchers);
   for (const h of findAll(screen.text, matchers)) {
-    let lo = 0;
-    let hi = wraps.length;
-    while (lo < hi) {
-      const mid = (lo + hi) >> 1;
-      if (wraps[mid].j <= h.s) lo = mid + 1;
-      else hi = mid;
-    }
-    for (let w = lo; w < wraps.length && wraps[w].j < h.e; w++) {
-      if (wraps[w].full) continue;
-      const end = wholeUpTo(matchers[h.order].re, screen.text, h.at, wraps[w].j);
-      if (end !== null) {
-        h.e = Math.min(h.e, end);
-        break;
-      }
-    }
-    if (h.e <= h.s) continue;
     const units = [];
     for (let j = h.s; j < h.e; j++) units.push(screen.map[j]);
     hits.push({ ...h, at: screen.map[h.at], segs: toSegs(units), text: screen.text.slice(h.s, h.e) });
@@ -416,7 +436,7 @@ const coverable = (ch) => !/^[\s\p{Cc}]$/u.test(ch);
  * when `runs` is asked for, the runs to draw over: neighbouring characters in one piece with no escape between
  * them and one colour state ({ piece, s, e (in the piece), w (cells), sid }). Spaces and controls are never covered.
  */
-function scanStream(pieces, matchers, table, { runs: wantRuns = false, cols = 80, window = WINDOW_RAW } = {}) {
+function scanStream(pieces, matchers, table, { runs: wantRuns = false, window = WINDOW_RAW } = {}) {
   const starts = new Float64Array(pieces.length + 1);
   for (let p = 0; p < pieces.length; p++) starts[p + 1] = starts[p] + pieces[p].length;
   const total = starts[pieces.length];
@@ -453,7 +473,7 @@ function scanStream(pieces, matchers, table, { runs: wantRuns = false, cols = 80
       continue;
     }
     const cut = final ? Infinity : tok.n - overlap;
-    for (const h of windowHits(tok.plain, matchers, cols, g === 0)) {
+    for (const h of windowHits(tok.plain, matchers)) {
       if (h.at < acceptFrom || h.at >= cut) continue;
       const first = g + tok.pos[h.segs[0][0]];
       const last = g + tok.pos[h.segs.at(-1)[1] - 1] + 1;
@@ -563,7 +583,7 @@ export function scanCastInfo(cast, matchers, { window } = {}) {
       pieces.push(e[2]);
     }
   });
-  for (const h of scanStream(pieces, matchers, table, { cols: c.header.term?.cols ?? 80, window }).hits) {
+  for (const h of scanStream(pieces, matchers, table, { window }).hits) {
     const idx = outIdx[h.piece];
     found.push({ t: times[idx], seq: idx, where: 'output', kind: h.kind, text: h.text });
   }
@@ -606,7 +626,7 @@ export function redactCast(cast, matchers, { theme, window } = {}) {
       pieces.push(e[2]);
     }
   });
-  const r = scanStream(pieces, matchers, table, { runs: true, cols: c.header.term?.cols ?? 80, window });
+  const r = scanStream(pieces, matchers, table, { runs: true, window });
   count += r.hits.length;
   for (const [p, s] of applyRuns(pieces, r.runs, (sid, blocks) => patchColour(table.list[sid], colours) + blocks + restore(table.list[sid]))) {
     const e = c.events[outIdx[p]];
@@ -622,8 +642,10 @@ export function redactCast(cast, matchers, { theme, window } = {}) {
 const STRIP = /\x9b[0-?]*[ -/]*[@-~]?|\x9d[^\x07\x1b\x18\x1a\x9c]*(?:\x07|\x1b\\|\x9c)?|\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b\x18\x1a]*(?:\x07|\x1b\\)?|\x1b[PX^_][^\x1b]*(?:\x1b\\)?|\x1b[ -/]*[0-~]?/g;
 const RECHECK_WRAP = /[ \t]*[\u2502\u2503\u2551\u2506\u2507\u250a\u250b\u254e\u254f|]?[ \t]*\r?\n[ \t]*[\u2502\u2503\u2551\u2506\u2507\u250a\u250b\u254e\u254f|]?[ \t]*/g;
 const plainOf = (t) => t.replace(STRIP, '').replaceAll('\u00a0', ' ');
+// joins every wrap except after a line waiting for input ("password: ") or before a new prompt
 const screenOf = (t) => {
-  let s = plainOf(t).replace(RECHECK_WRAP, '');
+  let s = plainOf(t).replace(RECHECK_WRAP, (brk, at, all) =>
+    (all[at - 1] === ':' && /^[ \t]/.test(brk)) || PROMPT_START.test(all.slice(at + brk.length, at + brk.length + 80)) ? '\n' : '');
   for (let guard = 0; guard < 64 && /[^\x08\n]\x08/.test(s); guard++) s = s.replace(/[^\x08\n]\x08/g, '');
   return s;
 };
@@ -646,13 +668,18 @@ function* outputWindows(events, size) {
 /** What is still readable in a cast's text (output, input, markers, title), masked. Empty when clean. */
 export function recheck(cast, matchers, { window = WINDOW_RAW } = {}) {
   const left = new Set();
-  // matches that start in `tail` are left to the next window, which starts with it
+  // matches that start in `tail` are left to the next window, which starts with it. The two views often find
+  // the same leftover (one line of it, and all of it joined): a find inside a longer one is the same leftover.
   const look = (full, tail = '') => {
+    const texts = [];
     for (const view of [plainOf, screenOf]) {
       const v = view(full);
       const end = tail ? v.length - view(tail).length : Infinity;
-      for (const h of findAll(v, matchers)) if (h.at < end) left.add(mask(v.slice(h.s, h.e)));
+      for (const h of findAll(v, matchers)) if (h.at < end) texts.push(v.slice(h.s, h.e));
     }
+    const kept = [];
+    for (const t of texts.sort((a, b) => b.length - a.length)) if (!kept.some((k) => k.includes(t))) kept.push(t);
+    for (const t of kept) left.add(mask(t));
   };
   const overlap = overlapFor(matchers);
   let tail = '';
