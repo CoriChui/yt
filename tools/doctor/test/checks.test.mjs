@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { checkNode, checkPython, checkBinaries, checkPluginEnv, checkGenerated, checkResolve, checkAccessibility, checkShellYt, findParentInstructionFiles, checkParentInstructions, checkBannedWord, checkConfig, trackedNameHits, checkHookProbe, checkWhisperModel, checkSfxLibrary } from '../lib/checks.mjs'
+import { checkNode, checkPython, checkBinaries, checkPluginEnv, checkGenerated, checkResolve, checkAccessibility, checkShellYt, findParentInstructionFiles, checkParentInstructions, checkBannedWord, checkConfig, trackedNameHits, checkHookProbe, checkWhisperModel, checkSfxLibrary, checkHyperframes } from '../lib/checks.mjs'
 
 test('checkNode fails below 22.12', () => {
   assert.equal(checkNode('22.11.0').level, 'fail')
@@ -282,4 +282,17 @@ test('checkSfxLibrary is ok when everything exists and matches', () => {
   const config = { audio: { sfx: { dir: '/lib/assets', library: '/lib', sources: 'assets/sfx/SOURCES.md' } } }
   const sourcesText = '## In the library\n\n- click.wav | https://example.com/c | CC0 | 2026-01-01\n'
   assert.equal(checkSfxLibrary(config, { exists: () => true, sourcesText, cueFiles: ['click.wav'] }).level, 'ok')
+})
+
+test('checkHyperframes warns with the fix when the pinned CLI or Chrome is missing', () => {
+  const c = checkHyperframes({ ok: false, version: null, chrome: null, problems: ['the HyperFrames CLI is not installed in tools/motion'] })
+  assert.equal(c.level, 'warn')
+  assert.match(c.detail, /CLI is not installed/)
+  assert.match(c.fix, /cd tools\/motion && npm ci/)
+})
+
+test('checkHyperframes is ok with the version and Chrome', () => {
+  const c = checkHyperframes({ ok: true, version: '0.9.40', chrome: '/x/chrome', problems: [] })
+  assert.equal(c.level, 'ok')
+  assert.match(c.detail, /0\.9\.40/)
 })

@@ -26,6 +26,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { isRecording } from '../../hooks/lib/context.mjs'
 import { expandHome, findProjectRoot, loadConfig } from '../core/lib/project.mjs'
 import { recordMotionRun, whyOf } from '../core/lib/timings.mjs'
+import { MotionError } from './lib/hf.mjs'
 import { PROFILES, assetSignature, changedParts, encodeOptions, keyFile, keyParts, partsFile, profileFile, readKey, renderKey } from './lib/cache.mjs'
 import { sceneProblems } from './lib/props.mjs'
 import { lengthOf, shotProps } from './lib/shots.mjs'
@@ -40,7 +41,6 @@ const PROXY_OVER = 2200
 const srcDir = path.join(here, 'src')
 const publicDir = path.join(here, 'public')
 
-class MotionError extends Error {}
 const fail = m => { throw new MotionError(m) }
 
 const assetName = (key, ext) => `_assets/${crypto.createHash('sha1').update(key).digest('hex').slice(0, 12)}${ext}`

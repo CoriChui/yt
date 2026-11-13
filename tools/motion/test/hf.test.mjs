@@ -1,0 +1,139 @@
+// The HyperFrames runner: the env it sets, the CLI call it makes, what a failed render leaves behind, the engine check.
+// The CLI is never started here except in the one smoke test, which skips without Chrome.
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { test } from 'node:test'
+
+import { HF_ENV, HF_VERSIONS, MotionError, checkEngine, hfBin, renderProject, writeProject } from '../lib/hf.mjs'
+
+const tmp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'yt-hf-')))
+
+// A stand-in for spawnSync: records every call; render and ffmpeg write the file named by -o / the last argument.
+function fakeRun({ failRender = false, stderr = '' } = {}) {
+  const calls = []
+  const run = (cmd, args, opts) => {
+    calls.push({ cmd, args, opts })
+    if (cmd === 'ffmpeg') { fs.copyFileSync(args[args.indexOf('-i') + 1], args.at(-1)); return { status: 0, stdout: '', stderr: '' } }
+    if (failRender) return { status: 1, stdout: '', stderr }
+    const o = args.indexOf('-o')
+    if (args[0] === 'render') fs.writeFileSync(args[o + 1], 'video')
+    else { fs.mkdirSync(args[o + 1], { recursive: true }); fs.writeFileSync(path.join(args[o + 1], 'at-0.5s.png'), 'png') }
+    return { status: 0, stdout: '', stderr: '' }
+  }
+  return { run, calls }
+}
+
+test('HF_ENV has the four switches that keep the engine offline and quiet', () => {
+  assert.deepEqual(Object.keys(HF_ENV).sort(), ['DO_NOT_TRACK', 'HYPERFRAMES_NO_TELEMETRY', 'HYPERFRAMES_NO_UPDATE_CHECK', 'HYPERFRAMES_SKIP_SKILLS'])
+  assert.ok(Object.values(HF_ENV).every(v => v === '1'))
+})
+
+test('HF_VERSIONS are the pins from package.json', () => {
+  assert.deepEqual(Object.keys(HF_VERSIONS).sort(), ['gsap', 'hyperframes', 'n8ao', 'postprocessing', 'three'])
+  assert.equal(HF_VERSIONS.hyperframes, '0.9.40')
+})
+
+test('writeProject writes nested files under the folder and refuses paths that leave it', () => {
+  const dir = tmp()
+  writeProject(dir, { 'index.html': '<p>a</p>', 'vendor/gsap.min.js': 'x' })
+  assert.equal(fs.readFileSync(path.join(dir, 'vendor/gsap.min.js'), 'utf8'), 'x')
+  assert.throws(() => writeProject(dir, { '../escape.txt': 'x' }), MotionError)
+})
+
+test('renderProject calls the CLI with render, the frame args and HF_ENV merged into the env', () => {
+  const dir = tmp()
+  const out = path.join(tmp(), 'shot.draft.mp4')
+  const { run, calls } = fakeRun()
+  renderProject({ dir, out, width: 1920, height: 1080, fps: 30, seconds: 1, quality: 'draft', run })
+  const r = calls[0]
+  assert.equal(r.cmd, hfBin())
+  assert.equal(r.args[0], 'render')
+  assert.ok(r.args.includes(dir))
+  assert.equal(r.args[r.args.indexOf('-f') + 1], '30')
+  assert.equal(r.args[r.args.indexOf('-q') + 1], 'draft')
+  assert.equal(r.args[r.args.indexOf('--resolution') + 1], '1080p')
+  assert.ok(r.args.includes('--quiet'))
+  for (const [k, v] of Object.entries(HF_ENV)) assert.equal(r.opts.env[k], v)
+  assert.ok(r.opts.env.PATH, 'the rest of the environment is kept')
+  // never a subcommand other than render
+  assert.ok(calls.every(c => c.cmd !== hfBin() || c.args[0] === 'render'))
+  assert.equal(fs.readFileSync(out, 'utf8'), 'video')
+})
+
+test('renderProject mutes the result and cuts it to the length, writing a .part file that is renamed', () => {
+  const out = path.join(tmp(), 'shot.mp4')
+  const { run, calls } = fakeRun()
+  renderProject({ dir: tmp(), out, width: 3840, height: 2160, fps: 60, seconds: 2.5, run })
+  const m = calls.find(c => c.cmd === 'ffmpeg')
+  assert.ok(m.args.includes('-an'))
+  assert.equal(m.args[m.args.indexOf('-t') + 1], '2.5')
+  assert.equal(m.args.at(-1), `${out.replace(/\.mp4$/, '')}.part.mp4`)
+  assert.equal(calls[0].args[calls[0].args.indexOf('--resolution') + 1], '4k')
+  assert.equal(fs.existsSync(m.args.at(-1)), false, 'the part file was renamed away')
+  assert.equal(fs.existsSync(out), true)
+})
+
+test('renderProject leaves no out file and names stderr when the CLI fails', () => {
+  const out = path.join(tmp(), 'shot.mp4')
+  const { run } = fakeRun({ failRender: true, stderr: 'line1\nline2\nline3\nline4\nline5\nline6\nline7' })
+  assert.throws(() => renderProject({ dir: tmp(), out, width: 1920, height: 1080, fps: 30, seconds: 1, run }), e => {
+    assert.ok(e instanceof MotionError)
+    assert.match(e.message, /line1[\s\S]*line5/)
+    assert.doesNotMatch(e.message, /line6/)
+    return true
+  })
+  assert.deepEqual(fs.readdirSync(path.dirname(out)), [])
+})
+
+test('renderProject still: a snapshot at one second, saved as the out PNG', () => {
+  const out = path.join(tmp(), 'shot.png')
+  const { run, calls } = fakeRun()
+  renderProject({ dir: tmp(), out, width: 1920, height: 1080, fps: 30, seconds: 1, still: 0.5, run })
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0].args[0], 'snapshot')
+  assert.equal(calls[0].args[calls[0].args.indexOf('--at') + 1], '0.5')
+  assert.ok(calls[0].args.includes('--no-end'))
+  assert.equal(fs.readFileSync(out, 'utf8'), 'png')
+  assert.deepEqual(fs.readdirSync(path.dirname(out)), ['shot.png'])
+})
+
+test('checkEngine reports a missing CLI', () => {
+  const r = checkEngine({ run: () => ({ status: null, error: new Error('ENOENT'), stdout: '', stderr: '' }), exists: () => false })
+  assert.equal(r.ok, false)
+  assert.equal(r.version, null)
+  assert.match(r.problems.join('\n'), /CLI/)
+})
+
+test('checkEngine reports a wrong version and a missing Chrome', () => {
+  const r = checkEngine({ run: () => ({ status: 0, stdout: '0.9.1\n', stderr: '' }), exists: () => true, chrome: null })
+  assert.equal(r.ok, false)
+  assert.equal(r.version, '0.9.1')
+  assert.match(r.problems.join('\n'), /0\.9\.40/)
+  assert.match(r.problems.join('\n'), /Chrome/)
+})
+
+test('checkEngine is ok with the pinned CLI and a Chrome', () => {
+  const r = checkEngine({ run: () => ({ status: 0, stdout: '0.9.40\n', stderr: '' }), exists: () => true, chrome: '/x/chrome-headless-shell' })
+  assert.deepEqual(r, { ok: true, version: '0.9.40', chrome: '/x/chrome-headless-shell', problems: [] })
+})
+
+// the one real render; skipped without Chrome
+const real = checkEngine()
+test('smoke: a one second two-colour composition renders to an mp4 of the right size and frame count', { skip: real.ok ? false : `HyperFrames engine not ready: ${real.problems.join('; ')}` }, () => {
+  const dir = tmp()
+  writeProject(dir, {
+    'index.html': `<!doctype html><html><head><meta charset="utf-8"><script src="./gsap.min.js"></script><style>html,body{margin:0}#root{position:relative;width:1280px;height:720px;background:#ff0000}</style></head>
+<body><div id="root" data-composition-id="root" data-width="1280" data-height="720" data-start="0" data-duration="1" data-fps="30"></div>
+<script>window.__timelines=window.__timelines||{};const tl=gsap.timeline({paused:true});tl.to('#root',{backgroundColor:'#0000ff',duration:1,ease:'none'},0);window.__timelines['root']=tl</script></body></html>`,
+    'gsap.min.js': fs.readFileSync(new URL('../node_modules/gsap/dist/gsap.min.js', import.meta.url), 'utf8'),
+  })
+  const out = path.join(dir, 'smoke.mp4')
+  renderProject({ dir, out, width: 1280, height: 720, fps: 30, seconds: 1, quality: 'draft' })
+  const p = spawnSync('ffprobe', ['-v', 'error', '-count_frames', '-select_streams', 'v:0', '-show_entries', 'stream=width,height,nb_read_frames', '-of', 'csv=p=0', out], { encoding: 'utf8' })
+  assert.equal(p.stdout.trim(), '1280,720,30')
+  const a = spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'a', '-show_entries', 'stream=codec_type', '-of', 'csv=p=0', out], { encoding: 'utf8' })
+  assert.equal(a.stdout.trim(), '', 'muted')
+})

@@ -154,6 +154,12 @@ export function checkRemotion(pinned, installed) {
   return ok('remotion', installed)
 }
 
+// engine is checkEngine()'s answer: { ok, version, chrome, problems }. A warning, not a failure: Remotion shots still render.
+export function checkHyperframes(engine) {
+  if (!engine.ok) return warn('hyperframes', engine.problems.join('; '), 'cd tools/motion && npm ci (Chrome is fetched by the first HyperFrames render)')
+  return ok('hyperframes', `${engine.version}, ${engine.chrome}`)
+}
+
 // OBS 30.2 is the first with chapter markers (Hybrid MP4), which yt marker needs.
 export function checkObs(version) {
   if (!version) return warn('obs', 'OBS not found in /Applications', 'install OBS 30.2 or newer to record')
