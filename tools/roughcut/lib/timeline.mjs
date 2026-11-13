@@ -17,6 +17,24 @@ export function timelineStarts(cut) {
   })
 }
 
+/** The preview video's frame rate (yt cut preview), whatever the timeline's is. */
+export const PREVIEW_FPS = 30
+
+/**
+ * Where each beat plays in the preview: [{ start, len, end, frames }], seconds and whole preview frames. Each beat edge is
+ * the timeline's own edge rounded to a preview frame, so the preview keeps the timeline's clock and never drifts from it.
+ * At 30 fps (or any rate that divides into it) the two are the same; at 60 fps an edge is at most half a preview frame off.
+ * A beat never gets less than one frame.
+ */
+export function previewSpans(cut, rate = PREVIEW_FPS) {
+  let at = 0
+  return timelineStarts(cut).map(s => {
+    const start = at
+    at = Math.max(start + 1, Math.round((s.endFrame * rate) / cut.fps))
+    return { start: start / rate, len: (at - start) / rate, end: at / rate, frames: at - start }
+  })
+}
+
 /** Seconds as m:ss.s, the way the owner reads a timeline position. */
 export function fmtTimeline(sec) {
   const tenths = Math.round(sec * 10)

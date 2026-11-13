@@ -10,7 +10,7 @@ import { test } from 'node:test';
 import { loadConfig } from '../../core/lib/project.mjs';
 import { runtimeName } from '../../core/lib/foundation.mjs';
 import { ocrStats } from '../lib/ocr.mjs';
-import { cutStampOf, writeStamp } from '../lib/stamp.mjs';
+import { PREVIEW_CLOCK, cutStampOf, writeStamp } from '../lib/stamp.mjs';
 import { qa } from '../qa.mjs';
 import { ffFixture } from '../../core/test/ff-fixture.mjs';
 
@@ -51,7 +51,7 @@ function project({ video = {}, cut = {}, beats = null, loud = 0, motion = null }
   fs.writeFileSync(file, JSON.stringify(raw));
   if (motion) fs.writeFileSync(path.join(root, 'motion.json'), JSON.stringify(motion));
   // the preview as yt cut preview leaves it: stamped with the cut list it was made from
-  writeStamp(path.join(prev, 'cut-focus.mp4'), cutStampOf({ raw, file, root }), { cut: file });
+  writeStamp(path.join(prev, 'cut-focus.mp4'), cutStampOf({ raw, file, root }), { cut: file, clock: PREVIEW_CLOCK });
   const ctx = () => ({ root, config: loadConfig(root).config, file, raw: JSON.parse(fs.readFileSync(file, 'utf8')) });
   return { root, out: path.join(out, 'gate'), clip, file, raw, ctx, write: (r) => fs.writeFileSync(file, JSON.stringify(r)) };
 }
@@ -437,6 +437,19 @@ test('a preview made from another cut list, or with no stamp, is refused by the 
   const n = (await gate(u)).flags.find((x) => x.rule === 'stale-preview');
   assert.equal(n?.severity, 'error');
   assert.match(n.evidence, /no cut stamp/);
+});
+
+test('a preview built on the old clock (a stamp with no frame clock) is refused, even outside the gate', { skip, timeout: 120000 }, async () => {
+  const p = project();
+  const side = path.join(p.out, 'preview', 'cut-focus.mp4.cut-stamp.json');
+  const { clock, ...old } = JSON.parse(fs.readFileSync(side, 'utf8'));
+  assert.equal(clock, 'frames', 'a preview as yt cut preview leaves it now');
+  assert.ok(!(await gate(p, { gate: false })).flags.some((x) => x.rule === 'stale-preview'));
+  fs.writeFileSync(side, JSON.stringify(old));
+  const r = await gate(p, { gate: false });
+  const f = r.flags.find((x) => x.rule === 'stale-preview');
+  assert.equal(f?.severity, 'error');
+  assert.match(f.evidence, /^the preview was built on the old clock; rebuild it with yt cut preview --focus; pixel checks skipped$/);
 });
 
 test('the QA report says which cut list it was made from', { skip, timeout: 120000 }, async () => {

@@ -26,19 +26,23 @@ const AUDIO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'aud
 const skip = spawnSync('ffmpeg', ['-version']).status !== 0 && 'no ffmpeg';
 const RECORDING = 'OBS is recording; this measures sound with ffmpeg and would make the recording stutter. Run it after yt rec stop.';
 
-test('previewTimeOf is toPreviewTime, and timelineTimeOf takes it back, on a cut with a beat at speed 2', () => {
-  // lengths that are not whole frames, so the timeline (whole frames) and the preview (exact lengths) drift apart
-  const cut = { fps: 30, beats: [{ durSec: 3.01 }, { durSec: 4.03, speed: 2 }, { durSec: 2.517 }, { durSec: 6.02, speed: 0.5 }] };
+test('previewTimeOf is toPreviewTime, and timelineTimeOf takes it back, on a 60 fps cut with odd-frame beats and speed', () => {
+  // 61 frames each at 60 fps: the 30 fps preview rounds each edge to its own frame, so the two clocks differ by up to 1/60 s
+  const cut = { fps: 60, beats: [{ durSec: 1.02 }, { durSec: 2.05, speed: 2 }, { durSec: 1.017 }, { durSec: 0.52, speed: 0.5 }] };
   const beats = studioBeats(cut);
   const tl = timelineStarts(cut).map((s) => s.start);
   const pv = beats.map((b) => b.pStart);
-  assert.deepEqual(tl, [0, 3, 5, 7.5]);
-  assert.deepEqual(pv.map((x) => Number(x.toFixed(6))), [0, 3.01, 5.025, 7.542]);
-  for (let i = 0; i < 20; i++) {
-    const t = i * 1.03;
+  assert.deepEqual(tl, [0, 61 / 60, 122 / 60, 183 / 60]);
+  assert.deepEqual(pv, [0, 31 / 30, 61 / 30, 92 / 30]);
+  pv.forEach((p, i) => assert.ok(Math.abs(p - tl[i]) <= 1 / 60 + 1e-9, `beat ${i + 1}`));
+  for (let i = 0; i < 40; i++) {
+    const t = i * 0.103;
     assert.equal(previewTimeOf(t, beats), toPreviewTime(t, tl, pv), `at ${t}`);
-    assert.ok(Math.abs(timelineTimeOf(previewTimeOf(t, beats), beats) - t) < 1e-9, `back from ${t}`);
+    // the way back is exact inside a beat and at most half a preview frame off where a beat's two lengths differ
+    assert.ok(Math.abs(timelineTimeOf(previewTimeOf(t, beats), beats) - t) <= 1 / 60 + 1e-9, `back from ${t}`);
   }
+  // a time early in a beat comes back exactly
+  for (const s of tl) assert.ok(Math.abs(timelineTimeOf(previewTimeOf(s + 0.2, beats), beats) - (s + 0.2)) < 1e-9);
 });
 
 test('limitedGainDb turns a cue down to the ceiling the way limitCues does, and leaves it with no voice', () => {
@@ -386,7 +390,7 @@ test('the cue-free preview: made from the cached parts with a cue file missing; 
   fs.writeFileSync(path.join(s.dir, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'abcdef12' }, paths: { output: s.out }, audio: { sfx: { dir: s.cues, library: s.lib, downloads: s.downloads } } }));
   const ctx = { root: s.dir, config: loadConfig(s.dir).config };
   const opts = { cutFile: s.cutFile, recording: () => false, log: () => {} };
-  const partFiles = () => fs.readdirSync(path.join(s.out, 'preview', 'parts')).filter((f) => /^[0-9a-f]{16}\.mp4$/.test(f));
+  const partFiles = () => fs.readdirSync(path.join(s.out, 'preview', 'parts')).filter((f) => /^[0-9a-f]{16}\.mov$/.test(f));
 
   await assert.rejects(startStudio(ctx, opts), /there is no preview of this cut yet: run yt build first/);
 
