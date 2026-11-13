@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { checkNode, checkPython, checkBinaries, checkPluginEnv, checkGenerated, checkResolve, checkAccessibility, checkShellYt, findParentInstructionFiles, checkParentInstructions, checkBannedWord, checkConfig, trackedNameHits, checkHookProbe, checkWhisperModel, checkSfxLibrary } from '../lib/checks.mjs'
+import { checkNode, checkPython, checkBinaries, checkPluginEnv, checkGenerated, checkResolve, checkAccessibility, checkShellYt, findParentInstructionFiles, checkParentInstructions, checkBannedWord, checkConfig, trackedNameHits, checkHookProbe, checkWhisperModel, checkSfxLibrary, checkHyperframes, checkHfTelemetry } from '../lib/checks.mjs'
 
 test('checkNode fails below 22.12', () => {
   assert.equal(checkNode('22.11.0').level, 'fail')
@@ -282,4 +282,58 @@ test('checkSfxLibrary is ok when everything exists and matches', () => {
   const config = { audio: { sfx: { dir: '/lib/assets', library: '/lib', sources: 'assets/sfx/SOURCES.md' } } }
   const sourcesText = '## In the library\n\n- click.wav | https://example.com/c | CC0 | 2026-01-01\n'
   assert.equal(checkSfxLibrary(config, { exists: () => true, sourcesText, cueFiles: ['click.wav'] }).level, 'ok')
+})
+
+test('checkHyperframes warns with the fix when the pinned CLI or Chrome is missing', () => {
+  const c = checkHyperframes({ ok: false, version: null, chrome: null, problems: ['the HyperFrames CLI is not installed in tools/motion'] })
+  assert.equal(c.level, 'warn')
+  assert.match(c.detail, /CLI is not installed/)
+  assert.match(c.fix, /cd tools\/motion && npm ci/)
+})
+
+test('checkHyperframes missing CLI: the fix is npm ci, not a Chrome fetch', () => {
+  const c = checkHyperframes({ ok: false, version: null, chrome: '/x/chrome', problems: ['the HyperFrames CLI is not installed in tools/motion'] })
+  assert.match(c.fix, /cd tools\/motion && npm ci/)
+  assert.doesNotMatch(c.fix, /fetch/)
+})
+
+test('checkHyperframes missing Chrome: the fix says the first render fetches it, or how to point at one', () => {
+  const c = checkHyperframes({ ok: false, version: '0.9.40', chrome: null, problems: ['no headless Chrome for HyperFrames (it is fetched on the first render)'] })
+  assert.equal(c.level, 'warn')
+  assert.match(c.fix, /first yt motion render of a HyperFrames shot fetches it/)
+  assert.match(c.fix, /HYPERFRAMES_BROWSER_PATH/)
+  assert.doesNotMatch(c.fix, /npm ci/)
+})
+
+test('checkHyperframes is ok with the version and Chrome', () => {
+  const c = checkHyperframes({ ok: true, version: '0.9.40', chrome: '/x/chrome', problems: [] })
+  assert.equal(c.level, 'ok')
+  assert.match(c.detail, /0\.9\.40/)
+})
+
+// a HyperFrames config file in a temp folder; the real ~/.hyperframes is never read here
+async function hfConfig(text) {
+  const { mkdtempSync, writeFileSync, existsSync, readFileSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const file = join(mkdtempSync(join(tmpdir(), 'yt-hfconf-')), 'config.json')
+  if (text !== null) writeFileSync(file, text)
+  return { file, read: f => (existsSync(f) ? readFileSync(f, 'utf8') : null) }
+}
+
+test('checkHfTelemetry is ok when the HyperFrames config has telemetryEnabled: false', async () => {
+  const { file, read } = await hfConfig(JSON.stringify({ telemetryEnabled: false, commandCount: 3 }))
+  const c = checkHfTelemetry(file, read)
+  assert.equal(c.level, 'ok')
+  assert.match(c.detail, /off/)
+})
+
+test('checkHfTelemetry warns, with the disable command, when telemetry is on, unset, or the file is missing or broken', async () => {
+  for (const text of [JSON.stringify({ telemetryEnabled: true }), JSON.stringify({ commandCount: 1 }), null, '{ nope']) {
+    const { file, read } = await hfConfig(text)
+    const c = checkHfTelemetry(file, read)
+    assert.equal(c.level, 'warn', String(text))
+    assert.equal(c.fix, 'npx hyperframes telemetry disable (run inside tools/motion)', String(text))
+    assert.ok(c.detail.includes(file), c.detail)
+  }
 })

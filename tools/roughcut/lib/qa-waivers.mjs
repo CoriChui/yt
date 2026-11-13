@@ -23,6 +23,8 @@ export const RULES = [
   'premature-mark', 'mark-order', 'glyph-artifact', 'highlight-late', 'highlight-style',
   // guards
   'late-element', 'same-graphic', 'loudness-step',
+  // a note: a HyperFrames shot's layout props are not read
+  'hf-props',
   // highlights
   'underline-offset',
   // layout

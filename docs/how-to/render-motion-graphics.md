@@ -58,3 +58,28 @@ Look at the stills before the video. Check that text does not touch the edges, t
 To render a scene early, before the recording, use `yt motion render <motion.json> --only <name>`. A shot that stands in for footage not filmed yet carries `"standin": true` and is replaced, not kept, when the real scene exists; a final refuses it (`standin-in-final`). The routine is in [judge-a-storyboard.md](judge-a-storyboard.md).
 
 Do not render while OBS records.
+
+## HyperFrames scenes
+
+A shot can be drawn by HyperFrames (HTML, GSAP and three.js in headless Chrome) instead of Remotion. Add `"engine": "hyperframes"` to the shot. Everything else stays the same: the props, `beat` or `seconds`, the file names (`<name>.draft.mp4`, `<name>.mp4`, the `.key`, `.parts.json` and `.props.json` beside it), `--still`, `--at`, `--only`, `--final`, `--keys` and the recording refusal. Renders are muted. A shot without `engine` is a Remotion shot, as before.
+
+```json
+{ "name": "game-on-tv", "composition": "IntoTheScreen", "engine": "hyperframes", "beat": 12,
+  "props": { "clip": "file:~/Movies/yt/<video>/raw/game.mp4", "clipStart": 4.5 } }
+```
+
+The scenes live in `tools/motion/hf/<Scene>/`. There is one so far:
+
+- `IntoTheScreen`: the real game plays on a small grey TV in a dark room, the camera pushes in until the screen nearly fills the frame, then a hard cut shows the same clip at full frame. `clip` (a video, `file:`), `clipStart` (where the clip starts, in seconds, default 0), `cutAt` (the hard cut, seconds from the shot start, default 85% of the shot), `device` (`crt-grey`, the only one). The TV and the full frame run on one clock: shot time t shows clip time `clipStart + t`. The clip must give a frame for every shot frame from `clipStart`, or the render stops and says how long it is (or how many frames it gave). It never freezes on a last frame. The glass over the screen has a sheen early in the push and fades it out as the camera closes in, so from about 5 s of a 10 s shot the game's blacks stay black. The room takes the look's backdrop colours and the power light is the look's `match` colour. The real pixels are drawn with nearest neighbour and never tone mapped. A clip bigger than the frame is scaled down to fit; a smaller one keeps its pixels.
+
+A render is kept when nothing it depends on changed. For a HyperFrames shot that is the scene folder, all of `tools/motion/hf/_shared/`, the props, the media, the profile, and the installed versions of hyperframes, gsap, three, postprocessing, n8ao and esbuild. A version that differs from its pin stops the render with "run npm ci in tools/motion". Fonts count only as files a scene ships (see below).
+
+The times on a laptop for a 10 s IntoTheScreen shot at 60 fps: a draft (1280x720) about 10 s, a final (3840x2160) about 35 s and about 300 MB, a still about 3 s. Every render or still takes the clip's frames first, so a still costs about as much as a short draft.
+
+Things to know:
+
+- `defaults` in `motion.json` are keyed by composition name, and both engines share them. A HyperFrames scene with the same name as a Remotion scene would get that scene's defaults. Give HyperFrames scenes their own names.
+- QA reads a HyperFrames shot's props only for text. Each HyperFrames beat gets one note, `prop checks skipped: HyperFrames scene` (rule `hf-props`, info). Skipped, because they read the layout of the Remotion scenes: `late-element`, `heading-overlap`, `card-row` and `one-stagger`. Still run, because they are about honesty and read text props: `quote-source` (a shot named `Quote` needs `who` and `source`), `illustration-label` (a shot with `illustration: true` must say so on screen or in the voice), `banned-design-word` and `privacy-props`. The rules that read the rendered file run as for any beat: `camera-move`, `loudness-step`, `backdrop-mismatch`, `frame-height`. So look at the stills for what QA can't see, such as an item that arrives too late.
+- `camera-move` warns on an IntoTheScreen beat, because the whole picture pushes in. Mark the beat as a `peak`, or declare the move on the shot: `"transition": { "type": "camera", "cause": "into the game" }` (it counts against the transition budget).
+
+How to write a new one: [make-a-motion-scene.md](make-a-motion-scene.md#write-a-hyperframes-scene). For a 3D one, load `skills/3d/` first.

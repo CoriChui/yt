@@ -33,6 +33,50 @@ To see every piece first, render the kit preview: `npx remotion still src/index.
 - Scenes take the kit's token table as the `tokens` prop and the voice's word times as the `times` prop (`[{ word, at }]`, seconds from the shot start, written by the build). Land a line or a card on its word with `startsFor(text, times)` and `onVoice`. A word the voice did not say has no time, so the scene falls back to its own step.
 - Checks: `frame-height` warns when a shot's content spans under 85% of the frame height (`qa.height`). `backdrop-mismatch` warns when a shot's edge colour is off the video's most common one (`qa.backdrop`). Both live in `tools/roughcut/lib/qa-height.mjs` and `qa-backdrop.mjs`. `camera-move` flags a whole-picture move over the beat; it allows the config drift rate (0 by default), a beat with `peak`, and a shot that declares a `camera` transition with a cause.
 
+## Write a HyperFrames scene
+
+For a 3D shot, load `skills/3d/` first: the channel's 3D look, the camera, the materials and light, the build steps and what QA skips. It sits on top of this section.
+
+A HyperFrames scene is a folder `tools/motion/hf/<Scene>/` with a `scene.mjs`. The shot names it with `"composition": "<Scene>", "engine": "hyperframes"` ([render-motion-graphics.md](render-motion-graphics.md#hyperframes-scenes)). `hf/IntoTheScreen/` is the worked example, `hf/TestCard/` the smallest one.
+
+`scene.mjs` exports `build(props, ctx)` (it may be async). It returns `{ files }`: project paths mapped to text, a Buffer, or `{ file: '/abs/path' }` (copied in, for big files such as clip frames). `index.html` must be among them. The props are baked into the HTML at build time; there are no engine variables.
+
+- `props`: the shot's props with defaults, theme and format, as a Remotion scene gets them. A media prop (`file:`, `dir:`, `frame:`) is already an `_assets/...` name, which is also its path in the project, so `<img src="./${props.image}">` works.
+- `ctx.width`, `ctx.height`, `ctx.fps`, `ctx.seconds`: the frame the profile renders (draft 1280x720, final 3840x2160) and the shot's length. The page must write them into its root. The render is checked after the fact and a wrong size, fps or frame count stops with a sentence.
+- `ctx.look`: config `look.motion` (or the shot's own theme). Colours and faces come from it, never from literals in the scene. A device's own colour (the grey of a TV) is part of the device.
+- `ctx.media`: `{ '_assets/x.mp4': '<absolute path in the project>' }`. The copies are already there when `build` runs, so it can read a clip's length or a picture's size. They are copies (a clone on APFS), so a write to one never reaches the owner's file. `build` must not return a file at a media path; that stops the render.
+- `ctx.scratch`: an empty folder outside the project, removed after the shot. Write big made files there and return them as `{ file }`.
+- Nothing in the files may point outside the project: no absolute paths, no network URLs. Everything the page loads is a project file.
+
+The shared parts are in `tools/motion/hf/_shared/`. A scene that names `_shared` anywhere gets the whole folder in its render key, so editing a shared file re-renders it.
+
+- `stage.mjs`: `page(ctx, { head, css, body, script })` writes the page with the root at the frame's size, fps and length, the look's backdrop, and a paused GSAP timeline `tl` that spans the shot. `vendor()` gives the pinned GSAP. `esc()` escapes text for HTML.
+- `three.mjs`: `await threeFiles()` gives the pinned three.js as one browser script plus `three-stage.js`; `threeHead('own.js')` gives the script tags for `page({ head })`.
+- `three-stage.js` (in the page, `window.ThreeStage`): the 3D look the owner picked on 2026-11-13. `renderer()` (ACES tone mapping, sRGB output, soft shadows, a supersample), `environment()` (a dim studio for reflections), `lightRig()` (warm key with a shadow, cool rim, soft fill), `sweepRoom()` (the room in the look's backdrop colours, never shifted by light), `contactShadow()`, the materials `plastic()`, `satin()`, `rubber()`, `glass()`, `emitter()`, `halo()`, `pixelScreen()` (real pixels, nearest neighbour, never tone mapped), `grain()` (drawn last, seeded by the frame number), `push()` (one straight push in on a log curve that lands on a moving frame), `frames()`, `onSeek()` and `ready()`.
+- `clip.mjs`: `clipInfo(file)` and `clipFrames(...)`, one PNG per shot frame from a video, so a 3D texture and a full-frame picture run on one clock.
+
+Drawing rules (the engine renders frames out of order, in several browsers at once):
+
+- Draw only from the seek time: `ThreeStage.onSeek(t => ...)`. No `requestAnimationFrame`, timers, clock reads or `Math.random`; seed anything random with `ThreeStage.seeded(n)`.
+- Put setup the engine must wait for (shader compiles, the first frame) in `ThreeStage.ready('root', promise)`.
+- Fonts: the render key covers only files the scene ships. A system font or a network font can change under the render without a re-render, and a network font breaks offline renders. Put the font files in `_shared/` (or the scene folder), return them in `files` and load them with `@font-face` from the project.
+
+Props are checked before a render: add the scene to `HF_CHECKS` in `tools/motion/lib/props.mjs`, so a missing or wrong prop stops with a sentence (`IntoTheScreen: needs clip`). That list is apart from the Remotion one, so one name may mean a different scene on each engine. Even so, give a HyperFrames scene its own name: `defaults` in `motion.json` are keyed by name and shared by both engines.
+
+Look at stills before the video: `yt motion render --only <name> --still --at 1,5,<just after a cut>`. For a 3D shot, put the stills next to the reference it follows at the same times. Then render the draft, and the final once the cut is locked.
+
+QA skips the rules that read the Remotion scenes' layout props on a HyperFrames beat (`late-element`, `heading-overlap`, `card-row`, `one-stagger`) and says so once per beat: `prop checks skipped: HyperFrames scene`. Timing and layout inside the scene are on you and the stills. The honesty and text rules still run (`quote-source` on a shot named `Quote`, `illustration-label`, `banned-design-word`, `privacy-props`), and so do the rules on the rendered file (`camera-move`, `loudness-step`, `backdrop-mismatch`, `frame-height`). A scene with a camera move gets a `camera-move` warning unless its beat is a `peak` or the shot declares a `camera` transition with a cause.
+
+A failed draw (a frame that does not decode) fails its own seek only; `ThreeStage.onSeek` starts the next seek from a clean queue, so the render's error names the bad frame instead of every frame after it.
+
+The engine is only ever run as `hyperframes render` and `hyperframes snapshot` (and `--version`). The command guard denies every other subcommand, since they reach the network or an account. It does this everywhere: in a video folder and in this repo, where `tools/motion` has the CLI installed. It sees through `npx`, `pnpm dlx`, `bunx`, `npm exec`, wrappers (`timeout`, `nice`, `stdbuf`, `arch`, `watch`, `caffeinate`, `taskpolicy`, `parallel`, `script`, `find -exec`) and `node`, `bun` or `deno` when the script they start is the package's own bin or entry file. A word that only names the package (`node tools/roughcut/roughcut.mjs hyperframes cut.json`, `grep -r hyperframes docs`) is not a call.
+
+Two more calls pass. `hyperframes telemetry disable` only saves the opt-out to `~/.hyperframes/config.json`; `telemetry enable` stays denied. `yt doctor` warns until that file says `telemetryEnabled: false`, and its fix is `npx hyperframes telemetry disable`, run inside `tools/motion`. Our own renders set `HYPERFRAMES_NO_TELEMETRY` anyway; the opt-out covers a hand-run CLI.
+
+npm commands that only read stay allowed: `npm ls hyperframes`, `npm view hyperframes`, `npm why hyperframes`, `npm outdated`, and `npm ci`. Installing or updating the package by name (`npm install hyperframes@x`) is denied, and so is a call that names a version other than the pin (`npx hyperframes@latest`). To change the version, edit the pin in `tools/motion/package.json`, run `npm install` with no package name in `tools/motion`, then commit the lockfile. (`npm ci` refuses while the lockfile is out of step with the pin.) A render key holds the installed versions of hyperframes, gsap, three, postprocessing, n8ao and esbuild, and a render stops with "run npm ci in tools/motion" when one differs from its pin.
+
+The guard reads the command line. It can't see a call hidden in an interpreter string (`node -e "..."` that builds the command at run time), inside a script file, or in a command name made at run time. Don't write one: the renderer in `tools/motion/lib/hf.mjs` is the only caller.
+
 ## Brief for the editor agent
 
 Copy it, fill the angle brackets, send it. End it with the last line, always.
