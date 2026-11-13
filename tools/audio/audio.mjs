@@ -50,7 +50,7 @@ import { motionListFor, shotsByBeat } from '../roughcut/lib/shot-beats.mjs';
 import { ocrCache } from '../roughcut/lib/ocr.mjs';
 import { sampleText } from '../roughcut/verify.mjs';
 
-const USAGE = 'usage: yt audio script [cut.json] | cleanup <in> [--deess] | loudness <file> [--fix] | mixcheck <export> [--json] | transcribe <voice> [--glossary file] | script-check <words.json> [script.txt] | retime <words.json> [cut.json] [--write] | captions [words.json] [cut.json] | picture [cut.json] [--draft] | times [cut.json] [--draft] | sfx list|check [cut.json]|index|inbox|find <words...> [--limit N]|apply [cut.json] [--write]|studio [cut.json] [--port N] | music add|inbox|index|find';
+const USAGE = 'usage: yt audio script [cut.json] | cleanup <in> [--deess] | loudness <file> [--fix] | mixcheck <export> [--json] | transcribe <voice> [--glossary file] | script-check <words.json> [script.txt] | retime <words.json> [cut.json] [--write] | captions [words.json] [cut.json] | picture [cut.json] [--draft] | times [cut.json] [--draft] | sfx list|check [cut.json]|index|inbox|find <words...> [--limit N]|apply [cut.json] [--write]|studio [cut.json] [--port N] | music add|inbox|index|find|apply [cut.json] [--write]';
 
 function fail(msg) {
   console.error(`yt audio: ${msg}`);
@@ -550,7 +550,7 @@ async function times(ctx, argv) {
   console.log(`yt audio times: ${words} word time(s) for ${Object.keys(shots).length} shot(s)${v.kind === 'draft' ? ' (draft voice, not a recording)' : ''}, wrote ${out}`);
 }
 
-const COMMANDS = { times, sfx: (ctx, argv) => sfx(ctx, argv, { fail, readCutFile, voiceFile }), music: (ctx, argv) => music(ctx, argv, { fail }), picture, script, retime, captions, cleanup, loudness, mixcheck, transcribe, 'script-check': scriptCheck };
+const COMMANDS = { times, sfx: (ctx, argv) => sfx(ctx, argv, { fail, readCutFile, voiceFile }), music: (ctx, argv) => music(ctx, argv, { fail, readCutFile }), picture, script, retime, captions, cleanup, loudness, mixcheck, transcribe, 'script-check': scriptCheck };
 
 const [cmd, ...rest] = process.argv.slice(2);
 if (!Object.hasOwn(COMMANDS, cmd ?? '')) {
