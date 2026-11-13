@@ -250,7 +250,8 @@ const ignoreLines = (text) => (text ?? '').split('\n').map(l => l.trim()).filter
 const sameLine = (l) => l.replace(/^\//, '')
 
 export function missingGitignoreLines(templateText, folderText) {
-  const have = new Set(ignoreLines(folderText).map(sameLine))
+  // a `!line` in the folder is the owner keeping that path tracked on purpose: it counts as present
+  const have = new Set(ignoreLines(folderText).map(l => sameLine(l.replace(/^!/, ''))))
   return [...new Set(ignoreLines(templateText))].filter(l => !have.has(sameLine(l)))
 }
 

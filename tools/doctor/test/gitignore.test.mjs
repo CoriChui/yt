@@ -19,6 +19,13 @@ test('missing template lines are found; comments, blanks, spacing and a leading 
   assert.deepEqual(missingGitignoreLines(TEMPLATE, null), ['raw/', 'casts/', 'hook/outliers/outliers.json', 'hook/outliers/outliers.md'])
 })
 
+test('a line the owner negates (!line) is the owner\'s choice: not missing, never appended', () => {
+  const own = 'raw/\ncasts/\n!hook/outliers/outliers.md\n!/hook/outliers/outliers.json\n'
+  assert.deepEqual(missingGitignoreLines(TEMPLATE, own), [])
+  assert.equal(checkGitignore(TEMPLATE, own).level, 'ok')
+  assert.deepEqual(appendGitignore(TEMPLATE, own), { text: own, added: [] })
+})
+
 test('the check names each missing line and the fix', () => {
   const c = checkGitignore(TEMPLATE, 'raw/\ncasts/\n')
   assert.equal(c.name, 'video gitignore')

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { spawn, spawnSync } from 'node:child_process'
+import { chmodSync, existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -71,10 +71,38 @@ test('sayAvailable is false when the runner reports ENOENT, true when say runs',
   assert.equal(sayAvailable({ run: () => ({ status: 1 }) }), false)
 })
 
+// The real say goes through the system speech service, which can hang (16 minutes on 2026-11-13). This say
+// is killed after `ms` and rejects with code SAY_TIMEOUT, so the real test skips instead of blocking the suite.
+const sayWithin = (ms, env = process.env) => (args) =>
+  new Promise((resolve, reject) => {
+    const p = spawn('say', args, { stdio: 'ignore', env })
+    const timer = setTimeout(() => {
+      p.kill('SIGKILL')
+      reject(Object.assign(new Error(`macOS say did not finish in ${ms / 1000} s; the system speech service is stuck, not our code`), { code: 'SAY_TIMEOUT' }))
+    }, ms)
+    p.on('error', (e) => { clearTimeout(timer); reject(e) })
+    p.on('close', (code) => { clearTimeout(timer); code === 0 ? resolve() : reject(new Error(`say failed with ${code}`)) })
+  })
+
+test('a say that hangs is killed after the time limit and rejects with SAY_TIMEOUT', async () => {
+  const bin = tmp()
+  writeFileSync(join(bin, 'say'), `#!${process.execPath}\nsetInterval(() => {}, 1000)\n`)
+  chmodSync(join(bin, 'say'), 0o755)
+  const started = Date.now()
+  await assert.rejects(sayWithin(300, { ...process.env, PATH: `${bin}:${process.env.PATH}` })(['-o', join(bin, 'x.aiff'), 'hi']), { code: 'SAY_TIMEOUT' })
+  assert.ok(Date.now() - started < 10000)
+  rmSync(bin, { recursive: true })
+})
+
 const hasSay = !spawnSync('say', ['-v', '?'], { timeout: 10000, killSignal: 'SIGKILL' }).error // a stuck speech service skips, never hangs the suite
-test('real say and ffmpeg make a short line', { skip: !hasSay && 'say is not installed' }, async () => {
+test('real say and ffmpeg make a short line', { skip: !hasSay && 'say is not installed' }, async (t) => {
   const dir = tmp()
-  const f = await tts('Hi.', voice, dir)
+  let f
+  try { f = await tts('Hi.', voice, dir, { say: sayWithin(30000) }) } catch (e) {
+    if (e.code !== 'SAY_TIMEOUT') throw e
+    rmSync(dir, { recursive: true })
+    return t.skip(e.message)
+  }
   assert.ok(wavSec(f) > 0.2)
   rmSync(dir, { recursive: true })
 })
