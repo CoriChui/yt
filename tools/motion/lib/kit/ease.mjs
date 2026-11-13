@@ -67,17 +67,19 @@ export function cubicBezier(x1, y1, x2, y2) {
 }
 
 const cubic = poly(3)
+// 0 before the move and 1 after it, like cubicBezier
+const held = f => x => (x <= 0 ? 0 : x >= 1 ? 1 : f(x))
 
-/** one curve per kind of move. Opacity is never eased with a spring: use `ramp`. */
+/** one curve per kind of move, each 0 before 0 and 1 after 1. Opacity is never eased with a spring: use `ramp`. */
 export const EASE = {
-  inOut: easeInOut(cubic), // morph, resize, card to chip
-  out: easeOut(cubic), // collapse, close a gap, label arrival
-  wipe: poly(2.2), // wipe, disc grow: ease-in, no ease-out
+  inOut: held(easeInOut(cubic)), // morph, resize, card to chip
+  out: held(easeOut(cubic)), // collapse, close a gap, label arrival
+  wipe: held(poly(2.2)), // wipe, disc grow: ease-in, no ease-out
   slide: cubicBezier(0.15, 0, 0.25, 1), // pan or slide: starts at full speed
   draw: cubicBezier(0.3, 0.3, 0.2, 1), // line draw: near linear, short brake
   fan: cubicBezier(0.35, 0.5, 0.55, 1), // layout reshuffle: hard start, long ease-out (fitted to the measured fan, the reference kit's 0.2, 0.6, 0.3, 1 is too fast)
   dolly: cubicBezier(0.25, 0.5, 0.35, 1), // big card drifting in: near linear, short tail
-  linear: x => x,
+  linear: held(x => x),
 }
 
 /** eased progress of a move that starts at `at` and takes `dur` seconds */

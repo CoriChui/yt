@@ -4,6 +4,12 @@
 // little slack is kept so a wider word never pushes a row past the box.
 
 export const RATIO = { sans: 0.56, mono: 0.62 }
+/**
+ * The same ratio for the faces HyperFrames embeds (Inter at weight 600, JetBrains Mono at 400): the mean advance of a
+ * sample sentence, measured once from the font files (hf/_shared/fonts/fonts.json, a test keeps the two equal).
+ * RATIO stays for Remotion's system faces until Remotion goes.
+ */
+export const FONT_RATIO = { sans: 0.502, mono: 0.6 }
 /** the share of the frame height a scene's content may use is 0.92: a 4 percent margin above and below (nothing is reserved for captions) */
 export const FILL = 0.92
 export const FILL_MARGIN = Math.round(1080 * (1 - FILL) / 2)

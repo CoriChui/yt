@@ -72,7 +72,7 @@ The scenes live in `tools/motion/hf/<Scene>/`. There is one so far:
 
 - `IntoTheScreen`: the real game plays on a small grey TV in a dark room, the camera pushes in until the screen nearly fills the frame, then a hard cut shows the same clip at full frame. `clip` (a video, `file:`), `clipStart` (where the clip starts, in seconds, default 0), `cutAt` (the hard cut, seconds from the shot start, default 85% of the shot), `device` (`crt-grey`, the only one). The TV and the full frame run on one clock: shot time t shows clip time `clipStart + t`. The clip must give a frame for every shot frame from `clipStart`, or the render stops and says how long it is (or how many frames it gave). It never freezes on a last frame. The glass over the screen has a sheen early in the push and fades it out as the camera closes in, so from about 5 s of a 10 s shot the game's blacks stay black. The room takes the look's backdrop colours and the power light is the look's `match` colour. The real pixels are drawn with nearest neighbour and never tone mapped. A clip bigger than the frame is scaled down to fit; a smaller one keeps its pixels.
 
-A render is kept when nothing it depends on changed. For a HyperFrames shot that is the scene folder, all of `tools/motion/hf/_shared/`, the props, the media, the profile, and the installed versions of hyperframes, gsap, three, postprocessing, n8ao and esbuild. A version that differs from its pin stops the render with "run npm ci in tools/motion". Fonts count only as files a scene ships (see below).
+A render is kept when nothing it depends on changed. For a HyperFrames shot that is the scene folder, all of `tools/motion/hf/_shared/`, the props, the media, the profile, and the installed versions of hyperframes, gsap, three, postprocessing, n8ao and esbuild. A version that differs from its pin stops the render with "run npm ci in tools/motion". The embedded fonts live in `_shared/fonts/`, so a changed font file re-renders every scene that uses `_shared` (see [Fonts on HyperFrames](#fonts-on-hyperframes)).
 
 The times on a laptop for a 10 s IntoTheScreen shot at 60 fps: a draft (1280x720) about 10 s, a final (3840x2160) about 35 s and about 300 MB, a still about 3 s. Every render or still takes the clip's frames first, so a still costs about as much as a short draft.
 
@@ -83,3 +83,18 @@ Things to know:
 - `camera-move` warns on an IntoTheScreen beat, because the whole picture pushes in. Mark the beat as a `peak`, or declare the move on the shot: `"transition": { "type": "camera", "cause": "into the game" }` (it counts against the transition budget).
 
 How to write a new one: [make-a-motion-scene.md](make-a-motion-scene.md#write-a-hyperframes-scene). For a 3D one, load `skills/3d/` first.
+
+## Fonts on HyperFrames
+
+A HyperFrames shot draws text with two embedded faces, never with a system font:
+
+- Inter (`tools/motion/hf/_shared/fonts/Inter.woff2`), the variable `InterVariable.woff2` from the `rsms/inter` v4.1 release, weights 100 to 900.
+- JetBrains Mono (`JetBrainsMono.ttf`), the variable `JetBrainsMono[wght].ttf` from the `JetBrains/JetBrainsMono` v2.304 release, weights 100 to 800. That release has no variable woff2, so the ttf ships as it came.
+
+Both are the full upstream fonts, not subsets, under the SIL Open Font License. The licence texts sit beside them (`OFL-Inter.txt`, `OFL-JetBrainsMono.txt`). `fonts.json` there records each file's release tag, download URL, path in the archive, download date and sha256, and what was measured from it with fontTools: version, copyright, weight range, the code points it covers and its width ratio. A test checks every file against its sha256 and fails on any other file in that folder. To update a font, download the new release, measure it again and rewrite `fonts.json`; never edit its numbers by hand.
+
+The font stack rule: `look.motion.font` and `look.motion.mono` in config are CSS font stacks. A HyperFrames shot uses only the first family, and it must be `Inter` or `JetBrains Mono`. Anything else stops the render with a sentence naming the key and the two faces. The defaults keep the old system faces after the embedded one (`Inter, -apple-system, 'Helvetica Neue', Arial, sans-serif` and `'JetBrains Mono', Menlo, monospace`), so a Remotion shot, which has no embedded fonts, still draws with the system face it always used.
+
+What the faces do not cover: emoji, CJK, Arabic, Hebrew, Devanagari and some symbols (`✔` is out, `✓` is in). Latin, Greek, Cyrillic, arrows, common maths signs and typographic quotes are in. `missingGlyphs(text, face)` in `tools/motion/hf/_shared/fonts.mjs` lists the characters a face lacks, so a scene can stop and name them instead of letting the browser draw a fallback glyph. Spell such a character out or show it as a picture.
+
+Text fitting for these faces uses `FONT_RATIO` in `tools/motion/lib/layout.mjs` (Inter 0.502 at weight 600, JetBrains Mono 0.6 at 400), the mean advance of a sample sentence in em. `RATIO` stays for Remotion's system faces.

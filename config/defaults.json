@@ -62,8 +62,8 @@
       "highlight": { "fail": "#f87171", "point": "#f2b33d", "pass": "#4fd27a", "quote": "#f2b33d", "number": "#f2b33d" },
       "stage": "#151618",
       "backdrop": { "centre": "#26272b", "edge": "#151618", "vignette": 1.6, "cy": 0.45, "shotHeight": 0.92, "radius": 8, "shadow": { "blur": 30, "alpha": 0.55, "dy": 14 }, "grid": false },
-      "font": "-apple-system, 'Helvetica Neue', Arial, sans-serif",
-      "mono": "Menlo, monospace",
+      "font": "Inter, -apple-system, 'Helvetica Neue', Arial, sans-serif",
+      "mono": "'JetBrains Mono', Menlo, monospace",
       "hand": "\"Bradley Hand\", \"Comic Sans MS\", cursive",
       "paper": { "sheet": "#f4f0e6", "ink": "#1d1c1a", "graphite": "#8a857a", "rule": "#ddd6c6" }
     },
