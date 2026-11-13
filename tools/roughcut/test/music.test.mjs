@@ -15,7 +15,7 @@ test('readMusic: checks src, beat numbers and ranges; defaults the fades', () =>
   const problems = [];
   const cues = readMusic([{ src: 'T', from: 1, to: 2, gain: -8 }, { src: 'S', from: 3 }], media, 3, problems);
   assert.deepEqual(problems, []);
-  assert.deepEqual(cues[0], { src: 'T', from: 1, to: 2, gain: -8, fadeIn: 0.5, fadeOut: 1, inSec: 0 });
+  assert.deepEqual(cues[0], { src: 'T', from: 1, to: 2, gain: -8, fadeIn: 0.5, fadeOut: 1, inSec: 0, underVoice: false });
   assert.equal(cues[1].to, null);
   const bad = [];
   readMusic([{ src: 'Q', from: 0 }, { src: 'T', from: 2, to: 1 }, { src: 'T', from: 1, gain: 20 }], media, 3, bad);
@@ -73,4 +73,15 @@ test('fcpxml: the bed is an audio-only asset connected under the first clip on l
   assert.match(xml, /<asset id="r4" name="bed.wav" start="0s" duration="180\/60s" hasAudio="1"/);
   assert.match(xml, /<asset-clip ref="r4" lane="-1" name="Music bed" offset="120\/60s" start="0s" duration="180\/60s" audioRole="music"\/>/);
   assert.doesNotMatch(buildFcpxml(cut, probes).xml, /Music bed/);
+});
+
+test('readMusic: underVoice is a boolean, true is kept, a string is a problem', () => {
+  const ok = [];
+  const [a] = readMusic([{ src: 'T', from: 1, underVoice: true }], media, 3, ok);
+  assert.deepEqual(ok, []);
+  assert.equal(a.underVoice, true);
+  const bad = [];
+  readMusic([{ src: 'T', from: 1, underVoice: 'yes' }], media, 3, bad);
+  assert.equal(bad.length, 1, bad.join('\n'));
+  assert.match(bad[0], /underVoice/);
 });

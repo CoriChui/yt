@@ -1,0 +1,107 @@
+// The music envelope: one curve per cue from the voice's word times. Pure functions, no files.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { dbAt, envelopeExpr, mergeSpeech, musicEnvelope } from '../lib/music-duck.mjs';
+import { speechIntervals } from '../lib/speech.mjs';
+
+const duck = { depthDb: -10, attackSec: 0.15, releaseSec: 0.6, minPauseSec: 1, floorDb: -60 };
+const cue = { startSec: 100, durSec: 20, gain: -8, fadeIn: 1, fadeOut: 2, underVoice: true };
+// speech 5 to 9 and 12 to 13 inside the cue, as timeline seconds
+const speech = [{ start: 105, end: 109 }, { start: 112, end: 113 }];
+const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) <= eps, `${a} is not ${b}`);
+
+test('mergeSpeech: a 0.4 s gap is merged at minPauseSec 1, a 2 s gap is kept, the result is sorted', () => {
+  assert.deepEqual(mergeSpeech([{ start: 10, end: 12 }, { start: 1, end: 2 }, { start: 2.4, end: 3 }], 1), [{ start: 1, end: 3 }, { start: 10, end: 12 }]);
+  assert.deepEqual(mergeSpeech([{ start: 1, end: 2 }, { start: 4, end: 5 }], 1), [{ start: 1, end: 2 }, { start: 4, end: 5 }]);
+  assert.deepEqual(mergeSpeech([], 1), []);
+});
+
+test('musicEnvelope with underVoice: down 10 dB under speech, back to gain in the pause, fades from the floor', () => {
+  const p = musicEnvelope(cue, speech, duck);
+  near(dbAt(p, 107), -18);
+  near(dbAt(p, 110.5), -8);
+  near(dbAt(p, 100.5), (-60 + -8) / 2);
+  near(dbAt(p, 100), -60);
+  near(dbAt(p, 120), -60);
+  const rising = dbAt(p, 109.3);
+  assert.ok(rising > -18 && rising < -8, `9.3 s into the cue should be rising, got ${rising}`);
+  near(dbAt(p, 109.3), -18 + 10 * 0.5);
+  // down ramp ends at the first word, up ramp starts at the last word's end
+  near(dbAt(p, 105 - 0.15), -8);
+  near(dbAt(p, 105), -18);
+  near(dbAt(p, 109), -18);
+  near(dbAt(p, 109.6), -8);
+});
+
+test('musicEnvelope without underVoice: silent under speech', () => {
+  const p = musicEnvelope({ ...cue, underVoice: false }, speech, duck);
+  near(dbAt(p, 107), -60);
+  near(dbAt(p, 110.5), -8);
+  near(dbAt(p, 112.5), -60);
+});
+
+test('musicEnvelope: a cue that starts inside speech starts down; no speech is fades only; points are sorted and inside the cue', () => {
+  const inside = musicEnvelope({ ...cue, fadeIn: 0 }, [{ start: 95, end: 103 }], duck);
+  near(dbAt(inside, 100), -18);
+  near(dbAt(inside, 104), -8);
+  const none = musicEnvelope(cue, [], duck);
+  assert.deepEqual(none.map((x) => x.t), [100, 101, 118, 120]);
+  assert.deepEqual(none.map((x) => x.db), [-60, -8, -8, -60]);
+  for (const pts of [musicEnvelope(cue, speech, duck), inside, none, musicEnvelope(cue, [{ start: 50, end: 90 }, { start: 130, end: 140 }], duck)]) {
+    assert.equal(pts[0].t, 100);
+    assert.equal(pts[pts.length - 1].t, 120);
+    for (let i = 1; i < pts.length; i++) assert.ok(pts[i].t >= pts[i - 1].t);
+  }
+});
+
+test('musicEnvelope: a fade and a duck at once take the lower level at every point', () => {
+  // speech sits inside the fade-out
+  const p = musicEnvelope({ ...cue, underVoice: true }, [{ start: 118.5, end: 119.2 }], duck);
+  for (let t = 100; t <= 120; t += 0.05) {
+    const fade = Math.min(t < 101 ? -60 + 52 * (t - 100) : -8, t > 118 ? -8 - 52 * ((t - 118) / 2) : -8);
+    assert.ok(dbAt(p, t) <= fade + 1e-6, `at ${t}: ${dbAt(p, t)} should not be above the fade ${fade}`);
+  }
+  // merged pauses: with minPauseSec 3.5 the 3 s gap closes and the level stays down
+  const merged = musicEnvelope(cue, speech, { ...duck, minPauseSec: 3.5 });
+  near(dbAt(merged, 110.5), -18);
+});
+
+test('dbAt: linear in dB between points, the end values outside', () => {
+  const pts = [{ t: 0, db: -60 }, { t: 2, db: -20 }];
+  near(dbAt(pts, 1), -40);
+  near(dbAt(pts, -5), -60);
+  near(dbAt(pts, 9), -20);
+});
+
+// A tiny evaluator: the expression uses only between(), +, *, - and pow(), so JS can run it as it is.
+const evalExpr = (expr, t) => new Function('t', 'between', 'pow', `return ${expr};`)(t, (x, a, b) => (x >= a && x <= b ? 1 : 0), Math.pow);
+
+test('envelopeExpr: a flat sum of between() segments that matches dbAt at 50 times', () => {
+  const pts = musicEnvelope(cue, speech, duck);
+  const expr = envelopeExpr(pts, 100);
+  assert.ok(!/if\(/.test(expr), 'no nested if');
+  for (let k = 0; k < 50; k++) {
+    const rel = 0.137 + k * 0.397; // seconds from the cue start, off the breakpoints
+    near(evalExpr(expr, rel), 10 ** (dbAt(pts, 100 + rel) / 20), 1e-4);
+  }
+});
+
+test('speechIntervals: each heard word inside a piece moves with the piece; words outside any piece are dropped', () => {
+  const pieces = [
+    { from: 1, to: 3, toTimeline: (s) => s + 10 },
+    { from: 5, to: 6, toTimeline: (s) => s + 20 },
+  ];
+  const words = [
+    { word: 'a', start: 0.2, end: 0.5 }, // before the first piece
+    { word: 'b', start: 1.1, end: 1.6 },
+    { word: 'c', start: 2.0, end: 2.9 },
+    { word: 'd', start: 3.5, end: 4.0 }, // between pieces
+    { word: 'e', start: 5.1, end: 5.5 },
+  ];
+  const got = speechIntervals({ pieces, words });
+  assert.equal(got.length, 3);
+  near(got[0].start, 11.1); near(got[0].end, 11.6);
+  near(got[1].start, 12); near(got[1].end, 12.9);
+  near(got[2].start, 25.1); near(got[2].end, 25.5);
+});

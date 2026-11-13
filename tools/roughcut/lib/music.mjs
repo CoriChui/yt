@@ -9,12 +9,13 @@
 //   ]
 // src is a media key; from and to are beat numbers (1-based, inclusive). Without "to", the cue plays
 // its whole file once (a sting). gain is in dB; fades in seconds (defaults 0.5 in, 1 out). A cue
-// starts at the top of its file, or "in" seconds into it.
+// starts at the top of its file, or "in" seconds into it. "underVoice": true lets the cue play 10 dB down under
+// the voice; without it the cue is held silent under speech (tools/audio/lib/music-duck.mjs).
 
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 
-/** Checks the cut list's music cues. Returns [{src, from, to, gain, fadeIn, fadeOut, inSec}] and pushes problems. */
+/** Checks the cut list's music cues. Returns [{src, from, to, gain, fadeIn, fadeOut, inSec, underVoice}] and pushes problems. */
 export function readMusic(list, media, beatCount, problems) {
   if (list === undefined) return [];
   if (!Array.isArray(list)) {
@@ -36,6 +37,11 @@ export function readMusic(list, media, beatCount, problems) {
       if (typeof v !== 'number' || !Number.isFinite(v) || !ok(v)) problems.push(`${where}: ${name} is out of range`);
       return v;
     };
+    const bool = (v, name) => {
+      if (v === undefined) return false;
+      if (typeof v !== 'boolean') problems.push(`${where}: ${name} must be true or false`);
+      return v === true;
+    };
     return {
       src: m.src,
       from: m.from,
@@ -44,6 +50,7 @@ export function readMusic(list, media, beatCount, problems) {
       fadeIn: num(m.fadeIn, 0.5, 'fadeIn', (v) => v >= 0 && v <= 30),
       fadeOut: num(m.fadeOut, 1, 'fadeOut', (v) => v >= 0 && v <= 30),
       inSec: num(m.in, 0, 'in', (v) => v >= 0),
+      underVoice: bool(m.underVoice, 'underVoice'),
     };
   }).filter(Boolean);
 }

@@ -23,6 +23,7 @@ import { fileURLToPath } from 'node:url'
 import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
 import { readCut } from './lib/cut.mjs'
 import { lint, rawPlacer } from './lib/lint.mjs'
+import { speechOf } from '../audio/lib/speech.mjs'
 import { coverage, decisionsFrom, unreadDecisionLines } from './lib/coverage.mjs'
 import { honesty } from './lib/honesty.mjs'
 import { linePicture } from './lib/picture.mjs'
@@ -67,7 +68,13 @@ function context(args) {
 
 function runLint(args) {
   const { root, config, file, raw } = context(args)
-  const { problems } = lint(raw, { config, motion: motionShots(root) })
+  // the timed voice's speech, when there is one; before it is timed, lint counts every voiced beat as speech
+  let speech = null
+  try {
+    if (config.voice?.file) speech = speechOf({ root, config, raw, read: readCut(raw, { config }) })
+  } catch { /* not timed yet, or the cut list is broken: lint says so */ }
+  const { problems, warnings } = lint(raw, { config, motion: motionShots(root), speech })
+  for (const w of warnings) console.log(`warning: ${w}`)
   if (!problems.length) {
     // warnings only: beats that cross an unsafe span of their recording (guard 8)
     const ranges = join(config.paths.output, 'verify', 'safe-ranges.json')
