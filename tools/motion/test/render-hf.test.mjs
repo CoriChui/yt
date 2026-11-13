@@ -3,7 +3,7 @@
 // HyperFrames render skip with the reason when the engine or its headless Chrome is missing.
 // Scenes made up for a test live in a temp scenes folder that YT_MOTION_HF_DIR points at.
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -265,6 +265,25 @@ test('a scene gets ctx.scratch, a folder outside the project that is removed aft
   const dir = r.stderr.match(/scratch at (\S+)/)?.[1]
   assert.ok(dir, r.stderr)
   assert.equal(fs.existsSync(dir), false, 'the scratch folder is gone')
+})
+
+test('Ctrl-C during a shot removes its scratch folder too', { timeout: 60000 }, async () => {
+  const marker = path.join(tmp('yt-hf-marker-'), 'scratch.txt')
+  // the build says where its scratch folder is, then waits (a long build) until it is stopped
+  const body = `  fs.writeFileSync(ctx.scratch + '/frame.png', 'x')
+  fs.writeFileSync(props.marker, ctx.scratch)
+  return new Promise(() => setInterval(() => {}, 1000))`
+  const hf = scenes({ Slow: scene({ body }) })
+  const { list } = video([{ name: 'slow', composition: 'Slow', engine: 'hyperframes', props: { seconds: 1, marker } }])
+  const child = spawn(process.execPath, [RENDER, list], { env: { ...process.env, YT_MOTION_HF_DIR: hf }, stdio: 'ignore' })
+  const closed = new Promise(resolve => child.on('close', (code, signal) => resolve({ code, signal })))
+  for (let i = 0; i < 200 && !fs.existsSync(marker); i++) await new Promise(r => setTimeout(r, 100))
+  const dir = fs.readFileSync(marker, 'utf8')
+  assert.ok(fs.existsSync(dir), 'the scratch folder is there while the build runs')
+  child.kill('SIGINT')
+  const end = await closed
+  assert.equal(end.code, 130, JSON.stringify(end))
+  assert.equal(fs.existsSync(dir), false, 'the scratch folder is gone after Ctrl-C')
 })
 
 test('media go into the project as copies (a clone where the disk can), never as links to the source', () => {

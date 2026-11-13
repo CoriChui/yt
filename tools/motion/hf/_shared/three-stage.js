@@ -161,9 +161,18 @@
   const rubber = (c = '#18181a') => new T.MeshStandardMaterial({ color: c, roughness: 0.85, metalness: 0 })
   /**
    * Glass over a screen: black and additive, so it only adds the reflections of the room and the lights. A little
-   * rough and a little less specular than clear glass, so the key's glint stays a soft sheen and never hides the picture.
+   * rough and a little less specular than clear glass, so the key's glint stays a soft sheen. material.fade(k) scales
+   * the reflections (1 full, 0 none): the real pixels are the hero, so a scene fades the glass out as it lands on them.
    */
-  const glass = ({ roughness = 0.14, specularIntensity = 0.55 } = {}) => new T.MeshPhysicalMaterial({ color: '#000000', roughness, specularIntensity, metalness: 0, ior: 1.9, transparent: true, blending: T.AdditiveBlending, depthWrite: false })
+  function glass({ roughness = 0.14, specularIntensity = 0.55 } = {}) {
+    const m = new T.MeshPhysicalMaterial({ color: '#000000', roughness, specularIntensity, metalness: 0, ior: 1.9, transparent: true, blending: T.AdditiveBlending, depthWrite: false })
+    m.fade = k => {
+      const v = clamp(k, 0, 1)
+      m.specularIntensity = specularIntensity * v
+      m.envMapIntensity = v
+    }
+    return m
+  }
   /** Something that gives light (a LED): its exact colour, never tone mapped. */
   const emitter = c => new T.MeshBasicMaterial({ color: color(c), toneMapped: false })
   /** A small additive glow around an emitter. */
@@ -301,13 +310,17 @@
     return { index, load }
   }
 
-  /** Draws on every seek: fn(t) returns a promise; seeks queue one behind the other and the engine waits for each. */
+  /**
+   * Draws on every seek: fn(t) returns a promise; seeks queue one behind the other and the engine waits for each.
+   * A draw that fails fails its own seek only: the next one starts from a clean queue.
+   */
   function onSeek(fn) {
     let chain = Promise.resolve()
     window.addEventListener('hf-seek', e => {
       const t = e.detail.time
-      chain = chain.then(() => fn(t))
-      e.detail.waitUntil(chain)
+      const run = chain.then(() => fn(t))
+      chain = run.catch(() => {})
+      e.detail.waitUntil(run)
     })
   }
   /** Setup the engine waits for before the first seek (shader compiles, the first frame). */

@@ -158,6 +158,27 @@ test('waivers whose beat source changed since the last gate are listed in the re
   assert.deepEqual((await gate(p)).waiversChanged, []);
 });
 
+test('a HyperFrames beat gets one "prop checks skipped" note and no late-element, but illustration-label still runs on it', { skip, timeout: 120000 }, async () => {
+  const lines = [{ text: 'same', at: 0.3 }, { text: 'last', at: 2.8 }];
+  const p = project({ motion: { defaults: {}, shots: [
+    { name: 'card1', composition: 'Card', beat: 1, props: { lines } },
+    { name: 'tv2', composition: 'IntoTheScreen', engine: 'hyperframes', beat: 2, props: { illustration: true, lines } },
+  ] }, beats: [
+    { scene: 'S1', label: 'One', src: 'G', in: 0, dur: 3, type: 'graphic' },
+    { scene: 'S2', label: 'Two', src: 'G', in: 3, dur: 3, type: 'graphic' },
+  ] });
+  const r = await gate(p);
+  const on = (n, rule) => r.flags.filter((f) => f.beat === n && f.rule === rule);
+  assert.equal(on(1, 'late-element').length, 1, 'the Remotion beat with the same props is still checked');
+  assert.deepEqual(on(2, 'late-element'), [], JSON.stringify(r.flags.map((f) => [f.beat, f.rule])));
+  const note = on(2, 'hf-props');
+  assert.equal(note.length, 1);
+  assert.equal(note[0].severity, 'info');
+  assert.equal(note[0].evidence, 'prop checks skipped: HyperFrames scene');
+  assert.deepEqual(on(1, 'hf-props'), []);
+  assert.equal(on(2, 'illustration-label').length, 1, 'illustration-label reads text props, so it still runs');
+});
+
 test('a late element in a motion shot and the same graphic twice are errors; a refrain is let through', { skip, timeout: 120000 }, async () => {
   const shot = (beat, at) => ({ name: `card${beat}`, composition: 'Card', beat, props: { lines: [{ text: 'same', at: 0.3 }, { text: 'last', at }] } });
   const p = project({ motion: { defaults: {}, shots: [shot(1, 1), shot(2, 2.8)] }, beats: [

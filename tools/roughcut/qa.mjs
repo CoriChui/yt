@@ -200,6 +200,14 @@ export function bandOnScreen(samples, t, { th, frame } = {}) {
   return { x0, x1, y0: (cur.target.y * s + ty - lines * h) / H, y1: ((cur.target.y + cur.target.h) * s + ty + lines * h) / H };
 }
 
+/**
+ * A HyperFrames shot draws its own scene, so the rules that read the Remotion scenes' layout props (late-element,
+ * heading-overlap, card-row, one-stagger, quote-source) skip it and each such beat gets one note (hf-props). Rules that
+ * scan text props (illustration-label, banned-design-word, privacy-props) and the rules that read the rendered file still run.
+ */
+const isHfShot = (shot) => shot?.engine === 'hyperframes';
+const notHf = (items) => items.filter(({ shot }) => !isHfShot(shot));
+
 /** Rules whose flags belong to the cut as a whole; a --changed run works them out again instead of carrying them over. */
 const GLOBAL_RULES = new Set(['stale-preview', 'length', 'markers', 'offline', 'gap', 'no-render', 'structure', 'continuity', 'same-graphic', 'loudness-step', 'waiver', 'hook-audio', 'voice-approved', 'banned-design-word', 'banned-voice-word', 'one-stagger', 'illustration-label', 'replayed-footage', 'card-row', 'real-footage-count', 'privacy-props', 'privacy-final', 'draft-voice-in-final', 'standin-in-final']);
 
@@ -297,7 +305,7 @@ function wordChecks(I, flag, byN) {
     const n = [...shotsByBeat([shot], I.beats).keys()][0];
     return n === undefined ? [] : [{ beat: n, shot }];
   });
-  const found = [...checkDesignWords(items, words), ...checkVoiceWords(I.beats, words), ...checkIllustrations(I.beats, items, I.th.illustration.words), ...checkQuoteSources(items, I.motion?.defaults ?? {})];
+  const found = [...checkDesignWords(items, words), ...checkVoiceWords(I.beats, words), ...checkIllustrations(I.beats, items, I.th.illustration.words), ...checkQuoteSources(notHf(items), I.motion?.defaults ?? {})];
   for (const f of found) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
   // the text of every designed shot's props: cheap, so it runs on every build (lib/qa-leaks.mjs)
   const scan = leakScanSetup(I.config, I.root);
@@ -381,12 +389,16 @@ function cutChecks(I, flag, byN) {
     const n = [...shotsByBeat([shot], beats).keys()][0];
     return n === undefined ? [] : [{ beat: n, shot }];
   });
-  for (const f of [...checkCardRows(shotItems, I.frame.width, I.th.cardRow), ...checkRealFootage(beats, I.th.realFootage)]) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
-  for (const f of checkHeadingOverlap(shotItems)) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
+  for (const f of [...checkCardRows(notHf(shotItems), I.frame.width, I.th.cardRow), ...checkRealFootage(beats, I.th.realFootage)]) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
+  for (const f of checkHeadingOverlap(notHf(shotItems))) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
   // a motion shot's items arrive before the last half second of the shot
   for (const b of beats) {
     const shot = I.shotFor.get(b.n);
     if (!shot || !I.sel(b)) continue;
+    if (isHfShot(shot)) {
+      flag(b, 'hf-props', 'info', 'prop checks skipped: HyperFrames scene');
+      continue;
+    }
     const withDefaults = { ...shot, props: { ...(motion.defaults?.[shot.composition] ?? {}), ...shot.props } };
     for (const f of lateElement(withDefaults, { seconds: shot.props?.seconds ?? b.len, th: I.th.guards })) flag(b, f.rule, f.severity, f.evidence, b.start + Math.min(b.len, (shot.props?.seconds ?? b.len)) - I.th.guards.lateElementSec);
   }
@@ -893,7 +905,7 @@ function staggerChecks(I, flag) {
   for (const shot of I.motion?.shots ?? []) {
     const n = [...shotsByBeat([shot], I.beats).keys()][0];
     const b = n === undefined ? null : I.beats[n - 1];
-    if (!b) continue;
+    if (!b || isHfShot(shot)) continue;
     const props = { ...(I.motion?.defaults?.[shot.composition] ?? {}), ...shot.props };
     for (const set of staggerSets(props, { min: I.th.look.staggerMin })) {
       const f = oneStagger(set.starts, { path: set.path, cfg: I.th });

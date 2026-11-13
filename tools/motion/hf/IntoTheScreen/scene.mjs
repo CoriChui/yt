@@ -31,6 +31,10 @@ export async function build(props, ctx) {
   }
   const count = Math.round(seconds * fps)
   const clip = clipFrames({ file, start: clipStart, count, fps, fit: { width, height }, dir: path.join(ctx.scratch, 'frames') })
+  // a clip whose picture ends before its sound (or a broken tail) gives fewer frames than its length says
+  if (clip.files.length < count) {
+    throw new Error(`IntoTheScreen: the clip gives ${clip.files.length} frames from clipStart ${clipStart} and the shot needs ${count} (${seconds} s at ${fps} fps); start earlier or shorten the shot`)
+  }
   const frames = Object.fromEntries(clip.files.map((f, i) => [`frames/f${String(i).padStart(5, '0')}.png`, { file: f }]))
 
   const look = ctx.look ?? {}
@@ -77,7 +81,9 @@ const script = cfg => `
 
   function draw3D(t, n, img) {
     set.screen.show(img);
-    place(t);
+    const s = place(t);
+    // the real pixels are the hero: the glass sheen fades out as the push closes in (gone by about 5 s of D's 8.5 s move)
+    set.glass.fade(1 - S.smooth(0.25, 0.55, s));
     // turn the room, not the set, so highlights sweep over the plastic and the glass
     scene.environmentRotation.set(0, S.lerp(-0.7, 0.5, S.clamp(t / CFG.cutAt, 0, 1)), 0);
     renderer.clear();

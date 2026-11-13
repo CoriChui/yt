@@ -72,7 +72,8 @@ window.Devices['crt-grey'] = function (T, S, { led = '#00cc66' } = {}) {
   }
   const screen = S.pixelScreen({ aspect: SW / SH })
   add(bulged(0), screen, SX, SY, Z0 + 0.006, false)
-  const glassMesh = add(bulged(0.004), S.glass(), SX, SY, Z0 + 0.006, false)
+  const glass = S.glass()
+  const glassMesh = add(bulged(0.004), glass, SX, SY, Z0 + 0.006, false)
   glassMesh.renderOrder = 2
   glassMesh.receiveShadow = false
   // the right panel: two knobs, a speaker grille, the power light and a button
@@ -96,6 +97,8 @@ window.Devices['crt-grey'] = function (T, S, { led = '#00cc66' } = {}) {
   return {
     group: tv,
     screen,
+    /** the glass material: glass.fade(k) scales its reflections */
+    glass,
     /** the middle of the screen's face, where the push lands */
     screenCentre: new T.Vector3(SX, SY, Z0 + 0.02),
     /** the middle of the set and its footprint on the floor, for the lights and the contact shadow */

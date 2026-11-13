@@ -63,7 +63,9 @@ Props are checked before a render: add the scene to `HF_CHECKS` in `tools/motion
 
 Look at stills before the video: `yt motion render --only <name> --still --at 1,5,<just after a cut>`. For a 3D shot, put the stills next to the reference it follows at the same times. Then render the draft, and the final once the cut is locked.
 
-QA does not read a HyperFrames scene's props yet (`late-element`, `heading-overlap`, `illustration-label` and `quote-source` only know the Remotion scenes), so checking what the scene shows is on you and the stills. QA's checks on the rendered file run as usual.
+QA skips the rules that read the Remotion scenes' layout props on a HyperFrames beat (`late-element`, `heading-overlap`, `card-row`, `one-stagger`, `quote-source`) and says so once per beat: `prop checks skipped: HyperFrames scene`. Timing and layout inside the scene are on you and the stills. Rules that scan text props still run (`illustration-label`, `banned-design-word`, `privacy-props`), and so do the rules on the rendered file (`camera-move`, `loudness-step`, `backdrop-mismatch`, `frame-height`). A scene with a camera move gets a `camera-move` warning unless its beat is a `peak` or the shot declares a `camera` transition with a cause.
+
+A failed draw (a frame that does not decode) fails its own seek only; `ThreeStage.onSeek` starts the next seek from a clean queue, so the render's error names the bad frame instead of every frame after it.
 
 The engine is only ever run as `hyperframes render` and `hyperframes snapshot` (and `--version`). The command guard denies every other subcommand, since they reach the network or an account. The guard reads the command line, so it can't see a call hidden in an interpreter string (`node -e "..."`) or inside a script file. Don't write one: the renderer in `tools/motion/lib/hf.mjs` is the only caller.
 

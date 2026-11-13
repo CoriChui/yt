@@ -8,6 +8,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { after, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
+import vm from 'node:vm'
 
 import { checkEngine } from '../lib/hf.mjs'
 import { sceneProblems } from '../lib/props.mjs'
@@ -103,6 +104,28 @@ test('build stops with a sentence when the clip is shorter than clipStart plus t
   await assert.rejects(built({ clipFile: src, seconds: 2, clipStart: 1 }), /IntoTheScreen: the clip is 2(\.0+)? s long/)
 })
 
+test('build stops with a sentence when the clip gives fewer frames than the shot needs (its picture ends before its sound)', async () => {
+  const f = path.join(tmp('yt-its-clip-'), 'short picture.mp4')
+  const r = spawnSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc2=s=320x180:r=30:d=2', '-f', 'lavfi', '-i', 'sine=f=440:d=4', '-pix_fmt', 'yuv420p', '-c:v', 'libx264', '-c:a', 'aac', '-y', f])
+  assert.equal(r.status, 0, String(r.stderr))
+  await assert.rejects(built({ clipFile: f, seconds: 3 }), /IntoTheScreen: the clip gives \d+ frames from clipStart 0 and the shot needs 90/)
+})
+
+test('onSeek: a draw that fails fails its own seek only, and the next seek draws', async () => {
+  const handlers = []
+  const window = { THREE: {}, addEventListener: (name, fn) => handlers.push(fn) }
+  vm.runInNewContext(fs.readFileSync(path.join(here, '..', 'hf', '_shared', 'three-stage.js'), 'utf8'), { window, document: {} })
+  const drawn = []
+  window.ThreeStage.onSeek(t => (t === 1 ? Promise.reject(new Error('a frame did not decode')) : Promise.resolve(drawn.push(t))))
+  const seek = time => { let p; handlers[0]({ detail: { time, waitUntil: x => { p = x } } }); return p }
+  const one = seek(1)
+  const two = seek(2)
+  await assert.rejects(one, /did not decode/)
+  await two
+  await seek(3)
+  assert.deepEqual(drawn, [2, 3])
+})
+
 // ---------- one real render ----------
 
 const engine = checkEngine()
@@ -143,4 +166,34 @@ test('a 3 s shot renders at the draft size with every frame, and the frame after
   t.diagnostic(`PSNR against the clip: after the cut ${after.toFixed(1)} dB, before it ${before.toFixed(1)} dB`)
   assert.ok(after > 30, `after the cut the frame matches the clip (PSNR ${after.toFixed(1)} dB)`)
   assert.ok(before < 20, `before the cut it is the TV, not the clip at full frame (PSNR ${before.toFixed(1)} dB)`)
+})
+
+/** The brightest channel of each pixel inside a box of a picture (x0, y0, x1, y1 as fractions): { mean, p99 }. */
+function blackLevel(file, [x0, y0, x1, y1]) {
+  const [w, h] = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', file], { encoding: 'utf8' }).stdout.trim().split(',').map(Number)
+  const [cx, cy, cw, ch] = [Math.round(x0 * w), Math.round(y0 * h), Math.round((x1 - x0) * w), Math.round((y1 - y0) * h)]
+  const raw = spawnSync('ffmpeg', ['-v', 'error', '-i', file, '-vf', `crop=${cw}:${ch}:${cx}:${cy}`, '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { maxBuffer: 1 << 26 }).stdout
+  const v = []
+  for (let i = 0; i < raw.length; i += 3) v.push(Math.max(raw[i], raw[i + 1], raw[i + 2]))
+  v.sort((a, b) => a - b)
+  return { mean: v.reduce((s, x) => s + x, 0) / v.length, p99: v[Math.floor(v.length * 0.99)] }
+}
+
+test('the glass never washes out the game once the push closes in: a black clip stays black on the screen at 5 s and 8 s', { skip, timeout: 600000 }, t => {
+  const src = path.join(tmp('yt-its-clip-'), 'black.mp4')
+  const made = spawnSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'color=c=black:s=768x720:r=30:d=11', '-pix_fmt', 'yuv420p', '-c:v', 'libx264', '-y', src])
+  assert.equal(made.status, 0, String(made.stderr))
+  const dir = tmp('yt-its-video-')
+  const out = path.join(dir, 'out')
+  write(path.join(dir, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'abcdef12' }, paths: { output: out } }))
+  const list = path.join(dir, 'motion.json')
+  write(list, JSON.stringify({ out, shots: [{ name: 'tv', composition: 'IntoTheScreen', engine: 'hyperframes', props: { seconds: 10, clip: `file:${src}` } }] }))
+  const r = spawnSync(process.execPath, [RENDER, list, '--still', '--at', '5,8'], { encoding: 'utf8' })
+  assert.equal(r.status, 0, r.stderr)
+  // the inside of the screen in each still (the push lands on it, so it grows from 5 s to 8 s)
+  for (const [at, box] of [[5, [0.33, 0.22, 0.63, 0.74]], [8, [0.26, 0.09, 0.73, 0.88]]]) {
+    const b = blackLevel(path.join(out, `tv@${at}.draft.png`), box)
+    t.diagnostic(`screen black at ${at} s: mean ${b.mean.toFixed(1)}, 99th percentile ${b.p99} of 255`)
+    assert.ok(b.mean < 15 && b.p99 < 30, `at ${at} s the screen black is mean ${b.mean.toFixed(1)}, 99th percentile ${b.p99}: the glass sheen sits over the game`)
+  }
 })

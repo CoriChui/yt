@@ -109,6 +109,16 @@ export async function renderHfShot({ t, still, profile, hfDir, publicDir, worker
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-motion-hf-scratch-'))
   const ext = path.extname(t.file)
   const part = `${t.file}.part${ext}`
+  // the temp folders hold copies of the media and every clip frame: they go on a normal end, an exit, or Ctrl-C
+  const cleanup = () => {
+    fs.rmSync(part, { force: true })
+    fs.rmSync(project, { recursive: true, force: true })
+    fs.rmSync(scratch, { recursive: true, force: true })
+  }
+  const onSignal = sig => { cleanup(); process.exit(sig === 'SIGINT' ? 130 : 143) }
+  process.once('exit', cleanup)
+  process.once('SIGINT', onSignal)
+  process.once('SIGTERM', onSignal)
   try {
     // the media go in first, as copies, so build can read them (a clip's length, a picture's size)
     const names = mediaNames(t.props, publicDir)
@@ -140,8 +150,9 @@ export async function renderHfShot({ t, still, profile, hfDir, publicDir, worker
     // a scene module that does not load (a syntax error) or a file that cannot be written also names the shot
     fail(`${t.shot.name}: ${e instanceof MotionError ? e.message : firstLines(e?.message ?? e)}`)
   } finally {
-    fs.rmSync(part, { force: true })
-    fs.rmSync(project, { recursive: true, force: true })
-    fs.rmSync(scratch, { recursive: true, force: true })
+    cleanup()
+    process.off('exit', cleanup)
+    process.off('SIGINT', onSignal)
+    process.off('SIGTERM', onSignal)
   }
 }
