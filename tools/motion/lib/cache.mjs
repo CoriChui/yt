@@ -112,26 +112,35 @@ function urlRefs(file, text) {
 
 const contentOf = (f) => (EXT.includes(path.extname(f)) ? codeOf(f) : sha(fs.readFileSync(f)));
 
+/**
+ * The files that draw HyperFrames scene `scene`, absolute and sorted: every file in hfDir/<scene>/; all of
+ * hfDir/_shared/ when any of those files says `_shared` (a plain text match, so an import the patterns below would
+ * miss still counts the folder); and anything else they pull in through relative imports and
+ * new URL(..., import.meta.url) reads, followed file to file (so _shared/kit.mjs naming kit-browser.mjs reaches what
+ * that imports from lib/). If the scene folder is missing, all of hfDir counts.
+ */
+export function hfSceneFiles(hfDir, scene) {
+  const root = path.resolve(hfDir);
+  const dir = path.join(root, scene);
+  const shared = path.join(root, '_shared');
+  if (!(fs.existsSync(dir) && fs.statSync(dir).isDirectory())) return allFiles(root).sort();
+  const own = allFiles(dir);
+  const names = own.some((f) => fs.readFileSync(f).includes('_shared')) && fs.existsSync(shared);
+  return [...new Set([...follow(own, urlRefs), ...(names ? allFiles(shared) : [])])].sort();
+}
+
 const hfMemo = new Map();
 /**
- * Hash of what draws HyperFrames scene `scene`, by content (code as esbuild minifies it, so a comment edit does not
- * count): every file in hfDir/<scene>/; all of hfDir/_shared/ when any of those files says `_shared` (a plain text
- * match, so an import the patterns below would miss still counts the folder); and anything else they pull in through
- * relative imports and new URL(..., import.meta.url) reads. A scene that never names _shared does not change when a
- * shared file does. If the scene folder is missing, all of hfDir counts. Kept for the run, like sceneHash.
+ * Hash of what draws HyperFrames scene `scene` (exactly the files of hfSceneFiles), by content: code as esbuild
+ * minifies it, so a comment edit does not count. A scene that never names _shared does not change when a shared file
+ * does. Kept for the run, like sceneHash.
  */
 export function hfSceneHash(hfDir, scene) {
   const k = `${hfDir}|${scene}`;
   if (hfMemo.has(k)) return hfMemo.get(k);
-  const dir = path.join(hfDir, scene);
-  const shared = path.join(hfDir, '_shared');
-  let files;
-  if (fs.existsSync(dir) && fs.statSync(dir).isDirectory()) {
-    const own = allFiles(dir);
-    const names = own.some((f) => fs.readFileSync(f).includes('_shared')) && fs.existsSync(shared);
-    files = [...new Set([...follow(own, urlRefs), ...(names ? allFiles(shared) : [])])].sort();
-  } else files = allFiles(hfDir).sort();
-  const h = sha(files.map((f) => `${path.relative(hfDir, f)}\n${contentOf(f)}`).join('\0'));
+  const files = hfSceneFiles(hfDir, scene);
+  const root = path.resolve(hfDir);
+  const h = sha(files.map((f) => `${path.relative(root, f)}\n${contentOf(f)}`).join('\0'));
   hfMemo.set(k, h);
   return h;
 }

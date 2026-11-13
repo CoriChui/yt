@@ -61,6 +61,10 @@ test('comments are stripped without moving line numbers; a URL slash pair is not
   assert.deepEqual(colourLiterals(text), [{ line: 4, literal: '#123456' }])
 })
 
+test('a whole quoted string that is a colour word is flagged on purpose, even as text: scene text comes from props', () => {
+  assert.deepEqual(colourLiterals("const who = 'Gold'\nconst tag = \"tan\"\nconst say = 'Gold medal'"), [{ line: 1, literal: 'Gold' }, { line: 2, literal: 'tan' }])
+})
+
 test('css, html and js files are scanned, and the exempt stage path is skipped', () => {
   const dir = mkdtempSync(join(tmpdir(), 'palette-'))
   mkdirSync(join(dir, 'Foo'))
