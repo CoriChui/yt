@@ -162,15 +162,12 @@
   /**
    * Glass over a screen: black and additive, so it only adds the reflections of the room and the lights. A little
    * rough and a little less specular than clear glass, so the key's glint stays a soft sheen. material.fade(k) scales
-   * the reflections (1 full, 0 none): the real pixels are the hero, so a scene fades the glass out as it lands on them.
+   * its specular (1 full, 0 none), which is all the glass adds: the real pixels are the hero, so a scene fades the
+   * glass out as it lands on them.
    */
   function glass({ roughness = 0.14, specularIntensity = 0.55 } = {}) {
     const m = new T.MeshPhysicalMaterial({ color: '#000000', roughness, specularIntensity, metalness: 0, ior: 1.9, transparent: true, blending: T.AdditiveBlending, depthWrite: false })
-    m.fade = k => {
-      const v = clamp(k, 0, 1)
-      m.specularIntensity = specularIntensity * v
-      m.envMapIntensity = v
-    }
+    m.fade = k => { m.specularIntensity = specularIntensity * clamp(k, 0, 1) }
     return m
   }
   /** Something that gives light (a LED): its exact colour, never tone mapped. */

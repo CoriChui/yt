@@ -202,8 +202,9 @@ export function bandOnScreen(samples, t, { th, frame } = {}) {
 
 /**
  * A HyperFrames shot draws its own scene, so the rules that read the Remotion scenes' layout props (late-element,
- * heading-overlap, card-row, one-stagger, quote-source) skip it and each such beat gets one note (hf-props). Rules that
- * scan text props (illustration-label, banned-design-word, privacy-props) and the rules that read the rendered file still run.
+ * heading-overlap, card-row, one-stagger) skip it and each such beat gets one note (hf-props). The honesty and text
+ * rules (quote-source, illustration-label, banned-design-word, privacy-props) and the rules that read the rendered
+ * file still run.
  */
 const isHfShot = (shot) => shot?.engine === 'hyperframes';
 const notHf = (items) => items.filter(({ shot }) => !isHfShot(shot));
@@ -305,7 +306,7 @@ function wordChecks(I, flag, byN) {
     const n = [...shotsByBeat([shot], I.beats).keys()][0];
     return n === undefined ? [] : [{ beat: n, shot }];
   });
-  const found = [...checkDesignWords(items, words), ...checkVoiceWords(I.beats, words), ...checkIllustrations(I.beats, items, I.th.illustration.words), ...checkQuoteSources(notHf(items), I.motion?.defaults ?? {})];
+  const found = [...checkDesignWords(items, words), ...checkVoiceWords(I.beats, words), ...checkIllustrations(I.beats, items, I.th.illustration.words), ...checkQuoteSources(items, I.motion?.defaults ?? {})];
   for (const f of found) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
   // the text of every designed shot's props: cheap, so it runs on every build (lib/qa-leaks.mjs)
   const scan = leakScanSetup(I.config, I.root);

@@ -179,6 +179,20 @@ test('a HyperFrames beat gets one "prop checks skipped" note and no late-element
   assert.equal(on(2, 'illustration-label').length, 1, 'illustration-label reads text props, so it still runs');
 });
 
+test('quote-source is an honesty rule, so it still runs on a HyperFrames Quote shot', { skip, timeout: 120000 }, async () => {
+  const p = project({ motion: { defaults: {}, shots: [
+    { name: 'q2', composition: 'Quote', engine: 'hyperframes', beat: 2, props: { text: 'it works', who: 'the owner' } },
+  ] }, beats: [
+    { scene: 'S1', label: 'One', src: 'A', in: 0, dur: 3 },
+    { scene: 'S2', label: 'Two', src: 'G', in: 3, dur: 3, type: 'graphic' },
+  ] });
+  const r = await gate(p);
+  const on = (n, rule) => r.flags.filter((f) => f.beat === n && f.rule === rule);
+  assert.equal(on(2, 'hf-props').length, 1);
+  assert.equal(on(2, 'quote-source').length, 1, JSON.stringify(r.flags.map((f) => [f.beat, f.rule])));
+  assert.match(on(2, 'quote-source')[0].evidence, /props\.source/);
+});
+
 test('a late element in a motion shot and the same graphic twice are errors; a refrain is let through', { skip, timeout: 120000 }, async () => {
   const shot = (beat, at) => ({ name: `card${beat}`, composition: 'Card', beat, props: { lines: [{ text: 'same', at: 0.3 }, { text: 'last', at }] } });
   const p = project({ motion: { defaults: {}, shots: [shot(1, 1), shot(2, 2.8)] }, beats: [

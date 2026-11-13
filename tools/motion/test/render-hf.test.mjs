@@ -286,6 +286,43 @@ test('Ctrl-C during a shot removes its scratch folder too', { timeout: 60000 }, 
   assert.equal(fs.existsSync(dir), false, 'the scratch folder is gone after Ctrl-C')
 })
 
+test('SIGTERM during a blocking render stops the run (exit 143) and leaves no temp folder', { timeout: 60000 }, async () => {
+  const tmpdir = tmp('yt-hf-tmpdir-')
+  const work = tmp('yt-hf-sig-')
+  const marker = path.join(work, 'rendering')
+  const hf = scenes({ Quick: scene({ body: "  return { files: { 'index.html': '<p>x</p>' } }" }) })
+  const hfShot = new URL('../lib/hf-shot.mjs', import.meta.url).href
+  const versions = new URL('../lib/hf.mjs', import.meta.url).href
+  // a run whose engine call blocks for 3 s (like a real render in spawnSync); after the shot fails it would go on to the next one
+  const child = path.join(work, 'child.mjs')
+  write(child, `import fs from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { renderHfShot } from ${JSON.stringify(hfShot)}
+import { HF_VERSIONS } from ${JSON.stringify(versions)}
+const run = (cmd, args, opts) => {
+  if (args.includes('--version')) return { status: 0, stdout: HF_VERSIONS.hyperframes, stderr: '' }
+  fs.writeFileSync(${JSON.stringify(marker)}, 'x')
+  spawnSync('sleep', ['3'])
+  return { status: 1, stdout: '', stderr: 'stopped' }
+}
+const t = { shot: { name: 'quick' }, comp: 'Quick', props: { format: { width: 320, height: 180, fps: 30 }, seconds: 1, theme: {} }, file: ${JSON.stringify(path.join(work, 'quick.draft.mp4'))}, frame: 0 }
+const job = () => renderHfShot({ t, still: false, profile: { name: 'draft', scale: 1, hfQuality: 'draft' }, hfDir: ${JSON.stringify(hf)}, publicDir: ${JSON.stringify(work)}, run })
+await job().catch(() => {})
+// the next shot of the run
+await new Promise(r => setTimeout(r, 300))
+await job().catch(() => {})
+process.exit(0)
+`)
+  const proc = spawn(process.execPath, [child], { env: { ...process.env, TMPDIR: tmpdir }, stdio: 'ignore' })
+  const closed = new Promise(resolve => proc.on('close', (code, signal) => resolve({ code, signal })))
+  for (let i = 0; i < 200 && !fs.existsSync(marker); i++) await new Promise(r => setTimeout(r, 50))
+  assert.ok(fs.existsSync(marker), 'the render started')
+  proc.kill('SIGTERM')
+  const end = await closed
+  assert.equal(end.code, 143, `the run stops on SIGTERM: ${JSON.stringify(end)}`)
+  assert.deepEqual(fs.readdirSync(tmpdir).filter(f => f.startsWith('yt-motion-hf-')), [], 'no temp folder is left')
+})
+
 test('media go into the project as copies (a clone where the disk can), never as links to the source', () => {
   const src = path.join(tmp('yt-hf-media-'), 'clip.bin')
   fs.writeFileSync(src, 'source')

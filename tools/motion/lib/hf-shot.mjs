@@ -88,37 +88,49 @@ export function renderMismatch(got, want, still = false) {
 
 // the engine is checked once a run; a missing Chrome is left to the render, which fetches it
 let engineChecked = false
-function needEngine() {
+function needEngine(run) {
   if (engineChecked) return
-  const cli = checkEngine({ chrome: 'checked by the render' }).problems
+  const cli = checkEngine({ run, chrome: 'checked by the render' }).problems
   if (cli.length) fail(`HyperFrames is not ready: ${cli.join('; ')}. Run yt doctor for the fix.`)
   engineChecked = true
 }
 
 const firstLines = s => String(s ?? '').trim().split('\n').slice(0, 5).join('\n')
 
+// The temp files of the shots that are running. They hold copies of the media and every clip frame, so they go on a
+// normal end, an exit, Ctrl-C or SIGTERM. The handlers are installed once a process and never taken off: a signal
+// that comes in while a render blocks in spawnSync is only handled after it returns, maybe after the shot has ended,
+// and it must still stop the run.
+const live = new Set()
+const SIGNALS = { SIGINT: 2, SIGTERM: 15 }
+let guarded = false
+function cleanAll() {
+  for (const p of live) fs.rmSync(p, { recursive: true, force: true })
+  live.clear()
+}
+function guard() {
+  if (guarded) return
+  guarded = true
+  process.on('exit', cleanAll)
+  for (const [sig, n] of Object.entries(SIGNALS)) process.on(sig, () => { cleanAll(); process.exit(128 + n) })
+}
+
 /**
  * Renders one HyperFrames job to t.file: a video, or with `still` one PNG of frame t.frame. t is a render.mjs job
- * ({ shot, comp, props, file, frame }). Throws a MotionError that starts with the shot's name.
+ * ({ shot, comp, props, file, frame }). Throws a MotionError that starts with the shot's name. `run` stands in for
+ * spawnSync in the engine calls (tests).
  */
-export async function renderHfShot({ t, still, profile, hfDir, publicDir, workers = null }) {
+export async function renderHfShot({ t, still, profile, hfDir, publicDir, workers = null, run = spawnSync }) {
   const fps = t.props.format.fps
   const frame = { ...hfFrame(t.props.format, profile), fps }
   const seconds = t.props.seconds
+  guard()
   const project = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-motion-hf-'))
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-motion-hf-scratch-'))
   const ext = path.extname(t.file)
   const part = `${t.file}.part${ext}`
-  // the temp folders hold copies of the media and every clip frame: they go on a normal end, an exit, or Ctrl-C
-  const cleanup = () => {
-    fs.rmSync(part, { force: true })
-    fs.rmSync(project, { recursive: true, force: true })
-    fs.rmSync(scratch, { recursive: true, force: true })
-  }
-  const onSignal = sig => { cleanup(); process.exit(sig === 'SIGINT' ? 130 : 143) }
-  process.once('exit', cleanup)
-  process.once('SIGINT', onSignal)
-  process.once('SIGTERM', onSignal)
+  const mine = [part, project, scratch]
+  for (const p of mine) live.add(p)
   try {
     // the media go in first, as copies, so build can read them (a clip's length, a picture's size)
     const names = mediaNames(t.props, publicDir)
@@ -141,8 +153,8 @@ export async function renderHfShot({ t, still, profile, hfDir, publicDir, worker
       if (taken.some(m => dest === m || dest.startsWith(m + path.sep))) fail(`scene ${t.comp} wrote ${rel}, which is a media path; a scene never writes its media`)
     }
     writeProject(project, files)
-    needEngine()
-    renderProject({ dir: project, out: part, ...frame, seconds, quality: profile.hfQuality ?? 'high', still: still ? t.frame / fps : null, workers })
+    needEngine(run)
+    renderProject({ dir: project, out: part, ...frame, seconds, quality: profile.hfQuality ?? 'high', still: still ? t.frame / fps : null, workers, run })
     const bad = renderMismatch(probeRender(part), { ...frame, frames: Math.round(seconds * fps), profile: profile.name }, still)
     if (bad) fail(bad)
     fs.renameSync(part, t.file)
@@ -150,9 +162,9 @@ export async function renderHfShot({ t, still, profile, hfDir, publicDir, worker
     // a scene module that does not load (a syntax error) or a file that cannot be written also names the shot
     fail(`${t.shot.name}: ${e instanceof MotionError ? e.message : firstLines(e?.message ?? e)}`)
   } finally {
-    cleanup()
-    process.off('exit', cleanup)
-    process.off('SIGINT', onSignal)
-    process.off('SIGTERM', onSignal)
+    for (const p of mine) {
+      fs.rmSync(p, { recursive: true, force: true })
+      live.delete(p)
+    }
   }
 }
