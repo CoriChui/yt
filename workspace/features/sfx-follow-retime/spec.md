@@ -1,6 +1,6 @@
 # Spec: sound cues follow the voice retime
 
-Status: draft, for the owner's approval. Reviewed by the yt session (2026-11-14): approved, 4 notes folded in.
+Status: approved by the owner on 2026-11-14 ("go", in the nes-rebuild session and the yt session). Reviewed by the yt session: approved, 4 notes folded in.
 
 ## Intent
 

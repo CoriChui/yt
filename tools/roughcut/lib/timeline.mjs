@@ -17,6 +17,32 @@ export function timelineStarts(cut) {
   })
 }
 
+/**
+ * The beat a timeline time belongs to (1-based), from timelineStarts: the last beat that starts at or before it, so a time
+ * exactly at a beat's end belongs to the next beat. A time at or past the cut's end gives beats + 1.
+ */
+export function beatAt(starts, t) {
+  if (!starts.length || t >= starts.at(-1).end - 1e-9) return starts.length + 1
+  let i = starts.length - 1
+  while (i > 0 && starts[i].start > t + 1e-9) i--
+  return i + 1
+}
+
+/**
+ * A time on the timeline before beats changed length -> the same place after: it keeps its offset from the start of the
+ * beat that holds it (beatAt), and a time at or past the end keeps its offset from the end. before and after are
+ * timelineStarts of the same beats before and after the change. The meme insert (tools/meme/lib/insert.mjs) moves
+ * cue times by the same boundary rule.
+ */
+export function shiftForGrowth(before, after) {
+  if (before.length !== after.length) throw new Error(`shiftForGrowth: the cut had ${before.length} beats and has ${after.length}`)
+  return (t) => {
+    const n = beatAt(before, t)
+    if (n > before.length) return after.at(-1).end + (t - before.at(-1).end)
+    return after[n - 1].start + (t - before[n - 1].start)
+  }
+}
+
 /** The preview video's frame rate (yt cut preview), whatever the timeline's is. */
 export const PREVIEW_FPS = 30
 

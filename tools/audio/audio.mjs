@@ -381,7 +381,7 @@ function retime(ctx, argv) {
     fail(`${e.message}\nrun yt cut lint first`);
   }
   const saved = output(ctx, path.basename(timingFile(ctx.config)));
-  fs.writeFileSync(saved, `${JSON.stringify({ words: got.wordsFile, wordsHash: sha256File(got.wordsFile), recording: heardFrom, cut: file, lead: a.lead, tail: a.tail, spans, proposal: plan.beats.filter((b) => Object.keys(b.set).length), written: Boolean(opt.write && plan.changed) }, null, 1)}\n`);
+  fs.writeFileSync(saved, `${JSON.stringify({ words: got.wordsFile, wordsHash: sha256File(got.wordsFile), recording: heardFrom, cut: file, lead: a.lead, tail: a.tail, spans, proposal: plan.beats.filter((b) => Object.keys(b.set).length), cues: plan.cues, written: Boolean(opt.write && plan.changed) }, null, 1)}\n`);
   console.log(plan.report);
   console.log(`wrote ${saved}`);
   if (!plan.changed) console.log('cut.json already follows the voice');
