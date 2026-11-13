@@ -37,3 +37,38 @@ test('a stray literal in a scene folder fails with its file, line and the fix', 
   writeFileSync(join(dir, 'IntoTheScreen', 'scene.mjs'), "const b = '#123456'\n")
   assert.deepEqual(paletteProblems(dir), ['Foo/scene.mjs:2 #123456: take colours from the look (hf/_shared/look.mjs), never a literal'])
 })
+
+test('named CSS colours are literals as values, in quotes or after a colon, any case', () => {
+  assert.deepEqual(colourLiterals("a = 'white'\nb = \"Black\"\nc = `red`\nstyle: color: gray;\nd { border: 1px solid GREY; }\ne = { fill: 'navy' }"), [
+    { line: 1, literal: 'white' }, { line: 2, literal: 'Black' }, { line: 3, literal: 'red' },
+    { line: 4, literal: 'gray' }, { line: 5, literal: 'GREY' }, { line: 6, literal: 'navy' },
+  ])
+})
+
+test('transparent, currentColor, inherit, identifiers and prose are not named colours', () => {
+  const text = "a { background: transparent; color: currentColor; border-color: inherit; white-space: nowrap }\nconst whiteSpace = 1, blackout = 2\n// a red line\n/* the white one\n   and the black one */\nlabel = 'red line'\nx = { note: 'the red one' }"
+  assert.deepEqual(colourLiterals(text), [])
+})
+
+test('modern colour functions, uppercase hex and multi-line calls are found with their start line', () => {
+  const text = "a = 'OKLCH(0.5 0.1 20)'\nb = 'lab(50 1 2)'\nc = 'hwb(1 2% 3%)'\nd = 'color-mix(in srgb, var(--a), var(--b))'\ne = 'color(display-p3 1 0 0)'\nf = '#ABCDEF'\ng = `rgb(\n  1,\n  2,\n  3)`"
+  assert.deepEqual(colourLiterals(text).map(h => h.line), [1, 2, 3, 4, 5, 6, 7])
+  assert.equal(colourLiterals(text)[6].literal, 'rgb( 1, 2, 3)')
+})
+
+test('comments are stripped without moving line numbers; a URL slash pair is not a comment', () => {
+  const text = "/* old: #fff\n   rgb(0,0,0) */\nconst u = 'http://x.test/a' // #000\nconst c = '#123456' /* #abc */\n<!-- #bbb -->"
+  assert.deepEqual(colourLiterals(text), [{ line: 4, literal: '#123456' }])
+})
+
+test('css, html and js files are scanned, and the exempt stage path is skipped', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'palette-'))
+  mkdirSync(join(dir, 'Foo'))
+  mkdirSync(join(dir, '_shared'))
+  writeFileSync(join(dir, 'Foo', 'a.css'), 'a {\n  color: #fff;\n}\n')
+  writeFileSync(join(dir, 'Foo', 'b.html'), '<p>\n<i style="color: white">x</i></p>\n')
+  writeFileSync(join(dir, 'Foo', 'c.js'), "var c = 'rgb(1,2,3)'\n")
+  writeFileSync(join(dir, '_shared', 'three-stage.js'), "var c = '#ffffff'\n")
+  const fix = 'take colours from the look (hf/_shared/look.mjs), never a literal'
+  assert.deepEqual(paletteProblems(dir), [`Foo/a.css:2 #fff: ${fix}`, `Foo/b.html:2 white: ${fix}`, `Foo/c.js:1 rgb(1,2,3): ${fix}`])
+})

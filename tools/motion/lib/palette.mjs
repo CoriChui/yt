@@ -4,18 +4,45 @@ import { join } from 'node:path'
 // Paths under tools/motion/hf/ that may hold colour literals: the 3D scene and its stage.
 export const PALETTE_EXEMPT = Object.freeze(['IntoTheScreen/', '_shared/three-stage.js'])
 
-const HEX = /(?<!&)#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{4}|[0-9a-fA-F]{3})(?!\w)/g
-const FUNC = /\b(?:rgba?|hsla?)\(\s*[\d.][^)]*\)/g
+// The CSS named colours. `transparent`, `currentColor` and `inherit` are not here on purpose: they are allowed.
+export const CSS_COLOUR_NAMES = Object.freeze(('aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet brown burlywood cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan darkblue darkcyan darkgoldenrod darkgray darkgreen darkgrey darkkhaki darkmagenta darkolivegreen darkorange darkorchid darkred darksalmon darkseagreen darkslateblue darkslategray darkslategrey darkturquoise darkviolet deeppink deepskyblue dimgray dimgrey dodgerblue firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite gold goldenrod gray green greenyellow grey honeydew hotpink indianred indigo ivory khaki lavender lavenderblush lawngreen lemonchiffon lightblue lightcoral lightcyan lightgoldenrodyellow lightgray lightgreen lightgrey lightpink lightsalmon lightseagreen lightskyblue lightslategray lightslategrey lightsteelblue lightyellow lime limegreen linen magenta maroon mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen mediumslateblue mediumspringgreen mediumturquoise mediumvioletred midnightblue mintcream mistyrose moccasin navajowhite navy oldlace olive olivedrab orange orangered orchid palegoldenrod palegreen paleturquoise palevioletred papayawhip peachpuff peru pink plum powderblue purple rebeccapurple red rosybrown royalblue saddlebrown salmon sandybrown seagreen seashell sienna silver skyblue slateblue slategray slategrey snow springgreen steelblue tan teal thistle tomato turquoise violet wheat white whitesmoke yellow yellowgreen').split(' '))
 
-/** Colour literals in `text`, with their 1-based line. Comment lines are skipped. */
+const NAMES = CSS_COLOUR_NAMES.join('|')
+const HEX = /(?<!&)#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{4}|[0-9a-f]{3})(?![\w])/gi
+const FUNC = /(?<![\w$.-])(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(\s*[\d.][^)]*\)?/gi
+const MIX = /(?<![\w$.-])color-mix\([^)]*\)?/gi
+const COLOR_FN = /(?<![\w$.-])color\(\s*(?:srgb|srgb-linear|display-p3|a98-rgb|prophoto-rgb|rec2020|xyz|xyz-d50|xyz-d65|from)\b[^)]*\)?/gi
+// a whole quoted string that is one colour name
+const QUOTED = new RegExp(`(["'\`])\\s*(${NAMES})\\s*\\1`, 'gi')
+// a colour name as a CSS value: after a colon, among plain value words, ending the declaration or string
+const AFTER_COLON = new RegExp(`:[ \\t]*(?:[\\w.%#()-]+[ \\t]+)*?(${NAMES})(?![\\w-])(?=[ \\t]*(?:[;}"'\`!,)]|$))`, 'gim')
+
+/** `text` with comments blanked out and every newline kept, so offsets and line numbers stay true. */
+function stripComments(text) {
+  const blank = s => s.replace(/[^\n]/g, ' ')
+  return text
+    .replace(/\/\*[\s\S]*?\*\//g, blank)
+    .replace(/<!--[\s\S]*?-->/g, blank)
+    .replace(/(^|[^:\\\w'"`])\/\/[^\n]*/g, (m, pre) => pre + blank(m.slice(pre.length)))
+}
+
+/** Colour literals in `text`, with their 1-based line, in file order. Comments are ignored. */
 export function colourLiterals(text) {
-  const found = []
-  text.split('\n').forEach((raw, i) => {
-    const t = raw.trim()
-    if (t.startsWith('//') || t.startsWith('*') || t.startsWith('/*')) return
-    for (const m of [...raw.matchAll(HEX), ...raw.matchAll(FUNC)].sort((a, b) => a.index - b.index)) found.push({ line: i + 1, literal: m[0] })
-  })
-  return found
+  const clean = stripComments(text)
+  const hits = []
+  const add = (re, group) => {
+    for (const m of clean.matchAll(re)) {
+      const literal = (group ? m[group] : m[0]).replace(/\s+/g, ' ')
+      const at = m.index + (group ? m[0].indexOf(m[group]) : 0)
+      hits.push({ at, line: clean.slice(0, at).split('\n').length, literal })
+    }
+  }
+  for (const re of [HEX, FUNC, MIX, COLOR_FN]) add(re)
+  add(QUOTED, 2)
+  add(AFTER_COLON, 1)
+  hits.sort((a, b) => a.at - b.at)
+  const seen = new Set()
+  return hits.filter(h => !seen.has(h.at) && seen.add(h.at)).map(({ line, literal }) => ({ line, literal }))
 }
 
 function walk(dir, rel = '') {
