@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-import { writeStamp, cutStampOf } from '../../roughcut/lib/stamp.mjs'
+import { PREVIEW_CLOCK, writeStamp, cutStampOf } from '../../roughcut/lib/stamp.mjs'
 import { builtPlan, builtPreview, builtTiles, chunk, sheetNames } from '../lib/built.mjs'
 import { captionLines } from '../lib/sheet.mjs'
 
@@ -55,7 +55,7 @@ test('the preview is the focus preview when there is one, else the plain one; a 
   const plain = join(out, 'preview', 'cut.mp4')
   writeFileSync(plain, 'x')
   assert.match(builtPreview({ config: cfg, file: cutFile, raw: r, root: dir }).problem, /no cut stamp/)
-  writeStamp(plain, cutStampOf({ raw: r, file: cutFile, root: dir }), { cut: cutFile })
+  writeStamp(plain, cutStampOf({ raw: r, file: cutFile, root: dir }), { cut: cutFile, clock: PREVIEW_CLOCK })
   assert.equal(builtPreview({ config: cfg, file: cutFile, raw: r, root: dir }).file, plain)
   const focus = join(out, 'preview', 'cut-focus.mp4')
   writeFileSync(focus, 'x')
@@ -77,7 +77,7 @@ test('yt storyboard --built writes one image per 12 beats and never the approval
   mkdirSync(prev, { recursive: true })
   const pv = join(prev, 'cut.mp4')
   assert.equal(spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=s=160x90:r=10,trim=duration=26', '-pix_fmt', 'yuv420p', pv]).status, 0)
-  writeStamp(pv, cutStampOf({ raw: r, file, root }), { cut: file })
+  writeStamp(pv, cutStampOf({ raw: r, file, root }), { cut: file, clock: PREVIEW_CLOCK })
   const run = spawnSync(process.execPath, [yt, 'storyboard', '--built'], { cwd: root, encoding: 'utf8', env: { ...process.env, YT_PROJECT: '' } })
   assert.equal(run.status, 0, run.stdout + run.stderr)
   const dir = join(base, 'built', 'storyboard')

@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 
 import { loadConfig } from '../../core/lib/project.mjs';
-import { cutStampOf, writeStamp } from '../lib/stamp.mjs';
+import { PREVIEW_CLOCK, cutStampOf, writeStamp } from '../lib/stamp.mjs';
 import { checkWaivers, applyWaivers, isNeverWaivable, RULES } from '../lib/qa-waivers.mjs';
 import { withSlates } from '../build-timeline.mjs';
 import { readCut } from '../lib/cut.mjs';
@@ -35,7 +35,7 @@ function project({ shots = [], beats = null } = {}) {
   const raw = { name: 'Gate try', fps: 30, width: 320, height: 180, media: { A: clip }, beats: beats ?? [{ scene: 'S1', label: 'One', src: 'A', in: 0, dur: 3 }, { scene: 'S2', label: 'Two', src: 'A', in: 3, dur: 3 }] };
   const file = path.join(root, 'cut.json');
   fs.writeFileSync(file, JSON.stringify(raw));
-  writeStamp(preview, cutStampOf({ raw, file, root }), { cut: file });
+  writeStamp(preview, cutStampOf({ raw, file, root }), { cut: file, clock: PREVIEW_CLOCK });
   const ctx = () => ({ root, config: loadConfig(root).config, file, raw: JSON.parse(fs.readFileSync(file, 'utf8')) });
   return { root, file, raw, ctx, write: (r) => fs.writeFileSync(file, JSON.stringify(r)) };
 }

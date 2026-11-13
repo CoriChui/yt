@@ -18,21 +18,16 @@ import { isRecording } from '../../hooks/lib/context.mjs';
 import { readCut } from './lib/cut.mjs';
 import { ffmpeg } from './lib/ffpool.mjs';
 import { addNote, archiveNotes, batchText, notesFile, readNotes } from './lib/review-notes.mjs';
-import { checkStamp, cutStampOf } from './lib/stamp.mjs';
-import { fmtTimeline, timelineStarts } from './lib/timeline.mjs';
+import { PREVIEW_CLOCK, checkStamp, cutStampOf } from './lib/stamp.mjs';
+import { fmtTimeline, previewSpans, timelineStarts } from './lib/timeline.mjs';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 /** The beats with their timeline place (tlStart, len) and their place in the preview video (pStart). */
 export function reviewBeats(raw, cut) {
   const starts = timelineStarts(cut);
-  let at = 0;
-  return cut.beats.map((b, i) => {
-    const pLen = b.durSec / (b.speed ?? 1);
-    const out = { n: i + 1, label: b.label ?? '', voice: String(raw.beats[i]?.voice ?? '').trim(), tlStart: starts[i].start, len: starts[i].end - starts[i].start, pStart: at, pLen };
-    at += pLen;
-    return out;
-  });
+  const spans = previewSpans(cut);
+  return cut.beats.map((b, i) => ({ n: i + 1, label: b.label ?? '', voice: String(raw.beats[i]?.voice ?? '').trim(), tlStart: starts[i].start, len: starts[i].end - starts[i].start, pStart: spans[i].start, pLen: spans[i].len }));
 }
 
 /** The preview time (seconds) as a timeline time, or null before the first beat. */
@@ -108,8 +103,8 @@ export function findPreview({ root, config, file, raw }) {
   const base = path.join(config.paths.output, 'preview', path.basename(file, '.json'));
   const stamp = cutStampOf({ raw, file, root });
   const found = [`${base}-focus.mp4`, `${base}.mp4`].filter((f) => fs.existsSync(f));
-  for (const f of found) if (!checkStamp(f, stamp, { fix: 'yt build', what: 'the preview' })) return f;
-  if (found.length) throw new Error(checkStamp(found[0], stamp, { fix: 'yt build', what: 'the preview' }));
+  for (const f of found) if (!checkStamp(f, stamp, { fix: 'yt build', what: 'the preview', clock: PREVIEW_CLOCK })) return f;
+  if (found.length) throw new Error(checkStamp(found[0], stamp, { fix: 'yt build', what: 'the preview', clock: PREVIEW_CLOCK }));
   return null;
 }
 

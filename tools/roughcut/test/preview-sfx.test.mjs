@@ -93,10 +93,10 @@ test('preview segment key changes with the meme gain', { skip, timeout: 120000 }
   };
   const parts = path.join(out, 'v', 'preview', 'parts');
   const a = run(4);
-  const first = fs.readdirSync(parts).filter((f) => f.endsWith('.mp4') && f !== 'joined.mp4').sort();
+  const first = fs.readdirSync(parts).filter((f) => f.endsWith('.mov') && f !== 'joined.mov').sort();
   assert.ok(a.warnings.some((w) => /meme wow/.test(w)), a.warnings.join('|'));
   const b = run(1);
-  const second = fs.readdirSync(parts).filter((f) => f.endsWith('.mp4') && f !== 'joined.mp4').sort();
+  const second = fs.readdirSync(parts).filter((f) => f.endsWith('.mov') && f !== 'joined.mov').sort();
   assert.ok(second.length > first.length, 'a different voice peak gives a different meme gain and a new segment');
 });
 

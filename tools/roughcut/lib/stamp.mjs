@@ -25,9 +25,19 @@ export function cutStampOf({ raw, file, root = null }) {
 
 export const stampPath = (file) => `${file}.cut-stamp.json`
 
-/** Writes the stamp beside a derived file. */
-export function writeStamp(file, stamp, { cut = null, now = new Date() } = {}) {
-  fs.writeFileSync(stampPath(file), JSON.stringify({ cutHash: stamp, cut: cut ? path.basename(cut) : null, at: now.toISOString() }) + '\n')
+/**
+ * The clock a preview's beats are timed by: each beat its whole frames on the timeline (lib/timeline.mjs previewSpans).
+ * yt cut preview writes it into the stamp; a preview stamped without it was cut to durSec/speed and drifts from the
+ * timeline by up to about 1 s, so a step that times things against a preview passes clock and refuses one without it.
+ * It sits beside the cut hash, never in it: the cut did not change.
+ */
+export const PREVIEW_CLOCK = 'frames'
+/** The reason a preview stamped without the clock is refused, naming what it is and the command that makes it again. */
+export const oldClock = (what, fix) => `${what} was built on the old clock; rebuild it with ${fix}`
+
+/** Writes the stamp beside a derived file. clock: PREVIEW_CLOCK for a preview. */
+export function writeStamp(file, stamp, { cut = null, now = new Date(), clock = null } = {}) {
+  fs.writeFileSync(stampPath(file), JSON.stringify({ cutHash: stamp, cut: cut ? path.basename(cut) : null, at: now.toISOString(), ...(clock ? { clock } : {}) }) + '\n')
 }
 
 /** The stamp beside a file: { cutHash, cut, at }, or null when there is none or it cannot be read. */
@@ -40,10 +50,14 @@ export function readStamp(file) {
   }
 }
 
-/** The reason a derived file does not match the current cut list, or null when it does. fix: the command that makes it again. */
-export function checkStamp(file, current, { fix, what = path.basename(file) } = {}) {
+/**
+ * The reason a derived file does not match the current cut list, or null when it does. fix: the command that makes it again.
+ * clock: the clock the file must be timed by (PREVIEW_CLOCK for a preview); a stamp without it gets oldClock(what, fix).
+ */
+export function checkStamp(file, current, { fix, what = path.basename(file), clock = null } = {}) {
   const s = readStamp(file)
   if (!s) return `${what} has no cut stamp (made before stamps, or by hand), so it cannot be shown to match the cut list; rebuild it with ${fix}`
   if (s.cutHash !== current) return `${what} was made from a different cut list (stamp ${s.cutHash.slice(0, 8)}, the cut list now ${current.slice(0, 8)}); rebuild it with ${fix}`
+  if (clock && s.clock !== clock) return oldClock(what, fix)
   return null
 }

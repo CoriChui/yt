@@ -35,7 +35,7 @@ import { focusDir, focusFile, pickFocus } from './focus.mjs';
 import { readCut } from './lib/cut.mjs';
 import { readFx, privatePatterns, GLIDE_AT, GLIDE_DUR } from './lib/focus.mjs';
 import { ocrContentCache } from './lib/ocr.mjs';
-import { fmtSource, fmtTimeline, timelineStarts } from './lib/timeline.mjs';
+import { fmtSource, fmtTimeline, previewSpans, timelineStarts } from './lib/timeline.mjs';
 import { beatLoudness, readLoudness } from './lib/loudness.mjs';
 import * as xt from './lib/qa-extra.mjs';
 import { checkFocusProps, lateHighlights } from './lib/qa-focus.mjs';
@@ -48,7 +48,7 @@ import * as px from './lib/qa-pixels.mjs';
 import { renderHtml } from './lib/qa-report.mjs';
 import { beatTextFromFrames, mergeBeatText, renderTranscript, textFile, timelineWords } from './lib/qa-transcript.mjs';
 import { voiceFile } from './lib/voice-mix.mjs';
-import { checkStamp, cutStampOf } from './lib/stamp.mjs';
+import { PREVIEW_CLOCK, checkStamp, cutStampOf, oldClock } from './lib/stamp.mjs';
 import { applySeverity, rulesKey } from './lib/qa-state.mjs';
 import { applyWaivers, changedWaivers, checkWaivers, sourceSignature } from './lib/qa-waivers.mjs';
 import { measureStill } from './lib/still.mjs';
@@ -77,26 +77,25 @@ export const qaDir = (config) => path.join(config.paths.output, 'qa');
 const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'beat';
 
 /**
- * The beats with their place on the preview (start, end: exact seconds, as the preview is cut), their place
+ * The beats with their place on the preview (start, end: seconds, as the preview is cut: previewSpans), their place
  * on the timeline (tlStart, tlEnd: frame-rounded, as the FCPXML) and their waivers.
  */
 export function layout({ raw, config }) {
   const cut = readCut(raw, { config });
   const starts = timelineStarts(cut);
-  let start = 0;
+  const spans = previewSpans(cut);
   const beats = cut.beats.map((b, i) => {
     const r = raw.beats[i] ?? {};
-    const len = b.durSec / (b.speed ?? 1);
+    const { start, len } = spans[i];
     const o = {
       n: i + 1, i, label: b.label, scene: b.scene, kind: b.kind, type: r.type ?? 'footage', refrain: !!r.refrain, fx: b.fx, verify: b.verify,
       speed: b.speed ?? 1, src: b.src, b, start, len, end: start + len, tlStart: starts[i].start, tlEnd: starts[i].end,
       held: r.held ?? null, evidence: r.evidence ?? null, about: r.about ?? '', shows: r.shows ?? null, peak: r.peak ?? null, voice: r.voice ?? '',
       allow: [].concat(r.qa?.allow ?? []), why: r.qa?.why ?? '', source: b.kind === 'clip' ? cut.media[b.src] : null,
     };
-    start += len;
     return o;
   });
-  return { cut, beats, starts, total: start, tlTotal: starts[starts.length - 1].end };
+  return { cut, beats, starts, total: spans[spans.length - 1].end, tlTotal: starts[starts.length - 1].end };
 }
 
 /** Reads the Resolve import report ("key=value" lines) and says what looks wrong. */
@@ -444,7 +443,13 @@ async function pixelChecks(I, flag, plans, fxTargets, meta) {
     return out;
   }
   // the preview must come from this cut list: a stale picture is never judged as if it were the cut
-  const wrong = checkStamp(preview, I.stamp, { fix: 'yt cut preview --focus', what: 'the preview' });
+  const stampFix = { fix: 'yt cut preview --focus', what: 'the preview' };
+  const wrong = checkStamp(preview, I.stamp, { ...stampFix, clock: PREVIEW_CLOCK });
+  // a preview on the old clock is the right cut at the wrong times: every frame read would miss its beat, so nothing is judged
+  if (wrong === oldClock(stampFix.what, stampFix.fix)) {
+    flag(beats[0], 'stale-preview', 'error', `${wrong}; pixel checks skipped`, 0);
+    return out;
+  }
   if (wrong) flag(beats[0], 'stale-preview', 'warn', wrong, 0);
   const pm = fs.statSync(preview).mtimeMs;
   // the cut list is left out on purpose: a waiver edit must not make the preview stale (a changed beat shows as a length or baseline change)
