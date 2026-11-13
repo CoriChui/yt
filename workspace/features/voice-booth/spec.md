@@ -1,6 +1,6 @@
 # Spec: a voice booth, and one voice track from many takes
 
-Status: draft, for the owner's approval.
+Status: draft, for the owner's approval. Reviewed by the yt session (2026-11-14): design approved, 5 notes folded in.
 
 ## Intent
 
@@ -22,8 +22,10 @@ picture sync keep one source of truth (`voicePieces`), as the yt session asked.
 
 ## Goals
 
-1. `yt voice booth [--port N]` opens a local page that records the owner's voice against the cut:
-   - the cut's preview plays (the one `yt cut preview` makes; the booth refuses a stale preview and says how to rebuild it);
+1. `yt voice booth [--port N]` opens a local page that records the owner's voice against the cut. It takes a free port
+   by default (port 0, printed), like the studio and house pages, so two video folders can be open at once:
+   - the cut's preview plays with no voice track (music and effects are fine): a preview made with the `say` draft voice
+     would talk over the owner, so the booth builds or asks for a voiceless one and refuses a voiced or stale one;
    - the script scrolls past a reading arrow, one line per voiced beat, each line at its time on the timeline (beat start
      plus `voiceAt`, or `audio.lead`);
    - a count and a streamer before a line that follows a pause; words light up as the owner says them (a local speech
@@ -31,10 +33,11 @@ picture sync keep one source of truth (`voicePieces`), as the yt session asked.
    - record, stop, play a take, loop a line, previous / next line, back 5 s; space plays and stops, R records;
    - a take can cover one line or many; takes stream to disk while recording, so a crash loses nothing;
    - per line: its takes, approve one, or pick one; reset a line or all lines without deleting any recording;
-   - a tone read-out per line (level, pace in words a minute, missed words from the listener).
+   - a tone read-out per line (level, pace in words a minute, missed words from the listener);
+   - no guide or preview sound reaches a take: the page's playback is muted while recording, unless headphones are on.
 2. Takes are raw recordings: new files in `voice/takes/`, never written over, locked with `protect()` once closed. The
-   booth's working state (take list, which take each line uses, approvals) lives in `<output>/voice/booth.json`, never in
-   `voice/`.
+   booth's working state (take list, which take each line uses, approvals) lives in `<output>/audio/booth.json` (with every other audio output), never in
+   `voice/`. A guide file can never be chosen as a take.
 3. Guide readings: a local voice model (Kokoro through mlx-audio, on the Mac) reads each line at its beat's pace, only for
    the owner to hear. A pronunciation list (`voice.pronounce`, a small JSON in the video folder that the owner edits) says
    how to say names. Guides are draft files: `draft-voice.mjs` learns the name `draft-guide-*`, so the existing rule
@@ -42,12 +45,14 @@ picture sync keep one source of truth (`voicePieces`), as the yt session asked.
    guide is transcribed like a take).
 4. `yt voice assemble` builds one reading from the chosen takes: `<output>/audio/voice-assembled.wav`, the lines in script
    order, each one its take's voice plus a little air (0.12 s before, 0.25 s after, 10 ms fades), with a gap of
-   `voice.assemble.gapSec` (0.6 s) between lines, and a report of which take and stretch each line came from
+   `voice.assemble.gapSec` (0.6 s) between lines that come from different takes. Lines read in one run in the same take
+   keep the take's own audio between them, so a sentence split across two beats keeps its natural pace, and a report of which take and stretch each line came from
    (`voice-assembled.json`). Then the owner runs the existing chain on it (cleanup, loudness, transcribe, script-check,
    retime), and `voice.file` points at its `.loud.wav` as today.
 5. Line ownership across edges: a stretch of voice (between pauses) that crosses a line's region belongs to the line whose
    region holds most of it, so a word read a little past its slot stays whole with its own line and the next line does not
-   start with it (episode 1, line 33). The booth's playback of a line uses the same rule.
+   start with it (episode 1, line 33). The booth's playback of a line uses the same rule. It acts on the booth
+   recording's own regions, before the reading is made, so it never competes with retime's text-matched spans afterwards.
 6. The take for each line: the approved one, else the picked one, else the newest take with voice in the line's region.
    A line with no take is named in the report, and assemble stops (a reading with a missing line would break script-check);
    `--allow-missing` writes it anyway for a rough listen.
@@ -71,7 +76,7 @@ picture sync keep one source of truth (`voicePieces`), as the yt session asked.
   assemble.py placed takes on the timeline; here it writes a reading instead, and yt's retime does the placing.
 - The cut, the lines and their times come from yt's own readers (`readCut`, `timelineStarts`, `voiceAt`), not the
   captions file nes-rebuild used.
-- Settings under `voice.booth` (port 47811, a 2 s run-up before a take started mid-cut, guide voice `am_liam` with a "why":
+- Settings under `voice.booth` (port 0, a free port; 47811 only as a `--port` example, a 2 s run-up before a take started mid-cut, guide voice `am_liam` with a "why":
   the liveliest of the model's US voices, measured 2026-11-13), `voice.assemble` (air before and after, gap), and
   `voice.pronounce`.
 - The page talks to the server over one local port; nothing leaves the Mac.
@@ -84,8 +89,12 @@ picture sync keep one source of truth (`voicePieces`), as the yt session asked.
   newest), reset keeps recordings (ported from nes-rebuild, 142 lines of tests).
 - follow: the word follower lights words in order, skips fillers, recovers after a missed word (ported, 68 lines).
 - ownership: a stretch 0.94 s past the region edge goes whole to its line, and the next line starts after it.
+- one run, two lines: two lines read in one take keep the take's own audio between them (no 0.6 s gap); lines from
+  different takes get the gap.
+- a guide file is never chosen as a take; recording with guide playback on and no headphones is muted or refused.
+- the booth refuses a preview with a voice track, and a stale one.
 - assemble: script order, air and gaps, the report, a missing line stops it, `--allow-missing`.
-- guides are draft files: draftVoiceProblems names a `draft-guide-*` file in the cut or in voice.file.
+- guides are draft files: draftVoiceProblems names a `draft-guide-*` file given as voice.file, and one named in the cut.
 - the booth server: starts on a fixture video folder, serves lines with their times, writes a take into `voice/takes/`
   and locks it, never writes into `voice/` otherwise.
 - doctor: the three checks, each with its fix command.
