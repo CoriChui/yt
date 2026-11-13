@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readCut } from '../lib/cut.mjs'
-import { beatFrames, beatWhere, fmtTimeline, previewSpans, timelineStarts } from '../lib/timeline.mjs'
+import { beatAt, beatFrames, beatWhere, fmtTimeline, previewSpans, shiftForGrowth, timelineStarts } from '../lib/timeline.mjs'
 import { validate } from '../../core/lib/validate.mjs'
 import { loadConfig } from '../../core/lib/project.mjs'
 
@@ -103,4 +103,17 @@ test('previewSpans: a 60 fps timeline with odd-frame beats stays within half a p
   })
   // a beat shorter than a preview frame still gets one
   assert.deepEqual(previewSpans({ fps: 60, beats: [{ durSec: 1 / 60 }, { durSec: 1 / 60 }] }).map(s => s.frames), [1, 1])
+})
+
+test('beatAt: a time at a beat end belongs to the next beat; at or past the cut end gives beats + 1', () => {
+  const starts = [{ start: 0, end: 2 }, { start: 2, end: 5 }]
+  assert.deepEqual([0, 1.99, 2, 4.9, 5, 9].map((t) => beatAt(starts, t)), [1, 1, 2, 2, 3, 3])
+})
+
+test('shiftForGrowth: a time keeps its offset in its beat; past the end it keeps its offset from the end', () => {
+  const before = [{ start: 0, end: 2 }, { start: 2, end: 5 }]
+  const after = [{ start: 0, end: 3 }, { start: 3, end: 6 }]
+  const move = shiftForGrowth(before, after)
+  assert.deepEqual([1, 2, 2.5, 5, 7].map(move), [1, 3, 3.5, 6, 8])
+  assert.throws(() => shiftForGrowth(before, after.slice(1)), /had 2 beats and has 1/)
 })

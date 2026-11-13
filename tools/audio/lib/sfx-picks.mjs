@@ -16,6 +16,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { memeDir } from '../../meme/lib/vault.mjs';
 import { readCut } from '../../roughcut/lib/cut.mjs';
 import { cutStampOf } from '../../roughcut/lib/stamp.mjs';
+import { timingFile } from './retime.mjs';
 import { fmtTimeline, parseTime, timelineStarts } from '../../roughcut/lib/timeline.mjs';
 import { readSfx, sfxDir, sfxLibrary, sfxSources } from './sfx.mjs';
 import { loadIndex, sourceFields } from './sfx-library.mjs';
@@ -205,7 +206,15 @@ export function addSourceLines(text, lines) {
  */
 export function applyPicks({ config, root, cutFile, raw, picks, index = loadIndex(sfxLibrary(config)), write = false, run = spawnSync, now = new Date() }) {
   if (path.resolve(picks.cut ?? '') !== path.resolve(cutFile)) throw new Error(`these picks are for ${picks.cut}`);
-  if (cutStampOf({ raw, file: cutFile, root }) !== picks.stamp) throw new Error('the cut changed since the studio opened; open the studio again');
+  if (cutStampOf({ raw, file: cutFile, root }) !== picks.stamp) {
+    // a retime --write moved the beats and the cues: picks hold the old absolute times, so they must not land
+    let retimed = false;
+    try {
+      const t = timingFile(config);
+      retimed = JSON.parse(fs.readFileSync(t, 'utf8')).written === true && fs.statSync(t).mtimeMs >= Date.parse(picks.updated ?? 0);
+    } catch {}
+    throw new Error(retimed ? 'the cut was retimed; open the studio again' : 'the cut changed since the studio opened; open the studio again');
+  }
   if (!isDeepStrictEqual(picks.base ?? [], raw.sfx ?? [])) throw new Error('the sound cues in cut.json changed since the studio opened; open the studio again');
   if (!Array.isArray(picks.proposed)) throw new Error('the picks file has no list of proposed cues');
   let cut;

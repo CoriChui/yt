@@ -61,3 +61,5 @@ These are about shell and ffmpeg, not about framework code, so no tool checks th
 - Quote and check a time you pass to `-ss`. Use `set -u` so an empty variable cannot write to the root of the disk.
 - A recording from a screen-capture tool can have a variable frame rate. Conform it to the cut's frame rate before cutting.
 - Logs are UTC. Recordings and the on-screen clock are local time. Convert before you compare.
+
+A retime moves the cut list's sound cues with their beats, but not sounds placed by hand in Resolve after the timeline was imported. Re-import the timeline after a retime, or move those by hand.

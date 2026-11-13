@@ -363,3 +363,16 @@ test('a region picked again reuses the file it cut before and adds no SOURCES li
   assert.equal(r2.copies[0].name, 'sonniss-pack-long-take1-2.wav');
   assert.equal(fs.readFileSync(path.join(s.cues, 'sonniss-pack-long-take1.wav'), 'utf8'), 'other');
 });
+
+test('pending studio picks after a retime --write are refused: the cut was retimed', () => {
+  const s = setup();
+  const before = s.snapshot();
+  const t = path.join(s.config.paths.output, 'audio', 'retime.json');
+  fs.mkdirSync(path.dirname(t), { recursive: true });
+  fs.writeFileSync(t, JSON.stringify({ written: true }));
+  assert.throws(() => s.run(s.picks([{ at: 5, id: 'c3', gain: -6, pitch: 0 }], { stamp: 'abc' }), { write: true }), /the cut was retimed; open the studio again/);
+  // a retime that only proposed (not written) leaves the plain message
+  fs.writeFileSync(t, JSON.stringify({ written: false }));
+  assert.throws(() => s.run(s.picks([{ at: 5, id: 'c3', gain: -6, pitch: 0 }], { stamp: 'abc' }), { write: true }), /the cut changed since the studio opened/);
+  assert.deepEqual(s.snapshot(), before);
+});

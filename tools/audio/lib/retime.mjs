@@ -11,7 +11,7 @@ import path from 'node:path';
 import { compare } from './align.mjs';
 import { isRecording, sha256File } from './source.mjs';
 import { readCut } from '../../roughcut/lib/cut.mjs';
-import { fmtTimeline, parseTime, rawSpan, timelineStarts } from '../../roughcut/lib/timeline.mjs';
+import { beatAt, fmtTimeline, parseTime, rawSpan, shiftForGrowth, timelineStarts } from '../../roughcut/lib/timeline.mjs';
 
 const oneLine = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
 const ceil4 = (x) => Math.ceil(x * 1e4 - 1e-6) / 1e4;
@@ -60,7 +60,10 @@ function withLength(b, durSec) {
 
 /**
  * cfg: { lead, tail, config?, sourceLen?: { mediaKey: seconds } }. Returns { cut (a new raw cut list),
- * beats: [{ beat, heard, needFrames, addFrames, heldFrames, set }], changed, report }.
+ * beats: [{ beat, heard, needFrames, addFrames, heldFrames, set }], cues: [{ at, to, beat, file, meme? }], changed, report }.
+ * The sound cues (cut.sfx, meme sounds too) move with their beats: each keeps its offset from the start of the beat that
+ * held it, measured on the real timeline starts before and after (shiftForGrowth), so a source that runs short and the
+ * frame rounding are taken into account.
  */
 export function retimePlan(raw, spans, { lead, tail, config = null, sourceLen = {} } = {}) {
   const read = readCut(raw, { config });
@@ -110,10 +113,23 @@ export function retimePlan(raw, spans, { lead, tail, config = null, sourceLen = 
   }
   const total = starts.at(-1).end;
   const changed = beats.some((b) => Object.keys(b.set).length);
+  const cues = [];
+  if (changed && Array.isArray(cut.sfx) && cut.sfx.length) {
+    const after = timelineStarts(readCut({ ...cut, sfx: undefined }, { config })); // beat timing only: the cues were read above
+    const move = shiftForGrowth(starts, after);
+    cut.sfx = cut.sfx.map((c) => {
+      const t = parseTime(c.at, 'at');
+      const to = Math.round(move(t) * 1000) / 1000;
+      if (Math.abs(to - t) < 0.0005) return c;
+      cues.push({ at: c.at, to, beat: beatAt(starts, t), file: c.file, ...(c.meme ? { meme: c.meme } : {}) });
+      return { ...c, at: to };
+    });
+  }
   const voiceAts = beats.filter((b) => b.set.voiceAt).length;
   if (voiceAts) lines.push(`voiceAt ${lead} s (the lead) set on ${voiceAts} beat${voiceAts > 1 ? 's' : ''}`);
   lines.push(added ? `the cut grows from ${fmtTimeline(total)} to ${fmtTimeline(total + added / fps)}` : `the cut stays ${fmtTimeline(total)} long`);
-  return { cut, beats, changed, report: lines.join('\n') };
+  if (cues.length) lines.push(`${cues.length === 1 ? '1 sound cue moves with its beat' : `${cues.length} sound cues move with their beats`} (the first: ${cues[0].file} ${fmtTimeline(parseTime(cues[0].at, 'at'))} -> ${fmtTimeline(cues[0].to)})`);
+  return { cut, beats, cues, changed, report: lines.join('\n') };
 }
 
 /**
