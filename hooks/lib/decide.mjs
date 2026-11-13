@@ -1,6 +1,7 @@
 // Pure decisions for the guard hooks. Each returns { decision, reason }, where
 // decision is 'allow', 'ask' or 'deny'. Video folders get every rule; the
 // foundation repo gets only the commit rule.
+import { readFileSync } from 'node:fs'
 import { basename, extname, isAbsolute, resolve } from 'node:path'
 import { homedir, tmpdir } from 'node:os'
 import { findBannedWord, findEmDashes } from '../../tools/core/lib/text-rules.mjs'
@@ -129,13 +130,21 @@ const HF_WRAPPERS = {
   nohup: { value: [], lead: 0 },
   time: { value: [], lead: 0 },
   watch: { value: ['-n', '--interval', '-d', '--differences', '-q', '--equexit'], lead: 0, shell: true },
+  taskpolicy: { value: ['-c', '-t', '-l', '-d', '-p', '-G'], lead: 0 },
+  // parallel runs its command with the words after ::: put in; seen as one shell line with them added at the end
+  parallel: { value: ['-j', '--jobs', '-S', '--sshlogin', '-a', '--arg-file', '--joblog', '--results', '-d', '--delimiter', '-I', '--colsep', '-n', '--max-args', '-N', '--timeout', '--delay', '--tagstring', '--env', '-E', '--workdir', '--wd'], lead: 0, shell: true, drop: /^:{3,4}\+?$/ },
+  // script [-q] [-t time] file command...; script -c "command" file runs a shell line
+  script: { value: ['-t', '-T', '-E', '-I', '-O', '-B'], lead: 1, line: ['-c', '--command'] },
 }
 // npm: these only read; these change what is installed; these run a package.
 const NPM_READS = new Set(['ls', 'list', 'la', 'll', 'view', 'v', 'info', 'show', 'why', 'explain', 'outdated', 'ci', 'clean-install', 'install-clean', 'ic'])
 const NPM_INSTALLS = new Set(['install', 'i', 'in', 'ins', 'inst', 'insta', 'instal', 'isnt', 'isnta', 'isntal', 'isntall', 'add', 'update', 'up', 'upgrade', 'udpate', 'uninstall', 'un', 'unlink', 'remove', 'rm', 'r', 'link', 'ln', 'install-test', 'it', 'dedupe', 'ddp'])
 const NPM_RUNS = new Set(['exec', 'x', 'run', 'run-script', 'rum', 'urn'])
 const NPM_VALUE = ['--prefix', '-w', '--workspace', '--registry', '--cache', '--userconfig', '--globalconfig', '--loglevel', '--tag', '--omit', '--include', '-C']
-export const HF_PIN_ADVICE = 'bump the pin by editing tools/motion/package.json, then npm ci'
+// npm ci refuses a lockfile out of step with an edited pin, so the bump is a bare npm install
+export const HF_PIN_ADVICE = 'edit the pin in tools/motion/package.json, run npm install with no package name in tools/motion, then commit the lockfile'
+// the pinned CLI version; a call that names another one (npx hyperframes@latest) fetches an engine nobody checked
+const HF_PIN = (() => { try { return JSON.parse(readFileSync(new URL('../../tools/motion/package.json', import.meta.url), 'utf8')).dependencies.hyperframes ?? null } catch { return null } })()
 
 // The first plain word of args (flags in `value` take the next word), with its index, or -1.
 function firstPlain(args, value = []) {
@@ -167,6 +176,10 @@ function peelHfWrappers(words) {
     }
     const w = HF_WRAPPERS[inv.verb]
     if (!w) return [{ inv }]
+    if (w.line) {
+      const k = inv.args.findIndex(a => w.line.includes(a))
+      if (k >= 0) return inv.args[k + 1] === undefined ? [] : [{ text: inv.args[k + 1] }]
+    }
     let i = 0
     while (i < inv.args.length && inv.args[i].startsWith('-') && inv.args[i] !== '-') {
       if (inv.args[i] === '--') { i++; break }
@@ -174,7 +187,7 @@ function peelHfWrappers(words) {
       i++
     }
     i += w.lead
-    if (w.shell) return [{ text: inv.args.slice(i).join(' ') }]
+    if (w.shell) return [{ text: inv.args.slice(i).filter(a => !w.drop?.test(a)).join(' ') }]
     words = inv.args.slice(i)
   }
   return []
@@ -225,6 +238,8 @@ function pkgCall(args) {
 function hfSubProblem({ word, rest }) {
   // a second tool in the same package (hyperframes-localize-fonts), or a file of it other than the CLI, is not render or snapshot
   if (!isHfMain(word)) return word
+  const version = /^hyperframes@(.+)$/i.exec(noPrefix(word).split('/').pop().replace(/\.(?:m?js|cjs|cmd|ps1|exe)$/i, ''))?.[1]
+  if (version !== undefined && version !== HF_PIN) return { problem: word, reason: `${noPrefix(word)} is not the pinned ${HF_PIN ?? '(unreadable pin)'}; run the CLI installed in tools/motion` }
   const plain = rest.map(r => r.replace(/^['"]+|['"]+$/g, '').toLowerCase())
   for (let i = 0; i < plain.length; i++) {
     const w = plain[i]
@@ -252,7 +267,7 @@ function hyperframesCheck(command, cwd) {
       if (!call) continue
       if (call.problem) { found = call; continue }
       const p = hfSubProblem(call)
-      if (p) found = { problem: p }
+      if (p) found = typeof p === 'string' ? { problem: p } : p
     }
   }
   walk(command, cwd, (inv, words, here) => { if (!found && inv) look(words, here, 0) })

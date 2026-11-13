@@ -174,13 +174,15 @@ test('the hyperframes guard works in the foundation repo as well as in a video f
 
 test('read-only npm commands that name hyperframes, and npm ci, stay allowed; installing a version is denied with the pin advice', () => {
   for (const x of [ctx(), foundation()]) {
-    for (const c of ['npm ls hyperframes', 'npm view hyperframes', 'npm view hyperframes versions', 'npm why hyperframes', 'npm outdated', 'npm outdated hyperframes', 'npm ci', 'cd tools/motion && npm ci', 'npm --prefix tools/motion ls hyperframes']) {
+    for (const c of ['npm ls hyperframes', 'npm view hyperframes', 'npm view hyperframes versions', 'npm why hyperframes', 'npm outdated', 'npm outdated hyperframes', 'npm ci', 'cd tools/motion && npm ci', 'npm --prefix tools/motion ls hyperframes', 'npm install', 'cd tools/motion && npm install', 'npm --prefix tools/motion install']) {
       assert.equal(verdict(c, x).decision, 'allow', `${x.kind}: ${c}`)
     }
     for (const c of ['npm install hyperframes@0.9.41', 'npm i hyperframes', 'cd tools/motion && npm install -E hyperframes@latest', 'npm update hyperframes']) {
       const r = verdict(c, x)
       assert.equal(r.decision, 'deny', `${x.kind}: ${c}`)
-      assert.match(r.reason, /bump the pin by editing tools\/motion\/package\.json, then npm ci/, c)
+      // npm ci refuses a lockfile out of step with the edited pin, so the advice is a bare npm install
+      assert.match(r.reason, /edit the pin in tools\/motion\/package\.json, run npm install with no package name in tools\/motion, then commit the lockfile/, c)
+      assert.doesNotMatch(r.reason, /npm ci/, c)
     }
     for (const c of ['npm exec hyperframes -- publish', 'npm run hyperframes -- publish', 'npm explore hyperframes -- npx hyperframes publish']) {
       assert.equal(verdict(c, x).decision, 'deny', `${x.kind}: ${c}`)
@@ -219,6 +221,34 @@ test('the guard sees through timeout, stdbuf, arch, watch, nice, caffeinate and 
   for (const x of [ctx(), foundation()]) {
     for (const c of bad) assert.equal(verdict(c, x).decision, 'deny', `${x.kind}: ${c}`)
     for (const c of ok) assert.equal(verdict(c, x).decision, 'allow', `${x.kind}: ${c}`)
+  }
+})
+
+test('the guard sees through taskpolicy, parallel and script', () => {
+  const bad = [
+    'taskpolicy -b hyperframes publish', 'taskpolicy -c utility -b npx hyperframes publish', 'parallel hyperframes ::: publish', 'parallel -j 2 npx hyperframes ::: publish share',
+    "parallel 'hyperframes {}' ::: publish", 'script -q /dev/null hyperframes publish', 'script -q -t 0 out.log npx hyperframes publish', 'script -q -c "hyperframes publish" /dev/null',
+  ]
+  const ok = ['taskpolicy -b hyperframes render .', 'parallel hyperframes render ::: a b', 'script -q /dev/null hyperframes snapshot . --at 1', 'parallel grep hyperframes ::: a.md b.md', 'script -q /dev/null ls hyperframes']
+  for (const x of [ctx(), foundation()]) {
+    for (const c of bad) assert.equal(verdict(c, x).decision, 'deny', `${x.kind}: ${c}`)
+    for (const c of ok) assert.equal(verdict(c, x).decision, 'allow', `${x.kind}: ${c}`)
+  }
+})
+
+test('hyperframes@<version> through npx, bunx or pnpm dlx is denied unless it is the pinned version', async () => {
+  const { readFileSync } = await import('node:fs')
+  const pin = JSON.parse(readFileSync(new URL('../../tools/motion/package.json', import.meta.url), 'utf8')).dependencies.hyperframes
+  const other = pin.replace(/\d+$/, n => String(Number(n) + 1))
+  for (const x of [ctx(), foundation()]) {
+    for (const c of [`npx hyperframes@${other} render .`, 'npx hyperframes@latest render .', 'bunx hyperframes@latest snapshot .', `pnpm dlx hyperframes@${other} render .`, 'npx --yes hyperframes@next render .', 'npx hyperframes@0 --version']) {
+      const r = verdict(c, x)
+      assert.equal(r.decision, 'deny', `${x.kind}: ${c}`)
+      assert.match(r.reason, new RegExp(`pinned ${pin.replaceAll('.', '\\.')}`), c)
+    }
+    for (const c of [`npx hyperframes@${pin} render .`, `npx --yes hyperframes@${pin} snapshot . --at 1`, `bunx hyperframes@${pin} --version`, 'npx hyperframes render .']) {
+      assert.equal(verdict(c, x).decision, 'allow', `${x.kind}: ${c}`)
+    }
   }
 })
 
