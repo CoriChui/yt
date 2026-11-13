@@ -1,6 +1,6 @@
 # Spec: sound cues follow the voice retime
 
-Status: draft, for the owner's approval.
+Status: draft, for the owner's approval. Reviewed by the yt session (2026-11-14): approved, 4 notes folded in.
 
 ## Intent
 
@@ -46,8 +46,15 @@ with a written boundary rule.
   time t in the old timeline it finds the owning beat (the last beat whose old start is at or before t, with the
   boundary rule above) and returns `newStart(beat) + (t - oldStart(beat))`. A beat that grows keeps its cues at the
   same offset from its start. Pure and tested on its own.
-- `retimePlan` computes `timelineStarts` of the cut before and after its changes, maps every `sfx[].at` through the
-  helper, and puts the moves in its result (`cues: [{ at, to, beat, file, meme? }]`) and in its report.
+- `retimePlan` computes `timelineStarts` of the cut before and after its changes and maps every `sfx[].at` through the
+  helper. It never adds up `addFrames`: a source that runs short leaves `heldFrames` out of the growth, and the speed and
+  `withLength` rounding only show in the real starts. The moves go in its result (`cues: [{ at, to, beat, file, meme? }]`)
+  and in its report.
+- Where retime sets `voiceAt` on a beat that had none, it sets it to `lead`, which is already the default. So a cue on a
+  spoken word inside a beat keeps its place relative to the word.
+- Studio picks waiting in `sfx-picks.json` hold absolute times and the cut's stamp from when the studio opened. After a
+  retime `--write` the stamp no longer matches, and `yt audio sfx apply` refuses them with "the cut was retimed; open the
+  studio again", never applying them at the old times. `music-picks.json` is placed by beat and is not affected.
 - `yt audio retime` writes the moves into `retime.json` and, with `--write`, writes the moved cues with the beats in
   one write of `cut.json`.
 - The meme insert keeps its own shift (it inserts beats, a different change), but its boundary rule and this one are
@@ -63,8 +70,11 @@ with a written boundary rule.
    offset in their beats as before.
 6. No beat grows: cut.json is unchanged byte for byte, and the report says no cue moves.
 7. An `at` written as `m:ss` that moves comes back as seconds; one that does not move is left as written.
-8. QA `sound-off` on a fixture cut: a cue that sat on its picture change still does after a retime (it would have
-   drifted before the fix).
+8. QA `sound-off`, pure (the qa-sound function on picture change times and cue times, no preview render): a cue that
+   sat on its picture change still does after a retime (it would have drifted before the fix).
+9. A clip whose source runs short (`heldFrames` > 0): a later cue moves by the real change of its beat's start, not by
+   `needFrames`.
+10. Pending studio picks after a retime `--write`: `yt audio sfx apply` refuses them by stamp with the message above.
 
 ## Docs
 
