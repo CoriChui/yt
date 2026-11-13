@@ -88,3 +88,36 @@ export function gainCalls(points, nowP, ctxNow, dbAtFn) {
   }
   return calls;
 }
+
+/**
+ * The lane row of each span [{ t0, t1 }] (timeline seconds), in the order given: by start time, each takes the first row that
+ * is free by its start (a span that only touches the one before shares its row), so two that overlap are never on one row.
+ */
+export function laneRows(spans) {
+  var order = spans.map(function (_, i) { return i; }).sort(function (a, b) { return spans[a].t0 - spans[b].t0 || a - b; });
+  var ends = [];
+  var rows = new Array(spans.length);
+  for (var k = 0; k < order.length; k++) {
+    var s = spans[order[k]];
+    var row = 0;
+    while (ends[row] !== undefined && ends[row] > s.t0 + 1e-6) row++;
+    ends[row] = s.t1;
+    rows[order[k]] = row;
+  }
+  return rows;
+}
+
+/** The decoded sources (cached) that no cue uses any more: [src], so the page can drop them. cues: [{ sound: { src } }]. */
+export function staleSources(cached, cues) {
+  var used = {};
+  for (var i = 0; i < cues.length; i++) if (cues[i].sound && cues[i].sound.src) used[cues[i].sound.src] = true;
+  return cached.filter(function (src) { return !used[src]; });
+}
+
+/**
+ * True when a cue that was started at preview time p0 (the audio clock then at ctx0) is now more than limitSec away from the
+ * video: where it should be (p0 plus the audio time since) against the video's own time.
+ */
+export function drifted(p0, ctx0, ctxNow, videoNow, limitSec) {
+  return Math.abs(p0 + (ctxNow - ctx0) - videoNow) > limitSec;
+}

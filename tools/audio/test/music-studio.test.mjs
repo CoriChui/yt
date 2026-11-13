@@ -12,7 +12,7 @@ import vm from 'node:vm';
 import { dbAt, musicEnvelope } from '../lib/music-duck.mjs';
 import { MUSIC_DEFAULTS } from '../lib/music-library.mjs';
 import { musicPicksPath, readMusicPicks } from '../lib/music-picks.mjs';
-import { gainCalls, musicPlace, timelineTimeOf } from '../lib/sfx-studio-math.mjs';
+import { drifted, gainCalls, laneRows, musicPlace, staleSources, timelineTimeOf } from '../lib/sfx-studio-math.mjs';
 import { statusText, studioPage } from '../lib/sfx-studio-page.mjs';
 import { startStudio, studioBeats } from '../sfx-studio.mjs';
 import { placeMusic } from '../../roughcut/lib/music.mjs';
@@ -70,7 +70,29 @@ test('statusText counts sound and music changes and names both apply commands', 
   assert.equal(statusText(2, 1), '2 sound changes and 1 music change not applied. Run: yt audio sfx apply, then yt audio music apply');
 });
 
-const sound = (title, src, o = {}) => ({ title, licence: 'Epidemic Sound subscription', bpm: 90, durSec: 40, src, ...o });
+test('laneRows puts two cues that overlap on two rows, and reuses a row once it is free', () => {
+  assert.deepEqual(laneRows([{ t0: 0, t1: 30 }, { t0: 10, t1: 40 }]), [0, 1]);
+  assert.deepEqual(laneRows([{ t0: 10, t1: 40 }, { t0: 0, t1: 30 }]), [1, 0], 'by start time, whatever the order given');
+  assert.deepEqual(laneRows([{ t0: 0, t1: 10 }, { t0: 10, t1: 20 }]), [0, 0], 'touching is not overlapping');
+  assert.deepEqual(laneRows([{ t0: 0, t1: 50 }, { t0: 5, t1: 20 }, { t0: 25, t1: 60 }, { t0: 30, t1: 40 }]), [0, 1, 1, 2]);
+  assert.deepEqual(laneRows([]), []);
+});
+
+test('staleSources names the decoded tracks no cue uses any more', () => {
+  const cues = [{ sound: { src: 'track/a' } }, { sound: { src: 'cuetrack/k' } }, { sound: null }, { sound: { src: null } }];
+  assert.deepEqual(staleSources(['track/a', 'track/old', 'cuetrack/k', 'track/b'], cues), ['track/old', 'track/b']);
+  assert.deepEqual(staleSources([], cues), []);
+});
+
+test('drifted says when a playing cue is more than the limit away from the video', () => {
+  // started at preview 10 s when the audio clock read 100 s
+  assert.equal(drifted(10, 100, 102, 12.02, 0.05), false);
+  assert.equal(drifted(10, 100, 102, 12.06, 0.05), true);
+  assert.equal(drifted(10, 100, 102, 11.94, 0.05), true);
+  assert.equal(drifted(10, 100, 100.5, 10.5, 0.05), false);
+});
+
+const sound = (title, src, o = {}) =>({ title, licence: 'Epidemic Sound subscription', bpm: 90, durSec: 40, src, ...o });
 const pageArgs = (o = {}) => ({
   title: 'Sound studio',
   cutName: 'Try',
@@ -127,6 +149,14 @@ test('the page: a music lane with one bar per cue (beats, title, timeline times)
   assert.doesNotThrow(() => new vm.Script(js), 'the inline script compiles');
   // every music cue has its own gain node, scheduled from the envelope, into the one master
   assert.match(js, /gainCalls\(/);
+  for (const f of [laneRows, staleSources, drifted]) assert.ok(html.includes(f.toString()), `${f.name} is embedded from its source`);
+  // a drag holds the pointer, and ends on cancel or a lost capture
+  assert.match(js, /setPointerCapture\(e\.pointerId\)/);
+  assert.match(js, /'pointercancel'/);
+  assert.match(js, /'lostpointercapture'/);
+  // auditions are decoded, played and dropped; decoded tracks no cue uses are dropped
+  assert.match(js, /staleSources\(/);
+  assert.match(js, /drifted\(/);
   assert.match(js, /musicEnvelope\(/);
   assert.match(js, /\[k\.fn\]\(k\.value,k\.at\)/);
   assert.equal((js.match(/\.connect\(ac\.destination\)/g) ?? []).length, 1);
@@ -342,7 +372,8 @@ test('music picks that apply --write already put in the cut start fresh with no 
   await post(`${r1.url}music-picks`, { proposed: [{ id: 'm2', from: 1, to: 2, in: 1.5, gain: -10, fadeIn: 0.5, fadeOut: 1, underVoice: true }] });
   await r1.close();
   // what apply --write makes of it: a new media key at the track's ready file, the cue in its place
-  const raw2 = { ...s.raw, media: { ...s.raw.media, 'music-paper-lanterns': s.paper }, music: [{ src: 'music-paper-lanterns', from: 1, to: 2, gain: -10, in: 1.5, underVoice: true }] };
+  // the new key as a path relative to the cut's folder: read against that folder, never the working folder
+  const raw2 = { ...s.raw, media: { ...s.raw.media, 'music-paper-lanterns': path.relative(s.dir, s.paper) }, music: [{ src: 'music-paper-lanterns', from: 1, to: 2, gain: -10, in: 1.5, underVoice: true }] };
   fs.writeFileSync(s.cutFile, `${JSON.stringify(raw2, null, 2)}\n`);
   const logs = [];
   const r2 = await startStudio(s.ctx, { cutFile: s.cutFile, previewFile: s.previewFile, recording: () => false, log: (l) => logs.push(l) });

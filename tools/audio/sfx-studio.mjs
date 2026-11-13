@@ -118,11 +118,14 @@ export function oldPicksName(dir, now = new Date(), stem = 'sfx-picks') {
   return name;
 }
 
+/** A media path from cut.json as a file: ~ expanded, a relative path read against the cut's own folder. */
+const mediaFile = (cutAbs, p) => path.resolve(path.dirname(cutAbs), expandHome(p));
+
 /**
  * True when the cut's music is what these music picks proposed: apply --write ran. Same count and order, each cue the same in
  * every field, and its track the same: the same media key, or (a library pick) a media key that points at that track's ready file.
  */
-function musicWasApplied(picks, raw, readyOf) {
+function musicWasApplied(picks, raw, readyOf, cutAbs) {
   const p = picks?.proposed;
   const music = raw.music;
   if (!Array.isArray(p) || !Array.isArray(music) || p.length !== music.length) return false;
@@ -135,7 +138,7 @@ function musicWasApplied(picks, raw, readyOf) {
     if (!isDeepStrictEqual({ ...a, in: Math.round(a.in * 1000), fadeIn: Math.round(a.fadeIn * 1000), fadeOut: Math.round(a.fadeOut * 1000) }, { ...b, in: Math.round(b.in * 1000), fadeIn: Math.round(b.fadeIn * 1000), fadeOut: Math.round(b.fadeOut * 1000) })) return false;
     if (c.id !== undefined) {
       const ready = readyOf(c.id);
-      return ready !== null && typeof raw.media?.[m.src] === 'string' && path.resolve(expandHome(raw.media[m.src])) === ready;
+      return ready !== null && typeof raw.media?.[m.src] === 'string' && mediaFile(cutAbs, raw.media[m.src]) === ready;
     }
     return c.src === m.src;
   });
@@ -158,7 +161,7 @@ function openMusicPicks({ config, cutAbs, stamp, raw, readyOf, log, now = new Da
   const base = raw.music ?? [];
   const sameMedia = (m) => Object.entries(m ?? {}).every(([k, v]) => raw.media?.[k] === v);
   if (had && had.cut === cutAbs && had.stamp === stamp && isDeepStrictEqual(had.base ?? [], base) && sameMedia(had.baseMedia) && Array.isArray(had.proposed)) return had;
-  if (had && !why && !musicWasApplied(had, raw, readyOf)) {
+  if (had && !why && !musicWasApplied(had, raw, readyOf, cutAbs)) {
     let open = 0;
     try {
       open = diffMusic(had.base ?? [], had.proposed ?? []).length;
@@ -424,7 +427,7 @@ export async function startStudio(ctx, opts = {}) {
   for (const c of raw.music ?? []) {
     const key = c?.src;
     if (typeof key !== 'string' || cueTracks.has(key) || typeof raw.media?.[key] !== 'string') continue;
-    const abs = path.resolve(path.dirname(cutAbs), expandHome(raw.media[key]));
+    const abs = mediaFile(cutAbs, raw.media[key]);
     const entry = byReady(abs);
     const there = fs.existsSync(abs);
     let durSec = entry?.durSec ?? null;

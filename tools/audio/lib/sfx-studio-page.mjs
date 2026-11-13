@@ -13,7 +13,7 @@
 import { fmtTimeline } from '../../roughcut/lib/timeline.mjs';
 import { dbAt, mergeSpeech, musicEnvelope } from './music-duck.mjs';
 import { MUSIC_DEFAULTS } from './music-library.mjs';
-import { cueSchedule, gainCalls, limitedGainDb, musicPlace, previewTimeOf, timelineTimeOf } from './sfx-studio-math.mjs';
+import { cueSchedule, drifted, gainCalls, laneRows, limitedGainDb, musicPlace, previewTimeOf, staleSources, timelineTimeOf } from './sfx-studio-math.mjs';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -350,7 +350,9 @@ renderRuler();renderLane();
 // the music lane's script, after the sound lane's (it uses its helpers: $, ctx, load, masterOf, stopNode, seekTo, playheadAt, post)
 const MSCRIPT = `
 // the music lane: M is D.music; each cue { from, to (null: a sting), gain, fadeIn, fadeOut, in, underVoice, src or id, base?, sound }
-var M=D.music,mcues=M.cues,msel=null,mplaying=new Map(),mflat=false,maudition=null,msaveTimer=null,maltList=[],drag=null;
+var M=D.music,mcues=M.cues,msel=null,mplaying=new Map(),mflat=false,maudition=null,msaveTimer=null,maltList=[],drag=null,justDragged=false;
+// decoded tracks, kept only while a cue uses them (a 3 minute track is about 70 MB decoded); auditions are never kept
+var mloaded={},mloading={},DRIFT=0.05;
 var mlane=$('mlane'),mbars=$('mbars'),mhead=$('mplayhead'),NB=D.beats.length;
 // speech in preview seconds, the clock the preview and this page play on (the preview's bed does the same)
 var speechP=(M.speech||[]).map(function(x){return{start:previewTimeOf(x.start,D.beats),end:previewTimeOf(x.end,D.beats)}});
@@ -402,10 +404,9 @@ function renderMusic(){
  mbars.textContent='';
  var items=mcues.map(function(c,i){return{c:c,i:i,sp:mspan(c)}});
  M.spots.forEach(function(s){if(spotOpen(s))items.push({s:s,sp:{t0:D.beats[s.from-1].tlStart,t1:tlEndOf(s.to)}})});
- items.sort(function(a,b){return a.sp.t0-b.sp.t0});
- var rows=[];
- items.forEach(function(it){
-  var row=0;while(rows[row]!==undefined&&rows[row]>it.sp.t0+1e-6)row++;rows[row]=it.sp.t1;
+ var rows=laneRows(items.map(function(it){return it.sp})),nrows=0;
+ items.forEach(function(it,k){
+  var row=rows[k];nrows=Math.max(nrows,row+1);
   var b=document.createElement('button'),t=document.createElement('span'),label,st='';
   b.type='button';b.style.left=pct(it.sp.t0);b.style.width=wpct(it.sp.t1-it.sp.t0);b.style.top=(row*32)+'px';t.className='mt';
   if(it.s){
@@ -425,12 +426,11 @@ function renderMusic(){
   b.setAttribute('aria-label',label);b.title=label+(st?' ('+(st==='new'?'added':'changed')+')':'');
   mbars.appendChild(b);
  });
- mlane.style.height=(Math.max(1,rows.length)*32+8)+'px';
+ mlane.style.height=(Math.max(1,nrows)*32+8)+'px';
 }
 function laneTime(x){var r=mbars.getBoundingClientRect();return clampN((x-r.left)/r.width,0,1)*D.total}
 mlane.addEventListener('click',function(e){
- if(drag&&drag.moved){drag=null;return}
- drag=null;
+ if(justDragged){justDragged=false;return}
  var b=e.target.closest('.mbar');
  if(b){
   if(b.dataset.spot!==undefined)return openSpot(+b.dataset.spot);
@@ -439,11 +439,13 @@ mlane.addEventListener('click',function(e){
  seekTo(laneTime(e.clientX));
 });
 // drag a bar's ends: the start snaps to beat starts, the end to beat ends
+// the lane holds the pointer while dragging (the bars are drawn again as it moves), so the drag never sticks
 mlane.addEventListener('pointerdown',function(e){
  var g=e.target.closest('.grip');if(!g)return;
  var b=g.closest('.mbar');drag={c:mcues[+b.dataset.i],edge:g.dataset.edge,moved:false};e.preventDefault();
+ try{mlane.setPointerCapture(e.pointerId)}catch(x){}
 });
-window.addEventListener('pointermove',function(e){
+mlane.addEventListener('pointermove',function(e){
  if(!drag)return;
  var c=drag.c,t=laneTime(e.clientX),best=1,d=Infinity,i,a;
  if(drag.edge==='from'){
@@ -456,17 +458,37 @@ window.addEventListener('pointermove',function(e){
   if(best!==c.to){c.to=best;drag.moved=true;renderMusic();if(c===msel)mfill()}
  }
 });
-window.addEventListener('pointerup',function(){
- if(!drag)return;
- if(!drag.moved){drag=null;return}
- var c=drag.c;mrestart(c);msave();
- setTimeout(function(){drag=null},0);
-});
+function endDrag(){
+ var d=drag;drag=null;
+ if(!d||!d.moved)return false;
+ mrestart(d.c);msave();return true;
+}
+// the click that follows a drag's pointerup is not a click on the lane
+mlane.addEventListener('pointerup',function(){if(endDrag()){justDragged=true;setTimeout(function(){justDragged=false},0)}});
+['pointercancel','lostpointercapture'].forEach(function(t){mlane.addEventListener(t,endDrag)});
 (function mframe(){mhead.style.left=pct(playheadAt());requestAnimationFrame(mframe)})();
 
 // playing: each cue's track at its place in the preview, through its own gain node, into the one master
 function msrcOf(c){return c.sound&&c.sound.src&&!c.sound.missing?c.sound.src:null}
-function mpreloadAll(){mcues.forEach(function(c){var s=msrcOf(c);if(s)load(s).catch(function(){})})}
+// fetched and decoded, kept nowhere: auditions use this, so trying alternatives never piles up decoded tracks
+function mdecode(src){return fetch(src).then(function(r){if(!r.ok)throw new Error('could not load '+src);return r.arrayBuffer()}).then(function(b){return ctx().decodeAudioData(b)})}
+function mused(src){return mcues.some(function(c){return msrcOf(c)===src})}
+// a cue's track, kept while some cue uses it
+function mload(src){
+ if(mloaded[src])return Promise.resolve(mloaded[src]);
+ if(!mloading[src])mloading[src]=mdecode(src).then(function(buf){delete mloading[src];if(mused(src))mloaded[src]=buf;return buf},function(e){delete mloading[src];throw e});
+ return mloading[src];
+}
+// drops the decoded tracks no cue uses any more (after a swap, a back, a remove)
+function mprune(){staleSources(Object.keys(mloaded),mcues).forEach(function(s){delete mloaded[s]})}
+// a track that would not load is not asked for again until its cue gets another track
+function mfail(src){
+ var title=src;
+ mcues.forEach(function(c){if(msrcOf(c)===src){c.failedSrc=src;title=mtitle(c)}});
+ setStatus(schanges,'Could not load the music track '+title+'; it does not play here.');
+}
+function mwant(c){var s=msrcOf(c);if(!s||c.failedSrc===s||mloaded[s]||mloading[s])return;mload(s).catch(function(){mfail(s)})}
+function mpreloadAll(){mcues.forEach(mwant)}
 function mstart(buf,c,p,nowP,ctxNow){
  var ac=ctx(),src=ac.createBufferSource(),g=ac.createGain(),into=Math.max(0,nowP-p.startSec),wait=Math.max(0,p.startSec-nowP);
  src.buffer=buf;
@@ -477,23 +499,26 @@ function mstart(buf,c,p,nowP,ctxNow){
 }
 function mtick(){
  if(!actx||video.paused||video.seeking||video.readyState<3)return;
- var now=video.currentTime;
+ var now=video.currentTime,at=actx.currentTime;
+ // a cue that drifted from the video (a stall, a slow frame) is placed again from where the video is
+ mplaying.forEach(function(v,c){if(v&&drifted(v.p0,v.ctx0,at,now,DRIFT)){stopNode(v.node);mplaying.delete(c)}});
  mcues.forEach(function(c){
-  var s=msrcOf(c);if(!s||mplaying.has(c))return;
-  var buf=loaded[s];if(!buf){load(s).catch(function(){});return}
+  var s=msrcOf(c);if(!s||mplaying.has(c)||c.failedSrc===s)return;
+  var buf=mloaded[s];if(!buf){mwant(c);return}
   var p=mplace(c);
   if(!(p.durSec>0)||now>=p.startSec+p.durSec-1e-3){mplaying.set(c,null);return}
   if(p.startSec-now>LOOK)return;
-  mplaying.set(c,mstart(buf,c,p,now,actx.currentTime));
+  mplaying.set(c,{node:mstart(buf,c,p,now,at),p0:now,ctx0:at});
  });
 }
-function mstopAll(){mplaying.forEach(stopNode);mplaying.clear()}
-function mrestart(c){if(mplaying.has(c)){stopNode(mplaying.get(c));mplaying.delete(c)}mtick()}
+function mstopCue(c){var v=mplaying.get(c);if(v)stopNode(v.node);mplaying.delete(c)}
+function mstopAll(){mplaying.forEach(function(v){if(v)stopNode(v.node)});mplaying.clear()}
+function mrestart(c){mstopCue(c);mtick()}
 function mstopHear(){stopNode(maudition);maudition=null;$('mhere').textContent='Play from here'}
 function mhear(snd,gain,from){
  mstopHear();
  if(!snd||!snd.src)return;
- load(snd.src).then(function(buf){
+ (mloaded[snd.src]?Promise.resolve(mloaded[snd.src]):mdecode(snd.src)).then(function(buf){
   var ac=ctx(),s=ac.createBufferSource(),g=ac.createGain();
   s.buffer=buf;g.gain.setValueAtTime(Math.pow(10,gain/20),ac.currentTime);s.connect(g);g.connect(masterOf());
   mstopHear();s.start(ac.currentTime,clampN(from,0,buf.duration));maudition=s;$('mhere').textContent='Stop';
@@ -547,7 +572,7 @@ function mfill(){
  var b=c.base!==undefined?M.base[c.base]:null;$('morig').hidden=!(b&&mstateOf(c)==='changed');
  $('mremove').hidden=!!c.pending;$('mplay').disabled=!msrcOf(c);$('mhere').disabled=!msrcOf(c);
 }
-function mchanged(c){if(c.pending)return mfill();mfill();renderMusic();mrestart(c);msave()}
+function mchanged(c){if(c.pending)return mfill();mprune();mfill();renderMusic();mrestart(c);msave()}
 function inMax(c){var d=mlenOf(c);return d===null?Infinity:Math.max(0,d-0.001)}
 function setIn(v){var c=msel;c.in=round3(clampN(v,0,inMax(c)));mchanged(c)}
 $('min').addEventListener('input',function(){setIn(+this.value)});
@@ -575,13 +600,13 @@ $('mflat').addEventListener('click',function(){mflat=!mflat;mfill();mrestart(mse
 $('morig').addEventListener('click',function(){
  var c=msel,b=c.base!==undefined?M.base[c.base]:null;if(!b)return;
  ['from','to','gain','fadeIn','fadeOut','in','underVoice','sound'].forEach(function(k){c[k]=b[k]});
- delete c.id;c.src=b.src;var s=msrcOf(c);if(s)load(s).catch(function(){});
+ delete c.id;c.src=b.src;mwant(c);
  mchanged(c);mrenderAlts(maltList);
 });
 $('mremove').addEventListener('click',function(){
  var c=msel,i=mcues.indexOf(c);if(i<0)return;
- if(mplaying.has(c)){stopNode(mplaying.get(c));mplaying.delete(c)}
- mcues.splice(i,1);mdeselect();$('empty').hidden=false;msave();
+ mstopCue(c);
+ mcues.splice(i,1);mprune();mdeselect();$('empty').hidden=false;msave();
 });
 $('mclose').addEventListener('click',function(){mdeselect();$('empty').hidden=false});
 $('madd').addEventListener('click',function(){
@@ -617,7 +642,7 @@ function mrenderAlts(list,note){
    if(a.in!==null&&a.in!==undefined)c.in=a.in;
    c.in=round3(clampN(c.in,0,inMax(c)));
    if(c.pending){delete c.pending;delete c.spot;mcues.push(c)}
-   load(c.sound.src).catch(function(){});mchanged(c);mrenderAlts(maltList);
+   mchanged(c);mwant(c);mrenderAlts(maltList);
   });
   acts.appendChild(play);acts.appendChild(use);
   li.appendChild(nm);li.appendChild(acts);li.appendChild(meta);ul.appendChild(li);
@@ -770,6 +795,9 @@ ${dbAt.toString()}
 ${musicEnvelope.toString()}
 ${musicPlace.toString()}
 ${gainCalls.toString()}
+${laneRows.toString()}
+${staleSources.toString()}
+${drifted.toString()}
 ${SCRIPT}
 ${MSCRIPT}
 })();
