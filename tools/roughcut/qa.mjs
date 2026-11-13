@@ -35,7 +35,7 @@ import { focusDir, focusFile, pickFocus } from './focus.mjs';
 import { readCut } from './lib/cut.mjs';
 import { readFx, privatePatterns, GLIDE_AT, GLIDE_DUR } from './lib/focus.mjs';
 import { ocrContentCache } from './lib/ocr.mjs';
-import { fmtSource, fmtTimeline, timelineStarts } from './lib/timeline.mjs';
+import { fmtSource, fmtTimeline, previewSpans, timelineStarts } from './lib/timeline.mjs';
 import { beatLoudness, readLoudness } from './lib/loudness.mjs';
 import * as xt from './lib/qa-extra.mjs';
 import { checkFocusProps, lateHighlights } from './lib/qa-focus.mjs';
@@ -77,26 +77,25 @@ export const qaDir = (config) => path.join(config.paths.output, 'qa');
 const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'beat';
 
 /**
- * The beats with their place on the preview (start, end: exact seconds, as the preview is cut), their place
+ * The beats with their place on the preview (start, end: seconds, as the preview is cut: previewSpans), their place
  * on the timeline (tlStart, tlEnd: frame-rounded, as the FCPXML) and their waivers.
  */
 export function layout({ raw, config }) {
   const cut = readCut(raw, { config });
   const starts = timelineStarts(cut);
-  let start = 0;
+  const spans = previewSpans(cut);
   const beats = cut.beats.map((b, i) => {
     const r = raw.beats[i] ?? {};
-    const len = b.durSec / (b.speed ?? 1);
+    const { start, len } = spans[i];
     const o = {
       n: i + 1, i, label: b.label, scene: b.scene, kind: b.kind, type: r.type ?? 'footage', refrain: !!r.refrain, fx: b.fx, verify: b.verify,
       speed: b.speed ?? 1, src: b.src, b, start, len, end: start + len, tlStart: starts[i].start, tlEnd: starts[i].end,
       held: r.held ?? null, evidence: r.evidence ?? null, about: r.about ?? '', shows: r.shows ?? null, peak: r.peak ?? null, voice: r.voice ?? '',
       allow: [].concat(r.qa?.allow ?? []), why: r.qa?.why ?? '', source: b.kind === 'clip' ? cut.media[b.src] : null,
     };
-    start += len;
     return o;
   });
-  return { cut, beats, starts, total: start, tlTotal: starts[starts.length - 1].end };
+  return { cut, beats, starts, total: spans[spans.length - 1].end, tlTotal: starts[starts.length - 1].end };
 }
 
 /** Reads the Resolve import report ("key=value" lines) and says what looks wrong. */

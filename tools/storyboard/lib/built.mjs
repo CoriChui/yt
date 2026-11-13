@@ -7,7 +7,7 @@ import { join } from 'node:path'
 
 import { readCut } from '../../roughcut/lib/cut.mjs'
 import { checkStamp, cutStampOf } from '../../roughcut/lib/stamp.mjs'
-import { fmtTimeline, timelineStarts } from '../../roughcut/lib/timeline.mjs'
+import { fmtTimeline, previewSpans, timelineStarts } from '../../roughcut/lib/timeline.mjs'
 
 export const SHEET_BEATS = 12
 
@@ -26,18 +26,13 @@ export function builtPreview({ config, file, raw, root }) {
 
 /**
  * One entry per beat: { beat, source, t (seconds into the preview: the middle of the beat), time (timeline start of the beat) }.
- * A retimed beat plays for durSec / speed on the preview, the length the preview is cut to.
+ * A beat plays on the preview where previewSpans puts it: its whole frames on the timeline, retimed beats included.
  */
 export function builtPlan(raw, { config, previewFile }) {
   const read = readCut(raw, { config })
   const starts = timelineStarts(read)
-  let at = 0
-  return read.beats.map((b, i) => {
-    const len = b.durSec / (b.speed ?? 1)
-    const entry = { beat: i + 1, kind: 'built', source: previewFile, t: at + len / 2, time: fmtTimeline(starts[i].start), len: starts[i].end - starts[i].start, label: raw.beats[i].label ?? '' }
-    at += len
-    return entry
-  })
+  const spans = previewSpans(read)
+  return read.beats.map((b, i) => ({ beat: i + 1, kind: 'built', source: previewFile, t: spans[i].start + spans[i].len / 2, time: fmtTimeline(starts[i].start), len: starts[i].end - starts[i].start, label: raw.beats[i].label ?? '' }))
 }
 
 /** Tiles for the sheet from planned, extracted frames: no voice line, the caption is the beat and the time only. */

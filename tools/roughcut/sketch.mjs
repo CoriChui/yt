@@ -28,7 +28,7 @@ import { ffmpeg } from './lib/ffpool.mjs'
 import { layoutPanel, parseStillPath } from './lib/sketch-layout.mjs'
 import { esc, panelSvg, sketchTheme } from './lib/sketch-svg.mjs'
 import { checkStamp, cutStampOf, writeStamp } from './lib/stamp.mjs'
-import { fmtTimeline, timelineStarts } from './lib/timeline.mjs'
+import { fmtTimeline, previewSpans, timelineStarts } from './lib/timeline.mjs'
 
 const STATUS = new Set(['holds', 'fails', 'unchecked'])
 const DRAW_TYPES = new Set(['box', 'line', 'curve', 'arrow', 'screen', 'board', 'bars', 'ring', 'text', 'still'])
@@ -123,19 +123,17 @@ export function lengthProblem(previewSec, cutSec, { file = 'the preview', tol = 
 
 /**
  * The cut list's beats as the sketch needs them: n, label, start and len on the timeline (the owner's times), pStart and
- * pLen in the preview video (which joins parts of their real length), shows, peak and the voice line.
+ * pLen in the preview video (previewSpans: the timeline's clock at the preview's frame rate), shows, peak and the voice line.
  */
 export function previewBeats(raw, cut) {
   const starts = timelineStarts(cut)
-  let at = 0
+  const spans = previewSpans(cut)
   return cut.beats.map((b, i) => {
-    const pLen = b.durSec / (b.speed ?? 1)
-    const out = {
+    const { start: at, len: pLen } = spans[i]
+    return {
       n: i + 1, label: b.label, start: starts[i].start, len: starts[i].end - starts[i].start, end: starts[i].end,
       pStart: at, pLen, shows: raw.beats[i]?.shows, peak: raw.beats[i]?.peak, voice: String(raw.beats[i]?.voice ?? '').trim(),
     }
-    at += pLen
-    return out
   })
 }
 

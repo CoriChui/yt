@@ -27,13 +27,13 @@ const skip = spawnSync('ffmpeg', ['-version']).status !== 0 && 'no ffmpeg';
 const RECORDING = 'OBS is recording; this measures sound with ffmpeg and would make the recording stutter. Run it after yt rec stop.';
 
 test('previewTimeOf is toPreviewTime, and timelineTimeOf takes it back, on a cut with a beat at speed 2', () => {
-  // lengths that are not whole frames, so the timeline (whole frames) and the preview (exact lengths) drift apart
+  // lengths that are not whole frames: the preview is cut to the timeline's whole frames, so at 30 fps the two clocks are one
   const cut = { fps: 30, beats: [{ durSec: 3.01 }, { durSec: 4.03, speed: 2 }, { durSec: 2.517 }, { durSec: 6.02, speed: 0.5 }] };
   const beats = studioBeats(cut);
   const tl = timelineStarts(cut).map((s) => s.start);
   const pv = beats.map((b) => b.pStart);
   assert.deepEqual(tl, [0, 3, 5, 7.5]);
-  assert.deepEqual(pv.map((x) => Number(x.toFixed(6))), [0, 3.01, 5.025, 7.542]);
+  assert.deepEqual(pv, tl);
   for (let i = 0; i < 20; i++) {
     const t = i * 1.03;
     assert.equal(previewTimeOf(t, beats), toPreviewTime(t, tl, pv), `at ${t}`);
@@ -386,7 +386,7 @@ test('the cue-free preview: made from the cached parts with a cue file missing; 
   fs.writeFileSync(path.join(s.dir, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'abcdef12' }, paths: { output: s.out }, audio: { sfx: { dir: s.cues, library: s.lib, downloads: s.downloads } } }));
   const ctx = { root: s.dir, config: loadConfig(s.dir).config };
   const opts = { cutFile: s.cutFile, recording: () => false, log: () => {} };
-  const partFiles = () => fs.readdirSync(path.join(s.out, 'preview', 'parts')).filter((f) => /^[0-9a-f]{16}\.mp4$/.test(f));
+  const partFiles = () => fs.readdirSync(path.join(s.out, 'preview', 'parts')).filter((f) => /^[0-9a-f]{16}\.mov$/.test(f));
 
   await assert.rejects(startStudio(ctx, opts), /there is no preview of this cut yet: run yt build first/);
 

@@ -4,7 +4,10 @@
 // cut from its source (or its focus render with --focus, or its slate from yt cut timeline when it is
 // still a placeholder), sped as the cut says, scaled to one size, joined in order, with the beat's
 // timeline time and label burned in small at the bottom. Not the final render: the timeline in
-// Resolve is. Segments are cached in <video output>/preview/parts/. When the voice is recorded and timed
+// Resolve is, and the preview keeps its clock: every part is the beat's whole frames on the timeline (previewSpans),
+// picture and sound cut to the same length, so voice, music and cues land on their picture however many beats
+// come before. Segments are cached in <video output>/preview/parts/, their sound kept as PCM until the end so no
+// part adds the few milliseconds an AAC part would. When the voice is recorded and timed
 // (config voice.file, yt audio retime), each beat's piece of it plays where the timeline has it, with the
 // artifact's own sound lowered under it by audio.duckDb.
 // For a draft video (yt storyboard --draft) preview() also takes pictureFor (a render or still per beat) and
@@ -26,7 +29,7 @@ import { atempo } from './lib/retime.mjs';
 import { backdropOf, edgeHex } from '../motion/src/backdrop.mjs';
 import { slateFile } from './lib/slate.mjs';
 import { cutStampOf, writeStamp } from './lib/stamp.mjs';
-import { beatWhere, fmtTimeline, timelineStarts } from './lib/timeline.mjs';
+import { PREVIEW_FPS, beatWhere, fmtTimeline, previewSpans, timelineStarts } from './lib/timeline.mjs';
 import { voiceFile, voiceMixArgs, voicePlan } from './lib/voice-mix.mjs';
 
 export { atempo };
@@ -63,6 +66,7 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
   if (recording()) throw new Error('OBS is recording; this makes pictures and sound with ffmpeg and would make the recording stutter. Run it after yt rec stop.');
   const cut = readCut(raw, { config });
   const starts = timelineStarts(cut);
+  const spans = previewSpans(cut);
   const voice = voiceOverride ?? voicePlan({ root: root ?? path.dirname(listFile), config, raw }, cut);
   const DIR = path.join(config.paths.output, 'preview');
   const width = Math.round((height * 16) / 9 / 2) * 2;
@@ -77,8 +81,6 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
   const voicePeak = needsPeak && voiceSrc ? peakDb(voiceSrc) : null;
   const memes = memeBeatGains(cut, { config, voicePeak });
   const files = [];
-  const lens = [];
-  let t = 0;
   cut.beats.forEach((b, i) => {
     // a draft's picture for this beat (a shot's render or still) is read like a focus render: from 0, for the beat's length.
     // It is asked for every beat, a placeholder included, and wins over the slate.
@@ -90,30 +92,31 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
     const pick = !picture && useFocus && b.fx && !slate ? pickFocus(focusDir(config), b) : null;
     const focused = !!pick || !!slate || !!picture;
     const src = picture ? picture.file : slate ?? (pick ? pick.file : cut.media[b.src]);
-    // a picture shorter than its beat (a short render, footage that ends early) holds its last frame to the full beat length (tpad, then -t),
-    // so the part is always len long and the beats after it never move
+    // a picture shorter than its beat (a short render, footage that ends early) holds its last frame to the full beat length (tpad, then trim),
+    // so the part is always exactly its frames long, in picture and in sound, and the beats after it never move
     // a still holds for the whole beat; read once it would be one frame and the part would come out about 1 s
     const still = !!picture && /\.(png|jpe?g)$/i.test(src);
     const { inSec, readSec, speed } = previewInput(b, focused);
-    const len = b.durSec / (b.speed ?? 1);
+    const { len, frames } = spans[i];
+    const samples = Math.round(len * 48000);
     const label = previewLabel(cut, i, starts);
     const memeGain = memes.gains[i] ?? 0;
-    const key = segmentKey([src, fs.statSync(src).mtimeMs, inSec, readSec, speed, label, height, 'pad2', b.mute || picture ? 'mute' : '', ...(still ? ['loop'] : []), ...(memeGain ? ['meme', memeGain] : [])]);
-    const part = path.join(parts, `${key}.mp4`);
+    const key = segmentKey([src, fs.statSync(src).mtimeMs, inSec, readSec, speed, label, height, 'pad2', 'frames', frames, b.mute || picture ? 'mute' : '', ...(still ? ['loop'] : []), ...(memeGain ? ['meme', memeGain] : [])]);
+    const part = path.join(parts, `${key}.mov`);
     if (!fs.existsSync(part)) {
-      const v = `setpts=(PTS-STARTPTS)/${speed},scale=${width}:${height}:force_original_aspect_ratio=decrease:flags=lanczos,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:color=${pad},fps=30,tpad=stop_mode=clone:stop_duration=${len},format=yuv420p,drawtext=text='${drawtextEscape(label)}':x=24:y=h-th-18:fontsize=${Math.round(height / 54)}:fontcolor=0x7c7c8c:box=1:boxcolor=${pad}@0.7:boxborderw=8`;
+      const v = `setpts=(PTS-STARTPTS)/${speed},scale=${width}:${height}:force_original_aspect_ratio=decrease:flags=lanczos,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:color=${pad},fps=${PREVIEW_FPS},tpad=stop_mode=clone:stop_duration=${len},trim=end_frame=${frames},format=yuv420p,drawtext=text='${drawtextEscape(label)}':x=24:y=h-th-18:fontsize=${Math.round(height / 54)}:fontcolor=0x7c7c8c:box=1:boxcolor=${pad}@0.7:boxborderw=8`;
       // a draft's picture is silent: a render's own sound would play under the draft voice
       const audio = !picture && hasAudio(src) && !b.mute;
-      const args = ['-v', 'error', ...(still ? ['-loop', '1', '-framerate', '30'] : []), '-ss', String(inSec), '-t', String(readSec), '-i', src];
+      const args = ['-v', 'error', ...(still ? ['-loop', '1', '-framerate', String(PREVIEW_FPS)] : []), '-ss', String(inSec), '-t', String(readSec), '-i', src];
       if (!audio) args.push('-f', 'lavfi', '-t', String(len), '-i', 'anullsrc=r=48000:cl=stereo');
-      args.push('-filter_complex', `[0:v]${v}[v];${audio ? `[0:a]${atempo(speed)},${memeGain ? `volume=${Number(memeGain.toFixed(2))}dB,` : ''}aresample=48000,aformat=channel_layouts=stereo,apad[a]` : '[1:a]anull[a]'}`, '-map', '[v]', '-map', '[a]', '-t', String(len));
-      args.push('-c:v', 'libx264', '-crf', '20', '-preset', 'veryfast', '-c:a', 'aac', '-b:a', '160k', '-y', part);
+      args.push('-filter_complex', `[0:v]${v}[v];${audio ? `[0:a]${atempo(speed)},${memeGain ? `volume=${Number(memeGain.toFixed(2))}dB,` : ''}aresample=48000,aformat=channel_layouts=stereo,apad,atrim=end_sample=${samples}[a]` : `[1:a]apad,atrim=end_sample=${samples}[a]`}`, '-map', '[v]', '-map', '[a]');
+      args.push('-c:v', 'libx264', '-crf', '20', '-preset', 'veryfast', '-c:a', 'pcm_s16le', '-y', part);
       run(args);
     }
     files.push(part);
-    lens.push(len);
-    t += len;
   });
+  const lens = spans.map((s) => s.len);
+  const t = spans.length ? spans[spans.length - 1].end : 0;
   // a draft voice must never be taken for the recorded one: the marker is written before anything is mixed, so a
   // run that dies mid-way leaves the marker, not an unmarked draft. A normal run clears it only once it has succeeded.
   const draftSide = `${dest}.draft-voice.json`;
@@ -122,20 +125,21 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
   fs.writeFileSync(listTxt, files.map((f) => `file '${f.replace(/'/g, "'\\''")}'`).join('\n'));
   // the music bed, timed to this preview's beats, and the voice, mixed with the clips' own sound
   const bed = musicBed(cut, lens, path.join(parts, 'music-bed.wav'));
-  const previewStarts = lens.map((_, i) => lens.slice(0, i).reduce((a, b) => a + b, 0));
+  // the preview's beat starts: the timeline's, to the preview frame (the same at 30 fps)
+  const previewStarts = spans.map((s) => s.start);
   // the sound cues, held under the voice's peak (config audio.sfx), as a second bed
   const partStarts = previewStarts;
   // libraryCues false: the studio plays library cues itself, so this copy keeps only the meme sounds
   const bedCut = libraryCues ? cut : { ...cut, sfx: (cut.sfx ?? []).filter((c) => c.meme !== undefined) };
   const cues = sfxBed(bedCut, { config, voicePeak, timelineStarts: starts.map((s) => s.start), previewStarts, totalSec: t, out: path.join(parts, libraryCues ? 'sfx-bed.wav' : 'sfx-bed-nocues.wav') });
   if (bed || cues || voice?.pieces.length) {
-    const joined = path.join(parts, 'joined.mp4');
+    const joined = path.join(parts, 'joined.mov');
     run(['-v', 'error', '-f', 'concat', '-safe', '0', '-i', listTxt, '-c', 'copy', '-y', joined]);
     run(voiceMixArgs({
       joined, voice: voice?.pieces.length ? voice.file : null, pieces: voice?.pieces ?? [], fps: cut.fps, previewStarts,
       timelineStarts: starts.map((s) => s.startFrame), duckDb: config.audio?.duckDb ?? 0, out: dest, bed: bed?.file ?? null, sfx: cues?.file ?? null,
     }));
-  } else run(['-v', 'error', '-f', 'concat', '-safe', '0', '-i', listTxt, '-c', 'copy', '-movflags', '+faststart', '-y', dest]);
+  } else run(['-v', 'error', '-f', 'concat', '-safe', '0', '-i', listTxt, '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', '-y', dest]);
   // which cut list this was made from; yt cut qa refuses a preview whose stamp is not the cut list's now
   writeStamp(dest, cutStampOf({ raw, file: listFile, root }), { cut: listFile });
   if (!voiceOverride) fs.rmSync(draftSide, { force: true });

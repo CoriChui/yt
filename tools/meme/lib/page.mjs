@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { toPreviewTime } from '../../audio/lib/sfx.mjs'
 import { readCut } from '../../roughcut/lib/cut.mjs'
 import { checkStamp, cutStampOf } from '../../roughcut/lib/stamp.mjs'
-import { fmtTimeline, timelineStarts } from '../../roughcut/lib/timeline.mjs'
+import { fmtTimeline, previewSpans, timelineStarts } from '../../roughcut/lib/timeline.mjs'
 
 export const CLIP_PAD_SEC = 2
 
@@ -134,14 +134,13 @@ export function previewProblem({ previewFile, cutFile, root = null }) {
 }
 
 /**
- * Meme-cut timeline time to preview time, for the meme cut. The preview joins each beat at its length at its speed,
- * so a time maps to the same offset into the same beat (toPreviewTime). Returns (t) => seconds.
+ * Meme-cut timeline time to preview time, for the meme cut. The preview keeps the timeline's clock at its own frame
+ * rate (previewSpans), so a time maps to the same offset into the same beat (toPreviewTime). Returns (t) => seconds.
  */
 export function previewClock(cutRaw, { config = null } = {}) {
   const cut = readCut(cutRaw, { config })
   const timelineStartsSec = timelineStarts(cut).map((s) => s.start)
-  let at = 0
-  const previewStartsSec = cut.beats.map((b) => { const s = at; at += b.durSec / (b.speed ?? 1); return s })
+  const previewStartsSec = previewSpans(cut).map((s) => s.start)
   return (t) => toPreviewTime(t, timelineStartsSec, previewStartsSec)
 }
 

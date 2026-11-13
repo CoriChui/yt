@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readCut } from '../lib/cut.mjs'
-import { beatFrames, beatWhere, fmtTimeline, timelineStarts } from '../lib/timeline.mjs'
+import { beatFrames, beatWhere, fmtTimeline, previewSpans, timelineStarts } from '../lib/timeline.mjs'
 import { validate } from '../../core/lib/validate.mjs'
 import { loadConfig } from '../../core/lib/project.mjs'
 
@@ -81,4 +81,26 @@ test('the cut schema rejects label chips, dur with out, and unknown story tags',
   assert.notDeepEqual(validate('cut', beat({ shows: 'montage' })), [])
   assert.notDeepEqual(validate('cut', beat({ term: { at: 1 } })), [])
   assert.notDeepEqual(validate('cut', { ...example, beats: [] }), [])
+})
+
+test('previewSpans: at 30 fps the preview is the timeline, beat for beat, with lengths that are not whole frames', () => {
+  const cut = { fps: 30, beats: [{ durSec: 1.01 }, { durSec: 2, speed: 1.5 }, { durSec: 2.517 }, { durSec: 0.01 }] }
+  const tl = timelineStarts(cut)
+  const spans = previewSpans(cut)
+  assert.deepEqual(spans.map(s => s.start), tl.map(s => s.start))
+  assert.deepEqual(spans.map(s => s.end), tl.map(s => s.end))
+  assert.deepEqual(spans.map(s => s.frames), [30, 40, 75, 1])
+})
+
+test('previewSpans: a 60 fps timeline with odd-frame beats stays within half a preview frame, never drifting', () => {
+  const cut = { fps: 60, beats: Array.from({ length: 200 }, () => ({ durSec: 1.02 })) }
+  const tl = timelineStarts(cut)
+  const spans = previewSpans(cut)
+  spans.forEach((s, i) => {
+    assert.ok(Math.abs(s.start - tl[i].start) <= 1 / 60 + 1e-9, `beat ${i + 1}: ${s.start} vs ${tl[i].start}`)
+    assert.equal(s.frames, Math.round(s.len * 30))
+    if (i) assert.equal(s.start, spans[i - 1].end)
+  })
+  // a beat shorter than a preview frame still gets one
+  assert.deepEqual(previewSpans({ fps: 60, beats: [{ durSec: 1 / 60 }, { durSec: 1 / 60 }] }).map(s => s.frames), [1, 1])
 })

@@ -20,7 +20,7 @@ import { findPreview, serveFile } from '../roughcut/review.mjs';
 import { readCut } from '../roughcut/lib/cut.mjs';
 import { fileSeconds } from '../roughcut/lib/music.mjs';
 import { cutStampOf } from '../roughcut/lib/stamp.mjs';
-import { parseTime, timelineStarts } from '../roughcut/lib/timeline.mjs';
+import { parseTime, previewSpans, timelineStarts } from '../roughcut/lib/timeline.mjs';
 import { voiceFile } from '../roughcut/lib/voice-mix.mjs';
 import { cueCeilingDb, peakDb, sfxDir, sfxLibrary, sfxSettings, sfxSources } from './lib/sfx.mjs';
 import { fileDownloads, freesoundSearchUrl } from './lib/sfx-inbox.mjs';
@@ -34,16 +34,11 @@ const GAIN = -6;
 const round3 = (x) => Math.round(x * 1000) / 1000;
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 
-/** Each beat's place on the timeline and in the preview: [{ tlStart, pStart, tlLen, pLen }] (the preview's own sums). */
+/** Each beat's place on the timeline and in the preview: [{ tlStart, pStart, tlLen, pLen }] (the preview's spans, lib/timeline.mjs previewSpans). */
 export function studioBeats(cut) {
   const starts = timelineStarts(cut);
-  let p = 0;
-  return cut.beats.map((b, i) => {
-    const pLen = b.durSec / (b.speed ?? 1);
-    const out = { tlStart: starts[i].start, pStart: p, tlLen: starts[i].end - starts[i].start, pLen };
-    p += pLen;
-    return out;
-  });
+  const spans = previewSpans(cut);
+  return cut.beats.map((b, i) => ({ tlStart: starts[i].start, pStart: spans[i].start, tlLen: starts[i].end - starts[i].start, pLen: spans[i].len }));
 }
 
 /** The cut's cues as proposed cues: `at` in seconds, gain and pitch filled in, each with its base index. */
@@ -173,9 +168,9 @@ function cueFreePreview({ root, config, cutAbs, raw, recording, log }) {
   const memesOnly = { ...raw, sfx: (raw.sfx ?? []).filter((c) => c?.meme !== undefined) };
   log('Making the preview without library cues...');
   const run = (args) => {
-    // a beat's part is <parts>/<16 hex>.mp4; being asked for one means the cache yt build left is gone or old
+    // a beat's part is <parts>/<16 hex>.mov; being asked for one means the cache yt build left is gone or old
     const dest = args.at(-1);
-    if (path.dirname(dest) === parts && /^[0-9a-f]{16}\.mp4$/.test(path.basename(dest))) throw new Error("the preview's cached parts are missing or old: run yt build first");
+    if (path.dirname(dest) === parts && /^[0-9a-f]{16}\.mov$/.test(path.basename(dest))) throw new Error("the preview's cached parts are missing or old: run yt build first");
     const r = spawnSync('ffmpeg', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
     if (r.error) throw new Error(`ffmpeg not found: ${r.error.message}`);
     if (r.status !== 0) throw new Error(`ffmpeg failed: ${String(r.stderr).trim().split('\n').slice(-3).join('\n')}`);
