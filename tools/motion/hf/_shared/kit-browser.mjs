@@ -88,13 +88,45 @@ function drift(tl, root, tok, seconds) {
   }
 }
 
+// The tweens are planned first, then added. A GSAP fromTo draws its start values the moment it is made, so when two
+// tweens touch one property of one element (an entrance fade, then a dim), the later one would overwrite the start
+// state, and a seek back to the start would give another frame than a fresh seek there. Only the earliest tween of
+// each property of an element draws on creation; every later one gets immediateRender: false and waits for its time.
+function plan() {
+  const list = []
+  return {
+    list,
+    fromTo(target, from, to, at) { list.push({ m: 'fromTo', target, from, to, at }) },
+    set(target, to, at) { list.push({ m: 'set', target, to, at }) },
+  }
+}
+
+function add(tl, list) {
+  const claimed = new Map()
+  const late = new Set()
+  const order = list.map((c, i) => [c, i]).sort((a, b) => a[0].at - b[0].at || a[1] - b[1])
+  for (const [c] of order) {
+    const props = Object.keys(c.m === 'fromTo' ? c.from : c.to)
+    const mine = claimed.get(c.target) ?? new Set()
+    if (c.m === 'fromTo' && props.some(p => mine.has(p))) late.add(c)
+    for (const p of props) mine.add(p)
+    claimed.set(c.target, mine)
+  }
+  for (const c of list) {
+    if (c.m === 'set') tl.set(c.target, c.to, c.at)
+    else tl.fromTo(c.target, c.from, late.has(c) ? { ...c.to, immediateRender: false } : c.to, c.at)
+  }
+}
+
 /** Adds every tween the page's attributes ask for to `tl`. `tokens` is the full token table (mergeTokens). */
 export function schedule(tl, root, tokens, { fps, seconds }) {
-  words(tl, root, tokens)
-  entrances(tl, root, tokens)
-  marks(tl, root, tokens)
-  drift(tl, root, tokens, seconds)
-  grain(tl, root, tokens, fps, seconds)
+  const p = plan()
+  words(p, root, tokens)
+  entrances(p, root, tokens)
+  marks(p, root, tokens)
+  drift(p, root, tokens, seconds)
+  grain(p, root, tokens, fps, seconds)
+  add(tl, p.list)
 }
 
 if (typeof window !== 'undefined') window.YtKit = { schedule }

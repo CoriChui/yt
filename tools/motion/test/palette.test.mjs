@@ -65,6 +65,18 @@ test('a whole quoted string that is a colour word is flagged on purpose, even as
   assert.deepEqual(colourLiterals("const who = 'Gold'\nconst tag = \"tan\"\nconst say = 'Gold medal'"), [{ line: 1, literal: 'Gold' }, { line: 2, literal: 'tan' }])
 })
 
+test('a relative colour passes only as a look variable with its own channels and an alpha', () => {
+  const bad = ["a = 'rgb(from var(--ink) 255 0 0)'", "b = 'rgb(from white r g b)'", "c = 'hsl(from var(--ink) 120 s l)'", "d = 'rgb(from var(--ink) calc(r + 80) g b)'", "e = 'rgba(from #fff r g b / 0.5)'"].join('\n')
+  // the last one is flagged twice: the relative colour, and the hex inside it
+  assert.deepEqual(colourLiterals(bad).map(h => h.line), [1, 2, 3, 4, 5, 5])
+  assert.equal(colourLiterals(bad)[5].literal, '#fff')
+  assert.equal(colourLiterals(bad)[0].literal, 'rgb(from var(--ink) 255 0 0)')
+  assert.equal(colourLiterals(bad)[3].literal, 'rgb(from var(--ink) calc(r + 80) g b)')
+  // the kit's tint(): written out, and as the template it is in the source
+  const good = ["a = 'rgb(from var(--light) r g b / 0.035)'", "b = 'rgb(from var(--shadow) r g b)'", "c = 'hsla(from var(--c-ink) h s l / .5)'", 'const tint = (v, a) => `rgb(from var(${v}) r g b / ${Math.round(a * 1000) / 1000})`'].join('\n')
+  assert.deepEqual(colourLiterals(good), [])
+})
+
 test('css, html and js files are scanned, and the exempt stage path is skipped', () => {
   const dir = mkdtempSync(join(tmpdir(), 'palette-'))
   mkdirSync(join(dir, 'Foo'))

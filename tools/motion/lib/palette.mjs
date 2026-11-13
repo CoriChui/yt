@@ -12,6 +12,11 @@ const HEX = /(?<!&)#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{4}|[0-9a-f]{3})(?![\w])/
 const FUNC = /(?<![\w$.-])(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(\s*[\d.][^)]*\)?/gi
 const MIX = /(?<![\w$.-])color-mix\([^)]*\)?/gi
 const COLOR_FN = /(?<![\w$.-])color\(\s*(?:srgb|srgb-linear|display-p3|a98-rgb|prophoto-rgb|rec2020|xyz|xyz-d50|xyz-d65|from)\b[^)]*\)?/gi
+// a relative colour (CSS `rgb(from ...)`), with up to two levels of brackets inside it
+const RELATIVE = /(?<![\w$.-])(?:rgb|hsl)a?\(\s*from\b(?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)?/gi
+// the one relative colour that is not a literal: a look variable with its own channels, at most an alpha. In source a
+// template may fill the variable name and the alpha (the kit's tint()), never the colour or a channel.
+const SEE_THROUGH = /^(?:rgb|hsl)a?\(from var\((?:--[\w-]+|\$\{\w+\})\) (?:r g b|h s l)(?: \/ (?:[\d.]+|\$\{[^{}]*\}))?\)$/i
 // a whole quoted string that is one colour name
 const QUOTED = new RegExp(`(["'\`])\\s*(${NAMES})\\s*\\1`, 'gi')
 // a colour name as a CSS value: after a colon, among plain value words, ending the declaration or string
@@ -38,6 +43,10 @@ export function colourLiterals(text) {
     }
   }
   for (const re of [HEX, FUNC, MIX, COLOR_FN]) add(re)
+  for (const m of clean.matchAll(RELATIVE)) {
+    const literal = m[0].replace(/\s+/g, ' ')
+    if (!SEE_THROUGH.test(literal)) hits.push({ at: m.index, line: clean.slice(0, m.index).split('\n').length, literal })
+  }
   add(QUOTED, 2)
   add(AFTER_COLON, 1)
   hits.sort((a, b) => a.at - b.at)

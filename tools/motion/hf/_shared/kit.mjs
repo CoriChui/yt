@@ -65,7 +65,10 @@ export function kitPage(ctx, { tokens, body = '', css = '', script = '' } = {}) 
     css,
   ].filter(Boolean).join('\n')
   const html = `${grid ? '<div id="grid"></div>' : ''}<div id="design" data-s="${s}">${body}</div>${tok.grain > 0 ? '<div id="grain"></div>' : ''}`
-  const kit = `window.__hf = window.__hf || {};
+  // the kit's lines sit in their own block, so the scene script below may use any name
+  const kit = `
+{
+window.__hf = window.__hf || {};
 window.__hf.buildReady = window.__hf.buildReady || {};
 window.__hf.buildReady.fonts = Promise.all(${json(faces)}.map(f => {
   const no = why => new Error('the embedded face ' + f + ' did not load (' + why + '): a kit page never falls back to a system face');
@@ -73,8 +76,9 @@ window.__hf.buildReady.fonts = Promise.all(${json(faces)}.map(f => {
     if (!list.length || !document.fonts.check('1em "' + f + '"')) throw no('no face of that name');
   }, e => { throw no(e && e.message); });
 }));
-const TOKENS = ${json(tok)};
-YtKit.schedule(tl, document.getElementById('root'), TOKENS, { fps: ${fps}, seconds: ${seconds} });
+const __ytTokens = ${json(tok)};
+YtKit.schedule(tl, document.getElementById('root'), __ytTokens, { fps: ${fps}, seconds: ${seconds} });
+}
 ${script}`
   return page(ctx, { head: '<script src="./vendor/yt-kit.js"></script>', css: style, body: html, script: kit, backdrop: `${backdropCss(b)} ${edgeCss(b)}` })
 }

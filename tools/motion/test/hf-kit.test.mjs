@@ -89,9 +89,19 @@ test('kitPage writes the frame size, fps and length, and scales the design box t
     assert.ok(html.includes('<div id="design"'))
   }
   // the same design-box HTML at every size: only the scale differs
-  const inner = html => html.match(/<div id="design"[^>]*>([\s\S]*?)<\/div>\s*(?:<div id="grain"|<\/div>)/)[1]
-  const body = surfaceHtml({ x: 160, y: 43, w: 1600, h: 994 }) + wordsHtml('one two')
-  assert.equal(inner(kitPage(ctx({ width: 1280, height: 720 }), { body })), inner(kitPage(ctx({ width: 3840, height: 2160 }), { body })))
+  // the design box cut out by position: from the end of its open tag to the grain layer that follows it
+  const inner = html => {
+    const open = html.indexOf('<div id="design"')
+    const from = html.indexOf('>', open) + 1
+    const to = html.indexOf('</div><div id="grain"></div>', from)
+    assert.ok(open > 0 && to > from, 'the design box is followed by the grain layer')
+    return html.slice(from, to)
+  }
+  const body = surfaceHtml({ x: 160, y: 43, w: 1600, h: 994 }) + `<div>${wordsHtml('one two')}</div>`
+  const boxes = [[1280, 720], [1920, 1080], [3840, 2160]].map(([width, height]) => inner(kitPage(ctx({ width, height }), { body })))
+  assert.equal(boxes[0], body, 'the box holds exactly the body')
+  assert.equal(boxes[1], body)
+  assert.equal(boxes[2], body)
   assert.equal(DESIGN.w, 1920)
   assert.equal(DESIGN.h, 1080)
 })
@@ -99,10 +109,16 @@ test('kitPage writes the frame size, fps and length, and scales the design box t
 test('kitPage loads the kit script and schedules from the tokens, then runs the scene script', () => {
   const html = kitPage(ctx(), { tokens: { grain: 0.03 }, script: 'tl.to("#x", { opacity: 1 }, 0);' })
   assert.ok(html.includes('<script src="./vendor/gsap.min.js"></script><script src="./vendor/yt-kit.js"></script>'))
-  const k = html.indexOf('YtKit.schedule(tl, document.getElementById(\'root\'), TOKENS, { fps: 30, seconds: 3 })')
+  const k = html.indexOf('YtKit.schedule(tl, document.getElementById(\'root\'), __ytTokens, { fps: 30, seconds: 3 })')
   assert.ok(k > 0)
   assert.ok(html.indexOf('tl.to("#x"') > k, 'the scene script runs after the kit schedules')
-  const tokens = JSON.parse(html.match(/const TOKENS = (\{.*\});/)[1])
+  // the kit's own names live in a block, so a scene script may use any name (TOKENS too)
+  const script = html.slice(html.lastIndexOf('<script>') + 8, html.lastIndexOf('</script>'))
+  const kitBlock = script.slice(script.indexOf('\n{\n'), script.indexOf('\n}\n') + 3)
+  assert.ok(kitBlock.includes('const __ytTokens = ') && kitBlock.includes('YtKit.schedule('), 'the kit lines are one block')
+  assert.ok(script.indexOf('tl.to("#x"') > script.indexOf('\n}\n'), 'the scene script comes after the block')
+  assert.doesNotThrow(() => new vm.Script(kitPage(ctx(), { script: 'const TOKENS = 1; const look = 2;' }).match(/<script>\n([\s\S]*?)<\/script>/)[1]), 'a scene script may declare TOKENS')
+  const tokens = JSON.parse(html.match(/const __ytTokens = (\{.*\});/)[1])
   assert.deepEqual(tokens, mergeTokens({ grain: 0.03 }), 'the page carries the full token table with the overrides')
   assert.match(html, /window\.__hf\.buildReady\.fonts = /)
   assert.match(html, /document\.fonts\.check/)
@@ -290,6 +306,49 @@ test('schedule: a dim goes to tokens.dim over 0.3 s; a lit colour switches at li
   const f = on(calls, fade)
   assert.deepEqual(f.map(c => [c.m, c.from, c.to.opacity, c.to.duration, c.to.ease, c.at]), [['fromTo', { opacity: 0 }, 1, TOKENS.text.opacitySec, EASE.linear, 0.4]])
   assert.throws(() => run('<span data-lit-at="1" data-lit="red">x</span>'), /data-lit "red": a look variable like --h-quote/)
+})
+
+test('with real GSAP, a frame is the same whatever was seen before it: an entrance, a fade or a word dimmed later', async () => {
+  const { gsap } = await import('gsap')
+  const cases = {
+    entrance: `<div ${enterAttrs({ at: 0.05 })} data-dim-at="2.1"></div>`,
+    fade: '<span data-fade-at="0.05" data-dim-at="2.1">x</span>',
+    word: '<span class="w" data-at="0.05" data-dim-at="2.1">x</span>',
+    show: '<span data-show-at="0.05" data-dim-at="2.1">x</span>',
+  }
+  for (const [name, html] of Object.entries(cases)) {
+    // a fresh page for every seek order, as the engine opens one per worker
+    const frame = order => {
+      const root = fakeRoot(html)
+      const el = root.els[0]
+      el.opacity = name === 'show' ? 0 : 1 // what the page CSS gives before any tween: shown, or hidden for a show
+      const tl = gsap.timeline({ paused: true })
+      schedule(tl, root, TOKENS, { fps: 30, seconds: 3 })
+      for (const t of order) tl.seek(t)
+      return Math.round(el.opacity * 1e6) / 1e6
+    }
+    for (const t of [0.02, 1, 2.25, 2.9]) {
+      const want = frame([t])
+      for (const before of [[2.9], [1, 2.9], [2.25]]) assert.equal(frame([...before, t]), want, `${name}: ${t} s after seeing ${before.join(', ')}`)
+    }
+    assert.equal(frame([0.02]), 0, `${name}: hidden before it arrives`)
+    assert.equal(frame([1]), 1, `${name}: shown once it arrived`)
+    assert.equal(frame([2.9]), TOKENS.dim, `${name}: dimmed after the dim`)
+  }
+})
+
+test('only the first tween of a property on an element draws its start on creation; later ones wait for their time', () => {
+  const html = `<div ${enterAttrs({ at: 0.05 })} data-dim-at="2.1"></div><span data-fade-at="0.4" data-dim-at="1">y</span>`
+  const { calls, root } = run(html)
+  const [a, b] = root.els
+  const op = el => on(calls, el).filter(c => c.m === 'fromTo' && 'opacity' in c.to).sort((x, y) => x.at - y.at)
+  for (const el of [a, b]) {
+    const [first, ...later] = op(el)
+    assert.notEqual(first.to.immediateRender, false, 'the first one sets the start state')
+    assert.ok(later.length && later.every(c => c.to.immediateRender === false))
+  }
+  // tweens on properties nothing else touches keep the default
+  assert.ok(on(calls, a).filter(c => !('opacity' in c.to)).every(c => !('immediateRender' in c.to)))
 })
 
 test('a hold stays still: after the last reveal only grain steps are scheduled, and nothing drifts with the default tokens', () => {
