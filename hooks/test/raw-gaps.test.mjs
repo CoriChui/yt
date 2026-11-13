@@ -224,3 +224,99 @@ test("eval -- and eval $'...' are read too", () => {
   deny("eval $'cd casts\\nrm a.cast'")
   allow("eval $'echo hi'")
 })
+
+// Fix round 2 (review of 2026-11-13).
+test('a shell-out whose changed argument is a variable is read like a write the guard cannot read', () => {
+  for (const cmd of [
+    "python3 - <<'EOF'\nimport glob, subprocess\nfor f in glob.glob('casts/*.cast'):\n    subprocess.run(['rm', f])\nEOF",
+    `python3 -c "import subprocess; d = 'casts'; subprocess.run(['rm', '-rf', d])"`,
+    `python3 -c "import subprocess; subprocess.run(['rm', name], cwd='casts')"`,
+    "python3 - <<'EOF'\nimport glob, os\nfor f in glob.glob('casts/*'):\n    os.system('rm ' + f)\nEOF",
+    "python3 - <<'EOF'\nimport os, subprocess\nfor f in os.listdir('raw'):\n    subprocess.run(['mv', os.path.join('raw', f), '/tmp/'])\nEOF",
+  ]) deny(cmd)
+  deny(`python3 -c "import subprocess; subprocess.run(['rm', name])"`, inCasts())
+  deny(`node -e "require('child_process').execFileSync('rm', [process.argv[1]])"`, inCasts())
+  for (const cmd of [
+    "python3 - <<'EOF'\nimport glob, subprocess\nfor f in glob.glob('casts/*.cast'):\n    subprocess.run(['ffprobe', f])\nEOF",
+    "python3 - <<'EOF'\nimport glob, subprocess\nfor f in glob.glob('casts/*.cast'):\n    subprocess.run(['cp', f, '/tmp/'])\nEOF",
+    `python3 -c "import subprocess; subprocess.run(['git', 'status'], cwd='casts')"`,
+    `python3 -c "import subprocess; subprocess.run(['rm', name])"`,
+  ]) allow(cmd)
+})
+
+test('2000 write targets in 100 KB of code are decided in under a second', () => {
+  const lines = []
+  for (let i = 0, size = 0; lines.length < 2000 || size < 100000; i++) {
+    lines.push(`open(n[${i}], 'w').write(open('casts/a${i}').read())`)
+    size += lines.at(-1).length + 1
+  }
+  assert.ok(lines.length >= 2000, `${lines.length} targets`)
+  const cmd = `python3 - <<'EOF'\nimport sys\nnames = sys.argv[1:]\n${lines.join('\n')}\nEOF`
+  for (const c of [ctx(), inCasts()]) {
+    const started = Date.now()
+    decidePreBash(cmd, c, { diff: '' })
+    assert.ok(Date.now() - started < 1000, `took ${Date.now() - started} ms`)
+  }
+})
+
+test('code over 200 KB is not read: denied inside raw or when it names raw, allowed otherwise', () => {
+  const big = '# filler\n'.repeat(25000)
+  const r = decidePreBash(`python3 - <<'EOF'\n${big}print(open('casts/a.cast').read())\nEOF`, ctx(), { diff: '' })
+  assert.equal(r.decision, 'deny')
+  assert.match(r.reason, /over 200 KB/)
+  deny(`python3 - <<'EOF'\n${big}print(1)\nEOF`, inCasts())
+  allow(`python3 - <<'EOF'\n${big}print(1)\nEOF`)
+})
+
+test('aliased imports and nested exec or eval are read as the real calls', () => {
+  for (const cmd of [
+    `python3 -c "import subprocess as s; s.call('rm casts/a.cast', shell=True)"`,
+    `python3 -c "from subprocess import run; run(['rm', 'casts/a.cast'])"`,
+    `python3 -c "from subprocess import check_call as cc; cc(['rm', 'casts/a.cast'])"`,
+    `python3 -c "import os as o; o.system('rm casts/a.cast')"`,
+    `python3 -c "import os as o; o.remove('casts/a.cast')"`,
+    `python3 -c "from os import remove; remove('casts/a.cast')"`,
+    `python3 -c "from os import path, unlink as u; u('casts/a.cast')"`,
+    `python3 -c "from shutil import rmtree as r; r('raw')"`,
+    `python3 -c "import shutil as sh; sh.rmtree('raw')"`,
+    `node -e "const {rmSync: r} = require('fs'); r('casts', {recursive: true})"`,
+    `node -e "const {execSync: x} = require('child_process'); x('rm casts/a.cast')"`,
+    `python3 -c "exec('import os; os.remove(\\"casts/a.cast\\")')"`,
+    `python3 -c "eval(\\"__import__('os').system('rm casts/a.cast')\\")"`,
+    `perl -e 'eval q{unlink "casts/a.cast"}'`,
+    `perl -e 'eval "unlink q(casts/a.cast)"'`,
+    `node -e "eval(\\"require('fs').rmSync('casts', {recursive: true})\\")"`,
+  ]) deny(cmd)
+  allow(`python3 -c "import os as o; print(o.listdir('casts'))"`)
+  allow(`python3 -c "from subprocess import run; run(['ffprobe', 'casts/a.cast'])"`)
+  allow(`python3 -c "exec('print(1)')"`, inCasts())
+})
+
+test('a temp folder path that climbs out with .. is not outside raw', () => {
+  const climb = '/..'.repeat(30)
+  deny(`python3 -c "import tempfile, shutil; shutil.rmtree(tempfile.gettempdir() + '${climb}${root}/casts')"`)
+  deny(`python3 -c "import os; os.remove(os.environ['TMPDIR'] + '/../' + name)"`, inCasts())
+  allow(`python3 -c "import os, tempfile; os.remove(tempfile.gettempdir() + '/x')"`, inCasts())
+  allow(`node -e "require('fs').rmSync(require('os').tmpdir() + '/x', {recursive: true})"`, inCasts())
+})
+
+test('perl quote-like operators with # and bracket delimiters are not comments', () => {
+  for (const cmd of [`perl -e 's#a#b#; unlink "casts/a.cast"'`, `perl -e 'qw#a b#; unlink "casts/a.cast"'`, `perl -e 'my @a = (1); print $#a; unlink "casts/a.cast"'`,
+    `perl -e 'y#a#b#; unlink "casts/a.cast"'`, `perl -e 's{a}{b}; unlink "casts/a.cast"'`, `perl -e 'm#x#; unlink "casts/a.cast"'`, `perl -e 'qq#a#; unlink "casts/a.cast"'`]) deny(cmd)
+  allow(`perl -ne 's#unlink#x#; print' a.cast`, inCasts())
+  allow(`perl -ne 'print if m{unlink}' a.cast`, inCasts())
+})
+
+test('xargs feeding raw names to read-only sh -c, python -c or node -e is allowed; a change is still denied', () => {
+  for (const cmd of [`find casts -name '*.cast' | xargs -I{} sh -c 'echo {}; head -3 {}'`, `ls casts/*.cast | xargs -n1 -I{} bash -c 'wc -c < {}'`,
+    `find casts -name '*.cast' | xargs -I{} sh -c 'wc -l {}'`, `find casts | xargs sh -c 'wc -c "$@"' _`,
+    `find casts -name '*.cast' | xargs -n1 python3 -c "import sys; print(open(sys.argv[1]).read()[:10])"`,
+    `find casts -name '*.cast' | xargs node -e "for (const f of process.argv.slice(1)) console.log(f)"`, `find casts | xargs uv run python -c "print(1)"`]) allow(cmd)
+  allow(`ls | xargs -n1 python3 -c "import sys; print(sys.argv[1])"`, inCasts())
+  allow(`find . -name '*.cast' | xargs -I{} sh -c 'head -1 {}'`, inCasts())
+  for (const cmd of [`find casts | xargs -I{} sh -c 'rm {}'`, `find casts | xargs -n1 sh -c 'rm "$0"'`, `find casts | xargs bash -c 'for f; do rm "$f"; done' _`,
+    `find casts | xargs sh -c 'rm "$@"' _`, `find casts | xargs -I{} sh -c 'cat {} > {}.bak'`, `find casts | xargs -I{} sh -c 'echo {}; mv {} /tmp/'`,
+    `find casts -print0 | xargs -0 python3 -c "import os,sys; [os.remove(f) for f in sys.argv[1:]]"`, `find casts | xargs python3 -c "import os, sys; os.remove(sys.argv[1])"`,
+    `find casts | xargs python3 tool.py`, `find casts | xargs sh -c "$CMD"`, `find casts | xargs node -e "require('fs').unlinkSync(process.argv[1])"`]) deny(cmd)
+  deny(`ls | xargs -I{} sh -c 'rm {}'`, inCasts())
+})

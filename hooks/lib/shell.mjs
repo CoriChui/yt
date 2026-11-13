@@ -6,7 +6,10 @@
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { existsSync, realpathSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
-import { interpreterCode, interpreterFor, peelRunner, shellOuts } from './code.mjs'
+import { expandCode, interpreterCode, interpreterFor, peelRunner, shellOuts } from './code.mjs'
+
+// Inline code past this size is not read; the guard decides on it without reading (decide.mjs).
+export const CODE_LIMIT = 200 * 1024
 
 const CASELESS = process.platform === 'darwin'
 const SEPARATORS = new Set(['&&', '||', ';', '|', '|&', '&', '\n', '(', ')'])
@@ -434,7 +437,8 @@ export function expandWord(word, vars, here) {
         else if (vals) add(vals)
         else if (m[2]) add([...expandWord(m[3], vars, here), UNSET])
         else add([UNSET])
-      } else if ((m = OTHER_BRACED.exec(rest)) || (m = SPECIAL.exec(rest))) add([UNKNOWN])
+      } else if ((m = /^\$[@*]/.exec(rest)) && vars.has('@')) add(vars.get('@'))
+      else if ((m = OTHER_BRACED.exec(rest)) || (m = SPECIAL.exec(rest))) add([UNKNOWN])
       else if ((m = PLAIN.exec(rest))) add(vars.get(m[1]) ?? [UNSET])
       else m = ['$']
       if (m[0] === '$') add(['$'])
@@ -475,6 +479,9 @@ function setVars(words, inv, vars, here) {
   if ((words[0] === 'for' || words[0] === 'select') && words[2] === 'in') {
     const vals = words.slice(3).flatMap(w => expandWord(w, vars, here))
     vars.set(words[1], vals.length ? vals : [UNSET])
+  } else if ((words[0] === 'for' || words[0] === 'select') && words[1] && words[2] !== 'in') {
+    // for f; do ... loops over "$@"
+    vars.set(words[1].replace(/;$/, ''), vars.get('@') ?? [UNKNOWN])
   } else if (!inv && words.every(w => ASSIGN.test(w))) words.forEach(assign)
   else if (inv && DECLARE.has(inv.verb)) inv.args.filter(a => ASSIGN.test(a)).forEach(assign)
   else if (inv?.verb === 'read') operands(inv.args, ['-a', '-d', '-n', '-N', '-p', '-t', '-u']).forEach(n => vars.set(n, [UNKNOWN]))
@@ -626,9 +633,14 @@ export function walk(command, cwd, visit, depth = 0, vars = new Map([['HOME', [h
         for (const up of info.upstream) texts.push(...(up.heredocs ?? []).map(h => h.body))
         texts.push(...fed, ...stdinFiles)
       }
-      info.code = texts.map(text => ({ lang: it.lang, text }))
-      // the shell commands the code runs (os.system, subprocess, execSync, system, backticks)
-      for (const t of texts) shellOuts(it.lang, t).forEach(s => deeper(s))
+      if (texts.some(t => t.length > CODE_LIMIT)) info.code = [{ lang: it.lang, text: texts.join('\n'), tooBig: true }]
+      else {
+        // the code, and code it runs from literals (exec('...'), eval q{...}), aliases written out
+        const all = texts.flatMap(t => expandCode(it.lang, t))
+        info.code = all.map(text => ({ lang: it.lang, text }))
+        // the shell commands the code runs (os.system, subprocess, execSync, system, backticks)
+        for (const t of all) shellOuts(it.lang, t, here).forEach(s => deeper(s))
+      }
     }
     if (inv?.verb === 'eval') {
       // eval runs its words joined as shell: read them when they are literal
