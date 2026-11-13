@@ -143,3 +143,15 @@ test('the phone check reads non-Latin card text: it is not readable unless OCR r
 test('src/ holds only Remotion code: no .mjs helper is left in src/ or src/kit/', () => {
   assert.deepEqual(files(src).filter(f => f.endsWith('.mjs')), [])
 })
+
+test('nothing in tools/motion/lib imports remotion, react or a .tsx file', () => {
+  const lib = join(motion, 'lib')
+  const bad = []
+  for (const f of files(lib).filter(f => f.endsWith('.mjs'))) {
+    const text = readFileSync(f, 'utf8')
+    for (const m of text.matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)) {
+      if (/^(remotion|react)(\/|$)|^@remotion\/|\.tsx$/.test(m[1])) bad.push(`${f}: ${m[1]}`)
+    }
+  }
+  assert.deepEqual(bad, [])
+})

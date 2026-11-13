@@ -210,3 +210,19 @@ test('scene code: a helper the scene imports from outside src/ counts in its key
   assert.equal(withHelper('export const h = 1;\n'), withHelper('export const h = 1;\n'));
   assert.notEqual(withHelper('export const h = 1;\n'), withHelper('export const h = 2;\n'));
 });
+
+test('a scene file that cannot be found falls back to all of src/ and the lib files it imports', () => {
+  const mk = (kit, other = 'export const o = 1;\n') => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cache-fb-'));
+    fs.mkdirSync(path.join(dir, 'src'));
+    fs.mkdirSync(path.join(dir, 'lib', 'kit'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'src', 'A.tsx'), "import { k } from '../lib/kit/x.mjs';\nexport const A = () => k;\n");
+    fs.writeFileSync(path.join(dir, 'lib', 'kit', 'x.mjs'), kit);
+    fs.writeFileSync(path.join(dir, 'lib', 'cache.mjs'), other);
+    return path.join(dir, 'src');
+  };
+  const base = key(mk('export const k = 1;\n'), { comp: 'Missing' });
+  assert.notEqual(key(mk('export const k = 2;\n'), { comp: 'Missing' }), base);
+  // tooling that no scene imports does not count
+  assert.equal(key(mk('export const k = 1;\n', 'export const o = 2;\n'), { comp: 'Missing' }), base);
+});

@@ -8,7 +8,7 @@
 // through relative imports), hashed by what esbuild makes of it when it minifies whitespace and syntax: comments
 // and spacing do not count, anything that changes what the code does does. Names are kept as written (esbuild picks
 // short names from the file's letter counts, so a comment edit could rename them). A change to another scene
-// doesn't touch it. If the scene's file can't be found, the key falls back to all of src/, which is always safe.
+// doesn't touch it. If the scene's file can't be found, the key falls back to all of src/ plus the lib/ helpers src/ imports, which is always safe.
 //
 // A HyperFrames shot ("engine": "hyperframes") keys the same way with three changes: the code is its scene folder
 // (hf/<Scene>/, every file), all of hf/_shared/ when the scene names it anywhere, and what its files pull in from
@@ -160,7 +160,8 @@ export function sceneHash(srcDir, comp) {
   const k = `${srcDir}|${comp}`;
   if (memo.has(k)) return memo.get(k);
   const entry = sceneFile(srcDir, comp);
-  const files = entry ? closure(entry) : walk(srcDir).sort();
+  // fallback: every src file plus the lib/ helpers they import (not lib/ tooling no scene reaches)
+  const files = entry ? closure(entry) : follow(walk(srcDir), () => []);
   const h = sha(files.map((f) => `${path.relative(srcDir, f)}\n${codeOf(f)}`).join('\0'));
   memo.set(k, h);
   return h;
