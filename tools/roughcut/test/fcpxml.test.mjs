@@ -263,6 +263,18 @@ test('musicClips: a cue that starts before the one on lane -1 ends goes on lane 
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
+test('musicClips keyframes: two points in one frame keep the later level, so a fade shorter than a frame starts at the gain, as the preview plays it', { skip: !hasFfmpeg && 'no ffmpeg' }, () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-music-frame-'));
+  const t = stereoTone(dir, 20);
+  const placed = placeMusic([{ src: 'T', from: 1, to: 1, gain: -6, fadeIn: 0.005, fadeOut: 1, inSec: 0, underVoice: false }], [8], () => 20);
+  const [clip] = musicClips({ media: { T: t } }, placed, { mode: 'keyframes', speech: [], duck: DUCK, fps: 60, outDir: dir });
+  assert.deepEqual(clip.points[0], { frame: 0, value: '-6dB' });
+  assert.equal(new Set(clip.points.map((p) => p.frame)).size, clip.points.length, 'one keyframe per frame');
+  // the preview's level 1/60 s in is the gain already
+  assert.equal(dbAt(musicEnvelope(placed[0], [], DUCK), 1 / 60), -6);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
 test('musicClips baked: one file per cue, its length within a frame, its level at a speech time is the envelope within 0.5 dB', { skip: !hasFfmpeg && 'no ffmpeg' }, () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-music-baked-'));
   const t = stereoTone(dir, 20);

@@ -39,11 +39,16 @@ local ok, err = pcall(function()
   -- The render: Wave, a PCM codec, sound only, the whole timeline. When a step fails it is named, and the
   -- owner exports the timeline's sound by hand (yt cut probe-music says how).
   local okr, errr = pcall(function()
+    -- the format by its name first (Wave), then any format whose extension is wav
+    local formats = proj:GetRenderFormats() or {}
     local fmt
-    for name, ext in pairs(proj:GetRenderFormats() or {}) do
-      if ext == "wav" then fmt = name end
+    if formats["Wave"] then fmt = "Wave" end
+    if not fmt then
+      for name, ext in pairs(formats) do
+        if string.lower(tostring(ext)) == "wav" then fmt = name end
+      end
     end
-    if not fmt then error("no render format with the extension wav", 0) end
+    if not fmt then error("no render format named Wave or with the extension wav", 0) end
     local codec
     for desc, name in pairs(proj:GetRenderCodecs(fmt) or {}) do
       if string.lower(desc):find("pcm") or string.lower(name):find("pcm") then codec = name end

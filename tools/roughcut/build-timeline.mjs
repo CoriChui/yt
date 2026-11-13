@@ -22,7 +22,7 @@ import { validateFcpxml } from './lib/fcpxml-validate.mjs'
 import { memeBeatGains } from './lib/meme-levels.mjs'
 import { belowVoiceNotes, fileSeconds, musicClips, placeMusic } from './lib/music.mjs'
 import { beatMarkers, importFile, importFileName } from './lib/resolve.mjs'
-import { probePaths } from './probe-music.mjs'
+import { probePaths } from './lib/probe-music.mjs'
 import { renderSpeed } from './lib/retime.mjs'
 import { backdropFile, slateArgs, slateFile, slateText } from './lib/slate.mjs'
 import { contentName, silentCopy } from './lib/stable.mjs'
@@ -91,12 +91,27 @@ const stampOf = d => {
 /**
  * The music cues as Resolve clips, one per cue (lib/music.mjs musicClips), for a cut whose beats last beatSec on the timeline.
  * audio.music.resolveVolume picks the form: "baked" (each cue rendered with its level to <out>/build/music) or "keyframes"
- * (the ready track with volume keyframes in audio.music.keyframeForm). Keyframes are meant for after the owner's probe
- * passed (yt cut probe-music); without a passing probe on record the notes say so. Returns { clips, mode, notes }.
+ * (the ready track with volume keyframes). Keyframes are used only with a usable probe on record (yt cut probe-music: the
+ * steps passed and the fade is straight in dB), in the form the probe found; without one the build falls back to baked
+ * files and says so in one line, since music Resolve does not duck would play at full level under the voice.
+ * Returns { clips, mode (the one used), notes }.
  */
 export function timelineMusic({ cut, beatSec, config, speech, out }) {
   const musicCfg = musicSettings(config)
-  const mode = musicCfg.resolveVolume
+  let mode = musicCfg.resolveVolume
+  let form = musicCfg.keyframeForm
+  const notes = []
+  if (mode === 'keyframes') {
+    let probe = null
+    try { probe = JSON.parse(fs.readFileSync(probePaths(config).result, 'utf8')) } catch { probe = null }
+    if (probe?.usable !== true || !['db', 'linear'].includes(probe.valueForm)) {
+      mode = 'baked'
+      if (cut.music?.length) notes.push('music: keyframes asked for, but no passing Resolve probe on record; using baked files. Run yt cut probe-music.')
+    } else if (probe.valueForm !== form) {
+      notes.push(`music: audio.music.keyframeForm is "${form}", but the probe passed with "${probe.valueForm}"; the keyframes use "${probe.valueForm}"`)
+      form = probe.valueForm
+    }
+  }
   if (!cut.music?.length) return { clips: [], mode, notes: [] }
   for (const c of cut.music) if (!fs.existsSync(cut.media[c.src])) throw new Error(`music file missing: ${cut.media[c.src]}`)
   const lens = {}
@@ -105,14 +120,7 @@ export function timelineMusic({ cut, beatSec, config, speech, out }) {
   const lib = musicLibrary(config)
   const index = loadMusicIndex(lib)
   const titleOf = src => index?.entries?.find(e => e.ready && path.resolve(lib, e.ready) === path.resolve(cut.media[src]))?.title ?? null
-  const clips = musicClips(cut, placed, { mode, form: musicCfg.keyframeForm, speech: speech ?? [], duck: musicCfg.duck, fps: cut.fps, outDir: path.join(out, 'build', 'music'), titleOf })
-  const notes = []
-  if (mode === 'keyframes') {
-    let probe = null
-    try { probe = JSON.parse(fs.readFileSync(probePaths(config).result, 'utf8')) } catch { probe = null }
-    if (!probe?.pass) notes.push('audio.music.resolveVolume is "keyframes", but no passing music probe is on record (yt cut probe-music); if Resolve drops the keyframes, the music plays flat, without its duck, there')
-    else if (probe.valueForm !== musicCfg.keyframeForm) notes.push(`audio.music.keyframeForm is "${musicCfg.keyframeForm}", but the probe passed with "${probe.valueForm}"`)
-  }
+  const clips = musicClips(cut, placed, { mode, form, speech: speech ?? [], duck: musicCfg.duck, fps: cut.fps, outDir: path.join(out, 'build', 'music'), titleOf })
   return { clips, mode, notes }
 }
 
@@ -231,7 +239,8 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
   if (captions) console.log(`  captions: ${captions.file}${captions.fresh ? ' (new)' : ''} on track V2`)
   if (voice) console.log(`  voice: ${voice.file} (${voice.pieces.length} lines, its own audio track)`)
   if (sfx) console.log(`  sound cues: ${cueDir} (${cues.length} cues, their own audio track)`)
-  for (const n of [...memes.notes, ...(sfx?.notes ?? []), ...loudNotes, ...music.notes]) console.log(`  note: ${n}`)
+  for (const n of [...memes.notes, ...(sfx?.notes ?? []), ...loudNotes]) console.log(`  note: ${n}`)
+  for (const n of music.notes) console.log(`  ${n}`)
   for (const w of voice?.warnings ?? []) console.log(`  warning: ${w}`)
   for (const p of problems) console.log(`  problem: ${p}`)
   if (path.basename(handoff) === 'next-import.lua') console.log(`  Resolve: Workspace > Scripts > ${config.resolve.scriptName} imports it into the project "${config.resolve.project ?? config.slug}"`)

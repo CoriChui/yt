@@ -215,14 +215,14 @@ export function musicClips(cut, placed, { mode = 'baked', form = 'db', speech = 
       const fileFrames = frames((lens[file] ??= fileSeconds(file)), fps);
       const inFrame = Math.round(p.inSec * fps);
       const durFrames = Math.max(1, Math.min(frames(p.durSec, fps), fileFrames - inFrame));
-      // whole frames: two points that land in one frame keep the later level, the first point stays
+      // whole frames: two points that land in one frame keep the later level, so a fade shorter than a frame starts at the
+      // level the preview reaches within that frame
       const points = [];
       for (const q of curve) {
         const frame = inFrame + Math.round((q.t - p.startSec) * fps);
         const value = keyframeValue(q.db, form);
-        if (points.length && points[points.length - 1].frame === frame) {
-          if (points.length > 1) points[points.length - 1] = { frame, value };
-        } else points.push({ frame, value });
+        if (points.length && points[points.length - 1].frame === frame) points[points.length - 1] = { frame, value };
+        else points.push({ frame, value });
       }
       return { file, startFrame, durFrames, inFrame, fileFrames, name, lane: lanes[i], points };
     }

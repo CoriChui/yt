@@ -71,7 +71,8 @@ local ok, err = pcall(function()
   -- Optional (resolve.hookAudioCheck): every audio item that starts before the end of the hook. A
   -- video that opens silent wants none on A1, and every music clip in the hook one of this build's music
   -- files (spec.musicFiles, one per cue, content-hashed or the ready track). A music clip is a file in the
-  -- list, a file in a music folder, or an old one-file music bed. Every listed file must be on the timeline.
+  -- list, a file in a folder named music (any case), an Epidemic download as it came ("ES_... - Epidemic Sound"),
+  -- or an old one-file music bed. Every listed file must be on the timeline.
   if spec.hookAudioCheck then
     local startF = tl:GetStartFrame()
     local hookEnd = startF + (spec.hookEndFrame or 0)
@@ -85,7 +86,8 @@ local ok, err = pcall(function()
           local m = it:GetMediaPoolItem()
           local fname = m and (m:GetClipProperty("File Name") or "") or ""
           local fpath = m and (m:GetClipProperty("File Path") or "") or ""
-          local isMusic = listed[fname] or fpath:find("/music/", 1, true) or fname:find("%-music%-%x+%.wav$") or fname:find("%-music%.wav$")
+          local isMusic = listed[fname] or string.lower(fpath):find("/music/", 1, true) or fname:find("^ES_.* %- Epidemic Sound")
+            or fname:find("%-music%-%x+%.wav$") or fname:find("%-music%.wav$")
           if listed[fname] then seen[fname] = true end
           if it:GetStart() < hookEnd then
             hookItems = hookItems + 1

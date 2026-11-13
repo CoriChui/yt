@@ -12,8 +12,8 @@ import { fileURLToPath } from 'node:url';
 import { expandHome, loadConfig } from '../../core/lib/project.mjs';
 import { envelopeExpr } from '../../audio/lib/music-duck.mjs';
 import { validateFcpxml } from '../lib/fcpxml-validate.mjs';
-import { PROBE, judgeProbe, keyframeValue, measureProbe, probeFcpxml, probePoints, probeWindows } from '../lib/probe-music.mjs';
-import { probeMeasure, probePaths, writeProbe } from '../probe-music.mjs';
+import { PROBE, judgeProbe, keyframeValue, measureProbe, probeFcpxml, probePaths, probePoints, probeWindows } from '../lib/probe-music.mjs';
+import { probeMeasure, writeProbe } from '../probe-music.mjs';
 import { timelineMusic } from '../build-timeline.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -92,6 +92,30 @@ test('judgeProbe: levels within 1 dB of 0, -20, 0, -40 pass and say the form; an
   assert.equal(judgeProbe({ db: [-999, -999, -999, -999], linear: [-999, -999, -999, -999] }).pass, false);
 });
 
+test('judgeProbe judges each step against step 1 and reports the steady offset, so pan law or a track level does not fail it', () => {
+  const j = judgeProbe({ db: [-3.1, -23.0, -2.9, -43.2], linear: [-3, -3, -3, -3] });
+  assert.equal(j.pass, true, j.problems.join('\n'));
+  assert.equal(j.valueForm, 'db');
+  assert.equal(j.offsetDb, -3.1);
+  assert.deepEqual(j.steps.map((s) => s.gotDb), [0, -19.9, 0.2, -40.1]);
+  // an offset too big to be a level setting fails at step 1, named
+  const far = judgeProbe({ db: [-30, -50, -30, -70], linear: [-30, -50, -30, -70] });
+  assert.equal(far.pass, false);
+  assert.ok(far.problems.some((p) => /dB clip, step 1 \(0 dB\): the tone is 30 dB off/.test(p)), far.problems.join('\n'));
+});
+
+test('judgeProbe: usable only when the steps pass and the fade is straight in dB', () => {
+  const steps = { db: [-3, -23, -3, -43], linear: [0, 0, 0, 0] };
+  // the fade's middle, against the same steady offset
+  assert.equal(judgeProbe({ ...steps, ramp: { db: -33, linear: -3 } }).usable, true);
+  const bent = judgeProbe({ ...steps, ramp: { db: -9, linear: -3 } });
+  assert.equal(bent.pass, true);
+  assert.equal(bent.ramp.linearInDb, false);
+  assert.equal(bent.usable, false);
+  assert.equal(judgeProbe(steps).usable, false, 'no fade measured: not usable');
+  assert.equal(judgeProbe({ db: [0, 0, 0, 0], linear: [0, 0, 0, 0], ramp: { db: -30, linear: -30 } }).usable, false);
+});
+
 test('probe windows: inside each step, half a second clear of its edges, the second clip one clip later', () => {
   const w = probeWindows();
   assert.equal(w.length, 8);
@@ -149,8 +173,11 @@ test('writeProbe: the tone, the FCPXML and the waiting task go under the output 
   assert.ok(Number(j.format.duration) >= PROBE.inSec + 2 * PROBE.clipSec);
   // an old report is cleared, so --measure never reads last time's render
   fs.writeFileSync(made.report, 'render=/old.wav\n');
+  fs.writeFileSync(made.result, JSON.stringify({ pass: true, usable: true }));
   writeProbe({ config: cfg(dir), dtd });
   assert.equal(fs.existsSync(made.report), false);
+  // and so is an old result: a new probe is judged again before the build trusts it
+  assert.equal(fs.existsSync(made.result), false);
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
@@ -194,6 +221,7 @@ test('probeMeasure: no report yet, a Resolve error and a failed render each say 
   assert.match(r.lines.join('\n'), /resolveVolume.*keyframes/);
   const saved = JSON.parse(fs.readFileSync(path.join(made.dir, 'result.json'), 'utf8'));
   assert.equal(saved.pass, true);
+  assert.equal(saved.usable, true);
   assert.equal(saved.valueForm, 'db');
   assert.equal(saved.resolveVersion, '20.2.2');
   // a hand export, named on the command line, works without a report
@@ -202,7 +230,7 @@ test('probeMeasure: no report yet, a Resolve error and a failed render each say 
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test('the build uses baked files by default and keyframes only by the setting, with a note while no passing probe is on record', { skip: !hasFfmpeg && 'no ffmpeg' }, () => {
+test('the build uses keyframes only with a usable probe on record; otherwise baked files and one line saying so', { skip: !hasFfmpeg && 'no ffmpeg' }, () => {
   const dir = tmp('probe-switch');
   const tone = path.join(dir, 'track.wav');
   assert.equal(spawnSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=30:sample_rate=48000', '-ac', '2', '-y', tone]).status, 0);
@@ -211,33 +239,50 @@ test('the build uses baked files by default and keyframes only by the setting, w
   const base = cfg(dir);
   const withMusic = (music) => ({ ...base, audio: { ...base.audio, music: { ...base.audio.music, library: path.join(dir, 'lib'), ...music } } });
   const out = path.join(dir, 'out');
+  const isBaked = (r) => {
+    assert.equal(r.mode, 'baked');
+    assert.equal(r.clips.length, 1);
+    assert.equal(path.dirname(r.clips[0].file), path.join(out, 'build', 'music'));
+    assert.equal(r.clips[0].points, undefined);
+  };
   const baked = timelineMusic({ cut, beatSec, config: withMusic({}), speech: [], out });
-  assert.equal(baked.mode, 'baked');
-  assert.equal(baked.clips.length, 1);
-  assert.equal(path.dirname(baked.clips[0].file), path.join(out, 'build', 'music'));
-  assert.equal(baked.clips[0].points, undefined);
+  isBaked(baked);
   assert.equal(baked.clips[0].name, 'Music 1-2 track');
   assert.deepEqual(baked.notes, []);
   const kcfg = withMusic({ resolveVolume: 'keyframes', keyframeForm: 'linear' });
+  const FALLBACK = 'music: keyframes asked for, but no passing Resolve probe on record; using baked files. Run yt cut probe-music.';
+  const result = probePaths(kcfg).result;
+  // no probe, a failed probe, a probe whose fade was not straight in dB, and an old result without the flag: baked, one line
+  for (const rec of [null, { pass: false, usable: false, valueForm: null }, { pass: true, usable: false, valueForm: 'linear' }, { pass: true, valueForm: 'linear' }]) {
+    fs.rmSync(result, { force: true });
+    if (rec) {
+      fs.mkdirSync(path.dirname(result), { recursive: true });
+      fs.writeFileSync(result, JSON.stringify(rec));
+    }
+    const r = timelineMusic({ cut, beatSec, config: kcfg, speech: [], out });
+    isBaked(r);
+    assert.deepEqual(r.notes, [FALLBACK], JSON.stringify(rec));
+  }
+  // a usable probe: the ready track with keyframes in the probe's form
+  fs.writeFileSync(result, JSON.stringify({ pass: true, usable: true, valueForm: 'linear', resolveVersion: '20.2.2' }));
   const keyed = timelineMusic({ cut, beatSec, config: kcfg, speech: [], out });
   assert.equal(keyed.mode, 'keyframes');
   assert.equal(keyed.clips[0].file, tone);
   assert.equal(keyed.clips[0].inFrame, 180);
   assert.equal(keyed.clips[0].points[0].value, '0.001');
-  assert.match(keyed.notes.join('\n'), /no passing music probe is on record/);
-  const result = probePaths(kcfg).result;
-  fs.mkdirSync(path.dirname(result), { recursive: true });
-  fs.writeFileSync(result, JSON.stringify({ pass: true, valueForm: 'linear', resolveVersion: '20.2.2' }));
-  assert.deepEqual(timelineMusic({ cut, beatSec, config: kcfg, speech: [], out }).notes, []);
-  fs.writeFileSync(result, JSON.stringify({ pass: true, valueForm: 'db', resolveVersion: '20.2.2' }));
-  assert.match(timelineMusic({ cut, beatSec, config: kcfg, speech: [], out }).notes.join('\n'), /keyframeForm is "linear", but the probe passed with "db"/);
+  assert.deepEqual(keyed.notes, []);
+  // the probe's form wins over a setting that names the other one, and the mismatch is named
+  fs.writeFileSync(result, JSON.stringify({ pass: true, usable: true, valueForm: 'db', resolveVersion: '20.2.2' }));
+  const other = timelineMusic({ cut, beatSec, config: kcfg, speech: [], out });
+  assert.equal(other.clips[0].points[0].value, '-60dB');
+  assert.match(other.notes.join('\n'), /keyframeForm is "linear", but the probe passed with "db"/);
   assert.deepEqual(timelineMusic({ cut: { ...cut, music: [] }, beatSec, config: kcfg, speech: [], out }).clips, []);
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
 // ---- the Lua side, under luajit against a fake Resolve ----
 
-function fakeResolve(open, log) {
+function fakeResolve(open, log, formats = '{ QuickTime = "mov", Wave = "wav" }') {
   return `
 local function note(s) local f = io.open(${JSON.stringify(log)}, "a") f:write(s .. "\\n") f:close() end
 local tl = {}
@@ -251,7 +296,7 @@ local p = {}
 function p:GetName() return ${JSON.stringify(open)} end
 function p:GetMediaPool() return { ImportTimelineFromFile = function(_, f) note("import " .. f) return tl end } end
 function p:SetCurrentTimeline() note("set timeline") return true end
-function p:GetRenderFormats() return { QuickTime = "mov", Wave = "wav" } end
+function p:GetRenderFormats() return ${formats} end
 function p:GetRenderCodecs(f) note("codecs " .. f) return { ["Linear PCM"] = "LinearPCM" } end
 function p:SetCurrentRenderFormatAndCodec(f, c) note("format " .. f .. " " .. c) return true end
 function p:SetRenderSettings(s) note("settings " .. tostring(s.TargetDir) .. " " .. tostring(s.CustomName) .. " video=" .. tostring(s.ExportVideo) .. " audio=" .. tostring(s.ExportAudio)) return true end
@@ -269,12 +314,12 @@ resolve = { GetProjectManager = function() return pm end, GetVersionString = fun
 `;
 }
 
-function runImport(base, open) {
+function runImport(base, open, formats) {
   const log = path.join(base, 'calls.txt');
   const importReport = path.join(base, 'import-report.txt');
   fs.writeFileSync(path.join(base, 'next-import.lua'), `return { project = "my-video", fcpxml = "/video.fcpxml", timelineName = "T", report = ${JSON.stringify(importReport)}, markers = {}, musicFiles = {} }`);
   const lua = fs.readFileSync(path.join(here, '..', 'resolve', 'yt_import.lua'), 'utf8').replace('__NEXT_IMPORT__', path.join(base, 'next-import.lua'));
-  fs.writeFileSync(path.join(base, 'run.lua'), fakeResolve(open, log) + '\n' + lua);
+  fs.writeFileSync(path.join(base, 'run.lua'), fakeResolve(open, log, formats) + '\n' + lua);
   const r = spawnSync('luajit', [path.join(base, 'run.lua')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   return { calls: fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '', importReport: fs.existsSync(importReport) ? fs.readFileSync(importReport, 'utf8') : '' };
@@ -307,4 +352,14 @@ test('in the probe project the probe imports its timeline, renders its sound, re
   assert.match(report, new RegExp(`^render=${made.render.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}$`, 'm'));
   assert.match(report, /^done=yes$/m);
   fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('the probe picks the render format by name (Wave) first, then by its extension (wav)', { skip: (!hasLua || !hasFfmpeg || !canValidate) && 'no luajit, ffmpeg or DTD' }, () => {
+  for (const [formats, want] of [['{ Broadcast = "wav", Wave = "wav", QuickTime = "mov" }', 'Wave'], ['{ Audio = "wav", QuickTime = "mov" }', 'Audio']]) {
+    const dir = tmp('probe-lua-format');
+    writeProbe({ config: cfg(dir), dtd });
+    const r = runImport(dir, 'yt music probe', formats);
+    assert.match(r.calls, new RegExp(`format ${want} LinearPCM`));
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

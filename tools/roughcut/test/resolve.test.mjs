@@ -160,6 +160,21 @@ test('hook check: a keyframed ready track counts as music, and a listed file Res
   assert.match(kv.music_missing, /gone-bbbb2222\.wav/);
 });
 
+test('hook check: a music folder in any case and an Epidemic download name count as music', { skip: !hasLua && 'no luajit' }, () => {
+  const kv = hookRun({
+    musicFiles: [],
+    items: [
+      { track: 3, start: 0, end: 280, name: 'bed.wav', path: '/Users/u/Movies/yt/ep1/Music/bed.wav' },
+      { track: 4, start: 10, end: 200, name: 'ES_Quiet Hours - Epidemic Sound.wav', path: '/Users/u/Downloads/ES_Quiet Hours - Epidemic Sound.wav' },
+      voiceItem,
+    ],
+  });
+  assert.equal(kv.hook_check, 'FAIL');
+  assert.match(kv.music_stale, /bed\.wav/);
+  assert.match(kv.music_stale, /ES_Quiet Hours - Epidemic Sound\.wav/);
+  assert.doesNotMatch(kv.music_stale, /voice/);
+});
+
 test('hook check: anything on A1 in the hook fails, as before', { skip: !hasLua && 'no luajit' }, () => {
   const kv = hookRun({ musicFiles: [], items: [{ track: 1, start: 0, end: 100, name: 'clip.mp4' }] });
   assert.equal(kv.hook_check, 'FAIL');

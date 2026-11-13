@@ -13,26 +13,12 @@ import { fileURLToPath } from 'node:url';
 import { isRecording } from '../../hooks/lib/context.mjs';
 import { RECORDING } from '../audio/sfx.mjs';
 import { validateFcpxml } from './lib/fcpxml-validate.mjs';
-import { PROBE, judgeProbe, measureProbe, probeFcpxml, rmsBetween } from './lib/probe-music.mjs';
+import { PROBE, judgeProbe, measureProbe, probeFcpxml, probePaths, rmsBetween } from './lib/probe-music.mjs';
+
+export { probePaths };
 import { luaValue } from './lib/resolve-task.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-
-/** Where the probe's files live: a folder under the output base (inside ~/Movies, which every Resolve build can read). */
-export function probePaths(config) {
-  const base = config.paths.outputBase;
-  const dir = path.join(base, 'probe-music');
-  return {
-    dir,
-    tone: path.join(dir, 'tone.wav'),
-    fcpxml: path.join(dir, 'probe.fcpxml'),
-    report: path.join(dir, 'report.txt'),
-    info: path.join(dir, 'probe.json'),
-    result: path.join(dir, 'result.json'),
-    render: path.join(dir, 'render', `${PROBE.renderName}.wav`),
-    taskFile: path.join(base, 'next-probe-music.lua'),
-  };
-}
 
 const HAND_EXPORT = [
   'Export its sound by hand: in Resolve, open the timeline "yt music probe", go to the Deliver page, untick Export Video,',
@@ -76,7 +62,8 @@ export function writeProbe({ config, root = null, dtd = null }) {
     if (!check.ok) throw new Error(`the probe FCPXML does not match the FCPXML 1.9 DTD:\n  ${check.errors.join('\n  ')}`);
   }
   fs.writeFileSync(p.info, JSON.stringify({ refDb, fps: PROBE.fps, made: new Date().toISOString() }, null, 2) + '\n');
-  for (const f of [p.report, `${p.report}.part`, p.render]) fs.rmSync(f, { force: true });
+  // last time's report, render and result go: a new probe is judged again before the build trusts it
+  for (const f of [p.report, `${p.report}.part`, p.render, p.result]) fs.rmSync(f, { force: true });
   const body = fs.readFileSync(path.join(here, 'resolve', 'probe_music.lua'), 'utf8');
   const spec = { project: PROBE.project, fcpxml: p.fcpxml, timelineName: PROBE.timelineName, report: p.report, renderDir: path.dirname(p.render), renderName: PROBE.renderName, waitSec: 300 };
   fs.writeFileSync(p.taskFile, body.replace('local spec = SPEC', `local spec = ${luaValue(spec)}`));
@@ -119,13 +106,13 @@ export function probeMeasure({ config, root = null, wav = null }) {
   const version = kv?.version ?? 'unknown';
   const lines = [`measured: ${file}`];
   for (const form of PROBE.forms) {
-    levels[form].forEach((got, i) => {
-      const want = PROBE.steps[i].db;
-      const ok = Math.abs(got - want) <= PROBE.toleranceDb;
-      lines.push(`  ${form === 'db' ? 'dB clip    ' : 'linear clip'} step ${i + 1} (${want} dB): got ${got > -150 ? `${Number(got.toFixed(1))} dB` : 'silence'}  ${ok ? 'PASS' : 'FAIL'}`);
-    });
+    const { offsetDb, steps } = j.byForm[form];
+    const off = offsetDb === null || offsetDb < -150 ? 'silent' : `${offsetDb} dB from the tone (a steady offset; the steps are judged against step 1)`;
+    lines.push(`  ${form === 'db' ? 'dB clip' : 'linear clip'}: step 1 at ${off}`);
+    for (const s of steps.slice(1)) lines.push(`    step ${s.step} (${s.expectDb} dB): got ${s.gotDb !== null && s.gotDb > -150 ? `${Number(s.gotDb.toFixed(1))} dB` : 'silence'}  ${s.ok ? 'PASS' : 'FAIL'}`);
   }
-  const result = { pass: j.pass, valueForm: j.valueForm, resolveVersion: version, steps: j.steps, ramp: j.ramp, levels, file, measured: new Date().toISOString() };
+  // usable is the one flag the build reads: the steps pass and the fade is straight in dB
+  const result = { usable: j.usable, pass: j.pass, valueForm: j.valueForm, offsetDb: j.offsetDb, resolveVersion: version, steps: j.steps, ramp: j.ramp, levels, file, measured: new Date().toISOString() };
   fs.mkdirSync(p.dir, { recursive: true });
   fs.writeFileSync(p.result, JSON.stringify(result, null, 2) + '\n');
   if (j.pass) {
@@ -140,7 +127,7 @@ export function probeMeasure({ config, root = null, wav = null }) {
   } else {
     lines.push(`FAIL: Resolve ${version} does not read the volume keyframes. Keep audio.music.resolveVolume "baked". Saved: ${p.result}`);
   }
-  return { ok: j.pass, lines, result };
+  return { ok: j.usable, lines, result };
 }
 
 /** The command. args: what follows "yt cut probe-music". Returns the exit code. */

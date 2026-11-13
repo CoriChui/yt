@@ -39,4 +39,6 @@ Nothing from Blackmagic says whether Resolve reads volume keyframes from an FCPX
 
 If the render does not start, export the probe timeline's sound by hand (Deliver page, Export Video off, Format Wave, Codec Linear PCM) and run `yt cut probe-music --measure <the exported wav>`.
 
-On a PASS, set `audio.music.resolveVolume` to `keyframes` and `audio.music.keyframeForm` to the form it names, and record the result and the Resolve version in `docs/decisions/0007-music-volume-in-resolve.md`. The build prints a note while `keyframes` is set without a passing probe on record.
+The steps are judged against the first one, so a steady level difference (pan law, a track level) doesn't fail the probe; `--measure` prints that offset. The probe is usable only when the steps pass and the fade is straight in dB, as the preview plays it. `--measure` saves the result next to the probe, and a new `yt cut probe-music` clears it.
+
+On a usable PASS, set `audio.music.resolveVolume` to `keyframes` and `audio.music.keyframeForm` to the form it names, and record the result and the Resolve version in `docs/decisions/0007-music-volume-in-resolve.md`. Without a usable probe on record the build uses baked files even when `keyframes` is set, and says so in one line: music that Resolve doesn't duck would play at full level under the voice.

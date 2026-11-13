@@ -5,6 +5,7 @@
 // by hand into a throwaway project, Resolve renders its sound, and the levels measured in four windows per clip say
 // which form Resolve reads, if any. Until a probe passes, music goes to Resolve as pre-ducked files.
 import { spawnSync } from 'node:child_process';
+import path from 'node:path';
 
 import { readCut } from './cut.mjs';
 import { buildFcpxml, frames } from './fcpxml.mjs';
@@ -33,11 +34,29 @@ export const PROBE = {
   // windows stay this far inside each step; a step passes within toleranceDb
   marginSec: 0.5,
   toleranceDb: 1,
+  // the steps are judged against step 1; a steady offset larger than this is not a level setting
+  maxOffsetDb: 10,
   // the middle of the fade in: -30 dB when Resolve ramps straight in dB, as the preview does
   ramp: { at: 1, halfSec: 0.1 },
   forms: ['db', 'linear'],
   renderName: 'probe-render',
 };
+
+/** Where the probe's files live: a folder under the output base (inside ~/Movies, which every Resolve build can read). */
+export function probePaths(config) {
+  const base = config.paths.outputBase;
+  const dir = path.join(base, 'probe-music');
+  return {
+    dir,
+    tone: path.join(dir, 'tone.wav'),
+    fcpxml: path.join(dir, 'probe.fcpxml'),
+    report: path.join(dir, 'report.txt'),
+    info: path.join(dir, 'probe.json'),
+    result: path.join(dir, 'result.json'),
+    render: path.join(dir, 'render', `${PROBE.renderName}.wav`),
+    taskFile: path.join(base, 'next-probe-music.lua'),
+  };
+}
 
 /** One clip's curve, in seconds from the clip's start: fade in, the four steps, fade out. */
 export function probePoints() {
@@ -107,25 +126,42 @@ export function measureProbe(wav, refDb) {
 const shown = (db) => (Number.isFinite(db) && db > -150 ? `${Number(db.toFixed(1))} dB` : 'silence');
 
 /**
- * Judge the measured levels. A form passes when all four of its steps are within toleranceDb. dB wins when both pass.
- * Returns { pass, valueForm ('db', 'linear' or null), steps: [{ step, expectDb, gotDb, ok }] of that form (the dB clip's
- * when none passes), ramp: { expectDb, gotDb, linearInDb } or null, problems: one line per failed step when nothing passed }.
+ * Judge the measured levels. Each clip's steps are judged against its own step 1, so a steady level difference between
+ * the tone file and Resolve's render (pan law, a track or master level) does not fail the probe; that offset is reported,
+ * and step 1 fails only when it is more than maxOffsetDb, which no level setting explains. A form passes when every step
+ * is right within toleranceDb; dB wins when both pass. The fade's middle is judged against the same offset.
+ * Returns { pass, usable, valueForm ('db', 'linear' or null), offsetDb, steps: [{ step, expectDb, gotDb, ok }] of that
+ * form (the dB clip's when none passes), byForm: { db, linear } (each { offsetDb, steps }), ramp: { expectDb, gotDb,
+ * linearInDb } or null, problems: one line per failed step when nothing passed }. usable is the build's switch: the steps
+ * pass and the fade is straight in dB, as the preview plays it.
  */
 export function judgeProbe(levels) {
-  const check = (form) =>
-    PROBE.steps.map((s, i) => {
-      const got = levels?.[form]?.[i];
-      const ok = Number.isFinite(got) && Math.abs(got - s.db) <= PROBE.toleranceDb;
-      return { step: i + 1, expectDb: s.db, gotDb: Number.isFinite(got) ? Number(got.toFixed(2)) : null, ok };
+  const check = (form) => {
+    const raw = levels?.[form] ?? [];
+    const offset = Number.isFinite(raw[0]) ? raw[0] - PROBE.steps[0].db : null;
+    const steps = PROBE.steps.map((s, i) => {
+      if (i === 0) return { step: 1, expectDb: s.db, gotDb: offset === null ? null : s.db, ok: offset !== null && Math.abs(offset) <= PROBE.maxOffsetDb };
+      const got = Number.isFinite(raw[i]) && offset !== null ? raw[i] - offset : null;
+      return { step: i + 1, expectDb: s.db, gotDb: got === null ? null : Number(got.toFixed(2)), ok: got !== null && Math.abs(got - s.db) <= PROBE.toleranceDb };
     });
+    return { offsetDb: offset === null ? null : Number(offset.toFixed(2)), steps };
+  };
   const byForm = Object.fromEntries(PROBE.forms.map((f) => [f, check(f)]));
-  const valueForm = PROBE.forms.find((f) => byForm[f].every((s) => s.ok)) ?? null;
+  const valueForm = PROBE.forms.find((f) => byForm[f].steps.every((s) => s.ok)) ?? null;
   const pass = valueForm !== null;
+  const name = (f) => (f === 'db' ? 'dB' : 'linear');
+  const offText = (o) => (o === null || o < -150 ? 'silence' : `the tone is ${Math.abs(o)} dB off, more than ${PROBE.maxOffsetDb} dB, which no level setting explains`);
   const problems = pass
     ? []
-    : PROBE.forms.flatMap((f) => byForm[f].filter((s) => !s.ok).map((s) => `${f === 'db' ? 'dB' : 'linear'} clip, step ${s.step} (${s.expectDb} dB): got ${shown(s.gotDb)}`));
+    : PROBE.forms.flatMap((f) =>
+        byForm[f].steps
+          .filter((s) => !s.ok)
+          .map((s) => (s.step === 1 ? `${name(f)} clip, step 1 (${s.expectDb} dB): ${offText(byForm[f].offsetDb)}` : `${name(f)} clip, step ${s.step} (${s.expectDb} dB): got ${shown(s.gotDb)} against step 1`)),
+      );
+  const chosen = byForm[valueForm ?? 'db'];
   const r = levels?.ramp?.[valueForm ?? 'db'];
   const expectDb = PROBE.floorDb / 2;
-  const ramp = Number.isFinite(r) ? { expectDb, gotDb: Number(r.toFixed(2)), linearInDb: Math.abs(r - expectDb) <= 3 } : null;
-  return { pass, valueForm, steps: byForm[valueForm ?? 'db'], ramp, problems };
+  const rel = Number.isFinite(r) && chosen.offsetDb !== null ? r - chosen.offsetDb : null;
+  const ramp = rel !== null ? { expectDb, gotDb: Number(rel.toFixed(2)), linearInDb: Math.abs(rel - expectDb) <= 3 } : null;
+  return { pass, usable: pass && ramp?.linearInDb === true, valueForm, offsetDb: chosen.offsetDb, steps: chosen.steps, byForm, ramp, problems };
 }
