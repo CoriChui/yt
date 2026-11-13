@@ -4,14 +4,16 @@
 import { extname, isAbsolute, resolve } from 'node:path'
 import { findBannedWord, findEmDashes } from '../../tools/core/lib/text-rules.mjs'
 import { commitSpec, expandPath, gitCall, isInside, realish, targetHits, touchedPaths, unwrap, walk, withoutInputs } from './shell.mjs'
-import { codeHit } from './code.mjs'
+import { codeHit, interpreterFor, peelRunner } from './code.mjs'
 
 export { shellParts } from './shell.mjs'
 
 const ALLOW = { decision: 'allow' }
 const DEFAULT_RAW = ['raw', 'casts', 'voice']
-// What xargs may run that deletes, moves or empties the names it is fed.
-const XARGS_CHANGES = new Set(['rm', 'mv', 'shred', 'truncate', 'unlink', 'rmdir', 'srm', 'trash'])
+// What xargs may run that deletes, moves or empties the names it is fed, besides
+// what touchedPaths knows: a shell or an interpreter can do anything with them.
+const XARGS_CHANGES = new Set(['rm', 'mv', 'shred', 'truncate', 'unlink', 'rmdir', 'srm', 'trash', 'sh', 'bash', 'zsh', 'dash', 'ksh', 'fish', 'eval', 'source', '.'])
+const FED = '\uE002'
 // Listing commands that list the folder they run in when given no path.
 const LISTS_HERE = new Set(['ls', 'find', 'fd', 'tree', 'du'])
 // Files whose text people read, so the em-dash rule applies. Code is left alone.
@@ -113,7 +115,7 @@ export function decidePreBash(command, ctx, staged) {
       const t = targetHits(p.path, here, dirs, p.kind, vars)
       if (t !== null) { hit = resolve(here, expandPath(t)); break }
     }
-    if (!hit && inv?.via?.includes('xargs') && XARGS_CHANGES.has(inv.verb)) {
+    if (!hit && inv?.via?.includes('xargs') && xargsChanges(inv, words, here)) {
       hit = xargsHit(info.upstream ?? [], here, dirs, vars, inRaw(here))
       if (hit) why = `xargs ${inv.verb} would get names from there`
     }
@@ -130,6 +132,32 @@ export function decidePreBash(command, ctx, staged) {
   if (hit) return withWarning({ decision: 'deny', reason: `${hit} is or holds raw footage; it is never deleted, moved or overwritten by an agent${why ? ` (${why})` : ''}` }, ctx)
   if (push) return withWarning({ decision: 'ask', reason: 'pushing needs the owner\'s yes every time' }, ctx)
   return ALLOW
+}
+
+// The string xargs puts a name in place of (-I {}, -J %, -i, --replace), or null
+// when it adds the names at the end.
+function xargsReplace(words) {
+  const k = words.findIndex(w => w.split('/').at(-1) === 'xargs')
+  for (let i = k + 1; k >= 0 && i < words.length && words[i].startsWith('-'); i++) {
+    const w = words[i]
+    if (w === '-I' || w === '-J') return words[i + 1] ?? null
+    if (/^-[IJ]./.test(w)) return w.slice(2)
+    if (w === '-i' || w === '--replace') return '{}'
+    if (/^(?:-i|--replace=)./.test(w)) return w.replace(/^(?:-i|--replace=)/, '')
+    if (['-n', '-P', '-L', '-d', '-E', '-s', '-a', '-R', '-S'].includes(w)) i++
+  }
+  return null
+}
+
+// Whether what xargs runs changes the names it is fed: a shell or interpreter,
+// a verb on the list, or any command touchedPaths says changes a name in the
+// place xargs puts it (cp x NAME, sed -i ... NAME, git rm NAME).
+function xargsChanges(inv, words, here) {
+  const run = peelRunner(inv.verb, inv.args)
+  if (XARGS_CHANGES.has(run.verb) || interpreterFor(run.verb)) return true
+  const r = xargsReplace(words)
+  const args = r ? inv.args.map(a => a.replaceAll(r, FED)) : [...inv.args, FED]
+  return touchedPaths({ ...inv, args }, [], here).some(p => String(p.path).includes(FED))
 }
 
 // xargs that deletes what it is fed: a hit when it runs inside a raw folder, or

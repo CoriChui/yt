@@ -6,7 +6,7 @@
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { existsSync, realpathSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
-import { interpreterCode, interpreterFor } from './code.mjs'
+import { interpreterCode, interpreterFor, peelRunner, shellOuts } from './code.mjs'
 
 const CASELESS = process.platform === 'darwin'
 const SEPARATORS = new Set(['&&', '||', ';', '|', '|&', '&', '\n', '(', ')'])
@@ -136,6 +136,18 @@ export function shellParts(command) {
       continue
     }
     if ((c === '$' || c === '`') && substitutionAt(command, i)) { i = substitution(i); continue }
+    if (c === '$' && command[i + 1] === "'") {
+      // $'...': ANSI-C quoting, \n and the like stand for what they mean
+      let j = i + 2
+      let text = ''
+      const ESC = { n: '\n', t: '\t', r: '\r', a: '\x07', b: '\b', e: '\x1b', E: '\x1b', f: '\f', v: '\v' }
+      for (; j < command.length && command[j] !== "'"; j++) {
+        if (command[j] === '\\' && j + 1 < command.length) { j++; text += ESC[command[j]] ?? command[j] } else text += command[j]
+      }
+      word = (word ?? '') + text
+      i = j
+      continue
+    }
     if (c === "'" || c === '"') { quote = c; word ??= ''; continue }
     if (c === '\\' && i + 1 < command.length) {
       if (command[i + 1] === '\n') { i++; continue }
@@ -496,6 +508,16 @@ export function withoutInputs(args) {
   return out
 }
 
+// Files a simple command reads on stdin: `< file` and `<file`.
+function inputFiles(words) {
+  const out = []
+  words.forEach((w, i) => {
+    if (/^\d*<$/.test(w)) { if (words[i + 1] !== undefined) out.push(words[i + 1]) }
+    else if (/^\d*<[^<(]/.test(w)) out.push(w.replace(/^\d*</, ''))
+  })
+  return out
+}
+
 // What echo or printf prints, its words as written ($X stays $X), or null for
 // any other command. \n and \t become what they stand for.
 function printed(inv) {
@@ -559,6 +581,16 @@ export function walk(command, cwd, visit, depth = 0, vars = new Map([['HOME', [h
       return s.includes(UNSET) || s.includes(UNKNOWN) ? null : resolve(here, expandPath(s))
     }
     const fileText = word => (word === undefined ? undefined : written.get(key(word)))
+    // what the stage before this one prints into it, when the guard can read it:
+    // echo or printf text, or a file this command wrote that cat prints
+    const fed = []
+    if (before) {
+      const b = unwrap(before)
+      const p = printed(b)
+      if (p) fed.push(p)
+      if (b?.verb === 'cat') for (const f of operands(withoutInputs(b.args))) { const t = fileText(f); if (t !== undefined) fed.push(t) }
+    }
+    const stdinFiles = inputFiles(words).map(fileText).filter(t => t !== undefined)
     for (const s of words.subs ?? []) deeper(s)
     if (words.heredocs) {
       // the body runs when this command, or one it pipes into, is a shell reading stdin
@@ -576,32 +608,31 @@ export function walk(command, cwd, visit, depth = 0, vars = new Map([['HOME', [h
       if (inv?.verb === 'tee') targets.push(...operands(withoutInputs(inv.args)))
       for (const t of targets) { const k = key(t); if (k) written.set(k, content) }
     }
-    if (runsStdin(inv)) {
-      for (const s of hereStrings(words)) deeper(s)
-      const p = before && printed(unwrap(before))
-      if (p) deeper(p)
-    }
+    if (runsStdin(inv)) [...hereStrings(words), ...fed, ...stdinFiles].forEach(s => deeper(s))
     if (inv && (SHELLS.has(inv.verb) || SOURCES.has(inv.verb)) && (!SHELLS.has(inv.verb) || dashC(inv) < 0)) {
       const body = fileText(operands(withoutInputs(inv.args), ['-o', '-O'])[0])
       if (body !== undefined) deeper(body)
     }
     if (inv?.cmd.includes('/')) { const body = fileText(inv.cmd); if (body !== undefined) deeper(body) }
-    const it = inv && interpreterFor(inv.verb)
+    // uv run python -c ...: the interpreter behind a project runner
+    const run = inv && peelRunner(inv.verb, inv.args)
+    const it = run && interpreterFor(run.verb)
     if (it) {
-      const c = interpreterCode(it, withoutInputs(inv.args))
+      const c = interpreterCode(it, withoutInputs(run.args))
       const texts = [...c.inline]
       if (c.script) { const body = fileText(c.script); if (body !== undefined) texts.push(body) }
       if (c.stdin) {
         texts.push(...(words.heredocs ?? []).map(h => h.body), ...hereStrings(words))
         for (const up of info.upstream) texts.push(...(up.heredocs ?? []).map(h => h.body))
-        const p = before && printed(unwrap(before))
-        if (p) texts.push(p)
+        texts.push(...fed, ...stdinFiles)
       }
       info.code = texts.map(text => ({ lang: it.lang, text }))
+      // the shell commands the code runs (os.system, subprocess, execSync, system, backticks)
+      for (const t of texts) shellOuts(it.lang, t).forEach(s => deeper(s))
     }
     if (inv?.verb === 'eval') {
       // eval runs its words joined as shell: read them when they are literal
-      const args = withoutInputs(inv.args)
+      const args = withoutInputs(inv.args[0] === '--' ? inv.args.slice(1) : inv.args)
       const spelled = args.map(a => expandWord(a, vars, here))
       if (spelled.every(s => s.length === 1 && !s[0].includes(UNSET) && !s[0].includes(UNKNOWN))) deeper(spelled.map(s => s[0]).join(' '))
       else {
@@ -626,6 +657,8 @@ export function walk(command, cwd, visit, depth = 0, vars = new Map([['HOME', [h
         const v = new Map(vars)
         inv.args.slice(k + 2).forEach((a, i) => v.set(String(i), expandWord(a, vars, here)))
         deeper(inv.args[k + 1], v)
+        // still visited: xargs sh -c '...' feeds it names, and its own redirects write
+        visit(inv, words, here, vars, info)
         return
       }
     }

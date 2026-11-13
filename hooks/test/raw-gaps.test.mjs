@@ -159,3 +159,68 @@ test('review probe cases keep their verdicts', () => {
   allowRoot.forEach(c => allow(c))
   allowCasts.forEach(c => allow(c, inCasts()))
 })
+
+// Fix round 1 (review of 2026-11-13): variants that still leaked, and normal cast analysis that was blocked.
+test('xargs running a shell, an interpreter or any changing verb on names from raw is denied', () => {
+  for (const cmd of [`find casts | xargs sh -c 'rm {}'`, `find casts | xargs -I{} sh -c 'rm {}'`, `find casts -print0 | xargs -0 bash -c 'rm "$@"' _`,
+    `find casts | xargs python3 -c "import os, sys; os.remove(sys.argv[1])"`, 'find casts | xargs cp /tmp/x', 'find casts | xargs -I{} cp /tmp/x {}',
+    'find casts | xargs sed -i "" s/a/b/', "find casts | xargs perl -pi -e 's/a/b/'", 'find casts | xargs git rm', 'find casts | xargs ln -sf /tmp/x',
+    'find casts | xargs tee', 'find casts | xargs truncate -s 0']) deny(cmd)
+  for (const cmd of ['find build | xargs rm', 'git diff --name-only | xargs rm', 'find casts | xargs wc -l', 'find casts | xargs grep -l x',
+    'find casts | xargs -I{} cp {} /tmp/', 'find casts | xargs cp -t /tmp/x', 'find casts | xargs ffprobe']) allow(cmd)
+})
+
+test('code attached to its flag is read: -c"..." and -e\'...\'', () => {
+  for (const cmd of [`python3 -c"import os; os.remove('casts/a.cast')"`, `perl -e'unlink "casts/a.cast"'`, `ruby -e'File.unlink("casts/a.cast")'`,
+    `node -e'require("fs").rmSync("casts", {recursive: true})'`, `node --eval='require("fs").unlinkSync("casts/a.cast")'`, `perl -ne'unlink "casts/a.cast"'`]) deny(cmd)
+  allow(`python3 -c"print(open('casts/a.cast').read())"`)
+})
+
+test('runners and other runtimes: uv run, poetry run, bun -e, deno eval', () => {
+  for (const cmd of [`uv run python -c "import os; os.remove('casts/a.cast')"`, `uv run --with rich python3 -c "import shutil; shutil.rmtree('raw')"`,
+    `poetry run python -c "import os; os.remove('casts/a.cast')"`, `bun -e "require('fs').rmSync('casts', {recursive: true})"`,
+    `deno eval "Deno.removeSync('casts/a.cast')"`]) deny(cmd)
+  allow(`uv run python -c "print(open('casts/a.cast').read())"`)
+})
+
+test('a shell-out from inline code is read as shell', () => {
+  for (const cmd of [`python3 -c "import os; os.system('rm casts/a.cast')"`, `python3 -c "import subprocess; subprocess.run(['rm', '-rf', 'raw'])"`,
+    `python3 -c "import subprocess; subprocess.check_call('rm casts/a.cast', shell=True)"`, `node -e "require('child_process').execSync('rm -rf casts')"`,
+    `node -e "require('child_process').spawnSync('rm', ['casts/a.cast'])"`, `perl -e 'system("rm casts/a.cast")'`, 'perl -e \'`rm casts/a.cast`\'',
+    `ruby -e 'system("rm", "casts/a.cast")'`]) deny(cmd)
+  allow(`python3 -c "import subprocess; subprocess.run(['ffprobe', 'casts/a.cast'])"`)
+  allow(`node -e "require('child_process').execSync('ls casts')"`)
+})
+
+test('normal cast analysis from the video root is allowed: raw read or copied from, written elsewhere', () => {
+  for (const cmd of [
+    `python3 -c "import os, shutil; shutil.copy('casts/a.cast', os.environ['TMPDIR'])"`,
+    `python3 -c "import os, subprocess; subprocess.run(['ffprobe','casts/a.cast'], stdout=open(os.devnull,'w'))"`,
+    "python3 - out.json <<'EOF'\nimport json, sys\nout = sys.argv[1]\nlines = open('casts/a.cast').read().splitlines()\nwith open(out, 'w') as f:\n    json.dump(len(lines), f)\nEOF",
+    `node -e "const fs = require('fs'), path = require('path'); const s = fs.readFileSync('casts/a.cast', 'utf8'); fs.writeFileSync(path.join(process.cwd(), 'build', 'n.txt'), String(s.length))"`,
+    `python3 -c "open('/dev/null', 'w').write(open('casts/a.cast').read())"`,
+  ]) allow(cmd)
+  // a raw path that names files a write then gets is still a hit
+  deny("python3 - <<EOF\nimport glob, os\nfor f in glob.glob('casts/*.cast'):\n    os.remove(f)\nEOF")
+  deny(`python3 -c "import os; d = 'casts'; [os.remove(os.path.join(d, f)) for f in os.listdir(d)]"`)
+})
+
+test('inside raw, a call name that is only in a string, a regex or a comment does not deny', () => {
+  for (const cmd of [`perl -ne 'print unless /unlink/' a.cast`, `python3 -c "print('os.remove(x)')"`, `node -e "console.log('fs.rmSync(x)')"`,
+    "python3 - <<'EOF'\n# never os.remove(anything) here\nprint(open('a.cast').read())\nEOF", `ruby -ne 'puts $_ if /unlink\\(/' a.cast`,
+    `python3 -c "import os; print(open(os.devnull, 'w'))"`]) allow(cmd, inCasts())
+  deny(`perl -ne 'unlink if /x/' a.cast`, inCasts())
+})
+
+test('a script written in this command and fed to a shell on stdin is read', () => {
+  deny('cat > /tmp/x.sh <<EOF\nrm casts/a.cast\nEOF\nbash < /tmp/x.sh')
+  deny('cat > /tmp/x.sh <<EOF\nrm casts/a.cast\nEOF\ncat /tmp/x.sh | bash')
+  allow('cat > /tmp/x.sh <<EOF\nrm casts/a.cast\nEOF\ncat /tmp/x.sh | wc -l')
+})
+
+test("eval -- and eval $'...' are read too", () => {
+  deny('eval -- "rm casts/a.cast"')
+  deny("eval $'rm casts/a.cast'")
+  deny("eval $'cd casts\\nrm a.cast'")
+  allow("eval $'echo hi'")
+})
