@@ -59,6 +59,16 @@ test('musicBed: the render follows dbAt(points, t) within 0.5 dB and the fade-in
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
+test('musicBed: a steep ramp late in a long cue does not silence the start (0 times a huge power is not a number)', { skip }, () => {
+  const dir = tmp('music-long');
+  const tone = sineFile(dir, 50);
+  const bed = musicBed({ media: { T: tone }, music: [{ src: 'T', from: 1, to: 1, gain: -6, fadeIn: 0, fadeOut: 0, inSec: 0 }] }, [41], path.join(dir, 'bed.wav'), { speech: [{ start: 37.6, end: 38.7 }], duck: DUCK });
+  assert.ok(rmsBetween(bed.file, 1, 2) > -35, `the first seconds play, got ${rmsBetween(bed.file, 1, 2)} dB`);
+  assert.ok(rmsBetween(bed.file, 19, 21) > -35, 'and so does the middle');
+  assert.ok(rmsBetween(bed.file, 38, 38.5) < -55, 'held at the floor under speech');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
 test('musicBed: reused when nothing changed, redone when the speech or the duck changes', { skip }, () => {
   const dir = tmp('music-stamp');
   const tone = sineFile(dir, 12);

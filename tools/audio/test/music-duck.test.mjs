@@ -93,8 +93,8 @@ test('dbAt: linear in dB between points, the end values outside', () => {
   near(dbAt(pts, 9), -20);
 });
 
-// A tiny evaluator: the expression uses only between(), +, *, - and pow(), so JS can run it as it is.
-const evalExpr = (expr, t) => new Function('t', 'between', 'pow', `return ${expr};`)(t, (x, a, b) => (x >= a && x <= b ? 1 : 0), Math.pow);
+// A tiny evaluator: the expression uses only between(), clip(), +, *, - and pow(), so JS can run it as it is.
+const evalExpr = (expr, t) => new Function('t', 'between', 'pow', 'clip', `return ${expr};`)(t, (x, a, b) => (x >= a && x <= b ? 1 : 0), Math.pow, (x, a, b) => Math.min(b, Math.max(a, x)));
 
 test('envelopeExpr: a flat sum of between() segments that matches dbAt at 50 times', () => {
   const pts = musicEnvelope(cue, speech, duck);
@@ -104,6 +104,13 @@ test('envelopeExpr: a flat sum of between() segments that matches dbAt at 50 tim
     const rel = 0.137 + k * 0.397; // seconds from the cue start, off the breakpoints
     near(evalExpr(expr, rel), 10 ** (dbAt(pts, 100 + rel) / 20), 1e-4);
   }
+});
+
+test('envelopeExpr: finite at every time, even far from a steep ramp (a segment off its range must be exactly 0, never 0 * infinity)', () => {
+  const pts = musicEnvelope({ startSec: 0, durSec: 41, gain: -6, fadeIn: 0, fadeOut: 0, underVoice: false }, [{ start: 37.6, end: 38.7 }], duck);
+  const expr = envelopeExpr(pts, 0);
+  for (const t of [0, 1, 10, 20.5, 30, 37.4, 37.55, 38, 39, 41]) assert.ok(Number.isFinite(evalExpr(expr, t)), `finite at ${t}`);
+  near(evalExpr(expr, 5), 10 ** (-6 / 20), 1e-6);
 });
 
 test('speechIntervals: each heard word inside a piece moves with the piece; words outside any piece are dropped', () => {

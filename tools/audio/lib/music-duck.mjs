@@ -133,7 +133,9 @@ export function envelopeExpr(points, t0) {
     // a segment stops a hair short of its end so the next one starts alone
     var stop = i < points.length - 1 ? to - 0.000001 : to;
     var slope = (b.db - a.db) / (to - from);
-    var level = a.db === b.db ? num(a.db) : num(a.db) + '+' + num(slope) + '*(t-' + num(from) + ')';
+    // t is clipped to the segment, so outside it the power stays finite (0 times infinity is not a number, and it would
+    // silence everything it is summed with)
+    var level = a.db === b.db ? num(a.db) : num(a.db) + '+' + num(slope) + '*(clip(t,' + num(from) + ',' + num(to) + ')-' + num(from) + ')';
     parts.push('between(t,' + num(from) + ',' + num(stop) + ')*pow(10,(' + level + ')/20)');
   }
   return parts.length ? parts.join('+') : '1';

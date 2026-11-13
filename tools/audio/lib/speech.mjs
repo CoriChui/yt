@@ -21,13 +21,20 @@ export function speechIntervals({ pieces, words }) {
 }
 
 /**
+ * The speech of a voice plan (voicePlan's result: file and pieces) as timeline intervals: the heard words named by the
+ * recording's timing, each moved to the timeline with its piece. The one place the words are loaded.
+ */
+export function speechOfPlan({ config, plan }) {
+  const timing = loadTiming(config, { voiceFile: plan.file });
+  const words = JSON.parse(fs.readFileSync(timing.words, 'utf8'));
+  return speechIntervals({ pieces: plan.pieces, words });
+}
+
+/**
  * The speech of the cut's voice recording as timeline intervals, or null when the cut has no voice file. read is the cut as
  * readCut gives it. Throws what voicePlan throws when the voice is set but not timed yet.
  */
 export function speechOf({ root, config, raw, read }) {
   const plan = voicePlan({ root, config, raw }, read);
-  if (!plan) return null;
-  const timing = loadTiming(config, { voiceFile: plan.file });
-  const words = JSON.parse(fs.readFileSync(timing.words, 'utf8'));
-  return speechIntervals({ pieces: plan.pieces, words });
+  return plan ? speechOfPlan({ config, plan }) : null;
 }

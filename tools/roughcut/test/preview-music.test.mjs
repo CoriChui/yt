@@ -27,7 +27,7 @@ function levelBetween(file, from, to) {
 
 const say = (text, t0) => text.split(' ').map((word, i) => ({ word, start: +(t0 + i * 0.4).toFixed(3), end: +(t0 + i * 0.4 + 0.3).toFixed(3) }));
 
-function project() {
+function project(over = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-prev-music-'));
   const root = path.join(dir, 'video');
   const out = path.join(dir, 'Movies');
@@ -40,13 +40,14 @@ function project() {
   const voice = path.join(out, 'v', 'audio', 'take1.wav');
   ff(['-f', 'lavfi', '-i', "aevalsrc=if(between(t\\,5\\,6.4)\\,0.5*sin(2*PI*1000*t)\\,0):s=48000:d=9", voice]);
   const music = path.join(dir, 'music.wav');
-  ff(['-f', 'lavfi', '-i', 'sine=frequency=440:duration=10:sample_rate=48000', music]);
+  ff(['-f', 'lavfi', '-i', 'sine=frequency=440:duration=50:sample_rate=48000', music]);
   ff(['-f', 'lavfi', '-i', 'sine=frequency=900:duration=0.3:sample_rate=48000', '-af', 'volume=7', path.join(out, 'v', 'memes', 'test-fixture-meme.wav')]);
   const cut = {
     name: 'Music preview', fps: 30, width: 320, height: 180, media: { A: clip, M: music },
     beats: [{ label: 'Quiet', src: 'A', in: 0, dur: 2 }, { label: 'Said', src: 'A', in: 4, dur: 2, voice: 'one two three' }, { label: 'After', src: 'A', in: 6, dur: 4 }],
     music: [{ src: 'M', from: 1, to: 3, gain: -6, fadeIn: 0, fadeOut: 0 }],
     sfx: [{ at: 1.5, file: 'test-fixture-meme.wav', gain: 0, meme: 'fixture-meme' }],
+    ...over,
   };
   const file = path.join(root, 'cut.json');
   fs.writeFileSync(file, JSON.stringify(cut));
@@ -83,4 +84,30 @@ test('a draft voice counts each piece as one stretch of speech for the music', {
   preview(p.ctx(), { run: () => {}, voiceOverride: { file: path.join(p.out, 'v', 'audio', 'take1.wav'), pieces } });
   const stamp = JSON.parse(fs.readFileSync(path.join(p.out, 'v', 'preview', 'parts', 'music-bed.wav.json'), 'utf8'));
   assert.deepEqual(stamp[2], [{ start: 2.5, end: 3.5 }]);
+});
+
+test('the duck lines up with the voice when beats are not whole frames (40 beats of 1.01 s at 30 fps)', { skip, timeout: 180000 }, () => {
+  const beats = Array.from({ length: 40 }, (_, i) => ({ label: `b${i + 1}`, src: 'A', in: 0, dur: 1.01, ...(i === 37 ? { voice: 'one two three' } : {}) }));
+  const p = project({ beats, music: [{ src: 'M', from: 1, to: 40, gain: -6, fadeIn: 0, fadeOut: 0 }], sfx: [] });
+  // the voice line is beat 38; its first word is 1 frame plus 0.2333 s into the beat, which starts after 37 preview beats of
+  // 1.01 s (the timeline's beats are 30 frames each, so on the timeline clock the word would be 0.37 s early)
+  const word = 37 * 1.01 + 1 / 30 + (5.0 - 143 / 30);
+  const r = preview(p.ctx());
+  const bed = path.join(p.out, 'v', 'preview', 'parts', 'music-bed.wav');
+  // the bed is a sine cue held at the floor under speech: it drops out where the duck starts (about 0.03 s before the word)
+  const sd = spawnSync('ffmpeg', ['-v', 'info', '-nostats', '-i', bed, '-af', 'silencedetect=n=-50dB:d=0.3', '-f', 'null', '-'], { encoding: 'utf8' }).stderr;
+  const start = Number(/silence_start: ([\d.]+)/.exec(sd)?.[1]);
+  assert.ok(Math.abs(start - word) <= 1 / 30 + 0.04, `the duck is down at ${start}, the voice word is at ${word}`);
+  assert.equal(r.voice, 1);
+});
+
+test('musicBed:false without out writes <cut>-nomusic.mp4 and leaves the normal preview alone', { skip, timeout: 180000 }, () => {
+  const p = project();
+  const full = preview(p.ctx());
+  const before = fs.statSync(full.dest).mtimeMs;
+  const bare = preview(p.ctx(), { musicBed: false });
+  assert.equal(path.basename(bare.dest), 'cut-nomusic.mp4');
+  assert.notEqual(bare.dest, full.dest);
+  assert.equal(fs.statSync(full.dest).mtimeMs, before);
+  assert.ok(levelBetween(full.dest, 0.3, 1.0) > -30);
 });

@@ -21,9 +21,8 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { musicSettings } from '../audio/lib/music-library.mjs';
-import { loadTiming } from '../audio/lib/retime.mjs';
-import { peakDb, sfxBed } from '../audio/lib/sfx.mjs';
-import { speechIntervals } from '../audio/lib/speech.mjs';
+import { peakDb, sfxBed, toPreviewTime } from '../audio/lib/sfx.mjs';
+import { speechOfPlan } from '../audio/lib/speech.mjs';
 import { readCut } from './lib/cut.mjs';
 import { focusDir, pickFocus } from './focus.mjs';
 import { memeBeatGains } from './lib/meme-levels.mjs';
@@ -75,7 +74,7 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
   // the letterbox of footage that does not fill the frame is the one backdrop's edge colour, not a separate paper colour
   const pad = edgeHex(backdropOf(config.look.motion?.backdrop));
   const parts = path.join(DIR, 'parts');
-  const dest = out ? path.resolve(out) : path.join(DIR, `${path.basename(listFile, '.json')}${useFocus ? '-focus' : ''}.mp4`);
+  const dest = out ? path.resolve(out) : path.join(DIR, `${path.basename(listFile, '.json')}${useFocus ? '-focus' : ''}${withMusic ? '' : '-nomusic'}.mp4`);
   fs.mkdirSync(parts, { recursive: true });
   // the voice's peak, measured once: the memes (clips and sounds) are held under it
   const voiceSrc = voice ? voice.file : voiceFile({ root: root ?? path.dirname(listFile), config });
@@ -130,12 +129,13 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
   const previewStarts = lens.map((_, i) => lens.slice(0, i).reduce((a, b) => a + b, 0));
   // the music ducks around the voice's words (the same envelope as the studio and Resolve); a draft voice has no words yet,
   // so each of its pieces counts as one stretch of speech. musicBed false: no bed at all (the studio plays the music itself).
+  const tl = starts.map((s) => s.start);
   let bed = null;
   if (withMusic && cut.music?.length) {
     const speech = voiceOverride
       ? piecePlaces(voice?.pieces ?? [], { fps: cut.fps, previewStarts, timelineStarts: starts.map((s) => s.startFrame) }).map((p) => ({ start: p.at, end: p.at + p.dur }))
       : voice
-        ? speechIntervals({ pieces: voice.pieces, words: JSON.parse(fs.readFileSync(loadTiming(config, { voiceFile: voice.file }).words, 'utf8')) })
+        ? speechOfPlan({ config, plan: voice }).map((x) => ({ start: toPreviewTime(x.start, tl, previewStarts), end: toPreviewTime(x.end, tl, previewStarts) }))
         : null;
     bed = musicBed(cut, lens, path.join(parts, 'music-bed.wav'), { speech, duck: musicSettings(config).duck });
   }
