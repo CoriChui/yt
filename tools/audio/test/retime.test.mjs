@@ -310,13 +310,14 @@ test('retime --write moves the sound cues after a grown beat by its growth; cues
   ]), voiceSpans(WORDS, PARAS, CUT.beats), CFGC)
   assert.deepEqual(plan.cut.sfx, [{ at: 1, file: 'a.wav' }, { at: 4, file: 'b.wav' }, { at: r3(6 + GROW), file: 'c.wav', gain: -9 }])
   assert.deepEqual(plan.cues, [{ at: 6, to: r3(6 + GROW), beat: 4, file: 'c.wav' }])
-  assert.match(plan.report, /1 sound cue move with their beats \(the first: c\.wav/)
+  assert.match(plan.report, /1 sound cue moves with its beat \(the first: c\.wav/)
 })
 
 test('a cue exactly at a beat boundary moves with the later beat; one at or past the end moves by the whole growth', () => {
   const plan = retimePlan(withCues([{ at: 5, file: 'edge.wav' }, { at: 10, file: 'end.wav' }, { at: 9.5, file: 'last.wav' }]), voiceSpans(WORDS, PARAS, CUT.beats), CFGC)
   assert.deepEqual(plan.cut.sfx.map((c) => c.at), [r3(5 + GROW), r3(10 + GROW), r3(9.5 + GROW)])
   assert.deepEqual(plan.cues.map((c) => c.beat), [4, 6, 5])
+  assert.match(plan.report, /3 sound cues move with their beats/)
 })
 
 test('two grown beats: a cue after both moves by the sum', () => {

@@ -128,7 +128,7 @@ export function retimePlan(raw, spans, { lead, tail, config = null, sourceLen = 
   const voiceAts = beats.filter((b) => b.set.voiceAt).length;
   if (voiceAts) lines.push(`voiceAt ${lead} s (the lead) set on ${voiceAts} beat${voiceAts > 1 ? 's' : ''}`);
   lines.push(added ? `the cut grows from ${fmtTimeline(total)} to ${fmtTimeline(total + added / fps)}` : `the cut stays ${fmtTimeline(total)} long`);
-  if (cues.length) lines.push(`${cues.length} sound cue${cues.length > 1 ? 's' : ''} move with their beats (the first: ${cues[0].file} ${fmtTimeline(parseTime(cues[0].at, 'at'))} -> ${fmtTimeline(cues[0].to)})`);
+  if (cues.length) lines.push(`${cues.length === 1 ? '1 sound cue moves with its beat' : `${cues.length} sound cues move with their beats`} (the first: ${cues[0].file} ${fmtTimeline(parseTime(cues[0].at, 'at'))} -> ${fmtTimeline(cues[0].to)})`);
   return { cut, beats, cues, changed, report: lines.join('\n') };
 }
 
