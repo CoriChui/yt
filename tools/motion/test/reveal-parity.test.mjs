@@ -102,9 +102,28 @@ test('hfReveals reads data-at words, the lit time and the lit words the same way
   assert.deepEqual(hfReveals(wordsHtml('x'), { fps: 30, tokens, seconds: 1 }), { words: [{ text: 'x', frame: 1, lit: false }], litFrame: null })
 })
 
+test('hfReveals lights the words the browser colours: data-lit-at on the word or a parent, never the class alone', () => {
+  const lit = (at, text) => `<span class="w" data-at="0" data-lit-at="${at}" data-lit="--h-quote">${text}</span>`
+  // the class is not what the browser colours: a word with class lit and no data-lit-at stays unlit
+  const wrong = hfReveals(`<span class="w lit" data-at="0">a</span>${lit(0.5, 'b')}`, { fps: 30, tokens, seconds: 2 })
+  assert.deepEqual(wrong.words.map(w => w.lit), [false, true])
+  const parent = hfReveals(`<span data-lit-at="0.5" data-lit="--h-quote">${wordsHtml('c d')}</span>${wordsHtml('e')}`, { fps: 30, tokens, seconds: 2 })
+  assert.deepEqual(parent.words.map(w => w.lit), [true, true, false])
+  assert.equal(parent.litFrame, 16)
+})
+
+test('hfReveals takes the earliest lit frame over the page, not the first in page order', () => {
+  const lit = (at, text) => `<span class="w" data-at="0" data-lit-at="${at}" data-lit="--h-quote">${text}</span>`
+  const r = hfReveals(`${lit(1, 'a')} ${lit(0.5, 'b')} ${lit(3, 'c')}`, { fps: 30, tokens, seconds: 2 })
+  assert.equal(r.litFrame, 16)
+  assert.deepEqual(r.words.map(w => w.lit), [true, true, false], 'a word that lights after the shot ends is not lit')
+})
+
 test('hfReveals waits for a parent entrance or fade, and has no frame past the end of the shot', () => {
   const late = `<div data-enter="label" data-at="0.5">${wordsHtml('Hi', { at: 0.1 })}</div><div data-fade-at="1"><b>${wordsHtml('yo', { at: 0 })}</b></div>`
   assert.deepEqual(pairs(hfReveals(late, { fps: 30, tokens, seconds: 2 })), [['Hi', 16], ['yo', 31]])
+  // a show is a step that lands on the frame exactly at its time, as the browser does (hf-kit.test.mjs) and Remotion's t >= s
+  assert.deepEqual(pairs(hfReveals(`<span data-show-at="0.4">${wordsHtml('q')}</span>`, { fps: 30, tokens, seconds: 2 })), [['q', 12]])
   const end = `${wordsHtml('in out', { at: 0.5, step: 1 })}<span class="w lit" data-at="0" data-lit-at="1.5" data-lit="--h-quote">z</span>`
   const r = hfReveals(end, { fps: 30, tokens, seconds: 1 })
   assert.deepEqual(pairs(r), [['in', 16], ['out', null], ['z', 1]])
@@ -122,7 +141,9 @@ test('assertParity passes on the same reveals and fails on a late heading entran
   const lateEnter = hfReveals(`<div data-enter="label" data-at="0.5">${wordsHtml('Hi there', { at: 0.1, step: 0.05 })}</div>${wordsHtml('Go', { at: 0.25 })}`, { fps: 30, tokens, seconds: 1 })
   assert.throws(() => assertParity(remo, lateEnter, 'card'), /Hi/)
   const w = (text, frame, lit = false) => ({ text, frame, lit })
-  assertParity({ words: [w('a', null)], litFrame: null }, { words: [w('a', null)], litFrame: null }, 'both null')
+  assertParity({ words: [w('a', 3), w('b', null)], litFrame: null }, { words: [w('a', 3), w('b', null)], litFrame: null }, 'both null')
+  assert.throws(() => assertParity({ words: [w('a', null)], litFrame: null }, { words: [w('a', null)], litFrame: null }, 'none'), /none.*no word shows/s)
+  assert.throws(() => assertParity({ words: [], litFrame: null }, { words: [], litFrame: null }, 'empty'), /empty.*no word shows/s)
   assert.throws(() => assertParity({ words: [w('a', 3)], litFrame: null }, { words: [w('a', null)], litFrame: null }, 'one null'), /one null/)
   assert.throws(() => assertParity({ words: [w('a', 3)], litFrame: 5 }, { words: [w('a', 3)], litFrame: null }, 'lit'), /lit/)
   assert.throws(() => assertParity({ words: [w('a', 3, true), w('b', 4)], litFrame: 5 }, { words: [w('a', 3), w('b', 4, true)], litFrame: 5 }, 'which'), /which/)

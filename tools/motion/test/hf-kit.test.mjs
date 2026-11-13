@@ -337,6 +337,22 @@ test('with real GSAP, a frame is the same whatever was seen before it: an entran
   }
 })
 
+test('with real GSAP, a show lands on the frame exactly at its time, like the Remotion closing quote mark (t >= s)', async () => {
+  const { gsap } = await import('gsap')
+  for (const [s, f] of [[0.4, 12], [1.2, 36], [0.1, 3]]) {
+    const at = frame => {
+      const root = fakeRoot(`<span data-show-at="${s}">x</span>`)
+      root.els[0].opacity = 0
+      const tl = gsap.timeline({ paused: true })
+      schedule(tl, root, TOKENS, { fps: 30, seconds: 2 })
+      tl.seek(frame / 30)
+      return root.els[0].opacity
+    }
+    assert.equal(at(f - 1), 0, `${s} s: hidden the frame before`)
+    assert.equal(at(f), 1, `${s} s: shown on frame ${f}, whose time is ${s} s`)
+  }
+})
+
 test('only the first tween of a property on an element draws its start on creation; later ones wait for their time', () => {
   const html = `<div ${enterAttrs({ at: 0.05 })} data-dim-at="2.1"></div><span data-fade-at="0.4" data-dim-at="1">y</span>`
   const { calls, root } = run(html)

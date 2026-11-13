@@ -224,17 +224,23 @@ const ramp = (t, at, dur) => Math.min(1, Math.max(0, (t - at) / dur))
  * When a HyperFrames page shows each word, read from the times it schedules. Every `.w[data-at]` element in page order (its text
  * unescaped) fades over `tokens.text.opacitySec`; every parent `[data-enter]` fades over `tokens.fade[kind]`, a parent
  * `[data-fade-at]` over `tokens.text.opacitySec`, a parent `[data-show-at]` steps on at its time. A word shows on the first frame
- * where the product of those is over VISIBLE, or null past the end of the shot. `litFrame` is the first frame after the first
- * `data-lit-at`, null past the end; a word is `lit` when it or a parent has class `lit` and the page lights inside the shot.
+ * where the product of those is over VISIBLE, or null past the end of the shot. The browser colours every `[data-lit-at]`
+ * element on the first frame after its time, so a word is `lit` when it or a parent lights inside the shot, and `litFrame` is
+ * the earliest such frame over the whole page, or null.
  */
 export function hfReveals(html, { fps = 30, tokens, seconds } = {}) {
   const total = framesOf(seconds, fps)
   const fade = tokens.text.opacitySec
   const all = elements(html)
   const classes = el => (el.attrs.class ?? '').split(/\s+/)
-  const firstLit = [...all].sort((a, b) => a.seq - b.seq).find(el => el.attrs['data-lit-at'] !== undefined)
-  let litFrame = firstLit ? firstFrameAfter(Number(firstLit.attrs['data-lit-at']), fps) : null
-  if (litFrame !== null && litFrame >= total) litFrame = null
+  // the frame each element lights on inside the shot, or null
+  const lightsOn = el => {
+    if (el.attrs['data-lit-at'] === undefined) return null
+    const f = firstFrameAfter(Number(el.attrs['data-lit-at']), fps)
+    return f < total ? f : null
+  }
+  const litFrames = all.map(lightsOn).filter(f => f !== null)
+  const litFrame = litFrames.length ? Math.min(...litFrames) : null
   const words = []
   for (const el of all) {
     if (el.attrs['data-at'] === undefined || !classes(el).includes('w')) continue
@@ -264,7 +270,7 @@ export function hfReveals(html, { fps = 30, tokens, seconds } = {}) {
     }
     let frame = from
     while (frame < total && !(parts.reduce((o, f) => o * f(frame / fps), 1) > VISIBLE)) frame++
-    const lit = litFrame !== null && [el, ...ancestors(el)].some(p => classes(p).includes('lit'))
+    const lit = [el, ...ancestors(el)].some(p => lightsOn(p) !== null)
     words.push({ text: unescape(el.text), frame: frame < total ? frame : null, lit })
   }
   return { words, litFrame }
@@ -272,9 +278,11 @@ export function hfReveals(html, { fps = 30, tokens, seconds } = {}) {
 
 /**
  * Fails unless the Remotion and HyperFrames reveals match: the same words in the same order, each on the same frame, the same
- * words lit, and the same `litFrame`. A null (never inside the shot) passes only when it is null on both sides.
+ * words lit, and the same `litFrame`. A null (never inside the shot) passes only when it is null on both sides. A Remotion side
+ * where no word shows proves nothing, so it fails too.
  */
 export function assertParity(remotion, hf, label) {
+  if (!remotion.words.some(w => w.frame !== null)) assert.fail(`${label}: no word shows inside the shot on Remotion, so there is nothing to compare`)
   const out = []
   const shown = w => `"${w.text}"`
   if (remotion.words.length !== hf.words.length) out.push(`word count: Remotion ${remotion.words.length} [${remotion.words.map(shown).join(' ')}], HyperFrames ${hf.words.length} [${hf.words.map(shown).join(' ')}]`)
