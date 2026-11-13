@@ -1,5 +1,5 @@
 // One HyperFrames shot of a motion list: its scene module builds a project in a temp folder, the media its props
-// name are linked in, the pinned engine renders it, and the result is checked against the profile before it is
+// name are copied in after the scene's files (a clone on APFS, so free), the pinned engine renders it, and the result is checked against the profile before it is
 // moved into place. A failure leaves nothing at the shot's file.
 //
 // The scene contract: tools/motion/hf/<Scene>/scene.mjs exports build(props, ctx) -> { files: { [relPath]: string | Buffer } }
@@ -44,15 +44,19 @@ export function mediaNames(props, publicDir) {
   return [...out].sort()
 }
 
-// a hard link where possible (same disk, no copy), else a copy; a folder is linked file by file
-function linkInto(src, dest) {
+/**
+ * Copies a media file (or a folder, file by file) into the project: a clone where the disk can (APFS: no bytes
+ * copied), else a plain copy. Never a hard link: a write into the project would then go through to the owner's recording.
+ */
+export function copyInto(src, dest) {
   if (fs.statSync(src).isDirectory()) {
     fs.mkdirSync(dest, { recursive: true })
-    for (const f of fs.readdirSync(src)) linkInto(path.join(src, f), path.join(dest, f))
+    for (const f of fs.readdirSync(src)) copyInto(path.join(src, f), path.join(dest, f))
     return
   }
   fs.mkdirSync(path.dirname(dest), { recursive: true })
-  try { fs.linkSync(src, dest) } catch { fs.copyFileSync(src, dest) }
+  // COPYFILE_FICLONE clones when it can and copies when it can't
+  fs.copyFileSync(src, dest, fs.constants.COPYFILE_FICLONE)
 }
 
 /** Size, fps and frame count of a render's picture by ffprobe, or null when it can't be read. */
@@ -93,7 +97,7 @@ const firstLines = s => String(s ?? '').trim().split('\n').slice(0, 5).join('\n'
  * Renders one HyperFrames job to t.file: a video, or with `still` one PNG of frame t.frame. t is a render.mjs job
  * ({ shot, comp, props, file, frame }). Throws a MotionError that starts with the shot's name.
  */
-export async function renderHfShot({ t, still, profile, hfDir, publicDir }) {
+export async function renderHfShot({ t, still, profile, hfDir, publicDir, workers = null }) {
   const fps = t.props.format.fps
   const frame = { ...hfFrame(t.props.format, profile), fps }
   const seconds = t.props.seconds
@@ -101,11 +105,9 @@ export async function renderHfShot({ t, still, profile, hfDir, publicDir }) {
   const ext = path.extname(t.file)
   const part = `${t.file}.part${ext}`
   try {
-    const media = {}
-    for (const name of mediaNames(t.props, publicDir)) {
-      linkInto(path.join(publicDir, name), path.join(project, name))
-      media[name] = path.join(project, name)
-    }
+    // where each media file will sit in the project; they are copied in after the scene's own files are written
+    const names = mediaNames(t.props, publicDir)
+    const media = Object.fromEntries(names.map(name => [name, path.join(project, name)]))
     const mod = await import(pathToFileURL(hfSceneFile(hfDir, t.comp)).href)
     if (typeof mod.build !== 'function') fail(`scene ${t.comp} has no build(props, ctx) export`)
     let built
@@ -117,8 +119,12 @@ export async function renderHfShot({ t, still, profile, hfDir, publicDir }) {
     const files = built?.files
     if (!files || typeof files !== 'object' || !(typeof files['index.html'] === 'string' || Buffer.isBuffer(files['index.html']))) fail(`scene ${t.comp} gave no index.html in its files`)
     writeProject(project, files)
+    for (const name of names) {
+      if (fs.existsSync(media[name])) fail(`scene ${t.comp} wrote ${name}, which is a media path; a scene never writes its media`)
+      copyInto(path.join(publicDir, name), media[name])
+    }
     needEngine()
-    renderProject({ dir: project, out: part, ...frame, seconds, quality: profile.hfQuality ?? 'high', still: still ? t.frame / fps : null })
+    renderProject({ dir: project, out: part, ...frame, seconds, quality: profile.hfQuality ?? 'high', still: still ? t.frame / fps : null, workers })
     const bad = renderMismatch(probeRender(part), { ...frame, frames: Math.round(seconds * fps), profile: profile.name }, still)
     if (bad) fail(bad)
     fs.renameSync(part, t.file)

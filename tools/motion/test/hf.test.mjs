@@ -63,6 +63,15 @@ test('renderProject calls the CLI with render, the frame args and HF_ENV merged 
   assert.equal(fs.readFileSync(out, 'utf8'), 'video')
 })
 
+test('renderProject passes --workers only when it is asked for', () => {
+  const asked = fakeRun()
+  renderProject({ dir: tmp(), out: path.join(tmp(), 'a.mp4'), width: 1920, height: 1080, fps: 30, seconds: 1, workers: 3, run: asked.run })
+  assert.equal(asked.calls[0].args[asked.calls[0].args.indexOf('--workers') + 1], '3')
+  const auto = fakeRun()
+  renderProject({ dir: tmp(), out: path.join(tmp(), 'b.mp4'), width: 1920, height: 1080, fps: 30, seconds: 1, run: auto.run })
+  assert.equal(auto.calls[0].args.includes('--workers'), false, 'the engine sizes its own workers')
+})
+
 test('renderProject mutes the result and cuts it to the length, writing a .part file that is renamed', () => {
   const out = path.join(tmp(), 'shot.mp4')
   const { run, calls } = fakeRun()

@@ -7,11 +7,12 @@ import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { test } from 'node:test'
+import { after, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
 import { changedParts, hfSceneHash, keyParts, renderKey } from '../lib/cache.mjs'
 import { HF_VERSIONS, checkEngine } from '../lib/hf.mjs'
+import { copyInto } from '../lib/hf-shot.mjs'
 import { sceneProblems } from '../lib/props.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -19,7 +20,10 @@ const RENDER = path.join(here, '..', 'render.mjs')
 const SRC = path.join(here, '..', 'src')
 const GSAP = path.join(here, '..', 'node_modules', 'gsap', 'dist', 'gsap.min.js')
 
-const tmp = prefix => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), prefix)))
+// every temp folder a test makes is removed when the file ends
+const made = []
+const tmp = prefix => { const d = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), prefix))); made.push(d); return d }
+after(() => { for (const d of made) fs.rmSync(d, { recursive: true, force: true }) })
 const write = (file, text) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text) }
 
 /** A video folder with a motion list of `shots`; renders go to <dir>/out. */
@@ -73,6 +77,10 @@ function pixel(file, fx, fy) {
   return [...raw.subarray(0, 3)]
 }
 
+// hfSceneHash keeps its answer for a folder for the rest of the process, so an edited folder is hashed as a fresh copy
+const fresh = d => { const c = tmp('yt-hf-copy-'); fs.cpSync(d, c, { recursive: true }); return c }
+const rehash = (d, s) => hfSceneHash(fresh(d), s)
+
 const ls = d => (fs.existsSync(d) ? fs.readdirSync(d).sort() : [])
 
 // ---------- no engine needed ----------
@@ -113,18 +121,32 @@ test('keyParts: a HyperFrames key names its engine and pinned versions; a Remoti
   assert.notEqual(renderKey({ ...base, engine: 'hyperframes', hfDir: hf, versions: HF_VERSIONS }), renderKey({ ...base, engine: 'hyperframes', hfDir: hf, versions: { ...HF_VERSIONS, three: '0.1.0' } }), 'a version bump re-renders')
 })
 
-test('hfSceneHash: a _shared file counts for the scene that imports it and not for one that does not', () => {
+test('hfSceneHash: all of _shared counts for a scene that imports anything from it, and none of it for one that does not', () => {
   const hf = scenes(
-    { A: scene({ imports: "import { tint } from '../_shared/tint.mjs'" }), B: scene({ imports: "import { other } from '../_shared/other.mjs'" }) },
-    { 'tint.mjs': "export const tint = '#00ff00'\n", 'other.mjs': "export const other = 1\n" },
+    { A: scene({ imports: "import { tint } from '../_shared/tint.mjs'" }), B: scene() },
+    { 'tint.mjs': "export const tint = '#00ff00'\n", 'other.css': 'p{color:red}' },
   )
-  const a = hfSceneHash(hf, 'A')
-  const b = hfSceneHash(hf, 'B')
+  const a = rehash(hf, 'A')
+  const b = rehash(hf, 'B')
   write(path.join(hf, '_shared', 'tint.mjs'), "// a comment does not count\nexport const tint = '#00ff00'\n")
-  assert.equal(hfSceneHash(hf, 'A'), a, 'a comment edit keeps the key')
+  assert.equal(rehash(hf, 'A'), a, 'a comment edit keeps the key')
   write(path.join(hf, '_shared', 'tint.mjs'), "export const tint = '#0000ff'\n")
-  assert.notEqual(hfSceneHash(hf, 'A'), a)
-  assert.equal(hfSceneHash(hf, 'B'), b)
+  const a2 = rehash(hf, 'A')
+  assert.notEqual(a2, a)
+  write(path.join(hf, '_shared', 'other.css'), 'p{color:blue}')
+  const a3 = rehash(hf, 'A')
+  assert.notEqual(a3, a2, 'a shared file the scene never names counts too: the folder is hashed whole')
+  write(path.join(hf, '_shared', 'more', 'deep.mjs'), 'export const x = 1\n')
+  assert.notEqual(rehash(hf, 'A'), a3)
+  assert.equal(rehash(hf, 'B'), b)
+})
+
+test('hfSceneHash is kept for the run: the same folder hashes once', () => {
+  const hf = scenes({ A: scene() })
+  const a = hfSceneHash(hf, 'A')
+  write(path.join(hf, 'A', 'extra.txt'), 'x')
+  assert.equal(hfSceneHash(hf, 'A'), a, 'memoised like sceneHash')
+  assert.notEqual(rehash(hf, 'A'), a)
 })
 
 test('hfSceneHash: every file in the scene folder counts, and a file the scene reads through new URL counts', () => {
@@ -133,14 +155,14 @@ test('hfSceneHash: every file in the scene folder counts, and a file the scene r
     { 'look.css': 'p{color:red}' },
   )
   write(path.join(hf, 'A', 'logo.svg'), '<svg/>')
-  const a = hfSceneHash(hf, 'A')
+  const a = rehash(hf, 'A')
   write(path.join(hf, 'A', '.DS_Store'), 'finder')
-  assert.equal(hfSceneHash(hf, 'A'), a, 'a hidden file does not count')
+  assert.equal(rehash(hf, 'A'), a, 'a hidden file does not count')
   write(path.join(hf, 'A', 'logo.svg'), '<svg width="2"/>')
-  const b = hfSceneHash(hf, 'A')
+  const b = rehash(hf, 'A')
   assert.notEqual(b, a)
   write(path.join(hf, '_shared', 'look.css'), 'p{color:blue}')
-  assert.notEqual(hfSceneHash(hf, 'A'), b)
+  assert.notEqual(rehash(hf, 'A'), b)
 })
 
 test('--keys: editing a _shared file changes the key of the scene that imports it, not of the other', () => {
@@ -189,6 +211,29 @@ test('a scene whose build gives no index.html stops and names the shot', () => {
   assert.notEqual(r.status, 0)
   assert.match(r.stderr, /empty: .*index\.html/)
   assert.deepEqual(ls(out).filter(f => /\.(mp4|key)$/.test(f)), [])
+})
+
+test('a scene that writes a file at a media path is refused, and the media source is never written through', () => {
+  const media = tmp('yt-hf-media-')
+  const img = path.join(media, 'raw shot.png')
+  fs.writeFileSync(img, "the owner's raw bytes")
+  const hf = scenes({ Clobber: scene({ body: "  return { files: { 'index.html': '<p>x</p>', [props.image]: 'overwritten' } }" }) })
+  const { list, out } = video([{ name: 'clobber', composition: 'Clobber', engine: 'hyperframes', props: { seconds: 1, image: `file:${img}` } }])
+  const r = run(list, [], { YT_MOTION_HF_DIR: hf })
+  assert.notEqual(r.status, 0)
+  assert.match(r.stderr, /clobber: scene Clobber wrote _assets\/[0-9a-f]+\.png, which is a media path/)
+  assert.equal(fs.readFileSync(img, 'utf8'), "the owner's raw bytes")
+  assert.deepEqual(ls(out).filter(f => /\.(mp4|key)$/.test(f)), [])
+})
+
+test('media go into the project as copies (a clone where the disk can), never as links to the source', () => {
+  const src = path.join(tmp('yt-hf-media-'), 'clip.bin')
+  fs.writeFileSync(src, 'source')
+  const dest = path.join(tmp('yt-hf-project-'), '_assets', 'clip.bin')
+  copyInto(src, dest)
+  assert.notEqual(fs.statSync(dest).ino, fs.statSync(src).ino)
+  fs.writeFileSync(dest, 'changed')
+  assert.equal(fs.readFileSync(src, 'utf8'), 'source')
 })
 
 // ---------- real renders ----------

@@ -57,9 +57,10 @@ function call(run, step, cmd, args, cwd) {
 /**
  * Renders the project in `dir` to `out`: an mp4 (muted, cut to `seconds`), or, with `still` (a second), one PNG.
  * Nothing is left at `out` unless the whole render worked: the file is written as `<out minus ext>.part<ext>`, then renamed.
- * quality: draft | standard | high (the CLI's -q).
+ * quality: draft | standard | high (the CLI's -q). workers: how many Chrome processes render frames at once; left out,
+ * the engine sizes them itself from the cores and memory.
  */
-export function renderProject({ dir, out, width, height, fps, seconds, quality = 'high', still = null, run = spawnSync }) {
+export function renderProject({ dir, out, width, height, fps, seconds, quality = 'high', still = null, workers = null, run = spawnSync }) {
   const ext = path.extname(out)
   const part = `${out.slice(0, out.length - ext.length)}.part${ext}`
   const scratch = `${part}.work`
@@ -75,7 +76,7 @@ export function renderProject({ dir, out, width, height, fps, seconds, quality =
     } else {
       fs.mkdirSync(scratch, { recursive: true })
       const raw = path.join(scratch, `raw${ext}`)
-      call(run, 'render', hfBin(), ['render', dir, '-o', raw, '-f', String(fps), '-q', quality, ...(preset ? ['--resolution', preset] : []), '--quiet'], dir)
+      call(run, 'render', hfBin(), ['render', dir, '-o', raw, '-f', String(fps), '-q', quality, ...(preset ? ['--resolution', preset] : []), ...(workers ? ['--workers', String(workers)] : []), '--quiet'], dir)
       if (!fs.existsSync(raw)) fail('render wrote no video')
       // drop any audio track and cut to the length; a stream copy, no re-encode
       call(run, 'mute and cut', 'ffmpeg', ['-v', 'error', '-y', '-i', raw, '-an', '-t', String(seconds), '-c:v', 'copy', '-movflags', '+faststart', part], dir)

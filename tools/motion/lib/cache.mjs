@@ -11,8 +11,8 @@
 // doesn't touch it. If the scene's file can't be found, the key falls back to all of src/, which is always safe.
 //
 // A HyperFrames shot ("engine": "hyperframes") keys the same way with three changes: the code is its scene folder
-// (hf/<Scene>/, every file) plus what those files pull in (relative imports and `new URL('..', import.meta.url)`
-// reads, mostly from hf/_shared/); the pinned versions of the engine and its libraries stand in for the Remotion
+// (hf/<Scene>/, every file), all of hf/_shared/ when the scene names it anywhere, and what its files pull in from
+// elsewhere through relative imports and `new URL('..', import.meta.url)` reads; the pinned versions of the engine and its libraries stand in for the Remotion
 // version; and the key names its engine. A Remotion key is exactly what it was before HyperFrames existed.
 
 import crypto from 'node:crypto';
@@ -112,16 +112,28 @@ function urlRefs(file, text) {
 
 const contentOf = (f) => (EXT.includes(path.extname(f)) ? codeOf(f) : sha(fs.readFileSync(f)));
 
+const hfMemo = new Map();
 /**
- * Hash of what draws HyperFrames scene `scene`: every file in hfDir/<scene>/ and every file they pull in (relative
- * imports, new URL(..., import.meta.url) reads), by content; code as esbuild minifies it, so a comment edit does not
- * count. A scene that imports nothing from hf/_shared/ never changes when a shared file does. If the scene folder is
- * missing, all of hfDir counts.
+ * Hash of what draws HyperFrames scene `scene`, by content (code as esbuild minifies it, so a comment edit does not
+ * count): every file in hfDir/<scene>/; all of hfDir/_shared/ when any of those files says `_shared` (a plain text
+ * match, so an import the patterns below would miss still counts the folder); and anything else they pull in through
+ * relative imports and new URL(..., import.meta.url) reads. A scene that never names _shared does not change when a
+ * shared file does. If the scene folder is missing, all of hfDir counts. Kept for the run, like sceneHash.
  */
 export function hfSceneHash(hfDir, scene) {
+  const k = `${hfDir}|${scene}`;
+  if (hfMemo.has(k)) return hfMemo.get(k);
   const dir = path.join(hfDir, scene);
-  const files = fs.existsSync(dir) && fs.statSync(dir).isDirectory() ? follow(allFiles(dir), urlRefs) : allFiles(hfDir).sort();
-  return sha(files.map((f) => `${path.relative(hfDir, f)}\n${contentOf(f)}`).join('\0'));
+  const shared = path.join(hfDir, '_shared');
+  let files;
+  if (fs.existsSync(dir) && fs.statSync(dir).isDirectory()) {
+    const own = allFiles(dir);
+    const names = own.some((f) => fs.readFileSync(f).includes('_shared')) && fs.existsSync(shared);
+    files = [...new Set([...follow(own, urlRefs), ...(names ? allFiles(shared) : [])])].sort();
+  } else files = allFiles(hfDir).sort();
+  const h = sha(files.map((f) => `${path.relative(hfDir, f)}\n${contentOf(f)}`).join('\0'));
+  hfMemo.set(k, h);
+  return h;
 }
 
 const LOADERS = { '.tsx': 'tsx', '.ts': 'ts', '.jsx': 'jsx', '.js': 'js', '.mjs': 'js', '.json': 'json' };

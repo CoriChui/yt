@@ -148,6 +148,8 @@ export async function main(args) {
   const profile = args.includes('--final') ? 'final' : 'draft'
   const ci = args.indexOf('--concurrency')
   const concurrency = ci >= 0 ? Number(args[ci + 1]) : CONCURRENCY
+  // HyperFrames sizes its own workers from the cores and memory unless --concurrency is given
+  const hfWorkers = ci >= 0 ? concurrency : null
   const ai = args.indexOf('--at')
   const atSecs = ai >= 0 ? args[ai + 1].split(',').map(Number) : null
   fs.mkdirSync(path.join(publicDir, '_assets'), { recursive: true })
@@ -226,7 +228,9 @@ export async function main(args) {
       fs.writeFileSync(keyFile(t.file), t.key)
       fs.writeFileSync(partsFile(t.file), JSON.stringify(t.parts))
     } else if (t.key) fs.writeFileSync(keyFile(t.file), t.key)
-    shots.push({ name: t.shot.name, sec: +((Date.now() - t1) / 1000).toFixed(1), frames: still ? 1 : Math.round(t.props.seconds * t.props.format.fps), cached: false, why: t.why ?? undefined })
+    // a HyperFrames shot names its engine and its own workers (what --concurrency asked for, else the engine's auto)
+    const hf = t.engine === 'hyperframes' ? { engine: 'hyperframes', concurrency: hfWorkers ?? 'auto' } : {}
+    shots.push({ name: t.shot.name, sec: +((Date.now() - t1) / 1000).toFixed(1), frames: still ? 1 : Math.round(t.props.seconds * t.props.format.fps), cached: false, why: t.why ?? undefined, ...hf })
     console.log(`  ${t.shot.name}: ${t.props.seconds.toFixed(1)} s -> ${t.file} (${((Date.now() - t1) / 1000).toFixed(0)} s, ${profile}${t.why ? `, changed: ${t.why.join(', ')}` : ''})`)
   }
   const remotionTodo = todo.filter(t => t.engine === 'remotion')
@@ -262,7 +266,7 @@ export async function main(args) {
     }
     for (const t of hfTodo) {
       const t1 = Date.now()
-      await renderHfShot({ t, still, profile: PROFILES[profile], hfDir, publicDir })
+      await renderHfShot({ t, still, profile: PROFILES[profile], hfDir, publicDir, workers: hfWorkers })
       finish(t, t1)
     }
   } finally {
