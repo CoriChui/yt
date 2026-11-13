@@ -211,3 +211,43 @@ test('yt audio music apply: no picks, dry run, then --write', () => {
   assert.match(w.stdout, /Written\. Next: yt build\. The new music SOURCES\.md lines go in the next foundation commit\./);
   assert.equal(JSON.parse(fs.readFileSync(s.cutFile, 'utf8')).music[0].src, 'music-paper-lanterns');
 });
+
+test('SOURCES without its section refuses on write even when no line is needed, but a dry run does not', () => {
+  const s = setup({ sources: '# Sources\n\n- x\n' });
+  const p = s.picks([{ ...s.raw.music[0], base: 0, gain: -9 }]);
+  assert.doesNotThrow(() => s.run(p));
+  const before = s.snapshot();
+  assert.throws(() => s.run(p, { write: true }), /no "## In the library" section/);
+  assert.equal(s.snapshot(), before);
+});
+
+test('a change smaller than the shown precision is no change: no line, nothing written', () => {
+  const s = setup();
+  const before = s.snapshot();
+  const r = s.run(s.picks([{ ...s.raw.music[0], base: 0, in: 0.0001, fadeIn: 0.5001, fadeOut: 1.0001 }]), { write: true });
+  assert.deepEqual(r.lines, []);
+  assert.equal(s.snapshot(), before);
+  const r2 = s.run(s.picks([{ ...s.raw.music[0], base: 0, in: 0.0001, gain: -9 }]), { write: true });
+  assert.equal(r2.lines.length, 1);
+  assert.equal(JSON.parse(fs.readFileSync(s.cutFile, 'utf8')).music[0].in, undefined);
+});
+
+test('a proposed src outside baseMedia is refused; seed records every key the cues use', () => {
+  const s = setup();
+  s.raw.media['music-other'] = '/x/other.wav';
+  s.raw.music.push({ src: 'music-other', from: 3, gain: -6 });
+  const seed = seedMusicPicks(s.raw, { cut: s.cutFile, stamp: 'x', now: NOW });
+  assert.deepEqual(Object.keys(seed.baseMedia).sort(), ['music-other', 'music-quiet-hours']);
+  const t = setup();
+  t.raw.media['music-other'] = '/x/other.wav';
+  fs.writeFileSync(t.cutFile, `${JSON.stringify(t.raw, null, 2)}\n`);
+  const before = t.snapshot();
+  assert.throws(() => t.run(t.picks([{ base: 0, src: 'music-other', from: 1, to: 2, gain: -12 }], { baseMedia: { 'music-quiet-hours': t.raw.media['music-quiet-hours'] } }), { write: true }), /not one the studio saw/);
+  assert.equal(t.snapshot(), before);
+});
+
+test('a track listed only under another section still gets its line', () => {
+  const s = setup({ sources: `${SOURCES}- paper-lanterns-bbbb2222.wav | https://x | y | 2026-01-01 | z\n` });
+  const r = s.run(s.picks([swap()]));
+  assert.equal(r.sourceLines.length, 1);
+});

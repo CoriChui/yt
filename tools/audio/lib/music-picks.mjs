@@ -91,6 +91,8 @@ const norm = (c) => ({
   underVoice: c.underVoice === true,
 });
 const near = (a, b) => Math.abs(a - b) <= MOVED;
+/** True when two normalized cues show no difference in the diff (the same precision as its lines). */
+const sameCue = (o, n) => o.src === n.src && o.from === n.from && o.to === n.to && o.gain === n.gain && o.underVoice === n.underVoice && near(o.in, n.in) && near(o.fadeIn, n.fadeIn) && near(o.fadeOut, n.fadeOut);
 const span = (n) => (n.to === null ? `${n.from}` : `${n.from} to ${n.to}`);
 const beatsOf = (n) => (n.to === null ? `beat ${n.from}` : `beats ${n.from} to ${n.to}`);
 
@@ -202,6 +204,7 @@ export function applyMusicPicks({ config, root, cutFile, raw, picks, index = loa
       picked.set(path.basename(entry.ready), entry);
     } else {
       if (typeof src !== 'string' || !(src in media)) throw new Error(`${where}: src "${src}" is not in media`);
+      if (!(src in (picks.baseMedia ?? {}))) throw new Error(`${where}: src "${src}" is not one the studio saw; open the studio again`);
       entry = typeof media[src] === 'string' ? byReady(media[src]) : null;
     }
     if (entry && typeof p.in === 'number' && p.in >= entry.durSec) throw new Error(`${where}: the in-point ${fmtTimeline(p.in)} is past the end of ${entry.title} (${fmtTimeline(entry.durSec)})`);
@@ -216,9 +219,11 @@ export function applyMusicPicks({ config, root, cutFile, raw, picks, index = loa
     const n = norm(p);
     if (b) {
       const o = norm(b);
-      if (isDeepStrictEqual(o, n)) return b;
+      if (sameCue(o, n)) return b;
       const cue = { ...b, src: p.src };
-      for (const f of ['from', 'gain', 'fadeIn', 'fadeOut', 'in']) if (o[f] !== n[f]) cue[f] = p[f];
+      if (o.from !== n.from) cue.from = p.from;
+      if (o.gain !== n.gain) cue.gain = p.gain;
+      for (const f of ['fadeIn', 'fadeOut', 'in']) if (!near(o[f], n[f])) cue[f] = p[f];
       if (o.to !== n.to) {
         if (n.to === null) delete cue.to;
         else cue.to = n.to;
@@ -247,13 +252,19 @@ export function applyMusicPicks({ config, root, cutFile, raw, picks, index = loa
   const sourcesFile = musicSources(config);
   const text = fs.existsSync(sourcesFile) ? fs.readFileSync(sourcesFile, 'utf8') : null;
   const listed = new Set();
-  for (const l of (text ?? '').split('\n')) {
-    const m = /^-\s+([^|]+?)\s*(\||$)/.exec(l);
-    if (m) listed.add(m[1].toLowerCase());
+  // only the "In the library" section counts as listed
+  const all = (text ?? '').split('\n');
+  const head = all.findIndex((l) => /^##\s+in the library\s*$/i.test(l.trim()));
+  if (head >= 0) {
+    const next = all.findIndex((l, i) => i > head && /^##\s/.test(l));
+    for (const l of all.slice(head + 1, next < 0 ? all.length : next)) {
+      const m = /^-\s+([^|]+?)\s*(\||$)/.exec(l);
+      if (m) listed.add(m[1].toLowerCase());
+    }
   }
   const date = localDate(now);
   const sourceLines = [...picked].filter(([name]) => !listed.has(name.toLowerCase())).map(([, entry]) => musicSourceLine(entry, date));
-  if (sourceLines.length) {
+  if (sourceLines.length || write) {
     if (text === null) throw new Error(`no music SOURCES.md at ${sourcesFile}`);
     addSourceLines(text, ['x']); // refuses a file with no section
   }

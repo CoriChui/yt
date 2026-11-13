@@ -1,9 +1,9 @@
 // yt audio music add <file...> --id <uuid> --title <t> [--bpm N] [--moods a,b] [--genres a,b] [--edit-of <uuid> --target-sec S]
-// yt audio music apply [cut.json] [--write]   show the studio's music picks by timeline time; --write adds the new SOURCES lines, then replaces music (and adds new media keys) in cut.json
 //                                  file Epidemic music downloads into the music library, converted to 48 kHz with no clipping, then re-index
 // yt audio music inbox             file the owner's browser downloads (ES_ files of audio.music.minSec or more) from Downloads, then convert and re-index
 // yt audio music index             convert any track still without a ready file, then measure the library into index.json
 // yt audio music find <words...> [--bpm 80-110] [--min-sec S] [--limit N]   search the index by title, mood and genre
+// yt audio music apply [cut.json] [--write]   show the studio's music picks by timeline time; --write adds the new SOURCES lines, then replaces music (and adds new media keys) in cut.json
 //
 // The music library (config audio.music.library) is outside the repo. Subscription tracks never become house assets.
 import path from 'node:path';
