@@ -1,13 +1,20 @@
-// yt audio sfx studio [cut.json] [--port N]   a local page to hear the cut's sound cues over the preview and swap them
+// yt audio sfx studio [cut.json] [--port N]   a local page to hear the cut's sound cues and music over the preview and swap them
 //
-// Plays the cut's preview with the library cues left out (made from the cached parts, <output>/preview/<cut>-nocues.mp4) and
-// plays each cue itself in the page, so a swap is heard at once. Alternatives come from the local licensed library
-// (config audio.sfx.library, its index.json). Every change is saved to <output>/audio/sfx-picks.json; yt audio sfx apply
-// shows them by timeline time and writes them on --write. cut.json is never written here.
+// Plays the cut's preview with the library cues and the music left out (made from the cached parts,
+// <output>/preview/<cut>-nocues-nomusic.mp4) and plays each cue and each music cue itself in the page, so a swap is heard at
+// once. Sound alternatives come from the local licensed library (config audio.sfx.library, its index.json), music from the
+// music library (audio.music.library), with the spots and candidates of <output>/audio/music-proposal.json first. Every change
+// is saved at once: sound to <output>/audio/sfx-picks.json (yt audio sfx apply), music to <output>/audio/music-picks.json
+// (yt audio music apply). Both show the changes by timeline time and write them on --write. cut.json is never written here,
+// and nothing here picks a track: only the owner's clicks change the picks.
 //
 // Listens on 127.0.0.1 only, under a random token path, and stops after audio.sfx.studio.idleMinutes with no request.
-// Sounds are asked for by library id or by a cue-folder name the cut uses, never by path. It refuses to start while OBS
-// records (it makes the preview copy and measures levels with ffmpeg), and Check Downloads refuses while recording too.
+// Sounds and tracks are asked for by library id or by a name the cut uses (a cue-folder file, a media key of its music),
+// never by path. It refuses to start while OBS records (it makes the preview copy and measures levels with ffmpeg), and
+// Check Downloads refuses while recording too.
+//
+// The proposal (written by /yt:music) is read as { spots: [{ from, to, mood, underVoice, ask, candidates: [{ id, in }] }] }:
+// beats 1-based and inclusive, candidates by music index id with a suggested in-point in seconds. Nothing in it is a pick.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -19,6 +26,9 @@ import { preview } from '../roughcut/preview.mjs';
 import { findPreview, serveFile } from '../roughcut/review.mjs';
 import { readCut } from '../roughcut/lib/cut.mjs';
 import { fileSeconds } from '../roughcut/lib/music.mjs';
+import { loadMusicIndex, musicLibrary, musicSettings, rankMusic } from './lib/music-library.mjs';
+import { MUSIC_PICKS_VERSION, diffMusic, musicPicksPath, normMusicCue, readMusicPicks, seedMusicPicks, writeMusicPicks } from './lib/music-picks.mjs';
+import { speechOf } from './lib/speech.mjs';
 import { cutStampOf } from '../roughcut/lib/stamp.mjs';
 import { parseTime, timelineStarts } from '../roughcut/lib/timeline.mjs';
 import { voiceFile } from '../roughcut/lib/voice-mix.mjs';
@@ -100,12 +110,103 @@ function upgradePicks(picks) {
 
 const pad2 = (n) => String(n).padStart(2, '0');
 
-/** A free name for picks moved aside: sfx-picks.old-<YYYYMMDD-HHMMSS>.json in local time, then -2, -3 ... when taken. */
-export function oldPicksName(dir, now = new Date()) {
+/** A free name for picks moved aside: <stem>.old-<YYYYMMDD-HHMMSS>.json in local time, then -2, -3 ... when taken. */
+export function oldPicksName(dir, now = new Date(), stem = 'sfx-picks') {
   const at = `${now.getFullYear()}${pad2(now.getMonth() + 1)}${pad2(now.getDate())}-${pad2(now.getHours())}${pad2(now.getMinutes())}${pad2(now.getSeconds())}`;
-  let name = path.join(dir, `sfx-picks.old-${at}.json`);
-  for (let n = 2; fs.existsSync(name); n++) name = path.join(dir, `sfx-picks.old-${at}-${n}.json`);
+  let name = path.join(dir, `${stem}.old-${at}.json`);
+  for (let n = 2; fs.existsSync(name); n++) name = path.join(dir, `${stem}.old-${at}-${n}.json`);
   return name;
+}
+
+/**
+ * True when the cut's music is what these music picks proposed: apply --write ran. Same count and order, each cue the same in
+ * every field, and its track the same: the same media key, or (a library pick) a media key that points at that track's ready file.
+ */
+function musicWasApplied(picks, raw, readyOf) {
+  const p = picks?.proposed;
+  const music = raw.music;
+  if (!Array.isArray(p) || !Array.isArray(music) || p.length !== music.length) return false;
+  if (isDeepStrictEqual(picks.base ?? [], music)) return false;
+  return p.every((c, i) => {
+    const m = music[i];
+    if (!c || !m || typeof m.src !== 'string') return false;
+    const a = normMusicCue({ ...c, src: m.src });
+    const b = normMusicCue(m);
+    if (!isDeepStrictEqual({ ...a, in: Math.round(a.in * 1000), fadeIn: Math.round(a.fadeIn * 1000), fadeOut: Math.round(a.fadeOut * 1000) }, { ...b, in: Math.round(b.in * 1000), fadeIn: Math.round(b.fadeIn * 1000), fadeOut: Math.round(b.fadeOut * 1000) })) return false;
+    if (c.id !== undefined) {
+      const ready = readyOf(c.id);
+      return ready !== null && typeof raw.media?.[m.src] === 'string' && path.resolve(expandHome(raw.media[m.src])) === ready;
+    }
+    return c.src === m.src;
+  });
+}
+
+/**
+ * The music picks the studio opens with: a file for this cut and stamp whose base is the cut's music now and whose media keys
+ * still point where they did. Otherwise seeded fresh from the cut. Old picks that still hold changes not applied, or that
+ * cannot be read, are first moved to a music-picks.old-<time>.json file, with one line, as the sound picks are.
+ */
+function openMusicPicks({ config, cutAbs, stamp, raw, readyOf, log, now = new Date() }) {
+  const file = musicPicksPath(config);
+  let had = null;
+  let why = null;
+  try {
+    had = readMusicPicks(config);
+  } catch {
+    why = 'could not be read';
+  }
+  const base = raw.music ?? [];
+  const sameMedia = (m) => Object.entries(m ?? {}).every(([k, v]) => raw.media?.[k] === v);
+  if (had && had.cut === cutAbs && had.stamp === stamp && isDeepStrictEqual(had.base ?? [], base) && sameMedia(had.baseMedia) && Array.isArray(had.proposed)) return had;
+  if (had && !why && !musicWasApplied(had, raw, readyOf)) {
+    let open = 0;
+    try {
+      open = diffMusic(had.base ?? [], had.proposed ?? []).length;
+    } catch {
+      open = 1;
+    }
+    if (open) {
+      if (had.cut !== cutAbs) why = `were made for another cut (${had.cut})`;
+      else if (had.stamp !== stamp) why = 'were made for an earlier version of this cut';
+      else why = 'were made before the music in cut.json was changed by hand';
+    }
+  }
+  if (why) {
+    const old = oldPicksName(path.dirname(file), now, 'music-picks');
+    fs.renameSync(file, old);
+    log(`yt audio sfx studio: the saved music picks ${why}; moved them to ${old} and started fresh from cut.json`);
+  }
+  const picks = seedMusicPicks(raw, { cut: cutAbs, stamp, now });
+  writeMusicPicks(config, picks);
+  return picks;
+}
+
+/**
+ * The spots of <output>/audio/music-proposal.json, each { n (its place in the file), from, to, mood, ask, underVoice, candidates:
+ * [{ id, in }] }, keeping only spots whose beats are in the cut and candidates that are in the music index. No file: none.
+ */
+function readProposal(config, beatCount, entries, log) {
+  const file = path.join(config.paths.output, 'audio', 'music-proposal.json');
+  if (!fs.existsSync(file)) return [];
+  let raw;
+  try {
+    raw = JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch (e) {
+    log(`yt audio sfx studio: the music proposal ${file} could not be read (${e.message}); no spots shown`);
+    return [];
+  }
+  const beat = (v) => Number.isInteger(v) && v >= 1 && v <= beatCount;
+  const out = [];
+  (Array.isArray(raw?.spots) ? raw.spots : []).forEach((s, n) => {
+    if (!s || !beat(s.from)) return;
+    const to = beat(s.to) && s.to >= s.from ? s.to : s.from;
+    const candidates = (Array.isArray(s.candidates) ? s.candidates : [])
+      .map((c) => (typeof c === 'string' ? { id: c } : c))
+      .filter((c) => c && typeof c.id === 'string' && entries.has(c.id))
+      .map((c) => ({ id: c.id, in: typeof c.in === 'number' && Number.isFinite(c.in) && c.in >= 0 ? c.in : null }));
+    out.push({ n, from: s.from, to, mood: typeof s.mood === 'string' ? s.mood : null, ask: typeof s.ask === 'string' ? s.ask : null, underVoice: s.underVoice === true, candidates });
+  });
+  return out;
 }
 
 /**
@@ -155,12 +256,12 @@ function openPicks({ config, cutAbs, stamp, raw, entryOf, log, now = new Date() 
 }
 
 /**
- * The cue-free copy of the cut's preview, in the flavour of the stamped preview found, made from the parts yt build cached.
- * Refuses (run yt build first) when the preview is missing or stale, or when a beat's part would have to be rendered again:
- * the studio never re-renders the picture. preview() gets the cut with only its meme cues, so a library cue file missing from
- * the cue folder does not stop it (the cut stamp does not count sfx).
+ * The copy of the cut's preview with no library cues and no music, in the flavour of the stamped preview found, made from the
+ * parts yt build cached. Refuses (run yt build first) when the preview is missing or stale, or when a beat's part would have to
+ * be rendered again: the studio never re-renders the picture. preview() gets the cut with only its meme cues, so a library cue
+ * file missing from the cue folder does not stop it (the cut stamp does not count sfx). makePreview: preview() (tests give a fake).
  */
-function cueFreePreview({ root, config, cutAbs, raw, recording, log }) {
+function cueFreePreview({ root, config, cutAbs, raw, recording, log, makePreview = preview }) {
   let found;
   try {
     found = findPreview({ root, config, file: cutAbs, raw });
@@ -168,10 +269,10 @@ function cueFreePreview({ root, config, cutAbs, raw, recording, log }) {
     throw new Error(`${e.message} first`);
   }
   if (!found) throw new Error('there is no preview of this cut yet: run yt build first');
-  const out = path.join(config.paths.output, 'preview', `${path.basename(cutAbs, '.json')}-nocues.mp4`);
+  const out = path.join(config.paths.output, 'preview', `${path.basename(cutAbs, '.json')}-nocues-nomusic.mp4`);
   const parts = path.join(config.paths.output, 'preview', 'parts');
   const memesOnly = { ...raw, sfx: (raw.sfx ?? []).filter((c) => c?.meme !== undefined) };
-  log('Making the preview without library cues...');
+  log('Making the preview without library cues or music...');
   const run = (args) => {
     // a beat's part is <parts>/<16 hex>.mp4; being asked for one means the cache yt build left is gone or old
     const dest = args.at(-1);
@@ -180,14 +281,15 @@ function cueFreePreview({ root, config, cutAbs, raw, recording, log }) {
     if (r.error) throw new Error(`ffmpeg not found: ${r.error.message}`);
     if (r.status !== 0) throw new Error(`ffmpeg failed: ${String(r.stderr).trim().split('\n').slice(-3).join('\n')}`);
   };
-  preview({ root, config, file: cutAbs, raw: memesOnly }, { out, useFocus: found.endsWith('-focus.mp4'), libraryCues: false, recording, run });
+  makePreview({ root, config, file: cutAbs, raw: memesOnly }, { out, useFocus: found.endsWith('-focus.mp4'), libraryCues: false, musicBed: false, recording, run });
   return out;
 }
 
 /**
  * Starts the studio. Resolves { url, port, token, idleMinutes, picksFile, closed, close }. closed resolves when the server stops
  * (idle or close). opts: cutFile (absolute, as readCutFile gives it), port (0 = any), idleMinutes, previewFile (tests give a ready
- * one; a run makes the cue-free copy), recording, readPage (for Check Downloads), log.
+ * one; a run makes the copy with no library cues and no music), makePreview (preview(), or a fake), recording, readPage (for
+ * Check Downloads), log.
  */
 export async function startStudio(ctx, opts = {}) {
   const { root, config } = ctx;
@@ -203,15 +305,15 @@ export async function startStudio(ctx, opts = {}) {
 
   const cutAbs = path.resolve(cutFile);
   const raw = JSON.parse(fs.readFileSync(cutAbs, 'utf8'));
-  // the cue list is not checked here (a cue file may be missing; the studio is where it gets replaced); the beats are
-  const cut = readCut({ ...raw, sfx: undefined }, { config });
+  // the cue list and the music are not checked here (a file may be missing; the studio is where it gets replaced); the beats are
+  const cut = readCut({ ...raw, sfx: undefined, music: undefined }, { config });
   const beats = studioBeats(cut);
   const total = beats.length ? beats[beats.length - 1].tlStart + beats[beats.length - 1].tlLen : 0;
   const stamp = cutStampOf({ raw, file: cutAbs, root });
   const base = raw.sfx ?? [];
   seedProposed(base); // a broken time refuses before anything is made
 
-  const video = previewFile ?? cueFreePreview({ root, config, cutAbs, raw, recording, log });
+  const video = previewFile ?? cueFreePreview({ root, config, cutAbs, raw, recording, log, makePreview: opts.makePreview });
 
   // the library: entries by id, and each take's number among the takes of its file
   let entries;
@@ -307,7 +409,171 @@ export async function startStudio(ctx, opts = {}) {
       frameSec: 1 / cut.fps,
       alternatives: s.alternatives,
       freesoundMaxSec: s.freesound.maxSec,
+      music: musicPage(),
     });
+
+  // ---- music ----
+  const ms = musicSettings(config);
+  const mlib = musicLibrary(config);
+  const mindex = loadMusicIndex(mlib) ?? { entries: [] };
+  const mentries = new Map((mindex.entries ?? []).map((e) => [e.id, e]));
+  const readyOf = (id) => (mentries.has(id) ? path.resolve(mlib, mentries.get(id).ready) : null);
+  const byReady = (abs) => (mindex.entries ?? []).find((e) => path.resolve(mlib, e.ready) === abs) ?? null;
+  // the tracks the cut's music uses, by media key: only these are served by key
+  const cueTracks = new Map();
+  for (const c of raw.music ?? []) {
+    const key = c?.src;
+    if (typeof key !== 'string' || cueTracks.has(key) || typeof raw.media?.[key] !== 'string') continue;
+    const abs = path.resolve(path.dirname(cutAbs), expandHome(raw.media[key]));
+    const entry = byReady(abs);
+    const there = fs.existsSync(abs);
+    let durSec = entry?.durSec ?? null;
+    if (durSec === null && there) {
+      try {
+        durSec = fileSeconds(abs);
+      } catch {
+        durSec = null;
+      }
+    }
+    cueTracks.set(key, { abs, entry, durSec, missing: !there });
+  }
+  const trackOf = (c) => {
+    if (c.id !== undefined) {
+      const e = mentries.get(c.id);
+      if (!e) return { title: String(c.id), licence: '', bpm: null, durSec: null, src: null, missing: true };
+      return { title: e.title, licence: e.licence, bpm: e.bpm ?? null, durSec: e.durSec, src: `track/${encodeURIComponent(e.id)}` };
+    }
+    const t = cueTracks.get(c.src);
+    if (!t) return { title: String(c.src), licence: '', bpm: null, durSec: null, src: null, missing: true };
+    const out = { title: t.entry?.title ?? c.src, licence: t.entry?.licence ?? '', bpm: t.entry?.bpm ?? null, durSec: t.durSec, src: t.missing ? null : `cuetrack/${encodeURIComponent(c.src)}` };
+    return t.missing ? { ...out, missing: true } : out;
+  };
+  // a cue as the page holds it: every field a number, the defaults readMusic gives filled in
+  const pageCue = (c) => {
+    const n = normMusicCue(c);
+    const cue = { from: n.from, to: n.to, gain: n.gain, fadeIn: n.fadeIn, fadeOut: n.fadeOut, in: n.in, underVoice: n.underVoice };
+    if (c.id !== undefined) cue.id = c.id;
+    else cue.src = c.src;
+    if (c.base !== undefined) cue.base = c.base;
+    return { ...cue, sound: trackOf(c) };
+  };
+  let speech = null;
+  try {
+    speech = speechOf({ root, config, raw, read: cut });
+  } catch (e) {
+    log(`yt audio sfx studio: ${e.message}; the music does not duck in the studio until then`);
+  }
+  const spots = readProposal(config, beats.length, mentries, log);
+  let musicPicks = openMusicPicks({ config, cutAbs, stamp, raw, readyOf, log });
+  const musicChanges = () => diffMusic(musicPicks.base ?? [], musicPicks.proposed).length;
+  const altOfTrack = (e, inSec, proposed) => ({ id: e.id, title: e.title, licence: e.licence, bpm: e.bpm ?? null, durSec: e.durSec, moods: e.moods ?? [], genres: e.genres ?? [], in: inSec, proposed });
+
+  /** The page's music list, checked and clamped. Throws a plain message (the post answers 400 and writes nothing). */
+  const cleanMusic = (list) => {
+    if (!Array.isArray(list)) throw new Error('proposed must be a list of music cues');
+    if (list.length > 500) throw new Error('too many music cues');
+    const nb = beats.length;
+    const used = new Set();
+    return list.map((c, i) => {
+      const where = `music cue ${i + 1}`;
+      if (!c || typeof c !== 'object' || Array.isArray(c)) throw new Error(`${where} must be an object`);
+      if ((c.id === undefined) === (c.src === undefined)) throw new Error(`${where} needs a library track or a track the cut uses`);
+      let durSec;
+      const cue = {};
+      const ref = Number.isInteger(c.base) && c.base >= 0 && c.base < (musicPicks.base ?? []).length && !used.has(c.base) ? c.base : null;
+      const own = ref === null ? null : normMusicCue(musicPicks.base[ref] ?? {});
+      const fin = (v) => typeof v === 'number' && Number.isFinite(v);
+      const num = (v, d, lo, hi) => round3(fin(v) ? clamp(v, lo, hi) : d);
+      // a level the cut itself has stays as it is, even outside the page's range, so leaving it alone is not a change
+      const level = (k, d, lo, hi) => (own && c[k] === own[k] ? own[k] : num(c[k], d, lo, hi));
+      cue.from = clamp(fin(c.from) ? Math.round(c.from) : 1, 1, nb);
+      if (c.to !== undefined && c.to !== null) cue.to = clamp(fin(c.to) ? Math.round(c.to) : cue.from, cue.from, nb);
+      cue.gain = level('gain', 0, -40, 0);
+      cue.fadeIn = level('fadeIn', 0.5, 0, 10);
+      cue.fadeOut = level('fadeOut', 1, 0, 10);
+      if (c.id !== undefined) {
+        if (typeof c.id !== 'string' || !mentries.has(c.id)) throw new Error(`${where}: there is no track ${String(c.id).slice(0, 40)} in the music library`);
+        durSec = mentries.get(c.id).durSec;
+      } else {
+        if (typeof c.src !== 'string' || !cueTracks.has(c.src)) throw new Error(`${where}: ${String(c.src).slice(0, 80)} is not a track this cut's music uses`);
+        durSec = cueTracks.get(c.src).durSec;
+      }
+      // the in-point stays inside the track (apply refuses one at or past its end)
+      cue.in = num(c.in, 0, 0, fin(durSec) ? Math.max(0, durSec - 0.001) : Infinity);
+      cue.underVoice = c.underVoice === true;
+      if (c.id !== undefined) cue.id = c.id;
+      else cue.src = c.src;
+      if (ref !== null) {
+        used.add(ref);
+        cue.base = ref;
+      }
+      return cue;
+    });
+  };
+
+  const musicPage = () => ({
+    cues: musicPicks.proposed.map(pageCue),
+    base: (musicPicks.base ?? []).map((c) => {
+      const { base: _b, ...rest } = pageCue(c);
+      return rest;
+    }),
+    speech,
+    duck: ms.duck,
+    spots: spots.map(({ candidates, ...s }) => ({ ...s, candidates: candidates.length })),
+    changes: musicChanges(),
+  });
+
+  /** The music routes; undefined for any other path (the sound routes answer it). */
+  const musicHandle = (req, res, segs, query) => {
+    const [head, ...more] = segs;
+    const get = req.method === 'GET';
+    if (get && head === 'track' && more.length === 1) {
+      const abs = readyOf(more[0]);
+      if (!abs || !fs.existsSync(abs)) return Promise.resolve(notFound(res));
+      return Promise.resolve(serveFile(req, res, abs, SOUND_TYPES[path.extname(abs).toLowerCase()] ?? 'application/octet-stream'));
+    }
+    if (get && head === 'cuetrack' && more.length === 1) {
+      const t = cueTracks.get(more[0]);
+      if (!t || t.missing || !fs.existsSync(t.abs)) return Promise.resolve(notFound(res));
+      return Promise.resolve(serveFile(req, res, t.abs, SOUND_TYPES[path.extname(t.abs).toLowerCase()] ?? 'application/octet-stream'));
+    }
+    if (more.length) return undefined;
+    if (get && head === 'music-alternatives') {
+      const id = query.get('id');
+      const src = query.get('src');
+      const q = (query.get('q') ?? '').trim();
+      const m = /^(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)$/.exec((query.get('bpm') ?? '').trim());
+      const bpm = m ? [Number(m[1]), Number(m[2])] : null;
+      let current = null;
+      if (id) {
+        current = mentries.get(id) ?? null;
+        if (!current) return Promise.resolve(json(res, 404, { error: 'no such track in the music library' }));
+      } else if (src) current = cueTracks.get(src)?.entry ?? null;
+      const spot = query.has('spot') ? spots.find((x) => String(x.n) === query.get('spot')) ?? null : null;
+      const out = [];
+      const seen = new Set(current ? [current.id] : []);
+      for (const c of spot?.candidates ?? []) {
+        if (seen.has(c.id)) continue;
+        seen.add(c.id);
+        out.push(altOfTrack(mentries.get(c.id), c.in, true));
+      }
+      for (const e of rankMusic({ entries: mindex.entries ?? [], query: q || null, current, bpm, limit: s.alternatives + seen.size })) {
+        if (seen.has(e.id)) continue;
+        seen.add(e.id);
+        out.push(altOfTrack(e, null, false));
+      }
+      return Promise.resolve(json(res, 200, out.slice(0, (spot?.candidates.length ?? 0) + s.alternatives)));
+    }
+    if (req.method === 'POST' && head === 'music-picks') {
+      return readBody(req).then((body) => {
+        const proposed = cleanMusic(body?.proposed);
+        musicPicks = { ...musicPicks, version: MUSIC_PICKS_VERSION, proposed, updated: new Date().toISOString() };
+        writeMusicPicks(config, musicPicks);
+        return json(res, 200, { ok: true, changes: musicChanges() });
+      });
+    }
+    return undefined;
+  };
 
   const handle = async (req, res, segs, query) => {
     const [head, ...more] = segs;
@@ -386,15 +652,15 @@ export async function startStudio(ctx, opts = {}) {
     return notFound(res);
   };
 
-  const server = await startTokenServer({ port, idleMinutes, handle });
-  return { ...server, idleMinutes, picksFile: picksPath(config) };
+  const server = await startTokenServer({ port, idleMinutes, handle: (req, res, segs, query) => musicHandle(req, res, segs, query) ?? handle(req, res, segs, query) });
+  return { ...server, idleMinutes, picksFile: picksPath(config), musicPicksFile: musicPicksPath(config) };
 }
 
 /** The command: starts the studio, prints the link, and runs until Ctrl-C or the idle stop. Throws a plain message on a refusal. */
 export async function runStudio(ctx, { cutFile, port }) {
   const r = await startStudio(ctx, { cutFile, port });
   console.log(`yt audio sfx studio: open this in the browser on this Mac (Ctrl-C stops it)\n  ${r.url}`);
-  console.log(`Picks are saved to ${r.picksFile}; yt audio sfx apply shows them.`);
+  console.log(`Picks are saved to ${r.picksFile} and ${r.musicPicksFile}; yt audio sfx apply and yt audio music apply show them.`);
   console.log(`Leave this running; it stops after ${r.idleMinutes} minutes with no use.`);
   let onInt;
   const interrupted = new Promise((resolve) => {

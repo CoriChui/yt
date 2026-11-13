@@ -90,6 +90,8 @@ const norm = (c) => ({
   in: num(c.in, D.in),
   underVoice: c.underVoice === true,
 });
+/** A music cue with every field filled in as readMusic reads it: { src, from, to (null for none), gain, fadeIn, fadeOut, in, underVoice }. */
+export const normMusicCue = norm;
 const near = (a, b) => Math.abs(a - b) <= MOVED;
 /** True when two normalized cues show no difference in the diff (the same precision as its lines). */
 const sameCue = (o, n) => o.src === n.src && o.from === n.from && o.to === n.to && o.gain === n.gain && o.underVoice === n.underVoice && near(o.in, n.in) && near(o.fadeIn, n.fadeIn) && near(o.fadeOut, n.fadeOut);

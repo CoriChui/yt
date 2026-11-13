@@ -156,7 +156,7 @@ function setup({ seed = null } = {}) {
   sine(path.join(cues, 'other.wav'), 450, 0.3);
   sine(path.join(lib, 'inbox', 'kenney', 'click3.wav'), 500, 0.3);
   sine(path.join(lib, 'inbox', 'kenney', 'click4.wav'), 600, 0.4);
-  const previewFile = path.join(out, 'preview', 'cut-nocues.mp4');
+  const previewFile = path.join(out, 'preview', 'given.mp4');
   ffFixture(['-f', 'lavfi', '-i', 'color=c=0x202030:s=320x180:r=30:d=3', '-f', 'lavfi', '-i', 'sine=frequency=300:duration=3', '-shortest', '-pix_fmt', 'yuv420p', previewFile]);
   const e = (id, file, extra = {}) => ({ id, file, source: 'kenney', pack: 'pack', licence: 'CC0 1.0', licenceUrl: 'https://x/lic', pageUrl: `https://x/${id}`, proof: null, durSec: 0.3, peakDb: -6, words: ['click'], region: null, size: 1, mtimeMs: 1, ...extra });
   const index = { entries: [e('c3', 'kenney/click3.wav'), e('c4', 'kenney/click4.wav', { durSec: 0.4 })], notOffered: [] };
@@ -373,7 +373,7 @@ test('seeding: kept picks from a file with no version are written back as versio
   assert.deepEqual(p.proposed, [{ at: 8, gain: -12, pitch: 0, id: 'c3', base: 0 }, { at: 20, gain: -10, pitch: 0, file: 'boom.wav', meme: 'boom', base: 1 }]);
 });
 
-test('the cue-free preview: made from the cached parts with a cue file missing; a missing, stale or uncached preview says to run yt build', { skip, timeout: 180000 }, async () => {
+test('the cue-free preview (no library cues, no music): made from the cached parts with a cue file missing; a missing, stale or uncached preview says to run yt build', { skip, timeout: 180000 }, async () => {
   const s = setup();
   const clip = path.join(s.dir, 'clip.mp4');
   ffFixture(['-f', 'lavfi', '-i', 'color=c=0x202030:s=320x180:r=30:d=8', '-f', 'lavfi', '-i', 'sine=frequency=300:duration=8', '-shortest', '-pix_fmt', 'yuv420p', '-c:a', 'aac', clip]);
@@ -396,8 +396,9 @@ test('the cue-free preview: made from the cached parts with a cue file missing; 
   const logs = [];
   const r = await startStudio(ctx, { ...opts, log: (l) => logs.push(l) });
   try {
-    assert.ok(logs.includes('Making the preview without library cues...'), logs.join('\n'));
-    assert.ok(fs.existsSync(path.join(s.out, 'preview', 'cut-nocues.mp4')));
+    assert.ok(logs.includes('Making the preview without library cues or music...'), logs.join('\n'));
+    assert.ok(fs.existsSync(path.join(s.out, 'preview', 'cut-nocues-nomusic.mp4')));
+    assert.ok(!fs.existsSync(path.join(s.out, 'preview', 'cut-nocues.mp4')), 'the old name is no longer made');
     assert.equal((await fetch(`${r.url}preview.mp4`, { headers: { range: 'bytes=0-9' } })).status, 206);
     assert.equal((await fetch(r.url)).status, 200);
     assert.equal((await fetch(`${r.url}cue/tick.wav`)).status, 404);
