@@ -106,16 +106,18 @@ const TONES = ['ink', 'dim', 'match', 'fail', 'accent']
 
 const HF_CHECKS = {
   // a heading and one or more lines on one card (hf/Card/scene.mjs)
+  // Everything the Remotion Card draws is accepted, so a list flips engine with no edits: an empty line (text ''), no
+  // heading written as '' or null, and step 0 (every line at once).
   Card(p, bad) {
     if (!Array.isArray(p.lines) || p.lines.length < 1) return bad('needs lines (a list of one or more, each with text)')
     p.lines.forEach((l, i) => {
-      if (!isStr(l?.text)) bad(`lines[${i}] needs text`)
+      if (typeof l?.text !== 'string') bad(`lines[${i}] needs text`)
       if (l?.at !== undefined && !isNum(l.at)) bad(`lines[${i}].at must be a number (seconds)`)
       if (l?.tone !== undefined && !TONES.includes(l.tone)) bad(`lines[${i}].tone is one of ${TONES.join(', ')}`)
     })
-    if (p.heading !== undefined && !isStr(p.heading)) bad('heading is text')
-    if (p.step !== undefined && !(isNum(p.step) && p.step > 0)) bad('step is a number of seconds above 0')
-    const texts = [['heading', p.heading, 'font'], ...p.lines.map((l, i) => [`lines[${i}].text`, l?.text, 'font'])]
+    if (p.heading && !isStr(p.heading)) bad('heading is text (leave it out, or write "", for no heading)')
+    if (p.step !== undefined && !(isNum(p.step) && p.step >= 0)) bad('step is a number of seconds, 0 or more')
+    const texts = [['heading', p.heading || undefined, 'font'], ...p.lines.map((l, i) => [`lines[${i}].text`, l?.text, 'font'])]
     for (const m of glyphProblems(p, texts)) bad(m)
   },
   // the small scene the render tests use

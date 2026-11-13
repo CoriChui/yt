@@ -31,13 +31,16 @@ test('HF_CHECKS.Card: a good Card has no problems; no lines, a line with no text
   assert.deepEqual(hf(full({})), ['Card: needs lines (a list of one or more, each with text)'])
   assert.deepEqual(hf(full({ lines: [] })), ['Card: needs lines (a list of one or more, each with text)'])
   assert.deepEqual(hf(full({ lines: 'One' })), ['Card: needs lines (a list of one or more, each with text)'])
-  assert.deepEqual(hf(full({ lines: [{ text: 'a' }, { text: '  ' }, {}] })), ['Card: lines[1] needs text', 'Card: lines[2] needs text'])
+  assert.deepEqual(hf(full({ lines: [{ text: 'a' }, { text: 3 }, {}] })), ['Card: lines[1] needs text', 'Card: lines[2] needs text'])
   assert.deepEqual(hf(full({ lines: [{ text: 'a', at: 'soon' }] })), ['Card: lines[0].at must be a number (seconds)'])
   assert.deepEqual(hf(full({ lines: [{ text: 'a', at: Number.NaN }] })), ['Card: lines[0].at must be a number (seconds)'])
   assert.deepEqual(hf(full({ lines: [{ text: 'a', tone: 'red' }] })), ['Card: lines[0].tone is one of ink, dim, match, fail, accent'])
-  assert.deepEqual(hf(full({ heading: 7, lines: [{ text: 'a' }] })), ['Card: heading is text'])
-  assert.deepEqual(hf(full({ heading: ' ', lines: [{ text: 'a' }] })), ['Card: heading is text'])
-  assert.deepEqual(hf(full({ step: 'slow', lines: [{ text: 'a' }] })), ['Card: step is a number of seconds above 0'])
+  assert.deepEqual(hf(full({ heading: 7, lines: [{ text: 'a' }] })), ['Card: heading is text (leave it out, or write "", for no heading)'])
+  assert.deepEqual(hf(full({ heading: ' ', lines: [{ text: 'a' }] })), ['Card: heading is text (leave it out, or write "", for no heading)'])
+  assert.deepEqual(hf(full({ step: 'slow', lines: [{ text: 'a' }] })), ['Card: step is a number of seconds, 0 or more'])
+  assert.deepEqual(hf(full({ step: -1, lines: [{ text: 'a' }] })), ['Card: step is a number of seconds, 0 or more'])
+  // what the Remotion Card draws today passes, so an old list flips engine with no edits
+  for (const ok of [{ heading: '' }, { heading: null }, { step: 0 }, { lines: [{ text: 'a' }, { text: '' }] }]) assert.deepEqual(hf(full({ lines: [{ text: 'a' }], ...ok })), [], JSON.stringify(ok))
   // the Remotion list has no Card entry, so no old list stops rendering
   assert.deepEqual(sceneProblems('Card', {}), [])
 })
@@ -92,6 +95,21 @@ test('Card on HyperFrames reveals every word on the frame the Remotion Card does
   // a double space makes an empty word on Remotion, and the same empty word here
   const two = await parity({ lines: [{ text: 'a  b', at: 0 }] }, { seconds: 1 }, 'double space')
   assert.deepEqual(two.words.map(w => w.text), ['a', '', 'b'])
+})
+
+test('the shapes the Remotion Card takes today reveal the same here: no heading as "" or null, an empty line, step 0', slow, async () => {
+  for (const heading of ['', null]) {
+    const r = await parity({ heading, lines: [{ text: 'no heading here' }, { text: 'second' }] }, { seconds: 2 }, `heading ${JSON.stringify(heading)}`)
+    assert.deepEqual(r.words.map(w => w.text), ['no', 'heading', 'here', 'second'])
+    const page = await html(full({ heading, lines: [{ text: 'x' }] }))
+    assert.ok(!page.includes('class="heading"'), `heading ${JSON.stringify(heading)}: no heading band`)
+    assert.equal(styleOf(page, 'surface')[0].top, `${contentArea(undefined).y0}px`, 'the card takes the full height')
+  }
+  const empty = await parity({ heading: 'Gap', lines: [{ text: 'before' }, { text: '' }, { text: 'after' }] }, { seconds: 3 }, 'an empty line')
+  assert.deepEqual(empty.words.map(w => w.text), ['Gap', 'before', '', 'after'])
+  assert.equal((await html(full({ lines: [{ text: 'before' }, { text: '' }, { text: 'after' }] }))).match(/class="line"/g).length, 3, 'the empty line keeps its place')
+  const zero = await parity({ lines: [{ text: 'all at once' }, { text: 'together now' }], step: 0 }, { seconds: 2 }, 'step 0')
+  assert.deepEqual(zero.words.map(w => w.frame), [8, 10, 12, 8, 10])
 })
 
 const styleOf = (page, cls) => [...page.matchAll(new RegExp(`<div class="${cls}"[^>]*style="([^"]*)"`, 'g'))].map(m => Object.fromEntries(m[1].split(';').map(d => d.split(':')).filter(d => d.length >= 2).map(([k, ...v]) => [k, v.join(':')])))
