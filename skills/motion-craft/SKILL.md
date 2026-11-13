@@ -34,7 +34,7 @@ A scene is a function of `t` (seconds since its shot started). No wall clock, no
 8. Dim-and-mark is for designed text holds only: the old line drops to about 30 percent while the new one lights, in the same frame. On footage a highlight stays an underline (docs/decisions/0003).
 9. A hard cut is the default. A transition needs a cause (what became what) and counts against the video's budget (config `motion.transitions.budget`, 3). Declare it in the shot: `"transition": { "type": "iris", "cause": "the click" }`. `transitionProblems` checks it.
 10. One backdrop for every shot in the video. Colours come from the theme (`look.motion`), never from a literal in a scene. No episode colours as defaults: the neutral dark is the default, a channel sets its own.
-11. Depth is CSS: a lighter step per level, a 1 px inner highlight, layered shadow, light from the top left, a light grain. No Three.js, no glow on more than one object in a frame, no gradient orbs.
+11. Depth is CSS: a lighter step per level, a 1 px inner highlight, layered shadow, light from the top left, a light grain. No Three.js in a Remotion scene, no glow on more than one object in a frame, no gradient orbs. A real 3D shot is a HyperFrames scene and follows `skills/3d/`.
 12. Motion never adds, reorders or implies anything the footage and the record do not show. A made-up picture says "illustration" in its own heading.
 
 ## Idea first

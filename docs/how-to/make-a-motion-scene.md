@@ -35,6 +35,8 @@ To see every piece first, render the kit preview: `npx remotion still src/index.
 
 ## Write a HyperFrames scene
 
+For a 3D shot, load `skills/3d/` first: the channel's 3D look, the camera, the materials and light, the build steps and what QA skips. It sits on top of this section.
+
 A HyperFrames scene is a folder `tools/motion/hf/<Scene>/` with a `scene.mjs`. The shot names it with `"composition": "<Scene>", "engine": "hyperframes"` ([render-motion-graphics.md](render-motion-graphics.md#hyperframes-scenes)). `hf/IntoTheScreen/` is the worked example, `hf/TestCard/` the smallest one.
 
 `scene.mjs` exports `build(props, ctx)` (it may be async). It returns `{ files }`: project paths mapped to text, a Buffer, or `{ file: '/abs/path' }` (copied in, for big files such as clip frames). `index.html` must be among them. The props are baked into the HTML at build time; there are no engine variables.
