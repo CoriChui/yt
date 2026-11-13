@@ -79,7 +79,7 @@ export function measurePeak(file, run = spawnSync) {
   return last === '-inf' ? -Infinity : Number(last);
 }
 
-function measureLufs(file, run) {
+export function measureLufs(file, run) {
   const r = ffmpeg(run, ['-i', file, '-vn', '-af', 'loudnorm=I=-14:TP=-1:LRA=11:print_format=json', '-f', 'null', '-']);
   if (r.status !== 0) return null;
   try {

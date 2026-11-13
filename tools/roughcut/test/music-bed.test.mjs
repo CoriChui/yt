@@ -1,0 +1,108 @@
+// The music bed follows the one envelope (tools/audio/lib/music-duck.mjs): fades and ducking come from musicEnvelope,
+// the chain reads it as a volume expression. Fixture sounds are lavfi sines, never library tracks.
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { test } from 'node:test';
+
+import { dbAt, envelopeExpr, musicEnvelope } from '../../audio/lib/music-duck.mjs';
+import { belowVoiceNotes, musicBed, musicChain } from '../lib/music.mjs';
+
+const skip = spawnSync('ffmpeg', ['-version']).status !== 0 && 'no ffmpeg';
+const DUCK = { depthDb: -10, attackSec: 0.15, releaseSec: 0.6, minPauseSec: 1, floorDb: -60 };
+
+function sineFile(dir, sec) {
+  const tone = path.join(dir, `tone-${sec}.wav`);
+  const r = spawnSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', `sine=frequency=440:duration=${sec}:sample_rate=48000`, '-y', tone]);
+  assert.equal(r.status, 0);
+  return tone;
+}
+
+/** Mean level (dBFS) of a file between two seconds; -999 for silence. */
+function rmsBetween(file, from, to) {
+  const o = spawnSync('ffmpeg', ['-v', 'info', '-nostats', '-ss', String(from), '-t', String(to - from), '-i', file, '-af', 'volumedetect', '-f', 'null', '-'], { encoding: 'utf8' }).stderr;
+  const m = /mean_volume: (-?[\d.]+|-inf) dB/.exec(o);
+  return m && m[1] !== '-inf' ? Number(m[1]) : -999;
+}
+
+const tmp = (name) => fs.mkdtempSync(path.join(os.tmpdir(), `${name}-`));
+
+test('musicBed: an underVoice cue plays 10 dB down under the speech, a plain cue is held silent', { skip }, () => {
+  const dir = tmp('music-duck');
+  const tone = sineFile(dir, 12);
+  const speech = [{ start: 4, end: 7 }];
+  const mk = (underVoice) => musicBed({ media: { T: tone }, music: [{ src: 'T', from: 1, to: 1, gain: 0, fadeIn: 0.5, fadeOut: 1, inSec: 0, underVoice }] }, [12], path.join(dir, `bed-${underVoice}.wav`), { speech, duck: DUCK });
+  const ducked = mk(true);
+  const under = rmsBetween(ducked.file, 5.0, 6.0);
+  const clear = rmsBetween(ducked.file, 9.0, 10.0);
+  assert.ok(Math.abs(clear - under - 10) <= 1, `under speech ${under} dB, clear ${clear} dB`);
+  const plain = mk(false);
+  assert.ok(rmsBetween(plain.file, 5.0, 6.0) < -55, 'a cue without underVoice is held silent under speech');
+  assert.ok(rmsBetween(plain.file, 9.0, 10.0) > -30, 'and plays in the pause');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('musicBed: the render follows dbAt(points, t) within 0.5 dB and the fade-in starts quiet', { skip }, () => {
+  const dir = tmp('music-fade');
+  const tone = sineFile(dir, 12);
+  const speech = [{ start: 4, end: 7 }];
+  const bed = musicBed({ media: { T: tone }, music: [{ src: 'T', from: 1, to: 1, gain: -6, fadeIn: 1, fadeOut: 1, inSec: 0, underVoice: true }] }, [12], path.join(dir, 'bed.wav'), { speech, duck: DUCK });
+  assert.ok(rmsBetween(bed.file, 0, 0.1) < rmsBetween(bed.file, 2, 3) - 20, 'the first 0.1 s is far under the level at 2 s');
+  const pts = musicEnvelope(bed.placed[0], speech, DUCK);
+  const ref = rmsBetween(bed.file, 2, 3);
+  for (const [a, b] of [[2, 3], [5, 6], [9, 10]]) {
+    const want = dbAt(pts, (a + b) / 2) - dbAt(pts, 2.5);
+    assert.ok(Math.abs(rmsBetween(bed.file, a, b) - ref - want) <= 0.5, `window ${a} to ${b}`);
+  }
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('musicBed: reused when nothing changed, redone when the speech or the duck changes', { skip }, () => {
+  const dir = tmp('music-stamp');
+  const tone = sineFile(dir, 12);
+  const cut = { media: { T: tone }, music: [{ src: 'T', from: 1, to: 1, gain: 0, fadeIn: 0, fadeOut: 0, inSec: 0, underVoice: true }] };
+  const out = path.join(dir, 'bed.wav');
+  const run = (speech, duck = DUCK) => {
+    musicBed(cut, [12], out, { speech, duck });
+    return fs.readFileSync(`${out}.json`, 'utf8');
+  };
+  const a = run([{ start: 4, end: 7 }]);
+  const m1 = fs.statSync(out).mtimeMs;
+  assert.equal(run([{ start: 4, end: 7 }]), a);
+  assert.equal(fs.statSync(out).mtimeMs, m1, 'same inputs, same file');
+  const b = run([{ start: 4, end: 8 }]);
+  assert.notEqual(b, a, 'new speech, new stamp');
+  assert.notEqual(fs.statSync(out).mtimeMs, m1, 'and a new render');
+  assert.notEqual(run([{ start: 4, end: 8 }], { ...DUCK, depthDb: -20 }), b, 'new duck, new stamp');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('belowVoiceNotes: names an underVoice cue whose ducked loudness is not far enough under the voice', () => {
+  const lib = '/lib/music';
+  const index = { entries: [{ ready: 'ready/loud-aaaaaaaa.wav', title: 'Loud', lufs: -12 }, { ready: 'ready/soft-bbbbbbbb.wav', title: 'Soft', lufs: -30 }, { ready: 'ready/unmeasured-cccccccc.wav', title: 'Unmeasured', lufs: null }] };
+  const media = { L: `${lib}/ready/loud-aaaaaaaa.wav`, S: `${lib}/ready/soft-bbbbbbbb.wav`, U: `${lib}/ready/unmeasured-cccccccc.wav`, X: '/elsewhere/own.wav' };
+  const cue = (src, over = {}) => ({ src, from: 1, gain: 0, underVoice: true, ...over });
+  const args = { index, libraryDir: lib, media, voiceLufs: -18, belowVoiceLu: 18, depthDb: -10 };
+  // loud: -12 + 0 - 10 = -22, only 4 LU under -18
+  const notes = belowVoiceNotes({ ...args, cues: [cue('L'), cue('S'), cue('U'), cue('X'), cue('L', { underVoice: false })] });
+  assert.equal(notes.length, 1, notes.join('\n'));
+  assert.match(notes[0], /music cue 1/);
+  assert.match(notes[0], /Loud/);
+  assert.match(notes[0], /4\.0 LU/);
+  assert.match(notes[0], /18 LU/);
+  assert.deepEqual(belowVoiceNotes({ ...args, cues: [cue('L', { gain: -15 })] }), []);
+  assert.deepEqual(belowVoiceNotes({ ...args, voiceLufs: null, cues: [cue('L')] }), []);
+  assert.deepEqual(belowVoiceNotes({ ...args, index: null, cues: [cue('L')] }), []);
+});
+
+test('musicChain: the per-cue chain reads the envelope as a volume expression from the cue start', () => {
+  const placed = { src: 'T', startSec: 2, durSec: 4, gain: 0, fadeIn: 0.5, fadeOut: 0.5, inSec: 1.5, underVoice: false };
+  const pts = musicEnvelope(placed, [], DUCK);
+  const chain = musicChain(placed, pts);
+  assert.match(chain, /^atrim=start=1\.500:duration=4\.000,asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,volume=eval=frame:volume='/);
+  assert.ok(chain.includes(envelopeExpr(pts, 2)));
+  assert.match(chain, /adelay=2000\|2000$/);
+  assert.doesNotMatch(chain, /afade/);
+});

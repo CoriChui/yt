@@ -12,20 +12,22 @@ import path from 'node:path'
 import { draftVoiceProblems } from '../core/lib/draft-voice.mjs'
 import { expandHome } from '../core/lib/project.mjs'
 import { outputProblem } from '../audio/lib/args.mjs'
+import { loadMusicIndex, measureLufs, musicLibrary, musicSettings } from '../audio/lib/music-library.mjs'
 import { limitedSfx, peakDb, renderCueFiles } from '../audio/lib/sfx.mjs'
+import { speechOf } from '../audio/lib/speech.mjs'
 import { captionOverlay } from './lib/captions.mjs'
 import { overruns, readCut } from './lib/cut.mjs'
 import { buildFcpxml, frames as toFrames } from './lib/fcpxml.mjs'
 import { validateFcpxml } from './lib/fcpxml-validate.mjs'
 import { memeBeatGains } from './lib/meme-levels.mjs'
-import { musicBed } from './lib/music.mjs'
+import { belowVoiceNotes, musicBed } from './lib/music.mjs'
 import { beatMarkers, importFile, importFileName } from './lib/resolve.mjs'
 import { renderSpeed } from './lib/retime.mjs'
 import { backdropFile, slateArgs, slateFile, slateText } from './lib/slate.mjs'
 import { contentName, silentCopy } from './lib/stable.mjs'
 import { cutStampOf } from './lib/stamp.mjs'
 import { fmtTimeline } from './lib/timeline.mjs'
-import { probeAudio, voicePlan } from './lib/voice-mix.mjs'
+import { probeAudio, voiceFile, voicePlan } from './lib/voice-mix.mjs'
 
 export function probe(file) {
   if (!fs.existsSync(file)) throw new Error(`missing file: ${file}`)
@@ -147,7 +149,14 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
   cut = { ...cut, media: media2, beats: beats2 }
   // the music bed, timed to the beats exactly as the timeline lays them (whole frames)
   const beatSec = cut.beats.map(b => Math.max(1, toFrames(b.durSec, cut.fps)) / cut.fps)
-  let bed = musicBed(cut, beatSec, outFile.replace(/\.fcpxml$/i, '') + '-music.wav')
+  // the music ducks around the voice's heard words, the same envelope as the preview and the studio
+  const musicCfg = musicSettings(config)
+  const speech = cut.music?.length ? speechOf({ root, config, raw, read: cut }) : null
+  let bed = musicBed(cut, beatSec, outFile.replace(/\.fcpxml$/i, '') + '-music.wav', { speech, duck: musicCfg.duck })
+  // an underVoice cue that stays too loud against the voice is named (the index has each track's loudness)
+  const loudNotes = voice && cut.music?.some(c => c.underVoice)
+    ? belowVoiceNotes({ cues: cut.music, media: cut.media, index: loadMusicIndex(musicLibrary(config)), libraryDir: musicLibrary(config), voiceLufs: measureLufs(voiceFile({ root, config }), spawnSync), belowVoiceLu: musicCfg.belowVoiceLu, depthDb: musicCfg.duck.depthDb })
+    : []
   if (bed) bed = { ...bed, file: contentName(bed.file) }
   const timelineSec = beatSec.reduce((a, b) => a + b, 0)
   // the sound cues, placed and held under the voice the same way as in the preview, each rendered to its own file at whole-frame starts
@@ -194,7 +203,7 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
   if (captions) console.log(`  captions: ${captions.file}${captions.fresh ? ' (new)' : ''} on track V2`)
   if (voice) console.log(`  voice: ${voice.file} (${voice.pieces.length} lines, its own audio track)`)
   if (sfx) console.log(`  sound cues: ${cueDir} (${cues.length} cues, their own audio track)`)
-  for (const n of [...memes.notes, ...(sfx?.notes ?? [])]) console.log(`  note: ${n}`)
+  for (const n of [...memes.notes, ...(sfx?.notes ?? []), ...loudNotes]) console.log(`  note: ${n}`)
   for (const w of voice?.warnings ?? []) console.log(`  warning: ${w}`)
   for (const p of problems) console.log(`  problem: ${p}`)
   if (path.basename(handoff) === 'next-import.lua') console.log(`  Resolve: Workspace > Scripts > ${config.resolve.scriptName} imports it into the project "${config.resolve.project ?? config.slug}"`)

@@ -9,6 +9,9 @@
 // artifact's own sound lowered under it by audio.duckDb.
 // For a draft video (yt storyboard --draft) preview() also takes pictureFor (a render or still per beat) and
 // voiceOverride (a temporary voice in place of the recording; the output gets a .draft-voice.json sidecar).
+// The music bed ducks around the voice's words with the one envelope (tools/audio/lib/music-duck.mjs): the heard words of the
+// recording, or each draft piece as one stretch of speech. musicBed: false leaves the bed out (the studio's copy, which plays
+// the music itself); libraryCues: false leaves out the library's sound cues.
 
 import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -17,7 +20,10 @@ import { isRecording } from '../../hooks/lib/context.mjs';
 import os from 'node:os';
 import path from 'node:path';
 
+import { musicSettings } from '../audio/lib/music-library.mjs';
+import { loadTiming } from '../audio/lib/retime.mjs';
 import { peakDb, sfxBed } from '../audio/lib/sfx.mjs';
+import { speechIntervals } from '../audio/lib/speech.mjs';
 import { readCut } from './lib/cut.mjs';
 import { focusDir, pickFocus } from './focus.mjs';
 import { memeBeatGains } from './lib/meme-levels.mjs';
@@ -27,7 +33,7 @@ import { backdropOf, edgeHex } from '../motion/src/backdrop.mjs';
 import { slateFile } from './lib/slate.mjs';
 import { cutStampOf, writeStamp } from './lib/stamp.mjs';
 import { beatWhere, fmtTimeline, timelineStarts } from './lib/timeline.mjs';
-import { voiceFile, voiceMixArgs, voicePlan } from './lib/voice-mix.mjs';
+import { piecePlaces, voiceFile, voiceMixArgs, voicePlan } from './lib/voice-mix.mjs';
 
 export { atempo };
 
@@ -59,7 +65,7 @@ export function previewInput(b, focused) {
 /** The segment cache key: everything that changes the part's picture or sound. */
 export const segmentKey = (parts) => crypto.createHash('sha1').update(JSON.stringify(parts)).digest('hex').slice(0, 16);
 
-export function preview({ root = null, config, file: listFile, raw }, { out = null, useFocus = false, height = 1080, pictureFor = null, voiceOverride = null, libraryCues = true, run = defaultRun, recording = () => isRecording(config, root ?? path.dirname(listFile)) } = {}) {
+export function preview({ root = null, config, file: listFile, raw }, { out = null, useFocus = false, height = 1080, pictureFor = null, voiceOverride = null, libraryCues = true, musicBed: withMusic = true, run = defaultRun, recording = () => isRecording(config, root ?? path.dirname(listFile)) } = {}) {
   if (recording()) throw new Error('OBS is recording; this makes pictures and sound with ffmpeg and would make the recording stutter. Run it after yt rec stop.');
   const cut = readCut(raw, { config });
   const starts = timelineStarts(cut);
@@ -121,8 +127,18 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
   const listTxt = path.join(parts, 'concat.txt');
   fs.writeFileSync(listTxt, files.map((f) => `file '${f.replace(/'/g, "'\\''")}'`).join('\n'));
   // the music bed, timed to this preview's beats, and the voice, mixed with the clips' own sound
-  const bed = musicBed(cut, lens, path.join(parts, 'music-bed.wav'));
   const previewStarts = lens.map((_, i) => lens.slice(0, i).reduce((a, b) => a + b, 0));
+  // the music ducks around the voice's words (the same envelope as the studio and Resolve); a draft voice has no words yet,
+  // so each of its pieces counts as one stretch of speech. musicBed false: no bed at all (the studio plays the music itself).
+  let bed = null;
+  if (withMusic && cut.music?.length) {
+    const speech = voiceOverride
+      ? piecePlaces(voice?.pieces ?? [], { fps: cut.fps, previewStarts, timelineStarts: starts.map((s) => s.startFrame) }).map((p) => ({ start: p.at, end: p.at + p.dur }))
+      : voice
+        ? speechIntervals({ pieces: voice.pieces, words: JSON.parse(fs.readFileSync(loadTiming(config, { voiceFile: voice.file }).words, 'utf8')) })
+        : null;
+    bed = musicBed(cut, lens, path.join(parts, 'music-bed.wav'), { speech, duck: musicSettings(config).duck });
+  }
   // the sound cues, held under the voice's peak (config audio.sfx), as a second bed
   const partStarts = previewStarts;
   // libraryCues false: the studio plays library cues itself, so this copy keeps only the meme sounds
