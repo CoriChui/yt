@@ -33,7 +33,7 @@ function folder({ clone = true, lines = ['It rings.', 'Then it broke.'] } = {}) 
   fs.mkdirSync(root)
   fs.mkdirSync(audio, { recursive: true })
   const name = clone ? 'voice-clone' : 'voice-assembled'
-  fs.writeFileSync(path.join(audio, `${name}.json`), JSON.stringify(clone ? { clone: true, mode: 'read', lines: lines.map((line, i) => ({ n: i + 1, line })) } : { lines: [{ n: 1, slug: 'hook' }], pieces: [] }))
+  fs.writeFileSync(path.join(audio, `${name}.json`), JSON.stringify(clone ? { clone: true, mode: 'read', lines: lines.map((line, i) => ({ n: i + 1, beat: i + 1, label: cut().beats[i].label, line })) } : { lines: [{ n: 1, slug: 'hook' }], pieces: [] }))
   fs.writeFileSync(path.join(root, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'p1' }, paths: { output: path.join(dir, 'out') }, voice: { file: path.join(audio, `${name}.loud.wav`) } }))
   fs.writeFileSync(path.join(root, 'cut.json'), `${JSON.stringify(cut(), null, 2)}\n`)
   return { root, config: loadConfig(root).config }
@@ -41,7 +41,7 @@ function folder({ clone = true, lines = ['It rings.', 'Then it broke.'] } = {}) 
 
 test('clonedLines: the lines of the sidecar of voice.file when it is a clone; none for the booth reading or no voice.file', () => {
   const v = folder()
-  assert.deepEqual(clonedLines({ config: v.config, root: v.root }), ['It rings.', 'Then it broke.'])
+  assert.deepEqual(clonedLines({ config: v.config, root: v.root }), [{ beat: 1, label: 'Hook', line: 'It rings.' }, { beat: 2, label: 'Build', line: 'Then it broke.' }])
   const booth = folder({ clone: false })
   assert.deepEqual(clonedLines({ config: booth.config, root: booth.root }), [])
   assert.deepEqual(clonedLines({ config: defaults, root: v.root }), [])
@@ -56,9 +56,23 @@ test('unmarkedCloned lists only cloned beats with no synthetic; markCloned adds 
   assert.equal(marked.beats[2].synthetic, undefined)
   assert.equal(raw.beats[0].synthetic, undefined, 'the input is not changed')
   assert.deepEqual(unmarkedCloned(marked, lines), [])
-  // an edited line is no longer the cloned one
+})
+
+test('a beat edited after the clone is still cloned: matched on the sidecar beat, never silently clean', () => {
+  const v = folder()
+  const raw = JSON.parse(fs.readFileSync(path.join(v.root, 'cut.json'), 'utf8'))
   raw.beats[0].voice = 'It rings twice.'
-  assert.deepEqual(unmarkedCloned(raw, lines), [])
+  const lines = clonedLines({ config: v.config, root: v.root })
+  assert.deepEqual(unmarkedCloned(raw, lines), [0])
+  const where = (i) => `beat ${i + 1}`
+  const p = cloneMarkProblems(raw, { lines, where })
+  assert.equal(p.length, 1)
+  assert.match(p[0], /^beat 1: the line is in the owner's cloned voice and has no synthetic mark; its text changed since the clone \(the clone says "It rings\."\): re-run yt voice clone, or run yt voice clone mark --write to confirm/)
+  // a beat inserted before it: the label still finds it
+  raw.beats.unshift({ label: 'Cold open', src: 'A', in: 30, dur: 2, shows: 'process', voice: 'Wait.' })
+  assert.deepEqual(unmarkedCloned(raw, lines), [1])
+  // marked: no longer a problem
+  assert.deepEqual(cloneMarkProblems(markCloned(raw, [1]), { lines, where }), [])
 })
 
 test('cloneMarkProblems: a missing mark and a vendor word in a mark are errors naming the beat', () => {

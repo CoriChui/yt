@@ -76,8 +76,9 @@ yt voice clone mark            # lists the cloned beats with no mark
 yt voice clone mark --write    # adds synthetic: "a line in the owner's cloned voice"
 ```
 
-A beat counts as cloned when its voice line is in the sidecar next to `voice.file` (the part of the name before the first
-dot, plus `.json`). `yt cut lint`, and so `yt build`, stops on a cloned beat with no mark, with no waiver, and on a mark
+A beat counts as cloned when the sidecar next to `voice.file` (the part of the name before the first dot, plus `.json`)
+names it, by beat number and label. Editing the line afterwards does not make it un-cloned: lint says the text changed and
+asks you to re-run the clone or confirm with `mark --write`. `yt cut lint`, and so `yt build`, stops on a cloned beat with no mark, with no waiver, and on a mark
 that names an AI vendor or model (`packaging.vendorNames`).
 
 The clone files never use the `draft-` names, so the draft voice check passes them. The booth's guide voice stays a local
