@@ -95,3 +95,20 @@ own cut tool, and found what yt is missing:
 
 Medium to large. Two merges: (1) dynamic music, the duck lead and depth, continue, the short-track lint; (2) stems, extend,
 the first real filing.
+
+## Outcome of the first real use (2026-11-14)
+
+Filed into `~/Movies/yt/music` with yt's own commands, OBS off:
+
+- Computer Wiz (838ded4c), 110 BPM, from the full mix in Epidemic's stem bundle, then its four stems with `stems --from`,
+  then `stems --keep bass,instruments,melody` (Computer Wiz (no drums)), then `extend --sec 300` on that: 44 bars from
+  24.2 s to 120.2 s at a match of 0.931, played twice, 5:24. Episode 1's hand-made version found 42 bars at 0.935.
+- All Is Good (0748ca10), 80 BPM. The file had been renamed in episode 1, so it was filed under the bundle-style name
+  `ES_All Is Good - Sarah, the Illstrumentalist.wav`; its real download name is not on record.
+
+File names Epidemic gave (the Computer Wiz bundle through the MCP server): `ES_Computer Wiz - Marten Moses.wav` for the full
+mix and `ES_Computer Wiz STEMS BASS - Marten Moses.wav` (DRUMS, INSTRUMENTS, MELODY) for the stems. A music track is named
+after its artist, not "Epidemic Sound" as a sound effect is, so `inbox` missed it before this change. A browser download of a
+music track has not been seen yet; the next one should confirm the same pattern.
+
+SOURCES.md has the two recordings' lines. The two versions made here get theirs when a cue first uses them (`apply --write`).
