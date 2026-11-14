@@ -1,6 +1,6 @@
 # Spec: the artifact's own sound ducked under the voice in Resolve
 
-Status: draft, waiting for the owner's approval.
+Status: approved by the owner on 2026-11-15 ("approve"), with the recommended answer to every open question.
 
 ## Intent
 
