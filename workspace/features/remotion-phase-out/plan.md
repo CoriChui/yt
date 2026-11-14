@@ -616,3 +616,177 @@ The sheet folder, exactly:
 - [ ] **Step 6: Look at every pair yourself** (read the PNGs). Check: each HyperFrames element sits where its Remotion twin sits, except for moved wraps listed in `notes.txt`; nothing is clipped or touches the frame edge; the glow is faint and behind the hero only; the Focus illustration says "illustration" in its own heading. If a look value needs tuning, change `DEPTH` or the look colours, run `npm test`, commit (`git commit -m "Tune the shared stage look for the stage sheet"`), and render again with `--force`.
 
 - [ ] **Step 7: Stop for the owner.** Report to the lead: the paths of `sheet.png`, the six stills, the Focus pair, `preview.mp4` and `notes.txt`; the look values used; the wrap changes; and that no other shot type is ported. The owner says yes, or gives notes. Record no approval yourself. Remotion stays meanwhile, and part B is planned only after the owner's yes.
+
+---
+
+# Part A2: the blue stage (spec stage 2b)
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this part task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. Task numbers go on from part A.
+
+**Goal:** Put the look the owner picked on 2026-11-14 ("A blue stage") on the HyperFrames shared stage, so Card, Lines and Quote render on it with the same props and reveal times, then stop at one real-render sheet for the owner.
+
+**Architecture:** The blue stage is one overlay, `look.motion.hf`, that `shotProps` merges over `look.motion` for HyperFrames shots only (then the shot's own `theme` on top, as today). Remotion never reads it, so Remotion shots look exactly as before until stage 7 folds the overlay into `look.motion`. Scenes keep reading CSS variables; the overlay changes their values and adds the serif face, the number colour and the stage-text colour. Lines and Quote get a card behind their text, so every coloured word sits on white.
+
+**Tech Stack:** as part A. fontTools in the user's Python for the one-off measure of the two new font files.
+
+**Spec:** `workspace/features/remotion-phase-out/spec.md` ("The shared stage", "Owner gate", stage 2b). The sketch the owner picked from: `~/Movies/yt/_stage-sheet/themes/` (`themes.html`, theme A; tokens in `notes.txt`). Channel rules: `AGENTS.md`, "Look and sound".
+
+## Global Constraints
+
+As part A, plus:
+- Remotion output does not change: every Remotion render key stays byte-identical (test it, as Task 1 did).
+- Reveal times do not change: the `hf-card`, `hf-lines` and `hf-quote` parity tests pass unedited.
+- Colours come only from the look. The palette check stays green with no new exemption.
+
+## Review Focus
+
+1. A video.json or shot `theme` that overrides `look.motion.colors.ink` (written for the dark Remotion look): on HyperFrames the `hf` overlay wins over the config's `colors`, the shot's own `theme` still wins over the overlay, and a video-level `look.motion.colors` change reaches Remotion only. (Task 12.)
+2. A Lines shot with one very long line or five lines, and a Quote at the 40 px floor: the card stays inside the frame with a 64 px margin and never overlaps the heading band. (Task 14.)
+3. A Quote `highlight` phrase that wraps across two rows: every marked word is in the serif italic from its first frame, so no row reflows at the lit time. (Task 14.)
+4. A Card or Lines line with `tone: "accent"` and a character outside Instrument Serif's coverage (Cyrillic, arrows): the render stops naming the shot, the prop path and the character, as part A does for Inter. (Tasks 13, 14.)
+5. A config that sets `look.motion.hf` to `{}` or deletes it: HyperFrames shots render the part A dark look, with no error. (Task 12.)
+
+## Decisions this part makes
+
+- **One overlay, not new top-level keys.** `look.motion.hf` holds only what differs on HyperFrames. Stage 7 (delete Remotion) folds it into `look.motion` and drops the key; part B's plan carries that task.
+- **Text sits on white, the stage holds headings.** On the blue stage, red and dim words lack contrast (the sketch notes say so). So Lines and Quote get a card behind their text, like Card. The only text straight on the stage is the heading (white, `--on-stage`). The cards are siblings behind the text, never ancestors, so the parity probe's ancestor-opacity product is unchanged.
+- **The Lines card costs a little size.** Lines now stacks inside its card's inner box (the content area less the card padding), so sizes and wraps may shift a few px from Remotion. Positions still come from `contentArea` and `stack`. The sheet lists any wrap that moves.
+- **The accent word is in the serif from its first frame.** Quote's marked words and a line with `tone: "accent"` are Instrument Serif italic from the start; at the lit time only the colour changes. A font switch at the lit time would reflow the text mid-shot.
+- **Grain and drift stay as the tokens set them.** The sketch's grain is not ported in this part.
+
+## Colours (`look.motion.hf` defaults, from the sketch's theme A)
+
+- `colors`: `bg #1f45e0`, `panel #ffffff`, `line #c9d3f5`, `ink #0b1440`, `dim #5d6694`, `match #0f9a52`, `fail #e8333f`, `accent #2148f0`
+- `highlight`: `fail #e8333f`, `point #ffd23a`, `pass #0f9a52`, `quote #2148f0`, `number #ffd23a`
+- `onStage #ffffff` (words straight on the stage), `number #ffd23a`, `panelFade #eef2ff` (the card's bottom)
+- `light #ffffff`, `glow #9fb6ff`, `shadow #061048`
+- `backdrop`: `centre #1f45e0`, `edge #0b1a6b`, `lit #3d6dff`, `mid #1736c4` (the lit spot above centre, then the sketch's four stops)
+- `serif`: `"'Instrument Serif', Georgia, serif"`
+
+### Task 12: The `hf` overlay
+
+**Files:**
+- Modify: `config/defaults.json` (`look.motion.hf` as listed above, without `serif`, which Task 13 adds)
+- Modify: `tools/motion/lib/shots.mjs` (HyperFrames: `mergeDeep(mergeDeep(lookWithoutHf, look.motion.hf ?? {}), shot.props.theme ?? {})`; Remotion unchanged)
+- Modify: `tools/motion/hf/_shared/look.mjs` (`lookProblems` checks `onStage`, `number` and `panelFade` as `#rrggbb` when present; `cssVars` also writes `--on-stage`, `--num` and `--panel-fade`, falling back to `colors.ink`, `highlight.number` and `colors.panel` when they are absent)
+- Modify: `tools/motion/hf/_shared/stage.mjs` (`backdropCss`: with `lit` and `mid`, `radial-gradient(ellipse at 50% <cy>%, <lit> 0%, <centre> 30%, <mid> 62%, <edge> 100%)`; without them, today's two-stop gradient)
+- Modify: `tools/motion/hf/_shared/kit.mjs` (`surfaceHtml`'s background ends in `linear-gradient(180deg, var(--c-panel), var(--panel-fade))` instead of `var(--c-panel)`; `headingHtml` colour `var(--on-stage)`)
+- Test: `tools/motion/test/hf-look.test.mjs`, `tools/motion/test/times.test.mjs`
+
+**Interfaces:**
+- Produces: CSS variables `--on-stage`, `--num` and `--panel-fade` beside part A's `--c-*`, `--h-*`, `--light`, `--glow`, `--shadow` and `--edge`. `lookOf` returns the merged look; no scene reads an `hf` key.
+
+- [ ] **Step 1: Write the failing tests**
+
+```js
+test('a HyperFrames shot gets look.motion.hf over look.motion, then its own theme on top', () => {
+  // config look: the hf shot's theme.colors.ink === '#0b1440'; with theme { colors: { ink: '#000000' } } it is '#000000'
+  // the merged look has no `hf` key
+})
+test('a Remotion shot never sees look.motion.hf', () => {
+  // the remotion shot's theme.colors.ink === '#ece6da'
+})
+test('without look.motion.hf a HyperFrames shot gets the part A look', () => {
+  // hf: {} and hf deleted: colors.ink '#ece6da', no error
+})
+test('cssVars writes --on-stage, --num and --panel-fade, with fallbacks when the overlay is absent', () => {
+  // config: '--on-stage:#ffffff', '--num:#ffd23a', '--panel-fade:#eef2ff'
+  // without hf: '--on-stage:#ece6da', '--num:#f2b33d', '--panel-fade:#26263a'
+})
+test('lookProblems names an onStage, number or panelFade that is not #rrggbb', () => {})
+test('the blue backdrop has four stops; a look without lit and mid keeps the two-stop gradient', () => {
+  // 'radial-gradient(ellipse at 50% 45%, #3d6dff 0%, #1f45e0 30%, #1736c4 62%, #0b1a6b 100%)'
+})
+test('Remotion render keys are unchanged by the overlay', () => {
+  // the render key of the sample Card on Remotion equals its value on main before this task (pin the string)
+})
+```
+
+- [ ] **Step 2: Run** `npm test -- tools/motion/test/hf-look.test.mjs tools/motion/test/times.test.mjs`. Expected: FAIL.
+- [ ] **Step 3: Implement** the overlay, the merge, the three variables, the backdrop and the two kit changes.
+- [ ] **Step 4: Run** `npm test`. Expected: PASS, the palette check included.
+- [ ] **Step 5: Commit** `git commit -m "HyperFrames shots take the blue stage overlay (look.motion.hf); Remotion keeps its look"`
+
+### Task 13: Instrument Serif and the accent
+
+**Files:**
+- Create: `tools/motion/hf/_shared/fonts/InstrumentSerif-Regular.woff2`, `InstrumentSerif-Italic.woff2` and `OFL-InstrumentSerif.txt`, from github.com/Instrument/instrument-serif at commit `65c0ef225f386a3c7e87570a4aa9cc0262c2fd81`, folder `fonts/webfonts/`. Check each sha256 against the copies in `~/Movies/yt/_stage-sheet/themes/fonts/`.
+- Modify: `tools/motion/hf/_shared/fonts/fonts.json` (the two faces, measured with fontTools like the others; a new `style` field, `"normal"` or `"italic"`, on every face)
+- Modify: `tools/motion/hf/_shared/fonts.mjs` (`fontCss` writes each face's own `font-style`; `faceOf(stack, key, style = 'normal')` matches family and style)
+- Modify: `tools/motion/hf/_shared/look.mjs` (`lookProblems` checks `serif` with `faceOf(l.serif, 'serif', 'italic')` when present; `lookOf` adds `serifFace`; `cssVars` writes `--serif`)
+- Modify: `tools/motion/hf/_shared/kit.mjs` (two rules in every kit page: `.accent{font-family:var(--serif);font-style:italic;font-weight:400;color:var(--c-accent)}` and `.serif{font-family:var(--serif);font-style:italic;font-weight:400}`)
+- Modify: `config/defaults.json` (`look.motion.hf.serif`)
+- Test: the part A font test file, `hf-look.test.mjs`
+
+**Interfaces:**
+- Produces: `faceOf(stack: string, key: string, style?: 'normal' | 'italic'): Face`; `Face.style`; `Look.serifFace: Face | undefined`; the classes `.accent` and `.serif` in every kit page; `--serif`.
+
+- [ ] **Step 1: Write the failing tests**
+
+```js
+test('FACES has Instrument Serif in normal and italic, each with its licence, sha256 and measured ratio', () => {})
+test('fontCss writes font-style italic for the italic face and normal for the rest', () => {})
+test('faceOf finds the italic serif, and names the embedded faces when the style is missing', () => {})
+test('missingGlyphs on the serif face names a character it does not draw', () => {
+  // take one from a gap in its `covers`
+})
+test('cssVars writes --serif for the config look; a look with no serif writes none', () => {})
+test('a kit page carries the .accent and .serif rules and ships the two serif files', () => {})
+```
+
+- [ ] **Step 2: Run** the two test files. Expected: FAIL.
+- [ ] **Step 3: Implement.** Measure with fontTools the way part A measured Inter (name table, cmap ranges, mean advance of `RATIO_SAMPLE`).
+- [ ] **Step 4: Run** `npm test`. Expected: PASS.
+- [ ] **Step 5: Commit** `git commit -m "Embed Instrument Serif and add the accent style to the shared stage"`
+
+### Task 14: Card, Lines and Quote on the blue stage
+
+**Files:**
+- Modify: `tools/motion/hf/Card/scene.mjs` (a line with `tone: "accent"` gets `class="line accent"` and no inline colour; its glyphs are checked against `serifFace`)
+- Modify: `tools/motion/hf/Lines/scene.mjs` (a card behind the text: `surfaceHtml(card, { level: 2, radius: 28, hero: true, enter: { kind: 'card', at: 0.05, dy: 24, scale: 0.97 } })` with `card = { x: LEFT - PAD, y: area.y0, w: WIDTH + 2 * PAD, h: area.h }` and `PAD = 64`; the lines stack in `{ w: WIDTH, h: area.h - 2 * PAD }` and start `PAD` below the card top; `tone: "accent"` as in Card)
+- Modify: `tools/motion/hf/Quote/scene.mjs` (a card behind the column, sized in node: rows from `rowsOf(text, size, TEXT_W, ratio)`, height `rows * size * 1.35 + 40 * 1.2 + 48 + 2 * PAD`, centred on y 540, x from `LEFT - PAD` to `LEFT + WIDTH + PAD`, entering at 0; marked words get `class="w serif"`; the quote marks stay `--c-dim`)
+- Test: `tools/motion/test/hf-card.test.mjs`, `hf-lines.test.mjs`, `hf-quote.test.mjs`
+
+**Interfaces:**
+- Consumes: Task 12's variables; Task 13's `.accent`, `.serif` and `serifFace`.
+
+- [ ] **Step 1: Write the failing tests**
+
+```js
+test('Card: an accent line is in the serif and takes no inline colour', () => {})
+test('Lines: one card behind all lines, inside the frame with 64 px to spare, below the heading band', () => {
+  // 1 line, 3 lines, 5 lines and one 120-character line: the card within x 64..1856, y area.y0..1016; every line box inside it
+})
+test('Quote: the card holds the column with PAD all round and stays inside the frame at 132 px and at the 40 px floor', () => {})
+test('Quote: every marked word carries the serif class from its first frame; data-lit still switches to --h-quote', () => {
+  // highlight ["one line"] wrapped over two rows: both words have class serif
+})
+test('the card is a sibling of the text, never an ancestor', () => {
+  // Lines and Quote: no .w element has a .surface ancestor
+})
+```
+
+- [ ] **Step 2: Run** the three test files. Expected: the new tests FAIL, the parity tests PASS.
+- [ ] **Step 3: Implement.**
+- [ ] **Step 4: Run** `npm test`. Expected: PASS, with the parity tests unedited.
+- [ ] **Step 5: Commit** `git commit -m "Card, Lines and Quote on the blue stage, with cards behind Lines and Quote"`
+
+### Task 15: Render the blue-stage sheet and stop for the owner
+
+**Files:**
+- Write outside the repo only: `~/Movies/yt/_stage-sheet/blue/`. Reuse the part A Remotion stills in `~/Movies/yt/_stage-sheet/renders/`; do not re-render them.
+- Read only: `~/Movies/yt/_stage-sheet/motion.json` (the props).
+- Modify, only if a look value is tuned: `DEPTH` or `look.motion.hf`; then the tests, then a commit.
+
+The folder, exactly:
+- `motion.json`: the three `-hf` shots of the part A list, `out: "renders"`, `cut: "../cut.json"`
+- `renders/<name>.png` (the last frame, 1920 x 1080) and `renders/<name>.mp4` (1080p) for `card-hf`, `lines-hf` and `quote-hf`
+- `sheet.png`: three rows by two columns of 960 x 540 tiles, today on Remotion on the left (`../renders/*-remotion.png`), the blue stage on the right; row labels in a 60 px band drawn with `look.slateFont`: `Card`, `Lines`, `Quote`
+- `preview.mp4`: the three mp4s back to back with hard cuts, 1920 x 1080, 30 fps, 12 s, muted
+- `notes.txt`: the overlay values and `DEPTH` used, the fonts, and any wrap or size that moved against Remotion
+
+- [ ] **Step 1:** Run `yt rec status`. If OBS records, stop and report.
+- [ ] **Step 2:** Render with `node tools/motion/render.mjs ~/Movies/yt/_stage-sheet/blue/motion.json --still --final --why "blue stage sheet"`, then again without `--still`. Expected: three PNGs and three mp4s at 1920 x 1080 (`ffprobe`), with 90, 120 and 150 frames.
+- [ ] **Step 3:** Compose `sheet.png`, `preview.mp4` and `notes.txt`.
+- [ ] **Step 4: Look at every tile yourself**, next to `~/Movies/yt/_stage-sheet/themes/A/`. Check: the same feel as the sketch (blue gradient, white cards with navy shadow, yellow only for numbers, the accent in the serif); nothing clipped or touching the frame edge; every word readable. Tune `DEPTH` or the overlay if needed, test, commit, and render again with `--force`.
+- [ ] **Step 5: Stop for the owner.** Report the paths, the values used and the wraps that moved. Record no approval yourself. Stage 3 starts only after the owner's yes.
