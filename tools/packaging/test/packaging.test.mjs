@@ -3,18 +3,22 @@
 // and writes them into upload.json only with --write. Nothing is uploaded.
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
+
+import { loadConfig } from '../../core/lib/project.mjs'
+import { cutStampOf } from '../../roughcut/lib/stamp.mjs'
+import { exportCheckFile, writeRecord } from '../../export/lib/records.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const yt = join(here, '..', '..', 'yt', 'yt.mjs')
 const ffmpegOk = spawnSync('ffmpeg', ['-version']).status === 0
 const fakeOcr = join(here, '..', '..', 'roughcut', 'test', 'fixtures', 'fake-ocr.mjs')
 
-function folder({ size = '1280x720', ocrText = 'ONE PAGE', synthetic } = {}) {
+function folder({ size = '1280x720', ocrText = 'ONE PAGE', synthetic, exportCheck = 'fresh' } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'yt-pack-'))
   const root = join(dir, 'video')
   mkdirSync(join(root, 'packaging'), { recursive: true })
@@ -32,7 +36,17 @@ function folder({ size = '1280x720', ocrText = 'ONE PAGE', synthetic } = {}) {
   writeFileSync(join(root, 'packaging', 'upload.json'), JSON.stringify({ title: 'A timer from a one-page spec', description: 'description.md', thumbnail: 'thumbnail.png', thumbnailText: 'ONE PAGE', chapters: [], pinned: 'Which key would you add?', synthetic: { answer: 'no', why: 'All real footage.' } }, null, 2))
   if (ffmpegOk) assert.equal(spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', `color=c=0x101020:s=${size}:d=1`, '-frames:v', '1', join(root, 'packaging', 'thumbnail.png')]).status, 0)
   const run = (...a) => spawnSync(process.execPath, [yt, 'packaging', ...a], { cwd: root, encoding: 'utf8', env: { ...process.env, YT_PROJECT: '', YT_OCR_BIN: fakeOcr, FAKE_OCR_TEXT: ocrText } })
-  return { dir, root, run, out: join(dir, 'Movies', 'v') }
+  // the export check's record: a passing check of an export in <output>/export/ for this cut (exportCheck 'fresh')
+  const config = loadConfig(root).config
+  const exportFile = join(dir, 'Movies', 'v', 'export', 'ep.mov')
+  const recordCheck = ({ pass = true, cutHash = cutStampOf({ raw: JSON.parse(readFileSync(join(root, 'cut.json'), 'utf8')), file: join(root, 'cut.json'), root }) } = {}) => {
+    mkdirSync(dirname(exportFile), { recursive: true })
+    if (!existsSync(exportFile)) writeFileSync(exportFile, 'export')
+    const st = statSync(exportFile)
+    writeRecord(exportCheckFile(config), { file: exportFile, size: st.size, mtimeMs: st.mtimeMs, cutHash, timelineName: 'P 2026-11-15 10:00', pass, warnings: 0, checkedAt: '2026-11-15T10:00:00.000Z', checks: [] })
+  }
+  if (exportCheck === 'fresh') recordCheck()
+  return { dir, root, run, out: join(dir, 'Movies', 'v'), recordCheck, exportFile }
 }
 
 test('yt packaging chapters prints the lines and writes them only with --write', () => {
@@ -105,4 +119,24 @@ test('yt packaging check prints a warning for a beat marked synthetic, fails on 
   const clean = folder()
   assert.equal(clean.run('chapters', '--write').status, 0)
   assert.doesNotMatch(clean.run('check').stdout, /warning:/)
+})
+
+test('yt packaging check needs a fresh passing export check: none, a failing one and one for an older cut are errors', { skip: !ffmpegOk && 'no ffmpeg' }, () => {
+  const none = folder({ exportCheck: 'none' })
+  assert.equal(none.run('chapters', '--write').status, 0)
+  let r = none.run('check')
+  assert.equal(r.status, 1, r.stdout + r.stderr)
+  assert.match(r.stdout, /export: no export check on record; .*run yt export check/)
+  none.recordCheck({ pass: false })
+  r = none.run('check')
+  assert.equal(r.status, 1)
+  assert.match(r.stdout, /export: the last export check failed .*ep\.mov.*yt export check/)
+  none.recordCheck({ cutHash: 'an-older-cut' })
+  r = none.run('check')
+  assert.equal(r.status, 1)
+  assert.match(r.stdout, /export: the export was checked for an older cut/)
+  none.recordCheck()
+  r = none.run('check')
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  assert.doesNotMatch(r.stdout, /export:/)
 })

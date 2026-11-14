@@ -39,3 +39,20 @@ export function writeRecord(file, obj) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, JSON.stringify(obj, null, 2) + '\n');
 }
+
+const RUN = 'run yt export check';
+
+/**
+ * What stops packaging on the export check's record, or null for a fresh pass. record: export-check.json (null when there
+ * is none); cutHash: the stamp of the cut list now; stat: { size, mtimeMs } of the checked file now, or null when it is
+ * gone; newest: the newest export in the export folder, or null. Every problem ends with the one command to run.
+ */
+export function exportRecordProblem({ record, cutHash, stat, newest = null }) {
+  if (!record) return `no export check on record; export the timeline from Resolve into the export folder and ${RUN}`;
+  if (!record.pass) return `the last export check failed (${record.file}); fix it in Resolve, export again and ${RUN}`;
+  if (record.cutHash !== cutHash) return `the export was checked for an older cut (the cut list changed since); build, export the new timeline and ${RUN}`;
+  if (!stat) return `the checked export ${record.file} is gone; ${RUN}`;
+  if (stat.size !== record.size || stat.mtimeMs !== record.mtimeMs) return `${record.file} changed since it was checked; ${RUN}`;
+  if (newest && path.resolve(newest) !== path.resolve(record.file)) return `a newer export ${newest} is not checked; ${RUN}`;
+  return null;
+}

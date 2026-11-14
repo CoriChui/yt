@@ -10,7 +10,7 @@ import { test } from 'node:test';
 import { expandHome, loadConfig } from '../../core/lib/project.mjs';
 import { runTimeline } from '../../roughcut/build-timeline.mjs';
 import { cutStampOf } from '../../roughcut/lib/stamp.mjs';
-import { exportCheckFile, exportDir, lastTimelineFile, readRecord, timelineRecord, writeRecord } from '../lib/records.mjs';
+import { exportCheckFile, exportDir, exportRecordProblem, lastTimelineFile, readRecord, timelineRecord, writeRecord } from '../lib/records.mjs';
 
 const { config: defaults } = loadConfig(null);
 
@@ -48,6 +48,28 @@ test('readRecord: null when missing, the object when there, a plain error naming
   assert.deepEqual(readRecord(f), { a: 1 });
   fs.writeFileSync(f, '{nope');
   assert.throws(() => readRecord(f), new RegExp(f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+});
+
+test('exportRecordProblem: each stale or failing record is one problem ending in the command; a fresh pass is none', () => {
+  const rec = { file: '/e/ep.mov', size: 10, mtimeMs: 5, cutHash: 'c1', pass: true };
+  const stat = { size: 10, mtimeMs: 5 };
+  const fresh = { record: rec, cutHash: 'c1', stat, newest: '/e/ep.mov' };
+  assert.equal(exportRecordProblem(fresh), null);
+  assert.equal(exportRecordProblem({ ...fresh, newest: null }), null);
+  const cases = [
+    [{ record: null }, /no export check on record/],
+    [{ record: { ...rec, pass: false } }, /the last export check failed \(\/e\/ep\.mov\)/],
+    [{ cutHash: 'c2' }, /checked for an older cut/],
+    [{ stat: null }, /\/e\/ep\.mov is gone/],
+    [{ stat: { size: 11, mtimeMs: 5 } }, /\/e\/ep\.mov changed since it was checked/],
+    [{ stat: { size: 10, mtimeMs: 6 } }, /changed since it was checked/],
+    [{ newest: '/e/ep2.mov' }, /a newer export \/e\/ep2\.mov is not checked/],
+  ];
+  for (const [over, re] of cases) {
+    const p = exportRecordProblem({ ...fresh, ...over });
+    assert.match(p, re);
+    assert.match(p, /yt export check$/);
+  }
 });
 
 const has = (bin) => ['-version', '--version'].some((flag) => spawnSync(bin, [flag]).status === 0);

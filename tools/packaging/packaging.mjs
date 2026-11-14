@@ -7,7 +7,8 @@
 // The check reads the text off the thumbnail image (tools/roughcut/lib/ocr.mjs) and holds it to the same rules.
 // A beat marked `synthetic` (realistic AI-made media) gets a warning to tick the platform's box at upload.
 // A cut with Epidemic Sound subscription music gets a note with the publishing condition (a problem only after
-// audio.music.subscriptionUntil). The check writes a 320x180 copy of the thumbnail to <output>/packaging/ for the
+// audio.music.subscriptionUntil). Packaging also needs a fresh passing `yt export check` of the newest export, for this
+// cut (tools/export/lib/records.mjs). The check writes a 320x180 copy of the thumbnail to <output>/packaging/ for the
 // phone-size look. Nothing here uploads, publishes or posts: the owner does that.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -19,6 +20,9 @@ import { chaptersFromCut } from './lib/chapters.mjs';
 import { readMediaDates } from '../roughcut/lib/footage-dates.mjs';
 import { checkPackaging, musicCheck, privacyWords, syntheticWarnings, THUMB } from './lib/check.mjs';
 import { loadMusicIndex, musicLibrary } from '../audio/lib/music-library.mjs';
+import { newestExport } from '../export/lib/check.mjs';
+import { exportCheckFile, exportDir, exportRecordProblem, readRecord } from '../export/lib/records.mjs';
+import { cutStampOf } from '../roughcut/lib/stamp.mjs';
 
 const USAGE = 'usage: yt packaging check [cut.json] | chapters [cut.json] [--write]';
 const TEMPLATE = 'templates/project/packaging/upload.json';
@@ -48,7 +52,8 @@ function readJson(file, what) {
   }
 }
 
-const cutOf = (root, pos) => readJson(path.resolve(pos[0] ?? path.join(root, 'cut.json')), 'the cut list');
+const cutFileOf = (root, pos) => path.resolve(pos[0] ?? path.join(root, 'cut.json'));
+const cutOf = (root, pos) => readJson(cutFileOf(root, pos), 'the cut list');
 const uploadFile = (root) => path.join(root, 'packaging', 'upload.json');
 
 /** { width, height } of an image, or null when it is missing. */
@@ -102,6 +107,9 @@ async function check({ root, config }, argv) {
     notes.push(...music.notes);
     problems.push(...music.problems);
   }
+  // the export the owner uploads: a passing yt export check of the newest export, for this cut, unchanged since
+  const exportProblem = exportCheckProblem({ root, config, raw, file: cutFileOf(root, pos) });
+  if (exportProblem) problems.push({ where: 'export', message: exportProblem });
   // the phone check: the thumbnail at the size a phone shows it
   let small = null;
   if (thumbnail) {
@@ -120,6 +128,20 @@ async function check({ root, config }, argv) {
     process.exit(1);
   }
   console.log('  passed: the owner may upload (agents never do)');
+}
+
+/** The export check's record against the cut list now and the export folder, as one problem or null. */
+function exportCheckProblem({ root, config, raw, file }) {
+  let record;
+  try {
+    record = readRecord(exportCheckFile(config));
+  } catch (e) {
+    return `${e.message}; run yt export check`;
+  }
+  const st = record?.file && fs.existsSync(record.file) ? fs.statSync(record.file) : null;
+  return exportRecordProblem({
+    record, cutHash: cutStampOf({ raw, file, root }), stat: st && { size: st.size, mtimeMs: st.mtimeMs }, newest: newestExport(exportDir(config)).file ?? null,
+  });
 }
 
 function chapters({ root, config }, argv) {
