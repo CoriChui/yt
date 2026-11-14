@@ -123,7 +123,8 @@ function ownSoundWarnings(raw, where) {
 
 // The effects budget (audio.sfx.budget, owner decision D5): story moments only, about 4 a minute. Reads the sfx list as
 // written, on the forgiving raw clock, so it runs even when another part of the cut is broken. A role that is not one of the
-// house kinds is a warning: the house page can add kinds that config does not list.
+// house kinds is a warning: the house page can add kinds that config does not list. The total comes from the raw clock while a
+// cue's `at` is a timeline time, so on a cut with speedBy or tighten changes the average can be a little off; fine for a budget.
 function soundCueChecks(raw, config, fps) {
   const cues = Array.isArray(raw?.sfx) ? raw.sfx : []
   if (!cues.length) return { problems: [], warnings: [] }
