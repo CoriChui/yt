@@ -1,4 +1,4 @@
-// yt cut preview [cut.json] [-o out.mp4] [--focus] [--height 1080]
+// yt cut preview [cut.json] [-o out.mp4] [--focus] [--height 1080] [--no-voice]
 //
 // A watchable preview of the whole cut, for a phone or for reading the voiceover against: every beat
 // cut from its source (or its focus render with --focus, or its slate from yt cut timeline when it is
@@ -67,18 +67,18 @@ export function previewInput(b, focused) {
 /** The segment cache key: everything that changes the part's picture or sound. */
 export const segmentKey = (parts) => crypto.createHash('sha1').update(JSON.stringify(parts)).digest('hex').slice(0, 16);
 
-export function preview({ root = null, config, file: listFile, raw }, { out = null, useFocus = false, height = 1080, pictureFor = null, voiceOverride = null, libraryCues = true, musicBed: withMusic = true, run = defaultRun, recording = () => isRecording(config, root ?? path.dirname(listFile)) } = {}) {
+export function preview({ root = null, config, file: listFile, raw }, { out = null, useFocus = false, height = 1080, pictureFor = null, voiceOverride = null, libraryCues = true, musicBed: withMusic = true, voiceless = false, run = defaultRun, recording = () => isRecording(config, root ?? path.dirname(listFile)) } = {}) {
   if (recording()) throw new Error('OBS is recording; this makes pictures and sound with ffmpeg and would make the recording stutter. Run it after yt rec stop.');
   const cut = readCut(raw, { config });
   const starts = timelineStarts(cut);
   const spans = previewSpans(cut);
-  const voice = voiceOverride ?? voicePlan({ root: root ?? path.dirname(listFile), config, raw }, cut);
+  const voice = voiceless ? null : (voiceOverride ?? voicePlan({ root: root ?? path.dirname(listFile), config, raw }, cut));
   const DIR = path.join(config.paths.output, 'preview');
   const width = Math.round((height * 16) / 9 / 2) * 2;
   // the letterbox of footage that does not fill the frame is the one backdrop's edge colour, not a separate paper colour
   const pad = edgeHex(backdropOf(config.look.motion?.backdrop));
   const parts = path.join(DIR, 'parts');
-  const dest = out ? path.resolve(out) : path.join(DIR, `${path.basename(listFile, '.json')}${useFocus ? '-focus' : ''}${withMusic ? '' : '-nomusic'}.mp4`);
+  const dest = out ? path.resolve(out) : path.join(DIR, `${path.basename(listFile, '.json')}${useFocus ? '-focus' : ''}${withMusic ? '' : '-nomusic'}${voiceless ? '-novoice' : ''}.mp4`);
   fs.mkdirSync(parts, { recursive: true });
   // the voice's peak, measured once: the memes (clips and sounds) are held under it
   const voiceSrc = voice ? voice.file : voiceFile({ root: root ?? path.dirname(listFile), config });
@@ -158,7 +158,7 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
     }));
   } else run(['-v', 'error', '-f', 'concat', '-safe', '0', '-i', listTxt, '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', '-y', dest]);
   // which cut list this was made from, and on which clock; yt cut qa refuses a preview whose stamp is not the cut list's now
-  writeStamp(dest, cutStampOf({ raw, file: listFile, root }), { cut: listFile, clock: PREVIEW_CLOCK });
+  writeStamp(dest, cutStampOf({ raw, file: listFile, root }), { cut: listFile, clock: PREVIEW_CLOCK, voiceless });
   if (!voiceOverride) fs.rmSync(draftSide, { force: true });
   return { dest, seconds: t, partStarts, partLens: lens, beats: files.length, music: bed?.placed.length ?? 0, sfx: cues?.placed.length ?? 0, voice: voice?.pieces.length ?? 0, warnings: [...(voice?.warnings ?? []), ...(memes.notes), ...(cues?.notes ?? [])] };
 }
