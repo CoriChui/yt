@@ -14,7 +14,7 @@ import { cached } from './lib/cache.mjs'
 import { videoDetail } from './lib/detail.mjs'
 import { baseline, earliest, rank } from './lib/score.mjs'
 import { fmtDur, fmtViews, renderMarkdown } from './lib/render.mjs'
-import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
+import { loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs'
 
 const fail = msg => {
   console.error(`yt outliers: ${msg}`)
@@ -86,7 +86,7 @@ function sheet(items, thumbsDir, out) {
 function settings(fileCfg) {
   let root = null
   try { root = resolveProjectRoot({ cwd: process.cwd(), env: process.env }) } catch { root = null }
-  const { fixture: _f, out: _o, ...base } = loadConfig(root).config.outliers ?? {}
+  const { fixture: _f, out: _o, ...base } = loadConfigOrExit(root, 'yt outliers').config.outliers ?? {}
   return { ...base, ...fileCfg }
 }
 

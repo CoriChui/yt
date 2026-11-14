@@ -268,10 +268,11 @@ test('the tolerance edges: -13.0 and -15.0 pass, -12.9 and -15.1 fail', () => {
 })
 
 test('a video.json can override audio.mixcheck, and bad values are config problems', () => {
+  // lenient, to read each problem back; a command refuses them (core/test/project.test.mjs)
   const own = (mixcheck) => {
     const dir = mkdtempSync(join(tmpdir(), 'yt-mixcfg-'))
     writeFileSync(join(dir, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'p1' }, audio: { mixcheck } }))
-    return loadConfig(dir)
+    return loadConfig(dir, { lenient: true })
   }
   const ok = own({ maxJumpLu: 3, silenceSec: 5, silenceDb: -60 })
   assert.deepEqual(ok.errors, [])

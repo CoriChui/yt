@@ -15,7 +15,7 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs';
+import { loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs';
 import { protect } from '../rec/lib/protect.mjs';
 import { statePaths } from '../rec/lib/state.mjs';
 import { castFile, cleanEnv } from './lib/session.mjs';
@@ -33,8 +33,7 @@ const fail = (msg) => {
 
 const root = resolveProjectRoot({ cwd: process.cwd(), env: process.env });
 if (!root) fail('run it in a video folder (no video.json found)');
-const { config, errors } = loadConfig(root);
-if (errors.length) fail(errors.join('\n'));
+const { config } = loadConfigOrExit(root, 'yt session');
 const panes = config.recording?.panes ?? [];
 
 if (step === 'pane') {

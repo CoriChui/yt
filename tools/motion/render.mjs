@@ -26,7 +26,7 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 import { isRecording } from '../../hooks/lib/context.mjs'
-import { expandHome, findProjectRoot, loadConfig } from '../core/lib/project.mjs'
+import { expandHome, findProjectRoot, loadConfigOrExit } from '../core/lib/project.mjs'
 import { recordMotionRun, whyOf } from '../core/lib/timings.mjs'
 import { MotionError } from './lib/errors.mjs'
 import { PROFILES, assetSignature, changedParts, encodeOptions, keyFile, keyParts, partsFile, profileFile, readKey, renderKey } from './lib/cache.mjs'
@@ -124,7 +124,7 @@ export function openList(listFile) {
   const list = JSON.parse(fs.readFileSync(listFile, 'utf8'))
   // a list written outside the video folder (focus shots) names its video
   const root = list.video ?? findProjectRoot(path.dirname(listFile))
-  const { config } = loadConfig(root)
+  const { config } = loadConfigOrExit(root, 'yt motion')
   const rel = p => path.resolve(path.dirname(listFile), expandHome(p))
   const out = list.out ? rel(list.out) : path.join(config.paths.output, 'motion')
   const cut = list.cut ? JSON.parse(fs.readFileSync(rel(list.cut), 'utf8')) : null

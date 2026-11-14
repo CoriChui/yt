@@ -18,7 +18,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 
 import { isRecording } from '../../hooks/lib/context.mjs';
-import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs';
+import { loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs';
 import { cutHash } from '../roughcut/lib/cut-hash.mjs';
 import { readCut } from '../roughcut/lib/cut.mjs';
 import { decisionsFrom, unreadDecisionLines } from '../roughcut/lib/coverage.mjs';
@@ -59,8 +59,7 @@ if (args.some((a) => a.startsWith('-'))) fail(USAGE, 2);
 
 const root = resolveProjectRoot({ cwd: process.cwd(), env: process.env });
 if (!root) fail('run it in a video folder (no video.json found)');
-const { config, errors } = loadConfig(root);
-if (errors.length) fail(errors.join('\n'));
+const { config } = loadConfigOrExit(root, 'yt storyboard');
 // the undo needs no cut list, so it works when the cut list is broken
 if (sub === 'approve' && clear) {
   const c = clearApproval(root);

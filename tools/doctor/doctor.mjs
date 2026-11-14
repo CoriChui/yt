@@ -96,7 +96,8 @@ const rt = rtPaths()
 let root = null
 let rootError = null
 try { root = resolveProjectRoot({ cwd: process.cwd(), env: process.env }) } catch (e) { rootError = e.message }
-const { config, errors } = loadConfig(root)
+// lenient: the doctor reports a broken video.json as a failed check and goes on with the defaults
+const { config, errors } = loadConfig(root, { lenient: true })
 const TEMPLATE_GITIGNORE = join(FOUNDATION_ROOT, 'templates', 'project', 'gitignore')
 const readOrNull = (file) => (existsSync(file) ? readFileSync(file, 'utf8') : null)
 

@@ -21,7 +21,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { expandHome, loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
+import { expandHome, loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs'
 import { readCut } from './lib/cut.mjs'
 import { lint, rawPlacer } from './lib/lint.mjs'
 import { speechOf } from '../audio/lib/speech.mjs'
@@ -55,8 +55,7 @@ function context(args) {
   let root
   try { root = resolveProjectRoot({ cwd: process.cwd(), env: process.env }) } catch (e) { fail(e.message) }
   if (!root) fail(`run yt cut in a video folder (no video.json in ${process.cwd()} or above)`)
-  const { config, errors } = loadConfig(root)
-  for (const e of errors) console.error(`yt cut: config problem, defaults used: ${e}`)
+  const { config } = loadConfigOrExit(root, 'yt cut')
   const file = resolve(args.find((a, i) => !a.startsWith('-') && !['--only', '-o', '--height', '--beats', '--preview', '--port'].includes(args[i - 1])) ?? resolve(root, 'cut.json'))
   let raw
   try {
@@ -260,7 +259,7 @@ function runTimelineCmd(args) {
 function installResolve() {
   let root = null
   try { root = resolveProjectRoot({ cwd: process.cwd(), env: process.env }) } catch { root = null }
-  const { config } = loadConfig(root)
+  const { config } = loadConfigOrExit(root, 'yt cut')
   const { appStore, dir, next } = installMenuScript(config)
   console.log(`yt cut: installed ${config.resolve.scriptName} for the ${appStore ? 'App Store' : 'downloaded'} Resolve in`)
   console.log(`  ${dir}`)
@@ -272,7 +271,7 @@ function installResolve() {
 async function runProbeMusicCmd(args) {
   let root = null
   try { root = resolveProjectRoot({ cwd: process.cwd(), env: process.env }) } catch { root = null }
-  const { config } = loadConfig(root)
+  const { config } = loadConfigOrExit(root, 'yt cut')
   try { process.exitCode = (await import('./probe-music.mjs')).main(args, { root, config, dtd: expandHome(config.fcpxml.dtd.file) }) } catch (e) { fail(e.message) }
 }
 
@@ -280,7 +279,7 @@ async function runPruneCmd(args) {
   let root = null
   try { root = resolveProjectRoot({ cwd: process.cwd(), env: process.env }) } catch (e) { fail(e.message) }
   if (!root) fail(`run yt cut prune-resolve in a video folder (no video.json in ${process.cwd()} or above)`)
-  const { config } = loadConfig(root)
+  const { config } = loadConfigOrExit(root, 'yt cut')
   try { process.exitCode = await (await import('./prune-resolve.mjs')).main(args, { root, config }) } catch (e) { fail(e.message) }
 }
 
@@ -332,7 +331,7 @@ else if (sub === 'probe-music') await runProbeMusicCmd(rest)
 else if (sub === 'calibrate-still') {
   let root = null
   try { root = resolveProjectRoot({ cwd: process.cwd(), env: process.env }) } catch {}
-  const { config } = loadConfig(root)
+  const { config } = loadConfigOrExit(root, 'yt cut')
   try { (await import('./calibrate-still.mjs')).main(rest, { root, config }) } catch (e) { fail(e.message) }
 }
 else fail(USAGE, 2)

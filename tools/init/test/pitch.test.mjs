@@ -36,14 +36,14 @@ test('unknown id says so, and where to look', () => {
   assert.throws(() => findPitch('ffffffff', { dbPath: '/m/scout.db', exec, exists: () => true }), /no pitch with id ffffffff in \/m\/scout\.db.*\/yt:idea/s)
 })
 
-test('yt pitch reports config problems instead of ignoring them', () => {
+test('yt pitch refuses a broken video.json, names the problem, and prints no pitch', () => {
   const dir = mkdtempSync(join(tmpdir(), 'yt-pitch-cfg-'))
   writeFileSync(join(dir, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'p' }, obs: { keychain: { service: 'x' } } }))
   const cli = join(dirname(fileURLToPath(import.meta.url)), '..', 'pitch.mjs')
   const r = spawnSync(process.execPath, [cli, FULL, '--fixture', fixturePath], { cwd: dir, encoding: 'utf8', env: { ...process.env, YT_PROJECT: dir } })
-  assert.equal(r.status, 0, r.stderr)
-  assert.match(r.stderr, /yt pitch: config problem/)
-  assert.equal(JSON.parse(r.stdout).id, FULL)
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /yt pitch: video\.json has a problem, so nothing was run:\n.*\/obs\/keychain/)
+  assert.equal(r.stdout, '')
 })
 
 test('packaging and evidence are parsed from JSON text', () => {

@@ -17,7 +17,7 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { isRecording } from '../../hooks/lib/context.mjs'
 import { storyboardGate } from '../storyboard/lib/approval.mjs'
-import { expandHome, loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
+import { ConfigError, expandHome, loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
 import { logRun, readStepStats, whyOf } from '../core/lib/timings.mjs'
 import { machine, runResolve } from './lib/resolve-click.mjs'
 import { importFileName } from './lib/resolve.mjs'
@@ -249,8 +249,14 @@ export async function main(args) {
   let root
   try { root = resolveProjectRoot({ cwd: process.cwd(), env: process.env }) } catch (e) { console.error(`yt build: ${e.message}`); return false }
   if (!root) { console.error(`yt build: run it in a video folder (no video.json in ${process.cwd()} or above)`); return false }
-  const { config, errors } = loadConfig(root)
-  for (const e of errors) console.error(`yt build: config problem, defaults used: ${e}`)
+  let config
+  try {
+    ;({ config } = loadConfig(root))
+  } catch (e) {
+    if (!(e instanceof ConfigError)) throw e
+    console.error(`yt build: ${e.message}`)
+    return false
+  }
   const file = path.resolve(args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--why') ?? path.join(root, 'cut.json'))
   if (!fs.existsSync(file)) { console.error(`yt build: no cut list at ${file}`); return false }
   return build({ root, config, file }, { final: args.includes('--final'), all: args.includes('--all'), resolve: args.includes('--resolve'), verify: !args.includes('--no-verify') })

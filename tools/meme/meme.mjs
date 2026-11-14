@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
+import { loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs'
 import { validate } from '../core/lib/validate.mjs'
 import { readCut } from '../roughcut/lib/cut.mjs'
 import { memeBeats } from './lib/beats.mjs'
@@ -265,8 +265,7 @@ export async function main(argv) {
   // Outside a video folder (or with a broken video.json) the defaults apply, so the vault commands work anywhere.
   let root = null
   try { root = resolveProjectRoot({ cwd: process.cwd(), env: process.env }) } catch { /* defaults */ }
-  const { config, errors } = loadConfig(root)
-  for (const e of errors ?? []) console.error(`yt meme: config problem, defaults used: ${e}`)
+  const { config } = loadConfigOrExit(root, 'yt meme')
   return HANDLERS[sub](args, { config, root })
 }
 

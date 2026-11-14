@@ -128,12 +128,7 @@ function cliSetup() {
   fs.writeFileSync(path.join(dir, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'abcdef12' }, paths: { output: out }, audio: { music: { library: lib, downloads: path.join(dir, 'Downloads'), extend } } }));
   return { dir, lib };
 }
-// HOME is the temp folder too: a config problem falls back to the default library under ~, and a test must never reach the real one
-const yt = (dir, ...args) => {
-  const r = spawnSync('node', [AUDIO, 'music', ...args], { cwd: dir, encoding: 'utf8', env: { ...process.env, HOME: dir } });
-  assert.doesNotMatch(r.stderr, /config problem/);
-  return r;
-};
+const yt = (dir, ...args) => spawnSync('node', [AUDIO, 'music', ...args], { cwd: dir, encoding: 'utf8' });
 
 test('music stems files a bundle, names a missing stem, and sums the kept stems sample for sample into a new entry', () => {
   const { dir, lib } = cliSetup();

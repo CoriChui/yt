@@ -5,7 +5,7 @@
 //                and yt rec preflight fails until a test passes with the current wall settings.
 import { spawnSync } from 'node:child_process';
 
-import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs';
+import { loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs';
 import { statePaths } from '../rec/lib/state.mjs';
 import { agentCall, runWall } from './lib/wall.mjs';
 
@@ -20,8 +20,7 @@ const fail = (msg) => {
 };
 const root = resolveProjectRoot({ cwd: process.cwd(), env: process.env });
 if (!root) fail('run it in a video folder (no video.json found)');
-const { config, errors } = loadConfig(root);
-if (errors.length) fail(errors.join('\n'));
+const { config } = loadConfigOrExit(root, 'yt wall');
 if (!config.wall?.enabled) fail('wall.enabled is false in this video\'s config, so there is no wall to test');
 
 // the runtime headless, in the walled folder, with whatever settings that folder has: the wall itself

@@ -13,7 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { isRecording } from '../../hooks/lib/context.mjs';
-import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs';
+import { loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs';
 import { cleanForRender, cutCast, inRawFolder, lengthOf, readCastFile, serializeCast, toOffset } from './lib/cast.mjs';
 import { mask, scanCast, videoMatchers } from './lib/redact.mjs';
 import { aggArgs, renderPlan } from './lib/render.mjs';
@@ -59,8 +59,7 @@ let root = null;
 try {
   root = resolveProjectRoot({ cwd: process.cwd(), env: process.env });
 } catch {}
-const { config, errors } = loadConfig(root);
-if (errors.length) fail(errors.join('\n'));
+const { config } = loadConfigOrExit(root, 'yt cast');
 const input = path.resolve(args[0]);
 if (!fs.existsSync(input)) fail(`no cast at ${input}`);
 // a render is a heavy job: it would make a running recording stutter

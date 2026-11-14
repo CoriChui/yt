@@ -45,7 +45,7 @@ test('a motion run with no shots, and a line with no steps, do not break the sta
 
 test('yt stats reads the timings file of the video folder, and says what to do when there is none', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-stats-'))
-  fs.writeFileSync(path.join(dir, 'video.json'), JSON.stringify({ slug: 'demo' }))
+  fs.writeFileSync(path.join(dir, 'video.json'), JSON.stringify({ slug: 'demo', title: 'Demo', pitch: { id: 'abcdef12' } }))
   const env = { YT_TIMINGS_DIR: path.join(dir, 'build') }
   assert.throws(() => main([], { cwd: dir, env, log: () => {} }), /no timings yet/)
   fs.mkdirSync(env.YT_TIMINGS_DIR)

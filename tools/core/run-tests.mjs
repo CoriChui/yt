@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // npm test. Runs node --test with fewer files at once (half the cores, YT_TEST_JOBS to change it), at low CPU
-// priority so the screen recorder and the browser stay smooth, and with its own temp folder per run. Many tests
+// priority so the screen recorder and the browser stay smooth, with its own temp folder per run, and with HOME in that
+// folder too (test/hermetic.mjs), so no test touches the owner's real home. Many tests
 // leave their temp folders behind; the run folder takes them all and is removed at the end, pass or fail.
 // Usage: npm test, or npm test -- <test files or node --test flags>.
 
@@ -22,10 +23,13 @@ export function defaultJobs(cores, env) {
   return Math.max(2, Math.floor(cores / 2));
 }
 
-/** The node arguments: the whole suite unless a file or pattern is named; flags pass through. */
+// loaded before every test file: HOME becomes a temp folder, so no test reaches the owner's real one
+export const HERMETIC = path.join(path.dirname(fileURLToPath(import.meta.url)), 'test', 'hermetic.mjs');
+
+/** The node arguments: the hermetic setup, then the whole suite unless a file or pattern is named; flags pass through. */
 export function nodeArgs(argv, jobs) {
   const named = argv.some((a) => !a.startsWith('-'));
-  return ['--test', `--test-concurrency=${jobs}`, ...argv, ...(named ? [] : DEFAULT_GLOBS)];
+  return ['--import', pathToFileURL(HERMETIC).href, '--test', `--test-concurrency=${jobs}`, ...argv, ...(named ? [] : DEFAULT_GLOBS)];
 }
 
 /** Run folders in `dir` older than `maxAgeMs`: left by a run that was killed before it could clean up. */

@@ -22,7 +22,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
-import { expandHome, loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
+import { expandHome, loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs'
 import { validate } from '../core/lib/validate.mjs'
 import { runClaims } from '../roughcut/lib/claims-run.mjs'
 import { applyChanges, baseLines, changeProblems } from '../roughcut/lib/voice-approve.mjs'
@@ -46,7 +46,7 @@ function readJson(file, what) {
 function approve(args) {
   const root = resolveProjectRoot({ cwd: process.cwd(), env: process.env })
   if (!root) fail('run it in a video folder (no video.json found)')
-  const { config } = loadConfig(root)
+  const { config } = loadConfigOrExit(root, 'yt voice')
   const opt = (name, fallback) => {
     const i = args.indexOf(name)
     return resolve(root, expandHome(i >= 0 && args[i + 1] ? args[i + 1] : fallback))
@@ -76,7 +76,7 @@ function approve(args) {
 function claims(args) {
   const root = resolveProjectRoot({ cwd: process.cwd(), env: process.env })
   if (!root) fail('run it in a video folder (no video.json found)')
-  const { config } = loadConfig(root)
+  const { config } = loadConfigOrExit(root, 'yt voice')
   const i = args.indexOf('--cut')
   const cutFile = resolve(root, expandHome(i >= 0 && args[i + 1] ? args[i + 1] : 'cut.json'))
   if (!existsSync(cutFile)) fail(`no cut list at ${cutFile}`)
@@ -95,7 +95,7 @@ const [sub, ...rest] = process.argv.slice(2)
 function assemble(args) {
   const root = resolveProjectRoot({ cwd: process.cwd(), env: process.env })
   if (!root) fail('run it in a video folder (no video.json found)')
-  const { config } = loadConfig(root)
+  const { config } = loadConfigOrExit(root, 'yt voice')
   if (isRecording(config, root)) fail('OBS is recording: wait for it to stop')
   const audio = join(config.paths.output, 'audio')
   const stateFile = join(audio, 'booth.json')
@@ -142,7 +142,7 @@ async function booth(args) {
   if (pos.length > 1 || pos.some((a) => a.startsWith('--'))) fail('usage: yt voice booth [cut.json] [--port N]')
   const root = resolveProjectRoot({ cwd: process.cwd(), env: process.env })
   if (!root) fail('run it in a video folder (no video.json found)')
-  const { config } = loadConfig(root)
+  const { config } = loadConfigOrExit(root, 'yt voice')
   const cutFile = resolve(pos[0] ?? join(root, 'cut.json'))
   if (!existsSync(cutFile)) fail(`no cut list at ${cutFile}`)
   const { runBooth } = await import('./booth.mjs')
@@ -155,7 +155,7 @@ async function booth(args) {
 
 function buildListenerCmd() {
   const root = resolveProjectRoot({ cwd: process.cwd(), env: process.env })
-  const { config } = loadConfig(root ?? null)
+  const { config } = loadConfigOrExit(root ?? null, 'yt voice')
   const bin = listenBinary(config)
   const r = buildListener(bin)
   if (!r.ok) fail(`the listener did not build: ${r.error}\ninstall the Xcode command line tools: xcode-select --install`)
