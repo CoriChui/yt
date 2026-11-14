@@ -307,7 +307,7 @@ test('Quote: the card holds the column with 64 px all round and stays inside the
 })
 
 test('Quote: every marked word carries the serif class from its first frame; data-lit still switches to --h-quote', async () => {
-  const page = await html(full({ ...base, text: 'The fix is one line: check the length first.', highlight: ['one line'] }))
+  const page = await html(withSerif(full({ ...base, text: 'The fix is one line: check the length first.', highlight: ['one line'] })))
   const marked = [...page.matchAll(/<span class="w serif" data-at="[^"]*" data-lit-at="[^"]*" data-lit="--h-quote">([^<]*)<\/span>/g)].map(m => m[1])
   assert.deepEqual(marked, ['one', 'line:'])
   assert.equal([...page.matchAll(/class="w serif"/g)].length, 2, 'only the marked words')
@@ -318,8 +318,31 @@ test('Quote: the card is a sibling of the text, never an ancestor', async () => 
   assert.match(page, /<div class="surface"[^>]*><\/div><div class="quote"/)
 })
 
-test('Quote: a highlight phrase is checked against the italic serif when the look has one', () => {
+test('Quote: a marked word is checked against the italic serif when the look has one', () => {
   const theme = { ...full(base).theme, serif: "'Instrument Serif', Georgia, serif" }
-  const bad = sceneProblems('Quote', { ...base, text: 'ship it 🚀 now', highlight: ['it 🚀'], theme }, { engine: 'hyperframes' })
-  assert.ok(bad.some(m => m.includes('highlight[0]') && m.includes('Instrument Serif')), bad.join('\n'))
+  const bad = sceneProblems('Quote', { ...base, text: 'ship it🚀 now', highlight: ['it'], theme }, { engine: 'hyperframes' })
+  assert.ok(bad.some(m => m.includes('the marked word "it🚀"') && m.includes('Instrument Serif')), bad.join('\n'))
+})
+
+function withSerif(p) { return { ...p, theme: { ...p.theme, serif: "'Instrument Serif', Georgia, serif" } } }
+
+test('Quote: without a serif in the look the marked words keep the plain word class', async () => {
+  const page = await html(full({ ...base, text: 'The fix is one line', highlight: ['one line'] }))
+  assert.ok(!page.includes('class="w serif"'))
+})
+
+test('Quote: a quote too long for the card at the 40 px floor is refused, by the checks and by build', async () => {
+  const long = Array.from({ length: 180 }, (_, i) => `word${i % 10}`).join(' ')
+  const bad = sceneProblems('Quote', { ...base, text: long }, { engine: 'hyperframes' })
+  assert.ok(bad.some(m => /text is too long for the Quote card/.test(m)), bad.join('\n'))
+  const p = full({ ...base, text: long })
+  await assert.rejects(build(p, ctxOf(p)), /too long for the Quote card/)
+  // a quote that fits at the floor still passes
+  assert.deepEqual(sceneProblems('Quote', { ...base, text: Array.from({ length: 60 }, (_, i) => `word${i}`).join(' '), theme: full(base).theme }, { engine: 'hyperframes' }), [])
+})
+
+test('Quote: the marked words as drawn are checked against the serif, symbols stuck to them included', () => {
+  const theme = { ...full(base).theme, serif: "'Instrument Serif', Georgia, serif" }
+  const bad = sceneProblems('Quote', { ...base, text: 'it works→ now', highlight: ['works'], theme }, { engine: 'hyperframes' })
+  assert.ok(bad.some(m => m.includes('→') && m.includes('Instrument Serif')), bad.join('\n'))
 })

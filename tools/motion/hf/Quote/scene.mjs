@@ -8,6 +8,7 @@ import { mergeTokens } from '../../lib/kit/tokens.mjs'
 import { FONT_RATIO, fitSize, rowsOf } from '../../lib/layout.mjs'
 import { markedWords, paceOf, timesOk } from '../../lib/quoteMarks.mjs'
 import { enterAttrs, kitFiles, kitPage, surfaceHtml } from '../_shared/kit.mjs'
+import { lookOf } from '../_shared/look.mjs'
 import { esc } from '../_shared/stage.mjs'
 
 const LIT_AFTER = 0.3
@@ -31,8 +32,21 @@ export function revealPlan(props, tokens) {
   return { words: words.map((w, i) => ({ text: w, at: starts[i] })), litAt: done + LIT_AFTER }
 }
 
+/**
+ * Why a quote is too long for the card, as a sentence, or null: at the 40 px floor its rows must fit TEXT_H, or the card
+ * would run into the frame's 64 px margin (Remotion lets such a quote overflow its frame instead).
+ */
+export function quoteTooLong(text, mono = false) {
+  const rows = rowsOf(String(text), 40, TEXT_W, FONT_RATIO[mono ? 'mono' : 'sans'])
+  const most = Math.floor(TEXT_H / (40 * 1.35))
+  return rows > most ? `text is too long for the Quote card: at the smallest size (40 px) it takes ${rows} rows and ${most} fit; shorten it or split it over two quotes` : null
+}
+
 export async function build(props, ctx) {
   const { text, who, time, highlight = [], tone, face, tokens } = props
+  const serif = Boolean(lookOf(ctx.look).serifFace) // the blue stage's accent face, when the look has one
+  const long = quoteTooLong(text, face === 'mono')
+  if (long) throw new Error(`Quote: ${long}`)
   // the tone only colours marked words, so it is checked only when there are some, as the Remotion Quote only reads it then
   const marking = highlight.length > 0
   const colors = ctx.look?.colors ?? {}
@@ -52,7 +66,7 @@ export async function build(props, ctx) {
   const card = { x: LEFT - PAD, y: Math.round(540 - tall / 2), w: WIDTH + 2 * PAD, h: Math.round(tall) }
   const word = (w, i) => {
     // a marked word is in the italic serif from its first frame; at the lit time only its colour changes, so no row reflows
-    const span = `<span class="w${marks.has(i) ? ' serif' : ''}" data-at="${w.at}"${marks.has(i) ? ` data-lit-at="${litAt}" data-lit="${lit}"` : ''}>${esc(w.text)}</span>`
+    const span = `<span class="w${marks.has(i) && serif ? ' serif' : ''}" data-at="${w.at}"${marks.has(i) ? ` data-lit-at="${litAt}" data-lit="${lit}"` : ''}>${esc(w.text)}</span>`
     // a dimmed word dims on an outer span: the reveal and the dim are two tweens, and on one opacity they would fight
     return marking && !marks.has(i) ? `<span data-dim-at="${litAt}">${span}</span>` : span
   }

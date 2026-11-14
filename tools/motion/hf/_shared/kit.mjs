@@ -60,9 +60,9 @@ export function kitPage(ctx, { tokens, body = '', css = '', script = '' } = {}) 
     grid ? `#grid{position:absolute;inset:0;background-image:${grid.backgroundImage};background-size:${grid.backgroundSize}}` : '',
     `#design{position:absolute;left:${(w - DESIGN.w) / 2}px;top:${(h - DESIGN.h) / 2}px;width:${DESIGN.w}px;height:${DESIGN.h}px;transform:scale(${s});transform-origin:50% 50%}`,
     '.w{display:inline-block}',
-    // the blue stage's accent: one emphasised word or line in the italic serif (--serif is set only when the look has one)
-    '.accent{font-family:var(--serif);font-style:italic;font-weight:400;color:var(--c-accent)}',
-    '.serif{font-family:var(--serif);font-style:italic;font-weight:400}',
+    // the blue stage's accent: one emphasised word or line in the italic serif, only when the look has one (else as part A)
+    look.serifFace ? '.accent{font-family:var(--serif);font-style:italic;font-weight:400;color:var(--c-accent)}' : '',
+    look.serifFace ? '.serif{font-family:var(--serif);font-style:italic;font-weight:400}' : '',
     '[data-show-at]{opacity:0}',
     tok.grain > 0 ? `#grain{position:absolute;inset:0;background-image:${GRAIN_TILE};background-size:256px 256px;mix-blend-mode:overlay;opacity:${tok.grain};pointer-events:none}` : '',
     css,

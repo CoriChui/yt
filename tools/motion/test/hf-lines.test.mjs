@@ -170,8 +170,8 @@ test('Lines places each line where contentArea and stack put them', async () => 
       got.forEach((l, i) => {
         assert.deepEqual([px(l.left), px(l.width), px(l.top), px(l['font-size'])], [200, 1520, boxes[i].y + card.y + 64, boxes[i].size], `${label}: line ${i}`)
         assert.equal(l['line-height'], '1.25')
-        assert.equal(l['font-weight'], lines[i].tone === 'accent' ? undefined : '600')
-        assert.equal(l.color, lines[i].tone === 'accent' ? undefined : `var(--c-${lines[i].tone ?? 'ink'})`)
+        assert.equal(l['font-weight'], '600')
+        assert.equal(l.color, `var(--c-${lines[i].tone ?? 'ink'})`)
         assert.equal(l['text-align'], undefined, 'left aligned, as on Remotion')
       })
       assert.equal(page.includes('class="heading"'), Boolean(heading), `${label}: the heading band only with a heading`)
@@ -242,7 +242,7 @@ test('Lines: one card behind all lines, inside the frame with 64 px to spare, be
 })
 
 test('Lines: an accent line is in the serif and takes no inline colour', async () => {
-  const page = await html(full({ lines: [{ text: 'plain' }, { text: 'the point', tone: 'accent' }] }))
+  const page = await html(withSerif(full({ lines: [{ text: 'plain' }, { text: 'the point', tone: 'accent' }] })))
   assert.match(page, /<div class="line accent" style="[^"]*"/)
   assert.equal(styleOf(page, 'line')[1].color, undefined)
 })
@@ -251,4 +251,14 @@ test('Lines: the card is a sibling of the text, never an ancestor', async () => 
   const page = await html(full({ heading: 'H', lines: [{ text: 'a b' }, { text: 'c' }] }))
   // the surface is an empty div that closes at once, so no word sits inside it
   assert.match(page, /<div class="surface"[^>]*><\/div>/)
+})
+
+function withSerif(p) { return { ...p, theme: { ...p.theme, serif: "'Instrument Serif', Georgia, serif" } } }
+
+test('Lines: without a serif in the look an accent line stays upright, in the accent colour at 600', async () => {
+  const page = await html(full({ lines: [{ text: 'the point', tone: 'accent' }] }))
+  assert.match(page, /<div class="line" style="[^"]*"/)
+  const [accent] = styleOf(page, 'line')
+  assert.equal(accent.color, 'var(--c-accent)')
+  assert.equal(accent['font-weight'], '600')
 })

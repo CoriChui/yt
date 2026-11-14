@@ -3,6 +3,7 @@
 // problems out. Scenes that are not listed here are not checked. HyperFrames scenes (tools/motion/hf/<Scene>/) have their
 // own list, so a name can mean one scene on each engine.
 import { faceOf, missingGlyphs } from '../hf/_shared/fonts.mjs'
+import { quoteTooLong } from '../hf/Quote/scene.mjs'
 import { markedWords, paceOf, timesOk } from './quoteMarks.mjs'
 import { sheetRows } from './notesText.mjs'
 import { MAX_PANES, footageRefs } from './standin.mjs'
@@ -170,9 +171,16 @@ const HF_CHECKS = {
     if (p.time && typeof p.time !== 'string' && !isNum(p.time)) bad('time is text, as it is in the record ("15:04")')
     if (!timesOk(p.times)) bad('times is a list of { word, at }')
     else if (isStr(p.text) && p.wps !== undefined && !quotePaced(p)) bad('wps is words a second, a number above 0')
-    // the marked phrases are drawn in the accent serif, so they are checked against it too
-    const phrases = marking ? p.highlight.map((h, i) => [`highlight[${i}]`, h, 'serif']) : []
-    const texts = [['text', p.text, p.face === 'mono' ? 'mono' : 'font'], ['who', p.who, 'font'], ['time', p.time || undefined, 'mono'], ...phrases]
+    if (isStr(p.text)) {
+      const long = quoteTooLong(p.text, p.face === 'mono')
+      if (long) bad(long)
+    }
+    // the marked words are drawn whole in the accent serif (with any symbol stuck to them), so each is checked against it,
+    // split on whitespace as the Quote splits its text
+    const words = isStr(p.text) ? p.text.split(/\s+/).filter(Boolean) : []
+    const strings = marking && p.highlight.every(h => typeof h === 'string')
+    const marked = strings ? [...markedWords(words, p.highlight)].map(i => [`text (the marked word "${words[i]}")`, words[i], 'serif']) : []
+    const texts = [['text', p.text, p.face === 'mono' ? 'mono' : 'font'], ['who', p.who, 'font'], ['time', p.time || undefined, 'mono'], ...marked]
     for (const m of glyphProblems(p, texts)) bad(m)
   },
   // the small scene the render tests use

@@ -9,6 +9,7 @@ import { onVoice, startsFor } from '../../lib/kit/timing.mjs'
 import { mergeTokens } from '../../lib/kit/tokens.mjs'
 import { FONT_RATIO, stack } from '../../lib/layout.mjs'
 import { headingHtml, kitFiles, kitPage, surfaceHtml, wordsHtml } from '../_shared/kit.mjs'
+import { lookOf } from '../_shared/look.mjs'
 
 /** the line colours a Lines shot takes, each a look colour */
 export const TONES = Object.freeze(['ink', 'dim', 'match', 'fail', 'accent'])
@@ -59,6 +60,7 @@ export function revealPlan(props, tokens) {
 
 export async function build(props, ctx) {
   const { heading, lines } = props
+  const serif = Boolean(lookOf(ctx.look).serifFace) // the blue stage's accent face, when the look has one
   for (const [i, l] of lines.entries()) if (l.tone !== undefined && !TONES.includes(l.tone)) throw new Error(`Lines: lines[${i}].tone "${l.tone}" is one of ${TONES.join(', ')}`)
   // the blue stage: one white card behind the lines, SAFE px off the frame; the stack fills the card less PAD all round, set
   // bigger when the list is short. The card is a sibling before the lines, so no word fades with it.
@@ -71,8 +73,8 @@ export async function build(props, ctx) {
     headingHtml(heading, { at: HEADING_AT }),
     surfaceHtml(card, { level: 2, radius: 28, hero: true, enter: { kind: 'card', at: 0.05, dy: 24, scale: 0.97 } }),
     ...lines.map((l, i) => {
-      // an accent line takes the italic serif, its weight and the accent colour from the .accent class
-      const accent = l.tone === 'accent'
+      // with the look's serif an accent line takes it, its weight and the accent colour from the .accent class; else as part A
+      const accent = l.tone === 'accent' && serif
       const style = [
         'position:absolute', `left:${LEFT}px`, `width:${WIDTH}px`, `top:${boxes[i].y + card.y + PAD}px`,
         ...(accent ? [] : [`color:var(--c-${l.tone ?? 'ink'})`]), `font-size:${boxes[i].size}px`, 'line-height:1.25', ...(accent ? [] : ['font-weight:600']),
