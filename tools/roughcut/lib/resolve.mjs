@@ -40,9 +40,10 @@ export const importFileName = (listFile, root = null) => {
 
 /**
  * The Lua file the Resolve script reads: what to import, its name, and the markers. musicFiles: the file names of this
- * build's music clips (one per cue, lib/music.mjs musicClips), for the hook audio check.
+ * build's music clips (one per cue, lib/music.mjs musicClips), for the hook audio check. clipSoundFiles: the file names of the
+ * clips' own sound baked under the voice (lib/clip-sound.mjs), which the check counts as the clip's sound, not as music.
  */
-export function importFile({ fcpxml, timelineName, project, markers, report, hookAudioCheck = false, hookEndFrame = 0, musicFiles = [], cutHash = '' }) {
+export function importFile({ fcpxml, timelineName, project, markers, report, hookAudioCheck = false, hookEndFrame = 0, musicFiles = [], clipSoundFiles = [], cutHash = '' }) {
   const rows = markers.map((m) => `    { frame = ${m.frame}, color = ${luaString(m.color)}, name = ${luaString(m.name)}, note = ${luaString(m.note)} },`);
   return [
     '-- Written by yt cut timeline. Read by the yt_import script in DaVinci Resolve.',
@@ -54,6 +55,7 @@ export function importFile({ fcpxml, timelineName, project, markers, report, hoo
     `  hookAudioCheck = ${hookAudioCheck ? 'true' : 'false'},`,
     `  hookEndFrame = ${hookEndFrame},`,
     `  musicFiles = { ${musicFiles.map(luaString).join(', ')}${musicFiles.length ? ' ' : ''}},`,
+    `  clipSoundFiles = { ${clipSoundFiles.map(luaString).join(', ')}${clipSoundFiles.length ? ' ' : ''}},`,
     // the fingerprint of the cut list this was made from (lib/stamp.mjs); the build refuses a hand-off that does not match
     `  cutHash = ${luaString(cutHash)},`,
     '  markers = {',

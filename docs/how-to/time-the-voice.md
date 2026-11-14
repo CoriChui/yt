@@ -38,7 +38,7 @@ What changes, all in `tools/roughcut/lib/voice-runs.mjs` terms:
 ## What the voice changes in the build
 
 - `yt cut timeline` puts the voice on its own audio track: one piece per voiced beat, starting `voiceAt` into the beat.
-- `yt cut preview` plays the same pieces. The clips' own sound drops by `audio.duckDb` (-12 dB) while the voice speaks. A preview older than the recording or `<output>/audio/retime.json` is stale for the gate, so the loudness check always hears the voice. With no `voice.file` the preview is the clips alone.
+- `yt cut preview` plays the same pieces. The clips' own sound drops by `audio.duckDb` (-12 dB) under the heard words, with the music's duck ramps, and the Resolve timeline bakes the same curve ([import-into-resolve.md](import-into-resolve.md#the-clips-own-sound-under-the-voice)). A preview older than the recording or `<output>/audio/retime.json` is stale for the gate, so the loudness check always hears the voice. With no `voice.file` the preview is the clips alone.
 - The `captions` step of `yt build` rebuilds `captions.srt` once retime has run. The timeline draws it onto a transparent video on a track above the picture, named "Captions (temporary)", because a script cannot place a subtitle clip in Resolve. Turn the track off in Resolve to hide it. `yt cut timeline --no-captions` leaves it out.
 - Until the real voice exists, keep the clips' sound flat. Do not bake in a duck for a voice that is not there: it makes a loudness step at a cut. The QA rule `loudness-step` reads the level of neighbouring beats. It warns while `loudness.maxStepLu` in config is `null`, and errors above the limit once one is set.
 

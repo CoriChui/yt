@@ -304,7 +304,7 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
   fs.mkdirSync(path.dirname(handoff), { recursive: true })
   fs.writeFileSync(handoff, importFile({
     fcpxml: outFile, timelineName, project: config.resolve.project ?? config.slug, markers, report: path.join(out, 'resolve-report.txt'),
-    hookAudioCheck: config.resolve.hookAudioCheck, hookEndFrame, musicFiles: [...new Set(music.clips.map(m => path.basename(m.file)))], cutHash: cutStampOf({ raw, file, root }),
+    hookAudioCheck: config.resolve.hookAudioCheck, hookEndFrame, musicFiles: [...new Set(music.clips.map(m => path.basename(m.file)))], clipSoundFiles: [...new Set((clip?.files ?? []).map(c => path.basename(c.file)))], cutHash: cutStampOf({ raw, file, root }),
   }))
 
   const holes = cut.beats.filter(b => b.placeholder || b.kind === 'placeholder').length

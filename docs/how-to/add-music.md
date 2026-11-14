@@ -44,3 +44,5 @@ If the render does not start, export the probe timeline's sound by hand (Deliver
 The steps are judged against the first one, so a steady level difference (pan law, a track level) doesn't fail the probe; `--measure` prints that offset. The probe is usable only when the steps pass and the fade is straight in dB, as the preview plays it. `--measure` saves the result next to the probe, and a new `yt cut probe-music` clears it.
 
 On a usable PASS, set `audio.music.resolveVolume` to `keyframes` and `audio.music.keyframeForm` to the form it names, and record the result and the Resolve version in `docs/decisions/0007-music-volume-in-resolve.md`. Without a usable probe on record the build uses baked files even when `keyframes` is set, and says so in one line: music that Resolve doesn't duck would play at full level under the voice.
+
+The same switch holds the clips' own sound under the voice ([import-into-resolve.md](import-into-resolve.md#the-clips-own-sound-under-the-voice)). Keyframes are not built for clip sound yet, so it stays baked even with a passing probe, and the build says so in one line.

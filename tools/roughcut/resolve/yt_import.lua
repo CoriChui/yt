@@ -74,13 +74,17 @@ local ok, err = pcall(function()
   -- list, an older render of a listed track (the same name with another hash, or the ready track under a baked
   -- clip and the reverse), or an old one-file music bed ("<cut>-music-<hex>.wav"). Other audio is not music,
   -- wherever it lives: a sound cue from an Epidemic download, or a file in a folder named music.
-  -- Every listed file must be on the timeline.
+  -- Every listed file must be on the timeline. A clip-sound file (spec.clipSoundFiles: a clip's own sound baked with the
+  -- duck under the voice, on its own track) is the clip's sound, never music, even when its name looks like an older
+  -- render of a music track; in the hook it counts like the clip sound on A1, and each listed one must be on the timeline.
   if spec.hookAudioCheck then
     local startF = tl:GetStartFrame()
     local hookEnd = startF + (spec.hookEndFrame or 0)
-    local hookItems, a1InHook = 0, 0
+    local hookItems, a1InHook, clipInHook = 0, 0, 0
     local listed, seen = {}, {}
+    local clipListed, clipSeen = {}, {}
     for _, n in ipairs(spec.musicFiles or {}) do listed[n] = true end
+    for _, n in ipairs(spec.clipSoundFiles or {}) do clipListed[n] = true end
     -- a name without its .wav, and without its trailing content hash (4 or more hex digits)
     local function bare(s) return (s:gsub("%.[Ww][Aa][Vv]$", "")) end
     local function unhashed(s) return (s:gsub("%-%x%x%x%x+$", "")) end
@@ -98,11 +102,14 @@ local ok, err = pcall(function()
         if type(it) == "userdata" then
           local m = it:GetMediaPoolItem()
           local fname = m and (m:GetClipProperty("File Name") or "") or ""
-          local isMusic = listed[fname] or fname:find("%-music%-%x+%.wav$") or oldRender(fname)
+          local isClip = clipListed[fname] and true or false
+          local isMusic = not isClip and (listed[fname] or fname:find("%-music%-%x+%.wav$") or oldRender(fname))
           if listed[fname] then seen[fname] = true end
+          if isClip then clipSeen[fname] = true end
           if it:GetStart() < hookEnd then
             hookItems = hookItems + 1
             if ti == 1 then a1InHook = a1InHook + 1 end
+            if isClip and ti ~= 1 then clipInHook = clipInHook + 1 end
             if isMusic and not listed[fname] and not staleSeen[fname] then
               staleSeen[fname] = true
               stale[#stale + 1] = fname
@@ -119,12 +126,19 @@ local ok, err = pcall(function()
     for _, n in ipairs(spec.musicFiles or {}) do
       if not seen[n] then missing[#missing + 1] = n end
     end
+    local clipMissing = {}
+    for _, n in ipairs(spec.clipSoundFiles or {}) do
+      if not clipSeen[n] then clipMissing[#clipMissing + 1] = n end
+    end
     log("hook_audio_items", hookItems)
     log("hook_a1_items", a1InHook)
+    log("hook_clip_sound_items", clipInHook)
     log("music_expected", #(spec.musicFiles or {}))
     log("music_stale", table.concat(stale, ","))
     log("music_missing", table.concat(missing, ","))
-    log("hook_check", (a1InHook == 0 and #stale == 0 and #missing == 0) and "PASS" or "FAIL")
+    log("clip_sound_expected", #(spec.clipSoundFiles or {}))
+    log("clip_sound_missing", table.concat(clipMissing, ","))
+    log("hook_check", (a1InHook == 0 and clipInHook == 0 and #stale == 0 and #missing == 0 and #clipMissing == 0) and "PASS" or "FAIL")
   else
     log("hook_check", "SKIP")
   end

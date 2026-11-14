@@ -140,6 +140,9 @@ test('a voiced clip beat plays its silent copy and its sound sits ducked on lane
   assert.match(fast[2], /name="Clip sound beat 5"/);
   assert.equal((r.xml.match(/lane="-5"/g) || []).length, 2, 'beats 2 and 5 only');
   assert.match(r.out, /clip sound: 2 beats ducked under the voice \(baked, -12 dB\)/);
+  // the Resolve hand-off lists them for the hook audio check
+  const listed = /clipSoundFiles = \{ ([^}]*) \},/.exec(fs.readFileSync(r.handoff, 'utf8'))?.[1] ?? '';
+  assert.deepEqual(listed.split(', ').map((s) => JSON.parse(s)).sort(), fs.readdirSync(baked).sort());
 });
 
 test('a second build renders no clip sound; a changed line time renders only that beat again', { skip, timeout: 180000 }, () => {
