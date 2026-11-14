@@ -23,7 +23,8 @@ Success for v1: a new topic goes from a picked pitch to a Resolve timeline with 
 ## Non-goals
 
 - Uploading, publishing, pushing or posting by an agent. The owner does those. At most an agent prepares files.
-- Generated footage, stock footage, synthetic voices or fake screencasts.
+- Generated footage, stock footage, synthetic voices or fake screencasts. (2026-11-15: the owner's own cloned voice is allowed
+  since D1, 2026-11-14, "can you clone"; its beats are marked `synthetic`. See `workspace/features/voice-clone/spec.md`.)
 - Windows or Linux support. The pipeline uses Apple Vision OCR, VideoToolbox and osascript.
 - Resolve Studio features or the paid scripting API.
 - Porting the game-only tools from nes-rebuild: capture, game, sidebyside, trace/tview, sprites, playtest, judge, publish, coordinator, chip audio and the episode's motion scenes. They stay there.

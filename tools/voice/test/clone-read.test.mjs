@@ -200,3 +200,14 @@ test('the CLI: --dry-run counts with no key and no network; no voiceId names the
   assert.match(run('nope').stderr, /usage: yt voice clone/)
   assert.ok(loadConfig(root).config.voice.clone.voiceId === 'owner-clone')
 })
+
+test('read and revoice count as heavy commands while OBS records; a dry run and mark do not', () => {
+  const { config: c } = loadConfig(null)
+  const heavy = (cmd) => c.guard.heavyCommands.some((p) => new RegExp(p).test(cmd))
+  assert.ok(heavy('yt voice clone read'))
+  assert.ok(heavy('yt voice clone read cut.json --beats 3'))
+  assert.ok(heavy('yt voice clone revoice ~/Movies/yt/v/audio/voice-assembled.wav'))
+  assert.ok(!heavy('yt voice clone read --dry-run'))
+  assert.ok(!heavy('yt voice clone revoice --dry-run'))
+  assert.ok(!heavy('yt voice clone mark --write'))
+})

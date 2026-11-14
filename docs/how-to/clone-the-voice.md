@@ -1,0 +1,84 @@
+# Clone the voice
+
+The owner's own cloned voice may reach a final cut (decision D1, 2026-11-14). Only the owner's clone: never a stock voice
+or anyone else's, and the text is never changed. There are two ways in, both under `yt voice clone`
+(`tools/voice/clone.mjs`, spec in `workspace/features/voice-clone/spec.md`):
+
+- `read`: the clone reads the script (text to speech).
+- `revoice`: the owner reads in the booth as usual, and the clone re-voices that reading, keeping its timing and level.
+
+A line in the cloned voice is realistic AI media. Its beat carries `synthetic` in the cut list, and the packaging check
+then says to tick "Altered or synthetic content" at upload.
+
+## Once: the key and the voice
+
+The key for the voice service lives in the macOS Keychain, in the item `voice.clone.keychain` names (service and account;
+episode 1's item, looked up by service only while the account is null). It is read at call time and never printed or
+written. If it is missing, the tool prints the one `security add-generic-password` command to run; type the key yourself
+when it asks.
+
+Put the id of your cloned voice in `video.json`:
+
+```json
+{ "voice": { "clone": { "voiceId": "<your clone's id>" } } }
+```
+
+It comes only from config, never from a flag. Before the first call the tool reads the voice's record and refuses
+anything but a clone (category `cloned` or `professional`); a stock voice is refused.
+
+## See what it would send
+
+```
+yt voice clone read --dry-run
+yt voice clone revoice --dry-run
+```
+
+A dry run counts the lines (or pieces) to make, the ones already cached and the characters (or seconds of audio) it
+would send. Nothing leaves the machine and the key is not read.
+
+## Read
+
+```
+yt voice clone read [cut.json] [--beats 3,7-9]
+```
+
+One request per voice line, with the lines before and after it sent as context so the reading flows, and the words from
+`pronounce.json` said the way it says. Each reply is cached in `voice.clone.cache` by its text, voice, model and
+settings, so a second run sends nothing. `--beats` makes only those beats' lines; the reading is written once every line
+is cached.
+
+It writes `<output>/audio/voice-clone.wav`: the lines in script order, the model's own silence trimmed, `voice.assemble.gapSec`
+between lines. `voice-clone.json` next to it says which beat, line and cached file each stretch is.
+
+## Revoice
+
+```
+yt voice clone revoice [file]
+```
+
+It takes `yt voice assemble`'s reading (default `<output>/audio/voice-assembled.wav`, or a `.clean.wav` of it) and
+`voice-assembled.json` next to it. Each piece goes to the service on its own. The reply is lined up with the original by
+its loudness curve, cut to the original length, brought to the original level and put back with 10 ms fades; the rest
+stays silent. It writes `voice-revoiced.wav` with `voice-revoiced.json`. Same cache, so a second run sends nothing.
+
+Read and revoice refuse while OBS records.
+
+## Then
+
+The usual chain, as for the booth ([record-the-voice.md](record-the-voice.md)): `yt audio loudness <file> --fix`,
+`yt audio transcribe`, `yt audio script-check`, `yt audio retime`, and `voice.file` in `video.json` points at the
+`.loud.wav`.
+
+Then mark the cloned beats:
+
+```
+yt voice clone mark            # lists the cloned beats with no mark
+yt voice clone mark --write    # adds synthetic: "a line in the owner's cloned voice"
+```
+
+A beat counts as cloned when its voice line is in the sidecar next to `voice.file` (the part of the name before the first
+dot, plus `.json`). `yt cut lint`, and so `yt build`, stops on a cloned beat with no mark, with no waiver, and on a mark
+that names an AI vendor or model (`packaging.vendorNames`).
+
+The clone files never use the `draft-` names, so the draft voice check passes them. The booth's guide voice stays a local
+draft and never reaches a final.
