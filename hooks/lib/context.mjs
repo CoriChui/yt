@@ -25,7 +25,8 @@ export function buildContext({ cwd, env }) {
   const dir = resolve(cwd)
   const root = videoRoot({ cwd, env })
   if (root) {
-    const { config, errors } = loadConfig(root)
+    // lenient: the guards keep working on the defaults and name the problem in every decision
+    const { config, errors } = loadConfig(root, { lenient: true })
     return { kind: 'video', root, cwd: dir, config, configErrors: errors, recording: isRecording(config, root) }
   }
   if (dir === FOUNDATION_ROOT || dir.startsWith(FOUNDATION_ROOT + sep)) {

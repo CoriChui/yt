@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs';
+import { loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs';
 import { ObsError, obsRequests, pickWindow, repointWindow, windowRegex } from '../obs/lib/obs.mjs';
 import { sceneConfig, shellArg } from '../rec/lib/audio.mjs';
 import { statePaths } from '../rec/lib/state.mjs';
@@ -22,8 +22,7 @@ const fail = (msg) => {
 };
 const root = resolveProjectRoot({ cwd: process.cwd(), env: process.env });
 if (!root) fail('run it in a video folder (no video.json found)');
-const { config, errors } = loadConfig(root);
-if (errors.length) fail(errors.join('\n'));
+const { config } = loadConfigOrExit(root, 'yt app');
 const app = config.apps?.[name];
 if (!app) fail(`no app "${name}" in apps (have: ${Object.keys(config.apps ?? {}).join(', ') || 'none'})`);
 const scene = sceneConfig(config, app.scene);

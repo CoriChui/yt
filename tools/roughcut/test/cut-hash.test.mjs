@@ -80,11 +80,15 @@ test('voiceAt counts once it is set: where the voice starts is something the vie
   assert.notEqual(cutHash(edit((c) => { c.beats[1].voiceAt = 0.25 })), cutHash(edit((c) => { c.beats[1].voiceAt = 0.5 })))
 })
 
-test('a shot that switches engine changes its beat only; a list without engine keeps the fingerprint it always had', () => {
+test('a shot that switches engine changes its beat only; a list without engine keeps the fingerprint it always had', (t) => {
   const motion = { defaults: { Card: { size: 1 } }, shots: [{ name: 'title', composition: 'Card', beat: 'Title', props: { lines: [{ text: 'One' }] } }] }
+  // a media path is hashed with ~ expanded, so the pinned values below need one fixed home folder
+  const home = process.env.HOME
+  process.env.HOME = '/Users/someone'
+  t.after(() => { process.env.HOME = home })
   const before = beatHashes(sample, { motion })
-  // the hashes this cut and list had before shots could name an engine: an approval made then stays current
-  assert.deepEqual(before, ['9cacac8d5317db1f', 'e1536efb7f29d662', 'bb6726fd12400e99'])
+  // the hashes this cut and list had before shots could name an engine, under that home: an approval made then stays current
+  assert.deepEqual(before, ['4692c7adeff44e83', '736d5cb60c3d6846', 'ff81a0f8f2a57a92'])
   const said = structuredClone(motion)
   said.shots[0].engine = 'remotion'
   assert.deepEqual(beatHashes(sample, { motion: said }), before, '"engine": "remotion" is the default written out')

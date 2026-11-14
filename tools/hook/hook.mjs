@@ -5,7 +5,7 @@
 // The agent writes the candidates; this checks and records. See commands/hook.md.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
+import { loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs'
 import { validate } from '../core/lib/validate.mjs'
 import { findPitch } from '../init/lib/pitch.mjs'
 import { factProblems, pitchRefs, scoreCandidates } from './lib/score.mjs'
@@ -39,8 +39,7 @@ function project() {
   let root
   try { root = resolveProjectRoot({ cwd: process.cwd(), env: process.env }) } catch (e) { fail(e.message) }
   if (!root) fail(`run yt hook in a video folder (no video.json in ${process.cwd()} or above)`)
-  const { config, errors } = loadConfig(root)
-  for (const e of errors) console.error(`yt hook: config problem, defaults used: ${e}`)
+  const { config } = loadConfigOrExit(root, 'yt hook')
   return { root, config }
 }
 

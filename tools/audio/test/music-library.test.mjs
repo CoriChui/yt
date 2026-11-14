@@ -329,6 +329,21 @@ test('music add, index, find and the guard, end to end on a temp library', () =>
   assert.match(idx.stdout, /1 tracks offered/);
 });
 
+test('music add refuses a video.json that fails the schema and writes nothing, not even to the default library', () => {
+  const { dir, lib } = cliSetup();
+  const cfg = JSON.parse(fs.readFileSync(path.join(dir, 'video.json'), 'utf8'));
+  cfg.audio.music.nope = 1;
+  fs.writeFileSync(path.join(dir, 'video.json'), JSON.stringify(cfg));
+  const src = path.join(dir, 'Song.wav');
+  sine(src, 0);
+  const r = yt(dir, 'add', src, '--id', UUID, '--title', 'T');
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /yt audio: video\.json has a problem, so nothing was run:\n.*additional properties: nope/);
+  assert.ok(!fs.existsSync(lib));
+  // the defaults' library sits under HOME, which the test run points at a temp folder
+  assert.ok(!fs.existsSync(path.join(os.homedir(), 'Movies', 'yt', 'music')));
+});
+
 test('music add, inbox and index refuse while OBS records and change nothing', () => {
   const { dir, lib, downloads } = cliSetup({ recording: true });
   const src = path.join(dir, 'Song.wav');

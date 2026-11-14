@@ -182,6 +182,7 @@ test('a scene window pattern that is not a valid regex is named by the config lo
   const { join } = await import('node:path')
   const dir = mkdtempSync(join(tmpdir(), 'yt-obs-'))
   writeFileSync(join(dir, 'video.json'), JSON.stringify({ slug: 's', title: 'S', pitch: { id: 'p' }, recording: { scenes: { App: { input: 'App window', kind: 'window', window: '^[Browser' } } } }))
-  const { errors } = loadConfig(dir)
+  const { errors } = loadConfig(dir, { lenient: true })
   assert.match(errors.join('\n'), /\/recording\/scenes\/App\/window is not a valid pattern/)
+  assert.throws(() => loadConfig(dir), /recording\/scenes\/App\/window is not a valid pattern/)
 })

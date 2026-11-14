@@ -89,13 +89,13 @@ test('memeSettings: MEME_VAULT beats memes.vault (with ~ expanded), and config i
   assert.equal(pyArgs('vault', [], { config: cfg, env: { MEME_VAULT: '/already/set' } }).env.MEME_VAULT, '/already/set')
 })
 
-test('a bad video.json value is printed as a config problem and the defaults apply', () => {
+test('a bad video.json value stops yt meme with the problem named; the defaults never apply', () => {
   const dir = mkdtempSync(join(tmpdir(), 'meme-cli-'))
   try {
     writeFileSync(join(dir, 'video.json'), JSON.stringify({ slug: 's', title: 'T', pitch: { id: 'p00001' }, memes: { density: 'loud' } }))
     const env = { ...process.env, MEME_VAULT: join(dir, 'vault') }
     const r = spawnSync('node', [entry, 'vault', 'find', 'zzz'], { encoding: 'utf8', cwd: dir, env })
-    assert.equal(r.status, 0, r.stderr)
-    assert.match(r.stderr, /yt meme: config problem, defaults used: .*density/)
+    assert.equal(r.status, 1)
+    assert.match(r.stderr, /yt meme: video\.json has a problem, so nothing was run:\n.*density/)
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })

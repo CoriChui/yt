@@ -34,7 +34,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { expandHome, loadConfig, resolveProjectRoot } from '../core/lib/project.mjs';
+import { expandHome, loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs';
 import { SHAPE_FIX, checkWhisperModel } from '../doctor/lib/checks.mjs';
 import { compare, formatCompare } from './lib/align.mjs';
 import { audioDir, cleanupArgs, fixArgs, measureArgs, dtwOn, modelPath, outputProblem, whisperArgs, whisperInputArgs } from './lib/args.mjs';
@@ -109,8 +109,7 @@ function project() {
     fail(e.message);
   }
   if (!root) fail(`run yt audio in a video folder (no video.json in ${process.cwd()} or above)`);
-  const { config, errors } = loadConfig(root);
-  for (const e of errors) console.error(`yt audio: config problem, defaults used: ${e}`);
+  const { config } = loadConfigOrExit(root, 'yt audio');
   return { root, config };
 }
 

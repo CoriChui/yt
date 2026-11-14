@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { loadTiming, matchSpans } from '../audio/lib/retime.mjs';
-import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs';
+import { loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs';
 import { ocrImages } from '../roughcut/lib/ocr.mjs';
 import { voiceFile } from '../roughcut/lib/voice-mix.mjs';
 import { chaptersFromCut } from './lib/chapters.mjs';
@@ -38,8 +38,7 @@ function project() {
     fail(e.message);
   }
   if (!root) fail(`run yt packaging in a video folder (no video.json in ${process.cwd()} or above)`);
-  const { config, errors } = loadConfig(root);
-  for (const e of errors) console.error(`yt packaging: config problem, defaults used: ${e}`);
+  const { config } = loadConfigOrExit(root, 'yt packaging');
   return { root, config };
 }
 

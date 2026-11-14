@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { findProjectRoot, resolveProjectRoot, loadConfig, expandHome } from '../lib/project.mjs'
+import { ConfigError, findProjectRoot, resolveProjectRoot, loadConfig, expandHome } from '../lib/project.mjs'
 import { validate } from '../lib/validate.mjs'
 import { FOUNDATION_ROOT } from '../lib/foundation.mjs'
 
@@ -60,22 +60,36 @@ test('loadConfig fills paths.output from slug', () => {
   assert.equal(config.paths.output, '/Users/someone/Movies/yt/my-video')
 })
 
+test('an invalid video.json stops the command: loadConfig throws a ConfigError listing every problem, never the defaults', () => {
+  const root = tmp(); video(root, { ...GOOD, slug: 5, audio: { music: { library: '/tmp/x', nope: 1 } } })
+  assert.throws(() => loadConfig(root), (e) => {
+    assert.ok(e instanceof ConfigError)
+    assert.ok(e.errors.length >= 2, e.errors.join('\n'))
+    assert.match(e.message, /^video\.json has \d+ problems, so nothing was run:/)
+    assert.match(e.message, /\/slug/)
+    assert.match(e.message, /additional properties: nope/)
+    return true
+  })
+  const broken = tmp(); video(broken, '{"slug": "x",')
+  assert.throws(() => loadConfig(broken), ConfigError)
+})
+
 test('broken JSON reports file and position', () => {
   const root = tmp(); video(root, '{"slug": "x",')
-  const { errors } = loadConfig(root)
+  const { errors } = loadConfig(root, { lenient: true })
   assert.match(errors[0], /video\.json/)
   assert.match(errors[0], /position|line/)
 })
 
 test('missing slug reports the pointer', () => {
   const root = tmp(); video(root, { title: 'x', pitch: { id: 'abcdef' } })
-  const { errors } = loadConfig(root)
+  const { errors } = loadConfig(root, { lenient: true })
   assert.ok(errors.includes(`${join(root, 'video.json')}: must have required property 'slug'`), errors.join('\n'))
 })
 
-test('an invalid video.json is not merged: the defaults apply alone', () => {
+test('lenient: an invalid video.json is not merged, the defaults apply alone', () => {
   const root = tmp(); video(root, { ...GOOD, slug: 5, paths: { raw: 'raw' }, guard: 'off' })
-  const { config, errors } = loadConfig(root)
+  const { config, errors } = loadConfig(root, { lenient: true })
   assert.ok(errors.length > 0)
   assert.deepEqual(config.paths.raw, ['raw', 'casts', 'voice'])
   assert.ok(config.guard.denyCommands.length > 0)
@@ -83,14 +97,14 @@ test('an invalid video.json is not merged: the defaults apply alone', () => {
 
 test('a guard pattern that is not a valid regex is an error', () => {
   const root = tmp(); video(root, { ...GOOD, guard: { denyCommands: ['('] } })
-  const { config, errors } = loadConfig(root)
+  const { config, errors } = loadConfig(root, { lenient: true })
   assert.match(errors.join('\n'), /\/guard\/denyCommands\/0 is not a valid pattern/)
   assert.notDeepEqual(config.guard.denyCommands, ['('])
 })
 
 test('a hook pattern that is not a valid regex is an error', () => {
   const root = tmp(); video(root, { ...GOOD, hook: { methodPatterns: ['('], aiHeadline: { pattern: '[' } } })
-  const { config, errors } = loadConfig(root)
+  const { config, errors } = loadConfig(root, { lenient: true })
   const all = errors.join('\n')
   assert.match(all, /\/hook\/methodPatterns\/0 is not a valid pattern/)
   assert.match(all, /\/hook\/aiHeadline\/pattern is not a valid pattern/)

@@ -15,7 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs';
+import { loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs';
 import { fmtTimeline } from '../roughcut/lib/timeline.mjs';
 import { scoutArgsError } from '../yt/lib/dispatch.mjs';
 import { findingsOf, formatProposals, mergeNotes, proposalsFrom, readNotes } from './lib/proposals.mjs';
@@ -36,8 +36,7 @@ function project(tool) {
     fail(tool, e.message);
   }
   if (!root) fail(tool, `run yt ${tool} in a video folder (no video.json in ${process.cwd()} or above)`);
-  const { config, errors } = loadConfig(root);
-  for (const e of errors) console.error(`yt ${tool}: config problem, defaults used: ${e}`);
+  const { config } = loadConfigOrExit(root, `yt ${tool}`);
   return { root, config };
 }
 

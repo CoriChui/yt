@@ -76,9 +76,29 @@ function badRegexes(config) {
   return out
 }
 
-// An invalid video.json is never merged: the defaults are used alone, so a wrong
-// type can't switch a guard off, and the errors say what to fix.
-export function loadConfig(root, { home = homedir() } = {}) {
+/** A video.json that is not valid JSON or fails the schema. `errors` lists each problem with the file's path. */
+export class ConfigError extends Error {
+  constructor(errors) {
+    super(`video.json has ${errors.length === 1 ? 'a problem' : `${errors.length} problems`}, so nothing was run:\n${errors.map(e => `  ${e}`).join('\n')}`)
+    this.name = 'ConfigError'
+    this.errors = errors
+  }
+}
+
+// A broken video.json never falls back to the defaults: they hold the real library and output paths, so a command run on them
+// would read and write the wrong place. Only a reader that reports the problem itself (yt doctor, the guard hooks) asks for
+// lenient, and gets the defaults with the problems listed.
+function refuse(errors, { defaults, home, lenient }) {
+  if (!lenient) throw new ConfigError(errors)
+  return { config: expandPaths(defaults, home), errors }
+}
+
+/**
+ * The video's config: config/defaults.json with its video.json merged in, ~ expanded. A video.json that is not JSON or fails
+ * the schema is never merged, so a wrong type can't switch a guard off: it throws a ConfigError, or with `lenient` the defaults
+ * come back alone with the problems in `errors`. root null: the defaults.
+ */
+export function loadConfig(root, { home = homedir(), lenient = false } = {}) {
   const defaults = readDefaults()
   if (root === null) return { config: expandPaths(defaults, home), errors: [] }
   const file = join(root, 'video.json')
@@ -86,15 +106,26 @@ export function loadConfig(root, { home = homedir() } = {}) {
   try {
     local = JSON.parse(readFileSync(file, 'utf8'))
   } catch (e) {
-    return { config: expandPaths(defaults, home), errors: [`${file}: ${e.message}`] }
+    return refuse([`${file}: ${e.message}`], { defaults, home, lenient })
   }
   const errors = [
     ...validate('video', local).map(m => m.replace(/^video\.json: /, `${file}: `)),
     ...(local && typeof local === 'object' ? badRegexes(local).map(m => `${file}: ${m}`) : []),
   ]
-  if (errors.length) return { config: expandPaths(defaults, home), errors }
+  if (errors.length) return refuse(errors, { defaults, home, lenient })
   const merged = deepMerge(defaults, local)
   // Raw folders add to the defaults: a video's own list never drops voice/, casts/ or raw/ from protection.
   if (Array.isArray(local.paths?.raw)) merged.paths = { ...merged.paths, raw: [...new Set([...(defaults.paths?.raw ?? []), ...local.paths.raw])] }
   return { config: expandPaths(merged, home), errors }
+}
+
+/** loadConfig for a command's entry: a ConfigError prints `<tool>: <the problems>` and exits 1; other errors are thrown. */
+export function loadConfigOrExit(root, tool, opts) {
+  try {
+    return loadConfig(root, opts)
+  } catch (e) {
+    if (!(e instanceof ConfigError)) throw e
+    console.error(`${tool}: ${e.message}`)
+    process.exit(1)
+  }
 }
