@@ -102,7 +102,7 @@ test('the shapes the Remotion Card takes today reveal the same here: no heading 
     assert.deepEqual(r.words.map(w => w.text), ['no', 'heading', 'here', 'second'])
     const page = await html(full({ heading, lines: [{ text: 'x' }] }))
     assert.ok(!page.includes('class="heading"'), `heading ${JSON.stringify(heading)}: no heading band`)
-    assert.equal(styleOf(page, 'surface')[0].top, `${contentArea(undefined).y0}px`, 'the card takes the full height')
+    assert.equal(styleOf(page, 'surface')[0].top, '64px', 'the card takes the full height, 64 px off the frame top')
   }
   const empty = await parity({ heading: 'Gap', lines: [{ text: 'before' }, { text: '' }, { text: 'after' }] }, { seconds: 3 }, 'an empty line')
   assert.deepEqual(empty.words.map(w => w.text), ['Gap', 'before', '', 'after'])
@@ -122,7 +122,10 @@ test('Card places the card and each line where contentArea and stack put them, w
     const lines = [{ text: 'One page, one timer' }, { text: 'built by one agent', tone: 'dim' }, { text: 'and a third line that runs long enough to wrap onto a second row', tone: 'accent' }]
     const page = await html(full({ heading, lines }))
     const area = contentArea(heading)
-    const card = { x: 160, y: area.y0, w: 1600, h: area.h }
+    // the white card keeps 64 px off the frame's top and bottom
+    const y0 = Math.max(area.y0, 64)
+    const card = { x: 160, y: y0, w: 1600, h: Math.min(area.y1, 1016) - y0 }
+    assert.ok(card.y >= 64 && card.y + card.h <= 1016)
     const [s] = styleOf(page, 'surface')
     assert.deepEqual([px(s.left), px(s.top), px(s.width), px(s.height), s['border-radius']], [card.x, card.y, card.w, card.h, '28px'], `${heading ?? 'no heading'}: the card`)
     const boxes = stack(lines.map(l => l.text), { w: card.w - 160, h: card.h - 160, margin: 0, grow: true, ratio: FONT_RATIO.sans })

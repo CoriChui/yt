@@ -190,7 +190,7 @@ test('headingHtml is empty for no heading or a blank one, and sits at HEADING.to
   assert.ok(el.style.includes(`top:${HEADING.top}px`) && el.style.includes(`font-size:${HEADING.size}px`), el.style)
   assert.ok(el.style.includes('left:160px') && el.style.includes('width:1600px') && el.style.includes('text-align:center'))
   assert.ok(el.style.includes('text-transform:uppercase') && el.style.includes('letter-spacing:0.08em'))
-  assert.ok(el.style.includes('color:var(--c-ink)'))
+  assert.ok(el.style.includes('color:var(--on-stage)'))
   assert.deepEqual(el.dataset, { enter: 'label', at: '0.1', dx: '0', dy: '10', scale: '1' })
   assert.deepEqual(words.map(w => [w.dataset.at, w.textContent]), [['0.1', 'What'], [String(0.1 + 0.05), '<happened>']])
   assert.equal(elements(headingHtml('A', { at: 0.4 }))[1].dataset.at, '0.4')

@@ -74,7 +74,9 @@ test('a shot of a generic scene gets the theme, the frame and its props from the
   const l = { shots: [{ name: 'q', composition: 'Quote', props: { text: 'Words', who: 'Agent', source: 'a log', seconds: 4 } }] }
   const p = shotProps(l, l.shots[0], { config, cut })
   assert.equal(p.who, 'Agent')
-  assert.deepEqual(p.theme, config.look.motion)
+  // a Remotion shot gets look.motion without the HyperFrames-only blue stage overlay (look.motion.hf)
+  const { hf, ...remotionLook } = config.look.motion
+  assert.deepEqual(p.theme, remotionLook)
   assert.equal(p.format.width, 1920)
 })
 
@@ -86,7 +88,8 @@ test('shot props get the defaults, the theme from config and the frame from the 
   assert.equal(p.step, 0.6)
   assert.deepEqual(p.format, { width: 1920, height: 1080, fps: 30 })
   assert.equal(shotProps(list, { ...list.shots[0], composition: 'Focus', props: { video: 'file:/m/clip.mp4' } }, { config, cut }).video, 'file:/m/clip.mp4')
-  assert.deepEqual(p.theme, config.look.motion)
+  const { hf, ...remotionLook } = config.look.motion
+  assert.deepEqual(p.theme, remotionLook)
   assert.equal(shotProps(list, list.shots[0], { config, cut: null }).format.fps, config.timeline.fps)
 })
 

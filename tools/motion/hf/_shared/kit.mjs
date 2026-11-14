@@ -136,7 +136,7 @@ export function surfaceHtml(box, { level = 2, radius = 20, hero = false, enter }
   const background = [
     `radial-gradient(ellipse 90% 75% at ${LIT_AT}, ${tint('--light', lv.sheen)}, transparent 70%)`,
     `linear-gradient(${SHADE_DEG}deg, ${tint('--light', lv.sheen * 0.6)}, transparent 55%)`,
-    'var(--c-panel)',
+    'linear-gradient(180deg, var(--c-panel), var(--panel-fade))',
   ].join(', ')
   const style = [
     'position:absolute', `left:${box.x}px`, `top:${box.y}px`, `width:${box.w}px`, `height:${box.h}px`, 'box-sizing:border-box',
@@ -154,7 +154,7 @@ export function headingHtml(heading, { at = 0.1 } = {}) {
   if (!headingBox(heading)) return ''
   const [dx, dy] = cast(2)
   const style = [
-    'position:absolute', 'left:160px', 'width:1600px', `top:${HEADING.top}px`, 'text-align:center', 'color:var(--c-ink)',
+    'position:absolute', 'left:160px', 'width:1600px', `top:${HEADING.top}px`, 'text-align:center', 'color:var(--on-stage)',
     `font-size:${HEADING.size}px`, `line-height:${HEADING.line}`, 'letter-spacing:0.08em', 'text-transform:uppercase',
     `text-shadow:${dx}px ${dy}px 12px ${tint('--shadow', 0.5)}`, 'pointer-events:none',
   ]

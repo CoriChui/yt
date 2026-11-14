@@ -53,9 +53,53 @@ test('shotProps: a HyperFrames shot with a partial theme gets it merged over loo
   const l = { shots: [{ name: 'a', engine: 'hyperframes', composition: 'Card', props: { theme } }, { name: 'b', composition: 'Card', props: { theme } }, { name: 'c', engine: 'hyperframes', composition: 'Card', props: {} }] }
   const hf = shotProps(l, l.shots[0], { config, cut: null }).theme
   assert.equal(hf.colors.ink, '#ffffff')
-  assert.equal(hf.colors.accent, config.look.motion.colors.accent)
-  assert.deepEqual(hf.backdrop, config.look.motion.backdrop)
+  // the rest is look.motion with the blue stage overlay (look.motion.hf) laid over it
+  const { hf: overlay, ...base } = config.look.motion
+  assert.equal(hf.colors.accent, overlay.colors.accent)
+  assert.deepEqual(hf.backdrop, { ...base.backdrop, ...overlay.backdrop })
   assert.equal(config.look.motion.colors.ink, '#ece6da')
   assert.deepEqual(shotProps(l, l.shots[1], { config, cut: null }).theme, theme)
-  assert.deepEqual(shotProps(l, l.shots[2], { config, cut: null }).theme, config.look.motion)
+  const plain = shotProps(l, l.shots[2], { config, cut: null }).theme
+  assert.equal(plain.colors.ink, overlay.colors.ink)
+  assert.equal(plain.font, base.font)
+  assert.ok(!('hf' in plain) && !('why' in plain))
+})
+
+// the blue stage overlay (look.motion.hf, owner pick 2026-11-14): HyperFrames kit shots only
+const shotOf = (engine, composition = 'Card', theme) => ({ name: 's', composition, ...(engine ? { engine } : {}), props: { lines: [{ text: 'x' }], ...(theme ? { theme } : {}) } })
+const propsOf = (shot, cfg = config) => shotProps({ shots: [shot] }, shot, { config: cfg, cut: null })
+const withHf = hf => {
+  const motion = { ...config.look.motion }
+  if (hf === undefined) delete motion.hf
+  else motion.hf = hf
+  return { ...config, look: { ...config.look, motion } }
+}
+
+test('a HyperFrames shot gets look.motion.hf over look.motion, then its own theme on top', () => {
+  const p = propsOf(shotOf('hyperframes'))
+  assert.equal(p.theme.colors.ink, '#0b1440')
+  assert.equal(p.theme.colors.bg, '#1f45e0')
+  assert.equal(p.theme.backdrop.lit, '#3d6dff')
+  assert.equal(p.theme.backdrop.shotHeight, 0.92)
+  assert.equal(p.theme.font, config.look.motion.font)
+  assert.ok(!('hf' in p.theme))
+  assert.equal(propsOf(shotOf('hyperframes', 'Card', { colors: { ink: '#000000' } })).theme.colors.ink, '#000000')
+})
+
+test('a Remotion shot never sees look.motion.hf, so its props are as before the overlay', () => {
+  const p = propsOf(shotOf(null))
+  assert.equal(p.theme.colors.ink, '#ece6da')
+  assert.ok(!('hf' in p.theme))
+  assert.deepEqual(p.theme, propsOf(shotOf(null), withHf(undefined)).theme)
+})
+
+test('IntoTheScreen keeps the part A look: the overlay is for the kit shots', () => {
+  const p = propsOf(shotOf('hyperframes', 'IntoTheScreen'))
+  assert.equal(p.theme.colors.ink, '#ece6da')
+  assert.equal(p.theme.backdrop.centre, config.look.motion.backdrop.centre)
+  assert.ok(!('hf' in p.theme))
+})
+
+test('without look.motion.hf a HyperFrames shot gets the part A look, with no error', () => {
+  for (const cfg of [withHf({}), withHf(undefined)]) assert.equal(propsOf(shotOf('hyperframes'), cfg).theme.colors.ink, '#ece6da')
 })

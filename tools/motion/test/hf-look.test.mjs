@@ -60,3 +60,28 @@ test('page({ backdrop }) replaces the root background', () => {
   assert.ok(html.includes('background:linear-gradient(#111, #222)'))
   assert.ok(!html.includes('radial-gradient'))
 })
+
+// the blue stage overlay (look.motion.hf), as shotProps lays it over look.motion for a kit shot
+const { hf, ...partA } = look
+const isPlain = v => v && typeof v === 'object' && !Array.isArray(v)
+const blue = Object.fromEntries([...new Set([...Object.keys(partA), ...Object.keys(hf)])].map(k => [k, isPlain(hf[k]) && isPlain(partA[k]) ? { ...partA[k], ...hf[k] } : hf[k] ?? partA[k]]))
+
+test('cssVars writes --on-stage, --num and --panel-fade, with fallbacks when the overlay is absent', () => {
+  const css = cssVars(lookOf(blue))
+  for (const s of ['--on-stage:#ffffff', '--num:#ffd23a', '--panel-fade:#eef2ff', '--c-ink:#0b1440', '--shadow:#061048']) assert.ok(css.includes(s), s)
+  const old = cssVars(lookOf(partA))
+  for (const s of ['--on-stage:#ece6da', '--num:#f2b33d', '--panel-fade:#26263a']) assert.ok(old.includes(s), s)
+})
+
+test('lookProblems names an onStage, number, panelFade, backdrop lit or mid that is not #rrggbb', () => {
+  const text = lookProblems({ ...blue, onStage: 'white', number: '#ffd', panelFade: 1, backdrop: { ...blue.backdrop, lit: 'blue', mid: '#12345' } }).join('\n')
+  for (const k of ['look.motion.onStage "white"', 'look.motion.number "#ffd"', 'look.motion.panelFade "1"', 'look.motion.backdrop.lit "blue"', 'look.motion.backdrop.mid "#12345"']) assert.ok(text.includes(k), k)
+  assert.deepEqual(lookProblems(blue), [])
+})
+
+test('the blue backdrop has four stops; a look without lit and mid keeps the two-stop gradient', () => {
+  const html = page(ctx(blue))
+  assert.ok(html.includes('radial-gradient(ellipse at 50% 45%, #3d6dff 0%, #1f45e0 30%, #1736c4 62%, #0b1a6b 100%)'))
+  assert.ok(html.includes('html,body{margin:0;background:#0b1a6b}'))
+  assert.ok(page(ctx(partA)).includes('radial-gradient(ellipse at 50% 45%, #26272b 0%, #151618 100%)'))
+})

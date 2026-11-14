@@ -33,6 +33,21 @@ function mergeDeep(base, over) {
   return out
 }
 
+// IntoTheScreen keeps the look as it was: the spec leaves it out of the phase-out
+const OVERLAY_SKIP = new Set(['IntoTheScreen'])
+
+/**
+ * The look a shot draws with. look.motion.hf (the blue stage the owner picked on 2026-11-14) is laid over look.motion for
+ * a HyperFrames kit shot, then the shot's own theme on top. A Remotion shot and IntoTheScreen never see the overlay, so
+ * their props stay as they were.
+ */
+function lookFor(shot, comp, motion) {
+  const { hf, ...base } = motion
+  if (shot.engine !== 'hyperframes') return shot.props?.theme ?? base
+  const { why, ...overlay } = isObj(hf) ? hf : {}
+  return mergeDeep(OVERLAY_SKIP.has(comp) ? base : mergeDeep(base, overlay), shot.props?.theme)
+}
+
 export function shotProps(list, shot, { config, cut }) {
   const comp = shot.composition ?? 'Card'
   const t = config.timeline
@@ -44,7 +59,7 @@ export function shotProps(list, shot, { config, cut }) {
     ...(times !== undefined ? { times } : {}),
     // the kit's token table from config motion (flat keys and motion.tokens), so a channel's numbers reach every scene
     tokens: props.tokens ?? tokensFromConfig(config.motion),
-    theme: shot.engine === 'hyperframes' ? mergeDeep(config.look.motion, shot.props?.theme) : shot.props?.theme ?? config.look.motion,
+    theme: lookFor(shot, comp, config.look.motion),
     format: { width: cut?.width ?? t.width, height: cut?.height ?? t.height, fps: cut?.fps ?? t.fps },
   }
 }

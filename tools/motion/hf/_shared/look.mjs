@@ -8,6 +8,7 @@ const HEX = /^#[0-9a-f]{6}$/i
 const COLORS = ['bg', 'panel', 'line', 'ink', 'dim', 'match', 'fail', 'accent']
 const HIGHLIGHTS = ['fail', 'point', 'pass', 'quote', 'number']
 const SINGLES = ['light', 'glow', 'shadow']
+const OPTIONAL = ['onStage', 'number', 'panelFade']
 
 /**
  * The look upgrade numbers, read only inside _shared/ (kit.mjs surfaceHtml). Depth is shading only, from one light.
@@ -45,6 +46,12 @@ export function lookProblems(look) {
   for (const k of COLORS) if (!isObj(l.colors) || l.colors[k] === undefined) p.push(`look.motion.colors.${k} is missing`)
   for (const k of HIGHLIGHTS) if (!isObj(l.highlight) || l.highlight[k] === undefined) p.push(`look.motion.highlight.${k} is missing`)
   for (const k of SINGLES) if (!HEX.test(String(l[k]))) p.push(`look.motion.${k} ${l[k] === undefined ? 'is missing' : `"${l[k]}"`}: a colour written #rrggbb`)
+  // the blue stage keys (look.motion.hf), each optional
+  for (const k of OPTIONAL) if (l[k] !== undefined && !HEX.test(String(l[k]))) p.push(`look.motion.${k} "${l[k]}": a colour written #rrggbb`)
+  for (const k of ['lit', 'mid']) {
+    const v = isObj(l.backdrop) ? l.backdrop[k] : undefined
+    if (v !== undefined && !HEX.test(String(v))) p.push(`look.motion.backdrop.${k} "${v}": a colour written #rrggbb`)
+  }
   for (const k of ['font', 'mono']) {
     try { faceOf(l[k], k) } catch (e) { p.push(e.message) }
   }
@@ -58,11 +65,16 @@ export function lookOf(look) {
   return { ...look, backdrop: backdropOf(look.backdrop), face: faceOf(look.font, 'font'), monoFace: faceOf(look.mono, 'mono') }
 }
 
-/** One :root rule: --c-<key> per colour, --h-<key> per highlight, --light, --glow, --shadow and --edge. */
+/**
+ * One :root rule: --c-<key> per colour, --h-<key> per highlight, --light, --glow, --shadow and --edge, and the blue stage's
+ * --on-stage (words straight on the stage), --num (numbers) and --panel-fade (a card's bottom), which fall back to ink,
+ * the number highlight and the panel when the look has none.
+ */
 export function cssVars(look) {
   const v = []
   for (const [k, x] of Object.entries(look.colors)) v.push(`--c-${k}:${x}`)
   for (const [k, x] of Object.entries(look.highlight)) v.push(`--h-${k}:${x}`)
   v.push(`--light:${look.light}`, `--glow:${look.glow}`, `--shadow:${look.shadow}`, `--edge:${look.backdrop.edge}`)
+  v.push(`--on-stage:${look.onStage ?? look.colors.ink}`, `--num:${look.number ?? look.highlight.number}`, `--panel-fade:${look.panelFade ?? look.colors.panel}`)
   return `:root{${v.join(';')}}`
 }

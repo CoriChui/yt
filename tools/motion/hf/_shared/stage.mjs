@@ -13,10 +13,15 @@ export const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<':
 /** The library files the page loads, as project files (the pinned GSAP). */
 export const vendor = () => ({ 'vendor/gsap.min.js': fs.readFileSync(require.resolve('gsap/dist/gsap.min.js')) })
 
-/** CSS for the backdrop: the look's centre colour fading out to its edge colour (defaults from lib/backdrop.mjs). */
+/**
+ * CSS for the backdrop: the look's centre colour fading out to its edge colour (defaults from lib/backdrop.mjs). The blue
+ * stage adds a lit spot and a middle stop (backdrop.lit and mid): lit, centre, mid, edge.
+ */
 export function backdropCss(look) {
   const b = backdropOf(look?.backdrop)
-  return `background:radial-gradient(ellipse at 50% ${Math.round(b.cy * 100)}%, ${b.centre} 0%, ${b.edge} 100%)`
+  const at = `ellipse at 50% ${Math.round(b.cy * 100)}%`
+  if (b.lit && b.mid) return `background:radial-gradient(${at}, ${b.lit} 0%, ${b.centre} 30%, ${b.mid} 62%, ${b.edge} 100%)`
+  return `background:radial-gradient(${at}, ${b.centre} 0%, ${b.edge} 100%)`
 }
 
 /**

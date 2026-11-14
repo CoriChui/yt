@@ -13,6 +13,7 @@ const HEADING_AT = 0.1
 const HEADING_STEP = 0.05
 const WORD_STEP = 0.06
 const PAD = 80
+const SAFE = 64
 
 const lineAt = (l, i, step) => l.at ?? 0.25 + i * step
 
@@ -36,8 +37,10 @@ export async function build(props, ctx) {
   const { heading, lines, step = STEP } = props
   for (const [i, l] of lines.entries()) if (l.tone !== undefined && !TONES.includes(l.tone)) throw new Error(`Card: lines[${i}].tone "${l.tone}" is one of ${TONES.join(', ')}`)
   // the card takes everything the heading band leaves; the lines are stacked inside it
+  // on the blue stage the card is white, so it keeps SAFE px off the top and bottom of the frame (the area itself runs to 43 px)
   const area = contentArea(heading)
-  const card = { x: 160, y: area.y0, w: 1600, h: area.h }
+  const y0 = Math.max(area.y0, SAFE)
+  const card = { x: 160, y: y0, w: 1600, h: Math.min(area.y1, 1080 - SAFE) - y0 }
   const boxes = stack(lines.map(l => l.text), { w: card.w - 2 * PAD, h: card.h - 2 * PAD, margin: 0, grow: true, ratio: FONT_RATIO.sans })
   const body = [
     headingHtml(heading, { at: HEADING_AT }),
