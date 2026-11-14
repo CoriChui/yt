@@ -12,6 +12,12 @@
 // One reading from the booth's chosen takes (<output>/audio/booth.json, takes in voice.booth.takes), the lines in script
 // order, to <output>/audio/voice-assembled.wav with a report next to it. Then the usual chain: yt audio cleanup, loudness,
 // transcribe, script-check, retime. A line with no take stops it; --allow-missing writes it anyway for a rough listen.
+// yt voice booth [cut.json] [--port N]
+// A local page to record the voice against the cut: the preview without a voice track (yt cut preview --no-voice) plays while the
+// script scrolls past a reading arrow; takes go to voice.booth.takes (new files, locked once closed); the state is
+// <output>/audio/booth.json. Port 0 (a free one) unless --port. Then yt voice assemble.
+// yt voice build-listener
+// Builds the speech listener the booth uses (swiftc, once, into voice.booth.listen). The booth builds it itself when it is missing.
 // See docs/how-to/record-the-voice.md.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -21,6 +27,7 @@ import { validate } from '../core/lib/validate.mjs'
 import { runClaims } from '../roughcut/lib/claims-run.mjs'
 import { applyChanges, baseLines, changeProblems } from '../roughcut/lib/voice-approve.mjs'
 import { isRecording } from '../../hooks/lib/context.mjs'
+import { buildListener, listenBinary } from './lib/listener.mjs'
 import { assemblePlan, boothProblems, renderReading, staleLines, writeWav } from './lib/assemble.mjs'
 
 const fail = (msg) => {
@@ -123,7 +130,41 @@ function assemble(args) {
   console.log('next: yt audio cleanup, yt audio loudness --fix, yt audio transcribe, yt audio script-check, yt audio retime (docs/how-to/record-the-voice.md)')
 }
 
+async function booth(args) {
+  const pos = []
+  let port
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === '--port') {
+      port = Number(args[++i])
+      if (!Number.isInteger(port) || port < 0 || port > 65535) fail('--port needs a port number (0 picks a free one)')
+    } else pos.push(args[i])
+  }
+  if (pos.length > 1 || pos.some((a) => a.startsWith('--'))) fail('usage: yt voice booth [cut.json] [--port N]')
+  const root = resolveProjectRoot({ cwd: process.cwd(), env: process.env })
+  if (!root) fail('run it in a video folder (no video.json found)')
+  const { config } = loadConfig(root)
+  const cutFile = resolve(pos[0] ?? join(root, 'cut.json'))
+  if (!existsSync(cutFile)) fail(`no cut list at ${cutFile}`)
+  const { runBooth } = await import('./booth.mjs')
+  try {
+    await runBooth({ root, config, cutFile, raw: readJson(cutFile, 'the cut list') }, { port })
+  } catch (e) {
+    fail(e.message)
+  }
+}
+
+function buildListenerCmd() {
+  const root = resolveProjectRoot({ cwd: process.cwd(), env: process.env })
+  const { config } = loadConfig(root ?? null)
+  const bin = listenBinary(config)
+  const r = buildListener(bin)
+  if (!r.ok) fail(`the listener did not build: ${r.error}\ninstall the Xcode command line tools: xcode-select --install`)
+  console.log(`built ${bin}`)
+}
+
 if (sub === 'approve') approve(rest)
 else if (sub === 'claims') claims(rest)
 else if (sub === 'assemble') assemble(rest)
-else fail('usage: yt voice approve [--base cut.json] [--changes file.json] [--out file.json] | yt voice claims [--cut cut.json] | yt voice assemble [--allow-missing]')
+else if (sub === 'booth') await booth(rest)
+else if (sub === 'build-listener') buildListenerCmd()
+else fail('usage: yt voice approve [--base cut.json] [--changes file.json] [--out file.json] | yt voice claims [--cut cut.json] | yt voice booth [cut.json] [--port N] | yt voice assemble [--allow-missing] | yt voice build-listener')

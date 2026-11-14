@@ -1,0 +1,67 @@
+// The booth's working state, <output>/audio/booth.json: { version: 1, lines, segments, approved, picked, cleared } (the format
+// lib/assemble.mjs reads; approved, picked and cleared are keyed by the line's slug). Takes are files in voice.booth.takes;
+// nothing here ever deletes one.
+import fs from 'node:fs'
+import path from 'node:path'
+
+import { expandHome } from '../../core/lib/project.mjs'
+
+export const boothFile = (config) => path.join(config.paths.output, 'audio', 'booth.json')
+export const takesDir = (config, root) => path.resolve(root, expandHome(config.voice?.booth?.takes ?? 'voice/takes'))
+
+const num = (x) => +x.toFixed(3)
+
+/** The state as saved, or null when there is none. Throws a plain sentence for a file that cannot be read. */
+export function readBooth(file) {
+  if (!fs.existsSync(file)) return null
+  try {
+    const s = JSON.parse(fs.readFileSync(file, 'utf8'))
+    return { version: 1, lines: [], segments: [], approved: {}, picked: {}, cleared: {}, ...s }
+  } catch (e) {
+    throw new Error(`could not read the booth state ${file}: ${e.message}`)
+  }
+}
+
+/** Writes the state in one step (a half-written file is never seen). */
+export function writeBooth(file, state) {
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  fs.writeFileSync(`${file}.part`, `${JSON.stringify(state, null, 1)}\n`)
+  fs.renameSync(`${file}.part`, file)
+}
+
+const oneLine = (s) => String(s ?? '').replace(/\s+/g, ' ').trim()
+
+/**
+ * The saved state against the cut's lines as they are now. The snapshot of lines is replaced by the new ones. A line whose text
+ * changed since it was recorded forgets its takes and approval (a take of old words must never read the new ones; the audio
+ * stays on disk), so yt voice assemble names it as missing. A line whose slot moved is only noted: its take may no longer fit.
+ * Returns { state, notes: [plain sentences] }.
+ */
+export function refreshLines(old, lines) {
+  const state = old ? { ...old, approved: { ...old.approved }, picked: { ...old.picked }, cleared: { ...old.cleared } } : { version: 1, lines: [], segments: [], approved: {}, picked: {}, cleared: {} }
+  const notes = []
+  const was = new Map((old?.lines ?? []).map((l) => [l.slug, l]))
+  for (const l of lines) {
+    const o = was.get(l.slug)
+    if (!o) continue
+    if (oneLine(o.text) !== oneLine(l.text)) {
+      delete state.approved[l.slug]
+      delete state.picked[l.slug]
+      state.cleared[l.slug] = state.segments.length
+      notes.push(`line ${l.n} (${l.slug}) changed since it was recorded: its takes are set aside, record it again`)
+    } else if (Math.abs(o.slotStart - l.slotStart) > 0.05 || Math.abs(o.slotEnd - l.slotEnd) > 0.05) {
+      notes.push(`line ${l.n} (${l.slug}) moved from ${o.slotStart.toFixed(1)} s to ${l.slotStart.toFixed(1)} s: its take was recorded at the old time, check it`)
+    }
+  }
+  state.lines = lines.map(({ n, label, slug, text, slotStart, slotEnd }) => ({ n, label, slug, text, slotStart, slotEnd }))
+  return { state, notes }
+}
+
+/** The next free take name in the folder: after every seg-NNNN.wav there, so a reset list never reuses one. */
+export function nextTakeName(dir) {
+  const used = fs.existsSync(dir) ? fs.readdirSync(dir).map((f) => Number(/^seg-(\d+)\.wav$/.exec(f)?.[1] ?? 0)) : []
+  return `seg-${String(Math.max(0, ...used) + 1).padStart(4, '0')}.wav`
+}
+
+/** A saved take as a segment of the state. */
+export const segmentOf = ({ file, offset, dur, voiced, at = new Date().toISOString() }) => ({ file, offset: num(offset), dur: num(dur), voiced, at })
