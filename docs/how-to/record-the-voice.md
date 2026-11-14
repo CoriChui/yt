@@ -99,7 +99,7 @@ OBS must not be recording.
 
 The reading goes through the usual chain ([time-the-voice.md](time-the-voice.md)):
 
-1. `yt audio cleanup <output>/audio/voice-assembled.wav`, then `yt audio loudness <the .clean.wav> --fix`.
+1. `yt audio cleanup <output>/audio/voice-assembled.wav`, then, if the read needs it, `yt audio shape` and `yt audio level` ([shape-the-voice.md](shape-the-voice.md)), then `yt audio loudness <the last file> --fix`.
 2. `yt audio transcribe <the .loud.wav>` (with `--glossary` for names), then `yt audio script-check <words.json>`.
 3. `yt audio retime <words.json>`, and `--write` on the owner's yes. Retime places each line on its beat; the times in
    booth.json are only where the owner read it.

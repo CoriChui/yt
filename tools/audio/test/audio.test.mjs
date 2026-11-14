@@ -55,7 +55,7 @@ test('config values reach the ffmpeg and whisper arguments', () => {
   assert.ok(!w.includes('-dtw'), 'DTW flags come only from audio.wordTiming.dtw')
   const d = whisperArgs('/t/v.wav', '/t/w', { ...AUDIO, wordTiming: { dtw: true, preset: 'large.v3.turbo' } })
   assert.deepEqual(d.slice(d.indexOf('-dtw')), ['-dtw', 'large.v3.turbo', '-nfa', '-ml', '1', '-sow'])
-  assert.deepEqual([defaults.audio.wordTiming.dtw, defaults.audio.wordTiming.calibrated], [true, false], 'DTW is on by default, not yet calibrated')
+  assert.deepEqual([defaults.audio.wordTiming.dtw, defaults.audio.wordTiming.calibrated], [true, true], 'DTW is on by default, calibrated on the real voice (2026-11-14)')
 
   const m = measureArgs('/in.wav', AUDIO)
   assert.equal(m[m.indexOf('-af') + 1], 'loudnorm=I=-16:TP=-2:LRA=9:print_format=json')

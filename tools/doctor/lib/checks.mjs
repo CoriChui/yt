@@ -358,3 +358,13 @@ export function checkGuideVoice(python, { exists, canImport }) {
   if (!canImport(python)) return warn('guide voice', `${python} cannot import mlx_audio`, GUIDE_FIX)
   return ok('guide voice', python)
 }
+
+// Shaping the voice (yt audio shape): Praat through parselmouth, in the first of the Pythons given that has it (config
+// audio.shape.python, voice.booth.guidePython, python3). Optional: level, cleanup and the rest work without it.
+// canImport(python) -> boolean is injected.
+export const SHAPE_FIX = 'uv venv ~/Library/Caches/yt/voice/tts --python 3.11 (skip when it exists) && VIRTUAL_ENV=~/Library/Caches/yt/voice/tts uv pip install praat-parselmouth numpy';
+export function checkShapeVoice(pythons, { canImport }) {
+  const found = pythons.find((py) => canImport(py));
+  if (found) return ok('shape voice', `parselmouth in ${found}`);
+  return warn('shape voice', `none of ${pythons.join(', ')} can import parselmouth, so yt audio shape cannot run`, SHAPE_FIX);
+}
