@@ -1,6 +1,6 @@
 # Spec: music that follows the story, from stems, at any length
 
-Status: draft, for the owner's approval.
+Status: draft, for the owner's approval. Reviewed by the yt session (2026-11-14): approved, notes folded in.
 
 ## Intent
 
@@ -29,8 +29,12 @@ own cut tool, and found what yt is missing:
    - other beats: the usual duck; the intro and the end play at the cue's full level.
    It is one more curve in `musicEnvelope` (the level is the lowest curve), so the preview, the studio and Resolve agree.
    The studio's music lane shows the dynamic dips and has a per-cue switch, which is the owner's override.
+   Approvals: a dynamic cue's sound depends on the beats' `peak`, `shows` and `ownSound` tags, so `musicHash` includes those
+   tags of the beats inside a dynamic cue's span (one line in cut-hash.mjs, agreed with its owner); retagging a beat then
+   makes the approval stale.
 2. **Duck numbers (D4).** `audio.music.duck.leadSec` (0.08): the dip starts this much before speech, so a first syllable is
-   never under full music. The default `depthDb` becomes -12 (between yt's -10 and episode 1's -13), set per video in
+   never under full music. The default `depthDb` becomes -12 (between yt's -10 and episode 1's -13; "from -10 on 2026-11-14, D4" in its why; no yt
+   video has music cues yet, so only previews rebuild), set per video in
    video.json. Both with whys.
 3. **Stems.** `yt audio music stems <track id> --keep bass,instruments,melody` sums the kept stems of a filed track into a new
    library entry (`<id>-no-drums` or named by `--as`), with a SOURCES line saying it is made from that recording's stems.
@@ -43,8 +47,9 @@ own cut tool, and found what yt is missing:
    is filed as `--edit-of`, already supported). Lint warns about a cue whose track is shorter than its span ("stops at
    m:ss; extend it").
 5. **Chapters.** A cue's `in` may be `"continue"`: it picks up the track where the last cue of the same track stopped
-   (after a break for the game's own sound, or another chapter's track in between). Resolved when the cut is read, shown
-   in `yt audio music spots` and the studio.
+   (after a break for the game's own sound, or another chapter's track in between). Resolved to a number inside `readMusic`,
+   so the music fingerprint (`musicHash` in cut-hash.mjs, which hashes readMusic's output) follows the resolved value.
+   Shown in `yt audio music spots` and the studio.
 6. **First real use.** File episode 1's two tracks into the music library through yt's own commands (Computer Wiz with its
    stems, then its drumless version made by goal 3, and All Is Good), with their SOURCES lines and the subscription
    condition. This is also the owner's open to-do "one real Epidemic download": record which file names the inbox saw.
@@ -76,7 +81,10 @@ own cut tool, and found what yt is missing:
 - stems: the kept stems summed (sample-exact on generated stems), the new entry and its SOURCES line, a missing stem named.
 - extend: on a generated track with a known repeat, the join lands on a bar and the result is at least S long; a track
   with no good match is refused with the best similarity found; lint warns about a short track.
-- continue: two cues of one track with a cue of another between, the second picks up where the first stopped.
+- continue: two cues of one track with a cue of another between, the second picks up where the first stopped; when the
+  earlier cue changes, the continued cue's resolved `in` and the music hash both change.
+- dynamic and approvals: retagging a beat (peak, shows, ownSound) inside a dynamic cue's span changes the music hash; the
+  same retag under a non-dynamic cue does not.
 
 ## Docs
 
