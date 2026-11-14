@@ -14,7 +14,7 @@
 // yt audio captions [words.json] [cut.json]       the final captions (config captions.srt) from the timed voice
 // yt audio picture [cut.json] [--draft]                     every number and name said is on screen at the word (config audio.pictureSync)
 // yt audio times [cut.json] [--draft]                       per motion shot, the start of each script word from the shot start (the scenes' `times` prop)
-// yt audio sfx list | check [cut.json]                      the sound library, and the cut list's sound cues against it and the voice
+// yt audio sfx list | check [cut.json] | moments [cut.json]  the sound library, the cut list's sound cues against it, the voice and the effects budget
 // yt audio sfx index | find <words...> [--limit N]           measure the licensed sound library into an index; search it by name
 // yt audio sfx inbox                                        file Freesound and Mixkit downloads into the library (then index)
 // yt audio sfx studio [cut.json] [--port N]                a local page to hear the cues over the preview and swap them

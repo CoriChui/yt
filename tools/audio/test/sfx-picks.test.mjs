@@ -376,3 +376,38 @@ test('pending studio picks after a retime --write are refused: the cut was retim
   assert.throws(() => s.run(s.picks([{ at: 5, id: 'c3', gain: -6, pitch: 0 }], { stamp: 'abc' }), { write: true }), /the cut changed since the studio opened/);
   assert.deepEqual(s.snapshot(), before);
 });
+
+test('a swapped cue keeps its moment, role and waiver; a picked cue writes its own', () => {
+  const s = setup();
+  const raw = { ...s.raw, sfx: [{ at: '0:07.5', file: 'tick.wav', gain: -9, moment: 'the timer rings', role: 'reveal', qa: { allow: ['sound-budget'], why: 'the hook' } }] };
+  fs.writeFileSync(s.cutFile, `${JSON.stringify(raw, null, 2)}\n`);
+  const picks = { version: 2, cut: s.cutFile, stamp: cutStampOf({ raw, file: s.cutFile, root: s.dir }), base: raw.sfx, updated: 'x', proposed: [
+    { at: 7.5, id: 'c3', gain: -9, pitch: 0, base: 0 },
+    { at: 15, id: 'c4', gain: -6, pitch: 0, moment: 'the lid falls', role: 'fail' },
+  ] };
+  applyPicks({ config: s.config, root: s.dir, cutFile: s.cutFile, raw, picks, index: s.index, write: true });
+  assert.deepEqual(JSON.parse(fs.readFileSync(s.cutFile, 'utf8')).sfx, [
+    { at: '0:07.5', file: 'kenney-pack-click3.wav', gain: -9, moment: 'the timer rings', role: 'reveal', qa: { allow: ['sound-budget'], why: 'the hook' } },
+    { at: '0:15', file: 'kenney-pack-click4.wav', gain: -6, moment: 'the lid falls', role: 'fail' },
+  ]);
+});
+
+test('sfx moments on the command line: peak beats and scene changes, then the budget per minute', () => {
+  const s = setup();
+  const raw = { ...s.raw, beats: [{ scene: 'S1', label: 'A', placeholder: 10, peak: 'reveal' }, { scene: 'S2', label: 'B', placeholder: 60 }], sfx: [{ at: '0:07.5', file: 'tick.wav', gain: -9 }] };
+  fs.writeFileSync(s.cutFile, `${JSON.stringify(raw, null, 2)}\n`);
+  fs.writeFileSync(path.join(s.dir, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'abcdef12' }, paths: { output: s.out }, audio: { sfx: { dir: s.cues, sources: s.sources, library: s.lib } } }));
+  const r = spawnSync('node', [AUDIO, 'sfx', 'moments'], { cwd: s.dir, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /^ {2}0:00\.0 {2}beat 1 +reveal +A$/m);
+  assert.match(r.stdout, /^ {2}0:10\.0 {2}beat 2 +scene +B$/m);
+  assert.match(r.stdout, /^budget: 1 of 4 effects in 1:10\.0/m);
+  assert.match(r.stdout, /^ {2}0:00\.0 {2}1 effect\(s\), 5 left$/m);
+  assert.match(r.stdout, /^ {2}1:00\.0 {2}0 effect\(s\), 8 left$/m);
+  assert.match(r.stdout, /^problem: sfx cue 1 at 0:07\.5: says no moment/m);
+  assert.match(r.stdout, /^problem: sfx cue 1 at 0:07\.5: the file name has "tick"/m);
+  const j = JSON.parse(spawnSync('node', [AUDIO, 'sfx', 'moments', '--json'], { cwd: s.dir, encoding: 'utf8' }).stdout);
+  assert.deepEqual(j.moments.map((m) => [m.beat, m.kind]), [[1, 'reveal'], [2, 'scene']]);
+  assert.equal(j.budget.total, 4);
+  assert.deepEqual(j.minutes.map((m) => m.effects), [1, 0]);
+});
