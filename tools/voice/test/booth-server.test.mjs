@@ -173,3 +173,44 @@ test('a take of a line whose words changed is set aside when the booth starts ag
     fs.rmSync(f.dir, { recursive: true })
   }
 })
+
+test('an open take with no start time is kept and named, never added as a take', { skip, timeout: 60000 }, async () => {
+  const f = folder()
+  const open = path.join(f.config.paths.output, 'audio', 'booth-open')
+  fs.mkdirSync(open, { recursive: true })
+  fs.writeFileSync(path.join(open, 'open-1-x.f32'), sine(1))
+  const notes = []
+  const booth = await startBooth(f.ctx, { previewFile: f.preview, listenBin: null, guidePython: null, log: (l) => notes.push(l) })
+  try {
+    const st = await (await fetch(`${booth.url}state.json`)).json()
+    assert.equal(st.segments.length, 0)
+    assert.ok(fs.existsSync(path.join(open, 'open-1-x.f32')))
+    assert.ok(notes.some((n) => /booth-open\/open-1-x\.f32 has no start time; kept, not added as a take/.test(n)), notes.join('\n'))
+  } finally {
+    await booth.close()
+    fs.rmSync(f.dir, { recursive: true })
+  }
+})
+
+test('a take already copied into voice/takes before a stop is used again on recovery, not saved twice', { skip, timeout: 60000 }, async () => {
+  const f = folder()
+  const open = path.join(f.config.paths.output, 'audio', 'booth-open')
+  const takes = path.join(f.root, 'voice', 'takes')
+  fs.mkdirSync(open, { recursive: true })
+  fs.mkdirSync(takes, { recursive: true })
+  const raw = path.join(open, 'open-2-y.f32')
+  fs.writeFileSync(raw, sine(2, 0.3))
+  fs.writeFileSync(`${raw}.json`, JSON.stringify({ offset: 0 }))
+  // the copy that landed before the stop: the same conversion the booth makes
+  spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'f32le', '-ar', '48000', '-ac', '1', '-i', raw, '-c:a', 'pcm_s24le', path.join(takes, 'take-001.wav')])
+  const booth = await startBooth(f.ctx, { previewFile: f.preview, listenBin: null, guidePython: null, log: () => {}, protect: () => ({ ok: true, line: '' }) })
+  try {
+    const st = await (await fetch(`${booth.url}state.json`)).json()
+    assert.deepEqual(st.segments.map((s) => s.file), ['take-001.wav'])
+    assert.deepEqual(fs.readdirSync(takes), ['take-001.wav'])
+    assert.ok(!fs.existsSync(raw))
+  } finally {
+    await booth.close()
+    fs.rmSync(f.dir, { recursive: true })
+  }
+})

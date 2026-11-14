@@ -10,6 +10,7 @@
 // Listens on 127.0.0.1 only, under a random token path, port 0 (a free one) unless --port. The booth does not refuse while OBS
 // records (recording the voice is the owner's own session); making guides does. How-to: docs/how-to/record-the-voice.md.
 import { spawn, spawnSync } from 'node:child_process'
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 
@@ -184,7 +185,21 @@ export async function startBooth(ctx, opts = {}) {
     return new Promise((done) => o.ws.end(() => done(saveRaw(o.raw, o.offset, o.listen))))
   }
 
-  function saveRaw(rawFile, offset, listenId) {
+  /** A take in the takes folder with exactly this file's bytes, or null. */
+  function sameTake(wav) {
+    const size = fs.statSync(wav).size
+    const digest = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex')
+    let mine = null
+    for (const f of fs.existsSync(takes) ? fs.readdirSync(takes) : []) {
+      const p = path.join(takes, f)
+      if (!fs.statSync(p).isFile() || fs.statSync(p).size !== size) continue
+      mine ??= digest(wav)
+      if (digest(p) === mine) return f
+    }
+    return null
+  }
+
+  function saveRaw(rawFile, offset, listenId, recovering = false) {
     const meta = `${rawFile}.json`
     const bytes = fs.existsSync(rawFile) ? fs.statSync(rawFile).size : 0
     if (bytes < RATE * 4 * 0.5) { // under half a second
@@ -198,22 +213,27 @@ export async function startBooth(ctx, opts = {}) {
       log(`voice booth: could not save ${rawFile}: ${String(r.stderr).trim()}`)
       return null
     }
-    // a new file only: numbered after every file in the folder, and copied with no overwrite
+    // a new file only: numbered after every file in the folder, and copied with no overwrite. A take already saved from
+    // this same recording (a stop between the copy and the state write) is used again on recovery, not saved a second time.
     let file
-    for (;;) {
-      file = nextTakeName(takes)
-      try {
-        fs.copyFileSync(tmp, path.join(takes, file), fs.constants.COPYFILE_EXCL)
-        break
-      } catch (e) {
-        if (e.code !== 'EEXIST') throw e
+    try {
+      file = recovering ? sameTake(tmp) : null
+      while (!file) {
+        const name = nextTakeName(takes)
+        try {
+          fs.copyFileSync(tmp, path.join(takes, name), fs.constants.COPYFILE_EXCL)
+          file = name
+        } catch (e) {
+          if (e.code !== 'EEXIST') throw e
+        }
       }
+    } finally {
+      fs.rmSync(tmp, { force: true })
     }
-    fs.rmSync(tmp, { force: true })
     const dest = path.join(takes, file)
     const x = decode(dest)
     const st = readState()
-    st.segments.push(segmentOf({ file, offset, dur: x.length / RATE, voiced: voicedSpans(x, RATE, offset) }))
+    if (!st.segments.some((s) => s.file === file)) st.segments.push(segmentOf({ file, offset, dur: x.length / RATE, voiced: voicedSpans(x, RATE, offset) }))
     // a new take of a line means you want it: the line drops an older pick (an approved line keeps its take)
     const took = assignTakes(st.lines, st.segments, st.approved, st.cleared, {})
     for (const l of st.lines) if (took[l.n]?.file === file) delete st.picked[l.slug]
@@ -238,7 +258,8 @@ export async function startBooth(ctx, opts = {}) {
     const meta = `${rawFile}.json`
     let offset = null
     try { offset = JSON.parse(fs.readFileSync(meta, 'utf8')).offset } catch { /* no meta */ }
-    if (Number.isFinite(offset)) saveRaw(rawFile, offset, null)
+    if (Number.isFinite(offset)) saveRaw(rawFile, offset, null, true)
+    else log(`voice booth: booth-open/${f} has no start time; kept, not added as a take`)
   }
   {
     const s = readState()
