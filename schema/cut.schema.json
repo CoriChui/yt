@@ -422,6 +422,14 @@
           "ownSound": {
             "type": "boolean"
           },
+          "voiceSpan": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8
+          },
+          "voiceContinues": {
+            "type": "boolean"
+          },
           "speedBy": {
             "type": "object",
             "properties": {
