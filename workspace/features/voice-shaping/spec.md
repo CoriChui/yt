@@ -1,6 +1,6 @@
 # Spec: shaping the voice, and fitting the cut to it
 
-Status: draft, for the owner's approval.
+Status: draft, for the owner's approval. Reviewed by the yt session (2026-11-14): approved, notes folded in.
 
 ## Intent
 
@@ -26,7 +26,8 @@ What episode 1 learned, kept here as rules:
 
 1. `yt audio level <reading>`: every line within 0.5 dB (`audio.level.toleranceDb`) of the median line, at most 3 dB up or
    down (`maxDb`), with 50 ms ramps in the silence around each line. Lines come from the assembled reading's report
-   (`voice-assembled.json`), or for a single take from its words and the script (yt's `voiceSpans`). Writes
+   (`voice-assembled.json`: each line's own stretch, so a run of lines read in one take is levelled line by line, not as
+   one piece), or for a single take from its words and the script (yt's `voiceSpans`). Writes
    `<input>.level.wav` and prints the spread before and after.
 2. `yt audio shape <reading> [--tempo 1.09] [--lift 1.2] [--pace pace.json]`: Praat (through parselmouth, Python in
    `tools/audio/py/`), one line at a time:
@@ -43,18 +44,25 @@ What episode 1 learned, kept here as rules:
    - an idle tail (the picture barely moves: mean frame-to-frame change under `motionThreshold`) is trimmed, never below
      `keepSec` after the voice, never below `minBeatSec`, never before a sound cue in that beat;
    - a moving tail (a fall, an animation) is sped up instead, at most `maxSpeed` (1.25), so nothing that happens is lost;
-   - a beat that carries the artifact's own audio is left alone.
+   - a beat marked `ownSound` (below) is left alone.
    It writes `<output>/audio/tighten.json` (every change and why) and prints them by timeline time; `--write` changes
    `cut.json` only on the owner's yes. Sound cues move with their beats (the W1 helper `shiftForGrowth`).
 5. `yt audio retime` learns to slow instead of extend: when a beat that must grow is one slice of a continuous recording
    (extending it would replay the next beat's opening, which QA rejects as replayed footage), the beat plays slower
-   instead, down to `audio.fit.minSpeed` (0.75). Past that it reports the beat as needing a hold or a shorter line. A line
-   over several silent beats (plan W2) shares the slow-down across them. Shown in retime's proposal like every change.
-6. Speed changes made by tighten and retime say so in the beat (`speedBy: "tighten" | "retime"` and the factor), so a
+   instead, down to `audio.fit.minSpeed` (0.75; 1 turns it off). Past that it reports the beat as needing a hold or a
+   shorter line. Only the single beat slows; sharing a slow-down across a run-on group comes with W2. It fires only where
+   extending today would replay footage, which QA already rejects, so good cuts are unchanged. It shows in retime's
+   proposal and lands only with `--write`. A beat marked `ownSound` is never slowed.
+6. A new optional beat flag, defined once for yt: `ownSound: true` means this beat's own sound is the point (a game's tune,
+   a sound test): no voice over it, no trim, no speed change. In this spec: tighten and retime leave it alone, and cut lint
+   warns about a voiced beat marked `ownSound`. It goes into the beat fingerprint (cut-hash), because it changes what the
+   viewer hears. W2 adds the rule that a run-on line stops at it.
+7. Speed changes made by tighten and retime say so in the beat (`speedBy: "tighten" | "retime"` and the factor), so a
    reviewer and the honesty pass see them; QA notes every beat above 1.1 or under 0.9 from them. Approvals on changed beats
-   go stale through cut-hash as they do today.
-7. Word timing calibrated on a real voice: measure whisper's word-start offset against the voice's own onsets on episode 1's
-   53 real lines, set `audio.wordTiming.offsetSec`, and mark `calibrated: true` with the date and the material.
+   go stale through cut-hash as they do today (`speed` is in the fingerprint; `speedBy` is not, since it only explains it).
+8. Word timing calibrated on a real voice: measure whisper's word-start offset against the voice's own onsets on episode 1's
+   53 real lines, set `audio.wordTiming.offsetSec`, and mark `calibrated: true`, with the old and new values and the material
+   in the config's why. This shifts every scene's word `times`, which is expected. Nothing runs in `sample/`.
 
 ## Non-goals
 
@@ -68,18 +76,22 @@ What episode 1 learned, kept here as rules:
 - `level`: toleranceDb 0.5, maxDb 3, rampSec 0.05.
 - `shape`: tempo 1, lift 1, tempoMin 0.85, tempoMax 1.15, liftMax 1.5, with whys (1.8 measured hoarse; the owner's 1.5).
 - `tighten`: targetPauseSec 0.6, keepSec 0.35, minBeatSec 1.2, maxSpeed 1.25, motionThreshold 0.3, with whys.
-- `fit`: minSpeed 0.75, with a why.
+- `fit`: minSpeed 0.75, with a why (1 turns the slow-down off).
 
 ## Tests
 
-- level: lines brought into tolerance, a quiet line raised at most maxDb, ramps sit in silence, spread reported.
+- level: lines brought into tolerance, a quiet line raised at most maxDb, ramps sit in silence, spread reported; two lines
+  read in one run of a take are levelled each on its own.
 - shape: tempo shortens each line by the factor (pitch kept, measured), lift widens a line's pitch range, a line's shaping
   never changes a sample outside its own piece, limits refused with the config's why. Skipped when parselmouth is missing,
   with doctor's install line.
 - tighten: an idle tail trimmed, a moving tail sped (frame-change measured on a tiny generated clip), a beat with the
-  artifact's own audio untouched, a cue in a tail stops the trim, nothing written without --write, cues moved with beats.
+  `ownSound` untouched, a cue in a tail stops the trim, nothing written without --write, cues moved with beats, and a cue
+  in a later beat moves earlier by exactly the trim (negative growth through shiftForGrowth).
+- ownSound and speedBy: a beat whose speed changed through tighten or retime makes its approval stale; adding only
+  `speedBy` to an unchanged beat does not; `ownSound` changes the fingerprint; lint warns about a voiced ownSound beat.
 - retime slow: a joined slice slows instead of extending (no replayed footage), the minimum respected, a beyond-minimum beat
-  reported.
+  reported, minSpeed 1 turns it off, an ownSound beat never slows.
 - calibration: the measurement on a fixture with known onsets.
 
 ## Docs
@@ -90,4 +102,5 @@ What episode 1 learned, kept here as rules:
 
 ## Size and order
 
-Medium to large. Two merges: (1) level, shape, the chain order, calibration; (2) tighten, retime's slow-down, speed notes.
+Medium to large. Two merges: (1) level, shape, the chain order, calibration; (2) the `ownSound` field (the one cut-hash
+change; the yt session is told when it lands), tighten, retime's slow-down, speed notes.
