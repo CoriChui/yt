@@ -92,6 +92,12 @@ function musicOverlapWarnings(raw, read, speech, config) {
   return out
 }
 
+// A beat marked ownSound plays its own sound (a game's tune): a voice line over it talks over the thing the beat is for.
+function ownSoundWarnings(raw, where) {
+  const beats = Array.isArray(raw?.beats) ? raw.beats : []
+  return beats.flatMap((b, i) => (b?.ownSound === true && typeof b.voice === 'string' && b.voice.trim() ? [`${where(i)}: has a voice line and is marked ownSound; its own sound is the point of the beat, so move the line to a beat next to it (the voice is mixed over the clip's sound at -12 dB)`] : []))
+}
+
 export function lint(raw, { config, vault = null, motion = [], speech = null }) {
   const fps = Number.isInteger(raw?.fps) && raw.fps > 0 ? raw.fps : config.timeline.fps
   const starts = rawStarts(Array.isArray(raw?.beats) ? raw.beats : [], fps).map(s => s.start)
@@ -111,6 +117,6 @@ export function lint(raw, { config, vault = null, motion = [], speech = null }) 
     const bad = standinFlagProblem(shot)
     if (bad) problems.push(bad)
   }
-  const warnings = musicOverlapWarnings(raw, read, speech, config)
+  const warnings = [...musicOverlapWarnings(raw, read, speech, config), ...ownSoundWarnings(raw, rawPlacer(raw, config))]
   return { problems: [...new Set(problems)], warnings }
 }

@@ -37,6 +37,8 @@ export const RULES = [
   'sound-off',
   // repeated footage
   'replayed-footage',
+  // a speed that yt audio tighten or retime set (a note)
+  'speed-note',
   // words
   'banned-design-word', 'banned-voice-word', 'illustration-label', 'quote-source',
   // a draft voice in a final (never waivable)

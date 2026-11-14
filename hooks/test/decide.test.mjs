@@ -111,7 +111,7 @@ test('the voice recording folder is raw: no delete, no write', () => {
 })
 
 test('the heavy yt audio steps wait until the recording stops; the light ones do not', () => {
-  for (const c of ['yt audio transcribe voice/take1.wav', 'yt audio cleanup voice/take1.wav', 'yt audio loudness a.wav --fix', 'yt audio mixcheck export.mp4', 'yt audio mixcheck export.wav --json']) {
+  for (const c of ['yt audio transcribe voice/take1.wav', 'yt audio cleanup voice/take1.wav', 'yt audio loudness a.wav --fix', 'yt audio tighten', 'yt audio tighten cut.json --write', 'yt audio mixcheck export.mp4', 'yt audio mixcheck export.wav --json']) {
     assert.equal(decidePreBash(c, ctx({ recording: true })).decision, 'deny', c)
     assert.equal(decidePreBash(c, ctx()).decision, 'allow', c)
   }

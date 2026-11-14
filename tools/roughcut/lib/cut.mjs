@@ -81,6 +81,17 @@ export function readCut(cut, { config = null } = {}) {
       if (!(typeof b.voiceAt === 'number' && b.voiceAt >= 0 && b.voiceAt <= 600)) problems.push(`${where}: voiceAt must be seconds from the beat start (0 or more)`);
       else base.voiceAt = b.voiceAt;
     }
+    // ownSound: the beat's own sound is the point (a game's tune): no voice over it, no trim, no speed change (yt audio tighten and retime leave it)
+    if (b?.ownSound !== undefined) {
+      if (typeof b.ownSound !== 'boolean') problems.push(`${where}: ownSound must be true or false`);
+      else if (b.ownSound) base.ownSound = true;
+    }
+    // speedBy: which tool changed this beat's speed and to what (yt audio tighten or retime); it only explains `speed`
+    if (b?.speedBy !== undefined) {
+      const sb = b.speedBy;
+      if (!(sb && typeof sb === 'object' && ['tighten', 'retime'].includes(sb.by) && typeof sb.speed === 'number' && sb.speed > 0 && sb.speed <= 30)) problems.push(`${where}: speedBy must be { "by": "tighten" or "retime", "speed": a number }`);
+      else base.speedBy = { by: sb.by, speed: sb.speed };
+    }
     if (b?.search !== undefined) {
       try {
         base.searchSec = parseTime(b.search, 'search');

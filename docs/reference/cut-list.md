@@ -45,6 +45,8 @@ Timecodes (`in`, `out`, `dur`, `pad`, `search`) are `h:mm:ss`, `m:ss` or seconds
 - `goal`: this beat says the goal. `built`: an artifact beat that shows the thing this video built. `over: "artifact"`: a card shown over the artifact. `hookEnd`: the last beat of the hook (needed when `resolve.hookAudioCheck` is on).
 - `held`: label text for footage shown as a held picture on purpose.
 - `decisions`: scratchpad decisions this beat carries out, for example `["D1"]`. Each is `D` and a number.
+- `ownSound`: `true` means the beat's own sound is the point (a game's tune, a sound test). No voice over it, no trim, no speed change: `yt audio tighten` and `retime` leave it alone, and lint warns about a voice line on it. It is part of the approval fingerprint.
+- `speedBy`: `{ "by": "tighten" | "retime", "speed": 1.12 }`, set with `speed` by `yt audio tighten` or `retime`. It only says who changed the speed (QA notes a speed above 1.1 or under 0.9 from it) and is not in the fingerprint; `speed` is.
 - `refrain`: the beat repeats an earlier picture on purpose.
 - `qa`: `{ "allow": ["rule-or-family"], "why": "one specific line" }` waives gate rules for this beat. See [check-the-cut.md](../how-to/check-the-cut.md).
 
