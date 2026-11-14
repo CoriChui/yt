@@ -34,19 +34,25 @@ export function dbAt(points, t) {
 }
 
 /**
- * The curve of one cue: { startSec, durSec, gain, fadeIn, fadeOut, underVoice } (timeline seconds, dB), speech as
- * [{ start, end }] on the timeline, duck as { depthDb, attackSec, releaseSec, minPauseSec, floorDb }. Returns sorted
- * points, the first at startSec and the last at startSec + durSec.
+ * The curve of one cue: { startSec, durSec, gain, fadeIn, fadeOut, underVoice, dynamic, beats } (timeline seconds, dB),
+ * speech as [{ start, end }] on the timeline, duck as { depthDb, leadSec, attackSec, releaseSec, minPauseSec, floorDb },
+ * dyn as { dropBeforeSec, returnAfterSec, explainExtraDb }. Returns sorted points, the first at startSec and the last at
+ * startSec + durSec.
  * The fades run from floorDb to the gain and back. Under speech the level is gain + depthDb (underVoice) or floorDb
- * (without it). A down ramp ends at the speech's first word, an up ramp starts at its last word's end. Where a ramp
- * and a fade meet, the lower level wins at every point.
+ * (without it). A down ramp ends at the speech's first word minus leadSec, an up ramp starts at its last word's end. Where
+ * a ramp and a fade meet, the lower level wins at every point.
+ * Dynamic music: when cue.dynamic is true and dyn is given, three more curves follow the beats the cue plays under
+ * (cue.beats: [{ start, end, ownSound, peak, shows }], timeline seconds): the music is at floorDb under a beat with
+ * ownSound; at floorDb from dyn.dropBeforeSec before a beat with a peak starts until dyn.returnAfterSec after it starts;
+ * and dyn.explainExtraDb deeper under the speech of a beat that shows "explain". Elsewhere nothing changes.
  */
-export function musicEnvelope(cue, speech, duck) {
+export function musicEnvelope(cue, speech, duck, dyn) {
   var dur = cue.durSec;
   var floor = duck.floorDb;
   var gain = cue.gain;
   var atk = Math.max(0.001, duck.attackSec);
   var rel = Math.max(0.001, duck.releaseSec);
+  var lead = Math.max(0, duck.leadSec || 0);
   var under = cue.underVoice ? Math.max(floor, gain + duck.depthDb) : floor;
   var fi = Math.max(0, Math.min(cue.fadeIn, dur));
   var fo = Math.max(0, Math.min(cue.fadeOut, dur));
@@ -63,16 +69,37 @@ export function musicEnvelope(cue, speech, duck) {
   if (fo > 0) fade.push({ t: dur - fo, db: gain });
   fade.push({ t: dur, db: fo > 0 ? floor : gain });
   curves.push(fade);
-  var merged = mergeSpeech(speech || [], duck.minPauseSec || 0);
-  for (var i = 0; i < merged.length; i++) {
-    var s = merged[i].start - cue.startSec;
-    var e = merged[i].end - cue.startSec;
-    if (e + rel <= 0 || s - atk >= dur) continue;
-    var raw = [{ t: s - atk, db: gain }, { t: s, db: under }, { t: e, db: under }, { t: e + rel, db: gain }];
+  // a dip from gain down to level between s and e (seconds from the cue start): down ending at s, up starting at e
+  var dip = function (s, e, level) {
+    if (e + rel <= 0 || s - atk >= dur) return;
+    var raw = [{ t: s - atk, db: gain }, { t: s, db: level }, { t: e, db: level }, { t: e + rel, db: gain }];
     var c = [{ t: 0, db: dbAt(raw, 0) }];
     for (var j = 0; j < raw.length; j++) if (raw[j].t > 0 && raw[j].t < dur) c.push(raw[j]);
     c.push({ t: dur, db: dbAt(raw, dur) });
     curves.push(c);
+  };
+  // the words of the voice, the start of each moved lead seconds earlier so a first syllable is never under full music
+  var merged = mergeSpeech(speech || [], duck.minPauseSec || 0);
+  var talk = [];
+  for (var i = 0; i < merged.length; i++) {
+    talk.push({ s: merged[i].start - lead - cue.startSec, e: merged[i].end - cue.startSec });
+    dip(talk[i].s, talk[i].e, under);
+  }
+  var beats = cue.dynamic && dyn ? cue.beats || [] : [];
+  for (var bi = 0; bi < beats.length; bi++) {
+    var bt = beats[bi];
+    var bs = bt.start - cue.startSec;
+    var be = bt.end - cue.startSec;
+    if (bt.ownSound) dip(bs, be, floor);
+    if (bt.peak) dip(bs - dyn.dropBeforeSec, bs + dyn.returnAfterSec, floor);
+    if (bt.shows === 'explain') {
+      var deep = Math.max(floor, under + dyn.explainExtraDb);
+      for (var ti = 0; ti < talk.length; ti++) {
+        var os = Math.max(talk[ti].s, bs);
+        var oe = Math.min(talk[ti].e, be);
+        if (oe > os) dip(os, oe, deep);
+      }
+    }
   }
   var times = [];
   for (var a = 0; a < curves.length; a++) for (var b = 0; b < curves[a].length; b++) times.push(curves[a][b].t);

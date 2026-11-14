@@ -55,11 +55,12 @@ test('labels, notes, at and shot on a footage beat do not count', () => {
 })
 
 test('the music hash of a cue without underVoice is the shape it had before underVoice existed', () => {
-  const cut = edit((c) => { c.music = [{ src: 'A', from: 1, gain: -8 }] })
+  // beat 1 carries no tag here: a dynamic cue (the default) also hashes the tags of the beats under it
+  const cut = edit((c) => { delete c.beats[0].shows; c.music = [{ src: 'A', from: 1, gain: -8 }] })
   const old = [{ fadeIn: 0.5, fadeOut: 1, from: 1, gain: -8, inSec: 0, src: cut.media.A.replace(/^~/, process.env.HOME), to: null }]
   const want = createHash('sha256').update(JSON.stringify(old)).digest('hex').slice(0, 16)
   assert.equal(musicHash(cut), want)
-  assert.equal(musicHash(edit((c) => { c.music = [{ src: 'A', from: 1, gain: -8, underVoice: false }] })), want)
+  assert.equal(musicHash(edit((c) => { delete c.beats[0].shows; c.music = [{ src: 'A', from: 1, gain: -8, underVoice: false }] })), want)
 })
 
 test('underVoice true changes the music hash', () => {

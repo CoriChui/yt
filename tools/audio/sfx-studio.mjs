@@ -25,7 +25,7 @@ import { isRecording } from '../../hooks/lib/context.mjs';
 import { preview } from '../roughcut/preview.mjs';
 import { findPreview, serveFile } from '../roughcut/review.mjs';
 import { readCut } from '../roughcut/lib/cut.mjs';
-import { fileSeconds } from '../roughcut/lib/music.mjs';
+import { fileSeconds, readMusic } from '../roughcut/lib/music.mjs';
 import { loadMusicIndex, musicLibrary, musicSettings, rankMusic } from './lib/music-library.mjs';
 import { MUSIC_PICKS_VERSION, diffMusic, musicPicksPath, normMusicCue, readMusicPicks, seedMusicPicks, writeMusicPicks } from './lib/music-picks.mjs';
 import { speechOf } from './lib/speech.mjs';
@@ -44,11 +44,11 @@ const GAIN = -6;
 const round3 = (x) => Math.round(x * 1000) / 1000;
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 
-/** Each beat's place on the timeline and in the preview: [{ tlStart, pStart, tlLen, pLen }] (the preview's spans, lib/timeline.mjs previewSpans). */
+/** Each beat's place on the timeline and in the preview: [{ tlStart, pStart, tlLen, pLen, ownSound?, peak?, shows? }] (the preview's spans, lib/timeline.mjs previewSpans; the tags are the ones the dynamic music follows). */
 export function studioBeats(cut) {
   const starts = timelineStarts(cut);
   const spans = previewSpans(cut);
-  return cut.beats.map((b, i) => ({ tlStart: starts[i].start, pStart: spans[i].start, tlLen: starts[i].end - starts[i].start, pLen: spans[i].len }));
+  return cut.beats.map((b, i) => ({ tlStart: starts[i].start, pStart: spans[i].start, tlLen: starts[i].end - starts[i].start, pLen: spans[i].len, ...(b.ownSound ? { ownSound: true } : {}), ...(b.peak ? { peak: b.peak } : {}), ...(b.shows ? { shows: b.shows } : {}) }));
 }
 
 /** The cut's cues as proposed cues: `at` in seconds, gain and pitch filled in, each with its base index. */
@@ -449,7 +449,13 @@ export async function startStudio(ctx, opts = {}) {
   // a cue as the page holds it: every field a number, the defaults readMusic gives filled in
   const pageCue = (c) => {
     const n = normMusicCue(c);
-    const cue = { from: n.from, to: n.to, gain: n.gain, fadeIn: n.fadeIn, fadeOut: n.fadeOut, in: n.in, underVoice: n.underVoice };
+    // a cue with in "continue" shows the place it resolves to, and keeps the word (inContinue) so saving does not turn it into a number
+    const cue = { from: n.from, to: n.to, gain: n.gain, fadeIn: n.fadeIn, fadeOut: n.fadeOut, in: n.in, underVoice: n.underVoice, dynamic: n.dynamic };
+    if (n.in === 'continue') {
+      const k = Number.isInteger(c.base) ? c.base : musicPicks.base?.indexOf(c);
+      cue.in = baseRead[k]?.inSec ?? 0;
+      cue.inContinue = true;
+    }
     if (c.id !== undefined) cue.id = c.id;
     else cue.src = c.src;
     if (c.base !== undefined) cue.base = c.base;
@@ -463,6 +469,15 @@ export async function startStudio(ctx, opts = {}) {
   }
   const spots = readProposal(config, beats.length, mentries, log);
   let musicPicks = openMusicPicks({ config, cutAbs, stamp, raw, readyOf, log });
+  // the cut's own cues read with their "continue" places resolved (the cut above is read without its music, which may be broken)
+  const baseRead = (() => {
+    try {
+      const abs = Object.fromEntries(Object.entries(raw.media ?? {}).filter(([, v]) => typeof v === 'string').map(([k, v]) => [k, expandHome(v)]));
+      return readMusic(raw.music ?? [], abs, beats.length, [], { beatsSec: beats.map((b) => b.tlLen) });
+    } catch {
+      return [];
+    }
+  })();
   const musicChanges = () => diffMusic(musicPicks.base ?? [], musicPicks.proposed).length;
   const altOfTrack = (e, inSec, proposed) => ({ id: e.id, title: e.title, licence: e.licence, bpm: e.bpm ?? null, durSec: e.durSec, moods: e.moods ?? [], genres: e.genres ?? [], in: inSec, proposed });
 
@@ -497,8 +512,9 @@ export async function startStudio(ctx, opts = {}) {
         durSec = cueTracks.get(c.src).durSec;
       }
       // the in-point stays inside the track (apply refuses one at or past its end)
-      cue.in = num(c.in, 0, 0, fin(durSec) ? Math.max(0, durSec - 0.001) : Infinity);
+      cue.in = c.inContinue === true && own?.in === 'continue' ? 'continue' : num(c.in, 0, 0, fin(durSec) ? Math.max(0, durSec - 0.001) : Infinity);
       cue.underVoice = c.underVoice === true;
+      if (typeof c.dynamic === 'boolean') cue.dynamic = c.dynamic;
       if (c.id !== undefined) cue.id = c.id;
       else cue.src = c.src;
       if (ref !== null) {
@@ -517,6 +533,7 @@ export async function startStudio(ctx, opts = {}) {
     }),
     speech,
     duck: ms.duck,
+    dynamic: ms.dynamic,
     spots: spots.map(({ candidates, ...s }) => ({ ...s, candidates: candidates.length })),
     changes: musicChanges(),
   });

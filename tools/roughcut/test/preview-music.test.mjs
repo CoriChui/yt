@@ -99,10 +99,11 @@ test('the duck runs on the preview frame clock: 40 beats of 1.01 s at 30 fps are
   // beat 38 starts at 37 s (it is longer, timed to its line)
   assert.deepEqual(r.partStarts.slice(36, 38).map((x) => Math.round(x * 1e6) / 1e6), [36, 37]);
   const bed = path.join(p.out, 'v', 'preview', 'parts', 'music-bed.wav');
-  // the bed is a sine cue held at the floor under speech: it drops out where the duck starts (about 0.03 s before the word)
+  // the bed is a sine cue held at the floor under speech: it drops out where the duck starts, audio.music.duck.leadSec (0.08 s)
+  // before the word and about 0.03 s earlier again as the ramp passes the silence threshold
   const sd = spawnSync('ffmpeg', ['-v', 'info', '-nostats', '-i', bed, '-af', 'silencedetect=n=-50dB:d=0.3', '-f', 'null', '-'], { encoding: 'utf8' }).stderr;
   const start = Number(/silence_start: ([\d.]+)/.exec(sd)?.[1]);
-  assert.ok(Math.abs(start - word) <= 1 / 30 + 0.04, `the duck is down at ${start}, the voice word is at ${word}`);
+  assert.ok(Math.abs(start - (word - 0.08)) <= 1 / 30 + 0.04, `the duck is down at ${start}, the voice word is at ${word}`);
   assert.equal(r.voice, 1);
 });
 

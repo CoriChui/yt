@@ -420,3 +420,19 @@ test('music picks that apply --write already put in the cut start fresh with no 
   assert.deepEqual(fs.readdirSync(path.join(s.out, 'audio')).filter((f) => f.startsWith('music-picks.old')), []);
   assert.deepEqual(readMusicPicks(s.config).base, raw2.music);
 });
+
+test('dynamic music in the studio: the beats carry their tags, the page has the per-cue switch and plays the same envelope, and the diff names a switch change', async () => {
+  const { studioBeats } = await import('../sfx-studio.mjs');
+  const { diffMusic } = await import('../lib/music-picks.mjs');
+  const beats = studioBeats({ fps: 30, beats: [{ durSec: 2, ownSound: true }, { durSec: 2, peak: 'reveal', shows: 'explain' }, { durSec: 2 }] });
+  assert.deepEqual(beats.map((b) => [b.ownSound, b.peak, b.shows]), [[true, undefined, undefined], [undefined, 'reveal', 'explain'], [undefined, undefined, undefined]]);
+  const html = studioPage(pageArgs({ music: { ...pageArgs().music, dynamic: MUSIC_DEFAULTS.dynamic } }));
+  assert.match(html, /id="mdyn"/);
+  assert.match(html, /musicEnvelope\(\{[^}]*dynamic:d,beats:d\?mbeats\(c\):\[\]\},flat\?\[\]:speechP,M\.duck,M\.dynamic\)/);
+  assert.doesNotThrow(() => new vm.Script(scriptOf(html)));
+  const base = [{ src: 'A', from: 1, to: 2 }];
+  assert.deepEqual(diffMusic(base, [{ src: 'A', from: 1, to: 2, base: 0, dynamic: false }]), ['beats 1 to 2: dynamic off']);
+  assert.deepEqual(diffMusic(base, [{ src: 'A', from: 1, to: 2, base: 0 }]), []);
+  // a continued cue left alone is no change
+  assert.deepEqual(diffMusic([{ src: 'A', from: 3, in: 'continue' }], [{ src: 'A', from: 3, in: 'continue', base: 0 }]), []);
+});

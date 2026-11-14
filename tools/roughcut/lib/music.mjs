@@ -9,8 +9,11 @@
 //   ]
 // src is a media key; from and to are beat numbers (1-based, inclusive). Without "to", the cue plays
 // its whole file once (a sting). gain is in dB; fades in seconds (defaults 0.5 in, 1 out). A cue
-// starts at the top of its file, or "in" seconds into it. "underVoice": true lets the cue play 10 dB down under
-// the voice; without it the cue is held silent under speech (tools/audio/lib/music-duck.mjs).
+// starts at the top of its file, or "in" seconds into it; "in": "continue" picks the track up where the cue before it on
+// the same src stopped. "underVoice": true lets the cue play under the voice (audio.music.duck.depthDb down); without it the
+// cue is held silent under speech. "dynamic" (default audio.music.dynamic.enabled) makes the cue follow the beats it plays
+// under: off under an ownSound beat, dropped out around a peak beat, deeper under an explaining beat
+// (tools/audio/lib/music-duck.mjs).
 //
 // The level of every cue (fades, gain, ducking under the voice) is one curve from musicEnvelope in music-duck.mjs.
 // musicChain turns the curve into an ffmpeg volume expression; the preview and the Resolve render use that chain,
@@ -29,13 +32,24 @@ import { envelopeExpr, musicEnvelope } from '../../audio/lib/music-duck.mjs';
 import { MUSIC_DEFAULTS } from '../../audio/lib/music-library.mjs';
 import { frames } from './fcpxml.mjs';
 
-/** Checks the cut list's music cues. Returns [{src, from, to, gain, fadeIn, fadeOut, inSec, underVoice}] and pushes problems. */
-export function readMusic(list, media, beatCount, problems) {
+/**
+ * Checks the cut list's music cues. Returns [{src, from, to, gain, fadeIn, fadeOut, inSec, underVoice, dynamic?, inContinue?}]
+ * and pushes problems. dynamic is there only when the cue sets it. beatsSec: each beat's length on the timeline, in order;
+ * a cue with "in": "continue" needs it: it starts where the cue before it on the same src stopped (that cue's inSec plus its
+ * length on the timeline, which already has the beats' speed in it; a cue with no "to" counts for its first beat).
+ */
+export function readMusic(list, media, beatCount, problems, { beatsSec = null } = {}) {
   if (list === undefined) return [];
   if (!Array.isArray(list)) {
     problems.push('music must be a list of cues');
     return [];
   }
+  const read = [];
+  const played = (c) => {
+    let sum = 0;
+    for (let b = c.from; b <= (c.to ?? c.from); b++) sum += beatsSec?.[b - 1] ?? 0;
+    return sum;
+  };
   return list.map((m, i) => {
     const where = `music cue ${i + 1}`;
     if (!m || typeof m !== 'object') {
@@ -56,24 +70,46 @@ export function readMusic(list, media, beatCount, problems) {
       if (typeof v !== 'boolean') problems.push(`${where}: ${name} must be true or false`);
       return v === true;
     };
-    return {
+    if (m.dynamic !== undefined && typeof m.dynamic !== 'boolean') problems.push(`${where}: dynamic must be true or false`);
+    let inSec;
+    const cont = m.in === 'continue';
+    if (cont) {
+      const before = read.filter((c) => c.src === m.src).at(-1);
+      if (!before) {
+        problems.push(`${where}: in "continue" needs an earlier cue of the same track (${m.src})`);
+        inSec = 0;
+      } else if (!beatsSec) {
+        inSec = 0;
+      } else inSec = before.inSec + played(before);
+    } else inSec = num(m.in, 0, 'in', (v) => v >= 0);
+    const cue = {
       src: m.src,
       from: m.from,
       to: m.to ?? null,
       gain: num(m.gain, 0, 'gain', (v) => v >= -60 && v <= 6),
       fadeIn: num(m.fadeIn, 0.5, 'fadeIn', (v) => v >= 0 && v <= 30),
       fadeOut: num(m.fadeOut, 1, 'fadeOut', (v) => v >= 0 && v <= 30),
-      inSec: num(m.in, 0, 'in', (v) => v >= 0),
+      inSec,
       underVoice: bool(m.underVoice, 'underVoice'),
+      ...(typeof m.dynamic === 'boolean' ? { dynamic: m.dynamic } : {}),
+      ...(cont ? { inContinue: true } : {}),
     };
+    read.push(cue);
+    return cue;
   }).filter(Boolean);
 }
+
+/** The beat tags the dynamic envelope follows, from readCut's beats: [{ ownSound, peak, shows }] (a key only where the beat has it). */
+export const beatTags = (beats) => (beats ?? []).map((b) => ({ ...(b.ownSound ? { ownSound: true } : {}), ...(b.peak ? { peak: b.peak } : {}), ...(b.shows ? { shows: b.shows } : {}) }));
 
 /**
  * Where each cue sits on the timeline. beatsSec: each beat's length on the timeline, in order.
  * fileSec(src) -> the file's length. Returns [{src, startSec, durSec, gain, fadeIn, fadeOut, inSec}].
+ * A dynamic cue (its own "dynamic", else dynamicDefault) also gets dynamic: true and beats: [{ start, end, ownSound?, peak?,
+ * shows? }], the tagged beats from its "from" to its "to" (its first beat for a sting) on the timeline, for musicEnvelope.
+ * tags: beatTags of the cut's beats.
  */
-export function placeMusic(cues, beatsSec, fileSec) {
+export function placeMusic(cues, beatsSec, fileSec, { tags = null, dynamicDefault = false } = {}) {
   const starts = [];
   let t = 0;
   for (const d of beatsSec) {
@@ -85,7 +121,14 @@ export function placeMusic(cues, beatsSec, fileSec) {
     const left = fileSec(c.src) - c.inSec;
     const want = c.to ? starts[c.to - 1] + beatsSec[c.to - 1] - startSec : left;
     const durSec = Math.min(want, left, t - startSec);
-    return { ...c, startSec, durSec, fadeIn: Math.min(c.fadeIn, durSec / 2), fadeOut: Math.min(c.fadeOut, durSec / 2) };
+    const out = { ...c, startSec, durSec, fadeIn: Math.min(c.fadeIn, durSec / 2), fadeOut: Math.min(c.fadeOut, durSec / 2) };
+    if (!(c.dynamic ?? dynamicDefault)) return out;
+    const beats = [];
+    for (let b = c.from; b <= (c.to ?? c.from); b++) {
+      const tag = tags?.[b - 1];
+      if (tag && (tag.ownSound || tag.peak || tag.shows)) beats.push({ start: starts[b - 1], end: starts[b - 1] + beatsSec[b - 1], ...tag });
+    }
+    return { ...out, dynamic: true, beats };
   });
 }
 
@@ -153,10 +196,10 @@ export function fileSeconds(file) {
 /**
  * The bed for a cut (from readCut) whose beats last beatsSec on the timeline, written to `out`.
  * speech: [{ start, end }] on the same timeline (null: nothing to duck around); duck: audio.music.duck. Each cue's level is
- * musicEnvelope of its placed times and the speech. Returns { file, sec, placed } or null when the cut has no music.
+ * musicEnvelope of its placed times and the speech (and, for a dynamic cue, the beats' tags: dynamic is audio.music.dynamic). Returns { file, sec, placed } or null when the cut has no music.
  * Reuses `out` when it was made from the same cues, timings, speech, duck and files.
  */
-export function musicBed(cut, beatsSec, out, { speech = null, duck = MUSIC_DEFAULTS.duck } = {}) {
+export function musicBed(cut, beatsSec, out, { speech = null, duck = MUSIC_DEFAULTS.duck, dynamic = MUSIC_DEFAULTS.dynamic } = {}) {
   if (!cut.music?.length) return null;
   const files = {};
   for (const c of cut.music) {
@@ -165,11 +208,11 @@ export function musicBed(cut, beatsSec, out, { speech = null, duck = MUSIC_DEFAU
     files[c.src] = f;
   }
   const lens = {};
-  const placed = placeMusic(cut.music, beatsSec, (src) => (lens[src] ??= fileSeconds(files[src])));
+  const placed = placeMusic(cut.music, beatsSec, (src) => (lens[src] ??= fileSeconds(files[src])), { tags: beatTags(cut.beats ?? []), dynamicDefault: dynamic.enabled });
   const sec = beatsSec.reduce((a, b) => a + b, 0);
   const heard = speech ?? [];
-  const curves = placed.map((p) => musicEnvelope(p, heard, duck));
-  const stamp = JSON.stringify([placed, sec, heard, duck, Object.values(files).map((f) => [f, fs.statSync(f).mtimeMs])]);
+  const curves = placed.map((p) => musicEnvelope(p, heard, duck, dynamic));
+  const stamp = JSON.stringify([placed, sec, heard, duck, dynamic, Object.values(files).map((f) => [f, fs.statSync(f).mtimeMs])]);
   if (!(fs.existsSync(out) && fs.existsSync(`${out}.json`) && fs.readFileSync(`${out}.json`, 'utf8') === stamp)) {
     renderBed(placed, files, sec, out, curves);
     fs.writeFileSync(`${out}.json`, stamp);
@@ -192,7 +235,7 @@ export const keyframeValue = (db, form = 'db') =>
  * Lanes: -1, or -4 for a cue that starts before the cue on lane -1 ends (then -5 and on, if -4 is busy too).
  * titleOf(src) names the track in the clip name ("Music 2-5 <title>"); without it, the file's name stands in.
  */
-export function musicClips(cut, placed, { mode = 'baked', form = 'db', speech = [], duck = MUSIC_DEFAULTS.duck, fps = cut.fps, outDir, titleOf = null } = {}) {
+export function musicClips(cut, placed, { mode = 'baked', form = 'db', speech = [], duck = MUSIC_DEFAULTS.duck, dynamic = MUSIC_DEFAULTS.dynamic, fps = cut.fps, outDir, titleOf = null } = {}) {
   const lanes = new Array(placed.length);
   const laneEnd = new Map();
   const byStart = placed.map((_, i) => i).sort((a, b) => placed[a].startSec - placed[b].startSec || a - b);
@@ -207,7 +250,7 @@ export function musicClips(cut, placed, { mode = 'baked', form = 'db', speech = 
   return placed.map((p, i) => {
     const file = cut.media[p.src];
     if (!file || !fs.existsSync(file)) throw new Error(`music file missing: ${file ?? p.src}`);
-    const curve = musicEnvelope(p, speech ?? [], duck);
+    const curve = musicEnvelope(p, speech ?? [], duck, dynamic);
     const startFrame = Math.round(p.startSec * fps);
     const title = (titleOf && titleOf(p.src)) || path.basename(file, path.extname(file));
     const name = `Music ${p.to ? `${p.from}-${p.to}` : p.from} ${title}`;

@@ -87,14 +87,16 @@ const norm = (c) => ({
   gain: num(c.gain, D.gain),
   fadeIn: num(c.fadeIn, D.fadeIn),
   fadeOut: num(c.fadeOut, D.fadeOut),
-  in: num(c.in, D.in),
+  in: c.in === 'continue' ? 'continue' : num(c.in, D.in),
   underVoice: c.underVoice === true,
+  dynamic: typeof c.dynamic === 'boolean' ? c.dynamic : null,
 });
 /** A music cue with every field filled in as readMusic reads it: { src, from, to (null for none), gain, fadeIn, fadeOut, in, underVoice }. */
 export const normMusicCue = norm;
-const near = (a, b) => Math.abs(a - b) <= MOVED;
+const near = (a, b) => a === b || Math.abs(a - b) <= MOVED;
 /** True when two normalized cues show no difference in the diff (the same precision as its lines). */
-const sameCue = (o, n) => o.src === n.src && o.from === n.from && o.to === n.to && o.gain === n.gain && o.underVoice === n.underVoice && near(o.in, n.in) && near(o.fadeIn, n.fadeIn) && near(o.fadeOut, n.fadeOut);
+const sameCue = (o, n) => o.src === n.src && o.from === n.from && o.to === n.to && o.gain === n.gain && o.underVoice === n.underVoice && o.dynamic === n.dynamic && near(o.in, n.in) && near(o.fadeIn, n.fadeIn) && near(o.fadeOut, n.fadeOut);
+const inText = (x) => (x === 'continue' ? 'where the track left off' : fmtTimeline(x));
 const span = (n) => (n.to === null ? `${n.from}` : `${n.from} to ${n.to}`);
 const beatsOf = (n) => (n.to === null ? `beat ${n.from}` : `beats ${n.from} to ${n.to}`);
 
@@ -125,12 +127,13 @@ export function diffMusic(base, proposed, { titleOf = (c) => c.src, starts = nul
     const o = norm(bc);
     const parts = [];
     if (o.src !== n.src) parts.push(`${titleOf(bc)} to ${titleOf(c)}`);
-    if (!near(o.in, n.in)) parts.push(`in ${fmtTimeline(o.in)} to ${fmtTimeline(n.in)}`);
+    if (!near(o.in, n.in)) parts.push(`in ${inText(o.in)} to ${inText(n.in)}`);
     if (o.from !== n.from || o.to !== n.to) parts.push(`beats moved from ${span(o)} to ${span(n)}`);
     if (o.gain !== n.gain) parts.push(`gain ${shown(o.gain)} to ${shown(n.gain)} dB`);
     if (!near(o.fadeIn, n.fadeIn)) parts.push(`fade in ${shown(o.fadeIn)} to ${shown(n.fadeIn)} s`);
     if (!near(o.fadeOut, n.fadeOut)) parts.push(`fade out ${shown(o.fadeOut)} to ${shown(n.fadeOut)} s`);
     if (o.underVoice !== n.underVoice) parts.push(`under the voice ${n.underVoice ? 'on' : 'off'}`);
+    if (o.dynamic !== n.dynamic) parts.push(`dynamic ${n.dynamic === null ? 'back to the default' : n.dynamic ? 'on' : 'off'}`);
     if (parts.length) lines.push(`${at(n)}${beatsOf(n)}: ${parts.join(', ')}`);
   });
   b.forEach((bc, i) => {
@@ -234,6 +237,10 @@ export function applyMusicPicks({ config, root, cutFile, raw, picks, index = loa
         if (n.underVoice) cue.underVoice = true;
         else delete cue.underVoice;
       }
+      if (o.dynamic !== n.dynamic) {
+        if (n.dynamic === null) delete cue.dynamic;
+        else cue.dynamic = n.dynamic;
+      }
       return cue;
     }
     const cue = { src: p.src, from: n.from };
@@ -243,6 +250,7 @@ export function applyMusicPicks({ config, root, cutFile, raw, picks, index = loa
     if (n.fadeOut !== D.fadeOut) cue.fadeOut = n.fadeOut;
     if (n.in !== D.in) cue.in = n.in;
     if (n.underVoice) cue.underVoice = true;
+    if (n.dynamic !== null) cue.dynamic = n.dynamic;
     return cue;
   });
   const problems = [];
