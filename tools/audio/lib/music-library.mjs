@@ -37,12 +37,13 @@ export const MUSIC_DEFAULTS = {
   subscriptionUntil: null,
   duck: { depthDb: -12, leadSec: 0.08, attackSec: 0.15, releaseSec: 0.6, minPauseSec: 1, floorDb: -60 },
   dynamic: { enabled: true, dropBeforeSec: 0.5, returnAfterSec: 0.8, explainExtraDb: -4 },
+  extend: { minSimilarity: 0.93, crossfadeSec: 1.2, minStretchSec: 30 },
 };
 
-/** config audio.music with the defaults under it (duck merges key by key). */
+/** config audio.music with the defaults under it (duck, dynamic and extend merge key by key). */
 export const musicSettings = (config) => {
   const c = config?.audio?.music;
-  return { ...MUSIC_DEFAULTS, ...c, duck: { ...MUSIC_DEFAULTS.duck, ...c?.duck }, dynamic: { ...MUSIC_DEFAULTS.dynamic, ...c?.dynamic } };
+  return { ...MUSIC_DEFAULTS, ...c, duck: { ...MUSIC_DEFAULTS.duck, ...c?.duck }, dynamic: { ...MUSIC_DEFAULTS.dynamic, ...c?.dynamic }, extend: { ...MUSIC_DEFAULTS.extend, ...c?.extend } };
 };
 
 /** The music library folder, absolute (a relative path is inside the foundation). It lives outside the repo by default. */
@@ -244,6 +245,26 @@ export function addMusic({ files, libraryDir, id, title, bpm = null, moods = [],
 }
 
 /**
+ * Records a version made here (music-make.mjs: a stem sum, a longer version) whose file is already in the inbox, converts it to
+ * ready/ and writes the manifest. A record for the same file is refused. A conversion that fails keeps the record without
+ * `ready`, so `yt audio music index` can finish it. Returns the record.
+ */
+export function addDerived({ libraryDir, record, peakDb = MUSIC_DEFAULTS.peakDb, convert = convertReady }) {
+  const list = readList(libraryDir);
+  if (list.some((r) => String(r.file).normalize('NFC') === record.file.normalize('NFC'))) throw new Error(`${record.file} is already in the library`);
+  let rec = record;
+  let failure = null;
+  try {
+    rec = convertRecord(libraryDir, record, { peakDb, convert });
+  } catch (e) {
+    failure = e;
+  }
+  writeList(libraryDir, [...list, rec]);
+  if (failure) throw new Error(`${failure.message}; the version is filed, run yt audio music index to convert it`);
+  return rec;
+}
+
+/**
  * Moves Epidemic browser downloads (ES_<title> - Epidemic Sound.wav|mp3) that are at least `minSec` long from `downloads` into
  * <libraryDir>/inbox/epidemic/, with epidemic_id null and the proof "epidemic download, id unknown: <file name>". Shorter ES_ files
  * and every other file stay (shorter ones are for yt audio sfx inbox). A byte copy of a filed track goes to raw/duplicates/.
@@ -267,6 +288,11 @@ export function fileMusicDownloads({ downloads, libraryDir, minSec = MUSIC_DEFAU
   try {
     for (const name of names) {
       const from = path.join(downloads, name);
+      const stem = classifyDownload(name).stem;
+      if (stem) {
+        left.push({ file: name, why: `the ${stem} stem of ${classifyDownload(name).title}: file the bundle with yt audio music stems <track id> --from <folder>` });
+        continue;
+      }
       let sec;
       try {
         sec = measure(from);

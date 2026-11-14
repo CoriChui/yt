@@ -5,6 +5,10 @@
 // yt audio music find <words...> [--bpm 80-110] [--min-sec S] [--limit N]   search the index by title, mood and genre
 // yt audio music spots [cut.json] [--json]   the places music fits by default (intro, breaks, end), by beat and timeline time
 // yt audio music apply [cut.json] [--write]   show the studio's music picks by timeline time; --write adds the new SOURCES lines, then replaces music (and adds new media keys) in cut.json
+// yt audio music stems <track id> [--from <bundle.zip|folder>] [--keep bass,instruments,melody] [--as <name>]
+//                                  file a track's Epidemic stems; --keep sums some of them into a new library entry (no drums, say)
+// yt audio music extend <track id> --sec S [--as <name>] [--epidemic]
+//                                  a version at least S long: one long stretch repeated from a matched bar; --epidemic prints the Epidemic edit steps instead
 //
 // The music library (config audio.music.library) is outside the repo. Subscription tracks never become house assets.
 import path from 'node:path';
@@ -17,8 +21,10 @@ import { readCut } from '../roughcut/lib/cut.mjs';
 import { fmtTimeline } from '../roughcut/lib/timeline.mjs';
 import { applyMusicPicks, readMusicPicks } from './lib/music-picks.mjs';
 import { RECORDING } from './sfx.mjs';
+import { andList, filedStems, fileStems, makeFromStems, makeLonger } from './lib/music-make.mjs';
+import { fileSeconds } from '../roughcut/lib/music.mjs';
 
-const USAGE = 'usage: yt audio music add <file...> --id <uuid> --title "<title>" [--bpm N] [--moods a,b] [--genres a,b] [--edit-of <uuid> --target-sec S] | inbox | index | find <words...> [--bpm 80-110] [--min-sec S] [--limit N] | spots [cut.json] [--json] | apply [cut.json] [--write]';
+const USAGE = 'usage: yt audio music add <file...> --id <uuid> --title "<title>" [--bpm N] [--moods a,b] [--genres a,b] [--edit-of <uuid> --target-sec S] | inbox | index | find <words...> [--bpm 80-110] [--min-sec S] [--limit N] | spots [cut.json] [--json] | apply [cut.json] [--write] | stems <track id> [--from <bundle>] [--keep a,b] [--as <name>] | extend <track id> --sec S [--as <name>] [--epidemic]';
 
 const refuseWhileRecording = (ctx, fail) => {
   if (isRecording(ctx.config, ctx.root)) fail(RECORDING);
@@ -205,5 +211,90 @@ export function music(ctx, argv, { fail, readCutFile }) {
     else console.log('Written. Next: yt build. The new music SOURCES.md lines go in the next foundation commit.');
     return undefined;
   }
+  if (sub === 'stems' || sub === 'extend') return make(ctx, sub, rest, { fail, lib, s });
   return fail(USAGE);
+}
+
+/** The flags of stems and extend: { id, o }. Only `flags` are allowed, `bare` take no value. */
+function flagsOf(rest, flags, bare, usage, fail) {
+  const o = {};
+  const pos = [];
+  for (let i = 0; i < rest.length; i++) {
+    const a = rest[i];
+    if (bare.includes(a)) o[a.slice(2)] = true;
+    else if (flags.includes(a)) {
+      if (i + 1 >= rest.length) fail(usage);
+      o[a.slice(2)] = rest[++i];
+    } else if (a.startsWith('--')) fail(usage);
+    else pos.push(a);
+  }
+  if (pos.length !== 1) fail(usage);
+  return { id: pos[0], o };
+}
+
+function entryOf(lib, id, fail) {
+  const index = loadMusicIndex(lib);
+  if (!index) fail('no index yet: run yt audio music index first');
+  const e = index.entries.find((x) => x.id === id);
+  if (e) return e;
+  const byEpidemic = index.entries.filter((x) => x.epidemicId === id);
+  const hint = byEpidemic.length ? `; the tracks with that Epidemic id are ${byEpidemic.map((x) => `${x.id} (${x.title})`).join(', ')}` : '; yt audio music find lists the ids';
+  return fail(`no track ${id} in the music library${hint}`);
+}
+
+/** yt audio music stems and extend: new versions of a filed track, each a library entry of its own. */
+function make(ctx, sub, rest, { fail, lib, s }) {
+  if (sub === 'stems') {
+    const usage = 'usage: yt audio music stems <track id> [--from <bundle.zip|folder>] [--keep bass,instruments,melody] [--as <name>]';
+    const { id, o } = flagsOf(rest, ['--from', '--keep', '--as'], [], usage, fail);
+    if (o.as !== undefined && o.keep === undefined) fail('--as names the sum: it goes with --keep');
+    const entry = entryOf(lib, id, fail);
+    if (o.from !== undefined || o.keep !== undefined) refuseWhileRecording(ctx, fail);
+    if (o.from !== undefined) {
+      let r;
+      try {
+        r = fileStems({ libraryDir: lib, entry, from: path.resolve(o.from), measure: fileSeconds });
+      } catch (e) {
+        return fail(e.message);
+      }
+      console.log(`${r.filed.length} stem(s) filed for ${entry.title}${r.filed.length ? `: ${andList(r.filed)}` : ''}`);
+      for (const n of r.skipped) console.log(`  skipped: ${n} (not a stem, or filed already)`);
+    }
+    const stems = filedStems(lib, entry);
+    if (o.keep === undefined) {
+      console.log(stems.size ? `${entry.title} has ${stems.size} stem(s): ${andList([...stems.keys()])}` : `no stems filed for ${entry.title}: download its stem bundle and run yt audio music stems ${entry.id} --from <bundle.zip>`);
+      return undefined;
+    }
+    let rec;
+    try {
+      rec = makeFromStems({ libraryDir: lib, entry, keep: csv(o.keep).map((k) => k.toLowerCase()), as: o.as ?? null, peakDb: s.peakDb });
+    } catch (e) {
+      return fail(e.message);
+    }
+    console.log(`made: ${rec.title} -> ${rec.ready} (trim ${rec.trim_db} dB), ${rec.licence_proof}`);
+    return reindexMusic(ctx, fail);
+  }
+  const usage = 'usage: yt audio music extend <track id> --sec S [--as <name>] [--epidemic]';
+  const { id, o } = flagsOf(rest, ['--sec', '--as'], ['--epidemic'], usage, fail);
+  if (o.sec === undefined) fail(usage);
+  const sec = num('--sec', o.sec, fail);
+  const entry = entryOf(lib, id, fail);
+  if (o.epidemic) {
+    if (!entry.epidemicId) fail(`${entry.title} has no Epidemic id yet: record it with yt audio music add first`);
+    console.log(`Ask Epidemic for an edit of ${entry.title}: EditRecording with recording ${entry.epidemicId} and a length of ${Math.round(sec)} s${sec > 300 ? ' (Epidemic edits are at most 300 s: ask for 300 and extend that)' : ''}.`);
+    console.log(`Then file it: yt audio music add <the edit file> --id <the edit's id> --title "${entry.title} (edit)" --edit-of ${entry.epidemicId} --target-sec ${Math.round(Math.min(sec, 300))}`);
+    return undefined;
+  }
+  refuseWhileRecording(ctx, fail);
+  let r;
+  try {
+    r = makeLonger({ libraryDir: lib, entry, sec, as: o.as ?? null, settings: s.extend, peakDb: s.peakDb });
+  } catch (e) {
+    return fail(e.best ? `${e.message}. Try --epidemic for an edit from Epidemic.` : e.message);
+  }
+  const p = r.repeat;
+  console.log(`made: ${r.record.title} -> ${r.record.ready}, ${r.durSec.toFixed(1)} s`);
+  console.log(`  plays to ${p.to.toFixed(1)} s, then ${p.from.toFixed(1)}-${p.to.toFixed(1)} s again (${p.bars} bars, match ${p.similarity.toFixed(3)}) ${r.repeats === 1 ? 'once' : `${r.repeats} times`}, with ${s.extend.crossfadeSec} s crossfades`);
+  console.log('Listen to the join before you use it: yt audio sfx studio plays the track on the music lane.');
+  return reindexMusic(ctx, fail);
 }

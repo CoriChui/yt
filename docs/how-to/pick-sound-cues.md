@@ -53,7 +53,7 @@ An agent downloads the track through the Epidemic MCP server, by track id, into 
 
 ### The browser route
 
-Download the sound on the Epidemic site and run `yt audio sfx inbox`. Epidemic names the file `ES_<title> - Epidemic Sound.wav` (or `.mp3`), and inbox files it into `inbox/epidemic/` with the title from the name, `epidemic_id: null` and the proof `epidemic download, id unknown: <file name>`. It lists it as `filed without an Epidemic id`. Other `ES_` names are left in Downloads.
+Download the sound on the Epidemic site and run `yt audio sfx inbox`. Epidemic names the file `ES_<title> - Epidemic Sound.wav` (or `.mp3`), and inbox files it into `inbox/epidemic/` with the title from the name, `epidemic_id: null` and the proof `epidemic download, id unknown: <file name>`. It lists it as `filed without an Epidemic id`. A music track's download is named after its artist (`ES_<title> - <artist>.wav`); it is 20 s or more, so it is left for `yt audio music inbox`. A stem (`ES_<title> STEMS <STEM> - <artist>.wav`) is left in Downloads for `yt audio music stems`.
 
 To give it the id, run `yt audio sfx add <the filed file> --source epidemic --id <uuid> --title "<title>"` on the file in `inbox/epidemic/`. Inbox prints the command. Because the bytes are the same as the filed file, `add` writes the id and the proof on that record instead of making a copy. The sound is offered either way; the id only completes the record.
 

@@ -8,8 +8,10 @@ import path from 'node:path';
 import { fileSeconds } from '../../roughcut/lib/music.mjs';
 
 const FREESOUND = /^(\d+)__([^_].*?)__(.+)\.(wav|mp3|ogg|flac|aiff?|m4a)$/i;
-// An Epidemic Sound browser download, as the site names it (Content-Disposition): ES_<title> - Epidemic Sound.wav
-const EPIDEMIC = /^ES_(.+) - Epidemic Sound(?: \(\d+\))?\.(wav|mp3)$/i;
+// An Epidemic Sound download, as the site names it (Content-Disposition): ES_<title> - <artist>.wav. A sound effect's artist
+// is "Epidemic Sound"; a music track's is its artist, and a stem bundle names each stem ES_<title> STEMS <STEM> - <artist>.wav.
+const EPIDEMIC = /^ES_(.+) - (.+?)(?: \(\d+\))?\.(wav|mp3)$/i;
+const EPIDEMIC_STEM = /^(.+?) STEMS ([A-Z][A-Z ]*)$/i;
 const MIXKIT = /^mixkit-.+-(\d+)(?: \(\d+\))?\.(wav|mp3)$/i;
 
 export const EPIDEMIC_LICENCE = 'Epidemic Sound subscription';
@@ -22,7 +24,12 @@ export function classifyDownload(name) {
   let m = FREESOUND.exec(name);
   if (m) return { source: 'freesound', id: m[1], user: m[2], title: m[3] };
   m = EPIDEMIC.exec(name);
-  if (m) return { source: 'epidemic', title: m[1] };
+  if (m) {
+    const artist = /^epidemic sound$/i.test(m[2]) ? {} : { artist: m[2] };
+    const stem = EPIDEMIC_STEM.exec(m[1]);
+    if (stem) return { source: 'epidemic', title: stem[1], ...artist, stem: stem[2].trim().toLowerCase().replace(/\s+/g, '-') };
+    return { source: 'epidemic', title: m[1], ...artist };
+  }
   m = MIXKIT.exec(name);
   if (m) return { source: 'mixkit', id: m[1] };
   return null;
@@ -146,6 +153,11 @@ export async function fileDownloads({ downloads, libraryDir, readPage = defaultR
       const from = path.join(downloads, name);
       const targetDir = path.join(inbox, c.source);
 
+      // a stem of a music track belongs to that track: it is filed with yt audio music stems
+      if (c.stem) {
+        left.push({ file: name, why: `the ${c.stem} stem of ${c.title}: run yt audio music stems <track id> --from <folder>` });
+        continue;
+      }
       // an Epidemic download of musicMinSec or more is music: it is left for yt audio music inbox
       if (c.source === 'epidemic' && musicMinSec !== null && isLong(from, musicMinSec, measure)) {
         left.push({ file: name, why: 'music: run yt audio music inbox' });
