@@ -30,8 +30,8 @@ A stretch of voice that runs past a line's slot (a word read a little late) stay
 it, and the next line does not start with it. This works on the booth's own regions, before the reading is made, so it
 never competes with retime's text matching afterwards.
 
-A line with no take stops it, and each one is named with its text. `--allow-missing` writes the reading anyway, for a rough
-listen only: script-check will then report the missing lines.
+The takes read the cut as it was when they were recorded. If a voice line was edited, added or removed in `cut.json` since then, assemble stops and names it ("line 2 changed since it was recorded: old -> new"): record it again, or reset it in the booth. A line with no take stops it too, and each one is named with its text. `--allow-missing` writes the reading anyway, for a rough
+listen only (it lists the changed and missing lines): script-check will then report them.
 
 OBS must not be recording.
 

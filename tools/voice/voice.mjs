@@ -21,7 +21,7 @@ import { validate } from '../core/lib/validate.mjs'
 import { runClaims } from '../roughcut/lib/claims-run.mjs'
 import { applyChanges, baseLines, changeProblems } from '../roughcut/lib/voice-approve.mjs'
 import { isRecording } from '../../hooks/lib/context.mjs'
-import { assemblePlan, boothProblems, renderReading, writeWav } from './lib/assemble.mjs'
+import { assemblePlan, boothProblems, renderReading, staleLines, writeWav } from './lib/assemble.mjs'
 
 const fail = (msg) => {
   console.error(`yt voice: ${msg}`)
@@ -96,6 +96,15 @@ function assemble(args) {
   const state = readJson(stateFile, 'the booth state')
   const problems = boothProblems(state)
   if (problems.length) fail(problems.join('\n'))
+  // the takes read the cut as it was when they were recorded: a line edited, added or removed since then is caught here,
+  // not later as a pile of word differences in script-check
+  const cutFile = join(root, 'cut.json')
+  if (!existsSync(cutFile)) fail(`no cut list at ${cutFile}`)
+  const stale = staleLines(state, readJson(cutFile, 'the cut list').beats)
+  const said = (x) => (x === null ? '(none)' : `"${x}"`)
+  const staleText = stale.map((x) => `line ${x.n} changed since it was recorded: ${said(x.old)} -> ${said(x.now)}`).join('\n')
+  if (stale.length && !args.includes('--allow-missing')) fail(`${staleText}\nrecord it again, or reset it in the booth`)
+  if (stale.length) console.log(`${staleText}\n(a rough listen only)`)
   const a = config.voice.assemble ?? {}
   const plan = assemblePlan(state, { before: a.airBeforeSec ?? 0.12, after: a.airAfterSec ?? 0.25, runGapSec: a.runGapSec ?? 1.5 })
   if (plan.missing.length && !args.includes('--allow-missing')) {

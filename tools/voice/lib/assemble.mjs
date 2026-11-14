@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 
+import { voicedBeats } from '../../audio/lib/retime.mjs'
 import { assignTakes, lineRegion, lineStretch } from './lines.mjs'
 
 const RATE = 48000
@@ -22,6 +23,22 @@ export function boothProblems(state) {
     if (typeof s?.file !== 'string' || s.file !== path.basename(s.file)) out.push(`a segment's file must be a name in the takes folder: ${s?.file}`)
     else if (GUIDE.test(s.file)) out.push(`${s.file} is a guide reading, never a take`)
     if (!(Number.isFinite(s?.offset) && Number.isFinite(s?.dur) && s.dur > 0)) out.push(`segment ${s?.file}: offset and dur must be seconds`)
+  }
+  return out
+}
+
+const oneLine = (s) => String(s ?? '').replace(/\s+/g, ' ').trim()
+
+/**
+ * Lines recorded against an older cut: the booth's lines, in order, against the cut's voiced beats now (text compared the
+ * way retime compares it). Returns [{ n, old, now }] for every line whose text or place changed, or that is new or gone.
+ */
+export function staleLines(state, beats) {
+  const now = voicedBeats(beats ?? []).map((v) => v.voice)
+  const was = (state.lines ?? []).map((l) => oneLine(l.text))
+  const out = []
+  for (let i = 0; i < Math.max(now.length, was.length); i++) {
+    if (was[i] !== now[i]) out.push({ n: i + 1, old: was[i] ?? null, now: now[i] ?? null })
   }
   return out
 }
@@ -49,7 +66,10 @@ export function assemblePlan(state, { before = 0.12, after = 0.25, runGapSec = 1
     if (r.missing) continue
     const last = pieces[pieces.length - 1]
     const prev = last && rows.find((x) => x.n === last.lines[last.lines.length - 1])
-    if (last && last.file === r.file && prev && r.v0 >= prev.v1 && r.v0 - prev.v1 <= runGapSec) {
+    // read in one run: the next line starts within runGapSec of the last one's end, or overlaps it (tight regions); the
+    // piece only grows, so an overlap is never played twice
+    if (last && last.file === r.file && prev && r.v0 - prev.v1 <= runGapSec) {
+      last.from = Math.min(last.from, r.from)
       last.to = Math.max(last.to, r.to)
       last.lines.push(r.n)
     } else pieces.push({ file: r.file, offset: r.offset, from: r.from, to: r.to, lines: [r.n] })

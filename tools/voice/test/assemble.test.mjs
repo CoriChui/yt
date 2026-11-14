@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url'
 
 import { loadConfig } from '../../core/lib/project.mjs'
 import { draftVoiceProblems } from '../../core/lib/draft-voice.mjs'
-import { assemblePlan, boothProblems, renderReading } from '../lib/assemble.mjs'
+import { assemblePlan, boothProblems, renderReading, staleLines } from '../lib/assemble.mjs'
 import { lineStretch } from '../lib/lines.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -35,6 +35,20 @@ test('two lines read in one run of a take are one piece with the take\'s own aud
   assert.deepEqual(plan.pieces[0].lines, [1, 2])
   assert.equal(plan.pieces[0].from, 9.98)
   assert.equal(plan.pieces[0].to, 14.05)
+})
+
+test('two lines in one take whose stretches overlap (tight regions) are one piece: the overlap is never played twice', () => {
+  // the second line's voice starts 0.1 s before the first one's ends
+  const plan = assemblePlan({ lines: [line(1, 10, 11.5), line(2, 11.6, 13)], segments: [{ file: 'take-1.wav', offset: 9, dur: 6, voiced: [[10.1, 11.8], [11.7, 12.9]] }] })
+  assert.equal(plan.pieces.length, 1)
+  assert.deepEqual(plan.pieces[0].lines, [1, 2])
+})
+
+test('staleLines: a line edited, added or removed since it was recorded', () => {
+  const state = { lines: [line(1, 0, 1, 'One two.'), line(2, 2, 3, 'Three  four.')] }
+  assert.deepEqual(staleLines(state, [{ voice: 'One two.' }, {}, { voice: 'Three four.' }]), [])
+  assert.deepEqual(staleLines(state, [{ voice: 'One two!' }, { voice: 'Three four.' }]), [{ n: 1, old: 'One two.', now: 'One two!' }])
+  assert.deepEqual(staleLines(state, [{ voice: 'One two.' }, { voice: 'Three four.' }, { voice: 'Five.' }]), [{ n: 3, old: null, now: 'Five.' }])
 })
 
 test('lines from different takes, or far apart in one take, are separate pieces (the gap goes between them)', () => {
@@ -82,6 +96,7 @@ test('yt voice assemble writes the reading and its report, and stops on a missin
   spawnSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'sine=frequency=220:duration=6:sample_rate=48000', join(dir, 'voice', 'takes', 'take-1.wav')])
   const state = { version: 1, lines: [line(1, 1, 2.5), line(2, 3, 4.5), line(3, 30, 32)], segments: [{ file: 'take-1.wav', offset: 0.5, dur: 6, voiced: [[1.1, 2.4], [3.1, 4.4]] }] }
   writeFileSync(join(audio, 'booth.json'), JSON.stringify(state))
+  writeFileSync(join(dir, 'cut.json'), JSON.stringify({ beats: [{ voice: 'line 1' }, { voice: 'line 2' }, { voice: 'line 3' }] }))
   const cli = join(here, '..', 'voice.mjs')
   const stop = spawnSync('node', [cli, 'assemble'], { cwd: dir, encoding: 'utf8' })
   assert.equal(stop.status, 1)
@@ -93,4 +108,9 @@ test('yt voice assemble writes the reading and its report, and stops on a missin
   const report = JSON.parse(readFileSync(join(audio, 'voice-assembled.json'), 'utf8'))
   assert.deepEqual(report.missing, [3])
   assert.deepEqual(report.pieces[0].lines, [1, 2])
+  // a line edited in the cut after it was recorded stops it
+  writeFileSync(join(dir, 'cut.json'), JSON.stringify({ beats: [{ voice: 'line 1' }, { voice: 'line two' }, { voice: 'line 3' }] }))
+  const changed = spawnSync('node', [cli, 'assemble'], { cwd: dir, encoding: 'utf8' })
+  assert.equal(changed.status, 1)
+  assert.match(changed.stderr, /line 2 changed since it was recorded: "line 2" -> "line two"\nrecord it again, or reset it in the booth/)
 })
