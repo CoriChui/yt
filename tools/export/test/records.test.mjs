@@ -10,7 +10,7 @@ import { test } from 'node:test';
 import { expandHome, loadConfig } from '../../core/lib/project.mjs';
 import { runTimeline } from '../../roughcut/build-timeline.mjs';
 import { cutStampOf } from '../../roughcut/lib/stamp.mjs';
-import { exportCheckFile, exportDir, exportRecordProblem, lastTimelineFile, readRecord, timelineRecord, writeRecord } from '../lib/records.mjs';
+import { exportCheckFile, exportDir, exportRecordProblem, lastTimelineFile, markTimelineImported, readRecord, timelinePending, timelineRecord, writeRecord } from '../lib/records.mjs';
 
 const { config: defaults } = loadConfig(null);
 
@@ -75,6 +75,33 @@ test('exportRecordProblem: each stale or failing record is one problem ending in
   }
 });
 
+test('timelinePending: a pending timeline is a problem until a clean report for it, written after the build, or a mark', () => {
+  const builtAt = '2026-11-15T10:00:00.000Z';
+  const rec = { timelineName: 'Cut 2026-11-15 10:00', imported: false, builtAt, report: '/o/resolve-report.txt' };
+  const after = Date.parse(builtAt) + 5000;
+  assert.match(timelinePending(rec, null), /^the newest built timeline "Cut 2026-11-15 10:00" is not in Resolve yet \(its import is pending\); .*yt export check$/);
+  // the menu script's report for this timeline, after the build: imported by hand
+  assert.equal(timelinePending(rec, { text: 'project=v\ntimeline=Cut 2026-11-15 10:00\nitems=2\n', mtimeMs: after }), null);
+  // a report for another timeline, an old one, or one with an error: still pending
+  assert.match(timelinePending(rec, { text: 'timeline=Cut 2026-11-14 09:00\n', mtimeMs: after }), /pending/);
+  assert.match(timelinePending(rec, { text: 'timeline=Cut 2026-11-15 10:00\n', mtimeMs: Date.parse(builtAt) - 1 }), /pending/);
+  assert.match(timelinePending(rec, { text: 'timeline=Cut 2026-11-15 10:00\nerror=no project\n', mtimeMs: after }), /pending/);
+  // marked, or an older record with no flag: fine
+  assert.equal(timelinePending({ ...rec, imported: true }, null), null);
+  assert.equal(timelinePending({ timelineName: 'Old' }, null), null);
+});
+
+test('markTimelineImported: only the record of that timeline is marked', () => {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'yt-mark-imp-')));
+  const config = { paths: { output: dir } };
+  assert.equal(markTimelineImported(config, 'A', new Date('2026-11-15T10:01:00Z')), false);
+  writeRecord(lastTimelineFile(config), { timelineName: 'A', imported: false });
+  assert.equal(markTimelineImported(config, 'B'), false);
+  assert.equal(readRecord(lastTimelineFile(config)).imported, false);
+  assert.equal(markTimelineImported(config, 'A', new Date('2026-11-15T10:01:00Z')), true);
+  assert.deepEqual(readRecord(lastTimelineFile(config)), { timelineName: 'A', imported: true, importedAt: '2026-11-15T10:01:00.000Z' });
+});
+
 const has = (bin) => ['-version', '--version'].some((flag) => spawnSync(bin, [flag]).status === 0);
 const dtd = expandHome(defaults.fcpxml.dtd.file);
 const skip = (!fs.existsSync(dtd) || !has('xmllint')) && 'no DTD or xmllint (run ./install)';
@@ -105,6 +132,10 @@ test('a build of the main cut writes last-timeline.json with its name, length an
   assert.equal(rec.fps, 30);
   assert.equal(rec.cutHash, cutStampOf({ raw: b.raw, file: b.file, root: b.root }));
   assert.deepEqual(rec.beats.map((x) => [x.n, x.start, x.end]), [[1, 0, 2], [2, 2, 5]]);
+  // written before Resolve has it: pending until an import says otherwise
+  assert.equal(rec.imported, false);
+  assert.equal(rec.report, b.res.report);
+  assert.match(timelinePending(rec, null), /not in Resolve yet/);
   // the import file carries the master preset from resolve.masterPreset
   assert.match(fs.readFileSync(b.res.handoff, 'utf8'), /masterPreset = "yt master",/);
 });

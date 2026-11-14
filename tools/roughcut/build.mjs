@@ -16,6 +16,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { isRecording } from '../../hooks/lib/context.mjs'
+import { markTimelineImported } from '../export/lib/records.mjs'
 import { storyboardGate } from '../storyboard/lib/approval.mjs'
 import { ConfigError, expandHome, loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
 import { logRun, readStepStats, whyOf } from '../core/lib/timings.mjs'
@@ -232,6 +233,8 @@ export async function build({ root, config, file }, opts = {}) {
     fs.writeFileSync(handoffFile, mine.text)
     const r = await runResolve({ fcpxml: h.fcpxml, project: h.project, scriptName: config.resolve.scriptName, waitSec: config.resolve.waitSec, expected: h.timelineName }, machine(h.report))
     fs.writeFileSync(log, r.output + '\n')
+    // only now is the built timeline in Resolve, so only now may yt export check use its record
+    if (r.ok) markTimelineImported(config, h.timelineName)
     return r
   }
   const run = async (s, log) => {

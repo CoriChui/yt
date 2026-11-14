@@ -309,11 +309,13 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
     masterPreset: config.resolve.masterPreset ?? null,
   }))
 
-  // the main cut's timeline, for yt export check: its name, its whole-frame length and beats, and the cut stamp
+  // the main cut's timeline, for yt export check: its name, its whole-frame length and beats, and the cut stamp. Resolve
+  // does not have it yet, so it is pending: yt build --resolve marks it after a clean import, and the export check also
+  // takes a clean import report for it (the owner ran the menu script by hand)
   if (path.basename(handoff) === 'next-import.lua') {
     writeRecord(lastTimelineFile(config), timelineRecord({
       timelineName, fps: cut.fps, beatFrames: beatSec.map(s => Math.round(s * cut.fps)), labels: cut.beats.map(b => b.label ?? ''),
-      cutHash: cutStampOf({ raw, file, root }), list: file, now,
+      cutHash: cutStampOf({ raw, file, root }), list: file, now, imported: false, report: path.join(out, 'resolve-report.txt'),
     }))
   }
 

@@ -62,6 +62,19 @@ test('an export at about -14 LUFS passes, names the file and the timeline, and w
   assert.equal(rec.timelineName, 'Cut 2026-11-15 10:00');
 });
 
+test('a built timeline not yet in Resolve stops the check as pending; a clean import report for it lets it run', { skip, timeout: 60000 }, () => {
+  const v = folder();
+  const report = path.join(v.out, 'resolve-report.txt');
+  writeRecord(lastTimelineFile(v.config), timelineRecord({ timelineName: 'Cut 2026-11-15 10:00', fps: 30, beatFrames: [60, 60], cutHash: 'stamp-1', list: path.join(v.root, 'cut.json'), imported: false, report }));
+  const f = v.make('ep.mov');
+  const r = v.run('check', f);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /"Cut 2026-11-15 10:00" is not in Resolve yet \(its import is pending\)/);
+  assert.equal(v.record(), null);
+  fs.writeFileSync(report, 'project=v\ntimeline=Cut 2026-11-15 10:00\nitems=2\n');
+  assert.equal(v.run('check', f).status, 0);
+});
+
 test('a -10 LUFS export fails integrated, exits 1 and writes a failing record', { skip, timeout: 60000 }, () => {
   const v = folder();
   const r = v.run('check', v.make('loud.mov', { volume: 3.8 }));

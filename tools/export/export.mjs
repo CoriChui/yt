@@ -15,7 +15,7 @@ import { isRecording } from '../../hooks/lib/context.mjs';
 import { judgeMix, measureMix } from '../audio/lib/mixcheck.mjs';
 import { loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs';
 import { judgeLength, judgeSteps, newestExport, summary, videoDuration } from './lib/check.mjs';
-import { exportCheckFile, exportDir, lastTimelineFile, readRecord, writeRecord } from './lib/records.mjs';
+import { exportCheckFile, exportDir, lastTimelineFile, readImportReport, readRecord, timelinePending, writeRecord } from './lib/records.mjs';
 
 const USAGE = 'usage: yt export check [export.mp4|mov] [--json]';
 const RECORDING = 'OBS is recording; this measures sound with ffmpeg and would make the recording stutter. Run it after yt rec stop.';
@@ -51,6 +51,8 @@ function check({ root, config }, argv) {
     fail(e.message);
   }
   if (!timeline) fail(`no built timeline on record (${lastTimelineFile(config)}); run yt build first`);
+  const pending = timelinePending(timeline, readImportReport(timeline));
+  if (pending) fail(pending);
   let file;
   if (pos[0]) {
     file = path.resolve(pos[0]);
