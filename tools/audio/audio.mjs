@@ -40,7 +40,7 @@ import { formatReport, judge, parseLoudnorm } from './lib/loudness.mjs';
 import { baseStem, locate, locateWords, parsePositions, spanPositions } from './lib/lines.mjs';
 import { fmtDb, gainCurve, levelPlan, spreadDb } from './lib/level.mjs';
 import { RATE, decodeMono, lufsOf } from './lib/pcm.mjs';
-import { measureOffset } from './lib/onset.mjs';
+import { measureOffset, onsetAfterPause, windowLevels } from './lib/onset.mjs';
 import { checkShape, findShapePython, parsePace, runShape, shapePlan, shapedPositions } from './lib/shape.mjs';
 import { writeWav } from '../voice/lib/assemble.mjs';
 import { finalCaptions } from './lib/final-captions.mjs';
@@ -264,7 +264,13 @@ function transcribe(ctx, argv) {
     const w = run('whisper-cli', whisperArgs(wav, path.join(tmp, 'w'), ctx.config.audio, { model, terms }), 'brew install whisper-cpp');
     if (w.status !== 0) fail(`whisper-cli failed:\n${tail(w.stderr)}`);
     const wt = ctx.config.audio.wordTiming;
-    const words = wordsFromWhisper(JSON.parse(fs.readFileSync(path.join(tmp, 'w.json'), 'utf8')), dtwOn(ctx.config.audio) ? { offsetSec: wt.offsetSec ?? 0 } : {});
+    // the first word after a pause starts where the voice comes back in the recording, not at the end of the line before it
+    let onsetAfter = null;
+    if (dtwOn(ctx.config.audio)) {
+      const db = windowLevels(decodeMono(wav), RATE);
+      onsetAfter = (t0, t1) => onsetAfterPause(db, t0, t1);
+    }
+    const words = wordsFromWhisper(JSON.parse(fs.readFileSync(path.join(tmp, 'w.json'), 'utf8')), dtwOn(ctx.config.audio) ? { offsetSec: wt.offsetSec ?? 0, onsetAfter } : {});
     if (!words.length) fail('no speech found');
     const cues = splitCaptions(words);
     fs.writeFileSync(files.words, `${JSON.stringify(words, null, 1)}\n`);

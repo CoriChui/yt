@@ -48,6 +48,32 @@ export function onsetNear(db, near, { winSec = WIN, withinDb = 25, lookSec = 0.3
   return best;
 }
 
+/**
+ * Where the voice starts again after a pause between t0 and t1 (seconds), or null. db: windowLevels. The pause is the last
+ * stretch of at least minQuietSec where the level stays more than withinDb under the loudest window of the word that
+ * follows (t1 - 0.05 to t1 + refSec); the voice starts where that stretch ends. Used for the first word after a pause, whose
+ * DTW start would otherwise be the end of the line before it.
+ */
+export function onsetAfterPause(db, t0, t1, { winSec = WIN, withinDb = 25, refSec = 0.4, minQuietSec = 0.15 } = {}) {
+  const k0 = Math.max(0, Math.floor(t0 / winSec));
+  const k1 = Math.min(db.length - 1, Math.ceil(t1 / winSec));
+  const kRef = Math.min(db.length - 1, Math.ceil((t1 + refSec) / winSec));
+  let ref = -Infinity;
+  for (let k = Math.max(k0, Math.floor((t1 - 0.05) / winSec)); k <= kRef; k++) ref = Math.max(ref, db[k]);
+  if (ref < -70) return null;
+  const floor = ref - withinDb;
+  const need = Math.round(minQuietSec / winSec);
+  let best = null;
+  for (let k = k0; k <= k1; k++) {
+    if (db[k] >= floor) continue;
+    let e = k;
+    while (e <= k1 && db[e] < floor) e++;
+    if (e - k >= need && e <= k1) best = e * winSec;
+    k = e;
+  }
+  return best;
+}
+
 const quantile = (s, p) => {
   const i = (s.length - 1) * p;
   const lo = Math.floor(i);
