@@ -1,6 +1,6 @@
 # Spec: voice lines that run on across beats
 
-Status: draft, waiting for the owner's approval.
+Status: approved by the owner on 2026-11-15 ("approve").
 
 ## Intent
 
