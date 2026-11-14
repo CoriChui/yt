@@ -149,8 +149,16 @@ test('beats marked synthetic: one warning naming each beat, its timeline time an
   const w = syntheticWarnings(cut, config)
   assert.equal(w.length, 1)
   assert.equal(w[0], `tick 'Altered or synthetic content' in YouTube Studio at upload: beat 2 "Spec" at 0:12.0 (cloned voice on this line); beat 5 "Runs" at 0:45.0 (generated clip)`)
-  // a warning, never a problem: the check still passes
-  assert.deepEqual(run({ cut }), [])
+  // a warning, not a problem, once the owner answers "yes"
+  assert.deepEqual(run({ cut, upload: { ...UPLOAD, synthetic: { answer: 'yes', why: 'Cloned line and a clip.' } } }), [])
+})
+
+test('a beat marked synthetic with the upload answer "no" fails, naming the beats; "yes" with no marked beat is fine', () => {
+  const cut = clone(CUT)
+  cut.beats[1].synthetic = 'cloned voice on this line'
+  assert.match(where(run({ cut })), /^upload\.json: synthetic\.answer is "no", but the cut marks realistic AI media: beat 2 "Spec" at 0:12\.0 \(cloned voice on this line\); answer "yes" and tick the box at upload/m)
+  assert.deepEqual(run({ cut, upload: { ...UPLOAD, synthetic: { answer: 'yes', why: 'A cloned line.' } } }), [])
+  assert.deepEqual(run({ upload: { ...UPLOAD, synthetic: { answer: 'yes', why: 'A generated clip the cut does not mark.' } } }), [])
 })
 
 test('no beat marked synthetic: no warning', () => {

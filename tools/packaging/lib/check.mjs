@@ -2,7 +2,7 @@
 // Privacy, Outward text) and the platform's own: no AI model or vendor name in the title, the description
 // or the thumbnail text; no private word; no em-dash or stock phrase; the title within its limit; chapters the platform
 // shows, in the description where it reads them; the same rules on the text read off the thumbnail; an answer to the synthetic or altered content question; a 1280x720 thumbnail. Every problem
-// names where it is. Beats marked `synthetic` get a warning that never blocks. Pure: the CLI reads the files.
+// names where it is. Beats marked `synthetic` get a warning, and fail only with the upload answer "no". Pure: the CLI reads the files.
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -103,17 +103,22 @@ function textProblems(where, text, rules) {
 const flat = (s) => String(s ?? '').toLowerCase().replace(/[‘’]/g, "'").replace(/\s+/g, ' ').trim();
 const tokens = (s) => String(s ?? '').toLowerCase().replace(/[‘’']/g, '').match(/[a-z0-9]+/g) ?? [];
 
+/** The beats marked `synthetic`, each as 'beat N "Label" at <timeline time> (what)', joined by "; ". "" when none. */
+function syntheticBeats(cut, config) {
+  const marked = (cut?.beats ?? []).map((b, i) => ({ b, i })).filter(({ b }) => typeof b?.synthetic === 'string' && b.synthetic.trim());
+  if (!marked.length) return '';
+  const starts = timelineStarts(readCut(cut, { config }));
+  return marked.map(({ b, i }) => `beat ${i + 1}${b.label ? ` "${b.label}"` : ''} at ${fmtTimeline(starts[i].start)} (${b.synthetic.trim()})`).join('; ');
+}
+
 /**
  * Beats marked `synthetic` (realistic AI-made media a viewer could take for real): one warning naming each
- * beat at its timeline time and what is synthetic, or none. The warning never blocks: the owner ticks the
- * platform's box at upload, and nothing goes in the voice or the description for it.
+ * beat at its timeline time and what is synthetic, or none. The owner ticks the platform's box at upload,
+ * and nothing goes in the voice or the description for it. checkPackaging fails when the answer is "no".
  */
 export function syntheticWarnings(cut, config) {
-  const marked = (cut?.beats ?? []).map((b, i) => ({ b, i })).filter(({ b }) => typeof b?.synthetic === 'string' && b.synthetic.trim());
-  if (!marked.length) return [];
-  const starts = timelineStarts(readCut(cut, { config }));
-  const what = marked.map(({ b, i }) => `beat ${i + 1}${b.label ? ` "${b.label}"` : ''} at ${fmtTimeline(starts[i].start)} (${b.synthetic.trim()})`);
-  return [`tick 'Altered or synthetic content' in YouTube Studio at upload: ${what.join('; ')}`];
+  const what = syntheticBeats(cut, config);
+  return what ? [`tick 'Altered or synthetic content' in YouTube Studio at upload: ${what}`] : [];
 }
 
 /** The chapter lines in the description (the platform reads chapters there), checked, and upload.chapters found in them. */
@@ -185,6 +190,9 @@ export function checkPackaging({ upload, description, cut, config, thumbnail, pr
   else {
     if (!['yes', 'no'].includes(syn.answer)) out.push({ where: 'upload.json', message: 'synthetic.answer must be "yes" or "no"' });
     if (!String(syn.why ?? '').trim()) out.push({ where: 'upload.json', message: "synthetic.why: say why, in the owner's words" });
+    // a "yes" with no marked beat is fine: the owner may know of media the cut does not mark
+    const marked = syn.answer === 'no' ? syntheticBeats(cut, config) : '';
+    if (marked) out.push({ where: 'upload.json', message: `synthetic.answer is "no", but the cut marks realistic AI media: ${marked}; answer "yes" and tick the box at upload` });
   }
   return out;
 }

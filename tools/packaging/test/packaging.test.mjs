@@ -88,9 +88,15 @@ test('yt packaging check reads the text off the thumbnail: a vendor word only in
   assert.match(r.stdout, /thumbnail image: words on the image that thumbnailText does not list \(gemini\)/)
 })
 
-test('yt packaging check prints a warning for a beat marked synthetic and still passes', { skip: !ffmpegOk && 'no ffmpeg' }, () => {
+test('yt packaging check prints a warning for a beat marked synthetic, fails on the answer "no" and passes on "yes"', { skip: !ffmpegOk && 'no ffmpeg' }, () => {
   const f = folder({ synthetic: 'cloned voice on this line' })
   assert.equal(f.run('chapters', '--write').status, 0)
+  // the upload answer "no" with a marked beat fails
+  const no = f.run('check')
+  assert.equal(no.status, 1, no.stdout + no.stderr)
+  assert.match(no.stdout, /upload\.json: synthetic\.answer is "no", but the cut marks realistic AI media: beat 2 "Spec"/)
+  const file = join(f.root, 'packaging', 'upload.json')
+  writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), synthetic: { answer: 'yes', why: 'One line in the cloned voice.' } }))
   const r = f.run('check')
   assert.equal(r.status, 0, r.stdout + r.stderr)
   assert.match(r.stdout, /warning: tick 'Altered or synthetic content' in YouTube Studio at upload: beat 2 "Spec" at 0:12\.0 \(cloned voice on this line\)/)
