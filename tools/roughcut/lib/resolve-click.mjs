@@ -80,7 +80,7 @@ export function machine(reportFile) {
   }
 }
 
-/** spec: { fcpxml, project, scriptName, waitSec, expected }. Returns { ok, output, timeline? }. */
+/** spec: { fcpxml, project, scriptName, waitSec, expected }. Returns { ok, output, timeline?, notes? } (notes: lines the build prints in full). */
 export async function runResolve(spec, deps) {
   const fail = (why, extra = []) => ({ ok: false, output: [...extra, ...manualSteps({ ...spec, why })].join('\n') })
   if (!deps.running()) return fail('DaVinci Resolve is not running: open it, then run yt build --resolve again')
@@ -108,5 +108,6 @@ export async function runResolve(spec, deps) {
   const problems = judgeReport(r, { expected: spec.expected ?? null })
   if (problems.length) return fail(problems.join('; '), text.trim().split('\n'))
   const note = masterPresetNote(r)
-  return { ok: true, output: [text.trim(), ...(note ? [note] : [])].join('\n'), timeline: r.timeline }
+  const notes = note ? [note] : []
+  return { ok: true, output: [text.trim(), ...notes].join('\n'), timeline: r.timeline, notes }
 }

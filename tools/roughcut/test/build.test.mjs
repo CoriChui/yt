@@ -240,3 +240,15 @@ test('the master preset result: a reminder line only when Resolve did not apply 
   assert.equal(r.ok, true)
   assert.match(r.output.split('\n').at(-1), /"yt master"/)
 })
+
+test('a good step that returns notes has each printed in full under its row (the master preset reminder)', async () => {
+  const dir = tmp()
+  const printed = []
+  const long = `Master preset: "yt master" was not applied to the new timeline (${'x'.repeat(80)}); apply it by hand`
+  const run = async step => (step.name === 'resolve' ? { ok: true, output: `timeline=T\n${long}\n`, notes: [long] } : { ok: true, output: 'done\n' })
+  await runBuild([{ name: 'lint', argv: [] }, { name: 'resolve', resolve: true }], { run, logDir: dir, label: 'cut', print: l => printed.push(l) })
+  assert.ok(printed.includes(`    ${long}`), printed.join('\n'))
+  const r = await runResolve(spec, fakes({ readReport: () => `${report}master_preset=refused\nmaster_preset_name=yt master\n` }))
+  assert.deepEqual(r.notes, [r.output.split('\n').at(-1)])
+  assert.deepEqual((await runResolve(spec, fakes())).notes, [])
+})

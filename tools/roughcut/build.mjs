@@ -97,7 +97,7 @@ export function summaryText(done, total, ok) {
 }
 
 /**
- * Runs the steps in order and stops at the first failure. run(step, logFile) resolves { ok, output }.
+ * Runs the steps in order and stops at the first failure. run(step, logFile) resolves { ok, output, notes? }; notes are printed in full.
  * Returns { ok, steps: [{ name, ok, sec, note, log }] } and appends a line to timings.jsonl in logDir.
  */
 export async function runBuild(steps, { run, logDir, label, now = () => Date.now(), print = console.log }) {
@@ -111,11 +111,13 @@ export async function runBuild(steps, { run, logDir, label, now = () => Date.now
     fs.rmSync(stats, { force: true })
     step.stats = stats
     const s0 = now()
-    const { ok, output } = await run(step, log)
+    const { ok, output, notes = [] } = await run(step, log)
     const sec = (now() - s0) / 1000
     const row = { name: step.name, ok, sec, note: ok ? (tail(output, 1)[0] ?? '').slice(0, 100) : `see ${log}`, log, detail: readStepStats(stats) ?? undefined }
     done.push(row)
     print(summaryLine(row))
+    // a line the owner must act on even when the step is ok (the master preset reminder), in full
+    if (ok) for (const n of notes) print(`    ${n}`)
     if (!ok) {
       for (const l of tail(output, FAIL_TAIL)) print(`    ${l}`)
       break
