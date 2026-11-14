@@ -68,6 +68,23 @@ test('fitPiece: lined up by the loudness curve, cut to the original length, at t
   assert.ok(Math.abs(v[v.length - 1]) < 1e-6)
 })
 
+test('fitPiece: near silence back is never lifted past the gain cap; over it the piece fails, naming the gain', () => {
+  const orig = tone(1.2)
+  const near = orig.map((v) => v * 10 ** (-30 / 20))
+  assert.throws(() => fitPiece(orig, near, RATE), /near silence.*\+30\.\d dB.*12 dB.*voice\.clone\.revoice\.maxGainDb/)
+  assert.throws(() => fitPiece(orig, near, RATE, { maxGainDb: 20 }), /20 dB/)
+  // under the cap is fine
+  const v = fitPiece(orig, near, RATE, { maxGainDb: 40 })
+  assert.ok(Math.abs(db(v) - db(orig)) < 0.5)
+})
+
+test('runRevoice: a piece that comes back near silent fails with its time and lines', async () => {
+  const dir = tmp()
+  const s = stubClient()
+  s.client.revoice = async (id, wav) => wav16(parse16(wav).map((v) => v * 0.001))
+  await assert.rejects(runRevoice({ samples: track(), pieces, booth, cfg: cfg(dir), voiceId: 'v1', outDir: path.join(dir, 'audio'), client: s.client, decode }), /the piece at 0\.50 s \(lines 1, 2\): the clone sent back near silence/)
+})
+
 test('runRevoice: each piece keeps its start, its length and its level within 0.5 dB; silent between pieces', async () => {
   const dir = tmp()
   const samples = track()

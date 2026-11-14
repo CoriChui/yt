@@ -120,8 +120,10 @@ function level(x, rate) {
 /**
  * One piece back from the service, fitted to the original (as sts.py): lined up by the 10 ms loudness curve (lags of
  * -100 to 100 ms; the service pads a little), cut or padded to the original's length, brought to its level, 10 ms fades.
+ * The level match never lifts by more than maxGainDb (voice.clone.revoice.maxGainDb): a reply that needs more is near
+ * silence, and lifting it would bring its noise up to speech level, so it throws instead.
  */
-export function fitPiece(orig, got, rate = RATE) {
+export function fitPiece(orig, got, rate = RATE, { maxGainDb = 12 } = {}) {
   const a = envelope(orig, rate, 0.01)
   const b = envelope(got, rate, 0.01)
   const score = (L) => {
@@ -148,6 +150,10 @@ export function fitPiece(orig, got, rate = RATE) {
     if (j >= 0 && j < got.length) v[i] = got[j]
   }
   const gain = level(orig, rate) / level(v, rate)
+  const gainDb = 20 * Math.log10(gain)
+  if (gainDb > maxGainDb) {
+    throw new Error(`the clone sent back near silence: matching the booth level needs +${gainDb.toFixed(1)} dB, over the ${maxGainDb} dB cap (voice.clone.revoice.maxGainDb); listen to the piece, re-record it or raise the cap`)
+  }
   for (let i = 0; i < v.length; i++) v[i] *= gain
   const f = Math.min(Math.floor(v.length / 2), Math.round(0.01 * rate))
   for (let i = 0; i < f; i++) { v[i] *= i / f; v[v.length - 1 - i] *= i / f }
@@ -191,7 +197,11 @@ export async function runRevoice({ samples, pieces, booth, cfg, voiceId, outDir,
   const byN = new Map((booth?.lines ?? []).map((l) => [l.n, l]))
   const side = []
   for (const it of items) {
-    y.set(fitPiece(it.piece, decode(it.file), RATE), it.i0)
+    try {
+      y.set(fitPiece(it.piece, decode(it.file), RATE, { maxGainDb: cfg.revoice.maxGainDb ?? 12 }), it.i0)
+    } catch (e) {
+      throw new Error(`the piece at ${it.p.at.toFixed(2)} s (lines ${it.p.lines.join(', ')}): ${e.message}`)
+    }
     for (const n of it.p.lines) {
       const l = byN.get(n) ?? {}
       side.push({ n, beat: l.beat ?? null, label: l.label ?? '', line: String(l.text ?? '').replace(/\s+/g, ' ').trim(), file: it.file, start: r3(it.i0 / RATE), end: r3((it.i0 + it.piece.length) / RATE) })

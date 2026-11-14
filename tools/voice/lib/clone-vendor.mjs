@@ -15,7 +15,7 @@ export function cloneConfig(config) {
     voiceId: c.voiceId ?? null,
     keychain: { service: c.keychain?.service ?? 'elevenlabs-api-key', account: c.keychain?.account ?? null },
     read: { model: c.read?.model, settings: c.read?.settings ?? {} },
-    revoice: { model: c.revoice?.model, settings: c.revoice?.settings ?? {} },
+    revoice: { model: c.revoice?.model, settings: c.revoice?.settings ?? {}, maxGainDb: c.revoice?.maxGainDb ?? 12 },
     cache: expandHome(c.cache ?? '~/Library/Caches/yt/voice/clone'),
     format: c.format ?? 'wav_48000',
   }

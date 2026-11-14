@@ -59,7 +59,8 @@ yt voice clone revoice [file]
 It takes `yt voice assemble`'s reading (default `<output>/audio/voice-assembled.wav`, or a `.clean.wav` of it) and
 `voice-assembled.json` next to it. Each piece goes to the service on its own. The reply is lined up with the original by
 its loudness curve, cut to the original length, brought to the original level and put back with 10 ms fades; the rest
-stays silent. It writes `voice-revoiced.wav` with `voice-revoiced.json`. Same cache, so a second run sends nothing.
+stays silent. A reply that would need more than +12 dB to reach that level came back near silent, so revoice stops on it
+and names the piece instead of lifting its noise (`voice.clone.revoice.maxGainDb`). It writes `voice-revoiced.wav` with `voice-revoiced.json`. Same cache, so a second run sends nothing.
 
 Read and revoice refuse while OBS records.
 

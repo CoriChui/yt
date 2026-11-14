@@ -149,7 +149,7 @@
       "why": { "gapSec": "a sentence pause; retime sets each line's real place on the timeline afterwards", "runGapSec": "lines read in one run of a take keep the take's own audio between them when the next line starts within this of the last one's end, so a sentence split across two beats keeps its pace" } },
     "clone": { "vendor": "elevenlabs", "voiceId": null, "keychain": { "service": "elevenlabs-api-key", "account": null },
       "read": { "model": "eleven_v4", "settings": { "stability": 0.45, "similarity_boost": 0.8, "style": 0.3, "use_speaker_boost": true } },
-      "revoice": { "model": "eleven_multilingual_sts_v2", "settings": { "stability": 0.65, "similarity_boost": 0.55, "style": 0, "use_speaker_boost": false } },
+      "revoice": { "model": "eleven_multilingual_sts_v2", "settings": { "stability": 0.65, "similarity_boost": 0.55, "style": 0, "use_speaker_boost": false }, "maxGainDb": 12 },
       "cache": "~/Library/Caches/yt/voice/clone", "format": "wav_48000",
       "why": {
         "vendor": "owner decision D1 (2026-11-14, \"can you clone\") and the W11 approval (2026-11-15): the owner's own voice clone lives with this service, as in episode 1",
@@ -157,6 +157,7 @@
         "keychain": "the W11 approval (2026-11-15): reuse episode 1's Keychain item, one key in one place; episode 1 looked it up by service only, so account is null (any account)",
         "read": "episode 1's text to speech settings (tts.py), which the owner kept: a little style and steady enough not to wander between lines",
         "revoice": "episode 1's speech to speech settings (sts.py): the owner's own read keeps its timing and emotion, the clone only changes the timbre",
+        "maxGainDb": "revoice brings each piece back to the booth level. A piece that needs more than +12 dB came back near silent, and lifting it would raise its noise to speech level, so it fails instead of shipping a hiss",
         "cache": "every reply is cached by text or audio, voice, model and settings, so a second run costs nothing and never calls the service",
         "format": "48 kHz WAV, the rate of the rest of the voice chain, so nothing is resampled twice"
       } }
