@@ -142,7 +142,7 @@
   "voice": {
     "file": null, "base": "voice-base.json", "changes": "voice-changes.json", "approved": "voice-approved.json", "claims": "voice-claims.json", "claimTol": { "minuteSec": 60, "secondSec": 2 },
     "pronounce": "pronounce.json",
-    "booth": { "port": 0, "takes": "voice/takes", "runUpSec": 2, "guideVoice": "am_liam",
+    "booth": { "port": 0, "takes": "voice/takes", "runUpSec": 2, "idleMinutes": 240, "guideVoice": "am_liam", "guidePython": "~/Library/Caches/yt/voice/tts/bin/python", "listen": "~/Library/Caches/yt/voice/listen",
       "why": { "guideVoice": "the liveliest of the guide model's US voices: its pitch moves about 18 semitones a line, the next best 14, the old default 9 (measured 2026-11-13); a flat guide teaches a flat read" } },
     "assemble": { "airBeforeSec": 0.12, "airAfterSec": 0.25, "gapSec": 0.6, "runGapSec": 1.5,
       "why": { "gapSec": "a sentence pause; retime sets each line's real place on the timeline afterwards", "runGapSec": "lines read in one run of a take keep the take's own audio between them when the next line starts within this of the last one's end, so a sentence split across two beats keeps its pace" } }

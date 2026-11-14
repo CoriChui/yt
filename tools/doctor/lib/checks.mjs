@@ -329,3 +329,32 @@ export function appendGitignore(templateText, folderText) {
   const head = old && !old.endsWith('\n') ? `${old}\n` : old
   return { text: `${head}# added by yt doctor --fix-gitignore from the template\n${added.join('\n')}\n`, added }
 }
+
+// The voice booth's speech listener (tools/voice/listen/listen.swift, built once into voice.booth.listen). Optional: without it
+// the booth still records, but words do not light as they are said. state: 'fresh' | 'stale' | 'missing'; swiftc: its path or null.
+const LISTENER_FIX = 'yt voice build-listener'
+export function checkListener({ state, swiftc, bin, darwin = true }) {
+  if (!darwin) return warn('speech listener', 'the booth listener needs macOS, so words will not light as they are said', 'record without it, or use a Mac')
+  if (state === 'fresh') return ok('speech listener', bin)
+  if (!swiftc) return warn('speech listener', 'swiftc is not installed, so the listener cannot be built', 'xcode-select --install   (then: yt voice build-listener)')
+  return warn('speech listener', state === 'stale' ? `${bin} is older than its source` : `not built yet (${bin})`, LISTENER_FIX)
+}
+
+// The microphone permission of the terminal that runs yt (the listener's --mic-status). The booth page records through the browser,
+// which asks for its own permission the first time; this check covers the terminal and says what to allow.
+export function checkMicPermission(status) {
+  const fix = 'System Settings > Privacy & Security > Microphone: allow your terminal app and your browser'
+  if (status === 'authorized') return ok('microphone', 'the terminal may use the microphone')
+  if (status === 'notDetermined') return warn('microphone', 'not asked yet: macOS asks the first time the booth records', 'open yt voice booth and answer the question, or allow it in System Settings > Privacy & Security > Microphone')
+  if (status === 'denied' || status === 'restricted') return warn('microphone', `access is ${status} for the terminal`, fix)
+  return warn('microphone', 'could not ask the listener (it is not built yet)', LISTENER_FIX)
+}
+
+// The guide voice: a Python environment with mlx-audio (Kokoro) at voice.booth.guidePython. Optional: guides are only for the
+// owner to hear. exists(path) and canImport(python) -> boolean are injected.
+export const GUIDE_FIX = 'uv venv ~/Library/Caches/yt/voice/tts --python 3.11 && VIRTUAL_ENV=~/Library/Caches/yt/voice/tts uv pip install mlx-audio "misaki[en]"'
+export function checkGuideVoice(python, { exists, canImport }) {
+  if (!exists(python)) return warn('guide voice', `no Python environment at ${python}, so the booth makes no guide readings`, GUIDE_FIX)
+  if (!canImport(python)) return warn('guide voice', `${python} cannot import mlx_audio`, GUIDE_FIX)
+  return ok('guide voice', python)
+}

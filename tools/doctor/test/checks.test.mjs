@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { checkNode, checkPython, checkBinaries, checkPluginEnv, checkGenerated, checkResolve, checkAccessibility, checkShellYt, findParentInstructionFiles, checkParentInstructions, checkBannedWord, checkConfig, trackedNameHits, checkHookProbe, checkWhisperModel, checkSfxLibrary, checkMusicLibrary, checkHyperframes, checkHfTelemetry } from '../lib/checks.mjs'
+import { checkNode, checkPython, checkBinaries, checkPluginEnv, checkGenerated, checkResolve, checkAccessibility, checkShellYt, findParentInstructionFiles, checkParentInstructions, checkBannedWord, checkConfig, trackedNameHits, checkHookProbe, checkWhisperModel, checkSfxLibrary, checkMusicLibrary, checkHyperframes, checkHfTelemetry, checkListener, checkMicPermission, checkGuideVoice, GUIDE_FIX } from '../lib/checks.mjs'
 
 test('checkNode fails below 22.12', () => {
   assert.equal(checkNode('22.11.0').level, 'fail')
@@ -381,4 +381,36 @@ test('checkHfTelemetry warns, with the disable command, when telemetry is on, un
     assert.equal(c.fix, 'npx hyperframes telemetry disable (run inside tools/motion)', String(text))
     assert.ok(c.detail.includes(file), c.detail)
   }
+})
+
+test('checkListener: built is ok; otherwise the one command that fixes it', () => {
+  assert.equal(checkListener({ state: 'fresh', swiftc: '/usr/bin/swiftc', bin: '/c/listen' }).level, 'ok')
+  const missing = checkListener({ state: 'missing', swiftc: '/usr/bin/swiftc', bin: '/c/listen' })
+  assert.equal(missing.level, 'warn')
+  assert.equal(missing.fix, 'yt voice build-listener')
+  assert.equal(checkListener({ state: 'stale', swiftc: '/usr/bin/swiftc', bin: '/c/listen' }).fix, 'yt voice build-listener')
+  const noSwift = checkListener({ state: 'missing', swiftc: null, bin: '/c/listen' })
+  assert.match(noSwift.fix, /xcode-select --install/)
+  assert.equal(checkListener({ state: 'missing', swiftc: null, bin: '/c/listen', darwin: false }).level, 'warn')
+})
+
+test('checkMicPermission names what to allow, and where', () => {
+  assert.equal(checkMicPermission('authorized').level, 'ok')
+  for (const s of ['denied', 'restricted']) {
+    const r = checkMicPermission(s)
+    assert.equal(r.level, 'warn')
+    assert.match(r.fix, /Privacy & Security > Microphone/)
+  }
+  assert.equal(checkMicPermission('notDetermined').level, 'warn')
+  assert.equal(checkMicPermission(null).fix, 'yt voice build-listener')
+})
+
+test('checkGuideVoice: no environment, an environment without mlx-audio, and a good one', () => {
+  const py = '/c/yt/voice/tts/bin/python'
+  const none = checkGuideVoice(py, { exists: () => false, canImport: () => true })
+  assert.equal(none.level, 'warn')
+  assert.equal(none.fix, GUIDE_FIX)
+  assert.match(GUIDE_FIX, /uv pip install mlx-audio/)
+  assert.equal(checkGuideVoice(py, { exists: () => true, canImport: () => false }).fix, GUIDE_FIX)
+  assert.equal(checkGuideVoice(py, { exists: () => true, canImport: () => true }).level, 'ok')
 })
