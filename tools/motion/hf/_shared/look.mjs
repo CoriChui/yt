@@ -55,6 +55,10 @@ export function lookProblems(look) {
   for (const k of ['font', 'mono']) {
     try { faceOf(l[k], k) } catch (e) { p.push(e.message) }
   }
+  // the accent face of the blue stage, always italic
+  if (l.serif !== undefined) {
+    try { faceOf(l.serif, 'serif', 'italic') } catch (e) { p.push(e.message) }
+  }
   return p
 }
 
@@ -62,7 +66,8 @@ export function lookProblems(look) {
 export function lookOf(look) {
   const bad = lookProblems(look)
   if (bad.length) throw new Error(bad.join('; '))
-  return { ...look, backdrop: backdropOf(look.backdrop), face: faceOf(look.font, 'font'), monoFace: faceOf(look.mono, 'mono') }
+  const serifFace = look.serif === undefined ? undefined : faceOf(look.serif, 'serif', 'italic')
+  return { ...look, backdrop: backdropOf(look.backdrop), face: faceOf(look.font, 'font'), monoFace: faceOf(look.mono, 'mono'), serifFace }
 }
 
 /**
@@ -76,5 +81,6 @@ export function cssVars(look) {
   for (const [k, x] of Object.entries(look.highlight)) v.push(`--h-${k}:${x}`)
   v.push(`--light:${look.light}`, `--glow:${look.glow}`, `--shadow:${look.shadow}`, `--edge:${look.backdrop.edge}`)
   v.push(`--on-stage:${look.onStage ?? look.colors.ink}`, `--num:${look.number ?? look.highlight.number}`, `--panel-fade:${look.panelFade ?? look.colors.panel}`)
+  if (look.serifFace) v.push(`--serif:'${look.serifFace.family}'`)
   return `:root{${v.join(';')}}`
 }

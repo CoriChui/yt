@@ -24,7 +24,7 @@ const made = []
 after(() => { for (const d of made) fs.rmSync(d, { recursive: true, force: true }) })
 
 test('every embedded face is listed with its sha256, licence file and source, and nothing else is in fonts/', () => {
-  assert.deepEqual(FACES.map(f => f.family), ['Inter', 'JetBrains Mono'])
+  assert.deepEqual(FACES.map(f => [f.family, f.style]), [['Inter', 'normal'], ['JetBrains Mono', 'normal'], ['Instrument Serif', 'normal'], ['Instrument Serif', 'italic']])
   const want = new Set(['fonts.json'])
   for (const f of FACES) {
     const bytes = fs.readFileSync(path.join(FONTS, f.file))
@@ -34,12 +34,20 @@ test('every embedded face is listed with its sha256, licence file and source, an
     assert.ok(licence.includes('SIL OPEN FONT LICENSE'), `${f.licence} is the OFL`)
     assert.ok(licence.includes(f.copyright), `${f.licence} carries "${f.copyright}"`)
     assert.match(f.licenceUrl, /^https:\/\/raw\.githubusercontent\.com\//)
-    assert.match(f.source.url, /^https:\/\/github\.com\/[^/]+\/[^/]+\/releases\/download\//)
-    assert.match(f.source.tag, /^v\d/)
-    assert.ok(f.source.url.includes(`/${f.source.tag}/`), 'the URL is the tag\'s own release asset')
+    if (f.source.tag) {
+      // a release: the tag's own asset
+      assert.match(f.source.url, /^https:\/\/github\.com\/[^/]+\/[^/]+\/releases\/download\//)
+      assert.match(f.source.tag, /^v\d/)
+      assert.ok(f.source.url.includes(`/${f.source.tag}/`), 'the URL is the tag\'s own release asset')
+    } else {
+      // a repo with no releases (Instrument Serif): the file at one pinned commit
+      assert.match(f.source.commit, /^[0-9a-f]{40}$/)
+      assert.ok(f.source.url.startsWith(`https://raw.githubusercontent.com/`) && f.source.url.includes(`/${f.source.commit}/${f.source.path}`), f.source.url)
+    }
     assert.match(f.source.downloaded, /^\d{4}-\d{2}-\d{2}$/)
-    assert.ok(f.source.path, 'the path inside the release archive')
-    assert.ok(f.version && f.weight[0] < f.weight[1])
+    assert.ok(f.source.path, 'the path inside the release archive or the repo')
+    assert.ok(f.version && f.weight[0] <= f.weight[1])
+    assert.ok(['normal', 'italic'].includes(f.style))
     want.add(f.file).add(f.licence)
   }
   const there = fs.readdirSync(FONTS).filter(n => !n.startsWith('.')).sort()
@@ -50,8 +58,8 @@ test('faceOf takes the first family of a stack and refuses one that is not embed
   assert.equal(faceOf("Inter, -apple-system, sans-serif", 'font').family, 'Inter')
   assert.equal(faceOf("'JetBrains Mono', Menlo, monospace", 'mono').family, 'JetBrains Mono')
   assert.equal(faceOf('"JetBrains Mono"', 'mono').family, 'JetBrains Mono')
-  assert.throws(() => faceOf('Georgia, serif', 'font'), { message: 'look.motion.font is "Georgia, serif": a HyperFrames shot draws only the embedded faces (Inter, JetBrains Mono). Put one of them first.' })
-  assert.throws(() => faceOf('Menlo, monospace', 'mono'), { message: 'look.motion.mono is "Menlo, monospace": a HyperFrames shot draws only the embedded faces (Inter, JetBrains Mono). Put one of them first.' })
+  assert.throws(() => faceOf('Georgia, serif', 'font'), { message: 'look.motion.font is "Georgia, serif": a HyperFrames shot draws only the embedded faces (Inter, JetBrains Mono, Instrument Serif). Put one of them first.' })
+  assert.throws(() => faceOf('Menlo, monospace', 'mono'), { message: 'look.motion.mono is "Menlo, monospace": a HyperFrames shot draws only the embedded faces (Inter, JetBrains Mono, Instrument Serif). Put one of them first.' })
   assert.throws(() => faceOf("-apple-system, Inter", 'font'), /look\.motion\.font/)
 })
 
@@ -78,6 +86,7 @@ test('fontCss declares each face from its file with its weight range and font-di
     assert.ok(b.includes(`font-family:'${f.family}'`), b)
     assert.ok(b.includes(`url(./fonts/${f.file})`), b)
     assert.ok(b.includes(`font-weight:${f.weight[0]} ${f.weight[1]}`), b)
+    assert.ok(b.includes(`font-style:${f.style}`), b)
     assert.ok(b.includes('font-display:block'), b)
   })
   const files = fontFiles()
@@ -107,4 +116,34 @@ test('a font file under _shared counts in a HyperFrames key', () => {
   assert.equal(hfSceneHash(copy(), 'A'), a, 'the same files give the same hash')
   fs.writeFileSync(path.join(hf, '_shared', 'fonts', 'x.woff2'), Buffer.from([0x77, 0x4f, 0x46, 0x32, 1, 2, 4]))
   assert.notEqual(hfSceneHash(copy(), 'A'), a)
+})
+
+// Instrument Serif: the accent of the blue stage (look.motion.hf.serif), always in italic
+const serifItalic = FACES.find(f => f.family === 'Instrument Serif' && f.style === 'italic')
+
+test('Instrument Serif comes in normal and italic, each with its own file, measured ratio and the OFL', () => {
+  const serifs = FACES.filter(f => f.family === 'Instrument Serif')
+  assert.deepEqual(serifs.map(f => [f.style, f.file]), [['normal', 'InstrumentSerif-Regular.woff2'], ['italic', 'InstrumentSerif-Italic.woff2']])
+  for (const f of serifs) {
+    assert.equal(f.licence, 'OFL-InstrumentSerif.txt')
+    assert.deepEqual(f.weight, [400, 400])
+    assert.ok(f.ratio > 0.3 && f.ratio < 0.4, `${f.style} ratio ${f.ratio}: a narrow serif`)
+  }
+})
+
+test('faceOf finds a face by family and style, and says when the style is missing', () => {
+  assert.equal(faceOf("'Instrument Serif', Georgia, serif", 'serif', 'italic'), serifItalic)
+  assert.equal(faceOf("'Instrument Serif', Georgia, serif", 'serif').style, 'normal')
+  assert.equal(faceOf('Inter', 'font').style, 'normal')
+  assert.throws(() => faceOf('Inter', 'serif', 'italic'), { message: 'look.motion.serif is "Inter": Inter is embedded only upright; the italic faces are Instrument Serif.' })
+})
+
+test('missingGlyphs on the serif names what it does not draw', () => {
+  assert.deepEqual(missingGlyphs('one line', serifItalic), [])
+  assert.deepEqual(missingGlyphs('one 🚀', serifItalic), ['🚀'])
+})
+
+test('the default serif stack starts with the embedded italic serif', () => {
+  assert.equal(config.look.motion.hf.serif, "'Instrument Serif', Georgia, serif")
+  assert.equal(faceOf(config.look.motion.hf.serif, 'serif', 'italic'), serifItalic)
 })

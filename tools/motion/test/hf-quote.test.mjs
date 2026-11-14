@@ -284,9 +284,9 @@ test('the Quote key covers the fonts, the browser kit and the lib helpers it rea
   for (const f of ['hf/Quote/scene.mjs', ...FACES.map(f => `hf/_shared/fonts/${f.file}`), 'hf/_shared/kit-browser.mjs', 'hf/_shared/kit.mjs', 'lib/kit/timing.mjs', 'lib/kit/tokens.mjs', 'lib/layout.mjs', 'lib/quoteMarks.mjs']) assert.ok(rel.includes(f), f)
 })
 
-test('the Quote build ships the kit files: GSAP, both faces and the kit script', async () => {
+test('the Quote build ships the kit files: GSAP, every embedded face and the kit script', async () => {
   const props = full(base)
   const { files } = await build(props, ctxOf(props))
-  assert.equal(FACES.length, 2)
+  assert.equal(FACES.length, 4)
   for (const f of ['index.html', 'vendor/gsap.min.js', 'vendor/yt-kit.js', ...FACES.map(f => `fonts/${f.file}`)]) assert.ok(f in files, f)
 })

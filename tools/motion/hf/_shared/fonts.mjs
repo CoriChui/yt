@@ -7,20 +7,25 @@ import fs from 'node:fs'
 const FONTS = new URL('./fonts/', import.meta.url)
 const data = JSON.parse(fs.readFileSync(new URL('./fonts/fonts.json', import.meta.url), 'utf8'))
 
-/** @typedef {{ family: string, file: string, weight: [number, number], version: string, copyright: string, licence: string, licenceUrl: string, source: { release: string, tag: string, url: string, archiveSha256: string, path: string, downloaded: string }, sha256: string, covers: [number, number][], ratio: number, ratioWeight: number }} Face */
+/** @typedef {{ family: string, style: 'normal' | 'italic', file: string, weight: [number, number], version: string, copyright: string, licence: string, licenceUrl: string, source: { release: string, tag: string, url: string, archiveSha256: string, path: string, downloaded: string }, sha256: string, covers: [number, number][], ratio: number, ratioWeight: number }} Face */
 
 /** @type {Face[]} */
 export const FACES = data.faces
 export const RATIO_SAMPLE = data.ratioSample
 
-const names = () => FACES.map(f => f.family).join(', ')
+const names = (faces = FACES) => [...new Set(faces.map(f => f.family))].join(', ')
 const firstFamily = stack => String(stack ?? '').split(',')[0].trim().replace(/^(['"])(.*)\1$/, '$2').trim()
 
-/** The face a font stack draws with: its first family, which must be embedded. `key` is the look.motion key it came from. */
-export function faceOf(stack, key) {
+/**
+ * The face a font stack draws with: its first family in `style` ('normal' or 'italic'), which must be embedded. `key` is
+ * the look.motion key it came from.
+ */
+export function faceOf(stack, key, style = 'normal') {
   const first = firstFamily(stack).toLowerCase()
-  const face = FACES.find(f => f.family.toLowerCase() === first)
-  if (!face) throw new Error(`look.motion.${key} is "${stack}": a HyperFrames shot draws only the embedded faces (${names()}). Put one of them first.`)
+  const family = FACES.filter(f => f.family.toLowerCase() === first)
+  if (!family.length) throw new Error(`look.motion.${key} is "${stack}": a HyperFrames shot draws only the embedded faces (${names()}). Put one of them first.`)
+  const face = family.find(f => f.style === style)
+  if (!face) throw new Error(`look.motion.${key} is "${stack}": ${family[0].family} is embedded only ${family.map(f => (f.style === 'normal' ? 'upright' : f.style)).join(' and ')}; the ${style} faces are ${names(FACES.filter(f => f.style === style))}.`)
   return face
 }
 
@@ -35,7 +40,7 @@ const FORMAT = { '.woff2': 'woff2', '.woff': 'woff', '.ttf': 'truetype', '.otf':
 export function fontCss() {
   return FACES.map(f => {
     const format = FORMAT[f.file.slice(f.file.lastIndexOf('.'))]
-    return `@font-face{font-family:'${f.family}';src:url(./fonts/${f.file}) format('${format}');font-weight:${f.weight[0]} ${f.weight[1]};font-style:normal;font-display:block}`
+    return `@font-face{font-family:'${f.family}';src:url(./fonts/${f.file}) format('${format}');font-weight:${f.weight[0]} ${f.weight[1]};font-style:${f.style};font-display:block}`
   }).join('\n')
 }
 

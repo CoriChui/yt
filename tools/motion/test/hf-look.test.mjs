@@ -85,3 +85,22 @@ test('the blue backdrop has four stops; a look without lit and mid keeps the two
   assert.ok(html.includes('html,body{margin:0;background:#0b1a6b}'))
   assert.ok(page(ctx(partA)).includes('radial-gradient(ellipse at 50% 45%, #26272b 0%, #151618 100%)'))
 })
+
+test('the blue stage look carries the italic serif: serifFace, --serif, and a sentence for a serif that is not embedded', () => {
+  const l = lookOf(blue)
+  assert.equal(l.serifFace.family, 'Instrument Serif')
+  assert.equal(l.serifFace.style, 'italic')
+  assert.ok(cssVars(l).includes("--serif:'Instrument Serif'"))
+  assert.equal(lookOf(partA).serifFace, undefined)
+  assert.ok(!cssVars(lookOf(partA)).includes('--serif'))
+  assert.match(lookProblems({ ...blue, serif: 'Georgia, serif' }).join('\n'), /look\.motion\.serif is "Georgia, serif"/)
+})
+
+test('a kit page carries the .accent and .serif rules and ships the serif files', async () => {
+  const { kitPage, kitFiles } = await import('../hf/_shared/kit.mjs')
+  const html = kitPage(ctx(blue), {})
+  assert.ok(html.includes('.accent{font-family:var(--serif);font-style:italic;font-weight:400;color:var(--c-accent)}'))
+  assert.ok(html.includes('.serif{font-family:var(--serif);font-style:italic;font-weight:400}'))
+  const files = Object.keys(await kitFiles())
+  for (const f of ['fonts/InstrumentSerif-Regular.woff2', 'fonts/InstrumentSerif-Italic.woff2']) assert.ok(files.includes(f), f)
+})

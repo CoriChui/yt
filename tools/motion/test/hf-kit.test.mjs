@@ -128,8 +128,9 @@ test('kitPage loads the kit script and schedules from the tokens, then runs the 
 
 test('every font-family in the page is an embedded face', () => {
   const html = kitPage(ctx(), { body: headingHtml('A title') + wordsHtml('one') })
-  const families = [...html.matchAll(/font-family:\s*([^;}]+)/g)].map(m => m[1].trim().replace(/^(['"])(.*)\1$/, '$2'))
-  assert.ok(families.length >= FACES.length + 1)
+  // var(--serif) is the accent face; --serif itself is written only from an embedded face (hf-look.test.mjs)
+  const families = [...html.matchAll(/font-family:\s*([^;}]+)/g)].map(m => m[1].trim().replace(/^(['"])(.*)\1$/, '$2')).filter(f => f !== 'var(--serif)')
+  assert.ok(families.length >= new Set(FACES.map(f => f.family)).size + 1)
   for (const f of families) assert.ok(FACES.some(x => x.family === f), `font-family ${f} is not embedded`)
   assert.ok(html.includes("#root{font-family:'Inter'}"), 'the root draws with the look face only')
   assert.ok(!/font:\s/.test(html), 'no font shorthand that could name a system face')
@@ -156,7 +157,7 @@ test('kitPage draws the lib backdrop with its edge colour, the grid when it is o
 
 test('kitFiles gives GSAP, the fonts and the kit bundle, which defines window.YtKit.schedule', async () => {
   const files = await kitFiles()
-  assert.deepEqual(Object.keys(files).sort(), ['fonts/Inter.woff2', 'fonts/JetBrainsMono.ttf', 'vendor/gsap.min.js', 'vendor/yt-kit.js'])
+  assert.deepEqual(Object.keys(files).sort(), ['fonts/InstrumentSerif-Italic.woff2', 'fonts/InstrumentSerif-Regular.woff2', 'fonts/Inter.woff2', 'fonts/JetBrainsMono.ttf', 'vendor/gsap.min.js', 'vendor/yt-kit.js'])
   for (const v of Object.values(files)) assert.ok(Buffer.isBuffer(v))
   assert.equal(await kitFiles().then(f => f['vendor/yt-kit.js']), files['vendor/yt-kit.js'], 'one bundle a process')
   const window = {}
