@@ -53,9 +53,12 @@ test('readRecord: null when missing, the object when there, a plain error naming
 test('exportRecordProblem: each stale or failing record is one problem ending in the command; a fresh pass is none', () => {
   const rec = { file: '/e/ep.mov', size: 10, mtimeMs: 5, cutHash: 'c1', pass: true };
   const stat = { size: 10, mtimeMs: 5 };
-  const fresh = { record: rec, cutHash: 'c1', stat, newest: '/e/ep.mov' };
+  const fresh = { record: rec, cutHash: 'c1', stat, newest: { file: '/e/ep.mov', mtimeMs: 5 } };
   assert.equal(exportRecordProblem(fresh), null);
   assert.equal(exportRecordProblem({ ...fresh, newest: null }), null);
+  // the checked file lives outside the export folder, or an older file sits there: not a newer export
+  assert.equal(exportRecordProblem({ ...fresh, newest: { file: '/e/old.mov', mtimeMs: 4 } }), null);
+  assert.equal(exportRecordProblem({ ...fresh, newest: { file: '/e/same-time.mov', mtimeMs: 5 } }), null);
   const cases = [
     [{ record: null }, /no export check on record/],
     [{ record: { ...rec, pass: false } }, /the last export check failed \(\/e\/ep\.mov\)/],
@@ -63,7 +66,7 @@ test('exportRecordProblem: each stale or failing record is one problem ending in
     [{ stat: null }, /\/e\/ep\.mov is gone/],
     [{ stat: { size: 11, mtimeMs: 5 } }, /\/e\/ep\.mov changed since it was checked/],
     [{ stat: { size: 10, mtimeMs: 6 } }, /changed since it was checked/],
-    [{ newest: '/e/ep2.mov' }, /a newer export \/e\/ep2\.mov is not checked/],
+    [{ newest: { file: '/e/ep2.mov', mtimeMs: 6 } }, /a newer export \/e\/ep2\.mov is not checked/],
   ];
   for (const [over, re] of cases) {
     const p = exportRecordProblem({ ...fresh, ...over });

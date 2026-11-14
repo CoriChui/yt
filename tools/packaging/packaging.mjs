@@ -139,8 +139,10 @@ function exportCheckProblem({ root, config, raw, file }) {
     return `${e.message}; run yt export check`;
   }
   const st = record?.file && fs.existsSync(record.file) ? fs.statSync(record.file) : null;
+  const latest = newestExport(exportDir(config)).file;
+  const newest = latest ? { file: latest, mtimeMs: fs.statSync(latest).mtimeMs } : null;
   return exportRecordProblem({
-    record, cutHash: cutStampOf({ raw, file, root }), stat: st && { size: st.size, mtimeMs: st.mtimeMs }, newest: newestExport(exportDir(config)).file ?? null,
+    record, cutHash: cutStampOf({ raw, file, root }), stat: st && { size: st.size, mtimeMs: st.mtimeMs }, newest,
   });
 }
 
