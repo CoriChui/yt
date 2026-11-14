@@ -70,7 +70,7 @@ An angle that wins clicks, talk and attention is safe to lead with; one that win
 - Median ending (last story beat to last frame) 58 s, range 15 to 100 s.
 - The order that works: the last story beat shown and held, one short statement, a wordless tail on a designed image. The strongest end on the result held with nothing said over it.
 - The cliff is at credits or a sponsor read, not the last story beat. Stacked asks keep attention at the floor.
-- A question to viewers comes before the sign-off, never as the last line. AI-use disclosure goes before the close, never as the last words.
+- A question to viewers comes before the sign-off, never as the last line.
 
 ## Unfinished work
 

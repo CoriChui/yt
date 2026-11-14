@@ -19,14 +19,14 @@ Where a check enforces a rule, the check is named in brackets. Some named checks
 - Check every voice line against the record: times from session logs, numbers from test or judge runs, who typed what from the panes.
 - A capture gap is said once, in the voice or the description. Never cover it with other footage dressed up as the missing moment.
 - A made-up picture (an illustration of bytes, a layout, numbers) says "illustration" inside the graphic's own heading.
-- Joke pictures from an image tool are fine when the description says how they were made. Never name the tool.
+- Joke pictures from an image tool need no line in the description. A photo-real one gets the upload box (see Disclosure). Never name the tool.
 - A number is spoken only when the picture shows it. [yt build: story]
 
 ## Disclosure
 
-- AI use is always disclosed: spoken in the video before the close, and in the description. Never as the last words of the video. [yt packaging check]
+- No AI-use disclosure: no line in the voice, no sentence in the description. The owner's call for the whole channel (2026-11-15).
+- Realistic AI-made media a viewer could take for real (a line in the owner's cloned voice, a photo-real generated clip or picture) means the owner ticks YouTube's "Altered or synthetic content" box at upload. Mark its beat with `synthetic` in the cut list. Stylized or plainly unreal pictures and the things the agents built do not count. [yt packaging check]
 - Never name the AI model or the vendor product in the title, thumbnail or description. [yt packaging check]
-- The disclosure wording lives in video.json and the owner approves it per video.
 
 ## Privacy and secrets
 

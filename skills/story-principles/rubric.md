@@ -13,7 +13,7 @@ The weights follow the evidence in `SKILL.md` (clicks, comments, replay peaks). 
 | Designed explanations | 10 | every mechanism has a diagram, animation or annotated picture, right before its result | dense tech over plain footage |
 | Clarity for a newcomer | 10 | a stranger can say what was built, under what limit, and what went wrong | jargon without pictures |
 | Voice with reasons | 8 | results told with consequence, because/but/so, no status lines | a chain of facts and status words |
-| Honesty and proof | 10 | one proof beat for the claim, one line and visual for the method, disclosure, no re-enacting | proof missing, or the method takes a whole section |
+| Honesty and proof | 10 | one proof beat for the claim, one line and visual for the method, no re-enacting | proof missing, or the method takes a whole section |
 | Pacing and polish | 6 | no dips on plain footage or end cards, readable at phone size | long cards, unreadable text, glitches |
 | Packaging fit | 4 | title and thumbnail promise exactly what the video delivers, 3 to 6 words, no split screen | clickbait or a promise the video breaks |
 

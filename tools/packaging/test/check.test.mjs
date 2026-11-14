@@ -1,6 +1,7 @@
 // yt packaging check: one test per rule the owner holds before an upload, plus a clean set that passes.
 // Every failure names where it is: the title, a line of the description, the thumbnail, the pinned
-// question, a chapter, or a beat at its timeline time.
+// question, a chapter, or a beat at its timeline time. The channel adds no AI-use disclosure (owner,
+// 2026-11-15): a beat marked synthetic only gets a warning to tick the platform's box at upload.
 import assert from 'node:assert/strict'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -9,21 +10,19 @@ import { test } from 'node:test'
 
 import { makerName, runtimeName } from '../../core/lib/foundation.mjs'
 import { loadConfig } from '../../core/lib/project.mjs'
-import { checkPackaging, musicCheck, privacyWords, vendorWords } from '../lib/check.mjs'
+import { checkPackaging, musicCheck, privacyWords, syntheticWarnings, vendorWords } from '../lib/check.mjs'
 
 const { config: defaults } = loadConfig(null)
-const SPOKEN = 'AI agents did the building. The calls and the voice are mine.'
-const DESC_LINE = 'Made with AI agents. The voice and the decisions are mine.'
-const config = { ...defaults, disclosure: { spoken: SPOKEN, description: DESC_LINE } }
+const config = defaults
 
 const beat = (scene, label, dur, voice) => ({ scene, label, placeholder: dur, ...(voice ? { voice } : {}) })
-// 60 s: the disclosure at 0:30, then a closing line at 0:40, then 15 s of the timer running
+// 60 s: a closing line at 0:40, then 15 s of the timer running
 const CUT = {
   name: 'Pk', fps: 30, media: {},
   beats: [
     beat('S01 Hook', 'Open', 12, 'It counts down.'),
     beat('S02 Build', 'Spec', 18, 'The spec was one page.'),
-    beat('S03 End', 'Disclose', 10, SPOKEN),
+    beat('S03 End', 'Made', 10, 'AI agents did the building.'),
     beat('S03 End', 'Close', 5, 'Now it rings.'),
     beat('S03 End', 'Runs', 15),
   ],
@@ -37,11 +36,11 @@ const UPLOAD = {
   pinned: 'Which key would you add to the timer?',
   synthetic: { answer: 'no', why: 'Everything shown is real footage of the build.' },
 }
-const DESCRIPTION = `A timer from a one-page spec, built live.\n\n${DESC_LINE}\n\n0:00 Hook\n0:12 Build\n0:30 End\n`
+const DESCRIPTION = `A timer from a one-page spec, built live.\n\n0:00 Hook\n0:12 Build\n0:30 End\n`
 const clone = (x) => JSON.parse(JSON.stringify(x))
 
-function run({ upload = UPLOAD, description = DESCRIPTION, cut = CUT, privacy = [], cfg = config, thumb = { width: 1280, height: 720 }, thumbnailOcr, voice, footageDates } = {}) {
-  return checkPackaging({ upload: clone(upload), description, cut: clone(cut), config: cfg, thumbnail: thumb, privacy, thumbnailOcr, voice, footageDates })
+function run({ upload = UPLOAD, description = DESCRIPTION, cut = CUT, privacy = [], cfg = config, thumb = { width: 1280, height: 720 }, thumbnailOcr, footageDates } = {}) {
+  return checkPackaging({ upload: clone(upload), description, cut: clone(cut), config: cfg, thumbnail: thumb, privacy, thumbnailOcr, footageDates })
 }
 const where = (problems) => problems.map((p) => `${p.where}: ${p.message}`).join('\n')
 
@@ -52,7 +51,7 @@ test('a clean set passes', () => {
 test('a model or vendor name in the title, the description or the thumbnail text fails, naming where', () => {
   assert.match(where(run({ upload: { ...UPLOAD, title: 'ChatGPT built my timer' } })), /^title: names an AI model or vendor \(ChatGPT\)/m)
   assert.match(where(run({ upload: { ...UPLOAD, thumbnailText: 'OPUS 5.5 DID IT' } })), /^thumbnail text: names an AI model or vendor \(Opus 5\.5\)/m)
-  const desc = `A timer.\n${DESC_LINE}\nBuilt with ${runtimeName()} help.\n`
+  const desc = `A timer.\nMade with AI agents.\nBuilt with ${runtimeName()} help.\n`
   assert.match(where(run({ description: desc })), /^description line 3: names an AI model or vendor/m)
 })
 
@@ -64,26 +63,12 @@ test('the vendor list holds the runtime name, the blur words and the config list
   assert.ok(!config.packaging.vendorNames.some((w) => w.toLowerCase().includes(runtimeName())))
 })
 
-test('the disclosure missing from the description fails', () => {
-  assert.match(where(run({ description: 'A timer from a one-page spec.\n' })), /^description: the disclosure from video\.json is not in it/m)
-  assert.match(where(run({ cfg: { ...config, disclosure: {} } })), /video\.json: no disclosure\.description/)
-})
-
-test('the disclosure not spoken, spoken in the close, or spoken as the last words fails with its timeline time', () => {
-  const none = clone(CUT)
-  none.beats[2].voice = 'Here is how it was made.'
-  assert.match(where(run({ cut: none })), /^voice: the spoken disclosure from video\.json is in no beat's voice line/m)
-
-  // moved into the last 20 s: the beat at 0:45
-  const late = clone(CUT)
-  late.beats[2].voice = 'It was built in a day.'
-  late.beats[4].voice = `${SPOKEN} Thanks.`
-  assert.match(where(run({ cut: late })), /^voice: beat 5 "Runs" at 0:45\.0: the disclosure is spoken in the last 20 s; move it before 0:40\.0/m)
-
-  const last = clone(CUT)
-  last.beats[3].voice = ''
-  const r = where(run({ cut: last }))
-  assert.match(r, /^voice: beat 3 "Disclose" at 0:30\.0: the disclosure is the last thing said; end on the artifact instead/m)
+test('no disclosure is asked for: no disclosure block, no line in the description, none in the voice', () => {
+  const cut = clone(CUT)
+  cut.beats[2].voice = 'Here is how it was made.'
+  assert.deepEqual(run({ cut, cfg: { ...config, disclosure: undefined } }), [])
+  // an old video.json with a disclosure block changes nothing
+  assert.deepEqual(run({ cut, cfg: { ...config, disclosure: { spoken: 'x', description: 'y' } } }), [])
 })
 
 test('a privacy word from the owner list fails wherever it is, and the list must be outside the repo', () => {
@@ -99,7 +84,7 @@ test('a privacy word from the owner list fails wherever it is, and the list must
 
 test('an em-dash or a stock phrase fails, naming the field and line', () => {
   assert.match(where(run({ upload: { ...UPLOAD, title: 'A timer \u2014 from a spec' } })), /^title: an em-dash/m)
-  assert.match(where(run({ description: `Let's dive into a timer.\n${DESC_LINE}\n` })), /^description line 1: a stock phrase \("dive into"\)/m)
+  assert.match(where(run({ description: `Let's dive into a timer.\nMade with AI agents.\n` })), /^description line 1: a stock phrase \("dive into"\)/m)
   assert.match(where(run({ upload: { ...UPLOAD, chapters: ['0:00 Hook', '0:12 Build', '0:30 The end \u2014 rings'] } })), /^chapter 3: an em-dash/m)
 })
 
@@ -146,43 +131,33 @@ test('the text read off the thumbnail image gets the same rules, and words not i
 })
 
 test('chapters are checked where the platform reads them: the description', () => {
-  const desc = (lines) => `A timer.\n\n${DESC_LINE}\n\n${lines.join('\n')}\n`
+  const desc = (lines) => `A timer.\n\n${lines.join('\n')}\n`
   const two = where(run({ description: desc(['0:00 Intro', '0:03 Middle']) }))
   assert.match(two, /^description chapters: 2 chapters; the platform needs at least 3/m)
   assert.match(two, /^description chapters: chapter 1 "Intro" at 0:00 is 3 s long/m)
   assert.match(two, /^description chapters: "0:12 Build" from upload\.json is not in the description/m)
-  assert.match(where(run({ description: `A timer.\n\n${DESC_LINE}\n` })), /^description chapters: none; the platform reads chapters from the description/m)
+  assert.match(where(run({ description: 'A timer.\n' })), /^description chapters: none; the platform reads chapters from the description/m)
   const late = where(run({ upload: { ...UPLOAD, chapters: ['0:00 Hook', '0:12 Build', '0:30 End', '1:30 Later'] }, description: desc(['0:00 Hook', '0:12 Build', '0:30 End', '1:30 Later']) }))
   assert.match(late, /^chapters: chapter 4 "Later" at 1:30 starts after the video ends at 1:00/m)
   assert.match(late, /^description chapters: chapter 4 "Later" at 1:30 starts after the video ends at 1:00/m)
 })
 
-test('the disclosure in the description must stand as written, not inside a sentence that changes it', () => {
-  assert.match(where(run({ description: `A timer.\n${DESC_LINE} Not.\n\n0:00 Hook\n0:12 Build\n0:30 End\n` })), /^description: the disclosure from video\.json/m)
-  assert.match(where(run({ description: `A timer. It is a lie that ${DESC_LINE}\n\n0:00 Hook\n0:12 Build\n0:30 End\n` })), /^description: the disclosure from video\.json/m)
-  // across a line break and with curly quotes it still counts
-  assert.deepEqual(run({ description: `A timer.\n\nMade with AI agents.\nThe voice and the decisions are mine.\n\n0:00 Hook\n0:12 Build\n0:30 End\n` }), [])
+test('beats marked synthetic: one warning naming each beat, its timeline time and what is synthetic', () => {
+  const cut = clone(CUT)
+  cut.beats[1].synthetic = 'cloned voice on this line'
+  cut.beats[4].synthetic = 'generated clip'
+  const w = syntheticWarnings(cut, config)
+  assert.equal(w.length, 1)
+  assert.equal(w[0], `tick 'Altered or synthetic content' in YouTube Studio at upload: beat 2 "Spec" at 0:12.0 (cloned voice on this line); beat 5 "Runs" at 0:45.0 (generated clip)`)
+  // a warning, never a problem: the check still passes
+  assert.deepEqual(run({ cut }), [])
 })
 
-test('with the voice timed, the disclosure is placed where its words are said, not where its beat starts', () => {
-  const cut = clone(CUT)
-  cut.beats[2].voice = `Here is one more thing. ${SPOKEN}`
-  const cfg = { ...config, packaging: { ...config.packaging, closeSec: 25 } }
-  // untimed: the beat starts at 0:30, before the close at 0:35
-  assert.deepEqual(run({ cut, cfg }), [])
-  const w = (word, start) => ({ word, start, end: start + 0.4 })
-  const words = [
-    ...'Here is one more thing.'.split(' ').map((x, k) => w(x, 20 + k * 1.2)),
-    ...SPOKEN.split(' ').map((x, k) => w(x, 26 + k * 0.25)),
-  ]
-  const spans = [
-    { beat: 1, voice: 'It counts down.', from: 1, to: 2 },
-    { beat: 2, voice: 'The spec was one page.', from: 5, to: 7 },
-    { beat: 3, voice: cut.beats[2].voice, from: 20, to: words.at(-1).end },
-    { beat: 4, voice: 'Now it rings.', from: 40, to: 41 },
-  ]
-  const r = where(run({ cut, cfg, voice: { spans, words, lead: 0.25, tail: 0.3 } }))
-  assert.match(r, /^voice: beat 3 "Disclose" at 0:30\.0: the disclosure is said at 0:36\.\d, in the last 25 s; move it before 0:35\.0/m)
+test('no beat marked synthetic: no warning', () => {
+  assert.deepEqual(syntheticWarnings(clone(CUT), config), [])
+  const blank = clone(CUT)
+  blank.beats[0].synthetic = '  '
+  assert.deepEqual(syntheticWarnings(blank, config), [])
 })
 
 test('footage dates: a recording from another day is an error unless the voice or the description says so', () => {

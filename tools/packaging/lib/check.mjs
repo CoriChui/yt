@@ -1,9 +1,8 @@
 // The packaging check, run before the owner uploads. It holds the rules from AGENTS.md (Disclosure,
 // Privacy, Outward text) and the platform's own: no AI model or vendor name in the title, the description
-// or the thumbnail text; the disclosure in the description and spoken before the close, never as the last
-// words; no private word; no em-dash or stock phrase; the title within its limit; chapters the platform
+// or the thumbnail text; no private word; no em-dash or stock phrase; the title within its limit; chapters the platform
 // shows, in the description where it reads them; the same rules on the text read off the thumbnail; an answer to the synthetic or altered content question; a 1280x720 thumbnail. Every problem
-// names where it is. Pure: the CLI reads the files.
+// names where it is. Beats marked `synthetic` get a warning that never blocks. Pure: the CLI reads the files.
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -12,7 +11,6 @@ import { expandHome } from '../../core/lib/project.mjs';
 import { findEmDashes } from '../../core/lib/text-rules.mjs';
 import { readCut } from '../../roughcut/lib/cut.mjs';
 import { footageProblems } from '../../roughcut/lib/footage-dates.mjs';
-import { voicePieces } from '../../audio/lib/retime.mjs';
 import { musicIndexNote, musicNotes, musicRoots } from '../../audio/lib/mixcheck.mjs';
 import { musicSettings } from '../../audio/lib/music-library.mjs';
 import { leakFlat, leakHits, leakKey, parseLeakWords } from '../../roughcut/lib/leak-words.mjs';
@@ -103,64 +101,19 @@ function textProblems(where, text, rules) {
 }
 
 const flat = (s) => String(s ?? '').toLowerCase().replace(/[‘’]/g, "'").replace(/\s+/g, ' ').trim();
-
-/**
- * True when the disclosure stands in the text as written: as whole lines, so nothing on its lines can change
- * what it says ("...are mine. Not." does not count). It may wrap over several lines.
- */
-export function hasDisclosure(text, disclosure) {
-  const want = flat(disclosure);
-  const lines = String(text ?? '').split('\n').map(flat);
-  for (let i = 0; i < lines.length; i++) {
-    let got = '';
-    for (let j = i; j < lines.length && lines[j] && got.length < want.length; j++) {
-      got = got ? `${got} ${lines[j]}` : lines[j];
-      if (got === want) return true;
-    }
-  }
-  return false;
-}
 const tokens = (s) => String(s ?? '').toLowerCase().replace(/[‘’']/g, '').match(/[a-z0-9]+/g) ?? [];
 
 /**
- * The timeline time word number k of beat i's voice line is said, from the timed voice (the same pieces the
- * voice track has): the k-th heard word inside the beat's span, or a share of the span when the words are
- * not given. null when the beat's line was not heard.
+ * Beats marked `synthetic` (realistic AI-made media a viewer could take for real): one warning naming each
+ * beat at its timeline time and what is synthetic, or none. The warning never blocks: the owner ticks the
+ * platform's box at upload, and nothing goes in the voice or the description for it.
  */
-function saidAt(raw, read, voice, i, k, n) {
-  const pieces = voicePieces(raw, read, voice.spans, { lead: voice.lead, tail: voice.tail, joinGap: voice.joinGap });
-  const p = pieces.find((x) => x.beat === i + 1);
-  if (!p) return null;
-  const inSpan = (voice.words ?? []).filter((w) => w.start >= p.from - 1e-6 && w.start <= p.to + 1e-6 && tokens(w.word).length);
-  const sec = inSpan.length ? inSpan[Math.min(k, inSpan.length - 1)].start : p.from + ((p.to - p.from) * k) / Math.max(1, n);
-  return p.toTimeline(sec);
-}
-
-/**
- * Where the spoken disclosure is in the cut's voice lines, by timeline time. voice: { spans, words, lead, tail }
- * once yt audio retime has timed the recording (spans placed on this cut); then the time is when its first
- * word is said, else the start of its beat.
- */
-function spokenProblems(raw, config, closeSec, voice = null) {
-  const spoken = config.disclosure?.spoken;
-  if (!spoken) return [{ where: 'video.json', message: 'no disclosure.spoken; the owner approves the spoken wording per video' }];
-  const read = readCut(raw, { config });
-  const starts = timelineStarts(read);
-  const said = raw.beats.flatMap((b, i) => tokens(b.voice).map((w, k) => ({ w, i, k })));
-  const want = tokens(spoken);
-  let at = -1;
-  for (let k = 0; k + want.length <= said.length && at < 0; k++) if (want.every((w, j) => said[k + j].w === w)) at = k;
-  if (at < 0) return [{ where: 'voice', message: "the spoken disclosure from video.json is in no beat's voice line; say it before the close" }];
-  const i = said[at].i;
-  const beat = `beat ${i + 1}${raw.beats[i].label ? ` "${raw.beats[i].label}"` : ''} at ${fmtTimeline(starts[i].start)}`;
-  const closeAt = starts.at(-1).end - closeSec;
-  const timed = voice ? saidAt(raw, read, voice, i, said[at].k, tokens(raw.beats[i].voice).length) : null;
-  const out = [];
-  if (timed != null) {
-    if (timed >= closeAt - 1e-6) out.push({ where: 'voice', message: `${beat}: the disclosure is said at ${fmtTimeline(timed)}, in the last ${closeSec} s; move it before ${fmtTimeline(Math.max(0, closeAt))}` });
-  } else if (starts[i].start >= closeAt - 1e-6) out.push({ where: 'voice', message: `${beat}: the disclosure is spoken in the last ${closeSec} s; move it before ${fmtTimeline(Math.max(0, closeAt))}` });
-  if (at + want.length === said.length) out.push({ where: 'voice', message: `${beat}: the disclosure is the last thing said; end on the artifact instead` });
-  return out;
+export function syntheticWarnings(cut, config) {
+  const marked = (cut?.beats ?? []).map((b, i) => ({ b, i })).filter(({ b }) => typeof b?.synthetic === 'string' && b.synthetic.trim());
+  if (!marked.length) return [];
+  const starts = timelineStarts(readCut(cut, { config }));
+  const what = marked.map(({ b, i }) => `beat ${i + 1}${b.label ? ` "${b.label}"` : ''} at ${fmtTimeline(starts[i].start)} (${b.synthetic.trim()})`);
+  return [`tick 'Altered or synthetic content' in YouTube Studio at upload: ${what.join('; ')}`];
 }
 
 /** The chapter lines in the description (the platform reads chapters there), checked, and upload.chapters found in them. */
@@ -191,10 +144,9 @@ function imageProblems(lines, thumbnailText, rules) {
  * upload: packaging/upload.json. description: the description file's text, or null when it is missing.
  * cut: the raw cut list. thumbnail: { width, height } of the image, or null when it is missing. privacy:
  * the owner's private words. thumbnailOcr: the text lines read off the thumbnail image (null: not read).
- * voice: { spans, words, lead, tail } once the voice is timed (spans placed on this cut), else null.
  * Returns [{ where, message }], empty when the set may go up.
  */
-export function checkPackaging({ upload, description, cut, config, thumbnail, privacy = [], thumbnailOcr = null, voice = null, footageDates = null }) {
+export function checkPackaging({ upload, description, cut, config, thumbnail, privacy = [], thumbnailOcr = null, footageDates = null }) {
   const pk = config.packaging ?? {};
   const rules = { vendors: vendorWords(config), privacy, stock: pk.stockPhrases ?? [] };
   const out = [];
@@ -204,13 +156,8 @@ export function checkPackaging({ upload, description, cut, config, thumbnail, pr
   out.push(...textProblems('title', title, rules));
 
   if (description == null) out.push({ where: 'description', message: `no ${upload.description ?? 'description file'} next to upload.json` });
-  else {
-    out.push(...textProblems('description', description, rules));
-    if (!config.disclosure?.description) out.push({ where: 'video.json', message: 'no disclosure.description; the owner approves the wording per video' });
-    else if (!hasDisclosure(description, config.disclosure.description)) out.push({ where: 'description', message: 'the disclosure from video.json is not in it on its own lines; paste it as written there, with nothing else on its lines' });
-  }
+  else out.push(...textProblems('description', description, rules));
 
-  out.push(...spokenProblems(cut, config, pk.closeSec ?? 20, voice));
   // a recording from another day than the story is said in the voice or the description (a warning in yt cut honesty, an error here)
   if (footageDates) out.push(...footageProblems(cut, { config, dates: footageDates, description }).map((message) => ({ where: 'footage dates', message: message.replace(/^footage dates: /, '') })));
 

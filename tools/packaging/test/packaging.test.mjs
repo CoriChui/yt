@@ -14,23 +14,21 @@ const yt = join(here, '..', '..', 'yt', 'yt.mjs')
 const ffmpegOk = spawnSync('ffmpeg', ['-version']).status === 0
 const fakeOcr = join(here, '..', '..', 'roughcut', 'test', 'fixtures', 'fake-ocr.mjs')
 
-const SPOKEN = 'AI agents did the building. The calls and the voice are mine.'
-const DESC = 'Made with AI agents. The voice and the decisions are mine.'
-
-function folder({ size = '1280x720', ocrText = 'ONE PAGE' } = {}) {
+function folder({ size = '1280x720', ocrText = 'ONE PAGE', synthetic } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'yt-pack-'))
   const root = join(dir, 'video')
   mkdirSync(join(root, 'packaging'), { recursive: true })
   const words = join(dir, 'private-words.txt')
   writeFileSync(words, 'wonderland\n')
-  writeFileSync(join(root, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'p1' }, paths: { outputBase: join(dir, 'Movies') }, disclosure: { spoken: SPOKEN, description: DESC }, packaging: { privacyWordsFile: words } }))
+  // an old disclosure block in video.json still loads under the strict config check; nothing uses it
+  writeFileSync(join(root, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'p1' }, paths: { outputBase: join(dir, 'Movies') }, disclosure: { spoken: 'AI agents did the building.', description: 'Made with AI agents.' }, packaging: { privacyWordsFile: words } }))
   const beats = [
     { scene: 'S01 Hook', label: 'Open', placeholder: 12, voice: 'It counts down.' },
-    { scene: 'S02 Build', label: 'Spec', placeholder: 18, voice: SPOKEN },
+    { scene: 'S02 Build', label: 'Spec', placeholder: 18, voice: 'The spec was one page.', ...(synthetic ? { synthetic } : {}) },
     { scene: 'S03 End', label: 'Runs', placeholder: 30, voice: 'Now it rings.' },
   ]
   writeFileSync(join(root, 'cut.json'), JSON.stringify({ name: 'P', fps: 30, media: {}, beats }))
-  writeFileSync(join(root, 'packaging', 'description.md'), `A timer from a one-page spec.\n\n${DESC}\n\n0:00 Hook\n0:12 Build\n0:30 End\n`)
+  writeFileSync(join(root, 'packaging', 'description.md'), `A timer from a one-page spec.\n\n0:00 Hook\n0:12 Build\n0:30 End\n`)
   writeFileSync(join(root, 'packaging', 'upload.json'), JSON.stringify({ title: 'A timer from a one-page spec', description: 'description.md', thumbnail: 'thumbnail.png', thumbnailText: 'ONE PAGE', chapters: [], pinned: 'Which key would you add?', synthetic: { answer: 'no', why: 'All real footage.' } }, null, 2))
   if (ffmpegOk) assert.equal(spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', `color=c=0x101020:s=${size}:d=1`, '-frames:v', '1', join(root, 'packaging', 'thumbnail.png')]).status, 0)
   const run = (...a) => spawnSync(process.execPath, [yt, 'packaging', ...a], { cwd: root, encoding: 'utf8', env: { ...process.env, YT_PROJECT: '', YT_OCR_BIN: fakeOcr, FAKE_OCR_TEXT: ocrText } })
@@ -88,4 +86,17 @@ test('yt packaging check reads the text off the thumbnail: a vendor word only in
   assert.equal(r.status, 1, r.stdout + r.stderr)
   assert.match(r.stdout, /thumbnail image: names an AI model or vendor \(Gemini\)/)
   assert.match(r.stdout, /thumbnail image: words on the image that thumbnailText does not list \(gemini\)/)
+})
+
+test('yt packaging check prints a warning for a beat marked synthetic and still passes', { skip: !ffmpegOk && 'no ffmpeg' }, () => {
+  const f = folder({ synthetic: 'cloned voice on this line' })
+  assert.equal(f.run('chapters', '--write').status, 0)
+  const r = f.run('check')
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  assert.match(r.stdout, /warning: tick 'Altered or synthetic content' in YouTube Studio at upload: beat 2 "Spec" at 0:12\.0 \(cloned voice on this line\)/)
+  assert.match(r.stdout, /passed/)
+  // no beat marked: no warning
+  const clean = folder()
+  assert.equal(clean.run('chapters', '--write').status, 0)
+  assert.doesNotMatch(clean.run('check').stdout, /warning:/)
 })
