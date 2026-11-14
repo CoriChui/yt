@@ -17,8 +17,9 @@
 // beats 1-based and inclusive, candidates by music index id with a suggested in-point in seconds. Nothing in it is a pick.
 //
 // The sound plan (written by /yt:sfx) is read from <output>/audio/sfx-proposal.json as { cues: [{ at, beat, moment, role,
-// candidates: [{ id }] }] }: at in timeline seconds, moment the story moment the cue would mark, candidates by sound index id.
-// Each shows on the sound lane as a dashed mark until a cue is made from it. Nothing in it is a pick.
+// candidates: [{ id }] }], stamp }: at in timeline seconds, moment the story moment the cue would mark, candidates by sound index id.
+// Each shows on the sound lane as a dashed mark until a cue is made from it. Nothing in it is a pick. stamp is the cut's stamp
+// when the plan was made; another stamp (a retime since) or none gets one log line, since the times may be old.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -43,7 +44,7 @@ import { PICKS_VERSION, diffPicks, matchCues, picksPath, readPicks, writePicks }
 import { SOUND_TYPES, json, notFound, readBody, send, startTokenServer } from './lib/sfx-server.mjs';
 import { studioPage } from './lib/sfx-studio-page.mjs';
 import { RECORDING, parseSources, reindex } from './sfx.mjs';
-import { budgetSettings } from './lib/sfx-budget.mjs';
+import { budgetSettings, planStampNote } from './lib/sfx-budget.mjs';
 
 const GAIN = -6;
 const round3 = (x) => Math.round(x * 1000) / 1000;
@@ -218,7 +219,7 @@ function readProposal(config, beatCount, entries, log) {
  * candidates: [id] }, keeping only cues inside the cut that say their moment, and candidates that are in the sound index. No
  * file: none. A cue left out is counted in one log line.
  */
-function readSfxProposal(config, total, entries, log) {
+function readSfxProposal(config, total, entries, log, stamp = null) {
   const file = path.join(config.paths.output, 'audio', 'sfx-proposal.json');
   if (!fs.existsSync(file)) return [];
   let raw;
@@ -228,6 +229,8 @@ function readSfxProposal(config, total, entries, log) {
     log(`yt audio sfx studio: the sound plan ${file} could not be read (${e.message}); no proposed cues shown`);
     return [];
   }
+  const stale = stamp === null ? null : planStampNote(raw?.stamp, stamp);
+  if (stale) log(`yt audio sfx studio: ${stale}`);
   const out = [];
   let left = 0;
   (Array.isArray(raw?.cues) ? raw.cues : []).forEach((c, n) => {
@@ -402,7 +405,7 @@ export async function startStudio(ctx, opts = {}) {
 
   let picks = openPicks({ config, cutAbs, stamp, raw, entryOf, log });
   // the sound plan's proposed cues (/yt:sfx); a proposal index is kept on a cue made from one, so its dashed mark goes
-  const proposal = readSfxProposal(config, total, entries, log);
+  const proposal = readSfxProposal(config, total, entries, log, stamp);
   const proposalSize = proposal.reduce((m, p) => Math.max(m, p.n + 1), 0);
   const budget = budgetSettings(config);
   const changes = () => diffPicks(picks.base ?? [], picks.proposed, { entryOf, version: picks.version }).length;

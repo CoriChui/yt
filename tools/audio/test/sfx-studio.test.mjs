@@ -487,6 +487,8 @@ test('the sound plan in the studio: proposed cues with their moments, candidates
     ]);
     assert.deepEqual(D.budget, { avgPerMin: 4, maxInAnyMin: 8, maxFirstMin: 6 });
     assert.ok(logs.some((l) => /2 proposed cues? left out/.test(l)), logs.join('\n'));
+    // the plan carries no cut stamp, so the studio says it may be old
+    assert.ok(logs.some((l) => /the sound plan has no cut stamp/.test(l)), logs.join('\n'));
     // the seed carries the cut cue's moment, role and waiver
     assert.deepEqual(readPicks(s.config).proposed[0], { at: 7.5, gain: -9, pitch: 0, file: 'tick.wav', moment: 'the timer rings', role: 'reveal', qa: { allow: ['sound-budget'], why: 'the hook' }, base: 0 });
     // a proposed cue's candidates come first, marked, then the library by its role and shared words

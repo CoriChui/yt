@@ -65,7 +65,7 @@ To give it the id, run `yt audio sfx add <the filed file> --source epidemic --id
 
 - The library: `~/Movies/yt/sfx` (`audio.sfx.library`). Filed downloads sit in `inbox/<source>/` with a licence record each in `inbox/manifest.json`. The index is `index.json`.
 - The cue folder: `~/Movies/yt/sfx/assets` (`audio.sfx.dir`). A cue's `file` is a name in this folder. A sound you pick from the library is copied here when you run `apply --write`. The first `apply --write` makes the folder, so a new Mac has none until then.
-- The sound plan: `<output>/audio/sfx-proposal.json`, per video, from `/yt:sfx`. `yt audio sfx moments` counts it with the cut's own cues.
+- The sound plan: `<output>/audio/sfx-proposal.json`, per video, from `/yt:sfx`. `yt audio sfx moments` counts it with the cut's own cues. It carries the cut's stamp; after a retime, tighten or beat change, `moments` and the studio say the plan is old (its times may be off), and `/yt:sfx` makes a new one.
 - The picks: `<output>/audio/sfx-picks.json`, per video. When a new set replaces old picks, the old file is moved aside to `sfx-picks.old-<YYYYMMDD-HHMMSS>.json`. Nothing is overwritten.
 - The licence list: `assets/sfx/SOURCES.md` in the foundation repo.
 

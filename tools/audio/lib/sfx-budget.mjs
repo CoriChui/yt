@@ -167,3 +167,13 @@ export function effectMoments(cut, starts) {
   });
   return out;
 }
+
+/**
+ * What to say about a sound plan's cut stamp: null when it is the cut's stamp now, else one sentence. A plan's times are timeline
+ * times, so after a retime, tighten or any beat change its cues may sit on old times. planStamp: the plan's `stamp` (or none).
+ */
+export function planStampNote(planStamp, stamp) {
+  if (planStamp === stamp) return null;
+  if (typeof planStamp !== 'string' || !planStamp) return 'the sound plan has no cut stamp, so it may be for an earlier version of this cut; check its times, or run /yt:sfx again';
+  return 'the sound plan was made for an earlier version of this cut (a retime, tighten or beat change since); its cues may sit on old times: run /yt:sfx again';
+}

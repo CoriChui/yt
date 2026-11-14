@@ -440,3 +440,22 @@ test('sfx moments counts the sound plan with the cut: a second budget block, and
   assert.deepEqual(j.withProposal.map((m) => m.effects), [7, 0]);
   assert.ok(j.withProposalProblems.some((p) => p.rule === 'sound-budget'));
 });
+
+test('sfx moments gives the cut stamp for the plan, and warns when the plan has another stamp or none', () => {
+  const s = setup();
+  fs.writeFileSync(path.join(s.dir, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'abcdef12' }, paths: { output: s.out }, audio: { sfx: { dir: s.cues, sources: s.sources, library: s.lib } } }));
+  fs.mkdirSync(path.join(s.out, 'audio'), { recursive: true });
+  const plan = path.join(s.out, 'audio', 'sfx-proposal.json');
+  const moments = (...a) => spawnSync('node', [AUDIO, 'sfx', 'moments', ...a], { cwd: s.dir, encoding: 'utf8' });
+  const { stamp } = JSON.parse(moments('--json').stdout);
+  assert.equal(stamp, cutStampOf({ raw: s.raw, file: s.cutFile, root: s.dir }));
+  const cues = [{ at: 12, beat: 2, moment: 'the lid falls off', candidates: [] }];
+  fs.writeFileSync(plan, JSON.stringify({ stamp, cues }));
+  assert.doesNotMatch(moments().stdout, /warning: the sound plan/);
+  assert.equal(JSON.parse(moments('--json').stdout).stale, undefined);
+  fs.writeFileSync(plan, JSON.stringify({ stamp: 'old', cues }));
+  assert.match(moments().stdout, /^warning: the sound plan was made for an earlier version of this cut/m);
+  assert.match(JSON.parse(moments('--json').stdout).stale, /earlier version/);
+  fs.writeFileSync(plan, JSON.stringify({ cues }));
+  assert.match(moments().stdout, /^warning: the sound plan has no cut stamp/m);
+});
