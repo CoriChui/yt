@@ -1,0 +1,97 @@
+#!/usr/bin/env node
+// yt export check [file] [--json]   the owner's export from Resolve against the mix targets and the timeline it came from
+//
+// Without a file it takes the newest .mp4 or .mov in the export folder (export.dir, default <output>/export/). In one pass
+// over the file (mixcheck's two ffmpeg scans, no third) it judges: loudness, true peak, range, the loudest 3 s, long
+// silences and clipping (as yt audio mixcheck), the length against the newest built timeline (more than one frame off
+// fails), and the loudness steps between beats (loudness.maxStepLu; null warns on the largest). One ok/warn/fail line each,
+// timeline times only, then the summary. Any fail exits 1. The result goes to <output>/build/export-check.json, which
+// yt packaging check reads. It refuses while OBS records, for a file with no audio, and with no built timeline on record.
+// It never writes, re-muxes or normalizes the export.
+import fs from 'node:fs';
+import path from 'node:path';
+
+import { isRecording } from '../../hooks/lib/context.mjs';
+import { judgeMix, measureMix } from '../audio/lib/mixcheck.mjs';
+import { loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs';
+import { judgeLength, judgeSteps, newestExport, summary } from './lib/check.mjs';
+import { exportCheckFile, exportDir, lastTimelineFile, readRecord, writeRecord } from './lib/records.mjs';
+
+const USAGE = 'usage: yt export check [export.mp4|mov] [--json]';
+const RECORDING = 'OBS is recording; this measures sound with ffmpeg and would make the recording stutter. Run it after yt rec stop.';
+
+function fail(msg) {
+  console.error(`yt export: ${String(msg).replace(/\s*\n\s*/g, ' ')}`);
+  process.exit(1);
+}
+
+function project() {
+  let root;
+  try {
+    root = resolveProjectRoot({ cwd: process.cwd(), env: process.env });
+  } catch (e) {
+    fail(e.message);
+  }
+  if (!root) fail(`run yt export in a video folder (no video.json in ${process.cwd()} or above)`);
+  const { config } = loadConfigOrExit(root, 'yt export');
+  return { root, config };
+}
+
+function check({ root, config }, argv) {
+  const json = argv.includes('--json');
+  const unknown = argv.filter((a) => a.startsWith('--') && a !== '--json');
+  if (unknown.length) fail(`unknown option ${unknown[0]}; ${USAGE}`);
+  const pos = argv.filter((a) => !a.startsWith('--'));
+  if (pos.length > 1) fail(USAGE);
+  if (isRecording(config, root)) fail(RECORDING);
+  let timeline;
+  try {
+    timeline = readRecord(lastTimelineFile(config));
+  } catch (e) {
+    fail(e.message);
+  }
+  if (!timeline) fail(`no built timeline on record (${lastTimelineFile(config)}); run yt build first`);
+  let file;
+  if (pos[0]) {
+    file = path.resolve(pos[0]);
+    if (!fs.existsSync(file)) fail(`no such file: ${file}`);
+  } else {
+    const pick = newestExport(exportDir(config));
+    if (pick.error) fail(pick.error);
+    file = pick.file;
+  }
+  const a = config.audio;
+  let m;
+  try {
+    m = measureMix(file, a, a.mixcheck);
+  } catch (e) {
+    fail(e.message);
+  }
+  const checks = judgeMix(m, a, a.mixcheck);
+  if (!m.silent) {
+    checks.push(judgeLength(m.duration, timeline));
+    checks.push(judgeSteps(m.frames, timeline, config.loudness?.maxStepLu ?? null, config.loudness?.windowSec ?? 3));
+  }
+  const pass = !checks.some((c) => c.level === 'fail');
+  const st = fs.statSync(file);
+  writeRecord(exportCheckFile(config), {
+    file, size: st.size, mtimeMs: st.mtimeMs, cutHash: timeline.cutHash, timelineName: timeline.timelineName,
+    pass, warnings: checks.filter((c) => c.level === 'warn').length, checkedAt: new Date().toISOString(), checks,
+  });
+  if (json) {
+    console.log(JSON.stringify({ file, pass, timeline: timeline.timelineName, checks: checks.map(({ text, ...c }) => c) }, null, 2));
+  } else {
+    for (const c of checks) console.log(`${c.level.padEnd(4)}  ${c.text}`);
+    console.log(summary({ checks, file, timelineName: timeline.timelineName }));
+  }
+  process.exitCode = pass ? 0 : 1;
+}
+
+const COMMANDS = { check };
+
+const [cmd, ...rest] = process.argv.slice(2);
+if (!Object.hasOwn(COMMANDS, cmd ?? '')) {
+  console.error(USAGE);
+  process.exit(cmd ? 1 : 0);
+}
+COMMANDS[cmd](project(), rest);
