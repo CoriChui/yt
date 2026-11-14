@@ -17,9 +17,8 @@ const DEFAULTS = JSON.parse(fs.readFileSync(new URL('../../../config/defaults.js
 
 /** A gap only this much over the target is left alone: under 0.1 s it is not heard. */
 export const MIN_CLOSE_SEC = 0.1;
-/** A beat keeps this long after a sound cue in it: the cue's own sound needs room to play. */
+/** Defaults for audio.tighten.cueHoldSec and joinedSec (config/defaults.json has them with their whys). */
 export const CUE_HOLD_SEC = 0.6;
-/** The next beat goes on from this beat when its start is within this of this beat's end in the same recording. */
 export const JOINED_SEC = 0.25;
 
 const round3 = (x) => Math.round(x * 1000) / 1000;
@@ -68,14 +67,14 @@ export function tightenPlan(raw, spans, { lead, tail, config = null, cfg = confi
     const voiceEnd = a.end - starts[k].start;
     const bounds = [['keepSec after the voice', length - (voiceEnd + cfg.keepSec)], ['minBeatSec', length - cfg.minBeatSec]];
     const cue = Math.max(-Infinity, ...cueAts.filter((t) => t >= starts[k].start - 1e-9 && t < starts[k].end - 1e-9).map((t) => t - starts[k].start));
-    if (Number.isFinite(cue)) bounds.push([`the sound cue at ${cue.toFixed(2)} s into the beat`, length - (cue + CUE_HOLD_SEC)]);
+    if (Number.isFinite(cue)) bounds.push([`the sound cue at ${cue.toFixed(2)} s into the beat`, length - (cue + (cfg.cueHoldSec ?? CUE_HOLD_SEC))]);
     const [limit, room] = bounds.reduce((m, x) => (x[1] < m[1] ? x : m));
     const cutSec = Math.min(excess, room);
     if (cutSec < MIN_CLOSE_SEC) { skip(`no room: ${limit} leaves ${Math.max(0, room).toFixed(2)} s to take`); continue; }
     const cutFrames = Math.floor(cutSec * fps + 1e-6);
     const speed0 = rb.speed ?? 1;
     const nb = read.beats[k + 1];
-    const joined = nb?.kind === 'clip' && nb.src === rb.src && Math.abs(nb.inSec - (rb.inSec + rb.durSec)) <= JOINED_SEC;
+    const joined = nb?.kind === 'clip' && nb.src === rb.src && Math.abs(nb.inSec - (rb.inSec + rb.durSec)) <= (cfg.joinedSec ?? JOINED_SEC);
     let m = null;
     if (!joined) {
       const t1 = rb.inSec + length * speed0;
