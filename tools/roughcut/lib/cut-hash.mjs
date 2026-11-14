@@ -47,6 +47,7 @@ function seen(cut, b, motionShot) {
     voice: String(b?.voice ?? '').replace(/\s+/g, ' ').trim(),
     // only once set, so cuts made before yt audio retime keep their fingerprint
     ...(b?.voiceAt !== undefined ? { voiceAt: b.voiceAt } : {}),
+    ...(b?.ownSound === true ? { ownSound: true } : {}),
     shot,
   }
 }

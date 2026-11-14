@@ -4,7 +4,7 @@ Two steps between cleanup and loudness: `yt audio shape` changes the pace and th
 
 ## The order
 
-assemble, cleanup, shape, level, loudness, transcribe, script-check, retime.
+assemble, cleanup, shape, level, loudness, transcribe, script-check, retime, tighten.
 
 Shape and level change the sound before it is transcribed, so the word times and retime follow the voice as it ends up. Run them after transcribe and the times are for a voice that no longer exists. Each step reads the file the last one wrote: `voice-assembled.wav`, then `.clean.wav`, then `.clean.shape.wav`, then `.clean.shape.level.wav`, then `.loud.wav` from `yt audio loudness --fix`.
 
@@ -42,7 +42,7 @@ Every number outside a limit is refused, and the refusal quotes the config's `wh
 - A lift of 1.8 made the voice hoarse (clarity fell from 10.7 to 9.1 dB). The owner settled on 1.5.
 - Shaping one line must never reach another. Each piece is cut out on its own. A piece that gets longer uses the silence after it, up to 50 ms before the next piece. A piece that gets shorter leaves the rest of its old place silent. Every sample outside the pieces is copied unchanged.
 
-Speeding up the voice leaves more silence after each line. Retime closes that when it times the cut to the words, so do not shorten the silence here.
+Speeding up the voice leaves more silence after each line. `yt audio tighten` closes it once the cut is timed to the words ([tighten-the-cut.md](tighten-the-cut.md)), so do not shorten the silence here.
 
 ## Install Praat's Python
 

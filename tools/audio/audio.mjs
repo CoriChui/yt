@@ -10,6 +10,7 @@
 // yt audio script-check <words.json> [script.txt]  what was said against the script (default voiceover.txt)
 // yt audio script [cut.json]                      voiceover.txt (what the owner reads) and the cue sheet
 // yt audio retime <words.json> [--write]          each beat timed to its line in the recording; --write applies it
+// yt audio tighten [cut.json] [--write]          close the dead air after lines once the voice is timed: idle tails trimmed, moving tails sped up (<= audio.tighten.maxSpeed); proposal in <output>/audio/tighten.json; --write applies it
 // yt audio captions [words.json] [cut.json]       the final captions (config captions.srt) from the timed voice
 // yt audio picture [cut.json] [--draft]                     every number and name said is on screen at the word (config audio.pictureSync)
 // yt audio times [cut.json] [--draft]                       per motion shot, the start of each script word from the shot start (the scenes' `times` prop)
@@ -44,6 +45,7 @@ import { measureOffset, onsetAfterPause, windowLevels } from './lib/onset.mjs';
 import { checkShape, findShapePython, parsePace, runShape, shapePlan, shapedPositions } from './lib/shape.mjs';
 import { writeWav } from '../voice/lib/assemble.mjs';
 import { finalCaptions } from './lib/final-captions.mjs';
+import { tightenPlan, measureMotion } from './lib/tighten.mjs';
 import { loadTiming, matchSpans, retimePlan, timingFile, voicePieces, voiceSpans } from './lib/retime.mjs';
 import { readSource, sha256File, sourceFile, writeSource } from './lib/source.mjs';
 import { protect } from '../rec/lib/protect.mjs';
@@ -63,7 +65,7 @@ import { motionListFor, shotsByBeat } from '../roughcut/lib/shot-beats.mjs';
 import { ocrCache } from '../roughcut/lib/ocr.mjs';
 import { sampleText } from '../roughcut/verify.mjs';
 
-const USAGE = 'usage: yt audio script [cut.json] | cleanup <in> [--deess] | shape <file> [--tempo X] [--lift Y] [--pace pace.json] | level <file> | calibrate <voice> <words.json> | loudness <file> [--fix] | mixcheck <export> [--json] | transcribe <voice> [--glossary file] | script-check <words.json> [script.txt] | retime <words.json> [cut.json] [--write] | captions [words.json] [cut.json] | picture [cut.json] [--draft] | times [cut.json] [--draft] | sfx list|check [cut.json]|index|inbox|find <words...> [--limit N]|apply [cut.json] [--write]|studio [cut.json] [--port N] | music add|inbox|index|find|spots [cut.json] [--json]|apply [cut.json] [--write]';
+const USAGE = 'usage: yt audio script [cut.json] | cleanup <in> [--deess] | shape <file> [--tempo X] [--lift Y] [--pace pace.json] | level <file> | calibrate <voice> <words.json> | loudness <file> [--fix] | mixcheck <export> [--json] | transcribe <voice> [--glossary file] | script-check <words.json> [script.txt] | retime <words.json> [cut.json] [--write] | tighten [cut.json] [--write] | captions [words.json] [cut.json] | picture [cut.json] [--draft] | times [cut.json] [--draft] | sfx list|check [cut.json]|index|inbox|find <words...> [--limit N]|apply [cut.json] [--write]|studio [cut.json] [--port N] | music add|inbox|index|find|spots [cut.json] [--json]|apply [cut.json] [--write]';
 
 function fail(msg) {
   console.error(`yt audio: ${msg}`);
@@ -405,6 +407,41 @@ function retime(ctx, argv) {
     fs.writeFileSync(file, `${JSON.stringify(plan.cut, null, 2)}\n`);
     console.log(`wrote ${file}`);
   }
+}
+
+// Closes the dead air after the lines, on the cut as it stands once the voice is timed. The proposal goes to
+// <output>/audio/tighten.json every time; cut.json changes only with --write.
+function tighten(ctx, argv) {
+  const { pos, opt } = parseArgs(argv, { write: 'bool' });
+  if (pos.length > 1) fail('usage: yt audio tighten [cut.json] [--write]');
+  if (isRecording(ctx.config, ctx.root)) fail(RECORDING);
+  let timing;
+  try {
+    timing = loadTiming(ctx.config, { voiceFile: voiceFile(ctx) });
+  } catch (e) {
+    fail(e.message);
+  }
+  if (!timing) fail(`no voice timed yet (no ${timingFile(ctx.config)}): run yt audio retime <words.json> first`);
+  const { file, raw } = readCutFile(ctx, pos[0]);
+  const a = ctx.config.audio;
+  let plan;
+  try {
+    plan = tightenPlan(raw, matchSpans(raw, timing.spans, { config: ctx.config }), { lead: timing.lead ?? a.lead, tail: timing.tail ?? a.tail, config: ctx.config, cfg: a.tighten, motion: measureMotion });
+  } catch (e) {
+    fail(`${e.message}\nrun yt cut lint first`);
+  }
+  const saved = output(ctx, 'tighten.json');
+  const written = Boolean(opt.write && plan.changed);
+  fs.writeFileSync(saved, `${JSON.stringify({ cut: file, settings: a.tighten, changes: plan.changes, skipped: plan.skipped, cues: plan.cues, written }, null, 1)}\n`);
+  console.log(plan.report);
+  console.log(`wrote ${saved}`);
+  if (!plan.changed) return;
+  if (!opt.write) {
+    console.log('cut.json not changed; run again with --write to apply');
+    return;
+  }
+  fs.writeFileSync(file, `${JSON.stringify(plan.cut, null, 2)}\n`);
+  console.log(`wrote ${file}; the approvals of the changed beats go stale until the owner approves them again`);
 }
 
 /** Where the lines of `file` sit: --lines (a report or lines file), else --words (one take, with the cut), else the files found by name. */
@@ -762,7 +799,7 @@ async function times(ctx, argv) {
   console.log(`yt audio times: ${words} word time(s) for ${Object.keys(shots).length} shot(s)${v.kind === 'draft' ? ' (draft voice, not a recording)' : ''}, wrote ${out}`);
 }
 
-const COMMANDS = { shape, level, calibrate, times, sfx: (ctx, argv) => sfx(ctx, argv, { fail, readCutFile, voiceFile }), music: (ctx, argv) => music(ctx, argv, { fail, readCutFile }), picture, script, retime, captions, cleanup, loudness, mixcheck, transcribe, 'script-check': scriptCheck };
+const COMMANDS = { shape, level, calibrate, tighten, times, sfx: (ctx, argv) => sfx(ctx, argv, { fail, readCutFile, voiceFile }), music: (ctx, argv) => music(ctx, argv, { fail, readCutFile }), picture, script, retime, captions, cleanup, loudness, mixcheck, transcribe, 'script-check': scriptCheck };
 
 const [cmd, ...rest] = process.argv.slice(2);
 if (!Object.hasOwn(COMMANDS, cmd ?? '')) {
