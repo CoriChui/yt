@@ -30,6 +30,7 @@ import { renderSpeed } from './lib/retime.mjs'
 import { backdropFile, slateArgs, slateFile, slateText } from './lib/slate.mjs'
 import { contentName, silentCopy } from './lib/stable.mjs'
 import { cutStampOf } from './lib/stamp.mjs'
+import { lastTimelineFile, timelineRecord, writeRecord } from '../export/lib/records.mjs'
 import { fmtTimeline } from './lib/timeline.mjs'
 import { probeAudio, voiceFile, voicePlan } from './lib/voice-mix.mjs'
 
@@ -306,6 +307,14 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
     fcpxml: outFile, timelineName, project: config.resolve.project ?? config.slug, markers, report: path.join(out, 'resolve-report.txt'),
     hookAudioCheck: config.resolve.hookAudioCheck, hookEndFrame, musicFiles: [...new Set(music.clips.map(m => path.basename(m.file)))], clipSoundFiles: [...new Set((clip?.files ?? []).map(c => path.basename(c.file)))], cutHash: cutStampOf({ raw, file, root }),
   }))
+
+  // the main cut's timeline, for yt export check: its name, its whole-frame length and beats, and the cut stamp
+  if (path.basename(handoff) === 'next-import.lua') {
+    writeRecord(lastTimelineFile(config), timelineRecord({
+      timelineName, fps: cut.fps, beatFrames: beatSec.map(s => Math.round(s * cut.fps)), labels: cut.beats.map(b => b.label ?? ''),
+      cutHash: cutStampOf({ raw, file, root }), list: file, now,
+    }))
+  }
 
   const holes = cut.beats.filter(b => b.placeholder || b.kind === 'placeholder').length
   console.log(`yt cut timeline: ${outFile}`)
