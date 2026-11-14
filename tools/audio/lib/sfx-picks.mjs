@@ -134,6 +134,9 @@ export function diffPicks(base, proposed, { entryOf = () => null, version } = {}
     if (from !== to) parts.push(`${from} to ${to}`);
     if (num(b.gain, GAIN) !== num(p.gain, GAIN)) parts.push(`gain ${shown(num(b.gain, GAIN))} to ${shown(num(p.gain, GAIN))} dB`);
     if (num(b.pitch, 0) !== num(p.pitch, 0)) parts.push(`pitch ${shown(num(b.pitch, 0))} to ${shown(num(p.pitch, 0))}`);
+    // what the cue is for (the effects budget, audio.sfx.budget): a moment or a role written in the studio
+    if (p.moment !== undefined && p.moment !== b.moment) parts.push(`moment "${p.moment}"`);
+    if (p.role !== undefined && p.role !== b.role) parts.push(`role ${p.role}`);
     if (!parts.length) return;
     const head = from !== to ? parts.filter((x) => / to /.test(x) && !/^(gain|pitch|moved)/.test(x)) : [];
     const rest = parts.filter((x) => !head.includes(x));
@@ -302,7 +305,9 @@ export function applyPicks({ config, root, cutFile, raw, picks, index = loadInde
       const gain = num(p.gain, GAIN);
       const pitch = num(p.pitch, 0);
       // a cue left as it was stays as written, so a tidy-up never reformats the owner's list (same test as the diff)
-      if (b && b.file === file && timeOf(b.at) !== null && Math.abs(timeOf(b.at) - p.at) <= MOVED && num(b.gain, GAIN) === gain && num(b.pitch, 0) === pitch && b.meme === p.meme) return b;
+      if (b && b.file === file && timeOf(b.at) !== null && Math.abs(timeOf(b.at) - p.at) <= MOVED && num(b.gain, GAIN) === gain && num(b.pitch, 0) === pitch && b.meme === p.meme && (p.moment ?? b.moment) === b.moment && (p.role ?? b.role) === b.role) return b;
+      // only the moment or role changed: the cue keeps its own text and gets the new words
+      if (b && b.file === file && timeOf(b.at) !== null && Math.abs(timeOf(b.at) - p.at) <= MOVED && num(b.gain, GAIN) === gain && num(b.pitch, 0) === pitch && b.meme === p.meme) return { ...b, ...(p.moment !== undefined ? { moment: p.moment } : {}), ...(p.role !== undefined ? { role: p.role } : {}) };
       const cue = { at: numeric ? Math.round(p.at * 1000) / 1000 : fmtAt(p.at), file, gain };
       if (pitch || carryPitch) cue.pitch = pitch;
       if (p.meme !== undefined) cue.meme = p.meme;

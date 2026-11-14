@@ -42,7 +42,7 @@ The rules are `sound-budget` (a waived cue is left out of the counts), `sound-mo
 
 ## Pick cues by ear
 
-To hear the cues over the preview and swap them, use the sound studio: see [pick-sound-cues](pick-sound-cues.md). It also covers filing downloads (`yt audio sfx inbox`), the library index (`yt audio sfx index`), search (`yt audio sfx find <words>`) and writing the picks back to the cut list (`yt audio sfx apply --write`). The sound files live in the cue folder, `~/Movies/yt/sfx/assets` (`audio.sfx.dir`), outside the repo.
+To have an agent propose the moments and candidate sounds, run `/yt:sfx` (it never picks). To hear the cues over the preview and swap them, use the sound studio: see [pick-sound-cues](pick-sound-cues.md). It also covers filing downloads (`yt audio sfx inbox`), the library index (`yt audio sfx index`), search (`yt audio sfx find <words>`) and writing the picks back to the cut list (`yt audio sfx apply --write`). The sound files live in the cue folder, `~/Movies/yt/sfx/assets` (`audio.sfx.dir`), outside the repo.
 
 ## Meme cues
 
