@@ -10,6 +10,8 @@ On the look, the owner said "yes, go" to this:
 - The shared stage gets one look upgrade, approved once on a single sheet.
 - Bigger redesigns come later, one shot type at a time, only where the owner asks.
 
+On 2026-11-14 the owner found the first sheet's look still dull ("look dull", after a bright blue-stage reference video) and asked for brighter, more colourful, more interesting. Shown three themes on real ep1 lines (`~/Movies/yt/_stage-sheet/themes/sheet-themes.png`), they picked "A blue stage". That is now the shared stage look (see below).
+
 Stage 1 (the adapter, `workspace/features/hyperframes-3d/spec.md`) is in main. The inventory this spec is built on is `2026-11-13-remotion-phase-out-inventory.md` in the owner's reports folder.
 
 ## Why
@@ -30,7 +32,7 @@ Stage 1 (the adapter, `workspace/features/hyperframes-3d/spec.md`) is in main. T
 
 ## Non-goals
 
-- New shot types, or camera-move and spotlight redesigns of a shot type. These are later art passes, each with its own owner gate.
+- New shot types, or camera-move and spotlight redesigns of a shot type. These are later art passes, each with its own owner gate. That includes the shots on the theme sketch that have no shot type yet (hook card, big number, scoreboard, pipeline, verdict): they get their own feature after this one.
 - Changing nes-rebuild. Its ep1 pieces and its own Remotion scenes stay its own. Nothing in nes-rebuild is edited. Its `tools/hyperframes` is read only as a reference.
 - 60 fps finals. The profiles stay as they are.
 - Changing `IntoTheScreen` or the `yt:3d` rules.
@@ -54,8 +56,15 @@ These count as failures even if the code works:
 A plain DOM and GSAP kit that the shot types build on. It holds:
 - The stage at the profile size, the backdrop (`look.motion.backdrop`), the surface, enter and exit moves, word reveals, wire, mark and the transitions. They read `motion.tokens`, `grain`, `drift` and `transitions` through the same `tokensFromConfig` as today.
 - A `times` helper: the pure `kit/timing.mjs` moves to `lib/`, so both engines use one copy while both exist.
-- **Embedded fonts.** Inter and JetBrains Mono as woff2 under `hf/_shared/fonts/`, both under the SIL Open Font License, with the licence listed. The fonts are part of the render key. No system font is used.
-- **The look upgrade, in the ep1 style.** One light direction, real depth (layered surfaces with soft shadow), the faint glow behind one hero object that the channel rules allow, and the channel's backdrop. Holds stay still (no idle drift), as the channel rules say. The ep1 pieces in `nes-rebuild/tools/hyperframes` are the reference for the taste, read-only.
+- **Embedded fonts.** Inter and JetBrains Mono as woff2 under `hf/_shared/fonts/`, plus Instrument Serif Regular and Italic (version 1.000, from github.com/Instrument/instrument-serif), all under the SIL Open Font License, with the licences listed. The fonts are part of the render key. No system font is used.
+- **The blue stage (owner pick, 2026-11-14).** The sketch is `~/Movies/yt/_stage-sheet/themes/` (`themes.html`, tokens in `notes.txt`, theme A). Each colour keeps one meaning:
+  - backdrop: a radial blue gradient, lit above centre (#3d6dff, #1f45e0, #1736c4, #0b1a6b at the corners) with faint grain;
+  - card: white fading to #eef2ff, a 1 px top highlight, soft navy shadows;
+  - ink #0b1440 on cards, dim #5d6694, white for words straight on the stage;
+  - accent #2148f0, always Instrument Serif italic: the one emphasised word;
+  - number #ffd23a: yellow on the stage, a yellow chip with ink numerals inside a card;
+  - fail #e8333f (a red chip inside a card), match #0f9a52.
+  One light direction and layered depth stay. Holds stay still (no idle drift). The faint glow behind one hero object stays allowed.
 - **A palette check**, after nes-rebuild's `check-palette.mjs`. Scene code takes colours only from the look and tokens. A stray hex or rgb literal fails the test suite. Colours keep one meaning across the video.
 
 ## Owner gate: the stage sheet
@@ -66,6 +75,8 @@ After the shared stage and the first three shot types (Card, Lines, Quote), the 
 
 The owner says yes, or gives notes. No other shot type is ported on the new stage before that yes. If the owner prefers the old look, work stops there and the owner decides what's next. Remotion stays meanwhile.
 
+Outcome: the first sheet (2026-11-13, the ep1-style upgrade) read as dull. The owner picked the blue stage from a three-theme sketch instead (2026-11-14). Stage 2b below puts it on the real Card, Lines and Quote, and the owner checks one real-render sheet before stage 3.
+
 ## Stages
 
 Each stage ends with its tests green and is reviewed before the next one starts.
@@ -74,7 +85,11 @@ Each stage ends with its tests green and is reviewed before the next one starts.
    - The helpers: `backdrop`, `heading`, `standin`, `popMotion`, `deck`, `layout`, `quoteMarks`, `notesText`, `loop`, and `kit/{tokens,ease,timing,transition-math,colors}`.
    - They move into `tools/motion/lib/`, and every import is rewired.
    - No behaviour change: Remotion render keys stay byte-identical except for moved file paths. The builder says which keys change and why.
-2. **Build the shared stage**, with fonts, the look upgrade and the palette check. Then port Card, Lines and Quote. Then the owner gate.
+2. **Build the shared stage**, with fonts, the look upgrade and the palette check. Then port Card, Lines and Quote. Then the owner gate. (Done, 2026-11-13.)
+2b. **Put the blue stage on the shared stage.**
+   - The colours above become `look.motion` keys with defaults, and the palette check knows them. Instrument Serif joins the embedded fonts.
+   - Card, Lines and Quote take the new look with the same props, layout and reveal times. Lines' `fail`, `match` and `dim` tones use the fail, match and dim colours. Quote's `highlight` words are the accent (Instrument Serif italic). A Card or Lines line marks an accent word only through an existing prop; no new prop is added in this stage.
+   - Render one sheet of the three, today's Remotion still next to the blue-stage still, plus a 1080p preview. The owner checks it before stage 3 starts.
 3. **Port Picture, Doodle, Deck, Notes and StandIn**, each with its `HF_CHECKS` entry. For each, a test shows that its reveal times match the Remotion scene's for the same props and `times`.
 4. **Bring QA up to strength on HyperFrames:**
    - `heading-overlap`, `card-row`, `late-element` and `one-stagger` run on HyperFrames shots;
