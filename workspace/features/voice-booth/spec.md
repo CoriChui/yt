@@ -1,6 +1,6 @@
 # Spec: a voice booth, and one voice track from many takes
 
-Status: draft, for the owner's approval. Reviewed by the yt session (2026-11-14): design approved, 5 notes folded in.
+Status: approved by the owner on 2026-11-14 ("approve"). Reviewed by the yt session: design approved, 5 notes folded in.
 
 ## Intent
 

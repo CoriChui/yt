@@ -7,8 +7,9 @@ import path from 'node:path';
 
 import { expandHome } from './project.mjs';
 
-// the files a draft voice leaves in <output>/audio: draft-sb-voice-*.wav (storyboard draft), draft-voice.* (audio picture --draft)
-const DRAFT_NAME = /^draft-(sb-voice-|voice\.)/;
+// the files a draft voice leaves in <output>/audio: draft-sb-voice-*.wav (storyboard draft), draft-voice.* (audio picture --draft),
+// draft-guide-* (the booth's guide readings, a local voice model reading a line for the owner to hear)
+const DRAFT_NAME = /^draft-(sb-voice-|voice\.|guide-)/;
 const isDraftFile = (p) => DRAFT_NAME.test(path.basename(String(p)));
 
 /** Problems that say a draft voice is in the final: a list of plain sentences, empty when clean. */

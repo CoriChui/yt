@@ -8,13 +8,20 @@
 // Checks the claim manifest (voice-claims.json) against its sources: moments, files, timestamps.
 // See docs/how-to/source-the-voice-lines.md and docs/reference/voice-claims.md.
 // See docs/how-to/approve-voice-lines.md and schema/voice-changes.schema.json.
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+// yt voice assemble [--allow-missing]
+// One reading from the booth's chosen takes (<output>/audio/booth.json, takes in voice.booth.takes), the lines in script
+// order, to <output>/audio/voice-assembled.wav with a report next to it. Then the usual chain: yt audio cleanup, loudness,
+// transcribe, script-check, retime. A line with no take stops it; --allow-missing writes it anyway for a rough listen.
+// See docs/how-to/record-the-voice.md.
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 
 import { expandHome, loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
 import { validate } from '../core/lib/validate.mjs'
 import { runClaims } from '../roughcut/lib/claims-run.mjs'
 import { applyChanges, baseLines, changeProblems } from '../roughcut/lib/voice-approve.mjs'
+import { isRecording } from '../../hooks/lib/context.mjs'
+import { assemblePlan, boothProblems, renderReading, writeWav } from './lib/assemble.mjs'
 
 const fail = (msg) => {
   console.error(`yt voice: ${msg}`)
@@ -78,6 +85,36 @@ function claims(args) {
 }
 
 const [sub, ...rest] = process.argv.slice(2)
+function assemble(args) {
+  const root = resolveProjectRoot({ cwd: process.cwd(), env: process.env })
+  if (!root) fail('run it in a video folder (no video.json found)')
+  const { config } = loadConfig(root)
+  if (isRecording(config, root)) fail('OBS is recording: wait for it to stop')
+  const audio = join(config.paths.output, 'audio')
+  const stateFile = join(audio, 'booth.json')
+  if (!existsSync(stateFile)) fail(`no booth state at ${stateFile}: record the takes in yt voice booth first`)
+  const state = readJson(stateFile, 'the booth state')
+  const problems = boothProblems(state)
+  if (problems.length) fail(problems.join('\n'))
+  const a = config.voice.assemble ?? {}
+  const plan = assemblePlan(state, { before: a.airBeforeSec ?? 0.12, after: a.airAfterSec ?? 0.25, runGapSec: a.runGapSec ?? 1.5 })
+  if (plan.missing.length && !args.includes('--allow-missing')) {
+    const name = (n) => state.lines.find((l) => l.n === n)?.text ?? `line ${n}`
+    fail(`${plan.missing.length} line${plan.missing.length > 1 ? 's have' : ' has'} no take:\n${plan.missing.map((n) => `  ${n}: ${name(n)}`).join('\n')}\nrecord them in the booth, or pass --allow-missing for a rough listen`)
+  }
+  const takes = resolve(root, expandHome(config.voice.booth?.takes ?? 'voice/takes'))
+  const { samples, at } = renderReading(plan, takes, { gapSec: a.gapSec ?? 0.6 })
+  mkdirSync(audio, { recursive: true })
+  const wav = join(audio, 'voice-assembled.wav')
+  writeWav(wav, samples)
+  writeFileSync(join(audio, 'voice-assembled.json'), `${JSON.stringify({ booth: stateFile, takes, lines: plan.lines, pieces: plan.pieces.map((p, k) => ({ ...p, ...at[k] })), missing: plan.missing, sec: +(samples.length / 48000).toFixed(3) }, null, 1)}\n`)
+  const joined = plan.pieces.filter((p) => p.lines.length > 1).length
+  console.log(`wrote ${wav}: ${plan.lines.length - plan.missing.length} of ${plan.lines.length} lines from ${new Set(plan.pieces.map((p) => p.file)).size} takes, ${plan.pieces.length} pieces${joined ? ` (${joined} read in one run)` : ''}, ${(samples.length / 48000).toFixed(1)} s`)
+  if (plan.missing.length) console.log(`missing (a rough listen only): ${plan.missing.join(', ')}`)
+  console.log('next: yt audio cleanup, yt audio loudness --fix, yt audio transcribe, yt audio script-check, yt audio retime (docs/how-to/record-the-voice.md)')
+}
+
 if (sub === 'approve') approve(rest)
 else if (sub === 'claims') claims(rest)
-else fail('usage: yt voice approve [--base cut.json] [--changes file.json] [--out file.json] | yt voice claims [--cut cut.json]')
+else if (sub === 'assemble') assemble(rest)
+else fail('usage: yt voice approve [--base cut.json] [--changes file.json] [--out file.json] | yt voice claims [--cut cut.json] | yt voice assemble [--allow-missing]')

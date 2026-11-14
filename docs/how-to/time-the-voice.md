@@ -1,5 +1,7 @@
 # Time the cut to the recorded voice
 
+A voice read in many takes is put together first with `yt voice assemble` ([record-the-voice.md](record-the-voice.md)); the steps below then start from its reading.
+
 Record the voice after the cut is locked. A line changed after the take means another take. The owner records. Never record for them. The slash command `/yt:voiceover` (`commands/voiceover.md`) walks these steps. This page says what each one writes and where.
 
 Every output goes to `<output>/audio/`. Nothing is written into `voice/` or another raw folder, and a take read from a raw folder is locked once read.
