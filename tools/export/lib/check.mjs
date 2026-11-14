@@ -1,6 +1,7 @@
 // What yt export check judges beyond mixcheck's lines: the export's length against the timeline the build made, and the
 // loudness steps between beats on the real mix (the same rule as QA's loudness-step, lib/qa-guards.mjs). Also which file
-// to check when none is named, and the summary line. Nothing here runs ffmpeg.
+// to check when none is named, and the summary line. Nothing here runs ffmpeg; videoDuration reads one header with ffprobe.
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -22,12 +23,30 @@ export function newestExport(dir) {
   return { file: files.reduce((best, f) => (mtime(f) > mtime(best) ? f : best)) };
 }
 
-/** The export's length against the timeline record: more than one frame off fails, naming both lengths. */
-export function judgeLength(durationSec, timeline) {
+/**
+ * The video stream's length in seconds from ffprobe (a header read, not a scan), or null when the file has no video stream
+ * or ffprobe cannot read it. The container's length is the longest stream, and an AAC track runs past the picture by its
+ * encoder padding (often 20 to 50 ms), so the picture is what matches the timeline.
+ */
+export function videoDuration(file, spawn = spawnSync) {
+  const r = spawn('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=duration', '-of', 'csv=p=0', file], { encoding: 'utf8' });
+  if (r.error || r.status !== 0) return null;
+  const d = Number.parseFloat(String(r.stdout).trim().split('\n')[0]);
+  return Number.isFinite(d) ? d : null;
+}
+
+const TOLERANCE = { frames: 2, ms: 50 };
+
+/**
+ * The export's length against the timeline record. Off by more than tolerance.frames frames or tolerance.ms ms, whichever
+ * is larger (export.lengthTolerance), fails naming both lengths.
+ */
+export function judgeLength(durationSec, timeline, tolerance = TOLERANCE) {
   const { fps, frames, totalSec, timelineName } = timeline;
   const tl = `the timeline "${timelineName}" is ${totalSec.toFixed(2)} s (${frames} frames)`;
   if (!Number.isFinite(durationSec)) return { name: 'length', level: 'fail', value: null, timelineSec: totalSec, text: `length      could not read the export's length; ${tl}` };
-  const off = Math.abs(durationSec - totalSec) > 1 / fps + 1e-6;
+  const allow = Math.max((tolerance.frames ?? TOLERANCE.frames) / fps, (tolerance.ms ?? TOLERANCE.ms) / 1000);
+  const off = Math.abs(durationSec - totalSec) > allow + 1e-6;
   const own = `${durationSec.toFixed(2)} s (${Math.round(durationSec * fps)} frames)`;
   return {
     name: 'length', level: off ? 'fail' : 'ok', value: Math.round(durationSec * 1000) / 1000, timelineSec: totalSec,

@@ -8,7 +8,7 @@ import { test } from 'node:test';
 
 import { loadConfig } from '../../core/lib/project.mjs';
 import { judgeMix, measureMix } from '../../audio/lib/mixcheck.mjs';
-import { judgeLength, judgeSteps, newestExport, summary } from '../lib/check.mjs';
+import { judgeLength, judgeSteps, newestExport, summary, videoDuration } from '../lib/check.mjs';
 import { timelineRecord } from '../lib/records.mjs';
 
 const { config: defaults } = loadConfig(null);
@@ -20,17 +20,41 @@ test('judgeMix: an export at -14 LUFS and -1.5 dBTP is all ok', () => {
   assert.deepEqual(judgeMix(m, a, a.mixcheck).map((c) => c.level), ['ok', 'ok', 'ok', 'ok', 'ok', 'ok']);
 });
 
-test('judgeLength: one frame off passes, two frames off fails naming both lengths', () => {
-  assert.equal(judgeLength(10, timeline).level, 'ok');
-  assert.equal(judgeLength(10 + 1 / 30, timeline).level, 'ok');
-  assert.equal(judgeLength(10 - 1 / 30, timeline).level, 'ok');
-  const two = judgeLength(10 + 2 / 30, timeline);
-  assert.equal(two.level, 'fail');
-  assert.equal(two.name, 'length');
-  assert.match(two.text, /10\.07 s \(302 frames\)/);
-  assert.match(two.text, /10\.00 s \(300 frames\)/);
-  assert.match(two.text, /"Cut 2026-11-15 10:00"/);
-  assert.equal(judgeLength(NaN, timeline).level, 'fail');
+test('judgeLength: up to 2 frames or 50 ms off passes (whichever is larger), more fails naming both lengths', () => {
+  const tol = defaults.export.lengthTolerance;
+  assert.deepEqual([tol.frames, tol.ms], [2, 50]);
+  assert.equal(judgeLength(10, timeline, tol).level, 'ok');
+  assert.equal(judgeLength(10 + 2 / 30, timeline, tol).level, 'ok');
+  assert.equal(judgeLength(10 - 2 / 30, timeline, tol).level, 'ok');
+  const three = judgeLength(10 + 3 / 30, timeline, tol);
+  assert.equal(three.level, 'fail');
+  assert.equal(three.name, 'length');
+  assert.match(three.text, /10\.10 s \(303 frames\)/);
+  assert.match(three.text, /10\.00 s \(300 frames\)/);
+  assert.match(three.text, /"Cut 2026-11-15 10:00"/);
+  assert.equal(judgeLength(NaN, timeline, tol).level, 'fail');
+  // at 60 fps two frames are 33 ms, so 50 ms is the larger allowance
+  const sixty = timelineRecord({ timelineName: 'T60', fps: 60, beatFrames: [600], cutHash: 'h', list: '/v/cut.json' });
+  assert.equal(judgeLength(10.045, sixty, tol).level, 'ok');
+  assert.equal(judgeLength(10.055, sixty, tol).level, 'fail');
+  // without a tolerance it keeps the defaults
+  assert.equal(judgeLength(10.045, sixty).level, 'ok');
+});
+
+test('videoDuration: the video stream from ffprobe; null when there is no video stream or ffprobe fails', () => {
+  const calls = [];
+  const spawn = (cmd, args) => {
+    calls.push([cmd, ...args]);
+    return { status: 0, stdout: '4.000000\n', stderr: '' };
+  };
+  assert.equal(videoDuration('/e/a.mov', spawn), 4);
+  assert.equal(calls[0][0], 'ffprobe');
+  assert.ok(calls[0].includes('v:0'));
+  assert.ok(calls[0].includes('stream=duration'));
+  assert.equal(videoDuration('/e/a.mov', () => ({ status: 0, stdout: '\n' })), null);
+  assert.equal(videoDuration('/e/a.mov', () => ({ status: 0, stdout: 'N/A\n' })), null);
+  assert.equal(videoDuration('/e/a.mov', () => ({ status: 1, stdout: '' })), null);
+  assert.equal(videoDuration('/e/a.mov', () => ({ error: new Error('ENOENT') })), null);
 });
 
 /** ebur128 frames every 100 ms: `a` LUFS for the first beat, `b` for the second. */

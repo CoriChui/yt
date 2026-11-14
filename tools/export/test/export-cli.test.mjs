@@ -29,12 +29,13 @@ function folder({ recording = false, timeline = true } = {}) {
   }
   const exports = path.join(out, 'export');
   /** An export in the export folder: volume on a 440 Hz sine (2.4 reads about -14 LUFS); audio: false for picture only. */
-  const make = (name, { volume = 2.4, audio = true, sec = 4 } = {}) => {
+  /** audioSec: an audio stream of its own length (no -shortest), as an AAC export with encoder padding has. */
+  const make = (name, { volume = 2.4, audio = true, sec = 4, audioSec = null, codec = 'pcm_s16le' } = {}) => {
     fs.mkdirSync(exports, { recursive: true });
     const f = path.join(exports, name);
     const args = ['-nostdin', '-v', 'error', '-y', '-f', 'lavfi', '-i', `color=c=0x101020:s=64x36:r=30:d=${sec}`];
-    if (audio) args.push('-f', 'lavfi', '-i', `sine=f=440:r=48000:d=${sec}`, '-af', `volume=${volume}`, '-c:a', 'pcm_s16le');
-    args.push('-c:v', 'mjpeg', '-shortest', f);
+    if (audio) args.push('-f', 'lavfi', '-i', `sine=f=440:r=48000:d=${audioSec ?? sec}`, '-af', `volume=${volume}`, '-c:a', codec);
+    args.push('-c:v', 'mjpeg', ...(audioSec === null ? ['-shortest'] : []), f);
     const r = spawnSync('ffmpeg', args, { encoding: 'utf8' });
     assert.equal(r.status, 0, r.stderr);
     return f;
@@ -77,11 +78,18 @@ test('a sample at 0 dBFS fails clipping', { skip, timeout: 60000 }, () => {
   assert.match(r.stdout, /^fail {2}clipping/m);
 });
 
-test('an export two frames short of the timeline fails on length', { skip, timeout: 60000 }, () => {
+test('an export three frames short of the timeline fails on length', { skip, timeout: 60000 }, () => {
   const v = folder();
-  const r = v.run('check', v.make('short.mov', { sec: 4 - 2 / 30 }));
+  const r = v.run('check', v.make('short.mov', { sec: 4 - 3 / 30 }));
   assert.equal(r.status, 1, r.stdout);
-  assert.match(r.stdout, /^fail {2}length .*\(118 frames\).*\(120 frames\)/m);
+  assert.match(r.stdout, /^fail {2}length .*\(117 frames\).*\(120 frames\)/m);
+});
+
+test('an AAC export whose audio runs about 40 ms past its picture passes on length: the video stream is measured', { skip, timeout: 60000 }, () => {
+  const v = folder();
+  const f = v.make('padded.mov', { audioSec: 4.04, codec: 'aac' });
+  const r = v.run('check', f);
+  assert.match(r.stdout, /^ok {4}length {6}4\.00 s \(120 frames\)/m, r.stdout + r.stderr);
 });
 
 test('without a file it checks the newest export in the export folder', { skip, timeout: 60000 }, () => {

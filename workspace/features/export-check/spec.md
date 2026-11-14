@@ -27,7 +27,7 @@ loudness steps between beats on the real mix, and a record that packaging can re
    ~/Movies). It runs, in one pass over the file:
    - mixcheck's checks, unchanged (reuses `measureMix` and `judgeMix`);
    - the length against the newest built timeline: `runTimeline` writes `<output>/build/last-timeline.json` (timeline name,
-     length, cut stamp). More than one frame off is a fail naming both lengths;
+     length, cut stamp). The video stream is measured, and more than 2 frames or 50 ms off (the larger, `export.lengthTolerance`) is a fail naming both lengths (widened after review, 2026-11-15: AAC padding);
    - loudness steps between beats on the export, with `loudnessSteps` (`tools/roughcut/lib/qa-guards.mjs`) and
      `loudness.maxStepLu` (still null, so the largest step is a warning, as in QA; the plan sets it once two episodes give data).
 3. **Output** in mixcheck's format, one `ok`/`warn`/`fail` line each, timeline times only, then

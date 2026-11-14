@@ -3,8 +3,8 @@
 //
 // Without a file it takes the newest .mp4 or .mov in the export folder (export.dir, default <output>/export/). In one pass
 // over the file (mixcheck's two ffmpeg scans, no third) it judges: loudness, true peak, range, the loudest 3 s, long
-// silences and clipping (as yt audio mixcheck), the length against the newest built timeline (more than one frame off
-// fails), and the loudness steps between beats (loudness.maxStepLu; null warns on the largest). One ok/warn/fail line each,
+// silences and clipping (as yt audio mixcheck), the video stream's length against the newest built timeline (more
+// than export.lengthTolerance off fails), and the loudness steps between beats (loudness.maxStepLu; null warns on the largest). One ok/warn/fail line each,
 // timeline times only, then the summary. Any fail exits 1. The result goes to <output>/build/export-check.json, which
 // yt packaging check reads. It refuses while OBS records, for a file with no audio, and with no built timeline on record.
 // It never writes, re-muxes or normalizes the export.
@@ -14,7 +14,7 @@ import path from 'node:path';
 import { isRecording } from '../../hooks/lib/context.mjs';
 import { judgeMix, measureMix } from '../audio/lib/mixcheck.mjs';
 import { loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs';
-import { judgeLength, judgeSteps, newestExport, summary } from './lib/check.mjs';
+import { judgeLength, judgeSteps, newestExport, summary, videoDuration } from './lib/check.mjs';
 import { exportCheckFile, exportDir, lastTimelineFile, readRecord, writeRecord } from './lib/records.mjs';
 
 const USAGE = 'usage: yt export check [export.mp4|mov] [--json]';
@@ -69,7 +69,7 @@ function check({ root, config }, argv) {
   }
   const checks = judgeMix(m, a, a.mixcheck);
   if (!m.silent) {
-    checks.push(judgeLength(m.duration, timeline));
+    checks.push(judgeLength(videoDuration(file) ?? m.duration, timeline, config.export?.lengthTolerance));
     checks.push(judgeSteps(m.frames, timeline, config.loudness?.maxStepLu ?? null, config.loudness?.windowSec ?? 3));
   }
   const pass = !checks.some((c) => c.level === 'fail');
