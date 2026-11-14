@@ -428,7 +428,7 @@ test('sfx moments counts the sound plan with the cut: a second budget block, and
   fs.writeFileSync(s.cutFile, `${JSON.stringify(raw, null, 2)}\n`);
   fs.writeFileSync(path.join(s.dir, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'abcdef12' }, paths: { output: s.out }, audio: { sfx: { dir: s.cues, sources: s.sources, library: s.lib } } }));
   fs.mkdirSync(path.join(s.out, 'audio'), { recursive: true });
-  fs.writeFileSync(path.join(s.out, 'audio', 'sfx-proposal.json'), JSON.stringify({ cues: Array.from({ length: 6 }, (_, i) => ({ at: 10 + i * 5, beat: 1, moment: `m${i}`, role: 'tap', candidates: [] })) }));
+  fs.writeFileSync(path.join(s.out, 'audio', 'sfx-proposal.json'), JSON.stringify({ cues: [...Array.from({ length: 6 }, (_, i) => ({ at: 10 + i * 5, beat: 1, moment: `m${i}`, role: 'tap', candidates: [] })), { at: 99, beat: 1, moment: 'past the end', candidates: [] }] }));
   const r = spawnSync('node', [AUDIO, 'sfx', 'moments'], { cwd: s.dir, encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /^budget: 1 of 4 effects/m);

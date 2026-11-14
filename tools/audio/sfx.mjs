@@ -51,13 +51,16 @@ function budgetLines(list, cut, config, head = 'budget') {
   return out;
 }
 
-/** The cues of <output>/audio/sfx-proposal.json as cues for the budget ({ at, file, moment }), or null with no file or a broken one. */
-function readProposedCues(config) {
+/**
+ * The cues of <output>/audio/sfx-proposal.json as cues for the budget ({ at, file, moment }), or null with no file or a broken one.
+ * A cue outside the cut (0 to totalSec) is left out, as the studio leaves it out, so both count the same cues.
+ */
+function readProposedCues(config, totalSec = Infinity) {
   const file = config?.paths?.output ? path.join(config.paths.output, 'audio', 'sfx-proposal.json') : null;
   if (!file || !fs.existsSync(file)) return null;
   try {
     const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
-    return (Array.isArray(raw?.cues) ? raw.cues : []).filter((c) => typeof c?.at === 'number').map((c) => ({ at: c.at, file: 'proposed', moment: typeof c.moment === 'string' ? c.moment : '' }));
+    return (Array.isArray(raw?.cues) ? raw.cues : []).filter((c) => typeof c?.at === 'number' && c.at >= 0 && c.at <= totalSec).map((c) => ({ at: c.at, file: 'proposed', moment: typeof c.moment === 'string' ? c.moment : '' }));
   } catch {
     return null;
   }
@@ -195,7 +198,7 @@ export function sfx(ctx, argv, { fail, readCutFile, voiceFile }) {
     const b = budgetSettings(ctx.config);
     const minutes = minuteCounts(raw.sfx, { totalSec, settings: b });
     // the sound plan's proposed cues (/yt:sfx), counted with the cut's own, so a plan can be checked before the owner sees it
-    const planned = readProposedCues(ctx.config);
+    const planned = readProposedCues(ctx.config, totalSec);
     const both = planned ? [...(raw.sfx ?? []), ...planned] : null;
     if (json) return console.log(JSON.stringify({ cut: file, totalSec, budget: { avgPerMin: b.avgPerMin, maxInAnyMin: b.maxInAnyMin, maxFirstMin: b.maxFirstMin, minGapSec: b.minGapSec, total: Math.floor(b.avgPerMin * Math.max(totalSec, 60) / 60 + 1e-9) }, moments, minutes, ...(both ? { proposed: planned.length, withProposal: minuteCounts(both, { totalSec, settings: b }), withProposalProblems: cueBudget(both, { totalSec, settings: b }).problems } : {}) }, null, 2));
     console.log(`${moments.length} moment(s) that may earn an effect in ${path.basename(file)} (a peak beat or a scene change); effects go on story moments only:`);
