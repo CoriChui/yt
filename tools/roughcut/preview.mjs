@@ -9,7 +9,8 @@
 // come before. Segments are cached in <video output>/preview/parts/, their sound kept as PCM until the end so no
 // part adds the few milliseconds an AAC part would. When the voice is recorded and timed
 // (config voice.file, yt audio retime), each beat's piece of it plays where the timeline has it, with the
-// artifact's own sound lowered under it by audio.duckDb.
+// artifact's own sound lowered under it by audio.duckDb, with the music's duck envelope over the heard words
+// (lib/clip-sound.mjs; the timeline bakes the same curve), or by a plain switch with audio.clipSound off.
 // For a draft video (yt storyboard --draft) preview() also takes pictureFor (a render or still per beat) and
 // voiceOverride (a temporary voice in place of the recording; the output gets a .draft-voice.json sidecar).
 // The music bed ducks around the voice's words with the one envelope (tools/audio/lib/music-duck.mjs): the heard words of the
@@ -26,6 +27,7 @@ import path from 'node:path';
 import { musicSettings } from '../audio/lib/music-library.mjs';
 import { peakDb, sfxBed, toPreviewTime } from '../audio/lib/sfx.mjs';
 import { speechOfPlan } from '../audio/lib/speech.mjs';
+import { clipDuck, clipEnvelope, clipSoundOn, duckedBeats, maskedPoints } from './lib/clip-sound.mjs';
 import { readCut } from './lib/cut.mjs';
 import { focusDir, pickFocus } from './focus.mjs';
 import { memeBeatGains } from './lib/meme-levels.mjs';
@@ -135,13 +137,21 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
   // the music ducks around the voice's words (the same envelope as the studio and Resolve); a draft voice has no words yet,
   // so each of its pieces counts as one stretch of speech. musicBed false: no bed at all (the studio plays the music itself).
   const tl = starts.map((s) => s.start);
+  let heard;
+  const speechNow = () => (heard ??= voiceOverride
+    ? piecePlaces(voice?.pieces ?? [], { fps: cut.fps, previewStarts, timelineStarts: starts.map((s) => s.startFrame) }).map((p) => ({ start: p.at, end: p.at + p.dur }))
+    : voice
+      ? speechOfPlan({ config, plan: voice }).map((x) => ({ start: toPreviewTime(x.start, tl, previewStarts), end: toPreviewTime(x.end, tl, previewStarts) }))
+      : null);
+  // the clip sound follows the same envelope over the same words, on the beats the timeline ducks (lib/clip-sound.mjs)
+  let clipPoints = null;
+  if (voice?.pieces.length && clipSoundOn(config)) {
+    const curve = clipEnvelope(speechNow(), t, clipDuck(config));
+    clipPoints = maskedPoints(curve, spans, duckedBeats(cut.beats, spans, curve));
+  }
   let bed = null;
   if (withMusic && cut.music?.length) {
-    const speech = voiceOverride
-      ? piecePlaces(voice?.pieces ?? [], { fps: cut.fps, previewStarts, timelineStarts: starts.map((s) => s.startFrame) }).map((p) => ({ start: p.at, end: p.at + p.dur }))
-      : voice
-        ? speechOfPlan({ config, plan: voice }).map((x) => ({ start: toPreviewTime(x.start, tl, previewStarts), end: toPreviewTime(x.end, tl, previewStarts) }))
-        : null;
+    const speech = speechNow();
     const ms = musicSettings(config);
     bed = musicBed(cut, lens, path.join(parts, 'music-bed.wav'), { speech, duck: ms.duck, dynamic: ms.dynamic });
   }
@@ -155,7 +165,7 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
     run(['-v', 'error', '-f', 'concat', '-safe', '0', '-i', listTxt, '-c', 'copy', '-y', joined]);
     run(voiceMixArgs({
       joined, voice: voice?.pieces.length ? voice.file : null, pieces: voice?.pieces ?? [], fps: cut.fps, previewStarts,
-      timelineStarts: starts.map((s) => s.startFrame), duckDb: config.audio?.duckDb ?? 0, out: dest, bed: bed?.file ?? null, sfx: cues?.file ?? null,
+      timelineStarts: starts.map((s) => s.startFrame), duckDb: config.audio?.duckDb ?? 0, out: dest, bed: bed?.file ?? null, sfx: cues?.file ?? null, clipPoints,
     }));
   } else run(['-v', 'error', '-f', 'concat', '-safe', '0', '-i', listTxt, '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', '-y', dest]);
   // which cut list this was made from, and on which clock; yt cut qa refuses a preview whose stamp is not the cut list's now

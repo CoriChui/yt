@@ -7,6 +7,7 @@ import { dbAt } from '../../audio/lib/music-duck.mjs';
 import { loadConfig } from '../../core/lib/project.mjs';
 import { validate } from '../../core/lib/validate.mjs';
 import { clipDuck, clipEnvelope, clipSoundOn, duckedBeats, maskedPoints, pointsIn } from '../lib/clip-sound.mjs';
+import { voiceMixArgs } from '../lib/voice-mix.mjs';
 
 const { config } = loadConfig(null);
 const duck = clipDuck(config);
@@ -80,4 +81,35 @@ test('maskedPoints follows the envelope on ducked beats and stays at 0 dB on eve
   near(dbAt(m, 3.999), -12, 'to the end of beat 2');
   near(dbAt(m, 4.5), 0, 'the ownSound beat');
   near(dbAt(m, 7), 0, 'beat 4');
+});
+
+/** envelopeExpr's ffmpeg expression as a JS function of t, to compare with dbAt. */
+function exprFn(expr) {
+  const js = expr.replace(/lte\(/g, 'LTE(').replace(/gte\(/g, 'GTE(').replace(/lt\(/g, 'LT(').replace(/clip\(/g, 'CLIP(').replace(/pow\(/g, 'Math.pow(');
+  return new Function('t', `const GTE=(a,b)=>+(a>=b), LT=(a,b)=>+(a<b), LTE=(a,b)=>+(a<=b), CLIP=(x,a,b)=>Math.min(b,Math.max(a,x)); return ${js};`);
+}
+
+test('the preview expression gives the same level as dbAt at 20 sample times', () => {
+  const pts = clipEnvelope([{ start: 2.5, end: 3.4 }, { start: 3.6, end: 5 }], 8, duck);
+  const beats = [clip(), clip(), clip({ ownSound: true }), clip()];
+  const m = maskedPoints(pts, spans, duckedBeats(beats, spans, pts));
+  const args = voiceMixArgs({ joined: 'j.mov', voice: 'v.wav', pieces: [{ beat: 2, startFrame: 60, srcFrame: 0, durFrames: 60 }], fps: 30, previewStarts: [0, 2, 4, 6], timelineStarts: [0, 60, 120, 180], duckDb: -12, out: 'o.mp4', clipPoints: m });
+  const fc = args[args.indexOf('-filter_complex') + 1];
+  const expr = /^\[0:a\]volume=eval=frame:volume='([^']+)'\[art\]/.exec(fc)?.[1];
+  assert.ok(expr, fc);
+  assert.doesNotMatch(fc, /enable=/, 'no on/off switch');
+  const f = exprFn(expr);
+  for (let k = 0; k < 20; k++) {
+    // off the beat edges: at an edge the level steps, and dbAt takes the beat before while ffmpeg takes the beat after
+    const t = 0.07 + k * 0.39;
+    near(20 * Math.log10(f(t)), dbAt(m, t), `at ${t.toFixed(2)} s`);
+  }
+});
+
+test('voiceMixArgs leaves the clips untouched when the curve is flat, and keeps the old switch without a curve', () => {
+  const base = { joined: 'j.mov', voice: 'v.wav', pieces: [{ beat: 1, startFrame: 0, srcFrame: 0, durFrames: 30 }], fps: 30, previewStarts: [0], timelineStarts: [0], duckDb: -12, out: 'o.mp4' };
+  const flat = voiceMixArgs({ ...base, clipPoints: [{ t: 0, db: 0 }, { t: 1, db: 0 }] });
+  assert.match(flat[flat.indexOf('-filter_complex') + 1], /^\[0:a\]anull\[art\]/);
+  const old = voiceMixArgs(base);
+  assert.match(old[old.indexOf('-filter_complex') + 1], /^\[0:a\]volume=-12dB:enable=/);
 });

@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { expandHome } from '../../core/lib/project.mjs';
+import { envelopeExpr } from '../../audio/lib/music-duck.mjs';
 import { loadTiming, matchSpans, timingFile, voicePieces } from '../../audio/lib/retime.mjs';
 import { fmtTimeline, timelineStarts } from './timeline.mjs';
 import { voiceRuns } from './voice-runs.mjs';
@@ -70,21 +71,26 @@ export function piecePlaces(pieces, { fps, previewStarts, timelineStarts: startF
   }));
 }
 
-/** The filter that lowers the artifact's sound by db while a voice piece plays; anull with no pieces. */
+/** The filter that lowers the artifact's sound by db while a voice piece plays; anull with no pieces. Used with audio.clipSound off. */
 export function duckFilter(places, db) {
   if (!places.length || !db) return 'anull';
   return `volume=${db}dB:enable='${places.map((p) => `between(t,${num(p.at)},${num(p.at + p.dur)})`).join('+')}'`;
 }
+
+/** The filter that plays the clip sound's curve (lib/clip-sound.mjs); anull when it never leaves 0 dB. */
+export const clipFilter = (points) => (points.some((p) => Math.abs(p.db) > 1e-9) ? `volume=eval=frame:volume='${envelopeExpr(points, 0)}'` : 'anull');
 
 /**
  * ffmpeg arguments that mix the voice pieces into a joined preview: input 0 the joined preview, then the
  * recording when there are pieces, then the music bed and the sound-cue bed (tools/audio/lib/sfx.mjs) when given. The pieces land at their beat's start in this preview plus
  * the same offset into the beat as on the timeline. previewStarts: each beat's start in the preview,
  * seconds. timelineStarts: each beat's start frame on the timeline.
+ * clipPoints: the clip sound's curve on the preview clock (lib/clip-sound.mjs maskedPoints), the same envelope the
+ * timeline's baked files carry; without it (audio.clipSound off) the clips drop by duckDb while a piece plays.
  */
-export function voiceMixArgs({ joined, voice, pieces, fps, previewStarts, timelineStarts: startFrames, duckDb, out, bed = null, sfx = null }) {
+export function voiceMixArgs({ joined, voice, pieces, fps, previewStarts, timelineStarts: startFrames, duckDb, out, bed = null, sfx = null, clipPoints = null }) {
   const places = piecePlaces(pieces, { fps, previewStarts, timelineStarts: startFrames });
-  const parts = [`[0:a]${duckFilter(places, duckDb)}[art]`];
+  const parts = [`[0:a]${clipPoints ? clipFilter(clipPoints) : duckFilter(places, duckDb)}[art]`];
   const labels = ['[art]'];
   if (places.length) {
     parts.push(`[1:a]asplit=${places.length}${places.map((_, k) => `[s${k}]`).join('')}`);
