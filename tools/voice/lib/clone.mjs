@@ -86,6 +86,124 @@ function putCache(file, bytes) {
   fs.renameSync(`${file}.part`, file)
 }
 
+/** A 48 kHz mono 16-bit WAV in memory: what one piece is sent as. */
+export function wav16(samples) {
+  const data = Buffer.alloc(samples.length * 2)
+  for (let i = 0; i < samples.length; i++) data.writeInt16LE(Math.max(-32768, Math.min(32767, Math.round(samples[i] * 32767))), i * 2)
+  const h = Buffer.alloc(44)
+  h.write('RIFF', 0); h.writeUInt32LE(36 + data.length, 4); h.write('WAVEfmt ', 8); h.writeUInt32LE(16, 16)
+  h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22); h.writeUInt32LE(RATE, 24); h.writeUInt32LE(RATE * 2, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34)
+  h.write('data', 36); h.writeUInt32LE(data.length, 40)
+  return Buffer.concat([h, data])
+}
+
+/** RMS in frames of `sec` seconds. */
+function envelope(x, rate, sec) {
+  const w = Math.max(1, Math.round(sec * rate))
+  const n = Math.floor(x.length / w)
+  const out = new Float64Array(n)
+  for (let k = 0; k < n; k++) {
+    let s = 0
+    for (let i = k * w; i < (k + 1) * w; i++) s += x[i] * x[i]
+    out[k] = Math.sqrt(s / w)
+  }
+  return out
+}
+
+/** The level a piece is matched on: the 90th percentile of its 50 ms RMS (as sts.py). */
+function level(x, rate) {
+  const e = [...envelope(x, rate, 0.05)].sort((a, b) => a - b)
+  if (!e.length) return 1e-9
+  return e[Math.min(e.length - 1, Math.floor(0.9 * (e.length - 1) + 0.5))] + 1e-9
+}
+
+/**
+ * One piece back from the service, fitted to the original (as sts.py): lined up by the 10 ms loudness curve (lags of
+ * -100 to 100 ms; the service pads a little), cut or padded to the original's length, brought to its level, 10 ms fades.
+ */
+export function fitPiece(orig, got, rate = RATE) {
+  const a = envelope(orig, rate, 0.01)
+  const b = envelope(got, rate, 0.01)
+  const score = (L) => {
+    let s = 0
+    for (let i = 0; ; i++) {
+      const ia = L >= 0 ? i + L : i
+      const ib = L >= 0 ? i : i - L
+      if (ia >= a.length || ib >= b.length) break
+      s += a[ia] * b[ib]
+    }
+    return s
+  }
+  let lag = 0
+  let best = -Infinity
+  for (let L = -10; L <= 10; L++) {
+    const s = score(L)
+    if (s > best + 1e-12) { best = s; lag = L }
+  }
+  // lag > 0: the result starts early, so it moves later; lag < 0: it starts late, so its head is cut
+  const shift = Math.round(lag * 0.01 * rate)
+  const v = new Float32Array(orig.length)
+  for (let i = 0; i < v.length; i++) {
+    const j = i - shift
+    if (j >= 0 && j < got.length) v[i] = got[j]
+  }
+  const gain = level(orig, rate) / level(v, rate)
+  for (let i = 0; i < v.length; i++) v[i] *= gain
+  const f = Math.min(Math.floor(v.length / 2), Math.round(0.01 * rate))
+  for (let i = 0; i < f; i++) { v[i] *= i / f; v[v.length - 1 - i] *= i / f }
+  return v
+}
+
+/**
+ * yt voice clone revoice. samples: the booth reading (48 kHz mono); pieces: voice-assembled.json's pieces ({ lines, at,
+ * sec }); booth: the booth state (its lines give beat, label and text). A piece under 0.3 s or silent is skipped.
+ * Returns { toMake, cached, seconds } on a dry run, else { made, cached, skipped, wrote }.
+ */
+export async function runRevoice({ samples, pieces, booth, cfg, voiceId, outDir, dryRun = false, client, decode = decodeFile, log = () => {} }) {
+  const sorted = [...pieces].sort((p, q) => p.at - q.at)
+  const items = []
+  let skipped = 0
+  sorted.forEach((p, k) => {
+    const i0 = Math.round(p.at * RATE)
+    const next = k + 1 < sorted.length ? Math.round(sorted[k + 1].at * RATE) : samples.length
+    const i1 = Math.min(Math.round((p.at + p.sec) * RATE), next, samples.length)
+    const piece = samples.subarray(i0, Math.max(i0, i1))
+    if (piece.length < 0.3 * RATE || !piece.some((v) => v !== 0)) { skipped++; return }
+    const send = wav16(piece)
+    const key = sha16(send, JSON.stringify([voiceId, cfg.revoice.model, cfg.revoice.settings]))
+    items.push({ p, i0, piece, send, file: path.join(cfg.cache, `rv-${key}.wav`) })
+  })
+  const toMake = items.filter((it) => !fs.existsSync(it.file))
+  const cached = items.length - toMake.length
+  if (dryRun) return { toMake: toMake.length, cached, seconds: r3(toMake.reduce((s, it) => s + it.piece.length / RATE, 0)) }
+  if (toMake.length) await checkOwnVoice(client, voiceId)
+  for (const it of toMake) {
+    let bytes
+    try {
+      bytes = await client.revoice(voiceId, it.send, cfg.revoice, cfg.format)
+    } catch (e) {
+      throw new Error(`the piece at ${it.p.at.toFixed(2)} s (lines ${it.p.lines.join(', ')}): ${e.message}`)
+    }
+    putCache(it.file, bytes)
+    log(`made the piece at ${it.p.at.toFixed(2)} s (lines ${it.p.lines.join(', ')})`)
+  }
+  const y = new Float32Array(samples.length)
+  const byN = new Map((booth?.lines ?? []).map((l) => [l.n, l]))
+  const side = []
+  for (const it of items) {
+    y.set(fitPiece(it.piece, decode(it.file), RATE), it.i0)
+    for (const n of it.p.lines) {
+      const l = byN.get(n) ?? {}
+      side.push({ n, beat: l.beat ?? null, label: l.label ?? '', line: String(l.text ?? '').replace(/\s+/g, ' ').trim(), file: it.file, start: r3(it.i0 / RATE), end: r3((it.i0 + it.piece.length) / RATE) })
+    }
+  }
+  fs.mkdirSync(outDir, { recursive: true })
+  const wav = path.join(outDir, 'voice-revoiced.wav')
+  writeWav(wav, y)
+  fs.writeFileSync(path.join(outDir, 'voice-revoiced.json'), `${JSON.stringify({ clone: true, mode: 'revoice', voiceId, model: cfg.revoice.model, sec: r3(y.length / RATE), lines: side }, null, 1)}\n`)
+  return { made: toMake.length, cached, skipped, wrote: wav }
+}
+
 const lineName = (l) => `line ${l.n} (beat ${l.beat}${l.label ? ` "${l.label}"` : ''})`
 
 /**

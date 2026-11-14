@@ -15,7 +15,7 @@ import path from 'node:path'
 import { isRecording } from '../../hooks/lib/context.mjs'
 import { expandHome, loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs'
 import { boothLines } from './lib/booth-lines.mjs'
-import { parseBeats, runRead } from './lib/clone.mjs'
+import { decodeFile, parseBeats, runRead, runRevoice, sidecarFor } from './lib/clone.mjs'
 import { cloneConfig, vendorClient } from './lib/clone-vendor.mjs'
 
 export const USAGE = 'usage: yt voice clone read [cut.json] [--beats 3,7-9] [--dry-run] | yt voice clone revoice [file] [--dry-run] | yt voice clone mark [cut.json] [--write]'
@@ -108,7 +108,41 @@ async function read(args) {
   console.log('next: yt audio loudness --fix, yt audio transcribe, yt audio script-check, yt audio retime, then point voice.file at the .loud.wav and run yt voice clone mark --write (docs/how-to/clone-the-voice.md)')
 }
 
-const COMMANDS = { read }
+async function revoice(args) {
+  const { opt, pos } = parseArgs(args, [], ['--dry-run'])
+  const { root, config } = project()
+  const cfg = cloneConfig(config)
+  needVoiceId(cfg)
+  const dryRun = !!opt['--dry-run']
+  if (!dryRun && isRecording(config, root)) fail(RECORDING)
+  const outDir = path.join(config.paths.output, 'audio')
+  const file = pos[0] ? path.resolve(pos[0]) : path.join(outDir, 'voice-assembled.wav')
+  if (!fs.existsSync(file)) fail(`no reading at ${file}; run yt voice assemble first, or name the file`)
+  const plan = sidecarFor(file)
+  if (!fs.existsSync(plan)) fail(`no ${path.basename(plan)} next to ${file}: revoice works on yt voice assemble's reading, which says where each piece is`)
+  const assembled = readJson(plan, 'the assemble report')
+  if (!Array.isArray(assembled.pieces) || !assembled.pieces.every((p) => Number.isFinite(p?.at) && Number.isFinite(p?.sec))) fail(`${plan} has no piece times; run yt voice assemble again`)
+  const boothFile = assembled.booth ?? path.join(outDir, 'booth.json')
+  if (!fs.existsSync(boothFile)) fail(`no booth state at ${boothFile}; the lines' beats and text come from it`)
+  const booth = readJson(boothFile, 'the booth state')
+  let r
+  try {
+    const samples = decodeFile(file)
+    const client = vendorClient({ keychain: cfg.keychain })
+    r = await runRevoice({ samples, pieces: assembled.pieces, booth, cfg, voiceId: cfg.voiceId, outDir, dryRun, client, log: (m) => console.log(m) })
+  } catch (e) {
+    fail(e.message)
+  }
+  if (dryRun) {
+    console.log(`dry run: ${plural(r.toMake, 'piece')} to make (${r.seconds.toFixed(1)} s of audio), ${r.cached} cached; nothing was sent`)
+    return
+  }
+  console.log(`made ${plural(r.made, 'piece')}, ${r.cached} cached${r.skipped ? `, ${r.skipped} skipped (under 0.3 s or silent)` : ''}`)
+  console.log(`wrote ${r.wrote} and its sidecar voice-revoiced.json`)
+  console.log('next: yt audio loudness --fix, yt audio transcribe, yt audio script-check, yt audio retime, then point voice.file at the .loud.wav and run yt voice clone mark --write (docs/how-to/clone-the-voice.md)')
+}
+
+const COMMANDS = { read, revoice }
 
 export async function runClone(args) {
   const [cmd, ...rest] = args
