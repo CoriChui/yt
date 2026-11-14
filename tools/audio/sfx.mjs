@@ -32,23 +32,38 @@ import { budgetSettings, cueBudget, effectMoments, minuteCounts } from './lib/sf
  * The effects budget as lines for check and moments: the whole cut against audio.sfx.budget, then one line per minute, then
  * what lint will say about it.
  */
-function budgetLines(raw, cut, config) {
+function budgetLines(list, cut, config, head = 'budget') {
   const b = budgetSettings(config);
   const totalSec = timelineStarts(cut).at(-1)?.end ?? 0;
-  const minutes = minuteCounts(raw.sfx, { totalSec, settings: b });
+  const minutes = minuteCounts(list, { totalSec, settings: b });
   const effects = minutes.reduce((n, m) => n + m.effects, 0);
   const allowed = Math.floor((b.avgPerMin * Math.max(totalSec, 60)) / 60 + 1e-9);
-  const out = [`budget: ${effects} of ${allowed} effects in ${fmtTimeline(totalSec)} (${b.avgPerMin} a minute on average, at most ${b.maxInAnyMin} in any minute, ${b.maxFirstMin} in the first)`];
+  const out = [`${head}: ${effects} of ${allowed} effects in ${fmtTimeline(totalSec)} (${b.avgPerMin} a minute on average, at most ${b.maxInAnyMin} in any minute, ${b.maxFirstMin} in the first)`];
   for (const m of minutes) {
     const extra = [m.memes ? `${m.memes} meme` : '', m.waived ? `${m.waived} waived` : ''].filter(Boolean).join(', ');
     const cap = m.minute === 0 ? Math.min(b.maxFirstMin, b.maxInAnyMin) : b.maxInAnyMin;
     out.push(`  ${fmtTimeline(m.minute * 60)}  ${m.effects} effect(s)${extra ? ` (${extra})` : ''}, ${Math.max(0, cap - m.effects)} left`);
   }
-  const r = cueBudget(raw.sfx, { totalSec, settings: b });
+  const r = cueBudget(list, { totalSec, settings: b });
   for (const x of r.problems) out.push(`problem: sfx cue ${x.cue} at ${fmtTimeline(x.at)}: ${x.text}`);
   for (const x of r.warnings) out.push(`warning: sfx cue ${x.cue} at ${fmtTimeline(x.at)}: ${x.text}`);
   if (r.problems.length) out.push('yt cut lint fails on these problems.');
   return out;
+}
+
+/**
+ * The cues of <output>/audio/sfx-proposal.json as cues for the budget ({ at, file, moment }), or null with no file or a broken one.
+ * A cue outside the cut (0 to totalSec) is left out, as the studio leaves it out, so both count the same cues.
+ */
+function readProposedCues(config, totalSec = Infinity) {
+  const file = config?.paths?.output ? path.join(config.paths.output, 'audio', 'sfx-proposal.json') : null;
+  if (!file || !fs.existsSync(file)) return null;
+  try {
+    const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
+    return (Array.isArray(raw?.cues) ? raw.cues : []).filter((c) => typeof c?.at === 'number' && c.at >= 0 && c.at <= totalSec).map((c) => ({ at: c.at, file: 'proposed', moment: typeof c.moment === 'string' ? c.moment : '' }));
+  } catch {
+    return null;
+  }
 }
 
 const SOUND = /\.(wav|mp3|ogg|flac|aif|aiff|m4a)$/i;
@@ -162,7 +177,7 @@ export function sfx(ctx, argv, { fail, readCutFile, voiceFile }) {
       if (!lic) bad++;
       console.log(`  ${c.at.toFixed(2)} s  ${c.file}  peak ${at.toFixed(1)} dB${turn}${lic ? '' : '  NO SOURCES LINE'}`);
     }
-    budgetLines(raw, cut, ctx.config).forEach((x) => console.log(x));
+    budgetLines(raw.sfx, cut, ctx.config).forEach((x) => console.log(x));
     if (bad) fail(`${bad} cue(s) use a file with no SOURCES line`);
     return;
   }
@@ -182,10 +197,14 @@ export function sfx(ctx, argv, { fail, readCutFile, voiceFile }) {
     const moments = effectMoments(cut, starts);
     const b = budgetSettings(ctx.config);
     const minutes = minuteCounts(raw.sfx, { totalSec, settings: b });
-    if (json) return console.log(JSON.stringify({ cut: file, totalSec, budget: { avgPerMin: b.avgPerMin, maxInAnyMin: b.maxInAnyMin, maxFirstMin: b.maxFirstMin, minGapSec: b.minGapSec, total: Math.floor(b.avgPerMin * Math.max(totalSec, 60) / 60 + 1e-9) }, moments, minutes }, null, 2));
+    // the sound plan's proposed cues (/yt:sfx), counted with the cut's own, so a plan can be checked before the owner sees it
+    const planned = readProposedCues(ctx.config, totalSec);
+    const both = planned ? [...(raw.sfx ?? []), ...planned] : null;
+    if (json) return console.log(JSON.stringify({ cut: file, totalSec, budget: { avgPerMin: b.avgPerMin, maxInAnyMin: b.maxInAnyMin, maxFirstMin: b.maxFirstMin, minGapSec: b.minGapSec, total: Math.floor(b.avgPerMin * Math.max(totalSec, 60) / 60 + 1e-9) }, moments, minutes, ...(both ? { proposed: planned.length, withProposal: minuteCounts(both, { totalSec, settings: b }), withProposalProblems: cueBudget(both, { totalSec, settings: b }).problems } : {}) }, null, 2));
     console.log(`${moments.length} moment(s) that may earn an effect in ${path.basename(file)} (a peak beat or a scene change); effects go on story moments only:`);
     for (const m of moments) console.log(`  ${fmtTimeline(m.startSec)}  beat ${String(m.beat).padEnd(3)}  ${m.kind.padEnd(10)}  ${m.label}`);
-    budgetLines(raw, cut, ctx.config).forEach((x) => console.log(x));
+    budgetLines(raw.sfx, cut, ctx.config).forEach((x) => console.log(x));
+    if (both) budgetLines(both, cut, ctx.config, `with the sound plan (${planned.length} proposed)`).forEach((x) => console.log(x));
     return undefined;
   }
   if (sub === 'index') {

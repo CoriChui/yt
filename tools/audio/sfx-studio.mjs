@@ -15,6 +15,10 @@
 //
 // The proposal (written by /yt:music) is read as { spots: [{ from, to, mood, underVoice, ask, candidates: [{ id, in }] }] }:
 // beats 1-based and inclusive, candidates by music index id with a suggested in-point in seconds. Nothing in it is a pick.
+//
+// The sound plan (written by /yt:sfx) is read from <output>/audio/sfx-proposal.json as { cues: [{ at, beat, moment, role,
+// candidates: [{ id }] }] }: at in timeline seconds, moment the story moment the cue would mark, candidates by sound index id.
+// Each shows on the sound lane as a dashed mark until a cue is made from it. Nothing in it is a pick.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -39,6 +43,7 @@ import { PICKS_VERSION, diffPicks, matchCues, picksPath, readPicks, writePicks }
 import { SOUND_TYPES, json, notFound, readBody, send, startTokenServer } from './lib/sfx-server.mjs';
 import { studioPage } from './lib/sfx-studio-page.mjs';
 import { RECORDING, parseSources, reindex } from './sfx.mjs';
+import { budgetSettings } from './lib/sfx-budget.mjs';
 
 const GAIN = -6;
 const round3 = (x) => Math.round(x * 1000) / 1000;
@@ -64,6 +69,7 @@ function seedProposed(base) {
     }
     const cue = { at, gain: typeof c.gain === 'number' ? c.gain : GAIN, pitch: typeof c.pitch === 'number' ? c.pitch : 0, file: c.file };
     if (c.meme !== undefined) cue.meme = c.meme;
+    for (const k of ['moment', 'role', 'qa']) if (c[k] !== undefined) cue[k] = c[k];
     cue.base = i;
     return cue;
   });
@@ -204,6 +210,49 @@ function readProposal(config, beatCount, entries, log) {
       .map((c) => ({ id: c.id, in: typeof c.in === 'number' && Number.isFinite(c.in) && c.in >= 0 ? c.in : null }));
     out.push({ n, from: s.from, to, mood: typeof s.mood === 'string' ? s.mood : null, ask: typeof s.ask === 'string' ? s.ask : null, underVoice: s.underVoice === true, candidates });
   });
+  return out;
+}
+
+/**
+ * The cues of <output>/audio/sfx-proposal.json (the sound plan), each { n (its place in the file), at, beat, moment, role,
+ * candidates: [id] }, keeping only cues inside the cut that say their moment, and candidates that are in the sound index. No
+ * file: none. A cue left out is counted in one log line.
+ */
+function readSfxProposal(config, total, entries, log) {
+  const file = path.join(config.paths.output, 'audio', 'sfx-proposal.json');
+  if (!fs.existsSync(file)) return [];
+  let raw;
+  try {
+    raw = JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch (e) {
+    log(`yt audio sfx studio: the sound plan ${file} could not be read (${e.message}); no proposed cues shown`);
+    return [];
+  }
+  const out = [];
+  let left = 0;
+  (Array.isArray(raw?.cues) ? raw.cues : []).forEach((c, n) => {
+    const moment = typeof c?.moment === 'string' ? c.moment.trim().slice(0, 120) : '';
+    if (typeof c?.at !== 'number' || !Number.isFinite(c.at) || c.at < 0 || c.at > total || !moment) {
+      left++;
+      return;
+    }
+    const candidates = (Array.isArray(c.candidates) ? c.candidates : []).map((x) => (typeof x === 'string' ? x : x?.id)).filter((id) => typeof id === 'string' && entries.has(id));
+    out.push({ n, at: round3(c.at), beat: Number.isInteger(c.beat) ? c.beat : null, moment, role: typeof c.role === 'string' && c.role ? c.role.slice(0, 40) : null, candidates });
+  });
+  if (left) log(`yt audio sfx studio: ${left} proposed ${left === 1 ? 'cue' : 'cues'} left out of ${file}: outside the cut or with no moment`);
+  return out;
+}
+
+/** A cue's own words from the page: moment (trimmed, at most 120 characters), role, a waiver in the beat's qa shape, the proposal it came from. */
+function cueWords(c, proposalCount) {
+  const out = {};
+  if (typeof c.moment === 'string' && c.moment.trim()) out.moment = c.moment.trim().slice(0, 120);
+  if (typeof c.role === 'string' && c.role.trim()) out.role = c.role.trim().slice(0, 40);
+  if (c.qa && typeof c.qa === 'object' && !Array.isArray(c.qa) && Array.isArray(c.qa.allow)) {
+    const allow = c.qa.allow.filter((a) => typeof a === 'string').slice(0, 10).map((a) => a.slice(0, 40));
+    if (allow.length) out.qa = { allow, ...(typeof c.qa.why === 'string' ? { why: c.qa.why.slice(0, 300) } : {}) };
+  }
+  if (Number.isInteger(c.proposal) && c.proposal >= 0 && c.proposal < proposalCount) out.proposal = c.proposal;
   return out;
 }
 
@@ -352,6 +401,10 @@ export async function startStudio(ctx, opts = {}) {
   };
 
   let picks = openPicks({ config, cutAbs, stamp, raw, entryOf, log });
+  // the sound plan's proposed cues (/yt:sfx); a proposal index is kept on a cue made from one, so its dashed mark goes
+  const proposal = readSfxProposal(config, total, entries, log);
+  const proposalSize = proposal.reduce((m, p) => Math.max(m, p.n + 1), 0);
+  const budget = budgetSettings(config);
   const changes = () => diffPicks(picks.base ?? [], picks.proposed, { entryOf, version: picks.version }).length;
   const memeSeeds = new Map(seedProposed(base).filter((c) => c.meme !== undefined).map((c) => [c.base, c]));
 
@@ -381,6 +434,7 @@ export async function startStudio(ctx, opts = {}) {
         cue.id = c.id;
       } else if (typeof c.file === 'string' && cueFiles.has(c.file)) cue.file = c.file;
       else throw new Error(`${where}: ${String(c.file).slice(0, 80)} is not a cue-folder sound this cut uses`);
+      Object.assign(cue, cueWords(c, proposalSize));
       if (Number.isInteger(c.base) && c.base >= 0 && c.base < base.length && !used.has(c.base) && base[c.base]?.meme === undefined) {
         used.add(c.base);
         cue.base = c.base;
@@ -408,6 +462,8 @@ export async function startStudio(ctx, opts = {}) {
       alternatives: s.alternatives,
       freesoundMaxSec: s.freesound.maxSec,
       music: musicPage(),
+      proposal: proposal.map(({ candidates, ...p }) => ({ ...p, candidates: candidates.length })),
+      budget: { avgPerMin: budget.avgPerMin, maxInAnyMin: budget.maxInAnyMin, maxFirstMin: budget.maxFirstMin },
     });
 
   // ---- music ----
@@ -612,8 +668,19 @@ export async function startStudio(ctx, opts = {}) {
     if (get && head === 'alternatives') {
       const id = query.get('id');
       const file = query.get('file');
-      const q = (query.get('q') ?? '').trim();
+      let q = (query.get('q') ?? '').trim();
       let current = null;
+      if (query.has('proposal')) {
+        // a proposed cue: its candidates first, then the library by its role (or the words typed)
+        const p = proposal.find((x) => String(x.n) === query.get('proposal'));
+        if (!p) return json(res, 404, { error: 'no such proposed cue' });
+        const house = readHouse(lib);
+        const first = p.candidates.map((cid) => ({ ...altOf(entries.get(cid), house), proposed: true }));
+        const seen = new Set(p.candidates);
+        const words = q || p.role || p.moment;
+        const rest = rankAlternatives({ entries: index.entries, house, current: null, query: words, limit: s.alternatives + seen.size }).filter((e) => !seen.has(e.id)).map((e) => ({ ...altOf(e, house), proposed: false }));
+        return json(res, 200, [...first, ...rest].slice(0, first.length + s.alternatives));
+      }
       if (id) {
         current = entries.get(id);
         if (!current) return json(res, 404, { error: 'no such sound in the library' });

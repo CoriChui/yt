@@ -10,10 +10,14 @@
 // it, and a dashed bar for each proposed spot with no track yet. The page plays each music cue's track itself at its place in
 // the preview (the preview copy has no music bed), through its own gain node driven by the one envelope (musicEnvelope in
 // music-duck.mjs, embedded from its source), into the same master gain as the sound cues.
+//
+// The sound plan (/yt:sfx) shows as dashed marks on the sound lane, one per proposed cue no cue has been made from yet. Each
+// cue says its story moment in the panel; a new cue needs one before a sound can be used. Under the lane, the effects budget
+// per minute (audio.sfx.budget), a minute over its cap in red (minuteBudget, embedded from its source).
 import { fmtTimeline } from '../../roughcut/lib/timeline.mjs';
 import { dbAt, mergeSpeech, musicEnvelope } from './music-duck.mjs';
 import { MUSIC_DEFAULTS } from './music-library.mjs';
-import { cueSchedule, drifted, gainCalls, laneRows, limitedGainDb, musicPlace, previewTimeOf, staleSources, timelineTimeOf } from './sfx-studio-math.mjs';
+import { cueSchedule, drifted, gainCalls, laneRows, limitedGainDb, minuteBudget, musicPlace, previewTimeOf, staleSources, timelineTimeOf } from './sfx-studio-math.mjs';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -52,6 +56,11 @@ button.main{background:var(--accent);border-color:var(--accent);color:#fff}
 .marker.changed{background:var(--changed)}.marker.new{background:var(--new)}
 .marker.meme{background:var(--meme);cursor:default;opacity:.8}
 .marker.on{outline:2px solid var(--ink);outline-offset:1px}
+.marker.proposed{background:transparent;border:1.5px dashed var(--new)}
+#budget{display:flex;gap:4px;margin-top:6px;flex-wrap:wrap;font-size:12px;font-variant-numeric:tabular-nums}
+#budget span{padding:1px 6px;border:1px solid var(--line);border-radius:4px;color:var(--mute)}#budget span.over{border-color:var(--warn);color:var(--warn);font-weight:600}
+#budget b{font-weight:600;color:var(--ink);margin-right:4px}
+#momentrow{display:grid;gap:4px}#moment{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:4px 8px}
 #playhead{position:absolute;top:0;bottom:0;left:0;width:0;border-left:2px solid var(--warn);pointer-events:none}
 .under{display:flex;align-items:center;gap:12px;margin-top:8px;flex-wrap:wrap}
 .legend{font-size:12px;color:var(--mute)}.legend i{display:inline-block;width:8px;height:10px;border-radius:2px;margin:0 4px 0 10px;vertical-align:-1px}
@@ -196,9 +205,28 @@ function renderLane(){
   b.setAttribute('aria-label',label);b.title=label+(st?' ('+(st==='new'?'added':'changed')+')':'');
   marks.appendChild(b);
  });
+ openProposal().forEach(function(p){
+  var b=document.createElement('button'),label='Proposed cue '+fmt(p.at)+': '+p.moment+(p.role?' ('+p.role+')':'')+', '+p.candidates+(p.candidates===1?' candidate':' candidates');
+  b.type='button';b.className='marker proposed'+(sel&&sel.pending&&sel.proposal===p.n?' on':'');b.dataset.p=p.n;b.dataset.at=p.at;
+  b.style.left=pct(p.at);b.style.top='34px';b.setAttribute('aria-label',label);b.title=label;marks.appendChild(b);
+ });
+ renderBudget();
+}
+function openProposal(){return (D.proposal||[]).filter(function(p){return !cues.some(function(c){return c.proposal===p.n})})}
+function renderBudget(){
+ var el=$('budget');if(!el)return;el.textContent='';
+ var r=minuteBudget(cues,D.total,D.budget),head=document.createElement('span'),hb=document.createElement('b');
+ hb.textContent=r.effects+' of '+r.allowed;head.appendChild(hb);head.appendChild(document.createTextNode(' effects ('+D.budget.avgPerMin+' a minute)'));
+ if(r.effects>r.allowed)head.className='over';el.appendChild(head);
+ r.minutes.forEach(function(m){var x=document.createElement('span');x.textContent=fmt(m.minute*60).replace(/\\.0$/,'')+' '+m.effects+'/'+m.cap;if(m.over)x.className='over';x.title=m.effects+' effects in this minute, at most '+m.cap;el.appendChild(x)});
+}
+function openPlanned(n){
+ var p=(D.proposal||[]).find(function(x){return x.n===n});if(!p)return;
+ select({at:p.at,gain:-6,pitch:0,sound:null,pending:true,moment:p.moment,role:p.role||undefined,proposal:p.n});seekTo(p.at);
 }
 lane.addEventListener('click',function(e){
  var m=e.target.closest('.marker');
+ if(m&&m.dataset.p!==undefined)return openPlanned(+m.dataset.p);
  if(m){if(m.getAttribute('aria-disabled')!=='true'){var c=cues[+m.dataset.i];select(c);seekTo(c.at)}return}
  var r=ruler.getBoundingClientRect();
  seekTo(Math.min(1,Math.max(0,(e.clientX-r.left)/r.width))*D.total);
@@ -227,6 +255,7 @@ function fill(){
  var g=$('gain');g.min=Math.min(-30,Math.floor(c.gain));g.value=c.gain;$('gainv').textContent=c.gain+' dB';
  $('pitch').value=c.pitch||0;$('pitchv').textContent=(c.pitch>0?'+':'')+(c.pitch||0);
  $('timev').textContent=fmt(c.at);
+ $('moment').value=c.moment||'';$('rolev').textContent=c.role?'(role: '+c.role+')':'';
  $('remove').hidden=!!c.pending;
  var notes=[];
  if(snd&&snd.missing)notes.push('the file is missing, so it does not play here');
@@ -238,6 +267,7 @@ function fill(){
 function changed(c){if(c.pending)return fill();fill();renderLane();restart(c);save()}
 $('gain').addEventListener('input',function(){sel.gain=+this.value;changed(sel)});
 $('pitch').addEventListener('input',function(){sel.pitch=+this.value;changed(sel)});
+$('moment').addEventListener('input',function(){var v=this.value.trim();if(v)sel.moment=v.slice(0,120);else delete sel.moment;if(!sel.pending){renderLane();save()}});
 function nudge(n){var f=D.frameSec;sel.at=round3(Math.min(D.total,Math.max(0,(Math.round(sel.at/f)+n)*f)));changed(sel)}
 $('back').addEventListener('click',function(){nudge(-1)});
 $('fwd').addEventListener('click',function(){nudge(1)});
@@ -253,15 +283,16 @@ $('orig').addEventListener('click',function(){
  if(c.sound.src)load(c.sound.src).catch(function(){});
  changed(c);renderAlts(altList);
 });
-$('add').addEventListener('click',function(){select({at:round3(playheadAt()),gain:-6,pitch:0,sound:null,pending:true});$('q').focus()});
+$('add').addEventListener('click',function(){select({at:round3(playheadAt()),gain:-6,pitch:0,sound:null,pending:true});$('moment').focus()});
 
 // alternatives
 function soundOfAlt(a){return{name:a.name,source:a.source,licence:a.licence,durSec:a.durSec,peakDb:a.peakDb,region:a.region,src:'sound/'+encodeURIComponent(a.id)}}
 function loadAlts(q){
  var c=sel,p=new URLSearchParams();
- if(c.id!==undefined)p.set('id',c.id);else if(c.file!==undefined)p.set('file',c.file);
+ if(c.pending&&c.proposal!==undefined)p.set('proposal',c.proposal);
+ else if(c.id!==undefined)p.set('id',c.id);else if(c.file!==undefined)p.set('file',c.file);
  if(q)p.set('q',q);
- if(!q&&c.id===undefined&&c.file===undefined){renderAlts([],'Type words to search the library.');return}
+ if(!q&&c.id===undefined&&c.file===undefined&&!p.has('proposal')){renderAlts([],'Type words to search the library.');return}
  fetch('alternatives?'+p).then(function(r){return r.json()}).then(function(list){if(sel===c)renderAlts(Array.isArray(list)?list:[],list.error)})
   .catch(function(){msg('altmsg','Could not reach the studio. Is it still running?',true)});
 }
@@ -271,7 +302,7 @@ function renderAlts(list,note){
  list.forEach(function(a){
   var li=document.createElement('li'),nm=document.createElement('span'),meta=document.createElement('span'),acts=document.createElement('span');
   if(sel&&sel.id===a.id)li.className='used';
-  nm.className='nm';nm.textContent=a.name;
+  nm.className='nm';nm.textContent=a.name+(a.proposed?' (proposed)':'');
   meta.className='meta';meta.textContent=[a.source,a.licence,a.durSec.toFixed(2)+' s'].join(' · ');
   acts.className='acts';
   var play=document.createElement('button'),use=document.createElement('button'),star=document.createElement('button');
@@ -280,7 +311,9 @@ function renderAlts(list,note){
   star.title=a.house?'In the house set: offered first everywhere':'Add to the house set';star.setAttribute('aria-label',star.title);
   play.addEventListener('click',function(){ctx();hear(soundOfAlt(a),sel)});
   use.addEventListener('click',function(){
-   var c=sel;c.id=a.id;delete c.file;c.sound=soundOfAlt(a);
+   var c=sel;
+   if(c.pending&&!c.moment){msg('altmsg','Write the story moment this cue marks first (a reveal, a result, a fail, a deliberate transition, a joke).',true);$('moment').focus();return}
+   c.id=a.id;delete c.file;c.sound=soundOfAlt(a);
    if(c.pending){delete c.pending;cues.push(c)}
    load(c.sound.src).catch(function(){});changed(c);renderAlts(altList);
   });
@@ -317,6 +350,10 @@ function body(){return JSON.stringify({proposed:cues.map(function(c){
  if(c.id!==undefined)o.id=c.id;else o.file=c.file;
  if(c.meme!==undefined)o.meme=c.meme;
  if(c.base!==undefined)o.base=c.base;
+ if(c.moment)o.moment=c.moment;
+ if(c.role)o.role=c.role;
+ if(c.qa)o.qa=c.qa;
+ if(c.proposal!==undefined)o.proposal=c.proposal;
  return o})})}
 function post(url,data){
  return fetch(url,{method:'POST',headers:{'content-type':'application/json'},body:typeof data==='string'?data:JSON.stringify(data)})
@@ -684,6 +721,7 @@ window.addEventListener('pagehide',function(){if(msaveTimer){clearTimeout(msaveT
 renderMusic();
 `;
 
+const NO_BUDGET = { avgPerMin: 4, maxInAnyMin: 8, maxFirstMin: 6 };
 const NO_MUSIC = { cues: [], base: [], speech: null, duck: MUSIC_DEFAULTS.duck, dynamic: MUSIC_DEFAULTS.dynamic, spots: [], changes: 0 };
 const beatsText = (from, to) => (to === null || to === undefined ? `from beat ${from}` : from === to ? `beat ${from}` : `beats ${from} to ${to}`);
 
@@ -728,16 +766,25 @@ function musicBars(music, beats, total) {
  * fadeOut, in, underVoice, src or id, base?, sound: { title, licence, bpm, durSec, src, missing? } }; base: the cut's own cues
  * the same way (for "Back to the cut's music"); speech: [{ start, end }] in timeline seconds, or null with no voice timing;
  * duck: audio.music.duck; spots: the proposal's spots { n, from, to, mood, ask, underVoice, candidates (a count) }; changes:
- * the server's count of music changes not applied.
+ * the server's count of music changes not applied. proposal: the sound plan's cues { n, at, beat, moment, role, candidates (a
+ * count) }; budget: { avgPerMin, maxInAnyMin, maxFirstMin } from audio.sfx.budget.
  */
-export function studioPage({ title, cutName, beats, total, cues, base = [], changes = 0, voicePeak, ceilingDb, tailMs, frameSec, alternatives, freesoundMaxSec, music = NO_MUSIC }) {
-  const data = JSON.stringify({ beats, total, cues, base, changes, voicePeak, ceilingDb, tailMs, frameSec, freesoundMaxSec, music }).replace(/</g, '\\u003c');
+export function studioPage({ title, cutName, beats, total, cues, base = [], changes = 0, voicePeak, ceilingDb, tailMs, frameSec, alternatives, freesoundMaxSec, music = NO_MUSIC, proposal = [], budget = NO_BUDGET }) {
+  const data = JSON.stringify({ beats, total, cues, base, changes, voicePeak, ceilingDb, tailMs, frameSec, freesoundMaxSec, music, proposal, budget }).replace(/</g, '\\u003c');
   const markers = cues
     .map((c, i) => {
       const meme = c.meme !== undefined;
       const label = `${fmtTimeline(c.at)} ${c.sound?.name ?? c.file ?? c.id ?? ''}${meme ? ' (meme, read only)' : ''}`;
       const left = Math.min(100, Math.max(0, (c.at / (total || 1)) * 100));
       return `<button type="button" class="marker${meme ? ' meme' : ''}" data-i="${i}" data-at="${c.at}" aria-label="${esc(label)}"${meme ? ' aria-disabled="true" tabindex="-1"' : ''} style="left:${left}%"></button>`;
+    })
+    .join('');
+  const used = new Set(cues.map((c) => c.proposal).filter((n) => n !== undefined));
+  const planned = proposal
+    .filter((p) => !used.has(p.n))
+    .map((p) => {
+      const label = `Proposed cue ${fmtTimeline(p.at)}: ${p.moment}${p.role ? ` (${p.role})` : ''}, ${p.candidates} ${p.candidates === 1 ? 'candidate' : 'candidates'}`;
+      return `<button type="button" class="marker proposed" data-p="${p.n}" data-at="${p.at}" aria-label="${esc(label)}" style="left:${Math.min(100, Math.max(0, (p.at / (total || 1)) * 100))}%;top:34px"></button>`;
     })
     .join('');
   const levels = ceilingDb === null || ceilingDb === undefined ? 'no voice yet: levels are not checked' : `cues are held under ${ceilingDb.toFixed(1)} dB, ${(voicePeak - ceilingDb).toFixed(0)} dB under the voice's peak`;
@@ -751,9 +798,10 @@ export function studioPage({ title, cutName, beats, total, cues, base = [], chan
 <main>
 <video id="v" controls controlsList="noplaybackrate" preload="auto" src="preview.mp4"></video>
 <div class="lanehead"><h2>Sound cues</h2><span class="mute" id="levels">${esc(levels)}</span></div>
-<div id="lane" aria-label="Sound lane, in timeline time"><div id="ruler"></div><div id="marks">${markers}</div><div id="playhead"></div></div>
+<div id="lane" aria-label="Sound lane, in timeline time"><div id="ruler"></div><div id="marks">${markers}${planned}</div><div id="playhead"></div></div>
+<div id="budget" aria-label="Effects per minute against the budget"></div>
 <div class="under"><button type="button" class="main" id="add">Add cue at playhead</button><span id="clock" class="mute"></span>
-<span class="legend"><i style="background:var(--cue)"></i>as in the cut<i style="background:var(--changed)"></i>changed<i style="background:var(--new)"></i>added<i style="background:var(--meme)"></i>meme, read only</span></div>
+<span class="legend"><i style="background:var(--cue)"></i>as in the cut<i style="background:var(--changed)"></i>changed<i style="background:var(--new)"></i>added<i style="background:var(--meme)"></i>meme, read only<i style="border:1.5px dashed var(--new)"></i>proposed by the sound plan</span></div>
 <div class="lanehead"><h2>Music</h2><span class="mute" id="mduck">${esc(duckText)}</span></div>
 <div id="mlane" aria-label="Music lane, in timeline time"><div id="mbars">${musicBars(music, beats, total)}</div><div id="mplayhead"></div></div>
 <div class="under"><button type="button" id="madd">Add music at playhead</button>
@@ -765,6 +813,7 @@ export function studioPage({ title, cutName, beats, total, cues, base = [], chan
 <div id="edit" hidden>
 <div class="ph"><h2 id="ptitle">Cue</h2><button type="button" id="pclose">Close</button></div>
 <div id="cur"><b id="curname"></b><span id="curmeta" class="mute"></span></div>
+<label id="momentrow"><span>Story moment <span id="rolev" class="mute"></span></span><input id="moment" maxlength="120" placeholder="Which moment does it mark? (the lid falls off)" autocomplete="off"></label>
 <div class="row"><button type="button" id="curplay">Play</button><button type="button" id="orig" hidden>Back to the cut's sound</button><button type="button" id="remove">Remove</button></div>
 <label class="ctl"><span>Gain</span><input type="range" id="gain" min="-30" max="0" step="1"><output id="gainv"></output></label>
 <label class="ctl"><span>Pitch</span><input type="range" id="pitch" min="-12" max="12" step="1"><output id="pitchv"></output></label>
@@ -819,6 +868,7 @@ ${musicEnvelope.toString()}
 ${musicPlace.toString()}
 ${gainCalls.toString()}
 ${laneRows.toString()}
+${minuteBudget.toString()}
 ${staleSources.toString()}
 ${drifted.toString()}
 ${SCRIPT}
