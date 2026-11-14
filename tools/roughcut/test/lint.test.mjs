@@ -258,3 +258,24 @@ test('lint: a cue whose track stops before the cue ends warns with the time it s
   const cont = { ...withMusic({ from: 1, to: 1 }), music: [{ src: 'M', from: 1, to: 1 }, { src: 'M', from: 3, to: 3, in: 'continue' }] }
   assert.match(warn(cont, 8)[0], /^music cue 2 \(beat 3\): the track stops at 0:14\.0/)
 })
+
+test('lint holds the effects budget: story moments only, about 4 a minute (audio.sfx.budget)', () => {
+  const long = { ...good, beats: [{ label: 'Long', src: 'A', in: 0, dur: 120, shows: 'process' }] }
+  const cues = Array.from({ length: 9 }, (_, i) => ({ at: 1 + i * 2, file: `soft-${i}.wav`, moment: `moment ${i + 1}` }))
+  const { problems } = lint({ ...long, sfx: cues }, { config })
+  assert.ok(problems.some(p => /^sfx cue 7 at 0:13\.0: 9 cues in the first 60 s \(at most 6\)/.test(p)), problems.join('\n'))
+  assert.ok(problems.some(p => /^sfx cue 9 at 0:17\.0: 9 cues within 60 s from 0:01\.0 \(at most 8 in any 60 s\)/.test(p)), problems.join('\n'))
+  const bare = lint({ ...long, sfx: [{ at: 3, file: 'keyboard typing.wav' }] }, { config }).problems
+  assert.ok(bare.some(p => /^sfx cue 1 at 0:03\.0: says no moment/.test(p)), bare.join('\n'))
+  assert.ok(bare.some(p => /^sfx cue 1 at 0:03\.0: the file name has "keyboard"/.test(p)), bare.join('\n'))
+})
+
+test('lint: a cue waiver needs a why, a role outside the house kinds warns, and the fields pass the schema', () => {
+  const long = { ...good, beats: [{ label: 'Long', src: 'A', in: 0, dur: 120, shows: 'process' }] }
+  const r = lint({ ...long, sfx: [{ at: 3, file: 'a.wav', moment: 'the ring', role: 'reveal', qa: { allow: ['sound-budget'] } }, { at: 9, file: 'b.wav', moment: 'the fall', role: 'bonk' }] }, { config })
+  assert.ok(r.problems.some(p => /^sfx cue 1 at 0:03\.0: waives "sound-budget" with no "why"/.test(p)), r.problems.join('\n'))
+  assert.ok(!r.problems.some(p => /moment|role|qa/.test(p) && /must|additional/.test(p)), r.problems.join('\n'))
+  assert.ok(r.warnings.some(w => /sfx cue 2 at 9: role "bonk" is not one of the house kinds/.test(w)), r.warnings.join('\n'))
+  const extra = lint({ ...long, sfx: [{ at: 3, file: 'a.wav', moment: 'x', reason: 'old field' }] }, { config }).problems
+  assert.ok(extra.some(p => /additional|reason/.test(p)), extra.join('\n'))
+})

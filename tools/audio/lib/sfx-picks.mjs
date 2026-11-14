@@ -306,6 +306,8 @@ export function applyPicks({ config, root, cutFile, raw, picks, index = loadInde
       const cue = { at: numeric ? Math.round(p.at * 1000) / 1000 : fmtAt(p.at), file, gain };
       if (pitch || carryPitch) cue.pitch = pitch;
       if (p.meme !== undefined) cue.meme = p.meme;
+      // what the cue is for stays with it through a swap: the moment, the role and a waiver (the budget, audio.sfx.budget)
+      for (const k of ['moment', 'role', 'qa']) if ((p[k] ?? b?.[k]) !== undefined) cue[k] = p[k] ?? b[k];
       return cue;
     });
   let sfx = buildSfx();

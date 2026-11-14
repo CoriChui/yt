@@ -1,5 +1,6 @@
 // yt audio sfx list          the sound library (config audio.sfx.dir) against its SOURCES.md (config audio.sfx.sources)
-// yt audio sfx check [cut]   the cut list's sound cues: each one's file, level and the ceiling the voice sets
+// yt audio sfx check [cut]   the cut list's sound cues: each one's file, level and the ceiling the voice sets, and the effects budget per minute
+// yt audio sfx moments [cut] [--json]   the places that may earn an effect (peak beats, scene changes) and the budget left per minute
 // yt audio sfx index         measure the sound library (config audio.sfx.library, its inbox/) into index.json
 // yt audio sfx inbox        file Freesound, Mixkit and Epidemic Sound downloads (config audio.sfx.downloads) into the library inbox with their licence, then re-index
 // yt audio sfx add <file...> --source epidemic --id <id> --title "<title>" [--page <url>] [--kind sfx|music]   file Epidemic Sound downloads with a subscription licence record, then re-index
@@ -24,6 +25,31 @@ import { musicSettings } from './lib/music-library.mjs';
 import { fileDownloads, freesoundSearchUrl } from './lib/sfx-inbox.mjs';
 import { applyPicks, readPicks } from './lib/sfx-picks.mjs';
 import { readCut } from '../roughcut/lib/cut.mjs';
+import { fmtTimeline, timelineStarts } from '../roughcut/lib/timeline.mjs';
+import { budgetSettings, cueBudget, effectMoments, minuteCounts } from './lib/sfx-budget.mjs';
+
+/**
+ * The effects budget as lines for check and moments: the whole cut against audio.sfx.budget, then one line per minute, then
+ * what lint will say about it.
+ */
+function budgetLines(raw, cut, config) {
+  const b = budgetSettings(config);
+  const totalSec = timelineStarts(cut).at(-1)?.end ?? 0;
+  const minutes = minuteCounts(raw.sfx, { totalSec, settings: b });
+  const effects = minutes.reduce((n, m) => n + m.effects, 0);
+  const allowed = Math.floor((b.avgPerMin * Math.max(totalSec, 60)) / 60 + 1e-9);
+  const out = [`budget: ${effects} of ${allowed} effects in ${fmtTimeline(totalSec)} (${b.avgPerMin} a minute on average, at most ${b.maxInAnyMin} in any minute, ${b.maxFirstMin} in the first)`];
+  for (const m of minutes) {
+    const extra = [m.memes ? `${m.memes} meme` : '', m.waived ? `${m.waived} waived` : ''].filter(Boolean).join(', ');
+    const cap = m.minute === 0 ? Math.min(b.maxFirstMin, b.maxInAnyMin) : b.maxInAnyMin;
+    out.push(`  ${fmtTimeline(m.minute * 60)}  ${m.effects} effect(s)${extra ? ` (${extra})` : ''}, ${Math.max(0, cap - m.effects)} left`);
+  }
+  const r = cueBudget(raw.sfx, { totalSec, settings: b });
+  for (const x of r.problems) out.push(`problem: sfx cue ${x.cue} at ${fmtTimeline(x.at)}: ${x.text}`);
+  for (const x of r.warnings) out.push(`warning: sfx cue ${x.cue} at ${fmtTimeline(x.at)}: ${x.text}`);
+  if (r.problems.length) out.push('yt cut lint fails on these problems.');
+  return out;
+}
 
 const SOUND = /\.(wav|mp3|ogg|flac|aif|aiff|m4a)$/i;
 
@@ -136,8 +162,31 @@ export function sfx(ctx, argv, { fail, readCutFile, voiceFile }) {
       if (!lic) bad++;
       console.log(`  ${c.at.toFixed(2)} s  ${c.file}  peak ${at.toFixed(1)} dB${turn}${lic ? '' : '  NO SOURCES LINE'}`);
     }
+    budgetLines(raw, cut, ctx.config).forEach((x) => console.log(x));
     if (bad) fail(`${bad} cue(s) use a file with no SOURCES line`);
     return;
+  }
+  if (sub === 'moments') {
+    const json = rest.includes('--json');
+    const pos = rest.filter((a) => a !== '--json');
+    if (pos.length > 1 || pos.some((a) => a.startsWith('--'))) fail('usage: yt audio sfx moments [cut.json] [--json]');
+    const { file, raw } = readCutFile(ctx, pos[0]);
+    let cut;
+    try {
+      cut = readCut(raw, { config: ctx.config });
+    } catch (e) {
+      fail(`the cut list ${file} has problems; run yt cut lint: ${e.message.split('\n')[0]}`);
+    }
+    const starts = timelineStarts(cut);
+    const totalSec = starts.at(-1)?.end ?? 0;
+    const moments = effectMoments(cut, starts);
+    const b = budgetSettings(ctx.config);
+    const minutes = minuteCounts(raw.sfx, { totalSec, settings: b });
+    if (json) return console.log(JSON.stringify({ cut: file, totalSec, budget: { avgPerMin: b.avgPerMin, maxInAnyMin: b.maxInAnyMin, maxFirstMin: b.maxFirstMin, minGapSec: b.minGapSec, total: Math.floor(b.avgPerMin * Math.max(totalSec, 60) / 60 + 1e-9) }, moments, minutes }, null, 2));
+    console.log(`${moments.length} moment(s) that may earn an effect in ${path.basename(file)} (a peak beat or a scene change); effects go on story moments only:`);
+    for (const m of moments) console.log(`  ${fmtTimeline(m.startSec)}  beat ${String(m.beat).padEnd(3)}  ${m.kind.padEnd(10)}  ${m.label}`);
+    budgetLines(raw, cut, ctx.config).forEach((x) => console.log(x));
+    return undefined;
   }
   if (sub === 'index') {
     if (rest.length) fail('usage: yt audio sfx index');
@@ -311,5 +360,5 @@ export function sfx(ctx, argv, { fail, readCutFile, voiceFile }) {
     console.log(`Wrote ${r.files.length} files and SOURCES.md to ${path.resolve(pos[0])}.`);
     return;
   }
-  fail('usage: yt audio sfx list | check [cut.json] | index | inbox | add <file...> --source epidemic --id <id> --title <title> | find <words...> [--limit N] | apply [cut.json] [--write] | studio [cut.json] [--port N] | house [--max-len S] [--fade S] [--port N] | house export <folder> [--kinds a,b] [--max-len S]');
+  fail('usage: yt audio sfx list | check [cut.json] | moments [cut.json] [--json] | index | inbox | add <file...> --source epidemic --id <id> --title <title> | find <words...> [--limit N] | apply [cut.json] [--write] | studio [cut.json] [--port N] | house [--max-len S] [--fade S] [--port N] | house export <folder> [--kinds a,b] [--max-len S]');
 }

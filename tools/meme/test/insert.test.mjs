@@ -22,7 +22,7 @@ const RAW = {
   name: 'Insert test', fps: 30, width: 1920, height: 1080,
   media: { A: 'fixtures/a.mp4', M: '/music/bed.mp3', H: '~/Movies/x.mp4' },
   music: [{ src: 'M', from: 3, to: 4, gain: -8 }, { src: 'M', from: 1, to: 1 }],
-  sfx: [{ at: 1.5, file: 'tick.wav' }, { at: 5.5, file: 'tock.wav' }],
+  sfx: [{ at: 1.5, file: 'tap.wav', moment: 'the card lands' }, { at: 5.5, file: 'tock.wav', moment: 'the timer rings' }],
   beats: [
     { label: 'One', src: 'A', in: 0, dur: 2, voice: 'It counts down.' },
     { label: 'Two', src: 'A', in: 2, dur: 2, voice: 'When it reaches zero, it rings loudly.' },
@@ -126,12 +126,12 @@ test('an @ in a file or dir value is part of the path; frame splits at the last 
 
 test('at the end of beat after: sfx and explicit sound times move past the clip, a default sound stays before it', () => {
   const end = beatsOf(RAW)[1].end
-  const raw = { ...RAW, sfx: [{ at: end, file: 'tick.wav' }] }
+  const raw = { ...RAW, sfx: [{ at: end, file: 'tap.wav' }] }
   const r = run(raw, null, [meme({ durSec: 3 }), meme({ n: 2, kind: 'sound', id: 'edge', after: 2, at: end, file: `${dir}/edge.mp3` }), meme({ n: 3, kind: 'sound', id: 'dflt', after: 2, file: `${dir}/dflt.mp3` })])
   // the default sound's line runs past the end of beat 2, so it is held to that end
   assert.ok(beatsOf(raw)[1].voiceEnd > end)
   const at = (f) => r.cut.sfx.find((c) => c.file === f).at
-  assert.equal(at('tick.wav'), end + 3)
+  assert.equal(at('tap.wav'), end + 3)
   assert.equal(at('edge.mp3'), end + 3)
   assert.equal(at('dflt.mp3'), end)
 })
