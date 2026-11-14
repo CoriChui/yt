@@ -26,7 +26,8 @@ import { fileDownloads, freesoundSearchUrl } from './lib/sfx-inbox.mjs';
 import { applyPicks, readPicks } from './lib/sfx-picks.mjs';
 import { readCut } from '../roughcut/lib/cut.mjs';
 import { fmtTimeline, timelineStarts } from '../roughcut/lib/timeline.mjs';
-import { budgetSettings, cueBudget, effectMoments, minuteCounts } from './lib/sfx-budget.mjs';
+import { budgetSettings, cueBudget, effectMoments, minuteCounts, planStampNote } from './lib/sfx-budget.mjs';
+import { cutStampOf } from '../roughcut/lib/stamp.mjs';
 
 /**
  * The effects budget as lines for check and moments: the whole cut against audio.sfx.budget, then one line per minute, then
@@ -53,14 +54,16 @@ function budgetLines(list, cut, config, head = 'budget') {
 
 /**
  * The cues of <output>/audio/sfx-proposal.json as cues for the budget ({ at, file, moment }), or null with no file or a broken one.
- * A cue outside the cut (0 to totalSec) is left out, as the studio leaves it out, so both count the same cues.
+ * A cue outside the cut (0 to totalSec) is left out, as the studio leaves it out, so both count the same cues. The array carries
+ * the plan's cut stamp as `stamp` (undefined when it has none).
  */
 function readProposedCues(config, totalSec = Infinity) {
   const file = config?.paths?.output ? path.join(config.paths.output, 'audio', 'sfx-proposal.json') : null;
   if (!file || !fs.existsSync(file)) return null;
   try {
     const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
-    return (Array.isArray(raw?.cues) ? raw.cues : []).filter((c) => typeof c?.at === 'number' && c.at >= 0 && c.at <= totalSec).map((c) => ({ at: c.at, file: 'proposed', moment: typeof c.moment === 'string' ? c.moment : '' }));
+    const cues = (Array.isArray(raw?.cues) ? raw.cues : []).filter((c) => typeof c?.at === 'number' && c.at >= 0 && c.at <= totalSec).map((c) => ({ at: c.at, file: 'proposed', moment: typeof c.moment === 'string' ? c.moment : '' }));
+    return Object.assign(cues, { stamp: raw?.stamp });
   } catch {
     return null;
   }
@@ -200,10 +203,14 @@ export function sfx(ctx, argv, { fail, readCutFile, voiceFile }) {
     // the sound plan's proposed cues (/yt:sfx), counted with the cut's own, so a plan can be checked before the owner sees it
     const planned = readProposedCues(ctx.config, totalSec);
     const both = planned ? [...(raw.sfx ?? []), ...planned] : null;
-    if (json) return console.log(JSON.stringify({ cut: file, totalSec, budget: { avgPerMin: b.avgPerMin, maxInAnyMin: b.maxInAnyMin, maxFirstMin: b.maxFirstMin, minGapSec: b.minGapSec, total: Math.floor(b.avgPerMin * Math.max(totalSec, 60) / 60 + 1e-9) }, moments, minutes, ...(both ? { proposed: planned.length, withProposal: minuteCounts(both, { totalSec, settings: b }), withProposalProblems: cueBudget(both, { totalSec, settings: b }).problems } : {}) }, null, 2));
+    // the cut's stamp: /yt:sfx writes it into the plan, so a plan made before a retime is caught here and in the studio
+    const stamp = cutStampOf({ raw, file, root: ctx.root });
+    const stale = planned ? planStampNote(planned.stamp, stamp) : null;
+    if (json) return console.log(JSON.stringify({ cut: file, stamp, totalSec, budget: { avgPerMin: b.avgPerMin, maxInAnyMin: b.maxInAnyMin, maxFirstMin: b.maxFirstMin, minGapSec: b.minGapSec, total: Math.floor(b.avgPerMin * Math.max(totalSec, 60) / 60 + 1e-9) }, moments, minutes, ...(both ? { proposed: planned.length, ...(stale ? { stale } : {}), withProposal: minuteCounts(both, { totalSec, settings: b }), withProposalProblems: cueBudget(both, { totalSec, settings: b }).problems } : {}) }, null, 2));
     console.log(`${moments.length} moment(s) that may earn an effect in ${path.basename(file)} (a peak beat or a scene change); effects go on story moments only:`);
     for (const m of moments) console.log(`  ${fmtTimeline(m.startSec)}  beat ${String(m.beat).padEnd(3)}  ${m.kind.padEnd(10)}  ${m.label}`);
     budgetLines(raw.sfx, cut, ctx.config).forEach((x) => console.log(x));
+    if (stale) console.log(`warning: ${stale}`);
     if (both) budgetLines(both, cut, ctx.config, `with the sound plan (${planned.length} proposed)`).forEach((x) => console.log(x));
     return undefined;
   }
