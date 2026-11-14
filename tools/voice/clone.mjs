@@ -17,6 +17,8 @@ import { expandHome, loadConfigOrExit, resolveProjectRoot } from '../core/lib/pr
 import { boothLines } from './lib/booth-lines.mjs'
 import { decodeFile, parseBeats, runRead, runRevoice, sidecarFor } from './lib/clone.mjs'
 import { cloneConfig, vendorClient } from './lib/clone-vendor.mjs'
+import { clonedLines, markCloned, SYNTHETIC_CLONE, unmarkedCloned } from './lib/clone-mark.mjs'
+import { rawPlacer } from '../roughcut/lib/lint.mjs'
 
 export const USAGE = 'usage: yt voice clone read [cut.json] [--beats 3,7-9] [--dry-run] | yt voice clone revoice [file] [--dry-run] | yt voice clone mark [cut.json] [--write]'
 const RECORDING = 'OBS is recording; run it after yt rec stop'
@@ -142,7 +144,32 @@ async function revoice(args) {
   console.log('next: yt audio loudness --fix, yt audio transcribe, yt audio script-check, yt audio retime, then point voice.file at the .loud.wav and run yt voice clone mark --write (docs/how-to/clone-the-voice.md)')
 }
 
-const COMMANDS = { read, revoice }
+function mark(args) {
+  const { opt, pos } = parseArgs(args, [], ['--write'])
+  const { root, config } = project()
+  const cutFile = path.resolve(root, pos[0] ?? 'cut.json')
+  if (!fs.existsSync(cutFile)) fail(`no cut list at ${cutFile}`)
+  const raw = readJson(cutFile, 'the cut list')
+  const lines = clonedLines({ config, root })
+  if (!lines.length) {
+    console.log('voice.file is not a cloned reading (no clone sidecar next to it): nothing to mark')
+    return
+  }
+  const idx = unmarkedCloned(raw, lines)
+  if (!idx.length) {
+    console.log('every beat in the cloned voice is marked synthetic')
+    return
+  }
+  const where = rawPlacer(raw, config)
+  if (!opt['--write']) {
+    console.log(`${plural(idx.length, 'beat')} in the cloned voice ${idx.length === 1 ? 'has' : 'have'} no synthetic mark:\n${idx.map((i) => `  ${where(i)}`).join('\n')}\nyt voice clone mark --write adds synthetic: "${SYNTHETIC_CLONE}" to ${idx.length === 1 ? 'it' : 'them'}`)
+    return
+  }
+  fs.writeFileSync(cutFile, `${JSON.stringify(markCloned(raw, idx), null, 2)}\n`)
+  console.log(`marked ${plural(idx.length, 'beat')} synthetic in ${cutFile}: ${idx.map((i) => where(i)).join('; ')}`)
+}
+
+const COMMANDS = { read, revoice, mark }
 
 export async function runClone(args) {
   const [cmd, ...rest] = args
