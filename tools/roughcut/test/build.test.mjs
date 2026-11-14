@@ -223,3 +223,20 @@ test('detailLines: the timeline step shows its clip sound time, rendered and cac
   assert.deepEqual(detailLines({ name: 'timeline', detail: { clipSound: { beats: 3, rendered: 2, cached: 1, sec: 0.43 } } }), ['timeline: clip sound 0.4 s, 2 rendered, 1 cached'])
   assert.deepEqual(detailLines({ name: 'timeline', detail: { clipSound: { beats: 0, rendered: 0, cached: 0, sec: 0 } } }), [])
 })
+
+test('the master preset result: a reminder line only when Resolve did not apply it', async () => {
+  const { masterPresetNote } = await import('../lib/resolve-click.mjs')
+  assert.equal(parseReport(report + 'master_preset=applied\nmaster_preset_name=yt master\n').masterPreset, 'applied')
+  for (const s of ['applied', 'off']) assert.equal(masterPresetNote(parseReport(`${report}master_preset=${s}\nmaster_preset_name=yt master\n`)), null)
+  assert.equal(masterPresetNote(parseReport(report)), null, 'an older import script reports nothing')
+  for (const s of ['refused', 'missing']) {
+    const note = masterPresetNote(parseReport(`${report}master_preset=${s}\nmaster_preset_name=yt master\n`))
+    assert.match(note, /"yt master"/)
+    assert.match(note, /by hand/)
+    assert.match(note, /check-the-final-mix\.md/)
+    assert.equal(note.split('\n').length, 1)
+  }
+  const r = await runResolve(spec, fakes({ readReport: () => `${report}master_preset=missing\nmaster_preset_name=yt master\n` }))
+  assert.equal(r.ok, true)
+  assert.match(r.output.split('\n').at(-1), /"yt master"/)
+})

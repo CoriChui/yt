@@ -209,3 +209,79 @@ test('resolve script folders for both builds', () => {
   assert.equal(d.appStore, '/Users/u/Library/Containers/com.blackmagic-design.DaVinciResolveLite/Data/Library/Application Support/Fusion/Scripts/Utility');
   assert.equal(d.download, '/Users/u/Library/Application Support/Blackmagic Design/DaVinci Resolve/Fusion/Scripts/Utility');
 });
+
+test('the import file carries the master preset name, and an empty string when it is off', () => {
+  assert.match(importFile({ fcpxml: '/x.fcpxml', timelineName: 't', markers: [], report: '/r.txt', masterPreset: 'yt master' }), /masterPreset = "yt master",/);
+  assert.match(importFile({ fcpxml: '/x.fcpxml', timelineName: 't', markers: [], report: '/r.txt', masterPreset: null }), /masterPreset = "",/);
+  assert.match(importFile({ fcpxml: '/x.fcpxml', timelineName: 't', markers: [], report: '/r.txt' }), /masterPreset = "",/);
+});
+
+// The master preset step in yt_import.lua under luajit, with a fake Resolve. apply: 'ok' (the call returns true once the
+// new timeline is current), 'no' (returns false), 'throw' (the call raises) or 'none' (no such method, as an older Resolve).
+function presetRun({ apply, masterPreset = 'yt master' }) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'preset-'));
+  const report = path.join(dir, 'report.txt');
+  const method = {
+    ok: 'function proj:ApplyFairlightPresetToCurrentTimeline(name) calls[#calls + 1] = name return current end',
+    no: 'function proj:ApplyFairlightPresetToCurrentTimeline(name) calls[#calls + 1] = name return false end',
+    throw: 'function proj:ApplyFairlightPresetToCurrentTimeline(name) error("no such preset") end',
+    none: '',
+  }[apply];
+  const fake = `
+calls = {}
+current = false
+local tl = {}
+function tl:GetName() return "T" end
+function tl:GetStartFrame() return 0 end
+function tl:GetEndFrame() return 90 end
+function tl:AddMarker() return true end
+function tl:GetTrackCount() return 1 end
+function tl:GetItemListInTrack() return {} end
+proj = {}
+function proj:GetName() return "my-video" end
+function proj:GetMediaPool() return { ImportTimelineFromFile = function() return tl end } end
+function proj:SetCurrentTimeline() current = true return true end
+${method}
+local pm = {}
+function pm:GetCurrentProject() return proj end
+function pm:SaveProject() return true end
+resolve = { GetProjectManager = function() return pm end }
+`;
+  fs.writeFileSync(path.join(dir, 'next-import.lua'), importFile({ fcpxml: '/x.fcpxml', timelineName: 'T', project: 'my-video', markers: [], report, masterPreset }));
+  const lua = fs.readFileSync(new URL('../resolve/yt_import.lua', import.meta.url), 'utf8').replace('__NEXT_IMPORT__', path.join(dir, 'next-import.lua'));
+  fs.writeFileSync(path.join(dir, 'run.lua'), fake + '\n' + lua + '\nio.write(table.concat(calls, ","))\n');
+  const r = spawnSync('luajit', [path.join(dir, 'run.lua')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  const text = fs.readFileSync(report, 'utf8');
+  fs.rmSync(dir, { recursive: true, force: true });
+  return { calls: r.stdout, kv: Object.fromEntries(text.split('\n').filter((l) => l.includes('=')).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)])) };
+}
+
+test('master preset: applied to the new timeline once it is the current one', { skip: !hasLua && 'no luajit' }, () => {
+  const { calls, kv } = presetRun({ apply: 'ok' });
+  assert.equal(calls, 'yt master');
+  assert.equal(kv.master_preset, 'applied');
+  assert.equal(kv.master_preset_name, 'yt master');
+  assert.equal(kv.hook_check, 'SKIP');
+  assert.equal(kv.error, undefined);
+});
+
+test('master preset: a refusal, a raised error and a Resolve without the call each log and the import goes on', { skip: !hasLua && 'no luajit' }, () => {
+  assert.equal(presetRun({ apply: 'no' }).kv.master_preset, 'refused');
+  const thrown = presetRun({ apply: 'throw' }).kv;
+  assert.equal(thrown.master_preset, 'missing');
+  assert.match(thrown.master_preset_error, /no such preset/);
+  const old = presetRun({ apply: 'none' }).kv;
+  assert.equal(old.master_preset, 'missing');
+  for (const kv of [thrown, old]) {
+    assert.equal(kv.timeline, 'T');
+    assert.equal(kv.hook_check, 'SKIP');
+    assert.equal(kv.error, undefined);
+  }
+});
+
+test('master preset: off when no name is set, and the call is not made', { skip: !hasLua && 'no luajit' }, () => {
+  const { calls, kv } = presetRun({ apply: 'ok', masterPreset: null });
+  assert.equal(calls, '');
+  assert.equal(kv.master_preset, 'off');
+});

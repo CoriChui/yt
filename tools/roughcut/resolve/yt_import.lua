@@ -49,6 +49,24 @@ local ok, err = pcall(function()
   if not tl then error("Resolve could not import " .. spec.fcpxml) end
   proj:SetCurrentTimeline(tl)
   log("timeline", tl:GetName())
+  -- The owner's Fairlight preset (resolve.masterPreset: the master bus limiter and the loudness meter) on the new
+  -- timeline. The call is in Resolve's scripting docs but untested here, so it runs guarded: a Resolve without it, or
+  -- one that refuses, is logged and the import goes on (yt build then prints one reminder to apply it by hand).
+  local preset = spec.masterPreset or ""
+  if preset == "" then
+    log("master_preset", "off")
+  else
+    log("master_preset_name", preset)
+    local okp, applied = pcall(function() return proj:ApplyFairlightPresetToCurrentTimeline(preset) end)
+    if not okp then
+      log("master_preset", "missing")
+      log("master_preset_error", tostring(applied):gsub("\n", " "))
+    elseif applied then
+      log("master_preset", "applied")
+    else
+      log("master_preset", "refused")
+    end
+  end
   log("frames", tl:GetEndFrame() - tl:GetStartFrame())
   local items, offline = 0, 0
   for _, it in pairs(tl:GetItemListInTrack("video", 1) or {}) do

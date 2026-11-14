@@ -42,8 +42,9 @@ export const importFileName = (listFile, root = null) => {
  * The Lua file the Resolve script reads: what to import, its name, and the markers. musicFiles: the file names of this
  * build's music clips (one per cue, lib/music.mjs musicClips), for the hook audio check. clipSoundFiles: the file names of the
  * clips' own sound baked under the voice (lib/clip-sound.mjs), which the check counts as the clip's sound, not as music.
+ * masterPreset: the Fairlight preset the import applies to the new timeline (resolve.masterPreset), or null for none.
  */
-export function importFile({ fcpxml, timelineName, project, markers, report, hookAudioCheck = false, hookEndFrame = 0, musicFiles = [], clipSoundFiles = [], cutHash = '' }) {
+export function importFile({ fcpxml, timelineName, project, markers, report, hookAudioCheck = false, hookEndFrame = 0, musicFiles = [], clipSoundFiles = [], cutHash = '', masterPreset = null }) {
   const rows = markers.map((m) => `    { frame = ${m.frame}, color = ${luaString(m.color)}, name = ${luaString(m.name)}, note = ${luaString(m.note)} },`);
   return [
     '-- Written by yt cut timeline. Read by the yt_import script in DaVinci Resolve.',
@@ -58,6 +59,8 @@ export function importFile({ fcpxml, timelineName, project, markers, report, hoo
     `  clipSoundFiles = { ${clipSoundFiles.map(luaString).join(', ')}${clipSoundFiles.length ? ' ' : ''}},`,
     // the fingerprint of the cut list this was made from (lib/stamp.mjs); the build refuses a hand-off that does not match
     `  cutHash = ${luaString(cutHash)},`,
+    // the owner's Fairlight preset (master bus limiter, loudness meter), applied to the new timeline; "" for none
+    `  masterPreset = ${luaString(masterPreset ?? '')},`,
     '  markers = {',
     ...rows,
     '  },',

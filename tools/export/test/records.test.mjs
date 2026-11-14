@@ -80,6 +80,8 @@ test('a build of the main cut writes last-timeline.json with its name, length an
   assert.equal(rec.fps, 30);
   assert.equal(rec.cutHash, cutStampOf({ raw: b.raw, file: b.file, root: b.root }));
   assert.deepEqual(rec.beats.map((x) => [x.n, x.start, x.end]), [[1, 0, 2], [2, 2, 5]]);
+  // the import file carries the master preset from resolve.masterPreset
+  assert.match(fs.readFileSync(b.res.handoff, 'utf8'), /masterPreset = "yt master",/);
 });
 
 test('a build of another list leaves last-timeline.json alone', { skip, timeout: 60000 }, () => {
