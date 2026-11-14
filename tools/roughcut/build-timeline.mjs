@@ -21,7 +21,7 @@ import { overruns, readCut } from './lib/cut.mjs'
 import { buildFcpxml, frames as toFrames } from './lib/fcpxml.mjs'
 import { validateFcpxml } from './lib/fcpxml-validate.mjs'
 import { memeBeatGains } from './lib/meme-levels.mjs'
-import { belowVoiceNotes, fileSeconds, musicClips, placeMusic } from './lib/music.mjs'
+import { beatTags, belowVoiceNotes, fileSeconds, musicClips, placeMusic } from './lib/music.mjs'
 import { beatMarkers, importFile, importFileName } from './lib/resolve.mjs'
 import { probePaths } from './lib/probe-music.mjs'
 import { renderSpeed } from './lib/retime.mjs'
@@ -116,12 +116,12 @@ export function timelineMusic({ cut, beatSec, config, speech, out }) {
   if (!cut.music?.length) return { clips: [], mode, notes: [] }
   for (const c of cut.music) if (!fs.existsSync(cut.media[c.src])) throw new Error(`music file missing: ${cut.media[c.src]}`)
   const lens = {}
-  const placed = placeMusic(cut.music, beatSec, src => (lens[src] ??= fileSeconds(cut.media[src])))
+  const placed = placeMusic(cut.music, beatSec, src => (lens[src] ??= fileSeconds(cut.media[src])), { tags: beatTags(cut.beats), dynamicDefault: musicCfg.dynamic.enabled })
   // the clip names carry the track's title from the music index, when the file is a library track
   const lib = musicLibrary(config)
   const index = loadMusicIndex(lib)
   const titleOf = src => index?.entries?.find(e => e.ready && path.resolve(lib, e.ready) === path.resolve(cut.media[src]))?.title ?? null
-  const clips = musicClips(cut, placed, { mode, form, speech: speech ?? [], duck: musicCfg.duck, fps: cut.fps, outDir: path.join(out, 'build', 'music'), titleOf })
+  const clips = musicClips(cut, placed, { mode, form, speech: speech ?? [], duck: musicCfg.duck, dynamic: musicCfg.dynamic, fps: cut.fps, outDir: path.join(out, 'build', 'music'), titleOf })
   return { clips, mode, notes }
 }
 

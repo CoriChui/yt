@@ -85,10 +85,20 @@
             "maximum": 30
           },
           "in": {
-            "type": "number",
-            "minimum": 0
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "const": "continue"
+              }
+            ]
           },
           "underVoice": {
+            "type": "boolean"
+          },
+          "dynamic": {
             "type": "boolean"
           }
         },

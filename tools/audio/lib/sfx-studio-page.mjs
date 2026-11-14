@@ -350,7 +350,8 @@ renderRuler();renderLane();
 // the music lane's script, after the sound lane's (it uses its helpers: $, ctx, load, masterOf, stopNode, seekTo, playheadAt, post)
 const MSCRIPT = `
 // the music lane: M is D.music; each cue { from, to (null: a sting), gain, fadeIn, fadeOut, in, underVoice, src or id, base?, sound }
-var M=D.music,mcues=M.cues,msel=null,mplaying=new Map(),mflat=false,maudition=null,msaveTimer=null,maltList=[],drag=null,justDragged=false;
+var M=D.music;if(!M.dynamic)M.dynamic={enabled:false,dropBeforeSec:0.5,returnAfterSec:0.8,explainExtraDb:-4};
+var mcues=M.cues,msel=null,mplaying=new Map(),mflat=false,maudition=null,msaveTimer=null,maltList=[],drag=null,justDragged=false;
 // decoded tracks, kept only while a cue uses them (a 3 minute track is about 70 MB decoded); auditions are never kept
 var mloaded={},mloading={},DRIFT=0.05;
 var mlane=$('mlane'),mbars=$('mbars'),mhead=$('mplayhead'),NB=D.beats.length;
@@ -367,7 +368,14 @@ function mplace(c){
  return musicPlace(cc,D.beats,f===null?Infinity:f);
 }
 // the one envelope; flat: as if nobody spoke (Hear without duck), the fades kept
-function menvelope(c,flat){var p=mplace(c);return musicEnvelope({startSec:p.startSec,durSec:p.durSec,gain:c.gain,fadeIn:p.fadeIn,fadeOut:p.fadeOut,underVoice:c.underVoice},flat?[]:speechP,M.duck)}
+// dynamic: the cue's own switch, else audio.music.dynamic.enabled; its beats are the tagged ones it plays under, in preview seconds
+function mdyn(c){return typeof c.dynamic==='boolean'?c.dynamic:!!M.dynamic.enabled}
+function mbeats(c){
+ var out=[],to=noEnd(c)?c.from:c.to;
+ for(var b=c.from;b<=to;b++){var x=D.beats[b-1];if(x.ownSound||x.peak||x.shows)out.push({start:x.pStart,end:x.pStart+x.pLen,ownSound:!!x.ownSound,peak:x.peak,shows:x.shows})}
+ return out;
+}
+function menvelope(c,flat){var p=mplace(c),d=mdyn(c);return musicEnvelope({startSec:p.startSec,durSec:p.durSec,gain:c.gain,fadeIn:p.fadeIn,fadeOut:p.fadeOut,underVoice:c.underVoice,dynamic:d,beats:d?mbeats(c):[]},flat?[]:speechP,M.duck,M.dynamic)}
 function mspan(c){
  var p=mplace(c),t0=D.beats[c.from-1].tlStart,to=noEnd(c)?null:c.to;
  var full=to!==null&&Math.abs(p.durSec-(D.beats[to-1].pStart+D.beats[to-1].pLen-p.startSec))<1e-6;
@@ -377,7 +385,7 @@ function mtitle(c){return c.sound?c.sound.title:'no track yet'}
 function mstateOf(c){
  if(c.base===undefined)return 'new';
  var b=M.base[c.base],n=function(x){return x===null||x===undefined?null:x},near=function(x,y){return Math.abs(x-y)<=0.0005};
- if(!b||c.id!==undefined||c.src!==b.src||c.from!==b.from||n(c.to)!==n(b.to)||c.gain!==b.gain||!near(c.fadeIn,b.fadeIn)||!near(c.fadeOut,b.fadeOut)||!near(c.in,b.in)||c.underVoice!==b.underVoice)return 'changed';
+ if(!b||c.id!==undefined||c.src!==b.src||c.from!==b.from||n(c.to)!==n(b.to)||c.gain!==b.gain||!near(c.fadeIn,b.fadeIn)||!near(c.fadeOut,b.fadeOut)||!near(c.in,b.in)||c.underVoice!==b.underVoice||n(c.dynamic)!==n(b.dynamic)||!!c.inContinue!==!!b.inContinue)return 'changed';
  return '';
 }
 function wpct(d){return Math.min(100,Math.max(0,d/D.total*100))+'%'}
@@ -546,7 +554,7 @@ function mselect(c){
  msel=c;$('empty').hidden=true;$('medit').hidden=false;$('mq').value='';
  mfill();renderMusic();mloadAlts();
 }
-function newCue(from,to){return{from:from,to:to,gain:-12,fadeIn:0.5,fadeOut:1,in:0,underVoice:false,sound:null,pending:true}}
+function newCue(from,to){return{from:from,to:to,gain:-12,fadeIn:0.5,fadeOut:1,in:0,underVoice:false,dynamic:null,sound:null,pending:true}}
 function openSpot(n){
  var s=M.spots.find(function(x){return x.n===n});if(!s)return;
  var c=newCue(s.from,s.to);c.spot=n;mselect(c);seekTo(D.beats[s.from-1].tlStart);
@@ -571,6 +579,10 @@ function mfill(){
  $('mfadein').value=c.fadeIn;$('mfadeinv').textContent=c.fadeIn.toFixed(1)+' s';
  $('mfadeout').value=c.fadeOut;$('mfadeoutv').textContent=c.fadeOut.toFixed(1)+' s';
  $('munder').checked=!!c.underVoice;
+ $('mdyn').checked=mdyn(c);
+ var nb=mbeats(c);
+ $('mdynnote').textContent=mdyn(c)?'Follows the story: off under a beat with its own sound, out around a peak, '+(-M.dynamic.explainExtraDb)+' dB deeper under an explaining beat'+(nb.length?' ('+nb.length+' tagged '+(nb.length===1?'beat':'beats')+' here).':' (no tagged beats here).'):'Plays at its own level the whole way, whatever the beats are tagged.';
+ $('mcont').hidden=!c.inContinue;
  var under=c.underVoice?'drops '+(-M.duck.depthDb)+' dB (to '+Math.round(Math.max(M.duck.floorDb,c.gain+M.duck.depthDb))+' dB)':'goes silent';
  $('mundernote').textContent=M.speech?'Under speech this cue '+under+' and comes back in the pauses.':'No voice timing yet: nothing ducks. Once the voice is timed, this cue '+under+' under speech.';
  $('mflat').setAttribute('aria-pressed',mflat?'true':'false');
@@ -579,7 +591,7 @@ function mfill(){
 }
 function mchanged(c){if(c.pending)return mfill();mprune();mfill();renderMusic();mrestart(c);msave()}
 function inMax(c){var d=mlenOf(c);return d===null?Infinity:Math.max(0,d-0.001)}
-function setIn(v){var c=msel;c.in=round3(clampN(v,0,inMax(c)));mchanged(c)}
+function setIn(v){var c=msel;c.in=round3(clampN(v,0,inMax(c)));delete c.inContinue;mchanged(c)}
 $('min').addEventListener('input',function(){setIn(+this.value)});
 $('min-1').addEventListener('click',function(){setIn(msel.in-1)});
 $('min+1').addEventListener('click',function(){setIn(msel.in+1)});
@@ -591,6 +603,7 @@ $('mgain').addEventListener('input',function(){msel.gain=+this.value;mchanged(ms
 $('mfadein').addEventListener('input',function(){msel.fadeIn=round3(+this.value);mchanged(msel)});
 $('mfadeout').addEventListener('input',function(){msel.fadeOut=round3(+this.value);mchanged(msel)});
 $('munder').addEventListener('change',function(){msel.underVoice=this.checked;mchanged(msel)});
+$('mdyn').addEventListener('change',function(){msel.dynamic=this.checked;mchanged(msel)});
 function moveBeat(edge,n){
  var c=msel;
  if(edge==='from')c.from=clampN(c.from+n,1,noEnd(c)?NB:c.to);else if(!noEnd(c))c.to=clampN(c.to+n,c.from,NB);
@@ -604,7 +617,7 @@ $('mto+').addEventListener('click',function(){moveBeat('to',1)});
 $('mflat').addEventListener('click',function(){mflat=!mflat;mfill();mrestart(msel)});
 $('morig').addEventListener('click',function(){
  var c=msel,b=c.base!==undefined?M.base[c.base]:null;if(!b)return;
- ['from','to','gain','fadeIn','fadeOut','in','underVoice','sound'].forEach(function(k){c[k]=b[k]});
+ ['from','to','gain','fadeIn','fadeOut','in','underVoice','dynamic','inContinue','sound'].forEach(function(k){c[k]=b[k]});
  delete c.id;c.src=b.src;mwant(c);
  mchanged(c);mrenderAlts(maltList);
 });
@@ -645,7 +658,7 @@ function mrenderAlts(list,note){
   use.addEventListener('click',function(){
    var c=msel;c.id=a.id;delete c.src;c.sound=altSound(a);
    if(a.in!==null&&a.in!==undefined)c.in=a.in;
-   c.in=round3(clampN(c.in,0,inMax(c)));
+   c.in=round3(clampN(c.in,0,inMax(c)));delete c.inContinue;
    if(c.pending){delete c.pending;delete c.spot;mcues.push(c)}
    mchanged(c);mwant(c);mrenderAlts(maltList);
   });
@@ -658,6 +671,8 @@ $('mfind').addEventListener('submit',function(e){e.preventDefault();mloadAlts()}
 // saving: the whole music list at once; the answer is the count of music changes not applied
 function mbody(){return JSON.stringify({proposed:mcues.map(function(c){
  var o={from:c.from,gain:c.gain,fadeIn:c.fadeIn,fadeOut:c.fadeOut,in:c.in,underVoice:!!c.underVoice};
+ if(typeof c.dynamic==='boolean')o.dynamic=c.dynamic;
+ if(c.inContinue)o.inContinue=true;
  if(!noEnd(c))o.to=c.to;
  if(c.id!==undefined)o.id=c.id;else o.src=c.src;
  if(c.base!==undefined)o.base=c.base;
@@ -669,7 +684,7 @@ window.addEventListener('pagehide',function(){if(msaveTimer){clearTimeout(msaveT
 renderMusic();
 `;
 
-const NO_MUSIC = { cues: [], base: [], speech: null, duck: MUSIC_DEFAULTS.duck, spots: [], changes: 0 };
+const NO_MUSIC = { cues: [], base: [], speech: null, duck: MUSIC_DEFAULTS.duck, dynamic: MUSIC_DEFAULTS.dynamic, spots: [], changes: 0 };
 const beatsText = (from, to) => (to === null || to === undefined ? `from beat ${from}` : from === to ? `beat ${from}` : `beats ${from} to ${to}`);
 
 /** A music cue's place on the timeline: { t0, t1 }, by the same math as the page (musicPlace, then back to timeline time). */
@@ -776,6 +791,9 @@ export function studioPage({ title, cutName, beats, total, cues, base = [], chan
 <label class="ctl"><span>Fade in</span><input type="range" id="mfadein" min="0" max="10" step="0.1"><output id="mfadeinv"></output></label>
 <label class="ctl"><span>Fade out</span><input type="range" id="mfadeout" min="0" max="10" step="0.1"><output id="mfadeoutv"></output></label>
 <label class="sw"><input type="checkbox" id="munder" role="switch"> Under the voice</label>
+<label class="sw"><input type="checkbox" id="mdyn" role="switch"> Dynamic (follows the story)</label>
+<p id="mdynnote" class="mute" style="font-size:13px"></p>
+<p id="mcont" class="mute" style="font-size:13px" hidden>This cue continues the track where the cue before it stopped. Moving the start point makes it a fixed place.</p>
 <p id="mundernote" class="mute" style="font-size:13px"></p>
 <div class="row"><button type="button" id="mflat" aria-pressed="false">Hear without duck</button></div>
 <h3>Alternatives</h3>

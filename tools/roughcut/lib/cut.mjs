@@ -86,6 +86,9 @@ export function readCut(cut, { config = null } = {}) {
       if (typeof b.ownSound !== 'boolean') problems.push(`${where}: ownSound must be true or false`);
       else if (b.ownSound) base.ownSound = true;
     }
+    // the story tags the dynamic music follows (peak: a reveal or result; shows: "explain" makes it quieter under speech)
+    if (typeof b?.peak === 'string') base.peak = b.peak;
+    if (typeof b?.shows === 'string') base.shows = b.shows;
     // speedBy: which tool changed this beat's speed and to what (yt audio tighten or retime); it only explains `speed`
     if (b?.speedBy !== undefined) {
       const sb = b.speedBy;
@@ -124,7 +127,7 @@ export function readCut(cut, { config = null } = {}) {
     }
   });
   // the music bed under the beats (lib/music.mjs)
-  const music = readMusic(cut.music, media, beats.length, problems);
+  const music = readMusic(cut.music, media, beats.length, problems, { beatsSec: beats.map((b) => beatFrames(b, clockFps) / clockFps) });
   // the sound cues, placed by timeline time (tools/audio/lib/sfx.mjs), on a timeline of whole frames
   const totalSec = beats.reduce((a, b) => a + beatFrames(b, clockFps), 0) / clockFps;
   const sfx = readSfx(cut.sfx, { config, memeDir: config?.paths?.output ? memeDir(config) : null, totalSec, fps: clockFps, problems });

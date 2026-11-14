@@ -35,13 +35,14 @@ export const MUSIC_DEFAULTS = {
   resolveVolume: 'baked',
   keyframeForm: 'db',
   subscriptionUntil: null,
-  duck: { depthDb: -10, attackSec: 0.15, releaseSec: 0.6, minPauseSec: 1, floorDb: -60 },
+  duck: { depthDb: -12, leadSec: 0.08, attackSec: 0.15, releaseSec: 0.6, minPauseSec: 1, floorDb: -60 },
+  dynamic: { enabled: true, dropBeforeSec: 0.5, returnAfterSec: 0.8, explainExtraDb: -4 },
 };
 
 /** config audio.music with the defaults under it (duck merges key by key). */
 export const musicSettings = (config) => {
   const c = config?.audio?.music;
-  return { ...MUSIC_DEFAULTS, ...c, duck: { ...MUSIC_DEFAULTS.duck, ...c?.duck } };
+  return { ...MUSIC_DEFAULTS, ...c, duck: { ...MUSIC_DEFAULTS.duck, ...c?.duck }, dynamic: { ...MUSIC_DEFAULTS.dynamic, ...c?.dynamic } };
 };
 
 /** The music library folder, absolute (a relative path is inside the foundation). It lives outside the repo by default. */

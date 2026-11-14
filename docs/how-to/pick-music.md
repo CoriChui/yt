@@ -35,7 +35,28 @@ Every change saves at once to `<output>/audio/music-picks.json`. Nothing in the 
 
 Music goes down while you speak and comes back in the pauses. The level curve comes from the voice's word times (`tools/audio/lib/music-duck.mjs`), and the preview, the studio and Resolve use the same curve. Before the voice is recorded, a draft preview uses the draft voice's lines. With no voice timed, nothing ducks, and the lane says so.
 
-The settings are in `audio.music.duck`: `depthDb` -10 (how far a cue with `underVoice` goes down), `attackSec` 0.15 (down, ending at the first word), `releaseSec` 0.6 (back up after the last word), `minPauseSec` 1 (a shorter pause stays down) and `floorDb` -60.
+The settings are in `audio.music.duck`: `depthDb` -12 (how far a cue with `underVoice` goes down; it was -10 until 2026-11-14, owner decision D4, and a video can set its own in video.json), `leadSec` 0.08 (the dip starts this long before the first word, so a first syllable is never under full music), `attackSec` 0.15 (down, ending `leadSec` before the first word), `releaseSec` 0.6 (back up after the last word), `minPauseSec` 1 (a shorter pause stays down) and `floorDb` -60.
+
+## Dynamic music
+
+A cue follows the story by default (`audio.music.dynamic.enabled`). It reads the tags of the beats it plays under:
+
+- a beat with `ownSound: true`: the music is off for that beat, because the beat's own sound is the point;
+- a beat with a `peak` (a reveal, a result, a joke): the music drops out `dropBeforeSec` (0.5 s) before the beat starts and comes back `returnAfterSec` (0.8 s) after it starts, so the moment lands in silence;
+- a beat that `shows: "explain"`: `explainExtraDb` (-4 dB) deeper under speech, so the words stay clear;
+- every other beat: the usual duck. The intro and the end play at the cue's full level.
+
+It is one more curve in the same envelope, so the preview, the studio and Resolve (baked and keyframes) play the same level. In the studio, a cue's panel has a "Dynamic (follows the story)" switch, which is your override, and the lane's level line shows the dips. In the cut list the switch is `dynamic: false` on a cue.
+
+Retagging a beat under a dynamic cue changes its sound, so it makes the storyboard approval stale (the music fingerprint counts the `peak`, `shows` and `ownSound` tags of the beats from the cue's `from` to its `to`). A cue with `dynamic: false` ignores the tags and does not.
+
+## Continue
+
+`"in": "continue"` makes a cue pick its track up where the last cue of the same track stopped. Use it for one track per chapter, with another track or the game's own sound in between. The place is worked out from the earlier cue's `in` and how long that cue plays on the timeline (beat speed included), so changing the earlier cue moves the later one. A cue with no earlier cue of the same track is a lint problem. The studio shows the resolved place, and moving the start point there turns the cue into a fixed one.
+
+## A track that is too short
+
+`yt cut lint` warns when a cue's track (its length minus `in`) is shorter than the cue: "the track stops at 0:10.0; extend it (yt audio music extend) or shorten the cue". A short track otherwise just stops. A cue with no `to` (a sting) is not checked. Do not loop a short calm track to cover a long span; it gets monotonous. Shorten the cue, or pick a longer track.
 
 ## Under the voice
 

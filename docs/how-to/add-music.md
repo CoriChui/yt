@@ -14,11 +14,11 @@ A music cue is a `media` key and a `music` list in the cut list:
 ]
 ```
 
-`from` and `to` are beat numbers (from 1, both included). Without `to` the cue plays its file once, like a sting. `gain` is in dB. `in` starts that many seconds into the file. `underVoice: true` lets the cue play under the voice (below). The fields are in [the cut list reference](../reference/cut-list.md). `lint` checks that `src` is a `media` key and the beat numbers exist. A track picked in the studio gets a key `music-<title>` that points at its ready file in the music library.
+`from` and `to` are beat numbers (from 1, both included). Without `to` the cue plays its file once, like a sting. `gain` is in dB. `in` starts that many seconds into the file, or `"in": "continue"` picks the track up where the last cue of the same track stopped. `dynamic: false` keeps the cue at its level whatever the beats are tagged. `lint` warns when a cue's track stops before the cue does. `underVoice: true` lets the cue play under the voice (below). The fields are in [the cut list reference](../reference/cut-list.md). `lint` checks that `src` is a `media` key and the beat numbers exist. A track picked in the studio gets a key `music-<title>` that points at its ready file in the music library.
 
 The preview mixes the cues into one bed. It is redone only when the cues, the beat timings, the voice timing or the files change. Leave a gap in the list where a beat should be silent.
 
-Music goes down under the voice by itself, from the voice's word times (`tools/audio/lib/music-duck.mjs`): 10 dB down for a cue with `underVoice: true`, silent for a cue without it. The preview, the studio and Resolve use the same curve, so there is no ducking to set up by hand, in Fairlight or anywhere else. The settings are in [pick-music.md](pick-music.md#the-duck). The music counts in the cut's stamp ([cut-stamps.md](../explanation/cut-stamps.md)).
+Music goes down under the voice by itself, from the voice's word times (`tools/audio/lib/music-duck.mjs`): 12 dB down for a cue with `underVoice: true` (it was 10 until 2026-11-14), starting 0.08 s before the first word, and silent for a cue without it. A cue is also dynamic by default: it follows the beats' `ownSound`, `peak` and `shows: "explain"` tags (see [pick-music.md](pick-music.md#dynamic-music)); `dynamic: false` turns that off for a cue. The preview, the studio and Resolve use the same curve, so there is no ducking to set up by hand, in Fairlight or anywhere else. The settings are in [pick-music.md](pick-music.md#the-duck). The music counts in the cut's stamp ([cut-stamps.md](../explanation/cut-stamps.md)).
 
 ## Music in Resolve
 

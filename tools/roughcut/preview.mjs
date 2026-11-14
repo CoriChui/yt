@@ -142,7 +142,8 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
       : voice
         ? speechOfPlan({ config, plan: voice }).map((x) => ({ start: toPreviewTime(x.start, tl, previewStarts), end: toPreviewTime(x.end, tl, previewStarts) }))
         : null;
-    bed = musicBed(cut, lens, path.join(parts, 'music-bed.wav'), { speech, duck: musicSettings(config).duck });
+    const ms = musicSettings(config);
+    bed = musicBed(cut, lens, path.join(parts, 'music-bed.wav'), { speech, duck: ms.duck, dynamic: ms.dynamic });
   }
   // the sound cues, held under the voice's peak (config audio.sfx), as a second bed
   const partStarts = previewStarts;

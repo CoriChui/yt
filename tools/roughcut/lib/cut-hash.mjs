@@ -15,7 +15,7 @@ import { expandHome } from '../../core/lib/project.mjs'
 import { readMusic } from './music.mjs'
 import { shotsByBeat } from './shot-beats.mjs'
 import { slateText } from './slate.mjs'
-import { rawSpan } from './timeline.mjs'
+import { beatFrames, rawSpan } from './timeline.mjs'
 
 const stable = (v) => (Array.isArray(v) ? v.map(stable) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, stable(v[k])])) : v)
 const sha = (v) => crypto.createHash('sha256').update(JSON.stringify(stable(v))).digest('hex')
@@ -67,7 +67,12 @@ export function musicHash(cut) {
   const media = Object.fromEntries(Object.keys(cut?.media ?? {}).map((k) => [k, mediaPath(cut, k) ?? '']))
   let music
   try {
-    music = readMusic(cut?.music, media, Array.isArray(cut?.beats) ? cut.beats.length : 0, []).map(({ underVoice, ...m }) => ({ ...m, ...(underVoice ? { underVoice } : {}), src: media[m.src] || m.src }))
+    const beats = Array.isArray(cut?.beats) ? cut.beats : []
+    const fps = Number.isInteger(cut?.fps) && cut.fps > 0 ? cut.fps : 60
+    const beatsSec = beats.map(b => { const span = rawSpan(b); return span ? beatFrames(span, fps) / fps : 0 })
+    // a dynamic cue (every one but dynamic: false) sounds different when a beat under it is retagged
+    const tagsUnder = m => (m.dynamic === false ? [] : beats.flatMap((b, i) => (i + 1 >= m.from && i + 1 <= (m.to ?? m.from) && (b?.peak || b?.shows || b?.ownSound === true) ? [[i + 1, b.peak ?? null, b.shows ?? null, b.ownSound === true]] : [])))
+    music = readMusic(cut?.music, media, beats.length, [], { beatsSec }).map(({ underVoice, ...m }) => ({ ...m, ...(underVoice ? { underVoice } : {}), src: media[m.src] || m.src, ...(tagsUnder(m).length ? { tags: tagsUnder(m) } : {}) }))
   } catch {
     music = cut?.music ?? null
   }
