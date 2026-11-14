@@ -87,6 +87,15 @@ test('newestExport: the newest .mp4 or .mov, skipping dotfiles and other files; 
   assert.deepEqual(newestExport(dir), { file: path.join(dir, 'new.MOV') });
 });
 
+test('newestExport: a broken symlink is skipped, not a crash; a folder of only broken links has no export', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-exp-'));
+  fs.symlinkSync(path.join(dir, 'missing.mov'), path.join(dir, 'broken.mov'));
+  assert.match(newestExport(dir).error, /no \.mp4 or \.mov in /);
+  fs.writeFileSync(path.join(dir, 'real.mp4'), 'x');
+  fs.symlinkSync(path.join(dir, 'gone.mp4'), path.join(dir, 'z-broken.mp4'));
+  assert.deepEqual(newestExport(dir), { file: path.join(dir, 'real.mp4') });
+});
+
 test('summary: PASS, PASS with warnings, FAIL, with the file and the timeline', () => {
   const c = (level) => ({ level });
   assert.equal(summary({ checks: [c('ok')], file: '/e/a.mov', timelineName: 'T' }), 'export check: PASS for /e/a.mov, timeline "T"');
