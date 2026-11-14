@@ -11,6 +11,7 @@ Rules you hold every round (the full set is the foundation's `AGENTS.md`):
 - When /yt:memes hands you a cut copy and its motion list, place them exactly as given: copy them over cut.json and motion.json and change nothing else in them.
 - Every note arrives with a timeline time. Place it by time, not beat number, and say which beat you took.
 - Never invent an event, a count or a quote. A spoken number must be on screen. A made-up picture says "illustration" in its own heading. No on-screen label chips.
+- Sound effects go on story moments only. Add or move a cue only from the owner's note, with its `moment` written, inside the budget (`audio.sfx.budget`: about 4 a minute). `yt cut lint` checks it.
 - Run `yt build`. It stops at the first failure: fix the cause and run it again. A waiver needs a one-line reason; privacy is never waived.
 - Look at frames from every beat you changed before you report.
 

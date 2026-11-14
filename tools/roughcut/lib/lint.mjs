@@ -8,6 +8,8 @@ import { vaultIds } from '../../meme/lib/vault.mjs'
 import { standinFlagProblem } from '../../motion/lib/standin.mjs'
 import { mergeSpeech } from '../../audio/lib/music-duck.mjs'
 import { musicSettings } from '../../audio/lib/music-library.mjs'
+import { budgetSettings, cueBudget } from '../../audio/lib/sfx-budget.mjs'
+import { sfxSettings } from '../../audio/lib/sfx.mjs'
 import { readCut } from './cut.mjs'
 import { fileSeconds } from './music.mjs'
 import { fmtSource, fmtTimeline, rawStarts, timelineStarts } from './timeline.mjs'
@@ -119,6 +121,22 @@ function ownSoundWarnings(raw, where) {
   return beats.flatMap((b, i) => (b?.ownSound === true && typeof b.voice === 'string' && b.voice.trim() ? [`${where(i)}: has a voice line and is marked ownSound; its own sound is the point of the beat, so move the line to a beat next to it (the voice is mixed over the clip's sound at -12 dB)`] : []))
 }
 
+// The effects budget (audio.sfx.budget, owner decision D5): story moments only, about 4 a minute. Reads the sfx list as
+// written, on the forgiving raw clock, so it runs even when another part of the cut is broken. A role that is not one of the
+// house kinds is a warning: the house page can add kinds that config does not list. The total comes from the raw clock while a
+// cue's `at` is a timeline time, so on a cut with speedBy or tighten changes the average can be a little off; fine for a budget.
+function soundCueChecks(raw, config, fps) {
+  const cues = Array.isArray(raw?.sfx) ? raw.sfx : []
+  if (!cues.length) return { problems: [], warnings: [] }
+  const beats = Array.isArray(raw?.beats) ? raw.beats : []
+  const totalSec = rawStarts([...beats, { placeholder: 0 }], fps).at(-1).start
+  const r = cueBudget(cues, { totalSec, settings: budgetSettings(config) })
+  const say = x => `sfx cue ${x.cue} at ${fmtTimeline(x.at)}: ${x.text}`
+  const kinds = sfxSettings(config).house.kinds
+  const roles = cues.flatMap((c, i) => (typeof c?.role === 'string' && c.role && !kinds.includes(c.role) ? [`sfx cue ${i + 1} at ${c.at}: role "${c.role}" is not one of the house kinds (${kinds.join(', ')})`] : []))
+  return { problems: r.problems.map(say), warnings: [...r.warnings.map(say), ...roles] }
+}
+
 const defaultFileSec = file => {
   try {
     return existsSync(file) ? fileSeconds(file) : null
@@ -146,6 +164,8 @@ export function lint(raw, { config, vault = null, motion = [], speech = null, mu
     const bad = standinFlagProblem(shot)
     if (bad) problems.push(bad)
   }
-  const warnings = [...musicOverlapWarnings(raw, read, speech, config), ...shortTrackWarnings(read, musicFileSec), ...ownSoundWarnings(raw, rawPlacer(raw, config))]
+  const sound = soundCueChecks(raw, config, fps)
+  problems.push(...sound.problems)
+  const warnings = [...musicOverlapWarnings(raw, read, speech, config), ...shortTrackWarnings(read, musicFileSec), ...ownSoundWarnings(raw, rawPlacer(raw, config)), ...sound.warnings]
   return { problems: [...new Set(problems)], warnings }
 }

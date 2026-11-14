@@ -369,3 +369,9 @@ test('sound-off still passes after a retime for a cue that sat on its picture ch
   assert.equal(judgeCue({ t: plan.cut.sfx[0].at, t0, counts, cfg }).ok, true)
   assert.equal(judgeCue({ t: 5.55, t0, counts, cfg }).ok, false)
 })
+
+test('a moved cue keeps its moment, role and waiver (the effects budget, audio.sfx.budget)', () => {
+  const cue = { at: 6, file: 'c.wav', moment: 'the ring', role: 'reveal', qa: { allow: ['sound-budget'], why: 'the hook' } }
+  const plan = retimePlan(withCues([cue]), voiceSpans(WORDS, PARAS, CUT.beats), CFGC)
+  assert.deepEqual(plan.cut.sfx, [{ ...cue, at: r3(6 + GROW) }])
+})

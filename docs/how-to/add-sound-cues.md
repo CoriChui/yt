@@ -1,17 +1,44 @@
 # Add sound cues
 
-A sound cue is a short effect, one per visual event: a tick when a line lands, a soft thud when a card sets down. Cues come from the cue folder (`audio.sfx.dir`, outside the repo) and nowhere else. Never make or synthesise a cue. Every file in the folder has a line in the repo's `assets/sfx/SOURCES.md` (name, URL, licence, date), so a claim on a file can be answered in minutes.
+A sound cue is a short effect on a story moment: a reveal, a result, a fail, a deliberate transition, a joke. Never on text or boxes appearing, and no typing ticks. About 4 a minute is the budget (see [The budget](#the-budget)). Cues come from the cue folder (`audio.sfx.dir`, outside the repo) and nowhere else. Never make or synthesise a cue. Every file in the folder has a line in the repo's `assets/sfx/SOURCES.md` (name, URL, licence, date), so a claim on a file can be answered in minutes.
 
 Place cues with an `sfx` list in the cut list:
 
 ```json
 "sfx": [
-  { "at": "0:07.5", "file": "tick_001.ogg", "gain": -9 },
-  { "at": 31, "file": "impactSoft_medium_000.ogg", "pitch": -2 }
+  { "at": "0:07.5", "file": "reveal-soft.wav", "gain": -9, "moment": "the timer rings on time", "role": "reveal" },
+  { "at": 31, "file": "impactSoft_medium_000.ogg", "pitch": -2, "moment": "the lid falls off", "role": "fail" }
 ]
 ```
 
-`at` is a timeline time (`h:mm:ss`, `m:ss` or seconds). `file` is a name in the library, with no path. `gain` is in dB (-60 to 0, -6 by default). `pitch` is in semitones (-12 to 12, 0 by default); a small change helps when a cue repeats. `lint` checks the time is inside the cut and the file is in the library.
+`at` is a timeline time (`h:mm:ss`, `m:ss` or seconds). `file` is a name in the library, with no path. `gain` is in dB (-60 to 0, -6 by default). `pitch` is in semitones (-12 to 12, 0 by default); a small change helps when a cue repeats. `moment` says which story moment the cue marks, in a few words; `lint` fails a library cue without one. `role` is optional, one of the house kinds (`audio.sfx.house.kinds`: tap, click, swish, whoosh, reveal, fail, impact, pop); another word is a warning. `lint` checks the time is inside the cut and the file is in the library.
+
+## The budget
+
+The owner's rule (decision D5, 2026-11-14), in `audio.sfx.budget` with a why for each number:
+
+- about 4 cues a minute on average over the cut (`avgPerMin`; a cut under a minute counts as one minute);
+- at most 8 in any 60 s (`maxInAnyMin`), and at most 6 in the first 60 s (`maxFirstMin`);
+- two cues at least 0.4 s apart (`minGapSec`), or they blur into one;
+- no file name with a word from `bannedWords` (typing, keyboard, keystroke, keypress, tick, and their plurals).
+
+`yt cut lint` fails a cut that breaks one of these and names the cue that tips it over, by timeline time. It also warns when a cut of 3 minutes or more has fewer than 2 whole minutes with 2 cues or fewer (`quietMinutes`, `quietMax`): leave quiet minutes for the voice and the artifact's own sound.
+
+Meme cues are not counted for these errors: each one has the owner's own yes through `/yt:memes`. A viewer hears the total, though, so lint warns when effects and meme sounds together pass 8 in any 60 s.
+
+Why these numbers: an earlier cut had 78 effects a minute, half of them one tick in typing bursts, and the owner said "we overuse sounds". 13 videos with 1M+ views averaged about 4 a minute and never passed 8 in any minute.
+
+`yt audio sfx moments` lists the places that may earn an effect (each beat with a `peak` tag, each scene change) and how many cues each minute has and has left. `yt audio sfx check` prints the same budget lines after the levels.
+
+### A waiver per cue
+
+A cue may let a rule through with a reason, in the shape a beat's waiver has:
+
+```json
+{ "at": "0:02", "file": "title-sting.wav", "moment": "the title lands", "qa": { "allow": ["sound-budget"], "why": "the hook's sting; the owner asked for it" } }
+```
+
+The rules are `sound-budget` (a waived cue is left out of the counts), `sound-moment` and `sound-banned`; `sound` waives all three. A waiver with no `why`, or one naming another rule, is a lint error.
 
 ## Pick cues by ear
 
@@ -38,11 +65,11 @@ Each cue ends with a short fade-out, `audio.sfx.tailMs` (150 ms). The cues are m
 - `yt cut qa` flags a cue with `sound-off` (a warning) when no visible change sits at its spot: a cue lands 0 to 100 ms after a change, and a swish (a file name with whoosh, swish or swoosh) may lead by up to 150 ms. It reads the preview around each cue. Settings and the reason for each number are in `qa.sound`.
 - `yt audio sfx list` lists the library and names any file with no SOURCES line.
 - `yt audio sfx check [cut.json]` lists the cues with their levels against the voice ceiling and names a cue whose file has no SOURCES line.
-- `yt cut lint` fails on a cue whose file is not in the library.
+- `yt cut lint` fails on a cue whose file is not in the library, and on a cut over the budget (above).
 
 ## Settings
 
-`audio.sfx` in `config/defaults.json`: `dir` (default `~/Movies/yt/sfx/assets`, the cue folder outside the repo), `sources` (default `assets/sfx/SOURCES.md`, relative to the foundation), `maxBelowVoiceDb` (12) and `tailMs` (150). A video's `video.json` can change them.
+`audio.sfx` in `config/defaults.json`: `dir` (default `~/Movies/yt/sfx/assets`, the cue folder outside the repo), `sources` (default `assets/sfx/SOURCES.md`, relative to the foundation), `maxBelowVoiceDb` (12), `tailMs` (150) and `budget` (above). A video's `video.json` can change them.
 
 ## In Resolve
 
