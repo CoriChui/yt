@@ -1,6 +1,6 @@
 # Spec: shaping the voice, and fitting the cut to it
 
-Status: draft, for the owner's approval. Reviewed by the yt session (2026-11-14): approved, notes folded in.
+Status: approved by the owner on 2026-11-14 ("Approve"). Reviewed by the yt session: approved, notes folded in.
 
 ## Intent
 
