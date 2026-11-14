@@ -166,13 +166,14 @@ test('inbox files a Mixkit download, re-indexes, and find shows the Freesound li
 });
 
 // Epidemic Sound browser downloads: the download's Content-Disposition name is "ES_<title> - Epidemic Sound.<wav|mp3>"
-test('classifyDownload reads Epidemic names, with a (1) copy suffix, and leaves other ES_ names alone', () => {
+test('classifyDownload reads Epidemic names, with a (1) copy suffix and a music track\'s artist, and leaves other ES_ names alone', () => {
   const name = 'ES_Games, Video, Negative Answer, Disconnected - Epidemic Sound.wav';
   assert.deepEqual(classifyDownload(name), { source: 'epidemic', title: 'Games, Video, Negative Answer, Disconnected' });
   assert.deepEqual(classifyDownload('ES_Soft Tap - Epidemic Sound (1).mp3'), { source: 'epidemic', title: 'Soft Tap' });
   assert.deepEqual(classifyDownload('es_Soft Tap - epidemic sound.WAV'), { source: 'epidemic', title: 'Soft Tap' });
   assert.equal(classifyDownload('ES_foo.wav'), null);
-  assert.equal(classifyDownload('ES_foo - Someone Else.wav'), null);
+  // a music track is named after its artist (Epidemic's stem bundle for Computer Wiz, 2026-11-13: "ES_Computer Wiz - Marten Moses.wav")
+  assert.deepEqual(classifyDownload('ES_foo - Someone Else.wav'), { source: 'epidemic', title: 'foo', artist: 'Someone Else' });
   assert.equal(classifyDownload('ES_foo - Epidemic Sound.ogg'), null);
 });
 

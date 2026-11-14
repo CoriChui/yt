@@ -29,7 +29,9 @@ This command proposes. It never picks. The owner listens in the studio, clicks U
    1. `DownloadRecording` by the track id, into a scratch folder outside every git repo (for example one made with `mktemp -d`). Never into the video folder or the foundation.
    2. `yt audio music add <the downloaded file> --id <track id> --title "<title>" --bpm <bpm> --moods <a,b> --genres <a,b>`, with the BPM, moods and genres from the search result. It copies the file into the library, converts it to 48 kHz so it never clips, writes its licence record and re-indexes. Leave out a field the search result didn't give.
    3. Find the track's index id: the entry in `<library>/index.json` whose `file` is the `epidemic/...` name `add` printed after `added:`. That `id` (not the Epidemic id) is what the proposal names. When `add` says the track is a duplicate, it is filed already: use the entry with that `epidemicId`.
-   4. When a spot needs an exact length and no candidate fits, `EditRecording` may make a fitted version of one candidate. File it with `yt audio music add <file> --id <its id> --title "<title> (edit)" --edit-of <the original id> --target-sec <the length>`. It is one more candidate, never a replacement for the original.
+   4. When the brief or the owner wants a track without drums (or without another part), download its stem bundle too (`DownloadRecording` in the bundle format, into the same scratch folder) and run `yt audio music stems <index id> --from <the bundle>`, then `yt audio music stems <index id> --keep <the other stems>`. The sum is one more candidate. Never subtract a stem from the full mix: the mix is mastered and the result is wrong.
+   5. When a spot is longer than a good candidate, `yt audio music extend <index id> --sec <the spot's length>` makes a longer version that repeats a long stretch from a matched bar (it needs the track's BPM). It is one more candidate, and the report says where it jumps and how good the match is. If it refuses (no good match), say so in the report.
+   6. When a spot needs an exact length and no candidate fits, `EditRecording` may make a fitted version of one candidate. File it with `yt audio music add <file> --id <its id> --title "<title> (edit)" --edit-of <the original id> --target-sec <the length>`. It is one more candidate, never a replacement for the original.
 8. **Write the proposal** to `<output>/audio/music-proposal.json` (make the folder if needed). The studio reads exactly this shape:
    ```json
    { "spots": [
@@ -50,5 +52,5 @@ This command proposes. It never picks. The owner listens in the studio, clicks U
 - Epidemic Sound only, through its MCP server or the owner's own downloads. No sound made by an AI tool of any kind, and the server's voiceover tools are never used.
 - Nothing from Epidemic goes into a git repo, the house sound set or a house export. Files stay in the music library.
 - No AI vendor or model name in a title, a mood line or anything else you write.
-- Refuse while OBS records (step 1). Show the owner timeline times, never source times.
+- Refuse while OBS records (step 1). `stems` and `extend` refuse too. Show the owner timeline times, never source times.
 - A search or a download that fails once is retried once at most; a second failure drops that track and the report says so. Never loop.

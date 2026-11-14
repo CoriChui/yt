@@ -90,9 +90,10 @@ test('settings: defaults, merged duck, and the same values in config/defaults.js
   const s = musicSettings({ audio: { music: { duck: { depthDb: -8 } } } });
   assert.equal(s.duck.attackSec, 0.15);
   assert.equal(s.duck.depthDb, -8);
-  // config adds a why next to the duck and dynamic numbers; the numbers themselves are the defaults
+  // config adds a why next to the duck, dynamic and extend numbers; the numbers themselves are the defaults
   const noWhy = ({ why: _w, ...rest }) => rest;
-  assert.deepEqual({ ...defaults.audio.music, duck: noWhy(defaults.audio.music.duck), dynamic: noWhy(defaults.audio.music.dynamic) }, MUSIC_DEFAULTS);
+  const m = defaults.audio.music;
+  assert.deepEqual({ ...m, duck: noWhy(m.duck), dynamic: noWhy(m.dynamic), extend: noWhy(m.extend) }, MUSIC_DEFAULTS);
   assert.ok(path.isAbsolute(musicLibrary({})) && musicLibrary({}).endsWith(path.join('Movies', 'yt', 'music')));
   assert.ok(path.isAbsolute(musicSources({})) && musicSources({}).endsWith(path.join('assets', 'music', 'SOURCES.md')));
 });

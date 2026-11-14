@@ -25,6 +25,8 @@
 // yt audio music inbox | index | find <words...> [--bpm 80-110] [--min-sec S] [--limit N]   file browser downloads; convert and measure the music library; search it
 // yt audio music spots [cut.json] [--json]                 the places music fits by default (intro, breaks, end), by timeline time
 // yt audio music apply [cut.json] [--write]                the studio's music picks; --write puts them in the cut
+// yt audio music stems <track id> [--from <bundle>] [--keep a,b] [--as <name>]   file a track's stems; sum some into a new entry
+// yt audio music extend <track id> --sec S [--as <name>] [--epidemic]           a longer version, repeated from a matched bar
 //
 // Every output goes to <output>/audio/. Nothing is ever written into voice/ or another raw folder.
 import { spawnSync } from 'node:child_process';
@@ -65,7 +67,7 @@ import { motionListFor, shotsByBeat } from '../roughcut/lib/shot-beats.mjs';
 import { ocrCache } from '../roughcut/lib/ocr.mjs';
 import { sampleText } from '../roughcut/verify.mjs';
 
-const USAGE = 'usage: yt audio script [cut.json] | cleanup <in> [--deess] | shape <file> [--tempo X] [--lift Y] [--pace pace.json] | level <file> | calibrate <voice> <words.json> | loudness <file> [--fix] | mixcheck <export> [--json] | transcribe <voice> [--glossary file] | script-check <words.json> [script.txt] | retime <words.json> [cut.json] [--write] | tighten [cut.json] [--write] | captions [words.json] [cut.json] | picture [cut.json] [--draft] | times [cut.json] [--draft] | sfx list|check [cut.json]|index|inbox|find <words...> [--limit N]|apply [cut.json] [--write]|studio [cut.json] [--port N] | music add|inbox|index|find|spots [cut.json] [--json]|apply [cut.json] [--write]';
+const USAGE = 'usage: yt audio script [cut.json] | cleanup <in> [--deess] | shape <file> [--tempo X] [--lift Y] [--pace pace.json] | level <file> | calibrate <voice> <words.json> | loudness <file> [--fix] | mixcheck <export> [--json] | transcribe <voice> [--glossary file] | script-check <words.json> [script.txt] | retime <words.json> [cut.json] [--write] | tighten [cut.json] [--write] | captions [words.json] [cut.json] | picture [cut.json] [--draft] | times [cut.json] [--draft] | sfx list|check [cut.json]|index|inbox|find <words...> [--limit N]|apply [cut.json] [--write]|studio [cut.json] [--port N] | music add|inbox|index|find|spots [cut.json] [--json]|apply [cut.json] [--write]|stems <id> [--from <bundle>] [--keep a,b]|extend <id> --sec S';
 
 function fail(msg) {
   console.error(`yt audio: ${msg}`);

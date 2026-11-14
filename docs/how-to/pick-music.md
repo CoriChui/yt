@@ -15,7 +15,7 @@ Music comes from Epidemic Sound, through the channel's subscription. An agent ca
 
 `yt audio music spots` prints the places music fits by default: the intro (before the first voice line), the breaks (4 s or more with no voice, `audio.music.breakSec`, or a silent stretch of 1 s or more at a scene change) and the end (after the last voice line). Each comes with its beats, timeline time and length. `--json` prints the same as data.
 
-`add`, `inbox` and `index` convert tracks with ffmpeg, so they refuse while OBS records and the recording guard denies them. `spots`, `find` and `apply` are light and run any time.
+`add`, `inbox`, `index`, `stems` (when it files or sums) and `extend` convert tracks with ffmpeg, so they refuse while OBS records and the recording guard denies them. `spots`, `find` and `apply` are light and run any time.
 
 ## The music lane in the studio
 
@@ -56,7 +56,21 @@ Retagging a beat under a dynamic cue changes its sound, so it makes the storyboa
 
 ## A track that is too short
 
-`yt cut lint` warns when a cue's track (its length minus `in`) is shorter than the cue: "the track stops at 0:10.0; extend it (yt audio music extend) or shorten the cue". A short track otherwise just stops. A cue with no `to` (a sting) is not checked. Do not loop a short calm track to cover a long span; it gets monotonous. Shorten the cue, or pick a longer track.
+`yt cut lint` warns when a cue's track (its length minus `in`) is shorter than the cue: "the track stops at 0:10.0; extend it (yt audio music extend) or shorten the cue". A short track otherwise just stops. A cue with no `to` (a sting) is not checked. Do not loop a short calm track to cover a long span; it gets monotonous. Shorten the cue, pick a longer track, or make a longer version of it.
+
+`yt audio music extend <track id> --sec 300` makes a version at least 300 s long as a new library entry. It plays the track up to a point, jumps back a whole number of bars (from the track's BPM, which must be on record) to where the music sounds most alike, plays on, and ends on the track's own ending. The jump is an equal-power crossfade of 1.2 s. Of the stretches 30 s or longer whose match is 0.93 or better, the longest wins, so it repeats as few times as it can. A track with no good match is refused with the best match it found. It prints where it jumps and how good the match is; listen to the join in the studio before you use it. The settings are `audio.music.extend`: `minSimilarity` 0.93, `crossfadeSec` 1.2, `minStretchSec` 30. They come from nes-rebuild episode 1: a 22 s stretch repeated 13 times at a match of 0.985 was too monotonous, and one 92 s stretch at 0.935 was not heard as a repeat.
+
+`--epidemic` prints the steps for an edit from Epidemic instead: the `EditRecording` call for that length (300 s at most), and the `yt audio music add ... --edit-of <id> --target-sec S` line that files it.
+
+## No drums: stems
+
+Epidemic sells each track with its stems (bass, drums, instruments, melody, sometimes vocals). To take the drums out, sum the other stems:
+
+1. Download the track's stem bundle (`DownloadRecording` with the bundle format through the MCP server, or the stems download on the site). Its files are named `ES_<title> STEMS <STEM> - <artist>.wav`, next to the full mix `ES_<title> - <artist>.wav`.
+2. `yt audio music stems <track id> --from <bundle.zip or its folder>` copies the stems to `inbox/stems/<track id>/`. Each stem must be as long as the track, or nothing is filed. `yt audio music stems <track id>` lists the filed ones.
+3. `yt audio music stems <track id> --keep bass,instruments,melody` sums those stems into a new entry, "<title> (no drums)" (or the name given with `--as`). Its licence record and `SOURCES.md` line say which stems of which recording it is made from.
+
+Never subtract a stem from the full mix. Epidemic's full mix is mastered, so it is not the sum of its stems: in episode 1, subtracting the drums left them 3 dB louder than before. `inbox` leaves a stem file in Downloads with the line saying to file it with `stems`.
 
 ## Under the voice
 
@@ -83,7 +97,7 @@ Epidemic tracks are licensed by the subscription. A video is cleared only when i
 
 ## Where the files live
 
-- The music library: `~/Movies/yt/music` (`audio.music.library`). `inbox/epidemic/` holds the downloads as they came, `inbox/manifest.json` a licence record per track, `ready/` the converted 48 kHz files cuts point at, and `index.json` the measured tracks.
+- The music library: `~/Movies/yt/music` (`audio.music.library`). `inbox/epidemic/` holds the downloads as they came, `inbox/stems/<track id>/` a track's stems, `inbox/derived/` the versions made here (stem sums, longer versions), `inbox/manifest.json` a licence record per track, `ready/` the converted 48 kHz files cuts point at, and `index.json` the measured tracks.
 - Per video, in `<output>/audio/`: `music-proposal.json` from `/yt:music` and `music-picks.json` from the studio.
 - Baked music clips for Resolve: `<output>/build/music/`.
 - The licence list: `assets/music/SOURCES.md` in the foundation repo (`audio.music.sources`).
