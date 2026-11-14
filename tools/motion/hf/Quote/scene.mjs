@@ -5,15 +5,20 @@
 // when it was heard, else at 0.4 + i / wps. The size comes from fitSize with the embedded face's ratio. Every word reveals,
 // and every phrase lights, on the same frame as on Remotion (test/hf-quote.test.mjs measures both).
 import { mergeTokens } from '../../lib/kit/tokens.mjs'
-import { FONT_RATIO, fitSize } from '../../lib/layout.mjs'
+import { FONT_RATIO, fitSize, rowsOf } from '../../lib/layout.mjs'
 import { markedWords, paceOf, timesOk } from '../../lib/quoteMarks.mjs'
-import { enterAttrs, kitFiles, kitPage } from '../_shared/kit.mjs'
+import { enterAttrs, kitFiles, kitPage, surfaceHtml } from '../_shared/kit.mjs'
 import { esc } from '../_shared/stage.mjs'
 
 const LIT_AFTER = 0.3
 const LEFT = 200
 const WIDTH = 1520
 const TEXT_W = 1500
+// the words' height budget: 760 on Remotion, less 32 so the card (who, gap, words, PAD all round) keeps 64 px off the frame
+const TEXT_H = 728
+const WHO_H = 48 // the who row: 40 px text at its normal line height
+const GAP = 48 // between the who row and the words (the column's gap)
+const PAD = 64
 const NAME = /^[a-z][\w-]*$/i
 
 /**
@@ -39,15 +44,22 @@ export async function build(props, ctx) {
   const mono = face === 'mono'
   const marks = markedWords(words.map(w => w.text), highlight)
   const lit = tone ? `--c-${tone}` : '--h-quote'
-  const size = fitSize(text, { w: TEXT_W, h: 760, max: 132, min: 40, lh: 1.35, ratio: FONT_RATIO[mono ? 'mono' : 'sans'] })
+  const ratio = FONT_RATIO[mono ? 'mono' : 'sans']
+  const size = fitSize(text, { w: TEXT_W, h: TEXT_H, max: 132, min: 40, lh: 1.35, ratio })
+  // the blue stage: one white card behind the column (who, gap, the words), PAD all round, centred on the frame. It is a
+  // sibling before the column, so no word fades with it.
+  const tall = WHO_H + GAP + rowsOf(text, size, TEXT_W, ratio) * size * 1.35 + 2 * PAD
+  const card = { x: LEFT - PAD, y: Math.round(540 - tall / 2), w: WIDTH + 2 * PAD, h: Math.round(tall) }
   const word = (w, i) => {
-    const span = `<span class="w" data-at="${w.at}"${marks.has(i) ? ` data-lit-at="${litAt}" data-lit="${lit}"` : ''}>${esc(w.text)}</span>`
+    // a marked word is in the italic serif from its first frame; at the lit time only its colour changes, so no row reflows
+    const span = `<span class="w${marks.has(i) ? ' serif' : ''}" data-at="${w.at}"${marks.has(i) ? ` data-lit-at="${litAt}" data-lit="${lit}"` : ''}>${esc(w.text)}</span>`
     // a dimmed word dims on an outer span: the reveal and the dim are two tweens, and on one opacity they would fight
     return marking && !marks.has(i) ? `<span data-dim-at="${litAt}">${span}</span>` : span
   }
   const col = ['position:absolute', `left:${LEFT}px`, `width:${WIDTH}px`, 'top:0px', 'height:1080px', 'display:flex', 'flex-direction:column', 'justify-content:center', 'gap:48px']
   const row = ['display:flex', 'gap:36px', 'align-items:baseline', 'font-size:40px', 'color:var(--c-dim)']
   const body = [
+    surfaceHtml(card, { level: 2, radius: 28, hero: true, enter: { kind: 'card', at: 0, dy: 24, scale: 0.97 } }),
     `<div class="quote" style="${col.join(';')}">`,
     `<div class="who-enter" ${enterAttrs({ kind: 'label', at: 0, dy: 10 })} style="position:relative">`,
     `<div class="who" style="${row.join(';')}">`,

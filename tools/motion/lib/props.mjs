@@ -93,7 +93,9 @@ export function glyphProblems(props, texts) {
   for (const [where, text, key] of texts) {
     if (typeof text !== 'string') continue
     if (!faces.has(key)) {
-      try { faces.set(key, faceOf(props?.theme?.[key], key)) } catch (e) { faces.set(key, null); out.push(e.message) }
+      // 'serif' is the blue stage's accent, always italic; a look with no serif draws accent text in the root face
+      const [k, style] = key === 'serif' ? (props?.theme?.serif === undefined ? ['font', 'normal'] : ['serif', 'italic']) : [key, 'normal']
+      try { faces.set(key, faceOf(props?.theme?.[k], k, style)) } catch (e) { faces.set(key, null); out.push(e.message) }
     }
     const face = faces.get(key)
     if (!face) continue
@@ -112,7 +114,7 @@ function headingAndStep(p, bad) {
 }
 
 // the texts a heading-and-lines shot draws, for glyphProblems; a blank heading draws nothing, so it is not checked
-const textsOf = p => [['heading', isStr(p.heading) ? p.heading : undefined, 'font'], ...p.lines.map((l, i) => [`lines[${i}].text`, l?.text, 'font'])]
+const textsOf = p => [['heading', isStr(p.heading) ? p.heading : undefined, 'font'], ...p.lines.map((l, i) => [`lines[${i}].text`, l?.text, l?.tone === 'accent' ? 'serif' : 'font'])]
 
 // the colour names a Quote tone may take: the Remotion theme's eight, and any the shot's theme adds (each is a look variable)
 const LOOK_COLORS = ['bg', 'panel', 'line', 'ink', 'dim', 'match', 'fail', 'accent']
@@ -168,7 +170,9 @@ const HF_CHECKS = {
     if (p.time && typeof p.time !== 'string' && !isNum(p.time)) bad('time is text, as it is in the record ("15:04")')
     if (!timesOk(p.times)) bad('times is a list of { word, at }')
     else if (isStr(p.text) && p.wps !== undefined && !quotePaced(p)) bad('wps is words a second, a number above 0')
-    const texts = [['text', p.text, p.face === 'mono' ? 'mono' : 'font'], ['who', p.who, 'font'], ['time', p.time || undefined, 'mono']]
+    // the marked phrases are drawn in the accent serif, so they are checked against it too
+    const phrases = marking ? p.highlight.map((h, i) => [`highlight[${i}]`, h, 'serif']) : []
+    const texts = [['text', p.text, p.face === 'mono' ? 'mono' : 'font'], ['who', p.who, 'font'], ['time', p.time || undefined, 'mono'], ...phrases]
     for (const m of glyphProblems(p, texts)) bad(m)
   },
   // the small scene the render tests use

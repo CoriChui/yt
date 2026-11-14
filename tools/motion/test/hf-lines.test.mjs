@@ -148,7 +148,7 @@ test('the shapes the Remotion Lines takes today reveal the same here: no heading
   assert.deepEqual(frames(hfReveals(page, { fps: 30, tokens: p.tokens, seconds: 2 })), frames({ words: rem.words.slice(3) }))
 })
 
-const styleOf = (page, cls) => [...page.matchAll(new RegExp(`<div class="${cls}"[^>]*style="([^"]*)"`, 'g'))].map(m => Object.fromEntries(m[1].split(';').map(d => d.split(':')).filter(d => d.length >= 2).map(([k, ...v]) => [k, v.join(':')])))
+const styleOf = (page, cls) => [...page.matchAll(new RegExp(`<div class="${cls}(?: [^"]*)?"[^>]*style="([^"]*)"`, 'g'))].map(m => Object.fromEntries(m[1].split(';').map(d => d.split(':')).filter(d => d.length >= 2).map(([k, ...v]) => [k, v.join(':')])))
 const px = v => Number(String(v).replace(/px$/, ''))
 
 test('Lines places each line where contentArea and stack put them', async () => {
@@ -160,22 +160,25 @@ test('Lines places each line where contentArea and stack put them', async () => 
     ]) {
       const label = `${heading ?? 'no heading'}, ${lines.length} lines`
       const page = await html(full({ heading, lines }))
+      // the blue stage: a white card 64 px off the frame, the lines stacked inside it, 64 px from its edges
       const area = contentArea(heading)
-      const boxes = stack(lines.map(l => l.text), { w: 1520, h: area.h, margin: 0, grow: true, ratio: FONT_RATIO.sans })
+      const y0 = Math.max(area.y0, 64)
+      const card = { y: y0, h: Math.min(area.y1, 1016) - y0 }
+      const boxes = stack(lines.map(l => l.text), { w: 1520, h: card.h - 128, margin: 0, grow: true, ratio: FONT_RATIO.sans })
       const got = styleOf(page, 'line')
       assert.equal(got.length, lines.length, label)
       got.forEach((l, i) => {
-        assert.deepEqual([px(l.left), px(l.width), px(l.top), px(l['font-size'])], [200, 1520, boxes[i].y + area.y0, boxes[i].size], `${label}: line ${i}`)
+        assert.deepEqual([px(l.left), px(l.width), px(l.top), px(l['font-size'])], [200, 1520, boxes[i].y + card.y + 64, boxes[i].size], `${label}: line ${i}`)
         assert.equal(l['line-height'], '1.25')
-        assert.equal(l['font-weight'], '600')
-        assert.equal(l.color, `var(--c-${lines[i].tone ?? 'ink'})`)
+        assert.equal(l['font-weight'], lines[i].tone === 'accent' ? undefined : '600')
+        assert.equal(l.color, lines[i].tone === 'accent' ? undefined : `var(--c-${lines[i].tone ?? 'ink'})`)
         assert.equal(l['text-align'], undefined, 'left aligned, as on Remotion')
       })
       assert.equal(page.includes('class="heading"'), Boolean(heading), `${label}: the heading band only with a heading`)
-      assert.ok(!page.includes('class="surface"'), `${label}: no card behind the lines`)
-      // the stack spans the content area: the first line at its top, the last ending at its bottom (or close, rounding)
+      assert.deepEqual(styleOf(page, 'surface').map(s => [px(s.left), px(s.top), px(s.width), px(s.height)]), [[136, card.y, 1648, card.h]], `${label}: one card behind the lines`)
+      // the stack spans the card's inner box: the first line at its top, the last ending at its bottom (or close, rounding)
       const last = boxes[boxes.length - 1]
-      assert.ok(boxes[0].y >= 0 && last.y + last.h <= area.h + 1, `${label}: the stack fits the area`)
+      assert.ok(boxes[0].y >= 0 && last.y + last.h <= card.h - 128 + 1, `${label}: the stack fits the card`)
     }
   }
 })
@@ -210,4 +213,42 @@ test('the Lines build ships the kit files: GSAP, both faces and the kit script',
   const props = full({ lines: [{ text: 'One' }] })
   const { files } = await build(props, ctxOf(props))
   for (const f of ['index.html', 'vendor/gsap.min.js', 'vendor/yt-kit.js', 'fonts/Inter.woff2']) assert.ok(f in files, f)
+})
+
+// the blue stage: one white card behind all lines, 64 px off the frame (Task 14 of the phase-out plan)
+const surfaceOf = page => styleOf(page, 'surface')[0]
+
+test('Lines: one card behind all lines, inside the frame with 64 px to spare, below the heading band', async () => {
+  const long = 'and a line that runs on long enough to wrap onto a second row and maybe a third one as well, past 120'
+  const cases = [
+    [undefined, [{ text: 'One line' }]],
+    ['What happened', [{ text: 'Three tries' }, { text: 'Two failed', tone: 'fail' }, { text: 'One worked', tone: 'match' }]],
+    ['Five', ['a', 'b', 'c', 'd', 'e'].map(text => ({ text }))],
+    ['Long', [{ text: long }]],
+  ]
+  for (const [heading, lines] of cases) {
+    const page = await html(full({ heading, lines }))
+    assert.equal(styleOf(page, 'surface').length, 1, `${heading}: one card`)
+    const s = surfaceOf(page)
+    const card = { x: px(s.left), y: px(s.top), w: px(s.width), h: px(s.height) }
+    assert.ok(card.x >= 64 && card.x + card.w <= 1856, `${heading}: card x ${card.x}..${card.x + card.w}`)
+    assert.ok(card.y >= Math.max(contentArea(heading).y0, 64) && card.y + card.h <= 1016, `${heading}: card y ${card.y}..${card.y + card.h}`)
+    for (const l of styleOf(page, 'line')) {
+      const top = px(l.top)
+      assert.ok(px(l.left) >= card.x + 64 && px(l.left) + px(l.width) <= card.x + card.w - 64, `${heading}: a line sits inside the card's sides`)
+      assert.ok(top >= card.y + 64 && top <= card.y + card.h - 64, `${heading}: a line starts inside the card`)
+    }
+  }
+})
+
+test('Lines: an accent line is in the serif and takes no inline colour', async () => {
+  const page = await html(full({ lines: [{ text: 'plain' }, { text: 'the point', tone: 'accent' }] }))
+  assert.match(page, /<div class="line accent" style="[^"]*"/)
+  assert.equal(styleOf(page, 'line')[1].color, undefined)
+})
+
+test('Lines: the card is a sibling of the text, never an ancestor', async () => {
+  const page = await html(full({ heading: 'H', lines: [{ text: 'a b' }, { text: 'c' }] }))
+  // the surface is an empty div that closes at once, so no word sits inside it
+  assert.match(page, /<div class="surface"[^>]*><\/div>/)
 })

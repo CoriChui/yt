@@ -98,7 +98,7 @@ async function parity(props, { fps = 30, seconds }, label) {
   // the page writes exactly the reveal plan: every word's time and the lit time
   const plan = revealPlan(p, p.tokens)
   assert.deepEqual(hfr.words.map(w => w.text), plan.words.map(w => w.text), `${label}: the page's words are the plan's`)
-  assert.deepEqual([...page.matchAll(/<span class="w" data-at="([^"]+)"/g)].map(m => Number(m[1])), plan.words.map(w => w.at), `${label}: the page's times are the plan's`)
+  assert.deepEqual([...page.matchAll(/<span class="w(?: serif)?" data-at="([^"]+)"/g)].map(m => Number(m[1])), plan.words.map(w => w.at), `${label}: the page's times are the plan's`)
   for (const m of page.matchAll(/data-(?:lit|dim)-at="([^"]+)"/g)) assert.equal(Number(m[1]), plan.litAt, `${label}: every lit and dim time is the plan's litAt`)
   return hfr
 }
@@ -165,7 +165,7 @@ const styleOf = (page, cls) => [...page.matchAll(new RegExp(`<(?:div|span) class
 const px = v => Number(String(v).replace(/px$/, ''))
 
 test('Quote sets its size by fitSize with the embedded ratio of its face', async () => {
-  const opts = ratio => ({ w: 1500, h: 760, max: 132, min: 40, lh: 1.35, ratio })
+  const opts = ratio => ({ w: 1500, h: 728, max: 132, min: 40, lh: 1.35, ratio })
   for (const text of ['No.', 'We shipped it on Friday and nothing broke', Array.from({ length: 60 }, (_, i) => `word${i}`).join(' ')]) {
     for (const face of [undefined, null, '', 'sans', 'mono']) {
       const page = await html(full({ ...base, text, face }))
@@ -196,7 +196,7 @@ test('a dimmed word dims on its outer span and reveals on its inner one', async 
   const p = full({ ...base, text: 'it never works, it never works', highlight: ['works'], tone: 'accent' })
   const page = await html(p)
   const { words, litAt } = revealPlan(p, p.tokens)
-  const spans = [...page.matchAll(/<span data-dim-at="([^"]+)"><span class="w" data-at="([^"]+)">([^<]*)<\/span><\/span>|<span class="w" data-at="([^"]+)"( data-lit-at="([^"]+)" data-lit="([^"]+)")?>([^<]*)<\/span>/g)]
+  const spans = [...page.matchAll(/<span data-dim-at="([^"]+)"><span class="w" data-at="([^"]+)">([^<]*)<\/span><\/span>|<span class="w(?: serif)?" data-at="([^"]+)"( data-lit-at="([^"]+)" data-lit="([^"]+)")?>([^<]*)<\/span>/g)]
   assert.deepEqual(spans.map(m => m[3] ?? m[8]), ['it', 'never', 'works,', 'it', 'never', 'works'])
   spans.forEach((m, i) => {
     const marked = i === 2 || i === 5
@@ -289,4 +289,37 @@ test('the Quote build ships the kit files: GSAP, every embedded face and the kit
   const { files } = await build(props, ctxOf(props))
   assert.equal(FACES.length, 4)
   for (const f of ['index.html', 'vendor/gsap.min.js', 'vendor/yt-kit.js', ...FACES.map(f => `fonts/${f.file}`)]) assert.ok(f in files, f)
+})
+
+// the blue stage: a white card behind the quote column, 64 px off the frame (Task 14 of the phase-out plan)
+test('Quote: the card holds the column with 64 px all round and stays inside the frame at the largest size and at the 40 px floor', async () => {
+  const longest = Array.from({ length: 60 }, (_, i) => `word${i}`).join(' ')
+  for (const text of ['it never works', 'The fix is one line: check the length first.', longest]) {
+    const page = await html(full({ ...base, text }))
+    const surfaces = styleOf(page, 'surface')
+    assert.equal(surfaces.length, 1)
+    const s = surfaces[0]
+    const card = { x: px(s.left), y: px(s.top), w: px(s.width), h: px(s.height) }
+    assert.ok(card.x >= 64 && card.x + card.w <= 1856, `x ${card.x}..${card.x + card.w}`)
+    assert.ok(card.y >= 64 && card.y + card.h <= 1016, `${text.slice(0, 20)}: y ${card.y}..${card.y + card.h}`)
+    assert.ok(Math.abs(card.y + card.h / 2 - 540) <= 1, 'centred on the frame')
+  }
+})
+
+test('Quote: every marked word carries the serif class from its first frame; data-lit still switches to --h-quote', async () => {
+  const page = await html(full({ ...base, text: 'The fix is one line: check the length first.', highlight: ['one line'] }))
+  const marked = [...page.matchAll(/<span class="w serif" data-at="[^"]*" data-lit-at="[^"]*" data-lit="--h-quote">([^<]*)<\/span>/g)].map(m => m[1])
+  assert.deepEqual(marked, ['one', 'line:'])
+  assert.equal([...page.matchAll(/class="w serif"/g)].length, 2, 'only the marked words')
+})
+
+test('Quote: the card is a sibling of the text, never an ancestor', async () => {
+  const page = await html(full(base))
+  assert.match(page, /<div class="surface"[^>]*><\/div><div class="quote"/)
+})
+
+test('Quote: a highlight phrase is checked against the italic serif when the look has one', () => {
+  const theme = { ...full(base).theme, serif: "'Instrument Serif', Georgia, serif" }
+  const bad = sceneProblems('Quote', { ...base, text: 'ship it 🚀 now', highlight: ['it 🚀'], theme }, { engine: 'hyperframes' })
+  assert.ok(bad.some(m => m.includes('highlight[0]') && m.includes('Instrument Serif')), bad.join('\n'))
 })

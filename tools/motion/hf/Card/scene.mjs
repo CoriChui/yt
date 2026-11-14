@@ -46,11 +46,13 @@ export async function build(props, ctx) {
     headingHtml(heading, { at: HEADING_AT }),
     surfaceHtml(card, { level: 2, radius: 28, hero: true, enter: { kind: 'card', at: 0.05, dy: 24, scale: 0.97 } }),
     ...lines.map((l, i) => {
+      // an accent line takes the italic serif, its weight and the accent colour from the .accent class
+      const accent = l.tone === 'accent'
       const style = [
         'position:absolute', `left:${card.x + PAD}px`, `width:${card.w - 2 * PAD}px`, `top:${boxes[i].y + card.y + PAD}px`, 'text-align:center',
-        `color:var(--c-${l.tone ?? 'ink'})`, `font-size:${boxes[i].size}px`, 'line-height:1.25', 'font-weight:600',
+        ...(accent ? [] : [`color:var(--c-${l.tone ?? 'ink'})`]), `font-size:${boxes[i].size}px`, 'line-height:1.25', ...(accent ? [] : ['font-weight:600']),
       ]
-      return `<div class="line" style="${style.join(';')}">${wordsHtml(l.text, { at: lineAt(l, i, step), step: WORD_STEP })}</div>`
+      return `<div class="line${accent ? ' accent' : ''}" style="${style.join(';')}">${wordsHtml(l.text, { at: lineAt(l, i, step), step: WORD_STEP })}</div>`
     }),
   ].join('')
   return { files: { 'index.html': kitPage(ctx, { tokens: props.tokens, body }), ...(await kitFiles()) } }

@@ -114,7 +114,7 @@ test('the shapes the Remotion Card takes today reveal the same here: no heading 
   assert.deepEqual(none.words.map(w => w.frame), [8, 10, 12, 8, 10])
 })
 
-const styleOf = (page, cls) => [...page.matchAll(new RegExp(`<div class="${cls}"[^>]*style="([^"]*)"`, 'g'))].map(m => Object.fromEntries(m[1].split(';').map(d => d.split(':')).filter(d => d.length >= 2).map(([k, ...v]) => [k, v.join(':')])))
+const styleOf = (page, cls) => [...page.matchAll(new RegExp(`<div class="${cls}(?: [^"]*)?"[^>]*style="([^"]*)"`, 'g'))].map(m => Object.fromEntries(m[1].split(';').map(d => d.split(':')).filter(d => d.length >= 2).map(([k, ...v]) => [k, v.join(':')])))
 const px = v => Number(String(v).replace(/px$/, ''))
 
 test('Card places the card and each line where contentArea and stack put them, with and without a heading', async () => {
@@ -134,8 +134,9 @@ test('Card places the card and each line where contentArea and stack put them, w
     got.forEach((l, i) => {
       assert.deepEqual([px(l.left), px(l.width), px(l.top), px(l['font-size'])], [card.x + 80, card.w - 160, boxes[i].y + card.y + 80, boxes[i].size], `${heading ?? 'no heading'}: line ${i}`)
       assert.equal(l['line-height'], '1.25')
-      assert.equal(l['font-weight'], '600')
-      assert.equal(l.color, `var(--c-${lines[i].tone ?? 'ink'})`)
+      // an accent line takes the serif's own weight and the accent colour from its class
+      assert.equal(l['font-weight'], lines[i].tone === 'accent' ? undefined : '600')
+      assert.equal(l.color, lines[i].tone === 'accent' ? undefined : `var(--c-${lines[i].tone ?? 'ink'})`)
     })
     assert.equal(page.includes('class="heading"'), Boolean(heading), 'the heading band only with a heading')
     // the card comes in at 0.05 from 24 px down at 0.97, with the hero glow (the glow strength is the look's)
@@ -182,4 +183,19 @@ test('the Card build ships the kit files: GSAP, both faces and the kit script', 
   const props = full({ lines: [{ text: 'One' }] })
   const { files } = await build(props, ctxOf(props))
   for (const f of ['index.html', 'vendor/gsap.min.js', 'vendor/yt-kit.js', 'fonts/Inter.woff2']) assert.ok(f in files, f)
+})
+
+test('Card: an accent line is in the serif and takes no inline colour or weight', async () => {
+  const page = await html(full({ lines: [{ text: 'plain' }, { text: 'the point', tone: 'accent' }] }))
+  assert.match(page, /<div class="line accent" style="[^"]*"/)
+  const [plain, accent] = styleOf(page, 'line')
+  assert.equal(plain.color, 'var(--c-ink)')
+  assert.equal(accent.color, undefined)
+  assert.equal(accent['font-weight'], undefined)
+})
+
+test('Card: an accent line is checked against the italic serif when the look has one', () => {
+  const theme = { ...full({}).theme, serif: "'Instrument Serif', Georgia, serif" }
+  const bad = sceneProblems('Card', { lines: [{ text: 'ship 🚀', tone: 'accent' }], theme }, { engine: 'hyperframes' })
+  assert.ok(bad.some(m => m.includes('lines[0].text') && m.includes('Instrument Serif')), bad.join('\n'))
 })

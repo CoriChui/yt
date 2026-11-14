@@ -8,7 +8,7 @@ import { contentArea } from '../../lib/heading.mjs'
 import { onVoice, startsFor } from '../../lib/kit/timing.mjs'
 import { mergeTokens } from '../../lib/kit/tokens.mjs'
 import { FONT_RATIO, stack } from '../../lib/layout.mjs'
-import { headingHtml, kitFiles, kitPage, wordsHtml } from '../_shared/kit.mjs'
+import { headingHtml, kitFiles, kitPage, surfaceHtml, wordsHtml } from '../_shared/kit.mjs'
 
 /** the line colours a Lines shot takes, each a look colour */
 export const TONES = Object.freeze(['ink', 'dim', 'match', 'fail', 'accent'])
@@ -18,6 +18,8 @@ const HEADING_STEP = 0.05
 const WORD_STEP = 0.06
 const LEFT = 200
 const WIDTH = 1520
+const PAD = 64 // the card's padding round the lines
+const SAFE = 64 // the white card keeps this far off the frame's top and bottom
 
 /**
  * Each line's start and its words' own starts, as the Remotion Lines works them out: one pass through `times` for all lines
@@ -58,18 +60,24 @@ export function revealPlan(props, tokens) {
 export async function build(props, ctx) {
   const { heading, lines } = props
   for (const [i, l] of lines.entries()) if (l.tone !== undefined && !TONES.includes(l.tone)) throw new Error(`Lines: lines[${i}].tone "${l.tone}" is one of ${TONES.join(', ')}`)
-  // the stack fills what the heading band leaves, set bigger when the list is short
+  // the blue stage: one white card behind the lines, SAFE px off the frame; the stack fills the card less PAD all round, set
+  // bigger when the list is short. The card is a sibling before the lines, so no word fades with it.
   const area = contentArea(heading)
-  const boxes = stack(lines.map(l => l.text), { w: WIDTH, h: area.h, margin: 0, grow: true, ratio: FONT_RATIO.sans })
+  const y0 = Math.max(area.y0, SAFE)
+  const card = { x: LEFT - PAD, y: y0, w: WIDTH + 2 * PAD, h: Math.min(area.y1, 1080 - SAFE) - y0 }
+  const boxes = stack(lines.map(l => l.text), { w: WIDTH, h: card.h - 2 * PAD, margin: 0, grow: true, ratio: FONT_RATIO.sans })
   const plan = lineTimes(props, props.tokens)
   const body = [
     headingHtml(heading, { at: HEADING_AT }),
+    surfaceHtml(card, { level: 2, radius: 28, hero: true, enter: { kind: 'card', at: 0.05, dy: 24, scale: 0.97 } }),
     ...lines.map((l, i) => {
+      // an accent line takes the italic serif, its weight and the accent colour from the .accent class
+      const accent = l.tone === 'accent'
       const style = [
-        'position:absolute', `left:${LEFT}px`, `width:${WIDTH}px`, `top:${boxes[i].y + area.y0}px`,
-        `color:var(--c-${l.tone ?? 'ink'})`, `font-size:${boxes[i].size}px`, 'line-height:1.25', 'font-weight:600',
+        'position:absolute', `left:${LEFT}px`, `width:${WIDTH}px`, `top:${boxes[i].y + card.y + PAD}px`,
+        ...(accent ? [] : [`color:var(--c-${l.tone ?? 'ink'})`]), `font-size:${boxes[i].size}px`, 'line-height:1.25', ...(accent ? [] : ['font-weight:600']),
       ]
-      return `<div class="line" style="${style.join(';')}">${wordsHtml(l.text, { at: plan[i].at, starts: plan[i].starts, step: WORD_STEP })}</div>`
+      return `<div class="line${accent ? ' accent' : ''}" style="${style.join(';')}">${wordsHtml(l.text, { at: plan[i].at, starts: plan[i].starts, step: WORD_STEP })}</div>`
     }),
   ].join('')
   return { files: { 'index.html': kitPage(ctx, { tokens: props.tokens, body }), ...(await kitFiles()) } }
