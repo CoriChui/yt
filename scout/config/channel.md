@@ -15,6 +15,13 @@ earns views and subscribers.
   tool or meme, but never copies its code, levels, art, music, characters or name.
 - One video takes about a week from idea to upload, sometimes a few days.
 
+## Audience
+
+The channel is for a broad audience, not only developers. The owner said (2026-11-15) "cover broader public, not only tech
+guys", for the whole channel. A pitch must make sense to someone who has never opened a terminal: the stake and the payoff
+are said in everyday words, and the tools are shown, never assumed. Technical depth stays in the video as texture, not as
+the hook.
+
 ## Standing rules (a pitch that breaks one is useless)
 
 - No face on camera.
