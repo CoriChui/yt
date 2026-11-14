@@ -218,3 +218,8 @@ test('detailLines: a step without detail has none, and a qa step without phases 
   assert.deepEqual(detailLines({ name: 'qa', detail: { qa: { errors: 0, warnings: 4, mode: 'changed' } } }), ['qa: 0 errors, 4 warnings (changed)'])
   assert.match(summaryText([{ name: 'story', ok: true, sec: 1 }], 1, true), /story +ok +1\.0 s\n +total +ok +1\.0 s/)
 })
+
+test('detailLines: the timeline step shows its clip sound time, rendered and cached', () => {
+  assert.deepEqual(detailLines({ name: 'timeline', detail: { clipSound: { beats: 3, rendered: 2, cached: 1, sec: 0.43 } } }), ['timeline: clip sound 0.4 s, 2 rendered, 1 cached'])
+  assert.deepEqual(detailLines({ name: 'timeline', detail: { clipSound: { beats: 0, rendered: 0, cached: 0, sec: 0 } } }), [])
+})
