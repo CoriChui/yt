@@ -5,13 +5,15 @@
 //   sped up (at most maxSpeed), when it moves (a fall, an animation) or when the next beat goes on from where this one ends
 //   (a slice of one recording: trimming would jump over footage), so nothing that happens is lost.
 // Never below keepSec after the voice, never a beat under minBeatSec, never before a sound cue in the beat, never a beat marked
-// ownSound. It only proposes; yt audio tighten --write applies it, with the sound cues moved along (retime's moveCues).
+// ownSound. A line with voiceSpan (lib/voice-runs.mjs) has its group's time, so its pause is closed on the group's last beat.
+// It only proposes; yt audio tighten --write applies it, with the sound cues moved along (retime's moveCues).
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 
 import { readCut } from '../../roughcut/lib/cut.mjs';
 import { fmtTimeline, parseTime, timelineStarts } from '../../roughcut/lib/timeline.mjs';
 import { moveCues, speedForFrames, voicePieces, withLength } from './retime.mjs';
+import { voiceRuns } from '../../roughcut/lib/voice-runs.mjs';
 
 const DEFAULTS = JSON.parse(fs.readFileSync(new URL('../../../config/defaults.json', import.meta.url), 'utf8')).audio.tighten;
 
@@ -49,17 +51,19 @@ export function tightenPlan(raw, spans, { lead, tail, config = null, cfg = confi
   const cueAts = (Array.isArray(raw.sfx) ? raw.sfx : []).map((c) => parseTime(c.at, 'at'));
   const changes = [];
   const skipped = [];
+  const runs = voiceRuns(raw.beats);
   const label = (k) => (raw.beats[k].label ? ` "${raw.beats[k].label}"` : '');
   for (let n = 0; n + 1 < pieces.length; n++) {
     const a = pieces[n];
     const b = pieces[n + 1];
     const gap = b.start - a.end;
     if (gap - cfg.targetPauseSec <= MIN_CLOSE_SEC) continue;
-    const k = a.beat - 1;
+    if (runs.continues[b.beat - 1] === a.beat - 1) continue; // the halves of one sentence: their gap is audio.joinGapSec
+    const k = Math.max(a.beat - 1, runs.groupEnd[a.beat - 1]);
     const rb = read.beats[k];
     const frames = starts[k].endFrame - starts[k].startFrame;
     const length = frames / fps;
-    const skip = (why) => skipped.push({ beat: a.beat, label: raw.beats[k].label ?? '', at: round3(starts[k].end), gap: round3(gap), why });
+    const skip = (why) => skipped.push({ beat: k + 1, label: raw.beats[k].label ?? '', at: round3(starts[k].end), gap: round3(gap), why });
     if (raw.beats[k].ownSound === true) { skip('marked ownSound: its own sound is the point, so no trim and no speed change'); continue; }
     if (rb.kind !== 'clip') { skip('not footage (a placeholder or a designed scene): change its length by hand'); continue; }
     if (b.beat === a.beat) continue;
@@ -89,7 +93,7 @@ export function tightenPlan(raw, spans, { lead, tail, config = null, cfg = confi
       const c = withLength(raw.beats[k], (newFrames / fps) * speed0);
       set[c.field] = [c.from, c.to];
       const savedSec = round3(cutFrames / fps);
-      change = { beat: a.beat, label: raw.beats[k].label ?? '', at: round3(starts[k].end - savedSec), action: 'trim', trimSec: savedSec, savedSec, tailMotion: round3(m), gapBefore: before, gapAfter: round3(gap - savedSec), why: `the tail is idle (mean frame change ${m.toFixed(2)}, under ${cfg.motionThreshold}): trimmed ${savedSec.toFixed(2)} s` };
+      change = { beat: k + 1, label: raw.beats[k].label ?? '', at: round3(starts[k].end - savedSec), action: 'trim', trimSec: savedSec, savedSec, tailMotion: round3(m), gapBefore: before, gapAfter: round3(gap - savedSec), why: `the tail is idle (mean frame change ${m.toFixed(2)}, under ${cfg.motionThreshold}): trimmed ${savedSec.toFixed(2)} s` };
     } else {
       const factor = Math.min(cfg.maxSpeed, frames / (frames - cutFrames));
       const newFrames = Math.ceil(frames / factor - 1e-6);
@@ -98,7 +102,7 @@ export function tightenPlan(raw, spans, { lead, tail, config = null, cfg = confi
       const speed = speedForFrames(rb.durSec, fps, newFrames);
       set.speed = [raw.beats[k].speed, speed];
       set.speedBy = [raw.beats[k].speedBy, { by: 'tighten', speed }];
-      change = { beat: a.beat, label: raw.beats[k].label ?? '', at: round3(starts[k].end - savedSec), action: 'speed', speed, savedSec, tailMotion: m === null ? null : round3(m), gapBefore: before, gapAfter: round3(gap - savedSec), why: `${joined ? `beat ${a.beat + 1} goes on from the same recording, so trimming would jump over footage` : `the tail moves (mean frame change ${m.toFixed(2)}, over ${cfg.motionThreshold})`}: played at speed ${speed} (was ${speed0}), ${savedSec.toFixed(2)} s shorter` };
+      change = { beat: k + 1, label: raw.beats[k].label ?? '', at: round3(starts[k].end - savedSec), action: 'speed', speed, savedSec, tailMotion: m === null ? null : round3(m), gapBefore: before, gapAfter: round3(gap - savedSec), why: `${joined ? `beat ${k + 2} goes on from the same recording, so trimming would jump over footage` : `the tail moves (mean frame change ${m.toFixed(2)}, over ${cfg.motionThreshold})`}: played at speed ${speed} (was ${speed0}), ${savedSec.toFixed(2)} s shorter` };
     }
     for (const [key, [, v]] of Object.entries(set)) cut.beats[k][key] = v;
     changes.push({ ...change, set });
