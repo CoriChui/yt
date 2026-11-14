@@ -151,7 +151,7 @@ if (built) {
     const base = basename(file, '.json');
     const parts = chunk(builtTiles(items).map((t) => ({ ...t, compact: true })), sb.sheetBeats ?? 12);
     const names = sheetNames(dir, base, parts.length);
-    const hash = cutHash(raw, { motion: motion?.list ?? null });
+    const hash = cutHash(raw, { motion: motion?.list ?? null, fps: config?.timeline?.fps ?? null });
     parts.forEach((tiles, i) => sheetPng(tiles, names[i], { columns: sb.builtColumns ?? sb.columns ?? 3, tileWidth: width, work: join(dir, `work-built-${i + 1}`), header: `Built cut: ${raw.name ?? base}   Cut ${hash.slice(0, 8)}   beats ${tiles[0].beat} to ${tiles.at(-1).beat}`, font: pickFont(config) }));
     const missing = items.filter((t) => !t.image).length;
     console.log(`storyboard --built: cut ${hash.slice(0, 8)}, ${items.length} beats in ${parts.length} image${parts.length === 1 ? '' : 's'} (${fmtTimeline(timelineStarts(readCut(raw, { config })).at(-1).end)} long)${missing ? `, ${missing} frame(s) could not be taken` : ''}`);
@@ -182,7 +182,7 @@ try {
     }));
     const base = basename(file, '.json');
     const title = `Storyboard: ${raw.name ?? base}`;
-    const hash = cutHash(raw, { motion: motion?.list ?? null });
+    const hash = cutHash(raw, { motion: motion?.list ?? null, fps: config?.timeline?.fps ?? null });
     const html = join(dir, `${base}-storyboard.html`);
     // side files, each read here and handed over as plain data. A broken one is one stderr line and is left out.
     const verify = readVerify(config, file);

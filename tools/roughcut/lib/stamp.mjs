@@ -13,14 +13,28 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 import { cutHash } from './cut-hash.mjs'
+import { loadConfig } from '../../core/lib/project.mjs'
 import { motionListFor } from './shot-beats.mjs'
 
-/** The stamp of a cut list as raw JSON. motion: the parsed motion list, or null. */
-export const cutStamp = (raw, { motion = null } = {}) => cutHash(raw, { motion })
+/** The stamp of a cut list as raw JSON. motion: the parsed motion list, or null. fps: config timeline.fps (for a cut list with none). */
+export const cutStamp = (raw, { motion = null, fps = null } = {}) => cutHash(raw, { motion, fps })
+
+// the video's timeline frame rate from its config, for a cut list that gives none; read once per video folder
+const fpsByRoot = new Map()
+function timelineFps(raw, root) {
+  if (Number.isInteger(raw?.fps) && raw.fps > 0) return raw.fps
+  if (!root) return null
+  if (!fpsByRoot.has(root)) {
+    let fps = null
+    try { fps = loadConfig(root).config?.timeline?.fps ?? null } catch { /* no config: the default */ }
+    fpsByRoot.set(root, fps)
+  }
+  return fpsByRoot.get(root)
+}
 
 /** The stamp of a cut list file, with the motion list that sits next to it or in the video folder. */
 export function cutStampOf({ raw, file, root = null }) {
-  return cutStamp(raw, { motion: motionListFor(file, root)?.list ?? null })
+  return cutStamp(raw, { motion: motionListFor(file, root)?.list ?? null, fps: timelineFps(raw, root) })
 }
 
 export const stampPath = (file) => `${file}.cut-stamp.json`

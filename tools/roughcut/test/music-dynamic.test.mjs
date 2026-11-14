@@ -164,3 +164,12 @@ test('approvals: retagging peak, shows or ownSound inside a dynamic cue changes 
   assert.equal(musicHash(plain), want);
   assert.equal(old.length, 1);
 });
+
+test('musicHash counts a continued cue in the config frame rate when the cut list gives none', async () => {
+  const { musicHash } = await import('../lib/cut-hash.mjs')
+  // a 1.02 s beat is 30 frames (1.0 s) at 30 fps but 61 frames (1.0167 s) at 60: the continued cue starts elsewhere
+  const cut = { media: { M: '/m/track.wav' }, beats: [{ label: 'a', placeholder: 1.02 }, { label: 'b', placeholder: 1 }, { label: 'c', placeholder: 2 }], music: [{ src: 'M', from: 1, to: 1 }, { src: 'M', from: 3, to: 3, in: 'continue' }] }
+  const at30 = musicHash(cut, { fps: 30 })
+  assert.equal(at30, musicHash({ ...cut, fps: 30 }), 'the config fps counts like the cut list fps')
+  assert.notEqual(at30, musicHash(cut), 'without it the beat lengths would be counted at 60 fps')
+})
