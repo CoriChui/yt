@@ -31,7 +31,8 @@ const clip = (s, key) => String(s).replace(/\s+/g, ' ').split(key || '\u0000').j
 
 /**
  * A client for the service. keychain: { service, account }; fetch and secret are injectable. The key is read on the first
- * call and kept in the closure. Each method throws a plain Error with the HTTP status and the start of the reply.
+ * call and kept in the closure. Each method throws a plain Error with the HTTP status and the start of the reply; a reply
+ * that is not 200 also has the status as the error's `status`.
  */
 export function vendorClient({ keychain, fetch = globalThis.fetch, secret = keychainSecret }) {
   let key = null
@@ -57,7 +58,7 @@ export function vendorClient({ keychain, fetch = globalThis.fetch, secret = keyc
     if (r.status !== 200) {
       let text = ''
       try { text = await r.text() } catch { /* no body */ }
-      throw new Error(`the voice service said HTTP ${r.status}: ${clip(text, k)}`)
+      throw Object.assign(new Error(`the voice service said HTTP ${r.status}: ${clip(text, k)}`), { status: r.status })
     }
     return r
   }

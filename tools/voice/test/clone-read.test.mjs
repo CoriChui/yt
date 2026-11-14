@@ -52,7 +52,7 @@ const decode = (file) => {
   return Float32Array.from({ length: n }, (_, i) => b.readInt16LE(44 + i * 2) / 32767)
 }
 
-function stubClient({ category = 'cloned', fail = null } = {}) {
+function stubClient({ category = 'cloned', fail = null, status = 400 } = {}) {
   const calls = []
   return {
     calls,
@@ -60,7 +60,7 @@ function stubClient({ category = 'cloned', fail = null } = {}) {
       async voice(id) { calls.push({ what: 'voice', id }); return { voice_id: id, name: 'Owner', category } },
       async speak(id, body, format) {
         calls.push({ what: 'speak', id, body, format })
-        if (fail && fail(body)) throw new Error('the voice service said HTTP 400: context too long')
+        if (fail && fail(body)) throw Object.assign(new Error(`the voice service said HTTP ${status}: context too long`), { status })
         return toneWav(1)
       },
     },
@@ -170,6 +170,31 @@ test('runRead: a line refused with its neighbours is tried once without them (as
   const { cfg: c2 } = setup()
   const bad = stubClient({ fail: (b) => b.text === 'Third.' })
   await assert.rejects(runRead({ lines, cfg: c2, voiceId: 'v1', pron: {}, outDir, client: bad.client, decode }), /line 3 \(beat 4 "END"\): the voice service said HTTP 400/)
+})
+
+test('runRead: only a 400 or 422 is retried without context; 401, 429 and 5xx fail at once (a 5xx may already be billed)', async () => {
+  for (const status of [422, 401, 429, 500, 503]) {
+    const { cfg: c, outDir } = setup()
+    const s = stubClient({ status, fail: (b) => b.text === 'Second line.' && 'previous_text' in b })
+    const run = runRead({ lines, cfg: c, voiceId: 'v1', pron: {}, outDir, client: s.client, decode })
+    if (status === 422) await run
+    else await assert.rejects(run, new RegExp(`line 2 .*HTTP ${status}`))
+    const tries = s.calls.filter((x) => x.what === 'speak' && x.body.text === 'Second line.')
+    assert.equal(tries.length, status === 422 ? 2 : 1, `HTTP ${status}`)
+  }
+  // an error with no status (the service unreachable) is not retried either
+  const { cfg: c, outDir } = setup()
+  const s = stubClient({ fail: (b) => b.text === 'Second line.' })
+  s.client.speak = async (id, body) => { s.calls.push({ what: 'speak', body }); throw new Error('could not reach the voice service: timeout') }
+  await assert.rejects(runRead({ lines, cfg: c, voiceId: 'v1', pron: {}, outDir, client: s.client, decode }), /could not reach/)
+  assert.equal(s.calls.filter((x) => x.what === 'speak').length, 1)
+})
+
+test('the vendor client puts the HTTP status on its error', async () => {
+  const { vendorClient } = await import('../lib/clone-vendor.mjs')
+  const fetch = async () => ({ ok: false, status: 503, text: async () => 'busy' })
+  const v = vendorClient({ keychain: { service: 's', account: null }, secret: () => 'not-a-key', fetch })
+  await assert.rejects(v.speak('v1', { text: 'x' }, 'pcm'), (e) => e.status === 503 && /HTTP 503/.test(e.message))
 })
 
 test('sidecarFor: the stem before the first dot, so the chain\'s .clean and .loud files find it', () => {

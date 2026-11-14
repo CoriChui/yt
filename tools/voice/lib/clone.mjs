@@ -228,8 +228,11 @@ export async function runRead({ lines, cfg, voiceId, pron = {}, only = null, out
     try {
       bytes = await client.speak(voiceId, it.body, cfg.format)
     } catch (e) {
+      // only a refused request (400, 422: often the context) is tried again without it; a 401, 429 or 5xx is not, since
+      // a 5xx may already have been billed and a second call would pay twice
       const bare = Object.fromEntries(Object.entries(it.body).filter(([k]) => k !== 'previous_text' && k !== 'next_text'))
-      if (Object.keys(bare).length === Object.keys(it.body).length) throw new Error(`${lineName(it.line)}: ${e.message}`)
+      const refused = e?.status === 400 || e?.status === 422
+      if (!refused || Object.keys(bare).length === Object.keys(it.body).length) throw new Error(`${lineName(it.line)}: ${e.message}`)
       try {
         bytes = await client.speak(voiceId, bare, cfg.format)
       } catch (e2) {
