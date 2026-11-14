@@ -1,0 +1,878 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Voice booth</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { --bg:#0d0f1b; --panel:#151a2c; --line:#262b45; --ink:#f1eee8; --dim:#5d627e; --mute:#8f93a8; --acc:#ef8a3c; --ok:#5cc98a; --warn:#e8c14a; --bad:#e8584a; }
+  * { box-sizing:border-box; }
+  html, body { height:100%; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.45 -apple-system,system-ui,sans-serif; display:grid; grid-template-rows:minmax(0,1fr) auto auto auto; gap:10px; padding:14px 18px; overflow:hidden; }
+  .stage { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); gap:18px; min-height:0; }
+  video { width:100%; height:100%; max-height:46vh; object-fit:contain; background:#000; border-radius:10px; }
+  /* the prompter: every line in one column, slid so the current one sits in the middle */
+  /* the teleprompter: the script scrolls continuously past a fixed reading arrow at the cut's pace; a rail beside each line is
+     that line's time and fills as it passes the arrow */
+  .prompt { position:relative; overflow:hidden; border-radius:10px; background:var(--panel); -webkit-mask-image:linear-gradient(transparent 0, #000 16%, #000 84%, transparent 100%); mask-image:linear-gradient(transparent 0, #000 16%, #000 84%, transparent 100%); }
+  .col { position:absolute; left:0; right:0; top:0; padding:0 28px 0 60px; will-change:transform; }
+  .ln { position:relative; font-size:28px; line-height:1.3; color:var(--dim); padding:14px 0; transition:color .5s ease; cursor:pointer; }
+  .rl { position:absolute; left:-30px; width:6px; border-radius:3px; background:#2b3150; }
+  .rl u { position:absolute; left:0; right:0; top:0; border-radius:3px; background:var(--acc); text-decoration:none; }
+  .readline { position:absolute; left:14px; right:14px; height:0; border-top:1px dashed rgba(241,238,232,.25); z-index:3; pointer-events:none; }
+  .readline::before { content:''; position:absolute; left:0; top:-7px; border:7px solid transparent; border-left:9px solid var(--ink); border-right:0; }
+  .ln .tm { display:block; font-size:12px; color:var(--dim); letter-spacing:.02em; margin-bottom:2px; }
+  .ln.cur { color:#80849d; }
+  .ln span.said { color:var(--ink); }
+  .ln.cur span.said { color:#fff; }
+    .ln.cur span.on { color:var(--ink); }
+  .ln.cur span.at { color:var(--acc); }
+  .ln.cur .tm { color:var(--mute); }
+  .ln.ok { color:#3f6b55; }
+  .ln.ok .tm::after { content:'  ✓ approved'; color:var(--ok); }
+  .ln.cur.ok { color:#6fae8c; }
+  .badge { position:absolute; right:18px; top:12px; font-size:13px; color:var(--mute); background:#0b0e1a; padding:3px 9px; border-radius:20px; z-index:2; }
+  .badge.rec { color:#fff; background:var(--bad); }
+  .ln.cur.go { color:var(--ink); }
+  .ln.cur.go span.said, .ln span.said { color:var(--acc); }
+  /* the sequence in small, right above the script: the lines around you as blocks, and the playhead */
+  .hear { position:absolute; left:28px; right:28px; bottom:10px; font-size:13px; color:var(--mute); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; z-index:2; }
+  /* the sequence */
+  .seq { background:var(--panel); border-radius:10px; padding:8px 10px; }
+  canvas { width:100%; display:block; cursor:ew-resize; }
+  #wave { height:120px; }
+  #over { height:18px; margin-top:6px; }
+  .bar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  button, select { font:inherit; font-size:14px; color:var(--ink); background:var(--panel); border:1px solid var(--line); border-radius:7px; padding:7px 12px; cursor:pointer; }
+  button:hover { border-color:#3a4166; }
+  button.rec { background:var(--bad); border-color:var(--bad); color:#fff; font-weight:600; }
+  button.go { border-color:var(--ok); color:var(--ok); }
+  /* the transport, as in an editor: previous line, back 5 s, stop, play/pause, next line, loop the line */
+  .transport { display:flex; gap:2px; padding:3px; border:1px solid var(--line); border-radius:10px; background:var(--panel); }
+  .tp { background:transparent; border:0; border-radius:7px; padding:6px 11px; color:#b9bccb; line-height:0; }
+  .tp:hover { color:#fff; background:#20253c; }
+  .tp:focus-visible { outline:2px solid var(--acc); outline-offset:1px; }
+  .tp svg { width:21px; height:21px; fill:currentColor; }
+  .tp svg.st { fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .tp.on { color:var(--acc); background:#2a2230; }
+  .bar.opts { gap:14px; }
+  button:disabled { opacity:.4; cursor:default; }
+  kbd { font:11px ui-monospace,monospace; color:var(--mute); margin-left:4px; }
+  label { display:flex; gap:5px; align-items:center; font-size:13px; color:var(--mute); }
+  .meter { width:120px; height:10px; background:#0a0c16; border-radius:5px; overflow:hidden; }
+  .meter i { display:block; height:100%; width:0; background:var(--ok); }
+  .info { display:flex; justify-content:space-between; gap:12px; font-size:14px; color:var(--mute); min-height:20px; }
+  .g { color:var(--ok); } .w { color:var(--warn); } .r { color:var(--bad); }
+  .sp { flex:1; }
+  .takes { display:flex; gap:6px; flex-wrap:wrap; }
+  .takes button { padding:2px 9px; font-size:12.5px; border-radius:12px; }
+  .takes button.on { border-color:var(--acc); color:var(--acc); }
+  .takes button.ok { border-color:var(--ok); color:var(--ok); }
+  .takes button.guide { border-color:#4b5f8f; color:#a9bdf0; }
+</style>
+</head>
+<body>
+<div class="stage">
+  <video id="v" src="preview.mp4" preload="auto" muted playsinline></video>
+  <div class="prompt" id="prompt"><div class="readline" id="readline"></div><div class="badge" id="badge"></div><div class="col" id="col"></div><div class="hear" id="hear"></div></div>
+</div>
+<div class="info"><span id="verdict"></span><span class="takes" id="takes"></span><span id="count"></span></div>
+<div class="seq"><canvas id="wave"></canvas><canvas id="over"></canvas></div>
+<div class="bar">
+  <button id="bRec" class="rec" title="Record (R)">● Record</button>
+  <div class="transport" role="group" aria-label="Playback">
+    <button class="tp" id="bPrev" title="Previous line (←)" aria-label="Previous line"><svg viewBox="0 0 24 24"><path d="M6 5h2.2v14H6zM19.5 5v14L9 12z"/></svg></button>
+    <button class="tp" id="bBack" title="Back 5 seconds (J)" aria-label="Back 5 seconds"><svg viewBox="0 0 24 24"><path d="M17.5 5v14L7 12z"/></svg></button>
+    <button class="tp" id="bStop" title="Stop" aria-label="Stop"><svg viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="1.5"/></svg></button>
+    <button class="tp" id="bPlay" title="Play / pause (space)" aria-label="Play"><svg viewBox="0 0 24 24"><path d="M7.5 5v14L18 12z"/></svg></button>
+    <button class="tp" id="bNext" title="Next line (→)" aria-label="Next line"><svg viewBox="0 0 24 24"><path d="M15.8 5H18v14h-2.2zM4.5 5v14L15 12z"/></svg></button>
+    <button class="tp" id="bLoop" title="Loop the current line (O)" aria-label="Loop the current line"><svg viewBox="0 0 24 24" class="st"><path d="M16.5 3.5l3 3-3 3M4.5 11.5v-1a4 4 0 0 1 4-4h11M7.5 20.5l-3-3 3-3M19.5 12.5v1a4 4 0 0 1-4 4h-11"/></svg></button>
+  </div>
+  <span class="sp"></span>
+  <button id="bOk" class="go" title="Approve the current line (A)">✓ Approve line</button>
+  <button id="bReset" title="Forget this line's takes">↺ Reset line</button>
+  <button id="bResetAll" title="Start a fresh list of takes">↺ Reset all</button>
+</div>
+<div class="bar opts">
+  <label><input type="checkbox" id="skip" checked> skip approved lines</label>
+  <label title="Off: while you record, the cut is silent, so nothing from the speakers reaches the microphone and your take."><input type="checkbox" id="snd"> headphones on (hear the cut while recording)</label>
+  <label title="Only sounds while recording when headphones are on."><input type="checkbox" id="beep"> 3 beeps before a line</label>
+  <span class="sp"></span>
+  <label>mic <span id="db">–</span></label><div class="meter"><i id="lvl"></i></div>
+  <select id="mic"></select>
+  <label><input type="checkbox" id="ns"> noise filter</label>
+  <label title="The guide voice reads each line at the pace of its block, only for you to hear (G). Made on this Mac.">guide voice
+    <select id="gvoice"><option value="am_liam">Liam (US, lively)</option><option value="am_eric">Eric (US)</option><option value="am_michael">Michael (US, flat)</option><option value="am_adam">Adam (US)</option><option value="af_heart">Heart (US)</option><option value="af_bella">Bella (US)</option><option value="bm_george">George (UK)</option><option value="bf_emma">Emma (UK)</option></select></label>
+  <button id="bGuides" title="Read every line again with this voice and the pronunciation list">Make guides</button>
+</div>
+<script>
+let PRE = 2;              // seconds of run-up before a take started in the middle of the cut (config voice.booth.runUpSec)
+const WINDOW = 40;        // seconds shown in the sequence view
+const $ = (id) => document.getElementById(id);
+const v = $('v');
+let lines = [], st = { segments: [], approved: {}, assigned: {} }, total = 0;
+let ctx, stream, src, analyser, node;
+let mode = 'idle';        // idle | rec | play
+let segId = null, upQ = [], upChain = Promise.resolve();   // the take on disk while it records
+let chunks = [], segStart = 0, jumping = false, cur = -1, raf = 0, playing = [], playGen = 0, guideLine = null;
+const bufs = {};          // segment file -> AudioBuffer
+const spans = {};         // line n -> speech span verdict cache
+let F, R, tok, wordTok = [], live = null, liveQ = [], sendChain = Promise.resolve(), liveOn = false;
+const wtimes = {};        // line n -> [seconds per word or null], from the recognizer's words
+const pitches = {};       // line n -> { track, t0, summary }
+
+const fmt = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
+const dB = (x) => 20 * Math.log10(Math.max(x, 1e-9));
+const isOk = (l) => !!st.approved[l.slug];
+
+// ---------- data ----------
+// the booth may be restarting when the page loads: keep asking until it answers
+async function getJSON(url) {
+  for (let k = 0; ; k++) {
+    try { const r = await fetch(url); if (r.ok) return await r.json(); } catch {}
+    $('verdict').textContent = 'The booth is starting… (the page keeps trying)';
+    await new Promise((ok) => setTimeout(ok, Math.min(2000, 300 + k * 200)));
+  }
+}
+async function load() {
+  const d = await getJSON('lines.json');
+  lines = d.lines; total = d.seconds; PRE = d.runUp ?? PRE;
+  F = await import('./follow.mjs');
+  R = await import('./rules.mjs');
+  tok = F.tokenize(lines);
+  wordTok = lines.map(() => []);
+  tok.tokens.forEach((t, k) => { if (wordTok[t.line][t.word] === undefined) wordTok[t.line][t.word] = k; });
+  const es = new EventSource('listen/events');
+  es.onmessage = (e) => heard(JSON.parse(e.data));
+  setState(await getJSON('state.json'));
+  $('verdict').textContent = '';
+  loadGuides();
+  $('col').innerHTML = lines.map((l, i) => `<div class="ln" data-i="${i}"><div class="rl"><u></u></div><span class="tm">${l.n} · ${fmt(l.slotStart)}</span><span class="words">${l.words.map((w) => `<span>${w}</span>`).join(' ')}</span></div>`).join('');
+  addEventListener('resize', () => { anchors = null; });
+  document.fonts?.ready.then(() => { anchors = null; });
+  for (const el of document.querySelectorAll('.ln')) el.onclick = () => seekLine(+el.dataset.i);
+  seek(Math.max(0, lines[0].slotStart - PRE));
+  bindScrub($('over'), total, () => 0);
+  loop();
+}
+
+function setState(s) {
+  st = s;
+  for (const k in spans) delete spans[k];
+  for (const k in wtimes) delete wtimes[k];
+  for (const k in pitches) delete pitches[k];
+  document.querySelectorAll('.ln').forEach((el, i) => el.classList.toggle('ok', isOk(lines[i])));
+  const rec = Object.keys(st.assigned).length, ok = Object.keys(st.approved).length;
+  $('count').textContent = `${ok} approved · ${rec} recorded · ${lines.length} lines`;
+  const keep = new Set(Object.values(st.assigned).map((a) => a.file));
+  for (const f of Object.keys(bufs)) if (!keep.has(f)) delete bufs[f];   // the page holds only the takes in use
+  for (const f of keep) getBuf(f);
+}
+
+async function getBuf(file) {
+  if (bufs[file]) return bufs[file];
+  ctx ??= new AudioContext({ sampleRate: 48000 });
+  bufs[file] = 'loading';
+  const b = await ctx.decodeAudioData(await (await fetch(`take/${file}`)).arrayBuffer());
+  bufs[file] = b;
+  return b;
+}
+const seg = (file) => st.segments.find((s) => s.file === file);
+
+// ---------- where we are ----------
+// the rules live in rules.mjs (booth-rules.mjs), where they are tested: a started line beats the previous line's 0.25 s grace
+const lineAt = (t) => R.lineAt(lines, t);
+
+function seek(t) { v.currentTime = Math.max(0, Math.min(total - 0.05, t)); }
+// clicking a line (or stepping with the arrows) puts the playhead at the start of its block
+function seekLine(i) { if (mode === 'rec') return; stopPlay(); i = Math.max(0, Math.min(lines.length - 1, i)); seek(lines[i].slotStart); }
+
+function showLine(i) {
+  if (i !== cur) {
+    const old = document.querySelector('.ln.cur');
+    if (old) old.classList.remove('cur');
+    document.querySelectorAll('.ln')[i].classList.add('cur');
+    cur = i;
+    verdict();
+  }
+  const l = lines[i], t = v.currentTime;
+  for (let q = Math.max(0, i - 1); q <= Math.min(lines.length - 1, i + 1); q++) paintWords(q, t);
+  const left = l.slotStart - t;
+  cue(i, left);
+  const b = $('badge');
+  if (mode === 'rec') { b.className = 'badge rec'; b.textContent = left > 0.05 ? `● RECORDING · next line in ${left.toFixed(1)} s` : '● RECORDING'; }
+  else if (mode === 'play') { b.className = 'badge'; b.textContent = '▶ playing'; }
+  else { b.className = 'badge'; b.textContent = left > 0.05 ? `in ${left.toFixed(1)} s` : isOk(l) ? 'approved' : st.assigned[l.n] ? 'recorded' : 'not recorded'; }
+}
+
+// the line lights up while it's yours to say; optional beeps at 1.5, 1 and 0.5 s before a line that follows a pause (the classic
+// ADR three beeps: you start on the silent fourth)
+let beeped = '', rollFrom = -9;   // rollFrom: where the cut started rolling
+function cue(i, left) {
+  const l = lines[i], t = v.currentTime, prevEnd = Math.max(i > 0 ? lines[i - 1].slotEnd : 0, rollFrom);
+  document.querySelectorAll('.ln')[i].classList.toggle('go', mode !== 'idle' && left <= 0 && t < l.slotEnd + 0.25);
+  const gap = l.slotStart - prevEnd;
+  if (mode !== 'idle' && gap >= 0.8 && left > 0 && $('beep').checked && ctx && R.playbackAllowed({ recording: mode === 'rec', headphones: $('snd').checked })) {
+    for (const at of [1.5, 1.0, 0.5]) {
+      const key = `${i}@${at}`;
+      if (left <= at && left > at - 0.2 && beeped !== key) { beeped = key; beep(); }
+    }
+  }
+}
+
+// the scroll: where the column sits is a function of time. The reading arrow crosses a line's words during its slot, and the
+// space between two lines during the pause before the next one, so a long pause is a slow drift and a short line a quick pass.
+const READ = 0.42;   // the arrow's height in the panel
+let anchors = null;
+function measure() {
+  anchors = [...document.querySelectorAll('.ln')].map((el) => {
+    const w = el.querySelector('.words'), rl = el.querySelector('.rl');
+    rl.style.top = `${w.offsetTop}px`; rl.style.height = `${w.offsetHeight}px`;
+    return { top: el.offsetTop + w.offsetTop, bottom: el.offsetTop + w.offsetTop + w.offsetHeight };
+  });
+}
+function yAt(t) {
+  const A = anchors, L = lines;
+  if (t <= L[0].slotStart) return A[0].top - (L[0].slotStart - t) * 30;
+  for (let i = 0; i < L.length; i++) {
+    if (t <= L[i].slotEnd) return A[i].top + ((t - L[i].slotStart) / (L[i].slotEnd - L[i].slotStart)) * (A[i].bottom - A[i].top);
+    if (i + 1 < L.length && t <= L[i + 1].slotStart) return A[i].bottom + ((t - L[i].slotEnd) / (L[i + 1].slotStart - L[i].slotEnd)) * (A[i + 1].top - A[i].bottom);
+  }
+  return A[A.length - 1].bottom + (t - L[L.length - 1].slotEnd) * 30;
+}
+function teleScroll(t) {
+  if (!anchors) measure();
+  const readY = $('prompt').clientHeight * READ, y = yAt(t);
+  $('col').style.transform = `translateY(${(readY - y).toFixed(1)}px)`;
+  $('readline').style.top = `${readY}px`;
+  const lo = y - 800, hi = y + 800;
+  document.querySelectorAll('.ln').forEach((el, j) => {
+    const a = anchors[j];
+    if (a.bottom < lo || a.top > hi) return;
+    el.querySelector('.rl u').style.height = `${(Math.max(0, Math.min(1, (y - a.top) / (a.bottom - a.top))) * 100).toFixed(1)}%`;
+  });
+}
+function beep() {
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.frequency.value = 1000; g.gain.value = 0.15;
+  o.connect(g); g.connect(ctx.destination);
+  o.start(); o.stop(ctx.currentTime + 0.08);
+}
+
+// which words are lit: only words actually said. While recording (or rehearsing with Play on a line with no take yet), what
+// the recognizer hears from the mic; while playing a take, what was said in it by now. Nothing moves on a timer.
+function paintWords(i, t) {
+  const ws = document.querySelectorAll('.ln')[i].querySelectorAll('.words > span');
+  const times = mode !== 'play' ? null : guideLine ? (guideLine === lines[i].n ? guideTimes(i) : null) : wordTimes(i);
+  ws.forEach((s, j) => {
+    let said = false;
+    if (times) said = times[j] !== null && times[j] <= t;
+    else if (mode !== 'idle' && live) said = wordTok[i][j] >= live.from && wordTok[i][j] <= live.ptr;
+    s.className = said ? 'said' : '';
+  });
+}
+
+// while a guide plays: when each word of line i is said in the guide reading (it starts at the line's slot)
+const gtimes = {};
+function guideTimes(i) {
+  const l = lines[i], g = guides[l.n];
+  if (!g?.words?.length) return null;
+  if (gtimes[l.n]?.key === g.key) return gtimes[l.n].per;
+  const r = F.lineTimes(tok.tokens, tok.first, i, g.words.map((w) => ({ w: w.w, s: w.s + l.slotStart, e: w.e + l.slotStart })));
+  const per = l.words.map(() => null);
+  tok.tokens.forEach((t, k) => { if (t.line === i && per[t.word] === null) per[t.word] = r.times[k - tok.first[i]]; });
+  gtimes[l.n] = { key: g.key, per };
+  return per;
+}
+// when each word of line i was said in its take (null per word if the take has no recognizer words)
+function wordTimes(i) {
+  const l = lines[i];
+  if (wtimes[l.n] !== undefined) return wtimes[l.n];
+  const a = st.assigned[l.n], sg = a && seg(a.file);
+  if (!sg?.words?.length) return (wtimes[l.n] = null);
+  const inRegion = sg.words.filter((w) => w.s >= a.region[0] - 0.3 && w.s < a.region[1]);
+  const r = F.lineTimes(tok.tokens, tok.first, i, inRegion);
+  const per = l.words.map(() => null);
+  tok.tokens.forEach((t, k) => { if (t.line === i && per[t.word] === null) per[t.word] = r.times[k - tok.first[i]]; });
+  wtimes[l.n] = per;
+  wtimes[`missed${l.n}`] = r.missed.map((j) => l.words[j].replace(/[^\w'’-]/g, ''));
+  return per;
+}
+
+// ---------- the live listener ----------
+function heard(m) {
+  if (m.type === 'hello') { liveOn = m.live; $('hear').textContent = m.live ? '' : 'live listening is off on this Mac'; return; }
+  if (m.type === 'guide') {
+    if (m.done) { loadGuides(); $('hear').textContent = 'guide readings ready'; }
+    if (m.words) loadGuides();
+    else if (m.n) $('hear').textContent = `making guide readings… line ${m.n}`;
+    return;
+  }
+  if (m.type === 'words') { fetch('state.json').then((r) => r.json()).then(setState); return; }
+  if (m.type !== 'heard' || !live || m.id !== live.id) return;
+  if (m.final) { live.finals.push(m.text); live.vol = ''; } else live.vol = m.text;
+  $('hear').textContent = `heard: ${`${live.finals.slice(-2).join(' ')} ${live.vol}`.trim().split(/\s+/).slice(-14).join(' ')}`;
+  const words = `${live.finals.join(' ')} ${live.vol}`.split(/[\s-–—/]+/).filter(Boolean);
+  const got = F.follow(tok.tokens, words, live.from);
+  live.ptr = got.length ? got[got.length - 1].token : live.from - 1;
+}
+
+async function listenStart(t) {
+  live = null;
+  if (!liveOn) return;
+  const r = await (await fetch('listen/start', { method: 'POST' })).json();
+  if (r.id == null) return;
+  const i = lineAt(t);
+  live = { id: r.id, from: tok.first[i], ptr: tok.first[i] - 1, finals: [], vol: '' };
+  $('hear').textContent = 'listening… (nothing heard yet)';
+}
+function listenFeed() {
+  if (!live || !liveQ.length) return;
+  const n = liveQ.reduce((a, c) => a + c.length, 0), x = new Float32Array(n);
+  let o = 0; for (const c of liveQ) { x.set(c, o); o += c.length; }
+  liveQ = [];
+  const id = live.id;
+  sendChain = sendChain.then(() => fetch(`listen/audio?id=${id}`, { method: 'POST', body: x.buffer })).catch(() => {});
+}
+function listenStop() {
+  if (!live) return null;
+  listenFeed();
+  const id = live.id;
+  sendChain = sendChain.then(() => fetch(`listen/stop?id=${id}`, { method: 'POST' })).catch(() => {});
+  return id;
+}
+
+// ---------- the frame loop ----------
+function loop() {
+  cancelAnimationFrame(raf);
+  // one error must never stop the drawing (or the take being sent): it is shown, and the next frame carries on
+  let shown = '', lastSend = 0;
+  const tick = () => {
+    try {
+      scrubTick();
+      const t = drag && seekWant !== null ? seekWant : v.currentTime;
+      // audio leaves in batches four times a second (sending every frame was 240 requests a second on a 120 Hz screen)
+      const now = performance.now();
+      if (now - lastSend > 250) { lastSend = now; if (mode === 'rec') upload(); if (mode !== 'idle') listenFeed(); }
+      meter();
+      showLine(lineAt(t));
+      if (mode === 'rec') recTick(t);
+      if (mode !== 'idle' && (v.ended || t >= total - 0.05)) mode === 'rec' ? stopRec() : stopPlay();
+      drawSeq(t);
+      teleScroll(t);
+    } catch (e) {
+      console.error(e);
+      if (shown !== e.message) { shown = e.message; $('hear').textContent = `page error (it keeps going): ${e.message}`; }
+    }
+    raf = requestAnimationFrame(tick);
+  };
+  tick();
+}
+
+// ---------- the mic ----------
+// the mic follows the Mac's default input (the one QuickTime uses) unless you pick one; plugging a mic in switches to it
+let micPick = null;
+async function startMic() {
+  if (stream) stream.getTracks().forEach((t) => t.stop());
+  ctx ??= new AudioContext({ sampleRate: 48000 });
+  const clean = { echoCancellation: false, autoGainControl: false, noiseSuppression: $('ns').checked, channelCount: 1 };
+  stream = await navigator.mediaDevices.getUserMedia({ audio: { ...clean, deviceId: { exact: micPick ?? 'default' } } })
+    .catch(() => navigator.mediaDevices.getUserMedia({ audio: clean }));   // a browser without a 'default' device
+  const devs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audioinput');
+  const def = devs.find((d) => d.deviceId === 'default');
+  const name = (d) => (d.label || 'microphone').replace(/^Default - /, '');
+  $('mic').innerHTML = (def ? [`<option value="default"${micPick ? '' : ' selected'}>Mac default: ${name(def)}</option>`] : [])
+    .concat(devs.filter((d) => d.deviceId !== 'default').map((d) => `<option value="${d.deviceId}"${d.deviceId === micPick ? ' selected' : ''}>${name(d)}</option>`)).join('');
+  src?.disconnect();
+  src = ctx.createMediaStreamSource(stream);
+  analyser = ctx.createAnalyser(); analyser.fftSize = 2048;
+  src.connect(analyser);
+  if (!node) {
+    const code = `class R extends AudioWorkletProcessor { process(i) { const c = i[0] && i[0][0]; if (c) this.port.postMessage(c.slice(0)); return true; } } registerProcessor('rec', R);`;
+    await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([code], { type: 'application/javascript' })));
+    node = new AudioWorkletNode(ctx, 'rec');
+    node.port.onmessage = (e) => {
+      if (mode === 'rec' && !jumping) { chunks.push(e.data); upQ.push(e.data); }
+      if (live && mode !== 'idle' && !jumping) liveQ.push(e.data);
+    };
+  }
+  src.connect(node);
+}
+
+const mbuf = new Float32Array(2048);
+function meter() {
+  if (!analyser) return;
+  analyser.getFloatTimeDomainData(mbuf);
+  let pk = 0; for (const x of mbuf) pk = Math.max(pk, Math.abs(x));
+  const d = dB(pk);
+  $('db').textContent = `${d.toFixed(0)} dB`;
+  $('lvl').style.width = `${Math.max(0, Math.min(1, (d + 60) / 60)) * 100}%`;
+  $('lvl').style.background = d > -3 ? 'var(--bad)' : d > -24 ? 'var(--ok)' : '#4a4f6e';
+}
+
+// ---------- recording ----------
+function nextOpen(i) { for (let j = i; j < lines.length; j++) if (!isOk(lines[j])) return j; return -1; }
+
+async function startRec() {
+  if (!stream) await startMic();
+  if (ctx.state === 'suspended') await ctx.resume();
+  stopPlay();
+  let t = v.currentTime;
+  // a take starts exactly at the playhead; only when the playhead sits on an approved line (and approved lines are skipped)
+  // does it move on, to the start of the next line that isn't approved
+  if ($('skip').checked && isOk(lines[lineAt(t)])) {
+    const j = nextOpen(lineAt(t));
+    if (j < 0) { $('verdict').innerHTML = '<span class="g">Every line from here on is approved.</span>'; return; }
+    t = lines[j].slotStart;
+  }
+  // a take that starts on a line's first frame gets a run-up (config voice.booth.runUpSec), so you can start on the beat
+  if (Math.abs(t - lines[lineAt(t)].slotStart) < 0.05) t = Math.max(0, t - PRE);
+  seek(Math.max(0, t));
+  await seeked();
+  v.muted = !R.playbackAllowed({ recording: true, headphones: $('snd').checked });   // nothing from the speakers may reach the take
+  chunks = [];
+  await listenStart(v.currentTime);
+  await v.play();
+  segStart = rollFrom = v.currentTime;
+  await segOpen();
+  mode = 'rec';
+  $('bRec').textContent = '■ Stop recording';
+}
+
+const seeked = () => new Promise((r) => (v.seeking ? v.addEventListener('seeked', r, { once: true }) : r()));
+
+// approved lines are jumped over: the segment so far is saved and a new one starts 2 s before the next open line
+async function recTick(t) {
+  if (!$('skip').checked || jumping) return;
+  const i = lineAt(t), l = lines[i];
+  if (!isOk(l) || t < l.slotStart - 0.3) return;
+  const j = nextOpen(i);
+  if (j < 0) return stopRec();
+  const target = Math.max(l.slotEnd, lines[j].slotStart - PRE);
+  if (target - t < 1) return;
+  jumping = true;
+  v.pause();
+  await saveSegment();
+  seek(target);
+  await seeked();
+  chunks = [];
+  await listenStart(target);
+  await v.play();
+  segStart = rollFrom = v.currentTime;
+  await segOpen();
+  jumping = false;
+}
+
+async function stopRec() {
+  if (mode !== 'rec') return;
+  mode = 'idle';
+  v.pause();
+  $('bRec').textContent = '● Record';
+  await saveSegment();
+}
+
+// the take streams to the server while it records: opened at the start, appended every frame, finished on stop. A reload
+// mid-take loses at most what hadn't been sent; the server saves the rest on its own.
+async function segOpen() {
+  upQ = [];
+  segId = (await (await fetch(`seg/start?offset=${segStart.toFixed(3)}${live ? `&listen=${live.id}` : ''}`, { method: 'POST' })).json()).id;
+}
+function upload() {
+  if (segId == null || !upQ.length) return;
+  const n = upQ.reduce((a, c) => a + c.length, 0), x = new Float32Array(n);
+  let o = 0; for (const c of upQ) { x.set(c, o); o += c.length; }
+  upQ = [];
+  const id = segId;
+  upChain = upChain.then(() => fetch(`seg/append?id=${id}`, { method: 'POST', body: x.buffer })).catch(() => {});
+}
+async function saveSegment() {
+  listenStop();
+  live = null;
+  upload();
+  const id = segId;
+  segId = null;
+  const n = chunks.reduce((a, c) => a + c.length, 0), x = new Float32Array(n);
+  let o = 0; for (const c of chunks) { x.set(c, o); o += c.length; }
+  chunks = [];
+  if (id == null) return;
+  await upChain;
+  const s = await (await fetch(`seg/finish?id=${id}`, { method: 'POST' })).json();
+  const last = s.segments[s.segments.length - 1];
+  if (last && n && Math.abs(last.dur - n / ctx.sampleRate) < 0.2) { const b = ctx.createBuffer(1, n, ctx.sampleRate); b.copyToChannel(x, 0); bufs[last.file] = b; }
+  setState(s);
+  cur = -1;
+}
+
+function wav(x, rate) {
+  const b = new DataView(new ArrayBuffer(44 + x.length * 3));
+  const s = (o, t) => { for (let i = 0; i < t.length; i++) b.setUint8(o + i, t.charCodeAt(i)); };
+  s(0, 'RIFF'); b.setUint32(4, 36 + x.length * 3, true); s(8, 'WAVE'); s(12, 'fmt ');
+  b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true); b.setUint32(24, rate, true);
+  b.setUint32(28, rate * 3, true); b.setUint16(32, 3, true); b.setUint16(34, 24, true); s(36, 'data'); b.setUint32(40, x.length * 3, true);
+  for (let i = 0; i < x.length; i++) {
+    const q = Math.max(-8388608, Math.min(8388607, Math.round(x[i] * 8388607)));
+    b.setUint8(44 + i * 3, q & 255); b.setUint8(45 + i * 3, (q >> 8) & 255); b.setUint8(46 + i * 3, (q >> 16) & 255);
+  }
+  return new Blob([b.buffer], { type: 'audio/wav' });
+}
+
+// ---------- playback: the picture with the voice as it stands ----------
+async function play(from, until = total, only = null) {
+  if (mode === 'rec') return;
+  stopPlay();
+  const gen = playGen;   // a click or a stop while this is still loading cancels it
+  ctx ??= new AudioContext({ sampleRate: 48000 });
+  if (ctx.state === 'suspended') await ctx.resume();
+  if (gen !== playGen) return;
+  seek(from); await seeked();
+  if (gen !== playGen) return;
+  v.muted = !R.playbackAllowed({ recording: false, headphones: $('snd').checked });
+  const want = Object.entries(st.assigned).filter(([n, a]) => (!only || +n === only) && a.region[1] > from && a.region[0] < until);
+  await Promise.all(want.map(([, a]) => getBuf(a.file)));
+  if (gen !== playGen) return;
+  if (!stream) await startMic().catch(() => {});
+  await listenStart(from);   // rehearsing: the words you say light up on lines that have no take yet
+  if (gen !== playGen) { listenStop(); return; }
+  await v.play();
+  if (gen !== playGen) { v.pause(); listenStop(); return; }
+  const t0 = rollFrom = v.currentTime, c0 = ctx.currentTime + 0.03;
+  for (const [, a] of want) {
+    const s = seg(a.file), b = bufs[a.file];
+    if (!s || !(b instanceof AudioBuffer)) continue;
+    const a0 = Math.max(a.region[0], t0, s.offset), a1 = Math.min(only ? until : a.region[1], until, s.offset + s.dur);   // one line: up to its own end
+    if (a1 <= a0) continue;
+    const node = ctx.createBufferSource(); node.buffer = b; node.connect(ctx.destination);
+    node.start(c0 + (a0 - t0), a0 - s.offset, a1 - a0);
+    playing.push(node);
+  }
+  mode = 'play';
+  $('bPlay').innerHTML = PLAY_ICON.pause; $('bPlay').setAttribute('aria-label', 'Pause');
+  const token = ++playToken;
+  if (until < total) setTimeout(() => {
+    if (mode !== 'play' || token !== playToken) return;
+    if (looping && only) play(from, until, only); else stopPlay();
+  }, (until - t0) * 1000 + 100);
+}
+function stopPlay() {
+  playGen++;
+  guideLine = null;
+  for (const n of playing) { try { n.stop(); } catch {} }
+  playing = [];
+  if (mode === 'play') { listenStop(); live = null; $('hear').textContent = ''; }
+  $('bPlay').innerHTML = PLAY_ICON.play; $('bPlay').setAttribute('aria-label', 'Play');
+  if (mode === 'play') { mode = 'idle'; v.pause(); }
+}
+const PLAY_ICON = { play: '<svg viewBox="0 0 24 24"><path d="M7.5 5v14L18 12z"/></svg>', pause: '<svg viewBox="0 0 24 24"><path d="M7 5.5h3.6v13H7zm6.4 0H17v13h-3.6z"/></svg>' };
+let playToken = 0, looping = false;
+// the guide reading of the current line: the cut plays from the line's block with the guide voice on it, alone
+let guides = {}, gvoiceSet = false;
+const gbufs = {};
+async function loadGuides() {
+  const g = await getJSON('guide.json');
+  guides = g.lines || {};
+  if (g.voice && !gvoiceSet) { gvoiceSet = true; if (![...$('gvoice').options].some((o) => o.value === g.voice)) $('gvoice').add(new Option(g.voice, g.voice)); $('gvoice').value = g.voice; }
+  for (const k in gbufs) delete gbufs[k];
+  $('bGuides').disabled = !g.on || g.making;
+  if (!g.on) $('bGuides').title = 'The guide voice is not installed on this Mac (see the how-to)';
+  takeChips();
+}
+async function playGuide() {
+  if (mode === 'rec') return;
+  const l = lines[cur], g = guides[l.n];
+  if (!g) { $('verdict').innerHTML = '<span class="w">No guide reading for this line yet.</span>'; return; }
+  stopPlay();
+  const gen = playGen;   // a click or a stop while this is still loading cancels it
+  ctx ??= new AudioContext({ sampleRate: 48000 });
+  if (ctx.state === 'suspended') await ctx.resume();
+  const buf = gbufs[l.n] ?? await ctx.decodeAudioData(await (await fetch(`guide/${g.file}?v=${g.key}`)).arrayBuffer());
+  gbufs[l.n] = buf;
+  if (gen !== playGen) return;
+  seek(l.slotStart); await seeked();
+  if (gen !== playGen) return;
+  v.muted = !R.playbackAllowed({ recording: false, headphones: $('snd').checked });
+  await v.play();
+  if (gen !== playGen) { v.pause(); return; }
+  const node = ctx.createBufferSource(); node.buffer = gbufs[l.n]; node.connect(ctx.destination); node.start();
+  guideLine = l.n;   // the words light up with the guide's timing
+  playing.push(node);
+  mode = 'play';
+  $('bPlay').innerHTML = PLAY_ICON.pause;
+  const token = ++playToken, end = Math.max(l.slotEnd - l.slotStart, gbufs[l.n].duration) + 0.4;
+  setTimeout(() => { if (mode === 'play' && token === playToken) { if (looping) playGuide(); else stopPlay(); } }, end * 1000);
+}
+function playLine() {
+  const l = lines[cur], a = st.assigned[l.n];
+  if (!a) { $('verdict').innerHTML = '<span class="w">This line has no take yet.</span>'; return; }
+  // a stretch of voice that crosses the region's edge belongs to the line whose region holds most of it (the same rule yt voice assemble uses):
+  // a take that runs on from the line before skips that line's last words, and a line read a little past its region keeps them
+  const [from, until] = R.playSpan(a.region, seg(a.file)?.voiced ?? []);
+  play(from, until, l.n);
+}
+
+// ---------- approve ----------
+async function approve() {
+  if (mode === 'rec') return;
+  const l = lines[cur];
+  const r = await fetch(`${isOk(l) ? 'unapprove' : 'approve'}?n=${l.n}`, { method: 'POST' });
+  const s = await r.json();
+  if (s.error) { $('verdict').innerHTML = `<span class="w">${s.error}</span>`; return; }
+  setState(s);
+  cur = -1;
+}
+
+// ---------- the verdict for the current line ----------
+function speech(x, rate, a, b, floorDb = -40) {
+  const win = Math.round(rate * 0.02), floor = 10 ** (floorDb / 20);
+  let first = -1, last = -1, pk = 0;
+  for (let i = Math.max(0, a); i + win <= Math.min(x.length, b); i += win) {
+    let s = 0; for (let j = i; j < i + win; j++) { s += x[j] * x[j]; pk = Math.max(pk, Math.abs(x[j])); }
+    if (Math.sqrt(s / win) > floor) { if (first < 0) first = i; last = i + win; }
+  }
+  return first < 0 ? null : { start: first / rate, end: last / rate, peakDb: dB(pk) };
+}
+
+function lineSpan(l) {
+  if (spans[l.n] !== undefined) return spans[l.n];
+  const a = st.assigned[l.n]; if (!a) return null;
+  const s = seg(a.file), b = bufs[a.file];
+  if (!(b instanceof AudioBuffer)) return undefined;
+  const x = b.getChannelData(0), r = b.sampleRate;
+  const sp = speech(x, r, Math.round((a.region[0] - s.offset) * r), Math.round((a.region[1] - s.offset) * r));
+  spans[l.n] = sp ? { start: s.offset + sp.start, end: s.offset + sp.end, peakDb: sp.peakDb } : null;
+  return spans[l.n];
+}
+
+function takeChips() {
+  const l = lines[cur], a = l && st.assigned[l.n];
+  const g = l && guides[l.n] ? `<button class="guide" id="bGuide" title="Hear one way to say this line, at the pace of its block (G)">🔈 Guide</button>` : '';
+  if (!a) { $('takes').innerHTML = g; if (g) $('bGuide').onclick = playGuide; return; }
+  $('takes').innerHTML = g + a.takes.map((f, k) => `<button data-f="${f}" class="${f === a.file ? (a.approved ? 'ok' : 'on') : ''}" title="${f}">take ${k + 1}${f === a.file ? (a.approved ? ' ✓' : ' ▶') : ''}</button>`).join('');
+  if (g) $('bGuide').onclick = playGuide;
+  for (const b of $('takes').querySelectorAll('button:not(.guide)')) b.onclick = async () => {
+    if (mode === 'rec') return;
+    if (a.approved && b.dataset.f !== a.file) { $('verdict').innerHTML = '<span class="w">This line is approved: press A to take the approval back, then pick another take.</span>'; return; }
+    setState(await (await fetch(`pick?n=${l.n}&file=${encodeURIComponent(b.dataset.f)}`, { method: 'POST' })).json());
+    cur = -1;
+    setTimeout(playLine, 50);
+  };
+}
+function verdict() {
+  takeChips();
+  const l = lines[cur]; if (!l) return;
+  const a = st.assigned[l.n];
+  if (!a) { $('verdict').innerHTML = `Line ${l.n}: not recorded yet.`; return; }
+  const sp = lineSpan(l);
+  if (sp === undefined) { setTimeout(() => { if (lines[cur] === l) verdict(); }, 300); return; }
+  if (!sp) { $('verdict').innerHTML = `Line ${l.n}: <span class="r">no voice heard in its slot</span>`; return; }
+  const part = (d, what) => Math.abs(d) < 0.3 ? `<span class="g">${what} on time</span>` : `<span class="${Math.abs(d) < 0.8 ? 'w' : 'r'}">${what} ${Math.abs(d).toFixed(1)} s ${d < 0 ? 'early' : 'late'}</span>`;
+  const said = sp.end - sp.start, slot = l.slotEnd - l.slotStart;
+  const lvl = sp.peakDb > -1 ? '<span class="r">clips</span>' : sp.peakDb < -24 ? '<span class="w">quiet</span>' : `<span class="g">${sp.peakDb.toFixed(0)} dB</span>`;
+  wordTimes(cur);
+  const missed = wtimes[`missed${l.n}`];
+  const miss = !missed ? '' : missed.length ? ` · <span class="w">not heard: ${missed.slice(0, 5).join(', ')}${missed.length > 5 ? '…' : ''}</span>` : ' · <span class="g">every word heard</span>';
+  const p = linePitch(cur), ps = p?.summary;
+  const tone = !ps ? '' : ` · tone: <span class="${ps.range < 3 ? 'w' : 'g'}">${ps.range < 3 ? 'flat' : ps.range > 9 ? 'lively' : 'varied'} (${ps.range} st)</span>, ends ${ps.end}`;
+  $('verdict').innerHTML = `Line ${l.n}${isOk(l) ? ' <span class="g">✓</span>' : ''}: ${part(sp.start - l.slotStart, 'starts')} · ${part(sp.end - l.slotEnd, 'ends')} · ${said.toFixed(1)} s for ${slot.toFixed(1)} s (${Math.round((l.words.length / said) * 60)} wpm) · ${lvl}${miss}${tone}`;
+}
+
+// the pitch of a line's take, for the tone read-out and the contour in the sequence
+function linePitch(i) {
+  const l = lines[i];
+  if (pitches[l.n] !== undefined) return pitches[l.n];
+  const a = st.assigned[l.n], sg = a && seg(a.file), b = a && bufs[a.file];
+  if (!(b instanceof AudioBuffer)) return null;
+  const r = b.sampleRate, x = b.getChannelData(0);
+  const i0 = Math.max(0, Math.round((a.region[0] - sg.offset) * r)), i1 = Math.min(x.length, Math.round((a.region[1] - sg.offset) * r));
+  const track = F.pitchTrack(x.subarray(i0, i1), r);
+  return (pitches[l.n] = { track, t0: sg.offset + i0 / r, summary: F.pitchSummary(track) });
+}
+
+// ---------- the sequence ----------
+function fit(c) {
+  const r = c.getBoundingClientRect(), d = devicePixelRatio;
+  if (c.width !== Math.round(r.width * d) || c.height !== Math.round(r.height * d)) { c.width = Math.round(r.width * d); c.height = Math.round(r.height * d); }
+  return d;
+}
+
+// the view of the sequence moves like an editor's: a click or a jump only moves the playhead, and the view scrolls only when
+// the playhead would leave it; while playing or recording it follows smoothly once the playhead passes 70% of the width
+let viewT0 = 0, lastT = -1;
+function follow(t) {
+  const max = Math.max(0, total - WINDOW);
+  if (mode !== 'idle') {
+    if (t > viewT0 + WINDOW * 0.7) viewT0 = t - WINDOW * 0.7;
+    else if (t < viewT0) viewT0 = t - WINDOW * 0.1;
+  } else if (t !== lastT && (t < viewT0 || t > viewT0 + WINDOW * 0.97)) viewT0 = t - WINDOW * 0.3;   // only when the playhead moved
+  lastT = t;
+  viewT0 = Math.max(0, Math.min(max, viewT0));
+  return viewT0;
+}
+function drawSeq(t) {
+  const c = $('wave'), d = fit(c), g = c.getContext('2d'), W = c.width, H = c.height;
+  const t0 = drag?.c === $('wave') ? drag.t0 : follow(t), t1 = t0 + WINDOW;
+  const X = (s) => ((s - t0) / WINDOW) * W;
+  g.clearRect(0, 0, W, H);
+  const top = 22 * d, wy = H / 2 + 10 * d, wh = H - top - 14 * d;
+  // seconds
+  g.fillStyle = '#3a3f5c'; g.font = `${11 * d}px system-ui`;
+  for (let s = Math.ceil(t0 / 5) * 5; s <= t1; s += 5) { g.fillRect(X(s), H - 6 * d, 1, 6 * d); g.fillText(fmt(s).replace(/\.0$/, ''), X(s) + 3 * d, H - 2 * d); }
+  lines.forEach((l, i) => {
+    if (l.slotEnd < t0 || l.slotStart > t1) return;
+    const a = st.assigned[l.n], ok = isOk(l);
+    const col = ok ? '92,201,138' : a ? '239,138,60' : '120,126,160';
+    g.fillStyle = `rgba(${col},${i === cur ? 0.2 : 0.1})`;
+    g.fillRect(X(l.slotStart), top, X(l.slotEnd) - X(l.slotStart), H - top - 12 * d);
+    g.fillStyle = `rgba(${col},.9)`;
+    g.fillRect(X(l.slotStart), top, Math.max(2, X(l.slotEnd) - X(l.slotStart)), 3 * d);
+    g.fillStyle = i === cur ? '#f1eee8' : `rgba(${col},.95)`;
+    g.fillText(`${ok ? '✓ ' : ''}${l.n}`, X(l.slotStart) + 2 * d, top - 6 * d);
+    if (!a) return;
+    const s = seg(a.file), b = bufs[a.file];
+    if (!(b instanceof AudioBuffer)) return;
+    const x = b.getChannelData(0), r = b.sampleRate;
+    const p0 = Math.max(0, Math.floor(X(Math.max(a.region[0], t0)))), p1 = Math.min(W, Math.ceil(X(Math.min(a.region[1], t1))));
+    g.fillStyle = ok ? '#5cc98a' : '#ef8a3c';
+    const per = Math.max(1, Math.floor((WINDOW / W) * r));
+    for (let px = p0; px < p1; px++) {
+      const i0 = Math.floor((t0 + (px / W) * WINDOW - s.offset) * r);
+      if (i0 < 0 || i0 >= x.length) continue;
+      let pk = 0; for (let j = i0; j < Math.min(x.length, i0 + per); j++) pk = Math.max(pk, Math.abs(x[j]));
+      const h = Math.max(1, Math.min(1, pk * 1.6) * wh);
+      g.fillRect(px, wy - h / 2, 1, h);
+    }
+    // the pitch contour: higher is higher (one octave across the lane)
+    const pt = linePitch(i);
+    if (pt) {
+      g.fillStyle = 'rgba(241,238,232,.9)';
+      pt.track.hz.forEach((hz, k) => {
+        if (!hz) return;
+        const tt = pt.t0 + k * pt.track.step;
+        if (tt < t0 || tt > t1) return;
+        const semi = 12 * Math.log2(hz / 80);
+        g.fillRect(X(tt) - d, wy + wh / 2 - Math.max(0, Math.min(1, semi / 24)) * wh - d, 2 * d, 2 * d);
+      });
+    }
+  });
+  g.fillStyle = mode === 'rec' ? '#e8584a' : '#f1eee8';
+  g.fillRect(X(t) - d, 0, 2 * d, H);
+  // the whole cut
+  const o = $('over'), od = fit(o), og = o.getContext('2d'), OW = o.width, OH = o.height, OX = (s) => (s / total) * OW;
+  og.clearRect(0, 0, OW, OH);
+  og.fillStyle = '#1d2238'; og.fillRect(0, 0, OW, OH);
+  for (const l of lines) { og.fillStyle = isOk(l) ? '#5cc98a' : st.assigned[l.n] ? '#ef8a3c' : '#4a4f6e'; og.fillRect(OX(l.slotStart), 4 * od, Math.max(2, OX(l.slotEnd) - OX(l.slotStart)), OH - 8 * od); }
+  og.strokeStyle = '#f1eee8'; og.lineWidth = od; og.strokeRect(OX(t0), 1, OX(t1) - OX(t0), OH - 2);
+  og.fillStyle = mode === 'rec' ? '#e8584a' : '#f1eee8'; og.fillRect(OX(t) - od, 0, 2 * od, OH);
+}
+
+// drag the playhead on either timeline (a click is a drag that doesn't move). The view under the pointer holds still
+// while you drag; the picture follows at most once a frame, using the browser's fast seek where it has one.
+let drag = null, seekWant = null;
+function bindScrub(c, span, windowStart) {
+  c.addEventListener('pointerdown', (e) => {
+    if (mode === 'rec') { $('verdict').innerHTML = '<span class="w">Recording: press R or space to stop first, then move the playhead.</span>'; return; }
+    const resume = mode === 'play';   // dragging while playing: playback carries on from where you let go
+    stopPlay();
+    drag = { c, t0: windowStart(), span, resume };
+    try { c.setPointerCapture(e.pointerId); } catch {}
+    move(e);
+  });
+  const move = (e) => {
+    if (!drag || drag.c !== c) return;
+    const r = c.getBoundingClientRect(), f = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+    seekWant = Math.max(0, Math.min(total - 0.05, drag.t0 + f * drag.span));
+  };
+  c.addEventListener('pointermove', move);
+  const end = () => {
+    if (drag?.c !== c) return;
+    const resume = drag.resume, to = seekWant;
+    drag = null;
+    if (to !== null) { seek(to); seekWant = null; }
+    if (resume) play(to ?? v.currentTime);
+  };
+  c.addEventListener('pointerup', end);
+  c.addEventListener('pointercancel', end);
+  c.style.touchAction = 'none';
+}
+function scrubTick() {
+  if (seekWant === null) return;
+  if (typeof v.fastSeek === 'function' && drag) v.fastSeek(seekWant); else v.currentTime = seekWant;
+  if (!drag) seekWant = null;
+}
+bindScrub($('wave'), WINDOW, () => viewT0);
+// the mouse wheel (or trackpad), when nothing plays or records: in the script it scrolls through the lines and the playhead
+// follows; on the timeline it pans the view and leaves the playhead where it is
+function timeAtY(y) {   // the inverse of yAt: the time at which the column sits at y (yAt only ever grows)
+  let lo = -5, hi = total + 5;
+  for (let k = 0; k < 40; k++) { const mid = (lo + hi) / 2; if (yAt(mid) < y) lo = mid; else hi = mid; }
+  return (lo + hi) / 2;
+}
+$('prompt').addEventListener('wheel', (e) => {
+  if (mode !== 'idle' || !anchors) return;
+  e.preventDefault();
+  const from = seekWant ?? v.currentTime;
+  seekWant = Math.max(0, Math.min(total - 0.05, timeAtY(yAt(from) + e.deltaY)));
+  scrubTick();
+}, { passive: false });
+$('wave').addEventListener('wheel', (e) => {
+  if (mode !== 'idle') return;
+  e.preventDefault();
+  const px = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+  viewT0 = Math.max(0, Math.min(Math.max(0, total - WINDOW), viewT0 + (px / $('wave').clientWidth) * WINDOW));
+}, { passive: false });
+
+
+// ---------- controls ----------
+$('bRec').onclick = () => (mode === 'rec' ? stopRec() : startRec());
+$('bPlay').onclick = () => (mode === 'play' ? stopPlay() : looping ? playLine() : play(v.currentTime));
+$('bGuides').onclick = async () => {
+  $('bGuides').disabled = true;
+  $('hear').textContent = 'making guide readings…';
+  const r = await (await fetch(`guide/make?voice=${$('gvoice').value}`, { method: 'POST' })).json();
+  if (!r.started) { $('hear').textContent = r.reason; $('bGuides').disabled = false; }
+};
+$('bStop').onclick = () => (mode === 'rec' ? stopRec() : stopPlay());
+$('bBack').onclick = () => { if (mode === 'rec') return; const was = mode === 'play'; stopPlay(); const to = Math.max(0, v.currentTime - 5); seek(to); if (was) play(to); };
+$('bLoop').onclick = () => { looping = !looping; $('bLoop').classList.toggle('on', looping); if (looping && mode === 'play') playLine(); };
+$('bOk').onclick = approve;
+$('snd').onchange = () => { v.muted = !R.playbackAllowed({ recording: mode === 'rec', headphones: $('snd').checked }); };
+$('bReset').onclick = async () => {
+  if (mode === 'rec') return;
+  stopPlay();
+  const l = lines[cur];
+  setState(await (await fetch(`reset?n=${l.n}`, { method: 'POST' })).json());
+  cur = -1;
+  $('verdict').textContent = `Line ${l.n} reset: it records fresh next time. The old audio is kept on disk.`;
+};
+$('bResetAll').onclick = async () => {
+  if (mode === 'rec') return;
+  if (!confirm('Reset all lines? Every take and approval is cleared from the list. The recordings stay on disk, with a backup of the list.')) return;
+  stopPlay();
+  setState(await (await fetch('reset-all', { method: 'POST' })).json());
+  cur = -1;
+  $('verdict').textContent = 'All lines reset.';
+};
+$('bPrev').onclick = () => seekLine(cur - 1);
+$('bNext').onclick = () => seekLine(cur + 1);
+document.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'SELECT' || e.metaKey || e.ctrlKey) return;
+  // space plays and stops (and stops a recording); R records
+  if (e.code === 'Space') { e.preventDefault(); if (mode === 'rec') stopRec(); else $('bPlay').click(); }
+  else if (e.code === 'KeyR') $('bRec').click();
+  else if (e.code === 'KeyJ') $('bBack').click();
+  else if (e.code === 'KeyO') $('bLoop').click();
+  else if (e.code === 'KeyG') playGuide();
+  else if (e.code === 'KeyP') $('bPlay').click();
+  else if (e.code === 'KeyL') playLine();
+  else if (e.code === 'KeyA') approve();
+  else if (e.code === 'ArrowRight') seekLine(cur + 1);
+  else if (e.code === 'ArrowLeft') seekLine(cur - 1);
+});
+$('mic').onchange = () => { micPick = $('mic').value === 'default' ? null : $('mic').value; startMic(); };
+navigator.mediaDevices.addEventListener('devicechange', () => { if (mode !== 'rec') startMic().catch(() => {}); });
+$('ns').onchange = startMic;
+navigator.mediaDevices.getUserMedia({ audio: true }).then((s) => { s.getTracks().forEach((t) => t.stop()); startMic(); }).catch(() => { $('verdict').textContent = 'Allow the microphone for this page, then reload.'; });
+load();
+</script>
+</body>
+</html>

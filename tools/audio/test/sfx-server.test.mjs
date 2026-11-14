@@ -74,6 +74,26 @@ test('startTokenServer: a handler that throws "too big" answers 413, any other t
   }
 });
 
+test('startTokenServer: a TypeError or a system error is the server\'s fault (500), and a handler that throws before it returns a promise is caught too', async () => {
+  const r = await startTokenServer({
+    idleMinutes: 5,
+    handle: (req, res, segs) => {
+      if (segs[0] === 'sync') throw new TypeError('broken');
+      if (segs[0] === 'fs') return Promise.reject(Object.assign(new Error('ENOENT: no such file'), { code: 'ENOENT' }));
+      return Promise.resolve(json(res, 200, { ok: true }));
+    },
+  });
+  try {
+    const sync = await fetch(`${r.url}sync`);
+    assert.equal(sync.status, 500);
+    assert.deepEqual(await sync.json(), { error: 'broken' });
+    assert.equal((await fetch(`${r.url}fs`)).status, 500);
+    assert.equal((await fetch(`${r.url}fine`)).status, 200, 'still running');
+  } finally {
+    await r.close();
+  }
+});
+
 test('startTokenServer: stops after the idle time and resolves closed', async () => {
   const r = await startTokenServer({ idleMinutes: 0.0005, handle: async (req, res) => notFound(res) });
   await Promise.race([r.closed, new Promise((_, rej) => setTimeout(() => rej(new Error('did not stop')), 3000))]);

@@ -334,6 +334,13 @@ test('a failed hook check in the Resolve report is a gate error', () => {
   const bad = checkResolveReport('hook_check=FAIL\nhook_a1_items=2\nbed_file=cut-music.wav\nbed_expected=cut-music-ab12cd34.wav\n', { items: 0, frames: 0 });
   assert.ok(bad.some((f) => f.rule === 'hook-audio' && f.severity === 'error'));
   assert.deepEqual(checkResolveReport('hook_check=PASS\n', { items: 0, frames: 0 }).filter((f) => f.rule === 'hook-audio'), []);
+  // per-cue music clips: the old ones still in the hook and the ones Resolve did not place are named
+  const music = checkResolveReport('hook_check=FAIL\nhook_a1_items=0\nmusic_stale=intro-aaaa-0000.wav\nmusic_missing=later-bbbb-1111.wav\n', { items: 0, frames: 0 });
+  const hook = music.find((f) => f.rule === 'hook-audio');
+  assert.equal(hook.severity, 'error');
+  assert.match(hook.evidence, /old music clips intro-aaaa-0000\.wav/);
+  assert.match(hook.evidence, /music clips not on the timeline later-bbbb-1111\.wav/);
+  assert.doesNotMatch(hook.evidence, /bed/);
 });
 
 test('hook_check=SKIP (the video does not turn the hook audio rule on) is accepted', () => {

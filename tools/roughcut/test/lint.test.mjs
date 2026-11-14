@@ -206,3 +206,55 @@ test('lint: with no injected vault, MEME_VAULT in the environment is the vault t
   const cfg = { ...config, paths: { ...config.paths, output: dir }, memes: { ...config.memes, vault: join(dir, 'other') } }
   withEnv(vault, () => assert.deepEqual(lint(raw, { config: cfg }).problems.filter(p => /meme|vault/.test(p)), []))
 })
+
+// music under the voice without underVoice: true
+const withMusic = (cue, voices = [undefined, 'Some words here.', undefined]) => ({
+  ...good,
+  media: { ...good.media, M: '/m/music.wav' },
+  beats: good.beats.map((b, i) => (voices[i] ? { ...b, voice: voices[i] } : b)),
+  music: [{ src: 'M', from: 2, to: 2, ...cue }],
+})
+const overlapWarnings = (raw, speech) => lint(raw, { config, speech }).warnings.filter(w => /music cue/.test(w))
+
+test('lint: a music cue over a voiced beat warns before the voice is timed, with the cue, beats, time and length', () => {
+  const w = overlapWarnings(withMusic({}), null)
+  assert.equal(w.length, 1)
+  assert.match(w[0], /^music cue 1 \(beat 2\) plays under the voice from 0:06\.0 for 6\.0 s without underVoice: true\. It is held silent there\. AGENTS\.md: music under the voice only when the owner asks\.$/)
+  assert.deepEqual(lint(withMusic({}), { config }).problems.filter(p => /music cue/.test(p)), [])
+})
+
+test('lint: a cue over a beat with no voice line does not warn', () => {
+  assert.deepEqual(overlapWarnings(withMusic({}, [undefined, undefined, 'Words.']), null), [])
+})
+
+test('lint: with timed speech only an overlap of overlapWarnSec or more warns', () => {
+  const raw = withMusic({})
+  assert.deepEqual(overlapWarnings(raw, [{ start: 5.5, end: 6.5 }]), [], '0.5 s inside the cue')
+  const w = overlapWarnings(raw, [{ start: 8, end: 11 }])
+  assert.equal(w.length, 1)
+  assert.match(w[0], /from 0:08\.0 for 3\.0 s/)
+  assert.deepEqual(overlapWarnings(raw, []), [])
+})
+
+test('lint: underVoice true never warns', () => {
+  assert.deepEqual(overlapWarnings(withMusic({ underVoice: true }), [{ start: 6, end: 12 }]), [])
+  assert.deepEqual(overlapWarnings(withMusic({ underVoice: true }), null), [])
+})
+
+// a music cue whose track is shorter than its span
+test('lint: a cue whose track stops before the cue ends warns with the time it stops and what to do', () => {
+  const warn = (raw, len) => lint(raw, { config, musicFileSec: () => len }).warnings.filter(w => /the track stops/.test(w))
+  // beat 2 runs 0:06 to 0:12; a 4 s track from 0 stops at 0:10
+  const w = warn(withMusic({}), 4)
+  assert.equal(w.length, 1)
+  assert.equal(w[0], 'music cue 1 (beat 2): the track stops at 0:10.0; extend it (yt audio music extend) or shorten the cue')
+  // the in-point counts: 8 s long, in 3, stops at 0:11
+  assert.match(warn(withMusic({ in: 3 }), 8)[0], /stops at 0:11\.0/)
+  // long enough, a sting (no "to"), an unreadable file: no warning
+  assert.deepEqual(warn(withMusic({}), 6), [])
+  assert.deepEqual(warn(withMusic({ to: undefined }), 1), [])
+  assert.deepEqual(warn(withMusic({}), null), [])
+  // a continued cue starts where the cue before it stopped
+  const cont = { ...withMusic({ from: 1, to: 1 }), music: [{ src: 'M', from: 1, to: 1 }, { src: 'M', from: 3, to: 3, in: 'continue' }] }
+  assert.match(warn(cont, 8)[0], /^music cue 2 \(beat 3\): the track stops at 0:14\.0/)
+})

@@ -18,7 +18,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 
 import { isRecording } from '../../hooks/lib/context.mjs';
-import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs';
+import { loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs';
 import { cutHash } from '../roughcut/lib/cut-hash.mjs';
 import { readCut } from '../roughcut/lib/cut.mjs';
 import { decisionsFrom, unreadDecisionLines } from '../roughcut/lib/coverage.mjs';
@@ -59,8 +59,7 @@ if (args.some((a) => a.startsWith('-'))) fail(USAGE, 2);
 
 const root = resolveProjectRoot({ cwd: process.cwd(), env: process.env });
 if (!root) fail('run it in a video folder (no video.json found)');
-const { config, errors } = loadConfig(root);
-if (errors.length) fail(errors.join('\n'));
+const { config } = loadConfigOrExit(root, 'yt storyboard');
 // the undo needs no cut list, so it works when the cut list is broken
 if (sub === 'approve' && clear) {
   const c = clearApproval(root);
@@ -151,7 +150,7 @@ if (built) {
     const base = basename(file, '.json');
     const parts = chunk(builtTiles(items).map((t) => ({ ...t, compact: true })), sb.sheetBeats ?? 12);
     const names = sheetNames(dir, base, parts.length);
-    const hash = cutHash(raw, { motion: motion?.list ?? null });
+    const hash = cutHash(raw, { motion: motion?.list ?? null, fps: config?.timeline?.fps ?? null });
     parts.forEach((tiles, i) => sheetPng(tiles, names[i], { columns: sb.builtColumns ?? sb.columns ?? 3, tileWidth: width, work: join(dir, `work-built-${i + 1}`), header: `Built cut: ${raw.name ?? base}   Cut ${hash.slice(0, 8)}   beats ${tiles[0].beat} to ${tiles.at(-1).beat}`, font: pickFont(config) }));
     const missing = items.filter((t) => !t.image).length;
     console.log(`storyboard --built: cut ${hash.slice(0, 8)}, ${items.length} beats in ${parts.length} image${parts.length === 1 ? '' : 's'} (${fmtTimeline(timelineStarts(readCut(raw, { config })).at(-1).end)} long)${missing ? `, ${missing} frame(s) could not be taken` : ''}`);
@@ -182,7 +181,7 @@ try {
     }));
     const base = basename(file, '.json');
     const title = `Storyboard: ${raw.name ?? base}`;
-    const hash = cutHash(raw, { motion: motion?.list ?? null });
+    const hash = cutHash(raw, { motion: motion?.list ?? null, fps: config?.timeline?.fps ?? null });
     const html = join(dir, `${base}-storyboard.html`);
     // side files, each read here and handed over as plain data. A broken one is one stderr line and is left out.
     const verify = readVerify(config, file);

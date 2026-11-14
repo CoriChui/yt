@@ -76,9 +76,10 @@ function cutProblem(cut, config) {
 export function approve(root, cut, words, { config, motion = null, record = null, now = () => new Date() }) {
   const problem = cutProblem(cut, config)
   if (problem) throw new Error(problem)
-  const hash = cutHash(cut, { motion })
+  const fps = config?.timeline?.fps ?? null
+  const hash = cutHash(cut, { motion, fps })
   if (record?.hash !== hash) throw new Error('the storyboard on disk is not for the cut as it is now: make the storyboard with yt storyboard and show it first')
-  const e = { at: now().toISOString(), hash, beats: beatHashes(cut, { motion }), music: musicHash(cut), words }
+  const e = { at: now().toISOString(), hash, beats: beatHashes(cut, { motion }), music: musicHash(cut, { fps }), words }
   append(root, e)
   return e
 }
@@ -100,7 +101,8 @@ export function approvalStatus(root, cut, { config, motion = null }) {
   const problem = cutProblem(cut, config)
   if (problem) return { state: 'broken', approval, changed: [], message: problem }
   if (!approval) return { state: 'none', approval: null, changed: [] }
-  if (approval.hash === cutHash(cut, { motion })) return { state: 'approved', approval, changed: [] }
+  const tfps = config?.timeline?.fps ?? null
+  if (approval.hash === cutHash(cut, { motion, fps: tfps })) return { state: 'approved', approval, changed: [] }
   const now = beatHashes(cut, { motion })
   // the same forgiving clock lint uses
   const fps = Number.isInteger(cut.fps) && cut.fps > 0 ? cut.fps : config.timeline?.fps ?? 60
@@ -113,7 +115,7 @@ export function approvalStatus(root, cut, { config, motion = null }) {
   })
   const gone = (approval.beats ?? []).length - now.length
   if (gone > 0) changed.push(`${gone} beat${gone === 1 ? '' : 's'} removed from the end`)
-  if (approval.music && approval.music !== musicHash(cut)) changed.push('the music')
+  if (approval.music && approval.music !== musicHash(cut, { fps: tfps })) changed.push('the music')
   // an approval made before the fingerprint read the cut this way matches no beat
   if (!changed.length) changed.push('the cut as a whole')
   return { state: 'stale', approval, changed }

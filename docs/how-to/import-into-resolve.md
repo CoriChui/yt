@@ -18,6 +18,8 @@ Open the video's own project in Resolve first (`resolve.project` in config, `yt`
 
 Stop playback first. Resolve holds its menu while it plays. If Resolve is closed, playing, or the terminal has no Accessibility permission, `yt build --resolve` prints the FCPXML path and the steps, and says plainly that Resolve does not have the new timeline yet.
 
+Music comes in as one clip per music cue, named `Music <from>-<to> <title>`, on the music lane (a second music lane for a cue that overlaps the one before it). `audio.music.resolveVolume` sets how the level gets there. `baked`, the default, gives each cue its own file with the duck rendered in, so the duck can't be edited in Resolve and a trim has no handles. `keyframes` points the clip at the whole track with the duck as volume keyframes, and is used only after `yt cut probe-music` passed on this Resolve. A music clip you move in Resolve keeps its own duck, which then no longer matches the voice: put the change back through the studio. See [pick-music.md](pick-music.md#in-resolve) and [add-music.md](add-music.md#music-in-resolve).
+
 The free edition of Resolve does not take scripts from outside, which is why this runs from its own menu. File > Import > Timeline also works by hand, without the markers.
 
 ## Where files must be

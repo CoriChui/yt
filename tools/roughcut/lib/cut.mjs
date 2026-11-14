@@ -81,6 +81,20 @@ export function readCut(cut, { config = null } = {}) {
       if (!(typeof b.voiceAt === 'number' && b.voiceAt >= 0 && b.voiceAt <= 600)) problems.push(`${where}: voiceAt must be seconds from the beat start (0 or more)`);
       else base.voiceAt = b.voiceAt;
     }
+    // ownSound: the beat's own sound is the point (a game's tune): no voice over it, no trim, no speed change (yt audio tighten and retime leave it)
+    if (b?.ownSound !== undefined) {
+      if (typeof b.ownSound !== 'boolean') problems.push(`${where}: ownSound must be true or false`);
+      else if (b.ownSound) base.ownSound = true;
+    }
+    // the story tags the dynamic music follows (peak: a reveal or result; shows: "explain" makes it quieter under speech)
+    if (typeof b?.peak === 'string') base.peak = b.peak;
+    if (typeof b?.shows === 'string') base.shows = b.shows;
+    // speedBy: which tool changed this beat's speed and to what (yt audio tighten or retime); it only explains `speed`
+    if (b?.speedBy !== undefined) {
+      const sb = b.speedBy;
+      if (!(sb && typeof sb === 'object' && ['tighten', 'retime'].includes(sb.by) && typeof sb.speed === 'number' && sb.speed > 0 && sb.speed <= 30)) problems.push(`${where}: speedBy must be { "by": "tighten" or "retime", "speed": a number }`);
+      else base.speedBy = { by: sb.by, speed: sb.speed };
+    }
     if (b?.search !== undefined) {
       try {
         base.searchSec = parseTime(b.search, 'search');
@@ -113,7 +127,7 @@ export function readCut(cut, { config = null } = {}) {
     }
   });
   // the music bed under the beats (lib/music.mjs)
-  const music = readMusic(cut.music, media, beats.length, problems);
+  const music = readMusic(cut.music, media, beats.length, problems, { beatsSec: beats.map((b) => beatFrames(b, clockFps) / clockFps) });
   // the sound cues, placed by timeline time (tools/audio/lib/sfx.mjs), on a timeline of whole frames
   const totalSec = beats.reduce((a, b) => a + beatFrames(b, clockFps), 0) / clockFps;
   const sfx = readSfx(cut.sfx, { config, memeDir: config?.paths?.output ? memeDir(config) : null, totalSec, fps: clockFps, problems });

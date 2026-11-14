@@ -166,13 +166,14 @@ test('inbox files a Mixkit download, re-indexes, and find shows the Freesound li
 });
 
 // Epidemic Sound browser downloads: the download's Content-Disposition name is "ES_<title> - Epidemic Sound.<wav|mp3>"
-test('classifyDownload reads Epidemic names, with a (1) copy suffix, and leaves other ES_ names alone', () => {
+test('classifyDownload reads Epidemic names, with a (1) copy suffix and a music track\'s artist, and leaves other ES_ names alone', () => {
   const name = 'ES_Games, Video, Negative Answer, Disconnected - Epidemic Sound.wav';
   assert.deepEqual(classifyDownload(name), { source: 'epidemic', title: 'Games, Video, Negative Answer, Disconnected' });
   assert.deepEqual(classifyDownload('ES_Soft Tap - Epidemic Sound (1).mp3'), { source: 'epidemic', title: 'Soft Tap' });
   assert.deepEqual(classifyDownload('es_Soft Tap - epidemic sound.WAV'), { source: 'epidemic', title: 'Soft Tap' });
   assert.equal(classifyDownload('ES_foo.wav'), null);
-  assert.equal(classifyDownload('ES_foo - Someone Else.wav'), null);
+  // a music track is named after its artist (Epidemic's stem bundle for Computer Wiz, 2026-11-13: "ES_Computer Wiz - Marten Moses.wav")
+  assert.deepEqual(classifyDownload('ES_foo - Someone Else.wav'), { source: 'epidemic', title: 'foo', artist: 'Someone Else' });
   assert.equal(classifyDownload('ES_foo - Epidemic Sound.ogg'), null);
 });
 
@@ -215,4 +216,19 @@ test('inbox on the command line says an Epidemic file was filed without an id', 
   assert.match(r.stdout, /filed without an Epidemic id: ES_Soft Tap - Epidemic Sound\.wav; run yt audio sfx add .*--id <uuid>.* to record it/);
   assert.match(r.stdout, /2 sounds offered \(epidemic 1, mixkit 1\)/);
   assert.ok(fs.existsSync(path.join(lib, 'inbox', 'epidemic', name)));
+});
+
+test('fileDownloads leaves an ES_ file of the music minimum or more and says to run music inbox', async () => {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'yt-sfx-inbox-')));
+  const downloads = path.join(root, 'Downloads');
+  const lib = path.join(root, 'lib');
+  fs.mkdirSync(downloads);
+  fs.mkdirSync(path.join(lib, 'inbox'), { recursive: true });
+  fs.writeFileSync(path.join(downloads, 'ES_Long Song - Epidemic Sound.wav'), '30');
+  fs.writeFileSync(path.join(downloads, 'ES_Soft Tap - Epidemic Sound.wav'), '5');
+  const measure = (f) => Number(fs.readFileSync(f, 'utf8'));
+  const r = await fileDownloads({ downloads, libraryDir: lib, musicMinSec: 20, measure, now: NOW });
+  assert.deepEqual(r.filed.map((f) => path.basename(f.from)), ['ES_Soft Tap - Epidemic Sound.wav']);
+  assert.deepEqual(r.left, [{ file: 'ES_Long Song - Epidemic Sound.wav', why: 'music: run yt audio music inbox' }]);
+  assert.ok(fs.existsSync(path.join(downloads, 'ES_Long Song - Epidemic Sound.wav')));
 });

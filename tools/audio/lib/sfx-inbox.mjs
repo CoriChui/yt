@@ -5,9 +5,13 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { fileSeconds } from '../../roughcut/lib/music.mjs';
+
 const FREESOUND = /^(\d+)__([^_].*?)__(.+)\.(wav|mp3|ogg|flac|aiff?|m4a)$/i;
-// An Epidemic Sound browser download, as the site names it (Content-Disposition): ES_<title> - Epidemic Sound.wav
-const EPIDEMIC = /^ES_(.+) - Epidemic Sound(?: \(\d+\))?\.(wav|mp3)$/i;
+// An Epidemic Sound download, as the site names it (Content-Disposition): ES_<title> - <artist>.wav. A sound effect's artist
+// is "Epidemic Sound"; a music track's is its artist, and a stem bundle names each stem ES_<title> STEMS <STEM> - <artist>.wav.
+const EPIDEMIC = /^ES_(.+) - (.+?)(?: \(\d+\))?\.(wav|mp3)$/i;
+const EPIDEMIC_STEM = /^(.+?) STEMS ([A-Z][A-Z ]*)$/i;
 const MIXKIT = /^mixkit-.+-(\d+)(?: \(\d+\))?\.(wav|mp3)$/i;
 
 export const EPIDEMIC_LICENCE = 'Epidemic Sound subscription';
@@ -20,7 +24,12 @@ export function classifyDownload(name) {
   let m = FREESOUND.exec(name);
   if (m) return { source: 'freesound', id: m[1], user: m[2], title: m[3] };
   m = EPIDEMIC.exec(name);
-  if (m) return { source: 'epidemic', title: m[1] };
+  if (m) {
+    const artist = /^epidemic sound$/i.test(m[2]) ? {} : { artist: m[2] };
+    const stem = EPIDEMIC_STEM.exec(m[1]);
+    if (stem) return { source: 'epidemic', title: stem[1], ...artist, stem: stem[2].trim().toLowerCase().replace(/\s+/g, '-') };
+    return { source: 'epidemic', title: m[1], ...artist };
+  }
   m = MIXKIT.exec(name);
   if (m) return { source: 'mixkit', id: m[1] };
   return null;
@@ -58,7 +67,7 @@ const defaultReadPage = async (url) => {
 const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
 
 /** rename, or copy then unlink when the folders are on different disks. Nothing else is ever deleted. */
-function move(from, to) {
+export function move(from, to) {
   try {
     fs.renameSync(from, to);
   } catch (e) {
@@ -91,6 +100,15 @@ export function sameBytes(dir, file) {
   return null;
 }
 
+/** True when ffprobe reads the file and it lasts `minSec` or more; a file it cannot read is not long. */
+function isLong(file, minSec, measure) {
+  try {
+    return measure(file) >= minSec;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Files the Freesound, Mixkit and Epidemic Sound downloads in `downloads` into <libraryDir>/inbox/<source>/ and appends their records to
  * inbox/manifest.json (written once at the end, atomically). Other files are not touched and not listed.
@@ -99,7 +117,7 @@ export function sameBytes(dir, file) {
  * still written, and the error thrown carries `filed`, `left` and `duplicates`.
  * Returns { filed: [{from, to, record}], left: [{file, why}], duplicates: [{from, to}] }.
  */
-export async function fileDownloads({ downloads, libraryDir, readPage = defaultReadPage, now = new Date(), moveFile = move }) {
+export async function fileDownloads({ downloads, libraryDir, readPage = defaultReadPage, now = new Date(), moveFile = move, musicMinSec = null, measure = fileSeconds }) {
   const inbox = path.join(libraryDir, 'inbox');
   const dupDir = path.join(libraryDir, 'raw', 'duplicates');
   const fetched = now.toISOString().slice(0, 10);
@@ -134,6 +152,17 @@ export async function fileDownloads({ downloads, libraryDir, readPage = defaultR
       if (!c) continue;
       const from = path.join(downloads, name);
       const targetDir = path.join(inbox, c.source);
+
+      // a stem of a music track belongs to that track: it is filed with yt audio music stems
+      if (c.stem) {
+        left.push({ file: name, why: `the ${c.stem} stem of ${c.title}: run yt audio music stems <track id> --from <folder>` });
+        continue;
+      }
+      // an Epidemic download of musicMinSec or more is music: it is left for yt audio music inbox
+      if (c.source === 'epidemic' && musicMinSec !== null && isLong(from, musicMinSec, measure)) {
+        left.push({ file: name, why: 'music: run yt audio music inbox' });
+        continue;
+      }
 
       if (sameBytes(targetDir, from)) {
         fs.mkdirSync(dupDir, { recursive: true });

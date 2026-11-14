@@ -4,7 +4,9 @@ import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-import { beatHashes, cutHash } from '../lib/cut-hash.mjs'
+import { createHash } from 'node:crypto'
+
+import { beatHashes, cutHash, musicHash } from '../lib/cut-hash.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const sample = JSON.parse(readFileSync(join(here, '..', '..', '..', 'sample', 'cut.json'), 'utf8'))
@@ -52,6 +54,20 @@ test('labels, notes, at and shot on a footage beat do not count', () => {
   assert.equal(beatHashes(sample).length, sample.beats.length)
 })
 
+test('the music hash of a cue without underVoice is the shape it had before underVoice existed', () => {
+  // beat 1 carries no tag here: a dynamic cue (the default) also hashes the tags of the beats under it
+  const cut = edit((c) => { delete c.beats[0].shows; c.music = [{ src: 'A', from: 1, gain: -8 }] })
+  const old = [{ fadeIn: 0.5, fadeOut: 1, from: 1, gain: -8, inSec: 0, src: cut.media.A.replace(/^~/, process.env.HOME), to: null }]
+  const want = createHash('sha256').update(JSON.stringify(old)).digest('hex').slice(0, 16)
+  assert.equal(musicHash(cut), want)
+  assert.equal(musicHash(edit((c) => { delete c.beats[0].shows; c.music = [{ src: 'A', from: 1, gain: -8, underVoice: false }] })), want)
+})
+
+test('underVoice true changes the music hash', () => {
+  const plain = musicHash(edit((c) => { c.music = [{ src: 'A', from: 1, gain: -8 }] }))
+  assert.notEqual(musicHash(edit((c) => { c.music = [{ src: 'A', from: 1, gain: -8, underVoice: true }] })), plain)
+})
+
 test('a broken cut still has a fingerprint, and never throws', () => {
   const broken = edit((c) => { c.beats[0].src = 'nope'; c.beats[1].in = 'x:y'; c.music = 'loud' })
   assert.equal(typeof cutHash(broken), 'string')
@@ -64,11 +80,15 @@ test('voiceAt counts once it is set: where the voice starts is something the vie
   assert.notEqual(cutHash(edit((c) => { c.beats[1].voiceAt = 0.25 })), cutHash(edit((c) => { c.beats[1].voiceAt = 0.5 })))
 })
 
-test('a shot that switches engine changes its beat only; a list without engine keeps the fingerprint it always had', () => {
+test('a shot that switches engine changes its beat only; a list without engine keeps the fingerprint it always had', (t) => {
   const motion = { defaults: { Card: { size: 1 } }, shots: [{ name: 'title', composition: 'Card', beat: 'Title', props: { lines: [{ text: 'One' }] } }] }
+  // a media path is hashed with ~ expanded, so the pinned values below need one fixed home folder
+  const home = process.env.HOME
+  process.env.HOME = '/Users/someone'
+  t.after(() => { process.env.HOME = home })
   const before = beatHashes(sample, { motion })
-  // the hashes this cut and list had before shots could name an engine: an approval made then stays current
-  assert.deepEqual(before, ['9cacac8d5317db1f', 'e1536efb7f29d662', 'bb6726fd12400e99'])
+  // the hashes this cut and list had before shots could name an engine, under that home: an approval made then stays current
+  assert.deepEqual(before, ['4692c7adeff44e83', '736d5cb60c3d6846', 'ff81a0f8f2a57a92'])
   const said = structuredClone(motion)
   said.shots[0].engine = 'remotion'
   assert.deepEqual(beatHashes(sample, { motion: said }), before, '"engine": "remotion" is the default written out')

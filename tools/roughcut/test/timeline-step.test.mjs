@@ -27,10 +27,10 @@ const probe = { width: 3840, height: 2160, fps: 60, durationSec: 10, audioChanne
 function sampleXml(firstIsGap) {
   const beats = [{ label: 'Clip', src: 'A', in: 1, dur: 2, mute: true }, { label: 'Gap', placeholder: 1 }]
   const cut = readCut({ name: 'Try', media: { A: '/m/a.mp4' }, beats: firstIsGap ? beats.reverse() : beats })
-  return buildFcpxml(cut, { A: probe }, { file: '/m/bed.wav', sec: 3, placed: [] }, { file: '/m/caps.mov', sec: 3, width: 1920, height: 1080, fps: 30 }).xml
+  return buildFcpxml(cut, { A: probe }, { file: '/m/caps.mov', sec: 3, width: 1920, height: 1080, fps: 30 }).xml
 }
 
-test('the FCPXML validates against the pinned DTD, with the bed and captions under the first clip or gap', { skip: !canValidate && 'no DTD or xmllint (run ./install)' }, () => {
+test('the FCPXML validates against the pinned DTD, with the captions over the first clip or gap', { skip: !canValidate && 'no DTD or xmllint (run ./install)' }, () => {
   for (const gap of [false, true]) {
     const f = join(tmp(), 'a.fcpxml')
     writeFileSync(f, sampleXml(gap))

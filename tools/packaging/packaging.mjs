@@ -6,19 +6,21 @@
 // chapters, pinned, synthetic: { answer: "yes" | "no", why } }. The description and thumbnail sit next to it.
 // The check reads the text off the thumbnail image (tools/roughcut/lib/ocr.mjs) and holds it to the same rules.
 // Once the voice is timed (yt audio retime), the spoken disclosure is placed where its words are said.
-// The check writes a 320x180 copy of the thumbnail to <output>/packaging/ for the phone-size look. Nothing
-// here uploads, publishes or posts: the owner does that.
+// A cut with Epidemic Sound subscription music gets a note with the publishing condition (a problem only after
+// audio.music.subscriptionUntil). The check writes a 320x180 copy of the thumbnail to <output>/packaging/ for the
+// phone-size look. Nothing here uploads, publishes or posts: the owner does that.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
 import { loadTiming, matchSpans } from '../audio/lib/retime.mjs';
-import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs';
+import { loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs';
 import { ocrImages } from '../roughcut/lib/ocr.mjs';
 import { voiceFile } from '../roughcut/lib/voice-mix.mjs';
 import { chaptersFromCut } from './lib/chapters.mjs';
 import { readMediaDates } from '../roughcut/lib/footage-dates.mjs';
-import { checkPackaging, privacyWords, THUMB } from './lib/check.mjs';
+import { checkPackaging, musicCheck, privacyWords, THUMB } from './lib/check.mjs';
+import { loadMusicIndex, musicLibrary } from '../audio/lib/music-library.mjs';
 
 const USAGE = 'usage: yt packaging check [cut.json] | chapters [cut.json] [--write]';
 const TEMPLATE = 'templates/project/packaging/upload.json';
@@ -36,8 +38,7 @@ function project() {
     fail(e.message);
   }
   if (!root) fail(`run yt packaging in a video folder (no video.json in ${process.cwd()} or above)`);
-  const { config, errors } = loadConfig(root);
-  for (const e of errors) console.error(`yt packaging: config problem, defaults used: ${e}`);
+  const { config } = loadConfigOrExit(root, 'yt packaging');
   return { root, config };
 }
 
@@ -106,6 +107,21 @@ async function check({ root, config }, argv) {
   if (priv.problem) problems.push({ where: 'privacy', message: priv.problem });
   if (ocr.problem) problems.push({ where: 'thumbnail image', message: ocr.problem });
   if (timed.problem) problems.push({ where: 'voice', message: timed.problem });
+  // subscription music: a note that does not block, and a problem once audio.music.subscriptionUntil has passed
+  // a missing or unreadable index is a note too, so the check never passes music it could not look at
+  const notes = [];
+  if (Array.isArray(raw.music) && raw.music.length) {
+    let entries = null;
+    let why;
+    try {
+      entries = loadMusicIndex(musicLibrary(config))?.entries ?? null;
+    } catch (e) {
+      why = `the music index could not be read (${e.message})`;
+    }
+    const music = musicCheck({ cut: raw, config, entries, today: new Date(), base: root, ...(why ? { why } : {}) });
+    notes.push(...music.notes);
+    problems.push(...music.problems);
+  }
   // the phone check: the thumbnail at the size a phone shows it
   let small = null;
   if (thumbnail) {
@@ -116,6 +132,7 @@ async function check({ root, config }, argv) {
   }
   console.log(`yt packaging check: ${path.relative(root, file)}`);
   for (const p of problems) console.log(`  ${p.where}: ${p.message}`);
+  for (const n of notes) console.log(`  note: ${n}`);
   if (small) console.log(`  phone-size thumbnail: ${small}`);
   if (problems.length) {
     console.log(`  ${problems.length} problem${problems.length > 1 ? 's' : ''}: fix them and run yt packaging check again`);

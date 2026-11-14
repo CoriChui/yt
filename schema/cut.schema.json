@@ -85,8 +85,21 @@
             "maximum": 30
           },
           "in": {
-            "type": "number",
-            "minimum": 0
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "const": "continue"
+              }
+            ]
+          },
+          "underVoice": {
+            "type": "boolean"
+          },
+          "dynamic": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false
@@ -381,6 +394,30 @@
             "type": "number",
             "minimum": 0,
             "maximum": 600
+          },
+          "ownSound": {
+            "type": "boolean"
+          },
+          "speedBy": {
+            "type": "object",
+            "properties": {
+              "by": {
+                "enum": [
+                  "tighten",
+                  "retime"
+                ]
+              },
+              "speed": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 30
+              }
+            },
+            "required": [
+              "by",
+              "speed"
+            ],
+            "additionalProperties": false
           },
           "refrain": {
             "type": "boolean"

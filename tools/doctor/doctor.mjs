@@ -8,13 +8,18 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { FOUNDATION_ROOT, rtPaths } from '../core/lib/foundation.mjs'
 import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
-import { checkAccessibility, checkBannedWord, checkBinaries, checkPython, checkConfig, checkGenerated, checkNode, checkParentInstructions, checkPluginEnv, checkResolve, checkHookProbe, checkShellYt, checkFfmpegFeatures, checkDtd, checkRemotion, checkObs, checkObsKeychain, checkObsReach, checkScreenRecording, checkNoRecall, checkWhisperModel, checkAnalytics, checkDraftVoice, checkSfxLibrary, checkHyperframes, checkHfTelemetry, checkGitignore, appendGitignore } from './lib/checks.mjs'
+import { checkAccessibility, checkBannedWord, checkBinaries, checkPython, checkConfig, checkGenerated, checkNode, checkParentInstructions, checkPluginEnv, checkResolve, checkHookProbe, checkShellYt, checkFfmpegFeatures, checkDtd, checkRemotion, checkObs, checkObsKeychain, checkObsReach, checkScreenRecording, checkNoRecall, checkWhisperModel, checkAnalytics, checkDraftVoice, checkSfxLibrary, checkMusicLibrary, checkHyperframes, checkHfTelemetry, checkGitignore, appendGitignore, checkListener, checkMicPermission, checkGuideVoice, checkShapeVoice } from './lib/checks.mjs'
+import { canShape, shapePythons } from '../audio/lib/shape.mjs'
 import { outwardTextHits } from './lib/outward.mjs'
 import { sfxDir, sfxSources } from '../audio/lib/sfx.mjs'
+import { musicLibrary, musicSources } from '../audio/lib/music-library.mjs'
+import { probePaths } from '../roughcut/lib/probe-music.mjs'
 import { reach } from '../obs/lib/reach.mjs'
 import { checkEngine, hfConfigFile } from '../motion/lib/hf.mjs'
 import { createHash } from 'node:crypto'
 import { expandHome } from '../core/lib/project.mjs'
+import { listenBinary, listenState, micStatus } from '../voice/lib/listener.mjs'
+import { spawnSync } from 'node:child_process'
 
 function which(bin) {
   try { return execFileSync('/usr/bin/which', [bin], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() || null } catch { return null }
@@ -68,11 +73,31 @@ function probeHook() {
   }
 }
 
+const readJsonOrNull = (file) => { try { return JSON.parse(readFileSync(file, 'utf8')) } catch { return null } }
+
+// What the music check needs, read here so the check itself stays offline: the manifest records, the ready/ listing, the
+// music SOURCES.md, and the Resolve version a usable keyframe probe passed on (yt cut probe-music --measure).
+function musicInputs(config) {
+  const lib = musicLibrary(config)
+  const ready = join(lib, 'ready')
+  const records = readJsonOrNull(join(lib, 'inbox', 'manifest.json'))
+  const probe = readJsonOrNull(probePaths(config).result)
+  return {
+    exists: existsSync,
+    sourcesText: existsSync(musicSources(config)) ? readFileSync(musicSources(config), 'utf8') : '',
+    readyFiles: existsSync(ready) ? readdirSync(ready) : [],
+    records: Array.isArray(records) ? records : [],
+    resolveVersion: resolveVersion(),
+    probeVersion: probe?.usable === true ? probe.resolveVersion ?? null : null,
+  }
+}
+
 const rt = rtPaths()
 let root = null
 let rootError = null
 try { root = resolveProjectRoot({ cwd: process.cwd(), env: process.env }) } catch (e) { rootError = e.message }
-const { config, errors } = loadConfig(root)
+// lenient: the doctor reports a broken video.json as a failed check and goes on with the defaults
+const { config, errors } = loadConfig(root, { lenient: true })
 const TEMPLATE_GITIGNORE = join(FOUNDATION_ROOT, 'templates', 'project', 'gitignore')
 const readOrNull = (file) => (existsSync(file) ? readFileSync(file, 'utf8') : null)
 
@@ -102,7 +127,12 @@ const checks = [
   checkFfmpegFeatures(kind => execFileSync('ffmpeg', ['-hide_banner', `-${kind}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })),
   checkWhisperModel(expandHome(config.audio.model), existsSync),
   checkSfxLibrary(config, { exists: existsSync, sourcesText: existsSync(sfxSources(config)) ? readFileSync(sfxSources(config), 'utf8') : '', cueFiles: existsSync(sfxDir(config)) ? readdirSync(sfxDir(config)) : [] }),
+  checkMusicLibrary(config, musicInputs(config)),
   checkAnalytics(scoutState(join(config.scout.root, config.scout.db))),
+  checkListener({ state: listenState(listenBinary(config)), swiftc: which('swiftc'), bin: listenBinary(config), darwin: process.platform === 'darwin' }),
+  checkMicPermission(listenState(listenBinary(config)) === 'missing' ? null : micStatus(listenBinary(config))),
+  checkGuideVoice(expandHome(config.voice.booth.guidePython), { exists: existsSync, canImport: py => spawnSync(py, ['-I', '-c', 'import mlx_audio'], { stdio: 'ignore', timeout: 20000 }).status === 0 }),
+  checkShapeVoice(shapePythons(config), { canImport: canShape }),
   checkDtd({ ...config.fcpxml.dtd, file: expandHome(config.fcpxml.dtd.file) }, file => (existsSync(file) ? createHash('sha256').update(readFileSync(file)).digest('hex') : null)),
   checkRemotion(JSON.parse(readFileSync(join(FOUNDATION_ROOT, 'tools/motion/package.json'), 'utf8')).dependencies.remotion, (() => { try { return JSON.parse(readFileSync(join(FOUNDATION_ROOT, 'tools/motion/node_modules/remotion/package.json'), 'utf8')).version } catch { return null } })()),
   checkHyperframes(checkEngine()),

@@ -18,7 +18,7 @@ const captionOverlay = (s, sec) => overlay2(s, sec, look);
 test('fcpxml: the captions are a video connected over the first clip on lane 1, from its first frame', () => {
   const cut = { name: 'T', fps: 60, width: 3840, height: 2160, media: { A: '/x/a.mp4' }, beats: [{ scene: 'S', label: 'one', note: '', kind: 'clip', src: 'A', inSec: 2, durSec: 3 }] };
   const probes = { A: { width: 3840, height: 2160, fps: 60, durationSec: 10, audioChannels: 2, audioRate: 48000 } };
-  const { xml } = buildFcpxml(cut, probes, null, { file: '/x/subs-overlay.mov', sec: 3, width: 1920, height: 1080, fps: 30 });
+  const { xml } = buildFcpxml(cut, probes, { file: '/x/subs-overlay.mov', sec: 3, width: 1920, height: 1080, fps: 30 });
   assert.match(xml, /<format id="r4" frameDuration="1\/30s" width="1920" height="1080"\/>/);
   assert.match(xml, /<asset id="r5" name="subs-overlay.mov" start="0s" duration="180\/60s" hasVideo="1" format="r4">/);
   // a connected clip's offset is in its parent's time: the parent starts at source frame 120

@@ -15,7 +15,16 @@ export function wordsFromWhisper(json, opts = {}) {
   const flush = () => {
     if (cur && cur.word.trim()) {
       let start = cur.start;
-      if (useDtw && cur.prevDtw != null) start = Math.min(Math.max(0, cur.prevDtw + opts.offsetSec), Math.max(0, cur.end - 0.01));
+      if (useDtw && cur.prevDtw != null) {
+        start = Math.min(Math.max(0, cur.prevDtw + opts.offsetSec), Math.max(0, cur.end - 0.01));
+        // the first word after a pause: its DTW start would be the end of the line before it, a pause away; where the voice
+        // starts again in the audio is its start (opts.onsetAfter, from the recording), when it finds one
+        const own = cur.ownDtw ?? cur.end;
+        if (opts.onsetAfter && own - cur.prevDtw > (opts.pauseSec ?? 0.35)) {
+          const on = opts.onsetAfter(cur.prevDtw, own + opts.offsetSec);
+          if (on != null && on > start) start = Math.min(on, Math.max(0, cur.end - 0.01));
+        }
+      }
       words.push({ word: cur.word.trim(), start: round(start), end: round(cur.end) });
     }
     cur = null;
@@ -28,7 +37,7 @@ export function wordsFromWhisper(json, opts = {}) {
       const to = t.offsets.to / 1000;
       if (/^\s/.test(text) || !cur) {
         flush();
-        cur = { word: text, start: from, end: to, prevDtw: lastDtw };
+        cur = { word: text, start: from, end: to, prevDtw: lastDtw, ownDtw: Number.isFinite(t.t_dtw) && t.t_dtw >= 0 ? t.t_dtw / 100 : null };
       } else {
         cur.word += text;
         cur.end = to;

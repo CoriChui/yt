@@ -7,7 +7,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 
-import { DEFAULT_GLOBS, defaultJobs, nodeArgs, staleRuns } from '../run-tests.mjs';
+import { pathToFileURL } from 'node:url';
+
+import { DEFAULT_GLOBS, HERMETIC, defaultJobs, nodeArgs, staleRuns } from '../run-tests.mjs';
 
 const runner = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'run-tests.mjs');
 
@@ -20,9 +22,10 @@ test('half the cores run test files at once, never fewer than 2; YT_TEST_JOBS ov
 });
 
 test('no file named: the whole suite; a file named: only that one; flags pass through', () => {
-  assert.deepEqual(nodeArgs([], 9), ['--test', '--test-concurrency=9', ...DEFAULT_GLOBS]);
-  assert.deepEqual(nodeArgs(['tools/a/test/x.test.mjs'], 4), ['--test', '--test-concurrency=4', 'tools/a/test/x.test.mjs']);
-  assert.deepEqual(nodeArgs(['--test-name-pattern=gate'], 4), ['--test', '--test-concurrency=4', '--test-name-pattern=gate', ...DEFAULT_GLOBS]);
+  const pre = ['--import', pathToFileURL(HERMETIC).href];
+  assert.deepEqual(nodeArgs([], 9), [...pre, '--test', '--test-concurrency=9', ...DEFAULT_GLOBS]);
+  assert.deepEqual(nodeArgs(['tools/a/test/x.test.mjs'], 4), [...pre, '--test', '--test-concurrency=4', 'tools/a/test/x.test.mjs']);
+  assert.deepEqual(nodeArgs(['--test-name-pattern=gate'], 4), [...pre, '--test', '--test-concurrency=4', '--test-name-pattern=gate', ...DEFAULT_GLOBS]);
 });
 
 test('only run folders older than the age limit are stale; other temp folders are never touched', () => {

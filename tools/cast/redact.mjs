@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs';
+import { loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs';
 import { inRawFolder, readCastFile, realish, writeCastFile } from './lib/cast.mjs';
 import { mask, recheck, redactCast, scanCastInfo, videoMatchers } from './lib/redact.mjs';
 
@@ -115,8 +115,7 @@ export function redactMain(argv) {
   try {
     root = resolveProjectRoot({ cwd: process.cwd(), env: process.env });
   } catch {}
-  const { config, errors } = loadConfig(root);
-  if (errors.length) return fail(errors.join('\n'));
+  const { config } = loadConfigOrExit(root, 'yt cast redact');
   const input = path.resolve(rest[0]);
   if (!fs.existsSync(input)) return fail(`no cast at ${input}`);
   for (const f of termFiles) if (!fs.existsSync(f)) return fail(`no terms file at ${path.resolve(f)}`);

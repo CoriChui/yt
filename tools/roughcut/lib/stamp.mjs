@@ -13,14 +13,28 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 import { cutHash } from './cut-hash.mjs'
+import { loadConfig } from '../../core/lib/project.mjs'
 import { motionListFor } from './shot-beats.mjs'
 
-/** The stamp of a cut list as raw JSON. motion: the parsed motion list, or null. */
-export const cutStamp = (raw, { motion = null } = {}) => cutHash(raw, { motion })
+/** The stamp of a cut list as raw JSON. motion: the parsed motion list, or null. fps: config timeline.fps (for a cut list with none). */
+export const cutStamp = (raw, { motion = null, fps = null } = {}) => cutHash(raw, { motion, fps })
+
+// the video's timeline frame rate from its config, for a cut list that gives none; read once per video folder
+const fpsByRoot = new Map()
+function timelineFps(raw, root) {
+  if (Number.isInteger(raw?.fps) && raw.fps > 0) return raw.fps
+  if (!root) return null
+  if (!fpsByRoot.has(root)) {
+    let fps = null
+    try { fps = loadConfig(root).config?.timeline?.fps ?? null } catch { /* no config: the default */ }
+    fpsByRoot.set(root, fps)
+  }
+  return fpsByRoot.get(root)
+}
 
 /** The stamp of a cut list file, with the motion list that sits next to it or in the video folder. */
 export function cutStampOf({ raw, file, root = null }) {
-  return cutStamp(raw, { motion: motionListFor(file, root)?.list ?? null })
+  return cutStamp(raw, { motion: motionListFor(file, root)?.list ?? null, fps: timelineFps(raw, root) })
 }
 
 export const stampPath = (file) => `${file}.cut-stamp.json`
@@ -35,9 +49,9 @@ export const PREVIEW_CLOCK = 'frames'
 /** The reason a preview stamped without the clock is refused, naming what it is and the command that makes it again. */
 export const oldClock = (what, fix) => `${what} was built on the old clock; rebuild it with ${fix}`
 
-/** Writes the stamp beside a derived file. clock: PREVIEW_CLOCK for a preview. */
-export function writeStamp(file, stamp, { cut = null, now = new Date(), clock = null } = {}) {
-  fs.writeFileSync(stampPath(file), JSON.stringify({ cutHash: stamp, cut: cut ? path.basename(cut) : null, at: now.toISOString(), ...(clock ? { clock } : {}) }) + '\n')
+/** Writes the stamp beside a derived file. clock: PREVIEW_CLOCK for a preview. voiceless: a preview made with no voice track at all. */
+export function writeStamp(file, stamp, { cut = null, now = new Date(), clock = null, voiceless = false } = {}) {
+  fs.writeFileSync(stampPath(file), JSON.stringify({ cutHash: stamp, cut: cut ? path.basename(cut) : null, at: now.toISOString(), ...(clock ? { clock } : {}), ...(voiceless ? { voiceless: true } : {}) }) + '\n')
 }
 
 /** The stamp beside a file: { cutHash, cut, at }, or null when there is none or it cannot be read. */

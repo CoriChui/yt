@@ -2,7 +2,9 @@
 // words in the recording (the script check's alignment, so a line read across two beats splits at the
 // script's paragraph). retimePlan proposes per beat where its line starts (voiceAt, the lead) and, where
 // lead + line + tail outruns the beat, a longer beat: the extra comes from the source after the beat's
-// out, or the slate stays up longer for a placeholder. It never writes; yt audio retime --write does.
+// out, or the slate stays up longer for a placeholder. A beat that is one slice of a continuous recording (the next
+// beat goes on from where it ends) would replay that footage if it grew, so it plays slower instead, down to
+// audio.fit.minSpeed (1 turns that off), and is marked speedBy retime; an ownSound beat is never slowed. It never writes; yt audio retime --write does.
 // voicePieces cuts the recording into one piece per voiced beat, placed on the timeline frames, so the
 // FCPXML voice track and the final captions sit at the same times.
 import fs from 'node:fs';
@@ -11,7 +13,7 @@ import path from 'node:path';
 import { compare } from './align.mjs';
 import { isRecording, sha256File } from './source.mjs';
 import { readCut } from '../../roughcut/lib/cut.mjs';
-import { fmtTimeline, parseTime, rawSpan, timelineStarts } from '../../roughcut/lib/timeline.mjs';
+import { beatAt, beatFrames, fmtTimeline, parseTime, rawSpan, shiftForGrowth, timelineStarts } from '../../roughcut/lib/timeline.mjs';
 
 const oneLine = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
 const ceil4 = (x) => Math.ceil(x * 1e4 - 1e-6) / 1e4;
@@ -49,8 +51,41 @@ export function matchSpans(raw, saved, { config = null } = {}) {
   return voiced.map((v, k) => ({ ...saved[k], beat: v.i + 1 }));
 }
 
+/**
+ * The speed (up to 4 decimals, 6 when 4 can't hit it) at which durSec of source takes exactly `frames` whole timeline frames,
+ * the way beatFrames counts them. Rounded so the picture is never a frame short of the line it was slowed for.
+ */
+export function speedForFrames(durSec, fps, frames) {
+  const x = (durSec * fps) / frames;
+  for (const d of [4, 6]) {
+    const f = 10 ** d;
+    for (const s of [Math.floor(x * f) / f, Math.ceil(x * f) / f]) if (s > 0 && beatFrames({ durSec, speed: s }, fps) === frames) return s;
+  }
+  return x;
+}
+
+/**
+ * The cut's sound cues moved with their beats after `cut` (a copy of raw, beats already changed): each keeps its offset
+ * from the start of the beat that held it, on the real timeline starts before (`starts`) and after, so a beat that grew or
+ * shrank takes its cues along (shiftForGrowth, negative growth included). Sets cut.sfx; returns [{ at, to, beat, file, meme? }].
+ */
+export function moveCues(cut, starts, config) {
+  const cues = [];
+  if (!Array.isArray(cut.sfx) || !cut.sfx.length) return cues;
+  const after = timelineStarts(readCut({ ...cut, sfx: undefined }, { config })); // beat timing only: the cues were read above
+  const move = shiftForGrowth(starts, after);
+  cut.sfx = cut.sfx.map((c) => {
+    const t = parseTime(c.at, 'at');
+    const to = Math.round(move(t) * 1000) / 1000;
+    if (Math.abs(to - t) < 0.0005) return c;
+    cues.push({ at: c.at, to, beat: beatAt(starts, t), file: c.file, ...(c.meme ? { meme: c.meme } : {}) });
+    return { ...c, at: to };
+  });
+  return cues;
+}
+
 /** The raw beat with its length set to durSec of source (timeline seconds times speed), in the form it was written. */
-function withLength(b, durSec) {
+export function withLength(b, durSec) {
   const span = rawSpan(b);
   const delta = durSec - span.durSec;
   if (b.placeholder !== undefined) return { field: 'placeholder', from: b.placeholder, to: ceil4(span.durSec + delta) };
@@ -60,9 +95,14 @@ function withLength(b, durSec) {
 
 /**
  * cfg: { lead, tail, config?, sourceLen?: { mediaKey: seconds } }. Returns { cut (a new raw cut list),
- * beats: [{ beat, heard, needFrames, addFrames, heldFrames, set }], changed, report }.
+ * beats: [{ beat, heard, needFrames, addFrames, heldFrames, set }], cues: [{ at, to, beat, file, meme? }], changed, report }.
+ * The sound cues (cut.sfx, meme sounds too) move with their beats: each keeps its offset from the start of the beat that
+ * held it, measured on the real timeline starts before and after (shiftForGrowth), so a source that runs short and the
+ * frame rounding are taken into account.
  */
 export function retimePlan(raw, spans, { lead, tail, config = null, sourceLen = {} } = {}) {
+  const minSpeed = config?.audio?.fit?.minSpeed ?? 0.75;
+  const replayMin = config?.qa?.replay?.minSec ?? 0.3;
   const read = readCut(raw, { config });
   const { fps } = read;
   const starts = timelineStarts(read);
@@ -89,8 +129,31 @@ export function retimePlan(raw, spans, { lead, tail, config = null, sourceLen = 
     let addFrames = 0;
     let heldFrames = 0;
     let note = '';
+    const rb = read.beats[i];
+    const nb = read.beats[i + 1];
+    const speed0 = rb.speed ?? 1;
+    // a slice of one continuous recording: growing it would play the next beat's opening again (qa replayed-footage)
+    const joined = needFrames > frames && minSpeed < 1 && rb.kind === 'clip' && !b.ownSound && nb?.kind === 'clip' && nb.src === rb.src && nb.inSec >= rb.inSec && rb.inSec + (needFrames * speed0) / fps - nb.inSec >= replayMin;
+    if (joined) {
+      const slow = speedForFrames(rb.durSec, fps, needFrames);
+      const what = `line ${line.toFixed(2)} s + lead ${voiceAt.toFixed(2)} + tail ${tail.toFixed(2)} needs ${need.toFixed(2)} s, the beat is ${(frames / fps).toFixed(2)} s and beat ${s.beat + 1} goes on from the same recording`;
+      if (slow < minSpeed - 1e-9) {
+        for (const [k, [, v]] of Object.entries(set)) b[k] = v;
+        beats.push({ beat: s.beat, heard: true, needFrames, addFrames: 0, heldFrames: needFrames - frames, short: true, set });
+        lines.push(`${at}: ${what}; slowing it enough means speed ${slow.toFixed(2)}, under the minimum ${minSpeed} (audio.fit.minSpeed): needs a hold or a shorter line`);
+        continue;
+      }
+      set.speed = [b.speed, slow];
+      set.speedBy = [b.speedBy, { by: 'retime', speed: slow }];
+      const grew = needFrames - frames;
+      added += grew;
+      lines.push(`${at}: ${what}, so it plays slower instead of longer: speed ${speed0} -> ${slow} (+${grew} frames, its source range stays the same)`);
+      for (const [k, [, v]] of Object.entries(set)) b[k] = v;
+      beats.push({ beat: s.beat, heard: true, needFrames, addFrames: grew, heldFrames: 0, slowed: true, set });
+      continue;
+    }
     if (needFrames > frames) {
-      const speed = read.beats[i].speed ?? 1;
+      const speed = speed0;
       let durSec = (needFrames * speed) / fps;
       const len = read.beats[i].kind === 'clip' ? sourceLen[read.beats[i].src] : undefined;
       if (len !== undefined && read.beats[i].inSec + durSec > len) {
@@ -110,10 +173,12 @@ export function retimePlan(raw, spans, { lead, tail, config = null, sourceLen = 
   }
   const total = starts.at(-1).end;
   const changed = beats.some((b) => Object.keys(b.set).length);
+  const cues = changed ? moveCues(cut, starts, config) : [];
   const voiceAts = beats.filter((b) => b.set.voiceAt).length;
   if (voiceAts) lines.push(`voiceAt ${lead} s (the lead) set on ${voiceAts} beat${voiceAts > 1 ? 's' : ''}`);
   lines.push(added ? `the cut grows from ${fmtTimeline(total)} to ${fmtTimeline(total + added / fps)}` : `the cut stays ${fmtTimeline(total)} long`);
-  return { cut, beats, changed, report: lines.join('\n') };
+  if (cues.length) lines.push(`${cues.length === 1 ? '1 sound cue moves with its beat' : `${cues.length} sound cues move with their beats`} (the first: ${cues[0].file} ${fmtTimeline(parseTime(cues[0].at, 'at'))} -> ${fmtTimeline(cues[0].to)})`);
+  return { cut, beats, cues, changed, report: lines.join('\n') };
 }
 
 /**

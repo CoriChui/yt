@@ -11,7 +11,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs';
+import { loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs';
 import { mergeMoments } from './lib/ids.mjs';
 import { appendGaps, collectMoments } from './lib/sources.mjs';
 
@@ -50,8 +50,7 @@ const until = parseTime(opts.until, Date.now(), 'until');
 
 const root = resolveProjectRoot({ cwd: process.cwd(), env: process.env });
 if (!root) fail('run it in a video folder (no video.json found)');
-const { config, errors } = loadConfig(root);
-if (errors.length) fail(errors.join('\n'));
+const { config } = loadConfigOrExit(root, 'yt moments');
 
 const r = collectMoments({ config, root, since, until });
 const dir = join(root, 'moments');

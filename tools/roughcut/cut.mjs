@@ -7,12 +7,13 @@
 // yt cut focus [cut.json] [--only 8,14] [--plan] [--still] [--final]   push-in and spotlight renders for fx beats
 // yt cut beat [cut.json] --beats 6,24 [--stills]   plan, QA, draft render and a contact sheet for a few beats (no preview, no Resolve)
 // yt cut timeline [cut.json] [--gaps] [--no-captions] [--focus] the FCPXML for Resolve and the import hand-off
-// yt cut preview [cut.json] [-o out.mp4] [--focus] [--height 1080]     one watchable file of the whole cut
+// yt cut preview [cut.json] [-o out.mp4] [--focus] [--height 1080] [--no-voice]     one watchable file of the whole cut; --no-voice leaves the voice track out (what yt voice booth plays)
 // yt cut preview <spec.json> [--no-voice]                    the sketch preview: a spec with "options" (not "beats") makes one page to choose between edit options
 // yt cut review [cut.json] [--port N] | --notes [--clear]    phone review notes on a local page, and the saved notes as one numbered batch
 // yt cut qa-batch write|submit|fetch|read      bulk frame QA as a batch job (off by default, qa.batch.enabled)
 // yt cut qa [cut.json] [--changed | --beats 3,5] [--gate] [--final] [--baseline] [--preview file.mp4]   the QA gate; exit 1 when it is closed
 // yt cut install-resolve                                       installs the Resolve menu script
+// yt cut probe-music [--measure [wav]]                         the one-time check that Resolve reads music volume keyframes (the owner runs it)
 // yt cut paper [cut.json]                                       the paper edit: the story in words, written to paper-edit.md
 // yt cut calibrate-still [--labels file]                         the still-picture limit against labelled clips
 // The cut list defaults to cut.json in the video folder. yt build runs these in order.
@@ -20,9 +21,10 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
+import { expandHome, loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs'
 import { readCut } from './lib/cut.mjs'
 import { lint, rawPlacer } from './lib/lint.mjs'
+import { speechOf } from '../audio/lib/speech.mjs'
 import { coverage, decisionsFrom, unreadDecisionLines } from './lib/coverage.mjs'
 import { honesty } from './lib/honesty.mjs'
 import { linePicture } from './lib/picture.mjs'
@@ -42,7 +44,7 @@ import { runQa } from './qa.mjs'
 import { paperEdit } from './lib/paper.mjs'
 import { motionListFor } from './lib/shot-beats.mjs'
 
-const USAGE = 'usage: yt cut lint|story|coverage|honesty|verify|focus|beat|timeline|preview|review|qa|qa-batch [cut.json] [options] | yt cut paper [cut.json] | yt cut install-resolve | yt cut prune-resolve [--keep N] [--apply] | yt cut calibrate-still [--labels file]'
+const USAGE = 'usage: yt cut lint|story|coverage|honesty|verify|focus|beat|timeline|preview|review|qa|qa-batch [cut.json] [options] | yt cut paper [cut.json] | yt cut install-resolve | yt cut probe-music [--measure [wav]] | yt cut prune-resolve [--keep N] [--apply] | yt cut calibrate-still [--labels file]'
 
 function fail(msg, code = 1) {
   console.error(`yt cut: ${msg}`)
@@ -53,8 +55,7 @@ function context(args) {
   let root
   try { root = resolveProjectRoot({ cwd: process.cwd(), env: process.env }) } catch (e) { fail(e.message) }
   if (!root) fail(`run yt cut in a video folder (no video.json in ${process.cwd()} or above)`)
-  const { config, errors } = loadConfig(root)
-  for (const e of errors) console.error(`yt cut: config problem, defaults used: ${e}`)
+  const { config } = loadConfigOrExit(root, 'yt cut')
   const file = resolve(args.find((a, i) => !a.startsWith('-') && !['--only', '-o', '--height', '--beats', '--preview', '--port'].includes(args[i - 1])) ?? resolve(root, 'cut.json'))
   let raw
   try {
@@ -67,7 +68,22 @@ function context(args) {
 
 function runLint(args) {
   const { root, config, file, raw } = context(args)
-  const { problems } = lint(raw, { config, motion: motionShots(root) })
+  // the timed voice's speech, when there is one; before it is timed, lint counts every voiced beat as speech
+  let speech = null
+  let read = null
+  try {
+    read = readCut(raw, { config })
+  } catch { /* a broken cut list: lint names the problems */ }
+  if (read && config.voice?.file) {
+    try {
+      speech = speechOf({ root, config, raw, read })
+    } catch (e) {
+      // not timed yet is normal and quiet; anything else is said once
+      if (!/not timed yet/.test(e.message)) console.log(`warning: the voice timing could not be read, so music overlap counts every voiced beat as speech: ${e.message}`)
+    }
+  }
+  const { problems, warnings } = lint(raw, { config, motion: motionShots(root), speech })
+  for (const w of warnings) console.log(`warning: ${w}`)
   if (!problems.length) {
     // warnings only: beats that cross an unsafe span of their recording (guard 8)
     const ranges = join(config.paths.output, 'verify', 'safe-ranges.json')
@@ -203,7 +219,8 @@ async function runPreviewCmd(args) {
   const hi = args.indexOf('--height')
   const useFocus = args.includes('--focus')
   try {
-    const r = preview(ctx, { out: oi >= 0 ? args[oi + 1] : join(ctx.config.paths.output, 'preview', `${ctx.file.replace(/^.*\//, '').replace(/\.json$/i, '')}${useFocus ? '-focus' : ''}.mp4`), useFocus, height: hi >= 0 ? Number(args[hi + 1]) : 1080 })
+    const voiceless = args.includes('--no-voice')
+    const r = preview(ctx, { out: oi >= 0 ? args[oi + 1] : join(ctx.config.paths.output, 'preview', `${ctx.file.replace(/^.*\//, '').replace(/\.json$/i, '')}${useFocus ? '-focus' : ''}${voiceless ? '-novoice' : ''}.mp4`), useFocus, voiceless, height: hi >= 0 ? Number(args[hi + 1]) : 1080 })
     console.log(`yt cut preview: ${r.dest}`)
     console.log(`  ${fmtTimeline(r.seconds)} long, ${r.beats} beats${r.music ? `, ${r.music} music cues` : ''}${r.voice ? `, ${r.voice} voice lines` : ''}`)
     for (const w of r.warnings ?? []) console.log(`  warning: ${w}`)
@@ -242,7 +259,7 @@ function runTimelineCmd(args) {
 function installResolve() {
   let root = null
   try { root = resolveProjectRoot({ cwd: process.cwd(), env: process.env }) } catch { root = null }
-  const { config } = loadConfig(root)
+  const { config } = loadConfigOrExit(root, 'yt cut')
   const { appStore, dir, next } = installMenuScript(config)
   console.log(`yt cut: installed ${config.resolve.scriptName} for the ${appStore ? 'App Store' : 'downloaded'} Resolve in`)
   console.log(`  ${dir}`)
@@ -250,11 +267,19 @@ function installResolve() {
   console.log(`  Restart Resolve once; then Workspace > Scripts > ${config.resolve.scriptName}`)
 }
 
+// The music volume probe: written here, run by the owner in Resolve's "yt music probe" project, measured with --measure.
+async function runProbeMusicCmd(args) {
+  let root = null
+  try { root = resolveProjectRoot({ cwd: process.cwd(), env: process.env }) } catch { root = null }
+  const { config } = loadConfigOrExit(root, 'yt cut')
+  try { process.exitCode = (await import('./probe-music.mjs')).main(args, { root, config, dtd: expandHome(config.fcpxml.dtd.file) }) } catch (e) { fail(e.message) }
+}
+
 async function runPruneCmd(args) {
   let root = null
   try { root = resolveProjectRoot({ cwd: process.cwd(), env: process.env }) } catch (e) { fail(e.message) }
   if (!root) fail(`run yt cut prune-resolve in a video folder (no video.json in ${process.cwd()} or above)`)
-  const { config } = loadConfig(root)
+  const { config } = loadConfigOrExit(root, 'yt cut')
   try { process.exitCode = await (await import('./prune-resolve.mjs')).main(args, { root, config }) } catch (e) { fail(e.message) }
 }
 
@@ -302,10 +327,11 @@ else if (sub === 'paper') {
 }
 else if (sub === 'install-resolve') installResolve()
 else if (sub === 'prune-resolve') await runPruneCmd(rest)
+else if (sub === 'probe-music') await runProbeMusicCmd(rest)
 else if (sub === 'calibrate-still') {
   let root = null
   try { root = resolveProjectRoot({ cwd: process.cwd(), env: process.env }) } catch {}
-  const { config } = loadConfig(root)
+  const { config } = loadConfigOrExit(root, 'yt cut')
   try { (await import('./calibrate-still.mjs')).main(rest, { root, config }) } catch (e) { fail(e.message) }
 }
 else fail(USAGE, 2)

@@ -58,6 +58,7 @@ import { checkEdgeRows, checkEmptyEnd, checkEmptyStart, contentShare, edgeInk, r
 import { checkCardRows, checkRealFootage } from './lib/qa-layout.mjs';
 import { checkHeadingOverlap } from './lib/qa-heading.mjs';
 import { checkReplay } from './lib/qa-replay.mjs';
+import { checkSpeedNotes } from './lib/qa-speed.mjs';
 import { checkUnderlineRows, hexRgb, phraseLine, underlineBelow } from './lib/qa-underline.mjs';
 import { heightFlags } from './lib/qa-height.mjs';
 import { backdropFlags } from './lib/qa-backdrop.mjs';
@@ -89,7 +90,7 @@ export function layout({ raw, config }) {
     const { start, len } = spans[i];
     const o = {
       n: i + 1, i, label: b.label, scene: b.scene, kind: b.kind, type: r.type ?? 'footage', refrain: !!r.refrain, fx: b.fx, verify: b.verify,
-      speed: b.speed ?? 1, src: b.src, b, start, len, end: start + len, tlStart: starts[i].start, tlEnd: starts[i].end,
+      speed: b.speed ?? 1, speedBy: b.speedBy ?? null, src: b.src, b, start, len, end: start + len, tlStart: starts[i].start, tlEnd: starts[i].end,
       held: r.held ?? null, evidence: r.evidence ?? null, about: r.about ?? '', shows: r.shows ?? null, peak: r.peak ?? null, voice: r.voice ?? '',
       allow: [].concat(r.qa?.allow ?? []), why: r.qa?.why ?? '', source: b.kind === 'clip' ? cut.media[b.src] : null,
     };
@@ -108,7 +109,14 @@ export function checkResolveReport(text, { items, frames, name }) {
   if (m && (m[1] !== m[2] || Number(m[2]) !== items)) out.push({ rule: 'markers', severity: 'warn', evidence: `Resolve added ${m[1]} of ${m[2]} markers for ${items} beats` });
   if (kv.frames !== undefined && Number(kv.frames) !== frames) out.push({ rule: 'length', severity: 'warn', evidence: `Resolve timeline is ${kv.frames} frames, the cut adds up to ${frames} (import is out of date)` });
   // PASS and FAIL come from the import script when the video turns the hook audio rule on; SKIP when it does not
-  if (kv.hook_check === 'FAIL') out.push({ rule: 'hook-audio', severity: 'error', evidence: `Resolve still has sound in the hook: ${kv.hook_a1_items} item(s) on A1, bed "${kv.bed_file}" (expected "${kv.bed_expected}")` });
+  if (kv.hook_check === 'FAIL') {
+    // per-cue music clips name the old ones still in the hook and the ones Resolve did not place; an old report names its one bed
+    const parts = [`${kv.hook_a1_items ?? '?'} item(s) on A1`]
+    if (kv.music_stale) parts.push(`old music clips ${kv.music_stale}`)
+    if (kv.music_missing) parts.push(`music clips not on the timeline ${kv.music_missing}`)
+    if (kv.bed_file !== undefined) parts.push(`bed "${kv.bed_file}" (expected "${kv.bed_expected}")`)
+    out.push({ rule: 'hook-audio', severity: 'error', evidence: `the hook audio check failed in Resolve: ${parts.join(', ')}` });
+  }
   else if (kv.hook_check !== undefined && !['PASS', 'SKIP'].includes(kv.hook_check)) out.push({ rule: 'hook-audio', severity: 'warn', evidence: `the Resolve report has hook_check=${kv.hook_check}, which is not PASS, FAIL or SKIP` });
   if (kv.timeline && name && !kv.timeline.startsWith(name)) out.push({ rule: 'markers', severity: 'warn', evidence: `Resolve report is for "${kv.timeline}", not "${name}"` });
   return out;
@@ -384,6 +392,8 @@ function cutChecks(I, flag, byN) {
   // the same source frames in two beats (worked out for the whole cut every run, like the word rules)
   const clips = beats.filter((b) => b.kind === 'clip').map((b) => ({ n: b.n, src: b.src, inSec: b.b?.inSec, durSec: b.b?.durSec, speed: b.speed, refrain: b.refrain }));
   for (const f of checkReplay(clips, I.th.replay)) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
+  // a speed that tighten or retime set, past the limits: a note
+  for (const f of checkSpeedNotes(beats, I.th.speedNote)) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
   // layout from the data (off until config names a scene or a source)
   const shotItems = (motion?.shots ?? []).flatMap((shot) => {
     const n = [...shotsByBeat([shot], beats).keys()][0];

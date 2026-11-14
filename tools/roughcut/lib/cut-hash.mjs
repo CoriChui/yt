@@ -15,7 +15,7 @@ import { expandHome } from '../../core/lib/project.mjs'
 import { readMusic } from './music.mjs'
 import { shotsByBeat } from './shot-beats.mjs'
 import { slateText } from './slate.mjs'
-import { rawSpan } from './timeline.mjs'
+import { beatFrames, rawSpan } from './timeline.mjs'
 
 const stable = (v) => (Array.isArray(v) ? v.map(stable) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, stable(v[k])])) : v)
 const sha = (v) => crypto.createHash('sha256').update(JSON.stringify(stable(v))).digest('hex')
@@ -47,6 +47,7 @@ function seen(cut, b, motionShot) {
     voice: String(b?.voice ?? '').replace(/\s+/g, ' ').trim(),
     // only once set, so cuts made before yt audio retime keep their fingerprint
     ...(b?.voiceAt !== undefined ? { voiceAt: b.voiceAt } : {}),
+    ...(b?.ownSound === true ? { ownSound: true } : {}),
     shot,
   }
 }
@@ -61,18 +62,26 @@ export function beatHashes(cut, { motion = null } = {}) {
   })
 }
 
-/** The fingerprint of the music bed, read the way the cut list reads it. */
-export function musicHash(cut) {
+/**
+ * The fingerprint of the music bed, read the way the cut list reads it. fps: the timeline's frame rate when the cut list
+ * gives none (config timeline.fps, as readCut uses it); beat lengths for a resolved `in: "continue"` are counted in it.
+ */
+export function musicHash(cut, { fps: given = null } = {}) {
   const media = Object.fromEntries(Object.keys(cut?.media ?? {}).map((k) => [k, mediaPath(cut, k) ?? '']))
   let music
   try {
-    music = readMusic(cut?.music, media, Array.isArray(cut?.beats) ? cut.beats.length : 0, []).map((m) => ({ ...m, src: media[m.src] || m.src }))
+    const beats = Array.isArray(cut?.beats) ? cut.beats : []
+    const fps = Number.isInteger(cut?.fps) && cut.fps > 0 ? cut.fps : Number.isInteger(given) && given > 0 ? given : 60
+    const beatsSec = beats.map(b => { const span = rawSpan(b); return span ? beatFrames(span, fps) / fps : 0 })
+    // a dynamic cue (every one but dynamic: false) sounds different when a beat under it is retagged
+    const tagsUnder = m => (m.dynamic === false ? [] : beats.flatMap((b, i) => (i + 1 >= m.from && i + 1 <= (m.to ?? m.from) && (b?.peak || b?.shows || b?.ownSound === true) ? [[i + 1, b.peak ?? null, b.shows ?? null, b.ownSound === true]] : [])))
+    music = readMusic(cut?.music, media, beats.length, [], { beatsSec }).map(({ underVoice, ...m }) => ({ ...m, ...(underVoice ? { underVoice } : {}), src: media[m.src] || m.src, ...(tagsUnder(m).length ? { tags: tagsUnder(m) } : {}) }))
   } catch {
     music = cut?.music ?? null
   }
   return sha(music ?? []).slice(0, 16)
 }
 
-export function cutHash(cut, { motion = null } = {}) {
-  return sha([beatHashes(cut, { motion }), musicHash(cut)])
+export function cutHash(cut, { motion = null, fps = null } = {}) {
+  return sha([beatHashes(cut, { motion }), musicHash(cut, { fps })])
 }

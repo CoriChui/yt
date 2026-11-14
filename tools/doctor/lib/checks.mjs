@@ -5,6 +5,7 @@ import { draftVoiceProblems } from '../../core/lib/draft-voice.mjs'
 import { findBannedWord } from '../../core/lib/text-rules.mjs'
 import { parseSources } from '../../audio/sfx.mjs'
 import { sfxDir, sfxLibrary } from '../../audio/lib/sfx.mjs'
+import { musicLibrary, musicSettings } from '../../audio/lib/music-library.mjs'
 
 const ok = (name, detail) => ({ name, level: 'ok', detail })
 const warn = (name, detail, fix) => ({ name, level: 'warn', detail, fix })
@@ -265,6 +266,39 @@ export function checkSfxLibrary(config, { exists, sourcesText, cueFiles }) {
   return ok('sound library', `${cueFiles.length} cue file(s), index present`)
 }
 
+// The music library outside the repo (audio.music.library): the folder, its index, a ready file for every record, and a
+// ready file for every music SOURCES.md line. With audio.music.resolveVolume "keyframes" it also warns when this Resolve is
+// not the version the keyframe probe passed on (the probe's result.json, from yt cut probe-music --measure). Reads no
+// Keychain. exists(path), readyFiles (the ready/ listing), records (inbox/manifest.json) and the versions are injected.
+export function checkMusicLibrary(config, { exists, sourcesText, readyFiles, records = [], resolveVersion = null, probeVersion = null }) {
+  const name = 'music library'
+  const lib = musicLibrary(config)
+  const issues = []
+  const fixes = []
+  const add = (issue, fix) => {
+    issues.push(issue)
+    if (fix && !fixes.includes(fix)) fixes.push(fix)
+  }
+  const indexFix = 'run yt audio music index (it converts what has no ready file and measures the library)'
+  if (!exists(lib)) add(`no music library at ${lib}`, 'file a track with yt audio music add or yt audio music inbox; that makes the folder')
+  else {
+    if (!exists(join(lib, 'index.json'))) add(`missing the index ${join(lib, 'index.json')}`, indexFix)
+    const have = new Set(readyFiles ?? [])
+    const base = (p) => String(p).split('/').pop()
+    const noReady = (records ?? []).filter(r => !r?.ready || !have.has(base(r.ready))).map(r => r?.file ?? '?')
+    if (noReady.length) add(`no ready file for ${noReady.join(', ')}`, indexFix)
+    const lacking = parseSources(sourcesText ?? '').map(l => l.file).filter(f => !have.has(f))
+    if (lacking.length) add(`SOURCES.md lists ${lacking.join(', ')} but ${join(lib, 'ready')} lacks it`, 'download the track again through Epidemic Sound and file it with yt audio music add --id <its id>')
+  }
+  if (musicSettings(config).resolveVolume === 'keyframes') {
+    const probeFix = 'run yt cut probe-music on this Resolve (docs/how-to/add-music.md), or set audio.music.resolveVolume to "baked"'
+    if (!probeVersion) add('audio.music.resolveVolume is "keyframes" but no keyframe probe result is on record', probeFix)
+    else if (resolveVersion && resolveVersion !== probeVersion) add(`Resolve is ${resolveVersion}, but the keyframe probe passed on ${probeVersion}`, probeFix)
+  }
+  if (issues.length) return warn(name, issues.join('; '), fixes.join('; '))
+  return ok(name, `${(readyFiles ?? []).length} ready track(s), index present`)
+}
+
 // The video gitignore: lines of the template (templates/project/gitignore) a video folder's
 // .gitignore lacks. Folders made before a line joined the template miss it; scraped research in
 // hook/outliers/ then fails the outward text check. Comments and blank lines don't count, and
@@ -294,4 +328,43 @@ export function appendGitignore(templateText, folderText) {
   if (!added.length) return { text: old, added }
   const head = old && !old.endsWith('\n') ? `${old}\n` : old
   return { text: `${head}# added by yt doctor --fix-gitignore from the template\n${added.join('\n')}\n`, added }
+}
+
+// The voice booth's speech listener (tools/voice/listen/listen.swift, built once into voice.booth.listen). Optional: without it
+// the booth still records, but words do not light as they are said. state: 'fresh' | 'stale' | 'missing'; swiftc: its path or null.
+const LISTENER_FIX = 'yt voice build-listener'
+export function checkListener({ state, swiftc, bin, darwin = true }) {
+  if (!darwin) return warn('speech listener', 'the booth listener needs macOS, so words will not light as they are said', 'record without it, or use a Mac')
+  if (state === 'fresh') return ok('speech listener', bin)
+  if (!swiftc) return warn('speech listener', 'swiftc is not installed, so the listener cannot be built', 'xcode-select --install   (then: yt voice build-listener)')
+  return warn('speech listener', state === 'stale' ? `${bin} is older than its source` : `not built yet (${bin})`, LISTENER_FIX)
+}
+
+// The microphone permission of the terminal that runs yt (the listener's --mic-status). The booth page records through the browser,
+// which asks for its own permission the first time; this check covers the terminal and says what to allow.
+export function checkMicPermission(status) {
+  const fix = 'System Settings > Privacy & Security > Microphone: allow your terminal app and your browser'
+  if (status === 'authorized') return ok('microphone', 'the terminal may use the microphone')
+  if (status === 'notDetermined') return warn('microphone', 'not asked yet: macOS asks the first time the booth records', 'open yt voice booth and answer the question, or allow it in System Settings > Privacy & Security > Microphone')
+  if (status === 'denied' || status === 'restricted') return warn('microphone', `access is ${status} for the terminal`, fix)
+  return warn('microphone', 'could not ask the listener (it is not built yet)', LISTENER_FIX)
+}
+
+// The guide voice: a Python environment with mlx-audio (Kokoro) at voice.booth.guidePython. Optional: guides are only for the
+// owner to hear. exists(path) and canImport(python) -> boolean are injected.
+export const GUIDE_FIX = 'uv venv ~/Library/Caches/yt/voice/tts --python 3.11 && VIRTUAL_ENV=~/Library/Caches/yt/voice/tts uv pip install mlx-audio "misaki[en]"'
+export function checkGuideVoice(python, { exists, canImport }) {
+  if (!exists(python)) return warn('guide voice', `no Python environment at ${python}, so the booth makes no guide readings`, GUIDE_FIX)
+  if (!canImport(python)) return warn('guide voice', `${python} cannot import mlx_audio`, GUIDE_FIX)
+  return ok('guide voice', python)
+}
+
+// Shaping the voice (yt audio shape): Praat through parselmouth, in the first of the Pythons given that has it (config
+// audio.shape.python, voice.booth.guidePython, python3). Optional: level, cleanup and the rest work without it.
+// canImport(python) -> boolean is injected.
+export const SHAPE_FIX = 'uv venv ~/Library/Caches/yt/voice/tts --python 3.11 (skip when it exists) && VIRTUAL_ENV=~/Library/Caches/yt/voice/tts uv pip install praat-parselmouth numpy';
+export function checkShapeVoice(pythons, { canImport }) {
+  const found = pythons.find((py) => canImport(py));
+  if (found) return ok('shape voice', `parselmouth in ${found}`);
+  return warn('shape voice', `none of ${pythons.join(', ')} can import parselmouth, so yt audio shape cannot run`, SHAPE_FIX);
 }

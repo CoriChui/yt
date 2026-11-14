@@ -6,8 +6,11 @@ import { expandHome } from '../../core/lib/project.mjs'
 import { memeSettings } from '../../meme/lib/py.mjs'
 import { vaultIds } from '../../meme/lib/vault.mjs'
 import { standinFlagProblem } from '../../motion/lib/standin.mjs'
+import { mergeSpeech } from '../../audio/lib/music-duck.mjs'
+import { musicSettings } from '../../audio/lib/music-library.mjs'
 import { readCut } from './cut.mjs'
-import { fmtSource, fmtTimeline, rawStarts } from './timeline.mjs'
+import { fileSeconds } from './music.mjs'
+import { fmtSource, fmtTimeline, rawStarts, timelineStarts } from './timeline.mjs'
 
 // Messages for schema rules that encode a channel rule, so the reason is said, not just the field.
 const REASONS = {
@@ -59,15 +62,81 @@ function memeProblems(raw, { config, vault, where }) {
   return out
 }
 
-export function lint(raw, { config, vault = null, motion = [] }) {
+// Music cues that play under the voice without underVoice: true (the render holds them silent there). speech: the
+// timed voice as [{ start, end }] timeline seconds, or null before the voice is timed, when every beat with a voice
+// line counts as speech. A sting with no "to" is counted over its first beat only (its file's length is not known here).
+function musicOverlapWarnings(raw, read, speech, config) {
+  const cues = Array.isArray(raw?.music) ? raw.music : []
+  if (!cues.length || !read) return []
+  const settings = musicSettings(config)
+  const beats = timelineStarts(read)
+  const spans = speech ?? raw.beats.map((b, i) => (typeof b?.voice === 'string' && b.voice.trim() ? { start: beats[i].start, end: beats[i].end } : null)).filter(Boolean)
+  const talk = mergeSpeech(spans, speech ? settings.duck.minPauseSec : 0)
+  const out = []
+  cues.forEach((c, i) => {
+    if (c?.underVoice === true || !beats[c?.from - 1]) return
+    const start = beats[c.from - 1].start
+    const end = (beats[(c.to ?? c.from) - 1] ?? beats[c.from - 1]).end
+    let total = 0
+    let first = null
+    for (const t of talk) {
+      const len = Math.min(end, t.end) - Math.max(start, t.start)
+      if (len > 1e-9) {
+        total += len
+        first ??= Math.max(start, t.start)
+      }
+    }
+    if (first === null || total < settings.overlapWarnSec) return
+    const range = c.to && c.to !== c.from ? `beats ${c.from} to ${c.to}` : `beat ${c.from}`
+    out.push(`music cue ${i + 1} (${range}) plays under the voice from ${fmtTimeline(first)} for ${total.toFixed(1)} s without underVoice: true. It is held silent there. AGENTS.md: music under the voice only when the owner asks.`)
+  })
+  return out
+}
+
+// A music cue with an end ("to") whose track is shorter than the cue: the music stops while the cue still runs. fileSec(path):
+// the track's length, or null when it can't be read (a missing file is skipped; the build says so).
+function shortTrackWarnings(read, fileSec) {
+  const cues = read?.music ?? []
+  if (!cues.length) return []
+  const beats = timelineStarts(read)
+  const out = []
+  cues.forEach((c, i) => {
+    if (c.to === null || !beats[c.to - 1]) return
+    const file = read.media[c.src]
+    const len = file ? fileSec(file) : null
+    if (!Number.isFinite(len)) return
+    const start = beats[c.from - 1].start
+    const end = beats[c.to - 1].end
+    const stopsAt = start + (len - c.inSec)
+    if (stopsAt < end - 0.05) out.push(`music cue ${i + 1} (${c.from === c.to ? `beat ${c.from}` : `beats ${c.from} to ${c.to}`}): the track stops at ${fmtTimeline(Math.max(start, stopsAt))}; extend it (yt audio music extend) or shorten the cue`)
+  })
+  return out
+}
+
+// A beat marked ownSound plays its own sound (a game's tune): a voice line over it talks over the thing the beat is for.
+function ownSoundWarnings(raw, where) {
+  const beats = Array.isArray(raw?.beats) ? raw.beats : []
+  return beats.flatMap((b, i) => (b?.ownSound === true && typeof b.voice === 'string' && b.voice.trim() ? [`${where(i)}: has a voice line and is marked ownSound; its own sound is the point of the beat, so move the line to a beat next to it (the voice is mixed over the clip's sound at -12 dB)`] : []))
+}
+
+const defaultFileSec = file => {
+  try {
+    return existsSync(file) ? fileSeconds(file) : null
+  } catch {
+    return null
+  }
+}
+
+export function lint(raw, { config, vault = null, motion = [], speech = null, musicFileSec = defaultFileSec }) {
   const fps = Number.isInteger(raw?.fps) && raw.fps > 0 ? raw.fps : config.timeline.fps
   const starts = rawStarts(Array.isArray(raw?.beats) ? raw.beats : [], fps).map(s => s.start)
   const problems = validate('cut', raw).map(l => {
     // name the unknown field, which ajv keeps in params rather than the message
     return schemaProblem(raw, starts, l)
   })
+  let read = null
   try {
-    readCut(raw, { config })
+    read = readCut(raw, { config })
   } catch (e) {
     problems.push(...e.message.split('\n').slice(1).map(s => s.trim()).filter(Boolean))
   }
@@ -77,5 +146,6 @@ export function lint(raw, { config, vault = null, motion = [] }) {
     const bad = standinFlagProblem(shot)
     if (bad) problems.push(bad)
   }
-  return { problems: [...new Set(problems)] }
+  const warnings = [...musicOverlapWarnings(raw, read, speech, config), ...shortTrackWarnings(read, musicFileSec), ...ownSoundWarnings(raw, rawPlacer(raw, config))]
+  return { problems: [...new Set(problems)], warnings }
 }

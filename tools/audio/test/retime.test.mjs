@@ -171,7 +171,7 @@ test('the FCPXML voice clip sits at its beat timeline time and validates against
   const cut = readCut(plan.cut)
   const pieces = voicePieces(plan.cut, cut, voiceSpans(WORDS, PARAS, CUT.beats), CFG)
   const probe = { width: 1920, height: 1080, fps: 30, durationSec: 60, audioChannels: 2, audioRate: 48000 }
-  const { xml } = buildFcpxml(cut, { A: probe }, null, null, { file: '/m/voice.wav', sec: 10, channels: 1, rate: 48000, pieces })
+  const { xml } = buildFcpxml(cut, { A: probe }, null, { file: '/m/voice.wav', sec: 10, channels: 1, rate: 48000, pieces })
   assert.match(xml, /<asset id="r\d+" name="voice.wav" start="0s" duration="300\/30s" hasAudio="1" audioSources="1" audioChannels="1" audioRate="48000">/)
   // beat 3 "Ring" starts at frame 90 and its asset-clip starts at source frame 300; its piece starts lead-pre after it
   const ring = pieces[1]
@@ -223,7 +223,7 @@ test('a voice piece that starts after the timeline ends is a problem, not a sile
   const cut = readCut(plan.cut)
   const pieces = voicePieces(plan.cut, cut, voiceSpans(WORDS, PARAS, CUT.beats), CFG)
   const probe = { width: 1920, height: 1080, fps: 30, durationSec: 60, audioChannels: 2, audioRate: 48000 }
-  const { xml, problems } = buildFcpxml(cut, { A: probe }, null, null, { file: '/m/voice.wav', sec: 10, channels: 1, rate: 48000, pieces })
+  const { xml, problems } = buildFcpxml(cut, { A: probe }, null, { file: '/m/voice.wav', sec: 10, channels: 1, rate: 48000, pieces })
   assert.equal((xml.match(/name="Voice beat \d"/g) || []).length, 2)
   assert.equal(problems.length, 1)
   assert.match(problems[0], /^voice beat 4 "Pause" starts at \d+:\d+\.\d, after the timeline ends at \d+:\d+\.\d; it is not on the timeline/)
@@ -286,4 +286,86 @@ test('retime refuses a words file with no note of its recording', () => {
   const r = t.run('retime', bare)
   assert.equal(r.status, 1)
   assert.match(r.stderr, /run yt audio transcribe/)
+})
+
+// ---- sound cues follow the retime (spec workspace/features/sfx-follow-retime) ----
+// Before: Hook 0-2, Card 2-3, Ring 3-5, Pause 5-8, End 8-10. The retime grows Ring by 38 frames (1.267 s).
+const GROW = 38 / 30
+const r3 = (x) => Math.round(x * 1000) / 1000
+const withCues = (sfx) => ({ ...clone(CUT), sfx })
+// a sound library and an output folder (memes) with the cue files, so readCut finds them
+const cueRoot = mkdtempSync(join(tmpdir(), 'yt-retime-cues-'))
+mkdirSync(join(cueRoot, 'lib'))
+mkdirSync(join(cueRoot, 'out', 'memes'), { recursive: true })
+for (const f of ['a.wav', 'b.wav', 'c.wav', 'edge.wav', 'end.wav', 'last.wav', 'card.wav', 'pause.wav', 'click3.wav']) writeFileSync(join(cueRoot, 'lib', f), '')
+writeFileSync(join(cueRoot, 'out', 'memes', 'boing.mp3'), '')
+const CUECFG = { ...clone(defaults), paths: { ...defaults.paths, output: join(cueRoot, 'out') }, audio: { ...defaults.audio, sfx: { ...defaults.audio.sfx, dir: join(cueRoot, 'lib') } } }
+const CFGC = { ...CFG, config: CUECFG }
+
+test('retime --write moves the sound cues after a grown beat by its growth; cues before it and in it stay', () => {
+  const plan = retimePlan(withCues([
+    { at: 1, file: 'a.wav' },          // Hook, before the grown beat
+    { at: 4, file: 'b.wav' },          // Ring itself: it grows at its end, so the cue keeps its place
+    { at: 6, file: 'c.wav', gain: -9 }, // Pause, after it
+  ]), voiceSpans(WORDS, PARAS, CUT.beats), CFGC)
+  assert.deepEqual(plan.cut.sfx, [{ at: 1, file: 'a.wav' }, { at: 4, file: 'b.wav' }, { at: r3(6 + GROW), file: 'c.wav', gain: -9 }])
+  assert.deepEqual(plan.cues, [{ at: 6, to: r3(6 + GROW), beat: 4, file: 'c.wav' }])
+  assert.match(plan.report, /1 sound cue moves with its beat \(the first: c\.wav/)
+})
+
+test('a cue exactly at a beat boundary moves with the later beat; one at or past the end moves by the whole growth', () => {
+  const plan = retimePlan(withCues([{ at: 5, file: 'edge.wav' }, { at: 10, file: 'end.wav' }, { at: 9.5, file: 'last.wav' }]), voiceSpans(WORDS, PARAS, CUT.beats), CFGC)
+  assert.deepEqual(plan.cut.sfx.map((c) => c.at), [r3(5 + GROW), r3(10 + GROW), r3(9.5 + GROW)])
+  assert.deepEqual(plan.cues.map((c) => c.beat), [4, 6, 5])
+  assert.match(plan.report, /3 sound cues move with their beats/)
+})
+
+test('two grown beats: a cue after both moves by the sum', () => {
+  // the hook's line now runs 0.5 to 3 s: 0.25 + 2.5 + 0.3 = 3.05 s = 92 frames, the hook had 60
+  const spans = [{ beat: 1, from: 0.5, to: 3 }, { beat: 3, from: 3, to: 5.7 }, { beat: 4, from: 5.8, to: 7.3 }, { beat: 5, from: null, to: null }]
+  const plan = retimePlan(withCues([{ at: 2.5, file: 'card.wav' }, { at: 6, file: 'pause.wav' }]), spans, CFGC)
+  assert.deepEqual(plan.cut.sfx.map((c) => c.at), [r3(2.5 + 32 / 30), r3(6 + 32 / 30 + GROW)])
+})
+
+test('a meme sound and a studio pick move alike and keep every field', () => {
+  const plan = retimePlan(withCues([{ at: 6, file: 'boing.mp3', meme: 'boing', gain: 0 }, { at: 7, file: 'click3.wav', gain: -12, pitch: 2 }]), voiceSpans(WORDS, PARAS, CUT.beats), CFGC)
+  assert.deepEqual(plan.cut.sfx, [{ at: r3(6 + GROW), file: 'boing.mp3', meme: 'boing', gain: 0 }, { at: r3(7 + GROW), file: 'click3.wav', gain: -12, pitch: 2 }])
+  assert.equal(plan.cues[0].meme, 'boing')
+})
+
+test('no beat grows: no cue moves, and the report says nothing about cues', () => {
+  const short = say('It counts down.', 0.5).concat(say('Rings.', 3), say('Then a pause key.', 5.8))
+  const plan = retimePlan(withCues([{ at: 6, file: 'c.wav' }]), voiceSpans(short, PARAS, CUT.beats), CFGC)
+  assert.deepEqual(plan.cues, [])
+  assert.deepEqual(plan.cut.sfx, [{ at: 6, file: 'c.wav' }])
+  assert.doesNotMatch(plan.report, /sound cue/)
+})
+
+test('an at written as m:ss comes back as seconds when it moves, and is left as written when it does not', () => {
+  const plan = retimePlan(withCues([{ at: '0:01.5', file: 'a.wav' }, { at: '0:06', file: 'b.wav' }]), voiceSpans(WORDS, PARAS, CUT.beats), CFGC)
+  assert.deepEqual(plan.cut.sfx.map((c) => c.at), ['0:01.5', r3(6 + GROW)])
+})
+
+test('a source that runs short: a later cue moves by the real change of its beat start, not by needFrames', () => {
+  // A ends at 12.5 s, so Ring (in 10) can only reach 2.5 s = 75 frames: it grows 15 frames, not 38
+  const plan = retimePlan(withCues([{ at: 6, file: 'c.wav' }]), voiceSpans(WORDS, PARAS, CUT.beats), { ...CFGC, sourceLen: { A: 12.5 } })
+  const ring = plan.beats.find((b) => b.beat === 3)
+  assert.ok(ring.heldFrames > 0)
+  const before = timelineStarts(readCut(CUT, { config: CUECFG }))[3].start
+  const after = timelineStarts(readCut({ ...plan.cut, sfx: undefined }, { config: CUECFG }))[3].start
+  assert.equal(plan.cut.sfx[0].at, r3(6 + (after - before)))
+  assert.equal(after - before, 15 / 30)
+})
+
+test('sound-off still passes after a retime for a cue that sat on its picture change (it drifted before the fix)', async () => {
+  const { judgeCue } = await import('../../roughcut/lib/qa-sound.mjs')
+  const { DEFAULT_QA } = await import('../../roughcut/lib/qa-config.mjs')
+  const cfg = DEFAULT_QA.sound
+  // a picture change 0.5 s into Pause (5.5 s before), the cue 50 ms after it
+  const plan = retimePlan(withCues([{ at: 5.55, file: 'c.wav' }]), voiceSpans(WORDS, PARAS, CUT.beats), CFGC)
+  const change = timelineStarts(readCut({ ...plan.cut, sfx: undefined }, { config: CUECFG }))[3].start + 0.5
+  const t0 = change - 0.5
+  const counts = Array.from({ length: 31 }, (_, i) => (Math.abs(t0 + i / cfg.fps - change) < 0.5 / cfg.fps ? 10000 : 0))
+  assert.equal(judgeCue({ t: plan.cut.sfx[0].at, t0, counts, cfg }).ok, true)
+  assert.equal(judgeCue({ t: 5.55, t0, counts, cfg }).ok, false)
 })

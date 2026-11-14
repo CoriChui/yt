@@ -111,7 +111,7 @@ test('the voice recording folder is raw: no delete, no write', () => {
 })
 
 test('the heavy yt audio steps wait until the recording stops; the light ones do not', () => {
-  for (const c of ['yt audio transcribe voice/take1.wav', 'yt audio cleanup voice/take1.wav', 'yt audio loudness a.wav --fix', 'yt audio mixcheck export.mp4', 'yt audio mixcheck export.wav --json']) {
+  for (const c of ['yt audio transcribe voice/take1.wav', 'yt audio cleanup voice/take1.wav', 'yt audio loudness a.wav --fix', 'yt audio tighten', 'yt audio tighten cut.json --write', 'yt audio mixcheck export.mp4', 'yt audio mixcheck export.wav --json']) {
     assert.equal(decidePreBash(c, ctx({ recording: true })).decision, 'deny', c)
     assert.equal(decidePreBash(c, ctx()).decision, 'allow', c)
   }
@@ -134,6 +134,16 @@ test('a whole test suite waits until the recording stops; one named test file do
     assert.equal(decidePreBash(c, ctx()).decision, 'allow', c)
   }
   for (const c of ['npm test -- tools/roughcut/test/lint.test.mjs', 'node tools/core/run-tests.mjs tools/roughcut/test/lint.test.mjs', 'node --test tools/roughcut/test/lint.test.mjs']) {
+    assert.equal(decidePreBash(c, ctx({ recording: true })).decision, 'allow', c)
+  }
+})
+
+test("the music library's heavy steps wait until the recording stops; spots, find and apply --write do not", () => {
+  for (const c of ['yt audio music add x.wav --id u --title t', 'yt audio music inbox', 'yt audio music index', 'yt cut probe-music']) {
+    assert.equal(decidePreBash(c, ctx({ recording: true })).decision, 'deny', c)
+    assert.equal(decidePreBash(c, ctx()).decision, 'allow', c)
+  }
+  for (const c of ['yt audio music find calm', 'yt audio music spots', 'yt audio music apply --write']) {
     assert.equal(decidePreBash(c, ctx({ recording: true })).decision, 'allow', c)
   }
 })

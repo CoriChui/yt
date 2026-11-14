@@ -1,11 +1,16 @@
 #!/usr/bin/env node
 // yt audio cleanup <in> [--deess]                  the gentle voice chain (config audio.cleanup)
+// yt audio shape <file> [--tempo X] [--lift Y] [--pace pace.json]   Praat: tempo (0.85 to 1.15), pace per line, intonation lift (1 to 1.5), one piece at a time; writes <stem>.shape.wav
+// yt audio level <file>                            every line within audio.level.toleranceDb of the median line (at most maxDb), ramps in the silence; writes <stem>.level.wav
+// yt audio calibrate <voice> <words.json>          whisper's word starts against the voice's own onsets: the offset to set in audio.wordTiming
 // yt audio loudness <file> [--fix]                 measure against audio.targetLufs / peakDbtp; --fix normalizes
-// yt audio mixcheck <export.mp4|wav> [--json]     the finished export as a whole: loudness, true peak, range, loudest 3 s, long silences, clipping
+// yt audio mixcheck <export.mp4|wav> [--json]     the finished export as a whole: loudness, true peak, range, loudest 3 s, long silences, clipping,
+//                                                  and the cut's music: cues, cues under the voice, subscription tracks and their condition
 // yt audio transcribe <voice> [--glossary file]    words.json, srt and txt from whisper.cpp (audio.model)
 // yt audio script-check <words.json> [script.txt]  what was said against the script (default voiceover.txt)
 // yt audio script [cut.json]                      voiceover.txt (what the owner reads) and the cue sheet
 // yt audio retime <words.json> [--write]          each beat timed to its line in the recording; --write applies it
+// yt audio tighten [cut.json] [--write]          close the dead air after lines once the voice is timed: idle tails trimmed, moving tails sped up (<= audio.tighten.maxSpeed); proposal in <output>/audio/tighten.json; --write applies it
 // yt audio captions [words.json] [cut.json]       the final captions (config captions.srt) from the timed voice
 // yt audio picture [cut.json] [--draft]                     every number and name said is on screen at the word (config audio.pictureSync)
 // yt audio times [cut.json] [--draft]                       per motion shot, the start of each script word from the shot start (the scenes' `times` prop)
@@ -16,6 +21,12 @@
 // yt audio sfx apply [cut.json] [--write]                   show the studio's picks as cut list changes; --write saves them
 // yt audio sfx house [--max-len S] [--fade S] [--port N]   a local page to star the house sounds by kind, played as a build plays them
 // yt audio sfx house export <folder> [--kinds a,b] [--max-len S]   write the starred house sounds as numbered wav files with their licences
+// yt audio music add <file...> --id <uuid> --title <t> [--bpm N] [--moods a,b] [--genres a,b] [--edit-of <uuid> --target-sec S]   file Epidemic music, converted to 48 kHz with no clipping
+// yt audio music inbox | index | find <words...> [--bpm 80-110] [--min-sec S] [--limit N]   file browser downloads; convert and measure the music library; search it
+// yt audio music spots [cut.json] [--json]                 the places music fits by default (intro, breaks, end), by timeline time
+// yt audio music apply [cut.json] [--write]                the studio's music picks; --write puts them in the cut
+// yt audio music stems <track id> [--from <bundle>] [--keep a,b] [--as <name>]   file a track's stems; sum some into a new entry
+// yt audio music extend <track id> --sec S [--as <name>] [--epidemic]           a longer version, repeated from a matched bar
 //
 // Every output goes to <output>/audio/. Nothing is ever written into voice/ or another raw folder.
 import { spawnSync } from 'node:child_process';
@@ -23,13 +34,20 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { expandHome, loadConfig, resolveProjectRoot } from '../core/lib/project.mjs';
-import { checkWhisperModel } from '../doctor/lib/checks.mjs';
+import { expandHome, loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs';
+import { SHAPE_FIX, checkWhisperModel } from '../doctor/lib/checks.mjs';
 import { compare, formatCompare } from './lib/align.mjs';
 import { audioDir, cleanupArgs, fixArgs, measureArgs, dtwOn, modelPath, outputProblem, whisperArgs, whisperInputArgs } from './lib/args.mjs';
 import { splitCaptions, toSrt } from './lib/captions.mjs';
 import { formatReport, judge, parseLoudnorm } from './lib/loudness.mjs';
+import { baseStem, locate, locateWords, parsePositions, spanPositions } from './lib/lines.mjs';
+import { fmtDb, gainCurve, levelPlan, spreadDb } from './lib/level.mjs';
+import { RATE, decodeMono, lufsOf } from './lib/pcm.mjs';
+import { measureOffset, onsetAfterPause, windowLevels } from './lib/onset.mjs';
+import { checkShape, findShapePython, parsePace, runShape, shapePlan, shapedPositions } from './lib/shape.mjs';
+import { writeWav } from '../voice/lib/assemble.mjs';
 import { finalCaptions } from './lib/final-captions.mjs';
+import { tightenPlan, measureMotion } from './lib/tighten.mjs';
 import { loadTiming, matchSpans, retimePlan, timingFile, voicePieces, voiceSpans } from './lib/retime.mjs';
 import { readSource, sha256File, sourceFile, writeSource } from './lib/source.mjs';
 import { protect } from '../rec/lib/protect.mjs';
@@ -39,15 +57,17 @@ import { voiceoverScript } from './lib/script.mjs';
 import { checkGlossary, parseGlossary, wordsFromWhisper } from './lib/whisper.mjs';
 import { fmtTimeline, timelineStarts } from '../roughcut/lib/timeline.mjs';
 import { sfx, RECORDING } from './sfx.mjs';
+import { music } from './music.mjs';
 import { isRecording } from '../../hooks/lib/context.mjs';
-import { judgeMix, measureMix } from './lib/mixcheck.mjs';
+import { judgeMix, measureMix, musicChecks, musicIndexNote, musicRoots, unindexedMusic } from './lib/mixcheck.mjs';
+import { loadMusicIndex, musicLibrary, musicSettings } from './lib/music-library.mjs';
 import { shotWordTimes, wordTimesFile, writeWordTimes } from './lib/word-times.mjs';
 import { checkVoicePicture, draftLines, draftSpeech, linesHash } from './lib/picture-sync.mjs';
 import { motionListFor, shotsByBeat } from '../roughcut/lib/shot-beats.mjs';
 import { ocrCache } from '../roughcut/lib/ocr.mjs';
 import { sampleText } from '../roughcut/verify.mjs';
 
-const USAGE = 'usage: yt audio script [cut.json] | cleanup <in> [--deess] | loudness <file> [--fix] | mixcheck <export> [--json] | transcribe <voice> [--glossary file] | script-check <words.json> [script.txt] | retime <words.json> [cut.json] [--write] | captions [words.json] [cut.json] | picture [cut.json] [--draft] | times [cut.json] [--draft] | sfx list|check [cut.json]|index|inbox|find <words...> [--limit N]|apply [cut.json] [--write]|studio [cut.json] [--port N]';
+const USAGE = 'usage: yt audio script [cut.json] | cleanup <in> [--deess] | shape <file> [--tempo X] [--lift Y] [--pace pace.json] | level <file> | calibrate <voice> <words.json> | loudness <file> [--fix] | mixcheck <export> [--json] | transcribe <voice> [--glossary file] | script-check <words.json> [script.txt] | retime <words.json> [cut.json] [--write] | tighten [cut.json] [--write] | captions [words.json] [cut.json] | picture [cut.json] [--draft] | times [cut.json] [--draft] | sfx list|check [cut.json]|index|inbox|find <words...> [--limit N]|apply [cut.json] [--write]|studio [cut.json] [--port N] | music add|inbox|index|find|spots [cut.json] [--json]|apply [cut.json] [--write]|stems <id> [--from <bundle>] [--keep a,b]|extend <id> --sec S';
 
 function fail(msg) {
   console.error(`yt audio: ${msg}`);
@@ -89,8 +109,7 @@ function project() {
     fail(e.message);
   }
   if (!root) fail(`run yt audio in a video folder (no video.json in ${process.cwd()} or above)`);
-  const { config, errors } = loadConfig(root);
-  for (const e of errors) console.error(`yt audio: config problem, defaults used: ${e}`);
+  const { config } = loadConfigOrExit(root, 'yt audio');
   return { root, config };
 }
 
@@ -189,6 +208,7 @@ function mixcheck(ctx, argv) {
   } catch (e) {
     fail(e.message);
   }
+  checks.push(...mixMusic(ctx));
   const failed = checks.some((c) => c.level === 'fail');
   if (opt.json) {
     console.log(JSON.stringify({ file: src, pass: !failed, checks: checks.map(({ text, ...c }) => c) }, null, 2));
@@ -197,6 +217,34 @@ function mixcheck(ctx, argv) {
     console.log(failed ? 'FAIL' : checks.some((c) => c.level === 'warn') ? 'PASS with warnings' : 'PASS');
   }
   process.exitCode = failed ? 1 : 0;
+}
+
+/** The video's music lines for mixcheck: from its cut.json and the music index. No cut list or no music: none. */
+function mixMusic(ctx) {
+  const cutFile = path.join(ctx.root, 'cut.json');
+  if (!fs.existsSync(cutFile)) return [];
+  let cut;
+  try {
+    cut = JSON.parse(fs.readFileSync(cutFile, 'utf8'));
+  } catch (e) {
+    return [{ name: 'music', level: 'warn', text: `music       could not read ${cutFile}: ${e.message}` }];
+  }
+  if (!Array.isArray(cut?.music) || !cut.music.length) return [];
+  const lib = musicLibrary(ctx.config);
+  let index = null;
+  let why = null;
+  try {
+    index = loadMusicIndex(lib);
+    if (!index) why = 'there is no music index';
+  } catch (e) {
+    why = `the music index could not be read (${e.message})`;
+  }
+  // a cue from where subscription music lives that the index doesn't name counts as subscription music (the same notes
+  // yt packaging check prints); with no index at all, one line says so instead of naming every cue
+  const roots = musicRoots(ctx.config);
+  const checks = musicChecks({ cut, entries: index?.entries ?? [], today: new Date(), until: musicSettings(ctx.config).subscriptionUntil, roots: why ? [] : roots, base: ctx.root });
+  if (why && unindexedMusic(cut, [], roots, ctx.root).length) checks.push({ name: 'licence', level: 'warn', text: `licence     ${musicIndexNote(why)}` });
+  return checks;
 }
 
 function transcribe(ctx, argv) {
@@ -219,7 +267,13 @@ function transcribe(ctx, argv) {
     const w = run('whisper-cli', whisperArgs(wav, path.join(tmp, 'w'), ctx.config.audio, { model, terms }), 'brew install whisper-cpp');
     if (w.status !== 0) fail(`whisper-cli failed:\n${tail(w.stderr)}`);
     const wt = ctx.config.audio.wordTiming;
-    const words = wordsFromWhisper(JSON.parse(fs.readFileSync(path.join(tmp, 'w.json'), 'utf8')), dtwOn(ctx.config.audio) ? { offsetSec: wt.offsetSec ?? 0 } : {});
+    // the first word after a pause starts where the voice comes back in the recording, not at the end of the line before it
+    let onsetAfter = null;
+    if (dtwOn(ctx.config.audio)) {
+      const db = windowLevels(decodeMono(wav), RATE);
+      onsetAfter = (t0, t1) => onsetAfterPause(db, t0, t1);
+    }
+    const words = wordsFromWhisper(JSON.parse(fs.readFileSync(path.join(tmp, 'w.json'), 'utf8')), dtwOn(ctx.config.audio) ? { offsetSec: wt.offsetSec ?? 0, onsetAfter } : {});
     if (!words.length) fail('no speech found');
     const cues = splitCaptions(words);
     fs.writeFileSync(files.words, `${JSON.stringify(words, null, 1)}\n`);
@@ -345,7 +399,7 @@ function retime(ctx, argv) {
     fail(`${e.message}\nrun yt cut lint first`);
   }
   const saved = output(ctx, path.basename(timingFile(ctx.config)));
-  fs.writeFileSync(saved, `${JSON.stringify({ words: got.wordsFile, wordsHash: sha256File(got.wordsFile), recording: heardFrom, cut: file, lead: a.lead, tail: a.tail, spans, proposal: plan.beats.filter((b) => Object.keys(b.set).length), written: Boolean(opt.write && plan.changed) }, null, 1)}\n`);
+  fs.writeFileSync(saved, `${JSON.stringify({ words: got.wordsFile, wordsHash: sha256File(got.wordsFile), recording: heardFrom, cut: file, lead: a.lead, tail: a.tail, spans, proposal: plan.beats.filter((b) => Object.keys(b.set).length), cues: plan.cues, written: Boolean(opt.write && plan.changed) }, null, 1)}\n`);
   console.log(plan.report);
   console.log(`wrote ${saved}`);
   if (!plan.changed) console.log('cut.json already follows the voice');
@@ -354,6 +408,205 @@ function retime(ctx, argv) {
     fs.writeFileSync(file, `${JSON.stringify(plan.cut, null, 2)}\n`);
     console.log(`wrote ${file}`);
   }
+}
+
+// Closes the dead air after the lines, on the cut as it stands once the voice is timed. The proposal goes to
+// <output>/audio/tighten.json every time; cut.json changes only with --write.
+function tighten(ctx, argv) {
+  const { pos, opt } = parseArgs(argv, { write: 'bool' });
+  if (pos.length > 1) fail('usage: yt audio tighten [cut.json] [--write]');
+  if (isRecording(ctx.config, ctx.root)) fail(RECORDING);
+  let timing;
+  try {
+    timing = loadTiming(ctx.config, { voiceFile: voiceFile(ctx) });
+  } catch (e) {
+    fail(e.message);
+  }
+  if (!timing) fail(`no voice timed yet (no ${timingFile(ctx.config)}): run yt audio retime <words.json> first`);
+  const { file, raw } = readCutFile(ctx, pos[0]);
+  const a = ctx.config.audio;
+  let plan;
+  try {
+    plan = tightenPlan(raw, matchSpans(raw, timing.spans, { config: ctx.config }), { lead: timing.lead ?? a.lead, tail: timing.tail ?? a.tail, config: ctx.config, cfg: a.tighten, motion: measureMotion });
+  } catch (e) {
+    fail(`${e.message}\nrun yt cut lint first`);
+  }
+  const saved = output(ctx, 'tighten.json');
+  const written = Boolean(opt.write && plan.changed);
+  fs.writeFileSync(saved, `${JSON.stringify({ cut: file, settings: a.tighten, changes: plan.changes, skipped: plan.skipped, cues: plan.cues, written }, null, 1)}\n`);
+  console.log(plan.report);
+  console.log(`wrote ${saved}`);
+  if (!plan.changed) return;
+  if (!opt.write) {
+    console.log('cut.json not changed; run again with --write to apply');
+    return;
+  }
+  fs.writeFileSync(file, `${JSON.stringify(plan.cut, null, 2)}\n`);
+  console.log(`wrote ${file}; the approvals of the changed beats go stale until the owner approves them again`);
+}
+
+/** Where the lines of `file` sit: --lines (a report or lines file), else --words (one take, with the cut), else the files found by name. */
+function linesOf(ctx, file, opt, total) {
+  const dirs = ctx.config.paths?.output ? [audioDir(ctx.config)] : [];
+  const readJson = (f) => {
+    try {
+      return JSON.parse(fs.readFileSync(f, 'utf8'));
+    } catch (e) {
+      return fail(`could not read ${f}: ${e.message}`);
+    }
+  };
+  const words = opt.words ? input(ctx, opt.words) : null;
+  const saved = opt.lines ? input(ctx, opt.lines) : words ? null : locate(file, dirs);
+  if (saved) {
+    try {
+      return { file: saved, positions: parsePositions(readJson(saved)) };
+    } catch (e) {
+      fail(`${saved}: ${e.message}`);
+    }
+  }
+  const wordsFile = words ?? locateWords(file, dirs);
+  if (!wordsFile) fail(`no lines for ${file}: expected ${baseStem(file)}.json (yt voice assemble's report) or a ${baseStem(file)}.words.json next to it or in ${dirs[0] ?? 'the audio folder'}; or pass --lines <file> or --words <words.json>`);
+  const { raw } = readCutFile(ctx, opt.cut);
+  try {
+    const spans = voiceSpans(readWords(wordsFile), (raw.beats ?? []).map((b) => b.voice ?? ''), raw.beats ?? []);
+    return { file: wordsFile, positions: spanPositions(spans, { total }) };
+  } catch (e) {
+    return fail(`${e.message}\nrun yt cut lint first`);
+  }
+}
+
+const seconds = (file) => {
+  const r = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file], { encoding: 'utf8' });
+  const sec = Number(String(r.stdout ?? '').trim());
+  if (r.error || r.status !== 0 || !(sec > 0)) fail(`ffprobe could not read ${file}`);
+  return sec;
+};
+
+const LINE_FLAGS = { lines: 'val', words: 'val', cut: 'val' };
+
+/** Loudness of each line of the reading (ebur128), for the lines long enough to measure. */
+function measureLines(x, lines) {
+  const out = [];
+  const short = [];
+  for (const l of lines) {
+    const i0 = Math.max(0, Math.round(l.start * RATE));
+    const i1 = Math.min(x.length, Math.round(l.end * RATE));
+    const v = i1 - i0 > RATE * 0.4 ? lufsOf(x.subarray(i0, i1)) : null;
+    if (v == null) short.push(l.n);
+    else out.push({ n: l.n, lufs: v });
+  }
+  return { levels: out, short };
+}
+
+// Every line to the median line's loudness, line by line (a run of lines read in one take is levelled each on its own).
+function level(ctx, argv) {
+  const { pos, opt } = parseArgs(argv, LINE_FLAGS);
+  if (pos.length !== 1) fail('usage: yt audio level <file> [--lines file | --words words.json [--cut cut.json]]');
+  if (isRecording(ctx.config, ctx.root)) fail(RECORDING);
+  const cfg = ctx.config.audio.level;
+  const src = recording(ctx, pos[0]);
+  const out = output(ctx, `${stem(src)}.level.wav`, src);
+  let x;
+  try {
+    x = decodeMono(src);
+  } catch (e) {
+    fail(e.message);
+  }
+  const { file: from, positions } = linesOf(ctx, src, opt, x.length / RATE);
+  const lines = positions.lines.filter((l) => l.start < x.length / RATE);
+  const before = measureLines(x, lines);
+  if (!before.levels.length) fail('no line is long enough to measure (0.4 s and above)');
+  const plan = levelPlan(before.levels, cfg);
+  const db = new Map(plan.gains.map((g) => [g.n, g.db]));
+  const curve = gainCurve(x.length, RATE, lines.map((l) => ({ start: l.start, end: l.end, db: db.get(l.n) ?? 0 })), cfg.rampSec, x);
+  const y = new Float32Array(x.length);
+  let peak = 0;
+  for (let i = 0; i < x.length; i++) {
+    y[i] = x[i] * curve[i];
+    peak = Math.max(peak, Math.abs(y[i]));
+  }
+  writeWav(out, y);
+  const after = measureLines(y, lines);
+  const was = new Map(before.levels.map((l) => [l.n, l.lufs]));
+  console.log(`${before.levels.length} lines measured (from ${path.basename(from)}), median ${plan.median.toFixed(1)} LUFS, tolerance ${cfg.toleranceDb} dB, at most ${cfg.maxDb} dB either way`);
+  for (const g of plan.gains) console.log(`  line ${String(g.n).padStart(3)}  ${g.lufs.toFixed(1)} LUFS  ${fmtDb(g.db)} dB${Math.abs(g.wanted - g.db) > cfg.toleranceDb ? `  (wanted ${fmtDb(g.wanted)}; still ${Math.abs(g.wanted - g.db).toFixed(1)} dB off: retake it)` : ''}`);
+  if (!plan.gains.length) console.log('  every line is already within the tolerance');
+  if (before.short.length) console.log(`  not measured (under 0.4 s or silent): line ${before.short.join(', ')}`);
+  console.log(`spread of the lines (5th to 95th percentile): ${spreadDb(before.levels.map((l) => l.lufs)).toFixed(1)} dB before, ${spreadDb(after.levels.filter((l) => was.has(l.n)).map((l) => l.lufs)).toFixed(1)} dB after`);
+  if (peak > 0.999) console.log('  warning: a raised line reaches full scale; yt audio loudness --fix keeps the peak under its limit');
+  console.log(`wrote ${out}`);
+}
+
+// Praat, one piece at a time. Defaults are off: nothing changes unless a tempo, a lift or a pace file is given.
+function shape(ctx, argv) {
+  const { pos, opt } = parseArgs(argv, { tempo: 'val', lift: 'val', pace: 'val', ...LINE_FLAGS });
+  if (pos.length !== 1) fail('usage: yt audio shape <file> [--tempo X] [--lift Y] [--pace pace.json] [--lines file | --words words.json [--cut cut.json]]');
+  if (isRecording(ctx.config, ctx.root)) fail(RECORDING);
+  const cfg = ctx.config.audio.shape;
+  const tempo = opt.tempo === undefined ? cfg.tempo : Number(opt.tempo);
+  const lift = opt.lift === undefined ? cfg.lift : Number(opt.lift);
+  let pace = {};
+  if (opt.pace) {
+    try {
+      pace = parsePace(JSON.parse(fs.readFileSync(input(ctx, opt.pace), 'utf8')));
+    } catch (e) {
+      fail(`could not read the pace file ${opt.pace}: ${e.message}`);
+    }
+  }
+  try {
+    checkShape({ tempo, lift, pace }, cfg);
+  } catch (e) {
+    fail(e.message);
+  }
+  const python = findShapePython(ctx.config);
+  if (!python) fail(`Praat needs parselmouth, and no Python here has it.\nfix: ${SHAPE_FIX}`);
+  const src = recording(ctx, pos[0]);
+  const out = output(ctx, `${stem(src)}.shape.wav`, src);
+  const lines = output(ctx, `${stem(src)}.shape.lines.json`);
+  const total = seconds(src);
+  const { file: from, positions } = linesOf(ctx, src, opt, total);
+  const unknown = Object.keys(pace).filter((n) => !positions.lines.some((l) => String(l.n) === n));
+  if (unknown.length) fail(`the pace file names line ${unknown.join(', ')}, which is not a line of ${path.basename(from)} (lines ${positions.lines.map((l) => l.n).join(', ')})`);
+  const plan = shapePlan(positions, { tempo, lift, pace }, total);
+  if (!plan.pieces.length) fail('nothing to shape: tempo 1, lift 1 and no pace leave every line as it is. Pass --tempo, --lift or --pace.');
+  const part = out.replace(/\.wav$/, '.part.wav');
+  let result;
+  try {
+    result = runShape(python, plan, src, part);
+  } catch (e) {
+    fs.rmSync(part, { force: true });
+    fail(e.message);
+  }
+  fs.renameSync(part, out);
+  const moved = shapedPositions(positions, plan, result.shaped);
+  fs.writeFileSync(lines, `${JSON.stringify({ source: from, shaped: path.basename(src), tempo, lift, pace, ...moved }, null, 1)}\n`);
+  console.log(`tempo ${tempo}, lift ${lift}${Object.keys(pace).length ? `, pace for ${Object.keys(pace).length} lines` : ''}: ${result.shaped.length} of ${positions.pieces.length} pieces shaped (pitch range ${result.pitch_range_hz.join(' to ')} Hz)`);
+  for (const k of result.skipped) console.log(`  piece ${k.piece + 1} left as it was: ${k.why}`);
+  const e = moved.lines.reduce((m, l, i) => Math.max(m, Math.abs(l.start - positions.lines[i].start)), 0);
+  console.log(`  lines moved by up to ${e.toFixed(2)} s; their new places are in ${path.basename(lines)}, which yt audio level reads`);
+  console.log(`wrote ${out}`);
+}
+
+// What to set audio.wordTiming.offsetSec to: whisper's start of each word inside a line against where the voice comes back.
+function calibrate(ctx, argv) {
+  const { pos, opt } = parseArgs(argv, LINE_FLAGS);
+  if (pos.length !== 2) fail('usage: yt audio calibrate <voice> <words.json> [--lines file]');
+  if (isRecording(ctx.config, ctx.root)) fail(RECORDING);
+  const voice = input(ctx, pos[0]);
+  const words = readWords(input(ctx, pos[1]));
+  let x;
+  try {
+    x = decodeMono(voice);
+  } catch (e) {
+    fail(e.message);
+  }
+  const { positions } = linesOf(ctx, voice, opt, x.length / RATE);
+  const m = measureOffset(x, RATE, words, positions.lines);
+  if (!m.n) fail('no word to measure: no short quiet stretch before a word inside a line');
+  const old = ctx.config.audio.wordTiming?.offsetSec ?? 0;
+  const ms = (v) => `${v >= 0 ? '+' : ''}${Math.round(v * 1000)} ms`;
+  console.log(`${m.n} words inside lines. Whisper's start minus the voice's onset: median ${ms(m.median)} (positive is late), 10th to 90th percentile ${ms(m.p10)} to ${ms(m.p90)}`);
+  console.log(`audio.wordTiming.offsetSec is ${old} now. If these words were transcribed with it, set it to ${Math.round((old - m.median) * 1000) / 1000}.`);
 }
 
 // yt build runs this right before the timeline (config captions.script). Before the voice is timed it leaves
@@ -547,7 +800,7 @@ async function times(ctx, argv) {
   console.log(`yt audio times: ${words} word time(s) for ${Object.keys(shots).length} shot(s)${v.kind === 'draft' ? ' (draft voice, not a recording)' : ''}, wrote ${out}`);
 }
 
-const COMMANDS = { times, sfx: (ctx, argv) => sfx(ctx, argv, { fail, readCutFile, voiceFile }), picture, script, retime, captions, cleanup, loudness, mixcheck, transcribe, 'script-check': scriptCheck };
+const COMMANDS = { shape, level, calibrate, tighten, times, sfx: (ctx, argv) => sfx(ctx, argv, { fail, readCutFile, voiceFile }), music: (ctx, argv) => music(ctx, argv, { fail, readCutFile }), picture, script, retime, captions, cleanup, loudness, mixcheck, transcribe, 'script-check': scriptCheck };
 
 const [cmd, ...rest] = process.argv.slice(2);
 if (!Object.hasOwn(COMMANDS, cmd ?? '')) {
