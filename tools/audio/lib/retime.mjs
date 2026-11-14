@@ -296,23 +296,34 @@ export function retimePlan(raw, spans, { lead, tail, config = null, sourceLen = 
  * toTimeline(sec) }]. The piece starts lead seconds before the first word (never before the halfway point
  * from the line before) and ends tail seconds after the last (never past the halfway point to the next), and
  * is placed so its first word lands at the beat start plus voiceAt. Frames are timeline frames.
+ * A pair (voiceContinues, both halves heard) is one sentence: the first half ends at its last word, and the second half
+ * starts joinGap seconds (audio.joinGapSec) after it, with that much air before its first word, wherever the cut is.
  */
-export function voicePieces(raw, read, spans, { lead, tail, recordingSec = Infinity }) {
+export function voicePieces(raw, read, spans, { lead, tail, recordingSec = Infinity, joinGap = JOIN_GAP_SEC }) {
   const { fps } = read;
   const starts = timelineStarts(read);
   const heard = spans.filter((s) => s.from != null).sort((a, b) => a.from - b.from);
   const endFrame = Number.isFinite(recordingSec) ? Math.floor(recordingSec * fps + 1e-6) : Infinity;
+  const runs = voiceRuns(raw.beats);
+  const heardBeats = new Set(heard.map((s) => s.beat - 1));
+  const placed = new Map();
   return heard
     .map((s, k) => {
       const prev = heard[k - 1];
       const next = heard[k + 1];
       const i = s.beat - 1;
       const voiceAt = raw.beats[i].voiceAt ?? lead;
-      let srcFrame = Math.max(0, Math.round((s.from - Math.min(lead, voiceAt)) * fps));
+      // the first half of a heard pair has no tail; the second half follows it (placed first: it was read first)
+      const joinsNext = runs.continuedBy[i] >= 0 && heardBeats.has(runs.continuedBy[i]);
+      const after = runs.continues[i] >= 0 ? placed.get(runs.continues[i]) : undefined;
+      let srcFrame = Math.max(0, Math.round((s.from - (after ? Math.min(lead, joinGap) : Math.min(lead, voiceAt))) * fps));
       if (prev) srcFrame = Math.max(srcFrame, Math.round(((prev.to + s.from) / 2) * fps));
-      let end = Math.min(endFrame, Math.round((s.to + tail) * fps));
+      let end = Math.min(endFrame, Math.round((s.to + (joinsNext ? 0 : tail)) * fps));
       if (next) end = Math.min(end, Math.round(((s.to + next.from) / 2) * fps));
-      const startFrame = Math.max(starts[i].startFrame, Math.round(starts[i].startFrame + voiceAt * fps - (s.from * fps - srcFrame)));
+      const startFrame = after
+        ? Math.max(0, Math.round(after.startFrame + (after.to * fps - after.srcFrame) + joinGap * fps - (s.from * fps - srcFrame)))
+        : Math.max(starts[i].startFrame, Math.round(starts[i].startFrame + voiceAt * fps - (s.from * fps - srcFrame)));
+      placed.set(i, { startFrame, srcFrame, to: s.to });
       return {
         beat: s.beat,
         voice: s.voice,

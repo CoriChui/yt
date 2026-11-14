@@ -45,7 +45,7 @@ export function tightenPlan(raw, spans, { lead, tail, config = null, cfg = confi
   const { fps } = read;
   const starts = timelineStarts(read);
   const cut = JSON.parse(JSON.stringify(raw));
-  const pieces = voicePieces(raw, read, spans, { lead, tail }).map((p) => ({ beat: p.beat, start: p.toTimeline(p.from), end: p.toTimeline(p.to) })).sort((a, b) => a.start - b.start);
+  const pieces = voicePieces(raw, read, spans, { lead, tail, joinGap: config?.audio?.joinGapSec }).map((p) => ({ beat: p.beat, start: p.toTimeline(p.from), end: p.toTimeline(p.to) })).sort((a, b) => a.start - b.start);
   const cueAts = (Array.isArray(raw.sfx) ? raw.sfx : []).map((c) => parseTime(c.at, 'at'));
   const changes = [];
   const skipped = [];

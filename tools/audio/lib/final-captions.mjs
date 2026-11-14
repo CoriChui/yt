@@ -11,9 +11,9 @@ import { timelineStarts } from '../../roughcut/lib/timeline.mjs';
  * words: the transcript. raw / read: the cut list as written and as readCut reads it. spans: the voice timing.
  * Returns { cues: [{ start, end, lines }] in timeline seconds, dropped: [words not on the timeline] }.
  */
-export function finalCaptions(words, raw, read, spans, { lead, tail, slack }) {
+export function finalCaptions(words, raw, read, spans, { lead, tail, slack, joinGap }) {
   const { fps } = read;
-  const pieces = voicePieces(raw, read, spans, { lead, tail });
+  const pieces = voicePieces(raw, read, spans, { lead, tail, joinGap });
   const starts = timelineStarts(read);
   const groups = new Map();
   const dropped = [];
