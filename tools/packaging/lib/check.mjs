@@ -128,7 +128,7 @@ const tokens = (s) => String(s ?? '').toLowerCase().replace(/[‘’']/g, '').ma
  * not given. null when the beat's line was not heard.
  */
 function saidAt(raw, read, voice, i, k, n) {
-  const pieces = voicePieces(raw, read, voice.spans, { lead: voice.lead, tail: voice.tail });
+  const pieces = voicePieces(raw, read, voice.spans, { lead: voice.lead, tail: voice.tail, joinGap: voice.joinGap });
   const p = pieces.find((x) => x.beat === i + 1);
   if (!p) return null;
   const inSpan = (voice.words ?? []).filter((w) => w.start >= p.from - 1e-6 && w.start <= p.to + 1e-6 && tokens(w.word).length);

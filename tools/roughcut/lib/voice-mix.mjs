@@ -9,6 +9,7 @@ import path from 'node:path';
 import { expandHome } from '../../core/lib/project.mjs';
 import { loadTiming, matchSpans, timingFile, voicePieces } from '../../audio/lib/retime.mjs';
 import { fmtTimeline, timelineStarts } from './timeline.mjs';
+import { voiceRuns } from './voice-runs.mjs';
 
 /** An audio file's length, channels and rate. */
 export function probeAudio(file) {
@@ -43,13 +44,19 @@ export function voicePlan({ root, config, raw }, read) {
   const a = probeAudio(file);
   const lead = timing.lead ?? config.audio.lead;
   const tail = timing.tail ?? config.audio.tail;
-  const pieces = voicePieces(raw, read, matchSpans(raw, timing.spans, { config }), { lead, tail, recordingSec: a.durationSec });
+  const pieces = voicePieces(raw, read, matchSpans(raw, timing.spans, { config }), { lead, tail, recordingSec: a.durationSec, joinGap: config.audio?.joinGapSec });
+  return { file, sec: a.durationSec, channels: a.channels, rate: a.rate, pieces, warnings: overrunWarnings(pieces, raw, read) };
+}
+
+/** The lines that run past their beat, as messages; a run-on line (lib/voice-runs.mjs) only past its reading's last beat. */
+export function overrunWarnings(pieces, raw, read) {
   const ends = timelineStarts(read);
-  const warnings = pieces
-    .map((p) => ({ p, over: p.toTimeline(p.to) - ends[p.beat - 1].end }))
+  const runs = voiceRuns(raw.beats);
+  const last = (i) => (runs.reading[i] >= 0 ? Math.max(i, runs.readingEnd[runs.reading[i]]) : i);
+  return pieces
+    .map((p) => ({ p, over: p.toTimeline(p.to) - ends[last(p.beat - 1)].end }))
     .filter((x) => x.over > 0)
     .map((x) => `beat ${x.p.beat} at ${fmtTimeline(ends[x.p.beat - 1].start)}: its line runs ${x.over.toFixed(1)} s past the beat; run yt audio retime --write`);
-  return { file, sec: a.durationSec, channels: a.channels, rate: a.rate, pieces, warnings };
 }
 
 const num = (x) => String(Number(x.toFixed(6)));

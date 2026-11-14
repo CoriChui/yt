@@ -1,6 +1,7 @@
 // A fingerprint of what the viewer sees and hears in a cut. Per beat, in order, the values as the cut list
 // reads them (so "in": 4 and "in": "0:04" are the same): the recording's path and the span taken from it
-// (a pad that moves the start counts), speed, mute, push-in, graphic or footage, the voice line and where it starts (voiceAt). A
+// (a pad that moves the start counts), speed, mute, push-in, graphic or footage, the voice line and where it starts (voiceAt),
+// ownSound, and a run-on line's voiceSpan and voiceContinues (these four only once set; the last two on a placeholder too). A
 // placeholder counts with its length and the text its slate draws (scene, label, note, see slate.mjs). A
 // beat with a motion shot counts that shot's composition and props, defaults included, and its engine once it is
 // one other than the default (so a list written before engines existed keeps its fingerprint). The cut's music
@@ -21,6 +22,9 @@ const stable = (v) => (Array.isArray(v) ? v.map(stable) : v && typeof v === 'obj
 const sha = (v) => crypto.createHash('sha256').update(JSON.stringify(stable(v))).digest('hex')
 const mediaPath = (cut, key) => (typeof cut.media?.[key] === 'string' ? expandHome(cut.media[key]) : null)
 
+// a run-on voice line (lib/voice-runs.mjs) moves voice across beats; only once set, so older cuts keep their fingerprint
+const runOn = (b) => ({ ...(b?.voiceSpan !== undefined ? { voiceSpan: b.voiceSpan } : {}), ...(b?.voiceContinues === true ? { voiceContinues: true } : {}) })
+
 /** What one beat shows and plays, normalized. motionShot: the shot that draws it, with the list's defaults. */
 function seen(cut, b, motionShot) {
   const span = rawSpan(b)
@@ -34,7 +38,7 @@ function seen(cut, b, motionShot) {
     : null
   if (b?.placeholder !== undefined) {
     const slate = slateText({ scene: String(b.scene ?? ''), label: String(b.label ?? ''), note: String(b.note ?? '') })
-    return { placeholder: span ? span.durSec : String(b.placeholder), slate, shot }
+    return { placeholder: span ? span.durSec : String(b.placeholder), slate, shot, ...runOn(b) }
   }
   return {
     src: mediaPath(cut, b?.src) ?? `unknown ${b?.src}`,
@@ -48,6 +52,7 @@ function seen(cut, b, motionShot) {
     // only once set, so cuts made before yt audio retime keep their fingerprint
     ...(b?.voiceAt !== undefined ? { voiceAt: b.voiceAt } : {}),
     ...(b?.ownSound === true ? { ownSound: true } : {}),
+    ...runOn(b),
     shot,
   }
 }

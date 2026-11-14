@@ -634,7 +634,7 @@ function captions(ctx, argv) {
   let r;
   try {
     const read = readCut(raw, { config: ctx.config });
-    r = finalCaptions(words, raw, read, matchSpans(raw, timing.spans, { config: ctx.config }), { lead: timing.lead ?? a.lead, tail: timing.tail ?? a.tail, slack: a.captionSlack });
+    r = finalCaptions(words, raw, read, matchSpans(raw, timing.spans, { config: ctx.config }), { lead: timing.lead ?? a.lead, tail: timing.tail ?? a.tail, slack: a.captionSlack, joinGap: a.joinGapSec });
   } catch (e) {
     fail(e.message);
   }
@@ -716,7 +716,7 @@ function placeVoice(ctx, raw, v) {
   try {
     read = readCut(raw, { config: ctx.config });
     const spans = v.timing ? matchSpans(raw, v.timing.spans, { config: ctx.config }) : voiceSpans(v.words, raw.beats.map((b) => b.voice ?? ''), raw.beats);
-    pieces = voicePieces(raw, read, spans, { lead: v.timing?.lead ?? a.lead, tail: v.timing?.tail ?? a.tail });
+    pieces = voicePieces(raw, read, spans, { lead: v.timing?.lead ?? a.lead, tail: v.timing?.tail ?? a.tail, joinGap: a.joinGapSec });
   } catch (e) {
     fail(e.message);
   }

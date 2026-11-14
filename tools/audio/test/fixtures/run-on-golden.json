@@ -1,0 +1,604 @@
+{
+ "script": {
+  "text": "It counts down.\n\nWhen it reaches zero, it rings loudly.\n\nThen a pause key.\n\nThis one runs out of source quickly.\n\nThat is the whole thing, start to finish.\n\nNobody reads this one.\n",
+  "cues": "# Voiceover cues\n\n6 voice lines over 8 beats. Times are timeline times. A line over 180 wpm is flagged too fast: shorten it or lengthen the beat.\n\n| Time | Beat | Length | Words | WPM | Flags | Line |\n| --- | --- | --- | --- | --- | --- | --- |\n| 0:00.0 | 1 Hook | 2.0 s | 3 | 90 |  | It counts down. |\n| 0:02.0 | 2 Card | 1.0 s | 0 | - | silent |  |\n| 0:03.0 | 3 Ring | 2.5 s | 7 | 168 |  | When it reaches zero, it rings loudly. |\n| 0:05.5 | 4 Pause | 3.0 s | 4 | 80 |  | Then a pause key. |\n| 0:08.5 | 5 Short | 1.0 s | 7 | 420 | too fast | This one runs out of source quickly. |\n| 0:09.5 | 6 Tune | 2.0 s | 0 | - | silent |  |\n| 0:11.5 | 7 End | 2.0 s | 8 | 240 | too fast | That is the whole thing, start to finish. |\n| 0:13.5 | 8 Never | 6.0 s | 4 | 40 |  | Nobody reads this one. |\n",
+  "lines": [
+   {
+    "beat": 1,
+    "label": "Hook",
+    "start": 0,
+    "length": 2,
+    "voice": "It counts down.",
+    "words": 3,
+    "wpm": 90,
+    "flags": []
+   },
+   {
+    "beat": 2,
+    "label": "Card",
+    "start": 2,
+    "length": 1,
+    "voice": "",
+    "words": 0,
+    "wpm": null,
+    "flags": [
+     "silent"
+    ]
+   },
+   {
+    "beat": 3,
+    "label": "Ring",
+    "start": 3,
+    "length": 2.5,
+    "voice": "When it reaches zero, it rings loudly.",
+    "words": 7,
+    "wpm": 168,
+    "flags": []
+   },
+   {
+    "beat": 4,
+    "label": "Pause",
+    "start": 5.5,
+    "length": 3,
+    "voice": "Then a pause key.",
+    "words": 4,
+    "wpm": 80,
+    "flags": []
+   },
+   {
+    "beat": 5,
+    "label": "Short",
+    "start": 8.5,
+    "length": 1,
+    "voice": "This one runs out of source quickly.",
+    "words": 7,
+    "wpm": 420,
+    "flags": [
+     "too fast"
+    ]
+   },
+   {
+    "beat": 6,
+    "label": "Tune",
+    "start": 9.5,
+    "length": 2,
+    "voice": "",
+    "words": 0,
+    "wpm": null,
+    "flags": [
+     "silent"
+    ]
+   },
+   {
+    "beat": 7,
+    "label": "End",
+    "start": 11.5,
+    "length": 2,
+    "voice": "That is the whole thing, start to finish.",
+    "words": 8,
+    "wpm": 240,
+    "flags": [
+     "too fast"
+    ]
+   },
+   {
+    "beat": 8,
+    "label": "Never",
+    "start": 13.5,
+    "length": 6,
+    "voice": "Nobody reads this one.",
+    "words": 4,
+    "wpm": 40,
+    "flags": []
+   }
+  ]
+ },
+ "estimate": [
+  {
+   "n": 1,
+   "start": 0,
+   "end": 1.3409090909090908,
+   "lineStart": 0.25,
+   "beatEnd": 2,
+   "over": 0
+  },
+  null,
+  {
+   "n": 3,
+   "start": 3,
+   "end": 5.795454545454545,
+   "lineStart": 3.25,
+   "beatEnd": 5.5,
+   "over": 0.29545454545454497
+  },
+  {
+   "n": 4,
+   "start": 5.5,
+   "end": 7.204545454545455,
+   "lineStart": 5.75,
+   "beatEnd": 8.5,
+   "over": 0
+  },
+  {
+   "n": 5,
+   "start": 8.5,
+   "end": 11.295454545454545,
+   "lineStart": 8.75,
+   "beatEnd": 9.5,
+   "over": 1.795454545454545
+  },
+  null,
+  {
+   "n": 7,
+   "start": 11.5,
+   "end": 14.65909090909091,
+   "lineStart": 11.75,
+   "beatEnd": 13.5,
+   "over": 1.15909090909091
+  },
+  {
+   "n": 8,
+   "start": 13.5,
+   "end": 15.204545454545455,
+   "lineStart": 13.75,
+   "beatEnd": 19.5,
+   "over": 0
+  }
+ ],
+ "retime": {
+  "cut": {
+   "name": "Golden",
+   "fps": 30,
+   "media": {
+    "A": "/m/a.mp4",
+    "B": "/m/b.mp4"
+   },
+   "beats": [
+    {
+     "label": "Hook",
+     "src": "A",
+     "in": 0,
+     "dur": 2,
+     "voice": "It counts down.",
+     "voiceAt": 0.25
+    },
+    {
+     "label": "Card",
+     "placeholder": 1
+    },
+    {
+     "label": "Ring",
+     "src": "A",
+     "in": 10,
+     "dur": 2.5,
+     "voice": "When it reaches zero, it rings loudly.",
+     "voiceAt": 0.25,
+     "speed": 0.7653,
+     "speedBy": {
+      "by": "retime",
+      "speed": 0.7653
+     }
+    },
+    {
+     "label": "Pause",
+     "src": "A",
+     "in": 12.5,
+     "dur": 3,
+     "voice": "Then a pause key.",
+     "voiceAt": 0.25
+    },
+    {
+     "label": "Short",
+     "src": "B",
+     "in": 8,
+     "dur": 1.5,
+     "voice": "This one runs out of source quickly.",
+     "voiceAt": 0.25
+    },
+    {
+     "label": "Tune",
+     "src": "B",
+     "in": 2,
+     "dur": 2,
+     "ownSound": true
+    },
+    {
+     "label": "End",
+     "placeholder": 3.6667,
+     "voice": "That is the whole thing, start to finish.",
+     "voiceAt": 0.25
+    },
+    {
+     "label": "Never",
+     "src": "A",
+     "in": 40,
+     "dur": 6,
+     "voice": "Nobody reads this one."
+    }
+   ]
+  },
+  "beats": [
+   {
+    "beat": 1,
+    "heard": true,
+    "needFrames": 50,
+    "addFrames": 0,
+    "heldFrames": 0,
+    "set": {
+     "voiceAt": [
+      null,
+      0.25
+     ]
+    }
+   },
+   {
+    "beat": 3,
+    "heard": true,
+    "needFrames": 98,
+    "addFrames": 23,
+    "heldFrames": 0,
+    "slowed": true,
+    "set": {
+     "voiceAt": [
+      null,
+      0.25
+     ],
+     "speed": [
+      null,
+      0.7653
+     ],
+     "speedBy": [
+      null,
+      {
+       "by": "retime",
+       "speed": 0.7653
+      }
+     ]
+    }
+   },
+   {
+    "beat": 4,
+    "heard": true,
+    "needFrames": 62,
+    "addFrames": 0,
+    "heldFrames": 0,
+    "set": {
+     "voiceAt": [
+      null,
+      0.25
+     ]
+    }
+   },
+   {
+    "beat": 5,
+    "heard": true,
+    "needFrames": 98,
+    "addFrames": 15,
+    "heldFrames": 53,
+    "set": {
+     "voiceAt": [
+      null,
+      0.25
+     ],
+     "dur": [
+      1,
+      1.5
+     ]
+    }
+   },
+   {
+    "beat": 7,
+    "heard": true,
+    "needFrames": 110,
+    "addFrames": 50,
+    "heldFrames": 0,
+    "set": {
+     "voiceAt": [
+      null,
+      0.25
+     ],
+     "placeholder": [
+      2,
+      3.6667
+     ]
+    }
+   },
+   {
+    "beat": 8,
+    "heard": false,
+    "needFrames": 0,
+    "addFrames": 0,
+    "heldFrames": 0,
+    "set": {}
+   }
+  ],
+  "report": "beat 3 \"Ring\" at 0:03.0: line 2.70 s + lead 0.25 + tail 0.30 needs 3.25 s, the beat is 2.50 s and beat 4 goes on from the same recording, so it plays slower instead of longer: speed 1 -> 0.7653 (+23 frames, its source range stays the same)\nbeat 5 \"Short\" at 0:08.5: line 2.70 s + lead 0.25 + tail 0.30 needs 3.25 s, the beat is 1.00 s: +15 frames (dur 1 -> 1.5); source B ends at 9.5 s: 53 frames short; extend the shot, shorten the line or hold the last frame in Resolve\nbeat 7 \"End\" at 0:11.5: line 3.10 s + lead 0.25 + tail 0.30 needs 3.65 s, the beat is 2.00 s: +50 frames (placeholder 2 -> 3.6667)\nbeat 8 \"Never\" at 0:13.5: its line was not heard in the recording; unchanged\nvoiceAt 0.25 s (the lead) set on 5 beats\nthe cut grows from 0:19.5 to 0:22.4",
+  "changed": true
+ },
+ "pieces": [
+  {
+   "beat": 1,
+   "voice": "It counts down.",
+   "from": 0.5,
+   "to": 1.6,
+   "srcFrame": 8,
+   "durFrames": 49,
+   "startFrame": 1,
+   "firstWord": 0.266667
+  },
+  {
+   "beat": 3,
+   "voice": "When it reaches zero, it rings loudly.",
+   "from": 3,
+   "to": 5.7,
+   "srcFrame": 83,
+   "durFrames": 96,
+   "startFrame": 91,
+   "firstWord": 3.266667
+  },
+  {
+   "beat": 4,
+   "voice": "Then a pause key.",
+   "from": 6.2,
+   "to": 7.7,
+   "srcFrame": 179,
+   "durFrames": 61,
+   "startFrame": 189,
+   "firstWord": 6.533333
+  },
+  {
+   "beat": 5,
+   "voice": "This one runs out of source quickly.",
+   "from": 9,
+   "to": 11.7,
+   "srcFrame": 263,
+   "durFrames": 97,
+   "startFrame": 279,
+   "firstWord": 9.533333
+  },
+  {
+   "beat": 7,
+   "voice": "That is the whole thing, start to finish.",
+   "from": 14,
+   "to": 17.1,
+   "srcFrame": 413,
+   "durFrames": 109,
+   "startFrame": 384,
+   "firstWord": 13.033333
+  }
+ ],
+ "captions": {
+  "cues": [
+   {
+    "start": 0.26666666666666666,
+    "end": 1.3666666666666667,
+    "lines": [
+     "It counts down."
+    ]
+   },
+   {
+    "start": 3.2666666666666666,
+    "end": 5.966666666666667,
+    "lines": [
+     "When it reaches zero, it rings loudly."
+    ]
+   },
+   {
+    "start": 6.533333333333333,
+    "end": 8.033333333333333,
+    "lines": [
+     "Then a pause key."
+    ]
+   },
+   {
+    "start": 9.533333333333333,
+    "end": 10.966666666666667,
+    "lines": [
+     "This one runs out"
+    ]
+   },
+   {
+    "start": 11.133333333333333,
+    "end": 12.233333333333333,
+    "lines": [
+     "of source quickly."
+    ]
+   },
+   {
+    "start": 13.033333333333333,
+    "end": 16.133333333333333,
+    "lines": [
+     "That is the whole thing, start to finish."
+    ]
+   }
+  ],
+  "dropped": []
+ },
+ "tighten": {
+  "cut": {
+   "name": "Golden",
+   "fps": 30,
+   "media": {
+    "A": "/m/a.mp4",
+    "B": "/m/b.mp4"
+   },
+   "beats": [
+    {
+     "label": "Hook",
+     "src": "A",
+     "in": 0,
+     "dur": 1.7334,
+     "voice": "It counts down.",
+     "voiceAt": 0.25
+    },
+    {
+     "label": "Card",
+     "placeholder": 1
+    },
+    {
+     "label": "Ring",
+     "src": "A",
+     "in": 10,
+     "dur": 2.5,
+     "voice": "When it reaches zero, it rings loudly.",
+     "voiceAt": 0.25,
+     "speed": 0.7653,
+     "speedBy": {
+      "by": "retime",
+      "speed": 0.7653
+     }
+    },
+    {
+     "label": "Pause",
+     "src": "A",
+     "in": 12.5,
+     "dur": 2.1334,
+     "voice": "Then a pause key.",
+     "voiceAt": 0.25
+    },
+    {
+     "label": "Short",
+     "src": "B",
+     "in": 8,
+     "dur": 1.5,
+     "voice": "This one runs out of source quickly.",
+     "voiceAt": 0.25
+    },
+    {
+     "label": "Tune",
+     "src": "B",
+     "in": 2,
+     "dur": 2,
+     "ownSound": true
+    },
+    {
+     "label": "End",
+     "placeholder": 3.6667,
+     "voice": "That is the whole thing, start to finish.",
+     "voiceAt": 0.25
+    },
+    {
+     "label": "Never",
+     "src": "A",
+     "in": 40,
+     "dur": 6,
+     "voice": "Nobody reads this one."
+    }
+   ]
+  },
+  "changes": [
+   {
+    "beat": 1,
+    "label": "Hook",
+    "at": 1.733,
+    "action": "trim",
+    "trimSec": 0.267,
+    "savedSec": 0.267,
+    "tailMotion": 0.1,
+    "gapBefore": 1.9,
+    "gapAfter": 1.633,
+    "why": "the tail is idle (mean frame change 0.10, under 0.3): trimmed 0.27 s",
+    "set": {
+     "dur": [
+      2,
+      1.7334
+     ]
+    }
+   },
+   {
+    "beat": 4,
+    "label": "Pause",
+    "at": 8.4,
+    "action": "trim",
+    "trimSec": 0.867,
+    "savedSec": 0.867,
+    "tailMotion": 0.1,
+    "gapBefore": 1.5,
+    "gapAfter": 0.633,
+    "why": "the tail is idle (mean frame change 0.10, under 0.3): trimmed 0.87 s",
+    "set": {
+     "dur": [
+      3,
+      2.1334
+     ]
+    }
+   }
+  ],
+  "skipped": [
+   {
+    "beat": 5,
+    "label": "Short",
+    "at": 10.767,
+    "gap": 0.8,
+    "why": "no room: keepSec after the voice leaves 0.00 s to take"
+   }
+  ],
+  "report": "0:01.7  beat 1 \"Hook\": the tail is idle (mean frame change 0.10, under 0.3): trimmed 0.27 s; the pause to the next line goes from 1.90 s to 1.63 s\n0:08.4  beat 4 \"Pause\": the tail is idle (mean frame change 0.10, under 0.3): trimmed 0.87 s; the pause to the next line goes from 1.50 s to 0.63 s\n0:10.8  beat 5 \"Short\": left alone, no room: keepSec after the voice leaves 0.00 s to take (the pause to the next line is 0.80 s)\n2 beats change, the cut goes from 0:22.4 to 0:21.3"
+ },
+ "booth": [
+  {
+   "n": 1,
+   "beat": 1,
+   "label": "Hook",
+   "slug": "hook",
+   "text": "It counts down.",
+   "slotStart": 0.25,
+   "slotEnd": 1.7
+  },
+  {
+   "n": 2,
+   "beat": 3,
+   "label": "Ring",
+   "slug": "ring",
+   "text": "When it reaches zero, it rings loudly.",
+   "slotStart": 3.25,
+   "slotEnd": 5.2
+  },
+  {
+   "n": 3,
+   "beat": 4,
+   "label": "Pause",
+   "slug": "pause",
+   "text": "Then a pause key.",
+   "slotStart": 5.75,
+   "slotEnd": 8.2
+  },
+  {
+   "n": 4,
+   "beat": 5,
+   "label": "Short",
+   "slug": "short",
+   "text": "This one runs out of source quickly.",
+   "slotStart": 8.75,
+   "slotEnd": 9.25
+  },
+  {
+   "n": 5,
+   "beat": 7,
+   "label": "End",
+   "slug": "end",
+   "text": "That is the whole thing, start to finish.",
+   "slotStart": 11.75,
+   "slotEnd": 13.2
+  },
+  {
+   "n": 6,
+   "beat": 8,
+   "label": "Never",
+   "slug": "never",
+   "text": "Nobody reads this one.",
+   "slotStart": 13.75,
+   "slotEnd": 19.2
+  }
+ ],
+ "hashes": [
+  "d28fc178f85c05bd",
+  "e31868f89d31e726",
+  "ca8c1608a66c87ff",
+  "a37b0ee883d8c72e",
+  "73571979196ecabb",
+  "95186dcd7d01b321",
+  "d44cdd0725c75586",
+  "a61f5357c258e967"
+ ]
+}

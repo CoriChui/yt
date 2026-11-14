@@ -83,7 +83,7 @@ function timedVoice(root, config, raw) {
     } catch {
       words = null;
     }
-    return { voice: { spans: matchSpans(raw, t.spans, { config }), words, lead: t.lead ?? config.audio.lead, tail: t.tail ?? config.audio.tail }, problem: null };
+    return { voice: { spans: matchSpans(raw, t.spans, { config }), words, lead: t.lead ?? config.audio.lead, tail: t.tail ?? config.audio.tail, joinGap: config.audio.joinGapSec }, problem: null };
   } catch (e) {
     return { voice: null, problem: e.message };
   }

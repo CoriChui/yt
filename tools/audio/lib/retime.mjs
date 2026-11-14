@@ -5,6 +5,9 @@
 // out, or the slate stays up longer for a placeholder. A beat that is one slice of a continuous recording (the next
 // beat goes on from where it ends) would replay that footage if it grew, so it plays slower instead, down to
 // audio.fit.minSpeed (1 turns that off), and is marked speedBy retime; an ownSound beat is never slowed. It never writes; yt audio retime --write does.
+// A run-on line (voiceSpan, lib/voice-runs.mjs) is fitted over its whole group, and a pair (voiceContinues) as one reading
+// with audio.joinGapSec between its halves: the extra frames are shared by the beats in proportion to their length, or,
+// when that would replay a slice of one recording, every beat plays slower by the same factor.
 // voicePieces cuts the recording into one piece per voiced beat, placed on the timeline frames, so the
 // FCPXML voice track and the final captions sit at the same times.
 import fs from 'node:fs';
@@ -14,9 +17,12 @@ import { compare } from './align.mjs';
 import { isRecording, sha256File } from './source.mjs';
 import { readCut } from '../../roughcut/lib/cut.mjs';
 import { beatAt, beatFrames, fmtTimeline, parseTime, rawSpan, shiftForGrowth, timelineStarts } from '../../roughcut/lib/timeline.mjs';
+import { voiceRuns } from '../../roughcut/lib/voice-runs.mjs';
 
 const oneLine = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
 const ceil4 = (x) => Math.ceil(x * 1e4 - 1e-6) / 1e4;
+/** Default for audio.joinGapSec (config/defaults.json has it with its why). */
+export const JOIN_GAP_SEC = 0.1;
 const where = (raw, i, starts) => `beat ${i + 1}${raw.beats[i].label ? ` "${raw.beats[i].label}"` : ''} at ${fmtTimeline(starts[i].start)}`;
 
 /** The beats with a voice line, in timeline order: [{ i, voice }]. */
@@ -93,6 +99,16 @@ export function withLength(b, durSec) {
   return { field: 'out', from: b.out, to: ceil4(parseTime(b.out, 'out') + delta) };
 }
 
+/** extra whole frames split over beats of `frames` frames, in proportion; the frames left over go to the largest remainders, earliest first. */
+export function shareFrames(extra, frames) {
+  const total = frames.reduce((a, b) => a + b, 0);
+  const exact = frames.map((f) => (total > 0 ? (extra * f) / total : extra / frames.length));
+  const out = exact.map((x) => Math.floor(x + 1e-9));
+  const order = exact.map((x, n) => [Math.round((x - out[n]) * 1e6), n]).sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+  for (let left = extra - out.reduce((a, b) => a + b, 0), q = 0; left > 0; left--, q++) out[order[q % order.length][1]]++;
+  return out;
+}
+
 /**
  * cfg: { lead, tail, config?, sourceLen?: { mediaKey: seconds } }. Returns { cut (a new raw cut list),
  * beats: [{ beat, heard, needFrames, addFrames, heldFrames, set }], cues: [{ at, to, beat, file, meme? }], changed, report }.
@@ -110,10 +126,104 @@ export function retimePlan(raw, spans, { lead, tail, config = null, sourceLen = 
   const lines = [];
   const beats = [];
   let added = 0;
+  const joinGap = config?.audio?.joinGapSec ?? JOIN_GAP_SEC;
+  const runs = voiceRuns(raw.beats);
+  const spanOf = new Map(spans.map((s) => [s.beat - 1, s]));
+  // the beats a heard line is fitted over: its whole reading when every line of it was heard (fitted at its first line),
+  // else its own group; null for a line its reading's first line fits
+  const fitUnit = (i) => {
+    const chain = [];
+    for (let k = runs.reading[i]; k >= 0; k = runs.continuedBy[k]) chain.push(k);
+    if (chain.length > 1 && chain.every((k) => spanOf.get(k)?.from != null)) return i === chain[0] ? { lines: chain, last: runs.readingEnd[chain[0]] } : null;
+    return { lines: [i], last: Math.max(i, runs.groupEnd[i]) };
+  };
+  // one run-on unit: one need over the frames of all its beats
+  const fitRunOn = ({ lines: unitLines, last }) => {
+    const h = unitLines[0];
+    const idx = Array.from({ length: last - h + 1 }, (_, n) => h + n);
+    const sets = idx.map(() => ({}));
+    const voiceAt = cut.beats[h].voiceAt ?? lead;
+    if (cut.beats[h].voiceAt === undefined) sets[0].voiceAt = [undefined, lead];
+    const lens = unitLines.map((k) => spanOf.get(k).to - spanOf.get(k).from);
+    const need = voiceAt + lens.reduce((a, b) => a + b, 0) + (unitLines.length - 1) * joinGap + tail;
+    const fr = idx.map((k) => starts[k].endFrame - starts[k].startFrame);
+    const frames = fr.reduce((a, b) => a + b, 0);
+    const needFrames = Math.ceil(need * fps - 1e-6);
+    const adds = idx.map(() => 0);
+    const helds = idx.map(() => 0);
+    const at = where(raw, h, starts);
+    const said = unitLines.length > 1 ? `lines ${lens.map((x) => x.toFixed(2)).join(' + ')} s + ${unitLines.length - 1} join${unitLines.length > 2 ? 's' : ''} of ${joinGap.toFixed(2)}` : `line ${lens[0].toFixed(2)} s`;
+    const what = `${said} + lead ${voiceAt.toFixed(2)} + tail ${tail.toFixed(2)} over beats ${h + 1} to ${last + 1} need ${need.toFixed(2)} s, the ${idx.length} beats are ${(frames / fps).toFixed(2)} s`;
+    const head = { beat: h + 1, heard: true, needFrames, reading: idx.map((k) => k + 1) };
+    if (needFrames > frames) {
+      const extra = needFrames - frames;
+      const share = shareFrames(extra, fr);
+      const rbs = idx.map((k) => read.beats[k]);
+      const canSlow = minSpeed < 1 && rbs.every((rb, n) => rb.kind === 'clip' && cut.beats[idx[n]].ownSound !== true);
+      // a slice of one continuous recording: growing it by its share would play the next beat's opening again
+      const replays = canSlow && rbs.some((rb, n) => {
+        const nb = read.beats[idx[n] + 1];
+        return nb?.kind === 'clip' && nb.src === rb.src && nb.inSec >= rb.inSec && rb.inSec + ((fr[n] + share[n]) * (rb.speed ?? 1)) / fps - nb.inSec >= replayMin;
+      });
+      if (replays) {
+        const speeds = rbs.map((rb, n) => speedForFrames(rb.durSec, fps, fr[n] + share[n]));
+        const slowest = Math.min(...speeds);
+        if (slowest < minSpeed - 1e-9) {
+          head.short = true;
+          helds[0] = extra;
+          lines.push(`${at}: ${what} and they are slices of one recording; slowing them enough means speed ${slowest.toFixed(2)}, under the minimum ${minSpeed} (audio.fit.minSpeed): needs a hold or a shorter line`);
+        } else {
+          head.slowed = true;
+          idx.forEach((k, n) => {
+            sets[n].speed = [cut.beats[k].speed, speeds[n]];
+            sets[n].speedBy = [cut.beats[k].speedBy, { by: 'retime', speed: speeds[n] }];
+            adds[n] = share[n];
+          });
+          lines.push(`${at}: ${what} and they are slices of one recording, so they play slower instead of longer: speed ${new Set(speeds).size === 1 ? `${speeds[0]} on every beat` : speeds.join(', ')} (+${extra} frames shared, their source ranges stay the same)`);
+        }
+      } else {
+        const notes = [];
+        const changes = [];
+        idx.forEach((k, n) => {
+          const rb = rbs[n];
+          const speed = rb.speed ?? 1;
+          const want = fr[n] + share[n];
+          let durSec = (want * speed) / fps;
+          const len = rb.kind === 'clip' ? sourceLen[rb.src] : undefined;
+          if (len !== undefined && rb.inSec + durSec > len) {
+            durSec = len - rb.inSec;
+            helds[n] = want - Math.floor((durSec / speed) * fps + 1e-6);
+            notes.push(`beat ${k + 1}: source ${rb.src} ends at ${len} s: ${helds[n]} frames short`);
+          }
+          const c = withLength(cut.beats[k], durSec);
+          if (c.to !== c.from) {
+            sets[n][c.field] = [c.from, c.to];
+            changes.push(`beat ${k + 1} ${c.field} ${c.from} -> ${c.to}`);
+          }
+          adds[n] = share[n] - helds[n];
+        });
+        const got = adds.reduce((a, b) => a + b, 0);
+        lines.push(`${at}: ${what}: +${got} frames shared (${changes.join(', ')})${notes.length ? `; ${notes.join('; ')}; extend the shot, shorten the line or hold the last frame in Resolve` : ''}`);
+      }
+    }
+    idx.forEach((k, n) => {
+      for (const [key, [, v]] of Object.entries(sets[n])) cut.beats[k][key] = v;
+      const entry = { beat: k + 1, heard: true, needFrames: n === 0 ? needFrames : 0, addFrames: adds[n], heldFrames: helds[n], set: sets[n] };
+      if (n === 0) beats.push({ ...entry, ...head, needFrames });
+      else if (unitLines.includes(k) || Object.keys(sets[n]).length || adds[n]) beats.push({ ...entry, line: h + 1 });
+    });
+    return adds.reduce((a, b) => a + b, 0);
+  };
   for (const s of spans) {
     const i = s.beat - 1;
     const b = cut.beats[i];
     const at = where(raw, i, starts);
+    const unit = s.from == null ? undefined : fitUnit(i);
+    if (unit === null) continue;
+    if (unit && unit.last > i) {
+      added += fitRunOn(unit);
+      continue;
+    }
     if (s.from == null) {
       beats.push({ beat: s.beat, heard: false, needFrames: 0, addFrames: 0, heldFrames: 0, set: {} });
       lines.push(`${at}: its line was not heard in the recording; unchanged`);
@@ -186,23 +296,34 @@ export function retimePlan(raw, spans, { lead, tail, config = null, sourceLen = 
  * toTimeline(sec) }]. The piece starts lead seconds before the first word (never before the halfway point
  * from the line before) and ends tail seconds after the last (never past the halfway point to the next), and
  * is placed so its first word lands at the beat start plus voiceAt. Frames are timeline frames.
+ * A pair (voiceContinues, both halves heard) is one sentence: the first half ends at its last word, and the second half
+ * starts joinGap seconds (audio.joinGapSec) after it, with that much air before its first word, wherever the cut is.
  */
-export function voicePieces(raw, read, spans, { lead, tail, recordingSec = Infinity }) {
+export function voicePieces(raw, read, spans, { lead, tail, recordingSec = Infinity, joinGap = JOIN_GAP_SEC }) {
   const { fps } = read;
   const starts = timelineStarts(read);
   const heard = spans.filter((s) => s.from != null).sort((a, b) => a.from - b.from);
   const endFrame = Number.isFinite(recordingSec) ? Math.floor(recordingSec * fps + 1e-6) : Infinity;
+  const runs = voiceRuns(raw.beats);
+  const heardBeats = new Set(heard.map((s) => s.beat - 1));
+  const placed = new Map();
   return heard
     .map((s, k) => {
       const prev = heard[k - 1];
       const next = heard[k + 1];
       const i = s.beat - 1;
       const voiceAt = raw.beats[i].voiceAt ?? lead;
-      let srcFrame = Math.max(0, Math.round((s.from - Math.min(lead, voiceAt)) * fps));
+      // the first half of a heard pair has no tail; the second half follows it (placed first: it was read first)
+      const joinsNext = runs.continuedBy[i] >= 0 && heardBeats.has(runs.continuedBy[i]);
+      const after = runs.continues[i] >= 0 ? placed.get(runs.continues[i]) : undefined;
+      let srcFrame = Math.max(0, Math.round((s.from - (after ? Math.min(lead, joinGap) : Math.min(lead, voiceAt))) * fps));
       if (prev) srcFrame = Math.max(srcFrame, Math.round(((prev.to + s.from) / 2) * fps));
-      let end = Math.min(endFrame, Math.round((s.to + tail) * fps));
+      let end = Math.min(endFrame, Math.round((s.to + (joinsNext ? 0 : tail)) * fps));
       if (next) end = Math.min(end, Math.round(((s.to + next.from) / 2) * fps));
-      const startFrame = Math.max(starts[i].startFrame, Math.round(starts[i].startFrame + voiceAt * fps - (s.from * fps - srcFrame)));
+      const startFrame = after
+        ? Math.max(0, Math.round(after.startFrame + (after.to * fps - after.srcFrame) + joinGap * fps - (s.from * fps - srcFrame)))
+        : Math.max(starts[i].startFrame, Math.round(starts[i].startFrame + voiceAt * fps - (s.from * fps - srcFrame)));
+      placed.set(i, { startFrame, srcFrame, to: s.to });
       return {
         beat: s.beat,
         voice: s.voice,

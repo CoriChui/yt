@@ -32,6 +32,10 @@
   .ln.ok { color:#3f6b55; }
   .ln.ok .tm::after { content:'  ✓ approved'; color:var(--ok); }
   .ln.cur.ok { color:#6fae8c; }
+  /* a sentence split across two beats (voiceContinues) is one card: the second half sits right under the first, the cut marked */
+  .ln.joins { padding-bottom:2px; }
+  .ln.cont { padding-top:2px; border-top:1px dashed var(--dim); }
+  .ln.cont .tm::before { content:'cut · '; }
   .badge { position:absolute; right:18px; top:12px; font-size:13px; color:var(--mute); background:#0b0e1a; padding:3px 9px; border-radius:20px; z-index:2; }
   .badge.rec { color:#fff; background:var(--bad); }
   .ln.cur.go { color:var(--ink); }
@@ -148,7 +152,7 @@ async function load() {
   setState(await getJSON('state.json'));
   $('verdict').textContent = '';
   loadGuides();
-  $('col').innerHTML = lines.map((l, i) => `<div class="ln" data-i="${i}"><div class="rl"><u></u></div><span class="tm">${l.n} · ${fmt(l.slotStart)}</span><span class="words">${l.words.map((w) => `<span>${w}</span>`).join(' ')}</span></div>`).join('');
+  $('col').innerHTML = lines.map((l, i) => `<div class="ln${l.joinsNext ? ' joins' : ''}${l.continues ? ' cont' : ''}" data-i="${i}"><div class="rl"><u></u></div><span class="tm">${l.n} · ${fmt(l.slotStart)}</span><span class="words">${l.words.map((w) => `<span>${w}</span>`).join(' ')}</span></div>`).join('');
   addEventListener('resize', () => { anchors = null; });
   document.fonts?.ready.then(() => { anchors = null; });
   for (const el of document.querySelectorAll('.ln')) el.onclick = () => seekLine(+el.dataset.i);
