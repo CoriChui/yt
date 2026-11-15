@@ -146,28 +146,40 @@ function imageProblems(lines, thumbnailText, rules) {
 }
 
 /**
- * The owner's per-video exception to the model and vendor name rule (packaging.allowModelName in video.json, never in
- * the defaults): the one note the check prints, or null when there is none.
+ * The owner's per-video exception to the model and vendor name rule. config: the merged config; local: the video's own
+ * video.json as written. The exception counts only when that file carries it exactly as the merged config does, so one
+ * set in the foundation defaults is refused. Returns { note, problem }: the note (with the owner's why and date) is
+ * printed on every run; a problem keeps the rule and fails the check.
  */
-export function modelNameException(config) {
+export function modelNameException(config, local) {
   const a = config.packaging?.allowModelName;
-  if (!a || !String(a.why ?? '').trim() || !String(a.date ?? '').trim()) return null;
-  return `model and vendor names allowed in the title, description, chapters and thumbnail by the owner's exception of ${a.date}: "${String(a.why).trim()}"`;
+  if (a === undefined) return { note: null, problem: null };
+  const own = local?.packaging?.allowModelName;
+  if (own === undefined || JSON.stringify(own) !== JSON.stringify(a)) {
+    return { note: null, problem: "set outside this video's own video.json (the foundation defaults or another layer); only the owner adds it, in the video's video.json, so the rule stays" };
+  }
+  const why = String(a?.why ?? '').trim();
+  const date = String(a?.date ?? '').trim();
+  if (!why || !date) return { note: null, problem: "needs the owner's words in why and the day in date, so the rule stays" };
+  return { note: `model and vendor names allowed in the title, description, chapters and thumbnail by the owner's exception of ${date}: "${why}"`, problem: null };
 }
 
 /**
  * upload: packaging/upload.json. description: the description file's text, or null when it is missing.
  * cut: the raw cut list. thumbnail: { width, height } of the image, or null when it is missing. privacy:
- * the owner's private words. thumbnailOcr: the text lines read off the thumbnail image (null: not read).
+ * the owner's private words. thumbnailOcr: the text lines read off the thumbnail image (null: not read). local: the
+ * video's own video.json as written (for the model name exception).
  * Returns [{ where, message }], empty when the set may go up.
  */
-export function checkPackaging({ upload, description, cut, config, thumbnail, privacy = [], thumbnailOcr = null, footageDates = null }) {
+export function checkPackaging({ upload, description, cut, config, thumbnail, privacy = [], thumbnailOcr = null, footageDates = null, local }) {
   const pk = config.packaging ?? {};
   const rules = { vendors: vendorWords(config), privacy, stock: pk.stockPhrases ?? [] };
   // with the owner's exception the vendor words drop out of the title, description, chapters and thumbnail; the pinned
   // question and every other rule stay
-  const shown = modelNameException(config) ? { ...rules, vendors: [] } : rules;
+  const exception = modelNameException(config, local);
+  const shown = exception.note ? { ...rules, vendors: [] } : rules;
   const out = [];
+  if (exception.problem) out.push({ where: 'packaging.allowModelName', message: exception.problem });
   const title = String(upload.title ?? '');
   if (!title.trim()) out.push({ where: 'title', message: 'empty' });
   else if (title.length > (pk.titleMax ?? 60)) out.push({ where: 'title', message: `${title.length} characters; the limit is ${pk.titleMax ?? 60}` });
