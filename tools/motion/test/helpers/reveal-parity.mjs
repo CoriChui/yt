@@ -17,7 +17,7 @@ import { loadConfig } from '../../../core/lib/project.mjs'
 
 const MOTION = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const require = createRequire(path.join(MOTION, 'package.json'))
-const COMPS = ['Card', 'Lines', 'Quote', 'Picture', 'Doodle', 'Deck', 'Notes', 'StandIn']
+const COMPS = ['Card', 'Lines', 'Quote', 'Picture', 'Doodle', 'Deck', 'Notes', 'StandIn', 'Focus']
 const PROBE = '__revealProbe'
 
 /** A word is visible once its fade is past this share of full opacity. */
