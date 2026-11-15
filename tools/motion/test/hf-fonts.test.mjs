@@ -118,7 +118,7 @@ test('a font file under _shared counts in a HyperFrames key', () => {
   assert.notEqual(hfSceneHash(copy(), 'A'), a)
 })
 
-// Instrument Serif: the accent of the blue stage (look.motion.hf.serif), always in italic
+// Instrument Serif: an optional accent face (look.motion.serif), always in italic; the 06 look does not use it
 const serifItalic = FACES.find(f => f.family === 'Instrument Serif' && f.style === 'italic')
 
 test('Instrument Serif comes in normal and italic, each with its own file, measured ratio and the OFL', () => {
@@ -143,7 +143,7 @@ test('missingGlyphs on the serif names what it does not draw', () => {
   assert.deepEqual(missingGlyphs('one 🚀', serifItalic), ['🚀'])
 })
 
-test('the default serif stack starts with the embedded italic serif', () => {
-  assert.equal(config.look.motion.hf.serif, "'Instrument Serif', Georgia, serif")
-  assert.equal(faceOf(config.look.motion.hf.serif, 'serif', 'italic'), serifItalic)
+test('the 06 look sets no serif; the embedded italic serif stays available for a video that names it', () => {
+  assert.ok(!('serif' in config.look.motion.hf))
+  assert.equal(faceOf("'Instrument Serif', Georgia, serif", 'serif', 'italic'), serifItalic)
 })

@@ -73,7 +73,7 @@ export async function build(props, ctx) {
   const col = ['position:absolute', `left:${LEFT}px`, `width:${WIDTH}px`, 'top:0px', 'height:1080px', 'display:flex', 'flex-direction:column', 'justify-content:center', 'gap:48px']
   const row = ['display:flex', 'gap:36px', 'align-items:baseline', 'font-size:40px', 'color:var(--c-dim)']
   const body = [
-    surfaceHtml(card, { level: 2, radius: 28, hero: true, enter: { kind: 'card', at: 0, dy: 24, scale: 0.97 } }),
+    surfaceHtml(card, { level: 2, radius: 28, hero: true, look: ctx.look, enter: { kind: 'card', at: 0, dy: 24, scale: 0.97 } }),
     `<div class="quote" style="${col.join(';')}">`,
     `<div class="who-enter" ${enterAttrs({ kind: 'label', at: 0, dy: 10 })} style="position:relative">`,
     `<div class="who" style="${row.join(';')}">`,

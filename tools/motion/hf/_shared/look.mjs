@@ -7,8 +7,12 @@ import { faceOf } from './fonts.mjs'
 const HEX = /^#[0-9a-f]{6}$/i
 const COLORS = ['bg', 'panel', 'line', 'ink', 'dim', 'match', 'fail', 'accent']
 const HIGHLIGHTS = ['fail', 'point', 'pass', 'quote', 'number']
+// light, glow and shadow: a colour, or null for off (the 06 stage is flat). Missing is still a mistake.
 const SINGLES = ['light', 'glow', 'shadow']
-const OPTIONAL = ['onStage', 'number', 'panelFade']
+// each optional, a colour written #rrggbb: the 06 stage's words straight on the stage, numbers, the owner's mark, a card's bottom
+const OPTIONAL = ['onStage', 'number', 'owner', 'panelFade']
+// optional keys of colors: labels and units, and the second surface layer
+const OPTIONAL_COLORS = ['muted', 'panelHi']
 
 /**
  * The look upgrade numbers, read only inside _shared/ (kit.mjs surfaceHtml). Depth is shading only, from one light.
@@ -45,17 +49,14 @@ export function lookProblems(look) {
   const l = isObj(look) ? look : {}
   for (const k of COLORS) if (!isObj(l.colors) || l.colors[k] === undefined) p.push(`look.motion.colors.${k} is missing`)
   for (const k of HIGHLIGHTS) if (!isObj(l.highlight) || l.highlight[k] === undefined) p.push(`look.motion.highlight.${k} is missing`)
-  for (const k of SINGLES) if (!HEX.test(String(l[k]))) p.push(`look.motion.${k} ${l[k] === undefined ? 'is missing' : `"${l[k]}"`}: a colour written #rrggbb`)
-  // the blue stage keys (look.motion.hf), each optional
+  for (const k of SINGLES) if (l[k] !== null && !HEX.test(String(l[k]))) p.push(`look.motion.${k} ${l[k] === undefined ? 'is missing' : `"${l[k]}"`}: a colour written #rrggbb, or null for off`)
+  // the 06 stage keys (look.motion.hf), each optional
   for (const k of OPTIONAL) if (l[k] !== undefined && !HEX.test(String(l[k]))) p.push(`look.motion.${k} "${l[k]}": a colour written #rrggbb`)
-  for (const k of ['lit', 'mid']) {
-    const v = isObj(l.backdrop) ? l.backdrop[k] : undefined
-    if (v !== undefined && !HEX.test(String(v))) p.push(`look.motion.backdrop.${k} "${v}": a colour written #rrggbb`)
-  }
+  for (const k of OPTIONAL_COLORS) if (isObj(l.colors) && l.colors[k] !== undefined && !HEX.test(String(l.colors[k]))) p.push(`look.motion.colors.${k} "${l.colors[k]}": a colour written #rrggbb`)
   for (const k of ['font', 'mono']) {
     try { faceOf(l[k], k) } catch (e) { p.push(e.message) }
   }
-  // the accent face of the blue stage, always italic
+  // an optional accent face, always italic (the 06 stage has none: its accent is a colour)
   if (l.serif !== undefined) {
     try { faceOf(l.serif, 'serif', 'italic') } catch (e) { p.push(e.message) }
   }
@@ -71,16 +72,20 @@ export function lookOf(look) {
 }
 
 /**
- * One :root rule: --c-<key> per colour, --h-<key> per highlight, --light, --glow, --shadow and --edge, and the blue stage's
- * --on-stage (words straight on the stage), --num (numbers) and --panel-fade (a card's bottom), which fall back to ink,
- * the number highlight and the panel when the look has none.
+ * One :root rule: --c-<key> per colour, --h-<key> per highlight, --edge, and --light, --glow and --shadow for each of those
+ * the look has on (a null is off, so the variable is not written). Also the 06 stage's --on-stage (words straight on the
+ * stage), --num (numbers), --owner (the owner's mark), --panel-fade (a card's bottom), --c-muted (labels and units) and
+ * --c-panel-hi (the second layer), which fall back to ink, the number highlight, ink, the panel, dim and the panel.
  */
 export function cssVars(look) {
   const v = []
-  for (const [k, x] of Object.entries(look.colors)) v.push(`--c-${k}:${x}`)
+  const colors = { ...look.colors, muted: look.colors.muted ?? look.colors.dim, panelHi: look.colors.panelHi ?? look.colors.panel }
+  const kebab = k => k.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`)
+  for (const [k, x] of Object.entries(colors)) v.push(`--c-${kebab(k)}:${x}`)
   for (const [k, x] of Object.entries(look.highlight)) v.push(`--h-${k}:${x}`)
-  v.push(`--light:${look.light}`, `--glow:${look.glow}`, `--shadow:${look.shadow}`, `--edge:${look.backdrop.edge}`)
-  v.push(`--on-stage:${look.onStage ?? look.colors.ink}`, `--num:${look.number ?? look.highlight.number}`, `--panel-fade:${look.panelFade ?? look.colors.panel}`)
+  for (const k of SINGLES) if (look[k]) v.push(`--${k}:${look[k]}`)
+  v.push(`--edge:${look.backdrop.edge}`)
+  v.push(`--on-stage:${look.onStage ?? look.colors.ink}`, `--num:${look.number ?? look.highlight.number}`, `--owner:${look.owner ?? look.colors.ink}`, `--panel-fade:${look.panelFade ?? look.colors.panel}`)
   if (look.serifFace) v.push(`--serif:'${look.serifFace.family}'`)
   return `:root{${v.join(';')}}`
 }

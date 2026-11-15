@@ -70,12 +70,37 @@
       "hand": "\"Bradley Hand\", \"Comic Sans MS\", cursive",
       "paper": { "sheet": "#f4f0e6", "ink": "#1d1c1a", "graphite": "#8a857a", "rule": "#ddd6c6" },
       "hf": {
-        "colors": { "bg": "#1f45e0", "panel": "#ffffff", "line": "#c9d3f5", "ink": "#0b1440", "dim": "#5d6694", "match": "#0f9a52", "fail": "#e8333f", "accent": "#2148f0" },
-        "highlight": { "fail": "#e8333f", "point": "#ffd23a", "pass": "#0f9a52", "quote": "#2148f0", "number": "#ffd23a" },
-        "onStage": "#ffffff", "number": "#ffd23a", "panelFade": "#eef2ff", "serif": "'Instrument Serif', Georgia, serif",
-        "light": "#ffffff", "glow": "#9fb6ff", "shadow": "#061048",
-        "backdrop": { "centre": "#1f45e0", "edge": "#0b1a6b", "lit": "#3d6dff", "mid": "#1736c4" },
-        "why": "the blue stage the owner picked on 2026-11-14 (theme A of ~/Movies/yt/_stage-sheet/themes/), laid over look.motion for HyperFrames kit shots only; Remotion and IntoTheScreen keep the look above until the phase-out folds this in"
+        "colors": {
+          "bg": "#101010",
+          "panel": "#1a1a1a",
+          "panelHi": "#222222",
+          "line": "#2a2a2a",
+          "ink": "#f2f2f2",
+          "muted": "#8c8c8c",
+          "dim": "#4a4a4a",
+          "match": "#00cc66",
+          "fail": "#ff3b30",
+          "accent": "#3ad6ff"
+        },
+        "highlight": {
+          "fail": "#ff3b30",
+          "point": "#3ad6ff",
+          "pass": "#00cc66",
+          "quote": "#3ad6ff",
+          "number": "#ffd60a"
+        },
+        "onStage": "#f2f2f2",
+        "number": "#ffd60a",
+        "owner": "#ffffff",
+        "light": null,
+        "glow": null,
+        "shadow": null,
+        "grain": 0,
+        "backdrop": {
+          "centre": "#101010",
+          "edge": "#101010"
+        },
+        "why": "the 06 Test run look the owner picked on 2026-11-15, as ep1 shipped it: a flat #101010 stage, flat cards, no grain, light, glow or shadow (light, glow and shadow are null; set a colour to turn one on). Laid over look.motion for HyperFrames kit shots only; Remotion and IntoTheScreen keep the look above until the phase-out folds this in"
       }
     },
     "sketch": {

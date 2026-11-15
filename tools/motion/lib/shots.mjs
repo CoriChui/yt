@@ -36,16 +36,30 @@ function mergeDeep(base, over) {
 // IntoTheScreen keeps the look as it was: the spec leaves it out of the phase-out
 const OVERLAY_SKIP = new Set(['IntoTheScreen'])
 
+/** The overlay (look.motion.hf without its note) a shot takes, or null: a Remotion shot and IntoTheScreen take none. */
+function overlayFor(shot, comp, motion) {
+  if (shot.engine !== 'hyperframes' || OVERLAY_SKIP.has(comp)) return null
+  const { why, ...overlay } = isObj(motion.hf) ? motion.hf : {}
+  return overlay
+}
+
 /**
- * The look a shot draws with. look.motion.hf (the blue stage the owner picked on 2026-11-14) is laid over look.motion for
- * a HyperFrames kit shot, then the shot's own theme on top. A Remotion shot and IntoTheScreen never see the overlay, so
- * their props stay as they were.
+ * The look a shot draws with. look.motion.hf (the 06 Test run stage the owner picked on 2026-11-15) is laid over look.motion
+ * for a HyperFrames kit shot, then the shot's own theme on top. A Remotion shot and IntoTheScreen never see the overlay, so
+ * their props stay as they were. `grain` in the overlay is a token, not a look colour: it is read by shotProps and kept out
+ * of the theme.
  */
 function lookFor(shot, comp, motion) {
   const { hf, ...base } = motion
   if (shot.engine !== 'hyperframes') return shot.props?.theme ?? base
-  const { why, ...overlay } = isObj(hf) ? hf : {}
-  return mergeDeep(OVERLAY_SKIP.has(comp) ? base : mergeDeep(base, overlay), shot.props?.theme)
+  const { grain, ...overlay } = overlayFor(shot, comp, motion) ?? {}
+  return mergeDeep(mergeDeep(base, overlay), shot.props?.theme)
+}
+
+/** config.motion with the overlay's grain, when the shot takes the overlay and it sets one */
+function overlayGrain(shot, comp, look, motion) {
+  const grain = overlayFor(shot, comp, look)?.grain
+  return grain === undefined ? motion : { ...motion, grain }
 }
 
 export function shotProps(list, shot, { config, cut }) {
@@ -58,7 +72,8 @@ export function shotProps(list, shot, { config, cut }) {
     ...props,
     ...(times !== undefined ? { times } : {}),
     // the kit's token table from config motion (flat keys and motion.tokens), so a channel's numbers reach every scene
-    tokens: props.tokens ?? tokensFromConfig(config.motion),
+    // a HyperFrames kit shot takes the overlay's grain (0 on the 06 stage); Remotion keeps the config's
+    tokens: props.tokens ?? tokensFromConfig(overlayGrain(shot, comp, config.look.motion, config.motion)),
     theme: lookFor(shot, comp, config.look.motion),
     format: { width: cut?.width ?? t.width, height: cut?.height ?? t.height, fps: cut?.fps ?? t.fps },
   }

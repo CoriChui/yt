@@ -70,8 +70,8 @@ export async function build(props, ctx) {
   const boxes = stack(lines.map(l => l.text), { w: WIDTH, h: card.h - 2 * PAD, margin: 0, grow: true, ratio: FONT_RATIO.sans })
   const plan = lineTimes(props, props.tokens)
   const body = [
-    headingHtml(heading, { at: HEADING_AT }),
-    surfaceHtml(card, { level: 2, radius: 28, hero: true, enter: { kind: 'card', at: 0.05, dy: 24, scale: 0.97 } }),
+    headingHtml(heading, { at: HEADING_AT, look: ctx.look }),
+    surfaceHtml(card, { level: 2, radius: 28, hero: true, look: ctx.look, enter: { kind: 'card', at: 0.05, dy: 24, scale: 0.97 } }),
     ...lines.map((l, i) => {
       // with the look's serif an accent line takes it, its weight and the accent colour from the .accent class; else as part A
       const accent = l.tone === 'accent' && serif

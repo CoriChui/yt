@@ -118,48 +118,54 @@ const SHADE_DEG = r2((Math.atan2(-toLight.x, toLight.y) * 180) / Math.PI)
 const LIT_AT = `${r2(50 + toLight.x * 50)}% ${r2(50 + toLight.y * 50)}%`
 
 /**
- * One shaded surface at exactly `box` (design units). Depth is shading only: the light colour pools on the side toward
- * the light, the edges that face it carry a hairline highlight, and soft shadows in --shadow fall away from it. `level`
- * 1 to 3 lifts it higher (more sheen, longer shadows). `hero` adds a faint glow in --glow behind it: one hero a shot.
- * `enter` takes enterAttrs' options; it scales about the design-box centre, like the Remotion Enter.
+ * One surface at exactly `box` (design units). With a light, glow and shadow in the look it is shaded: the light colour
+ * pools on the side toward the light, the edges that face it carry a hairline highlight, and soft shadows in --shadow fall
+ * away from it. `level` 1 to 3 lifts it higher (more sheen, longer shadows). `hero` adds a faint glow in --glow behind
+ * it: one hero a shot. Pass the shot's `look`: a look with no light, shadow or glow (the 06 stage) gets a flat fill, with
+ * each of those parts left out on its own; no `look` is the shaded surface. `layer` 1 is --c-panel, 2 the second layer
+ * --c-panel-hi (flat only; a shaded surface is always the panel). `enter` takes enterAttrs' options; it scales about the
+ * design-box centre, like the Remotion Enter.
  */
-export function surfaceHtml(box, { level = 2, radius = 20, hero = false, enter } = {}) {
+export function surfaceHtml(box, { level = 2, radius = 20, hero = false, layer = 1, look, enter } = {}) {
   const lv = DEPTH.levels[level - 1]
   if (![1, 2, 3].includes(level) || !lv) throw new Error(`surface level ${level}: 1, 2 or 3`)
+  if (![1, 2].includes(layer)) throw new Error(`surface layer ${layer}: 1 or 2`)
+  const on = k => (look ? Boolean(look[k]) : true)
   const [rx, ry] = cast(DEPTH.rim.px)
   const shadows = [
-    `inset ${rx}px ${ry}px 0 ${tint('--light', DEPTH.rim.alpha)}`,
-    `inset 0 0 0 1px ${tint('--light', DEPTH.edge)}`,
-    ...DEPTH.layers.map(l => {
+    ...(on('light') ? [`inset ${rx}px ${ry}px 0 ${tint('--light', DEPTH.rim.alpha)}`, `inset 0 0 0 1px ${tint('--light', DEPTH.edge)}`] : []),
+    ...(on('shadow') ? DEPTH.layers.map(l => {
       const [dx, dy] = cast(l.dy * U * lv.lift)
       return `${dx}px ${dy}px ${r2(l.blur * U * lv.lift)}px ${tint('--shadow', l.alpha)}`
-    }),
+    }) : []),
+    ...(hero && on('glow') ? [`0px 0px ${r2(DEPTH.glow.blur * U)}px ${r2(DEPTH.glow.spread * U)}px ${tint('--glow', DEPTH.glow.alpha)}`] : []),
   ]
-  if (hero) shadows.push(`0px 0px ${r2(DEPTH.glow.blur * U)}px ${r2(DEPTH.glow.spread * U)}px ${tint('--glow', DEPTH.glow.alpha)}`)
-  const background = [
+  const fill = layer === 2 ? 'var(--c-panel-hi)' : 'var(--c-panel)'
+  const background = on('light') ? [
     `radial-gradient(ellipse 90% 75% at ${LIT_AT}, ${tint('--light', lv.sheen)}, transparent 70%)`,
     `linear-gradient(${SHADE_DEG}deg, ${tint('--light', lv.sheen * 0.6)}, transparent 55%)`,
     'linear-gradient(180deg, var(--c-panel), var(--panel-fade))',
-  ].join(', ')
+  ].join(', ') : fill
   const style = [
     'position:absolute', `left:${box.x}px`, `top:${box.y}px`, `width:${box.w}px`, `height:${box.h}px`, 'box-sizing:border-box',
-    `border-radius:${radius}px`, `background:${background}`, `box-shadow:${shadows.join(', ')}`,
+    `border-radius:${radius}px`, `background:${background}`, ...(shadows.length ? [`box-shadow:${shadows.join(', ')}`] : []),
     ...(enter ? [`transform-origin:${DESIGN.w / 2 - box.x}px ${DESIGN.h / 2 - box.y}px`] : []),
   ]
   return `<div class="surface"${enter ? ` ${enterAttrs(enter)}` : ''} style="${style.join(';')}"></div>`
 }
 
 /**
- * The heading band of the Remotion Heading: small tracked capitals centred between 160 and 1760 at HEADING.top, coming
+ * The heading band of the Remotion Heading (a text shadow only when the look has a shadow colour): small tracked capitals centred between 160 and 1760 at HEADING.top, coming
  * in as a label (a short rise, blur to sharp) with its words from `at`, 0.05 apart. Empty for no heading or a blank one.
  */
-export function headingHtml(heading, { at = 0.1 } = {}) {
+export function headingHtml(heading, { at = 0.1, look } = {}) {
   if (!headingBox(heading)) return ''
   const [dx, dy] = cast(2)
+  const shade = look ? Boolean(look.shadow) : true
   const style = [
     'position:absolute', 'left:160px', 'width:1600px', `top:${HEADING.top}px`, 'text-align:center', 'color:var(--on-stage)',
     `font-size:${HEADING.size}px`, `line-height:${HEADING.line}`, 'letter-spacing:0.08em', 'text-transform:uppercase',
-    `text-shadow:${dx}px ${dy}px 12px ${tint('--shadow', 0.5)}`, 'pointer-events:none',
+    ...(shade ? [`text-shadow:${dx}px ${dy}px 12px ${tint('--shadow', 0.5)}`] : []), 'pointer-events:none',
   ]
   return `<div class="heading" ${enterAttrs({ kind: 'label', at, dy: 10 })} style="${style.join(';')}">${wordsHtml(heading, { at, step: 0.05 })}</div>`
 }

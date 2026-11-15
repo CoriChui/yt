@@ -222,6 +222,31 @@ test('surfaceHtml keeps the box: left, top, width and height are the box, and no
   assert.throws(() => surfaceHtml(box, { level: 4 }), /level 4: 1, 2 or 3/)
 })
 
+test('a surface in a look with no light, glow or shadow is flat: the panel colour, no rim, sheen, shadow or glow', () => {
+  const box = { x: 160, y: 123, w: 1600, h: 914 }
+  const flat = { ...look, light: null, glow: null, shadow: null }
+  const [e] = elements(surfaceHtml(box, { level: 2, radius: 28, hero: true, look: flat, enter: { at: 0.05, dy: 24, scale: 0.97 } }))
+  assert.ok(e.style.includes('background:var(--c-panel)'), e.style)
+  for (const bad of ['--light', '--shadow', '--glow', 'box-shadow', 'gradient']) assert.ok(!e.style.includes(bad), `${bad} in ${e.style}`)
+  assert.ok(e.style.includes('left:160px') && e.style.includes('border-radius:28px'))
+  assert.equal(e.dataset.enter, 'card')
+  // a look with only a shadow keeps just the shadow layers
+  const [s] = elements(surfaceHtml(box, { hero: true, look: { ...flat, shadow: '#000000' } }))
+  assert.ok(s.style.includes('var(--shadow)') && !s.style.includes('var(--light)') && !s.style.includes('var(--glow)'))
+})
+
+test('layer 2 of a flat surface is the second panel colour', () => {
+  const [e] = elements(surfaceHtml({ x: 0, y: 0, w: 10, h: 10 }, { layer: 2, look: { ...look, light: null, glow: null, shadow: null } }))
+  assert.ok(e.style.includes('background:var(--c-panel-hi)'), e.style)
+  assert.throws(() => surfaceHtml({ x: 0, y: 0, w: 10, h: 10 }, { layer: 3 }), /layer 3: 1 or 2/)
+})
+
+test('the heading has a text shadow only when the look has a shadow colour', () => {
+  assert.ok(elements(headingHtml('A'))[0].style.includes('text-shadow'))
+  assert.ok(elements(headingHtml('A', { look: { ...look, shadow: '#000000' } }))[0].style.includes('text-shadow'))
+  assert.ok(!elements(headingHtml('A', { look: { ...look, shadow: null } }))[0].style.includes('text-shadow'))
+})
+
 test('the surface takes one light direction: every shadow falls the same way and the lit edge faces the light', () => {
   const html = surfaceHtml({ x: 0, y: 0, w: 100, h: 100 }, { hero: true })
   const casts = [...html.matchAll(/(?:^|[:,]\s*)(-?[\d.]+)px (-?[\d.]+)px ([\d.]+)px rgb\(from var\(--shadow\)/g)].map(m => [Number(m[1]), Number(m[2])])
