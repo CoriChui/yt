@@ -131,6 +131,17 @@ test('gate: a motion shot with more than six equal-gap siblings gets one-stagger
   assert.deepEqual(only(await gate(q), 'one-stagger'), []);
 });
 
+test('gate: the same one-stagger fault on a HyperFrames shot is caught, and uneven gaps pass there too', { skip, timeout: 180000 }, async () => {
+  const items = (gap) => Array.from({ length: 8 }, (_, i) => ({ text: `row ${i}`, at: 0.2 + i * gap(i) }));
+  const motion = (gap) => ({ shots: [{ composition: 'Lines', engine: 'hyperframes', beat: 1, props: { rows: items(gap) } }] });
+  const p = project({ beats: oneCard(), motion: motion(() => 0.1) });
+  writePreview(p, 'null');
+  assert.deepEqual(only(await gate(p), 'one-stagger').map((f) => [f.beat, f.severity]), [[1, 'warn']]);
+  const q = project({ beats: oneCard(), motion: motion((i) => 0.1 + (i % 3) * 0.07) });
+  writePreview(q, 'null');
+  assert.deepEqual(only(await gate(q), 'one-stagger'), []);
+});
+
 test('gate: a scene far from its reference strip gets reference-distance (warning); one like it, and a scene with no strip, do not', { skip, timeout: 180000 }, async () => {
   const refs = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-refs-'));
   const p = project({ beats: oneCard(), motion: { shots: [{ composition: 'Lines', beat: 1, props: {} }] }, video: { qa: { look: { refDir: refs } } } });
