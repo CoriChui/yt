@@ -135,7 +135,7 @@ test('Card places the card and each line where contentArea and stack put them, w
       assert.deepEqual([px(l.left), px(l.width), px(l.top), px(l['font-size'])], [card.x + 80, card.w - 160, boxes[i].y + card.y + 80, boxes[i].size], `${heading ?? 'no heading'}: line ${i}`)
       assert.equal(l['line-height'], '1.25')
       // the test look has no serif, so an accent line keeps its inline colour and weight (as part A)
-      assert.equal(l['font-weight'], '600')
+      assert.equal(l['font-weight'], '500')
       assert.equal(l.color, `var(--c-${lines[i].tone ?? 'ink'})`)
     })
     assert.equal(page.includes('class="heading"'), Boolean(heading), 'the heading band only with a heading')
@@ -203,11 +203,11 @@ test('Card: an accent line is checked against the italic serif when the look has
 // the blue stage's accent needs the look's serif; without one an accent line stays as part A drew it
 function withSerif(p) { return { ...p, theme: { ...p.theme, serif: "'Instrument Serif', Georgia, serif" } } }
 
-test('Card: without a serif in the look an accent line stays upright, in the accent colour at 600, with no .accent rule', async () => {
+test('Card: without a serif in the look an accent line stays upright, in the accent colour at 500, with no .accent rule', async () => {
   const page = await html(full({ lines: [{ text: 'the point', tone: 'accent' }] }))
   assert.match(page, /<div class="line" style="[^"]*"/)
   const [accent] = styleOf(page, 'line')
   assert.equal(accent.color, 'var(--c-accent)')
-  assert.equal(accent['font-weight'], '600')
+  assert.equal(accent['font-weight'], '500')
   assert.ok(!page.includes('.accent{') && !page.includes('.serif{'))
 })

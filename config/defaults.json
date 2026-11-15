@@ -89,6 +89,8 @@
           "quote": "#3ad6ff",
           "number": "#ffd60a"
         },
+        "font": "'Martian Mono', Menlo, monospace",
+        "mono": "'Martian Mono', Menlo, monospace",
         "onStage": "#f2f2f2",
         "number": "#ffd60a",
         "owner": "#ffffff",

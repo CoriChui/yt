@@ -172,7 +172,7 @@ const HF_CHECKS = {
     if (!timesOk(p.times)) bad('times is a list of { word, at }')
     else if (isStr(p.text) && p.wps !== undefined && !quotePaced(p)) bad('wps is words a second, a number above 0')
     if (isStr(p.text)) {
-      const long = quoteTooLong(p.text, p.face === 'mono')
+      const long = quoteTooLong(p.text, p.face === 'mono', p.theme)
       if (long) bad(long)
     }
     // the marked words are drawn whole in the accent serif (with any symbol stuck to them), so each is checked against it,

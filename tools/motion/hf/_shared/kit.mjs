@@ -36,6 +36,9 @@ export async function kitFiles() {
 // the grain tile of the Remotion kit (seed 3): grey noise, laid over the frame in overlay at tokens.grain
 const GRAIN_TILE = `url("data:image/svg+xml;utf8,${encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='256' height='256'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' seed='3' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='256' height='256' filter='url(#n)'/></svg>")}")`
 
+/** `;font-stretch:112.5%` for a face the look always draws at one width (Martian Mono), else nothing */
+const stretchOf = f => (f.useStretch ? `;font-stretch:${f.useStretch}%` : '')
+
 const json = v => JSON.stringify(v).replace(/</g, '\\u003c')
 
 /**
@@ -55,8 +58,8 @@ export function kitPage(ctx, { tokens, body = '', css = '', script = '' } = {}) 
   const style = [
     fontCss(),
     cssVars(look),
-    `#root{font-family:'${look.face.family}'}`,
-    `.mono{font-family:'${look.monoFace.family}'}`,
+    `#root{font-family:'${look.face.family}'${stretchOf(look.face)}}`,
+    `.mono{font-family:'${look.monoFace.family}'${stretchOf(look.monoFace)}}`,
     grid ? `#grid{position:absolute;inset:0;background-image:${grid.backgroundImage};background-size:${grid.backgroundSize}}` : '',
     `#design{position:absolute;left:${(w - DESIGN.w) / 2}px;top:${(h - DESIGN.h) / 2}px;width:${DESIGN.w}px;height:${DESIGN.h}px;transform:scale(${s});transform-origin:50% 50%}`,
     '.w{display:inline-block}',

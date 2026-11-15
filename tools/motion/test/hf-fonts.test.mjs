@@ -9,6 +9,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { FACES, faceOf, fontCss, fontFiles, missingGlyphs } from '../hf/_shared/fonts.mjs'
+import { ratioOf } from '../hf/_shared/look.mjs'
 import { FONT_RATIO } from '../lib/layout.mjs'
 import { hfSceneHash } from '../lib/cache.mjs'
 import { loadConfig } from '../../core/lib/project.mjs'
@@ -19,22 +20,29 @@ const { config } = loadConfig(null)
 const sha256 = buf => crypto.createHash('sha256').update(buf).digest('hex')
 const inter = FACES.find(f => f.family === 'Inter')
 const mono = FACES.find(f => f.family === 'JetBrains Mono')
+const martian = FACES.find(f => f.family === 'Martian Mono')
 
 const made = []
 after(() => { for (const d of made) fs.rmSync(d, { recursive: true, force: true }) })
 
 test('every embedded face is listed with its sha256, licence file and source, and nothing else is in fonts/', () => {
-  assert.deepEqual(FACES.map(f => [f.family, f.style]), [['Inter', 'normal'], ['JetBrains Mono', 'normal'], ['Instrument Serif', 'normal'], ['Instrument Serif', 'italic']])
+  assert.deepEqual(FACES.map(f => [f.family, f.style]), [['Inter', 'normal'], ['JetBrains Mono', 'normal'], ['Martian Mono', 'normal'], ['Instrument Serif', 'normal'], ['Instrument Serif', 'italic']])
   const want = new Set(['fonts.json'])
   for (const f of FACES) {
     const bytes = fs.readFileSync(path.join(FONTS, f.file))
     assert.equal(sha256(bytes), f.sha256, `${f.file} matches its sha256`)
     // the licence names the same holder as the font's own name table; one writes "(c)" and the other does not
     const licence = fs.readFileSync(path.join(FONTS, f.licence), 'utf8').replace(/\s*\(c\)/gi, '')
-    assert.ok(licence.includes('SIL OPEN FONT LICENSE'), `${f.licence} is the OFL`)
-    assert.ok(licence.includes(f.copyright), `${f.licence} carries "${f.copyright}"`)
+    assert.ok(licence.toUpperCase().includes('SIL OPEN FONT LICENSE'), `${f.licence} is the OFL`)
+    // Martian Mono's file says "Copyright 2020 ..." and its upstream licence text says 2021: the holder is the same, the year is not compared
+    const noYear = t => t.replace(/Copyright \d{4}/g, 'Copyright')
+    assert.ok(noYear(licence).includes(noYear(f.copyright)), `${f.licence} carries "${f.copyright}"`)
     assert.match(f.licenceUrl, /^https:\/\/raw\.githubusercontent\.com\//)
-    if (f.source.tag) {
+    if (f.source.copiedFrom) {
+      // a face copied from the ep1 project's own folder (read only there), with the upstream release it matches
+      assert.match(f.source.copiedFrom, /^nes-rebuild\/tools\/hyperframes\/fonts\//)
+      assert.match(f.source.release, /^https:\/\/github\.com\/[^/]+\/[^/]+\/releases\/tag\/v\d/)
+    } else if (f.source.tag) {
       // a release: the tag's own asset
       assert.match(f.source.url, /^https:\/\/github\.com\/[^/]+\/[^/]+\/releases\/download\//)
       assert.match(f.source.tag, /^v\d/)
@@ -58,8 +66,8 @@ test('faceOf takes the first family of a stack and refuses one that is not embed
   assert.equal(faceOf("Inter, -apple-system, sans-serif", 'font').family, 'Inter')
   assert.equal(faceOf("'JetBrains Mono', Menlo, monospace", 'mono').family, 'JetBrains Mono')
   assert.equal(faceOf('"JetBrains Mono"', 'mono').family, 'JetBrains Mono')
-  assert.throws(() => faceOf('Georgia, serif', 'font'), { message: 'look.motion.font is "Georgia, serif": a HyperFrames shot draws only the embedded faces (Inter, JetBrains Mono, Instrument Serif). Put one of them first.' })
-  assert.throws(() => faceOf('Menlo, monospace', 'mono'), { message: 'look.motion.mono is "Menlo, monospace": a HyperFrames shot draws only the embedded faces (Inter, JetBrains Mono, Instrument Serif). Put one of them first.' })
+  assert.throws(() => faceOf('Georgia, serif', 'font'), { message: 'look.motion.font is "Georgia, serif": a HyperFrames shot draws only the embedded faces (Inter, JetBrains Mono, Martian Mono, Instrument Serif). Put one of them first.' })
+  assert.throws(() => faceOf('Menlo, monospace', 'mono'), { message: 'look.motion.mono is "Menlo, monospace": a HyperFrames shot draws only the embedded faces (Inter, JetBrains Mono, Martian Mono, Instrument Serif). Put one of them first.' })
   assert.throws(() => faceOf("-apple-system, Inter", 'font'), /look\.motion\.font/)
 })
 
@@ -68,6 +76,12 @@ test('the default stacks start with the embedded faces and keep the old system f
   assert.equal(config.look.motion.mono, "'JetBrains Mono', Menlo, monospace")
   assert.equal(faceOf(config.look.motion.font, 'font'), inter)
   assert.equal(faceOf(config.look.motion.mono, 'mono'), mono)
+})
+
+test('the 06 look draws with Martian Mono; the old look keeps Inter and JetBrains Mono for Remotion and old lists', () => {
+  const { hf } = config.look.motion
+  assert.equal(faceOf(hf.font, 'font'), martian)
+  assert.equal(faceOf(hf.mono, 'mono'), martian)
 })
 
 test('missingGlyphs lists what a face does not draw', () => {
@@ -87,6 +101,8 @@ test('fontCss declares each face from its file with its weight range and font-di
     assert.ok(b.includes(`url(./fonts/${f.file})`), b)
     assert.ok(b.includes(`font-weight:${f.weight[0]} ${f.weight[1]}`), b)
     assert.ok(b.includes(`font-style:${f.style}`), b)
+    if (f.stretch) assert.ok(b.includes(`font-stretch:${f.stretch[0]}% ${f.stretch[1]}%`), b)
+    else assert.ok(!b.includes('font-stretch'), b)
     assert.ok(b.includes('font-display:block'), b)
   })
   const files = fontFiles()
@@ -146,4 +162,34 @@ test('missingGlyphs on the serif names what it does not draw', () => {
 test('the 06 look sets no serif; the embedded italic serif stays available for a video that names it', () => {
   assert.ok(!('serif' in config.look.motion.hf))
   assert.equal(faceOf("'Instrument Serif', Georgia, serif", 'serif', 'italic'), serifItalic)
+})
+
+// Martian Mono: the one face of the 06 look, always at width 112.5%
+test('Martian Mono is embedded as version 1.000 with its licence, both axes, the width the look uses and a measured ratio', () => {
+  assert.equal(martian.version, 'Version 1.000')
+  assert.equal(martian.file, 'MartianMono-VF.ttf')
+  assert.equal(martian.licence, 'OFL-MartianMono.txt')
+  assert.deepEqual(martian.weight, [100, 800])
+  assert.deepEqual(martian.stretch, [75, 112.5])
+  assert.equal(martian.useStretch, 112.5)
+  assert.deepEqual(martian.weights, [400, 500, 700])
+  assert.equal(martian.style, 'normal')
+  assert.match(martian.source.copiedFrom, /MartianMono-VF\.ttf$/)
+  assert.equal(martian.source.tag, undefined)
+  // a monospace face is as wide in every weight; at 112.5% an advance is 750 of 1000 units
+  assert.equal(martian.ratio, 0.75)
+  assert.equal(martian.ratioWeight, 400)
+  assert.deepEqual(missingGlyphs('Café “quoted” → Привет 15:04', martian), [])
+  assert.deepEqual(missingGlyphs('ship 🚀', martian), ['🚀'])
+})
+
+test('ratioOf gives the ratio of the look\'s own face, and the Inter and JetBrains Mono ones for the old look', () => {
+  const { hf, ...old } = config.look.motion
+  assert.equal(ratioOf(old, 'font'), inter.ratio)
+  assert.equal(ratioOf(old, 'mono'), mono.ratio)
+  assert.equal(ratioOf({ ...old, ...hf }, 'font'), 0.75)
+  assert.equal(ratioOf({ ...old, ...hf }, 'mono'), 0.75)
+  // no look, or a face that is not embedded: the sans and mono numbers of FONT_RATIO (the check that follows names the face)
+  assert.equal(ratioOf(undefined, 'font'), FONT_RATIO.sans)
+  assert.equal(ratioOf({ font: 'Arial', mono: 'Menlo' }, 'mono'), FONT_RATIO.mono)
 })

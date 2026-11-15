@@ -136,6 +136,15 @@ test('every font-family in the page is an embedded face', () => {
   assert.ok(!/font:\s/.test(html), 'no font shorthand that could name a system face')
 })
 
+test('a look drawn in Martian Mono sets the root and .mono at width 112.5%; a look in Inter sets no width', () => {
+  const { hf, ...old } = look
+  const html = kitPage(ctx({ look: { ...old, ...hf, colors: { ...old.colors, ...hf.colors }, highlight: { ...old.highlight, ...hf.highlight }, backdrop: { ...old.backdrop, ...hf.backdrop } } }))
+  assert.ok(html.includes("#root{font-family:'Martian Mono';font-stretch:112.5%}"))
+  assert.ok(html.includes(".mono{font-family:'Martian Mono';font-stretch:112.5%}"))
+  assert.ok(!kitPage(ctx()).includes('font-stretch:112.5%}'), 'the old look has no width')
+  assert.ok(kitPage(ctx()).includes(".mono{font-family:'JetBrains Mono'}"))
+})
+
 test('kitPage stops with the look sentence for a system face', () => {
   assert.throws(() => kitPage(ctx({ look: { ...look, font: 'Arial, sans-serif' } })), /look\.motion\.font is "Arial, sans-serif": a HyperFrames shot draws only the embedded faces/)
   assert.throws(() => kitPage(ctx({ look: { ...look, glow: 'red' } })), /look\.motion\.glow "red"/)
@@ -157,7 +166,7 @@ test('kitPage draws the lib backdrop with its edge colour, the grid when it is o
 
 test('kitFiles gives GSAP, the fonts and the kit bundle, which defines window.YtKit.schedule', async () => {
   const files = await kitFiles()
-  assert.deepEqual(Object.keys(files).sort(), ['fonts/InstrumentSerif-Italic.woff2', 'fonts/InstrumentSerif-Regular.woff2', 'fonts/Inter.woff2', 'fonts/JetBrainsMono.ttf', 'vendor/gsap.min.js', 'vendor/yt-kit.js'])
+  assert.deepEqual(Object.keys(files).sort(), ['fonts/InstrumentSerif-Italic.woff2', 'fonts/InstrumentSerif-Regular.woff2', 'fonts/Inter.woff2', 'fonts/JetBrainsMono.ttf', 'fonts/MartianMono-VF.ttf', 'vendor/gsap.min.js', 'vendor/yt-kit.js'])
   for (const v of Object.values(files)) assert.ok(Buffer.isBuffer(v))
   assert.equal(await kitFiles().then(f => f['vendor/yt-kit.js']), files['vendor/yt-kit.js'], 'one bundle a process')
   const window = {}

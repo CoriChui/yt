@@ -59,10 +59,8 @@ async function stillsKeepOffEdges(shots) {
   try {
     fs.writeFileSync(path.join(dir, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'abcdef12' }, paths: { output: path.join(dir, 'video-out') } }))
     const list = path.join(dir, 'motion.json')
-    // the blue stage's backdrop shades from a lit spot to dark corners, so the edge band is not one colour; a flat backdrop
-    // of the same blue lets the corner pixel stand for the whole band, and only the scene's own drawing counts
-    const flat = { backdrop: { lit: '#1f45e0', centre: '#1f45e0', mid: '#1f45e0', edge: '#1f45e0' } }
-    fs.writeFileSync(list, JSON.stringify({ out: path.join(dir, 'out'), shots: shots.map(s => ({ ...s, props: { ...s.props, theme: { ...flat, ...s.props.theme } } })) }))
+    // the 06 stage is one flat colour, so the corner pixel stands for the whole edge band and only the scene's own drawing counts
+    fs.writeFileSync(list, JSON.stringify({ out: path.join(dir, 'out'), shots }))
     const log = console.log
     console.log = () => {}
     try { assert.equal(await main([list, '--still']), true) } finally { console.log = log }

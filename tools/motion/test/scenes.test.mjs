@@ -123,7 +123,7 @@ test('a shot keeps its own theme prop; the config look is only the default', () 
 test('a HyperFrames theme key set to undefined keeps the config value', () => {
   const hf = { name: 'x', composition: 'Foo', engine: 'hyperframes', props: { theme: { font: undefined, ink: 'red' } } }
   const t = shotProps(list, hf, { config, cut }).theme
-  assert.equal(t.font, config.look.motion.font)
+  assert.equal(t.font, config.look.motion.hf.font)
   assert.equal(t.ink, 'red')
 })
 

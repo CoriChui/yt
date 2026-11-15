@@ -2,6 +2,7 @@
 // reads colours from these variables and never types a colour of its own. The look upgrade numbers (light direction,
 // shadow layers, glow) live in DEPTH below; their colours are look.motion.light, glow and shadow in config.
 import { backdropOf } from '../../lib/backdrop.mjs'
+import { FONT_RATIO } from '../../lib/layout.mjs'
 import { faceOf } from './fonts.mjs'
 
 const HEX = /^#[0-9a-f]{6}$/i
@@ -61,6 +62,15 @@ export function lookProblems(look) {
     try { faceOf(l.serif, 'serif', 'italic') } catch (e) { p.push(e.message) }
   }
   return p
+}
+
+/**
+ * The width of an average character as a share of the font size, for the face the look draws `key` ('font' or 'mono') with:
+ * the ratio measured for that face (fonts.json; Martian Mono at its width 112.5%). A look with no such embedded face gets the
+ * Inter or JetBrains Mono number of FONT_RATIO, and the check that names the face stops the shot.
+ */
+export function ratioOf(look, key) {
+  try { return faceOf(look?.[key], key).ratio } catch { return FONT_RATIO[key === 'mono' ? 'mono' : 'sans'] }
 }
 
 /** The look ready for a shot: the backdrop resolved, plus the faces its font and mono stacks draw with. Throws what lookProblems lists. */

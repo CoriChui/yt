@@ -61,7 +61,7 @@ test('shotProps: a HyperFrames shot with a partial theme gets it merged over loo
   assert.deepEqual(shotProps(l, l.shots[1], { config, cut: null }).theme, theme)
   const plain = shotProps(l, l.shots[2], { config, cut: null }).theme
   assert.equal(plain.colors.ink, overlay.colors.ink)
-  assert.equal(plain.font, base.font)
+  assert.equal(plain.font, overlay.font)
   assert.ok(!('hf' in plain) && !('why' in plain))
 })
 
@@ -82,7 +82,7 @@ test('a HyperFrames shot gets look.motion.hf over look.motion, then its own them
   assert.equal(p.theme.backdrop.centre, '#101010')
   assert.equal(p.theme.shadow, null)
   assert.equal(p.theme.backdrop.shotHeight, 0.92)
-  assert.equal(p.theme.font, config.look.motion.font)
+  assert.equal(p.theme.font, config.look.motion.hf.font)
   assert.ok(!('hf' in p.theme))
   assert.equal(propsOf(shotOf('hyperframes', 'Card', { colors: { ink: '#000000' } })).theme.colors.ink, '#000000')
 })

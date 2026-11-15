@@ -183,9 +183,9 @@ test('Quote sets its size by fitSize with the embedded ratio of its face', async
   const [col] = styleOf(page, 'quote')
   assert.deepEqual([px(col.left), px(col.width), px(col.top), px(col.height), col.display, col['flex-direction'], col['justify-content'], px(col.gap)], [200, 1520, 0, 1080, 'flex', 'column', 'center', 48])
   const [row] = styleOf(page, 'who')
-  assert.deepEqual([px(row['font-size']), row.color, px(row.gap), row['align-items']], [40, 'var(--c-dim)', 36, 'baseline'])
+  assert.deepEqual([px(row['font-size']), row.color, px(row.gap), row['align-items']], [40, 'var(--c-muted)', 36, 'baseline'])
   assert.match(page, /<div class="who-enter" data-enter="label" data-at="0" data-dx="0" data-dy="10" data-scale="1"/)
-  assert.match(page, /<span style="color:var\(--c-ink\);font-weight:600">Sam<\/span>/)
+  assert.match(page, /<span style="color:var\(--c-ink\);font-weight:700">Sam<\/span>/)
   assert.match(page, /<span class="mono">15:04<\/span>/)
   // no time, no time span; a number time is drawn as its digits
   assert.ok(!(await html(full({ ...base, time: '' }))).includes('class="mono"'))
@@ -287,7 +287,7 @@ test('the Quote key covers the fonts, the browser kit and the lib helpers it rea
 test('the Quote build ships the kit files: GSAP, every embedded face and the kit script', async () => {
   const props = full(base)
   const { files } = await build(props, ctxOf(props))
-  assert.equal(FACES.length, 4)
+  assert.equal(FACES.length, 5)
   for (const f of ['index.html', 'vendor/gsap.min.js', 'vendor/yt-kit.js', ...FACES.map(f => `fonts/${f.file}`)]) assert.ok(f in files, f)
 })
 

@@ -170,7 +170,7 @@ test('Lines places each line where contentArea and stack put them', async () => 
       got.forEach((l, i) => {
         assert.deepEqual([px(l.left), px(l.width), px(l.top), px(l['font-size'])], [200, 1520, boxes[i].y + card.y + 64, boxes[i].size], `${label}: line ${i}`)
         assert.equal(l['line-height'], '1.25')
-        assert.equal(l['font-weight'], '600')
+        assert.equal(l['font-weight'], '500')
         assert.equal(l.color, `var(--c-${lines[i].tone ?? 'ink'})`)
         assert.equal(l['text-align'], undefined, 'left aligned, as on Remotion')
       })
@@ -255,10 +255,10 @@ test('Lines: the card is a sibling of the text, never an ancestor', async () => 
 
 function withSerif(p) { return { ...p, theme: { ...p.theme, serif: "'Instrument Serif', Georgia, serif" } } }
 
-test('Lines: without a serif in the look an accent line stays upright, in the accent colour at 600', async () => {
+test('Lines: without a serif in the look an accent line stays upright, in the accent colour at 500', async () => {
   const page = await html(full({ lines: [{ text: 'the point', tone: 'accent' }] }))
   assert.match(page, /<div class="line" style="[^"]*"/)
   const [accent] = styleOf(page, 'line')
   assert.equal(accent.color, 'var(--c-accent)')
-  assert.equal(accent['font-weight'], '600')
+  assert.equal(accent['font-weight'], '500')
 })

@@ -1,13 +1,13 @@
 // The faces a HyperFrames shot draws with. Each is a full upstream variable font under ./fonts/, with its OFL licence
 // beside it. fonts.json was measured once with fontTools from the downloaded release files (name table, wght axis,
-// cmap, mean advance of `ratioSample`); nothing in it is typed by hand. A shot draws only the first family of a font
+// cmap, mean advance of `ratioSample` at `ratioWeight` and, for a face with a width axis, at `useStretch`); nothing in it is typed by hand. A shot draws only the first family of a font
 // stack and only when it is one of these faces, so a page never falls back to a system face without saying so.
 import fs from 'node:fs'
 
 const FONTS = new URL('./fonts/', import.meta.url)
 const data = JSON.parse(fs.readFileSync(new URL('./fonts/fonts.json', import.meta.url), 'utf8'))
 
-/** @typedef {{ family: string, style: 'normal' | 'italic', file: string, weight: [number, number], version: string, copyright: string, licence: string, licenceUrl: string, source: { release: string, tag: string, url: string, archiveSha256: string, path: string, downloaded: string }, sha256: string, covers: [number, number][], ratio: number, ratioWeight: number }} Face */
+/** @typedef {{ family: string, style: 'normal' | 'italic', file: string, weight: [number, number], stretch?: [number, number], useStretch?: number, weights?: number[], version: string, copyright: string, licence: string, licenceUrl: string, source: { release: string, tag: string, url: string, archiveSha256: string, path: string, downloaded: string }, sha256: string, covers: [number, number][], ratio: number, ratioWeight: number }} Face */
 
 /** @type {Face[]} */
 export const FACES = data.faces
@@ -40,7 +40,8 @@ const FORMAT = { '.woff2': 'woff2', '.woff': 'woff', '.ttf': 'truetype', '.otf':
 export function fontCss() {
   return FACES.map(f => {
     const format = FORMAT[f.file.slice(f.file.lastIndexOf('.'))]
-    return `@font-face{font-family:'${f.family}';src:url(./fonts/${f.file}) format('${format}');font-weight:${f.weight[0]} ${f.weight[1]};font-style:${f.style};font-display:block}`
+    const stretch = f.stretch ? `font-stretch:${f.stretch[0]}% ${f.stretch[1]}%;` : ''
+    return `@font-face{font-family:'${f.family}';src:url(./fonts/${f.file}) format('${format}');font-weight:${f.weight[0]} ${f.weight[1]};${stretch}font-style:${f.style};font-display:block}`
   }).join('\n')
 }
 

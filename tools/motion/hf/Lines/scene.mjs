@@ -7,9 +7,9 @@
 import { contentArea } from '../../lib/heading.mjs'
 import { onVoice, startsFor } from '../../lib/kit/timing.mjs'
 import { mergeTokens } from '../../lib/kit/tokens.mjs'
-import { FONT_RATIO, stack } from '../../lib/layout.mjs'
+import { stack } from '../../lib/layout.mjs'
 import { headingHtml, kitFiles, kitPage, surfaceHtml, wordsHtml } from '../_shared/kit.mjs'
-import { lookOf } from '../_shared/look.mjs'
+import { lookOf, ratioOf } from '../_shared/look.mjs'
 
 /** the line colours a Lines shot takes, each a look colour */
 export const TONES = Object.freeze(['ink', 'dim', 'match', 'fail', 'accent'])
@@ -67,7 +67,7 @@ export async function build(props, ctx) {
   const area = contentArea(heading)
   const y0 = Math.max(area.y0, SAFE)
   const card = { x: LEFT - PAD, y: y0, w: WIDTH + 2 * PAD, h: Math.min(area.y1, 1080 - SAFE) - y0 }
-  const boxes = stack(lines.map(l => l.text), { w: WIDTH, h: card.h - 2 * PAD, margin: 0, grow: true, ratio: FONT_RATIO.sans })
+  const boxes = stack(lines.map(l => l.text), { w: WIDTH, h: card.h - 2 * PAD, margin: 0, grow: true, ratio: ratioOf(ctx.look, 'font') })
   const plan = lineTimes(props, props.tokens)
   const body = [
     headingHtml(heading, { at: HEADING_AT, look: ctx.look }),
@@ -77,7 +77,7 @@ export async function build(props, ctx) {
       const accent = l.tone === 'accent' && serif
       const style = [
         'position:absolute', `left:${LEFT}px`, `width:${WIDTH}px`, `top:${boxes[i].y + card.y + PAD}px`,
-        ...(accent ? [] : [`color:var(--c-${l.tone ?? 'ink'})`]), `font-size:${boxes[i].size}px`, 'line-height:1.25', ...(accent ? [] : ['font-weight:600']),
+        ...(accent ? [] : [`color:var(--c-${l.tone ?? 'ink'})`]), `font-size:${boxes[i].size}px`, 'line-height:1.25', ...(accent ? [] : ['font-weight:500']),
       ]
       return `<div class="line${accent ? ' accent' : ''}" style="${style.join(';')}">${wordsHtml(l.text, { at: plan[i].at, starts: plan[i].starts, step: WORD_STEP })}</div>`
     }),
