@@ -9,6 +9,7 @@ import { focusDraw, popAt } from '../lib/focus-move.mjs'
 import { spring } from '../lib/kit/spring.mjs'
 import { remotionFrames } from './helpers/reveal-parity.mjs'
 import { parseDom } from './helpers/hf-frames.mjs'
+import { FOCUS_CASES } from './helpers/focus-cases.mjs'
 
 const require = createRequire(import.meta.url)
 const slow = { timeout: 240000 }
@@ -105,32 +106,6 @@ async function assertFocusParity(props, label) {
   })
 }
 
-const target = (x, y, w = 400, h = 40) => ({ x, y, w, h })
-const cam = (s, tx, ty) => ({ s, tx, ty })
-const sample = (t, o = {}) => ({ t, target: target(700, 500), seen: true, cam: cam(1.6, -500, -400), blur: [], hide: [], ...o })
-
-test('a camera glide from the shot before, an underline drawn from kindAt, a cover and a blur', slow, async () => {
-  await assertFocusParity({
-    seconds: 3, camFrom: cam(1.2, -100, -80), camAt: 0.2, camDur: 0.7, spot: 'match', kind: 'pass', kindAt: 1.1,
-    samples: [sample(0, { blur: [target(10, 10, 300, 30)], hide: [{ ...target(10, 60, 300, 30), color: '#223344' }] }), sample(1.5, { blur: [target(10, 10, 300, 30)], hide: [target(10, 100, 300, 30)] })],
-  }, 'glide')
-})
-
-test('a scroll that switches on a frame, a sample change with a different spot count, and a ring with no kind', slow, async () => {
-  await assertFocusParity({
-    seconds: 3, spot: 'fail',
-    samples: [sample(0, { spots: [target(700, 500), target(700, 560)] }), sample(1, { target: target(700, 420), switchAt: 0.83, spots: [target(700, 420)] }), sample(2, { target: target(700, 380), seen: false })],
-  }, 'scroll')
-})
-
-test('a pane dim with no camera, a lit start, a spot that starts before the shot and a drift', slow, async () => {
-  await assertFocusParity({ seconds: 2, drift: 0.05, samples: [sample(0, { cam: null, frame: target(100, 100, 900, 700), frameDim: 0.9 })] }, 'pane')
-  await assertFocusParity({ seconds: 2, camFrom: cam(1.6, -500, -400), spot: 'ink', kind: 'fail', spotAt: -0.4, samples: [sample(0, { frame: target(100, 100, 900, 700) }), sample(1.2, { seen: false, frame: target(100, 120, 900, 700) })] }, 'lit start')
-})
-
-test('the pop card: the default spring pop, a rise, a fade and a slide to the right', slow, async () => {
-  const base = { image: 'p.png', at: 0.3, hold: 1, x: 0.7, y: 0.4, h: 0.4, tilt: -4 }
-  for (const pop of [base, { ...base, x: 0.3 }, { ...base, enter: 'rise', exit: 'fade' }, { ...base, exit: 'slide-right' }]) {
-    await assertFocusParity({ seconds: 2.5, pop, samples: [sample(0, { cam: null, target: null, seen: false })] }, `pop ${JSON.stringify(pop)}`)
-  }
+test('every Focus case draws the Remotion Focus frame on every frame', slow, async () => {
+  for (const [label, props] of FOCUS_CASES) await assertFocusParity(props, label)
 })

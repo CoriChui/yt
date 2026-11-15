@@ -1,0 +1,97 @@
+// The Focus on HyperFrames, one to one with src/Focus.tsx: a footage clip with its focus move. The clip plays as a muted
+// <video> (the engine decodes the frame for each render frame), fit into the cut frame, with the push-in on one line, the
+// pane dim, the underline or ring on the target, the covered and blurred spots, the faded top and bottom and the pop card.
+// Every moving value comes from lib/focus-move.mjs, evaluated at each frame in node and written as data-frames lists (only
+// where it changes), so each frame is the frame the Remotion Focus draws (test/hf-focus.test.mjs). The clip's own sound is
+// not played by the engine: the scene hands it back as `sound` and the renderer lays it under the picture.
+// Footage stays the hero: the ring keeps no glow, and the window and pop shadows show only when the look has a shadow colour.
+import { backdropOf } from '../../lib/backdrop.mjs'
+import { focusDraw, popAt } from '../../lib/focus-move.mjs'
+import { kitFiles, kitPage } from '../_shared/kit.mjs'
+import { lookOf } from '../_shared/look.mjs'
+import { esc } from '../_shared/stage.mjs'
+
+const r4 = v => Math.round(v * 1e4) / 1e4
+const attr = v => JSON.stringify(v).replace(/"/g, '&quot;')
+const pos = 'position:absolute;left:0;top:0'
+
+/** Per element, the [frame, props] list of its changes: frame 0 always, then only a frame whose props differ. */
+function tracks() {
+  const all = new Map()
+  return {
+    put(id, f, props) {
+      const t = all.get(id) ?? { last: null, list: [] }
+      const j = JSON.stringify(props)
+      if (j !== t.last) { t.list.push([f, props]); t.last = j }
+      all.set(id, t)
+    },
+    attrOf: id => ` data-frames="${attr(all.get(id)?.list ?? [])}"`,
+  }
+}
+
+const rect = r => ({ display: 'block', left: r4(r.x), top: r4(r.y), width: r4(r.w), height: r4(r.h) })
+const OFF = { display: 'none' }
+
+export async function build(props, ctx) {
+  const { video, fit, rate = 1, mute = false, stage = false, sharp = false, spot, kind, fade, topBand, pop } = props
+  const look = lookOf(ctx.look)
+  const file = ctx.media?.[video]
+  if (!file) throw new Error(`Focus: video "${video}" is not a clip the shot carries (video: "file:~/clip.mp4")`)
+  const W = props.format.width
+  const H = props.format.height
+  const fps = ctx.fps
+  const frames = Math.max(1, Math.round(ctx.seconds * fps))
+  const p = { ...props, seconds: props.seconds ?? ctx.seconds }
+  const draws = Array.from({ length: frames }, (_, f) => focusDraw(p, f / fps))
+  const pops = pop ? Array.from({ length: frames }, (_, f) => popAt(pop, f / fps, { width: W, height: H, fps })) : []
+  const most = key => Math.max(0, ...draws.map(d => d[key].length))
+  const n = { blur: most('blur'), hide: most('hide'), line: most('lines'), ring: most('rings') }
+  const tr = tracks()
+  draws.forEach((d, f) => {
+    tr.put('drift', f, { transformOrigin: '50% 50%', scale: r4(d.dz) })
+    tr.put('cam', f, { transformOrigin: '0 0', x: r4(d.cam.tx), y: r4(d.cam.ty), scale: r4(d.cam.s) })
+    for (let i = 0; i < n.blur; i++) tr.put(`blur${i}`, f, d.blur[i] ? rect(d.blur[i]) : OFF)
+    // a cover is painted in its own colour (the pane's background, measured) or the stage colour
+    for (let i = 0; i < n.hide; i++) tr.put(`hide${i}`, f, d.hide[i] ? { ...rect(d.hide[i]), '--fill': d.hide[i].color ?? 'var(--c-bg)' } : OFF)
+    tr.put('pane', f, d.pane ? { display: 'block', opacity: r4(d.pane.opacity) } : OFF)
+    if (d.pane) tr.put('panePath', f, { attr: { d: d.pane.d } })
+    for (let i = 0; i < n.line; i++) {
+      const l = d.lines[i]
+      tr.put(`line${i}`, f, l ? { ...rect(l), borderRadius: r4(l.radius), transformOrigin: '0% 50%', scaleX: r4(l.scaleX) } : OFF)
+    }
+    for (let i = 0; i < n.ring; i++) {
+      const r = d.rings[i]
+      tr.put(`ring${i}`, f, r ? { ...rect(r), borderWidth: r4(r.border), borderRadius: r4(r.radius), opacity: r4(r.opacity) } : OFF)
+    }
+    if (pop) {
+      const q = pops[f]
+      tr.put('pop', f, q ? { display: 'block', opacity: r4(q.opacity), xPercent: -50, yPercent: -50, x: r4(q.dx), y: r4(q.dy), rotation: r4(q.rot), scale: r4(q.scale) } : OFF)
+    }
+  })
+
+  const b = backdropOf(look.backdrop)
+  const k = H / 1080
+  const shadow = stage && look.shadow ? `;box-shadow:0 ${b.shadow.dy * k}px ${2 * b.shadow.blur * k}px rgb(from var(--shadow) r g b / ${b.shadow.alpha})` : ''
+  const clip = `<video id="clip" src="./${esc(video)}" muted playsinline data-start="0" data-duration="${ctx.seconds}" data-track-index="0" data-playback-rate="${rate}" style="${pos};left:${fit.x}px;top:${fit.y}px;width:${fit.w}px;height:${fit.h}px;object-fit:fill${stage ? `;border-radius:${b.radius * k}px` : ''}${shadow}${sharp ? ';image-rendering:pixelated' : ''}"></video>`
+  const slots = (name, count, style) => Array.from({ length: count }, (_, i) => `<div id="${name}${i}" style="${pos};${style}"${tr.attrOf(`${name}${i}`)}></div>`).join('')
+  const inCam = [
+    clip,
+    // a blur takes the stage's panel colour as its tint (the Remotion tint was a fixed dark blue)
+    slots('blur', n.blur, 'backdrop-filter:blur(28px);background:rgb(from var(--c-panel) r g b / 0.35)'),
+    slots('hide', n.hide, 'background:var(--fill)'),
+    // everything outside the target's pane falls back into the stage colour
+    `<svg id="pane" width="${W}" height="${H}" style="${pos};overflow:visible"${tr.attrOf('pane')}><path id="panePath" fill-rule="evenodd" style="fill:var(--c-bg)"${tr.attrOf('panePath')}></path></svg>`,
+    slots('line', n.line, `background:var(--h-${kind ?? 'point'})`),
+    slots('ring', n.ring, `border-style:solid;border-color:var(--c-${spot ?? 'ink'});box-sizing:border-box`),
+  ].join('')
+  const over = [
+    fade ? `<div style="${pos};width:${W}px;height:${fade.h}px;background:linear-gradient(${fade.color}, ${fade.color}00)"></div><div style="position:absolute;left:0;bottom:0;width:${W}px;height:${fade.h}px;background:linear-gradient(to top, ${fade.color}, ${fade.color}00)"></div>` : '',
+    topBand ? `<div style="${pos};width:${W}px;height:${topBand.h}px;background:${topBand.color}"></div>` : '',
+    pop ? `<img id="pop" src="./${esc(pop.image)}" style="position:absolute;left:${pop.x * W}px;top:${pop.y * H}px;height:${pop.h * H}px${look.shadow ? ';filter:drop-shadow(0 34px 44px rgb(from var(--shadow) r g b / 0.7)) drop-shadow(0 6px 10px rgb(from var(--shadow) r g b / 0.5))' : ''}"${tr.attrOf('pop')}>` : '',
+  ].join('')
+  const layers = `<div id="frame" style="${pos};width:${W}px;height:${H}px;overflow:hidden;transform-origin:0 0;transform:scale(${ctx.width / W})"><div id="drift" style="${pos};width:${W}px;height:${H}px"${tr.attrOf('drift')}><div id="cam" style="${pos};width:${W}px;height:${H}px"${tr.attrOf('cam')}>${inCam}</div></div>${over}</div>`
+  return {
+    files: { 'index.html': kitPage(ctx, { tokens: props.tokens, layers }), ...(await kitFiles()) },
+    ...(mute ? {} : { sound: { media: video, rate } }),
+  }
+}

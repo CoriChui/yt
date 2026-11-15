@@ -147,7 +147,18 @@ function quotePaced(p) {
   return starts.every(Number.isFinite) && Number.isFinite(done)
 }
 
+// the highlight kinds a Focus underline draws in (look highlight colours)
+const FOCUS_KINDS = ['fail', 'point', 'pass', 'quote', 'number']
+
 const HF_CHECKS = {
+  // a footage clip with its focus move (hf/Focus/scene.mjs, made by yt cut focus); the rate is the range the engine plays a clip at
+  Focus(p, bad) {
+    if (!isStr(p.video)) bad('needs video ("file:~/clip.mp4")')
+    if (!['x', 'y', 'w', 'h'].every(k => isNum(p.fit?.[k]))) bad('fit needs x, y, w and h (frame pixels)')
+    if (!Array.isArray(p.samples)) bad('samples is a list')
+    if (p.rate !== undefined && !(isNum(p.rate) && p.rate >= 0.1 && p.rate <= 10)) bad('rate is a number from 0.1 to 10')
+    if (p.kind !== undefined && !FOCUS_KINDS.includes(p.kind)) bad(`kind is one of ${FOCUS_KINDS.join(', ')}`)
+  },
   // a drawn stand-in for footage (hf/StandIn/scene.mjs): the Remotion StandIn checks as they are, then the glyph check on forWhat,
   // captions and line, and the heading, caption and line text-fit rules at the look's face
   StandIn(p, bad) {
