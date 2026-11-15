@@ -4,7 +4,7 @@
 // own list, so a name can mean one scene on each engine.
 import { faceOf, missingGlyphs } from '../hf/_shared/fonts.mjs'
 import { ratioOf } from '../hf/_shared/look.mjs'
-import { HEADING, HEADING_TRACK, HEADING_W } from './heading.mjs'
+import { HEADING, headingFit, headingTooLong } from './heading.mjs'
 import { deckFitProblems } from '../hf/Deck/scene.mjs'
 import { notesFitProblems } from '../hf/Notes/scene.mjs'
 import { standInFitProblems } from '../hf/StandIn/scene.mjs'
@@ -116,14 +116,11 @@ const TONES = ['ink', 'dim', 'match', 'fail', 'accent']
 // A step of null is step 0 on Remotion (null * i is 0), so it passes and the scenes draw it the same way.
 // The heading band is one row high (headingBox), in small tracked capitals across 1600 px, so a heading that would wrap would
 // run into the card: the most characters that fit one row come from the look's face (the layout's width ratio) plus the 0.08 em tracking.
-const headingMost = look => Math.floor(HEADING_W / (HEADING.size * (ratioOf(look, 'font') + HEADING_TRACK)))
-
 function headingProblems(p, bad) {
   if (p.heading && typeof p.heading !== 'string') bad('heading is text (leave it out, or write "", for no heading)')
   else if (isStr(p.heading)) {
-    const most = headingMost(p.theme)
-    const n = [...p.heading.trim()].length
-    if (n > most) bad(`heading is ${n} characters and a heading fits one row at ${most} at most (${HEADING.size} px capitals across ${HEADING_W} px); shorten it`)
+    const fit = headingFit(p.heading, ratioOf(p.theme, 'font'))
+    if (!fit.fits) bad(headingTooLong(fit))
   }
 }
 

@@ -99,8 +99,8 @@ test('HyperFrames: the gate checks card-row and heading-overlap on a HyperFrames
   assert.match(only(r, 'heading-overlap')[0].evidence, /wraps to 2 rows/);
 });
 
-test('HyperFrames: a 60 character heading fits one row in Inter but wraps in the look Martian Mono, and the gate flags it through the shot view', { skip, timeout: 180000 }, async () => {
-  const heading = 'a heading of sixty characters in a row, just under the limit';
+test('HyperFrames: a 90 character heading wraps in the look Martian Mono even shrunk, and the gate flags it through the shot view; a 60 character one shrinks to one row and is not flagged', { skip, timeout: 180000 }, async () => {
+  const heading = 'a heading of ninety characters that runs on and on, past even the smallest size it may shrink to';
   const beatsList = [
     { scene: 'S1', label: 'One', src: 'A', in: 0, dur: 2 },
     { scene: 'S2', label: 'Head', src: 'G', in: 0, dur: 2, type: 'graphic', evidence: 'render' },
@@ -109,7 +109,10 @@ test('HyperFrames: a 60 character heading fits one row in Inter but wraps in the
   const r = await gate(project({ beats: beatsList, motion }));
   assert.deepEqual(only(r, 'heading-overlap').map((f) => [f.beat, f.severity]), [[2, 'error']]);
   assert.match(only(r, 'heading-overlap')[0].evidence, /wraps to 2 rows/);
-  // the same heading on a Remotion shot is not flagged: Inter holds it on one row
+  // a 60 character heading shrinks to one row on HyperFrames: nothing to flag
+  const sixty = { shots: [{ ...motion.shots[0], props: { heading: 'a heading of sixty characters in a row, just under the limit', lines: [{ text: 'one' }] } }] };
+  assert.deepEqual(only(await gate(project({ beats: beatsList, motion: sixty })), 'heading-overlap'), []);
+  // the same heading on a Remotion shot is not flagged: its scenes draw one row
   const remotion = { shots: [{ ...motion.shots[0], engine: 'remotion' }] };
   assert.deepEqual(only(await gate(project({ beats: beatsList, motion: remotion })), 'heading-overlap'), []);
 });

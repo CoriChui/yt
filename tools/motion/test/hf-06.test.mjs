@@ -195,23 +195,22 @@ const problemsOf = (comp, props, engine = 'hyperframes') => {
   return sceneProblems(comp, shotProps({ shots: [shot] }, shot, { config, cut: null }), { engine })
 }
 
-test('a heading too long for one row at its size in the look\'s face is refused with its length and the most that fits', () => {
-  // Martian Mono at 112.5% is 0.75 em plus 0.08 em tracking at 34 px: 1600 px holds 56 characters
-  const ok = 'W'.repeat(56)
-  const long = 'WHAT THE AGENT DID WHEN THE TESTS FAILED ON THE FIRST RUN'
-  assert.equal(long.length, 57)
+test('a heading too long for one row even shrunk to 75 percent is refused with its length and the most that fits', () => {
+  // Martian Mono at 112.5% is 0.75 em plus 0.08 em tracking: 1600 px holds 56 characters at 34 px and 75 at 25.5 px
+  const ok = 'W'.repeat(75)
+  const long = 'W'.repeat(76)
   for (const comp of ['Card', 'Lines']) {
     const props = { lines: [{ text: 'x' }] }
-    assert.deepEqual(problemsOf(comp, { ...props, heading: ok }), [], `${comp}: 56 characters fit`)
+    assert.deepEqual(problemsOf(comp, { ...props, heading: ok }), [], `${comp}: 75 characters fit (shrunk)`)
     const bad = problemsOf(comp, { ...props, heading: long })
     assert.equal(bad.length, 1, `${comp}: ${bad.join('; ')}`)
-    assert.match(bad[0], new RegExp(`^${comp}: heading is 57 characters and a heading fits one row at 56 at most`))
+    assert.match(bad[0], new RegExp(`^${comp}: heading is 76 characters and a heading fits one row at 75 at most`))
     assert.match(bad[0], /shorten it/)
   }
-  // the old look draws in Inter (ratio 0.502): 80 fit
+  // the old look draws in Inter (ratio 0.502): 107 fit at the smallest size
   const inter = { font: config.look.motion.font, mono: config.look.motion.mono }
-  assert.deepEqual(problemsOf('Card', { lines: [{ text: 'x' }], heading: 'a'.repeat(80), theme: inter }), [])
-  assert.equal(problemsOf('Card', { lines: [{ text: 'x' }], heading: 'a'.repeat(81), theme: inter }).length, 1)
+  assert.deepEqual(problemsOf('Card', { lines: [{ text: 'x' }], heading: 'a'.repeat(107), theme: inter }), [])
+  assert.equal(problemsOf('Card', { lines: [{ text: 'x' }], heading: 'a'.repeat(108), theme: inter }).length, 1)
   // a blank heading, or none, is never too long
   assert.deepEqual(problemsOf('Card', { lines: [{ text: 'x' }], heading: '   ' }), [])
 })

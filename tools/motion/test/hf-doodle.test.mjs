@@ -20,7 +20,7 @@ test('HF_CHECKS.Doodle gives the same problems as CHECKS.Doodle, plus the headin
   for (const s of shapes) assert.deepEqual(hf(full(s)), remotion(full(s)), JSON.stringify(s))
   for (const ok of [{ heading: '' }, { heading: null }, { heading: '  ' }, { heading: 'Illustration: a sketch' }]) assert.deepEqual(hf(full({ pop: POP, ...ok })), [], JSON.stringify(ok))
   assert.deepEqual(hf(full({ pop: POP, heading: 7 })), ['Doodle: heading is text (leave it out, or write "", for no heading)'])
-  assert.match(hf(full({ pop: POP, heading: 'x'.repeat(81) }))[0], /^Doodle: heading is 81 characters/)
+  assert.match(hf(full({ pop: POP, heading: 'x'.repeat(120) }))[0], /^Doodle: heading is 120 characters/)
   assert.deepEqual(hf(full({ pop: POP, heading: '🎮 Go' })), ['Doodle: heading has "🎮", which Inter does not draw: use another character'])
   assert.deepEqual(remotion(full({ pop: POP, heading: '🎮 Go' })), [])
 })

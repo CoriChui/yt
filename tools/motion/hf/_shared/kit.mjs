@@ -10,11 +10,11 @@ import { fileURLToPath } from 'node:url'
 import { build } from 'esbuild'
 
 import { backdropCss, edgeCss, gridStyle } from '../../lib/backdrop.mjs'
-import { HEADING, headingBox } from '../../lib/heading.mjs'
+import { HEADING, headingBox, headingFit } from '../../lib/heading.mjs'
 import { mergeTokens } from '../../lib/kit/tokens.mjs'
 import { fontCss, fontFiles } from './fonts.mjs'
 import { KIND_EASE } from './kit-browser.mjs'
-import { DEPTH, cssVars, lookOf } from './look.mjs'
+import { DEPTH, cssVars, lookOf, ratioOf } from './look.mjs'
 import { esc, page, vendor } from './stage.mjs'
 
 export const DESIGN = Object.freeze({ w: 1920, h: 1080 })
@@ -163,16 +163,18 @@ export function surfaceHtml(box, { level = 2, radius = 20, hero = false, layer =
 }
 
 /**
- * The heading band of the Remotion Heading (a text shadow only when the look has a shadow colour): small tracked capitals centred between 160 and 1760 at HEADING.top, coming
+ * The heading band of the Remotion Heading (a text shadow only when the look has a shadow colour): small tracked capitals centred between 160 and 1760 at HEADING.top (shrunk to one row when long, see headingFit), coming
  * in as a label (a short rise, blur to sharp) with its words from `at`, 0.05 apart. Empty for no heading or a blank one.
  */
 export function headingHtml(heading, { at = 0.1, look } = {}) {
   if (!headingBox(heading)) return ''
   const [dx, dy] = cast(2)
   const shade = look ? Boolean(look.shadow) : true
+  // a heading longer than one row at HEADING.size shrinks to fit one row (down to 75 percent; a shot below that is refused earlier)
+  const size = headingFit(heading, ratioOf(look, 'font')).size
   const style = [
     'position:absolute', 'left:160px', 'width:1600px', `top:${HEADING.top}px`, 'text-align:center', 'color:var(--on-stage)',
-    `font-size:${HEADING.size}px`, `line-height:${HEADING.line}`, 'letter-spacing:0.08em', 'text-transform:uppercase',
+    `font-size:${size}px`, `line-height:${HEADING.line}`, 'letter-spacing:0.08em', 'text-transform:uppercase',
     ...(shade ? [`text-shadow:${dx}px ${dy}px 12px ${tint('--shadow', 0.5)}`] : []), 'pointer-events:none',
   ]
   return `<div class="heading" ${enterAttrs({ kind: 'label', at, dy: 10 })} style="${style.join(';')}">${wordsHtml(heading, { at, step: 0.05 })}</div>`

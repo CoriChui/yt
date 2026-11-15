@@ -4,7 +4,7 @@
 // Remotion StandIn; pane entrances and bars match it frame by frame (test/hf-standin.test.mjs). One owner-ordered difference
 // (2026-11-15, "Off"): the Remotion light that sweeps each pane again and again is not drawn, so the panes hold still. The captions are in the
 // look's face at weight 500; a caption or line that cannot fit is refused with a sentence.
-import { HEADING, contentArea } from '../../lib/heading.mjs'
+import { contentArea, headingFit, headingTooLong } from '../../lib/heading.mjs'
 import { mergeTokens } from '../../lib/kit/tokens.mjs'
 import { rowsOf } from '../../lib/layout.mjs'
 import { MAX_PANES, paneBoxes, standInHeading } from '../../lib/standin.mjs'
@@ -41,9 +41,8 @@ export function standInFitProblems(props, look) {
   const ratio = ratioOf(look, 'font')
   const out = []
   const heading = standInHeading(forWhat)
-  const most = Math.floor(1600 / (HEADING.size * (ratio + 0.08)))
-  const count = [...heading].length
-  if (count > most) out.push(`heading is ${count} characters and a heading fits one row at ${most} at most (${HEADING.size} px capitals across 1600 px); shorten it (the heading is "STAND-IN, illustration: <forWhat>")`)
+  const fit = headingFit(heading, ratio)
+  if (!fit.fits) out.push(`${headingTooLong(fit)} (the heading is "STAND-IN, illustration: <forWhat>")`)
   if (Number.isInteger(panes) && panes >= 1 && panes <= MAX_PANES && Array.isArray(captions)) {
     const boxes = paneBoxes(panes, heading, typeof line === 'string' && line ? LINE_H + 24 : 0)
     const size = sizeOf(panes)

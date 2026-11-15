@@ -193,9 +193,15 @@ export async function main(args, { hfVersions = installedHfVersions } = {}) {
   if (args.includes('--keys')) {
     const keys = {}
     for (const shot of list.shots) {
-      const d = prepare(shot, 'draft')
-      const f = prepare(shot, 'final')
-      keys[shot.name] = { draft: keyOf(d, 'draft'), final: keyOf(f, 'final'), still: { draft: keyOf(d, 'draft', lastFrame(d)), final: keyOf(f, 'final', lastFrame(f)) } }
+      // a shot the checks refuse gets no key and its reason, so the other shots keep theirs (a render still stops on it)
+      try {
+        const d = prepare(shot, 'draft')
+        const f = prepare(shot, 'final')
+        keys[shot.name] = { draft: keyOf(d, 'draft'), final: keyOf(f, 'final'), still: { draft: keyOf(d, 'draft', lastFrame(d)), final: keyOf(f, 'final', lastFrame(f)) } }
+      } catch (e) {
+        if (!(e instanceof MotionError)) throw e
+        keys[shot.name] = { refused: e.message }
+      }
     }
     console.log(JSON.stringify(keys))
     return true

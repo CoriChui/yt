@@ -20,7 +20,7 @@ test('HF_CHECKS.Picture gives the same problems as CHECKS.Picture, plus the head
   for (const s of shapes) assert.deepEqual(hf(full(s)), remotion(full(s)), JSON.stringify(s))
   for (const ok of [{ heading: '' }, { heading: null }, { heading: '   ' }, { heading: 'Illustration: the layout' }]) assert.deepEqual(hf(full({ image: IMG, ...ok })), [], JSON.stringify(ok))
   assert.deepEqual(hf(full({ image: IMG, heading: 7 })), ['Picture: heading is text (leave it out, or write "", for no heading)'])
-  assert.match(hf(full({ image: IMG, heading: 'x'.repeat(81) }))[0], /^Picture: heading is 81 characters and a heading fits one row at 80 at most/)
+  assert.match(hf(full({ image: IMG, heading: 'x'.repeat(120) }))[0], /^Picture: heading is 120 characters and a heading fits one row at 107 at most/)
   assert.deepEqual(hf(full({ image: IMG, heading: '🎮 Start' })), ['Picture: heading has "🎮", which Inter does not draw: use another character'])
   assert.deepEqual(hf(full({ image: IMG, loop: { ...LOOP, tone: 'gold' } })), ['Picture: loop.tone is one of point, fail, pass, quote, number'])
   assert.deepEqual(remotion(full({ image: IMG, heading: '🎮 Start' })), [])

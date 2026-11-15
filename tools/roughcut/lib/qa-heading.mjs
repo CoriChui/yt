@@ -2,7 +2,7 @@
 // honesty label, so it has to stay readable: nothing of the shot's content may sit under it.
 // Worked out from the layout data of the scenes (tools/motion/lib/heading.mjs, the numbers the scene draws from), not from pixels or OCR.
 // Boxes are vertical spans in the 1080 design units. The rule is an error; waive it per beat with a reason like any other.
-import { HEADING, headingLayout, headingRows } from '../../motion/lib/heading.mjs';
+import { HEADING, headingFit, headingLayout, headingRows } from '../../motion/lib/heading.mjs';
 import { ratioOf } from '../../motion/hf/_shared/look.mjs';
 import { isHf } from './qa-guards.mjs';
 
@@ -18,7 +18,11 @@ export const overlapOf = (a, b) => Math.max(0, Math.min(a.y1, b.y1) - Math.max(a
 export function hfHeadingLayout(composition, props, look) {
   const out = headingLayout(composition, props);
   if (!out.heading) return out;
-  const rows = headingRows(props.heading, ratioOf(look, 'font'));
+  const ratio = ratioOf(look, 'font');
+  // a long heading shrinks to one row down to 75 percent of its size (headingFit); only a longer one wraps
+  const fit = headingFit(props.heading, ratio);
+  if (fit.fits) return { ...out, heading: { ...out.heading, y1: Math.ceil(HEADING.top + fit.size * HEADING.line), rows: 1 } };
+  const rows = headingRows(props.heading, ratio);
   return { ...out, heading: { ...out.heading, y1: Math.ceil(HEADING.top + rows * HEADING.size * HEADING.line), rows } };
 }
 

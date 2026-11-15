@@ -22,6 +22,29 @@ export function headingBox(heading) {
 export const HEADING_W = 1600
 export const HEADING_TRACK = 0.08
 
+/** the smallest a heading may shrink to, as a share of HEADING.size, to fit one row */
+export const HEADING_FLOOR = 0.75
+
+/**
+ * How a heading fits one row in a face whose width is `ratio` (em per character). It keeps HEADING.size when it fits; a longer one
+ * shrinks to the largest size (0.1 px steps) that fits, down to HEADING_FLOOR of HEADING.size; below that `fits` is false and the
+ * props check refuses it. { size, fits, count, most (characters at HEADING.size), mostAtFloor (characters at the smallest size) }.
+ */
+export function headingFit(heading, ratio) {
+  const count = [...String(heading ?? '').trim().split(/\s+/).join(' ')].length
+  const perRow = (s) => Math.floor(HEADING_W / (s * (ratio + HEADING_TRACK)))
+  const most = perRow(HEADING.size)
+  const floor = HEADING.size * HEADING_FLOOR
+  const mostAtFloor = perRow(floor)
+  if (count <= most) return { size: HEADING.size, fits: true, count, most, mostAtFloor }
+  let size = Math.floor((HEADING_W / (count * (ratio + HEADING_TRACK))) * 10) / 10
+  while (size > 0 && perRow(size) < count) size = Math.round((size - 0.1) * 10) / 10
+  return { size: size >= floor ? size : HEADING.size, fits: size >= floor, count, most, mostAtFloor }
+}
+
+/** The sentence for a heading that does not fit one row even at the smallest size it may shrink to (headingFit with fits false). */
+export const headingTooLong = (fit) => `heading is ${fit.count} characters and a heading fits one row at ${fit.mostAtFloor} at most (it shrinks from ${HEADING.size} px to ${Math.round(HEADING.size * HEADING_FLOOR * 10) / 10} px to fit, ${fit.most} fit at full size); shorten it`
+
 /**
  * How many rows a heading takes in a face whose width is `ratio` (em per character): the capitals are tracked, and a word that does
  * not fit the row goes to the next. A heading the props check lets through (one row) gives 1; no heading gives 0.

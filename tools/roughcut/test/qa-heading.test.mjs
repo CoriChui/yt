@@ -92,8 +92,8 @@ test('HyperFrames: a heading that wraps to two rows in Martian Mono runs into th
   assert.deepEqual(checkHeadingOverlap([hfItem(...DOODLE(long))]), []);
 });
 
-test('HyperFrames: the shot face decides the rows: 60 characters fit one row in Inter and wrap in Martian Mono', () => {
-  const heading = 'a heading of sixty characters in a row, just under the limit';
+test('HyperFrames: the shot face decides the rows: 89 characters fit one row in Inter (shrunk) and wrap in Martian Mono', () => {
+  const heading = 'word '.repeat(18).trim();
   const props = { lines: [{ text: 'x' }], heading };
   assert.equal(checkHeadingOverlap([hfItem('Card', props, 1, { font: 'Inter, sans-serif' })]).length, 0);
   assert.equal(checkHeadingOverlap([hfItem('Card', props, 1, MARTIAN)]).length, 1);

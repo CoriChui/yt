@@ -90,7 +90,8 @@ export function planFrames(cut, { config, motion = null, motionKeys = currentMot
       const all = shot ? keysOf() : null
       const pick = shot && pickMotion(outDir, shot.name, all?.[shot.name] ?? null)
       if (pick) {
-        const note = !pick.stale ? null : all ? 'graphic render is out of date' : 'could not check the graphic render is current: it may be out of date'
+        const refused = all?.[shot.name]?.refused
+        const note = !pick.stale ? null : refused ? `the render checks refuse this shot (${refused}), so the render may be out of date` : all ? 'graphic render is out of date' : 'could not check the graphic render is current: it may be out of date'
         const at = pick.still ? { file: pick.file } : { source: pick.file, t: mid }
         const wired = b.kind === 'placeholder' ? 'real render, not wired into the cut yet' : 'a current render of the real scene'
         let st
