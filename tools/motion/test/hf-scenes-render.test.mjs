@@ -72,6 +72,12 @@ test('Doodle renders a still on HyperFrames from a real picture, and the card ke
   ])
 })
 
+test('Notes renders a still on HyperFrames from neutral props, and its sheets keep off the frame edges', { skip, timeout: 300000 }, async () => {
+  await stillsKeepOffEdges([
+    { name: 'notes', composition: 'Notes', engine: 'hyperframes', props: { seconds: 4, heading: 'Real files', cover: ['sk-1234'], pages: [{ file: 'notes.md', lines: ['hello world', 'the key is sk-1234'], glow: 'world' }, { file: 'b.md', lines: ['second page'] }] } },
+  ])
+})
+
 /** A test clip (ffmpeg testsrc, 30 fps) at dir/name. */
 function clip(dir, name, seconds) {
   const f = path.join(dir, name)

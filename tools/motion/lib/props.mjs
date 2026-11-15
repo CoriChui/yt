@@ -6,6 +6,7 @@ import { faceOf, missingGlyphs } from '../hf/_shared/fonts.mjs'
 import { ratioOf } from '../hf/_shared/look.mjs'
 import { HEADING } from './heading.mjs'
 import { deckFitProblems } from '../hf/Deck/scene.mjs'
+import { notesFitProblems } from '../hf/Notes/scene.mjs'
 import { quoteTooLong } from '../hf/Quote/scene.mjs'
 import { markedWords, paceOf, timesOk } from './quoteMarks.mjs'
 import { sheetRows } from './notesText.mjs'
@@ -148,6 +149,20 @@ function quotePaced(p) {
 }
 
 const HF_CHECKS = {
+  // real documents sliding in (hf/Notes/scene.mjs): the Remotion Notes checks as they are, then the heading rules, the glyph check on
+  // each file name and line, and a page whose rows no longer fit the sheet at the look's mono face (Remotion counts at its own)
+  Notes(p, bad) {
+    CHECKS.Notes(p, bad)
+    headingProblems(p, bad)
+    if (!Array.isArray(p.pages)) return
+    const texts = [['heading', isStr(p.heading) ? p.heading : undefined, 'font']]
+    p.pages.forEach((g, i) => {
+      texts.push([`pages[${i}].file`, g?.file, 'mono'])
+      if (Array.isArray(g?.lines)) g.lines.forEach((l, j) => texts.push([`pages[${i}].lines[${j}]`, l, 'mono']))
+    })
+    for (const m of glyphProblems(p, texts)) bad(m)
+    for (const m of notesFitProblems(p, p.theme)) bad(m)
+  },
   // a deck of cards (hf/Deck/scene.mjs): the Remotion Deck checks as they are, then the heading rules, the glyph check on the heading,
   // titles and lines, and a title or line that cannot fit its card at the smallest size (Remotion lets it run past)
   Deck(p, bad) {
