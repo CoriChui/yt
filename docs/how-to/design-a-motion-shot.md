@@ -42,6 +42,6 @@ Use this for every new or redone motion shot, before any motion is built. Shots 
 
 ## A stand-in for footage not recorded yet
 
-Use the `StandIn` scene: `{ seconds, panes (1 to 6), captions (one per pane), forWhat, line? }`. Its heading reads "STAND-IN, illustration: <forWhat>", it sits on the one backdrop, and its panes and captions move. Put `"standin": true` on the shot so the storyboard page shows it as a stand-in. A stand-in never points at footage: `yt motion render` refuses a `file:`, `dir:` or `frame:` value in a `StandIn` shot or in any shot flagged `standin`. Code: `tools/motion/src/StandIn.tsx`, `tools/motion/lib/standin.mjs`.
+Use the `StandIn` scene: `{ seconds, panes (1 to 6), captions (one per pane), forWhat, line? }`. Its heading reads "STAND-IN, illustration: <forWhat>", it sits on the one backdrop, and its panes hold still. Put `"standin": true` on the shot so the storyboard page shows it as a stand-in. A stand-in never points at footage: `yt motion render` refuses a `file:`, `dir:` or `frame:` value in a `StandIn` shot or in any shot flagged `standin`. Code: `tools/motion/hf/StandIn/`, `tools/motion/lib/standin.mjs`.
 
 The build steps, kit pieces and brief template are in [make-a-motion-scene.md](make-a-motion-scene.md).

@@ -1,7 +1,7 @@
 // How a pop card (Focus `pop`, a picture over the shot) comes in and goes, as plain numbers, so a test can
 // check them without a renderer. enter 'rise': a soft fade and a short rise, eased. exit 'fade': a plain
 // fade. exit 'slide-right': a plain slide off the right edge. The default pop (a spring scale in, a spin and
-// slide out) stays in Focus.tsx. Distances are fractions of the frame height, so they hold at any frame size.
+// slide out) stays in the Focus scene (hf/Focus). Distances are fractions of the frame height, so they hold at any frame size.
 
 /** How far the card rises: 24 px on a 1080 high frame. */
 export const RISE_FRAC = 24 / 1080

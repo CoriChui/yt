@@ -144,7 +144,7 @@ test('hfSceneHash is kept for the run: the same folder hashes once', () => {
   const hf = scenes({ A: scene() })
   const a = hfSceneHash(hf, 'A')
   write(path.join(hf, 'A', 'extra.txt'), 'x')
-  assert.equal(hfSceneHash(hf, 'A'), a, 'memoised like sceneHash')
+  assert.equal(hfSceneHash(hf, 'A'), a, 'memoised')
   assert.notEqual(rehash(hf, 'A'), a)
 })
 

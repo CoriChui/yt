@@ -69,7 +69,7 @@ export const declaresCamera = (shot) => {
 };
 
 /**
- * The scale a beat may gain from the kit's own slow drift (tools/motion/src/kit): `rate` a second (config motion.drift, or motion.peakDrift on a
+ * The scale a beat may gain from the kit's own slow drift (tools/motion/hf/_shared): `rate` a second (config motion.drift, or motion.peakDrift on a
  * story peak) over the `sec` seconds the two frames are apart (the beat's length times span). The drift is the kit's, capped by config, so it is not a camera move.
  */
 export const driftAllowance = (drift, sec, span = 1) => Math.max(0, drift?.rate ?? 0) * Math.max(0, sec ?? 0) * Math.max(0, span);

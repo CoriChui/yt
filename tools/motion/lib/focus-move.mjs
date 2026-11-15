@@ -1,6 +1,6 @@
 // What a Focus shot shows at a time, as plain numbers: the camera on the target line, the slow push-in, the covers and
 // blurs, the dim around the target's pane, the spot boxes (an underline that draws as its words are spoken, or a ring)
-// and the pop card. The maths of src/Focus.tsx, without a renderer, so the HyperFrames Focus draws each frame from it and
+// and the pop card. The Focus maths, without a renderer, so the HyperFrames Focus draws each frame from it and
 // a test holds both engines to the same frame (test/focus-move.test.mjs). Rects are cut-frame pixels before the camera.
 import { cubicBezier } from './kit/ease.mjs'
 import { spring } from './kit/spring.mjs'

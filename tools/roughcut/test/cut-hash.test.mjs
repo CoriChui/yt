@@ -113,6 +113,7 @@ test('a footage beat with fx carries its Focus engine, so a Focus approval goes 
   const hf = structuredClone(cut)
   hf.beats[0].fx.engine = 'hyperframes'
   assert.deepEqual(beatHashes(said), beatHashes(hf), 'an fx that says remotion is hashed as hyperframes')
+  assert.deepEqual(beatHashes(hf), now, 'and as an fx with no engine, so deleting the engine line as the note says keeps the approval')
   assert.notEqual(beatHashes(said)[0], before[0], 'and so an approval made when Remotion drew it is stale')
   assert.equal(beatHashes(said)[1], now[1])
 })

@@ -28,6 +28,13 @@ const mediaPath = (cut, key) => (typeof cut.media?.[key] === 'string' ? expandHo
 const runOn = (b) => ({ ...(b?.voiceSpan !== undefined ? { voiceSpan: b.voiceSpan } : {}), ...(b?.voiceContinues === true ? { voiceContinues: true } : {}) })
 
 /** What one beat shows and plays, normalized. motionShot: the shot that draws it, with the list's defaults. */
+/** an fx as hashed: an engine of "remotion" or "hyperframes" names the same picture as no engine, so it is left out */
+function fxWithoutEngine(fx) {
+  if (fx?.engine !== 'remotion' && fx?.engine !== 'hyperframes') return fx
+  const { engine, ...rest } = fx
+  return rest
+}
+
 function seen(cut, b, motionShot) {
   const span = rawSpan(b)
   const engine = motionShot ? shotEngine(motionShot.shot) : null
@@ -50,8 +57,8 @@ function seen(cut, b, motionShot) {
     span: span ? [span.inSec, span.durSec] : [b?.in, b?.out, b?.dur, b?.pad].map((v) => (v === undefined ? null : v)),
     speed: typeof b?.speed === 'number' ? b.speed : 1,
     mute: b?.mute === true,
-    // an fx that says "remotion" is hashed as hyperframes, the engine that draws it now
-    fx: b?.fx?.engine === 'remotion' ? { ...b.fx, engine: 'hyperframes' } : (b?.fx ?? null),
+    // HyperFrames draws every fx, so "remotion", "hyperframes" and no engine hash the same: the engine line can be deleted without a stale approval
+    fx: b?.fx ? fxWithoutEngine(b.fx) : null,
     // the engine that draws a focus render: HyperFrames draws all of them; kept in the fingerprint as it was, so a beat approved
     // when the old engine drew it (its fingerprint says remotion) reads as stale
     ...(b?.fx ? { focusEngine: 'hyperframes' } : {}),

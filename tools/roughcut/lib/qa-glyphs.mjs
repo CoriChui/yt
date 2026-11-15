@@ -9,7 +9,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { isHfShot } from '../../motion/lib/engine.mjs';
 import { hfSceneFiles } from '../../motion/lib/cache.mjs';
 import { DEFAULT_QA } from './qa-config.mjs';
 import { components, dilate, vividMask } from './qa-marks.mjs';

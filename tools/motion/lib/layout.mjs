@@ -1,5 +1,5 @@
 // Text fitting for the scenes that set longer text (Quote, Lines): plain numbers so a test can check that nothing
-// runs past its box. Everything is in design units (the 1920 x 1080 box of parts.tsx). Widths are estimates:
+// runs past its box. Everything is in design units (the 1920 x 1080 design box). Widths are estimates:
 // an average character is `ratio` of the font size wide (0.56 for a sans face, 0.62 for a mono one), and a
 // little slack is kept so a wider word never pushes a row past the box.
 

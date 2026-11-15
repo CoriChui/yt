@@ -1,4 +1,4 @@
-// The path of the hand-drawn loop (parts.tsx): a superellipse a little outside a box, with a small wobble, as an SVG path and
+// The path of the hand-drawn loop: a superellipse a little outside a box, with a small wobble, as an SVG path and
 // its exact length (a guessed length leaves a stray dash past the end of the dash pattern). Plain numbers so a test can check it.
 
 /** { d, len }: a loop around the box x, y, w, h, `pad` outside it; `wob` is the wobble (0.012 is 1.2 percent), `start` where it starts (radians). */

@@ -1,6 +1,6 @@
 // Card deck maths: one card in front, the rest stacked behind it. Card i sits at position i - progress:
 // 0 is the front, 1..3 are the stack behind, below 0 it has slid away. Plain numbers so a test can check them.
-// Offsets are in design units (the 1920 x 1080 box of parts.tsx), tilt in degrees.
+// Offsets are in design units (the 1920 x 1080 design box), tilt in degrees.
 const clamp01 = x => Math.min(1, Math.max(0, x))
 const easeOutCubic = x => 1 - (1 - x) ** 3
 
