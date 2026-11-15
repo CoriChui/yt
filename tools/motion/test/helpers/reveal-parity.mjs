@@ -192,6 +192,39 @@ export function lastStretch(words, ref, frame) {
 }
 
 /**
+ * Like lastStretch, for a scene whose words sit in several entrances (the StandIn's panes): any blocks of the last frame's words may
+ * be missing. The frame's words are laid on the last frame's words with the fewest runs of missing ones, and where several ways
+ * tie the earliest words are taken (a later pane is the one that has not come in yet). Throws when they cannot be laid at all.
+ */
+export function anyStretch(words, ref, frame) {
+  const n = words.length
+  const m = ref.length
+  const memo = new Map()
+  // best(i, j, gap): the fewest runs of skipped last-frame words that lay words[i..] on ref[j..], and the matched indexes (the earliest of the ties)
+  const best = (i, j, gap) => {
+    const key = `${i}:${j}:${gap}`
+    if (memo.has(key)) return memo.get(key)
+    let r
+    if (i === n) r = { cost: j < m && !gap ? 1 : 0, idx: [] }
+    else if (j === m) r = { cost: Infinity, idx: [] }
+    else {
+      const skip = best(i, j + 1, true)
+      const skipCost = skip.cost + (gap ? 0 : 1)
+      const take = words[i].text === ref[j].text ? best(i + 1, j + 1, false) : { cost: Infinity, idx: [] }
+      r = take.cost <= skipCost ? { cost: take.cost, idx: [j, ...take.idx] } : { cost: skipCost, idx: skip.idx }
+    }
+    memo.set(key, r)
+    return r
+  }
+  const r = best(0, 0, false)
+  if (!Number.isFinite(r.cost)) {
+    const list = ws => `[${ws.map(w => JSON.stringify(w.text)).join(', ')}]`
+    throw new Error(`frame ${frame}: its words ${list(words)} are not among the last frame's ${list(ref)}`)
+  }
+  return r.idx
+}
+
+/**
  * When each word of a Remotion scene first shows: the first frame whose opacity (its own times its parents') is over VISIBLE,
  * null when it never shows inside the shot, in page order. `lit` is whether the word carries a colour of its own on the last
  * frame (the highlight); `litFrame` is the first frame any word carries one, or null.
@@ -219,14 +252,14 @@ export async function remotionFrames(comp, props, { fps = 30, seconds } = {}) {
   return rendered.get(key)
 }
 
-export async function remotionReveals(comp, props, { fps = 30, seconds } = {}) {
+export async function remotionReveals(comp, props, { fps = 30, seconds, blocks = false } = {}) {
   const total = framesOf(seconds, fps)
   const frames = (await remotionFrames(comp, props, { fps, seconds })).map(markupWords)
   const ref = frames[total - 1]
   const words = ref.map(w => ({ text: w.text, frame: null, lit: w.colour }))
   let litFrame = null
   frames.forEach((list, frame) => {
-    const at = lastStretch(list, ref, frame)
+    const at = (blocks ? anyStretch : lastStretch)(list, ref, frame)
     list.forEach((w, i) => {
       if (words[at[i]].frame === null && w.opacity > VISIBLE) words[at[i]].frame = frame
       if (litFrame === null && w.colour) litFrame = frame

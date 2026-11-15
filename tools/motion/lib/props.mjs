@@ -7,6 +7,7 @@ import { ratioOf } from '../hf/_shared/look.mjs'
 import { HEADING } from './heading.mjs'
 import { deckFitProblems } from '../hf/Deck/scene.mjs'
 import { notesFitProblems } from '../hf/Notes/scene.mjs'
+import { standInFitProblems } from '../hf/StandIn/scene.mjs'
 import { quoteTooLong } from '../hf/Quote/scene.mjs'
 import { markedWords, paceOf, timesOk } from './quoteMarks.mjs'
 import { sheetRows } from './notesText.mjs'
@@ -149,6 +150,16 @@ function quotePaced(p) {
 }
 
 const HF_CHECKS = {
+  // a drawn stand-in for footage (hf/StandIn/scene.mjs): the Remotion StandIn checks as they are, then the glyph check on forWhat,
+  // captions and line, and the heading, caption and line text-fit rules at the look's face
+  StandIn(p, bad) {
+    CHECKS.StandIn(p, bad)
+    const texts = [['forWhat', isStr(p.forWhat) ? p.forWhat : undefined, 'font'], ['line', p.line, 'font']]
+    if (Array.isArray(p.captions)) p.captions.forEach((c, i) => texts.push([`captions[${i}]`, c, 'font']))
+    texts.sort((a, b) => (a[0] === 'line') - (b[0] === 'line'))
+    for (const m of glyphProblems(p, texts)) bad(m)
+    for (const m of standInFitProblems(p, p.theme)) bad(m)
+  },
   // real documents sliding in (hf/Notes/scene.mjs): the Remotion Notes checks as they are, then the heading rules, the glyph check on
   // each file name and line, and a page whose rows no longer fit the sheet at the look's mono face (Remotion counts at its own)
   Notes(p, bad) {

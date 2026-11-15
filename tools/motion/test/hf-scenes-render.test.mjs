@@ -78,6 +78,12 @@ test('Notes renders a still on HyperFrames from neutral props, and its sheets ke
   ])
 })
 
+test('StandIn renders a still on HyperFrames from neutral props, and its panes keep off the frame edges', { skip, timeout: 300000 }, async () => {
+  await stillsKeepOffEdges([
+    { name: 'standin', composition: 'StandIn', engine: 'hyperframes', props: { seconds: 3, panes: 4, captions: ['build', 'test', 'fix', 'ship'], forWhat: 'the four panes', line: 'it ran by itself' } },
+  ])
+})
+
 /** A test clip (ffmpeg testsrc, 30 fps) at dir/name. */
 function clip(dir, name, seconds) {
   const f = path.join(dir, name)
