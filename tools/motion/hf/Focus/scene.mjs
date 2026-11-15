@@ -72,7 +72,10 @@ export async function build(props, ctx) {
   const b = backdropOf(look.backdrop)
   const k = H / 1080
   const shadow = stage && look.shadow ? `;box-shadow:0 ${b.shadow.dy * k}px ${2 * b.shadow.blur * k}px rgb(from var(--shadow) r g b / ${b.shadow.alpha})` : ''
-  const clip = `<video id="clip" src="./${esc(video)}" muted playsinline data-start="0" data-duration="${ctx.seconds}" data-track-index="0" data-playback-rate="${rate}" style="${pos};left:${fit.x}px;top:${fit.y}px;width:${fit.w}px;height:${fit.h}px;object-fit:fill${stage ? `;border-radius:${b.radius * k}px` : ''}${shadow}${sharp ? ';image-rendering:pixelated' : ''}"></video>`
+  // the clip sits in a window box at the fit: the engine draws each decoded frame as a picture beside the <video>, and copies
+  // only some of the video's styles to it, so the corners, the shadow and the pixel-art scaling are the window's (its rule
+  // covers whatever picture the engine puts in it)
+  const clip = `<div id="window" style="${pos};left:${fit.x}px;top:${fit.y}px;width:${fit.w}px;height:${fit.h}px;overflow:hidden${stage ? `;border-radius:${b.radius * k}px` : ''}${shadow}"><video id="clip" src="./${esc(video)}" muted playsinline data-start="0" data-duration="${ctx.seconds}" data-track-index="0" data-playback-rate="${rate}" style="${pos};width:${fit.w}px;height:${fit.h}px;object-fit:fill"></video></div>`
   const slots = (name, count, style) => Array.from({ length: count }, (_, i) => `<div id="${name}${i}" style="${pos};${style}"${tr.attrOf(`${name}${i}`)}></div>`).join('')
   const inCam = [
     clip,
@@ -91,7 +94,7 @@ export async function build(props, ctx) {
   ].join('')
   const layers = `<div id="frame" style="${pos};width:${W}px;height:${H}px;overflow:hidden;transform-origin:0 0;transform:scale(${ctx.width / W})"><div id="drift" style="${pos};width:${W}px;height:${H}px"${tr.attrOf('drift')}><div id="cam" style="${pos};width:${W}px;height:${H}px"${tr.attrOf('cam')}>${inCam}</div></div>${over}</div>`
   return {
-    files: { 'index.html': kitPage(ctx, { tokens: props.tokens, layers }), ...(await kitFiles()) },
+    files: { 'index.html': kitPage(ctx, { tokens: props.tokens, layers, css: sharp ? '#window video,#window img{image-rendering:pixelated}' : '' }), ...(await kitFiles()) },
     ...(mute ? {} : { sound: { media: video, rate } }),
   }
 }

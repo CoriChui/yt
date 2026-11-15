@@ -1,7 +1,8 @@
 // One HyperFrames shot of a motion list: the media its props name are copied into a temp project (a clone on APFS,
 // so free, and never a link, so a write can't reach the owner's file), its scene module builds the project's other
 // files, the pinned engine renders it, and the result is checked against the profile before it is moved into place.
-// A failure leaves nothing at the shot's file.
+// A failure leaves nothing at the shot's file. The engine's own sound is always dropped; a scene that plays a clip's sound
+// (Focus) returns sound: { media, rate } and the clip's sound is laid under the rendered picture by ffmpeg.
 //
 // The scene contract: tools/motion/hf/<Scene>/scene.mjs exports
 // build(props, ctx) -> { files: { [relPath]: string | Buffer | { file } } } (async allowed), with an index.html among
@@ -10,7 +11,8 @@
 // frame the profile renders, the shot's length, the look (config look.motion, or the shot's own theme), media
 // ({ name: absolute path inside the project }; the copies are already there, so build can read a clip's length or a
 // picture's size) and scratch (an empty folder outside the project, removed after the shot, for files the scene makes
-// and hands back as { file }). The scene writes width, height, fps and seconds into its HTML: the engine takes the
+// and hands back as { file }). build may also return sound: { media, rate } (a media name of the props and its playback
+// rate). The scene writes width, height, fps and seconds into its HTML: the engine takes the
 // size from the composition. It never returns a file at a media path.
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -18,6 +20,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 
+import { atempo } from '../../roughcut/lib/retime.mjs'
 import { MotionError } from './errors.mjs'
 import { checkEngine, renderProject, writeProject } from './hf.mjs'
 
@@ -84,6 +87,18 @@ export function renderMismatch(got, want, still = false) {
   const say = (x, s) => (s ? `${x.width}x${x.height}` : `${x.width}x${x.height} at ${+x.fps.toFixed(3)} fps with ${x.frames} frames`)
   const off = got.width !== want.width || got.height !== want.height || (!still && (Math.abs(got.fps - want.fps) > 1e-3 || got.frames !== want.frames))
   return off ? `the HyperFrames render is ${say(got, still)}; the ${want.profile} profile wants ${say(want, still)} (the scene writes ctx.width, ctx.height, ctx.fps and ctx.seconds into its HTML)` : null
+}
+
+/**
+ * Lays the sound of `media` (from its start, at `rate`, pitch kept) under the picture of `video` and writes `out`, cut to
+ * `seconds`; the picture is copied, not encoded again. Returns false and writes nothing when the media has no sound.
+ */
+export function muxSound({ video, media, rate = 1, seconds, out, run = spawnSync }) {
+  const probe = run('ffprobe', ['-v', 'error', '-select_streams', 'a', '-show_entries', 'stream=index', '-of', 'csv=p=0', media], { encoding: 'utf8' })
+  if (!String(probe.stdout ?? '').trim()) return false
+  const r = run('ffmpeg', ['-v', 'error', '-y', '-i', video, '-i', media, '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', ...(rate !== 1 ? ['-af', atempo(rate)] : []), '-c:a', 'aac', '-b:a', '192k', '-t', String(seconds), '-movflags', '+faststart', out], { encoding: 'utf8' })
+  if (r.error || r.status !== 0) fail(`the clip's sound could not be laid under the picture: ${firstLines(r.stderr || r.error?.message)}`)
+  return true
 }
 
 // the engine is checked once a run; a missing Chrome is left to the render, which fetches it
@@ -157,6 +172,14 @@ export async function renderHfShot({ t, still, profile, hfDir, publicDir, worker
     renderProject({ dir: project, out: part, ...frame, seconds, quality: profile.hfQuality ?? 'high', still: still ? t.frame / fps : null, workers, run })
     const bad = renderMismatch(probeRender(part), { ...frame, frames: Math.round(seconds * fps), profile: profile.name }, still)
     if (bad) fail(bad)
+    const sound = built.sound
+    if (sound && !still) {
+      if (!media[sound.media]) fail(`scene ${t.comp} asked for the sound of ${sound.media}, which the shot does not carry`)
+      const withSound = `${t.file}.sound${ext}`
+      mine.push(withSound)
+      live.add(withSound)
+      if (muxSound({ video: part, media: media[sound.media], rate: sound.rate ?? 1, seconds, out: withSound, run })) fs.renameSync(withSound, part)
+    }
     fs.renameSync(part, t.file)
   } catch (e) {
     // a scene module that does not load (a syntax error) or a file that cannot be written also names the shot
