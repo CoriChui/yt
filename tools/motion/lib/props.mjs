@@ -5,6 +5,7 @@
 import { faceOf, missingGlyphs } from '../hf/_shared/fonts.mjs'
 import { ratioOf } from '../hf/_shared/look.mjs'
 import { HEADING } from './heading.mjs'
+import { deckFitProblems } from '../hf/Deck/scene.mjs'
 import { quoteTooLong } from '../hf/Quote/scene.mjs'
 import { markedWords, paceOf, timesOk } from './quoteMarks.mjs'
 import { sheetRows } from './notesText.mjs'
@@ -147,6 +148,17 @@ function quotePaced(p) {
 }
 
 const HF_CHECKS = {
+  // a deck of cards (hf/Deck/scene.mjs): the Remotion Deck checks as they are, then the heading rules, the glyph check on the heading,
+  // titles and lines, and a title or line that cannot fit its card at the smallest size (Remotion lets it run past)
+  Deck(p, bad) {
+    CHECKS.Deck(p, bad)
+    headingProblems(p, bad)
+    if (!Array.isArray(p.cards)) return
+    const texts = [['heading', isStr(p.heading) ? p.heading : undefined, 'font']]
+    p.cards.forEach((c, i) => texts.push([`cards[${i}].title`, c?.title, 'font'], [`cards[${i}].line`, c?.line, 'font']))
+    for (const m of glyphProblems(p, texts)) bad(m)
+    for (const m of deckFitProblems(p, p.theme)) bad(m)
+  },
   // one picture card that comes in, holds and leaves (hf/Doodle/scene.mjs): the Remotion Doodle checks as they are, then the heading
   // rules and the glyph check on the heading
   Doodle(p, bad) {

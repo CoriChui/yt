@@ -72,6 +72,19 @@ test('Doodle renders a still on HyperFrames from a real picture, and the card ke
   ])
 })
 
+/** A test clip (ffmpeg testsrc, 30 fps) at dir/name. */
+function clip(dir, name, seconds) {
+  const f = path.join(dir, name)
+  assert.equal(spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', `testsrc=size=320x180:rate=30:duration=${seconds}`, '-pix_fmt', 'yuv420p', f]).status, 0)
+  return `file:${f}`
+}
+
+test('Deck renders a still on HyperFrames with a picture card and a video card, and its cards keep off the frame edges', { skip, timeout: 300000 }, async () => {
+  await stillsKeepOffEdges(dir => [
+    { name: 'deck', composition: 'Deck', engine: 'hyperframes', props: { seconds: 3, heading: 'Three cards', cards: [{ title: 'First', line: 'a picture', image: picture(dir, 'a.png', 800, 600) }, { title: 'Second', video: clip(dir, 'c.mp4', 3), at: 1 }, { title: 'Third', image: picture(dir, 'b.png', 640, 480), at: 2 }] } },
+  ])
+})
+
 /** Renders `shots` as stills through render.mjs into a temp folder and checks each keeps off the frame edges. */
 async function stillsKeepOffEdges(make) {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'yt-hf-scenes-')))
