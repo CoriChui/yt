@@ -790,3 +790,62 @@ The folder, exactly:
 - [ ] **Step 3:** Compose `sheet.png`, `preview.mp4` and `notes.txt`.
 - [ ] **Step 4: Look at every tile yourself**, next to `~/Movies/yt/_stage-sheet/themes/A/`. Check: the same feel as the sketch (blue gradient, white cards with navy shadow, yellow only for numbers, the accent in the serif); nothing clipped or touching the frame edge; every word readable. Tune `DEPTH` or the overlay if needed, test, commit, and render again with `--force`.
 - [ ] **Step 5: Stop for the owner.** Report the paths, the values used and the wraps that moved. Record no approval yourself. Stage 3 starts only after the owner's yes.
+
+---
+
+# Part A3: the 06 stage
+
+The owner dropped the blue stage for the "06 Test run" look as ep1 shipped it (2026-11-15). Part A2's mechanism stays: the `look.motion.hf` overlay, `--on-stage`, `--num`, the font metadata and the palette check. Its blue values, the gradient stops, the card fade and the serif default are replaced. Spec: "The shared stage" and stage 2b.
+
+## Global Constraints
+
+As part A2, plus:
+- Reference only, never edited: nes-rebuild `tools/hyperframes/palette.mjs`, `fonts/`, `pieces/`.
+- Card, Lines and Quote keep their props, layout and reveal times. The parity tests stay unedited.
+- Remotion render keys stay as they are: the overlay and the new keys never reach a Remotion shot.
+- No em-dashes in anything written.
+
+## Decisions this part makes
+
+- **Flat means keys off, not keys deleted.** `light`, `glow` and `shadow` are `null` in the `hf` defaults (a colour written #rrggbb still turns them on). With them off, a surface is a flat fill, with no rim, no sheen, no shadow, no glow; the heading has no text shadow.
+- **New optional colour keys:** `colors.muted` (labels and units, falls back to `dim`), `colors.panelHi` (the second layer, falls back to `panel`), `owner` (the owner's mark, `--owner`). The backdrop is `centre` equal to `edge`, so every stop is the same colour. `lit` and `mid` go.
+- **Grain is a token, so it is set where tokens are made.** `hf.grain` (0 in the defaults) replaces the tokens' grain for a HyperFrames kit shot that has no tokens of its own. Remotion keeps 0.02.
+- **One face at 112.5% width.** In the hf look `font` and `mono` are Martian Mono. The page sets `font-stretch:112.5%` on the root. Line text is 500, names and the who row 700, the accent line is colour only.
+- **Ratios are measured, not guessed.** `FONT_RATIO` gets Martian Mono's ratio at width 112.5% from fontTools (variable instance), and the HF scenes pick the ratio from the look's face. Remotion keeps `RATIO`.
+
+## Colours (`look.motion.hf` defaults)
+
+`colors`: `bg #101010`, `panel #1a1a1a`, `panelHi #222222`, `line #2a2a2a`, `ink #f2f2f2`, `muted #8c8c8c`, `dim #4a4a4a`, `match #00cc66`, `fail #ff3b30`, `accent #3ad6ff`. `highlight`: `fail #ff3b30`, `point #3ad6ff`, `pass #00cc66`, `quote #3ad6ff`, `number #ffd60a`. `onStage #f2f2f2`, `number #ffd60a`, `owner #ffffff`. `backdrop`: `centre #101010`, `edge #101010`. `light`, `glow`, `shadow` null. `grain` 0. `font` and `mono`: Martian Mono.
+
+### Task 16: The 06 values and the flat surface
+
+**Files:** `config/defaults.json`, `tools/motion/lib/shots.mjs` (grain), `tools/motion/hf/_shared/{look,kit,stage}.mjs`, scenes (pass `look` to `surfaceHtml` and `headingHtml`), tests `hf-look`, `hf-kit`, `times`, `hf-card`, `hf-lines`, `hf-quote`.
+
+- [ ] **Step 1: failing tests.** The hf defaults are the 06 values and the `why` note names 06. `lookOf` takes `light`, `glow`, `shadow` as null. `cssVars` writes `--c-muted`, `--c-panel-hi` (with fallbacks) and `--owner`, and no `--light`, `--glow`, `--shadow` for null. A surface given a look with no light, glow and shadow has no rim, sheen, shadow or glow; its background is the panel colour; layer 2 is `--c-panel-hi`. The heading has no text shadow. A HyperFrames kit shot's tokens have grain 0, a Remotion shot's 0.02.
+- [ ] **Step 2:** run them, watch them fail.
+- [ ] **Step 3:** implement.
+- [ ] **Step 4:** `npm test`, fix the tests that pin blue values.
+- [ ] **Step 5: commit** `The 06 colours and a flat surface on the shared stage`
+
+### Task 17: Martian Mono
+
+**Files:** `tools/motion/hf/_shared/fonts/{MartianMono-VF.ttf,OFL-MartianMono.txt,fonts.json}`, `look.mjs`, `kit.mjs`, `config/defaults.json`, tests `hf-fonts`, `hf-look`, `hf-kit`, scene tests.
+
+- [ ] **Step 1: failing tests.** FACES has Martian Mono 1.000 with its licence, sha256, wght 100-800, wdth 75-112.5. The hf defaults draw with it. The page sets `font-stretch:112.5%` and weights 400, 500 and 700 only. Without a serif an accent line and Quote highlight words are the accent colour in the same face and size. Inter and JetBrains Mono still load.
+- [ ] **Step 2-3:** run, implement (copy the files from nes-rebuild, measure with fontTools, add the `stretch` field).
+- [ ] **Step 4:** `npm test`. **Step 5: commit** `Embed Martian Mono and make it the face of the 06 look`
+
+### Task 18: Width ratios for Martian Mono
+
+**Files:** `tools/motion/lib/layout.mjs`, the three scenes, `fonts.json`, tests `layout`, scene tests.
+
+- [ ] **Step 1: failing tests.** The ratio in fonts.json for Martian Mono equals the measured mean advance at 112.5%. A line that fitted at the Inter ratio and no longer fits shrinks or wraps. No row of Card, Lines or Quote is wider than its box in the browser.
+- [ ] **Step 2-4:** measure, wire, run `npm test`. **Step 5: commit** `Measure the width ratios for Martian Mono at 112.5%`
+
+### Task 19: Black-frame check and the 06 sheet
+
+**Files:** a black-frame test under `tools/roughcut/test/`, possibly `config/defaults.json` (`qa.pixels.blackPix`); outside the repo `~/Movies/yt/_stage-sheet/06/`.
+
+- [ ] **Step 1: failing test.** A plain #101010 frame is not black; a #000000 frame still is.
+- [ ] **Step 2-3:** adjust only if the test says so, with a ledger ruling.
+- [ ] **Step 4:** `yt rec status` (OBS must not record), render Card, Lines and Quote (still and mp4), compose `sheet.png`, `preview.mp4` and `notes.txt` (every wrap that moved). **Step 5: commit** any config change, report.
