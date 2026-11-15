@@ -116,6 +116,17 @@ test('a blur box makes the footage under it unreadable and leaves the rest as it
   assert.ok(inside > 12, `the blurred part is far from the source (${inside})`)
 })
 
+test('a cover paints its box in its own colour, and one with no colour in the stage colour', LONG, () => {
+  const dir = tmp()
+  const clip = counterClip(dir, 1)
+  const hide = [{ x: 0, y: 0, w: 320, h: 180, color: '#223344' }, { x: 320, y: 180, w: 320, h: 180 }]
+  const list = videoOf(dir, [{ name: 'h', props: plain(clip, { seconds: 1, samples: [{ t: 0, ...still, hide }] }) }])
+  render(list, ['--still', '--at', '0.5'])
+  const px = (x, y) => spawnSync('ffmpeg', ['-v', 'error', '-i', path.join(dir, 'out', 'h@0.5.png'), '-vf', `crop=1:1:${x}:${y}`, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { maxBuffer: 1 << 20 }).stdout.toString('hex')
+  assert.equal(px(100, 100), '223344')
+  assert.equal(px(500, 300), '101010', 'the 06 stage colour')
+})
+
 test('the camera moves the footage: a 2x push-in on the centre shows the centre of the source frame', LONG, () => {
   const dir = tmp()
   const clip = counterClip(dir, 1)

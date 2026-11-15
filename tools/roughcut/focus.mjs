@@ -109,7 +109,12 @@ export function currentKeys(dir) {
 export function pickFocus(dir, beat) {
   const file = focusFile(dir, beat);
   const all = currentKeys(dir);
-  return pickRender(file, all ? (all[path.basename(file, '.mp4')] ?? null) : null);
+  const pick = pickRender(file, all ? (all[path.basename(file, '.mp4')] ?? null) : null);
+  if (pick || focusEngine(beat.fx) !== 'hyperframes') return pick;
+  // no HyperFrames render yet: the Remotion render made before Focus moved engines stands in, never as current, so the beat
+  // keeps its covers and blurs and shows up in "run yt cut focus"
+  const old = pickRender(path.join(dir, `${workKey(beat)}.mp4`), null);
+  return old ? { ...old, stale: true } : null;
 }
 
 /** What a beat's work clip was cut from: the recording's path, size and modification time and the cut, so a

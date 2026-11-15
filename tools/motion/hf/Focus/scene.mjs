@@ -4,7 +4,7 @@
 // Every moving value comes from lib/focus-move.mjs, evaluated at each frame in node and written as data-frames lists (only
 // where it changes), so each frame is the frame the Remotion Focus draws (test/hf-focus.test.mjs). The clip's own sound is
 // not played by the engine: the scene hands it back as `sound` and the renderer lays it under the picture.
-// Footage stays the hero: the ring keeps no glow, and the window and pop shadows show only when the look has a shadow colour.
+// Footage stays the hero: no grain over it (as on Remotion), the ring keeps no glow, and the window and pop shadows show only when the look has a shadow colour.
 import { backdropOf } from '../../lib/backdrop.mjs'
 import { focusDraw, popAt } from '../../lib/focus-move.mjs'
 import { kitFiles, kitPage } from '../_shared/kit.mjs'
@@ -94,7 +94,7 @@ export async function build(props, ctx) {
   ].join('')
   const layers = `<div id="frame" style="${pos};width:${W}px;height:${H}px;overflow:hidden;transform-origin:0 0;transform:scale(${ctx.width / W})"><div id="drift" style="${pos};width:${W}px;height:${H}px"${tr.attrOf('drift')}><div id="cam" style="${pos};width:${W}px;height:${H}px"${tr.attrOf('cam')}>${inCam}</div></div>${over}</div>`
   return {
-    files: { 'index.html': kitPage(ctx, { tokens: props.tokens, layers, css: sharp ? '#window video,#window img{image-rendering:pixelated}' : '' }), ...(await kitFiles()) },
+    files: { 'index.html': kitPage(ctx, { tokens: { ...props.tokens, grain: 0 }, layers, css: sharp ? '#window video,#window img{image-rendering:pixelated}' : '' }), ...(await kitFiles()) },
     ...(mute ? {} : { sound: { media: video, rate } }),
   }
 }

@@ -115,3 +115,10 @@ test('HF_CHECKS.Focus names a missing clip, fit or samples, a rate out of range 
   assert.deepEqual(bad({ video: CLIP, fit: { x: 0, y: 0, w: 10, h: 10 }, samples: [], rate: 20 }), ['Focus: rate is a number from 0.1 to 10'])
   assert.deepEqual(bad({ video: CLIP, fit: { x: 0, y: 0, w: 10, h: 10 }, samples: [], kind: 'glow' }), ['Focus: kind is one of fail, point, pass, quote, number'])
 })
+
+test('no grain over the footage, whatever grain the tokens carry (the Remotion Focus had none)', async () => {
+  const p = propsOf({ seconds: 1, samples: [sample(0)] })
+  p.tokens = { ...p.tokens, grain: 0.05 }
+  const html = await pageOf(p)
+  assert.equal(domOf(html).some(e => e.id === 'grain'), false)
+})

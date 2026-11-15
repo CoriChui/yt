@@ -438,3 +438,20 @@ test('a HyperFrames Focus shot is planned on the 06 stage: engine on the shot, t
   assert.deepEqual(rem.shot, {})
   assert.equal(rem.edge.toLowerCase(), config.look.motion.backdrop.edge.toLowerCase())
 })
+
+test('before a beat has a HyperFrames render, the timeline and preview keep its old Remotion render, marked not current', async () => {
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const { pickFocus, focusFile } = await import('../focus.mjs');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-focus-pick-'));
+  try {
+    const beat = { scene: 'S02', src: '/m/rec.mov', inSec: 4, durSec: 3, speed: 1, fx: { zoom: true, target: 'npm test' } };
+    assert.equal(pickFocus(dir, beat), null, 'nothing rendered at all');
+    fs.writeFileSync(path.join(dir, 'S02-12c38a89.mp4'), 'old');
+    assert.deepEqual(pickFocus(dir, beat), { file: path.join(dir, 'S02-12c38a89.mp4'), profile: 'final', stale: true });
+    fs.writeFileSync(focusFile(dir, beat), 'new');
+    assert.equal(pickFocus(dir, beat).file, focusFile(dir, beat), 'the HyperFrames render wins once it exists');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
