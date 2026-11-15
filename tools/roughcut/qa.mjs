@@ -825,7 +825,7 @@ async function designedChecks(I, flag, pixels) {
   const L = I.th.look;
   await Promise.all(beats.map(async (b) => {
     const shot = I.shotFor.get(b.n);
-    const file = shot ? stripFile(shot.composition, { cfg: I.th }) : null;
+    const file = shot ? stripFile(shot.composition, { cfg: I.th, engine: shot.engine }) : null;
     const strip = file ? readStrip(file) : null;
     if (!strip || b.len < 1) return;
     const g = await xt.clipGrayPooled(I.previewFile, b.start, b.len, L.refFrames / b.len, L.refW, L.refH);
