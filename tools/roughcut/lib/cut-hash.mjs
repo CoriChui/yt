@@ -3,8 +3,9 @@
 // (a pad that moves the start counts), speed, mute, push-in, graphic or footage, the voice line and where it starts (voiceAt),
 // ownSound, a beat with fx its Focus engine (lib/focus.mjs focusEngine), and a run-on line's voiceSpan and voiceContinues (these four only once set; the last two on a placeholder too). A
 // placeholder counts with its length and the text its slate draws (scene, label, note, see slate.mjs). A
-// beat with a motion shot counts that shot's composition and props, defaults included, and its engine once it is
-// one other than the default (so a list written before engines existed keeps its fingerprint). The cut's music
+// beat with a motion shot counts that shot's composition and props, defaults included, and its engine unless it is
+// an explicit remotion. A shot with no engine is a HyperFrames shot (motion/lib/engine.mjs), so a list written when the default
+// was Remotion reads as changed on those beats and the owner's approval goes stale; an explicit remotion keeps its old fingerprint. The cut's music
 // counts once for the whole cut. Labels and notes of footage beats, scene names and formatting are left
 // out, so tidying the cut list never makes the owner's storyboard approval stale.
 //
@@ -13,6 +14,7 @@
 import crypto from 'node:crypto'
 
 import { expandHome } from '../../core/lib/project.mjs'
+import { shotEngine } from '../../motion/lib/engine.mjs'
 import { focusEngine } from './focus.mjs'
 import { readMusic } from './music.mjs'
 import { shotsByBeat } from './shot-beats.mjs'
@@ -29,12 +31,14 @@ const runOn = (b) => ({ ...(b?.voiceSpan !== undefined ? { voiceSpan: b.voiceSpa
 /** What one beat shows and plays, normalized. motionShot: the shot that draws it, with the list's defaults. */
 function seen(cut, b, motionShot) {
   const span = rawSpan(b)
-  const engine = motionShot?.shot.engine
+  const engine = motionShot ? shotEngine(motionShot.shot) : null
   const shot = motionShot
     ? {
         composition: motionShot.shot.composition ?? 'Card',
         props: { ...(motionShot.defaults ?? {}), ...(motionShot.shot.props ?? {}) },
-        ...(engine !== undefined && engine !== 'remotion' ? { engine } : {}),
+        // a shot with no engine is a HyperFrames shot, so its picture changed when the default flipped: only an explicit remotion
+        // leaves the engine out, which keeps the fingerprint it had on Remotion
+        ...(engine !== 'remotion' ? { engine } : {}),
       }
     : null
   if (b?.placeholder !== undefined) {

@@ -163,3 +163,31 @@ test('yt storyboard takes no frames while OBS records, and the hooks hold it bac
   for (const c of ['yt storyboard', 'yt storyboard cut.json', 'cd v && yt storyboard']) assert.ok(blocked(c), c)
   for (const c of ['yt storyboard approve --words "yes"', 'yt storyboard approve --clear', 'yt storyboard status']) assert.ok(!blocked(c), c)
 })
+
+// the sample's beat 3 carries the motion shot "title" (sample/motion.json: one Card with no engine)
+const sampleMotion = JSON.parse(readFileSync(join(here, '..', '..', '..', 'sample', 'motion.json'), 'utf8'))
+const onRemotion = () => { const m = structuredClone(sampleMotion); m.shots[0].engine = 'remotion'; return m }
+
+test('stage 6: an approval made while a shot with no engine was a Remotion shot reads as stale on that beat, never as approved', () => {
+  const r = root()
+  // the owner approved the cut when its Card was drawn by Remotion (the engine written out stands for that picture)
+  const old = onRemotion()
+  approve(r, sample, 'looks right', { config, motion: old, record: shown(sample, old), now })
+  assert.equal(approvalStatus(r, sample, { config, motion: old }).state, 'approved')
+  // the same list with no engine now draws on HyperFrames: another picture
+  const s = approvalStatus(r, sample, { config, motion: sampleMotion })
+  assert.equal(s.state, 'stale')
+  assert.deepEqual(s.changed, ['beat 3 at 0:04.0'], 'only the beat whose picture changed, the footage beats stay as approved')
+  assert.equal(storyboardGate(r, sample, { config, final: true, motion: sampleMotion }).ok, false, 'a final build is stopped')
+  assert.match(storyboardGate(r, sample, { config, final: true, motion: sampleMotion }).message, /changed since the owner approved it: beat 3/)
+})
+
+test('stage 6: an approval made on HyperFrames stays current for a shot with no engine, and goes stale if the shot moves back to Remotion', () => {
+  const r = root()
+  approve(r, sample, 'yes', { config, motion: sampleMotion, record: shown(sample, sampleMotion), now })
+  assert.equal(approvalStatus(r, sample, { config, motion: sampleMotion }).state, 'approved')
+  const hf = structuredClone(sampleMotion)
+  hf.shots[0].engine = 'hyperframes'
+  assert.equal(approvalStatus(r, sample, { config, motion: hf }).state, 'approved', 'writing the default out changes nothing')
+  assert.equal(approvalStatus(r, sample, { config, motion: onRemotion() }).state, 'stale')
+})
