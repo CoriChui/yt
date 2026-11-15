@@ -137,12 +137,12 @@ test('checkDtd wants the pinned DTD with the right checksum', () => {
 
 import { checkRemotion } from '../lib/checks.mjs'
 
-test('checkRemotion wants the installed Remotion to be the pinned one', () => {
+test('checkRemotion only warns when the installed Remotion is not the pinned one: it is the opt-in way back, not the default engine', () => {
   assert.equal(checkRemotion('4.0.530', '4.0.530').level, 'ok')
   const off = checkRemotion('4.0.530', '4.0.531')
-  assert.equal(off.level, 'fail')
+  assert.equal(off.level, 'warn')
   assert.match(off.fix, /\.\/install/)
-  assert.equal(checkRemotion('4.0.530', null).level, 'fail')
+  assert.equal(checkRemotion('4.0.530', null).level, 'warn')
 })
 
 import { checkObs, checkObsKeychain, checkObsReach, checkScreenRecording } from '../lib/checks.mjs'
@@ -329,9 +329,13 @@ test('checkMusicLibrary warns when Resolve gets keyframes and its version is not
   assert.equal(checkMusicLibrary(musicConfig(), { ...allThere, probeVersion: '20.1' }).level, 'ok')
 })
 
-test('checkHyperframes warns with the fix when the pinned CLI or Chrome is missing', () => {
+test('checkHyperframes fails with the fix when the CLI is missing, does not start or is off its pin: it is the default engine', () => {
   const c = checkHyperframes({ ok: false, version: null, chrome: null, problems: ['the HyperFrames CLI is not installed in tools/motion'] })
-  assert.equal(c.level, 'warn')
+  assert.equal(c.level, 'fail')
+  for (const problem of ['the HyperFrames CLI does not start', 'the HyperFrames CLI is 0.9.1, 0.9.40 is pinned']) {
+    assert.equal(checkHyperframes({ ok: false, version: null, chrome: '/x/chrome', problems: [problem] }).level, 'fail', problem)
+  }
+  assert.equal(checkHyperframes({ ok: false, version: null, chrome: null, problems: ['the HyperFrames CLI is not installed in tools/motion', 'no headless Chrome for HyperFrames (it is fetched on the first render)'] }).level, 'fail', 'a CLI problem with a Chrome problem is still a failure')
   assert.match(c.detail, /CLI is not installed/)
   assert.match(c.fix, /cd tools\/motion && npm ci/)
 })

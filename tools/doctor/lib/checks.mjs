@@ -148,20 +148,24 @@ export function checkDtd(dtd, sha256Of) {
   return ok('FCPXML DTD', dtd.file)
 }
 
-// The Remotion the motion engine runs on must be the one pinned in tools/motion/package.json.
+// Remotion draws only a shot that says "engine": "remotion" (the way back until it is removed), so a missing or off-pin
+// install is a warning. HyperFrames is the default engine: see checkHyperframes.
 export function checkRemotion(pinned, installed) {
-  if (!installed) return fail('remotion', 'not installed in tools/motion', 'run ./install')
-  if (installed !== pinned) return fail('remotion', `${installed} installed, ${pinned} pinned`, 'run ./install (npm ci in tools/motion)')
+  if (!installed) return warn('remotion', 'not installed in tools/motion (only a shot that says "engine": "remotion" needs it)', 'run ./install')
+  if (installed !== pinned) return warn('remotion', `${installed} installed, ${pinned} pinned (only a shot that says "engine": "remotion" needs it)`, 'run ./install (npm ci in tools/motion)')
   return ok('remotion', installed)
 }
 
-// engine is checkEngine()'s answer: { ok, version, chrome, problems }. A warning, not a failure: a missing Chrome is fetched by the first render, and only an explicit "engine": "remotion" shot renders without HyperFrames.
+// engine is checkEngine()'s answer: { ok, version, chrome, problems }. HyperFrames draws every shot that does not say "engine":
+// "remotion", so a CLI that is missing, does not start or is off its pin is a failure. A missing Chrome is a warning: the first
+// render fetches it.
 export function checkHyperframes(engine) {
   if (!engine.ok) {
     const fixes = []
     if (engine.problems.some(p => /CLI/.test(p))) fixes.push('cd tools/motion && npm ci')
     if (engine.problems.some(p => /Chrome/.test(p))) fixes.push('the first yt motion render of a HyperFrames shot fetches it (a headless Chrome); or point HYPERFRAMES_BROWSER_PATH at an installed chrome-headless-shell')
-    return warn('hyperframes', engine.problems.join('; '), fixes.join('; '))
+    const cli = engine.problems.some(p => /CLI/.test(p))
+    return (cli ? fail : warn)('hyperframes', engine.problems.join('; '), fixes.join('; '))
   }
   return ok('hyperframes', `${engine.version}, ${engine.chrome}`)
 }
