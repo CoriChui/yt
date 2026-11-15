@@ -1,0 +1,216 @@
+// The reads behind yt youtube: the channel, a video's numbers, its retention curve, where its views came from, and the
+// Reporting API's daily files (the one source for thumbnail impressions and click rate). Each returns { lines, data }:
+// the lines are printed, the data is written next to the video when run in a video folder. `c` is a youtubeClient.
+import fs from 'node:fs'
+import path from 'node:path'
+
+const n = (v) => Number(v ?? 0)
+const day = (iso) => String(iso ?? '').slice(0, 10)
+const plural = (k, w) => `${k} ${w}${k === 1 ? '' : 's'}`
+const mmss = (sec) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`
+
+export async function whoami(c) {
+  const d = await c.data('channels.list', 'channels', { params: { part: 'snippet,statistics', mine: 'true' } })
+  const ch = d.items?.[0]
+  if (!ch) throw new Error('this login has no channel; run yt youtube login and pick the Agent Devlog account')
+  const s = ch.statistics ?? {}
+  const data = { id: ch.id, title: ch.snippet?.title, videos: n(s.videoCount), subscribers: n(s.subscriberCount), views: n(s.viewCount) }
+  return { lines: [`${data.title} | ${data.id} | videos ${data.videos} | subscribers ${data.subscribers} | views ${data.views}`], data }
+}
+
+const videoRow = (v) => ({
+  id: v.id, title: v.snippet?.title ?? '', privacy: v.status?.privacyStatus ?? '', publishedAt: v.snippet?.publishedAt ?? null,
+  publishAt: v.status?.publishAt ?? null, views: n(v.statistics?.viewCount), likes: n(v.statistics?.likeCount), comments: n(v.statistics?.commentCount),
+})
+const videoLine = (r) => `${r.id} | ${r.privacy}${r.publishAt ? ` (scheduled ${r.publishAt})` : ''} | ${r.views} views | ${r.likes} likes | ${r.comments} comments | ${r.title}`
+
+/** One video's record (snippet, status, statistics), or an error naming the id. */
+export async function getVideo(c, id, part = 'snippet,status,statistics') {
+  const d = await c.data('videos.list', 'videos', { params: { part, id } })
+  const v = d.items?.[0]
+  if (!v) throw new Error(`no video ${id} that this login can see`)
+  return v
+}
+
+/** One video, or every upload of the channel (the newest 50) when id is not given. */
+export async function stats(c, id) {
+  if (id) {
+    const r = videoRow(await getVideo(c, id))
+    return { lines: [videoLine(r)], data: { videos: [r] } }
+  }
+  const ch = await c.data('channels.list', 'channels', { params: { part: 'contentDetails', mine: 'true' } })
+  const uploads = ch.items?.[0]?.contentDetails?.relatedPlaylists?.uploads
+  if (!uploads) throw new Error('this login has no channel uploads list; run yt youtube login and pick the Agent Devlog account')
+  const pl = await c.data('playlistItems.list', 'playlistItems', { params: { part: 'contentDetails', playlistId: uploads, maxResults: 50 } })
+  const ids = (pl.items ?? []).map((i) => i.contentDetails?.videoId).filter(Boolean)
+  if (!ids.length) return { lines: ['no uploads yet'], data: { videos: [] } }
+  const vs = await c.data('videos.list', 'videos', { params: { part: 'snippet,status,statistics', id: ids.join(',') } })
+  const rows = (vs.items ?? []).map(videoRow)
+  return { lines: rows.map(videoLine), data: { videos: rows } }
+}
+
+/** Analytics rows as objects keyed by the column names. */
+const rowsOf = (d) => (d.rows ?? []).map((row) => Object.fromEntries((d.columnHeaders ?? []).map((h, i) => [h.name, row[i]])))
+
+async function window(c, id, today) {
+  const v = await getVideo(c, id, 'snippet')
+  const from = day(v.snippet?.publishedAt) || today
+  return { title: v.snippet?.title ?? '', from: from > today ? today : from }
+}
+
+const todayUtc = () => new Date().toISOString().slice(0, 10)
+
+/** Views, watch time and the retention curve (audienceWatchRatio per 1% of the video). */
+export async function retention(c, id, { today = todayUtc() } = {}) {
+  const { title, from } = await window(c, id, today)
+  const base = { ids: 'channel==MINE', startDate: from, endDate: today, filters: `video==${id}` }
+  const sum = rowsOf(await c.analytics({ ...base, metrics: 'views,estimatedMinutesWatched,averageViewDuration,averageViewPercentage,subscribersGained' }))[0] ?? {}
+  const curve = rowsOf(await c.analytics({ ...base, dimensions: 'elapsedVideoTimeRatio', metrics: 'audienceWatchRatio,relativeRetentionPerformance', sort: 'elapsedVideoTimeRatio' }))
+    .map((r) => ({ ratio: n(r.elapsedVideoTimeRatio), watch: n(r.audienceWatchRatio), relative: n(r.relativeRetentionPerformance) }))
+  const lines = [`${title} (${id}), ${from} to ${today}`]
+  lines.push(`${n(sum.views)} views | ${n(sum.estimatedMinutesWatched)} minutes watched | ${mmss(n(sum.averageViewDuration))} average | ${n(sum.averageViewPercentage)}% viewed | ${n(sum.subscribersGained)} subscribers gained`)
+  if (!curve.length) lines.push('no retention data yet (Analytics runs 2 to 3 days late and needs some views)')
+  else {
+    lines.push('share of viewers still watching (relative to similar videos, 0.5 is average):')
+    for (let p = 10; p <= 100; p += 10) {
+      const pt = curve.reduce((a, b) => (Math.abs(b.ratio * 100 - p) < Math.abs(a.ratio * 100 - p) ? b : a))
+      lines.push(`  ${p}% | ${(pt.watch * 100).toFixed(0)}% | ${pt.relative.toFixed(2)}`)
+    }
+  }
+  return { lines, data: { video: id, title, from, to: today, summary: sum, curve } }
+}
+
+/** A small CSV reader for the report files (quoted fields allowed, no newlines inside fields). */
+export function parseCsv(text) {
+  const split = (line) => {
+    const out = []
+    let cur = ''
+    let quoted = false
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i]
+      if (quoted) {
+        if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++ } else if (ch === '"') quoted = false
+        else cur += ch
+      } else if (ch === '"') quoted = true
+      else if (ch === ',') { out.push(cur); cur = '' } else cur += ch
+    }
+    out.push(cur)
+    return out
+  }
+  const lines = String(text).split(/\r?\n/).filter((l) => l.trim())
+  if (!lines.length) return []
+  const head = split(lines[0])
+  return lines.slice(1).map((l) => {
+    const cells = split(l)
+    return Object.fromEntries(head.map((h, i) => [h, cells[i] ?? '']))
+  })
+}
+
+async function allJobs(c) {
+  return (await c.reporting('jobs')).jobs ?? []
+}
+
+async function allReports(c, jobId) {
+  const out = []
+  let pageToken
+  do {
+    const d = await c.reporting(`jobs/${encodeURIComponent(jobId)}/reports`, { params: pageToken ? { pageToken } : {} })
+    out.push(...(d.reports ?? []))
+    pageToken = d.nextPageToken
+  } while (pageToken)
+  return out
+}
+
+/** Downloads each report not yet in dir/<type>/ as <start day>_<report id>.csv. Returns { files, fresh }. */
+async function syncReports(c, job, dir) {
+  const reports = await allReports(c, job.id)
+  const folder = path.join(dir, job.reportTypeId)
+  fs.mkdirSync(folder, { recursive: true })
+  const files = []
+  let fresh = 0
+  for (const r of reports) {
+    const file = path.join(folder, `${day(r.startTime) || 'undated'}_${String(r.id).replace(/[^A-Za-z0-9_-]/g, '')}.csv`)
+    if (!fs.existsSync(file)) {
+      const text = await c.download(r.downloadUrl)
+      fs.writeFileSync(`${file}.part`, text)
+      fs.renameSync(`${file}.part`, file)
+      fresh++
+    }
+    files.push(file)
+  }
+  return { files, fresh, reports }
+}
+
+export const REACH_TYPE = 'channel_reach_basic_a1'
+
+/** Where the video's views came from (Analytics), and its impressions and click rate (the reach report files). */
+export async function reach(c, id, { today = todayUtc(), cacheDir }) {
+  const { title, from } = await window(c, id, today)
+  const traffic = rowsOf(await c.analytics({ ids: 'channel==MINE', startDate: from, endDate: today, filters: `video==${id}`, dimensions: 'insightTrafficSourceType', metrics: 'views,estimatedMinutesWatched', sort: '-views' }))
+    .map((r) => ({ source: r.insightTrafficSourceType, views: n(r.views), minutes: n(r.estimatedMinutesWatched) }))
+  const lines = [`${title} (${id}), ${from} to ${today}`]
+  lines.push(traffic.length ? `traffic: ${traffic.map((t) => `${t.source} ${t.views} views`).join(', ')}` : 'traffic: no data yet (Analytics runs 2 to 3 days late)')
+  let reachData = null
+  const job = (await allJobs(c)).find((j) => j.reportTypeId === REACH_TYPE)
+  if (!job) lines.push(`no reach job, so no impressions: run yt youtube reports create ${REACH_TYPE}`)
+  else {
+    const { files } = await syncReports(c, job, cacheDir)
+    if (!files.length) lines.push(`no reach reports yet: they start about 48 h after the job was made (${day(job.createTime)})`)
+    else {
+      let impressions = 0
+      let clicks = 0
+      const days = new Set()
+      for (const f of files) {
+        for (const row of parseCsv(fs.readFileSync(f, 'utf8'))) {
+          if (row.video_id !== id) continue
+          const imp = n(row.video_thumbnail_impressions)
+          const ctr = n(row.video_thumbnail_impressions_ctr)
+          impressions += imp
+          clicks += imp * (ctr > 1 ? ctr / 100 : ctr)
+          days.add(row.date)
+        }
+      }
+      const rate = impressions ? clicks / impressions : 0
+      reachData = { impressions, clickRate: rate, days: days.size, files: files.length }
+      lines.push(`reach: ${impressions} impressions, ${(rate * 100).toFixed(1)}% click rate over ${plural(days.size, 'day')} (${plural(files.length, 'report')}; the newest days may be missing)`)
+    }
+  }
+  return { lines, data: { video: id, title, from, to: today, traffic, reach: reachData } }
+}
+
+export async function reportsList(c) {
+  const jobs = await allJobs(c)
+  if (!jobs.length) return { lines: [`no report jobs; make one with yt youtube reports create ${REACH_TYPE}`], data: { jobs: [] } }
+  const lines = []
+  const out = []
+  for (const j of jobs) {
+    const reports = await allReports(c, j.id)
+    const newest = reports.map((r) => day(r.endTime)).sort().at(-1)
+    lines.push(`${j.reportTypeId} | job ${j.id} | since ${day(j.createTime)} | ${reports.length ? `${plural(reports.length, 'report')}, newest to ${newest}` : 'no reports yet'}`)
+    out.push({ id: j.id, reportTypeId: j.reportTypeId, createTime: j.createTime, reports: reports.length, newest: newest ?? null })
+  }
+  return { lines, data: { jobs: out } }
+}
+
+/** which: a report type or a job id. Files go to outDir/<type>/. */
+export async function reportsFetch(c, which, { outDir }) {
+  const job = (await allJobs(c)).find((j) => j.id === which || j.reportTypeId === which)
+  if (!job) throw new Error(`no job for ${which}; yt youtube reports list shows the jobs`)
+  const { files, fresh } = await syncReports(c, job, outDir)
+  return {
+    lines: [`${job.reportTypeId}: ${path.join(outDir, job.reportTypeId)}`, `${plural(files.length, 'report')}: ${fresh} new, ${files.length - fresh} already here`],
+    data: { job: job.id, reportTypeId: job.reportTypeId, files },
+  }
+}
+
+/** Checks a new job: lists the jobs first, refuses a duplicate or an unknown type. Returns { lines, apply }. */
+export async function reportsCreatePlan(c, type) {
+  const dup = (await allJobs(c)).find((j) => j.reportTypeId === type)
+  if (dup) throw new Error(`there is already a job for ${type} (${dup.id}, since ${day(dup.createTime)}); a second one would only duplicate the files`)
+  const types = (await c.reporting('reportTypes')).reportTypes ?? []
+  if (!types.some((t) => t.id === type)) throw new Error(`${type} is not a report type this channel can use`)
+  return {
+    lines: [`create a daily report job for ${type} (data starts today, files about 48 h later, no back-fill)`],
+    apply: () => c.reporting('jobs', { method: 'POST', body: { reportTypeId: type, name: `yt ${type}` } }),
+  }
+}

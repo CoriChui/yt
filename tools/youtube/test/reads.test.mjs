@@ -1,0 +1,157 @@
+// The reads: what each one asks the platform and the lines it prints. All offline through the fetch stub.
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { test } from 'node:test'
+
+import { youtubeClient } from '../lib/client.mjs'
+import { parseCsv, reach, reportsCreatePlan, reportsFetch, reportsList, retention, stats, whoami } from '../lib/reads.mjs'
+import { fakeFetch, fakeSecret, json, tmpLedger } from './fakes.mjs'
+
+const D = 'https://www.googleapis.com/youtube/v3/'
+const A = 'https://youtubeanalytics.googleapis.com/v2/reports'
+const R = 'https://youtubereporting.googleapis.com/v1/'
+const client = (routes) => {
+  const fetch = fakeFetch(routes)
+  return { c: youtubeClient({ fetch, secret: fakeSecret(), ledger: tmpLedger() }), fetch }
+}
+const q = (url) => Object.fromEntries(new URL(url).searchParams)
+
+const CHANNEL = { id: 'UCUM_x', snippet: { title: 'Agent Devlog' }, statistics: { videoCount: '2', subscriberCount: '10', viewCount: '300' }, contentDetails: { relatedPlaylists: { uploads: 'UUx' } } }
+const VIDEO = (id, title, privacy) => ({ id, snippet: { title, publishedAt: '2026-11-10T15:00:00Z' }, status: { privacyStatus: privacy }, statistics: { viewCount: '120', likeCount: '9', commentCount: '3' } })
+
+test('whoami names the channel, its id and counts', async () => {
+  const { c, fetch } = client({ [`${D}channels`]: () => json(200, { items: [CHANNEL] }) })
+  const r = await whoami(c)
+  assert.deepEqual(r.lines, ['Agent Devlog | UCUM_x | videos 2 | subscribers 10 | views 300'])
+  assert.equal(r.data.title, 'Agent Devlog')
+  assert.deepEqual(q(fetch.calls[1].url), { part: 'snippet,statistics', mine: 'true' })
+})
+
+test('whoami with no channel says which account to log in with', async () => {
+  const { c } = client({ [`${D}channels`]: () => json(200, { items: [] }) })
+  await assert.rejects(whoami(c), /no channel.*Agent Devlog/)
+})
+
+test('stats of one video, and of every upload when no id is given', async () => {
+  const { c } = client({ [`${D}videos`]: () => json(200, { items: [VIDEO('v1', 'One', 'unlisted')] }) })
+  const one = await stats(c, 'v1')
+  assert.deepEqual(one.lines, ['v1 | unlisted | 120 views | 9 likes | 3 comments | One'])
+  const all = client({
+    [`${D}channels`]: () => json(200, { items: [CHANNEL] }),
+    [`${D}playlistItems`]: (url) => { assert.equal(q(url).playlistId, 'UUx'); return json(200, { items: [{ contentDetails: { videoId: 'v1' } }, { contentDetails: { videoId: 'v2' } }] }) },
+    [`${D}videos`]: (url) => { assert.equal(q(url).id, 'v1,v2'); return json(200, { items: [VIDEO('v1', 'One', 'public'), VIDEO('v2', 'Two', 'private')] }) },
+  })
+  const r = await stats(all.c)
+  assert.equal(r.lines.length, 2)
+  assert.equal(r.data.videos[1].privacy, 'private')
+  const missing = client({ [`${D}videos`]: () => json(200, { items: [] }) })
+  await assert.rejects(stats(missing.c, 'nope'), /no video nope/)
+})
+
+test('retention asks for the summary and the curve from the publish day, and prints the curve every 10%', async () => {
+  const curve = Array.from({ length: 100 }, (_, i) => [(i + 1) / 100, 1 - i / 200, 0.5])
+  const { c, fetch } = client({
+    [`${D}videos`]: () => json(200, { items: [VIDEO('v1', 'One', 'public')] }),
+    [A]: (url) => {
+      const p = q(url)
+      assert.equal(p.ids, 'channel==MINE')
+      assert.equal(p.filters, 'video==v1')
+      assert.equal(p.startDate, '2026-11-10')
+      assert.equal(p.endDate, '2026-11-16')
+      if (p.dimensions === 'elapsedVideoTimeRatio') return json(200, { columnHeaders: [{ name: 'elapsedVideoTimeRatio' }, { name: 'audienceWatchRatio' }, { name: 'relativeRetentionPerformance' }], rows: curve })
+      return json(200, { columnHeaders: ['views', 'estimatedMinutesWatched', 'averageViewDuration', 'averageViewPercentage', 'subscribersGained'].map((name) => ({ name })), rows: [[120, 300, 150, 41.5, 2]] })
+    },
+  })
+  const r = await retention(c, 'v1', { today: '2026-11-16' })
+  assert.match(r.lines[0], /One/)
+  assert.match(r.lines[1], /120 views.*300 minutes.*2:30 average.*41.5%.*2 subscribers/)
+  assert.equal(r.lines.filter((l) => /^ {2}\d+%/.test(l)).length, 10)
+  assert.equal(r.data.curve.length, 100)
+  assert.equal(fetch.calls.filter((x) => x.url.startsWith(A)).length, 2)
+})
+
+test('retention with no rows yet says so', async () => {
+  const { c } = client({ [`${D}videos`]: () => json(200, { items: [VIDEO('v1', 'One', 'public')] }), [A]: () => json(200, { columnHeaders: [], rows: [] }) })
+  const r = await retention(c, 'v1', { today: '2026-11-16' })
+  assert.ok(r.lines.some((l) => /no retention data yet/.test(l)))
+})
+
+test('parseCsv reads a header and rows', () => {
+  assert.deepEqual(parseCsv('a,b\n1,"x,y"\n\n'), [{ a: '1', b: 'x,y' }])
+})
+
+const JOBS = { jobs: [{ id: 'J1', reportTypeId: 'channel_reach_basic_a1', createTime: '2026-11-15T21:26:00Z' }, { id: 'J2', reportTypeId: 'channel_basic_a3', createTime: '2026-11-15T21:26:00Z' }] }
+const REACH_CSV = 'date,channel_id,video_id,video_thumbnail_impressions,video_thumbnail_impressions_ctr\n20261116,UC,v1,1000,0.05\n20261116,UC,v2,500,0.1\n20261117,UC,v1,1000,0.07\n'
+
+test('reach gives traffic sources, and impressions with the click rate from the reach reports', async () => {
+  const cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ytr-'))
+  const routes = {
+    [A]: () => json(200, { columnHeaders: [{ name: 'insightTrafficSourceType' }, { name: 'views' }, { name: 'estimatedMinutesWatched' }], rows: [['YT_SEARCH', 50, 100], ['SUBSCRIBER', 20, 40]] }),
+    [`${D}videos`]: () => json(200, { items: [VIDEO('v1', 'One', 'public')] }),
+    [`${R}jobs`]: () => json(200, JOBS),
+    [`${R}jobs/J1/reports`]: () => json(200, { reports: [{ id: 'r1', startTime: '2026-11-16T08:00:00Z', endTime: '2026-11-17T08:00:00Z', downloadUrl: `${R}media/CHANNEL/r1?alt=media` }] }),
+    [`${R}media/`]: () => ({ status: 200, ok: true, text: async () => REACH_CSV }),
+  }
+  const { c, fetch } = client(routes)
+  const r = await reach(c, 'v1', { today: '2026-11-18', cacheDir })
+  assert.ok(r.lines.some((l) => /YT_SEARCH 50 views/.test(l)))
+  assert.ok(r.lines.some((l) => /2000 impressions.*6\.0% click rate/.test(l)), r.lines.join('\n'))
+  assert.equal(r.data.reach.impressions, 2000)
+  // a second run reads the cached report file instead of downloading it again
+  const before = fetch.calls.filter((x) => x.url.includes('/media/')).length
+  await reach(c, 'v1', { today: '2026-11-18', cacheDir })
+  assert.equal(fetch.calls.filter((x) => x.url.includes('/media/')).length, before)
+})
+
+test('reach without a reach job or reports says what is missing', async () => {
+  const cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ytr-'))
+  const base = { [A]: () => json(200, { columnHeaders: [], rows: [] }), [`${D}videos`]: () => json(200, { items: [VIDEO('v1', 'One', 'public')] }) }
+  const none = client({ ...base, [`${R}jobs`]: () => json(200, {}) })
+  assert.ok((await reach(none.c, 'v1', { today: '2026-11-18', cacheDir })).lines.some((l) => /no reach job.*reports create channel_reach_basic_a1/.test(l)))
+  const empty = client({ ...base, [`${R}jobs`]: () => json(200, JOBS), [`${R}jobs/J1/reports`]: () => json(200, {}) })
+  assert.ok((await reach(empty.c, 'v1', { today: '2026-11-18', cacheDir })).lines.some((l) => /no reach reports yet.*48 h/.test(l)))
+})
+
+test('reports list shows each job with its report count', async () => {
+  const { c } = client({
+    [`${R}jobs`]: () => json(200, JOBS),
+    [`${R}jobs/J1/reports`]: () => json(200, { reports: [{ id: 'r1', endTime: '2026-11-17T08:00:00Z' }] }),
+    [`${R}jobs/J2/reports`]: () => json(200, {}),
+  })
+  const r = await reportsList(c)
+  assert.deepEqual(r.lines, [
+    'channel_reach_basic_a1 | job J1 | since 2026-11-15 | 1 report, newest to 2026-11-17',
+    'channel_basic_a3 | job J2 | since 2026-11-15 | no reports yet',
+  ])
+})
+
+test('reports fetch downloads new files once, by report type or job id', async () => {
+  const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ytf-'))
+  const { c, fetch } = client({
+    [`${R}jobs`]: () => json(200, JOBS),
+    [`${R}jobs/J1/reports`]: () => json(200, { reports: [{ id: 'r1', startTime: '2026-11-16T08:00:00Z', downloadUrl: `${R}media/CHANNEL/r1?alt=media` }] }),
+    [`${R}media/`]: () => ({ status: 200, ok: true, text: async () => REACH_CSV }),
+  })
+  const r1 = await reportsFetch(c, 'channel_reach_basic_a1', { outDir })
+  assert.match(r1.lines.at(-1), /1 new, 0 already here/)
+  const file = path.join(outDir, 'channel_reach_basic_a1', '2026-11-16_r1.csv')
+  assert.equal(fs.readFileSync(file, 'utf8'), REACH_CSV)
+  const r2 = await reportsFetch(c, 'J1', { outDir })
+  assert.match(r2.lines.at(-1), /0 new, 1 already here/)
+  assert.equal(fetch.calls.filter((x) => x.url.includes('/media/')).length, 1)
+  await assert.rejects(reportsFetch(c, 'channel_x', { outDir }), /no job for channel_x/)
+})
+
+test('reports create lists the jobs first and refuses a duplicate', async () => {
+  const { c, fetch } = client({ [`${R}jobs`]: () => json(200, JOBS), [`${R}reportTypes`]: () => json(200, { reportTypes: [{ id: 'channel_demographics_a1' }, { id: 'channel_reach_basic_a1' }] }) })
+  await assert.rejects(reportsCreatePlan(c, 'channel_reach_basic_a1'), /already a job for channel_reach_basic_a1 \(J1, since 2026-11-15\)/)
+  await assert.rejects(reportsCreatePlan(c, 'nope_a1'), /not a report type/)
+  const plan = await reportsCreatePlan(c, 'channel_demographics_a1')
+  assert.match(plan.lines.join('\n'), /create a daily report job for channel_demographics_a1/)
+  assert.equal(fetch.calls.filter((x) => x.init.method === 'POST' && x.url.startsWith(R)).length, 0)
+  await plan.apply()
+  const post = fetch.calls.find((x) => x.init.method === 'POST' && x.url.startsWith(`${R}jobs`))
+  assert.deepEqual(JSON.parse(post.init.body), { reportTypeId: 'channel_demographics_a1', name: 'yt channel_demographics_a1' })
+})
