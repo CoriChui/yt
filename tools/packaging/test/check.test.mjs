@@ -225,3 +225,32 @@ test('music with no readable music index is a note saying subscription music was
   // no music: nothing to check, so no note
   assert.deepEqual(musicCheck({ cut: clone(CUT), config, entries: null, today: '2026-11-13' }), { notes: [], problems: [] })
 })
+
+test('an owner-approved per-video exception lets model and vendor names through in the title, description, chapters and thumbnail, with one note', async () => {
+  const { modelNameException } = await import('../lib/check.mjs')
+  const allow = { why: 'Keep the model name in the title, it is the story', date: '2026-11-16' }
+  const cfg = { ...config, packaging: { ...config.packaging, allowModelName: allow } }
+  const named = `${runtimeName()} rebuilt my timer`
+  const upload = { ...UPLOAD, title: 'Opus 5.5 rebuilt my timer', thumbnailText: 'OPUS 5.5', chapters: ['0:00 Hook', `0:12 ${named}`, '0:30 End'] }
+  const desc = `A timer.\nBuilt by ${named}.\n\n0:00 Hook\n0:12 ${named}\n0:30 End\n`
+  assert.deepEqual(run({ upload, description: desc, cfg, thumbnailOcr: ['OPUS 5.5'] }), [])
+  assert.match(modelNameException(cfg), /exception of 2026-11-16.*"Keep the model name in the title, it is the story"/)
+  // the pinned question keeps the rule, and so does every other text rule
+  assert.match(where(run({ upload: { ...upload, pinned: 'Would Opus do better?' }, description: desc, cfg })), /^pinned: names an AI model or vendor \(Opus\)/m)
+  assert.match(where(run({ upload: { ...upload, title: 'Opus 5.5 — rebuilt' }, description: desc, cfg })), /^title: an em-dash/m)
+  // without it, nothing changes
+  assert.equal(modelNameException(config), null)
+  assert.match(where(run({ upload, description: desc })), /^title: names an AI model or vendor/m)
+})
+
+test('the exception is read from video.json only, and the schema wants why and a date', async () => {
+  const { modelNameException } = await import('../lib/check.mjs')
+  assert.equal(config.packaging.allowModelName, undefined)
+  assert.equal(modelNameException({ packaging: { allowModelName: { why: '', date: '2026-11-16' } } }), null)
+  const { validate } = await import('../../core/lib/validate.mjs')
+  const v = (allowModelName) => validate('video', { packaging: { allowModelName } }).filter((m) => m.includes('packaging'))
+  assert.deepEqual(v({ why: 'yes', date: '2026-11-16' }), [])
+  assert.notDeepEqual(v({ why: 'yes' }), [])
+  assert.notDeepEqual(v({ why: 'yes', date: 'today' }), [])
+  assert.notDeepEqual(v(true), [])
+})
