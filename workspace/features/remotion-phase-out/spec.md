@@ -10,7 +10,9 @@ On the look, the owner said "yes, go" to this:
 - The shared stage gets one look upgrade, approved once on a single sheet.
 - Bigger redesigns come later, one shot type at a time, only where the owner asks.
 
-On 2026-11-14 the owner found the first sheet's look still dull ("look dull", after a bright blue-stage reference video) and asked for brighter, more colourful, more interesting. Shown three themes on real ep1 lines (`~/Movies/yt/_stage-sheet/themes/sheet-themes.png`), they picked "A blue stage". That is now the shared stage look (see below).
+On 2026-11-14 the owner found the first sheet's look still dull ("look dull", after a bright blue-stage reference video) and asked for brighter, more colourful, more interesting. Shown three themes on real ep1 lines (`~/Movies/yt/_stage-sheet/themes/sheet-themes.png`), they picked "A blue stage". Built as stage 2b, then dropped: it was borrowed from someone else's video.
+
+On 2026-11-15 the owner picked look "06 Test run" from 10 channel-rooted looks (`~/Movies/yt/_stage-sheet/looks/`), finished it in ep1 (nes-rebuild), and said the foundation should "follow ep1". The 06 values below are ep1's as shipped (`nes-rebuild/tools/hyperframes/palette.mjs` and `fonts/fonts.css`, read only). The owner said "render 4k" on ep1 after two review rounds; a formal sign-off of the look is still to come.
 
 Stage 1 (the adapter, `workspace/features/hyperframes-3d/spec.md`) is in main. The inventory this spec is built on is `2026-11-13-remotion-phase-out-inventory.md` in the owner's reports folder.
 
@@ -33,6 +35,7 @@ Stage 1 (the adapter, `workspace/features/hyperframes-3d/spec.md`) is in main. T
 ## Non-goals
 
 - New shot types, or camera-move and spotlight redesigns of a shot type. These are later art passes, each with its own owner gate. That includes the shots on the theme sketch that have no shot type yet (hook card, big number, scoreboard, pipeline, verdict): they get their own feature after this one.
+- The 06 devices from ep1: the = section rules, the dot leader with a value snap, the F row and the blinking block cursor. The foundation has no idea of a section yet, and the cursor is the owner's mark only, so they get their own feature ("06 devices") with its own owner gate after this one. The same goes for ep1's terminal-neutral LUT at Resolve import.
 - Changing nes-rebuild. Its ep1 pieces and its own Remotion scenes stay its own. Nothing in nes-rebuild is edited. Its `tools/hyperframes` is read only as a reference.
 - 60 fps finals. The profiles stay as they are.
 - Changing `IntoTheScreen` or the `yt:3d` rules.
@@ -56,15 +59,15 @@ These count as failures even if the code works:
 A plain DOM and GSAP kit that the shot types build on. It holds:
 - The stage at the profile size, the backdrop (`look.motion.backdrop`), the surface, enter and exit moves, word reveals, wire, mark and the transitions. They read `motion.tokens`, `grain`, `drift` and `transitions` through the same `tokensFromConfig` as today.
 - A `times` helper: the pure `kit/timing.mjs` moves to `lib/`, so both engines use one copy while both exist.
-- **Embedded fonts.** Inter and JetBrains Mono as woff2 under `hf/_shared/fonts/`, plus Instrument Serif Regular and Italic (version 1.000, from github.com/Instrument/instrument-serif), all under the SIL Open Font License, with the licences listed. The fonts are part of the render key. No system font is used.
-- **The blue stage (owner pick, 2026-11-14).** The sketch is `~/Movies/yt/_stage-sheet/themes/` (`themes.html`, tokens in `notes.txt`, theme A). Each colour keeps one meaning:
-  - backdrop: a radial blue gradient, lit above centre (#3d6dff, #1f45e0, #1736c4, #0b1a6b at the corners) with faint grain;
-  - card: white fading to #eef2ff, a 1 px top highlight, soft navy shadows;
-  - ink #0b1440 on cards, dim #5d6694, white for words straight on the stage;
-  - accent #2148f0, always Instrument Serif italic: the one emphasised word;
-  - number #ffd23a: yellow on the stage, a yellow chip with ink numerals inside a card;
-  - fail #e8333f (a red chip inside a card), match #0f9a52.
-  One light direction and layered depth stay. Holds stay still (no idle drift). The faint glow behind one hero object stays allowed.
+- **Embedded fonts.** Martian Mono VF (version 1.000, SIL Open Font License, axes wght 100-800 and wdth 75-112.5) under `hf/_shared/fonts/`, with its licence. It is the one face of the 06 look: `font` and `mono` both default to it, always at width 112.5% (the "SemiExpanded" instance), weights 400, 500 and 700. Inter and JetBrains Mono stay embedded for old cut lists that name them. Instrument Serif is no longer in the default look. The fonts are part of the render key. No system font is used.
+- **The 06 Test run stage (owner pick, 2026-11-15, as ep1 shipped it).** Each colour keeps one meaning:
+  - backdrop #101010, flat. No gradient, grain, vignette, light spill, glow or ambient dust. The owner flagged each in ep1 ("the bg changes all the time", "unnecessary glowing bg", "I don't need these dots in the background").
+  - card: a flat surface #1a1a1a, no shadow or highlight; #222222 for a second layer. Tracks and empty slots #2a2a2a.
+  - ink #f2f2f2 for all sentence text, on the stage and on cards. muted #8c8c8c for labels and units only. dim #4a4a4a for dimmed lines, rules and spent numbers.
+  - accent #3ad6ff: the one emphasised word, same face and size, colour only.
+  - number #ffd60a. pass/match #00cc66. fail #ff3b30.
+  - the owner's mark #ffffff (the block cursor), only as a deliberate owner mark.
+  Holds stay still. One size per element through a shot: text never jumps in size.
 - **A palette check**, after nes-rebuild's `check-palette.mjs`. Scene code takes colours only from the look and tokens. A stray hex or rgb literal fails the test suite. Colours keep one meaning across the video.
 
 ## Owner gate: the stage sheet
@@ -75,7 +78,7 @@ After the shared stage and the first three shot types (Card, Lines, Quote), the 
 
 The owner says yes, or gives notes. No other shot type is ported on the new stage before that yes. If the owner prefers the old look, work stops there and the owner decides what's next. Remotion stays meanwhile.
 
-Outcome: the first sheet (2026-11-13, the ep1-style upgrade) read as dull. The owner picked the blue stage from a three-theme sketch instead (2026-11-14). Stage 2b below puts it on the real Card, Lines and Quote, and the owner checks one real-render sheet before stage 3.
+Outcome: the first sheet (2026-11-13, the ep1-style upgrade) read as dull. The owner picked the blue stage from a three-theme sketch instead (2026-11-14), built it as stage 2b, then dropped it for 06 (2026-11-15). Stage 2b below now puts 06 on the real Card, Lines and Quote, and the owner checks one real-render sheet before stage 3.
 
 ## Stages
 
@@ -86,10 +89,12 @@ Each stage ends with its tests green and is reviewed before the next one starts.
    - They move into `tools/motion/lib/`, and every import is rewired.
    - No behaviour change: Remotion render keys stay byte-identical except for moved file paths. The builder says which keys change and why.
 2. **Build the shared stage**, with fonts, the look upgrade and the palette check. Then port Card, Lines and Quote. Then the owner gate. (Done, 2026-11-13.)
-2b. **Put the blue stage on the shared stage.**
-   - The colours above become `look.motion` keys with defaults, and the palette check knows them. Instrument Serif joins the embedded fonts.
-   - Card, Lines and Quote take the new look with the same props, layout and reveal times. Lines' `fail`, `match` and `dim` tones use the fail, match and dim colours. Quote's `highlight` words are the accent (Instrument Serif italic). A Card or Lines line marks an accent word only through an existing prop; no new prop is added in this stage.
-   - Render one sheet of the three, today's Remotion still next to the blue-stage still, plus a 1080p preview. The owner checks it before stage 3 starts.
+2b. **Put the 06 stage on the shared stage.** (The blue stage was built here first, 2026-11-14; 06 replaces its values and keeps the plumbing: the `look.motion.hf` overlay, `--on-stage`, `--num`, the font metadata and the palette check.)
+   - The 06 colours above become the `look.motion.hf` defaults, and the palette check knows them. Martian Mono joins the embedded fonts and is the default face. The blue values, the gradient stops, the card fade and the serif accent rules leave the defaults.
+   - Card, Lines and Quote take the 06 look with the same props, layout and reveal times. Lines' `fail`, `match` and `dim` tones use the fail, pass and dim colours. Quote's `highlight` words and accent words are the accent colour in the same face.
+   - The width ratios in `layout.mjs` are measured again for Martian Mono at 112.5%. It is much wider than Inter, so wraps and fitted sizes change. A line that no longer fits shrinks or wraps by the existing rules, and the sheet shows every changed wrap.
+   - The black-frame QA (`qa.pixels.blackPix` 0.06) is checked against the #101010 stage, so an empty-looking 06 shot is not reported as black and a real black frame still is.
+   - Render one sheet of the three, today's Remotion still next to the 06 still and next to an ep1 06 frame of the same kind, plus a 1080p preview. The owner checks it before stage 3 starts.
 3. **Port Picture, Doodle, Deck, Notes and StandIn**, each with its `HF_CHECKS` entry. For each, a test shows that its reveal times match the Remotion scene's for the same props and `times`.
 4. **Bring QA up to strength on HyperFrames:**
    - `heading-overlap`, `card-row`, `late-element` and `one-stagger` run on HyperFrames shots;
@@ -137,10 +142,10 @@ These answer the builder check. The owner can overrule any of them.
   - Between stages 6 and 7, an explicit `remotion` still renders on Remotion, as an escape hatch.
   - After stage 7, it renders on HyperFrames with one printed note. It's hashed as `hyperframes`, so the approval goes stale, which is honest. No old list needs a hand edit.
 - **Fonts.**
-  - `look.motion.font` and `mono` default to Inter and JetBrains Mono, both embedded.
+  - In the HyperFrames look (`look.motion.hf`), `font` and `mono` default to Martian Mono at width 112.5%. Remotion shots keep Inter and JetBrains Mono until stage 7.
   - A face that isn't embedded fails the render with a sentence naming the key and the embedded faces.
   - The width ratios in `layout.mjs` are measured from the embedded fonts and set once. Wrap points that move show on the stage sheet.
-- **Depth is shading only:** light, shadow and layered surfaces. Every element keeps the position and size the shared geometry helpers compute, so `heading-overlap` and `card-row` stay true.
+- **Depth:** the 06 stage is flat, so there is no light or shadow in the defaults; the keys stay so a video can set them. Every element keeps the position and size the shared geometry helpers compute, so `heading-overlap` and `card-row` stay true.
 - **Palette check scope.**
   - It covers `hf/_shared/` and the ported shot types. `IntoTheScreen` and its 3D files are left out, per the non-goals, and listed as exempt in the check.
   - The new colours (glow, light tint, shadow) become `look.motion` keys with defaults, so the owner can see and override them.
