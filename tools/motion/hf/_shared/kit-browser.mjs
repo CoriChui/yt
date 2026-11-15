@@ -134,7 +134,38 @@ function plan() {
   }
 }
 
-function add(tl, list) {
+// A number, or a string with numbers in it ("blur(7px)", "0.06em"), `k` of the way from a to b.
+function mix(a, b, k) {
+  if (typeof a === 'number' && typeof b === 'number') return a + (b - a) * k
+  if (typeof a !== 'string' || typeof b !== 'string') return k < 1 ? a : b
+  const re = /-?\d*\.?\d+(?:e-?\d+)?/g
+  const na = a.match(re)
+  const nb = b.match(re)
+  if (!na || !nb || na.length !== nb.length || a.replace(re, '#') !== b.replace(re, '#')) return k < 1 ? a : b
+  let i = 0
+  return a.replace(re, () => { const v = Number(na[i]) + (Number(nb[i]) - Number(na[i])) * k; i++; return String(Math.round(v * 1e6) / 1e6) })
+}
+
+/**
+ * A start before 0 means the move is already under way at frame 0 (Remotion's ramps clamp the same way). GSAP would shift the
+ * whole timeline for a child that starts before 0, so such a call is rewritten to start at 0: a set draws at once, a tween starts
+ * from where it would be and runs the rest of its curve (a tween that is over by 0 becomes a set of its end values).
+ */
+function clampStart(c) {
+  if (!(c.at < 0)) return c
+  if (c.m === 'set') return { ...c, at: 0, to: { ...c.to, immediateRender: true } }
+  const { duration, ease, immediateRender, ...end } = c.to
+  const p0 = -c.at / duration
+  if (p0 >= 1) return { m: 'set', target: c.target, to: { ...end, immediateRender: true }, at: 0 }
+  const e0 = ease(p0)
+  const from = Object.fromEntries(Object.keys(c.from).map(k => [k, mix(c.from[k], end[k], e0)]))
+  // the rest of the curve, scaled to run from 0 to 1: ease'(u) = (E(p0 + u (1 - p0)) - E(p0)) / (1 - E(p0))
+  const rest = e0 === 1 ? u => u : u => (ease(p0 + u * (1 - p0)) - e0) / (1 - e0)
+  return { ...c, at: 0, from, to: { ...end, duration: duration + c.at, ease: rest } }
+}
+
+function add(tl, input) {
+  const list = input.map(clampStart)
   const claimed = new Map()
   const late = new Set()
   const order = list.map((c, i) => [c, i]).sort((a, b) => a[0].at - b[0].at || a[1] - b[1])

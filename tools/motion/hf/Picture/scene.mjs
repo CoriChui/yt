@@ -15,8 +15,8 @@ import { esc } from '../_shared/stage.mjs'
 
 const HEADING_AT = 0.1
 const HEADING_STEP = 0.05
-/** the loop's tones, each a look highlight */
-export const LOOP_TONES = Object.freeze(['point', 'fail', 'pass'])
+/** the loop's tones: each a look highlight, as the Remotion Picture reads th.highlight */
+export const LOOP_TONES = Object.freeze(['point', 'fail', 'pass', 'quote', 'number'])
 const AFTER = 1e-6 // a stroke shows on the first frame after its start, like the Remotion `k > 0`
 const r3 = v => Math.round(v * 1000) / 1000
 const attr = v => JSON.stringify(v).replace(/"/g, '&quot;')
@@ -46,8 +46,9 @@ export async function build(props, ctx) {
   // a heading leaves a band at the top: the picture takes what is left below it
   const area = headingBox(heading) ? contentArea(heading) : undefined
   const band = area ? { x: 0, y: (area.y0 * height) / 1080, w: width, h: (area.h * height) / 1080 } : { x: 0, y: (height * (1 - b.shotHeight)) / 2, w: width, h: height * b.shotHeight }
-  const size = fit === 'contain' ? (props.imageSize ?? (() => { const i = pictureInfo(file); return { w: i.width, h: i.height } })()) : null
-  const box = fit === 'contain' ? shotBox(b, width, height, size.w, size.h, area) : area ? band : null
+  // a picture whose size ffprobe cannot read (an svg) sits in the band box, as the Remotion Picture does without an imageSize
+  const size = fit === 'contain' ? (props.imageSize ?? (() => { try { const i = pictureInfo(file); return { w: i.width, h: i.height } } catch { return null } })()) : null
+  const box = fit === 'contain' ? (size ? shotBox(b, width, height, size.w, size.h, area) : band) : area ? band : null
   const shadow = look.shadow ? `;box-shadow:0 ${b.shadow.dy * k}px ${2 * b.shadow.blur * k}px rgb(from var(--shadow) r g b / ${b.shadow.alpha})` : ''
   const render = pixelated ? 'pixelated' : 'auto'
   const imgStyle = box

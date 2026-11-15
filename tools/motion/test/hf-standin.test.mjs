@@ -44,9 +44,9 @@ const panesOf = html => {
   const els = domOf(html)
   const wraps = els.filter(e => e.style.transform?.startsWith('translate(') && e.style.opacity !== undefined && e.style.width === '1920px' && e.style['pointer-events'] === undefined)
   return wraps.map(w => {
-    const kids = els.filter(e => e.parent === els.find(x => x.parent === w && x.style['border-radius'] === '24px'))
+    const kids = els.filter(e => e.style['transform-origin'] === 'left center' && e.parent === els.find(x => x.parent === w && x.style['border-radius'] === '24px'))
     const [, y, s] = w.style.transform.match(/translate\([-\d.e]+px, ([-\d.e]+)px\) scale\(([-\d.e]+)\)/).map(Number)
-    return { opacity: px(w.style.opacity), y, scale: s, sweep: px(kids[0].style.left), sweepW: px(kids[0].style.width), bar1: Number(kids[1].style.transform.match(/scaleX\(([\d.e-]+)\)/)[1]), bar2: Number(kids[2].style.transform.match(/scaleX\(([\d.e-]+)\)/)[1]), w: px(els.find(x => x.parent === w && x.style['border-radius'] === '24px').style.width) }
+    return { opacity: px(w.style.opacity), y, scale: s, bar1: Number(kids[0].style.transform.match(/scaleX\(([\d.e-]+)\)/)[1]), bar2: Number(kids[1].style.transform.match(/scaleX\(([\d.e-]+)\)/)[1]), w: px(els.find(x => x.parent === w && x.style['border-radius'] === '24px').style.width) }
   })
 }
 
@@ -57,7 +57,7 @@ async function frames(props, label, seconds = 6) {
   const op = e => e.opacity ?? Number(e.style.opacity ?? 1)
   const got = await hfFrames(page, { tokens: p.tokens, fps: 30, seconds }, els => p.panes ? Array.from({ length: p.panes }, (_, i) => {
     const pane = els.find(e => e.id === `pane${i}`)
-    return { opacity: op(pane), y: pane.y ?? 0, scale: pane.scale ?? 1, sweepX: els.find(e => e.id === `sweep${i}`).x ?? 0, bar1: els.find(e => e.id === `bar${i}a`).scaleX ?? 0.35, bar2: els.find(e => e.id === `bar${i}b`).scaleX ?? 0.2 }
+    return { opacity: op(pane), y: pane.y ?? 0, scale: pane.scale ?? 1, bar1: els.find(e => e.id === `bar${i}a`).scaleX ?? 0.35, bar2: els.find(e => e.id === `bar${i}b`).scaleX ?? 0.2 }
   }) : [])
   let seen = 0
   want.forEach((panes, f) => panes.forEach((w, i) => {
@@ -65,18 +65,11 @@ async function frames(props, label, seconds = 6) {
     seen++
     for (const k of ['opacity', 'scale', 'bar1', 'bar2']) assert.ok(Math.abs(w[k] - g[k]) < 1e-5, `${label} frame ${f} pane ${i}: ${k} ${w[k]} vs ${g[k]}`)
     assert.ok(Math.abs(w.y - g.y) < 1e-2, `${label} frame ${f} pane ${i}: y ${w.y} vs ${g.y}`)
-    // the light: its left edge is -0.22 w plus how far it has crossed; where both sit outside the pane they look the same
-    const left = g.sweepX
-    const base = -0.22 * w.w
-    const a = w.sweep
-    const b = base + left
-    const hidden = x => x + w.sweepW <= 0 || x >= w.w
-    assert.ok(Math.abs(a - b) < 1e-2 || (hidden(a) && hidden(b)), `${label} frame ${f} pane ${i}: light at ${a} vs ${b}`)
   }))
   assert.ok(seen > 100, `${label}: compared ${seen} pane frames`)
 }
 
-test('StandIn: panes, bars and the sweeping light match the Remotion StandIn on every frame', slow, async () => {
+test('StandIn: panes and bars match the Remotion StandIn on every frame (the light sweep is off on HyperFrames)', slow, async () => {
   await frames(TWO, 'two panes')
   await frames({ panes: 5, captions: ['a', 'b', 'c', 'd', 'e'], forWhat: 'a layout' }, 'five panes, no line')
 })
@@ -99,4 +92,18 @@ test('StandIn heading always starts with STAND-IN, illustration, and the picture
   const html = (await build(p, ctxOf(p))).files['index.html']
   assert.deepEqual(domOf(html).filter(e => e.cls.includes('w')).slice(0, 2).map(e => e.text), ['STAND-IN,', 'illustration:'])
   assert.ok(!/file:|dir:|frame:|<img|<video/.test(html))
+})
+
+test('StandIn panes hold still on HyperFrames: no light sweep, no looping tween (owner call 2026-11-15)', async () => {
+  const p = full({ ...TWO, panes: 3, captions: ['a', 'b', 'c'] }, { seconds: 8 })
+  const html = (await build(p, ctxOf(p))).files['index.html']
+  assert.ok(!/sweep/.test(html), 'no sweep element')
+  const els = domOf(html)
+  assert.ok(!els.some(e => e.style.background?.includes('linear-gradient(90deg')), 'no moving light')
+  // after the last reveal nothing is scheduled: every tween on the page starts before 3 s
+  const { schedule } = await import('../hf/_shared/kit-browser.mjs')
+  const { fakeRoot } = await import('./helpers/hf-frames.mjs')
+  const calls = []
+  schedule({ fromTo: (t, f, to, at) => t.id !== 'grain' && calls.push(at + (to.duration ?? 0)), set: (t, to, at) => t.id !== 'grain' && calls.push(at) }, fakeRoot(els), p.tokens, { fps: 30, seconds: 8 })
+  assert.ok(Math.max(...calls) < 3, `last tween ends at ${Math.max(...calls)}`)
 })

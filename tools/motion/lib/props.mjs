@@ -193,11 +193,12 @@ const HF_CHECKS = {
     for (const m of glyphProblems(p, [['heading', isStr(p.heading) ? p.heading : undefined, 'font']])) bad(m)
   },
   // one picture held on screen (hf/Picture/scene.mjs): the Remotion Picture checks as they are, then the heading rules, the loop's
-  // tone (Remotion would draw an unknown one in no colour) and the glyph check on the heading
+  // tone (any look highlight: point, fail, pass, quote or number; Remotion would draw another name in no colour) and the glyph check
+  // on the heading
   Picture(p, bad) {
     CHECKS.Picture(p, bad)
     headingProblems(p, bad)
-    if (isNum(p.loop?.at) && p.loop.tone !== undefined && !['point', 'fail', 'pass'].includes(p.loop.tone)) bad('loop.tone is one of point, fail, pass')
+    if (isNum(p.loop?.at) && p.loop.tone !== undefined && !['point', 'fail', 'pass', 'quote', 'number'].includes(p.loop.tone)) bad('loop.tone is one of point, fail, pass, quote, number')
     for (const m of glyphProblems(p, [['heading', isStr(p.heading) ? p.heading : undefined, 'font']])) bad(m)
   },
   // a heading and one or more lines on one card (hf/Card/scene.mjs)

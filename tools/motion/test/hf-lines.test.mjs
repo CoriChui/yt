@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url'
 
 import { TONES, build, revealPlan } from '../hf/Lines/scene.mjs'
 import { assertParity, hfReveals, remotionReveals, sceneProps } from './helpers/reveal-parity.mjs'
+import { wordFrames } from './helpers/hf-frames.mjs'
 import { hfSceneFiles } from '../lib/cache.mjs'
 import { contentArea } from '../lib/heading.mjs'
 import { FONT_RATIO, stack } from '../lib/layout.mjs'
@@ -261,4 +262,15 @@ test('Lines: without a serif in the look an accent line stays upright, in the ac
   const [accent] = styleOf(page, 'line')
   assert.equal(accent.color, 'var(--c-accent)')
   assert.equal(accent['font-weight'], '500')
+})
+
+test('Lines with a negative at: that line is already in at frame 0 and the other lines keep their times (real GSAP)', slow, async () => {
+  const props = { lines: [{ text: 'Early line', at: -0.5 }, { text: 'Second one', at: 1 }, { text: 'Third', at: 2.2 }] }
+  const p = sceneProps(props, { seconds: 4 })
+  const page = await html(p)
+  const want = hfReveals(page, { fps: 30, tokens: p.tokens, seconds: 4 })
+  const got = await wordFrames(page, { tokens: p.tokens, fps: 30, seconds: 4 })
+  assert.deepEqual(got.map(w => [w.text, w.frame]), want.words.map(w => [w.text, w.frame]))
+  assert.equal(got[0].frame, 0)
+  assertParity(await remotionReveals('Lines', p, { fps: 30, seconds: 4 }), want, 'negative at')
 })

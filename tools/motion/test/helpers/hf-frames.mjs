@@ -65,3 +65,18 @@ export async function hfFrames(html, { tokens, fps = 30, seconds }, read) {
   }
   return out
 }
+
+const VISIBLE = 0.002
+/**
+ * The frame each `.w` word of a page first shows, as GSAP draws it (its own opacity times every parent's; a parent that
+ * waits for a data-show-at starts hidden), in page order, null when it never shows. The real tweens, not the attributes.
+ */
+export async function wordFrames(html, { tokens, fps = 30, seconds }) {
+  const rows = await hfFrames(html, { tokens, fps, seconds }, els => els.filter(e => e.cls.includes('w')).map(w => {
+    let o = w.opacity ?? 1
+    for (let p = w.parent; p; p = p.parent) o *= p.opacity ?? (p.dataset.showAt !== undefined ? 0 : 1)
+    return o
+  }))
+  const words = parseDom(html).filter(e => e.cls.includes('w'))
+  return words.map((w, i) => ({ text: w.text, frame: rows.findIndex(r => r[i] > VISIBLE) }))
+}

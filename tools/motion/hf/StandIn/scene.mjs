@@ -1,10 +1,9 @@
 // The StandIn on HyperFrames, one to one with src/StandIn.tsx: a simple drawn picture for footage that is not recorded yet.
 // Its heading always reads "STAND-IN, illustration: <what>" (standin.mjs). One to six panes (a row of up to three, or two rows),
-// each coming in on its own beat with its caption typed in word by word, a light that sweeps each pane again and again, and an
-// optional closing line. Nothing here is footage. Pane boxes, times and sweeps come from the same helpers and numbers as the
-// Remotion StandIn; pane entrances, bars and light match it frame by frame (test/hf-standin.test.mjs). The captions are in the
-// look's face at weight 500; a caption or line that cannot fit is refused with a sentence. The light sweep is a loop (a hold
-// that is not still): copied for parity, and noted for the owner.
+// each coming in on its own beat with its caption typed in word by word, and an optional closing line. Nothing here is footage. Pane boxes and times come from the same helpers and numbers as the
+// Remotion StandIn; pane entrances and bars match it frame by frame (test/hf-standin.test.mjs). One owner-ordered difference
+// (2026-11-15, "Off"): the Remotion light that sweeps each pane again and again is not drawn, so the panes hold still. The captions are in the
+// look's face at weight 500; a caption or line that cannot fit is refused with a sentence.
 import { HEADING, contentArea } from '../../lib/heading.mjs'
 import { mergeTokens } from '../../lib/kit/tokens.mjs'
 import { rowsOf } from '../../lib/layout.mjs'
@@ -16,7 +15,6 @@ import { wordsOf } from './words.mjs'
 const HEADING_AT = 0.1
 const HEADING_STEP = 0.05
 const LINE_H = 96
-const SWEEP = 2.8 // seconds for one pass of the light across a pane
 const WORD_STEP = 0.06
 const attr = v => JSON.stringify(v).replace(/"/g, '&quot;')
 
@@ -64,14 +62,6 @@ export function standInFitProblems(props, look) {
   return out
 }
 
-/** The light's tweens: it crosses the pane left to right every SWEEP seconds, from where its phase puts it at time 0. */
-function sweeps(phase, dist, seconds) {
-  const u0 = (((-phase / SWEEP) % 1) + 1) % 1
-  const list = [{ at: 0, dur: (1 - u0) * SWEEP, ease: 'linear', from: { x: u0 * dist }, to: { x: dist } }]
-  for (let t = (1 - u0) * SWEEP; t < seconds; t += SWEEP) list.push({ at: t, dur: SWEEP, ease: 'linear', from: { x: 0 }, to: { x: dist } })
-  return list
-}
-
 export async function build(props, ctx) {
   const { panes, captions, forWhat, line } = props
   lookOf(ctx.look)
@@ -82,10 +72,8 @@ export async function build(props, ctx) {
   const tint = (v, a) => `rgb(from var(${v}) r g b / ${a})`
   const out = boxes.map((b, i) => {
     const at = paneAt(i)
-    const sw = b.w * 0.22
     const bar = (id, top, a, from, to) => `<div id="${id}" data-tween="${attr([{ at: at + 0.2, dur: 0.5, ease: 'out', from: { scaleX: from }, to: { scaleX: to } }])}" style="position:absolute;left:36px;right:36px;top:${top}px;height:14px;border-radius:7px;background:${tint('--c-ink', a)};transform-origin:left center"></div>`
     const inner = [
-      `<div id="sweep${i}" data-tween="${attr(sweeps(at + i * 0.2, b.w * 1.44, ctx.seconds))}" style="position:absolute;top:0;bottom:0;width:${sw}px;left:${-sw}px;background:linear-gradient(90deg, ${tint('--c-accent', 0)}, ${tint('--c-accent', 0.16)}, ${tint('--c-accent', 0)})"></div>`,
       bar(`bar${i}a`, 36, 0.12, 0.35, 0.75),
       bar(`bar${i}b`, 66, 0.08, 0.2, 0.5),
       `<div class="caption" style="position:absolute;left:36px;right:36px;top:50%;transform:translateY(-50%);text-align:center;color:var(--c-ink);font-size:${sizeOf(panes)}px;line-height:1.2;font-weight:500">${wordsHtml(captions[i] ?? '', { at: at + 0.25, step: WORD_STEP })}</div>`,

@@ -69,6 +69,11 @@ test('Doodle: no hold ends the card with the shot; fade exit; an unknown exit st
   assert.ok(stay.some(s => s && s.x === 0 && s.opacity === 1) && stay[stay.length - 1] === null, 'the card stays, then Remotion drops it a second after the exit time')
 })
 
+test('Doodle: a negative pop.at has the card in at frame 0, like Remotion, and the exit stays on its time', slow, async () => {
+  const w = await frames({ pop: { ...POP, at: -0.5, hold: 2 } }, 'negative at')
+  assert.ok(w[0] && w[0].opacity === 1, 'Remotion has the card in at frame 0')
+})
+
 test('Doodle heading words reveal on the Remotion frames, and the plan names the card and exit times', slow, async () => {
   const { media } = mediaFolder()
   const p = full({ pop: POP, heading: 'A longer sketch heading' })

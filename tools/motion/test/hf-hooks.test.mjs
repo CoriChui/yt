@@ -11,6 +11,7 @@ import { EASE, cubicBezier } from '../lib/kit/ease.mjs'
 import { TOKENS } from '../lib/kit/tokens.mjs'
 import { loadConfig } from '../../core/lib/project.mjs'
 import { fakeRoot, hfFrames, parseDom } from './helpers/hf-frames.mjs'
+import { enterAttrs } from '../hf/_shared/kit.mjs'
 import { sceneProps } from './helpers/reveal-parity.mjs'
 
 const { config } = loadConfig(null)
@@ -88,4 +89,34 @@ test('a flat surface keeps its box with children, attributes, an overflow and a 
 
 test('pictureInfo reads a picture size and names a file that is not one', () => {
   assert.throws(() => pictureInfo('/nonexistent/none.png'), /none\.png is not a picture ffprobe can read/)
+})
+
+test('with real GSAP, a start before 0 means already under way at frame 0, and nothing else moves', async () => {
+  const el = (cls, attr, text = 'x') => `<div class="${cls}" ${attr}>${text}</div>`
+  const html = [
+    el('a', enterAttrs({ at: -0.5, dy: 30 })),
+    el('b', enterAttrs({ at: -0.1, dy: 30 })),
+    el('c', enterAttrs({ at: 1, dy: 30 })),
+    '<span class="w" data-at="-0.15">x</span>',
+    '<span data-show-at="-2">y</span>',
+    '<span data-lit-at="-1" data-lit="--h-quote">z</span>',
+    '<span data-fade-at="-0.1">f</span>',
+    `<div data-tween="${j([{ at: -0.5, dur: 1, ease: 'linear', from: { x: 0 }, to: { x: 100 } }, { at: -3, dur: 1, ease: 'linear', from: { y: 0 }, to: { y: 7 } }])}"></div>`,
+  ].join('')
+  const rows = await hfFrames(html, { tokens: TOKENS, fps: 30, seconds: 3 }, els => els.map(e => ({ o: e.opacity, y: e.y, x: e.x, color: e.color })))
+  const [a, b, c, w, show, lit, fade, tw] = rows[0].map((_, i) => i)
+  const at = f => rows[f]
+  assert.equal(at(0)[a].o, 1, 'an entrance that began 0.5 s ago is in')
+  assert.ok(Math.abs(at(0)[a].y - 30 * (1 - EASE.inOut(0.5 / TOKENS.dur.card))) < 1e-4, 'its move is where the curve has it at 0.5 s')
+  assert.ok(at(0)[b].o > 0 && at(0)[b].o < 1 && at(0)[b].y > 0, 'one that began 0.1 s ago is under way')
+  assert.ok(Math.abs(at(0)[w].o - 0.15 / TOKENS.text.opacitySec) < 1e-3, 'a word that began 0.15 s ago')
+  assert.equal(at(0)[show].o, 1)
+  assert.equal(at(0)[lit].color, 'var(--h-quote)')
+  assert.ok(Math.abs(at(0)[fade].o - 0.1 / TOKENS.text.opacitySec) < 1e-3)
+  assert.ok(Math.abs(at(0)[tw].x - 50) < 1e-6, 'half way through a linear tween that began 0.5 s ago')
+  assert.equal(at(0)[tw].y, 7, 'a tween that ended before 0 is at its end')
+  // the same frames as with every start moved to 0: nothing is delayed
+  assert.equal(Number(at(29)[c].o), 0, 'an entrance at 1 s has not started at 0.97 s')
+  assert.ok(at(31)[c].o > 0, 'and has started by 1.03 s')
+  assert.equal(at(29)[a].o, 1)
 })

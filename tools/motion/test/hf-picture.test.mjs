@@ -22,7 +22,7 @@ test('HF_CHECKS.Picture gives the same problems as CHECKS.Picture, plus the head
   assert.deepEqual(hf(full({ image: IMG, heading: 7 })), ['Picture: heading is text (leave it out, or write "", for no heading)'])
   assert.match(hf(full({ image: IMG, heading: 'x'.repeat(81) }))[0], /^Picture: heading is 81 characters and a heading fits one row at 80 at most/)
   assert.deepEqual(hf(full({ image: IMG, heading: '🎮 Start' })), ['Picture: heading has "🎮", which Inter does not draw: use another character'])
-  assert.deepEqual(hf(full({ image: IMG, loop: { ...LOOP, tone: 'gold' } })), ['Picture: loop.tone is one of point, fail, pass'])
+  assert.deepEqual(hf(full({ image: IMG, loop: { ...LOOP, tone: 'gold' } })), ['Picture: loop.tone is one of point, fail, pass, quote, number'])
   assert.deepEqual(remotion(full({ image: IMG, heading: '🎮 Start' })), [])
 })
 
@@ -118,4 +118,28 @@ test('Picture reveal plan: the heading words and the loop', () => {
 test('Picture stops with a sentence for a picture that is not in the media', async () => {
   const p = full({ image: IMG })
   await assert.rejects(build(p, ctxOf(p, { media: {} })), /Picture: image "_assets\/a\.png" is not a picture the shot carries/)
+})
+
+test('Picture draws a loop in any highlight colour the Remotion Picture does, quote and number included', async () => {
+  const { media } = mediaFolder()
+  for (const tone of ['point', 'fail', 'pass', 'quote', 'number']) {
+    const p = full({ image: IMG, loop: { ...LOOP, tone } })
+    assert.deepEqual(hf(p), [], tone)
+    const path = domOf((await build(p, ctxOf(p, { media }))).files['index.html']).find(e => e.id === 'loop1')
+    assert.match(path.attrs.style, new RegExp(`stroke:var\\(--h-${tone}\\)`), tone)
+  }
+})
+
+test('a contained picture whose size ffprobe cannot read (an svg) sits in the band box, like the Remotion Picture', async () => {
+  const { dir } = mediaFolder()
+  const fs = await import('node:fs')
+  const path = await import('node:path')
+  const svg = path.join(dir, '_assets', 's.svg')
+  fs.writeFileSync(svg, '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10"/></svg>')
+  for (const heading of [undefined, 'Has a heading']) {
+    const p = full({ image: '_assets/s.svg', fit: 'contain', ...(heading ? { heading } : {}) })
+    const want = domOf((await remotionFrames('Picture', p, { fps: 30, seconds: 3 }))[0]).find(e => e.tag === 'img')
+    const got = domOf((await build(p, ctxOf(p, { media: { '_assets/s.svg': svg } }))).files['index.html']).find(e => e.tag === 'img')
+    for (const k of ['left', 'top', 'width', 'height']) assert.ok(Math.abs(px(got.style[k]) - px(want.style[k])) < 1e-6, `${heading ?? 'no heading'}: ${k}`)
+  }
 })
