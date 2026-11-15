@@ -115,3 +115,20 @@ test('a HyperFrames kit shot has no grain unless its look says so; a Remotion sh
   const own = { ...shotOf('hyperframes'), props: { lines: [{ text: 'x' }], tokens: { grain: 0.03 } } }
   assert.equal(propsOf(own).tokens.grain, 0.03)
 })
+
+test('the hf overlay grain wins for a HyperFrames kit shot with its own tokens or with motion.tokens.grain; a shot that names grain itself keeps it', () => {
+  const withTokens = { ...shotOf('hyperframes'), props: { lines: [{ text: 'x' }], tokens: { stagger: { voiceLead: 0.1 } } } }
+  const p = propsOf(withTokens)
+  assert.equal(p.tokens.grain, 0, 'shot tokens without grain')
+  assert.equal(p.tokens.stagger.voiceLead, 0.1, 'and its own numbers stay')
+  const channel = { ...config, motion: { ...config.motion, tokens: { grain: 0.04 } } }
+  assert.equal(propsOf(shotOf('hyperframes'), channel).tokens.grain, 0, 'motion.tokens.grain')
+  assert.equal(propsOf(shotOf(null), channel).tokens.grain, 0.04, 'Remotion keeps the channel grain')
+  assert.equal(propsOf(shotOf('hyperframes', 'IntoTheScreen'), channel).tokens.grain, 0.04, 'IntoTheScreen too')
+  // the video turns grain on in the look itself
+  const on = withHf({ ...config.look.motion.hf, grain: 0.03 })
+  assert.equal(propsOf(shotOf('hyperframes'), on).tokens.grain, 0.03)
+  assert.equal(propsOf(withTokens, on).tokens.grain, 0.03)
+  const own = { ...shotOf('hyperframes'), props: { lines: [{ text: 'x' }], tokens: { grain: 0.03 } } }
+  assert.equal(propsOf(own).tokens.grain, 0.03)
+})

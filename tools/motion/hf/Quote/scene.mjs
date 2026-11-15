@@ -63,7 +63,7 @@ export function quoteTooLong(text, mono = false, look, highlight = []) {
   if (wide) return `the marked phrase "${wide}" is too long for one row at the smallest size (40 px): a marked phrase never splits across rows, so shorten it`
   const rows = rowsOf(layout, 40, TEXT_W, ratio)
   const most = Math.floor(TEXT_H / (40 * 1.35))
-  return rows > most ? `text is too long for the Quote card: at the smallest size (40 px) it takes ${rows} rows and ${most} fit; shorten it or split it over two quotes` : null
+  return rows > most ? `text is too long for the Quote card: at the smallest size (40 px) it takes ${rows} rows and ${most} fit; shorten it or split it across two beats` : null
 }
 
 export async function build(props, ctx) {

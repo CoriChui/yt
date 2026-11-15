@@ -8,6 +8,7 @@ import { build as buildLines } from '../hf/Lines/scene.mjs'
 import { build as buildQuote } from '../hf/Quote/scene.mjs'
 import { FACES } from '../hf/_shared/fonts.mjs'
 import { fitSize, rowsOf, stack } from '../lib/layout.mjs'
+import { sceneProblems } from '../lib/props.mjs'
 import { shotProps } from '../lib/shots.mjs'
 import { loadConfig } from '../../core/lib/project.mjs'
 
@@ -186,4 +187,39 @@ test('Quote: a phrase that cannot fit a row at the current size shrinks the text
   assert.ok(phrase.length * size * MARTIAN * 1.1 <= 1500, `${size} px: the phrase (${phrase.length} characters) fits one row`)
   const long = Array.from({ length: 20 }, (_, i) => `word${i}`).join(' ')
   await assert.rejects(quotePage({ text: `${long} end`, highlight: [long] }), /marked phrase .* too long for one row/)
+})
+
+// ---- a heading must fit one row: headingBox is one row high, so a second row would run into the card ----
+const problemsOf = (comp, props, engine = 'hyperframes') => {
+  const shot = { name: 's', composition: comp, engine, props: { seconds: 4, ...props } }
+  return sceneProblems(comp, shotProps({ shots: [shot] }, shot, { config, cut: null }), { engine })
+}
+
+test('a heading too long for one row at its size in the look\'s face is refused with its length and the most that fits', () => {
+  // Martian Mono at 112.5% is 0.75 em plus 0.08 em tracking at 34 px: 1600 px holds 56 characters
+  const ok = 'W'.repeat(56)
+  const long = 'WHAT THE AGENT DID WHEN THE TESTS FAILED ON THE FIRST RUN'
+  assert.equal(long.length, 57)
+  for (const comp of ['Card', 'Lines']) {
+    const props = { lines: [{ text: 'x' }] }
+    assert.deepEqual(problemsOf(comp, { ...props, heading: ok }), [], `${comp}: 56 characters fit`)
+    const bad = problemsOf(comp, { ...props, heading: long })
+    assert.equal(bad.length, 1, `${comp}: ${bad.join('; ')}`)
+    assert.match(bad[0], new RegExp(`^${comp}: heading is 57 characters and a heading fits one row at 56 at most`))
+    assert.match(bad[0], /shorten it/)
+  }
+  // the old look draws in Inter (ratio 0.502): 80 fit
+  const inter = { font: config.look.motion.font, mono: config.look.motion.mono }
+  assert.deepEqual(problemsOf('Card', { lines: [{ text: 'x' }], heading: 'a'.repeat(80), theme: inter }), [])
+  assert.equal(problemsOf('Card', { lines: [{ text: 'x' }], heading: 'a'.repeat(81), theme: inter }).length, 1)
+  // a blank heading, or none, is never too long
+  assert.deepEqual(problemsOf('Card', { lines: [{ text: 'x' }], heading: '   ' }), [])
+})
+
+test('the Quote refusal tells the editor to shorten the quote or split it across beats', () => {
+  const text = Array.from({ length: 120 }, (_, i) => `word${i}`).join(' ')
+  const bad = problemsOf('Quote', { who: 'A', source: 's', text })
+  assert.equal(bad.length, 1, bad.join('; '))
+  assert.match(bad[0], /too long for the Quote card/)
+  assert.match(bad[0], /shorten it or split it across two beats/)
 })

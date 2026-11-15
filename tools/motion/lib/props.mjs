@@ -3,6 +3,8 @@
 // problems out. Scenes that are not listed here are not checked. HyperFrames scenes (tools/motion/hf/<Scene>/) have their
 // own list, so a name can mean one scene on each engine.
 import { faceOf, missingGlyphs } from '../hf/_shared/fonts.mjs'
+import { ratioOf } from '../hf/_shared/look.mjs'
+import { HEADING } from './heading.mjs'
 import { quoteTooLong } from '../hf/Quote/scene.mjs'
 import { markedWords, paceOf, timesOk } from './quoteMarks.mjs'
 import { sheetRows } from './notesText.mjs'
@@ -109,8 +111,19 @@ const TONES = ['ink', 'dim', 'match', 'fail', 'accent']
 
 // No heading may be written as a falsy value or blank text (Remotion then draws none); anything else must be text.
 // A step of null is step 0 on Remotion (null * i is 0), so it passes and the scenes draw it the same way.
+// The heading band is one row high (headingBox), in small tracked capitals across 1600 px, so a heading that would wrap would
+// run into the card: the most characters that fit one row come from the look's face (the layout's width ratio) plus the 0.08 em tracking.
+const HEADING_W = 1600
+const HEADING_TRACK = 0.08
+const headingMost = look => Math.floor(HEADING_W / (HEADING.size * (ratioOf(look, 'font') + HEADING_TRACK)))
+
 function headingAndStep(p, bad) {
   if (p.heading && typeof p.heading !== 'string') bad('heading is text (leave it out, or write "", for no heading)')
+  else if (isStr(p.heading)) {
+    const most = headingMost(p.theme)
+    const n = [...p.heading.trim()].length
+    if (n > most) bad(`heading is ${n} characters and a heading fits one row at ${most} at most (${HEADING.size} px capitals across ${HEADING_W} px); shorten it`)
+  }
   if (p.step != null && !(isNum(p.step) && p.step >= 0)) bad('step is a number of seconds, 0 or more')
 }
 
