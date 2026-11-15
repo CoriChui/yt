@@ -1026,3 +1026,90 @@ As parts A to B, plus: Remotion QA keeps working unchanged (its tests are not ed
 **Files:** `roughcut/lib/qa-waivers.mjs`, `docs` and `skills/video-qa` mentions of `hf-props`, tests `roughcut/test/qa-waivers.test.mjs`, `roughcut/test/qa-rules-docs.test.mjs`.
 
 - [ ] `hf-props` leaves the rule list and joins the retired names (a waiver naming it is ignored, not an error). `grep -rn "hf-props\|notHf\|isHfShot" tools docs skills` prints nothing outside the retired-name list and its test. `npm test` green. Commit.
+
+# Part D: stage 5, Focus on HyperFrames
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans (the lead chose inline execution). Steps use checkbox syntax. Task numbers go on from part C.
+
+**Goal:** `yt cut focus` and `yt cut beat` render Focus shots on HyperFrames, with the footage as a `<video>` in the page, frame-exact, at most twice the Remotion 4K render time, the same moves and timing as the Remotion Focus, and approvals and files that never mix the two engines.
+
+**Architecture:** The Focus maths (camera, push-in, drift, spot boxes, underline draw, pane dim, covers, blurs, pop card) moves out of `src/Focus.tsx` into a pure `lib/focus-move.mjs` that answers "what is on screen at time t". `hf/Focus/scene.mjs` evaluates it at every frame in node and writes the changes as `data-frames` lists (as the Deck does), so each HyperFrames frame is the frame the Remotion scene computes. The clip is a muted `<video>` with `data-start`, `data-duration` and `data-playback-rate`; the engine decodes and injects its frames. The clip's sound is muxed after the render by ffmpeg (atempo for the rate), through an optional `sound` the scene returns. `focus.mjs` marks its shots `engine: hyperframes`, puts the engine in the render file name, and `cut-hash.mjs` puts a Focus engine marker in a footage beat's fingerprint.
+
+**Tech Stack:** HyperFrames 0.9.40, GSAP 3.13.0, ffmpeg, node:test.
+
+**Spec:** `workspace/features/remotion-phase-out/spec.md`, stage 5, "Focus approvals and files" and "Focus on the sheet".
+
+## Spike (2026-11-15, before the plan)
+
+- Footage: a synthetic 2560x1440 60 fps clip, 5 s, frame number burned in, bt709 tagged. Page: `<video>` in a camera div, 3840x2160 at 60 fps.
+- Frame-exact: every one of 300 frames of the render matches its own source frame (mean abs difference 0.43 grey levels, the neighbours 2.9 or more). Stills from `hyperframes snapshot` at frames 0, 1, 37, 151, 299 also match their own frames. At `data-playback-rate` 0.5, render frame n shows source frame floor(n / 2).
+- Colour: an untagged clip is read as bt709 by both engines (same values), ffmpeg reads it as bt601. Tests use a bt709 tagged clip.
+- 4K time, same shot with a 0.7 s push-in: HyperFrames 9.1 s, Remotion 16.0 to 22.0 s (concurrency 6). Ratio about 0.5, the limit is 2.
+
+## Global Constraints
+
+As parts A to C, plus: no Remotion Focus file is written over; the Remotion Focus (`src/Focus.tsx`) and its tests are not edited until stage 7; a `fx` that worked before needs no edit.
+
+## Review Focus
+
+1. A beat with `speed` 0.5: render frame n shows clip frame floor(n / 2) and the sound is retimed to the same length. (Task 35.)
+2. A private line under a blur box: the HyperFrames render really blurs the video under it (backdrop-filter over injected frames). (Task 35.)
+3. A draft render: the third-size proxy clip and the 1/3 frame give the same layout as the final. (Tasks 34, 35.)
+4. Two runs, one before and one after the change: the old Remotion file stays and Resolve keeps pointing at it; the new file has another name. (Task 36.)
+5. A footage beat with no fx: its fingerprint does not change. (Task 36.)
+
+## Decisions this part makes
+
+- **Per-frame data, not tweens.** Focus moves depend on sample switches, spring pops and clamped curves; the scene writes per-frame values (only where they change), so parity is exact by construction and testable on every frame.
+- **Sound outside the engine.** `renderProject` keeps dropping the engine's sound. The scene may return `sound: { media, rate }` and `renderHfShot` muxes it with ffmpeg (aac 192k, atempo chain, cut to the shot length), only when the media has an audio stream and the shot is not muted.
+- **Colours.** The pane dim is the stage colour (`--c-bg`) at the Remotion opacity, the blur tint is the panel colour at 0.35, a cover with no colour of its own is `--c-bg`, spot rings and underlines take `--c-<spot>` and `--h-<kind>`. The ring's glow is dropped (spec: no glow over the picture). The window shadow and the pop's drop shadow show only when the look has a shadow colour.
+- **Escape hatch.** `fx.engine: "remotion"` keeps a Focus beat on Remotion until stage 7. Any other value but `hyperframes` is refused by `readFx`.
+- **Work files are shared.** The cut clip, OCR and ink caches keep their engine-free name; only the render file name carries the engine.
+
+### Task 33: The Focus move without Remotion
+
+**Files:** `tools/motion/lib/focus-move.mjs` (new), `tools/motion/lib/kit/spring.mjs` (new), test `tools/motion/test/focus-move.test.mjs`, `tools/motion/test/helpers/reveal-parity.mjs` (add Focus to its scene list).
+
+**Interfaces:**
+- `spring(frame, fps, { damping, stiffness, mass }): number`, 0 to 1, the damped oscillator Remotion's `spring` steps through, as a closed form.
+- `focusAt(props, t, { width, height }): { dz, cam: { s, tx, ty }, target, spots: Rect[], sp, draw, frame: Rect | null, fr, blur: Rect[], hide: (Rect & { color? })[] }` with `width`, `height` the cut frame (`props.format`).
+- `popAt(pop, t, { width, height, fps }): null | { left, top, height, opacity, dx, dy, rot, scale }`.
+- `FOCUS_PAD(r)`, `litBox(r)`: the pads around a spot box.
+
+- [ ] Failing tests: `spring` equals `remotion`'s `spring` within 1e-9 on frames 0 to 60 and fractional frames, for the pop config and the default; `focusAt` per frame, 30 fps, matches the Remotion markup (`remotionFrames('Focus', ...)`) for: a camera glide from `camFrom`, two samples with a scroll `switchAt`, a sample change with a different spot count, `frame` with `frameDim`, `spot` with and without `kind`, `kindAt`, `spotAt` below 0 with `camFrom`, `drift`, blur and hide boxes from both samples; `popAt` matches the Remotion pop for the default pop, `enter: 'rise'`, `exit: 'fade'` and `exit: 'slide-right'`.
+- [ ] Implement, run `node --test tools/motion/test/focus-move.test.mjs`, commit.
+
+### Task 34: The Focus scene on HyperFrames
+
+**Files:** `tools/motion/hf/Focus/scene.mjs` (new), `tools/motion/lib/props.mjs` (`HF_CHECKS.Focus`), test `tools/motion/test/hf-focus.test.mjs`.
+
+**Interfaces:** `build(props, ctx) -> { files, sound }`. Everything sits in one `#frame` layer of `props.format` size scaled by `ctx.width / props.format.width` from 0 0: `#drift` (scale about the centre), `#cam` (x, y, scale from 0 0), the `<video id="clip">` at `fit` (muted, playsinline, `data-start="0"`, `data-duration` = seconds, `data-track-index="0"`, `data-playback-rate` = rate, radius when `stage`, `image-rendering: pixelated` when `sharp`), blur boxes `#blur<i>`, covers `#hide<i>`, the pane dim `#pane` (svg path, `attr.d` and opacity), the spot boxes `#spot<i>` (underline or ring), then `fade`, `topBand` and `#pop` outside the camera. `sound` is `{ media: props.video, rate }` unless `mute`. `HF_CHECKS.Focus`: needs `video`, `fit` with x, y, w, h, `samples` a list, `rate` from 0.1 to 10, `kind` one of the highlight kinds.
+
+- [ ] Failing tests: on every frame of the Task 33 cases the page read by `hfFrames` gives the `focusAt` and `popAt` values (camera, drift, boxes, underline scaleX, spot and pane opacity); the video tag carries the start, length and rate; draft and final pages differ only in the `#frame` scale; `paletteProblems` stays empty; `HF_CHECKS.Focus` names a missing `video`, a rate of 20 and a bad `kind`.
+- [ ] Implement, run the file and `palette.test.mjs`, commit.
+
+### Task 35: Sound, frame-exact render, blur and pixel art
+
+**Files:** `tools/motion/lib/hf-shot.mjs` (mux `sound`), test `tools/motion/test/hf-focus-render.test.mjs` (real renders, skipped without ffmpeg or the engine).
+
+**Interfaces:** `muxSound({ video, media, rate, seconds, out, run })` in hf-shot.mjs; `renderHfShot` calls it for a video job when the scene returned `sound` and the media has an audio stream.
+
+- [ ] Failing tests (one bt709 counter clip with a tone, 320x180 at 30 fps, rendered through `render.mjs main` with `engine: 'hyperframes'`): stills at frames 0, 1, 17, 44 match their own source frames from ffmpeg better than the neighbours; the video render matches frame for frame; at rate 0.5 frame n matches source frame floor(n / 2); the render has an audio stream of the shot's length, none with `mute`; a blur box over the counter makes it unreadable (the box area differs from the source by more than a threshold, the rest does not); `sharp` keeps hard pixel edges on an upscaled checker.
+- [ ] Check OBS is not recording, implement, run the file, commit.
+
+### Task 36: `yt cut focus` and `yt cut beat` on HyperFrames, names and fingerprints
+
+**Files:** `tools/roughcut/focus.mjs`, `tools/roughcut/lib/focus.mjs` (`readFx` engine), `tools/roughcut/lib/cut-hash.mjs`, `tools/motion/lib/shots.mjs` (export `shotLook`), `schema/cut.schema.json` (fx.engine), tests `tools/roughcut/test/focus.test.mjs`, `tools/roughcut/test/cut-hash.test.mjs`.
+
+**Interfaces:** `focusEngine(fx): 'hyperframes' | 'remotion'`. `focusFile(dir, beat)` adds `'hyperframes'` to the hashed list for a HyperFrames beat (a Remotion beat's name is unchanged). `workKey(beat)` is the old name, used for `src/` clips and caches. Shots get `engine` when HyperFrames; `fit` and `fade` read the backdrop of `shotLook({ engine }, 'Focus', config.look.motion)`. The fingerprint of a beat with fx carries `focusEngine`.
+
+- [ ] Failing tests: a HyperFrames beat's file name differs from the Remotion name of the same beat and the Remotion name is what it was before (pinned hash); `fx.engine: 'remotion'` gives the old name and no engine on the shot; `fx.engine: 'x'` is refused; the work clip path is the same for both; the planned shot list carries `engine: 'hyperframes'` and a fade colour of the 06 edge; a beat with fx has a new fingerprint, a beat without fx keeps its old one (pinned), switching `fx.engine` changes it.
+- [ ] Implement, run the two files and `npm test`, commit.
+
+### Task 37: Speed check, sheet still, docs
+
+**Files:** `docs/how-to/add-focus-moves.md`, skill and doc lines that say Focus is Remotion only, the ledger.
+
+- [ ] Check OBS is not recording. Render the real sample Focus shot (sample output `focus/S02-96aaaa12`, read only) as a 4K 60 fps final on both engines and the synthetic clip with blur boxes; record times; fail the stage if HyperFrames is over twice Remotion.
+- [ ] Render one 4K still at 2 s on both engines into `~/Movies/yt/_stage-sheet/06-focus/` beside each other (sheet.png, notes.txt).
+- [ ] Docs say Focus renders on HyperFrames, how `fx.engine` works and that old Remotion files keep their names. `npm test` green, commit.
