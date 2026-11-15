@@ -13,8 +13,6 @@ A designed beat looks right when it is built from the kit and a real reference, 
 6. Render stills at the start, middle and end of every move, and look at them. Then render the scene.
 7. Send notes as one numbered batch with timeline times.
 
-To see every piece first, render the kit preview: `npx remotion still src/index.ts KitPreview out.png --frame=90` in `tools/motion`. It is 12 seconds: words, tiles on a chain, wires with dots, a crowd, dim-and-mark, then a push, an iris and a carry.
-
 ## Rules the brief repeats
 
 - A hard cut is the default. A transition needs a cause and counts against the budget of 3 a video (`motion.transitions.budget`). Declare it on the shot: `"transition": { "type": "iris", "cause": "the click" }`.

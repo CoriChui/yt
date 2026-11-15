@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { loadConfig } from '../../core/lib/project.mjs'
@@ -17,8 +17,9 @@ const { config } = loadConfig(null)
 test('Root registers exactly the kept scenes, each sized from its props', () => {
   const root = read('Root.tsx')
   const ids = [...root.matchAll(/\['(\w+)', \w+,/g)].map(m => m[1])
-  // KitPreview is the kit's own look-at-it composition, not a scene a video uses
-  assert.deepEqual(ids.sort(), ['Card', 'Deck', 'Doodle', 'Focus', 'KitPreview', 'Lines', 'Notes', 'Picture', 'Quote', 'StandIn'])
+  // KitPreview, the kit's look-at-it composition, was retired at stage 6: it is not ported to HyperFrames
+  assert.deepEqual(ids.sort(), ['Card', 'Deck', 'Doodle', 'Focus', 'Lines', 'Notes', 'Picture', 'Quote', 'StandIn'])
+  assert.equal(existsSync(join(src, 'kit', 'Preview.tsx')), false)
   assert.match(root, /calculateMetadata/)
   assert.match(root, /props\.format/)
 })

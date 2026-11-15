@@ -18,7 +18,6 @@ They were measured frame by frame on 15 moments from four reference videos and o
 - `tools/motion/lib/kit/timing.mjs`: `chain` (overlap sequencer), `crowd`, `onVoice`, `holdFor`, `bump`, `creep`, `dimLevel`, `markK`.
 - `tools/motion/src/kit/kit.tsx`: `Stage` (backdrop, optional drift, grain), `Surface`, `Enter` by kind, `Words` (blur to sharp, tracked, letters), `Wire` (draws, then travelling dots), `Mark` (dim and mark), `MotionBlur`, `Grain`.
 - `tools/motion/src/kit/transitions.tsx`: `Push`, `Iris`, `Carry`, `Camera` and `Layer`. Maths in `tools/motion/lib/kit/transition-math.mjs`.
-- `KitPreview` (a composition in the motion Root): every piece in 12 seconds. Render a still of it to see what a piece looks like before you use it.
 
 A scene is a function of `t` (seconds since its shot started). No wall clock, no random, no `Date`. Sizes are in the 1920 x 1080 design box.
 
