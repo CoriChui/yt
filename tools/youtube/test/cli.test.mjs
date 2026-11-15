@@ -1,0 +1,39 @@
+// yt youtube from the command line: usage, the video id check, and a write refused without a terminal before any call.
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
+
+import { resolveTool } from '../../yt/lib/dispatch.mjs'
+
+const YT = fileURLToPath(new URL('../../yt/yt.mjs', import.meta.url))
+const run = (...args) => spawnSync(process.execPath, [YT, 'youtube', ...args], { encoding: 'utf8', cwd: '/', input: '' })
+
+test('yt youtube is registered', () => {
+  assert.deepEqual(resolveTool('youtube'), { entry: 'youtube/youtube.mjs' })
+})
+
+test('--help lists the reads and the writes', () => {
+  const r = run('--help')
+  assert.equal(r.status, 0)
+  for (const w of ['login', 'whoami', 'retention', 'reach', 'reports', 'set-title', 'set-privacy']) assert.match(r.stdout, new RegExp(w))
+})
+
+test('a bad video id is refused before anything else', () => {
+  const r = run('retention', 'not an id')
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /is not a video id/)
+})
+
+test('every write refuses without a terminal and says nothing was changed', () => {
+  for (const args of [['set-title', 'abcdefghijk', 'New'], ['set-privacy', 'abcdefghijk', 'public'], ['set-thumbnail', 'abcdefghijk', 'x.png'], ['set-description', 'abcdefghijk', 'd.md'], ['set-captions', 'abcdefghijk', 'c.srt'], ['reports', 'create', 'channel_x_a1']]) {
+    const r = run(...args)
+    assert.equal(r.status, 1, args.join(' '))
+    assert.match(r.stderr, /typed yes on a terminal/, args.join(' '))
+  }
+})
+
+test('there is no upload command and no --yes', () => {
+  assert.match(run('upload', 'x.mp4').stderr, /never uploads/)
+  assert.match(run('set-title', 'abcdefghijk', '--yes').stderr, /terminal/)
+})
