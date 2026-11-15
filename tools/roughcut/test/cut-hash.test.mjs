@@ -117,3 +117,17 @@ test('a footage beat with fx carries its Focus engine, so a Focus approval goes 
   assert.notEqual(beatHashes(said)[0], before[0], 'and so an approval made when Remotion drew it is stale')
   assert.equal(beatHashes(said)[1], now[1])
 })
+
+test('a section that makes a shot print the 06 rules changes that beat, and nothing else changes the fingerprint', () => {
+  const cut = (sections = {}) => ({ media: { A: '/m/a.mp4' }, beats: ['Hook', 'Title', 'Steps'].map((label, i) => ({ label, src: 'A', in: 0, dur: 2, ...(sections[i] ? { section: sections[i] } : {}) })) })
+  const motion = { shots: [{ name: 'title', composition: 'Card', beat: 2, props: { lines: [{ text: 'x' }] } }] }
+  const plain = beatHashes(cut(), { motion })
+  // a section on a beat no shot prints on: old fingerprints stay
+  assert.deepEqual(beatHashes(cut({ 2: 'later' }), { motion }), plain)
+  // the shot's beat starts a section: its rules appear, so that beat reads as changed
+  const ruled = beatHashes(cut({ 1: 'one' }), { motion })
+  assert.notEqual(ruled[1], plain[1])
+  assert.deepEqual([ruled[0], ruled[2]], [plain[0], plain[2]])
+  // a section starting earlier makes the same shot the first of it: the same rules, the same fingerprint
+  assert.deepEqual(beatHashes(cut({ 0: 'one' }), { motion })[1], ruled[1])
+})

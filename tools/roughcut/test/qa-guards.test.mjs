@@ -192,3 +192,21 @@ test('isHf: a shot with no engine, hyperframes or the retired remotion is a Hype
   assert.equal(isHf({ composition: 'Card', engine: 'remotion' }), true);
   assert.equal(isHf({ composition: 'Card', engine: 'blender' }), false);
 });
+
+// the 06 devices (F marks, a leader's value, the owner's cursor) have their own times, which QA reads from the scene
+test('late-element sees a leader value, F marks and the owner cursor that land in the last half second', () => {
+  const lines = (props) => ({ name: 'l1', composition: 'Lines', props });
+  const late = lateElement(lines({ lines: [{ text: 'tries', value: '9', at: 5.4 }] }), { seconds: 6 });
+  assert.deepEqual(late.map((f) => f.evidence.split('"')[1]), ['tries', '9'], 'the line and its value, which snaps in at 5.75 s');
+  const fRow = lateElement(lines({ lines: [{ fails: 9, at: 4.9 }] }), { seconds: 6 });
+  assert.ok(fRow.length >= 1 && fRow.every((f) => f.evidence.startsWith('"F"')), 'the last F marks are late');
+  const cursor = lateElement(card({ lines: [{ text: 'ship it now', at: 5.2 }], ownerMark: true }), { seconds: 6 });
+  assert.ok(cursor.some((f) => f.evidence.startsWith('"owner mark"')));
+});
+
+test('an F row is a set of siblings for one-stagger', async () => {
+  const { deviceStaggerSets } = await import('../lib/qa-guards.mjs');
+  const shot = { name: 'l1', composition: 'Lines', props: { lines: [{ fails: 3, at: 1 }, { text: 'tries', value: '3', at: 2 }] } };
+  assert.deepEqual(deviceStaggerSets(shot), [{ path: 'lines[0].fails', starts: [1, 1.08, 1.16] }]);
+  assert.deepEqual(deviceStaggerSets(card({ lines: [{ text: 'a' }] })), []);
+});

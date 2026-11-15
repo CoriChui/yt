@@ -41,7 +41,7 @@ import * as xt from './lib/qa-extra.mjs';
 import { checkFocusProps, lateHighlights } from './lib/qa-focus.mjs';
 import { leakFrames, mergeRuns, scanLines, scanProps, textPatterns } from './lib/qa-leaks.mjs';
 import * as gl from './lib/qa-glyphs.mjs';
-import { isHf, lateElement, lateFootage, loudnessSteps, sameGraphic } from './lib/qa-guards.mjs';
+import { deviceStaggerSets, isHf, lateElement, lateFootage, loudnessSteps, sameGraphic } from './lib/qa-guards.mjs';
 import * as mk from './lib/qa-marks.mjs';
 import { checkPlan } from './lib/qa-plan.mjs';
 import * as px from './lib/qa-pixels.mjs';
@@ -910,7 +910,8 @@ function staggerChecks(I, flag) {
     const b = n === undefined ? null : I.beats[n - 1];
     if (!b) continue;
     const props = shotView(I.motion, shot).props;
-    for (const set of staggerSets(props, { min: I.th.look.staggerMin })) {
+    // the props' own sets, and the 06 devices that arrive as a row (an F row's marks)
+    for (const set of [...staggerSets(props, { min: I.th.look.staggerMin }), ...deviceStaggerSets({ ...shot, props })]) {
       const f = oneStagger(set.starts, { path: set.path, cfg: I.th });
       if (f) flag(b, f.rule, f.severity, f.evidence);
     }
