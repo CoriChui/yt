@@ -422,6 +422,14 @@
           "ownSound": {
             "type": "boolean"
           },
+          "voiceSpan": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8
+          },
+          "voiceContinues": {
+            "type": "boolean"
+          },
           "speedBy": {
             "type": "object",
             "properties": {
@@ -484,6 +492,11 @@
           },
           "hookEnd": {
             "type": "boolean"
+          },
+          "synthetic": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Realistic AI-made media in this beat a viewer could take for real, in a few words (\"cloned voice on this line\", \"generated clip\"). yt packaging check then reminds the owner to tick the platform's altered or synthetic content box at upload."
           }
         },
         "additionalProperties": false,

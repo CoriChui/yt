@@ -121,3 +121,24 @@ export function staleSources(cached, cues) {
 export function drifted(p0, ctx0, ctxNow, videoNow, limitSec) {
   return Math.abs(p0 + (ctxNow - ctx0) - videoNow) > limitSec;
 }
+
+/**
+ * The effects budget per whole minute of the timeline, as the studio's budget strip shows it (the rule of minuteCounts in
+ * sfx-budget.mjs, with the cap of each minute). cues: [{ at (seconds), meme?, qa? }]; a meme cue and one whose qa.allow waives
+ * "sound-budget" (or "sound") are not counted. budget: { avgPerMin, maxInAnyMin, maxFirstMin }. Returns { effects, allowed,
+ * minutes: [{ minute, effects, cap, over }] }: the first minute's cap is the smaller of maxFirstMin and maxInAnyMin.
+ */
+export function minuteBudget(cues, total, budget) {
+  var counted = cues.filter(function (c) {
+    if (c.meme !== undefined) return false;
+    var allow = c.qa && Array.isArray(c.qa.allow) ? c.qa.allow : [];
+    return allow.indexOf('sound-budget') < 0 && allow.indexOf('sound') < 0;
+  });
+  var n = Math.max(1, Math.ceil(total / 60 - 1e-9)), minutes = [];
+  for (var m = 0; m < n; m++) {
+    var k = counted.filter(function (c) { return c.at >= m * 60 && c.at < (m + 1) * 60; }).length;
+    var cap = m === 0 ? Math.min(budget.maxFirstMin, budget.maxInAnyMin) : budget.maxInAnyMin;
+    minutes.push({ minute: m, effects: k, cap: cap, over: k > cap });
+  }
+  return { effects: counted.length, allowed: Math.floor(budget.avgPerMin * Math.max(total, 60) / 60 + 1e-9), minutes: minutes };
+}

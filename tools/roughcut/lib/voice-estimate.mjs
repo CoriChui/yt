@@ -2,6 +2,7 @@
 // spokenWords at wpm. The meme beats and the storyboard timeline both use it.
 import { spokenWords } from './story.mjs'
 import { timelineStarts } from './timeline.mjs'
+import { voiceRuns } from './voice-runs.mjs'
 
 const DEFAULT_WPM = 165
 const DEFAULT_LEAD = 0.25
@@ -23,8 +24,11 @@ export function estimateVoice(raw, read, { config } = {}) {
   const wpm = config?.preview?.voice?.wpm
   const lead = config?.audio?.lead
   const starts = timelineStarts(read)
+  const runs = voiceRuns(raw.beats)
   return raw.beats.map((b, i) => {
-    const { start, end: beatEnd } = starts[i]
+    // a run-on line (voiceSpan) has its whole group's time: beatEnd is the group's end
+    const { start } = starts[i]
+    const beatEnd = starts[Math.max(i, runs.groupEnd[i])].end
     const end = voiceEnd(b, start, { wpm, lead })
     if (end === null) return null
     const lineStart = start + num(b.voiceAt, num(lead, DEFAULT_LEAD))

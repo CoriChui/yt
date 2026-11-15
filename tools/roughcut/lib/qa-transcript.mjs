@@ -111,7 +111,7 @@ export function timelineWords({ raw, read, config, voiceFile }) {
   try {
     const heard = JSON.parse(fs.readFileSync(timing.words, 'utf8'))
     const a = config.audio ?? {}
-    const pieces = voicePieces(raw, read, matchSpans(raw, timing.spans, { config }), { lead: timing.lead ?? a.lead, tail: timing.tail ?? a.tail })
+    const pieces = voicePieces(raw, read, matchSpans(raw, timing.spans, { config }), { lead: timing.lead ?? a.lead, tail: timing.tail ?? a.tail, joinGap: a.joinGapSec })
     const fps = read.fps
     const out = []
     for (const w of heard) {

@@ -8,11 +8,6 @@ const MAX_SLUG = 48
 const TEMPLATES = ['AGENTS.md', 'scratchpad.md', 'brief.md', 'editor-notes.md', 'cut.json', 'motion.json', 'packaging/upload.json']
 const STAGE_DIRS = ['hook', 'moments', 'packaging', 'measure']
 
-export const DEFAULT_DISCLOSURE = {
-  spoken: 'AI agents did the building and helped draft this script. The calls and the voice are mine.',
-  description: 'Made with AI agents, which built the project and helped draft the script. Every event shown is real footage or a real log. The voice and the decisions are mine.',
-}
-
 export function slugify(title) {
   const s = String(title).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
   if (s.length <= MAX_SLUG) return s
@@ -39,7 +34,7 @@ export function planScaffold({ dir, slug, pitch, foundationRoot, instructionsFil
     packagingTitle: pitch.packaging?.title ?? '(none)',
     packagingQuery: pitch.packaging?.query ?? '(none)',
   }
-  const video = { slug, title: pitch.title, pitch: { id: pitch.id }, ...(ideaReport ? { idea: { report: ideaReport } } : {}), disclosure: { ...DEFAULT_DISCLOSURE } }
+  const video = { slug, title: pitch.title, pitch: { id: pitch.id }, ...(ideaReport ? { idea: { report: ideaReport } } : {}) }
   const files = [
     { path: join(dir, 'video.json'), content: JSON.stringify(video, null, 2) + '\n' },
     ...TEMPLATES.map(t => ({ path: join(dir, t), content: fill(template(t), values) })),

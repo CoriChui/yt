@@ -444,3 +444,94 @@ test('yt audio sfx studio refuses while OBS records', () => {
   assert.match(r.stderr, /OBS is recording; this measures sound with ffmpeg/);
   assert.equal(fs.existsSync(picksPath({ paths: { output: s.out } })), false);
 });
+
+test('minuteBudget: cues per minute against the caps, memes and waived cues apart, the same counts as minuteCounts', async () => {
+  const { minuteBudget } = await import('../lib/sfx-studio-math.mjs');
+  const { minuteCounts, BUDGET_DEFAULTS } = await import('../lib/sfx-budget.mjs');
+  const cues = [
+    ...Array.from({ length: 7 }, (_, i) => ({ at: 2 + i * 8, file: `a${i}.wav`, moment: 'm' })),
+    { at: 30, file: 'boom.wav', meme: 'boom' },
+    { at: 40, file: 'x.wav', moment: 'm', qa: { allow: ['sound-budget'], why: 'the hook' } },
+    { at: 70, file: 'b.wav', moment: 'm' },
+  ];
+  const r = minuteBudget(cues, 150, BUDGET_DEFAULTS);
+  assert.equal(r.effects, 8);
+  assert.equal(r.allowed, 10);
+  assert.deepEqual(r.minutes, [
+    { minute: 0, effects: 7, cap: 6, over: true },
+    { minute: 1, effects: 1, cap: 8, over: false },
+    { minute: 2, effects: 0, cap: 8, over: false },
+  ]);
+  assert.deepEqual(r.minutes.map((m) => m.effects), minuteCounts(cues, { totalSec: 150 }).map((m) => m.effects));
+});
+
+test('the sound plan in the studio: proposed cues with their moments, candidates first, moment and role kept through a save', { skip, timeout: 120000 }, async () => {
+  const s = setup();
+  // the cut's own cue already says its moment; the proposal adds two and has one that does not fit
+  const raw = { ...s.raw, sfx: [{ at: '0:07.5', file: 'tick.wav', gain: -9, moment: 'the timer rings', role: 'reveal', qa: { allow: ['sound-budget'], why: 'the hook' } }, s.raw.sfx[1]] };
+  fs.writeFileSync(s.cutFile, `${JSON.stringify(raw, null, 2)}\n`);
+  fs.mkdirSync(path.join(s.out, 'audio'), { recursive: true });
+  fs.writeFileSync(path.join(s.out, 'audio', 'sfx-proposal.json'), JSON.stringify({ cues: [
+    { at: 12.25, beat: 2, moment: 'the lid falls off', role: 'fail', candidates: [{ id: 'c4' }, { id: 'gone' }] },
+    { at: 99, beat: 2, moment: 'after the end', candidates: [{ id: 'c3' }] },
+    { at: 3, beat: 1, moment: '', candidates: [] },
+    { at: 25, beat: 2, moment: 'the card flips', role: 'swish', candidates: [] },
+  ] }));
+  const logs = [];
+  const r = await startStudio(s.ctx, { cutFile: s.cutFile, previewFile: s.previewFile, recording: () => false, log: (l) => logs.push(l) });
+  try {
+    const D = dataOf(await (await fetch(r.url)).text());
+    assert.deepEqual(D.proposal, [
+      { n: 0, at: 12.25, beat: 2, moment: 'the lid falls off', role: 'fail', candidates: 1 },
+      { n: 3, at: 25, beat: 2, moment: 'the card flips', role: 'swish', candidates: 0 },
+    ]);
+    assert.deepEqual(D.budget, { avgPerMin: 4, maxInAnyMin: 8, maxFirstMin: 6 });
+    assert.ok(logs.some((l) => /2 proposed cues? left out/.test(l)), logs.join('\n'));
+    // the plan carries no cut stamp, so the studio says it may be old
+    assert.ok(logs.some((l) => /the sound plan has no cut stamp/.test(l)), logs.join('\n'));
+    // the seed carries the cut cue's moment, role and waiver
+    assert.deepEqual(readPicks(s.config).proposed[0], { at: 7.5, gain: -9, pitch: 0, file: 'tick.wav', moment: 'the timer rings', role: 'reveal', qa: { allow: ['sound-budget'], why: 'the hook' }, base: 0 });
+    // a proposed cue's candidates come first, marked, then the library by its role and shared words
+    const alts = await (await fetch(`${r.url}alternatives?proposal=0`)).json();
+    assert.equal(alts[0].id, 'c4');
+    assert.equal(alts[0].proposed, true);
+    assert.ok(alts.slice(1).every((a) => a.proposed === false));
+    assert.equal((await fetch(`${r.url}alternatives?proposal=7`)).status, 404);
+    // a save keeps moment, role, qa and the proposal it came from; junk is cleaned
+    const p = await post(`${r.url}picks`, { proposed: [
+      { at: 7.5, gain: -9, pitch: 0, file: 'tick.wav', base: 0, moment: 'the timer rings', role: 'reveal', qa: { allow: ['sound-budget'], why: 'the hook' } },
+      { at: 12.25, gain: -6, pitch: 0, id: 'c4', moment: '  the lid falls off  ', role: 'fail', proposal: 0 },
+      { at: 14, gain: -6, pitch: 0, id: 'c3', moment: 'x'.repeat(300), role: 7, proposal: 'nope', qa: 'bad' },
+    ] });
+    assert.equal(p.status, 200);
+    const saved = readPicks(s.config).proposed;
+    assert.deepEqual(saved[1], { at: 12.25, gain: -6, pitch: 0, id: 'c4', moment: 'the lid falls off', role: 'fail', proposal: 0 });
+    assert.deepEqual(saved[2], { at: 14, gain: -6, pitch: 0, id: 'c3', moment: 'x'.repeat(120) });
+    assert.deepEqual(saved[0].qa, { allow: ['sound-budget'], why: 'the hook' });
+  } finally {
+    await r.close();
+  }
+});
+
+test('the page shows the sound plan: a dashed mark per open proposed cue, the moment field, the budget strip, the script compiles', () => {
+  const proposal = [{ n: 0, at: 12.25, beat: 2, moment: 'the lid <falls> off', role: 'fail', candidates: 2 }, { n: 1, at: 25, beat: 2, moment: 'the card flips', role: null, candidates: 0 }];
+  const args = pageArgs();
+  // the second proposed cue already has a cue made from it, so only the first is open
+  args.cues = [...args.cues, { at: 25, gain: -6, pitch: 0, id: 'c4', moment: 'the card flips', proposal: 1, sound: { name: 'click4.wav', source: 'kenney', licence: 'CC0 1.0', durSec: 0.4, peakDb: -6, region: null, src: 'sound/c4' } }];
+  const html = studioPage({ ...args, proposal, budget: { avgPerMin: 4, maxInAnyMin: 8, maxFirstMin: 6 } });
+  assert.equal((html.match(/class="marker proposed"/g) ?? []).length, 1);
+  assert.match(html, /class="marker proposed" data-p="0"[^>]*aria-label="Proposed cue 0:12\.3: the lid &lt;falls&gt; off \(fail\), 2 candidates"/);
+  assert.match(html, /<input id="moment" maxlength="120"/);
+  assert.match(html, /<div id="budget"/);
+  assert.match(html, /proposed by the sound plan/);
+  const D = dataOf(html);
+  assert.deepEqual(D.proposal, proposal);
+  assert.deepEqual(D.budget, { avgPerMin: 4, maxInAnyMin: 8, maxFirstMin: 6 });
+  const js = scriptOf(html);
+  assert.doesNotThrow(() => new vm.Script(js));
+  assert.ok(js.includes('function minuteBudget('), 'minuteBudget is embedded from its source');
+  assert.match(js, /Write the story moment this cue marks first/);
+  assert.match(js, /if\(c\.moment\)o\.moment=c\.moment;/);
+  assert.match(js, /if\(c\.proposal!==undefined\)o\.proposal=c\.proposal;/);
+  assert.ok(!html.includes('—'));
+});

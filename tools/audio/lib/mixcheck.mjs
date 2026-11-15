@@ -13,6 +13,7 @@ import { parseLoudnorm } from './loudness.mjs';
 import { musicLibrary } from './music-library.mjs';
 import { sfxLibrary } from './sfx.mjs';
 import { isSubscription } from './sfx-library.mjs';
+import { parseEbur128 } from '../../roughcut/lib/loudness.mjs';
 import { fmtTimeline } from '../../roughcut/lib/timeline.mjs';
 
 const SHORT_TERM_SEC = 3;
@@ -74,7 +75,7 @@ export function parseSamplePeak(log) {
   return m ? Number(m[1]) + 0 : null;
 }
 
-/** Runs both passes. Throws a plain Error when ffmpeg is missing or cannot read the file. */
+/** Runs both passes (no third: the loudness frames come from the scan). Throws a plain Error when ffmpeg is missing or cannot read the file. */
 export function measureMix(file, a, mc, spawn = spawnSync) {
   const args = mixcheckArgs(file, a, mc);
   const run = (list) => {
@@ -99,6 +100,8 @@ export function measureMix(file, a, mc, spawn = spawnSync) {
     short: Number.isFinite(duration) && duration < SHORT_TERM_SEC,
     silences: parseSilences(scanLog, duration),
     samplePeak: parseSamplePeak(scanLog),
+    // the momentary loudness every 100 ms, from the same scan: yt export check reads the steps between beats from it
+    frames: parseEbur128(scanLog),
   };
 }
 

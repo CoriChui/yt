@@ -9,6 +9,7 @@ export const TOOLS = {
   build: 'roughcut/build.mjs',
   cast: 'cast/cast.mjs',
   critic: 'critic/critic.mjs',
+  export: 'export/export.mjs',
   cut: 'roughcut/cut.mjs',
   doctor: 'doctor/doctor.mjs',
   hook: 'hook/hook.mjs',

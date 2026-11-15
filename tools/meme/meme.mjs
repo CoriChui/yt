@@ -205,6 +205,11 @@ const runPy = (config) => (sub, args) => {
   return { status: r.status ?? 1, stdout: r.stdout, stderr: r.stderr }
 }
 
+/** The lint yt meme apply runs on cut.memes.json, with the vault. root is the video folder, so voice.file resolves there. */
+export function applyLint(raw, { config, root }, vault = vaultIds(memeSettings(config).vault)) {
+  return lint(raw, { config, vault, root })
+}
+
 // yt meme apply: store each meme in the vault, write cut.memes.json and motion.json with the real vault ids,
 // lint the cut with the vault. The owner's --apply is the yes for every meme. The video's slug is config.slug,
 // else the name of the output folder. It never writes the video's own cut.json.
@@ -231,7 +236,7 @@ const applyCmd = guarded((args, ctx) => {
   ])
   if (!r.motion) rmSync(motionOut, { force: true })
   r.warnings.forEach((w) => console.error(`yt meme: ${w}`))
-  const { problems } = lint(r.cut, { config: ctx.config, vault: vaultIds(memeSettings(ctx.config).vault) })
+  const { problems } = applyLint(r.cut, ctx)
   if (problems.length) {
     problems.forEach((p) => console.error(p))
     return 1

@@ -25,7 +25,15 @@ export function parseReport(text) {
     project: kv.project ?? null, timeline: kv.timeline ?? null, error: kv.error ?? null, hookCheck: kv.hook_check ?? null,
     items: kv.items === undefined ? null : Number(kv.items), offline: kv.offline === undefined ? null : Number(kv.offline),
     markersAdded: m ? Number(m[1]) : null, markersOf: m ? Number(m[2]) : null,
+    masterPreset: kv.master_preset ?? null, masterPresetName: kv.master_preset_name ?? null,
   }
+}
+
+/** One reminder line when Resolve did not apply the master preset (refused, or no such call), else null. */
+export function masterPresetNote(r) {
+  if (r.masterPreset !== 'refused' && r.masterPreset !== 'missing') return null
+  const why = r.masterPreset === 'refused' ? 'Resolve refused it' : 'this Resolve has no script call for it'
+  return `Master preset: "${r.masterPresetName ?? 'yt master'}" was not applied to the new timeline (${why}); apply it by hand on the Fairlight page (docs/how-to/check-the-final-mix.md)`
 }
 
 /** What is wrong with an import, from its report. expected: the timeline name this build made. */
@@ -72,7 +80,7 @@ export function machine(reportFile) {
   }
 }
 
-/** spec: { fcpxml, project, scriptName, waitSec, expected }. Returns { ok, output, timeline? }. */
+/** spec: { fcpxml, project, scriptName, waitSec, expected }. Returns { ok, output, timeline?, notes? } (notes: lines the build prints in full). */
 export async function runResolve(spec, deps) {
   const fail = (why, extra = []) => ({ ok: false, output: [...extra, ...manualSteps({ ...spec, why })].join('\n') })
   if (!deps.running()) return fail('DaVinci Resolve is not running: open it, then run yt build --resolve again')
@@ -99,5 +107,7 @@ export async function runResolve(spec, deps) {
   const r = parseReport(text)
   const problems = judgeReport(r, { expected: spec.expected ?? null })
   if (problems.length) return fail(problems.join('; '), text.trim().split('\n'))
-  return { ok: true, output: text.trim(), timeline: r.timeline }
+  const note = masterPresetNote(r)
+  const notes = note ? [note] : []
+  return { ok: true, output: [text.trim(), ...notes].join('\n'), timeline: r.timeline, notes }
 }

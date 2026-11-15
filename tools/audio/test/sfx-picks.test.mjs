@@ -411,3 +411,51 @@ test('sfx moments on the command line: peak beats and scene changes, then the bu
   assert.equal(j.budget.total, 4);
   assert.deepEqual(j.minutes.map((m) => m.effects), [1, 0]);
 });
+
+test('a moment or role written in the studio is a change: shown, and written on a cue left as it was otherwise', () => {
+  assert.deepEqual(diffPicks([{ at: 7.5, file: 'tick.wav', gain: -9 }], [{ at: 7.5, file: 'tick.wav', gain: -9, pitch: 0, base: 0, moment: 'the timer rings', role: 'reveal' }], { version: 2 }), [
+    '0:07.5 tick.wav: moment "the timer rings", role reveal',
+  ]);
+  assert.deepEqual(diffPicks([{ at: 7.5, file: 'tick.wav', gain: -9, moment: 'old' }], [{ at: 7.5, file: 'tick.wav', gain: -9, pitch: 0, base: 0, moment: 'old' }], { version: 2 }), []);
+  const s = setup();
+  s.run(s.picks([{ at: 7.5, file: 'tick.wav', gain: -9, pitch: 0, base: 0, moment: 'the timer rings' }], { version: 2 }), { write: true });
+  assert.deepEqual(JSON.parse(fs.readFileSync(s.cutFile, 'utf8')).sfx, [{ at: '0:07.5', file: 'tick.wav', gain: -9, moment: 'the timer rings' }]);
+});
+
+test('sfx moments counts the sound plan with the cut: a second budget block, and in --json', () => {
+  const s = setup();
+  const raw = { ...s.raw, beats: [{ scene: 'S1', label: 'A', placeholder: 70 }], sfx: [{ at: 5, file: 'tick.wav', gain: -9, moment: 'a' }] };
+  fs.writeFileSync(s.cutFile, `${JSON.stringify(raw, null, 2)}\n`);
+  fs.writeFileSync(path.join(s.dir, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'abcdef12' }, paths: { output: s.out }, audio: { sfx: { dir: s.cues, sources: s.sources, library: s.lib } } }));
+  fs.mkdirSync(path.join(s.out, 'audio'), { recursive: true });
+  fs.writeFileSync(path.join(s.out, 'audio', 'sfx-proposal.json'), JSON.stringify({ cues: [...Array.from({ length: 6 }, (_, i) => ({ at: 10 + i * 5, beat: 1, moment: `m${i}`, role: 'tap', candidates: [] })), { at: 99, beat: 1, moment: 'past the end', candidates: [] }] }));
+  const r = spawnSync('node', [AUDIO, 'sfx', 'moments'], { cwd: s.dir, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /^budget: 1 of 4 effects/m);
+  assert.match(r.stdout, /^with the sound plan \(6 proposed\): 7 of 4 effects/m);
+  assert.match(r.stdout, /^ {2}0:00\.0 {2}7 effect\(s\), 0 left$/m);
+  assert.match(r.stdout, /^problem: sfx cue 7 at 0:35\.0: 7 cues in the first 60 s/m);
+  const j = JSON.parse(spawnSync('node', [AUDIO, 'sfx', 'moments', '--json'], { cwd: s.dir, encoding: 'utf8' }).stdout);
+  assert.equal(j.proposed, 6);
+  assert.deepEqual(j.withProposal.map((m) => m.effects), [7, 0]);
+  assert.ok(j.withProposalProblems.some((p) => p.rule === 'sound-budget'));
+});
+
+test('sfx moments gives the cut stamp for the plan, and warns when the plan has another stamp or none', () => {
+  const s = setup();
+  fs.writeFileSync(path.join(s.dir, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'abcdef12' }, paths: { output: s.out }, audio: { sfx: { dir: s.cues, sources: s.sources, library: s.lib } } }));
+  fs.mkdirSync(path.join(s.out, 'audio'), { recursive: true });
+  const plan = path.join(s.out, 'audio', 'sfx-proposal.json');
+  const moments = (...a) => spawnSync('node', [AUDIO, 'sfx', 'moments', ...a], { cwd: s.dir, encoding: 'utf8' });
+  const { stamp } = JSON.parse(moments('--json').stdout);
+  assert.equal(stamp, cutStampOf({ raw: s.raw, file: s.cutFile, root: s.dir }));
+  const cues = [{ at: 12, beat: 2, moment: 'the lid falls off', candidates: [] }];
+  fs.writeFileSync(plan, JSON.stringify({ stamp, cues }));
+  assert.doesNotMatch(moments().stdout, /warning: the sound plan/);
+  assert.equal(JSON.parse(moments('--json').stdout).stale, undefined);
+  fs.writeFileSync(plan, JSON.stringify({ stamp: 'old', cues }));
+  assert.match(moments().stdout, /^warning: the sound plan was made for an earlier version of this cut/m);
+  assert.match(JSON.parse(moments('--json').stdout).stale, /earlier version/);
+  fs.writeFileSync(plan, JSON.stringify({ cues }));
+  assert.match(moments().stdout, /^warning: the sound plan has no cut stamp/m);
+});

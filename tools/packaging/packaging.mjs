@@ -5,22 +5,24 @@
 // packaging/upload.json in the video folder: { title, description: "description.md", thumbnail, thumbnailText,
 // chapters, pinned, synthetic: { answer: "yes" | "no", why } }. The description and thumbnail sit next to it.
 // The check reads the text off the thumbnail image (tools/roughcut/lib/ocr.mjs) and holds it to the same rules.
-// Once the voice is timed (yt audio retime), the spoken disclosure is placed where its words are said.
+// A beat marked `synthetic` (realistic AI-made media) gets a warning to tick the platform's box at upload.
 // A cut with Epidemic Sound subscription music gets a note with the publishing condition (a problem only after
-// audio.music.subscriptionUntil). The check writes a 320x180 copy of the thumbnail to <output>/packaging/ for the
+// audio.music.subscriptionUntil). Packaging also needs a fresh passing `yt export check` of the newest export, for this
+// cut (tools/export/lib/records.mjs). The check writes a 320x180 copy of the thumbnail to <output>/packaging/ for the
 // phone-size look. Nothing here uploads, publishes or posts: the owner does that.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { loadTiming, matchSpans } from '../audio/lib/retime.mjs';
 import { loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs';
 import { ocrImages } from '../roughcut/lib/ocr.mjs';
-import { voiceFile } from '../roughcut/lib/voice-mix.mjs';
 import { chaptersFromCut } from './lib/chapters.mjs';
 import { readMediaDates } from '../roughcut/lib/footage-dates.mjs';
-import { checkPackaging, musicCheck, privacyWords, THUMB } from './lib/check.mjs';
+import { checkPackaging, musicCheck, privacyWords, syntheticWarnings, THUMB } from './lib/check.mjs';
 import { loadMusicIndex, musicLibrary } from '../audio/lib/music-library.mjs';
+import { newestExport } from '../export/lib/check.mjs';
+import { exportCheckFile, exportDir, exportRecordProblem, readRecord } from '../export/lib/records.mjs';
+import { cutStampOf } from '../roughcut/lib/stamp.mjs';
 
 const USAGE = 'usage: yt packaging check [cut.json] | chapters [cut.json] [--write]';
 const TEMPLATE = 'templates/project/packaging/upload.json';
@@ -50,7 +52,8 @@ function readJson(file, what) {
   }
 }
 
-const cutOf = (root, pos) => readJson(path.resolve(pos[0] ?? path.join(root, 'cut.json')), 'the cut list');
+const cutFileOf = (root, pos) => path.resolve(pos[0] ?? path.join(root, 'cut.json'));
+const cutOf = (root, pos) => readJson(cutFileOf(root, pos), 'the cut list');
 const uploadFile = (root) => path.join(root, 'packaging', 'upload.json');
 
 /** { width, height } of an image, or null when it is missing. */
@@ -72,23 +75,6 @@ async function thumbnailText(file, config) {
   }
 }
 
-/** The timed voice for the disclosure check, once yt audio retime has run: { voice, problem }. */
-function timedVoice(root, config, raw) {
-  try {
-    const t = loadTiming(config, { voiceFile: voiceFile({ root, config }) });
-    if (!t) return { voice: null, problem: null };
-    let words = null;
-    try {
-      words = t.words ? JSON.parse(fs.readFileSync(t.words, 'utf8')) : null;
-    } catch {
-      words = null;
-    }
-    return { voice: { spans: matchSpans(raw, t.spans, { config }), words, lead: t.lead ?? config.audio.lead, tail: t.tail ?? config.audio.tail }, problem: null };
-  } catch (e) {
-    return { voice: null, problem: e.message };
-  }
-}
-
 async function check({ root, config }, argv) {
   const pos = argv.filter((a) => !a.startsWith('--'));
   const file = uploadFile(root);
@@ -102,11 +88,10 @@ async function check({ root, config }, argv) {
   const priv = privacyWords(config, { root });
   const ocr = thumbnail ? await thumbnailText(thumbFile, config) : { lines: null, problem: null };
   const raw = cutOf(root, pos);
-  const timed = timedVoice(root, config, raw);
-  const problems = checkPackaging({ upload, description, cut: raw, config, thumbnail, privacy: priv.words, thumbnailOcr: ocr.lines, voice: timed.voice, footageDates: readMediaDates(raw, config) });
+  const problems = checkPackaging({ upload, description, cut: raw, config, thumbnail, privacy: priv.words, thumbnailOcr: ocr.lines, footageDates: readMediaDates(raw, config) });
+  const warnings = syntheticWarnings(raw, config);
   if (priv.problem) problems.push({ where: 'privacy', message: priv.problem });
   if (ocr.problem) problems.push({ where: 'thumbnail image', message: ocr.problem });
-  if (timed.problem) problems.push({ where: 'voice', message: timed.problem });
   // subscription music: a note that does not block, and a problem once audio.music.subscriptionUntil has passed
   // a missing or unreadable index is a note too, so the check never passes music it could not look at
   const notes = [];
@@ -122,6 +107,9 @@ async function check({ root, config }, argv) {
     notes.push(...music.notes);
     problems.push(...music.problems);
   }
+  // the export the owner uploads: a passing yt export check of the newest export, for this cut, unchanged since
+  const exportProblem = exportCheckProblem({ root, config, raw, file: cutFileOf(root, pos) });
+  if (exportProblem) problems.push({ where: 'export', message: exportProblem });
   // the phone check: the thumbnail at the size a phone shows it
   let small = null;
   if (thumbnail) {
@@ -132,6 +120,7 @@ async function check({ root, config }, argv) {
   }
   console.log(`yt packaging check: ${path.relative(root, file)}`);
   for (const p of problems) console.log(`  ${p.where}: ${p.message}`);
+  for (const w of warnings) console.log(`  warning: ${w}`);
   for (const n of notes) console.log(`  note: ${n}`);
   if (small) console.log(`  phone-size thumbnail: ${small}`);
   if (problems.length) {
@@ -139,6 +128,22 @@ async function check({ root, config }, argv) {
     process.exit(1);
   }
   console.log('  passed: the owner may upload (agents never do)');
+}
+
+/** The export check's record against the cut list now and the export folder, as one problem or null. */
+function exportCheckProblem({ root, config, raw, file }) {
+  let record;
+  try {
+    record = readRecord(exportCheckFile(config));
+  } catch (e) {
+    return `${e.message}; run yt export check`;
+  }
+  const st = record?.file && fs.existsSync(record.file) ? fs.statSync(record.file) : null;
+  const latest = newestExport(exportDir(config)).file;
+  const newest = latest ? { file: latest, mtimeMs: fs.statSync(latest).mtimeMs } : null;
+  return exportRecordProblem({
+    record, cutHash: cutStampOf({ raw, file, root }), stat: st && { size: st.size, mtimeMs: st.mtimeMs }, newest,
+  });
 }
 
 function chapters({ root, config }, argv) {

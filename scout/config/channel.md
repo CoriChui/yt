@@ -10,10 +10,17 @@ earns views and subscribers.
 
 - Format: real screen and terminal recordings (most of the video) plus simple diagrams.
   The owner's own voiceover, read from a script written after recording.
-- AI use is always disclosed. The work should feel effortful and tasteful, not generated.
+- No AI-use disclosure line; only realistic AI-made media (cloned voice, photo-real clips) gets YouTube's "Altered or synthetic content" box at upload. The work should feel effortful and tasteful, not generated.
 - Builds are original creations. The channel may take inspiration from a trending game,
   tool or meme, but never copies its code, levels, art, music, characters or name.
 - One video takes about a week from idea to upload, sometimes a few days.
+
+## Audience
+
+The channel is for a broad audience, not only developers. The owner said (2026-11-15) "cover broader public, not only tech
+guys", for the whole channel. A pitch must make sense to someone who has never opened a terminal: the stake and the payoff
+are said in everyday words, and the tools are shown, never assumed. Technical depth stays in the video as texture, not as
+the hook.
 
 ## Standing rules (a pitch that breaks one is useless)
 

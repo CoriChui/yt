@@ -157,7 +157,21 @@
     "booth": { "port": 0, "takes": "voice/takes", "runUpSec": 2, "idleMinutes": 240, "guideVoice": "am_liam", "guidePython": "~/Library/Caches/yt/voice/tts/bin/python", "listen": "~/Library/Caches/yt/voice/listen",
       "why": { "guideVoice": "the liveliest of the guide model's US voices: its pitch moves about 18 semitones a line, the next best 14, the old default 9 (measured 2026-11-13); a flat guide teaches a flat read" } },
     "assemble": { "airBeforeSec": 0.12, "airAfterSec": 0.25, "gapSec": 0.6, "runGapSec": 1.5,
-      "why": { "gapSec": "a sentence pause; retime sets each line's real place on the timeline afterwards", "runGapSec": "lines read in one run of a take keep the take's own audio between them when the next line starts within this of the last one's end, so a sentence split across two beats keeps its pace" } }
+      "why": { "gapSec": "a sentence pause; retime sets each line's real place on the timeline afterwards", "runGapSec": "lines read in one run of a take keep the take's own audio between them when the next line starts within this of the last one's end, so a sentence split across two beats keeps its pace" } },
+    "clone": { "vendor": "elevenlabs", "voiceId": null, "keychain": { "service": "elevenlabs-api-key", "account": null },
+      "read": { "model": "eleven_v4", "settings": { "stability": 0.45, "similarity_boost": 0.8, "style": 0.3, "use_speaker_boost": true } },
+      "revoice": { "model": "eleven_multilingual_sts_v2", "settings": { "stability": 0.65, "similarity_boost": 0.55, "style": 0, "use_speaker_boost": false }, "maxGainDb": 12 },
+      "cache": "~/Library/Caches/yt/voice/clone", "format": "wav_48000",
+      "why": {
+        "vendor": "owner decision D1 (2026-11-14, \"can you clone\") and the W11 approval (2026-11-15): the owner's own voice clone lives with this service, as in episode 1",
+        "voiceId": "the id of the owner's cloned voice; set once in video.json (voice.clone.voiceId), never on the command line, so no other voice can be picked by a flag",
+        "keychain": "the W11 approval (2026-11-15): reuse episode 1's Keychain item, one key in one place; episode 1 looked it up by service only, so account is null (any account)",
+        "read": "episode 1's text to speech settings (tts.py), which the owner kept: a little style and steady enough not to wander between lines",
+        "revoice": "episode 1's speech to speech settings (sts.py): the owner's own read keeps its timing and emotion, the clone only changes the timbre",
+        "maxGainDb": "revoice brings each piece back to the booth level. A piece that needs more than +12 dB came back near silent, and lifting it would raise its noise to speech level, so it fails instead of shipping a hiss",
+        "cache": "every reply is cached by text or audio, voice, model and settings, so a second run costs nothing and never calls the service",
+        "format": "48 kHz WAV, the rate of the rest of the voice chain, so nothing is resampled twice"
+      } }
   },
   "measure": { "dipPoints": 5, "windowSec": 5 },
   "packaging": {
@@ -170,7 +184,10 @@
     "cleanup": ["highpass=f=80", "afftdn=nr=8:nf=-50:tn=0"], "deess": "deesser=i=0.3",
     "targetLufs": -14, "peakDbtp": -1, "peakMargin": 0.5, "lra": 11, "toleranceLu": 1, "rate": 48000, "maxWpm": 180,
     "mixcheck": { "maxJumpLu": 6, "silenceSec": 3, "silenceDb": -50 },
-    "lead": 0.25, "tail": 0.3, "captionSlack": 0.2, "duckDb": -12,
+    "lead": 0.25, "tail": 0.3, "captionSlack": 0.2, "duckDb": -12, "joinGapSec": 0.1,
+    "clipSound": { "enabled": true,
+      "why": { "enabled": "AGENTS.md: the artifact's own sound plays low under the voice. On, each clip beat the voice overlaps gets its sound baked with the one duck envelope on its own Resolve track (W9, owner 2026-11-15); false leaves the timeline as before, with the clip's sound at full level under the voice" } },
+    "why": { "duckDb": "AGENTS.md: the artifact's own sound plays low under the voice. Owner decision D4 (2026-11-14): one envelope for everything ducked (the music's lead, attack and release), and the clip sound keeps its own -12 dB depth", "joinGapSec": "a sentence split across two beats (voiceContinues) plays as one: its second half starts this long after the first half's last word, with no tail air and no lead between. nes-rebuild episode 1 used 0.1 s after a line that ends on a comma, and the halves were heard as one sentence; the usual lead and tail would put a 0.55 s pause in mid-sentence" },
     "pictureSync": { "beforeSec": 0.5, "afterSec": 1, "ocrStepSec": 0.5, "level": "error" },
     "sfx": { "dir": "~/Movies/yt/sfx/assets", "sources": "assets/sfx/SOURCES.md", "library": "~/Movies/yt/sfx", "downloads": "~/Downloads", "alternatives": 8, "studio": { "idleMinutes": 60, "port": 0 }, "freesound": { "maxSec": 6 }, "house": { "perKind": 16, "kinds": ["tap", "click", "swish", "whoosh", "reveal", "fail", "impact", "pop"] }, "maxBelowVoiceDb": 12, "tailMs": 150,
       "budget": { "avgPerMin": 4, "maxInAnyMin": 8, "maxFirstMin": 6, "minGapSec": 0.4, "quietMinutes": 2, "quietMax": 2, "bannedWords": ["typing", "keyboard", "keystroke", "keypress", "tick"],
@@ -196,9 +213,13 @@
     "denyCommands": ["googleapis\\.com/upload/youtube", "\\byoutube\\b.*\\bupload\\b", "\\bbutler\\s+push\\b"],
     "askCommands": ["^\\s*git\\s+push\\b"],
     "noRecall": ["yt shipped*", "yt marker*", "yt hook pick*", "yt scout verdict*", "just verdict*", "yt rec stop*", "yt rec start*", "yt obs setup*", "yt storyboard approve*"],
-    "heavyCommands": ["\\bffmpeg\\b", "\\byt\\s+build\\b", "\\bremotion\\s+render\\b", "(?:^|[\\s/])hyperframes(?:@\\S+)?\\s+(?:render|snapshot)\\b", "\\bwhisper-cli\\b", "\\byt\\s+cast\\b", "\\byt\\s+audio\\s+(?:cleanup|loudness|transcribe|level|shape|calibrate|tighten)\\b", "\\byt\\s+audio\\s+mixcheck\\b", "\\byt\\s+audio\\s+sfx\\s+(?:index|inbox|add|studio)\\b", "\\byt\\s+audio\\s+music\\s+(?:index|inbox|add)\\b", "\\byt\\s+cut\\s+probe-music\\b", "\\byt\\s+audio\\s+sfx\\s+apply\\b.*--write\\b", "\\byt\\s+audio\\s+sfx\\s+house\\s+export\\b","\\bagg\\b", "\\byt\\s+cut\\s+calibrate-still\\b", "\\byt\\s+motion\\s+render\\b(?!.*--keys)", "\\byt\\s+storyboard\\b(?!\\s+(?:approve|status)\\b)", "\\byt\\s+meme\\s+(?:get|page|apply|fetch|process)\\b", "\\bnpm\\s+(?:run\\s+)?test\\b(?!(?:\\s+--silent)?\\s+--\\s+\\S)", "\\bnode\\s+\\S*run-tests\\.mjs\\b(?!\\s+[^-\\s|&;>])", "\\bnode\\s+--test\\b[^|&;]*\\*"]
+    "heavyCommands": ["\\bffmpeg\\b", "\\byt\\s+build\\b", "\\bremotion\\s+render\\b", "(?:^|[\\s/])hyperframes(?:@\\S+)?\\s+(?:render|snapshot)\\b", "\\bwhisper-cli\\b", "\\byt\\s+cast\\b", "\\byt\\s+audio\\s+(?:cleanup|loudness|transcribe|level|shape|calibrate|tighten)\\b", "\\byt\\s+audio\\s+mixcheck\\b", "\\byt\\s+export\\s+check\\b", "\\byt\\s+voice\\s+clone\\s+(?:read|revoice)\\b(?!.*--dry-run)", "\\byt\\s+audio\\s+sfx\\s+(?:index|inbox|add|studio)\\b", "\\byt\\s+audio\\s+music\\s+(?:index|inbox|add)\\b", "\\byt\\s+cut\\s+probe-music\\b", "\\byt\\s+audio\\s+sfx\\s+apply\\b.*--write\\b", "\\byt\\s+audio\\s+sfx\\s+house\\s+export\\b","\\bagg\\b", "\\byt\\s+cut\\s+calibrate-still\\b", "\\byt\\s+motion\\s+render\\b(?!.*--keys)", "\\byt\\s+storyboard\\b(?!\\s+(?:approve|status)\\b)", "\\byt\\s+meme\\s+(?:get|page|apply|fetch|process)\\b", "\\bnpm\\s+(?:run\\s+)?test\\b(?!(?:\\s+--silent)?\\s+--\\s+\\S)", "\\bnode\\s+\\S*run-tests\\.mjs\\b(?!\\s+[^-\\s|&;>])", "\\bnode\\s+--test\\b[^|&;]*\\*"]
   },
-  "resolve": { "maxTestedMajor": 20, "pinnedVersion": null, "scriptName": "yt_import", "project": null, "hookAudioCheck": false, "waitSec": 180, "prune": { "keepNewest": 3, "pattern": "\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}$" } },
+  "resolve": { "maxTestedMajor": 20, "pinnedVersion": null, "scriptName": "yt_import", "project": null, "hookAudioCheck": false, "waitSec": 180, "prune": { "keepNewest": 3, "pattern": "\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}$" }, "masterPreset": "yt master",
+    "why": { "masterPreset": "owner decision D3 (2026-11-14) and the W10 approval (2026-11-15): the master bus limiter (ceiling at audio.peakDbtp) and the loudness meter live in one Fairlight preset the owner saves by hand; the import applies it to each new timeline so none misses it. null turns it off" } },
+  "export": { "dir": "export", "lengthTolerance": { "frames": 2, "ms": 50 },
+    "why": { "dir": "the owner exports from Resolve into this folder, relative to the video's output folder (W10, 2026-11-15), so yt export check finds the newest file without a path; the App Store Resolve writes only under ~/Movies, where the output folder already is",
+      "lengthTolerance": "how far the export's video stream may be off the timeline, the larger of the two; an encoder can round the last frame, and at 60 fps one frame (17 ms) is tighter than a real export keeps. The check reads the video stream, since an AAC track runs 20 to 50 ms past the picture from its encoder padding" } },
   "obs": { "url": "ws://localhost:4455", "timeoutMs": 5000, "keychain": { "service": "obs-websocket", "account": "yt" } },
   "recording": {
     "scenes": {

@@ -2,19 +2,22 @@
 // timeline through the same voice pieces the FCPXML voice track uses (retime.mjs voicePieces), so a caption
 // shows while its words play. Captions are cut per beat with splitCaptions (2 lines of 42, 1 to 7 s) and never
 // cross a beat cut by more than the slack (config audio.captionSlack). Words the voice track leaves out (said
-// between two lines) are not captioned; they are returned so the tool can name them.
+// between two lines) are not captioned; they are returned so the tool can name them. A run-on line (lib/voice-runs.mjs) is
+// captioned across its whole reading: the cut inside a group or between the halves of a pair does not break a cue.
 import { splitCaptions } from './captions.mjs';
 import { voicePieces } from './retime.mjs';
 import { timelineStarts } from '../../roughcut/lib/timeline.mjs';
+import { isRunOn, voiceRuns } from '../../roughcut/lib/voice-runs.mjs';
 
 /**
  * words: the transcript. raw / read: the cut list as written and as readCut reads it. spans: the voice timing.
  * Returns { cues: [{ start, end, lines }] in timeline seconds, dropped: [words not on the timeline] }.
  */
-export function finalCaptions(words, raw, read, spans, { lead, tail, slack }) {
+export function finalCaptions(words, raw, read, spans, { lead, tail, slack, joinGap }) {
   const { fps } = read;
-  const pieces = voicePieces(raw, read, spans, { lead, tail });
+  const pieces = voicePieces(raw, read, spans, { lead, tail, joinGap });
   const starts = timelineStarts(read);
+  const runs = voiceRuns(raw.beats);
   const groups = new Map();
   const dropped = [];
   for (const w of words) {
@@ -27,12 +30,15 @@ export function finalCaptions(words, raw, read, spans, { lead, tail, slack }) {
     const at = { word: w.word, start: pieces[k].toTimeline(w.start), end: pieces[k].toTimeline(w.end) };
     // a line that runs past its beat is cut at the beat: its words there make captions of their own
     const beat = Math.max(0, starts.findLastIndex((s) => s.start <= at.start + 1e-9));
-    const key = `${k}:${beat}`;
-    if (!groups.has(key)) groups.set(key, { beat, words: [] });
+    // a run-on reading's words on its own beats are one stretch, cut only at the reading's end
+    const h = runs.reading[pieces[k].beat - 1];
+    const runOn = isRunOn(runs, h) && runs.reading[beat] === h;
+    const key = runOn ? `r${h}` : `${k}:${beat}`;
+    if (!groups.has(key)) groups.set(key, { last: runOn ? runs.readingEnd[h] : beat, words: [] });
     groups.get(key).words.push(at);
   }
   const cues = [...groups.values()]
-    .flatMap((g) => splitCaptions(g.words).map((c) => ({ ...c, end: Math.min(c.end, starts[g.beat].end + slack) })))
+    .flatMap((g) => splitCaptions(g.words).map((c) => ({ ...c, end: Math.min(c.end, starts[g.last].end + slack) })))
     .sort((a, b) => a.start - b.start);
   // two pieces that overlap (a line not yet retimed) would show two captions at once: the earlier one gives way
   for (let i = 0; i + 1 < cues.length; i++) cues[i].end = Math.min(cues[i].end, cues[i + 1].start);

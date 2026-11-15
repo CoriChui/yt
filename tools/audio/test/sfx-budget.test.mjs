@@ -159,3 +159,10 @@ test('effectMoments: peak beats and scene changes, once each, in timeline order'
     { beat: 5, label: 'Joke', kind: 'joke', startSec: 20, scene: 'S3' },
   ]);
 });
+
+test('planStampNote: quiet on the cut stamp, one sentence for another stamp or none', async () => {
+  const { planStampNote } = await import('../lib/sfx-budget.mjs');
+  assert.equal(planStampNote('abc', 'abc'), null);
+  assert.match(planStampNote('old', 'abc'), /made for an earlier version of this cut .*run \/yt:sfx again/);
+  assert.match(planStampNote(undefined, 'abc'), /has no cut stamp/);
+});

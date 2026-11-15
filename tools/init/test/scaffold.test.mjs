@@ -31,7 +31,13 @@ test('plan writes video.json that validates', () => {
   assert.deepEqual(validate('video', obj), [])
   assert.equal(obj.pitch.id, pitch.id)
   assert.equal(obj.title, pitch.title)
-  assert.match(obj.disclosure.spoken, /The calls and the voice are mine/)
+  // the channel adds no AI-use disclosure, so a new video.json has none
+  assert.equal(obj.disclosure, undefined)
+})
+
+test('an older video.json with a disclosure block still validates', () => {
+  const obj = JSON.parse(planScaffold(base).files.find(f => f.path === '/v/timer/video.json').content)
+  assert.deepEqual(validate('video', { ...obj, disclosure: { spoken: 'AI agents did the building.', description: 'Made with AI agents.' } }), [])
 })
 
 test('instructions file imports foundation AGENTS.md then the local one', () => {

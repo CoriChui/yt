@@ -7,8 +7,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { expandHome } from '../../core/lib/project.mjs';
+import { envelopeExpr } from '../../audio/lib/music-duck.mjs';
 import { loadTiming, matchSpans, timingFile, voicePieces } from '../../audio/lib/retime.mjs';
 import { fmtTimeline, timelineStarts } from './timeline.mjs';
+import { voiceRuns } from './voice-runs.mjs';
 
 /** An audio file's length, channels and rate. */
 export function probeAudio(file) {
@@ -43,13 +45,19 @@ export function voicePlan({ root, config, raw }, read) {
   const a = probeAudio(file);
   const lead = timing.lead ?? config.audio.lead;
   const tail = timing.tail ?? config.audio.tail;
-  const pieces = voicePieces(raw, read, matchSpans(raw, timing.spans, { config }), { lead, tail, recordingSec: a.durationSec });
+  const pieces = voicePieces(raw, read, matchSpans(raw, timing.spans, { config }), { lead, tail, recordingSec: a.durationSec, joinGap: config.audio?.joinGapSec });
+  return { file, sec: a.durationSec, channels: a.channels, rate: a.rate, pieces, warnings: overrunWarnings(pieces, raw, read) };
+}
+
+/** The lines that run past their beat, as messages; a run-on line (lib/voice-runs.mjs) only past its reading's last beat. */
+export function overrunWarnings(pieces, raw, read) {
   const ends = timelineStarts(read);
-  const warnings = pieces
-    .map((p) => ({ p, over: p.toTimeline(p.to) - ends[p.beat - 1].end }))
+  const runs = voiceRuns(raw.beats);
+  const last = (i) => (runs.reading[i] >= 0 ? Math.max(i, runs.readingEnd[runs.reading[i]]) : i);
+  return pieces
+    .map((p) => ({ p, over: p.toTimeline(p.to) - ends[last(p.beat - 1)].end }))
     .filter((x) => x.over > 0)
     .map((x) => `beat ${x.p.beat} at ${fmtTimeline(ends[x.p.beat - 1].start)}: its line runs ${x.over.toFixed(1)} s past the beat; run yt audio retime --write`);
-  return { file, sec: a.durationSec, channels: a.channels, rate: a.rate, pieces, warnings };
 }
 
 const num = (x) => String(Number(x.toFixed(6)));
@@ -63,21 +71,26 @@ export function piecePlaces(pieces, { fps, previewStarts, timelineStarts: startF
   }));
 }
 
-/** The filter that lowers the artifact's sound by db while a voice piece plays; anull with no pieces. */
+/** The filter that lowers the artifact's sound by db while a voice piece plays; anull with no pieces. Used with audio.clipSound off. */
 export function duckFilter(places, db) {
   if (!places.length || !db) return 'anull';
   return `volume=${db}dB:enable='${places.map((p) => `between(t,${num(p.at)},${num(p.at + p.dur)})`).join('+')}'`;
 }
+
+/** The filter that plays the clip sound's curve (lib/clip-sound.mjs); anull when it never leaves 0 dB. */
+export const clipFilter = (points) => (points.some((p) => Math.abs(p.db) > 1e-9) ? `volume=eval=frame:volume='${envelopeExpr(points, 0)}'` : 'anull');
 
 /**
  * ffmpeg arguments that mix the voice pieces into a joined preview: input 0 the joined preview, then the
  * recording when there are pieces, then the music bed and the sound-cue bed (tools/audio/lib/sfx.mjs) when given. The pieces land at their beat's start in this preview plus
  * the same offset into the beat as on the timeline. previewStarts: each beat's start in the preview,
  * seconds. timelineStarts: each beat's start frame on the timeline.
+ * clipPoints: the clip sound's curve on the preview clock (lib/clip-sound.mjs maskedPoints), the same envelope the
+ * timeline's baked files carry; without it (audio.clipSound off) the clips drop by duckDb while a piece plays.
  */
-export function voiceMixArgs({ joined, voice, pieces, fps, previewStarts, timelineStarts: startFrames, duckDb, out, bed = null, sfx = null }) {
+export function voiceMixArgs({ joined, voice, pieces, fps, previewStarts, timelineStarts: startFrames, duckDb, out, bed = null, sfx = null, clipPoints = null }) {
   const places = piecePlaces(pieces, { fps, previewStarts, timelineStarts: startFrames });
-  const parts = [`[0:a]${duckFilter(places, duckDb)}[art]`];
+  const parts = [`[0:a]${clipPoints ? clipFilter(clipPoints) : duckFilter(places, duckDb)}[art]`];
   const labels = ['[art]'];
   if (places.length) {
     parts.push(`[1:a]asplit=${places.length}${places.map((_, k) => `[s${k}]`).join('')}`);

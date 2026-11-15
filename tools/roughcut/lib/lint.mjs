@@ -10,6 +10,7 @@ import { mergeSpeech } from '../../audio/lib/music-duck.mjs'
 import { musicSettings } from '../../audio/lib/music-library.mjs'
 import { budgetSettings, cueBudget } from '../../audio/lib/sfx-budget.mjs'
 import { sfxSettings } from '../../audio/lib/sfx.mjs'
+import { cloneMarkProblems, clonedLines } from '../../voice/lib/clone-mark.mjs'
 import { readCut } from './cut.mjs'
 import { fileSeconds } from './music.mjs'
 import { fmtSource, fmtTimeline, rawStarts, timelineStarts } from './timeline.mjs'
@@ -145,7 +146,9 @@ const defaultFileSec = file => {
   }
 }
 
-export function lint(raw, { config, vault = null, motion = [], speech = null, musicFileSec = defaultFileSec }) {
+// root: the video folder (voice.file is relative to it). cloned: the lines in the owner's cloned voice; left out, they are
+// read from the sidecar of voice.file. A cloned beat with no synthetic mark is a problem with no waiver.
+export function lint(raw, { config, vault = null, motion = [], speech = null, musicFileSec = defaultFileSec, root = null, cloned = undefined }) {
   const fps = Number.isInteger(raw?.fps) && raw.fps > 0 ? raw.fps : config.timeline.fps
   const starts = rawStarts(Array.isArray(raw?.beats) ? raw.beats : [], fps).map(s => s.start)
   const problems = validate('cut', raw).map(l => {
@@ -159,6 +162,7 @@ export function lint(raw, { config, vault = null, motion = [], speech = null, mu
     problems.push(...e.message.split('\n').slice(1).map(s => s.trim()).filter(Boolean))
   }
   problems.push(...memeProblems(raw, { config, vault, where: rawPlacer(raw, config) }))
+  problems.push(...cloneMarkProblems(raw, { lines: cloned ?? clonedLines({ config, root }), vendorNames: config.packaging?.vendorNames ?? [], where: rawPlacer(raw, config) }))
   // the motion shots: a standin flag is true or false, nothing else
   for (const shot of motion ?? []) {
     const bad = standinFlagProblem(shot)

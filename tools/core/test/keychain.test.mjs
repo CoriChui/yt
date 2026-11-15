@@ -16,3 +16,12 @@ test('keychainSecret error names service and account, not a value', () => {
   assert.throws(() => keychainSecret({ service: 'obs-websocket', account: 'acct' }, exec),
     { message: 'no secret in the Keychain for service obs-websocket, account acct' })
 })
+
+test('keychainSecret leaves out -a when the account is null (an item saved with a service only)', () => {
+  const calls = []
+  const exec = (cmd, args) => { calls.push(args); return 'pw\n' }
+  assert.equal(keychainSecret({ service: 'elevenlabs-api-key', account: null }, exec), 'pw')
+  assert.deepEqual(calls[0], ['find-generic-password', '-s', 'elevenlabs-api-key', '-w'])
+  assert.throws(() => keychainSecret({ service: 'svc', account: null }, () => { throw new Error('x') }),
+    { message: 'no secret in the Keychain for service svc' })
+})

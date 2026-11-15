@@ -22,6 +22,14 @@ Music comes in as one clip per music cue, named `Music <from>-<to> <title>`, on 
 
 The free edition of Resolve does not take scripts from outside, which is why this runs from its own menu. File > Import > Timeline also works by hand, without the markers.
 
+## The clip's own sound under the voice
+
+The artifact's own sound plays low under the voice, in Resolve the same as in the preview. For every clip beat the voice reaches, `yt cut timeline` renders the beat's sound once with the music's duck curve (12 dB down, `audio.duckDb`, with the music's lead, attack and release) to `<output>/build/clip-sound/<file>-<hash>.wav`. The picture clip then plays a copy with no sound, and the baked file sits under it on its own track, named `Clip sound beat N`, starting at the beat's start. The build prints one line, `clip sound: 14 beats ducked under the voice (baked, -12 dB)`. Code: `tools/roughcut/lib/clip-sound.mjs`.
+
+A beat the voice never reaches keeps its own sound as before. So do muted beats, `ownSound` beats, meme beats (they already sit under the voice by their own rule) and clips with no sound.
+
+The clip sound is its own clip, so trimming the picture does not trim it. Trim it with the clip, or change the cut list and rebuild: a rebuild lays it out again. It moves with its clip when you move the clip. `audio.clipSound.enabled: false` in video.json turns this off and gives the old timeline, with the clip's sound at full level under the voice.
+
 ## Where files must be
 
 The App Store build of Resolve is sandboxed and reads only the Movies folder by itself. Keep `paths.outputBase` there. `yt cut timeline` says so when its output is outside `~/Movies`.

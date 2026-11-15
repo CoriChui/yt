@@ -1,6 +1,6 @@
 # Pick sound cues
 
-The sound studio is a local page where you hear each cue of a cut over the preview and swap it for another sound on the spot. Use it after the voice is recorded and the cut is built, when the cues exist but you want to choose them by ear. How a cue is written, and how loud it may be, is in [add-sound-cues](add-sound-cues.md).
+The sound studio is a local page where you hear each cue of a cut over the preview and swap it for another sound on the spot. Use it after the voice is recorded and the cut is built, when the cues exist or the sound plan has proposed some, and you want to choose them by ear. How a cue is written, and how loud it may be, is in [add-sound-cues](add-sound-cues.md).
 
 ## The steps, in order
 
@@ -8,6 +8,7 @@ The sound studio is a local page where you hear each cue of a cut over the previ
 2. `yt audio sfx index` measures every file in the library with ffmpeg and writes `index.json`. It prints how many sounds it offers per source, and a `not offered` line for each file it skips, with the reason: `not a playable format`, `no licence record`, `licence record incomplete` (no licence, or neither a page URL nor a licence URL), `Freesound sound is not CC0`, `could not be read`, or `file missing` (in `manifest.json` but not on disk). A file cut into takes gets each take's own level. Run it again after you add sounds.
 3. `yt audio sfx find soft click` searches the index by file and folder names only and prints the best matches, then a link to the same search on the Freesound website. `--limit N` changes how many it prints (default `audio.sfx.alternatives`, 8).
 4. `yt build` makes the normal preview. The studio needs it.
+   Optional: `/yt:sfx` in the video folder writes a sound plan first. It picks the story moments that earn an effect, inside the budget, and files 2 to 4 candidate sounds for each (house set, library, then Epidemic). It writes `<output>/audio/sfx-proposal.json` and never picks a sound (`commands/sfx.md`).
 5. `yt audio sfx studio [cut.json] [--port N]` opens the page. It prints a local address; open it in your browser.
 6. `yt audio sfx apply [cut.json]` shows the picks as changes to the cut list. It writes nothing.
 7. `yt audio sfx apply [cut.json] --write` writes them. Only the `sfx` key of `cut.json` changes.
@@ -22,6 +23,9 @@ Each cue of the cut, at its timeline time, with the file, gain and pitch. You ca
 - It plays the preview without the library cues, and plays the cues itself in the page. Meme sounds stay in the preview and are not edited there.
 - The cues follow the video's volume and mute. The video plays at normal speed only, since the cues are timed for it.
 - After a swap, `Back to the cut's sound` puts the cue's original sound back, so you can compare the two.
+- Each cue has a `Story moment` field: the few words that say what it marks. A new cue needs one before a sound can be used, and `yt cut lint` fails a cue without one. A moment typed here is saved with the cue and written by `apply --write`.
+- The sound plan's proposed cues are dashed green marks on the lane. Click one to open it as a new cue with its moment and role filled in; its candidates come first in the alternatives, marked `(proposed)`. Use makes it a cue, and its dashed mark goes. A proposed cue you don't use is not written anywhere.
+- Under the lane, the budget (`audio.sfx.budget`): the effects in the cut against how many it may have, then one box per minute with its count and its cap (6 in the first minute, 8 after). A minute over its cap is red. Meme cues and cues with a `sound-budget` waiver are not counted. See [add-sound-cues](add-sound-cues.md#the-budget).
 - It refuses when the normal preview is missing or stale, and says to run `yt build` first.
 - It saves every change as you make it, and the last change is saved when you close it.
 - It listens on `127.0.0.1` only, on a random address, and stops after 60 idle minutes (`audio.sfx.studio.idleMinutes`). `--port` picks a port; the default lets the system choose one.
@@ -61,6 +65,7 @@ To give it the id, run `yt audio sfx add <the filed file> --source epidemic --id
 
 - The library: `~/Movies/yt/sfx` (`audio.sfx.library`). Filed downloads sit in `inbox/<source>/` with a licence record each in `inbox/manifest.json`. The index is `index.json`.
 - The cue folder: `~/Movies/yt/sfx/assets` (`audio.sfx.dir`). A cue's `file` is a name in this folder. A sound you pick from the library is copied here when you run `apply --write`. The first `apply --write` makes the folder, so a new Mac has none until then.
+- The sound plan: `<output>/audio/sfx-proposal.json`, per video, from `/yt:sfx`. `yt audio sfx moments` counts it with the cut's own cues. It carries the cut's stamp; after a retime, tighten or beat change, `moments` and the studio say the plan is old (its times may be off), and `/yt:sfx` makes a new one.
 - The picks: `<output>/audio/sfx-picks.json`, per video. When a new set replaces old picks, the old file is moved aside to `sfx-picks.old-<YYYYMMDD-HHMMSS>.json`. Nothing is overwritten.
 - The licence list: `assets/sfx/SOURCES.md` in the foundation repo.
 

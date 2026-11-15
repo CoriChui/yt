@@ -23,6 +23,7 @@ import { readSfx } from '../../audio/lib/sfx.mjs';
 import { memeDir } from '../../meme/lib/vault.mjs';
 import { readMusic } from './music.mjs';
 import { readScreens } from './screen.mjs';
+import { voiceRunProblems } from './voice-runs.mjs';
 import { beatFrames, beatWhere, fmtTimeline, parseTime, rawStarts, timelineStarts } from './timeline.mjs';
 
 export { parseTime };
@@ -86,6 +87,9 @@ export function readCut(cut, { config = null } = {}) {
       if (typeof b.ownSound !== 'boolean') problems.push(`${where}: ownSound must be true or false`);
       else if (b.ownSound) base.ownSound = true;
     }
+    // a run-on line (lib/voice-runs.mjs): its time runs on over the next voiceSpan beats, or it continues the line before
+    if (Number.isInteger(b?.voiceSpan)) base.voiceSpan = b.voiceSpan;
+    if (b?.voiceContinues === true) base.voiceContinues = true;
     // the story tags the dynamic music follows (peak: a reveal or result; shows: "explain" makes it quieter under speech)
     if (typeof b?.peak === 'string') base.peak = b.peak;
     if (typeof b?.shows === 'string') base.shows = b.shows;
@@ -126,6 +130,7 @@ export function readCut(cut, { config = null } = {}) {
       problems.push(`${where}: ${e.message}`);
     }
   });
+  for (const { i, message } of voiceRunProblems(cut.beats)) problems.push(`beat ${i + 1}${cut.beats[i]?.label ? ` "${cut.beats[i].label}"` : ''} at ${fmtTimeline(starts[i]?.start ?? 0)}: ${message}`);
   // the music bed under the beats (lib/music.mjs)
   const music = readMusic(cut.music, media, beats.length, problems, { beatsSec: beats.map((b) => beatFrames(b, clockFps) / clockFps) });
   // the sound cues, placed by timeline time (tools/audio/lib/sfx.mjs), on a timeline of whole frames

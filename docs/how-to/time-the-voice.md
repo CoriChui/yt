@@ -20,10 +20,25 @@ Every output goes to `<output>/audio/`. Nothing is written into `voice/` or anot
 9. `yt audio times` writes the start of each script word for the motion shots: see [Word times for scenes](#word-times-for-scenes). `yt build` runs it after the picture check.
 10. `yt cut preview --focus`, then `yt build`.
 
+## A line that runs on across beats
+
+Some lines don't fit "one line, one beat". The editor marks them in `cut.json`. yt never guesses one from a voiced beat followed by silent ones, so a cut list without these fields plays exactly as before.
+
+- One line over several shots: put `"voiceSpan": 3` on the voiced beat, and its line's time runs on through the next 3 beats (1 to 8). Those beats are its group. They can't have a voice line of their own and can't be `ownSound`, so a line never talks over the artifact's own sound. `readCut` names both beats when one is wrong, and a span past the last beat.
+- One sentence split across a cut: give each half its own beat and put `"voiceContinues": true` on the second. The beat right before it must be voiced, or be the last beat of a voiced beat's group. The two halves are one reading.
+
+What changes, all in `tools/roughcut/lib/voice-runs.mjs` terms:
+
+- `yt audio script` measures words a minute over the whole group, and a pair over both beats. A beat inside a group is flagged `runs on`, not `silent`.
+- `yt audio retime` fits the line against the frames of all its beats. A growth is shared in proportion to their lengths, each beat capped by its own source. Slices of one recording play slower instead, one speed for all of them, down to `audio.fit.minSpeed`. `voiceAt` goes on the first beat only.
+- A pair sounds like one sentence: no tail air after the first half, and the second half starts `audio.joinGapSec` (0.1 s) after the first half's last word. The picture cut stays where the editor put it, so the second half can start a little before or after it.
+- Captions run across the cut inside a group or a pair. `yt audio tighten` closes the pause on the group's last beat. The booth gives the reader the group's time and shows a pair as one card with the cut marked.
+- Both fields are in the beat fingerprint once set, so moving voice across beats makes the owner's approval stale.
+
 ## What the voice changes in the build
 
 - `yt cut timeline` puts the voice on its own audio track: one piece per voiced beat, starting `voiceAt` into the beat.
-- `yt cut preview` plays the same pieces. The clips' own sound drops by `audio.duckDb` (-12 dB) while the voice speaks. A preview older than the recording or `<output>/audio/retime.json` is stale for the gate, so the loudness check always hears the voice. With no `voice.file` the preview is the clips alone.
+- `yt cut preview` plays the same pieces. The clips' own sound drops by `audio.duckDb` (-12 dB) under the heard words, with the music's duck ramps, and the Resolve timeline bakes the same curve ([import-into-resolve.md](import-into-resolve.md#the-clips-own-sound-under-the-voice)). A preview older than the recording or `<output>/audio/retime.json` is stale for the gate, so the loudness check always hears the voice. With no `voice.file` the preview is the clips alone.
 - The `captions` step of `yt build` rebuilds `captions.srt` once retime has run. The timeline draws it onto a transparent video on a track above the picture, named "Captions (temporary)", because a script cannot place a subtitle clip in Resolve. Turn the track off in Resolve to hide it. `yt cut timeline --no-captions` leaves it out.
 - Until the real voice exists, keep the clips' sound flat. Do not bake in a duck for a voice that is not there: it makes a loudness step at a cut. The QA rule `loudness-step` reads the level of neighbouring beats. It warns while `loudness.maxStepLu` in config is `null`, and errors above the limit once one is set.
 
