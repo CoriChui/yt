@@ -11,7 +11,7 @@
 // frame the profile renders, the shot's length, the look (config look.motion, or the shot's own theme), media
 // ({ name: absolute path inside the project }; the copies are already there, so build can read a clip's length or a
 // picture's size) and scratch (an empty folder outside the project, removed after the shot, for files the scene makes
-// and hands back as { file }). build may also return sound: { media, rate } (a media name of the props and its playback
+// and hands back as { file }), and rules: true on a section's first shot (the kit page prints the section rules). build may also return sound: { media, rate } (a media name of the props and its playback
 // rate). The scene writes width, height, fps and seconds into its HTML: the engine takes the
 // size from the composition. It never returns a file at a media path.
 import { spawnSync } from 'node:child_process'
@@ -155,7 +155,7 @@ export async function renderHfShot({ t, still, profile, hfDir, publicDir, worker
     if (typeof mod.build !== 'function') fail(`scene ${t.comp} has no build(props, ctx) export`)
     let built
     try {
-      built = await mod.build(t.props, { ...frame, seconds, look: t.props.theme, media, scratch })
+      built = await mod.build(t.props, { ...frame, seconds, look: t.props.theme, media, scratch, ...(t.props.rules === true ? { rules: true } : {}) })
     } catch (e) {
       fail(`scene ${t.comp} could not build: ${firstLines(e?.message ?? e)}`)
     }
