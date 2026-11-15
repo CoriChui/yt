@@ -1113,3 +1113,67 @@ As parts A to C, plus: no Remotion Focus file is written over; the Remotion Focu
 - [ ] Check OBS is not recording. Render the real sample Focus shot (sample output `focus/S02-96aaaa12`, read only) as a 4K 60 fps final on both engines and the synthetic clip with blur boxes; record times; fail the stage if HyperFrames is over twice Remotion.
 - [ ] Render one 4K still at 2 s on both engines into `~/Movies/yt/_stage-sheet/06-focus/` beside each other (sheet.png, notes.txt).
 - [ ] Docs say Focus renders on HyperFrames, how `fx.engine` works and that old Remotion files keep their names. `npm test` green, commit.
+
+---
+
+# Remotion phase-out, part E: flip the default (stage 6)
+
+**Scope:** spec stage 6 only. Stage 7 (delete Remotion) is not in this part.
+
+**Goal:** A shot with no `engine` renders on HyperFrames. An explicit `"engine": "remotion"` still renders on Remotion. The fingerprint treats a missing engine as `hyperframes`, so every approval on a beat with a motion shot goes stale once, and never shows approved on a changed picture. KitPreview is retired. `sample/motion.json` is re-rendered through `yt motion render`. The release video's 3 StandIn drafts and the motion-design-comparison list are checked against the HyperFrames fit refusals, read only.
+
+**Architecture:** One helper, `shotEngine(shot)` in `tools/motion/lib/engine.mjs`, answers `'remotion'` for an explicit remotion and `'hyperframes'` for everything else. Every reader of `shot.engine` (render.mjs, shots.mjs, the QA guards, the glyph lint, the strip lookup, cut-hash.mjs) goes through it, so the default lives in one place. Render keys do not change: a Remotion key is what it was, a HyperFrames key already names its engine.
+
+**Spec:** `workspace/features/remotion-phase-out/spec.md`, stage 6 and "Calls made for the builder" (`"engine": "remotion"`).
+
+## Global Constraints
+
+As parts A to D, plus: nothing in `sample/` is touched except the one re-render of `sample/motion.json` through `yt motion render`; the release video and motion-design-comparison folders are read only; no StandIn draft is re-rendered; nes-rebuild is not edited.
+
+## Review Focus
+
+1. A motion list written before engines existed (no `engine` anywhere) renders with no edit, and every shot comes out on HyperFrames. (Task 38.)
+2. The fingerprint of a beat with a motion shot and no engine differs from the one it had on Remotion, an explicit `"engine": "remotion"` keeps the old fingerprint, and a beat with no shot keeps its fingerprint. A stored approval made before the flip reads as stale. (Task 39.)
+3. QA picks the HyperFrames path for a shot with no engine (late-element, heading-overlap, glyph lint, reference strip) and the Remotion path only for an explicit remotion. (Task 38.)
+
+## Decisions this part makes
+
+- **Fingerprint.** `engine: 'hyperframes'` is written into the shot part of a beat's hash whenever the shot resolves to HyperFrames (missing or explicit). An explicit `remotion` writes nothing, as before. So a list with no engine and an old approval goes stale, a list that says `"engine": "remotion"` keeps its approval (the picture did not change), and `"engine": "hyperframes"` written out keeps the hash it had.
+- **Unknown engine.** Still refused by render.mjs with the same sentence. The helper does not judge it; it passes the value on so the refusal stays in one place.
+- **Retiring KitPreview.** `src/kit/Preview.tsx`, its Root entry and the two doc lines go. The kit pieces it showed (Wire, Mark, the transitions) stay until stage 7 removes `src/`.
+
+### Task 38: The default flips
+
+**Files:** `tools/motion/lib/engine.mjs` (new), `tools/motion/render.mjs`, `tools/motion/lib/shots.mjs`, `tools/roughcut/lib/qa-guards.mjs`, `tools/roughcut/lib/qa-glyphs.mjs`, `tools/roughcut/qa.mjs`, tests `tools/motion/test/engine.test.mjs` (new) and the existing tests that took Remotion as the default.
+
+**Interfaces:** `shotEngine(shot): 'hyperframes' | 'remotion' | <any other string, as written>`; `isHfShot(shot): boolean`.
+
+- [ ] Failing tests: `shotEngine` of `{}`, `{engine: undefined}`, `{engine: 'hyperframes'}` is hyperframes, of `{engine: 'remotion'}` is remotion; `lookFor` and `shotProps` give a shot with no engine the 06 overlay; `qa-guards` `isHf` is true for a shot with no engine and false for explicit remotion; `outlineSources` reads the scene folder for a shot with no engine; `render.mjs --keys` on a list with no engine gives keys that name `hyperframes`, and an explicit remotion gives the key it had before (pinned); a bad engine is refused with the old sentence.
+- [ ] Implement, then run `npm test`: every other test that relied on a Remotion default gets `"engine": "remotion"` written in (it is testing Remotion), never a changed expectation. Commit.
+
+### Task 39: The fingerprint
+
+**Files:** `tools/roughcut/lib/cut-hash.mjs`, test `tools/roughcut/test/cut-hash.test.mjs`, the header comment of `cut-hash.mjs`.
+
+- [ ] Failing tests, both ways: (a) a beat whose picture changes goes stale: no engine now differs from the old no-engine hash (pinned), explicit remotion equals the old hash, explicit hyperframes equals no engine; (b) nothing shows approved on a changed picture: an approval file written with the old hashes, checked against the same list now, names the beats with a motion shot as stale and keeps the beats with no shot current; run it through the real approval check used by the storyboard and the build, not only `beatHashes`.
+- [ ] Implement, run the two files, commit.
+
+### Task 40: KitPreview retired
+
+**Files:** `tools/motion/src/kit/Preview.tsx` (delete), `tools/motion/src/Root.tsx`, `tools/motion/test/scenes.test.mjs`, `docs/how-to/make-a-motion-scene.md`, `skills/motion-craft/SKILL.md`.
+
+- [ ] Failing test: the Remotion composition list has no `KitPreview`. Remove the file, the Root entry and the doc lines. `npm test` green, commit.
+
+### Task 41: Docs, schema and skills
+
+**Files:** `docs/how-to/render-motion-graphics.md`, `docs/how-to/make-a-motion-scene.md`, `skills/motion-craft/SKILL.md`, `skills/video-qa/SKILL.md`, `skills/3d/SKILL.md`, any line that says a shot without `engine` is Remotion.
+
+- [ ] Docs say: no `engine` means HyperFrames; `"engine": "remotion"` is the way back until Remotion is removed; approvals on beats with a motion shot go stale once at the flip. Grep for "without `engine`", "Remotion shot, as before" and similar. `npm test` green, commit.
+
+### Task 42: Sample re-render and the two read-only checks
+
+**Files:** none changed except `sample/motion.json`'s own render output through `yt motion render`; the ledger.
+
+- [ ] Check OBS is not recording. Run `yt motion render` on `sample/motion.json` (1 Card). Check `git status` shows no changed or deleted tracked file under `sample/` (the render output is ignored output) and name what it wrote.
+- [ ] Copy the release video's `motion.json` and the motion-design-comparison motion lists to the scratchpad (read only), run `render.mjs --keys` there (no render) and report every refusal per shot. Do not render the three StandIn drafts.
+- [ ] Ledger line for each result. Commit.
