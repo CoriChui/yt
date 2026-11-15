@@ -4,10 +4,15 @@
 // the line has no `at` and every word was heard, else they follow the line's start 0.06 s apart. Positions come from
 // contentArea and stack; the font ratio is the embedded face's. Every word reveals on
 // the frame pinned from the old scene (test/hf-lines.test.mjs).
+//
+// The 06 devices (hf/_shared/devices.mjs): a line with a `value` is a dot leader (its words, dots that race right, the
+// value snapping in, in the `valueTone` colour); a line `{ fails: n }` is an F row of n fail marks, from the line's start
+// 0.08 s apart, with no text and no voice words. Both are one row.
 import { contentArea } from '../../lib/heading.mjs'
 import { onVoice, startsFor } from '../../lib/kit/timing.mjs'
 import { mergeTokens } from '../../lib/kit/tokens.mjs'
 import { stack } from '../../lib/layout.mjs'
+import { FAIL_ROW, LEADER_ROW, failRowHtml, leaderHtml } from '../_shared/devices.mjs'
 import { headingHtml, kitFiles, kitPage, surfaceHtml, wordsHtml } from '../_shared/kit.mjs'
 import { lookOf, ratioOf } from '../_shared/look.mjs'
 
@@ -20,6 +25,10 @@ const WORD_STEP = 0.06
 const LEFT = 200
 const WIDTH = 1520
 const PAD = 64 // the card's padding round the lines
+/** whether a line is an F row ({ fails: n }) */
+const isFails = l => l?.fails !== undefined
+/** whether a line is a dot leader (it has a value) */
+const isLeader = l => l?.value !== undefined && !isFails(l)
 const SAFE = 64 // the white card keeps this far off the frame's top and bottom
 
 /**
@@ -33,6 +42,8 @@ function lineTimes(props, tokens) {
   const lead = mergeTokens(tokens).stagger.voiceLead
   let from = 0
   return lines.map((l, i) => {
+    // an F row says nothing: it takes no voice words and starts at its own at, else one step on
+    if (isFails(l)) return { at: l.at ?? 0.25 + i * step, starts: undefined }
     const found = startsFor(l.text, times, from)
     from = found.next
     const voice = found.starts.find(s => s !== undefined)
@@ -53,7 +64,7 @@ export function revealPlan(props, tokens) {
   return {
     words: [
       ...(heading && String(heading).trim() ? words(heading, HEADING_AT, HEADING_STEP) : []),
-      ...lines.flatMap((l, i) => words(l.text, plan[i].at, WORD_STEP, plan[i].starts)),
+      ...lines.flatMap((l, i) => (isFails(l) ? [] : words(l.text, plan[i].at, WORD_STEP, plan[i].starts))),
     ],
   }
 }
@@ -71,19 +82,44 @@ export function voiceWords(props, tokens) {
   const lines = props.lines ?? []
   const plan = lineTimes({ ...props, lines }, tokens)
   // the first word starts with its line, which `itemTimes` already reports
-  return lines.flatMap((l, i) => (plan[i].starts ? String(l.text).split(' ').map((w, j) => ({ text: w, at: plan[i].starts[j] ?? plan[i].at })).slice(1) : []))
+  return lines.flatMap((l, i) => (!isFails(l) && plan[i].starts ? String(l.text).split(' ').map((w, j) => ({ text: w, at: plan[i].starts[j] ?? plan[i].at })).slice(1) : []))
+}
+
+/**
+ * The text a line is laid out as: its own text; a leader's label, four dots and value as one piece that never breaks; an
+ * F row's marks with a space between.
+ */
+const layoutText = l => (isFails(l) ? Array.from({ length: l.fails }, () => 'F').join(' ') : isLeader(l) ? `${l.text} .... ${l.value}`.replace(/\s+/g, '_') : l.text)
+
+/**
+ * Where the card and each line go: the blue stage's card SAFE px off the frame, and the stack that fills it less PAD all
+ * round, set bigger when the list is short. `look` gives the face's width ratio.
+ */
+export function linesLayout(props, look) {
+  const { heading, lines } = props
+  const area = contentArea(heading)
+  const y0 = Math.max(area.y0, SAFE)
+  const card = { x: LEFT - PAD, y: y0, w: WIDTH + 2 * PAD, h: Math.min(area.y1, 1080 - SAFE) - y0 }
+  const boxes = stack(lines.map(layoutText), { w: WIDTH, h: card.h - 2 * PAD, margin: 0, grow: true, ratio: ratioOf(look, 'font') })
+  return { card, boxes }
+}
+
+/** The leader and F-row lines that would take more than one row, as sentences (empty when every one fits). */
+export function oneRowProblems(props, look) {
+  const { boxes } = linesLayout(props, look)
+  return props.lines.flatMap((l, i) => ((isLeader(l) || isFails(l)) && boxes[i].rows > 1
+    ? [`lines[${i}] has ${isFails(l) ? 'fails' : 'a value'}, so it is one row, and it does not fit one row at its size: ${isFails(l) ? 'use fewer marks' : 'shorten the label or the value'}`]
+    : []))
 }
 
 export async function build(props, ctx) {
   const { heading, lines } = props
   const serif = Boolean(lookOf(ctx.look).serifFace) // the blue stage's accent face, when the look has one
   for (const [i, l] of lines.entries()) if (l.tone !== undefined && !TONES.includes(l.tone)) throw new Error(`Lines: lines[${i}].tone "${l.tone}" is one of ${TONES.join(', ')}`)
-  // the blue stage: one white card behind the lines, SAFE px off the frame; the stack fills the card less PAD all round, set
-  // bigger when the list is short. The card is a sibling before the lines, so no word fades with it.
-  const area = contentArea(heading)
-  const y0 = Math.max(area.y0, SAFE)
-  const card = { x: LEFT - PAD, y: y0, w: WIDTH + 2 * PAD, h: Math.min(area.y1, 1080 - SAFE) - y0 }
-  const boxes = stack(lines.map(l => l.text), { w: WIDTH, h: card.h - 2 * PAD, margin: 0, grow: true, ratio: ratioOf(ctx.look, 'font') })
+  const wide = oneRowProblems(props, ctx.look)
+  if (wide.length) throw new Error(`Lines: ${wide.join('; ')}`)
+  // the card is a sibling before the lines, so no word fades with it
+  const { card, boxes } = linesLayout(props, ctx.look)
   const plan = lineTimes(props, props.tokens)
   const body = [
     headingHtml(heading, { at: HEADING_AT, look: ctx.look }),
@@ -94,9 +130,24 @@ export async function build(props, ctx) {
       const style = [
         'position:absolute', `left:${LEFT}px`, `width:${WIDTH}px`, `top:${boxes[i].y + card.y + PAD}px`,
         ...(accent ? [] : [`color:var(--c-${l.tone ?? 'ink'})`]), `font-size:${boxes[i].size}px`, 'line-height:1.25', ...(accent ? [] : ['font-weight:500']),
+        ...(isLeader(l) ? LEADER_ROW : isFails(l) ? FAIL_ROW : []),
       ]
-      return `<div class="line${accent ? ' accent' : ''}" style="${style.join(';')}">${wordsHtml(l.text, { at: plan[i].at, starts: plan[i].starts, step: WORD_STEP })}</div>`
+      return `<div class="line${accent ? ' accent' : ''}" style="${style.join(';')}">${lineHtml(l, plan[i])}</div>`
     }),
   ].join('')
   return { files: { 'index.html': kitPage(ctx, { tokens: props.tokens, body }), ...(await kitFiles()) } }
+}
+
+/** When a line's last word starts, from its plan (the voice's times, else its start plus one word step a word). */
+const lastWordAt = (l, p) => {
+  const n = String(l.text).split(' ').length
+  return p.starts?.[n - 1] ?? p.at + (n - 1) * WORD_STEP
+}
+
+/** The inside of one line: its words; a leader's words, dots and value; or an F row's marks. */
+function lineHtml(l, p) {
+  if (isFails(l)) return failRowHtml(l.fails, p.at)
+  const words = wordsHtml(l.text, { at: p.at, starts: p.starts, step: WORD_STEP })
+  if (!isLeader(l)) return words
+  return leaderHtml({ label: words, value: l.value, tone: l.valueTone ?? 'number', lastWordAt: lastWordAt(l, p) })
 }

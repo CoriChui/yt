@@ -9,6 +9,8 @@ import { deckFitProblems } from '../hf/Deck/scene.mjs'
 import { notesFitProblems } from '../hf/Notes/scene.mjs'
 import { standInFitProblems } from '../hf/StandIn/scene.mjs'
 import { quoteTooLong } from '../hf/Quote/scene.mjs'
+import { oneRowProblems } from '../hf/Lines/scene.mjs'
+import { MAX_FAILS, VALUE_TONES } from '../hf/_shared/devices.mjs'
 import { markedWords, paceOf, timesOk } from './quoteMarks.mjs'
 import { sheetRows } from './notesText.mjs'
 import { MAX_PANES, footageRefs } from './standin.mjs'
@@ -40,7 +42,8 @@ const BASE = {
   Lines(p, bad) {
     if (!Array.isArray(p.lines) || p.lines.length < 1 || p.lines.length > 6) return bad('needs 1 to 6 lines')
     p.lines.forEach((l, i) => {
-      if (!isStr(l?.text)) bad(`lines[${i}] needs text`)
+      // an F row ({ fails: n }) has no text
+      if (!isStr(l?.text) && l?.fails === undefined) bad(`lines[${i}] needs text`)
       if (l?.at !== undefined && !isNum(l.at)) bad(`lines[${i}].at must be a number (seconds)`)
     })
   },
@@ -222,14 +225,31 @@ const HF_CHECKS = {
   // one to six lines that stack one at a time, on the voice's word times (hf/Lines/scene.mjs)
   // The base Lines checks run first. On top: a heading that is not text, a step that is set but is not 0 or more seconds, a tone
   // the look does not know, and the glyph check. A step left out or null is fine.
+  // The 06 devices: a value makes a line a dot leader (valueTone colours the value), and { fails: n } is an F row of n
+  // marks with no text. Each is one row, so one that would wrap is refused at the look's face.
   Lines(p, bad) {
-    BASE.Lines(p, bad)
+    const n = []
+    const say = m => { n.push(m); bad(m) }
+    BASE.Lines(p, say)
     if (!Array.isArray(p.lines)) return
+    const tones = Object.keys(VALUE_TONES)
     p.lines.forEach((l, i) => {
-      if (l?.tone !== undefined && !TONES.includes(l.tone)) bad(`lines[${i}].tone is one of ${TONES.join(', ')}`)
+      if (l?.tone !== undefined && !TONES.includes(l.tone)) say(`lines[${i}].tone is one of ${TONES.join(', ')}`)
+      if (l?.fails !== undefined) {
+        if (!(Number.isInteger(l.fails) && l.fails >= 1 && l.fails <= MAX_FAILS)) say(`lines[${i}].fails is a whole number from 1 to ${MAX_FAILS}`)
+        if (l.text !== undefined || l.value !== undefined) say(`lines[${i}] is an F row (fails), so it has no text or value`)
+        return
+      }
+      if (l?.value !== undefined && typeof l.value !== 'string') say(`lines[${i}].value is text`)
+      if (l?.valueTone !== undefined && l?.value === undefined) say(`lines[${i}].valueTone needs a value`)
+      else if (l?.valueTone !== undefined && !tones.includes(l.valueTone)) say(`lines[${i}].valueTone is one of ${tones.join(', ')}`)
     })
-    headingAndStep(p, bad)
-    for (const m of glyphProblems(p, textsOf(p))) bad(m)
+    headingAndStep(p, say)
+    const texts = textsOf(p)
+    p.lines.forEach((l, i) => { if (l?.fails === undefined) texts.push([`lines[${i}].value`, l?.value, 'font']) })
+    for (const m of glyphProblems(p, texts)) say(m)
+    // the one-row rule needs a shape it can lay out
+    if (!n.length) for (const m of oneRowProblems(p, p.theme)) bad(m)
   },
   // who said it and the words, a few at a time, then the chosen phrases light (hf/Quote/scene.mjs)
   // The base Quote checks run first. On top: a phrase that is not text. A tone that is not a look colour, when there is a
