@@ -127,6 +127,17 @@ test('a cover paints its box in its own colour, and one with no colour in the st
   assert.equal(px(500, 300), '101010', 'the 06 stage colour')
 })
 
+test('the pane dim covers everything outside the target pane in the stage colour and leaves the pane as it was', LONG, () => {
+  const dir = tmp()
+  const clip = counterClip(dir, 1)
+  const list = videoOf(dir, [{ name: 'p', props: plain(clip, { seconds: 1, samples: [{ t: 0, ...still, cam: { s: 1, tx: 0, ty: 0 }, frame: { x: 320, y: 0, w: 320, h: 360 } }] }) }])
+  render(list, ['--still', '--at', '0.5'])
+  const out = path.join(dir, 'out', 'p@0.5.png')
+  const px = (x, y) => spawnSync('ffmpeg', ['-v', 'error', '-i', out, '-vf', `crop=1:1:${x}:${y}`, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { maxBuffer: 1 << 20 }).stdout.toString('hex')
+  assert.equal(px(100, 300), '101010', 'outside the pane')
+  assert.ok(mad(grey(out, '300:340:330:10')[0], grey(clip, '300:340:330:10')[15]) < 3, 'inside the pane the footage shows')
+})
+
 test('the camera moves the footage: a 2x push-in on the centre shows the centre of the source frame', LONG, () => {
   const dir = tmp()
   const clip = counterClip(dir, 1)
