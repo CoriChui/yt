@@ -160,10 +160,11 @@ test('gate: a scene far from its reference strip gets reference-distance (warnin
   assert.equal(readStrip(path.join(refs, 'lines.json')).frames.length, same.frames.length);
 });
 
-test('strips: a HyperFrames shot reads <scene>.hyperframes.json and a Remotion shot <scene>.json; both exist for the six strip scenes', () => {
+test('strips: a shot with no engine reads <scene>.hyperframes.json and an explicit remotion shot <scene>.json; both exist for the six strip scenes', () => {
   for (const scene of ['Deck', 'Doodle', 'Lines', 'Notes', 'Picture', 'Quote']) {
     const hf = stripFile(scene, { engine: 'hyperframes' });
-    const rm = stripFile(scene);
+    assert.equal(stripFile(scene), hf, `${scene}: no engine is HyperFrames`);
+    const rm = stripFile(scene, { engine: 'remotion' });
     assert.ok(hf && hf.endsWith(`${scene.toLowerCase()}.hyperframes.json`), scene);
     assert.ok(rm && rm.endsWith(`${scene.toLowerCase()}.json`) && rm !== hf, scene);
     const strip = readStrip(hf);

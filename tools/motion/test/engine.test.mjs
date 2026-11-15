@@ -59,7 +59,7 @@ test('--keys: a list with no engine keys on HyperFrames, an explicit remotion ke
 })
 
 test('an unknown engine is refused with the old sentence', () => {
-  const r = spawnSync(process.execPath, [RENDER, video([{ name: 'c', composition: 'Card', engine: 'blender', props: { seconds: 2, lines: [{ text: 'Hi' }] } }]), '--keys'], { encoding: 'utf8' })
+  const r = spawnSync(process.execPath, [RENDER, video([{ name: 'c', composition: 'Card', engine: 'blender', props: { seconds: 2, lines: [{ text: 'Hi' }] } }]), '--still'], { encoding: 'utf8' })
   assert.notEqual(r.status, 0)
   assert.match(r.stderr, /c: engine is "remotion" or "hyperframes", not "blender"/)
 })

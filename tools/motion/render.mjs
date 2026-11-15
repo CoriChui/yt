@@ -142,7 +142,7 @@ export async function main(args, { hfVersions = installedHfVersions } = {}) {
   const shots = [] // for timings.jsonl: each shot's seconds, frames, whether it was kept, and why it re-rendered
   const { list, config, rel, out, cut } = openList(listFile)
   // --keys renders nothing, so it stays allowed while OBS records
-  if (!args.includes('--keys') && isRecording(config, list.video ?? findProjectRoot(path.dirname(listFile)))) fail('OBS is recording; this renders with Remotion and ffmpeg and would make the recording stutter. Run it after yt rec stop.')
+  if (!args.includes('--keys') && isRecording(config, list.video ?? findProjectRoot(path.dirname(listFile)))) fail('OBS is recording; this render would make the recording stutter. Run it after yt rec stop.')
   const oi = args.indexOf('--only')
   const only = oi >= 0 ? args[oi + 1].split(',') : null
   const still = args.includes('--still')
@@ -194,14 +194,17 @@ export async function main(args, { hfVersions = installedHfVersions } = {}) {
     const keys = {}
     for (const shot of list.shots) {
       // a shot the checks refuse gets no key and its reason, so the other shots keep theirs (a render still stops on it)
+      let d, f
       try {
-        const d = prepare(shot, 'draft')
-        const f = prepare(shot, 'final')
-        keys[shot.name] = { draft: keyOf(d, 'draft'), final: keyOf(f, 'final'), still: { draft: keyOf(d, 'draft', lastFrame(d)), final: keyOf(f, 'final', lastFrame(f)) } }
+        d = prepare(shot, 'draft')
+        f = prepare(shot, 'final')
       } catch (e) {
         if (!(e instanceof MotionError)) throw e
         keys[shot.name] = { refused: e.message }
+        continue
       }
+      // keying stays fatal: an install that differs from the pins is not one shot's fault
+      keys[shot.name] = { draft: keyOf(d, 'draft'), final: keyOf(f, 'final'), still: { draft: keyOf(d, 'draft', lastFrame(d)), final: keyOf(f, 'final', lastFrame(f)) } }
     }
     console.log(JSON.stringify(keys))
     return true

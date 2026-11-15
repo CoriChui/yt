@@ -26,7 +26,7 @@ test('render refuses while OBS records, before any render output exists', () => 
   const { dir, out } = video(true)
   const r = motion(dir)
   assert.notEqual(r.status, 0)
-  assert.match(r.stderr, /OBS is recording; this renders with Remotion and ffmpeg and would make the recording stutter\. Run it after yt rec stop\./)
+  assert.match(r.stderr, /OBS is recording; this render would make the recording stutter\. Run it after yt rec stop\./)
   assert.equal(fs.existsSync(path.join(out, 'motion')), false)
 })
 

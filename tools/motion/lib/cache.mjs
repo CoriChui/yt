@@ -211,7 +211,8 @@ export const stable = (v) =>
 /** What of a profile changes the picture. */
 const profileParts = (p) => [p.name, p.scale, p.bitrate ?? null, p.crf ?? null, p.preset ?? null, p.jpegQuality ?? null];
 
-// engine: 'remotion' (the default) or 'hyperframes'. A HyperFrames key also takes hfDir (the scenes folder) and
+// engine: 'hyperframes', or 'remotion' (also what no engine here means: render.mjs names the engine only for a HyperFrames key, and a
+// shot with no engine of its own is a HyperFrames shot, see lib/engine.mjs). A HyperFrames key also takes hfDir (the scenes folder) and
 // versions (hfVersions(): the installed engine, libraries and esbuild); its profile part adds the encoder preset.
 const isHf = (engine) => {
   if (engine === 'hyperframes') return true;
