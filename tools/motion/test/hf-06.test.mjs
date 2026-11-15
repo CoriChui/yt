@@ -114,7 +114,7 @@ test('a line that fitted in Inter shrinks or wraps in Martian Mono by the same r
 import { markedRuns } from '../lib/quoteMarks.mjs'
 
 async function quotePage(over, look06 = true) {
-  const shot = { name: 's', composition: 'Quote', engine: look06 ? 'hyperframes' : undefined, props: { seconds: 4, who: 'Agent', text: 'The fix is one line: check the length first.', highlight: ['one line:'], ...over } }
+  const shot = { name: 's', composition: 'Quote', engine: look06 ? 'hyperframes' : 'remotion', props: { seconds: 4, who: 'Agent', text: 'The fix is one line: check the length first.', highlight: ['one line:'], ...over } }
   const p = shotProps({ shots: [shot] }, shot, { config, cut: null })
   return (await buildQuote(p, { width: 1920, height: 1080, fps: 30, seconds: 4, look: p.theme })).files['index.html']
 }

@@ -110,6 +110,6 @@ test('HyperFrames: a 60 character heading fits one row in Inter but wraps in the
   assert.deepEqual(only(r, 'heading-overlap').map((f) => [f.beat, f.severity]), [[2, 'error']]);
   assert.match(only(r, 'heading-overlap')[0].evidence, /wraps to 2 rows/);
   // the same heading on a Remotion shot is not flagged: Inter holds it on one row
-  const remotion = { shots: [{ ...motion.shots[0], engine: undefined }] };
+  const remotion = { shots: [{ ...motion.shots[0], engine: 'remotion' }] };
   assert.deepEqual(only(await gate(project({ beats: beatsList, motion: remotion })), 'heading-overlap'), []);
 });

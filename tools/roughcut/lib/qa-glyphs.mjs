@@ -9,6 +9,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { isHfShot } from '../../motion/lib/engine.mjs';
 import { closure, hfSceneFiles, sceneFile } from '../../motion/lib/cache.mjs';
 import { DEFAULT_QA } from './qa-config.mjs';
 import { components, dilate, vividMask } from './qa-marks.mjs';
@@ -117,7 +118,7 @@ const SOURCE = /\.(?:mjs|js|html|css)$/;
  */
 export function outlineSources(shot, { srcDir, hfDir }) {
   const comp = shot.composition ?? 'Card';
-  if (shot.engine === 'hyperframes') return hfSceneFiles(hfDir, comp).filter((f) => SOURCE.test(f));
+  if (isHfShot(shot)) return hfSceneFiles(hfDir, comp).filter((f) => SOURCE.test(f));
   const entry = sceneFile(srcDir, comp);
   return entry ? closure(entry) : [];
 }

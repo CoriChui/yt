@@ -66,11 +66,11 @@ function nameOf(beat, extra) {
 /**
  * The stage a focus shot stands on: { engine, shot, backdrop, edge }. A HyperFrames shot takes the look it renders with
  * (look.motion with its hf overlay, the 06 stage), so its shot box and fades match its backdrop; shot is what the shot
- * entry carries ({ engine } or nothing).
+ * entry carries ({ engine }, written out for Remotion too: a shot with no engine is HyperFrames).
  */
 export function focusStage(config, fx) {
   const engine = focusEngine(fx);
-  const shot = engine === 'hyperframes' ? { engine } : {};
+  const shot = { engine };
   const backdrop = backdropOf(lookFor(shot, 'Focus', config.look.motion).backdrop);
   return { engine, shot, backdrop, edge: edgeColor(backdrop) };
 }

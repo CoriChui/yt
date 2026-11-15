@@ -514,3 +514,11 @@ test('lintOutlines on HyperFrames scene sources: an outlined <text> and a text s
     assert.deepEqual(G.lintOutlines(files), [], comp);
   }
 });
+
+test('outlineSources: a shot with no engine reads the HyperFrames scene folder, an explicit remotion reads the .tsx', () => {
+  const real = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'motion');
+  const hf = G.outlineSources({ composition: 'Quote' }, { srcDir: path.join(real, 'src'), hfDir: path.join(real, 'hf') });
+  assert.ok(hf.some((f) => f.endsWith(path.join('hf', 'Quote', 'scene.mjs'))));
+  const rm = G.outlineSources({ composition: 'Quote', engine: 'remotion' }, { srcDir: path.join(real, 'src'), hfDir: path.join(real, 'hf') });
+  assert.ok(rm.some((f) => f.endsWith('Quote.tsx')) && !rm.some((f) => f.endsWith('scene.mjs')));
+});

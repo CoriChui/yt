@@ -31,7 +31,7 @@ test('startsFor: no times at all gives no starts, so the scene keeps its own ste
 })
 
 test('shotProps passes the kit tokens from config and the backdrop rides in the theme', () => {
-  const l = { shots: [{ name: 'a', composition: 'Lines', props: { lines: [{ text: 'x' }] } }] }
+  const l = { shots: [{ name: 'a', composition: 'Lines', engine: 'remotion', props: { lines: [{ text: 'x' }] } }] }
   const p = shotProps(l, l.shots[0], { config, cut: null })
   assert.deepEqual(p.tokens, tokensFromConfig(config.motion))
   assert.equal(p.theme.backdrop.shotHeight, 0.92)
@@ -50,7 +50,7 @@ test('shotProps reads the word hand-off for the shot, and a shot with its own ti
 
 test('shotProps: a HyperFrames shot with a partial theme gets it merged over look.motion; a Remotion shot keeps its theme as given', () => {
   const theme = { colors: { ink: '#ffffff' } }
-  const l = { shots: [{ name: 'a', engine: 'hyperframes', composition: 'Card', props: { theme } }, { name: 'b', composition: 'Card', props: { theme } }, { name: 'c', engine: 'hyperframes', composition: 'Card', props: {} }] }
+  const l = { shots: [{ name: 'a', engine: 'hyperframes', composition: 'Card', props: { theme } }, { name: 'b', composition: 'Card', engine: 'remotion', props: { theme } }, { name: 'c', engine: 'hyperframes', composition: 'Card', props: {} }] }
   const hf = shotProps(l, l.shots[0], { config, cut: null }).theme
   assert.equal(hf.colors.ink, '#ffffff')
   // the rest is look.motion with the 06 stage overlay (look.motion.hf) laid over it
@@ -87,11 +87,18 @@ test('a HyperFrames shot gets look.motion.hf over look.motion, then its own them
   assert.equal(propsOf(shotOf('hyperframes', 'Card', { colors: { ink: '#000000' } })).theme.colors.ink, '#000000')
 })
 
-test('a Remotion shot never sees look.motion.hf, so its props are as before the overlay', () => {
+test('a shot with no engine is a HyperFrames shot: it gets the 06 overlay and the overlay grain', () => {
   const p = propsOf(shotOf(null))
+  assert.equal(p.theme.colors.ink, '#f2f2f2')
+  assert.equal(p.tokens.grain, 0)
+  assert.deepEqual(p.theme, propsOf(shotOf('hyperframes')).theme)
+})
+
+test('a Remotion shot never sees look.motion.hf, so its props are as before the overlay', () => {
+  const p = propsOf(shotOf('remotion'))
   assert.equal(p.theme.colors.ink, '#ece6da')
   assert.ok(!('hf' in p.theme))
-  assert.deepEqual(p.theme, propsOf(shotOf(null), withHf(undefined)).theme)
+  assert.deepEqual(p.theme, propsOf(shotOf('remotion'), withHf(undefined)).theme)
 })
 
 test('IntoTheScreen keeps the part A look: the overlay is for the kit shots', () => {
@@ -108,7 +115,7 @@ test('without look.motion.hf a HyperFrames shot gets the part A look, with no er
 test('a HyperFrames kit shot has no grain unless its look says so; a Remotion shot keeps the config grain', () => {
   assert.equal(config.motion.grain, 0.02)
   assert.equal(propsOf(shotOf('hyperframes')).tokens.grain, 0)
-  assert.equal(propsOf(shotOf(null)).tokens.grain, 0.02)
+  assert.equal(propsOf(shotOf('remotion')).tokens.grain, 0.02)
   assert.equal(propsOf(shotOf('hyperframes', 'IntoTheScreen')).tokens.grain, 0.02)
   assert.equal(propsOf(shotOf('hyperframes'), withHf({})).tokens.grain, 0.02)
   assert.ok(!('grain' in propsOf(shotOf('hyperframes')).theme))
@@ -123,7 +130,7 @@ test('the hf overlay grain wins for a HyperFrames kit shot with its own tokens o
   assert.equal(p.tokens.stagger.voiceLead, 0.1, 'and its own numbers stay')
   const channel = { ...config, motion: { ...config.motion, tokens: { grain: 0.04 } } }
   assert.equal(propsOf(shotOf('hyperframes'), channel).tokens.grain, 0, 'motion.tokens.grain')
-  assert.equal(propsOf(shotOf(null), channel).tokens.grain, 0.04, 'Remotion keeps the channel grain')
+  assert.equal(propsOf(shotOf('remotion'), channel).tokens.grain, 0.04, 'Remotion keeps the channel grain')
   assert.equal(propsOf(shotOf('hyperframes', 'IntoTheScreen'), channel).tokens.grain, 0.04, 'IntoTheScreen too')
   // the video turns grain on in the look itself
   const on = withHf({ ...config.look.motion.hf, grain: 0.03 })

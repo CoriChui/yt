@@ -185,3 +185,10 @@ test('a null entry in lines, cards or pages does not stop the QA run on a HyperF
   assert.doesNotThrow(() => run('Deck', { cards: [null, { title: 'a' }, { title: 'b' }] }));
   assert.deepEqual(run('Notes', { pages: [null, { lines: ['a'] }] }).map((i) => i.text), ['sheet 2']);
 });
+
+test('isHf: a shot with no engine is a HyperFrames shot, only an explicit remotion is not', async () => {
+  const { isHf } = await import('../lib/qa-guards.mjs');
+  assert.equal(isHf({ composition: 'Card' }), true);
+  assert.equal(isHf({ composition: 'Card', engine: 'hyperframes' }), true);
+  assert.equal(isHf({ composition: 'Card', engine: 'remotion' }), false);
+});

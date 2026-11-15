@@ -435,7 +435,7 @@ test('a HyperFrames Focus shot is planned on the 06 stage: engine on the shot, t
   assert.equal(hf.backdrop.shotHeight, config.look.motion.backdrop.shotHeight)
   const rem = focusStage(config, { zoom: true, engine: 'remotion' })
   assert.equal(rem.engine, 'remotion')
-  assert.deepEqual(rem.shot, {})
+  assert.deepEqual(rem.shot, { engine: 'remotion' }, 'written out: a shot with no engine is HyperFrames')
   assert.equal(rem.edge.toLowerCase(), config.look.motion.backdrop.edge.toLowerCase())
 })
 

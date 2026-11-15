@@ -5,7 +5,8 @@ import { test } from 'node:test';
 import { HEADING, headingBox } from '../../motion/lib/heading.mjs';
 import { checkHeadingOverlap, overlapOf } from '../lib/qa-heading.mjs';
 
-const shot = (composition, props) => ({ name: `${composition}-1`, composition, props });
+// these shots are Remotion shots (an explicit engine: a shot with none is HyperFrames); the HyperFrames heading is tested in qa-layout.test.mjs
+const shot = (composition, props) => ({ name: `${composition}-1`, composition, engine: 'remotion', props });
 const item = (composition, props, beat = 1) => ({ beat, shot: shot(composition, props) });
 
 test('the heading box is read from the same numbers the scene draws', () => {

@@ -1,8 +1,8 @@
 // yt motion render <motion.json> [--only name,name] [--still [--at 2,5.5]] [--final] [--force] [--concurrency N] [--keys]
 //
-// Renders every shot in a motion list with Remotion, or with HyperFrames for a shot that says "engine": "hyperframes"
-// (its scene is tools/motion/hf/<composition>/scene.mjs, see lib/hf-shot.mjs; YT_MOTION_HF_DIR points at another
-// scenes folder, for tests). Both engines write the same files, keys and stills. A motion list (the video folder's motion.json):
+// Renders every shot in a motion list with HyperFrames, or with Remotion for a shot that says "engine": "remotion" (the
+// way back until Remotion is removed; lib/engine.mjs). A HyperFrames scene is tools/motion/hf/<composition>/scene.mjs, see
+// lib/hf-shot.mjs; YT_MOTION_HF_DIR points at another scenes folder, for tests). Both engines write the same files, keys and stills. A motion list (the video folder's motion.json):
 //   { "out": "", "cut": "cut.json",
 //     "defaults": { "Card": { ...props shared by all Card shots } },
 //     "shots": [ { "name": "title", "composition": "Card", "beat": 3, "props": { ... } } ] }
@@ -28,6 +28,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { isRecording } from '../../hooks/lib/context.mjs'
 import { expandHome, findProjectRoot, loadConfigOrExit } from '../core/lib/project.mjs'
 import { recordMotionRun, whyOf } from '../core/lib/timings.mjs'
+import { shotEngine } from './lib/engine.mjs'
 import { MotionError } from './lib/errors.mjs'
 import { PROFILES, assetSignature, changedParts, encodeOptions, keyFile, keyParts, partsFile, profileFile, readKey, renderKey } from './lib/cache.mjs'
 import { hfVersions as installedHfVersions } from './lib/hf.mjs'
@@ -158,7 +159,7 @@ export async function main(args, { hfVersions = installedHfVersions } = {}) {
 
   const prepare = (shot, prof) => {
     const comp = shot.composition ?? 'Card'
-    const engine = shot.engine ?? 'remotion'
+    const engine = shotEngine(shot)
     if (!ENGINES.includes(engine)) fail(`${shot.name}: engine is "remotion" or "hyperframes", not "${engine}"`)
     if (engine === 'hyperframes' && !hfSceneFile(hfDir, comp)) fail(`${shot.name}: no HyperFrames scene ${comp} (looked for ${path.join(hfDir, String(comp), 'scene.mjs')})`)
     const flag = standinFlagProblem(shot)

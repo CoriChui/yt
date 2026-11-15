@@ -6,6 +6,7 @@
 
 import { timesProp } from '../../audio/lib/word-times.mjs'
 import { beatFrames, rawSpan } from '../../roughcut/lib/timeline.mjs'
+import { isHfShot } from './engine.mjs'
 import { tokensFromConfig } from './kit/tokens.mjs'
 
 /**
@@ -36,9 +37,9 @@ function mergeDeep(base, over) {
 // IntoTheScreen keeps the look as it was: the spec leaves it out of the phase-out
 const OVERLAY_SKIP = new Set(['IntoTheScreen'])
 
-/** The overlay (look.motion.hf without its note) a shot takes, or null: a Remotion shot and IntoTheScreen take none. */
+/** The overlay (look.motion.hf without its note) a shot takes, or null: a Remotion shot (an explicit "engine": "remotion") and IntoTheScreen take none. */
 function overlayFor(shot, comp, motion) {
-  if (shot.engine !== 'hyperframes' || OVERLAY_SKIP.has(comp)) return null
+  if (!isHfShot(shot) || OVERLAY_SKIP.has(comp)) return null
   const { why, ...overlay } = isObj(motion.hf) ? motion.hf : {}
   return overlay
 }
@@ -51,7 +52,7 @@ function overlayFor(shot, comp, motion) {
  */
 export function lookFor(shot, comp, motion) {
   const { hf, ...base } = motion
-  if (shot.engine !== 'hyperframes') return shot.props?.theme ?? base
+  if (!isHfShot(shot)) return shot.props?.theme ?? base
   const { grain, ...overlay } = overlayFor(shot, comp, motion) ?? {}
   return mergeDeep(mergeDeep(base, overlay), shot.props?.theme)
 }

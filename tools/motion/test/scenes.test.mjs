@@ -71,7 +71,7 @@ test('the look from config carries the hand face and the paper colours the Notes
 })
 
 test('a shot of a generic scene gets the theme, the frame and its props from the list, media kept as written', () => {
-  const l = { shots: [{ name: 'q', composition: 'Quote', props: { text: 'Words', who: 'Agent', source: 'a log', seconds: 4 } }] }
+  const l = { shots: [{ name: 'q', composition: 'Quote', engine: 'remotion', props: { text: 'Words', who: 'Agent', source: 'a log', seconds: 4 } }] }
   const p = shotProps(l, l.shots[0], { config, cut })
   assert.equal(p.who, 'Agent')
   // a Remotion shot gets look.motion without the HyperFrames-only blue stage overlay (look.motion.hf)
@@ -80,7 +80,7 @@ test('a shot of a generic scene gets the theme, the frame and its props from the
   assert.equal(p.format.width, 1920)
 })
 
-const list = { defaults: { Card: { step: 0.6 } }, shots: [{ name: 'title', composition: 'Card', beat: 3, props: { lines: [{ text: 'One page, one timer' }] } }] }
+const list = { defaults: { Card: { step: 0.6 } }, shots: [{ name: 'title', composition: 'Card', engine: 'remotion', beat: 3, props: { lines: [{ text: 'One page, one timer' }] } }] }
 const cut = { fps: 30, width: 1920, height: 1080, beats: [{ label: 'Hook', placeholder: 3 }, { label: 'Clip', src: 'A', in: 0, dur: 4 }, { label: 'Title card', src: 'C', in: 0, dur: 3, speed: 1.5 }] }
 
 test('shot props get the defaults, the theme from config and the frame from the cut list, without touching a scene\'s own video prop', () => {
@@ -116,7 +116,7 @@ test('a shot length is the beat\'s timeline length: out, timecode strings, pad a
 })
 
 test('a shot keeps its own theme prop; the config look is only the default', () => {
-  const own = { name: 'x', composition: 'Card', props: { theme: { ink: 'red' } } }
+  const own = { name: 'x', composition: 'Card', engine: 'remotion', props: { theme: { ink: 'red' } } }
   assert.deepEqual(shotProps(list, own, { config, cut }).theme, { ink: 'red' })
 })
 

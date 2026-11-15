@@ -6,6 +6,7 @@
 // Pure functions of made-up-able data. Thresholds come from config (qa.guards, loudness).
 
 import { stable } from '../../motion/lib/cache.mjs';
+import { isHfShot } from '../../motion/lib/engine.mjs';
 import { hfItemTimes } from '../../motion/lib/hf-times.mjs';
 
 const key = (v) => JSON.stringify(stable(v));
@@ -13,8 +14,8 @@ import { DEFAULT_QA } from './qa-config.mjs';
 
 const g = (th) => ({ ...DEFAULT_QA.guards, ...th });
 
-/** Whether a shot is drawn by HyperFrames (render.mjs: `engine` says so; a shot with none is Remotion until stage 6). */
-export const isHf = (shot) => shot?.engine === 'hyperframes';
+/** Whether a shot is drawn by HyperFrames: a shot with no `engine` is, only an explicit "remotion" is not (motion/lib/engine.mjs). */
+export const isHf = isHfShot;
 
 /** Every revealed item of a shot: [{ text, at, dur, node }] (node: the props object it is). An object with a numeric `at` anywhere in the props is one. */
 function revealed(shot, th) {

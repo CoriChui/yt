@@ -11,8 +11,8 @@ import { shotView } from '../lib/shot-view.mjs';
 const hf = { name: 'q', composition: 'Quote', engine: 'hyperframes', props: { text: 'one two three' } };
 
 test('a Remotion shot is the shot with the list defaults, nothing else', () => {
-  const v = shotView({ defaults: { Card: { step: 1 } } }, { name: 'c', composition: 'Card', props: { lines: [] } }, { config: loadConfig(null).config });
-  assert.deepEqual(v, { name: 'c', composition: 'Card', props: { step: 1, lines: [] } });
+  const v = shotView({ defaults: { Card: { step: 1 } } }, { name: 'c', composition: 'Card', engine: 'remotion', props: { lines: [] } }, { config: loadConfig(null).config });
+  assert.deepEqual(v, { name: 'c', composition: 'Card', engine: 'remotion', props: { step: 1, lines: [] } });
 });
 
 test('a HyperFrames shot carries tokens, look and the word times file times', () => {

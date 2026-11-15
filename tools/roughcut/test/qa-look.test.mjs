@@ -144,7 +144,7 @@ test('gate: the same one-stagger fault on a HyperFrames Deck is caught, and unev
 
 test('gate: a scene far from its reference strip gets reference-distance (warning); one like it, and a scene with no strip, do not', { skip, timeout: 180000 }, async () => {
   const refs = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-refs-'));
-  const p = project({ beats: oneCard(), motion: { shots: [{ composition: 'Lines', beat: 1, props: {} }] }, video: { qa: { look: { refDir: refs } } } });
+  const p = project({ beats: oneCard(), motion: { shots: [{ composition: 'Lines', engine: 'remotion', beat: 1, props: {} }] }, video: { qa: { look: { refDir: refs } } } });
   writeCardPreview(p);
   assert.deepEqual(only(await gate(p), 'reference-distance'), [], 'no strip for the scene: nothing to compare');
   // a strip cut from the dark card itself is the same look
