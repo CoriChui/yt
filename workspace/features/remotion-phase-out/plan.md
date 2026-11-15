@@ -946,3 +946,83 @@ As part A3, plus:
 ### Task 26: Check sheet
 
 Outside the repo only: `~/Movies/yt/_stage-sheet/06-stage3/`. Run `yt rec status` or the render guard first; if OBS records, skip and say so. Each type's Remotion still next to its HyperFrames still (same props, same frame), a 1080p `preview.mp4`, and `notes.txt` with every wrap or size that changed. Then `npm test` green and the ledger.
+
+---
+
+# Part C: stage 4, QA at full strength on HyperFrames shots
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans (the lead chose inline execution). Steps use checkbox syntax. Task numbers go on from part B.
+
+**Goal:** `heading-overlap`, `card-row`, `late-element` and `one-stagger` judge a HyperFrames shot as they judge a Remotion shot; reveal times come from the HyperFrames scene's own timing; the glyph-outline lint reads HyperFrames sources; the reference strips are cut from HyperFrames renders; no `hf-props` note and no engine skip is left.
+
+**Architecture:** Each of Card, Lines, Deck and Notes exports `itemTimes(props, tokens)`, the start of each of its items as the scene schedules it. `lib/hf-times.mjs` maps a composition to that function. `revealedItems` (qa-guards) uses it for a shot that says `engine: hyperframes`, so late-element, the text view and picture-sync (through `shotTexts`) all read the scene's own times. A shot view (`roughcut/lib/shot-view.mjs`) carries a HyperFrames shot's resolved `tokens`, `times` and look beside its props. Rules that read props directly (card-row, one-stagger) need nothing engine-specific and just stop skipping. heading-overlap measures the heading in the shot's face.
+
+**Spec:** `workspace/features/remotion-phase-out/spec.md`, stage 4 and the anti-goal "a QA rule that catches a fault on a Remotion shot misses the same fault on the HyperFrames version". Rules: `AGENTS.md`.
+
+## Global Constraints
+
+As parts A to B, plus: Remotion QA keeps working unchanged (its tests are not edited). No new runtime dependency. For each rule enabled on HyperFrames, one test that a HyperFrames shot with the fault is caught and a clean one passes, mirroring the Remotion test.
+
+## Review Focus
+
+1. A HyperFrames Lines shot with voice `times`: late-element reads the voice start, not the 0.25 + i step Remotion's QA assumed. (Task 27.)
+2. A Deck card pushed later by the "never earlier than the card before" rule: the QA time is the pushed time. (Task 27.)
+3. A heading that wraps in Martian Mono when the props check was skipped: heading-overlap flags it (taller box). (Task 29.)
+4. A cut with a Remotion and a HyperFrames shot of the same scene: each gets its own strip and its own timing. (Tasks 27, 31.)
+5. An old waiver that names `hf-props`: not an error. (Task 32.)
+
+## Decisions this part makes
+
+- **Engine test.** A shot is HyperFrames when `shot.engine === 'hyperframes'`, as in render.mjs. One helper (`isHf` in qa-guards) says it; no rule skips on it.
+- **Scene timing, not a copy of it.** The four scenes' schedules are the exported `itemTimes`; qa-guards does not repeat their defaults.
+- **Strips are per engine.** HyperFrames strips live beside the old ones as `<scene>.hyperframes.json`; a Remotion shot keeps `<scene>.json`. The 06 stage is #101010 flat, so a Remotion strip would flag every HyperFrames shot. Stage 7 deletes the Remotion strips.
+- **Glyph lint source.** A HyperFrames shot's lint reads `hfSceneFiles(hfDir, comp)` (scene plus `_shared`), the same files the render key hashes.
+
+### Task 27: Scene timing and `revealedItems`
+
+**Files:** `hf/{Card,Lines,Deck,Notes}/scene.mjs`, `lib/hf-times.mjs` (new), `roughcut/lib/qa-guards.mjs`, tests `motion/test/hf-times.test.mjs`, `roughcut/test/qa-guards.test.mjs`.
+
+**Interfaces:** each scene: `itemTimes(props, tokens): number[]` (one start per item of `lines`, `lines`, `cards`, `pages`; for Deck the first card is 0). `hfItemTimes(composition, props, tokens): { key: 'lines' | 'cards' | 'pages', times: number[] } | null`. `revealedItems(shot, th)` for a shot with `engine: 'hyperframes'` takes its Card, Lines, Deck and Notes default times from `hfItemTimes(shot.composition, { ...shot.props, times: shot.times ?? shot.props.times }, shot.tokens)`.
+
+- [ ] Failing tests: `itemTimes` equals the `marks`/`words` starts of `revealPlan` for the same props (Card with `step`, Lines with voice `times`, Deck with voice and overlapping `at`, Notes); a HyperFrames Lines shot with `times` gives the voice start in `revealedItems`; the same shot as Remotion gives 0.25 + i step; a HyperFrames Deck's pushed time is read.
+- [ ] Implement, run `npm test -- tools/motion/test/hf-times.test.mjs tools/roughcut/test/qa-guards.test.mjs`, commit.
+
+### Task 28: late-element, one-stagger, text view and picture-sync on HyperFrames
+
+**Files:** `roughcut/lib/shot-view.mjs` (new), `roughcut/qa.mjs`, `audio/audio.mjs`, tests `roughcut/test/qa-gate.test.mjs`, `roughcut/test/qa-look.test.mjs`, `audio/test/picture-sync.test.mjs`.
+
+**Interfaces:** `shotView(list, shot, { config, cut }): shot` is `{ ...shot, props: defaults + props }`, and for a HyperFrames shot also `tokens`, `times` and `look` from `shotProps`. qa.mjs's late-element loop, `staggerChecks`, `writeTextView` and audio.mjs's `shotsOf` use it. The `isHfShot` skip and the `hf-props` note are removed.
+
+- [ ] Failing tests: the gate test that expected one `hf-props` note now expects late-element on the HyperFrames beat and no note; a HyperFrames Card with 7 equal-gap lines gets one-stagger like Remotion; `shotTexts` of a HyperFrames Lines shot with voice times puts each line at its voice start.
+- [ ] Implement, run the three test files, commit.
+
+### Task 29: heading-overlap with the real heading box, card-row
+
+**Files:** `lib/heading.mjs` (`headingRows`), `roughcut/lib/qa-heading.mjs`, `roughcut/qa.mjs`, tests `roughcut/test/qa-heading.test.mjs`, `roughcut/test/qa-layout.test.mjs`, `roughcut/test/qa-gate.test.mjs`.
+
+**Interfaces:** `headingRows(heading, look): number` (rows the uppercase heading takes across 1600 px in the look's face with 0.08 em tracking, at least 1). `checkHeadingOverlap(items, { layoutOf, look })`: for a HyperFrames shot the heading box is `rows` rows tall (`HEADING.line` high each) and the content boxes are the scene's: Card and Lines start at `max(contentArea.y0, 64)`; the others as Remotion. `look` for a shot is `shot.look` from the shot view, else the default face. card-row runs on every shot.
+
+- [ ] Failing tests: HyperFrames Picture/Card/Lines/Deck/Notes/Doodle with a one-row heading pass; a heading of 120 characters in Martian Mono (two rows) overlaps and is flagged with its row count; a HyperFrames shot whose layout puts content on the heading is flagged like Remotion; card-row flags a HyperFrames Deck row that is off centre like Remotion; the gate flags a HyperFrames beat. Remotion tests unedited.
+- [ ] Implement, remove `notHf`, run the three test files, commit.
+
+### Task 30: Glyph-outline lint on HyperFrames sources
+
+**Files:** `roughcut/qa.mjs` (motionChecks), `roughcut/lib/qa-glyphs.mjs` if the pattern needs the DOM forms, tests `roughcut/test/qa-glyphs.test.mjs`.
+
+**Interfaces:** `lintOutlines(files)` is unchanged in signature. For a HyperFrames shot qa.mjs passes `hfSceneFiles(hfDir, comp)` instead of `closure(sceneFile(...))`.
+
+- [ ] Failing tests: a temp HyperFrames scene folder with an outlined SVG `<text fill="none" stroke=...>` and no mask is reported; one with `mask=` is not; a `-webkit-text-stroke` on transparent fill in a scene `.mjs` string is reported; `lintOutlines` run on the real `hf/` tree finds nothing.
+- [ ] Implement, run the file, commit.
+
+### Task 31: Reference strips from HyperFrames renders
+
+**Files:** `roughcut/lib/ref-strip.mjs` (`stripFile(scene, { engine })`), `roughcut/qa.mjs`, `skills/motion-craft/refs/<scene>.hyperframes.json|png` (new, from real renders), tests `roughcut/test/qa-look.test.mjs`.
+
+- [ ] Failing tests: `stripFile('Lines', { engine: 'hyperframes' })` finds `lines.hyperframes.json`, the default finds `lines.json`; a HyperFrames strip of every strip scene is committed and valid; a HyperFrames shot that matches its strip is not flagged and one far from it is.
+- [ ] Check no recording (`isRecording`), render the six scenes (Deck, Doodle, Lines, Notes, Picture, Quote) as 6 s draft stills of the same made-up props the old strips used, cut with `ref-strip.mjs`, set `source` to the HyperFrames render and today's commit. Run, commit.
+
+### Task 32: Waivers, docs and sweep
+
+**Files:** `roughcut/lib/qa-waivers.mjs`, `docs` and `skills/video-qa` mentions of `hf-props`, tests `roughcut/test/qa-waivers.test.mjs`, `roughcut/test/qa-rules-docs.test.mjs`.
+
+- [ ] `hf-props` leaves the rule list and joins the retired names (a waiver naming it is ignored, not an error). `grep -rn "hf-props\|notHf\|isHfShot" tools docs skills` prints nothing outside the retired-name list and its test. `npm test` green. Commit.
