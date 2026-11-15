@@ -155,7 +155,7 @@ export function checkRemotion(pinned, installed) {
   return ok('remotion', installed)
 }
 
-// engine is checkEngine()'s answer: { ok, version, chrome, problems }. A warning, not a failure: Remotion shots still render.
+// engine is checkEngine()'s answer: { ok, version, chrome, problems }. A warning, not a failure: a missing Chrome is fetched by the first render, and only an explicit "engine": "remotion" shot renders without HyperFrames.
 export function checkHyperframes(engine) {
   if (!engine.ok) {
     const fixes = []
