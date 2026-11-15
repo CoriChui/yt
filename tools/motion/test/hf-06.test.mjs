@@ -51,7 +51,8 @@ test('Card and Lines: an accent line is the accent colour in the same face and s
     assert.ok(accent, `${comp}: an accent line`)
     assert.ok(!accent.includes('font-family') && !accent.includes('font-style'), 'no other face or style')
     assert.ok(accent.includes('font-weight:500'), 'the same weight as the other lines')
-    assert.ok(lines.find(l => l.includes('color:var(--c-dim)')), `${comp}: the dim tone is the dim colour`)
+    // a Card's secondary line is muted (readable); Lines keeps the dim colour for a dimmed or spent line
+    assert.ok(lines.find(l => l.includes(comp === 'Card' ? 'color:var(--c-muted)' : 'color:var(--c-dim)')), `${comp}: the dim tone`)
     assert.ok(lines.find(l => l.includes('color:var(--c-fail)')), `${comp}: the fail tone is the fail colour`)
   }
 })
@@ -59,7 +60,7 @@ test('Card and Lines: an accent line is the accent colour in the same face and s
 test('Quote: marked words light in the highlight colour, in the same face, with no serif class', async () => {
   const html = await page('Quote')
   const marked = [...html.matchAll(/<span class="w" data-at="[^"]*" data-lit-at="[^"]*" data-lit="([^"]*)">([^<]*)<\/span>/g)]
-  assert.deepEqual(marked.map(m => m[2]), ['nothing', 'broke'])
+  assert.deepEqual(marked.map(m => m[2]), ['nothing', 'broke'], 'the phrase words')
   assert.ok(marked.every(m => m[1] === '--h-quote'))
   assert.ok(html.includes('--h-quote:#3ad6ff'))
   // the who row is a label: its text is muted, its name 700
@@ -106,4 +107,83 @@ test('a line that fitted in Inter shrinks or wraps in Martian Mono by the same r
   assert.ok(martian < inter, `${martian} against ${inter}`)
   const boxes = stack([text, 'short'], { w: 1520, h: 700, margin: 0, grow: true, ratio: MARTIAN })
   assert.ok(boxes[0].rows >= 2 && boxes[0].y + boxes[0].h <= 700)
+})
+
+// ---- Quote on the 06 stage: ink body, and a marked phrase never splits across rows ----
+import { markedRuns } from '../lib/quoteMarks.mjs'
+
+async function quotePage(over, look06 = true) {
+  const shot = { name: 's', composition: 'Quote', engine: look06 ? 'hyperframes' : undefined, props: { seconds: 4, who: 'Agent', text: 'The fix is one line: check the length first.', highlight: ['one line:'], ...over } }
+  const p = shotProps({ shots: [shot] }, shot, { config, cut: null })
+  return (await buildQuote(p, { width: 1920, height: 1080, fps: 30, seconds: 4, look: p.theme })).files['index.html']
+}
+
+test('Quote on the 06 stage: the whole body stays ink, only the marked phrase is the accent, nothing steps back', async () => {
+  const html = await quotePage({})
+  assert.ok(!html.includes('data-dim-at'), 'no word dims')
+  assert.ok(html.includes('color:var(--c-ink);width:1500px'), 'the body is ink')
+  assert.match(html, /data-lit="--h-quote"/)
+  // the old look keeps dim-and-mark
+  assert.ok((await quotePage({}, false)).includes('data-dim-at'))
+})
+
+test('markedRuns gives each phrase occurrence as one run of word numbers, and merges only overlapping ones', () => {
+  const words = 'The fix is one line: check the line: again'.split(' ')
+  assert.deepEqual(markedRuns(words, ['one line:']), [[3, 5]])
+  assert.deepEqual(markedRuns(words, ['line:']), [[4, 5], [7, 8]])
+  assert.deepEqual(markedRuns(words, ['one line:', 'fix is']), [[1, 3], [3, 5]], 'next to each other stay two runs')
+  assert.deepEqual(markedRuns(words, ['one line:', 'line: check']), [[3, 6]], 'overlapping runs merge')
+  assert.deepEqual(markedRuns(words, []), [])
+})
+
+test('Quote: a marked phrase is one nowrap unit, and the layout counts it as one unbreakable piece', async () => {
+  const html = await quotePage({})
+  const m = html.match(/<span class="phrase" style="white-space:nowrap">((?:(?!<\/span><\/span>)[\s\S])*?)<\/span><\/span>/)
+  assert.ok(m, 'a phrase wrapper')
+  assert.deepEqual([...(m[1] + '</span>').matchAll(/>([^<]+)<\/span>/g)].map(x => x[1]), ['one', 'line:'])
+  // a one-word phrase needs no wrapper
+  assert.ok(!(await quotePage({ highlight: ['fix'] })).includes('class="phrase"'))
+})
+
+test('Quote: no row of the real wrap breaks a marked phrase, whatever the size the fit picks', async () => {
+  const cases = [
+    { text: 'The fix is one line: check the length first.', highlight: ['one line:'] },
+    { text: 'It passed on the first try and nothing broke at all today', highlight: ['nothing broke at all'] },
+    { text: 'Short one', highlight: ['Short one'] },
+  ]
+  for (const c of cases) {
+    const html = await quotePage(c)
+    const size = Number(html.match(/class="words"[^>]*font-size:(\d+)px/)[1])
+    const words = c.text.split(/\s+/)
+    const runs = markedRuns(words, c.highlight)
+    // the real wrap at one advance a character: greedy rows where a run moves whole
+    const per = Math.floor(1500 / (size * MARTIAN))
+    const rows = []
+    let row = []
+    const units = []
+    for (let i = 0; i < words.length;) {
+      const run = runs.find(r => r[0] === i)
+      const to = run ? run[1] : i + 1
+      units.push(words.slice(i, to).join(' '))
+      i = to
+    }
+    let used = 0
+    for (const u of units) {
+      if (row.length && used + 1 + u.length > per) { rows.push(row); row = []; used = 0 }
+      used += (row.length ? 1 : 0) + u.length
+      row.push(u)
+    }
+    rows.push(row)
+    for (const r of rows) assert.ok(r.join(' ').length <= per, `"${r.join(' ')}" fits a row at ${size} px`)
+    for (const run of runs) assert.ok(units.includes(words.slice(run[0], run[1]).join(' ')))
+  }
+})
+
+test('Quote: a phrase that cannot fit a row at the current size shrinks the text; one that cannot fit at 40 px is refused', async () => {
+  const phrase = 'one two three four five six'
+  const html = await quotePage({ text: `${phrase} and more words after it`, highlight: [phrase] })
+  const size = Number(html.match(/class="words"[^>]*font-size:(\d+)px/)[1])
+  assert.ok(phrase.length * size * MARTIAN * 1.1 <= 1500, `${size} px: the phrase (${phrase.length} characters) fits one row`)
+  const long = Array.from({ length: 20 }, (_, i) => `word${i}`).join(' ')
+  await assert.rejects(quotePage({ text: `${long} end`, highlight: [long] }), /marked phrase .* too long for one row/)
 })

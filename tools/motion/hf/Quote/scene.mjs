@@ -6,7 +6,7 @@
 // and every phrase lights, on the same frame as on Remotion (test/hf-quote.test.mjs measures both).
 import { mergeTokens } from '../../lib/kit/tokens.mjs'
 import { fitSize, rowsOf } from '../../lib/layout.mjs'
-import { markedWords, paceOf, timesOk } from '../../lib/quoteMarks.mjs'
+import { markedRuns, markedWords, paceOf, timesOk } from '../../lib/quoteMarks.mjs'
 import { enterAttrs, kitFiles, kitPage, surfaceHtml } from '../_shared/kit.mjs'
 import { lookOf, ratioOf } from '../_shared/look.mjs'
 import { esc } from '../_shared/stage.mjs'
@@ -33,12 +33,35 @@ export function revealPlan(props, tokens) {
 }
 
 /**
+ * The text as the layout counts it: each marked phrase is one unbreakable piece (its spaces are written `_`, which is not
+ * whitespace), since the page keeps a phrase on one row. `phrases` are the pieces with their real spaces.
+ */
+function layoutOf(text, highlight) {
+  const words = text.split(/\s+/).filter(Boolean)
+  const phrases = []
+  const out = []
+  let at = 0
+  const runs = Array.isArray(highlight) && highlight.every(h => typeof h === 'string') ? markedRuns(words, highlight) : []
+  for (const [a, b] of runs) {
+    out.push(...words.slice(at, a), words.slice(a, b).join('_'))
+    phrases.push(words.slice(a, b).join(' '))
+    at = b
+  }
+  out.push(...words.slice(at))
+  return { layout: out.join(' '), phrases }
+}
+
+/**
  * Why a quote is too long for the card, as a sentence, or null: at the 40 px floor its rows must fit TEXT_H, or the card
  * would run into the frame's 64 px margin (Remotion lets such a quote overflow its frame instead). `look` is the shot's
  * theme: the rows are counted at its face's width (ratioOf), so Martian Mono wraps sooner than Inter.
  */
-export function quoteTooLong(text, mono = false, look) {
-  const rows = rowsOf(String(text), 40, TEXT_W, ratioOf(look, mono ? 'mono' : 'font'))
+export function quoteTooLong(text, mono = false, look, highlight = []) {
+  const ratio = ratioOf(look, mono ? 'mono' : 'font')
+  const { layout, phrases } = layoutOf(String(text), highlight)
+  const wide = phrases.find(p => rowsOf(p, 40, TEXT_W, ratio) > 1)
+  if (wide) return `the marked phrase "${wide}" is too long for one row at the smallest size (40 px): a marked phrase never splits across rows, so shorten it`
+  const rows = rowsOf(layout, 40, TEXT_W, ratio)
   const most = Math.floor(TEXT_H / (40 * 1.35))
   return rows > most ? `text is too long for the Quote card: at the smallest size (40 px) it takes ${rows} rows and ${most} fit; shorten it or split it over two quotes` : null
 }
@@ -46,7 +69,7 @@ export function quoteTooLong(text, mono = false, look) {
 export async function build(props, ctx) {
   const { text, who, time, highlight = [], tone, face, tokens } = props
   const serif = Boolean(lookOf(ctx.look).serifFace) // the blue stage's accent face, when the look has one
-  const long = quoteTooLong(text, face === 'mono', ctx.look)
+  const long = quoteTooLong(text, face === 'mono', ctx.look, highlight)
   if (long) throw new Error(`Quote: ${long}`)
   // the tone only colours marked words, so it is checked only when there are some, as the Remotion Quote only reads it then
   const marking = highlight.length > 0
@@ -60,16 +83,28 @@ export async function build(props, ctx) {
   const marks = markedWords(words.map(w => w.text), highlight)
   const lit = tone ? `--c-${tone}` : '--h-quote'
   const ratio = ratioOf(ctx.look, mono ? 'mono' : 'font')
-  const size = fitSize(text, { w: TEXT_W, h: TEXT_H, max: 132, min: 40, lh: 1.35, ratio })
+  // a marked phrase stays on one row: the layout counts it as one piece, and the size shrinks until the longest one fits a row
+  const { layout, phrases } = layoutOf(String(text), highlight)
+  let size = fitSize(layout, { w: TEXT_W, h: TEXT_H, max: 132, min: 40, lh: 1.35, ratio })
+  while (size > 40 && phrases.some(p => rowsOf(p, size, TEXT_W, ratio) > 1)) size -= 2
   // the blue stage: one white card behind the column (who, gap, the words), PAD all round, centred on the frame. It is a
   // sibling before the column, so no word fades with it.
-  const tall = WHO_H + GAP + rowsOf(text, size, TEXT_W, ratio) * size * 1.35 + 2 * PAD
+  const tall = WHO_H + GAP + rowsOf(layout, size, TEXT_W, ratio) * size * 1.35 + 2 * PAD
   const card = { x: LEFT - PAD, y: Math.round(540 - tall / 2), w: WIDTH + 2 * PAD, h: Math.round(tall) }
   const word = (w, i) => {
     // a marked word is in the italic serif from its first frame; at the lit time only its colour changes, so no row reflows
     const span = `<span class="w${marks.has(i) && serif ? ' serif' : ''}" data-at="${w.at}"${marks.has(i) ? ` data-lit-at="${litAt}" data-lit="${lit}"` : ''}>${esc(w.text)}</span>`
     // a dimmed word dims on an outer span: the reveal and the dim are two tweens, and on one opacity they would fight
-    return marking && !marks.has(i) ? `<span data-dim-at="${litAt}">${span}</span>` : span
+    return marking && dimRest && !marks.has(i) ? `<span data-dim-at="${litAt}">${span}</span>` : span
+  }
+  // the 06 look keeps the whole body ink (dimRest false): only the marked phrase changes colour, at the lit time
+  const dimRest = ctx.look?.dimRest !== false
+  // a multi-word marked phrase is one nowrap piece, so it moves whole to the next row and never splits
+  const runs = markedRuns(words.map(w => w.text), highlight).filter(([a, b]) => b - a > 1)
+  const pieces = []
+  for (let i = 0; i < words.length;) {
+    const run = runs.find(r => r[0] === i)
+    if (run) { pieces.push(`<span class="phrase" style="white-space:nowrap">${words.slice(run[0], run[1]).map((w, k) => word(w, run[0] + k)).join(' ')}</span>`); i = run[1] } else { pieces.push(word(words[i], i)); i++ }
   }
   const col = ['position:absolute', `left:${LEFT}px`, `width:${WIDTH}px`, 'top:0px', 'height:1080px', 'display:flex', 'flex-direction:column', 'justify-content:center', 'gap:48px']
   const row = ['display:flex', 'gap:36px', 'align-items:baseline', 'font-size:40px', 'color:var(--c-muted)']
@@ -83,7 +118,7 @@ export async function build(props, ctx) {
     '</div></div>',
     `<div class="words${mono ? ' mono' : ''}" style="font-size:${size}px;line-height:1.35;color:var(--c-ink);width:${TEXT_W}px">`,
     `<span class="mark" style="color:var(--c-dim)" data-fade-at="${words[0].at}">“</span>`,
-    words.map(word).join(' '),
+    pieces.join(' '),
     `<span class="mark" style="color:var(--c-dim)" data-show-at="${words[words.length - 1].at}">”</span>`,
     '</div></div>',
   ].join('')

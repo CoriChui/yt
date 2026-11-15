@@ -18,6 +18,29 @@ export function markedWords(words, phrases = []) {
   return marks
 }
 
+/**
+ * The marked words as runs, [from, to) word numbers, one per place a phrase occurs: runs that overlap merge, runs that only
+ * touch stay apart. A run is shown as one piece that never breaks across rows.
+ */
+export function markedRuns(words, phrases = []) {
+  const found = []
+  for (const phrase of phrases) {
+    const hw = phrase.split(/\s+/).filter(Boolean)
+    if (!hw.length) continue
+    for (let i = 0; i + hw.length <= words.length; i++) {
+      if (hw.every((w, k) => bare(words[i + k]) === bare(w))) found.push([i, i + hw.length])
+    }
+  }
+  found.sort((a, b) => a[0] - b[0] || a[1] - b[1])
+  const runs = []
+  for (const r of found) {
+    const last = runs[runs.length - 1]
+    if (last && r[0] < last[1]) last[1] = Math.max(last[1], r[1])
+    else runs.push([...r])
+  }
+  return runs
+}
+
 /** How many words are on screen at time t: they come in from `start` at `wps` words a second, the first one right at `start`. */
 export function wordsShown(t, { start = 0.4, wps = 6, total }) {
   return Math.max(0, Math.min(total, Math.floor((t - start) * wps) + 1))

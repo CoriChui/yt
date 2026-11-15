@@ -48,11 +48,12 @@ export async function build(props, ctx) {
     headingHtml(heading, { at: HEADING_AT, look: ctx.look }),
     surfaceHtml(card, { level: 2, radius: 28, hero: true, look: ctx.look, enter: { kind: 'card', at: 0.05, dy: 24, scale: 0.97 } }),
     ...lines.map((l, i) => {
+      // a dim line is the muted colour (a secondary line stays readable; muted is dim in a look without one);
       // with the look's serif an accent line takes it, its weight and the accent colour from the .accent class; else as part A
       const accent = l.tone === 'accent' && serif
       const style = [
         'position:absolute', `left:${card.x + PAD}px`, `width:${card.w - 2 * PAD}px`, `top:${boxes[i].y + card.y + PAD}px`, 'text-align:center',
-        ...(accent ? [] : [`color:var(--c-${l.tone ?? 'ink'})`]), `font-size:${boxes[i].size}px`, 'line-height:1.25', ...(accent ? [] : ['font-weight:500']),
+        ...(accent ? [] : [`color:var(--c-${l.tone === 'dim' ? 'muted' : l.tone ?? 'ink'})`]), `font-size:${boxes[i].size}px`, 'line-height:1.25', ...(accent ? [] : ['font-weight:500']),
       ]
       return `<div class="line${accent ? ' accent' : ''}" style="${style.join(';')}">${wordsHtml(l.text, { at: lineAt(l, i, step), step: WORD_STEP })}</div>`
     }),
