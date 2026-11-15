@@ -26,7 +26,20 @@ export function parseReport(text) {
     items: kv.items === undefined ? null : Number(kv.items), offline: kv.offline === undefined ? null : Number(kv.offline),
     markersAdded: m ? Number(m[1]) : null, markersOf: m ? Number(m[2]) : null,
     masterPreset: kv.master_preset ?? null, masterPresetName: kv.master_preset_name ?? null,
+    lut: kv.lut ?? null, ...lutCounts(kv.lut_graded),
   }
+}
+
+/** The LUT count "a of b" as { lutGraded, lutOf }, nulls when the report has none. */
+function lutCounts(v) {
+  const m = /^(\d+) of (\d+)$/.exec(v ?? '')
+  return { lutGraded: m ? Number(m[1]) : null, lutOf: m ? Number(m[2]) : null }
+}
+
+/** One reminder line when Resolve did not set the terminal LUT on every clip it was meant for, else null. */
+export function lutNote(r) {
+  if (r.lutOf === null || r.lutGraded >= r.lutOf) return null
+  return `LUT: Resolve set ${r.lut} on ${r.lutGraded} of ${r.lutOf} terminal clips; set it by hand on the Color page (docs/how-to/import-into-resolve.md)`
 }
 
 /** One reminder line when Resolve did not apply the master preset (refused, or no such call), else null. */
@@ -107,7 +120,6 @@ export async function runResolve(spec, deps) {
   const r = parseReport(text)
   const problems = judgeReport(r, { expected: spec.expected ?? null })
   if (problems.length) return fail(problems.join('; '), text.trim().split('\n'))
-  const note = masterPresetNote(r)
-  const notes = note ? [note] : []
+  const notes = [masterPresetNote(r), lutNote(r)].filter(Boolean)
   return { ok: true, output: [text.trim(), ...notes].join('\n'), timeline: r.timeline, notes }
 }

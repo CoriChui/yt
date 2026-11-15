@@ -262,10 +262,11 @@ function installResolve() {
   let root = null
   try { root = resolveProjectRoot({ cwd: process.cwd(), env: process.env }) } catch { root = null }
   const { config } = loadConfigOrExit(root, 'yt cut')
-  const { appStore, dir, next } = installMenuScript(config)
+  const { appStore, dir, next, lut } = installMenuScript(config)
   console.log(`yt cut: installed ${config.resolve.scriptName} for the ${appStore ? 'App Store' : 'downloaded'} Resolve in`)
   console.log(`  ${dir}`)
   console.log(`  it reads ${next}`)
+  if (lut) console.log(`  the terminal LUT (resolve.lut.terminals): ${lut}`)
   console.log(`  Restart Resolve once; then Workspace > Scripts > ${config.resolve.scriptName}`)
 }
 

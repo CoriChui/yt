@@ -42,6 +42,7 @@
         "additionalProperties": false
       }
     },
+    "terminals": { "type": "array", "items": { "type": "string", "minLength": 1 }, "description": "Media keys of terminal recordings. With resolve.lut.terminals on, the Resolve import sets the terminal-neutral LUT (tools/roughcut/lib/lut.mjs) on their clips only." },
     "mediaDates": {
       "type": "object",
       "additionalProperties": {
