@@ -278,6 +278,47 @@ export function hyperframesProblem(command, cwd) {
   return hyperframesCheck(command, cwd)?.problem ?? null
 }
 
+// yt youtube writes change the live channel (title, description, thumbnail, captions, privacy, report jobs). The owner
+// runs them; an agent may only run them with --preview, which sends nothing. A terminal prompt is not enough on its own,
+// since script, tmux or expect can type the yes, so this holds everywhere, not only in a video folder. Each invocation is
+// read with its quotes taken off, through the wrappers the HyperFrames rule sees through; any invocation that is not a
+// plain reader and has `youtube` followed by set-* or reports create in its words, with no --preview word, is denied.
+const YT_WRITE_REASON = 'yt youtube writes change the live channel, so the owner runs them: `! yt youtube ...` in this session or in their own terminal. Agents may add --preview to see the exact change without sending it.'
+const YT_READERS = new Set(['grep', 'egrep', 'fgrep', 'rg', 'ag', 'cat', 'head', 'tail', 'less', 'more', 'wc', 'git', 'diff', 'ls', 'stat', 'file'])
+const ytPlain = w => String(w).replace(/['"\\]/g, '')
+const YT_WRITE_TEXT = /\byoutube\b[^;&|\n]*?(?:\bset-[a-z]|\breports\s+create\b)/
+function ytWriteWords(words) {
+  const ws = words.map(ytPlain)
+  const preview = ws.includes('--preview')
+  for (let i = 0; i < ws.length; i++) {
+    if (!/^youtube(?:\.mjs)?$/.test(ws[i].split('/').pop())) continue
+    const sub = ws[i + 1] ?? ''
+    if (/^set-/.test(sub) || (sub === 'reports' && ws[i + 2] === 'create')) return !preview
+  }
+  // a write spelled in a way the words don't show (a substitution, text typed into another program)
+  return !preview && !YT_READERS.has(ws[0]?.split('/').pop()) && YT_WRITE_TEXT.test(ws.join(' '))
+}
+function youtubeWriteCheck(command, cwd, depth = 0) {
+  let found = false
+  walk(command, cwd, (inv, words, here, vars, info) => {
+    if (found) return
+    if (info?.opaque && YT_WRITE_TEXT.test(ytPlain(command))) { found = true; return }
+    if (!inv) return
+    for (const r of peelHfWrappers(words)) {
+      if (found) return
+      if (r.text !== undefined) { if (depth < 4 && youtubeWriteCheck(r.text, here, depth + 1)) found = true; continue }
+      if (ytWriteWords([r.inv.cmd, ...r.inv.args])) found = true
+    }
+  })
+  return found
+}
+
+/** The deny for a yt youtube write an agent runs, or null. Cheap when the command does not say youtube. */
+export function youtubeWriteDecision(command, cwd) {
+  if (!/youtube/i.test(ytPlain(command))) return null
+  return youtubeWriteCheck(command, cwd) ? { decision: 'deny', reason: YT_WRITE_REASON } : null
+}
+
 // staged: { diff, names } for every commit, or a function spec => { diff, names }
 // that may throw when git can't say what the commit records.
 export function decidePreBash(command, ctx, staged) {
@@ -293,6 +334,8 @@ export function decidePreBash(command, ctx, staged) {
   // the HyperFrames rule holds everywhere: the foundation repo is where tools/motion has the CLI installed
   const hf = hyperframesCheck(command, cwd)
   if (hf) return withWarning({ decision: 'deny', reason: hf.reason ?? `${hf.problem}: only hyperframes render, snapshot and telemetry disable are allowed (the rest talks to the network or an account)` }, ctx)
+  const yt = youtubeWriteDecision(command, cwd)
+  if (yt) return withWarning(yt, ctx)
   if (ctx.kind !== 'video') return ALLOW
   const g = ctx.config.guard ?? {}
   if (matchesAny(command, g.denyCommands)) return withWarning({ decision: 'deny', reason: 'uploads and publishing are the owner\'s job' }, ctx)

@@ -141,3 +141,12 @@ test('a staged diff over 1 MB is still checked', () => {
   const r = run('pre-bash', { cwd: fakeRepo, tool_input: { command: `git -C ${dir} commit -m x` } })
   assert.equal(decision(r), 'deny')
 })
+
+test('outside any yt folder a yt youtube write is still denied; its --preview and other commands pass silently', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'yt-plain-'))
+  const r = run('pre-bash', { cwd: dir, tool_input: { command: 'yt youtube set-privacy abcdefghijk public' } })
+  assert.equal(r.status, 0)
+  assert.equal(JSON.parse(r.stdout).hookSpecificOutput.permissionDecision, 'deny')
+  assert.equal(run('pre-bash', { cwd: dir, tool_input: { command: 'yt youtube set-privacy abcdefghijk public --preview' } }).stdout, '')
+  assert.equal(run('pre-bash', { cwd: dir, tool_input: { command: 'yt youtube whoami' } }).stdout, '')
+})
