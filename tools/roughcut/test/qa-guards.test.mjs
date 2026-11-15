@@ -204,9 +204,13 @@ test('late-element sees a leader value, F marks and the owner cursor that land i
   assert.ok(cursor.some((f) => f.evidence.startsWith('"owner mark"')));
 });
 
-test('an F row is a set of siblings for one-stagger', async () => {
-  const { deviceStaggerSets } = await import('../lib/qa-guards.mjs');
-  const shot = { name: 'l1', composition: 'Lines', props: { lines: [{ fails: 3, at: 1 }, { text: 'tries', value: '3', at: 2 }] } };
-  assert.deepEqual(deviceStaggerSets(shot), [{ path: 'lines[0].fails', starts: [1, 1.08, 1.16] }]);
-  assert.deepEqual(deviceStaggerSets(card({ lines: [{ text: 'a' }] })), []);
+test('one-stagger leaves an F row alone (a designed device) and still reads the rest of the shot', async () => {
+  const { shotStaggerSets } = await import('../lib/qa-guards.mjs');
+  const fRow = { name: 'l1', composition: 'Lines', props: { lines: [{ fails: 9, at: 1 }, { text: 'tries', value: '9', at: 2 }] } };
+  assert.deepEqual(shotStaggerSets(fRow, { min: 7 }), []);
+  // the marks still count for late-element
+  assert.ok(lateElement({ ...fRow, props: { lines: [{ fails: 9, at: 5.2 }] } }, { seconds: 6 }).some((f) => f.evidence.startsWith('"F"')));
+  // seven lines at one equal gap are still a set
+  const crowd = { name: 'c', composition: 'Card', props: { lines: Array.from({ length: 7 }, (_, i) => ({ text: `l${i}`, at: i * 0.3 })), ownerMark: true } };
+  assert.deepEqual(shotStaggerSets(crowd, { min: 7 }).map((x) => x.path), ['lines']);
 });

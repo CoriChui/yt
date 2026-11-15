@@ -8,6 +8,7 @@
 import { stable } from '../../motion/lib/cache.mjs';
 import { isHfShot } from '../../motion/lib/engine.mjs';
 import { hfItemTimes } from '../../motion/lib/hf-times.mjs';
+import { staggerSets } from './qa-look.mjs';
 
 const key = (v) => JSON.stringify(stable(v));
 import { DEFAULT_QA } from './qa-config.mjs';
@@ -54,14 +55,11 @@ function revealed(shot, th) {
 const scheduleOf = (shot) => (isHf(shot) ? hfItemTimes(shot.composition, { ...(shot.props ?? {}), ...(shot.times !== undefined ? { times: shot.times } : {}) }, shot.tokens) : null);
 
 /**
- * The 06 devices of a shot that arrive as a row of siblings (the marks of an F row), for one-stagger: [{ path, starts }], a
- * path like lines[0].fails.
+ * The sets of siblings in a shot's props that one-stagger judges (lib/qa-look.mjs staggerSets): [{ path, starts }]. The 06
+ * devices are not among them: an F row ticks its marks in at one fixed gap by design, and a warning that always fires on a
+ * designed device teaches the owner to ignore QA. Its marks still count for late-element.
  */
-export function deviceStaggerSets(shot) {
-  const groups = new Map();
-  for (const d of scheduleOf(shot)?.devices ?? []) if (d.group) groups.set(d.group, [...(groups.get(d.group) ?? []), d.at]);
-  return [...groups].map(([path, starts]) => ({ path, starts }));
-}
+export const shotStaggerSets = (shot, { min } = {}) => staggerSets(shot?.props ?? {}, { min });
 
 /** The revealed items of a shot with config qa.guards thresholds (missing ones default): [{ text, at, dur, node }]. */
 export const revealedItems = (shot, th) => revealed(shot, g(th));
