@@ -61,7 +61,7 @@ export function planFrames(cut, { config, motion = null, motionKeys = currentMot
   if (!Array.isArray(cut.beats) || !cut.beats.length) throw new Error('the cut list has no beats')
   const read = readCut(cut, { config })
   const outDir = motionOut(motion, config)
-  const shotFor = shotsByBeat(Array.isArray(motion?.list?.shots) ? motion.list.shots : [], cut.beats)
+  const shotFor = shotsByBeat(Array.isArray(motion?.list?.shots) ? motion.list.shots : [], cut.beats, cut.media)
   let keys
   const keysOf = () => {
     if (keys === undefined) keys = motion?.file ? motionKeys(motion.file) : null

@@ -1,13 +1,21 @@
 // Which motion shot draws which beat, and where a cut's motion list lives. A shot names its beat by
-// number (1-based) or by the start of its label, the way the motion tool reads it (tools/motion/lib/shots.mjs).
+// number (1-based) or by the start of its label, the way the motion tool reads it (tools/motion/lib/shots.mjs). A shot with no
+// beat is found by its output: the beat whose media file is <name>.mp4 or <name>.draft.mp4 (the cut's media map is needed for that).
 import { existsSync, readFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 
-/** Map of beat number to the motion shot that draws it. beats: raw or read beats; `n` is used when a beat has it. */
-export function shotsByBeat(shots, beats) {
+/**
+ * Map of beat number to the motion shot that draws it. beats: raw or read beats; `n` is used when a beat has it. media: the cut's
+ * media map ({ key: path }); with it, a shot that names no beat is linked to the beat whose media file is its output file.
+ */
+export function shotsByBeat(shots, beats, media = null) {
   const out = new Map()
+  const outputOf = (s) => {
+    if (s?.beat !== undefined || typeof s?.name !== 'string' || !media) return -1
+    return beats.findIndex((x) => typeof media[x?.src] === 'string' && ['.mp4', '.draft.mp4'].some((e) => basename(media[x.src]) === `${s.name}${e}`))
+  }
   for (const s of shots ?? []) {
-    const i = typeof s?.beat === 'number' ? s.beat - 1 : beats.findIndex((x) => String(x?.label ?? '').startsWith(s?.beat ?? '\u0000'))
+    const i = s?.beat === undefined ? outputOf(s) : typeof s.beat === 'number' ? s.beat - 1 : beats.findIndex((x) => String(x?.label ?? '').startsWith(s.beat ?? '\u0000'))
     const b = beats[i]
     const n = b?.n ?? i + 1
     if (b && !out.has(n)) out.set(n, s)

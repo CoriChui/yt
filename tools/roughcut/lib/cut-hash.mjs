@@ -67,7 +67,7 @@ function seen(cut, b, motionShot) {
 /** The fingerprint per beat, in order, so a stale approval can name the beats that changed. motion: the parsed motion list. */
 export function beatHashes(cut, { motion = null } = {}) {
   const beats = Array.isArray(cut?.beats) ? cut.beats : []
-  const byBeat = shotsByBeat(Array.isArray(motion?.shots) ? motion.shots : [], beats)
+  const byBeat = shotsByBeat(Array.isArray(motion?.shots) ? motion.shots : [], beats, cut?.media)
   return beats.map((b, i) => {
     const s = byBeat.get(i + 1)
     return sha(seen(cut, b, s ? { shot: s, defaults: motion?.defaults?.[s.composition ?? 'Card'] } : null)).slice(0, 16)

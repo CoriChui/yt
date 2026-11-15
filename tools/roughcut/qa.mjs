@@ -275,7 +275,7 @@ export function collect({ root, config, file, raw }, opts = {}) {
     stamp: cutStampOf({ raw, file, root }),
     root, config, raw, th, frame, file, cutBase, dir, focus, motion, shots, picks, keys, last, only, changed, statePath, previewFile, rules, rulesChanged,
     captionsFile: captions, statePathBase: path.join(dir, `${cutBase}-qa`), ...lay, opts,
-    shotFor: shotsByBeat(motion?.shots ?? [], lay.beats),
+    shotFor: shotsByBeat(motion?.shots ?? [], lay.beats, raw?.media),
     sel: (b) => !only || only.has(b.n),
   };
 }
@@ -302,7 +302,7 @@ async function readText(I, items) {
 function wordChecks(I, flag, byN) {
   const words = I.config.story?.bannedWords ?? [];
   const items = (I.motion?.shots ?? []).flatMap((shot) => {
-    const n = [...shotsByBeat([shot], I.beats).keys()][0];
+    const n = [...shotsByBeat([shot], I.beats, I.raw?.media).keys()][0];
     return n === undefined ? [] : [{ beat: n, shot }];
   });
   const found = [...checkDesignWords(items, words), ...checkVoiceWords(I.beats, words), ...checkIllustrations(I.beats, items, I.th.illustration.words), ...checkQuoteSources(items, I.motion?.defaults ?? {})];
@@ -388,7 +388,7 @@ function cutChecks(I, flag, byN) {
   for (const f of checkSpeedNotes(beats, I.th.speedNote)) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
   // layout from the data (off until config names a scene or a source)
   const shotItems = (motion?.shots ?? []).flatMap((shot) => {
-    const n = [...shotsByBeat([shot], beats).keys()][0];
+    const n = [...shotsByBeat([shot], beats, I.raw?.media).keys()][0];
     return n === undefined ? [] : [{ beat: n, shot: isHf(shot) ? shotView(motion, shot, { config: I.config, cut: I.cut }) : shot }];
   });
   for (const f of [...checkCardRows(shotItems, I.frame.width, I.th.cardRow), ...checkRealFootage(beats, I.th.realFootage)]) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
@@ -908,7 +908,7 @@ async function motionChecks(I, flag) {
 /** Designed shots whose siblings arrive at one equal gap (lib/qa-look.mjs). Reads the motion props, so it runs on every run. */
 function staggerChecks(I, flag) {
   for (const shot of I.motion?.shots ?? []) {
-    const n = [...shotsByBeat([shot], I.beats).keys()][0];
+    const n = [...shotsByBeat([shot], I.beats, I.raw?.media).keys()][0];
     const b = n === undefined ? null : I.beats[n - 1];
     if (!b) continue;
     const props = shotView(I.motion, shot).props;
@@ -997,7 +997,7 @@ function writeTextView(I, result) {
     const text = mergeBeatText(readJson(keep, {}), I.beatText ?? {}, beats);
     if (!opts.noState) fs.writeFileSync(keep, JSON.stringify(text));
     const shots = new Map();
-    for (const [n, s] of shotsByBeat(I.motion?.shots ?? [], beats)) shots.set(n, shotView(I.motion, s, { config: I.config, cut: I.cut }));
+    for (const [n, s] of shotsByBeat(I.motion?.shots ?? [], beats, I.raw?.media)) shots.set(n, shotView(I.motion, s, { config: I.config, cut: I.cut }));
     const w = timelineWords({ raw: I.raw, read: I.cut, config: I.config, voiceFile: voiceFile({ root: I.root, config: I.config }) });
     fs.writeFileSync(textFile(I.statePathBase), renderTranscript({ result, beats, shots, words: w.words, wordsNote: w.note, text, th: I.th }));
   } catch (e) {
