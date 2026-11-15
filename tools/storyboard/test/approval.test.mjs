@@ -177,7 +177,7 @@ test('stage 6: an approval made while a shot with no engine was a Remotion shot 
   // the same list with no engine now draws on HyperFrames: another picture
   const s = approvalStatus(r, sample, { config, motion: sampleMotion })
   assert.equal(s.state, 'stale')
-  assert.deepEqual(s.changed, ['beat 3 at 0:04.0'], 'only the beat whose picture changed, the footage beats stay as approved')
+  assert.deepEqual(s.changed, ['beat 3 at 0:05.0'], 'only the beat whose picture changed, the footage beats stay as approved')
   assert.equal(storyboardGate(r, sample, { config, final: true, motion: sampleMotion }).ok, false, 'a final build is stopped')
   assert.match(storyboardGate(r, sample, { config, final: true, motion: sampleMotion }).message, /changed since the owner approved it: beat 3/)
 })

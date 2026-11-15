@@ -83,7 +83,7 @@ Determinism. The engine renders frames out of order, in several browsers at once
 
 ## Stills, render, QA
 
-- Add the shot to the video's `motion.json`: its `name`, `"composition": "<Scene>"`, `"engine": "hyperframes"`, its `beat` and its props (`docs/how-to/render-motion-graphics.md`, "HyperFrames scenes"). In the video folder the list defaults to `motion.json`; the commands below name it anyway.
+- Add the shot to the video's `motion.json`: its `name`, `"composition": "<Scene>"` (no `engine` needed), its `beat` and its props (`docs/how-to/render-motion-graphics.md`, "HyperFrames scenes"). In the video folder the list defaults to `motion.json`; the commands below name it anyway.
 - Stills first: `yt motion render <motion.json> --only <name> --still --at 1,5,<just after the cut>`. Look at them yourself, next to the reference at the same times. Check: the first frame shows the device, the sheen is gone as the push lands, the game's blacks stay black, the cut lands on the frame you meant, no drift, flare or text you did not mean.
 - Then the draft: `yt motion render <motion.json> --only <name>` (1280x720). `--final` (3840x2160) once the cut is locked. A 10 s IntoTheScreen shot at 60 fps takes about 3 s a still, 10 s a draft, 35 s a final. Every still pulls all the clip's frames first.
 - Never render while OBS records. The render refuses.

@@ -1,6 +1,6 @@
 # Render motion graphics
 
-Design the shot from its idea first: [design-a-motion-shot.md](design-a-motion-shot.md). A designed beat in the cut list (`"type": "graphic"`) plays a render from the motion list, `motion.json` in the video folder. Each shot of the list names a scene, gives it words and numbers as props, and `yt motion render` draws it with Remotion. The colours and faces come from `look.motion` in config, so every scene in a video matches.
+Design the shot from its idea first: [design-a-motion-shot.md](design-a-motion-shot.md). A designed beat in the cut list (`"type": "graphic"`) plays a render from the motion list, `motion.json` in the video folder. Each shot of the list names a scene, gives it words and numbers as props, and `yt motion render` draws it with HyperFrames. The colours and faces come from `look.motion` in config, so every scene in a video matches.
 
 ## Add a shot
 
@@ -61,10 +61,12 @@ Do not render while OBS records.
 
 ## HyperFrames scenes
 
-A shot can be drawn by HyperFrames (HTML, GSAP and three.js in headless Chrome) instead of Remotion. Add `"engine": "hyperframes"` to the shot. Everything else stays the same: the props, `beat` or `seconds`, the file names (`<name>.draft.mp4`, `<name>.mp4`, the `.key`, `.parts.json` and `.props.json` beside it), `--still`, `--at`, `--only`, `--final`, `--keys` and the recording refusal. Renders are muted. A shot without `engine` is a Remotion shot, as before.
+A shot is drawn by HyperFrames (HTML, GSAP and three.js in headless Chrome) unless it says `"engine": "remotion"`. A shot with no `engine` is a HyperFrames shot, so an old `motion.json` renders with no edit. `"engine": "remotion"` is the way back until Remotion is removed: it renders with the old Remotion scene, and its render key and file are what they were. The props, `beat` or `seconds`, the file names (`<name>.draft.mp4`, `<name>.mp4`, the `.key`, `.parts.json` and `.props.json` beside it), `--still`, `--at`, `--only`, `--final`, `--keys` and the recording refusal are the same on both. Renders are muted.
+
+The default flipped at stage 6 of the Remotion phase-out. A beat whose motion shot has no `engine` has a new picture, so the owner's storyboard approval on that beat goes stale once (`yt storyboard status` names the beats) and the owner approves it again. A shot that says `"engine": "remotion"` keeps its approval, since its picture did not change. KitPreview, the kit's look-at-it composition, is retired and not ported.
 
 ```json
-{ "name": "game-on-tv", "composition": "IntoTheScreen", "engine": "hyperframes", "beat": 12,
+{ "name": "game-on-tv", "composition": "IntoTheScreen", "beat": 12,
   "props": { "clip": "file:~/Movies/yt/<video>/raw/game.mp4", "clipStart": 4.5 } }
 ```
 

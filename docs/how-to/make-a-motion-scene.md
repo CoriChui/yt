@@ -35,7 +35,7 @@ A designed beat looks right when it is built from the kit and a real reference, 
 
 For a 3D shot, load `skills/3d/` first: the channel's 3D look, the camera, the materials and light, the build steps and what QA skips. It sits on top of this section.
 
-A HyperFrames scene is a folder `tools/motion/hf/<Scene>/` with a `scene.mjs`. The shot names it with `"composition": "<Scene>", "engine": "hyperframes"` ([render-motion-graphics.md](render-motion-graphics.md#hyperframes-scenes)). `hf/IntoTheScreen/` is the worked example, `hf/TestCard/` the smallest one.
+A HyperFrames scene is a folder `tools/motion/hf/<Scene>/` with a `scene.mjs`. The shot names it with `"composition": "<Scene>"` (no `engine` is needed: HyperFrames is the default) ([render-motion-graphics.md](render-motion-graphics.md#hyperframes-scenes)). `hf/IntoTheScreen/` is the worked example, `hf/TestCard/` the smallest one.
 
 `scene.mjs` exports `build(props, ctx)` (it may be async). It returns `{ files }`: project paths mapped to text, a Buffer, or `{ file: '/abs/path' }` (copied in, for big files such as clip frames). `index.html` must be among them. The props are baked into the HTML at build time; there are no engine variables.
 
@@ -66,7 +66,7 @@ Props are checked before a render: add the scene to `HF_CHECKS` in `tools/motion
 
 Look at stills before the video: `yt motion render --only <name> --still --at 1,5,<just after a cut>`. For a 3D shot, put the stills next to the reference it follows at the same times. Then render the draft, and the final once the cut is locked.
 
-QA skips the rules that read the Remotion scenes' layout props on a HyperFrames beat (`late-element`, `heading-overlap`, `card-row`, `one-stagger`) and says so once per beat: `prop checks skipped: HyperFrames scene`. Timing and layout inside the scene are on you and the stills. The honesty and text rules still run (`quote-source` on a shot named `Quote`, `illustration-label`, `banned-design-word`, `privacy-props`), and so do the rules on the rendered file (`camera-move`, `loudness-step`, `backdrop-mismatch`, `frame-height`). A scene with a camera move gets a `camera-move` warning unless its beat is a `peak` or the shot declares a `camera` transition with a cause.
+QA runs `late-element`, `heading-overlap`, `card-row` and `one-stagger` on a HyperFrames beat, from the scene's own `itemTimes` and heading box (see [render-motion-graphics.md](render-motion-graphics.md#hyperframes-scenes)). A new scene that exports no `itemTimes` gets the default step times, so its timing is on you and the stills. The honesty and text rules still run (`quote-source` on a shot named `Quote`, `illustration-label`, `banned-design-word`, `privacy-props`), and so do the rules on the rendered file (`camera-move`, `loudness-step`, `backdrop-mismatch`, `frame-height`). A scene with a camera move gets a `camera-move` warning unless its beat is a `peak` or the shot declares a `camera` transition with a cause.
 
 A failed draw (a frame that does not decode) fails its own seek only; `ThreeStage.onSeek` starts the next seek from a clean queue, so the render's error names the bad frame instead of every frame after it.
 
