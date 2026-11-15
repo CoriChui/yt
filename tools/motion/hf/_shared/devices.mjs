@@ -68,6 +68,9 @@ export function failRowHtml(count, at) {
 /** The style an F row adds to its line. */
 export const FAIL_ROW = ['display:flex', 'gap:.5em', 'white-space:nowrap']
 
+/** What a line with the cursor adds to the text it is laid out as: two characters of room after a space. */
+export const OWNER_ROOM = ' ##'
+
 /** How the cursor blinks: on and off every `half` seconds, ending on, steady from `steadyBefore` seconds before the shot ends. */
 export const BLINK = Object.freeze({ half: 0.3, steadyBefore: 0.5 })
 
@@ -85,7 +88,9 @@ export function ownerMarkHtml({ at, blink = false, seconds }) {
     }
     if (!on) sets.push({ at: r3(Math.max(at, seconds - BLINK.steadyBefore)), set: { opacity: 1 } })
   }
-  return `<span class="owner-mark" data-tween="${attr(sets)}" style="display:inline-block;width:.5em;height:.72em;margin-left:.25em;background:var(--owner);opacity:0"></span>`
+  // the holder takes no width, so the cursor stays on its word's row and never wraps alone (the line's layout leaves it
+  // room: OWNER_ROOM)
+  return `<span class="owner-at" style="display:inline-block;width:0;white-space:nowrap"><span class="owner-mark" data-tween="${attr(sets)}" style="display:inline-block;width:.5em;height:.72em;margin-left:.25em;background:var(--owner);opacity:0"></span></span>`
 }
 
 const isPlain = v => v && typeof v === 'object' && !Array.isArray(v)

@@ -13,7 +13,7 @@ import { contentArea } from '../../lib/heading.mjs'
 import { onVoice, startsFor } from '../../lib/kit/timing.mjs'
 import { mergeTokens } from '../../lib/kit/tokens.mjs'
 import { stack } from '../../lib/layout.mjs'
-import { FAIL_ROW, FAIL_STEP, LEADER_ROW, failRowHtml, leaderHtml, leaderTimes, ownerMarkHtml, ownerMarkOf } from '../_shared/devices.mjs'
+import { FAIL_ROW, FAIL_STEP, LEADER_ROW, OWNER_ROOM, failRowHtml, leaderHtml, leaderTimes, ownerMarkHtml, ownerMarkOf } from '../_shared/devices.mjs'
 import { headingHtml, kitFiles, kitPage, surfaceHtml, wordsHtml } from '../_shared/kit.mjs'
 import { lookOf, ratioOf } from '../_shared/look.mjs'
 
@@ -101,7 +101,9 @@ export function linesLayout(props, look) {
   const area = contentArea(heading)
   const y0 = Math.max(area.y0, SAFE)
   const card = { x: LEFT - PAD, y: y0, w: WIDTH + 2 * PAD, h: Math.min(area.y1, 1080 - SAFE) - y0 }
-  const boxes = stack(lines.map(layoutText), { w: WIDTH, h: card.h - 2 * PAD, margin: 0, grow: true, ratio: ratioOf(look, 'font') })
+  const mark = ownerMarkOf(props.ownerMark, lines.length)
+  // a line with the owner's cursor leaves room for it (on a leader, as part of its one unbreakable piece)
+  const boxes = stack(lines.map((l, i) => layoutText(l) + (mark?.line === i ? (isLeader(l) ? OWNER_ROOM.replace(' ', '_') : OWNER_ROOM) : '')), { w: WIDTH, h: card.h - 2 * PAD, margin: 0, grow: true, ratio: ratioOf(look, 'font') })
   return { card, boxes }
 }
 

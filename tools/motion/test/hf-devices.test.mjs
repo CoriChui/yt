@@ -163,8 +163,10 @@ test('Card and Lines: the owner mark sits after its line, in the owner colour, o
   const { html: card } = await cardPage({ lines: [{ text: 'we ship it', at: 1 }, { text: 'today', at: 2 }], ownerMark: { line: 0 } })
   const c = markOf(card)
   assert.deepEqual(c.sets, [[1.12, 1]])
-  assert.equal(c.el.parent.cls[0], 'line')
-  assert.equal(c.el.parent.text.trim(), '', 'inside the first line, after its words')
+  // glued to the line's last word: a holder that takes no width, so the cursor never wraps to a row of its own
+  assert.equal(c.el.parent.cls[0], 'owner-at')
+  assert.equal(c.el.parent.style.width, '0')
+  assert.equal(c.el.parent.parent.cls[0], 'line', 'inside the first line, after its words')
   assert.equal(c.el.style.background, 'var(--owner)')
   assert.equal(c.el.style.opacity, '0')
   // default: the last line
@@ -174,8 +176,8 @@ test('Card and Lines: the owner mark sits after its line, in the owner colour, o
   const { html: lines } = await linesPage({ lines: [{ text: 'tries', value: '9', at: 2 }], ownerMark: true })
   const l = markOf(lines)
   assert.deepEqual(l.sets, [[2.35, 1]])
-  const kids = l.els.filter(e => e.parent === l.el.parent).map(e => e.cls[0])
-  assert.deepEqual(kids, ['tr-l', 'tr-d', 'tr-v', 'owner-mark'])
+  const kids = l.els.filter(e => e.parent === l.el.parent.parent).map(e => e.cls[0])
+  assert.deepEqual(kids, ['tr-l', 'tr-d', 'tr-v', 'owner-at'])
 })
 
 test('a blinking owner mark goes off and on every 0.3 s and ends on, steady for the last 0.5 s', async () => {
@@ -195,7 +197,7 @@ test('Quote: the owner mark sits after the closing mark, on with the last word',
   assert.deepEqual(m.sets, [[Number(last.dataset.at), 1]])
   const words = m.els.find(e => e.cls.includes('words'))
   const kids = m.els.filter(e => e.parent === words)
-  assert.equal(kids.at(-1), m.el, 'the last thing in the words')
+  assert.equal(kids.at(-1), m.el.parent, 'the last thing in the words')
   assert.equal(kids.at(-2).cls[0], 'mark', 'after the closing mark')
 })
 
@@ -212,4 +214,13 @@ test('the owner mark checks: true or { line, blink }, a line that exists, and a 
   const q = { who: 'the owner', source: 'chat', text: 'ship it' }
   assert.deepEqual(ok('Quote', { ...q, ownerMark: { blink: true } }), [])
   assert.deepEqual(ok('Quote', { ...q, ownerMark: { line: 0 } }), ['Quote: ownerMark is true, or { "blink": true } (it sits after the quote)'])
+})
+
+test('a line with the owner mark is laid out with room for it, and a line without keeps its size', async () => {
+  const { stack } = await import('../lib/layout.mjs')
+  const { html } = await cardPage({ lines: [{ text: 'Ship it.' }], ownerMark: true })
+  const { html: plain } = await cardPage({ lines: [{ text: 'Ship it.' }] })
+  const size = h => Number(parseDom(h).find(e => e.cls.includes('line')).style['font-size'].replace('px', ''))
+  assert.ok(size(html) < size(plain), `${size(html)} < ${size(plain)}`)
+  assert.ok(stack(['Ship it. ##'], { w: 1440, h: 800, margin: 0, grow: true })[0].rows === 1)
 })

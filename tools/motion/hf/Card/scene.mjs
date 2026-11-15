@@ -5,7 +5,7 @@
 // owner's block cursor after one line (default the last), on from that line's last word.
 import { contentArea } from '../../lib/heading.mjs'
 import { stack } from '../../lib/layout.mjs'
-import { ownerMarkHtml, ownerMarkOf } from '../_shared/devices.mjs'
+import { OWNER_ROOM, ownerMarkHtml, ownerMarkOf } from '../_shared/devices.mjs'
 import { headingHtml, kitFiles, kitPage, surfaceHtml, wordsHtml } from '../_shared/kit.mjs'
 import { lookOf, ratioOf } from '../_shared/look.mjs'
 
@@ -52,7 +52,7 @@ export async function build(props, ctx) {
   const y0 = Math.max(area.y0, SAFE)
   const card = { x: 160, y: y0, w: 1600, h: Math.min(area.y1, 1080 - SAFE) - y0 }
   const mark = ownerMarkOf(props.ownerMark, lines.length)
-  const boxes = stack(lines.map(l => l.text), { w: card.w - 2 * PAD, h: card.h - 2 * PAD, margin: 0, grow: true, ratio: ratioOf(ctx.look, 'font') })
+  const boxes = stack(lines.map((l, i) => (mark?.line === i ? l.text + OWNER_ROOM : l.text)), { w: card.w - 2 * PAD, h: card.h - 2 * PAD, margin: 0, grow: true, ratio: ratioOf(ctx.look, 'font') })
   const body = [
     headingHtml(heading, { at: HEADING_AT, look: ctx.look }),
     surfaceHtml(card, { level: 2, radius: 28, hero: true, look: ctx.look, enter: { kind: 'card', at: 0.05, dy: 24, scale: 0.97 } }),
