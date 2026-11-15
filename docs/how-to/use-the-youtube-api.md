@@ -16,11 +16,14 @@ Three Keychain items, all with the account `agentdevlog`:
 
 The tool reads them when it runs. It never prints them, never writes them to a file or a log, and never puts them in a URL: they go out as request headers only.
 
-To store the OAuth client after copying its JSON:
+To store the OAuth client, run this with `-w` last and nothing after it, so `security` asks for the value instead of
+taking it on the command line (where other programs could read it):
 
 ```
-security add-generic-password -U -s youtube-oauth-client -a agentdevlog -w "$(pbpaste | tr -d '[:space:]')"
+security add-generic-password -U -s youtube-oauth-client -a agentdevlog -w
 ```
+
+Paste the client JSON as one line when it asks, then again to confirm.
 
 ## Log in
 
@@ -44,7 +47,11 @@ Reads run freely. Inside a video folder each one also writes a small JSON to `<o
 
 ## Writes
 
-Each write reads the video first, prints the exact change, then asks `Make this change on YouTube? [y/N]` on the terminal. Only `y` or `yes` goes ahead. There is no flag or setting that answers for you, and with no terminal (a pipe, or an agent's shell) the command stops before it reads anything. In a video folder every change made is logged in `<output>/build/youtube/writes.jsonl`.
+Each write reads the video first, prints the exact change, then asks `Make this change on YouTube? [y/N]` on the terminal. Only `y` or `yes` goes ahead, and no flag or setting answers for you. Add `--preview` to see the exact change and stop there: it sends nothing and asks nothing. In a video folder every change made is logged in `<output>/build/youtube/writes.jsonl`.
+
+The prompt alone does not keep agents out: a program like `script`, `tmux` or `expect` can fake a terminal and type the yes. What stops agents is the yt guard (`hooks/lib/decide.mjs`): it denies `yt youtube set-*` and `yt youtube reports create` in an agent's shell, in any folder, however the command is spelled or wrapped. Only `--preview` gets through. So the owner runs the writes, in their own terminal or as `! yt youtube ...` in the session. An agent that wants a change shows the `--preview` output and the command for the owner to run.
+
+After the yes, the tool reads the video again. If anything changed since the preview (an edit in YouTube Studio, say), it sends nothing and says so, rather than writing the old fields back over the new ones. Titles, descriptions and caption files with control characters (anything but newline and tab; Windows line ends are fine) are refused, so nothing can redraw the change on the screen. The files `upload.json` names must be inside the video folder.
 
 - `yt youtube set-title <videoId> [title]`: old and new title. In a video folder the default is the title in `packaging/upload.json`.
 - `yt youtube set-description <videoId> [file]`: a line diff of the old and new description. The default is the description file named in `upload.json`. Chapters live in the description, so this is how they change.
@@ -70,4 +77,4 @@ The packaging check refuses AI model and vendor names in the title, description,
 "packaging": { "allowModelName": { "why": "<the owner's words>", "date": "YYYY-MM-DD" } }
 ```
 
-`yt packaging check` then passes those names there and prints one note naming the exception. The pinned question and every other rule stay. Never add it without the owner's yes for that video.
+`yt packaging check` then passes those names there and prints a note with the owner's why and date on every run. The pinned question and every other rule stay. It counts only in the video's own `video.json`: set in the foundation defaults, it fails the check. An agent never adds or edits it; only the owner, with their own words.
