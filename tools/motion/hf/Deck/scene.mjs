@@ -49,6 +49,11 @@ export function revealPlan(props, tokens) {
   return { words, marks: cardTimes({ ...props, cards }, tokens).map(at => ({ what: 'card', at })) }
 }
 
+/** When each card comes forward, one start per card (the first is 0, there from the start), as the scene schedules it. */
+export function itemTimes(props, tokens) {
+  return cardTimes({ ...props, cards: props.cards ?? [] }, tokens)
+}
+
 /**
  * Titles and lines that cannot fit their card at the smallest size, as sentences with the prop path. Remotion lets them run
  * past their box; the wider face makes that likelier, so the shot is stopped instead. `look` gives the face's width ratio.

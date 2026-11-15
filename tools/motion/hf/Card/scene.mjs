@@ -34,6 +34,12 @@ export function revealPlan(props, tokens) {
   }
 }
 
+/** When each line starts: its own `at`, else one step after the line before. One start per line, as the scene schedules it. */
+export function itemTimes(props, tokens) {
+  const { lines = [], step = STEP } = props
+  return lines.map((l, i) => lineAt(l, i, step))
+}
+
 export async function build(props, ctx) {
   const { heading, lines, step = STEP } = props
   const serif = Boolean(lookOf(ctx.look).serifFace) // the blue stage's accent face, when the look has one

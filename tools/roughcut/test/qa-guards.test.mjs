@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { lateElement, loudnessSteps, sameGraphic } from '../lib/qa-guards.mjs';
+import { lateElement, loudnessSteps, revealedItems, sameGraphic } from '../lib/qa-guards.mjs';
 
 const card = (props, name = 'c1') => ({ name, composition: 'Card', props });
 
@@ -126,4 +126,31 @@ test('Deck cards and Notes sheets with no "at" come in on their default times; t
   assert.equal(lateElement(notes({ pages }), { seconds: 1.4 }).length, 1);
   assert.deepEqual(lateElement(notes({ pages }), { seconds: 3 }), []);
   assert.deepEqual(lateElement(notes({ pages: [{ lines: ['x'], at: 0.2 }, { lines: ['y'], at: 0.5 }] }), { seconds: 3 }), []);
+});
+
+// ---- HyperFrames shots: the reveal times are the scene's own ----
+
+const hf = (composition, props, extra = {}) => ({ name: 'h1', composition, engine: 'hyperframes', props, ...extra });
+
+test('HyperFrames Lines with voice times: late-element reads the voice start, not 0.25 plus a step', () => {
+  const times = [{ word: 'alpha', at: 0.5 }, { word: 'beta', at: 3.2 }];
+  const props = { lines: [{ text: 'alpha' }, { text: 'beta' }], times };
+  const on = lateElement(hf('Lines', props), { seconds: 4 });
+  assert.equal(on.length, 1, 'the second line starts near 3.2 s of a 4 s shot');
+  assert.match(on[0].evidence, /"beta" comes in at 3\.\d s/);
+  assert.equal(revealedItems({ composition: 'Lines', props: { lines: props.lines } }, {})[1].at, 1.05, 'without the scene timing the QA step applies');
+  assert.deepEqual(lateElement(hf('Lines', props), { seconds: 6 }), [], 'a clean one passes');
+});
+
+test('HyperFrames Deck: the first card has no reveal time and a pushed card is read at its pushed time', () => {
+  const items = revealedItems(hf('Deck', { cards: [{ title: 'a' }, { title: 'b', at: 3 }, { title: 'c', at: 2 }] }), {});
+  assert.deepEqual(items.map((i) => i.text), ['b', 'c']);
+  assert.ok(items[1].at > items[0].at);
+});
+
+test('HyperFrames Notes and Card read the scene schedule; a Remotion Card keeps the qa.guards step', () => {
+  assert.deepEqual(revealedItems(hf('Notes', { pages: [{ lines: ['x'] }, { lines: ['y'] }] }), {}).map((i) => i.at), [0.2, 1.0]);
+  const lines = [{ text: 'a' }, { text: 'b' }];
+  assert.deepEqual(revealedItems(hf('Card', { lines, step: 1 }), {}).map((i) => i.at), [0.25, 1.25]);
+  assert.deepEqual(revealedItems({ composition: 'Card', props: { lines, step: 1 } }, {}).map((i) => i.at), [0.4, 1.4].map((v, i) => revealedItems({ composition: 'Card', props: { lines, step: 1 } }, {})[i].at));
 });

@@ -6,11 +6,15 @@
 // Pure functions of made-up-able data. Thresholds come from config (qa.guards, loudness).
 
 import { stable } from '../../motion/lib/cache.mjs';
+import { hfItemTimes } from '../../motion/lib/hf-times.mjs';
 
 const key = (v) => JSON.stringify(stable(v));
 import { DEFAULT_QA } from './qa-config.mjs';
 
 const g = (th) => ({ ...DEFAULT_QA.guards, ...th });
+
+/** Whether a shot is drawn by HyperFrames (render.mjs: `engine` says so; a shot with none is Remotion until stage 6). */
+export const isHf = (shot) => shot?.engine === 'hyperframes';
 
 /** Every revealed item of a shot: [{ text, at, dur, node }] (node: the props object it is). An object with a numeric `at` anywhere in the props is one. */
 function revealed(shot, th) {
@@ -20,10 +24,24 @@ function revealed(shot, th) {
     if (Array.isArray(v)) v.forEach(walk);
     else if (v && typeof v === 'object') {
       if (typeof v.at === 'number') items.push({ text: label(v), at: v.at, dur: typeof v.dur === 'number' ? v.dur : th.revealSec, node: v });
-      for (const x of Object.values(v)) walk(x);
+      for (const [k, x] of Object.entries(v)) if (!(hfShot && k === 'times')) walk(x);
     }
   };
+  // the voice's word times ({ word, at }) are not items; a HyperFrames shot never counts them
+  const hfShot = isHf(shot);
   walk(shot.props ?? {});
+  // a HyperFrames shot: its scene's own schedule says when every line, card or sheet starts (the voice, the pushed card, the step)
+  const hf = isHf(shot) ? hfItemTimes(shot.composition, { ...(shot.props ?? {}), ...(shot.times !== undefined ? { times: shot.times } : {}) }, shot.tokens) : null
+  if (hf) {
+    const nodes = shot.props[hf.key];
+    const mine = new Set(nodes);
+    const kept = items.filter((it) => !mine.has(it.node));
+    nodes.forEach((n, i) => {
+      if (!n || typeof n !== 'object' || (shot.composition === 'Deck' && i === 0 && typeof n.at !== 'number')) return;
+      kept.push({ text: shot.composition === 'Notes' ? `sheet ${i + 1}` : label(n), at: hf.times[i], dur: th.revealSec, node: n });
+    });
+    return kept;
+  }
   // the Card and Lines scenes: a line with no `at` comes in at the scene start plus one step per line before it
   if (shot.composition === 'Card' || shot.composition === 'Lines') {
     const step = typeof shot.props?.step === 'number' ? shot.props.step : th.cardStepSec;

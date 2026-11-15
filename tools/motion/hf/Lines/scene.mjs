@@ -58,6 +58,11 @@ export function revealPlan(props, tokens) {
   }
 }
 
+/** When each line starts (its own `at`, else the voice, else one step on), one start per line, as the scene schedules it. */
+export function itemTimes(props, tokens) {
+  return lineTimes({ ...props, lines: props.lines ?? [] }, tokens).map(p => p.at)
+}
+
 export async function build(props, ctx) {
   const { heading, lines } = props
   const serif = Boolean(lookOf(ctx.look).serifFace) // the blue stage's accent face, when the look has one

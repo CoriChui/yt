@@ -28,6 +28,11 @@ export function revealPlan(props, tokens) {
   return { words, marks }
 }
 
+/** When each sheet lands, one start per sheet, as the scene schedules it. */
+export function itemTimes(props, tokens) {
+  return (props.pages ?? []).map(atOf)
+}
+
 /** Pages whose wrapped rows no longer fit the sheet at the look's mono face, as sentences. Pages Remotion's own count already refuses are left to it. */
 export function notesFitProblems(props, look) {
   const pages = props.pages ?? []
