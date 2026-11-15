@@ -9,6 +9,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { closure, hfSceneFiles, sceneFile } from '../../motion/lib/cache.mjs';
 import { DEFAULT_QA } from './qa-config.mjs';
 import { components, dilate, vividMask } from './qa-marks.mjs';
 
@@ -105,4 +106,18 @@ export function lintOutlines(srcFiles) {
     });
   }
   return out;
+}
+
+const SOURCE = /\.(?:mjs|js|html|css)$/;
+
+/**
+ * The code that draws a shot, for lintOutlines: for a HyperFrames shot (`engine: "hyperframes"`) the scene folder and the shared stage
+ * under hfDir (text files only, the same files the render key hashes); for a Remotion shot the scene's .tsx and what it imports under
+ * srcDir. [] when there is no scene code.
+ */
+export function outlineSources(shot, { srcDir, hfDir }) {
+  const comp = shot.composition ?? 'Card';
+  if (shot.engine === 'hyperframes') return hfSceneFiles(hfDir, comp).filter((f) => SOURCE.test(f));
+  const entry = sceneFile(srcDir, comp);
+  return entry ? closure(entry) : [];
 }

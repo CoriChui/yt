@@ -29,7 +29,6 @@ import { fileURLToPath } from 'node:url';
 import { draftVoiceProblems } from '../core/lib/draft-voice.mjs';
 import { expandHome } from '../core/lib/project.mjs';
 import { errorsByRule, writeStepStats } from '../core/lib/timings.mjs';
-import { closure, sceneFile } from '../motion/lib/cache.mjs';
 import { shotsByBeat } from './lib/shot-beats.mjs';
 import { shotView } from './lib/shot-view.mjs';
 import { focusDir, focusFile, pickFocus } from './focus.mjs';
@@ -870,6 +869,7 @@ async function motionChecks(I, flag) {
   if (!motion) return;
   const outer = flag;
   const srcDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'motion', 'src');
+  const hfDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'motion', 'hf');
   // the beats are read together through the ffmpeg pool; each one's flags are added in beat order
   const perBeat = await Promise.all(beats.map(async (b) => {
     const mine = [];
@@ -890,8 +890,7 @@ async function motionChecks(I, flag) {
       if (r) {
         let cause = '';
         try {
-          const entry = sceneFile(srcDir, shot.composition);
-          const hits = entry ? gl.lintOutlines(closure(entry)) : [];
+          const hits = gl.lintOutlines(gl.outlineSources(shot, { srcDir, hfDir }));
           if (hits.length) cause = ` (the scene code draws outlined text with no mask: ${hits.map((h) => `${h.file}:${h.line}`).join(', ')})`;
         } catch {
           /* no scene code to point at */
