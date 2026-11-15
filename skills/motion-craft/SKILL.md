@@ -36,6 +36,7 @@ A scene is a function of `t` (seconds since its shot started). No wall clock, no
 10. One backdrop for every shot in the video. Colours come from the theme (`look.motion`), never from a literal in a scene. No episode colours as defaults: the neutral dark is the default, a channel sets its own.
 11. Depth, where a look asks for it, is CSS: a lighter step per level, a 1 px inner highlight, layered shadow, light from the top left, a light grain. No three.js outside a 3D shot, no glow on more than one object in a frame, no gradient orbs. A real 3D shot is a HyperFrames scene and follows `skills/3d/`.
 12. Motion never adds, reorders or implies anything the footage and the record do not show. A made-up picture says "illustration" in its own heading.
+13. The 06 devices (docs/how-to/render-motion-graphics.md, "The 06 devices") keep their meaning. Section rules print once a section, from the cut list's `section`, never on every shot. A dot leader's value and an F row's count come from the record. The white block cursor (`ownerMark`) is the owner's mark only: a deliberate mark on the owner's own decision or words, never decoration. No check can tell, so the builder and the critic hold it.
 
 ## Idea first
 
