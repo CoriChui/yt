@@ -33,7 +33,7 @@ import { PROFILES, assetSignature, changedParts, keyFile, keyParts, partsFile, p
 import { hfVersions as installedHfVersions } from './lib/hf.mjs'
 import { hfSceneFile, renderHfShot } from './lib/hf-shot.mjs'
 import { sceneProblems } from './lib/props.mjs'
-import { lengthOf, shotProps } from './lib/shots.mjs'
+import { lengthOf, rulesPropProblem, shotProps } from './lib/shots.mjs'
 import { isStandin, standinFlagProblem } from './lib/standin.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -153,7 +153,7 @@ export async function main(args, { hfVersions = installedHfVersions } = {}) {
     const engine = shotEngine(shot)
     if (engine !== 'hyperframes') fail(`${shot.name}: engine is "hyperframes", not "${engine}"`)
     if (!hfSceneFile(hfDir, comp)) fail(`${shot.name}: no HyperFrames scene ${comp} (looked for ${path.join(hfDir, String(comp), 'scene.mjs')})`)
-    const flag = standinFlagProblem(shot)
+    const flag = standinFlagProblem(shot) ?? rulesPropProblem(shot)
     if (flag) fail(flag)
     const raw = shotProps(list, shot, { config, cut })
     // a stand-in is checked before the media resolver turns file:, dir: and frame: values into asset paths

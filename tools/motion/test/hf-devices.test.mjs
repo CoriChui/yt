@@ -51,3 +51,43 @@ test('a kit page without rules has none, and its page is the same as before', as
   const { html: off } = await cardPage(props, { rules: false })
   assert.equal(off, html)
 })
+
+// ---- 2. the section, from the cut list ----
+
+const beat = (label, section) => ({ label, src: 'A', in: 0, dur: 2, ...(section ? { section } : {}) })
+const CUT = { fps: 30, width: 1920, height: 1080, beats: [beat('Hook'), beat('Plan', 'plan'), beat('Steps'), beat('Run', 'run'), beat('Result')] }
+const shot = (name, b, comp = 'Card') => ({ name, composition: comp, beat: b, props: { lines: [{ text: name }] } })
+
+test('only the first kit shot of each section prints the rules, in beat order', async () => {
+  const { shotProps, firstOfSection } = await import('../lib/shots.mjs')
+  const { loadConfig } = await import('../../core/lib/project.mjs')
+  const { config } = loadConfig(null)
+  const list = { shots: [shot('hook', 1), shot('steps', 3), shot('plan', 2), shot('result', 5), shot('steps-b', 'Steps'), shot('again', 2)] }
+  const got = Object.fromEntries(list.shots.map(s => [s.name, shotProps(list, s, { config, cut: CUT }).rules]))
+  assert.deepEqual(got, { hook: undefined, steps: undefined, plan: true, result: true, 'steps-b': undefined, again: undefined })
+  assert.equal(firstOfSection(list, list.shots[2], CUT), true)
+  // no section anywhere: nobody prints
+  const plain = { ...CUT, beats: CUT.beats.map(b => beat(b.label)) }
+  for (const s of list.shots) assert.equal(shotProps(list, s, { config, cut: plain }).rules, undefined)
+  // a shot with no beat, and no cut list at all
+  const free = { name: 'free', composition: 'Card', props: { seconds: 2, lines: [{ text: 'x' }] } }
+  assert.equal(shotProps({ shots: [free] }, free, { config, cut: CUT }).rules, undefined)
+  assert.equal(shotProps(list, list.shots[2], { config, cut: null }).rules, undefined)
+  // IntoTheScreen never prints them, so the section's first kit shot is the next one
+  const tv = { shots: [shot('tv', 2, 'IntoTheScreen'), shot('steps', 3)] }
+  assert.equal(shotProps(tv, tv.shots[0], { config, cut: CUT }).rules, undefined)
+  assert.equal(shotProps(tv, tv.shots[1], { config, cut: CUT }).rules, true)
+})
+
+test('a shot that sets rules by hand is refused: the rules come from the cut list', async () => {
+  const { rulesPropProblem } = await import('../lib/shots.mjs')
+  assert.equal(rulesPropProblem(shot('a', 1)), null)
+  assert.equal(rulesPropProblem({ ...shot('a', 1), props: { rules: true } }), "a: rules comes from the cut list (a beat's section), never from a shot's props")
+})
+
+test('the cut list schema takes a section name on a beat', async () => {
+  const fs = await import('node:fs')
+  const schema = JSON.parse(fs.readFileSync(new URL('../../../schema/cut.schema.json', import.meta.url), 'utf8'))
+  assert.deepEqual(schema.properties.beats.items.properties.section.type, 'string')
+  assert.equal(schema.properties.beats.items.properties.section.minLength, 1)
+})
