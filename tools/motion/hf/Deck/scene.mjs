@@ -73,7 +73,7 @@ export function deckFitProblems(props, look) {
 function poses(props, ats, { fps, seconds }, tokens) {
   const total = Math.max(1, Math.round(seconds * fps))
   const ends = [-10, ...ats.slice(1)]
-  const accent = 'rgb(from var(--c-accent) r g b / '
+  const accent = a => `rgb(from var(--c-accent) r g b / ${a})`
   return props.cards.map((_, i) => {
     const card = []
     const shade = []
@@ -86,7 +86,7 @@ function poses(props, ats, { fps, seconds }, tokens) {
       const pulse = i > 0 && pos < 0.5 ? bump(t, ats[i] - 0.05, 0.5) : 0
       const now = {
         x: r5(pose.x), y: r5(pose.y), rotation: r5(pose.rot), opacity: pos > -1 ? 1 : 0,
-        boxShadow: pulse > 0 ? `inset 0 0 0 1.5px ${accent}0.8), 0 0 0 ${r5(5 * pulse)}px ${accent}${r5(0.24 * (1 - pulse))})` : 'none',
+        boxShadow: pulse > 0 ? `inset 0 0 0 1.5px ${accent(0.8)}, 0 0 0 ${r5(5 * pulse)}px ${accent(r5(0.24 * (1 - pulse)))}` : 'none',
       }
       const changed = Object.fromEntries(Object.entries(now).filter(([k, v]) => last[k] !== v))
       if (Object.keys(changed).length) card.push([f, changed])
