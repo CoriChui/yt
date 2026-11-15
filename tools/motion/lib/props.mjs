@@ -147,6 +147,13 @@ function quotePaced(p) {
 }
 
 const HF_CHECKS = {
+  // one picture card that comes in, holds and leaves (hf/Doodle/scene.mjs): the Remotion Doodle checks as they are, then the heading
+  // rules and the glyph check on the heading
+  Doodle(p, bad) {
+    CHECKS.Doodle(p, bad)
+    headingProblems(p, bad)
+    for (const m of glyphProblems(p, [['heading', isStr(p.heading) ? p.heading : undefined, 'font']])) bad(m)
+  },
   // one picture held on screen (hf/Picture/scene.mjs): the Remotion Picture checks as they are, then the heading rules, the loop's
   // tone (Remotion would draw an unknown one in no colour) and the glyph check on the heading
   Picture(p, bad) {

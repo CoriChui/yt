@@ -66,6 +66,12 @@ test('Picture renders a still on HyperFrames from a real picture, and a containe
   ])
 })
 
+test('Doodle renders a still on HyperFrames from a real picture, and the card keeps off the frame edges', { skip, timeout: 300000 }, async () => {
+  await stillsKeepOffEdges(dir => [
+    { name: 'doodle', composition: 'Doodle', engine: 'hyperframes', props: { seconds: 4, heading: 'Illustration: a sketch', pop: { image: picture(dir, 'd.png', 600, 600), at: 0.3, x: 0.5, y: 0.55, h: 0.5, tilt: -3 } } },
+  ])
+})
+
 /** Renders `shots` as stills through render.mjs into a temp folder and checks each keeps off the frame edges. */
 async function stillsKeepOffEdges(make) {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'yt-hf-scenes-')))
