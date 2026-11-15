@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { loadConfig } from '../../core/lib/project.mjs'
@@ -9,23 +9,15 @@ import { lengthOf, shotProps } from '../lib/shots.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const motion = join(here, '..')
-const src = join(motion, 'src')
-const read = f => readFileSync(join(src, f), 'utf8')
+const hfDir = join(motion, 'hf')
 const files = dir => readdirSync(dir).flatMap(f => (statSync(join(dir, f)).isDirectory() ? files(join(dir, f)) : [join(dir, f)]))
 const { config } = loadConfig(null)
 
-test('Root registers exactly the kept scenes, each sized from its props', () => {
-  const root = read('Root.tsx')
-  const ids = [...root.matchAll(/\['(\w+)', \w+,/g)].map(m => m[1])
-  // KitPreview is the kit's own look-at-it composition, not a scene a video uses
-  assert.deepEqual(ids.sort(), ['Card', 'Deck', 'Doodle', 'Focus', 'KitPreview', 'Lines', 'Notes', 'Picture', 'Quote', 'StandIn'])
-  assert.match(root, /calculateMetadata/)
-  assert.match(root, /props\.format/)
-})
+const TEXT = /\.(?:mjs|js|html|css|json)$/
 
 test('no scene imports anything outside tools/motion, except the one reading-time rule the kit reads', () => {
   const shared = resolve(motion, '..', 'core', 'lib', 'reading.mjs')
-  for (const f of files(src)) {
+  for (const f of files(hfDir).filter(f => f.endsWith('.mjs'))) {
     for (const m of readFileSync(f, 'utf8').matchAll(/from '(\.[^']+)'/g)) {
       const target = resolve(dirname(f), m[1])
       assert.ok(target.startsWith(motion + '/') || target === shared, `${f} imports ${m[1]}`)
@@ -33,34 +25,9 @@ test('no scene imports anything outside tools/motion, except the one reading-tim
   }
 })
 
-test('Focus has no label chips and no fixed frame size', () => {
-  const f = read('Focus.tsx')
-  assert.ok(!/chips|Pill|ChipKind/.test(f), 'no chips')
-  assert.ok(!/\b(3840|2160)\b/.test(f), 'size comes from the composition')
-})
-
-test('scenes take their colours and fonts from the theme prop', () => {
-  for (const f of ['Focus.tsx', 'Card.tsx']) assert.match(read(f), /useTheme\(theme\)/, f)
-  assert.ok(!/#[0-9a-f]{6}/i.test(read('Card.tsx')), 'no colour literals in Card')
-})
-
-const GENERIC = ['Picture', 'Doodle', 'Lines', 'Quote', 'Deck', 'Notes']
-
-test('the generic scenes take look and frame from props: the theme, no colour literals, no fixed frame size, no chips', () => {
-  for (const c of GENERIC) {
-    const f = read(`${c}.tsx`)
-    assert.match(f, new RegExp(`export const ${c}\\b`), `${c} is exported under its composition name (the render key finds the scene by it)`)
-    assert.match(f, /useTheme\(theme\)/, c)
-    assert.ok(!/#[0-9a-f]{6}\b/i.test(f), `no colour literal in ${c}`)
-    assert.ok(!/\b(3840|2160)\b/.test(f), `${c}: size comes from the composition`)
-    assert.ok(!/chips|Pill|ChipKind|GapTag/.test(f), `${c}: no label chips`)
-  }
-  assert.ok(!/#[0-9a-f]{6}\b/i.test(read('parts.tsx')), 'no colour literal in the shared parts')
-})
-
 test('no scene or part names an episode: no console-game or vendor words', () => {
   const bad = new RegExp(['\\bROM\\b', 'cl' + 'aude'].join('|'), 'i')
-  for (const f of files(src)) assert.ok(!bad.test(readFileSync(f, 'utf8')), f)
+  for (const f of files(hfDir).filter(f => TEXT.test(f))) assert.ok(!bad.test(readFileSync(f, 'utf8')), f)
 })
 
 test('the look from config carries the hand face and the paper colours the Notes scene uses', () => {
@@ -74,7 +41,9 @@ test('a shot of a generic scene gets the theme, the frame and its props from the
   const l = { shots: [{ name: 'q', composition: 'Quote', props: { text: 'Words', who: 'Agent', source: 'a log', seconds: 4 } }] }
   const p = shotProps(l, l.shots[0], { config, cut })
   assert.equal(p.who, 'Agent')
-  assert.deepEqual(p.theme, config.look.motion)
+  // the look is look.motion with the 06 overlay (look.motion.hf) laid over it
+  assert.equal(p.theme.backdrop.centre, config.look.motion.hf.backdrop.centre)
+  assert.equal(p.theme.hand, config.look.motion.hand)
   assert.equal(p.format.width, 1920)
 })
 
@@ -86,7 +55,7 @@ test('shot props get the defaults, the theme from config and the frame from the 
   assert.equal(p.step, 0.6)
   assert.deepEqual(p.format, { width: 1920, height: 1080, fps: 30 })
   assert.equal(shotProps(list, { ...list.shots[0], composition: 'Focus', props: { video: 'file:/m/clip.mp4' } }, { config, cut }).video, 'file:/m/clip.mp4')
-  assert.deepEqual(p.theme, config.look.motion)
+  assert.equal(p.theme.backdrop.centre, config.look.motion.hf.backdrop.centre)
   assert.equal(shotProps(list, list.shots[0], { config, cut: null }).format.fps, config.timeline.fps)
 })
 
@@ -112,9 +81,18 @@ test('a shot length is the beat\'s timeline length: out, timecode strings, pad a
   assert.throws(() => lengthOf({ name: 'x', beat: 'Broken' }, {}, c), /x: beat Broken has no length/)
 })
 
-test('a shot keeps its own theme prop; the config look is only the default', () => {
+test('a shot keeps its own theme prop over the config look, which is only the default', () => {
   const own = { name: 'x', composition: 'Card', props: { theme: { ink: 'red' } } }
-  assert.deepEqual(shotProps(list, own, { config, cut }).theme, { ink: 'red' })
+  const t = shotProps(list, own, { config, cut }).theme
+  assert.equal(t.ink, 'red')
+  assert.equal(t.backdrop.centre, config.look.motion.hf.backdrop.centre)
+})
+
+test('a theme key set to undefined keeps the config value', () => {
+  const hf = { name: 'x', composition: 'Foo', engine: 'hyperframes', props: { theme: { font: undefined, ink: 'red' } } }
+  const t = shotProps(list, hf, { config, cut }).theme
+  assert.equal(t.font, config.look.motion.hf.font)
+  assert.equal(t.ink, 'red')
 })
 
 test('importing check.mjs or render.mjs runs nothing', () => {

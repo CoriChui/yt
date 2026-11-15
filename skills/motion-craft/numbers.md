@@ -1,6 +1,6 @@
 # Motion in numbers
 
-Measured on 15 moments of four reference videos (30, 60, 30 and 25 fps) and on one reference kit. Frame-grid error is one frame (17 to 40 ms). Sizes are shares of the frame, so they hold at any canvas. Not measured on this channel: every number is a start value until the channel's own data replaces it. The same numbers, in code, are in `tools/motion/src/kit/tokens.mjs` and `ease.mjs`. If this file and the code disagree, fix one of them in the same commit.
+Measured on 15 moments of four reference videos (30, 60, 30 and 25 fps) and on one reference kit. Frame-grid error is one frame (17 to 40 ms). Sizes are shares of the frame, so they hold at any canvas. Not measured on this channel: every number is a start value until the channel's own data replaces it. The same numbers, in code, are in `tools/motion/lib/kit/tokens.mjs` and `ease.mjs`. If this file and the code disagree, fix one of them in the same commit.
 
 ## Duration by kind of move
 

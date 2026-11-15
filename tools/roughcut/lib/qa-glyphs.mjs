@@ -9,6 +9,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { hfSceneFiles } from '../../motion/lib/cache.mjs';
 import { DEFAULT_QA } from './qa-config.mjs';
 import { components, dilate, vividMask } from './qa-marks.mjs';
 
@@ -105,4 +106,14 @@ export function lintOutlines(srcFiles) {
     });
   }
   return out;
+}
+
+const SOURCE = /\.(?:mjs|js|html|css)$/;
+
+/**
+ * The code that draws a shot, for lintOutlines: the scene folder and the shared stage under hfDir (text files only, the same
+ * files the render key hashes). [] when there is no scene code.
+ */
+export function outlineSources(shot, { hfDir }) {
+  return hfSceneFiles(hfDir, shot.composition ?? 'Card').filter((f) => SOURCE.test(f));
 }

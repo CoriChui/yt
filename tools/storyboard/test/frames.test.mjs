@@ -60,6 +60,14 @@ test('one plan entry per beat, in order, with the right kind of frame', { skip }
   assert.match(plan[6].note, /no render yet/, 'a graphic with no still falls back to its source frame')
 })
 
+test('a shot the render checks refuse is named as refused, not as a render that could not be checked', { skip }, () => {
+  const w = world()
+  const keys = { ...w.keys, card2: { refused: 'card2: Card: heading is 90 characters and a heading fits one row at 75 at most; shorten it' } }
+  const plan = planFrames(w.cut, { config: w.config, motion: w.motion, motionKeys: () => keys })
+  assert.match(plan[5].note, /the render checks refuse this shot \(card2: Card: heading is 90 characters/)
+  assert.equal(plan[4].note, undefined, 'the other shot keeps its current key')
+})
+
 test('a motion still whose key is old is marked out of date, never shown as current', { skip }, () => {
   const w = world()
   const plan = planFrames(w.cut, { config: w.config, motion: w.motion, motionKeys: w.motionKeys })

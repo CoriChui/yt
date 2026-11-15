@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import path from 'node:path';
 
 import { camera, fitRect, grow, readFx, targetBox, toFrame } from '../lib/focus.mjs';
 import { loadConfig } from '../../core/lib/project.mjs';
@@ -379,7 +380,7 @@ test('a pop card can rise in and leave by fade or slide; the springy pop stays t
   assert.deepEqual(readFx({ pop: { ...pop, enter: 'pop', exit: 'slide-right' } }, []).pop.exit, 'slide-right');
   assert.throws(() => readFx({ pop: { ...pop, enter: 'spin' } }, []), /enter/);
   assert.throws(() => readFx({ pop: { ...pop, exit: 'drop' } }, []), /exit/);
-  const m = await import('../../motion/src/popMotion.mjs');
+  const m = await import('../../motion/lib/popMotion.mjs');
   // the rise: invisible and low at its start (dy is a fraction of the frame height), eased, in place after RISE_SEC
   assert.deepEqual(m.riseIn(pop, 2.5), { opacity: 0, dy: m.RISE_FRAC });
   assert.ok(Math.abs(m.RISE_FRAC * 1080 - 24) < 1e-9);
@@ -394,11 +395,65 @@ test('a pop card can rise in and leave by fade or slide; the springy pop stays t
   const far = m.slideGone({ ...pop, x: 0.5, h: 0.46 }, 1920, 1080);
   assert.ok(far >= 1920 / 2 + 0.46 * 1080 * 1.2 - 1e-9);
   assert.equal(m.SLIDE_SEC, 0.4);
-  // the scene keeps the springy pop and the spin-off when neither is set
+  // the scene keeps the springy pop and the spin-off when neither is set: lib/focus-move.mjs reads enter and exit
+  // (test/focus-move.test.mjs checks every combination frame by frame against the pinned frames)
+  const fm = await import('../../motion/lib/focus-move.mjs');
+  const base = { image: 'a.png', at: 0.5, hold: 1, x: 0.5, y: 0.5, h: 0.4, tilt: 3 };
+  const at = (pop, t) => fm.popAt(pop, t, { width: 1920, height: 1080, fps: 30 });
+  assert.ok(at(base, 0.6).scale < 0.8 && at(base, 0.6).opacity === 1, 'a pop with no enter springs in from a small size');
+  assert.equal(at({ ...base, enter: 'rise' }, 0.6).scale, 1, 'rise has no spring: full size, fading in');
+  assert.ok(at({ ...base, enter: 'rise' }, 0.6).opacity < 1);
+  assert.ok(at({ ...base, exit: 'fade' }, 1.6).opacity < 1, 'fade leaves by fading');
+  assert.equal(at({ ...base, exit: 'slide-right' }, 1.6).opacity, 1, 'slide-right leaves by sliding, not fading');
+});
+
+test('a Focus render has its own file name, the engine in its hash; fx.engine remotion names the same file; the work clip is shared', async () => {
+  const { focusFile, workKey } = await import('../focus.mjs')
+  const beat = { scene: 'S02', src: '/m/rec.mov', inSec: 4, durSec: 3, speed: 1, fx: { zoom: true, target: 'npm test' } }
+  // the name this beat's render had before the engine joined the hash: a Resolve timeline may point at it
+  const OLD = '/d/S02-12c38a89.mp4'
+  const hf = focusFile('/d', beat)
+  assert.notEqual(hf, OLD)
+  assert.match(path.basename(hf), /^S02-[0-9a-f]{8}\.mp4$/)
+  const rem = { ...beat, fx: { ...beat.fx, engine: 'remotion' } }
+  assert.equal(focusFile('/d', rem), hf, 'fx.engine remotion is drawn by HyperFrames, so it names the same file')
+  assert.equal(workKey(beat), 'S02-12c38a89')
+  assert.equal(workKey(rem), 'S02-12c38a89', 'one cut clip and one OCR cache whatever fx.engine says')
+})
+
+test('readFx takes engine hyperframes, reads remotion as hyperframes, defaults to hyperframes, and refuses the rest', () => {
+  assert.equal(readFx({ zoom: true, target: 'x' }).engine, 'hyperframes')
+  assert.equal(readFx({ zoom: true, target: 'x', engine: 'hyperframes' }).engine, 'hyperframes')
+  assert.equal(readFx({ zoom: true, target: 'x', engine: 'remotion' }).engine, 'hyperframes')
+  assert.throws(() => readFx({ zoom: true, target: 'x', engine: 'blender' }), /fx.engine is "hyperframes" or "remotion"/)
+})
+
+test('a Focus shot is planned on the 06 stage, an fx that says remotion included: engine on the shot, the stage edge for the fades and the shot box', async () => {
+  const { focusStage } = await import('../focus.mjs')
+  const { loadConfig } = await import('../../core/lib/project.mjs')
+  const { config } = loadConfig(null)
+  for (const fx of [{ zoom: true }, { zoom: true, engine: 'remotion' }]) {
+    const hf = focusStage(config, fx)
+    assert.equal(hf.engine, 'hyperframes')
+    assert.equal(hf.shot.engine, 'hyperframes')
+    assert.equal(hf.edge, config.look.motion.hf.backdrop.edge)
+    assert.equal(hf.backdrop.shotHeight, config.look.motion.backdrop.shotHeight)
+  }
+})
+
+test('before a beat has a render, the timeline and preview keep an older render under its work name, marked not current', async () => {
   const fs = await import('node:fs');
-  const focus = fs.readFileSync(new URL('../../motion/src/Focus.tsx', import.meta.url), 'utf8');
-  assert.match(focus, /const inK = rise \? 1 : spring\(/);
-  assert.match(focus, /pop\.enter === 'rise'/);
-  assert.match(focus, /pop\.exit === 'fade'/);
-  assert.match(focus, /pop\.exit === 'slide-right'/);
+  const os = await import('node:os');
+  const { pickFocus, focusFile } = await import('../focus.mjs');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-focus-pick-'));
+  try {
+    const beat = { scene: 'S02', src: '/m/rec.mov', inSec: 4, durSec: 3, speed: 1, fx: { zoom: true, target: 'npm test' } };
+    assert.equal(pickFocus(dir, beat), null, 'nothing rendered at all');
+    fs.writeFileSync(path.join(dir, 'S02-12c38a89.mp4'), 'old');
+    assert.deepEqual(pickFocus(dir, beat), { file: path.join(dir, 'S02-12c38a89.mp4'), profile: 'final', stale: true });
+    fs.writeFileSync(focusFile(dir, beat), 'new');
+    assert.equal(pickFocus(dir, beat).file, focusFile(dir, beat), 'the HyperFrames render wins once it exists');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

@@ -1,0 +1,25 @@
+{
+ "Deck {\"cards\":[{\"title\":\"One\",\"image\":\"_assets/a.png\",\"line\":\"the first\"},{\"title\":\"Two\",\"image\":\"_assets/a.png\",\"at\":1.5},{\"title\":\"Three\",\"image\":\"_assets/a.png\",\"at\":3}]}": [],
+ "Deck {}": [
+  "Deck: needs 2 to 8 cards"
+ ],
+ "Deck {\"cards\":[{\"title\":\"a\",\"image\":\"_assets/a.png\"}]}": [
+  "Deck: needs 2 to 8 cards"
+ ],
+ "Deck {\"cards\":[{\"title\":\"c0\",\"image\":\"_assets/a.png\"},{\"title\":\"c1\",\"image\":\"_assets/a.png\"},{\"title\":\"c2\",\"image\":\"_assets/a.png\"},{\"title\":\"c3\",\"image\":\"_assets/a.png\"},{\"title\":\"c4\",\"image\":\"_assets/a.png\"},{\"title\":\"c5\",\"image\":\"_assets/a.png\"},{\"title\":\"c6\",\"image\":\"_assets/a.png\"},{\"title\":\"c7\",\"image\":\"_assets/a.png\"},{\"title\":\"c8\",\"image\":\"_assets/a.png\"}]}": [
+  "Deck: needs 2 to 8 cards"
+ ],
+ "Deck {\"cards\":[{\"title\":\"a\",\"image\":\"_assets/a.png\"},{\"title\":\"b\"}]}": [
+  "Deck: cards[1] needs image or video"
+ ],
+ "Deck {\"cards\":[{\"title\":\"a\",\"image\":\"_assets/a.png\"},{\"image\":\"_assets/a.png\"}]}": [
+  "Deck: cards[1] needs title"
+ ],
+ "Deck {\"cards\":[{\"title\":\"a\",\"image\":\"_assets/a.png\"},{\"title\":\"b\",\"image\":\"_assets/a.png\",\"at\":\"x\"}]}": [
+  "Deck: cards[1].at must be a number (seconds)"
+ ],
+ "Deck {\"cards\":[{\"title\":\"a\",\"image\":\"_assets/a.png\"},{\"title\":\"b\",\"image\":\"_assets/a.png\",\"at\":2},{\"title\":\"c\",\"image\":\"_assets/a.png\",\"at\":1}]}": [
+  "Deck: card times (at) must rise from card to card"
+ ],
+ "Deck {\"cards\":[{\"title\":\"a\",\"image\":\"_assets/a.png\"},{\"title\":\"b\",\"video\":\"_assets/c.mp4\"}]}": []
+}

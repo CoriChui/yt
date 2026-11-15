@@ -2,10 +2,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { EASE, clamp01, lerp, mv, ramp } from '../src/kit/ease.mjs'
-import { TOKENS, driftRate, durFor, mergeTokens, tokenProblems } from '../src/kit/tokens.mjs'
-import { bump, chain, creep, crowd, holdFor, onVoice, speedOf, driftScale } from '../src/kit/timing.mjs'
-import { cameraAt, carryAt, irisAt, pushAt, transitionProblems } from '../src/kit/transition-math.mjs'
+import { EASE, clamp01, lerp, mv, ramp } from '../lib/kit/ease.mjs'
+import { TOKENS, driftRate, durFor, mergeTokens, tokenProblems } from '../lib/kit/tokens.mjs'
+import { bump, chain, creep, crowd, holdFor, onVoice, speedOf, driftScale } from '../lib/kit/timing.mjs'
+import { cameraAt, carryAt, irisAt, pushAt, transitionProblems } from '../lib/kit/transition-math.mjs'
 import { readingSec } from '../../core/lib/reading.mjs'
 
 const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) <= eps, `${a} is not ${b}`)
@@ -236,8 +236,8 @@ test('transition budget: a video may use at most `budget` transitions and each n
 
 // ---- colours, dim, grain
 
-import { alpha, rgb, shade } from '../src/kit/colors.mjs'
-import { dimLevel, grainStep } from '../src/kit/timing.mjs'
+import { alpha, rgb, shade } from '../lib/kit/colors.mjs'
+import { dimLevel, grainStep } from '../lib/kit/timing.mjs'
 
 test('colours: shade moves toward white or black and alpha writes rgba; a bad colour is grey, not a crash', () => {
   assert.deepEqual(rgb('#102030'), [16, 32, 48])
@@ -264,7 +264,7 @@ test('grain: the same frame always gives the same offset, it steps every 2 frame
   for (let f = 0; f < 500; f += 7) for (const v of grainStep(f)) assert.ok(v >= 0 && v < 256)
 })
 
-import { markK } from '../src/kit/timing.mjs'
+import { markK } from '../lib/kit/timing.mjs'
 
 test('markK: a line lights over the dim time from its start and falls away from its end', () => {
   assert.equal(markK(0, 1, 3), 0)
@@ -275,7 +275,7 @@ test('markK: a line lights over the dim time from its start and falls away from 
   assert.equal(markK(9, 1, undefined, 0.3), 1, 'no end: it stays marked')
 })
 
-import { tokensFromConfig } from '../src/kit/tokens.mjs'
+import { tokensFromConfig } from '../lib/kit/tokens.mjs'
 
 test('tokensFromConfig: the flat motion keys and motion.tokens land in the table, tokens win, a missing block gives the default', () => {
   assert.deepEqual(tokensFromConfig(undefined), TOKENS)

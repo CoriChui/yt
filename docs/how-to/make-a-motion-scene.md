@@ -7,13 +7,11 @@ A designed beat looks right when it is built from the kit and a real reference, 
 0. Write the idea first ([design-a-motion-shot.md](design-a-motion-shot.md)): one sentence, three visual ideas, the pick and its reason, the hero. A reference below sets the quality bar and the numbers, not the design.
 1. Get a real reference: a screen recording, a screenshot of the look you want, or a clip cut into frames. If you have none, ask the owner. Reference strips are cut from the owner's own recordings or chosen previews, never from other people's videos, and no third-party frame is committed.
 2. Measure it. For each move: duration, curve, how far it travels, blur, stagger. Write the numbers down (see `skills/motion-craft/numbers.md` for how they were measured).
-3. Pick kit pieces from `tools/motion/src/kit/` by name: `Stage`, `Surface`, `Enter` (a kind), `Words`, `Wire`, `Mark`, `Push`, `Iris`, `Carry`, `Camera`. A number the kit lacks becomes a token in `tokens.mjs`, not a literal in the scene.
+3. Pick kit pieces from `tools/motion/hf/_shared/kit.mjs` by name: `kitPage`, `surfaceHtml`, `enterAttrs` (a kind), `wordsHtml`, `headingHtml`. A number the kit lacks becomes a token in `tokens.mjs`, not a literal in the scene.
 4. Make a 20 second loop of the hardest moment first. One render, one look.
 5. Make three to five versions of that moment. Have the agent check each for equal stagger before anything is shown.
 6. Render stills at the start, middle and end of every move, and look at them. Then render the scene.
 7. Send notes as one numbered batch with timeline times.
-
-To see every piece first, render the kit preview: `npx remotion still src/index.ts KitPreview out.png --frame=90` in `tools/motion`. It is 12 seconds: words, tiles on a chain, wires with dots, a crowd, dim-and-mark, then a push, an iris and a carry.
 
 ## Rules the brief repeats
 
@@ -26,7 +24,7 @@ To see every piece first, render the kit preview: `npx remotion still src/index.
 
 ## One backdrop and full height
 
-- Every shot sits on the one backdrop, set in config `look.motion.backdrop` (`centre`, `edge`, `vignette`, `shotHeight`, `radius`, `shadow`, `grid`). The framework default is a neutral dark. A channel puts its own colours in its own config, never in the framework default. The module is `tools/motion/src/backdrop.mjs`. The kit `Stage`, the generic scenes, `Focus`, `Card`, the slates and the focus fade colour all read it. The theme prop carries it (`theme.backdrop`), so a scene never draws its own background.
+- Every shot sits on the one backdrop, set in config `look.motion.backdrop` (`centre`, `edge`, `vignette`, `shotHeight`, `radius`, `shadow`, `grid`). The framework default is a neutral dark. A channel puts its own colours in its own config, never in the framework default. The module is `tools/motion/lib/backdrop.mjs`. `kitPage`, the generic scenes, `Focus`, `Card`, the slates and the focus fade colour all read it. The theme prop carries it (`theme.backdrop`), so a scene never draws its own background.
 - A shot fills the frame height: 92% (`shotHeight`, a 4% margin above and below). Nothing is reserved for captions. Build the layout for the full 1080 design height: `stack(lines, { grow: true })` sets a short list big enough to fill it; a quote is as big as its width allows.
 - Burned-in captions (config `captions`) are only for the final render, so they are left as they are and the preview has no caption strip. The old `qa.captionZone` rule is untouched. When a video burns captions, check by eye that no content sits where they land.
 - A hold stays still. `motion.drift` and `motion.peakDrift` are 0 by default; a channel may set a small rate, which is centred on the shot's middle so the layout keeps its margin. A deliberate camera move between two ideas is the `Camera` transition, declared on the shot with a cause.
@@ -37,11 +35,11 @@ To see every piece first, render the kit preview: `npx remotion still src/index.
 
 For a 3D shot, load `skills/3d/` first: the channel's 3D look, the camera, the materials and light, the build steps and what QA skips. It sits on top of this section.
 
-A HyperFrames scene is a folder `tools/motion/hf/<Scene>/` with a `scene.mjs`. The shot names it with `"composition": "<Scene>", "engine": "hyperframes"` ([render-motion-graphics.md](render-motion-graphics.md#hyperframes-scenes)). `hf/IntoTheScreen/` is the worked example, `hf/TestCard/` the smallest one.
+A HyperFrames scene is a folder `tools/motion/hf/<Scene>/` with a `scene.mjs`. The shot names it with `"composition": "<Scene>"` (there is no engine to choose) ([render-motion-graphics.md](render-motion-graphics.md#hyperframes-scenes)). `hf/IntoTheScreen/` is the worked example, `hf/TestCard/` the smallest one.
 
 `scene.mjs` exports `build(props, ctx)` (it may be async). It returns `{ files }`: project paths mapped to text, a Buffer, or `{ file: '/abs/path' }` (copied in, for big files such as clip frames). `index.html` must be among them. The props are baked into the HTML at build time; there are no engine variables.
 
-- `props`: the shot's props with defaults, theme and format, as a Remotion scene gets them. A media prop (`file:`, `dir:`, `frame:`) is already an `_assets/...` name, which is also its path in the project, so `<img src="./${props.image}">` works.
+- `props`: the shot's props with defaults, theme and format, as the engine hands them to a scene. A media prop (`file:`, `dir:`, `frame:`) is already an `_assets/...` name, which is also its path in the project, so `<img src="./${props.image}">` works.
 - `ctx.width`, `ctx.height`, `ctx.fps`, `ctx.seconds`: the frame the profile renders (draft 1280x720, final 3840x2160) and the shot's length. The page must write them into its root. The render is checked after the fact and a wrong size, fps or frame count stops with a sentence.
 - `ctx.look`: config `look.motion` (or the shot's own theme). Colours and faces come from it, never from literals in the scene. A device's own colour (the grey of a TV) is part of the device.
 - `ctx.media`: `{ '_assets/x.mp4': '<absolute path in the project>' }`. The copies are already there when `build` runs, so it can read a clip's length or a picture's size. They are copies (a clone on APFS), so a write to one never reaches the owner's file. `build` must not return a file at a media path; that stops the render.
@@ -51,9 +49,12 @@ A HyperFrames scene is a folder `tools/motion/hf/<Scene>/` with a `scene.mjs`. T
 The shared parts are in `tools/motion/hf/_shared/`. A scene that names `_shared` anywhere gets the whole folder in its render key, so editing a shared file re-renders it.
 
 - `stage.mjs`: `page(ctx, { head, css, body, script })` writes the page with the root at the frame's size, fps and length, the look's backdrop, and a paused GSAP timeline `tl` that spans the shot. `vendor()` gives the pinned GSAP. `esc()` escapes text for HTML.
+- `kit.mjs`: the stage of the kit scenes. `kitPage(ctx, { tokens, body, css, script })` adds the embedded faces, the look as CSS variables (`--c-*`, `--h-*`, `--light`, `--glow`, `--shadow`), the one backdrop, grain, and the 1920 x 1080 design box scaled to the frame; `body` is in design units. `wordsHtml`, `headingHtml`, `surfaceHtml` (shaded from one light, `hero` for the one faint glow) and `enterAttrs` write the pieces, every start time as a `data-*` attribute. `await kitFiles()` gives the files the page loads. `kit-browser.mjs` turns the attributes into tweens with the kit tokens and curves.
 - `three.mjs`: `await threeFiles()` gives the pinned three.js as one browser script plus `three-stage.js`; `threeHead('own.js')` gives the script tags for `page({ head })`.
 - `three-stage.js` (in the page, `window.ThreeStage`): the 3D look the owner picked on 2026-11-13. `renderer()` (ACES tone mapping, sRGB output, soft shadows, a supersample), `environment()` (a dim studio for reflections), `lightRig()` (warm key with a shadow, cool rim, soft fill), `sweepRoom()` (the room in the look's backdrop colours, never shifted by light), `contactShadow()`, the materials `plastic()`, `satin()`, `rubber()`, `glass()`, `emitter()`, `halo()`, `pixelScreen()` (real pixels, nearest neighbour, never tone mapped), `grain()` (drawn last, seeded by the frame number), `push()` (one straight push in on a log curve that lands on a moving frame), `frames()`, `onSeek()` and `ready()`.
 - `clip.mjs`: `clipInfo(file)` and `clipFrames(...)`, one PNG per shot frame from a video, so a 3D texture and a full-frame picture run on one clock.
+
+Colours: HyperFrames scene code takes every colour from the look (`ctx.look`, `hf/_shared/look.mjs`) and the tokens, never a literal. `tools/motion/lib/palette.mjs` scans every `.mjs`, `.js`, `.html` and `.css` file under `tools/motion/hf/` for `#rgb`, `#rrggbb` (and the 4 and 8 digit forms), and for `rgb(`, `rgba(`, `hsl(` and `hsla(` with a number first. The test fails with the file, line and literal. Comment lines are skipped. The exempt list is `IntoTheScreen/` and `_shared/three-stage.js` (the 3D stage). An id that reads as hex (`#face`) is flagged too, so rename it. A whole quoted string that is a colour word (`'Gold'`, `"tan"`) is flagged on purpose, even as text; scene text comes from props, so this is rare. For a see-through look colour write `rgb(from var(--shadow) r g b / 0.3)`, as `kit.mjs` does. Any other relative colour (a named or hex origin, a changed channel) is flagged.
 
 Drawing rules (the engine renders frames out of order, in several browsers at once):
 
@@ -61,11 +62,11 @@ Drawing rules (the engine renders frames out of order, in several browsers at on
 - Put setup the engine must wait for (shader compiles, the first frame) in `ThreeStage.ready('root', promise)`.
 - Fonts: the render key covers only files the scene ships. A system font or a network font can change under the render without a re-render, and a network font breaks offline renders. Put the font files in `_shared/` (or the scene folder), return them in `files` and load them with `@font-face` from the project.
 
-Props are checked before a render: add the scene to `HF_CHECKS` in `tools/motion/lib/props.mjs`, so a missing or wrong prop stops with a sentence (`IntoTheScreen: needs clip`). That list is apart from the Remotion one, so one name may mean a different scene on each engine. Even so, give a HyperFrames scene its own name: `defaults` in `motion.json` are keyed by name and shared by both engines.
+Props are checked before a render: add the scene to `HF_CHECKS` in `tools/motion/lib/props.mjs`, so a missing or wrong prop stops with a sentence (`IntoTheScreen: needs clip`). Give a new scene its own name: `defaults` in `motion.json` are keyed by name.
 
 Look at stills before the video: `yt motion render --only <name> --still --at 1,5,<just after a cut>`. For a 3D shot, put the stills next to the reference it follows at the same times. Then render the draft, and the final once the cut is locked.
 
-QA skips the rules that read the Remotion scenes' layout props on a HyperFrames beat (`late-element`, `heading-overlap`, `card-row`, `one-stagger`) and says so once per beat: `prop checks skipped: HyperFrames scene`. Timing and layout inside the scene are on you and the stills. The honesty and text rules still run (`quote-source` on a shot named `Quote`, `illustration-label`, `banned-design-word`, `privacy-props`), and so do the rules on the rendered file (`camera-move`, `loudness-step`, `backdrop-mismatch`, `frame-height`). A scene with a camera move gets a `camera-move` warning unless its beat is a `peak` or the shot declares a `camera` transition with a cause.
+QA runs `late-element`, `heading-overlap`, `card-row` and `one-stagger` on a HyperFrames beat, from the scene's own `itemTimes` and heading box (see [render-motion-graphics.md](render-motion-graphics.md#hyperframes-scenes)). A new scene that exports no `itemTimes` gets the default step times, so its timing is on you and the stills. The honesty and text rules still run (`quote-source` on a shot named `Quote`, `illustration-label`, `banned-design-word`, `privacy-props`), and so do the rules on the rendered file (`camera-move`, `loudness-step`, `backdrop-mismatch`, `frame-height`). A scene with a camera move gets a `camera-move` warning unless its beat is a `peak` or the shot declares a `camera` transition with a cause.
 
 A failed draw (a frame that does not decode) fails its own seek only; `ThreeStage.onSeek` starts the next seek from a clean queue, so the render's error names the bad frame instead of every frame after it.
 

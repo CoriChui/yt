@@ -1,6 +1,6 @@
 // Reference strips for the reference-distance rule: a few small gray frames of one scene, as JSON in skills/motion-craft/refs/.
-// A strip is cut only from this repo's own renders (the kit preview or a scene render), never from outside video, and says which
-// in `source`. Frames are w x h gray bytes, base64. `yt` has no command for this: node tools/roughcut/lib/ref-strip.mjs <video> <scene> <source note>
+// A strip is cut only from this repo's own scene renders, never from outside video, and says which in `source`. Frames are
+// w x h gray bytes, base64. `yt` has no command for this: node tools/roughcut/lib/ref-strip.mjs <video> <scene> <source note>
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -10,9 +10,13 @@ import { DEFAULT_QA } from './qa-config.mjs';
 
 export const REPO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
-/** The strip file of a scene (composition name, any case), or null when none is committed. */
+/**
+ * The strip file of a scene (composition name, any case), or null when none is committed: `<scene>.hyperframes.json`, cut
+ * from a render on the 06 stage.
+ */
 export function stripFile(scene, { cfg = DEFAULT_QA, repo = REPO } = {}) {
-  const f = path.resolve(repo, cfg.look.refDir, `${String(scene).toLowerCase()}.json`);
+  const name = `${String(scene).toLowerCase()}.hyperframes.json`;
+  const f = path.resolve(repo, cfg.look.refDir, name);
   return fs.existsSync(f) ? f : null;
 }
 
@@ -51,7 +55,8 @@ export function stripSheet(video, out, { frames = DEFAULT_QA.look.refFrames } = 
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const [video, scene, ...note] = process.argv.slice(2);
+  const args = process.argv.slice(2);
+  const [video, scene, ...note] = args;
   if (!video || !scene || !note.length) {
     console.error('usage: node tools/roughcut/lib/ref-strip.mjs <video> <scene> <where the video came from>');
     process.exit(2);
@@ -59,7 +64,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const strip = cutStrip(video, { scene, source: note.join(' ') });
   const dir = path.join(REPO, DEFAULT_QA.look.refDir);
   fs.mkdirSync(dir, { recursive: true });
-  const base = path.join(dir, scene.toLowerCase());
+  const base = path.join(dir, scene.toLowerCase() + '.hyperframes');
   fs.writeFileSync(`${base}.json`, JSON.stringify(strip) + '\n');
   stripSheet(video, `${base}.png`);
   console.log(`${base}.json (${strip.frames.length} frames)`);

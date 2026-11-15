@@ -103,7 +103,7 @@ test('the look rules are known rule names with their settings in config', () => 
 });
 
 // ---- through the gate ----
-import { cutStrip, readStrip } from '../lib/ref-strip.mjs';
+import { cutStrip, readStrip, stripFile } from '../lib/ref-strip.mjs';
 import { gate, only, project, skip, writeCardPreview, writePreview } from './qa-rules-helpers.mjs';
 
 const oneCard = () => [{ scene: 'S1', label: 'Card', src: 'G', in: 0, dur: 6, type: 'graphic', evidence: 'render' }];
@@ -131,6 +131,17 @@ test('gate: a motion shot with more than six equal-gap siblings gets one-stagger
   assert.deepEqual(only(await gate(q), 'one-stagger'), []);
 });
 
+test('gate: the same one-stagger fault on a HyperFrames Deck is caught, and uneven gaps pass there too', { skip, timeout: 180000 }, async () => {
+  const cards = (gap) => Array.from({ length: 8 }, (_, i) => ({ title: `c${i}`, at: 0.2 + i * gap(i) }));
+  const motion = (gap) => ({ shots: [{ composition: 'Deck', engine: 'hyperframes', beat: 1, props: { cards: cards(gap) } }] });
+  const p = project({ beats: oneCard(), motion: motion(() => 0.5) });
+  writePreview(p, 'null');
+  assert.deepEqual(only(await gate(p), 'one-stagger').map((f) => [f.beat, f.severity]), [[1, 'warn']]);
+  const q = project({ beats: oneCard(), motion: motion((i) => 0.5 + (i % 3) * 0.25) });
+  writePreview(q, 'null');
+  assert.deepEqual(only(await gate(q), 'one-stagger'), []);
+});
+
 test('gate: a scene far from its reference strip gets reference-distance (warning); one like it, and a scene with no strip, do not', { skip, timeout: 180000 }, async () => {
   const refs = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-refs-'));
   const p = project({ beats: oneCard(), motion: { shots: [{ composition: 'Lines', beat: 1, props: {} }] }, video: { qa: { look: { refDir: refs } } } });
@@ -138,15 +149,47 @@ test('gate: a scene far from its reference strip gets reference-distance (warnin
   assert.deepEqual(only(await gate(p), 'reference-distance'), [], 'no strip for the scene: nothing to compare');
   // a strip cut from the dark card itself is the same look
   const same = cutStrip(path.join(p.out, 'preview', 'cut-focus.mp4'), { scene: 'Lines', source: 'test render' });
-  fs.writeFileSync(path.join(refs, 'lines.json'), JSON.stringify(same));
+  fs.writeFileSync(path.join(refs, 'lines.hyperframes.json'), JSON.stringify(same));
   assert.deepEqual(only(await gate(p), 'reference-distance'), []);
   // a white strip is not
   const white = { ...same, frames: same.frames.map((f) => ({ at: f.at, gray: Buffer.alloc(same.w * same.h, 240).toString('base64') })) };
-  fs.writeFileSync(path.join(refs, 'lines.json'), JSON.stringify(white));
+  fs.writeFileSync(path.join(refs, 'lines.hyperframes.json'), JSON.stringify(white));
   const r = await gate(p);
   assert.deepEqual(only(r, 'reference-distance').map((f) => [f.beat, f.severity]), [[1, 'warn']]);
   assert.match(only(r, 'reference-distance')[0].evidence, /Lines scene is \d+% away/);
-  assert.equal(readStrip(path.join(refs, 'lines.json')).frames.length, same.frames.length);
+  assert.equal(readStrip(path.join(refs, 'lines.hyperframes.json')).frames.length, same.frames.length);
+});
+
+test('strips: a scene reads <scene>.hyperframes.json, which exists for the six strip scenes', () => {
+  for (const scene of ['Deck', 'Doodle', 'Lines', 'Notes', 'Picture', 'Quote']) {
+    const hf = stripFile(scene);
+    assert.ok(hf && hf.endsWith(`${scene.toLowerCase()}.hyperframes.json`), scene);
+    const strip = readStrip(hf);
+    assert.ok(strip && strip.frames.length === 8, `${scene} strip reads`);
+    assert.match(strip.source, /HyperFrames/, 'says it was cut from a HyperFrames render');
+    // the 06 stage is flat #101010 (gray 16): the darkest gray of every strip, in some frame, is the stage
+    const darkest = Math.min(...strip.frames.map((f) => Math.min(...f.gray)));
+    assert.ok(darkest >= 14 && darkest <= 18, `${scene} strip darkest gray is ${darkest}`);
+  }
+  assert.equal(stripFile('Card'), null, 'no strip, no check');
+});
+
+test('gate: an old <scene>.json left in the refs folder is never read; the scene is judged by its own strip only', { skip, timeout: 180000 }, async () => {
+  const refs = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-refs-hf-'));
+  const hfShot = { composition: 'Lines', beat: 1, props: {} };
+  const p = project({ beats: oneCard(), motion: { shots: [hfShot] }, video: { qa: { look: { refDir: refs } } } });
+  writeCardPreview(p);
+  const same = cutStrip(path.join(p.out, 'preview', 'cut-focus.mp4'), { scene: 'Lines', source: 'test render' });
+  const white = { ...same, frames: same.frames.map((f) => ({ at: f.at, gray: Buffer.alloc(same.w * same.h, 240).toString('base64') })) };
+  fs.writeFileSync(path.join(refs, 'lines.json'), JSON.stringify(white));
+  assert.deepEqual(only(await gate(p), 'reference-distance'), [], 'an old strip that is far off is not read');
+  fs.writeFileSync(path.join(refs, 'lines.hyperframes.json'), JSON.stringify(same));
+  assert.deepEqual(only(await gate(p), 'reference-distance'), []);
+  // its own strip far off is flagged
+  fs.writeFileSync(path.join(refs, 'lines.hyperframes.json'), JSON.stringify(white));
+  const r = await gate(p);
+  assert.deepEqual(only(r, 'reference-distance').map((f) => [f.beat, f.severity]), [[1, 'warn']]);
+  assert.match(only(r, 'reference-distance')[0].evidence, /Lines scene is \d+% away/);
 });
 
 test('a waiver that still names the retired dead-stretch rule is not an error', async () => {

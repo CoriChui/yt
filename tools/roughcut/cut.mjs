@@ -167,14 +167,16 @@ function focusMedia(ctx) {
   const cut = readCut(ctx.raw, { config: ctx.config })
   const media = {}
   const stale = []
+  const missing = []
   cut.beats.forEach((b, i) => {
     if (b.kind !== 'clip' || !b.fx) return
     const pick = pickFocus(focusDir(ctx.config), b)
-    if (!pick) return
+    if (!pick) { missing.push(i + 1); return }
     if (pick.stale) stale.push(i + 1)
     media[`focus-${i}`] = pick.file
   })
   if (stale.length) console.log(`  ${stale.length} focus render(s) are not current (beats ${stale.join(', ')}): run yt cut focus to refresh them`)
+  if (missing.length) console.log(`  ${missing.length} beat(s) with fx have no focus render and play the raw clip, with no covers or blurs (beats ${missing.join(', ')}): run yt cut focus`)
   return media
 }
 

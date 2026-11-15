@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// yt motion render <motion.json> [options]   render the motion list's shots with Remotion
+// yt motion render <motion.json> [options]   render the motion list's shots (HyperFrames)
 // yt motion check <motion.json> [options]    read the renders back at phone size
 // The motion list defaults to motion.json in the video folder.
 import { existsSync } from 'node:fs'

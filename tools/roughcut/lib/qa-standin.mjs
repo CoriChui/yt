@@ -1,6 +1,6 @@
 // A stand-in never reaches a final (rule standin-in-final, never waivable). Read by the final gate in qa.mjs.
 // A stand-in is a motion shot with `standin: true` that draws a beat, or a placeholder still in the cut (the slate).
-import { isStandin, standinFlagProblem } from '../../motion/src/standin.mjs';
+import { isStandin, standinFlagProblem } from '../../motion/lib/standin.mjs';
 
 /**
  * Problems for the final gate: [{ beat, evidence }] with `beat` the beat object. beats: the read beats (kind, n);

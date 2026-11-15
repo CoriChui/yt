@@ -267,6 +267,13 @@
           "fx": {
             "type": "object",
             "properties": {
+              "engine": {
+                "enum": [
+                  "hyperframes",
+                  "remotion"
+                ],
+                "description": "what draws the focus render: hyperframes (the default and only engine); an old \"remotion\" is read as hyperframes"
+              },
               "zoom": {
                 "type": [
                   "boolean",

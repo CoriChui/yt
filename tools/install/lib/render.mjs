@@ -75,7 +75,7 @@ export function npmInstalls() {
   return [
     { label: 'install npm packages', args: ['ci', '--silent'] },
     { label: 'install the scout npm packages', args: ['ci', '--silent', '--prefix', 'scout'] },
-    { label: 'install the motion npm packages (Remotion)', args: ['ci', '--silent', '--ignore-scripts', '--prefix', 'tools/motion'] },
+    { label: 'install the motion npm packages (HyperFrames)', args: ['ci', '--silent', '--ignore-scripts', '--prefix', 'tools/motion'] },
   ]
 }
 

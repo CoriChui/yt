@@ -439,7 +439,7 @@ export function spotTextOk(read, targets, cfg = DEFAULT_QA) {
 
 /**
  * Where a lit spotlight box is on the picture, 0..1 of the frame, for a plan sample whose camera has
- * finished moving. Pads as the scene does (Focus.tsx: min(18, 0.3 h) sideways, min(18, 0.18 h) up and down).
+ * finished moving. Pads as the scene does (the Focus scene: min(18, 0.3 h) sideways, min(18, 0.18 h) up and down).
  */
 export function spotRects(sample, { width = DEFAULT_FRAME.width, height = DEFAULT_FRAME.height } = {}) {
   const boxes = sample.spots ?? (sample.target ? [sample.target] : []);

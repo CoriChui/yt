@@ -73,3 +73,46 @@ test('the gate checks card rows of the configured scene and the footage cap, as 
   assert.deepEqual(only(await gate(p), 'card-row'), []);
   fs.rmSync(p.root, { recursive: true, force: true });
 });
+
+test('card-row reads a shot (a flagged row, and a clean one that passes)', () => {
+  const hf = (cards) => ({ name: 'row', composition: 'Row', engine: 'hyperframes', props: { cards } });
+  const cfg = { ...th, scenes: { Row: scene } };
+  assert.deepEqual(checkCardRows([{ beat: 2, shot: hf([1, 2, 3, 4, 5]) }], 3840, cfg).map((f) => [f.beat, f.rule, f.severity]), [[2, 'card-row', 'warn']]);
+  assert.deepEqual(checkCardRows([{ beat: 2, shot: hf([1, 2, 3, 4]) }], 3840, cfg), []);
+});
+
+test('HyperFrames: the gate checks card-row and heading-overlap on a HyperFrames beat', { skip, timeout: 180000 }, async () => {
+  const beatsList = [
+    { scene: 'S1', label: 'One', src: 'A', in: 0, dur: 2 },
+    { scene: 'S2', label: 'Row', src: 'G', in: 0, dur: 2, type: 'graphic', evidence: 'render' },
+    { scene: 'S3', label: 'Head', src: 'G', in: 2, dur: 2, type: 'graphic', evidence: 'render' },
+  ];
+  const long = 'STAND-IN ILLUSTRATION OF A LONG RUN OF TEXT THAT CANNOT FIT ONE ROW IN THE FACE OF THE LOOK';
+  const motion = { shots: [
+    { name: 'row', beat: 'Row', composition: 'Row', engine: 'hyperframes', props: { cards: [1, 2, 3, 4, 5] } },
+    { name: 'head', beat: 'Head', composition: 'Card', engine: 'hyperframes', props: { heading: long, lines: [{ text: 'one' }] } },
+  ] };
+  const video = { qa: { cardRow: { scenes: { Row: { cards: 'cards', cardWidth: 800, gap: 60 } } } } };
+  const r = await gate(project({ video, beats: beatsList, motion }));
+  assert.deepEqual(only(r, 'card-row').map((f) => [f.beat, f.severity]), [[2, 'warn']]);
+  assert.deepEqual(only(r, 'heading-overlap').map((f) => [f.beat, f.severity]), [[3, 'error']]);
+  assert.match(only(r, 'heading-overlap')[0].evidence, /wraps to 2 rows/);
+});
+
+test('HyperFrames: a 90 character heading wraps in the look Martian Mono even shrunk, and the gate flags it through the shot view; a 60 character one shrinks to one row and is not flagged', { skip, timeout: 180000 }, async () => {
+  const heading = 'a heading of ninety characters that runs on and on, past even the smallest size it may shrink to';
+  const beatsList = [
+    { scene: 'S1', label: 'One', src: 'A', in: 0, dur: 2 },
+    { scene: 'S2', label: 'Head', src: 'G', in: 0, dur: 2, type: 'graphic', evidence: 'render' },
+  ];
+  const motion = { shots: [{ name: 'head', beat: 'Head', composition: 'Card', engine: 'hyperframes', props: { heading, lines: [{ text: 'one' }] } }] };
+  const r = await gate(project({ beats: beatsList, motion }));
+  assert.deepEqual(only(r, 'heading-overlap').map((f) => [f.beat, f.severity]), [[2, 'error']]);
+  assert.match(only(r, 'heading-overlap')[0].evidence, /wraps to 2 rows/);
+  // a 60 character heading shrinks to one row on HyperFrames: nothing to flag
+  const sixty = { shots: [{ ...motion.shots[0], props: { heading: 'a heading of sixty characters in a row, just under the limit', lines: [{ text: 'one' }] } }] };
+  assert.deepEqual(only(await gate(project({ beats: beatsList, motion: sixty })), 'heading-overlap'), []);
+  // a shot that still says remotion is a HyperFrames shot: the same heading is flagged
+  const old = { shots: [{ ...motion.shots[0], engine: 'remotion' }] };
+  assert.deepEqual(only(await gate(project({ beats: beatsList, motion: old })), 'heading-overlap').map((f) => [f.beat, f.severity]), [[2, 'error']]);
+});

@@ -29,7 +29,7 @@ const round3 = (x) => Math.round(x * 1000) / 1000;
  * Mean frame-to-frame change (0 to 255) of a recording between two source times, from ffmpeg's frame difference on a
  * 320 px wide gray copy; null when the file can't be read or has no video there.
  */
-export function measureMotion(file, fromSec, toSec) {
+export function measureMovement(file, fromSec, toSec) {
   if (!file || !fs.existsSync(file) || !(toSec > fromSec)) return null;
   const r = spawnSync('ffmpeg', ['-v', 'error', '-ss', String(fromSec), '-to', String(toSec), '-i', file, '-vf', 'scale=320:-1,format=gray,tblend=all_mode=difference,signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-', '-f', 'null', '-'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   if (r.error || r.status !== 0) return null;
@@ -42,7 +42,7 @@ export function measureMotion(file, fromSec, toSec) {
  * Returns { cut (a new raw cut list), changes: [{ beat, label, at, action: 'trim' | 'speed', trimSec?, speed?, savedSec, tailMotion,
  * gapBefore, gapAfter, why }], skipped: [{ beat, label, at, gap, why }], cues, changed, report }.
  */
-export function tightenPlan(raw, spans, { lead, tail, config = null, cfg = config?.audio?.tighten ?? DEFAULTS, motion = measureMotion } = {}) {
+export function tightenPlan(raw, spans, { lead, tail, config = null, cfg = config?.audio?.tighten ?? DEFAULTS, motion = measureMovement } = {}) {
   const read = readCut(raw, { config });
   const { fps } = read;
   const starts = timelineStarts(read);

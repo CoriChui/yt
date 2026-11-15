@@ -1,15 +1,22 @@
 // What each generic scene needs in its props, checked before a render so a slip shows as a plain sentence
 // ("Quote: needs source") and not as a blank frame or a crash inside the renderer. Pure: props in, a list of
-// problems out. Scenes that are not listed here are not checked. HyperFrames scenes (tools/motion/hf/<Scene>/) have their
-// own list, so a name can mean one scene on each engine.
-import { markedWords } from '../src/quoteMarks.mjs'
-import { sheetRows } from '../src/notesText.mjs'
-import { MAX_PANES, footageRefs } from '../src/standin.mjs'
+// problems out. Scenes that are not listed here are not checked. BASE holds the shape checks every scene starts from;
+// HF_CHECKS (the list sceneProblems uses) adds the rules of each scene in tools/motion/hf/<Scene>/.
+import { faceOf, missingGlyphs } from '../hf/_shared/fonts.mjs'
+import { ratioOf } from '../hf/_shared/look.mjs'
+import { HEADING, headingFit, headingTooLong } from './heading.mjs'
+import { deckFitProblems } from '../hf/Deck/scene.mjs'
+import { notesFitProblems } from '../hf/Notes/scene.mjs'
+import { standInFitProblems } from '../hf/StandIn/scene.mjs'
+import { quoteTooLong } from '../hf/Quote/scene.mjs'
+import { markedWords, paceOf, timesOk } from './quoteMarks.mjs'
+import { sheetRows } from './notesText.mjs'
+import { MAX_PANES, footageRefs } from './standin.mjs'
 
 const isStr = v => typeof v === 'string' && v.trim() !== ''
 const isNum = v => typeof v === 'number' && Number.isFinite(v)
 
-const CHECKS = {
+const BASE = {
   Picture(p, bad) {
     if (!isStr(p.image)) bad('needs image ("file:~/path.png")')
     if (p.fit !== undefined && !['cover', 'contain'].includes(p.fit)) bad('fit is "cover" or "contain"')
@@ -76,7 +83,180 @@ const CHECKS = {
   },
 }
 
+// a character that would show as nothing between quotes is named by its code point
+const UNSEEN = /[\p{C}\p{M}\p{Z}]/u
+const named = ch => (UNSEEN.test(ch) ? `U+${ch.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')} (a character that does not show)` : `"${ch}"`)
+
+/**
+ * The characters a HyperFrames shot would draw with a face that has no glyph for them, as sentences. `texts` lists
+ * [where, text, key]: where the text sits in the props (lines[1].text), the text, and the look.motion stack it draws
+ * with ('font' or 'mono'). The stacks come from props.theme. A stack that is not an embedded face gives faceOf's
+ * sentence once, and its texts are not checked further. A text that is not a string is left to the shape checks.
+ */
+export function glyphProblems(props, texts) {
+  const out = []
+  const faces = new Map()
+  for (const [where, text, key] of texts) {
+    if (typeof text !== 'string') continue
+    if (!faces.has(key)) {
+      // 'serif' is the blue stage's accent, always italic; a look with no serif draws accent text in the root face
+      const [k, style] = key === 'serif' ? (props?.theme?.serif === undefined ? ['font', 'normal'] : ['serif', 'italic']) : [key, 'normal']
+      try { faces.set(key, faceOf(props?.theme?.[k], k, style)) } catch (e) { faces.set(key, null); out.push(e.message) }
+    }
+    const face = faces.get(key)
+    if (!face) continue
+    for (const ch of missingGlyphs(text, face)) out.push(`${where} has ${named(ch)}, which ${face.family} does not draw: use another character`)
+  }
+  return out
+}
+
+const TONES = ['ink', 'dim', 'match', 'fail', 'accent']
+
+// No heading may be written as a falsy value or blank text (no heading is drawn); anything else must be text.
+// A step of null is step 0 (null * i is 0), so it passes.
+// The heading band is one row high (headingBox), in small tracked capitals across 1600 px, so a heading that would wrap would
+// run into the card: the most characters that fit one row come from the look's face (the layout's width ratio) plus the 0.08 em tracking.
+function headingProblems(p, bad) {
+  if (p.heading && typeof p.heading !== 'string') bad('heading is text (leave it out, or write "", for no heading)')
+  else if (isStr(p.heading)) {
+    const fit = headingFit(p.heading, ratioOf(p.theme, 'font'))
+    if (!fit.fits) bad(headingTooLong(fit))
+  }
+}
+
+function headingAndStep(p, bad) {
+  headingProblems(p, bad)
+  if (p.step != null && !(isNum(p.step) && p.step >= 0)) bad('step is a number of seconds, 0 or more')
+}
+
+// the texts a heading-and-lines shot draws, for glyphProblems; a blank heading draws nothing, so it is not checked
+const textsOf = p => [['heading', isStr(p.heading) ? p.heading : undefined, 'font'], ...p.lines.map((l, i) => [`lines[${i}].text`, l?.text, l?.tone === 'accent' ? 'serif' : 'font'])]
+
+// the colour names a Quote tone may take: the theme's eight, and any the shot's theme adds (each is a look variable)
+const LOOK_COLORS = ['bg', 'panel', 'line', 'ink', 'dim', 'match', 'fail', 'accent']
+const quoteTones = p => [...new Set([...LOOK_COLORS, ...Object.keys(p.theme?.colors ?? {})])].filter(k => /^[a-z][\w-]*$/i.test(k))
+
+// Whether the Quote's sums (paceOf, as hf/Quote/scene.mjs revealPlan uses them) give every word a start and the lit
+// time a value (a lit time that is not a number stops it, phrases or not). Lead 0: the voice lead never makes a heard word
+// not a number.
+function quotePaced(p) {
+  const { starts, done } = paceOf(p, 0)
+  return starts.every(Number.isFinite) && Number.isFinite(done)
+}
+
+// the highlight kinds a Focus underline draws in (look highlight colours)
+const FOCUS_KINDS = ['fail', 'point', 'pass', 'quote', 'number']
+
 const HF_CHECKS = {
+  // a footage clip with its focus move (hf/Focus/scene.mjs, made by yt cut focus); the rate is the range the engine plays a clip at
+  Focus(p, bad) {
+    if (!isStr(p.video)) bad('needs video ("file:~/clip.mp4")')
+    if (!['x', 'y', 'w', 'h'].every(k => isNum(p.fit?.[k]))) bad('fit needs x, y, w and h (frame pixels)')
+    if (!Array.isArray(p.samples)) bad('samples is a list')
+    if (p.rate !== undefined && !(isNum(p.rate) && p.rate >= 0.1 && p.rate <= 10)) bad('rate is a number from 0.1 to 10')
+    if (p.kind !== undefined && !FOCUS_KINDS.includes(p.kind)) bad(`kind is one of ${FOCUS_KINDS.join(', ')}`)
+  },
+  // a drawn stand-in for footage (hf/StandIn/scene.mjs): the base StandIn checks, then the glyph check on forWhat,
+  // captions and line, and the heading, caption and line text-fit rules at the look's face
+  StandIn(p, bad) {
+    BASE.StandIn(p, bad)
+    const texts = [['forWhat', isStr(p.forWhat) ? p.forWhat : undefined, 'font'], ['line', p.line, 'font']]
+    if (Array.isArray(p.captions)) p.captions.forEach((c, i) => texts.push([`captions[${i}]`, c, 'font']))
+    texts.sort((a, b) => (a[0] === 'line') - (b[0] === 'line'))
+    for (const m of glyphProblems(p, texts)) bad(m)
+    for (const m of standInFitProblems(p, p.theme)) bad(m)
+  },
+  // real documents sliding in (hf/Notes/scene.mjs): the base Notes checks, then the heading rules, the glyph check on
+  // each file name and line, and a page whose rows no longer fit the sheet at the look's mono face
+  Notes(p, bad) {
+    BASE.Notes(p, bad)
+    headingProblems(p, bad)
+    if (!Array.isArray(p.pages)) return
+    const texts = [['heading', isStr(p.heading) ? p.heading : undefined, 'font']]
+    p.pages.forEach((g, i) => {
+      texts.push([`pages[${i}].file`, g?.file, 'mono'])
+      if (Array.isArray(g?.lines)) g.lines.forEach((l, j) => texts.push([`pages[${i}].lines[${j}]`, l, 'mono']))
+    })
+    for (const m of glyphProblems(p, texts)) bad(m)
+    for (const m of notesFitProblems(p, p.theme)) bad(m)
+  },
+  // a deck of cards (hf/Deck/scene.mjs): the base Deck checks, then the heading rules, the glyph check on the heading,
+  // titles and lines, and a title or line that cannot fit its card at the smallest size
+  Deck(p, bad) {
+    BASE.Deck(p, bad)
+    headingProblems(p, bad)
+    if (!Array.isArray(p.cards)) return
+    const texts = [['heading', isStr(p.heading) ? p.heading : undefined, 'font']]
+    p.cards.forEach((c, i) => texts.push([`cards[${i}].title`, c?.title, 'font'], [`cards[${i}].line`, c?.line, 'font']))
+    for (const m of glyphProblems(p, texts)) bad(m)
+    for (const m of deckFitProblems(p, p.theme)) bad(m)
+  },
+  // one picture card that comes in, holds and leaves (hf/Doodle/scene.mjs): the base Doodle checks, then the heading
+  // rules and the glyph check on the heading
+  Doodle(p, bad) {
+    BASE.Doodle(p, bad)
+    headingProblems(p, bad)
+    for (const m of glyphProblems(p, [['heading', isStr(p.heading) ? p.heading : undefined, 'font']])) bad(m)
+  },
+  // one picture held on screen (hf/Picture/scene.mjs): the base Picture checks, then the heading rules, the loop's
+  // tone (any look highlight: point, fail, pass, quote or number) and the glyph check
+  // on the heading
+  Picture(p, bad) {
+    BASE.Picture(p, bad)
+    headingProblems(p, bad)
+    if (isNum(p.loop?.at) && p.loop.tone !== undefined && !['point', 'fail', 'pass', 'quote', 'number'].includes(p.loop.tone)) bad('loop.tone is one of point, fail, pass, quote, number')
+    for (const m of glyphProblems(p, [['heading', isStr(p.heading) ? p.heading : undefined, 'font']])) bad(m)
+  },
+  // a heading and one or more lines on one card (hf/Card/scene.mjs)
+  // An empty line (text '') is accepted, and so are no heading written as '' or null, and step 0 (every line at once).
+  Card(p, bad) {
+    if (!Array.isArray(p.lines) || p.lines.length < 1) return bad('needs lines (a list of one or more, each with text)')
+    p.lines.forEach((l, i) => {
+      if (typeof l?.text !== 'string') bad(`lines[${i}] needs text`)
+      if (l?.at !== undefined && !isNum(l.at)) bad(`lines[${i}].at must be a number (seconds)`)
+      if (l?.tone !== undefined && !TONES.includes(l.tone)) bad(`lines[${i}].tone is one of ${TONES.join(', ')}`)
+    })
+    headingAndStep(p, bad)
+    for (const m of glyphProblems(p, textsOf(p))) bad(m)
+  },
+  // one to six lines that stack one at a time, on the voice's word times (hf/Lines/scene.mjs)
+  // The base Lines checks run first. On top: a heading that is not text, a step that is set but is not 0 or more seconds, a tone
+  // the look does not know, and the glyph check. A step left out or null is fine.
+  Lines(p, bad) {
+    BASE.Lines(p, bad)
+    if (!Array.isArray(p.lines)) return
+    p.lines.forEach((l, i) => {
+      if (l?.tone !== undefined && !TONES.includes(l.tone)) bad(`lines[${i}].tone is one of ${TONES.join(', ')}`)
+    })
+    headingAndStep(p, bad)
+    for (const m of glyphProblems(p, textsOf(p))) bad(m)
+  },
+  // who said it and the words, a few at a time, then the chosen phrases light (hf/Quote/scene.mjs)
+  // The base Quote checks run first. On top: a phrase that is not text. A tone that is not a look colour, when there is a
+  // phrase to colour. A face that is not sans or mono. A time that is not text or a number. A wps that leaves a word, or the
+  // lit time, with no time. A time, tone or face written as "" or null is fine (no time, the quote colour, sans), as is a wps
+  // written as text. Then the glyph check.
+  Quote(p, bad) {
+    BASE.Quote(p, bad)
+    const marking = Array.isArray(p.highlight) && p.highlight.length > 0
+    if (marking) p.highlight.forEach((h, i) => { if (typeof h !== 'string') bad(`highlight[${i}] is text`) })
+    if (marking && p.tone && !quoteTones(p).includes(p.tone)) bad(`tone is one of ${quoteTones(p).join(', ')}`)
+    if (p.face && p.face !== 'sans' && p.face !== 'mono') bad('face is "sans" or "mono"')
+    if (p.time && typeof p.time !== 'string' && !isNum(p.time)) bad('time is text, as it is in the record ("15:04")')
+    if (!timesOk(p.times)) bad('times is a list of { word, at }')
+    else if (isStr(p.text) && p.wps !== undefined && !quotePaced(p)) bad('wps is words a second, a number above 0')
+    if (isStr(p.text)) {
+      const long = quoteTooLong(p.text, p.face === 'mono', p.theme, p.highlight)
+      if (long) bad(long)
+    }
+    // the marked words are drawn whole in the accent serif (with any symbol stuck to them), so each is checked against it,
+    // split on whitespace as the Quote splits its text
+    const words = isStr(p.text) ? p.text.split(/\s+/).filter(Boolean) : []
+    const strings = marking && p.highlight.every(h => typeof h === 'string')
+    const marked = strings ? [...markedWords(words, p.highlight)].map(i => [`text (the marked word "${words[i]}")`, words[i], 'serif']) : []
+    const texts = [['text', p.text, p.face === 'mono' ? 'mono' : 'font'], ['who', p.who, 'font'], ['time', p.time || undefined, 'mono'], ...marked]
+    for (const m of glyphProblems(p, texts)) bad(m)
+  },
   // the small scene the render tests use
   TestCard(p, bad) {
     if (!isStr(p.heading)) bad('needs heading')
@@ -94,10 +274,10 @@ const HF_CHECKS = {
 /**
  * The problems with a shot's props for scene `comp`: [string] (empty when it is fine or the scene is not listed).
  * A stand-in (the StandIn scene, or any shot with `standin: true` in `opts`) never points at footage: no file:, dir: or
- * frame: value at any depth. `opts.engine: 'hyperframes'` checks against the HyperFrames scenes' list.
+ * frame: value at any depth.
  */
 export function sceneProblems(comp, props, opts = {}) {
-  const check = (opts?.engine === 'hyperframes' ? HF_CHECKS : CHECKS)[comp]
+  const check = HF_CHECKS[comp]
   const out = []
   if (check) check(props ?? {}, m => out.push(`${comp}: ${m}`))
   if (comp === 'StandIn' || opts?.standin) {
@@ -106,5 +286,4 @@ export function sceneProblems(comp, props, opts = {}) {
   return out
 }
 
-export const CHECKED_SCENES = Object.keys(CHECKS)
 export const CHECKED_HF_SCENES = Object.keys(HF_CHECKS)

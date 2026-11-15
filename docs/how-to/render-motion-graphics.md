@@ -1,6 +1,6 @@
 # Render motion graphics
 
-Design the shot from its idea first: [design-a-motion-shot.md](design-a-motion-shot.md). A designed beat in the cut list (`"type": "graphic"`) plays a render from the motion list, `motion.json` in the video folder. Each shot of the list names a scene, gives it words and numbers as props, and `yt motion render` draws it with Remotion. The colours and faces come from `look.motion` in config, so every scene in a video matches.
+Design the shot from its idea first: [design-a-motion-shot.md](design-a-motion-shot.md). A designed beat in the cut list (`"type": "graphic"`) plays a render from the motion list, `motion.json` in the video folder. Each shot of the list names a scene, gives it words and numbers as props, and `yt motion render` draws it with HyperFrames. The colours and faces come from `look.motion` in config, so every scene in a video matches.
 
 ## Add a shot
 
@@ -33,7 +33,7 @@ Times (`at`, `hold`, `glowAt`) are seconds from the start of the shot, so give t
 
 `heading` is the small line at the top. A made-up picture says "illustration" in it (QA: `illustration-label`). There are no label chips: facts the viewer needs go in the voice or in a heading.
 
-The shared parts (the design frame, entrances, heading, counting number, hand-drawn loop) are in `tools/motion/src/parts.tsx`. A new scene takes its look from `useTheme(theme)` and sizes from the frame, never from colour or pixel literals.
+The shared parts (the design frame, entrances, heading, words, surface) are in `tools/motion/hf/_shared/kit.mjs`. A new scene takes its look from `ctx.look` and its sizes from the frame, never from colour or pixel literals.
 
 A shot with a missing or wrong prop stops before it renders, with a sentence naming it (`Quote: needs source`). The checks are in `tools/motion/lib/props.mjs`.
 
@@ -61,10 +61,12 @@ Do not render while OBS records.
 
 ## HyperFrames scenes
 
-A shot can be drawn by HyperFrames (HTML, GSAP and three.js in headless Chrome) instead of Remotion. Add `"engine": "hyperframes"` to the shot. Everything else stays the same: the props, `beat` or `seconds`, the file names (`<name>.draft.mp4`, `<name>.mp4`, the `.key`, `.parts.json` and `.props.json` beside it), `--still`, `--at`, `--only`, `--final`, `--keys` and the recording refusal. Renders are muted. A shot without `engine` is a Remotion shot, as before.
+A shot is drawn by HyperFrames (HTML, GSAP and three.js in headless Chrome). It needs no `engine`. An old `motion.json` that still says `"engine": "remotion"` renders on HyperFrames too: the run prints one note naming those shots, and the shot is keyed and hashed as a HyperFrames shot, so its storyboard approval goes stale. Delete the engine line. Any other `engine` value stops with a sentence. The props, `beat` or `seconds`, the file names (`<name>.draft.mp4`, `<name>.mp4`, the `.key`, `.parts.json` and `.props.json` beside it), `--still`, `--at`, `--only`, `--final`, `--keys` and the recording refusal work as they always did. Renders are muted.
+
+A beat whose motion shot was approved on a render from the old engine reads as stale (`yt storyboard status` names the beats) and the owner approves it again. KitPreview, the kit's look-at-it composition, is retired and not ported.
 
 ```json
-{ "name": "game-on-tv", "composition": "IntoTheScreen", "engine": "hyperframes", "beat": 12,
+{ "name": "game-on-tv", "composition": "IntoTheScreen", "beat": 12,
   "props": { "clip": "file:~/Movies/yt/<video>/raw/game.mp4", "clipStart": 4.5 } }
 ```
 
@@ -72,14 +74,32 @@ The scenes live in `tools/motion/hf/<Scene>/`. There is one so far:
 
 - `IntoTheScreen`: the real game plays on a small grey TV in a dark room, the camera pushes in until the screen nearly fills the frame, then a hard cut shows the same clip at full frame. `clip` (a video, `file:`), `clipStart` (where the clip starts, in seconds, default 0), `cutAt` (the hard cut, seconds from the shot start, default 85% of the shot), `device` (`crt-grey`, the only one). The TV and the full frame run on one clock: shot time t shows clip time `clipStart + t`. The clip must give a frame for every shot frame from `clipStart`, or the render stops and says how long it is (or how many frames it gave). It never freezes on a last frame. The glass over the screen has a sheen early in the push and fades it out as the camera closes in, so from about 5 s of a 10 s shot the game's blacks stay black. The room takes the look's backdrop colours and the power light is the look's `match` colour. The real pixels are drawn with nearest neighbour and never tone mapped. A clip bigger than the frame is scaled down to fit; a smaller one keeps its pixels.
 
-A render is kept when nothing it depends on changed. For a HyperFrames shot that is the scene folder, all of `tools/motion/hf/_shared/`, the props, the media, the profile, and the installed versions of hyperframes, gsap, three, postprocessing, n8ao and esbuild. A version that differs from its pin stops the render with "run npm ci in tools/motion". Fonts count only as files a scene ships (see below).
+A render is kept when nothing it depends on changed. For a HyperFrames shot that is the scene folder, all of `tools/motion/hf/_shared/`, the props, the media, the profile, and the installed versions of hyperframes, gsap, three, postprocessing, n8ao and esbuild. A version that differs from its pin stops the render with "run npm ci in tools/motion". The embedded fonts live in `_shared/fonts/`, so a changed font file re-renders every scene that uses `_shared` (see [Fonts on HyperFrames](#fonts-on-hyperframes)).
 
 The times on a laptop for a 10 s IntoTheScreen shot at 60 fps: a draft (1280x720) about 10 s, a final (3840x2160) about 35 s and about 300 MB, a still about 3 s. Every render or still takes the clip's frames first, so a still costs about as much as a short draft.
 
 Things to know:
 
-- `defaults` in `motion.json` are keyed by composition name, and both engines share them. A HyperFrames scene with the same name as a Remotion scene would get that scene's defaults. Give HyperFrames scenes their own names.
-- QA reads a HyperFrames shot's props only for text. Each HyperFrames beat gets one note, `prop checks skipped: HyperFrames scene` (rule `hf-props`, info). Skipped, because they read the layout of the Remotion scenes: `late-element`, `heading-overlap`, `card-row` and `one-stagger`. Still run, because they are about honesty and read text props: `quote-source` (a shot named `Quote` needs `who` and `source`), `illustration-label` (a shot with `illustration: true` must say so on screen or in the voice), `banned-design-word` and `privacy-props`. The rules that read the rendered file run as for any beat: `camera-move`, `loudness-step`, `backdrop-mismatch`, `frame-height`. So look at the stills for what QA can't see, such as an item that arrives too late.
+- `defaults` in `motion.json` are keyed by composition name, so give a new scene its own name.
+- QA runs every rule on a motion shot. `late-element`, `heading-overlap`, `card-row` and `one-stagger` run on it. Reveal times are the scene's own: Card, Lines, Deck and Notes export `itemTimes`, which is what the page plays (voice times, a pushed card, the step), and the text view and `yt audio picture` read it too. `heading-overlap` measures the heading in the shot's face, so a heading that wraps in Martian Mono counts as the taller box it is. The glyph-outline lint reads the scene folder and `_shared/`. `reference-distance` compares a shot with `skills/motion-craft/refs/<scene>.hyperframes.json`, cut from renders (`node tools/roughcut/lib/ref-strip.mjs <video> <scene> <note>`). The honesty and text rules run as before: `quote-source`, `illustration-label`, `banned-design-word` and `privacy-props`, and so do the rules on the rendered file. Look at the stills for what no rule sees.
 - `camera-move` warns on an IntoTheScreen beat, because the whole picture pushes in. Mark the beat as a `peak`, or declare the move on the shot: `"transition": { "type": "camera", "cause": "into the game" }` (it counts against the transition budget).
 
 How to write a new one: [make-a-motion-scene.md](make-a-motion-scene.md#write-a-hyperframes-scene). For a 3D one, load `skills/3d/` first.
+
+## The 06 look and the fonts on HyperFrames
+
+A kit shot (Card, Lines, Quote and the rest) takes the 06 Test run look from `look.motion.hf` in `config/defaults.json`, laid over `look.motion`, then the shot's own `theme` on top. IntoTheScreen never sees it. The stage is flat: backdrop #101010, cards #1a1a1a (second layer #222222, tracks #2a2a2a), ink #f2f2f2, muted #8c8c8c for labels and units, dim #4a4a4a, accent #3ad6ff (a colour only, same face and size), numbers #ffd60a, pass #00cc66, fail #ff3b30, the owner's mark #ffffff. `light`, `glow` and `shadow` are `null` (off) and `grain` is 0; set a colour on a key to turn it on for a video. A `video.json` that sets `look.motion.hf` to `{}` changes nothing (the defaults stay); set `null` to drop the overlay and get the old look. In the 06 look a Card's `dim` line is the muted colour (readable), Lines' `dim` stays the dim colour, a Quote's body stays ink (`dimRest: false`, so no word steps back; only the marked phrase turns the accent colour), and a marked phrase is never split across rows: it moves whole to the next row, the text shrinks if the phrase cannot fit one row, and a phrase too long for a row at 40 px is refused.
+
+A HyperFrames shot draws text with embedded faces, never with a system font:
+
+- Martian Mono (`tools/motion/hf/_shared/fonts/MartianMono-VF.ttf`), Version 1.000, weights 100 to 800 and width 75 to 112.5. It is the face of the 06 look: `font` and `mono` in `look.motion.hf` both name it, and the page always sets it at width 112.5% (weights 400, 500 and 700 are used). It is the file ep1 shipped; `fonts.json` says which upstream release it matches.
+- Inter (`Inter.woff2`), the variable `InterVariable.woff2` from the `rsms/inter` v4.1 release, weights 100 to 900, and JetBrains Mono (`JetBrainsMono.ttf`), the variable `JetBrainsMono[wght].ttf` from the `JetBrains/JetBrainsMono` v2.304 release, weights 100 to 800. They stay for old cut lists and videos that name them.
+- Instrument Serif (normal and italic), still embedded as an optional accent face (`look.motion.serif`); the 06 look does not use it.
+
+All are full upstream fonts, not subsets, under the SIL Open Font License. The licence texts sit beside them. `fonts.json` there records each file's source, download date and sha256, and what was measured from it with fontTools: version, copyright, weight and width range, the code points it covers and its width ratio. A test checks every file against its sha256 and fails on any other file in that folder. To update a font, get the new file, measure it again and rewrite `fonts.json`; never edit its numbers by hand.
+
+The font stack rule: `look.motion.font` and `look.motion.mono` in config are CSS font stacks. A HyperFrames shot uses only the first family, and it must be an embedded face. Anything else stops the render with a sentence naming the key and the embedded faces. The old defaults keep the system faces after the embedded one (`Inter, -apple-system, 'Helvetica Neue', Arial, sans-serif` and `'JetBrains Mono', Menlo, monospace`).
+
+What the faces do not cover: emoji, CJK, Arabic, Hebrew, Devanagari and some symbols (`✔` is out, `✓` is in). Latin, Greek, Cyrillic, arrows, common maths signs and typographic quotes are in. `missingGlyphs(text, face)` in `tools/motion/hf/_shared/fonts.mjs` lists the characters a face lacks, so a scene can stop and name them instead of letting the browser draw a fallback glyph. Spell such a character out or show it as a picture.
+
+Text fitting takes the width ratio of the face the look draws with (`ratioOf` in `tools/motion/hf/_shared/look.mjs`, from `fonts.json`): Martian Mono 0.75 at width 112.5% (a monospace face is as wide in every weight), Inter 0.502 at weight 600, JetBrains Mono 0.6 at 400, the mean advance of a sample sentence in em. Martian Mono is much wider than Inter, so a line wraps or shrinks sooner than it did. `FONT_RATIO` in `tools/motion/lib/layout.mjs` keeps the Inter and JetBrains Mono numbers and `RATIO` is the fallback ratio for a face the fonts file does not list.

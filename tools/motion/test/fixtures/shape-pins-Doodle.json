@@ -1,0 +1,28 @@
+{
+ "Doodle {\"pop\":{\"image\":\"_assets/a.png\",\"at\":0.5,\"hold\":1,\"x\":0.5,\"y\":0.5,\"h\":0.4,\"tilt\":3}}": [],
+ "Doodle {}": [
+  "Doodle: needs pop: { image, at, hold (optional), x, y, h, tilt }"
+ ],
+ "Doodle {\"pop\":\"x\"}": [
+  "Doodle: needs pop: { image, at, hold (optional), x, y, h, tilt }"
+ ],
+ "Doodle {\"pop\":{\"image\":\"\",\"at\":0.5,\"hold\":1,\"x\":0.5,\"y\":0.5,\"h\":0.4,\"tilt\":3}}": [
+  "Doodle: pop needs image (\"file:~/path.png\")"
+ ],
+ "Doodle {\"pop\":{\"image\":\"_assets/a.png\",\"at\":\"now\",\"hold\":1,\"x\":0.5,\"y\":0.5,\"h\":0.4,\"tilt\":3}}": [
+  "Doodle: pop.at must be a number"
+ ],
+ "Doodle {\"pop\":{\"image\":\"_assets/a.png\",\"at\":0.5,\"hold\":\"long\",\"x\":0.5,\"y\":0.5,\"h\":0.4,\"tilt\":3}}": [
+  "Doodle: pop.hold must be a number (or left out: the card then leaves as the shot ends)"
+ ],
+ "Doodle {\"pop\":{\"image\":\"_assets/a.png\",\"at\":0.5,\"hold\":1,\"x\":2,\"y\":0.5,\"h\":0.4,\"tilt\":3}}": [
+  "Doodle: pop.x is a fraction of the frame width (0 to 1)"
+ ],
+ "Doodle {\"pop\":{\"image\":\"_assets/a.png\",\"at\":0.5,\"hold\":1,\"x\":0.5,\"y\":-1,\"h\":0.4,\"tilt\":3}}": [
+  "Doodle: pop.y is a fraction of the frame height (0 to 1)"
+ ],
+ "Doodle {\"pop\":{\"image\":\"_assets/a.png\",\"at\":0.5,\"hold\":1,\"x\":0.5,\"y\":0.5,\"h\":0.95,\"tilt\":3}}": [
+  "Doodle: pop.h is a fraction of the frame height (up to 0.9)"
+ ],
+ "Doodle {\"pop\":{\"image\":\"_assets/a.png\",\"at\":0.5,\"x\":0.5,\"y\":0.5,\"h\":0.4,\"tilt\":3}}": []
+}

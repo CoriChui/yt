@@ -8,11 +8,14 @@ import path from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { sceneProblems } from '../lib/props.mjs'
-import { isStandin, standinFlagProblem, standInHeading } from '../src/standin.mjs'
+import { sceneProps } from './helpers/reveal-parity.mjs'
+import { isStandin, standinFlagProblem, standInHeading } from '../lib/standin.mjs'
 import { checkIllustrations } from '../../roughcut/lib/qa-words.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
-const good = { seconds: 6, panes: 4, captions: ['one', 'two', 'three', 'four'], forWhat: 'the four-pane layout' }
+// props as the renderer hands them to a scene: the look, the tokens and the format come with them
+const full = (props, seconds = 6) => sceneProps(props, { seconds })
+const good = full({ panes: 4, captions: ['one', 'two', 'three', 'four'], forWhat: 'the four-pane layout' })
 
 test('a clean StandIn has no problems', () => {
   assert.deepEqual(sceneProblems('StandIn', good), [])
@@ -35,10 +38,10 @@ test('a file:, dir: or frame: value at any depth is a problem', () => {
 })
 
 test('a shot with standin: true is checked the same way, whatever its scene', () => {
-  const props = { seconds: 3, lines: [{ text: 'x' }], image: 'file:~/rehearsal.png' }
+  const props = full({ lines: [{ text: 'x' }], image: 'file:~/rehearsal.png' }, 3)
   assert.deepEqual(sceneProblems('Card', props), [])
   assert.match(sceneProblems('Card', props, { standin: true }).join(), /stand-in/i)
-  assert.deepEqual(sceneProblems('Card', { seconds: 3, lines: [{ text: 'x' }] }, { standin: true }), [])
+  assert.deepEqual(sceneProblems('Card', full({ lines: [{ text: 'x' }] }, 3), { standin: true }), [])
 })
 
 test('the heading says STAND-IN and illustration and passes the illustration-label rule', () => {
@@ -51,27 +54,20 @@ test('the heading says STAND-IN and illustration and passes the illustration-lab
   assert.deepEqual(flags, [])
 })
 
-test('StandIn is registered in Root.tsx', () => {
-  const root = fs.readFileSync(path.join(here, '..', 'src', 'Root.tsx'), 'utf8')
-  assert.match(root, /\['StandIn', StandIn,/)
-  assert.match(root, /from '\.\/StandIn'/)
-})
-
 test('render refuses a standin shot that carries a file: prop, before the media resolver rewrites it', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-standin-'))
   fs.writeFileSync(path.join(dir, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'p' }, paths: { output: path.join(dir, 'out') } }))
   const list = path.join(dir, 'motion.json')
   fs.writeFileSync(list, JSON.stringify({ shots: [{ name: 'c', composition: 'Card', standin: true, props: { seconds: 2, lines: [{ text: 'x' }], image: 'file:/nope/a.png' } }] }))
-  const r = spawnSync(process.execPath, [path.join(here, '..', 'render.mjs'), list, '--keys'], { encoding: 'utf8' })
+  const r = spawnSync(process.execPath, [path.join(here, '..', 'render.mjs'), list, '--still'], { encoding: 'utf8' })
   assert.notEqual(r.status, 0)
   assert.match(r.stderr + r.stdout, /stand-in never points at footage/)
 })
 
-test('the caption does not bob: no idle sine drift in the scene, only the sweep repeats', () => {
-  const src = fs.readFileSync(path.join(here, '..', 'src', 'StandIn.tsx'), 'utf8')
+test('the caption does not bob: no idle sine drift in the scene', () => {
+  const src = fs.readFileSync(path.join(here, '..', 'hf', 'StandIn', 'scene.mjs'), 'utf8')
   assert.ok(!/Math\.sin\(/.test(src), 'an idle bob breaks the no-idle-drift rule')
   assert.ok(!/\brise\b/.test(src))
-  assert.ok(/SWEEP/.test(src), 'the deliberate sweep stays')
 })
 
 test('the standin flag is a boolean: true is a stand-in, anything else truthy is a problem and still counts as one', () => {
@@ -94,7 +90,7 @@ test('render refuses a standin flag that is not a boolean, even when the props c
   fs.writeFileSync(path.join(dir, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'p' }, paths: { output: path.join(dir, 'out') } }))
   const list = path.join(dir, 'motion.json')
   fs.writeFileSync(list, JSON.stringify({ shots: [{ name: 'c', composition: 'Card', standin: 'true', props: { seconds: 2, lines: [{ text: 'x' }], image: 'file:/nope/a.png' } }] }))
-  const r = spawnSync(process.execPath, [path.join(here, '..', 'render.mjs'), list, '--keys'], { encoding: 'utf8' })
+  const r = spawnSync(process.execPath, [path.join(here, '..', 'render.mjs'), list, '--still'], { encoding: 'utf8' })
   assert.notEqual(r.status, 0)
   assert.match(r.stderr + r.stdout, /standin must be true or false/)
 })

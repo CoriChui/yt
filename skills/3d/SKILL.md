@@ -16,7 +16,7 @@ Every number below is a start value. If the owner's eye and a number disagree, t
 ## When to use 3D
 
 - A 3D shot needs a reason from the record: real footage on a device, real data as an object, a real line lifted out of a real terminal. A made-up 3D picture says "illustration" in its heading.
-- Everything else stays a Remotion scene, where depth is CSS (`skills/motion-craft/SKILL.md`, rule 11).
+- Every other shot is a flat HyperFrames scene, where depth is CSS (`skills/motion-craft/SKILL.md`, rule 11).
 - Write the idea first (`docs/how-to/design-a-motion-shot.md`): one sentence, three visual ideas, the pick and why, the hero.
 - "Into the screen" is for the launch moment, at most once a video. The other signature shots are in [signature-shots.md](signature-shots.md).
 
@@ -83,7 +83,7 @@ Determinism. The engine renders frames out of order, in several browsers at once
 
 ## Stills, render, QA
 
-- Add the shot to the video's `motion.json`: its `name`, `"composition": "<Scene>"`, `"engine": "hyperframes"`, its `beat` and its props (`docs/how-to/render-motion-graphics.md`, "HyperFrames scenes"). In the video folder the list defaults to `motion.json`; the commands below name it anyway.
+- Add the shot to the video's `motion.json`: its `name`, `"composition": "<Scene>"` (no `engine` needed), its `beat` and its props (`docs/how-to/render-motion-graphics.md`, "HyperFrames scenes"). In the video folder the list defaults to `motion.json`; the commands below name it anyway.
 - Stills first: `yt motion render <motion.json> --only <name> --still --at 1,5,<just after the cut>`. Look at them yourself, next to the reference at the same times. Check: the first frame shows the device, the sheen is gone as the push lands, the game's blacks stay black, the cut lands on the frame you meant, no drift, flare or text you did not mean.
 - Then the draft: `yt motion render <motion.json> --only <name>` (1280x720). `--final` (3840x2160) once the cut is locked. A 10 s IntoTheScreen shot at 60 fps takes about 3 s a still, 10 s a draft, 35 s a final. Every still pulls all the clip's frames first.
 - Never render while OBS records. The render refuses.
@@ -91,7 +91,7 @@ Determinism. The engine renders frames out of order, in several browsers at once
 - To change a version, edit the pin in `tools/motion/package.json`, run `npm install` with no package name in `tools/motion`, then commit the lockfile. `npm ci` refuses until the lockfile matches the pin. `npm install hyperframes@x` and `npx hyperframes@<another version>` are denied.
 - The guard reads the command line only. A call hidden in an interpreter string or a script file gets past it, so never write one.
 - The render key covers the scene folder, all of `tools/motion/hf/_shared/`, the props, the media, the profile and the installed versions of hyperframes, gsap, three, postprocessing, n8ao and esbuild. A version that differs from its pin stops the render: run `npm ci` in `tools/motion`. Edit a shared file and every 3D shot renders again.
-- QA skips the rules that read Remotion layout props on a HyperFrames beat (`late-element`, `heading-overlap`, `card-row`, `one-stagger`) and says so once (`hf-props`). Still run: `quote-source`, `illustration-label`, `banned-design-word`, `privacy-props`, and the rules on the rendered file (`camera-move`, `loudness-step`, `backdrop-mismatch`, `frame-height`). Timing inside the scene is on you and the stills.
+- QA judges a HyperFrames beat like any other: `late-element`, `heading-overlap`, `card-row` and `one-stagger` run on it, and `reference-distance` reads the scene's `<scene>.hyperframes.json` strip. Reveal times come from the scene's own schedule. The honesty and text rules run too: `quote-source`, `illustration-label`, `banned-design-word`, `privacy-props`, and so do the rules on the rendered file (`camera-move`, `loudness-step`, `backdrop-mismatch`, `frame-height`). A 3D scene (IntoTheScreen) has no item schedule of its own, so only the `at` values in its props count. Timing inside a 3D scene is still on you and the stills.
 
 ## More
 

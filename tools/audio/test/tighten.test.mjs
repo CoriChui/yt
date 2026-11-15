@@ -12,7 +12,7 @@ import { loadConfig } from '../../core/lib/project.mjs'
 import { readCut } from '../../roughcut/lib/cut.mjs'
 import { timelineStarts } from '../../roughcut/lib/timeline.mjs'
 import { writeSource } from '../lib/source.mjs'
-import { measureMotion, tightenPlan } from '../lib/tighten.mjs'
+import { measureMovement, tightenPlan } from '../lib/tighten.mjs'
 
 const cli = join(dirname(fileURLToPath(import.meta.url)), '..', 'audio.mjs')
 const { config: defaults } = loadConfig(null)
@@ -46,10 +46,10 @@ const SPANS = [{ beat: 1, voice: 'One two three.', from: 0.5, to: 1.6 }, { beat:
 const OPT = { lead: 0.25, tail: 0.3, config: defaults }
 const frames = (raw, k, config = defaults) => { const s = timelineStarts(readCut(raw, { config }))[k]; return s.endFrame - s.startFrame }
 
-test('measureMotion tells a held picture from a moving one', { skip }, () => {
-  assert.ok(measureMotion(STILL, 1, 3) < 0.3)
-  assert.ok(measureMotion(MOVING, 1, 3) > 5)
-  assert.equal(measureMotion(join(dir, 'missing.mp4'), 1, 3), null)
+test('measureMovement tells a held picture from a moving one', { skip }, () => {
+  assert.ok(measureMovement(STILL, 1, 3) < 0.3)
+  assert.ok(measureMovement(MOVING, 1, 3) > 5)
+  assert.equal(measureMovement(join(dir, 'missing.mp4'), 1, 3), null)
 })
 
 test('an idle tail is trimmed, to keepSec after the voice at most, and the pause becomes the target', { skip }, () => {

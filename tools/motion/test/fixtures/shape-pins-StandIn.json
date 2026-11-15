@@ -1,0 +1,39 @@
+{
+ "StandIn {\"panes\":2,\"captions\":[\"one two\",\"three\"],\"forWhat\":\"the demo\",\"line\":\"a line\"}": [],
+ "StandIn {}": [
+  "StandIn: panes is a whole number from 1 to 6",
+  "StandIn: captions is a list of text, one per pane",
+  "StandIn: needs forWhat (what footage this stands in for: it goes in the heading)"
+ ],
+ "StandIn {\"panes\":0,\"captions\":[\"one two\",\"three\"],\"forWhat\":\"the demo\",\"line\":\"a line\"}": [
+  "StandIn: panes is a whole number from 1 to 6",
+  "StandIn: captions needs one per pane (0 panes, 2 captions)"
+ ],
+ "StandIn {\"panes\":7,\"captions\":[\"one two\",\"three\"],\"forWhat\":\"the demo\",\"line\":\"a line\"}": [
+  "StandIn: panes is a whole number from 1 to 6",
+  "StandIn: captions needs one per pane (7 panes, 2 captions)"
+ ],
+ "StandIn {\"panes\":1.5,\"captions\":[\"one two\",\"three\"],\"forWhat\":\"the demo\",\"line\":\"a line\"}": [
+  "StandIn: panes is a whole number from 1 to 6",
+  "StandIn: captions needs one per pane (1.5 panes, 2 captions)"
+ ],
+ "StandIn {\"panes\":2,\"captions\":[\"a\"],\"forWhat\":\"the demo\",\"line\":\"a line\"}": [
+  "StandIn: captions needs one per pane (2 panes, 1 captions)"
+ ],
+ "StandIn {\"panes\":2,\"captions\":\"x\",\"forWhat\":\"the demo\",\"line\":\"a line\"}": [
+  "StandIn: captions is a list of text, one per pane"
+ ],
+ "StandIn {\"panes\":2,\"captions\":[\"one two\",\"three\"],\"forWhat\":\"\",\"line\":\"a line\"}": [
+  "StandIn: needs forWhat (what footage this stands in for: it goes in the heading)"
+ ],
+ "StandIn {\"panes\":2,\"captions\":[\"one two\",\"three\"],\"forWhat\":\"the demo\",\"line\":4}": [
+  "StandIn: line is text"
+ ],
+ "StandIn {\"panes\":2,\"captions\":[{\"a\":1},\"b\"],\"forWhat\":\"the demo\",\"line\":\"a line\"}": [
+  "StandIn: captions is a list of text, one per pane"
+ ],
+ "StandIn {\"panes\":2,\"captions\":[\"one two\",\"three\"],\"forWhat\":\"the demo\",\"line\":\"a line\",\"image\":\"file:~/x.png\"}": [
+  "StandIn: a stand-in never points at footage, but image is \"file:~/x.png\" (no file:, dir: or frame: value)"
+ ],
+ "StandIn {\"panes\":2,\"captions\":[\"one two\",\"three\"],\"forWhat\":\"the demo\"}": []
+}

@@ -1,11 +1,11 @@
-// frame-height: how much of the frame's height a shot uses. Every shot sits on the one backdrop (tools/motion/src/backdrop.mjs) and fills the
+// frame-height: how much of the frame's height a shot uses. Every shot sits on the one backdrop (tools/motion/lib/backdrop.mjs) and fills the
 // frame height except a 4 percent margin above and below: content spans at least `qa.height.minShare` (0.85) of the height, 0.92 is the target.
 // Burned-in captions are only in the final render and reserve nothing here.
 // The measure works on a plain RGB frame: the content is every pixel that differs from the backdrop's own gradient, so it needs no OCR and no
 // knowledge of the scene. Pure functions of a frame (ffmpeg sits at the bottom), so tests feed them made-up pictures.
 import { spawnSync } from 'node:child_process';
 
-import { backdropOf } from '../../motion/src/backdrop.mjs';
+import { backdropOf } from '../../motion/lib/backdrop.mjs';
 import { DEFAULT_QA } from './qa-config.mjs';
 
 /** The preview burns the beat label into its bottom left corner (rows from this share of the height down, columns up to LABEL_X): not content. */

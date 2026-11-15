@@ -18,12 +18,13 @@ import { fileURLToPath } from 'node:url';
 
 import { expandHome } from '../core/lib/project.mjs';
 import { pickRender } from '../motion/lib/cache.mjs';
-import { backdropOf, edgeColor, shotBox } from '../motion/src/backdrop.mjs';
+import { backdropOf, edgeColor, shotBox } from '../motion/lib/backdrop.mjs';
 import { main as renderShots } from '../motion/render.mjs';
+import { lookFor } from '../motion/lib/shots.mjs';
 
 import { readCut } from './lib/cut.mjs';
 import { cropFilter, cropStamp } from './lib/screen.mjs';
-import { fillCam, fitRect, plan, readFx, rowGrid, snapCam } from './lib/focus.mjs';
+import { fillCam, fitRect, namesRetiredEngine, plan, readFx, rowGrid, snapCam } from './lib/focus.mjs';
 import { readCaptions, wordStart } from './lib/qa-voice.mjs';
 import { coverOf, inkSpan, paneOf, regionOf, snapToInk } from './lib/ink.mjs';
 import { ocrBoxes, ocrVersion } from './lib/ocr.mjs';
@@ -47,10 +48,32 @@ export const focusDir = (config) => path.join(config.paths.output, 'focus');
  * the beat's number: a beat that changes never picks up another beat's render, and inserting or removing
  * a beat doesn't rename (and so re-render) every beat after it.
  */
-export const focusFile = (dir, beat) => {
-  const h = crypto.createHash('sha1').update(JSON.stringify([VERSION, beat.src, beat.inSec, beat.durSec, beat.speed ?? 1, beat.fx])).digest('hex').slice(0, 8);
-  return path.join(dir, `${beat.scene || 'beat'}-${h}.mp4`);
-};
+export const focusFile = (dir, beat) => path.join(dir, `${nameOf(beat, ['hyperframes'])}.mp4`);
+
+/**
+ * The name of a beat's work files (its cut clip, sample frames, OCR and ink caches): the name an earlier render had before the
+ * engine joined the hash, so the clip is cut and read once. fx.engine is left out, so naming the engine never renames them.
+ */
+export const workKey = (beat) => nameOf(beat, []);
+
+// a render adds its engine to the hash; the work files keep the name they always had (Resolve may point at an older render)
+function nameOf(beat, extra) {
+  const { engine, ...fx } = beat.fx ?? {};
+  const h = crypto.createHash('sha1').update(JSON.stringify([VERSION, beat.src, beat.inSec, beat.durSec, beat.speed ?? 1, beat.fx ? fx : beat.fx, ...extra])).digest('hex').slice(0, 8);
+  return `${beat.scene || 'beat'}-${h}`;
+}
+
+/**
+ * The stage a focus shot stands on: { engine, shot, backdrop, edge }. A shot takes the look it renders with
+ * (look.motion with its hf overlay, the 06 stage), so its shot box and fades match its backdrop; shot is what the shot
+ * entry carries ({ engine }).
+ */
+export function focusStage(config, fx) {
+  const engine = 'hyperframes';
+  const shot = { engine };
+  const backdrop = backdropOf(lookFor(shot, 'Focus', config.look.motion).backdrop);
+  return { engine, shot, backdrop, edge: edgeColor(backdrop) };
+}
 
 function run(cmd, args) {
   const r = spawnSync(cmd, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
@@ -86,7 +109,12 @@ export function currentKeys(dir) {
 export function pickFocus(dir, beat) {
   const file = focusFile(dir, beat);
   const all = currentKeys(dir);
-  return pickRender(file, all ? (all[path.basename(file, '.mp4')] ?? null) : null);
+  const pick = pickRender(file, all ? (all[path.basename(file, '.mp4')] ?? null) : null);
+  if (pick) return pick;
+  // no render yet: a render made before the engine joined the file name stands in, never as current, so the beat
+  // keeps its covers and blurs and shows up in "run yt cut focus"
+  const old = pickRender(path.join(dir, `${workKey(beat)}.mp4`), null);
+  return old ? { ...old, stale: true } : null;
 }
 
 /** What a beat's work clip was cut from: the recording's path, size and modification time and the cut, so a
@@ -239,6 +267,10 @@ export async function focus({ root, config, file: listFile, raw }, { only = null
   const frames = [];
   const jobs = [];
 
+  // an fx that still says "remotion" is drawn by HyperFrames: one note for the whole list, naming the beats
+  const retired = cut.beats.map((b, i) => (b.kind === 'clip' && namesRetiredEngine(b.fx) ? i + 1 : null)).filter((n) => n !== null);
+  if (retired.length) console.error(`note: beat${retired.length > 1 ? 's' : ''} ${retired.join(', ')} say fx.engine "remotion". Remotion is gone, so HyperFrames draws ${retired.length > 1 ? 'them' : 'it'}; delete the engine line. An approval made on the old render is stale.`);
+
   // two beats with the same clip and fx would share one render file: refuse rather than mix them up
   const owner = new Map();
   cut.beats.forEach((b, i) => {
@@ -255,7 +287,9 @@ export async function focus({ root, config, file: listFile, raw }, { only = null
     if (!emit && !only.includes(i + 2)) return;
     const fx = readFx(b.fx, b.verify, { blurWords: config.privacy?.blurWords ?? [] });
     const src = cut.media[b.src];
-    const key = path.basename(focusFile(FOCUS_DIR, b), '.mp4');
+    // the work files (clip, frames, caches) go by the engine-free key; the render by its own name
+    const key = workKey(b);
+    const name = path.basename(focusFile(FOCUS_DIR, b), '.mp4');
     // the clip itself, cut out of the recording (sound kept); the samples come from it, so they sit
     // on exactly the timeline the render plays
     const clip = path.join(work, `${key}.mp4`);
@@ -279,7 +313,7 @@ export async function focus({ root, config, file: listFile, raw }, { only = null
     }
     const imgs = fs.readdirSync(dir).filter((f) => f.endsWith('.jpg')).sort().map((f) => path.join(dir, f));
     frames.push(...imgs);
-    jobs.push({ b, i, fx, src, key, imgs, emit, screen });
+    jobs.push({ b, i, fx, src, key, name, imgs, emit, screen });
   });
 
   // text found in the sample frames, cached next to each beat's frame folder: the frames only change with the
@@ -305,13 +339,15 @@ export async function focus({ root, config, file: listFile, raw }, { only = null
   // the last camera of each planned beat, by beat index: the next beat of the same recording starts from it
   const lastCam = new Map();
   const inks = [];
-  for (const { b, i, fx, src, key, imgs, emit, screen } of jobs) {
+  for (const { b, i, fx, src, key, name, imgs, emit, screen } of jobs) {
     const speed = b.speed ?? 1;
     const ink = inkCache(path.join(work, `${key}.ink.json`), `${fs.readFileSync(path.join(work, `${key}.src`), 'utf8')}|${ocrVersion()}|${INK_CODE}`);
     inks.push(ink);
     const { w, h } = ink.memo('size', [], () => size(imgs[0]));
-    // a footage window (fx.stage) sits on the one backdrop at the shot height (config look.motion.backdrop); other footage fills the frame
-    const bd = backdropOf(config.look.motion.backdrop);
+    // a footage window (fx.stage) sits on the one backdrop at the shot height (the backdrop of the look the shot renders
+    // with: the 06 stage on HyperFrames); other footage fills the frame
+    const stg = focusStage(config, fx);
+    const bd = stg.backdrop;
     const fit = fx.stage || screen ? shotBox(bd, W, H, w, h) : fitRect(w, h, W, H);
     // sample k shows source time k*STEP; in the shot that's k*STEP/speed seconds
     const samples = imgs.map((img, k) => ({ t: (k * STEP) / speed, lines: boxes.get(img) ?? [] }));
@@ -346,7 +382,7 @@ export async function focus({ root, config, file: listFile, raw }, { only = null
         });
         if (p.camFrom) p.camFrom = snapCam(p.camFrom, grid, W, H, null);
         const sMean = p.samples.filter((x) => x.cam).reduce((a, x, _, arr) => a + x.cam.s / arr.length, 0) || 1;
-        fade = { h: Math.round(1.5 * grid.pitch * sMean), color: edgeColor(backdropOf(config.look.motion.backdrop)) };
+        fade = { h: Math.round(1.5 * grid.pitch * sMean), color: stg.edge };
       }
     }
     markScrolls(p.samples, clip, fit, w, h, speed);
@@ -384,12 +420,12 @@ export async function focus({ root, config, file: listFile, raw }, { only = null
     if (fx.topBand) props.topBand = fx.topBand;
     if (fade && !fx.stage && !screen) props.fade = fade;
     if (fx.pop) props.pop = { ...fx.pop, image: `file:${fx.pop.image}` };
-    shots.push({ name: key, composition: 'Focus', props });
+    shots.push({ name, composition: 'Focus', ...stg.shot, props });
     const t0 = p.samples.find((x) => x.target)?.target;
     const blurred = Math.max(0, ...p.samples.map((x) => x.blur.length));
     const covered = Math.max(0, ...p.samples.map((x) => x.hide.length));
     report.push(
-      `  ${key}  ${beatWhere(cut, i, starts)}\n    ` +
+      `  ${name}  ${beatWhere(cut, i, starts)}\n    ` +
         (fx.targets.length ? (p.found && t0 ? `target ${p.found}/${p.of} at ${t0.x.toFixed(0)},${t0.y.toFixed(0)} ${t0.w.toFixed(0)}x${t0.h.toFixed(0)}` : 'TARGET NOT FOUND') : 'no target') +
         `${p.samples.find((x) => x.cam) ? `, push-in x${p.samples.find((x) => x.cam).cam.s.toFixed(2)}` : ''}${fx.isolate ? `, spotlight ${fx.isolate}` : ''}` +
         `${covered ? `, ${covered} covered` : ''}${blurred ? `, up to ${blurred} blurred` : ''}`,

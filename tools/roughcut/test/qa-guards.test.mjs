@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { lateElement, loudnessSteps, sameGraphic } from '../lib/qa-guards.mjs';
+import { lateElement, loudnessSteps, revealedItems, sameGraphic } from '../lib/qa-guards.mjs';
 
 const card = (props, name = 'c1') => ({ name, composition: 'Card', props });
 
@@ -126,4 +126,69 @@ test('Deck cards and Notes sheets with no "at" come in on their default times; t
   assert.equal(lateElement(notes({ pages }), { seconds: 1.4 }).length, 1);
   assert.deepEqual(lateElement(notes({ pages }), { seconds: 3 }), []);
   assert.deepEqual(lateElement(notes({ pages: [{ lines: ['x'], at: 0.2 }, { lines: ['y'], at: 0.5 }] }), { seconds: 3 }), []);
+});
+
+// ---- HyperFrames shots: the reveal times are the scene's own ----
+
+const hf = (composition, props, extra = {}) => ({ name: 'h1', composition, engine: 'hyperframes', props, ...extra });
+
+test('HyperFrames Lines with voice times: late-element reads the voice start, not 0.25 plus a step', () => {
+  const times = [{ word: 'alpha', at: 0.5 }, { word: 'beta', at: 3.2 }];
+  const props = { lines: [{ text: 'alpha' }, { text: 'beta' }], times };
+  const on = lateElement(hf('Lines', props), { seconds: 4 });
+  assert.equal(on.length, 1, 'the second line starts near 3.2 s of a 4 s shot');
+  assert.match(on[0].evidence, /"beta" comes in at 3\.\d s/);
+  assert.equal(revealedItems({ composition: 'Lines', props: { lines: props.lines } }, {})[1].at, 1.05, 'without the scene timing the QA step applies');
+  assert.deepEqual(lateElement(hf('Lines', props), { seconds: 6 }), [], 'a clean one passes');
+});
+
+test('HyperFrames Deck: the first card has no reveal time and a pushed card is read at its pushed time', () => {
+  const items = revealedItems(hf('Deck', { cards: [{ title: 'a' }, { title: 'b', at: 3 }, { title: 'c', at: 2 }] }), {});
+  assert.deepEqual(items.map((i) => i.text), ['b', 'c']);
+  assert.ok(items[1].at > items[0].at);
+});
+
+test('Notes and Card read the scene schedule', () => {
+  assert.deepEqual(revealedItems(hf('Notes', { pages: [{ lines: ['x'] }, { lines: ['y'] }] }), {}).map((i) => i.at), [0.2, 1.0]);
+  const lines = [{ text: 'a' }, { text: 'b' }];
+  assert.deepEqual(revealedItems(hf('Card', { lines, step: 1 }), {}).map((i) => i.at), [0.25, 1.25]);
+});
+
+// ---- the voice says a word late ----
+
+const LATE = [{ word: 'one', at: 0.5 }, { word: 'two', at: 1 }, { word: 'three', at: 3.8 }];
+const EARLY = [{ word: 'one', at: 0.5 }, { word: 'two', at: 1 }, { word: 'three', at: 1.4 }];
+
+test('a late final voice word is a late element for a Quote and a Lines', () => {
+  const quote = (times, engine) => ({ name: 'q', composition: 'Quote', ...(engine ? { engine } : {}), props: { text: 'one two three', times } });
+  const lines = (times, engine) => ({ name: 'l', composition: 'Lines', ...(engine ? { engine } : {}), props: { lines: [{ text: 'one two three' }], times } });
+  for (const make of [quote, lines]) {
+    assert.equal(lateElement(make(LATE), { seconds: 4 }).length >= 1, true, 'with no engine written');
+    const on = lateElement(make(LATE, 'hyperframes'), { seconds: 4 });
+    assert.ok(on.length >= 1, `${make(LATE).composition}: ${JSON.stringify(on)}`);
+    assert.match(on[0].evidence, /"three"/);
+    assert.deepEqual(lateElement(make(EARLY, 'hyperframes'), { seconds: 4 }), [], 'a clean one passes');
+  }
+});
+
+test('times on the shot (the word-times file) count for HyperFrames, not only props.times', () => {
+  const shot = { name: 'q', composition: 'Quote', engine: 'hyperframes', times: LATE, props: { text: 'one two three' } };
+  assert.ok(lateElement(shot, { seconds: 4 }).length >= 1);
+});
+
+test('a null entry in lines, cards or pages does not stop the QA run on a HyperFrames shot', () => {
+  const run = (composition, props) => revealedItems({ name: 'n', composition, engine: 'hyperframes', props }, {});
+  assert.doesNotThrow(() => run('Notes', { pages: [null, { lines: ['a'] }] }));
+  assert.doesNotThrow(() => run('Card', { lines: [null, { text: 'a' }] }));
+  assert.doesNotThrow(() => run('Lines', { lines: [null, { text: 'a' }], times: LATE }));
+  assert.doesNotThrow(() => run('Deck', { cards: [null, { title: 'a' }, { title: 'b' }] }));
+  assert.deepEqual(run('Notes', { pages: [null, { lines: ['a'] }] }).map((i) => i.text), ['sheet 2']);
+});
+
+test('isHf: a shot with no engine, hyperframes or the retired remotion is a HyperFrames shot, only an unknown engine is not', async () => {
+  const { isHf } = await import('../lib/qa-guards.mjs');
+  assert.equal(isHf({ composition: 'Card' }), true);
+  assert.equal(isHf({ composition: 'Card', engine: 'hyperframes' }), true);
+  assert.equal(isHf({ composition: 'Card', engine: 'remotion' }), true);
+  assert.equal(isHf({ composition: 'Card', engine: 'blender' }), false);
 });

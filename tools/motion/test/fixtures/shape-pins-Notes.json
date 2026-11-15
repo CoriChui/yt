@@ -1,0 +1,34 @@
+{
+ "Notes {\"pages\":[{\"file\":\"notes.md\",\"lines\":[\"hello world\",\"the key is sk-1234 here\"],\"glow\":\"world\"}]}": [],
+ "Notes {}": [
+  "Notes: needs 1 or 2 pages"
+ ],
+ "Notes {\"pages\":[]}": [
+  "Notes: needs 1 or 2 pages"
+ ],
+ "Notes {\"pages\":[{\"file\":\"notes.md\",\"lines\":[\"hello world\",\"the key is sk-1234 here\"],\"glow\":\"world\"},{\"file\":\"notes.md\",\"lines\":[\"hello world\",\"the key is sk-1234 here\"],\"glow\":\"world\"},{\"file\":\"notes.md\",\"lines\":[\"hello world\",\"the key is sk-1234 here\"],\"glow\":\"world\"}]}": [
+  "Notes: needs 1 or 2 pages"
+ ],
+ "Notes {\"pages\":[{\"lines\":\"x\"}]}": [
+  "Notes: pages[0] needs lines (a list of text)"
+ ],
+ "Notes {\"pages\":[{\"lines\":[]}]}": [
+  "Notes: pages[0] needs lines (a list of text)"
+ ],
+ "Notes {\"pages\":[{\"file\":\"notes.md\",\"lines\":[\"hello world\",\"the key is sk-1234 here\"],\"glow\":\"world\",\"from\":\"top\"}]}": [
+  "Notes: pages[0].from is \"left\" or \"right\""
+ ],
+ "Notes {\"pages\":[{\"file\":\"notes.md\",\"lines\":[\"hello world\",\"the key is sk-1234 here\"],\"glow\":\"missing\"}]}": [
+  "Notes: pages[0].glow \"missing\" is not in its lines"
+ ],
+ "Notes {\"pages\":[{\"file\":\"notes.md\",\"lines\":[\"hello world\",\"the key is sk-1234 here\"],\"glow\":\"world\",\"from\":\"left\"},{\"file\":\"notes.md\",\"lines\":[\"hello world\",\"the key is sk-1234 here\"],\"glow\":\"world\",\"from\":\"left\"}]}": [
+  "Notes: two sheets come in from different sides"
+ ],
+ "Notes {\"pages\":[{\"file\":\"notes.md\",\"lines\":[\"hello world\",\"the key is sk-1234 here\"],\"glow\":\"world\"}],\"cover\":\"x\"}": [
+  "Notes: cover is a list of words"
+ ],
+ "Notes {\"pages\":[{\"file\":\"notes.md\",\"lines\":[\"hello world\",\"the key is sk-1234 here\"],\"glow\":\"world\"}],\"cover\":[\"a\",\"b\"]}": [],
+ "Notes {\"pages\":[{\"lines\":[\"line 0\",\"line 1\",\"line 2\",\"line 3\",\"line 4\",\"line 5\",\"line 6\",\"line 7\",\"line 8\",\"line 9\",\"line 10\",\"line 11\",\"line 12\",\"line 13\",\"line 14\",\"line 15\",\"line 16\",\"line 17\",\"line 18\",\"line 19\",\"line 20\",\"line 21\",\"line 22\",\"line 23\",\"line 24\",\"line 25\",\"line 26\",\"line 27\",\"line 28\",\"line 29\",\"line 30\",\"line 31\",\"line 32\",\"line 33\",\"line 34\",\"line 35\",\"line 36\",\"line 37\",\"line 38\",\"line 39\"]}]}": [
+  "Notes: pages[0] has 40 rows and the sheet holds 12: cut lines"
+ ]
+}

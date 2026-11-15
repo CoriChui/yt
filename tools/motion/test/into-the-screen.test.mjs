@@ -36,7 +36,7 @@ const hf = (props, extra = {}) => sceneProblems('IntoTheScreen', { seconds: 3, c
 // ---------- prop checks ----------
 
 test('a shot with no clip stops with "IntoTheScreen: needs clip"', () => {
-  assert.deepEqual(sceneProblems('IntoTheScreen', { seconds: 3 }, { engine: 'hyperframes' }), ['IntoTheScreen: needs clip'])
+  assert.deepEqual(sceneProblems('IntoTheScreen', { seconds: 3 }), ['IntoTheScreen: needs clip'])
   assert.deepEqual(hf({}), [], 'clip alone is enough: clipStart, cutAt and device have defaults')
 })
 
@@ -57,7 +57,7 @@ test('the render stops on a missing clip with a sentence naming the shot', () =>
   const dir = tmp('yt-its-video-')
   write(path.join(dir, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'abcdef12' }, paths: { output: path.join(dir, 'out') } }))
   write(path.join(dir, 'motion.json'), JSON.stringify({ out: path.join(dir, 'out'), shots: [{ name: 'tv', composition: 'IntoTheScreen', engine: 'hyperframes', props: { seconds: 2 } }] }))
-  const r = spawnSync(process.execPath, [RENDER, path.join(dir, 'motion.json'), '--keys'], { encoding: 'utf8' })
+  const r = spawnSync(process.execPath, [RENDER, path.join(dir, 'motion.json'), '--still'], { encoding: 'utf8' })
   assert.notEqual(r.status, 0)
   assert.match(r.stderr, /tv: IntoTheScreen: needs clip/)
 })

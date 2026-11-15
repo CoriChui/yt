@@ -3,6 +3,7 @@
 // { files: { 'index.html': page(ctx, { css, body, script }), ...vendor() } }.
 import fs from 'node:fs'
 import { createRequire } from 'node:module'
+import { backdropOf } from '../../lib/backdrop.mjs'
 
 const require = createRequire(import.meta.url)
 
@@ -12,25 +13,28 @@ export const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<':
 /** The library files the page loads, as project files (the pinned GSAP). */
 export const vendor = () => ({ 'vendor/gsap.min.js': fs.readFileSync(require.resolve('gsap/dist/gsap.min.js')) })
 
-/** CSS for the backdrop: the look's centre colour fading out to its edge colour. */
+/**
+ * CSS for the backdrop: the look's centre colour fading out to its edge colour (defaults from lib/backdrop.mjs). A flat
+ * stage is a look whose centre and edge are the same colour.
+ */
 export function backdropCss(look) {
-  const b = look?.backdrop ?? {}
-  const centre = b.centre ?? look?.colors?.bg ?? '#1e1e2e'
-  const edge = b.edge ?? look?.stage ?? centre
-  return `background:radial-gradient(ellipse at 50% ${Math.round((b.cy ?? 0.5) * 100)}%, ${centre} 0%, ${edge} 100%)`
+  const b = backdropOf(look?.backdrop)
+  return `background:radial-gradient(ellipse at 50% ${Math.round(b.cy * 100)}%, ${b.centre} 0%, ${b.edge} 100%)`
 }
 
 /**
  * The index.html of a composition. The root takes the frame's width, height, fps and length from ctx, so the render
  * is the profile's size. `head` goes in the head after the timeline library (more script tags: three.js, the 3D
  * stage), `css` styles the page, `body` is the HTML inside the root, `script` adds tweens to `tl`, a paused GSAP
- * timeline that always spans the whole shot.
+ * timeline that always spans the whole shot. `backdrop` is a CSS background that replaces the root's; the page behind
+ * the root is the backdrop's edge colour.
  */
-export function page(ctx, { head = '', css = '', body = '', script = '' } = {}) {
+export function page(ctx, { head = '', css = '', body = '', script = '', backdrop } = {}) {
   const { width: w, height: h, fps, seconds } = ctx
+  const edge = backdropOf(ctx.look?.backdrop).edge
   return `<!doctype html>
 <html><head><meta charset="utf-8"><script src="./vendor/gsap.min.js"></script>${head}
-<style>html,body{margin:0;background:#000}#root{position:relative;overflow:hidden;width:${w}px;height:${h}px;${backdropCss(ctx.look)}}${css}</style></head>
+<style>html,body{margin:0;background:${edge}}#root{position:relative;overflow:hidden;width:${w}px;height:${h}px;${backdrop ? `background:${backdrop}` : backdropCss(ctx.look)}}${css}</style></head>
 <body><div id="root" data-composition-id="root" data-width="${w}" data-height="${h}" data-start="0" data-duration="${seconds}" data-fps="${fps}">${body}</div>
 <script>
 window.__timelines = window.__timelines || {};

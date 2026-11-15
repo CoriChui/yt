@@ -6,11 +6,16 @@
 // Pure functions of made-up-able data. Thresholds come from config (qa.guards, loudness).
 
 import { stable } from '../../motion/lib/cache.mjs';
+import { isHfShot } from '../../motion/lib/engine.mjs';
+import { hfItemTimes } from '../../motion/lib/hf-times.mjs';
 
 const key = (v) => JSON.stringify(stable(v));
 import { DEFAULT_QA } from './qa-config.mjs';
 
 const g = (th) => ({ ...DEFAULT_QA.guards, ...th });
+
+/** Whether a shot is drawn by HyperFrames: every shot is, except one whose engine value is unknown (render refuses it; motion/lib/engine.mjs). */
+export const isHf = isHfShot;
 
 /** Every revealed item of a shot: [{ text, at, dur, node }] (node: the props object it is). An object with a numeric `at` anywhere in the props is one. */
 function revealed(shot, th) {
@@ -20,29 +25,25 @@ function revealed(shot, th) {
     if (Array.isArray(v)) v.forEach(walk);
     else if (v && typeof v === 'object') {
       if (typeof v.at === 'number') items.push({ text: label(v), at: v.at, dur: typeof v.dur === 'number' ? v.dur : th.revealSec, node: v });
-      for (const x of Object.values(v)) walk(x);
+      for (const [k, x] of Object.entries(v)) if (!(hfShot && k === 'times')) walk(x);
     }
   };
+  // the voice's word times ({ word, at }) are not items; a shot that has a schedule never counts them
+  const hfShot = isHf(shot);
   walk(shot.props ?? {});
-  // the Card and Lines scenes: a line with no `at` comes in at the scene start plus one step per line before it
-  if (shot.composition === 'Card' || shot.composition === 'Lines') {
-    const step = typeof shot.props?.step === 'number' ? shot.props.step : th.cardStepSec;
-    (shot.props?.lines ?? []).forEach((l, i) => {
-      if (l && typeof l.at !== 'number') items.push({ text: label(l), at: th.cardStartSec + i * step, dur: th.revealSec, node: l });
+  // its scene's own schedule says when every line, card or sheet starts (the voice, the pushed card, the step)
+  const hf = isHf(shot) ? hfItemTimes(shot.composition, { ...(shot.props ?? {}), ...(shot.times !== undefined ? { times: shot.times } : {}) }, shot.tokens) : null
+  if (hf) {
+    const nodes = hf.key ? shot.props[hf.key] : [];
+    const mine = new Set(nodes);
+    const kept = items.filter((it) => !mine.has(it.node));
+    nodes.forEach((n, i) => {
+      if (!n || typeof n !== 'object' || (shot.composition === 'Deck' && i === 0 && typeof n.at !== 'number') || hf.times[i] === undefined) return;
+      kept.push({ text: shot.composition === 'Notes' ? `sheet ${i + 1}` : label(n), at: hf.times[i], dur: th.revealSec, node: n });
     });
-  }
-  // the Deck scene: a card with no `at` comes forward at 0.8 s plus one step per card before it (the first is there from the start);
-  // the Notes scene: a sheet with no `at` lands at 0.2 s plus 0.8 s per sheet before it
-  if (shot.composition === 'Deck') {
-    const step = typeof shot.props?.step === 'number' ? shot.props.step : 1.6;
-    (shot.props?.cards ?? []).forEach((c, i) => {
-      if (i > 0 && c && typeof c.at !== 'number') items.push({ text: label(c), at: 0.8 + i * step, dur: th.revealSec, node: c });
-    });
-  }
-  if (shot.composition === 'Notes') {
-    (shot.props?.pages ?? []).forEach((p, i) => {
-      if (p && typeof p.at !== 'number') items.push({ text: `sheet ${i + 1}`, at: 0.2 + i * 0.8, dur: th.revealSec, node: p });
-    });
+    // words the voice places: a late word is late even when its line started in time
+    for (const w of hf.words) kept.push({ text: String(w.text).slice(0, 40), at: w.at, dur: th.revealSec, node: {} });
+    return kept;
   }
   return items;
 }

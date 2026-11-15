@@ -1,0 +1,44 @@
+{
+ "Quote {\"text\":\"it never works\",\"who\":\"Sam\",\"source\":\"chat.log line 4\"}": [],
+ "Quote {\"text\":\"it never works\",\"who\":\"Sam\",\"source\":\"chat.log line 4\",\"time\":\"15:04\",\"highlight\":[\"works\"],\"tone\":\"match\",\"wps\":4,\"face\":\"mono\"}": [],
+ "Quote {}": [
+  "Quote: needs text",
+  "Quote: needs who (who said it, from the record)",
+  "Quote: needs source (where the words are copied from: a file, a log line, a message id)"
+ ],
+ "Quote {\"text\":\"\",\"who\":\"Sam\",\"source\":\"chat.log line 4\"}": [
+  "Quote: needs text"
+ ],
+ "Quote {\"text\":\"   \",\"who\":\"Sam\",\"source\":\"chat.log line 4\"}": [
+  "Quote: needs text"
+ ],
+ "Quote {\"text\":7,\"who\":\"Sam\",\"source\":\"chat.log line 4\"}": [
+  "Quote: needs text"
+ ],
+ "Quote {\"text\":\"it never works\",\"who\":\"\",\"source\":\"chat.log line 4\"}": [
+  "Quote: needs who (who said it, from the record)"
+ ],
+ "Quote {\"text\":\"it never works\",\"source\":\"chat.log line 4\"}": [
+  "Quote: needs who (who said it, from the record)"
+ ],
+ "Quote {\"text\":\"it never works\",\"who\":\"Sam\",\"source\":\"  \"}": [
+  "Quote: needs source (where the words are copied from: a file, a log line, a message id)"
+ ],
+ "Quote {\"text\":\"it never works\",\"who\":\"Sam\",\"source\":\"chat.log line 4\",\"highlight\":\"works\"}": [
+  "Quote: highlight is a list of phrases",
+  "Quote: highlight \"w\" is not in the text",
+  "Quote: highlight \"o\" is not in the text",
+  "Quote: highlight \"r\" is not in the text",
+  "Quote: highlight \"k\" is not in the text",
+  "Quote: highlight \"s\" is not in the text"
+ ],
+ "Quote {\"text\":\"it never works\",\"who\":\"Sam\",\"source\":\"chat.log line 4\",\"highlight\":null}": [
+  "Quote: highlight is a list of phrases"
+ ],
+ "Quote {\"text\":\"it never works\",\"who\":\"Sam\",\"source\":\"chat.log line 4\",\"highlight\":[\"never works\",\"gone\"]}": [
+  "Quote: highlight \"gone\" is not in the text"
+ ],
+ "Quote {\"text\":\"it never works\",\"who\":\"Sam\",\"source\":\"chat.log line 4\",\"highlight\":[\"works.\"]}": [],
+ "Quote {\"text\":\"it never works\",\"who\":\"Sam\",\"source\":\"chat.log line 4\",\"highlight\":[]}": [],
+ "Quote {\"text\":\"works   twice\\n works\",\"who\":\"Sam\",\"source\":\"chat.log line 4\",\"highlight\":[\"works\"]}": []
+}

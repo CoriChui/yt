@@ -47,7 +47,7 @@ import { measureOffset, onsetAfterPause, windowLevels } from './lib/onset.mjs';
 import { checkShape, findShapePython, parsePace, runShape, shapePlan, shapedPositions } from './lib/shape.mjs';
 import { writeWav } from '../voice/lib/assemble.mjs';
 import { finalCaptions } from './lib/final-captions.mjs';
-import { tightenPlan, measureMotion } from './lib/tighten.mjs';
+import { tightenPlan, measureMovement } from './lib/tighten.mjs';
 import { loadTiming, matchSpans, retimePlan, timingFile, voicePieces, voiceSpans } from './lib/retime.mjs';
 import { readSource, sha256File, sourceFile, writeSource } from './lib/source.mjs';
 import { protect } from '../rec/lib/protect.mjs';
@@ -64,6 +64,7 @@ import { loadMusicIndex, musicLibrary, musicSettings } from './lib/music-library
 import { shotWordTimes, wordTimesFile, writeWordTimes } from './lib/word-times.mjs';
 import { checkVoicePicture, draftLines, draftSpeech, linesHash } from './lib/picture-sync.mjs';
 import { motionListFor, shotsByBeat } from '../roughcut/lib/shot-beats.mjs';
+import { shotView } from '../roughcut/lib/shot-view.mjs';
 import { ocrCache } from '../roughcut/lib/ocr.mjs';
 import { sampleText } from '../roughcut/verify.mjs';
 
@@ -427,7 +428,7 @@ function tighten(ctx, argv) {
   const a = ctx.config.audio;
   let plan;
   try {
-    plan = tightenPlan(raw, matchSpans(raw, timing.spans, { config: ctx.config }), { lead: timing.lead ?? a.lead, tail: timing.tail ?? a.tail, config: ctx.config, cfg: a.tighten, motion: measureMotion });
+    plan = tightenPlan(raw, matchSpans(raw, timing.spans, { config: ctx.config }), { lead: timing.lead ?? a.lead, tail: timing.tail ?? a.tail, config: ctx.config, cfg: a.tighten, motion: measureMovement });
   } catch (e) {
     fail(`${e.message}\nrun yt cut lint first`);
   }
@@ -749,7 +750,7 @@ async function picture(ctx, argv) {
   const { read, beats, byBeat, heard } = placeVoice(ctx, raw, v);
   const motion = motionListFor(file, ctx.root)?.list ?? {};
   const shots = (motion.shots ?? []).map((shot) => ({ shot, n: [...shotsByBeat([shot], raw.beats).keys()][0] }));
-  const shotsOf = (b) => shots.filter((x) => x.n === b.n).map((x) => ({ ...x.shot, props: { ...(motion.defaults?.[x.shot.composition] ?? {}), ...x.shot.props } }));
+  const shotsOf = (b) => shots.filter((x) => x.n === b.n).map((x) => shotView(motion, x.shot, { config }));
   // footage: OCR of the source frames under the window, read through the verify step's cache
   const step = a.pictureSync?.ocrStepSec ?? 0.5;
   const languages = ctx.config.privacy?.ocrLanguages ?? [];

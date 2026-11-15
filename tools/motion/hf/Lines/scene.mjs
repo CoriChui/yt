@@ -1,0 +1,102 @@
+// The Lines on HyperFrames: an optional heading and one to six lines that stack one at a time,
+// left aligned, each at its own moment. A line starts at its own `at`, else on the first of its words the voice says (the
+// `times` prop, less the voice lead), else one `step` after the line before. Its words land on their own voice times when
+// the line has no `at` and every word was heard, else they follow the line's start 0.06 s apart. Positions come from
+// contentArea and stack; the font ratio is the embedded face's. Every word reveals on
+// the frame pinned from the old scene (test/hf-lines.test.mjs).
+import { contentArea } from '../../lib/heading.mjs'
+import { onVoice, startsFor } from '../../lib/kit/timing.mjs'
+import { mergeTokens } from '../../lib/kit/tokens.mjs'
+import { stack } from '../../lib/layout.mjs'
+import { headingHtml, kitFiles, kitPage, surfaceHtml, wordsHtml } from '../_shared/kit.mjs'
+import { lookOf, ratioOf } from '../_shared/look.mjs'
+
+/** the line colours a Lines shot takes, each a look colour */
+export const TONES = Object.freeze(['ink', 'dim', 'match', 'fail', 'accent'])
+const STEP = 0.8 // seconds between lines without their own `at` or a heard word
+const HEADING_AT = 0.1
+const HEADING_STEP = 0.05
+const WORD_STEP = 0.06
+const LEFT = 200
+const WIDTH = 1520
+const PAD = 64 // the card's padding round the lines
+const SAFE = 64 // the white card keeps this far off the frame's top and bottom
+
+/**
+ * Each line's start and its words' own starts, as the scene works them out: one pass through `times` for all lines
+ * in order (a line with its own `at` still uses up the voice words it matches). `starts` is undefined when the words follow
+ * the line's start; else it is indexed like startsFor's words (the text split on runs of spaces), and laid on the words split
+ * on single spaces.
+ */
+function lineTimes(props, tokens) {
+  const { lines, step = STEP, times } = props
+  const lead = mergeTokens(tokens).stagger.voiceLead
+  let from = 0
+  return lines.map((l, i) => {
+    const found = startsFor(l.text, times, from)
+    from = found.next
+    const voice = found.starts.find(s => s !== undefined)
+    const at = l.at ?? (voice !== undefined ? onVoice(voice, lead) : 0.25 + i * step)
+    const starts = l.at === undefined && found.starts.every(s => s !== undefined) ? found.starts.map(s => onVoice(s, lead)) : undefined
+    return { at, starts }
+  })
+}
+
+/**
+ * When each word of the Lines starts, in page order: the heading's words, then each line's words. The text is split on single
+ * spaces, so a double space keeps its empty word. `tokens` gives the voice lead.
+ */
+export function revealPlan(props, tokens) {
+  const { heading, lines = [] } = props
+  const words = (text, at, gap, starts) => String(text).split(' ').map((w, i) => ({ text: w, at: starts?.[i] ?? at + i * gap }))
+  const plan = lineTimes({ ...props, lines }, tokens)
+  return {
+    words: [
+      ...(heading && String(heading).trim() ? words(heading, HEADING_AT, HEADING_STEP) : []),
+      ...lines.flatMap((l, i) => words(l.text, plan[i].at, WORD_STEP, plan[i].starts)),
+    ],
+  }
+}
+
+/** When each line starts (its own `at`, else the voice, else one step on), one start per line, as the scene schedules it. */
+export function itemTimes(props, tokens) {
+  return lineTimes({ ...props, lines: props.lines ?? [] }, tokens).map(p => p.at)
+}
+
+/**
+ * The words the scene places on the voice's own times (a line with no `at` whose every word was heard), as { text, at }, so a
+ * word the voice says late counts as late (a line's first word is its start and is left out). Other words follow their line's start and are covered by `itemTimes`.
+ */
+export function voiceWords(props, tokens) {
+  const lines = props.lines ?? []
+  const plan = lineTimes({ ...props, lines }, tokens)
+  // the first word starts with its line, which `itemTimes` already reports
+  return lines.flatMap((l, i) => (plan[i].starts ? String(l.text).split(' ').map((w, j) => ({ text: w, at: plan[i].starts[j] ?? plan[i].at })).slice(1) : []))
+}
+
+export async function build(props, ctx) {
+  const { heading, lines } = props
+  const serif = Boolean(lookOf(ctx.look).serifFace) // the blue stage's accent face, when the look has one
+  for (const [i, l] of lines.entries()) if (l.tone !== undefined && !TONES.includes(l.tone)) throw new Error(`Lines: lines[${i}].tone "${l.tone}" is one of ${TONES.join(', ')}`)
+  // the blue stage: one white card behind the lines, SAFE px off the frame; the stack fills the card less PAD all round, set
+  // bigger when the list is short. The card is a sibling before the lines, so no word fades with it.
+  const area = contentArea(heading)
+  const y0 = Math.max(area.y0, SAFE)
+  const card = { x: LEFT - PAD, y: y0, w: WIDTH + 2 * PAD, h: Math.min(area.y1, 1080 - SAFE) - y0 }
+  const boxes = stack(lines.map(l => l.text), { w: WIDTH, h: card.h - 2 * PAD, margin: 0, grow: true, ratio: ratioOf(ctx.look, 'font') })
+  const plan = lineTimes(props, props.tokens)
+  const body = [
+    headingHtml(heading, { at: HEADING_AT, look: ctx.look }),
+    surfaceHtml(card, { level: 2, radius: 28, hero: true, look: ctx.look, enter: { kind: 'card', at: 0.05, dy: 24, scale: 0.97 } }),
+    ...lines.map((l, i) => {
+      // with the look's serif an accent line takes it, its weight and the accent colour from the .accent class; else as part A
+      const accent = l.tone === 'accent' && serif
+      const style = [
+        'position:absolute', `left:${LEFT}px`, `width:${WIDTH}px`, `top:${boxes[i].y + card.y + PAD}px`,
+        ...(accent ? [] : [`color:var(--c-${l.tone ?? 'ink'})`]), `font-size:${boxes[i].size}px`, 'line-height:1.25', ...(accent ? [] : ['font-weight:500']),
+      ]
+      return `<div class="line${accent ? ' accent' : ''}" style="${style.join(';')}">${wordsHtml(l.text, { at: plan[i].at, starts: plan[i].starts, step: WORD_STEP })}</div>`
+    }),
+  ].join('')
+  return { files: { 'index.html': kitPage(ctx, { tokens: props.tokens, body }), ...(await kitFiles()) } }
+}

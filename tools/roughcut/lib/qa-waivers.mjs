@@ -23,8 +23,8 @@ export const RULES = [
   'premature-mark', 'mark-order', 'glyph-artifact', 'highlight-late', 'highlight-style',
   // guards
   'late-element', 'same-graphic', 'loudness-step',
-  // a note: a HyperFrames shot's layout props are not read
-  'hf-props',
+  // a note: a HyperFrames shot's props could not be resolved for QA
+  'shot-props',
   // highlights
   'underline-offset',
   // layout
@@ -50,7 +50,7 @@ export const RULES = [
 ];
 
 /** Rules that no longer exist: an old waiver naming one is accepted and does nothing. */
-const RETIRED = ['dead-stretch'];
+const RETIRED = ['dead-stretch', 'hf-props'];
 const waives = (allow, rule) => allow.some((a) => rule === a || rule.startsWith(`${a}-`));
 const isPrivacy = (name) => name === 'privacy' || name.startsWith('privacy-');
 /** Rules that can never be waived, by exact name or by a family that covers them ("draft", "draft-voice", "standin"). */

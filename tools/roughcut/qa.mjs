@@ -29,8 +29,8 @@ import { fileURLToPath } from 'node:url';
 import { draftVoiceProblems } from '../core/lib/draft-voice.mjs';
 import { expandHome } from '../core/lib/project.mjs';
 import { errorsByRule, writeStepStats } from '../core/lib/timings.mjs';
-import { closure, sceneFile } from '../motion/lib/cache.mjs';
 import { shotsByBeat } from './lib/shot-beats.mjs';
+import { shotView } from './lib/shot-view.mjs';
 import { focusDir, focusFile, pickFocus } from './focus.mjs';
 import { readCut } from './lib/cut.mjs';
 import { readFx, privatePatterns, GLIDE_AT, GLIDE_DUR } from './lib/focus.mjs';
@@ -41,7 +41,7 @@ import * as xt from './lib/qa-extra.mjs';
 import { checkFocusProps, lateHighlights } from './lib/qa-focus.mjs';
 import { leakFrames, mergeRuns, scanLines, scanProps, textPatterns } from './lib/qa-leaks.mjs';
 import * as gl from './lib/qa-glyphs.mjs';
-import { lateElement, lateFootage, loudnessSteps, sameGraphic } from './lib/qa-guards.mjs';
+import { isHf, lateElement, lateFootage, loudnessSteps, sameGraphic } from './lib/qa-guards.mjs';
 import * as mk from './lib/qa-marks.mjs';
 import { checkPlan } from './lib/qa-plan.mjs';
 import * as px from './lib/qa-pixels.mjs';
@@ -207,15 +207,6 @@ export function bandOnScreen(samples, t, { th, frame } = {}) {
   return { x0, x1, y0: (cur.target.y * s + ty - lines * h) / H, y1: ((cur.target.y + cur.target.h) * s + ty + lines * h) / H };
 }
 
-/**
- * A HyperFrames shot draws its own scene, so the rules that read the Remotion scenes' layout props (late-element,
- * heading-overlap, card-row, one-stagger) skip it and each such beat gets one note (hf-props). The honesty and text
- * rules (quote-source, illustration-label, banned-design-word, privacy-props) and the rules that read the rendered
- * file still run.
- */
-const isHfShot = (shot) => shot?.engine === 'hyperframes';
-const notHf = (items) => items.filter(({ shot }) => !isHfShot(shot));
-
 /** Rules whose flags belong to the cut as a whole; a --changed run works them out again instead of carrying them over. */
 const GLOBAL_RULES = new Set(['stale-preview', 'length', 'markers', 'offline', 'gap', 'no-render', 'structure', 'continuity', 'same-graphic', 'loudness-step', 'waiver', 'hook-audio', 'voice-approved', 'banned-design-word', 'banned-voice-word', 'one-stagger', 'illustration-label', 'replayed-footage', 'card-row', 'real-footage-count', 'privacy-props', 'privacy-final', 'draft-voice-in-final', 'standin-in-final']);
 
@@ -283,7 +274,7 @@ export function collect({ root, config, file, raw }, opts = {}) {
     stamp: cutStampOf({ raw, file, root }),
     root, config, raw, th, frame, file, cutBase, dir, focus, motion, shots, picks, keys, last, only, changed, statePath, previewFile, rules, rulesChanged,
     captionsFile: captions, statePathBase: path.join(dir, `${cutBase}-qa`), ...lay, opts,
-    shotFor: shotsByBeat(motion?.shots ?? [], lay.beats),
+    shotFor: shotsByBeat(motion?.shots ?? [], lay.beats, raw?.media),
     sel: (b) => !only || only.has(b.n),
   };
 }
@@ -310,7 +301,7 @@ async function readText(I, items) {
 function wordChecks(I, flag, byN) {
   const words = I.config.story?.bannedWords ?? [];
   const items = (I.motion?.shots ?? []).flatMap((shot) => {
-    const n = [...shotsByBeat([shot], I.beats).keys()][0];
+    const n = [...shotsByBeat([shot], I.beats, I.raw?.media).keys()][0];
     return n === undefined ? [] : [{ beat: n, shot }];
   });
   const found = [...checkDesignWords(items, words), ...checkVoiceWords(I.beats, words), ...checkIllustrations(I.beats, items, I.th.illustration.words), ...checkQuoteSources(items, I.motion?.defaults ?? {})];
@@ -396,20 +387,17 @@ function cutChecks(I, flag, byN) {
   for (const f of checkSpeedNotes(beats, I.th.speedNote)) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
   // layout from the data (off until config names a scene or a source)
   const shotItems = (motion?.shots ?? []).flatMap((shot) => {
-    const n = [...shotsByBeat([shot], beats).keys()][0];
-    return n === undefined ? [] : [{ beat: n, shot }];
+    const n = [...shotsByBeat([shot], beats, I.raw?.media).keys()][0];
+    return n === undefined ? [] : [{ beat: n, shot: isHf(shot) ? shotView(motion, shot, { config: I.config, cut: I.cut }) : shot }];
   });
-  for (const f of [...checkCardRows(notHf(shotItems), I.frame.width, I.th.cardRow), ...checkRealFootage(beats, I.th.realFootage)]) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
-  for (const f of checkHeadingOverlap(notHf(shotItems))) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
+  for (const f of [...checkCardRows(shotItems, I.frame.width, I.th.cardRow), ...checkRealFootage(beats, I.th.realFootage)]) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
+  for (const f of checkHeadingOverlap(shotItems)) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
   // a motion shot's items arrive before the last half second of the shot
   for (const b of beats) {
     const shot = I.shotFor.get(b.n);
     if (!shot || !I.sel(b)) continue;
-    if (isHfShot(shot)) {
-      flag(b, 'hf-props', 'info', 'prop checks skipped: HyperFrames scene');
-      continue;
-    }
-    const withDefaults = { ...shot, props: { ...(motion.defaults?.[shot.composition] ?? {}), ...shot.props } };
+    const withDefaults = shotView(motion, shot, { config: I.config, cut: I.cut });
+    if (withDefaults.viewError) flag(b, 'shot-props', 'warn', `${shot.name ?? shot.composition}: the shot's tokens, voice times and look could not be worked out (${withDefaults.viewError}), so QA judged it with the default step times and face`, 0);
     for (const f of lateElement(withDefaults, { seconds: shot.props?.seconds ?? b.len, th: I.th.guards })) flag(b, f.rule, f.severity, f.evidence, b.start + Math.min(b.len, (shot.props?.seconds ?? b.len)) - I.th.guards.lateElementSec);
   }
   // every voice line is the owner-approved one (the list is built by yt voice approve from the owner's changes)
@@ -881,7 +869,7 @@ async function motionChecks(I, flag) {
   const { motion, beats, cut, th } = I;
   if (!motion) return;
   const outer = flag;
-  const srcDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'motion', 'src');
+  const hfDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'motion', 'hf');
   // the beats are read together through the ffmpeg pool; each one's flags are added in beat order
   const perBeat = await Promise.all(beats.map(async (b) => {
     const mine = [];
@@ -902,8 +890,7 @@ async function motionChecks(I, flag) {
       if (r) {
         let cause = '';
         try {
-          const entry = sceneFile(srcDir, shot.composition);
-          const hits = entry ? gl.lintOutlines(closure(entry)) : [];
+          const hits = gl.lintOutlines(gl.outlineSources(shot, { hfDir }));
           if (hits.length) cause = ` (the scene code draws outlined text with no mask: ${hits.map((h) => `${h.file}:${h.line}`).join(', ')})`;
         } catch {
           /* no scene code to point at */
@@ -919,10 +906,10 @@ async function motionChecks(I, flag) {
 /** Designed shots whose siblings arrive at one equal gap (lib/qa-look.mjs). Reads the motion props, so it runs on every run. */
 function staggerChecks(I, flag) {
   for (const shot of I.motion?.shots ?? []) {
-    const n = [...shotsByBeat([shot], I.beats).keys()][0];
+    const n = [...shotsByBeat([shot], I.beats, I.raw?.media).keys()][0];
     const b = n === undefined ? null : I.beats[n - 1];
-    if (!b || isHfShot(shot)) continue;
-    const props = { ...(I.motion?.defaults?.[shot.composition] ?? {}), ...shot.props };
+    if (!b) continue;
+    const props = shotView(I.motion, shot).props;
     for (const set of staggerSets(props, { min: I.th.look.staggerMin })) {
       const f = oneStagger(set.starts, { path: set.path, cfg: I.th });
       if (f) flag(b, f.rule, f.severity, f.evidence);
@@ -1008,7 +995,7 @@ function writeTextView(I, result) {
     const text = mergeBeatText(readJson(keep, {}), I.beatText ?? {}, beats);
     if (!opts.noState) fs.writeFileSync(keep, JSON.stringify(text));
     const shots = new Map();
-    for (const [n, s] of shotsByBeat(I.motion?.shots ?? [], beats)) shots.set(n, { ...s, props: { ...(I.motion?.defaults?.[s.composition] ?? {}), ...s.props } });
+    for (const [n, s] of shotsByBeat(I.motion?.shots ?? [], beats, I.raw?.media)) shots.set(n, shotView(I.motion, s, { config: I.config, cut: I.cut }));
     const w = timelineWords({ raw: I.raw, read: I.cut, config: I.config, voiceFile: voiceFile({ root: I.root, config: I.config }) });
     fs.writeFileSync(textFile(I.statePathBase), renderTranscript({ result, beats, shots, words: w.words, wordsNote: w.note, text, th: I.th }));
   } catch (e) {

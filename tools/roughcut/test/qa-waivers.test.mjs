@@ -79,3 +79,8 @@ test('waivers whose beat source changed since the last gate are listed', () => {
   assert.match(changedWaivers([beats[2]], { 3: { label: 'b3', size: 10, mtimeMs: 1 } })[0].reason, /missing/);
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('an old waiver that names the retired hf-props note is accepted and does nothing', () => {
+  assert.ok(!RULES.includes('hf-props'));
+  assert.deepEqual(checkWaivers([{ n: 1, label: 'x', allow: ['hf-props'], why: 'old list' }]), []);
+});

@@ -163,3 +163,40 @@ test('yt storyboard takes no frames while OBS records, and the hooks hold it bac
   for (const c of ['yt storyboard', 'yt storyboard cut.json', 'cd v && yt storyboard']) assert.ok(blocked(c), c)
   for (const c of ['yt storyboard approve --words "yes"', 'yt storyboard approve --clear', 'yt storyboard status']) assert.ok(!blocked(c), c)
 })
+
+// the sample's beat 3 carries the motion shot "title" (sample/motion.json: one Card with no engine)
+const sampleMotion = JSON.parse(readFileSync(join(here, '..', '..', '..', 'sample', 'motion.json'), 'utf8'))
+const onRemotion = () => { const m = structuredClone(sampleMotion); m.shots[0].engine = 'remotion'; return m }
+// beat 3's fingerprint while Remotion drew the Card (recorded in an approval made then)
+const REMOTION_BEAT_3 = 'ff81a0f8f2a57a92'
+/** Makes the newest approval look as one made while Remotion drew beat 3: another cut hash, and the old fingerprint for that beat. */
+function asBeforeRemotionWentAway(r) {
+  const file = join(r, 'storyboard', 'approvals.jsonl')
+  const e = JSON.parse(readFileSync(file, 'utf8').trim().split('\n').at(-1))
+  e.hash = 'made-while-remotion-drew-beat-3'
+  e.beats[2] = REMOTION_BEAT_3
+  writeFileSync(file, `${JSON.stringify(e)}\n`)
+}
+
+test('an approval made while Remotion drew a shot reads as stale on that beat, never as approved, whatever the shot says now', () => {
+  const r = root()
+  approve(r, sample, 'looks right', { config, motion: sampleMotion, record: shown(sample, sampleMotion), now })
+  asBeforeRemotionWentAway(r)
+  for (const motion of [sampleMotion, onRemotion()]) {
+    const s = approvalStatus(r, sample, { config, motion })
+    assert.equal(s.state, 'stale')
+    assert.deepEqual(s.changed, ['beat 3 at 0:05.0'], 'only the beat whose picture changed, the footage beats stay as approved')
+    assert.equal(storyboardGate(r, sample, { config, final: true, motion }).ok, false, 'a final build is stopped')
+    assert.match(storyboardGate(r, sample, { config, final: true, motion }).message, /changed since the owner approved it: beat 3/)
+  }
+})
+
+test('an approval made on the current engine stays current for a shot with no engine, one that says hyperframes and one that still says remotion', () => {
+  const r = root()
+  approve(r, sample, 'yes', { config, motion: sampleMotion, record: shown(sample, sampleMotion), now })
+  assert.equal(approvalStatus(r, sample, { config, motion: sampleMotion }).state, 'approved')
+  const hf = structuredClone(sampleMotion)
+  hf.shots[0].engine = 'hyperframes'
+  assert.equal(approvalStatus(r, sample, { config, motion: hf }).state, 'approved', 'writing the default out changes nothing')
+  assert.equal(approvalStatus(r, sample, { config, motion: onRemotion() }).state, 'approved', 'a shot that says remotion is drawn the same way')
+})

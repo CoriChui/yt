@@ -15,7 +15,7 @@ import { focusDir, pickFocus } from '../../roughcut/focus.mjs'
 import { readCut } from '../../roughcut/lib/cut.mjs'
 import { shotsByBeat } from '../../roughcut/lib/shot-beats.mjs'
 import { profileFile, readKey } from '../../motion/lib/cache.mjs'
-import { isStandin as standinShot } from '../../motion/src/standin.mjs'
+import { isStandin as standinShot } from '../../motion/lib/standin.mjs'
 
 const RENDER = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'motion', 'render.mjs')
 
@@ -61,7 +61,7 @@ export function planFrames(cut, { config, motion = null, motionKeys = currentMot
   if (!Array.isArray(cut.beats) || !cut.beats.length) throw new Error('the cut list has no beats')
   const read = readCut(cut, { config })
   const outDir = motionOut(motion, config)
-  const shotFor = shotsByBeat(Array.isArray(motion?.list?.shots) ? motion.list.shots : [], cut.beats)
+  const shotFor = shotsByBeat(Array.isArray(motion?.list?.shots) ? motion.list.shots : [], cut.beats, cut.media)
   let keys
   const keysOf = () => {
     if (keys === undefined) keys = motion?.file ? motionKeys(motion.file) : null
@@ -90,7 +90,8 @@ export function planFrames(cut, { config, motion = null, motionKeys = currentMot
       const all = shot ? keysOf() : null
       const pick = shot && pickMotion(outDir, shot.name, all?.[shot.name] ?? null)
       if (pick) {
-        const note = !pick.stale ? null : all ? 'graphic render is out of date' : 'could not check the graphic render is current: it may be out of date'
+        const refused = all?.[shot.name]?.refused
+        const note = !pick.stale ? null : refused ? `the render checks refuse this shot (${refused}), so the render may be out of date` : all ? 'graphic render is out of date' : 'could not check the graphic render is current: it may be out of date'
         const at = pick.still ? { file: pick.file } : { source: pick.file, t: mid }
         const wired = b.kind === 'placeholder' ? 'real render, not wired into the cut yet' : 'a current render of the real scene'
         let st
