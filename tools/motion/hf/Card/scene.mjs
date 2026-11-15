@@ -42,6 +42,16 @@ export function itemTimes(props, tokens) {
   return lines.map((l, i) => lineAt(l, i, step))
 }
 
+/** The 06 devices' own times, for QA: the owner's cursor, on with its line's last word ([] without one). */
+export function deviceItems(props, tokens) {
+  const { lines = [], step = STEP } = props
+  const mark = ownerMarkOf(props.ownerMark, lines.length)
+  const l = mark ? lines[mark.line] : null
+  return l ? [{ text: 'owner mark', at: lastAt(l, mark.line, step) }] : []
+}
+/** When a line's last word starts */
+const lastAt = (l, i, step) => lineAt(l, i, step) + (String(l.text).split(' ').length - 1) * WORD_STEP
+
 export async function build(props, ctx) {
   const { heading, lines, step = STEP } = props
   const serif = Boolean(lookOf(ctx.look).serifFace) // the blue stage's accent face, when the look has one
@@ -64,7 +74,7 @@ export async function build(props, ctx) {
         'position:absolute', `left:${card.x + PAD}px`, `width:${card.w - 2 * PAD}px`, `top:${boxes[i].y + card.y + PAD}px`, 'text-align:center',
         ...(accent ? [] : [`color:var(--c-${l.tone === 'dim' ? 'muted' : l.tone ?? 'ink'})`]), `font-size:${boxes[i].size}px`, 'line-height:1.25', ...(accent ? [] : ['font-weight:500']),
       ]
-      const cursor = mark?.line === i ? ownerMarkHtml({ at: lineAt(l, i, step) + (String(l.text).split(' ').length - 1) * WORD_STEP, blink: mark.blink, seconds: ctx.seconds }) : ''
+      const cursor = mark?.line === i ? ownerMarkHtml({ at: lastAt(l, i, step), blink: mark.blink, seconds: ctx.seconds }) : ''
       return `<div class="line${accent ? ' accent' : ''}" style="${style.join(';')}">${wordsHtml(l.text, { at: lineAt(l, i, step), step: WORD_STEP })}${cursor}</div>`
     }),
   ].join('')

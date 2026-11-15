@@ -42,16 +42,23 @@ function lineTimes(props, tokens) {
   const { lines, step = STEP, times } = props
   const lead = mergeTokens(tokens).stagger.voiceLead
   let from = 0
-  return lines.map((l, i) => {
-    // an F row says nothing: it takes no voice words and starts at its own at, else one step on
-    if (isFails(l)) return { at: l.at ?? 0.25 + i * step, starts: undefined }
+  const out = []
+  lines.forEach((l, i) => {
+    // an F row says nothing: it takes no voice words and starts at its own at, else one step on, and never before one step
+    // after the line above it (which may be late on the voice)
+    if (isFails(l)) {
+      out.push({ at: l.at ?? Math.max(0.25 + i * step, i ? out[i - 1].at + step : 0), starts: undefined })
+      return
+    }
     const found = startsFor(l.text, times, from)
     from = found.next
     const voice = found.starts.find(s => s !== undefined)
     const at = l.at ?? (voice !== undefined ? onVoice(voice, lead) : 0.25 + i * step)
-    const starts = l.at === undefined && found.starts.every(s => s !== undefined) ? found.starts.map(s => onVoice(s, lead)) : undefined
-    return { at, starts }
+    // a leader's label snaps in whole at its start, so only a plain line lays its words on the voice
+    const starts = !isLeader(l) && l.at === undefined && found.starts.every(s => s !== undefined) ? found.starts.map(s => onVoice(s, lead)) : undefined
+    out.push({ at, starts })
   })
+  return out
 }
 
 /**
@@ -65,7 +72,8 @@ export function revealPlan(props, tokens) {
   return {
     words: [
       ...(heading && String(heading).trim() ? words(heading, HEADING_AT, HEADING_STEP) : []),
-      ...lines.flatMap((l, i) => (isFails(l) ? [] : words(l.text, plan[i].at, WORD_STEP, plan[i].starts))),
+      // an F row has no words, and a leader's label snaps in whole (deviceItems lists both)
+      ...lines.flatMap((l, i) => (isFails(l) || isLeader(l) ? [] : words(l.text, plan[i].at, WORD_STEP, plan[i].starts))),
     ],
   }
 }
@@ -74,6 +82,22 @@ export function revealPlan(props, tokens) {
 export function itemTimes(props, tokens) {
   return lineTimes({ ...props, lines: props.lines ?? [] }, tokens).map(p => p.at)
 }
+
+/**
+ * The 06 devices' own times, for QA (late-element, one-stagger): each F mark (its row's marks share a `group`), each leader
+ * value snap, and the owner's cursor, as { text, at }, in page order.
+ */
+export function deviceItems(props, tokens) {
+  const lines = props.lines ?? []
+  const plan = lineTimes({ ...props, lines }, tokens)
+  const mark = ownerMarkOf(props.ownerMark, lines.length)
+  return lines.flatMap((l, i) => [
+    ...(isFails(l) ? Array.from({ length: l.fails }, (_, k) => ({ text: 'F', at: r3(plan[i].at + k * FAIL_STEP), group: `lines[${i}].fails` })) : []),
+    ...(isLeader(l) ? [{ text: String(l.value), at: leaderTimes(plan[i].at).value }] : []),
+    ...(mark?.line === i ? [{ text: 'owner mark', at: shownAt(l, plan[i]) }] : []),
+  ])
+}
+const r3 = v => Math.round(v * 1000) / 1000
 
 /**
  * The words the scene places on the voice's own times (a line with no `at` whose every word was heard), as { text, at }, so a
@@ -150,12 +174,11 @@ const lastWordAt = (l, p) => {
 }
 
 /** When the last thing of a line shows: an F row's last mark, a leader's value, else its last word. */
-const shownAt = (l, p) => (isFails(l) ? p.at + (l.fails - 1) * FAIL_STEP : isLeader(l) ? leaderTimes(lastWordAt(l, p)).value : lastWordAt(l, p))
+const shownAt = (l, p) => (isFails(l) ? r3(p.at + (l.fails - 1) * FAIL_STEP) : isLeader(l) ? leaderTimes(p.at).value : lastWordAt(l, p))
 
-/** The inside of one line: its words; a leader's words, dots and value; or an F row's marks. `after` goes at its end. */
+/** The inside of one line: its words; a leader's label, dots and value; or an F row's marks. `after` goes at its end. */
 function lineHtml(l, p, after = '') {
   if (isFails(l)) return failRowHtml(l.fails, p.at) + after
-  const words = wordsHtml(l.text, { at: p.at, starts: p.starts, step: WORD_STEP })
-  if (!isLeader(l)) return words + after
-  return leaderHtml({ label: words, value: l.value, tone: l.valueTone ?? 'number', lastWordAt: lastWordAt(l, p), after })
+  if (isLeader(l)) return leaderHtml({ label: l.text, value: l.value, tone: l.valueTone ?? 'number', at: p.at, after })
+  return wordsHtml(l.text, { at: p.at, starts: p.starts, step: WORD_STEP }) + after
 }

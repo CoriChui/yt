@@ -101,7 +101,7 @@ const linesPage = async (props, o = {}) => {
 }
 const linesOk = async props => (await import('../lib/props.mjs')).sceneProblems('Lines', sceneProps(props, { seconds: 4 }))
 
-test('a line with a value draws as a leader: its words, dots that race in 0.3 s from 0.05 s after the last word, the value at their end', async () => {
+test('a line with a value draws as a leader: the label snaps in, dots race in 0.3 s from 0.05 s later, the value snaps in at their end', async () => {
   const { html } = await linesPage({ lines: [{ text: 'tries', at: 1 }, { text: 'tests passed', value: '412', at: 2 }, { text: 'checks', value: 'PASS', valueTone: 'match', at: 3 }] })
   const els = parseDom(html)
   const lines = els.filter(e => e.cls.includes('line'))
@@ -109,12 +109,16 @@ test('a line with a value draws as a leader: its words, dots that race in 0.3 s 
   assert.equal(lines[1].style.display, 'flex')
   assert.equal(lines[1].style['white-space'], 'nowrap')
   const kids = cls => els.filter(e => e.cls.includes(cls))
-  // "tests passed": two words at 2 and 2.06, so the dots start at 2.11 and the value snaps in at 2.41
-  assert.deepEqual(tweensOf(kids('tr-d')[0]), [{ at: 2.11, dur: 0.3, ease: 'wipe', from: { clipPath: 'inset(0 100% 0 0)' }, to: { clipPath: 'inset(0 0% 0 0)' } }])
-  assert.deepEqual(kids('tr-v').map(v => [v.text, v.dataset.showAt, v.style.color]), [['412', '2.41', 'var(--num)'], ['PASS', '3.35', 'var(--c-match)']])
+  // "tests passed" snaps in whole at 2 (as in ep1), the dots start at 2.05 and the value snaps in at 2.35
+  assert.deepEqual(kids('tr-l').map(l => [l.text, l.dataset.showAt]), [['tests passed', '2'], ['checks', '3']])
+  assert.equal(els.filter(e => e.cls.includes('w') && e.parent?.cls.includes('tr-l')).length, 0, 'no word-by-word reveal on a label')
+  assert.deepEqual(tweensOf(kids('tr-d')[0]), [{ at: 2.05, dur: 0.3, ease: 'wipe', from: { clipPath: 'inset(0 100% 0 0)' }, to: { clipPath: 'inset(0 0% 0 0)' } }])
+  assert.deepEqual(kids('tr-v').map(v => [v.text, v.dataset.showAt, v.style.color]), [['412', '2.35', 'var(--num)'], ['PASS', '3.35', 'var(--c-match)']])
   assert.ok(kids('tr-d')[0].style.background.includes('var(--c-dim)'))
-  // the label words are still kit words on their own times
-  assert.deepEqual(kids('tr-l')[0] && els.filter(e => e.cls.includes('w') && e.parent === kids('tr-l')[0]).map(w => w.dataset.at), ['2', '2.06'])
+  const { revealPlan, voiceWords } = await import('../hf/Lines/scene.mjs')
+  const p = sceneProps({ lines: [{ text: 'tries', at: 1 }, { text: 'tests passed', value: '412' }], times: [{ word: 'tests', at: 2 }, { word: 'passed', at: 2.3 }] }, { seconds: 4 })
+  assert.deepEqual(revealPlan(p, p.tokens).words.map(w => w.text), ['tries'], 'a label is no word reveal')
+  assert.deepEqual(voiceWords(p, p.tokens), [], 'and places no words on the voice')
   // one size for the whole row: the parts take the line's size
   for (const k of [...kids('tr-l'), ...kids('tr-v')]) assert.ok(!k.style['font-size'])
 })
@@ -135,11 +139,17 @@ test('an F row ticks in its marks 0.08 s apart in the fail colour, and takes no 
   // without its own at, an F row starts one step on, like any line with no voice
   const { html: h2 } = await linesPage({ lines: [{ text: 'a' }, { fails: 2 }] })
   assert.deepEqual(parseDom(h2).filter(e => e.cls.includes('tr-f')).map(m => Number(m.dataset.showAt)), [1.05, 1.13])
+  // and never before the line above it: lines on the voice at 5 and 6 s put the F row one step after the second
+  const late = sceneProps({ lines: [{ text: 'first' }, { text: 'second' }, { fails: 3 }], times: [{ word: 'first', at: 5 }, { word: 'second', at: 6 }] }, { seconds: 9 })
+  const t = itemTimes(late, late.tokens)
+  assert.ok(t[1] > 5, 'the second line is on the voice')
+  assert.equal(t[2], t[1] + 0.8)
 })
 
 test('the Lines checks: value, valueTone and fails are checked, and a leader or F row must fit one row', async () => {
   assert.deepEqual(await linesOk({ lines: [{ text: 'tries', value: '9' }, { fails: 9 }, { text: 'checks', value: 'PASS', valueTone: 'match' }] }), [])
   assert.deepEqual(await linesOk({ lines: [{ text: 'a', value: 9 }] }), ['Lines: lines[0].value is text'])
+  for (const value of ['', '  ']) assert.deepEqual(await linesOk({ lines: [{ text: 'a', value }] }), ['Lines: lines[0].value is text'], JSON.stringify(value))
   assert.deepEqual(await linesOk({ lines: [{ text: 'a', value: '9', valueTone: 'red' }] }), ['Lines: lines[0].valueTone is one of number, match, fail, ink, accent'])
   assert.deepEqual(await linesOk({ lines: [{ text: 'a', valueTone: 'match' }] }), ['Lines: lines[0].valueTone needs a value'])
   for (const fails of [0, 21, 2.5, '9']) assert.deepEqual(await linesOk({ lines: [{ fails }] }), ['Lines: lines[0].fails is a whole number from 1 to 20'], String(fails))
@@ -223,4 +233,80 @@ test('a line with the owner mark is laid out with room for it, and a line withou
   const size = h => Number(parseDom(h).find(e => e.cls.includes('line')).style['font-size'].replace('px', ''))
   assert.ok(size(html) < size(plain), `${size(html)} < ${size(plain)}`)
   assert.ok(stack(['Ship it. ##'], { w: 1440, h: 800, margin: 0, grow: true })[0].rows === 1)
+})
+
+// ---- review fixes ----
+
+test('a leader value with a unit: the number keeps the value colour, the unit is muted; text alone keeps the value colour', async () => {
+  const { html } = await linesPage({ lines: [{ text: 'time', value: '38 s', at: 1 }, { text: 'share', value: '98%', valueTone: 'match', at: 2 }, { text: 'checks', value: 'PASS', valueTone: 'match', at: 3 }] })
+  const els = parseDom(html)
+  const vals = els.filter(e => e.cls.includes('tr-v'))
+  const unitOf = v => els.filter(e => e.parent === v && e.cls.includes('tr-u')).map(u => [u.text, u.style.color])
+  assert.deepEqual(vals.map(v => [v.text, v.style.color]), [['38', 'var(--num)'], ['98', 'var(--c-match)'], ['PASS', 'var(--c-match)']])
+  assert.deepEqual(unitOf(vals[0]), [[' s', 'var(--c-muted)']])
+  assert.deepEqual(unitOf(vals[1]), [['%', 'var(--c-muted)']])
+  assert.deepEqual(unitOf(vals[2]), [])
+})
+
+test('Lines, Card and Quote list the device times (value snaps, F marks, cursor) for QA', async () => {
+  const lines = await import('../hf/Lines/scene.mjs')
+  const p = sceneProps({ lines: [{ fails: 3, at: 1 }, { text: 'tries', value: '3', at: 2 }], ownerMark: true }, { seconds: 4 })
+  assert.deepEqual(lines.deviceItems(p, p.tokens), [
+    { text: 'F', at: 1, group: 'lines[0].fails' }, { text: 'F', at: 1.08, group: 'lines[0].fails' }, { text: 'F', at: 1.16, group: 'lines[0].fails' },
+    { text: '3', at: 2.35 }, { text: 'owner mark', at: 2.35 },
+  ])
+  const card = await import('../hf/Card/scene.mjs')
+  const c = sceneProps({ lines: [{ text: 'a b', at: 1 }], ownerMark: true }, { seconds: 4 })
+  assert.deepEqual(card.deviceItems(c, c.tokens), [{ text: 'owner mark', at: 1.06 }])
+  const quote = await import('../hf/Quote/scene.mjs')
+  const q = sceneProps({ who: 'the owner', source: 'chat', text: 'ship it', ownerMark: true }, { seconds: 4 })
+  assert.deepEqual(quote.deviceItems(q, q.tokens), [{ text: 'owner mark', at: quote.revealPlan(q, q.tokens).words.at(-1).at }])
+  // the QA schedule carries them, so late-element and one-stagger see them
+  const { hfItemTimes } = await import('../lib/hf-times.mjs')
+  assert.deepEqual(hfItemTimes('Lines', p, p.tokens).devices, lines.deviceItems(p, p.tokens))
+  assert.deepEqual(hfItemTimes('Card', { lines: [{ text: 'a' }] }, c.tokens).devices, [])
+})
+
+test('Quote: a quote with the owner mark is fitted with room for it', async () => {
+  const { build, quoteTooLong } = await import('../hf/Quote/scene.mjs')
+  const { fitSize } = await import('../lib/layout.mjs')
+  const { ratioOf } = await import('../hf/_shared/look.mjs')
+  const ratio = ratioOf(sceneProps({}, { seconds: 4 }).theme, 'font')
+  const fit = t => fitSize(t, { w: 1500, h: 728, max: 132, min: 40, lh: 1.35, ratio })
+  // a quote whose last row is full: two more characters of room change its size
+  let text = 'ship'
+  while (fit(text) === fit(`${text} ##`)) text += ' it'
+  const size = async ownerMark => {
+    const p = sceneProps({ who: 'the owner', source: 'chat', text, ...(ownerMark ? { ownerMark } : {}) }, { seconds: 4 })
+    const html = (await build(p, ctxOf(p))).files['index.html']
+    return Number(/class="words[^"]*" style="font-size:(\d+)px/.exec(html)[1])
+  }
+  assert.equal(await size(false), fit(text))
+  assert.equal(await size(true), fit(`${text} ##`))
+  assert.ok(await size(true) < await size(false))
+  assert.equal(quoteTooLong(text, false, undefined, [], true), null)
+})
+
+test('a shot too short to print, hold and retract the rules skips them', async () => {
+  const { rulesHtml, RULES_MIN_SHOT } = await import('../hf/_shared/devices.mjs')
+  assert.equal(RULES_MIN_SHOT, 1.4)
+  assert.equal(rulesHtml(1.39), '')
+  assert.ok(rulesHtml(1.4).includes('tr-rule'))
+})
+
+test('rules in the list defaults are refused like a shot\'s own', async () => {
+  const { rulesPropProblem } = await import('../lib/shots.mjs')
+  const s = shot('a', 1)
+  assert.equal(rulesPropProblem(s, { defaults: { Card: { step: 1 } } }), null)
+  assert.equal(rulesPropProblem(s, { defaults: { Card: { rules: true } } }), "a: rules comes from the cut list (a beat's section), never from the motion list's defaults")
+})
+
+test('a shot linked to its beat by its output file counts for its section', async () => {
+  const { firstOfSection } = await import('../lib/shots.mjs')
+  const cut = { media: { A: '/m/a.mp4', T: '/r/title.mp4', S: '/r/steps.draft.mp4' }, beats: [beat('Hook'), { label: 'Title', src: 'T', in: 0, dur: 2, section: 'one' }, { label: 'Steps', src: 'S', in: 0, dur: 2 }] }
+  const title = { name: 'title', composition: 'Card', props: { lines: [{ text: 'x' }] } }
+  const steps = { name: 'steps', composition: 'Card', beat: 3, props: { lines: [{ text: 'y' }] } }
+  const list = { shots: [steps, title] }
+  assert.equal(firstOfSection(list, title, cut), true)
+  assert.equal(firstOfSection(list, steps, cut), false)
 })

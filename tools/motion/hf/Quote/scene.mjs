@@ -8,7 +8,7 @@
 import { mergeTokens } from '../../lib/kit/tokens.mjs'
 import { fitSize, rowsOf } from '../../lib/layout.mjs'
 import { markedRuns, markedWords, paceOf, timesOk } from '../../lib/quoteMarks.mjs'
-import { ownerMarkHtml, ownerMarkOf } from '../_shared/devices.mjs'
+import { OWNER_ROOM, ownerMarkHtml, ownerMarkOf } from '../_shared/devices.mjs'
 import { enterAttrs, kitFiles, kitPage, surfaceHtml } from '../_shared/kit.mjs'
 import { lookOf, ratioOf } from '../_shared/look.mjs'
 import { esc } from '../_shared/stage.mjs'
@@ -43,7 +43,7 @@ export function itemTimes(props, tokens) {
  * The text as the layout counts it: each marked phrase is one unbreakable piece (its spaces are written `_`, which is not
  * whitespace), since the page keeps a phrase on one row. `phrases` are the pieces with their real spaces.
  */
-function layoutOf(text, highlight) {
+function layoutOf(text, highlight, owner = false) {
   const words = text.split(/\s+/).filter(Boolean)
   const phrases = []
   const out = []
@@ -55,17 +55,19 @@ function layoutOf(text, highlight) {
     at = b
   }
   out.push(...words.slice(at))
-  return { layout: out.join(' '), phrases }
+  // the owner's cursor after the closing mark takes room on the last row
+  return { layout: out.join(' ') + (owner ? OWNER_ROOM : ''), phrases }
 }
 
 /**
  * Why a quote is too long for the card, as a sentence, or null: at the 40 px floor its rows must fit TEXT_H, or the card
  * would run into the frame's 64 px margin (such a quote would overflow its frame). `look` is the shot's
- * theme: the rows are counted at its face's width (ratioOf), so Martian Mono wraps sooner than Inter.
+ * theme: the rows are counted at its face's width (ratioOf), so Martian Mono wraps sooner than Inter. `owner`: the quote
+ * carries the owner's cursor, which the layout leaves room for.
  */
-export function quoteTooLong(text, mono = false, look, highlight = []) {
+export function quoteTooLong(text, mono = false, look, highlight = [], owner = false) {
   const ratio = ratioOf(look, mono ? 'mono' : 'font')
-  const { layout, phrases } = layoutOf(String(text), highlight)
+  const { layout, phrases } = layoutOf(String(text), highlight, owner)
   const wide = phrases.find(p => rowsOf(p, 40, TEXT_W, ratio) > 1)
   if (wide) return `the marked phrase "${wide}" is too long for one row at the smallest size (40 px): a marked phrase never splits across rows, so shorten it`
   const rows = rowsOf(layout, 40, TEXT_W, ratio)
@@ -73,10 +75,17 @@ export function quoteTooLong(text, mono = false, look, highlight = []) {
   return rows > most ? `text is too long for the Quote card: at the smallest size (40 px) it takes ${rows} rows and ${most} fit; shorten it or split it across two beats` : null
 }
 
+/** The 06 devices' own times, for QA: the owner's cursor, on with the last word ([] without one). */
+export function deviceItems(props, tokens) {
+  if (!ownerMarkOf(props.ownerMark)) return []
+  return [{ text: 'owner mark', at: revealPlan(props, tokens).words.at(-1).at }]
+}
+
 export async function build(props, ctx) {
   const { text, who, time, highlight = [], tone, face, tokens } = props
   const serif = Boolean(lookOf(ctx.look).serifFace) // the blue stage's accent face, when the look has one
-  const long = quoteTooLong(text, face === 'mono', ctx.look, highlight)
+  const mark = ownerMarkOf(props.ownerMark)
+  const long = quoteTooLong(text, face === 'mono', ctx.look, highlight, Boolean(mark))
   if (long) throw new Error(`Quote: ${long}`)
   // the tone only colours marked words, so it is checked only when there are some
   const marking = highlight.length > 0
@@ -87,12 +96,11 @@ export async function build(props, ctx) {
   const { words, litAt } = revealPlan(props, tokens)
   if (!words.every(w => Number.isFinite(w.at)) || !Number.isFinite(litAt)) throw new Error(`Quote: wps "${props.wps}" gives a word no time: words a second, a number above 0`)
   const mono = face === 'mono'
-  const mark = ownerMarkOf(props.ownerMark)
   const marks = markedWords(words.map(w => w.text), highlight)
   const lit = tone ? `--c-${tone}` : '--h-quote'
   const ratio = ratioOf(ctx.look, mono ? 'mono' : 'font')
   // a marked phrase stays on one row: the layout counts it as one piece, and the size shrinks until the longest one fits a row
-  const { layout, phrases } = layoutOf(String(text), highlight)
+  const { layout, phrases } = layoutOf(String(text), highlight, Boolean(mark))
   let size = fitSize(layout, { w: TEXT_W, h: TEXT_H, max: 132, min: 40, lh: 1.35, ratio })
   while (size > 40 && phrases.some(p => rowsOf(p, size, TEXT_W, ratio) > 1)) size -= 2
   // the blue stage: one white card behind the column (who, gap, the words), PAD all round, centred on the frame. It is a

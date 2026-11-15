@@ -13,12 +13,19 @@ const r3 = v => Math.round(v * 1000) / 1000
 export const RULES = Object.freeze({ left: 50, width: 1820, top: 11, bottom: 1059, line: 2.5, gap: 5, dash: 11, space: 5, at: 0.05, print: 0.4, retract: 0.35, clear: 0.1 })
 
 /**
+ * The shortest shot that prints the rules: the print, half a second of hold, the retract and the clear. A shorter shot (a
+ * section's first shot can be a quick one) skips them rather than squeezing the device (spec D9).
+ */
+export const RULES_MIN_SHOT = 1.4
+
+/**
  * The pair of rules of a section's first shot: printed left to right from RULES.at, held, then retracted (the left end
- * leaves first) so they are gone RULES.clear before the shot ends. A shot too short to hold them retracts right after printing.
+ * leaves first) so they are gone RULES.clear before the shot ends. Nothing on a shot shorter than RULES_MIN_SHOT.
  */
 export function rulesHtml(seconds) {
   const R = RULES
-  const out = r3(Math.max(R.at + R.print, seconds - R.clear - R.retract))
+  if (!(seconds >= RULES_MIN_SHOT)) return ''
+  const out = r3(seconds - R.clear - R.retract)
   const dashes = `repeating-linear-gradient(90deg, var(--c-dim) 0 ${R.dash}px, transparent ${R.dash}px ${R.dash + R.space}px)`
   const background = `${dashes} 0 0 / 100% ${R.line}px no-repeat, ${dashes} 0 ${R.line + R.gap}px / 100% ${R.line}px no-repeat`
   const tween = attr([
@@ -29,28 +36,39 @@ export function rulesHtml(seconds) {
   return rule(R.top) + rule(R.bottom)
 }
 
-/** The leader's times: the dots start this long after the label's last word, and race for `dur`. */
+/** The leader's times: the label snaps in at the line's start, the dots start `after` later and race for `dur`. */
 export const LEADER = Object.freeze({ after: 0.05, dur: 0.3 })
 /** The colours a leader's value takes, each a look variable: the number colour, pass, fail, ink and accent. */
 export const VALUE_TONES = Object.freeze({ number: '--num', match: '--c-match', fail: '--c-fail', ink: '--c-ink', accent: '--c-accent' })
 
-/** When a leader's dots start and its value snaps in, from the start of the label's last word. */
-export const leaderTimes = lastWordAt => {
-  const dots = r3(lastWordAt + LEADER.after)
+/** When a leader's dots start and its value snaps in, from the moment its label snaps in. */
+export const leaderTimes = at => {
+  const dots = r3(at + LEADER.after)
   return { dots, value: r3(dots + LEADER.dur) }
 }
 
 /**
- * The inside of a leader row: the label (`label`, HTML of its words), the dots and the value. The row itself is a flex row
- * the caller styles (`LEADER_ROW`). `after` is HTML put after the value (the owner's cursor).
+ * A value as its number and its unit ("38 s" is 38 and " s", "98%" is 98 and "%"), or null when it is not a number with a
+ * unit (a bare number, or text like PASS).
  */
-export function leaderHtml({ label, value, tone = 'number', lastWordAt, after = '' }) {
-  const t = leaderTimes(lastWordAt)
+export function splitUnit(value) {
+  const m = /^([+-]?\d[\d.,]*)(\s*[^\d\s].*)$/.exec(String(value))
+  return m ? { number: m[1], unit: m[2] } : null
+}
+
+/**
+ * The inside of a leader row, after ep1: the label snaps in whole at `at`, the dots race right, the value snaps in at their
+ * end (a unit in it muted, the number in the value colour). The row itself is a flex row the caller styles (`LEADER_ROW`).
+ * `after` is HTML put after the value (the owner's cursor).
+ */
+export function leaderHtml({ label, value, tone = 'number', at, after = '' }) {
+  const t = leaderTimes(at)
+  const split = splitUnit(value)
   const dots = attr([{ at: t.dots, dur: LEADER.dur, ease: 'wipe', from: { clipPath: 'inset(0 100% 0 0)' }, to: { clipPath: 'inset(0 0% 0 0)' } }])
   return [
-    `<span class="tr-l">${label}</span>`,
+    `<span class="tr-l" data-show-at="${at}">${esc(label)}</span>`,
     `<span class="tr-d" data-tween="${dots}" style="flex:1 1 0;min-width:1em;height:.14em;align-self:center;background:radial-gradient(circle at 50% 50%, var(--c-dim) 0 .065em, transparent .075em) 0 0 / .5em 100% repeat-x;clip-path:inset(0 100% 0 0)"></span>`,
-    `<span class="tr-v" data-show-at="${t.value}" style="color:var(${VALUE_TONES[tone]})">${esc(value)}</span>`,
+    `<span class="tr-v" data-show-at="${t.value}" style="color:var(${VALUE_TONES[tone]})">${split ? `${esc(split.number)}<span class="tr-u" style="color:var(--c-muted)">${esc(split.unit)}</span>` : esc(value)}</span>`,
     after,
   ].join('')
 }

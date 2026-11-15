@@ -5,6 +5,7 @@
 // so its look never needs fallback colours.
 
 import { timesProp } from '../../audio/lib/word-times.mjs'
+import { shotBeatIndex } from '../../roughcut/lib/shot-beats.mjs'
 import { beatFrames, rawSpan } from '../../roughcut/lib/timeline.mjs'
 import { isHfShot } from './engine.mjs'
 import { tokensFromConfig } from './kit/tokens.mjs'
@@ -68,13 +69,8 @@ function tokensOf(shot, comp, props, config) {
   return grain === undefined || props.tokens?.grain !== undefined ? base : { ...base, grain }
 }
 
-/** The 0-based index of the cut-list beat a shot names (a 1-based number or the start of a label), or -1. */
-function beatIndex(shot, cut) {
-  const beats = cut?.beats ?? []
-  if (typeof shot?.beat === 'number') return Number.isInteger(shot.beat) && shot.beat >= 1 && shot.beat <= beats.length ? shot.beat - 1 : -1
-  if (typeof shot?.beat === 'string') return beats.findIndex(x => String(x?.label ?? '').startsWith(shot.beat))
-  return -1
-}
+/** The 0-based index of the cut-list beat a shot draws, linked the way the cut's checks link it (shotsByBeat), or -1. */
+const beatIndex = (shot, cut) => shotBeatIndex(shot, cut?.beats ?? [], cut?.media ?? null)
 
 /** The index of the beat that starts the section beat `i` is in (the last beat at or before it with a `section`), or -1. */
 function sectionStart(i, cut) {
@@ -103,9 +99,14 @@ export function firstOfSection(list, shot, cut) {
   })
 }
 
-/** Why a shot may not carry its own `rules` prop, as a sentence, or null: the rules come from the cut list's sections only. */
-export function rulesPropProblem(shot) {
-  return shot?.props?.rules === undefined ? null : `${shot.name}: rules comes from the cut list (a beat's section), never from a shot's props`
+/**
+ * Why a shot may not carry a `rules` prop, as a sentence, or null: the rules come from the cut list's sections only, never from
+ * the shot's props or the motion list's defaults for its composition.
+ */
+export function rulesPropProblem(shot, list = null) {
+  if (shot?.props?.rules !== undefined) return `${shot.name}: rules comes from the cut list (a beat's section), never from a shot's props`
+  if (list?.defaults?.[shot?.composition ?? 'Card']?.rules !== undefined) return `${shot.name}: rules comes from the cut list (a beat's section), never from the motion list's defaults`
+  return null
 }
 
 export function shotProps(list, shot, { config, cut }) {

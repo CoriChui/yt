@@ -153,7 +153,7 @@ export async function main(args, { hfVersions = installedHfVersions } = {}) {
     const engine = shotEngine(shot)
     if (engine !== 'hyperframes') fail(`${shot.name}: engine is "hyperframes", not "${engine}"`)
     if (!hfSceneFile(hfDir, comp)) fail(`${shot.name}: no HyperFrames scene ${comp} (looked for ${path.join(hfDir, String(comp), 'scene.mjs')})`)
-    const flag = standinFlagProblem(shot) ?? rulesPropProblem(shot)
+    const flag = standinFlagProblem(shot) ?? rulesPropProblem(shot, list)
     if (flag) fail(flag)
     const raw = shotProps(list, shot, { config, cut })
     // a stand-in is checked before the media resolver turns file:, dir: and frame: values into asset paths

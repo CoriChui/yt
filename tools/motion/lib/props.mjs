@@ -241,7 +241,7 @@ const HF_CHECKS = {
         if (l.text !== undefined || l.value !== undefined) say(`lines[${i}] is an F row (fails), so it has no text or value`)
         return
       }
-      if (l?.value !== undefined && typeof l.value !== 'string') say(`lines[${i}].value is text`)
+      if (l?.value !== undefined && !isStr(l.value)) say(`lines[${i}].value is text`)
       if (l?.valueTone !== undefined && l?.value === undefined) say(`lines[${i}].valueTone needs a value`)
       else if (l?.valueTone !== undefined && !tones.includes(l.valueTone)) say(`lines[${i}].valueTone is one of ${tones.join(', ')}`)
     })
@@ -268,7 +268,7 @@ const HF_CHECKS = {
     if (!timesOk(p.times)) bad('times is a list of { word, at }')
     else if (isStr(p.text) && p.wps !== undefined && !quotePaced(p)) bad('wps is words a second, a number above 0')
     if (isStr(p.text)) {
-      const long = quoteTooLong(p.text, p.face === 'mono', p.theme, p.highlight)
+      const long = quoteTooLong(p.text, p.face === 'mono', p.theme, p.highlight, p.ownerMark !== undefined && p.ownerMark !== false)
       if (long) bad(long)
     }
     // the marked words are drawn whole in the accent serif (with any symbol stuck to them), so each is checked against it,
