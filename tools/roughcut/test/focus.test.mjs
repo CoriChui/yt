@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import path from 'node:path';
 
 import { camera, fitRect, grow, readFx, targetBox, toFrame } from '../lib/focus.mjs';
 import { loadConfig } from '../../core/lib/project.mjs';
@@ -402,3 +403,38 @@ test('a pop card can rise in and leave by fade or slide; the springy pop stays t
   assert.match(focus, /pop\.exit === 'fade'/);
   assert.match(focus, /pop\.exit === 'slide-right'/);
 });
+
+test('a HyperFrames Focus render has its own file name; the Remotion name of a beat is what it always was; the work clip is shared', async () => {
+  const { focusFile, workKey } = await import('../focus.mjs')
+  const beat = { scene: 'S02', src: '/m/rec.mov', inSec: 4, durSec: 3, speed: 1, fx: { zoom: true, target: 'npm test' } }
+  // the name this beat's Remotion render had before HyperFrames Focus existed: a Resolve timeline may point at it
+  const OLD = '/d/S02-12c38a89.mp4'
+  const hf = focusFile('/d', beat)
+  assert.notEqual(hf, OLD)
+  assert.match(path.basename(hf), /^S02-[0-9a-f]{8}\.mp4$/)
+  const rem = { ...beat, fx: { ...beat.fx, engine: 'remotion' } }
+  assert.equal(focusFile('/d', rem), OLD, 'fx.engine remotion keeps the old name')
+  assert.equal(workKey(beat), 'S02-12c38a89')
+  assert.equal(workKey(rem), 'S02-12c38a89', 'one cut clip and one OCR cache for both engines')
+})
+
+test('readFx takes engine hyperframes or remotion, defaults to hyperframes, and refuses the rest', () => {
+  assert.equal(readFx({ zoom: true, target: 'x' }).engine, 'hyperframes')
+  assert.equal(readFx({ zoom: true, target: 'x', engine: 'remotion' }).engine, 'remotion')
+  assert.throws(() => readFx({ zoom: true, target: 'x', engine: 'blender' }), /fx.engine is "hyperframes" or "remotion"/)
+})
+
+test('a HyperFrames Focus shot is planned on the 06 stage: engine on the shot, the stage edge for the fades and the shot box', async () => {
+  const { focusStage } = await import('../focus.mjs')
+  const { loadConfig } = await import('../../core/lib/project.mjs')
+  const { config } = loadConfig(null)
+  const hf = focusStage(config, { zoom: true })
+  assert.equal(hf.engine, 'hyperframes')
+  assert.equal(hf.shot.engine, 'hyperframes')
+  assert.equal(hf.edge, config.look.motion.hf.backdrop.edge)
+  assert.equal(hf.backdrop.shotHeight, config.look.motion.backdrop.shotHeight)
+  const rem = focusStage(config, { zoom: true, engine: 'remotion' })
+  assert.equal(rem.engine, 'remotion')
+  assert.deepEqual(rem.shot, {})
+  assert.equal(rem.edge.toLowerCase(), config.look.motion.backdrop.edge.toLowerCase())
+})

@@ -267,6 +267,13 @@
           "fx": {
             "type": "object",
             "properties": {
+              "engine": {
+                "enum": [
+                  "hyperframes",
+                  "remotion"
+                ],
+                "description": "what draws the focus render: hyperframes (the default) or remotion (a way back until Remotion is removed)"
+              },
               "zoom": {
                 "type": [
                   "boolean",

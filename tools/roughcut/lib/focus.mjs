@@ -41,6 +41,11 @@ export const defaultKind = (isolate) => (isolate === 'fail' ? 'fail' : isolate =
  * Checks a beat's fx and returns it filled in, or throws. blurWords (config privacy.blurWords): words
  * blurred in every focus shot, such as the AI model's name.
  */
+const FOCUS_ENGINES = ['hyperframes', 'remotion'];
+
+/** The engine a footage beat's focus render is drawn with: Remotion only when its fx says so, else HyperFrames. */
+export const focusEngine = (fx) => (fx?.engine === 'remotion' ? 'remotion' : 'hyperframes');
+
 export function readFx(fx, verify = [], { blurWords = [] } = {}) {
   if (!fx || typeof fx !== 'object') throw new Error('fx must be an object');
   if (fx.chips !== undefined) throw new Error('fx.chips is not allowed: no on-screen label chips (AGENTS.md); say it in the voice or a graphic\'s heading');
@@ -65,7 +70,10 @@ export function readFx(fx, verify = [], { blurWords = [] } = {}) {
     // the highlight's style: fail, point, pass, quote (with a speaker tag) or number; defaults from the spotlight colour
     kind: fx.kind ?? (fx.isolate ? defaultKind(fx.isolate) : null),
     speaker: fx.speaker ?? null,
+    // the engine that draws the shot: HyperFrames, or Remotion as a way back until Remotion is removed
+    engine: focusEngine(fx),
   };
+  if (fx.engine !== undefined && !FOCUS_ENGINES.includes(fx.engine)) throw new Error('fx.engine is "hyperframes" or "remotion"');
   if (typeof out.drift !== 'number' || !(out.drift >= 0 && out.drift <= 0.1)) throw new Error('fx.drift must be a number from 0 to 0.1');
   if (!(out.zoom === false || out.zoom === true || (typeof out.zoom === 'number' && out.zoom >= 1 && out.zoom <= 4))) throw new Error('fx.zoom must be true, false or a scale from 1 to 4');
   if (out.isolate !== null && !['match', 'fail', 'ink'].includes(out.isolate)) throw new Error('fx.isolate must be match, fail or ink');

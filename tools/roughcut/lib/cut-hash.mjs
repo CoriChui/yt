@@ -1,7 +1,7 @@
 // A fingerprint of what the viewer sees and hears in a cut. Per beat, in order, the values as the cut list
 // reads them (so "in": 4 and "in": "0:04" are the same): the recording's path and the span taken from it
 // (a pad that moves the start counts), speed, mute, push-in, graphic or footage, the voice line and where it starts (voiceAt),
-// ownSound, and a run-on line's voiceSpan and voiceContinues (these four only once set; the last two on a placeholder too). A
+// ownSound, a beat with fx its Focus engine (lib/focus.mjs focusEngine), and a run-on line's voiceSpan and voiceContinues (these four only once set; the last two on a placeholder too). A
 // placeholder counts with its length and the text its slate draws (scene, label, note, see slate.mjs). A
 // beat with a motion shot counts that shot's composition and props, defaults included, and its engine once it is
 // one other than the default (so a list written before engines existed keeps its fingerprint). The cut's music
@@ -13,6 +13,7 @@
 import crypto from 'node:crypto'
 
 import { expandHome } from '../../core/lib/project.mjs'
+import { focusEngine } from './focus.mjs'
 import { readMusic } from './music.mjs'
 import { shotsByBeat } from './shot-beats.mjs'
 import { slateText } from './slate.mjs'
@@ -47,6 +48,8 @@ function seen(cut, b, motionShot) {
     speed: typeof b?.speed === 'number' ? b.speed : 1,
     mute: b?.mute === true,
     fx: b?.fx ?? null,
+    // the engine that draws a focus render: a beat's approval goes stale when its picture moves to another engine
+    ...(b?.fx ? { focusEngine: focusEngine(b.fx) } : {}),
     type: b?.type === 'graphic' ? 'graphic' : 'footage',
     voice: String(b?.voice ?? '').replace(/\s+/g, ' ').trim(),
     // only once set, so cuts made before yt audio retime keep their fingerprint

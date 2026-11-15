@@ -87,12 +87,27 @@ test('a shot that switches engine changes its beat only; a list without engine k
   process.env.HOME = '/Users/someone'
   t.after(() => { process.env.HOME = home })
   const before = beatHashes(sample, { motion })
-  // the hashes this cut and list had before shots could name an engine, under that home: an approval made then stays current
-  assert.deepEqual(before, ['4692c7adeff44e83', '736d5cb60c3d6846', 'ff81a0f8f2a57a92'])
+  // the hashes this cut and list had before shots could name an engine, under that home: an approval made then stays current.
+  // Beat 2 is a footage beat with fx: it carries its Focus engine since Focus moved to HyperFrames (was 736d5cb60c3d6846).
+  assert.deepEqual(before, ['4692c7adeff44e83', '565d5b437a4efdac', 'ff81a0f8f2a57a92'])
   const said = structuredClone(motion)
   said.shots[0].engine = 'remotion'
   assert.deepEqual(beatHashes(sample, { motion: said }), before, '"engine": "remotion" is the default written out')
   const hf = structuredClone(motion)
   hf.shots[0].engine = 'hyperframes'
   assert.deepEqual(beatHashes(sample, { motion: hf }).map((x, i) => x === before[i]), [true, true, false])
+})
+
+test('a footage beat with fx carries its Focus engine, so a Focus approval goes stale when the picture moves to HyperFrames; a beat without fx keeps its fingerprint', () => {
+  const cut = { media: { a: '/m/rec.mov' }, beats: [{ src: 'a', in: 4, dur: 3, fx: { zoom: true, target: 'npm test' } }, { src: 'a', in: 8, dur: 2 }] }
+  // the fingerprints these two beats had before Focus could render on HyperFrames
+  const before = ['329de217552f9902', '22a4e7c7b26c8ab0']
+  const now = beatHashes(cut)
+  assert.notEqual(now[0], before[0], 'the Focus beat changed engine, so its approval is stale')
+  assert.equal(now[1], before[1], 'a beat with no fx keeps its fingerprint')
+  const back = structuredClone(cut)
+  back.beats[0].fx.engine = 'remotion'
+  const old = beatHashes(back)
+  assert.notEqual(old[0], now[0], 'switching fx.engine changes the beat')
+  assert.equal(old[1], now[1])
 })

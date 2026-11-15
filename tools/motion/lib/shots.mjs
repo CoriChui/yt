@@ -49,7 +49,7 @@ function overlayFor(shot, comp, motion) {
  * their props stay as they were. `grain` in the overlay is a token, not a look colour: it is read by shotProps and kept out
  * of the theme.
  */
-function lookFor(shot, comp, motion) {
+export function lookFor(shot, comp, motion) {
   const { hf, ...base } = motion
   if (shot.engine !== 'hyperframes') return shot.props?.theme ?? base
   const { grain, ...overlay } = overlayFor(shot, comp, motion) ?? {}
