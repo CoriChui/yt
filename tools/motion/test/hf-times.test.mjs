@@ -40,6 +40,6 @@ test('Notes: a sheet with no at lands 0.2 s plus 0.8 s a sheet', () => {
 })
 
 test('a scene with no item schedule gives null', () => {
-  assert.equal(hfItemTimes('Quote', { text: 'hi' }), null)
+  assert.equal(hfItemTimes('Picture', { image: 'a.png' }), null)
   assert.equal(hfItemTimes('Lines', {}), null)
 })

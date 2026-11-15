@@ -63,6 +63,17 @@ export function itemTimes(props, tokens) {
   return lineTimes({ ...props, lines: props.lines ?? [] }, tokens).map(p => p.at)
 }
 
+/**
+ * The words the scene places on the voice's own times (a line with no `at` whose every word was heard), as { text, at }, so a
+ * word the voice says late counts as late (a line's first word is its start and is left out). Other words follow their line's start and are covered by `itemTimes`.
+ */
+export function voiceWords(props, tokens) {
+  const lines = props.lines ?? []
+  const plan = lineTimes({ ...props, lines }, tokens)
+  // the first word starts with its line, which `itemTimes` already reports
+  return lines.flatMap((l, i) => (plan[i].starts ? String(l.text).split(' ').map((w, j) => ({ text: w, at: plan[i].starts[j] ?? plan[i].at })).slice(1) : []))
+}
+
 export async function build(props, ctx) {
   const { heading, lines } = props
   const serif = Boolean(lookOf(ctx.look).serifFace) // the blue stage's accent face, when the look has one

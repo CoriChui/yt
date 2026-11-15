@@ -32,6 +32,11 @@ export function revealPlan(props, tokens) {
   return { words: words.map((w, i) => ({ text: w, at: starts[i] })), litAt: done + LIT_AFTER }
 }
 
+/** When each word of the quote reveals, one start per word in page order, as the scene schedules it (the voice's times when it has them). */
+export function itemTimes(props, tokens) {
+  return revealPlan(props, tokens).words.map(w => w.at)
+}
+
 /**
  * The text as the layout counts it: each marked phrase is one unbreakable piece (its spaces are written `_`, which is not
  * whitespace), since the page keeps a phrase on one row. `phrases` are the pieces with their real spaces.

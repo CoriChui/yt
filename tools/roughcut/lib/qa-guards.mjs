@@ -33,13 +33,15 @@ function revealed(shot, th) {
   // a HyperFrames shot: its scene's own schedule says when every line, card or sheet starts (the voice, the pushed card, the step)
   const hf = isHf(shot) ? hfItemTimes(shot.composition, { ...(shot.props ?? {}), ...(shot.times !== undefined ? { times: shot.times } : {}) }, shot.tokens) : null
   if (hf) {
-    const nodes = shot.props[hf.key];
+    const nodes = hf.key ? shot.props[hf.key] : [];
     const mine = new Set(nodes);
     const kept = items.filter((it) => !mine.has(it.node));
     nodes.forEach((n, i) => {
-      if (!n || typeof n !== 'object' || (shot.composition === 'Deck' && i === 0 && typeof n.at !== 'number')) return;
+      if (!n || typeof n !== 'object' || (shot.composition === 'Deck' && i === 0 && typeof n.at !== 'number') || hf.times[i] === undefined) return;
       kept.push({ text: shot.composition === 'Notes' ? `sheet ${i + 1}` : label(n), at: hf.times[i], dur: th.revealSec, node: n });
     });
+    // words the voice places: a late word is late even when its line started in time
+    for (const w of hf.words) kept.push({ text: String(w.text).slice(0, 40), at: w.at, dur: th.revealSec, node: {} });
     return kept;
   }
   // the Card and Lines scenes: a line with no `at` comes in at the scene start plus one step per line before it

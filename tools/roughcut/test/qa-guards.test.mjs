@@ -154,3 +154,34 @@ test('HyperFrames Notes and Card read the scene schedule; a Remotion Card keeps 
   assert.deepEqual(revealedItems(hf('Card', { lines, step: 1 }), {}).map((i) => i.at), [0.25, 1.25]);
   assert.deepEqual(revealedItems({ composition: 'Card', props: { lines, step: 1 } }, {}).map((i) => i.at), [0.4, 1.4].map((v, i) => revealedItems({ composition: 'Card', props: { lines, step: 1 } }, {})[i].at));
 });
+
+// ---- the voice says a word late: caught on HyperFrames as on Remotion ----
+
+const LATE = [{ word: 'one', at: 0.5 }, { word: 'two', at: 1 }, { word: 'three', at: 3.8 }];
+const EARLY = [{ word: 'one', at: 0.5 }, { word: 'two', at: 1 }, { word: 'three', at: 1.4 }];
+
+test('a late final voice word is a late element for a Quote and a Lines on HyperFrames, and Remotion still catches it', () => {
+  const quote = (times, engine) => ({ name: 'q', composition: 'Quote', ...(engine ? { engine } : {}), props: { text: 'one two three', times } });
+  const lines = (times, engine) => ({ name: 'l', composition: 'Lines', ...(engine ? { engine } : {}), props: { lines: [{ text: 'one two three' }], times } });
+  for (const make of [quote, lines]) {
+    assert.equal(lateElement(make(LATE), { seconds: 4 }).length >= 1, true, 'Remotion');
+    const on = lateElement(make(LATE, 'hyperframes'), { seconds: 4 });
+    assert.ok(on.length >= 1, `${make(LATE).composition} on HyperFrames: ${JSON.stringify(on)}`);
+    assert.match(on[0].evidence, /"three"/);
+    assert.deepEqual(lateElement(make(EARLY, 'hyperframes'), { seconds: 4 }), [], 'a clean one passes');
+  }
+});
+
+test('times on the shot (the word-times file) count for HyperFrames, not only props.times', () => {
+  const shot = { name: 'q', composition: 'Quote', engine: 'hyperframes', times: LATE, props: { text: 'one two three' } };
+  assert.ok(lateElement(shot, { seconds: 4 }).length >= 1);
+});
+
+test('a null entry in lines, cards or pages does not stop the QA run on a HyperFrames shot', () => {
+  const run = (composition, props) => revealedItems({ name: 'n', composition, engine: 'hyperframes', props }, {});
+  assert.doesNotThrow(() => run('Notes', { pages: [null, { lines: ['a'] }] }));
+  assert.doesNotThrow(() => run('Card', { lines: [null, { text: 'a' }] }));
+  assert.doesNotThrow(() => run('Lines', { lines: [null, { text: 'a' }], times: LATE }));
+  assert.doesNotThrow(() => run('Deck', { cards: [null, { title: 'a' }, { title: 'b' }] }));
+  assert.deepEqual(run('Notes', { pages: [null, { lines: ['a'] }] }).map((i) => i.text), ['sheet 2']);
+});

@@ -397,6 +397,7 @@ function cutChecks(I, flag, byN) {
     const shot = I.shotFor.get(b.n);
     if (!shot || !I.sel(b)) continue;
     const withDefaults = shotView(motion, shot, { config: I.config, cut: I.cut });
+    if (withDefaults.viewError) flag(b, 'shot-props', 'warn', `${shot.name ?? shot.composition}: the shot's tokens, voice times and look could not be worked out (${withDefaults.viewError}), so QA judged it with the default step times and face`, 0);
     for (const f of lateElement(withDefaults, { seconds: shot.props?.seconds ?? b.len, th: I.th.guards })) flag(b, f.rule, f.severity, f.evidence, b.start + Math.min(b.len, (shot.props?.seconds ?? b.len)) - I.th.guards.lateElementSec);
   }
   // every voice line is the owner-approved one (the list is built by yt voice approve from the owner's changes)
