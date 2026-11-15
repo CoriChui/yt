@@ -13,8 +13,10 @@
 // yt youtube set-captions <videoId> <file> [--language en] [--name <track name>]
 // yt youtube set-privacy <videoId> private|unlisted|public
 //
-// Reads run freely; in a video folder each also writes <output>/build/youtube/<read>.json. A set-* command shows the
-// exact change, then asks y/N on a terminal: no flag or env var answers for the owner, and with no terminal it refuses.
+// Reads run freely; in a video folder each also writes <output>/build/youtube/<read>.json. A set-* command (and
+// reports create) shows the exact change, then asks y/N on a terminal; no flag or env var answers for the owner. With
+// --preview it shows the change and stops, sending nothing. The yt guard denies the writes to agents (only --preview
+// passes): the owner runs them, as `! yt youtube ...` in the session or in their own terminal.
 // Privacy changes only a private or unlisted video. Nothing here uploads; the owner uploads in YouTube Studio.
 // Secrets stay in the Keychain (account agentdevlog) and go out only as headers. Data API units are counted in
 // ~/Library/Caches/yt/youtube/quota.json, with a warning above 80% of the 10,000 a day.
@@ -25,7 +27,7 @@ import path from 'node:path'
 
 import { loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs'
 import { youtubeClient } from './lib/client.mjs'
-import { confirm, NO_TTY } from './lib/confirm.mjs'
+import { NO_TTY, runChange } from './lib/confirm.mjs'
 import { runLogin } from './lib/login.mjs'
 import { ledgerFile } from './lib/quota.mjs'
 import { reach, reportsCreatePlan, reportsFetch, reportsList, retention, stats, whoami } from './lib/reads.mjs'
@@ -93,6 +95,18 @@ function uploadAnswers(p, what) {
   }
 }
 
+/** A file upload.json names, which must stay inside the video folder (its real path, links followed). */
+function insideVideo(p, dir, name, what) {
+  const f = path.resolve(dir, name)
+  let real = f
+  try {
+    real = fs.realpathSync(f)
+  } catch { /* missing: the plan says so */ }
+  const root = fs.realpathSync(p.root)
+  if (real !== root && !real.startsWith(root + path.sep)) fail(`upload.json's ${what} ${f} is outside the video folder ${p.root}; keep it inside`)
+  return f
+}
+
 const client = () => youtubeClient({ ledger: ledgerFile(), warn: (m) => console.error(`warning: ${m}`) })
 const print = (r) => r.lines.forEach((l) => console.log(l))
 
@@ -124,7 +138,7 @@ const READS = {
   },
 }
 
-async function reports([sub, which, ...rest], p) {
+async function reports([sub, which, ...rest], p, preview) {
   if (rest.length) fail(USAGE)
   const c = client()
   if (sub === 'list') {
@@ -138,21 +152,14 @@ async function reports([sub, which, ...rest], p) {
   }
   if (sub === 'create') {
     if (!which) fail('reports create needs a report type, such as channel_reach_basic_a1')
-    if (!process.stdin.isTTY) fail(NO_TTY)
-    return change(await reportsCreatePlan(c, which), p, { command: 'reports create', video: null })
+    return change(await reportsCreatePlan(c, which), p, { command: 'reports create', video: null }, preview)
   }
   fail('reports takes list, fetch <reportType|jobId> or create <reportType>')
 }
 
-/** Shows the change, asks, applies on a yes, and logs it in the video folder. */
-async function change(plan, p, what) {
-  print(plan)
-  if (!(await confirm())) {
-    console.log('not changed')
-    return
-  }
-  await plan.apply()
-  console.log('done')
+/** Shows the change; then stops (--preview), or asks, applies on a yes, and logs it in the video folder. */
+async function change(plan, p, what, preview) {
+  if ((await runChange(plan, { preview })) !== 'done') return
   if (p) {
     const file = path.join(buildDir(p), 'writes.jsonl')
     fs.mkdirSync(path.dirname(file), { recursive: true })
@@ -170,7 +177,7 @@ const WRITES = {
     let f = file
     if (!f) {
       const { upload, dir } = uploadAnswers(p, 'description file')
-      f = path.resolve(dir, upload.description ?? 'description.md')
+      f = insideVideo(p, dir, upload.description ?? 'description.md', 'description')
     }
     if (!fs.existsSync(f)) fail(`no description file ${path.resolve(f)}`)
     return [planDescription, fs.readFileSync(f, 'utf8')]
@@ -180,7 +187,7 @@ const WRITES = {
     let f = file
     if (!f) {
       const { upload, dir } = uploadAnswers(p, 'thumbnail file')
-      f = path.resolve(dir, upload.thumbnail ?? 'thumbnail.png')
+      f = insideVideo(p, dir, upload.thumbnail ?? 'thumbnail.png', 'thumbnail')
     }
     return [planThumbnail, f]
   },
@@ -207,13 +214,18 @@ async function main() {
   }
   const p = project()
   if (Object.hasOwn(READS, cmd)) return READS[cmd](args, p)
-  if (cmd === 'reports') return reports(args, p)
+  // --preview is one whole word; the guard lets it through to agents, so it can't hide inside another argument
+  if (args.some((a) => a !== '--preview' && a.includes('--preview'))) fail('--preview must be a word of its own')
+  const preview = args.includes('--preview')
+  const rest = args.filter((a) => a !== '--preview')
+  // without --preview the owner's yes is typed on a terminal; with none, stop before reading anything
+  const isWrite = Object.hasOwn(WRITES, cmd) || (cmd === 'reports' && rest[0] === 'create')
+  if (isWrite && !preview && !process.stdin.isTTY) fail(`${NO_TTY}. Nothing was changed.`)
+  if (cmd === 'reports') return reports(rest, p, preview)
   if (Object.hasOwn(WRITES, cmd)) {
-    const id = videoId(args[0])
-    // the owner's yes is typed on a terminal; with none, stop before reading anything
-    if (!process.stdin.isTTY) fail(`${NO_TTY}. Nothing was changed.`)
-    const [plan, value] = await WRITES[cmd](args, p)
-    return change(await plan(client(), id, value), p, { command: cmd, video: id })
+    const id = videoId(rest[0])
+    const [plan, value] = await WRITES[cmd](rest, p)
+    return change(await plan(client(), id, value), p, { command: cmd, video: id }, preview)
   }
   if (/^(upload|insert|publish)/.test(cmd)) fail('yt never uploads or publishes; the owner uploads in YouTube Studio')
   fail(`unknown command ${cmd}; ${USAGE}`)

@@ -94,3 +94,8 @@ test('analytics and reporting calls use the bearer header and are not counted; d
   for (const x of fetch.calls.filter((y) => !y.url.startsWith('https://oauth2'))) assert.equal(x.init.headers.Authorization, `Bearer ${ACCESS}`)
   assert.equal(fs.existsSync(file), false)
 })
+
+test('scrub takes control characters out of text from outside (a login error, a reply)', async () => {
+  const { scrub } = await import('../lib/client.mjs')
+  assert.equal(scrub('access_denied\u001b[2J\u009bx', []), 'access_denied [2J x')
+})

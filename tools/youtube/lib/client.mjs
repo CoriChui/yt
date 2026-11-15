@@ -48,7 +48,7 @@ export function readOAuthClient(secret = keychainSecret) {
 
 /** A short one-line text with every known secret cut out. */
 export function scrub(text, secrets) {
-  let s = String(text ?? '').replace(/\s+/g, ' ').trim()
+  let s = String(text ?? '').replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ').replace(/\s+/g, ' ').trim()
   for (const x of secrets) if (x) s = s.split(x).join('<secret>')
   return s.slice(0, 300)
 }

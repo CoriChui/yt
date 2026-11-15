@@ -17,7 +17,9 @@ in node with no new dependencies, so the after-publish readings and the post-upl
    video folder each read also writes a small JSON to `<output>/build/youtube/`.
 3. Writes: `set-title`, `set-description`, `set-thumbnail`, `set-captions`, `set-privacy`, each on one video id. Each
    prints the exact change (old vs new lines for text; file, type and size for a thumbnail or captions) and then asks
-   y/N on a TTY. No flag or env var skips the question; no TTY means refuse. Never an upload. Privacy changes only a
+   y/N on a TTY. No flag or env var skips the question; no TTY means refuse. `--preview` shows the change and sends
+   nothing. A TTY can be faked (script, tmux, expect), so the yt guard denies the writes to agents everywhere; only
+   `--preview` passes. After the yes the video is read again, and a change made since the preview stops the write. Never an upload. Privacy changes only a
    video that is private or unlisted now, only to the value the owner typed, and never a scheduled one.
 4. Secrets: `youtube-oauth-client`, `youtube-oauth-token` (and `youtube-api-key`, unused for now) are read at call time,
    sent only as headers, never printed, logged or put in a URL. `invalid_grant` gives one sentence: run

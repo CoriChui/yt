@@ -153,3 +153,40 @@ test('confirm refuses without a terminal, takes y or yes, and anything else is a
     assert.equal(await p, want, answer)
   }
 })
+
+test('control characters in a title, description or caption file are refused, naming the field and the code', async () => {
+  const { c } = setup()
+  await assert.rejects(planTitle(c, 'v1', 'New \u001b[2J title'), /title has a control character \(code 27\)/)
+  await assert.rejects(planDescription(c, 'v1', 'one\rtwo'), /description has a control character \(code 13\)/)
+  await assert.rejects(planDescription(c, 'v1', 'one\u009btwo'), /code 155/)
+  // a Windows line end is fine, and tabs and newlines are fine
+  const ok = await planDescription(c, 'v1', 'Line one\r\nLine\ttwo\r\n')
+  assert.ok(ok.lines.includes('+ Line\ttwo'))
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ytcap-'))
+  const file = path.join(dir, 'v.srt')
+  fs.writeFileSync(file, '1\n00:00:00,000 --> 00:00:01,000\nHi \u001b]0;x\u0007\n')
+  const cap = setup({}, { [`${D}captions`]: () => json(200, { items: [] }) })
+  await assert.rejects(planCaptions(cap.c, 'v1', file, {}), /captions have a control character \(code 27\)/)
+})
+
+test('text YouTube sends back is shown with its control characters made visible', async () => {
+  const { c } = setup({ snippet: { ...SNIPPET, title: 'Old\u001b[31m red' } })
+  const plan = await planTitle(c, 'v1', 'New title')
+  assert.ok(plan.lines.includes('- Old\\x1b[31m red'), plan.lines.join('\n'))
+})
+
+test('after the yes, a video changed since the preview is not overwritten', async () => {
+  let edited = false
+  const v = { id: 'v1', snippet: SNIPPET, status: STATUS('unlisted') }
+  const fetch = fakeFetch({ [`${D}videos`]: (url, init) => {
+    if (init.method === 'PUT') return json(200, {})
+    return json(200, { items: [edited ? { ...v, snippet: { ...SNIPPET, tags: ['nes', 'studio'] }, status: STATUS('unlisted', { embeddable: false }) } : v] })
+  } })
+  const c = youtubeClient({ fetch, secret: fakeSecret(), ledger: tmpLedger() })
+  const title = await planTitle(c, 'v1', 'New title')
+  const privacy = await planPrivacy(c, 'v1', 'public')
+  edited = true
+  await assert.rejects(title.apply(), /changed since the preview.*nothing was sent/)
+  await assert.rejects(privacy.apply(), /changed since the preview.*nothing was sent/)
+  assert.equal(writes(fetch).length, 0)
+})

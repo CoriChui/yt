@@ -37,3 +37,26 @@ test('there is no upload command and no --yes', () => {
   assert.match(run('upload', 'x.mp4').stderr, /never uploads/)
   assert.match(run('set-title', 'abcdefghijk', '--yes').stderr, /terminal/)
 })
+
+test('a --preview hidden inside another argument is refused', () => {
+  const r = run('set-title', 'abcdefghijk', 'x --preview')
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /--preview must be a word of its own/)
+})
+
+test('upload.json files outside the video folder are refused before anything is read', async () => {
+  const { mkdtempSync, mkdirSync, writeFileSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const root = mkdtempSync(join(tmpdir(), 'ytv-'))
+  writeFileSync(join(root, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'abcdef12' } }))
+  mkdirSync(join(root, 'packaging'))
+  writeFileSync(join(root, 'packaging', 'upload.json'), JSON.stringify({ title: 'T', description: '../../outside.md', thumbnail: '/etc/hosts.png' }))
+  const inRoot = (...args) => spawnSync(process.execPath, [YT, 'youtube', ...args], { encoding: 'utf8', cwd: root, input: '', env: { ...process.env, YT_PROJECT: '' } })
+  const d = inRoot('set-description', 'abcdefghijk', '--preview')
+  assert.equal(d.status, 1)
+  assert.match(d.stderr, /description .*outside the video folder/)
+  const t = inRoot('set-thumbnail', 'abcdefghijk', '--preview')
+  assert.equal(t.status, 1)
+  assert.match(t.stderr, /thumbnail .*outside the video folder/)
+})

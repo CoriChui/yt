@@ -53,20 +53,42 @@ const SNIPPET_KEYS = ['title', 'description', 'categoryId', 'tags', 'defaultLang
 const STATUS_KEYS = ['privacyStatus', 'embeddable', 'license', 'publicStatsViewable', 'selfDeclaredMadeForKids', 'containsSyntheticMedia']
 const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o?.[k] !== undefined).map((k) => [k, o[k]]))
 
-const head = (v) => `video ${v.id} "${v.snippet?.title ?? ''}"`
+// C0 controls but tab and newline, DEL and C1 controls: any of them could move the cursor or redraw the change shown
+const CONTROL = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/
+
+/** Text shown on the terminal: control characters written out as \xNN, so nothing can redraw the change. */
+export const visible = (t) => String(t ?? '').replace(new RegExp(CONTROL.source, 'g'), (ch) => `\\x${ch.charCodeAt(0).toString(16).padStart(2, '0')}`)
+
+const head = (v) => `video ${v.id} "${visible(v.snippet?.title)}"`
+
+/** Refuses a control character (Windows line ends are taken as newlines first), naming the field and the code. */
+function noControls(what, text, verb = 'has') {
+  const m = CONTROL.exec(text)
+  if (m) throw new Error(`the ${what} ${verb} a control character (code ${m[0].charCodeAt(0)}); take it out and run it again`)
+}
 
 function textRules(what, text) {
+  noControls(what, text)
   if (/[<>]/.test(text)) throw new Error(`the ${what} has a < or >, which YouTube does not take`)
 }
+
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+const STALE = (id) => `video ${id} changed since the preview (someone edited it, maybe in YouTube Studio); nothing was sent. Run the command again to see the change against what is there now`
 
 async function snippetPlan(c, id, field, value, diffLines) {
   const v = await getVideo(c, id, 'snippet')
   if (!v.snippet?.categoryId) throw new Error(`video ${id} came back with no category, so its snippet cannot be sent back whole`)
   const old = v.snippet[field] ?? ''
   if (String(old).trimEnd() === String(value).trimEnd()) throw new Error(`the ${field} is already that`)
+  const before = pick(v.snippet, SNIPPET_KEYS)
   return {
-    lines: [head(v), `${field}:`, ...diffLines(old, value), cost('videos.update')],
-    apply: () => c.data('videos.update', 'videos', { method: 'PUT', params: { part: 'snippet' }, body: { id, snippet: { ...pick(v.snippet, SNIPPET_KEYS), [field]: value } } }),
+    lines: [head(v), `${field}:`, ...diffLines(old, value).map(visible), cost('videos.update')],
+    // read again after the yes: the snippet goes back whole, so a change made since would be overwritten
+    async apply() {
+      const now = await getVideo(c, id, 'snippet')
+      if (!same(pick(now.snippet, SNIPPET_KEYS), before)) throw new Error(STALE(id))
+      return c.data('videos.update', 'videos', { method: 'PUT', params: { part: 'snippet' }, body: { id, snippet: { ...before, [field]: value } } })
+    },
   }
 }
 
@@ -79,7 +101,7 @@ export async function planTitle(c, id, title) {
 }
 
 export async function planDescription(c, id, text) {
-  const d = String(text ?? '')
+  const d = String(text ?? '').replace(/\r\n/g, '\n')
   const bytes = Buffer.byteLength(d, 'utf8')
   if (bytes > DESCRIPTION_MAX_BYTES) throw new Error(`the description is ${bytes} bytes; the limit is ${DESCRIPTION_MAX_BYTES}`)
   textRules('description', d)
@@ -103,7 +125,7 @@ export async function planThumbnail(c, id, file) {
   const v = await getVideo(c, id, 'snippet')
   const dims = ext === '.png' ? pngSize(bytes) : null
   return {
-    lines: [head(v), `thumbnail: ${abs} (${ext === '.png' ? 'png' : 'jpeg'}, ${sizeText(bytes.length)}${dims ? `, ${dims}` : ''})`, 'replaces the current thumbnail', cost('thumbnails.set')],
+    lines: [head(v), `thumbnail: ${visible(abs)} (${ext === '.png' ? 'png' : 'jpeg'}, ${sizeText(bytes.length)}${dims ? `, ${dims}` : ''})`, 'replaces the current thumbnail', cost('thumbnails.set')],
     apply: () => c.upload('thumbnails.set', 'thumbnails/set', { params: { videoId: id, uploadType: 'media' }, headers: { 'Content-Type': type }, body: bytes }),
   }
 }
@@ -122,14 +144,17 @@ export async function planCaptions(c, id, file, { language = 'en', name = '' } =
   const ext = path.extname(String(file)).toLowerCase().slice(1)
   if (!['srt', 'vtt', 'sbv'].includes(ext)) throw new Error('the captions must be an srt, vtt or sbv file')
   if (!/^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(language)) throw new Error(`"${language}" is not a language code (en, en-US)`)
-  const { abs, bytes } = readFileFor(file, 'captions')
-  if (!bytes.length) throw new Error(`${abs} is empty`)
+  const { abs, bytes: raw } = readFileFor(file, 'captions')
+  if (!raw.length) throw new Error(`${abs} is empty`)
+  const text = raw.toString('utf8').replace(/^\ufeff/, '').replace(/\r\n/g, '\n')
+  noControls('captions', text, 'have')
+  const bytes = Buffer.from(text, 'utf8')
   if (bytes.length > CAPTION_MAX) throw new Error(`${abs} is over 100 MB`)
   const cues = (bytes.toString('utf8').match(/-->/g) ?? []).length
   const v = await getVideo(c, id, 'snippet')
   const tracks = (await c.data('captions.list', 'captions', { params: { part: 'snippet', videoId: id } })).items ?? []
   const same = tracks.find((t) => t.snippet?.trackKind !== 'asr' && t.snippet?.language === language && (t.snippet?.name ?? '') === name)
-  const lines = [head(v), `captions: ${abs} (${ext}, ${sizeText(bytes.length)}, ${cues} cue${cues === 1 ? '' : 's'})`]
+  const lines = [head(v), `captions: ${visible(abs)} (${ext}, ${sizeText(raw.length)}, ${cues} cue${cues === 1 ? '' : 's'})`]
   if (same) {
     lines.push(`replaces the ${language} track ${same.id}${name ? ` "${name}"` : ''}`, cost('captions.update'))
     const mp = multipart({ id: same.id, snippet: { isDraft: false } }, bytes)
@@ -153,8 +178,13 @@ export async function planPrivacy(c, id, target) {
   const lines = [head(v), `privacy: ${now} -> ${target}`]
   if (target === 'public') lines.push('this publishes the video: anyone can find and watch it')
   lines.push(cost('videos.update'))
+  const before = { ...pick(v.status, STATUS_KEYS), publishAt: v.status?.publishAt ?? null }
   return {
     lines,
-    apply: () => c.data('videos.update', 'videos', { method: 'PUT', params: { part: 'status' }, body: { id, status: { ...pick(v.status, STATUS_KEYS), privacyStatus: target } } }),
+    async apply() {
+      const again = await getVideo(c, id, 'status')
+      if (!same({ ...pick(again.status, STATUS_KEYS), publishAt: again.status?.publishAt ?? null }, before)) throw new Error(STALE(id))
+      return c.data('videos.update', 'videos', { method: 'PUT', params: { part: 'status' }, body: { id, status: { ...pick(v.status, STATUS_KEYS), privacyStatus: target } } })
+    },
   }
 }
