@@ -1,8 +1,8 @@
-// The StandIn on HyperFrames, one to one with src/StandIn.tsx: a simple drawn picture for footage that is not recorded yet.
+// The StandIn on HyperFrames: a simple drawn picture for footage that is not recorded yet.
 // Its heading always reads "STAND-IN, illustration: <what>" (standin.mjs). One to six panes (a row of up to three, or two rows),
-// each coming in on its own beat with its caption typed in word by word, and an optional closing line. Nothing here is footage. Pane boxes and times come from the same helpers and numbers as the
-// Remotion StandIn; pane entrances and bars match it frame by frame (test/hf-standin.test.mjs). One owner-ordered difference
-// (2026-11-15, "Off"): the Remotion light that sweeps each pane again and again is not drawn, so the panes hold still. The captions are in the
+// each coming in on its own beat with its caption typed in word by word, and an optional closing line. Nothing here is footage. Pane boxes and times come from the shared helpers and numbers;
+// pane entrances and bars match the pinned frames (test/hf-standin.test.mjs). One owner-ordered difference
+// (2026-11-15, "Off"): the light that once swept each pane again and again is not drawn, so the panes hold still. The captions are in the
 // look's face at weight 500; a caption or line that cannot fit is refused with a sentence.
 import { contentArea, headingFit, headingTooLong } from '../../lib/heading.mjs'
 import { mergeTokens } from '../../lib/kit/tokens.mjs'
@@ -34,7 +34,7 @@ export function revealPlan(props, tokens) {
 
 /**
  * What cannot fit at the look's face, as sentences with the prop path: a heading made longer than one row, a caption taller than
- * the room between a pane's bars and its bottom, a closing line of more than two rows. Remotion draws them past their boxes.
+ * the room between a pane's bars and its bottom, a closing line of more than two rows.
  */
 export function standInFitProblems(props, look) {
   const { panes, captions, forWhat, line } = props

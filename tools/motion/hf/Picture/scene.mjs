@@ -1,9 +1,9 @@
-// The Picture on HyperFrames, one to one with src/Picture.tsx: one picture held on screen. It fills the frame ('cover') or sits
+// The Picture on HyperFrames: one picture held on screen. It fills the frame ('cover') or sits
 // whole on the one backdrop at the shot height ('contain', soft corners). A heading leaves a band at the top that the picture
 // takes what is left of. It stays still unless `push` (a slow push-in toward a point) or a config drift rate moves it, and
 // an optional hand-drawn loop draws itself around one part of it. The picture and the loop are drawn in frame pixels
-// (the `layers` of the kit page, as the Remotion scene does), the heading in the design box. Heading words and the loop
-// start on the same frames as on Remotion (test/hf-picture.test.mjs measures both, and the push and dash frame by frame).
+// (the `layers` of the kit page), the heading in the design box. Heading words and the loop
+// start on the frames pinned from the old scene (test/hf-picture.test.mjs checks them, and the push and dash frame by frame).
 import { backdropOf, shotBox } from '../../lib/backdrop.mjs'
 import { contentArea, headingBox } from '../../lib/heading.mjs'
 import { mergeTokens, driftRate } from '../../lib/kit/tokens.mjs'
@@ -15,9 +15,9 @@ import { esc } from '../_shared/stage.mjs'
 
 const HEADING_AT = 0.1
 const HEADING_STEP = 0.05
-/** the loop's tones: each a look highlight, as the Remotion Picture reads th.highlight */
+/** the loop's tones: each a look highlight */
 export const LOOP_TONES = Object.freeze(['point', 'fail', 'pass', 'quote', 'number'])
-const AFTER = 1e-6 // a stroke shows on the first frame after its start, like the Remotion `k > 0`
+const AFTER = 1e-6 // a stroke shows on the first frame after its start
 const r3 = v => Math.round(v * 1000) / 1000
 const attr = v => JSON.stringify(v).replace(/"/g, '&quot;')
 
@@ -46,7 +46,7 @@ export async function build(props, ctx) {
   // a heading leaves a band at the top: the picture takes what is left below it
   const area = headingBox(heading) ? contentArea(heading) : undefined
   const band = area ? { x: 0, y: (area.y0 * height) / 1080, w: width, h: (area.h * height) / 1080 } : { x: 0, y: (height * (1 - b.shotHeight)) / 2, w: width, h: height * b.shotHeight }
-  // a picture whose size ffprobe cannot read (an svg) sits in the band box, as the Remotion Picture does without an imageSize
+  // a picture whose size ffprobe cannot read (an svg) sits in the band box
   const size = fit === 'contain' ? (props.imageSize ?? (() => { try { const i = pictureInfo(file); return { w: i.width, h: i.height } } catch { return null } })()) : null
   const box = fit === 'contain' ? (size ? shotBox(b, width, height, size.w, size.h, area) : band) : area ? band : null
   const shadow = look.shadow ? `;box-shadow:0 ${b.shadow.dy * k}px ${2 * b.shadow.blur * k}px rgb(from var(--shadow) r g b / ${b.shadow.alpha})` : ''

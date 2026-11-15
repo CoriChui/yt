@@ -272,7 +272,7 @@
                   "hyperframes",
                   "remotion"
                 ],
-                "description": "what draws the focus render: hyperframes (the default) or remotion (a way back until Remotion is removed)"
+                "description": "what draws the focus render: hyperframes (the default and only engine); an old \"remotion\" is read as hyperframes"
               },
               "zoom": {
                 "type": [

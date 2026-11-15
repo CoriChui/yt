@@ -1,4 +1,4 @@
-// The Card shot on HyperFrames: its prop checks (the glyph check too), its words revealing on the same frames as the Remotion
+// The Card shot on HyperFrames: its prop checks (the glyph check too), its words revealing on the same frames as the pinned scene
 // Card, its layout from the same geometry helpers, and its page at every frame size.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -7,7 +7,7 @@ import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
 import { build, revealPlan } from '../hf/Card/scene.mjs'
-import { assertParity, hfReveals, remotionReveals, sceneProps } from './helpers/reveal-parity.mjs'
+import { assertParity, hfReveals, pinnedReveals, sceneProps } from './helpers/reveal-parity.mjs'
 import { hfSceneFiles } from '../lib/cache.mjs'
 import { contentArea } from '../lib/heading.mjs'
 import { FONT_RATIO, stack } from '../lib/layout.mjs'
@@ -18,7 +18,7 @@ const MOTION = path.join(here, '..')
 const realHfDir = path.join(MOTION, 'hf')
 const slow = { timeout: 120000 }
 
-const hf = props => sceneProblems('Card', props, { engine: 'hyperframes' })
+const hf = props => sceneProblems('Card', props)
 // props as the renderer hands them to a HyperFrames shot: the config look as the theme, the tokens and the format
 const full = (props, o = { seconds: 3 }) => sceneProps(props, o)
 const ctxOf = (props, o = {}) => ({ width: props.format.width, height: props.format.height, fps: props.format.fps, seconds: props.seconds, look: props.theme, ...o })
@@ -38,10 +38,8 @@ test('HF_CHECKS.Card: a good Card has no problems; no lines, a line with no text
   assert.deepEqual(hf(full({ heading: 7, lines: [{ text: 'a' }] })), ['Card: heading is text (leave it out, or write "", for no heading)'])
   assert.deepEqual(hf(full({ step: 'slow', lines: [{ text: 'a' }] })), ['Card: step is a number of seconds, 0 or more'])
   assert.deepEqual(hf(full({ step: -1, lines: [{ text: 'a' }] })), ['Card: step is a number of seconds, 0 or more'])
-  // what the Remotion Card draws today passes, so an old list flips engine with no edits
+  // an empty line, an empty or null heading and step 0 all pass, so an older list renders with no edits
   for (const ok of [{ heading: '' }, { heading: null }, { heading: ' ' }, { step: 0 }, { step: null }, { lines: [{ text: 'a' }, { text: '' }] }]) assert.deepEqual(hf(full({ lines: [{ text: 'a' }], ...ok })), [], JSON.stringify(ok))
-  // the Remotion list has no Card entry, so no old list stops rendering
-  assert.deepEqual(sceneProblems('Card', {}), [])
 })
 
 test('HF_CHECKS.Card: a character the embedded face does not draw stops the shot with its path', () => {
@@ -78,7 +76,7 @@ async function parity(props, { fps = 30, seconds }, label) {
   const p = sceneProps(props, { fps, seconds })
   const page = await html(p)
   const hfr = hfReveals(page, { fps, tokens: p.tokens, seconds })
-  assertParity(await remotionReveals('Card', p, { fps, seconds }), hfr, label)
+  assertParity(await pinnedReveals('Card', p, { fps, seconds }), hfr, label)
   // the page writes exactly the reveal plan
   const plan = revealPlan(p, p.tokens).words
   assert.deepEqual(hfr.words.map(w => w.text), plan.map(w => w.text), `${label}: the page's words are the plan's`)
@@ -87,16 +85,16 @@ async function parity(props, { fps = 30, seconds }, label) {
   return hfr
 }
 
-test('Card on HyperFrames reveals every word on the frame the Remotion Card does', slow, async () => {
+test('Card on HyperFrames reveals every word on the frame the pinned Card does', slow, async () => {
   await parity(sampleCard(), { seconds: 3 }, 'sample Card')
   await parity({ heading: 'Three steps to ship', lines: [{ text: 'Write the test' }, { text: 'Watch it fail', tone: 'fail' }, { text: 'Make it pass', tone: 'match' }], step: 0.5 }, { seconds: 3 }, 'heading and 3 lines, step 0.5')
   await parity({ lines: [{ text: 'early line here' }, { text: 'timed to the voice', at: 1.234 }] }, { fps: 60, seconds: 3 }, 'at 1.234 at 60 fps')
-  // a double space makes an empty word on Remotion, and the same empty word here
+  // a double space makes an empty word in the pins, and the same empty word here
   const two = await parity({ lines: [{ text: 'a  b', at: 0 }] }, { seconds: 1 }, 'double space')
   assert.deepEqual(two.words.map(w => w.text), ['a', '', 'b'])
 })
 
-test('the shapes the Remotion Card takes today reveal the same here: no heading as "" or null, an empty line, step 0 or null', slow, async () => {
+test('the shapes the pinned Card takes today reveal the same here: no heading as "" or null, an empty line, step 0 or null', slow, async () => {
   for (const heading of ['', null]) {
     const r = await parity({ heading, lines: [{ text: 'no heading here' }, { text: 'second' }] }, { seconds: 2 }, `heading ${JSON.stringify(heading)}`)
     assert.deepEqual(r.words.map(w => w.text), ['no', 'heading', 'here', 'second'])
@@ -109,7 +107,7 @@ test('the shapes the Remotion Card takes today reveal the same here: no heading 
   assert.equal((await html(full({ lines: [{ text: 'before' }, { text: '' }, { text: 'after' }] }))).match(/class="line"/g).length, 3, 'the empty line keeps its place')
   const zero = await parity({ lines: [{ text: 'all at once' }, { text: 'together now' }], step: 0 }, { seconds: 2 }, 'step 0')
   assert.deepEqual(zero.words.map(w => w.frame), [8, 10, 12, 8, 10])
-  // step null is step 0 on Remotion (null * i is 0), not the default step, and the same here
+  // step null is step 0 in the pins (null * i is 0), not the default step, and the same here
   const none = await parity({ lines: [{ text: 'all at once' }, { text: 'together now' }], step: null }, { seconds: 2 }, 'step null')
   assert.deepEqual(none.words.map(w => w.frame), [8, 10, 12, 8, 10])
 })
@@ -197,7 +195,7 @@ test('Card: an accent line is in the serif and takes no inline colour or weight'
 
 test('Card: an accent line is checked against the italic serif when the look has one', () => {
   const theme = { ...full({}).theme, serif: "'Instrument Serif', Georgia, serif" }
-  const bad = sceneProblems('Card', { lines: [{ text: 'ship 🚀', tone: 'accent' }], theme }, { engine: 'hyperframes' })
+  const bad = sceneProblems('Card', { lines: [{ text: 'ship 🚀', tone: 'accent' }], theme })
   assert.ok(bad.some(m => m.includes('lines[0].text') && m.includes('Instrument Serif')), bad.join('\n'))
 })
 

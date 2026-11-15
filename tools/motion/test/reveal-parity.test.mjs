@@ -1,9 +1,9 @@
-// The reveal-parity probe: when each word of a real Remotion scene first shows, frame by frame, and when the HyperFrames page
-// schedules the same word. Tasks 8 to 10 compare the two for Card, Lines and Quote.
+// The reveal-parity probe: when each word of a pinned scene first shows, frame by frame, and when the HyperFrames page
+// schedules the same word. The pinned side is read from fixtures/parity; see helpers/reveal-parity.mjs.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { VISIBLE, assertParity, firstVisibleFrame, hfReveals, lastStretch, markupWords, remotionReveals, sceneProps } from './helpers/reveal-parity.mjs'
+import { VISIBLE, assertParity, firstVisibleFrame, hfReveals, lastStretch, markupWords, pinnedReveals, sceneProps } from './helpers/reveal-parity.mjs'
 import { headingHtml, wordsHtml } from '../hf/_shared/kit.mjs'
 import { tokensFromConfig } from '../lib/kit/tokens.mjs'
 
@@ -46,48 +46,48 @@ test('each frame must hold the last stretch of the last frame\'s words, or the p
   assert.throws(() => lastStretch([{ text: 'a' }, { text: 'a' }], ref, 1), /frame 1/)
 })
 
-test('the probe reads a Remotion Lines line with its own at', slow, async () => {
-  const r = await remotionReveals('Lines', sceneProps({ lines: [{ text: 'Two words', at: 1 }] }, { seconds: 2 }), { fps: 30, seconds: 2 })
+test('the probe reads a pinned Lines line with its own at', slow, async () => {
+  const r = await pinnedReveals('Lines', sceneProps({ lines: [{ text: 'Two words', at: 1 }] }, { seconds: 2 }), { fps: 30, seconds: 2 })
   assert.deepEqual(pairs(r), [['Two', 31], ['words', 32]])
   assert.equal(r.litFrame, null)
 })
 
-test('the probe reads when a Remotion Quote lights its phrase, and which words light', slow, async () => {
+test('the probe reads when a pinned Quote lights its phrase, and which words light', slow, async () => {
   const props = sceneProps({ text: 'one two', who: 'A', source: 's', highlight: ['two'], wps: 4 }, { seconds: 2 })
-  const r = await remotionReveals('Quote', props, { fps: 30, seconds: 2 })
+  const r = await pinnedReveals('Quote', props, { fps: 30, seconds: 2 })
   assert.deepEqual(pairs(r), [['one', 13], ['two', 20]])
   assert.deepEqual(r.words.map(w => w.lit), [false, true])
   assert.equal(r.litFrame, 29)
 })
 
 test('the probe keeps Card heading words in page order while their entrance is not drawn yet, repeated words too', slow, async () => {
-  const r = await remotionReveals('Card', sceneProps({ heading: 'Hi there', lines: [{ text: 'Go' }] }, { seconds: 1 }), { fps: 30, seconds: 1 })
+  const r = await pinnedReveals('Card', sceneProps({ heading: 'Hi there', lines: [{ text: 'Go' }] }, { seconds: 1 }), { fps: 30, seconds: 1 })
   assert.deepEqual(pairs(r), [['Hi', 4], ['there', 5], ['Go', 8]])
-  const rep = await remotionReveals('Card', sceneProps({ heading: 'the plan', lines: [{ text: 'the the plan', at: 0 }] }, { seconds: 2 }), { fps: 30, seconds: 2 })
+  const rep = await pinnedReveals('Card', sceneProps({ heading: 'the plan', lines: [{ text: 'the the plan', at: 0 }] }, { seconds: 2 }), { fps: 30, seconds: 2 })
   assert.deepEqual(pairs(rep), [['the', 4], ['plan', 5], ['the', 1], ['the', 2], ['plan', 4]])
 })
 
-test('the probe unescapes HTML characters in Remotion words, and keeps the empty word of a double space', slow, async () => {
-  const r = await remotionReveals('Lines', sceneProps({ lines: [{ text: 'a<b & it\'s "q"', at: 0 }] }, { seconds: 1 }), { fps: 30, seconds: 1 })
+test('the probe unescapes HTML characters in pinned words, and keeps the empty word of a double space', slow, async () => {
+  const r = await pinnedReveals('Lines', sceneProps({ lines: [{ text: 'a<b & it\'s "q"', at: 0 }] }, { seconds: 1 }), { fps: 30, seconds: 1 })
   assert.deepEqual(pairs(r), [['a<b', 1], ['&', 2], ["it's", 4], ['"q"', 6]])
-  const two = await remotionReveals('Lines', sceneProps({ lines: [{ text: 'a  b', at: 0 }] }, { seconds: 1 }), { fps: 30, seconds: 1 })
+  const two = await pinnedReveals('Lines', sceneProps({ lines: [{ text: 'a  b', at: 0 }] }, { seconds: 1 }), { fps: 30, seconds: 1 })
   assert.deepEqual(pairs(two), [['a', 1], ['', 2], ['b', 4]])
 })
 
 test('a word that never shows inside the shot has no frame', slow, async () => {
-  const r = await remotionReveals('Lines', sceneProps({ lines: [{ text: 'late', at: 5 }] }, { seconds: 1 }), { fps: 30, seconds: 1 })
+  const r = await pinnedReveals('Lines', sceneProps({ lines: [{ text: 'late', at: 5 }] }, { seconds: 1 }), { fps: 30, seconds: 1 })
   assert.deepEqual(r.words, [{ text: 'late', frame: null, lit: false }])
 })
 
 test('voice times that only partly match the text: Lines', slow, async () => {
-  const r = await remotionReveals('Lines', sceneProps({ lines: [{ text: VOICE_TEXT }], times: VOICE }, { seconds: 3 }), { fps: 30, seconds: 3 })
+  const r = await pinnedReveals('Lines', sceneProps({ lines: [{ text: VOICE_TEXT }], times: VOICE }, { seconds: 3 }), { fps: 30, seconds: 3 })
   // "never" is not heard, so the line keeps its own start from the first voice word and its words follow 0.06 s apart
   assert.deepEqual(pairs(r), [['the', 1], ['the', 2], ['plan,', 4], ['never', 6], ['works', 8]])
 })
 
 test('voice times that only partly match the text: Quote', slow, async () => {
   const props = sceneProps({ text: VOICE_TEXT, who: 'A', source: 's', highlight: ['works'], times: VOICE }, { seconds: 4 })
-  const r = await remotionReveals('Quote', props, { fps: 30, seconds: 4 })
+  const r = await pinnedReveals('Quote', props, { fps: 30, seconds: 4 })
   assert.deepEqual(r.words.map(w => w.frame), [1, 11, 23, 28, 38])
   assert.deepEqual(r.words.map(w => w.lit), [false, false, false, false, true])
   assert.equal(r.litFrame, 47)
@@ -122,7 +122,7 @@ test('hfReveals takes the earliest lit frame over the page, not the first in pag
 test('hfReveals waits for a parent entrance or fade, and has no frame past the end of the shot', () => {
   const late = `<div data-enter="label" data-at="0.5">${wordsHtml('Hi', { at: 0.1 })}</div><div data-fade-at="1"><b>${wordsHtml('yo', { at: 0 })}</b></div>`
   assert.deepEqual(pairs(hfReveals(late, { fps: 30, tokens, seconds: 2 })), [['Hi', 16], ['yo', 31]])
-  // a show is a step that lands on the frame exactly at its time, as the browser does (hf-kit.test.mjs) and Remotion's t >= s
+  // a show is a step that lands on the frame exactly at its time, as the browser does (hf-kit.test.mjs) and t >= s
   assert.deepEqual(pairs(hfReveals(`<span data-show-at="0.4">${wordsHtml('q')}</span>`, { fps: 30, tokens, seconds: 2 })), [['q', 12]])
   const end = `${wordsHtml('in out', { at: 0.5, step: 1 })}<span class="w lit" data-at="0" data-lit-at="1.5" data-lit="--h-quote">z</span>`
   const r = hfReveals(end, { fps: 30, tokens, seconds: 1 })
@@ -133,7 +133,7 @@ test('hfReveals waits for a parent entrance or fade, and has no frame past the e
 })
 
 test('assertParity passes on the same reveals and fails on a late heading entrance, a lone null or a different lit word', slow, async () => {
-  const remo = await remotionReveals('Card', sceneProps({ heading: 'Hi there', lines: [{ text: 'Go' }] }, { seconds: 1 }), { fps: 30, seconds: 1 })
+  const remo = await pinnedReveals('Card', sceneProps({ heading: 'Hi there', lines: [{ text: 'Go' }] }, { seconds: 1 }), { fps: 30, seconds: 1 })
   const good = hfReveals(`${headingHtml('Hi there')}${wordsHtml('Go', { at: 0.25 })}`, { fps: 30, tokens, seconds: 1 })
   assertParity(remo, good, 'card')
   const late = hfReveals(`${headingHtml('Hi there', { at: 0.5 })}${wordsHtml('Go', { at: 0.25 })}`, { fps: 30, tokens, seconds: 1 })

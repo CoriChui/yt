@@ -6,7 +6,7 @@
 //
 // The scene contract: tools/motion/hf/<Scene>/scene.mjs exports
 // build(props, ctx) -> { files: { [relPath]: string | Buffer | { file } } } (async allowed), with an index.html among
-// the files. props are the shot's props as a Remotion scene gets them (media already resolved to "_assets/..." names,
+// the files. props are the shot's props as a scene gets them (media already resolved to "_assets/..." names,
 // which are also their paths inside the project). ctx is { width, height, fps, seconds, look, media, scratch }: the
 // frame the profile renders, the shot's length, the look (config look.motion, or the shot's own theme), media
 // ({ name: absolute path inside the project }; the copies are already there, so build can read a clip's length or a

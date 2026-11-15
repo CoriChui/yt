@@ -1,30 +1,28 @@
-// The StandIn shot on HyperFrames: its prop checks (the Remotion StandIn checks plus the heading, glyph and text-fit rules), every
-// word on the Remotion frame, and the panes' entrance, bars and light sweep frame by frame against the Remotion StandIn.
+// The StandIn shot on HyperFrames: its prop checks (the pinned StandIn checks plus the heading, glyph and text-fit rules), every
+// word on the pinned frame, and the panes' entrance, bars and light sweep frame by frame against the pinned StandIn.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import { build, revealPlan, standInFitProblems } from '../hf/StandIn/scene.mjs'
-import { assertParity, hfReveals, remotionFrames, remotionReveals } from './helpers/reveal-parity.mjs'
+import { assertParity, hfReveals, pinnedFrames, pinnedReveals, assertPinned } from './helpers/reveal-parity.mjs'
 import { hfFrames } from './helpers/hf-frames.mjs'
 import { ctxOf, domOf, full, px } from './helpers/stage3.mjs'
 import { sceneProblems } from '../lib/props.mjs'
 
 const slow = { timeout: 240000 }
-const hf = props => sceneProblems('StandIn', props, { engine: 'hyperframes' })
-const remotion = props => sceneProblems('StandIn', props)
+const hf = props => sceneProblems('StandIn', props)
 const mono = { ...full({}).theme, font: "'Martian Mono', Menlo, monospace", mono: "'Martian Mono', Menlo, monospace" }
 const TWO = { panes: 2, captions: ['one two', 'three'], forWhat: 'the demo', line: 'a line' }
 
-test('HF_CHECKS.StandIn gives the same problems as CHECKS.StandIn, plus the heading, glyph and text-fit rules', () => {
+test('HF_CHECKS.StandIn gives the pinned problems of the base StandIn check for every shape, plus the heading, glyph and text-fit rules', () => {
   const shapes = [TWO, {}, { ...TWO, panes: 0 }, { ...TWO, panes: 7 }, { ...TWO, panes: 1.5 }, { ...TWO, captions: ['a'] }, { ...TWO, captions: 'x' }, { ...TWO, forWhat: '' }, { ...TWO, line: 4 },
     { ...TWO, captions: [{ a: 1 }, 'b'] }, { ...TWO, image: 'file:~/x.png' }, { ...TWO, line: undefined }]
-  for (const s of shapes) assert.deepEqual(hf(full(s)), remotion(full(s)), JSON.stringify(s))
+  for (const s of shapes) assertPinned(`StandIn ${JSON.stringify(s)}`, hf(full(s)))
   assert.deepEqual(hf(full({ ...TWO, captions: ['go 🚀', 'ok'], line: 'fine ✨' })), [
     'StandIn: captions[0] has "🚀", which Inter does not draw: use another character',
     'StandIn: line has "✨", which Inter does not draw: use another character',
   ])
   assert.deepEqual(hf(full({ ...TWO, forWhat: 'the demo 🎮' })), ['StandIn: forWhat has "🎮", which Inter does not draw: use another character'])
-  assert.deepEqual(remotion(full({ ...TWO, captions: ['go 🚀', 'ok'] })), [])
 })
 
 test('StandIn refuses a heading, caption or line that cannot fit at the look face, naming the path', () => {
@@ -53,7 +51,7 @@ const panesOf = html => {
 async function frames(props, label, seconds = 6) {
   const p = full(props, { seconds })
   const page = (await build(p, ctxOf(p))).files['index.html']
-  const want = (await remotionFrames('StandIn', p, { fps: 30, seconds })).map(panesOf)
+  const want = (await pinnedFrames('StandIn', p, { fps: 30, seconds })).map(panesOf)
   const op = e => e.opacity ?? Number(e.style.opacity ?? 1)
   const got = await hfFrames(page, { tokens: p.tokens, fps: 30, seconds }, els => p.panes ? Array.from({ length: p.panes }, (_, i) => {
     const pane = els.find(e => e.id === `pane${i}`)
@@ -69,18 +67,18 @@ async function frames(props, label, seconds = 6) {
   assert.ok(seen > 100, `${label}: compared ${seen} pane frames`)
 }
 
-test('StandIn: panes and bars match the Remotion StandIn on every frame (the light sweep is off on HyperFrames)', slow, async () => {
+test('StandIn: panes and bars match the pinned StandIn on every frame (the light sweep is off on HyperFrames)', slow, async () => {
   await frames(TWO, 'two panes')
   await frames({ panes: 5, captions: ['a', 'b', 'c', 'd', 'e'], forWhat: 'a layout' }, 'five panes, no line')
 })
 
-test('StandIn words reveal on the Remotion frames for 1 to 6 panes, with and without a line', slow, async () => {
+test('StandIn words reveal on the pinned frames for 1 to 6 panes, with and without a line', slow, async () => {
   for (const n of [1, 3, 4, 6]) {
     for (const line of [undefined, 'and a closing line']) {
       const props = { panes: n, captions: Array.from({ length: n }, (_, i) => `pane ${i + 1} here`), forWhat: 'the build', ...(line ? { line } : {}) }
       const p = full(props, { seconds: 5 })
       const page = (await build(p, ctxOf(p))).files['index.html']
-      assertParity(await remotionReveals('StandIn', p, { fps: 30, seconds: 5, blocks: true }), hfReveals(page, { fps: 30, tokens: p.tokens, seconds: 5 }), `${n} panes${line ? ' and a line' : ''}`)
+      assertParity(await pinnedReveals('StandIn', p, { fps: 30, seconds: 5, blocks: true }), hfReveals(page, { fps: 30, tokens: p.tokens, seconds: 5 }), `${n} panes${line ? ' and a line' : ''}`)
       const plan = revealPlan(p, p.tokens).words
       assert.deepEqual(hfReveals(page, { fps: 30, tokens: p.tokens, seconds: 5 }).words.map(w => w.text), plan.map(w => w.text))
     }

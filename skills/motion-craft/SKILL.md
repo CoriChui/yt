@@ -5,7 +5,7 @@ description: The look of designed motion in numbers, the shared kit to build it 
 
 # Motion craft
 
-Load this before you touch a motion scene. The look is written in numbers (numbers.md), the pieces are in the kit (`tools/motion/src/kit/`), and the mistakes that have already happened are in known-mistakes.md. Build from those. Do not invent a scene alone from adjectives.
+Load this before you touch a motion scene. The look is written in numbers (numbers.md), the pieces are in the kit (`tools/motion/hf/_shared/`), and the mistakes that have already happened are in known-mistakes.md. Build from those. Do not invent a scene alone from adjectives.
 
 ## Where the numbers come from, and how far to trust them
 
@@ -16,8 +16,9 @@ They were measured frame by frame on 15 moments from four reference videos and o
 - `tools/motion/lib/kit/tokens.mjs`: the number table (`TOKENS`), `durFor(frac)`, `driftRate`, `mergeTokens`.
 - `tools/motion/lib/kit/ease.mjs`: one curve per kind of move (`EASE`), `ramp`, `mv`.
 - `tools/motion/lib/kit/timing.mjs`: `chain` (overlap sequencer), `crowd`, `onVoice`, `holdFor`, `bump`, `creep`, `dimLevel`, `markK`.
-- `tools/motion/src/kit/kit.tsx`: `Stage` (backdrop, optional drift, grain), `Surface`, `Enter` by kind, `Words` (blur to sharp, tracked, letters), `Wire` (draws, then travelling dots), `Mark` (dim and mark), `MotionBlur`, `Grain`.
-- `tools/motion/src/kit/transitions.tsx`: `Push`, `Iris`, `Carry`, `Camera` and `Layer`. Maths in `tools/motion/lib/kit/transition-math.mjs`.
+- `tools/motion/hf/_shared/kit.mjs`: the page and its pieces as plain HTML with every start time as a `data-*` attribute: `kitPage` (backdrop, optional drift, grain), `surfaceHtml`, `enterAttrs` (an entrance by kind), `wordsHtml` (blur to sharp, tracked), `headingHtml`.
+- `tools/motion/hf/_shared/kit-browser.mjs`: the one browser script that turns those attributes into tweens on a paused GSAP timeline, with the numbers and curves above.
+- `tools/motion/lib/kit/transition-math.mjs`: the maths of `push`, `iris`, `carry` and `camera` transitions. No scene draws them yet; a transition shot is a new HyperFrames scene built on this maths.
 
 A scene is a function of `t` (seconds since its shot started). No wall clock, no random, no `Date`. Sizes are in the 1920 x 1080 design box.
 
@@ -29,11 +30,11 @@ A scene is a function of `t` (seconds since its shot started). No wall clock, no
 4. One curve per kind of move (numbers.md, "Easing"). Opacity is linear, never a spring. Only small tiles overshoot. Wipes, slides, morphs and text land flat.
 5. Stagger is not one number. Letters one frame apart. Words on the voice (`onVoice`). Three to five siblings 0.33 s apart. A crowd (over 20) all done in about a second (`crowd`).
 6. Text the viewer must read stays up for `holdFor(words)`. This is the framework's one reading-time number (`tools/core/lib/reading.mjs`, config `story.thresholds`). The 0.4 s plus 0.33 s a word you may see in the reference notes is how long text sits in fast showcase reels. Never use it as a hold.
-7. A hold stays still. There is no idle drift: `motion.drift` and `motion.peakDrift` are 0 by default, and nothing may ask for more than the cap a channel sets. A deliberate camera move between ideas is fine (the `Camera` transition, with a cause, in the transition budget). A faint glow behind one hero object is fine.
+7. A hold stays still. There is no idle drift: `motion.drift` and `motion.peakDrift` are 0 by default, and nothing may ask for more than the cap a channel sets. A deliberate camera move between ideas is fine (a `camera` transition, with a cause, in the transition budget). A faint glow behind one hero object is fine.
 8. Dim-and-mark is for designed text holds only: the old line drops to about 30 percent while the new one lights, in the same frame. On footage a highlight stays an underline (docs/decisions/0003).
 9. A hard cut is the default. A transition needs a cause (what became what) and counts against the video's budget (config `motion.transitions.budget`, 3). Declare it in the shot: `"transition": { "type": "iris", "cause": "the click" }`. `transitionProblems` checks it.
 10. One backdrop for every shot in the video. Colours come from the theme (`look.motion`), never from a literal in a scene. No episode colours as defaults: the neutral dark is the default, a channel sets its own.
-11. Depth is CSS: a lighter step per level, a 1 px inner highlight, layered shadow, light from the top left, a light grain. No Three.js in a Remotion scene, no glow on more than one object in a frame, no gradient orbs. A real 3D shot is a HyperFrames scene and follows `skills/3d/`.
+11. Depth, where a look asks for it, is CSS: a lighter step per level, a 1 px inner highlight, layered shadow, light from the top left, a light grain. No three.js outside a 3D shot, no glow on more than one object in a frame, no gradient orbs. A real 3D shot is a HyperFrames scene and follows `skills/3d/`.
 12. Motion never adds, reorders or implies anything the footage and the record do not show. A made-up picture says "illustration" in its own heading.
 
 ## Idea first

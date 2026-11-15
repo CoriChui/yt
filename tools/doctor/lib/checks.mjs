@@ -148,16 +148,7 @@ export function checkDtd(dtd, sha256Of) {
   return ok('FCPXML DTD', dtd.file)
 }
 
-// Remotion draws only a shot that says "engine": "remotion" (the way back until it is removed), so a missing or off-pin
-// install is a warning. HyperFrames is the default engine: see checkHyperframes.
-export function checkRemotion(pinned, installed) {
-  if (!installed) return warn('remotion', 'not installed in tools/motion (only a shot that says "engine": "remotion" needs it)', 'run ./install')
-  if (installed !== pinned) return warn('remotion', `${installed} installed, ${pinned} pinned (only a shot that says "engine": "remotion" needs it)`, 'run ./install (npm ci in tools/motion)')
-  return ok('remotion', installed)
-}
-
-// engine is checkEngine()'s answer: { ok, version, chrome, problems }. HyperFrames draws every shot that does not say "engine":
-// "remotion", so a CLI that is missing, does not start or is off its pin is a failure. A missing Chrome is a warning: the first
+// engine is checkEngine()'s answer: { ok, version, chrome, problems }. HyperFrames draws every shot, so a CLI that is missing, does not start or is off its pin is a failure. A missing Chrome is a warning: the first
 // render fetches it.
 export function checkHyperframes(engine) {
   if (!engine.ok) {

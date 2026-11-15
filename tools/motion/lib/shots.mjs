@@ -1,8 +1,8 @@
 // What one shot of the motion list gives its scene, before media are resolved: the composition's
 // defaults, the shot's own props, the look from config (theme, unless the shot has its own) and the
 // frame from the cut list (format), the kit tokens from config motion and the voice's word times, so every scene matches the timeline it goes into.
-// The backdrop (look.motion.backdrop) rides in the theme. A HyperFrames shot's own theme is merged over look.motion,
-// so its look never needs fallback colours; a Remotion shot keeps its theme as given.
+// The backdrop (look.motion.backdrop) rides in the theme. A shot's own theme is merged over look.motion,
+// so its look never needs fallback colours.
 
 import { timesProp } from '../../audio/lib/word-times.mjs'
 import { beatFrames, rawSpan } from '../../roughcut/lib/timeline.mjs'
@@ -37,7 +37,7 @@ function mergeDeep(base, over) {
 // IntoTheScreen keeps the look as it was: the spec leaves it out of the phase-out
 const OVERLAY_SKIP = new Set(['IntoTheScreen'])
 
-/** The overlay (look.motion.hf without its note) a shot takes, or null: a Remotion shot (an explicit "engine": "remotion") and IntoTheScreen take none. */
+/** The overlay (look.motion.hf without its note) a shot takes, or null: IntoTheScreen takes none. */
 function overlayFor(shot, comp, motion) {
   if (!isHfShot(shot) || OVERLAY_SKIP.has(comp)) return null
   const { why, ...overlay } = isObj(motion.hf) ? motion.hf : {}
@@ -46,8 +46,8 @@ function overlayFor(shot, comp, motion) {
 
 /**
  * The look a shot draws with. look.motion.hf (the 06 Test run stage the owner picked on 2026-11-15) is laid over look.motion
- * for a HyperFrames kit shot, then the shot's own theme on top. A Remotion shot and IntoTheScreen never see the overlay, so
- * their props stay as they were. `grain` in the overlay is a token, not a look colour: it is read by shotProps and kept out
+ * for a HyperFrames kit shot, then the shot's own theme on top. IntoTheScreen never sees the overlay, so
+ * its props stay as they were. `grain` in the overlay is a token, not a look colour: it is read by shotProps and kept out
  * of the theme.
  */
 export function lookFor(shot, comp, motion) {
@@ -60,7 +60,7 @@ export function lookFor(shot, comp, motion) {
 /**
  * The shot's token table. A HyperFrames kit shot takes the overlay's grain (0 on the 06 stage) over the config's, whether the
  * table comes from config (flat keys or motion.tokens) or from the shot's own tokens; only a grain the shot's own tokens name
- * wins over it. Remotion and IntoTheScreen keep the config's grain.
+ * wins over it. IntoTheScreen keeps the config's grain.
  */
 function tokensOf(shot, comp, props, config) {
   const base = props.tokens ?? tokensFromConfig(config.motion)

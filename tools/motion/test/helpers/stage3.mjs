@@ -1,5 +1,5 @@
 // Shared bits of the stage 3 tests: a real picture and clip in a temp folder, scene contexts, and number readers for
-// Remotion markup and HyperFrames pages.
+// pinned markup and HyperFrames pages.
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -42,6 +42,6 @@ const num = v => (v === undefined ? undefined : Number.parseFloat(v))
 /** The number in a css value like "12.5px" or "-3deg", undefined when there is none. */
 export const px = num
 
-/** The Remotion markup of one frame as parsed elements (the same reader as the HyperFrames pages). */
+/** The pinned markup of one frame as parsed elements (the same reader as the HyperFrames pages). */
 export const domOf = html => parseDom(html)
 export { styleOf, parseDom }

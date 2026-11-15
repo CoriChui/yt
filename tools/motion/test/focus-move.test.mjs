@@ -1,31 +1,26 @@
-// The Focus move without Remotion (lib/focus-move.mjs) gives, on every frame, what the Remotion Focus draws: the camera,
-// the push-in, the covers and blurs, the pane dim, the spot boxes and the underline, and the pop card. The Remotion side
-// is the real src/Focus.tsx rendered to markup frame by frame (test/helpers/reveal-parity.mjs).
+// The Focus move (lib/focus-move.mjs) gives, on every frame, what the old Focus scene drew: the camera, the push-in, the
+// covers and blurs, the pane dim, the spot boxes and the underline, and the pop card. The expected side is that scene's
+// markup frame by frame, pinned from the last run before it was removed (test/helpers/reveal-parity.mjs, fixtures/parity).
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
+import fs from 'node:fs'
 import { test } from 'node:test'
 
 import { focusDraw, popAt } from '../lib/focus-move.mjs'
 import { spring } from '../lib/kit/spring.mjs'
-import { remotionFrames } from './helpers/reveal-parity.mjs'
+import { pinnedFrames } from './helpers/reveal-parity.mjs'
 import { parseDom } from './helpers/hf-frames.mjs'
 import { FOCUS_CASES } from './helpers/focus-cases.mjs'
 
-const require = createRequire(import.meta.url)
 const slow = { timeout: 240000 }
 const FPS = 30
 const W = 1920
 const H = 1080
 
-test('spring matches the Remotion spring on whole and part frames, for the pop and the default configs', () => {
-  const remotion = require('remotion')
-  for (const config of [{ damping: 9, stiffness: 190, mass: 0.7 }, {}, { damping: 30, stiffness: 100, mass: 1 }]) {
-    for (const fps of [30, 60]) {
-      for (let f = -2; f <= 70; f += 0.37) {
-        const want = remotion.spring({ frame: f, fps, config })
-        assert.ok(Math.abs(spring(f, fps, config) - want) < 1e-9, `frame ${f} at ${fps} fps, ${JSON.stringify(config)}: ${spring(f, fps, config)} vs ${want}`)
-      }
-    }
+test('spring matches the pinned values of the old spring on whole and part frames, for the pop and the default configs', () => {
+  const pins = JSON.parse(fs.readFileSync(new URL('./fixtures/spring-pins.json', import.meta.url), 'utf8'))
+  assert.equal(pins.length, 6)
+  for (const { config, fps, pts } of pins) {
+    for (const [f, want] of pts) assert.ok(Math.abs(spring(f, fps, config) - want) < 1e-9, `frame ${f} at ${fps} fps, ${JSON.stringify(config)}: ${spring(f, fps, config)} vs ${want}`)
   }
 })
 
@@ -34,8 +29,8 @@ const close = (a, b, label, tol = 1e-4) => assert.ok(Math.abs(a - b) <= tol, `${
 const box = st => ({ x: num(st.left), y: num(st.top), w: num(st.width), h: num(st.height) })
 const numsOf = s => (String(s).match(/-?\d*\.?\d+(?:e[-+]?\d+)?/g) ?? []).map(Number)
 
-/** What one frame of Remotion Focus markup draws, read from its tags. */
-function remotionDraw(html) {
+/** What one pinned frame of the old Focus markup draws, read from its tags. */
+function pinnedDraw(html) {
   const els = parseDom(html)
   const style = e => e.style
   const cam = els.find(e => style(e)['transform-origin'] === '0 0')
@@ -67,10 +62,10 @@ const sameBoxes = (a, b, label) => {
 
 async function assertFocusParity(props, label) {
   const p = { theme: undefined, format: { width: W, height: H, fps: FPS }, video: 'v.mp4', fit: { x: 0, y: 0, w: W, h: H }, ...props }
-  const frames = await remotionFrames('Focus', p, { fps: FPS, seconds: p.seconds })
+  const frames = await pinnedFrames('Focus', p, { fps: FPS, seconds: p.seconds })
   frames.forEach((html, f) => {
     const t = f / FPS
-    const want = remotionDraw(html)
+    const want = pinnedDraw(html)
     const got = focusDraw(p, t, { width: W, height: H })
     const at = `${label}, frame ${f}`
     close(got.dz, want.dz, `${at} dz`)
@@ -106,6 +101,6 @@ async function assertFocusParity(props, label) {
   })
 }
 
-test('every Focus case draws the Remotion Focus frame on every frame', slow, async () => {
+test('every Focus case draws the pinned Focus frame on every frame', slow, async () => {
   for (const [label, props] of FOCUS_CASES) await assertFocusParity(props, label)
 })

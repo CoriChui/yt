@@ -1,27 +1,26 @@
-// The Notes shot on HyperFrames: its prop checks (the Remotion Notes checks plus the heading, glyph and sheet-rows-at-this-face
-// rules), the sheets' tilt, slide and fade, the marker and the divider frame by frame against the Remotion Notes, and the
+// The Notes shot on HyperFrames: its prop checks (the pinned Notes checks plus the heading, glyph and sheet-rows-at-this-face
+// rules), the sheets' tilt, slide and fade, the marker and the divider frame by frame against the pinned Notes, and the
 // covered text.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import { build, notesFitProblems, revealPlan } from '../hf/Notes/scene.mjs'
-import { assertParity, hfReveals, remotionFrames, remotionReveals } from './helpers/reveal-parity.mjs'
+import { assertParity, hfReveals, pinnedFrames, pinnedReveals, assertPinned } from './helpers/reveal-parity.mjs'
 import { hfFrames } from './helpers/hf-frames.mjs'
 import { ctxOf, domOf, full, px } from './helpers/stage3.mjs'
 import { sceneProblems } from '../lib/props.mjs'
 
 const slow = { timeout: 240000 }
-const hf = props => sceneProblems('Notes', props, { engine: 'hyperframes' })
-const remotion = props => sceneProblems('Notes', props)
+const hf = props => sceneProblems('Notes', props)
 const mono = { ...full({}).theme, font: "'Martian Mono', Menlo, monospace", mono: "'Martian Mono', Menlo, monospace" }
 const PAGE = { file: 'notes.md', lines: ['hello world', 'the key is sk-1234 here'], glow: 'world' }
 const TWO = [PAGE, { file: 'b.md', lines: ['second page'], glow: 'second' }]
 
-test('HF_CHECKS.Notes gives the same problems as CHECKS.Notes, plus the heading rules, missing glyphs and rows at this face', () => {
+test('HF_CHECKS.Notes gives the pinned problems of the base Notes check for every shape, plus the heading rules, missing glyphs and rows at this face', () => {
   const shapes = [{ pages: [PAGE] }, {}, { pages: [] }, { pages: [PAGE, PAGE, PAGE] }, { pages: [{ lines: 'x' }] }, { pages: [{ lines: [] }] }, { pages: [{ ...PAGE, from: 'top' }] },
     { pages: [{ ...PAGE, glow: 'missing' }] }, { pages: [{ ...PAGE, from: 'left' }, { ...PAGE, from: 'left' }] }, { pages: [PAGE], cover: 'x' }, { pages: [PAGE], cover: ['a', 'b'] },
     { pages: [{ lines: Array.from({ length: 40 }, (_, i) => `line ${i}`) }] }]
-  for (const s of shapes) assert.deepEqual(hf(full(s)), remotion(full(s)), JSON.stringify(s))
+  for (const s of shapes) assertPinned(`Notes ${JSON.stringify(s)}`, hf(full(s)))
   for (const ok of [{ heading: '' }, { heading: null }, { heading: '  ' }, { heading: 'Real files' }]) assert.deepEqual(hf(full({ pages: [PAGE], ...ok })), [], JSON.stringify(ok))
   assert.deepEqual(hf(full({ pages: [PAGE], heading: 7 })), ['Notes: heading is text (leave it out, or write "", for no heading)'])
   assert.deepEqual(hf(full({ pages: [{ file: 'a 🚀', lines: ['ok', 'go ✨'] }] })), [
@@ -31,15 +30,14 @@ test('HF_CHECKS.Notes gives the same problems as CHECKS.Notes, plus the heading 
 })
 
 test('Notes refuses a page whose rows no longer fit the sheet at this face, naming the page once', () => {
-  // 11 lines of 44 characters: one row each in a 49-character row (Remotion's mono), two each at the wider face
+  // 11 lines of 44 characters: one row each in a 49-character row (the pinned scene's mono), two each at the wider face
   const lines = Array.from({ length: 11 }, () => 'word '.repeat(9).trim())
   const props = { pages: [{ file: 'f.md', lines }] }
-  assert.deepEqual(remotion(full(props)), [])
   const bad = notesFitProblems(props, mono)
   assert.equal(bad.length, 1)
   assert.match(bad[0], /^pages\[0\] has 22 rows and the sheet holds 12 at this face's width: cut lines$/)
   assert.deepEqual(hf({ ...full(props), theme: mono }).map(m => m.replace(/^Notes: /, '')), bad)
-  // already over Remotion's own limit: one message, not two
+  // already over the pinned scene's own limit: one message, not two
   const huge = { pages: [{ lines: Array.from({ length: 40 }, (_, i) => `line ${i}`) }] }
   assert.equal(hf({ ...full(huge), theme: mono }).length, 1)
 })
@@ -59,7 +57,7 @@ const sheets = html => {
 async function frames(props, label, seconds = 4) {
   const p = full(props, { seconds })
   const page = (await build(p, ctxOf(p))).files['index.html']
-  const want = (await remotionFrames('Notes', p, { fps: 30, seconds })).map(sheets)
+  const want = (await pinnedFrames('Notes', p, { fps: 30, seconds })).map(sheets)
   const op = e => e.opacity ?? Number(e.style.opacity ?? 1)
   const got = await hfFrames(page, { tokens: p.tokens, fps: 30, seconds }, els => ({
     sheets: p.pages.map((_, i) => ({ rot: els.find(e => e.id === `sheet${i}`).rotation ?? 0, opacity: op(els.find(e => e.id === `enter${i}`)), x: els.find(e => e.id === `enter${i}`).x ?? 0 })),
@@ -70,7 +68,7 @@ async function frames(props, label, seconds = 4) {
   want.forEach((w, f) => {
     const g = got[f]
     w.sheets.forEach((s, i) => {
-      // Remotion draws a sheet from the frame its fade is over 0; before that it is not in the markup
+      // the pinned scene draws a sheet from the frame its fade is over 0; before that it is not in the markup
       seen++
       assert.ok(Math.abs(s.rot - g.sheets[i].rot) < 1e-4, `${label} frame ${f} sheet ${i}: tilt ${s.rot} vs ${g.sheets[i].rot}`)
       assert.ok(Math.abs(s.opacity - g.sheets[i].opacity) < 1e-5, `${label} frame ${f} sheet ${i}: fade ${s.opacity} vs ${g.sheets[i].opacity}`)
@@ -83,7 +81,7 @@ async function frames(props, label, seconds = 4) {
   return want
 }
 
-test('Notes: one sheet comes in, tilts, and lights its phrase on the Remotion frames', slow, async () => {
+test('Notes: one sheet comes in, tilts, and lights its phrase on the pinned frames', slow, async () => {
   const w = await frames({ pages: [PAGE], glowAt: 1 }, 'one sheet')
   assert.ok(w.some(f => f.lit > 0 && f.lit < 100) && w.some(f => f.lit === 100), 'the marker sweeps')
 })
@@ -93,10 +91,10 @@ test('Notes: two sheets from their own sides, with the divider, the default glow
   await frames({ pages: [{ ...TWO[0], from: 'right', at: 0.4 }, { ...TWO[1], from: 'left', at: 1.7 }], glowAt: 2.2 }, 'two sheets, own sides')
 })
 
-test('Notes heading words reveal on the Remotion frames; the plan names the sheets and the marker', slow, async () => {
+test('Notes heading words reveal on the pinned frames; the plan names the sheets and the marker', slow, async () => {
   const p = full({ pages: TWO, heading: 'Real files here', glowAt: 2 })
   const page = (await build(p, ctxOf(p))).files['index.html']
-  assertParity(await remotionReveals('Notes', p, { fps: 30, seconds: 3 }), hfReveals(page, { fps: 30, tokens: p.tokens, seconds: 3 }), 'notes heading')
+  assertParity(await pinnedReveals('Notes', p, { fps: 30, seconds: 3 }), hfReveals(page, { fps: 30, tokens: p.tokens, seconds: 3 }), 'notes heading')
   const plan = revealPlan(p, p.tokens)
   assert.deepEqual(plan.words.map(w => w.text), ['Real', 'files', 'here'])
   assert.deepEqual(plan.marks, [{ what: 'sheet', at: 0.2 }, { what: 'sheet', at: 1 }, { what: 'marker', at: 2 }])

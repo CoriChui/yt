@@ -1,7 +1,7 @@
 // The shared stage of the HyperFrames kit scenes, the node side. It writes plain HTML: the page (embedded faces, the
 // look as CSS variables, the one backdrop, the 1920 x 1080 design box scaled to the frame, grain), and the pieces a
 // scene puts in the design box (words, the heading, a shaded surface, entrances). Positions come from the same geometry
-// helpers as Remotion; every start time is a data-* attribute that kit-browser.mjs turns into a tween.
+// helpers as the scenes use; every start time is a data-* attribute that kit-browser.mjs turns into a tween.
 //
 // The look upgrade lives in surfaceHtml: depth by shading only, from one light direction (DEPTH in look.mjs), every
 // colour a look variable. A surface stays exactly at the box it is given; nothing drifts while it holds.
@@ -33,7 +33,7 @@ export async function kitFiles() {
   return { ...vendor(), ...fontFiles(), 'vendor/yt-kit.js': bundle }
 }
 
-// the grain tile of the Remotion kit (seed 3): grey noise, laid over the frame in overlay at tokens.grain
+// the grain tile (seed 3): grey noise, laid over the frame in overlay at tokens.grain
 const GRAIN_TILE = `url("data:image/svg+xml;utf8,${encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='256' height='256'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' seed='3' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='256' height='256' filter='url(#n)'/></svg>")}")`
 
 /** `;font-stretch:112.5%` for a face the look always draws at one width (Martian Mono), else nothing */
@@ -93,7 +93,7 @@ ${script}`
 }
 
 /**
- * Words that arrive one after another, as the Remotion Words: the text split on single spaces, one span a word, word i
+ * Words that arrive one after another,: the text split on single spaces, one span a word, word i
  * starting at `starts[i]`, else at `at + i * step`. Text is escaped, so it shows as typed.
  */
 export function wordsHtml(text, { at = 0, starts, step = 0.07 } = {}) {
@@ -130,7 +130,7 @@ const LIT_AT = `${r2(50 + toLight.x * 50)}% ${r2(50 + toLight.y * 50)}%`
  * it: one hero a shot. Pass the shot's `look`: a look with no light, shadow or glow (the 06 stage) gets a flat fill, with
  * each of those parts left out on its own; no `look` is the shaded surface. `layer` 1 is --c-panel, 2 the second layer
  * --c-panel-hi (flat only; a shaded surface is always the panel). `enter` takes enterAttrs' options; it scales about the
- * design-box centre, like the Remotion Enter.
+ * design-box centre.
  */
 export function surfaceHtml(box, { level = 2, radius = 20, hero = false, layer = 1, look, enter, inner = '', attrs = '', cls = '', dashed = false, overflow, extraStyle = [] } = {}) {
   const lv = DEPTH.levels[level - 1]
@@ -163,7 +163,7 @@ export function surfaceHtml(box, { level = 2, radius = 20, hero = false, layer =
 }
 
 /**
- * The heading band of the Remotion Heading (a text shadow only when the look has a shadow colour): small tracked capitals centred between 160 and 1760 at HEADING.top (shrunk to one row when long, see headingFit), coming
+ * The heading band (a text shadow only when the look has a shadow colour): small tracked capitals centred between 160 and 1760 at HEADING.top (shrunk to one row when long, see headingFit), coming
  * in as a label (a short rise, blur to sharp) with its words from `at`, 0.05 apart. Empty for no heading or a blank one.
  */
 export function headingHtml(heading, { at = 0.1, look } = {}) {

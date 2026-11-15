@@ -135,16 +135,6 @@ test('checkDtd wants the pinned DTD with the right checksum', () => {
   assert.match(missing.fix, /\.\/install/)
 })
 
-import { checkRemotion } from '../lib/checks.mjs'
-
-test('checkRemotion only warns when the installed Remotion is not the pinned one: it is the opt-in way back, not the default engine', () => {
-  assert.equal(checkRemotion('4.0.530', '4.0.530').level, 'ok')
-  const off = checkRemotion('4.0.530', '4.0.531')
-  assert.equal(off.level, 'warn')
-  assert.match(off.fix, /\.\/install/)
-  assert.equal(checkRemotion('4.0.530', null).level, 'warn')
-})
-
 import { checkObs, checkObsKeychain, checkObsReach, checkScreenRecording } from '../lib/checks.mjs'
 
 test('checkObs wants OBS 30.2 or newer, for chapter markers', () => {

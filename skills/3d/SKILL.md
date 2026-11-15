@@ -16,7 +16,7 @@ Every number below is a start value. If the owner's eye and a number disagree, t
 ## When to use 3D
 
 - A 3D shot needs a reason from the record: real footage on a device, real data as an object, a real line lifted out of a real terminal. A made-up 3D picture says "illustration" in its heading.
-- Everything else stays a Remotion scene, where depth is CSS (`skills/motion-craft/SKILL.md`, rule 11).
+- Every other shot is a flat HyperFrames scene, where depth is CSS (`skills/motion-craft/SKILL.md`, rule 11).
 - Write the idea first (`docs/how-to/design-a-motion-shot.md`): one sentence, three visual ideas, the pick and why, the hero.
 - "Into the screen" is for the launch moment, at most once a video. The other signature shots are in [signature-shots.md](signature-shots.md).
 

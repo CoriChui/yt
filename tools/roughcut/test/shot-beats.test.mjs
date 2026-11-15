@@ -23,14 +23,12 @@ test('a shot with no beat is linked to the beat whose media is its output file, 
   assert.deepEqual([...shotsByBeat([{ name: 'nothing' }], cut.beats, cut.media).keys()], [])
 })
 
-test('a shot with no beat that renders to a graphic beat enters its fingerprint: an engine change makes the beat stale', () => {
+test('a shot with no beat that renders to a graphic beat enters its fingerprint, an old remotion engine hashed as hyperframes', () => {
   const hf = beatHashes(cut, { motion: { shots: [lines] } })
-  const remotion = beatHashes(cut, { motion: { shots: [{ ...lines, engine: 'remotion' }] } })
+  const old = beatHashes(cut, { motion: { shots: [{ ...lines, engine: 'remotion' }] } })
   const none = beatHashes(cut, { motion: null })
   assert.notEqual(hf[1], none[1], 'the shot counts')
-  assert.notEqual(hf[1], remotion[1], 'its engine counts')
-  assert.equal(hf[0], remotion[0])
-  assert.equal(hf[2], remotion[2])
+  assert.deepEqual(old, hf, 'a shot that says remotion is drawn by HyperFrames, so it hashes the same')
   const props = beatHashes(cut, { motion: { shots: [{ ...lines, props: { ...lines.props, seconds: 5 } }] } })
   assert.notEqual(props[1], hf[1], 'its props count')
 })

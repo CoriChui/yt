@@ -24,7 +24,7 @@ import { lookFor } from '../motion/lib/shots.mjs';
 
 import { readCut } from './lib/cut.mjs';
 import { cropFilter, cropStamp } from './lib/screen.mjs';
-import { fillCam, fitRect, focusEngine, plan, readFx, rowGrid, snapCam } from './lib/focus.mjs';
+import { fillCam, fitRect, namesRetiredEngine, plan, readFx, rowGrid, snapCam } from './lib/focus.mjs';
 import { readCaptions, wordStart } from './lib/qa-voice.mjs';
 import { coverOf, inkSpan, paneOf, regionOf, snapToInk } from './lib/ink.mjs';
 import { ocrBoxes, ocrVersion } from './lib/ocr.mjs';
@@ -48,15 +48,15 @@ export const focusDir = (config) => path.join(config.paths.output, 'focus');
  * the beat's number: a beat that changes never picks up another beat's render, and inserting or removing
  * a beat doesn't rename (and so re-render) every beat after it.
  */
-export const focusFile = (dir, beat) => path.join(dir, `${nameOf(beat, focusEngine(beat.fx) === 'hyperframes' ? ['hyperframes'] : [])}.mp4`);
+export const focusFile = (dir, beat) => path.join(dir, `${nameOf(beat, ['hyperframes'])}.mp4`);
 
 /**
- * The name of a beat's work files (its cut clip, sample frames, OCR and ink caches): the Remotion render name, the same for
- * both engines, so the clip is cut and read once. fx.engine is left out, so naming the engine never renames them.
+ * The name of a beat's work files (its cut clip, sample frames, OCR and ink caches): the name an earlier render had before the
+ * engine joined the hash, so the clip is cut and read once. fx.engine is left out, so naming the engine never renames them.
  */
 export const workKey = (beat) => nameOf(beat, []);
 
-// a HyperFrames render adds its engine to the hash; a Remotion render keeps the name it always had (Resolve may point at it)
+// a render adds its engine to the hash; the work files keep the name they always had (Resolve may point at an older render)
 function nameOf(beat, extra) {
   const { engine, ...fx } = beat.fx ?? {};
   const h = crypto.createHash('sha1').update(JSON.stringify([VERSION, beat.src, beat.inSec, beat.durSec, beat.speed ?? 1, beat.fx ? fx : beat.fx, ...extra])).digest('hex').slice(0, 8);
@@ -64,12 +64,12 @@ function nameOf(beat, extra) {
 }
 
 /**
- * The stage a focus shot stands on: { engine, shot, backdrop, edge }. A HyperFrames shot takes the look it renders with
+ * The stage a focus shot stands on: { engine, shot, backdrop, edge }. A shot takes the look it renders with
  * (look.motion with its hf overlay, the 06 stage), so its shot box and fades match its backdrop; shot is what the shot
- * entry carries ({ engine }, written out for Remotion too: a shot with no engine is HyperFrames).
+ * entry carries ({ engine }).
  */
 export function focusStage(config, fx) {
-  const engine = focusEngine(fx);
+  const engine = 'hyperframes';
   const shot = { engine };
   const backdrop = backdropOf(lookFor(shot, 'Focus', config.look.motion).backdrop);
   return { engine, shot, backdrop, edge: edgeColor(backdrop) };
@@ -110,8 +110,8 @@ export function pickFocus(dir, beat) {
   const file = focusFile(dir, beat);
   const all = currentKeys(dir);
   const pick = pickRender(file, all ? (all[path.basename(file, '.mp4')] ?? null) : null);
-  if (pick || focusEngine(beat.fx) !== 'hyperframes') return pick;
-  // no HyperFrames render yet: the Remotion render made before Focus moved engines stands in, never as current, so the beat
+  if (pick) return pick;
+  // no render yet: a render made before the engine joined the file name stands in, never as current, so the beat
   // keeps its covers and blurs and shows up in "run yt cut focus"
   const old = pickRender(path.join(dir, `${workKey(beat)}.mp4`), null);
   return old ? { ...old, stale: true } : null;
@@ -266,6 +266,10 @@ export async function focus({ root, config, file: listFile, raw }, { only = null
   const report = [];
   const frames = [];
   const jobs = [];
+
+  // an fx that still says "remotion" is drawn by HyperFrames: one note for the whole list, naming the beats
+  const retired = cut.beats.map((b, i) => (b.kind === 'clip' && namesRetiredEngine(b.fx) ? i + 1 : null)).filter((n) => n !== null);
+  if (retired.length) console.error(`note: beat${retired.length > 1 ? 's' : ''} ${retired.join(', ')} say fx.engine "remotion". Remotion is gone, so HyperFrames draws ${retired.length > 1 ? 'them' : 'it'}; delete the engine line. An approval made on the old render is stale.`);
 
   // two beats with the same clip and fx would share one render file: refuse rather than mix them up
   const owner = new Map();

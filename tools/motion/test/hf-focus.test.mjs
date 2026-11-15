@@ -1,5 +1,5 @@
 // The HyperFrames Focus page, run through real GSAP frame by frame, draws what lib/focus-move.mjs says for every frame
-// (and so what the Remotion Focus draws, test/focus-move.test.mjs): camera, push-in, blurs, covers, pane dim, underline,
+// (and so what the pinned Focus draws, test/focus-move.test.mjs): camera, push-in, blurs, covers, pane dim, underline,
 // ring and pop card. Also the clip tag, the draft scale, the sound it hands back, and HF_CHECKS.Focus.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
@@ -109,14 +109,14 @@ test('a clip the shot does not carry is a plain sentence', async () => {
 })
 
 test('HF_CHECKS.Focus names a missing clip, fit or samples, a rate out of range and an unknown kind', () => {
-  const bad = props => sceneProblems('Focus', props, { engine: 'hyperframes' })
+  const bad = props => sceneProblems('Focus', props)
   assert.deepEqual(bad({ video: CLIP, fit: { x: 0, y: 0, w: 10, h: 10 }, samples: [] }), [])
   assert.deepEqual(bad({}), ['Focus: needs video ("file:~/clip.mp4")', 'Focus: fit needs x, y, w and h (frame pixels)', 'Focus: samples is a list'])
   assert.deepEqual(bad({ video: CLIP, fit: { x: 0, y: 0, w: 10, h: 10 }, samples: [], rate: 20 }), ['Focus: rate is a number from 0.1 to 10'])
   assert.deepEqual(bad({ video: CLIP, fit: { x: 0, y: 0, w: 10, h: 10 }, samples: [], kind: 'glow' }), ['Focus: kind is one of fail, point, pass, quote, number'])
 })
 
-test('no grain over the footage, whatever grain the tokens carry (the Remotion Focus had none)', async () => {
+test('no grain over the footage, whatever grain the tokens carry (the pinned Focus had none)', async () => {
   const p = propsOf({ seconds: 1, samples: [sample(0)] })
   p.tokens = { ...p.tokens, grain: 0.05 }
   const html = await pageOf(p)

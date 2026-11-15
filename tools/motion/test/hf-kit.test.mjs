@@ -152,7 +152,7 @@ test('kitPage stops with the look sentence for a system face', () => {
 
 test('kitPage draws the lib backdrop with its edge colour, the grid when it is on, and grain only above 0', () => {
   const html = kitPage(ctx())
-  assert.ok(html.includes('background:radial-gradient(ellipse 46.9% 75% at 50% 45%, rgb(38,39,43) 0%'), 'the Remotion Backdrop gradient')
+  assert.ok(html.includes('background:radial-gradient(ellipse 46.9% 75% at 50% 45%, rgb(38,39,43) 0%'), 'the pinned Backdrop gradient')
   assert.ok(html.includes('rgb(21, 22, 24)'), 'with the flat edge colour under it')
   assert.ok(!html.includes('id="grid"'), 'the grid is off by default')
   assert.ok(html.includes('<div id="grain"></div>'))
@@ -186,7 +186,7 @@ test('wordsHtml: one span per word with its start, escaped, stepping where no st
   const spans = [...html.matchAll(/<span class="w" data-at="([^"]*)">([^<]*)<\/span>/g)]
   assert.deepEqual(spans.map(m => m[1]), ['1', '1.5', '2', '2.5'])
   assert.deepEqual(spans.map(m => m[2]), ['a', '&lt;b&gt;', '&amp;', '&quot;c&quot;'])
-  assert.equal(html, spans.map(m => m[0]).join(' '), 'words are joined by one space, like the Remotion Words')
+  assert.equal(html, spans.map(m => m[0]).join(' '), 'words are joined by one space, like the pinned Words')
   // given starts win; a word without one steps from `at` by its own index
   const own = [...wordsHtml("it's done now", { at: 2, starts: [0.4, undefined, 3] }).matchAll(/data-at="([^"]*)">([^<]*)</g)]
   assert.deepEqual(own.map(m => [m[1], m[2]]), [['0.4', 'it&#39;s'], [String(2 + 0.07), 'done'], ['3', 'now']])
@@ -220,7 +220,7 @@ test('surfaceHtml keeps the box: left, top, width and height are the box, and no
   assert.ok(surfaceHtml(box, { hero: true }).includes('var(--glow)'))
   assert.ok(!surfaceHtml(box).includes('var(--glow)'))
   assert.ok(surfaceHtml(box, { radius: 28 }).includes('border-radius:28px'))
-  // enter adds the entrance attributes, scaled about the design-box centre like the Remotion Enter
+  // enter adds the entrance attributes, scaled about the design-box centre like the pinned Enter
   const [e] = elements(surfaceHtml(box, { enter: { at: 0.05, dy: 24, scale: 0.97 } }))
   assert.deepEqual(e.dataset, { enter: 'card', at: '0.05', dx: '0', dy: '24', scale: '0.97' })
   assert.ok(e.style.includes(`transform-origin:${960 - 160}px ${540 - 123}px`))
@@ -372,7 +372,7 @@ test('with real GSAP, a frame is the same whatever was seen before it: an entran
   }
 })
 
-test('with real GSAP, a show lands on the frame exactly at its time, like the Remotion closing quote mark (t >= s)', async () => {
+test('with real GSAP, a show lands on the frame exactly at its time, like the pinned closing quote mark (t >= s)', async () => {
   const { gsap } = await import('gsap')
   for (const [s, f] of [[0.4, 12], [1.2, 36], [0.1, 3]]) {
     // a fresh page, then the frames seeked in order; the opacity after the last one
@@ -417,7 +417,7 @@ test('a hold stays still: after the last reveal only grain steps are scheduled, 
   assert.ok(calls.filter(c => c.at > last).every(isGrain), 'only grain after the last reveal')
   const design = root.els.find(e => e.id === 'design')
   assert.equal(on(calls, design).length, 0, 'the design box never moves with the default tokens')
-  // a channel drift is the Remotion plain-hold formula: through scale s in the middle of the shot
+  // a channel drift is the pinned plain-hold formula: through scale s in the middle of the shot
   const drifting = mergeTokens({ drift: { rate: 0.01, peak: 0.01 } })
   const r = run(kitPage(ctx({ width: 1280, height: 720, seconds: 4 }), { body, tokens: drifting }), drifting, { fps: 30, seconds: 4 })
   const dd = on(r.calls, r.root.els.find(e => e.id === 'design'))

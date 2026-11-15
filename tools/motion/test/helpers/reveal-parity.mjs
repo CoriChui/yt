@@ -1,14 +1,14 @@
-// The reveal-parity probe (test only). It measures when each word of a real Remotion scene first shows, frame by frame, and
-// reads when a HyperFrames page schedules the same word, so the HyperFrames ports can prove they reveal on the same frames.
-// Remotion side: the scene's .tsx is bundled for node once a process, with `remotion` swapped for a stub that keeps the real
-// package and takes the frame and the video config from a global, then server-rendered at every frame of the shot.
+// The reveal-parity probe (test only). It reads when each word of a scene first shows, frame by frame, from frames pinned
+// in test/fixtures/parity (the markup of the old scene at every frame of a shot, recorded from the last passing run
+// before that engine was removed), and reads when a HyperFrames page schedules the same word, so the HyperFrames scenes
+// keep revealing on the same frames.
 // HyperFrames side: the page's `.w[data-at]` words, the entrances and fades around them, and its `data-lit-at`, read the way
 // the browser script schedules them. On both sides a word's opacity is its own times every parent's, and a frame past the
 // end of the shot is null.
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
+import zlib from 'node:zlib'
+import crypto from 'node:crypto'
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -16,9 +16,6 @@ import { tokensFromConfig } from '../../lib/kit/tokens.mjs'
 import { loadConfig } from '../../../core/lib/project.mjs'
 
 const MOTION = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
-const require = createRequire(path.join(MOTION, 'package.json'))
-const COMPS = ['Card', 'Lines', 'Quote', 'Picture', 'Doodle', 'Deck', 'Notes', 'StandIn', 'Focus']
-const PROBE = '__revealProbe'
 
 /** A word is visible once its fade is past this share of full opacity. */
 export const VISIBLE = 0.002
@@ -49,59 +46,6 @@ let config
 export function sceneProps(props, { fps = 30, seconds } = {}) {
   config ??= loadConfig(null).config
   return { ...props, tokens: tokensFromConfig(config.motion), theme: config.look.motion, format: { width: 1920, height: 1080, fps }, seconds }
-}
-
-const STUB = `export * from 'remotion'
-const probe = () => globalThis.${PROBE}
-export const useCurrentFrame = () => probe().frame
-export const useVideoConfig = () => probe().config
-// media in a server render: a plain tag, and a Sequence that says where it starts (its frame offset)
-import { createElement as h } from 'react'
-export const Img = ({ src, style }) => h('img', { src, style })
-export const OffthreadVideo = ({ src, style }) => h('video', { src, style })
-export const Sequence = ({ from, children }) => h('div', { 'data-seq-from': from }, children)
-`
-const ENTRY = `import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
-${COMPS.map(c => `import { ${c} } from './src/${c}.tsx'`).join('\n')}
-const COMPS = { ${COMPS.join(', ')} }
-export const render = (comp, props) => renderToStaticMarkup(createElement(COMPS[comp], props))
-`
-
-let bundled
-/** The three scenes bundled for node, once a process. The bundle is written to a temp folder, loaded, and removed. */
-function scenes() {
-  bundled ??= (async () => {
-    const esbuild = require('esbuild')
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-reveal-'))
-    const drop = () => fs.rmSync(dir, { recursive: true, force: true })
-    process.once('exit', drop)
-    const swap = {
-      name: 'remotion-probe',
-      setup(b) {
-        b.onResolve({ filter: /^remotion$/ }, a => (a.namespace === 'probe-stub' ? { path: require.resolve('remotion') } : { path: 'remotion', namespace: 'probe-stub' }))
-        b.onLoad({ filter: /.*/, namespace: 'probe-stub' }, () => ({ contents: STUB, loader: 'js', resolveDir: MOTION }))
-      },
-    }
-    const out = path.join(dir, 'scenes.cjs')
-    try {
-      await esbuild.build({
-        stdin: { contents: ENTRY, resolveDir: MOTION, sourcefile: 'reveal-probe-entry.mjs', loader: 'js' },
-        bundle: true,
-        platform: 'node',
-        format: 'cjs',
-        jsx: 'automatic',
-        define: { 'process.env.NODE_ENV': '"production"' },
-        outfile: out,
-        logLevel: 'silent',
-        plugins: [swap],
-      })
-      return require(out)
-    } finally {
-      drop()
-    }
-  })()
-  return bundled
 }
 
 // ---- reading markup
@@ -163,7 +107,7 @@ const opacityOf = el => {
 }
 
 /**
- * The words in one frame of Remotion markup, in page order: leaf `display:inline-block` spans, each with its opacity (its own
+ * The words in one frame of pinned markup, in page order: leaf `display:inline-block` spans, each with its opacity (its own
  * times every parent's) and whether it carries a colour of its own.
  */
 export function markupWords(html) {
@@ -225,36 +169,30 @@ export function anyStretch(words, ref, frame) {
 }
 
 /**
- * When each word of a Remotion scene first shows: the first frame whose opacity (its own times its parents') is over VISIBLE,
+ * When each word of a pinned scene first shows: the first frame whose opacity (its own times its parents') is over VISIBLE,
  * null when it never shows inside the shot, in page order. `lit` is whether the word carries a colour of its own on the last
  * frame (the highlight); `litFrame` is the first frame any word carries one, or null.
  */
-const rendered = new Map()
-/** The static markup of a Remotion scene at every frame of the shot, as a list of strings (kept for the next call with the same arguments). */
-export async function remotionFrames(comp, props, { fps = 30, seconds } = {}) {
-  if (!COMPS.includes(comp)) throw new Error(`remotionFrames: "${comp}" is not one of ${COMPS.join(', ')}`)
-  const total = framesOf(seconds, fps)
-  const key = JSON.stringify([comp, props, fps, seconds])
-  if (!rendered.has(key)) {
-    const { render } = await scenes()
-    const cfg = { width: props.format?.width ?? 1920, height: props.format?.height ?? 1080, fps, durationInFrames: total, id: comp, defaultProps: {}, props }
-    const out = []
-    try {
-      for (let frame = 0; frame < total; frame++) {
-        globalThis[PROBE] = { frame, config: cfg }
-        out.push(render(comp, props))
-      }
-    } finally {
-      delete globalThis[PROBE]
-    }
-    rendered.set(key, out)
-  }
-  return rendered.get(key)
+const PIN_DIR = path.join(MOTION, 'test', 'fixtures', 'parity')
+let defaults
+const pinKey = (comp, props, fps, seconds) => {
+  defaults ??= sceneProps({}, { seconds: 1 })
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+  const p = { ...props }
+  if (same(p.tokens, defaults.tokens)) p.tokens = '<config tokens>'
+  if (same(p.theme, defaults.theme)) p.theme = '<config look>'
+  return `${comp}-${crypto.createHash('sha1').update(JSON.stringify([comp, p, fps, seconds])).digest('hex').slice(0, 10)}`
+}
+/** The pinned markup of a scene at every frame of the shot, as a list of strings. */
+export async function pinnedFrames(comp, props, { fps = 30, seconds } = {}) {
+  const file = path.join(PIN_DIR, `${pinKey(comp, props, fps, seconds)}.json.gz`)
+  if (!fs.existsSync(file)) throw new Error(`no pinned frames for ${comp} at ${seconds} s with these props (${path.basename(file)}): the props or the config look changed since they were recorded`)
+  return JSON.parse(zlib.gunzipSync(fs.readFileSync(file)))
 }
 
-export async function remotionReveals(comp, props, { fps = 30, seconds, blocks = false } = {}) {
+export async function pinnedReveals(comp, props, { fps = 30, seconds, blocks = false } = {}) {
   const total = framesOf(seconds, fps)
-  const frames = (await remotionFrames(comp, props, { fps, seconds })).map(markupWords)
+  const frames = (await pinnedFrames(comp, props, { fps, seconds })).map(markupWords)
   const ref = frames[total - 1]
   const words = ref.map(w => ({ text: w.text, frame: null, lit: w.colour }))
   let litFrame = null
@@ -327,23 +265,40 @@ export function hfReveals(html, { fps = 30, tokens, seconds } = {}) {
 }
 
 /**
- * Fails unless the Remotion and HyperFrames reveals match: the same words in the same order, each on the same frame, the same
- * words lit, and the same `litFrame`. A null (never inside the shot) passes only when it is null on both sides. A Remotion side
+ * Fails unless the pinned and HyperFrames reveals match: the same words in the same order, each on the same frame, the same
+ * words lit, and the same `litFrame`. A null (never inside the shot) passes only when it is null on both sides. A pinned side
  * where no word shows proves nothing, so it fails too.
  */
-export function assertParity(remotion, hf, label) {
-  if (!remotion.words.some(w => w.frame !== null)) assert.fail(`${label}: no word shows inside the shot on Remotion, so there is nothing to compare`)
+export function assertParity(pinned, hf, label) {
+  if (!pinned.words.some(w => w.frame !== null)) assert.fail(`${label}: no word shows inside the shot in the pins, so there is nothing to compare`)
   const out = []
   const shown = w => `"${w.text}"`
-  if (remotion.words.length !== hf.words.length) out.push(`word count: Remotion ${remotion.words.length} [${remotion.words.map(shown).join(' ')}], HyperFrames ${hf.words.length} [${hf.words.map(shown).join(' ')}]`)
+  if (pinned.words.length !== hf.words.length) out.push(`word count: pinned ${pinned.words.length} [${pinned.words.map(shown).join(' ')}], HyperFrames ${hf.words.length} [${hf.words.map(shown).join(' ')}]`)
   else {
-    remotion.words.forEach((r, i) => {
+    pinned.words.forEach((r, i) => {
       const h = hf.words[i]
-      if (r.text !== h.text) out.push(`word ${i}: Remotion ${shown(r)}, HyperFrames ${shown(h)}`)
-      else if (r.frame !== h.frame) out.push(`word ${i} ${shown(r)}: Remotion frame ${r.frame}, HyperFrames frame ${h.frame}`)
-      if (r.text === h.text && r.lit !== h.lit) out.push(`word ${i} ${shown(r)}: lit on Remotion ${r.lit}, on HyperFrames ${h.lit}`)
+      if (r.text !== h.text) out.push(`word ${i}: pinned ${shown(r)}, HyperFrames ${shown(h)}`)
+      else if (r.frame !== h.frame) out.push(`word ${i} ${shown(r)}: pinned frame ${r.frame}, HyperFrames frame ${h.frame}`)
+      if (r.text === h.text && r.lit !== h.lit) out.push(`word ${i} ${shown(r)}: lit in the pins ${r.lit}, on HyperFrames ${h.lit}`)
     })
   }
-  if (remotion.litFrame !== hf.litFrame) out.push(`litFrame: Remotion ${remotion.litFrame}, HyperFrames ${hf.litFrame}`)
+  if (pinned.litFrame !== hf.litFrame) out.push(`litFrame: pinned ${pinned.litFrame}, HyperFrames ${hf.litFrame}`)
   if (out.length) assert.fail(`${label}: the reveals differ\n  ${out.join('\n  ')}`)
+}
+
+/**
+ * Asserts the problems a prop check gives for one shape equal the ones pinned in fixtures/shape-pins-<scene>.json (the label starts
+ * with the scene's name). The pins were recorded from the checks while the old engine's list still stood beside them, and agreed
+ * with it. YT_RECORD_PINS=1 records a missing one.
+ */
+export function assertPinned(label, got) {
+  const file = path.join(MOTION, 'test', 'fixtures', `shape-pins-${label.split(' ')[0]}.json`)
+  const pins = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {}
+  if (process.env.YT_RECORD_PINS && !(label in pins)) {
+    pins[label] = got
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    fs.writeFileSync(file, JSON.stringify(pins, null, 1))
+  }
+  if (!(label in pins)) assert.fail(`${label}: no pinned problems`)
+  assert.deepEqual(got, pins[label], label)
 }

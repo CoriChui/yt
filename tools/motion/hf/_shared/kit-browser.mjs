@@ -1,10 +1,10 @@
 // The one browser script of the shared stage. kit.mjs writes plain HTML in node with every start time as a data-*
 // attribute; schedule() turns those attributes into tweens on the page's paused GSAP timeline, with the numbers of the
-// Remotion kit (lib/kit/tokens.mjs) and its curves (lib/kit/ease.mjs, passed to GSAP as plain functions). kit.mjs
+// kit (lib/kit/tokens.mjs) and its curves (lib/kit/ease.mjs, passed to GSAP as plain functions). kit.mjs
 // bundles this file into vendor/yt-kit.js (window.YtKit). It runs in node too, so the tests read what it schedules.
 //
 // The attributes it reads:
-//   .w[data-at]          a word: fade, blur, tracking and rise from that time (the Remotion revealStyle)
+//   .w[data-at]          a word: fade, blur, tracking and rise from that time
 //   [data-enter]         an entrance of a kind (tile, label, card, big, strip, layout) with data-at, data-dx, data-dy, data-scale
 //   [data-fade-at]       opacity only, linear over text.opacitySec
 //   [data-show-at]       visible from that time, a step (the page starts it hidden)
@@ -23,12 +23,12 @@ export const KIND_EASE = Object.freeze({ tile: 'out', label: 'out', card: 'inOut
 /** The tokens.dur key of each kind of entrance. */
 export const KIND_DUR = Object.freeze({ tile: 'tile', label: 'label', card: 'card', big: 'dolly', strip: 'strip', layout: 'layout' })
 
-/** the curves a data-tween may name: the kit's, and the Remotion scenes' common ease-out */
+/** the curves a data-tween may name: the kit's, and the scenes' common ease-out */
 const EASES = Object.freeze({ ...EASE, reveal: cubicBezier(0.16, 1, 0.3, 1) })
 
 const DIM_SEC = 0.3
 const RISE_SEC = 0.3
-// a colour switch lands on the first frame after its time, like the Remotion `lit > 0`
+// a colour switch lands on the first frame after its time
 const AFTER = 1e-6
 
 const all = (root, sel) => Array.from(root.querySelectorAll(sel))
@@ -111,7 +111,7 @@ function grain(tl, root, tok, fps, seconds) {
   }
 }
 
-// the Remotion plain-hold drift: the box passes through its fitted scale in the middle of the shot
+// the plain-hold drift: the box passes through its fitted scale in the middle of the shot
 function drift(tl, root, tok, seconds) {
   const rate = driftRate(tok)
   if (!(rate > 0)) return
@@ -147,7 +147,7 @@ function mix(a, b, k) {
 }
 
 /**
- * A start before 0 means the move is already under way at frame 0 (Remotion's ramps clamp the same way). GSAP would shift the
+ * A start before 0 means the move is already under way at frame 0. GSAP would shift the
  * whole timeline for a child that starts before 0, so such a call is rewritten to start at 0: a set draws at once, a tween starts
  * from where it would be and runs the rest of its curve (a tween that is over by 0 becomes a set of its end values).
  */

@@ -158,7 +158,7 @@ test('waivers whose beat source changed since the last gate are listed in the re
   assert.deepEqual((await gate(p)).waiversChanged, []);
 });
 
-test('a HyperFrames beat is judged like a Remotion beat: late-element runs on it, no skip note, illustration-label still runs', { skip, timeout: 120000 }, async () => {
+test('a beat with an engine written out is judged like one without: late-element runs on it, no skip note, illustration-label still runs', { skip, timeout: 120000 }, async () => {
   const lines = [{ text: 'same', at: 0.3 }, { text: 'last', at: 2.8 }];
   const p = project({ motion: { defaults: {}, shots: [
     { name: 'card1', composition: 'Card', beat: 1, props: { lines } },
@@ -171,9 +171,9 @@ test('a HyperFrames beat is judged like a Remotion beat: late-element runs on it
   ] });
   const r = await gate(p);
   const on = (n, rule) => r.flags.filter((f) => f.beat === n && f.rule === rule);
-  assert.equal(on(1, 'late-element').length, 1, 'the Remotion beat with the late line is checked');
-  assert.equal(on(2, 'late-element').length, 1, 'and so is the HyperFrames beat with the same props');
-  assert.deepEqual(on(3, 'late-element'), [], 'a clean HyperFrames beat passes');
+  assert.equal(on(1, 'late-element').length, 1, 'the beat with the late line and no engine is checked');
+  assert.equal(on(2, 'late-element').length, 1, 'and so is the beat that names hyperframes, with the same props');
+  assert.deepEqual(on(3, 'late-element'), [], 'a clean beat passes');
   assert.deepEqual(r.flags.filter((f) => f.rule === 'hf-props'), [], 'no skip note any more');
   assert.equal(on(2, 'illustration-label').length, 1, 'illustration-label reads text props, so it still runs');
 });

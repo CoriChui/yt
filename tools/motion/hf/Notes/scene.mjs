@@ -1,9 +1,9 @@
-// The Notes on HyperFrames, one to one with src/Notes.tsx: one or two sheets of paper with lines copied from real files, each
+// The Notes on HyperFrames: one or two sheets of paper with lines copied from real files, each
 // tilting in from its own side, one short phrase lit like a marker. Words on the `cover` list (private text) are hidden under a
 // solid patch in the sheet's colour. The sheets are the paper colours of the look (look.motion.paper), not the stage: documents are
-// pictures. Positions, sizes and times come from the same helpers as the Remotion Notes; the tilt, slide, fade, marker and
+// pictures. Positions, sizes and times come from the shared helpers; the tilt, slide, fade, marker and
 // divider match it frame by frame (test/hf-notes.test.mjs). The sheet text is the look's mono face at 112.5% width, so a page
-// holds fewer characters a row than on Remotion: a page that no longer fits is refused with a sentence.
+// holds fewer characters a row than a system face would: a page that no longer fits is refused with a sentence.
 import { notesExtent, fitToArea } from '../../lib/heading.mjs'
 import { mergeTokens } from '../../lib/kit/tokens.mjs'
 import { rowsOf } from '../../lib/layout.mjs'
@@ -33,7 +33,7 @@ export function itemTimes(props, tokens) {
   return (props.pages ?? []).map(atOf)
 }
 
-/** Pages whose wrapped rows no longer fit the sheet at the look's mono face, as sentences. Pages Remotion's own count already refuses are left to it. */
+/** Pages whose wrapped rows no longer fit the sheet at the look's mono face, as sentences. */
 export function notesFitProblems(props, look) {
   const pages = props.pages ?? []
   const ratio = ratioOf(look, 'mono')
@@ -77,7 +77,7 @@ export async function build(props, ctx) {
       `<div class="mono" style="font-size:${S.font * 0.8}px;color:var(--paper-graphite);padding-bottom:14px;margin-bottom:20px;border-bottom:2px solid var(--paper-rule);min-height:${S.font * 1.2}px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(p.file ?? '')}</div>`,
       `<div class="mono" style="font-size:${S.font}px;line-height:${S.lh};color:var(--paper-ink);white-space:pre-wrap;word-break:break-word">${text}</div>`,
     ].join('')
-    // the tilt turns the box about its centre and the slide runs inside the turned frame, as the Remotion wrapper's rotate and transform do
+    // the tilt turns the box about its centre and the slide runs inside the turned frame
     const tilt = attr([{ at, dur: tok.dur.dolly, ease: 'dolly', from: { rotation: base * 9.6 }, to: { rotation: base * 1.6 } }])
     const sheet = surfaceHtml({ x: 0, y: 0, w: S.w, h: S.h }, { level: 2, radius: 8, look: ctx.look, overflow: 'hidden', enter: { kind: 'big', at, dx: dir * 900, dy: 0 }, attrs: `id="enter${i}"`, extraStyle: ['background:var(--paper-sheet)', `padding:${S.pad}px`], inner })
     return `<div id="sheet${i}" data-tween="${tilt}" style="position:absolute;left:${restX}px;top:${top}px;width:${S.w}px;height:${S.h}px;transform-origin:50% 50%">${sheet}</div>`

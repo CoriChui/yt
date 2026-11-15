@@ -1,5 +1,5 @@
-// The Lines shot on HyperFrames: its prop checks (the Remotion Lines checks plus the glyph check), its words revealing on the
-// same frames as the Remotion Lines (on the voice's word times too, when they only partly match the text), its layout from the
+// The Lines shot on HyperFrames: its prop checks (the pinned Lines checks plus the glyph check), its words revealing on the
+// same frames as the pinned Lines (on the voice's word times too, when they only partly match the text), its layout from the
 // same geometry helpers, and its page at every frame size.
 import assert from 'node:assert/strict'
 import path from 'node:path'
@@ -7,7 +7,7 @@ import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
 import { TONES, build, revealPlan } from '../hf/Lines/scene.mjs'
-import { assertParity, hfReveals, remotionReveals, sceneProps } from './helpers/reveal-parity.mjs'
+import { assertParity, hfReveals, pinnedReveals, sceneProps, assertPinned } from './helpers/reveal-parity.mjs'
 import { wordFrames } from './helpers/hf-frames.mjs'
 import { hfSceneFiles } from '../lib/cache.mjs'
 import { contentArea } from '../lib/heading.mjs'
@@ -19,15 +19,14 @@ const MOTION = path.join(here, '..')
 const realHfDir = path.join(MOTION, 'hf')
 const slow = { timeout: 180000 }
 
-const hf = props => sceneProblems('Lines', props, { engine: 'hyperframes' })
-const remotion = props => sceneProblems('Lines', props)
+const hf = props => sceneProblems('Lines', props)
 // props as the renderer hands them to a HyperFrames shot: the config look as the theme, the tokens and the format
 const full = (props, o = { seconds: 3 }) => sceneProps(props, o)
 const ctxOf = (props, o = {}) => ({ width: props.format.width, height: props.format.height, fps: props.format.fps, seconds: props.seconds, look: props.theme, ...o })
 const html = async (props, o) => (await build(props, ctxOf(props, o))).files['index.html']
 
-test('HF_CHECKS.Lines gives the same problems as CHECKS.Lines, plus missing glyphs', () => {
-  // the Remotion checks, word for word: the same props pass and fail on both engines
+test('HF_CHECKS.Lines gives the pinned problems of the base Lines check for every shape, plus missing glyphs', () => {
+  // the base checks, shape by shape (pinned in fixtures/shape-pins-*.json)
   const shapes = [
     { lines: [{ text: 'One' }, { text: 'Two', at: 1.2, tone: 'dim' }], heading: 'A plan', step: 0.5 },
     { lines: [{ text: 'a' }] },
@@ -39,14 +38,14 @@ test('HF_CHECKS.Lines gives the same problems as CHECKS.Lines, plus missing glyp
     { lines: [{ text: 'a' }, { text: 3 }, {}, null, { text: '' }, { text: '  ' }] },
     { lines: [{ text: 'a', at: 'soon' }, { text: 'b', at: Number.NaN }] },
   ]
-  for (const s of shapes) assert.deepEqual(hf(full(s)), remotion(full(s)), JSON.stringify(s))
+  for (const s of shapes) assertPinned(`Lines ${JSON.stringify(s)}`, hf(full(s)))
   assert.deepEqual(hf(full({})), ['Lines: needs 1 to 6 lines'])
   assert.deepEqual(hf(full({ lines: [{ text: 'a' }, { text: '' }] })), ['Lines: lines[1] needs text'])
-  // what the Remotion Lines draws today passes, so an old list flips engine with no edits
+  // what the pinned Lines draws today passes, so an older list renders with no edits
   for (const ok of [{ heading: '' }, { heading: null }, { heading: '   ' }, { step: 0 }, { step: null }, { times: [] }, { times: [{ word: 'a', at: 0 }] }, { lines: [{ text: 'a', at: -1 }] }]) {
     assert.deepEqual(hf(full({ lines: [{ text: 'a' }], ...ok })), [], JSON.stringify(ok))
   }
-  // what Remotion cannot draw as the author meant is named: a heading that is not text, a step that is set but is not 0 or more seconds, an unknown tone
+  // what the pinned scene cannot draw as the author meant is named: a heading that is not text, a step that is set but is not 0 or more seconds, an unknown tone
   assert.deepEqual(hf(full({ heading: 7, lines: [{ text: 'a' }] })), ['Lines: heading is text (leave it out, or write "", for no heading)'])
   assert.deepEqual(hf(full({ step: 'slow', lines: [{ text: 'a' }] })), ['Lines: step is a number of seconds, 0 or more'])
   assert.deepEqual(hf(full({ step: -1, lines: [{ text: 'a' }] })), ['Lines: step is a number of seconds, 0 or more'])
@@ -56,12 +55,10 @@ test('HF_CHECKS.Lines gives the same problems as CHECKS.Lines, plus missing glyp
     'Lines: heading has "🎮", which Inter does not draw: use another character',
     'Lines: lines[1].text has "🚀", which Inter does not draw: use another character',
   ])
-  // the Remotion list keeps its own checks: no glyph check there
-  assert.deepEqual(remotion(full({ lines: [{ text: 'ship it 🚀' }] })), [])
 })
 
 test('HF_CHECKS.Card takes a spaces-only heading and refuses only a heading that is not text', () => {
-  const card = props => sceneProblems('Card', full(props), { engine: 'hyperframes' })
+  const card = props => sceneProblems('Card', full(props))
   for (const heading of [' ', '   ', '\t', '', null, undefined]) assert.deepEqual(card({ heading, lines: [{ text: 'a' }] }), [], JSON.stringify(heading))
   for (const heading of [7, ['a'], { text: 'a' }, true]) assert.deepEqual(card({ heading, lines: [{ text: 'a' }] }), ['Card: heading is text (leave it out, or write "", for no heading)'], JSON.stringify(heading))
 })
@@ -70,7 +67,7 @@ async function parity(props, { fps = 30, seconds }, label) {
   const p = sceneProps(props, { fps, seconds })
   const page = await html(p)
   const hfr = hfReveals(page, { fps, tokens: p.tokens, seconds })
-  assertParity(await remotionReveals('Lines', p, { fps, seconds }), hfr, label)
+  assertParity(await pinnedReveals('Lines', p, { fps, seconds }), hfr, label)
   // the page writes exactly the reveal plan
   const plan = revealPlan(p, p.tokens).words
   assert.deepEqual(hfr.words.map(w => w.text), plan.map(w => w.text), `${label}: the page's words are the plan's`)
@@ -83,7 +80,7 @@ const frames = r => r.words.map(w => [w.text, w.frame])
 const VOICE_TEXT = 'the the plan, never works'
 const VOICE = [{ word: 'The', at: 0 }, { word: 'the', at: 0.5 }, { word: 'plan,', at: 0.9 }, { word: 'works', at: 1.4 }]
 
-test('Lines on HyperFrames reveals every word on the frame the Remotion Lines does', slow, async () => {
+test('Lines on HyperFrames reveals every word on the frame the pinned Lines does', slow, async () => {
   const three = [{ text: 'Write the test' }, { text: 'Watch it fail', tone: 'fail' }, { text: 'Make it pass', tone: 'match' }]
   await parity({ lines: three }, { seconds: 3 }, 'no times')
   await parity({ lines: three, step: 0.5 }, { seconds: 3 }, 'no times, step 0.5')
@@ -115,7 +112,7 @@ test('Lines on HyperFrames reveals every word on the frame the Remotion Lines do
   await parity({ heading: 'Heard', lines: [{ text: 'Done.' }], times: [{ word: 'heard', at: 0.2 }, { word: 'done', at: 0.8 }] }, { seconds: 2 }, 'a heading with voice times')
 })
 
-test('Lines keeps the Remotion word quirks: a double space, a word with no letters, text with HTML characters', slow, async () => {
+test('Lines keeps the pinned word quirks: a double space, a word with no letters, text with HTML characters', slow, async () => {
   // a double space is an empty word on both; the voice times are matched to the words without it, then laid on the split words
   const two = await parity({ lines: [{ text: 'a  b' }], times: [{ word: 'a', at: 0.5 }, { word: 'b', at: 1 }] }, { seconds: 2 }, 'double space, heard')
   assert.deepEqual(two.words.map(w => w.text), ['a', '', 'b'])
@@ -128,7 +125,7 @@ test('Lines keeps the Remotion word quirks: a double space, a word with no lette
   assert.deepEqual(r.words.map(w => w.text), ['Tom', '&', '"Jerry"', 'if', 'a', '<', 'b', '&&', "it's", '"done"'])
 })
 
-test('the shapes the Remotion Lines takes today reveal the same here: no heading as "" or null, step 0 or null', slow, async () => {
+test('the shapes the pinned Lines takes today reveal the same here: no heading as "" or null, step 0 or null', slow, async () => {
   for (const heading of ['', null]) {
     const r = await parity({ heading, lines: [{ text: 'no heading here' }, { text: 'second' }] }, { seconds: 2 }, `heading ${JSON.stringify(heading)}`)
     assert.deepEqual(r.words.map(w => w.text), ['no', 'heading', 'here', 'second'])
@@ -136,13 +133,13 @@ test('the shapes the Remotion Lines takes today reveal the same here: no heading
   }
   const zero = await parity({ lines: [{ text: 'all at once' }, { text: 'together now' }], step: 0 }, { seconds: 2 }, 'step 0')
   assert.deepEqual(zero.words.map(w => w.frame), [8, 10, 12, 8, 10])
-  // step null is step 0 on Remotion (null * i is 0), not the default step, and the same here
+  // step null is step 0 in the pins (null * i is 0), not the default step, and the same here
   const none = await parity({ lines: [{ text: 'all at once' }, { text: 'together now' }], step: null }, { seconds: 2 }, 'step null')
   assert.deepEqual(none.words.map(w => w.frame), [8, 10, 12, 8, 10])
-  // a spaces-only heading draws nothing on either engine: Remotion keeps two empty words in its markup, the page none,
+  // a spaces-only heading draws nothing on either engine: the pinned scene keeps two empty words in its markup, the page none,
   // and every other word reveals on the same frame
   const p = sceneProps({ heading: '  ', lines: [{ text: 'blank heading' }] }, { seconds: 2 })
-  const rem = await remotionReveals('Lines', p, { fps: 30, seconds: 2 })
+  const rem = await pinnedReveals('Lines', p, { fps: 30, seconds: 2 })
   assert.deepEqual(rem.words.slice(0, 3).map(w => w.text), ['', '', ''])
   const page = await html(p)
   assert.ok(!page.includes('class="heading"'))
@@ -173,7 +170,7 @@ test('Lines places each line where contentArea and stack put them', async () => 
         assert.equal(l['line-height'], '1.25')
         assert.equal(l['font-weight'], '500')
         assert.equal(l.color, `var(--c-${lines[i].tone ?? 'ink'})`)
-        assert.equal(l['text-align'], undefined, 'left aligned, as on Remotion')
+        assert.equal(l['text-align'], undefined, 'left aligned, as in the pins')
       })
       assert.equal(page.includes('class="heading"'), Boolean(heading), `${label}: the heading band only with a heading`)
       assert.deepEqual(styleOf(page, 'surface').map(s => [px(s.left), px(s.top), px(s.width), px(s.height)]), [[136, card.y, 1648, card.h]], `${label}: one card behind the lines`)
@@ -272,5 +269,5 @@ test('Lines with a negative at: that line is already in at frame 0 and the other
   const got = await wordFrames(page, { tokens: p.tokens, fps: 30, seconds: 4 })
   assert.deepEqual(got.map(w => [w.text, w.frame]), want.words.map(w => [w.text, w.frame]))
   assert.equal(got[0].frame, 0)
-  assertParity(await remotionReveals('Lines', p, { fps: 30, seconds: 4 }), want, 'negative at')
+  assertParity(await pinnedReveals('Lines', p, { fps: 30, seconds: 4 }), want, 'negative at')
 })

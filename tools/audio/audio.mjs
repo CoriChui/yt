@@ -47,7 +47,7 @@ import { measureOffset, onsetAfterPause, windowLevels } from './lib/onset.mjs';
 import { checkShape, findShapePython, parsePace, runShape, shapePlan, shapedPositions } from './lib/shape.mjs';
 import { writeWav } from '../voice/lib/assemble.mjs';
 import { finalCaptions } from './lib/final-captions.mjs';
-import { tightenPlan, measureMotion } from './lib/tighten.mjs';
+import { tightenPlan, measureMovement } from './lib/tighten.mjs';
 import { loadTiming, matchSpans, retimePlan, timingFile, voicePieces, voiceSpans } from './lib/retime.mjs';
 import { readSource, sha256File, sourceFile, writeSource } from './lib/source.mjs';
 import { protect } from '../rec/lib/protect.mjs';
@@ -428,7 +428,7 @@ function tighten(ctx, argv) {
   const a = ctx.config.audio;
   let plan;
   try {
-    plan = tightenPlan(raw, matchSpans(raw, timing.spans, { config: ctx.config }), { lead: timing.lead ?? a.lead, tail: timing.tail ?? a.tail, config: ctx.config, cfg: a.tighten, motion: measureMotion });
+    plan = tightenPlan(raw, matchSpans(raw, timing.spans, { config: ctx.config }), { lead: timing.lead ?? a.lead, tail: timing.tail ?? a.tail, config: ctx.config, cfg: a.tighten, motion: measureMovement });
   } catch (e) {
     fail(`${e.message}\nrun yt cut lint first`);
   }

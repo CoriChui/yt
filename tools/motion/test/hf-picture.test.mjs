@@ -1,29 +1,27 @@
-// The Picture shot on HyperFrames: its prop checks, its heading words and loop on the same frames as the Remotion Picture, the
+// The Picture shot on HyperFrames: its prop checks, its heading words and loop on the same frames as the pinned Picture, the
 // push and the loop's dash frame by frame, and the picture's place at every frame size.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import { build, revealPlan } from '../hf/Picture/scene.mjs'
-import { assertParity, hfReveals, remotionFrames, remotionReveals } from './helpers/reveal-parity.mjs'
+import { assertParity, hfReveals, pinnedFrames, pinnedReveals, assertPinned } from './helpers/reveal-parity.mjs'
 import { hfFrames } from './helpers/hf-frames.mjs'
 import { ctxOf, domOf, full, mediaFolder, px } from './helpers/stage3.mjs'
 import { sceneProblems } from '../lib/props.mjs'
 
 const slow = { timeout: 180000 }
-const hf = props => sceneProblems('Picture', props, { engine: 'hyperframes' })
-const remotion = props => sceneProblems('Picture', props)
+const hf = props => sceneProblems('Picture', props)
 const IMG = '_assets/a.png'
 const LOOP = { x: 0.2, y: 0.3, w: 0.2, h: 0.1, at: 0.5 }
 
-test('HF_CHECKS.Picture gives the same problems as CHECKS.Picture, plus the heading rules, the loop tone and missing glyphs', () => {
+test('HF_CHECKS.Picture gives the pinned problems of the base Picture check for every shape, plus the heading rules, the loop tone and missing glyphs', () => {
   const shapes = [{ image: IMG }, {}, { image: '' }, { image: IMG, fit: 'fill' }, { image: IMG, push: 0.5 }, { image: IMG, push: -1 }, { image: IMG, loop: { x: 0 } }, { image: IMG, loop: { ...LOOP, x: 0.9 } }, { image: IMG, loop: LOOP, fit: 'contain', push: 0.1 }]
-  for (const s of shapes) assert.deepEqual(hf(full(s)), remotion(full(s)), JSON.stringify(s))
+  for (const s of shapes) assertPinned(`Picture ${JSON.stringify(s)}`, hf(full(s)))
   for (const ok of [{ heading: '' }, { heading: null }, { heading: '   ' }, { heading: 'Illustration: the layout' }]) assert.deepEqual(hf(full({ image: IMG, ...ok })), [], JSON.stringify(ok))
   assert.deepEqual(hf(full({ image: IMG, heading: 7 })), ['Picture: heading is text (leave it out, or write "", for no heading)'])
   assert.match(hf(full({ image: IMG, heading: 'x'.repeat(120) }))[0], /^Picture: heading is 120 characters and a heading fits one row at 107 at most/)
   assert.deepEqual(hf(full({ image: IMG, heading: '🎮 Start' })), ['Picture: heading has "🎮", which Inter does not draw: use another character'])
   assert.deepEqual(hf(full({ image: IMG, loop: { ...LOOP, tone: 'gold' } })), ['Picture: loop.tone is one of point, fail, pass, quote, number'])
-  assert.deepEqual(remotion(full({ image: IMG, heading: '🎮 Start' })), [])
 })
 
 const CASES = {
@@ -35,13 +33,13 @@ const CASES = {
 const SIZES = [[1280, 720], [1920, 1080], [3840, 2160], [1080, 1920]]
 const withSize = (props, [width, height]) => ({ ...props, format: { ...props.format, width, height } })
 
-test('Picture places the picture where the Remotion Picture does, at every frame size', slow, async () => {
+test('Picture places the picture where the pinned Picture does, at every frame size', slow, async () => {
   const { media } = mediaFolder({ pictures: { 'a.png': [800, 600] } })
   for (const [name, p] of Object.entries(CASES)) {
     for (const size of SIZES) {
       const rp = withSize(full(p), size)
-      // the Remotion scene gets imageSize from the renderer; a case without one is cover, which does not read it
-      const want = domOf((await remotionFrames('Picture', rp, { fps: 30, seconds: 3 }))[0]).find(e => e.tag === 'img')
+      // the pinned scene gets imageSize from the renderer; a case without one is cover, which does not read it
+      const want = domOf((await pinnedFrames('Picture', rp, { fps: 30, seconds: 3 }))[0]).find(e => e.tag === 'img')
       const html = (await build(rp, ctxOf(rp, { media: p.fit === 'contain' ? { [IMG]: media[IMG] } : media }))).files['index.html']
       const got = domOf(html).find(e => e.tag === 'img')
       const label = `${name} at ${size.join('x')}`
@@ -74,10 +72,10 @@ async function frameParity(props, label) {
   const p = full(props, { seconds })
   const page = (await build(p, ctxOf(p, { media }))).files['index.html']
   // heading words and the loop's first frame
-  const r = await remotionReveals('Picture', p, { fps: 30, seconds })
+  const r = await pinnedReveals('Picture', p, { fps: 30, seconds })
   const h = hfReveals(page, { fps: 30, tokens: p.tokens, seconds })
   if (p.heading && p.heading.trim()) assertParity(r, h, label)
-  const rf = (await remotionFrames('Picture', p, { fps: 30, seconds })).map(html => {
+  const rf = (await pinnedFrames('Picture', p, { fps: 30, seconds })).map(html => {
     const els = domOf(html)
     const push = els.find(e => e.style.inset === '0' && e.style.transform?.startsWith('scale('))
     const paths = els.filter(e => e.tag === 'path')
@@ -100,7 +98,7 @@ async function frameParity(props, label) {
   return rf
 }
 
-test('Picture: the push, the loop frame and its dash match the Remotion Picture on every frame', slow, async () => {
+test('Picture: the push, the loop frame and its dash match the pinned Picture on every frame', slow, async () => {
   const a = await frameParity({ image: IMG, push: 0.08, originX: 0.25, originY: 0.75, loop: LOOP, heading: 'A heading here' }, 'push and loop')
   assert.ok(a.some(f => f.scale > 1.05) && a.some(f => f.paths.length === 2) && a.some(f => f.paths.length === 0))
   await frameParity({ image: IMG, loop: { ...LOOP, at: 1.234, tone: 'pass' } }, 'late loop, no push')
@@ -120,7 +118,7 @@ test('Picture stops with a sentence for a picture that is not in the media', asy
   await assert.rejects(build(p, ctxOf(p, { media: {} })), /Picture: image "_assets\/a\.png" is not a picture the shot carries/)
 })
 
-test('Picture draws a loop in any highlight colour the Remotion Picture does, quote and number included', async () => {
+test('Picture draws a loop in any highlight colour the pinned Picture does, quote and number included', async () => {
   const { media } = mediaFolder()
   for (const tone of ['point', 'fail', 'pass', 'quote', 'number']) {
     const p = full({ image: IMG, loop: { ...LOOP, tone } })
@@ -130,7 +128,7 @@ test('Picture draws a loop in any highlight colour the Remotion Picture does, qu
   }
 })
 
-test('a contained picture whose size ffprobe cannot read (an svg) sits in the band box, like the Remotion Picture', async () => {
+test('a contained picture whose size ffprobe cannot read (an svg) sits in the band box, like the pinned Picture', async () => {
   const { dir } = mediaFolder()
   const fs = await import('node:fs')
   const path = await import('node:path')
@@ -138,7 +136,7 @@ test('a contained picture whose size ffprobe cannot read (an svg) sits in the ba
   fs.writeFileSync(svg, '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10"/></svg>')
   for (const heading of [undefined, 'Has a heading']) {
     const p = full({ image: '_assets/s.svg', fit: 'contain', ...(heading ? { heading } : {}) })
-    const want = domOf((await remotionFrames('Picture', p, { fps: 30, seconds: 3 }))[0]).find(e => e.tag === 'img')
+    const want = domOf((await pinnedFrames('Picture', p, { fps: 30, seconds: 3 }))[0]).find(e => e.tag === 'img')
     const got = domOf((await build(p, ctxOf(p, { media: { '_assets/s.svg': svg } }))).files['index.html']).find(e => e.tag === 'img')
     for (const k of ['left', 'top', 'width', 'height']) assert.ok(Math.abs(px(got.style[k]) - px(want.style[k])) < 1e-6, `${heading ?? 'no heading'}: ${k}`)
   }

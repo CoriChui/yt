@@ -80,25 +80,25 @@ test('voiceAt counts once it is set: where the voice starts is something the vie
   assert.notEqual(cutHash(edit((c) => { c.beats[1].voiceAt = 0.25 })), cutHash(edit((c) => { c.beats[1].voiceAt = 0.5 })))
 })
 
-test('a motion shot with no engine is a HyperFrames shot: its beat changes, an explicit remotion keeps the fingerprint it always had', (t) => {
+test('a motion shot with no engine, "hyperframes" or the retired "remotion" has one fingerprint, and it is not the one a Remotion render had', (t) => {
   const motion = { defaults: { Card: { size: 1 } }, shots: [{ name: 'title', composition: 'Card', beat: 'Title', props: { lines: [{ text: 'One' }] } }] }
   // a media path is hashed with ~ expanded, so the pinned values below need one fixed home folder
   const home = process.env.HOME
   process.env.HOME = '/Users/someone'
   t.after(() => { process.env.HOME = home })
-  // the hashes this cut and list had when a shot with no engine was a Remotion shot: an approval made then must read as stale now.
+  // the hashes this cut and list had when the shot was drawn by Remotion: an approval made then must read as stale now.
   // Beat 2 is a footage beat with fx: it carries its Focus engine since Focus moved to HyperFrames (was 736d5cb60c3d6846).
   const REMOTION_BEFORE = ['4692c7adeff44e83', '565d5b437a4efdac', 'ff81a0f8f2a57a92']
   const none = beatHashes(sample, { motion })
-  assert.deepEqual(none.map((x, i) => x === REMOTION_BEFORE[i]), [true, true, false], 'only the beat with the shot changed, it no longer matches the Remotion hash')
+  assert.deepEqual(none.map((x, i) => x === REMOTION_BEFORE[i]), [true, true, false], 'only the beat with the shot changed, it no longer matches the old hash')
   const said = structuredClone(motion)
   said.shots[0].engine = 'remotion'
-  assert.deepEqual(beatHashes(sample, { motion: said }), REMOTION_BEFORE, '"engine": "remotion" is the same picture as before, so it keeps its hash')
+  assert.deepEqual(beatHashes(sample, { motion: said }), none, '"engine": "remotion" is drawn by HyperFrames now, so it is hashed as hyperframes and the old approval is stale')
   const hf = structuredClone(motion)
   hf.shots[0].engine = 'hyperframes'
   assert.deepEqual(beatHashes(sample, { motion: hf }), none, '"hyperframes" written out is the same as no engine')
   assert.equal(none[2], 'fa5199dcdbe70938', 'pinned: the HyperFrames fingerprint of this beat')
-  assert.equal(cutHash(sample, { motion }) === cutHash(sample, { motion: said }), false, 'the whole-cut fingerprint moves too')
+  assert.equal(cutHash(sample, { motion }), cutHash(sample, { motion: said }), 'the whole-cut fingerprint is the same too')
 })
 
 test('a footage beat with fx carries its Focus engine, so a Focus approval goes stale when the picture moves to HyperFrames; a beat without fx keeps its fingerprint', () => {
@@ -108,9 +108,11 @@ test('a footage beat with fx carries its Focus engine, so a Focus approval goes 
   const now = beatHashes(cut)
   assert.notEqual(now[0], before[0], 'the Focus beat changed engine, so its approval is stale')
   assert.equal(now[1], before[1], 'a beat with no fx keeps its fingerprint')
-  const back = structuredClone(cut)
-  back.beats[0].fx.engine = 'remotion'
-  const old = beatHashes(back)
-  assert.notEqual(old[0], now[0], 'switching fx.engine changes the beat')
-  assert.equal(old[1], now[1])
+  const said = structuredClone(cut)
+  said.beats[0].fx.engine = 'remotion'
+  const hf = structuredClone(cut)
+  hf.beats[0].fx.engine = 'hyperframes'
+  assert.deepEqual(beatHashes(said), beatHashes(hf), 'an fx that says remotion is hashed as hyperframes')
+  assert.notEqual(beatHashes(said)[0], before[0], 'and so an approval made when Remotion drew it is stale')
+  assert.equal(beatHashes(said)[1], now[1])
 })

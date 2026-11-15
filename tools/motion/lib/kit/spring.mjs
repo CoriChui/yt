@@ -1,4 +1,4 @@
-// A spring from 0 to 1, as a damped oscillator stepped once a frame from rest: the curve the Remotion kit's springs
+// A spring from 0 to 1, as a damped oscillator stepped once a frame from rest: the curve the kit's springs
 // draw (the Focus pop card), so both engines put a sprung picture on the same frame at the same place. Pure.
 // Each step solves the oscillator exactly over one frame's time from the last position and speed (an under-damped
 // spring), or with the critically damped solution when the damping is that high or more.

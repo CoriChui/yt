@@ -11,7 +11,7 @@ const cubicIn = x => x * x * x
 const mix = (a, b, k) => a + (b - a) * k
 const mixRect = (a, b, k) => ({ x: mix(a.x, b.x, k), y: mix(a.y, b.y, k), w: mix(a.w, b.w, k), h: mix(a.h, b.h, k) })
 
-/** A clamped 0 to 1 move of t between a and b, through an easing (Remotion's interpolate with both ends clamped). */
+/** A clamped 0 to 1 move of t between a and b, through an easing (both ends clamped). */
 function between(t, a, b, ease) {
   const x = Math.min(Math.max(t, a), b)
   return ease((x - a) / (b - a))

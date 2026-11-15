@@ -1,7 +1,7 @@
-// The Card on HyperFrames, one to one with src/Card.tsx: an optional heading and one or more lines, each coming in at its
+// The Card on HyperFrames: an optional heading and one or more lines, each coming in at its
 // own time (timed to the voice with `at`, or one `step` apart), centred on one shaded card that spans what the heading band
-// leaves. Positions come from contentArea and stack, the same helpers as the Remotion Card; the font ratio is the embedded
-// face's. Every word reveals on the same frame as on Remotion (test/hf-card.test.mjs measures both).
+// leaves. Positions come from contentArea and stack; the font ratio is the embedded
+// face's. Every word reveals on the frames pinned from the old scene (test/hf-card.test.mjs).
 import { contentArea } from '../../lib/heading.mjs'
 import { stack } from '../../lib/layout.mjs'
 import { headingHtml, kitFiles, kitPage, surfaceHtml, wordsHtml } from '../_shared/kit.mjs'
@@ -9,7 +9,7 @@ import { lookOf, ratioOf } from '../_shared/look.mjs'
 
 /** the line colours a Card takes, each a look colour */
 export const TONES = Object.freeze(['ink', 'dim', 'match', 'fail', 'accent'])
-const STEP = 0.8 // seconds between lines without their own `at` (TIMING.step on Remotion)
+const STEP = 0.8 // seconds between lines without their own `at`
 const HEADING_AT = 0.1
 const HEADING_STEP = 0.05
 const WORD_STEP = 0.06
@@ -20,7 +20,7 @@ const lineAt = (l, i, step) => l.at ?? 0.25 + i * step
 
 /**
  * When each word of the Card starts, in page order: the heading's words, then each line's words. The text is split on
- * single spaces like the Remotion Words, so a double space keeps its empty word. `tokens` is part of the scene contract
+ * single spaces, so a double space keeps its empty word. `tokens` is part of the scene contract
  * the ported scenes share; the Card's times do not depend on them.
  */
 export function revealPlan(props, tokens) {

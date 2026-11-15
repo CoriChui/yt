@@ -1,6 +1,6 @@
 // Test helper: a HyperFrames page run through real GSAP in node. The page's tags become plain objects (id, class, data-*,
 // inline style, text), GSAP tweens their numeric properties, and `frames` seeks every frame in order and reads them.
-// Used by the stage 3 parity tests to compare each frame's numbers with the Remotion scene's markup.
+// Used by the stage 3 parity tests to compare each frame's numbers with the pinned scene's markup.
 
 import { schedule } from '../../hf/_shared/kit-browser.mjs'
 

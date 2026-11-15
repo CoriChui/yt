@@ -28,7 +28,6 @@ import { fileURLToPath } from 'node:url';
 
 import { draftVoiceProblems } from '../core/lib/draft-voice.mjs';
 import { expandHome } from '../core/lib/project.mjs';
-import { shotEngine } from '../motion/lib/engine.mjs';
 import { errorsByRule, writeStepStats } from '../core/lib/timings.mjs';
 import { shotsByBeat } from './lib/shot-beats.mjs';
 import { shotView } from './lib/shot-view.mjs';
@@ -827,7 +826,7 @@ async function designedChecks(I, flag, pixels) {
   const L = I.th.look;
   await Promise.all(beats.map(async (b) => {
     const shot = I.shotFor.get(b.n);
-    const file = shot ? stripFile(shot.composition, { cfg: I.th, engine: shotEngine(shot) }) : null;
+    const file = shot ? stripFile(shot.composition, { cfg: I.th }) : null;
     const strip = file ? readStrip(file) : null;
     if (!strip || b.len < 1) return;
     const g = await xt.clipGrayPooled(I.previewFile, b.start, b.len, L.refFrames / b.len, L.refW, L.refH);
@@ -870,7 +869,6 @@ async function motionChecks(I, flag) {
   const { motion, beats, cut, th } = I;
   if (!motion) return;
   const outer = flag;
-  const srcDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'motion', 'src');
   const hfDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'motion', 'hf');
   // the beats are read together through the ffmpeg pool; each one's flags are added in beat order
   const perBeat = await Promise.all(beats.map(async (b) => {
@@ -892,7 +890,7 @@ async function motionChecks(I, flag) {
       if (r) {
         let cause = '';
         try {
-          const hits = gl.lintOutlines(gl.outlineSources(shot, { srcDir, hfDir }));
+          const hits = gl.lintOutlines(gl.outlineSources(shot, { hfDir }));
           if (hits.length) cause = ` (the scene code draws outlined text with no mask: ${hits.map((h) => `${h.file}:${h.line}`).join(', ')})`;
         } catch {
           /* no scene code to point at */

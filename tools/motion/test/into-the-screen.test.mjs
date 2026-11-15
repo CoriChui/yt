@@ -36,7 +36,7 @@ const hf = (props, extra = {}) => sceneProblems('IntoTheScreen', { seconds: 3, c
 // ---------- prop checks ----------
 
 test('a shot with no clip stops with "IntoTheScreen: needs clip"', () => {
-  assert.deepEqual(sceneProblems('IntoTheScreen', { seconds: 3 }, { engine: 'hyperframes' }), ['IntoTheScreen: needs clip'])
+  assert.deepEqual(sceneProblems('IntoTheScreen', { seconds: 3 }), ['IntoTheScreen: needs clip'])
   assert.deepEqual(hf({}), [], 'clip alone is enough: clipStart, cutAt and device have defaults')
 })
 

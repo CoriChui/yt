@@ -46,7 +46,7 @@ test('the three release StandIn headings (60, 59 and 65 characters) pass, and a 
 test('Card and Lines take a 65 character heading; a 90 character one is refused with the most that fits', () => {
   const run = (comp, heading) => {
     const shot = { name: 's', composition: comp, engine: 'hyperframes', props: { seconds: 4, lines: [{ text: 'x' }], heading } }
-    return sceneProblems(comp, shotProps({ shots: [shot] }, shot, { config, cut: null }), { engine: 'hyperframes' })
+    return sceneProblems(comp, shotProps({ shots: [shot] }, shot, { config, cut: null }))
   }
   for (const comp of ['Card', 'Lines']) {
     assert.deepEqual(run(comp, 'W'.repeat(65)), [], comp)

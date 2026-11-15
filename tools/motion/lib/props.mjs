@@ -1,7 +1,7 @@
 // What each generic scene needs in its props, checked before a render so a slip shows as a plain sentence
 // ("Quote: needs source") and not as a blank frame or a crash inside the renderer. Pure: props in, a list of
-// problems out. Scenes that are not listed here are not checked. HyperFrames scenes (tools/motion/hf/<Scene>/) have their
-// own list, so a name can mean one scene on each engine.
+// problems out. Scenes that are not listed here are not checked. BASE holds the shape checks every scene starts from;
+// HF_CHECKS (the list sceneProblems uses) adds the rules of each scene in tools/motion/hf/<Scene>/.
 import { faceOf, missingGlyphs } from '../hf/_shared/fonts.mjs'
 import { ratioOf } from '../hf/_shared/look.mjs'
 import { HEADING, headingFit, headingTooLong } from './heading.mjs'
@@ -16,7 +16,7 @@ import { MAX_PANES, footageRefs } from './standin.mjs'
 const isStr = v => typeof v === 'string' && v.trim() !== ''
 const isNum = v => typeof v === 'number' && Number.isFinite(v)
 
-const CHECKS = {
+const BASE = {
   Picture(p, bad) {
     if (!isStr(p.image)) bad('needs image ("file:~/path.png")')
     if (p.fit !== undefined && !['cover', 'contain'].includes(p.fit)) bad('fit is "cover" or "contain"')
@@ -112,8 +112,8 @@ export function glyphProblems(props, texts) {
 
 const TONES = ['ink', 'dim', 'match', 'fail', 'accent']
 
-// No heading may be written as a falsy value or blank text (Remotion then draws none); anything else must be text.
-// A step of null is step 0 on Remotion (null * i is 0), so it passes and the scenes draw it the same way.
+// No heading may be written as a falsy value or blank text (no heading is drawn); anything else must be text.
+// A step of null is step 0 (null * i is 0), so it passes.
 // The heading band is one row high (headingBox), in small tracked capitals across 1600 px, so a heading that would wrap would
 // run into the card: the most characters that fit one row come from the look's face (the layout's width ratio) plus the 0.08 em tracking.
 function headingProblems(p, bad) {
@@ -132,12 +132,12 @@ function headingAndStep(p, bad) {
 // the texts a heading-and-lines shot draws, for glyphProblems; a blank heading draws nothing, so it is not checked
 const textsOf = p => [['heading', isStr(p.heading) ? p.heading : undefined, 'font'], ...p.lines.map((l, i) => [`lines[${i}].text`, l?.text, l?.tone === 'accent' ? 'serif' : 'font'])]
 
-// the colour names a Quote tone may take: the Remotion theme's eight, and any the shot's theme adds (each is a look variable)
+// the colour names a Quote tone may take: the theme's eight, and any the shot's theme adds (each is a look variable)
 const LOOK_COLORS = ['bg', 'panel', 'line', 'ink', 'dim', 'match', 'fail', 'accent']
 const quoteTones = p => [...new Set([...LOOK_COLORS, ...Object.keys(p.theme?.colors ?? {})])].filter(k => /^[a-z][\w-]*$/i.test(k))
 
-// Whether the Remotion Quote's sums (paceOf, as hf/Quote/scene.mjs revealPlan uses them) give every word a start and the lit
-// time a value (it stops on a lit time that is not a number, phrases or not). Lead 0: the voice lead never makes a heard word
+// Whether the Quote's sums (paceOf, as hf/Quote/scene.mjs revealPlan uses them) give every word a start and the lit
+// time a value (a lit time that is not a number stops it, phrases or not). Lead 0: the voice lead never makes a heard word
 // not a number.
 function quotePaced(p) {
   const { starts, done } = paceOf(p, 0)
@@ -156,20 +156,20 @@ const HF_CHECKS = {
     if (p.rate !== undefined && !(isNum(p.rate) && p.rate >= 0.1 && p.rate <= 10)) bad('rate is a number from 0.1 to 10')
     if (p.kind !== undefined && !FOCUS_KINDS.includes(p.kind)) bad(`kind is one of ${FOCUS_KINDS.join(', ')}`)
   },
-  // a drawn stand-in for footage (hf/StandIn/scene.mjs): the Remotion StandIn checks as they are, then the glyph check on forWhat,
+  // a drawn stand-in for footage (hf/StandIn/scene.mjs): the base StandIn checks, then the glyph check on forWhat,
   // captions and line, and the heading, caption and line text-fit rules at the look's face
   StandIn(p, bad) {
-    CHECKS.StandIn(p, bad)
+    BASE.StandIn(p, bad)
     const texts = [['forWhat', isStr(p.forWhat) ? p.forWhat : undefined, 'font'], ['line', p.line, 'font']]
     if (Array.isArray(p.captions)) p.captions.forEach((c, i) => texts.push([`captions[${i}]`, c, 'font']))
     texts.sort((a, b) => (a[0] === 'line') - (b[0] === 'line'))
     for (const m of glyphProblems(p, texts)) bad(m)
     for (const m of standInFitProblems(p, p.theme)) bad(m)
   },
-  // real documents sliding in (hf/Notes/scene.mjs): the Remotion Notes checks as they are, then the heading rules, the glyph check on
-  // each file name and line, and a page whose rows no longer fit the sheet at the look's mono face (Remotion counts at its own)
+  // real documents sliding in (hf/Notes/scene.mjs): the base Notes checks, then the heading rules, the glyph check on
+  // each file name and line, and a page whose rows no longer fit the sheet at the look's mono face
   Notes(p, bad) {
-    CHECKS.Notes(p, bad)
+    BASE.Notes(p, bad)
     headingProblems(p, bad)
     if (!Array.isArray(p.pages)) return
     const texts = [['heading', isStr(p.heading) ? p.heading : undefined, 'font']]
@@ -180,10 +180,10 @@ const HF_CHECKS = {
     for (const m of glyphProblems(p, texts)) bad(m)
     for (const m of notesFitProblems(p, p.theme)) bad(m)
   },
-  // a deck of cards (hf/Deck/scene.mjs): the Remotion Deck checks as they are, then the heading rules, the glyph check on the heading,
-  // titles and lines, and a title or line that cannot fit its card at the smallest size (Remotion lets it run past)
+  // a deck of cards (hf/Deck/scene.mjs): the base Deck checks, then the heading rules, the glyph check on the heading,
+  // titles and lines, and a title or line that cannot fit its card at the smallest size
   Deck(p, bad) {
-    CHECKS.Deck(p, bad)
+    BASE.Deck(p, bad)
     headingProblems(p, bad)
     if (!Array.isArray(p.cards)) return
     const texts = [['heading', isStr(p.heading) ? p.heading : undefined, 'font']]
@@ -191,25 +191,24 @@ const HF_CHECKS = {
     for (const m of glyphProblems(p, texts)) bad(m)
     for (const m of deckFitProblems(p, p.theme)) bad(m)
   },
-  // one picture card that comes in, holds and leaves (hf/Doodle/scene.mjs): the Remotion Doodle checks as they are, then the heading
+  // one picture card that comes in, holds and leaves (hf/Doodle/scene.mjs): the base Doodle checks, then the heading
   // rules and the glyph check on the heading
   Doodle(p, bad) {
-    CHECKS.Doodle(p, bad)
+    BASE.Doodle(p, bad)
     headingProblems(p, bad)
     for (const m of glyphProblems(p, [['heading', isStr(p.heading) ? p.heading : undefined, 'font']])) bad(m)
   },
-  // one picture held on screen (hf/Picture/scene.mjs): the Remotion Picture checks as they are, then the heading rules, the loop's
-  // tone (any look highlight: point, fail, pass, quote or number; Remotion would draw another name in no colour) and the glyph check
+  // one picture held on screen (hf/Picture/scene.mjs): the base Picture checks, then the heading rules, the loop's
+  // tone (any look highlight: point, fail, pass, quote or number) and the glyph check
   // on the heading
   Picture(p, bad) {
-    CHECKS.Picture(p, bad)
+    BASE.Picture(p, bad)
     headingProblems(p, bad)
     if (isNum(p.loop?.at) && p.loop.tone !== undefined && !['point', 'fail', 'pass', 'quote', 'number'].includes(p.loop.tone)) bad('loop.tone is one of point, fail, pass, quote, number')
     for (const m of glyphProblems(p, [['heading', isStr(p.heading) ? p.heading : undefined, 'font']])) bad(m)
   },
   // a heading and one or more lines on one card (hf/Card/scene.mjs)
-  // Everything the Remotion Card draws is accepted, so a list flips engine with no edits: an empty line (text ''), no
-  // heading written as '' or null, and step 0 (every line at once).
+  // An empty line (text '') is accepted, and so are no heading written as '' or null, and step 0 (every line at once).
   Card(p, bad) {
     if (!Array.isArray(p.lines) || p.lines.length < 1) return bad('needs lines (a list of one or more, each with text)')
     p.lines.forEach((l, i) => {
@@ -221,11 +220,10 @@ const HF_CHECKS = {
     for (const m of glyphProblems(p, textsOf(p))) bad(m)
   },
   // one to six lines that stack one at a time, on the voice's word times (hf/Lines/scene.mjs)
-  // The Remotion Lines checks run as they are, so the same lines pass and fail on both engines. On top: what Remotion
-  // cannot draw as the author meant (a heading that is not text, a step that is set but is not 0 or more seconds, a tone
-  // it does not know), and the glyph check. A step left out or null is fine.
+  // The base Lines checks run first. On top: a heading that is not text, a step that is set but is not 0 or more seconds, a tone
+  // the look does not know, and the glyph check. A step left out or null is fine.
   Lines(p, bad) {
-    CHECKS.Lines(p, bad)
+    BASE.Lines(p, bad)
     if (!Array.isArray(p.lines)) return
     p.lines.forEach((l, i) => {
       if (l?.tone !== undefined && !TONES.includes(l.tone)) bad(`lines[${i}].tone is one of ${TONES.join(', ')}`)
@@ -234,13 +232,12 @@ const HF_CHECKS = {
     for (const m of glyphProblems(p, textsOf(p))) bad(m)
   },
   // who said it and the words, a few at a time, then the chosen phrases light (hf/Quote/scene.mjs)
-  // The Remotion Quote checks run as they are, so the same quotes pass and fail on both engines. On top: what Remotion cannot
-  // draw as the author meant, only where it reads it. A phrase that is not text (Remotion stops on it). A tone that is not a
-  // look colour, when there is a phrase to colour. A face it does not know (it would draw sans). A time that is not text or a
-  // number. A wps that leaves a word, or the lit time, with no time (Remotion draws a wps below 0, all at once). A time, tone or face written as "" or null
-  // is fine (no time, the quote colour, sans), as is a wps written as text. Then the glyph check.
+  // The base Quote checks run first. On top: a phrase that is not text. A tone that is not a look colour, when there is a
+  // phrase to colour. A face that is not sans or mono. A time that is not text or a number. A wps that leaves a word, or the
+  // lit time, with no time. A time, tone or face written as "" or null is fine (no time, the quote colour, sans), as is a wps
+  // written as text. Then the glyph check.
   Quote(p, bad) {
-    CHECKS.Quote(p, bad)
+    BASE.Quote(p, bad)
     const marking = Array.isArray(p.highlight) && p.highlight.length > 0
     if (marking) p.highlight.forEach((h, i) => { if (typeof h !== 'string') bad(`highlight[${i}] is text`) })
     if (marking && p.tone && !quoteTones(p).includes(p.tone)) bad(`tone is one of ${quoteTones(p).join(', ')}`)
@@ -277,10 +274,10 @@ const HF_CHECKS = {
 /**
  * The problems with a shot's props for scene `comp`: [string] (empty when it is fine or the scene is not listed).
  * A stand-in (the StandIn scene, or any shot with `standin: true` in `opts`) never points at footage: no file:, dir: or
- * frame: value at any depth. `opts.engine: 'hyperframes'` checks against the HyperFrames scenes' list.
+ * frame: value at any depth.
  */
 export function sceneProblems(comp, props, opts = {}) {
-  const check = (opts?.engine === 'hyperframes' ? HF_CHECKS : CHECKS)[comp]
+  const check = HF_CHECKS[comp]
   const out = []
   if (check) check(props ?? {}, m => out.push(`${comp}: ${m}`))
   if (comp === 'StandIn' || opts?.standin) {
@@ -289,5 +286,4 @@ export function sceneProblems(comp, props, opts = {}) {
   return out
 }
 
-export const CHECKED_SCENES = Object.keys(CHECKS)
 export const CHECKED_HF_SCENES = Object.keys(HF_CHECKS)

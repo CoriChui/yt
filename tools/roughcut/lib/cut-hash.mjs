@@ -1,11 +1,11 @@
 // A fingerprint of what the viewer sees and hears in a cut. Per beat, in order, the values as the cut list
 // reads them (so "in": 4 and "in": "0:04" are the same): the recording's path and the span taken from it
 // (a pad that moves the start counts), speed, mute, push-in, graphic or footage, the voice line and where it starts (voiceAt),
-// ownSound, a beat with fx its Focus engine (lib/focus.mjs focusEngine), and a run-on line's voiceSpan and voiceContinues (these four only once set; the last two on a placeholder too). A
+// ownSound, a beat with fx its Focus engine (always hyperframes), and a run-on line's voiceSpan and voiceContinues (these four only once set; the last two on a placeholder too). A
 // placeholder counts with its length and the text its slate draws (scene, label, note, see slate.mjs). A
-// beat with a motion shot counts that shot's composition and props, defaults included, and its engine unless it is
-// an explicit remotion. A shot with no engine is a HyperFrames shot (motion/lib/engine.mjs), so a list written when the default
-// was Remotion reads as changed on those beats and the owner's approval goes stale; an explicit remotion keeps its old fingerprint. The cut's music
+// beat with a motion shot counts that shot's composition and props, defaults included, and its engine. A shot with no engine, and
+// one that says "remotion", is a HyperFrames shot (motion/lib/engine.mjs), so a list written when Remotion was an engine reads as
+// changed on those beats and the owner's approval goes stale. The cut's music
 // counts once for the whole cut. Labels and notes of footage beats, scene names and formatting are left
 // out, so tidying the cut list never makes the owner's storyboard approval stale.
 //
@@ -15,7 +15,6 @@ import crypto from 'node:crypto'
 
 import { expandHome } from '../../core/lib/project.mjs'
 import { shotEngine } from '../../motion/lib/engine.mjs'
-import { focusEngine } from './focus.mjs'
 import { readMusic } from './music.mjs'
 import { shotsByBeat } from './shot-beats.mjs'
 import { slateText } from './slate.mjs'
@@ -36,9 +35,9 @@ function seen(cut, b, motionShot) {
     ? {
         composition: motionShot.shot.composition ?? 'Card',
         props: { ...(motionShot.defaults ?? {}), ...(motionShot.shot.props ?? {}) },
-        // a shot with no engine is a HyperFrames shot, so its picture changed when the default flipped: only an explicit remotion
-        // leaves the engine out, which keeps the fingerprint it had on Remotion
-        ...(engine !== 'remotion' ? { engine } : {}),
+        // every shot is a HyperFrames shot (a shot that says "remotion" or says nothing is hashed as hyperframes), so an
+        // approval made on a render from the old engine goes stale
+        engine,
       }
     : null
   if (b?.placeholder !== undefined) {
@@ -51,9 +50,11 @@ function seen(cut, b, motionShot) {
     span: span ? [span.inSec, span.durSec] : [b?.in, b?.out, b?.dur, b?.pad].map((v) => (v === undefined ? null : v)),
     speed: typeof b?.speed === 'number' ? b.speed : 1,
     mute: b?.mute === true,
-    fx: b?.fx ?? null,
-    // the engine that draws a focus render: a beat's approval goes stale when its picture moves to another engine
-    ...(b?.fx ? { focusEngine: focusEngine(b.fx) } : {}),
+    // an fx that says "remotion" is hashed as hyperframes, the engine that draws it now
+    fx: b?.fx?.engine === 'remotion' ? { ...b.fx, engine: 'hyperframes' } : (b?.fx ?? null),
+    // the engine that draws a focus render: HyperFrames draws all of them; kept in the fingerprint as it was, so a beat approved
+    // when the old engine drew it (its fingerprint says remotion) reads as stale
+    ...(b?.fx ? { focusEngine: 'hyperframes' } : {}),
     type: b?.type === 'graphic' ? 'graphic' : 'footage',
     voice: String(b?.voice ?? '').replace(/\s+/g, ' ').trim(),
     // only once set, so cuts made before yt audio retime keep their fingerprint

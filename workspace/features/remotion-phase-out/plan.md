@@ -1177,3 +1177,43 @@ As parts A to D, plus: nothing in `sample/` is touched except the one re-render 
 - [ ] Check OBS is not recording. Run `yt motion render` on `sample/motion.json` (1 Card). Check `git status` shows no changed or deleted tracked file under `sample/` (the render output is ignored output) and name what it wrote.
 - [ ] Copy the release video's `motion.json` and the motion-design-comparison motion lists to the scratchpad (read only), run `render.mjs --keys` there (no render) and report every refusal per shot. Do not render the three StandIn drafts.
 - [ ] Ledger line for each result. Commit.
+
+# Remotion phase-out, part F: delete Remotion (stage 7)
+
+**Scope:** spec stage 7 only. Nothing else changes in behaviour except the one escape hatch below.
+
+**Goal:** Remotion is gone from the repo: no dependency, no scenes, no render branch, no skills fetch, no doctor check, no heavy-command entry, no docs. An explicit `"engine": "remotion"` (shot or Focus `fx.engine`) renders on HyperFrames with one printed note, and is hashed as `hyperframes`, so an approval made on a Remotion render goes stale. A case-insensitive grep for "remotion" finds only the allowed set below.
+
+**Spec:** `workspace/features/remotion-phase-out/spec.md`, stage 7 and "Calls made for the builder".
+
+## Global Constraints
+
+As parts A to E, plus: delete only `skills/remotion-*` outside the worktree (the main checkout's skills folder, owner's yes 2026-11-13); sample/, nes-rebuild, raw recordings and Resolve are not touched; no new dependencies, lockfiles are regenerated with npm only.
+
+## Review Focus
+
+1. `shotEngine` answers `hyperframes` for a missing engine, `hyperframes` and `remotion`; any other value passes through and render.mjs refuses it. The retired value prints one note per run naming the shots, never on `--keys` stdout.
+2. The fingerprint of a beat with an explicit `remotion` shot equals the one with no engine. Focus `fx.engine: "remotion"` makes a HyperFrames Focus shot.
+3. Nothing the HyperFrames engine uses went with Remotion: pure helpers, media resolver, parity data (pinned values replace the Remotion side).
+4. The grep is clean outside the allowed set.
+
+## Decisions this part makes
+
+- **Media resolver kept.** `makeMedia`, `public/_assets` and `assetSignature` are how HyperFrames shots get `file:`, `dir:` and `frame:` media (hf-shot.mjs `mediaNames`), so they stay. Only the Remotion wording and the Remotion-only `pictureSize` go.
+- **Props checks kept.** The shape checks in `props.mjs` (once the Remotion list) are the base of the HyperFrames checks, so they stay as the base; `sceneProblems` always uses the HyperFrames list.
+- **Parity tests.** A test that compared a HyperFrames scene's reveal times with the Remotion scene's pins the values recorded from the last passing run, and says so in its header.
+- **Allowed "remotion" text.** Only the retired engine value for an old list: the note and the mapping in `tools/motion/lib/engine.mjs`, the comment in `tools/motion/render.mjs`, the Focus fx handling in `tools/roughcut/focus.mjs`, `tools/roughcut/lib/focus.mjs` and `tools/roughcut/lib/cut-hash.mjs`, the cut schema description, one line each in `docs/how-to/render-motion-graphics.md` and `docs/how-to/add-focus-moves.md`, the tests of that handling (`engine`, `times`, `cut-hash`, `focus`, `shot-beats`, `shot-view`, `qa-extra`, `qa-guards`, `qa-layout`, `approval`), and the feature specs and plans under `workspace/features/`. Nothing else, including the parity fixtures.
+- **Shot checks.** `sceneProblems` always uses the HyperFrames list. The old base list stays inside `props.mjs` as `BASE`; its messages are pinned per shape in `tools/motion/test/fixtures/shape-pins-*.json`.
+- **Pins.** `tools/motion/test/fixtures/parity/` holds the old scene markup at every frame of 118 shots (gzip, 742 KB), `ease-pins.json` the 7 easing curves at 201 points, and `spring-pins.json` the spring at 6 settings. All were recorded on 2026-11-15 from the last passing run before deletion. A prop or look change that moves a pinned case fails with "no pinned frames".
+- **Dead fallbacks.** The Card, Lines, Deck and Notes step fallbacks in `qa-guards.mjs` and the `layoutOf` option of `qa-heading.mjs` only served a shot that was not HyperFrames, so they go. The config keys `qa.guards.cardStartSec` and `cardStepSec` stay (a video may set them), unused.
+- **Strips.** The six old `<scene>.json` and `.png` reference strips go; the `.hyperframes` ones stay under their names, and `ref-strip.mjs` loses `--engine`.
+
+### Task 43: Source and dependencies
+
+- [ ] Failing tests: engine remotion renders HyperFrames with a note, hashes as hyperframes (`--keys` equal to no engine); Focus `fx.engine: "remotion"` gives a HyperFrames shot.
+- [ ] Delete `src/`, the Remotion branch, `sceneHash`, `sceneFile`, `closure`, `encodeOptions`, the Remotion dependencies and the studio script, `checkRemotion`, the install fetch, `motion.skillsRepo`, `skillsCommit`, the `remotion render` heavy command, the skills gitignore lines. Regenerate the lockfile.
+
+### Task 44: Tests, docs, skills
+
+- [ ] Remove Remotion tests, pin parity values, rewrite the docs and skills for HyperFrames only.
+- [ ] Delete `skills/remotion-*` in the worktree and the main checkout. `npm test`, grep, commit.

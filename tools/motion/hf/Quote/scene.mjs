@@ -1,9 +1,9 @@
-// The Quote on HyperFrames, one to one with src/Quote.tsx: who said it (and when) over the words, which come in a few at a time
+// The Quote on HyperFrames: who said it (and when) over the words, which come in a few at a time
 // and never faster than the voice could say them. After the last word the chosen phrases light up and the rest steps back
 // (dim-and-mark, a designed text hold). `source` is checked, never drawn. The text is split on any run of whitespace with
-// nothing empty kept, as the Remotion Quote splits it. A word starts on its voice time (the `times` prop, less the voice lead)
+// nothing empty kept. A word starts on its voice time (the `times` prop, less the voice lead)
 // when it was heard, else at 0.4 + i / wps. The size comes from fitSize with the embedded face's ratio. Every word reveals,
-// and every phrase lights, on the same frame as on Remotion (test/hf-quote.test.mjs measures both).
+// and every phrase lights, on the frames pinned from the old scene (test/hf-quote.test.mjs).
 import { mergeTokens } from '../../lib/kit/tokens.mjs'
 import { fitSize, rowsOf } from '../../lib/layout.mjs'
 import { markedRuns, markedWords, paceOf, timesOk } from '../../lib/quoteMarks.mjs'
@@ -15,7 +15,7 @@ const LIT_AFTER = 0.3
 const LEFT = 200
 const WIDTH = 1520
 const TEXT_W = 1500
-// the words' height budget: 760 on Remotion, less 32 so the card (who, gap, words, PAD all round) keeps 64 px off the frame
+// the words' height budget: 760 before, less 32 so the card (who, gap, words, PAD all round) keeps 64 px off the frame
 const TEXT_H = 728
 const WHO_H = 48 // the who row: 40 px text at its normal line height
 const GAP = 48 // between the who row and the words (the column's gap)
@@ -24,7 +24,7 @@ const NAME = /^[a-z][\w-]*$/i
 
 /**
  * When each word of the Quote starts, in page order, and when its phrases light: the slower of the wps pace and the last word,
- * plus 0.3 s. paceOf holds the Remotion Quote's own sums, so a wps it takes (a number in text too) gives the same times.
+ * plus 0.3 s. paceOf holds the Quote's sums, so a wps it takes (a number in text too) gives the same times.
  * `tokens` gives the voice lead.
  */
 export function revealPlan(props, tokens) {
@@ -58,7 +58,7 @@ function layoutOf(text, highlight) {
 
 /**
  * Why a quote is too long for the card, as a sentence, or null: at the 40 px floor its rows must fit TEXT_H, or the card
- * would run into the frame's 64 px margin (Remotion lets such a quote overflow its frame instead). `look` is the shot's
+ * would run into the frame's 64 px margin (such a quote would overflow its frame). `look` is the shot's
  * theme: the rows are counted at its face's width (ratioOf), so Martian Mono wraps sooner than Inter.
  */
 export function quoteTooLong(text, mono = false, look, highlight = []) {
@@ -76,7 +76,7 @@ export async function build(props, ctx) {
   const serif = Boolean(lookOf(ctx.look).serifFace) // the blue stage's accent face, when the look has one
   const long = quoteTooLong(text, face === 'mono', ctx.look, highlight)
   if (long) throw new Error(`Quote: ${long}`)
-  // the tone only colours marked words, so it is checked only when there are some, as the Remotion Quote only reads it then
+  // the tone only colours marked words, so it is checked only when there are some
   const marking = highlight.length > 0
   const colors = ctx.look?.colors ?? {}
   if (marking && tone && !(typeof tone === 'string' && NAME.test(tone) && Object.hasOwn(colors, tone))) throw new Error(`Quote: tone "${tone}" is one of ${Object.keys(colors).join(', ')}`)

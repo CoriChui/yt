@@ -1,4 +1,4 @@
-// shotView: a HyperFrames shot carries what its scene resolves; a failure is never silent.
+// shotView: a shot carries what its scene resolves; a failure is never silent.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -10,12 +10,14 @@ import { shotView } from '../lib/shot-view.mjs';
 
 const hf = { name: 'q', composition: 'Quote', engine: 'hyperframes', props: { text: 'one two three' } };
 
-test('a Remotion shot is the shot with the list defaults, nothing else', () => {
-  const v = shotView({ defaults: { Card: { step: 1 } } }, { name: 'c', composition: 'Card', engine: 'remotion', props: { lines: [] } }, { config: loadConfig(null).config });
-  assert.deepEqual(v, { name: 'c', composition: 'Card', engine: 'remotion', props: { step: 1, lines: [] } });
+test('a shot that still says remotion is viewed as a HyperFrames shot', () => {
+  const { config } = loadConfig(null);
+  const v = shotView({ defaults: { Card: { step: 1 } } }, { name: 'c', composition: 'Card', engine: 'remotion', props: { lines: [] } }, { config });
+  assert.equal(v.props.step, 1);
+  assert.ok(v.tokens && v.look && !v.viewError);
 });
 
-test('a HyperFrames shot carries tokens, look and the word times file times', () => {
+test('a shot carries tokens, look and the word times file times', () => {
   const { config } = loadConfig(null);
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-view-'));
   const c = { ...config, paths: { ...config.paths, output: out } };

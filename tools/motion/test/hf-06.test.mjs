@@ -114,7 +114,7 @@ test('a line that fitted in Inter shrinks or wraps in Martian Mono by the same r
 import { markedRuns } from '../lib/quoteMarks.mjs'
 
 async function quotePage(over, look06 = true) {
-  const shot = { name: 's', composition: 'Quote', engine: look06 ? 'hyperframes' : 'remotion', props: { seconds: 4, who: 'Agent', text: 'The fix is one line: check the length first.', highlight: ['one line:'], ...over } }
+  const shot = { name: 's', composition: 'Quote', props: { seconds: 4, who: 'Agent', text: 'The fix is one line: check the length first.', highlight: ['one line:'], ...(look06 ? {} : { theme: { dimRest: true } }), ...over } }
   const p = shotProps({ shots: [shot] }, shot, { config, cut: null })
   return (await buildQuote(p, { width: 1920, height: 1080, fps: 30, seconds: 4, look: p.theme })).files['index.html']
 }
@@ -124,7 +124,7 @@ test('Quote on the 06 stage: the whole body stays ink, only the marked phrase is
   assert.ok(!html.includes('data-dim-at'), 'no word dims')
   assert.ok(html.includes('color:var(--c-ink);width:1500px'), 'the body is ink')
   assert.match(html, /data-lit="--h-quote"/)
-  // the old look keeps dim-and-mark
+  // a look that turns dimRest on (the pre-06 look) keeps dim-and-mark
   assert.ok((await quotePage({}, false)).includes('data-dim-at'))
 })
 
@@ -190,9 +190,9 @@ test('Quote: a phrase that cannot fit a row at the current size shrinks the text
 })
 
 // ---- a heading must fit one row: headingBox is one row high, so a second row would run into the card ----
-const problemsOf = (comp, props, engine = 'hyperframes') => {
-  const shot = { name: 's', composition: comp, engine, props: { seconds: 4, ...props } }
-  return sceneProblems(comp, shotProps({ shots: [shot] }, shot, { config, cut: null }), { engine })
+const problemsOf = (comp, props) => {
+  const shot = { name: 's', composition: comp, props: { seconds: 4, ...props } }
+  return sceneProblems(comp, shotProps({ shots: [shot] }, shot, { config, cut: null }))
 }
 
 test('a heading too long for one row even shrunk to 75 percent is refused with its length and the most that fits', () => {

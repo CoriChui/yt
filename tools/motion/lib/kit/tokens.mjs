@@ -1,4 +1,4 @@
-// The motion token table: the look in numbers. Durations in seconds, shares as 0 to 1, springs as Remotion configs.
+// The motion token table: the look in numbers. Durations in seconds, shares as 0 to 1, springs as spring configs.
 // A channel overrides single numbers in config motion.tokens (mergeTokens). No colours here: colours come from the theme.
 // Provisional, like every look number: measured on reference videos and one reference kit, not on this channel yet.
 import { clamp01 } from './ease.mjs'

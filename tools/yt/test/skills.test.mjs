@@ -9,7 +9,7 @@ import { scoutArgsError } from '../lib/dispatch.mjs'
 
 const skillsDir = join(FOUNDATION_ROOT, 'skills')
 const commandsDir = join(FOUNDATION_ROOT, 'commands')
-// Upstream skills (the Remotion usage skills) are installed into skills/ but ignored by git: not ours to hold to these rules.
+// A skill folder that git ignores (a copy someone fetched by hand) is not ours to hold to these rules.
 const ignored = dir => { try { execFileSync('git', ['-C', FOUNDATION_ROOT, 'check-ignore', '-q', `skills/${dir}/`]); return true } catch { return false } }
 // skills/ holds what loads on its own when relevant; commands/ holds the stages the owner types.
 const skills = readdirSync(skillsDir, { withFileTypes: true })

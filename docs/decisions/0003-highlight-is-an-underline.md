@@ -13,4 +13,4 @@ A highlight is an underline only, and nothing is dimmed. The underline draws und
 
 ## Consequences
 
-`tools/motion/src/Focus.tsx` sets `dimmed = false` for every kind. A beat's `fx.isolate` still picks the colour and the boxes, but darkens nothing. The QA rule `underline-offset` checks that the underline sits within one row of its phrase. How to ask for one: [add-focus-moves.md](../how-to/add-focus-moves.md).
+The Focus scene (`tools/motion/hf/Focus/scene.mjs`) dims nothing for any kind. A beat's `fx.isolate` still picks the colour and the boxes, but darkens nothing. The QA rule `underline-offset` checks that the underline sits within one row of its phrase. How to ask for one: [add-focus-moves.md](../how-to/add-focus-moves.md).

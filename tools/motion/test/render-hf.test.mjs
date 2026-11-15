@@ -1,5 +1,4 @@
-// yt motion render with "engine": "hyperframes": keys, the scene hash, scene checks, and real renders.
-// A Remotion shot next to a HyperFrames shot keeps its key and its render path. Tests that need a real
+// yt motion render: keys, the scene hash, scene checks, and real renders. Tests that need a real
 // HyperFrames render skip with the reason when the engine or its headless Chrome is missing.
 // Scenes made up for a test live in a temp scenes folder that YT_MOTION_HF_DIR points at.
 import assert from 'node:assert/strict'
@@ -17,7 +16,6 @@ import { sceneProblems } from '../lib/props.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const RENDER = path.join(here, '..', 'render.mjs')
-const SRC = path.join(here, '..', 'src')
 const GSAP = path.join(here, '..', 'node_modules', 'gsap', 'dist', 'gsap.min.js')
 
 // every temp folder a test makes is removed when the file ends
@@ -85,44 +83,29 @@ const ls = d => (fs.existsSync(d) ? fs.readdirSync(d).sort() : [])
 
 // ---------- no engine needed ----------
 
-test('--keys: a Remotion Card and a HyperFrames TestCard in one list both get keys, and the HyperFrames shot does not change the Card key', () => {
-  const card = { name: 'c', composition: 'Card', engine: 'remotion', props: { seconds: 2, title: 'Hi' } }
-  const both = video([card, { name: 't', composition: 'TestCard', engine: 'hyperframes', props: { seconds: 1, heading: 'Hello' } }])
+test('--keys: a Card and a TestCard in one list both get keys, and the TestCard does not change the Card key', () => {
+  const card = { name: 'c', composition: 'Card', props: { seconds: 2, lines: [{ text: 'Hi' }] } }
+  const both = video([card, { name: 't', composition: 'TestCard', props: { seconds: 1, heading: 'Hello' } }])
   const k = keysOf(both.list)
   for (const n of ['c', 't']) {
     for (const v of [k[n].draft, k[n].final, k[n].still.draft, k[n].still.final]) assert.match(v, /^[0-9a-f]{40}$/)
   }
   assert.notEqual(k.c.draft, k.t.draft)
   const alone = keysOf(video([card]).list)
-  assert.deepEqual(alone.c, k.c, 'a Remotion key is the same with or without a HyperFrames shot in the list')
-  // a shot with no engine is a HyperFrames shot now: it keys as the same shot with "hyperframes" written out
-  const { engine, ...bare } = card
-  const none = keysOf(video([{ ...bare, props: { seconds: 2, lines: [{ text: 'Hi' }] } }]).list)
-  const said = keysOf(video([{ ...bare, engine: 'hyperframes', props: { seconds: 2, lines: [{ text: 'Hi' }] } }]).list)
-  assert.deepEqual(none.c, said.c, 'no engine is the same as "hyperframes" written out')
-  assert.notEqual(none.c.final, k.c.final)
+  assert.deepEqual(alone.c, k.c, 'a key is the same with or without another shot in the list')
+  const said = keysOf(video([{ ...card, engine: 'hyperframes' }]).list)
+  assert.deepEqual(alone.c, said.c, 'no engine is the same as "hyperframes" written out')
 })
 
-test('--keys: the same scene name and props on the other engine gives a different key', () => {
+test('keyParts: a key names its engine and pinned versions, and a version bump re-renders', () => {
   const hf = scenes({ Card: scene() })
-  const props = { seconds: 2, lines: [{ text: 'Hi' }] } // good Card props on both engines
-  const { list } = video([{ name: 'r', composition: 'Card', engine: 'remotion', props }, { name: 'h', composition: 'Card', engine: 'hyperframes', props }])
-  const k = keysOf(list, { YT_MOTION_HF_DIR: hf })
-  assert.notEqual(k.r.draft, k.h.draft)
-  assert.notEqual(k.r.final, k.h.final)
-})
-
-test('keyParts: a HyperFrames key names its engine and pinned versions; a Remotion key has the parts it always had', () => {
-  const hf = scenes({ Card: scene() })
-  const base = { comp: 'Card', props: { seconds: 2 }, srcDir: SRC, profile: 'draft' }
-  const r = keyParts({ ...base, remotion: '4.0.0' })
-  assert.deepEqual(Object.keys(r).sort(), ['code', 'media', 'profile', 'props', 'remotion'])
-  const h = keyParts({ ...base, engine: 'hyperframes', hfDir: hf, versions: HF_PINS })
+  const base = { comp: 'Card', props: { seconds: 2 }, profile: 'draft', hfDir: hf, versions: HF_PINS }
+  const h = keyParts(base)
   assert.equal(h.engine, 'hyperframes')
   assert.match(h.versions, /hyperframes@0\.9\.40/)
-  assert.ok(changedParts(r, h).includes('engine'))
-  assert.equal(renderKey({ ...base, remotion: '4.0.0' }), renderKey({ ...base, remotion: '4.0.0', engine: 'remotion' }))
-  assert.notEqual(renderKey({ ...base, engine: 'hyperframes', hfDir: hf, versions: HF_PINS }), renderKey({ ...base, engine: 'hyperframes', hfDir: hf, versions: { ...HF_PINS, three: '0.1.0' } }), 'a version bump re-renders')
+  assert.deepEqual(Object.keys(h).sort(), ['code', 'engine', 'media', 'profile', 'props', 'versions'])
+  assert.ok(changedParts(h, keyParts({ ...base, versions: { ...HF_PINS, three: '0.1.0' } })).includes('versions'))
+  assert.notEqual(renderKey(base), renderKey({ ...base, versions: { ...HF_PINS, three: '0.1.0' } }), 'a version bump re-renders')
 })
 
 test('a HyperFrames key takes the installed versions (esbuild too); a mismatch with the pins stops the run with "run npm ci"', async () => {
@@ -135,9 +118,6 @@ test('a HyperFrames key takes the installed versions (esbuild too); a mismatch w
   assert.deepEqual(a, keysOf(list), 'the real run keys with the installed versions, which match the pins here')
   assert.notEqual((await keys({ ...HF_PINS, esbuild: '0.0.1' })).t.draft, a.t.draft, 'an esbuild change re-keys a HyperFrames shot')
   await assert.rejects(quiet(() => main([list, '--keys'], { hfVersions: () => { throw new MotionError('three 9 is installed, 0.186.0 is pinned: run npm ci in tools/motion') } })), /run npm ci in tools\/motion/)
-  // a Remotion-only list never asks
-  const r = video([{ name: 'c', composition: 'Card', engine: 'remotion', props: { seconds: 2, title: 'Hi' } }])
-  await quiet(() => main([r.list, '--keys'], { hfVersions: () => { throw new Error('asked') } }))
 })
 
 test('hfSceneHash: all of _shared counts for a scene that imports anything from it, and none of it for one that does not', () => {
@@ -200,7 +180,7 @@ test('--keys: editing a _shared file changes the key of the scene that imports i
 test('an unknown engine, a scene that does not exist, and a missing prop each stop with a sentence naming the shot', () => {
   const bad = run(video([{ name: 'x', composition: 'Card', engine: 'blender', props: { seconds: 1 } }]).list, ['--still'])
   assert.notEqual(bad.status, 0)
-  assert.match(bad.stderr, /x: engine is "remotion" or "hyperframes", not "blender"/)
+  assert.match(bad.stderr, /x: engine is "hyperframes", not "blender"/)
   const none = run(video([{ name: 'y', composition: 'NoSuchScene', engine: 'hyperframes', props: { seconds: 1 } }]).list, ['--still'])
   assert.notEqual(none.status, 0)
   assert.match(none.stderr, /y: no HyperFrames scene NoSuchScene/)
@@ -211,7 +191,7 @@ test('an unknown engine, a scene that does not exist, and a missing prop each st
   assert.notEqual(missing.status, 0)
   assert.match(missing.stderr, /t: TestCard: needs heading/)
   assert.deepEqual(sceneProblems('TestCard', { heading: 'Hi' }, { engine: 'hyperframes' }), [])
-  assert.deepEqual(sceneProblems('TestCard', {}), [], 'a HyperFrames check never applies to a Remotion shot of the same name')
+  assert.deepEqual(sceneProblems('TestCard', {}).length, 1)
 })
 
 test('a scene whose build throws stops, names the shot and the error, and leaves no mp4 or key', () => {
@@ -439,10 +419,10 @@ test('a broken composition fails, names the shot, and leaves no mp4 or key', { s
   assert.deepEqual(ls(out).filter(f => /\.(mp4|key)$/.test(f)), [])
 })
 
-test('a Remotion shot and a HyperFrames shot in one list: --only renders just the named one, then both render and are kept', { skip, timeout: LONG }, () => {
+test('two shots in one list: --only renders just the named one, then both render and are kept', { skip, timeout: LONG }, () => {
   const { list, out } = video([
-    { name: 'c', composition: 'Card', engine: 'remotion', props: { seconds: 0.5, title: 'Hi' } },
-    { name: 't', composition: 'TestCard', engine: 'hyperframes', props: { seconds: 0.5, heading: 'Hello' } },
+    { name: 'c', composition: 'Card', props: { seconds: 0.5, lines: [{ text: 'Hi' }] } },
+    { name: 't', composition: 'TestCard', props: { seconds: 0.5, heading: 'Hello' } },
   ])
   const only = run(list, ['--only', 't'])
   assert.equal(only.status, 0, only.stderr)

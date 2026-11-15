@@ -56,7 +56,7 @@ test('every generic scene renders a still from neutral props, and the text scene
     const before = listPublic()
     try { assert.equal(await main([listFile, '--still']), true) } finally { console.log = log }
     const after = new Set(listPublic())
-    assert.deepEqual(before.filter((f) => !after.has(f)), [], 'the public folder is linked into the bundle, and removing the bundle leaves it whole')
+    assert.deepEqual(before.filter((f) => !after.has(f)), [], 'the render leaves the public folder whole')
     for (const s of shots) {
       const png = path.join(dir, 'out', `${s.name}.draft.png`)
       assert.ok(fs.existsSync(png) && fs.statSync(png).size > 2000, `${s.name}: a still was written`)
@@ -69,9 +69,4 @@ test('every generic scene renders a still from neutral props, and the text scene
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })
   }
-})
-
-test('the render links the public folder into its bundle instead of copying it', () => {
-  const src = fs.readFileSync(path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'render.mjs'), 'utf8')
-  assert.match(src, /await bundle\(\{[^}]*symlinkPublicDir: true/)
 })

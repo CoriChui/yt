@@ -4,66 +4,61 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-import { PROFILES, assetSignature, changedParts, closure, encodeOptions, keyFile, keyParts, pickRender, profileFile, renderKey, sceneFile, sceneHash } from '../lib/cache.mjs';
+import { PROFILES, assetSignature, changedParts, hfSceneHash, keyFile, keyParts, pickRender, profileFile, renderKey } from '../lib/cache.mjs';
 
-/** A tiny src/ tree: Scene imports ./common; Other is unrelated. */
+/** A tiny scenes folder: Scene imports ./helper.mjs and names _shared; Other is unrelated. A fresh tree each time (a scene's hash is kept per path for the run). */
 function tree() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cache-test-'));
-  const src = path.join(dir, 'src');
-  fs.mkdirSync(path.join(src, 'v2'), { recursive: true });
-  fs.writeFileSync(path.join(src, 'common.tsx'), 'export const a = 1;\n');
-  fs.writeFileSync(path.join(src, 'v2', 'parts.tsx'), "import { a } from '../common';\nexport const p = a;\n");
-  fs.writeFileSync(path.join(src, 'Scene.tsx'), "import { p } from './v2/parts';\nexport const Scene = () => p;\n");
-  fs.writeFileSync(path.join(src, 'Other.tsx'), 'export const Other = () => 2;\n');
-  fs.writeFileSync(path.join(src, 'Root.tsx'), "import { Scene } from './Scene';\nimport { Other } from './Other';\n");
-  return { dir, src };
+  const hf = path.join(dir, 'hf');
+  fs.mkdirSync(path.join(hf, 'Scene'), { recursive: true });
+  fs.mkdirSync(path.join(hf, 'Other'));
+  fs.mkdirSync(path.join(hf, '_shared'));
+  fs.writeFileSync(path.join(hf, '_shared', 'kit.mjs'), 'export const a = 1;\n');
+  fs.writeFileSync(path.join(hf, 'Scene', 'helper.mjs'), 'export const p = 1;\n');
+  fs.writeFileSync(path.join(hf, 'Scene', 'scene.mjs'), "import { p } from './helper.mjs';\nimport { a } from '../_shared/kit.mjs';\nexport const build = () => p + a;\n");
+  fs.writeFileSync(path.join(hf, 'Other', 'scene.mjs'), 'export const build = () => 2;\n');
+  return { dir, hf };
 }
-const key = (src, over = {}) => renderKey({ comp: 'Scene', props: { seconds: 5, text: 'x' }, srcDir: src, profile: 'draft', ...over });
-// the hash of a scene is remembered within a process; tests that edit files need a fresh path each time
+const key = (hf, over = {}) => renderKey({ comp: 'Scene', props: { seconds: 5, text: 'x' }, hfDir: hf, profile: 'draft', versions: { hyperframes: '1' }, ...over });
 const fresh = () => tree();
 
 test('same inputs give the same key, whatever the key order in props', () => {
-  const { src } = fresh();
-  assert.equal(key(src), key(src));
-  assert.equal(key(src, { props: { text: 'x', seconds: 5 } }), key(src));
+  const { hf } = fresh();
+  assert.equal(key(hf), key(hf));
+  assert.equal(key(hf, { props: { text: 'x', seconds: 5 } }), key(hf));
 });
 
-test('a changed prop, profile, media file or version gives a new key', () => {
-  const { src } = fresh();
-  const base = key(src);
-  assert.notEqual(key(src, { props: { seconds: 5, text: 'y' } }), base);
-  assert.notEqual(key(src, { profile: 'final' }), base);
-  assert.notEqual(key(src, { media: ['_assets/a.mp4|10|1'] }), base);
-  assert.notEqual(key(src, { remotion: '4.0.531' }), base);
+test('a changed prop, profile, media file or engine version gives a new key', () => {
+  const { hf } = fresh();
+  const base = key(hf);
+  assert.notEqual(key(hf, { props: { seconds: 5, text: 'y' } }), base);
+  assert.notEqual(key(hf, { profile: 'final' }), base);
+  assert.notEqual(key(hf, { media: ['_assets/a.mp4|10|1'] }), base);
+  assert.notEqual(key(hf, { versions: { hyperframes: '2' } }), base);
+  assert.notEqual(key(hf, { still: 3 }), base);
 });
 
-test('scene code: its own file and its imports change the key, other scenes do not', () => {
+test('scene code: its own folder and the shared stage change the key, other scenes do not', () => {
   const t = fresh();
-  assert.equal(sceneFile(t.src, 'Scene'), path.join(t.src, 'Scene.tsx'));
-  assert.deepEqual(closure(path.join(t.src, 'Scene.tsx')).map((f) => path.relative(t.src, f)), ['Scene.tsx', 'common.tsx', path.join('v2', 'parts.tsx')]);
-  const before = key(t.src);
-  // the sources of other scenes
-  fs.writeFileSync(path.join(t.src, 'Other.tsx'), 'export const Other = () => 3;\n');
-  fs.writeFileSync(path.join(t.src, 'Root.tsx'), '// changed\n');
-  assert.equal(sceneHash(t.src, 'Scene'), sceneHash(t.src, 'Scene'));
-  // memo is per process: use a copy of the tree for the "after" checks
+  const before = key(t.hf);
+  assert.equal(hfSceneHash(t.hf, 'Scene'), hfSceneHash(t.hf, 'Scene'));
   const u = fresh();
-  fs.writeFileSync(path.join(u.src, 'Other.tsx'), 'export const Other = () => 3;\n');
-  assert.equal(key(u.src), before);
+  fs.writeFileSync(path.join(u.hf, 'Other', 'scene.mjs'), 'export const build = () => 3;\n');
+  assert.equal(key(u.hf), before, 'another scene');
   const v = fresh();
-  fs.writeFileSync(path.join(v.src, 'common.tsx'), 'export const a = 2;\n');
-  assert.notEqual(key(v.src), before);
+  fs.writeFileSync(path.join(v.hf, '_shared', 'kit.mjs'), 'export const a = 2;\n');
+  assert.notEqual(key(v.hf), before, 'the shared stage');
   const w = fresh();
-  fs.writeFileSync(path.join(w.src, 'Scene.tsx'), "import { p } from './v2/parts';\nexport const Scene = () => p + 1;\n");
-  assert.notEqual(key(w.src), before);
+  fs.writeFileSync(path.join(w.hf, 'Scene', 'helper.mjs'), 'export const p = 2;\n');
+  assert.notEqual(key(w.hf), before, 'a file of the scene');
 });
 
-test('an unknown scene falls back to all of src/', () => {
+test('an unknown scene falls back to all of the scenes folder', () => {
   const a = fresh();
   const b = fresh();
-  const k1 = renderKey({ comp: 'Nope', props: {}, srcDir: a.src, profile: 'final' });
-  fs.writeFileSync(path.join(b.src, 'Other.tsx'), 'export const Other = () => 9;\n');
-  assert.notEqual(renderKey({ comp: 'Nope', props: {}, srcDir: b.src, profile: 'final' }), k1);
+  const k1 = renderKey({ comp: 'Nope', props: {}, hfDir: a.hf, profile: 'final' });
+  fs.writeFileSync(path.join(b.hf, 'Other', 'scene.mjs'), 'export const build = () => 9;\n');
+  assert.notEqual(renderKey({ comp: 'Nope', props: {}, hfDir: b.hf, profile: 'final' }), k1);
 });
 
 test('asset signature follows the real file and folder contents', () => {
@@ -88,19 +83,13 @@ test('draft and final get different files', () => {
   assert.equal(PROFILES.draft.scale, 1 / 3, '1280x720 of the 3840x2160 timeline');
 });
 
-test('both profiles encode in software at a constant quality, never the hardware encoder at a fixed bitrate', () => {
-  assert.deepEqual(encodeOptions('draft'), { hardwareAcceleration: 'disable', crf: 18, x264Preset: 'veryfast', jpegQuality: 95 });
-  assert.deepEqual(encodeOptions('final'), { hardwareAcceleration: 'disable', crf: 14, x264Preset: 'faster', jpegQuality: 95 });
-  for (const o of [encodeOptions('draft'), encodeOptions('final')]) assert.equal('videoBitrate' in o, false);
-});
-
 test('a render made with the old encoder settings gets a new key', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'enc-key-'));
-  fs.writeFileSync(path.join(dir, 'A.tsx'), 'export const A = () => null;');
-  const base = { comp: 'A', props: {}, srcDir: dir };
+  const { hf } = fresh();
+  const base = { comp: 'Scene', props: {}, hfDir: hf };
   const old = { name: 'draft', scale: 0.5, bitrate: '12M', suffix: '.draft' };
   assert.notEqual(renderKey({ ...base, profile: 'draft' }), renderKey({ ...base, profile: old }));
   assert.notEqual(renderKey({ ...base, profile: 'draft' }), renderKey({ ...base, profile: { ...PROFILES.draft, crf: 20 } }));
+  assert.notEqual(renderKey({ ...base, profile: 'draft' }), renderKey({ ...base, profile: { ...PROFILES.draft, hfQuality: 'high' } }));
 });
 
 test('pickRender: a current final, else a current draft', () => {
@@ -165,64 +154,49 @@ test('pickRender: nothing current still returns the newest render, marked stale,
 });
 
 test('scene code: a comment or spacing edit keeps the key; a 1 px edit changes it', () => {
-  const write = (src, body) => fs.writeFileSync(path.join(src, 'Scene.tsx'), body);
-  const scene = (w, extra = '') => `import { p } from './v2/parts';\n${extra}export const Scene = () => {\n  const size = ${w};\n  return <div style={{ width: size, height: 20 }}>{p}</div>;\n};\n`;
+  const write = (hf, body) => fs.writeFileSync(path.join(hf, 'Scene', 'scene.mjs'), body);
+  const scene = (w, extra = '') => "import { p } from './helper.mjs';\n" + extra + 'export const build = () => {\n  const size = ' + w + ';\n  return "<div style=width:" + size + "px>" + p + "</div>";\n};\n';
   const a = fresh();
-  write(a.src, scene(100));
-  const base = key(a.src);
+  write(a.hf, scene(100));
+  const base = key(a.hf);
   const b = fresh();
-  write(b.src, scene(100, '// a note about the scene\n/* and a block comment */\n').replace('return <div', 'return   <div'));
-  assert.equal(key(b.src), base, 'comments and spacing');
+  write(b.hf, scene(100, '// a note about the scene\n/* and a block comment */\n').replace('return "', 'return   "'));
+  assert.equal(key(b.hf), base, 'comments and spacing');
   const d = fresh();
-  write(d.src, scene(101));
-  assert.notEqual(key(d.src), base, 'one pixel wider');
+  write(d.hf, scene(101));
+  assert.notEqual(key(d.hf), base, 'one pixel wider');
 });
 
 test('a scene file that does not parse still keys by its text', () => {
   const a = fresh();
-  fs.writeFileSync(path.join(a.src, 'Scene.tsx'), 'export const Scene = () => {{{ 1');
-  const k1 = key(a.src);
+  fs.writeFileSync(path.join(a.hf, 'Scene', 'scene.mjs'), 'export const build = () => {{{ 1');
+  const k1 = key(a.hf);
   const b = fresh();
-  fs.writeFileSync(path.join(b.src, 'Scene.tsx'), 'export const Scene = () => {{{ 2');
-  assert.notEqual(key(b.src), k1);
+  fs.writeFileSync(path.join(b.hf, 'Scene', 'scene.mjs'), 'export const build = () => {{{ 2');
+  assert.notEqual(key(b.hf), k1);
 });
 
 test('keyParts and changedParts name what made a render out of date', () => {
-  const { src } = fresh();
-  const parts = (over = {}) => keyParts({ comp: 'Scene', props: { seconds: 5, text: 'x' }, srcDir: src, profile: 'draft', ...over });
+  const { hf } = fresh();
+  const parts = (over = {}) => keyParts({ comp: 'Scene', props: { seconds: 5, text: 'x' }, hfDir: hf, profile: 'draft', versions: { hyperframes: '1' }, ...over });
   const now = parts();
-  assert.deepEqual(Object.keys(now).sort(), ['code', 'media', 'profile', 'props', 'remotion']);
+  assert.deepEqual(Object.keys(now).sort(), ['code', 'engine', 'media', 'profile', 'props', 'versions']);
   assert.deepEqual(changedParts(now, parts()), ['key only']);
   assert.deepEqual(changedParts(now, parts({ props: { seconds: 5, text: 'y' } })), ['props']);
   assert.deepEqual(changedParts(now, parts({ profile: 'final', media: ['_assets/a.mp4|1|1'] })), ['media', 'profile']);
+  assert.deepEqual(changedParts(now, parts({ versions: { hyperframes: '2' } })), ['versions']);
   assert.deepEqual(changedParts(null, now), ['no saved parts']);
 });
 
-test('scene code: a helper the scene imports from outside src/ counts in its key', () => {
+test('scene code: a helper the scene imports from outside its folder counts in its key', () => {
   // the hash is remembered per path within a process, so each helper version gets its own temp tree
   const withHelper = (body) => {
-    const { dir, src } = fresh();
+    const { dir, hf } = fresh();
     fs.mkdirSync(path.join(dir, 'lib'));
     fs.writeFileSync(path.join(dir, 'lib', 'h.mjs'), body);
-    fs.writeFileSync(path.join(src, 'A.tsx'), "import { h } from '../lib/h.mjs';\nexport const A = () => h;\n");
-    return sceneHash(src, 'A');
+    fs.writeFileSync(path.join(hf, 'Scene', 'scene.mjs'), "import { h } from '../../lib/h.mjs';\nexport const build = () => h;\n");
+    return hfSceneHash(hf, 'Scene');
   };
   assert.equal(withHelper('export const h = 1;\n'), withHelper('export const h = 1;\n'));
   assert.notEqual(withHelper('export const h = 1;\n'), withHelper('export const h = 2;\n'));
-});
-
-test('a scene file that cannot be found falls back to all of src/ and the lib files it imports', () => {
-  const mk = (kit, other = 'export const o = 1;\n') => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cache-fb-'));
-    fs.mkdirSync(path.join(dir, 'src'));
-    fs.mkdirSync(path.join(dir, 'lib', 'kit'), { recursive: true });
-    fs.writeFileSync(path.join(dir, 'src', 'A.tsx'), "import { k } from '../lib/kit/x.mjs';\nexport const A = () => k;\n");
-    fs.writeFileSync(path.join(dir, 'lib', 'kit', 'x.mjs'), kit);
-    fs.writeFileSync(path.join(dir, 'lib', 'cache.mjs'), other);
-    return path.join(dir, 'src');
-  };
-  const base = key(mk('export const k = 1;\n'), { comp: 'Missing' });
-  assert.notEqual(key(mk('export const k = 2;\n'), { comp: 'Missing' }), base);
-  // tooling that no scene imports does not count
-  assert.equal(key(mk('export const k = 1;\n', 'export const o = 2;\n'), { comp: 'Missing' }), base);
 });

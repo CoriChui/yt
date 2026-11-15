@@ -1,24 +1,21 @@
 // Reference strips for the reference-distance rule: a few small gray frames of one scene, as JSON in skills/motion-craft/refs/.
 // A strip is cut only from this repo's own scene renders, never from outside video, and says which in `source`. Frames are
-// w x h gray bytes, base64. `yt` has no command for this: node tools/roughcut/lib/ref-strip.mjs [--engine hyperframes|remotion] <video> <scene> <source note>
-// (no --engine is hyperframes, the default engine of a shot: motion/lib/engine.mjs).
+// w x h gray bytes, base64. `yt` has no command for this: node tools/roughcut/lib/ref-strip.mjs <video> <scene> <source note>
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { shotEngine } from '../../motion/lib/engine.mjs';
 import { DEFAULT_QA } from './qa-config.mjs';
 
 export const REPO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
 /**
- * The strip file of a scene (composition name, any case), or null when none is committed. A shot with no engine is a
- * HyperFrames shot and reads `<scene>.hyperframes.json`, cut from a HyperFrames render; an explicit `engine: "remotion"` reads the
- * old `<scene>.json`. Its stage is not the Remotion one, so the two never share a reference.
+ * The strip file of a scene (composition name, any case), or null when none is committed: `<scene>.hyperframes.json`, cut
+ * from a render on the 06 stage.
  */
-export function stripFile(scene, { cfg = DEFAULT_QA, repo = REPO, engine } = {}) {
-  const name = `${String(scene).toLowerCase()}${shotEngine({ engine }) === 'remotion' ? '' : '.hyperframes'}.json`;
+export function stripFile(scene, { cfg = DEFAULT_QA, repo = REPO } = {}) {
+  const name = `${String(scene).toLowerCase()}.hyperframes.json`;
   const f = path.resolve(repo, cfg.look.refDir, name);
   return fs.existsSync(f) ? f : null;
 }
@@ -59,17 +56,15 @@ export function stripSheet(video, out, { frames = DEFAULT_QA.look.refFrames } = 
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
-  const ei = args.indexOf('--engine');
-  const engine = shotEngine({ engine: ei >= 0 ? args.splice(ei, 2)[1] : undefined });
   const [video, scene, ...note] = args;
-  if (!video || !scene || !note.length || !['hyperframes', 'remotion'].includes(engine)) {
-    console.error('usage: node tools/roughcut/lib/ref-strip.mjs [--engine hyperframes|remotion] <video> <scene> <where the video came from>');
+  if (!video || !scene || !note.length) {
+    console.error('usage: node tools/roughcut/lib/ref-strip.mjs <video> <scene> <where the video came from>');
     process.exit(2);
   }
   const strip = cutStrip(video, { scene, source: note.join(' ') });
   const dir = path.join(REPO, DEFAULT_QA.look.refDir);
   fs.mkdirSync(dir, { recursive: true });
-  const base = path.join(dir, scene.toLowerCase() + (engine === 'remotion' ? '' : '.hyperframes'));
+  const base = path.join(dir, scene.toLowerCase() + '.hyperframes');
   fs.writeFileSync(`${base}.json`, JSON.stringify(strip) + '\n');
   stripSheet(video, `${base}.png`);
   console.log(`${base}.json (${strip.frames.length} frames)`);

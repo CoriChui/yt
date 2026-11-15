@@ -1,6 +1,6 @@
 // Focus props that exercise every move of the Focus scene: a camera glide, an underline drawn from kindAt, covers and
 // blurs, a scroll switch, a change in the number of spot boxes, a ring, a pane dim, a lit start, a drift and the pop card.
-// Shared by the parity test against Remotion (focus-move.test.mjs) and the HyperFrames page test (hf-focus.test.mjs).
+// Shared by the parity test against the pinned scene (focus-move.test.mjs) and the HyperFrames page test (hf-focus.test.mjs).
 export const target = (x, y, w = 400, h = 40) => ({ x, y, w, h })
 export const cam = (s, tx, ty) => ({ s, tx, ty })
 export const sample = (t, o = {}) => ({ t, target: target(700, 500), seen: true, cam: cam(1.6, -500, -400), blur: [], hide: [], ...o })

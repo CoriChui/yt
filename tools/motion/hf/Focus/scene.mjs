@@ -1,10 +1,10 @@
-// The Focus on HyperFrames, one to one with src/Focus.tsx: a footage clip with its focus move. The clip plays as a muted
+// The Focus on HyperFrames: a footage clip with its focus move. The clip plays as a muted
 // <video> (the engine decodes the frame for each render frame), fit into the cut frame, with the push-in on one line, the
 // pane dim, the underline or ring on the target, the covered and blurred spots, the faded top and bottom and the pop card.
 // Every moving value comes from lib/focus-move.mjs, evaluated at each frame in node and written as data-frames lists (only
-// where it changes), so each frame is the frame the Remotion Focus draws (test/hf-focus.test.mjs). The clip's own sound is
+// where it changes), so each frame is the one pinned from the old scene (test/hf-focus.test.mjs). The clip's own sound is
 // not played by the engine: the scene hands it back as `sound` and the renderer lays it under the picture.
-// Footage stays the hero: no grain over it (as on Remotion), the ring keeps no glow, and the window and pop shadows show only when the look has a shadow colour.
+// Footage stays the hero: no grain over it, the ring keeps no glow, and the window and pop shadows show only when the look has a shadow colour.
 import { backdropOf } from '../../lib/backdrop.mjs'
 import { focusDraw, popAt } from '../../lib/focus-move.mjs'
 import { kitFiles, kitPage } from '../_shared/kit.mjs'
@@ -79,7 +79,7 @@ export async function build(props, ctx) {
   const slots = (name, count, style) => Array.from({ length: count }, (_, i) => `<div id="${name}${i}" style="${pos};${style}"${tr.attrOf(`${name}${i}`)}></div>`).join('')
   const inCam = [
     clip,
-    // a blur takes the stage's panel colour as its tint (the Remotion tint was a fixed dark blue)
+    // a blur takes the stage's panel colour as its tint
     slots('blur', n.blur, 'backdrop-filter:blur(28px);background:rgb(from var(--c-panel) r g b / 0.35)'),
     slots('hide', n.hide, 'background:var(--fill)'),
     // everything outside the target's pane falls back into the stage colour

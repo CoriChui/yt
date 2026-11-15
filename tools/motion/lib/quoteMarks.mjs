@@ -55,7 +55,7 @@ const START = 0.4
 export const timesOk = times => !Array.isArray(times) || times.every(t => t !== null && typeof t === 'object' && typeof t.word === 'string' && typeof t.at === 'number')
 
 /**
- * The Quote's pace, with the Remotion Quote's own sums: its words (split on whitespace), when each starts (its voice time less
+ * The Quote's pace, with the Quote's own sums: its words (split on whitespace), when each starts (its voice time less
  * `lead` when it was heard, else 0.4 + i / wps) and `done`, the slower of the wps pace and the last word. Read `times` with
  * timesOk first.
  */

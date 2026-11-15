@@ -74,7 +74,7 @@ test('the gate checks card rows of the configured scene and the footage cap, as 
   fs.rmSync(p.root, { recursive: true, force: true });
 });
 
-test('HyperFrames: card-row reads a HyperFrames shot like a Remotion one (a flagged row, and a clean one that passes)', () => {
+test('card-row reads a shot (a flagged row, and a clean one that passes)', () => {
   const hf = (cards) => ({ name: 'row', composition: 'Row', engine: 'hyperframes', props: { cards } });
   const cfg = { ...th, scenes: { Row: scene } };
   assert.deepEqual(checkCardRows([{ beat: 2, shot: hf([1, 2, 3, 4, 5]) }], 3840, cfg).map((f) => [f.beat, f.rule, f.severity]), [[2, 'card-row', 'warn']]);
@@ -112,7 +112,7 @@ test('HyperFrames: a 90 character heading wraps in the look Martian Mono even sh
   // a 60 character heading shrinks to one row on HyperFrames: nothing to flag
   const sixty = { shots: [{ ...motion.shots[0], props: { heading: 'a heading of sixty characters in a row, just under the limit', lines: [{ text: 'one' }] } }] };
   assert.deepEqual(only(await gate(project({ beats: beatsList, motion: sixty })), 'heading-overlap'), []);
-  // the same heading on a Remotion shot is not flagged: its scenes draw one row
-  const remotion = { shots: [{ ...motion.shots[0], engine: 'remotion' }] };
-  assert.deepEqual(only(await gate(project({ beats: beatsList, motion: remotion })), 'heading-overlap'), []);
+  // a shot that still says remotion is a HyperFrames shot: the same heading is flagged
+  const old = { shots: [{ ...motion.shots[0], engine: 'remotion' }] };
+  assert.deepEqual(only(await gate(project({ beats: beatsList, motion: old })), 'heading-overlap').map((f) => [f.beat, f.severity]), [[2, 'error']]);
 });

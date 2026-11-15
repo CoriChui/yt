@@ -1,0 +1,25 @@
+{
+ "Picture {\"image\":\"_assets/a.png\"}": [],
+ "Picture {}": [
+  "Picture: needs image (\"file:~/path.png\")"
+ ],
+ "Picture {\"image\":\"\"}": [
+  "Picture: needs image (\"file:~/path.png\")"
+ ],
+ "Picture {\"image\":\"_assets/a.png\",\"fit\":\"fill\"}": [
+  "Picture: fit is \"cover\" or \"contain\""
+ ],
+ "Picture {\"image\":\"_assets/a.png\",\"push\":0.5}": [
+  "Picture: push is a number from 0 to 0.2"
+ ],
+ "Picture {\"image\":\"_assets/a.png\",\"push\":-1}": [
+  "Picture: push is a number from 0 to 0.2"
+ ],
+ "Picture {\"image\":\"_assets/a.png\",\"loop\":{\"x\":0}}": [
+  "Picture: loop needs x, y, w, h (fractions of the frame) and at (seconds)"
+ ],
+ "Picture {\"image\":\"_assets/a.png\",\"loop\":{\"x\":0.9,\"y\":0.3,\"w\":0.2,\"h\":0.1,\"at\":0.5}}": [
+  "Picture: loop box is inside the frame (x, y, w, h are fractions from 0 to 1)"
+ ],
+ "Picture {\"image\":\"_assets/a.png\",\"loop\":{\"x\":0.2,\"y\":0.3,\"w\":0.2,\"h\":0.1,\"at\":0.5},\"fit\":\"contain\",\"push\":0.1}": []
+}

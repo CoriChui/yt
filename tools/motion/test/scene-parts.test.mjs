@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { sceneProblems, CHECKED_SCENES } from '../lib/props.mjs'
+import { sceneProblems, CHECKED_HF_SCENES } from '../lib/props.mjs'
+import { sceneProps } from './helpers/reveal-parity.mjs'
 import { CARD, deckBehind, deckPose, deckProgress } from '../lib/deck.mjs'
 import { FILL, FILL_MARGIN, fitSize, RATIO, rowsOf, stack } from '../lib/layout.mjs'
 import { loopPath } from '../lib/loop.mjs'
@@ -183,70 +184,71 @@ test('the loop path closes on itself, wobbles a little and gives its exact lengt
 
 // ---- prop checks
 
+// the shape checks every scene starts from, run through the scene's own check list with the look the renderer adds
+const problems = (comp, props, opts) => sceneProblems(comp, sceneProps(props ?? {}, { seconds: 4 }), opts)
 const ok = { image: 'file:~/a.png' }
 test('prop checks: a good shot has no problems, and a scene that is not listed is not checked', () => {
-  assert.deepEqual(sceneProblems('Picture', ok), [])
-  assert.deepEqual(sceneProblems('Card', {}), [])
+  assert.deepEqual(problems('Picture', ok), [])
   assert.deepEqual(sceneProblems('Whatever', null), [])
-  assert.deepEqual(CHECKED_SCENES.sort(), ['Deck', 'Doodle', 'Lines', 'Notes', 'Picture', 'Quote', 'StandIn'])
+  assert.deepEqual(CHECKED_HF_SCENES.sort(), ['Card', 'Deck', 'Doodle', 'Focus', 'IntoTheScreen', 'Lines', 'Notes', 'Picture', 'Quote', 'StandIn', 'TestCard'])
 })
 
 test('prop checks: Picture', () => {
-  assert.match(sceneProblems('Picture', {})[0], /Picture: needs image/)
-  assert.match(sceneProblems('Picture', { ...ok, fit: 'stretch' })[0], /fit is/)
-  assert.match(sceneProblems('Picture', { ...ok, push: 0.5 })[0], /push/)
-  assert.match(sceneProblems('Picture', { ...ok, loop: { x: 0.5, y: 0.1, w: 0.2, h: 0.2 } })[0], /loop needs/)
-  assert.match(sceneProblems('Picture', { ...ok, loop: { x: 0.9, y: 0.1, w: 0.2, h: 0.2, at: 1 } })[0], /inside the frame/)
-  assert.deepEqual(sceneProblems('Picture', { ...ok, push: 0.05, fit: 'contain', loop: { x: 0.1, y: 0.1, w: 0.2, h: 0.2, at: 1 } }), [])
+  assert.match(problems('Picture', {})[0], /Picture: needs image/)
+  assert.match(problems('Picture', { ...ok, fit: 'stretch' })[0], /fit is/)
+  assert.match(problems('Picture', { ...ok, push: 0.5 })[0], /push/)
+  assert.match(problems('Picture', { ...ok, loop: { x: 0.5, y: 0.1, w: 0.2, h: 0.2 } })[0], /loop needs/)
+  assert.match(problems('Picture', { ...ok, loop: { x: 0.9, y: 0.1, w: 0.2, h: 0.2, at: 1 } })[0], /inside the frame/)
+  assert.deepEqual(problems('Picture', { ...ok, push: 0.05, fit: 'contain', loop: { x: 0.1, y: 0.1, w: 0.2, h: 0.2, at: 1 } }), [])
 })
 
 test('prop checks: Doodle', () => {
   const pop = { image: 'file:~/a.png', at: 0.3, hold: 2, x: 0.5, y: 0.5, h: 0.4, tilt: -3 }
-  assert.deepEqual(sceneProblems('Doodle', { pop }), [])
-  assert.match(sceneProblems('Doodle', {})[0], /needs pop/)
-  assert.deepEqual(sceneProblems('Doodle', { pop: { ...pop, hold: undefined } }), [], 'no hold: the card leaves as the shot ends')
-  assert.match(sceneProblems('Doodle', { pop: { ...pop, hold: 'long' } })[0], /pop\.hold/)
-  assert.match(sceneProblems('Doodle', { pop: { ...pop, x: 3 } })[0], /pop\.x/)
-  assert.match(sceneProblems('Doodle', { pop: { ...pop, h: 1.4 } })[0], /pop\.h/)
+  assert.deepEqual(problems('Doodle', { pop }), [])
+  assert.match(problems('Doodle', {})[0], /needs pop/)
+  assert.deepEqual(problems('Doodle', { pop: { ...pop, hold: undefined } }), [], 'no hold: the card leaves as the shot ends')
+  assert.match(problems('Doodle', { pop: { ...pop, hold: 'long' } })[0], /pop\.hold/)
+  assert.match(problems('Doodle', { pop: { ...pop, x: 3 } })[0], /pop\.x/)
+  assert.match(problems('Doodle', { pop: { ...pop, h: 1.4 } })[0], /pop\.h/)
 })
 
 test('prop checks: Lines', () => {
-  assert.deepEqual(sceneProblems('Lines', { lines: [{ text: 'a' }, { text: 'b', at: 1 }] }), [])
-  assert.match(sceneProblems('Lines', { lines: [] })[0], /1 to 6 lines/)
-  assert.match(sceneProblems('Lines', { lines: Array(7).fill({ text: 'x' }) })[0], /1 to 6 lines/)
-  assert.match(sceneProblems('Lines', { lines: [{ text: '' }] })[0], /lines\[0\] needs text/)
-  assert.match(sceneProblems('Lines', { lines: [{ text: 'a', at: 'soon' }] })[0], /at must be a number/)
+  assert.deepEqual(problems('Lines', { lines: [{ text: 'a' }, { text: 'b', at: 1 }] }), [])
+  assert.match(problems('Lines', { lines: [] })[0], /1 to 6 lines/)
+  assert.match(problems('Lines', { lines: Array(7).fill({ text: 'x' }) })[0], /1 to 6 lines/)
+  assert.match(problems('Lines', { lines: [{ text: '' }] })[0], /lines\[0\] needs text/)
+  assert.match(problems('Lines', { lines: [{ text: 'a', at: 'soon' }] })[0], /at must be a number/)
 })
 
 test('prop checks: a Quote needs its text, who and source, and a highlight must be in the text', () => {
   const q = { text: 'The loop ends here.', who: 'Agent', source: 'log, line 4' }
-  assert.deepEqual(sceneProblems('Quote', q), [])
-  assert.deepEqual(sceneProblems('Quote', { ...q, highlight: ['loop ends'] }), [])
-  assert.match(sceneProblems('Quote', { ...q, source: undefined })[0], /needs source/)
-  assert.match(sceneProblems('Quote', { ...q, source: '  ' })[0], /needs source/)
-  assert.match(sceneProblems('Quote', { ...q, who: '' })[0], /needs who/)
-  assert.equal(sceneProblems('Quote', {}).length, 3)
-  assert.match(sceneProblems('Quote', { ...q, highlight: ['not there'] })[0], /highlight "not there" is not in the text/)
+  assert.deepEqual(problems('Quote', q), [])
+  assert.deepEqual(problems('Quote', { ...q, highlight: ['loop ends'] }), [])
+  assert.match(problems('Quote', { ...q, source: undefined })[0], /needs source/)
+  assert.match(problems('Quote', { ...q, source: '  ' })[0], /needs source/)
+  assert.match(problems('Quote', { ...q, who: '' })[0], /needs who/)
+  assert.equal(problems('Quote', {}).length, 3)
+  assert.match(problems('Quote', { ...q, highlight: ['not there'] })[0], /highlight "not there" is not in the text/)
 })
 
 test('prop checks: Deck', () => {
   const card = (t, extra) => ({ title: t, image: 'file:~/a.png', ...extra })
-  assert.deepEqual(sceneProblems('Deck', { cards: [card('a'), card('b', { at: 2 }), card('c', { at: 4 })] }), [])
-  assert.match(sceneProblems('Deck', { cards: [card('a')] })[0], /2 to 8 cards/)
-  assert.match(sceneProblems('Deck', { cards: [card('a'), { title: 'b' }] })[0], /cards\[1\] needs image or video/)
-  assert.match(sceneProblems('Deck', { cards: [card('a'), { image: 'x' }] })[0], /cards\[1\] needs title/)
-  assert.match(sceneProblems('Deck', { cards: [card('a'), card('b', { at: 4 }), card('c', { at: 2 })] }).join(), /must rise/)
+  assert.deepEqual(problems('Deck', { cards: [card('a'), card('b', { at: 2 }), card('c', { at: 4 })] }), [])
+  assert.match(problems('Deck', { cards: [card('a')] })[0], /2 to 8 cards/)
+  assert.match(problems('Deck', { cards: [card('a'), { title: 'b' }] })[0], /cards\[1\] needs image or video/)
+  assert.match(problems('Deck', { cards: [card('a'), { image: 'x' }] })[0], /cards\[1\] needs title/)
+  assert.match(problems('Deck', { cards: [card('a'), card('b', { at: 4 }), card('c', { at: 2 })] }).join(), /must rise/)
 })
 
 test('prop checks: Notes', () => {
   const page = { lines: ['a line', 'another'], glow: 'another' }
-  assert.deepEqual(sceneProblems('Notes', { pages: [page] }), [])
-  assert.deepEqual(sceneProblems('Notes', { pages: [{ ...page, from: 'left' }, { lines: ['x'], from: 'right' }], cover: ['secret'] }), [])
-  assert.match(sceneProblems('Notes', { pages: [] })[0], /1 or 2 pages/)
-  assert.match(sceneProblems('Notes', { pages: [{ lines: [] }] })[0], /needs lines/)
-  assert.match(sceneProblems('Notes', { pages: [{ ...page, glow: 'missing' }] })[0], /glow "missing" is not in its lines/)
-  assert.match(sceneProblems('Notes', { pages: [{ lines: Array(40).fill('line') }] })[0], /cut lines/)
-  assert.match(sceneProblems('Notes', { pages: [{ ...page, from: 'left' }, { ...page, from: 'left' }] }).join(), /different sides/)
+  assert.deepEqual(problems('Notes', { pages: [page] }), [])
+  assert.deepEqual(problems('Notes', { pages: [{ ...page, from: 'left' }, { lines: ['x'], from: 'right' }], cover: ['secret'] }), [])
+  assert.match(problems('Notes', { pages: [] })[0], /1 or 2 pages/)
+  assert.match(problems('Notes', { pages: [{ lines: [] }] })[0], /needs lines/)
+  assert.match(problems('Notes', { pages: [{ ...page, glow: 'missing' }] })[0], /glow "missing" is not in its lines/)
+  assert.match(problems('Notes', { pages: [{ lines: Array(40).fill('line') }] })[0], /cut lines/)
+  assert.match(problems('Notes', { pages: [{ ...page, from: 'left' }, { ...page, from: 'left' }] }).join(), /different sides/)
 })
 
 test('Doodle exit: with a hold it starts at + hold; without one it ends with the shot, so the stage is never left empty', async () => {

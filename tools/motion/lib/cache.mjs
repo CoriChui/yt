@@ -1,19 +1,14 @@
 // What a render depends on, and which render file a timeline should use.
 //
 // A render is reused when its key matches. The key covers: the shot's props as the scene gets them (media already resolved to public/ names, plus the size and
-// change time of the files behind those names), the code of the scene that draws it, the Remotion version, and the render profile
+// change time of the files behind those names), the code of the scene that draws it, the installed engine and library versions, and the render profile
 // (draft or final). It is stored next to the video as `<video>.key`.
 //
-// "The code of the scene" = the scene's own file plus every file it imports from src/ and lib/ (followed
-// through relative imports), hashed by what esbuild makes of it when it minifies whitespace and syntax: comments
-// and spacing do not count, anything that changes what the code does does. Names are kept as written (esbuild picks
-// short names from the file's letter counts, so a comment edit could rename them). A change to another scene
-// doesn't touch it. If the scene's file can't be found, the key falls back to all of src/ plus the lib/ helpers src/ imports, which is always safe.
-//
-// A HyperFrames shot ("engine": "hyperframes") keys the same way with three changes: the code is its scene folder
-// (hf/<Scene>/, every file), all of hf/_shared/ when the scene names it anywhere, and what its files pull in from
-// elsewhere through relative imports and `new URL('..', import.meta.url)` reads; the pinned versions of the engine and its libraries stand in for the Remotion
-// version; and the key names its engine. A Remotion key is exactly what it was before HyperFrames existed.
+// "The code of the scene" = the scene's folder (hf/<Scene>/, every file), all of hf/_shared/ when the scene names it anywhere,
+// and what its files pull in from elsewhere through relative imports and `new URL('..', import.meta.url)` reads, hashed by what
+// esbuild makes of code when it minifies whitespace and syntax: comments and spacing do not count, anything that changes what the
+// code does does. Names are kept as written (esbuild picks short names from the file's letter counts, so a comment edit could
+// rename them). A change to another scene doesn't touch it.
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -33,21 +28,8 @@ export const PROFILES = {
   final: { name: 'final', scale: 1, crf: 14, preset: 'faster', jpegQuality: 95, suffix: '', hfQuality: 'high' },
 };
 
-/** The encoder options a render passes to renderMedia for this profile. */
-export function encodeOptions(profile) {
-  const p = typeof profile === 'string' ? PROFILES[profile] : profile;
-  return { hardwareAcceleration: 'disable', crf: p.crf, x264Preset: p.preset, jpegQuality: p.jpegQuality };
-}
-
 const sha = (s) => crypto.createHash('sha1').update(s).digest('hex');
-const EXT = ['.tsx', '.ts', '.jsx', '.js', '.mjs', '.json'];
-
-function walk(dir) {
-  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
-    const p = path.join(dir, e.name);
-    return e.isDirectory() ? walk(p) : EXT.includes(path.extname(p)) ? [p] : [];
-  });
-}
+const EXT = ['.js', '.mjs', '.json'];
 
 /** The file a relative import points at, or null. */
 function resolveImport(from, spec) {
@@ -56,21 +38,6 @@ function resolveImport(from, spec) {
     if (fs.existsSync(c) && fs.statSync(c).isFile()) return c;
   }
   return null;
-}
-
-/** The src file that defines scene `comp` (`export const Comp` / `export function Comp`), or null. */
-export function sceneFile(srcDir, comp) {
-  const re = new RegExp(`export\\s+(?:const|function|class)\\s+${comp}\\b`);
-  for (const f of walk(srcDir).sort()) {
-    if (path.basename(f) === 'Root.tsx') continue;
-    if (re.test(fs.readFileSync(f, 'utf8'))) return f;
-  }
-  return null;
-}
-
-/** Files a source file pulls in through relative imports, itself included. */
-export function closure(entry) {
-  return follow([entry], () => []);
 }
 
 // Files reached from `entries` through relative imports, plus whatever `extra(file, text)` names; code files only are read.
@@ -133,7 +100,7 @@ const hfMemo = new Map();
 /**
  * Hash of what draws HyperFrames scene `scene` (exactly the files of hfSceneFiles), by content: code as esbuild
  * minifies it, so a comment edit does not count. A scene that never names _shared does not change when a shared file
- * does. Kept for the run, like sceneHash.
+ * does. Kept for the run.
  */
 export function hfSceneHash(hfDir, scene) {
   const k = `${hfDir}|${scene}`;
@@ -145,7 +112,7 @@ export function hfSceneHash(hfDir, scene) {
   return h;
 }
 
-const LOADERS = { '.tsx': 'tsx', '.ts': 'ts', '.jsx': 'jsx', '.js': 'js', '.mjs': 'js', '.json': 'json' };
+const LOADERS = { '.js': 'js', '.mjs': 'js', '.json': 'json' };
 const minified = new Map();
 /** A source file as esbuild minifies it (the same text after a comment or spacing edit); the raw text if it does not parse. */
 export function codeOf(file) {
@@ -154,26 +121,13 @@ export function codeOf(file) {
   if (!minified.has(k)) {
     let out;
     try {
-      out = transformSync(text, { loader: LOADERS[path.extname(file)] ?? 'tsx', minifyWhitespace: true, minifySyntax: true, jsx: 'preserve', legalComments: 'none' }).code;
+      out = transformSync(text, { loader: LOADERS[path.extname(file)] ?? 'js', minifyWhitespace: true, minifySyntax: true, legalComments: 'none' }).code;
     } catch {
       out = text; // a file esbuild cannot read keys by its raw text: still safe
     }
     minified.set(k, out);
   }
   return minified.get(k);
-}
-
-const memo = new Map();
-/** Hash of the code that draws scene `comp`. */
-export function sceneHash(srcDir, comp) {
-  const k = `${srcDir}|${comp}`;
-  if (memo.has(k)) return memo.get(k);
-  const entry = sceneFile(srcDir, comp);
-  // fallback: every src file plus the lib/ helpers they import (not lib/ tooling no scene reaches)
-  const files = entry ? closure(entry) : follow(walk(srcDir), () => []);
-  const h = sha(files.map((f) => `${path.relative(srcDir, f)}\n${codeOf(f)}`).join('\0'));
-  memo.set(k, h);
-  return h;
 }
 
 /**
@@ -204,39 +158,25 @@ export function assetSignature(props, publicDir) {
 export const stable = (v) =>
   Array.isArray(v) ? v.map(stable) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, stable(v[k])])) : v;
 
-/**
- * The key of one render. `props` is the shot's final props (length included, media unresolved);
- * `media` from assetSignature; `remotion` the pinned version.
- */
 /** What of a profile changes the picture. */
 const profileParts = (p) => [p.name, p.scale, p.bitrate ?? null, p.crf ?? null, p.preset ?? null, p.jpegQuality ?? null];
 
-// engine: 'hyperframes', or 'remotion' (also what no engine here means: render.mjs names the engine only for a HyperFrames key, and a
-// shot with no engine of its own is a HyperFrames shot, see lib/engine.mjs). A HyperFrames key also takes hfDir (the scenes folder) and
-// versions (hfVersions(): the installed engine, libraries and esbuild); its profile part adds the encoder preset.
-const isHf = (engine) => {
-  if (engine === 'hyperframes') return true;
-  if (engine === 'remotion' || engine === undefined) return false;
-  throw new Error(`unknown engine ${engine}`);
-};
+// hfDir is the scenes folder; versions is hfVersions(): the installed engine, libraries and esbuild. The profile part adds the encoder preset.
 const versionText = (versions) => Object.keys(versions).sort().map((k) => `${k}@${versions[k]}`).join(' ');
 
-export function renderKey({ comp, props, srcDir, profile, media = [], remotion = '', still = null, engine, hfDir, versions = {} }) {
+/**
+ * The key of one render. `props` is the shot's final props (length included, media resolved); `media` is from assetSignature.
+ */
+export function renderKey({ comp, props, profile, media = [], still = null, hfDir, versions = {} }) {
   const p = typeof profile === 'string' ? PROFILES[profile] : profile;
-  if (isHf(engine)) {
-    return sha(JSON.stringify({ engine, comp, props: stable(props), code: hfSceneHash(hfDir, comp), profile: [...profileParts(p), p.hfQuality ?? null], media, versions: versionText(versions), still }));
-  }
-  return sha(JSON.stringify({ comp, props: stable(props), code: sceneHash(srcDir, comp), profile: profileParts(p), media, remotion, still }));
+  return sha(JSON.stringify({ engine: 'hyperframes', comp, props: stable(props), code: hfSceneHash(hfDir, comp), profile: [...profileParts(p), p.hfQuality ?? null], media, versions: versionText(versions), still }));
 }
 
 /** The parts of a key, each hashed: which one changed tells why a shot was rendered again. */
-export function keyParts({ comp, props, srcDir, profile, media = [], remotion = '', still = null, engine, hfDir, versions = {} }) {
+export function keyParts({ comp, props, profile, media = [], still = null, hfDir, versions = {} }) {
   const p = typeof profile === 'string' ? PROFILES[profile] : profile;
   const h = (v) => sha(JSON.stringify(v)).slice(0, 10);
-  if (isHf(engine)) {
-    return { engine, props: h(stable(props)), code: h(hfSceneHash(hfDir, comp)), media: h(media), profile: h([...profileParts(p), p.hfQuality ?? null, still]), versions: versionText(versions) };
-  }
-  return { props: h(stable(props)), code: h(sceneHash(srcDir, comp)), media: h(media), profile: h([...profileParts(p), still]), remotion };
+  return { engine: 'hyperframes', props: h(stable(props)), code: h(hfSceneHash(hfDir, comp)), media: h(media), profile: h([...profileParts(p), p.hfQuality ?? null, still]), versions: versionText(versions) };
 }
 
 /** Why a render is out of date: the parts that differ from the ones saved with it. */

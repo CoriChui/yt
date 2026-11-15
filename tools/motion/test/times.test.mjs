@@ -31,9 +31,9 @@ test('startsFor: no times at all gives no starts, so the scene keeps its own ste
 })
 
 test('shotProps passes the kit tokens from config and the backdrop rides in the theme', () => {
-  const l = { shots: [{ name: 'a', composition: 'Lines', engine: 'remotion', props: { lines: [{ text: 'x' }] } }] }
+  const l = { shots: [{ name: 'a', composition: 'Lines', props: { lines: [{ text: 'x' }] } }] }
   const p = shotProps(l, l.shots[0], { config, cut: null })
-  assert.deepEqual(p.tokens, tokensFromConfig(config.motion))
+  assert.deepEqual(p.tokens, { ...tokensFromConfig(config.motion), grain: 0 }, 'the config token table, with the 06 overlay grain')
   assert.equal(p.theme.backdrop.shotHeight, 0.92)
 })
 
@@ -48,9 +48,9 @@ test('shotProps reads the word hand-off for the shot, and a shot with its own ti
   assert.deepEqual(shotProps(l, l.shots[2], { config: cfg, cut: null }).times, [{ word: 'x', at: 1 }])
 })
 
-test('shotProps: a HyperFrames shot with a partial theme gets it merged over look.motion; a Remotion shot keeps its theme as given', () => {
+test('shotProps: a shot with a partial theme gets it merged over look.motion', () => {
   const theme = { colors: { ink: '#ffffff' } }
-  const l = { shots: [{ name: 'a', engine: 'hyperframes', composition: 'Card', props: { theme } }, { name: 'b', composition: 'Card', engine: 'remotion', props: { theme } }, { name: 'c', engine: 'hyperframes', composition: 'Card', props: {} }] }
+  const l = { shots: [{ name: 'a', engine: 'hyperframes', composition: 'Card', props: { theme } }, { name: 'c', engine: 'hyperframes', composition: 'Card', props: {} }] }
   const hf = shotProps(l, l.shots[0], { config, cut: null }).theme
   assert.equal(hf.colors.ink, '#ffffff')
   // the rest is look.motion with the 06 stage overlay (look.motion.hf) laid over it
@@ -58,8 +58,7 @@ test('shotProps: a HyperFrames shot with a partial theme gets it merged over loo
   assert.equal(hf.colors.accent, overlay.colors.accent)
   assert.deepEqual(hf.backdrop, { ...base.backdrop, ...overlay.backdrop })
   assert.equal(config.look.motion.colors.ink, '#ece6da')
-  assert.deepEqual(shotProps(l, l.shots[1], { config, cut: null }).theme, theme)
-  const plain = shotProps(l, l.shots[2], { config, cut: null }).theme
+  const plain = shotProps(l, l.shots[1], { config, cut: null }).theme
   assert.equal(plain.colors.ink, overlay.colors.ink)
   assert.equal(plain.font, overlay.font)
   assert.ok(!('hf' in plain) && !('why' in plain))
@@ -87,18 +86,15 @@ test('a HyperFrames shot gets look.motion.hf over look.motion, then its own them
   assert.equal(propsOf(shotOf('hyperframes', 'Card', { colors: { ink: '#000000' } })).theme.colors.ink, '#000000')
 })
 
-test('a shot with no engine is a HyperFrames shot: it gets the 06 overlay and the overlay grain', () => {
+test('a shot with no engine: it gets the 06 overlay and the overlay grain', () => {
   const p = propsOf(shotOf(null))
   assert.equal(p.theme.colors.ink, '#f2f2f2')
   assert.equal(p.tokens.grain, 0)
   assert.deepEqual(p.theme, propsOf(shotOf('hyperframes')).theme)
 })
 
-test('a Remotion shot never sees look.motion.hf, so its props are as before the overlay', () => {
-  const p = propsOf(shotOf('remotion'))
-  assert.equal(p.theme.colors.ink, '#ece6da')
-  assert.ok(!('hf' in p.theme))
-  assert.deepEqual(p.theme, propsOf(shotOf('remotion'), withHf(undefined)).theme)
+test('a shot that still says remotion gets the 06 overlay too', () => {
+  assert.deepEqual(propsOf(shotOf('remotion')).theme, propsOf(shotOf('hyperframes')).theme)
 })
 
 test('IntoTheScreen keeps the part A look: the overlay is for the kit shots', () => {
@@ -112,10 +108,9 @@ test('without look.motion.hf a HyperFrames shot gets the part A look, with no er
   for (const cfg of [withHf({}), withHf(undefined)]) assert.equal(propsOf(shotOf('hyperframes'), cfg).theme.colors.ink, '#ece6da')
 })
 
-test('a HyperFrames kit shot has no grain unless its look says so; a Remotion shot keeps the config grain', () => {
+test('a kit shot has no grain unless its look says so; IntoTheScreen keeps the config grain', () => {
   assert.equal(config.motion.grain, 0.02)
   assert.equal(propsOf(shotOf('hyperframes')).tokens.grain, 0)
-  assert.equal(propsOf(shotOf('remotion')).tokens.grain, 0.02)
   assert.equal(propsOf(shotOf('hyperframes', 'IntoTheScreen')).tokens.grain, 0.02)
   assert.equal(propsOf(shotOf('hyperframes'), withHf({})).tokens.grain, 0.02)
   assert.ok(!('grain' in propsOf(shotOf('hyperframes')).theme))
@@ -130,7 +125,6 @@ test('the hf overlay grain wins for a HyperFrames kit shot with its own tokens o
   assert.equal(p.tokens.stagger.voiceLead, 0.1, 'and its own numbers stay')
   const channel = { ...config, motion: { ...config.motion, tokens: { grain: 0.04 } } }
   assert.equal(propsOf(shotOf('hyperframes'), channel).tokens.grain, 0, 'motion.tokens.grain')
-  assert.equal(propsOf(shotOf('remotion'), channel).tokens.grain, 0.04, 'Remotion keeps the channel grain')
   assert.equal(propsOf(shotOf('hyperframes', 'IntoTheScreen'), channel).tokens.grain, 0.04, 'IntoTheScreen too')
   // the video turns grain on in the look itself
   const on = withHf({ ...config.look.motion.hf, grain: 0.03 })

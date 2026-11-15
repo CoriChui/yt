@@ -158,11 +158,11 @@ test('draftLines, draftSpeech and linesHash: the voiced lines of a cut, the text
   assert.notEqual(linesHash(['a'], 'Samantha'), linesHash(['a'], 'Daniel'));
 });
 
-test('shotTexts: a HyperFrames Lines shot puts each line at its voice start, not at the QA step', () => {
+test('shotTexts: a Lines shot puts each line at its voice start, not at the QA step', () => {
   const lines = [{ text: 'first line' }, { text: 'second line' }];
   const times = [{ word: 'first', at: 1 }, { word: 'line', at: 1.4 }, { word: 'second', at: 4 }, { word: 'line', at: 4.4 }];
   const hf = shotTexts({ composition: 'Lines', engine: 'hyperframes', props: { lines, times } });
   const at = (list, t) => list.find((x) => x.text === t).at;
   assert.ok(at(hf, 'second line') > 3.5, `voice start, got ${at(hf, 'second line')}`);
-  assert.equal(at(shotTexts({ composition: 'Lines', props: { lines } }), 'second line'), 1.05, 'Remotion keeps the QA step');
+  assert.equal(at(shotTexts({ composition: 'Lines', props: { lines } }), 'second line'), 1.05, 'with no voice times the line keeps the scene step');
 });

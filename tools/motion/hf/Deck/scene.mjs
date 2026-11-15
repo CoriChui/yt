@@ -1,9 +1,9 @@
-// The Deck on HyperFrames, one to one with src/Deck.tsx: a deck of cards, one in front and the rest peeking out behind. Each card
+// The Deck on HyperFrames: a deck of cards, one in front and the rest peeking out behind. Each card
 // has a picture or a muted clip, a title and an optional line. The next card comes forward at its own `at`, else when its title is
 // spoken (the `times` prop, less the voice lead, plus 0.4 s), else one `step` after the last; the first is in front when the deck
 // arrives as one big card. Each card that comes forward pulses its edge once. Poses, shade and pulse are worked out here with the
-// same helpers as the Remotion Deck (deckProgress, deckPose, bump) and written as one data-frames list a card, so every frame is
-// the Remotion frame (test/hf-deck.test.mjs). A video card plays from its Sequence frame as frame PNGs on a canvas (the clip hook).
+// same helpers as the deck maths (deckProgress, deckPose, bump) and written as one data-frames list a card, so every frame is
+// the pinned frame (test/hf-deck.test.mjs). A video card plays from its Sequence frame as frame PNGs on a canvas (the clip hook).
 // On the 06 stage: flat cards, titles in weight 700 with no tight tracking, the line muted, the shade the stage colour.
 import path from 'node:path'
 
@@ -55,8 +55,8 @@ export function itemTimes(props, tokens) {
 }
 
 /**
- * Titles and lines that cannot fit their card at the smallest size, as sentences with the prop path. Remotion lets them run
- * past their box; the wider face makes that likelier, so the shot is stopped instead. `look` gives the face's width ratio.
+ * Titles and lines that cannot fit their card at the smallest size, as sentences with the prop path.
+ * Text that runs past its box is stopped here: the wider face makes that likelier, so the shot is refused instead. `look` gives the face's width ratio.
  */
 export function deckFitProblems(props, look) {
   const ratio = ratioOf(look, 'font')
@@ -122,7 +122,7 @@ export async function build(props, ctx) {
     if (c.video) {
       const file = ctx.media?.[c.video]
       if (!file) throw new Error(`Deck: cards[${i}].video "${c.video}" is not a clip the shot carries (video: "file:~/path.mp4")`)
-      // it plays from its Sequence frame: Remotion starts it 0.4 s before the card comes forward
+      // it plays from its Sequence frame: it starts 0.4 s before the card comes forward
       const start = Math.round(Math.max(0, ats[i] - 0.4) * fps)
       const need = total - start
       const cw = Math.round(INNER * scale)

@@ -1,33 +1,31 @@
-// The Deck shot on HyperFrames: its prop checks (the Remotion Deck checks plus the heading, glyph and text-fit rules), the
-// card poses, shade and arrival pulse frame by frame against the Remotion Deck, the heading words, and the video card's start.
+// The Deck shot on HyperFrames: its prop checks (the pinned Deck checks plus the heading, glyph and text-fit rules), the
+// card poses, shade and arrival pulse frame by frame against the pinned Deck, the heading words, and the video card's start.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { test } from 'node:test'
 
 import { build, deckFitProblems, revealPlan } from '../hf/Deck/scene.mjs'
-import { assertParity, hfReveals, remotionFrames, remotionReveals } from './helpers/reveal-parity.mjs'
+import { assertParity, hfReveals, pinnedFrames, pinnedReveals, assertPinned } from './helpers/reveal-parity.mjs'
 import { hfFrames } from './helpers/hf-frames.mjs'
 import { ctxOf, domOf, full, mediaFolder, px } from './helpers/stage3.mjs'
 import { sceneProblems } from '../lib/props.mjs'
 
 const slow = { timeout: 240000 }
-const hf = props => sceneProblems('Deck', props, { engine: 'hyperframes' })
-const remotion = props => sceneProblems('Deck', props)
+const hf = props => sceneProblems('Deck', props)
 const IMG = '_assets/a.png'
 const card = (title, o = {}) => ({ title, image: IMG, ...o })
 const THREE = [card('One', { line: 'the first' }), card('Two', { at: 1.5 }), card('Three', { at: 3 })]
 
-test('HF_CHECKS.Deck gives the same problems as CHECKS.Deck, plus the heading rules, missing glyphs and text that cannot fit', () => {
+test('HF_CHECKS.Deck gives the pinned problems of the base Deck check for every shape, plus the heading rules, missing glyphs and text that cannot fit', () => {
   const shapes = [{ cards: THREE }, {}, { cards: [card('a')] }, { cards: Array.from({ length: 9 }, (_, i) => card(`c${i}`)) }, { cards: [card('a'), { title: 'b' }] }, { cards: [card('a'), { image: IMG }] },
     { cards: [card('a'), card('b', { at: 'x' })] }, { cards: [card('a'), card('b', { at: 2 }), card('c', { at: 1 })] }, { cards: [card('a'), { title: 'b', video: '_assets/c.mp4' }] }]
-  for (const s of shapes) assert.deepEqual(hf(full(s)), remotion(full(s)), JSON.stringify(s))
+  for (const s of shapes) assertPinned(`Deck ${JSON.stringify(s)}`, hf(full(s)))
   for (const ok of [{ heading: '' }, { heading: null }, { heading: '  ' }, { heading: 'Illustration: cards' }]) assert.deepEqual(hf(full({ cards: THREE, ...ok })), [], JSON.stringify(ok))
   assert.deepEqual(hf(full({ cards: THREE, heading: 7 })), ['Deck: heading is text (leave it out, or write "", for no heading)'])
   assert.deepEqual(hf(full({ cards: [card('Go 🚀'), card('b', { line: 'ok ✨' })] })), [
     'Deck: cards[0].title has "🚀", which Inter does not draw: use another character',
     'Deck: cards[1].line has "✨", which Inter does not draw: use another character',
   ])
-  assert.deepEqual(remotion(full({ cards: [card('Go 🚀'), card('b')] })), [])
 })
 
 test('Deck refuses a title or line that cannot fit its card at the smallest size, naming the path', () => {
@@ -49,7 +47,7 @@ const titleCard = els => {
   }
   return out
 }
-const remotionState = html => {
+const pinnedState = html => {
   const els = domOf(html)
   const cards = titleCard(els)
   const enter = els.find(e => e.style.transform?.startsWith('translate(') && e.style.opacity !== undefined && e.style.width === '1920px' && e.style['pointer-events'] === undefined)
@@ -64,7 +62,7 @@ const remotionState = html => {
 async function frames(props, label, { seconds = 5, media = mediaFolder().media } = {}) {
   const p = full(props, { seconds })
   const page = (await build(p, ctxOf(p, { media }))).files['index.html']
-  const want = (await remotionFrames('Deck', p, { fps: 30, seconds })).map(remotionState)
+  const want = (await pinnedFrames('Deck', p, { fps: 30, seconds })).map(pinnedState)
   const op = e => e.opacity ?? Number(e.style.opacity ?? 1)
   const got = await hfFrames(page, { tokens: p.tokens, fps: 30, seconds }, els => {
     const enter = els.find(e => e.id === 'enter')
@@ -87,7 +85,7 @@ async function frames(props, label, { seconds = 5, media = mediaFolder().media }
       const a = w.cards[c.title]
       const b = g.cards[c.title]
       if (!w.enter) continue
-      if (!a) { assert.equal(b.opacity, 0, `${label} frame ${f}: ${c.title} slid away on Remotion, so it is not drawn here`); continue }
+      if (!a) { assert.equal(b.opacity, 0, `${label} frame ${f}: ${c.title} slid away in the pins, so it is not drawn here`); continue }
       seen++
       for (const k of ['x', 'y', 'rot']) assert.ok(Math.abs(a[k] - b[k]) < 1e-3, `${label} frame ${f} ${c.title}: ${k} ${a[k]} vs ${b[k]}`)
       assert.ok(Math.abs(a.shade - b.shade) < 1e-4, `${label} frame ${f} ${c.title}: shade ${a.shade} vs ${b.shade}`)
@@ -99,7 +97,7 @@ async function frames(props, label, { seconds = 5, media = mediaFolder().media }
   return want
 }
 
-test('Deck: every card pose, shade and pulse matches the Remotion Deck on every frame (explicit times)', slow, async () => {
+test('Deck: every card pose, shade and pulse matches the pinned Deck on every frame (explicit times)', slow, async () => {
   const w = await frames({ cards: THREE, heading: 'A deck of three' }, 'explicit at')
   assert.ok(w.some(s => s.cards.Two?.ring > 1), 'a card pulses on arrival')
   assert.ok(w.some(s => s.cards.One === undefined && s.enter), 'a card slides away')
@@ -119,16 +117,16 @@ test('Deck reveal plan: heading words, and the time each card comes forward', ()
   assert.deepEqual(plan.marks.map(m => m.at), [0, 1.5, 3 - p.tokens.stagger.voiceLead + 0.4])
 })
 
-test('Deck heading words reveal on the Remotion frames, and a heading fits the deck under it', slow, async () => {
+test('Deck heading words reveal on the pinned frames, and a heading fits the deck under it', slow, async () => {
   const { media } = mediaFolder()
   const p = full({ cards: THREE, heading: 'A deck of three cards' }, { seconds: 5 })
   const page = (await build(p, ctxOf(p, { media }))).files['index.html']
-  assertParity(await remotionReveals('Deck', p, { fps: 30, seconds: 5 }), hfReveals(page, { fps: 30, tokens: p.tokens, seconds: 5 }), 'deck heading')
-  const fit = domOf((await remotionFrames('Deck', p, { fps: 30, seconds: 5 }))[100]).find(e => e.style['transform-origin'] === '960px 0px')
+  assertParity(await pinnedReveals('Deck', p, { fps: 30, seconds: 5 }), hfReveals(page, { fps: 30, tokens: p.tokens, seconds: 5 }), 'deck heading')
+  const fit = domOf((await pinnedFrames('Deck', p, { fps: 30, seconds: 5 }))[100]).find(e => e.style['transform-origin'] === '960px 0px')
   assert.equal(domOf(page).find(e => e.style['transform-origin'] === '960px 0px')?.style.transform, fit?.style.transform)
 })
 
-test('Deck text sits like the Remotion Deck: media box, title and line, in the look face', async () => {
+test('Deck text sits like the pinned Deck: media box, title and line, in the look face', async () => {
   const { media } = mediaFolder()
   const p = full({ cards: [card('A title', { line: 'a line under it' }), card('Two', { at: 2 })] }, { seconds: 3 })
   const els = domOf((await build(p, ctxOf(p, { media }))).files['index.html'])
@@ -142,13 +140,13 @@ test('Deck text sits like the Remotion Deck: media box, title and line, in the l
   assert.ok(els.filter(e => /^card\d$/.test(e.id)).map(e => e.id).join() === 'card1,card0', 'the front card is last, so it draws on top')
 })
 
-test('Deck: a video card starts on the Remotion Sequence frame and its frames are made from the clip', slow, async () => {
+test('Deck: a video card starts on the pinned Sequence frame and its frames are made from the clip', slow, async () => {
   const { media } = mediaFolder({ clip: { seconds: 3, size: '320x180' } })
   const props = { cards: [card('One'), { title: 'Two', video: '_assets/c.mp4', at: 1 }] }
   const p = full(props, { seconds: 2 })
   const out = await build(p, ctxOf(p, { media }))
   const canvas = domOf(out.files['index.html']).find(e => e.tag === 'canvas')
-  const seq = domOf((await remotionFrames('Deck', p, { fps: 30, seconds: 2 }))[40]).find(e => e.attrs['data-seq-from'] !== undefined)
+  const seq = domOf((await pinnedFrames('Deck', p, { fps: 30, seconds: 2 }))[40]).find(e => e.attrs['data-seq-from'] !== undefined)
   assert.equal(Number(canvas.dataset.start) * 30, Number(seq.attrs['data-seq-from']))
   assert.equal(canvas.dataset.fps, '30')
   const names = Object.keys(out.files).filter(f => f.startsWith(`${canvas.dataset.dir}/`))

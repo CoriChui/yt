@@ -5,8 +5,8 @@ import { test } from 'node:test';
 import { HEADING, headingBox } from '../../motion/lib/heading.mjs';
 import { checkHeadingOverlap, overlapOf } from '../lib/qa-heading.mjs';
 
-// these shots are Remotion shots (an explicit engine: a shot with none is HyperFrames); the HyperFrames heading is tested in qa-layout.test.mjs
-const shot = (composition, props) => ({ name: `${composition}-1`, composition, engine: 'remotion', props });
+// these shots carry no look, so the default face measures the heading; a shot's own face is tested below and in qa-layout.test.mjs
+const shot = (composition, props) => ({ name: `${composition}-1`, composition, props });
 const item = (composition, props, beat = 1) => ({ beat, shot: shot(composition, props) });
 
 test('the heading box is read from the same numbers the scene draws', () => {
@@ -39,20 +39,6 @@ test('a shot without a heading, or a scene that takes none, is not checked', () 
   assert.deepEqual(checkHeadingOverlap([item('Picture', { image: 'a.png', fit: 'contain' }), item('Quote', { text: 'hi', heading: 'x' })]), []);
 });
 
-test('layout data that puts content on the heading is an error that names the beat and the overlap', () => {
-  const bad = { heading: { y0: 56, y1: 99 }, boxes: [{ what: 'picture', y0: 43, y1: 1037 }] };
-  const flags = checkHeadingOverlap([item('Picture', { image: 'a.png', heading: 'Illustration' }, 4)], { layoutOf: () => bad });
-  assert.equal(flags.length, 1);
-  assert.deepEqual([flags[0].beat, flags[0].rule, flags[0].severity], [4, 'heading-overlap', 'error']);
-  assert.match(flags[0].evidence, /43 px/);
-  assert.match(flags[0].evidence, /picture/);
-});
-
-test('the old picture layout (a contained picture at 92 percent of the height) fails', () => {
-  const old = { heading: headingBox('Illustration'), boxes: [{ what: 'picture', y0: 43.2, y1: 1036.8 }] };
-  assert.equal(checkHeadingOverlap([item('Picture', { image: 'a.png', fit: 'contain', heading: 'Illustration' })], { layoutOf: () => old }).length, 1);
-});
-
 test('a contained picture with a heading is placed inside the band below it, for any picture shape', async () => {
   const { backdropOf, shotBox } = await import('../../motion/lib/backdrop.mjs');
   const { contentArea } = await import('../../motion/lib/heading.mjs');
@@ -79,11 +65,11 @@ const KITS = (heading) => [
 ];
 const DOODLE = (heading) => ['Doodle', { pop: { image: 'd.png', x: 0.5, y: 0.1, h: 0.3, tilt: 0, at: 0, hold: 3 }, heading }];
 
-test('HyperFrames: every kit scene with a one-row heading keeps its content below it', () => {
+test('every kit scene with a one-row heading keeps its content below it', () => {
   assert.deepEqual(checkHeadingOverlap([...KITS('Illustration'), DOODLE('Illustration')].map(([c, p], i) => hfItem(c, p, i + 1))), []);
 });
 
-test('HyperFrames: a heading that wraps to two rows in Martian Mono runs into the content, and the flag says so', () => {
+test('a heading that wraps to two rows in Martian Mono runs into the content, and the flag says so', () => {
   const long = 'STAND-IN ILLUSTRATION OF A LONG RUN OF TEXT THAT CANNOT FIT ONE ROW IN THE FACE OF THE LOOK';
   const flags = checkHeadingOverlap(KITS(long).map(([c, p], i) => hfItem(c, p, i + 1)));
   assert.equal(flags.length, KITS(long).length, JSON.stringify(flags.map((f) => f.evidence)));
@@ -92,14 +78,9 @@ test('HyperFrames: a heading that wraps to two rows in Martian Mono runs into th
   assert.deepEqual(checkHeadingOverlap([hfItem(...DOODLE(long))]), []);
 });
 
-test('HyperFrames: the shot face decides the rows: 89 characters fit one row in Inter (shrunk) and wrap in Martian Mono', () => {
+test('the shot face decides the rows: 89 characters fit one row in Inter (shrunk) and wrap in Martian Mono', () => {
   const heading = 'word '.repeat(18).trim();
   const props = { lines: [{ text: 'x' }], heading };
   assert.equal(checkHeadingOverlap([hfItem('Card', props, 1, { font: 'Inter, sans-serif' })]).length, 0);
   assert.equal(checkHeadingOverlap([hfItem('Card', props, 1, MARTIAN)]).length, 1);
-});
-
-test('HyperFrames: a shot is measured by its own scene layout, not by an injected Remotion layout source', () => {
-  const bad = { heading: { y0: 56, y1: 99 }, boxes: [{ what: 'picture', y0: 43, y1: 1037 }] };
-  assert.deepEqual(checkHeadingOverlap([hfItem('Picture', { image: 'a.png', heading: 'Illustration' })], { layoutOf: () => bad }), []);
 });

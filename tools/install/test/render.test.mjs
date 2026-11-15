@@ -92,7 +92,7 @@ test('npm installs cover the foundation, the scout and the motion engine (no ins
   assert.deepEqual(npmInstalls(), [
     { label: 'install npm packages', args: ['ci', '--silent'] },
     { label: 'install the scout npm packages', args: ['ci', '--silent', '--prefix', 'scout'] },
-    { label: 'install the motion npm packages (Remotion)', args: ['ci', '--silent', '--ignore-scripts', '--prefix', 'tools/motion'] },
+    { label: 'install the motion npm packages (HyperFrames)', args: ['ci', '--silent', '--ignore-scripts', '--prefix', 'tools/motion'] },
   ])
 })
 

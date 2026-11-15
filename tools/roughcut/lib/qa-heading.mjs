@@ -4,7 +4,6 @@
 // Boxes are vertical spans in the 1080 design units. The rule is an error; waive it per beat with a reason like any other.
 import { HEADING, headingFit, headingLayout, headingRows } from '../../motion/lib/heading.mjs';
 import { ratioOf } from '../../motion/hf/_shared/look.mjs';
-import { isHf } from './qa-guards.mjs';
 
 /** how many design units two vertical spans share (0 when they only touch or sit apart) */
 export const overlapOf = (a, b) => Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
@@ -27,14 +26,13 @@ export function hfHeadingLayout(composition, props, look) {
 }
 
 /**
- * items: [{ beat, shot: { name, composition, props } }]. One error per shot whose content box overlaps its heading box.
- * opts.layoutOf(composition, props) is the layout source for a Remotion shot (the scenes' own by default); a HyperFrames shot
- * (engine: hyperframes) is measured with its own look (shot.look) by hfHeadingLayout.
+ * items: [{ beat, shot: { name, composition, props, look? } }]. One error per shot whose content box overlaps its heading box;
+ * a shot is measured with its own look (shot.look) by hfHeadingLayout.
  */
-export function checkHeadingOverlap(items, { layoutOf = headingLayout } = {}) {
+export function checkHeadingOverlap(items) {
   const flags = [];
   for (const { beat, shot } of items) {
-    const { heading, boxes } = isHf(shot) ? hfHeadingLayout(shot.composition, shot.props ?? {}, shot.look) : layoutOf(shot.composition, shot.props ?? {});
+    const { heading, boxes } = hfHeadingLayout(shot.composition, shot.props ?? {}, shot.look);
     if (!heading) continue;
     const hit = boxes.map((b) => ({ b, px: overlapOf(heading, b) })).find((v) => v.px > 0);
     const rows = heading.rows > 1 ? ` (the heading wraps to ${heading.rows} rows in this face)` : '';

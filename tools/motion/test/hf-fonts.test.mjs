@@ -78,7 +78,7 @@ test('the default stacks start with the embedded faces and keep the old system f
   assert.equal(faceOf(config.look.motion.mono, 'mono'), mono)
 })
 
-test('the 06 look draws with Martian Mono; the old look keeps Inter and JetBrains Mono for Remotion and old lists', () => {
+test('the 06 look draws with Martian Mono; the old look keeps Inter and JetBrains Mono for old lists', () => {
   const { hf } = config.look.motion
   assert.equal(faceOf(hf.font, 'font'), martian)
   assert.equal(faceOf(hf.mono, 'mono'), martian)

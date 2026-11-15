@@ -64,9 +64,9 @@ test('the ffmpeg expression and the css use the same falloff constants', () => {
 
 test('every tool that draws a backdrop reads the module', () => {
   const read = f => readFileSync(new URL(f, import.meta.url), 'utf8')
-  for (const f of ['../src/Focus.tsx', '../src/parts.tsx', '../src/Picture.tsx', '../src/Doodle.tsx', '../src/Deck.tsx', '../../roughcut/lib/slate.mjs', '../../roughcut/focus.mjs']) {
+  for (const f of ['../hf/Focus/scene.mjs', '../hf/_shared/kit.mjs', '../hf/Picture/scene.mjs', '../hf/Doodle/scene.mjs', '../../roughcut/lib/slate.mjs', '../../roughcut/focus.mjs']) {
     assert.match(read(f), /backdrop/i, f)
   }
-  assert.ok(!/0a0c14|radial-gradient\(ellipse 60%/.test(read('../src/Focus.tsx')), 'the old glow and grid are gone from Focus')
-  assert.ok(!/blur\(60px\)/.test(read('../src/Picture.tsx')), 'no blurred copy behind a contained picture')
+  assert.ok(!/0a0c14|radial-gradient\(ellipse 60%/.test(read('../hf/Focus/scene.mjs')), 'the old glow and grid are gone from Focus')
+  assert.ok(!/blur\(60px\)/.test(read('../hf/Picture/scene.mjs')), 'no blurred copy behind a contained picture')
 })

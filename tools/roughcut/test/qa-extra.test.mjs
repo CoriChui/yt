@@ -145,12 +145,12 @@ test('glyph-artifact: an outline with a line inside it has more closed regions t
 
 test('lintOutlines finds outlined text with no mask', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'qa-lint-'));
-  const bad = path.join(dir, 'bad.tsx');
-  const good = path.join(dir, 'good.tsx');
+  const bad = path.join(dir, 'bad.mjs');
+  const good = path.join(dir, 'good.mjs');
   fs.writeFileSync(bad, '<svg>\n<text x={0} fill="none" stroke="red" strokeWidth={12}>04</text>\n</svg>\n<span style={{ color: "transparent", WebkitTextStroke: "8px red" }}>x</span>\n');
   fs.writeFileSync(good, '<text x={0} fill="none" stroke="red" mask="url(#cut)">04</text>\n<text fill="black">x</text>\n');
   const hits = G.lintOutlines([bad, good]);
-  assert.deepEqual(hits.map((h) => `${h.file}:${h.line}`), ['bad.tsx:2', 'bad.tsx:4']);
+  assert.deepEqual(hits.map((h) => `${h.file}:${h.line}`), ['bad.mjs:2', 'bad.mjs:4']);
   fs.rmSync(dir, { recursive: true });
 });
 
@@ -503,22 +503,22 @@ test('lintOutlines on HyperFrames scene sources: an outlined <text> and a text s
   mk('Bad', 'export const html = `<svg>\n<text x="0" fill="none" stroke="red" stroke-width="12">04</text></svg>\n<span style="color:transparent;-webkit-text-stroke:8px red">x</span>`\n');
   mk('Good', 'export const html = `<text x="0" fill="none" stroke="red" mask="url(#cut)">04</text>`\n');
   const hfDir = dir;
-  const bad = G.lintOutlines(G.outlineSources({ composition: 'Bad', engine: 'hyperframes' }, { srcDir: dir, hfDir }));
+  const bad = G.lintOutlines(G.outlineSources({ composition: 'Bad', engine: 'hyperframes' }, { hfDir }));
   assert.deepEqual(bad.map((h) => `${h.file}:${h.line}`), ['scene.mjs:2', 'scene.mjs:3']);
-  assert.deepEqual(G.lintOutlines(G.outlineSources({ composition: 'Good', engine: 'hyperframes' }, { srcDir: dir, hfDir })), []);
+  assert.deepEqual(G.lintOutlines(G.outlineSources({ composition: 'Good', engine: 'hyperframes' }, { hfDir })), []);
   fs.rmSync(dir, { recursive: true });
   const real = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'motion', 'hf');
   for (const comp of ['Card', 'Lines', 'Quote', 'Picture', 'Doodle', 'Deck', 'Notes', 'StandIn']) {
-    const files = G.outlineSources({ composition: comp, engine: 'hyperframes' }, { srcDir: real, hfDir: real });
+    const files = G.outlineSources({ composition: comp, engine: 'hyperframes' }, { hfDir: real });
     assert.ok(files.some((f) => f.endsWith('scene.mjs')) && !files.some((f) => f.endsWith('.woff2')), comp);
     assert.deepEqual(G.lintOutlines(files), [], comp);
   }
 });
 
-test('outlineSources: a shot with no engine reads the HyperFrames scene folder, an explicit remotion reads the .tsx', () => {
+test('outlineSources: a shot reads its scene folder, whatever engine it names', () => {
   const real = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'motion');
-  const hf = G.outlineSources({ composition: 'Quote' }, { srcDir: path.join(real, 'src'), hfDir: path.join(real, 'hf') });
+  const hf = G.outlineSources({ composition: 'Quote' }, { hfDir: path.join(real, 'hf') });
   assert.ok(hf.some((f) => f.endsWith(path.join('hf', 'Quote', 'scene.mjs'))));
-  const rm = G.outlineSources({ composition: 'Quote', engine: 'remotion' }, { srcDir: path.join(real, 'src'), hfDir: path.join(real, 'hf') });
-  assert.ok(rm.some((f) => f.endsWith('Quote.tsx')) && !rm.some((f) => f.endsWith('scene.mjs')));
+  const old = G.outlineSources({ composition: 'Quote', engine: 'remotion' }, { hfDir: path.join(real, 'hf') });
+  assert.deepEqual(old, hf);
 });

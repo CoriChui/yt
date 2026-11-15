@@ -1,5 +1,5 @@
-// The Quote shot on HyperFrames: its prop checks (the Remotion Quote checks plus the glyph check), its words revealing and its
-// phrases lighting on the same frames as the Remotion Quote (on the voice's word times too, when they only partly match the
+// The Quote shot on HyperFrames: its prop checks (the pinned Quote checks plus the glyph check), its words revealing and its
+// phrases lighting on the same frames as the pinned Quote (on the voice's word times too, when they only partly match the
 // text), its size from the same fitSize, the dim on its own span, and its page at every frame size.
 import assert from 'node:assert/strict'
 import path from 'node:path'
@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 
 import { FACES } from '../hf/_shared/fonts.mjs'
 import { build, revealPlan } from '../hf/Quote/scene.mjs'
-import { assertParity, hfReveals, remotionReveals, sceneProps } from './helpers/reveal-parity.mjs'
+import { assertParity, hfReveals, pinnedReveals, sceneProps, assertPinned } from './helpers/reveal-parity.mjs'
 import { hfSceneFiles } from '../lib/cache.mjs'
 import { FONT_RATIO, fitSize } from '../lib/layout.mjs'
 import { paceOf } from '../lib/quoteMarks.mjs'
@@ -19,16 +19,15 @@ const MOTION = path.join(here, '..')
 const realHfDir = path.join(MOTION, 'hf')
 const slow = { timeout: 240000 }
 
-const hf = props => sceneProblems('Quote', props, { engine: 'hyperframes' })
-const remotion = props => sceneProblems('Quote', props)
+const hf = props => sceneProblems('Quote', props)
 // props as the renderer hands them to a HyperFrames shot: the config look as the theme, the tokens and the format
 const full = (props, o = { seconds: 3 }) => sceneProps(props, o)
 const ctxOf = (props, o = {}) => ({ width: props.format.width, height: props.format.height, fps: props.format.fps, seconds: props.seconds, look: props.theme, ...o })
 const html = async (props, o) => (await build(props, ctxOf(props, o))).files['index.html']
 const base = { text: 'it never works', who: 'Sam', source: 'chat.log line 4' }
 
-test('HF_CHECKS.Quote gives the same problems as CHECKS.Quote, plus missing glyphs in text, who and time', () => {
-  // the Remotion checks, word for word: the same props pass and fail on both engines
+test('HF_CHECKS.Quote gives the pinned problems of the base Quote check for every shape, plus missing glyphs in text, who and time', () => {
+  // the base checks, shape by shape (pinned in fixtures/shape-pins-*.json)
   const shapes = [
     base,
     { ...base, time: '15:04', highlight: ['works'], tone: 'match', wps: 4, face: 'mono' },
@@ -46,10 +45,10 @@ test('HF_CHECKS.Quote gives the same problems as CHECKS.Quote, plus missing glyp
     { ...base, highlight: [] },
     { ...base, text: 'works   twice\n works', highlight: ['works'] },
   ]
-  for (const s of shapes) assert.deepEqual(hf(full(s)), remotion(full(s)), JSON.stringify(s))
+  for (const s of shapes) assertPinned(`Quote ${JSON.stringify(s)}`, hf(full(s)))
   assert.deepEqual(hf(full({})), ['Quote: needs text', 'Quote: needs who (who said it, from the record)', 'Quote: needs source (where the words are copied from: a file, a log line, a message id)'])
   assert.deepEqual(hf(full({ ...base, highlight: ['gone'] })), ['Quote: highlight "gone" is not in the text'])
-  // what the Remotion Quote draws today passes, so an old list flips engine with no edits: no time or tone or face written as
+  // what the pinned Quote draws today passes, so an older list renders with no edits: no time or tone or face written as
   // "" or null (no time drawn, the quote colour, the sans face), a time as a number, wps as a number in text, any { word, at } times
   for (const ok of [
     { time: '' }, { time: null }, { time: 1504 }, { tone: '' }, { tone: null }, { face: '' }, { face: null }, { face: 'sans' },
@@ -57,15 +56,15 @@ test('HF_CHECKS.Quote gives the same problems as CHECKS.Quote, plus missing glyp
   ]) {
     assert.deepEqual(hf(full({ ...base, ...ok })), [], JSON.stringify(ok))
   }
-  // what Remotion cannot draw as the author meant is named: a tone that is not a look colour (no colour at all), a face it does
+  // what the pinned scene cannot draw as the author meant is named: a tone that is not a look colour (no colour at all), a face it does
   // not know (drawn as sans), a wps that gives no word a time (0, null, below 0, not a number), a phrase that is not text (the
-  // Remotion Quote stops on it), a time that is not text or a number
+  // a Quote stops on it), a time that is not text or a number
   assert.deepEqual(hf(full({ ...base, tone: 'red', highlight: ['works'] })), ['Quote: tone is one of bg, panel, line, ink, dim, match, fail, accent'])
   assert.deepEqual(hf(full({ ...base, tone: 'toString', highlight: ['works'] })), ['Quote: tone is one of bg, panel, line, ink, dim, match, fail, accent'])
   assert.deepEqual(hf(full({ ...base, face: 'serif' })), ['Quote: face is "sans" or "mono"'])
   for (const wps of [0, null, 'fast', Number.NaN, '']) assert.deepEqual(hf(full({ ...base, wps })), ['Quote: wps is words a second, a number above 0'], JSON.stringify(wps))
-  // a tone is refused only where the Remotion Quote reads it: a tone with nothing to light colours nothing. A wps below 0 draws
-  // every word at once on both engines; a wps of 0 stops the Remotion Quote even when every word was heard (its lit time is
+  // a tone is refused only where the pinned Quote reads it: a tone with nothing to light colours nothing. A wps below 0 draws
+  // every word at once on both engines; a wps of 0 stops the pinned Quote even when every word was heard (its lit time is
   // never a number), so it is refused then too
   const allHeard = { times: [{ word: 'it', at: 0.2 }, { word: 'never', at: 0.5 }, { word: 'works', at: 0.9 }] }
   for (const ok of [{ tone: 'red' }, { wps: -2 }]) assert.deepEqual(hf(full({ ...base, ...ok })), [], JSON.stringify(ok))
@@ -86,15 +85,13 @@ test('HF_CHECKS.Quote gives the same problems as CHECKS.Quote, plus missing glyp
     'Quote: time has "✅", which JetBrains Mono does not draw: use another character',
   ])
   assert.deepEqual(hf(full({ ...base, text: 'ship it 🚀', face: 'mono' })), ['Quote: text has "🚀", which JetBrains Mono does not draw: use another character'])
-  // the Remotion list keeps its own checks: no glyph check there
-  assert.deepEqual(remotion(full({ ...base, text: 'ship it 🚀' })), [])
 })
 
 async function parity(props, { fps = 30, seconds }, label) {
   const p = sceneProps(props, { fps, seconds })
   const page = await html(p)
   const hfr = hfReveals(page, { fps, tokens: p.tokens, seconds })
-  assertParity(await remotionReveals('Quote', p, { fps, seconds }), hfr, label)
+  assertParity(await pinnedReveals('Quote', p, { fps, seconds }), hfr, label)
   // the page writes exactly the reveal plan: every word's time and the lit time
   const plan = revealPlan(p, p.tokens)
   assert.deepEqual(hfr.words.map(w => w.text), plan.words.map(w => w.text), `${label}: the page's words are the plan's`)
@@ -108,7 +105,7 @@ const frames = r => r.words.map(w => [w.text, w.frame])
 const VOICE_TEXT = 'the the plan, never works'
 const VOICE = [{ word: 'The', at: 0 }, { word: 'the', at: 0.5 }, { word: 'plan,', at: 0.9 }, { word: 'works', at: 1.4 }]
 
-test('Quote on HyperFrames reveals every word and lights its phrases on the frames the Remotion Quote does', slow, async () => {
+test('Quote on HyperFrames reveals every word and lights its phrases on the frames the pinned Quote does', slow, async () => {
   const text = 'We shipped it on Friday and nothing broke'
   // no times: one word every 1/wps s from 0.4, at the default 6 and at 4
   const six = await parity({ ...base, text, highlight: ['nothing broke'] }, { seconds: 3 }, 'no times, wps 6')
@@ -116,7 +113,7 @@ test('Quote on HyperFrames reveals every word and lights its phrases on the fram
   assert.deepEqual(six.words.map(w => w.lit), [false, false, false, false, false, false, true, true])
   await parity({ ...base, text, highlight: ['Friday'], wps: 4 }, { seconds: 4 }, 'wps 4')
   await parity({ ...base, text, wps: '4' }, { seconds: 4 }, 'wps 4 written as text')
-  // a wps below 0 is not a pace, but the Remotion Quote draws it (every word at once), and so does this one
+  // a wps below 0 is not a pace, but the pinned Quote draws it (every word at once), and so does this one
   await parity({ ...base, text, wps: -2, highlight: ['broke'] }, { seconds: 2 }, 'wps below 0')
   // every word heard: each lands on its own voice time less the lead, and the lit time waits for the last one
   const heard = await parity({ ...base, text: 'it never works', highlight: ['works'], times: [{ word: 'it', at: 0.3 }, { word: 'never', at: 0.8 }, { word: 'works', at: 2.1 }] }, { seconds: 4 }, 'every word heard')
@@ -178,7 +175,7 @@ test('Quote sets its size by fitSize with the embedded ratio of its face', async
       assert.equal(page.includes('class="words mono"'), mono, `face ${JSON.stringify(face)}: the mono face only for mono`)
     }
   }
-  // the column and the who row of the Remotion Quote
+  // the column and the who row of the pinned Quote
   const page = await html(full({ ...base, time: '15:04' }))
   const [col] = styleOf(page, 'quote')
   assert.deepEqual([px(col.left), px(col.width), px(col.top), px(col.height), col.display, col['flex-direction'], col['justify-content'], px(col.gap)], [200, 1520, 0, 1080, 'flex', 'column', 'center', 48])
@@ -223,7 +220,7 @@ test('a dimmed word dims on its outer span and reveals on its inner one', async 
   assert.ok(pageM.includes(`<span class="mark" style="color:var(--c-dim)" data-show-at="${plan.words.at(-1).at}">”</span>`), 'close mark')
 })
 
-test('revealPlan follows the Remotion Quote: litAt waits for the slower of the wps pace and the last voice word, plus 0.3 s', () => {
+test('revealPlan follows the pinned Quote: litAt waits for the slower of the wps pace and the last voice word, plus 0.3 s', () => {
   const p = full({ ...base, text: 'a b c' })
   const r = revealPlan(p, p.tokens)
   assert.deepEqual(r.words.map(w => w.at), [0.4, 0.4 + 1 / 6, 0.4 + 2 / 6])
@@ -320,7 +317,7 @@ test('Quote: the card is a sibling of the text, never an ancestor', async () => 
 
 test('Quote: a marked word is checked against the italic serif when the look has one', () => {
   const theme = { ...full(base).theme, serif: "'Instrument Serif', Georgia, serif" }
-  const bad = sceneProblems('Quote', { ...base, text: 'ship it🚀 now', highlight: ['it'], theme }, { engine: 'hyperframes' })
+  const bad = sceneProblems('Quote', { ...base, text: 'ship it🚀 now', highlight: ['it'], theme })
   assert.ok(bad.some(m => m.includes('the marked word "it🚀"') && m.includes('Instrument Serif')), bad.join('\n'))
 })
 
@@ -333,16 +330,16 @@ test('Quote: without a serif in the look the marked words keep the plain word cl
 
 test('Quote: a quote too long for the card at the 40 px floor is refused, by the checks and by build', async () => {
   const long = Array.from({ length: 180 }, (_, i) => `word${i % 10}`).join(' ')
-  const bad = sceneProblems('Quote', { ...base, text: long }, { engine: 'hyperframes' })
+  const bad = sceneProblems('Quote', { ...base, text: long })
   assert.ok(bad.some(m => /text is too long for the Quote card/.test(m)), bad.join('\n'))
   const p = full({ ...base, text: long })
   await assert.rejects(build(p, ctxOf(p)), /too long for the Quote card/)
   // a quote that fits at the floor still passes
-  assert.deepEqual(sceneProblems('Quote', { ...base, text: Array.from({ length: 60 }, (_, i) => `word${i}`).join(' '), theme: full(base).theme }, { engine: 'hyperframes' }), [])
+  assert.deepEqual(sceneProblems('Quote', { ...base, text: Array.from({ length: 60 }, (_, i) => `word${i}`).join(' '), theme: full(base).theme }), [])
 })
 
 test('Quote: the marked words as drawn are checked against the serif, symbols stuck to them included', () => {
   const theme = { ...full(base).theme, serif: "'Instrument Serif', Georgia, serif" }
-  const bad = sceneProblems('Quote', { ...base, text: 'it works→ now', highlight: ['works'], theme }, { engine: 'hyperframes' })
+  const bad = sceneProblems('Quote', { ...base, text: 'it works→ now', highlight: ['works'], theme })
   assert.ok(bad.some(m => m.includes('→') && m.includes('Instrument Serif')), bad.join('\n'))
 })

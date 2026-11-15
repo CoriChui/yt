@@ -1,9 +1,9 @@
-// The Lines on HyperFrames, one to one with src/Lines.tsx: an optional heading and one to six lines that stack one at a time,
+// The Lines on HyperFrames: an optional heading and one to six lines that stack one at a time,
 // left aligned, each at its own moment. A line starts at its own `at`, else on the first of its words the voice says (the
 // `times` prop, less the voice lead), else one `step` after the line before. Its words land on their own voice times when
 // the line has no `at` and every word was heard, else they follow the line's start 0.06 s apart. Positions come from
-// contentArea and stack, the same helpers as the Remotion Lines; the font ratio is the embedded face's. Every word reveals on
-// the same frame as on Remotion (test/hf-lines.test.mjs measures both).
+// contentArea and stack; the font ratio is the embedded face's. Every word reveals on
+// the frame pinned from the old scene (test/hf-lines.test.mjs).
 import { contentArea } from '../../lib/heading.mjs'
 import { onVoice, startsFor } from '../../lib/kit/timing.mjs'
 import { mergeTokens } from '../../lib/kit/tokens.mjs'
@@ -13,7 +13,7 @@ import { lookOf, ratioOf } from '../_shared/look.mjs'
 
 /** the line colours a Lines shot takes, each a look colour */
 export const TONES = Object.freeze(['ink', 'dim', 'match', 'fail', 'accent'])
-const STEP = 0.8 // seconds between lines without their own `at` or a heard word (TIMING.step on Remotion)
+const STEP = 0.8 // seconds between lines without their own `at` or a heard word
 const HEADING_AT = 0.1
 const HEADING_STEP = 0.05
 const WORD_STEP = 0.06
@@ -23,10 +23,10 @@ const PAD = 64 // the card's padding round the lines
 const SAFE = 64 // the white card keeps this far off the frame's top and bottom
 
 /**
- * Each line's start and its words' own starts, as the Remotion Lines works them out: one pass through `times` for all lines
+ * Each line's start and its words' own starts, as the scene works them out: one pass through `times` for all lines
  * in order (a line with its own `at` still uses up the voice words it matches). `starts` is undefined when the words follow
  * the line's start; else it is indexed like startsFor's words (the text split on runs of spaces), and laid on the words split
- * on single spaces, as the Remotion Words does.
+ * on single spaces.
  */
 function lineTimes(props, tokens) {
   const { lines, step = STEP, times } = props
@@ -44,7 +44,7 @@ function lineTimes(props, tokens) {
 
 /**
  * When each word of the Lines starts, in page order: the heading's words, then each line's words. The text is split on single
- * spaces like the Remotion Words, so a double space keeps its empty word. `tokens` gives the voice lead.
+ * spaces, so a double space keeps its empty word. `tokens` gives the voice lead.
  */
 export function revealPlan(props, tokens) {
   const { heading, lines = [] } = props
