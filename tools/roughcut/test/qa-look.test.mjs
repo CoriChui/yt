@@ -169,11 +169,9 @@ test('strips: a HyperFrames shot reads <scene>.hyperframes.json and a Remotion s
     const strip = readStrip(hf);
     assert.ok(strip && strip.frames.length === 8, `${scene} strip reads`);
     assert.match(strip.source, /HyperFrames/, 'says it was cut from a HyperFrames render');
-    // the 06 stage is flat #101010 (gray 16) and its card #1a1a1a (gray 26): one of them is the most common gray of every strip
-    const count = new Map();
-    for (const f of strip.frames) for (const g of f.gray) count.set(g, (count.get(g) ?? 0) + 1);
-    const mode = [...count].sort((a, b) => b[1] - a[1])[0][0];
-    assert.ok(mode >= 14 && mode <= 28, `${scene} strip stage is gray ${mode}`);
+    // the 06 stage is flat #101010 (gray 16): the darkest gray of every strip, in some frame, is the stage
+    const darkest = Math.min(...strip.frames.map((f) => Math.min(...f.gray)));
+    assert.ok(darkest >= 14 && darkest <= 18, `${scene} strip darkest gray is ${darkest}`);
   }
   assert.equal(stripFile('Card', { engine: 'hyperframes' }), null, 'no strip, no check');
 });
