@@ -237,7 +237,7 @@ test('an owner-approved per-video exception lets model and vendor names through 
   assert.match(modelNameException(cfg), /exception of 2026-11-16.*"Keep the model name in the title, it is the story"/)
   // the pinned question keeps the rule, and so does every other text rule
   assert.match(where(run({ upload: { ...upload, pinned: 'Would Opus do better?' }, description: desc, cfg })), /^pinned: names an AI model or vendor \(Opus\)/m)
-  assert.match(where(run({ upload: { ...upload, title: 'Opus 5.5 — rebuilt' }, description: desc, cfg })), /^title: an em-dash/m)
+  assert.match(where(run({ upload: { ...upload, title: 'Opus 5.5 \u2014 rebuilt' }, description: desc, cfg })), /^title: an em-dash/m)
   // without it, nothing changes
   assert.equal(modelNameException(config), null)
   assert.match(where(run({ upload, description: desc })), /^title: names an AI model or vendor/m)
