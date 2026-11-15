@@ -25,7 +25,8 @@ export function luaValue(v) {
 
 /**
  * Install the menu script (the one the import uses) for the Resolve build on this Mac, and with resolve.lut.terminals on
- * the terminal-neutral LUT into that build's LUT folder (lut: its path, else null). Returns what it did.
+ * the terminal-neutral LUT into that build's LUT folder (lut: its path, else null; lutKept: a different file was already there and
+ * is kept). Returns what it did.
  */
 export function installMenuScript(config, home = os.homedir()) {
   const dirs = resolveScriptDirs(home)
@@ -39,7 +40,7 @@ export function installMenuScript(config, home = os.homedir()) {
   fs.mkdirSync(path.join(home, 'Library', 'Caches', 'yt'), { recursive: true })
   fs.writeFileSync(path.join(home, 'Library', 'Caches', 'yt', 'resolve-handoff'), next + '\n')
   const lut = config.resolve?.lut?.terminals === true ? installLut({ home, appStore }) : null
-  return { appStore, dir, next, lut }
+  return { appStore, dir, next, lut: lut?.file ?? null, lutKept: lut?.kept ?? false }
 }
 
 /**

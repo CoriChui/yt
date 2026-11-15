@@ -35,11 +35,16 @@ test('the .cube has the title, the size and 33^3 rows, red changing fastest', ()
 test('install writes the LUT into the Resolve build\'s own LUT folder, under the home it is given', () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-lut-home-'));
   const dl = installLut({ home });
-  assert.equal(dl, path.join(resolveLutDirs(home).download, LUT_NAME));
+  assert.deepEqual(dl, { file: path.join(resolveLutDirs(home).download, LUT_NAME), kept: false });
   const store = installLut({ home, appStore: true });
-  assert.equal(store, path.join(resolveLutDirs(home).appStore, LUT_NAME));
-  assert.ok(store.startsWith(home) && dl.startsWith(home));
-  assert.equal(fs.readFileSync(dl, 'utf8'), neutralTerminalsCube());
+  assert.deepEqual(store, { file: path.join(resolveLutDirs(home).appStore, LUT_NAME), kept: false });
+  assert.ok(store.file.startsWith(home) && dl.file.startsWith(home));
+  assert.equal(fs.readFileSync(dl.file, 'utf8'), neutralTerminalsCube());
+  // the same file again is fine; a file the owner changed is kept as it is
+  assert.deepEqual(installLut({ home }), dl);
+  fs.writeFileSync(dl.file, 'TITLE "mine"\n');
+  assert.deepEqual(installLut({ home }), { file: dl.file, kept: true });
+  assert.equal(fs.readFileSync(dl.file, 'utf8'), 'TITLE "mine"\n');
 });
 
 const raw = (extra = {}) => ({
@@ -145,7 +150,10 @@ test('install-resolve writes the LUT only when resolve.lut.terminals is on', asy
   assert.equal(fs.existsSync(path.join(resolveLutDirs(home).download, LUT_NAME)), false);
   const on = installMenuScript(config(true), home);
   assert.equal(on.lut, path.join(resolveLutDirs(home).download, LUT_NAME));
+  assert.equal(on.lutKept, false);
   assert.ok(fs.existsSync(on.lut));
+  fs.writeFileSync(on.lut, 'TITLE "mine"\n');
+  assert.equal(installMenuScript(config(true), home).lutKept, true);
 });
 
 test('the timeline hand-off names the LUT when it is on, from the config switch', async () => {

@@ -47,13 +47,18 @@ export function resolveLutDirs(home = os.homedir()) {
   };
 }
 
-/** Writes the LUT as LUT_NAME into the LUT folder of the Resolve build (`appStore` true for the App Store build). Returns its path. */
+/**
+ * Writes the LUT as LUT_NAME into the LUT folder of the Resolve build (`appStore` true for the App Store build). A file already
+ * there that differs (the owner changed it) is kept as it is. Returns { file, kept }.
+ */
 export function installLut({ home = os.homedir(), appStore = false } = {}) {
   const dirs = resolveLutDirs(home);
   const file = path.join(appStore ? dirs.appStore : dirs.download, LUT_NAME);
+  const cube = neutralTerminalsCube();
+  if (fs.existsSync(file) && fs.readFileSync(file, 'utf8') !== cube) return { file, kept: true };
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, neutralTerminalsCube());
-  return file;
+  fs.writeFileSync(file, cube);
+  return { file, kept: false };
 }
 
 /** The file names the terminal beats of a built cut play (after retimes, focus renders and silent copies), each once. */
