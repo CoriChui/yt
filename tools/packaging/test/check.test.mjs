@@ -39,8 +39,8 @@ const UPLOAD = {
 const DESCRIPTION = `A timer from a one-page spec, built live.\n\n0:00 Hook\n0:12 Build\n0:30 End\n`
 const clone = (x) => JSON.parse(JSON.stringify(x))
 
-function run({ upload = UPLOAD, description = DESCRIPTION, cut = CUT, privacy = [], cfg = config, thumb = { width: 1280, height: 720 }, thumbnailOcr, footageDates } = {}) {
-  return checkPackaging({ upload: clone(upload), description, cut: clone(cut), config: cfg, thumbnail: thumb, privacy, thumbnailOcr, footageDates })
+function run({ upload = UPLOAD, description = DESCRIPTION, cut = CUT, privacy = [], cfg = config, thumb = { width: 1280, height: 720 }, thumbnailOcr, footageDates, local } = {}) {
+  return checkPackaging({ upload: clone(upload), description, cut: clone(cut), config: cfg, thumbnail: thumb, privacy, thumbnailOcr, footageDates, local })
 }
 const where = (problems) => problems.map((p) => `${p.where}: ${p.message}`).join('\n')
 
@@ -224,4 +224,48 @@ test('music with no readable music index is a note saying subscription music was
   assert.match(r.notes[0], /run yt audio music index/)
   // no music: nothing to check, so no note
   assert.deepEqual(musicCheck({ cut: clone(CUT), config, entries: null, today: '2026-11-13' }), { notes: [], problems: [] })
+})
+
+test('an owner-approved per-video exception lets model and vendor names through in the title, description, chapters and thumbnail, with one note', async () => {
+  const { modelNameException } = await import('../lib/check.mjs')
+  const allow = { why: 'Keep the model name in the title, it is the story', date: '2026-11-16' }
+  const cfg = { ...config, packaging: { ...config.packaging, allowModelName: allow } }
+  const local = { packaging: { allowModelName: allow } }
+  const named = `${runtimeName()} rebuilt my timer`
+  const upload = { ...UPLOAD, title: 'Opus 5.5 rebuilt my timer', thumbnailText: 'OPUS 5.5', chapters: ['0:00 Hook', `0:12 ${named}`, '0:30 End'] }
+  const desc = `A timer.\nBuilt by ${named}.\n\n0:00 Hook\n0:12 ${named}\n0:30 End\n`
+  assert.deepEqual(run({ upload, description: desc, cfg, local, thumbnailOcr: ['OPUS 5.5'] }), [])
+  assert.match(modelNameException(cfg, local).note, /exception of 2026-11-16.*"Keep the model name in the title, it is the story"/)
+  // the pinned question keeps the rule, and so does every other text rule
+  assert.match(where(run({ upload: { ...upload, pinned: 'Would Opus do better?' }, description: desc, cfg, local })), /^pinned: names an AI model or vendor \(Opus\)/m)
+  assert.match(where(run({ upload: { ...upload, title: 'Opus 5.5 \u2014 rebuilt' }, description: desc, cfg, local })), /^title: an em-dash/m)
+  // without it, nothing changes
+  assert.deepEqual(modelNameException(config, {}), { note: null, problem: null })
+  assert.match(where(run({ upload, description: desc })), /^title: names an AI model or vendor/m)
+})
+
+test('the exception is read from video.json only, and the schema wants why and a date', async () => {
+  const { modelNameException } = await import('../lib/check.mjs')
+  assert.equal(config.packaging.allowModelName, undefined)
+  const blank = { why: '', date: '2026-11-16' }
+  assert.match(modelNameException({ packaging: { allowModelName: blank } }, { packaging: { allowModelName: blank } }).problem, /why/)
+  const { validate } = await import('../../core/lib/validate.mjs')
+  const v = (allowModelName) => validate('video', { packaging: { allowModelName } }).filter((m) => m.includes('packaging'))
+  assert.deepEqual(v({ why: 'yes', date: '2026-11-16' }), [])
+  assert.notDeepEqual(v({ why: 'yes' }), [])
+  assert.notDeepEqual(v({ why: 'yes', date: 'today' }), [])
+  assert.notDeepEqual(v(true), [])
+})
+
+test("the exception set anywhere but the video's own video.json is refused, and the rule stays", async () => {
+  const { modelNameException } = await import('../lib/check.mjs')
+  const allow = { why: 'the owner said so', date: '2026-11-16' }
+  const cfg = { ...config, packaging: { ...config.packaging, allowModelName: allow } }
+  const upload = { ...UPLOAD, title: 'Opus 5.5 rebuilt my timer' }
+  for (const local of [{}, { packaging: {} }, { packaging: { allowModelName: { why: 'other words', date: '2026-11-16' } } }, undefined]) {
+    const r = where(run({ upload, cfg, local }))
+    assert.match(r, /^packaging\.allowModelName: set outside this video's own video\.json/m, JSON.stringify(local))
+    assert.match(r, /^title: names an AI model or vendor/m)
+    assert.equal(modelNameException(cfg, local).note, null)
+  }
 })

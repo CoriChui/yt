@@ -1,0 +1,80 @@
+# Use the YouTube API
+
+`yt youtube` reads the channel's numbers and, with the owner's typed yes, edits a video after the upload. It never uploads or publishes on its own. The owner uploads in YouTube Studio; uploads from an unverified API project would be locked to private anyway.
+
+Code: `tools/youtube/` (`youtube.mjs` is the command, `lib/` holds the client, the login, the reads and the writes).
+
+## What is set up
+
+A Google Cloud project owned by the channel's Google account (console work needs that account). It has the YouTube Data API v3, the YouTube Analytics API and the YouTube Reporting API turned on. The OAuth consent screen is in Testing mode with one test user, the channel account.
+
+Three Keychain items, all with the account `agentdevlog`:
+
+- `youtube-oauth-client`: the OAuth client JSON (a Desktop app).
+- `youtube-oauth-token`: the refresh token. `yt youtube login` writes it.
+- `youtube-api-key`: an API key for public reads. Nothing uses it yet.
+
+The tool reads them when it runs. It never prints them, never writes them to a file or a log, and never puts them in a URL: they go out as request headers only.
+
+To store the OAuth client, run this with `-w` last and nothing after it, so `security` asks for the value instead of
+taking it on the command line (where other programs could read it):
+
+```
+security add-generic-password -U -s youtube-oauth-client -a agentdevlog -w
+```
+
+Paste the client JSON as one line when it asks, then again to confirm.
+
+## Log in
+
+```
+yt youtube login
+```
+
+It opens the browser. Pick the Agent Devlog account (not Graded Agents) and accept the "unverified app" warning. The refresh token goes to the Keychain through stdin, so it never shows in the process list. While the app is in Testing mode a login lasts 7 days. When it runs out, every command says so in one sentence: run `yt youtube login` again.
+
+## Reads
+
+Reads run freely. Inside a video folder each one also writes a small JSON to `<output>/build/youtube/`.
+
+- `yt youtube whoami`: the channel this login belongs to (name, id, videos, subscribers, views).
+- `yt youtube stats [<videoId>]`: views, likes, comments and privacy of one video, or of the newest 50 uploads.
+- `yt youtube retention <videoId>`: views, minutes watched, average view time and the share of viewers still watching at every 10% of the video, from the YouTube Analytics API. The data runs 2 to 3 days late.
+- `yt youtube reach <videoId>`: where the views came from, and thumbnail impressions with the click rate. Impressions only come from the Reporting API's `channel_reach_basic_a1` files, which start about 48 h after the job was made and never go back further.
+- `yt youtube reports list`: the report jobs and how many daily files each has.
+- `yt youtube reports fetch <reportType|jobId>`: downloads the files not yet here to `~/Library/Caches/yt/youtube/reports/<type>/`.
+- `yt youtube reports create <reportType>`: lists the jobs first and refuses a second job for the same report. It asks y/N like a write. Four jobs exist since 2026-11-15: `channel_reach_basic_a1`, `channel_basic_a3`, `channel_traffic_source_a3`, `channel_end_screens_a1`.
+
+## Writes
+
+Each write reads the video first, prints the exact change, then asks `Make this change on YouTube? [y/N]` on the terminal. Only `y` or `yes` goes ahead, and no flag or setting answers for you. Add `--preview` to see the exact change and stop there: it sends nothing and asks nothing. In a video folder every change made is logged in `<output>/build/youtube/writes.jsonl`.
+
+The prompt alone does not keep agents out: a program like `script`, `tmux` or `expect` can fake a terminal and type the yes. What stops agents is the yt guard (`hooks/lib/decide.mjs`): it denies `yt youtube set-*` and `yt youtube reports create` in an agent's shell, in any folder, however the command is spelled or wrapped. Only `--preview` gets through. So the owner runs the writes, in their own terminal or as `! yt youtube ...` in the session. An agent that wants a change shows the `--preview` output and the command for the owner to run.
+
+After the yes, the tool reads the video again. If anything changed since the preview (an edit in YouTube Studio, say), it sends nothing and says so, rather than writing the old fields back over the new ones. Titles, descriptions and caption files with control characters (anything but newline and tab; Windows line ends are fine) are refused, so nothing can redraw the change on the screen. The files `upload.json` names must be inside the video folder.
+
+- `yt youtube set-title <videoId> [title]`: old and new title. In a video folder the default is the title in `packaging/upload.json`.
+- `yt youtube set-description <videoId> [file]`: a line diff of the old and new description. The default is the description file named in `upload.json`. Chapters live in the description, so this is how they change.
+- `yt youtube set-thumbnail <videoId> [file]`: the file, its type, size and (for a png) its picture size. png or jpeg, 2 MB at most. Custom thumbnails need a phone-verified channel.
+- `yt youtube set-captions <videoId> <file> [--language en] [--name <track>]`: an srt, vtt or sbv file. It replaces the track with the same language and name, or adds a new one.
+- `yt youtube set-privacy <videoId> private|unlisted|public`: only for a video that is private or unlisted now and not scheduled. Going public says plainly that it publishes the video. A public or scheduled video is changed in YouTube Studio.
+
+Title and description writes send the whole snippet back with only the one field changed, and a privacy write sends the whole status back the same way, so tags, category, the "altered or synthetic content" answer and the rest stay as they are.
+
+## Quota
+
+The Data API gives 10,000 units a day, reset at midnight Pacific time. A read costs 1 unit, listing captions 50, a title, description, thumbnail or privacy change 50, new captions 400 and replaced captions 450. Each call adds its units to `~/Library/Caches/yt/youtube/quota.json` before it goes out, and above 8,000 a warning prints. The Analytics and Reporting APIs have their own quotas and are not counted.
+
+## After the upload
+
+At the 48 h and 7 d check-ins (`/yt:after-publish`, `docs/how-to/measure-a-video.md`), `yt youtube retention` and `yt youtube reach` give a quick look at the same video without the scout. `yt measure` is still what puts the curve on the timeline and turns dips into findings.
+
+## The model name exception
+
+The packaging check refuses AI model and vendor names in the title, description, chapters and thumbnail. For one video the owner can allow them in its `video.json`:
+
+```
+"packaging": { "allowModelName": { "why": "<the owner's words>", "date": "YYYY-MM-DD" } }
+```
+
+`yt packaging check` then passes those names there and prints a note with the owner's why and date on every run. The pinned question and every other rule stay. It counts only in the video's own `video.json`: set in the foundation defaults, it fails the check. An agent never adds or edits it; only the owner, with their own words.

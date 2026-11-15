@@ -1,6 +1,6 @@
 // The packaging check, run before the owner uploads. It holds the rules from AGENTS.md (Disclosure,
 // Privacy, Outward text) and the platform's own: no AI model or vendor name in the title, the description
-// or the thumbnail text; no private word; no em-dash or stock phrase; the title within its limit; chapters the platform
+// or the thumbnail text (unless the video.json carries the owner's packaging.allowModelName exception); no private word; no em-dash or stock phrase; the title within its limit; chapters the platform
 // shows, in the description where it reads them; the same rules on the text read off the thumbnail; an answer to the synthetic or altered content question; a 1280x720 thumbnail. Every problem
 // names where it is. Beats marked `synthetic` get a warning, and fail only with the upload answer "no". Pure: the CLI reads the files.
 import fs from 'node:fs';
@@ -146,30 +146,55 @@ function imageProblems(lines, thumbnailText, rules) {
 }
 
 /**
+ * The owner's per-video exception to the model and vendor name rule. config: the merged config; local: the video's own
+ * video.json as written. The exception counts only when that file carries it exactly as the merged config does, so one
+ * set in the foundation defaults is refused. Returns { note, problem }: the note (with the owner's why and date) is
+ * printed on every run; a problem keeps the rule and fails the check.
+ */
+export function modelNameException(config, local) {
+  const a = config.packaging?.allowModelName;
+  if (a === undefined) return { note: null, problem: null };
+  const own = local?.packaging?.allowModelName;
+  if (own === undefined || JSON.stringify(own) !== JSON.stringify(a)) {
+    return { note: null, problem: "set outside this video's own video.json (the foundation defaults or another layer); only the owner adds it, in the video's video.json, so the rule stays" };
+  }
+  const why = String(a?.why ?? '').trim();
+  const date = String(a?.date ?? '').trim();
+  if (!why || !date) return { note: null, problem: "needs the owner's words in why and the day in date, so the rule stays" };
+  return { note: `model and vendor names allowed in the title, description, chapters and thumbnail by the owner's exception of ${date}: "${why}"`, problem: null };
+}
+
+/**
  * upload: packaging/upload.json. description: the description file's text, or null when it is missing.
  * cut: the raw cut list. thumbnail: { width, height } of the image, or null when it is missing. privacy:
- * the owner's private words. thumbnailOcr: the text lines read off the thumbnail image (null: not read).
+ * the owner's private words. thumbnailOcr: the text lines read off the thumbnail image (null: not read). local: the
+ * video's own video.json as written (for the model name exception).
  * Returns [{ where, message }], empty when the set may go up.
  */
-export function checkPackaging({ upload, description, cut, config, thumbnail, privacy = [], thumbnailOcr = null, footageDates = null }) {
+export function checkPackaging({ upload, description, cut, config, thumbnail, privacy = [], thumbnailOcr = null, footageDates = null, local }) {
   const pk = config.packaging ?? {};
   const rules = { vendors: vendorWords(config), privacy, stock: pk.stockPhrases ?? [] };
+  // with the owner's exception the vendor words drop out of the title, description, chapters and thumbnail; the pinned
+  // question and every other rule stay
+  const exception = modelNameException(config, local);
+  const shown = exception.note ? { ...rules, vendors: [] } : rules;
   const out = [];
+  if (exception.problem) out.push({ where: 'packaging.allowModelName', message: exception.problem });
   const title = String(upload.title ?? '');
   if (!title.trim()) out.push({ where: 'title', message: 'empty' });
   else if (title.length > (pk.titleMax ?? 60)) out.push({ where: 'title', message: `${title.length} characters; the limit is ${pk.titleMax ?? 60}` });
-  out.push(...textProblems('title', title, rules));
+  out.push(...textProblems('title', title, shown));
 
   if (description == null) out.push({ where: 'description', message: `no ${upload.description ?? 'description file'} next to upload.json` });
-  else out.push(...textProblems('description', description, rules));
+  else out.push(...textProblems('description', description, shown));
 
   // a recording from another day than the story is said in the voice or the description (a warning in yt cut honesty, an error here)
   if (footageDates) out.push(...footageProblems(cut, { config, dates: footageDates, description }).map((message) => ({ where: 'footage dates', message: message.replace(/^footage dates: /, '') })));
 
   if (typeof upload.thumbnailText !== 'string') out.push({ where: 'upload.json', message: 'no thumbnailText (the words on the thumbnail, "" for none)' });
   else {
-    out.push(...textProblems('thumbnail text', upload.thumbnailText, rules));
-    if (Array.isArray(thumbnailOcr)) out.push(...imageProblems(thumbnailOcr, upload.thumbnailText, rules));
+    out.push(...textProblems('thumbnail text', upload.thumbnailText, shown));
+    if (Array.isArray(thumbnailOcr)) out.push(...imageProblems(thumbnailOcr, upload.thumbnailText, shown));
   }
   if (!thumbnail) out.push({ where: 'thumbnail', message: `no ${upload.thumbnail ?? 'thumbnail file'} next to upload.json` });
   else if (thumbnail.width !== THUMB.width || thumbnail.height !== THUMB.height) out.push({ where: 'thumbnail', message: `${thumbnail.width}x${thumbnail.height}; the platform wants ${THUMB.width}x${THUMB.height}` });
@@ -179,7 +204,7 @@ export function checkPackaging({ upload, description, cut, config, thumbnail, pr
   if (!Array.isArray(upload.chapters)) out.push({ where: 'upload.json', message: 'no chapters; run yt packaging chapters --write' });
   else {
     out.push(...chapterProblems(upload.chapters, total).map((message) => ({ where: 'chapters', message })));
-    upload.chapters.forEach((c, k) => out.push(...textProblems(`chapter ${k + 1}`, c, rules)));
+    upload.chapters.forEach((c, k) => out.push(...textProblems(`chapter ${k + 1}`, c, shown)));
   }
 
   if (!String(upload.pinned ?? '').trim()) out.push({ where: 'upload.json', message: 'no pinned question' });

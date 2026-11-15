@@ -33,6 +33,7 @@ export const TOOLS = {
   storyboard: 'storyboard/storyboard.mjs',
   voice: 'voice/voice.mjs',
   wall: 'wall/wall.mjs',
+  youtube: 'youtube/youtube.mjs',
 }
 
 export function resolveTool(name) {
