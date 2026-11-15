@@ -21,6 +21,8 @@ The reading puts the retention curve on the timeline: the upload is the final cu
 - A replay: the curve rises by more than the same number of points within the same window. It sits at the top of the rise.
 - Impressions and click rate read before 3 days are marked partial: the reach report arrives about 2 days late.
 
+For a quick look between readings, `yt youtube retention <video id>` and `yt youtube reach <video id>` read the same numbers straight from the channel (`docs/how-to/use-the-youtube-api.md`). They print and keep a copy in `<output>/build/youtube/`, but add no findings.
+
 ## Findings and proposals
 
 Each reading adds its findings to `<outputBase>/measure-notes.jsonl`: a dip or replay at a beat, with the beat's `shows`, `peak` and length. Reading the same video and label again replaces its findings, even when the new reading finds none. When the upload and the cut differ by more than 1 s, the reading is kept but no findings are noted, since the beats may not line up.
