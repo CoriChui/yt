@@ -14,6 +14,7 @@ const SINGLES = ['light', 'glow', 'shadow']
 const OPTIONAL = ['onStage', 'number', 'owner', 'panelFade']
 // optional keys of colors: labels and units, and the second surface layer
 const OPTIONAL_COLORS = ['muted', 'panelHi']
+const PAPER = ['sheet', 'ink', 'graphite', 'rule']
 
 /**
  * The look upgrade numbers, read only inside _shared/ (kit.mjs surfaceHtml). Depth is shading only, from one light.
@@ -57,6 +58,8 @@ export function lookProblems(look) {
   for (const k of ['font', 'mono']) {
     try { faceOf(l[k], k) } catch (e) { p.push(e.message) }
   }
+  // the sheets of paper of the Notes shot: four colours, all #rrggbb, when given
+  if (l.paper !== undefined) for (const k of PAPER) if (!isObj(l.paper) || !HEX.test(String(l.paper[k]))) p.push(`look.motion.paper.${k} "${isObj(l.paper) ? l.paper[k] : l.paper}": a colour written #rrggbb`)
   // an optional accent face, always italic (the 06 stage has none: its accent is a colour)
   if (l.serif !== undefined) {
     try { faceOf(l.serif, 'serif', 'italic') } catch (e) { p.push(e.message) }
@@ -96,6 +99,7 @@ export function cssVars(look) {
   for (const k of SINGLES) if (look[k]) v.push(`--${k}:${look[k]}`)
   v.push(`--edge:${look.backdrop.edge}`)
   v.push(`--on-stage:${look.onStage ?? look.colors.ink}`, `--num:${look.number ?? look.highlight.number}`, `--owner:${look.owner ?? look.colors.ink}`, `--panel-fade:${look.panelFade ?? look.colors.panel}`)
+  if (look.paper) for (const k of PAPER) v.push(`--paper-${k}:${look.paper[k]}`)
   if (look.serifFace) v.push(`--serif:'${look.serifFace.family}'`)
   return `:root{${v.join(';')}}`
 }

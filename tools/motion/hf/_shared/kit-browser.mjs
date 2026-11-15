@@ -10,9 +10,11 @@
 //   [data-show-at]       visible from that time, a step (the page starts it hidden)
 //   [data-dim-at]        opacity down to tokens.dim, linear over 0.3 s
 //   [data-lit-at]        colour switch to the look variable in data-lit, on the first frame after that time
+//   [data-tween]         a JSON list of { at, dur, ease, from, to } tweens or { at, set } sets (ease: an EASE name or `reveal`)
+//   [data-frames]        a JSON list of [frame, props]: those properties are set from that frame on (half a frame early)
 //   #grain               the grain tile, stepped every 2 frames
 //   #design              the design box, which drifts only when the tokens give a drift rate (off by default)
-import { EASE } from '../../lib/kit/ease.mjs'
+import { EASE, cubicBezier } from '../../lib/kit/ease.mjs'
 import { grainStep } from '../../lib/kit/timing.mjs'
 import { driftRate } from '../../lib/kit/tokens.mjs'
 
@@ -20,6 +22,9 @@ import { driftRate } from '../../lib/kit/tokens.mjs'
 export const KIND_EASE = Object.freeze({ tile: 'out', label: 'out', card: 'inOut', big: 'dolly', strip: 'slide', layout: 'fan' })
 /** The tokens.dur key of each kind of entrance. */
 export const KIND_DUR = Object.freeze({ tile: 'tile', label: 'label', card: 'card', big: 'dolly', strip: 'strip', layout: 'layout' })
+
+/** the curves a data-tween may name: the kit's, and the Remotion scenes' common ease-out */
+const EASES = Object.freeze({ ...EASE, reveal: cubicBezier(0.16, 1, 0.3, 1) })
 
 const DIM_SEC = 0.3
 const RISE_SEC = 0.3
@@ -63,6 +68,34 @@ function marks(tl, root, tok) {
     const v = el.dataset.lit
     if (!/^--[a-z][\w-]*$/i.test(String(v))) throw new Error(`data-lit "${v}": a look variable like --h-quote`)
     tl.set(el, { color: `var(${v})` }, num(el.dataset.litAt) + AFTER)
+  }
+}
+
+function listOf(el, key, what) {
+  let list
+  try { list = JSON.parse(el.dataset[key]) } catch { list = null }
+  if (!Array.isArray(list)) throw new Error(`${what}: not a JSON list`)
+  return list
+}
+
+function custom(tl, root, fps) {
+  for (const el of all(root, '[data-tween]')) {
+    for (const s of listOf(el, 'tween', 'data-tween')) {
+      if (!Number.isFinite(s?.at)) throw new Error('data-tween needs at and dur (or at and set)')
+      if (s.set) { tl.set(el, s.at <= 0 ? { ...s.set, immediateRender: true } : s.set, s.at); continue }
+      if (!Number.isFinite(s.dur) || !s.from || !s.to) throw new Error('data-tween needs at and dur (and from and to)')
+      const name = s.ease ?? 'linear'
+      if (!(name in EASES)) throw new Error(`data-tween ease "${name}": one of ${Object.keys(EASES).join(', ')}`)
+      tl.fromTo(el, s.from, { ...s.to, duration: s.dur, ease: EASES[name] }, s.at)
+    }
+  }
+  // each listed frame sets its properties half a frame early, so a seek to the frame's own time always lands past it
+  for (const el of all(root, '[data-frames]')) {
+    // a set at time 0 draws at once: a fresh seek to 0 renders nothing, and frame 0 must already have its state
+    for (const [f, props] of listOf(el, 'frames', 'data-frames')) {
+      const at = Math.max(0, (f - 0.5) / fps)
+      tl.set(el, at === 0 ? { ...props, immediateRender: true } : props, at)
+    }
   }
 }
 
@@ -124,9 +157,52 @@ export function schedule(tl, root, tokens, { fps, seconds }) {
   words(p, root, tokens)
   entrances(p, root, tokens)
   marks(p, root, tokens)
+  custom(p, root, fps)
   drift(p, root, tokens, seconds)
   grain(p, root, tokens, fps, seconds)
   add(tl, p.list)
 }
 
-if (typeof window !== 'undefined') window.YtKit = { schedule }
+/**
+ * Muted clips on canvases (canvas[data-clip]): each draws the frame PNG for the timeline's time on every seek, covering its
+ * box, from data-start seconds (nothing before it, the last frame held after the last one). Browser only.
+ */
+function clips(root) {
+  const list = Array.from(root.querySelectorAll('canvas[data-clip]'))
+  if (!list.length) return
+  const cache = new Map()
+  const load = (dir, n) => {
+    const key = `${dir}/${n}`
+    if (cache.has(key)) return cache.get(key)
+    const img = new Image()
+    img.src = `${dir}/f${String(n).padStart(5, '0')}.png`
+    const p = img.decode().then(() => img, () => { throw new Error(`the clip frame ${img.src} did not load`) })
+    cache.set(key, p)
+    if (cache.size > 16) cache.delete(cache.keys().next().value)
+    return p
+  }
+  const draw = async (c, t) => {
+    const d = c.dataset
+    const g = c.getContext('2d')
+    g.clearRect(0, 0, c.width, c.height)
+    const n = Math.round((t - Number(d.start)) * Number(d.fps))
+    if (n < 0) return
+    const img = await load(d.dir, Math.min(n, Number(d.count) - 1))
+    const k = Math.max(c.width / img.width, c.height / img.height)
+    const w = img.width * k
+    const h = img.height * k
+    g.drawImage(img, (c.width - w) / 2, (c.height - h) / 2, w, h)
+  }
+  let chain = Promise.resolve()
+  window.addEventListener('hf-seek', e => {
+    const t = e.detail.time
+    const run = chain.then(() => Promise.all(list.map(c => draw(c, t))))
+    chain = run.catch(() => {})
+    e.detail.waitUntil(run)
+  })
+  window.__hf = window.__hf || {}
+  window.__hf.buildReady = window.__hf.buildReady || {}
+  window.__hf.buildReady.clips = Promise.all(list.map(c => draw(c, 0)))
+}
+
+if (typeof window !== 'undefined') window.YtKit = { schedule, clips }

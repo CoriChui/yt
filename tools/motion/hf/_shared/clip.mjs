@@ -38,3 +38,11 @@ export function clipFrames({ file, start = 0, count, fps, fit, dir }) {
   if (!files.length) throw new Error(`no frames in ${path.basename(file)} from ${start} s`)
   return { width, height, files }
 }
+
+/** { width, height } of a picture file by ffprobe, or a thrown sentence when it can't be read. */
+export function pictureInfo(file) {
+  const r = spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', file], { encoding: 'utf8' })
+  const [width, height] = String(r.stdout).trim().split(',').map(Number)
+  if (r.status !== 0 || !(width > 0 && height > 0)) throw new Error(`${path.basename(file)} is not a picture ffprobe can read`)
+  return { width, height }
+}

@@ -45,9 +45,10 @@ const json = v => JSON.stringify(v).replace(/</g, '\\u003c')
  * The index.html of a kit scene. `body` is HTML in 1920 x 1080 design units; `css` and `script` are the scene's own.
  * The design box sits at the frame centre, scaled by min(w / 1920, h / 1080) about its centre, so draft, 1080p and final
  * get the same box at another scale. The page draws with the look's faces only, and the render waits for both faces
- * (it fails when one does not load). Throws the look's own sentence when the look is wrong.
+ * (it fails when one does not load), and every <img> of the page. `layers` is HTML in frame pixels, under the design box (a
+ * picture that fills any frame). Throws the look's own sentence when the look is wrong.
  */
-export function kitPage(ctx, { tokens, body = '', css = '', script = '' } = {}) {
+export function kitPage(ctx, { tokens, body = '', css = '', script = '', layers = '' } = {}) {
   const look = lookOf(ctx.look)
   const tok = mergeTokens(tokens)
   const { width: w, height: h, fps, seconds } = ctx
@@ -70,7 +71,7 @@ export function kitPage(ctx, { tokens, body = '', css = '', script = '' } = {}) 
     tok.grain > 0 ? `#grain{position:absolute;inset:0;background-image:${GRAIN_TILE};background-size:256px 256px;mix-blend-mode:overlay;opacity:${tok.grain};pointer-events:none}` : '',
     css,
   ].filter(Boolean).join('\n')
-  const html = `${grid ? '<div id="grid"></div>' : ''}<div id="design" data-s="${s}">${body}</div>${tok.grain > 0 ? '<div id="grain"></div>' : ''}`
+  const html = `${grid ? '<div id="grid"></div>' : ''}${layers}<div id="design" data-s="${s}">${body}</div>${tok.grain > 0 ? '<div id="grain"></div>' : ''}`
   // the kit's lines sit in their own block, so the scene script below may use any name
   const kit = `
 {
@@ -84,6 +85,8 @@ window.__hf.buildReady.fonts = Promise.all(${json(faces)}.map(f => {
 }));
 const __ytTokens = ${json(tok)};
 YtKit.schedule(tl, document.getElementById('root'), __ytTokens, { fps: ${fps}, seconds: ${seconds} });
+window.__hf.buildReady.images = Promise.all(Array.from(document.images).map(i => i.decode().catch(() => { throw new Error('the picture ' + i.getAttribute('src') + ' did not load'); })));
+YtKit.clips(document.getElementById('root'));
 }
 ${script}`
   return page(ctx, { head: '<script src="./vendor/yt-kit.js"></script>', css: style, body: html, script: kit, backdrop: `${backdropCss(b)} ${edgeCss(b)}` })
@@ -129,7 +132,7 @@ const LIT_AT = `${r2(50 + toLight.x * 50)}% ${r2(50 + toLight.y * 50)}%`
  * --c-panel-hi (flat only; a shaded surface is always the panel). `enter` takes enterAttrs' options; it scales about the
  * design-box centre, like the Remotion Enter.
  */
-export function surfaceHtml(box, { level = 2, radius = 20, hero = false, layer = 1, look, enter } = {}) {
+export function surfaceHtml(box, { level = 2, radius = 20, hero = false, layer = 1, look, enter, inner = '', attrs = '', cls = '', dashed = false, overflow, extraStyle = [] } = {}) {
   const lv = DEPTH.levels[level - 1]
   if (![1, 2, 3].includes(level) || !lv) throw new Error(`surface level ${level}: 1, 2 or 3`)
   if (![1, 2].includes(layer)) throw new Error(`surface layer ${layer}: 1 or 2`)
@@ -149,12 +152,14 @@ export function surfaceHtml(box, { level = 2, radius = 20, hero = false, layer =
     `linear-gradient(${SHADE_DEG}deg, ${tint('--light', lv.sheen * 0.6)}, transparent 55%)`,
     'linear-gradient(180deg, var(--c-panel), var(--panel-fade))',
   ].join(', ') : fill
+  // a dashed surface is a stand-in's pane: an accent dashed edge over a faint accent fill (no shading)
+  const fillAll = dashed ? tint('--c-accent', 0.1) : background
   const style = [
     'position:absolute', `left:${box.x}px`, `top:${box.y}px`, `width:${box.w}px`, `height:${box.h}px`, 'box-sizing:border-box',
-    `border-radius:${radius}px`, `background:${background}`, ...(shadows.length ? [`box-shadow:${shadows.join(', ')}`] : []),
+    `border-radius:${radius}px`, `background:${fillAll}`, ...(dashed ? ['border:2.5px dashed var(--c-accent)'] : []), ...(overflow ? [`overflow:${overflow}`] : []), ...(shadows.length ? [`box-shadow:${shadows.join(', ')}`] : []), ...extraStyle,
     ...(enter ? [`transform-origin:${DESIGN.w / 2 - box.x}px ${DESIGN.h / 2 - box.y}px`] : []),
   ]
-  return `<div class="surface"${enter ? ` ${enterAttrs(enter)}` : ''} style="${style.join(';')}"></div>`
+  return `<div class="surface${cls ? ` ${cls}` : ''}"${enter ? ` ${enterAttrs(enter)}` : ''}${attrs ? ` ${attrs}` : ''} style="${style.join(';')}">${inner}</div>`
 }
 
 /**
