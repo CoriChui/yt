@@ -53,9 +53,23 @@ test('Quote renders a still on HyperFrames from neutral props, and its text keep
   ])
 })
 
+/** A test picture (ffmpeg testsrc) at dir/name. */
+function picture(dir, name, w, h) {
+  const f = path.join(dir, name)
+  assert.equal(spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', `testsrc=size=${w}x${h}:rate=1:duration=1`, '-frames:v', '1', f]).status, 0)
+  return `file:${f}`
+}
+
+test('Picture renders a still on HyperFrames from a real picture, and a contained picture keeps off the frame edges', { skip, timeout: 300000 }, async () => {
+  await stillsKeepOffEdges(dir => [
+    { name: 'picture', composition: 'Picture', engine: 'hyperframes', props: { seconds: 3, image: picture(dir, 'a.png', 800, 600), fit: 'contain', heading: 'Illustration: a layout', loop: { x: 0.4, y: 0.4, w: 0.1, h: 0.1, at: 0.5 } } },
+  ])
+})
+
 /** Renders `shots` as stills through render.mjs into a temp folder and checks each keeps off the frame edges. */
-async function stillsKeepOffEdges(shots) {
+async function stillsKeepOffEdges(make) {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'yt-hf-scenes-')))
+  const shots = typeof make === 'function' ? make(dir) : make
   try {
     fs.writeFileSync(path.join(dir, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'abcdef12' }, paths: { output: path.join(dir, 'video-out') } }))
     const list = path.join(dir, 'motion.json')

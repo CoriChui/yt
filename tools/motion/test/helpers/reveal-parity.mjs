@@ -17,7 +17,7 @@ import { loadConfig } from '../../../core/lib/project.mjs'
 
 const MOTION = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const require = createRequire(path.join(MOTION, 'package.json'))
-const COMPS = ['Card', 'Lines', 'Quote']
+const COMPS = ['Card', 'Lines', 'Quote', 'Picture', 'Doodle', 'Deck', 'Notes', 'StandIn']
 const PROBE = '__revealProbe'
 
 /** A word is visible once its fade is past this share of full opacity. */
@@ -55,6 +55,11 @@ const STUB = `export * from 'remotion'
 const probe = () => globalThis.${PROBE}
 export const useCurrentFrame = () => probe().frame
 export const useVideoConfig = () => probe().config
+// media in a server render: a plain tag, and a Sequence that says where it starts (its frame offset)
+import { createElement as h } from 'react'
+export const Img = ({ src, style }) => h('img', { src, style })
+export const OffthreadVideo = ({ src, style }) => h('video', { src, style })
+export const Sequence = ({ from, children }) => h('div', { 'data-seq-from': from }, children)
 `
 const ENTRY = `import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -191,20 +196,32 @@ export function lastStretch(words, ref, frame) {
  * null when it never shows inside the shot, in page order. `lit` is whether the word carries a colour of its own on the last
  * frame (the highlight); `litFrame` is the first frame any word carries one, or null.
  */
-export async function remotionReveals(comp, props, { fps = 30, seconds } = {}) {
-  if (!COMPS.includes(comp)) throw new Error(`remotionReveals: "${comp}" is not one of ${COMPS.join(', ')}`)
+const rendered = new Map()
+/** The static markup of a Remotion scene at every frame of the shot, as a list of strings (kept for the next call with the same arguments). */
+export async function remotionFrames(comp, props, { fps = 30, seconds } = {}) {
+  if (!COMPS.includes(comp)) throw new Error(`remotionFrames: "${comp}" is not one of ${COMPS.join(', ')}`)
   const total = framesOf(seconds, fps)
-  const { render } = await scenes()
-  const cfg = { width: props.format?.width ?? 1920, height: props.format?.height ?? 1080, fps, durationInFrames: total, id: comp, defaultProps: {}, props }
-  const frames = []
-  try {
-    for (let frame = 0; frame < total; frame++) {
-      globalThis[PROBE] = { frame, config: cfg }
-      frames.push(markupWords(render(comp, props)))
+  const key = JSON.stringify([comp, props, fps, seconds])
+  if (!rendered.has(key)) {
+    const { render } = await scenes()
+    const cfg = { width: props.format?.width ?? 1920, height: props.format?.height ?? 1080, fps, durationInFrames: total, id: comp, defaultProps: {}, props }
+    const out = []
+    try {
+      for (let frame = 0; frame < total; frame++) {
+        globalThis[PROBE] = { frame, config: cfg }
+        out.push(render(comp, props))
+      }
+    } finally {
+      delete globalThis[PROBE]
     }
-  } finally {
-    delete globalThis[PROBE]
+    rendered.set(key, out)
   }
+  return rendered.get(key)
+}
+
+export async function remotionReveals(comp, props, { fps = 30, seconds } = {}) {
+  const total = framesOf(seconds, fps)
+  const frames = (await remotionFrames(comp, props, { fps, seconds })).map(markupWords)
   const ref = frames[total - 1]
   const words = ref.map(w => ({ text: w.text, frame: null, lit: w.colour }))
   let litFrame = null

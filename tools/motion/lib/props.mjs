@@ -117,13 +117,17 @@ const HEADING_W = 1600
 const HEADING_TRACK = 0.08
 const headingMost = look => Math.floor(HEADING_W / (HEADING.size * (ratioOf(look, 'font') + HEADING_TRACK)))
 
-function headingAndStep(p, bad) {
+function headingProblems(p, bad) {
   if (p.heading && typeof p.heading !== 'string') bad('heading is text (leave it out, or write "", for no heading)')
   else if (isStr(p.heading)) {
     const most = headingMost(p.theme)
     const n = [...p.heading.trim()].length
     if (n > most) bad(`heading is ${n} characters and a heading fits one row at ${most} at most (${HEADING.size} px capitals across ${HEADING_W} px); shorten it`)
   }
+}
+
+function headingAndStep(p, bad) {
+  headingProblems(p, bad)
   if (p.step != null && !(isNum(p.step) && p.step >= 0)) bad('step is a number of seconds, 0 or more')
 }
 
@@ -143,6 +147,14 @@ function quotePaced(p) {
 }
 
 const HF_CHECKS = {
+  // one picture held on screen (hf/Picture/scene.mjs): the Remotion Picture checks as they are, then the heading rules, the loop's
+  // tone (Remotion would draw an unknown one in no colour) and the glyph check on the heading
+  Picture(p, bad) {
+    CHECKS.Picture(p, bad)
+    headingProblems(p, bad)
+    if (isNum(p.loop?.at) && p.loop.tone !== undefined && !['point', 'fail', 'pass'].includes(p.loop.tone)) bad('loop.tone is one of point, fail, pass')
+    for (const m of glyphProblems(p, [['heading', isStr(p.heading) ? p.heading : undefined, 'font']])) bad(m)
+  },
   // a heading and one or more lines on one card (hf/Card/scene.mjs)
   // Everything the Remotion Card draws is accepted, so a list flips engine with no edits: an empty line (text ''), no
   // heading written as '' or null, and step 0 (every line at once).
