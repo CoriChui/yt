@@ -1,6 +1,6 @@
 # Add focus moves
 
-A footage beat can push in on a line and underline it. You ask for it with `fx` on the beat. `yt cut focus` finds the line on screen, cuts the clip out of its recording, and renders it with the Remotion scene `Focus` (`tools/motion/src/Focus.tsx`). The timeline and the preview then use the render instead of the raw clip.
+A footage beat can push in on a line and underline it. You ask for it with `fx` on the beat. `yt cut focus` finds the line on screen, cuts the clip out of its recording, and renders it with the HyperFrames scene `Focus` (`tools/motion/hf/Focus/scene.mjs`). The clip plays as a video in the page, frame for frame as ffmpeg reads it, and its own sound is laid under the render. The moves come from `tools/motion/lib/focus-move.mjs`, the same maths the old Remotion scene drew with. The timeline and the preview then use the render instead of the raw clip.
 
 ```json
 { "label": "Result", "src": "A", "in": "1:10:12", "dur": 5, "verify": "6 of 6",
@@ -20,6 +20,7 @@ All of them are in `schema/cut.schema.json` under `fx`, and `tools/roughcut/lib/
 - `blur`: lines that match these patterns (regular expressions) get blurred. `blurText` blurs just those words wherever they show. `blurUnion` makes one box. `blurGrowLeft` widens it to the left.
 - `cropTop`, `topBand`: cover the top of the picture (a title bar, a half line the edge cuts).
 - `drift`: a slow push-in over the whole shot, up to 0.1 (10%). Gentle life for a text shot.
+- `engine`: `hyperframes` (the default) or `remotion`. `remotion` renders the beat with the old Remotion scene (`tools/motion/src/Focus.tsx`) and its old file name, as a way back until Remotion is removed. Changing it makes the beat's storyboard approval stale.
 - `pop`: a picture card that springs in over the footage and slides out. `stage`: the window sits on a stage backdrop with a soft shadow. `speaker`: see `kind`.
 
 ## Screen and pixel-art footage
@@ -34,7 +35,7 @@ A recording of a screen or of pixel art usually has a margin around the picture 
 
 ## A highlight is an underline only
 
-Nothing is dimmed. A highlight draws one underline under the phrase and leaves the rest of the picture as it is ([0003](../decisions/0003-highlight-is-an-underline.md)). The one cover that remains is the pane frame: the pane the line sits in stays bright, and a neighbouring pane or a floating pane in front is covered, so no sliver of it shows. Some comments in `lib/focus.mjs` and `Focus.tsx` still say "dim"; the code does not.
+Nothing is dimmed. A highlight draws one underline under the phrase and leaves the rest of the picture as it is ([0003](../decisions/0003-highlight-is-an-underline.md)). The one cover that remains is the pane frame: the pane the line sits in stays bright, and a neighbouring pane or a floating pane in front is covered, so no sliver of it shows. Some comments in `lib/focus.mjs` and the Remotion `Focus.tsx` still say "dim"; the code does not. On HyperFrames the pane cover is the stage colour, and the old ring (a beat with no `kind`) has no glow, so nothing glows over the footage.
 
 ## Private text
 
@@ -54,7 +55,7 @@ yt cut focus --only 8,14
 
 It reads the screen twice a second through each clip (`STEP` in `tools/roughcut/focus.mjs`), so the push-in and the underline follow a line when the terminal scrolls, and a blur stays on a path as it moves. A target that OCR misses in one sample between two that see it at the same place stays lit, so it does not flicker.
 
-Renders go to `<output>/focus/<scene>-<hash>.draft.mp4` (drafts) or `<scene>-<hash>.mp4` (finals), at the beat's speed. The hash is the clip and its `fx`, not the beat number, so inserting or removing a beat does not render the beats after it again. Two beats with the same clip and `fx` are refused, since they would share a file. Drafts and finals never overwrite each other. The timeline and the preview use a current final if there is one, else a current draft. If nothing is current, they use the newest render of that beat and print which beats to refresh.
+Renders go to `<output>/focus/<scene>-<hash>.draft.mp4` (drafts) or `<scene>-<hash>.mp4` (finals), at the beat's speed. The hash is the clip and its `fx`, not the beat number, so inserting or removing a beat does not render the beats after it again. Two beats with the same clip and `fx` are refused, since they would share a file. A HyperFrames render has the engine in its hash, so it never takes the name of a Remotion render a Resolve timeline points at. The cut clip, its sample frames and the OCR keep the Remotion name and are shared by both engines. Moving a beat to HyperFrames makes its storyboard approval stale (`tools/roughcut/lib/cut-hash.mjs`), because its picture changed. Drafts and finals never overwrite each other. The timeline and the preview use a current final if there is one, else a current draft. If nothing is current, they use the newest render of that beat and print which beats to refresh.
 
 A beat with a `speed` and no `fx` gets a plain retimed clip instead (`<scene>-speed-<hash>.mp4` in the same folder), so no speed is set by hand in Resolve.
 
