@@ -18,6 +18,29 @@ export function headingBox(heading) {
   return { y0: HEADING.top, y1: Math.ceil(HEADING.top + HEADING.size * HEADING.line) }
 }
 
+/** the width a heading has to wrap in, and the tracking its small capitals carry (em); hf/_shared/kit.mjs headingHtml draws both */
+export const HEADING_W = 1600
+export const HEADING_TRACK = 0.08
+
+/**
+ * How many rows a heading takes in a face whose width is `ratio` (em per character): the capitals are tracked, and a word that does
+ * not fit the row goes to the next. A heading the props check lets through (one row) gives 1; no heading gives 0.
+ */
+export function headingRows(heading, ratio) {
+  if (!headingBox(heading)) return 0
+  const perRow = Math.max(1, Math.floor(HEADING_W / (HEADING.size * (ratio + HEADING_TRACK))))
+  let rows = 1
+  let used = 0
+  for (const word of String(heading).trim().split(/\s+/)) {
+    const n = [...word].length
+    if (used === 0) used = n
+    else if (used + 1 + n <= perRow) used += 1 + n
+    else { rows++; used = n }
+    while (used > perRow) { rows++; used -= perRow }
+  }
+  return rows
+}
+
 /** what is left for the content: below the heading band when there is a heading, else the 4 percent margin. { y0, y1, h } */
 export function contentArea(heading) {
   const hb = headingBox(heading)

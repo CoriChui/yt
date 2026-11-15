@@ -4,7 +4,7 @@
 // own list, so a name can mean one scene on each engine.
 import { faceOf, missingGlyphs } from '../hf/_shared/fonts.mjs'
 import { ratioOf } from '../hf/_shared/look.mjs'
-import { HEADING } from './heading.mjs'
+import { HEADING, HEADING_TRACK, HEADING_W } from './heading.mjs'
 import { deckFitProblems } from '../hf/Deck/scene.mjs'
 import { notesFitProblems } from '../hf/Notes/scene.mjs'
 import { standInFitProblems } from '../hf/StandIn/scene.mjs'
@@ -116,8 +116,6 @@ const TONES = ['ink', 'dim', 'match', 'fail', 'accent']
 // A step of null is step 0 on Remotion (null * i is 0), so it passes and the scenes draw it the same way.
 // The heading band is one row high (headingBox), in small tracked capitals across 1600 px, so a heading that would wrap would
 // run into the card: the most characters that fit one row come from the look's face (the layout's width ratio) plus the 0.08 em tracking.
-const HEADING_W = 1600
-const HEADING_TRACK = 0.08
 const headingMost = look => Math.floor(HEADING_W / (HEADING.size * (ratioOf(look, 'font') + HEADING_TRACK)))
 
 function headingProblems(p, bad) {

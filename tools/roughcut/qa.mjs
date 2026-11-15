@@ -42,7 +42,7 @@ import * as xt from './lib/qa-extra.mjs';
 import { checkFocusProps, lateHighlights } from './lib/qa-focus.mjs';
 import { leakFrames, mergeRuns, scanLines, scanProps, textPatterns } from './lib/qa-leaks.mjs';
 import * as gl from './lib/qa-glyphs.mjs';
-import { lateElement, lateFootage, loudnessSteps, sameGraphic } from './lib/qa-guards.mjs';
+import { isHf, lateElement, lateFootage, loudnessSteps, sameGraphic } from './lib/qa-guards.mjs';
 import * as mk from './lib/qa-marks.mjs';
 import { checkPlan } from './lib/qa-plan.mjs';
 import * as px from './lib/qa-pixels.mjs';
@@ -389,7 +389,7 @@ function cutChecks(I, flag, byN) {
   // layout from the data (off until config names a scene or a source)
   const shotItems = (motion?.shots ?? []).flatMap((shot) => {
     const n = [...shotsByBeat([shot], beats).keys()][0];
-    return n === undefined ? [] : [{ beat: n, shot }];
+    return n === undefined ? [] : [{ beat: n, shot: isHf(shot) ? shotView(motion, shot, { config: I.config, cut: I.cut }) : shot }];
   });
   for (const f of [...checkCardRows(shotItems, I.frame.width, I.th.cardRow), ...checkRealFootage(beats, I.th.realFootage)]) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
   for (const f of checkHeadingOverlap(shotItems)) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
