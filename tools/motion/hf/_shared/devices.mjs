@@ -76,7 +76,7 @@ export const BLINK = Object.freeze({ half: 0.3, steadyBefore: 0.5 })
  * the last BLINK.steadyBefore seconds of the shot. The owner's mark only: a deliberate mark of the owner's own decision or words.
  */
 export function ownerMarkHtml({ at, blink = false, seconds }) {
-  const sets = [{ at: r3(at), set: { opacity: 1 } }]
+  const sets = [{ at, set: { opacity: 1 } }]
   if (blink) {
     let on = true
     for (let t = at + BLINK.half; t < seconds - BLINK.steadyBefore - 1e-9; t += BLINK.half) {
@@ -86,4 +86,27 @@ export function ownerMarkHtml({ at, blink = false, seconds }) {
     if (!on) sets.push({ at: r3(Math.max(at, seconds - BLINK.steadyBefore)), set: { opacity: 1 } })
   }
   return `<span class="owner-mark" data-tween="${attr(sets)}" style="display:inline-block;width:.5em;height:.72em;margin-left:.25em;background:var(--owner);opacity:0"></span>`
+}
+
+const isPlain = v => v && typeof v === 'object' && !Array.isArray(v)
+
+/**
+ * What is wrong with an `ownerMark` prop, as sentences. On Card and Lines (`lines` is the number of lines) it is true or
+ * { line, blink }; on a Quote (`lines` null) true or { blink }. false or undefined is no mark.
+ */
+export function ownerMarkProblems(v, lines) {
+  if (v === undefined || v === false || v === true) return []
+  const quote = lines === null
+  if (!isPlain(v) || (quote && v.line !== undefined)) return [quote ? 'ownerMark is true, or { "blink": true } (it sits after the quote)' : 'ownerMark is true, or { "line": <index>, "blink": true }']
+  const out = []
+  if (v.line !== undefined && !(Number.isInteger(v.line) && v.line >= 0 && v.line < lines)) out.push(`ownerMark.line is the index of one of the lines (0 to ${lines - 1})`)
+  if (v.blink !== undefined && typeof v.blink !== 'boolean') out.push('ownerMark.blink is true or false')
+  return out
+}
+
+/** The owner mark a shot asks for, as { line, blink } (line defaults to the last of `lines`), or null for none. */
+export function ownerMarkOf(v, lines = 1) {
+  if (v === undefined || v === false) return null
+  const o = isPlain(v) ? v : {}
+  return { line: o.line ?? lines - 1, blink: o.blink === true }
 }

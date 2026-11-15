@@ -10,7 +10,7 @@ import { notesFitProblems } from '../hf/Notes/scene.mjs'
 import { standInFitProblems } from '../hf/StandIn/scene.mjs'
 import { quoteTooLong } from '../hf/Quote/scene.mjs'
 import { oneRowProblems } from '../hf/Lines/scene.mjs'
-import { MAX_FAILS, VALUE_TONES } from '../hf/_shared/devices.mjs'
+import { MAX_FAILS, VALUE_TONES, ownerMarkProblems } from '../hf/_shared/devices.mjs'
 import { markedWords, paceOf, timesOk } from './quoteMarks.mjs'
 import { sheetRows } from './notesText.mjs'
 import { MAX_PANES, footageRefs } from './standin.mjs'
@@ -220,6 +220,7 @@ const HF_CHECKS = {
       if (l?.tone !== undefined && !TONES.includes(l.tone)) bad(`lines[${i}].tone is one of ${TONES.join(', ')}`)
     })
     headingAndStep(p, bad)
+    for (const m of ownerMarkProblems(p.ownerMark, p.lines.length)) bad(m)
     for (const m of glyphProblems(p, textsOf(p))) bad(m)
   },
   // one to six lines that stack one at a time, on the voice's word times (hf/Lines/scene.mjs)
@@ -245,6 +246,7 @@ const HF_CHECKS = {
       else if (l?.valueTone !== undefined && !tones.includes(l.valueTone)) say(`lines[${i}].valueTone is one of ${tones.join(', ')}`)
     })
     headingAndStep(p, say)
+    for (const m of ownerMarkProblems(p.ownerMark, p.lines.length)) say(m)
     const texts = textsOf(p)
     p.lines.forEach((l, i) => { if (l?.fails === undefined) texts.push([`lines[${i}].value`, l?.value, 'font']) })
     for (const m of glyphProblems(p, texts)) say(m)
@@ -274,6 +276,7 @@ const HF_CHECKS = {
     const words = isStr(p.text) ? p.text.split(/\s+/).filter(Boolean) : []
     const strings = marking && p.highlight.every(h => typeof h === 'string')
     const marked = strings ? [...markedWords(words, p.highlight)].map(i => [`text (the marked word "${words[i]}")`, words[i], 'serif']) : []
+    for (const m of ownerMarkProblems(p.ownerMark, null)) bad(m)
     const texts = [['text', p.text, p.face === 'mono' ? 'mono' : 'font'], ['who', p.who, 'font'], ['time', p.time || undefined, 'mono'], ...marked]
     for (const m of glyphProblems(p, texts)) bad(m)
   },

@@ -3,10 +3,12 @@
 // (dim-and-mark, a designed text hold). `source` is checked, never drawn. The text is split on any run of whitespace with
 // nothing empty kept. A word starts on its voice time (the `times` prop, less the voice lead)
 // when it was heard, else at 0.4 + i / wps. The size comes from fitSize with the embedded face's ratio. Every word reveals,
-// and every phrase lights, on the frames pinned from the old scene (test/hf-quote.test.mjs).
+// and every phrase lights, on the frames pinned from the old scene (test/hf-quote.test.mjs). An `ownerMark` puts the
+// owner's block cursor after the closing mark, on with the last word.
 import { mergeTokens } from '../../lib/kit/tokens.mjs'
 import { fitSize, rowsOf } from '../../lib/layout.mjs'
 import { markedRuns, markedWords, paceOf, timesOk } from '../../lib/quoteMarks.mjs'
+import { ownerMarkHtml, ownerMarkOf } from '../_shared/devices.mjs'
 import { enterAttrs, kitFiles, kitPage, surfaceHtml } from '../_shared/kit.mjs'
 import { lookOf, ratioOf } from '../_shared/look.mjs'
 import { esc } from '../_shared/stage.mjs'
@@ -85,6 +87,7 @@ export async function build(props, ctx) {
   const { words, litAt } = revealPlan(props, tokens)
   if (!words.every(w => Number.isFinite(w.at)) || !Number.isFinite(litAt)) throw new Error(`Quote: wps "${props.wps}" gives a word no time: words a second, a number above 0`)
   const mono = face === 'mono'
+  const mark = ownerMarkOf(props.ownerMark)
   const marks = markedWords(words.map(w => w.text), highlight)
   const lit = tone ? `--c-${tone}` : '--h-quote'
   const ratio = ratioOf(ctx.look, mono ? 'mono' : 'font')
@@ -125,6 +128,7 @@ export async function build(props, ctx) {
     `<span class="mark" style="color:var(--c-dim)" data-fade-at="${words[0].at}">“</span>`,
     pieces.join(' '),
     `<span class="mark" style="color:var(--c-dim)" data-show-at="${words[words.length - 1].at}">”</span>`,
+    mark ? ownerMarkHtml({ at: words[words.length - 1].at, blink: mark.blink, seconds: ctx.seconds }) : '',
     '</div></div>',
   ].join('')
   return { files: { 'index.html': kitPage(ctx, { tokens, body }), ...(await kitFiles()) } }

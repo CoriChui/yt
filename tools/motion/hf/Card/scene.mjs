@@ -1,9 +1,11 @@
 // The Card on HyperFrames: an optional heading and one or more lines, each coming in at its
 // own time (timed to the voice with `at`, or one `step` apart), centred on one shaded card that spans what the heading band
 // leaves. Positions come from contentArea and stack; the font ratio is the embedded
-// face's. Every word reveals on the frames pinned from the old scene (test/hf-card.test.mjs).
+// face's. Every word reveals on the frames pinned from the old scene (test/hf-card.test.mjs). An `ownerMark` puts the
+// owner's block cursor after one line (default the last), on from that line's last word.
 import { contentArea } from '../../lib/heading.mjs'
 import { stack } from '../../lib/layout.mjs'
+import { ownerMarkHtml, ownerMarkOf } from '../_shared/devices.mjs'
 import { headingHtml, kitFiles, kitPage, surfaceHtml, wordsHtml } from '../_shared/kit.mjs'
 import { lookOf, ratioOf } from '../_shared/look.mjs'
 
@@ -49,6 +51,7 @@ export async function build(props, ctx) {
   const area = contentArea(heading)
   const y0 = Math.max(area.y0, SAFE)
   const card = { x: 160, y: y0, w: 1600, h: Math.min(area.y1, 1080 - SAFE) - y0 }
+  const mark = ownerMarkOf(props.ownerMark, lines.length)
   const boxes = stack(lines.map(l => l.text), { w: card.w - 2 * PAD, h: card.h - 2 * PAD, margin: 0, grow: true, ratio: ratioOf(ctx.look, 'font') })
   const body = [
     headingHtml(heading, { at: HEADING_AT, look: ctx.look }),
@@ -61,7 +64,8 @@ export async function build(props, ctx) {
         'position:absolute', `left:${card.x + PAD}px`, `width:${card.w - 2 * PAD}px`, `top:${boxes[i].y + card.y + PAD}px`, 'text-align:center',
         ...(accent ? [] : [`color:var(--c-${l.tone === 'dim' ? 'muted' : l.tone ?? 'ink'})`]), `font-size:${boxes[i].size}px`, 'line-height:1.25', ...(accent ? [] : ['font-weight:500']),
       ]
-      return `<div class="line${accent ? ' accent' : ''}" style="${style.join(';')}">${wordsHtml(l.text, { at: lineAt(l, i, step), step: WORD_STEP })}</div>`
+      const cursor = mark?.line === i ? ownerMarkHtml({ at: lineAt(l, i, step) + (String(l.text).split(' ').length - 1) * WORD_STEP, blink: mark.blink, seconds: ctx.seconds }) : ''
+      return `<div class="line${accent ? ' accent' : ''}" style="${style.join(';')}">${wordsHtml(l.text, { at: lineAt(l, i, step), step: WORD_STEP })}${cursor}</div>`
     }),
   ].join('')
   return { files: { 'index.html': kitPage(ctx, { tokens: props.tokens, body }), ...(await kitFiles()) } }

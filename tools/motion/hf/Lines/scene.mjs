@@ -7,12 +7,13 @@
 //
 // The 06 devices (hf/_shared/devices.mjs): a line with a `value` is a dot leader (its words, dots that race right, the
 // value snapping in, in the `valueTone` colour); a line `{ fails: n }` is an F row of n fail marks, from the line's start
-// 0.08 s apart, with no text and no voice words. Both are one row.
+// 0.08 s apart, with no text and no voice words. Both are one row. An `ownerMark` puts the owner's block cursor after one
+// line (default the last), on when the last thing of that line shows.
 import { contentArea } from '../../lib/heading.mjs'
 import { onVoice, startsFor } from '../../lib/kit/timing.mjs'
 import { mergeTokens } from '../../lib/kit/tokens.mjs'
 import { stack } from '../../lib/layout.mjs'
-import { FAIL_ROW, LEADER_ROW, failRowHtml, leaderHtml } from '../_shared/devices.mjs'
+import { FAIL_ROW, FAIL_STEP, LEADER_ROW, failRowHtml, leaderHtml, leaderTimes, ownerMarkHtml, ownerMarkOf } from '../_shared/devices.mjs'
 import { headingHtml, kitFiles, kitPage, surfaceHtml, wordsHtml } from '../_shared/kit.mjs'
 import { lookOf, ratioOf } from '../_shared/look.mjs'
 
@@ -121,6 +122,8 @@ export async function build(props, ctx) {
   // the card is a sibling before the lines, so no word fades with it
   const { card, boxes } = linesLayout(props, ctx.look)
   const plan = lineTimes(props, props.tokens)
+  const mark = ownerMarkOf(props.ownerMark, lines.length)
+  const cursorAfter = i => (mark?.line === i ? ownerMarkHtml({ at: shownAt(lines[i], plan[i]), blink: mark.blink, seconds: ctx.seconds }) : '')
   const body = [
     headingHtml(heading, { at: HEADING_AT, look: ctx.look }),
     surfaceHtml(card, { level: 2, radius: 28, hero: true, look: ctx.look, enter: { kind: 'card', at: 0.05, dy: 24, scale: 0.97 } }),
@@ -132,7 +135,7 @@ export async function build(props, ctx) {
         ...(accent ? [] : [`color:var(--c-${l.tone ?? 'ink'})`]), `font-size:${boxes[i].size}px`, 'line-height:1.25', ...(accent ? [] : ['font-weight:500']),
         ...(isLeader(l) ? LEADER_ROW : isFails(l) ? FAIL_ROW : []),
       ]
-      return `<div class="line${accent ? ' accent' : ''}" style="${style.join(';')}">${lineHtml(l, plan[i])}</div>`
+      return `<div class="line${accent ? ' accent' : ''}" style="${style.join(';')}">${lineHtml(l, plan[i], cursorAfter(i))}</div>`
     }),
   ].join('')
   return { files: { 'index.html': kitPage(ctx, { tokens: props.tokens, body }), ...(await kitFiles()) } }
@@ -144,10 +147,13 @@ const lastWordAt = (l, p) => {
   return p.starts?.[n - 1] ?? p.at + (n - 1) * WORD_STEP
 }
 
-/** The inside of one line: its words; a leader's words, dots and value; or an F row's marks. */
-function lineHtml(l, p) {
-  if (isFails(l)) return failRowHtml(l.fails, p.at)
+/** When the last thing of a line shows: an F row's last mark, a leader's value, else its last word. */
+const shownAt = (l, p) => (isFails(l) ? p.at + (l.fails - 1) * FAIL_STEP : isLeader(l) ? leaderTimes(lastWordAt(l, p)).value : lastWordAt(l, p))
+
+/** The inside of one line: its words; a leader's words, dots and value; or an F row's marks. `after` goes at its end. */
+function lineHtml(l, p, after = '') {
+  if (isFails(l)) return failRowHtml(l.fails, p.at) + after
   const words = wordsHtml(l.text, { at: p.at, starts: p.starts, step: WORD_STEP })
-  if (!isLeader(l)) return words
-  return leaderHtml({ label: words, value: l.value, tone: l.valueTone ?? 'number', lastWordAt: lastWordAt(l, p) })
+  if (!isLeader(l)) return words + after
+  return leaderHtml({ label: words, value: l.value, tone: l.valueTone ?? 'number', lastWordAt: lastWordAt(l, p), after })
 }

@@ -149,3 +149,67 @@ test('the Lines checks: value, valueTone and fails are checked, and a leader or 
   // a value glyph the face lacks is named like any text
   assert.deepEqual(await linesOk({ lines: [{ text: 'a', value: '🚀' }] }), ['Lines: lines[0].value has "🚀", which Inter does not draw: use another character'])
 })
+
+// ---- 4. the owner's block cursor ----
+
+const markOf = html => {
+  const els = parseDom(html)
+  const m = els.filter(e => e.cls.includes('owner-mark'))
+  assert.equal(m.length, 1, 'one owner mark')
+  return { el: m[0], sets: tweensOf(m[0]).map(s => [s.at, s.set.opacity]), els }
+}
+
+test('Card and Lines: the owner mark sits after its line, in the owner colour, on from that line\'s last word', async () => {
+  const { html: card } = await cardPage({ lines: [{ text: 'we ship it', at: 1 }, { text: 'today', at: 2 }], ownerMark: { line: 0 } })
+  const c = markOf(card)
+  assert.deepEqual(c.sets, [[1.12, 1]])
+  assert.equal(c.el.parent.cls[0], 'line')
+  assert.equal(c.el.parent.text.trim(), '', 'inside the first line, after its words')
+  assert.equal(c.el.style.background, 'var(--owner)')
+  assert.equal(c.el.style.opacity, '0')
+  // default: the last line
+  const { html: card2 } = await cardPage({ lines: [{ text: 'a', at: 1 }, { text: 'b c', at: 2 }], ownerMark: true })
+  assert.deepEqual(markOf(card2).sets, [[2.06, 1]])
+  // Lines: after a leader's value, when it snaps in
+  const { html: lines } = await linesPage({ lines: [{ text: 'tries', value: '9', at: 2 }], ownerMark: true })
+  const l = markOf(lines)
+  assert.deepEqual(l.sets, [[2.35, 1]])
+  const kids = l.els.filter(e => e.parent === l.el.parent).map(e => e.cls[0])
+  assert.deepEqual(kids, ['tr-l', 'tr-d', 'tr-v', 'owner-mark'])
+})
+
+test('a blinking owner mark goes off and on every 0.3 s and ends on, steady for the last 0.5 s', async () => {
+  const { html } = await linesPage({ lines: [{ text: 'yes', at: 1 }], ownerMark: { blink: true } }, { seconds: 3 })
+  assert.deepEqual(markOf(html).sets, [[1, 1], [1.3, 0], [1.6, 1], [1.9, 0], [2.2, 1]])
+  // a blink that would end off comes back on when the steady part starts
+  const { html: short } = await linesPage({ lines: [{ text: 'yes', at: 1 }], ownerMark: { blink: true } }, { seconds: 2.5 })
+  assert.deepEqual(markOf(short).sets, [[1, 1], [1.3, 0], [1.6, 1], [1.9, 0], [2, 1]])
+})
+
+test('Quote: the owner mark sits after the closing mark, on with the last word', async () => {
+  const { build } = await import('../hf/Quote/scene.mjs')
+  const p = sceneProps({ who: 'the owner', source: 'chat 15:04', text: 'ship it', ownerMark: true }, { seconds: 4 })
+  const html = (await build(p, ctxOf(p))).files['index.html']
+  const m = markOf(html)
+  const last = m.els.filter(e => e.cls.includes('w')).at(-1)
+  assert.deepEqual(m.sets, [[Number(last.dataset.at), 1]])
+  const words = m.els.find(e => e.cls.includes('words'))
+  const kids = m.els.filter(e => e.parent === words)
+  assert.equal(kids.at(-1), m.el, 'the last thing in the words')
+  assert.equal(kids.at(-2).cls[0], 'mark', 'after the closing mark')
+})
+
+test('the owner mark checks: true or { line, blink }, a line that exists, and a Quote has no line', async () => {
+  const { sceneProblems } = await import('../lib/props.mjs')
+  const ok = (comp, props) => sceneProblems(comp, sceneProps(props, { seconds: 4 }))
+  const two = { lines: [{ text: 'a' }, { text: 'b' }] }
+  for (const comp of ['Card', 'Lines']) {
+    for (const ownerMark of [true, { line: 1 }, { line: 0, blink: true }, {}]) assert.deepEqual(ok(comp, { ...two, ownerMark }), [], JSON.stringify(ownerMark))
+    assert.deepEqual(ok(comp, { ...two, ownerMark: { line: 2 } }), [`${comp}: ownerMark.line is the index of one of the lines (0 to 1)`])
+    assert.deepEqual(ok(comp, { ...two, ownerMark: { blink: 'yes' } }), [`${comp}: ownerMark.blink is true or false`])
+    assert.deepEqual(ok(comp, { ...two, ownerMark: 'me' }), [`${comp}: ownerMark is true, or { "line": <index>, "blink": true }`])
+  }
+  const q = { who: 'the owner', source: 'chat', text: 'ship it' }
+  assert.deepEqual(ok('Quote', { ...q, ownerMark: { blink: true } }), [])
+  assert.deepEqual(ok('Quote', { ...q, ownerMark: { line: 0 } }), ['Quote: ownerMark is true, or { "blink": true } (it sits after the quote)'])
+})
