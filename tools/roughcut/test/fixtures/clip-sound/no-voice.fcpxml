@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE fcpxml>
+<fcpxml version="1.9">
+  <resources>
+    <format id="r1" name="Timeline 320x180 30p" frameDuration="1/30s" width="320" height="180"/>
+    <format id="r2" frameDuration="1/30s" width="320" height="180"/>
+    <asset id="r3" name="clip.mp4" start="0s" duration="600/30s" hasVideo="1" format="r2" hasAudio="1" audioSources="1" audioChannels="1" audioRate="48000">
+      <media-rep kind="original-media" src="file:///TMP/clip.mp4"/>
+    </asset>
+    <format id="r4" frameDuration="1/30s" width="320" height="180"/>
+    <asset id="r5" name="clip-nosound-HASH.mp4" start="0s" duration="600/30s" hasVideo="1" format="r4">
+      <media-rep kind="original-media" src="file:///TMP/Movies/v/silent/clip-nosound-HASH.mp4"/>
+    </asset>
+  </resources>
+  <library>
+    <event name="Clip sound">
+      <project name="Clip sound">
+        <sequence format="r1" duration="210/30s" tcStart="0s" tcFormat="NDF">
+          <spine>
+            <asset-clip ref="r3" name="Quiet" offset="0s" start="0s" duration="60/30s" tcFormat="NDF">
+              <marker start="0s" duration="1/30s" value="Quiet"/>
+            </asset-clip>
+            <asset-clip ref="r3" name="Said" offset="60/30s" start="90/30s" duration="90/30s" tcFormat="NDF">
+              <marker start="90/30s" duration="1/30s" value="Said"/>
+            </asset-clip>
+            <asset-clip ref="r5" name="Muted" offset="150/30s" start="210/30s" duration="60/30s" tcFormat="NDF">
+              <adjust-volume amount="-96dB"/>
+              <marker start="210/30s" duration="1/30s" value="Muted"/>
+            </asset-clip>
+          </spine>
+        </sequence>
+      </project>
+    </event>
+  </library>
+</fcpxml>

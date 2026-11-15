@@ -16,6 +16,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { isRecording } from '../../hooks/lib/context.mjs'
+import { markTimelineImported } from '../export/lib/records.mjs'
 import { storyboardGate } from '../storyboard/lib/approval.mjs'
 import { ConfigError, expandHome, loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
 import { logRun, readStepStats, whyOf } from '../core/lib/timings.mjs'
@@ -85,6 +86,7 @@ export function detailLines(row) {
     const slow = shots.filter(x => !x.cached).sort((a, b) => b.sec - a.sec).slice(0, 3).map(x => `${x.name} ${sec(x.sec)}`)
     out.push(`${row.name}: motion renders ${sec(d.motion.sec)} (${d.motion.profile}), ${shots.length - cached} rendered, ${cached} cached${slow.length ? `; slowest ${slow.join(', ')}` : ''}`)
   }
+  if (d.clipSound?.beats) out.push(`${row.name}: clip sound ${sec(d.clipSound.sec)}, ${d.clipSound.rendered} rendered, ${d.clipSound.cached} cached`)
   if (d.qa?.phases) out.push(`${row.name}: ${Object.entries(d.qa.phases).filter(([, v]) => typeof v === 'number').map(([k, v]) => `${k} ${sec(v)}`).join(', ')}`)
   else if (d.qa) out.push(`${row.name}: ${d.qa.errors} errors, ${d.qa.warnings} warnings${d.qa.mode ? ` (${d.qa.mode})` : ''}`)
   return out
@@ -96,7 +98,7 @@ export function summaryText(done, total, ok) {
 }
 
 /**
- * Runs the steps in order and stops at the first failure. run(step, logFile) resolves { ok, output }.
+ * Runs the steps in order and stops at the first failure. run(step, logFile) resolves { ok, output, notes? }; notes are printed in full.
  * Returns { ok, steps: [{ name, ok, sec, note, log }] } and appends a line to timings.jsonl in logDir.
  */
 export async function runBuild(steps, { run, logDir, label, now = () => Date.now(), print = console.log }) {
@@ -110,11 +112,13 @@ export async function runBuild(steps, { run, logDir, label, now = () => Date.now
     fs.rmSync(stats, { force: true })
     step.stats = stats
     const s0 = now()
-    const { ok, output } = await run(step, log)
+    const { ok, output, notes = [] } = await run(step, log)
     const sec = (now() - s0) / 1000
     const row = { name: step.name, ok, sec, note: ok ? (tail(output, 1)[0] ?? '').slice(0, 100) : `see ${log}`, log, detail: readStepStats(stats) ?? undefined }
     done.push(row)
     print(summaryLine(row))
+    // a line the owner must act on even when the step is ok (the master preset reminder), in full
+    if (ok) for (const n of notes) print(`    ${n}`)
     if (!ok) {
       for (const l of tail(output, FAIL_TAIL)) print(`    ${l}`)
       break
@@ -229,6 +233,8 @@ export async function build({ root, config, file }, opts = {}) {
     fs.writeFileSync(handoffFile, mine.text)
     const r = await runResolve({ fcpxml: h.fcpxml, project: h.project, scriptName: config.resolve.scriptName, waitSec: config.resolve.waitSec, expected: h.timelineName }, machine(h.report))
     fs.writeFileSync(log, r.output + '\n')
+    // only now is the built timeline in Resolve, so only now may yt export check use its record
+    if (r.ok) markTimelineImported(config, h.timelineName)
     return r
   }
   const run = async (s, log) => {

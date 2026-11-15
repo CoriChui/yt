@@ -19,6 +19,7 @@
 // yt voice build-listener
 // Builds the speech listener the booth uses (swiftc, once, into voice.booth.listen). The booth builds it itself when it is missing.
 // See docs/how-to/record-the-voice.md.
+// yt voice clone read|revoice|mark: the owner's cloned voice (clone.mjs, docs/how-to/clone-the-voice.md).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
@@ -167,4 +168,5 @@ else if (sub === 'claims') claims(rest)
 else if (sub === 'assemble') assemble(rest)
 else if (sub === 'booth') await booth(rest)
 else if (sub === 'build-listener') buildListenerCmd()
-else fail('usage: yt voice approve [--base cut.json] [--changes file.json] [--out file.json] | yt voice claims [--cut cut.json] | yt voice booth [cut.json] [--port N] | yt voice assemble [--allow-missing] | yt voice build-listener')
+else if (sub === 'clone') await (await import('./clone.mjs')).runClone(rest)
+else fail('usage: yt voice approve [--base cut.json] [--changes file.json] [--out file.json] | yt voice claims [--cut cut.json] | yt voice booth [cut.json] [--port N] | yt voice assemble [--allow-missing] | yt voice build-listener | yt voice clone read|revoice|mark')

@@ -36,16 +36,16 @@ const say = (text, t0) => text.split(' ').map((word, i) => ({ word, start: +(t0 
  * A video folder with a silent clip and a two-beat cut (2 s each); the second beat has a voice line.
  * The recording is silent except for a tone at 5.0 to 6.4 s, where the line's words are.
  */
-function project({ withVoice }) {
+function project({ withVoice, clipTone = false, silentVoice = false, video = {} }) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-prev-voice-'));
   const root = path.join(dir, 'video');
   const out = path.join(dir, 'Movies');
   fs.mkdirSync(path.join(out, 'v', 'audio'), { recursive: true });
   fs.mkdirSync(root);
   const clip = path.join(dir, 'clip.mp4');
-  ff(['-f', 'lavfi', '-i', 'color=c=0x202030:s=320x180:r=30:d=10', '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo', '-t', '10', '-shortest', '-pix_fmt', 'yuv420p', '-c:a', 'aac', clip]);
+  ff(['-f', 'lavfi', '-i', 'color=c=0x202030:s=320x180:r=30:d=10', '-f', 'lavfi', '-i', clipTone ? 'sine=f=440:r=48000:d=10' : 'anullsrc=r=48000:cl=stereo', '-t', '10', '-shortest', '-pix_fmt', 'yuv420p', '-c:a', 'aac', clip]);
   const voice = path.join(out, 'v', 'audio', 'take1.wav');
-  ff(['-f', 'lavfi', '-i', "aevalsrc=if(between(t\\,5\\,6.4)\\,0.5*sin(2*PI*1000*t)\\,0):s=48000:d=9", voice]);
+  ff(['-f', 'lavfi', '-i', silentVoice ? 'anullsrc=r=48000:cl=mono:d=9' : "aevalsrc=if(between(t\\,5\\,6.4)\\,0.5*sin(2*PI*1000*t)\\,0):s=48000:d=9", ...(silentVoice ? ['-t', '9'] : []), voice]);
   const cut = {
     name: 'Voice preview', fps: 30, width: 320, height: 180, media: { A: clip },
     beats: [
@@ -54,7 +54,7 @@ function project({ withVoice }) {
     ],
   };
   fs.writeFileSync(path.join(root, 'cut.json'), JSON.stringify(cut));
-  fs.writeFileSync(path.join(root, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'p1' }, paths: { outputBase: out }, ...(withVoice ? { voice: { file: voice } } : {}) }));
+  fs.writeFileSync(path.join(root, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'p1' }, paths: { outputBase: out }, ...(withVoice ? { voice: { file: voice } } : {}), ...video }));
   if (withVoice) {
     fs.writeFileSync(path.join(dir, 'w.json'), JSON.stringify(say('one two three', 5.0)));
     writeSource(path.join(dir, 'w.json'), voice);
@@ -101,4 +101,25 @@ test('the voice mix delays each piece to its preview time and lowers the clips u
   const bedOnly = voiceMixArgs({ joined: '/p/j.mp4', voice: null, pieces: [], fps: 30, previewStarts: [0], timelineStarts: [0], duckDb: -12, out: '/p/o.mp4', bed: '/p/bed.wav' });
   assert.deepEqual(bedOnly.filter((a, i) => bedOnly[i - 1] === '-i'), ['/p/j.mp4', '/p/bed.wav']);
   assert.match(bedOnly[bedOnly.indexOf('-filter_complex') + 1], /^\[0:a\]anull\[art\];\[art\]\[1:a\]amix=inputs=2/);
+});
+
+test('the clip sound follows the one envelope: 12 dB down under the words, full before them', { skip, timeout: 120000 }, () => {
+  // a silent voice, so the level heard is the clip's tone alone; the words sit at 2.25 to 3.05 s on the timeline
+  const p = project({ withVoice: true, clipTone: true, silentVoice: true });
+  const r = preview(p.ctx());
+  const before = meanDb(r.dest, 0.3, 1.5);
+  const under = meanDb(r.dest, 2.4, 2.9);
+  assert.ok(Math.abs(before - under - 12) < 1, `before ${before} dB, under the words ${under} dB`);
+});
+
+test('with audio.clipSound off the preview keeps the old switch over the whole voice piece', { skip, timeout: 180000 }, () => {
+  const off = preview(project({ withVoice: true, clipTone: true, silentVoice: true, video: { audio: { clipSound: { enabled: false } } } }).ctx());
+  const on = preview(project({ withVoice: true, clipTone: true, silentVoice: true }).ctx());
+  // the piece starts lead (0.25 s) before the first word, at 2.0 s: the old switch is fully down from there, while the
+  // envelope ramps down from 2.02 s to the word's lead at 2.17 s, so at 2.1 s it is still on the way down
+  const full = meanDb(off.dest, 0.3, 1.5);
+  const offRamp = meanDb(off.dest, 2.1, 2.16);
+  const onRamp = meanDb(on.dest, 2.1, 2.16);
+  assert.ok(Math.abs(full - offRamp - 12) < 1, `off: full ${full} dB, at 2.1 s ${offRamp} dB`);
+  assert.ok(onRamp - offRamp > 2, `on: at 2.1 s ${onRamp} dB, off ${offRamp} dB`);
 });
