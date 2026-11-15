@@ -849,3 +849,100 @@ As part A2, plus:
 - [ ] **Step 1: failing test.** A plain #101010 frame is not black; a #000000 frame still is.
 - [ ] **Step 2-3:** adjust only if the test says so, with a ledger ruling.
 - [ ] **Step 4:** `yt rec status` (OBS must not record), render Card, Lines and Quote (still and mp4), compose `sheet.png`, `preview.mp4` and `notes.txt` (every wrap that moved). **Step 5: commit** any config change, report.
+
+---
+
+# Part B: stage 3, Picture, Doodle, Deck, Notes and StandIn on the 06 stage
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans (the lead chose inline execution). Steps use checkbox syntax. Task numbers go on from part A3.
+
+**Goal:** Port the five remaining designed shot types to HyperFrames on the shared 06 stage, each copied one to one from its Remotion scene (props, layout, reveal order and times), with its `HF_CHECKS` entry, then render one check sheet.
+
+**Architecture:** Same as parts A to A3. A scene builds plain HTML in node with every start time as a `data-*` attribute; `kit-browser.mjs` turns them into GSAP tweens. Task 20 adds the three generic hooks the five scenes need (`data-tween`, `data-frames`, a clip canvas) and the frame-pixel layer, so no scene writes its own browser script. Parity is measured per frame: the real Remotion scene is server-rendered at every frame, the HyperFrames page is run through real GSAP on fake elements, and the numbers are compared.
+
+**Spec:** `workspace/features/remotion-phase-out/spec.md`, stage 3. Rules: `AGENTS.md`.
+
+## Global Constraints
+
+As part A3, plus:
+- Props, layout, reveal order and times are copied. A copy that would change the look beyond the 06 stage (a new prop, a different layout) stops that type and goes in the ledger.
+- Colours only from the look and tokens (palette check). Text in Martian Mono via the look, weights 400, 500, 700. No glow, vignette or grain in the defaults. Footage and pictures keep their own colours.
+- No system font. Remotion is not deleted and the default engine does not flip.
+- Parity tests for Card, Lines and Quote stay unedited.
+
+## Review Focus
+
+1. Text that no longer fits in Martian Mono (a Deck title, a StandIn caption, a Notes page, a heading): refused with a sentence naming the path, never drawn over a neighbour. (Tasks 21, 23, 24, 25.)
+2. A picture that is not a PNG or is missing: the render stops naming the file, never a blank frame. (Tasks 20, 21.)
+3. A frame size other than 1080p (draft 1280x720, final 4K, a non-16:9 cut): frame-pixel layers keep the Remotion geometry. (Task 21.)
+4. A Deck with a video card, a card `at` closer than the 0.4 s move, or a clip shorter than the shot. (Task 23.)
+5. A Doodle with no `hold`, `exit: "fade"`, or an unknown exit. (Task 22.)
+
+## Decisions this part makes
+
+- **Generic hooks, not per-scene scripts.** `data-tween` (a list of tweens or sets on one element), `data-frames` (the changed properties at given frames, set half a frame early like the grain), `canvas[data-clip]` (a muted clip drawn from frame PNGs on every `hf-seek`), and `kitPage({ layers })` (HTML in frame pixels under the design box, for a picture that fills any frame).
+- **Flat surfaces.** A surface with no light, glow or shadow in the look is a flat fill. Picture's shadow and Doodle's drop shadow appear only when the look has a shadow colour.
+- **Weights.** 06 embeds 400, 500, 700: Deck title 700 (was 800), other text 500 (was 600). Letter spacing of -0.02em on the Deck title is dropped (the width ratio is measured without it).
+- **Secondary text** (a Deck card's `line`, a StandIn `line`) is muted, as the Card's dim line is.
+- **Paper** (Notes sheets) keeps `look.motion.paper`; the look writes `--paper-*` variables. Documents are pictures, not stage.
+- **No hand font.** No scene reads `look.motion.hand`, so nothing is embedded for it.
+- **Sizes use `ratioOf(look, 'font')`**, not `RATIO`. Shared `lib/` helpers that Remotion scenes import are not edited, so Remotion render keys do not change.
+
+### Task 20: Generic stage hooks
+
+**Files:** `hf/_shared/kit-browser.mjs`, `hf/_shared/kit.mjs`, `hf/_shared/look.mjs`, `hf/_shared/clip.mjs`, tests `hf-kit.test.mjs`, `hf-look.test.mjs`, helper `test/helpers/hf-frames.mjs`.
+
+**Interfaces:**
+- Produces: `[data-tween]` JSON list of `{ at, dur, ease, from, to }` or `{ at, set }` (ease is an `EASE` name or `reveal`, the 0.16,1,0.3,1 curve); `[data-frames]` JSON list of `[frame, props]` (a `tl.set` at `(frame - 0.5) / fps`); `canvas[data-clip]` with `data-dir`, `data-start`, `data-count`, `data-fps`; `kitPage(ctx, { layers })`; `surfaceHtml(box, { inner, attrs, cls, accent, dashed, overflow, extraStyle })`; `lookOf(...).paper` and `--paper-sheet|ink|graphite|rule`; `pictureInfo(file)` in `clip.mjs`; test helper `hfFrames(html, { tokens, fps, seconds })` running real GSAP on fake elements.
+
+- [ ] **Step 1: failing tests.** A tween list schedules `fromTo` and `set` calls with the right ease and times; a bad ease or bad JSON throws a sentence; frames schedule half a frame early and only changed props; `layers` land under `#design`; a kit page waits for every `<img>` decode and names a picture that fails; `paper` vars are written and a bad paper colour is named; `surfaceHtml` with `inner` and `accent`/`dashed` keeps the box.
+- [ ] **Step 2:** run, watch fail. **Step 3:** implement. **Step 4:** `npm test -- tools/motion/test/hf-kit.test.mjs tools/motion/test/hf-look.test.mjs tools/motion/test/palette.test.mjs`. **Step 5:** commit.
+
+### Task 21: Picture
+
+**Files:** `hf/Picture/scene.mjs`, `lib/props.mjs` (`HF_CHECKS.Picture`), `test/helpers/reveal-parity.mjs` (all five comps, Img and video stubs, `remotionFrames`), tests `hf-picture.test.mjs`, `hf-scenes-render.test.mjs`.
+
+**Interfaces:** `build(props, ctx)`, `revealPlan(props, tokens): { words, marks: [{ what: 'loop', at }] }`. `HF_CHECKS.Picture` runs `CHECKS.Picture`, then the heading rules and glyph check.
+
+- [ ] **Step 1: failing tests.** Check parity with `CHECKS.Picture`, plus heading too long and missing glyph. Heading words reveal on the Remotion frames. Per frame, the push scale, the loop's first frame and its dash offsets equal Remotion's (cover, contain with a picture size, with a heading). Frame-pixel geometry at 1280x720, 1920x1080 and 3840x2160.
+- [ ] **Step 2-4:** run, implement (image in a push wrapper in `layers`, loop as an SVG with `data-tween`, heading in the design box), run targeted tests. **Step 5:** commit.
+
+### Task 22: Doodle
+
+**Files:** `hf/Doodle/scene.mjs`, `lib/props.mjs`, tests `hf-doodle.test.mjs`, render test.
+
+**Interfaces:** `build`, `revealPlan(props, tokens)` with marks `card` (at) and `exit` (start).
+
+- [ ] **Step 1: failing tests.** Check parity plus heading rules. Heading words on the same frames. Per frame the card's fade, move, scale, the exit slide and the fade exit equal Remotion's, for hold set, hold left out, `exit: "fade"`, and an unknown exit (card stays). Without a look shadow the card has no drop shadow.
+- [ ] **Step 2-4:** implement (fit wrapper, exit wrapper with `data-tween`, card with `data-enter`), test. **Step 5:** commit.
+
+### Task 23: Deck
+
+**Files:** `hf/Deck/scene.mjs`, `lib/props.mjs`, tests `hf-deck.test.mjs`, render test.
+
+**Interfaces:** `build`, `revealPlan` (heading words, marks per card `at`), `deckFitProblems(props, look): string[]`.
+
+- [ ] **Step 1: failing tests.** Check parity plus heading, glyphs, and a title or line that cannot fit at its smallest size (sentence with the path). Heading words on the same frames. Per frame every card's x, y, rotation, opacity and shade equal Remotion's, for explicit `at`, voice `times`, default step, and `at` closer than 0.4 s. The pulse starts on the Remotion frame. A video card starts at the Remotion `Sequence` frame.
+- [ ] **Step 2-4:** implement (poses and pulse through `data-frames`, clip canvas), test. **Step 5:** commit.
+
+### Task 24: Notes
+
+**Files:** `hf/Notes/scene.mjs`, `lib/props.mjs`, tests `hf-notes.test.mjs`, render test.
+
+**Interfaces:** `build`, `revealPlan` (heading words, marks per sheet `at`, `glowAt`), `notesFitProblems(props, look)`.
+
+- [ ] **Step 1: failing tests.** Check parity plus a page that holds more rows in Martian Mono than the sheet (sentence with the path), glyphs. Per frame each sheet's tilt, slide, fade and the marker size, and the divider fade equal Remotion's, one sheet and two, with `glow`, with `cover` (the covered text draws transparent on the sheet colour).
+- [ ] **Step 2-4:** implement, test. **Step 5:** commit.
+
+### Task 25: StandIn
+
+**Files:** `hf/StandIn/scene.mjs`, `lib/props.mjs`, tests `hf-standin.test.mjs`, render test.
+
+**Interfaces:** `build`, `revealPlan` (heading words, caption words, line words), `standInFitProblems(props, look)`.
+
+- [ ] **Step 1: failing tests.** Check parity (including the footage-ref refusal) plus heading length, glyphs, a caption that cannot fit its pane, a line too long. All words on the Remotion frames for 1 to 6 panes, with and without `line`. Per frame the bars, the sweep and the pane entrances equal Remotion's. The heading starts with `STAND-IN, illustration`.
+- [ ] **Step 2-4:** implement, test. **Step 5:** commit.
+
+### Task 26: Check sheet
+
+Outside the repo only: `~/Movies/yt/_stage-sheet/06-stage3/`. Run `yt rec status` or the render guard first; if OBS records, skip and say so. Each type's Remotion still next to its HyperFrames still (same props, same frame), a 1080p `preview.mp4`, and `notes.txt` with every wrap or size that changed. Then `npm test` green and the ledger.
