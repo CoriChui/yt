@@ -109,7 +109,7 @@ function textProblems(where, text, rules) {
   return lines.flatMap((l, i) => lineProblems(`${where} line ${i + 1}`, l, rules));
 }
 
-export const flat = (s) => String(s ?? '').toLowerCase().replace(/[‘’]/g, "'").replace(/\s+/g, ' ').trim();
+export const flat = (s) => String(s ?? '').toLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, ' ').trim();
 const tokens = (s) => String(s ?? '').toLowerCase().replace(/[‘’']/g, '').match(/[a-z0-9]+/g) ?? [];
 
 /** The beats marked `synthetic`, each as 'beat N "Label" at <timeline time> (what)', joined by "; ". "" when none. */

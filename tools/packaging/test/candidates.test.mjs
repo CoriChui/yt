@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import { loadConfig } from '../../core/lib/project.mjs'
-import { checkCandidates, sameShare } from '../lib/candidates.mjs'
+import { checkCandidates, finalCandidateCheck, sameShare } from '../lib/candidates.mjs'
 import { foldTerms } from '../lib/fold.mjs'
 
 const { config } = loadConfig(null)
@@ -118,4 +118,51 @@ test('a pick on a stale title or thumbnail fails and says to ask the owner again
 test('a doc that fails the schema returns the schema messages', () => {
   const r = run({ titles: [{ angle: 'x', facts: [] }], thumbnails: [], pick: null })
   assert.ok(r.problems.length > 0 && r.problems.every(p => p.startsWith('packaging/candidates.json:')), r.problems.join('\n'))
+})
+
+const upload = (title, thumbnailText = 'IT RANG') => ({ title, thumbnailText })
+const final = (o) => finalCandidateCheck({ doc: good(), stale: { titles: new Set(), thumbnails: new Set() }, required: true, ...o })
+
+test('the final title must be one of the candidate titles', () => {
+  assert.deepEqual(final({ upload: upload(TITLES[3]) }).problems, [])
+  const r = final({ upload: upload('A brand new title nobody listed') })
+  assert.equal(r.problems.length, 1)
+  assert.equal(r.problems[0].where, 'title')
+  assert.match(r.problems[0].message, /not one of the candidate titles.*packaging\/candidates.json/)
+})
+
+test('a title that differs only by curly quotes, spacing or case still counts', () => {
+  const d = good(); d.titles[0].text = 'I said "hello" to the agent\'s timer'
+  const typed = '  I said \u201chello\u201d to the AGENT\u2019s   timer '
+  assert.deepEqual(final({ doc: d, upload: upload(typed) }).problems, [])
+})
+
+test('a stale candidate title fails at the final check', () => {
+  const r = final({ upload: upload(TITLES[2]), stale: { titles: new Set([3]), thumbnails: new Set() } })
+  assert.ok(r.problems.some(p => p.where === 'title' && /stale/.test(p.message)), JSON.stringify(r.problems))
+})
+
+test("thumbnail text that is none of the candidates' words is a warning, not a problem", () => {
+  const r = final({ upload: upload(TITLES[0], 'SOMETHING ELSE') })
+  assert.deepEqual(r.problems, [])
+  assert.ok(r.warnings.some(w => /thumbnail text/.test(w) && /candidates/.test(w)), r.warnings.join('\n'))
+  assert.deepEqual(final({ upload: upload(TITLES[0], 'it rang') }).warnings, [])
+})
+
+test('an old folder without candidates.json gets a warning, a new one a problem', () => {
+  const old = final({ doc: null, required: false, upload: upload(TITLES[0]) })
+  assert.deepEqual(old.problems, [])
+  assert.equal(old.warnings.length, 1)
+  assert.match(old.warnings[0], /before candidates/)
+  const fresh = final({ doc: null, required: true, upload: upload(TITLES[0]) })
+  assert.equal(fresh.problems.length, 1)
+  assert.match(fresh.problems[0].message, /no packaging\/candidates.json.*\/yt:candidates/)
+})
+
+test('problems in the set fail a new folder and only warn in an old one', () => {
+  const set = ['title 2: empty']
+  assert.ok(final({ upload: upload(TITLES[0]), problems: set }).problems.some(p => /title 2: empty/.test(p.message)))
+  const old = final({ required: false, upload: upload(TITLES[0]), problems: set })
+  assert.deepEqual(old.problems, [])
+  assert.ok(old.warnings.some(w => /title 2: empty/.test(w)))
 })
