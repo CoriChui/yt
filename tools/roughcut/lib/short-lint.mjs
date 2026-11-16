@@ -8,6 +8,7 @@ import { expandHome } from '../../core/lib/project.mjs'
 import { shortOf } from '../../core/lib/short.mjs'
 import { readCut } from './cut.mjs'
 import { rawPlacer } from './lint.mjs'
+import { cropProblems, viewBoxes } from './reframe.mjs'
 import { cutStampOf } from './stamp.mjs'
 import { shotsByBeat } from './shot-beats.mjs'
 import { parseTime } from './timeline.mjs'
@@ -17,19 +18,13 @@ const LONG = '../../cut.json'
 const num = (x) => String(Math.round(x * 1000) / 1000)
 const hasSource = (b) => b && b.src !== undefined && b.placeholder === undefined
 
-const r4 = (x) => String(Math.round(x * 1e4) / 1e4)
-
 /**
- * The view a frame fills, in frame pixels: the full frame, or the top or bottom panel of a stack (the frame split at
- * shorts.look.stack.split with a rulePx rule between). Shared with the window maths (lib/reframe.mjs viewBoxes).
+ * The view a frame fills, in frame pixels: the full frame, or the top or bottom panel of a stack (lib/reframe.mjs viewBoxes).
  */
 export function viewSize(raw, config, panel = 'full') {
-  const W = raw?.width ?? config.timeline.width
-  const H = raw?.height ?? config.timeline.height
-  if (panel === 'full') return { w: W, h: H }
-  const { split, rulePx } = config.shorts.look.stack
-  const top = Math.round((H - rulePx) * split)
-  return { w: W, h: panel === 'top' ? top : H - top - rulePx }
+  const frame = { width: raw?.width ?? config.timeline.width, height: raw?.height ?? config.timeline.height }
+  const v = viewBoxes(frame, panel === 'full' ? 'crop' : 'stack', config.shorts.look)
+  return { w: v[panel].w, h: v[panel].h }
 }
 
 /** W / H of the full frame or of a stack panel ('top' or 'bottom'). */
@@ -42,16 +37,7 @@ export function viewAspect(raw, config, panel = 'full') {
 export const voiceWords = (line) => String(line ?? '').split(/\s+/).map((w) => w.toLowerCase().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '')).filter(Boolean)
 
 // The problems of one crop rect against the view it fills (aspect within 1%, even sizes). Bounds need the recording size: yt cut focus.
-function cropAspectProblems(crop, raw, config, panel) {
-  const [, , w, h] = crop
-  const out = []
-  if (w % 2 || h % 2) out.push(`crop width and height must be even (${w}x${h})`)
-  const v = viewSize(raw, config, panel)
-  const a = w / h
-  const va = v.w / v.h
-  if (Math.abs(a / va - 1) > 0.01) out.push(`crop ${w}x${h} is ${r4(a)}:1, the view is ${r4(va)}:1 (${v.w}x${v.h}); fix the rect`)
-  return out
-}
+const cropAspectProblems = (crop, raw, config, panel) => cropProblems(crop, null, viewSize(raw, config, panel))
 
 const PORTRAIT_COMPS = new Set(['Card', 'Lines'])
 
