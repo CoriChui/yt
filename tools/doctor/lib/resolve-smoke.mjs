@@ -114,7 +114,7 @@ export function makeFixture(dir, run = (cmd, args) => spawnSync(cmd, args), { wi
  * Run the smoke test on the real Resolve: the landscape fixture, then in the same task a vertical
  * Short timeline at the Shorts rate (30 fps) over a 60 fps clip, rendered. Returns [landscape check, vertical check].
  */
-export async function runSmoke(config, { cacheDir, install, deps = null, probe = probeRender, now = new Date() }) {
+export async function runSmoke(config, { install, deps = null, probe = probeRender, now = new Date() }) {
   const names = smokeNames(now)
   const sh = config.shorts ?? {}
   const size = { width: sh.size?.width ?? 1080, height: sh.size?.height ?? 1920, fps: sh.fps ?? 30 }
@@ -123,11 +123,12 @@ export async function runSmoke(config, { cacheDir, install, deps = null, probe =
   const both = (c) => [c, { ...c, name: 'resolve smoke vertical' }]
   let fixture
   let vFixture
-  // the App Store Resolve reads and writes only inside ~/Movies, so the vertical fixture and its render go there
+  // the App Store Resolve reads and writes only inside ~/Movies, so both fixtures and the render go there
+  // (from the cache folder Resolve could not read the landscape fixture and handed back the current timeline)
   const renderDir = path.join(config.paths.outputBase, 'resolve-smoke')
   const renderName = 'yt-smoke-vertical'
   try {
-    fixture = makeFixture(path.join(cacheDir, 'resolve-smoke'))
+    fixture = makeFixture(renderDir)
     vFixture = makeFixture(renderDir, undefined, { width: size.width, height: size.height, fps: size.fps, clipFps, name: 'smoke-vertical' })
   } catch (e) { return both(fail(e.message)) }
   const renders = () => fs.readdirSync(renderDir).filter((f) => f.startsWith(renderName)).map((f) => path.join(renderDir, f))

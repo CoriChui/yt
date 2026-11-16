@@ -189,7 +189,7 @@ Expected: FAIL (`judgeVertical` and `parseKv` are not exported; no `v_` lines).
 `resolve-smoke.mjs`:
 - `parseKv` replaces the inline loop in `judgeSmoke`.
 - `makeFixture` takes `{ width, height, fps, name }`; the clip is `color=c=black:s=<w>x<h>:r=<fps>:d=1`, the files are `<name>-clip.mp4` and `<name>.fcpxml`. With no options the names stay `smoke-clip.mp4` and `smoke.fcpxml`.
-- `runSmoke`: the landscape fixture stays in `cacheDir/resolve-smoke`. The vertical fixture and the render folder are `path.join(config.paths.outputBase, 'resolve-smoke')` (Ruling 14). Before the task, delete files in that folder whose name starts with `yt-smoke-vertical`. Both timeline names carry this run's date and time to the second (`smokeNames(now)`: `yt smoke <stamp>`, `yt smoke vertical <stamp>`), because Resolve will not import under a name the project already has; each judge fails a timeline whose returned name differs from the one asked for. The vertical fix text names what failed (import, error, render); only a size or rate failure on an imported timeline says it blocks Shorts. The spec gets `vertical = { fcpxml, timelineName = <vertical name>, width = 1080, height = 1920, fps = 30, clipFps = 60, renderDir, renderName = "yt-smoke-vertical" }`, the size and fps from `config.shorts`; the fixture clip is 60 fps, the project's footage rate (Task 2 adds the block; read it with these literal values as fallbacks so this task stands alone). After the task, `probe` the newest file in `renderDir` whose name starts with `yt-smoke-vertical`.
+- `runSmoke`: both fixtures and the render folder are `path.join(config.paths.outputBase, 'resolve-smoke')` (Ruling 14). The landscape fixture used to sit in the cache folder, which the App Store Resolve cannot read; it then handed back the current timeline and the old check passed falsely. `runSmoke` no longer takes `cacheDir`. Before the task, delete files in that folder whose name starts with `yt-smoke-vertical`. Both timeline names carry this run's date and time to the second (`smokeNames(now)`: `yt smoke <stamp>`, `yt smoke vertical <stamp>`), because Resolve will not import under a name the project already has; each judge fails a timeline whose returned name differs from the one asked for. The vertical fix text names what failed (import, error, render); only a size or rate failure on an imported timeline says it blocks Shorts. The spec gets `vertical = { fcpxml, timelineName = <vertical name>, width = 1080, height = 1920, fps = 30, clipFps = 60, renderDir, renderName = "yt-smoke-vertical" }`, the size and fps from `config.shorts`; the fixture clip is 60 fps, the project's footage rate (Task 2 adds the block; read it with these literal values as fallbacks so this task stands alone). After the task, `probe` the newest file in `renderDir` whose name starts with `yt-smoke-vertical`.
 - `judgeVertical` messages, exactly:
   - ok: `vertical 1080x1920 at 30 fps imported (kept the XML's size | needed custom timeline settings) and rendered at 30 fps`
   - fails: `Resolve made the vertical timeline <w>x<h>, not 1080x1920`, `the vertical timeline is <f> fps, not 30`, `the vertical timeline rendered at <f> fps, not 30`, `the vertical timeline rendered at <w>x<h>, not 1080x1920`, `no render file came out of Resolve (v_render=<value>)`, `Resolve said: <v_error>`.
@@ -977,4 +977,10 @@ cd ~/Desktop/web/youtube/yt-worktrees/shorts && git add tools/roughcut/test/shor
 
 ## Resolve check result
 
-(Task 1, Step 7 writes the two doctor lines here, with the date.)
+2026-11-16, run by the lead on the owner's Resolve, yt-smoke project:
+
+```
+ok   resolve smoke vertical: vertical 1080x1920 at 30 fps imported (kept the XML's size) and rendered at 30 fps
+```
+
+Report: `v_timeline=yt smoke vertical 2026-11-16 20:46:01`, `v_fps=30`, `v_size_set=no`, `v_render=done`. The landscape line failed the new name check on that run (its fixture sat in the cache folder Resolve cannot read); the fixture moved to `~/Movies/yt/resolve-smoke/` and the lead reruns it.

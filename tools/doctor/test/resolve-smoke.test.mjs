@@ -46,7 +46,7 @@ test('the fixture is one clip placed once', { skip: spawnSync('which', ['ffmpeg'
 test('runSmoke reports a failure plainly when Resolve is not running, and imports nothing', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'smoke-'))
   const config = { paths: { outputBase: dir }, resolve: { scriptName: 'yt_import', waitSec: 1, pinnedVersion: null } }
-  const checks = await runSmoke(config, { cacheDir: dir, install: () => {}, deps: { running: () => false } })
+  const checks = await runSmoke(config, { install: () => {}, deps: { running: () => false } })
   assert.equal(checks.length, 2)
   for (const c of checks) {
     assert.equal(c.level, 'fail')
@@ -64,7 +64,7 @@ test('runSmoke passes the pin to the judge', async () => {
   }
   const now = new Date(2026, 10, 16, 14, 5, 9)
   const d = { ...deps, readReport: () => good.replace('timeline=yt smoke', `timeline=${smokeNames(now).landscape}`) }
-  const c = (await runSmoke(config, { cacheDir: dir, install: () => {}, deps: d, probe: () => null, now }))[0]
+  const c = (await runSmoke(config, { install: () => {}, deps: d, probe: () => null, now }))[0]
   assert.equal(c.level, 'ok')
   assert.match(c.detail, /matches the pin 20\.2/)
 })
@@ -131,7 +131,7 @@ test('runSmoke asks for the vertical case in the same task and judges the render
   const names = smokeNames(now)
   const text = vGood.replace('v_timeline=yt smoke vertical', `timeline=${names.landscape}\nv_timeline=${names.vertical}`)
   const d = { ...deps, readReport: () => text }
-  const checks = await runSmoke(config, { cacheDir: dir, install: () => {}, deps: d, probe: () => r30, now })
+  const checks = await runSmoke(config, { install: () => {}, deps: d, probe: () => r30, now })
   assert.deepEqual(checks.map(c => c.level), ['ok', 'ok'])
   assert.match(written, new RegExp(`timelineName = "${names.landscape}"`))
   assert.match(written, new RegExp(`timelineName = "${names.vertical}"`))
@@ -194,4 +194,17 @@ test('vertical: the fix says what failed; only a size or rate failure on an impo
     [parseKv(vGood.replace('v_fps=30', 'v_fps=60')), r30],
     [parseKv(vGood), { ...r30, fps: 60 }],
   ]) assert.match(judgeVertical(kv, render, { timelineName: asked }).fix, /blocks Shorts/)
+})
+
+test('both fixtures sit in <outputBase>/resolve-smoke, where the App Store Resolve can read them', { skip: spawnSync('which', ['ffmpeg']).status !== 0 && 'no ffmpeg' }, async () => {
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'smoke-out-'))
+  const config = { paths: { outputBase: out }, resolve: { scriptName: 'yt_import', waitSec: 1, pinnedVersion: null } }
+  let written = ''
+  let mtime = 0
+  const deps = { running: () => true, accessible: () => true, click: () => { mtime = 1; return { exitCode: null } }, sleep: async () => {}, now: () => 0,
+    reportMtime: () => mtime, readReport: () => good, write: (_f, t) => { written = t }, remove: () => {} }
+  await runSmoke(config, { install: () => {}, deps, probe: () => null })
+  const dir = path.join(out, 'resolve-smoke')
+  assert.match(written, new RegExp(`fcpxml = "${path.join(dir, 'smoke.fcpxml')}"`))
+  assert.match(written, new RegExp(`fcpxml = "${path.join(dir, 'smoke-vertical.fcpxml')}"`))
 })
