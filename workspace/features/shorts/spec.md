@@ -112,7 +112,7 @@ The measurement of 50 top Shorts (2026-11-16, `top-50-shorts-measured.md` in the
 
 ### 2. The Short's cut list (`schema/cut.schema.json`, `tools/roughcut/lib/cut.mjs`)
 
-`yt shorts plan <id>` writes `shorts/<name>/cut.json`. It is a normal cut list with `width: 1080`, `height: 1920`, `fps: 60` (the project rate; the export renders at 30 fps, see the settled list), and these additions (the schema has `additionalProperties: false`, so each is a schema change):
+`yt shorts plan <id>` writes `shorts/<name>/cut.json`. It is a normal cut list with `width: 1080`, `height: 1920`, `fps: 30` (its own timeline rate, see the settled list), and these additions (the schema has `additionalProperties: false`, so each is a schema change):
 
 - A top-level `short` object: `from` (the long cut, `../../cut.json`), `fromStamp` (its cut stamp when the Short was planned), `candidate` (the id in `shorts/candidates.json`). Lint warns when the long cut's stamp has moved since.
 - Per beat, `from`: the long beat it comes from (its number and label). Lint checks that `src`, `in` and `dur` lie inside that beat's recording span. Only the exact seconds the long cut used (owner, 2026-11-16): no widening, no footage the long video did not show.
@@ -293,7 +293,7 @@ Not hard-wired, for the record: the FCPXML writes the cut's own size (`tools/rou
 
 A new `shorts` block, each value with a `why`, provisional until the 50-Shorts measurement and the channel's own Shorts data replace it:
 
-- `size` 1080x1920, `fps` 60 for the timeline, `exportFps` 30, `lengthSec` [15, 40], `propose` [3, 5], `pick` [2, 3].
+- `size` 1080x1920, `fps` 30, `lengthSec` [15, 40], `propose` [3, 5], `pick` [2, 3].
 - `safeBox` x 65 to 888, y 290 to 1250. `coverBox` the centre 1080x1440. `captionBand` y 700 to 1000.
 - `audio`: `targetLufs` -14, `peakDbtp` -1. Effect cues at most one per 10 s.
 - `export`: H.264 High, 8 to 10 Mbps, AAC 48 kHz, 320 kbps or more, index at the front.
@@ -328,7 +328,7 @@ Also taken with the same yes, from the 50-Shorts measurement: the `shorts-voice-
 - Beats a Short can use: only shot types with a portrait layout in this feature (footage through Focus, Stack, Card, Lines, captions). The picker skips any range that holds another shot type (Deck, Quote, Notes, Doodle, Picture, IntoTheScreen) and lists it as "needs a portrait layout", so it can feed a later feature. It never swaps a shot for a stand-in, which would show something the long video did not.
 - The footage's own sound comes with it, as in the long cut: a beat's `ownSound` carries over and plays low under the voice by the same audio rules.
 - Reused voice lines are cut from the owner's source recording at the transcript's word times, not from the long cut's retimed or speed-fitted line. The Short then gets its own retime against its own cut list, and the usual voice-to-picture round runs until clean.
-- Frame rate: the timeline keeps the project rate (60 fps) so Resolve never mixes rates in one project; the Shorts export renders at 30 fps. Plan 1 starts with a Resolve test of a vertical 60 fps timeline rendered at 30 fps; if Resolve cannot do that, the plan stops and asks.
+- Frame rate (owner, 2026-11-16, after the Resolve test): a Short's timeline is 30 fps, its own rate inside the 60 fps project, and the export is 30 fps. The test showed Resolve ignores a render frame rate that differs from the timeline (a 60 fps timeline rendered at 60), while a 30 fps FCPXML timeline built from 60 fps footage imported at 1080x1920 and rendered a clean 30 fps file, in a project of another rate. The smoke check keeps testing exactly that.
 - Media keys in a Short's cut list resolve against the video root, exactly like the long cut. Only outputs, voice, captions, motion list and records are per Short, under `<output>/shorts/<name>/` and `shorts/<name>/`.
 - The stranger test is on main now (merged into this branch): the picker uses the real scorer checks, not a length-and-jargon fallback.
 - How the Resolve menu finds a Short's import file (rename the menu script's target or copy the Short's file over the import name) is left to the builder, with a test that the long video's import is never overwritten by a Short build.
