@@ -123,6 +123,7 @@ test('a stack beat plans both panels and gives one Stack shot: the beat on top, 
   const s = list.shots[0]
   assert.equal(s.composition, 'Stack')
   assert.deepEqual(s.props.rule, { y: 958, h: 4 })
+  assert.equal(s.props.seconds, 2, 'the Stack shot carries its length, as a Focus shot does')
   const { top, bottom } = s.props
   assert.ok(top.fit.x <= 0 && top.fit.y <= 0 && top.fit.x + top.fit.w >= 1080 && top.fit.y + top.fit.h >= 958 - 0.01, JSON.stringify(top.fit))
   assert.ok(bottom.fit.y <= 962 && bottom.fit.y + bottom.fit.h >= 1920 - 0.01, JSON.stringify(bottom.fit))

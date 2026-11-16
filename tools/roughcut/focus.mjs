@@ -530,7 +530,7 @@ export async function focus({ root, config, file: listFile, raw }, { only = null
       run('ffmpeg', windowStillArgs(imgs[0], r.windows.map((x) => ({ ...x, x: x.x - off.x, y: x.y - off.y })), path.join(FOCUS_DIR, `${name}@window.png`)));
     }
     if (fx.pop) props.pop = { ...fx.pop, image: `file:${fx.pop.image}` };
-    if (role === 'top') shots.push({ name, composition: 'Stack', ...stg.shot, props: { top: props, bottom: bottoms.get(i), rule: views.rule } });
+    if (role === 'top') shots.push({ name, composition: 'Stack', ...stg.shot, props: { top: props, bottom: bottoms.get(i), rule: views.rule, seconds: props.seconds } });
     else shots.push({ name, composition: 'Focus', ...stg.shot, props });
     const t0 = p.samples.find((x) => x.target)?.target;
     const blurred = Math.max(0, ...p.samples.map((x) => x.blur.length));
