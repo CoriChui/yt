@@ -1,14 +1,14 @@
 handoff/
 .local/
-node_modules/
+node_modules
 .DS_Store
 spike/
 hooks/hooks.json
 .*-plugin/
 scout/data/
 scout/.env
-scout/node_modules/
-tools/motion/node_modules/
+scout/node_modules
+tools/motion/node_modules
 tools/motion/public/
 .superpowers/
 __pycache__/

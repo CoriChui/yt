@@ -187,3 +187,24 @@ test('candidatesPreflight: required and missing, problem, no pick fail; old fold
     assert.ok(old.detail)
   }
 })
+
+test('a hand-edited candidates.json of the wrong shape is reported, never a crash', () => {
+  for (const doc of [{}, { titles: 'x' }, { titles: [], thumbnails: null, pick: null }, { titles: [null], thumbnails: [null] }]) {
+    const set = ['titles must be a list']
+    const fresh = final({ doc, upload: upload(TITLES[0]), problems: set })
+    assert.ok(fresh.problems.some(p => /titles must be a list/.test(p.message)), JSON.stringify(fresh.problems))
+    const old = final({ doc, required: false, upload: upload(TITLES[0]), problems: set })
+    assert.deepEqual(old.problems, [])
+    assert.ok(old.warnings.some(w => /titles must be a list/.test(w)))
+  }
+})
+
+test('an unreadable candidates.json says why, not that it is missing', () => {
+  const why = ['packaging/candidates.json is not valid JSON (Unexpected token)']
+  const fresh = final({ doc: null, upload: upload(TITLES[0]), problems: why })
+  assert.ok(fresh.problems.some(p => /not valid JSON/.test(p.message)), JSON.stringify(fresh.problems))
+  assert.ok(!fresh.problems.some(p => /^no packaging/.test(p.message)))
+  const old = final({ doc: null, required: false, upload: upload(TITLES[0]), problems: why })
+  assert.deepEqual(old.problems, [])
+  assert.ok(old.warnings.some(w => /not valid JSON/.test(w)) && !old.warnings.some(w => /before candidates/.test(w)))
+})

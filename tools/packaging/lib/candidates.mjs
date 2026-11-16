@@ -95,14 +95,14 @@ export function checkCandidates(doc, { config, local = {}, privacy = [], refs, m
 /**
  * The final check's view of the candidates: the upload title must be one of the candidate titles (the same `flat` folding the
  * packaging check uses, so curly quotes, spacing and case do not matter), and not a stale one. A thumbnail text that is none of
- * the candidates' words is a warning. doc null: no candidates.json; that is a problem in a folder that requires it
+ * the candidates' words is a warning. doc null with no problems: no candidates.json; that is a problem in a folder that requires it
  * (video.json candidatesRequired) and a warning in one made before candidates. `problems`: what the set check found; they
  * fail a folder that requires candidates and only warn in an old one. Returns { problems: [{ where, message }], warnings }.
  */
 export function finalCandidateCheck({ upload, doc, stale = { titles: new Set(), thumbnails: new Set() }, required, problems = [] }) {
   const out = []
   const warnings = []
-  if (!doc) {
+  if (!doc && !problems.length) {
     if (required) out.push({ where: 'candidates', message: 'no packaging/candidates.json; the title must come from it (/yt:candidates)' })
     else warnings.push('no packaging/candidates.json (a folder from before candidates), so the title is not checked against a candidate list; /yt:candidates writes one')
     return { problems: out, warnings }
@@ -111,6 +111,9 @@ export function finalCandidateCheck({ upload, doc, stale = { titles: new Set(), 
     if (required) out.push({ where: 'candidates', message: m })
     else warnings.push(`candidates: ${m}`)
   }
+  // an unreadable file or one of the wrong shape: its problems are the report, the title cannot be matched against it
+  const listOf = (v) => Array.isArray(v) && v.every(x => x && typeof x === 'object')
+  if (!doc || !listOf(doc.titles) || !listOf(doc.thumbnails)) return { problems: out, warnings }
   const want = flat(upload.title)
   const at = doc.titles.findIndex(t => flat(t.text) === want)
   if (at < 0) out.push({ where: 'title', message: `"${upload.title}" is not one of the candidate titles in packaging/candidates.json; use one, or add it to the list first (it must pass the same checks)` })
