@@ -112,7 +112,7 @@ The measurement of 50 top Shorts (2026-11-16, `top-50-shorts-measured.md` in the
 
 ### 2. The Short's cut list (`schema/cut.schema.json`, `tools/roughcut/lib/cut.mjs`)
 
-`yt shorts plan <id>` writes `shorts/<name>/cut.json`. It is a normal cut list with `width: 1080`, `height: 1920`, `fps: 30`, and these additions (the schema has `additionalProperties: false`, so each is a schema change):
+`yt shorts plan <id>` writes `shorts/<name>/cut.json`. It is a normal cut list with `width: 1080`, `height: 1920`, `fps: 60` (the project rate; the export renders at 30 fps, see the settled list), and these additions (the schema has `additionalProperties: false`, so each is a schema change):
 
 - A top-level `short` object: `from` (the long cut, `../../cut.json`), `fromStamp` (its cut stamp when the Short was planned), `candidate` (the id in `shorts/candidates.json`). Lint warns when the long cut's stamp has moved since.
 - Per beat, `from`: the long beat it comes from (its number and label). Lint checks that `src`, `in` and `dur` lie inside that beat's recording span. Only the exact seconds the long cut used (owner, 2026-11-16): no widening, no footage the long video did not show.
@@ -203,7 +203,7 @@ Lead's call, owner can overturn: only the hooks are new recordings, all of a vid
 - The preview is made at the cut's own aspect. Today `tools/roughcut/preview.mjs` sets the width to 16:9 of the height.
 - `honesty`, `picture` (line vs picture) and the verify OCR used for honesty read the vertical renders for a portrait cut, so a number cropped out of the picture fails.
 - Story thresholds for Shorts (2).
-- Motion renders at 30 fps. Drafts at a third size (360x640) are too small to judge text, so lead's call: Short drafts render at half size (540x960), finals at 1080x1920.
+- Motion renders at the timeline rate. Drafts at a third size (360x640) are too small to judge text, so lead's call: Short drafts render at half size (540x960), finals at 1080x1920.
 
 ### 8. QA (`tools/roughcut/qa.mjs`, `tools/roughcut/lib/qa-*.mjs`)
 
@@ -266,7 +266,7 @@ In order. Each needs a named yes, recorded with the owner's words.
 6. Packaging per Short: title, Reels caption, tags, question, cover.
 7. Posting, by the owner, after the long video is public. The owner sets the related video, leaves the synthetic box unticked, and turns on "Upload at highest quality" in Instagram.
 
-Owner-only setup, once: save the Fairlight preset `yt master shorts` and the Resolve render preset `yt short`.
+Owner-only setup, once: save the Resolve render preset `yt short` (1080x1920 at 30 fps). The master bus uses the existing `yt master` preset.
 
 ## Where the code is hard-wired to 16:9, 1920x1080 or one cut per video
 
@@ -293,7 +293,7 @@ Not hard-wired, for the record: the FCPXML writes the cut's own size (`tools/rou
 
 A new `shorts` block, each value with a `why`, provisional until the 50-Shorts measurement and the channel's own Shorts data replace it:
 
-- `size` 1080x1920, `fps` 30, `lengthSec` [15, 40], `propose` [3, 5], `pick` [2, 3].
+- `size` 1080x1920, `fps` 60 for the timeline, `exportFps` 30, `lengthSec` [15, 40], `propose` [3, 5], `pick` [2, 3].
 - `safeBox` x 65 to 888, y 290 to 1250. `coverBox` the centre 1080x1440. `captionBand` y 700 to 1000.
 - `audio`: `targetLufs` -14, `peakDbtp` -1. Effect cues at most one per 10 s.
 - `export`: H.264 High, 8 to 10 Mbps, AAC 48 kHz, 320 kbps or more, index at the front.
