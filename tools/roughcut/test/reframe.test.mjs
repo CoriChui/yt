@@ -94,3 +94,13 @@ test('recording pixels become clip pixels under a screens crop', () => {
   assert.deepEqual(toClip({ x: 500, y: 300, w: 10, h: 10 }, [400, 200, 800, 600]), { x: 100, y: 100, w: 10, h: 10 })
   assert.deepEqual(toClip({ x: 5, y: 3, w: 10, h: 10 }, null), { x: 5, y: 3, w: 10, h: 10 })
 })
+
+test('a window a hair off the view aspect covers the box, centred, with no sliver of backdrop', () => {
+  const box = { x: 0, y: 0, w: 1080, h: 1920 }
+  const win = { x: 1300, y: 0, w: 1216, h: 2160 }
+  const fit = fillFit(SRC, win, box)
+  const k = fit.w / SRC.w
+  assert.ok(fit.y + win.y * k <= 0 && fit.y + (win.y + win.h) * k >= 1920)
+  assert.ok(fit.x + win.x * k <= 0 && fit.x + (win.x + win.w) * k >= 1080)
+  assert.equal(+upscaleOf(win, box).toFixed(4), 0.8889)
+})

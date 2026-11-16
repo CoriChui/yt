@@ -89,11 +89,17 @@ export function followPath(samples, src, size, { anchor, deadZone }) {
   })
 }
 
-/** The recording laid out in view pixels so that `win` exactly fills `box`. */
+/**
+ * The recording laid out in view pixels so that `win` fills `box`. A window a hair off the box's aspect (a crop within lint's 1%)
+ * is scaled to cover the box, centred, so no sliver of the backdrop shows at an edge.
+ */
 export function fillFit(src, win, box) {
-  const k = box.w / win.w
-  return { x: box.x - win.x * k, y: box.y - win.y * k, w: src.w * k, h: src.h * k }
+  const k = scaleOf(win, box)
+  return { x: box.x - win.x * k - (win.w * k - box.w) / 2, y: box.y - win.y * k - (win.h * k - box.h) / 2, w: src.w * k, h: src.h * k }
 }
+
+/** View pixels per recording pixel when `win` covers `box`. */
+export const scaleOf = (win, box) => Math.max(box.w / win.w, box.h / win.h)
 
 /** Each window of a path as a Focus camera that only pans (scale 1), relative to the first window; k from fillFit. */
 export function panCams(path, k) {
@@ -103,7 +109,7 @@ export function panCams(path, k) {
 
 /** How much a window is blown up to fill its view (1 = one recording pixel per frame pixel). */
 export function upscaleOf(win, box) {
-  return box.w / win.w
+  return win.h === undefined || box.h === undefined ? box.w / win.w : scaleOf(win, box)
 }
 
 /**
