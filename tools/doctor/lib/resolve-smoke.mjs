@@ -27,10 +27,11 @@ const vFix = 'a vertical Short timeline cannot be made or rendered this way; thi
 const vFail = (detail) => ({ name: 'resolve smoke vertical', level: 'fail', detail, fix: vFix })
 
 /**
- * Judge the vertical case: the timeline Resolve made from a 1080x1920 60 fps FCPXML, and the file it
- * rendered at 30 fps. render: what ffprobe saw in the rendered file, or null when there is none.
+ * Judge the vertical case: the timeline Resolve made from a 1080x1920 30 fps FCPXML over a 60 fps clip,
+ * and the file it rendered. Resolve renders at the timeline's own rate (it ignores a render frame rate),
+ * so the file must come out at the timeline's fps. render: what ffprobe saw, or null when there is none.
  */
-export function judgeVertical(kv, render, { width = 1080, height = 1920, fps = 60, renderFps = 30 } = {}) {
+export function judgeVertical(kv, render, { width = 1080, height = 1920, fps = 30 } = {}) {
   // the project guard refused, or the script stopped before the vertical case: nothing was judged, so nothing blocks
   if (!Object.keys(kv).some((k) => k.startsWith('v_'))) {
     return { name: 'resolve smoke vertical', level: 'warn', detail: `the vertical check did not run${kv.error ? `: ${kv.error}` : ' (the report has no vertical section)'}`, fix: 'open the project yt-smoke in Resolve (File > Project Manager), stop playback, and run the check again' }
@@ -41,10 +42,10 @@ export function judgeVertical(kv, render, { width = 1080, height = 1920, fps = 6
   if (fw !== width || fh !== height) return vFail(`Resolve made the vertical timeline ${kv.v_width_final ?? '?'}x${kv.v_height_final ?? '?'}, not ${width}x${height}`)
   if (Number(kv.v_fps) !== fps) return vFail(`the vertical timeline is ${kv.v_fps ?? '?'} fps, not ${fps}`)
   if (!render) return vFail(`no render file came out of Resolve (v_render=${kv.v_render ?? 'none'})`)
-  if (Math.abs(render.fps - renderFps) > 0.01) return vFail(`the vertical timeline rendered at ${render.fps} fps, not ${renderFps}`)
+  if (Math.abs(render.fps - fps) > 0.01) return vFail(`the vertical timeline rendered at ${render.fps} fps, not ${fps}`)
   if (render.width !== width || render.height !== height) return vFail(`the vertical timeline rendered at ${render.width}x${render.height}, not ${width}x${height}`)
   const how = kv.v_size_set === 'yes' ? 'needed custom timeline settings' : "kept the XML's size"
-  return { name: 'resolve smoke vertical', level: 'ok', detail: `vertical ${width}x${height} at ${fps} fps imported (${how}) and rendered at ${renderFps} fps` }
+  return { name: 'resolve smoke vertical', level: 'ok', detail: `vertical ${width}x${height} at ${fps} fps imported (${how}) and rendered at ${fps} fps` }
 }
 
 /** Width, height and frame rate of a file's first video stream, or null when there is no file or ffprobe cannot read it. */
@@ -72,18 +73,18 @@ export function judgeSmoke(text, pinned = null) {
 }
 
 /**
- * A one-second black clip and the FCPXML that places it once, at the given size and frame rate.
- * The default call makes the landscape fixture (smoke-clip.mp4, smoke.fcpxml). Returns { fcpxml, media }.
+ * A one-second black clip at clipFps and the FCPXML that places it once in a sequence of the given size
+ * and fps. The default call makes the landscape fixture (smoke-clip.mp4, smoke.fcpxml). Returns { fcpxml, media }.
  */
-export function makeFixture(dir, run = (cmd, args) => spawnSync(cmd, args), { width = 320, height = 180, fps = 25, name = 'smoke' } = {}) {
+export function makeFixture(dir, run = (cmd, args) => spawnSync(cmd, args), { width = 320, height = 180, fps = 25, clipFps = fps, name = 'smoke' } = {}) {
   fs.mkdirSync(dir, { recursive: true })
   const media = path.join(dir, `${name}-clip.mp4`)
   if (!fs.existsSync(media)) {
-    const r = run('ffmpeg', ['-y', '-v', 'error', '-f', 'lavfi', '-i', `color=c=black:s=${width}x${height}:r=${fps}:d=1`, '-pix_fmt', 'yuv420p', '-an', media])
+    const r = run('ffmpeg', ['-y', '-v', 'error', '-f', 'lavfi', '-i', `color=c=black:s=${width}x${height}:r=${clipFps}:d=1`, '-pix_fmt', 'yuv420p', '-an', media])
     if (r.status !== 0) throw new Error(`ffmpeg could not make the fixture clip: ${String(r.stderr ?? r.error ?? '')}`)
   }
   const cut = readCut({ name, media: { A: media }, beats: [{ label: 'smoke', src: 'A', in: 0, dur: 1 }] }, { config: { timeline: { fps, width, height } } })
-  const { xml } = buildFcpxml(cut, { A: { width, height, fps, durationSec: 1, audioChannels: 0 } })
+  const { xml } = buildFcpxml(cut, { A: { width, height, fps: clipFps, durationSec: 1, audioChannels: 0 } })
   const fcpxml = path.join(dir, `${name}.fcpxml`)
   fs.writeFileSync(fcpxml, xml)
   return { fcpxml, media }
@@ -91,11 +92,13 @@ export function makeFixture(dir, run = (cmd, args) => spawnSync(cmd, args), { wi
 
 /**
  * Run the smoke test on the real Resolve: the landscape fixture, then in the same task a vertical
- * Short-sized timeline rendered at the Shorts export rate. Returns [landscape check, vertical check].
+ * Short timeline at the Shorts rate (30 fps) over a 60 fps clip, rendered. Returns [landscape check, vertical check].
  */
 export async function runSmoke(config, { cacheDir, install, deps = null, probe = probeRender }) {
   const sh = config.shorts ?? {}
-  const size = { width: sh.size?.width ?? 1080, height: sh.size?.height ?? 1920, fps: sh.fps ?? 60, renderFps: sh.exportFps ?? 30 }
+  const size = { width: sh.size?.width ?? 1080, height: sh.size?.height ?? 1920, fps: sh.fps ?? 30 }
+  // the project's footage rate: a Short's timeline is its own 30 fps over 60 fps recordings (owner, 2026-11-16)
+  const clipFps = 60
   const both = (c) => [c, { ...c, name: 'resolve smoke vertical' }]
   let fixture
   let vFixture
@@ -104,14 +107,14 @@ export async function runSmoke(config, { cacheDir, install, deps = null, probe =
   const renderName = 'yt-smoke-vertical'
   try {
     fixture = makeFixture(path.join(cacheDir, 'resolve-smoke'))
-    vFixture = makeFixture(renderDir, undefined, { width: size.width, height: size.height, fps: size.fps, name: 'smoke-vertical' })
+    vFixture = makeFixture(renderDir, undefined, { width: size.width, height: size.height, fps: size.fps, clipFps, name: 'smoke-vertical' })
   } catch (e) { return both(fail(e.message)) }
   const renders = () => fs.readdirSync(renderDir).filter((f) => f.startsWith(renderName)).map((f) => path.join(renderDir, f))
   for (const f of renders()) fs.rmSync(f, { force: true })
   const report = path.join(config.paths.outputBase, 'smoke-report.txt')
   const d = deps ?? realDeps(machine, report)
   if (!deps) install(config)
-  const vertical = { fcpxml: vFixture.fcpxml, timelineName: 'yt smoke vertical', width: size.width, height: size.height, fps: size.fps, renderFps: size.renderFps, renderDir, renderName }
+  const vertical = { fcpxml: vFixture.fcpxml, timelineName: 'yt smoke vertical', width: size.width, height: size.height, fps: size.fps, clipFps, renderDir, renderName }
   const r = await runTask({ task: 'smoke', luaFile: 'smoke.lua', spec: { fcpxml: fixture.fcpxml, timelineName: 'yt smoke', project: 'yt-smoke', report, vertical }, config, waitSec: config.resolve.waitSec }, d)
   if (!r.ok) return both(fail(r.why))
   const newest = renders().sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0]

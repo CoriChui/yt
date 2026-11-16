@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - Building a Short never overwrites or confuses any output of the long video: its preview, FCPXML, import file, QA report, voice timing, booth state or export record (spec, anti-goals).
-- A Short's cut list sits at `shorts/<name>/cut.json` in the video folder and has `width: 1080`, `height: 1920`, `fps: 60`. The export renders at 30 fps (spec, settled list).
+- A Short's cut list sits at `shorts/<name>/cut.json` in the video folder and has `width: 1080`, `height: 1920`, `fps: 30`: its own timeline rate inside the 60 fps project, and the export is 30 fps (spec, settled list; owner, 2026-11-16).
 - A Short's outputs land in `<video output>/shorts/<name>/`. Its voice, captions, motion list and voice approvals live in `shorts/<name>/`. Media keys resolve against the video root, exactly like the long cut.
 - The import file is `next-import-short-<name>.lua`, never `next-import-cut.lua`.
 - Per beat `from`: only the exact seconds the long cut used (owner, 2026-11-16). No widening.
@@ -38,11 +38,12 @@
 7. **How the Resolve menu finds a Short.** The build copies the Short's `next-import-short-<name>.lua` to `<outputBase>/next-import-once.lua` just before the click and removes it right after, whatever happened. The menu script reads and deletes `next-import-once.lua` before it looks at `next-import.lua`. A long-video build removes a leftover once file before its own click. `next-import.lua` is never written by a Short. The installed menu script must be the new one: the build refuses a Short import while the installed script does not know the once file, with the fix `run yt cut install-resolve, then restart Resolve once`.
 8. **Timeline size in Resolve.** The import writes the timeline's size into the report. When the new timeline's size is not the XML's, the script sets the timeline's own custom resolution from the hand-off. The build fails the import when the final size is still wrong. A report from an older Resolve with no size line is not a failure.
 9. **QA read sizes.** Every preview or render read keeps its configured long side and takes the cut's aspect (480x270 becomes 270x480 on a 9:16 cut). Reads of the source recording stay at the recording's 16:9. Left for plan 2 because they change with the portrait design box and the reframe: `qa-plan.mjs` (frame pixels), `qa-heading.mjs` (1080 units), `qa.captionZone` (caption band), and the designed-scene reference strips (`qa.look.refW/refH`), whose check is skipped on a portrait cut until plan 2 adds portrait strips.
-10. **Config `shorts` block.** Plan 1 adds only `size`, `fps`, `exportFps`, `lengthSec` and `story.thresholds`, each with a `why`. `propose`, `pick`, `safeBox`, `coverBox`, `captionBand`, `audio`, `export`, `reframe` and `packaging` arrive with the plans that read them.
+10. **Config `shorts` block.** Plan 1 adds only `size`, `fps`, `lengthSec` and `story.thresholds`, each with a `why`. `propose`, `pick`, `safeBox`, `coverBox`, `captionBand`, `audio`, `export`, `reframe` and `packaging` arrive with the plans that read them.
 11. **Coverage.** `yt cut coverage` on a Short prints one line and passes: `yt cut coverage: <file> is a Short; the long video's decisions are covered by the long cut (cut.json)`.
 12. **Storyboard approval.** A Short's approvals live in `shorts/<name>/storyboard/approvals.jsonl`. Today any list's approval would land in the video's one approvals file and void the long video's live approval; that is fixed here. A non-final build without approval passes with a note, as today. `--final` needs the Short's own approval.
 13. **Line vs picture on the vertical renders** (spec section 7, first bullets) needs the reframe renders, so it lands with them in plan 2. Plan 1 Shorts play the 16:9 picture whole (Ruling 1), so nothing is cropped out yet.
 14. **Smoke fixture place.** The vertical smoke fixture and its render go under `<outputBase>/resolve-smoke/` (inside `~/Movies`), because the App Store Resolve reads and writes only there.
+15. **Short timeline rate (owner, 2026-11-16, after the live smoke run).** A Short timeline is 30 fps, its own rate inside the 60 fps project, and the export is 30 fps. There is no `exportFps` and no render-time rate change: the live run showed Resolve ignores `SetRenderSettings` `FrameRate` (a 60 fps timeline rendered at 60), while a 30 fps FCPXML over the 60 fps clip imported as a 1080x1920 30 fps timeline and rendered a 30/1 file. The smoke check tests exactly that.
 
 ## Review Focus
 
@@ -67,7 +68,7 @@
 
 ---
 
-### Task 1: Resolve check: a vertical 60 fps timeline from FCPXML, rendered at 30 fps
+### Task 1: Resolve check: a vertical 30 fps timeline from FCPXML over 60 fps footage, rendered at 30 fps
 
 The spec's first settled check. Its automated part tests the files and the smoke command with a fake Resolve. Its live part is one owner-run command. Do not edit `yt_import.lua` in this task: the smoke run installs the worktree's menu script, which must still equal main's.
 
@@ -81,8 +82,8 @@ The spec's first settled check. Its automated part tests the files and the smoke
 - Consumes: `buildFcpxml`, `readCut`, `runTask`, `realDeps`, `machine` as today.
 - Produces:
   - `parseKv(text: string) -> Record<string,string>` (first value of each key wins, as `judgeSmoke` reads today).
-  - `makeFixture(dir, run?, { width = 320, height = 180, fps = 25, name = 'smoke' } = {}) -> { fcpxml, media }`. The default call makes exactly today's files.
-  - `judgeVertical(kv, render: { width, height, fps } | null, { width = 1080, height = 1920, fps = 60, renderFps = 30 } = {}) -> check` with `name: 'resolve smoke vertical'`.
+  - `makeFixture(dir, run?, { width = 320, height = 180, fps = 25, clipFps = fps, name = 'smoke' } = {}) -> { fcpxml, media }`. The default call makes exactly today's files.
+  - `judgeVertical(kv, render: { width, height, fps } | null, { width = 1080, height = 1920, fps = 30 } = {}) -> check`. The render must come out at the timeline's `fps` with `name: 'resolve smoke vertical'`.
   - `probeRender(file, run = spawnSync) -> { width, height, fps } | null` (ffprobe `stream=width,height,r_frame_rate` of `v:0`; fps from the fraction).
   - `runSmoke(config, { cacheDir, install, deps, probe = probeRender }) -> check[]`: `[landscape, vertical]`. On a task failure both carry the same `why`.
   - Lua report keys of the vertical case: `v_timeline`, `v_width`, `v_height`, `v_fps` (as imported), `v_size_set` (`no` | `yes` | `failed`), `v_width_final`, `v_height_final`, `v_render` (`done` | `failed` | `timeout`), `v_error`.
@@ -90,14 +91,14 @@ The spec's first settled check. Its automated part tests the files and the smoke
 - [ ] **Step 1: Write the failing tests** in `tools/doctor/test/resolve-smoke.test.mjs`
 
 ```js
-const vGood = 'smoke=ran\nversion=20.2.2.9\nproject=yt-smoke\nitems=1\nv_timeline=yt smoke vertical\nv_width=1080\nv_height=1920\nv_fps=60\nv_size_set=no\nv_width_final=1080\nv_height_final=1920\nv_render=done\ndone=yes\n'
+const vGood = 'smoke=ran\nversion=20.2.2.9\nproject=yt-smoke\nitems=1\nv_timeline=yt smoke vertical\nv_width=1080\nv_height=1920\nv_fps=30\nv_size_set=no\nv_width_final=1080\nv_height_final=1920\nv_render=done\ndone=yes\n'
 const r30 = { width: 1080, height: 1920, fps: 30 }
 
-test('vertical: kept the XML size at 60 fps and rendered 1080x1920 at 30 fps passes', () => {
+test('vertical: kept the XML size at 30 fps and rendered 1080x1920 at 30 fps passes', () => {
   const c = judgeVertical(parseKv(vGood), r30)
   assert.equal(c.name, 'resolve smoke vertical')
   assert.equal(c.level, 'ok')
-  assert.match(c.detail, /1080x1920 at 60 fps/)
+  assert.match(c.detail, /1080x1920 at 30 fps/)
   assert.match(c.detail, /kept the XML's size/)
   assert.match(c.detail, /rendered at 30 fps/)
 })
@@ -109,10 +110,10 @@ test('vertical: a size that needed custom timeline settings still passes and say
   assert.match(c.detail, /needed custom timeline settings/)
 })
 
-test('vertical: a final size that is not 1080x1920, a 30 fps timeline, or a 60 fps render fails and says this blocks Shorts', () => {
+test('vertical: a final size that is not 1080x1920, a 60 fps timeline, or a 60 fps render fails and says this blocks Shorts', () => {
   for (const [kv, render, why] of [
     [parseKv(vGood.replace('v_width_final=1080', 'v_width_final=3840').replace('v_height_final=1920', 'v_height_final=2160')), r30, /3840x2160, not 1080x1920/],
-    [parseKv(vGood.replace('v_fps=60', 'v_fps=30')), r30, /30 fps, not 60/],
+    [parseKv(vGood.replace('v_fps=30', 'v_fps=60')), r30, /timeline is 60 fps, not 30/],
     [parseKv(vGood), { ...r30, fps: 60 }, /rendered at 60 fps, not 30/],
     [parseKv(vGood), null, /no render file/],
     [parseKv(vGood + 'v_error=boom\n'), r30, /boom/],
@@ -124,18 +125,18 @@ test('vertical: a final size that is not 1080x1920, a 30 fps timeline, or a 60 f
   }
 })
 
-test('the vertical fixture is a 1080x1920 sequence at 60 fps over one clip', { skip: spawnSync('which', ['ffmpeg']).status !== 0 && 'no ffmpeg' }, () => {
+test('the vertical fixture is a 1080x1920 sequence at 30 fps over one 60 fps clip', { skip: spawnSync('which', ['ffmpeg']).status !== 0 && 'no ffmpeg' }, () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'smoke-'))
-  const { fcpxml } = makeFixture(dir, undefined, { width: 1080, height: 1920, fps: 60, name: 'smoke-vertical' })
+  const { fcpxml } = makeFixture(dir, undefined, { width: 1080, height: 1920, fps: 30, clipFps: 60, name: 'smoke-vertical' })
   const xml = fs.readFileSync(fcpxml, 'utf8')
   assert.match(xml, /width="1080" height="1920"/)
-  assert.match(xml, /frameDuration="1\/60s"/)
+  assert.match(xml, /frameDuration="1\/30s"/) // and ffprobe reads the clip as 60/1
   assert.equal((xml.match(/<asset-clip /g) ?? []).length, 1)
 })
 
 test('runSmoke asks for the vertical case in the same task and judges the render it probes', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'smoke-'))
-  const config = { paths: { outputBase: dir }, resolve: { scriptName: 'yt_import', waitSec: 1, pinnedVersion: null }, shorts: { size: { width: 1080, height: 1920 }, fps: 60, exportFps: 30 } }
+  const config = { paths: { outputBase: dir }, resolve: { scriptName: 'yt_import', waitSec: 1, pinnedVersion: null }, shorts: { size: { width: 1080, height: 1920 }, fps: 30 } }
   let written = ''
   let mtime = 0
   const deps = { running: () => true, accessible: () => true, click: () => { mtime = 1; return { exitCode: null } }, sleep: async () => {}, now: () => 0,
@@ -143,7 +144,8 @@ test('runSmoke asks for the vertical case in the same task and judges the render
   const checks = await runSmoke(config, { cacheDir: dir, install: () => {}, deps, probe: () => r30 })
   assert.deepEqual(checks.map(c => c.level), ['ok', 'ok'])
   assert.match(written, /vertical = \{/)
-  assert.match(written, /renderFps = 30/)
+  assert.match(written, /clipFps = 60/)
+  assert.doesNotMatch(written, /renderFps/)
   assert.match(written, new RegExp(`renderDir = "${path.join(dir, 'resolve-smoke')}"`))
 })
 ```
@@ -155,16 +157,16 @@ Also change the two existing `runSmoke` tests to read `checks[0]` (`runSmoke` no
 Add a `smokeVertical({ importSize, sizeAfterSet })` runner next to `run()`, built the same way (fake Resolve plus the real `smoke.lua` with `local spec = SPEC` replaced). Its fake project returns a timeline whose `GetSetting("timelineResolutionWidth"|"timelineResolutionHeight"|"timelineFrameRate")` give `importSize` (strings, as Resolve does) until `SetSetting` is called, then `sizeAfterSet`. The fake project logs `SetRenderSettings` with its table, `SetCurrentRenderFormatAndCodec`, `AddRenderJob`, `StartRendering`, `DeleteRenderJob`; `IsRenderingInProgress` returns false; `bmd = { wait = function() end }`.
 
 ```js
-test('smoke vertical: a timeline that keeps the XML size is left alone and rendered at 30 fps', { skip: !hasLua }, () => {
-  const r = smokeVertical({ importSize: ['1080', '1920', '60'] })
+test('smoke vertical: a timeline that keeps the XML size is left alone and rendered with no frame rate of its own', { skip: !hasLua }, () => {
+  const r = smokeVertical({ importSize: ['1080', '1920', '30'] }) // the fake spec still carries renderFps = 30
   assert.match(r.report, /v_size_set=no/)
   assert.match(r.report, /v_width_final=1080\nv_height_final=1920/)
-  assert.match(r.calls, /SetRenderSettings .*FormatWidth=1080.*FormatHeight=1920.*FrameRate=30/)
+  assert.match(r.calls, /SetRenderSettings .*FormatWidth=1080.*FormatHeight=1920.*FrameRate=nil/)
   assert.match(r.report, /v_render=done/)
 })
 
 test('smoke vertical: a timeline that took the project size gets its own size and says so', { skip: !hasLua }, () => {
-  const r = smokeVertical({ importSize: ['3840', '2160', '60'], sizeAfterSet: ['1080', '1920', '60'] })
+  const r = smokeVertical({ importSize: ['3840', '2160', '30'], sizeAfterSet: ['1080', '1920', '30'] })
   assert.match(r.report, /v_width=3840/)
   assert.match(r.report, /v_size_set=yes/)
   assert.match(r.calls, /SetSetting useCustomSettings 1/)
@@ -187,13 +189,13 @@ Expected: FAIL (`judgeVertical` and `parseKv` are not exported; no `v_` lines).
 `resolve-smoke.mjs`:
 - `parseKv` replaces the inline loop in `judgeSmoke`.
 - `makeFixture` takes `{ width, height, fps, name }`; the clip is `color=c=black:s=<w>x<h>:r=<fps>:d=1`, the files are `<name>-clip.mp4` and `<name>.fcpxml`. With no options the names stay `smoke-clip.mp4` and `smoke.fcpxml`.
-- `runSmoke`: the landscape fixture stays in `cacheDir/resolve-smoke`. The vertical fixture and the render folder are `path.join(config.paths.outputBase, 'resolve-smoke')` (Ruling 14). Before the task, delete files in that folder whose name starts with `yt-smoke-vertical`. The spec gets `vertical = { fcpxml, timelineName = "yt smoke vertical", width = 1080, height = 1920, fps = 60, renderFps = 30, renderDir, renderName = "yt-smoke-vertical" }`, the numbers from `config.shorts` (Task 2 adds the block; read it with these literal values as fallbacks so this task stands alone). After the task, `probe` the newest file in `renderDir` whose name starts with `yt-smoke-vertical`.
+- `runSmoke`: the landscape fixture stays in `cacheDir/resolve-smoke`. The vertical fixture and the render folder are `path.join(config.paths.outputBase, 'resolve-smoke')` (Ruling 14). Before the task, delete files in that folder whose name starts with `yt-smoke-vertical`. The spec gets `vertical = { fcpxml, timelineName = "yt smoke vertical", width = 1080, height = 1920, fps = 30, clipFps = 60, renderDir, renderName = "yt-smoke-vertical" }`, the size and fps from `config.shorts`; the fixture clip is 60 fps, the project's footage rate (Task 2 adds the block; read it with these literal values as fallbacks so this task stands alone). After the task, `probe` the newest file in `renderDir` whose name starts with `yt-smoke-vertical`.
 - `judgeVertical` messages, exactly:
-  - ok: `vertical 1080x1920 at 60 fps imported (kept the XML's size | needed custom timeline settings) and rendered at 30 fps`
-  - fails: `Resolve made the vertical timeline <w>x<h>, not 1080x1920`, `the vertical timeline is <f> fps, not 60`, `the vertical timeline rendered at <f> fps, not 30`, `the vertical timeline rendered at <w>x<h>, not 1080x1920`, `no render file came out of Resolve (v_render=<value>)`, `Resolve said: <v_error>`.
+  - ok: `vertical 1080x1920 at 30 fps imported (kept the XML's size | needed custom timeline settings) and rendered at 30 fps`
+  - fails: `Resolve made the vertical timeline <w>x<h>, not 1080x1920`, `the vertical timeline is <f> fps, not 30`, `the vertical timeline rendered at <f> fps, not 30`, `the vertical timeline rendered at <w>x<h>, not 1080x1920`, `no render file came out of Resolve (v_render=<value>)`, `Resolve said: <v_error>`.
   - fix on every fail: `a vertical Short timeline cannot be made or rendered this way; this blocks Shorts, so stop and tell the lead`.
 
-`smoke.lua`: one `if spec.vertical then ... end` block in its own `pcall` (an error logs `v_error` and the landscape keys stay). Import with `ImportTimelineFromFile(v.fcpxml, { timelineName = v.timelineName, importSourceClips = true })`, log the three settings, and when width or height differ from `v.width`/`v.height`: `SetSetting("useCustomSettings", "1")`, `SetSetting("timelineResolutionWidth", tostring(v.width))`, same for height, log `v_size_set=yes` (or `failed` when a call returns false). Then `proj:SetCurrentTimeline(tl)`, `proj:SetCurrentRenderFormatAndCodec("mp4", "H264")`, `proj:SetRenderSettings({ SelectAllFrames = true, TargetDir = v.renderDir, CustomName = v.renderName, FormatWidth = v.width, FormatHeight = v.height, FrameRate = v.renderFps })`, `AddRenderJob`, `StartRendering(job)`, wait with `bmd.wait(0.25)` while `IsRenderingInProgress()` up to 60 s by `os.time()` (`timeout` past that), then `DeleteRenderJob(job)`.
+`smoke.lua`: one `if spec.vertical then ... end` block in its own `pcall` (an error logs `v_error` and the landscape keys stay). Import with `ImportTimelineFromFile(v.fcpxml, { timelineName = v.timelineName, importSourceClips = true })`, log the three settings, and when width or height differ from `v.width`/`v.height`: `SetSetting("useCustomSettings", "1")`, `SetSetting("timelineResolutionWidth", tostring(v.width))`, same for height, log `v_size_set=yes` (or `failed` when a call returns false). Then `proj:SetCurrentTimeline(tl)`, `proj:SetCurrentRenderFormatAndCodec("mp4", "H264")`, `proj:SetRenderSettings({ SelectAllFrames = true, TargetDir = v.renderDir, CustomName = v.renderName, FormatWidth = v.width, FormatHeight = v.height })` with no `FrameRate` (Resolve ignores it and renders at the timeline's rate, Ruling 15), `AddRenderJob`, `StartRendering(job)`, wait with `bmd.wait(0.25)` while `IsRenderingInProgress()` up to 60 s by `os.time()` (`timeout` past that), then `DeleteRenderJob(job)`.
 
 `doctor.mjs:153`: `checks.push(...await runSmoke(...))`.
 
@@ -205,7 +207,7 @@ Expected: PASS, no skips on this Mac (ffmpeg and luajit are installed).
 - [ ] **Step 6: Commit**
 
 ```bash
-cd ~/Desktop/web/youtube/yt-worktrees/shorts && git add tools/doctor tools/roughcut/resolve/smoke.lua tools/roughcut/test/resolve-guard.test.mjs && git commit -m "Resolve smoke: a vertical 1080x1920 timeline at 60 fps, rendered at 30 fps"
+cd ~/Desktop/web/youtube/yt-worktrees/shorts && git add tools/doctor tools/roughcut/resolve/smoke.lua tools/roughcut/test/resolve-guard.test.mjs && git commit -m "Resolve smoke: a vertical 1080x1920 timeline at 30 fps over 60 fps footage, rendered"
 ```
 
 - [ ] **Step 7: Owner step (the live check)**
@@ -260,20 +262,18 @@ The config block (values from the spec, `why` from the spec's lines):
 ```json
 "shorts": {
   "size": { "width": 1080, "height": 1920 },
-  "fps": 60,
-  "exportFps": 30,
+  "fps": 30,
   "lengthSec": [15, 40],
   "story": { "thresholds": { "artifactFirstBy": 2, "minPeaks": 1, "minPeakTypes": 1, "endCardSec": 0, "goalRequired": false, "endOnArtifact": true } },
   "why": {
-    "fps": "the timeline keeps the project rate so Resolve never mixes rates in one project (2026-11-16)",
-    "exportFps": "the Shorts export renders at 30 fps (2026-11-16)",
+    "fps": "a Short timeline is 30 fps inside the 60 fps project, and the export is 30 fps; Resolve renders at the timeline rate (owner, 2026-11-16)",
     "lengthSec": "15 to 40 seconds, the owner's call (2026-11-16); provisional until the channel's own Shorts data",
     "story": "a Short shows the artifact by 2 s, has at least 1 peak, ends on the artifact and has no end card; one moment has no goal beat"
   }
 }
 ```
 
-`video.schema.json`: `shorts` is an object with typed `size` (`width`, `height` integers >= 16), `fps` and `exportFps` (integers 1 to 120), `lengthSec` (array of 2 numbers), `story` (object with `thresholds` object), `why` (object). No `additionalProperties: false`, like `timeline`, so later plans add keys.
+`video.schema.json`: `shorts` is an object with typed `size` (`width`, `height` integers >= 16), `fps` (integer 1 to 120), `lengthSec` (array of 2 numbers), `story` (object with `thresholds` object), `why` (object). No `additionalProperties: false`, like `timeline`, so later plans add keys.
 
 - [ ] **Step 1: Write the failing tests** in `tools/core/test/short.test.mjs`
 
@@ -300,7 +300,7 @@ test('a Short gets its own output, size, thresholds, captions and approvals, and
   const c = listConfig(config, { root, file: `${root}/shorts/fast-fail/cut.json`, exists: () => false })
   assert.equal(c.paths.output, '/m/yt/my-video/shorts/fast-fail')
   assert.equal(c.paths.outputBase, config.paths.outputBase)
-  assert.deepEqual(c.timeline, { fps: 60, width: 1080, height: 1920 })
+  assert.deepEqual(c.timeline, { fps: 30, width: 1080, height: 1920 })
   assert.equal(c.story.thresholds.artifactFirstBy, 2)
   assert.equal(c.story.thresholds.minPeaks, 1)
   assert.equal(c.story.thresholds.goalRequired, false)
@@ -329,7 +329,7 @@ test('withList and listDir', () => {
 
 test('the shorts block is in the defaults and a video.json may override it', () => {
   assert.deepEqual(base.shorts.size, { width: 1080, height: 1920 })
-  assert.equal(base.shorts.exportFps, 30)
+  assert.equal(base.shorts.fps, 30)
   assert.deepEqual(validate('video', { slug: 's', shorts: { fps: 'x' } }).length > 0, true)
   assert.deepEqual(validate('video', { slug: 's', shorts: { lengthSec: [20, 35] } }), [])
 })
@@ -388,7 +388,7 @@ Rules for the entry points:
 
 - [ ] **Step 1: Write the failing tests** in `tools/roughcut/test/short-context.test.mjs`
 
-Use a tmp video folder like `video()` in `tools/roughcut/test/timeline-step.test.mjs`: `video.json` with `paths.outputBase` in tmp and `voice.file: "voice/long.wav"`, a long `cut.json`, a `motion.json` at the root with one shot on beat 1, and `shorts/demo/cut.json` (1080x1920, 60 fps, two clip beats over the same clip, `short: { from: '../../cut.json', fromStamp: 'x' }`). Run `yt` through `spawnSync(process.execPath, [yt, ...], { cwd, env: { ...process.env, YT_PROJECT: '' } })`.
+Use a tmp video folder like `video()` in `tools/roughcut/test/timeline-step.test.mjs`: `video.json` with `paths.outputBase` in tmp and `voice.file: "voice/long.wav"`, a long `cut.json`, a `motion.json` at the root with one shot on beat 1, and `shorts/demo/cut.json` (1080x1920, 30 fps, two clip beats over the same clip, `short: { from: '../../cut.json', fromStamp: 'x' }`). Run `yt` through `spawnSync(process.execPath, [yt, ...], { cwd, env: { ...process.env, YT_PROJECT: '' } })`.
 
 ```js
 test('every output path of a Short is under <output>/shorts/<name>/ and none of the long ones are', () => {
@@ -512,7 +512,7 @@ cd ~/Desktop/web/youtube/yt-worktrees/shorts && git add tools docs/how-to/make-s
 Errors:
 - At `shorts/<name>/cut.json` with no `short`: `a Short needs a top-level short object: { "from": "../../cut.json", "fromStamp": "<the long cut's stamp>" }`.
 - `short` set but the list is not at `shorts/<name>/cut.json`: `a list with a short object must sit at shorts/<name>/cut.json`.
-- `width`, `height`, `fps` not equal to `config.shorts.size` and `config.shorts.fps`: `a Short is 1080x1920 at 60 fps (config shorts); this list is <w>x<h> at <f>`.
+- `width`, `height`, `fps` not equal to `config.shorts.size` and `config.shorts.fps`: `a Short is 1080x1920 at 30 fps (config shorts); this list is <w>x<h> at <f>`.
 - `short.from` does not resolve (against the list's folder) to `<root>/cut.json`, or that file is missing or not JSON: `short.from must be the long cut ../../cut.json (<reason>)`. Then skip the `from` checks.
 - The long cut does not read (`readCut` throws): `the long cut ../../cut.json has problems, so the beats' from cannot be checked; run yt cut lint on it first`.
 - A clip beat with no `from`: `every footage beat of a Short needs from: { "beat": <long beat number>, "label": "<its label>" }`.
@@ -537,7 +537,7 @@ Fixture: `root = tmp`, long `cut.json` with media `A: '/m/a.mp4'` and beats `[{ 
 
 ```js
 const good = (stamp) => ({
-  name: 'Fast fail', fps: 60, width: 1080, height: 1920, media: { A: '/m/a.mp4' },
+  name: 'Fast fail', fps: 30, width: 1080, height: 1920, media: { A: '/m/a.mp4' },
   short: { from: '../../cut.json', fromStamp: stamp },
   beats: [
     { label: 'Hook', src: 'A', in: 11, dur: 4, hookEnd: true, voice: 'It failed in nine seconds flat.', from: { beat: 1, label: 'Hook' } },
@@ -941,7 +941,7 @@ cd ~/Desktop/web/youtube/yt-worktrees/shorts && git add tools/roughcut && git co
 
 - [ ] **Step 1: Write the test**
 
-One tiny video folder (the `video()` pattern of `timeline-step.test.mjs`): a 320x180 clip, a long `cut.json` of three 2 s beats, `shorts/demo/cut.json` (1080x1920, 60 fps, two beats with `from`, a valid `short` with the real stamp, `hookEnd` and a voice line on beat 1). Steps, in order, each through `yt cut ...` with `YT_PROJECT: ''`:
+One tiny video folder (the `video()` pattern of `timeline-step.test.mjs`): a 320x180 clip, a long `cut.json` of three 2 s beats, `shorts/demo/cut.json` (1080x1920, 30 fps, two beats with `from`, a valid `short` with the real stamp, `hookEnd` and a voice line on beat 1). Steps, in order, each through `yt cut ...` with `YT_PROJECT: ''`:
 
 1. Long: `timeline`, then `preview`. Snapshot `sha256` and `mtimeMs` of every file under `<out>` (excluding `<out>/shorts/`) and of `<outputBase>/next-import.lua`.
 2. Short: `lint shorts/demo/cut.json`, `timeline shorts/demo/cut.json`, `preview shorts/demo/cut.json`.

@@ -30,7 +30,8 @@ local ok, err = pcall(function()
   end
   log("items", items)
   if spec.vertical then
-    -- the Shorts check: a 1080x1920 60 fps FCPXML, the size Resolve gave its timeline, and a 30 fps render
+    -- the Shorts check: a 1080x1920 30 fps FCPXML over a 60 fps clip, the size and rate Resolve gave its
+    -- timeline, and a render. No render frame rate is set: Resolve renders at the timeline's own rate.
     local okV, errV = pcall(function()
       local v = spec.vertical
       local vt = mp:ImportTimelineFromFile(v.fcpxml, { timelineName = v.timelineName, importSourceClips = true })
@@ -54,7 +55,7 @@ local ok, err = pcall(function()
       log("v_height_final", h)
       proj:SetCurrentTimeline(vt)
       proj:SetCurrentRenderFormatAndCodec("mp4", "H264")
-      proj:SetRenderSettings({ SelectAllFrames = true, TargetDir = v.renderDir, CustomName = v.renderName, FormatWidth = v.width, FormatHeight = v.height, FrameRate = v.renderFps })
+      proj:SetRenderSettings({ SelectAllFrames = true, TargetDir = v.renderDir, CustomName = v.renderName, FormatWidth = v.width, FormatHeight = v.height })
       local job = proj:AddRenderJob()
       if not job or not proj:StartRendering(job) then
         log("v_render", "failed")

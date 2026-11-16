@@ -136,7 +136,7 @@ function pm:SaveProject() note("save") end
 resolve = { GetProjectManager = function() return pm end }
 bmd = { wait = function() end }
 `;
-  const spec = `{ project = "yt-smoke", fcpxml = "/x.fcpxml", timelineName = "T", report = ${JSON.stringify(report)}, vertical = { fcpxml = "/v.fcpxml", timelineName = "yt smoke vertical", width = 1080, height = 1920, fps = 60, renderFps = 30, renderDir = "/r", renderName = "yt-smoke-vertical" } }`;
+  const spec = `{ project = "yt-smoke", fcpxml = "/x.fcpxml", timelineName = "T", report = ${JSON.stringify(report)}, vertical = { fcpxml = "/v.fcpxml", timelineName = "yt smoke vertical", width = 1080, height = 1920, fps = 30, renderFps = 30, renderDir = "/r", renderName = "yt-smoke-vertical" } }`;
   const main = fs.readFileSync(path.join(resolveDir, 'smoke.lua'), 'utf8').replace('local spec = SPEC', `local spec = ${spec}`);
   const file = path.join(dir, 'run.lua');
   fs.writeFileSync(file, fake + '\n' + main);
@@ -145,16 +145,17 @@ bmd = { wait = function() end }
   return { report: fs.existsSync(report) ? fs.readFileSync(report, 'utf8') : '', calls: fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '' };
 }
 
-test('smoke vertical: a timeline that keeps the XML size is left alone and rendered at 30 fps', { skip: !hasLua }, () => {
-  const r = smokeVertical({ importSize: ['1080', '1920', '60'] });
+test('smoke vertical: a timeline that keeps the XML size is left alone and rendered with no frame rate of its own', { skip: !hasLua }, () => {
+  const r = smokeVertical({ importSize: ['1080', '1920', '30'] });
   assert.match(r.report, /v_size_set=no/);
   assert.match(r.report, /v_width_final=1080\nv_height_final=1920/);
-  assert.match(r.calls, /SetRenderSettings .*FormatWidth=1080.*FormatHeight=1920.*FrameRate=30/);
+  assert.match(r.report, /v_fps=30/);
+  assert.match(r.calls, /SetRenderSettings .*FormatWidth=1080.*FormatHeight=1920.*FrameRate=nil/);
   assert.match(r.report, /v_render=done/);
 });
 
 test('smoke vertical: a timeline that took the project size gets its own size and says so', { skip: !hasLua }, () => {
-  const r = smokeVertical({ importSize: ['3840', '2160', '60'], sizeAfterSet: ['1080', '1920', '60'] });
+  const r = smokeVertical({ importSize: ['3840', '2160', '30'], sizeAfterSet: ['1080', '1920', '30'] });
   assert.match(r.report, /v_width=3840/);
   assert.match(r.report, /v_size_set=yes/);
   assert.match(r.calls, /SetSetting useCustomSettings 1/);
