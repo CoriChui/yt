@@ -19,6 +19,7 @@ import { isRecording } from '../../hooks/lib/context.mjs'
 import { markTimelineImported } from '../export/lib/records.mjs'
 import { storyboardGate } from '../storyboard/lib/approval.mjs'
 import { ConfigError, expandHome, loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
+import { listConfig, listDir } from '../core/lib/short.mjs'
 import { logRun, readStepStats, whyOf } from '../core/lib/timings.mjs'
 import { machine, runResolve } from './lib/resolve-click.mjs'
 import { importFileName } from './lib/resolve.mjs'
@@ -197,7 +198,7 @@ export async function build({ root, config, file }, opts = {}) {
   let raw = null
   try { raw = JSON.parse(fs.readFileSync(file, 'utf8')) } catch { /* lint reports a broken cut list */ }
   if (raw?.beats?.length) {
-    const gate = storyboardGate(root, raw, { config, final: Boolean(opts.final), motion: motionListFor(file, root)?.list ?? null })
+    const gate = storyboardGate(listDir(file, root), raw, { config, final: Boolean(opts.final), motion: motionListFor(file, root)?.list ?? null })
     if (!gate.ok) {
       console.error(`yt build: ${gate.message}`)
       return false
@@ -265,7 +266,10 @@ export async function main(args) {
   }
   const file = path.resolve(args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--why') ?? path.join(root, 'cut.json'))
   if (!fs.existsSync(file)) { console.error(`yt build: no cut list at ${file}`); return false }
-  return build({ root, config, file }, { final: args.includes('--final'), all: args.includes('--all'), resolve: args.includes('--resolve'), verify: !args.includes('--no-verify') })
+  // a Short (shorts/<name>/cut.json) builds in its own context: its own output folder, size and voice
+  let listCfg
+  try { listCfg = listConfig(config, { root, file }) } catch (e) { console.error(`yt build: ${e.message}`); return false }
+  return build({ root, config: listCfg, file }, { final: args.includes('--final'), all: args.includes('--all'), resolve: args.includes('--resolve'), verify: !args.includes('--no-verify') })
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

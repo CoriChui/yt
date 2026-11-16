@@ -29,7 +29,7 @@ import { fileURLToPath } from 'node:url';
 import { draftVoiceProblems } from '../core/lib/draft-voice.mjs';
 import { expandHome } from '../core/lib/project.mjs';
 import { errorsByRule, writeStepStats } from '../core/lib/timings.mjs';
-import { shotsByBeat } from './lib/shot-beats.mjs';
+import { motionListFor, shotsByBeat } from './lib/shot-beats.mjs';
 import { shotView } from './lib/shot-view.mjs';
 import { focusDir, focusFile, pickFocus } from './focus.mjs';
 import { readCut } from './lib/cut.mjs';
@@ -244,7 +244,7 @@ export function collect({ root, config, file, raw }, opts = {}) {
   const dir = qaDir(config);
   fs.mkdirSync(dir, { recursive: true });
   const focus = focusDir(config);
-  const motion = readJson(path.join(root, 'motion.json'), null);
+  const motion = motionListFor(file, root)?.list ?? null;
   const shots = (readJson(path.join(focus, 'shots-all.json'), null) ?? readJson(path.join(focus, 'shots.json'), { shots: [] })).shots ?? [];
   // the renders the timeline plays, for every beat (the keys of --changed need them all)
   const picks = new Map();

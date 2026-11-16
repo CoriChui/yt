@@ -6,6 +6,7 @@
 import os from 'node:os';
 import path from 'node:path';
 
+import { shortOf } from '../../core/lib/short.mjs';
 import { frames } from './fcpxml.mjs';
 
 /** A Lua string literal. */
@@ -31,9 +32,12 @@ export function beatMarkers(cut) {
  * The import file a cut list writes. Only the video's main cut (cut.json in the video folder) writes next-import.lua, the file
  * the Resolve menu script imports; any other list (an options cut, a test cut) writes next-import-<list name>.lua, so it can
  * never replace the main cut's import by accident. To import such a list on purpose, copy its file over next-import.lua.
+ * A Short (shorts/<name>/cut.json) writes next-import-short-<name>.lua.
  * root: the video folder; without it the file name decides.
  */
 export const importFileName = (listFile, root = null) => {
+  const short = root ? shortOf(listFile, root) : null;
+  if (short) return `next-import-short-${short.name}.lua`;
   const main = root ? path.resolve(listFile) === path.resolve(root, 'cut.json') : path.basename(listFile) === 'cut.json';
   return main ? 'next-import.lua' : `next-import-${path.basename(listFile, '.json')}.lua`;
 };

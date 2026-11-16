@@ -41,8 +41,9 @@ import { preview } from './preview.mjs'
 import { fmtTimeline } from './lib/timeline.mjs'
 import { installMenuScript } from './lib/resolve-task.mjs'
 import { runQa } from './qa.mjs'
-import { paperEdit } from './lib/paper.mjs'
-import { motionListFor } from './lib/shot-beats.mjs'
+import { paperEdit, paperFile } from './lib/paper.mjs'
+import { motionFileFor, motionListFor } from './lib/shot-beats.mjs'
+import { listConfig, shortOf } from '../core/lib/short.mjs'
 
 const USAGE = 'usage: yt cut lint|story|coverage|honesty|verify|focus|beat|timeline|preview|review|qa|qa-batch [cut.json] [options] | yt cut paper [cut.json] | yt cut install-resolve | yt cut probe-music [--measure [wav]] | yt cut prune-resolve [--keep N] [--apply] | yt cut calibrate-still [--labels file]'
 
@@ -55,8 +56,11 @@ function context(args) {
   let root
   try { root = resolveProjectRoot({ cwd: process.cwd(), env: process.env }) } catch (e) { fail(e.message) }
   if (!root) fail(`run yt cut in a video folder (no video.json in ${process.cwd()} or above)`)
-  const { config } = loadConfigOrExit(root, 'yt cut')
+  const { config: videoConfig } = loadConfigOrExit(root, 'yt cut')
   const file = resolve(args.find((a, i) => !a.startsWith('-') && !['--only', '-o', '--height', '--beats', '--preview', '--port'].includes(args[i - 1])) ?? resolve(root, 'cut.json'))
+  // a Short (shorts/<name>/cut.json) builds in its own context: its own output folder, size and voice
+  let config
+  try { config = listConfig(videoConfig, { root, file }) } catch (e) { fail(e.message) }
   let raw
   try {
     raw = JSON.parse(readFileSync(file, 'utf8'))
@@ -82,7 +86,7 @@ function runLint(args) {
       if (!/not timed yet/.test(e.message)) console.log(`warning: the voice timing could not be read, so music overlap counts every voiced beat as speech: ${e.message}`)
     }
   }
-  const { problems, warnings } = lint(raw, { config, motion: motionShots(root), speech, root })
+  const { problems, warnings } = lint(raw, { config, motion: motionShots(file, root), speech, root })
   for (const w of warnings) console.log(`warning: ${w}`)
   if (!problems.length) {
     // warnings only: beats that cross an unsafe span of their recording (guard 8)
@@ -124,6 +128,10 @@ function report(step, problems, file) {
 
 function runCoverage(args) {
   const { root, config, file, raw } = context(args)
+  if (shortOf(file, root)) {
+    console.log(`yt cut coverage: ${file} is a Short; the long video's decisions are covered by the long cut (cut.json)`)
+    return
+  }
   const pad = join(root, 'scratchpad.md')
   if (!existsSync(pad)) fail(`${pad} does not exist; the Decisions list lives there`)
   const where = rawPlacer(raw, config)
@@ -136,9 +144,9 @@ function runCoverage(args) {
   ], file)
 }
 
-function motionShots(root) {
-  const file = join(root, 'motion.json')
-  if (!existsSync(file)) return []
+function motionShots(cutFile, root) {
+  const file = motionFileFor(cutFile, root)
+  if (!file) return []
   try { return JSON.parse(readFileSync(file, 'utf8')).shots ?? [] } catch (e) { fail(`could not read ${file}: ${e.message}`) }
 }
 
@@ -287,7 +295,7 @@ async function runPruneCmd(args) {
 
 function runHonesty(args) {
   const { root, config, file, raw } = context(args)
-  const shots = motionShots(root)
+  const shots = motionShots(file, root)
   const ocrByBeat = verifiedText(config, file)
   // footage dates are warnings: listed, never a failure here (the packaging check holds them before an upload)
   const up = join(root, 'packaging', 'upload.json')
@@ -322,7 +330,7 @@ else if (sub === 'paper') {
   let verify = null
   try { verify = JSON.parse(readFileSync(join(verifyDir(config, file), 'report.json'), 'utf8')) } catch { /* no verify run yet */ }
   try {
-    const out = join(root, 'paper-edit.md')
+    const out = paperFile(file, root)
     writeFileSync(out, paperEdit(raw, { config, verify, motion: motionListFor(file, root)?.list ?? null }))
     console.log(`yt cut: paper edit in ${out}`)
   } catch (e) { fail(e.message) }
