@@ -12,6 +12,15 @@ export const DEFAULT_PATTERN = '\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}$'
 
 const STAMP = /(\d{4}-\d{2}-\d{2} \d{2}:\d{2})\s*$/
 
+/**
+ * Which list a timeline belongs to: "short:<n>" when its name is "<...> short <n> YYYY-MM-DD HH:MM" and <n> is one of
+ * the video's Shorts (shortNames), else "main". A long cut whose own name holds the word "short" stays "main".
+ */
+export function listOf(name, shortNames = []) {
+  const m = / short ([a-z0-9][a-z0-9-]*) \d{4}-\d{2}-\d{2} \d{2}:\d{2}\s*$/.exec(String(name))
+  return m && shortNames.includes(m[1]) ? `short:${m[1]}` : 'main'
+}
+
 /** The inventory Lua writes: key=value lines; timeline= and clip= rows are tab separated. */
 export function parseInventory(text) {
   const inv = { project: null, current: null, error: null, done: false, timelines: [], clips: [] }
@@ -49,10 +58,11 @@ export function isRaw(file, rawDirs, root, home) {
 }
 
 /**
- * What to delete. inv: parseInventory output. opts: { keepNewest, pattern, rawDirs, root, project, home }.
- * Returns { problems, keep, drop, otherKept, clipsTotal, dropClips, rawKept, noPathKept }.
+ * What to delete. inv: parseInventory output. opts: { keepNewest, pattern, rawDirs, root, project, home, shortNames }.
+ * The newest keepNewest stay per list (the long video, each Short: listOf), so Short builds never push the long
+ * video's timelines out. Returns { problems, keep, drop, otherKept, clipsTotal, dropClips, rawKept, noPathKept, lists }.
  */
-export function planPrune(inv, { keepNewest = 3, pattern = DEFAULT_PATTERN, rawDirs = [], root = null, project = null, home } = {}) {
+export function planPrune(inv, { keepNewest = 3, pattern = DEFAULT_PATTERN, rawDirs = [], root = null, project = null, home, shortNames = [] } = {}) {
   const problems = []
   if (inv.error) problems.push(`Resolve said: ${inv.error}`)
   if (project && inv.project && inv.project !== project) problems.push(`Resolve has "${inv.project}" open, but this video's project is "${project}". Open "${project}" in Resolve (File > Project Manager), then run again. Nothing was changed.`)
@@ -61,14 +71,19 @@ export function planPrune(inv, { keepNewest = 3, pattern = DEFAULT_PATTERN, rawD
   const cands = []
   const others = []
   inv.timelines.forEach((t, order) => {
-    if (re.test(t.name)) cands.push({ ...t, order, stamp: (STAMP.exec(t.name) ?? [])[1] ?? '' })
+    if (re.test(t.name)) cands.push({ ...t, order, stamp: (STAMP.exec(t.name) ?? [])[1] ?? '', list: listOf(t.name, shortNames) })
     else others.push(t)
   })
   // newest stamp first; the same stamp: the one listed later is the newer import
   cands.sort((a, b) => (a.stamp < b.stamp ? 1 : a.stamp > b.stamp ? -1 : b.order - a.order))
   const keep = []
   const drop = []
-  cands.forEach((t, i) => (i < keepNewest || t.uid === inv.current || t.name === inv.current ? keep : drop).push(t))
+  const seen = new Map()
+  cands.forEach((t) => {
+    const i = seen.get(t.list) ?? 0
+    seen.set(t.list, i + 1)
+    ;(i < keepNewest || t.uid === inv.current || t.name === inv.current ? keep : drop).push(t)
+  })
   const used = new Set()
   for (const t of [...keep, ...others]) for (const c of t.clips) used.add(c)
   let clipsTotal = 0
@@ -84,7 +99,7 @@ export function planPrune(inv, { keepNewest = 3, pattern = DEFAULT_PATTERN, rawD
     else dropClips.push(c)
   }
   if (!inv.timelines.length && !problems.length) problems.push('Resolve reported no timelines: nothing to plan')
-  return { problems, keep, drop, otherKept: others.length, clipsTotal, dropClips, rawKept, noPathKept }
+  return { problems, keep, drop, otherKept: others.length, clipsTotal, dropClips, rawKept, noPathKept, lists: seen.size }
 }
 
 const shortName = (c) => c.name || path.basename(c.file)
@@ -97,8 +112,10 @@ export function formatPlan(plan, { apply = false } = {}) {
     return out
   }
   out.push(`  timelines: keep ${plan.keep.length}, drop ${plan.drop.length}, other timelines kept ${plan.otherKept}`)
-  for (const t of plan.keep) out.push(`    keep  ${t.name}`)
-  for (const t of plan.drop) out.push(`    drop  ${t.name}`)
+  // with Shorts in the project, each row says which list it counts against
+  const tag = (t) => (plan.lists > 1 ? `  [${t.list}]` : '')
+  for (const t of plan.keep) out.push(`    keep  ${t.name}${tag(t)}`)
+  for (const t of plan.drop) out.push(`    drop  ${t.name}${tag(t)}`)
   out.push(`  Media Pool clips: ${plan.clipsTotal} in all, ${plan.dropClips.length} used by no kept timeline`)
   for (const c of plan.dropClips) out.push(`    drop  ${shortName(c)}  (${c.file})`)
   if (plan.rawKept.length) out.push(`  ${plan.rawKept.length} unused clip(s) under a raw folder stay: ${plan.rawKept.map(shortName).join(', ')}`)
