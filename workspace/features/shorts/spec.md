@@ -57,13 +57,13 @@ These count as failures even if the code works.
 
 ## Constraints from AGENTS.md that bite
 
-- Honesty. Every picture is real footage, a cast, or a render from real code. A hook line says only what the record shows. Real chronology is kept: a Short does not reverse events for a better opening (see the first owner question).
+- Honesty. Every picture is real footage, a cast, or a render from real code. A hook line says only what the record shows. Real chronology is kept: a Short does not reverse events for a better opening (owner, 2026-11-16: no flash-forward).
 - Line vs picture. A number is spoken only when the picture shows it. The vertical crop is a new way to break this: the 16:9 frame showed the number, the crop may not. `yt audio picture` and `honesty` must read the vertical renders, not the source.
 - No face, no country, no employer, no money, anywhere: picture, captions, hook, title, Reels caption, cover.
 - Privacy patches are solid colour, never a blur, and never waived. A push-in makes small text readable, so the privacy OCR runs on the rendered vertical frames as well as on the source.
 - Owner gates hold. Nothing moves past a gate without a named yes (see Owner gates).
 - The owner judges a cut on the Resolve timeline. After every build, say whether the newest Short timeline is in Resolve and name it.
-- Loudness. Music only where the Short's music plan puts it, ducked under every word and at least 18 LU below the voice. Effect cues only on story moments, at least 12 dB under the voice, from the licensed library. No sudden jumps.
+- Loudness. No music in a Short (owner, 2026-11-16): the owner's voice plus the footage's own sound. Effect cues only on story moments, at least 12 dB under the voice, from the licensed library. No sudden jumps.
 - The 06 look: flat #101010 stage, flat #1a1a1a cards, Martian Mono, ink #f2f2f2 for sentences, accent #3ad6ff for the one emphasised word, no glow, no grain, no idle drift. Colours keep one meaning across the video, and a Short is its own video for this rule. One backdrop.
 - 0 to 3 words of designed text per frame. No label chips, no source or date captions.
 - No AI-use disclosure in voice or description. No model or vendor names in title, caption or cover.
@@ -103,14 +103,19 @@ Lead's call, owner can overturn: `yt shorts propose` proposes 3 to 5 moments, ea
 - Each hook passes the stranger test: one line a non-coder gets, a familiar reference, a stake, a visual payoff, filmable for real. feature/breakout-odds is adding this test to the idea score (`stranger` in the scout's judge.json, with a separate scorer agent and a jargon list in `scout/config/idea.yaml`). Reuse its checks and its jargon list when it lands. Do not write a second one. Until it lands, the Shorts check is the length and the jargon list only, and the report says the rest is not checked yet.
 - The owner sees every candidate in full in the chat, with its score, its beats by long-video timeline time, the reason and the hook. Never an id alone.
 
-To fold in: the measurement of 50 top Shorts still running will give the time to the hook, cuts per 10 s and caption style. Those numbers set the scoring weights and the defaults in `config/defaults.json` (`shorts`). Until then the defaults below are provisional, like the hook numbers.
+The measurement of 50 top Shorts (2026-11-16, `top-50-shorts-measured.md` in the owner's reports folder) sets these defaults. They stay provisional until the channel's own Shorts data replaces them:
+
+- The hook is the first sentence, about 12 words, a claim about what happened, not a question. The check warns on a hook over 15 words or one that ends in a question mark.
+- The opening: the Short starts on the most striking real frame of the chosen moment, in real order, with the hook line over it, and ends on the result (owner, 2026-11-16).
+- The first second must show a result or a clear shape (the artifact running, a designed graphic), never plain terminal text. Shorts built mostly from plain screen footage did worse in the sample (median 14x the channel's usual views against 31x; small sample, weak evidence). The picker scores each range's first second: plus for an artifact beat or a designed shot, minus for a beat whose first frame is mostly terminal text. The agent confirms it from a still of that frame.
+- Length and cut rate did not predict a winner. About 2 cuts per 10 s is typical; it is a guide in the report, not a check.
 
 ### 2. The Short's cut list (`schema/cut.schema.json`, `tools/roughcut/lib/cut.mjs`)
 
 `yt shorts plan <id>` writes `shorts/<name>/cut.json`. It is a normal cut list with `width: 1080`, `height: 1920`, `fps: 30`, and these additions (the schema has `additionalProperties: false`, so each is a schema change):
 
 - A top-level `short` object: `from` (the long cut, `../../cut.json`), `fromStamp` (its cut stamp when the Short was planned), `candidate` (the id in `shorts/candidates.json`). Lint warns when the long cut's stamp has moved since.
-- Per beat, `from`: the long beat it comes from (its number and label). Lint checks that `src`, `in` and `dur` lie inside that beat's recording span. Lead's call, owner can overturn: the span may be widened by up to 3 s on either side within the same recording, never into footage the long video did not show (see the second owner question).
+- Per beat, `from`: the long beat it comes from (its number and label). Lint checks that `src`, `in` and `dur` lie inside that beat's recording span. Only the exact seconds the long cut used (owner, 2026-11-16): no widening, no footage the long video did not show.
 - Per beat, `frame`: the reframe (see 3). Required on every footage beat of a portrait cut. Refused on a landscape cut.
 - The hook beat: the first beat, `hookEnd: true`, with the new hook line as its `voice`.
 - `synthetic` is refused in a Short (the owner said no cloned voice).
@@ -138,7 +143,7 @@ The Focus shot already cuts each clip from its original recording, reads the scr
 
 Casts (`tools/cast`) are text, so a cast beat re-renders at a portrait size with a larger font, cropped to the rows and columns where the action is, instead of cropping pixels.
 
-How a reframe is chosen (lead's call, owner can overturn): `yt shorts plan` sets `follow` on a beat with a target, `crop` on a source with a `screens` crop (a game, an emulator), and `stack` only where the candidate asked for result and process together. A footage beat with no `frame` is a lint error in a portrait cut, so nothing letterboxes by accident.
+How a reframe is chosen (lead's call, owner can overturn): `yt shorts plan` sets `follow` on a beat with a target, `crop` on a source with a `screens` crop (a game, an emulator), and `stack` only where the candidate asked for result and process together. Stack stays the exception: none of the top 10 measured Shorts used a split frame, so a full-frame crop is the default. A footage beat with no `frame` is a lint error in a portrait cut, so nothing letterboxes by accident.
 
 How a reframe is checked:
 
@@ -169,12 +174,12 @@ Today the captions are an .srt burned by libass onto a transparent 1920x1080 Pro
 Lead's call, owner can overturn:
 
 - The word times come from the same place as now: the Short's own reading, retimed, through `voicePieces`. Captions only from the owner's real voice.
-- Chunks of 1 to 3 words on one line, so a caption never breaks the 0 to 3 words rule. A chunk changes with the voice and never crosses a beat cut by more than `audio.captionSlack`.
+- One word at a time by default (most top Shorts in the measurement do this), config `shorts.captions.wordsPerChunk` 1. At most 3 words, so a caption never breaks the 0 to 3 words rule. A chunk changes with the voice and never crosses a beat cut by more than `audio.captionSlack`.
 - Drawn as a HyperFrames overlay in the 06 look: Martian Mono SemiExpanded, weight 700, ink #f2f2f2 on a flat #1a1a1a card, no shadow, no bounce, no per-word colour. The accent stays for the one emphasised word a beat marks, so the colour keeps one meaning. Rendered with alpha onto its own track above the picture, like today's captions track, so the owner can see it apart in Resolve. If the engine cannot render alpha, the builder falls back to libass with the embedded Martian Mono and the same box.
 - Placed in the caption band, about y 700 to 1000, inside the safe box.
 - The hook's first chunk is on screen from frame 0, and the hook voice starts within 0.1 s, so the first frame has text.
 
-The caption style (size, card, position) is an art call: it goes on the vertical look sheet for the owner's yes. The 50-Shorts measurement may change the chunk size and position (to fold in).
+The caption style (size, card, position) is an art call: it goes on the vertical look sheet for the owner's yes.
 
 ### 6. Hook recording and the voice chain (`tools/voice/`, `tools/audio/`)
 
@@ -208,6 +213,7 @@ Lead's call, owner can overturn: new rules, on for a portrait cut.
 
 - `shorts-safe-zone`: designed text, captions and the reframe target sit inside x 65 to 888, y 290 to 1250 of 1080x1920 (from the OCR boxes on the vertical render and the overlay's own layout). Footage text outside the box is picture, not a fault. Error.
 - `shorts-length`: the timeline is 15 to 40 s. Error.
+- `shorts-voice-start`: the hook voice starts within 0.3 s of frame 0 (every spoken Short in the measurement does). Error.
 - `shorts-first-frame`: frame 0 has picture (the existing `empty-start` measure) and text (a caption chunk or designed text). Error.
 - `shorts-no-watermark`: every media file is an original recording, cast or render under the video's raw, casts or output folders, never a file downloaded from a platform; and an OCR pass on the corners of the vertical render warns on a platform name. Error for the first, warning for the second.
 - `shorts-ends-on-result`: the last beat is an artifact beat (`built` or `shows: artifact`), and the last frame is not a card. Error.
@@ -223,7 +229,7 @@ Each rule gets a failing test first, like every QA rule.
 - Today `yt build --resolve` clicks in only `next-import.lua`, which only the main `cut.json` writes, so an options or test cut never replaces the main import by accident. Lead's call, owner can overturn: a list at `shorts/<name>/cut.json` may also be clicked in by `yt build --resolve`, with the same stamp check. Options and test cuts stay refused. The menu script still imports only into the video's own project and refuses any other.
 - Timeline name: `<cut name> short <name> <date> <time>`, so the owner can tell them apart.
 - Prune keeps the newest N timelines per list, not N across the project. Today three Short builds would push every long-video timeline out of the keep set.
-- Loudness on the master bus: lead's call, the Shorts target is -14 LUFS integrated with a -2 dBTP ceiling (the research's phone reading, low to medium confidence). The long video's Fairlight preset `yt master` limits at -1 dBTP, so Shorts need a second preset, `yt master shorts`, that the owner saves by hand once. The import applies it to Short timelines (`resolve.masterPreset` in the Shorts overlay).
+- Loudness on the master bus: -14 LUFS integrated and a -1 dBTP ceiling, the same `yt master` preset as the long video (owner, 2026-11-16). No second preset. If a real Shorts export ever comes back over the ceiling after the platform's AAC encode, a post-encode check is the follow-up, not now.
 
 ### 10. Export (`tools/export/`)
 
@@ -238,11 +244,12 @@ The owner keeps a Resolve render preset, `yt short`, with these settings. The bu
 A Short has `shorts/<name>/upload.json`. Lead's call, owner can overturn, its fields and checks:
 
 - `title`: the existing title rules (`packaging.titleMax`, vendor names, stock phrases, privacy words).
-- `description`: one or two lines for YouTube, same rules. No AI-use line.
-- `reelsCaption`: the Instagram caption. The first line holds a plain keyword (one of the tags, or a word from the title). 3 to 5 tags. One open question. Refused: "comment X to get Y" bait and its variants (a pattern list in config). No clickable link (Reels have none). Same privacy and vendor-name rules.
+- `description`: one or two lines for YouTube, same rules. No AI-use line and no pointer to the long video (the related-video link does that).
+- `reelsCaption`: the Instagram caption. The first line holds a plain keyword (one of the tags, or a word from the title). 3 to 5 tags. One open question. One plain line saying the full video is on the YouTube channel, with no link (owner, 2026-11-16). Refused: "comment X to get Y" bait and its variants (a pattern list in config). No clickable link (Reels have none). Same privacy and vendor-name rules.
 - `cover`: a timeline time. The check takes that frame from the export, writes the full frame, the centre 1080x1440 crop (the grid view, y 240 to 1680) and a phone-size copy to the Short's packaging folder, and OCRs the crop under the same rules. The subject must be inside the crop; the agent judges that from the image, the owner confirms it.
 - `synthetic`: the answer is "no" with the reason, set by the owner like today.
 - `relatedVideo`: noted for the owner, not set by any tool. The check reads the long video's id from `measure/shipped.json` and prints "set the related video to <title> (<id>)". It fails the Short's packaging while the long video has no `yt shipped` record or the last `yt youtube stats` read does not show it public, since the Short goes out after the long video.
+- No pointer inside the video and no pinned comments. The Instagram bio carries "Full videos on YouTube": an owner step, listed in the how-to, not checked.
 - `posted`: optional, empty. A place for the Short's YouTube id and Reel link once the owner posts, for the later measuring feature. Nothing reads it yet.
 
 The check also needs a fresh passing Shorts `yt export check` for this cut, as the long video does.
@@ -288,7 +295,7 @@ A new `shorts` block, each value with a `why`, provisional until the 50-Shorts m
 
 - `size` 1080x1920, `fps` 30, `lengthSec` [15, 40], `propose` [3, 5], `pick` [2, 3].
 - `safeBox` x 65 to 888, y 290 to 1250. `coverBox` the centre 1080x1440. `captionBand` y 700 to 1000.
-- `audio`: `targetLufs` -14, `peakDbtp` -2. Effect cues at most one per 10 s.
+- `audio`: `targetLufs` -14, `peakDbtp` -1. Effect cues at most one per 10 s.
 - `export`: H.264 High, 8 to 10 Mbps, AAC 48 kHz, 320 kbps or more, index at the front.
 - `reframe`: the dead zone, the upscale limits, the minimum text height.
 - `packaging`: tag count 3 to 5, the bait patterns.
@@ -304,15 +311,17 @@ A new `shorts` block, each value with a `why`, provisional until the 50-Shorts m
 - The schema details, test fixtures, `docs/how-to/make-shorts.md`, the Shorts section in `docs/reference/cut-list.md`, and `commands/shorts.md`, changed in the same commit as the code they describe.
 - The exact Resolve render preset values, written into the how-to.
 
-## Open questions for the owner
+## Owner answers (2026-11-16)
 
-Most important first.
+Each came from a bakeoff (reports in `2026-11-16-shorts-bakeoffs/` in the owner's reports folder); the owner took all five winners with "yes".
 
-1. Chronology and the first frame. The rules say real chronology is kept, and a Short ends on the result. May the first frame show the result for a moment (a flash-forward the voice does not present as the start), or must a Short open on the real start of the moment (the odd thing, the stake) with the result only at the end? The picker, the stack layout and the hooks all depend on this. Without an answer, the lead's default is no flash-forward.
-2. How far a Short's picture may reach. "Moments of a finished long video": only the seconds the long cut showed, or also a few seconds more of the same recording around them (the lead's default allows up to 3 s), or session moments the long video cut?
-3. The Reels caption and YouTube description. "No watch the full video" holds for the Short itself. May the caption say once that the full build is on the channel, or nothing at all?
-4. Music in Shorts. None by default (the lead's call), or a bed from the long video's music where it fits, ducked under the voice?
-5. The -2 dBTP ceiling means a second Fairlight preset you save by hand once. Fine, or keep -1 dBTP like the long video and one preset?
+1. Opening: no flash-forward. A Short opens on the most striking real frame of the moment, in real order, and ends on the result.
+2. Footage reach: only the exact seconds the long cut used.
+3. Pointer to the long video: one plain line in the Reels caption, the YouTube related-video link on every Short, "Full videos on YouTube" in the Instagram bio. Nothing in the video, no pinned comments.
+4. Music: none.
+5. True peak: keep -1 dBTP and the one `yt master` preset.
+
+Also taken with the same yes, from the 50-Shorts measurement: the `shorts-voice-start` rule, one-word captions by default, and the picker's first-second score.
 
 ## Settled after the builder check (lead's calls, the owner can overturn)
 
