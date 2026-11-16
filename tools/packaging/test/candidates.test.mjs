@@ -1,0 +1,121 @@
+// The candidates check: 10 titles and 3 thumbnail ideas, written and checked before recording. Pure: refs are built by hand.
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+
+import { loadConfig } from '../../core/lib/project.mjs'
+import { checkCandidates, sameShare } from '../lib/candidates.mjs'
+import { foldTerms } from '../lib/fold.mjs'
+
+const { config } = loadConfig(null)
+const refsBefore = { evidenceRefs: new Set(['sample']), outlierIds: new Set(['sample01']), momentIds: null }
+const refsAfter = { ...refsBefore, momentIds: new Set(['m-ring']) }
+const run = (doc, over = {}) => checkCandidates(doc, { config, local: {}, privacy: [], refs: refsBefore, mode: 'before', ...over })
+
+const TITLES = [
+  'I gave an agent one page and walked away', 'The timer rang and nobody pressed anything', 'Two robots race to build a clock',
+  'Why does the kettle sing at noon', 'A tiny spec, a huge mess', 'Seven minutes to a working alarm',
+  'The cheat that nobody saw coming', 'Can a page of words become a bell', 'Robots argue over a doorbell',
+  'My clock lied to me on camera',
+]
+const good = () => ({
+  titles: TITLES.map((text, i) => ({ text, angle: ['result', 'stake', 'versus', 'question', 'number'][i % 5], facts: i === 0 ? ['evidence:sample'] : [] })),
+  thumbnails: [
+    { idea: 'a timer at zero, ringing', moment: 'planned:the ring', words: 'IT RANG' },
+    { idea: 'two robots at one desk', moment: 'planned:both at the desk', words: '' },
+    { idea: 'a red cross over a clock', moment: 'planned:the failed run', words: 'WRONG' },
+  ],
+  pick: null,
+})
+const withTitle = (n, text, rest = {}) => { const d = good(); d.titles[n - 1] = { ...d.titles[n - 1], text, ...rest }; return d }
+
+test('a good set passes with no problems', () => {
+  const r = run(good())
+  assert.deepEqual(r.problems, [])
+  assert.equal(r.stale.titles.size, 0)
+})
+
+test('fewer than 10 titles or 3 thumbnails fails with the count', () => {
+  const few = good(); few.titles.pop()
+  assert.ok(run(few).problems.some(p => /10 titles, has 9/.test(p)), run(few).problems.join('\n'))
+  const two = good(); two.thumbnails.pop()
+  assert.ok(run(two).problems.some(p => /3 thumbnail ideas, has 2/.test(p)))
+})
+
+test('11 titles pass: a title may be added later', () => {
+  const d = good(); d.titles.push({ text: 'An eleventh and different idea', angle: 'number', facts: [] })
+  assert.deepEqual(run(d).problems, [])
+})
+
+test('a title over the limit, with an em-dash, a stock phrase or a vendor name fails, naming the title number', () => {
+  const long = run(withTitle(4, 'x'.repeat(61))).problems
+  assert.ok(long.some(p => /title 4/.test(p) && /61 characters/.test(p)), long.join('\n'))
+  assert.ok(run(withTitle(5, 'A tiny spec — a huge mess')).problems.some(p => /title 5/.test(p) && /em-dash/.test(p)))
+  assert.ok(run(withTitle(6, 'Let us dive into a working alarm')).problems.some(p => /title 6/.test(p) && /stock phrase/.test(p)))
+  assert.ok(run(withTitle(7, 'GPT builds a bell in seven minutes')).problems.some(p => /title 7/.test(p) && /vendor/.test(p)))
+})
+
+test("a fact ref that points at nothing fails through the hook's own check", () => {
+  const p = run(withTitle(2, TITLES[1], { facts: ['o:nope'] })).problems
+  assert.ok(p.some(m => /title 2/.test(m) && /is not in/.test(m)), p.join('\n'))
+})
+
+test('two titles sharing 70% of their words fail, naming the pair', () => {
+  const p = run(withTitle(2, 'I gave an agent one page and walked off')).problems
+  assert.ok(p.some(m => /titles 1 and 2/.test(m) && /\d+% of their words/.test(m)), p.join('\n'))
+})
+
+test('titles differing only by case and punctuation are the same title', () => {
+  const same = run(withTitle(8, 'the cheat that NOBODY saw coming.')).problems
+  assert.ok(same.some(m => /titles 7 and 8/.test(m)), same.join('\n'))
+})
+
+test('titles of one word that matters are never compared', () => {
+  assert.equal(sameShare(foldTerms('Robots', config.packaging.candidates.genericWords), foldTerms('Robots!', config.packaging.candidates.genericWords)), 0)
+  const d = withTitle(1, 'Robots'); d.titles[1].text = 'Robots win'; d.titles[1].facts = []
+  assert.deepEqual(run(d).problems.filter(p => /titles 1 and 2/.test(p)), [])
+})
+
+test('a thumbnail moment must be planned: or moment:', () => {
+  const d = good(); d.thumbnails[0].moment = 'o:sample01'
+  assert.ok(run(d).problems.some(p => /thumbnail 1/.test(p) && /planned: or moment:/.test(p)))
+})
+
+test('thumbnail words over 5 fail', () => {
+  const d = good(); d.thumbnails[1].words = 'ONE TWO THREE FOUR FIVE SIX'
+  assert.ok(run(d).problems.some(p => /thumbnail 2/.test(p) && /6 words/.test(p)))
+})
+
+test('two thumbnails with the same idea and moment are the same idea twice', () => {
+  const d = good(); d.thumbnails[1] = { ...d.thumbnails[0], words: 'OTHER' }
+  assert.ok(run(d).problems.some(p => /thumbnails 1 and 2/.test(p) && /same idea twice/.test(p)))
+})
+
+test('after recording a planned: ref marks its candidate stale, kept and not a problem', () => {
+  const d = good(); d.titles[2].facts = ['planned:the race']; d.titles[3].facts = ['moment:m-ring']; d.thumbnails[0].moment = 'moment:m-ring'
+  const r = run(d, { refs: refsAfter, mode: 'after' })
+  assert.deepEqual(r.problems, [])
+  assert.deepEqual([...r.stale.titles], [3])
+  assert.deepEqual([...r.stale.thumbnails].sort(), [2, 3])
+})
+
+test('a pick with index 0, past the end, without words or with a bad date fails', () => {
+  const pick = o => run({ ...good(), pick: { title: 1, thumbnail: 1, words: 'the first one', date: '2026-11-16', ...o } }).problems
+  assert.deepEqual(pick({}), [])
+  assert.ok(pick({ title: 0 }).length > 0)
+  assert.ok(pick({ title: 11 }).some(p => /pick/.test(p) && /title 11/.test(p)))
+  assert.ok(pick({ thumbnail: 4 }).some(p => /pick/.test(p) && /thumbnail 4/.test(p)))
+  assert.ok(pick({ words: ' ' }).some(p => /pick/.test(p) && /words/.test(p)))
+  assert.ok(pick({ date: '2026-13-45' }).some(p => /pick/.test(p) && /date/.test(p)))
+})
+
+test('a pick on a stale title or thumbnail fails and says to ask the owner again', () => {
+  const d = good(); d.titles[0].facts = ['planned:x']; d.thumbnails[1].moment = 'planned:y'
+  const pickOf = (title, thumbnail) => run({ ...d, pick: { title, thumbnail, words: 'this one', date: '2026-11-16' } }, { refs: refsAfter, mode: 'after' }).problems
+  assert.ok(pickOf(1, 1).some(p => /pick/.test(p) && /stale/.test(p) && /ask the owner again/.test(p)))
+  assert.ok(pickOf(2, 2).some(p => /pick/.test(p) && /thumbnail 2/.test(p) && /stale/.test(p)))
+})
+
+test('a doc that fails the schema returns the schema messages', () => {
+  const r = run({ titles: [{ angle: 'x', facts: [] }], thumbnails: [], pick: null })
+  assert.ok(r.problems.length > 0 && r.problems.every(p => p.startsWith('packaging/candidates.json:')), r.problems.join('\n'))
+})

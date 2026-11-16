@@ -3,13 +3,13 @@
 // yt hook pick <id> --words "<owner's words>" | --clear       record the owner's pick
 // yt hook check [--fixture pitch.json]                       after recording: drop candidates whose planned facts never became moments
 // The agent writes the candidates; this checks and records. See commands/hook.md.
-import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs'
 import { validate } from '../core/lib/validate.mjs'
-import { findPitch } from '../init/lib/pitch.mjs'
 import { factProblems, pitchRefs, scoreCandidates } from './lib/score.mjs'
 import { renderBrief, renderCandidates, renderCheck } from './lib/report.mjs'
+import { readJson as readJsonThrowing, readMomentIds, readOutliers, readPitch, readTags } from './lib/refs.mjs'
 
 const USAGE = 'usage: yt hook score [--fixture pitch.json] | yt hook pick <id> --words "<owner\'s words>" | yt hook pick --clear | yt hook check [--fixture pitch.json]'
 
@@ -26,14 +26,13 @@ function option(args, name) {
   return v ?? null
 }
 
-function readJson(file, what) {
-  if (!existsSync(file)) return { missing: true }
-  try {
-    return { value: JSON.parse(readFileSync(file, 'utf8')) }
-  } catch (e) {
-    fail(`${file}: ${what} is not valid JSON (${e.message})`)
+// The loaders live in lib/refs.mjs (the packaging candidates check uses them too); here an error becomes a failure.
+function guarded(fn) {
+  return (...args) => {
+    try { return fn(...args) } catch (e) { fail(e.message) }
   }
 }
+const readJson = guarded(readJsonThrowing)
 
 function project() {
   let root
@@ -57,38 +56,10 @@ function loadCandidates(root, file) {
   return doc.value
 }
 
-// The ids in moments/moments.json, or null when there is no such file yet.
-function loadMoments(root, required) {
-  const file = join(root, 'moments', 'moments.json')
-  const doc = readJson(file, 'the moments file')
-  if (doc.missing) {
-    if (required) fail(`${file} does not exist; run /yt:moments first, then check the hook`)
-    return null
-  }
-  if (!Array.isArray(doc.value) || !doc.value.every(m => typeof m?.id === 'string' && m.id)) fail(`${file} must be an array of moments, each with a string id`)
-  return new Set(doc.value.map(m => m.id))
-}
-
-function loadPitch(config, fixture) {
-  try {
-    return findPitch(config.pitch.id, { dbPath: join(config.scout.root, config.scout.db), fixturePath: fixture ? resolve(fixture) : config.scout.fixture })
-  } catch (e) {
-    fail(`could not read pitch ${config.pitch?.id}, so its evidence can't be checked: ${e.message}`)
-  }
-}
-
-// A list of rows, each an object with an id, or an empty list when the file isn't there yet.
-function loadRows(file, what, fix) {
-  const doc = readJson(file, what)
-  if (doc.missing) return []
-  if (!Array.isArray(doc.value)) fail(`${file}: ${what} must be a list (a JSON array); ${fix}`)
-  const i = doc.value.findIndex(r => !r || typeof r !== 'object' || typeof r.id !== 'string' || !r.id)
-  if (i >= 0) fail(`${file}: ${what} must hold rows that are each an object with an id; entry ${i + 1} is not. ${fix}`)
-  return doc.value
-}
-
-const loadOutliers = root => loadRows(join(root, 'hook', 'outliers', 'outliers.json'), 'the outlier results', 'run yt outliers search again to rewrite it')
-const loadTags = root => loadRows(join(root, 'hook', 'outlier-tags.json'), 'the outlier tags', 'the agent writes it from outliers.json (see /yt:hook)')
+const loadMoments = guarded((root, required) => readMomentIds(root, { required }))
+const loadPitch = guarded(readPitch)
+const loadOutliers = guarded(readOutliers)
+const loadTags = guarded(readTags)
 
 function score(args) {
   const fixture = option(args, '--fixture')

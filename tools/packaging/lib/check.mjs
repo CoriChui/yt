@@ -81,7 +81,7 @@ export function privacyWords(config, { root, foundation = FOUNDATION_ROOT }) {
 const stockRe = (phrase) => new RegExp(`(^|[^a-z0-9])${escapeRe(phrase.toLowerCase()).replace(/'/g, "['’]")}(?=$|[^a-z0-9])`);
 
 /** The text rules on one line of outward text. */
-function lineProblems(where, line, { vendors, privacy, stock }) {
+export function lineProblems(where, line, { vendors, privacy, stock }) {
   const out = [];
   if (findEmDashes(line).length) out.push({ where, message: 'an em-dash; use a comma, brackets or two sentences' });
   const low = line.toLowerCase();
@@ -93,6 +93,15 @@ function lineProblems(where, line, { vendors, privacy, stock }) {
   return out;
 }
 
+/**
+ * The rules the shown text is held to (title, description, chapters, thumbnail words): vendor names drop out under the owner's
+ * model name exception (local: the video's own video.json as written). `privacy`: the owner's private words.
+ */
+export function shownRules(config, local, privacy = []) {
+  const rules = { vendors: vendorWords(config), privacy, stock: config.packaging?.stockPhrases ?? [] };
+  return modelNameException(config, local).note ? { ...rules, vendors: [] } : rules;
+}
+
 /** The text rules on a field; a text of several lines names the line. */
 function textProblems(where, text, rules) {
   const lines = String(text ?? '').split('\n');
@@ -100,7 +109,7 @@ function textProblems(where, text, rules) {
   return lines.flatMap((l, i) => lineProblems(`${where} line ${i + 1}`, l, rules));
 }
 
-const flat = (s) => String(s ?? '').toLowerCase().replace(/[‘’]/g, "'").replace(/\s+/g, ' ').trim();
+export const flat = (s) => String(s ?? '').toLowerCase().replace(/[‘’]/g, "'").replace(/\s+/g, ' ').trim();
 const tokens = (s) => String(s ?? '').toLowerCase().replace(/[‘’']/g, '').match(/[a-z0-9]+/g) ?? [];
 
 /** The beats marked `synthetic`, each as 'beat N "Label" at <timeline time> (what)', joined by "; ". "" when none. */
@@ -177,7 +186,7 @@ export function checkPackaging({ upload, description, cut, config, thumbnail, pr
   // with the owner's exception the vendor words drop out of the title, description, chapters and thumbnail; the pinned
   // question and every other rule stay
   const exception = modelNameException(config, local);
-  const shown = exception.note ? { ...rules, vendors: [] } : rules;
+  const shown = shownRules(config, local, privacy);
   const out = [];
   if (exception.problem) out.push({ where: 'packaging.allowModelName', message: exception.problem });
   const title = String(upload.title ?? '');
