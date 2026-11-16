@@ -123,3 +123,17 @@ test('runSmoke asks for the vertical case in the same task and judges the render
   assert.match(written, /renderFps = 30/)
   assert.match(written, new RegExp(`renderDir = "${path.join(dir, 'resolve-smoke')}"`))
 })
+
+test('vertical: when the project guard refused, or the report has no vertical section, the line says it did not run and does not block Shorts', () => {
+  const refused = 'smoke=ran\nversion=20.2.2.9\nerror=Resolve has "nes-rebuild" open, but the smoke check needs "yt-smoke". Nothing was changed.\ndone=yes\n'
+  for (const text of [refused, good]) {
+    const c = judgeVertical(parseKv(text), null)
+    assert.equal(c.name, 'resolve smoke vertical')
+    assert.equal(c.level, 'warn')
+    assert.match(c.detail, /did not run/)
+    assert.doesNotMatch(c.detail, /\?x\?/)
+    assert.match(c.fix, /open the project yt-smoke/)
+    assert.doesNotMatch(c.fix, /blocks Shorts/)
+  }
+  assert.match(judgeVertical(parseKv(refused), null).detail, /nes-rebuild/)
+})

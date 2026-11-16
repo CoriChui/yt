@@ -31,6 +31,10 @@ const vFail = (detail) => ({ name: 'resolve smoke vertical', level: 'fail', deta
  * rendered at 30 fps. render: what ffprobe saw in the rendered file, or null when there is none.
  */
 export function judgeVertical(kv, render, { width = 1080, height = 1920, fps = 60, renderFps = 30 } = {}) {
+  // the project guard refused, or the script stopped before the vertical case: nothing was judged, so nothing blocks
+  if (!Object.keys(kv).some((k) => k.startsWith('v_'))) {
+    return { name: 'resolve smoke vertical', level: 'warn', detail: `the vertical check did not run${kv.error ? `: ${kv.error}` : ' (the report has no vertical section)'}`, fix: 'open the project yt-smoke in Resolve (File > Project Manager), stop playback, and run the check again' }
+  }
   if (kv.v_error) return vFail(`Resolve said: ${kv.v_error}`)
   const fw = Number(kv.v_width_final)
   const fh = Number(kv.v_height_final)
