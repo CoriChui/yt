@@ -25,6 +25,12 @@ A separate scorer agent gives the other 40. It sees only the evidence, never the
 - **Impact (15):** series potential, viewers asking for it, fit with the channel.
 - **Can you make it (10):** fits a week, works on screen by 0:20. Failing this turns the verdict to "change" or "drop" whatever the score.
 
+## Stranger test
+
+The scorer also writes a `stranger` part of `judge.json`: the idea as one line for someone who has never opened a terminal, and five yes or no checks of it. The checks are: a stranger gets it from the line alone, it leans on something most people know, something can be won or lost, the payoff can be seen without reading code, and it can be filmed for real. Each check has a why and a ref into the evidence.
+
+It is a gate, not a weighted part. The score and its thresholds do not move. If any check fails, the verdict is "change" at best (or "drop" when the score is under the change line), and the reason names the first failed check. A broken channel rule still drops first. The code checks the line: at most 12 words (`stranger.maxWords`) and none of the words in `stranger.jargon`, both in `scout/config/idea.yaml` (`scout/src/idea/score.ts`, `readJudge`). A `judge.json` without `stranger` is refused and the scorer runs again. Ideas scored before the test still open and are shown as "not tested".
+
 A broken channel rule (face, money, country, employer, copying, not something you build and film) drops the idea with no score.
 
 The verdict is go at 65 or more, change at 45 to 64, and drop under 45. When fewer than 12 small-channel videos exist, the niche is too thin to judge: demand and "small channels win" are pulled toward a low 25 in proportion to how few videos there are, the score is capped at 60, and the page gives no views range. Ideas within 5 points of each other are a tie. A step that failed (no network, no quota) shows as failed and marks the score partial. It is never filled in with a guess. When the search itself failed, the verdict is "incomplete, run again", and nothing is saved or frozen.

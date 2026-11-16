@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { loadIdeaConfig } from '../../src/idea/config.js';
-import { renderCompare, renderReport } from '../../src/idea/report.js';
+import { STRANGER_LABELS, renderCompare, renderReport } from '../../src/idea/report.js';
 import { codeParts, judgeParts, LABELS } from '../../src/idea/score.js';
 import { growthOutlook } from '../../src/idea/outlook.js';
 import type { Judge, NicheStats, NicheVideo, ScoredIdea } from '../../src/idea/types.js';
@@ -114,5 +114,35 @@ describe('renderCompare', () => {
     expect(out).toContain('class="rank">3');
     expect((out.match(/class="n best"/g) ?? []).length).toBe(0);
     expect(out).not.toMatch(/\u2014|NaN|undefined/);
+  });
+});
+
+describe('stranger test on the pages', () => {
+  const failed = (): Judge => ({ ...judge, stranger: { ...judge.stranger, checks: { ...judge.stranger.checks, stake: { pass: false, why: 'nothing can go wrong', refs: ['o:abc'] } } } });
+  const old = (): ScoredIdea => {
+    const s = scored();
+    const { stranger, ...rest } = s.judge;
+    return { ...s, judge: rest as unknown as Judge };
+  };
+  it('shows the stranger line and the five checks with pass or fail and why', () => {
+    const out = renderReport(scored({ judge: failed() }), cfg);
+    expect(out).toContain('Three AIs build the same game. One cheats.');
+    for (const label of Object.values(STRANGER_LABELS)) expect(out).toContain(label);
+    expect(out).toMatch(/Something to win or lose[\s\S]*fails[\s\S]*nothing can go wrong/);
+    expect(out).toContain('passes');
+  });
+  it('an idea scored before the stranger test says not tested, and does not crash', () => {
+    const out = renderReport(old(), cfg);
+    expect(out).toMatch(/Not tested: scored before the stranger test/);
+    expect(out).not.toContain('undefined');
+  });
+  it('the compare page shows each idea\'s stranger line, or that it was not tested', () => {
+    const out = renderCompare([scored({}, 'A'), old()], cfg);
+    expect(out).toContain('Three AIs build the same game. One cheats.');
+    expect(out).toMatch(/no stranger line: scored before the test/);
+    expect(out).not.toContain('undefined');
+  });
+  it('a report with a failed check has no em-dash, NaN or undefined', () => {
+    expect(renderReport(scored({ judge: failed() }), cfg)).not.toMatch(/—|NaN|undefined/);
   });
 });

@@ -147,6 +147,7 @@ async function session(): Promise<boolean> {
       const s = scoreIdea(dir, now, { save: !has('--no-save') });
       if (typeof s === 'string') throw new Error(s);
       const o = s.evidence.outlook;
+      if (s.judge.stranger) console.log(`"${s.judge.stranger.line}"`);
       console.log(`${s.verdict.word}: ${s.judge.rulesOk ? `${s.total} of 100${s.partial ? ' (partial)' : ''}${s.capped ? ' (too thin, capped)' : ''}` : 'not scored'}. ${s.verdict.reason}`);
       if (o.views) console.log(`outlook: ${o.views.low} to ${o.views.high} views, ${o.subs?.low} to ${o.subs?.high} subscribers (rough) after 28 days`);
       console.log(s.saved);
