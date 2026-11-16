@@ -984,3 +984,907 @@ ok   resolve smoke vertical: vertical 1080x1920 at 30 fps imported (kept the XML
 ```
 
 Report: `v_timeline=yt smoke vertical 2026-11-16 20:46:01`, `v_fps=30`, `v_size_set=no`, `v_render=done`. The landscape line failed the new name check on that run (its fixture sat in the cache folder Resolve cannot read); the fixture moved to `~/Movies/yt/resolve-smoke/` and the lead reruns it.
+
+
+---
+
+# Plan 2: reframe and look
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task by task, as one builder keeping a ledger, then one fresh review of the whole branch at the end. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Every beat of a Short fills the 1080x1920 frame from its real recording (a follow crop, a fixed crop, or a stack of two panels), portrait Card and Lines and phone-size one-word captions are drawn in the 06 look, the owner approves that look on one sheet, and QA holds every Short to the phone safe zone and the Shorts rules.
+
+**Architecture:** A reframe is the Focus shot with a different `fit`: the recording is laid out at its true display size so the chosen window fills the frame, and the camera only pans (scale 1). The maths lives in one pure module (`tools/roughcut/lib/reframe.mjs`); `yt cut focus` plans the window per OCR sample and hands the existing Focus scene a `fit` and pan cameras, so covers, privacy patches and spotlights keep working in frame pixels. Stack is a new composition built from the Focus scene's layers twice. The kit gets a 1080x1920 design box for portrait frames, and every portrait look value (safe box, caption band, caption style, stack split, card) comes from config `shorts`, reaching the scenes as a `portrait` prop, so an owner's change to the look is a config edit. Captions for a Short are word chunks drawn by a transparent HyperFrames overlay (or libass, if the spike says so) onto the same V2 track. New QA rules live in `tools/roughcut/lib/qa-shorts.mjs` and run on a portrait cut.
+
+**Tech Stack:** Node 22 ESM (`.mjs`), `node:test` with `node:assert/strict`, ajv schemas in `schema/`, HyperFrames 0.9.40 (pinned in `tools/motion/package.json`), ffmpeg and ffprobe, the on-device OCR helper (tests use `tools/roughcut/test/fixtures/fake-ocr.mjs` through `YT_OCR_BIN`).
+
+**Spec:** `workspace/features/shorts/spec.md` (owner-approved 2026-11-16), sections 3, 4, 5, 7, 8, the hard-wired list, Config and the settled list. Plan 1 above is merged; this plan inherits its Rulings 1, 9, 10 and 13.
+
+## Global Constraints
+
+- Every footage beat of a portrait cut fills the 1080x1920 frame with `frame` (follow, crop or stack). A footage beat with no `frame` is a lint error (plan 1's Ruling 1 warning becomes this error in Task 1, the change that adds `frame`). `frame` on a landscape cut is an error.
+- Only the exact seconds the long cut used (owner, 2026-11-16), for every panel of a stack too.
+- Safe box: x 65 to 888, y 290 to 1250 of 1080x1920. Caption band: y 700 to 1000. Both from config `shorts`, never literals in scene or QA code.
+- Upscale: a window shown at more than 1.25x is a warning, above 1.5x an error (config `shorts.reframe`).
+- The 06 look as it is: flat #101010 stage, flat #1a1a1a cards, Martian Mono, ink #f2f2f2, accent #3ad6ff for the one emphasised word, a #2a2a2a rule between stack panels, no glow, no grain, no shadow, no idle drift, no bounce, no per-word colour. Colours come from the look (`look.motion.hf.colors`), never from new literals; the palette check covers the new code.
+- 0 to 3 words of designed text per frame. No label chips, no source or date captions.
+- Captions only from the owner's real voice, through the same word times as now (`voicePieces`). One word per chunk by default, at most 3.
+- A landscape cut renders, captions and checks byte for byte as before: same Focus props, same kit page, same captions overlay, same QA read sizes and rules.
+- Look values (caption size, card, position, stack split, card padding, minimum text height) live in config `shorts.look` and `shorts.reframe`, each with a `why`. Code after the look sheet reads them from config, so an owner's change is a config edit plus a re-render.
+- Privacy patches are solid colour, placed on the source before the crop. The privacy QA rules and the final leak scan run on the vertical render.
+- Heavy jobs: every render, every full test run and the look sheet start with `taskpolicy -c background`; ffmpeg runs with `-threads 6`; full test runs set `YT_TEST_JOBS=4`; one heavy job on the machine at a time (check `pgrep -fl 'ffmpeg|hyperframes|chrome-headless'` first and wait); nothing heavy while OBS records (`yt rec status`). Drafts at 540x960 or 720p, finals at 1080x1920 only for the look sheet and real-render tests.
+- Never touch the repo's `sample/` folder or its outputs. Never read `nes-rebuild/research/`. The look sheet reads `nes-rebuild/video/raw/` and `nes-rebuild/video/ep1/voiceover.txt` read-only and writes only under `~/Movies/yt/_stage-sheet/shorts-look/`.
+- Tests: `node:test`, files under `tools/<tool>/test/`. One file: `node --test <file>`. All: `YT_TEST_JOBS=4 taskpolicy -c background npm test`. Real-render tests skip when ffmpeg or the HyperFrames engine is missing, as `tools/motion/test/hf-focus-render.test.mjs` does.
+- Text rules for everything committed: no em-dashes, no AI vendor or model names, no instructions filename, plain short sentences. Commit messages plain, no attribution or co-author lines. Commits on `feature/shorts` are pre-approved. Never push.
+- Docs change in the same commit as the code they describe (`docs/how-to/make-shorts.md`, `docs/reference/cut-list.md`).
+
+## Rulings (plan 2; gaps and conflicts in the spec, decided here; the owner can overturn any)
+
+1. **How a reframe is drawn.** The Focus scene is not changed for follow and crop. `fit` becomes the whole recording laid out at the scale that makes the window fill the view (`fillFit`), and each sample's camera is a pan with `s: 1`. The browser then draws the recording at its final size, never a small picture scaled up by CSS. Task 3 proves the sharpness against an ffmpeg crop.
+2. **`frame` rects are in recording pixels**, like `screens.crop`. Focus subtracts a `screens.crop` offset itself.
+3. **Follow window size.** The largest window of the view's aspect the recording holds, narrowed until the target's OCR line box reaches `shorts.reframe.minTextPx` on the frame, but never past `upscaleWarn`. `frame.zoom` (1 to 3) overrides. The target sits at the anchor: the safe box centre on a full frame, the panel centre on a stack panel. The window holds while the target centre stays inside the dead zone (`shorts.reframe.deadZone`, fractions of the window around the anchor) and its box stays inside the window; otherwise it re-anchors, using Focus's existing move (the last 0.2 s before the sample, eased out).
+4. **Stack panels.** The beat's own `src`, `in`, `dur`, `from`, `fx` and `ownSound` are the top panel, the result. `frame.bottom` carries its own `src`, `in` and (in a Short) `from`, and plays muted. Both panels need `crop` or `follow`; a bottom `follow` names its own `target`. The spec's `{ src, in }` on `top` is dropped because the beat already has them.
+5. **Pixel art and upscaling.** A source with `screens[src].sharp` is exempt from the upscale limits (nearest-neighbour scaling is how pixel art is shown). QA prints a note instead.
+6. **Casts are footage in this plan.** A cast beat reframes its existing mp4 like any recording. Re-rendering a cast at a larger font needs a cast-aware `from` check and is left for later; the upscale and text-size rules guard the result.
+7. **Portrait Card and Lines** have no heading and hold 0 to 3 words in total. The 06 devices (dot leader, F row, owner mark, section rules) are refused in a portrait cut.
+8. **No captions over a Card or Lines beat.** The card's words are the frame's text, which keeps the 0 to 3 words rule. Words said there are left out of the captions (and reported).
+9. **The emphasised word** is a new beat field, `emphasis`: one word of the beat's voice line. Its caption chunk draws that word in the accent. Lint refuses an `emphasis` that is not in the line.
+10. **Caption card placement.** Centred on x 540 and at most `2 * (safeBox.x1 - 540)` = 696 px wide, so it never passes the safe box's right edge; a longer chunk wraps (at most 2 rows). Vertically centred in the caption band.
+11. **Caption files of a Short.** `yt audio captions` on a Short writes `shorts/<name>/captions.srt` (chunks, for Resolve and reading) and `shorts/<name>/captions.json` (`{ cues: [{ start, end, words: [{ text, accent }] }] }`), which the overlay draws. The first chunk starts at 0 when the first word starts within 0.3 s.
+12. **Build order of a portrait cut:** focus before honesty, because honesty reads the vertical renders. A landscape cut keeps today's order.
+13. **A portrait footage beat with no vertical render fails the picture check** (it cannot be checked), with the fix `run yt cut focus`.
+14. **Short drafts are half size, 540x960** (spec section 7), and the draft source copies are half size too. A landscape draft stays a third.
+15. **QA plan thresholds in pixels** (`qa.plan.*Px`) scale by `max(width, height) / 3840` of the cut's frame: 0.5 on 1080x1920, 1 on 3840x2160.
+16. **Minimum text height: 36 px**, the OCR line box on the 1080x1920 frame. Provisional: about 2.5 mm on a 6.1 inch phone held full screen, near iOS body text. The look sheet's phone page settles it.
+17. **Stack "same moment" check.** Each panel's real start is its container `creation_time` plus `in`. More than `shorts.reframe.stackSyncSec` (2 s) apart is a warning; a day-only date cannot tell, which is a warning too. `frame.apart: "<why>"` turns either into a note.
+18. **Voice rules before the voice exists.** `shorts-voice-start` and the text half of `shorts-first-frame` warn "no voice yet" while the Short has no reading (plan 3 makes it), and are errors with `--final`.
+19. **`shorts-no-synthetic`** reads the reading's piece list, `shorts/<name>/voice.json` (`{ pieces: [{ file }] }`), which plan 3's `yt shorts voice` writes, plus the clone sidecar of `voice.file` itself (`sidecarFor` in `tools/voice/lib/clone.mjs`). That file shape is the interface plan 3 must keep.
+20. **Plan 1's deferred minors, all taken** (Task 13): `shortOf` compares real paths (a symlinked `YT_PROJECT` works), `yt cut <cmd>` with no list inside `shorts/<name>/` takes that Short's `cut.json`, and relative media paths resolve against the video root everywhere (`readCut` takes `root`).
+21. **The look sheet** is built from a portrait list in the sheet's own folder (not a Short, so no `from` checks), over real recordings of the NES video read in place. Its caption words are one real sentence of that video's voiceover, timed evenly, since no Short reading exists yet. The sheet is for the owner's eyes only.
+
+## Review Focus
+
+1. A follow target the OCR never finds, or one at the very edge of the recording: the window holds centred (or clamped), `yt cut focus` says `TARGET NOT FOUND` or names the edge, the render still comes out, and QA's `shorts-safe-zone` names the beat. No crash. Tests in Tasks 2 and 11.
+2. A 1080p or smaller recording under follow or crop: the window is shown at 1.78x, so `shorts-crop-scale` is an error naming the beat and the factor; a `sharp` game source gets the note, not the error. Tests in Tasks 2 and 11.
+3. A crop rect that is not the view's aspect, runs outside the recording, or was written in screen-cropped coordinates: a plain error with the beat, the rect and the recording size, at lint for the aspect and at `yt cut focus` for the bounds. Tests in Tasks 1 and 3.
+4. A voice word said during a Card or Lines beat, and a hook whose first word starts at 0.25 s: the word is left out and reported, and the first chunk still starts at frame 0. Tests in Task 7.
+5. A landscape cut with no Shorts fields after this plan: the Focus props, the kit page HTML, the captions overlay args and the QA flags are identical to before. Tests in Tasks 3, 5 and 7, plus the existing golden and pin tests unchanged.
+
+---
+
+## File structure
+
+- Create `tools/roughcut/lib/reframe.mjs`: the window maths (fill fit, window size, follow path, crop checks, upscale, view boxes). Pure.
+- Create `tools/motion/hf/Stack/scene.mjs`: two Focus panels on one backdrop with a rule between them.
+- Create `tools/motion/hf/Captions/scene.mjs` and `tools/motion/lib/captions-layout.mjs`: the caption overlay and its layout numbers (shared with QA).
+- Create `tools/audio/lib/chunks.mjs`: word chunks for Short captions.
+- Create `tools/roughcut/lib/render-text.mjs`: OCR text of the vertical renders per beat.
+- Create `tools/roughcut/lib/qa-shorts.mjs`: the Shorts QA rules. Pure where it can be.
+- Create `tools/roughcut/shorts-look.mjs`: the look sheet builder (a dev script, `node tools/roughcut/shorts-look.mjs --spec <file>`).
+- Modify `config/defaults.json`, `schema/video.schema.json`, `schema/cut.schema.json`.
+- Modify `tools/roughcut/lib/short-lint.mjs`, `tools/roughcut/lib/cut.mjs`, `tools/roughcut/focus.mjs`, `tools/roughcut/beat.mjs`, `tools/motion/hf/Focus/scene.mjs`, `tools/motion/hf/_shared/kit.mjs`, `tools/motion/hf/_shared/stage.mjs`, `tools/motion/hf/Card/scene.mjs`, `tools/motion/hf/Lines/scene.mjs`, `tools/motion/lib/shots.mjs`, `tools/motion/lib/props.mjs`, `tools/motion/lib/hf.mjs`, `tools/motion/lib/cache.mjs`, `tools/motion/render.mjs`.
+- Modify `tools/audio/lib/final-captions.mjs`, `tools/audio/audio.mjs` (`captions`, `picture`), `tools/roughcut/lib/captions.mjs`, `tools/roughcut/build-timeline.mjs`.
+- Modify `tools/roughcut/cut.mjs` (`honesty`), `tools/roughcut/lib/picture.mjs`, `tools/roughcut/build.mjs` (`buildSteps`), `tools/roughcut/qa.mjs`, `tools/roughcut/lib/qa-config.mjs`, `tools/roughcut/lib/qa-plan.mjs`, `tools/roughcut/lib/qa-camera.mjs`, `tools/roughcut/lib/qa-heading.mjs`, `tools/roughcut/lib/ref-strip.mjs`, `tools/core/lib/short.mjs`.
+- Docs: `docs/how-to/make-shorts.md`, `docs/reference/cut-list.md`.
+
+---
+
+### Task 1: The cut list contract: config, `frame`, `emphasis`, portrait lint
+
+**Files:**
+- Modify: `config/defaults.json` (`shorts`: add `safeBox`, `captionBand`, `reframe`, `look`, more `why`)
+- Modify: `schema/video.schema.json` (`shorts` typed keys for the new blocks), `schema/cut.schema.json` (per beat `frame`, `emphasis`)
+- Modify: `tools/roughcut/lib/cut.mjs:74` (carry `frame` and `emphasis` like `fx`), `:133` (a beat with `frame` and no `fx` gets `fx = {}`)
+- Modify: `tools/roughcut/lib/short-lint.mjs` (portrait rules; Ruling 1 warning becomes the error)
+- Modify: `docs/reference/cut-list.md` (Shorts section: `frame`, `emphasis`, the portrait refusals)
+- Test: `tools/roughcut/test/short-lint.test.mjs`, `tools/roughcut/test/frame-lint.test.mjs`, `tools/core/test/short.test.mjs`
+
+**Interfaces:**
+- Consumes: `shortLint`, `rawPlacer`, `motionListFor`, `shotsByBeat` as today.
+- Produces:
+  - Config, exactly:
+
+```json
+"safeBox": { "x0": 65, "x1": 888, "y0": 290, "y1": 1250 },
+"captionBand": { "y0": 700, "y1": 1000 },
+"reframe": { "deadZone": { "w": 0.5, "h": 0.4 }, "upscaleWarn": 1.25, "upscaleError": 1.5, "minTextPx": 36, "stackSyncSec": 2 },
+"look": {
+  "captions": { "engine": "hyperframes", "wordsPerChunk": 1, "maxWords": 3, "fontPx": 72, "weight": 700, "lineHeight": 1.15, "maxRows": 2, "padX": 28, "padY": 16, "radius": 10, "minSec": 0.25, "holdSec": 0.6, "firstAtMaxSec": 0.3 },
+  "stack": { "split": 0.5, "rulePx": 4 },
+  "card": { "padX": 56, "padY": 64, "radius": 28, "maxFontPx": 132 },
+  "lines": { "maxFontPx": 112, "gap": 0.5 }
+}
+```
+
+  with `why` lines: `safeBox` and `captionBand` (spec, the phone safe zone of the platforms' buttons and captions), `reframe.minTextPx` (Ruling 16's sentence), `reframe.upscale*` (spec: lead's call, 1.25x warning, 1.5x error), `reframe.deadZone` (holds still while the target moves inside it; no drift on a hold), `look` ("the vertical look: art calls the owner approves on the look sheet; provisional until then").
+  - Schema per beat: `emphasis: string (minLength 1)`; `frame` is one of
+    - `{ mode: "follow", zoom?: number 1..3 }`
+    - `{ mode: "crop", crop: [x, y, w, h] }` (integers >= 0, w and h even)
+    - `{ mode: "stack", top: panel, bottom: panel & { src: string, in: number|string, from?: { beat, label } }, apart?: string }`, with `panel` = `{ crop: [x, y, w, h] }` or `{ follow: { target?: string, zoom?: number } }`; `bottom.follow.target` required.
+    All `additionalProperties: false`.
+  - `shortLint(raw, { config, root, file, readLong, motion = null })`: `motion` is the list from `motionListFor(file, root)?.list`; `runLint` passes it.
+  - `viewAspect(raw, config, panel = 'full') -> number` exported from `short-lint.mjs` for Task 2's reuse: `W / H` of the full frame or of a stack panel (Task 2's `viewBoxes`).
+
+Portrait lint rules (a portrait cut is `height > width`; messages placed `beat N "<label>" at m:ss.s: ...`):
+- footage beat without `frame`: `a footage beat in a portrait cut needs frame (follow, crop or stack), or its 16:9 picture shows with bars`. Error. The plan 1 warning text is gone.
+- `frame` on a landscape cut: `frame is for a portrait cut; this cut is <w>x<h>`.
+- `crop` aspect off the view aspect by more than 1%: `crop <w>x<h> is <a>:1, the view is <v>:1 (1080x1920 is 0.5625:1); fix the rect`.
+- `follow` with no target (`fx.target` or a `verify` text for the top or full view; `follow.target` for a bottom panel): `follow needs a target: fx.target or a verify text`.
+- `fx.zoom`, `fx.stage` or `fx.drift` with `frame`: `frame replaces fx.zoom, fx.stage and fx.drift in a portrait cut`.
+- stack bottom: `src` not in `media`; in a Short, no `bottom.from`, or its span outside the long beat's span (the same `fromProblems` helper, read with `in` and the beat's `dur`).
+- `emphasis` not a word of the beat's `voice` (case-insensitive, whole word): `emphasis "<w>" is not a word of this beat's voice line`.
+- a `meme` beat: `memes are not in a portrait cut`.
+- a motion shot on a beat whose composition is not `Card` or `Lines`: `<Comp> has no portrait layout yet; use footage with a frame, a Card or Lines`.
+- a portrait `Card`/`Lines` with a `heading`, more than 3 words over all lines, or a line with `value`, `fails` or an `ownerMark`: `a portrait Card holds 0 to 3 words and no heading (this one has <n> words)` and `the 06 devices are not drawn in a portrait cut yet`.
+
+- [ ] **Step 1: Write the failing tests** in `tools/roughcut/test/frame-lint.test.mjs`
+
+Fixture: the `good(stamp)` Short of `short-lint.test.mjs` with `frame: { mode: 'follow' }` on every footage beat and `fx: { target: 'TIMER' }` on each; `sc`, `root`, `file` as there.
+
+```js
+test('a Short with a frame on every footage beat lints clean, with no reframe warning', () => {
+  const r = lint(withFrames(good(stamp)), { config: sc, root, file })
+  assert.deepEqual(r.problems, [])
+  assert.equal(r.warnings.filter(w => /no reframe yet/.test(w)).length, 0)
+})
+test('a footage beat with no frame in a portrait cut is an error', () => {
+  const b = withFrames(good(stamp)); delete b.beats[1].frame
+  assert.match(lint(b, { config: sc, root, file }).problems.join('\n'), /beat 2 "Fail" at .*needs frame \(follow, crop or stack\)/)
+})
+test('frame on a landscape cut is refused', () => { /* long cut with frame on beat 1: /frame is for a portrait cut; this cut is 3840x2160/ */ })
+test('a crop that is not 9:16 names both aspects', () => {
+  const b = withFrames(good(stamp)); b.beats[0].frame = { mode: 'crop', crop: [0, 0, 1000, 1000] }
+  assert.match(lint(b, { config: sc, root, file }).problems.join('\n'), /crop 1000x1000 is 1:1, the view is 0\.5625:1/)
+})
+test('follow needs a target; frame replaces zoom, stage and drift', () => { /* no fx.target and no verify; fx.zoom: true */ })
+test('a stack bottom needs its own from and stays inside the long beat', () => {
+  // bottom { src: 'A', in: 31, from: { beat: 2, label: 'Fail' }, crop: [...] } passes; in: 25 fails with /exact seconds the long cut used/; no from fails
+})
+test('emphasis must be a word of the voice line', () => { /* 'nine' passes on the hook; 'ten' fails */ })
+test('memes, Quote shots, headings, more than 3 words and the 06 devices are refused in a portrait cut', () => {
+  // motion list: Quote on beat 2 -> /Quote has no portrait layout yet/; Card { heading: 'x', lines: [{ text: 'one two three four' }] } -> /0 to 3 words and no heading \(this one has 4 words\)/
+  // Lines with { value: '3' } -> /06 devices are not drawn in a portrait cut yet/
+})
+```
+
+In `tools/core/test/short.test.mjs`: `assert.deepEqual(base.shorts.safeBox, { x0: 65, x1: 888, y0: 290, y1: 1250 })`, `assert.deepEqual(base.shorts.captionBand, { y0: 700, y1: 1000 })`, `assert.equal(base.shorts.reframe.minTextPx, 36)`, `assert.equal(base.shorts.look.captions.wordsPerChunk, 1)`, and `validate('video', { slug: 's', shorts: { look: { captions: { fontPx: 'big' } } } })` has problems.
+
+In `short-lint.test.mjs`: change "one reframe warning per footage beat" to expect the three `needs frame` problems on the frameless `good()` list.
+
+- [ ] **Step 2: Run them and see them fail**
+
+Run: `cd ~/Desktop/web/youtube/yt-worktrees/shorts && node --test tools/roughcut/test/frame-lint.test.mjs tools/roughcut/test/short-lint.test.mjs tools/core/test/short.test.mjs`
+Expected: FAIL (schema refuses `frame`; no config keys).
+
+- [ ] **Step 3: Implement** the config, schema, `readCut` carry-through and the lint rules above. The exact-seconds check of the bottom panel reuses `fromProblems`' per-beat body: pull it into `spanProblem(at, { src, inSec, durSec, from }, longRaw, long, raw, root)`.
+
+- [ ] **Step 4: Update `docs/reference/cut-list.md`**: `frame` (three modes, recording pixels, the stack's top is the beat), `emphasis`, what a portrait cut refuses. One example beat per mode.
+
+- [ ] **Step 5: Run the tests and the whole suite**
+
+Run: `cd ~/Desktop/web/youtube/yt-worktrees/shorts && node --test tools/roughcut/test/frame-lint.test.mjs tools/roughcut/test/short-lint.test.mjs tools/core/test/short.test.mjs && YT_TEST_JOBS=4 taskpolicy -c background npm test`
+Expected: PASS. Plan 1's e2e test (`short-e2e.test.mjs`) expected the reframe warnings: give its Short beats `frame: { mode: 'crop', crop: [108, 0, 102, 180] }` (9:16 of the 320x180 clip's height, within 1%) and assert no `needs frame` problem instead.
+
+- [ ] **Step 6: Commit**
+
+```bash
+cd ~/Desktop/web/youtube/yt-worktrees/shorts && git add config schema tools/roughcut tools/core docs/reference/cut-list.md && git commit -m "Shorts: frame and emphasis in the cut list, the shorts look and reframe config, portrait lint (a footage beat without a frame is now an error)"
+```
+
+---
+
+### Task 2: The window maths
+
+**Files:**
+- Create: `tools/roughcut/lib/reframe.mjs`
+- Test: `tools/roughcut/test/reframe.test.mjs`
+
+**Interfaces:**
+- Produces (all pure; rects `{ x, y, w, h }`; source rects in clip pixels):
+  - `viewBoxes(frame: { width, height }, mode, look) -> { full } | { top, rule, bottom }` in frame pixels. Stack: `top.h = Math.round((H - rulePx) * split)`, `rule = { y: top.h, h: rulePx }`, `bottom` the rest.
+  - `anchorOf(view: 'full' | 'top' | 'bottom', box, safeBox) -> { ax, ay }` in 0..1 of the window: full = the safe box centre over the frame (`476.5 / 1080`, `770 / 1920`), panels = `{ 0.5, 0.5 }`.
+  - `windowSize(src: { w, h }, box: { w, h }, { textPx = null, minTextPx, upscaleWarn, zoom = null }) -> { w, h, k }`. `k0 = max(box.w / src.w, box.h / src.h)` (the largest window of the box's aspect inside the recording); `k = zoom ? k0 * zoom : textPx ? max(k0, min(upscaleWarn, minTextPx / textPx)) : k0`; `w = box.w / k`, `h = box.h / k`.
+  - `placeWindow(size, centre: { x, y }, anchor, src) -> rect`: the window putting `centre` at the anchor, clamped inside the recording.
+  - `followPath(samples: [{ t, target: rect | null }], src, size, { anchor, deadZone }) -> [{ t, win, move: boolean, found: boolean }]` (Ruling 3). Samples with no target keep the window; with no target in any sample, every window is centred on the recording and `found` is false.
+  - `fillFit(src, win, box) -> rect`: `k = box.w / win.w`, `{ x: box.x - win.x * k, y: box.y - win.y * k, w: src.w * k, h: src.h * k }`.
+  - `panCams(path, k) -> [{ s: 1, tx, ty }]`: `tx = (path[0].win.x - win.x) * k`, `ty` likewise.
+  - `upscaleOf(win, box) -> number` = `box.w / win.w`.
+  - `cropProblems(crop, src, box) -> string[]`: aspect off by more than 1% (the lint text), outside the recording: `crop [x, y, w, h] runs outside the recording (<w>x<h>)`.
+  - `toClip(rect, screenCrop) -> rect`: recording pixels to clip pixels (subtract the `screens.crop` x and y).
+
+- [ ] **Step 1: Write the failing tests** in `tools/roughcut/test/reframe.test.mjs`
+
+```js
+const look = loadConfig(null).config.shorts
+const F = { width: 1080, height: 1920 }
+
+test('a 4K recording fills the frame from a 1215x2160 window, shown at 0.89x', () => {
+  const s = windowSize({ w: 3840, h: 2160 }, { w: 1080, h: 1920 }, { minTextPx: 36, upscaleWarn: 1.25 })
+  assert.equal(Math.round(s.w), 1215); assert.equal(s.h, 2160)
+  assert.equal(+upscaleOf({ w: s.w }, { w: 1080 }).toFixed(3), 0.889)
+})
+test('a 1080p recording needs 1.78x to fill the frame', () => {
+  const s = windowSize({ w: 1920, h: 1080 }, { w: 1080, h: 1920 }, { minTextPx: 36, upscaleWarn: 1.25 })
+  assert.equal(+(1080 / s.w).toFixed(2), 1.78)
+})
+test('small text narrows the window until it reaches 36 px, never past 1.25x', () => {
+  assert.equal(+windowSize({ w: 3840, h: 2160 }, { w: 1080, h: 1920 }, { textPx: 30, minTextPx: 36, upscaleWarn: 1.25 }).k.toFixed(2), 1.2)
+  assert.equal(windowSize({ w: 3840, h: 2160 }, { w: 1080, h: 1920 }, { textPx: 10, minTextPx: 36, upscaleWarn: 1.25 }).k, 1.25)
+  assert.equal(+windowSize({ w: 3840, h: 2160 }, { w: 1080, h: 1920 }, { zoom: 1.5, minTextPx: 36, upscaleWarn: 1.25 }).k.toFixed(3), 1.333)
+})
+test('the full frame anchors on the safe box centre', () => {
+  const a = anchorOf('full', { w: 1080, h: 1920 }, look.safeBox)
+  assert.equal(+a.ax.toFixed(3), 0.441); assert.equal(+a.ay.toFixed(3), 0.401)
+})
+test('follow holds inside the dead zone and moves once when the target leaves it', () => {
+  const t = (x) => ({ x, y: 1000, w: 120, h: 30 })
+  const p = followPath([{ t: 0, target: t(1800) }, { t: 0.5, target: t(1830) }, { t: 1, target: t(2600) }], { w: 3840, h: 2160 }, { w: 1215, h: 2160 }, { anchor: { ax: 0.441, ay: 0.401 }, deadZone: look.reframe.deadZone })
+  assert.deepEqual(p.map(x => x.move), [false, false, true])
+  assert.equal(p[0].win.x, p[1].win.x)
+})
+test('a target never found holds a centred window and says so; one at the edge clamps', () => { /* all null -> found false, win.x === (3840 - 1215) / 2; target at x 3800 -> win.x === 3840 - 1215 */ })
+test('fillFit and panCams lay the recording so the window fills the box and only pan', () => {
+  const win = { x: 1300, y: 0, w: 1215, h: 2160 }
+  const fit = fillFit({ w: 3840, h: 2160 }, win, { x: 0, y: 0, w: 1080, h: 1920 })
+  assert.equal(Math.round(fit.x), -1156); assert.equal(Math.round(fit.w), 3413)
+  const cams = panCams([{ win }, { win: { ...win, x: 1400 } }], 1080 / 1215)
+  assert.deepEqual(cams.map(c => c.s), [1, 1]); assert.equal(Math.round(cams[1].tx), -89)
+})
+test('stack boxes split the frame at the config split with the rule between', () => {
+  const v = viewBoxes(F, 'stack', look.look)
+  assert.deepEqual([v.top.h, v.rule.y, v.rule.h, v.bottom.y, v.bottom.h], [958, 958, 4, 962, 958])
+})
+test('crop problems: aspect and bounds', () => { /* [0,0,1000,1000] aspect; [3000,0,1215,2160] outside 3840x2160 */ })
+test('recording pixels become clip pixels under a screens crop', () => assert.deepEqual(toClip({ x: 500, y: 300, w: 10, h: 10 }, [400, 200, 800, 600]), { x: 100, y: 100, w: 10, h: 10 }))
+```
+
+- [ ] **Step 2: Run them and see them fail**
+
+Run: `cd ~/Desktop/web/youtube/yt-worktrees/shorts && node --test tools/roughcut/test/reframe.test.mjs`
+Expected: FAIL (module not found).
+
+- [ ] **Step 3: Implement** `tools/roughcut/lib/reframe.mjs` as specified. The dead zone is the rect of `deadZone.w * win.w` by `deadZone.h * win.h` centred on the anchor point inside the window.
+
+- [ ] **Step 4: Run them and see them pass**
+
+Run: `cd ~/Desktop/web/youtube/yt-worktrees/shorts && node --test tools/roughcut/test/reframe.test.mjs`
+Expected: PASS.
+
+- [ ] **Step 5: Commit**
+
+```bash
+cd ~/Desktop/web/youtube/yt-worktrees/shorts && git add tools/roughcut/lib/reframe.mjs tools/roughcut/test/reframe.test.mjs && git commit -m "Reframe maths: window size, follow path with a dead zone, fill fit and pan cameras"
+```
+
+---
+
+### Task 3: Follow and crop through `yt cut focus`
+
+**Files:**
+- Modify: `tools/roughcut/focus.mjs` (`nameOf` extra includes `frame`; the job loop at :278 runs for `b.fx || b.frame`; the plan loop at :345 builds the reframe; the report line at :427)
+- Modify: `tools/roughcut/beat.mjs` (`--stills` also writes `<name>@window.png` for a reframe beat)
+- Test: `tools/roughcut/test/reframe-focus.test.mjs`, `tools/motion/test/hf-reframe-render.test.mjs`
+
+**Interfaces:**
+- Consumes: Task 2's functions; `plan`, `readFx`, `toFrame` from `lib/focus.mjs`; the Focus scene unchanged.
+- Produces:
+  - `reframePlan({ fx, samples, src: { w, h }, frame, beatFrame, shorts, planFn = plan, planOpts })` (`shorts` is `config.shorts`: safe box, reframe, look) -> { fit, samples, reframe }` exported from `focus.mjs` (pure apart from `planFn`). Step one runs `planFn` with `fit = { x: 0, y: 0, w: src.w, h: src.h }`, view `src.w x src.h` and `zoom: false` to get each sample's target in clip pixels; step two picks the window (`windowSize` with the median target height as `textPx`, then `followPath`, or the fixed `crop`), runs `planFn` again with `fillFit` and the frame size and `zoom: false`, and sets every sample's `cam` from `panCams`. `reframe` is `{ mode, windows: [{ t, x, y, w, h, move }], upscale, found, sharp }` in recording pixels.
+  - Focus props of a reframe beat: `fit`, `samples` (with pan cams), `reframe`, and no `fade`, `stage`, `topBand` or `drift`.
+  - `windowStillArgs(frameJpg, windows, out) -> string[]`: ffmpeg args drawing each distinct window as a `drawbox` (first 6 px, later ones 3 px, colour `0x3ad6ff`).
+  - Report line: `window follow 1215x2160, 2 moves (3.5 s, 6.0 s), x0.89` or `window crop 1215x2160 at 400,0, x0.89`, plus `TARGET NOT FOUND` when `found` is false.
+
+Rules:
+- A crop rect out of the recording fails the beat with `cropProblems`' text and `beatWhere`.
+- A landscape cut never enters `reframePlan`; its shots.json is byte for byte the same.
+
+- [ ] **Step 1: Write the failing tests** in `tools/roughcut/test/reframe-focus.test.mjs`
+
+```js
+// planFn: the real plan() over samples made from FAKE boxes, no ffmpeg
+test('reframePlan follow: pan cameras only, the target at the safe box centre, window in recording pixels', () => {
+  const samples = [0, 0.5, 1].map(t => ({ t, lines: [{ text: 'TIMER 10', box: [0.45, 0.4, 0.05, 0.015] }] }))
+  const r = reframePlan({ fx: readFx({ target: 'TIMER' }), samples, src: { w: 3840, h: 2160 }, frame: { width: 1080, height: 1920 }, beatFrame: { mode: 'follow' }, shorts: cfg.shorts })
+  assert.ok(r.samples.every(s => s.cam.s === 1))
+  const t = r.samples[0].target
+  assert.ok(Math.abs(t.x + t.w / 2 - 476.5) < 2 && Math.abs(t.y + t.h / 2 - 770) < 2)
+  assert.equal(r.reframe.mode, 'follow'); assert.equal(r.reframe.found, true)
+})
+test('reframePlan crop: one window, its upscale, no moves', () => { /* crop [1300, 0, 1215, 2160] -> windows.length 1, upscale 0.889 */ })
+test('a follow target never found keeps a centred window and the report says TARGET NOT FOUND', () => {})
+test('a crop outside the recording names the beat, the rect and the size', () => {})
+test('a landscape cut writes the same shots.json as before', () => {
+  // the focus-plan.test.mjs fixture with --plan; compare JSON to the run on main's code path (a saved expectation in the test)
+})
+```
+
+In `tools/motion/test/hf-reframe-render.test.mjs` (skip like `hf-focus-render.test.mjs`, timeout 600000): make a 3840x2160 2 s clip with `testsrc2` and a 40 px grid `drawgrid`, render one Focus shot through `tools/motion/render.mjs --final` with the props `reframePlan` gives for `crop [1300, 0, 1215, 2160]` at 1080x1920, then:
+
+```js
+assert.deepEqual(probeSize(out), { width: 1080, height: 1920 })
+// the same window cut by ffmpeg: crop=1215:2160:1300:0,scale=1080:1920:flags=lanczos
+assert.ok(ssimOf(frameAt(out, 1), frameAt(ffmpegCrop, 1)) >= 0.9, 'the reframe is as sharp as an ffmpeg crop of the same window')
+```
+
+Use `ssim` from `tools/roughcut/lib/qa-pixels.mjs` with `{ w: 540, h: 960 }`.
+
+- [ ] **Step 2: Run them and see them fail**
+
+Run: `cd ~/Desktop/web/youtube/yt-worktrees/shorts && node --test tools/roughcut/test/reframe-focus.test.mjs`
+Expected: FAIL (`reframePlan` is not exported).
+
+- [ ] **Step 3: Implement** `reframePlan`, its call in the plan loop, the props, the report line, `windowStillArgs` and the `--stills` window picture in `beat.mjs` (the first OCR sample jpg of the beat is the frame). `--plan` prints the window lines and stops as today.
+
+- [ ] **Step 4: Run the unit tests, then the real render**
+
+Run: `cd ~/Desktop/web/youtube/yt-worktrees/shorts && node --test tools/roughcut/test/reframe-focus.test.mjs tools/roughcut/test/focus-plan.test.mjs && taskpolicy -c background node --test tools/motion/test/hf-reframe-render.test.mjs`
+Expected: PASS. If the SSIM is under 0.9, the browser scaled a small picture up: stop and report to the lead with the SSIM and a still of each, since Ruling 1 then needs another way (do not lower the bar).
+
+- [ ] **Step 5: Commit**
+
+```bash
+cd ~/Desktop/web/youtube/yt-worktrees/shorts && git add tools/roughcut tools/motion/test/hf-reframe-render.test.mjs && git commit -m "yt cut focus reframes portrait beats: follow and crop windows drawn by the Focus shot as pans at full resolution"
+```
+
+---
+
+### Task 4: Stack
+
+**Files:**
+- Modify: `tools/motion/hf/Focus/scene.mjs` (pull the layers into `focusLayers`)
+- Create: `tools/motion/hf/Stack/scene.mjs`
+- Modify: `tools/motion/lib/props.mjs` (`HF_CHECKS.Stack`), the composition registry the renderer reads (wherever `Focus` is registered)
+- Modify: `tools/roughcut/focus.mjs` (a stack beat plans both panels and emits one `Stack` shot)
+- Modify: `tools/roughcut/lib/short-lint.mjs` (the same-moment warning, Ruling 17)
+- Test: `tools/motion/test/hf-stack.test.mjs`, `tools/roughcut/test/reframe-focus.test.mjs`, `tools/roughcut/test/frame-lint.test.mjs`
+
+**Interfaces:**
+- Consumes: `reframePlan` (Task 3), `viewBoxes` (Task 2).
+- Produces:
+  - `focusLayers(props, ctx, { prefix = '', box = { x: 0, y: 0, w: W, h: H } }) -> { html, sound | null }` in `hf/Focus/scene.mjs`; `build` calls it with no options and its page HTML is byte for byte today's (pinned by `hf-focus.test.mjs`).
+  - `Stack` props: `{ top: <Focus props>, bottom: <Focus props, mute: true>, rule: { y, h }, format }`. The page: the backdrop, the top panel's layers in `box = top`, a `#2a2a2a` rule (`var(--c-line)`), the bottom panel's layers in `box = bottom`, each panel `overflow:hidden`. Sound: the top panel's.
+  - `stackTimes(raw, beat, { probe = probeCreation }) -> { top: Date | null, bottom: Date | null }` in `short-lint.mjs` (a panel's start: `creation_time` plus its `in`).
+  - Lint warnings: `the stack panels are <n> s apart in real time (top <hh:mm:ss>, bottom <hh:mm:ss>); both should show the same moment, or say why in frame.apart` and `cannot tell whether the stack panels show the same moment (no recording time on <file>); check by eye, or say why in frame.apart`. With `frame.apart` set: one note line `stack panels apart on purpose: <why>`.
+
+- [ ] **Step 1: Write the failing tests**
+
+`tools/motion/test/hf-stack.test.mjs`:
+
+```js
+test('Focus page HTML is unchanged by the layer split', async () => { /* build() of the pinned Focus props equals the saved HTML of before the change */ })
+test('Stack draws two windows, one rule in the line colour, and only the top sound', async () => {
+  const { files, sound } = await buildStack(stackProps(), ctx)
+  const html = files['index.html']
+  assert.equal((html.match(/<video /g) ?? []).length, 2)
+  assert.match(html, /top:958px;[^"]*height:4px;[^"]*background:var\(--c-line\)/)
+  assert.deepEqual(sound, { media: 'top', rate: 1 })
+  assert.doesNotMatch(html, /box-shadow|grain/)
+})
+```
+
+In `reframe-focus.test.mjs`: a stack beat (top `crop`, bottom `follow` with `target: 'TIMER'`) gives one shot with `composition: 'Stack'`, `props.top.fit` inside `top` box, `props.bottom.mute === true`.
+
+In `frame-lint.test.mjs`: `stackTimes` with a `probe` stub: 1 s apart passes; 30 s apart warns `/30 s apart in real time/`; probe null warns `/cannot tell/`; `apart: 'the build log is later'` gives the note and no warning.
+
+- [ ] **Step 2: Run them and see them fail**
+
+Run: `cd ~/Desktop/web/youtube/yt-worktrees/shorts && node --test tools/motion/test/hf-stack.test.mjs tools/roughcut/test/reframe-focus.test.mjs tools/roughcut/test/frame-lint.test.mjs`
+Expected: FAIL.
+
+- [ ] **Step 3: Implement** the split, the scene, its prop checks (both panels need `video`, `fit`, `samples`), the focus wiring (the bottom panel cuts its own clip from `bottom.src`/`bottom.in` for the beat's `dur`, its own OCR and plan, `toClip` for its rects) and the lint warning. Run `hf-focus.test.mjs` too: its pins must not move.
+
+- [ ] **Step 4: Run the tests and one real stack still**
+
+Run: `cd ~/Desktop/web/youtube/yt-worktrees/shorts && node --test tools/motion/test/hf-stack.test.mjs tools/motion/test/hf-focus.test.mjs tools/roughcut/test/reframe-focus.test.mjs tools/roughcut/test/frame-lint.test.mjs`
+Expected: PASS.
+
+- [ ] **Step 5: Commit**
+
+```bash
+cd ~/Desktop/web/youtube/yt-worktrees/shorts && git add tools/motion tools/roughcut && git commit -m "Stack: two real panels on one backdrop with a rule between, the result above the process; lint checks they show the same moment"
+```
+
+---
+
+### Task 5: The portrait design box, portrait Card and Lines
+
+**Files:**
+- Modify: `tools/motion/hf/_shared/kit.mjs` (`designOf`, `kitPage`)
+- Modify: `tools/motion/lib/shots.mjs` (`shotProps` adds `portrait`; no section `rules` on a portrait frame)
+- Modify: `tools/motion/hf/Card/scene.mjs`, `tools/motion/hf/Lines/scene.mjs` (a portrait branch)
+- Modify: `tools/motion/lib/props.mjs` (`HF_CHECKS.Card`/`Lines` refuse heading, more than 3 words and the devices on a portrait frame, the same texts as Task 1's lint)
+- Test: `tools/motion/test/hf-portrait.test.mjs`
+
+**Interfaces:**
+- Produces:
+  - `DESIGN_PORTRAIT = { w: 1080, h: 1920 }`; `designOf({ width, height }) -> DESIGN | DESIGN_PORTRAIT` (portrait when `height > width`). `kitPage` uses it: the box is 1080x1920, scale `min(w / 1080, h / 1920)` (1 at 1080x1920, 0.5 at 540x960). Landscape page HTML unchanged.
+  - `portraitOf(config) -> { safeBox, captionBand, look }` from `config.shorts`; `shotProps` adds `portrait: portraitOf(config)` only when `format.height > format.width`, so a landscape shot's props (and render key) are unchanged.
+  - `cardLayout(props, portrait, ratio) -> { card: rect, lines: [{ x, y, w, size }] }` and `linesLayout(props, portrait, ratio) -> { lines: [...] }` exported from the scenes, in portrait design units. Card: the card is the safe box (`x0..x1`, `y0..y1`) inset by nothing, text stacked inside it with `look.card.padX/padY`, font capped at `look.card.maxFontPx`, centred. Lines: left aligned at `safeBox.x0 + look.card.padX`, width to `safeBox.x1 - look.card.padX`, stacked and vertically centred in the safe box, font capped at `look.lines.maxFontPx`, `look.lines.gap`. One size per element. No heading.
+
+- [ ] **Step 1: Write the failing tests** in `tools/motion/test/hf-portrait.test.mjs`
+
+```js
+test('a portrait frame gets the 1080x1920 design box at scale 1, a draft at 0.5; a landscape page is unchanged', () => {
+  assert.match(kitPage({ ...ctx, width: 1080, height: 1920 }), /#design\{position:absolute;left:0px;top:0px;width:1080px;height:1920px;transform:scale\(1\)/)
+  assert.match(kitPage({ ...ctx, width: 540, height: 960 }), /transform:scale\(0\.5\)/)
+  assert.equal(kitPage(landscapeCtx), savedLandscapePage)
+})
+test('shotProps adds portrait only on a portrait frame and never section rules there', () => {})
+test('a portrait Card sits in the safe box with every line inside it', () => {
+  const p = portraitOf(cfg)
+  const l = cardLayout({ lines: [{ text: 'It boots' }] }, p, ratio)
+  assert.deepEqual([l.card.x, l.card.y, l.card.x + l.card.w, l.card.y + l.card.h], [65, 290, 888, 1250])
+  for (const x of l.lines) assert.ok(x.x >= 65 && x.x + x.w <= 888 && x.size <= 132)
+})
+test('portrait Lines: left aligned in the safe box, one size, at most 3 words', () => {})
+test('portrait Card and Lines refuse a heading, a fourth word and the 06 devices', () => {})
+test('a changed config look moves the card: the layout reads config, not literals', () => {
+  const p = portraitOf({ shorts: { ...cfg.shorts, safeBox: { x0: 100, x1: 900, y0: 300, y1: 1200 } } })
+  assert.equal(cardLayout({ lines: [{ text: 'x' }] }, p, ratio).card.x, 100)
+})
+```
+
+- [ ] **Step 2: Run them and see them fail**
+
+Run: `cd ~/Desktop/web/youtube/yt-worktrees/shorts && node --test tools/motion/test/hf-portrait.test.mjs`
+Expected: FAIL.
+
+- [ ] **Step 3: Implement** as specified. Card's flat card is `surfaceHtml(card, { level: 2, radius: look.card.radius, ... })` with the 06 look's flat panel; no entrance bounce (keep the existing `card` entrance values).
+
+- [ ] **Step 4: Run them and the existing scene pins**
+
+Run: `cd ~/Desktop/web/youtube/yt-worktrees/shorts && node --test tools/motion/test/hf-portrait.test.mjs tools/motion/test/hf-card.test.mjs tools/motion/test/hf-lines.test.mjs tools/motion/test/hf-06.test.mjs`
+Expected: PASS, the existing pins unchanged.
+
+- [ ] **Step 5: Commit**
+
+```bash
+cd ~/Desktop/web/youtube/yt-worktrees/shorts && git add tools/motion && git commit -m "Portrait design box: Card and Lines lay out inside the phone safe box from config shorts"
+```
+
+---
+
+### Task 6: Spike: can HyperFrames render the captions overlay with alpha?
+
+**Files:**
+- Modify: `tools/motion/lib/hf.mjs` (`renderProject` takes `format = 'mp4' | 'mov'`)
+- Modify: `tools/motion/hf/_shared/stage.mjs` (`page` takes `transparent`), `tools/motion/hf/_shared/kit.mjs` (`kitPage` passes `transparent`)
+- Test: `tools/motion/test/hf-alpha.test.mjs`
+- Modify (the result): `config/defaults.json` `shorts.look.captions.engine`, and the "Captions engine spike result" section at the end of this plan
+
+**Interfaces:**
+- Produces:
+  - `renderProject({ ..., format = 'mp4' })`: `mov` adds `--format mov` (ProRes 4444 with alpha, per `hyperframes render --help` in 0.9.40) and writes `<out>.mov`; the "mute and cut" copy keeps `-c:v copy` and drops `-movflags +faststart` for mov.
+  - `page(ctx, { transparent = false })`: `html,body{background:transparent}` and `#root` with no backdrop when true. `kitPage(ctx, { transparent })` skips the grid and grain too.
+
+- [ ] **Step 1: Write the test** in `tools/motion/test/hf-alpha.test.mjs` (skip when the engine is missing, timeout 300000)
+
+```js
+test('a transparent kit page renders as ProRes 4444 with real alpha', async () => {
+  // a 1 s, 1080x1920, 30 fps page: transparent, one #1a1a1a box 400x200 at the centre with the word "alpha" in Martian Mono
+  renderProject({ dir, out, width: 1080, height: 1920, fps: 30, seconds: 1, format: 'mov', quality: 'draft' })
+  assert.match(probe(out, 'stream=pix_fmt'), /yuva444p/)
+  const px = rgbaAt(out, 0.5) // ffmpeg -ss 0.5 -frames:v 1 -pix_fmt rgba -f rawvideo
+  assert.equal(px(10, 10).a, 0, 'a corner is fully transparent')
+  const c = px(540, 960 - 80)
+  assert.equal(c.a, 255); assert.ok(Math.abs(c.r - 26) <= 3 && Math.abs(c.g - 26) <= 3 && Math.abs(c.b - 26) <= 3)
+})
+```
+
+- [ ] **Step 2: Implement the two options, then run the spike**
+
+Run: `cd ~/Desktop/web/youtube/yt-worktrees/shorts && taskpolicy -c background node --test tools/motion/test/hf-alpha.test.mjs`
+
+- [ ] **Step 3: Decide and record**
+
+- PASS: keep `engine: "hyperframes"`. Task 7 builds the HyperFrames overlay.
+- FAIL (no alpha, a black corner, or no mov): set `engine: "libass"`, keep the test as `test.skip` with the reason in its title, and Task 7 builds the libass overlay. Libass draws the variable Martian Mono at its default width, not SemiExpanded: say so in the result.
+
+Append under "Captions engine spike result" at the end of this plan: the date, PASS or FAIL, the `pix_fmt`, the two pixel values, and the engine picked.
+
+- [ ] **Step 4: Commit**
+
+```bash
+cd ~/Desktop/web/youtube/yt-worktrees/shorts && git add tools/motion config/defaults.json workspace/features/shorts/plan.md && git commit -m "Captions spike: HyperFrames renders a transparent page as ProRes 4444 (result and engine in the plan)"
+```
+
+(Word the message by the result, for example "...does not keep alpha, captions use libass".)
+
+---
+
+### Task 7: Short captions: word chunks, the overlay, the track
+
+**Files:**
+- Create: `tools/audio/lib/chunks.mjs`
+- Modify: `tools/audio/lib/final-captions.mjs` (`split` and `skipBeats` options)
+- Modify: `tools/audio/audio.mjs` (`captions` on a portrait cut writes `captions.srt` and `captions.json`)
+- Create: `tools/motion/lib/captions-layout.mjs`, `tools/motion/hf/Captions/scene.mjs` (HyperFrames engine) or `assArgs` in `tools/roughcut/lib/captions.mjs` (libass engine), by Task 6's result
+- Modify: `tools/roughcut/lib/captions.mjs` (`shortCaptionOverlay`), `tools/roughcut/build-timeline.mjs:299-301` (a portrait cut uses it)
+- Test: `tools/audio/test/chunks.test.mjs`, `tools/audio/test/final-captions.test.mjs`, `tools/motion/test/captions-layout.test.mjs`, `tools/roughcut/test/short-captions.test.mjs`
+
+**Interfaces:**
+- Produces:
+  - `chunkWords(words: [{ word, start, end }], { wordsPerChunk, maxWords, minSec, holdSec }) -> [{ start, end, words: [string] }]`: chunks of `wordsPerChunk` words; a chunk shorter than `minSec` takes the next word while it has fewer than `maxWords`; a chunk ends at the next chunk's start or its last word's end plus `holdSec`, whichever is first.
+  - `finalCaptions(words, raw, read, spans, { ..., split = splitCaptions, skipBeats = new Set() })`: words on a skipped beat (1-based) go to `dropped` with `why: 'designed beat'`; `split` replaces `splitCaptions` per group. With defaults it returns exactly today's result.
+  - `shortCues(words, raw, read, spans, opts, look) -> { cues: [{ start, end, words: [{ text, accent }] }], dropped }`: `finalCaptions` with `chunkWords`, `skipBeats` = the beats whose motion shot is a Card or Lines, `accent` true on the beat's `emphasis` word, and the first cue's start set to 0 when it is at most `look.firstAtMaxSec`.
+  - `captionBoxes(cue, look, safeBox, band, ratio = FONT_RATIO.mono) -> [{ x, y, w, h }]` in frame pixels (`look` is `shorts.look.captions`), the card first then each text row: centred on x 540, width at most `2 * (safeBox.x1 - 540)`, at most `look.maxRows` rows of `look.fontPx * look.lineHeight`, plus `padX`/`padY`, vertically centred in the band (Ruling 10). Glyph width is `ratio * fontPx`; the scene passes the 06 look's Martian Mono ratio (`ratioOf`).
+  - HyperFrames engine: `Captions` props `{ cues, look, safeBox, band, format }`; a transparent page (Task 6), one flat `var(--c-panel)` card per cue drawn from `captionBoxes`, Martian Mono weight `look.weight` in `var(--c-ink)`, the accent word in `var(--c-accent)`, each cue on at its start frame and off at its end frame, no fade, no motion.
+  - libass engine: `assArgs(cues, look, safeBox, band, frame, out)` writing an `.ass` with one style (`Martian Mono`, `fontsdir` = `tools/motion/hf/_shared/fonts`, `BorderStyle=3`, back colour #1a1a1a, `\pos` from `captionBoxes`) and the same ProRes 4444 call as `captionArgs`.
+  - `shortCaptionOverlay(jsonFile, sec, config, out) -> { file, sec, width, height, fps, fresh }`, cached by a key of the json text, the length, the look values and the engine, like `captionOverlay`.
+
+- [ ] **Step 1: Write the failing tests**
+
+`tools/audio/test/chunks.test.mjs`:
+
+```js
+const L = loadConfig(null).config.shorts.look.captions
+const w = (word, start, end) => ({ word, start, end })
+test('one word a chunk, each up until the next starts', () => {
+  assert.deepEqual(chunkWords([w('It', 0, 0.3), w('failed', 0.35, 0.8), w('fast.', 0.85, 1.3)], L).map(c => [c.words.join(' '), c.start, c.end]), [['It', 0, 0.35], ['failed', 0.35, 0.85], ['fast.', 0.85, 1.3]])
+})
+test('a word under 0.25 s takes the next one, never past 3 words', () => {})
+test('a chunk with a long pause after it stays 0.6 s past its word, not until the next', () => {})
+```
+
+`tools/audio/test/final-captions.test.mjs`: with no new options the result `deepEqual`s a saved run on the existing fixture; `skipBeats: new Set([2])` drops beat 2's words with `why: 'designed beat'`.
+
+`tools/roughcut/test/short-captions.test.mjs`:
+
+```js
+test('the hook chunk starts at frame 0 when its first word is at 0.25 s', () => { /* shortCues(...).cues[0].start === 0 */ })
+test('the emphasis word is the only accent', () => {})
+test('words said over a Card beat are left out and reported', () => {})
+test('yt audio captions on a Short writes captions.srt and captions.json in the Short folder', () => {})
+test('a landscape cut still gets the libass overlay with the same args as before', () => { /* captionArgs golden */ })
+```
+
+`tools/motion/test/captions-layout.test.mjs`:
+
+```js
+test('a caption card stays inside the safe box and the band', () => {
+  const s = loadConfig(null).config.shorts
+  for (const text of ['It', 'failed', 'nine seconds flat', 'decompilation']) {
+    const [card] = captionBoxes({ words: text.split(' ').map(t => ({ text: t })) }, s.look.captions, s.safeBox, s.captionBand)
+    assert.ok(card.x >= 65 && card.x + card.w <= 888 && card.y >= 700 && card.y + card.h <= 1000, text)
+  }
+})
+test('one word is centred on x 540', () => {})
+```
+
+If the HyperFrames engine was picked, add to `tools/motion/test/hf-alpha.test.mjs` one real 2 s render of `Captions` with two cues: frame at 0.2 s has the card's pixels at `captionBoxes` and alpha 0 outside; frame after the last cue is fully transparent.
+
+- [ ] **Step 2: Run them and see them fail**
+
+Run: `cd ~/Desktop/web/youtube/yt-worktrees/shorts && node --test tools/audio/test/chunks.test.mjs tools/audio/test/final-captions.test.mjs tools/roughcut/test/short-captions.test.mjs tools/motion/test/captions-layout.test.mjs`
+Expected: FAIL.
+
+- [ ] **Step 3: Implement** the chunks, the options, `shortCues`, the layout, the engine Task 6 picked, `shortCaptionOverlay` and the `build-timeline` switch (`config.timeline.height > config.timeline.width` and `captions.json` next to the srt). Its line says `captions: <file> on track V2 (Short chunks, <engine>)`.
+
+- [ ] **Step 4: Run the tests**
+
+Run: `cd ~/Desktop/web/youtube/yt-worktrees/shorts && node --test tools/audio/test/chunks.test.mjs tools/audio/test/final-captions.test.mjs tools/roughcut/test/short-captions.test.mjs tools/motion/test/captions-layout.test.mjs && taskpolicy -c background node --test tools/motion/test/hf-alpha.test.mjs`
+Expected: PASS.
+
+- [ ] **Step 5: Update `docs/how-to/make-shorts.md`**: captions (chunks, emphasis, not over a Card or Lines, the two files, the engine).
+
+- [ ] **Step 6: Commit**
+
+```bash
+cd ~/Desktop/web/youtube/yt-worktrees/shorts && git add tools docs/how-to/make-shorts.md && git commit -m "Short captions: one word at a time from the real voice, a flat card in the caption band, on its own track"
+```
+
+---
+
+### Task 8: The vertical look sheet, then the owner gate
+
+**Files:**
+- Create: `tools/roughcut/shorts-look.mjs`
+- Test: `tools/roughcut/test/shorts-look.test.mjs` (the pure parts: spec reading, the cut list it writes, the ladder sizes)
+
+**Interfaces:**
+- Consumes: everything from Tasks 1 to 7, through `yt cut focus`, `yt motion render` and `shortCaptionOverlay`.
+- Produces: `node tools/roughcut/shorts-look.mjs --spec <file> [--out <dir>]`. The spec file (JSON, not committed):
+
+```json
+{
+  "follow": { "file": "<recording>", "in": 2, "dur": 3, "target": "<a short word on screen>" },
+  "crop":   { "file": "<game recording>", "in": 5, "dur": 2, "crop": [x, y, w, h], "sharp": true },
+  "stack":  { "top": { "file": "<game>", "in": 5, "crop": [x, y, w, h], "sharp": true }, "bottom": { "file": "<terminal>", "in": 2, "target": "<word>" }, "dur": 3 },
+  "card":   "<2 or 3 real words>",
+  "lines":  ["<word>", "<word>", "<word>"],
+  "caption": "<one real sentence of the long video's voiceover>",
+  "ladder": { "file": "<terminal recording>", "at": 3 }
+}
+```
+
+What it writes under `--out` (default `~/Movies/yt/_stage-sheet/shorts-look/`):
+- `video/`: `video.json` (output under `--out/build`), `look.json` (a 1080x1920 30 fps portrait list: follow, crop, stack, a Card beat, a Lines beat), `motion.json`.
+- `stills/<shot>.png`: one 1080x1920 final still per shot, with the caption chunk of that moment laid over it.
+- `look-clip.mp4`: the five beats in order with the captions overlay, 1080x1920, x264 `-preset veryfast -crf 18 -threads 6`, about 12 s.
+- `sheet.png`: the stills side by side at 540x960, for the desktop.
+- `phone/ladder.png`: 1080x1920; one real line of terminal text (OCR finds it in the ladder recording's frame at `at`) scaled so its OCR line box is 24, 30, 36, 42, 48 and 56 px, top to bottom, each with its number in small plain text at the left edge.
+- `phone/look-clip.mp4`: a copy of the clip, for the phone.
+- `notes.txt`: the config values used (`shorts.safeBox`, `captionBand`, `reframe`, `look`), the spec's sources by file name only, and Ruling 21's sentence.
+
+- [ ] **Step 1: Write the tests** (pure): the written `look.json` lints clean (no problems) with `frame` on every footage beat; the ladder heights are `[24, 30, 36, 42, 48, 56]` and the scale for a 30 px box at 36 is 1.2.
+
+- [ ] **Step 2: Implement** the script. Every ffmpeg call `-threads 6`; the script itself refuses to start while OBS records (`isRecording`), like `yt build`.
+
+- [ ] **Step 3: Write the spec and render the sheet**
+
+Pick from `~/Desktop/web/youtube/nes-rebuild/video/raw/demo/`: `wrap-1.mp4` (4112x2308, the follow and the stack bottom and the ladder), `mesen-1.mp4` (1024x1012, the crop and the stack top, `sharp`). Extract one frame of each first (`ffmpeg -ss 3 -i <file> -frames:v 1 <scratch>/f.png`) and look at it to choose the target word and the 9:16 crop. The caption sentence is one sentence from `nes-rebuild/video/ep1/voiceover.txt`. Write the spec to the scratchpad, not the repo. Then:
+
+Run: `pgrep -fl 'ffmpeg|hyperframes|chrome-headless'` (wait while another job runs), then `cd ~/Desktop/web/youtube/yt-worktrees/shorts && taskpolicy -c background node tools/roughcut/shorts-look.mjs --spec <scratchpad>/look-spec.json`
+Expected: every file above exists; `ffprobe` gives 1080x1920 at 30/1 for the clip; look at every still yourself before sending (text inside the safe box, nothing letterboxed, no private text: if any shows, fix with `fx.hide` in the spec and rerun).
+
+- [ ] **Step 4: Commit the script**
+
+```bash
+cd ~/Desktop/web/youtube/yt-worktrees/shorts && git add tools/roughcut/shorts-look.mjs tools/roughcut/test/shorts-look.test.mjs && git commit -m "The Shorts look sheet: stills, a clip and a phone text ladder from real recordings"
+```
+
+- [ ] **Step 5: Owner gate (STOP)**
+
+Send the lead this, word for word with the real numbers filled in, and wait for the owner's answer:
+
+```
+The vertical look sheet is ready for your yes. Nothing is published.
+Folder: ~/Movies/yt/_stage-sheet/shorts-look/
+1. Open sheet.png: follow crop, fixed crop, stack, Card, Lines, each with a caption chunk.
+2. Play look-clip.mp4 (12 s).
+3. On your phone: AirDrop phone/ladder.png and phone/look-clip.mp4, open each full screen, hold the phone as you watch Shorts.
+   Which is the smallest line on the ladder you can read easily: 24, 30, 36, 42, 48 or 56?
+Please answer: yes to the look, or what to change (caption size, card, position, stack split, card size), and the ladder number.
+Values now: caption 72 px Martian Mono bold on a flat #1a1a1a card in y 700 to 1000, one word at a time; stack split 50/50 with a 4 px rule; min text 36 px.
+```
+
+While waiting, Tasks 9 and 12 may go ahead (they do not depend on the look; if Task 12 runs first it creates `qa-shorts.mjs` and the `shortsChecks` hook). Tasks 10, 11 and 13 wait for the answer.
+
+- Yes: write "Look sheet verdict" at the end of this plan with the date and the owner's words; set `shorts.reframe.minTextPx` to the ladder number and its `why` to "owner's phone test, <date>"; drop "provisional until then" from `shorts.look.why`. Commit (`git commit -m "Shorts look approved by the owner; minimum text height from the phone test"`).
+- Changes: edit only `config/defaults.json` `shorts.look` / `shorts.reframe`, rerun Step 3, send the same message again. A change that config cannot express (a new element, another font) goes to the lead before any code.
+
+---
+
+### Task 9: Line vs picture, honesty and privacy on the vertical renders
+
+**Files:**
+- Create: `tools/roughcut/lib/render-text.mjs`
+- Modify: `tools/roughcut/lib/picture.mjs` (`linePicture` takes `portrait`)
+- Modify: `tools/roughcut/cut.mjs:301-314` (honesty reads render text on a portrait cut)
+- Modify: `tools/audio/audio.mjs` (`picture`: `footageText` reads the vertical render of a portrait beat)
+- Modify: `tools/roughcut/build.mjs` (`buildSteps`: focus before honesty on a portrait cut, Ruling 12)
+- Test: `tools/roughcut/test/render-text.test.mjs`, `tools/roughcut/test/picture.test.mjs`, `tools/roughcut/test/build.test.mjs`, `tools/roughcut/test/qa-final-scan.test.mjs`
+
+**Interfaces:**
+- Produces:
+  - `renderTextByBeat({ config, raw, file, step, sample = sampleText }) -> Promise<{ [beat: number]: string | null }>`: for each portrait footage beat, the OCR text of the render `pickFocus` gives, sampled every `audio.pictureSync.ocrStepSec`, cached in `<output>/focus/render-ocr-cache.json`; `null` when the beat has no render.
+  - `linePicture(cut, { config, ocrByBeat, shots, portrait = false })`: on a portrait cut, a beat with `frame` counts only `numbersShown`, the shot text and its render text, never `verify` or `fx.target` (they were read on the 16:9 source). A beat whose render text is `null`: `beat N "<label>" at m:ss.s: no vertical render to check the line against; run yt cut focus` (Ruling 13).
+  - `yt audio picture` on a portrait beat: `footageText` samples the render at `t - b.start` (render seconds); no render is the same error.
+  - `buildSteps(cutFile, { config, ... })`: when `config.timeline.height > config.timeline.width`, `focus` sits before `honesty`. A landscape list is unchanged (deepEqual test).
+
+- [ ] **Step 1: Write the failing tests**
+
+```js
+// picture.test.mjs
+test('a number the 16:9 source showed but the vertical crop cut out fails on a portrait cut', () => {
+  const cut = { width: 1080, height: 1920, beats: [{ label: 'Win', src: 'A', in: 0, dur: 3, frame: { mode: 'follow' }, verify: ['42 tests'], voice: 'All 42 tests passed.' }] }
+  assert.equal(linePicture(cut, { config, ocrByBeat: { 1: '42 tests' } }).length, 0)
+  assert.match(linePicture(cut, { config, ocrByBeat: { 1: 'tests passed' }, portrait: true }).join('\n'), /42/)
+})
+test('no vertical render is an error with the fix', () => {})
+// build.test.mjs
+test('a portrait cut runs focus before honesty; a landscape cut keeps its order', () => {})
+// render-text.test.mjs (fake OCR through YT_OCR_BIN, a 2 s 540x960 clip as the render)
+test('render text is read from the render the timeline picks and cached', () => {})
+// qa-final-scan.test.mjs
+test('a leak word readable only in the vertical crop is flagged on the portrait preview', () => {
+  // the existing leak fixture at 1080x1920 with FAKE_OCR_LEAK_FROM: privacy-leak error on that beat
+})
+```
+
+- [ ] **Step 2: Run them and see them fail**
+
+Run: `cd ~/Desktop/web/youtube/yt-worktrees/shorts && node --test tools/roughcut/test/render-text.test.mjs tools/roughcut/test/picture.test.mjs tools/roughcut/test/build.test.mjs tools/roughcut/test/qa-final-scan.test.mjs`
+Expected: FAIL.
+
+- [ ] **Step 3: Implement** as specified.
+
+- [ ] **Step 4: Run them**
+
+Run: the same command. Expected: PASS.
+
+- [ ] **Step 5: Commit**
+
+```bash
+cd ~/Desktop/web/youtube/yt-worktrees/shorts && git add tools && git commit -m "Line vs picture, honesty and privacy read the vertical renders of a portrait cut"
+```
+
+---
+
+### Task 10: QA reads a portrait cut right: plan pixels, headings, caption band, portrait strips
+
+Waits for the owner's yes in Task 8 (the strips are cut from the approved renders).
+
+**Files:**
+- Modify: `tools/roughcut/lib/qa-config.mjs` (`qaForCut(config, frame)`; `look.refW/refH` reshaped on a portrait frame)
+- Modify: `tools/roughcut/lib/qa-plan.mjs` (`planScale(frame)`, Ruling 15; reframe samples' pans are not drift)
+- Modify: `tools/roughcut/lib/qa-camera.mjs` (`linesInCaptionZone` takes a band `{ top, bottom }`)
+- Modify: `tools/roughcut/lib/qa-heading.mjs` (a portrait shot has no heading: skipped)
+- Modify: `tools/roughcut/lib/ref-strip.mjs` (`stripFile(scene, { portrait })` reads `<scene>.portrait.hyperframes.json`)
+- Modify: `tools/roughcut/qa.mjs:238-242` (`th = qaForCut(config, frame)`), `:836` (portrait strips instead of the skip)
+- Create: `skills/motion-craft/refs/card.portrait.hyperframes.json`, `lines.portrait.hyperframes.json` (cut from the approved sheet's renders)
+- Test: `tools/roughcut/test/qa-portrait.test.mjs`
+
+**Interfaces:**
+- Produces:
+  - `qaForCut(config, frame) -> qa`: `qaForFrame(config.qa, frame)`, and on a portrait frame `captionZone.top = captionBand.y0 / height`, `captionZone.bottom = captionBand.y1 / height`, and `look.refW/refH` by `readSize`.
+  - `planScale(frame) = Math.max(frame.width, frame.height) / 3840`; `checkCamera`, `checkSpot*` multiply every `*Px` threshold by it.
+  - `checkCamera` skips a sample pair whose later sample has `move: true` in the shot's `reframe.windows` (a planned follow move); an unplanned pan is still drift.
+  - `linesInCaptionZone(lines, th)`: a line counts when its box sits between `th.top` and `th.bottom ?? 1`.
+
+- [ ] **Step 1: Write the failing tests** in `tools/roughcut/test/qa-portrait.test.mjs`
+
+```js
+test('a 16:9 cut gets exactly the qa it had', () => assert.deepEqual(qaForCut(cfg, { width: 3840, height: 2160 }), qaForFrame(cfg.qa, { width: 3840, height: 2160 })))
+test('a portrait cut reads the caption band and portrait reference strips', () => {
+  const q = qaForCut(cfg, { width: 1080, height: 1920 })
+  assert.equal(+q.captionZone.top.toFixed(4), +(700 / 1920).toFixed(4)); assert.equal(+q.captionZone.bottom.toFixed(4), +(1000 / 1920).toFixed(4))
+})
+test('plan thresholds halve on 1080x1920', () => assert.equal(planScale({ width: 1080, height: 1920 }), 0.5))
+test('a planned follow move is not drift; an unplanned pan is', () => {})
+test('the portrait strips exist and read', () => { for (const s of ['Card', 'Lines']) assert.ok(readStrip(stripFile(s, { portrait: true }))) })
+```
+
+- [ ] **Step 2: Run them and see them fail**
+
+Run: `cd ~/Desktop/web/youtube/yt-worktrees/shorts && node --test tools/roughcut/test/qa-portrait.test.mjs`
+
+- [ ] **Step 3: Implement**, then cut the two strips from the approved sheet renders with `node tools/roughcut/lib/ref-strip.mjs ~/Movies/yt/_stage-sheet/shorts-look/video <Card|Lines> "portrait, from the owner-approved Shorts look sheet <date>"` (add a `--portrait` flag that writes the `.portrait.` name and reads at the reshaped size).
+
+- [ ] **Step 4: Run the new tests and the QA suite**
+
+Run: `cd ~/Desktop/web/youtube/yt-worktrees/shorts && node --test tools/roughcut/test/qa-portrait.test.mjs && node --test tools/roughcut/test/qa*.test.mjs`
+Expected: PASS, every existing QA test unchanged.
+
+- [ ] **Step 5: Commit**
+
+```bash
+cd ~/Desktop/web/youtube/yt-worktrees/shorts && git add tools/roughcut skills/motion-craft/refs && git commit -m "QA on a portrait cut: plan pixels to scale, the caption band, follow moves, portrait reference strips"
+```
+
+---
+
+### Task 11: The Shorts QA rules from the layout and the plans
+
+Waits for the owner's yes in Task 8 (the safe zone reads the approved caption and card layout).
+
+**Files:**
+- Create: `tools/roughcut/lib/qa-shorts.mjs`
+- Modify: `tools/roughcut/qa.mjs` (`shortsChecks(I, flag)` after `planChecks`, on a portrait frame)
+- Test: `tools/roughcut/test/qa-shorts.test.mjs`
+
+**Interfaces:**
+- Consumes: `captionBoxes` (Task 7), `cardLayout`/`linesLayout` (Task 5), each focus shot's `reframe` and `samples` (Tasks 3, 4), `config.shorts`.
+- Produces (each returns flags `{ beat, rule, severity, t?, evidence }`; messages exact):
+  - `checkSafeZone({ beats, shots, cues, config })`, rule `shorts-safe-zone`, error. A reframe target box (target times the pan) outside the safe box on any sample: `the target "<text>" sits at <x0>-<x1>, <y0>-<y1>, outside the safe box 65-888, 290-1250, at <t> s`. A target never found: `the follow target "<text>" was never found, so the window could not follow it`. A caption box or a Card or Lines text box outside: `the caption "<words>" box runs to <edge>` / `the <Card|Lines> text runs to <edge>`. Footage text outside the box is not checked (it is picture).
+  - `checkLength(totalSec, config)`, `shorts-length`, error: `the Short is <m:ss.s>; it runs 15 to 40 s`.
+  - `checkVoiceStart(firstVoiceSec | null, { final })`, `shorts-voice-start`: over 0.3 s is an error `the hook voice starts at <s> s; it starts within 0.3 s of frame 0`; null warns `no voice yet` (error with `final`, Ruling 18).
+  - `checkFirstFrame({ firstShare, cues, firstShot, final })`, `shorts-first-frame`, error: no picture (the `empty-start` measure under its threshold) or no text at 0 (no cue starting at 0 and no Card/Lines on beat 1): `frame 0 has no picture` / `frame 0 has no text: the hook's first caption chunk starts at <s> s`; no voice yet warns (Ruling 18).
+  - `checkEndsOnResult(raw, shots)`, `shorts-ends-on-result`, error: `the last beat shows <shows>; a Short ends on the result (built or shows: artifact)` / `the last beat is a <Card|Lines>; a Short ends on the result, not a card`.
+  - `checkCropScale(shots, config, raw)`, `shorts-crop-scale`: upscale above 1.25 warns, above 1.5 errors: `the window is shown at <k>x (1215x2160 needs a 4K recording; this one is <w>x<h>)`; a `sharp` source prints a note line only (Ruling 5).
+  - `checkTextSize(shots, config)`, `shorts-text-size`, error: `the target text is <h> px tall on the 1080x1920 frame; it needs <minTextPx> px (shorts.reframe.minTextPx) to read on a phone`.
+  - `checkFollowMoves(shots, motion, config)`, `shorts-follow-moves`, warn: `<n> follow moves and <m> transitions, over the budget of <b>` (config `motion.transitions.budget`).
+
+- [ ] **Step 1: Write the failing tests** in `tools/roughcut/test/qa-shorts.test.mjs`: one test per rule with a passing and a failing input, the exact messages above, the values from config (65, 888, 290, 1250, 0.3, 15, 40, 1.25, 1.5, the approved `minTextPx`). Plus: a 1920x1080 recording under follow gives the `1.78x` error; the same with `sharp` gives only the note; a target at the recording's edge gives the safe-zone error and no exception.
+
+- [ ] **Step 2: Run them and see them fail**
+
+Run: `cd ~/Desktop/web/youtube/yt-worktrees/shorts && node --test tools/roughcut/test/qa-shorts.test.mjs`
+
+- [ ] **Step 3: Implement** the rules and `shortsChecks` (reads the Short's `captions.json`, the timing for the first voice piece, the preview's first frame through the `emptyStart` read). Add the rules that belong to the whole cut (`shorts-length`, `shorts-follow-moves`, `shorts-ends-on-result`) to `GLOBAL_RULES`.
+
+- [ ] **Step 4: Run them and the QA suite**
+
+Run: `cd ~/Desktop/web/youtube/yt-worktrees/shorts && node --test tools/roughcut/test/qa-shorts.test.mjs && node --test tools/roughcut/test/qa*.test.mjs`
+Expected: PASS.
+
+- [ ] **Step 5: Commit**
+
+```bash
+cd ~/Desktop/web/youtube/yt-worktrees/shorts && git add tools/roughcut && git commit -m "Shorts QA: safe zone, length, voice start, first frame, ends on the result, crop scale, text size, follow moves"
+```
+
+---
+
+### Task 12: Shorts QA: no foreign watermark, no synthetic voice
+
+**Files:**
+- Modify (or create, when it runs before Task 11): `tools/roughcut/lib/qa-shorts.mjs`, `tools/roughcut/qa.mjs`
+- Test: `tools/roughcut/test/qa-shorts.test.mjs`
+
+**Interfaces:**
+- Produces:
+  - `checkMediaOrigin(raw, { root, config })`, `shorts-no-watermark`, error: every media file resolves under one of `config.paths.raw` (against the video root), the casts folder, or the video's output folder: `media "<key>" is <file>, outside raw, casts and the output folder; a Short uses only the original recordings`.
+  - `checkCornerText(cornerLines)`, `shorts-no-watermark`, warn: OCR of the four corners (each 25% by 12% of the frame) of the first, middle and last frame of each beat of the preview names a platform (`config.shorts.platformWords`, new: `["tiktok", "capcut", "instagram", "reels", "youtube shorts", "inshot"]`, with a `why`): `"<word>" in the <corner> corner at <t> s: a platform's watermark?`.
+  - `checkNoSynthetic({ voiceFile, pieces, exists, read })`, `shorts-no-synthetic`, error: `voice.file` or any `pieces[].file` of `shorts/<name>/voice.json` has a clone sidecar (`sidecarFor`) whose `clone` is true: `the Short's reading uses <file>, a cloned voice; a Short is the owner's own voice only`. No reading yet: nothing (Ruling 19).
+
+- [ ] **Step 1: Write the failing tests**: a media path in `~/Downloads` fails; one under `raw/` passes; a corner OCR "TikTok" warns; a piece with a sidecar `{ clone: true }` fails; a sidecar with `clone: false` or none passes.
+
+- [ ] **Step 2: Run them and see them fail**
+
+Run: `cd ~/Desktop/web/youtube/yt-worktrees/shorts && node --test tools/roughcut/test/qa-shorts.test.mjs`
+
+- [ ] **Step 3: Implement**, adding `platformWords` and its `why` to config `shorts`.
+
+- [ ] **Step 4: Run them**
+
+Run: the same command, then `node --test tools/roughcut/test/qa*.test.mjs`. Expected: PASS.
+
+- [ ] **Step 5: Commit**
+
+```bash
+cd ~/Desktop/web/youtube/yt-worktrees/shorts && git add config tools/roughcut && git commit -m "Shorts QA: only original recordings, no platform watermark, no cloned voice"
+```
+
+---
+
+### Task 13: Build at Short sizes, plan 1's minors, end to end, docs
+
+**Files:**
+- Modify: `tools/motion/lib/cache.mjs` (`profileFor(name, format)`: draft scale 0.5 on a portrait format, Ruling 14), `tools/motion/render.mjs:90-105` (the draft source copy at the profile's scale), `tools/roughcut/focus.mjs` (passes the format)
+- Modify: `tools/core/lib/short.mjs` (`shortOf` on real paths), `tools/roughcut/cut.mjs:60` (no list inside `shorts/<name>/` takes that Short's `cut.json`), `tools/roughcut/lib/cut.mjs:49` (relative media against `root`; `readCut(raw, { config, root })`, every caller passes `root`)
+- Modify: `docs/how-to/make-shorts.md` (frame, the look sheet command, drafts at 540x960, QA rules), `docs/reference/cut-list.md`
+- Test: `tools/motion/test/cache.test.mjs`, `tools/core/test/short.test.mjs`, `tools/roughcut/test/short-context.test.mjs`, `tools/roughcut/test/short-reframe-e2e.test.mjs`
+
+**Interfaces:**
+- Produces: `profileFor(name, format = null) -> profile` (landscape: today's profiles exactly); `shortOf(file, root)` compares `fs.realpathSync.native` of the existing parts; `readCut(raw, { config, root = null })`.
+
+- [ ] **Step 1: Write the failing tests**
+
+```js
+// cache.test.mjs
+test('a portrait draft is half size, a landscape draft a third as before', () => {
+  assert.equal(profileFor('draft', { width: 1080, height: 1920 }).scale, 0.5)
+  assert.deepEqual(profileFor('draft', { width: 3840, height: 2160 }), PROFILES.draft)
+})
+// short.test.mjs
+test('shortOf sees a Short through a symlinked video folder', () => { /* symlink tmp/v -> tmp/real; shortOf('tmp/v/shorts/a/cut.json', 'tmp/real') is the Short */ })
+// short-context.test.mjs
+test('yt cut preview with no list inside shorts/demo/ previews the Short', () => {})
+test('a relative media path resolves against the video root in build and lint alike', () => {})
+```
+
+`tools/roughcut/test/short-reframe-e2e.test.mjs` (skip without ffmpeg or the engine, timeout 900000): a tmp video folder with a 3840x2160 4 s clip (`testsrc2` plus `drawtext` "TIMER 10"), a long `cut.json` of two beats, `shorts/demo/cut.json` with a follow beat (hook, `voice`, `emphasis`) and a crop beat, `YT_OCR_BIN` the fake OCR with `FAKE_OCR_TEXT='TIMER 10'`. Through `yt cut` with `YT_PROJECT: ''`: `lint`, `focus`, `timeline`, `preview`, `qa`. Assert:
+- lint exit 0, no `needs frame`;
+- the focus drafts are 540x960 (ffprobe);
+- the preview is 1080x1920;
+- the QA report has no `shorts-safe-zone`, `shorts-crop-scale` or `shorts-text-size` flag, and has `shorts-voice-start` as a warning `no voice yet`;
+- every long-video output's hash is unchanged (plan 1's snapshot helper from `short-e2e.test.mjs`).
+
+- [ ] **Step 2: Run them and see them fail**
+
+Run: `cd ~/Desktop/web/youtube/yt-worktrees/shorts && node --test tools/motion/test/cache.test.mjs tools/core/test/short.test.mjs tools/roughcut/test/short-context.test.mjs`
+
+- [ ] **Step 3: Implement**, then the docs.
+
+- [ ] **Step 4: Run the end to end test and the whole suite**
+
+Run: `cd ~/Desktop/web/youtube/yt-worktrees/shorts && taskpolicy -c background node --test tools/roughcut/test/short-reframe-e2e.test.mjs && YT_TEST_JOBS=4 taskpolicy -c background npm test`
+Expected: PASS. A failure in the e2e test is a real fault: fix it in the task that owns it, not in the test.
+
+- [ ] **Step 5: Commit**
+
+```bash
+cd ~/Desktop/web/youtube/yt-worktrees/shorts && git add tools docs && git commit -m "Short drafts at 540x960; shortOf through symlinks, the Short's own list by default, media against the video root; end to end"
+```
+
+- [ ] **Step 6: Report** to the lead in the owner's short format: what changed, the test count and result, the look verdict and the minimum text height, the captions engine, and what plans 3 and 4 inherit (`shorts/<name>/voice.json` for `shorts-no-synthetic`; `captions.json`; the Shorts QA rules a final build needs a voice for). Then the fresh review of the whole branch runs.
+
+---
+
+## Captions engine spike result
+
+(Task 6 writes it here.)
+
+## Look sheet verdict
+
+(Task 8 writes the owner's words here.)
