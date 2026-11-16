@@ -68,14 +68,19 @@ function fromProblems(raw, { config, root, file, readLong, where, warnings }) {
     const why = e?.code === 'ENOENT' ? 'there is no cut.json in the video folder' : `it does not read: ${String(e?.message ?? e).split('\n')[0]}`
     return [`short.from must be the long cut ${LONG} (${why})`]
   }
+  // the long cut is read with the video's own config (its meme folder, its timeline), exactly as its own lint reads it
   let long
+  try {
+    long = readCut(longRaw, { config: config.short?.video ?? config })
+  } catch (e) {
+    const why = String(e?.message ?? e).split('\n').map((x) => x.trim()).filter(Boolean).join('; ')
+    return [`the long cut ${LONG} has problems, so the beats' from cannot be checked; run yt cut lint on it first (${why})`]
+  }
   let read
   try {
-    long = readCut(longRaw, { config })
     read = readCut(raw, { config })
-  } catch (e) {
-    // the Short's own read problems are named by lint itself; only a long cut that does not read is said here
-    if (!long) return [`the long cut ${LONG} has problems, so the beats' from cannot be checked; run yt cut lint on it first`]
+  } catch {
+    // the Short's own read problems are named by lint itself
     return []
   }
   const now = cutStampOf({ raw: longRaw, file: longCut, root })

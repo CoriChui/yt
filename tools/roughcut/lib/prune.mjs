@@ -12,12 +12,21 @@ export const DEFAULT_PATTERN = '\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}$'
 
 const STAMP = /(\d{4}-\d{2}-\d{2} \d{2}:\d{2})\s*$/
 
+const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
 /**
- * Which list a timeline belongs to: "short:<n>" when its name is "<...> short <n> YYYY-MM-DD HH:MM" and <n> is one of
- * the video's Shorts (shortNames), else "main". A long cut whose own name holds the word "short" stays "main".
+ * Which list a timeline belongs to: "short:<n>" for "<long cut name> short <n> YYYY-MM-DD HH:MM" (by the name alone,
+ * so a Short whose folder is gone still keeps its own count), or, without the long cut's name, for a name ending
+ * " short <n> <stamp>" where <n> is one of the video's Shorts (shortNames). Anything else is "main", so a long cut
+ * whose own name holds the word "short" stays "main".
  */
-export function listOf(name, shortNames = []) {
-  const m = / short ([a-z0-9][a-z0-9-]*) \d{4}-\d{2}-\d{2} \d{2}:\d{2}\s*$/.exec(String(name))
+export function listOf(name, { longName = null, shortNames = [] } = {}) {
+  const tail = ' short ([a-z0-9][a-z0-9-]{0,39}) \\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}\\s*$'
+  if (longName) {
+    const m = new RegExp(`^${escapeRe(longName)}${tail}`).exec(String(name))
+    if (m) return `short:${m[1]}`
+  }
+  const m = new RegExp(tail).exec(String(name))
   return m && shortNames.includes(m[1]) ? `short:${m[1]}` : 'main'
 }
 
@@ -58,11 +67,11 @@ export function isRaw(file, rawDirs, root, home) {
 }
 
 /**
- * What to delete. inv: parseInventory output. opts: { keepNewest, pattern, rawDirs, root, project, home, shortNames }.
+ * What to delete. inv: parseInventory output. opts: { keepNewest, pattern, rawDirs, root, project, home, longName, shortNames }.
  * The newest keepNewest stay per list (the long video, each Short: listOf), so Short builds never push the long
  * video's timelines out. Returns { problems, keep, drop, otherKept, clipsTotal, dropClips, rawKept, noPathKept, lists }.
  */
-export function planPrune(inv, { keepNewest = 3, pattern = DEFAULT_PATTERN, rawDirs = [], root = null, project = null, home, shortNames = [] } = {}) {
+export function planPrune(inv, { keepNewest = 3, pattern = DEFAULT_PATTERN, rawDirs = [], root = null, project = null, home, longName = null, shortNames = [] } = {}) {
   const problems = []
   if (inv.error) problems.push(`Resolve said: ${inv.error}`)
   if (project && inv.project && inv.project !== project) problems.push(`Resolve has "${inv.project}" open, but this video's project is "${project}". Open "${project}" in Resolve (File > Project Manager), then run again. Nothing was changed.`)
@@ -71,7 +80,7 @@ export function planPrune(inv, { keepNewest = 3, pattern = DEFAULT_PATTERN, rawD
   const cands = []
   const others = []
   inv.timelines.forEach((t, order) => {
-    if (re.test(t.name)) cands.push({ ...t, order, stamp: (STAMP.exec(t.name) ?? [])[1] ?? '', list: listOf(t.name, shortNames) })
+    if (re.test(t.name)) cands.push({ ...t, order, stamp: (STAMP.exec(t.name) ?? [])[1] ?? '', list: listOf(t.name, { longName, shortNames }) })
     else others.push(t)
   })
   // newest stamp first; the same stamp: the one listed later is the newer import

@@ -225,7 +225,14 @@ export async function importStep({ file, root, config, mineText, log }, {
   if (short) {
     spec.size = { width: nowRaw?.width ?? config.timeline.width, height: nowRaw?.height ?? config.timeline.height }
     fs.writeFileSync(onceFile, mineText)
-    try { r = await run(spec, machineFor(h.report)) } finally { fs.rmSync(onceFile, { force: true }) }
+    try {
+      r = await run(spec, machineFor(h.report))
+    } finally {
+      // a click that timed out may still run in Resolve: it must then find the Short's file, not fall back to
+      // next-import.lua and import the long cut. The next long import removes the leftover before its own click.
+      if (!r?.timedOut) fs.rmSync(onceFile, { force: true })
+    }
+    if (r.timedOut) r = { ...r, output: `${r.output}\nResolve did not answer in time; the Short import may still run. Check the timelines before pruning.` }
   } else {
     // a once file left by a Short click that died would be imported in place of this one
     fs.rmSync(onceFile, { force: true })

@@ -42,4 +42,7 @@ yt build shorts/<name>/cut.json --resolve
 
 ## Not here yet
 
+`yt voice` (the booth, approve, claims, clone) works on the long cut only and refuses a Short's list for now, so a Short never writes its lines into the long video's booth state or approvals.
+
+
 Picking the moments, testing a Short's hook, reframing the 16:9 picture into the 9:16 frame, burned-in captions, the export and the packaging come in later steps. Until the reframe exists, a footage beat shows the whole 16:9 picture with bars in the vertical frame, and lint says so for each one.

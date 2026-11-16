@@ -25,6 +25,11 @@ export function shortNamesOf(root) {
   return fs.readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory() && fs.existsSync(path.join(dir, e.name, 'cut.json'))).map((e) => e.name)
 }
 
+/** The long cut's name (cut.json in the video folder), or null: a Short's timelines are named after it. */
+export function longNameOf(root) {
+  try { return JSON.parse(fs.readFileSync(path.join(root, 'cut.json'), 'utf8')).name || null } catch { return null }
+}
+
 /** deps and install are injectable so the flow can be tested without Resolve. */
 export async function main(args, { root, config, deps = null, install = installMenuScript, log = console.log }) {
   const prune = config.resolve.prune ?? {}
@@ -38,7 +43,7 @@ export async function main(args, { root, config, deps = null, install = installM
   const first = await run({ mode: 'inventory' })
   if (!first.ok) { log(`yt cut: prune-resolve: ${first.why}`); return 1 }
   const inv = parseInventory(first.text)
-  const plan = planPrune(inv, { keepNewest: keep, pattern: prune.pattern ?? DEFAULT_PATTERN, rawDirs: config.paths.raw, root, project, shortNames: shortNamesOf(root) })
+  const plan = planPrune(inv, { keepNewest: keep, pattern: prune.pattern ?? DEFAULT_PATTERN, rawDirs: config.paths.raw, root, project, longName: longNameOf(root), shortNames: shortNamesOf(root) })
   log(`prune-resolve (${apply ? 'APPLY' : 'dry run'}) on project ${inv.project ?? project}`)
   for (const l of formatPlan(plan, { apply })) log(l)
   if (plan.problems.length) return 1

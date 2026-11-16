@@ -29,6 +29,7 @@ import { runClaims } from '../roughcut/lib/claims-run.mjs'
 import { applyChanges, baseLines, changeProblems } from '../roughcut/lib/voice-approve.mjs'
 import { isRecording } from '../../hooks/lib/context.mjs'
 import { buildListener, listenBinary } from './lib/listener.mjs'
+import { shortRefusal } from './lib/short-guard.mjs'
 import { assemblePlan, boothProblems, renderReading, staleLines, writeWav } from './lib/assemble.mjs'
 
 const fail = (msg) => {
@@ -53,6 +54,8 @@ function approve(args) {
     return resolve(root, expandHome(i >= 0 && args[i + 1] ? args[i + 1] : fallback))
   }
   const baseFile = opt('--base', config.voice.base)
+  const noShort = shortRefusal(baseFile, root)
+  if (noShort) fail(noShort)
   const changesFile = opt('--changes', config.voice.changes)
   const outFile = opt('--out', config.voice.approved)
   if (!existsSync(baseFile)) fail(`no base cut at ${baseFile}: copy the cut as it was before the first approved change, or pass --base`)
@@ -80,6 +83,8 @@ function claims(args) {
   const { config } = loadConfigOrExit(root, 'yt voice')
   const i = args.indexOf('--cut')
   const cutFile = resolve(root, expandHome(i >= 0 && args[i + 1] ? args[i + 1] : 'cut.json'))
+  const noShort = shortRefusal(cutFile, root)
+  if (noShort) fail(noShort)
   if (!existsSync(cutFile)) fail(`no cut list at ${cutFile}`)
   const { errors, warnings, claims: list, lines } = runClaims(root, config, readJson(cutFile, 'the cut list'))
   for (const w of warnings) console.log(`warning: ${w}`)
@@ -145,6 +150,8 @@ async function booth(args) {
   if (!root) fail('run it in a video folder (no video.json found)')
   const { config } = loadConfigOrExit(root, 'yt voice')
   const cutFile = resolve(pos[0] ?? join(root, 'cut.json'))
+  const noShort = shortRefusal(cutFile, root)
+  if (noShort) fail(noShort)
   if (!existsSync(cutFile)) fail(`no cut list at ${cutFile}`)
   const { runBooth } = await import('./booth.mjs')
   try {

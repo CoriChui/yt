@@ -270,3 +270,11 @@ test('runResolve passes the build size to the judge', async () => {
   assert.equal(r.ok, false)
   assert.match(r.output, /3840x2160, not 1080x1920/)
 })
+
+test('runResolve marks a click that got no report in time as timed out', async () => {
+  let t = 0
+  const deps = { running: () => true, accessible: () => true, click: () => ({ exitCode: null }), sleep: async () => { t += 2000 }, now: () => t, reportMtime: () => 0, readReport: () => '' }
+  const r = await runResolve({ fcpxml: '/x.fcpxml', project: 'p', scriptName: 'yt_import', waitSec: 1, expected: 'T' }, deps)
+  assert.equal(r.ok, false)
+  assert.equal(r.timedOut, true)
+})

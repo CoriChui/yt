@@ -43,6 +43,9 @@ export function listConfig(config, { root, file, exists = fs.existsSync }) {
   // never the long video's reading: the Short's own voice.wav when it exists, else none
   out.voice.file = exists(path.join(s.dir, SHORT_VOICE)) ? rel(SHORT_VOICE) : null
   out.short = { name: s.name, dir: s.dir, longOutput, longCut: path.join(path.resolve(root), 'cut.json') }
+  // the video's own config, for reading the long cut as the long build reads it (its memes, its fps); kept out of
+  // the enumerable fields so the Short's config prints and compares as before
+  Object.defineProperty(out.short, 'video', { value: config, enumerable: false })
   return out
 }
 

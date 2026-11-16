@@ -148,3 +148,14 @@ test('a Short build writes its own last-timeline.json and leaves the long record
   assert.equal(xml.length, 1)
   assert.match(fs.readFileSync(path.join(out, 'shorts', 'demo', xml[0]), 'utf8'), /width="1080" height="1920"/)
 })
+
+test('a Short click that timed out keeps the once file and says the import may still run', async () => {
+  const f = folder()
+  const s = shortCase(f)
+  const run = async () => ({ ok: false, timedOut: true, output: 'no report from the import script within 180 s' })
+  const r = await importStep({ root: f.dir, ...s }, { run, machineFor: () => ({}), installed: () => f.next, scriptText: () => NEW_SCRIPT })
+  assert.equal(r.ok, false)
+  assert.ok(fs.existsSync(f.once), 'the once file stays, so a late Resolve run imports the Short, not the long cut')
+  assert.match(r.output, /Resolve did not answer in time; the Short import may still run\. Check the timelines before pruning\./)
+  assert.equal(fs.readFileSync(f.next, 'utf8'), 'LONG')
+})

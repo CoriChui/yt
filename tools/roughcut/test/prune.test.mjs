@@ -7,7 +7,7 @@ import { test } from 'node:test'
 
 import { formatPlan, isRaw, listOf, parseInventory, planPrune } from '../lib/prune.mjs'
 import { luaValue, runTask } from '../lib/resolve-task.mjs'
-import { main, parseArgs, shortNamesOf } from '../prune-resolve.mjs'
+import { longNameOf, main, parseArgs, shortNamesOf } from '../prune-resolve.mjs'
 
 const T = (uid, name, clips) => `timeline=${uid}\t${name}\t${clips.join(',')}`
 const C = (uid, type, file, name = uid) => `clip=${uid}\t${type}\t${file}\t${name}`
@@ -204,9 +204,9 @@ test('per list: the newest N of one Short stay and its older ones go', () => {
 })
 
 test('a long cut whose name has the word short in it is still the main list', () => {
-  assert.equal(listOf('My short film 2026-11-16 10:00', ['demo']), 'main')
-  assert.equal(listOf('NES short demo 2026-11-16 10:00', ['demo']), 'short:demo')
-  assert.equal(listOf('NES short demo 2026-11-16 10:00', []), 'main')
+  assert.equal(listOf('My short film 2026-11-16 10:00', { shortNames: ['demo'] }), 'main')
+  assert.equal(listOf('NES short demo 2026-11-16 10:00', { shortNames: ['demo'] }), 'short:demo')
+  assert.equal(listOf('NES short demo 2026-11-16 10:00', {}), 'main')
 })
 
 test('the plan names the list of each row only when it holds more than one', () => {
@@ -228,4 +228,23 @@ test('the Short names are the folders under shorts/ that hold a cut.json', () =>
   }
   fs.mkdirSync(path.join(root, 'shorts', 'empty'))
   assert.deepEqual(shortNamesOf(root).sort(), ['demo', 'fast-fail'])
+})
+
+test('a Short whose folder is gone still counts as its own list by the timeline name', () => {
+  const inv = { project: 'p', current: null, clips: [], timelines: [
+    tl('l1', 'NES 2026-11-10 10:00'), tl('l2', 'NES 2026-11-11 10:00'), tl('l3', 'NES 2026-11-12 10:00'),
+    tl('d1', 'NES short demo 2026-11-16 10:00'), tl('d2', 'NES short demo 2026-11-16 11:00'),
+  ] }
+  const plan = planPrune(inv, { keepNewest: 3, longName: 'NES', shortNames: [] })
+  assert.deepEqual(plan.drop.map(x => x.uid), [])
+  assert.equal(listOf('NES short demo 2026-11-16 10:00', { longName: 'NES' }), 'short:demo')
+  assert.equal(listOf('My short film 2026-11-16 10:00', { longName: 'My short film' }), 'main')
+  assert.equal(listOf('Other short demo 2026-11-16 10:00', { longName: 'NES' }), 'main')
+})
+
+test('prune reads the long cut name from the video folder', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'prune-long-'))
+  assert.equal(longNameOf(root), null)
+  fs.writeFileSync(path.join(root, 'cut.json'), JSON.stringify({ name: 'NES', beats: [] }))
+  assert.equal(longNameOf(root), 'NES')
 })

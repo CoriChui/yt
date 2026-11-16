@@ -155,3 +155,25 @@ test('a long-video cut list lints exactly as before', () => {
   const s = setup()
   assert.deepEqual(lint(longRaw, { config: lc, root: s.root, file: join(s.root, 'cut.json') }), lint(longRaw, { config: lc, root: s.root }))
 })
+
+test('the long cut is read with the video config: a meme cue in it does not fail every Short', () => {
+  const root = mkdtempSync(join(tmpdir(), 'yt-short-lint-meme-'))
+  const out = join(root, 'out')
+  mkdirSync(join(out, 'memes'), { recursive: true })
+  writeFileSync(join(out, 'memes', 'yes.wav'), '')
+  const video = { ...lc, paths: { ...lc.paths, output: out } }
+  const withMeme = { ...longRaw, sfx: [{ at: 1, file: 'yes.wav', meme: 'yes-meme' }] }
+  writeFileSync(join(root, 'cut.json'), JSON.stringify(withMeme))
+  mkdirSync(join(root, 'shorts', 'fast-fail'), { recursive: true })
+  const file = join(root, 'shorts', 'fast-fail', 'cut.json')
+  const sc = listConfig(video, { root, file, exists: () => false })
+  const stamp = cutStampOf({ raw: withMeme, file: join(root, 'cut.json'), root })
+  const p = lint(good(stamp), { config: sc, root, file }).problems
+  assert.doesNotMatch(p.join('\n'), /long cut .* has problems/)
+})
+
+test('a long cut that does not read says why', () => {
+  const s = setup()
+  writeFileSync(join(s.root, 'cut.json'), JSON.stringify({ ...longRaw, beats: [{ label: 'Hook', src: 'Z', in: 0, dur: 1 }] }))
+  assert.match(problemsOf(good(s.stamp), s), /run yt cut lint on it first \(.*Z.*\)/)
+})

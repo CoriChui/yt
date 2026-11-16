@@ -106,7 +106,8 @@ export async function runResolve(spec, deps) {
   if (!got && missing === menuPaths(spec.scriptName).length) {
     return fail(`Workspace > Scripts has no ${spec.scriptName}: run yt cut install-resolve in this video folder, then restart Resolve once`)
   }
-  if (!got) return fail(`no report from the import script within ${spec.waitSec} s: is playback stopped, and is the script installed (yt cut install-resolve)?`)
+  // timedOut: the click went out but no report came; the script may still run later
+  if (!got) return { ...fail(`no report from the import script within ${spec.waitSec} s: is playback stopped, and is the script installed (yt cut install-resolve)?`), timedOut: true }
   await deps.sleep(1000) // let the script finish writing
   const text = deps.readReport()
   const r = parseReport(text)

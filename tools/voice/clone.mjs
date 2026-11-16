@@ -15,6 +15,7 @@ import path from 'node:path'
 import { isRecording } from '../../hooks/lib/context.mjs'
 import { expandHome, loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs'
 import { boothLines } from './lib/booth-lines.mjs'
+import { shortRefusal } from './lib/short-guard.mjs'
 import { decodeFile, parseBeats, runRead, runRevoice, sidecarFor } from './lib/clone.mjs'
 import { cloneConfig, vendorClient } from './lib/clone-vendor.mjs'
 import { clonedLines, markCloned, SYNTHETIC_CLONE, unmarkedCloned } from './lib/clone-mark.mjs'
@@ -74,6 +75,8 @@ const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`
 async function read(args) {
   const { opt, pos } = parseArgs(args, ['--beats'], ['--dry-run'])
   const { root, config } = project()
+  const noShort = shortRefusal(path.resolve(root, pos[0] ?? 'cut.json'), root)
+  if (noShort) fail(noShort)
   const cfg = cloneConfig(config)
   needVoiceId(cfg)
   const dryRun = !!opt['--dry-run']
@@ -148,6 +151,8 @@ function mark(args) {
   const { opt, pos } = parseArgs(args, [], ['--write'])
   const { root, config } = project()
   const cutFile = path.resolve(root, pos[0] ?? 'cut.json')
+  const noShort = shortRefusal(cutFile, root)
+  if (noShort) fail(noShort)
   if (!fs.existsSync(cutFile)) fail(`no cut list at ${cutFile}`)
   const raw = readJson(cutFile, 'the cut list')
   const lines = clonedLines({ config, root })
