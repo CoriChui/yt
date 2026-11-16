@@ -5,7 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 
-import { judgeSmoke, judgeVertical, makeFixture, parseKv, runSmoke } from '../lib/resolve-smoke.mjs'
+import { judgeSmoke, judgeVertical, makeFixture, parseKv, runSmoke, smokeNames } from '../lib/resolve-smoke.mjs'
 
 const good = 'smoke=ran\nversion=20.2.2.9\nproject=yt-smoke\ntimeline=yt smoke\nitems=1\ndone=yes\n'
 
@@ -62,7 +62,9 @@ test('runSmoke passes the pin to the judge', async () => {
     running: () => true, accessible: () => true, click: () => { mtime = 1; return { exitCode: null } }, sleep: async () => {}, now: () => 0,
     reportMtime: () => mtime, readReport: () => good, write: () => {}, remove: () => {},
   }
-  const c = (await runSmoke(config, { cacheDir: dir, install: () => {}, deps, probe: () => null }))[0]
+  const now = new Date(2026, 10, 16, 14, 5, 9)
+  const d = { ...deps, readReport: () => good.replace('timeline=yt smoke', `timeline=${smokeNames(now).landscape}`) }
+  const c = (await runSmoke(config, { cacheDir: dir, install: () => {}, deps: d, probe: () => null, now }))[0]
   assert.equal(c.level, 'ok')
   assert.match(c.detail, /matches the pin 20\.2/)
 })
@@ -86,18 +88,24 @@ test('vertical: a size that needed custom timeline settings still passes and say
   assert.match(c.detail, /needed custom timeline settings/)
 })
 
-test('vertical: a final size that is not 1080x1920, a 60 fps timeline, or a 60 fps render fails and says this blocks Shorts', () => {
+test('vertical: a final size that is not 1080x1920, a 60 fps timeline, or a 60 fps render fails and says this blocks Shorts; no render or an error fails too', () => {
   for (const [kv, render, why] of [
     [parseKv(vGood.replace('v_width_final=1080', 'v_width_final=3840').replace('v_height_final=1920', 'v_height_final=2160')), r30, /3840x2160, not 1080x1920/],
     [parseKv(vGood.replace('v_fps=30', 'v_fps=60')), r30, /timeline is 60 fps, not 30/],
     [parseKv(vGood), { ...r30, fps: 60 }, /rendered at 60 fps, not 30/],
+  ]) {
+    const c = judgeVertical(kv, render)
+    assert.equal(c.level, 'fail')
+    assert.match(c.detail, why)
+    assert.match(c.fix, /blocks Shorts/)
+  }
+  for (const [kv, render, why] of [
     [parseKv(vGood), null, /no render file/],
     [parseKv(vGood + 'v_error=boom\n'), r30, /boom/],
   ]) {
     const c = judgeVertical(kv, render)
     assert.equal(c.level, 'fail')
     assert.match(c.detail, why)
-    assert.match(c.fix, /blocks Shorts/)
   }
 })
 
@@ -119,8 +127,14 @@ test('runSmoke asks for the vertical case in the same task and judges the render
   let mtime = 0
   const deps = { running: () => true, accessible: () => true, click: () => { mtime = 1; return { exitCode: null } }, sleep: async () => {}, now: () => 0,
     reportMtime: () => mtime, readReport: () => vGood, write: (_f, t) => { written = t }, remove: () => {} }
-  const checks = await runSmoke(config, { cacheDir: dir, install: () => {}, deps, probe: () => r30 })
+  const now = new Date(2026, 10, 16, 14, 5, 9)
+  const names = smokeNames(now)
+  const text = vGood.replace('v_timeline=yt smoke vertical', `timeline=${names.landscape}\nv_timeline=${names.vertical}`)
+  const d = { ...deps, readReport: () => text }
+  const checks = await runSmoke(config, { cacheDir: dir, install: () => {}, deps: d, probe: () => r30, now })
   assert.deepEqual(checks.map(c => c.level), ['ok', 'ok'])
+  assert.match(written, new RegExp(`timelineName = "${names.landscape}"`))
+  assert.match(written, new RegExp(`timelineName = "${names.vertical}"`))
   assert.match(written, /vertical = \{/)
   assert.match(written, /fps = 30/)
   assert.match(written, /clipFps = 60/)
@@ -140,4 +154,44 @@ test('vertical: when the project guard refused, or the report has no vertical se
     assert.doesNotMatch(c.fix, /blocks Shorts/)
   }
   assert.match(judgeVertical(parseKv(refused), null).detail, /nes-rebuild/)
+})
+
+test('each run names its two timelines with the date and time to the second, so a rerun in the same project never reuses a name', () => {
+  const n = smokeNames(new Date(2026, 10, 16, 14, 5, 9))
+  assert.deepEqual(n, { landscape: 'yt smoke 2026-11-16 14:05:09', vertical: 'yt smoke vertical 2026-11-16 14:05:09' })
+  assert.notEqual(smokeNames(new Date(2026, 10, 16, 14, 5, 10)).landscape, n.landscape)
+})
+
+test('landscape: a timeline Resolve named differently from the one asked for fails', () => {
+  const asked = 'yt smoke 2026-11-16 14:05:09'
+  const text = good.replace('timeline=yt smoke', `timeline=${asked}`)
+  assert.equal(judgeSmoke(text, null, asked).level, 'ok')
+  const c = judgeSmoke(good.replace('timeline=yt smoke', 'timeline=yt smoke vertical 30b'), null, asked)
+  assert.equal(c.level, 'fail')
+  assert.match(c.detail, /"yt smoke vertical 30b", not "yt smoke 2026-11-16 14:05:09"/)
+})
+
+test('vertical: the fix says what failed; only a size or rate failure on an imported timeline blocks Shorts', () => {
+  const asked = 'yt smoke vertical'
+  const notImported = parseKv('smoke=ran\nitems=1\nv_error=Resolve could not import /v.fcpxml\ndone=yes\n')
+  const c1 = judgeVertical(notImported, null, { timelineName: asked })
+  assert.equal(c1.level, 'fail')
+  assert.match(c1.detail, /could not import/)
+  assert.match(c1.fix, /import/)
+  assert.doesNotMatch(c1.fix, /blocks Shorts/)
+
+  const renamed = judgeVertical(parseKv(vGood.replace('v_timeline=yt smoke vertical', 'v_timeline=yt smoke vertical 2')), r30, { timelineName: asked })
+  assert.equal(renamed.level, 'fail')
+  assert.match(renamed.detail, /"yt smoke vertical 2", not "yt smoke vertical"/)
+  assert.doesNotMatch(renamed.fix, /blocks Shorts/)
+
+  const noRender = judgeVertical(parseKv(vGood), null, { timelineName: asked })
+  assert.match(noRender.fix, /render/)
+  assert.doesNotMatch(noRender.fix, /blocks Shorts/)
+
+  for (const [kv, render] of [
+    [parseKv(vGood.replace('v_width_final=1080', 'v_width_final=3840')), r30],
+    [parseKv(vGood.replace('v_fps=30', 'v_fps=60')), r30],
+    [parseKv(vGood), { ...r30, fps: 60 }],
+  ]) assert.match(judgeVertical(kv, render, { timelineName: asked }).fix, /blocks Shorts/)
 })
