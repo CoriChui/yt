@@ -30,6 +30,12 @@ A beat the voice never reaches keeps its own sound as before. So do muted beats,
 
 The clip sound is its own clip, so trimming the picture does not trim it. Trim it with the clip, or change the cut list and rebuild: a rebuild lays it out again. It moves with its clip when you move the clip. `audio.clipSound.enabled: false` in video.json turns this off and gives the old timeline, with the clip's sound at full level under the voice.
 
+## Terminal recordings in the 06 look
+
+Terminal recordings show navy-tinted dark greys (like #1e1e2e) where the 06 stage is neutral (about #1a1a1a). A LUT makes them match. It is off by default. To turn it on for a video, set `"resolve": { "lut": { "terminals": true } }` in `video.json` and name the terminal recordings in the cut list, `"terminals": ["A", "C"]` (media keys).
+
+Then run `yt cut install-resolve` once: it writes the LUT as `yt/06-neutral-terminals.cube` into Resolve's LUT folder (the App Store build's own, when that is the one installed). A file already there that differs from it is taken as yours and kept; the install says so in one line. Delete it to get the default back. The import sets it on the clips of those recordings only, after retimes, focus renders and silent copies, and reports `lut_graded=<set> of <clips>`. When Resolve refuses one, `yt build` prints a reminder: set the LUT by hand on the Color page (right-click the clip's node, LUT, `yt`). Only near-neutral darks with a small blue cast move. Saturated blues, greens, reds and every brighter colour stay as they are. The maths is `tools/roughcut/lib/lut.mjs`, ported from ep1's `make-lut.py`.
+
 ## Where files must be
 
 The App Store build of Resolve is sandboxed and reads only the Movies folder by itself. Keep `paths.outputBase` there. `yt cut timeline` says so when its output is outside `~/Movies`.

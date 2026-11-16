@@ -50,6 +50,12 @@ export function readCut(cut, { config = null } = {}) {
   }
   if (!Array.isArray(cut.beats) || !cut.beats.length) problems.push('beats must be a non-empty list');
   const screens = readScreens(cut.screens, media, problems);
+  // the terminal recordings (media keys): the import sets the terminal-neutral LUT on their clips (resolve.lut.terminals)
+  const terminals = [];
+  if (cut.terminals !== undefined) {
+    if (!Array.isArray(cut.terminals) || !cut.terminals.every((k) => typeof k === 'string')) problems.push('terminals is a list of media keys: ["A", "B"]');
+    else for (const k of cut.terminals) (k in media ? terminals.push(k) : problems.push(`terminals "${k}" is not in media`));
+  }
   const beats = [];
   // the timeline position of each beat, on the same forgiving clock as lint (lib/timeline.mjs rawStarts)
   const clockFps = Number.isInteger(fps) && fps > 0 ? fps : 60;
@@ -125,7 +131,7 @@ export function readCut(cut, { config = null } = {}) {
       if (!(durSec > 0)) throw new Error('out must come after in');
       // a beat on a screen source is a focus shot, so the clip is cropped and drawn on the backdrop (an empty fx asks for nothing else)
       if (screens[b.src] && base.fx === undefined) base.fx = {};
-      beats.push({ ...base, kind: 'clip', src: b.src, inSec, durSec });
+      beats.push({ ...base, kind: 'clip', src: b.src, inSec, durSec, ...(terminals.includes(b.src) ? { terminal: true } : {}) });
     } catch (e) {
       problems.push(`${where}: ${e.message}`);
     }
@@ -137,7 +143,7 @@ export function readCut(cut, { config = null } = {}) {
   const totalSec = beats.reduce((a, b) => a + beatFrames(b, clockFps), 0) / clockFps;
   const sfx = readSfx(cut.sfx, { config, memeDir: config?.paths?.output ? memeDir(config) : null, totalSec, fps: clockFps, problems });
   if (problems.length) throw new Error(`cut list problems:\n  ${problems.join('\n  ')}`);
-  return { name: String(cut.name ?? 'Rough cut'), fps, width, height, media, screens, beats, music, sfx };
+  return { name: String(cut.name ?? 'Rough cut'), fps, width, height, media, screens, beats, music, sfx, ...(terminals.length ? { terminals } : {}) };
 }
 
 /** Clips that run past their source's length, as messages. probes: {key: {durationSec}} */

@@ -14,6 +14,7 @@ import { HEADING, headingBox, headingFit } from '../../lib/heading.mjs'
 import { mergeTokens } from '../../lib/kit/tokens.mjs'
 import { fontCss, fontFiles } from './fonts.mjs'
 import { KIND_EASE } from './kit-browser.mjs'
+import { rulesHtml } from './devices.mjs'
 import { DEPTH, cssVars, lookOf, ratioOf } from './look.mjs'
 import { esc, page, vendor } from './stage.mjs'
 
@@ -46,7 +47,8 @@ const json = v => JSON.stringify(v).replace(/</g, '\\u003c')
  * The design box sits at the frame centre, scaled by min(w / 1920, h / 1080) about its centre, so draft, 1080p and final
  * get the same box at another scale. The page draws with the look's faces only, and the render waits for both faces
  * (it fails when one does not load), and every <img> of the page. `layers` is HTML in frame pixels, under the design box (a
- * picture that fills any frame). Throws the look's own sentence when the look is wrong.
+ * picture that fills any frame). With `ctx.rules` true (a section's first shot, lib/shots.mjs) the section rules print over
+ * everything in the design box. Throws the look's own sentence when the look is wrong.
  */
 export function kitPage(ctx, { tokens, body = '', css = '', script = '', layers = '' } = {}) {
   const look = lookOf(ctx.look)
@@ -71,7 +73,7 @@ export function kitPage(ctx, { tokens, body = '', css = '', script = '', layers 
     tok.grain > 0 ? `#grain{position:absolute;inset:0;background-image:${GRAIN_TILE};background-size:256px 256px;mix-blend-mode:overlay;opacity:${tok.grain};pointer-events:none}` : '',
     css,
   ].filter(Boolean).join('\n')
-  const html = `${grid ? '<div id="grid"></div>' : ''}${layers}<div id="design" data-s="${s}">${body}</div>${tok.grain > 0 ? '<div id="grain"></div>' : ''}`
+  const html = `${grid ? '<div id="grid"></div>' : ''}${layers}<div id="design" data-s="${s}">${body}${ctx.rules === true ? rulesHtml(seconds) : ''}</div>${tok.grain > 0 ? '<div id="grain"></div>' : ''}`
   // the kit's lines sit in their own block, so the scene script below may use any name
   const kit = `
 {

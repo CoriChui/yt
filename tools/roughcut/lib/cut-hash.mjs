@@ -6,7 +6,7 @@
 // beat with a motion shot counts that shot's composition and props, defaults included, and its engine. A shot with no engine, and
 // one that says "remotion", is a HyperFrames shot (motion/lib/engine.mjs), so a list written when Remotion was an engine reads as
 // changed on those beats and the owner's approval goes stale. The cut's music
-// counts once for the whole cut. Labels and notes of footage beats, scene names and formatting are left
+// counts once for the whole cut. A beat whose shot prints the 06 section rules (a cut-list `section`) counts that. Labels and notes of footage beats, scene names and formatting are left
 // out, so tidying the cut list never makes the owner's storyboard approval stale.
 //
 // The recording counts by its path only: re-encoding the same file in place does not change the fingerprint.
@@ -15,6 +15,7 @@ import crypto from 'node:crypto'
 
 import { expandHome } from '../../core/lib/project.mjs'
 import { shotEngine } from '../../motion/lib/engine.mjs'
+import { firstOfSection } from '../../motion/lib/shots.mjs'
 import { readMusic } from './music.mjs'
 import { shotsByBeat } from './shot-beats.mjs'
 import { slateText } from './slate.mjs'
@@ -45,6 +46,8 @@ function seen(cut, b, motionShot) {
         // every shot is a HyperFrames shot (a shot that says "remotion" or says nothing is hashed as hyperframes), so an
         // approval made on a render from the old engine goes stale
         engine,
+        // a section's first shot prints the 06 rules (motion/lib/shots.mjs); only when it does, so older cuts keep their fingerprint
+        ...(motionShot.rules ? { rules: true } : {}),
       }
     : null
   if (b?.placeholder !== undefined) {
@@ -78,7 +81,8 @@ export function beatHashes(cut, { motion = null } = {}) {
   const byBeat = shotsByBeat(Array.isArray(motion?.shots) ? motion.shots : [], beats, cut?.media)
   return beats.map((b, i) => {
     const s = byBeat.get(i + 1)
-    return sha(seen(cut, b, s ? { shot: s, defaults: motion?.defaults?.[s.composition ?? 'Card'] } : null)).slice(0, 16)
+    const rules = s ? firstOfSection({ shots: motion.shots }, s, cut) : false
+    return sha(seen(cut, b, s ? { shot: s, defaults: motion?.defaults?.[s.composition ?? 'Card'], rules } : null)).slice(0, 16)
   })
 }
 

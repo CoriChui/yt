@@ -17,6 +17,7 @@ import { loadMusicIndex, measureLufs, musicLibrary, musicSettings } from '../aud
 import { limitedSfx, peakDb, renderCueFiles } from '../audio/lib/sfx.mjs'
 import { speechOf } from '../audio/lib/speech.mjs'
 import { writeStepStats } from '../core/lib/timings.mjs'
+import { LUT_NAME, lutFilesOf } from './lib/lut.mjs'
 import { captionOverlay } from './lib/captions.mjs'
 import { bakeClipSound, clipDuck, clipEnvelope, clipSoundOn, duckedBeats, pointsIn } from './lib/clip-sound.mjs'
 import { overruns, readCut } from './lib/cut.mjs'
@@ -199,6 +200,11 @@ export function hookEndProblem(raw, hookAudioCheck) {
   return (raw.beats ?? []).some(b => b?.hookEnd) ? null : 'resolve.hookAudioCheck is on, but no beat has hookEnd: true; mark the last beat of the hook'
 }
 
+/** The LUT part of the hand-off: with resolve.lut.terminals on, the LUT's name and the files of the terminal beats. */
+export function lutHandoff(cut, config) {
+  return config.resolve?.lut?.terminals === true ? { lut: LUT_NAME, lutFiles: lutFilesOf(cut) } : { lut: '', lutFiles: [] }
+}
+
 export function runTimeline({ root, config, file, raw }, { gaps = false, noCaptions = false, focus = null, now = new Date() } = {}) {
   // slates, retimes and the music render with ffmpeg: never while OBS records
   if (isRecording(config, root)) throw new Error(RECORDING)
@@ -307,6 +313,7 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
     fcpxml: outFile, timelineName, project: config.resolve.project ?? config.slug, markers, report: path.join(out, 'resolve-report.txt'),
     hookAudioCheck: config.resolve.hookAudioCheck, hookEndFrame, musicFiles: [...new Set(music.clips.map(m => path.basename(m.file)))], clipSoundFiles: [...new Set((clip?.files ?? []).map(c => path.basename(c.file)))], cutHash: cutStampOf({ raw, file, root }),
     masterPreset: config.resolve.masterPreset ?? null,
+    ...lutHandoff(cut, config),
   }))
 
   // the main cut's timeline, for yt export check: its name, its whole-frame length and beats, and the cut stamp. Resolve

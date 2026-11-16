@@ -86,9 +86,26 @@ Things to know:
 
 How to write a new one: [make-a-motion-scene.md](make-a-motion-scene.md#write-a-hyperframes-scene). For a 3D one, load `skills/3d/` first.
 
-## The 06 look and the fonts on HyperFrames
+## The 06 look on HyperFrames
 
 A kit shot (Card, Lines, Quote and the rest) takes the 06 Test run look from `look.motion.hf` in `config/defaults.json`, laid over `look.motion`, then the shot's own `theme` on top. IntoTheScreen never sees it. The stage is flat: backdrop #101010, cards #1a1a1a (second layer #222222, tracks #2a2a2a), ink #f2f2f2, muted #8c8c8c for labels and units, dim #4a4a4a, accent #3ad6ff (a colour only, same face and size), numbers #ffd60a, pass #00cc66, fail #ff3b30, the owner's mark #ffffff. `light`, `glow` and `shadow` are `null` (off) and `grain` is 0; set a colour on a key to turn it on for a video. A `video.json` that sets `look.motion.hf` to `{}` changes nothing (the defaults stay); set `null` to drop the overlay and get the old look. In the 06 look a Card's `dim` line is the muted colour (readable), Lines' `dim` stays the dim colour, a Quote's body stays ink (`dimRest: false`, so no word steps back; only the marked phrase turns the accent colour), and a marked phrase is never split across rows: it moves whole to the next row, the text shrinks if the phrase cannot fit one row, and a phrase too long for a row at 40 px is refused.
+
+## The 06 devices
+
+Ep1's 06 Test run devices are in the kit (`tools/motion/hf/_shared/devices.mjs`). Each colour comes from the look.
+
+- Section rules: a full-width pair of double dashed rules at the top and bottom of the frame, in the dim colour. They print left to right, hold through the shot and retract before it ends. Mark where a section starts with `"section": "<name>"` on a cut-list beat. The first kit shot of that section prints them, never every shot. A shot under 1.4 s skips them. Neither a shot nor the motion list's defaults set `rules`: the render refuses it. Moving a section so another shot prints the rules makes those beats' approvals stale.
+- Dot leader (Lines): a line with a `value` snaps its label in, then dots race right, then the value snaps in. `valueTone` colours the value: `number` (the default), `match` (a PASS leader), `fail`, `ink` or `accent`. A unit after a number ("38 s") is muted. It is one row; a line too long for one row is refused.
+- F row (Lines): a line `{ "fails": 9 }` (1 to 20, no text) ticks in that many F marks in the fail colour, 0.08 s apart, never before one step after the line above it. The count comes from the record, never made up. QA's late-element sees its marks; one-stagger leaves them out, since the equal gaps are the design.
+- Block cursor (Card, Lines, Quote): `"ownerMark": true`, or `{ "line": 1, "blink": true }` on Card and Lines (default the last line), `{ "blink": true }` on a Quote. It sits after the line (after a leader's value, after a quote's closing mark) and shows with it, in the owner's colour. It is the owner's mark only: use it where the record shows the owner's own decision or words, never as decoration. No check can tell, so this is on you and the critic.
+
+```json
+{ "name": "score", "composition": "Lines", "beat": 7, "props": { "lines": [
+  { "fails": 9 }, { "text": "tries", "value": "9" }, { "text": "wins", "value": "0", "valueTone": "fail" }
+] } }
+```
+
+## The fonts
 
 A HyperFrames shot draws text with embedded faces, never with a system font:
 

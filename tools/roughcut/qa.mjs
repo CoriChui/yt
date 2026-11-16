@@ -41,7 +41,7 @@ import * as xt from './lib/qa-extra.mjs';
 import { checkFocusProps, lateHighlights } from './lib/qa-focus.mjs';
 import { leakFrames, mergeRuns, scanLines, scanProps, textPatterns } from './lib/qa-leaks.mjs';
 import * as gl from './lib/qa-glyphs.mjs';
-import { isHf, lateElement, lateFootage, loudnessSteps, sameGraphic } from './lib/qa-guards.mjs';
+import { isHf, lateElement, lateFootage, loudnessSteps, sameGraphic, shotStaggerSets } from './lib/qa-guards.mjs';
 import * as mk from './lib/qa-marks.mjs';
 import { checkPlan } from './lib/qa-plan.mjs';
 import * as px from './lib/qa-pixels.mjs';
@@ -62,7 +62,7 @@ import { checkSpeedNotes } from './lib/qa-speed.mjs';
 import { checkUnderlineRows, hexRgb, phraseLine, underlineBelow } from './lib/qa-underline.mjs';
 import { heightFlags } from './lib/qa-height.mjs';
 import { backdropFlags } from './lib/qa-backdrop.mjs';
-import { linearMoves, moveSpeeds, oneStagger, referenceFlag, staggerSets, stripDistance } from './lib/qa-look.mjs';
+import { linearMoves, moveSpeeds, oneStagger, referenceFlag, stripDistance } from './lib/qa-look.mjs';
 import { readStrip, stripFile } from './lib/ref-strip.mjs';
 import { checkApprovedVoice, highlightVoice, readCaptions } from './lib/qa-voice.mjs';
 import { standinProblems } from './lib/qa-standin.mjs';
@@ -910,7 +910,8 @@ function staggerChecks(I, flag) {
     const b = n === undefined ? null : I.beats[n - 1];
     if (!b) continue;
     const props = shotView(I.motion, shot).props;
-    for (const set of staggerSets(props, { min: I.th.look.staggerMin })) {
+    // the props' own sets; an F row's marks are a designed device and never one (shotStaggerSets)
+    for (const set of shotStaggerSets({ ...shot, props }, { min: I.th.look.staggerMin })) {
       const f = oneStagger(set.starts, { path: set.path, cfg: I.th });
       if (f) flag(b, f.rule, f.severity, f.evidence);
     }

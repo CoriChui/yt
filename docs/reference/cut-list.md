@@ -11,6 +11,7 @@ To write one in a round of the edit, see [make-a-rough-cut.md](../how-to/make-a-
 - `media`: short keys to files, for example `"A": "~/Movies/yt/<slug>/raw/session.mp4"`. Beats and music cues use the keys.
 - `mediaDates`: optional, a recording's day by media key, `"A": "2026-11-09"` (`YYYY-MM-DD`, local time). It wins over the file name, the container time and the file's modified time. Use it when a copied file lost its real date. See "Footage dates" in [check-the-cut.md](../how-to/check-the-cut.md). The story's own days are `story.dates` in `video.json` (a list, since one story can span days).
 - `story`: `artifact`, `use` and `claim` in plain words, plus `thresholds` that override the story checks for this cut (names in [check-the-cut.md](../how-to/check-the-cut.md)).
+- `terminals`: optional, the media keys of terminal recordings, `["A"]`. With `resolve.lut.terminals` on, the Resolve import sets the terminal-neutral LUT on their clips. See [import-into-resolve.md](../how-to/import-into-resolve.md#terminal-recordings-in-the-06-look).
 - `music`: cues, see below.
 - `sfx`: sound cues placed by timeline time, see [add-sound-cues.md](../how-to/add-sound-cues.md). A cue with `meme` (a vault id) is a meme sound: its `file` is a name in `<output>/memes/`, its source comes from the vault, and it is held at least 6 dB under the voice instead of 12.
 - `cuts`: decisions from `scratchpad.md` that were cut on purpose, each `{ "decision": "D3", "why": "..." }`.
@@ -44,6 +45,7 @@ Timecodes (`in`, `out`, `dur`, `pad`, `search`) are `h:mm:ss`, `m:ss` or seconds
 - `peak`: `reveal`, `fail`, `twist`, `difference`, `joke` or `quote`.
 - `goal`: this beat says the goal. `built`: an artifact beat that shows the thing this video built. `over: "artifact"`: a card shown over the artifact. `hookEnd`: the last beat of the hook (needed when `resolve.hookAudioCheck` is on).
 - `held`: label text for footage shown as a held picture on purpose.
+- `section`: a name, set on the beat where a section of the video starts. The section runs to the next beat with a `section`. The first motion shot of the section (the one on the earliest beat) prints the 06 section rules; the rest do not. See [render-motion-graphics.md](../how-to/render-motion-graphics.md#the-06-devices).
 - `synthetic`: realistic AI-made media in this beat a viewer could take for real, in a few words ("cloned voice on this line", "generated clip"). `yt packaging check` then warns the owner to tick the platform's "Altered or synthetic content" box at upload. Leave it out for stylized pictures and for the things the agents built.
 - `decisions`: scratchpad decisions this beat carries out, for example `["D1"]`. Each is `D` and a number.
 - `ownSound`: `true` means the beat's own sound is the point (a game's tune, a sound test). No voice over it, no trim, no speed change: `yt audio tighten` and `retime` leave it alone, and lint warns about a voice line on it. It is part of the approval fingerprint.

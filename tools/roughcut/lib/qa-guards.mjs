@@ -8,6 +8,7 @@
 import { stable } from '../../motion/lib/cache.mjs';
 import { isHfShot } from '../../motion/lib/engine.mjs';
 import { hfItemTimes } from '../../motion/lib/hf-times.mjs';
+import { staggerSets } from './qa-look.mjs';
 
 const key = (v) => JSON.stringify(stable(v));
 import { DEFAULT_QA } from './qa-config.mjs';
@@ -32,7 +33,7 @@ function revealed(shot, th) {
   const hfShot = isHf(shot);
   walk(shot.props ?? {});
   // its scene's own schedule says when every line, card or sheet starts (the voice, the pushed card, the step)
-  const hf = isHf(shot) ? hfItemTimes(shot.composition, { ...(shot.props ?? {}), ...(shot.times !== undefined ? { times: shot.times } : {}) }, shot.tokens) : null
+  const hf = scheduleOf(shot)
   if (hf) {
     const nodes = hf.key ? shot.props[hf.key] : [];
     const mine = new Set(nodes);
@@ -43,10 +44,22 @@ function revealed(shot, th) {
     });
     // words the voice places: a late word is late even when its line started in time
     for (const w of hf.words) kept.push({ text: String(w.text).slice(0, 40), at: w.at, dur: th.revealSec, node: {} });
+    // the 06 devices' own times: F marks, a leader's value snap, the owner's cursor
+    for (const d of hf.devices) kept.push({ text: String(d.text).slice(0, 40), at: d.at, dur: th.revealSec, node: {} });
     return kept;
   }
   return items;
 }
+
+/** The schedule of a HyperFrames shot, with the voice's times when the shot carries them, or null. */
+const scheduleOf = (shot) => (isHf(shot) ? hfItemTimes(shot.composition, { ...(shot.props ?? {}), ...(shot.times !== undefined ? { times: shot.times } : {}) }, shot.tokens) : null);
+
+/**
+ * The sets of siblings in a shot's props that one-stagger judges (lib/qa-look.mjs staggerSets): [{ path, starts }]. The 06
+ * devices are not among them: an F row ticks its marks in at one fixed gap by design, and a warning that always fires on a
+ * designed device teaches the owner to ignore QA. Its marks still count for late-element.
+ */
+export const shotStaggerSets = (shot, { min } = {}) => staggerSets(shot?.props ?? {}, { min });
 
 /** The revealed items of a shot with config qa.guards thresholds (missing ones default): [{ text, at, dur, node }]. */
 export const revealedItems = (shot, th) => revealed(shot, g(th));

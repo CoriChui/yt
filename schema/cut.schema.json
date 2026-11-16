@@ -42,6 +42,7 @@
         "additionalProperties": false
       }
     },
+    "terminals": { "type": "array", "items": { "type": "string", "minLength": 1 }, "description": "Media keys of terminal recordings. With resolve.lut.terminals on, the Resolve import sets the terminal-neutral LUT (tools/roughcut/lib/lut.mjs) on their clips only." },
     "mediaDates": {
       "type": "object",
       "additionalProperties": {
@@ -504,6 +505,11 @@
             "type": "string",
             "minLength": 1,
             "description": "Realistic AI-made media in this beat a viewer could take for real, in a few words (\"cloned voice on this line\", \"generated clip\"). yt packaging check then reminds the owner to tick the platform's altered or synthetic content box at upload."
+          },
+          "section": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Set on the beat where a section of the video starts; the section runs to the next beat with a section. The first motion shot of a section prints the 06 section rules (tools/motion/lib/shots.mjs firstOfSection)."
           }
         },
         "additionalProperties": false,

@@ -7,6 +7,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { installLut } from './lut.mjs'
 import { luaString, resolveScriptDirs } from './resolve.mjs'
 import { menuPaths } from './resolve-click.mjs'
 
@@ -22,7 +23,11 @@ export function luaValue(v) {
   return `{ ${Object.entries(v).map(([k, x]) => `${k} = ${luaValue(x)}`).join(', ')} }`
 }
 
-/** Install the menu script (the one the import uses) for the Resolve build on this Mac. Returns what it did. */
+/**
+ * Install the menu script (the one the import uses) for the Resolve build on this Mac, and with resolve.lut.terminals on
+ * the terminal-neutral LUT into that build's LUT folder (lut: its path, else null; lutKept: a different file was already there and
+ * is kept). Returns what it did.
+ */
 export function installMenuScript(config, home = os.homedir()) {
   const dirs = resolveScriptDirs(home)
   const appStore = fs.existsSync(path.dirname(path.dirname(path.dirname(dirs.appStore))))
@@ -34,7 +39,8 @@ export function installMenuScript(config, home = os.homedir()) {
   // what the installed script reads, so yt build can tell when a video writes its hand-off elsewhere
   fs.mkdirSync(path.join(home, 'Library', 'Caches', 'yt'), { recursive: true })
   fs.writeFileSync(path.join(home, 'Library', 'Caches', 'yt', 'resolve-handoff'), next + '\n')
-  return { appStore, dir, next }
+  const lut = config.resolve?.lut?.terminals === true ? installLut({ home, appStore }) : null
+  return { appStore, dir, next, lut: lut?.file ?? null, lutKept: lut?.kept ?? false }
 }
 
 /**

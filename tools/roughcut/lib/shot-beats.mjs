@@ -10,17 +10,26 @@ import { basename, dirname, join, resolve } from 'node:path'
  */
 export function shotsByBeat(shots, beats, media = null) {
   const out = new Map()
-  const outputOf = (s) => {
-    if (s?.beat !== undefined || typeof s?.name !== 'string' || !media) return -1
-    return beats.findIndex((x) => typeof media[x?.src] === 'string' && ['.mp4', '.draft.mp4'].some((e) => basename(media[x.src]) === `${s.name}${e}`))
-  }
   for (const s of shots ?? []) {
-    const i = s?.beat === undefined ? outputOf(s) : typeof s.beat === 'number' ? s.beat - 1 : beats.findIndex((x) => String(x?.label ?? '').startsWith(s.beat ?? '\u0000'))
+    const i = shotBeatIndex(s, beats, media)
     const b = beats[i]
     const n = b?.n ?? i + 1
     if (b && !out.has(n)) out.set(n, s)
   }
   return out
+}
+
+/**
+ * The 0-based index in `beats` of the beat a shot draws: its number (1-based), the start of a label, or with no beat its output
+ * file (the beat whose media file is <name>.mp4 or <name>.draft.mp4, which needs the cut's media map). -1 when none.
+ */
+export function shotBeatIndex(s, beats, media = null) {
+  if (s?.beat === undefined) {
+    if (typeof s?.name !== 'string' || !media) return -1
+    return beats.findIndex((x) => typeof media[x?.src] === 'string' && ['.mp4', '.draft.mp4'].some((e) => basename(media[x.src]) === `${s.name}${e}`))
+  }
+  if (typeof s.beat === 'number') return Number.isInteger(s.beat) && s.beat >= 1 && s.beat <= beats.length ? s.beat - 1 : -1
+  return beats.findIndex((x) => String(x?.label ?? '').startsWith(s.beat ?? '\u0000'))
 }
 
 /**

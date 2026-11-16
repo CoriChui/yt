@@ -83,6 +83,38 @@ local ok, err = pcall(function()
     if tl:AddMarker(m.frame, m.color, m.name, m.note, 1) then added = added + 1 end
   end
   log("markers", added .. " of " .. #spec.markers)
+
+  -- The terminal-neutral LUT (resolve.lut.terminals): set only on the clips that play a terminal recording (spec.lutFiles),
+  -- so a terminal's navy greys match the 06 stage. Resolve 19 and later set it on the clip's node graph, older versions on
+  -- the item. A clip Resolve refuses is counted, never fatal; yt build prints a reminder for it.
+  local lut = spec.lut or ""
+  if lut == "" then
+    log("lut", "off")
+  else
+    pcall(function() proj:RefreshLUTList() end)
+    local want = {}
+    for _, n in ipairs(spec.lutFiles or {}) do want[n] = true end
+    local graded, listed = 0, 0
+    for ti = 1, (tl:GetTrackCount("video") or 0) do
+      for _, it in pairs(tl:GetItemListInTrack("video", ti) or {}) do
+        if type(it) == "userdata" then
+          local m = it:GetMediaPoolItem()
+          local fname = m and (m:GetClipProperty("File Name") or "") or ""
+          if want[fname] then
+            listed = listed + 1
+            local okl, res = pcall(function()
+              local g = it.GetNodeGraph and it:GetNodeGraph() or nil
+              if g then return g:SetLUT(1, lut) end
+              return it:SetLUT(1, lut)
+            end)
+            if okl and res then graded = graded + 1 end
+          end
+        end
+      end
+    end
+    log("lut", lut)
+    log("lut_graded", graded .. " of " .. listed)
+  end
   local tracks = tl:GetTrackCount("audio") or 0
   log("audio_tracks", tracks)
 

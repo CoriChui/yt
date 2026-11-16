@@ -5,6 +5,7 @@
 // so its look never needs fallback colours.
 
 import { timesProp } from '../../audio/lib/word-times.mjs'
+import { shotBeatIndex } from '../../roughcut/lib/shot-beats.mjs'
 import { beatFrames, rawSpan } from '../../roughcut/lib/timeline.mjs'
 import { isHfShot } from './engine.mjs'
 import { tokensFromConfig } from './kit/tokens.mjs'
@@ -68,15 +69,58 @@ function tokensOf(shot, comp, props, config) {
   return grain === undefined || props.tokens?.grain !== undefined ? base : { ...base, grain }
 }
 
+/** The 0-based index of the cut-list beat a shot draws, linked the way the cut's checks link it (shotsByBeat), or -1. */
+const beatIndex = (shot, cut) => shotBeatIndex(shot, cut?.beats ?? [], cut?.media ?? null)
+
+/** The index of the beat that starts the section beat `i` is in (the last beat at or before it with a `section`), or -1. */
+function sectionStart(i, cut) {
+  for (let j = i; j >= 0; j--) if (typeof cut.beats[j]?.section === 'string' && cut.beats[j].section.trim()) return j
+  return -1
+}
+
+// the shots that can print the section rules: the kit pages (IntoTheScreen has none)
+const printsRules = shot => isHfShot(shot) && !OVERLAY_SKIP.has(shot.composition ?? 'Card')
+
+/**
+ * Whether `shot` is the first kit shot of its section: a cut-list beat with `section: "<name>"` starts a section, which
+ * runs to the next such beat. Of the kit shots whose beat is in one section, the one on the earliest beat prints the
+ * section rules (list order breaks a tie). A shot with no beat, or a beat before any section, is in none.
+ */
+export function firstOfSection(list, shot, cut) {
+  if (!cut?.beats || !printsRules(shot)) return false
+  const at = beatIndex(shot, cut)
+  const start = at < 0 ? -1 : sectionStart(at, cut)
+  if (start < 0) return false
+  const mine = list.shots.indexOf(shot)
+  return !list.shots.some((o, k) => {
+    if (o === shot || !printsRules(o)) return false
+    const b = beatIndex(o, cut)
+    return b >= 0 && sectionStart(b, cut) === start && (b < at || (b === at && k < mine))
+  })
+}
+
+/**
+ * Why a shot may not carry a `rules` prop, as a sentence, or null: the rules come from the cut list's sections only, never from
+ * the shot's props or the motion list's defaults for its composition.
+ */
+export function rulesPropProblem(shot, list = null) {
+  if (shot?.props?.rules !== undefined) return `${shot.name}: rules comes from the cut list (a beat's section), never from a shot's props`
+  if (list?.defaults?.[shot?.composition ?? 'Card']?.rules !== undefined) return `${shot.name}: rules comes from the cut list (a beat's section), never from the motion list's defaults`
+  return null
+}
+
 export function shotProps(list, shot, { config, cut }) {
   const comp = shot.composition ?? 'Card'
   const t = config.timeline
-  const props = { ...(list.defaults?.[comp] ?? {}), ...shot.props }
+  // rules is never the shot's own (rulesPropProblem refuses one): it is true on a section's first shot only
+  const { rules: _own, ...props } = { ...(list.defaults?.[comp] ?? {}), ...shot.props }
+  const rules = firstOfSection(list, shot, cut)
   // the voice's word times for this shot (yt audio times), unless the shot has its own
   const times = props.times ?? timesProp(config, shot.name)
   return {
     ...props,
     ...(times !== undefined ? { times } : {}),
+    ...(rules ? { rules: true } : {}),
     // the kit's token table from config motion (flat keys and motion.tokens), so a channel's numbers reach every scene
     tokens: tokensOf(shot, comp, props, config),
     theme: lookFor(shot, comp, config.look.motion),
