@@ -143,6 +143,6 @@ describe('stranger test on the pages', () => {
     expect(out).not.toContain('undefined');
   });
   it('a report with a failed check has no em-dash, NaN or undefined', () => {
-    expect(renderReport(scored({ judge: failed() }), cfg)).not.toMatch(/—|NaN|undefined/);
+    expect(renderReport(scored({ judge: failed() }), cfg)).not.toMatch(/\u2014|NaN|undefined/);
   });
 });

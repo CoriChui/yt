@@ -50,7 +50,7 @@ test('11 titles pass: a title may be added later', () => {
 test('a title over the limit, with an em-dash, a stock phrase or a vendor name fails, naming the title number', () => {
   const long = run(withTitle(4, 'x'.repeat(61))).problems
   assert.ok(long.some(p => /title 4/.test(p) && /61 characters/.test(p)), long.join('\n'))
-  assert.ok(run(withTitle(5, 'A tiny spec — a huge mess')).problems.some(p => /title 5/.test(p) && /em-dash/.test(p)))
+  assert.ok(run(withTitle(5, 'A tiny spec \u2014 a huge mess')).problems.some(p => /title 5/.test(p) && /em-dash/.test(p)))
   assert.ok(run(withTitle(6, 'Let us dive into a working alarm')).problems.some(p => /title 6/.test(p) && /stock phrase/.test(p)))
   assert.ok(run(withTitle(7, 'GPT builds a bell in seven minutes')).problems.some(p => /title 7/.test(p) && /vendor/.test(p)))
 })
