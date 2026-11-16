@@ -307,7 +307,9 @@
       "card": { "padX": 56, "padY": 64, "radius": 28, "maxFontPx": 132 },
       "lines": { "maxFontPx": 112, "gap": 0.5 }
     },
+    "platformWords": ["tiktok", "capcut", "instagram", "reels", "youtube shorts", "inshot"],
     "why": {
+      "platformWords": "words of other platforms and editing apps whose watermark in a corner of a Short means a clip was saved from somewhere else (QA shorts-no-watermark)",
       "safeBox": "the phone safe zone of a 1080x1920 Short: the platforms' buttons, title and captions cover the rest (spec, 2026-11-16)",
       "captionBand": "where the word captions sit, inside the safe box and clear of the platforms' own captions (spec)",
       "reframe.minTextPx": "36 px OCR line box on the 1080x1920 frame, about 2.5 mm on a 6.1 inch phone held full screen, near iOS body text; provisional until the owner's phone test on the look sheet",

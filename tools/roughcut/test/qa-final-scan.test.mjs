@@ -159,3 +159,23 @@ test('both rules are known to the waiver check (which never lets a privacy rule 
     assert.ok(skill.includes(`\`${r}\``), r);
   }
 });
+
+test('a portrait cut gets the Shorts rules: media outside raw is an error, a platform word in a corner a warning; a landscape cut gets neither', { skip, timeout: 120000 }, async () => {
+  const beats = [
+    { scene: 'S1', label: 'One', src: 'A', in: 0, dur: 3, frame: { mode: 'follow' }, fx: { target: 'status' } },
+    { scene: 'S2', label: 'Two', src: 'A', in: 3, dur: 3, frame: { mode: 'crop', crop: [0, 0, 180, 320] } },
+  ];
+  const p = project({ size: '180x320', cut: { width: 1080, height: 1920 }, beats });
+  const r = await gate(p, {}, 'made with TikTok');
+  const wm = r.flags.filter((f) => f.rule === 'shorts-no-watermark');
+  // both media files of the fixture sit in the video folder itself, not under raw/: the clip (beat 1 plays it) and the unused card
+  const errs = wm.filter((f) => f.severity === 'error');
+  assert.deepEqual(errs.map((f) => f.evidence.slice(0, 9)), ['media "A"', 'media "G"']);
+  assert.equal(errs[0].beat, 1);
+  assert.match(errs[0].evidence, /^media "A" is .*clip\.mp4, outside raw, casts, voice and the output folder/);
+  const corner = wm.filter((f) => f.severity === 'warn');
+  assert.ok(corner.length >= 2 && corner.every((f) => /^"tiktok" in the (top|bottom) (left|right) corner at [\d.]+ s: a platform's watermark\?$/.test(f.evidence)), JSON.stringify(corner.slice(0, 2)));
+  assert.deepEqual([...new Set(corner.map((f) => f.beat))], [1, 2]);
+  const wide = await gate(project(), {}, 'made with TikTok');
+  assert.deepEqual(wide.flags.filter((f) => f.rule.startsWith('shorts-')), []);
+});

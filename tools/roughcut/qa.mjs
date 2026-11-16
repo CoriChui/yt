@@ -21,6 +21,7 @@
 // the last run (the others keep their last flags); --gate prints only the errors and fails on a stale
 // preview. Thresholds are in config/defaults.json under qa (and loudness); a video.json can override them.
 
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -46,6 +47,7 @@ import { isHf, lateElement, lateFootage, loudnessSteps, sameGraphic, shotStagger
 import * as mk from './lib/qa-marks.mjs';
 import { checkPlan } from './lib/qa-plan.mjs';
 import * as px from './lib/qa-pixels.mjs';
+import { CORNERS, checkCornerText, checkMediaOrigin, checkNoSynthetic, shortReading } from './lib/qa-shorts.mjs';
 import { renderHtml } from './lib/qa-report.mjs';
 import { beatTextFromFrames, mergeBeatText, renderTranscript, textFile, timelineWords } from './lib/qa-transcript.mjs';
 import { voiceFile } from './lib/voice-mix.mjs';
@@ -215,7 +217,7 @@ export function bandOnScreen(samples, t, { th, frame } = {}) {
 }
 
 /** Rules whose flags belong to the cut as a whole; a --changed run works them out again instead of carrying them over. */
-const GLOBAL_RULES = new Set(['stale-preview', 'length', 'markers', 'offline', 'gap', 'no-render', 'structure', 'continuity', 'same-graphic', 'loudness-step', 'waiver', 'hook-audio', 'voice-approved', 'banned-design-word', 'banned-voice-word', 'one-stagger', 'illustration-label', 'replayed-footage', 'card-row', 'real-footage-count', 'privacy-props', 'privacy-final', 'draft-voice-in-final', 'standin-in-final']);
+const GLOBAL_RULES = new Set(['stale-preview', 'length', 'markers', 'offline', 'gap', 'no-render', 'structure', 'continuity', 'same-graphic', 'loudness-step', 'waiver', 'hook-audio', 'voice-approved', 'banned-design-word', 'banned-voice-word', 'one-stagger', 'illustration-label', 'replayed-footage', 'card-row', 'real-footage-count', 'privacy-props', 'privacy-final', 'draft-voice-in-final', 'standin-in-final', 'shorts-no-synthetic']);
 
 /**
  * The key of what a beat shows: the render's key, or for raw footage the clip, its cut and the recording
@@ -368,6 +370,37 @@ async function finalLeakScan(I, flag, existing) {
       }
     }
     I.finalScan = { frames: frames.length, sec: +((Date.now() - t0) / 1000).toFixed(1) };
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+/**
+ * The Shorts rules on a portrait cut (lib/qa-shorts.mjs): only original recordings (media under raw, casts, voice or the
+ * output folder; no platform word in a corner of the preview) and only the owner's own voice. Nothing on a landscape cut.
+ */
+async function shortsChecks(I, flag) {
+  if (!(I.frame.height > I.frame.width)) return;
+  const byN = new Map(I.beats.map((b) => [b.n, b]));
+  const put = (f) => flag(byN.get(f.beat) ?? I.beats[0], f.rule, f.severity, f.evidence, f.t ?? null);
+  for (const f of checkMediaOrigin(I.raw, { root: I.root, config: I.config })) put(f);
+  for (const f of checkNoSynthetic(shortReading({ root: I.root, config: I.config, file: I.file }))) put(f);
+  if (!fs.existsSync(I.previewFile) || I.opts.layoutOnly) return;
+  // the four corners of the first, middle and last frame of each beat, read once each
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-corners-'));
+  try {
+    const items = [];
+    for (const b of I.beats) {
+      for (const t of [b.start + 0.05, (b.start + b.end) / 2, b.end - 0.05]) {
+        const outs = CORNERS.map(([corner], k) => ({ beat: b.n, t, corner, file: path.join(tmp, `${b.n}-${t.toFixed(2)}-${k}.png`) }));
+        const graph = `[0:v]split=4${outs.map((_, k) => `[s${k}]`).join('')};${CORNERS.map(([, [x, y, w, h]], k) => `[s${k}]crop=iw*${w}:ih*${h}:iw*${x}:ih*${y}[c${k}]`).join(';')}`;
+        const r = spawnSync('ffmpeg', ['-v', 'error', '-y', '-threads', '6', '-ss', t.toFixed(3), '-i', I.previewFile, '-filter_complex', graph, ...outs.flatMap((o, k) => ['-map', `[c${k}]`, '-frames:v', '1', o.file])], { encoding: 'utf8' });
+        if (r.status === 0) items.push(...outs.filter((o) => fs.existsSync(o.file)));
+      }
+    }
+    const lines = await readText(I, items);
+    const cornerLines = items.map((o) => ({ beat: o.beat, t: o.t, corner: o.corner, text: (lines.get(o.file) ?? []).map((l) => (typeof l === 'string' ? l : l.text)).join(' ') }));
+    for (const f of checkCornerText(cornerLines, I.config)) put(f);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
@@ -960,6 +993,7 @@ export async function check(I) {
   cutChecks(I, flag, byN);
   staggerChecks(I, flag);
   const { plans, fxTargets } = planChecks(I, flag, byN);
+  await shortsChecks(I, flag);
   const pixels = await pixelChecks(I, flag, plans, fxTargets, meta);
   if (opts.final) {
     // a draft voice never reaches a final (not waivable); both preview names, since either can be the one the gate reads

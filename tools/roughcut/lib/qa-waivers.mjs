@@ -45,6 +45,8 @@ export const RULES = [
   'draft-voice-in-final',
   // a stand-in or a placeholder in a final (never waivable)
   'standin-in-final',
+  // a Short: only original recordings, only the owner's own voice (never waivable)
+  'shorts-no-watermark', 'shorts-no-synthetic',
   // the waiver rules themselves
   'waiver',
 ];
@@ -54,7 +56,7 @@ const RETIRED = ['dead-stretch', 'hf-props'];
 const waives = (allow, rule) => allow.some((a) => rule === a || rule.startsWith(`${a}-`));
 const isPrivacy = (name) => name === 'privacy' || name.startsWith('privacy-');
 /** Rules that can never be waived, by exact name or by a family that covers them ("draft", "draft-voice", "standin"). */
-export const NEVER_WAIVABLE = ['draft-voice-in-final', 'standin-in-final'];
+export const NEVER_WAIVABLE = ['draft-voice-in-final', 'standin-in-final', 'shorts-no-synthetic'];
 export const isNeverWaivable = (name) => isPrivacy(name) || NEVER_WAIVABLE.some((r) => r === name || r.startsWith(`${name}-`));
 const isKnown = (name) => RETIRED.includes(name) || RULES.some((r) => r === name || r.startsWith(`${name}-`));
 
