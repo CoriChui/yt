@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import { loadConfig } from '../../core/lib/project.mjs'
+import { candidatesPreflight } from '../lib/candidates-run.mjs'
 import { checkCandidates, finalCandidateCheck, sameShare } from '../lib/candidates.mjs'
 import { foldTerms } from '../lib/fold.mjs'
 
@@ -165,4 +166,24 @@ test('problems in the set fail a new folder and only warn in an old one', () => 
   const old = final({ required: false, upload: upload(TITLES[0]), problems: set })
   assert.deepEqual(old.problems, [])
   assert.ok(old.warnings.some(w => /title 2: empty/.test(w)))
+})
+
+test('candidatesPreflight: required and missing, problem, no pick fail; old folders warn', () => {
+  const run = o => ({ missing: false, required: true, doc: good(), problems: [], ...o })
+  const picked = { ...good(), pick: { title: 1, thumbnail: 1, words: 'this one', date: '2026-11-16' } }
+  assert.deepEqual(candidatesPreflight(run({ doc: picked })), { ok: true, warn: false, detail: '' })
+  const missing = candidatesPreflight(run({ missing: true, doc: null }))
+  assert.equal(missing.ok, false)
+  assert.match(missing.detail, /no packaging\/candidates.json.*\/yt:candidates/)
+  const bad = candidatesPreflight(run({ doc: picked, problems: ['title 2: empty'] }))
+  assert.equal(bad.ok, false)
+  assert.match(bad.detail, /title 2: empty/)
+  const nopick = candidatesPreflight(run({}))
+  assert.equal(nopick.ok, false)
+  assert.match(nopick.detail, /no pick: the owner picks a title and a thumbnail \(\/yt:candidates\)/)
+  for (const o of [{ missing: true, doc: null }, { doc: picked, problems: ['title 2: empty'] }, {}]) {
+    const old = candidatesPreflight(run({ required: false, ...o }))
+    assert.deepEqual([old.ok, old.warn], [true, true])
+    assert.ok(old.detail)
+  }
 })

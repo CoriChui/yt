@@ -74,7 +74,7 @@ for (const { kind, name, where, text } of [...skills, ...commands]) {
 
 test('the stage commands and the knowledge skills exist', () => {
   const cmds = commands.map(c => c.name)
-  for (const n of ['build', 'record-prep', 'moments', 'paper-edit', 'memes']) assert.ok(cmds.includes(n), `missing commands/${n}.md`)
+  for (const n of ['build', 'record-prep', 'moments', 'paper-edit', 'memes', 'candidates']) assert.ok(cmds.includes(n), `missing commands/${n}.md`)
   const names = skills.map(s => s.name)
   for (const n of ['story-principles', 'video-qa']) assert.ok(names.includes(n), `missing skills/${n}`)
 })

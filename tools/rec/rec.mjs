@@ -26,7 +26,8 @@ import { createChapter } from '../obs/lib/obs.mjs'
 import { addMarker } from '../marker/lib/log.mjs'
 import { audioProblems, sceneConfig } from './lib/audio.mjs'
 import { start, status, stop } from './lib/control.mjs'
-import { runPreflight } from './lib/preflight.mjs'
+import { preflightLines, runPreflight } from './lib/preflight.mjs'
+import { candidatesPreflight, runCandidates } from '../packaging/lib/candidates-run.mjs'
 import { makeProbe } from './lib/probe.mjs'
 import { preflightOptions } from './lib/session.mjs'
 import { appendLog, clearRecording, pidAlive, statePaths } from './lib/state.mjs'
@@ -150,11 +151,11 @@ async function preflight() {
     minFreeGb: pf.minFreeGb,
     speedMin: pf.speedMin,
     caffeinateAlive: () => Boolean(readOurPid(paths.caffeinatePid, 'caffeinate')),
+    candidates: () => candidatesPreflight(runCandidates({ root, config, fixture: null, mode: 'before' })),
     wall: config.wall?.enabled ? () => wallCheck(paths.dir, settingsHash(wallSettingsFiles({ cwd: resolvePath(root, config.wall.cwd ?? '.'), root }))) : null,
   }, floatOpts)
   const failed = results.filter((r) => !r.ok)
-  const lines = results.map((r) => `${r.ok ? 'ok  ' : 'FAIL'}  ${r.name}${r.detail ? `  (${r.detail})` : ''}`)
-  lines.push(failed.length ? `preflight: ${failed.length} failed. Fix these before going on camera.` : 'preflight: all clear')
+  const lines = preflightLines(results)
   log(`preflight: ${failed.length ? `${failed.length} failed: ${failed.map((r) => r.name).join('; ')}` : 'all clear'}`)
   return { ok: failed.length === 0, lines }
 }

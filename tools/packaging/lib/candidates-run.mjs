@@ -38,3 +38,17 @@ export function runCandidates({ root, config, fixture = null, mode = 'before' })
   const r = checkCandidates(doc, { config, local, privacy: priv.words, refs, mode })
   return { ...base, missing: false, doc, problems: r.problems, stale: r.stale }
 }
+
+/**
+ * The rec preflight line for a runCandidates result: { ok, warn, detail }. A folder that requires candidates fails when the
+ * file is missing, fails its check, or has no pick; an older folder gets the same reasons as a warning that does not fail.
+ */
+export function candidatesPreflight(run) {
+  let reason = ''
+  if (run.missing) reason = 'no packaging/candidates.json; /yt:candidates drafts it from the hook pick'
+  else if (run.problems.length) reason = `the candidates have ${run.problems.length} problem${run.problems.length > 1 ? 's' : ''} (${run.problems[0]}); run yt packaging candidates`
+  else if (!run.doc?.pick) reason = 'no pick: the owner picks a title and a thumbnail (/yt:candidates)'
+  if (!reason) return { ok: true, warn: false, detail: '' }
+  if (run.required) return { ok: false, warn: false, detail: reason }
+  return { ok: true, warn: true, detail: `${reason} (a folder from before candidates, so only a warning)` }
+}

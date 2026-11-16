@@ -33,6 +33,7 @@ The tools never write a sentence. You write the candidates; `yt hook score` chec
    ```
 
    It prints the undo command; pass that on. Every pick and clear also stays in `hook/picks.jsonl`.
+8. The next step is `/yt:candidates`: 10 titles and 3 thumbnail ideas, checked before recording.
 
 ## Check mode (after recording)
 
