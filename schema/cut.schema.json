@@ -36,8 +36,20 @@
       "additionalProperties": {
         "type": "object",
         "properties": {
-          "crop": { "type": "array", "items": { "type": "integer", "minimum": 0 }, "minItems": 4, "maxItems": 4, "description": "[x, y, w, h] in source pixels; w and h even" },
-          "sharp": { "type": "boolean", "description": "nearest-neighbour scaling" }
+          "crop": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "minItems": 4,
+            "maxItems": 4,
+            "description": "[x, y, w, h] in source pixels; w and h even"
+          },
+          "sharp": {
+            "type": "boolean",
+            "description": "nearest-neighbour scaling"
+          }
         },
         "additionalProperties": false
       }
@@ -504,6 +516,25 @@
             "type": "string",
             "minLength": 1,
             "description": "Realistic AI-made media in this beat a viewer could take for real, in a few words (\"cloned voice on this line\", \"generated clip\"). yt packaging check then reminds the owner to tick the platform's altered or synthetic content box at upload."
+          },
+          "from": {
+            "type": "object",
+            "description": "In a Short: the long beat this beat comes from, by number and label.",
+            "required": [
+              "beat",
+              "label"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "beat": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
           }
         },
         "additionalProperties": false,
@@ -534,6 +565,28 @@
           }
         },
         "additionalProperties": false
+      }
+    },
+    "short": {
+      "type": "object",
+      "description": "A Short: the long cut it comes from (../../cut.json) and that cut's stamp when the Short was planned.",
+      "required": [
+        "from",
+        "fromStamp"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "from": {
+          "type": "string",
+          "minLength": 1
+        },
+        "fromStamp": {
+          "type": "string",
+          "minLength": 1
+        },
+        "candidate": {
+          "type": "string"
+        }
       }
     }
   },

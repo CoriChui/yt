@@ -327,3 +327,14 @@ test('story: meme beats are not counted as untagged', () => {
   assert.match(find(r, 'untagged').detail, /^1 of /);
   assert.deepEqual(find(r, 'untagged').beats.map((b) => b.label), ['bare']);
 });
+
+test('Short thresholds: no goal beat is fine, the last beat must show the artifact, and the length must fit', () => {
+  const T = { ...config.story.thresholds, ...config.shorts.story.thresholds, lengthSec: [15, 40] };
+  const beats = [{ label: 'a', placeholder: 10, shows: 'process', peak: 'fail' }, { label: 'b', placeholder: 10, shows: 'artifact', peak: 'reveal' }];
+  const ok = analyze({ beats }, { ...config.story, thresholds: T });
+  assert.equal(ok.findings.filter((f) => f.level === 'error').length, 0, JSON.stringify(ok.findings.filter((f) => f.level === 'error')));
+  const short = analyze({ beats: [beats[0]] }, { ...config.story, thresholds: T });
+  assert.ok(short.findings.some((f) => f.rule === 'ends-on-artifact' && f.level === 'error' && /the last beat shows process; a Short ends on the artifact/.test(f.detail)));
+  assert.ok(short.findings.some((f) => f.rule === 'length' && f.level === 'error' && /the cut is 0:10\.0 long; a Short runs 15 to 40 s/.test(f.detail)));
+  assert.ok(analyze({ beats }, { ...config.story }).findings.some((f) => f.rule === 'goal-early' && f.level === 'error'), 'the long video still needs a goal beat');
+});

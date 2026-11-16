@@ -58,3 +58,27 @@ Each cue has `src` (a `media` key) and `from` (a beat number from 1, counted fro
 ## Times in reports
 
 A beat prints as `beat 3 "label" at 0:07.5 (source A 1:27:51)`. The first time is the timeline, the one in brackets is the recording. The timeline time comes from `tools/roughcut/lib/timeline.mjs`, with the same frame rounding as the FCPXML.
+
+## Shorts
+
+A Short's list sits at `shorts/<name>/cut.json` in the video folder. It is a normal cut list with a few rules on top, checked by `yt cut lint` (`tools/roughcut/lib/short-lint.mjs`). See [make-shorts.md](../how-to/make-shorts.md) for where its files go.
+
+```json
+{
+  "name": "Fast fail", "fps": 30, "width": 1080, "height": 1920,
+  "media": { "A": "raw/session-1.mp4" },
+  "short": { "from": "../../cut.json", "fromStamp": "<the long cut's stamp>" },
+  "beats": [
+    { "label": "Hook", "src": "A", "in": 11, "dur": 4, "hookEnd": true, "voice": "It failed in nine seconds flat.", "from": { "beat": 1, "label": "Hook" } },
+    { "label": "Win", "src": "A", "in": 52, "dur": 6, "shows": "artifact", "from": { "beat": 3, "label": "Win" } }
+  ]
+}
+```
+
+- `short` (top level, required in a Short): `from` is the long cut, always `../../cut.json`. `fromStamp` is the long cut's stamp when the Short was planned. `candidate` is optional for now. A list with `short` anywhere else is refused.
+- `from` (per beat): `{ "beat": <long beat number>, "label": "<its label>" }`, the long beat it comes from. Every beat with a `src` needs one. The label must be the long beat's label now, the long beat must have footage, and both must play the same recording. The beat's span of the recording, read the way the build reads it (`pad`, `out`, `dur`), must sit inside the span the long beat used. A Short uses only the exact seconds the long cut used, never more (owner, 2026-11-16).
+- The first beat is the hook. It alone has `hookEnd: true`, and it has its hook line as `voice`.
+- Refused in a Short: a size or rate that is not `shorts.size` and `shorts.fps` (1080x1920 at 30 fps), `synthetic` on any beat (the owner reads every line, no cloned voice), and `story.thresholds` in the list.
+- Warnings: the long cut's stamp moved since the Short was planned (check every `from`), and, in any portrait list, a footage beat that has no reframe yet and shows its 16:9 picture with bars.
+
+The story check (`yt cut story`) uses `shorts.story.thresholds` from config: the artifact on screen by 2 s, at least one peak, no end card, the last beat shows the artifact (`ends-on-artifact`), the whole cut runs 15 to 40 s (`length`), and no goal beat is needed.

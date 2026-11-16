@@ -1,0 +1,157 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+import { loadConfig } from '../../core/lib/project.mjs'
+import { listConfig } from '../../core/lib/short.mjs'
+import { lint } from '../lib/lint.mjs'
+import { cutStampOf } from '../lib/stamp.mjs'
+
+const base = loadConfig(null).config
+const lc = { ...base, paths: { ...base.paths, output: '/m/yt/tiny' } }
+const longRaw = { name: 'Tiny cut', fps: 30, width: 320, height: 180, media: { A: '/m/a.mp4' }, beats: [
+  { label: 'Hook', src: 'A', in: 10, dur: 6 },
+  { label: 'Fail', src: 'A', in: 30, dur: 8, pad: 1 },
+  { label: 'Win', src: 'A', in: 50, dur: 10, speed: 2 },
+  { label: 'Card', placeholder: 3 },
+] }
+
+// a fresh video folder with the long cut and the Short's folder; returns what each test needs
+function setup() {
+  const root = mkdtempSync(join(tmpdir(), 'yt-short-lint-'))
+  writeFileSync(join(root, 'cut.json'), JSON.stringify(longRaw))
+  mkdirSync(join(root, 'shorts', 'fast-fail'), { recursive: true })
+  const file = join(root, 'shorts', 'fast-fail', 'cut.json')
+  const sc = listConfig(lc, { root, file, exists: () => false })
+  const stamp = cutStampOf({ raw: longRaw, file: join(root, 'cut.json'), root })
+  return { root, file, sc, stamp }
+}
+
+const good = (stamp) => ({
+  name: 'Fast fail', fps: 30, width: 1080, height: 1920, media: { A: '/m/a.mp4' },
+  short: { from: '../../cut.json', fromStamp: stamp },
+  beats: [
+    { label: 'Hook', src: 'A', in: 11, dur: 4, hookEnd: true, voice: 'It failed in nine seconds flat.', from: { beat: 1, label: 'Hook' } },
+    { label: 'Fail', src: 'A', in: 29, out: 37, from: { beat: 2, label: 'Fail' } },
+    { label: 'Win', src: 'A', in: 52, dur: 6, from: { beat: 3, label: 'Win' } },
+  ],
+})
+const problemsOf = (raw, s) => lint(raw, { config: s.sc, root: s.root, file: s.file }).problems.join('\n')
+
+test('a good Short lints with no problems and one reframe warning per footage beat', () => {
+  const s = setup()
+  const r = lint(good(s.stamp), { config: s.sc, root: s.root, file: s.file })
+  assert.deepEqual(r.problems, [])
+  const reframe = r.warnings.filter(w => /no reframe yet/.test(w))
+  assert.equal(reframe.length, 3)
+  assert.match(reframe[0], /^beat 1 "Hook" at 0:00\.0.*: no reframe yet, so this 16:9 picture shows with bars in the 9:16 frame$/)
+})
+
+test('the exact-seconds check reads pad and out the same way readCut does', () => {
+  const s = setup()
+  const b = good(s.stamp)
+  b.beats[1].in = 28.9 // the long beat starts at 29 (in 30 minus pad 1)
+  assert.match(problemsOf(b, s), /beat 2 "Fail" at .*runs 28\.9 to 37 s of the recording, but long beat 2 used only 29 to 38 s \(a Short uses only the exact seconds the long cut used\)/)
+  const w = good(s.stamp)
+  w.beats[2].dur = 10.5
+  assert.match(problemsOf(w, s), /beat 3 "Win" at .*exact seconds the long cut used/)
+})
+
+test('from must name the long beat as it is now, with footage, from the same file', () => {
+  const s = setup()
+  const renamed = good(s.stamp)
+  renamed.beats[1].from.label = 'Crash'
+  assert.match(problemsOf(renamed, s), /beat 2 "Fail" at .*: from names long beat 2 "Crash", but long beat 2 is now "Fail"/)
+  const card = good(s.stamp)
+  card.beats[2].from = { beat: 4, label: 'Card' }
+  assert.match(problemsOf(card, s), /beat 3 "Win" at .*: from names long beat 4, which is a placeholder with no footage/)
+  const past = good(s.stamp)
+  past.beats[2].from = { beat: 9, label: 'Win' }
+  assert.match(problemsOf(past, s), /beat 3 "Win" at .*: from names long beat 9 "Win", but the long cut has only 4 beats/)
+  const other = good(s.stamp)
+  other.media.B = '/m/b.mp4'
+  other.beats[2].src = 'B'
+  assert.match(problemsOf(other, s), /beat 3 "Win" at .*: this beat plays \/m\/b\.mp4, but long beat 3 plays \/m\/a\.mp4/)
+  const none = good(s.stamp)
+  delete none.beats[2].from
+  assert.match(problemsOf(none, s), /beat 3 "Win" at .*: every footage beat of a Short needs from: \{ "beat": <long beat number>, "label": "<its label>" \}/)
+})
+
+test('the hook is the first beat, with hookEnd and a voice line', () => {
+  const s = setup()
+  const noEnd = good(s.stamp)
+  delete noEnd.beats[0].hookEnd
+  assert.match(problemsOf(noEnd, s), /beat 1 "Hook" at .*: the first beat is the hook: it alone has hookEnd: true/)
+  const second = good(s.stamp)
+  second.beats[1].hookEnd = true
+  assert.match(problemsOf(second, s), /beat 2 "Fail" at .*: the first beat is the hook: it alone has hookEnd: true/)
+  const silent = good(s.stamp)
+  delete silent.beats[0].voice
+  assert.match(problemsOf(silent, s), /beat 1 "Hook" at .*: the hook beat needs its hook line as voice/)
+})
+
+test('synthetic, story.thresholds, a landscape size or a missing short object are refused in a Short', () => {
+  const s = setup()
+  const syn = good(s.stamp)
+  syn.beats[2].synthetic = true
+  assert.match(problemsOf(syn, s), /beat 3 "Win" at .*: a Short has no synthetic media \(the owner reads every line, no cloned voice\)/)
+  const th = { ...good(s.stamp), story: { thresholds: { minPeaks: 0 } } }
+  assert.match(problemsOf(th, s), /a Short takes its story thresholds from config shorts\.story; remove story\.thresholds/)
+  const wide = { ...good(s.stamp), width: 1920, height: 1080, fps: 60 }
+  assert.match(problemsOf(wide, s), /a Short is 1080x1920 at 30 fps \(config shorts\); this list is 1920x1080 at 60/)
+  const bare = good(s.stamp)
+  delete bare.short
+  assert.match(problemsOf(bare, s), /a Short needs a top-level short object: \{ "from": "\.\.\/\.\.\/cut\.json", "fromStamp": "<the long cut's stamp>" \}/)
+})
+
+test('a short object outside shorts/<name>/ is refused', () => {
+  const s = setup()
+  const p = lint(good(s.stamp), { config: lc, root: s.root, file: join(s.root, 'cut.json') }).problems.join('\n')
+  assert.match(p, /a list with a short object must sit at shorts\/<name>\/cut\.json/)
+})
+
+test('a moved long cut stamp is a warning, not a problem', () => {
+  const s = setup()
+  const r = lint(good('0'.repeat(64)), { config: s.sc, root: s.root, file: s.file })
+  assert.deepEqual(r.problems, [])
+  assert.match(r.warnings.join('\n'), /the long cut changed since this Short was planned \(stamp 00000000 then, [0-9a-f]{8} now\); check every from/)
+})
+
+test('a missing or broken long cut is one plain problem, no stack trace', () => {
+  const s = setup()
+  rmSync(join(s.root, 'cut.json'))
+  const p = lint(good(s.stamp), { config: s.sc, root: s.root, file: s.file }).problems
+  assert.equal(p.filter(x => /short\.from must be the long cut \.\.\/\.\.\/cut\.json/.test(x)).length, 1)
+  writeFileSync(join(s.root, 'cut.json'), '{ not json')
+  assert.match(problemsOf(good(s.stamp), s), /short\.from must be the long cut/)
+  assert.doesNotMatch(problemsOf(good(s.stamp), s), /at .*\.mjs:\d+/)
+})
+
+test('a long cut that does not read is named once, and from is not checked', () => {
+  const s = setup()
+  writeFileSync(join(s.root, 'cut.json'), JSON.stringify({ ...longRaw, beats: [{ label: 'Hook', src: 'Z', in: 0, dur: 1 }] }))
+  const p = problemsOf(good(s.stamp), s)
+  assert.match(p, /the long cut \.\.\/\.\.\/cut\.json has problems, so the beats' from cannot be checked; run yt cut lint on it first/)
+  assert.doesNotMatch(p, /from names long beat/)
+})
+
+test('short.from must point at the long cut', () => {
+  const s = setup()
+  const b = good(s.stamp)
+  b.short.from = '../other.json'
+  assert.match(problemsOf(b, s), /short\.from must be the long cut \.\.\/\.\.\/cut\.json \(/)
+})
+
+test('a portrait cut that is not a Short still gets the reframe warning', () => {
+  const s = setup()
+  const raw = { name: 'Tall', fps: 30, width: 1080, height: 1920, media: { A: '/m/a.mp4' }, beats: [{ label: 'One', src: 'A', in: 0, dur: 2 }] }
+  const r = lint(raw, { config: lc, root: s.root, file: join(s.root, 'tall.json') })
+  assert.match(r.warnings.join('\n'), /beat 1 "One" at .*: no reframe yet/)
+})
+
+test('a long-video cut list lints exactly as before', () => {
+  const s = setup()
+  assert.deepEqual(lint(longRaw, { config: lc, root: s.root, file: join(s.root, 'cut.json') }), lint(longRaw, { config: lc, root: s.root }))
+})

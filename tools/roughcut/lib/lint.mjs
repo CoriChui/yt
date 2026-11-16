@@ -14,6 +14,7 @@ import { cloneMarkProblems, clonedLines } from '../../voice/lib/clone-mark.mjs'
 import { readCut } from './cut.mjs'
 import { fileSeconds } from './music.mjs'
 import { fmtSource, fmtTimeline, rawStarts, timelineStarts } from './timeline.mjs'
+import { shortLint } from './short-lint.mjs'
 
 // Messages for schema rules that encode a channel rule, so the reason is said, not just the field.
 const REASONS = {
@@ -148,7 +149,8 @@ const defaultFileSec = file => {
 
 // root: the video folder (voice.file is relative to it). cloned: the lines in the owner's cloned voice; left out, they are
 // read from the sidecar of voice.file. A cloned beat with no synthetic mark is a problem with no waiver.
-export function lint(raw, { config, vault = null, motion = [], speech = null, musicFileSec = defaultFileSec, root = null, cloned = undefined }) {
+// file: the list's own path; with root it tells a Short (shorts/<name>/cut.json), which gets the Short rules (short-lint.mjs).
+export function lint(raw, { config, vault = null, motion = [], speech = null, musicFileSec = defaultFileSec, root = null, cloned = undefined, file = null }) {
   const fps = Number.isInteger(raw?.fps) && raw.fps > 0 ? raw.fps : config.timeline.fps
   const starts = rawStarts(Array.isArray(raw?.beats) ? raw.beats : [], fps).map(s => s.start)
   const problems = validate('cut', raw).map(l => {
@@ -171,5 +173,10 @@ export function lint(raw, { config, vault = null, motion = [], speech = null, mu
   const sound = soundCueChecks(raw, config, fps)
   problems.push(...sound.problems)
   const warnings = [...musicOverlapWarnings(raw, read, speech, config), ...shortTrackWarnings(read, musicFileSec), ...ownSoundWarnings(raw, rawPlacer(raw, config)), ...sound.warnings]
+  if (root) {
+    const s = shortLint(raw, { config, root, file })
+    problems.push(...s.problems)
+    warnings.push(...s.warnings)
+  }
   return { problems: [...new Set(problems)], warnings }
 }
