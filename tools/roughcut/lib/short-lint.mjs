@@ -7,6 +7,7 @@ import path from 'node:path'
 import { expandHome } from '../../core/lib/project.mjs'
 import { shortOf } from '../../core/lib/short.mjs'
 import { readCut } from './cut.mjs'
+import { probeCreation } from './footage-dates.mjs'
 import { rawPlacer } from './lint.mjs'
 import { cropProblems, viewBoxes } from './reframe.mjs'
 import { cutStampOf } from './stamp.mjs'
@@ -95,23 +96,72 @@ export function portraitTextProblems(props, comp = 'Card') {
   return out
 }
 
+// A recording time that names the time of day, as a Date; a day-only date (or none) cannot tell a moment, so null.
+function momentOf(stamp) {
+  if (typeof stamp !== 'string' || !/\d{1,2}:\d{2}/.test(stamp)) return null
+  const t = new Date(stamp)
+  return Number.isNaN(t.getTime()) ? null : t
+}
+
+/**
+ * When each panel of a stack beat really starts: its recording's creation_time plus its in, as Dates; null when the
+ * recording has no time of day. Also the two files. probe(file) returns the creation_time text (footage-dates.mjs).
+ */
+export function stackTimes(raw, beat, { probe = probeCreation, root = '.' } = {}) {
+  const file = (key) => (raw.media?.[key] === undefined ? null : path.resolve(root, expandHome(String(raw.media[key]))))
+  const at = (key, inValue, pad = 0) => {
+    const f = file(key)
+    let t = null
+    try { t = f ? momentOf(probe(f)) : null } catch { t = null }
+    if (!t) return null
+    let s
+    try { s = Math.max(0, parseTime(inValue, 'in') - (pad ? parseTime(pad, 'pad') : 0)) } catch { return null }
+    return new Date(t.getTime() + s * 1000)
+  }
+  const bottom = beat.frame.bottom
+  return { top: at(beat.src, beat.in, beat.pad), bottom: at(bottom.src, bottom.in), topFile: file(beat.src), bottomFile: file(bottom.src) }
+}
+
+const clock = (d) => d.toISOString().slice(11, 19)
+
+/** { warnings, notes } of one stack beat: its panels must show the same moment, or say why in frame.apart (Ruling 17). */
+export function stackWarnings(raw, beat, at, { config, probe = probeCreation, root = '.' } = {}) {
+  if (beat?.frame?.apart) return { warnings: [], notes: [`${at}: stack panels apart on purpose: ${beat.frame.apart}`] }
+  const t = stackTimes(raw, beat, { probe, root })
+  if (!t.top || !t.bottom) {
+    const missing = [!t.top && t.topFile, !t.bottom && t.bottomFile].filter(Boolean).map((f) => path.basename(f))
+    return { warnings: [`${at}: cannot tell whether the stack panels show the same moment (no recording time on ${[...new Set(missing)].join(' and ')}); check by eye, or say why in frame.apart`], notes: [] }
+  }
+  const apart = Math.abs(t.top - t.bottom) / 1000
+  if (apart <= config.shorts.reframe.stackSyncSec) return { warnings: [], notes: [] }
+  return { warnings: [`${at}: the stack panels are ${Math.round(apart)} s apart in real time (top ${clock(t.top)}, bottom ${clock(t.bottom)}); both should show the same moment, or say why in frame.apart`], notes: [] }
+}
+
 /** { problems, warnings } for a Short or a portrait cut; nothing for any other list. motion: the motion list's shots. */
-export function shortLint(raw, { config, root, file, motion = null, readLong = (p) => JSON.parse(fs.readFileSync(p, 'utf8')) }) {
+export function shortLint(raw, { config, root, file, motion = null, probe = probeCreation, readLong = (p) => JSON.parse(fs.readFileSync(p, 'utf8')) }) {
   const problems = []
   const warnings = []
+  const notes = []
   const beats = Array.isArray(raw?.beats) ? raw.beats : []
   const where = rawPlacer(raw, config)
 
   const width = raw?.width ?? config.timeline.width
   const height = raw?.height ?? config.timeline.height
-  if (height > width) problems.push(...portraitProblems({ ...raw, beats }, { config, where, motion }))
-  else beats.forEach((b, i) => { if (b?.frame !== undefined) problems.push(`${where(i)}: frame is for a portrait cut; this cut is ${width}x${height}`) })
+  if (height > width) {
+    problems.push(...portraitProblems({ ...raw, beats }, { config, where, motion }))
+    beats.forEach((b, i) => {
+      if (b?.frame?.mode !== 'stack' || !b.frame.bottom || !(b.frame.bottom.src in (raw.media ?? {}))) return
+      const s = stackWarnings(raw, b, where(i), { config, probe, root })
+      warnings.push(...s.warnings)
+      notes.push(...s.notes)
+    })
+  } else beats.forEach((b, i) => { if (b?.frame !== undefined) problems.push(`${where(i)}: frame is for a portrait cut; this cut is ${width}x${height}`) })
 
   let short = null
   try { short = file && root ? shortOf(file, root) : null } catch { /* a bad folder name is refused before lint runs */ }
   if (!short) {
     if (raw?.short) problems.push('a list with a short object must sit at shorts/<name>/cut.json')
-    return { problems, warnings }
+    return { problems, warnings, notes }
   }
 
   const sh = config.shorts
@@ -128,10 +178,10 @@ export function shortLint(raw, { config, root, file, motion = null, readLong = (
 
   if (!raw.short) {
     problems.push(`a Short needs a top-level short object: { "from": "${LONG}", "fromStamp": "<the long cut's stamp>" }`)
-    return { problems, warnings }
+    return { problems, warnings, notes }
   }
   problems.push(...fromProblems(raw, { config, root, file, short, readLong, where, warnings }))
-  return { problems, warnings }
+  return { problems, warnings, notes }
 }
 
 // The checks of short.from, short.fromStamp and every beat's from against the long cut as it is now.

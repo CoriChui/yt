@@ -24,12 +24,12 @@ import { lookFor } from '../motion/lib/shots.mjs';
 
 import { readCut } from './lib/cut.mjs';
 import { cropFilter, cropStamp } from './lib/screen.mjs';
-import { anchorOf, cropProblems, fillFit, followPath, panCams, scaleOf, toClip, upscaleOf, windowSize } from './lib/reframe.mjs';
+import { anchorOf, cropProblems, fillFit, followPath, panCams, scaleOf, toClip, upscaleOf, viewBoxes, windowSize } from './lib/reframe.mjs';
 import { fillCam, fitRect, namesRetiredEngine, plan, readFx, rowGrid, snapCam } from './lib/focus.mjs';
 import { readCaptions, wordStart } from './lib/qa-voice.mjs';
 import { coverOf, inkSpan, paneOf, regionOf, snapToInk } from './lib/ink.mjs';
 import { ocrBoxes, ocrVersion } from './lib/ocr.mjs';
-import { beatWhere, timelineStarts } from './lib/timeline.mjs';
+import { beatWhere, parseTime, timelineStarts } from './lib/timeline.mjs';
 import { leakWords as readLeakWords } from './verify.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -279,6 +279,21 @@ export function reframePlan({ fx, samples, src, frame, beatFrame, shorts, planFn
   return { fit, samples: p.samples, plan: p, reframe: { mode: beatFrame.mode, windows, upscale: upscaleOf(path_[0].win, vb), found: path_.some((x) => x.found), sharp: Boolean(sharp) } };
 }
 
+/** A stack panel ({ crop } or { follow: { zoom } }) as the frame reframePlan takes. */
+export const panelFrame = (panel) => (panel.crop ? { mode: 'crop', crop: panel.crop } : { mode: 'follow', ...(panel.follow?.zoom ? { zoom: panel.follow.zoom } : {}) });
+
+/**
+ * The bottom panel of a stack beat as a beat of its own: its own recording from its own in, for the beat's length and speed,
+ * following its own target. Its work files get their own name (the scene with "-bottom").
+ */
+export function stackBottomBeat(b) {
+  const f = b.frame.bottom;
+  return {
+    kind: 'clip', scene: `${b.scene || 'beat'}-bottom`, label: b.label, src: f.src, inSec: parseTime(f.in, 'in'), durSec: b.durSec,
+    ...(b.speed ? { speed: b.speed } : {}), mute: true, fx: f.follow?.target ? { target: f.follow.target } : {}, stackPanel: f,
+  };
+}
+
 /** The report line of a reframe: `window follow 1215x2160, 2 moves (3.5 s, 6.0 s), x0.89` or `window crop 1216x2160 at 400,0, x0.89`. */
 export function reframeLine(r) {
   const w0 = r.windows[0];
@@ -339,11 +354,7 @@ export async function focus({ root, config, file: listFile, raw }, { only = null
     owner.set(n, i);
   });
 
-  cut.beats.forEach((b, i) => {
-    if (b.kind !== 'clip' || !b.fx) return;
-    // with --only, the beat before a selected one is planned too (its last camera is where this one starts), but not rendered
-    const emit = !only || only.includes(i + 1);
-    if (!emit && !only.includes(i + 2)) return;
+  const prepare = (b, i, emit, role = null) => {
     const fx = readFx(b.fx, b.verify, { blurWords: config.privacy?.blurWords ?? [] });
     const src = cut.media[b.src];
     // the work files (clip, frames, caches) go by the engine-free key; the render by its own name
@@ -372,7 +383,17 @@ export async function focus({ root, config, file: listFile, raw }, { only = null
     }
     const imgs = fs.readdirSync(dir).filter((f) => f.endsWith('.jpg')).sort().map((f) => path.join(dir, f));
     frames.push(...imgs);
-    jobs.push({ b, i, fx, src, key, name, imgs, emit, screen });
+    jobs.push({ b, i, fx, src, key, name, imgs, emit, screen, role });
+  };
+  cut.beats.forEach((b, i) => {
+    if (b.kind !== 'clip' || !b.fx) return;
+    // with --only, the beat before a selected one is planned too (its last camera is where this one starts), but not rendered
+    const emit = !only || only.includes(i + 1);
+    if (!emit && !only.includes(i + 2)) return;
+    // a stack's bottom panel is its own recording: cut, sampled and read like a beat, planned before the top, never a shot itself
+    const bottom = H > W && b.frame?.mode === 'stack' ? stackBottomBeat(b) : null;
+    if (bottom) prepare(bottom, i, emit, 'bottom');
+    prepare(b, i, emit, bottom ? 'top' : null);
   });
 
   // text found in the sample frames, cached next to each beat's frame folder: the frames only change with the
@@ -398,7 +419,9 @@ export async function focus({ root, config, file: listFile, raw }, { only = null
   // the last camera of each planned beat, by beat index: the next beat of the same recording starts from it
   const lastCam = new Map();
   const inks = [];
-  for (const { b, i, fx, src, key, name, imgs, emit, screen } of jobs) {
+  // the planned bottom panel of each stack beat, by beat index (Stack props)
+  const bottoms = new Map();
+  for (const { b, i, fx, src, key, name, imgs, emit, screen, role } of jobs) {
     const speed = b.speed ?? 1;
     const ink = inkCache(path.join(work, `${key}.ink.json`), `${fs.readFileSync(path.join(work, `${key}.src`), 'utf8')}|${ocrVersion()}|${INK_CODE}`);
     inks.push(ink);
@@ -424,12 +447,22 @@ export async function focus({ root, config, file: listFile, raw }, { only = null
     const planOpts = { privateWords: [os.userInfo().username, ...leakWords], patterns: config.privacy?.patterns ?? [], account: os.userInfo().username, refine, cover, span, pane, region, prevCam: prevCamOf(cut, i, lastCam) };
     // a portrait beat with a frame: the window that fills the 9:16 frame, drawn as pans at full size (reframePlan)
     let rf = null;
-    if (b.frame && H > W) {
+    const views = role ? viewBoxes({ width: W, height: H }, 'stack', config.shorts.look) : null;
+    if ((b.frame || b.stackPanel) && H > W) {
+      const panel = role === 'bottom' ? b.stackPanel : role === 'top' ? b.frame.top : null;
       try {
-        rf = reframePlan({ fx, samples, src: { w, h }, frame: { width: W, height: H }, beatFrame: b.frame, shorts: config.shorts, planOpts, screenCrop: screen?.crop ?? null, sharp: Boolean(screen?.sharp) });
+        rf = reframePlan({
+          fx: panel?.follow?.target ? readFx({ ...b.fx, target: panel.follow.target }, b.verify, { blurWords: config.privacy?.blurWords ?? [] }) : fx,
+          samples, src: { w, h }, frame: { width: W, height: H }, beatFrame: panel ? panelFrame(panel) : b.frame, shorts: config.shorts, planOpts,
+          screenCrop: screen?.crop ?? null, sharp: Boolean(screen?.sharp), ...(role ? { view: role, box: views[role] } : {}),
+        });
       } catch (e) {
-        throw new Error(`${beatWhere(cut, i, starts)}: ${e.message}`);
+        throw new Error(`${beatWhere(cut, i, starts)}${role ? ` (the stack's ${role} panel)` : ''}: ${e.message}`);
       }
+    }
+    if (role === 'bottom') {
+      if (emit) bottoms.set(i, { video: `file:${path.join(work, `${key}.mp4`)}`, fit: rf.fit, rate: speed, seconds: b.durSec / speed, samples: rf.samples, mute: true, reframe: rf.reframe, ...(screen?.sharp ? { sharp: true } : {}) });
+      continue;
     }
     const p = rf ? rf.plan : plan(fx, samples, fit, W, H, planOpts);
     lastCam.set(i, rf ? null : ([...p.samples].reverse().find((x) => x.cam)?.cam ?? null));
@@ -497,7 +530,8 @@ export async function focus({ root, config, file: listFile, raw }, { only = null
       run('ffmpeg', windowStillArgs(imgs[0], r.windows.map((x) => ({ ...x, x: x.x - off.x, y: x.y - off.y })), path.join(FOCUS_DIR, `${name}@window.png`)));
     }
     if (fx.pop) props.pop = { ...fx.pop, image: `file:${fx.pop.image}` };
-    shots.push({ name, composition: 'Focus', ...stg.shot, props });
+    if (role === 'top') shots.push({ name, composition: 'Stack', ...stg.shot, props: { top: props, bottom: bottoms.get(i), rule: views.rule } });
+    else shots.push({ name, composition: 'Focus', ...stg.shot, props });
     const t0 = p.samples.find((x) => x.target)?.target;
     const blurred = Math.max(0, ...p.samples.map((x) => x.blur.length));
     const covered = Math.max(0, ...p.samples.map((x) => x.hide.length));
@@ -506,7 +540,8 @@ export async function focus({ root, config, file: listFile, raw }, { only = null
         (fx.targets.length ? (p.found && t0 ? `target ${p.found}/${p.of} at ${t0.x.toFixed(0)},${t0.y.toFixed(0)} ${t0.w.toFixed(0)}x${t0.h.toFixed(0)}` : 'TARGET NOT FOUND') : 'no target') +
         `${!rf && p.samples.find((x) => x.cam) ? `, push-in x${p.samples.find((x) => x.cam).cam.s.toFixed(2)}` : ''}${fx.isolate ? `, spotlight ${fx.isolate}` : ''}` +
         `${covered ? `, ${covered} covered` : ''}${blurred ? `, up to ${blurred} blurred` : ''}` +
-        (rf ? `\n    ${reframeLine(rf.reframe)}` : ''),
+        (rf ? `\n    ${role === 'top' ? 'top ' : ''}${reframeLine(rf.reframe)}` : '') +
+        (role === 'top' ? `\n    bottom ${reframeLine(bottoms.get(i).reframe)}` : ''),
     );
   }
 

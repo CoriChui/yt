@@ -104,3 +104,29 @@ test('a landscape cut writes the same shots.json as before', { skip: !has('ffmpe
 })
 
 import { reframeLine } from '../focus.mjs'
+
+test('a stack beat plans both panels and gives one Stack shot: the beat on top, its bottom muted', { skip: !has('ffmpeg') && 'no ffmpeg' }, () => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'yt-focus-stack-')))
+  const a = join(dir, 'a.mp4')
+  const b = join(dir, 'b.mp4')
+  for (const [f, src] of [[a, 'testsrc2'], [b, 'smptebars']]) assert.equal(spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', `${src}=size=640x360:rate=30:duration=4`, '-pix_fmt', 'yuv420p', f]).status, 0)
+  writeFileSync(join(dir, 'video.json'), JSON.stringify({ slug: 'f', title: 'F', pitch: { id: 'p' }, paths: { outputBase: join(dir, 'Movies') } }))
+  writeFileSync(join(dir, 'tall.json'), JSON.stringify({ fps: 30, width: 1080, height: 1920, media: { A: a, B: b }, beats: [
+    { scene: 'S01', label: 'Both', src: 'A', in: 0, dur: 2, frame: { mode: 'stack', top: { crop: [0, 0, 406, 360] }, bottom: { src: 'B', in: 1, follow: { target: 'TIMER' } } } },
+  ] }))
+  const r = spawnSync(process.execPath, [yt, 'cut', 'focus', 'tall.json', '--plan'], { cwd: dir, encoding: 'utf8', env: { ...process.env, YT_PROJECT: '', YT_OCR_BIN: fake } })
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  assert.match(r.stdout, /top window crop 406x360 at 0,0, x2\.66/)
+  assert.match(r.stdout, /bottom window follow \d+x\d+, 0 moves, x\d\.\d\d/)
+  const list = JSON.parse(readFileSync(join(dir, 'Movies', 'f', 'focus', 'shots.json'), 'utf8'))
+  assert.equal(list.shots.length, 1)
+  const s = list.shots[0]
+  assert.equal(s.composition, 'Stack')
+  assert.deepEqual(s.props.rule, { y: 958, h: 4 })
+  const { top, bottom } = s.props
+  assert.ok(top.fit.x <= 0 && top.fit.y <= 0 && top.fit.x + top.fit.w >= 1080 && top.fit.y + top.fit.h >= 958 - 0.01, JSON.stringify(top.fit))
+  assert.ok(bottom.fit.y <= 962 && bottom.fit.y + bottom.fit.h >= 1920 - 0.01, JSON.stringify(bottom.fit))
+  assert.equal(bottom.mute, true)
+  assert.notEqual(top.video, bottom.video)
+  assert.equal(top.mute, undefined)
+})

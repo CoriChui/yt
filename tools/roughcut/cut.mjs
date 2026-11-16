@@ -86,8 +86,9 @@ function runLint(args) {
       if (!/not timed yet/.test(e.message)) console.log(`warning: the voice timing could not be read, so music overlap counts every voiced beat as speech: ${e.message}`)
     }
   }
-  const { problems, warnings } = lint(raw, { config, motion: motionShots(file, root), speech, root, file })
+  const { problems, warnings, notes = [] } = lint(raw, { config, motion: motionShots(file, root), speech, root, file })
   for (const w of warnings) console.log(`warning: ${w}`)
+  for (const n of notes) console.log(`note: ${n}`)
   if (!problems.length) {
     // warnings only: beats that cross an unsafe span of their recording (guard 8)
     const ranges = join(config.paths.output, 'verify', 'safe-ranges.json')

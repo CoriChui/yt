@@ -159,6 +159,15 @@ const HF_CHECKS = {
     if (p.rate !== undefined && !(isNum(p.rate) && p.rate >= 0.1 && p.rate <= 10)) bad('rate is a number from 0.1 to 10')
     if (p.kind !== undefined && !FOCUS_KINDS.includes(p.kind)) bad(`kind is one of ${FOCUS_KINDS.join(', ')}`)
   },
+  // two real panels of one moment (hf/Stack/scene.mjs, made by yt cut focus for a Short's stack frame): each panel is Focus props
+  Stack(p, bad) {
+    for (const k of ['top', 'bottom']) {
+      const q = p[k]
+      if (!q || typeof q !== 'object') { bad(`${k} is a panel's Focus props`); continue }
+      HF_CHECKS.Focus(q, m => bad(`${k}: ${m}`))
+    }
+    if (!(isNum(p.rule?.y) && isNum(p.rule?.h))) bad('rule needs y and h (frame pixels)')
+  },
   // a drawn stand-in for footage (hf/StandIn/scene.mjs): the base StandIn checks, then the glyph check on forWhat,
   // captions and line, and the heading, caption and line text-fit rules at the look's face
   StandIn(p, bad) {

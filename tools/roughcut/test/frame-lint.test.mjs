@@ -138,3 +138,20 @@ test('memes, Quote shots, headings, more than 3 words and the 06 devices are ref
   m.beats.push({ label: 'Meme', meme: 'yes', placeholder: 1 })
   assert.match(problemsOf(m, s), /beat 4 "Meme" at .*: memes are not in a portrait cut/)
 })
+
+test('the stack panels must show the same moment, or say why', async () => {
+  const { stackWarnings, stackTimes } = await import('../lib/short-lint.mjs')
+  const raw = { media: { A: '/m/a.mp4', B: '/m/b.mp4' } }
+  const beat = (o = {}) => ({ src: 'A', in: 10, frame: { mode: 'stack', top: { crop: [0, 0, 2, 2] }, bottom: { src: 'B', in: 5, follow: { target: 'x' } }, ...o } })
+  const probeOf = (a, b) => (f) => (f.endsWith('a.mp4') ? a : b)
+  const opts = (probe) => ({ config: base, probe, root: '/' })
+  // A started at 12:00:00, B 5 s later: top at +10 s and bottom at +5 s are the same moment
+  assert.deepEqual(stackWarnings(raw, beat(), 'beat 1', opts(probeOf('2026-11-10T12:00:00Z', '2026-11-10T12:00:05Z'))), { warnings: [], notes: [] })
+  assert.deepEqual(stackWarnings(raw, beat(), 'beat 1', opts(probeOf('2026-11-10T12:00:00Z', '2026-11-10T12:00:06Z'))).warnings, [])
+  const far = stackWarnings(raw, beat(), 'beat 1', opts(probeOf('2026-11-10T12:00:00Z', '2026-11-10T12:00:35Z'))).warnings.join('\n')
+  assert.match(far, /^beat 1: the stack panels are 30 s apart in real time \(top 12:00:10, bottom 12:00:40\); both should show the same moment, or say why in frame\.apart$/)
+  assert.match(stackWarnings(raw, beat(), 'beat 1', opts(probeOf('2026-11-10T12:00:00Z', null))).warnings.join('\n'), /cannot tell whether the stack panels show the same moment \(no recording time on b\.mp4\); check by eye, or say why in frame\.apart/)
+  assert.match(stackWarnings(raw, beat(), 'beat 1', opts(probeOf('2026-11-10', '2026-11-10'))).warnings.join('\n'), /no recording time on a\.mp4 and b\.mp4/)
+  assert.deepEqual(stackWarnings(raw, beat({ apart: 'the build log is later' }), 'beat 1', opts(probeOf(null, null))), { warnings: [], notes: ['beat 1: stack panels apart on purpose: the build log is later'] })
+  assert.equal(stackTimes(raw, beat(), { probe: probeOf('2026-11-10T12:00:00Z', null), root: '/' }).bottom, null)
+})
