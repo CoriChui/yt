@@ -6,6 +6,7 @@
 import os from 'node:os';
 import path from 'node:path';
 
+import { shortOf } from '../../core/lib/short.mjs';
 import { frames } from './fcpxml.mjs';
 
 /** A Lua string literal. */
@@ -31,12 +32,22 @@ export function beatMarkers(cut) {
  * The import file a cut list writes. Only the video's main cut (cut.json in the video folder) writes next-import.lua, the file
  * the Resolve menu script imports; any other list (an options cut, a test cut) writes next-import-<list name>.lua, so it can
  * never replace the main cut's import by accident. To import such a list on purpose, copy its file over next-import.lua.
+ * A Short (shorts/<name>/cut.json) writes next-import-short-<name>.lua.
  * root: the video folder; without it the file name decides.
  */
 export const importFileName = (listFile, root = null) => {
+  const short = root ? shortOf(listFile, root) : null;
+  if (short) return `next-import-short-${short.name}.lua`;
   const main = root ? path.resolve(listFile) === path.resolve(root, 'cut.json') : path.basename(listFile) === 'cut.json';
   return main ? 'next-import.lua' : `next-import-${path.basename(listFile, '.json')}.lua`;
 };
+
+/**
+ * A one-time import file beside next-import.lua. The menu script imports it (and deletes it) before it looks at
+ * next-import.lua. yt build --resolve writes a Short's hand-off here just for its click, so a Short never replaces
+ * the long video's import.
+ */
+export const ONCE_IMPORT = 'next-import-once.lua';
 
 /**
  * The Lua file the Resolve script reads: what to import, its name, and the markers. musicFiles: the file names of this
@@ -45,8 +56,9 @@ export const importFileName = (listFile, root = null) => {
  * masterPreset: the Fairlight preset the import applies to the new timeline (resolve.masterPreset), or null for none.
  * lut: the terminal-neutral LUT's name in Resolve's LUT folder (resolve.lut.terminals), or '' for none; lutFiles: the file
  * names of the clips it goes on (lib/lut.mjs lutFilesOf).
+ * width, height: the timeline's size; the import sets it on a timeline that took the project's size instead.
  */
-export function importFile({ fcpxml, timelineName, project, markers, report, hookAudioCheck = false, hookEndFrame = 0, musicFiles = [], clipSoundFiles = [], cutHash = '', masterPreset = null, lut = '', lutFiles = [] }) {
+export function importFile({ fcpxml, timelineName, project, markers, report, hookAudioCheck = false, hookEndFrame = 0, musicFiles = [], clipSoundFiles = [], cutHash = '', masterPreset = null, lut = '', lutFiles = [], width = null, height = null }) {
   const rows = markers.map((m) => `    { frame = ${m.frame}, color = ${luaString(m.color)}, name = ${luaString(m.name)}, note = ${luaString(m.note)} },`);
   return [
     '-- Written by yt cut timeline. Read by the yt_import script in DaVinci Resolve.',
@@ -66,6 +78,9 @@ export function importFile({ fcpxml, timelineName, project, markers, report, hoo
     // the terminal-neutral LUT and the clips it goes on; "" for none
     `  lut = ${luaString(lut ?? '')},`,
     `  lutFiles = { ${lutFiles.map(luaString).join(', ')}${lutFiles.length ? ' ' : ''}},`,
+    // the size the timeline must have (the cut's); nil leaves whatever Resolve made
+    `  width = ${Number.isInteger(width) ? width : 'nil'},`,
+    `  height = ${Number.isInteger(height) ? height : 'nil'},`,
     '  markers = {',
     ...rows,
     '  },',

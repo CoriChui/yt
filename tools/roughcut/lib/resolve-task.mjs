@@ -23,15 +23,26 @@ export function luaValue(v) {
   return `{ ${Object.entries(v).map(([k, x]) => `${k} = ${luaValue(x)}`).join(', ')} }`
 }
 
+// The script folder of the Resolve build on this Mac: the App Store sandbox when that build is installed.
+function scriptDir(home) {
+  const dirs = resolveScriptDirs(home)
+  const appStore = fs.existsSync(path.dirname(path.dirname(path.dirname(dirs.appStore))))
+  return { appStore, dir: appStore ? dirs.appStore : dirs.download }
+}
+
+/** The installed menu script's text, from the folder installMenuScript writes to, or null when there is none. */
+export function installedScriptText(config, home = os.homedir()) {
+  const file = path.join(scriptDir(home).dir, `${config.resolve.scriptName}.lua`)
+  try { return fs.readFileSync(file, 'utf8') } catch { return null }
+}
+
 /**
  * Install the menu script (the one the import uses) for the Resolve build on this Mac, and with resolve.lut.terminals on
  * the terminal-neutral LUT into that build's LUT folder (lut: its path, else null; lutKept: a different file was already there and
  * is kept). Returns what it did.
  */
 export function installMenuScript(config, home = os.homedir()) {
-  const dirs = resolveScriptDirs(home)
-  const appStore = fs.existsSync(path.dirname(path.dirname(path.dirname(dirs.appStore))))
-  const dir = appStore ? dirs.appStore : dirs.download
+  const { appStore, dir } = scriptDir(home)
   const src = fs.readFileSync(path.join(resolveDir, 'yt_import.lua'), 'utf8')
   const next = path.join(config.paths.outputBase, 'next-import.lua')
   fs.mkdirSync(dir, { recursive: true })

@@ -285,3 +285,81 @@ test('master preset: off when no name is set, and the call is not made', { skip:
   assert.equal(calls, '');
   assert.equal(kv.master_preset, 'off');
 });
+
+// The real yt_import.lua against a fake Resolve whose imported timeline reports size (width, height, as
+// strings) until SetSetting is called, then sizeAfter. files: { 'next-import.lua': spec, ... } beside it.
+function importRun({ files, size = ['1080', '1920'], sizeAfter = size }) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'import-'));
+  const log = path.join(dir, 'calls.txt');
+  const report = path.join(dir, 'report.txt');
+  const fake = `
+local function note(s) local f = io.open(${JSON.stringify(log)}, "a") f:write(s .. "\\n") f:close() end
+local function timeline(name)
+  local tl = {}
+  local set = false
+  local before = { timelineResolutionWidth = ${JSON.stringify(size[0])}, timelineResolutionHeight = ${JSON.stringify(size[1])} }
+  local after = { timelineResolutionWidth = ${JSON.stringify(sizeAfter[0])}, timelineResolutionHeight = ${JSON.stringify(sizeAfter[1])} }
+  function tl:GetName() return name end
+  function tl:GetStartFrame() return 0 end
+  function tl:GetEndFrame() return 60 end
+  function tl:AddMarker() return true end
+  function tl:GetTrackCount() return 1 end
+  function tl:GetItemListInTrack() return {} end
+  function tl:GetSetting(k) return (set and after or before)[k] end
+  function tl:SetSetting(k, v) note("SetSetting " .. k .. " " .. v) set = true return true end
+  return tl
+end
+local proj = {}
+function proj:GetName() return "my-video" end
+function proj:GetMediaPool() return { ImportTimelineFromFile = function(_, f, o) note("import " .. o.timelineName) return timeline(o.timelineName) end } end
+function proj:SetCurrentTimeline() return true end
+local pm = {}
+function pm:GetCurrentProject() return proj end
+function pm:SaveProject() return true end
+resolve = { GetProjectManager = function() return pm end }
+`;
+  for (const [name, spec] of Object.entries(files)) fs.writeFileSync(path.join(dir, name), importFile({ fcpxml: '/x.fcpxml', project: 'my-video', markers: [], report, ...spec }));
+  const lua = fs.readFileSync(new URL('../resolve/yt_import.lua', import.meta.url), 'utf8').replace('__NEXT_IMPORT__', path.join(dir, 'next-import.lua'));
+  fs.writeFileSync(path.join(dir, 'run.lua'), fake + '\n' + lua);
+  const before = fs.existsSync(path.join(dir, 'next-import.lua')) ? fs.readFileSync(path.join(dir, 'next-import.lua'), 'utf8') : null;
+  const r = spawnSync('luajit', [path.join(dir, 'run.lua')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  return {
+    report: fs.existsSync(report) ? fs.readFileSync(report, 'utf8') : '',
+    calls: fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '',
+    onceLeft: fs.existsSync(path.join(dir, 'next-import-once.lua')),
+    nextSame: before === (fs.existsSync(path.join(dir, 'next-import.lua')) ? fs.readFileSync(path.join(dir, 'next-import.lua'), 'utf8') : null),
+  };
+}
+
+test('import: a timeline that took the project size is set to the hand-off size and logged', { skip: !hasLua && 'no luajit' }, () => {
+  const r = importRun({ files: { 'next-import.lua': { timelineName: 'S', width: 1080, height: 1920 } }, size: ['3840', '2160'], sizeAfter: ['1080', '1920'] });
+  assert.match(r.calls, /SetSetting useCustomSettings 1/);
+  assert.match(r.calls, /SetSetting timelineResolutionWidth 1080/);
+  assert.match(r.calls, /SetSetting timelineResolutionHeight 1920/);
+  assert.match(r.report, /size_set=yes/);
+  assert.match(r.report, /^width=1080$/m);
+  assert.match(r.report, /^height=1920$/m);
+});
+
+test('import: a timeline that kept the hand-off size is left alone', { skip: !hasLua && 'no luajit' }, () => {
+  const r = importRun({ files: { 'next-import.lua': { timelineName: 'S', width: 1080, height: 1920 } } });
+  assert.doesNotMatch(r.calls, /SetSetting/);
+  assert.match(r.report, /size_set=no/);
+});
+
+test('import: the once file wins over next-import.lua and is deleted; next-import.lua stays', { skip: !hasLua && 'no luajit' }, () => {
+  const r = importRun({ files: { 'next-import.lua': { timelineName: 'LONG' }, 'next-import-once.lua': { timelineName: 'SHORT', width: 1080, height: 1920 } } });
+  assert.match(r.calls, /import SHORT/);
+  assert.doesNotMatch(r.calls, /import LONG/);
+  assert.match(r.report, /timeline=SHORT/);
+  assert.equal(r.onceLeft, false);
+  assert.equal(r.nextSame, true);
+});
+
+test('import: no once file imports next-import.lua as before', { skip: !hasLua && 'no luajit' }, () => {
+  const r = importRun({ files: { 'next-import.lua': { timelineName: 'LONG' } } });
+  assert.match(r.calls, /import LONG/);
+  assert.match(r.report, /timeline=LONG/);
+  assert.doesNotMatch(r.calls, /SetSetting/);
+});

@@ -5,9 +5,9 @@ import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 
-import { formatPlan, isRaw, parseInventory, planPrune } from '../lib/prune.mjs'
+import { formatPlan, isRaw, listOf, parseInventory, planPrune } from '../lib/prune.mjs'
 import { luaValue, runTask } from '../lib/resolve-task.mjs'
-import { main, parseArgs } from '../prune-resolve.mjs'
+import { longNameOf, main, parseArgs, shortNamesOf } from '../prune-resolve.mjs'
 
 const T = (uid, name, clips) => `timeline=${uid}\t${name}\t${clips.join(',')}`
 const C = (uid, type, file, name = uid) => `clip=${uid}\t${type}\t${file}\t${name}`
@@ -178,4 +178,73 @@ test('the Resolve and text view how-tos name their commands and read like a pers
     assert.deepEqual(findEmDashes(d), [])
     assert.deepEqual(findBannedWord(d), [])
   }
+})
+
+const tl = (uid, name) => ({ uid, name, clips: [] })
+
+test('three Short builds do not push the long video timelines out', () => {
+  const inv = { project: 'p', current: null, clips: [], timelines: [
+    tl('l1', 'NES 2026-11-10 10:00'), tl('l2', 'NES 2026-11-11 10:00'), tl('l3', 'NES 2026-11-12 10:00'), tl('l4', 'NES 2026-11-09 10:00'),
+    tl('a1', 'NES short fast-fail 2026-11-16 10:00'), tl('a2', 'NES short fast-fail 2026-11-16 11:00'),
+    tl('b1', 'NES short sprite 2026-11-16 12:00'), tl('c1', 'NES short demo 2026-11-16 13:00'),
+  ] }
+  const plan = planPrune(inv, { keepNewest: 3, shortNames: ['fast-fail', 'sprite', 'demo'] })
+  assert.deepEqual(plan.keep.map(x => x.uid).sort(), ['a1', 'a2', 'b1', 'c1', 'l1', 'l2', 'l3'])
+  assert.deepEqual(plan.drop.map(x => x.uid), ['l4'])
+})
+
+test('per list: the newest N of one Short stay and its older ones go', () => {
+  const inv = { project: 'p', current: null, clips: [], timelines: [
+    tl('l1', 'NES 2026-11-10 10:00'),
+    tl('d1', 'NES short demo 2026-11-16 10:00'), tl('d2', 'NES short demo 2026-11-16 11:00'), tl('d3', 'NES short demo 2026-11-16 12:00'), tl('d4', 'NES short demo 2026-11-16 13:00'),
+  ] }
+  const plan = planPrune(inv, { keepNewest: 2, shortNames: ['demo'] })
+  assert.deepEqual(plan.keep.map(x => x.uid).sort(), ['d3', 'd4', 'l1'])
+  assert.deepEqual(plan.drop.map(x => x.uid).sort(), ['d1', 'd2'])
+})
+
+test('a long cut whose name has the word short in it is still the main list', () => {
+  assert.equal(listOf('My short film 2026-11-16 10:00', { shortNames: ['demo'] }), 'main')
+  assert.equal(listOf('NES short demo 2026-11-16 10:00', { shortNames: ['demo'] }), 'short:demo')
+  assert.equal(listOf('NES short demo 2026-11-16 10:00', {}), 'main')
+})
+
+test('the plan names the list of each row only when it holds more than one', () => {
+  const inv = { project: 'p', current: null, clips: [], timelines: [tl('l1', 'NES 2026-11-10 10:00'), tl('l2', 'NES 2026-11-09 10:00'), tl('d1', 'NES short demo 2026-11-16 10:00')] }
+  const two = formatPlan(planPrune(inv, { keepNewest: 1, shortNames: ['demo'] })).join('\n')
+  assert.match(two, /keep  NES 2026-11-10 10:00  \[main\]/)
+  assert.match(two, /keep  NES short demo 2026-11-16 10:00  \[short:demo\]/)
+  assert.match(two, /drop  NES 2026-11-09 10:00  \[main\]/)
+  const one = formatPlan(planPrune(inv, { keepNewest: 1 })).join('\n')
+  assert.doesNotMatch(one, /\[main\]/)
+})
+
+test('the Short names are the folders under shorts/ that hold a cut.json', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'prune-shorts-'))
+  assert.deepEqual(shortNamesOf(root), [])
+  for (const n of ['demo', 'fast-fail']) {
+    fs.mkdirSync(path.join(root, 'shorts', n), { recursive: true })
+    fs.writeFileSync(path.join(root, 'shorts', n, 'cut.json'), '{}')
+  }
+  fs.mkdirSync(path.join(root, 'shorts', 'empty'))
+  assert.deepEqual(shortNamesOf(root).sort(), ['demo', 'fast-fail'])
+})
+
+test('a Short whose folder is gone still counts as its own list by the timeline name', () => {
+  const inv = { project: 'p', current: null, clips: [], timelines: [
+    tl('l1', 'NES 2026-11-10 10:00'), tl('l2', 'NES 2026-11-11 10:00'), tl('l3', 'NES 2026-11-12 10:00'),
+    tl('d1', 'NES short demo 2026-11-16 10:00'), tl('d2', 'NES short demo 2026-11-16 11:00'),
+  ] }
+  const plan = planPrune(inv, { keepNewest: 3, longName: 'NES', shortNames: [] })
+  assert.deepEqual(plan.drop.map(x => x.uid), [])
+  assert.equal(listOf('NES short demo 2026-11-16 10:00', { longName: 'NES' }), 'short:demo')
+  assert.equal(listOf('My short film 2026-11-16 10:00', { longName: 'My short film' }), 'main')
+  assert.equal(listOf('Other short demo 2026-11-16 10:00', { longName: 'NES' }), 'main')
+})
+
+test('prune reads the long cut name from the video folder', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'prune-long-'))
+  assert.equal(longNameOf(root), null)
+  fs.writeFileSync(path.join(root, 'cut.json'), JSON.stringify({ name: 'NES', beats: [] }))
+  assert.equal(longNameOf(root), 'NES')
 })

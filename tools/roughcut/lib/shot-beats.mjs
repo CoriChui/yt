@@ -4,6 +4,8 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 
+import { shortOf } from '../../core/lib/short.mjs'
+
 /**
  * Map of beat number to the motion shot that draws it. beats: raw or read beats; `n` is used when a beat has it. media: the cut's
  * media map ({ key: path }); with it, a shot that names no beat is linked to the beat whose media file is its output file.
@@ -33,12 +35,22 @@ export function shotBeatIndex(s, beats, media = null) {
 }
 
 /**
- * The motion list for a cut: motion.json next to the cut file, else in the video folder. Returns
- * { file, list } or null when there is none or it does not parse (the motion tool reports that).
+ * The motion.json a cut reads, or null: the one next to the cut file, else the video folder's. A Short
+ * reads only its own folder's, never the long video's.
+ */
+export function motionFileFor(cutFile, root) {
+  const own = join(dirname(resolve(cutFile)), 'motion.json')
+  const short = root ? shortOf(cutFile, root) : null
+  const files = short ? [own] : [own, root && join(root, 'motion.json')].filter(Boolean)
+  return files.find((f) => existsSync(f)) ?? null
+}
+
+/**
+ * The motion list for a cut (motionFileFor). Returns { file, list } or null when there is none or it
+ * does not parse (the motion tool reports that).
  */
 export function motionListFor(cutFile, root) {
-  const files = [join(dirname(resolve(cutFile)), 'motion.json'), root && join(root, 'motion.json')].filter(Boolean)
-  const file = files.find((f) => existsSync(f))
+  const file = motionFileFor(cutFile, root)
   if (!file) return null
   try {
     const list = JSON.parse(readFileSync(file, 'utf8'))

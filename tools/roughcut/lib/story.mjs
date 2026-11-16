@@ -296,8 +296,17 @@ export function analyzeStory(cut, { thresholds = {}, connectives = [], starts = 
     if (bareSec > T.endCardSec) add('end-card', 'warn', `${pct(bareSec)} s of end cards without the artifact behind them, limit ${T.endCardSec} s`, bare);
   }
 
-  // 4 goal-early
-  if (!goalBeat) add('goal-early', 'error', 'no beat has goal: true');
+  // Shorts: one moment ends on the artifact, and runs a set length (config shorts.story, lengthSec)
+  if (T.endOnArtifact && bs.length) {
+    const last = bs[bs.length - 1];
+    if (last.shows !== 'artifact') add('ends-on-artifact', 'error', `the last beat shows ${last.shows ?? 'nothing'}; a Short ends on the artifact`, [last]);
+  }
+  if (Array.isArray(T.lengthSec) && (total < T.lengthSec[0] || total > T.lengthSec[1])) {
+    add('length', 'error', `the cut is ${mmss(total)} long; a Short runs ${T.lengthSec[0]} to ${T.lengthSec[1]} s`);
+  }
+
+  // 4 goal-early (a Short is one moment and has no goal beat: goalRequired false)
+  if (!goalBeat) { if (T.goalRequired !== false) add('goal-early', 'error', 'no beat has goal: true'); }
   else if (goalBeat.start > T.goalBy) add('goal-early', 'warn', `the goal beat starts at ${mmss(goalBeat.start)}, wanted by ${T.goalBy} s`, [goalBeat]);
 
   // 5 peaks

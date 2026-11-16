@@ -44,6 +44,12 @@ The App Store build of Resolve is sandboxed and reads only the Movies folder by 
 
 Only the video's main cut, `cut.json`, writes `next-import.lua`. Any other list writes `next-import-<list name>.lua`, and `yt build --resolve` refuses it. See [cut-stamps.md](../explanation/cut-stamps.md).
 
+A Short (`shorts/<name>/cut.json`) writes `next-import-short-<name>.lua`. `yt build shorts/<name>/cut.json --resolve` imports it without touching `next-import.lua`: it copies the Short's file to `next-import-once.lua` just before the click and removes it right after. The one exception is a click that got no report in time: then the once file stays, so a late run in Resolve still imports the Short and not the long cut, and the build says "Resolve did not answer in time; the Short import may still run. Check the timelines before pruning." The menu script imports `next-import-once.lua` first when it is there, deletes it, and only otherwise reads `next-import.lua`. A long-video build removes a leftover once file before its own click. See [make-shorts.md](make-shorts.md).
+
+This needs the menu script that knows the once file. After updating the foundation, run `yt cut install-resolve` once and restart Resolve. Until then the build refuses a Short import and says so.
+
+The report has the timeline's `width` and `height`. A timeline that took the project's size instead of the cut's (a 9:16 Short in a 16:9 project) gets its own custom size from the import, and the report says `size_set=yes`. The build fails the import when the final size is still not the cut's. A report from an older script with no size line is not judged.
+
 After an import, read the report Resolve wrote. A warning from the QA step that talks about the import (the `markers` rule) can come from the import before.
 
 ## Clean up old timelines
@@ -57,7 +63,7 @@ yt cut prune-resolve --apply    # deletes exactly what the dry run listed
 
 Run the dry run first and read the list. Open the video's project in Resolve and stop playback, as for an import.
 
-- The newest `resolve.prune.keepNewest` timelines stay (3 by default), and `--keep N` overrides it for one run. The timeline that is open always stays.
+- The newest `resolve.prune.keepNewest` timelines stay (3 by default), and `--keep N` overrides it for one run. The count is per list: the long video's timelines and each Short's (any timeline named `<long cut name> short <name> <date> <time>`, even after its folder is gone) each keep their own newest N, so Short builds never push the long video's timelines out. With Shorts in the project, the plan tags each row with its list. The timeline that is open always stays.
 - Only timelines whose name ends in a build stamp are candidates (`resolve.prune.pattern`). A timeline you made by hand is never touched, and its clips count as in use.
 - A Media Pool clip is dropped only when no timeline that stays uses it. Clips under the `paths.raw` folders (raw, casts, voice) are never dropped, and neither are pool items with no file (generators, titles).
 - The files on disk are never deleted. Clips leave the Media Pool only.

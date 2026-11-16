@@ -293,6 +293,17 @@
     "tokens": {}, "transitions": { "budget": 3 }, "grain": 0.02, "drift": 0, "peakDrift": 0
   },
   "storyboard": { "columns": 3, "tileWidth": 640, "sheetBeats": 12, "draftHeight": 1080, "timeline": { "minBlockPx": 6, "tickBreaks": [300, 900], "lanePx": 1100 },"font": "/System/Library/Fonts/Supplemental/Arial Unicode.ttf" },
+  "shorts": {
+    "size": { "width": 1080, "height": 1920 },
+    "fps": 30,
+    "lengthSec": [15, 40],
+    "story": { "thresholds": { "artifactFirstBy": 2, "minPeaks": 1, "minPeakTypes": 1, "endCardSec": 0, "goalRequired": false, "endOnArtifact": true } },
+    "why": {
+      "fps": "a Short timeline is 30 fps inside the 60 fps project, and the export is 30 fps; Resolve renders at the timeline rate (owner, 2026-11-16)",
+      "lengthSec": "15 to 40 seconds, the owner's call (2026-11-16); provisional until the channel's own Shorts data",
+      "story": "a Short shows the artifact by 2 s, has at least 1 peak, ends on the artifact and has no end card; one moment has no goal beat"
+    }
+  },
   "wall": { "enabled": false, "cwd": null, "probes": [] },
   "cast": {
     "theme": "1e1e2e,cdd6f4,45475a,f38ba8,a6e3a1,f9e2af,89b4fa,f5c2e7,94e2d5,a6adc8,585b70,f37799,89d88b,ebd391,74a8fc,f2aede,6bd7ca,bac2de",

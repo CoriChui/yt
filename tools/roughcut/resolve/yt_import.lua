@@ -28,7 +28,18 @@ for _, name in ipairs({ "next-prune.lua", "next-smoke.lua", "next-probe-music.lu
   end
 end
 
-local spec = dofile(nextImport)
+-- A one-time import (next-import-once.lua, a Short's hand-off written by yt build --resolve just for its click)
+-- wins over next-import.lua and is deleted once read, so the long video's import file is never replaced.
+local spec
+local once = dir .. "/next-import-once.lua"
+local fOnce = io.open(once, "r")
+if fOnce then
+  fOnce:close()
+  spec = dofile(once)
+  os.remove(once)
+else
+  spec = dofile(nextImport)
+end
 -- the report is written to a part file and renamed when done, so a reader never sees half of it
 local out = io.open(spec.report .. ".part", "w")
 local function log(k, v) out:write(k .. "=" .. tostring(v) .. "\n") end
@@ -49,6 +60,25 @@ local ok, err = pcall(function()
   if not tl then error("Resolve could not import " .. spec.fcpxml) end
   proj:SetCurrentTimeline(tl)
   log("timeline", tl:GetName())
+  -- the timeline's size: a timeline that took the project's size instead of the hand-off's (a 9:16 Short in a 16:9
+  -- project) gets its own custom size. The build fails the import when the final size is still wrong.
+  local function size()
+    local okw, w = pcall(function() return tl:GetSetting("timelineResolutionWidth") end)
+    local okh, h = pcall(function() return tl:GetSetting("timelineResolutionHeight") end)
+    return okw and tonumber(w) or nil, okh and tonumber(h) or nil
+  end
+  local w, h = size()
+  if spec.width and spec.height and (w ~= spec.width or h ~= spec.height) then
+    local set = tl:SetSetting("useCustomSettings", "1")
+    set = tl:SetSetting("timelineResolutionWidth", tostring(spec.width)) and set
+    set = tl:SetSetting("timelineResolutionHeight", tostring(spec.height)) and set
+    log("size_set", set and "yes" or "failed")
+    w, h = size()
+  else
+    log("size_set", "no")
+  end
+  if w then log("width", w) end
+  if h then log("height", h) end
   -- The owner's Fairlight preset (resolve.masterPreset: the master bus limiter and the loudness meter) on the new
   -- timeline. The call is in Resolve's scripting docs but untested here, so it runs guarded: a Resolve without it, or
   -- one that refuses, is logged and the import goes on (yt build then prints one reminder to apply it by hand).

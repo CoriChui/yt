@@ -29,8 +29,9 @@ import { fileURLToPath } from 'node:url';
 import { draftVoiceProblems } from '../core/lib/draft-voice.mjs';
 import { expandHome } from '../core/lib/project.mjs';
 import { errorsByRule, writeStepStats } from '../core/lib/timings.mjs';
-import { shotsByBeat } from './lib/shot-beats.mjs';
+import { motionListFor, shotsByBeat } from './lib/shot-beats.mjs';
 import { shotView } from './lib/shot-view.mjs';
+import { qaForFrame, readSize } from './lib/qa-config.mjs';
 import { focusDir, focusFile, pickFocus } from './focus.mjs';
 import { readCut } from './lib/cut.mjs';
 import { readFx, privatePatterns, GLIDE_AT, GLIDE_DUR } from './lib/focus.mjs';
@@ -139,25 +140,31 @@ function spotReveal(plan, gate) {
   return [{ from: at - 0.1, to: at + 0.55 }];
 }
 
-/** Gray frames of what a beat shows, from its render (or the clip itself when it has none), as the beat plays. */
-async function beatClip(b, pick, cut, w, h, fps, from = 0, len = b.len) {
-  if (pick) return xt.clipGrayPooled(pick.file, from, len, fps, w, h);
+/**
+ * Gray frames of what a beat shows, from its render (or the clip itself when it has none), as the beat plays.
+ * A render is read at the cut's aspect (readSize with frame); the source recording stays at w x h, its own 16:9.
+ */
+async function beatClip(b, pick, cut, w, h, fps, from = 0, len = b.len, frame = null) {
+  if (pick) {
+    const s = readSize({ w, h }, frame);
+    return xt.clipGrayPooled(pick.file, from, len, fps, s.w, s.h);
+  }
   return xt.clipGrayPooled(cut.media[b.src], b.b.inSec + from * b.speed, len * b.speed, fps * b.speed, w, h);
 }
 
 /** Is there any pixel change at all in the beat, looked at closely (the "stuck" test for sparse footage)? */
-async function hiResMoves(b, pick, cut, th) {
-  return xt.anyChange(await beatClip(b, pick, cut, 480, 270, 10), { cfg: th });
+async function hiResMoves(b, pick, cut, th, frame = null) {
+  return xt.anyChange(await beatClip(b, pick, cut, 480, 270, 10, 0, b.len, frame), { cfg: th });
 }
 
 /**
  * Repeated frames in a sparse footage beat, with where they come from. The render is read after the push-in has
  * settled and compared with the same stretch of the source recording. Returns flags [{ severity, evidence }].
  */
-async function frameDrops(b, pick, cut, from, th) {
+async function frameDrops(b, pick, cut, from, th, frame = null) {
   const len = b.len - from - th.inBeat.endSkip;
   if (len < 1) return [];
-  const hi = xt.repeatStats(await beatClip(b, pick, cut, 480, 270, 30, from, len), 1, { cfg: th });
+  const hi = xt.repeatStats(await beatClip(b, pick, cut, 480, 270, 30, from, len, frame), 1, { cfg: th });
   if (hi.changes < th.inBeat.motionMinChanges) return [];
   const pct = (v) => `${(v * 100).toFixed(0)}%`;
   const src = pick ? xt.repeatStats(await xt.clipGrayPooled(cut.media[b.src], b.b.inSec + from * b.speed, len * b.speed, 30 * b.speed, 480, 270), 1, { cfg: th }) : hi;
@@ -237,14 +244,15 @@ function readJson(file, fallback) {
 /** Reads everything a run needs: the cut, the motion shots, the focus plans and renders, the earlier state. No checks. */
 export function collect({ root, config, file, raw }, opts = {}) {
   const lay = layout({ raw, config });
-  const th = config.qa;
   // the frame the focus plans were made in: the cut's own size (which defaults to the timeline config)
   const frame = { width: lay.cut.width, height: lay.cut.height };
+  // previews and renders are read at the cut's aspect (a 16:9 cut reads exactly as configured)
+  const th = qaForFrame(config.qa, frame);
   const cutBase = path.basename(file, '.json');
   const dir = qaDir(config);
   fs.mkdirSync(dir, { recursive: true });
   const focus = focusDir(config);
-  const motion = readJson(path.join(root, 'motion.json'), null);
+  const motion = motionListFor(file, root)?.list ?? null;
   const shots = (readJson(path.join(focus, 'shots-all.json'), null) ?? readJson(path.join(focus, 'shots.json'), { shots: [] })).shots ?? [];
   // the renders the timeline plays, for every beat (the keys of --changed need them all)
   const picks = new Map();
@@ -600,7 +608,7 @@ async function pixelChecks(I, flag, plans, fxTargets, meta) {
         const sparse = (lineCounts[Math.floor(lineCounts.length / 2)] ?? 0) <= th.inBeat.sparseMaxLines;
         if (b.len >= P.stuckMinSec && (frozen >= P.stuckFrac || st.unchanged)) {
           // sparse footage (a game, a diagram): a small figure moving is fine; stuck means no pixel changes at all
-          const moving = sparse && gray ? await hiResMoves(b, picks.get(b.n), cut, th) : false;
+          const moving = sparse && gray ? await hiResMoves(b, picks.get(b.n), cut, th, frame) : false;
           if (!moving) {
             const why = frozen >= P.stuckFrac ? `the picture does not change for ${(frozen * 100).toFixed(0)}% of the beat` : 'the text on screen is the same in every sample';
             flag(b, 'stuck', frozen >= P.stuckFrac && st.busy ? 'error' : 'warn', `${why}${st.busy ? ` (shows "${st.busy}")` : ''}${sparse ? '; not a single pixel changes' : ''}`);
@@ -624,7 +632,7 @@ async function pixelChecks(I, flag, plans, fxTargets, meta) {
               if (!b.held) flag(b, 'source-choppy', 'error', `${hit}; if it is meant (a held result), give the beat a "held" label`);
               else if (!xt.heldOnScreen(b.held, samples)) flag(b, 'source-choppy', 'error', `${hit}; the beat says it holds "${b.held}" but that text is not on screen`);
             }
-            for (const d of await frameDrops(b, picks.get(b.n), cut, plan?.camFrom ? th.inBeat.settleAfter : th.inBeat.startSkip, th)) flag(b, 'frame-drops', d.severity, d.evidence);
+            for (const d of await frameDrops(b, picks.get(b.n), cut, plan?.camFrom ? th.inBeat.settleAfter : th.inBeat.startSkip, th, frame)) flag(b, 'frame-drops', d.severity, d.evidence);
           }
         }
         // the highlight's underline sits under its phrase (warning; lib/qa-underline.mjs)
@@ -765,7 +773,7 @@ async function pixelChecks(I, flag, plans, fxTargets, meta) {
         if (!I.sel(r.b)) return null;
         const got = await Promise.all(r.ks.map(async (k, j) => {
           const ref = path.join(bdir, `${r.name}-${j + 1}.jpg`);
-          return fs.existsSync(ref) ? { k, s: await px.ssimPooled(ref, frameFiles[k]) } : null;
+          return fs.existsSync(ref) ? { k, s: await px.ssimPooled(ref, frameFiles[k], readSize({ w: 960, h: 540 }, frame)) } : null;
         }));
         return got.filter(Boolean);
       }));
@@ -828,7 +836,8 @@ async function designedChecks(I, flag, pixels) {
     const shot = I.shotFor.get(b.n);
     const file = shot ? stripFile(shot.composition, { cfg: I.th }) : null;
     const strip = file ? readStrip(file) : null;
-    if (!strip || b.len < 1) return;
+    // the reference strips are 16:9; a portrait cut skips this check until it has portrait strips
+    if (!strip || b.len < 1 || I.frame.height > I.frame.width) return;
     const g = await xt.clipGrayPooled(I.previewFile, b.start, b.len, L.refFrames / b.len, L.refW, L.refH);
     const samples = Array.from({ length: g.count }, (_, i) => ({ at: (i + 0.5) / g.count, gray: g.buf.subarray(i * g.n, (i + 1) * g.n), w: g.w, h: g.h }));
     if (!samples.length) return;
@@ -880,13 +889,14 @@ async function motionChecks(I, flag) {
     if (!file || !fs.existsSync(file)) return mine;
     const len = Math.min(b.b.durSec, px.durationOf(file) - b.b.inSec);
     if (len <= 0.5) return mine;
-    const fr = await mk.rgbFramesPooled(file, b.b.inSec, len);
+    const fr = await mk.rgbFramesPooled(file, b.b.inSec, len, th.marks.markFps, th.marks.markW, th.marks.markH);
     for (const f of mk.checkMarks(mk.trackShapes(fr.frames, fr.w, fr.h, th.marks), th.marks.markFps, th.marks)) flag(b, f.rule, 'error', f.evidence, b.start + f.t);
     const num = { ...(motion.defaults?.[shot.composition] ?? {}), ...shot.props }.num;
     if (num !== undefined && /^\d+$/.test(String(num))) {
       const at = Math.max(b.b.inSec, b.b.inSec + len - 0.6);
-      const big = await mk.rgbFramesPooled(file, at, 0.1, 10, 1280, 720);
-      const r = big.frames[0] ? gl.checkOutline(big.frames[0], 1280, 720, num, th.glyphs, th.marks) : null;
+      const G = readSize({ w: 1280, h: 720 }, I.frame);
+      const big = await mk.rgbFramesPooled(file, at, 0.1, 10, G.w, G.h);
+      const r = big.frames[0] ? gl.checkOutline(big.frames[0], G.w, G.h, num, th.glyphs, th.marks) : null;
       if (r) {
         let cause = '';
         try {

@@ -22,7 +22,8 @@ import { loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs';
 import { cutHash } from '../roughcut/lib/cut-hash.mjs';
 import { readCut } from '../roughcut/lib/cut.mjs';
 import { decisionsFrom, unreadDecisionLines } from '../roughcut/lib/coverage.mjs';
-import { paperEdit } from '../roughcut/lib/paper.mjs';
+import { paperEdit, paperFile } from '../roughcut/lib/paper.mjs';
+import { listConfig, listDir } from '../core/lib/short.mjs';
 import { motionListFor } from '../roughcut/lib/shot-beats.mjs';
 import { verifyDir } from '../roughcut/verify.mjs';
 import { fmtTimeline, timelineStarts } from '../roughcut/lib/timeline.mjs';
@@ -59,14 +60,26 @@ if (args.some((a) => a.startsWith('-'))) fail(USAGE, 2);
 
 const root = resolveProjectRoot({ cwd: process.cwd(), env: process.env });
 if (!root) fail('run it in a video folder (no video.json found)');
-const { config } = loadConfigOrExit(root, 'yt storyboard');
-// the undo needs no cut list, so it works when the cut list is broken
+const { config: videoConfig } = loadConfigOrExit(root, 'yt storyboard');
+// the undo needs no cut list, so it works when the cut list is broken. Without a list it clears the
+// video's own approval; with a Short's list (approve --clear shorts/x/cut.json) the Short's.
 if (sub === 'approve' && clear) {
-  const c = clearApproval(root);
+  let dir;
+  try { dir = args[0] ? listDir(resolve(args[0]), root) : root; } catch (e) { fail(e.message); }
+  const c = clearApproval(dir);
   console.log(c ? `storyboard: cleared the approval of ${c.at} ("${c.words}")` : 'storyboard: there was no approval to clear');
   process.exit(c ? 0 : 1);
 }
 const file = resolve(args[0] ?? join(root, 'cut.json'));
+// a Short (shorts/<name>/cut.json) has its own output folder and size, and its approvals live in its own folder
+let config;
+let approvals;
+try {
+  config = listConfig(videoConfig, { root, file });
+  approvals = listDir(file, root);
+} catch (e) {
+  fail(e.message);
+}
 let raw;
 try {
   raw = JSON.parse(readFileSync(file, 'utf8'));
@@ -76,7 +89,7 @@ try {
 const motion = motionListFor(file, root);
 if (sub === 'approve') {
   try {
-    const a = approve(root, raw, words, { config, motion: motion?.list ?? null, record: readSheetRecord(sheetRecordFile(config, file)) });
+    const a = approve(approvals, raw, words, { config, motion: motion?.list ?? null, record: readSheetRecord(sheetRecordFile(config, file)) });
     console.log(`storyboard: approved cut ${a.hash.slice(0, 8)} with the owner's words "${words}"`);
     console.log('undo: yt storyboard approve --clear');
     process.exit(0);
@@ -87,9 +100,9 @@ if (sub === 'approve') {
 if (sub === 'status') {
   let s;
   try {
-    s = approvalStatus(root, raw, { config, motion: motion?.list ?? null });
+    s = approvalStatus(approvals, raw, { config, motion: motion?.list ?? null });
   } catch (e) {
-    fail(`${join(root, 'storyboard', 'approvals.jsonl')} could not be read (${String(e?.message ?? e).split('\n')[0]})`);
+    fail(`${join(approvals, 'storyboard', 'approvals.jsonl')} could not be read (${String(e?.message ?? e).split('\n')[0]})`);
   }
   if (s.state === 'broken') fail(s.message);
   if (s.state === 'approved') console.log(`storyboard: approved ${s.approval.at}, "${s.approval.words}"`);
@@ -186,7 +199,7 @@ try {
     // side files, each read here and handed over as plain data. A broken one is one stderr line and is left out.
     const verify = readVerify(config, file);
     const scratchpad = readScratchpad(root);
-    const approval = readApproval(root, raw, { config, motion: motion?.list ?? null });
+    const approval = readApproval(approvals, raw, { config, motion: motion?.list ?? null });
     // a timeline that cannot be built is one warning and a page without it; the cards are never lost
     const timeline = timelinePage(raw, { config, file, root, htmlDir: dir, motion: motion?.list ?? null, frames: tiles, verify, approval, scratchpad, draft: draftNow });
     writeFileSync(html, sheetHtml(tiles, { title, htmlDir: dir, hash, timeline }));
@@ -194,7 +207,7 @@ try {
     sheetPng(tiles, png, { columns: sb.columns ?? 3, tileWidth: sb.tileWidth ?? 640, work: join(dir, 'work'), header: `${title}   Cut ${hash.slice(0, 8)}`, font: pickFont(config) });
     // written last: approve takes it as proof the owner could see this cut
     writeSheetRecord(sheetRecordFile(config, file), hash);
-    const paper = join(root, 'paper-edit.md');
+    const paper = paperFile(file, root);
     writeFileSync(paper, paperEdit(raw, { config, verify, motion: motion?.list ?? null }));
 
     if (quiet) return;

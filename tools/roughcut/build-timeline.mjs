@@ -195,6 +195,17 @@ export function voiceLufs({ file, out, measure = f => measureLufs(f, spawnSync) 
 const RECORDING = 'OBS is recording; this makes pictures and sound with ffmpeg and would make the recording stutter. Run it after yt rec stop.'
 
 /** With the hook audio check on, the hook's end must be marked (hookEnd: true on a beat); else the check passes on nothing. */
+/**
+ * The timeline's name: "<cut name> <date> <time>". A Short's is "<long cut name> short <name> <date> <time>", so it
+ * sorts next to its long video in the project; without a readable long cut it falls back to its own list's name.
+ */
+export function timelineNameFor({ cut, config, now, readLong = (p) => JSON.parse(fs.readFileSync(p, 'utf8')) }) {
+  if (!config?.short) return `${cut.name} ${stampOf(now)}`
+  let longName = null
+  try { longName = readLong(config.short.longCut)?.name ?? null } catch { /* the long cut is gone or broken */ }
+  return `${longName || cut.name} short ${config.short.name} ${stampOf(now)}`
+}
+
 export function hookEndProblem(raw, hookAudioCheck) {
   if (!hookAudioCheck) return null
   return (raw.beats ?? []).some(b => b?.hookEnd) ? null : 'resolve.hookAudioCheck is on, but no beat has hookEnd: true; mark the last beat of the hook'
@@ -294,7 +305,7 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
   const check = validateFcpxml(outFile, { dtd: expandHome(config.fcpxml.dtd.file) })
   if (!check.ok) throw new Error(`the FCPXML does not match the FCPXML 1.9 DTD, so Resolve may misread it:\n  ${check.errors.join('\n  ')}`)
 
-  const timelineName = `${cut.name} ${stampOf(now)}`
+  const timelineName = timelineNameFor({ cut, config, now })
   // the end of the hook (the first beat marked hookEnd), for the optional hook audio check
   const hookProblem = hookEndProblem(raw, config.resolve.hookAudioCheck)
   if (hookProblem) throw new Error(hookProblem)
@@ -312,14 +323,14 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
   fs.writeFileSync(handoff, importFile({
     fcpxml: outFile, timelineName, project: config.resolve.project ?? config.slug, markers, report: path.join(out, 'resolve-report.txt'),
     hookAudioCheck: config.resolve.hookAudioCheck, hookEndFrame, musicFiles: [...new Set(music.clips.map(m => path.basename(m.file)))], clipSoundFiles: [...new Set((clip?.files ?? []).map(c => path.basename(c.file)))], cutHash: cutStampOf({ raw, file, root }),
-    masterPreset: config.resolve.masterPreset ?? null,
+    masterPreset: config.resolve.masterPreset ?? null, width: cut.width, height: cut.height,
     ...lutHandoff(cut, config),
   }))
 
-  // the main cut's timeline, for yt export check: its name, its whole-frame length and beats, and the cut stamp. Resolve
-  // does not have it yet, so it is pending: yt build --resolve marks it after a clean import, and the export check also
-  // takes a clean import report for it (the owner ran the menu script by hand)
-  if (path.basename(handoff) === 'next-import.lua') {
+  // the main cut's timeline (or a Short's, in its own output folder), for yt export check: its name, its whole-frame
+  // length and beats, and the cut stamp. Resolve does not have it yet, so it is pending: yt build --resolve marks it
+  // after a clean import, and the export check also takes a clean import report for it (the owner ran the menu script by hand)
+  if (path.basename(handoff) === 'next-import.lua' || config.short) {
     writeRecord(lastTimelineFile(config), timelineRecord({
       timelineName, fps: cut.fps, beatFrames: beatSec.map(s => Math.round(s * cut.fps)), labels: cut.beats.map(b => b.label ?? ''),
       cutHash: cutStampOf({ raw, file, root }), list: file, now, imported: false, report: path.join(out, 'resolve-report.txt'),
@@ -339,6 +350,7 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
   for (const w of voice?.warnings ?? []) console.log(`  warning: ${w}`)
   for (const p of problems) console.log(`  problem: ${p}`)
   if (path.basename(handoff) === 'next-import.lua') console.log(`  Resolve: Workspace > Scripts > ${config.resolve.scriptName} imports it into the project "${config.resolve.project ?? config.slug}"`)
+  else if (config.short) console.log(`  Resolve: yt build --resolve imports it into the project "${config.resolve.project ?? config.slug}" through the menu script; next-import.lua is left alone`)
   else console.log(`  Resolve: not the main cut, so its import file is ${path.basename(handoff)} (next-import.lua is left alone; copy it over to import this list)`)
   if (!outFile.startsWith(path.join(os.homedir(), 'Movies') + path.sep)) console.log('  Note: the App Store Resolve can only read ~/Movies; this file is outside it')
   return { fcpxml: outFile, timelineName, totalSec, handoff, report: path.join(out, 'resolve-report.txt'), markers: markers.length }

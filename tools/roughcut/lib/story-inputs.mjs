@@ -1,11 +1,11 @@
 // The story numbers for a cut, assembled in one place so yt cut story and the storyboard page agree.
 import { existsSync, readFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { join } from 'node:path'
 import { beatReadText } from '../../core/lib/reading.mjs'
 import { verifyDir } from '../verify.mjs'
 import { readCut } from './cut.mjs'
 import { shotText } from './honesty.mjs'
-import { motionListFor } from './shot-beats.mjs'
+import { motionFileFor, motionListFor } from './shot-beats.mjs'
 import { analyzeStory } from './story.mjs'
 import { timelineStarts } from './timeline.mjs'
 
@@ -38,7 +38,7 @@ function ocrTextFor(config, file) {
 function motionShotsFor(file, root) {
   const found = motionListFor(file, root)
   if (found) return found.list.shots ?? []
-  const f = [join(dirname(resolve(file)), 'motion.json'), root && join(root, 'motion.json')].find(x => x && existsSync(x))
+  const f = motionFileFor(file, root)
   if (!f) return []
   try {
     JSON.parse(readFileSync(f, 'utf8'))

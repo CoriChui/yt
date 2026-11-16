@@ -69,6 +69,15 @@ export function previewInput(b, focused) {
 /** The segment cache key: everything that changes the part's picture or sound. */
 export const segmentKey = (parts) => crypto.createHash('sha1').update(JSON.stringify(parts)).digest('hex').slice(0, 16);
 
+/**
+ * The preview's frame for a cut, with side as its short side. A landscape cut (width >= height) is 16:9 at
+ * that height, as it always was; a portrait cut is side wide at its own aspect (1080x1920 for a Short).
+ */
+export function previewSize({ width, height }, side = 1080) {
+  if (width >= height) return { width: Math.round((side * 16) / 9 / 2) * 2, height: side };
+  return { width: side, height: Math.round((side * height) / width / 2) * 2 };
+}
+
 export function preview({ root = null, config, file: listFile, raw }, { out = null, useFocus = false, height = 1080, pictureFor = null, voiceOverride = null, libraryCues = true, musicBed: withMusic = true, voiceless = false, run = defaultRun, recording = () => isRecording(config, root ?? path.dirname(listFile)) } = {}) {
   if (recording()) throw new Error('OBS is recording; this makes pictures and sound with ffmpeg and would make the recording stutter. Run it after yt rec stop.');
   const cut = readCut(raw, { config });
@@ -76,7 +85,9 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
   const spans = previewSpans(cut);
   const voice = voiceless ? null : (voiceOverride ?? voicePlan({ root: root ?? path.dirname(listFile), config, raw }, cut));
   const DIR = path.join(config.paths.output, 'preview');
-  const width = Math.round((height * 16) / 9 / 2) * 2;
+  // height is the short side; a portrait cut keeps its own aspect
+  const { width, height: h } = previewSize(cut, height);
+  const portrait = cut.height > cut.width;
   // the letterbox of footage that does not fill the frame is the one backdrop's edge colour, not a separate paper colour
   const pad = edgeHex(backdropOf(config.look.motion?.backdrop));
   const parts = path.join(DIR, 'parts');
@@ -108,10 +119,10 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
     const samples = Math.round(len * 48000);
     const label = previewLabel(cut, i, starts);
     const memeGain = memes.gains[i] ?? 0;
-    const key = segmentKey([src, fs.statSync(src).mtimeMs, inSec, readSec, speed, label, height, 'pad2', 'frames', frames, b.mute || picture ? 'mute' : '', ...(still ? ['loop'] : []), ...(memeGain ? ['meme', memeGain] : [])]);
+    const key = segmentKey([src, fs.statSync(src).mtimeMs, inSec, readSec, speed, label, height, 'pad2', 'frames', frames, b.mute || picture ? 'mute' : '', ...(still ? ['loop'] : []), ...(memeGain ? ['meme', memeGain] : []), ...(portrait ? ['portrait', width, h] : [])]);
     const part = path.join(parts, `${key}.mov`);
     if (!fs.existsSync(part)) {
-      const v = `setpts=(PTS-STARTPTS)/${speed},scale=${width}:${height}:force_original_aspect_ratio=decrease:flags=lanczos,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:color=${pad},fps=${PREVIEW_FPS},tpad=stop_mode=clone:stop_duration=${len},trim=end_frame=${frames},format=yuv420p,drawtext=text='${drawtextEscape(label)}':x=24:y=h-th-18:fontsize=${Math.round(height / 54)}:fontcolor=0x7c7c8c:box=1:boxcolor=${pad}@0.7:boxborderw=8`;
+      const v = `setpts=(PTS-STARTPTS)/${speed},scale=${width}:${h}:force_original_aspect_ratio=decrease:flags=lanczos,pad=${width}:${h}:(ow-iw)/2:(oh-ih)/2:color=${pad},fps=${PREVIEW_FPS},tpad=stop_mode=clone:stop_duration=${len},trim=end_frame=${frames},format=yuv420p,drawtext=text='${drawtextEscape(label)}':x=24:y=h-th-18:fontsize=${Math.round(height / 54)}:fontcolor=0x7c7c8c:box=1:boxcolor=${pad}@0.7:boxborderw=8`;
       // a draft's picture is silent: a render's own sound would play under the draft voice
       const audio = !picture && hasAudio(src) && !b.mute;
       const args = ['-v', 'error', ...(still ? ['-loop', '1', '-framerate', String(PREVIEW_FPS)] : []), '-ss', String(inSec), '-t', String(readSec), '-i', src];

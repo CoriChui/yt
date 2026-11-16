@@ -35,6 +35,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { expandHome, loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs';
+import { withList } from '../core/lib/short.mjs';
 import { SHAPE_FIX, checkWhisperModel } from '../doctor/lib/checks.mjs';
 import { compare, formatCompare } from './lib/align.mjs';
 import { audioDir, cleanupArgs, fixArgs, measureArgs, dtwOn, modelPath, outputProblem, whisperArgs, whisperInputArgs } from './lib/args.mjs';
@@ -320,6 +321,16 @@ function scriptCheck(ctx, argv) {
   process.exitCode = r.changed.length + r.missing.length + r.extra.length ? 1 : 0;
 }
 
+// The context for this cut list: a Short (shorts/<name>/cut.json) gets its own output folder, size and
+// voice, never the long video's. A badly named Short folder is a plain refusal.
+function listCtx(ctx, file) {
+  try {
+    return withList(ctx, file);
+  } catch (e) {
+    fail(e.message);
+  }
+}
+
 function readCutFile(ctx, file) {
   const p = path.resolve(file ?? path.join(ctx.root, 'cut.json'));
   try {
@@ -391,6 +402,7 @@ function retime(ctx, argv) {
   const heardFrom = readSource(got.wordsFile);
   if (!heardFrom) fail(`no note of the recording next to ${got.wordsFile} (${path.basename(sourceFile(got.wordsFile))}); run yt audio transcribe on the take again, so the timing names its recording`);
   const { file, raw } = got.cut ?? readCutFile(ctx);
+  ctx = listCtx(ctx, file);
   const a = ctx.config.audio;
   let plan, spans;
   try {
@@ -417,6 +429,8 @@ function tighten(ctx, argv) {
   const { pos, opt } = parseArgs(argv, { write: 'bool' });
   if (pos.length > 1) fail('usage: yt audio tighten [cut.json] [--write]');
   if (isRecording(ctx.config, ctx.root)) fail(RECORDING);
+  const { file, raw } = readCutFile(ctx, pos[0]);
+  ctx = listCtx(ctx, file);
   let timing;
   try {
     timing = loadTiming(ctx.config, { voiceFile: voiceFile(ctx) });
@@ -424,7 +438,6 @@ function tighten(ctx, argv) {
     fail(e.message);
   }
   if (!timing) fail(`no voice timed yet (no ${timingFile(ctx.config)}): run yt audio retime <words.json> first`);
-  const { file, raw } = readCutFile(ctx, pos[0]);
   const a = ctx.config.audio;
   let plan;
   try {
@@ -616,6 +629,8 @@ function captions(ctx, argv) {
   const { pos } = parseArgs(argv, {});
   const got = jsonArgs(ctx, pos);
   if (pos.length > 2) fail('usage: yt audio captions [words.json] [cut.json]');
+  const { file, raw } = got.cut ?? readCutFile(ctx);
+  ctx = listCtx(ctx, file);
   const srt = path.resolve(ctx.root, expandHome(ctx.config.captions.srt ?? 'captions.srt'));
   let timing;
   try {
@@ -630,7 +645,6 @@ function captions(ctx, argv) {
   const wordsFile = got.wordsFile ?? timing.words;
   if (!wordsFile || !fs.existsSync(wordsFile)) fail(`the words file ${wordsFile} is gone; run yt audio retime <words.json> again`);
   const words = readWords(wordsFile);
-  const { raw } = got.cut ?? readCutFile(ctx);
   const a = ctx.config.audio;
   let r;
   try {
@@ -734,6 +748,7 @@ async function picture(ctx, argv) {
   const { pos, opt } = parseArgs(argv, { draft: 'bool' });
   if (pos.length > 1) fail('usage: yt audio picture [cut.json] [--draft]');
   const { file, raw } = readCutFile(ctx, pos[0]);
+  ctx = listCtx(ctx, file);
   const a = ctx.config.audio;
   // a real, timed voice is judged at audio.pictureSync.level; without one, a draft voice is judged as warnings
   const v = await voiceWords(ctx, raw, Boolean(opt.draft));
@@ -787,6 +802,7 @@ async function times(ctx, argv) {
   const { pos, opt } = parseArgs(argv, { draft: 'bool' });
   if (pos.length > 1) fail('usage: yt audio times [cut.json] [--draft]');
   const { file, raw } = readCutFile(ctx, pos[0]);
+  ctx = listCtx(ctx, file);
   const v = await voiceWords(ctx, raw, Boolean(opt.draft));
   if (v.why) {
     console.log(`yt audio times: ${v.why.replace(', nothing to check', ', no word times written')}`);
