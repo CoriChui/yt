@@ -15,16 +15,17 @@ export function stem(w: string): string {
   return w;
 }
 
-const words = (text: string) => text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).map(stem);
+/** The words of a text, lowercased, split on anything that is not a letter or digit, plurals folded. */
+export const foldedWords = (text: string): string[] => text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).map(stem);
 
 /** The idea's words that matter: 3 letters or more, no filler or generic words, plurals folded, each once. */
 export function ideaTerms(text: string, cfg: IdeaConfig): string[] {
   const generic = new Set(cfg.genericWords.words.map((w) => stem(w.toLowerCase())));
-  return [...new Set(words(text).filter((w) => w.length >= 3 && !STOP.has(w) && !generic.has(w)))];
+  return [...new Set(foldedWords(text).filter((w) => w.length >= 3 && !STOP.has(w) && !generic.has(w)))];
 }
 
 const shared = (terms: string[], text: string) => {
-  const have = new Set(words(text));
+  const have = new Set(foldedWords(text));
   return terms.filter((t) => have.has(t));
 };
 

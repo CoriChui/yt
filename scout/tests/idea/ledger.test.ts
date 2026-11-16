@@ -59,4 +59,8 @@ describe('the forecast ledger', () => {
     expect(configVersion({ ...c, winnerX: { ...c.winnerX, reason: 'other words' } })).toBe(v);
     expect(configVersion({ ...c, reportsDir: '/elsewhere' })).toBe(v);
   });
+  it('the stranger list does not change the config version', () => {
+    const c = loadIdeaConfig();
+    expect(configVersion({ ...c, stranger: { ...c.stranger, jargon: ['x'] } })).toBe(configVersion(c));
+  });
 });

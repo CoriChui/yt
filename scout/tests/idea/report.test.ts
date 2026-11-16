@@ -11,6 +11,10 @@ const stats: NicheStats = {
   day28: { p25: 2000, p50: 10000, p75: 30000 }, viewsPerDay: 900, likesPer1k: 38, commentsPer1k: 4.2, lengthMin: 11,
 };
 const judge: Judge = {
+  stranger: {
+    line: 'Three AIs build the same game. One cheats.',
+    checks: Object.fromEntries(['oneLine', 'familiar', 'stake', 'visual', 'filmable'].map((k) => [k, { pass: true, why: `${k} holds`, refs: ['o:abc'] }])) as Judge['stranger']['checks'],
+  },
   packaging: { score: 70, why: 'stands apart', refs: ['o:abc'] },
   impact: { score: 60, why: 'opens a series', refs: ['c:1'] },
   feasibility: { score: 85, why: 'about four days', refs: ['effortDays'], pass: true },
