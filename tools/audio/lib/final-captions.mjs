@@ -12,8 +12,10 @@ import { isRunOn, voiceRuns } from '../../roughcut/lib/voice-runs.mjs';
 /**
  * words: the transcript. raw / read: the cut list as written and as readCut reads it. spans: the voice timing.
  * Returns { cues: [{ start, end, lines }] in timeline seconds, dropped: [words not on the timeline] }.
+ * split: how a group of words becomes cues (a Short's word chunks, lib/chunks.mjs); skipBeats: beat numbers (1-based) whose
+ * words get no caption (a Short's Card and Lines beats, whose words are the frame's text), dropped with why 'designed beat'.
  */
-export function finalCaptions(words, raw, read, spans, { lead, tail, slack, joinGap }) {
+export function finalCaptions(words, raw, read, spans, { lead, tail, slack, joinGap, split = splitCaptions, skipBeats = new Set() }) {
   const { fps } = read;
   const pieces = voicePieces(raw, read, spans, { lead, tail, joinGap });
   const starts = timelineStarts(read);
@@ -30,6 +32,10 @@ export function finalCaptions(words, raw, read, spans, { lead, tail, slack, join
     const at = { word: w.word, start: pieces[k].toTimeline(w.start), end: pieces[k].toTimeline(w.end) };
     // a line that runs past its beat is cut at the beat: its words there make captions of their own
     const beat = Math.max(0, starts.findLastIndex((s) => s.start <= at.start + 1e-9));
+    if (skipBeats.has(beat + 1)) {
+      dropped.push({ ...w, timeline: at.start, why: 'designed beat' });
+      continue;
+    }
     // a run-on reading's words on its own beats are one stretch, cut only at the reading's end
     const h = runs.reading[pieces[k].beat - 1];
     const runOn = isRunOn(runs, h) && runs.reading[beat] === h;
@@ -38,7 +44,7 @@ export function finalCaptions(words, raw, read, spans, { lead, tail, slack, join
     groups.get(key).words.push(at);
   }
   const cues = [...groups.values()]
-    .flatMap((g) => splitCaptions(g.words).map((c) => ({ ...c, end: Math.min(c.end, starts[g.last].end + slack) })))
+    .flatMap((g) => split(g.words).map((c) => ({ ...c, end: Math.min(c.end, starts[g.last].end + slack) })))
     .sort((a, b) => a.start - b.start);
   // two pieces that overlap (a line not yet retimed) would show two captions at once: the earlier one gives way
   for (let i = 0; i + 1 < cues.length; i++) cues[i].end = Math.min(cues[i].end, cues[i + 1].start);

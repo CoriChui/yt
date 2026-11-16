@@ -46,3 +46,32 @@ test('a transparent kit page renders as ProRes 4444 with real alpha', { skip, ti
   assert.ok(Math.abs(c.r - 26) <= 3 && Math.abs(c.g - 26) <= 3 && Math.abs(c.b - 26) <= 3, JSON.stringify(c))
   console.log(`# spike: ${probe(out, 'stream=pix_fmt').trim()} corner ${JSON.stringify(px(10, 10))} box ${JSON.stringify(c)}`)
 })
+
+test('a Short captions overlay: the card where captionBoxes says, alpha 0 around it, nothing after the last cue', { skip, timeout: 300000 }, async () => {
+  const { shortCaptionOverlay, shortCaptionSpec } = await import('../../roughcut/lib/captions.mjs')
+  const { captionBoxes } = await import('../lib/captions-layout.mjs')
+  const { ratioOf } = await import('../hf/_shared/look.mjs')
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'yt-hf-caps-')))
+  made.push(dir)
+  const { config: base } = loadConfig(null)
+  const config = { ...base, timeline: { width: 1080, height: 1920, fps: 30 } }
+  const cues = [{ start: 0, end: 0.8, words: [{ text: 'It', accent: false }] }, { start: 0.8, end: 1.4, words: [{ text: 'failed', accent: true }] }]
+  const json = path.join(dir, 'captions.json')
+  fs.writeFileSync(json, JSON.stringify({ cues }))
+  const out = path.join(dir, 'captions-overlay.mov')
+  const o = shortCaptionOverlay(json, 2, config, out)
+  assert.equal(o.fresh, true)
+  assert.equal(shortCaptionOverlay(json, 2, config, out).fresh, false, 'reused when nothing changed')
+  assert.match(probe(out, 'stream=pix_fmt'), /yuva444p/)
+  const spec = shortCaptionSpec(cues, config)
+  const [card] = captionBoxes(cues[0], spec.props.look, spec.props.safeBox, spec.props.band, ratioOf(spec.look, 'mono'), 1080)
+  const px = rgbaAt(out, 0.2)
+  // inside the card, clear of the word: the panel colour, opaque
+  const inCard = px(Math.round(card.x + 6), Math.round(card.y + card.h / 2))
+  assert.equal(inCard.a, 255, JSON.stringify(inCard))
+  assert.ok(Math.abs(inCard.r - 26) <= 3, JSON.stringify(inCard))
+  assert.equal(px(Math.round(card.x - 6), Math.round(card.y + card.h / 2)).a, 0, 'left of the card is clear')
+  assert.equal(px(540, Math.round(card.y - 6)).a, 0, 'above the card is clear')
+  const after = rgbaAt(out, 1.7)
+  for (const [x, y] of [[540, 850], [100, 100], [1000, 1800]]) assert.equal(after(x, y).a, 0)
+})

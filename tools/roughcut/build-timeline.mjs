@@ -18,7 +18,8 @@ import { limitedSfx, peakDb, renderCueFiles } from '../audio/lib/sfx.mjs'
 import { speechOf } from '../audio/lib/speech.mjs'
 import { writeStepStats } from '../core/lib/timings.mjs'
 import { LUT_NAME, lutFilesOf } from './lib/lut.mjs'
-import { captionOverlay } from './lib/captions.mjs'
+import { shortCaptionsJson } from '../audio/lib/chunks.mjs'
+import { captionOverlay, shortCaptionOverlay } from './lib/captions.mjs'
 import { bakeClipSound, clipDuck, clipEnvelope, clipSoundOn, duckedBeats, pointsIn } from './lib/clip-sound.mjs'
 import { overruns, readCut } from './lib/cut.mjs'
 import { buildFcpxml, frames as toFrames } from './lib/fcpxml.mjs'
@@ -297,7 +298,11 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
     name: c.meme !== undefined ? `Meme sound ${c.meme}` : `Sound cue ${sfx.cues[i].file}`,
   })) : []
   const srt = path.resolve(root, expandHome(config.captions.srt ?? 'captions.srt'))
-  let captions = !noCaptions && fs.existsSync(srt) ? captionOverlay(srt, timelineSec, config.captions, path.join(out, 'preview', 'captions-overlay.mov')) : null
+  // a portrait cut (a Short) draws its word chunks from captions.json next to the srt (yt audio captions); else the srt
+  const shortJson = cut.height > cut.width ? shortCaptionsJson(srt) : null
+  let captions = noCaptions ? null
+    : shortJson ? (fs.existsSync(shortJson) ? shortCaptionOverlay(shortJson, timelineSec, config, path.join(out, 'preview', 'captions-overlay.mov')) : null)
+    : fs.existsSync(srt) ? captionOverlay(srt, timelineSec, config.captions, path.join(out, 'preview', 'captions-overlay.mov')) : null
   if (captions) captions = { ...captions, file: contentName(captions.file, fs.readFileSync(`${captions.file}.key`, 'utf8')) }
   const { xml, totalSec, problems } = buildFcpxml(cut, probes, captions, voice, { cues, beatGains: memes.gains, music: music.clips, ...(clip ? { clipSound: clip.files } : {}) })
   fs.mkdirSync(out, { recursive: true })
@@ -342,7 +347,7 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
   console.log(`  timeline "${timelineName}", ${fmtTimeline(totalSec)} long: ${cut.beats.length - holes} clips, ${holes} placeholders${gaps ? ' (gaps)' : ` (slates, ${made} new)`}, ${sped} retimed${focus ? `, ${focused} with focus renders` : ''}`)
   if (music.clips.length) console.log(`  music: ${music.clips.length} cues, their own clips (${music.mode})`)
   if (clip?.files.length) console.log(`  clip sound: ${clip.files.length} beats ducked under the voice (baked, ${clipDuck(config).depthDb} dB)`)
-  if (captions) console.log(`  captions: ${captions.file}${captions.fresh ? ' (new)' : ''} on track V2`)
+  if (captions) console.log(`  captions: ${captions.file}${captions.fresh ? ' (new)' : ''} on track V2${shortJson ? ` (Short chunks, ${config.shorts.look.captions.engine})` : ''}`)
   if (voice) console.log(`  voice: ${voice.file} (${voice.pieces.length} lines, its own audio track)`)
   if (sfx) console.log(`  sound cues: ${cueDir} (${cues.length} cues, their own audio track)`)
   for (const n of [...memes.notes, ...(sfx?.notes ?? []), ...loudNotes]) console.log(`  note: ${n}`)

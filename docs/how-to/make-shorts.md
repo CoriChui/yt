@@ -19,7 +19,7 @@ Everything a build writes for a Short lands in `<output>/shorts/<name>/`: the pr
 Its own files sit in its folder, next to its `cut.json`:
 
 - `voice.wav`, its reading. Until that file exists a Short has no voice at all; it never borrows the long video's.
-- `captions.srt`, `voice-changes.json`, `voice-approved.json`.
+- `captions.srt` and `captions.json` (see Captions below), `voice-changes.json`, `voice-approved.json`.
 - `motion.json`, if it has designed shots. The long video's `motion.json` is never read for a Short.
 - `paper-edit.md`, written by `yt cut paper` and `yt storyboard`.
 - `storyboard/approvals.jsonl`, the owner's yes for this Short's storyboard. Approving a Short leaves the long video's approval live, and the other way round. `yt build --final` needs the Short's own approval. `yt storyboard approve --clear shorts/<name>/cut.json` clears the Short's; without a list it clears the long video's.
@@ -40,9 +40,22 @@ yt build shorts/<name>/cut.json --resolve
 
 `yt cut coverage` on a Short prints one line and passes. The owner's decisions in `scratchpad.md` belong to the long video and are covered by the long cut (`cut.json`), so a Short has nothing to map them to.
 
+## Filling the 9:16 frame
+
+Every footage beat of a Short sets `frame`: follow a word on screen, a fixed crop, or a stack of two recordings of the same moment. The fields are in [cut-list.md](../reference/cut-list.md#portrait-frames). `yt cut focus` picks the window and prints it per beat (`window follow 1215x2160, 2 moves (3.5 s, 6.0 s), x0.89`), and `yt cut beat --beats N --stills` also writes `<name>@window.png`, the window drawn on the beat's first frame. The window is drawn at full size and only pans, so the picture stays as sharp as the recording.
+
+## Captions
+
+A Short's captions are the owner's real voice, one word at a time (`shorts.look.captions.wordsPerChunk`). A word shorter than `minSec` takes the next one, up to `maxWords`. Each chunk shows until the next starts, or `holdSec` past its word when a pause follows. If the hook's first word starts within `firstAtMaxSec` of the start, its chunk starts at frame 0.
+
+- `emphasis` on a beat draws that one word of its line in the accent colour.
+- Nothing is captioned over a `Card` or `Lines` beat: the card's words are the frame's text. `yt audio captions` names the words it left out there.
+- `yt audio captions shorts/<name>/cut.json` writes `captions.srt` (the chunks, for reading and for Resolve) and `captions.json` (the cues the overlay draws, with the accent word marked) in the Short's folder.
+- The timeline build draws `captions.json` with the HyperFrames `Captions` scene into a transparent ProRes 4444 overlay on track V2: a flat `#1a1a1a` card in the caption band (`shorts.captionBand`), Martian Mono in the ink colour. The engine is `shorts.look.captions.engine`.
+
 ## Not here yet
 
 `yt voice` (the booth, approve, claims, clone) works on the long cut only and refuses a Short's list for now, so a Short never writes its lines into the long video's booth state or approvals.
 
 
-Picking the moments, testing a Short's hook, reframing the 16:9 picture into the 9:16 frame, burned-in captions, the export and the packaging come in later steps. Until the reframe exists, a footage beat shows the whole 16:9 picture with bars in the vertical frame, and lint says so for each one.
+Picking the moments, testing a Short's hook, the Short's own reading, the export and the packaging come in later steps.

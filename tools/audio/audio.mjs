@@ -48,6 +48,7 @@ import { measureOffset, onsetAfterPause, windowLevels } from './lib/onset.mjs';
 import { checkShape, findShapePython, parsePace, runShape, shapePlan, shapedPositions } from './lib/shape.mjs';
 import { writeWav } from '../voice/lib/assemble.mjs';
 import { finalCaptions } from './lib/final-captions.mjs';
+import { shortCaptionsJson, shortCues } from './lib/chunks.mjs';
 import { tightenPlan, measureMovement } from './lib/tighten.mjs';
 import { loadTiming, matchSpans, retimePlan, timingFile, voicePieces, voiceSpans } from './lib/retime.mjs';
 import { readSource, sha256File, sourceFile, writeSource } from './lib/source.mjs';
@@ -647,19 +648,36 @@ function captions(ctx, argv) {
   const words = readWords(wordsFile);
   const a = ctx.config.audio;
   let r;
+  let portrait = false;
   try {
     const read = readCut(raw, { config: ctx.config });
-    r = finalCaptions(words, raw, read, matchSpans(raw, timing.spans, { config: ctx.config }), { lead: timing.lead ?? a.lead, tail: timing.tail ?? a.tail, slack: a.captionSlack, joinGap: a.joinGapSec });
+    const opts = { lead: timing.lead ?? a.lead, tail: timing.tail ?? a.tail, slack: a.captionSlack, joinGap: a.joinGapSec };
+    const spans = matchSpans(raw, timing.spans, { config: ctx.config });
+    // a portrait cut (a Short) gets word chunks, drawn by the caption overlay from captions.json (lib/chunks.mjs shortCues)
+    portrait = read.height > read.width;
+    r = portrait
+      ? shortCues(words, raw, read, spans, { ...opts, shots: motionListFor(file, ctx.root)?.list?.shots ?? [] }, ctx.config.shorts.look.captions)
+      : finalCaptions(words, raw, read, spans, opts);
   } catch (e) {
     fail(e.message);
   }
   const bad = outputProblem(srt, ctx);
   if (bad) fail(bad);
   fs.mkdirSync(path.dirname(srt), { recursive: true });
-  fs.writeFileSync(srt, toSrt(r.cues));
+  const srtCues = portrait ? r.cues.map((c) => ({ start: c.start, end: c.end, lines: [c.words.map((w) => w.text).join(' ')] })) : r.cues;
+  fs.writeFileSync(srt, toSrt(srtCues));
+  const designed = r.dropped.filter((w) => w.why === 'designed beat');
+  const between = r.dropped.filter((w) => w.why !== 'designed beat');
   console.log(`${r.cues.length} captions from ${words.length - r.dropped.length} words of ${path.basename(wordsFile)}`);
-  if (r.dropped.length) console.log(`  not captioned (said between lines, so not on the voice track): ${r.dropped.map((w) => `"${w.word}"${w.timeline != null ? ` at ${fmtTimeline(w.timeline)}` : ` at recording ${w.start.toFixed(1)} s`}`).join(', ')}`);
+  const at = (w) => `"${w.word}"${w.timeline != null ? ` at ${fmtTimeline(w.timeline)}` : ` at recording ${w.start.toFixed(1)} s`}`;
+  if (between.length) console.log(`  not captioned (said between lines, so not on the voice track): ${between.map(at).join(', ')}`);
+  if (designed.length) console.log(`  not captioned (said over a Card or Lines beat, whose words are the frame's text): ${designed.map(at).join(', ')}`);
   console.log(`wrote ${srt}`);
+  if (portrait) {
+    const json = shortCaptionsJson(srt);
+    fs.writeFileSync(json, `${JSON.stringify({ cues: r.cues }, null, 2)}\n`);
+    console.log(`wrote ${json}`);
+  }
 }
 
 const DRAFT_HINT = 'yt audio picture --draft checks a draft voice (macOS say)';
