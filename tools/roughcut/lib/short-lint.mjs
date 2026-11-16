@@ -7,6 +7,7 @@ import path from 'node:path'
 import { expandHome } from '../../core/lib/project.mjs'
 import { shortOf } from '../../core/lib/short.mjs'
 import { readCut } from './cut.mjs'
+import { portraitTextProblems } from '../../motion/lib/portrait.mjs'
 import { probeCreation } from './footage-dates.mjs'
 import { rawPlacer } from './lint.mjs'
 import { cropProblems, viewBoxes } from './reframe.mjs'
@@ -80,20 +81,6 @@ function portraitProblems(raw, { config, where, motion }) {
     }
   })
   return problems
-}
-
-/**
- * Why a portrait Card or Lines cannot be drawn, as sentences: a heading or more than 3 words over all lines, or one of the 06
- * devices (a dot leader value, an F row, the owner's mark). Shared with the scene prop checks (tools/motion/lib/props.mjs).
- */
-export function portraitTextProblems(props, comp = 'Card') {
-  const out = []
-  const lines = Array.isArray(props.lines) ? props.lines : []
-  const n = lines.reduce((a, l) => a + String(l?.text ?? '').split(/\s+/).filter(Boolean).length, 0)
-  const heading = typeof props.heading === 'string' && props.heading.trim() !== ''
-  if (heading || n > 3) out.push(`a portrait ${comp} holds 0 to 3 words and no heading (this one has ${n} words)`)
-  if (props.ownerMark !== undefined || lines.some((l) => l?.value !== undefined || l?.fails !== undefined || l?.ownerMark !== undefined)) out.push('the 06 devices are not drawn in a portrait cut yet')
-  return out
 }
 
 // A recording time that names the time of day, as a Date; a day-only date (or none) cannot tell a moment, so null.

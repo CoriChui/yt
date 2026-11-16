@@ -8,6 +8,7 @@ import { timesProp } from '../../audio/lib/word-times.mjs'
 import { shotBeatIndex } from '../../roughcut/lib/shot-beats.mjs'
 import { beatFrames, rawSpan } from '../../roughcut/lib/timeline.mjs'
 import { isHfShot } from './engine.mjs'
+import { isPortrait, portraitOf } from './portrait.mjs'
 import { tokensFromConfig } from './kit/tokens.mjs'
 
 /**
@@ -114,7 +115,10 @@ export function shotProps(list, shot, { config, cut }) {
   const t = config.timeline
   // rules is never the shot's own (rulesPropProblem refuses one): it is true on a section's first shot only
   const { rules: _own, ...props } = { ...(list.defaults?.[comp] ?? {}), ...shot.props }
-  const rules = firstOfSection(list, shot, cut)
+  const format = { width: cut?.width ?? t.width, height: cut?.height ?? t.height, fps: cut?.fps ?? t.fps }
+  // a portrait frame (a Short) prints no section rules, and its scenes read the vertical look from config shorts
+  const portrait = isPortrait(format)
+  const rules = !portrait && firstOfSection(list, shot, cut)
   // the voice's word times for this shot (yt audio times), unless the shot has its own
   const times = props.times ?? timesProp(config, shot.name)
   return {
@@ -124,6 +128,7 @@ export function shotProps(list, shot, { config, cut }) {
     // the kit's token table from config motion (flat keys and motion.tokens), so a channel's numbers reach every scene
     tokens: tokensOf(shot, comp, props, config),
     theme: lookFor(shot, comp, config.look.motion),
-    format: { width: cut?.width ?? t.width, height: cut?.height ?? t.height, fps: cut?.fps ?? t.fps },
+    format,
+    ...(portrait ? { portrait: portraitOf(config) } : {}),
   }
 }

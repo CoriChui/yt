@@ -19,6 +19,11 @@ import { DEPTH, cssVars, lookOf, ratioOf } from './look.mjs'
 import { esc, page, vendor } from './stage.mjs'
 
 export const DESIGN = Object.freeze({ w: 1920, h: 1080 })
+// a portrait frame (a Short) lays its scene out in a 1080 x 1920 box, in the frame pixels of the final render
+export const DESIGN_PORTRAIT = Object.freeze({ w: 1080, h: 1920 })
+
+/** The design box of a frame: the portrait box when it is taller than wide, else the 1920 x 1080 one. */
+export const designOf = ({ width, height }) => (height > width ? DESIGN_PORTRAIT : DESIGN)
 
 // the browser script; the render key follows this reference into lib/
 const BROWSER = new URL('./kit-browser.mjs', import.meta.url)
@@ -54,7 +59,8 @@ export function kitPage(ctx, { tokens, body = '', css = '', script = '', layers 
   const look = lookOf(ctx.look)
   const tok = mergeTokens(tokens)
   const { width: w, height: h, fps, seconds } = ctx
-  const s = Math.min(w / DESIGN.w, h / DESIGN.h)
+  const D = designOf({ width: w, height: h })
+  const s = Math.min(w / D.w, h / D.h)
   const b = look.backdrop
   const grid = gridStyle(b)
   const faces = [look.face.family, look.monoFace.family]
@@ -64,7 +70,7 @@ export function kitPage(ctx, { tokens, body = '', css = '', script = '', layers 
     `#root{font-family:'${look.face.family}'${stretchOf(look.face)}}`,
     `.mono{font-family:'${look.monoFace.family}'${stretchOf(look.monoFace)}}`,
     grid ? `#grid{position:absolute;inset:0;background-image:${grid.backgroundImage};background-size:${grid.backgroundSize}}` : '',
-    `#design{position:absolute;left:${(w - DESIGN.w) / 2}px;top:${(h - DESIGN.h) / 2}px;width:${DESIGN.w}px;height:${DESIGN.h}px;transform:scale(${s});transform-origin:50% 50%}`,
+    `#design{position:absolute;left:${(w - D.w) / 2}px;top:${(h - D.h) / 2}px;width:${D.w}px;height:${D.h}px;transform:scale(${s});transform-origin:50% 50%}`,
     '.w{display:inline-block}',
     // the blue stage's accent: one emphasised word or line in the italic serif, only when the look has one (else as part A)
     look.serifFace ? '.accent{font-family:var(--serif);font-style:italic;font-weight:400;color:var(--c-accent)}' : '',

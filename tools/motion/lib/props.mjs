@@ -10,6 +10,7 @@ import { notesFitProblems } from '../hf/Notes/scene.mjs'
 import { standInFitProblems } from '../hf/StandIn/scene.mjs'
 import { quoteTooLong } from '../hf/Quote/scene.mjs'
 import { oneRowProblems } from '../hf/Lines/scene.mjs'
+import { isPortrait, portraitTextProblems } from './portrait.mjs'
 import { MAX_FAILS, VALUE_TONES, ownerMarkProblems } from '../hf/_shared/devices.mjs'
 import { markedWords, paceOf, timesOk } from './quoteMarks.mjs'
 import { sheetRows } from './notesText.mjs'
@@ -222,6 +223,7 @@ const HF_CHECKS = {
   // a heading and one or more lines on one card (hf/Card/scene.mjs)
   // An empty line (text '') is accepted, and so are no heading written as '' or null, and step 0 (every line at once).
   Card(p, bad) {
+    if (isPortrait(p.format)) for (const m of portraitTextProblems(p, 'Card')) bad(m)
     if (!Array.isArray(p.lines) || p.lines.length < 1) return bad('needs lines (a list of one or more, each with text)')
     p.lines.forEach((l, i) => {
       if (typeof l?.text !== 'string') bad(`lines[${i}] needs text`)
@@ -238,6 +240,7 @@ const HF_CHECKS = {
   // The 06 devices: a value makes a line a dot leader (valueTone colours the value), and { fails: n } is an F row of n
   // marks with no text. Each is one row, so one that would wrap is refused at the look's face.
   Lines(p, bad) {
+    if (isPortrait(p.format)) for (const m of portraitTextProblems(p, 'Lines')) bad(m)
     const n = []
     const say = m => { n.push(m); bad(m) }
     BASE.Lines(p, say)
