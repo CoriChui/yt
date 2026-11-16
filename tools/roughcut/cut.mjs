@@ -7,7 +7,7 @@
 // yt cut focus [cut.json] [--only 8,14] [--plan] [--still] [--final]   push-in and spotlight renders for fx beats
 // yt cut beat [cut.json] --beats 6,24 [--stills]   plan, QA, draft render and a contact sheet for a few beats (no preview, no Resolve)
 // yt cut timeline [cut.json] [--gaps] [--no-captions] [--focus] the FCPXML for Resolve and the import hand-off
-// yt cut preview [cut.json] [-o out.mp4] [--focus] [--height 1080] [--no-voice]     one watchable file of the whole cut; --no-voice leaves the voice track out (what yt voice booth plays)
+// yt cut preview [cut.json] [-o out.mp4] [--focus] [--height 1080] [--no-voice]     one watchable file of the whole cut; --height is the short side (a 9:16 cut is that wide); --no-voice leaves the voice track out (what yt voice booth plays)
 // yt cut preview <spec.json> [--no-voice]                    the sketch preview: a spec with "options" (not "beats") makes one page to choose between edit options
 // yt cut review [cut.json] [--port N] | --notes [--clear]    phone review notes on a local page, and the saved notes as one numbered batch
 // yt cut qa-batch write|submit|fetch|read      bulk frame QA as a batch job (off by default, qa.batch.enabled)
