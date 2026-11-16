@@ -91,3 +91,77 @@ test('smoke goes ahead when yt-smoke is already open', { skip: !hasLua }, () => 
   assert.match(r.calls, /import/);
   assert.doesNotMatch(r.calls, /load|create/);
 });
+
+// The real smoke.lua with a vertical case, against a fake Resolve whose imported timeline reports importSize
+// (width, height, fps as strings, as Resolve does) until SetSetting is called, then sizeAfterSet.
+function smokeVertical({ importSize, sizeAfterSet = importSize }) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'guard-'));
+  const log = path.join(dir, 'calls.txt');
+  const report = path.join(dir, 'report.txt');
+  const fake = `
+local function note(s) local f = io.open(${JSON.stringify(log)}, "a") f:write(s .. "\\n") f:close() end
+local function timeline(name)
+  local t = {}
+  local set = false
+  local keys = { timelineResolutionWidth = 1, timelineResolutionHeight = 2, timelineFrameRate = 3 }
+  local before = { ${importSize.map((s) => JSON.stringify(s)).join(', ')} }
+  local after = { ${sizeAfterSet.map((s) => JSON.stringify(s)).join(', ')} }
+  function t:GetName() return name end
+  function t:GetItemListInTrack() return { {} } end
+  function t:GetSetting(k) return (set and after or before)[keys[k]] end
+  function t:SetSetting(k, v) note("SetSetting " .. k .. " " .. v) set = true return true end
+  return t
+end
+local function project(name)
+  local p = {}
+  function p:GetName() return name end
+  function p:GetMediaPool() return { ImportTimelineFromFile = function(_, f, o) note("import " .. o.timelineName) return timeline(o.timelineName) end } end
+  function p:SetCurrentTimeline() note("SetCurrentTimeline") return true end
+  function p:SetCurrentRenderFormatAndCodec(f, c) note("SetCurrentRenderFormatAndCodec " .. f .. " " .. c) return true end
+  function p:SetRenderSettings(s)
+    local parts = {}
+    for _, k in ipairs({ "SelectAllFrames", "TargetDir", "CustomName", "FormatWidth", "FormatHeight", "FrameRate" }) do parts[#parts + 1] = k .. "=" .. tostring(s[k]) end
+    note("SetRenderSettings " .. table.concat(parts, " "))
+    return true
+  end
+  function p:AddRenderJob() note("AddRenderJob") return "job1" end
+  function p:StartRendering(j) note("StartRendering " .. tostring(j)) return true end
+  function p:IsRenderingInProgress() return false end
+  function p:DeleteRenderJob(j) note("DeleteRenderJob " .. tostring(j)) return true end
+  return p
+end
+local pm = {}
+function pm:GetCurrentProject() return project("yt-smoke") end
+function pm:SaveProject() note("save") end
+resolve = { GetProjectManager = function() return pm end }
+bmd = { wait = function() end }
+`;
+  const spec = `{ project = "yt-smoke", fcpxml = "/x.fcpxml", timelineName = "T", report = ${JSON.stringify(report)}, vertical = { fcpxml = "/v.fcpxml", timelineName = "yt smoke vertical", width = 1080, height = 1920, fps = 60, renderFps = 30, renderDir = "/r", renderName = "yt-smoke-vertical" } }`;
+  const main = fs.readFileSync(path.join(resolveDir, 'smoke.lua'), 'utf8').replace('local spec = SPEC', `local spec = ${spec}`);
+  const file = path.join(dir, 'run.lua');
+  fs.writeFileSync(file, fake + '\n' + main);
+  const r = spawnSync('luajit', [file], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  return { report: fs.existsSync(report) ? fs.readFileSync(report, 'utf8') : '', calls: fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '' };
+}
+
+test('smoke vertical: a timeline that keeps the XML size is left alone and rendered at 30 fps', { skip: !hasLua }, () => {
+  const r = smokeVertical({ importSize: ['1080', '1920', '60'] });
+  assert.match(r.report, /v_size_set=no/);
+  assert.match(r.report, /v_width_final=1080\nv_height_final=1920/);
+  assert.match(r.calls, /SetRenderSettings .*FormatWidth=1080.*FormatHeight=1920.*FrameRate=30/);
+  assert.match(r.report, /v_render=done/);
+});
+
+test('smoke vertical: a timeline that took the project size gets its own size and says so', { skip: !hasLua }, () => {
+  const r = smokeVertical({ importSize: ['3840', '2160', '60'], sizeAfterSet: ['1080', '1920', '60'] });
+  assert.match(r.report, /v_width=3840/);
+  assert.match(r.report, /v_size_set=yes/);
+  assert.match(r.calls, /SetSetting useCustomSettings 1/);
+  assert.match(r.report, /v_width_final=1080/);
+});
+
+test('smoke without a vertical spec does exactly what it did before', { skip: !hasLua }, () => {
+  const r = run({ script: 'smoke.lua', open: 'yt-smoke', spec: { project: 'yt-smoke' } });
+  assert.doesNotMatch(r.report, /^v_/m);
+});

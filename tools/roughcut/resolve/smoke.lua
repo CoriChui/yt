@@ -29,6 +29,48 @@ local ok, err = pcall(function()
     if type(it) == "userdata" then items = items + 1 end
   end
   log("items", items)
+  if spec.vertical then
+    -- the Shorts check: a 1080x1920 60 fps FCPXML, the size Resolve gave its timeline, and a 30 fps render
+    local okV, errV = pcall(function()
+      local v = spec.vertical
+      local vt = mp:ImportTimelineFromFile(v.fcpxml, { timelineName = v.timelineName, importSourceClips = true })
+      if not vt then error("Resolve could not import " .. v.fcpxml) end
+      log("v_timeline", vt:GetName())
+      local function size() return tonumber(vt:GetSetting("timelineResolutionWidth")), tonumber(vt:GetSetting("timelineResolutionHeight")) end
+      local w, h = size()
+      log("v_width", w)
+      log("v_height", h)
+      log("v_fps", vt:GetSetting("timelineFrameRate"))
+      if w ~= v.width or h ~= v.height then
+        local set = vt:SetSetting("useCustomSettings", "1")
+        set = vt:SetSetting("timelineResolutionWidth", tostring(v.width)) and set
+        set = vt:SetSetting("timelineResolutionHeight", tostring(v.height)) and set
+        log("v_size_set", set and "yes" or "failed")
+        w, h = size()
+      else
+        log("v_size_set", "no")
+      end
+      log("v_width_final", w)
+      log("v_height_final", h)
+      proj:SetCurrentTimeline(vt)
+      proj:SetCurrentRenderFormatAndCodec("mp4", "H264")
+      proj:SetRenderSettings({ SelectAllFrames = true, TargetDir = v.renderDir, CustomName = v.renderName, FormatWidth = v.width, FormatHeight = v.height, FrameRate = v.renderFps })
+      local job = proj:AddRenderJob()
+      if not job or not proj:StartRendering(job) then
+        log("v_render", "failed")
+      else
+        local start = os.time()
+        local state = "done"
+        while proj:IsRenderingInProgress() do
+          if os.time() - start > 60 then state = "timeout" break end
+          bmd.wait(0.25)
+        end
+        log("v_render", state)
+      end
+      if job then proj:DeleteRenderJob(job) end
+    end)
+    if not okV then log("v_error", errV) end
+  end
   pm:SaveProject()
 end)
 if not ok then log("error", err) end

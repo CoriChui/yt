@@ -150,7 +150,7 @@ const checks = [
 if (process.argv.includes('--resolve-smoke')) {
   const { runSmoke } = await import('./lib/resolve-smoke.mjs')
   const { installMenuScript } = await import('../roughcut/lib/resolve-task.mjs')
-  checks.push(await runSmoke(config, { cacheDir: expandHome(config.paths.cacheDir), install: installMenuScript }))
+  checks.push(...await runSmoke(config, { cacheDir: expandHome(config.paths.cacheDir), install: installMenuScript }))
 }
 if (rootError) checks.push({ name: 'video folder', level: 'fail', detail: rootError, fix: 'unset YT_PROJECT or point it at a folder with video.json' })
 // the git repo the video folder sits in, if any: its own instructions file only warns (a video kept inside its project)

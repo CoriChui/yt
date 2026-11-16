@@ -13,13 +13,52 @@ import { realDeps, runTask } from '../../roughcut/lib/resolve-task.mjs'
 const ok = (detail) => ({ name: 'resolve smoke', level: 'ok', detail })
 const fail = (detail, fix) => ({ name: 'resolve smoke', level: 'fail', detail, fix })
 
-/** Judge the smoke report text. pinned: config resolve.pinnedVersion, or null. */
-export function judgeSmoke(text, pinned = null) {
+/** The report's key=value lines. The first value of each key wins. */
+export function parseKv(text) {
   const kv = {}
   for (const line of String(text).split('\n')) {
     const i = line.indexOf('=')
     if (i > 0 && !(line.slice(0, i) in kv)) kv[line.slice(0, i)] = line.slice(i + 1)
   }
+  return kv
+}
+
+const vFix = 'a vertical Short timeline cannot be made or rendered this way; this blocks Shorts, so stop and tell the lead'
+const vFail = (detail) => ({ name: 'resolve smoke vertical', level: 'fail', detail, fix: vFix })
+
+/**
+ * Judge the vertical case: the timeline Resolve made from a 1080x1920 60 fps FCPXML, and the file it
+ * rendered at 30 fps. render: what ffprobe saw in the rendered file, or null when there is none.
+ */
+export function judgeVertical(kv, render, { width = 1080, height = 1920, fps = 60, renderFps = 30 } = {}) {
+  if (kv.v_error) return vFail(`Resolve said: ${kv.v_error}`)
+  const fw = Number(kv.v_width_final)
+  const fh = Number(kv.v_height_final)
+  if (fw !== width || fh !== height) return vFail(`Resolve made the vertical timeline ${kv.v_width_final ?? '?'}x${kv.v_height_final ?? '?'}, not ${width}x${height}`)
+  if (Number(kv.v_fps) !== fps) return vFail(`the vertical timeline is ${kv.v_fps ?? '?'} fps, not ${fps}`)
+  if (!render) return vFail(`no render file came out of Resolve (v_render=${kv.v_render ?? 'none'})`)
+  if (Math.abs(render.fps - renderFps) > 0.01) return vFail(`the vertical timeline rendered at ${render.fps} fps, not ${renderFps}`)
+  if (render.width !== width || render.height !== height) return vFail(`the vertical timeline rendered at ${render.width}x${render.height}, not ${width}x${height}`)
+  const how = kv.v_size_set === 'yes' ? 'needed custom timeline settings' : "kept the XML's size"
+  return { name: 'resolve smoke vertical', level: 'ok', detail: `vertical ${width}x${height} at ${fps} fps imported (${how}) and rendered at ${renderFps} fps` }
+}
+
+/** Width, height and frame rate of a file's first video stream, or null when there is no file or ffprobe cannot read it. */
+export function probeRender(file, run = spawnSync) {
+  if (!file) return null
+  const r = run('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height,r_frame_rate', '-of', 'json', file], { encoding: 'utf8' })
+  if (r.status !== 0) return null
+  try {
+    const s = JSON.parse(String(r.stdout)).streams?.[0]
+    if (!s) return null
+    const [n, d] = String(s.r_frame_rate).split('/').map(Number)
+    return { width: s.width, height: s.height, fps: d ? n / d : n }
+  } catch { return null }
+}
+
+/** Judge the smoke report text. pinned: config resolve.pinnedVersion, or null. */
+export function judgeSmoke(text, pinned = null) {
+  const kv = parseKv(text)
   if (kv.smoke !== 'ran') return fail('the Lua script did not run', 'run yt cut install-resolve, restart Resolve once, and try again')
   if (kv.error) return fail(`Resolve said: ${kv.error}`)
   if (kv.items !== '1') return fail(`the fixture imported ${kv.items ?? 'no'} clips, not 1`)
@@ -28,30 +67,50 @@ export function judgeSmoke(text, pinned = null) {
   return ok(`Lua script ran on Resolve ${v}: one clip imported into the project ${kv.project}${pinned ? `, matches the pin ${pinned}` : ' (no resolve.pinnedVersion set)'}`)
 }
 
-/** A one-second black clip and the FCPXML that places it once. Returns { fcpxml, media }. */
-export function makeFixture(dir, run = (cmd, args) => spawnSync(cmd, args)) {
+/**
+ * A one-second black clip and the FCPXML that places it once, at the given size and frame rate.
+ * The default call makes the landscape fixture (smoke-clip.mp4, smoke.fcpxml). Returns { fcpxml, media }.
+ */
+export function makeFixture(dir, run = (cmd, args) => spawnSync(cmd, args), { width = 320, height = 180, fps = 25, name = 'smoke' } = {}) {
   fs.mkdirSync(dir, { recursive: true })
-  const media = path.join(dir, 'smoke-clip.mp4')
+  const media = path.join(dir, `${name}-clip.mp4`)
   if (!fs.existsSync(media)) {
-    const r = run('ffmpeg', ['-y', '-v', 'error', '-f', 'lavfi', '-i', 'color=c=black:s=320x180:r=25:d=1', '-pix_fmt', 'yuv420p', '-an', media])
+    const r = run('ffmpeg', ['-y', '-v', 'error', '-f', 'lavfi', '-i', `color=c=black:s=${width}x${height}:r=${fps}:d=1`, '-pix_fmt', 'yuv420p', '-an', media])
     if (r.status !== 0) throw new Error(`ffmpeg could not make the fixture clip: ${String(r.stderr ?? r.error ?? '')}`)
   }
-  const cut = readCut({ name: 'smoke', media: { A: media }, beats: [{ label: 'smoke', src: 'A', in: 0, dur: 1 }] }, { config: { timeline: { fps: 25, width: 320, height: 180 } } })
-  const { xml } = buildFcpxml(cut, { A: { width: 320, height: 180, fps: 25, durationSec: 1, audioChannels: 0 } })
-  const fcpxml = path.join(dir, 'smoke.fcpxml')
+  const cut = readCut({ name, media: { A: media }, beats: [{ label: 'smoke', src: 'A', in: 0, dur: 1 }] }, { config: { timeline: { fps, width, height } } })
+  const { xml } = buildFcpxml(cut, { A: { width, height, fps, durationSec: 1, audioChannels: 0 } })
+  const fcpxml = path.join(dir, `${name}.fcpxml`)
   fs.writeFileSync(fcpxml, xml)
   return { fcpxml, media }
 }
 
-/** Run the smoke test on the real Resolve. Returns one doctor check. */
-export async function runSmoke(config, { cacheDir, install, deps = null }) {
-  const dir = path.join(cacheDir, 'resolve-smoke')
+/**
+ * Run the smoke test on the real Resolve: the landscape fixture, then in the same task a vertical
+ * Short-sized timeline rendered at the Shorts export rate. Returns [landscape check, vertical check].
+ */
+export async function runSmoke(config, { cacheDir, install, deps = null, probe = probeRender }) {
+  const sh = config.shorts ?? {}
+  const size = { width: sh.size?.width ?? 1080, height: sh.size?.height ?? 1920, fps: sh.fps ?? 60, renderFps: sh.exportFps ?? 30 }
+  const both = (c) => [c, { ...c, name: 'resolve smoke vertical' }]
   let fixture
-  try { fixture = makeFixture(dir) } catch (e) { return fail(e.message) }
+  let vFixture
+  // the App Store Resolve reads and writes only inside ~/Movies, so the vertical fixture and its render go there
+  const renderDir = path.join(config.paths.outputBase, 'resolve-smoke')
+  const renderName = 'yt-smoke-vertical'
+  try {
+    fixture = makeFixture(path.join(cacheDir, 'resolve-smoke'))
+    vFixture = makeFixture(renderDir, undefined, { width: size.width, height: size.height, fps: size.fps, name: 'smoke-vertical' })
+  } catch (e) { return both(fail(e.message)) }
+  const renders = () => fs.readdirSync(renderDir).filter((f) => f.startsWith(renderName)).map((f) => path.join(renderDir, f))
+  for (const f of renders()) fs.rmSync(f, { force: true })
   const report = path.join(config.paths.outputBase, 'smoke-report.txt')
   const d = deps ?? realDeps(machine, report)
   if (!deps) install(config)
-  const r = await runTask({ task: 'smoke', luaFile: 'smoke.lua', spec: { fcpxml: fixture.fcpxml, timelineName: 'yt smoke', project: 'yt-smoke', report }, config, waitSec: config.resolve.waitSec }, d)
-  if (!r.ok) return fail(r.why)
-  return judgeSmoke(r.text, config.resolve.pinnedVersion ?? null)
+  const vertical = { fcpxml: vFixture.fcpxml, timelineName: 'yt smoke vertical', width: size.width, height: size.height, fps: size.fps, renderFps: size.renderFps, renderDir, renderName }
+  const r = await runTask({ task: 'smoke', luaFile: 'smoke.lua', spec: { fcpxml: fixture.fcpxml, timelineName: 'yt smoke', project: 'yt-smoke', report, vertical }, config, waitSec: config.resolve.waitSec }, d)
+  if (!r.ok) return both(fail(r.why))
+  const newest = renders().sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0]
+  const render = probe(newest ?? null)
+  return [judgeSmoke(r.text, config.resolve.pinnedVersion ?? null), judgeVertical(parseKv(r.text), render, size)]
 }
