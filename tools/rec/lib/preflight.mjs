@@ -12,7 +12,7 @@ import { extraFloating } from './session.mjs';
  */
 export async function runPreflight(d, opts = {}) {
   const out = [];
-  const check = (name, ok, detail = '') => out.push({ name, ok: Boolean(ok), detail });
+  const check = (name, ok, detail = '', warn = false) => out.push({ name, ok: Boolean(ok), detail, ...(warn ? { warn: true } : {}) });
 
   const st = await d.recordStatus();
   check('OBS is recording', st.outputActive, st.outputActive ? st.outputTimecode : 'run: yt rec start');
@@ -53,7 +53,20 @@ export async function runPreflight(d, opts = {}) {
     const w = d.wall();
     check('the wall holds (tested since its settings changed)', w.ok, w.detail);
   }
+  // the title and thumbnail candidates are checked and the owner has picked (a folder from before candidates only warns)
+  if (d.candidates) {
+    const c = d.candidates();
+    check('packaging candidates checked and picked', c.ok, c.detail, c.warn);
+  }
   const awake = d.caffeinateAlive();
   check('Mac kept awake (caffeinate)', awake, awake ? '' : 'run: yt rec start');
   return out;
+}
+
+/** The printed lines for preflight results: `ok  `, `warn` or `FAIL` first, then the closing line. A warning does not count as a failure. */
+export function preflightLines(results) {
+  const failed = results.filter((r) => !r.ok);
+  const lines = results.map((r) => `${r.ok ? (r.warn ? 'warn' : 'ok  ') : 'FAIL'}  ${r.name}${r.detail ? `  (${r.detail})` : ''}`);
+  lines.push(failed.length ? `preflight: ${failed.length} failed. Fix these before going on camera.` : 'preflight: all clear');
+  return lines;
 }

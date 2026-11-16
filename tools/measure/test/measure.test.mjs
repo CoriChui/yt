@@ -217,3 +217,88 @@ test('yt measure keeps the reading but notes no findings when the upload and the
   assert.match(r.stdout, /no findings noted/)
   assert.ok(!existsSync(join(f.dir, 'Movies', 'measure-notes.jsonl')))
 })
+
+// the shared ledger of readings: <outputBase>/measure-ranks.jsonl
+const ledgerPath = (f) => join(f.dir, 'Movies', 'measure-ranks.jsonl')
+const ledgerRows = (f) => readFileSync(ledgerPath(f), 'utf8').trim().split('\n').map((l) => JSON.parse(l))
+const seed = (f, rows) => {
+  mkdirSync(join(f.dir, 'Movies'), { recursive: true })
+  writeFileSync(ledgerPath(f), rows.map((r) => JSON.stringify({ folder: `old-${r.videoId}`, format: null, label: '48h', durationSec: 600, takenAt: '2026-10-05T00:00:00Z', publishedAt: '2026-10-01T10:00:00Z', ...r })).join('\n') + '\n')
+}
+const shippedAlready = (f) => writeFileSync(join(f.root, 'measure', 'shipped.json'), JSON.stringify({ videoId: 'abcdefghijk', at: '2026-11-08T10:00:00Z' }))
+
+test('yt measure adds one ledger row and a rerun of the same label replaces it', () => {
+  const f = folder()
+  shippedAlready(f)
+  assert.equal(f.run('measure', '--label', '48h').status, 0)
+  assert.equal(f.run('measure', '--label', '48h').status, 0)
+  const rows = ledgerRows(f)
+  assert.equal(rows.length, 1)
+  assert.deepEqual({ videoId: rows[0].videoId, folder: rows[0].folder, label: rows[0].label, views: rows[0].views, durationSec: rows[0].durationSec, publishedAt: rows[0].publishedAt }, { videoId: 'abcdefghijk', folder: 'video', label: '48h', views: 420, durationSec: 300, publishedAt: '2026-11-08T10:00:00Z' })
+  assert.equal(f.run('measure', '--label', '7d').status, 0)
+  assert.deepEqual(ledgerRows(f).map((r) => r.label), ['48h', '7d'])
+})
+
+test('yt measure prints no rank yet with fewer than 3 earlier long videos', () => {
+  const f = folder()
+  shippedAlready(f)
+  seed(f, [{ videoId: 'aaaaaaaaaa1', views: 50 }, { videoId: 'aaaaaaaaaa2', views: 60 }])
+  const r = f.run('measure', '--label', '48h')
+  assert.equal(r.status, 0, r.stderr)
+  assert.match(r.stdout, /no rank yet: 2 of 3 own long videos at 48h/)
+  assert.doesNotMatch(r.stdout, /breakout/)
+})
+
+test('yt measure prints the rank and a breakout with the format', () => {
+  const f = folder()
+  const vj = join(f.root, 'video.json')
+  writeFileSync(vj, JSON.stringify({ ...JSON.parse(readFileSync(vj, 'utf8')), format: 'ai-builds-breaks' }))
+  shippedAlready(f)
+  seed(f, [{ videoId: 'aaaaaaaaaa1', views: 50 }, { videoId: 'aaaaaaaaaa2', views: 80 }, { videoId: 'aaaaaaaaaa3', views: 100 }])
+  const r = f.run('measure', '--label', '48h')
+  assert.equal(r.status, 0, r.stderr)
+  assert.match(r.stdout, /rank: 1st of 4 own long videos at 48 h/)
+  assert.match(r.stdout, /views 420 against a median of 80: 5\.25x/)
+  assert.match(r.stdout, /breakout: make the next video in the same shape \(format ai-builds-breaks\)/)
+  assert.equal(ledgerRows(f).at(-1).format, 'ai-builds-breaks')
+})
+
+test('a Short is written to the ledger but not ranked, and says so', () => {
+  const f = folder()
+  writeFileSync(join(f.scout, 'detail.json'), JSON.stringify({ ...DETAIL, durationSec: 120 }))
+  writeFileSync(join(f.root, 'cut.json'), JSON.stringify({ name: 'S', fps: 30, media: {}, beats: [{ label: 'A', placeholder: 60 }, { label: 'B', placeholder: 60 }] }))
+  shippedAlready(f)
+  const r = f.run('measure', '--label', '48h')
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  assert.match(r.stdout, /not ranked: 2:00 is a Short \(3 min or less\)/)
+  assert.equal(ledgerRows(f).length, 1)
+  assert.equal(ledgerRows(f)[0].durationSec, 120)
+})
+
+test('the rank lines print even when the upload and the cut differ and no findings are noted', () => {
+  const f = folder()
+  writeFileSync(join(f.scout, 'detail.json'), JSON.stringify({ ...DETAIL, durationSec: 320 }))
+  shippedAlready(f)
+  const r = f.run('measure', '--label', '48h')
+  assert.equal(r.status, 0, r.stderr)
+  assert.match(r.stdout, /no findings noted/)
+  assert.match(r.stdout, /no rank yet: 0 of 3 own long videos at 48h/)
+})
+
+test('yt measure rank prints the table and the 12-month line once', () => {
+  const f = folder()
+  seed(f, [100, 110, 120, 130].map((views, i) => ({ videoId: `old0000000${i}`, views, label: '7d', publishedAt: `2020-0${i + 1}-01T10:00:00Z` })))
+  const r = f.run('measure', 'rank')
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  assert.match(r.stdout, /old-old00000003/)
+  assert.match(r.stdout, /by format:/)
+  assert.equal(r.stdout.split('12 months, no breakout: change the format, not the posting rate.').length - 1, 1)
+  assert.match(f.run('measure', 'rank', 'extra').stderr, /usage: yt measure rank/)
+})
+
+test('yt measure rank with an empty ledger says so and exits 0', () => {
+  const f = folder()
+  const r = f.run('measure', 'rank')
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  assert.match(r.stdout, /no readings in .*measure-ranks\.jsonl yet/)
+})

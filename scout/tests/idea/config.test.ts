@@ -50,4 +50,13 @@ describe('loadIdeaConfig', () => {
     const f = variant((t) => t.replace(/trend: +\{ weight: 10, kind: code, +reason: "[^"]*" \}/, 'trend:       { weight: 10, kind: code }'));
     expect(() => loadIdeaConfig(f)).toThrow(/trend.*reason/);
   });
+  it('loads stranger: 12 words and the jargon list', () => {
+    const c = loadIdeaConfig(SHIPPED);
+    expect(c.stranger.maxWords).toBe(12);
+    expect(c.stranger.jargon).toEqual(['api', 'cli', 'mcp', 'repo', 'sdk', 'llm', 'prompt', 'token', 'deploy', 'backend', 'frontend', 'framework', 'refactor', 'terminal']);
+  });
+  it('refuses a stranger section without its reason', () => {
+    const f = variant((t) => t.replace(/(stranger:[\s\S]*?)  reason: "[^"]*"/, '$1  note: "x"'));
+    expect(() => loadIdeaConfig(f)).toThrow(/stranger has no reason/);
+  });
 });

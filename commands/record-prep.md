@@ -11,6 +11,7 @@ Today: $ARGUMENTS
 
 Run this in a video folder (one with `video.json`). Scenes, panes and apps come from `recording`, `apps` and `obs` in its config. Nothing here records yet.
 
+0. **Candidates.** `yt packaging candidates` must pass and show the owner's pick (a title and a thumbnail). `yt rec preflight` fails without it, so do it before the commands below. If it does not, the next step is `/yt:candidates`. A folder made before candidates only gets a warning.
 1. **Doctor.** `yt doctor`. OBS must be 30.2 or newer, its websocket reachable, the Keychain entry for its password present (the doctor prints the command that adds it; the owner types it, never you), and Screen Recording allowed for the terminal. Stop on any FAIL.
 2. **Scenes.** `yt obs setup` and show the owner what it would create. It only ever adds missing scenes and inputs. Ask before `yt obs setup --apply`; their OBS is theirs.
 3. **Windows.** For an app shot, `yt app open <name>` opens the clean window and points its scene at it. For the terminal, `yt session start` opens its own terminal window, a new instance with a fixed title and no other tabs, holding the recorded panes (each pane is also saved as a cast). Then `yt obs window <scene>` points the capture at it. Grab one frame from the capture and look at it: only the session, nothing private.

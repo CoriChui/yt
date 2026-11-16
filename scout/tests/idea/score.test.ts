@@ -4,11 +4,12 @@ import { getDb } from '../../src/db.js';
 import { upsertSignal } from '../../src/hooks/types.js';
 import { loadIdeaConfig } from '../../src/idea/config.js';
 import { aboutMade, ideaTerms, matchSignals } from '../../src/idea/signals.js';
-import { codeParts, judgeParts, overall, readJudge, refProblem, tieGroups, verdictOf } from '../../src/idea/score.js';
+import { codeParts, judgeParts, overall, readJudge as readJudgeWith, refProblem, strangerFail, tieGroups, verdictOf } from '../../src/idea/score.js';
 import { suggestedAs } from '../../src/idea/signals.js';
 import type { Evidence, Judge, NicheStats, Part, SignalMatch } from '../../src/idea/types.js';
 
 const cfg = loadIdeaConfig();
+const readJudge = (raw: unknown, c = cfg) => readJudgeWith(raw, c);
 const NOW = new Date('2026-11-10T12:00:00Z');
 const daysAgo = (n: number) => new Date(NOW.getTime() - n * 86400_000);
 
@@ -25,6 +26,10 @@ const judge = (over: Partial<Judge> = {}): Record<string, unknown> => ({
   packaging: { score: 80, why: 'stands apart', refs: ['o:abc'] },
   impact: { score: 80, why: 'opens a series', refs: ['c:1'] },
   feasibility: { score: 80, why: 'four days', refs: ['effortDays'], pass: true },
+  stranger: {
+    line: 'Three AIs build the same game. One cheats.',
+    checks: Object.fromEntries(['oneLine', 'familiar', 'stake', 'visual', 'filmable'].map((k) => [k, { pass: true, why: `${k} holds`, refs: ['o:abc'] }])),
+  },
   grades: { entertaining: 4, useful: 3, trendy: 4 },
   rulesOk: true, strong: 'small channels win', risk: 'a small build', better: 'one prompt only',
   ...over,
@@ -316,5 +321,64 @@ describe('verdictOf', () => {
     const v = verdictOf(90, j({ rulesOk: false, ruleBroken: 'copies a game' }), cfg);
     expect(v).toMatchObject({ word: 'drop' });
     expect(v.reason).toMatch(/copies a game/);
+  });
+});
+
+type Stranger = { line: string; checks: Record<string, { pass: boolean; why: string; refs: string[] }> };
+const strangerOf = (): Stranger => structuredClone(judge().stranger as Stranger);
+const withStranger = (f: (s: Stranger) => void) => { const s = strangerOf(); f(s); return judge({ stranger: s } as Partial<Judge>); };
+const withLine = (line: string) => withStranger((s) => { s.line = line; });
+const withoutCheck = (key: string) => withStranger((s) => { delete s.checks[key]; });
+const failing = (key: string, why: string) => readJudge(withStranger((s) => { s.checks[key] = { pass: false, why, refs: ['o:abc'] }; })) as Judge;
+
+describe('stranger test', () => {
+  it('refuses a judge.json without stranger, saying the scorer must run again', () => {
+    const { stranger, ...old } = judge();
+    expect(readJudge(old, cfg)).toMatch(/stranger is missing.*scorer/);
+  });
+  it('refuses a missing check, naming it', () => {
+    expect(readJudge(withoutCheck('visual'), cfg)).toMatch(/stranger\.checks\.visual/);
+  });
+  it('refuses a check with no refs or no why', () => {
+    expect(readJudge(withStranger((s) => { s.checks.familiar.refs = []; }), cfg)).toMatch(/stranger\.checks\.familiar/);
+    expect(readJudge(withStranger((s) => { s.checks.stake.why = ' '; }), cfg)).toMatch(/stranger\.checks\.stake/);
+  });
+  it('refuses a line over 12 words, with the count', () => {
+    expect(readJudge(withLine('one two three four five six seven eight nine ten eleven twelve thirteen'), cfg)).toMatch(/13 words.*at most 12/);
+  });
+  it('counts a hyphenated word once', () => {
+    expect(typeof readJudge(withLine('one-line two three four five six seven eight nine ten eleven twelve'), cfg)).toBe('object');
+  });
+  it('refuses jargon after folding case and plurals', () => {
+    expect(readJudge(withLine('Two APIs fight in a Terminal'), cfg)).toMatch(/jargon.*"api"/);
+    expect(readJudge(withLine('My terminal wins'), cfg)).toMatch(/"terminal"/);
+  });
+});
+
+describe('refProblem for the stranger checks', () => {
+  it('names a stranger check ref that is not in the evidence', () => {
+    const ev = { idea: { effortDays: 4 }, sample: [{ id: 'abc' }], stats, signals: { recent: [], asks: [{ id: '1', text: 'x', likes: 1 }] } } as unknown as Evidence;
+    const j = readJudge(withStranger((s) => { s.checks.stake.refs = ['o:nope']; })) as Judge;
+    expect(refProblem(j, ev)).toMatch(/stranger\.stake ref "o:nope" is not in the evidence/);
+    expect(refProblem(readJudge(judge()) as Judge, ev)).toBeNull();
+  });
+});
+
+describe('verdictOf with the stranger test', () => {
+  it('a failed stranger check makes the verdict at best change, naming the first failed check and its why', () => {
+    expect(verdictOf(90, failing('stake', 'nothing can go wrong'), cfg)).toEqual({ word: 'change', reason: 'fails the stranger test: stake: nothing can go wrong' });
+    expect(verdictOf(40, failing('stake', 'x'), cfg).word).toBe('drop');
+    expect(strangerFail(failing('visual', 'v'))).toEqual({ key: 'visual', why: 'v' });
+    expect(strangerFail(readJudge(judge()) as Judge)).toBeNull();
+  });
+  it('a broken channel rule still drops first', () => {
+    const j = readJudge({ ...judge({ rulesOk: false, ruleBroken: 'copies a game' }), stranger: withStranger((s) => { s.checks.stake.pass = false; }).stranger }) as Judge;
+    const v = verdictOf(90, j, cfg);
+    expect(v.word).toBe('drop');
+    expect(v.reason).toMatch(/copies a game/);
+  });
+  it('the stranger test does not change the total', () => {
+    const parts = (j: Judge) => [...codeParts(base, cfg), ...judgeParts(j, cfg)];
+    expect(overall(parts(failing('stake', 'x')), stats, cfg)).toEqual(overall(parts(readJudge(judge()) as Judge), stats, cfg));
   });
 });

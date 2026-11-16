@@ -15,6 +15,7 @@ export interface IdeaConfig {
   breakoutScale: { value: number; reason: string };
   staleDays: { value: number; reason: string };
   genericWords: { words: string[]; reason: string };
+  stranger: { maxWords: number; jargon: string[]; reason: string };
   minChecked: { value: number; reason: string };
   buildBufferDays: { value: number; reason: string };
   verdict: { go: number; change: number; reason: string };
@@ -24,7 +25,7 @@ export interface IdeaConfig {
 }
 
 const PARTS: PartKey[] = ['demand', 'breakout', 'competition', 'trend', 'influence', 'packaging', 'impact', 'feasibility'];
-const NEEDS_REASON = ['smallChannel', 'winnerX', 'thin', 'tieGap', 'trendDays', 'breakoutScale', 'staleDays', 'genericWords', 'minChecked', 'buildBufferDays', 'verdict', 'decay', 'subsPer1k'] as const;
+const NEEDS_REASON = ['smallChannel', 'winnerX', 'thin', 'tieGap', 'trendDays', 'breakoutScale', 'staleDays', 'genericWords', 'minChecked', 'buildBufferDays', 'verdict', 'stranger', 'decay', 'subsPer1k'] as const;
 const MIN_CODE = 60;
 
 const hasReason = (v: unknown) => typeof (v as { reason?: unknown })?.reason === 'string' && (v as { reason: string }).reason.trim() !== '';

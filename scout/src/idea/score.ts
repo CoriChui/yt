@@ -1,6 +1,7 @@
 import type { RecentVideo } from '../yt/recent.js';
 import type { IdeaConfig } from './config.js';
-import type { Evidence, Judge, JudgePart, NicheStats, Part, PartKey, SignalMatch } from './types.js';
+import { foldedWords, stem } from './signals.js';
+import type { Evidence, Judge, JudgePart, NicheStats, Part, PartKey, SignalMatch, StrangerKey } from './types.js';
 
 export const LABELS: Record<PartKey, string> = {
   demand: 'Demand', breakout: 'Small channels win', competition: 'Competition', trend: 'Trend', influence: 'Influence',
@@ -128,13 +129,28 @@ export function refProblem(j: Judge, e: Evidence): string | null {
     const bad = j[key].refs.find((r) => !known.has(r.trim()));
     if (bad !== undefined) return `${key} ref "${bad}" is not in the evidence: ${REF_HELP}`;
   }
+  for (const key of STRANGER_KEYS) {
+    const bad = j.stranger.checks[key].refs.find((r) => !known.has(r.trim()));
+    if (bad !== undefined) return `stranger.${key} ref "${bad}" is not in the evidence: ${REF_HELP}`;
+  }
   return null;
 }
 
 const text = (v: unknown) => typeof v === 'string' && v.trim() !== '';
 
+export const STRANGER_KEYS: StrangerKey[] = ['oneLine', 'familiar', 'stake', 'visual', 'filmable'];
+
+/** The first stranger check that failed, in the fixed order; null when all pass. */
+export function strangerFail(j: Judge): { key: StrangerKey; why: string } | null {
+  for (const key of STRANGER_KEYS) if (!j.stranger.checks[key].pass) return { key, why: j.stranger.checks[key].why };
+  return null;
+}
+
+/** Words as a reader counts them: pieces between spaces that hold a letter or a digit, so "one-line" is one word. */
+const countWords = (line: string) => line.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
+
 /** The scorer agent's judge.json, or the reason it is refused. */
-export function readJudge(raw: unknown): Judge | string {
+export function readJudge(raw: unknown, cfg: IdeaConfig): Judge | string {
   if (!raw || typeof raw !== 'object') return 'judge.json is not an object';
   const r = raw as Record<string, unknown>;
   for (const key of ['packaging', 'impact', 'feasibility'] as const) {
@@ -148,6 +164,23 @@ export function readJudge(raw: unknown): Judge | string {
   if (typeof r.rulesOk !== 'boolean') return 'rulesOk must be true or false';
   if (!r.rulesOk && !text(r.ruleBroken)) return 'rulesOk is false: ruleBroken must say which rule';
   for (const key of ['strong', 'risk', 'better'] as const) if (!text(r[key])) return `${key} is missing`;
+  const st = r.stranger as { line?: unknown; checks?: Record<string, unknown> } | undefined;
+  if (!st || typeof st !== 'object') return 'stranger is missing: this judge.json was written before the stranger test; have the scorer write it again (see /yt:idea)';
+  if (!text(st.line)) return 'stranger.line is missing';
+  for (const key of STRANGER_KEYS) {
+    const c = st.checks?.[key] as { pass?: unknown; why?: unknown; refs?: unknown } | undefined;
+    const refs = c?.refs;
+    if (!c || typeof c.pass !== 'boolean' || !text(c.why) || !Array.isArray(refs) || refs.length === 0 || !refs.every((x) => text(x))) {
+      return `stranger.checks.${key} needs pass true or false, a why, and at least one ref`;
+    }
+  }
+  const line = st.line as string;
+  const n = countWords(line);
+  if (n > cfg.stranger.maxWords) return `stranger.line has ${n} words; at most ${cfg.stranger.maxWords}`;
+  // "apis" keeps its s under the plural folding ("is" endings stay), so a plural of a jargon word is matched here too
+  const jargon = new Set(cfg.stranger.jargon.map((w) => stem(w.toLowerCase())));
+  const hit = foldedWords(line).map((w) => (jargon.has(w) ? w : jargon.has(w.replace(/e?s$/, '')) ? w.replace(/e?s$/, '') : null)).find((w) => w !== null);
+  if (hit !== undefined) return `stranger.line uses jargon a stranger does not know: "${hit}"`;
   return r as unknown as Judge;
 }
 
@@ -184,6 +217,8 @@ export function verdictOf(total: number, j: Judge, cfg: IdeaConfig, sampleFailed
   if (!j.feasibility.pass) {
     return { word: total < cfg.verdict.change ? 'drop' : 'change', reason: `can't be made well in a week: ${j.feasibility.why}` };
   }
+  const s = strangerFail(j);
+  if (s) return { word: total < cfg.verdict.change ? 'drop' : 'change', reason: `fails the stranger test: ${s.key}: ${s.why}` };
   if (total >= cfg.verdict.go) return { word: 'go', reason: `scores ${total}. ${j.strong}` };
   if (total >= cfg.verdict.change) return { word: 'change', reason: `scores ${total}. ${j.better}` };
   return { word: 'drop', reason: `scores ${total}. ${j.risk}` };
