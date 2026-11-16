@@ -101,3 +101,19 @@ test('a landscape cut still gets the libass overlay with the same args as before
     '/o.mov',
   ])
 })
+
+test('yt audio picture on a portrait cut reads the vertical render, and names a beat that has none', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'yt-short-pic-'))
+  const root = join(dir, 'video')
+  mkdirSync(root)
+  writeFileSync(join(root, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'p1' }, paths: { output: join(dir, 'out') }, voice: { file: join(dir, 'take1.wav') } }))
+  writeFileSync(join(root, 'cut.json'), JSON.stringify(CUT))
+  writeFileSync(join(dir, 'w.json'), JSON.stringify(WORDS))
+  writeFileSync(join(dir, 'take1.wav'), 'take one')
+  writeSource(join(dir, 'w.json'), join(dir, 'take1.wav'))
+  const run = (...a) => spawnSync(process.execPath, [audio, ...a], { cwd: root, encoding: 'utf8', env: { ...process.env, YT_PROJECT: '' } })
+  assert.equal(run('retime', join(dir, 'w.json'), '--write').status, 0)
+  const r = run('picture', 'cut.json')
+  assert.equal(r.status, 1, r.stdout)
+  assert.match(r.stderr, /beat \d "(Hook|Win)" at .*: no vertical render to check the line against; run yt cut focus/)
+})

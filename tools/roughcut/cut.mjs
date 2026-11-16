@@ -42,6 +42,7 @@ import { fmtTimeline } from './lib/timeline.mjs'
 import { installMenuScript } from './lib/resolve-task.mjs'
 import { runQa } from './qa.mjs'
 import { paperEdit, paperFile } from './lib/paper.mjs'
+import { renderTextByBeat } from './lib/render-text.mjs'
 import { motionFileFor, motionListFor } from './lib/shot-beats.mjs'
 import { listConfig, shortOf } from '../core/lib/short.mjs'
 
@@ -296,10 +297,12 @@ async function runPruneCmd(args) {
   try { process.exitCode = await (await import('./prune-resolve.mjs')).main(args, { root, config }) } catch (e) { fail(e.message) }
 }
 
-function runHonesty(args) {
+async function runHonesty(args) {
   const { root, config, file, raw } = context(args)
   const shots = motionShots(file, root)
-  const ocrByBeat = verifiedText(config, file)
+  // a portrait cut (a Short) is checked against the text of its vertical renders, not the 16:9 source (lib/render-text.mjs)
+  const portrait = (raw.height ?? config.timeline.height) > (raw.width ?? config.timeline.width)
+  const ocrByBeat = portrait ? { ...(verifiedText(config, file) ?? {}), ...(await renderTextByBeat({ config, raw })) } : verifiedText(config, file)
   // footage dates are warnings: listed, never a failure here (the packaging check holds them before an upload)
   const up = join(root, 'packaging', 'upload.json')
   let description = null
@@ -312,14 +315,14 @@ function runHonesty(args) {
   // claims: contradictions fail, a number or name with no claim is a warning
   const claimed = runClaims(root, config, raw)
   for (const w of claimed.warnings) console.log(`warning: ${w}`)
-  report('honesty', [...honesty(raw, { config, shots }), ...linePicture(raw, { config, shots, ocrByBeat }), ...claimed.errors], file)
+  report('honesty', [...honesty(raw, { config, shots }), ...linePicture(raw, { config, shots, ocrByBeat, portrait }), ...claimed.errors], file)
 }
 
 const [sub, ...rest] = process.argv.slice(2)
 if (sub === 'lint') runLint(rest)
 else if (sub === 'story') runStory(rest)
 else if (sub === 'coverage') runCoverage(rest)
-else if (sub === 'honesty') runHonesty(rest)
+else if (sub === 'honesty') await runHonesty(rest)
 else if (sub === 'verify') await runVerifyCmd(rest)
 else if (sub === 'timeline') runTimelineCmd(rest)
 else if (sub === 'focus') await runFocusCmd(rest)

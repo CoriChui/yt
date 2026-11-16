@@ -26,18 +26,18 @@ const ff = (args) => ffFixture(args);
  * A video folder with a two-beat cut (3 s each), the clip and a preview of both beats. The second half of
  * the preview is `loud` dB louder than the first when given. extra: more of video.json.
  */
-function project({ video = {}, cut = {}, beats = null, loud = 0, motion = null } = {}) {
+function project({ video = {}, cut = {}, beats = null, loud = 0, motion = null, size = '320x180' } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-gate-'));
   const out = path.join(root, 'out');
   fs.writeFileSync(path.join(root, 'video.json'), JSON.stringify({ slug: 'gate', title: 'Gate try', pitch: { id: '5a3c9e21-7b4d-4f10-9c2e-8d1f0a6b2c77' }, paths: { outputBase: out }, ...video }));
   const clip = path.join(root, 'clip.mp4');
-  ff(['-f', 'lavfi', '-i', 'mandelbrot=s=320x180:r=30,trim=duration=6', '-f', 'lavfi', '-i', 'sine=f=440:d=6', '-pix_fmt', 'yuv420p', '-shortest', clip]);
+  ff(['-f', 'lavfi', '-i', `mandelbrot=s=${size}:r=30,trim=duration=6`, '-f', 'lavfi', '-i', 'sine=f=440:d=6', '-pix_fmt', 'yuv420p', '-shortest', clip]);
   // a plain card, for the beats that stand for a motion graphic
   const card = path.join(root, 'card.mp4');
   ff(['-f', 'lavfi', '-i', 'color=c=0x1e1e2e:s=320x180:r=30:d=6', '-f', 'lavfi', '-i', 'sine=f=440:d=6', '-pix_fmt', 'yuv420p', '-shortest', card]);
   const prev = path.join(out, 'gate', 'preview');
   fs.mkdirSync(prev, { recursive: true });
-  ff(['-f', 'lavfi', '-i', 'mandelbrot=s=320x180:r=30,trim=duration=6', '-f', 'lavfi', '-i', 'sine=f=440:d=3', '-f', 'lavfi', '-i', 'sine=f=440:d=3',
+  ff(['-f', 'lavfi', '-i', `mandelbrot=s=${size}:r=30,trim=duration=6`, '-f', 'lavfi', '-i', 'sine=f=440:d=3', '-f', 'lavfi', '-i', 'sine=f=440:d=3',
     '-filter_complex', `[1:a]volume=-30dB[a];[2:a]volume=${-30 + loud}dB[b];[a][b]concat=n=2:v=0:a=1[o]`, '-map', '0:v', '-map', '[o]', '-pix_fmt', 'yuv420p', path.join(prev, 'cut-focus.mp4')]);
   const raw = {
     name: 'Gate try', fps: 30, width: 320, height: 180, media: { A: clip, G: card },
@@ -90,6 +90,18 @@ test('the final scan reads every frame and flags a model name, with the beat, th
   assert.ok(!hits[0].evidence.includes(MODEL), 'the model name itself is not in the message');
   assert.equal(r.ok, false);
   assert.ok(r.meta.finalScan.frames > 10);
+});
+
+test('the final scan reads a portrait preview: a private word on the vertical picture is flagged on its beat', { skip, timeout: 120000 }, async () => {
+  const p = project({ size: '180x320', cut: { width: 1080, height: 1920 }, beats: [
+    { scene: 'S1', label: 'One', src: 'A', in: 0, dur: 3, frame: { mode: 'follow' }, fx: { target: 'status' } },
+    { scene: 'S2', label: 'Two', src: 'A', in: 3, dur: 3, frame: { mode: 'crop', crop: [0, 0, 180, 320] } },
+  ] });
+  const r = await gate(p, { final: true }, `status ${MODEL} ok`);
+  const hits = final(r, 'model name');
+  assert.deepEqual(hits.map((f) => f.beat), [1, 2]);
+  assert.equal(hits[0].severity, 'error');
+  assert.equal(r.ok, false);
 });
 
 test('the final scan finds a title bar in footage, a clean frame passes, and a waiver cannot let a hit through', { skip, timeout: 120000 }, async () => {

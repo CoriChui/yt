@@ -278,3 +278,12 @@ test('runResolve marks a click that got no report in time as timed out', async (
   assert.equal(r.ok, false)
   assert.equal(r.timedOut, true)
 })
+
+test('a portrait cut runs focus before honesty; a landscape cut keeps its order', () => {
+  const names = (c) => buildSteps('/v/cut.json', { config: c, root: '/v' }).map((s) => s.name)
+  const wide = names(config)
+  assert.ok(wide.indexOf('honesty') < wide.indexOf('focus'))
+  const tall = names({ ...config, timeline: { ...config.timeline, width: 1080, height: 1920 } })
+  assert.ok(tall.indexOf('focus') < tall.indexOf('honesty'))
+  assert.deepEqual([...tall].sort(), [...wide].sort())
+})

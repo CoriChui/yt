@@ -43,8 +43,11 @@ export function buildSteps(cutFile, { config, root, final = false, all = false, 
     { name: 'coverage', argv: y('coverage', cutFile) },
   ]
   if (verify) steps.push({ name: 'verify', argv: y('verify', cutFile) })
-  steps.push({ name: 'honesty', argv: y('honesty', cutFile) })
-  steps.push({ name: 'focus', argv: y('focus', cutFile, ...(final ? ['--final'] : [])) })
+  const honesty = { name: 'honesty', argv: y('honesty', cutFile) }
+  const focus = { name: 'focus', argv: y('focus', cutFile, ...(final ? ['--final'] : [])) }
+  // a portrait cut (a Short) checks its lines against the vertical renders, so they are made first
+  const portrait = config.timeline.height > config.timeline.width
+  steps.push(...(portrait ? [focus, honesty] : [honesty, focus]))
   // the timeline puts captions.srt on its own track, so a captions script rebuilds it from this cut first:
   // "yt <tool> ..." runs a yt command (the default, yt audio captions), anything else is a node script
   const script = config.captions?.script

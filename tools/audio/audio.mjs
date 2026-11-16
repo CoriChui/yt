@@ -57,7 +57,8 @@ import { voiceFile } from '../roughcut/lib/voice-mix.mjs';
 import { readCut } from '../roughcut/lib/cut.mjs';
 import { voiceoverScript } from './lib/script.mjs';
 import { checkGlossary, parseGlossary, wordsFromWhisper } from './lib/whisper.mjs';
-import { fmtTimeline, timelineStarts } from '../roughcut/lib/timeline.mjs';
+import { beatWhere, fmtTimeline, timelineStarts } from '../roughcut/lib/timeline.mjs';
+import { verticalRender } from '../roughcut/lib/render-text.mjs';
 import { sfx, RECORDING } from './sfx.mjs';
 import { music } from './music.mjs';
 import { isRecording } from '../../hooks/lib/context.mjs';
@@ -789,8 +790,18 @@ async function picture(ctx, argv) {
   const languages = ctx.config.privacy?.ocrLanguages ?? [];
   const cache = ocrCache(path.join(ctx.config.paths.output, 'verify', 'ocr-cache.json'), { languages });
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-picture-'));
+  const portrait = read.height > read.width;
   const footageText = async (b, from, to) => {
     const rb = read.beats[b.n - 1];
+    // a reframed beat of a portrait cut is read on its vertical render, in render seconds (what the viewer of a Short sees)
+    if (portrait && rb.kind === 'clip' && rb.frame !== undefined) {
+      const render = verticalRender(ctx.config, rb);
+      if (!render) throw new Error(`${beatWhere(read, b.n - 1, timelineStarts(read))}: no vertical render to check the line against; run yt cut focus`);
+      const lo = Math.max(0, Math.floor((from - b.start + 1e-9) / step) * step);
+      const hi = Math.max(lo, Math.min(to - b.start, rb.durSec / (rb.speed ?? 1)));
+      const samples = await sampleText(render, lo, hi, step, { cache, languages, jobs: ctx.config.verify.jobs, tmp, cacheDir: ctx.config.paths.cacheDir });
+      return samples.map((s) => ({ t: b.start + s.t, text: s.lines.join(' ') }));
+    }
     const media = read.media?.[rb.src];
     if (rb.kind !== 'clip' || !media || !fs.existsSync(media)) return [];
     const speed = rb.speed ?? 1;
