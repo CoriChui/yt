@@ -313,3 +313,14 @@ Most important first.
 3. The Reels caption and YouTube description. "No watch the full video" holds for the Short itself. May the caption say once that the full build is on the channel, or nothing at all?
 4. Music in Shorts. None by default (the lead's call), or a bed from the long video's music where it fits, ducked under the voice?
 5. The -2 dBTP ceiling means a second Fairlight preset you save by hand once. Fine, or keep -1 dBTP like the long video and one preset?
+
+## Settled after the builder check (lead's calls, the owner can overturn)
+
+- Beats a Short can use: only shot types with a portrait layout in this feature (footage through Focus, Stack, Card, Lines, captions). The picker skips any range that holds another shot type (Deck, Quote, Notes, Doodle, Picture, IntoTheScreen) and lists it as "needs a portrait layout", so it can feed a later feature. It never swaps a shot for a stand-in, which would show something the long video did not.
+- The footage's own sound comes with it, as in the long cut: a beat's `ownSound` carries over and plays low under the voice by the same audio rules.
+- Reused voice lines are cut from the owner's source recording at the transcript's word times, not from the long cut's retimed or speed-fitted line. The Short then gets its own retime against its own cut list, and the usual voice-to-picture round runs until clean.
+- Frame rate: the timeline keeps the project rate (60 fps) so Resolve never mixes rates in one project; the Shorts export renders at 30 fps. Plan 1 starts with a Resolve test of a vertical 60 fps timeline rendered at 30 fps; if Resolve cannot do that, the plan stops and asks.
+- Media keys in a Short's cut list resolve against the video root, exactly like the long cut. Only outputs, voice, captions, motion list and records are per Short, under `<output>/shorts/<name>/` and `shorts/<name>/`.
+- The stranger test is on main now (merged into this branch): the picker uses the real scorer checks, not a length-and-jargon fallback.
+- How the Resolve menu finds a Short's import file (rename the menu script's target or copy the Short's file over the import name) is left to the builder, with a test that the long video's import is never overwritten by a Short build.
+- The work is four plans, in this order: (1) foundation: per-Short context and outputs, schema, portrait QA read sizes, preview at the cut's aspect, Resolve vertical timeline, prune per list, `last-timeline.json` for Shorts; (2) reframe and look: Focus follow, crop and stack, portrait design box, portrait Card and Lines, vertical captions, look sheet, Shorts QA rules; (3) picker and hooks: `yt shorts propose` and `plan`, the booth's Shorts mode, `yt shorts voice`; (4) export and packaging: the Shorts export spec and check, upload file, cover check, related video, how-to. Plans 2, 3 and 4 can run side by side once plan 1 is merged.
