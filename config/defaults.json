@@ -298,7 +298,23 @@
     "fps": 30,
     "lengthSec": [15, 40],
     "story": { "thresholds": { "artifactFirstBy": 2, "minPeaks": 1, "minPeakTypes": 1, "endCardSec": 0, "goalRequired": false, "endOnArtifact": true } },
+    "safeBox": { "x0": 65, "x1": 888, "y0": 290, "y1": 1250 },
+    "captionBand": { "y0": 700, "y1": 1000 },
+    "reframe": { "deadZone": { "w": 0.5, "h": 0.4 }, "upscaleWarn": 1.25, "upscaleError": 1.5, "minTextPx": 36, "stackSyncSec": 2 },
+    "look": {
+      "captions": { "engine": "hyperframes", "wordsPerChunk": 1, "maxWords": 3, "fontPx": 72, "weight": 700, "lineHeight": 1.15, "maxRows": 2, "padX": 28, "padY": 16, "radius": 10, "minSec": 0.25, "holdSec": 0.6, "firstAtMaxSec": 0.3 },
+      "stack": { "split": 0.5, "rulePx": 4 },
+      "card": { "padX": 56, "padY": 64, "radius": 28, "maxFontPx": 132 },
+      "lines": { "maxFontPx": 112, "gap": 0.5 }
+    },
     "why": {
+      "safeBox": "the phone safe zone of a 1080x1920 Short: the platforms' buttons, title and captions cover the rest (spec, 2026-11-16)",
+      "captionBand": "where the word captions sit, inside the safe box and clear of the platforms' own captions (spec)",
+      "reframe.minTextPx": "36 px OCR line box on the 1080x1920 frame, about 2.5 mm on a 6.1 inch phone held full screen, near iOS body text; provisional until the owner's phone test on the look sheet",
+      "reframe.upscale": "a window shown at more than 1.25x is a warning, above 1.5x an error (the lead's call in the spec): past that the picture goes soft",
+      "reframe.deadZone": "the follow window holds still while the target moves inside this part of it; no drift on a hold",
+      "reframe.stackSyncSec": "the two panels of a stack show the same moment: their real start times differ by at most this",
+      "look": "the vertical look: art calls the owner approves on the look sheet; provisional until then",
       "fps": "a Short timeline is 30 fps inside the 60 fps project, and the export is 30 fps; Resolve renders at the timeline rate (owner, 2026-11-16)",
       "lengthSec": "15 to 40 seconds, the owner's call (2026-11-16); provisional until the channel's own Shorts data",
       "story": "a Short shows the artifact by 2 s, has at least 1 peak, ends on the artifact and has no end card; one moment has no goal beat"

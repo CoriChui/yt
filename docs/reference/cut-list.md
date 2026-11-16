@@ -71,8 +71,8 @@ A Short's list sits at `shorts/<name>/cut.json` in the video folder. It is a nor
   "media": { "A": "raw/session-1.mp4" },
   "short": { "from": "../../cut.json", "fromStamp": "<the long cut's stamp>" },
   "beats": [
-    { "label": "Hook", "src": "A", "in": 11, "dur": 4, "hookEnd": true, "voice": "It failed in nine seconds flat.", "from": { "beat": 1, "label": "Hook" } },
-    { "label": "Win", "src": "A", "in": 52, "dur": 6, "shows": "artifact", "from": { "beat": 3, "label": "Win" } }
+    { "label": "Hook", "src": "A", "in": 11, "dur": 4, "hookEnd": true, "voice": "It failed in nine seconds flat.", "emphasis": "nine", "from": { "beat": 1, "label": "Hook" }, "frame": { "mode": "follow" }, "fx": { "target": "TIMER" } },
+    { "label": "Win", "src": "A", "in": 52, "dur": 6, "shows": "artifact", "from": { "beat": 3, "label": "Win" }, "frame": { "mode": "crop", "crop": [1312, 0, 1216, 2160] } }
   ]
 }
 ```
@@ -81,6 +81,25 @@ A Short's list sits at `shorts/<name>/cut.json` in the video folder. It is a nor
 - `from` (per beat): `{ "beat": <long beat number>, "label": "<its label>" }`, the long beat it comes from. Every beat with a `src` needs one. The label must be the long beat's label now, the long beat must have footage, and both must play the same recording. The beat's span of the recording, read the way the build reads it (`pad`, `out`, `dur`), must sit inside the span the long beat used. A Short uses only the exact seconds the long cut used, never more (owner, 2026-11-16).
 - The first beat is the hook. It alone has `hookEnd: true`, and it has its hook line as `voice`.
 - Refused in a Short: a size or rate that is not `shorts.size` and `shorts.fps` (1080x1920 at 30 fps), `synthetic` on any beat (the owner reads every line, no cloned voice), and `story.thresholds` in the list.
-- Warnings: the long cut's stamp moved since the Short was planned (check every `from`), and, in any portrait list, a footage beat that has no reframe yet and shows its 16:9 picture with bars.
+- Warnings: the long cut's stamp moved since the Short was planned (check every `from`).
+
+### Portrait frames
+
+In a portrait list (taller than wide, a Short or not) every footage beat fills the 9:16 frame from its real recording with `frame`. A footage beat without one is an error, since its 16:9 picture would show with bars. `frame` on a landscape list is an error too. Rects are in recording pixels, like `screens.crop`; the focus step subtracts a screen crop itself. Three modes:
+
+```json
+{ "frame": { "mode": "follow", "zoom": 1.2 }, "fx": { "target": "TIMER" } }
+{ "frame": { "mode": "crop", "crop": [1312, 0, 1216, 2160] } }
+{ "frame": { "mode": "stack", "top": { "crop": [0, 0, 1024, 908] }, "bottom": { "src": "B", "in": 30, "from": { "beat": 5, "label": "Log" }, "follow": { "target": "passed" } } } }
+```
+
+- `follow`: the window follows a target word through the beat, holding still while it stays near the middle. The target is `fx.target` or the first `verify` text. `zoom` (1 to 3) narrows the window by hand.
+- `crop`: one fixed window. Its aspect must be the view's within 1% (0.5625:1 on a full 1080x1920 frame), its width and height even.
+- `stack`: two panels, one above the other with a thin rule between, split at `shorts.look.stack.split`. The top panel is the beat itself (its own `src`, `in`, `dur`, `from`, `fx` and sound): the result. `bottom` brings its own `src`, `in` and, in a Short, `from`, and plays muted: the process. Each panel takes `crop` or `follow`; a bottom `follow` names its own `target`. Both panels play only the seconds their long beats used. `apart: "<why>"` says the panels show different moments on purpose.
+- `frame` replaces `fx.zoom`, `fx.stage` and `fx.drift`, which a portrait beat refuses.
+
+`emphasis` (per beat) is one word of the beat's `voice` line. Its caption chunk draws that word in the accent colour. A word that is not in the line is refused.
+
+A portrait list also refuses meme beats, any motion shot other than a `Card` or `Lines`, and a portrait `Card` or `Lines` with a heading, more than 3 words over all its lines, or one of the 06 devices (a dot leader `value`, an F row, the owner's mark).
 
 The story check (`yt cut story`) uses `shorts.story.thresholds` from config: the artifact on screen by 2 s, at least one peak, no end card, the last beat shows the artifact (`ends-on-artifact`), the whole cut runs 15 to 40 s (`length`), and no goal beat is needed.

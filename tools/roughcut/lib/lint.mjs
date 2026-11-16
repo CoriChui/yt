@@ -174,7 +174,7 @@ export function lint(raw, { config, vault = null, motion = [], speech = null, mu
   problems.push(...sound.problems)
   const warnings = [...musicOverlapWarnings(raw, read, speech, config), ...shortTrackWarnings(read, musicFileSec), ...ownSoundWarnings(raw, rawPlacer(raw, config)), ...sound.warnings]
   if (root) {
-    const s = shortLint(raw, { config, root, file })
+    const s = shortLint(raw, { config, root, file, motion })
     problems.push(...s.problems)
     warnings.push(...s.warnings)
   }

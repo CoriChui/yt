@@ -40,13 +40,13 @@ const good = (stamp) => ({
 })
 const problemsOf = (raw, s) => lint(raw, { config: s.sc, root: s.root, file: s.file }).problems.join('\n')
 
-test('a good Short lints with no problems and one reframe warning per footage beat', () => {
+test('a Short with no frame on its footage beats: one needs-frame problem per footage beat', () => {
   const s = setup()
   const r = lint(good(s.stamp), { config: s.sc, root: s.root, file: s.file })
-  assert.deepEqual(r.problems, [])
-  const reframe = r.warnings.filter(w => /no reframe yet/.test(w))
-  assert.equal(reframe.length, 3)
-  assert.match(reframe[0], /^beat 1 "Hook" at 0:00\.0.*: no reframe yet, so this 16:9 picture shows with bars in the 9:16 frame$/)
+  const need = r.problems.filter(w => /needs frame/.test(w))
+  assert.equal(need.length, 3)
+  assert.match(need[0], /^beat 1 "Hook" at 0:00\.0.*: a footage beat in a portrait cut needs frame \(follow, crop or stack\), or its 16:9 picture shows with bars$/)
+  assert.deepEqual(r.problems.filter(w => !/needs frame/.test(w)), [])
 })
 
 test('the exact-seconds check reads pad and out the same way readCut does', () => {
@@ -115,7 +115,7 @@ test('a short object outside shorts/<name>/ is refused', () => {
 test('a moved long cut stamp is a warning, not a problem', () => {
   const s = setup()
   const r = lint(good('0'.repeat(64)), { config: s.sc, root: s.root, file: s.file })
-  assert.deepEqual(r.problems, [])
+  assert.deepEqual(r.problems.filter(p => !/needs frame/.test(p)), [])
   assert.match(r.warnings.join('\n'), /the long cut changed since this Short was planned \(stamp 00000000 then, [0-9a-f]{8} now\); check every from/)
 })
 
@@ -144,11 +144,11 @@ test('short.from must point at the long cut', () => {
   assert.match(problemsOf(b, s), /short\.from must be the long cut \.\.\/\.\.\/cut\.json \(/)
 })
 
-test('a portrait cut that is not a Short still gets the reframe warning', () => {
+test('a portrait cut that is not a Short still needs a frame on its footage', () => {
   const s = setup()
   const raw = { name: 'Tall', fps: 30, width: 1080, height: 1920, media: { A: '/m/a.mp4' }, beats: [{ label: 'One', src: 'A', in: 0, dur: 2 }] }
   const r = lint(raw, { config: lc, root: s.root, file: join(s.root, 'tall.json') })
-  assert.match(r.warnings.join('\n'), /beat 1 "One" at .*: no reframe yet/)
+  assert.match(r.problems.join('\n'), /beat 1 "One" at .*: a footage beat in a portrait cut needs frame/)
 })
 
 test('a long-video cut list lints exactly as before', () => {

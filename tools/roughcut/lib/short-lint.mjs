@@ -9,23 +9,117 @@ import { shortOf } from '../../core/lib/short.mjs'
 import { readCut } from './cut.mjs'
 import { rawPlacer } from './lint.mjs'
 import { cutStampOf } from './stamp.mjs'
+import { shotsByBeat } from './shot-beats.mjs'
+import { parseTime } from './timeline.mjs'
 
 const SLACK = 1e-3
 const LONG = '../../cut.json'
 const num = (x) => String(Math.round(x * 1000) / 1000)
 const hasSource = (b) => b && b.src !== undefined && b.placeholder === undefined
 
-/** { problems, warnings } for a Short or a portrait cut; nothing for any other list. */
-export function shortLint(raw, { config, root, file, readLong = (p) => JSON.parse(fs.readFileSync(p, 'utf8')) }) {
+const r4 = (x) => String(Math.round(x * 1e4) / 1e4)
+
+/**
+ * The view a frame fills, in frame pixels: the full frame, or the top or bottom panel of a stack (the frame split at
+ * shorts.look.stack.split with a rulePx rule between). Shared with the window maths (lib/reframe.mjs viewBoxes).
+ */
+export function viewSize(raw, config, panel = 'full') {
+  const W = raw?.width ?? config.timeline.width
+  const H = raw?.height ?? config.timeline.height
+  if (panel === 'full') return { w: W, h: H }
+  const { split, rulePx } = config.shorts.look.stack
+  const top = Math.round((H - rulePx) * split)
+  return { w: W, h: panel === 'top' ? top : H - top - rulePx }
+}
+
+/** W / H of the full frame or of a stack panel ('top' or 'bottom'). */
+export function viewAspect(raw, config, panel = 'full') {
+  const v = viewSize(raw, config, panel)
+  return v.w / v.h
+}
+
+// The words of a voice line, lower case, without punctuation at either end.
+export const voiceWords = (line) => String(line ?? '').split(/\s+/).map((w) => w.toLowerCase().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '')).filter(Boolean)
+
+// The problems of one crop rect against the view it fills (aspect within 1%, even sizes). Bounds need the recording size: yt cut focus.
+function cropAspectProblems(crop, raw, config, panel) {
+  const [, , w, h] = crop
+  const out = []
+  if (w % 2 || h % 2) out.push(`crop width and height must be even (${w}x${h})`)
+  const v = viewSize(raw, config, panel)
+  const a = w / h
+  const va = v.w / v.h
+  if (Math.abs(a / va - 1) > 0.01) out.push(`crop ${w}x${h} is ${r4(a)}:1, the view is ${r4(va)}:1 (${v.w}x${v.h}); fix the rect`)
+  return out
+}
+
+const PORTRAIT_COMPS = new Set(['Card', 'Lines'])
+
+// The portrait rules: every footage beat fills the frame with frame; what a portrait cut cannot draw yet is refused.
+function portraitProblems(raw, { config, where, motion }) {
+  const problems = []
+  const beats = raw.beats
+  const shots = shotsByBeat(motion ?? [], beats)
+  beats.forEach((b, i) => {
+    if (!b || typeof b !== 'object') return
+    const at = where(i)
+    if (b.meme !== undefined) problems.push(`${at}: memes are not in a portrait cut`)
+    if (hasSource(b) && !b.frame) problems.push(`${at}: a footage beat in a portrait cut needs frame (follow, crop or stack), or its 16:9 picture shows with bars`)
+    const f = b.frame
+    if (f && typeof f === 'object') {
+      const fx = b.fx ?? {}
+      if (fx.zoom !== undefined || fx.stage !== undefined || fx.drift !== undefined) problems.push(`${at}: frame replaces fx.zoom, fx.stage and fx.drift in a portrait cut`)
+      const ownTarget = fx.target !== undefined || (b.verify !== undefined && [].concat(b.verify).length > 0)
+      if (f.mode === 'follow' && !ownTarget) problems.push(`${at}: follow needs a target: fx.target or a verify text`)
+      if (f.mode === 'crop' && Array.isArray(f.crop)) problems.push(...cropAspectProblems(f.crop, raw, config, 'full').map((m) => `${at}: ${m}`))
+      if (f.mode === 'stack') {
+        for (const panel of ['top', 'bottom']) {
+          const p = f[panel]
+          if (Array.isArray(p?.crop)) problems.push(...cropAspectProblems(p.crop, raw, config, panel).map((m) => `${at}: ${m}`))
+        }
+        if (f.top?.follow && !f.top.follow.target && !ownTarget) problems.push(`${at}: follow needs a target: fx.target or a verify text`)
+        if (f.bottom?.src !== undefined && !(f.bottom.src in (raw.media ?? {}))) problems.push(`${at}: the stack bottom's src "${f.bottom.src}" is not in media`)
+      }
+    }
+    if (b.emphasis !== undefined && !voiceWords(b.voice).includes(String(b.emphasis).toLowerCase())) problems.push(`${at}: emphasis "${b.emphasis}" is not a word of this beat's voice line`)
+    const shot = shots.get(i + 1)
+    if (shot) {
+      const comp = shot.composition ?? 'Card'
+      if (!PORTRAIT_COMPS.has(comp)) {
+        problems.push(`${at}: ${comp} has no portrait layout yet; use footage with a frame, a Card or Lines`)
+      } else {
+        problems.push(...portraitTextProblems(shot.props ?? {}, comp).map((m) => `${at}: ${m}`))
+      }
+    }
+  })
+  return problems
+}
+
+/**
+ * Why a portrait Card or Lines cannot be drawn, as sentences: a heading or more than 3 words over all lines, or one of the 06
+ * devices (a dot leader value, an F row, the owner's mark). Shared with the scene prop checks (tools/motion/lib/props.mjs).
+ */
+export function portraitTextProblems(props, comp = 'Card') {
+  const out = []
+  const lines = Array.isArray(props.lines) ? props.lines : []
+  const n = lines.reduce((a, l) => a + String(l?.text ?? '').split(/\s+/).filter(Boolean).length, 0)
+  const heading = typeof props.heading === 'string' && props.heading.trim() !== ''
+  if (heading || n > 3) out.push(`a portrait ${comp} holds 0 to 3 words and no heading (this one has ${n} words)`)
+  if (props.ownerMark !== undefined || lines.some((l) => l?.value !== undefined || l?.fails !== undefined || l?.ownerMark !== undefined)) out.push('the 06 devices are not drawn in a portrait cut yet')
+  return out
+}
+
+/** { problems, warnings } for a Short or a portrait cut; nothing for any other list. motion: the motion list's shots. */
+export function shortLint(raw, { config, root, file, motion = null, readLong = (p) => JSON.parse(fs.readFileSync(p, 'utf8')) }) {
   const problems = []
   const warnings = []
   const beats = Array.isArray(raw?.beats) ? raw.beats : []
   const where = rawPlacer(raw, config)
 
-  // plan 1 has no reframe yet: a 16:9 picture in a portrait frame shows with bars
   const width = raw?.width ?? config.timeline.width
   const height = raw?.height ?? config.timeline.height
-  if (height > width) beats.forEach((b, i) => { if (hasSource(b)) warnings.push(`${where(i)}: no reframe yet, so this 16:9 picture shows with bars in the 9:16 frame`) })
+  if (height > width) problems.push(...portraitProblems({ ...raw, beats }, { config, where, motion }))
+  else beats.forEach((b, i) => { if (b?.frame !== undefined) problems.push(`${where(i)}: frame is for a portrait cut; this cut is ${width}x${height}`) })
 
   let short = null
   try { short = file && root ? shortOf(file, root) : null } catch { /* a bad folder name is refused before lint runs */ }
@@ -88,40 +182,43 @@ function fromProblems(raw, { config, root, file, readLong, where, warnings }) {
 
   const media = (cut, key) => (cut.media?.[key] === undefined ? null : path.resolve(root, expandHome(String(cut.media[key]))))
   const problems = []
+  const ctx = { longRaw, long, raw, media }
   raw.beats.forEach((b, i) => {
     if (!hasSource(b)) return
     const at = where(i)
-    if (!b.from) {
-      problems.push(`${at}: every footage beat of a Short needs from: { "beat": <long beat number>, "label": "<its label>" }`)
-      return
-    }
-    const n = b.from.beat
-    const lb = longRaw.beats?.[n - 1]
-    if (!lb) {
-      problems.push(`${at}: from names long beat ${n} "${b.from.label}", but the long cut has only ${longRaw.beats?.length ?? 0} beats`)
-      return
-    }
-    if (String(lb.label ?? '') !== b.from.label) {
-      problems.push(`${at}: from names long beat ${n} "${b.from.label}", but long beat ${n} is now "${lb.label ?? ''}"`)
-      return
-    }
-    const lr = long.beats[n - 1]
-    if (lr.kind !== 'clip') {
-      problems.push(`${at}: from names long beat ${n}, which is a placeholder with no footage`)
-      return
-    }
-    const mine = media(raw, b.src)
-    const theirs = media(longRaw, lb.src)
-    if (mine !== theirs) {
-      problems.push(`${at}: this beat plays ${mine}, but long beat ${n} plays ${theirs}`)
-      return
-    }
     const r = read.beats[i]
-    const [a, z] = [r.inSec, r.inSec + r.durSec]
-    const [c, d] = [lr.inSec, lr.inSec + lr.durSec]
-    if (a < c - SLACK || z > d + SLACK) {
-      problems.push(`${at}: this beat runs ${num(a)} to ${num(z)} s of the recording, but long beat ${n} used only ${num(c)} to ${num(d)} s (a Short uses only the exact seconds the long cut used)`)
+    const own = spanProblem({ src: b.src, inSec: r.inSec, durSec: r.durSec, from: b.from }, ctx, 'this beat')
+    if (own) problems.push(`${at}: ${own}`)
+    const bottom = b.frame?.mode === 'stack' ? b.frame.bottom : null
+    if (bottom && bottom.src in (raw.media ?? {})) {
+      let inSec = null
+      try { inSec = parseTime(bottom.in, 'in') } catch (e) { problems.push(`${at}: the stack bottom's ${e.message}`) }
+      if (inSec !== null) {
+        const p = bottom.from
+          ? spanProblem({ src: bottom.src, inSec, durSec: r.durSec, from: bottom.from }, ctx, 'the stack bottom')
+          : 'the stack bottom needs from: { "beat": <long beat number>, "label": "<its label>" }'
+        if (p) problems.push(`${at}: ${p}`)
+      }
     }
   })
   return problems
+}
+
+// Why one span of a Short (a beat, or a stack's bottom panel) does not play exactly seconds its long beat used, or null.
+// who: 'this beat' or 'the stack bottom', the subject of the sentence.
+function spanProblem({ src, inSec, durSec, from }, { longRaw, long, raw, media }, who) {
+  if (!from) return 'every footage beat of a Short needs from: { "beat": <long beat number>, "label": "<its label>" }'
+  const n = from.beat
+  const lb = longRaw.beats?.[n - 1]
+  if (!lb) return `from names long beat ${n} "${from.label}", but the long cut has only ${longRaw.beats?.length ?? 0} beats`
+  if (String(lb.label ?? '') !== from.label) return `from names long beat ${n} "${from.label}", but long beat ${n} is now "${lb.label ?? ''}"`
+  const lr = long.beats[n - 1]
+  if (lr.kind !== 'clip') return `from names long beat ${n}, which is a placeholder with no footage`
+  const mine = media(raw, src)
+  const theirs = media(longRaw, lb.src)
+  if (mine !== theirs) return `${who} plays ${mine}, but long beat ${n} plays ${theirs}`
+  const [a, z] = [inSec, inSec + durSec]
+  const [c, d] = [lr.inSec, lr.inSec + lr.durSec]
+  if (a < c - SLACK || z > d + SLACK) return `${who} runs ${num(a)} to ${num(z)} s of the recording, but long beat ${n} used only ${num(c)} to ${num(d)} s (a Short uses only the exact seconds the long cut used)`
+  return null
 }

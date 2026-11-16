@@ -63,3 +63,12 @@ test('the shorts block is in the defaults and a video.json may override it', () 
   assert.equal(validate('video', { ...VIDEO, shorts: { fps: 'x' } }).length > 0, true)
   assert.deepEqual(validate('video', { ...VIDEO, shorts: { lengthSec: [20, 35] } }), [])
 })
+
+test('config shorts carries the safe box, the caption band, the reframe and the look, and the schema types them', () => {
+  assert.deepEqual(base.shorts.safeBox, { x0: 65, x1: 888, y0: 290, y1: 1250 })
+  assert.deepEqual(base.shorts.captionBand, { y0: 700, y1: 1000 })
+  assert.equal(base.shorts.reframe.minTextPx, 36)
+  assert.equal(base.shorts.look.captions.wordsPerChunk, 1)
+  assert.match(validate('video', { ...VIDEO, shorts: { look: { captions: { fontPx: 'big' } } } }).join('\n'), /fontPx/)
+  assert.deepEqual(validate('video', { ...VIDEO, shorts: { look: { captions: { fontPx: 80 } } } }), [])
+})

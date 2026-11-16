@@ -72,6 +72,9 @@ export function readCut(cut, { config = null } = {}) {
     }
     // for `roughcut focus`: the push-in, spotlight and chips (see lib/focus.mjs); speed 0.5 = half speed
     if (b?.fx !== undefined) base.fx = b.fx;
+    // a portrait cut: how the recording fills the 9:16 frame (lib/reframe.mjs), and the one accent word of the beat's caption
+    if (b?.frame !== undefined) base.frame = b.frame;
+    if (typeof b?.emphasis === 'string') base.emphasis = b.emphasis;
     // a meme beat: the vault id of the meme it shows (yt meme)
     if (typeof b?.meme === 'string') base.meme = b.meme;
     // mute: the clip's own sound is not wanted (the timeline sets its volume to nothing, focus renders and previews carry none)
@@ -130,7 +133,8 @@ export function readCut(cut, { config = null } = {}) {
       else durSec = parseTime(b.dur, 'dur') + (parseTime(b.in, 'in') - inSec);
       if (!(durSec > 0)) throw new Error('out must come after in');
       // a beat on a screen source is a focus shot, so the clip is cropped and drawn on the backdrop (an empty fx asks for nothing else)
-      if (screens[b.src] && base.fx === undefined) base.fx = {};
+      // a reframed beat is a focus shot too (yt cut focus draws the window)
+      if ((screens[b.src] || base.frame !== undefined) && base.fx === undefined) base.fx = {};
       beats.push({ ...base, kind: 'clip', src: b.src, inSec, durSec, ...(terminals.includes(b.src) ? { terminal: true } : {}) });
     } catch (e) {
       problems.push(`${where}: ${e.message}`);
