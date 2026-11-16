@@ -72,7 +72,7 @@ export function recordPick(pitchId: string, verdict: string, now: Date, file = l
 function numbers(v: unknown): unknown {
   if (Array.isArray(v)) return v.map(numbers);
   if (!v || typeof v !== 'object') return v;
-  return Object.fromEntries(Object.entries(v).filter(([k]) => !['reason', 'source', 'reportsDir'].includes(k)).map(([k, x]) => [k, numbers(x)]));
+  return Object.fromEntries(Object.entries(v).filter(([k]) => !['reason', 'source', 'reportsDir', 'stranger'].includes(k)).map(([k, x]) => [k, numbers(x)]));
 }
 
 /** Which scoring numbers a forecast was made with: a change to any weight or threshold gives a new version. */

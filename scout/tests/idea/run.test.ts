@@ -30,6 +30,10 @@ const finder = async (cfgPath: string) => {
 };
 const stubs = { run: finder, made: async () => [{ url: 'u', title: 'A timer from a one-page spec', channel: 'X', views: 3000 }], suggest: async () => ['ai build app from scratch'] };
 const judge = {
+  stranger: {
+    line: 'Three AIs build the same game. One cheats.',
+    checks: Object.fromEntries(['oneLine', 'familiar', 'stake', 'visual', 'filmable'].map((k) => [k, { pass: true, why: `${k} holds`, refs: ['channel.md'] }])),
+  },
   packaging: { score: 70, why: 'stands apart', refs: ['o:v1'] }, impact: { score: 60, why: 'opens a series', refs: ['channel.md'] },
   feasibility: { score: 85, why: 'four days', refs: ['effortDays'], pass: true }, grades: { entertaining: 4, useful: 3, trendy: 4 },
   rulesOk: true, strong: 'small channels win', risk: 'a small build', better: 'one prompt only',
@@ -225,6 +229,14 @@ describe('scoreIdea', () => {
   it('refuses without judge.json and writes nothing', async () => {
     const e = await gatherIdea(idea(), { now: NOW, cfg, ...stubs, log: () => {} });
     expect(scoreIdea(e.dir, NOW, { cfg, ledger })).toBe(`judge.json is missing in ${e.dir}`);
+    expect(existsSync(join(e.dir, 'report.html'))).toBe(false);
+    expect(readLedger(ledger)).toEqual([]);
+  });
+  it('refuses an old judge.json without stranger and writes nothing', async () => {
+    const e = await gatherIdea(idea(), { now: NOW, cfg, ...stubs, log: () => {} });
+    const { stranger, ...old } = judge;
+    writeFileSync(join(e.dir, 'judge.json'), JSON.stringify(old));
+    expect(scoreIdea(e.dir, NOW, { cfg, ledger })).toMatch(/^judge\.json: stranger is missing/);
     expect(existsSync(join(e.dir, 'report.html'))).toBe(false);
     expect(readLedger(ledger)).toEqual([]);
   });

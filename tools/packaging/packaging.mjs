@@ -1,6 +1,10 @@
 #!/usr/bin/env node
 // yt packaging check [cut.json]              the packaging rules on packaging/upload.json, before the owner uploads
 // yt packaging chapters [cut.json] [--write]  chapter lines from the cut's scenes; --write puts them in upload.json
+// yt packaging candidates [--after] [--fixture pitch.json]  print and check packaging/candidates.json (10 titles, 3 thumbnail ideas, the owner's pick); never writes it
+//
+// The final check also wants the upload title to be one of the candidate titles (a new one is added to the list first and
+// passes the same checks). A video folder made before candidates (no candidatesRequired in video.json) gets a warning, not a failure.
 //
 // packaging/upload.json in the video folder: { title, description: "description.md", thumbnail, thumbnailText,
 // chapters, pinned, synthetic: { answer: "yes" | "no", why } }. The description and thumbnail sit next to it.
@@ -23,8 +27,10 @@ import { loadMusicIndex, musicLibrary } from '../audio/lib/music-library.mjs';
 import { newestExport } from '../export/lib/check.mjs';
 import { exportCheckFile, exportDir, exportRecordProblem, readRecord } from '../export/lib/records.mjs';
 import { cutStampOf } from '../roughcut/lib/stamp.mjs';
+import { finalCandidateCheck } from './lib/candidates.mjs';
+import { runCandidates } from './lib/candidates-run.mjs';
 
-const USAGE = 'usage: yt packaging check [cut.json] | chapters [cut.json] [--write]';
+const USAGE = 'usage: yt packaging check [cut.json] | chapters [cut.json] [--write] | candidates [--after] [--fixture pitch.json]';
 const TEMPLATE = 'templates/project/packaging/upload.json';
 
 function fail(msg) {
@@ -91,6 +97,11 @@ async function check({ root, config }, argv) {
   const local = readJson(path.join(root, 'video.json'), 'video.json');
   const problems = checkPackaging({ upload, description, cut: raw, config, thumbnail, privacy: priv.words, thumbnailOcr: ocr.lines, footageDates: readMediaDates(raw, config), local });
   const warnings = syntheticWarnings(raw, config);
+  // the title comes from the candidates; after recording (moments exist) planned refs must have become moments
+  const cand = runCandidates({ root, config, mode: fs.existsSync(path.join(root, 'moments', 'moments.json')) ? 'after' : 'before' });
+  const final = finalCandidateCheck({ upload, doc: cand.doc, stale: cand.stale, required: cand.required, problems: cand.problems });
+  problems.push(...final.problems);
+  warnings.push(...final.warnings);
   if (priv.problem) problems.push({ where: 'privacy', message: priv.problem });
   if (ocr.problem) problems.push({ where: 'thumbnail image', message: ocr.problem });
   // subscription music: a note that does not block, and a problem once audio.music.subscriptionUntil has passed
@@ -167,7 +178,40 @@ function chapters({ root, config }, argv) {
   console.log('undo: git checkout packaging/upload.json');
 }
 
-const COMMANDS = { check, chapters };
+function candidates({ root, config }, argv) {
+  const args = [...argv];
+  const after = args.includes('--after');
+  if (after) args.splice(args.indexOf('--after'), 1);
+  let fixture = null;
+  const at = args.indexOf('--fixture');
+  if (at >= 0) {
+    fixture = args[at + 1];
+    if (!fixture) fail(`--fixture needs a file\n${USAGE}`);
+    args.splice(at, 2);
+  }
+  if (args.length) fail(`${args[0].startsWith('--') ? 'unknown option' : 'unexpected argument'} ${args[0]}\n${USAGE}`);
+  const r = runCandidates({ root, config, fixture, mode: after ? 'after' : 'before' });
+  if (r.missing) fail('no packaging/candidates.json; /yt:candidates drafts it from the hook pick');
+  console.log(`yt packaging candidates: ${path.relative(root, r.file)}`);
+  if (r.doc) {
+    const titles = Array.isArray(r.doc.titles) ? r.doc.titles : [];
+    const thumbs = Array.isArray(r.doc.thumbnails) ? r.doc.thumbnails : [];
+    console.log('titles:');
+    titles.forEach((t, k) => console.log(`  ${k + 1}. ${t.text}  (angle: ${t.angle}; facts: ${(t.facts ?? []).join(', ') || 'none'})${r.stale.titles.has(k + 1) ? ' (stale)' : ''}`));
+    console.log('thumbnails:');
+    thumbs.forEach((t, k) => console.log(`  ${k + 1}. ${t.idea}  (moment: ${t.moment}; words: "${t.words}")${r.stale.thumbnails.has(k + 1) ? ' (stale)' : ''}`));
+    const p = r.doc.pick;
+    console.log(p ? `pick: title ${p.title}, thumbnail ${p.thumbnail} ("${p.words}", ${p.date})` : 'pick: none yet; the owner picks');
+  }
+  for (const p of r.problems) console.log(`  problem: ${p}`);
+  if (r.problems.length) {
+    console.log(`  ${r.problems.length} problem${r.problems.length > 1 ? 's' : ''}: fix them and run yt packaging candidates again`);
+    process.exit(1);
+  }
+  console.log('  passed');
+}
+
+const COMMANDS = { check, chapters, candidates };
 
 const [cmd, ...rest] = process.argv.slice(2);
 if (!Object.hasOwn(COMMANDS, cmd ?? '')) {

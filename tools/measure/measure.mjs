@@ -4,7 +4,10 @@
 // yt shipped --clear              undoes it here (the scout keeps its link until the next yt shipped)
 // yt measure [--label 48h|7d]     reads the upload through the scout's video-detail and keeps the reading in
 //                                  measure/<label>.json: numbers, the curve on the timeline, dips and replays by beat,
-//                                  and adds its findings to <outputBase>/measure-notes.jsonl
+//                                  and adds its findings to <outputBase>/measure-notes.jsonl. It also adds one row to the shared
+//                                  <outputBase>/measure-ranks.jsonl (a rerun of the same label replaces it) and prints where the
+//                                  video ranks among the channel's own earlier long videos at that label, and whether it is a breakout
+// yt measure rank                 prints the whole rank table: every ranked video, and per format the count and median ratio
 // yt measure propose              groups the findings of every video; a kind seen in two videos is a proposal,
 //                                  printed and written to measure/proposals.md. Config is never changed here.
 //
@@ -20,6 +23,7 @@ import { fmtTimeline } from '../roughcut/lib/timeline.mjs';
 import { scoutArgsError } from '../yt/lib/dispatch.mjs';
 import { findingsOf, formatProposals, mergeNotes, proposalsFrom, readNotes } from './lib/proposals.mjs';
 import { buildReading, LABELS, labelFor, videoIdOf } from './lib/retention.mjs';
+import { ledgerRow, mergeRow, rankLines, rankOf, rankTable, readRows, yearCheck } from './lib/rank.mjs';
 
 const DAY = 864e5;
 
@@ -92,7 +96,37 @@ function propose({ root, config }) {
   console.log(`wrote measure/proposals.md; config is not changed: the owner says yes to each proposal`);
 }
 
+const ranksFile = (config) => path.join(config.paths.outputBase, 'measure-ranks.jsonl');
+
+/** The ledger text, or '' when there is no file yet. A bad line stops the command, naming it. */
+function readLedger(config) {
+  const file = ranksFile(config);
+  const text = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+  try {
+    readRows(text);
+  } catch (e) {
+    fail('measure', `${file}: ${e.message}`);
+  }
+  return text;
+}
+
+function rank({ config }) {
+  const file = ranksFile(config);
+  const rows = readRows(readLedger(config));
+  if (!rows.length) {
+    console.log(`no readings in ${file} yet: the ledger starts with the first video measured`);
+    return;
+  }
+  for (const line of rankTable(rows, config.measure.rank)) console.log(line);
+  const year = yearCheck(rows, config.measure.rank, new Date());
+  if (year) console.log(year);
+}
+
 function measure(ctx, argv) {
+  if (argv[0] === 'rank') {
+    if (argv.length > 1) fail('measure', 'usage: yt measure rank');
+    return rank(ctx);
+  }
   if (argv[0] === 'propose') {
     if (argv.length > 1) fail('measure', 'usage: yt measure propose');
     return propose(ctx);
@@ -142,6 +176,15 @@ function measure(ctx, argv) {
   if (!reading.dips.length && !reading.replays.length) console.log(`  no dip over ${config.measure.dipPoints} points and no replay rise`);
   for (const w of reading.warnings) console.log(`  warning: ${w}`);
   console.log(`${replaced ? 'replaced' : 'wrote'} measure/${reading.label}.json`);
+  // where this video ranks among the channel's own earlier long videos at this label; the ledger is shared by every video
+  const ledger = mergeRow(readLedger(config), ledgerRow(reading, { folder: path.basename(root), format: config.format ?? null }));
+  fs.mkdirSync(path.dirname(ranksFile(config)), { recursive: true });
+  fs.writeFileSync(ranksFile(config), ledger);
+  const rows = readRows(ledger);
+  const mine = rows.find((r) => r.videoId === reading.videoId && r.label === reading.label);
+  for (const line of rankLines(mine, rankOf(mine, rows, config.measure.rank), config.measure.rank)) console.log(`  ${line}`);
+  const year = yearCheck(rows, config.measure.rank, new Date());
+  if (year) console.log(`  ${year}`);
   // the findings, for yt measure propose across videos; only when the beats line up with the upload
   if (Math.abs(reading.durationSec - reading.cutSec) > 1) {
     console.log(`no findings noted: the upload and the cut differ by more than 1 s, so the beats may not line up (${notesFile(config)} is unchanged)`);

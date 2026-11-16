@@ -139,3 +139,44 @@ test('the cache folder comes from config: a default under the home folder, set b
   assert.deepEqual(errors, [])
   assert.equal(config.paths.cacheDir, '/h/somewhere')
 })
+
+test('format is a short lowercase slug with dashes, 2 to 40 characters', () => {
+  const doc = format => ({ slug: 'v', title: 'T', pitch: { id: 'p' }, format })
+  assert.deepEqual(validate('video', doc('ai-builds-breaks')), [])
+  for (const bad of ['A', 'Has Space', 'x', 'a'.repeat(41), '-lead']) {
+    const errors = validate('video', doc(bad))
+    assert.ok(errors.some(e => /\/format/.test(e)), `${bad}: ${errors}`)
+  }
+})
+
+test('candidatesRequired is a boolean in video.json and never in the defaults', () => {
+  assert.deepEqual(validate('video', { ...GOOD, candidatesRequired: true }), [])
+  assert.ok(validate('video', { ...GOOD, candidatesRequired: 'yes' }).some(e => /candidatesRequired/.test(e)))
+  assert.equal(loadConfig(null).config.candidatesRequired, undefined)
+})
+
+test('the candidates and rank numbers are in the defaults, each with a why', () => {
+  const { config } = loadConfig(null)
+  const c = config.packaging.candidates
+  assert.equal(c.titles, 10)
+  assert.equal(c.thumbnails, 3)
+  assert.equal(c.sameShare, 0.7)
+  assert.equal(c.thumbnailWordsMax, 5)
+  assert.ok(Array.isArray(c.genericWords) && c.genericWords.includes('ai'))
+  for (const k of Object.keys(c)) if (k !== 'why' && k !== 'genericWords') assert.ok(c.why[k], `packaging.candidates.why.${k}`)
+  assert.ok(c.why.genericWords)
+  const r = config.measure.rank
+  assert.deepEqual({ breakoutX: r.breakoutX, minOwn: r.minOwn, shortMaxSec: r.shortMaxSec, checkpointDays: r.checkpointDays }, { breakoutX: 5, minOwn: 3, shortMaxSec: 180, checkpointDays: 365 })
+  for (const k of Object.keys(r)) if (k !== 'why') assert.ok(r.why[k], `measure.rank.why.${k}`)
+  assert.deepEqual(validate('video', { ...GOOD, packaging: { candidates: { titles: 0 } } }).length > 0, true)
+})
+
+test('the candidates schema refuses a title without text and a pick with index 0', () => {
+  const good = { titles: [{ text: 'A', angle: 'result', facts: [] }], thumbnails: [{ idea: 'i', moment: 'planned:x', words: '' }], pick: null }
+  assert.deepEqual(validate('packaging-candidates', good), [])
+  const noText = { ...good, titles: [{ angle: 'result', facts: [] }] }
+  assert.ok(validate('packaging-candidates', noText).some(e => e.startsWith('packaging/candidates.json:') && /text/.test(e)))
+  const zero = { ...good, pick: { title: 0, thumbnail: 1, words: 'the first', date: '2026-11-16' } }
+  assert.ok(validate('packaging-candidates', zero).some(e => /pick/.test(e)))
+  assert.deepEqual(validate('packaging-candidates', { ...good, pick: { title: 1, thumbnail: 1, words: 'the first', date: '2026-11-16' } }), [])
+})

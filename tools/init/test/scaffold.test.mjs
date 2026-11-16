@@ -133,3 +133,9 @@ test('video.json links the idea report when the pitch has one, and has no idea k
   assert.deepEqual(vj(planScaffold({ ...base, ideaReport: '/x/report.html' })).idea, { report: '/x/report.html' })
   assert.equal('idea' in vj(planScaffold(base)), false)
 })
+
+test('a new video.json requires candidates', () => {
+  const vj = JSON.parse(planScaffold(base).files.find(f => f.path === '/v/timer/video.json').content)
+  assert.equal(vj.candidatesRequired, true)
+  assert.deepEqual(validate('video', vj), [])
+})

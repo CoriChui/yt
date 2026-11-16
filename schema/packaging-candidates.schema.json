@@ -1,0 +1,52 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "packaging/candidates.json",
+  "description": "Title and thumbnail candidates written and checked before recording. Counts come from config/defaults.json (packaging.candidates), not from this schema. Indexes in pick are 1-based, the numbers yt packaging candidates prints.",
+  "type": "object",
+  "required": ["titles", "thumbnails", "pick"],
+  "additionalProperties": false,
+  "properties": {
+    "titles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["text", "angle", "facts"],
+        "additionalProperties": false,
+        "properties": {
+          "text": { "type": "string", "minLength": 1 },
+          "angle": { "type": "string", "minLength": 1 },
+          "facts": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "thumbnails": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["idea", "moment", "words"],
+        "additionalProperties": false,
+        "properties": {
+          "idea": { "type": "string", "minLength": 1 },
+          "moment": { "type": "string", "minLength": 1 },
+          "words": { "type": "string" }
+        }
+      }
+    },
+    "pick": {
+      "anyOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "required": ["title", "thumbnail", "words", "date"],
+          "additionalProperties": false,
+          "properties": {
+            "title": { "type": "integer", "minimum": 1 },
+            "thumbnail": { "type": "integer", "minimum": 1 },
+            "words": { "type": "string", "minLength": 1 },
+            "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" }
+          }
+        }
+      ]
+    }
+  }
+}

@@ -201,10 +201,32 @@
         "format": "48 kHz WAV, the rate of the rest of the voice chain, so nothing is resampled twice"
       } }
   },
-  "measure": { "dipPoints": 5, "windowSec": 5 },
+  "measure": {
+    "dipPoints": 5, "windowSec": 5,
+    "rank": {
+      "breakoutX": 5, "minOwn": 3, "shortMaxSec": 180, "checkpointDays": 365,
+      "why": {
+        "breakoutX": "the playbook's checkpoint rule (research of 2026-11-16): a breakout is 5x the channel's own median at the same reading age",
+        "minOwn": "under 3 earlier long videos a median is noise, so there is no rank and no breakout mark",
+        "shortMaxSec": "Shorts are 3 minutes or less and are measured apart, so they are left out of this ranking",
+        "checkpointDays": "12 months of tries with no breakout says change the format, not the posting rate"
+      }
+    }
+  },
   "packaging": {
     "titleMax": 60, "closeSec": 20, "privacyWordsFile": null,
     "vendorNames": ["OpenAI", "ChatGPT", "GPT", "Gemini", "Gemma", "Bard", "Copilot", "Codex", "DeepSeek", "Grok", "Llama", "Mistral", "Mixtral", "Qwen", "Perplexity", "Opus", "Sonnet", "Haiku", "Fable", "Midjourney", "DALL-E", "DALLE", "Stable Diffusion", "Imagen", "Ideogram", "Sora", "Veo", "Runway ML", "ElevenLabs", "Eleven Labs", "Murf", "Cursor AI", "Windsurf", "Devin", "Aider", "Replit", "Tabnine", "Codeium"],
+    "candidates": {
+      "titles": 10, "thumbnails": 3, "sameShare": 0.7, "thumbnailWordsMax": 5,
+      "genericWords": ["ai", "agent", "agents", "model", "models", "tool", "tools", "generation", "generator", "video", "videos", "new", "best", "free", "make", "makes", "build", "builds"],
+      "why": {
+        "titles": "10 titles decided before recording let the angles compete (research of 2026-11-16)",
+        "thumbnails": "3 picture ideas, each from a real moment, are enough to choose between without drifting into colour variants",
+        "sameShare": "two titles sharing 70% of their words that matter are one title said twice",
+        "thumbnailWordsMax": "a thumbnail reads at a glance: 0 to 5 words",
+        "genericWords": "a copy of genericWords in scout/config/idea.yaml, folded the same way; a test keeps the two lists equal"
+      }
+    },
     "stockPhrases": ["dive into", "deep dive", "delve", "let's dive", "game-changer", "game changer", "unleash", "unlock the power", "seamless", "elevate", "in today's fast-paced", "it's worth noting", "buckle up", "without further ado", "journey", "revolutionize", "harness the power", "the world of", "perfectly", "flawless", "first try", "fully automated"]
   },
   "audio": {

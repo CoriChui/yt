@@ -168,7 +168,7 @@ export function scoreIdea(dir: string, now: Date, o: { cfg?: IdeaConfig; ledger?
   } catch (e) {
     return `judge.json: ${msg(e)}`;
   }
-  const judge = readJudge(raw);
+  const judge = readJudge(raw, cfg);
   if (typeof judge === 'string') return `judge.json: ${judge}`;
   const badRef = refProblem(judge, evidence);
   if (badRef) return `judge.json: ${badRef}`;

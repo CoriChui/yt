@@ -1,6 +1,6 @@
 import type { IdeaConfig } from './config.js';
-import { tieGroups } from './score.js';
-import type { NicheVideo, Part, ScoredIdea } from './types.js';
+import { STRANGER_KEYS, tieGroups } from './score.js';
+import type { NicheVideo, Part, ScoredIdea, StrangerKey } from './types.js';
 
 /**
  * The idea report page and the top-3 compare page: static HTML, light and dark, key facts first. The look
@@ -171,6 +171,22 @@ function winners(s: ScoredIdea, cfg: IdeaConfig): string {
     : '<p class="meta">No video in the sample beat its channel\'s usual views.</p>'}</div>`;
 }
 
+export const STRANGER_LABELS: Record<StrangerKey, string> = {
+  oneLine: 'Gets it from one line', familiar: 'Leans on something people know', stake: 'Something to win or lose',
+  visual: 'The payoff can be seen', filmable: 'Can be filmed for real',
+};
+
+/** The stranger test card. A judge.json scored before the test has no stranger part: it says so. */
+function stranger(s: ScoredIdea): string {
+  const st = s.judge.stranger;
+  if (!st) return '<div class="card"><h2>Stranger test</h2><p class="meta">Not tested: scored before the stranger test.</p></div>';
+  const rows = STRANGER_KEYS.map((k) => {
+    const c = st.checks[k];
+    return `<span>${esc(STRANGER_LABELS[k])} · ${c.pass ? 'passes' : '<b class="bad">fails</b>'}: ${esc(c.why)}</span><b>${c.pass ? 'pass' : 'fail'}</b>`;
+  }).join('');
+  return `<div class="card"><h2>Stranger test <em>a gate on the verdict, not a part of the score</em></h2><p class="title2">"${esc(st.line)}"</p><div class="kv">${rows}</div></div>`;
+}
+
 function details(s: ScoredIdea): string {
   const e = s.evidence;
   const typed = new Set((e.typed ?? []).map((t) => t.search));
@@ -183,7 +199,7 @@ function details(s: ScoredIdea): string {
   const impact = `<div class="card"><h2>Impact</h2><p>${esc(s.judge.impact.why)}</p>${asks.length ? `<div class="kv">${asks.map((a) => `<span>"${esc(a.text)}"</span><b class="num">${a.likes} likes</b>`).join('')}</div>` : '<p class="meta">No viewer asks matched yet.</p>'}</div>`;
   const feas = `<div class="card"><h2>Can you make it <em>${s.judge.feasibility.pass ? 'passes' : 'does not pass'}</em></h2><p>${esc(s.judge.feasibility.why)}</p></div>`;
   const rules = `<div class="card"><h2>Channel rules</h2><p>${s.judge.rulesOk ? 'All pass: original build; no money, country or employer; built and filmed by you; no face.' : `Broken: ${esc(s.judge.ruleBroken)}`}</p></div>`;
-  return `<div class="two row">${demand}${made}</div><div class="two row">${impact}<div>${feas}${rules}</div></div>`;
+  return `<div class="row">${stranger(s)}</div><div class="two row">${demand}${made}</div><div class="two row">${impact}<div>${feas}${rules}</div></div>`;
 }
 
 function review(s: ScoredIdea): string {
@@ -222,6 +238,7 @@ export function renderCompare(list: ScoredIdea[], cfg: IdeaConfig): string {
   const cards = sorted.map((s, i) => {
     const o = s.evidence.outlook;
     return `<div class="idea"><div class="rank">${label.get(i)}</div><h3>${esc(s.evidence.idea.title)}</h3>
+<div class="meta">${s.judge.stranger ? `"${esc(s.judge.stranger.line)}"` : 'no stranger line: scored before the test'}</div>
 <div><span class="pill ${s.verdict.word}">${VERDICT_WORD[s.verdict.word]}</span></div>
 <div class="tot">${s.judge.rulesOk ? `<b class="num">${s.total}</b> <span>of 100${s.partial ? ', partial' : ''}</span>` : '<span>not scored</span>'}</div>
 <div class="meta">Outlook: ${range(o.views)} views · ${range(o.subs)} subs</div><div class="meta">Risk: ${esc(s.judge.risk)}</div>

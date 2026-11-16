@@ -18,14 +18,14 @@ const yt = join(here, '..', '..', 'yt', 'yt.mjs')
 const ffmpegOk = spawnSync('ffmpeg', ['-version']).status === 0
 const fakeOcr = join(here, '..', '..', 'roughcut', 'test', 'fixtures', 'fake-ocr.mjs')
 
-function folder({ size = '1280x720', ocrText = 'ONE PAGE', synthetic, exportCheck = 'fresh' } = {}) {
+function folder({ size = '1280x720', ocrText = 'ONE PAGE', synthetic, exportCheck = 'fresh', candidates = null } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'yt-pack-'))
   const root = join(dir, 'video')
   mkdirSync(join(root, 'packaging'), { recursive: true })
   const words = join(dir, 'private-words.txt')
   writeFileSync(words, 'wonderland\n')
   // an old disclosure block in video.json still loads under the strict config check; nothing uses it
-  writeFileSync(join(root, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'p1' }, paths: { outputBase: join(dir, 'Movies') }, disclosure: { spoken: 'AI agents did the building.', description: 'Made with AI agents.' }, packaging: { privacyWordsFile: words } }))
+  writeFileSync(join(root, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: candidates ? '5a3c9e21-7b4d-4f10-9c2e-8d1f0a6b2c77' : 'p1' }, ...(candidates ? { candidatesRequired: true, scout: { fixture: join(here, '..', '..', '..', 'sample', 'fixtures', 'pitch.json') } } : {}), paths: { outputBase: join(dir, 'Movies') }, disclosure: { spoken: 'AI agents did the building.', description: 'Made with AI agents.' }, packaging: { privacyWordsFile: words } }))
   const beats = [
     { scene: 'S01 Hook', label: 'Open', placeholder: 12, voice: 'It counts down.' },
     { scene: 'S02 Build', label: 'Spec', placeholder: 18, voice: 'The spec was one page.', ...(synthetic ? { synthetic } : {}) },
@@ -35,6 +35,7 @@ function folder({ size = '1280x720', ocrText = 'ONE PAGE', synthetic, exportChec
   writeFileSync(join(root, 'packaging', 'description.md'), `A timer from a one-page spec.\n\n0:00 Hook\n0:12 Build\n0:30 End\n`)
   writeFileSync(join(root, 'packaging', 'upload.json'), JSON.stringify({ title: 'A timer from a one-page spec', description: 'description.md', thumbnail: 'thumbnail.png', thumbnailText: 'ONE PAGE', chapters: [], pinned: 'Which key would you add?', synthetic: { answer: 'no', why: 'All real footage.' } }, null, 2))
   if (ffmpegOk) assert.equal(spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', `color=c=0x101020:s=${size}:d=1`, '-frames:v', '1', join(root, 'packaging', 'thumbnail.png')]).status, 0)
+  if (candidates) writeFileSync(join(root, 'packaging', 'candidates.json'), JSON.stringify(candidates))
   const run = (...a) => spawnSync(process.execPath, [yt, 'packaging', ...a], { cwd: root, encoding: 'utf8', env: { ...process.env, YT_PROJECT: '', YT_OCR_BIN: fakeOcr, FAKE_OCR_TEXT: ocrText } })
   // the export check's record: a passing check of an export in <output>/export/ for this cut (exportCheck 'fresh')
   const config = loadConfig(root).config
@@ -118,7 +119,7 @@ test('yt packaging check prints a warning for a beat marked synthetic, fails on 
   // no beat marked: no warning
   const clean = folder()
   assert.equal(clean.run('chapters', '--write').status, 0)
-  assert.doesNotMatch(clean.run('check').stdout, /warning:/)
+  assert.doesNotMatch(clean.run('check').stdout, /warning: tick/)
 })
 
 test('yt packaging check needs a fresh passing export check: none, a failing one and one for an older cut are errors', { skip: !ffmpegOk && 'no ffmpeg' }, () => {
@@ -139,4 +140,45 @@ test('yt packaging check needs a fresh passing export check: none, a failing one
   r = none.run('check')
   assert.equal(r.status, 0, r.stdout + r.stderr)
   assert.doesNotMatch(r.stdout, /export:/)
+})
+
+const CAND_TITLES = [
+  'A timer from a one-page spec', 'The timer rang and nobody pressed anything', 'Two robots race to build a clock',
+  'Why does the kettle sing at noon', 'A tiny spec, a huge mess', 'Seven minutes to a working alarm',
+  'The cheat that nobody saw coming', 'Can a page of words become a bell', 'Robots argue over a doorbell',
+  'My clock lied to me on camera',
+]
+const candidatesDoc = () => ({
+  titles: CAND_TITLES.map(text => ({ text, angle: 'result', facts: [] })),
+  thumbnails: [
+    { idea: 'a timer at zero, ringing', moment: 'planned:the ring', words: 'ONE PAGE' },
+    { idea: 'two robots at one desk', moment: 'planned:both at the desk', words: '' },
+    { idea: 'a red cross over a clock', moment: 'planned:the failed run', words: 'WRONG' },
+  ],
+  pick: null,
+})
+
+test('yt packaging check fails when the title is not a candidate, in a folder that requires candidates', { skip: !ffmpegOk && 'no ffmpeg' }, () => {
+  const f = folder({ candidates: candidatesDoc() })
+  assert.equal(f.run('chapters', '--write').status, 0)
+  let r = f.run('check')
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  const file = join(f.root, 'packaging', 'upload.json')
+  writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), title: 'A title nobody listed' }))
+  r = f.run('check')
+  assert.equal(r.status, 1, r.stdout + r.stderr)
+  assert.match(r.stdout, /title: "A title nobody listed" is not one of the candidate titles in packaging\/candidates\.json/)
+  // a folder that requires candidates and has no file fails too
+  spawnSync('rm', [join(f.root, 'packaging', 'candidates.json')])
+  r = f.run('check')
+  assert.equal(r.status, 1)
+  assert.match(r.stdout, /no packaging\/candidates\.json; the title must come from it/)
+})
+
+test('yt packaging check warns, not fails, in an old folder without candidates.json', { skip: !ffmpegOk && 'no ffmpeg' }, () => {
+  const f = folder()
+  assert.equal(f.run('chapters', '--write').status, 0)
+  const r = f.run('check')
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  assert.match(r.stdout, /warning: no packaging\/candidates\.json \(a folder from before candidates\)/)
 })

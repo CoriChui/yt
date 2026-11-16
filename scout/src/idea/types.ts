@@ -82,11 +82,24 @@ export interface JudgePart {
   refs: string[];
 }
 
+export type StrangerKey = 'oneLine' | 'familiar' | 'stake' | 'visual' | 'filmable';
+export interface StrangerCheck {
+  pass: boolean;
+  why: string;
+  refs: string[];
+}
+/** The idea in one line for someone who has never opened a terminal, and five checks of it. */
+export interface Stranger {
+  line: string;
+  checks: Record<StrangerKey, StrangerCheck>;
+}
+
 /** What the separate scorer agent writes (judge.json). */
 export interface Judge {
   packaging: JudgePart;
   impact: JudgePart;
   feasibility: JudgePart & { pass: boolean };
+  stranger: Stranger;
   grades: { entertaining: number; useful: number; trendy: number };
   rulesOk: boolean;
   ruleBroken?: string;
