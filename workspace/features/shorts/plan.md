@@ -1883,7 +1883,7 @@ cd ~/Desktop/web/youtube/yt-worktrees/shorts && git add tools docs && git commit
 
 ## Captions engine spike result
 
-(Task 6 writes it here.)
+2026-11-17: PASS. A transparent 1080x1920 kit page rendered by HyperFrames 0.9.40 with `--format mov -q draft` comes out as ProRes 4444, `pix_fmt=yuva444p12le`. At 0.5 s the corner pixel (10, 10) is `{ r: 0, g: 0, b: 0, a: 0 }` and the box pixel (540, 880) is `{ r: 26, g: 26, b: 26, a: 255 }` (#1a1a1a, fully opaque). Engine kept: `shorts.look.captions.engine` stays `"hyperframes"`, so the captions draw in Martian Mono SemiExpanded like the rest of the 06 look. Test: `tools/motion/test/hf-alpha.test.mjs`.
 
 ## Look sheet verdict
 

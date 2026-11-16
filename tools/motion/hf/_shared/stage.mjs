@@ -29,12 +29,15 @@ export function backdropCss(look) {
  * timeline that always spans the whole shot. `backdrop` is a CSS background that replaces the root's; the page behind
  * the root is the backdrop's edge colour.
  */
-export function page(ctx, { head = '', css = '', body = '', script = '', backdrop } = {}) {
+export function page(ctx, { head = '', css = '', body = '', script = '', backdrop, transparent = false } = {}) {
   const { width: w, height: h, fps, seconds } = ctx
   const edge = backdropOf(ctx.look?.backdrop).edge
+  // a transparent page (an overlay rendered with alpha, such as a Short's captions) has no backdrop at all
+  const pageBg = transparent ? 'transparent' : edge
+  const rootBg = transparent ? 'background:transparent' : backdrop ? `background:${backdrop}` : backdropCss(ctx.look)
   return `<!doctype html>
 <html><head><meta charset="utf-8"><script src="./vendor/gsap.min.js"></script>${head}
-<style>html,body{margin:0;background:${edge}}#root{position:relative;overflow:hidden;width:${w}px;height:${h}px;${backdrop ? `background:${backdrop}` : backdropCss(ctx.look)}}${css}</style></head>
+<style>html,body{margin:0;background:${pageBg}}#root{position:relative;overflow:hidden;width:${w}px;height:${h}px;${rootBg}}${css}</style></head>
 <body><div id="root" data-composition-id="root" data-width="${w}" data-height="${h}" data-start="0" data-duration="${seconds}" data-fps="${fps}">${body}</div>
 <script>
 window.__timelines = window.__timelines || {};

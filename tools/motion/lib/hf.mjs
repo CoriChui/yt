@@ -89,7 +89,7 @@ function call(run, step, cmd, args, cwd) {
  * quality: draft | standard | high (the CLI's -q). workers: how many Chrome processes render frames at once; left out,
  * the engine sizes them itself from the cores and memory.
  */
-export function renderProject({ dir, out, width, height, fps, seconds, quality = 'high', still = null, workers = null, run = spawnSync }) {
+export function renderProject({ dir, out, width, height, fps, seconds, quality = 'high', still = null, workers = null, format = 'mp4', run = spawnSync }) {
   const ext = path.extname(out)
   const part = `${out.slice(0, out.length - ext.length)}.part${ext}`
   const scratch = `${part}.work`
@@ -105,10 +105,11 @@ export function renderProject({ dir, out, width, height, fps, seconds, quality =
     } else {
       fs.mkdirSync(scratch, { recursive: true })
       const raw = path.join(scratch, `raw${ext}`)
-      call(run, 'render', hfBin(), ['render', dir, '-o', raw, '-f', String(fps), '-q', quality, ...(preset ? ['--resolution', preset] : []), ...(workers ? ['--workers', String(workers)] : []), '--quiet'], dir)
+      // mov: ProRes 4444 with alpha (a transparent page, such as a Short's captions overlay)
+      call(run, 'render', hfBin(), ['render', dir, '-o', raw, '-f', String(fps), '-q', quality, ...(preset ? ['--resolution', preset] : []), ...(workers ? ['--workers', String(workers)] : []), ...(format === 'mov' ? ['--format', 'mov'] : []), '--quiet'], dir)
       if (!fs.existsSync(raw)) fail('render wrote no video')
       // drop any audio track and cut to the length; a stream copy, no re-encode
-      call(run, 'mute and cut', 'ffmpeg', ['-v', 'error', '-y', '-i', raw, '-an', '-t', String(seconds), '-c:v', 'copy', '-movflags', '+faststart', part], dir)
+      call(run, 'mute and cut', 'ffmpeg', ['-v', 'error', '-y', '-i', raw, '-an', '-t', String(seconds), '-c:v', 'copy', ...(format === 'mov' ? [] : ['-movflags', '+faststart']), part], dir)
     }
     fs.renameSync(part, out)
   } finally {

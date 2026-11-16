@@ -55,14 +55,15 @@ const json = v => JSON.stringify(v).replace(/</g, '\\u003c')
  * picture that fills any frame). With `ctx.rules` true (a section's first shot, lib/shots.mjs) the section rules print over
  * everything in the design box. Throws the look's own sentence when the look is wrong.
  */
-export function kitPage(ctx, { tokens, body = '', css = '', script = '', layers = '' } = {}) {
+export function kitPage(ctx, { tokens, body = '', css = '', script = '', layers = '', transparent = false } = {}) {
   const look = lookOf(ctx.look)
-  const tok = mergeTokens(tokens)
+  // a transparent page draws no backdrop, grid or grain: only what the scene puts on it
+  const tok = transparent ? { ...mergeTokens(tokens), grain: 0 } : mergeTokens(tokens)
   const { width: w, height: h, fps, seconds } = ctx
   const D = designOf({ width: w, height: h })
   const s = Math.min(w / D.w, h / D.h)
   const b = look.backdrop
-  const grid = gridStyle(b)
+  const grid = transparent ? null : gridStyle(b)
   const faces = [look.face.family, look.monoFace.family]
   const style = [
     fontCss(),
@@ -97,7 +98,7 @@ window.__hf.buildReady.images = Promise.all(Array.from(document.images).map(i =>
 YtKit.clips(document.getElementById('root'));
 }
 ${script}`
-  return page(ctx, { head: '<script src="./vendor/yt-kit.js"></script>', css: style, body: html, script: kit, backdrop: `${backdropCss(b)} ${edgeCss(b)}` })
+  return page(ctx, { head: '<script src="./vendor/yt-kit.js"></script>', css: style, body: html, script: kit, backdrop: `${backdropCss(b)} ${edgeCss(b)}`, transparent })
 }
 
 /**
