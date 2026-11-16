@@ -128,20 +128,20 @@ export function detectBlack(video, th = DEFAULT_QA.pixels) {
   return parseBlack(String(r.stderr));
 }
 
-const ssimArgs = (a, b) => ['-v', 'info', '-i', a, '-i', b, '-lavfi', '[0:v]scale=960:540,format=gray[x];[1:v]scale=960:540,format=gray[y];[x][y]ssim', '-f', 'null', '-'];
+export const ssimArgs = (a, b, { w, h } = { w: 960, h: 540 }) => ['-v', 'info', '-i', a, '-i', b, '-lavfi', `[0:v]scale=${w}:${h},format=gray[x];[1:v]scale=${w}:${h},format=gray[y];[x][y]ssim`, '-f', 'null', '-'];
 const ssimOf = (r) => {
   const m = /All:([\d.]+)/.exec(String(r.stderr));
   return m ? Number(m[1]) : 0;
 };
 
-/** SSIM between two images (scaled to 960x540), 0..1. */
-export function ssim(a, b) {
-  return ssimOf(ff(ssimArgs(a, b), { allowFail: true }));
+/** SSIM between two images, both scaled to size (960x540 by default; a 9:16 cut passes its own), 0..1. */
+export function ssim(a, b, size = { w: 960, h: 540 }) {
+  return ssimOf(ff(ssimArgs(a, b, size), { allowFail: true }));
 }
 
 /** ssim through the shared ffmpeg pool (lib/ffpool.mjs). */
-export async function ssimPooled(a, b) {
-  return ssimOf(await ffmpeg(['-nostdin', '-hide_banner', ...ssimArgs(a, b)]));
+export async function ssimPooled(a, b, size = { w: 960, h: 540 }) {
+  return ssimOf(await ffmpeg(['-nostdin', '-hide_banner', ...ssimArgs(a, b, size)]));
 }
 
 const cropArgs = (src, dest, x, y, w, h, zoom) => ['-v', 'error', '-i', src, '-vf', `crop=iw*${w.toFixed(5)}:ih*${h.toFixed(5)}:iw*${x.toFixed(5)}:ih*${y.toFixed(5)},scale=iw*${zoom}:ih*${zoom}:flags=lanczos`, '-frames:v', '1', '-y', dest];
