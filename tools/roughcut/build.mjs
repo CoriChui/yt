@@ -22,7 +22,8 @@ import { ConfigError, expandHome, loadConfig, resolveProjectRoot } from '../core
 import { listConfig, listDir } from '../core/lib/short.mjs'
 import { logRun, readStepStats, whyOf } from '../core/lib/timings.mjs'
 import { machine, runResolve } from './lib/resolve-click.mjs'
-import { importFileName } from './lib/resolve.mjs'
+import { ONCE_IMPORT, importFileName } from './lib/resolve.mjs'
+import { installedScriptText } from './lib/resolve-task.mjs'
 import { motionListFor } from './lib/shot-beats.mjs'
 import { cutStampOf } from './lib/stamp.mjs'
 
@@ -189,6 +190,53 @@ export function finalLine(handoff, { resolve, ok }) {
   return `Timeline "${handoff.timelineName}" is built. Resolve was not touched; run yt build --resolve to import it.`
 }
 
+/**
+ * The Resolve step of a build: click the menu script for this list's hand-off (mineText, as the timeline step wrote
+ * it) and judge the report. The main cut goes through next-import.lua. A Short goes through the one-time file
+ * next-import-once.lua, written just for the click and removed after it, so next-import.lua is never touched. Any
+ * other list is refused. Returns { ok, output, notes? } and writes the output to log.
+ */
+export async function importStep({ file, root, config, mineText, log }, {
+  run = runResolve, machineFor = machine,
+  installed = () => (fs.existsSync(INSTALLED) ? fs.readFileSync(INSTALLED, 'utf8').trim() : null),
+  scriptText = () => installedScriptText(config),
+} = {}) {
+  const done = (r) => { fs.writeFileSync(log, r.output + '\n'); return r }
+  const handoffName = importFileName(file, root)
+  const mainFile = path.join(config.paths.outputBase, 'next-import.lua')
+  const onceFile = path.join(config.paths.outputBase, ONCE_IMPORT)
+  const short = Boolean(config.short)
+  // only the main cut and a Short are clicked in: the menu script reads next-import.lua, which no other list may write
+  if (handoffName !== 'next-import.lua' && !short) {
+    return done({ ok: false, output: `${path.basename(file)} is not the main cut (cut.json), so it is not imported by the build; its import file is ${handoffName}, copy it over next-import.lua to import it on purpose` })
+  }
+  if (short) {
+    const text = scriptText()
+    if (!text || !text.includes(ONCE_IMPORT)) return done({ ok: false, output: 'the installed Resolve script cannot import a Short yet: run yt cut install-resolve, then restart Resolve once' })
+  }
+  // the cut list as it is now, read again: an edit made while the round ran makes the hand-off stale
+  let nowRaw = null
+  try { nowRaw = JSON.parse(fs.readFileSync(file, 'utf8')) } catch { /* lint reported it */ }
+  const h = mineText && readHandoffText(mineText)
+  const wrong = checkHandoff(h, { output: config.paths.output, expected: h?.timelineName, installed: installed(), handoffFile: mainFile, cutHash: nowRaw ? cutStampOf({ raw: nowRaw, file, root }) : null })
+  if (wrong) return done({ ok: false, output: wrong })
+  const spec = { fcpxml: h.fcpxml, project: h.project, scriptName: config.resolve.scriptName, waitSec: config.resolve.waitSec, expected: h.timelineName }
+  let r
+  if (short) {
+    spec.size = { width: nowRaw?.width ?? config.timeline.width, height: nowRaw?.height ?? config.timeline.height }
+    fs.writeFileSync(onceFile, mineText)
+    try { r = await run(spec, machineFor(h.report)) } finally { fs.rmSync(onceFile, { force: true }) }
+  } else {
+    // a once file left by a Short click that died would be imported in place of this one
+    fs.rmSync(onceFile, { force: true })
+    fs.writeFileSync(mainFile, mineText)
+    r = await run(spec, machineFor(h.report))
+  }
+  // only now is the built timeline in Resolve, so only now may yt export check use its record
+  if (r.ok) markTimelineImported(config, h.timelineName)
+  return done(r)
+}
+
 export async function build({ root, config, file }, opts = {}) {
   if (isRecording(config, root)) {
     console.error('yt build: OBS is recording; renders would make the recording stutter. Run it after yt rec stop.')
@@ -214,30 +262,7 @@ export async function build({ root, config, file }, opts = {}) {
   // the hand-off as this build's timeline step wrote it: another video's build may write the shared file
   // while this one previews and gates, so it is put back just before the click, and the report must name it
   let mine = null
-  const resolveStep = async (_step, log) => {
-    // only the main cut is clicked in: the menu script reads next-import.lua, which no other list may write
-    if (handoffName !== 'next-import.lua') {
-      const why = `${path.basename(file)} is not the main cut (cut.json), so it is not imported by the build; its import file is ${handoffName}, copy it over next-import.lua to import it on purpose`
-      fs.writeFileSync(log, why + '\n')
-      return { ok: false, output: why }
-    }
-    // the cut list as it is now, read again: an edit made while the round ran makes the hand-off stale
-    let nowRaw = null
-    try { nowRaw = JSON.parse(fs.readFileSync(file, 'utf8')) } catch { /* lint reported it */ }
-    const h = mine && readHandoffText(mine.text)
-    const installed = fs.existsSync(INSTALLED) ? fs.readFileSync(INSTALLED, 'utf8').trim() : null
-    const wrong = checkHandoff(h, { output: config.paths.output, expected: h?.timelineName, installed, handoffFile, cutHash: nowRaw ? cutStampOf({ raw: nowRaw, file, root }) : null })
-    if (wrong) {
-      fs.writeFileSync(log, wrong + '\n')
-      return { ok: false, output: wrong }
-    }
-    fs.writeFileSync(handoffFile, mine.text)
-    const r = await runResolve({ fcpxml: h.fcpxml, project: h.project, scriptName: config.resolve.scriptName, waitSec: config.resolve.waitSec, expected: h.timelineName }, machine(h.report))
-    fs.writeFileSync(log, r.output + '\n')
-    // only now is the built timeline in Resolve, so only now may yt export check use its record
-    if (r.ok) markTimelineImported(config, h.timelineName)
-    return r
-  }
+  const resolveStep = async (_step, log) => importStep({ file, root, config, mineText: mine?.text ?? null, log })
   const run = async (s, log) => {
     if (s.resolve) return resolveStep(s, log)
     const r = await runNode(s, log)

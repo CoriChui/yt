@@ -33,7 +33,10 @@ Run these in the video folder (or inside the Short's folder with `cut.json`):
 ```
 yt cut lint shorts/<name>/cut.json
 yt build shorts/<name>/cut.json
+yt build shorts/<name>/cut.json --resolve
 ```
+
+`--resolve` imports the Short into the video's own Resolve project as a 1080x1920 timeline named `<long cut name> short <name> <date> <time>`, so it sorts next to the long video's timelines. It goes through a one-time import file and never touches the long video's `next-import.lua` (see [import-into-resolve.md](import-into-resolve.md#which-file-is-imported)). Run `yt cut install-resolve` once and restart Resolve before the first Short import.
 
 `yt cut coverage` on a Short prints one line and passes. The owner's decisions in `scratchpad.md` belong to the long video and are covered by the long cut (`cut.json`), so a Short has nothing to map them to.
 

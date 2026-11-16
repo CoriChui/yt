@@ -26,6 +26,7 @@ export function parseReport(text) {
     items: kv.items === undefined ? null : Number(kv.items), offline: kv.offline === undefined ? null : Number(kv.offline),
     markersAdded: m ? Number(m[1]) : null, markersOf: m ? Number(m[2]) : null,
     masterPreset: kv.master_preset ?? null, masterPresetName: kv.master_preset_name ?? null,
+    width: kv.width === undefined ? null : Number(kv.width), height: kv.height === undefined ? null : Number(kv.height), sizeSet: kv.size_set ?? null,
   }
 }
 
@@ -36,9 +37,13 @@ export function masterPresetNote(r) {
   return `Master preset: "${r.masterPresetName ?? 'yt master'}" was not applied to the new timeline (${why}); apply it by hand on the Fairlight page (docs/how-to/check-the-final-mix.md)`
 }
 
-/** What is wrong with an import, from its report. expected: the timeline name this build made. */
-export function judgeReport(r, { expected = null } = {}) {
+/**
+ * What is wrong with an import, from its report. expected: the timeline name this build made. size: the
+ * { width, height } the timeline must have; a report from an older script with no size line is not judged.
+ */
+export function judgeReport(r, { expected = null, size = null } = {}) {
   const out = []
+  if (size && r.width !== null && r.height !== null && (r.width !== size.width || r.height !== size.height)) out.push(`Resolve made the timeline ${r.width}x${r.height}, not ${size.width}x${size.height}`)
   if (expected && r.timeline && r.timeline !== expected) out.push(`Resolve imported "${r.timeline}", not "${expected}": another build took the import`)
   if (r.error) out.push(`Resolve said: ${r.error}`)
   if (!r.timeline) out.push('the report names no timeline')
@@ -105,7 +110,7 @@ export async function runResolve(spec, deps) {
   await deps.sleep(1000) // let the script finish writing
   const text = deps.readReport()
   const r = parseReport(text)
-  const problems = judgeReport(r, { expected: spec.expected ?? null })
+  const problems = judgeReport(r, { expected: spec.expected ?? null, size: spec.size ?? null })
   if (problems.length) return fail(problems.join('; '), text.trim().split('\n'))
   const note = masterPresetNote(r)
   const notes = note ? [note] : []

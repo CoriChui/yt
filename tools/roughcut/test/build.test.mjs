@@ -252,3 +252,21 @@ test('a good step that returns notes has each printed in full under its row (the
   assert.deepEqual(r.notes, [r.output.split('\n').at(-1)])
   assert.deepEqual((await runResolve(spec, fakes())).notes, [])
 })
+
+test('the report size is judged against the build: a wrong size fails, no size line is fine', () => {
+  const r = parseReport('timeline=T\nitems=1\noffline=0\nmarkers=2 of 2\nwidth=3840\nheight=2160\n')
+  assert.equal(r.width, 3840)
+  assert.equal(r.height, 2160)
+  assert.match(judgeReport(r, { expected: 'T', size: { width: 1080, height: 1920 } }).join(), /Resolve made the timeline 3840x2160, not 1080x1920/)
+  assert.deepEqual(judgeReport(parseReport('timeline=T\nitems=1\noffline=0\nmarkers=2 of 2\nwidth=1080\nheight=1920\n'), { expected: 'T', size: { width: 1080, height: 1920 } }), [])
+  assert.deepEqual(judgeReport(parseReport('timeline=T\nitems=1\noffline=0\nmarkers=2 of 2\n'), { expected: 'T', size: { width: 1080, height: 1920 } }), [])
+})
+
+test('runResolve passes the build size to the judge', async () => {
+  let mtime = 0
+  const deps = { running: () => true, accessible: () => true, click: () => { mtime = 1; return { exitCode: null } }, sleep: async () => {}, now: () => 0, reportMtime: () => mtime,
+    readReport: () => 'timeline=T\nitems=1\noffline=0\nmarkers=0 of 0\nwidth=3840\nheight=2160\n' }
+  const r = await runResolve({ fcpxml: '/x.fcpxml', project: 'p', scriptName: 'yt_import', waitSec: 1, expected: 'T', size: { width: 1080, height: 1920 } }, deps)
+  assert.equal(r.ok, false)
+  assert.match(r.output, /3840x2160, not 1080x1920/)
+})
