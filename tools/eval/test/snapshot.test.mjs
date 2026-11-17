@@ -141,3 +141,17 @@ test('a folder that exists without a manifest (a half-written snapshot) is refus
   snapshot({ name: 'fx', ...f, dest, replace: true })
   assert.ok(fs.existsSync(path.join(dest, 'manifest.json')))
 })
+
+test('a relative media path is written absolute, from the source video folder, in the copy and in the manifest', () => {
+  const f = fixture()
+  const proj = path.join(f.dir, 'proj')
+  write(path.join(proj, 'rec', 'rel.mp4'), 'rel')
+  const cutFile = write(path.join(f.dir, 'elsewhere', 'cut.json'), JSON.stringify({ media: { R: 'rec/rel.mp4' }, beats: [] }))
+  const videoFile = write(path.join(proj, 'video.json'), JSON.stringify({ slug: 'fx', title: 'Fixture', paths: {} }))
+  const dest = path.join(f.dir, '_eval', 'rel')
+  const r = snapshot({ name: 'rel', cutFile, videoFile, dest })
+  const want = path.join(proj, 'rec', 'rel.mp4')
+  assert.equal(JSON.parse(fs.readFileSync(path.join(dest, 'cut.json'), 'utf8')).media.R, want)
+  assert.deepEqual(r.manifest.files.map((e) => e.path), [want])
+  assert.ok(!r.manifest.files[0].missing)
+})

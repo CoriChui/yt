@@ -13,8 +13,8 @@ const TEXT_EXT = new Set(['.json', '.md', '.txt', '.srt'])
 
 /**
  * Every file a cut list uses, absolute and without repeats: each media entry (recordings, motion renders, music and sound
- * files are all media keys). A relative path is read from `root`. Paths are used as the cut names them, which is what the
- * timeline does (it reads each media path as written).
+ * files are all media keys). A relative path is read from `root`, the source video's folder: the timeline only expands `~`, so a
+ * relative path is relative to the project root it runs in.
  */
 export function mediaFiles(cut, { root } = {}) {
   const seen = new Set()
@@ -54,6 +54,9 @@ export function snapshot({ name, cutFile, videoFile, audioDir, ocrCache, packagi
   if (existsSync(dest) && !replace) throw new Error(`there is already a snapshot at ${dest}; use --replace to write over it`)
   const written = []
   const { cut, mapped } = mapOldCut(JSON.parse(readFileSync(cutFile, 'utf8')))
+  const sourceRoot = dirname(resolve(videoFile))
+  // the copy moves to another folder, so every media path is written absolute, resolved from the source video's folder
+  for (const [k, p] of Object.entries(cut.media ?? {})) if (typeof p === 'string' && p) cut.media[k] = resolve(sourceRoot, expandHome(p))
   const video = JSON.parse(readFileSync(videoFile, 'utf8'))
   video.paths = { ...video.paths, output: join(dest, 'out') }
   delete video.paths.outputBase
@@ -71,7 +74,7 @@ export function snapshot({ name, cutFile, videoFile, audioDir, ocrCache, packagi
   const thumbnails = []
   if (packagingDir) copyTree(packagingDir, join(dest, 'packaging'), written, { textOnly: true, skipped: thumbnails })
 
-  const wanted = [...mediaFiles(cut, { root: dirname(resolve(cutFile)) }), ...thumbnails]
+  const wanted = [...mediaFiles(cut, { root: sourceRoot }), ...thumbnails]
   const manifest = buildManifest(wanted, { stat, hash })
   const missing = manifest.files.filter((e) => e.missing).map((e) => e.path)
   writeJson(join(dest, 'manifest.json'), manifest, written)
