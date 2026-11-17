@@ -10,7 +10,7 @@ growth outlook and a report page: see the foundation's `docs/how-to/find-an-idea
 ## The loop
 
 1. **Collect.** `just scout` runs every collector, then prints the evidence pack (also saved to
-   `data/pack.md`). `just pack` prints it again without collecting.
+   `data/<channel id>/pack.md`). `just pack` prints it again without collecting.
 2. **Write pitches.** The assistant reads the pack and the channel profile (`yt channel path profile`) and writes 3 to 8 pitches to a
    scratch JSON file (format below). Every pitch cites refs from the pack, names a Short to cut from it and
    where to post the build. For the strongest ones it checks search demand with `just suggest <topic>` and
@@ -113,7 +113,7 @@ PATH works too); `bin/scout --summary` lists the recipes.
 | `just add-pitches <file>` | none |
 | `just verdict <id> <word> ["reason"]` | none |
 | `just suggest <topic>` | none (unofficial endpoint) |
-| `just find-outliers <search>...` | none (the finder uses `yt-dlp`); results and a 7-day cache in `data/finder/<search>/` |
+| `just find-outliers <search>...` | none (the finder uses `yt-dlp`); results and a 7-day cache in `data/<channel id>/finder/<search>/` |
 | `just made <topic>` | about 101 units |
 | `just digest`, `just weekly` | none |
 | `just import-outliers <file>...` | none |

@@ -7,6 +7,8 @@
 
 Searching takes 1 to 3 minutes per search, 3 or 4 searches per idea, 40 results each. The command says how long before it starts. Searches are kept for 7 days in `.finder-cache` inside the reports folder, so checking an idea again soon is faster.
 
+Every scout call the command makes carries `--channel <id>` (the id from `yt channel` in the video folder). A scout recipe takes its channel only from that flag or `YT_CHANNEL`, not from the folder it runs in.
+
 ## What the score is
 
 One score out of 100, built from parts you can see. Code computes 60 of the points from data:
@@ -46,7 +48,7 @@ It is a range, not a promise. Search results favour videos that did well, so the
 - Reports: `<reports folder>/<date>-<slug>/report.html` (your local date), with `evidence.json`, `judge.json` and `scored.json` next to them. The reports folder is the channel's ideas folder (`yt channel path ideas`). Agent Devlog keeps using the old shared folder until its own exists. A `reportsDir` line in `idea.yaml` overrides both. Compare pages go in `<reports folder>/<date>-compare-<time>/`.
 - Every scored idea is saved as a scout pitch, so `/yt:verdict`, `/yt:start` and `yt shipped` work as before. The alternatives are the exception: they are scored without saving, so the scout's digest does not fill up with them. Take one and it is saved then.
 - Gathering an idea again moves its old `judge.json` to `judge.old.json`, since it judged other evidence. The scorer runs again.
-- The forecast ledger is `scout/data/forecasts.jsonl`, and it is not committed. Every score is frozen there, with a version of the numbers it used (any weight or threshold change, including the competition minimum, the staleness days, the breakout factor and the generic-word list, gives a new version). `/yt:verdict <id> taken` marks the pick, and undoing that verdict unmarks it.
+- The forecast ledger is `forecasts.jsonl` in the channel's scout data folder (`scout/data/<channel id>/`; the old shared `scout/data/` until `yt channel migrate`), and it is not committed. Every score is frozen there, with a version of the numbers it used (any weight or threshold change, including the competition minimum, the staleness days, the breakout factor and the generic-word list, gives a new version). `/yt:verdict <id> taken` marks the pick, and undoing that verdict unmarks it.
 - `/yt:start` links the report in the new video's `video.json` (`idea.report`), and `/yt:hook` starts from the idea's searches.
 
 Comparing forecasts with real results (a 28-day reading in `yt measure`) and the proposals to change the numbers come in step 2 (`workspace/features/idea-score/spec.md`).

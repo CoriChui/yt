@@ -11,6 +11,6 @@ Arguments: $ARGUMENTS
 
 In a video folder, run `yt shipped <video id or link>`. It links the folder's pitch through the scout, writes `measure/shipped.json`, and prints when the 48 h and 7 d readings are due and its undo. Show the output.
 
-Outside a video folder, run `yt scout shipped <pitch-id> <video id or link>` and show the output.
+Outside a video folder, run (with the channel of the pitch as `<id>`, asked from the owner if unknown) `yt scout --channel <id> shipped <pitch-id> <video id or link>` and show the output.
 
 Only the owner says a video is out; never guess the video id.

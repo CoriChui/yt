@@ -23,8 +23,8 @@ keeps collecting and posts saved pitches to a Telegram forum topic.
    - Optional: `GITHUB_TOKEN` (unauthenticated GitHub search is enough), `DIGEST_MIN_RANK`, and `TZ_SCOUT`
      for the digest and weekly times (default: this machine's zone, else UTC; the pack header shows only the
      UTC offset).
-3. Build the watchlist once: `just seed-channels` (about 800 YouTube units). It writes
-   `channels/<id>/scout/channels.yaml` (in the foundation) with ~60 channels found by the discovery queries. Delete the ones that are
+3. Build the watchlist once: `just seed-channels` (about 800 YouTube units; add `--channel <id>` for a channel other than Agent Devlog). It writes
+   `channels/<id>/scout/channels.yaml` with ~60 channels found by the discovery queries. Delete the ones that are
    not in your space. It refuses to overwrite a non-empty list; `just seed-channels --force` replaces it.
 4. Check `channels/<id>/profile.md` (the channel profile and rules every pitch is held to; `yt channel path profile` prints it) and
    `channels/<id>/scout/sources.yaml` (discovery queries, subreddits, release feeds).
@@ -58,13 +58,13 @@ All of it comes from pitches saved in a session with `just add-pitches`.
 
 ## Where things are logged
 
-Everything is in `data/scout.db` (SQLite):
+Everything is in `scout.db` (SQLite) in the channel's data folder, `data/<channel id>/` (the old shared `data/` until `yt channel migrate`):
 - `quota_log`: every YouTube call and its unit cost, per Pacific day.
 - `runs`: each collector's result per pass.
 - `pitches`: every pitch with its status (`candidate`, `graded`, `dropped`, sent timestamps).
 
 ```sh
-sqlite3 data/scout.db "SELECT pacific_day, SUM(units) FROM quota_log GROUP BY 1 ORDER BY 1 DESC LIMIT 7"
+sqlite3 data/<channel id>/scout.db "SELECT pacific_day, SUM(units) FROM quota_log GROUP BY 1 ORDER BY 1 DESC LIMIT 7"
 ```
 
 ## Dated events

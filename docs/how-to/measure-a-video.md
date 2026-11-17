@@ -31,7 +31,7 @@ Each reading adds its findings to `<outputBase>/measure-notes.jsonl`: a dip or r
 
 ## Rank against our own videos
 
-Each `yt measure --label 48h|7d` also adds one row to a shared ledger, `<outputBase>/measure-ranks.jsonl`: video id, folder name, format, label, views at that reading, the reading's time, the published time and the duration. A rerun of the same label for the same video replaces its row. The ledger starts with the first video measured after this feature; there is no backfill. The code is `tools/measure/lib/rank.mjs`.
+Each `yt measure --label 48h|7d` also adds one row to a shared ledger, the channel's own file (`yt channel path ranks`): video id, folder name, format, label, views at that reading, the reading's time, the published time and the duration. A rerun of the same label for the same video replaces its row. The ledger starts with the first video measured after this feature; there is no backfill. The code is `tools/measure/lib/rank.mjs`.
 
 - Peers are the channel's own rows with the same label (48h with 48h, 7d with 7d), a duration over `measure.rank.shortMaxSec` (180 s, so Shorts are left out), known views, and a publish time earlier than this video's. A later video never changes an earlier one's mark.
 - A video is not ranked, and the output says why, when its duration or publish time is unknown, when the reading has no views, or when it is a Short. Nothing is filled in.
