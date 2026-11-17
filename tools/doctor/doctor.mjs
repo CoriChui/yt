@@ -119,7 +119,7 @@ const checks = [
   checkWhisperModel(expandHome(config.audio.model), existsSync),
   checkSfxLibrary(config, { exists: existsSync, sourcesText: existsSync(sfxSources(config)) ? readFileSync(sfxSources(config), 'utf8') : '', cueFiles: existsSync(sfxDir(config)) ? readdirSync(sfxDir(config)) : [] }),
   checkMusicLibrary(config, musicInputs(config)),
-  checkAnalytics(scoutState(config)),
+  checkAnalytics(scoutState(config), config.channel?.id),
   ...channelChecks(config.youtube),
   checkListener({ state: listenState(listenBinary(config)), swiftc: which('swiftc'), bin: listenBinary(config), darwin: process.platform === 'darwin' }),
   checkMicPermission(listenState(listenBinary(config)) === 'missing' ? null : micStatus(listenBinary(config))),
