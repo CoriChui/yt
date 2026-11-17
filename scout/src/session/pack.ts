@@ -10,6 +10,7 @@ import { newSuggestions } from '../hooks/suggest.js';
 import { recentRequests } from '../yt/comments.js';
 import { queryPitches } from '../pitch/store.js';
 import { latestVerdicts } from './verdicts.js';
+import { eventsLine } from '../events/events.js';
 import { packagingOutliers } from './outliers.js';
 
 const DAY = 86400_000;
@@ -67,6 +68,7 @@ function header(now: Date): string[] {
     `# Scout pack, ${time} (${utcOffset(now, config.tz)})`,
     '',
     `YouTube ${n(unitsUsedToday(now))}/${n(config.ytDailyBudget)} units today. ${collectors}`,
+    eventsLine(now),
   ];
 }
 

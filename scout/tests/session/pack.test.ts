@@ -67,6 +67,11 @@ describe('buildPack', () => {
     expect(pack).toContain('YouTube 0/5,000 units');
   });
 
+  it('the header lists upcoming events with days until', () => {
+    const header = buildPack(NOW).split('\n').slice(0, 4).join('\n');
+    expect(header).toMatch(/Upcoming \(60 days\): .* in \d+d/);
+  });
+
   it('the header shows the UTC offset, not the zone name', () => {
     const first = buildPack(NOW).split('\n')[0];
     expect(first).toMatch(/\(UTC\+5\)$/);
