@@ -38,14 +38,14 @@ import { slateFile } from './lib/slate.mjs';
 import { PREVIEW_CLOCK, cutStampOf, writeStamp } from './lib/stamp.mjs';
 import { PREVIEW_FPS, beatWhere, fmtTimeline, previewSpans, timelineStarts } from './lib/timeline.mjs';
 import { piecePlaces, voiceFile, voiceMixArgs, voicePlan } from './lib/voice-mix.mjs';
+import { capThreads } from '../core/lib/ffthreads.mjs';
 
 export { atempo };
 
 /** The label burned into a beat's part: its timeline time, scene and label. */
 export const previewLabel = (cut, i, starts) => `beat ${i + 1} at ${fmtTimeline(starts[i].start)}  ${[cut.beats[i].scene, cut.beats[i].label].filter(Boolean).join(' ')}`.slice(0, 90);
 
-/** Caps the encoder at 6 threads (the machine rule for every encode): `-threads 6` goes just before the output file, the last argument. */
-export const capThreads = (args) => [...args.slice(0, -1), '-threads', '6', args[args.length - 1]];
+export { capThreads };
 
 function defaultRun(args) {
   const r = spawnSync('ffmpeg', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });

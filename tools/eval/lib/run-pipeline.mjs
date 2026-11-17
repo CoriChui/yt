@@ -2,7 +2,7 @@
 // Each run is its own small project folder, <snapshot>/runs/<stamp>/: a copy of the cut and config with the output inside the
 // run, the voice and packaging folders and the OCR cache copied in. So a run never writes over another.
 import { spawnSync } from 'node:child_process'
-import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, relative, resolve, isAbsolute } from 'node:path'
 
 import { readCut } from '../../roughcut/lib/cut.mjs'
@@ -87,7 +87,8 @@ function runReplay(rep, { snapshotDir, run, config, yt, exec, ownPreview }) {
 export function runPipeline({ snapshotDir, evalDir, name, full = false, accept = null, exec = execStep, buildStepsFn, now = new Date(), busy = () => null }) {
   const historyFile = join(evalDir, 'history.jsonl')
   const row = (exit, diffs, extra = {}) => appendHistory(historyFile, { at: now.toISOString(), type: 'pipeline', name, full, diffs, exit, ...extra })
-  const refuse = (why) => {
+  const refuse = (why, runFolder = null) => {
+    if (runFolder) rmSync(runFolder, { recursive: true, force: true })
     row(1, 0, { refused: why })
     return { exit: 1, lines: [`yt eval: ${why}`], diffs: [], refused: why }
   }
@@ -113,9 +114,9 @@ export function runPipeline({ snapshotDir, evalDir, name, full = false, accept =
   const { config } = loadConfig(run)
   const cutFile = join(run, 'cut.json')
   let all
-  try { all = buildStepsFn(cutFile, { config, root: run, all: true, verify: true }) } catch (e) { return refuse(`the build steps could not be made: ${e.message}`) }
+  try { all = buildStepsFn(cutFile, { config, root: run, all: true, verify: true }) } catch (e) { return refuse(`the build steps could not be made: ${e.message}`, run) }
   const lacking = (full ? FULL_STEPS : LIGHT_STEPS).filter((n) => !all.some((s) => s.name === n))
-  if (lacking.length) return refuse(`the build has no ${lacking.join(', ')} step, so the run cannot be compared`)
+  if (lacking.length) return refuse(`the build has no ${lacking.join(', ')} step, so the run cannot be compared`, run)
   const steps = evalSteps(all, { full, packaging: existsSync(join(snapshotDir, 'packaging', 'upload.json')) })
   const roots = [run, snapshotDir]
 

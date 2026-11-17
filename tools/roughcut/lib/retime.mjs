@@ -5,6 +5,7 @@ import { spawnSync } from 'node:child_process'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
+import { capThreads } from '../../core/lib/ffthreads.mjs'
 
 function run(bin, args) {
   const r = spawnSync(bin, args, { encoding: 'utf8' })
@@ -36,7 +37,7 @@ export function renderSpeed(beat, src, dir) {
   const args = ['-v', 'error', '-ss', String(beat.inSec), '-t', String(beat.durSec), '-i', src, '-vf', `setpts=(PTS-STARTPTS)/${beat.speed},fps=${fps}`]
   if (audio) args.push('-af', atempo(beat.speed), '-c:a', 'aac', '-b:a', '192k')
   args.push('-c:v', 'libx264', '-crf', '14', '-preset', 'fast', '-pix_fmt', 'yuv420p', '-y', `${out}.part.mp4`)
-  run('ffmpeg', args)
+  run('ffmpeg', capThreads(args))
   fs.renameSync(`${out}.part.mp4`, out)
   return out
 }

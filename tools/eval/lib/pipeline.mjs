@@ -69,7 +69,10 @@ export function readReplays(snapshotDir) {
   let json
   try { json = JSON.parse(text) } catch (e) { throw new Error(`replays.json is not valid JSON: ${e.message}`) }
   const list = Array.isArray(json) ? json : json?.replays ?? []
+  const seen = new Set()
   for (const r of list) {
+    if (seen.has(r?.id)) throw new Error(`replays.json: duplicate replay id "${r.id}"`)
+    seen.add(r?.id)
     if (!/^[a-z0-9][a-z0-9-]*$/.test(r?.id ?? '') || typeof r.cutFile !== 'string' || !r.cutFile || !Array.isArray(r.beats) || !r.beats.length || !r.beats.every(Number.isInteger) || typeof r.expectRule !== 'string' || !r.expectRule || (r.preview !== undefined && (typeof r.preview !== 'string' || !r.preview))) {
       throw new Error(`replays.json: each replay needs id (lowercase, digits, dashes), cutFile, beats (whole numbers) and expectRule (preview is optional); bad entry: ${JSON.stringify(r)}`)
     }
@@ -132,12 +135,14 @@ export function compareRuns(baseline, current) {
   }
   // a replay that passed in the saved good run and fails now; a new replay that fails is a difference too
   const bR = new Map((baseline.replays ?? []).map((r) => [r.id, r]))
+  const cR = new Map((current.replays ?? []).map((r) => [r.id, r]))
   for (const r of current.replays ?? []) {
     const b = bR.get(r.id)
-    if (r.pass !== false || b?.pass === false) continue
     const times = (r.at ?? []).join(', ')
-    diffs.push({ kind: 'replay', what: `replay "${r.id}" ${b ? 'passed in the baseline and fails now' : 'fails (not in the baseline)'}: ${r.why}${times ? ` (beats at ${times})` : ''}`, ...(r.at?.length ? { at: r.at[0] } : {}) })
+    if (r.pass === false && b?.pass !== false) diffs.push({ kind: 'replay', what: `replay "${r.id}" ${b ? 'passed in the baseline and fails now' : 'fails (not in the baseline)'}: ${r.why}${times ? ` (beats at ${times})` : ''}`, ...(r.at?.length ? { at: r.at[0] } : {}) })
+    else if (r.pass === null && b?.pass === true) diffs.push({ kind: 'replay', what: `replay "${r.id}" passed in the baseline and did not run now: ${r.why}`, ...(b.at?.length ? { at: b.at[0] } : {}) })
   }
+  for (const [id, b] of bR) if (b.pass === true && !cR.has(id)) diffs.push({ kind: 'replay', what: `replay "${id}" passed in the baseline and is missing now`, ...(b.at?.length ? { at: b.at[0] } : {}) })
   for (const s of baseline.steps) if (!cSteps.has(s.name)) diffs.push({ kind: 'step', what: `${s.name} did not run (it did in the baseline)` })
 
   if ((baseline.gate ?? null) !== (current.gate ?? null)) diffs.push({ kind: 'gate', what: `the gate was ${baseline.gate ?? 'not run'} and is now ${current.gate ?? 'not run'}` })

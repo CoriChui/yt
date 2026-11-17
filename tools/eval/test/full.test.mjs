@@ -207,8 +207,50 @@ test('a replay with no preview to check is not run: pass null, never a fail, and
   const nullRun = runResult({ replays: [{ id: 'a', pass: null, why: 'not run: no preview', at: [] }] })
   assert.deepEqual(compareRuns(nullRun, nullRun), [])
   const failing = runResult({ replays: [{ id: 'a', pass: false, why: 'x', at: [] }] })
-  assert.deepEqual(compareRuns(runResult({ replays: [{ id: 'a', pass: true, why: 'ok', at: [] }] }), nullRun), [])
+  const lost = compareRuns(runResult({ replays: [{ id: 'a', pass: true, why: 'ok', at: ['0:05.0'] }] }), nullRun)
+  assert.equal(lost.length, 1)
+  assert.equal(lost[0].kind, 'replay')
+  assert.match(lost[0].what, /"a" passed in the baseline and did not run now: not run: no preview/)
+  const lostGone = compareRuns(runResult({ replays: [{ id: 'a', pass: true, why: 'ok', at: ['0:05.0'] }] }), runResult({}))
+  assert.equal(lostGone.length, 1)
+  assert.match(lostGone[0].what, /"a" passed in the baseline and is missing now/)
+  assert.equal(lostGone[0].at, '0:05.0')
+  assert.deepEqual(compareRuns(runResult({ replays: [{ id: 'a', pass: null, why: 'n', at: [] }] }), runResult({})), [], 'a replay that never passed is not lost')
   assert.equal(compareRuns(nullRun, failing).length, 1)
+})
+
+test('replays.json with a repeated id is refused with one yt eval line', () => {
+  const f = fixture()
+  const one = { id: 'dup', cutFile: 'old-cut.json', beats: [1], expectRule: 'r' }
+  fs.writeFileSync(path.join(f.snap, 'replays.json'), JSON.stringify([one, one]))
+  assert.throws(() => readReplays(f.snap), /duplicate replay id "dup"/)
+  const r = runPipeline({ snapshotDir: f.snap, evalDir: f.evalDir, name: 'ep1', full: true, buildStepsFn: () => allSteps, exec: () => ({ ok: true, output: '' }) })
+  assert.equal(r.exit, 1)
+  assert.equal(r.lines.length, 1)
+  assert.match(r.lines[0], /^yt eval: .*duplicate replay id "dup"/)
+})
+
+test('a refusal after the run folder was made removes it and still writes its history row', () => {
+  for (const buildStepsFn of [() => allSteps.filter((s) => s.name !== 'story'), () => { throw new Error('boom') }]) {
+    const f = fixture()
+    const r = runPipeline({ snapshotDir: f.snap, evalDir: f.evalDir, name: 'ep1', buildStepsFn, exec: () => ({ ok: true, output: '' }) })
+    assert.equal(r.exit, 1)
+    assert.ok(!fs.existsSync(path.join(f.snap, 'runs')) || fs.readdirSync(path.join(f.snap, 'runs')).length === 0, 'no orphan run folder')
+    assert.equal(readHistory(path.join(f.evalDir, 'history.jsonl')).length, 1)
+  }
+})
+
+test('the CLI refuses a run while another heavy job runs, naming it: exit 1, one yt eval line', () => {
+  const f = fixture()
+  fs.writeFileSync(path.join(f.dir, 'video.json'), JSON.stringify({ slug: 'x', title: 'x', pitch: { id: 'x' }, paths: { outputBase: f.dir } }))
+  const bin = path.join(f.dir, 'bin')
+  fs.mkdirSync(bin)
+  fs.writeFileSync(path.join(bin, 'ps'), '#!/bin/sh\necho " 4242 1 310.0 /usr/local/bin/ffmpeg"\n', { mode: 0o755 })
+  const r = spawnSync(process.execPath, [entry, 'pipeline'], { cwd: f.dir, encoding: 'utf8', env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}` } })
+  assert.equal(r.status, 1, r.stdout + r.stderr)
+  assert.match(r.stderr, /^yt eval: another heavy job is running \(ffmpeg 4242\)/)
+  assert.equal(r.stderr.trim().split('\n').length, 1)
+  assert.equal(r.stdout, '')
 })
 
 test('a light run does not run replays', () => {

@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { capThreads } from '../../core/lib/ffthreads.mjs';
 
 // look: config "captions" { width, height, fps, style }. style is a libass force_style string; libass
 // sizes are in a 288-line space (13 is about 49 px on 1080), with a box behind the text for reading
@@ -41,7 +42,7 @@ export function captionOverlay(srt, sec, look, out = srt.replace(/\.srt$/i, '') 
   if (fs.existsSync(out) && fs.existsSync(keyFile) && fs.readFileSync(keyFile, 'utf8') === key) return { ...info, fresh: false };
   const part = out.replace(/\.mov$/, '.part.mov');
   fs.mkdirSync(path.dirname(out), { recursive: true }); // a video with no output yet has no folder for it
-  const r = spawnSync('ffmpeg', captionArgs(srt, part, sec, look), { encoding: 'utf8' });
+  const r = spawnSync('ffmpeg', capThreads(captionArgs(srt, part, sec, look)), { encoding: 'utf8' });
   if (r.status !== 0) throw new Error(`ffmpeg (captions): ${(r.stderr || '').trim().split('\n').slice(-3).join('\n')}`);
   fs.renameSync(part, out);
   fs.writeFileSync(keyFile, key);
