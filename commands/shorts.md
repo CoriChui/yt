@@ -33,11 +33,11 @@ Read before you draft: the Short's `cut.json`, the long video's `cut.json` (`pea
    - Designed shots are redrawn from their data, never ported from the long video. Card and Lines are not offered.
    - Footage may reach past the long cut's seconds into a real recording of the same moment, in real order, with `reach: { "moment": "<one line>" }` on the beat.
 
-4. **The motion list.** Write `shorts/<name>/motion.json`: one `Short` shot, its pieces per beat with times from the beat's start, and the key phrases as `type` lines. The look comes from `shorts.style`. Run `yt cut focus shorts/<name>/cut.json` first so every footage beat has its vertical render.
+4. **The motion list.** Write `shorts/<name>/motion.json`: one `Short` shot, its pieces per beat with times from the beat's start, and the key phrases as `type` lines. The look comes from `shorts.style`. Run `yt cut focus shorts/<name>/cut.json` first so every footage beat has its vertical render. `yt build` then renders the Short scene itself (the `short-render` step, once per build, kept when current); to make or refresh it alone: `yt motion render shorts/<name>/motion.json --only <shot name>`.
 
 5. **Self-checks, before the owner sees anything.**
    - `yt cut lint shorts/<name>/cut.json` with no errors.
-   - `yt build shorts/<name>/cut.json` for the draft render and the Shorts QA rules. Read every warning, fix or explain it.
+   - `yt build shorts/<name>/cut.json` for the draft render (the Short scene first, then the preview that plays it) and the Shorts QA rules. QA flags a missing or stale Short render (`shorts-render`). Read every warning, fix or explain it.
    - `yt cut qa shorts/<name>/cut.json --final` for the privacy pass. Its leak scan reads every frame the picture changes in, which is more than the 3 to 4 frames a second this step needs.
    - Your own read of one still a second, cut from the preview in the Short's output folder (`ffmpeg -threads 6 -i <preview> -vf fps=1 <tmp>/s%03d.png`, under `taskpolicy -c background`). Check: every word is backed by the record, the hook claims no more than the record, no tiny subject in a big box, the built thing is the last thing seen.
 

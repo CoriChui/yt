@@ -60,6 +60,10 @@ export function buildSteps(cutFile, { config, root, final = false, all = false, 
   steps.push({ name: 'picture', argv: [YT, 'audio', 'picture', cutFile] })
   // the start of each script word per motion shot, for the scenes' `times` prop (yt audio times; one line when there is no voice)
   steps.push({ name: 'times', argv: [YT, 'audio', 'times', cutFile] })
+  // a Short's one Short scene renders once per build, before the timeline cuts it and the preview plays it; the render's own
+  // key keeps a current one, and it takes the shared render lock (yt motion render)
+  const shortShot = config.short ? motionListFor(cutFile, root)?.list?.shots?.find(s => s.composition === 'Short') : null
+  if (shortShot) steps.push({ name: 'short-render', argv: [YT, 'motion', 'render', motionListFor(cutFile, root).file, '--only', shortShot.name, ...(final ? ['--final'] : [])] })
   steps.push(
     { name: 'timeline', argv: y('timeline', cutFile, '--focus') },
     { name: 'preview', argv: y('preview', cutFile, '--focus') },
