@@ -30,8 +30,8 @@ export function shortRender({ config, root, file, raw }, { keysOf = renderKeys }
   const out = found.list.out ? path.resolve(path.dirname(found.file), expandHome(found.list.out)) : path.join(config.paths.output, 'motion')
   const keys = keysOf(found.file)?.[shot.name] ?? null
   const pick = pickRender(path.join(out, `${shot.name}.mp4`), keys && !keys.refused ? keys : null)
-  if (!pick) return { shot, file: null, stale: true, focus: null }
-  if (pick.stale) return { shot, file: pick.file, stale: true, focus: null }
+  if (!pick) return { shot, list: found.file, file: null, stale: true, focus: null }
+  if (pick.stale) return { shot, list: found.file, file: pick.file, stale: true, focus: null }
   const focus = Object.fromEntries(shortTiming(raw, raw.fps ?? config.timeline.fps).map((t, i) => [`focus-${i}`, { file: pick.file, inSec: t.start }]))
-  return { shot, file: pick.file, stale: false, focus }
+  return { shot, list: found.file, file: pick.file, stale: false, focus }
 }

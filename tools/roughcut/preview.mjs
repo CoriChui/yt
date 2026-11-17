@@ -20,6 +20,7 @@
 import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import { expandHome } from '../core/lib/project.mjs';
 import { isRecording } from '../../hooks/lib/context.mjs';
 import os from 'node:os';
 import path from 'node:path';
@@ -34,6 +35,9 @@ import { memeBeatGains } from './lib/meme-levels.mjs';
 import { musicBed } from './lib/music.mjs';
 import { atempo } from './lib/retime.mjs';
 import { backdropOf, edgeHex } from '../motion/lib/backdrop.mjs';
+import { shortCaptionOverlay, shortSpine } from './lib/captions.mjs';
+import { shortRender } from './lib/short-render.mjs';
+import { shortCaptionsJson } from '../audio/lib/chunks.mjs';
 import { slateFile } from './lib/slate.mjs';
 import { PREVIEW_CLOCK, cutStampOf, writeStamp } from './lib/stamp.mjs';
 import { PREVIEW_FPS, beatWhere, fmtTimeline, previewSpans, timelineStarts } from './lib/timeline.mjs';
@@ -43,6 +47,12 @@ export { atempo };
 
 /** The label burned into a beat's part: its timeline time, scene and label. */
 export const previewLabel = (cut, i, starts) => `beat ${i + 1} at ${fmtTimeline(starts[i].start)}  ${[cut.beats[i].scene, cut.beats[i].label].filter(Boolean).join(' ')}`.slice(0, 90);
+
+/** A Short's word-caption overlay (the one the timeline uses, same file and key), or null before yt audio captions made captions.json. */
+function shortCaptions({ root, config, file, sec, out }) {
+  const json = shortCaptionsJson(path.resolve(root, expandHome(config.captions?.srt ?? 'captions.srt')));
+  return fs.existsSync(json) ? shortCaptionOverlay(json, sec, config, out, { spine: shortSpine(file, root) }) : null;
+}
 
 function defaultRun(args) {
   const r = spawnSync('ffmpeg', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
@@ -78,7 +88,7 @@ export function previewSize({ width, height }, side = 1080) {
   return { width: side, height: Math.round((side * height) / width / 2) * 2 };
 }
 
-export function preview({ root = null, config, file: listFile, raw }, { out = null, useFocus = false, height = 1080, pictureFor = null, voiceOverride = null, libraryCues = true, musicBed: withMusic = true, voiceless = false, run = defaultRun, recording = () => isRecording(config, root ?? path.dirname(listFile)) } = {}) {
+export function preview({ root = null, config, file: listFile, raw }, { out = null, useFocus = false, height = 1080, pictureFor = null, voiceOverride = null, libraryCues = true, musicBed: withMusic = true, voiceless = false, short: shortGiven, captions: captionsGiven, run = defaultRun, recording = () => isRecording(config, root ?? path.dirname(listFile)) } = {}) {
   if (recording()) throw new Error('OBS is recording; this makes pictures and sound with ffmpeg and would make the recording stutter. Run it after yt rec stop.');
   const cut = readCut(raw, { config });
   const starts = timelineStarts(cut);
@@ -98,11 +108,17 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
   const needsPeak = cut.sfx?.length || cut.beats.some((b) => b.meme !== undefined);
   const voicePeak = needsPeak && voiceSrc ? peakDb(voiceSrc) : null;
   const memes = memeBeatGains(cut, { config, voicePeak });
+  // A Short plays its one Short render beat by beat, with its word captions on top: the picture that ships, not each beat's own
+  // render. A Short render that is missing or not current is refused with the command that makes it.
+  const short = shortGiven !== undefined ? shortGiven : portrait && config.short ? shortRender({ root, config, file: listFile, raw }) : null;
+  if (short && !short.focus) throw new Error(`the Short render of ${short.shot.name} is ${short.file ? 'not current' : 'not made yet'}; run yt motion render ${short.list ?? "<the Short's motion.json>"} first`);
+  const overlay = !short ? null : captionsGiven !== undefined ? captionsGiven : shortCaptions({ root, config, file: listFile, sec: starts.at(-1)?.end ?? 0, out: path.join(DIR, 'captions-overlay.mov') });
+  const overlayKey = overlay && fs.existsSync(`${overlay.file}.key`) ? fs.readFileSync(`${overlay.file}.key`, 'utf8') : '';
   const files = [];
   cut.beats.forEach((b, i) => {
     // a draft's picture for this beat (a shot's render or still) is read like a focus render: from 0, for the beat's length.
     // It is asked for every beat, a placeholder included, and wins over the slate.
-    const picture = pictureFor ? pictureFor(i, b) : null;
+    const picture = short ? short.focus[`focus-${i}`] : pictureFor ? pictureFor(i, b) : null;
     if (picture && !fs.existsSync(picture.file)) throw new Error(`${beatWhere(cut, i, starts)}: its picture file is missing: ${picture.file}`);
     // a placeholder with no picture plays its slate, made by yt cut timeline
     const slate = !picture && b.kind === 'placeholder' ? slateFile(path.join(config.paths.output, 'slates'), b, cut, config.look.motion?.backdrop ?? {}) : null;
@@ -114,20 +130,24 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
     // so the part is always exactly its frames long, in picture and in sound, and the beats after it never move
     // a still holds for the whole beat; read once it would be one frame and the part would come out about 1 s
     const still = !!picture && /\.(png|jpe?g)$/i.test(src);
-    const { inSec, readSec, speed } = previewInput(b, focused);
+    const read = previewInput(b, focused);
+    const { readSec, speed } = read;
+    const inSec = picture?.inSec ?? read.inSec;
     const { len, frames } = spans[i];
     const samples = Math.round(len * 48000);
     const label = previewLabel(cut, i, starts);
     const memeGain = memes.gains[i] ?? 0;
-    const key = segmentKey([src, fs.statSync(src).mtimeMs, inSec, readSec, speed, label, height, 'pad2', 'frames', frames, b.mute || picture ? 'mute' : '', ...(still ? ['loop'] : []), ...(memeGain ? ['meme', memeGain] : []), ...(portrait ? ['portrait', width, h] : [])]);
+    const key = segmentKey([src, fs.statSync(src).mtimeMs, inSec, readSec, speed, label, height, 'pad2', 'frames', frames, ...(short ? ['short', overlayKey, starts[i].start] : []), b.mute || picture ? 'mute' : '', ...(still ? ['loop'] : []), ...(memeGain ? ['meme', memeGain] : []), ...(portrait ? ['portrait', width, h] : [])]);
     const part = path.join(parts, `${key}.mov`);
     if (!fs.existsSync(part)) {
-      const v = `setpts=(PTS-STARTPTS)/${speed},scale=${width}:${h}:force_original_aspect_ratio=decrease:flags=lanczos,pad=${width}:${h}:(ow-iw)/2:(oh-ih)/2:color=${pad},fps=${PREVIEW_FPS},tpad=stop_mode=clone:stop_duration=${len},trim=end_frame=${frames},format=yuv420p,drawtext=text='${drawtextEscape(label)}':x=24:y=h-th-18:fontsize=${Math.round(height / 54)}:fontcolor=0x7c7c8c:box=1:boxcolor=${pad}@0.7:boxborderw=8`;
+      const v = `setpts=(PTS-STARTPTS)/${speed},scale=${width}:${h}:force_original_aspect_ratio=decrease:flags=lanczos,pad=${width}:${h}:(ow-iw)/2:(oh-ih)/2:color=${pad},fps=${PREVIEW_FPS},tpad=stop_mode=clone:stop_duration=${len},trim=end_frame=${frames},format=yuv420p${short ? '' : `,drawtext=text='${drawtextEscape(label)}':x=24:y=h-th-18:fontsize=${Math.round(height / 54)}:fontcolor=0x7c7c8c:box=1:boxcolor=${pad}@0.7:boxborderw=8`}`;
       // a draft's picture is silent: a render's own sound would play under the draft voice
       const audio = !picture && hasAudio(src) && !b.mute;
       const args = ['-v', 'error', ...(still ? ['-loop', '1', '-framerate', String(PREVIEW_FPS)] : []), '-ss', String(inSec), '-t', String(readSec), '-i', src];
       if (!audio) args.push('-f', 'lavfi', '-t', String(len), '-i', 'anullsrc=r=48000:cl=stereo');
-      args.push('-filter_complex', `[0:v]${v}[v];${audio ? `[0:a]${atempo(speed)},${memeGain ? `volume=${Number(memeGain.toFixed(2))}dB,` : ''}aresample=48000,aformat=channel_layouts=stereo,apad,atrim=end_sample=${samples}[a]` : `[1:a]apad,atrim=end_sample=${samples}[a]`}`, '-map', '[v]', '-map', '[a]');
+      const ov = short && overlay ? (args.push('-ss', String(starts[i].start), '-t', String(readSec), '-i', overlay.file), audio ? 1 : 2) : null;
+      const vgraph = ov === null ? `[0:v]${v}[v]` : `[0:v]${v}[b];[${ov}:v]scale=${width}:${h},fps=${PREVIEW_FPS},setpts=PTS-STARTPTS,format=yuva444p[o];[b][o]overlay=eof_action=pass:format=auto,format=yuv420p[v]`;
+      args.push('-filter_complex', `${vgraph};${audio ? `[0:a]${atempo(speed)},${memeGain ? `volume=${Number(memeGain.toFixed(2))}dB,` : ''}aresample=48000,aformat=channel_layouts=stereo,apad,atrim=end_sample=${samples}[a]` : `[1:a]apad,atrim=end_sample=${samples}[a]`}`, '-map', '[v]', '-map', '[a]');
       args.push('-c:v', 'libx264', '-crf', '20', '-preset', 'veryfast', '-c:a', 'pcm_s16le', '-y', part);
       run(args);
     }

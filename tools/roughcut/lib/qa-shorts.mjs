@@ -206,6 +206,21 @@ export function checkFirstFrame({ firstShare = null, cues = [], short = null, oc
   return out
 }
 
+/**
+ * shorts-render, error: a Short with a Short shot ships the picture of its Short render, so that render must exist and be
+ * current, and the preview (which QA reads) must be made after it. render: shortRender's answer (null: no Short shot);
+ * previewMs and renderMs: file times in ms.
+ */
+export function checkShortRender({ render, previewMs = null, renderMs = null }) {
+  if (!render) return []
+  const flag = (evidence) => [{ beat: 1, rule: 'shorts-render', severity: 'error', evidence }]
+  const fix = `run yt motion render ${render.list ?? "<the Short's motion.json>"}`
+  if (!render.file) return flag(`the Short render of ${render.shot.name} is not made yet; ${fix}`)
+  if (render.stale) return flag(`the Short render of ${render.shot.name} is not current; ${fix}`)
+  if (previewMs !== null && renderMs !== null && previewMs < renderMs) return flag('the preview was made before the current Short render; run yt cut preview --focus')
+  return []
+}
+
 /** shorts-ends-on-result, error: the last beat shows the artifact (shows: artifact, or built), and is not a stand-in. */
 export function checkEndsOnResult(raw, short) {
   const n = raw.beats.length

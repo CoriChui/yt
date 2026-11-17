@@ -8,7 +8,7 @@ import { test } from 'node:test'
 import { loadConfig } from '../../core/lib/project.mjs'
 import { plainStyle } from '../../motion/test/helpers/styles.mjs'
 import {
-  checkCornerText, checkCropScale, checkEdgeText, checkEncode, checkEndsOnResult, checkFirstFrame, checkFollowMoves, checkFootageShare,
+  checkCornerText, checkCropScale, checkEdgeText, checkEncode, checkEndsOnResult, checkShortRender, checkFirstFrame, checkFollowMoves, checkFootageShare,
   checkHoldMotion, checkIllustrationRun, checkInsetText, checkLength, checkMediaOrigin, checkNoSynthetic, checkPanelFill, checkSafeZone,
   checkTextSize, checkVoiceStart, checkWhiteFlash, shortReading,
 } from '../lib/qa-shorts.mjs'
@@ -255,8 +255,22 @@ test('shorts-encode: a review copy or export under 8 Mbps', () => {
 
 test('the Task 11 rules are known rule names and in the video-qa skill', () => {
   const skill = fs.readFileSync(new URL('../../../skills/video-qa/SKILL.md', import.meta.url), 'utf8')
-  for (const r of ['shorts-safe-zone', 'shorts-length', 'shorts-voice-start', 'shorts-first-frame', 'shorts-ends-on-result', 'shorts-crop-scale', 'shorts-text-size', 'shorts-follow-moves', 'shorts-edge-text', 'shorts-white-flash', 'shorts-inset-text', 'shorts-illustration-run', 'shorts-footage-share', 'shorts-panel-fill', 'shorts-hold-motion', 'shorts-encode']) {
+  for (const r of ['shorts-safe-zone', 'shorts-length', 'shorts-voice-start', 'shorts-first-frame', 'shorts-ends-on-result', 'shorts-crop-scale', 'shorts-text-size', 'shorts-follow-moves', 'shorts-edge-text', 'shorts-white-flash', 'shorts-inset-text', 'shorts-illustration-run', 'shorts-footage-share', 'shorts-panel-fill', 'shorts-hold-motion', 'shorts-encode', 'shorts-render']) {
     assert.ok(RULES.includes(r), `${r} in RULES`)
     assert.ok(skill.includes(`\`${r}\``), `${r} in the skill`)
   }
+})
+
+test('shorts-render: a Short with a Short shot needs a current Short render, and a preview made after it', () => {
+  const ok = { shot: { name: 'short' }, file: '/o/short.mp4', stale: false }
+  assert.deepEqual(checkShortRender({ render: ok, previewMs: 2000, renderMs: 1000 }), [])
+  assert.deepEqual(checkShortRender({ render: null, previewMs: 1, renderMs: 0 }), [])
+  const [none] = checkShortRender({ render: { shot: { name: 'short' }, list: '/m/motion.json', file: null, stale: true } })
+  assert.equal(none.rule, 'shorts-render')
+  assert.equal(none.severity, 'error')
+  assert.equal(none.evidence, 'the Short render of short is not made yet; run yt motion render /m/motion.json')
+  const [old] = checkShortRender({ render: { shot: { name: 'short' }, list: '/m/motion.json', file: '/o/short.mp4', stale: true } })
+  assert.match(old.evidence, /not current; run yt motion render \/m\/motion\.json/)
+  const [before] = checkShortRender({ render: ok, previewMs: 1000, renderMs: 2000 })
+  assert.equal(before.evidence, 'the preview was made before the current Short render; run yt cut preview --focus')
 })

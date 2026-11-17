@@ -48,9 +48,10 @@ import * as mk from './lib/qa-marks.mjs';
 import { checkPlan } from './lib/qa-plan.mjs';
 import * as px from './lib/qa-pixels.mjs';
 import {
-  CORNERS, checkCornerText, checkCropScale, checkEdgeText, checkEncode, checkEndsOnResult, checkFirstFrame, checkFollowMoves, checkFootageShare, checkHoldMotion,
+  CORNERS, checkCornerText, checkCropScale, checkEdgeText, checkEncode, checkEndsOnResult, checkShortRender, checkFirstFrame, checkFollowMoves, checkFootageShare, checkHoldMotion,
   checkIllustrationRun, checkInsetText, checkLength, checkMediaOrigin, checkNoSynthetic, checkPanelFill, checkSafeZone, checkTextSize, checkVoiceStart, checkWhiteFlash, shortReading,
 } from './lib/qa-shorts.mjs';
+import { shortRender } from './lib/short-render.mjs';
 import { shortCaptionsJson } from '../audio/lib/chunks.mjs';
 import { heroBox } from '../motion/lib/short-hero.mjs';
 import { renderHtml } from './lib/qa-report.mjs';
@@ -222,7 +223,7 @@ export function bandOnScreen(samples, t, { th, frame } = {}) {
 }
 
 /** Rules whose flags belong to the cut as a whole; a --changed run works them out again instead of carrying them over. */
-const GLOBAL_RULES = new Set(['stale-preview', 'length', 'markers', 'offline', 'gap', 'no-render', 'structure', 'continuity', 'same-graphic', 'loudness-step', 'waiver', 'hook-audio', 'voice-approved', 'banned-design-word', 'banned-voice-word', 'one-stagger', 'illustration-label', 'replayed-footage', 'card-row', 'real-footage-count', 'privacy-props', 'privacy-final', 'draft-voice-in-final', 'standin-in-final', 'shorts-no-synthetic', 'shorts-length', 'shorts-follow-moves', 'shorts-ends-on-result']);
+const GLOBAL_RULES = new Set(['stale-preview', 'length', 'markers', 'offline', 'gap', 'no-render', 'structure', 'continuity', 'same-graphic', 'loudness-step', 'waiver', 'hook-audio', 'voice-approved', 'banned-design-word', 'banned-voice-word', 'one-stagger', 'illustration-label', 'replayed-footage', 'card-row', 'real-footage-count', 'privacy-props', 'privacy-final', 'draft-voice-in-final', 'standin-in-final', 'shorts-no-synthetic', 'shorts-length', 'shorts-follow-moves', 'shorts-ends-on-result', 'shorts-render']);
 
 /**
  * The key of what a beat shows: the render's key, or for raw footage the clip, its cut and the recording
@@ -452,6 +453,11 @@ function shortsLayoutFlags(I, { cues, rows, W, H, recording, short }) {
   out.push(...checkLength(I.tlTotal, config));
   out.push(...checkVoiceStart(cues[0]?.start ?? null, { final: !!I.opts.final, config }));
   out.push(...checkEndsOnResult(I.raw, short));
+  if (short) {
+    const render = I.opts.shortRender !== undefined ? I.opts.shortRender : shortRender({ root: I.root, config, file: I.file, raw: I.raw });
+    const mtime = (f) => (f && fs.existsSync(f) ? fs.statSync(f).mtimeMs : null);
+    out.push(...checkShortRender({ render, previewMs: mtime(I.previewFile), renderMs: mtime(render?.file) }));
+  }
   out.push(...checkCropScale(planned.filter((x) => x.plan.reframe).map((x) => ({ beat: x.n, reframe: x.plan.reframe, src: recording(x.r.src) ?? { w: '?', h: '?' }, view: { w: W, h: H } })), config));
   out.push(...checkTextSize(planned.map((x) => ({ beat: x.n, props: x.plan })), config));
   out.push(...checkFollowMoves(planned.map((x) => ({ beat: x.n, props: x.plan })), short, config));
