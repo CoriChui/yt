@@ -37,7 +37,7 @@ A line moves from Testing to its stage only when two of our videos agree and the
 ## Hook
 - R6 (grade B, ADAPT): The first 10 s show the picture the thumbnail promised. Our hard limit stays 20 s for the artifact.
 - R13 (grade B, ADAPT): Open with a picture that works on mute. The first frames echo the thumbnail. The critic watches the opening with sound off.
-- R15 (grade B, ADOPT): No throat-clearing in the first 20 s: no "welcome back", no "like and subscribe", no "let's get started". Start on the result.
+- R15 (grade B, ADOPT): No throat-clearing in the first 20 s: no "welcome back", no "like and subscribe", no "let's get started". Start on the result. [yt cut story: hook-phrase]
 - R91 (grade B, ADAPT): A short preview of the end is allowed, if it is real footage and the voice says plainly it is where this ends up. No label chip.
 - R119 (grade B, ADAPT): A hook holds a promise, proof, a plan and a persona. Proof is the real run, the persona is the lane sentence, the plan is the roadmap (R61).
 - R124 (grade C, ADAPT): The hook may speak to the viewer's own question. "I" stays for the owner's decisions.

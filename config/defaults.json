@@ -19,11 +19,14 @@
     "thresholds": {
       "artifactShareWarn": 30, "artifactShareError": 20, "artifactFirstBy": 20, "goalBy": 30, "minPeaks": 3, "minPeakTypes": 2,
       "statusMaxWords": 5, "statusSentenceMaxWords": 4, "connectivesPer1000": 15, "plainFootageSec": 6, "endCardSec": 6,
-      "readBaseSec": 2, "readWordsPerSec": 3
+      "readBaseSec": 2, "readWordsPerSec": 3, "hookPhraseSec": 20
     },
     "why": {
-      "connectivesPer1000": "15 is a warning floor, not a target: comparable scripts run 25 to 35 per 1,000 words, and a higher floor would flag cuts the owner already approved (call of 2026-11-18)"
+      "connectivesPer1000": "15 is a warning floor, not a target: comparable scripts run 25 to 35 per 1,000 words, and a higher floor would flag cuts the owner already approved (call of 2026-11-18)",
+      "hookPhrases": "R15 (grade B): the first seconds show the thing, not throat-clearing. The audit's 'welcome', 'subscribe' and 'background' are cut to phrases, because single words fire on honest lines",
+      "hookPhraseSec": "R15: the window is the 0:20 opening AGENTS.md already holds"
     },
+    "hookPhrases": ["welcome back", "welcome to", "hey guys", "in this video", "like and subscribe", "don't forget to subscribe", "let's get started", "before we start", "before we begin"],
     "connectives": ["because", "but", "so", "then", "which"],
     "bannedWords": [],
     "numberAllow": [

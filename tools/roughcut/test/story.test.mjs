@@ -338,3 +338,17 @@ test('Short thresholds: no goal beat is fine, the last beat must show the artifa
   assert.ok(short.findings.some((f) => f.rule === 'length' && f.level === 'error' && /the cut is 0:10\.0 long; a Short runs 15 to 40 s/.test(f.detail)));
   assert.ok(analyze({ beats }, { ...config.story }).findings.some((f) => f.rule === 'goal-early' && f.level === 'error'), 'the long video still needs a goal beat');
 });
+
+const withVoice = (n, voice) => { const c = good(); c.beats[n].voice = voice + ' ' + c.beats[n].voice; return c };
+
+test('hook-phrase: throat-clearing in the first 20 s is a warning that names the phrase and the time', () => {
+  const r = analyzeStory(withVoice(0, 'Welcome back.'));
+  assert.equal(lvl(r, 'hook-phrase'), 'warn');
+  assert.match(find(r, 'hook-phrase').detail, /"welcome back" at 0:00/);
+  assert.deepEqual(find(r, 'hook-phrase').beats.map((b) => b.n), [1]);
+});
+
+test('hook-phrase: curly apostrophes and capitals still match; after 20 s it is quiet', () => {
+  assert.equal(lvl(analyzeStory(withVoice(1, 'LET’S GET STARTED.')), 'hook-phrase'), 'warn');
+  assert.ok(!rules(analyzeStory(withVoice(2, 'Welcome back.'))).includes('hook-phrase'));
+});

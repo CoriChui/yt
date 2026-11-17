@@ -20,7 +20,7 @@ export const PEAKS = ['reveal', 'fail', 'twist', 'difference', 'joke', 'quote'];
 export const STORY_RULES = [
   'story-missing', 'bad-field', 'untagged', 'artifact-share', 'artifact-first', 'built-first', 'artifact-last', 'end-card',
   'ends-on-artifact', 'length', 'goal-early', 'peaks', 'status-line', 'connectives', 'number-without-picture',
-  'plain-footage-narration', 'explain-designed', 'reading-time',
+  'plain-footage-narration', 'explain-designed', 'reading-time', 'hook-phrase',
 ];
 
 import { fmtTimeline } from './timeline.mjs';
@@ -200,10 +200,16 @@ const isMotion = (b) => b.type === 'graphic';
 export const hasPointing = (b) => !!b.held || (b.fx && typeof b.fx === 'object' && POINTING_FX.some((k) => b.fx[k] !== undefined && b.fx[k] !== false && !(Array.isArray(b.fx[k]) && !b.fx[k].length)));
 
 const mmss = fmtTimeline;
+
+/** Which of the phrases a text holds: case-insensitive, on word edges, with ' and ’ alike. Returns them as written in the list. */
+export function phraseHits(text, phrases) {
+  const low = String(text ?? '').toLowerCase();
+  return (phrases ?? []).filter((p) => new RegExp(`(^|[^a-z0-9])${String(p).toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/'/g, "['’]")}(?=$|[^a-z0-9])`).test(low));
+}
 const pct = (x) => Math.round(x * 10) / 10;
 
 /** Checks the story of a cut list. Returns { stats, findings }; each finding is { rule, level, beats: [{n, start, label}], detail }. */
-export function analyzeStory(cut, { thresholds = {}, connectives = [], starts = null, numberAllow = [], shownText = {}, readText = {} } = {}) {
+export function analyzeStory(cut, { thresholds = {}, connectives = [], starts = null, numberAllow = [], shownText = {}, readText = {}, hookPhrases = [] } = {}) {
   const allowRes = numberAllowRes(numberAllow);
   const story = cut.story ?? {};
   const T = { ...thresholds, ...(story.thresholds ?? {}) };
@@ -331,6 +337,12 @@ export function analyzeStory(cut, { thresholds = {}, connectives = [], starts = 
 
   // 7 connectives
   if (wordsTotal && connRate < T.connectivesPer1000) add('connectives', 'warn', `${connRate} ${connectives.join('/')} per 1,000 spoken words (${connTotal} in ${wordsTotal}), wanted ${T.connectivesPer1000}`);
+
+  // 14 hook-phrase (R15): throat-clearing in the opening seconds
+  for (const b of bs) {
+    if (b.start >= T.hookPhraseSec) continue;
+    for (const p of phraseHits(b.voice, hookPhrases)) add('hook-phrase', 'warn', `"${p}" at ${mmss(b.start)} in the opening; cut it and start on the result (R15)`, [b]);
+  }
 
   // 8 number-without-picture: a number the voice says must be on screen (an error). Plain rates in numberAllow
   // ("sixty times a second") are taken out of the voice first; they need no picture.
