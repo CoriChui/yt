@@ -70,8 +70,11 @@ sqlite3 data/scout.db "SELECT pacific_day, SUM(units) FROM quota_log GROUP BY 1 
 ## Known limits
 
 - Reddit's JSON API answers 403 without OAuth, so Reddit is read through hot RSS, which has no vote
-  counts. A post counts as rising when it is new in a subreddit's top 5. Anonymous RSS is also rate
-  limited; a failed subreddit is skipped (`src/hooks/reddit.ts`).
+  counts. A post counts as rising when it is new in a subreddit's top 5. Anonymous RSS allows one
+  request per minute per IP (the next one gets 429), so all subreddits are read in one combined request
+  (`/r/a+b+c/hot/.rss`). The pack header shows `reddit partial (...)` when some subreddit gave no posts and
+  `reddit failed (...)` with the reason (429, 403, unreadable) when the request failed (`src/hooks/reddit.ts`).
+  A session scout right after a scheduled pass can hit the 429; wait a minute and run it again.
 - Some lab sites have no RSS feed; their releases reach the scout through Hacker News and the
   Simon Willison feed.
 - Pitch dedup matches the `duplicateOf` id a pitch names, else an exact title from the last 30 days, so a

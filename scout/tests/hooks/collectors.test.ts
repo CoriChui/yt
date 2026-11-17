@@ -35,14 +35,39 @@ describe('collectors', () => {
     expect(s[1].url).toBe('https://news.ycombinator.com/item?id=2');
   });
 
-  it('reddit reads hot RSS by position and keeps going when one subreddit fails', async () => {
-    const atom = `<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"><title>r</title>
-      <entry><id>t3_p1</id><title>First</title><link href="https://www.reddit.com/r/singularity/comments/p1/first/"/><updated>2026-11-04T10:00:00+00:00</updated></entry>
-      <entry><id>t3_p2</id><title>Second</title><link href="https://www.reddit.com/r/singularity/comments/p2/second/"/><updated>2026-11-04T09:00:00+00:00</updated></entry>
-    </feed>`;
-    stubFetch(new Response('blocked', { status: 403 }), new Response(atom, { status: 200 }));
-    const s = await collectReddit(sources, { delayMs: 0 });
-    expect(s.map((x) => [x.id, x.score])).toEqual([['reddit:singularity:t3_p1', 25], ['reddit:singularity:t3_p2', 24]]);
+  const entry = (sub: string, id: string, title: string) =>
+    `<entry><id>t3_${id}</id><title>${title}</title><category term="${sub}" label="r/${sub}"/><link href="https://www.reddit.com/r/${sub}/comments/${id}/x/"/><updated>2026-11-04T10:00:00+00:00</updated></entry>`;
+  const atom = (...entries: string[]) => new Response(`<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"><title>r</title>${entries.join('')}</feed>`, { status: 200 });
+
+  // Reddit allows one unauthenticated request per minute per IP (429 on the second), so all subs go in one multireddit request.
+  it('reddit asks once for all subreddits and ranks posts inside each subreddit', async () => {
+    const f = stubFetch(atom(entry('singularity', 'p1', 'First'), entry('gamedev', 'g1', 'G one'), entry('singularity', 'p2', 'Second')));
+    const s = await collectReddit(sources, { now: NOW });
+    expect(f).toHaveBeenCalledTimes(1);
+    expect(String((f.mock.calls as unknown as string[][])[0][0])).toContain('/r/gamedev+singularity/hot/.rss');
+    expect(s.map((x) => [x.id, x.score])).toEqual([
+      ['reddit:singularity:t3_p1', 25], ['reddit:gamedev:t3_g1', 25], ['reddit:singularity:t3_p2', 24],
+    ]);
+  });
+
+  it('reddit says rate limited on a 429', async () => {
+    stubFetch(new Response('slow down', { status: 429 }));
+    await expect(collectReddit(sources, { now: NOW })).rejects.toThrow(/rate limited \(429\).*one request per minute/i);
+  });
+
+  it('reddit says blocked on a 403 and unreadable on a bad body', async () => {
+    stubFetch(new Response('no', { status: 403 }));
+    await expect(collectReddit(sources, { now: NOW })).rejects.toThrow(/blocked the request \(403\)/i);
+    stubFetch(new Response('<html>nope</html>', { status: 200 }));
+    await expect(collectReddit(sources, { now: NOW })).rejects.toThrow(/unreadable/i);
+  });
+
+  it('reddit reports subreddits that gave no posts as a partial note', async () => {
+    stubFetch(atom(entry('singularity', 'p1', 'First')));
+    const notes: string[] = [];
+    const s = await collectReddit(sources, { now: NOW, onNote: (n) => notes.push(n) });
+    expect(s).toHaveLength(1);
+    expect(notes).toEqual(['no posts from r/gamedev']);
   });
 
   it('github maps fresh repos by stars', async () => {
