@@ -10,7 +10,7 @@ import { lint } from '../lib/lint.mjs'
 import { cutStampOf } from '../lib/stamp.mjs'
 
 const base = loadConfig(null).config
-const lc = { ...base, paths: { ...base.paths, output: '/m/yt/tiny' } }
+const lc = { ...base, paths: { ...base.paths, output: '/m' } }
 const longRaw = { name: 'Tiny cut', fps: 30, width: 320, height: 180, media: { A: '/m/a.mp4' }, beats: [
   { label: 'Hook', src: 'A', in: 10, dur: 6 },
   { label: 'Fail', src: 'A', in: 30, dur: 8, pad: 1 },
@@ -49,14 +49,57 @@ test('a Short with no frame on its footage beats: one needs-frame problem per fo
   assert.deepEqual(r.problems.filter(w => !/needs frame/.test(w)), [])
 })
 
-test('the exact-seconds check reads pad and out the same way readCut does', () => {
+test('a span past its long beat needs reach; pad and out are read the same way readCut does', () => {
   const s = setup()
   const b = good(s.stamp)
   b.beats[1].in = 28.9 // the long beat starts at 29 (in 30 minus pad 1)
-  assert.match(problemsOf(b, s), /beat 2 "Fail" at .*runs 28\.9 to 37 s of the recording, but long beat 2 used only 29 to 38 s \(a Short uses only the exact seconds the long cut used\)/)
+  assert.match(problemsOf(b, s), /beat 2 "Fail" at .*: this beat runs 28\.9 to 37 s of \/m\/a\.mp4, past long beat 2's 29 to 38 s; say which moment it shows in reach: \{ "moment": "\.\.\." \}/)
+  b.beats[1].reach = { moment: 'the crash, same take' }
+  assert.doesNotMatch(problemsOf(b, s), /reach/)
   const w = good(s.stamp)
   w.beats[2].dur = 10.5
-  assert.match(problemsOf(w, s), /beat 3 "Win" at .*exact seconds the long cut used/)
+  assert.match(problemsOf(w, s), /beat 3 "Win" at .*past long beat 3's/)
+  const inside = good(s.stamp)
+  assert.doesNotMatch(problemsOf(inside, s), /reach/)
+})
+
+test('another real recording of the same moment needs reach too', () => {
+  const s = setup()
+  const other = good(s.stamp)
+  other.media.B = '/m/yt/tiny/b.mp4'
+  other.beats[2].src = 'B'
+  assert.match(problemsOf(other, s), /beat 3 "Win" at .*: this beat plays \/m\/yt\/tiny\/b\.mp4, not long beat 3's \/m\/a\.mp4; say which moment it shows in reach: \{ "moment": "\.\.\." \}/)
+  other.beats[2].reach = { moment: 'the win, seen from the log' }
+  assert.doesNotMatch(problemsOf(other, s), /reach|not long beat/)
+})
+
+test('reach needs a moment in words', () => {
+  const s = setup()
+  const b = good(s.stamp)
+  b.beats[1].in = 20
+  b.beats[1].reach = { moment: '  ' }
+  assert.match(problemsOf(b, s), /beat 2 "Fail" at .*past long beat 2's/)
+})
+
+test('a Short keeps real order: from never goes back', () => {
+  const s = setup()
+  const back = good(s.stamp)
+  back.beats[2].from = { beat: 1, label: 'Hook' }
+  back.beats[2].in = 11
+  back.beats[2].dur = 4
+  assert.match(problemsOf(back, s), /beat 3 "Win" at .*: from goes back to long beat 1 after long beat 2; a Short keeps real order/)
+  const same = good(s.stamp)
+  same.beats[2] = { label: 'Fail 2', src: 'A', in: 31, dur: 3, from: { beat: 2, label: 'Fail' } }
+  assert.doesNotMatch(problemsOf(same, s), /real order/)
+})
+
+test('a Short plays only original recordings and renders from real code', () => {
+  const s = setup()
+  const b = good(s.stamp)
+  b.media.D = '/Users/someone/Downloads/clip.mp4'
+  b.beats[2].src = 'D'
+  b.beats[2].reach = { moment: 'the win' }
+  assert.match(problemsOf(b, s), /media "D" is \/Users\/someone\/Downloads\/clip\.mp4, outside .*the output folder; a Short uses only the original recordings and renders from real code/)
 })
 
 test('from must name the long beat as it is now, with footage, from the same file', () => {
@@ -73,7 +116,7 @@ test('from must name the long beat as it is now, with footage, from the same fil
   const other = good(s.stamp)
   other.media.B = '/m/b.mp4'
   other.beats[2].src = 'B'
-  assert.match(problemsOf(other, s), /beat 3 "Win" at .*: this beat plays \/m\/b\.mp4, but long beat 3 plays \/m\/a\.mp4/)
+  assert.match(problemsOf(other, s), /beat 3 "Win" at .*: this beat plays \/m\/b\.mp4, not long beat 3's \/m\/a\.mp4/)
   const none = good(s.stamp)
   delete none.beats[2].from
   assert.match(problemsOf(none, s), /beat 3 "Win" at .*: every footage beat of a Short needs from: \{ "beat": <long beat number>, "label": "<its label>" \}/)

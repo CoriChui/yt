@@ -78,7 +78,9 @@ A Short's list sits at `shorts/<name>/cut.json` in the video folder. It is a nor
 ```
 
 - `short` (top level, required in a Short): `from` is the long cut, always `../../cut.json`. `fromStamp` is the long cut's stamp when the Short was planned. `candidate` is optional for now. A list with `short` anywhere else is refused.
-- `from` (per beat): `{ "beat": <long beat number>, "label": "<its label>" }`, the long beat it comes from. Every beat with a `src` needs one. The label must be the long beat's label now, the long beat must have footage, and both must play the same recording. The beat's span of the recording, read the way the build reads it (`pad`, `out`, `dur`), must sit inside the span the long beat used. A Short uses only the exact seconds the long cut used, never more (owner, 2026-11-16).
+- `from` (per beat): `{ "beat": <long beat number>, "label": "<its label>" }`, the long beat it comes from. Every beat with a `src` needs one. The label must be the long beat's label now and the long beat must have footage. The `from` beats keep real order: a beat never names an earlier long beat than the beat before it (the same one is fine).
+- `reach` (per beat, and on a stack's `bottom`): `{ "moment": "<one line>" }`. A beat may play more of the same recording than its long beat used, or another real recording of the same moment (owner, 2026-11-17). Then it says which moment it shows. Without `reach`, a beat that plays another file, or a span past the long beat's (read the way the build reads it: `pad`, `out`, `dur`), is a lint error. A stack's bottom needs its own `reach`.
+- Media in a Short: every file is an original recording (under `paths.raw`) or a render from real code (under the video's output folder). Anything else is a lint error, and the same rule runs in QA.
 - The first beat is the hook. It alone has `hookEnd: true`, and it has its hook line as `voice`.
 - Refused in a Short: a size or rate that is not `shorts.size` and `shorts.fps` (1080x1920 at 30 fps), `synthetic` on any beat (the owner reads every line, no cloned voice), and `story.thresholds` in the list.
 - Warnings: the long cut's stamp moved since the Short was planned (check every `from`).
@@ -95,7 +97,7 @@ In a portrait list (taller than wide, a Short or not) every footage beat fills t
 
 - `follow`: the window follows a target word through the beat, holding still while it stays near the middle. The target is `fx.target` or the first `verify` text. `zoom` (1 to 3) narrows the window by hand.
 - `crop`: one fixed window. Its aspect must be the view's within 1% (0.5625:1 on a full 1080x1920 frame), its width and height even.
-- `stack`: two panels, one above the other with a thin rule between, split at `shorts.look.stack.split`. The top panel is the beat itself (its own `src`, `in`, `dur`, `from`, `fx` and sound): the result. `bottom` brings its own `src`, `in` and, in a Short, `from`, and plays muted: the process. Each panel takes `crop` or `follow`; a bottom `follow` names its own `target`. Both panels play only the seconds their long beats used. `apart: "<why>"` says the panels show different moments on purpose.
+- `stack`: two panels, one above the other with a thin rule between, split at `shorts.look.stack.split`. The top panel is the beat itself (its own `src`, `in`, `dur`, `from`, `fx` and sound): the result. `bottom` brings its own `src`, `in` and, in a Short, `from`, and plays muted: the process. Each panel takes `crop` or `follow`; a bottom `follow` names its own `target`. Each panel stays inside its long beat's span unless it carries its own `reach`. `apart: "<why>"` says the panels show different moments on purpose.
 - `frame` replaces `fx.zoom`, `fx.stage` and `fx.drift`, which a portrait beat refuses.
 
 `emphasis` (per beat) is one word of the beat's `voice` line. Its caption chunk draws that word in the accent colour. A word that is not in the line is refused.

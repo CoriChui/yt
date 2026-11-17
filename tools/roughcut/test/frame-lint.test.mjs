@@ -11,7 +11,7 @@ import { viewAspect } from '../lib/short-lint.mjs'
 import { cutStampOf } from '../lib/stamp.mjs'
 
 const base = loadConfig(null).config
-const lc = { ...base, paths: { ...base.paths, output: '/m/yt/tiny' } }
+const lc = { ...base, paths: { ...base.paths, output: '/m' } }
 const longRaw = { name: 'Tiny cut', fps: 30, width: 320, height: 180, media: { A: '/m/a.mp4', B: '/m/b.mp4' }, beats: [
   { label: 'Hook', src: 'A', in: 10, dur: 6 },
   { label: 'Fail', src: 'A', in: 30, dur: 8, pad: 1 },
@@ -101,7 +101,12 @@ test('a stack bottom needs its own from and stays inside the long beat', () => {
   b.beats[1].frame = { mode: 'stack', top: { crop: [0, 0, 180, 160] }, bottom: { src: 'B', in: 30, from: { beat: 5, label: 'Log' }, follow: { target: 'ok' } } }
   assert.deepEqual(run(b, s).problems, [])
   b.beats[1].frame.bottom.in = 25
-  assert.match(problemsOf(b, s), /beat 2 "Fail" at .*: the stack bottom runs 25 to 33 s of the recording, but long beat 5 used only 30 to 38 s \(a Short uses only the exact seconds the long cut used\)/)
+  assert.match(problemsOf(b, s), /beat 2 "Fail" at .*: the stack bottom runs 25 to 33 s of \/m\/b\.mp4, past long beat 5's 30 to 38 s; say which moment it shows in reach: \{ "moment": "\.\.\." \}/)
+  b.beats[1].reach = { moment: 'the crash' }
+  assert.match(problemsOf(b, s), /the stack bottom runs 25 to 33 s/, 'the beat\'s reach does not cover its stack bottom')
+  b.beats[1].frame.bottom.reach = { moment: 'the log before the crash' }
+  assert.doesNotMatch(problemsOf(b, s), /the stack bottom runs/)
+  b.beats[1].frame.bottom.in = 30
   delete b.beats[1].frame.bottom.from
   assert.match(problemsOf(b, s), /beat 2 "Fail" at .*: the stack bottom needs from: \{ "beat": <long beat number>, "label": "<its label>" \}/)
   b.beats[1].frame.bottom = { src: 'Z', in: 1, follow: { target: 'ok' } }

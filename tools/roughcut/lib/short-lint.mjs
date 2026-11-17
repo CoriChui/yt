@@ -1,6 +1,8 @@
 // The lint rules that only apply to a Short (shorts/<name>/cut.json) or to a portrait cut. A Short is one
-// moment of the long video: every beat with a source names the long beat it comes from, and plays only the
-// exact seconds that long beat used (owner, 2026-11-16). The first beat is the hook, with its line as voice.
+// moment of the long video: every beat with a source names the long beat it comes from. It may play more of that
+// recording, or another real recording of the same moment, when it says which moment in reach (owner, 2026-11-17).
+// The beats keep real order, and every file is an original recording or a render from real code. The first beat is
+// the hook, with its line as voice.
 import fs from 'node:fs'
 import path from 'node:path'
 
@@ -10,6 +12,7 @@ import { readCut } from './cut.mjs'
 import { portraitTextProblems } from '../../motion/lib/portrait.mjs'
 import { probeCreation } from './footage-dates.mjs'
 import { rawPlacer } from './lint.mjs'
+import { mediaOutside, outsideText } from './qa-shorts.mjs'
 import { cropProblems, viewBoxes } from './reframe.mjs'
 import { cutStampOf } from './stamp.mjs'
 import { shotsByBeat } from './shot-beats.mjs'
@@ -167,6 +170,7 @@ export function shortLint(raw, { config, root, file, motion = null, probe = prob
     problems.push(`a Short needs a top-level short object: { "from": "${LONG}", "fromStamp": "<the long cut's stamp>" }`)
     return { problems, warnings, notes }
   }
+  problems.push(...mediaOutside(raw, { root, config }).map(outsideText))
   problems.push(...fromProblems(raw, { config, root, file, short, readLong, where, warnings }))
   return { problems, warnings, notes }
 }
@@ -206,19 +210,25 @@ function fromProblems(raw, { config, root, file, readLong, where, warnings }) {
   const media = (cut, key) => (cut.media?.[key] === undefined ? null : path.resolve(root, expandHome(String(cut.media[key]))))
   const problems = []
   const ctx = { longRaw, long, raw, media }
+  let last = null
   raw.beats.forEach((b, i) => {
     if (!hasSource(b)) return
     const at = where(i)
     const r = read.beats[i]
-    const own = spanProblem({ src: b.src, inSec: r.inSec, durSec: r.durSec, from: b.from }, ctx, 'this beat')
+    const own = spanProblem({ src: b.src, inSec: r.inSec, durSec: r.durSec, from: b.from, reach: b.reach }, ctx, 'this beat')
     if (own) problems.push(`${at}: ${own}`)
+    const n = b.from?.beat
+    if (Number.isInteger(n)) {
+      if (last !== null && n < last) problems.push(`${at}: from goes back to long beat ${n} after long beat ${last}; a Short keeps real order`)
+      last = Math.max(last ?? n, n)
+    }
     const bottom = b.frame?.mode === 'stack' ? b.frame.bottom : null
     if (bottom && bottom.src in (raw.media ?? {})) {
       let inSec = null
       try { inSec = parseTime(bottom.in, 'in') } catch (e) { problems.push(`${at}: the stack bottom's ${e.message}`) }
       if (inSec !== null) {
         const p = bottom.from
-          ? spanProblem({ src: bottom.src, inSec, durSec: r.durSec, from: bottom.from }, ctx, 'the stack bottom')
+          ? spanProblem({ src: bottom.src, inSec, durSec: r.durSec, from: bottom.from, reach: bottom.reach }, ctx, 'the stack bottom')
           : 'the stack bottom needs from: { "beat": <long beat number>, "label": "<its label>" }'
         if (p) problems.push(`${at}: ${p}`)
       }
@@ -227,9 +237,13 @@ function fromProblems(raw, { config, root, file, readLong, where, warnings }) {
   return problems
 }
 
-// Why one span of a Short (a beat, or a stack's bottom panel) does not play exactly seconds its long beat used, or null.
-// who: 'this beat' or 'the stack bottom', the subject of the sentence.
-function spanProblem({ src, inSec, durSec, from }, { longRaw, long, raw, media }, who) {
+const REACH = 'say which moment it shows in reach: { "moment": "..." }'
+const hasReach = (reach) => typeof reach?.moment === 'string' && reach.moment.trim() !== ''
+
+// Why one span of a Short (a beat, or a stack's bottom panel) does not fit its long beat, or null. A span that plays
+// another file or seconds past the long beat's needs reach with the moment it shows. who: 'this beat' or 'the stack
+// bottom', the subject of the sentence.
+function spanProblem({ src, inSec, durSec, from, reach }, { longRaw, long, raw, media }, who) {
   if (!from) return 'every footage beat of a Short needs from: { "beat": <long beat number>, "label": "<its label>" }'
   const n = from.beat
   const lb = longRaw.beats?.[n - 1]
@@ -237,11 +251,12 @@ function spanProblem({ src, inSec, durSec, from }, { longRaw, long, raw, media }
   if (String(lb.label ?? '') !== from.label) return `from names long beat ${n} "${from.label}", but long beat ${n} is now "${lb.label ?? ''}"`
   const lr = long.beats[n - 1]
   if (lr.kind !== 'clip') return `from names long beat ${n}, which is a placeholder with no footage`
+  if (hasReach(reach)) return null
   const mine = media(raw, src)
   const theirs = media(longRaw, lb.src)
-  if (mine !== theirs) return `${who} plays ${mine}, but long beat ${n} plays ${theirs}`
+  if (mine !== theirs) return `${who} plays ${mine}, not long beat ${n}'s ${theirs}; ${REACH}`
   const [a, z] = [inSec, inSec + durSec]
   const [c, d] = [lr.inSec, lr.inSec + lr.durSec]
-  if (a < c - SLACK || z > d + SLACK) return `${who} runs ${num(a)} to ${num(z)} s of the recording, but long beat ${n} used only ${num(c)} to ${num(d)} s (a Short uses only the exact seconds the long cut used)`
+  if (a < c - SLACK || z > d + SLACK) return `${who} runs ${num(a)} to ${num(z)} s of ${mine}, past long beat ${n}'s ${num(c)} to ${num(d)} s; ${REACH}`
   return null
 }

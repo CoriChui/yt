@@ -20,7 +20,7 @@ test('shorts-no-watermark: media under raw passes, a file in Downloads fails, na
   assert.equal(r.length, 1)
   assert.equal(r[0].beat, 2)
   assert.equal(r[0].severity, 'error')
-  assert.match(r[0].evidence, /^media "C" is .*Downloads\/clip\.mp4, outside raw, casts, voice and the output folder; a Short uses only the original recordings$/)
+  assert.match(r[0].evidence, /^media "C" is .*Downloads\/clip\.mp4, outside raw, casts, voice and the output folder; a Short uses only the original recordings and renders from real code$/)
   // a stack bottom counts as playing it
   const s = checkMediaOrigin({ media: { C: '/elsewhere/c.mp4' }, beats: [{ src: 'A' }, { src: 'A', frame: { mode: 'stack', bottom: { src: 'C' } } }] }, { root, config })
   assert.equal(s[0].beat, 2)

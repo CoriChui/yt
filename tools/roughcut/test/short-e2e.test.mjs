@@ -37,7 +37,8 @@ test('a Short build next to the long build changes none of the long video files'
   const dir = mkdtempSync(join(tmpdir(), 'yt-short-e2e-'))
   const base = join(dir, 'Movies')
   const out = join(base, 'tiny')
-  const clip = join(dir, 'clip.mp4')
+  mkdirSync(join(dir, 'raw'))
+  const clip = join(dir, 'raw', 'clip.mp4') // a Short plays only original recordings (under paths.raw)
   const ff = spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=320x180:rate=30:duration=6', '-f', 'lavfi', '-i', 'sine=f=440:d=6', '-shortest', '-pix_fmt', 'yuv420p', '-c:a', 'aac', clip])
   assert.equal(ff.status, 0, String(ff.stderr))
   const video = { slug: 'tiny', title: 'Tiny', pitch: { id: 'p' }, paths: { outputBase: base } }

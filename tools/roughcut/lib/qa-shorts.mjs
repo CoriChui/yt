@@ -14,22 +14,36 @@ const inside = (file, dir) => {
 }
 
 /**
- * shorts-no-watermark, error: every media file of the cut sits under one of config.paths.raw (the recordings, casts and
- * voice folders, against the video root) or the video's output folder. A clip saved from somewhere else could be a
- * re-upload with another platform's watermark. One flag per media key, on the first beat that plays it (else beat 1).
+ * The media of a cut that sits outside the original recordings (config.paths.raw, against the video root) and the
+ * video's output folder (the long video's, which holds every Short's output too): [{ key, file, where }]. Shared by
+ * Short lint and the shorts-no-watermark QA rule, so both read the same folders.
  */
-export function checkMediaOrigin(raw, { root, config }) {
-  const dirs = [...(config.paths.raw ?? []).map((d) => real(path.resolve(root, expandHome(d)))), real(config.paths.output)]
+export function mediaOutside(raw, { root, config }) {
+  const output = config.short?.longOutput ?? config.paths.output
+  const dirs = [...(config.paths.raw ?? []).map((d) => real(path.resolve(root, expandHome(d)))), real(output)]
   const names = [...(config.paths.raw ?? []), 'the output folder']
   const where = `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
   const out = []
   for (const [key, p] of Object.entries(raw?.media ?? {})) {
     const file = real(path.resolve(root, expandHome(String(p))))
-    if (dirs.some((d) => inside(file, d))) continue
-    const i = (raw.beats ?? []).findIndex((b) => b?.src === key || b?.frame?.bottom?.src === key)
-    out.push({ beat: i >= 0 ? i + 1 : 1, rule: 'shorts-no-watermark', severity: 'error', evidence: `media "${key}" is ${file}, outside ${where}; a Short uses only the original recordings` })
+    if (!dirs.some((d) => inside(file, d))) out.push({ key, file, where })
   }
   return out
+}
+
+/** The sentence for one media file outside the allowed folders (mediaOutside). */
+export const outsideText = ({ key, file, where }) => `media "${key}" is ${file}, outside ${where}; a Short uses only the original recordings and renders from real code`
+
+/**
+ * shorts-no-watermark, error: every media file of the cut sits under one of config.paths.raw (the recordings, casts and
+ * voice folders, against the video root) or the video's output folder. A clip saved from somewhere else could be a
+ * re-upload with another platform's watermark. One flag per media key, on the first beat that plays it (else beat 1).
+ */
+export function checkMediaOrigin(raw, { root, config }) {
+  return mediaOutside(raw, { root, config }).map((m) => {
+    const i = (raw.beats ?? []).findIndex((b) => b?.src === m.key || b?.frame?.bottom?.src === m.key)
+    return { beat: i >= 0 ? i + 1 : 1, rule: 'shorts-no-watermark', severity: 'error', evidence: outsideText(m) }
+  })
 }
 
 /** The four corner boxes (fractions of the frame) the watermark check reads: 25% wide, 12% tall. */

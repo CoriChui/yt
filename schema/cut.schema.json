@@ -549,6 +549,20 @@
               }
             }
           },
+          "reach": {
+            "type": "object",
+            "description": "In a Short: a span outside its from beat (another real recording of the moment, or seconds past the long beat) says which moment it shows.",
+            "required": [
+              "moment"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "moment": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
           "frame": {
             "description": "In a portrait cut: how the recording fills the 9:16 frame (follow a target, a fixed crop, or a stack of two panels). Rects are in recording pixels.",
             "oneOf": [
@@ -691,6 +705,20 @@
                               }
                             }
                           },
+                          "reach": {
+                            "type": "object",
+                            "description": "In a Short: a span outside its from beat (another real recording of the moment, or seconds past the long beat) says which moment it shows.",
+                            "required": [
+                              "moment"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "moment": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            }
+                          },
                           "crop": {
                             "type": "array",
                             "minItems": 4,
@@ -736,6 +764,20 @@
                                 "minimum": 1
                               },
                               "label": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            }
+                          },
+                          "reach": {
+                            "type": "object",
+                            "description": "In a Short: a span outside its from beat (another real recording of the moment, or seconds past the long beat) says which moment it shows.",
+                            "required": [
+                              "moment"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "moment": {
                                 "type": "string",
                                 "minLength": 1
                               }

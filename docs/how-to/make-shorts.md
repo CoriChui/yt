@@ -10,7 +10,7 @@ A Short is a vertical cut of one moment from the long video. It is a normal cut 
 
 The folder name is lowercase letters, digits and dashes, up to 40 characters (`fast-fail`, `first-win-2`). Any other name, with capitals, spaces or dots, is refused before anything is written. Rename the folder.
 
-The list is 1080x1920 at 30 fps (`shorts.size` and `shorts.fps` in config). Its media keys point at the same recordings as the long cut and resolve against the video folder, exactly like the long cut's.
+The list is 1080x1920 at 30 fps (`shorts.size` and `shorts.fps` in config). Its media keys point at the same recordings as the long cut and resolve against the video folder, exactly like the long cut's. A beat may play more of a recording than the long beat used, or another real recording of the same moment, when it says which moment in `reach: { "moment": "..." }`. Beats keep the real order of the long cut, and every file is an original recording or a render from real code (see `docs/reference/cut-list.md`).
 
 ## Where its files go
 
