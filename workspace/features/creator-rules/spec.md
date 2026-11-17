@@ -74,7 +74,7 @@ These are ADOPT and ADAPT clusters a script can decide, grade B or better, or gr
 |---|---|---|
 | R15 | No throat-clearing in the first beats: a word list ("welcome back", "like and subscribe", "let's get started", "before we start") on the voice lines of the first 20 s | `story.bannedWords`-style list, scoped to the hook, in `analyzeStory` |
 | R21 | Plain reading level on voice lines: sentence length and long-word share, with a warning above a set grade | new block in `analyzeStory`, numbers in `story.thresholds` |
-| R6 | The first picture the thumbnail promised appears within 10 s: warn when `artifactFirstBy` passes 10 s, keep the 20 s error | `story.thresholds` (add a warn level) |
+| R6 | The first picture the thumbnail promised appears within 10 s: warn when the artifact first shows after 10 s, next to the existing 20 s `artifact-first` warning | `story.thresholds` (add a warn level) |
 | R10 | Thumbnail words don't repeat the title: share of thumbnail words found in the title | `checkCandidates` and `checkPackaging` |
 | R12 | Thumbnail at phone size: OCR the 320x180 copy and warn when its words don't read back | `yt packaging check`, reusing the `yt motion check` OCR approach |
 | R123 | Title style: no all-caps words, no exclamation mark | `lineProblems` scoped to titles |
