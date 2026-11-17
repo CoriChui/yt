@@ -24,7 +24,7 @@ import { compareIdeas, gatherIdea, scoreIdea } from './idea/run.js';
 import type { IdeaInput } from './idea/types.js';
 
 const argv = channel.argv;
-console.log(`scout: channel ${channel.id}`);
+console.error(`scout: channel ${channel.id}`);
 const has = (flag: string) => argv.includes(flag);
 /** The arguments after a flag, up to the next flag. */
 const after = (flag: string): string[] => {
