@@ -155,3 +155,16 @@ test('a relative media path is written absolute, from the source video folder, i
   assert.deepEqual(r.manifest.files.map((e) => e.path), [want])
   assert.ok(!r.manifest.files[0].missing)
 })
+
+test('the source scratchpad.md is copied into the snapshot and noted; without one, notes.md says so', () => {
+  const f = fixture()
+  write(path.join(path.dirname(f.videoFile), 'scratchpad.md'), '## Decisions\n- one\n')
+  const dest = path.join(f.dir, '_eval', 'sp')
+  snapshot({ name: 'sp', ...f, dest })
+  assert.equal(fs.readFileSync(path.join(dest, 'scratchpad.md'), 'utf8'), '## Decisions\n- one\n')
+  assert.match(fs.readFileSync(path.join(dest, 'notes.md'), 'utf8'), /scratchpad\.md was copied/)
+  fs.rmSync(path.join(path.dirname(f.videoFile), 'scratchpad.md'))
+  snapshot({ name: 'sp', ...f, dest, replace: true })
+  assert.ok(!fs.existsSync(path.join(dest, 'scratchpad.md')), 'a replace drops the old copy')
+  assert.match(fs.readFileSync(path.join(dest, 'notes.md'), 'utf8'), /no scratchpad\.md in the source/)
+})

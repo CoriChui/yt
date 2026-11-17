@@ -62,7 +62,7 @@ export function snapshot({ name, cutFile, videoFile, audioDir, ocrCache, packagi
   delete video.paths.outputBase
 
   mkdirSync(dest, { recursive: true })
-  if (replace) for (const f of ['audio', 'packaging', 'verify', 'cut.json', 'video.json', 'manifest.json', 'notes.md']) rmSync(join(dest, f), { recursive: true, force: true })
+  if (replace) for (const f of ['audio', 'packaging', 'verify', 'scratchpad.md', 'cut.json', 'video.json', 'manifest.json', 'notes.md']) rmSync(join(dest, f), { recursive: true, force: true })
   writeJson(join(dest, 'cut.json'), cut, written)
   writeJson(join(dest, 'video.json'), video, written)
   if (audioDir) copyTree(audioDir, join(dest, 'audio'), written)
@@ -70,6 +70,13 @@ export function snapshot({ name, cutFile, videoFile, audioDir, ocrCache, packagi
     mkdirSync(join(dest, 'verify'), { recursive: true })
     copyFileSync(ocrCache, join(dest, 'verify', 'ocr-cache.json'))
     written.push(join(dest, 'verify', 'ocr-cache.json'))
+  }
+  // coverage reads the Decisions list from <root>/scratchpad.md
+  const scratchpad = join(sourceRoot, 'scratchpad.md')
+  const hasScratchpad = existsSync(scratchpad)
+  if (hasScratchpad) {
+    copyFileSync(scratchpad, join(dest, 'scratchpad.md'))
+    written.push(join(dest, 'scratchpad.md'))
   }
   const thumbnails = []
   if (packagingDir) copyTree(packagingDir, join(dest, 'packaging'), written, { textOnly: true, skipped: thumbnails })
@@ -86,6 +93,8 @@ export function snapshot({ name, cutFile, videoFile, audioDir, ocrCache, packagi
     '',
     mapped.length ? 'Changes made to the cut list in this copy:' : 'The cut list was copied as it is.',
     ...mapped.map((m) => `- ${m}`),
+    '',
+    hasScratchpad ? 'scratchpad.md was copied (the coverage step reads its Decisions list).' : 'There was no scratchpad.md in the source, so the coverage step will fail in runs of this snapshot.',
     ...(missing.length ? ['', 'Media files that were not on disk when this was frozen (not in the manifest):', ...missing.map((m) => `- ${m}`)] : []),
     '',
   ].join('\n')

@@ -29,6 +29,7 @@ function prepareRun(snapshotDir, run) {
   video.paths = { ...video.paths, output: join(run, 'out'), outputBase: join(run, 'base') }
   writeFileSync(join(run, 'video.json'), `${JSON.stringify(video, null, 2)}\n`)
   copyFileSync(join(snapshotDir, 'cut.json'), join(run, 'cut.json'))
+  if (existsSync(join(snapshotDir, 'scratchpad.md'))) copyFileSync(join(snapshotDir, 'scratchpad.md'), join(run, 'scratchpad.md'))
   for (const d of ['audio', 'packaging']) if (existsSync(join(snapshotDir, d))) symlinkSync(join(snapshotDir, d), join(run, d))
   if (existsSync(join(snapshotDir, 'verify', 'ocr-cache.json'))) copyFileSync(join(snapshotDir, 'verify', 'ocr-cache.json'), join(run, 'out', 'verify', 'ocr-cache.json'))
 }

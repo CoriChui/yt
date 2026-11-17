@@ -7,6 +7,7 @@ import test from 'node:test'
 import { FULL_STEPS, LIGHT_STEPS, compareRuns, evalSteps, formatDiff, normalize, qaFindings, runResult, storyFindings } from '../lib/pipeline.mjs'
 import { runPipeline } from '../lib/run-pipeline.mjs'
 import { parseTimeline } from '../lib/timeline-clips.mjs'
+import { loadConfig } from '../../core/lib/project.mjs'
 import { readHistory } from '../lib/history.mjs'
 
 const clip = (name, offset, duration, start = 0) => ({ name, offset, start, duration })
@@ -176,14 +177,25 @@ test('a run with no baseline exits 2 and says to accept; accept saves it; the ne
   assert.equal(rows[1].why, 'first good run')
 })
 
-test('a run keeps every output, the Resolve hand-off folder included, inside its own folder', () => {
+test('a run never writes outside its own folder, the Resolve hand-off included', () => {
   const f = snapshotFixture()
-  let seen = null
+  fs.writeFileSync(path.join(f.snap, 'scratchpad.md'), '## Decisions\n')
+  const before = new Set(fs.readdirSync(f.dir, { recursive: true }))
+  let sawScratchpad = false
   runPipeline({ snapshotDir: f.snap, evalDir: f.evalDir, name: 'ep1', buildStepsFn: () => allSteps, exec: (step, { cwd }) => {
-    seen ??= JSON.parse(fs.readFileSync(path.join(cwd, 'video.json'), 'utf8')).paths
+    // what the timeline step does: it writes next-import.lua under the config's outputBase
+    const { config } = loadConfig(cwd)
+    fs.mkdirSync(config.paths.outputBase, { recursive: true })
+    fs.writeFileSync(path.join(config.paths.outputBase, 'next-import.lua'), 'x')
+    sawScratchpad ||= fs.existsSync(path.join(cwd, 'scratchpad.md'))
     return { ok: true, output: '' }
   } })
-  assert.ok(seen.output.startsWith(f.snap) && seen.outputBase.startsWith(f.snap), JSON.stringify(seen))
+  assert.ok(sawScratchpad, 'the run folder has the scratchpad for coverage')
+  const added = fs.readdirSync(f.dir, { recursive: true }).filter((p) => !before.has(p) && fs.statSync(path.join(f.dir, p)).isFile())
+  const outside = added.filter((p) => !p.startsWith(path.join('_eval', 'ep1', 'runs')) && p !== path.join('_eval', 'history.jsonl'))
+  assert.deepEqual(outside, [])
+  assert.ok(added.some((p) => p.endsWith('next-import.lua') && p.includes('runs')))
+  assert.ok(!fs.existsSync(path.join(f.dir, 'next-import.lua')) && !fs.existsSync(path.join(f.evalDir, 'next-import.lua')))
 })
 
 test('a snapshot whose media changed exits 2 with the file, runs nothing and writes nothing', () => {
