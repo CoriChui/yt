@@ -237,7 +237,7 @@ describe('suggestedAs', () => {
 
 describe('refProblem', () => {
   const ev = {
-    idea: { slug: 's', title: 't', searches: ['a'], topic: 't', effortDays: 4, trendLifeDays: 30, pitch: {} },
+    idea: { slug: 's', title: 't', searches: ['a'], topic: 't', effortDays: 4, trendLifeDays: 30, package: { promise: 'A timer runs on the first try.', title: 'I gave an agent one page', thumbnail: 'the timer at zero', outlierWhy: 'a clear result in the title', twist: 'one page, no help' }, pitch: {} },
     sample: [{ id: 'abc' }], stats, typed: [{ search: 'a', suggestion: 'a b' }], suggestions: ['a b'],
     made: [{ url: 'https://youtu.be/m', title: 't', channel: 'c', views: 1 }],
     signals: { recent: [{ id: 'hn:9', source: 'hn', title: 't', score: 1, url: 'https://news/9' }], asks: [{ id: '1', text: 'x', likes: 1 }] },

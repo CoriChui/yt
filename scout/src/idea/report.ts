@@ -207,6 +207,14 @@ function review(s: ScoredIdea): string {
 <div class="card r"><h2>Risk</h2><p>${esc(s.judge.risk)}</p></div><div class="card b"><h2>Make it better</h2><p>${esc(s.judge.better)}</p></div></div>`;
 }
 
+/** The rough package the idea was pitched with. Evidence gathered before it was asked for has none, so the card is left out. */
+function rough(s: ScoredIdea): string {
+  const p = s.evidence.idea.package as ScoredIdea['evidence']['idea']['package'] | undefined;
+  if (!p) return '';
+  const rows: [string, string][] = [['Promise', p.promise], ['Title', p.title], ['Thumbnail', p.thumbnail], ['Why the outlier worked', p.outlierWhy], ['Our twist', p.twist]];
+  return `<div class="card"><h2>Rough package</h2><div class="kv">${rows.map(([k, v]) => `<span>${k}</span><b>${esc(v)}</b>`).join('')}</div></div>`;
+}
+
 function tail(s: ScoredIdea, cfg: IdeaConfig): string {
   const pk = (s.evidence.idea.pitch.packaging ?? {}) as { title?: string; thumbnail?: string };
   const alts = s.alternatives?.length
@@ -218,7 +226,7 @@ function tail(s: ScoredIdea, cfg: IdeaConfig): string {
 }
 
 export function renderReport(s: ScoredIdea, cfg: IdeaConfig): string {
-  const body = [header(s), outlook(s), topStats(s, cfg), parts(s), winners(s, cfg), details(s), review(s), tail(s, cfg)].join('\n');
+  const body = [header(s), outlook(s), topStats(s, cfg), parts(s), winners(s, cfg), details(s), review(s), rough(s), tail(s, cfg)].join('\n');
   return page(s.evidence.idea.title, body);
 }
 

@@ -31,7 +31,7 @@ function scored(over: Partial<ScoredIdea> = {}, title = 'An agent builds a timer
   return {
     evidence: {
       version: 1, at: '2026-11-10T12:00:00Z', dir: '/r', cheap: false,
-      idea: { slug: 'timer', title, searches: ['ai builds timer'], topic: 'ai timer', effortDays: 4, trendLifeDays: 30, pitch: { title, packaging: { title: 'I gave an agent one page', thumbnail: 'ONE PAGE' } } },
+      idea: { slug: 'timer', title, searches: ['ai builds timer'], topic: 'ai timer', effortDays: 4, trendLifeDays: 30, package: { promise: 'A timer runs on the first try.', title: 'I gave an agent one page', thumbnail: 'the timer at zero', outlierWhy: 'a clear result in the title', twist: 'one page, no help' }, pitch: { title, packaging: { title: 'I gave an agent one page', thumbnail: 'ONE PAGE' } } },
       sample: [video('a', 5000, 9), video('b', 80000, 4), video('c', 3000, 1)], stats, made: [], madeChecked: null, suggestions: ['ai timer'], typed: [{ search: 'ai timer', suggestion: 'ai timer' }],
       signals: { recent: [], asks: [], window: { total: 9, newest: '2026-11-10T00:00:00Z', asOf: '2026-11-10T12:00:00Z' } }, parts: code, outlook: growthOutlook(stats, cfg, 0), failures: {},
     },
@@ -114,6 +114,23 @@ describe('renderCompare', () => {
     expect(out).toContain('class="rank">3');
     expect((out.match(/class="n best"/g) ?? []).length).toBe(0);
     expect(out).not.toMatch(/\u2014|NaN|undefined/);
+  });
+});
+
+describe('rough package on the report', () => {
+  it('shows the five values, escaped, under a Rough package heading', () => {
+    const s = scored();
+    s.evidence.idea.package = { promise: 'A <b>timer</b> runs', title: 'T & T', thumbnail: 'zero', outlierWhy: 'clear result', twist: 'one page' };
+    const html = renderReport(s, cfg);
+    expect(html).toContain('Rough package');
+    expect(html).toContain('A &lt;b&gt;timer&lt;/b&gt; runs');
+    expect(html).toContain('T &amp; T');
+    for (const v of ['zero', 'clear result', 'one page']) expect(html).toContain(v);
+  });
+  it('an idea gathered before the package existed still renders', () => {
+    const s = scored();
+    delete (s.evidence.idea as unknown as { package?: unknown }).package;
+    expect(() => renderReport(s, cfg)).not.toThrow();
   });
 });
 
