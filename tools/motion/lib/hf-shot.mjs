@@ -20,6 +20,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 
+import { acquireRenderLock } from '../../core/lib/render-lock.mjs'
 import { atempo } from '../../roughcut/lib/retime.mjs'
 import { MotionError } from './errors.mjs'
 import { checkEngine, renderProject, writeProject } from './hf.mjs'
@@ -147,6 +148,17 @@ export async function renderHfShot({ t, still, profile, hfDir, publicDir, worker
   const frame = { ...hfFrame(t.props.format, profile), fps }
   const seconds = t.props.seconds
   guard()
+  // a video job holds the shared render lock from here: a scene's build may decode footage (ffmpeg), which is as heavy as the render.
+  // renderProject takes it again below and finds it held. A still is one frame and takes none.
+  const release = still ? () => {} : acquireRenderLock(`a render of ${t.file}`)
+  try {
+    await renderHfJob({ t, still, profile, hfDir, publicDir, workers, run, frame, fps, seconds })
+  } finally {
+    release()
+  }
+}
+
+async function renderHfJob({ t, still, profile, hfDir, publicDir, workers, run, frame, fps, seconds }) {
   const project = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-motion-hf-'))
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-motion-hf-scratch-'))
   const ext = path.extname(t.file)
