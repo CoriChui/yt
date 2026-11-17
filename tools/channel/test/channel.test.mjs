@@ -70,7 +70,8 @@ test('channelState sees data and old paths for agent-devlog', () => {
 })
 
 test('list shows story as not signed in and exits 0', () => {
-  const r = capture(['list'])
+  // nothing exists on disk as far as the data check goes, so a stray scout/data folder cannot change the line
+  const r = capture(['list'], { exists: () => false })
   assert.equal(r.code, 0, r.err)
   const lines = r.out.trim().split('\n')
   assert.match(lines.find((l) => l.startsWith('story')), /^story {2}Story \(working name\) {2}not signed in {2}no data$/)
