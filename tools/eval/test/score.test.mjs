@@ -88,3 +88,12 @@ test('a missing or unparsable output scores no-output and the second output can 
     }
   }
 })
+
+test('editor: a far beat with its keys in another order is not a change, but "4" vs 4 is', () => {
+  const b4 = { beats: [{ label: 'a', dur: 4 }, { label: 'b', dur: 4 }, { label: 'c', dur: 4 }, { label: 'd', dur: 4, src: 'x', in: 1 }] }
+  const reordered = { beats: [{ label: 'a', dur: 4 }, { label: 'c', dur: 4 }, { label: 'd', in: 1, src: 'x', dur: 4 }] }
+  const e = { kind: 'editor', expect: { beat: 'b', change: 'removed', reach: 0 } }
+  assert.equal(scoreCase({ ...e, expect: { ...e.expect, reach: 1 } }, [reordered], { before: b4, checksOk: true, lineProblems: [] }).pass, true)
+  const typed = { beats: [{ label: 'a', dur: 4 }, { label: 'c', dur: 4 }, { label: 'd', in: '1', src: 'x', dur: 4 }] }
+  assert.equal(scoreCase({ ...e, expect: { ...e.expect, reach: 1 } }, [typed], { before: b4, checksOk: true, lineProblems: [] }).pass, false)
+})

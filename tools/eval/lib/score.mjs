@@ -1,6 +1,8 @@
 // Scoring for the agent-step eval set. No judge model: every kind is a plain check on the helper's output.
 // An output that is missing or has the wrong shape scores no-output; nothing here throws.
 
+import { isDeepStrictEqual } from 'node:util'
+
 const norm = (s) => String(s ?? '').trim().toLowerCase()
 const isObj = (o) => o !== null && typeof o === 'object' && !Array.isArray(o)
 
@@ -22,7 +24,7 @@ const length = (b) => {
   const [i, o] = [Number(b.in), Number(b.out)]
   return Number.isFinite(i) && Number.isFinite(o) ? o - i : null
 }
-const sameBeat = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+const sameBeat = (a, b) => isDeepStrictEqual(a, b)
 
 function scoreEditor(expect, out, { before, checksOk }) {
   if (!isObj(out) || !Array.isArray(out.beats) || !isObj(before) || !Array.isArray(before.beats)) return null
