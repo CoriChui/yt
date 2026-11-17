@@ -60,7 +60,7 @@ The probe comes first and decides how much of episode 1 needs mapping. It is run
   - `checkManifest on an unchanged set returns empty lists`.
 - [ ] Step 3: Tests in `test/snapshot.test.mjs` on a fixture cut with two media files and one motion render: `snapshot copies the cut, the config, the voice folder and the OCR cache, and never a media file`; `mapOldCut leaves a current cut unchanged`; plus one test per rename the probe found.
 - [ ] Step 4: Implement. `eval.mjs snapshot <name> --cut <file> --video <file> [--audio <dir>] [--ocr <file>] [--packaging <dir>]` writes `<evalRoot>/<name>/` with `cut.json`, `video.json` (its `output` pointed at `<evalRoot>/<name>/out`), `audio/`, `verify/ocr-cache.json`, `manifest.json`, and `notes.md` (what was mapped). It refuses to write over an existing snapshot unless `--replace`.
-- [ ] Step 5: Run `node tools/core/run-tests.mjs tools/eval/test/` (expect all pass). Commit: "yt eval snapshot: a frozen copy of a video's cut with a manifest of its media".
+- [ ] Step 5: Run `node tools/core/run-tests.mjs 'tools/eval/test/*.test.mjs'` (the runner takes files or a quoted glob, not a folder) (expect all pass). Commit: "yt eval snapshot: a frozen copy of a video's cut with a manifest of its media".
 
 ### Task 2: The light golden run and the compare
 
@@ -101,7 +101,7 @@ The probe comes first and decides how much of episode 1 needs mapping. It is run
 
 - [ ] Step 1: Tests: `full refuses while recording`; `full refuses while another heavy job runs and names it` (`heavyOutsiders` from `tools/rec/lib/session.mjs` on a fake `ps` text); `a replay passes when its rule fires on its beats and fails naming the rule when it does not` (fake QA report); `no replays file means no replays, not an error`; in the preview test, `preview ffmpeg args carry -threads 6`.
 - [ ] Step 2: Implement: the preview's ffmpeg call gets `-threads 6` (no tool caps threads today; the owner's machine rule asks for it on every encode). `--full` runs the full steps under `taskpolicy -c background`, then each replay as `yt cut qa <cutFile> --beats <list> --gate` in the snapshot, recording pass or fail per replay in the result. Replay results are compared like findings.
-- [ ] Step 3: Run the eval tests. Commit: "yt eval pipeline --full: the preview and QA gate, and replays of glitches the owner found".
+- [ ] Step 3: Run the eval tests (`node tools/core/run-tests.mjs 'tools/eval/test/*.test.mjs'`). Commit: "yt eval pipeline --full: the preview and QA gate, and replays of glitches the owner found".
 
 ### Task 4: Cases and scoring
 
@@ -123,7 +123,7 @@ The probe comes first and decides how much of episode 1 needs mapping. It is run
 
 - [ ] Step 1: Tests in `test/cases.test.mjs`: `a case without a record is refused`; `a case with an unknown kind is refused`; the four fixtures read clean.
 - [ ] Step 2: Tests in `test/score.test.mjs`: one pass and one fail per kind; `editor fails when a beat two away changed`; `a missing or unparsable output scores no-output and the second output can still pass` (Review Focus 3); `packaging fails when a top-three title names the vendor` (inject `lineProblems`).
-- [ ] Step 3: Implement. Run the eval tests. Commit: "yt eval cases: the case format and scoring, no judge model".
+- [ ] Step 3: Implement. Run the eval tests (`node tools/core/run-tests.mjs 'tools/eval/test/*.test.mjs'`). Commit: "yt eval cases: the case format and scoring, no judge model".
 
 ### Task 5: Preparing and scoring an agent run
 
@@ -139,7 +139,7 @@ The probe comes first and decides how much of episode 1 needs mapping. It is run
 
 - [ ] Step 1: Tests: `prepare writes one folder per case with its inputs and a brief that names the output file`; `score reads output.json and output.2.json and appends one agents row with per-case results`; `the compare with the last run lists cases that went from pass to fail first`; `a kind never scored is due`; `a kind is due when its agent files changed after its last scored run` (fake `changedSince`).
 - [ ] Step 2: Implement `yt eval agents prepare [--kind <k>] [--only <id,...>]` (cases from `<evalRoot>/cases/`, run folder `<evalRoot>/runs/<YYYY-MM-DD>-<n>/`; it prints each brief path for the lead), `yt eval agents score <run>` (editor cases: copy the snapshot to a temp folder, put the output cut in, run `yt cut lint` and `yt cut story`, `checksOk` when both exit 0), and `yt eval agents due` (`changedSince` uses `git log --since`).
-- [ ] Step 3: Run the eval tests. Commit: "yt eval agents: prepare case folders, score the helpers' answers, say which kinds are due".
+- [ ] Step 3: Run the eval tests (`node tools/core/run-tests.mjs 'tools/eval/test/*.test.mjs'`). Commit: "yt eval agents: prepare case folders, score the helpers' answers, say which kinds are due".
 
 ### Task 6: The glitch log
 
@@ -150,7 +150,7 @@ The probe comes first and decides how much of episode 1 needs mapping. It is run
 - [ ] Step 1: Tests: `a row keeps the owner's words as given`; `a time not in m:ss.s is refused and nothing is written`; `outside a video folder the command refuses with one line` (Review Focus 4).
 - [ ] Step 2: Implement `yt eval glitch "<m:ss.s>" "<what>" [--owner "<words>"] [--rule <id>]` in the current video folder.
 - [ ] Step 3: Skill: in step 8 of `skills/video-qa/SKILL.md`, add after the scratchpad sentence: "Then count it: `yt eval glitch \"<timeline time>\" \"<what>\" --owner \"<the owner's words>\" --rule <rule id>`. Only glitches the owner found go in, never QA's own catches."
-- [ ] Step 4: Run the eval tests. Commit: "yt eval glitch: every glitch the owner reports is counted per video".
+- [ ] Step 4: Run the eval tests (`node tools/core/run-tests.mjs 'tools/eval/test/*.test.mjs'`). Commit: "yt eval glitch: every glitch the owner reports is counted per video".
 
 ### Task 7: The scorecard
 
@@ -167,7 +167,7 @@ Starts only after `feature/channel-profiles` is merged into main and this branch
 
 - [ ] Step 1: Tests: `a missing source gives null with a reason and the row is still written` (Review Focus 5); `workingHours drops gaps over 30 minutes`; `gate rounds count only builds whose qa step ran`; `the row carries the channel id`.
 - [ ] Step 2: Implement `yt eval card [<video folder>]`: with a folder, build and append its row and print it; without one, print `formatCards` for the channel. Tokens and session times come from the tokens tool's reader (export a small reader from `tools/tokens/tokens.mjs` if none fits; do not duplicate its parsing).
-- [ ] Step 3: Run the eval tests. Commit: "yt eval card: one scorecard row per video, nulls with reasons".
+- [ ] Step 3: Run the eval tests (`node tools/core/run-tests.mjs 'tools/eval/test/*.test.mjs'`). Commit: "yt eval card: one scorecard row per video, nulls with reasons".
 
 ### Task 8: Docs, help and the full suite
 
