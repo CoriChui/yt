@@ -107,3 +107,17 @@ test('channel.md holds the lane sentence, marked as a draft', () => {
   assert.match(t, /For curious people who don't code: watch AI agents build a real game or tool from start to finish, struggles included, and see if it works\./)
   assert.match(t, /draft/i)
 })
+
+const hypothesesText = () => readFileSync(join(FOUNDATION_ROOT, 'workspace/features/creator-rules/hypotheses.md'), 'utf8')
+const hypotheses = () => hypothesesText().split(/^(?=## H\d+: )/m).filter(p => /^## H\d+: /.test(p))
+
+test('hypotheses.md holds every TEST cluster and every provisional number, each with a measure and a promote and drop rule', () => {
+  const text = hypothesesText()
+  for (const id of [44, 46, 49, 54, 69, 70, 72, 111, 121, 135, 145]) assert.match(text, new RegExp(`Cluster: R${id}\\b`))
+  for (const k of ['promiseFirstBy', 'lixMax', 'sentenceWordsMax', 'thumbnailRepeatShare', 'outlierX', 'connectivesPer1000', 'Shorts']) assert.match(text, new RegExp(k))
+  for (const h of hypotheses()) for (const f of ['Cluster:', 'Measure:', 'Data:', 'Promote if:', 'Drop if:']) assert.ok(h.includes(f), `${h.split('\n')[0]} lacks ${f}`)
+  assert.ok(hypotheses().length >= 11 + 6 + 4)
+  assert.match(text, /two of our videos agree/)
+  assert.deepEqual(findEmDashes(text), [])
+  assert.deepEqual(findBannedWord(text), [])
+})
