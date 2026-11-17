@@ -49,7 +49,7 @@ The header shows YouTube units used today and each collector's last result.
 Refs are what a pitch cites:
 
 - `v:<videoId>`: a video the scout has seen.
-- a signal id such as `hn:41234567` or `github:1440705679`: a community, release or game-chart signal. Copy it from the pack.
+- a signal id such as `hn:41234567` or `github:1440705679`: a community, release, game-chart or Wikipedia-views signal. Copy it from the pack.
 - `q:<suggestion>`: a YouTube search suggestion, for example `q:ai builds roguelike`.
 - `c:<commentId>`: a viewer request on a breakout video.
 - `o:<videoId>`: an imported outlier-finder video. Only for `packaging.outliers`.

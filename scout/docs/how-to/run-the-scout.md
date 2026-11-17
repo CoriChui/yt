@@ -67,6 +67,31 @@ Everything is in `data/scout.db` (SQLite):
 sqlite3 data/scout.db "SELECT pacific_day, SUM(units) FROM quota_log GROUP BY 1 ORDER BY 1 DESC LIMIT 7"
 ```
 
+## Wikipedia pageviews
+
+`src/hooks/wikipedia.ts` reads daily human views for the pages listed under `wikipedia:` in
+`config/sources.yaml` from the official Wikimedia pageviews API (`per-article`, `all-access`, `user`, no key).
+It asks for the last `baselineDays` days up to yesterday (UTC). A page whose newest day is at least `minViews`,
+at least `minRatio` times its own average and at least `minZ` spreads above it becomes a signal
+(`wikipedia:<Page_name>`, title = the page name, score = that day's views). Each threshold's why is in the
+`reason` line next to it. Quiet pages emit nothing.
+
+The idea score reads these like any other signal. They match an idea by title words, count toward trend, and
+count as "other signals" in influence (the HN points part stays HN only). A flagged page shows under
+"Rising signals" in the pack. The pack header ends with `Wikipedia: N of M pages read, K jumped, F failed`.
+
+Things to know:
+- Pages are read one per second. A 200 ms pause hit 429 after about 10 calls in a live test. A 429 waits for
+  `Retry-After` (at most 30 s) and retries once.
+- A page with no data (404, a wrong name) or a series whose newest day is more than 3 days old counts as failed.
+  The collector fails only when every page failed.
+- The API is normally one day behind, so "yesterday" is the newest day; today's views are never read.
+- The request carries the scout's generic user agent (`video-idea-scout/0.1 (personal trend digest)`) with no contact
+  details. Wikimedia asks for contact details and may throttle clients without them. If that starts, add a project
+  URL (not a personal one) to `UA` in `src/hooks/types.ts`.
+- To add a topic, add the article name (underscores, as in the URL) to `pages`. Check it first with one call: a wrong
+  name shows up as a failed page in the next pack header.
+
 ## Known limits
 
 - Reddit's JSON API answers 403 without OAuth, so Reddit is read through hot RSS, which has no vote

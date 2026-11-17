@@ -34,3 +34,42 @@ feeds:
   - { name: GitHub Changelog, url: "https://github.blog/changelog/feed/", tier: normal }
 
 hnMinPoints: 100
+
+# Wikipedia pageviews (daily human views, official Wikimedia REST API, one call per page, no key).
+# A page becomes a signal when its newest day jumps against its own previous baselineDays days.
+# Page names are the article title with underscores, as in the URL. Pages here follow the channel's topics:
+# AI that builds things, AI agents, retro games and game dev, reverse engineering.
+wikipedia:
+  project: en.wikipedia
+  baselineDays: 14
+  minViews: 500
+  minRatio: 2
+  minZ: 3
+  reason: "baselineDays 14 is two full weeks so every weekday counts twice. A jump needs all three: 500+ views that day (under that a page is noise), 2x its own average, and a z-score of 3 against its own spread (the spread never counts as smaller than sqrt of the average, so a flat page does not flag on a small bump). Starting guesses until the channel's own videos show which jumps mattered."
+  pages:
+    - Large_language_model
+    - Generative_artificial_intelligence
+    - Artificial_general_intelligence
+    - AI_agent
+    - Vibe_coding
+    - Model_Context_Protocol
+    - ChatGPT
+    - OpenAI
+    - Anthropic
+    - DeepSeek
+    - Google_Gemini
+    - Artificial_intelligence_in_video_games
+    - Procedural_generation
+    - Game_engine
+    - Reverse_engineering
+    - Minecraft
+    - Doom_(1993_video_game)
+    - Tetris
+    - Pac-Man
+    - Flappy_Bird
+    - Super_Mario_Bros.
+    - Pong
+    - Snake_(video_game_genre)
+    - Roguelike
+    - Video_game_modding
+    - Speedrun

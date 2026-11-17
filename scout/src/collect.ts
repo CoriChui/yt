@@ -10,6 +10,7 @@ import { collectHn } from './hooks/hn.js';
 import { collectReddit } from './hooks/reddit.js';
 import { collectGithub } from './hooks/github.js';
 import { collectReleases } from './hooks/releases.js';
+import { collectWikipedia } from './hooks/wikipedia.js';
 import { collectGames } from './hooks/games.js';
 import { collectSuggestions } from './hooks/suggest.js';
 import { recordRun } from './out/health.js';
@@ -54,6 +55,7 @@ export async function collectAll(now: Date): Promise<CollectResult[]> {
     ['github', () => collectGithub(now)],
     ['releases', () => collectReleases(undefined, now)],
     ['games', () => collectGames(now)],
+    ['wikipedia', () => collectWikipedia(undefined, now)],
     ['own', () => syncOwnUploads()],
     ['suggest', () => collectSuggestions(now)],
   ];

@@ -15,6 +15,7 @@ vi.mock('../src/hooks/reddit.js', () => ({ collectReddit: vi.fn(async () => []) 
 vi.mock('../src/hooks/github.js', () => ({ collectGithub: vi.fn(async () => []) }));
 vi.mock('../src/hooks/releases.js', () => ({ collectReleases: vi.fn(async () => []) }));
 vi.mock('../src/hooks/games.js', () => ({ collectGames: vi.fn(async () => []) }));
+vi.mock('../src/hooks/wikipedia.js', () => ({ collectWikipedia: vi.fn(async () => []), WIKI_STATE: 'wikipedia_status' }));
 vi.mock('../src/hooks/suggest.js', () => ({ collectSuggestions: vi.fn(async () => 0) }));
 vi.mock('../src/yt/comments.js', () => ({ collectCommentRequests: vi.fn(async () => 0) }));
 vi.mock('../src/out/telegram.js', async (orig) => {
