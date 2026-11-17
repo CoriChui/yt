@@ -107,6 +107,16 @@ A Short's captions are the owner's real voice, one word at a time (`shorts.look.
 - The timeline build draws `captions.json` with the HyperFrames `Captions` scene into a transparent ProRes 4444 overlay on track V2. Each chunk sits centred in the kit's word slot (`shorts.kit.wordSlot`, x 68 to 886, y 300 to 440), under the spine when the Short shot has one. A long chunk is set smaller to fit, never under `shorts.kit.minTextPx`.
 - How the words look comes from the video's `shorts.style.captions`: `size`, `weight`, the palette `role` of the words, and `plate` (`none` for bare words, `panel` for a flat panel in the style's panel colour). With no `shorts.style` the overlay refuses, like the Short scene.
 
+## How QA reads a Short
+
+`yt cut qa` on a Short reads the 1080x1920 preview with the same rules as the long cut, sized for the portrait frame.
+
+- The caption zone is the word slot (y 300 to 440, or under the spine), not the bottom of the frame. Text that OCR finds there is flagged `caption-overlap`. A beat whose type column draws in the slot is skipped here, because the type column is meant to be there.
+- The camera plan thresholds (`qa.plan`, all the `...Px` ones) were set on 4K, so a 1080x1920 cut uses half of each.
+- A follow move that the reframe planned (`reframe.windows` with `move`) is not `camera-drift`. A pan nobody planned still is.
+- A portrait shot has no heading, so `heading-overlap` skips it.
+- `look-reference` compares a stand-in beat (no footage) with the kit's own strips, `skills/motion-craft/refs/short-type.portrait.hyperframes.json` and `short-counter.portrait.hyperframes.json`. They were cut from a render in a test style, so they compare where light and dark sit, not the look. A light-stage style may warn; that warning is provisional. Footage beats are the recording and are not compared. To cut a new strip: `node tools/roughcut/lib/ref-strip.mjs --portrait <video> <piece> <where the video came from>`.
+
 ## Not here yet
 
 `yt voice` (the booth, approve, claims, clone) works on the long cut only and refuses a Short's list for now, so a Short never writes its lines into the long video's booth state or approvals.

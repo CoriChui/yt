@@ -32,7 +32,7 @@ import { expandHome } from '../core/lib/project.mjs';
 import { errorsByRule, writeStepStats } from '../core/lib/timings.mjs';
 import { motionListFor, shotsByBeat } from './lib/shot-beats.mjs';
 import { shotView } from './lib/shot-view.mjs';
-import { qaForFrame, readSize } from './lib/qa-config.mjs';
+import { qaForCut, readSize, scalePlan } from './lib/qa-config.mjs';
 import { focusDir, focusFile, pickFocus } from './focus.mjs';
 import { readCut } from './lib/cut.mjs';
 import { readFx, privatePatterns, GLIDE_AT, GLIDE_DUR } from './lib/focus.mjs';
@@ -66,7 +66,7 @@ import { checkUnderlineRows, hexRgb, phraseLine, underlineBelow } from './lib/qa
 import { heightFlags } from './lib/qa-height.mjs';
 import { backdropFlags } from './lib/qa-backdrop.mjs';
 import { linearMoves, moveSpeeds, oneStagger, referenceFlag, stripDistance } from './lib/qa-look.mjs';
-import { readStrip, stripFile } from './lib/ref-strip.mjs';
+import { pieceOf, readStrip, stripFile } from './lib/ref-strip.mjs';
 import { checkApprovedVoice, highlightVoice, readCaptions } from './lib/qa-voice.mjs';
 import { standinProblems } from './lib/qa-standin.mjs';
 import { checkDesignWords, checkIllustrations, checkQuoteSources, checkVoiceWords } from './lib/qa-words.mjs';
@@ -248,13 +248,16 @@ export function collect({ root, config, file, raw }, opts = {}) {
   const lay = layout({ raw, config });
   // the frame the focus plans were made in: the cut's own size (which defaults to the timeline config)
   const frame = { width: lay.cut.width, height: lay.cut.height };
-  // previews and renders are read at the cut's aspect (a 16:9 cut reads exactly as configured)
-  const th = qaForFrame(config.qa, frame);
+  const motion = motionListFor(file, root)?.list ?? null;
+  // a Short's one Short shot (the kit pieces per beat); its spine moves the caption zone down
+  const shortShot = (motion?.shots ?? []).find((s) => s.composition === 'Short') ?? null;
+  // previews and renders are read at the cut's aspect (a 16:9 cut reads exactly as configured); a portrait cut's caption
+  // zone is the kit's word slot
+  const th = qaForCut(config, frame, { spine: !!shortShot?.props?.spine });
   const cutBase = path.basename(file, '.json');
   const dir = qaDir(config);
   fs.mkdirSync(dir, { recursive: true });
   const focus = focusDir(config);
-  const motion = motionListFor(file, root)?.list ?? null;
   const shots = (readJson(path.join(focus, 'shots-all.json'), null) ?? readJson(path.join(focus, 'shots.json'), { shots: [] })).shots ?? [];
   // the renders the timeline plays, for every beat (the keys of --changed need them all)
   const picks = new Map();
@@ -282,7 +285,7 @@ export function collect({ root, config, file, raw }, opts = {}) {
   const captions = path.resolve(root, expandHome(config.captions?.srt ?? 'captions.srt'));
   return {
     stamp: cutStampOf({ raw, file, root }),
-    root, config, raw, th, frame, file, cutBase, dir, focus, motion, shots, picks, keys, last, only, changed, statePath, previewFile, rules, rulesChanged,
+    root, config, raw, th, frame, file, cutBase, dir, focus, motion, shortShot, shots, picks, keys, last, only, changed, statePath, previewFile, rules, rulesChanged,
     captionsFile: captions, statePathBase: path.join(dir, `${cutBase}-qa`), ...lay, opts,
     shotFor: shotsByBeat(motion?.shots ?? [], lay.beats, raw?.media),
     sel: (b) => !only || only.has(b.n),
@@ -477,7 +480,9 @@ function planChecks(I, flag, byN) {
       /* the cut list check reports bad fx */
     }
     fxTargets.set(b.n, targets);
-    for (const f of checkPlan(props.samples, { spot: props.spot, spotAt: props.spotAt, targets: targets.length, camFrom: props.camFrom, th: th.plan, frame })) flag(b, f.rule, f.severity, f.evidence, b.start + f.t);
+    // plan pixels were tuned on 4K: a 1080x1920 plan takes half; a portrait reframe's planned follow moves are not drift
+    const moves = (props.reframe?.windows ?? []).filter((w) => w.move).map((w) => w.t);
+    for (const f of checkPlan(props.samples, { spot: props.spot, spotAt: props.spotAt, targets: targets.length, camFrom: props.camFrom, th: scalePlan(th.plan, frame), frame, moves })) flag(b, f.rule, f.severity, f.evidence, b.start + f.t);
   }
   for (const f of xt.cameraPump(beats, plans, { frame })) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
   return { plans, fxTargets };
@@ -861,20 +866,25 @@ async function designedChecks(I, flag, pixels) {
   const Z = I.th.captionZone;
   const picks = beats.flatMap((b) => [...new Set(Z.at.map((f) => frameOf(b, b.start + f * b.len - (f > 0.9 ? 0.05 : 0))))].map((k) => ({ b, k })));
   const lines = await readText(I, picks.map(({ k }) => ({ file: files[k] })));
-  const zoneRows = picks.map(({ b, k }) => ({ beat: b.n, at: k / fps, lines: linesInCaptionZone(lines.get(files[k]) ?? [], Z, I.th.pixels.labelStrip) })).filter((r) => r.lines.length);
+  // a Short beat whose type column draws in the word slot is checked against the captions by shorts-caption-type instead
+  const typeBeat = (n) => (I.shortShot?.props?.beats?.[n]?.type?.length ?? 0) > 0;
+  const zoneRows = picks.filter(({ b }) => !typeBeat(b.n)).map(({ b, k }) => ({ beat: b.n, at: k / fps, lines: linesInCaptionZone(lines.get(files[k]) ?? [], Z, I.th.pixels.labelStrip) })).filter((r) => r.lines.length);
   for (const f of checkCaptionZone(zoneRows, Z)) flag(I.beats[f.beat - 1], f.rule, f.severity, f.evidence, f.t);
   // each designed scene against the reference strip of its kind, when there is one (lib/ref-strip.mjs)
   const L = I.th.look;
+  const portrait = I.frame.height > I.frame.width;
+  // a Short's stand-in beats against the kit's own portrait strips; its footage beats are the recording, not a scene
+  const footage = new Set(beats.filter((b) => b.kind === 'clip').map((b) => b.n));
   await Promise.all(beats.map(async (b) => {
-    const shot = I.shotFor.get(b.n);
-    const file = shot ? stripFile(shot.composition, { cfg: I.th }) : null;
+    const shot = portrait ? null : I.shotFor.get(b.n);
+    const scene = portrait ? pieceOf(I.shortShot, b.n, footage) : shot?.composition;
+    const file = scene ? stripFile(scene, { cfg: I.th, portrait }) : null;
     const strip = file ? readStrip(file) : null;
-    // the reference strips are 16:9; a portrait cut skips this check until it has portrait strips
-    if (!strip || b.len < 1 || I.frame.height > I.frame.width) return;
+    if (!strip || b.len < 1) return;
     const g = await xt.clipGrayPooled(I.previewFile, b.start, b.len, L.refFrames / b.len, L.refW, L.refH);
     const samples = Array.from({ length: g.count }, (_, i) => ({ at: (i + 0.5) / g.count, gray: g.buf.subarray(i * g.n, (i + 1) * g.n), w: g.w, h: g.h }));
     if (!samples.length) return;
-    const f = referenceFlag(stripDistance(strip, samples, { cfg: I.th }), shot.composition, { cfg: I.th });
+    const f = referenceFlag(stripDistance(strip, samples, { cfg: I.th }), scene, { cfg: I.th });
     if (f) flag(b, f.rule, f.severity, f.evidence);
   }));
   // ink on the top, left and right edges, from three of the jpgs of each beat
