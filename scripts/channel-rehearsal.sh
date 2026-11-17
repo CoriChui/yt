@@ -93,14 +93,16 @@ copy_if "$SRC_MOVIES/brand" brand
 copy_if "$SRC_MOVIES/packaging-ledger.jsonl" packaging-ledger.jsonl
 copy_if "$SRC_RANKS" measure-ranks.jsonl
 
-JS="$(cat <<'JSEOF'
+# the helper goes to a file: macOS /bin/bash 3.2 can't parse a here-doc with backticks inside $( )
+JS_FILE="$SCRATCH/rehearsal-helper.mjs"
+cat > "$JS_FILE" <<'JSEOF'
 import { DatabaseSync } from 'node:sqlite'
 import { createHash } from 'node:crypto'
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-const [mode, ...args] = process.argv.slice(1)
+const [mode, ...args] = process.argv.slice(2)
 
 if (mode === 'env') {
   // key names only; every value becomes a placeholder. DATA_DIR keeps its value (a path), repointed when it names the real data folder.
@@ -183,8 +185,7 @@ if (mode === 'env') {
   console.log('old copies are gone')
 }
 JSEOF
-)"
-run_js() { node --disable-warning=ExperimentalWarning --input-type=module -e "$JS" -- "$@"; }
+run_js() { node --disable-warning=ExperimentalWarning "$JS_FILE" "$@"; }
 
 echo "== scout/.env (key names only)"
 run_js env "$SRC_ENV" "$FR/scout/.env" "$SRC_DATA" "$FR/scout/data"

@@ -66,7 +66,7 @@ function snapshot(...roots) {
   return out
 }
 
-const run = (scratch, env) => spawnSync('bash', [SCRIPT, scratch], { encoding: 'utf8', env, maxBuffer: 64 * 1024 * 1024 })
+const run = (scratch, env) => spawnSync('/bin/bash', [SCRIPT, scratch], { encoding: 'utf8', env, maxBuffer: 64 * 1024 * 1024 })
 const newScratch = () => join(realpathSync(mkdtempSync(join(tmpdir(), 'yt-rehearsal-parent-'))), 'scratch')
 
 test('the rehearsal migrates a scratch copy of fake data, prints the checks, and changes nothing outside the scratch folder', () => {
