@@ -74,12 +74,23 @@ export interface HfConfig {
   skipTags: string[];
 }
 
+export interface WikipediaConfig {
+  project: string;
+  pages: string[];
+  baselineDays: number;
+  minViews: number;
+  minRatio: number;
+  minZ: number;
+  reason: string;
+}
+
 export interface Sources {
   discoveryQueries: string[];
   subreddits: string[];
   feeds: Feed[];
   hnMinPoints: number;
   huggingface?: HfConfig;
+  wikipedia?: WikipediaConfig;
 }
 
 function readYaml(path: string): Record<string, unknown> {
@@ -95,6 +106,20 @@ export const HF_DEFAULTS: HfConfig = {
   skipTags: ['not-for-all-audiences', 'nsfw'],
 };
 
+function loadWikipedia(raw: unknown): WikipediaConfig | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const w = raw as Record<string, unknown>;
+  return {
+    project: String(w.project ?? 'en.wikipedia'),
+    pages: ((w.pages as unknown[]) ?? []).map(String),
+    baselineDays: Number(w.baselineDays ?? 14),
+    minViews: Number(w.minViews ?? 500),
+    minRatio: Number(w.minRatio ?? 2),
+    minZ: Number(w.minZ ?? 3),
+    reason: String(w.reason ?? ''),
+  };
+}
+
 export function loadSources(path = 'config/sources.yaml'): Sources {
   const y = readYaml(path);
   return {
@@ -103,6 +128,7 @@ export function loadSources(path = 'config/sources.yaml'): Sources {
     feeds: (y.feeds as Feed[]) ?? [],
     hnMinPoints: Number(y.hnMinPoints ?? 100),
     huggingface: { ...HF_DEFAULTS, ...((y.huggingface as Partial<HfConfig>) ?? {}) },
+    wikipedia: loadWikipedia(y.wikipedia),
   };
 }
 

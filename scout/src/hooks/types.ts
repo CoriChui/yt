@@ -1,6 +1,6 @@
 import { getDb } from '../db.js';
 
-export type SignalSource = 'hn' | 'reddit' | 'github' | 'release' | 'steam' | 'itch' | 'hf';
+export type SignalSource = 'hn' | 'reddit' | 'github' | 'release' | 'steam' | 'itch' | 'hf' | 'wikipedia';
 
 export interface Signal {
   id: string;

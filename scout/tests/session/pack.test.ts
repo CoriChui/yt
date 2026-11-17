@@ -90,6 +90,12 @@ describe('buildPack', () => {
     expect(first).not.toContain('GMT');
   });
 
+  it('the header says how the Wikipedia pass went, and only once it has run', () => {
+    expect(buildPack(NOW)).not.toContain('Wikipedia');
+    setState('wikipedia_status', JSON.stringify({ pages: 26, flagged: 2, failed: 1 }));
+    expect(buildPack(NOW)).toContain('Wikipedia: 25 of 26 pages read, 2 jumped, 1 failed');
+  });
+
   it('caps breakouts at 15 and rising signals at 20', () => {
     fillEverything();
     const pack = buildPack(NOW);
