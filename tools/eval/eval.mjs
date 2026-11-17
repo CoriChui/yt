@@ -2,12 +2,20 @@
 // yt eval snapshot <name> --cut <file> --video <file> [--audio <dir>] [--ocr <file>] [--packaging <dir>] [--replace]
 //   freezes a video's cut list and config into <output base>/_eval/<name>/, with a manifest of the media it uses
 //   (path, size, mtime, hash; the media itself is never copied). Refuses to write over a snapshot unless --replace.
+// yt eval pipeline [<name>] [--full] [--accept "<why>"]
+//   runs the light golden run (--full adds preview and qa, heavy) on a snapshot and compares it with its saved good run.
+//   Exit 0 same as the baseline, 1 differences, 2 the snapshot is broken or there is no baseline yet. The baseline changes only with --accept.
 // The files written: cut.json, video.json (its output pointed inside the snapshot), audio/, verify/ocr-cache.json,
 // packaging/ (text files only), manifest.json and notes.md (what was changed in the copy).
+import { spawnSync } from 'node:child_process'
 import { join, resolve } from 'node:path'
+
+import { isRecording } from '../../hooks/lib/context.mjs'
+import { heavyOutsiders } from '../rec/lib/session.mjs'
 
 import { loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs'
 import { evalRoot } from './lib/paths.mjs'
+import { runPipeline } from './lib/run-pipeline.mjs'
 import { snapshot } from './lib/snapshot.mjs'
 
 const fail = (msg) => {
@@ -48,6 +56,43 @@ if (sub === 'snapshot') {
   } catch (e) {
     fail(e.message)
   }
+} else if (sub === 'pipeline') {
+  const names = []
+  let full = false
+  let accept = null
+  for (let i = 0; i < rest.length; i++) {
+    const a = rest[i]
+    if (a === '--full') full = true
+    else if (a === '--accept') {
+      if (rest[i + 1] === undefined || rest[i + 1].startsWith('--') || !rest[i + 1].trim()) fail('--accept needs a reason in words: --accept "<why>"')
+      accept = rest[++i]
+    } else if (a.startsWith('-')) fail(`unknown option ${a}`)
+    else names.push(a)
+  }
+  const name = names[0] ?? 'ep1'
+  if (names.length > 1 || !/^[a-z0-9][a-z0-9-]*$/.test(name)) fail('usage: yt eval pipeline [<name>] [--full] [--accept "<why>"]')
+  let root = null
+  try { root = resolveProjectRoot({ cwd: process.cwd(), env: process.env }) } catch (e) { fail(e.message) }
+  const { config } = loadConfigOrExit(root, 'yt eval')
+  const evalDir = evalRoot(config)
+  const busy = () => {
+    if (isRecording(config, root)) return 'OBS is recording: a run reads the recordings and builds a timeline. Stop the recording first.'
+    if (full) {
+      const ps = spawnSync('ps', ['-A', '-o', 'pid=,ppid=,%cpu=,comm='], { encoding: 'utf8' }).stdout ?? ''
+      const heavy = heavyOutsiders(ps)
+      if (heavy.length) return `another heavy job is running (${heavy.map((p) => `${p.comm.split('/').pop()} ${p.pid}`).join(', ')}): wait for it, one heavy job at a time.`
+    }
+    return null
+  }
+  let r
+  try {
+    const { buildSteps } = await import('../roughcut/build.mjs')
+    r = runPipeline({ buildStepsFn: buildSteps, snapshotDir: join(evalDir, name), evalDir, name, full, accept, busy })
+  } catch (e) {
+    fail(e.message)
+  }
+  for (const l of r.lines) console.log(l)
+  process.exit(r.exit)
 } else {
-  fail(`usage: yt eval snapshot <name> --cut <file> --video <file> [--audio <dir>] [--ocr <file>] [--packaging <dir>] [--replace]`)
+  fail(`usage: yt eval snapshot <name> --cut <file> --video <file> [--audio <dir>] [--ocr <file>] [--packaging <dir>] [--replace] | pipeline [<name>] [--full] [--accept "<why>"]`)
 }
