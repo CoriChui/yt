@@ -16,6 +16,12 @@
 
 export const SHOWS = ['artifact', 'process', 'explain', 'card', 'person'];
 export const PEAKS = ['reveal', 'fail', 'twist', 'difference', 'joke', 'quote'];
+// Every rule id analyzeStory can raise. A test keeps this list and the add() calls in step, so a bracket in the rules can name one.
+export const STORY_RULES = [
+  'story-missing', 'bad-field', 'untagged', 'artifact-share', 'artifact-first', 'built-first', 'artifact-last', 'end-card',
+  'ends-on-artifact', 'length', 'goal-early', 'peaks', 'status-line', 'connectives', 'number-without-picture',
+  'plain-footage-narration', 'explain-designed', 'reading-time',
+];
 
 import { fmtTimeline } from './timeline.mjs';
 import { countWords, readingSec } from '../../core/lib/reading.mjs';
