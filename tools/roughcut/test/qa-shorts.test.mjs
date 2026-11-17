@@ -10,7 +10,7 @@ import { plainStyle } from '../../motion/test/helpers/styles.mjs'
 import {
   checkCornerText, checkCropScale, checkEdgeText, checkEncode, checkEndsOnResult, checkShortRender, checkFirstFrame, checkFollowMoves, checkFootageShare,
   checkHoldMotion, checkIllustrationRun, checkInsetText, checkLength, checkMediaOrigin, checkNoSynthetic, checkPanelFill, checkSafeZone,
-  checkTextSize, checkVoiceStart, checkWhiteFlash, shortReading,
+  checkCaptionType, checkTextSize, checkVoiceStart, checkWhiteFlash, shortReading,
 } from '../lib/qa-shorts.mjs'
 import { RULES, isNeverWaivable } from '../lib/qa-waivers.mjs'
 
@@ -95,6 +95,30 @@ test('shorts-safe-zone: a target outside the safe box, a target never found, cap
   const wide = { ...cfg, shorts: { ...cfg.shorts, kit: { ...cfg.shorts.kit, column: { x0: 20, x1: 886 } } } }
   const out = checkSafeZone({ items: [], cues: [{ start: 0, end: 1, words: [{ text: 'boots' }] }], short, beats: [{ n: 1, start: 0, end: 3 }], config: wide }).map((x) => x.evidence)
   assert.ok(out.includes('the type "IT BOOTS" runs to x 20, past the safe box\'s left edge (65)'), out.join('\n'))
+})
+
+test('shorts-caption-type: a caption box over a type line while both show is an error, named on the beat and the time', () => {
+  const short = { composition: 'Short', props: { beats: { 1: { type: [{ text: 'TIMER', at: 0 }] } } } }
+  const beats = [{ n: 1, start: 0, end: 3 }, { n: 2, start: 3, end: 6 }]
+  const stopped = { start: 0.4, end: 0.9, words: [{ text: 'stopped' }, { text: 'at' }] }
+  const [f] = checkCaptionType({ cues: [stopped], short, beats, config: cfg })
+  assert.equal(f.rule, 'shorts-caption-type')
+  assert.equal(f.severity, 'error')
+  assert.equal(f.beat, 1)
+  assert.equal(f.t, 0.4)
+  assert.match(f.evidence, /^the caption "stopped at" at 0\.4 s sits over the type "TIMER"/)
+  // a cue after the beat's type line is gone (the beat ended), a cue on a beat with no type, and a cue before the line starts: clear
+  assert.deepEqual(checkCaptionType({ cues: [{ start: 3.2, end: 3.6, words: [{ text: 'boots' }] }], short, beats, config: cfg }), [])
+  const later = { composition: 'Short', props: { beats: { 1: { type: [{ text: 'TIMER', at: 2 }] } } } }
+  assert.deepEqual(checkCaptionType({ cues: [stopped], short: later, beats, config: cfg }), [])
+  // with exit cut a line ends when the next one starts; a cue after that clears the first line but meets the second
+  const two = { composition: 'Short', props: { beats: { 1: { type: [{ text: 'TIMER', at: 0 }, { text: 'STOP', at: 1 }] } } } }
+  const cut = { ...cfg, shorts: { ...cfg.shorts, style: { ...cfg.shorts.style, exit: 'cut' } } }
+  const r = checkCaptionType({ cues: [{ start: 1.2, end: 1.6, words: [{ text: 'stopped' }] }], short: two, beats, config: cut })
+  assert.equal(r.length, 1)
+  assert.match(r[0].evidence, /the type "STOP"/)
+  // no Short shot, no style: nothing to check
+  assert.deepEqual(checkCaptionType({ cues: [stopped], short: null, beats, config: cfg }), [])
 })
 
 test('shorts-length: 15 to 40 s', () => {

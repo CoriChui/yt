@@ -167,6 +167,40 @@ export function checkSafeZone({ items = [], cues = [], short = null, beats = [],
   return out
 }
 
+/**
+ * shorts-caption-type, error: a caption cue draws over a type line of the Short shot while both are on screen. Both sit in
+ * the word slot (captions centred in it, the type column stacked up from its bottom), so a cue that speaks while a line shows
+ * lands on it. A line shows from its beat's start plus its `at` until the next line of the beat starts, or the beat ends.
+ * cues: [{ start, end, words }]; short: the Short shot; beats: [{ n, start, end }] in timeline seconds.
+ */
+export function checkCaptionType({ cues = [], short = null, beats = [], config, spine = !!short?.props?.spine }) {
+  const style = config.shorts.style
+  const kit = config.shorts.kit
+  const out = []
+  if (!style || !kit || !short) return out
+  const lap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
+  for (const [k, spec] of Object.entries(short.props?.beats ?? {})) {
+    const beat = beats.find((b) => b.n === Number(k))
+    const lines = spec?.type ?? []
+    if (!beat) continue
+    lines.forEach((l, i) => {
+      let box
+      try { [box] = typeLayout([l], kit, style, { spine }) } catch { return /* the scene refuses a line too long to read */ }
+      const from = beat.start + (l.at ?? 0)
+      const to = i + 1 < lines.length ? beat.start + (lines[i + 1].at ?? 0) : beat.end
+      const ink = { x: box.x, y: box.y, w: Math.min(box.w, l.text.length * style.face.advance * box.size), h: box.h }
+      for (const c of cues) {
+        if (!(Math.max(c.start, from) < Math.min(c.end, to))) continue
+        const [card] = captionBoxes(c, style, kit, { spine })
+        if (!card || !lap(card, ink)) continue
+        const words = (c.words ?? []).map((w) => (typeof w === 'string' ? w : w.text)).join(' ')
+        out.push({ beat: Number(k), rule: 'shorts-caption-type', severity: 'error', t: c.start, evidence: `the caption "${words}" at ${r1(c.start)} s sits over the type "${l.text}" (the word slot, y ${Math.round(box.y)} to ${Math.round(box.y + box.h)}); both draw there. Move the caption off the line, or drop the chunk the type already shows` })
+      }
+    })
+  }
+  return out
+}
+
 /** shorts-length, error: the Short runs config shorts.lengthSec (15 to 40 s). */
 export function checkLength(totalSec, config) {
   const [lo, hi] = config.shorts.lengthSec
