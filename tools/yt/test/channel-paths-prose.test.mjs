@@ -21,11 +21,13 @@ test('the old single-channel paths are named nowhere outside the migration code'
 })
 
 // A scout recipe picks its channel from --channel or YT_CHANNEL only, never from the folder it runs in.
-test('every scout call in the idea, verdict and shipped commands names the channel', () => {
-  for (const f of ['commands/idea.md', 'commands/verdict.md', 'commands/shipped.md']) {
+test('every scout call in commands and skills names the channel', () => {
+  const files = spawnSync('git', ['ls-files', 'commands', 'skills'], { cwd: FOUNDATION_ROOT, encoding: 'utf8' }).stdout.split('\n').filter(f => f.endsWith('.md'))
+  assert.ok(files.length > 5)
+  for (const f of files) {
     const text = readFileSync(join(FOUNDATION_ROOT, f), 'utf8')
-    const calls = [...text.matchAll(/yt scout (?!--channel)(\S+)/g)].map(m => m[0])
     // the one sentence that explains the rule may show the bare form
-    assert.deepEqual(calls.filter(c => !/yt scout <recipe>/.test(c)), [], `${f}: add --channel <id>`)
+    const calls = [...text.matchAll(/yt scout (?!--channel)(\S+)/g)].map(m => m[0]).filter(c => c !== 'yt scout <recipe>')
+    assert.deepEqual(calls, [], `${f}: add --channel <id>`)
   }
 })

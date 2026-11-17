@@ -4,11 +4,11 @@ The owner uploads. Agents never upload, publish or post. After the upload, two r
 
 ## Before the first upload
 
-Connect the channel's analytics once with `yt scout auth-youtube`. It signs in (read only scopes) and makes the reach report job. The reach reports only reach back 30 days from the day that job was made, so `yt doctor` fails until it exists.
+Connect the channel's analytics once with `yt scout --channel <id> auth-youtube` (the sign-in is per channel; `yt channel` prints the id). It signs in (read only scopes) and makes the reach report job. The reach reports only reach back 30 days from the day that job was made, so `yt doctor` fails until it exists.
 
 ## Link the upload
 
-In the video folder, run `yt shipped <video id or link>`. It links the folder's pitch to the upload through the scout (`yt scout shipped`), writes `measure/shipped.json` with the video id and the time, and prints when the 48 h and 7 d readings are due. `yt shipped --clear` undoes it here.
+In the video folder, run `yt shipped <video id or link>`. It links the folder's pitch to the upload through the scout for the folder's channel (`yt scout --channel <id> shipped`, which `yt shipped` runs for you), writes `measure/shipped.json` with the video id and the time, and prints when the 48 h and 7 d readings are due. `yt shipped --clear` undoes it here.
 
 ## Take a reading
 
