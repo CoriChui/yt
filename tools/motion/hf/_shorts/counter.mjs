@@ -32,7 +32,7 @@ export function counterHtml({ to, from = 0, at, sec, until, fill, data, box }, c
     const v = from + Math.sign(to - from) * Math.floor(Math.abs(to - from) * u(k) + 1e-9)
     if (!changes.length || changes.at(-1)[1] !== v) changes.push([k, v, to === from ? 1 : (v - from) / (to - from)])
   }
-  const size = fitSize(String(Math.max(Math.abs(to), Math.abs(from))), kit, style)
+  const size = fitSize(String(Math.max(Math.abs(to), Math.abs(from))), kit, style, { spine })
   const slot = wordSlot(kit, { spine })
   const top = slot.y1 - size * style.face.lineBox
   const values = changes.map(([k, v], i) => {

@@ -13,10 +13,13 @@ const kit = defaults.shorts.kit
 const safe = defaults.shorts.safeBox
 const ctxOf = (style, more = {}) => ({ style, kit, safe, fps: 30, seed: 1, ...more })
 
-test('fitSize fills the column from the text length and the face advance, capped at the kit size', () => {
+test('fitSize fills the column from the text length and the face advance, capped at the kit size and the word slot height', () => {
   const plain = plainStyle()
-  assert.equal(fitSize('SPEEDRUN', kit, plain), 818 / (8 * plain.face.advance))
-  assert.equal(fitSize('GO', kit, plain), 188)
+  assert.equal(fitSize('A LONG KEY PHRASE', kit, plain), 818 / (17 * plain.face.advance))
+  // one line box fits the word slot (y 300 to 440), so a big line never rises past the safe box's top (y 290)
+  assert.equal(fitSize('SPEEDRUN', kit, plain), 140 / plain.face.lineBox)
+  assert.equal(fitSize('GO', kit, plain, { spine: true }), (440 - 342) / plain.face.lineBox)
+  assert.equal(fitSize('GO', { ...kit, wordSlot: { y0: 0, y1: 440 } }, plain), 188)
   assert.throws(() => fitSize('A'.repeat(40), kit, plain), /^Error: "A{40}" is 40 characters; at 33 px it reads under 36 px\. Shorten the key phrase \(at most 3 words\)$/)
 })
 

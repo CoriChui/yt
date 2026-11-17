@@ -6,7 +6,12 @@ import path from 'node:path'
 import { test } from 'node:test'
 
 import { loadConfig } from '../../core/lib/project.mjs'
-import { checkCornerText, checkMediaOrigin, checkNoSynthetic, shortReading } from '../lib/qa-shorts.mjs'
+import { plainStyle } from '../../motion/test/helpers/styles.mjs'
+import {
+  checkCornerText, checkCropScale, checkEdgeText, checkEncode, checkEndsOnResult, checkFirstFrame, checkFollowMoves, checkFootageShare,
+  checkHoldMotion, checkIllustrationRun, checkInsetText, checkLength, checkMediaOrigin, checkNoSynthetic, checkPanelFill, checkSafeZone,
+  checkTextSize, checkVoiceStart, checkWhiteFlash, shortReading,
+} from '../lib/qa-shorts.mjs'
 import { RULES, isNeverWaivable } from '../lib/qa-waivers.mjs'
 
 const { config: base } = loadConfig(null)
@@ -59,4 +64,199 @@ test('the Shorts rules are known to the waiver check; a cloned voice can never b
   assert.equal(isNeverWaivable('shorts-no-watermark'), false)
   const skill = fs.readFileSync(new URL('../../../skills/video-qa/SKILL.md', import.meta.url), 'utf8')
   for (const r of ['shorts-no-watermark', 'shorts-no-synthetic']) assert.ok(skill.includes(`\`${r}\``), r)
+})
+
+// ---- the rules from the layout and the plans (Task 11) ----
+
+const cfg = { ...base, shorts: { ...base.shorts, style: plainStyle() } }
+const Q = base.shorts.qa
+// a focus plan: target boxes in frame pixels, the camera as { s, tx, ty } (screen x = s * x + tx)
+const sample = (t, x, y, w = 300, h = 40, cam = { s: 1, tx: 0, ty: 0 }) => ({ t, seen: true, target: { x, y, w, h }, cam })
+const plan = (samples, reframe = { mode: 'follow', windows: [{ t: 0, x: 0, y: 0, w: 1215, h: 2160, move: false }], upscale: 0.89, found: true, sharp: false }) => ({ samples, reframe })
+
+test('shorts-safe-zone: a target outside the safe box, a target never found, captions and type inside', () => {
+  const ok = checkSafeZone({ items: [{ beat: 1, start: 0, text: 'BOOTS', props: plan([sample(0, 300, 600), sample(0.5, 300, 610)]) }], beats: [{ n: 1, start: 0, end: 3 }], config: cfg })
+  assert.deepEqual(ok, [])
+  const [f] = checkSafeZone({ items: [{ beat: 2, start: 3, text: 'BOOTS', props: plan([sample(0, 300, 600), sample(0.5, 700, 1300)]) }], beats: [{ n: 2, start: 3, end: 6 }], config: cfg })
+  assert.equal(f.rule, 'shorts-safe-zone')
+  assert.equal(f.severity, 'error')
+  assert.equal(f.evidence, 'the target "BOOTS" sits at 700-1000, 1300-1340, outside the safe box 65-888, 290-1250, at 3.5 s')
+  // the camera moves the target: screen x = s * x + tx
+  const [g] = checkSafeZone({ items: [{ beat: 1, start: 0, text: 'X', props: plan([sample(0, 300, 600, 300, 40, { s: 1, tx: -260, ty: 0 })]) }], beats: [{ n: 1, start: 0, end: 3 }], config: cfg })
+  assert.match(g.evidence, /sits at 40-340, 600-640/)
+  // a target at the recording's edge gives the error and no exception
+  assert.equal(checkSafeZone({ items: [{ beat: 1, start: 0, text: 'EDGE', props: plan([sample(0, 0, 0, 120, 40)]) }], beats: [{ n: 1, start: 0, end: 3 }], config: cfg }).length, 1)
+  const lost = plan([{ t: 0, seen: false, target: null, cam: { s: 1, tx: 0, ty: 0 } }], { mode: 'follow', windows: [{ t: 0, x: 0, y: 0, w: 1215, h: 2160, move: false }], upscale: 0.89, found: false, sharp: false })
+  assert.deepEqual(checkSafeZone({ items: [{ beat: 1, start: 0, text: 'GONE', props: lost }], beats: [{ n: 1, start: 0, end: 3 }], config: cfg }).map((x) => x.evidence), ['the follow target "GONE" was never found, so the window could not follow it'])
+  // the kit's own captions and type sit in the word slot, inside the safe box
+  const short = { composition: 'Short', props: { beats: { 1: { type: [{ text: 'IT BOOTS' }] } } } }
+  assert.deepEqual(checkSafeZone({ items: [], cues: [{ start: 0, end: 1, words: [{ text: 'boots' }] }], short, beats: [{ n: 1, start: 0, end: 3 }], config: cfg }), [])
+  // a kit whose word slot runs past the safe box is caught
+  const wide = { ...cfg, shorts: { ...cfg.shorts, kit: { ...cfg.shorts.kit, column: { x0: 20, x1: 886 } } } }
+  const out = checkSafeZone({ items: [], cues: [{ start: 0, end: 1, words: [{ text: 'boots' }] }], short, beats: [{ n: 1, start: 0, end: 3 }], config: wide }).map((x) => x.evidence)
+  assert.ok(out.includes('the type "IT BOOTS" runs to x 20, past the safe box\'s left edge (65)'), out.join('\n'))
+})
+
+test('shorts-length: 15 to 40 s', () => {
+  assert.deepEqual(checkLength(15, cfg), [])
+  assert.deepEqual(checkLength(40, cfg), [])
+  assert.equal(checkLength(12, cfg)[0].evidence, 'the Short is 0:12.0; it runs 15 to 40 s')
+  assert.equal(checkLength(41.25, cfg)[0].evidence, 'the Short is 0:41.3; it runs 15 to 40 s')
+  assert.equal(checkLength(12, cfg)[0].severity, 'error')
+})
+
+test('shorts-voice-start: within 0.3 s; no voice yet warns, and errors in a final', () => {
+  assert.deepEqual(checkVoiceStart(0.3, { config: cfg }), [])
+  const [f] = checkVoiceStart(0.5, { config: cfg })
+  assert.equal(f.severity, 'error')
+  assert.equal(f.evidence, 'the hook voice starts at 0.5 s; it starts within 0.3 s of frame 0')
+  assert.equal(checkVoiceStart(null, { config: cfg })[0].severity, 'warn')
+  assert.equal(checkVoiceStart(null, { config: cfg })[0].evidence, 'no voice yet')
+  assert.equal(checkVoiceStart(null, { config: cfg, final: true })[0].severity, 'error')
+})
+
+test('shorts-first-frame: picture, text at 0, and not a wall of text', () => {
+  const type1 = { props: { beats: { 1: { type: [{ text: 'IT BOOTS', at: 0 }] } } } }
+  const cues = [{ start: 0, end: 0.5, words: [{ text: 'it' }] }]
+  assert.deepEqual(checkFirstFrame({ firstShare: 0.2, cues, short: null, config: cfg }), [])
+  assert.deepEqual(checkFirstFrame({ firstShare: 0.2, cues: [], short: type1, config: cfg }), [])
+  assert.equal(checkFirstFrame({ firstShare: 0.001, cues, config: cfg })[0].evidence, 'frame 0 has no picture')
+  const late = checkFirstFrame({ firstShare: 0.2, cues: [{ start: 0.8, end: 1, words: [{ text: 'it' }] }], config: cfg })
+  assert.equal(late[0].evidence, 'frame 0 has no text: the hook\'s first caption chunk starts at 0.8 s')
+  assert.equal(late[0].severity, 'error')
+  const none = checkFirstFrame({ firstShare: 0.2, cues: [], config: cfg })
+  assert.equal(none[0].severity, 'warn')
+  assert.equal(checkFirstFrame({ firstShare: 0.2, cues: [], config: cfg, final: true })[0].severity, 'error')
+  const wall = checkFirstFrame({ firstShare: 0.2, cues, config: cfg, ocr: { words: Q.firstFrameMaxWords + 2, textShare: 0.1 } })
+  assert.equal(wall[0].evidence, `frame 0 is ${Q.firstFrameMaxWords + 2} words of text; it shows the hook over real picture`)
+  const big = checkFirstFrame({ firstShare: 0.2, cues, config: cfg, ocr: { words: 3, textShare: 0.4 } })
+  assert.equal(big[0].evidence, 'frame 0 is text over 40% of the frame; it shows the hook over real picture')
+})
+
+test('shorts-ends-on-result: the last beat shows the artifact, not a stand-in', () => {
+  const raw = (last) => ({ beats: [{ src: 'A', shows: 'artifact' }, last] })
+  assert.deepEqual(checkEndsOnResult(raw({ src: 'A', shows: 'artifact' }), null), [])
+  assert.deepEqual(checkEndsOnResult(raw({ src: 'A', shows: 'explain', built: true }), null), [])
+  const [f] = checkEndsOnResult(raw({ src: 'A', shows: 'explain' }), null)
+  assert.equal(f.beat, 2)
+  assert.equal(f.evidence, 'the last beat shows explain; a Short ends on the result (built or shows: artifact)')
+  const short = { props: { beats: { 2: { standIn: { kind: 'bytes' } } } } }
+  assert.equal(checkEndsOnResult(raw({ placeholder: 2, shows: 'artifact' }), short)[0].evidence, 'the last beat is a stand-in; a Short ends on the result, not an illustration')
+})
+
+test('shorts-crop-scale: a 1920x1080 recording under follow is 1.78x; with sharp only a note', () => {
+  const rf = (upscale, sharp = false) => ({ mode: 'follow', windows: [{ t: 0, x: 0, y: 0, w: 608, h: 1080, move: false }], upscale, found: true, sharp })
+  assert.deepEqual(checkCropScale([{ beat: 1, reframe: rf(0.89), src: { w: 3840, h: 2160 }, view: { w: 1080, h: 1920 } }], cfg), [])
+  const [e] = checkCropScale([{ beat: 1, reframe: rf(1.78), src: { w: 1920, h: 1080 }, view: { w: 1080, h: 1920 } }], cfg)
+  assert.equal(e.severity, 'error')
+  assert.equal(e.evidence, 'the window is shown at 1.78x (a 1080x1920 view needs a recording 1920 px tall at 1x; this one is 1920x1080)')
+  assert.equal(checkCropScale([{ beat: 1, reframe: rf(1.3), src: { w: 2560, h: 1477 }, view: { w: 1080, h: 1920 } }], cfg)[0].severity, 'warn')
+  const [n] = checkCropScale([{ beat: 1, reframe: rf(1.78, true), src: { w: 1920, h: 1080 }, view: { w: 1080, h: 1920 } }], cfg)
+  assert.equal(n.severity, 'info')
+  assert.match(n.evidence, /hard pixels/)
+})
+
+test('shorts-text-size: the target line box is 36 px on the frame or more', () => {
+  assert.deepEqual(checkTextSize([{ beat: 1, props: plan([sample(0, 300, 600, 300, 40), sample(0.5, 300, 600, 300, 40)]) }], cfg), [])
+  const [f] = checkTextSize([{ beat: 2, props: plan([sample(0, 300, 600, 300, 28), sample(0.5, 300, 600, 300, 28)]) }], cfg)
+  assert.equal(f.severity, 'error')
+  assert.equal(f.evidence, 'the target text is 28 px tall on the 1080x1920 frame; it needs 36 px (shorts.reframe.minTextPx) to read on a phone')
+  // the camera's scale counts
+  assert.deepEqual(checkTextSize([{ beat: 1, props: plan([sample(0, 300, 600, 300, 28, { s: 1.5, tx: 0, ty: 0 })]) }], cfg), [])
+})
+
+test('shorts-follow-moves: follow moves, depth moves and the spine against the budget', () => {
+  const moves = (n) => plan([], { mode: 'follow', windows: [{ t: 0, move: false }, ...Array.from({ length: n }, (_, i) => ({ t: i + 1, move: true }))], upscale: 0.89, found: true, sharp: false })
+  const short = { props: { beats: { 2: { depth: { cause: { x: 1, y: 1 } } } }, spine: { steps: [1, 2] } } }
+  assert.deepEqual(checkFollowMoves([{ beat: 1, props: moves(1) }], short, cfg), [])
+  const [f] = checkFollowMoves([{ beat: 1, props: moves(2) }], short, cfg)
+  assert.equal(f.rule, 'shorts-follow-moves')
+  assert.equal(f.severity, 'warn')
+  assert.equal(f.evidence, '2 follow moves, 1 depth move and the spine count 4 transitions, over the budget of 3')
+})
+
+test('shorts-edge-text: text cut at a frame or panel edge', () => {
+  const frame = { x: 0, y: 0, w: 1080, h: 1920 }
+  const rows = [
+    { beat: 1, t: 1.5, panel: 'frame', box: frame, lines: [{ text: '1 1', box: { x: 1060, y: 700, w: 20, h: 40 } }, { text: 'fine line', box: { x: 300, y: 760, w: 300, h: 40 } }] },
+    { beat: 2, t: 4.0, panel: 'top panel', box: { x: 0, y: 0, w: 1080, h: 958 }, lines: [{ text: 'TOP-010000', box: { x: 400, y: 0, w: 300, h: 30 } }] },
+    { beat: 3, t: 6.0, panel: 'frame', box: frame, lines: [{ text: 'all inside', box: { x: 200, y: 600, w: 300, h: 40 } }] },
+  ]
+  const out = checkEdgeText(rows, { band: 6 })
+  assert.deepEqual(out.map((f) => [f.beat, f.rule, f.severity, f.evidence]), [
+    [1, 'shorts-edge-text', 'error', 'text is cut at the right edge of the frame at 1.5 s'],
+    [2, 'shorts-edge-text', 'error', 'text is cut at the top edge of the top panel at 4.0 s'],
+  ])
+})
+
+test('shorts-white-flash: a bright frame between dark ones', () => {
+  const rows = [0.01, 0.02, 0.6, 0.01, 0.0].map((share, i) => ({ beat: 2, t: 3 + i / 30, share }))
+  const [f] = checkWhiteFlash(rows, Q.whiteFlash)
+  assert.equal(f.evidence, 'a white flash at 3.1 s on the dark stage')
+  assert.equal(f.severity, 'error')
+  // a cut to a bright page that stays is not a flash
+  assert.deepEqual(checkWhiteFlash([0.01, 0.6, 0.6, 0.6].map((share, i) => ({ beat: 2, t: i / 30, share })), Q.whiteFlash), [])
+})
+
+test('shorts-inset-text: footage shrunk into the under box reads under 36 px', () => {
+  const kit = cfg.shorts.kit
+  const safe = cfg.shorts.safeBox
+  const short = { props: { beats: { 1: { hero: 'under' }, 2: { hero: 'under' }, 3: { hero: 'full' } } } }
+  const plans = new Map([[1, plan([sample(0, 300, 600, 300, 60)])], [2, plan([sample(0, 300, 600, 300, 40)])], [3, plan([sample(0, 300, 600, 300, 40)])]])
+  const out = checkInsetText({ short, plans, frame: { w: 1080, h: 1920 }, kit, safe, config: cfg })
+  // the under box is 818x780; the 1080-wide render is shown at 818/1080
+  assert.deepEqual(out.map((f) => [f.beat, f.evidence]), [[2, 'the footage in beat 2 is shrunk into a box; its text is 30 px, under 36 px']])
+  assert.equal(out[0].severity, 'error')
+})
+
+test('shorts-illustration-run: stand-in in a row over 4 s warns, over 6 s errors', () => {
+  const b = (n, len, footage) => ({ n, len, footage })
+  assert.deepEqual(checkIllustrationRun([b(1, 3, true), b(2, 2, false), b(3, 2, false), b(4, 3, true)], Q), [])
+  const [w] = checkIllustrationRun([b(1, 3, true), b(2, 2.5, false), b(3, 2.5, false), b(4, 3, true)], Q)
+  assert.deepEqual([w.beat, w.severity, w.evidence], [2, 'warn', '5.0 s of stand-in in a row'])
+  assert.equal(checkIllustrationRun([b(1, 3.5, false), b(2, 3.5, false)], Q)[0].severity, 'error')
+})
+
+test('shorts-footage-share: hero-size footage half the runtime, the artifact 30%', () => {
+  const short = { props: { beats: { 2: { hero: 'under' } } } }
+  const b = (n, len, footage, shows) => ({ n, len, footage, shows })
+  assert.deepEqual(checkFootageShare([b(1, 10, true, 'artifact'), b(2, 4, true, 'explain'), b(3, 6, false)], short, Q), [])
+  const out = checkFootageShare([b(1, 4, true, 'explain'), b(2, 10, true, 'artifact'), b(3, 6, false)], short, Q).map((f) => [f.severity, f.evidence])
+  assert.deepEqual(out, [['warn', 'hero-size footage is 20% of the Short; at least half of it shows the recording big']])
+  const art = checkFootageShare([b(1, 12, true, 'explain'), b(2, 2, true, 'artifact'), b(3, 6, false)], {}, Q).map((f) => f.evidence)
+  assert.deepEqual(art, ['the artifact is on screen 10% of the Short; it needs 30%'])
+})
+
+test('shorts-panel-fill: a pixel picture leaves no bars and scales by whole numbers', () => {
+  const box = { w: 818, h: 780 }
+  assert.deepEqual(checkPanelFill([{ beat: 1, box, src: { w: 1080, h: 1920 }, sharp: true }]), [])
+  assert.deepEqual(checkPanelFill([{ beat: 1, box, src: { w: 256, h: 240 }, sharp: false }]), [])
+  const [bars] = checkPanelFill([{ beat: 2, box, src: { w: 256, h: 240 }, sharp: true }])
+  assert.equal(bars.evidence, 'the footage in beat 2 leaves bars in its box: 768x720 in 818x780')
+  const [half] = checkPanelFill([{ beat: 3, box, src: { w: 256, h: 240 }, sharp: true, scale: 1.5 }])
+  assert.equal(half.evidence, 'the pixel picture in beat 3 is scaled 1.5x; a pixel picture scales by whole numbers')
+  assert.equal(half.severity, 'error')
+})
+
+test('shorts-hold-motion: something lands in the first 0.5 s of each beat', () => {
+  const beats = [{ n: 1, footage: true }, { n: 2, footage: false }, { n: 3, footage: false }, { n: 4, footage: false }]
+  const short = { props: { beats: { 2: { type: [{ text: 'A', at: 0.2 }] }, 3: { type: [{ text: 'B', at: 0.9 }] }, 4: { depth: { cause: { x: 1, y: 1 } }, counter: { to: 3, at: 1 } } } } }
+  const out = checkHoldMotion(beats, short, Q)
+  assert.deepEqual(out.map((f) => [f.beat, f.severity, f.evidence]), [[3, 'warn', 'nothing lands in the first 0.5 s of beat 3: its first piece starts at 0.9 s']])
+})
+
+test('shorts-encode: a review copy or export under 8 Mbps', () => {
+  assert.deepEqual(checkEncode({ file: '/x/review.mp4', bitRate: 12e6 }, Q), [])
+  const [f] = checkEncode({ file: '/x/review.mp4', bitRate: 6.2e6 }, Q)
+  assert.equal(f.evidence, 'review.mp4 is 6.2 Mbps; a Short is at least 8')
+  assert.equal(f.severity, 'error')
+  assert.deepEqual(checkEncode({ file: '/x/review.mp4', bitRate: null }, Q), [])
+})
+
+test('the Task 11 rules are known rule names and in the video-qa skill', () => {
+  const skill = fs.readFileSync(new URL('../../../skills/video-qa/SKILL.md', import.meta.url), 'utf8')
+  for (const r of ['shorts-safe-zone', 'shorts-length', 'shorts-voice-start', 'shorts-first-frame', 'shorts-ends-on-result', 'shorts-crop-scale', 'shorts-text-size', 'shorts-follow-moves', 'shorts-edge-text', 'shorts-white-flash', 'shorts-inset-text', 'shorts-illustration-run', 'shorts-footage-share', 'shorts-panel-fill', 'shorts-hold-motion', 'shorts-encode']) {
+    assert.ok(RULES.includes(r), `${r} in RULES`)
+    assert.ok(skill.includes(`\`${r}\``), `${r} in the skill`)
+  }
 })

@@ -117,6 +117,13 @@ A Short's captions are the owner's real voice, one word at a time (`shorts.look.
 - A portrait shot has no heading, so `heading-overlap` skips it.
 - `look-reference` compares a stand-in beat (no footage) with the kit's own strips, `skills/motion-craft/refs/short-type.portrait.hyperframes.json` and `short-counter.portrait.hyperframes.json`. They were cut from a render in a test style, so they compare where light and dark sit, not the look. A light-stage style may warn; that warning is provisional. Footage beats are the recording and are not compared. To cut a new strip: `node tools/roughcut/lib/ref-strip.mjs --portrait <video> <piece> <where the video came from>`.
 
+On top of those, a Short gets its own phone rules (the `shorts-...` rules in `skills/video-qa/SKILL.md`, thresholds in config `shorts.qa` and `shorts.reframe`):
+
+- From the cut and the plans, no preview needed: the reframe target, the captions and the type stay in the safe box (`shorts-safe-zone`); the Short runs 15 to 40 s; the first caption chunk starts within 0.3 s; the last beat shows the result; a window is not blown up past 1.25x (warning) or 1.5x (error); the target text is 36 px or more, also when it is shrunk into the `under` box; follow moves, depth moves and the spine stay within the transition budget; stand-in beats in a row stay under 4 s; full-size footage fills half the Short and the artifact 30%; something lands in the first 0.5 s of every beat; a pixel picture scales by whole numbers with no bars.
+- From the preview: frame 0 has picture and text and is not a wall of words; text touching the edge of the frame or a stack panel is cut; one bright frame at a cut is a white flash; `review.mp4` in the Short's output folder is 8 Mbps or more.
+
+A stack's bottom panel is not held to the safe box. Voice start is read from the first caption chunk, so a Short with no captions yet gets "no voice yet" (an error with `--final`). A type line is never taller than the word slot: `fitSize` caps it at the slot's height, so a short key phrase stays inside the safe box.
+
 ## Not here yet
 
 `yt voice` (the booth, approve, claims, clone) works on the long cut only and refuses a Short's list for now, so a Short never writes its lines into the long video's booth state or approvals.

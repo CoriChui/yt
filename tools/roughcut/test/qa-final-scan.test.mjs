@@ -179,3 +179,23 @@ test('a portrait cut gets the Shorts rules: media outside raw is an error, a pla
   const wide = await gate(project(), {}, 'made with TikTok');
   assert.deepEqual(wide.flags.filter((f) => f.rule.startsWith('shorts-')), []);
 });
+
+test('a portrait cut gets the phone rules through the gate: length, voice start, first frame, ends on the result; a review copy under 8 Mbps', { skip, timeout: 120000 }, async () => {
+  const beats = [
+    { scene: 'S1', label: 'One', src: 'A', in: 0, dur: 3, frame: { mode: 'crop', crop: [0, 0, 180, 320] } },
+    { scene: 'S2', label: 'Two', src: 'A', in: 3, dur: 3, shows: 'explain', frame: { mode: 'crop', crop: [0, 0, 180, 320] } },
+  ];
+  const p = project({ size: '180x320', cut: { width: 1080, height: 1920 }, beats });
+  // a review copy at a low bitrate
+  ff(['-f', 'lavfi', '-i', 'testsrc2=s=180x320:r=30:d=1', '-c:v', 'libx264', '-b:v', '200k', '-pix_fmt', 'yuv420p', path.join(p.out, 'review.mp4')]);
+  const r = await gate(p, {});
+  const by = (rule) => r.flags.filter((f) => f.rule === rule).map((f) => [f.beat, f.severity, f.evidence]);
+  assert.deepEqual(by('shorts-length'), [[1, 'error', 'the Short is 0:06.0; it runs 15 to 40 s']]);
+  assert.deepEqual(by('shorts-voice-start'), [[1, 'warn', 'no voice yet']]);
+  assert.deepEqual(by('shorts-ends-on-result'), [[2, 'error', 'the last beat shows explain; a Short ends on the result (built or shows: artifact)']]);
+  assert.deepEqual(by('shorts-first-frame').map((f) => f[1]), ['warn']);
+  assert.deepEqual(by('shorts-encode').map((f) => f[1]), ['error']);
+  assert.match(by('shorts-encode')[0][2], /^review\.mp4 is 0\.\d Mbps; a Short is at least 8$/);
+  // both beats are footage, so there is no stand-in run
+  assert.deepEqual(by('shorts-illustration-run'), []);
+});
