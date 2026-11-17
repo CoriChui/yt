@@ -103,7 +103,7 @@ export const HF_DEFAULTS: HfConfig = {
   spaceLimit: 30,
   windowDays: 7,
   skipRelations: ['finetune', 'adapter', 'quantized', 'merge'],
-  skipTags: ['not-for-all-audiences', 'nsfw'],
+  skipTags: ['not-for-all-audiences', 'nsfw', 'gguf'],
 };
 
 function loadWikipedia(raw: unknown): WikipediaConfig | undefined {

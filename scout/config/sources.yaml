@@ -44,7 +44,7 @@ huggingface:
   spaceLimit: 30
   windowDays: 7
   skipRelations: [finetune, adapter, quantized, merge]
-  skipTags: [not-for-all-audiences, nsfw]
+  skipTags: [not-for-all-audiences, nsfw, gguf]
 
 # Wikipedia pageviews (daily human views, official Wikimedia REST API, one call per page, no key).
 # A page becomes a signal when its newest day jumps against its own previous baselineDays days.
