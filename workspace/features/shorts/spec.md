@@ -1,6 +1,6 @@
 # Shorts: vertical clips rebuilt from a finished long video
 
-Status: revised 2026-11-17 after the owner's look feedback. Plan 1 is built; plan 2 is built up to its look gate (Tasks 1 to 9 and 12). This revision replaces plan 2's portrait Card and Lines with a Shorts motion kit (section 4). The first video to get Shorts is motion-design-comparison.
+Status: revised 2026-11-17 after the owner's look feedback. Plan 1 is built; plan 2 is built up to its look gate (Tasks 1 to 9 and 12). This revision replaces plan 2's portrait Card and Lines with a Shorts motion kit (section 4). The first video to get Shorts is motion-design-comparison. Second revision the same day: there is no one Shorts style; each video's Shorts get their own style, and the kit is style-free (section 4).
 
 ## Intent
 
@@ -14,12 +14,12 @@ These are the owner's calls and are not reopened here.
 
 - Shorts are rebuilt from moments of a finished long video, not cut from its 16:9 export.
 - The owner's own voice reads a new hook line per Short. The owner records it in the booth, then it goes through the voice filters and enhancements. No cloned voice, so no synthetic box.
-- Vertical-native picture: zoom into or follow the action, or stack the result above the process. Big burned-in captions in the 06 look.
+- Vertical-native picture: zoom into or follow the action, or stack the result above the process. Big burned-in captions in the video's own Shorts style.
 - 15 to 40 seconds. It ends on the result. No "watch the full video".
 - The owner posts to YouTube Shorts and Instagram Reels, the same file. Agents never upload.
 - Shorts go out after the long video is public, so each links to it as the related video.
 - Approach A (owner, 2026-11-16): each Short is its own small vertical cut list, `shorts/<name>/cut.json` in the video folder. It goes through the same build, QA and Resolve import as the long video, as a vertical 1080x1920 timeline. B and C were rejected (see Approaches).
-- Shorts are motion design with more real footage of the artifact, built in HyperFrames, on sample C ("Slam") as the base. Shorts are a framework feature; no Shorts for the NES episode, the first video is motion-design-comparison. (Owner, 2026-11-17; words under Owner answers.)
+- Shorts are motion design with more real footage of the artifact, built in HyperFrames. There is no one style for Shorts: each video's Shorts get their own style (owner, 2026-11-17). Shorts are a framework feature; no Shorts for the NES episode, the first video is motion-design-comparison. (Owner, 2026-11-17; words under Owner answers.)
 
 Everything else below marked "lead's call, owner can overturn" is a proposal.
 
@@ -70,7 +70,7 @@ These count as failures even if the code works.
 - Owner gates hold. Nothing moves past a gate without a named yes (see Owner gates).
 - The owner judges a cut on the Resolve timeline. After every build, say whether the newest Short timeline is in Resolve and name it.
 - Loudness. No music in a Short (owner, 2026-11-16): the owner's voice plus the footage's own sound. Effect cues only on story moments, at least 12 dB under the voice, from the licensed library. No sudden jumps.
-- The 06 look: flat #101010 stage, Martian Mono, ink #f2f2f2, muted #8c8c8c, accent #3ad6ff, number #ffd60a, pass #00cc66, fail red, no glow, no grain, no gradient, no idle drift. Colours keep one meaning across the video, and a Short is its own video for this rule. One backdrop.
+- The look is the video's own Shorts style (section 4), not the 06 look and not a channel default. Whatever the style, colours keep one meaning across the Short (a Short is its own video for this rule), there is one backdrop, and a hold has no idle drift.
 - 0 to 3 words of designed text per frame; a dimmed earlier type line is dim-and-mark, not new words. No label chips, no source or date captions. A tag naming the thing in its own panel (a pane's role) counts as the graphic's own heading; the drafts used them, the owner has not ruled yet.
 - Hard cut by default. A depth move needs a cause and counts against the Short's transition budget (`motion.transitions.budget`, 3 today).
 - No AI-use disclosure in voice or description. No model or vendor names in title, caption or cover.
@@ -166,19 +166,27 @@ How a reframe is checked:
 
 ### 4. The Shorts motion kit (`tools/motion/hf/_shorts/`, `tools/motion/hf/Short/`, `tools/motion/lib/`)
 
-Two vertical sheets failed (Owner answers, 2026-11-17). Sample C ("Slam") and three bespoke ep1 drafts on it (`~/Movies/yt/_stage-sheet/shorts-ep1/`, notes.txt and build.mjs each) set the bar. The kit is what those drafts share, made reusable, so the next video's Shorts start at that bar.
+Two vertical sheets failed (Owner answers, 2026-11-17). Sample C ("Slam") and three bespoke ep1 drafts on it (`~/Movies/yt/_stage-sheet/shorts-ep1/`, notes.txt and build.mjs each) set the quality bar. They are a bar, not a template: their face, colours and stepped entrance were ep1's style.
 
-Lead's call, owner can overturn: HyperFrames pieces in `tools/motion/hf/_shorts/`, in plan 2's 1080x1920 design box, composed by one `Short` scene per Short from `shorts/<name>/motion.json`. Numbers come from config `shorts.kit` and the video's look. The pieces:
+The kit is style-free. It holds the mechanics those drafts share (layout in the safe box, fitting type to a column, footage that fills its panel, counters driven by data, a spine, timing against beats, the render) and takes every look decision from the video's `shorts.style` (below). A video's Shorts may use any subset of the pieces and add scene code of their own in the video folder.
 
-- Type column. The spoken phrase is the picture. Each key phrase lands as big Martian Mono 700 (112.5% width) as it is said, sized to fill the column x 68 to 886: size = 818 / (characters x advance), capped (C ran 84 to 364 px). Earlier lines climb, dim to about 30% and leave over the top. Two entrances: `slam` (assembles from blocks of 1/6 em, 4 steps on a 12 fps clock, a 12 px landing drop) and `set` (expo-out, 0.3 to 0.45 s). The step clock was the NES nod; each video's entrance is an art call on its first Short.
-- Hero panel. Real footage of the artifact, big, cover-fit to its box through the reframe of section 3, so it never shows bars. Pixel sources scale by a whole number, nearest-neighbour. The crop sits inside the picture's own edges (below a score line, on whole lines of a pane), so no text is cut. Full bleed, or a box under the type (the drafts: x 68 to 886 from about y 470 down). A bright page is dimmed or inverted with its hue kept, so it never flashes on the dark stage.
-- Counter and fill. A quantity that fills, not a figure that sits: a count runs with a trace, grid, bar or row of checks at the same rate, 1.5 to 2.25 s, ease-out, then a stepped punch (1.10, 1.04, 1.00). The numbers come from the data the long video showed. Check rows land and pass one by one.
-- Progress spine. For a workflow Short: a row of cells at the top of the safe box, one per step. When a step ends its picture flies into its cell (cubic-in, 0.3 s) and the cell fills. It persists across the Short and ends with every cell done.
-- Depth move. The designed move between two ideas: the old picture pushes past the lens while the next comes forward from depth (scale 0.72 to 1, expo-out 0.4 s), or a 0.45 s push or pull back. It needs a cause and counts against the budget. Everything else is a hard cut.
+Lead's call, owner can overturn: HyperFrames pieces in `tools/motion/hf/_shorts/`, in plan 2's 1080x1920 design box, composed by one `Short` scene per Short from `shorts/<name>/motion.json`. Geometry and timing limits come from config `shorts.kit`; the look comes from `shorts.style`. The pieces:
+
+- Type column. The spoken phrase is the picture. Each key phrase lands big, in the style's face, as it is said, sized to fill the column x 68 to 886: size = 818 / (characters x the face's advance), capped. Earlier lines leave the way the style says (ep1 climbed and dimmed to about 30%). The entrance is the style's: the kit ships `slam` (blocks on a stepped clock, ep1's) and `set` (an eased settle) as examples, and a video can add its own.
+- Hero panel. Real footage of the artifact, big, cover-fit to its box through the reframe of section 3, so it never shows bars. Pixel sources scale by a whole number, nearest-neighbour. The crop sits inside the picture's own edges (below a score line, on whole lines of a pane), so no text is cut. Full bleed, or a box under the type (the drafts: x 68 to 886 from about y 470 down). A page much brighter than the style's backdrop is dimmed or inverted with its hue kept, so it never flashes.
+- Counter and fill. A quantity that fills, not a figure that sits: a count runs with a trace, grid, bar or row of checks at the same rate, with timing and finish from the style (ep1: 1.5 to 2.25 s, ease-out, a stepped punch). The numbers come from the data the long video showed. Check rows land and pass one by one.
+- Progress spine. For a workflow Short: a row of cells at the top of the safe box, one per step. When a step ends its picture goes into its cell and the cell fills, with the style's motion. It persists across the Short and ends with every cell done.
+- Depth move. The designed move between two ideas, in the style's motion (ep1: the old picture pushes past the lens while the next comes forward from depth). It needs a cause and counts against the budget. Everything else is a hard cut.
 - Stand-in. A drawn picture of something the record has but no footage shows. Its heading says "illustration"; any real data in it is drawn from the data. At most about 4 s in a row.
-- Captions in the picture (section 5): one to three words in the kit's type, in the layout's word slot, never a strip under a card.
+- Captions in the picture (section 5): one to three words in the style's type, in the layout's word slot, never a strip under a card.
 
-What the pieces share: one flat stage, 06 colours only with one meaning each, nothing read under 36 px, everything read inside the safe box x 65 to 888, y 290 to 1250 (footage may run below it as picture), no idle drift on a hold, and something lands or moves within 0.5 s of each beat's start. Frame 0 is already moving and already shows the hook: the hook's first phrase half built over the artifact.
+What the pieces share, whatever the style: one backdrop, the style's colours only with one meaning each, nothing read under 36 px, everything read inside the safe box x 65 to 888, y 290 to 1250 (footage may run below it as picture), no idle drift on a hold, and something lands or moves within 0.5 s of each beat's start. Frame 0 is already moving and already shows the hook: the hook's first phrase half built over the artifact.
+
+#### Each video's Shorts style (`shorts.style` in the video's `video.json`)
+
+Lead's call, owner can overturn. The style holds every look decision: the face and weights and their advance, the palette as roles with one meaning each, the backdrop, the type entrance and exit, the motion vocabulary (easings, durations, the depth move, the counter finish), and the caption treatment. `config/defaults.json` has no style. A Short build refuses without one and says how to get one. A video may reuse another video's style only on the owner's say, recorded with their words.
+
+How a video gets its style: a short reference study for that video's topic, then a designer bakeoff of 2 or 3 distinct directions, each rendered on one real beat of that video at 1080x1920. The lead looks at the frames before the owner does. The owner picks at the style gate (Owner gates for Shorts). The pick and the owner's words go in the video's scratchpad Decisions. Code builders never set a style on their own.
 
 Plan 2 pieces that stay: the frame modes (3), the design box, the captions overlay with alpha (5), portrait QA and the vertical honesty, privacy and line-vs-picture reads (7, 8), no watermark and no synthetic, and the Short context (2). Demoted: portrait Card and Lines. Their code stays, the drafting agent does not offer them; a one-line hold is a type column phrase. Stack is one hero panel layout among others. The 06 devices stay out of Shorts.
 
@@ -191,11 +199,11 @@ Lead's call, owner can overturn:
 - The word times come from the same place as now: the Short's own reading, retimed, through `voicePieces`. Captions only from the owner's real voice.
 - One word at a time by default (most top Shorts in the measurement do this), config `shorts.captions.wordsPerChunk` 1. At most 3 words, so a caption never breaks the 0 to 3 words rule. A chunk changes with the voice and never crosses a beat cut by more than `audio.captionSlack`.
 - Captions are part of the picture (the reference study: the best Shorts have no caption layer for the main idea). A phrase the type column shows is its own caption and gets no chunk. Chunks fill the gaps over footage, in the layout's word slot (the drafts: about y 300 to 480, above the panel), not a band in the middle of the frame.
-- Chunks use the type column's face and size rules, ink on the stage or the footage, a card only over busy footage, no bounce, no per-word colour; the accent marks the one emphasised word. Built in plan 2 (Tasks 6, 7) as an alpha overlay on its own track, so the owner sees it apart in Resolve. The type column's phrases are in the picture track.
+- Chunks use the type column's face and size rules and the style's caption treatment. Whatever the style: readable over busy footage, no per-word colour, at most one emphasised word. Built in plan 2 (Tasks 6, 7) as an alpha overlay on its own track, so the owner sees it apart in Resolve. The type column's phrases are in the picture track.
 - Before the reading exists, type and chunks are timed at 2.6 words a second, as in the drafts. `yt shorts voice` retimes both to the real word times.
 - The hook's first chunk is on screen from frame 0, and the hook voice starts within 0.1 s, so the first frame has text.
 
-The caption and type style (entrance, sizes, slot) is an art call, settled on the first Short's phone look check.
+The caption and type style is part of the video's `shorts.style`, picked at the style gate and checked on the phone.
 
 ### 6. Hook recording and the voice chain (`tools/voice/`, `tools/audio/`)
 
@@ -295,7 +303,7 @@ Lead's call, owner can overturn. An agent drafts, briefed by `commands/shorts.md
 
 1. Keep the candidate's beats in real order. Mark each line's key phrase for the type column, at most 3 words.
 2. Pick a kit piece per beat: artifact or process footage gets a hero panel; a number the long video showed gets a counter and fill from the same data; an explaining designed shot becomes type on real footage, and a stand-in only for what no footage shows; a Short that walks a process gets the spine; a change of idea with a cause gets a depth move, within the budget. Designed shots are redrawn from their data, never ported. No fact and no second of footage the long video did not show.
-3. Write `shorts/<name>/motion.json`: the `Short` scene, its pieces with beat times, the colour key, the key phrases.
+3. Write `shorts/<name>/motion.json`: the `Short` scene, its pieces with beat times, the key phrases. The look comes from the video's `shorts.style`; the draft never invents one.
 4. Self-checks before the owner sees anything: `yt cut lint`, the Shorts QA rules on a draft render, a privacy OCR pass at 3 to 4 frames a second, and the agent's own read of one still a second: every word backed by the record, a hook that claims no more than the record, no tiny subject in a big box, the built thing last.
 5. The storyboard: a frame strip at 0, 0.5, 1, 2, 4 and 8 s and one still per beat, beside the beat list in timeline times with each beat's piece, source and fact. A strip that reads as a card with a caption goes back before the owner sees it.
 6. After the owner's yes, a full render at review bitrate for the phone look check, then the Resolve build.
@@ -308,12 +316,13 @@ In order. Each needs a named yes, recorded with the owner's words.
 
 1. The pick: 2 or 3 of the 3 to 5 candidates, each shown in full with its score.
 2. Each hook line, with its stranger test, before the booth.
-3. Each Short's storyboard: the frame strip and the beat list (see "Drafting a Short").
-4. The hook takes, in the booth.
-5. The look check on a phone: the full render at 1080x1920 and review bitrate, sent to the owner's phone and watched there, for the first Short of each video and any Short with a layout the owner has not seen. Art call: the entrance, type sizes, the word slot, colours.
-6. Each Short's timeline in Resolve. Notes go through the usual editor round.
-7. Packaging per Short: title, Reels caption, tags, question, cover.
-8. Posting, by the owner, after the long video is public. The owner sets the related video, leaves the synthetic box unticked, and turns on "Upload at highest quality" in Instagram.
+3. The video's Shorts style: 2 or 3 directions from the designer bakeoff, each shown as frames and a clip on a real beat. Once per video.
+4. Each Short's storyboard: the frame strip and the beat list (see "Drafting a Short").
+5. The hook takes, in the booth.
+6. The look check on a phone: the full render at 1080x1920 and review bitrate, sent to the owner's phone and watched there, for the first Short of each video and any Short with a layout the owner has not seen. Art call: the entrance, type sizes, the word slot, colours.
+7. Each Short's timeline in Resolve. Notes go through the usual editor round.
+8. Packaging per Short: title, Reels caption, tags, question, cover.
+9. Posting, by the owner, after the long video is public. The owner sets the related video, leaves the synthetic box unticked, and turns on "Upload at highest quality" in Instagram.
 
 Owner-only setup, once: save the Resolve render preset `yt short` (1080x1920 at 30 fps). The master bus uses the existing `yt master` preset.
 
@@ -327,7 +336,7 @@ A new `shorts` block, each value with a `why`, provisional until the 50-Shorts m
 
 - `size` 1080x1920, `fps` 30, `lengthSec` [15, 40], `propose` [3, 5], `pick` [2, 3].
 - `safeBox` x 65 to 888, y 290 to 1250. `coverBox` the centre 1080x1440. Plan 2's `captionBand` (y 700 to 1000) gives way to the kit layout's word slot.
-- `kit`: the column (x 68 to 886), the font advance and line box, the size cap, the entrance (`slam` or `set`) and its step clock, the dim level, counter and depth-move timings, the minimum text size (36 px).
+- `kit`: geometry and limits only: the column (x 68 to 886), the size cap, the minimum text size (36 px), the longest stand-in run. No face, colour, entrance or easing; those live in each video's `shorts.style` (schema in `schema/video.schema.json`).
 - `qa`: the Shorts rule thresholds of section 8 (flash luminance, illustration run, footage share, hold motion, encode floor).
 - `audio`: `targetLufs` -14, `peakDbtp` -1. Effect cues at most one per 10 s.
 - `export`: H.264 High, at least 8 Mbps (12 target, constant), AAC 48 kHz, 320 kbps or more, index at the front.
@@ -365,6 +374,7 @@ Also taken with the same yes, from the 50-Shorts measurement: the `shorts-voice-
 4. On C: "build better motion design with hyperframes and show more gameplay". Three ep1 drafts followed and set the quality bar.
 5. "let's not do the shorts for this video and do for another". The next video for Shorts is motion-design-comparison.
 6. On plan 2: "I only need the shorts as part of the yt framework".
+7. "there will be no specific one style for each shorts series". Read as: no fixed channel style for Shorts; each video's Shorts series gets its own style. So C and the ep1 drafts are the quality bar, not the look, and the kit takes its look from the video.
 
 ## Settled after the builder check (lead's calls, the owner can overturn)
 
@@ -375,4 +385,4 @@ Also taken with the same yes, from the 50-Shorts measurement: the `shorts-voice-
 - Media keys in a Short's cut list resolve against the video root, exactly like the long cut. Only outputs, voice, captions, motion list and records are per Short, under `<output>/shorts/<name>/` and `shorts/<name>/`.
 - How the Resolve menu finds a Short's import file (rename the menu script's target or copy the Short's file over the import name) is left to the builder, with a test that the long video's import is never overwritten by a Short build.
 - The work is four plans, in this order: (1) foundation: per-Short context and outputs, schema, portrait QA read sizes, preview at the cut's aspect, Resolve vertical timeline, prune per list, `last-timeline.json` for Shorts; (2) reframe and look: Focus follow, crop and stack, portrait design box, vertical captions, Shorts QA rules, and now the motion kit, the `Short` scene, the render facts and the drafting brief; (3) picker and hooks: `yt shorts propose` and `plan`, the booth's Shorts mode, `yt shorts voice`; (4) export and packaging: the Shorts export spec and check, upload file, cover check, related video, how-to. Plans 2, 3 and 4 can run side by side once plan 1 is merged.
-- Plan 2 after this revision (2026-11-17). Kept: Tasks 1 to 4, 6, 9, 12 and 13. Changed: Task 5 keeps the design box, Card and Lines leave the drafting menu; Task 7's captions move to the word slot and skip the type column's words; Task 10 cuts reference strips from the kit; Task 11 adds the new rules of section 8. Replaced: Task 8's look sheet, by the storyboard strip and the phone look check. New: the kit pieces, the `Short` scene and its per-beat clips, the render lock and review encode, `commands/shorts.md`. First real run: motion-design-comparison.
+- Plan 2 after this revision (2026-11-17). Kept: Tasks 1 to 4, 6, 9, 12 and 13. Changed: Task 5 keeps the design box, Card and Lines leave the drafting menu; Task 7's captions move to the word slot and skip the type column's words; Task 10 cuts reference strips from the kit; Task 11 adds the new rules of section 8. Replaced: Task 8's look sheet, by the storyboard strip and the phone look check. New: the kit pieces (style-free), the `shorts.style` schema and the refuse-without-style check, the `Short` scene and its per-beat clips, the render lock and review encode, `commands/shorts.md` with the style bakeoff step. First real run: motion-design-comparison.
