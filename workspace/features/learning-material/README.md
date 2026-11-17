@@ -7,4 +7,4 @@ A log of what to learn from (papers, platforms, tools, the recommender, people, 
 
 ## Status
 
-- 2026-11-17: deep research running in four parts (algorithm and papers, people, books and courses, platforms and tools).
+- 2026-11-17: deep research done in four parts (algorithm and papers, people, books and courses, platforms and tools). Map in map.md. Its tools section lists candidates for the scout and packaging, none approved.
