@@ -20,7 +20,7 @@ export const PEAKS = ['reveal', 'fail', 'twist', 'difference', 'joke', 'quote'];
 export const STORY_RULES = [
   'story-missing', 'bad-field', 'untagged', 'artifact-share', 'artifact-first', 'built-first', 'artifact-last', 'end-card',
   'ends-on-artifact', 'length', 'goal-early', 'peaks', 'status-line', 'connectives', 'number-without-picture',
-  'plain-footage-narration', 'explain-designed', 'reading-time', 'hook-phrase',
+  'plain-footage-narration', 'explain-designed', 'reading-time', 'hook-phrase', 'promise-first',
 ];
 
 import { fmtTimeline } from './timeline.mjs';
@@ -293,6 +293,8 @@ export function analyzeStory(cut, { thresholds = {}, connectives = [], starts = 
     // 2 artifact-first
     if (!firstArtifact) add('artifact-first', 'warn', 'no beat shows the artifact');
     else if (firstArtifact.start > T.artifactFirstBy) add('artifact-first', 'warn', `first artifact beat starts at ${mmss(firstArtifact.start)}, wanted by ${T.artifactFirstBy} s`, [firstArtifact]);
+    // 2a promise-first (R6): inside the hard limit, but later than the picture the thumbnail promised should show
+    else if (firstArtifact.start > T.promiseFirstBy) add('promise-first', 'warn', `first artifact beat starts at ${mmss(firstArtifact.start)}, the promise wanted by ${T.promiseFirstBy} s (R6); move the working thing up`, [firstArtifact]);
     // 2b built-first: the thing this episode built, not only the original it is measured against
     if (!firstBuilt) add('built-first', 'warn', 'no artifact beat has built: true (the thing this episode built)');
     else if (firstBuilt.start > T.artifactFirstBy) add('built-first', 'warn', `the built artifact first shows at ${mmss(firstBuilt.start)}, wanted by ${T.artifactFirstBy} s`, [firstBuilt]);

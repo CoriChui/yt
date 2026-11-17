@@ -352,3 +352,19 @@ test('hook-phrase: curly apostrophes and capitals still match; after 20 s it is 
   assert.equal(lvl(analyzeStory(withVoice(1, 'LET’S GET STARTED.')), 'hook-phrase'), 'warn');
   assert.ok(!rules(analyzeStory(withVoice(2, 'Welcome back.'))).includes('hook-phrase'));
 });
+
+const late = (sec) => ({ ...good(), beats: [clip({ label: 'pre', shows: 'process', dur: sec }), ...good().beats] });
+
+test('promise-first: an artifact first seen between 10 and 20 s is a warning that names the time', () => {
+  const r = analyzeStory(late(15));
+  assert.equal(lvl(r, 'promise-first'), 'warn');
+  assert.match(find(r, 'promise-first').detail, /0:15.*10 s/);
+  assert.deepEqual(find(r, 'promise-first').beats.map((b) => b.n), [2]);
+  assert.ok(!rules(r).includes('artifact-first'));
+});
+
+test('promise-first: past 20 s only artifact-first fires; a Short never gets it', () => {
+  const r = analyzeStory(late(25));
+  assert.ok(rules(r).includes('artifact-first') && !rules(r).includes('promise-first'));
+  assert.ok(!rules(analyze(late(15), { ...config.story, thresholds: { ...config.story.thresholds, artifactFirstBy: 2 } })).includes('promise-first'));
+});
