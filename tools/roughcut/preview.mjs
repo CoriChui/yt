@@ -200,7 +200,7 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
     }));
   } else run(['-v', 'error', '-f', 'concat', '-safe', '0', '-i', listTxt, '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', '-y', dest]);
   // which cut list this was made from, and on which clock; yt cut qa refuses a preview whose stamp is not the cut list's now
-  writeStamp(dest, cutStampOf({ raw, file: listFile, root }), { cut: listFile, clock: PREVIEW_CLOCK, voiceless });
+  writeStamp(dest, cutStampOf({ raw, file: listFile, root }), { cut: listFile, clock: PREVIEW_CLOCK, voiceless, shortCaptions: short ? !!overlay : null });
   if (!voiceOverride) fs.rmSync(draftSide, { force: true });
   return { dest, seconds: t, partStarts, partLens: lens, beats: files.length, music: bed?.placed.length ?? 0, sfx: cues?.placed.length ?? 0, voice: voice?.pieces.length ?? 0, warnings: [...(voice?.warnings ?? []), ...(memes.notes), ...(cues?.notes ?? [])] };
 }

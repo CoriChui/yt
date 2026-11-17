@@ -54,3 +54,19 @@ test('a Short render that is missing or not current is refused with the command 
   assert.throws(() => preview(ctx, { ...base, short: { shot: { name: 'short' }, list: '/m/motion.json', file: null, stale: true, focus: null } }), /not made yet; run yt motion render \/m\/motion\.json/)
   assert.throws(() => preview(ctx, { ...base, short: { shot: { name: 'short' }, list: '/m/motion.json', file: '/x.mp4', stale: true, focus: null } }), /not current; run yt motion render/)
 })
+
+test('the preview stamp says whether the Short preview carries captions, so QA can flag one made without', { skip }, async () => {
+  const { readStamp } = await import('../lib/stamp.mjs')
+  const p = project()
+  const focus = { 'focus-0': { file: p.shortRender, inSec: 0 }, 'focus-1': { file: p.shortRender, inSec: 2 } }
+  const short = { shot: { name: 'short' }, file: p.shortRender, stale: false, focus }
+  const base = { voiceless: true, musicBed: false, libraryCues: false, short, run: () => {} }
+  const ov = path.join(p.dir, 'ov.mov')
+  fs.writeFileSync(ov, 'x')
+  const without = path.join(p.dir, 'without.mp4')
+  preview({ root: p.root, config: p.config, file: p.file, raw: p.raw }, { ...base, captions: null, out: without })
+  assert.equal(readStamp(without).shortCaptions, false)
+  const withCap = path.join(p.dir, 'with.mp4')
+  preview({ root: p.root, config: p.config, file: p.file, raw: p.raw }, { ...base, captions: { file: ov }, out: withCap })
+  assert.equal(readStamp(withCap).shortCaptions, true)
+})

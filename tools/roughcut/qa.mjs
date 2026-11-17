@@ -57,7 +57,7 @@ import { heroBox } from '../motion/lib/short-hero.mjs';
 import { renderHtml } from './lib/qa-report.mjs';
 import { beatTextFromFrames, mergeBeatText, renderTranscript, textFile, timelineWords } from './lib/qa-transcript.mjs';
 import { voiceFile } from './lib/voice-mix.mjs';
-import { PREVIEW_CLOCK, checkStamp, cutStampOf, oldClock } from './lib/stamp.mjs';
+import { PREVIEW_CLOCK, checkStamp, cutStampOf, oldClock, readStamp } from './lib/stamp.mjs';
 import { applySeverity, rulesKey } from './lib/qa-state.mjs';
 import { applyWaivers, changedWaivers, checkWaivers, sourceSignature } from './lib/qa-waivers.mjs';
 import { measureStill } from './lib/still.mjs';
@@ -459,7 +459,8 @@ function shortsLayoutFlags(I, { cues, rows, W, H, recording, short }) {
   if (short) {
     const render = I.opts.shortRender !== undefined ? I.opts.shortRender : shortRender({ root: I.root, config, file: I.file, raw: I.raw });
     const mtime = (f) => (f && fs.existsSync(f) ? fs.statSync(f).mtimeMs : null);
-    out.push(...checkShortRender({ render, previewMs: mtime(I.previewFile), renderMs: mtime(render?.file) }));
+    const available = fs.existsSync(shortCaptionsJson(path.resolve(I.root, expandHome(config.captions?.srt ?? 'captions.srt'))));
+    out.push(...checkShortRender({ render, previewMs: mtime(I.previewFile), renderMs: mtime(render?.file), captions: mtime(I.previewFile) !== null ? { inPreview: readStamp(I.previewFile)?.shortCaptions, available } : null }));
   }
   out.push(...checkCropScale(planned.filter((x) => x.plan.reframe).map((x) => ({ beat: x.n, reframe: x.plan.reframe, src: recording(x.r.src) ?? { w: '?', h: '?' }, view: { w: W, h: H } })), config));
   out.push(...checkTextSize(planned.map((x) => ({ beat: x.n, props: x.plan })), config));

@@ -209,15 +209,17 @@ export function checkFirstFrame({ firstShare = null, cues = [], short = null, oc
 /**
  * shorts-render, error: a Short with a Short shot ships the picture of its Short render, so that render must exist and be
  * current, and the preview (which QA reads) must be made after it. render: shortRender's answer (null: no Short shot);
- * previewMs and renderMs: file times in ms.
+ * previewMs and renderMs: file times in ms. captions: { inPreview, available }, whether the preview's stamp says its picture
+ * carries the word captions, and whether captions.json exists now (a preview made by hand before it did has none).
  */
-export function checkShortRender({ render, previewMs = null, renderMs = null }) {
+export function checkShortRender({ render, previewMs = null, renderMs = null, captions = null }) {
   if (!render) return []
   const flag = (evidence) => [{ beat: 1, rule: 'shorts-render', severity: 'error', evidence }]
   const fix = `run yt motion render ${render.list ?? "<the Short's motion.json>"}`
   if (!render.file) return flag(`the Short render of ${render.shot.name} is not made yet; ${fix}`)
   if (render.stale) return flag(`the Short render of ${render.shot.name} is not current; ${fix}`)
   if (previewMs !== null && renderMs !== null && previewMs < renderMs) return flag('the preview was made before the current Short render; run yt cut preview --focus')
+  if (captions?.available && captions.inPreview !== true) return flag('the preview has no captions in its picture, and captions.json exists now; run yt cut preview --focus')
   return []
 }
 

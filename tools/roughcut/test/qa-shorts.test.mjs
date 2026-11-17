@@ -273,4 +273,12 @@ test('shorts-render: a Short with a Short shot needs a current Short render, and
   assert.match(old.evidence, /not current; run yt motion render \/m\/motion\.json/)
   const [before] = checkShortRender({ render: ok, previewMs: 1000, renderMs: 2000 })
   assert.equal(before.evidence, 'the preview was made before the current Short render; run yt cut preview --focus')
+  // captions: a preview made by hand before the captions existed has none in the picture
+  assert.deepEqual(checkShortRender({ render: ok, previewMs: 2000, renderMs: 1000, captions: { inPreview: true, available: true } }), [])
+  assert.deepEqual(checkShortRender({ render: ok, previewMs: 2000, renderMs: 1000, captions: { inPreview: false, available: false } }), [])
+  const [nocap] = checkShortRender({ render: ok, previewMs: 2000, renderMs: 1000, captions: { inPreview: false, available: true } })
+  assert.equal(nocap.rule, 'shorts-render')
+  assert.equal(nocap.severity, 'error')
+  assert.equal(nocap.evidence, 'the preview has no captions in its picture, and captions.json exists now; run yt cut preview --focus')
+  assert.equal(checkShortRender({ render: ok, captions: { inPreview: undefined, available: true } }).length, 1, 'an older stamp that does not say is not trusted')
 })
