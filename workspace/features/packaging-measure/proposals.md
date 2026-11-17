@@ -14,3 +14,5 @@ Sent by the outrun-the-world session after one judge scored 10 titles 77/76/75 a
 Side note from the sender: the hook.aiHeadline pattern matches the owner's title pick "AI Builds an Infinite World. Can I Outrun It?". A deliberate trade-off for the search phrase.
 
 What to collect meanwhile: every title and thumbnail candidate with its judge score, the owner's pick, and after publish the CTR, average viewed and any Test & Compare result. That is the data items 1, 2 and 4 need.
+
+First log: outrun-the-world keeps it in packaging/judge-scores.json (candidates.json's schema allows no extra fields). Indexes match candidates.json. If this becomes a foundation feature, that file is the shape to start from.
