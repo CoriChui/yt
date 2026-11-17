@@ -1,5 +1,6 @@
 // Preparing a run of the agent-step eval set: one folder per case with only its inputs (never the recorded answer) and a brief.
 // No agent is run here. The lead's helpers read a brief and write output.json (or output.2.json for a re-run) beside it.
+import { spawnSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, relative } from 'node:path'
 
@@ -96,3 +97,10 @@ export function dueKinds(history, changedSince) {
 }
 
 export const runName = (runDir) => basename(runDir)
+
+/** True when a commit touched any of the paths after `since` in the repo. Throws with git's own message when git log fails. */
+export function gitChangedSince(repo, paths, since) {
+  const r = spawnSync('git', ['-C', repo, 'log', `--since=${since}`, '--format=%H', '--', ...paths], { encoding: 'utf8' })
+  if (r.error || r.status !== 0) throw new Error(`git log failed: ${(r.error?.message ?? r.stderr ?? '').trim().split('\n')[0] || `exit ${r.status}`}`)
+  return r.stdout.trim() !== ''
+}

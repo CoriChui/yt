@@ -25,7 +25,7 @@ import { evalRoot } from './lib/paths.mjs'
 import { scoreRun } from './lib/agents.mjs'
 import { readCase } from './lib/cases.mjs'
 import { readHistory } from './lib/history.mjs'
-import { AGENT_FILES, KINDS, dueKinds, nextRunDir, prepareRun } from './lib/prepare.mjs'
+import { AGENT_FILES, KINDS, dueKinds, gitChangedSince, nextRunDir, prepareRun } from './lib/prepare.mjs'
 import { heavyGuard } from './lib/pipeline.mjs'
 import { runPipeline } from './lib/run-pipeline.mjs'
 import { snapshot } from './lib/snapshot.mjs'
@@ -143,11 +143,8 @@ if (sub === 'snapshot') {
     } catch (e) { fail(e.message) }
   } else if (action === 'due') {
     const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
-    const changedSince = (paths, since) => {
-      const r = spawnSync('git', ['-C', repo, 'log', `--since=${since}`, '--format=%H', '--', ...paths], { encoding: 'utf8' })
-      return r.status === 0 && r.stdout.trim() !== ''
-    }
-    const due = dueKinds(readHistory(historyFile), changedSince)
+    let due
+    try { due = dueKinds(readHistory(historyFile), (paths, since) => gitChangedSince(repo, paths, since)) } catch (e) { fail(e.message) }
     if (!due.length) console.log('no kind is due')
     for (const k of due) console.log(`${k} is due (${AGENT_FILES[k].join(', ')})`)
   } else fail('usage: yt eval agents prepare [--kind <k>] [--only <id,...>] | score <run> | due')

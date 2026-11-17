@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -6,7 +7,7 @@ import test from 'node:test'
 
 import { scoreRun } from '../lib/agents.mjs'
 import { compareAgentRuns, readHistory } from '../lib/history.mjs'
-import { AGENT_FILES, dueKinds, prepareRun } from '../lib/prepare.mjs'
+import { AGENT_FILES, dueKinds, gitChangedSince, prepareRun } from '../lib/prepare.mjs'
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'yt-eval-agents-'))
 const write = (f, v) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, typeof v === 'string' ? v : JSON.stringify(v)) }
@@ -138,4 +139,41 @@ test('a kind is due when its agent files changed after its last scored run', () 
   assert.deepEqual(dueKinds(history, changedSince), ['editor'])
   assert.deepEqual(seen.find(([p]) => p === AGENT_FILES.critic)[1], '2026-11-05T00:00:00Z', 'the last scored run of that kind')
   assert.deepEqual(seen.find(([p]) => p === AGENT_FILES.hook)[1], '2026-11-01T00:00:00Z')
+})
+
+test('due fails with the git error when git log fails, and does not say nothing is due', () => {
+  const notRepo = tmp()
+  assert.throws(() => gitChangedSince(notRepo, ['agents'], '2026-11-01T00:00:00Z'), /^Error: git log failed: .+/)
+  // through the CLI: a git that cannot read its repo gives one yt eval line and exit 1
+  const proj = tmp()
+  write(path.join(proj, 'video.json'), { slug: 'x', title: 'x', pitch: { id: 'x' }, paths: { outputBase: path.join(proj, 'base') } })
+  write(path.join(proj, 'base', '_eval', 'history.jsonl'), `${JSON.stringify(row('2026-11-01T00:00:00Z', ['critic', 'editor', 'hook', 'packaging']))}\n`)
+  const cli = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'eval.mjs')
+  const r = spawnSync(process.execPath, [cli, 'agents', 'due'], { cwd: proj, encoding: 'utf8', env: { ...process.env, GIT_DIR: path.join(proj, 'no-such-git-dir') } })
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /^yt eval: git log failed: /)
+  assert.doesNotMatch(r.stdout, /no kind is due/)
+})
+
+test('real yt cut lint and story on the temp copy: a clean output cut passes the checks, a broken one fails', () => {
+  const root = tmp()
+  const dir = path.join(root, 'cases', 'editor-real')
+  const cut = { name: 'Sample', media: {}, story: { artifact: 'a timer', use: 'it counts down', claim: 'it rings on time' }, beats: [
+    { label: 'Hook', placeholder: 6, shows: 'artifact', built: true, goal: true, peak: 'reveal' },
+    { label: 'Build', placeholder: 6, shows: 'process', peak: 'fail' },
+    { label: 'Ring', placeholder: 6, shows: 'artifact', peak: 'reveal' }] }
+  write(path.join(dir, 'case.json'), { id: 'editor-real', kind: 'editor', record: { file: 'record.txt', words: 'fake' }, inputs: ['cut.json', 'video.json'], expect: { beat: 'Build', change: 'removed', reach: 5 } })
+  write(path.join(dir, 'record.txt'), 'x')
+  write(path.join(dir, 'cut.json'), cut)
+  write(path.join(dir, 'video.json'), { slug: 'x', title: 'x', pitch: { id: 'x' }, paths: { output: path.join(root, 'out'), outputBase: path.join(root, 'base') } })
+  const runDir = path.join(root, 'runs', 'r1')
+  prepareRun(load([dir]), runDir)
+  write(path.join(runDir, 'editor-real', 'output.json'), { ...cut, beats: [cut.beats[0], cut.beats[2]] })
+  write(path.join(runDir, 'editor-real', 'output.2.json'), { ...cut, beats: [cut.beats[0], { label: 'Ring', src: 'NOPE', dur: 6, shows: 'artifact' }] })
+  const r = scoreRun({ runDir, casesDir: path.join(root, 'cases'), historyFile: path.join(root, 'h.jsonl'), config, root })
+  const [clean, broken] = r.row.cases[0].results
+  assert.equal(clean.checks.ok, true, clean.checks.reason)
+  assert.equal(broken.checks.ok, false)
+  assert.match(broken.checks.reason, /yt cut lint failed/)
+  assert.equal(fs.readdirSync(path.join(runDir, 'editor-real')).some((f) => f.startsWith('check-')), false)
 })
