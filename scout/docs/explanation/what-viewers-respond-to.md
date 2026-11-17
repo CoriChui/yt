@@ -82,4 +82,4 @@ The steps are in [scout-in-a-session.md](../how-to/scout-in-a-session.md).
 
 Pending. When the three runs report back, add per signal: the top angles with their numbers, the angles
 that do worse than expected, and where the three signals disagree. Then update the angle note in
-`config/channel.md` to match.
+the channel's `profile.md` to match.

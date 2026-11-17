@@ -2,7 +2,7 @@
 
 Each channel signs in on its own. One Google Cloud project serves both, so they share one OAuth client and one daily quota. This page covers the sign-in, the quota split and the step in the Google console that ends the weekly re-login.
 
-Code: `tools/youtube/lib/login.mjs` (the check before the Keychain write), `tools/youtube/lib/client.mjs` (`accountFor`), `scout/src/yt/oauth.ts` (the scout's sign-in), `tools/doctor/lib/checks.mjs` (`quota-shares`, `channel-signin`).
+Code: `tools/youtube/lib/login.mjs` (the check before the Keychain write), `tools/youtube/lib/client.mjs` (`accountFor`), `scout/src/yt/oauth.ts` (the scout's sign-in), `tools/doctor/lib/checks.mjs` (`quota-shares`, `channel-signin`, `channel-rules-import`), `tools/channel/lib/link.mjs` (`yt channel link`), `tools/init/init.mjs` (`yt init --channel`).
 
 ## What each channel has
 
@@ -35,6 +35,36 @@ cd scout && just auth-youtube --channel story
 ```
 
 Both commands refuse to start when `OWN_CHANNEL_ID` is empty. The message is `set OWN_CHANNEL_ID in channels/<id>/channel.env first`. Agent Devlog, until its id moves into `channel.env`, uses the `OWN_CHANNEL_ID` already set in `scout/.env` (for the scout) or in the shell (for `yt`).
+
+## Start a video on a channel
+
+`yt init --pitch <id> --channel story` makes a new video folder for that channel. Without `--channel` the folder is for `agent-devlog`. A channel that does not exist is refused.
+
+What `--channel` changes in the new folder:
+
+- `video.json` gets `"channel": "story"`. For `agent-devlog` the key is left out, because no key means the default channel.
+- The instructions file starts with the foundation rules, then that channel's `channels/<id>/rules.md`, then the folder's own notes. That is how the channel's rules load in every session in the folder.
+- The pitch and its idea forecasts are read from that channel's scout data (`scout/data/<id>/`). If the channel has no scout database yet, `yt init` stops and names the path it expected.
+
+## Link an existing folder
+
+A folder made before channels, or by hand, has no line for the channel's rules. `yt channel link` adds it.
+
+```
+yt channel link <folder> <folder> ...
+```
+
+With no flag it only lists what it would do, one line per folder, and writes nothing. Run it again with `--apply` to write.
+
+```
+yt channel link --apply <folder>
+```
+
+For each folder it reads the channel from `video.json` (none means `agent-devlog`). It then inserts one line, `@<foundation>/channels/<id>/rules.md`, right under the foundation rules line in the instructions file. No other line changes. A folder that already has the line is left alone, and when every folder has it the output is `nothing to link`.
+
+A folder is skipped, with a `skipped <folder>: <why>` line, when it has no `video.json`, no instructions file, or no foundation rules line to put the new line under. A `video.json` that names a channel that does not exist stops the whole run with a message that starts with that folder.
+
+`yt doctor` has the same check per video (`channel-rules-import`). It warns when the import is missing and tells you to run `yt channel link`.
 
 ## The channel check
 

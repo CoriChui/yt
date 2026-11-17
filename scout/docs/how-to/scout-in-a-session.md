@@ -11,7 +11,7 @@ growth outlook and a report page: see the foundation's `docs/how-to/find-an-idea
 
 1. **Collect.** `just scout` runs every collector, then prints the evidence pack (also saved to
    `data/pack.md`). `just pack` prints it again without collecting.
-2. **Write pitches.** The assistant reads the pack and `config/channel.md` and writes 3 to 8 pitches to a
+2. **Write pitches.** The assistant reads the pack and the channel profile (`yt channel path profile`) and writes 3 to 8 pitches to a
    scratch JSON file (format below). Every pitch cites refs from the pack, names a Short to cut from it and
    where to post the build. For the strongest ones it checks search demand with `just suggest <topic>` and
    an existing video with `just made <topic>`. `just suggest` saves what it finds, so any line it prints
@@ -45,7 +45,7 @@ Sections, each capped: breakout videos (15), packaging outliers (15, imported fi
 first), rising signals (20), new search suggestions (30), viewer requests (15), your videos (with analytics
 when connected), recent pitches (20) with their packaging title and your latest verdict, channels worth adding.
 The header shows YouTube units used today, each collector's last result and the upcoming dated events
-(`Upcoming (60 days)`, from `config/events.yaml`; see [run-the-scout.md](run-the-scout.md)).
+(`Upcoming (60 days)`, from `channels/<id>/scout/events.yaml`; see [run-the-scout.md](run-the-scout.md)).
 
 Refs are what a pitch cites:
 

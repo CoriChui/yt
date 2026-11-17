@@ -17,8 +17,8 @@ trendDays:    { value: 14, reason: "signals older than two weeks are not a trend
 buildBufferDays: { value: 7, reason: "upload comes about a week after the build starts" }
 minChecked:   { value: 20, reason: "competition is a share of the videos checked; under 20 checked a share is noise, so the part fails instead of guessing. Owner approved 2026-11-11" }
 genericWords:
-  words: [ai, agent, agents, model, models, tool, tools, generation, generator, video, videos, new, best, free, make, makes, build, builds]
-  reason: "words that fit almost any AI video title; sharing them says nothing about being the same idea, so matching ignores them (plurals are folded first). Owner approved 2026-11-11"
+  words: []
+  reason: "story channel: the build-video word list does not apply and is not yet researched for this channel; kept equal to genericWords in its config.json (spec 2026-11-18)"
 staleDays:    { value: 3, reason: "trend and influence read signals the scout collected; when the newest one is older than 3 days they describe the past, so they fail and ask for a new scout run. Owner approved 2026-11-11" }
 breakoutScale: { value: 100, reason: "breakout score is the share of small-channel videos that beat the winner multiple, times this factor, capped at 100; 100 keeps 11 of 12 (92) apart from 6 of 12 (50), the old 200 scored both 100. Owner approved 2026-11-11" }
 stranger:

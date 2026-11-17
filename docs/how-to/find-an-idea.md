@@ -5,7 +5,7 @@
 - `/yt:idea` with no argument scouts. It writes 3 to 8 pitches, gives each a quick pass, gives the best 5 the full pass, and shows the top 3 side by side. You pick one.
 - `/yt:idea <your idea>` checks yours. You get the report, a short summary and 3 alternatives: 2 new packagings of the same build and 1 shaped as episode 1 of a series.
 
-Searching takes 1 to 3 minutes per search, 3 or 4 searches per idea, 40 results each. The command says how long before it starts. Searches are kept for 7 days in `~/Movies/yt/ideas/.finder-cache`, so checking an idea again soon is faster.
+Searching takes 1 to 3 minutes per search, 3 or 4 searches per idea, 40 results each. The command says how long before it starts. Searches are kept for 7 days in `.finder-cache` inside the reports folder, so checking an idea again soon is faster.
 
 ## What the score is
 
@@ -43,7 +43,7 @@ It is a range, not a promise. Search results favour videos that did well, so the
 
 ## Where things go
 
-- Reports: `~/Movies/yt/ideas/<date>-<slug>/report.html` (your local date), with `evidence.json`, `judge.json` and `scored.json` next to them. Compare pages go in `~/Movies/yt/ideas/<date>-compare-<time>/`.
+- Reports: `<reports folder>/<date>-<slug>/report.html` (your local date), with `evidence.json`, `judge.json` and `scored.json` next to them. The reports folder is `reportsDir` in the channel's `idea.yaml`. Compare pages go in `<reports folder>/<date>-compare-<time>/`.
 - Every scored idea is saved as a scout pitch, so `/yt:verdict`, `/yt:start` and `yt shipped` work as before. The alternatives are the exception: they are scored without saving, so the scout's digest does not fill up with them. Take one and it is saved then.
 - Gathering an idea again moves its old `judge.json` to `judge.old.json`, since it judged other evidence. The scorer runs again.
 - The forecast ledger is `scout/data/forecasts.jsonl`, and it is not committed. Every score is frozen there, with a version of the numbers it used (any weight or threshold change, including the competition minimum, the staleness days, the breakout factor and the generic-word list, gives a new version). `/yt:verdict <id> taken` marks the pick, and undoing that verdict unmarks it.

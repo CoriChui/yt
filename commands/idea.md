@@ -9,7 +9,7 @@ disable-model-invocation: true
 
 Idea: $ARGUMENTS
 
-Read first: `$(yt root)/scout/config/channel.md` (the channel and its rules) and `$(yt root)/docs/how-to/find-an-idea.md` (what each part of the score means). The numbers live in `$(yt root)/channels/<channel id>/scout/idea.yaml`.
+Read first: `$(yt channel path profile)` (the channel and its rules) and `$(yt root)/docs/how-to/find-an-idea.md` (what each part of the score means). The numbers live in `$(yt channel path scout-config)/idea.yaml`. Run `yt channel path` from the video folder, or from anywhere for the default channel; to score for another channel, run it from a folder of that channel.
 
 Also read the Idea section of `$(yt root)/skills/story-principles/creator-rules.md`. Two rules change what this stage makes: each idea gets a rough package (R1), and says why the outlier it leans on worked and what our twist is (R4).
 
@@ -62,7 +62,7 @@ For each idea, write `idea.json` in a scratch folder outside the repo:
 
 ## Score one idea
 
-1. Start a separate scorer agent. Give it only the idea folder's `evidence.json`, `$(yt root)/scout/config/channel.md` and `$(yt root)/skills/story-principles/SKILL.md`, never the reasoning of whoever wrote the pitch. It writes `judge.json` in the folder:
+1. Start a separate scorer agent. Give it only the idea folder's `evidence.json`, `$(yt channel path profile)` and `$(yt root)/skills/story-principles/SKILL.md`, never the reasoning of whoever wrote the pitch. It writes `judge.json` in the folder:
 
    ```json
    {
@@ -75,8 +75,7 @@ For each idea, write `idea.json` in a scratch folder outside the repo:
          "oneLine":  { "pass": true, "why": "...", "refs": ["..."] },
          "familiar": { "pass": true, "why": "...", "refs": ["o:<id>"] },
          "stake":    { "pass": true, "why": "...", "refs": ["..."] },
-         "visual":   { "pass": true, "why": "...", "refs": ["..."] },
-         "filmable": { "pass": true, "why": "...", "refs": ["effortDays"] }
+         "visual":   { "pass": true, "why": "...", "refs": ["..."] }
        }
      },
      "grades": { "entertaining": 1, "useful": 1, "trendy": 1 },
@@ -88,7 +87,7 @@ For each idea, write `idea.json` in a scratch folder outside the repo:
    - Packaging: does the title and thumbnail stand apart from the top results, carry an angle that works, and make a promise the video can pay by 0:20.
    - Impact: series potential (3 next episodes named, else at most 50), viewers asking for it, subscribers per view of small-channel winners, fit with the channel.
    - Feasibility: fits the week, a working result on screen by 0:20, what could go wrong on camera. `pass: false` when it does not fit.
-   - Stranger test: `line` is the idea in one sentence for someone who has never opened a terminal. At most 12 words, and none of the words in `stranger.jargon` in `idea.yaml`. `oneLine`: a stranger gets what happens from `line` alone. `familiar`: it leans on something most people know (a famous game, a sport, a household task, a known app); cite an `o:` or `q:` ref that shows broad interest. `stake`: something can be won, lost, broken or go wrong. `visual`: the payoff can be seen without reading code. `filmable`: it can be recorded for real with the channel's setup, nothing staged; cite `effortDays` or `channel.md`. Each check needs a `why` and at least one ref. Any failed check makes the verdict at best "change". An old `judge.json` without `stranger` is refused: the scorer writes it again.
+   - Stranger test: `line` is the idea in one sentence for someone who has never opened a terminal. At most 12 words, and none of the words in `stranger.jargon` in `idea.yaml`. `oneLine`: a stranger gets what happens from `line` alone. `familiar`: it leans on something most people know (a famous game, a sport, a household task, a known app); cite an `o:` or `q:` ref that shows broad interest. `stake`: something can be won, lost, broken or go wrong. `visual`: the payoff can be seen without reading code. Which checks apply is the `stranger.checks` list in the channel's `idea.yaml`: write exactly those and no others. Agent Devlog's list also has `filmable`: it can be recorded for real with the channel's setup, nothing staged; cite `effortDays` or `channel.md` (the ref name for the channel profile), as `"filmable": { "pass": true, "why": "...", "refs": ["effortDays"] }`. The story channel's list stops at `visual`. Each check needs a `why` and at least one ref. Any failed check makes the verdict at best "change". An old `judge.json` without `stranger` is refused: the scorer writes it again.
    - Every score and every stranger check cites at least one ref from the evidence: `o:<video id>` from `sample`, `q:<suggestion or search>`, `c:<ask id>`, a signal id or url, a `made` video url, an idea field (`effortDays`, `searches`), `stats.<field>`, `outlook` or `channel.md`. `idea-score` refuses any other ref. A broken channel rule sets `rulesOk: false` and `ruleBroken`.
 2. `yt scout idea-score <abs path to the folder>`. It refuses a bad `judge.json` and says why; have the scorer fix it. Gathering again moves an old `judge.json` to `judge.old.json`: score it again.
 3. If it prints `rejected:` for the pitch, fix the pitch's refs in the folder's `evidence.json` (`idea.pitch`) with real evidence: the suggestions the gather saved are `q:` refs, its winners are `o:` refs. Then run `idea-score` again. Never invent a ref to make it pass.
@@ -98,4 +97,4 @@ For each idea, write `idea.json` in a scratch folder outside the repo:
 - Never say "likely to succeed" or promise views. The outlook is a range, and the page says how sure it is.
 - A failed step stays failed on the page. Never fill a number in.
 - Never run the `dev`, `once`, `digest` or `weekly` recipes: they send messages or run unattended.
-- Nothing is published. The reports stay in `~/Movies/yt/ideas/`.
+- Nothing is published. The reports stay in the folder `reportsDir` names in the channel's `idea.yaml`.
