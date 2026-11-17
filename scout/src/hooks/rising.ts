@@ -5,13 +5,13 @@ import type { Signal, SignalSource } from './types.js';
 const WINDOW_H = 48;
 const MULTIPLE = 3;
 const RECENCY_ONLY = new Set(['release', 'itch']);
-const CHART = new Set(['steam', 'reddit']);
+const CHART = new Set(['steam', 'reddit', 'hf']);
 /** Reddit RSS has no votes: score is 26 - position in hot, so 21+ means the top 5. */
 const REDDIT_TOP = 21;
 
 /**
  * Rising = first seen in the last 48h and either a recency source (release, itch), a new entry on a
- * chart (Steam top sellers, top 5 of a subreddit's hot list) once that chart has history, or a score
+ * chart (Steam top sellers, Hugging Face trending, top 5 of a subreddit's hot list) once that chart has history, or a score
  * at least 3x the source group's median (HN, GitHub).
  */
 export function isRising(

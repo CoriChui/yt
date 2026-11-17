@@ -67,6 +67,17 @@ describe('buildPack', () => {
     expect(pack).toContain('YouTube 0/5,000 units');
   });
 
+  it('the header counts the Hugging Face trending signals of the week', () => {
+    expect(buildPack(NOW)).toContain('Hugging Face trending: none collected yet');
+    const ins = db.prepare(`INSERT INTO signals (id, source, url, title, score, first_seen, last_seen) VALUES (?, 'hf', 'u', 't', 1, ?, ?)`);
+    const fresh = new Date(NOW.getTime() - 3600_000).toISOString();
+    const older = new Date(NOW.getTime() - 4 * 86400_000).toISOString();
+    ins.run('hf:model:a/b', fresh, fresh);
+    ins.run('hf:model:c/d', older, fresh);
+    ins.run('hf:space:e/f', older, fresh);
+    expect(buildPack(NOW)).toContain('Hugging Face trending: 3 this week (2 models, 1 spaces), 1 new in the last 48h');
+  });
+
   it('the header shows the UTC offset, not the zone name', () => {
     const first = buildPack(NOW).split('\n')[0];
     expect(first).toMatch(/\(UTC\+5\)$/);

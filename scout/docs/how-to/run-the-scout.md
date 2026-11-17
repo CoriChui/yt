@@ -74,5 +74,15 @@ sqlite3 data/scout.db "SELECT pacific_day, SUM(units) FROM quota_log GROUP BY 1 
   limited; a failed subreddit is skipped (`src/hooks/reddit.ts`).
 - Some lab sites have no RSS feed; their releases reach the scout through Hacker News and the
   Simon Willison feed.
+- Hugging Face trending (`src/hooks/huggingface.ts`) reads the public Hub API with no token: two calls a
+  pass (models and Spaces, `sort=trendingScore`), far under the anonymous limit of 500 requests per 5
+  minutes. Each kept repo becomes a signal `hf:model:<id>` or `hf:space:<id>` whose title carries the name,
+  the task (pipeline tag or SDK), the likes and downloads, and whose score is the Hub's trendingScore. It
+  is a chart like Steam: a repo new to the list rises once the list has history. The `huggingface:` block in
+  `config/sources.yaml` sets `minLikes`, `modelLimit`, `spaceLimit`, `windowDays` (repos not modified
+  within it are dropped), `skipRelations` (third-party finetunes, quants, adapters and merges are dropped;
+  an org's own derivative of its base stays) and `skipTags` (NSFW). Gated models are always skipped. A repo
+  whose id already appears in a release signal from the last 7 days is skipped. The pack header has a
+  `Hugging Face trending:` line with the counts held for the week.
 - Pitch dedup matches the `duplicateOf` id a pitch names, else an exact title from the last 30 days, so a
   reworded repeat without `duplicateOf` can slip through (`src/session/add.ts`).

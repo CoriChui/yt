@@ -59,16 +59,38 @@ export interface Feed {
   tier: 'top' | 'normal';
 }
 
+export interface HfConfig {
+  /** Drop repos with fewer likes. */
+  minLikes: number;
+  modelLimit: number;
+  spaceLimit: number;
+  /** Drop repos not modified within this many days. */
+  windowDays: number;
+  /** Skip models whose base-model relation is one of these, unless the base model is from the same org. */
+  skipRelations: string[];
+  skipTags: string[];
+}
+
 export interface Sources {
   discoveryQueries: string[];
   subreddits: string[];
   feeds: Feed[];
   hnMinPoints: number;
+  huggingface?: HfConfig;
 }
 
 function readYaml(path: string): Record<string, unknown> {
   return (parse(readFileSync(path, 'utf8')) as Record<string, unknown>) ?? {};
 }
+
+export const HF_DEFAULTS: HfConfig = {
+  minLikes: 50,
+  modelLimit: 50,
+  spaceLimit: 30,
+  windowDays: 7,
+  skipRelations: ['finetune', 'adapter', 'quantized', 'merge'],
+  skipTags: ['not-for-all-audiences', 'nsfw'],
+};
 
 export function loadSources(path = 'config/sources.yaml'): Sources {
   const y = readYaml(path);
@@ -77,6 +99,7 @@ export function loadSources(path = 'config/sources.yaml'): Sources {
     subreddits: (y.subreddits as string[]) ?? [],
     feeds: (y.feeds as Feed[]) ?? [],
     hnMinPoints: Number(y.hnMinPoints ?? 100),
+    huggingface: { ...HF_DEFAULTS, ...((y.huggingface as Partial<HfConfig>) ?? {}) },
   };
 }
 
