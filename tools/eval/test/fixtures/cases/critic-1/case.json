@@ -1,0 +1,1 @@
+{ "id": "critic-1", "kind": "critic", "record": { "file": "record.txt", "words": "fake: the middle part drags" }, "inputs": ["cut.json"], "expect": { "beats": ["middle"], "within": 3 } }
