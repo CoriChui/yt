@@ -1,7 +1,8 @@
 // One render at a time on this machine, across every session and tool. The lock is a folder (mkdir is atomic), the same
 // one the draft scripts take from a shell, so one lock covers both. owner.json inside names who holds it.
-// A lock whose process is gone is taken over: the stale folder is renamed away first (one waiter wins the rename), so two
-// waiters never both clear it and both render. A lock with no owner.json is taken over after two hours. YT_RENDER_LOCK_HELD=1 means the caller already holds it (a shell that took
+// A lock whose process is gone is taken over under a guard folder (one waiter holds it, and looks again before it clears
+// anything), so two waiters never both clear it and both render. A lock with no owner.json (a shell's, or a run that died
+// before it wrote one) is taken over after two hours; a lock with a live owner never is. YT_RENDER_LOCK_HELD=1 means the caller already holds it (a shell that took
 // it before npm test or a build), so the job runs without touching the folder.
 import fs from 'node:fs'
 import os from 'node:os'
@@ -40,22 +41,24 @@ function tryTake(lock, { env, alive, orphanMs, log, said }) {
     if (e.code !== 'EEXIST') throw e
     const owner = readOwner(lock)
     if (owner && Number.isInteger(owner.pid) && owner.pid !== process.pid && !alive(owner.pid)) {
-      takeOver(lock, owner.pid)
-      return tryTake(lock, { env, alive, orphanMs, log, said })
-    }
-    if (!owner) {
+      if (takeOver(lock, owner.pid, null, log)) return tryTake(lock, { env, alive, orphanMs, log, said })
+    } else if (!owner) {
       const age = ageMs(lock)
-      if (age !== null && age >= orphanMs) {
-        log(`the render lock has no owner.json and is ${Math.round(age / 60000)} min old; taking it over: ${lock}`)
-        takeOver(lock, null)
+      if (age !== null && age >= orphanMs && takeOver(lock, null, orphanMs, log)) {
+        log(`the render lock had no owner.json and was ${Math.round(age / 60000)} min old; took it over: ${lock}`)
         return tryTake(lock, { env, alive, orphanMs, log, said })
       }
     }
     said.who = owner ? `${owner.what}, pid ${owner.pid}, since ${owner.since}` : `held by a shell (no owner.json), or by a run that died; taken over after ${Math.round(orphanMs / 60000)} min, or clear it now with: rmdir "${lock}"`
     return null
   }
+  try {
+    fs.writeFileSync(path.join(lock, 'owner.json'), JSON.stringify({ pid: process.pid, since: new Date().toISOString(), what: said.what }))
+  } catch (e) {
+    fs.rmSync(lock, { recursive: true, force: true })
+    throw e
+  }
   heldHere.add(lock)
-  fs.writeFileSync(path.join(lock, 'owner.json'), JSON.stringify({ pid: process.pid, since: new Date().toISOString(), what: said.what }))
   return () => {
     heldHere.delete(lock)
     fs.rmSync(lock, { recursive: true, force: true })
@@ -63,30 +66,33 @@ function tryTake(lock, { env, alive, orphanMs, log, said }) {
 }
 
 const ageMs = (dir) => { try { return Date.now() - fs.statSync(dir).mtimeMs } catch { return null } }
+// a takeover guard older than this was left by a run that died inside its few milliseconds
+const GUARD_MS = 60 * 1000
 
 /**
- * Clears a lock its judged owner (pid, or null for none) no longer holds. The folder is renamed away, which only one
- * waiter can do, and what was renamed is checked to be the lock that was judged: when another waiter finished its own
- * takeover in between, the live lock now under the name is put back.
+ * Clears a lock its judged owner (pid, or null for an orphan older than orphanMs) no longer holds. Only the holder of the
+ * guard folder (mkdir, atomic) clears anything, and it looks again once it holds the guard, so a lock another process made
+ * in between is never touched. The lock folder itself is never renamed. Returns true when the lock is gone, false when
+ * another waiter has the guard or the lock changed hands (the caller waits and looks again).
  */
-function takeOver(lock, judged) {
-  const aside = `${lock}.stale-${process.pid}-${Date.now()}`
+function takeOver(lock, judged, orphanMs) {
+  const guard = `${lock}.takeover`
+  const age = ageMs(guard)
+  if (age !== null && age >= GUARD_MS) fs.rmSync(guard, { recursive: true, force: true })
   try {
-    fs.renameSync(lock, aside)
+    fs.mkdirSync(guard)
   } catch (e) {
-    if (e.code === 'ENOENT') return
-    throw e
-  }
-  const now = readOwner(aside)
-  const same = judged === null ? !now : now?.pid === judged
-  if (same) {
-    fs.rmSync(aside, { recursive: true, force: true })
-    return
+    if (e.code !== 'EEXIST') throw e
+    return false
   }
   try {
-    fs.renameSync(aside, lock)
-  } catch {
-    // a third party made a new lock meanwhile: the folder aside is a live lock's old one; leave it for rmdir rather than delete a live lock's record
+    const now = readOwner(lock)
+    const same = judged === null ? !now && (ageMs(lock) ?? -1) >= orphanMs : now?.pid === judged
+    if (!same) return false
+    fs.rmSync(lock, { recursive: true, force: true })
+    return true
+  } finally {
+    fs.rmSync(guard, { recursive: true, force: true })
   }
 }
 

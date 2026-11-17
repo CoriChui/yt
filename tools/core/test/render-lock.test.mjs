@@ -129,3 +129,66 @@ test('a lock with no owner.json says where it is and how to clear it, and is tak
   assert.ok(say[0].includes(young))
   assert.match(say[0], /held by a shell.*no owner\.json.*rmdir/)
 })
+
+test('a takeover never renames or restores a lock folder: a fresh lock made while it decides is left alone', () => {
+  const dir = path.join(tmp(), 'lock')
+  owner(dir, { pid: 1111, since: 'then', what: 'a render that crashed' })
+  const alive = (pid) => {
+    if (pid === 1111) {
+      // another waiter finishes its takeover and has made its lock folder, owner.json not written yet
+      fs.rmSync(dir, { recursive: true })
+      fs.mkdirSync(dir)
+      return false
+    }
+    return true
+  }
+  const renamed = []
+  const real = fs.renameSync
+  fs.renameSync = (a, b) => { renamed.push([a, b]); return real(a, b) }
+  try {
+    withRenderLock('mine', () => {}, { dir, env: {}, wait: () => fs.rmSync(dir, { recursive: true }), alive, log: () => {} })
+  } finally {
+    fs.renameSync = real
+  }
+  assert.deepEqual(renamed, [], 'no lock folder was renamed')
+  assert.deepEqual(fs.readdirSync(path.dirname(dir)), [], 'nothing left beside the lock')
+})
+
+test('when owner.json cannot be written the lock is not kept and the process does not think it holds it', () => {
+  const dir = path.join(tmp(), 'lock')
+  const real = fs.writeFileSync
+  fs.writeFileSync = (f, ...rest) => { if (String(f).endsWith('owner.json')) throw Object.assign(new Error('disk full'), { code: 'ENOSPC' }); return real(f, ...rest) }
+  try {
+    assert.throws(() => withRenderLock('mine', () => {}, { dir, env: {} }), /disk full/)
+  } finally {
+    fs.writeFileSync = real
+  }
+  assert.equal(fs.existsSync(dir), false, 'the half-made lock is removed')
+  // a later job in this process takes the lock for real (it would run unlocked if the first attempt were still remembered)
+  let seen = false
+  withRenderLock('again', () => { seen = fs.existsSync(path.join(dir, 'owner.json')) }, { dir, env: {} })
+  assert.ok(seen)
+})
+
+test('a takeover guard left by a run that died does not block takeovers for ever', () => {
+  const dir = path.join(tmp(), 'lock')
+  owner(dir, { pid: 1111, since: 'then', what: 'crashed' })
+  const guard = `${dir}.takeover`
+  fs.mkdirSync(guard)
+  const old = new Date(Date.now() - 10 * 60 * 1000)
+  fs.utimesSync(guard, old, old)
+  let ran = false
+  withRenderLock('mine', () => { ran = true }, { dir, env: {}, wait: () => assert.fail('a stale guard is cleared, not waited for'), alive: () => false, log: () => {} })
+  assert.ok(ran)
+  assert.deepEqual(fs.readdirSync(path.dirname(dir)), [])
+})
+
+test('a lock held by a live process is never taken over for its age', () => {
+  const dir = path.join(tmp(), 'lock')
+  owner(dir, { pid: 4242, since: 'long ago', what: 'a long render' })
+  const old = new Date(Date.now() - 5 * 3600 * 1000)
+  fs.utimesSync(dir, old, old)
+  let waited = 0
+  withRenderLock('mine', () => {}, { dir, env: {}, wait: () => { waited++; fs.rmSync(dir, { recursive: true }) }, alive: () => true, log: () => {}, orphanMs: 1000 })
+  assert.equal(waited, 1, 'it waited for the live owner')
+})
