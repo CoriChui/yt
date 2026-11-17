@@ -79,6 +79,11 @@ describe('buildPack', () => {
     expect(buildPack(NOW)).toContain('Hugging Face trending: 3 this week (2 models, 1 spaces), 1 new in the last 48h');
   });
 
+  it('the header lists upcoming events with days until', () => {
+    const header = buildPack(NOW).split('\n').slice(0, 6).join('\n');
+    expect(header).toMatch(/Upcoming \(60 days\): .* in \d+d/);
+  });
+
   it('the header shows the UTC offset, not the zone name', () => {
     const first = buildPack(NOW).split('\n')[0];
     expect(first).toMatch(/\(UTC\+5\)$/);

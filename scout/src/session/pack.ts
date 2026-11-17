@@ -10,6 +10,7 @@ import { newSuggestions } from '../hooks/suggest.js';
 import { recentRequests } from '../yt/comments.js';
 import { queryPitches } from '../pitch/store.js';
 import { latestVerdicts } from './verdicts.js';
+import { eventsLine } from '../events/events.js';
 import { packagingOutliers } from './outliers.js';
 
 const DAY = 86400_000;
@@ -79,6 +80,7 @@ function header(now: Date): string[] {
     '',
     `YouTube ${n(unitsUsedToday(now))}/${n(config.ytDailyBudget)} units today. ${collectors}`,
     hfLine(now),
+    eventsLine(now),
   ];
 }
 

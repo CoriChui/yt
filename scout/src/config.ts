@@ -12,6 +12,8 @@ export interface Config {
   googleClientSecret: string;
   githubToken: string;
   tz: string;
+  /** ISO country code for the holidays feed; empty by default so no country is committed anywhere. */
+  holidayCountry: string;
   digestMinRank: number;
   dryRun: boolean;
 }
@@ -39,6 +41,7 @@ export function readConfig(env: Env = process.env, argv: string[] = process.argv
     googleClientSecret: env.GOOGLE_OAUTH_CLIENT_SECRET ?? '',
     githubToken: env.GITHUB_TOKEN ?? '',
     tz: env.TZ_SCOUT || systemZone || 'UTC',
+    holidayCountry: (env.EVENTS_HOLIDAY_COUNTRY ?? '').trim().toUpperCase(),
     digestMinRank: num(env.DIGEST_MIN_RANK, 9),
     dryRun: !tgToken || argv.includes('--dry-run'),
   };

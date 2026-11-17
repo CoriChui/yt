@@ -1,0 +1,7 @@
+holidays:
+  country: ""
+events:
+  - { name: "Big Game Launch", date: "2026-11-19", kind: game, topics: ["bigtitle", "open world"], source: "https://example.test/a" }
+  - { name: "AI Summit", date: "2026-12-01", kind: ai, topics: ["cloud"], source: "https://example.test/b" }
+  - { name: "Far Film", date: "2027-03-01", kind: film, topics: ["film"], source: "https://example.test/c" }
+  - { name: "Old Thing", date: "2026-11-01", kind: game, topics: ["old"], source: "https://example.test/d" }

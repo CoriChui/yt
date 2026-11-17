@@ -9,6 +9,7 @@ import { growthOutlook } from './outlook.js';
 import { renderCompare, renderReport } from './report.js';
 import { runSample, type FinderRun } from './sample.js';
 import { codeParts, judgeParts, overall, readJudge, refProblem, verdictOf } from './score.js';
+import { currentEvents } from '../events/events.js';
 import { aboutMade, ideaTerms, MATCH_RULE, matchSignals, suggestedAs } from './signals.js';
 import { nicheStats } from './stats.js';
 import type { Evidence, IdeaInput, ScoredIdea } from './types.js';
@@ -106,7 +107,7 @@ export async function gatherIdea(idea: IdeaInput, o: GatherOptions): Promise<Evi
     }
   }
 
-  const signals = matchSignals(terms, o.now, cfg);
+  const signals = matchSignals(terms, o.now, cfg, currentEvents(o.now));
   const stats = sample.error && !sample.videos.length ? null : nicheStats(sample.videos, cfg, o.now);
   const evidence: Evidence = {
     version: 1, matchRule: MATCH_RULE, at: o.now.toISOString(), dir, cheap: !!o.cheap, idea, sample: sample.videos, stats, made, madeChecked, suggestions, typed, signals,

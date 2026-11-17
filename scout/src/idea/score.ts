@@ -91,11 +91,17 @@ export function codeParts(i: CodeInput, cfg: IdeaConfig): Part[] {
       ? `no signals collected in the last ${cfg.trendDays.value} days${w.newest ? ` (newest is from ${w.newest.slice(0, 10)})` : ''}: run the scout`
       : ageD > cfg.staleDays.value ? `the newest collected signal is ${Math.ceil(ageD)} days old: run yt scout scout` : undefined;
   const stale = ageDays >= 1 ? `; the newest collected signal is ${ageDays} day${ageDays === 1 ? '' : 's'} old` : '';
-  const trend = mk('trend', ends ? 0 : clamp(PER_SIGNAL * recent.length),
+  // an event the video can still catch counts like a signal; one sooner than the build takes is only named
+  const events = i.signals.events ?? [];
+  const catchable = events.filter((e) => e.daysUntil >= i.effortDays);
+  const eventNote = events.length
+    ? `; ${events.map((e) => `${e.name} in ${e.daysUntil} day${e.daysUntil === 1 ? '' : 's'}${e.daysUntil >= i.effortDays ? '' : ' (too soon for the build)'}`).join(', ')}`
+    : '';
+  const trend = mk('trend', ends ? 0 : clamp(PER_SIGNAL * (recent.length + catchable.length)),
     ends
       ? `the trend ends before upload (${i.trendLifeDays} days left, about ${i.effortDays + cfg.buildBufferDays.value} days to upload)`
-      : `${recent.length} signal${recent.length === 1 ? '' : 's'} about it in the last ${cfg.trendDays.value} days${stale}`,
-    recent.map((r) => r.id), ends ? undefined : noSignalData);
+      : `${recent.length} signal${recent.length === 1 ? '' : 's'} about it in the last ${cfg.trendDays.value} days${stale}${eventNote}`,
+    [...recent.map((r) => r.id), ...catchable.map((e) => e.id)], ends ? undefined : noSignalData);
 
   const hn = recent.filter((r) => r.source === 'hn').reduce((t, r) => t + r.score, 0);
   const others = recent.filter((r) => r.source !== 'hn').length;
@@ -121,6 +127,7 @@ export function refProblem(j: Judge, e: Evidence): string | null {
   for (const t of e.typed ?? []) known.add(`q:${t.suggestion}`);
   for (const q of e.idea?.searches ?? []) known.add(`q:${q}`);
   for (const a of e.signals?.asks ?? []) known.add(`c:${a.id}`);
+  for (const ev of e.signals?.events ?? []) known.add(ev.id);
   for (const r of e.signals?.recent ?? []) known.add(r.id).add(r.url);
   for (const m of e.made ?? []) known.add(m.url);
   for (const k of Object.keys(e.idea ?? {})) known.add(k);

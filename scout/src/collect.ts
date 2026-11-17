@@ -11,6 +11,7 @@ import { collectReddit } from './hooks/reddit.js';
 import { collectGithub } from './hooks/github.js';
 import { collectReleases } from './hooks/releases.js';
 import { collectHuggingface } from './hooks/huggingface.js';
+import { collectEvents } from './events/events.js';
 import { collectGames } from './hooks/games.js';
 import { collectSuggestions } from './hooks/suggest.js';
 import { recordRun } from './out/health.js';
@@ -58,6 +59,7 @@ export async function collectAll(now: Date): Promise<CollectResult[]> {
     ['releases', () => collectReleases(undefined, now)],
     ['huggingface', () => collectHuggingface(undefined, now)],
     ['games', () => collectGames(now)],
+    ['events', () => collectEvents(now)],
     ['own', () => syncOwnUploads()],
     ['suggest', () => collectSuggestions(now)],
   ];

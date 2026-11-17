@@ -1,0 +1,5 @@
+[
+  {"date":"2026-12-25","localName":"Local","name":"Christmas Day","countryCode":"XX","fixed":true,"global":true,"counties":null,"launchYear":null,"types":["Public"]},
+  {"date":"2026-12-26","localName":"Local","name":"Regional Day","countryCode":"XX","fixed":true,"global":false,"counties":["XX-A"],"launchYear":null,"types":["Public"]},
+  {"date":"2026-11-20","localName":"Local","name":"Observance Day","countryCode":"XX","fixed":true,"global":true,"counties":null,"launchYear":null,"types":["Observance"]}
+]

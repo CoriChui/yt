@@ -67,6 +67,21 @@ Everything is in `data/scout.db` (SQLite):
 sqlite3 data/scout.db "SELECT pacific_day, SUM(units) FROM quota_log GROUP BY 1 ORDER BY 1 DESC LIMIT 7"
 ```
 
+## Dated events
+
+`config/events.yaml` is a hand-kept list of dated events (game launches, film releases, AI conferences,
+holidays), each with a date, kind, topic words and a source link. `src/events/events.ts` reads it and keeps
+the next 60 days. The pack header shows them as `Upcoming (60 days): <name> in <n>d`, and `/yt:idea` matches
+an idea against each event's topic words. A match counts toward the trend part when the video can still catch
+it (days until the event are at least the idea's build days), and is named in the part's reason either way.
+Evidence cites it as `event:<date>:<name>`.
+
+Holidays come from the free Nager.Date feed (no key). It needs a country code, which is empty by default so
+no country is committed: set `EVENTS_HOLIDAY_COUNTRY` in `.env` (or `holidays.country` in the yaml) and the
+`events` collector stores global public holidays for the window on each scout pass. Films and games have no
+free keyless feed that covers launch dates, so they stay in the yaml. Add an event only with a date you have
+checked at its source, and re-check the dates now and then, because launches slip.
+
 ## Known limits
 
 - Reddit's JSON API answers 403 without OAuth, so Reddit is read through hot RSS, which has no vote
