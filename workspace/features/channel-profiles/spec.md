@@ -37,7 +37,7 @@ Goal: one owner, two channels, each with its own rules, config and data. yt know
 
 ## Approaches
 
-1. **A folder per channel in the repo plus a config layer (picked).** `channels/<id>/` holds the channel's tracked files (rules, profile, config, scout settings). Private data stays in gitignored or out-of-repo folders keyed by the same id. loadConfig gains one layer: defaults, then the channel, then the video. Fits the rules split (rules are a markdown file, not JSON), keeps one copy of every tool, and the inventory found loadConfig is the one clean switch point.
+1. **A folder per channel in the repo plus a config layer (picked).** `channels/<id>/` holds the channel's tracked files (rules, profile, config, scout settings). Private data stays in gitignored or out-of-repo folders keyed by the same id. loadConfig gains one layer: defaults, then the channel, then the video. Fits the rules split (rules are a markdown file, not JSON), keeps one copy of every tool, and loadConfig is the one switch point for the yt tools. The scout is separate: it reads env into a module singleton (scout/src/config.ts:30-47) and finds its yaml files by cwd-relative or module-relative paths (config.ts:123,135, events/events.ts:31, idea/config.ts:33,47, index.ts:238, yt/discovery.ts:57), so it needs its own small channel loader.
 2. **Channel blocks inside config/defaults.json**, like the existing `shorts` block. Smallest change, but the rules, profile and scout yaml files don't fit in JSON, so half the channel would still live elsewhere.
 3. **A second copy of the foundation per channel.** No code change, but every fix lands twice and the copies drift. Rejected.
 
@@ -86,13 +86,13 @@ The bracketed check names stay with their bullets. The existing AGENTS.md bracke
 Tracked, in `channels/<id>/`:
 - `rules.md`: the channel's rules (above).
 - `profile.md`: what the channel is, audience, lane, standing rules, angles. Agent Devlog's is today's `scout/config/channel.md`, moved.
-- `config.json`: the channel layer over config/defaults.json. Same schema as video.json's overridable sections, plus a `channel` block: `name`, `keychain` names, `paths` (ideas, brand, ledger), `quota` share. Agent Devlog's file holds only its `channel` block, so its numbers stay the defaults.
+- `config.json`: the channel layer over config/defaults.json. Same schema as video.json's overridable sections, plus a `channel` block: `name`, `keychain` names, `paths` (ideas, brand, ledger, ranks), `quota` share. A channel can't change `paths.outputBase` (lead's call): video folders stay under one base for both channels. Agent Devlog's file holds only its `channel` block, so its numbers stay the defaults.
 - `scout/`: `channels.yaml` (watchlist), `sources.yaml`, `idea.yaml`, `events.yaml`. Agent Devlog's are today's files, moved.
 
 Private:
 - `scout/data/<id>/`: scout.db, forecasts.jsonl, finder/, pack.md. Gitignored (scout/data already is).
 - `channels/<id>/channel.env`: gitignored. The channel's own YouTube channel id (`OWN_CHANNEL_ID`) and Telegram thread. Shared keys (API key, model settings, timezone) stay in scout/.env.
-- Out of the repo, under `~/Movies/yt/channels/<id>/`: `ideas/`, `brand/`, `packaging-ledger.jsonl`.
+- Out of the repo, under `~/Movies/yt/channels/<id>/`: `ideas/`, `brand/`, `packaging-ledger.jsonl`, `measure-ranks.jsonl`.
 
 Video output folders stay `~/Movies/yt/<slug>`. `yt init` refuses a slug whose output folder already exists, whatever its channel.
 
@@ -109,12 +109,13 @@ From the 2026-11-18 research (`~/.claude/reports/2026-11-18-youtube-multichannel
 - Tokens: one per channel. Agent Devlog keeps its current Keychain names (`agentdevlog` for yt youtube, `agent-devlog-scout` for the scout), so no new sign-in. The story channel's names come from its config.json.
 - The OAuth client and API key stay one shared Keychain entry each.
 - After every sign-in, yt checks which channel the token belongs to (`channels.list mine=true`) against the channel's `OWN_CHANNEL_ID` and refuses a mismatch, before storing it.
-- Quota: both channels draw on one 10,000-unit day. Each channel's config gives its daily share; `yt doctor` fails when the shares add up to more than the project's quota.
+- Quota: both channels draw on one cloud project's day (10,000 units by default; the scout key is also used by the product-ideas tools, health.ts:70). Lead's call: config/defaults.json gets `youtube.projectQuota` 10000 and `youtube.reserve` 2000 for other tools. Agent Devlog keeps today's scout budget (`YT_DAILY_BUDGET`, 5000); the story channel starts at 3000. `yt doctor` fails when the channel shares plus the reserve exceed the project quota. The owner can change any of these numbers.
+- A channel with no `OWN_CHANNEL_ID` yet (the story channel today) is "not signed in": `yt doctor` and `yt channel list` warn, never fail. Sign-in refuses to start until `OWN_CHANNEL_ID` is set, so the channel check can never be skipped (lead's call).
 - Moving the Google app from Testing to In production (ends weekly re-sign-ins) is an owner step, written as a how-to, not code.
 
 ### Measure and ledgers
 
-- The packaging ledger path comes from the channel's config.
+- The packaging ledger and the measure ranks file (`measure-ranks.jsonl`, today `<outputBase>/measure-ranks.jsonl`, measure.mjs:102) both move to the channel's folder. Rows without a channel field count as `agent-devlog` (lead's call).
 - The measure rank compares a video only with earlier videos of the same channel.
 - `own_*` scout tables need no channel column, because each channel has its own database.
 
@@ -126,7 +127,7 @@ From the 2026-11-18 research (`~/.claude/reports/2026-11-18-youtube-multichannel
 
 ### Commands, skills and prose
 
-- Commands and templates that name `scout/config/channel.md` or `~/Movies/yt/ideas` read the active channel's path instead (`yt channel path profile`, `yt channel path ideas`).
+- Commands, templates, skills and hooks that name `scout/config/channel.md` or `~/Movies/yt/ideas` read the active channel's path instead (`yt channel path profile`, `yt channel path ideas`).
 - The idea score's stranger checks come from the channel's idea.yaml. The story channel drops `filmable` (it is "can be filmed for real", which a story video never is).
 - skills/story-principles stays shared. Its SKILL.md says its evidence comes from build videos and does not yet apply to the story channel.
 - The `genericWords` parity test compares each channel's idea.yaml with that channel's config, not with the global defaults.
@@ -138,13 +139,14 @@ From the 2026-11-18 research (`~/.claude/reports/2026-11-18-youtube-multichannel
 - `scout/data/{scout.db, forecasts.jsonl, pack.md, finder/}` to `scout/data/agent-devlog/`
 - `~/Movies/yt/ideas/` (17 MB) to `~/Movies/yt/channels/agent-devlog/ideas/`
 - `~/Movies/yt/brand/` to `~/Movies/yt/channels/agent-devlog/brand/`
+- `<outputBase>/measure-ranks.jsonl`, if present, to `~/Movies/yt/channels/agent-devlog/`
 - `OWN_CHANNEL_ID` and the Telegram thread from scout/.env to `channels/agent-devlog/channel.env`
 
 Until the owner runs it, the code reads the old locations when the new ones are missing, so nothing breaks in between. The tracked moves (`channel.md`, the four yaml files) are ordinary commits on the branch.
 
 ## Constraints
 
-- Agent Devlog stays the default everywhere. The full test suite passes with no fixture changes beyond moved paths.
+- Agent Devlog stays the default everywhere. The full test suite passes with no fixture changes beyond moved paths and the Keychain account constant (`ACCOUNT` in tools/youtube/lib/client.mjs becomes a per-channel lookup; tests that assert `agentdevlog` keep asserting it as Agent Devlog's value).
 - Tests never touch the real Keychain, scout.db or ~/Movies/yt (the hermetic test home already exists).
 - No vendor name and no instructions filename in anything committed. The code already names the instructions file through `rtPaths()`.
 - Secrets stay in the Keychain. Channel ids and Telegram thread ids are private and stay in gitignored env files.
