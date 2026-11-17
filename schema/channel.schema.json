@@ -1,0 +1,193 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "channel config.json",
+  "description": "One channel profile: its identity block plus overrides of the video config sections. Layered between config/defaults.json and a video.json.",
+  "type": "object",
+  "required": [
+    "channel"
+  ],
+  "properties": {
+    "channel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "keychain",
+        "paths",
+        "quota"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "keychain": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "youtube",
+            "scout"
+          ],
+          "properties": {
+            "youtube": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "account"
+              ],
+              "properties": {
+                "account": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            },
+            "scout": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "service",
+                "account"
+              ],
+              "properties": {
+                "service": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "account": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          }
+        },
+        "paths": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ideas",
+            "brand",
+            "ledger",
+            "ranks"
+          ],
+          "properties": {
+            "ideas": {
+              "type": "string",
+              "minLength": 1
+            },
+            "brand": {
+              "type": "string",
+              "minLength": 1
+            },
+            "ledger": {
+              "type": "string",
+              "minLength": 1
+            },
+            "ranks": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "quota": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "paths": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "paths.outputBase is not allowed in a channel config",
+      "properties": {
+        "output": {
+          "type": "string"
+        },
+        "cacheDir": {
+          "type": "string"
+        },
+        "raw": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "youtube": {
+      "type": "object",
+      "properties": {
+        "projectQuota": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "reserve": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "story": {
+      "$ref": "video.schema.json#/properties/story"
+    },
+    "scout": {
+      "$ref": "video.schema.json#/properties/scout"
+    },
+    "hook": {
+      "$ref": "video.schema.json#/properties/hook"
+    },
+    "outliers": {
+      "$ref": "video.schema.json#/properties/outliers"
+    },
+    "timeline": {
+      "$ref": "video.schema.json#/properties/timeline"
+    },
+    "guard": {
+      "$ref": "video.schema.json#/properties/guard"
+    },
+    "audio": {
+      "$ref": "video.schema.json#/properties/audio"
+    },
+    "packaging": {
+      "$ref": "video.schema.json#/properties/packaging"
+    },
+    "measure": {
+      "$ref": "video.schema.json#/properties/measure"
+    },
+    "voice": {
+      "$ref": "video.schema.json#/properties/voice"
+    },
+    "obs": {
+      "$ref": "video.schema.json#/properties/obs"
+    },
+    "apps": {
+      "$ref": "video.schema.json#/properties/apps"
+    },
+    "browser": {
+      "$ref": "video.schema.json#/properties/browser"
+    },
+    "moments": {
+      "$ref": "video.schema.json#/properties/moments"
+    },
+    "storyboard": {
+      "$ref": "video.schema.json#/properties/storyboard"
+    },
+    "shorts": {
+      "$ref": "video.schema.json#/properties/shorts"
+    },
+    "wall": {
+      "$ref": "video.schema.json#/properties/wall"
+    },
+    "cast": {
+      "$ref": "video.schema.json#/properties/cast"
+    },
+    "memes": {
+      "$ref": "video.schema.json#/properties/memes"
+    },
+    "recording": {
+      "$ref": "video.schema.json#/properties/recording"
+    }
+  },
+  "additionalProperties": true
+}

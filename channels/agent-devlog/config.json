@@ -1,0 +1,21 @@
+{
+  "channel": {
+    "name": "Agent Devlog",
+    "keychain": {
+      "youtube": {
+        "account": "agentdevlog"
+      },
+      "scout": {
+        "service": "agent-devlog-scout",
+        "account": "youtube-analytics"
+      }
+    },
+    "paths": {
+      "ideas": "~/Movies/yt/channels/agent-devlog/ideas",
+      "brand": "~/Movies/yt/channels/agent-devlog/brand",
+      "ledger": "~/Movies/yt/channels/agent-devlog/packaging-ledger.jsonl",
+      "ranks": "~/Movies/yt/channels/agent-devlog/measure-ranks.jsonl"
+    },
+    "quota": 5000
+  }
+}

@@ -5,6 +5,7 @@ import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { FOUNDATION_ROOT } from './foundation.mjs'
 import { validate } from './validate.mjs'
+import { ChannelError, DEFAULT_CHANNEL, channelId, loadChannelLayer } from './channel.mjs'
 
 export function findProjectRoot(startDir) {
   let dir = resolve(startDir)
@@ -46,6 +47,9 @@ function readDefaults() {
 }
 
 function expandPaths(config, home) {
+  const channel = config.channel
+    ? { ...config.channel, paths: Object.fromEntries(Object.entries(config.channel.paths ?? {}).map(([k, v]) => [k, expandHome(v, home)])) }
+    : config.channel
   const paths = { ...config.paths }
   if (paths.outputBase) paths.outputBase = expandHome(paths.outputBase, home)
   if (paths.cacheDir) paths.cacheDir = expandHome(paths.cacheDir, home)
@@ -55,7 +59,7 @@ function expandPaths(config, home) {
   const scout = config.scout
     ? { ...config.scout, root: resolve(FOUNDATION_ROOT, expandHome(config.scout.root, home)) }
     : config.scout
-  return { ...config, paths, scout }
+  return { ...config, paths, scout, channel }
 }
 
 function badRegexes(config) {
@@ -98,9 +102,24 @@ function refuse(errors, { defaults, home, lenient }) {
  * the schema is never merged, so a wrong type can't switch a guard off: it throws a ConfigError, or with `lenient` the defaults
  * come back alone with the problems in `errors`. root null: the defaults.
  */
-export function loadConfig(root, { home = homedir(), lenient = false } = {}) {
+export function loadConfig(root, { home = homedir(), lenient = false, foundationRoot = FOUNDATION_ROOT } = {}) {
   const defaults = readDefaults()
-  if (root === null) return { config: expandPaths(defaults, home), errors: [] }
+  // The channel layer sits between the defaults and the video. A broken one refuses like a broken video.json.
+  const withChannel = (base, id) => {
+    const { layer, errors } = loadChannelLayer(id, { foundationRoot })
+    if (errors.length) return { errors }
+    const { channel, ...sections } = layer
+    const merged = deepMerge(base, sections)
+    merged.channel = { id, ...channel }
+    // Raw folders add to the defaults, a channel's too.
+    if (Array.isArray(sections.paths?.raw)) merged.paths = { ...merged.paths, raw: [...new Set([...(base.paths?.raw ?? []), ...sections.paths.raw])] }
+    return { merged, errors }
+  }
+  if (root === null) {
+    const r = withChannel(defaults, DEFAULT_CHANNEL)
+    if (r.errors.length) return refuse(r.errors, { defaults, home, lenient })
+    return { config: expandPaths(r.merged, home), errors: [] }
+  }
   const file = join(root, 'video.json')
   let local
   try {
@@ -113,9 +132,20 @@ export function loadConfig(root, { home = homedir(), lenient = false } = {}) {
     ...(local && typeof local === 'object' ? badRegexes(local).map(m => `${file}: ${m}`) : []),
   ]
   if (errors.length) return refuse(errors, { defaults, home, lenient })
-  const merged = deepMerge(defaults, local)
-  // Raw folders add to the defaults: a video's own list never drops voice/, casts/ or raw/ from protection.
-  if (Array.isArray(local.paths?.raw)) merged.paths = { ...merged.paths, raw: [...new Set([...(defaults.paths?.raw ?? []), ...local.paths.raw])] }
+  let id
+  try {
+    id = channelId(local, { foundationRoot })
+  } catch (e) {
+    if (!(e instanceof ChannelError)) throw e
+    return refuse([`${file}: ${e.message}`], { defaults, home, lenient })
+  }
+  const layered = withChannel(defaults, id)
+  if (layered.errors.length) return refuse(layered.errors, { defaults, home, lenient })
+  // The video's `channel` is the id string, already resolved above: it must not overwrite the channel block.
+  const { channel: _id, ...own } = local
+  const merged = deepMerge(layered.merged, own)
+  // Raw folders add to the layer below: a video's own list never drops voice/, casts/ or raw/ from protection.
+  if (Array.isArray(own.paths?.raw)) merged.paths = { ...merged.paths, raw: [...new Set([...(layered.merged.paths?.raw ?? []), ...own.paths.raw])] }
   return { config: expandPaths(merged, home), errors }
 }
 

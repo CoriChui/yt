@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { ConfigError, findProjectRoot, resolveProjectRoot, loadConfig, expandHome } from '../lib/project.mjs'
@@ -186,4 +186,51 @@ test('the story numbers have a why; connectives 15 is a floor under 25 to 35', (
   assert.equal(config.story.thresholds.connectivesPer1000, 15)
   assert.match(config.story.why.connectivesPer1000, /floor/)
   assert.match(config.story.why.connectivesPer1000, /25 to 35/)
+})
+
+// Channel layer: defaults, then the channel's config.json, then video.json.
+function fakeFoundationChannel(id, body) {
+  const root = tmp()
+  mkdirSync(join(root, 'channels', id), { recursive: true })
+  writeFileSync(join(root, 'channels', id, 'config.json'), typeof body === 'string' ? body : JSON.stringify(body))
+  return root
+}
+const CH_BLOCK = { name: 'X', keychain: { youtube: { account: 'a' }, scout: { service: 's', account: 'b' } }, paths: { ideas: '~/i', brand: '~/b', ledger: '~/l', ranks: '~/r' }, quota: 1 }
+
+test('loadConfig with no video is the agent-devlog channel and changes no story number', () => {
+  const { config } = loadConfig(null, { home: '/h' })
+  const defaults = JSON.parse(readFileSync(join(FOUNDATION_ROOT, 'config', 'defaults.json'), 'utf8'))
+  assert.equal(config.channel.id, 'agent-devlog')
+  assert.equal(config.channel.quota, 5000)
+  assert.equal(config.channel.paths.ideas, '/h/Movies/yt/channels/agent-devlog/ideas')
+  assert.deepEqual(config.story, defaults.story)
+})
+
+test('a video that names a channel gets its layer, and its own values still win', () => {
+  const foundationRoot = fakeFoundationChannel('story', { channel: CH_BLOCK, story: { thresholds: { minPeaks: 7, goalBy: 99 } } })
+  const root = tmp(); video(root, { ...GOOD, channel: 'story', story: { thresholds: { goalBy: 11 } } })
+  const { config, errors } = loadConfig(root, { foundationRoot })
+  assert.deepEqual(errors, [])
+  assert.equal(config.channel.id, 'story')
+  assert.equal(config.channel.quota, 1)
+  assert.equal(config.story.thresholds.minPeaks, 7)
+  assert.equal(config.story.thresholds.goalBy, 11)
+  assert.equal(config.story.thresholds.artifactFirstBy, 20)
+})
+
+test('an unknown channel is a ConfigError that names the known ids', () => {
+  const root = tmp(); video(root, { ...GOOD, channel: 'nope' })
+  assert.throws(() => loadConfig(root), e => e instanceof ConfigError && /agent-devlog, story/.test(e.message))
+})
+
+test('a bad channel config.json refuses, or with lenient comes back as defaults with the error', () => {
+  for (const body of [{ channel: CH_BLOCK, paths: { outputBase: '/x' } }, { channel: { ...CH_BLOCK, quota: 'many' } }]) {
+    const foundationRoot = fakeFoundationChannel('story', body)
+    const root = tmp(); video(root, { ...GOOD, channel: 'story' })
+    const file = join(foundationRoot, 'channels', 'story', 'config.json')
+    assert.throws(() => loadConfig(root, { foundationRoot }), e => e instanceof ConfigError && e.message.includes(file))
+    const { config, errors } = loadConfig(root, { foundationRoot, lenient: true })
+    assert.ok(errors.some(e => e.includes(file)))
+    assert.equal(config.paths.cacheDir.includes('Library/Caches/yt'), true)
+  }
 })

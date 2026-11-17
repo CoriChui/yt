@@ -1,0 +1,21 @@
+{
+  "channel": {
+    "name": "Story (working name)",
+    "keychain": {
+      "youtube": {
+        "account": "story"
+      },
+      "scout": {
+        "service": "story-scout",
+        "account": "youtube-analytics"
+      }
+    },
+    "paths": {
+      "ideas": "~/Movies/yt/channels/story/ideas",
+      "brand": "~/Movies/yt/channels/story/brand",
+      "ledger": "~/Movies/yt/channels/story/packaging-ledger.jsonl",
+      "ranks": "~/Movies/yt/channels/story/measure-ranks.jsonl"
+    },
+    "quota": 3000
+  }
+}
