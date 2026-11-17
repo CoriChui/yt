@@ -79,7 +79,7 @@ No difference: exit 0. Any difference: exit 1 and the list. `--accept "<why>"` m
 
 ### Escape replays
 
-For each episode 1 glitch the owner reported, the builder checks whether the bad picture can still be made: an earlier cut version (`ep1-cut.before-*.json`) with the beat as it was, plus a render that still exists. Each one that can be made becomes a replay: the QA gate on that beat only (`--beats`), expecting a named rule to fire. Each one that cannot (the bad render was overwritten) is listed in the snapshot notes with the reason, and still counts on the scorecard.
+Expect few of these (see the settled calls below). For each episode 1 glitch the owner reported, the builder checks whether the bad picture can still be made: an earlier cut version (`ep1-cut.before-*.json`) with the beat as it was, plus a render that still exists. Each one that can be made becomes a replay: the QA gate on that beat only (`--beats`), expecting a named rule to fire. Each one that cannot (the bad render was overwritten) is listed in the snapshot notes with the reason, and still counts on the scorecard.
 
 ## Part 2: agent cases
 
@@ -149,6 +149,18 @@ Episode 1 gets a backfilled row from its scratchpad and logs. Fields its records
 ## Order and dependencies
 
 The scorecard path is per channel, so this builds after `feature/channel-profiles` merges and uses its channel paths. The golden run and the agent cases do not depend on it.
+
+## Settled after the builder check (lead's calls)
+
+- **First task is a probe.** Run the light chain and a one-beat gate on a copy of the episode 1 cut list before anything else is built. Old field names may be mapped in the snapshot's copy by a small converter. If episode 1 needs a change in how the foundation behaves, stop and ask the owner; no episode-1-only code goes into the tools.
+- **Most escape replays will not be possible.** The 2026-11-06 glitches were motion render defects, and those renders were overwritten. Full mode is worth its cost for the whole-cut preview plus gate. Replays reuse `yt cut qa --beats` and get no tooling of their own.
+- **Case records come first.** The builder's first case step is an inventory: for each candidate, the owner's words, the cut version before it, and for critic cases the brief that existed then. Known records include `bakeoffs/2026-11-10-hook-disassembler.md`, `bakeoffs/2026-11-15-ep1-packaging.md` and the structure bakeoffs from 2026-11-06. A kind with no usable records gets no cases. No input is rebuilt or invented to make a case possible.
+- **What the compare ignores.** Timeline names, temp paths and timestamps. Lengths and in and out points are compared after rounding to the cut's frame rate, so they must match to the frame.
+- **Paths.** The scorecard uses `channelPaths(config)` from channel profiles, built after that branch merges, so no stub. `glitches.jsonl` sits in the video folder next to `scratchpad.md`, because it is a record like the scratchpad.
+- **The manifest.** Files under 50 MB get a full hash. Bigger files get size, modification time and the first and last MB. A re-render under the same name counts as "snapshot broken", which is right: a new snapshot is a deliberate step.
+- **Helper briefs and outputs.** `prepare` writes a fixed brief template per kind and points the helper at the same agent file used on a real video. Critic output is the existing critic round format, checked with `yt critic check`. The builder designs the other output formats.
+- **Re-runs.** A re-run writes `output.2.json` in the same case folder. A case fails only when both outputs fail. `history.jsonl` keeps both results. `due` reads the last scored run per kind from `history.jsonl`.
+- **The episode 1 backfill** may be mostly `null` with reasons. That is fine.
 
 ## Left to the builder
 
