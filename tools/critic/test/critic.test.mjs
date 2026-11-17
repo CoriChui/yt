@@ -23,8 +23,9 @@ test('the weights are the rubric table and add to 100', () => {
 
 test('the template version in the file matches what the example round uses', () => {
   const t = fs.readFileSync(path.join(FOUNDATION_ROOT, 'skills', 'story-principles', 'cold-viewer.md'), 'utf8')
-  assert.match(t, /^Template version: 1$/m)
-  assert.equal(fixture(1).template, 1)
+  assert.match(t, /^Template version: 2$/m)
+  assert.match(t, /"template": 2/)
+  for (const id of ['R6', 'R40', 'R149', 'R2']) assert.match(t, new RegExp(`\\(${id}\\)`))
 })
 
 test('rubricTotal is score x weight / 10', () => {
