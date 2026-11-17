@@ -1,5 +1,5 @@
 // Ranks each reading against the channel's own earlier long videos at the same reading age, and says when one is a
-// breakout. The ledger is <outputBase>/measure-ranks.jsonl, one row per video and label. Pure: the CLI reads and writes
+// breakout. The ledger is the channel's ranks file (channelPaths(config).ranks), one row per video and label. Pure: the CLI reads and writes
 // the file. Nothing here invents a number: a missing reading stays missing and the output says why it is not ranked.
 // There is no outside baseline: the scout holds views today, not views at 48 h or 7 d, so any baseline at that age would be
 // an estimate dressed as a reading. The breakout mark is only ever set against the channel's own videos.
@@ -75,7 +75,10 @@ export function rankOf(row, rows, rank) {
   const mine = time(row.publishedAt);
   if (mine === null) return { status: 'not-ranked', why: 'the publish time is not known' };
   const peers = rows.filter((r) => rowChannel(r) === rowChannel(row) && r.label === row.label && r.videoId !== row.videoId && isLong(r, rank) && num(r.views) !== null && time(r.publishedAt) !== null && time(r.publishedAt) < mine);
-  if (peers.length < rank.minOwn) return { status: 'too-few', have: peers.length };
+  if (peers.length < rank.minOwn) {
+    const earlier = rows.filter((r) => rowChannel(r) === rowChannel(row) && r.videoId !== row.videoId && time(r.publishedAt) !== null && time(r.publishedAt) < mine).length;
+    return { status: 'too-few', have: peers.length, earlier };
+  }
   const med = median(peers.map((r) => r.views));
   const ratio = med > 0 ? row.views / med : null;
   return {
@@ -100,7 +103,7 @@ const r2 = (x) => `${+x.toFixed(2)}`;
 /** The lines `yt measure` prints for one row. */
 export function rankLines(row, result, rank) {
   if (result.status === 'not-ranked') return [`not ranked: ${result.why}`];
-  if (result.status === 'too-few' && result.have === 0) return ['no rank yet: first video of this channel'];
+  if (result.status === 'too-few' && result.have === 0) return [result.earlier > 0 ? 'no rank yet: no earlier video with enough data' : 'no rank yet: first video of this channel'];
   if (result.status === 'too-few') return [`no rank yet: ${result.have} of ${rank.minOwn} own long videos at ${row.label}`];
   const lines = [
     `rank: ${ordinal(result.rank)} of ${result.of} own long videos at ${age(row.label)}`,

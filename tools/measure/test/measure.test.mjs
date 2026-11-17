@@ -341,3 +341,17 @@ test('an old ranks file prints the old-path line once on stderr and keeps stdout
   assert.match(lines[0], /^using the old ranks path .*measure-ranks\.jsonl: run yt channel migrate agent-devlog to move it$/)
   assert.doesNotMatch(r.stdout, /using the old/)
 })
+
+test('yt measure ledger reads an old <outputBase>/packaging-ledger.jsonl for agent-devlog and appends to that same file', () => {
+  const f = folder()
+  shippedAlready(f)
+  assert.equal(f.run('measure', '--label', '48h').status, 0)
+  const old = join(f.dir, 'Movies', 'yt', 'packaging-ledger.jsonl')
+  writeFileSync(old, JSON.stringify({ videoId: 'zzzzzzzzzzz', folder: 'older', channel: 'agent-devlog', titleAngle: 'old' }) + '\n')
+  const r = f.run('measure', 'ledger')
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  assert.match(r.stderr, /using the old ledger path/)
+  const rows = readFileSync(old, 'utf8').trim().split('\n').map((l) => JSON.parse(l))
+  assert.deepEqual(rows.map((x) => x.folder).sort(), ['older', 'video'])
+  assert.ok(!existsSync(join(f.dir, 'Movies', 'yt', 'channels', 'agent-devlog', 'packaging-ledger.jsonl')))
+})

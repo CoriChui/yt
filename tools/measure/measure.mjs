@@ -4,11 +4,11 @@
 // yt shipped --clear              undoes it here (the scout keeps its link until the next yt shipped)
 // yt measure [--label 48h|7d]     reads the upload through the scout's video-detail and keeps the reading in
 //                                  measure/<label>.json: numbers, the curve on the timeline, dips and replays by beat,
-//                                  and adds its findings to <outputBase>/measure-notes.jsonl. It also adds one row to the shared
-//                                  <outputBase>/measure-ranks.jsonl (a rerun of the same label replaces it) and prints where the
+//                                  and adds its findings to <outputBase>/measure-notes.jsonl. It also adds one row to the channel's
+//                                  ranks file (channelPaths(config).ranks, measure-ranks.jsonl) (a rerun of the same label replaces it) and prints where the
 //                                  video ranks among the channel's own earlier long videos at that label, and whether it is a breakout
 // yt measure rank                 prints the whole rank table: every ranked video, and per format the count and median ratio
-// yt measure ledger               adds this video's row to <outputBase>/packaging-ledger.jsonl: the title angle, thumbnail words and hook family
+// yt measure ledger               adds this video's row to the channel's ledger (channelPaths(config).ledger, packaging-ledger.jsonl): the title angle, thumbnail words and hook family
 //                                  that shipped, and how it did at 48 h and 7 d (a rerun replaces the row). It only reads files that already exist.
 // yt measure propose              groups the findings of every video; a kind seen in two videos is a proposal,
 //                                  printed and written to measure/proposals.md. Config is never changed here.

@@ -198,3 +198,14 @@ test('rankTable and yearCheck take one channel and ignore the others', () => {
   assert.equal(yearCheck([...peers, big, other], rank, now, 'agent-devlog'), null)
   assert.match(yearCheck([...peers, big, other], rank, now, 'story'), /^12 months, no breakout/)
 })
+
+test('earlier videos with no usable data are not "first video of this channel"', () => {
+  const noViews = early(0, { views: null })
+  const short = early(10, { durationSec: 120 })
+  const me = mine({ views: 50 })
+  const r = rankOf(me, [noViews, short, me], rank)
+  assert.deepEqual([r.status, r.have], ['too-few', 0])
+  assert.deepEqual(rankLines(me, r, rank), ['no rank yet: no earlier video with enough data'])
+  const alone = rankOf(me, [me], rank)
+  assert.deepEqual(rankLines(me, alone, rank), ['no rank yet: first video of this channel'])
+})
