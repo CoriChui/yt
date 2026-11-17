@@ -241,15 +241,18 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
   const voicePeak = voice && (cut.sfx?.length || cut.beats.some(b => b.meme !== undefined)) ? peakDb(voice.file) : null
   // meme clips are turned down on their timeline clip, the same as in the preview (measured on the recordings as written)
   const memes = memeBeatGains(cut, { config, voicePeak })
-  // a beat with a focus render (focus: { 'focus-<i>': file }) plays the render, already cut and retimed;
+  // a beat with a focus render (focus: { 'focus-<i>': file }) plays the render, already cut and retimed; a Short's one
+  // render gives every beat { file, inSec }, its piece of the render from the beat's start;
   // a beat that changes speed without one becomes a retimed clip of its own
-  const media = { ...cut.media, ...(focus ?? {}) }
+  const media = { ...cut.media }
+  for (const [k, v] of Object.entries(focus ?? {})) media[k] = typeof v === 'string' ? v : v.file
   let sped = 0
   let focused = 0
   const beats = cut.beats.map((b, i) => {
-    if (focus?.[`focus-${i}`]) {
+    const f = focus?.[`focus-${i}`]
+    if (f) {
       focused++
-      return { ...b, src: `focus-${i}`, inSec: 0, durSec: b.durSec / (b.speed ?? 1), speed: 1 }
+      return { ...b, kind: 'clip', src: `focus-${i}`, inSec: typeof f === 'string' ? 0 : f.inSec, durSec: b.durSec / (b.speed ?? 1), speed: 1 }
     }
     if (b.kind !== 'clip' || (b.speed ?? 1) === 1) return b
     media[`speed-${i}`] = renderSpeed(b, cut.media[b.src], path.join(out, 'retimed'))

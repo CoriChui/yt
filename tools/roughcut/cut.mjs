@@ -44,6 +44,7 @@ import { runQa } from './qa.mjs'
 import { paperEdit, paperFile } from './lib/paper.mjs'
 import { renderTextByBeat } from './lib/render-text.mjs'
 import { motionFileFor, motionListFor } from './lib/shot-beats.mjs'
+import { shortRender } from './lib/short-render.mjs'
 import { listConfig, shortOf } from '../core/lib/short.mjs'
 
 const USAGE = 'usage: yt cut lint|story|coverage|honesty|verify|focus|beat|timeline|preview|review|qa|qa-batch [cut.json] [options] | yt cut paper [cut.json] | yt cut install-resolve | yt cut probe-music [--measure [wav]] | yt cut prune-resolve [--keep N] [--apply] | yt cut calibrate-still [--labels file]'
@@ -172,8 +173,15 @@ async function runVerifyCmd(args) {
   if (!ok) process.exit(1)
 }
 
-// The focus renders the timeline uses with --focus: beat index -> media key and file.
+// The focus renders the timeline uses with --focus: beat index -> media key and file, or { file, inSec } for a Short render.
 function focusMedia(ctx) {
+  // a Short with a current render of its Short shot plays that one render, beat by beat
+  const short = shortRender(ctx)
+  if (short?.focus) {
+    console.log(`  the Short plays ${short.file}, one clip a beat`)
+    return short.focus
+  }
+  if (short) console.log(`  the Short render of ${short.shot.name} is ${short.file ? 'not current' : 'not made yet'}: run yt motion render on the Short's motion.json; until then each beat plays its own render`)
   const cut = readCut(ctx.raw, { config: ctx.config })
   const media = {}
   const stale = []

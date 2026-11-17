@@ -34,8 +34,15 @@ export function hfSceneFile(hfDir, comp) {
   return fs.existsSync(f) ? f : null
 }
 
-/** The frame a profile renders: the cut list's format at the profile's scale. */
-export const hfFrame = (format, profile) => ({ width: Math.round(format.width * profile.scale), height: Math.round(format.height * profile.scale), fps: format.fps })
+/**
+ * The frame a profile renders: the cut list's format at the profile's scale. A portrait draft (a Short) is half size,
+ * 540x960, since a third of 1080x1920 is too small to judge type and pixel footage by.
+ */
+const PORTRAIT_DRAFT_SCALE = 1 / 2
+export const hfFrame = (format, profile) => {
+  const scale = profile.name === 'draft' && format.height > format.width ? PORTRAIT_DRAFT_SCALE : profile.scale
+  return { width: Math.round(format.width * scale), height: Math.round(format.height * scale), fps: format.fps }
+}
 
 /** The media names in resolved props: strings that name a file or folder under publicDir (what the media resolver hands out). */
 export function mediaNames(props, publicDir) {

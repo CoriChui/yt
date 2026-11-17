@@ -46,9 +46,28 @@ export const voiceWords = (line) => String(line ?? '').split(/\s+/).map((w) => w
 const cropAspectProblems = (crop, raw, config, panel) => cropProblems(crop, null, viewSize(raw, config, panel))
 
 const PORTRAIT_COMPS = new Set(['Card', 'Lines'])
+const MENU = "draw this beat with the Short scene (commands/shorts.md)"
+
+/**
+ * A Short's transition count (Ruling 31): its follow moves, the depth moves of its Short shot, and 1 when the shot has a
+ * spine (a repeated spine move counts once), against motion.transitions.budget. over is the warning text, or null.
+ */
+export function transitionCount({ follow = 0, shot = null }, config) {
+  const beats = shot?.props?.beats ?? {}
+  const depth = Object.values(beats).filter((b) => b && typeof b === 'object' && b.depth !== undefined).length
+  const spine = shot?.props?.spine ? 1 : 0
+  const total = follow + depth + spine
+  const budget = config.motion.transitions.budget
+  const n = (k, one, many) => `${k} ${k === 1 ? one : many}`
+  const parts = [n(follow, 'follow move', 'follow moves'), n(depth, 'depth move', 'depth moves')]
+  const said = spine ? `${parts.join(', ')} and the spine` : parts.join(' and ')
+  const over = total > budget ? `shorts-follow-moves: ${said} count ${total} transitions, over the budget of ${budget}` : null
+  return { follow, depth, spine, total, budget, over }
+}
 
 // The portrait rules: every footage beat fills the frame with frame; what a portrait cut cannot draw yet is refused.
-function portraitProblems(raw, { config, where, motion }) {
+// In a Short the designed beats come from its one Short shot (Ruling 30); a portrait list outside shorts/ keeps Card and Lines.
+function portraitProblems(raw, { config, where, motion, inShort }) {
   const problems = []
   const beats = raw.beats
   const shots = shotsByBeat(motion ?? [], beats)
@@ -75,7 +94,11 @@ function portraitProblems(raw, { config, where, motion }) {
     }
     if (b.emphasis !== undefined && !voiceWords(b.voice).includes(String(b.emphasis).toLowerCase())) problems.push(`${at}: emphasis "${b.emphasis}" is not a word of this beat's voice line`)
     const shot = shots.get(i + 1)
-    if (shot) {
+    if (shot && inShort) {
+      const comp = shot.composition ?? 'Card'
+      if (PORTRAIT_COMPS.has(comp)) problems.push(`${at}: Card and Lines are not in a Short's drafting menu; ${MENU}`)
+      else if (comp !== 'Short') problems.push(`${at}: ${comp} is not in a Short's drafting menu; ${MENU}`)
+    } else if (shot) {
       const comp = shot.composition ?? 'Card'
       if (!PORTRAIT_COMPS.has(comp)) {
         problems.push(`${at}: ${comp} has no portrait layout yet; use footage with a frame, a Card or Lines`)
@@ -138,8 +161,10 @@ export function shortLint(raw, { config, root, file, motion = null, probe = prob
 
   const width = raw?.width ?? config.timeline.width
   const height = raw?.height ?? config.timeline.height
+  let short = null
+  try { short = file && root ? shortOf(file, root) : null } catch { /* a bad folder name is refused before lint runs */ }
   if (height > width) {
-    problems.push(...portraitProblems({ ...raw, beats }, { config, where, motion }))
+    problems.push(...portraitProblems({ ...raw, beats }, { config, where, motion, inShort: !!short }))
     beats.forEach((b, i) => {
       if (b?.frame?.mode !== 'stack' || !b.frame.bottom || !(b.frame.bottom.src in (raw.media ?? {}))) return
       const s = stackWarnings(raw, b, where(i), { config, probe, root })
@@ -148,8 +173,6 @@ export function shortLint(raw, { config, root, file, motion = null, probe = prob
     })
   } else beats.forEach((b, i) => { if (b?.frame !== undefined) problems.push(`${where(i)}: frame is for a portrait cut; this cut is ${width}x${height}`) })
 
-  let short = null
-  try { short = file && root ? shortOf(file, root) : null } catch { /* a bad folder name is refused before lint runs */ }
   if (!short) {
     if (raw?.short) problems.push('a list with a short object must sit at shorts/<name>/cut.json')
     return { problems, warnings, notes }
@@ -169,6 +192,12 @@ export function shortLint(raw, { config, root, file, motion = null, probe = prob
     if (b?.synthetic !== undefined) problems.push(`${where(i)}: a Short has no synthetic media (the owner reads every line, no cloned voice)`)
   })
   if (beats.length && !String(beats[0]?.voice ?? '').trim()) problems.push(`${where(0)}: the hook beat needs its hook line as voice`)
+  // one Short shot draws the whole Short (Ruling 28); its moves count against the transition budget (Ruling 31)
+  const shortShots = (motion ?? []).filter((m) => m?.composition === 'Short')
+  if (shortShots.length > 1) problems.push(`a Short's motion list holds one Short shot; this one has ${shortShots.length} (${shortShots.map((m) => m.name).join(', ')})`)
+  // follow moves are counted on the real renders by QA (shorts-follow-moves); lint counts what the motion list says
+  const count = transitionCount({ follow: 0, shot: shortShots[0] ?? null }, config)
+  if (count.over) warnings.push(count.over)
 
   if (!raw.short) {
     problems.push(`a Short needs a top-level short object: { "from": "${LONG}", "fromStamp": "<the long cut's stamp>" }`)

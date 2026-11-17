@@ -44,6 +44,27 @@ The rest of the kit draws in the same style roles (`tools/motion/hf/_shorts/`):
 - A depth move takes the old picture out from a cause point and brings the new one in from depth over `motion.depthSec`. It needs a cause and counts against the transition budget.
 - A stand-in is a designed picture for what the footage cannot show. Its heading says "illustration" and it holds 4 s at most (`shorts.kit.standInMaxSec`).
 
+### The Short shot
+
+One shot draws every designed part of a Short. It sits in the Short's own `motion.json` with `composition: "Short"` and no `beat`, and its `props.beats` names the kit pieces of each Short beat by number:
+
+```json
+{ "cut": "cut.json", "shots": [{ "name": "short", "composition": "Short", "props": {
+  "beats": {
+    "1": { "hero": "under", "type": [{ "text": "IT BOOTS", "at": 0 }] },
+    "2": { "counter": { "to": 42, "at": 0.2, "fill": "bar" } },
+    "3": { "depth": { "cause": { "x": 480, "y": 900 } } }
+  },
+  "spine": { "steps": [1, 2, 3] }
+} }] }
+```
+
+The pieces are `type`, `counter`, `standIn`, `hero` and `depth`. Times inside a beat count from that beat's start. A footage beat always shows its hero (`full` unless it says `under`), cut from its vertical render, so run `yt cut focus` first: the shot refuses a footage beat that has no vertical render yet. A designed beat with nothing to draw is refused too. `spine.steps` names the beat each step ends on. `yt motion render` fills in each beat's start and length, the vertical renders and the style from the Short's cut and video.json, so the scene reads nothing else (`tools/motion/lib/short-props.mjs`).
+
+The shot renders once for the whole Short. A portrait draft is 540x960. `yt cut timeline --focus` then plays that one render beat by beat, each clip starting at its beat's start (`tools/roughcut/lib/short-render.mjs`). Until the render is current, each beat plays its own vertical render and the build says so.
+
+Card and Lines are not in a Short's menu: `yt cut lint` refuses them on a Short beat, and any other composition too. A Short's motion list holds one Short shot. Its depth moves, plus one for a spine however many steps it has, count against `motion.transitions.budget` (warning `shorts-follow-moves`; QA adds the follow moves it measures). A portrait list outside `shorts/` is not a Short and keeps Card and Lines.
+
 ## Where its files go
 
 Everything a build writes for a Short lands in `<output>/shorts/<name>/`: the preview, the FCPXML, the QA report, the voice timing, the verify and focus work, the storyboard and the export record. Its import file is `next-import-short-<name>.lua` in `paths.outputBase`. It never writes `next-import.lua`, so the long video's import stays as it was.

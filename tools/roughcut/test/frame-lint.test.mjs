@@ -132,17 +132,23 @@ test('emphasis must be a word of the voice line', () => {
   assert.match(problemsOf(b, s), /beat 1 "Hook" at .*: emphasis "ten" is not a word of this beat's voice line/)
 })
 
-test('memes, Quote shots, headings, more than 3 words and the 06 devices are refused in a portrait cut', () => {
+test('memes and Quote shots are refused in a Short; a portrait list outside shorts/ keeps the Card and Lines checks', () => {
   const s = setup()
   const b = withFrames(good(s.stamp))
   b.beats.push({ label: 'Card', placeholder: 2 })
-  assert.match(problemsOf(b, s, [{ name: 'q', composition: 'Quote', beat: 4 }]), /beat 4 "Card" at .*: Quote has no portrait layout yet; use footage with a frame, a Card or Lines/)
-  assert.match(problemsOf(b, s, [{ name: 'c', composition: 'Card', beat: 4, props: { heading: 'x', lines: [{ text: 'one two three four' }] } }]), /beat 4 "Card" at .*: a portrait Card holds 0 to 3 words and no heading \(this one has 4 words\)/)
-  assert.match(problemsOf(b, s, [{ name: 'l', composition: 'Lines', beat: 4, props: { lines: [{ text: 'ok', value: '3' }] } }]), /beat 4 "Card" at .*: the 06 devices are not drawn in a portrait cut yet/)
-  assert.deepEqual(run(b, s, [{ name: 'c', beat: 4, props: { lines: [{ text: 'It boots' }] } }]).problems, [])
+  assert.match(problemsOf(b, s, [{ name: 'q', composition: 'Quote', beat: 4 }]), /beat 4 "Card" at .*: Quote is not in a Short's drafting menu; draw this beat with the Short scene/)
   const m = withFrames(good(s.stamp))
   m.beats.push({ label: 'Meme', meme: 'yes', placeholder: 1 })
   assert.match(problemsOf(m, s), /beat 4 "Meme" at .*: memes are not in a portrait cut/)
+  // the same list outside shorts/ is a portrait cut, not a Short
+  const p = { ...s, file: join(s.root, 'portrait.json'), sc: lc }
+  const raw = withFrames(good(s.stamp))
+  delete raw.short
+  raw.beats.push({ label: 'Card', placeholder: 2 })
+  assert.match(problemsOf(raw, p, [{ name: 'q', composition: 'Quote', beat: 4 }]), /beat 4 "Card" at .*: Quote has no portrait layout yet; use footage with a frame, a Card or Lines/)
+  assert.match(problemsOf(raw, p, [{ name: 'c', composition: 'Card', beat: 4, props: { heading: 'x', lines: [{ text: 'one two three four' }] } }]), /beat 4 "Card" at .*: a portrait Card holds 0 to 3 words and no heading \(this one has 4 words\)/)
+  assert.match(problemsOf(raw, p, [{ name: 'l', composition: 'Lines', beat: 4, props: { lines: [{ text: 'ok', value: '3' }] } }]), /beat 4 "Card" at .*: the 06 devices are not drawn in a portrait cut yet/)
+  assert.doesNotMatch(problemsOf(raw, p, [{ name: 'c', beat: 4, props: { lines: [{ text: 'It boots' }] } }]), /beat 4/)
 })
 
 test('the stack panels must show the same moment, or say why', async () => {
@@ -160,4 +166,23 @@ test('the stack panels must show the same moment, or say why', async () => {
   assert.match(stackWarnings(raw, beat(), 'beat 1', opts(probeOf('2026-11-10', '2026-11-10'))).warnings.join('\n'), /no recording time on a\.mp4 and b\.mp4/)
   assert.deepEqual(stackWarnings(raw, beat({ apart: 'the build log is later' }), 'beat 1', opts(probeOf(null, null))), { warnings: [], notes: ['beat 1: stack panels apart on purpose: the build log is later'] })
   assert.equal(stackTimes(raw, beat(), { probe: probeOf('2026-11-10T12:00:00Z', null), root: '/' }).bottom, null)
+})
+
+test('Card and Lines are not in a Short\'s drafting menu; one Short shot draws the whole Short', () => {
+  const s = setup()
+  const b = withFrames(good(s.stamp))
+  b.beats.push({ label: 'Card', placeholder: 2 })
+  const menu = /beat 4 "Card" at .*: Card and Lines are not in a Short's drafting menu; draw this beat with the Short scene \(commands\/shorts\.md\)/
+  assert.match(problemsOf(b, s, [{ name: 'c', composition: 'Card', beat: 4, props: { lines: [{ text: 'It boots' }] } }]), menu)
+  assert.match(problemsOf(b, s, [{ name: 'l', composition: 'Lines', beat: 4, props: { lines: [{ text: 'ok' }] } }]), /beat 4 "Card" at .*: Card and Lines are not in a Short's drafting menu/)
+  assert.deepEqual(run(b, s, [{ name: 'short', composition: 'Short', props: { beats: { 4: { type: [{ text: 'IT BOOTS', at: 0 }] } } } }]).problems, [])
+  assert.match(problemsOf(b, s, [{ name: 'a', composition: 'Short', props: { beats: {} } }, { name: 'b', composition: 'Short', props: { beats: {} } }]), /a Short's motion list holds one Short shot; this one has 2 \(a, b\)/)
+})
+
+test('the transition budget: follow moves plus depth moves plus 1 for a spine, however many steps it has', async () => {
+  const { transitionCount } = await import('../lib/short-lint.mjs')
+  const shot = { name: 'short', composition: 'Short', props: { beats: { 2: { depth: { cause: { x: 1, y: 2 } } }, 3: { depth: { cause: { x: 1, y: 2 } } } }, spine: { steps: [1, 2, 3] } } }
+  const c = transitionCount({ follow: 1, shot }, { motion: { transitions: { budget: 3 } } })
+  assert.deepEqual(c, { follow: 1, depth: 2, spine: 1, total: 4, budget: 3, over: 'shorts-follow-moves: 1 follow move, 2 depth moves and the spine count 4 transitions, over the budget of 3' })
+  assert.equal(transitionCount({ follow: 0, shot: { props: { beats: {} } } }, { motion: { transitions: { budget: 3 } } }).over, null)
 })

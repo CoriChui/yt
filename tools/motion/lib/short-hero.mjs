@@ -38,7 +38,8 @@ export function pixelScale(src, box, want) {
 export function heroFilter(hero, src, box) {
   let f
   if (hero.sharp) {
-    const k = pixelScale(src, box, hero.scale)
+    // a picture bigger than the box (a vertical render, already scaled with hard pixels) is cut at 1x
+    const k = hero.scale !== undefined || (src.w <= box.w && src.h <= box.h) ? pixelScale(src, box, hero.scale) : 1
     const w = Math.min(src.w, Math.floor(box.w / k))
     const h = Math.min(src.h, Math.floor(box.h / k))
     const focus = hero.focus ?? { x: src.w / 2, y: src.h / 2 }

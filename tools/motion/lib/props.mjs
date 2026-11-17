@@ -15,6 +15,7 @@ import { MAX_FAILS, VALUE_TONES, ownerMarkProblems } from '../hf/_shared/devices
 import { markedWords, paceOf, timesOk } from './quoteMarks.mjs'
 import { sheetRows } from './notesText.mjs'
 import { MAX_PANES, footageRefs } from './standin.mjs'
+import { shortShotProblems } from './short-props.mjs'
 
 const isStr = v => typeof v === 'string' && v.trim() !== ''
 const isNum = v => typeof v === 'number' && Number.isFinite(v)
@@ -152,6 +153,10 @@ function quotePaced(p) {
 const FOCUS_KINDS = ['fail', 'point', 'pass', 'quote', 'number']
 
 const HF_CHECKS = {
+  // a whole Short drawn with the kit (hf/Short/scene.mjs): its pieces per beat
+  Short(p, bad) {
+    for (const m of shortShotProblems(p)) bad(m)
+  },
   // a footage clip with its focus move (hf/Focus/scene.mjs, made by yt cut focus); the rate is the range the engine plays a clip at
   Focus(p, bad) {
     if (!isStr(p.video)) bad('needs video ("file:~/clip.mp4")')
