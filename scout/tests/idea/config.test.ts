@@ -4,7 +4,7 @@ import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loadIdeaConfig } from '../../src/idea/config.js';
 
-const SHIPPED = join(import.meta.dirname, '..', '..', 'config', 'idea.yaml');
+const SHIPPED = join(import.meta.dirname, '..', '..', '..', 'channels', 'agent-devlog', 'scout', 'idea.yaml');
 let dir = '';
 afterEach(() => dir && rmSync(dir, { recursive: true, force: true }));
 

@@ -1,5 +1,6 @@
 import { existsSync, writeFileSync } from 'node:fs';
 import { stringify } from 'yaml';
+import { configFile } from '../channel.js';
 import { getDb } from '../db.js';
 import { loadChannels, loadSources, type Sources } from '../config.js';
 import { risingSignals } from '../hooks/rising.js';
@@ -54,7 +55,7 @@ export async function collectDiscovery(now = new Date(), sources: Sources = load
 
 /** Builds the first watchlist from discovery searches. Refuses to overwrite a list that has channels unless forced. */
 export async function seedChannels(
-  outPath = 'config/channels.yaml',
+  outPath = configFile('channels'),
   opts: { force?: boolean; sources?: Sources; keep?: number } = {},
 ): Promise<number> {
   if (!opts.force && existsSync(outPath) && loadChannels(outPath).length) {

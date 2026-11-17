@@ -21,9 +21,9 @@ test('foldTerms gives the pinned terms for every case', () => {
 })
 
 test("the generic words are the same as the idea score's", () => {
-  const yaml = readFileSync(join(FOUNDATION_ROOT, 'scout', 'config', 'idea.yaml'), 'utf8')
+  const yaml = readFileSync(join(FOUNDATION_ROOT, 'channels', 'agent-devlog', 'scout', 'idea.yaml'), 'utf8')
   const m = yaml.match(/genericWords:\s*\n\s*words:\s*\[([^\]]*)\]/)
-  assert.ok(m, 'no genericWords list in scout/config/idea.yaml')
+  assert.ok(m, 'no genericWords list in channels/agent-devlog/scout/idea.yaml')
   const fromYaml = m[1].split(',').map(w => w.trim()).filter(Boolean)
   assert.deepEqual(generic, fromYaml)
 })

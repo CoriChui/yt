@@ -58,3 +58,12 @@ test('yt scout digest exits 2 without running the recipe', () => {
   assert.equal(r.status, 2)
   assert.match(r.stderr, /not run from yt/)
 })
+
+test('yt scout takes a leading --channel <id> pair and checks the recipe after it', () => {
+  assert.equal(scoutArgsError(['--channel', 'story', 'pack']), null)
+  assert.equal(scoutArgsError(['--channel', 'story', 'verdict', 'abc', 'taken']), null)
+  assert.match(scoutArgsError(['--channel', 'story', 'pack', 'x']), /takes no arguments/)
+  assert.match(scoutArgsError(['--channel', 'story', 'digest']), /not run from yt/)
+  assert.match(scoutArgsError(['--channel']), /needs a channel id/)
+  assert.match(scoutArgsError(['--channel', 'pack']), /not a scout recipe|needs a channel id/)
+})

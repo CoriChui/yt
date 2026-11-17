@@ -1,0 +1,9 @@
+# Story channel sources. Not decided yet: the owner has not picked what this channel searches or reads.
+# The scout reads only the lists below. Empty lists mean it collects nothing from them.
+discoveryQueries: []
+subreddits: []
+feeds: []
+# Placeholders only. The scout ignores this field and never searches with these.
+notDecided:
+  - "not decided: first discovery search"
+  - "not decided: second discovery search"

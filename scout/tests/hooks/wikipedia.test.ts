@@ -101,7 +101,7 @@ describe('collectWikipedia', () => {
 
 describe('config and rising', () => {
   it('loads the wikipedia block, each threshold with its why', () => {
-    const w = loadSources('config/sources.yaml').wikipedia!;
+    const w = loadSources().wikipedia!;
     expect(w.pages.length).toBeGreaterThan(5);
     expect(w.minZ).toBeGreaterThan(0);
     expect(w.reason.length).toBeGreaterThan(10);

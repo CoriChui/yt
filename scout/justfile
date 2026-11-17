@@ -20,17 +20,17 @@ digest *args:
 weekly *args:
     npx tsx src/index.ts --weekly-once {{args}}
 
-# build config/channels.yaml from discovery searches (~800 YouTube units)
+# build the channel's channels.yaml from discovery searches (~800 YouTube units)
 seed-channels *args:
     npx tsx src/index.ts --seed-channels {{args}}
 
 # collect, then print the evidence pack (also saved to data/pack.md)
-scout:
-    npx tsx src/index.ts --scout
+scout *args:
+    npx tsx src/index.ts --scout {{args}}
 
 # print the evidence pack from what is already collected
-pack:
-    npx tsx src/index.ts --pack
+pack *args:
+    npx tsx src/index.ts --pack {{args}}
 
 # save pitches written in a session (JSON array, see docs/how-to/scout-in-a-session.md)
 [positional-arguments]
@@ -83,8 +83,8 @@ video-detail id:
     npx tsx src/index.ts --video-detail "$@"
 
 # one-time Google sign-in for the channel's private analytics (see docs/how-to/connect-youtube-analytics.md)
-auth-youtube:
-    npx tsx src/index.ts --auth-youtube
+auth-youtube *args:
+    npx tsx src/index.ts --auth-youtube {{args}}
 
 # YouTube search suggestions for a topic (no quota)
 [positional-arguments]

@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { keychainNames } from '../channel.js';
 import { config } from '../config.js';
 
 /**
@@ -33,12 +34,15 @@ const security: Security = (args) => execFileSync('security', args, { encoding: 
 /** `security` exits with 44 when the item does not exist. */
 const NOT_FOUND = 44;
 
-/** The refresh token in the login Keychain (`security` command). */
-export function keychainStore(service = 'agent-devlog-scout', account = 'youtube-analytics', run: Security = security): TokenStore {
+/** The refresh token in the login Keychain (`security` command). The item names come from the channel's keychain.scout. */
+export function keychainStore(service?: string, account?: string, run: Security = security): TokenStore {
+  const names = service === undefined || account === undefined ? keychainNames() : undefined;
+  const svc: string = service ?? names!.service;
+  const acct: string = account ?? names!.account;
   return {
     get() {
       try {
-        return run(['find-generic-password', '-s', service, '-a', account, '-w']).trim() || null;
+        return run(['find-generic-password', '-s', svc, '-a', acct, '-w']).trim() || null;
       } catch (e) {
         const status = (e as { status?: number }).status;
         if (status === NOT_FOUND) return null;
@@ -46,7 +50,7 @@ export function keychainStore(service = 'agent-devlog-scout', account = 'youtube
       }
     },
     set(token: string) {
-      run(['add-generic-password', '-U', '-s', service, '-a', account, '-w', token]);
+      run(['add-generic-password', '-U', '-s', svc, '-a', acct, '-w', token]);
     },
   };
 }

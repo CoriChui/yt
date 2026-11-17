@@ -221,7 +221,7 @@ function tail(s: ScoredIdea, cfg: IdeaConfig): string {
     ? `<div class="card"><h2>Alternatives</h2><div class="kv">${s.alternatives.map((a) => `<span><a href="${esc(a.report)}">${esc(a.title)}</a></span><b class="num">${a.total}</b>`).join('')}</div></div>`
     : '';
   const pitch = `<div class="card"><h2>Draft pitch</h2><div class="title2">${esc(pk.title ?? s.evidence.idea.title)}</div><div class="meta">Thumbnail: ${esc(pk.thumbnail ?? 'not set')} · ${esc(s.saved)}</div></div>`;
-  const foot = `<div class="foot"><b>Thresholds used.</b> Winner: ${cfg.winnerX.value}x the channel's usual views. Small channel: ${fmt(cfg.smallChannel.min)} to ${fmt(cfg.smallChannel.max)} subscribers. Too thin under ${cfg.thin.minSmall} small-channel videos (score capped at ${cfg.thin.cap}). Go at ${cfg.verdict.go}+, change at ${cfg.verdict.change}+. Ties within ${cfg.tieGap.value} points. Subscribers per 1,000 views ${cfg.subsPer1k.low} to ${cfg.subsPer1k.high}: ${esc(cfg.subsPer1k.source)}. Each number lives in scout/config/idea.yaml with its reason and changes only with your yes.</div>`;
+  const foot = `<div class="foot"><b>Thresholds used.</b> Winner: ${cfg.winnerX.value}x the channel's usual views. Small channel: ${fmt(cfg.smallChannel.min)} to ${fmt(cfg.smallChannel.max)} subscribers. Too thin under ${cfg.thin.minSmall} small-channel videos (score capped at ${cfg.thin.cap}). Go at ${cfg.verdict.go}+, change at ${cfg.verdict.change}+. Ties within ${cfg.tieGap.value} points. Subscribers per 1,000 views ${cfg.subsPer1k.low} to ${cfg.subsPer1k.high}: ${esc(cfg.subsPer1k.source)}. Each number lives in channels/<id>/scout/idea.yaml with its reason and changes only with your yes.</div>`;
   return alts + pitch + foot;
 }
 

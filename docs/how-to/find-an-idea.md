@@ -1,6 +1,6 @@
 # Find an idea
 
-`/yt:idea` finds a video idea, or checks yours, and scores it. The command is in `commands/idea.md`; the code is in `scout/src/idea/`; the numbers are in `scout/config/idea.yaml`, each with its reason.
+`/yt:idea` finds a video idea, or checks yours, and scores it. The command is in `commands/idea.md`; the code is in `scout/src/idea/`; the numbers are in `channels/<id>/scout/idea.yaml`, each with its reason.
 
 - `/yt:idea` with no argument scouts. It writes 3 to 8 pitches, gives each a quick pass, gives the best 5 the full pass, and shows the top 3 side by side. You pick one.
 - `/yt:idea <your idea>` checks yours. You get the report, a short summary and 3 alternatives: 2 new packagings of the same build and 1 shaped as episode 1 of a series.
@@ -29,7 +29,7 @@ A separate scorer agent gives the other 40. It sees only the evidence, never the
 
 The scorer also writes a `stranger` part of `judge.json`: the idea as one line for someone who has never opened a terminal, and five yes or no checks of it. The checks are: a stranger gets it from the line alone, it leans on something most people know, something can be won or lost, the payoff can be seen without reading code, and it can be filmed for real. Each check has a why and a ref into the evidence.
 
-It is a gate, not a weighted part. The score and its thresholds do not move. If any check fails, the verdict is "change" at best (or "drop" when the score is under the change line), and the reason names the first failed check. A broken channel rule still drops first. The code checks the line: at most 12 words (`stranger.maxWords`) and none of the words in `stranger.jargon`, both in `scout/config/idea.yaml` (`scout/src/idea/score.ts`, `readJudge`). A `judge.json` without `stranger` is refused and the scorer runs again. Ideas scored before the test still open and are shown as "not tested".
+It is a gate, not a weighted part. The score and its thresholds do not move. If any check fails, the verdict is "change" at best (or "drop" when the score is under the change line), and the reason names the first failed check. A broken channel rule still drops first. The code checks the line: at most 12 words (`stranger.maxWords`) and none of the words in `stranger.jargon`, both in `channels/<id>/scout/idea.yaml` (`scout/src/idea/score.ts`, `readJudge`). A `judge.json` without `stranger` is refused and the scorer runs again. Ideas scored before the test still open and are shown as "not tested".
 
 A broken channel rule (face, money, country, employer, copying, not something you build and film) drops the idea with no score.
 

@@ -1,3 +1,5 @@
+import { channel } from './boot.js';
+import { configFile, keychainNames } from './channel.js';
 import cron from 'node-cron';
 import { config } from './config.js';
 import { runCatchUp, runDigest, runPass, runWeekly } from './run.js';
@@ -21,7 +23,8 @@ import { recordPick } from './idea/ledger.js';
 import { compareIdeas, gatherIdea, scoreIdea } from './idea/run.js';
 import type { IdeaInput } from './idea/types.js';
 
-const argv = process.argv.slice(2);
+const argv = channel.argv;
+console.log(`scout: channel ${channel.id}`);
 const has = (flag: string) => argv.includes(flag);
 /** The arguments after a flag, up to the next flag. */
 const after = (flag: string): string[] => {
@@ -117,7 +120,7 @@ async function session(): Promise<boolean> {
         console.log(`Opening Google sign-in. If no browser opens, visit:\n${url}`);
         execFile('open', [url], () => {});
       });
-      console.log('signed in; the refresh token is in the login Keychain (agent-devlog-scout)');
+      console.log(`signed in; the refresh token is in the login Keychain (${keychainNames().service})`);
       // A new sign-in may be another account or brand channel: look the job up again.
       setState('reach_job_id', null);
       console.log(`reach report job: ${await ensureReachJob(token)}`);
@@ -235,8 +238,8 @@ async function main(): Promise<void> {
   if (!config.ytKey) console.warn('YOUTUBE_API_KEY not set: YouTube collectors will fail');
 
   if (has('--seed-channels')) {
-    const n = await seedChannels('config/channels.yaml', { force: has('--force') });
-    console.log(`wrote ${n} channels to config/channels.yaml (YouTube units today ${unitsUsedToday()})`);
+    const n = await seedChannels(configFile('channels'), { force: has('--force') });
+    console.log(`wrote ${n} channels to ${configFile('channels')} (YouTube units today ${unitsUsedToday()})`);
     return;
   }
   if (has('--once')) return exclusive('pass', () => runPass());

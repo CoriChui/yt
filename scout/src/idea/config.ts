@@ -2,9 +2,10 @@ import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { parse } from 'yaml';
+import { configFile } from '../channel.js';
 import type { PartKey, StrangerKey } from './types.js';
 
-/** The idea score's numbers (config/idea.yaml). Every one carries the reason it is set that way. */
+/** The idea score's numbers (the channel's idea.yaml). Every one carries the reason it is set that way. */
 export interface IdeaConfig {
   weights: Record<PartKey, { weight: number; kind: 'code' | 'judge'; reason: string }>;
   smallChannel: { min: number; max: number; reason: string };
@@ -31,9 +32,10 @@ export const ALL_STRANGER_KEYS: StrangerKey[] = ['oneLine', 'familiar', 'stake',
 
 const hasReason = (v: unknown) => typeof (v as { reason?: unknown })?.reason === 'string' && (v as { reason: string }).reason.trim() !== '';
 
-export const DEFAULT_IDEA_CONFIG = join(import.meta.dirname, '..', '..', 'config', 'idea.yaml');
+/** The active channel's idea.yaml. */
+export const defaultIdeaConfig = (): string => configFile('idea');
 
-export function loadIdeaConfig(file = DEFAULT_IDEA_CONFIG, home = homedir()): IdeaConfig {
+export function loadIdeaConfig(file = defaultIdeaConfig(), home = homedir()): IdeaConfig {
   const c = parse(readFileSync(file, 'utf8')) as IdeaConfig;
   for (const k of PARTS) {
     const w = c.weights?.[k];

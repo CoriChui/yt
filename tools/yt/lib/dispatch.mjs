@@ -57,6 +57,10 @@ const SCOUT_RECIPES = {
 const NEVER_FROM_YT = ['digest', 'weekly', 'dev', 'once']
 
 export function scoutArgsError(args) {
+  if (args[0] === '--channel') {
+    if (args.length < 2 || args[1].startsWith('-')) return 'scout --channel needs a channel id'
+    args = args.slice(2)
+  }
   const [recipe, ...rest] = args
   if (args.length === 1 && (recipe === '--summary' || recipe === '--list')) return null
   if (NEVER_FROM_YT.includes(recipe)) return `scout ${recipe} sends messages or runs unattended, so it is not run from yt`

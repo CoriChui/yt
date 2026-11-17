@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
+import { dataDir as defaultDataDir } from '../channel.js';
 import { importOutliers } from './outliers.js';
 
 /**
@@ -59,7 +60,7 @@ export async function findOutliers(
   queries: string[],
   now: Date,
   run: FinderRun = runFinder,
-  dataDir = process.env.DATA_DIR ?? 'data',
+  dataDir = defaultDataDir(),
 ): Promise<FinderResult[]> {
   const list = queries.map((q) => q.replace(/\s+/g, ' ').trim()).filter(Boolean);
   if (!list.length) throw new Error('usage: --find-outliers <query>...');

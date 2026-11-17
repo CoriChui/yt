@@ -9,7 +9,7 @@ disable-model-invocation: true
 
 Idea: $ARGUMENTS
 
-Read first: `$(yt root)/scout/config/channel.md` (the channel and its rules) and `$(yt root)/docs/how-to/find-an-idea.md` (what each part of the score means). The numbers live in `$(yt root)/scout/config/idea.yaml`.
+Read first: `$(yt root)/scout/config/channel.md` (the channel and its rules) and `$(yt root)/docs/how-to/find-an-idea.md` (what each part of the score means). The numbers live in `$(yt root)/channels/<channel id>/scout/idea.yaml`.
 
 Also read the Idea section of `$(yt root)/skills/story-principles/creator-rules.md`. Two rules change what this stage makes: each idea gets a rough package (R1), and says why the outlier it leans on worked and what our twist is (R4).
 
