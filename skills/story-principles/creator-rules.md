@@ -86,7 +86,7 @@ A line moves from Testing to its stage only when two of our videos agree and the
 ## After publish
 - R39 (grade A, ADOPT): Read click rate together with average view duration. Never swap a thumbnail on low click rate alone.
 - R55 (grade B, ADOPT): A small channel gets a small test pool. This fits a narrow lane (R41). No launch batch needed.
-- R62 (grade A, ADOPT): Do not judge in the first hours. Compare at the same age against our last 10, make no edits before that, and expect evergreen videos to peak late.
+- R62 (grade A, ADOPT): Do not judge in the first hours. Compare at the same age against our last 10, make no edits before that, and expect evergreen videos to peak late. [yt measure ledger]
 - R63 (grade C, ADOPT): Change one thing at a time. The value is the log, so record the one change per video.
 - R67 (grade A, ADOPT): Satisfaction counts, not only watch time. This backs honest packaging and a clear ending.
 - R71 (grade B, ADOPT): Before diagnosing, read traffic source, device and country in Studio, for private use only. Add the TV share.

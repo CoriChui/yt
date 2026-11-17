@@ -8,6 +8,8 @@
 //                                  <outputBase>/measure-ranks.jsonl (a rerun of the same label replaces it) and prints where the
 //                                  video ranks among the channel's own earlier long videos at that label, and whether it is a breakout
 // yt measure rank                 prints the whole rank table: every ranked video, and per format the count and median ratio
+// yt measure ledger               adds this video's row to <outputBase>/packaging-ledger.jsonl: the title angle, thumbnail words and hook family
+//                                  that shipped, and how it did at 48 h and 7 d (a rerun replaces the row). It only reads files that already exist.
 // yt measure propose              groups the findings of every video; a kind seen in two videos is a proposal,
 //                                  printed and written to measure/proposals.md. Config is never changed here.
 //
@@ -23,6 +25,7 @@ import { fmtTimeline } from '../roughcut/lib/timeline.mjs';
 import { scoutArgsError } from '../yt/lib/dispatch.mjs';
 import { findingsOf, formatProposals, mergeNotes, proposalsFrom, readNotes } from './lib/proposals.mjs';
 import { buildReading, LABELS, labelFor, videoIdOf } from './lib/retention.mjs';
+import { mergePackagingRow, packagingRow } from './lib/ledger.mjs';
 import { ledgerRow, mergeRow, rankLines, rankOf, rankTable, readRows, yearCheck } from './lib/rank.mjs';
 
 const DAY = 864e5;
@@ -122,7 +125,41 @@ function rank({ config }) {
   if (year) console.log(year);
 }
 
+/** The packaging ledger: one row for this video from files that already exist (candidates, the hook pick, the readings). */
+function packagingLedger({ root, config }) {
+  const read = (rel) => {
+    const file = path.join(root, rel);
+    if (!fs.existsSync(file)) return null;
+    try {
+      return JSON.parse(fs.readFileSync(file, 'utf8'));
+    } catch (e) {
+      return fail('measure', `${rel} is not valid JSON (${e.message})`);
+    }
+  };
+  const readings = { '48h': read('measure/48h.json'), '7d': read('measure/7d.json') };
+  if (!readings['48h'] && !readings['7d']) fail('measure', 'no measure/48h.json or measure/7d.json: run yt measure first');
+  const row = packagingRow({ candidates: read('packaging/candidates.json'), hookPick: read('hook/pick.json'), readings }, { folder: path.basename(root) });
+  const file = path.join(config.paths.outputBase, 'packaging-ledger.jsonl');
+  let text = '';
+  try {
+    text = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+    text = mergePackagingRow(text, row);
+  } catch (e) {
+    fail('measure', `${file}: ${e.message}`);
+  }
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, text);
+  console.log(`yt measure ledger: ${row.folder} written to ${file}`);
+  console.log(`  title angle ${row.titleAngle ?? '-'}, thumbnail words ${row.thumbnailWords ?? '-'}, hook family ${row.hookFamily ?? '-'}, ${row.lengthSec ?? '-'} s`);
+  console.log(`  views at 48 h ${row.views48h ?? '-'}, at 7 d ${row.views7d ?? '-'}, click rate ${row.ctr ?? '-'}, average viewed ${row.averageViewPercentage ?? '-'}%`);
+  if (row.missing.length) console.log(`  missing: ${row.missing.join(', ')}`);
+}
+
 function measure(ctx, argv) {
+  if (argv[0] === 'ledger') {
+    if (argv.length > 1) fail('measure', 'usage: yt measure ledger');
+    return packagingLedger(ctx);
+  }
   if (argv[0] === 'rank') {
     if (argv.length > 1) fail('measure', 'usage: yt measure rank');
     return rank(ctx);
