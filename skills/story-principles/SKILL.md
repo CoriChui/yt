@@ -13,6 +13,7 @@ The rules live in the foundation's `AGENTS.md`. This is the evidence behind them
 - So: test the hook sentence on its own, against outlier data, across angle families, before any edit work. Give it a bakeoff round of its own (`/yt:hook`). Never ask a rubric to grade the hook against itself.
 - The first 20 seconds: the artifact working or the odd thing happening, plus one sentence naming the question about the result, in words a stranger gets. The method comes after, as the answer.
 - In 7 of 25 videos the first 3% was the replay maximum: spend the hook on the strongest picture.
+- Creator advice for this stage, with grades: `creator-rules.md`, section Hook.
 
 ## Three signals
 
@@ -33,6 +34,7 @@ An angle that wins clicks, talk and attention is safe to lead with; one that win
 - Speak at 150 to 180 words a minute where the voice speaks; every beat long enough for its line.
 - Connective words (because, but, so, then) at 25 to 35 per 1,000 words in comparable scripts; bare status lines ("Built. Judged.") at about 0%. Strong evidence: all three comparison groups agree. `yt cut story` warns under 15 per 1,000, a floor under that range. Fix delivery, not content: a plain definition at the moment of need, a question before an explanation, a doubt before a reveal.
 - Pair each number with an object. Speak a number only when the picture shows it.
+- Creator advice for this stage, with grades: `creator-rules.md`, sections Script and Cut.
 
 - Shape: hook (constraint, artifact, goal; 20 to 30 s), a short setup with designed visuals, attempts that each end in a result told with its consequence, the turn (a failure or a twist), the payoff on the artifact, what is next over the artifact.
 - No bare status lines. Tell a result with what it means. A callback is a plain statement ("That fix from the start? This is it."), never a question.
@@ -81,6 +83,7 @@ An angle that wins clicks, talk and attention is safe to lead with; one that win
 
 - Titles: the constraint named, first person for builds, effort as a number. Median winner 50 characters. Never overclaim ("perfectly", "first try", "fully automated").
 - Thumbnails: 3 to 5 words beat 0 to 2. An object as the character works for a faceless channel. Before/after and identical side-by-sides score low. Keep the bottom-right corner clear for the duration badge.
+- Creator advice for this stage, with grades: `creator-rules.md`, section Packaging.
 
 ## Grading a whole cut
 
@@ -89,3 +92,5 @@ Use `rubric.md` next to this file: ten weighted dimensions, scored against the c
 ## Not proven yet
 
 The channel's own retention and click-through; stake-first against method-first hooks on this channel; whether naming tools in a story title helps; faces on thumbnails; what feels finished. Build no hard rule on these.
+
+Creator advice for after publish, and the claims still being tested, with grades: `creator-rules.md`, sections After publish and Testing.
