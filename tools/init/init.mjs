@@ -9,6 +9,7 @@ import { DEFAULT_CHANNEL, channelId } from '../core/lib/channel.mjs'
 import { FOUNDATION_ROOT, rtPaths } from '../core/lib/foundation.mjs'
 import { expandHome, loadConfig } from '../core/lib/project.mjs'
 import { findPitch } from './lib/pitch.mjs'
+import { pitchSource } from './lib/source.mjs'
 import { ideaReportFor } from './lib/idea.mjs'
 import { conflicts, excludeWith, planScaffold, slugify } from './lib/scaffold.mjs'
 
@@ -29,7 +30,7 @@ function fail(msg, code = 1) {
   process.exit(code)
 }
 
-if (!values.pitch) fail('usage: yt init --pitch <id-or-prefix> [--slug s] [--dir d] [--no-git] [--fixture pitch.json]', 2)
+if (!values.pitch) fail('usage: yt init --pitch <id-or-prefix> [--slug s] [--dir d] [--no-git] [--channel <id>] [--fixture pitch.json]', 2)
 
 let channel = DEFAULT_CHANNEL
 try {
@@ -40,9 +41,12 @@ try {
 
 const dir = resolve(values.dir ?? process.cwd())
 const { config } = loadConfig(null)
-let pitch
+const fixturePath = values.fixture ?? config.scout.fixture
+let pitch, source
 try {
-  pitch = findPitch(values.pitch, { dbPath: join(config.scout.root, config.scout.db), fixturePath: values.fixture ?? config.scout.fixture })
+  // a fixture stands in for the scout database, so only a real lookup needs the channel's own data folder
+  source = fixturePath ? { dbPath: join(config.scout.root, config.scout.db), forecastsPath: join(dirname(join(config.scout.root, config.scout.db)), channel === DEFAULT_CHANNEL ? '' : channel, 'forecasts.jsonl') } : pitchSource(channel, { db: config.scout.db })
+  pitch = findPitch(values.pitch, { dbPath: source.dbPath, fixturePath })
 } catch (e) {
   fail(e.message)
 }
@@ -50,7 +54,7 @@ try {
 const slug = values.slug ?? slugify(pitch.title)
 if (!/^[a-z0-9][a-z0-9-]*$/.test(slug)) fail(`slug "${slug}" must be lowercase letters, digits and dashes`)
 const outputBase = expandHome(values['output-base'] ?? config.paths.outputBase)
-const ideaReport = ideaReportFor(pitch.id, join(dirname(join(config.scout.root, config.scout.db)), 'forecasts.jsonl'))
+const ideaReport = ideaReportFor(pitch.id, source.forecastsPath)
 const plan = planScaffold({ dir, slug, pitch, foundationRoot: FOUNDATION_ROOT, instructionsFileName: rtPaths().instructionsFileName, outputBase, ideaReport, channel })
 
 const taken = conflicts(plan, existsSync)
