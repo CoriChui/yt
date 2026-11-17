@@ -84,3 +84,26 @@ test('creator-rules.md reads like a person wrote it, and SKILL.md points at it',
   assert.deepEqual(findBannedWord(rulesText), [])
   assert.match(readFileSync(join(skillsDir, 'story-principles', 'SKILL.md'), 'utf8'), /creator-rules\.md/)
 })
+
+const STAGE_OF = { idea: ['Idea'], hook: ['Hook'], candidates: ['Packaging'], packaging: ['Packaging'], build: ['Script', 'Cut'], 'after-publish': ['After publish'] }
+const cmd = name => readFileSync(join(FOUNDATION_ROOT, 'commands', `${name}.md`), 'utf8')
+for (const [name, sections] of Object.entries(STAGE_OF)) {
+  test(`commands/${name}.md reads its section of creator-rules.md`, () => {
+    const t = cmd(name)
+    assert.match(t, /creator-rules\.md/)
+    for (const s of sections) assert.match(t, new RegExp(`the ${s} section`))
+  })
+}
+
+test('candidates asks for three truly different thumbnail concepts; packaging shows the phone-size strip', () => {
+  assert.match(cmd('candidates'), /R43/)
+  assert.match(cmd('packaging'), /R12/)
+  assert.match(cmd('packaging'), /R88/)
+})
+
+test('channel.md holds the lane sentence, marked as a draft', () => {
+  const t = readFileSync(join(FOUNDATION_ROOT, 'scout', 'config', 'channel.md'), 'utf8')
+  assert.match(t, /^## Lane$/m)
+  assert.match(t, /For curious people who don't code: watch AI agents build a real game or tool from start to finish, struggles included, and see if it works\./)
+  assert.match(t, /draft/i)
+})

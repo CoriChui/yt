@@ -11,6 +11,8 @@ Idea: $ARGUMENTS
 
 Read first: `$(yt root)/scout/config/channel.md` (the channel and its rules) and `$(yt root)/docs/how-to/find-an-idea.md` (what each part of the score means). The numbers live in `$(yt root)/scout/config/idea.yaml`.
 
+Also read the Idea section of `$(yt root)/skills/story-principles/creator-rules.md`. Two rules change what this stage makes: each idea gets a rough package (R1), and says why the outlier it leans on worked and what our twist is (R4).
+
 Say how long it will take before starting: about 3 to 9 minutes of searching per idea, more for a scout run. Every scout command runs as `yt scout <recipe>`. Pass absolute paths to the idea recipes: they run in the scout's own folder.
 
 ## Write an idea input

@@ -9,7 +9,7 @@ disable-model-invocation: true
 
 Reading: $ARGUMENTS
 
-Run this in a video folder after the owner has uploaded and run `/yt:shipped`. `measure/shipped.json` says when each reading is due.
+Run this in a video folder after the owner has uploaded and run `/yt:shipped`. `measure/shipped.json` says when each reading is due. Read the After publish section of `$(yt root)/skills/story-principles/creator-rules.md` first. Rules that change what you write down: compare at the same age (R62), log why it won or lost (R74), and write the expected views before publishing (R147).
 
 1. **Take the reading.** `yt measure --label <48h or 7d>`. It asks the scout for this video's numbers (read only), writes `measure/<label>.json`, and adds its findings to the notes. If it says analytics is not connected, stop and tell the owner to run `yt scout auth-youtube`.
    For a quick second look straight from the channel: `yt youtube retention <video id>` and `yt youtube reach <video id>` (reads, no approval needed). If one says the login has expired, tell the owner to run `yt youtube login`.

@@ -22,6 +22,12 @@ guys", for the whole channel. A pitch must make sense to someone who has never o
 are said in everyday words, and the tools are shown, never assumed. Technical depth stays in the video as texture, not as
 the hook.
 
+## Lane
+
+For curious people who don't code: watch AI agents build a real game or tool from start to finish, struggles included, and see if it works.
+
+Draft from the owner's 2026-11-15 audience call, not yet the owner's words. The owner keeps it or rewrites it (R41, R8, R85).
+
 ## Standing rules (a pitch that breaks one is useless)
 
 - No face on camera.
