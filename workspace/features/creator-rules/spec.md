@@ -38,7 +38,7 @@ The owner picked this approach on 2026-11-18 ("go with tiers by evidence"), over
 ## Constraints
 
 - Owner gates stay as they are, except where the owner approves a change (R1 below).
-- The `feature/shorts` branch is not merged yet and touches `shortLint`, `config shorts.*` and `docs/how-to/make-shorts.md`. The Shorts part of this work starts only after `feature/shorts` lands on main.
+- Basic Short lint is already on main (`short-lint.mjs`, `config shorts.*`). The `feature/shorts` branch is 30 commits and 161 files ahead and rewrites the same files, `docs/how-to/make-shorts.md` included. The Shorts checks and the Shorts section start only after `feature/shorts` lands on main, so the two branches don't fight.
 - Tests for checks use fixtures. We don't run new checks against other video folders, and never touch `sample/`.
 - Outward text rules hold for every file we write: no em-dashes, no vendor or model name, plain short sentences.
 - Heavy runs (the full test suite) use `taskpolicy -c background` and `YT_TEST_JOBS=4`, one heavy job at a time.
@@ -49,7 +49,7 @@ The owner picked this approach on 2026-11-18 ("go with tiers by evidence"), over
 
 1. `story.thresholds.connectivesPer1000` is 15 in `config/defaults.json`, while `skills/story-principles/SKILL.md` says comparable scripts run 25 to 35. Make them agree and write the why. My proposal: keep 15 as the warning floor and say in both places that 15 is a floor under the comparable range of 25 to 35. Raising it would fire on cuts the owner already liked.
 2. `packaging.candidates.thumbnailWordsMax` is 5, while SKILL.md says "3 to 6 beat 0 to 2". The audit says keep 3 to 5 and test zero (R49). Change the skill text to 3 to 5, and leave the check as it is.
-3. A self-test that every check named in brackets in `AGENTS.md` (for example "[yt cut lint]") still exists as a command or a rule id. The audit found nothing keeps those brackets true (surfaces gap 16). Without that test, Tier 2 can't safely add brackets.
+3. A self-test that every check named in brackets in `AGENTS.md` (for example "[yt cut lint]") still exists as a command or a rule id. The audit found nothing keeps those brackets true (surfaces gap 16). Without that test, Tier 2 can't safely add brackets. My call on what counts as existing: the bracket's first word must be a `yt` subcommand the dispatcher knows, and a rule name after the colon must be a known rule id (QA `RULES`, story rule ids, packaging checks). Brackets that name something outside `yt` ("[commit hook]", "[hook: uploads denied]") go in a small alias table in the test, pointing at `hooks/guard.mjs`. An unknown bracket fails the test.
 
 ### Tier 1: words in the right place (judgment rules)
 
@@ -58,7 +58,7 @@ This tier covers the ADOPT and ADAPT clusters whose kind is AGENT, HABIT, GATE o
 Where they go:
 - A new reference file, `skills/story-principles/creator-rules.md`, holds every adopted creator rule. Each is one line, grouped by stage (idea, hook, script, cut, Shorts, packaging, after publish). Each line carries its cluster id, its grade, and ADOPT or ADAPT with the change. The same file gets a "Rejected" section: each REJECT with its reason. It also gets a "Testing" section: each TEST with what we measure. The skill's own `SKILL.md` gets one or two lines per section at most, pointing at the stage list. It doesn't copy the rules.
 - Each stage command reads its section. That means `commands/idea.md`, `hook.md`, `candidates.md`, `packaging.md`, `build.md`, `after-publish.md` and the Shorts doc get one step: "read the `<stage>` section of creator-rules.md". The step names any rule that changes what the stage produces.
-- The critic gets new cold-viewer questions only for rules a first-time viewer can judge from the cut, then a template version bump in `cold-viewer.md`. Candidates: the first 10 seconds show the promised picture (R6), any line the picture already says (R40), ending words in the middle (R149), and whether each part ends with a pointer to the next (R2).
+- The critic gets new cold-viewer questions only for rules a first-time viewer can judge from the cut, then the template version in `cold-viewer.md` goes from 1 to 2. None of these depend on the open owner calls. Candidates: the first 10 seconds show the promised picture (R6), any line the picture already says (R40), ending words in the middle (R149), and whether each part ends with a pointer to the next (R2).
 - Changes to what a stage produces:
   - `/yt:idea`: each pitch gets "why the outlier worked" and "our twist" (R4).
   - `/yt:idea`: a one-line promise and a rough title (R1). This one depends on the owner's call.
@@ -82,6 +82,11 @@ These are ADOPT and ADAPT clusters a script can decide, grade B or better, or gr
 | R100 | Our own outlier score: each of our videos against our own median | `yt measure rank` (already near, check `rank.mjs`) |
 | (gap 9) | Stock phrases and em-dashes on voice lines, not only on packaging | `lineProblems` reused on `cut.json` voice lines |
 
+Settled details (my calls):
+- R15 and R149 get their own config lists, `story.hookPhrases` and `story.endingPhrases`, each with a `why`, read by new blocks in `analyzeStory`. They stay separate from `story.bannedWords`, which is a different, owner-kept list. For R149, "before the last story beat" means any beat before the last beat tagged `peak` or `shows` the artifact, using the tags `story.mjs` already reads.
+- R12 reuses the OCR path `yt motion check` uses. When the OCR tool is missing, the check warns "thumbnail not read at phone size". It never passes silently.
+- Where a test pins the output of `/yt:idea` or `/yt:candidates` (the packaging tests do read candidates), the builder updates the test in the same commit.
+
 Each check:
 - starts as a warning;
 - names the beat by timeline time;
@@ -102,14 +107,14 @@ All of these are warnings. The 2026-11-17 numbers are one measurement on other c
 The 11 TEST clusters, plus the provisional numbers above, become hypotheses in one file, `workspace/features/creator-rules/hypotheses.md`. Each has the claim, the cluster, what we measure, where the data comes from, and what result would promote it or drop it.
 
 Two kinds of test:
-- **Now, on other channels' data we already hold.** The outlier rows in `scout/data/finder/` hold titles and scores. That's enough to check title claims (length, a number, first person, Title Case) against outlier score, as a cheap first pass. Thumbnail claims can't be checked here, because we don't store thumbnails.
+- **Now, on other channels' data we already hold.** The outlier rows in `scout/data/finder/` hold titles and scores. That folder is gitignored and lives only in the main checkout, so the script reads it from there by path and writes its result to `workspace/features/creator-rules/title-test.md`. That's enough to check title claims (length, a number, first person, Title Case) against outlier score, as a cheap first pass. Thumbnail claims can't be checked here, because we don't store thumbnails.
 - **Later, on our channel.** The missing piece is the join from what we shipped to how it did. One small tool should write one ledger row per published video:
   - the title angle and the thumbnail words picked;
   - the hook family;
   - the length;
   - impressions, click rate, average view percentage, and views at 48 h and 7 d (from `yt measure`).
 
-  That is the only part of the packaging-measure proposals this work builds. `yt measure propose` gets new moves only when a hypothesis is promoted.
+  My call: it lives in `tools/measure/` as `yt measure ledger`, writes one JSON line per video to `<outputBase>/packaging-ledger.jsonl` next to the existing measure ledgers, and only reads files that already exist (`packaging/candidates.json`, `hook/pick.json`, `measure/<label>.json`). That is the only part of the packaging-measure proposals this work builds. `yt measure propose` gets new moves only when a hypothesis is promoted.
 
 Promotion rule: two of our videos agree, and the owner says yes. Then the rule moves from "Testing" to its stage section, and may become a check.
 
