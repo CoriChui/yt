@@ -1,6 +1,6 @@
 # Creator rules in yt: design
 
-Status: draft for the owner, 2026-11-18. Branch `feature/creator-rules`.
+Status: calls made 2026-11-18, waiting for the owner's approval of the design. Branch `feature/creator-rules`.
 
 ## Why
 
@@ -118,13 +118,15 @@ Two kinds of test:
 
 Promotion rule: two of our videos agree, and the owner says yes. Then the rule moves from "Testing" to its stage section, and may become a check.
 
-## Owner calls needed
+## Calls made from the research
 
-1. **R1, a rough package at the idea pick.** Ten creators say to write the title and thumbnail before filming, and drop the idea if they don't work. The proposal: add a one-line promise, a rough title and a thumbnail sketch to each pitch at G1. The final art stays after the cut, from a real frame. This changes the idea gate, so it needs a yes.
-2. **R142, a preview in the intro.** Creators move a later highlight to the front. That breaks real chronology, so it's rejected. The proposal: allow a short preview that the voice plainly calls a preview. Yes or no.
-3. **R34, polish versus story.** Keep "story first" as the order of work, and reject "handmade". Motion craft is our edge, and you set that bar. Confirm.
-4. **The lane sentence.** Who the channel is for, in your words. It can come later. The field will wait for it.
-5. **Connectives.** Keep 15 as a floor under the comparable 25 to 35 (my pick), or raise it.
+The owner handed these back on 2026-11-18: "I don't know, that's why I did a research". So the research decides each one, and each stays open to change once our own data comes in.
+
+1. **R1, a rough package at the idea pick: yes.** Ten creators back it (grade B). It costs a few minutes per pitch and it has no honesty cost. It also serves the broad audience the owner set on 2026-11-15, because a promise a stranger can't read gets caught early. Each pitch at G1 gets a one-line promise, a rough title and a thumbnail sketch. An idea with no visible result is dropped. Final art stays after the cut, made from a real frame.
+2. **R142, a preview in the intro: yes, within limits.** Moving later footage into the opening as if it happened first stays rejected, because real chronology is kept. Allowed: one short preview of the finished artifact, 5 s at most, inside the first 20 s, with the voice plainly saying it is the end result. This is real footage, said honestly. It also meets our own rule that the working artifact is on screen by 0:20. The cut gets a `preview: true` beat tag, so the honesty check can see it.
+3. **R34, polish or story: story first, polish kept.** Story is the order of work: idea, then promise, then structure, then craft. "Keep it handmade" is rejected. The owner's 2026-11-17 Shorts note asks for more motion craft, not less.
+4. **Connectives: 15 stays as the warning floor.** Both sides are weak. Raising it to 25 would flag cuts the owner already approved. The why text in config and in SKILL.md says 15 is a floor under the 25 to 35 range of comparable scripts.
+5. **Who the channel is for: a draft from the owner's own words.** `scout/config/channel.md` already holds the 2026-11-15 audience call: "cover broader public, not only tech guys". The draft lane sentence for `channel.md` and `brief.md`: "For curious people who don't code: watch AI agents build a real game or tool from start to finish, struggles included, and see if it works." It is marked as a draft until the owner changes or keeps it.
 
 ## Approaches considered
 
