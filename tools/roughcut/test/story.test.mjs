@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { analyzeStory as analyze, numbersIn, spokenWords } from '../lib/story.mjs';
+import { analyzeStory as analyze, numbersIn, spokenWords, storyOptions } from '../lib/story.mjs';
 import { loadConfig } from '../../core/lib/project.mjs';
 
 // The thresholds live in config/defaults.json now; these tests run with the defaults.
@@ -402,4 +402,17 @@ test('reading-level: quiet under 50 spoken words and on a cut with no voice', ()
   assert.doesNotMatch(r.findings.map((f) => f.detail).join(' '), /NaN/);
   const none = good(); none.beats.forEach((b) => delete b.voice);
   assert.doesNotMatch(analyzeStory(none).findings.map((f) => f.detail).join(' '), /NaN/);
+});
+
+const full = (cut) => analyze(cut, storyOptions(config));
+
+test('voice-stock: an em-dash or a stock phrase in a voice line is a warning at its time', () => {
+  const r = full(withVoice(1, 'It was a journey — truly.'));
+  const f = r.findings.filter((x) => x.rule === 'voice-stock');
+  assert.equal(f.length, 2);
+  assert.ok(f.every((x) => x.level === 'warn' && /at 0:10/.test(x.detail)));
+});
+
+test('voice-stock: "first try" is skipped on voice lines, and good() stays clean with the full options', () => {
+  assert.deepEqual(full(good()).findings, []);
 });

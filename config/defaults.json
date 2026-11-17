@@ -30,9 +30,11 @@
       "lixMax": "R21: LIX is the mean words per sentence plus the percent of words with 7 or more letters; 45 is about plain adult text, and it is not a grade formula because tech terms skew grades",
       "readingMinWords": "R21: under 50 spoken words a score is noise, so the check stays quiet",
       "longWordLetters": "R21: a word of 7 or more letters counts as long in the LIX score",
+      "voiceStockSkip": "gap 9: the packaging stock list on voice lines, minus phrases an honest narration says ('the first try failed')",
       "hookPhraseSec": "R15: the window is the 0:20 opening AGENTS.md already holds"
     },
     "endingPhrases": ["to wrap up", "in conclusion", "to sum up", "in summary", "that's it for", "that's all for", "at the end of the day"],
+    "voiceStockSkip": ["first try"],
     "hookPhrases": ["welcome back", "welcome to", "hey guys", "in this video", "like and subscribe", "don't forget to subscribe", "let's get started", "before we start", "before we begin"],
     "connectives": ["because", "but", "so", "then", "which"],
     "bannedWords": [],

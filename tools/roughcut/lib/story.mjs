@@ -20,11 +20,12 @@ export const PEAKS = ['reveal', 'fail', 'twist', 'difference', 'joke', 'quote'];
 export const STORY_RULES = [
   'story-missing', 'bad-field', 'untagged', 'artifact-share', 'artifact-first', 'built-first', 'artifact-last', 'end-card',
   'ends-on-artifact', 'length', 'goal-early', 'peaks', 'status-line', 'connectives', 'number-without-picture',
-  'plain-footage-narration', 'explain-designed', 'reading-time', 'hook-phrase', 'promise-first', 'ending-phrase', 'long-sentence', 'reading-level',
+  'plain-footage-narration', 'explain-designed', 'reading-time', 'hook-phrase', 'promise-first', 'ending-phrase', 'long-sentence', 'reading-level', 'voice-stock',
 ];
 
 import { fmtTimeline } from './timeline.mjs';
 import { countWords, readingSec } from '../../core/lib/reading.mjs';
+import { lineProblems } from '../../packaging/lib/check.mjs';
 
 // fx keys that point at something on screen (a push-in, spotlight, chip or annotation)
 const POINTING_FX = ['zoom', 'isolate', 'target', 'lit', 'chips', 'spotlight', 'annotate', 'annotations'];
@@ -201,6 +202,13 @@ export const hasPointing = (b) => !!b.held || (b.fx && typeof b.fx === 'object' 
 
 const mmss = fmtTimeline;
 
+/** The options analyzeStory reads: config.story plus the packaging stock phrases that suit a spoken line (gap 9). */
+export function storyOptions(config) {
+  const skip = new Set((config.story?.voiceStockSkip ?? []).map((p) => p.toLowerCase()));
+  const stockPhrases = (config.packaging?.stockPhrases ?? []).filter((p) => !skip.has(p.toLowerCase()));
+  return { ...config.story, stockPhrases };
+}
+
 /** Which of the phrases a text holds: case-insensitive, on word edges, with ' and ’ alike. Returns them as written in the list. */
 export function phraseHits(text, phrases) {
   const low = String(text ?? '').toLowerCase();
@@ -209,7 +217,7 @@ export function phraseHits(text, phrases) {
 const pct = (x) => Math.round(x * 10) / 10;
 
 /** Checks the story of a cut list. Returns { stats, findings }; each finding is { rule, level, beats: [{n, start, label}], detail }. */
-export function analyzeStory(cut, { thresholds = {}, connectives = [], starts = null, numberAllow = [], shownText = {}, readText = {}, hookPhrases = [], endingPhrases = [] } = {}) {
+export function analyzeStory(cut, { thresholds = {}, connectives = [], starts = null, numberAllow = [], shownText = {}, readText = {}, hookPhrases = [], endingPhrases = [], stockPhrases = [] } = {}) {
   const allowRes = numberAllowRes(numberAllow);
   const story = cut.story ?? {};
   const T = { ...thresholds, ...(story.thresholds ?? {}) };
@@ -379,6 +387,13 @@ export function analyzeStory(cut, { thresholds = {}, connectives = [], starts = 
       const worst = longest.sort((a, c) => c.top - a.top).slice(0, 3).map((x) => x.b);
       add('reading-level', 'warn', `reading score ${lix} (${pct(mean)} words a sentence, ${Math.round(share)}% long words), wanted ${T.lixMax} or lower (R21); start with the longest sentences in these beats`, worst);
     }
+  }
+
+  // 18 voice-stock (gap 9): stock phrases and em-dashes on the voice lines, as on titles and descriptions
+  for (const b of bs) {
+    const v = (b.voice ?? '').trim();
+    if (!v) continue;
+    for (const p of lineProblems('voice', v, { vendors: [], privacy: [], stock: stockPhrases })) add('voice-stock', 'warn', `${p.message} at ${mmss(b.start)}`, [b]);
   }
 
   // 8 number-without-picture: a number the voice says must be on screen (an error). Plain rates in numberAllow

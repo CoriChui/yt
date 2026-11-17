@@ -41,6 +41,7 @@
         "thresholds": { "type": "object", "additionalProperties": { "type": "number" } },
         "why": { "type": "object" },
         "hookPhrases": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "voiceStockSkip": { "type": "array", "items": { "type": "string", "minLength": 1 } },
         "endingPhrases": { "type": "array", "items": { "type": "string", "minLength": 1 } },
         "connectives": { "type": "array", "items": { "type": "string" } },
         "bannedWords": { "type": "array", "items": { "type": "string", "minLength": 1 } },
