@@ -169,3 +169,29 @@ test('candidates validate against the schema, skipped ones too', () => {
   assert.deepEqual(validate('hook-candidates', { candidates: [{ id: 'c1', family: 'warning', skipped: 'no honest warning' }] }), [])
   assert.notDeepEqual(validate('hook-candidates', { candidates: [{ id: 'c1', family: 'tutorial', sentence: 's', facts: [], titles: ['a'], first20: 'f' }] }), [])
 })
+
+test('an empty angle table skips the family check and says so on the row', () => {
+  const empty = { ...table, families: {} }
+  const doc = allFamilies()
+  const { rows, problems } = scoreCandidates(doc, { table: empty })
+  assert.equal(rows.length, FAMILIES.length)
+  assert.ok(!problems.some(p => /not in the angle table/.test(p)), problems.join('; '))
+  for (const r of rows) {
+    assert.ok(r.notes.includes('no angle table for this channel'))
+    assert.equal(r.verdict, 'unproven')
+    assert.equal(r.lift, null)
+  }
+})
+
+test('an empty angle table still runs the fact and text checks', () => {
+  const empty = { ...table, families: {} }
+  const doc = allFamilies({ mystery: cand('c1', 'mystery', 'The timer \u2014 rang twice') })
+  const { problems } = scoreCandidates(doc, { table: empty })
+  assert.ok(problems.some(p => /em-dash/.test(p)), problems.join('; '))
+})
+
+test('a non-empty table still rejects a family missing from it', () => {
+  const partial = { ...table, families: { mystery: table.families.mystery } }
+  const { problems } = scoreCandidates(allFamilies(), { table: partial })
+  assert.ok(problems.some(p => /family "how-to" is not in the angle table/.test(p)))
+})

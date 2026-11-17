@@ -18,7 +18,7 @@ const CUT = {
     { scene: 'S02', label: 'Result', placeholder: 5, shows: 'process', voice: 'It ended.' },
   ],
 }
-const OFF = ['artifact-share', 'artifact-first', 'built-first', 'artifact-last', 'ends-on-artifact']
+const OFF = ['artifact-share', 'artifact-first', 'promise-first', 'built-first', 'artifact-last', 'ends-on-artifact']
 
 function video(channel) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-story-channel-'))
@@ -32,6 +32,33 @@ test('story channel: no artifact beats, none of the build-only findings', () => 
     const { config } = loadConfig(dir)
     const rules = analyzeStory(CUT, storyOptions(config)).findings.map((f) => f.rule)
     for (const r of OFF) assert.ok(!rules.includes(r), `${r} must be off, got ${rules}`)
+  } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+})
+
+const LATE = {
+  ...CUT,
+  beats: [
+    { scene: 'S01', label: 'Opening', placeholder: 14, shows: 'person', goal: true, peak: 'reveal', voice: 'A man walks in.' },
+    { scene: 'S01', label: 'Setup', placeholder: 8, shows: 'explain', voice: 'Nobody knew.' },
+    { scene: 'S02', label: 'Result', placeholder: 5, shows: 'artifact', voice: 'It ended.' },
+  ],
+}
+
+test('story channel: a late artifact beat raises no promise-first or artifact-first', () => {
+  const dir = video('story')
+  try {
+    const { config } = loadConfig(dir)
+    const rules = analyzeStory(LATE, storyOptions(config)).findings.map((f) => f.rule)
+    assert.ok(!rules.includes('promise-first') && !rules.includes('artifact-first'), String(rules))
+  } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('agent-devlog keeps promise-first on a late artifact beat', () => {
+  const dir = video(null)
+  try {
+    const { config } = loadConfig(dir)
+    const rules = analyzeStory(LATE, storyOptions(config)).findings.map((f) => f.rule)
+    assert.ok(rules.includes('promise-first') || rules.includes('artifact-first'), String(rules))
   } finally { fs.rmSync(dir, { recursive: true, force: true }) }
 })
 

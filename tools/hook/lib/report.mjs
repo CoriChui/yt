@@ -21,7 +21,7 @@ export function renderCandidates(rows, meta) {
       '',
       `> ${r.sentence}`,
       '',
-      `- Lift ${r.lift} (n=${r.n})${r.aiLift !== null ? `, AI as the headline ${r.aiLift}` : ''}. Signals: ${signalText(r.signals)}.`,
+      ...(r.lift === null ? [] : [`- Lift ${r.lift} (n=${r.n})${r.aiLift !== null ? `, AI as the headline ${r.aiLift}` : ''}. Signals: ${signalText(r.signals)}.`]),
       `- ${local(r)[0].toUpperCase()}${local(r).slice(1)}.`,
       ...r.notes.map(n => `- Note: ${n}.`),
       '- Titles:',
