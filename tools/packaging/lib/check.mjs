@@ -16,6 +16,7 @@ import { musicSettings } from '../../audio/lib/music-library.mjs';
 import { leakFlat, leakHits, leakKey, parseLeakWords } from '../../roughcut/lib/leak-words.mjs';
 import { fmtTimeline, timelineStarts } from '../../roughcut/lib/timeline.mjs';
 import { chapterProblems, parseChapter } from './chapters.mjs';
+import { foldTerms } from './fold.mjs';
 
 export const THUMB = { width: 1280, height: 720 };
 
@@ -180,6 +181,29 @@ export function modelNameException(config, local) {
  * video's own video.json as written (for the model name exception).
  * Returns [{ where, message }], empty when the set may go up.
  */
+/** The share of the thumbnail's words (folded, generic words left out) that are also in the title; 0 for a thumbnail with no words. */
+export function thumbnailRepeat(words, title, genericWords = []) {
+  const w = foldTerms(words, genericWords);
+  if (!w.length) return 0;
+  const inTitle = new Set(foldTerms(title, genericWords));
+  return w.filter((t) => inTitle.has(t)).length / w.length;
+}
+
+const repeatMessage = (where, share, words, titleWhere, genericWords, title) => {
+  const inTitle = new Set(foldTerms(title, genericWords));
+  const hit = foldTerms(words, genericWords).filter((t) => inTitle.has(t));
+  return `${where}: ${Math.round(share * 100)}% of its words are in ${titleWhere} (${hit.join(', ')}); let the picture say what the title does not (R10)`;
+};
+
+/** Warnings on the upload that are creator advice, never errors (R10 thumbnail words repeat the title). */
+export function packagingWarnings({ upload, config }) {
+  const cfg = config.packaging?.candidates ?? {};
+  const out = [];
+  const share = thumbnailRepeat(upload.thumbnailText, upload.title, cfg.genericWords);
+  if (share >= (cfg.thumbnailRepeatShare ?? 0.5)) out.push(repeatMessage('thumbnail', share, upload.thumbnailText, 'the title', cfg.genericWords, upload.title));
+  return out;
+}
+
 export function checkPackaging({ upload, description, cut, config, thumbnail, privacy = [], thumbnailOcr = null, footageDates = null, local }) {
   const pk = config.packaging ?? {};
   const rules = { vendors: vendorWords(config), privacy, stock: pk.stockPhrases ?? [] };

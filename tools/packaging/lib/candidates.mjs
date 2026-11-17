@@ -3,7 +3,7 @@
 // Fact refs are checked by the hook's own code (tools/hook/lib/score.mjs), so a ref means the same thing in both.
 import { factProblems } from '../../hook/lib/score.mjs'
 import { validate } from '../../core/lib/validate.mjs'
-import { flat, lineProblems, shownRules } from './check.mjs'
+import { flat, lineProblems, shownRules, thumbnailRepeat } from './check.mjs'
 import { foldTerms } from './fold.mjs'
 
 /** Shared terms over the smaller set's size; 0 when either has fewer than 2 terms (one word is never compared). */
@@ -27,16 +27,17 @@ const planned = ref => String(ref).startsWith('planned:')
 /**
  * doc: the parsed candidates.json. refs: { evidenceRefs, outlierIds, momentIds } as the hook builds them. mode: 'before'
  * (planned refs are fine) or 'after' (recording is done: a planned ref marks its candidate stale; momentIds must be a Set).
- * Returns { problems: string[], stale: { titles: Set, thumbnails: Set } }; indexes are 1-based and problems name them.
+ * Returns { problems: string[], stale: { titles: Set, thumbnails: Set }, warnings: string[] }; indexes are 1-based and problems name them. Warnings are creator advice (R10) and never fail a folder.
  */
 export function checkCandidates(doc, { config, local = {}, privacy = [], refs, mode = 'before' }) {
   const stale = { titles: new Set(), thumbnails: new Set() }
   const schema = validate('packaging-candidates', doc)
-  if (schema.length) return { problems: schema, stale }
+  if (schema.length) return { problems: schema, stale, warnings: [] }
   const cfg = config.packaging.candidates
   const titleMax = config.packaging.titleMax ?? 60
   const rules = shownRules(config, local, privacy)
   const problems = []
+  const warnings = []
   const add = (where, message) => problems.push(`${where}: ${message}`)
 
   if (doc.titles.length < cfg.titles) problems.push(`needs ${cfg.titles} titles, has ${doc.titles.length}`)
@@ -89,7 +90,18 @@ export function checkCandidates(doc, { config, local = {}, privacy = [], refs, m
     if (!pick.words.trim()) add('pick', "words must hold the owner's words")
     if (!isRealDate(pick.date)) add('pick', `date ${pick.date} is not a real day (YYYY-MM-DD)`)
   }
-  return { problems, stale }
+  // R10: a warning on the picked pair, never a problem
+  if (pick && pick.title <= doc.titles.length && pick.thumbnail <= doc.thumbnails.length) {
+    const words = doc.thumbnails[pick.thumbnail - 1].words
+    const title = doc.titles[pick.title - 1].text
+    const share = thumbnailRepeat(words, title, cfg.genericWords)
+    if (share >= cfg.thumbnailRepeatShare) {
+      const inTitle = new Set(foldTerms(title, cfg.genericWords))
+      const hit = foldTerms(words, cfg.genericWords).filter(t => inTitle.has(t))
+      warnings.push(`thumbnail ${pick.thumbnail} has ${Math.round(share * 100)}% of its words in title ${pick.title} (${hit.join(', ')}); let the picture say what the title does not (R10)`)
+    }
+  }
+  return { problems, stale, warnings }
 }
 
 /**

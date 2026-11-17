@@ -22,7 +22,7 @@ import { loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs';
 import { ocrImages } from '../roughcut/lib/ocr.mjs';
 import { chaptersFromCut } from './lib/chapters.mjs';
 import { readMediaDates } from '../roughcut/lib/footage-dates.mjs';
-import { checkPackaging, modelNameException, musicCheck, privacyWords, syntheticWarnings, THUMB } from './lib/check.mjs';
+import { checkPackaging, modelNameException, musicCheck, packagingWarnings, privacyWords, syntheticWarnings, THUMB } from './lib/check.mjs';
 import { loadMusicIndex, musicLibrary } from '../audio/lib/music-library.mjs';
 import { newestExport } from '../export/lib/check.mjs';
 import { exportCheckFile, exportDir, exportRecordProblem, readRecord } from '../export/lib/records.mjs';
@@ -96,7 +96,7 @@ async function check({ root, config }, argv) {
   const raw = cutOf(root, pos);
   const local = readJson(path.join(root, 'video.json'), 'video.json');
   const problems = checkPackaging({ upload, description, cut: raw, config, thumbnail, privacy: priv.words, thumbnailOcr: ocr.lines, footageDates: readMediaDates(raw, config), local });
-  const warnings = syntheticWarnings(raw, config);
+  const warnings = [...syntheticWarnings(raw, config), ...packagingWarnings({ upload, config })];
   // the title comes from the candidates; after recording (moments exist) planned refs must have become moments
   const cand = runCandidates({ root, config, mode: fs.existsSync(path.join(root, 'moments', 'moments.json')) ? 'after' : 'before' });
   const final = finalCandidateCheck({ upload, doc: cand.doc, stale: cand.stale, required: cand.required, problems: cand.problems });
@@ -203,6 +203,7 @@ function candidates({ root, config }, argv) {
     const p = r.doc.pick;
     console.log(p ? `pick: title ${p.title}, thumbnail ${p.thumbnail} ("${p.words}", ${p.date})` : 'pick: none yet; the owner picks');
   }
+  for (const w of r.warnings) console.log(`  warning: ${w}`);
   for (const p of r.problems) console.log(`  problem: ${p}`);
   if (r.problems.length) {
     console.log(`  ${r.problems.length} problem${r.problems.length > 1 ? 's' : ''}: fix them and run yt packaging candidates again`);

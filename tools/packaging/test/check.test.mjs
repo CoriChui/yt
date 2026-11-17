@@ -10,7 +10,7 @@ import { test } from 'node:test'
 
 import { makerName, runtimeName } from '../../core/lib/foundation.mjs'
 import { loadConfig } from '../../core/lib/project.mjs'
-import { checkPackaging, musicCheck, privacyWords, syntheticWarnings, vendorWords } from '../lib/check.mjs'
+import { checkPackaging, musicCheck, packagingWarnings, privacyWords, syntheticWarnings, thumbnailRepeat, vendorWords } from '../lib/check.mjs'
 
 const { config: defaults } = loadConfig(null)
 const config = defaults
@@ -268,4 +268,17 @@ test("the exception set anywhere but the video's own video.json is refused, and 
     assert.match(r, /^title: names an AI model or vendor/m)
     assert.equal(modelNameException(cfg, local).note, null)
   }
+})
+
+test('thumbnailRepeat: the share of thumbnail words already in the title', () => {
+  const g = config.packaging.candidates.genericWords
+  assert.equal(thumbnailRepeat('ONE PAGE', 'A timer from a one-page spec', g), 1)
+  assert.equal(thumbnailRepeat('IT RANG', 'A timer from a one-page spec', g), 0)
+  assert.equal(thumbnailRepeat('', 'A timer from a one-page spec', g), 0)
+})
+
+test('packagingWarnings: a thumbnail that repeats the title warns; a clean upload is quiet', () => {
+  assert.match(packagingWarnings({ upload: { ...UPLOAD, thumbnailText: 'ONE PAGE' }, config }).join('\n'), /thumbnail: .*title.*R10/)
+  assert.deepEqual(packagingWarnings({ upload: { ...UPLOAD, thumbnailText: 'IT RANG' }, config }), [])
+  assert.deepEqual(packagingWarnings({ upload: { ...UPLOAD, thumbnailText: '' }, config }), [])
 })
