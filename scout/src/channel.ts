@@ -76,8 +76,11 @@ function parseEnv(text: string): Array<[string, string]> {
   return out;
 }
 
-/** Env keys that identify one channel's account and Telegram thread. */
-const CHANNEL_OWNED = ['OWN_CHANNEL_ID', 'TELEGRAM_THREAD_ID', 'YT_DAILY_BUDGET'];
+/**
+ * Env keys that belong to one channel: its account, Telegram thread, budget and data folder. A DATA_DIR inherited from
+ * scout/.env is agent-devlog's, so another channel would write into agent-devlog's db; its own channel.env may set one.
+ */
+const CHANNEL_OWNED = ['OWN_CHANNEL_ID', 'TELEGRAM_THREAD_ID', 'YT_DAILY_BUDGET', 'DATA_DIR'];
 
 let active: Channel | null = null;
 

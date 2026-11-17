@@ -118,6 +118,21 @@ describe('channel-owned keys', () => {
     applyChannel(resolveChannel([], {}, root));
     expect(process.env.OWN_CHANNEL_ID).toBe('UCinherited');
   });
+  it('another channel drops an inherited DATA_DIR and writes to its own folder, unless its channel.env sets one', () => {
+    vi.stubEnv('DATA_DIR', join(root, 'data'));
+    const story = resolveChannel(['--channel', 'story'], {}, root);
+    applyChannel(story);
+    expect(process.env.DATA_DIR).toBe(join(root, 'data', 'story'));
+    writeFileSync(join(root, '..', 'channels', 'story', 'channel.env'), 'DATA_DIR=/story/own\n');
+    vi.stubEnv('DATA_DIR', join(root, 'data'));
+    applyChannel(story);
+    expect(process.env.DATA_DIR).toBe('/story/own');
+  });
+  it('agent-devlog keeps an inherited DATA_DIR', () => {
+    vi.stubEnv('DATA_DIR', '/inherited');
+    applyChannel(resolveChannel([], {}, root));
+    expect(process.env.DATA_DIR).toBe('/inherited');
+  });
 });
 
 describe('daily budget share', () => {
