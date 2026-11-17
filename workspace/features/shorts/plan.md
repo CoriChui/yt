@@ -988,35 +988,38 @@ Report: `v_timeline=yt smoke vertical 2026-11-16 20:46:01`, `v_fps=30`, `v_size_
 
 ---
 
-# Plan 2: reframe and look
+# Plan 2: reframe, the Shorts kit and the Short scene
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task by task, as one builder keeping a ledger, then one fresh review of the whole branch at the end. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task by task, as one builder keeping a ledger (`.superpowers/sdd/plan2/progress.md`), then one fresh review of the whole branch at the end. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Every beat of a Short fills the 1080x1920 frame from its real recording (a follow crop, a fixed crop, or a stack of two panels), portrait Card and Lines and phone-size one-word captions are drawn in the 06 look, the owner approves that look on one sheet, and QA holds every Short to the phone safe zone and the Shorts rules.
+**Revised 2026-11-17** after the owner withdrew the look sheet yes ("looks awful") and approved the revised spec ("yes to all three, go"). Tasks 1 to 4, 6, 9 and 12 are done and stay as written. Tasks 5 and 7 are done; their revisions are Tasks 18 and 7b. Task 8's look sheet is replaced. Tasks 10, 11 and 13 are revised in place. Tasks 14 to 20 are new. Build order: 14, 15, 16, 17, 18, 19, 7b, 10, 11, 8, 20, 13.
 
-**Architecture:** A reframe is the Focus shot with a different `fit`: the recording is laid out at its true display size so the chosen window fills the frame, and the camera only pans (scale 1). The maths lives in one pure module (`tools/roughcut/lib/reframe.mjs`); `yt cut focus` plans the window per OCR sample and hands the existing Focus scene a `fit` and pan cameras, so covers, privacy patches and spotlights keep working in frame pixels. Stack is a new composition built from the Focus scene's layers twice. The kit gets a 1080x1920 design box for portrait frames, and every portrait look value (safe box, caption band, caption style, stack split, card) comes from config `shorts`, reaching the scenes as a `portrait` prop, so an owner's change to the look is a config edit. Captions for a Short are word chunks drawn by a transparent HyperFrames overlay (or libass, if the spike says so) onto the same V2 track. New QA rules live in `tools/roughcut/lib/qa-shorts.mjs` and run on a portrait cut.
+**Goal:** Every beat of a Short fills the 1080x1920 frame from real recordings, a style-free motion kit draws the designed parts in the video's own `shorts.style`, one `Short` scene per Short renders once and the timeline cuts it into one clip per beat, captions sit in the kit's word slot, and QA holds every Short to the phone safe zone and the Shorts rules.
+
+**Architecture:** Reframing is the Focus shot with a different `fit` (Tasks 1 to 4, done). The kit lives in `tools/motion/hf/_shorts/` (HTML pieces with `data-frames`, the way the ep1 drafts were built) and `tools/motion/lib/short-*.mjs` (pure maths and the style). It holds mechanics only: geometry and limits come from config `shorts.kit`, every look decision from the video's `shorts.style`, and with no style a Short build refuses. The `Short` scene (`tools/motion/hf/Short/scene.mjs`) composes the kit pieces per beat from the single `Short` shot of `shorts/<name>/motion.json`, draws footage from each beat's vertical render, renders once per build, and `yt cut timeline --focus` plays it beat by beat. Every render takes one shared render lock, and the renderer's own ffmpeg is capped at 6 threads.
 
 **Tech Stack:** Node 22 ESM (`.mjs`), `node:test` with `node:assert/strict`, ajv schemas in `schema/`, HyperFrames 0.9.40 (pinned in `tools/motion/package.json`), ffmpeg and ffprobe, the on-device OCR helper (tests use `tools/roughcut/test/fixtures/fake-ocr.mjs` through `YT_OCR_BIN`).
 
-**Spec:** `workspace/features/shorts/spec.md` (owner-approved 2026-11-16), sections 3, 4, 5, 7, 8, the hard-wired list, Config and the settled list. Plan 1 above is merged; this plan inherits its Rulings 1, 9, 10 and 13.
+**Spec:** `workspace/features/shorts/spec.md` (owner-approved 2026-11-16, revised and approved 2026-11-17), sections 2, 3, 4, 5, 7, 8, "Drafting a Short with the kit", Config and the settled list. Plan 1 above is merged; this plan inherits its Rulings 1, 9, 10 and 13.
 
 ## Global Constraints
 
-- Every footage beat of a portrait cut fills the 1080x1920 frame with `frame` (follow, crop or stack). A footage beat with no `frame` is a lint error (plan 1's Ruling 1 warning becomes this error in Task 1, the change that adds `frame`). `frame` on a landscape cut is an error.
-- Only the exact seconds the long cut used (owner, 2026-11-16), for every panel of a stack too.
-- Safe box: x 65 to 888, y 290 to 1250 of 1080x1920. Caption band: y 700 to 1000. Both from config `shorts`, never literals in scene or QA code.
+- Every footage beat of a portrait cut fills the 1080x1920 frame with `frame` (follow, crop or stack). A footage beat with no `frame` is a lint error. `frame` on a landscape cut is an error.
+- Footage reach (owner, 2026-11-17): a Short beat may play more of the same recording or another real recording of the same moment. `src` is an original recording or a render from real code; a beat outside its `from` beat's span carries `reach: { moment }`; the beats keep real order (`from` never goes backwards). No fact the long video did not show.
+- Safe box: x 65 to 888, y 290 to 1250 of 1080x1920. Type column x 68 to 886. Both from config `shorts`, never literals in scene or QA code. The caption band (y 700 to 1000) is dropped: captions sit in the kit's word slot.
+- No one channel style for Shorts. The kit holds mechanics only. Face, weights, advance, palette roles, backdrop, entrance and exit, motion vocabulary and caption treatment come from the video's `shorts.style`. `config/defaults.json` has no style. A Short build refuses without one and says how to get one. Tests use fixture styles. ep1's look (Martian Mono, #ffd60a, #3ad6ff, the stepped entrance) may be a test fixture, never a default.
 - Upscale: a window shown at more than 1.25x is a warning, above 1.5x an error (config `shorts.reframe`).
-- The 06 look as it is: flat #101010 stage, flat #1a1a1a cards, Martian Mono, ink #f2f2f2, accent #3ad6ff for the one emphasised word, a #2a2a2a rule between stack panels, no glow, no grain, no shadow, no idle drift, no bounce, no per-word colour. Colours come from the look (`look.motion.hf.colors`), never from new literals; the palette check covers the new code.
-- 0 to 3 words of designed text per frame. No label chips, no source or date captions.
-- Captions only from the owner's real voice, through the same word times as now (`voicePieces`). One word per chunk by default, at most 3.
-- A landscape cut renders, captions and checks byte for byte as before: same Focus props, same kit page, same captions overlay, same QA read sizes and rules.
-- Look values (caption size, card, position, stack split, card padding, minimum text height) live in config `shorts.look` and `shorts.reframe`, each with a `why`. Code after the look sheet reads them from config, so an owner's change is a config edit plus a re-render.
+- Nothing read under 36 px. 0 to 3 words of designed text per frame. No label chips, no source or date captions. No idle drift on a hold. Frame 0 already moving with the hook half built. Something lands within 0.5 s of each beat.
+- A depth move needs a cause and counts against `motion.transitions.budget`. A repeated spine move counts once.
+- Card and Lines leave the Shorts drafting menu (their code stays).
+- Captions only from the owner's real voice, one word per chunk by default, at most 3, in the word slot, skipping the words the type column shows.
+- A landscape cut renders, captions and checks byte for byte as before.
 - Privacy patches are solid colour, placed on the source before the crop. The privacy QA rules and the final leak scan run on the vertical render.
-- Heavy jobs: every render, every full test run and the look sheet start with `taskpolicy -c background`; ffmpeg runs with `-threads 6`; full test runs set `YT_TEST_JOBS=4`; one heavy job on the machine at a time (check `pgrep -fl 'ffmpeg|hyperframes|chrome-headless'` first and wait); nothing heavy while OBS records (`yt rec status`). Drafts at 540x960 or 720p, finals at 1080x1920 only for the look sheet and real-render tests.
-- Never touch the repo's `sample/` folder or its outputs. Never read `nes-rebuild/research/`. The look sheet reads `nes-rebuild/video/raw/` and `nes-rebuild/video/ep1/voiceover.txt` read-only and writes only under `~/Movies/yt/_stage-sheet/shorts-look/`.
-- Tests: `node:test`, files under `tools/<tool>/test/`. One file: `node --test <file>`. All: `YT_TEST_JOBS=4 taskpolicy -c background npm test`. Real-render tests skip when ffmpeg or the HyperFrames engine is missing, as `tools/motion/test/hf-focus-render.test.mjs` does.
-- Text rules for everything committed: no em-dashes, no AI vendor or model names, no instructions filename, plain short sentences. Commit messages plain, no attribution or co-author lines. Commits on `feature/shorts` are pre-approved. Never push.
-- Docs change in the same commit as the code they describe (`docs/how-to/make-shorts.md`, `docs/reference/cut-list.md`).
+- Heavy jobs: before any render, full test run or ffmpeg encode, check `yt rec status` (OBS not recording) and `pgrep -fl 'ffmpeg|hyperframes|chrome-headless'`, take the shared render lock, run under `taskpolicy -c background`, ffmpeg `-threads 6`, `YT_TEST_JOBS=4`. Drafts at 540x960. Review copies at constant 12 Mbps.
+- Never touch the repo's `sample/` folder or its outputs, or any other video folder. Never commit the ep1 draft builders or their content as-is (`~/Movies/yt/_stage-sheet/`); port their mechanics only.
+- Tests: `node:test`, files under `tools/<tool>/test/`. One file: `node --test <file>`. All: `YT_TEST_JOBS=4 taskpolicy -c background npm test`. Real-render tests skip when ffmpeg or the HyperFrames engine is missing.
+- Text rules for everything committed: no em-dashes, no AI vendor or model names, no instructions filename, plain short sentences. Commit messages plain, no attribution or co-author lines. Commits on `feature/shorts` are pre-approved. Never push, never merge.
+- Docs change in the same commit as the code they describe (`docs/how-to/make-shorts.md`, `docs/reference/cut-list.md`, `commands/shorts.md`).
 
 ## Rulings (plan 2; gaps and conflicts in the spec, decided here; the owner can overturn any)
 
@@ -1042,13 +1045,30 @@ Report: `v_timeline=yt smoke vertical 2026-11-16 20:46:01`, `v_fps=30`, `v_size_
 20. **Plan 1's deferred minors, all taken** (Task 13): `shortOf` compares real paths (a symlinked `YT_PROJECT` works), `yt cut <cmd>` with no list inside `shorts/<name>/` takes that Short's `cut.json`, and relative media paths resolve against the video root everywhere (`readCut` takes `root`).
 21. **The look sheet** is built from a portrait list in the sheet's own folder (not a Short, so no `from` checks), over real recordings of the NES video read in place. Its caption words are one real sentence of that video's voiceover, timed evenly, since no Short reading exists yet. The sheet is for the owner's eyes only.
 
+22. **Footage reach in lint** (Task 14). A span is "outside" its `from` beat when its media file differs from the long beat's or its seconds run past the long beat's. Then it needs `reach: { "moment": "<one line>" }`; a stack bottom carries its own `reach`. "An original recording or a render from real code" is the media origin rule of Task 12 (under `config.paths.raw` or the output folder), now also a lint error for a Short. Real order: the `from.beat` of the footage beats never goes down from one Short beat to the next (equal is fine).
+23. **The style lives in video.json `shorts.style`** and is checked by `schema/short-style.schema.json` (referenced from `video.schema.json`). Shape: `name`, `why`, `face { family, weight, advance, lineBox, capsOffset, stretch? }`, `palette { stage, ink, dim, accent, panel, line, pass, fail }` (each `#rrggbb`, one meaning each), `backdrop { centre, edge }`, `entrance` (`slam` or `set`), `exit` (`climb` or `cut`), `motion { clockFps, enterSec, exitSec, depthSec, counterSec, easeIn, easeOut, punch: [..] }`, `captions { size, weight, role, plate }`. `face.family` must be an embedded face (`faceOf`). `advance` is the face's width per character at that weight and stretch, as a share of the size; it is given, not guessed.
+24. **Where the refusal lands.** `yt cut lint` on a Short refuses when `shorts.style` is missing (the first step of `yt build`), and the `Short` scene throws the same sentence: `this video has no shorts.style; a Short takes its look from the video's own style. Run the style bakeoff (commands/shorts.md, step 2) and put the owner's pick in video.json shorts.style`. A portrait list outside `shorts/` is not refused (it is not a Short).
+25. **Kit geometry** in config `shorts.kit`, each with a `why`: `column { x0: 68, x1: 886 }`, `wordSlot { y0: 300, y1: 440 }`, `panelTop: 470`, `sizeCap: 188`, `minTextPx: 36`, `lineGap: 10`, `standInMaxSec: 4`, `spine { y: 300, h: 26, gap: 8 }`. With a spine the word slot starts under it (`spine.y + spine.h + 16`).
+26. **Kit pieces render as data-frames HTML**, the ep1 way: every change is a `[frame, props]` step, so a seek to any frame is exact, a hold is still, and the tests read the HTML. Timing helpers run on the style's stepped clock (`motion.clockFps`) where a piece steps.
+27. **Hero footage** comes from the beat's vertical render (`pickFocus`), so privacy patches and the reframe are already in it. A `full` hero fills the frame; an `under` hero is a box x 68 to 886 from `panelTop`, cut from the vertical render by a cover fit centred on the reframe target. Pixel sources (`screens[src].sharp`) scale by whole numbers with nearest-neighbour; a scale that is not whole is refused. A bright page is dimmed or inverted with hue kept (`hero.page: "dim" | "invert"`).
+28. **The Short shot.** A Short's `motion.json` holds at most one shot with `composition: "Short"`; its `props.beats` is keyed by Short beat number. The motion tool fills `props.timing` (each beat's start and length on the Short timeline) and `props.heroes` (each footage beat's vertical render) from the Short's cut before the build, so the scene never reads the cut itself.
+29. **Per-beat clips.** `focusMedia` in a Short with a current `Short` render maps every beat to `{ file, inSec: start }`; `runTimeline` accepts that form beside today's plain file (in 0). A beat with its own focus render but no Short render keeps today's behaviour.
+30. **Card and Lines in a Short** (`shorts/<name>/cut.json`) are a lint error: `Card and Lines are not in a Short's drafting menu; draw this beat with the Short scene (commands/shorts.md)`. A portrait list outside `shorts/` keeps them.
+31. **Transition budget of a Short**: follow moves plus depth moves plus 1 when the Short has any spine move (repeats count once), against `motion.transitions.budget`. Warning `shorts-follow-moves`, as Task 11 named it.
+32. **Captions in the word slot.** A cue sits centred in the word slot (or under the spine). A word the type column shows in that beat is not captioned. The style's `captions` sets size, weight, colour role and plate (`none` or `panel`). `shorts.captionBand` leaves config and schema; `shorts.look.captions` keeps its timing keys only.
+33. **The render lock** is a directory, `$YT_RENDER_LOCK` or `~/Movies/yt/_stage-sheet/shorts-motion/.render-lock` (the one the draft scripts already take, so one lock covers both). `renderProject` takes it for every video render and the review encode takes it; a still does not. It writes `owner.json` (`pid`, `since`, `what`), takes over a lock whose pid is gone, prints a waiting line once a minute, and `YT_RENDER_LOCK_HELD=1` means the caller already holds it (a shell that took it before `npm test`).
+34. **The thread cap.** HyperFrames 0.9.40 sets `-threads <cores>` on its own encode and reads `HYPERFRAMES_FFMPEG_PATH`. `renderProject` points that at `tools/motion/bin/ffmpeg-capped`, a shell wrapper that rewrites any `-threads N` with N over 6 (or 0) to 6 and execs the real ffmpeg (`YT_REAL_FFMPEG`).
+35. **The phone look check** is a review copy of the preview: `yt cut review <cut>` writes `<output>/shorts/<name>/review.mp4` at constant 12 Mbps (`-c:v libx264 -preset slow -tune animation -b:v 12M -minrate 12M -maxrate 12M -bufsize 12M -x264-params nal-hrd=cbr -pix_fmt yuv420p -r 30 -threads 6 -movflags +faststart`, audio AAC 320k). The storyboard strip is `yt cut strip <cut>`: stills at 0, 0.5, 1, 2, 4 and 8 s plus the middle of each beat, tiled into `<output>/shorts/<name>/strip.png`, with `strip.txt` naming each tile's time, beat and line. Neither has an owner gate in code; `commands/shorts.md` says when the owner looks.
+
 ## Review Focus
 
-1. A follow target the OCR never finds, or one at the very edge of the recording: the window holds centred (or clamped), `yt cut focus` says `TARGET NOT FOUND` or names the edge, the render still comes out, and QA's `shorts-safe-zone` names the beat. No crash. Tests in Tasks 2 and 11.
-2. A 1080p or smaller recording under follow or crop: the window is shown at 1.78x, so `shorts-crop-scale` is an error naming the beat and the factor; a `sharp` game source gets the note, not the error. Tests in Tasks 2 and 11.
-3. A crop rect that is not the view's aspect, runs outside the recording, or was written in screen-cropped coordinates: a plain error with the beat, the rect and the recording size, at lint for the aspect and at `yt cut focus` for the bounds. Tests in Tasks 1 and 3.
-4. A voice word said during a Card or Lines beat, and a hook whose first word starts at 0.25 s: the word is left out and reported, and the first chunk still starts at frame 0. Tests in Task 7.
-5. A landscape cut with no Shorts fields after this plan: the Focus props, the kit page HTML, the captions overlay args and the QA flags are identical to before. Tests in Tasks 3, 5 and 7, plus the existing golden and pin tests unchanged.
+Items 1 to 5 of the first version are covered by the done Tasks 2, 3, 7 and 11. New, for the revision:
+
+1. A Short with no `shorts.style`: lint names the fix in one sentence and the build stops at lint, not inside a render. Test in Task 15.
+2. A key phrase too long for the column at 36 px: the kit refuses with the phrase and its length, never a squeezed line. Test in Task 17.
+3. A render started while another render holds the lock, or after a crashed one left it: the second waits with one line a minute, a dead owner is taken over, a thrown render lets go. Test in Task 16.
+4. A beat that reaches into a recording the long beat never used, written without `reach`, or a Short that jumps back to an earlier long beat: a plain lint error naming both beats. Test in Task 14.
+5. A counter whose data does not end on the number the voice says: the scene refuses before any render. Test in Task 18.
 
 ---
 
@@ -1066,10 +1086,13 @@ Report: `v_timeline=yt smoke vertical 2026-11-16 20:46:01`, `v_fps=30`, `v_size_
 - Modify `tools/audio/lib/final-captions.mjs`, `tools/audio/audio.mjs` (`captions`, `picture`), `tools/roughcut/lib/captions.mjs`, `tools/roughcut/build-timeline.mjs`.
 - Modify `tools/roughcut/cut.mjs` (`honesty`), `tools/roughcut/lib/picture.mjs`, `tools/roughcut/build.mjs` (`buildSteps`), `tools/roughcut/qa.mjs`, `tools/roughcut/lib/qa-config.mjs`, `tools/roughcut/lib/qa-plan.mjs`, `tools/roughcut/lib/qa-camera.mjs`, `tools/roughcut/lib/qa-heading.mjs`, `tools/roughcut/lib/ref-strip.mjs`, `tools/core/lib/short.mjs`.
 - Docs: `docs/how-to/make-shorts.md`, `docs/reference/cut-list.md`.
+- Revision (Tasks 14 to 20): create `schema/short-style.schema.json`, `tools/motion/lib/short-style.mjs`, `short-time.mjs`, `short-type.mjs`, `short-hero.mjs`, `short-props.mjs`, `review-encode.mjs`, `tools/motion/hf/_shorts/` (html, type, hero, counter, spine, depth, standin), `tools/motion/hf/Short/scene.mjs`, `tools/motion/bin/ffmpeg-capped`, `tools/core/lib/render-lock.mjs`, `tools/roughcut/lib/short-strip.mjs`, `commands/shorts.md`.
 
 ---
 
 ### Task 1: The cut list contract: config, `frame`, `emphasis`, portrait lint
+
+**Status: done** (commit 1eec91c, see the ledger).
 
 **Files:**
 - Modify: `config/defaults.json` (`shorts`: add `safeBox`, `captionBand`, `reframe`, `look`, more `why`)
@@ -1175,6 +1198,8 @@ cd ~/Desktop/web/youtube/yt-worktrees/shorts && git add config schema tools/roug
 
 ### Task 2: The window maths
 
+**Status: done** (commit c4a586d, see the ledger).
+
 **Files:**
 - Create: `tools/roughcut/lib/reframe.mjs`
 - Test: `tools/roughcut/test/reframe.test.mjs`
@@ -1260,6 +1285,8 @@ cd ~/Desktop/web/youtube/yt-worktrees/shorts && git add tools/roughcut/lib/refra
 
 ### Task 3: Follow and crop through `yt cut focus`
 
+**Status: done** (commit a1177f9, see the ledger).
+
 **Files:**
 - Modify: `tools/roughcut/focus.mjs` (`nameOf` extra includes `frame`; the job loop at :278 runs for `b.fx || b.frame`; the plan loop at :345 builds the reframe; the report line at :427)
 - Modify: `tools/roughcut/beat.mjs` (`--stills` also writes `<name>@window.png` for a reframe beat)
@@ -1329,6 +1356,8 @@ cd ~/Desktop/web/youtube/yt-worktrees/shorts && git add tools/roughcut tools/mot
 
 ### Task 4: Stack
 
+**Status: done** (commit c1e7669, see the ledger).
+
 **Files:**
 - Modify: `tools/motion/hf/Focus/scene.mjs` (pull the layers into `focusLayers`)
 - Create: `tools/motion/hf/Stack/scene.mjs`
@@ -1386,6 +1415,8 @@ cd ~/Desktop/web/youtube/yt-worktrees/shorts && git add tools/motion tools/rough
 ---
 
 ### Task 5: The portrait design box, portrait Card and Lines
+
+**Status: done** (commits 48cac7e, dc3d05a). Revised by Task 19: Card and Lines leave the Shorts drafting menu (Ruling 30); the portrait design box stays.
 
 **Files:**
 - Modify: `tools/motion/hf/_shared/kit.mjs` (`designOf`, `kitPage`)
@@ -1445,6 +1476,8 @@ cd ~/Desktop/web/youtube/yt-worktrees/shorts && git add tools/motion && git comm
 
 ### Task 6: Spike: can HyperFrames render the captions overlay with alpha?
 
+**Status: done** (commit 7f7a8ba, see the ledger).
+
 **Files:**
 - Modify: `tools/motion/lib/hf.mjs` (`renderProject` takes `format = 'mp4' | 'mov'`)
 - Modify: `tools/motion/hf/_shared/stage.mjs` (`page` takes `transparent`), `tools/motion/hf/_shared/kit.mjs` (`kitPage` passes `transparent`)
@@ -1492,6 +1525,8 @@ cd ~/Desktop/web/youtube/yt-worktrees/shorts && git add tools/motion config/defa
 ---
 
 ### Task 7: Short captions: word chunks, the overlay, the track
+
+**Status: done** (commit a2a50cf). Revised by Task 7b: captions move to the word slot.
 
 **Files:**
 - Create: `tools/audio/lib/chunks.mjs`
@@ -1574,77 +1609,44 @@ cd ~/Desktop/web/youtube/yt-worktrees/shorts && git add tools docs/how-to/make-s
 
 ---
 
-### Task 8: The vertical look sheet, then the owner gate
+### Task 7b: Captions in the word slot
+
+Revises Task 7 (Ruling 32).
 
 **Files:**
-- Create: `tools/roughcut/shorts-look.mjs`
-- Test: `tools/roughcut/test/shorts-look.test.mjs` (the pure parts: spec reading, the cut list it writes, the ladder sizes)
+- Modify: `tools/motion/lib/captions-layout.mjs` (`captionBoxes(cue, style, kit, opts)` in the word slot), `tools/motion/hf/Captions/scene.mjs` (style faces and roles), `tools/audio/lib/chunks.mjs` (`shortCues` skips the type column's words), `config/defaults.json`, `schema/video.schema.json`
+- Test: `tools/motion/test/captions-layout.test.mjs`, `tools/audio/test/short-captions.test.mjs`
+
+- [ ] **Step 1: Failing tests**: a cue box sits inside the word slot (y 300 to 440) and inside x 65 to 888; with a spine it sits under the spine; with `plate: "none"` no panel box is drawn; the beat whose Short shot shows "SPEEDRUN" in the type column gets no chunk for "speedrun" and still gets the other words; the hook's first chunk starts at 0.
+- [ ] **Step 2: Run** `node --test tools/motion/test/captions-layout.test.mjs tools/audio/test/short-captions.test.mjs`. Expected: FAIL.
+- [ ] **Step 3: Implement.**
+- [ ] **Step 4: Run** the same and `node --test tools/motion/test/hf-alpha.test.mjs`. Expected: PASS.
+- [ ] **Step 5: Commit** `Short captions in the kit's word slot, in the video's style, skipping words the type column shows`.
+
+---
+
+### Task 8: The storyboard strip and the phone look check
+
+Replaces the vertical look sheet (owner withdrew the yes on 2026-11-17: "looks awful"). No look goes to the owner from this plan; the first real style comes from motion-design-comparison's own bakeoff. The sheet code (commits 7ffa3e4, 3b35fe0) stays as history.
+
+**Files:**
+- Create: `tools/roughcut/lib/short-strip.mjs`, CLI `yt cut strip <cut>` and `yt cut review <cut>` in `tools/roughcut/cut.mjs`
+- Test: `tools/roughcut/test/short-strip.test.mjs`
 
 **Interfaces:**
-- Consumes: everything from Tasks 1 to 7, through `yt cut focus`, `yt motion render` and `shortCaptionOverlay`.
-- Produces: `node tools/roughcut/shorts-look.mjs --spec <file> [--out <dir>]`. The spec file (JSON, not committed):
-
-```json
-{
-  "follow": { "file": "<recording>", "in": 2, "dur": 3, "target": "<a short word on screen>" },
-  "crop":   { "file": "<game recording>", "in": 5, "dur": 2, "crop": [x, y, w, h], "sharp": true },
-  "stack":  { "top": { "file": "<game>", "in": 5, "crop": [x, y, w, h], "sharp": true }, "bottom": { "file": "<terminal>", "in": 2, "target": "<word>" }, "dur": 3 },
-  "card":   "<2 or 3 real words>",
-  "lines":  ["<word>", "<word>", "<word>"],
-  "caption": "<one real sentence of the long video's voiceover>",
-  "ladder": { "file": "<terminal recording>", "at": 3 }
-}
-```
-
-What it writes under `--out` (default `~/Movies/yt/_stage-sheet/shorts-look/`):
-- `video/`: `video.json` (output under `--out/build`), `look.json` (a 1080x1920 30 fps portrait list: follow, crop, stack, a Card beat, a Lines beat), `motion.json`.
-- `stills/<shot>.png`: one 1080x1920 final still per shot, with the caption chunk of that moment laid over it.
-- `look-clip.mp4`: the five beats in order with the captions overlay, 1080x1920, x264 `-preset veryfast -crf 18 -threads 6`, about 12 s.
-- `sheet.png`: the stills side by side at 540x960, for the desktop.
-- `phone/ladder.png`: 1080x1920; one real line of terminal text (OCR finds it in the ladder recording's frame at `at`) scaled so its OCR line box is 24, 30, 36, 42, 48 and 56 px, top to bottom, each with its number in small plain text at the left edge.
-- `phone/look-clip.mp4`: a copy of the clip, for the phone.
-- `notes.txt`: the config values used (`shorts.safeBox`, `captionBand`, `reframe`, `look`), the spec's sources by file name only, and Ruling 21's sentence.
-
-- [ ] **Step 1: Write the tests** (pure): the written `look.json` lints clean (no problems) with `frame` on every footage beat; the ladder heights are `[24, 30, 36, 42, 48, 56]` and the scale for a 30 px box at 36 is 1.2.
-
-- [ ] **Step 2: Implement** the script. Every ffmpeg call `-threads 6`; the script itself refuses to start while OBS records (`isRecording`), like `yt build`.
-
-- [ ] **Step 3: Write the spec and render the sheet**
-
-Pick from `~/Desktop/web/youtube/nes-rebuild/video/raw/demo/`: `wrap-1.mp4` (4112x2308, the follow and the stack bottom and the ladder), `mesen-1.mp4` (1024x1012, the crop and the stack top, `sharp`). Extract one frame of each first (`ffmpeg -ss 3 -i <file> -frames:v 1 <scratch>/f.png`) and look at it to choose the target word and the 9:16 crop. The caption sentence is one sentence from `nes-rebuild/video/ep1/voiceover.txt`. Write the spec to the scratchpad, not the repo. Then:
-
-Run: `pgrep -fl 'ffmpeg|hyperframes|chrome-headless'` (wait while another job runs), then `cd ~/Desktop/web/youtube/yt-worktrees/shorts && taskpolicy -c background node tools/roughcut/shorts-look.mjs --spec <scratchpad>/look-spec.json`
-Expected: every file above exists; `ffprobe` gives 1080x1920 at 30/1 for the clip; look at every still yourself before sending (text inside the safe box, nothing letterboxed, no private text: if any shows, fix with `fx.hide` in the spec and rerun).
-
-- [ ] **Step 4: Commit the script**
-
-```bash
-cd ~/Desktop/web/youtube/yt-worktrees/shorts && git add tools/roughcut/shorts-look.mjs tools/roughcut/test/shorts-look.test.mjs && git commit -m "The Shorts look sheet: stills, a clip and a phone text ladder from real recordings"
-```
-
-- [ ] **Step 5: Owner gate (STOP)**
-
-Send the lead this, word for word with the real numbers filled in, and wait for the owner's answer:
-
-```
-The vertical look sheet is ready for your yes. Nothing is published.
-Folder: ~/Movies/yt/_stage-sheet/shorts-look/
-1. Open sheet.png: follow crop, fixed crop, stack, Card, Lines, each with a caption chunk.
-2. Play look-clip.mp4 (12 s).
-3. On your phone: AirDrop phone/ladder.png and phone/look-clip.mp4, open each full screen, hold the phone as you watch Shorts.
-   Which is the smallest line on the ladder you can read easily: 24, 30, 36, 42, 48 or 56?
-Please answer: yes to the look, or what to change (caption size, card, position, stack split, card size), and the ladder number.
-Values now: caption 72 px Martian Mono bold on a flat #1a1a1a card in y 700 to 1000, one word at a time; stack split 50/50 with a 4 px rule; min text 36 px.
-```
-
-While waiting, Tasks 9 and 12 may go ahead (they do not depend on the look; if Task 12 runs first it creates `qa-shorts.mjs` and the `shortsChecks` hook). Tasks 10, 11 and 13 wait for the answer.
-
-- Yes: write "Look sheet verdict" at the end of this plan with the date and the owner's words; set `shorts.reframe.minTextPx` to the ladder number and its `why` to "owner's phone test, <date>"; drop "provisional until then" from `shorts.look.why`. Commit (`git commit -m "Shorts look approved by the owner; minimum text height from the phone test"`).
-- Changes: edit only `config/defaults.json` `shorts.look` / `shorts.reframe`, rerun Step 3, send the same message again. A change that config cannot express (a new element, another font) goes to the lead before any code.
+- Consumes: `reviewEncode` (Task 16).
+- Produces: `stripTimes(beats) -> [{ t, beat, line }]` (0, 0.5, 1, 2, 4, 8 s that fall inside the Short, then the middle of each beat, sorted, no duplicates within 0.1 s); `stripArgs(preview, times, out)`; Ruling 35's outputs.
+- [ ] **Step 1: Failing tests**: a 20 s Short of 3 beats gives 6 fixed times plus 3 beat middles; a 6 s Short drops the 8 s still; `strip.txt` names each tile's time, beat and line; `yt cut review` on a list that is not a Short says `yt cut review is for a Short (shorts/<name>/cut.json)`.
+- [ ] **Step 2: Run** `node --test tools/roughcut/test/short-strip.test.mjs`. Expected: FAIL.
+- [ ] **Step 3: Implement.**
+- [ ] **Step 4: Run** the same. Expected: PASS.
+- [ ] **Step 5: Commit** `yt cut strip and yt cut review: the storyboard strip and the phone look copy of a Short`.
 
 ---
 
 ### Task 9: Line vs picture, honesty and privacy on the vertical renders
+
+**Status: done** (commit 4229748, see the ledger).
 
 **Files:**
 - Create: `tools/roughcut/lib/render-text.mjs`
@@ -1702,7 +1704,9 @@ cd ~/Desktop/web/youtube/yt-worktrees/shorts && git add tools && git commit -m "
 
 ### Task 10: QA reads a portrait cut right: plan pixels, headings, caption band, portrait strips
 
-Waits for the owner's yes in Task 8 (the strips are cut from the approved renders).
+**Revised 2026-11-17.** No longer waits for a look sheet. The caption zone of a portrait cut is the kit's word slot (`shorts.kit.wordSlot`, under the spine when there is one), not the caption band. Reference strips for portrait shots are cut from the kit's own pieces (a fixture-style render of type, counter and spine), not from Card or Lines: `skills/motion-craft/refs/short-<piece>.portrait.hyperframes.json`. The rest of the task stands.
+
+
 
 **Files:**
 - Modify: `tools/roughcut/lib/qa-config.mjs` (`qaForCut(config, frame)`; `look.refW/refH` reshaped on a portrait frame)
@@ -1755,7 +1759,18 @@ cd ~/Desktop/web/youtube/yt-worktrees/shorts && git add tools/roughcut skills/mo
 
 ### Task 11: The Shorts QA rules from the layout and the plans
 
-Waits for the owner's yes in Task 8 (the safe zone reads the approved caption and card layout).
+**Revised 2026-11-17.** No longer waits for a look sheet. Thresholds come from config `shorts.qa` (Task 15). The safe zone reads the kit layout of the `Short` scene and the word-slot captions instead of Card and Lines. `checkEndsOnResult` reads "the last beat is a stand-in" instead of a card. `checkFollowMoves` counts per Ruling 31. Added, each with a failing test first:
+  - `checkFirstFrame` also errors when frame 0 has more than `firstFrameMaxWords` OCR words or text over `firstFrameMaxTextShare` of the frame: `frame 0 is <n> words of text; it shows the hook over real picture`.
+  - `checkEdgeText(rowsByPanel, th)`, `shorts-edge-text`, error: text cut at a frame or panel edge, per panel box (`edgeText` read inside each box). The pending case: the look sheet's follow "1 1" and crop "TOP-010000" at a reframe window edge. Message: `text is cut at the <edge> edge of the <panel> at <t> s`.
+  - `checkWhiteFlash(lumaRows, th)`, `shorts-white-flash`, error: a frame, or a share of the frame over `whiteFlash.share`, brighter than `whiteFlash.luma` between dark frames: `a white flash at <t> s on the dark stage`.
+  - `checkInsetText(shots, kit)`, `shorts-inset-text`, error: a hero in a box whose source text reads under 36 px: `the footage in beat <n> is shrunk into a box; its text is <h> px, under 36 px`.
+  - `checkIllustrationRun(shots, th)`, `shorts-illustration-run`: stand-in in a row over 4 s warns, over 6 s errors: `<s> s of stand-in in a row`.
+  - `checkFootageShare(shots, timing, th)`, `shorts-footage-share`, warn: hero-size footage under half the runtime, or the artifact under 30% or not at the end.
+  - `checkPanelFill(shots)`, `shorts-panel-fill`, error: bars inside a hero box, or a pixel source at a scale that is not whole.
+  - `checkHoldMotion(shots, timing, th)`, `shorts-hold-motion`, warn: nothing lands or moves within 0.5 s of a beat's start.
+  - `checkEncode(file, th)`, `shorts-encode`, error: the review copy or export under 8 Mbps: `<file> is <m> Mbps; a Short is at least 8`.
+
+
 
 **Files:**
 - Create: `tools/roughcut/lib/qa-shorts.mjs`
@@ -1797,6 +1812,8 @@ cd ~/Desktop/web/youtube/yt-worktrees/shorts && git add tools/roughcut && git co
 
 ### Task 12: Shorts QA: no foreign watermark, no synthetic voice
 
+**Status: done** (commit da58b8d, see the ledger).
+
 **Files:**
 - Modify (or create, when it runs before Task 11): `tools/roughcut/lib/qa-shorts.mjs`, `tools/roughcut/qa.mjs`
 - Test: `tools/roughcut/test/qa-shorts.test.mjs`
@@ -1828,6 +1845,9 @@ cd ~/Desktop/web/youtube/yt-worktrees/shorts && git add config tools/roughcut &&
 ---
 
 ### Task 13: Build at Short sizes, plan 1's minors, end to end, docs
+
+**Revised 2026-11-17.** The end to end test adds a `shorts.style` (a fixture), a `Short` shot with one type line on the hook beat, and asserts the timeline plays the one Short render beat by beat. Its QA asserts add no `shorts-edge-text` and no `shorts-white-flash`. The docs step also covers `commands/shorts.md` (Task 20).
+
 
 **Files:**
 - Modify: `tools/motion/lib/cache.mjs` (`profileFor(name, format)`: draft scale 0.5 on a portrait format, Ruling 14), `tools/motion/render.mjs:90-105` (the draft source copy at the profile's scale), `tools/roughcut/focus.mjs` (passes the format)
@@ -1881,10 +1901,140 @@ cd ~/Desktop/web/youtube/yt-worktrees/shorts && git add tools docs && git commit
 
 ---
 
+### Task 14: Footage reach in Short lint
+
+Replaces plan 1's exact-seconds check (Ruling 22).
+
+**Files:**
+- Modify: `tools/roughcut/lib/short-lint.mjs` (`spanProblem`, `fromProblems`), `tools/roughcut/lib/qa-shorts.mjs` (export `mediaOutside(raw, { root, config })` shared with lint), `schema/cut.schema.json` (`reach` on a beat and on `frame.bottom`)
+- Modify: `docs/reference/cut-list.md`, `docs/how-to/make-shorts.md`
+- Test: `tools/roughcut/test/short-lint.test.mjs`, `tools/roughcut/test/frame-lint.test.mjs`
+
+**Interfaces:**
+- Produces: `mediaOutside(raw, { root, config }) -> [{ key, file, where }]`; `checkMediaOrigin` maps it to flags as before.
+- Messages: `this beat runs <a> to <z> s of <file>, past long beat <n>'s <c> to <d> s; say which moment it shows in reach: { "moment": "..." }`; `this beat plays <file>, not long beat <n>'s <file>; say which moment it shows in reach: { "moment": "..." }`; `from goes back to long beat <n> after long beat <m>; a Short keeps real order`; `media "<key>" is <file>, outside <where>; a Short uses only the original recordings and renders from real code`.
+
+- [ ] **Step 1: Change the exact-seconds tests and add the new ones**: a span past the long beat with no `reach` fails with the first message; the same with `reach: { moment: "the boss fight, same take" }` passes; another file of the same moment without `reach` fails, with it passes; a stack bottom outside its span needs its own `reach`; beats from 3 then 2 fail with the order message, 2 then 2 pass; a media file outside raw and output fails at lint.
+- [ ] **Step 2: Run** `node --test tools/roughcut/test/short-lint.test.mjs tools/roughcut/test/frame-lint.test.mjs`. Expected: the new tests FAIL.
+- [ ] **Step 3: Implement**, docs in the same change.
+- [ ] **Step 4: Run** the same command and `node --test tools/roughcut/test/qa-shorts.test.mjs`. Expected: PASS.
+- [ ] **Step 5: Commit** `Short lint: footage may reach past the long cut's seconds with reach, real order kept, only original media`.
+
+---
+
+### Task 15: `shorts.style`, `shorts.kit` and `shorts.qa`, and the refusal without a style
+
+**Files:**
+- Create: `schema/short-style.schema.json`, `tools/motion/lib/short-style.mjs`, `tools/motion/test/fixtures/styles/{plain,stepped}.json` (fixture styles: one `set` style on Inter, one `slam` style on JetBrains Mono; neither is ep1's colours)
+- Modify: `schema/video.schema.json` (`shorts.style` by `$ref`, `shorts.kit`, `shorts.qa`; drop `captionBand`), `config/defaults.json` (`shorts.kit` and `shorts.qa` with a `why` each, no style, no `captionBand`), `tools/roughcut/lib/short-lint.mjs` (the refusal)
+- Test: `tools/motion/test/short-style.test.mjs`, `tools/roughcut/test/short-lint.test.mjs`, `tools/core/test/config*.test.mjs`
+
+**Interfaces:**
+- Produces:
+  - `styleProblems(style) -> string[]` (schema plus `faceOf`), `styleOf(config) -> style` (throws Ruling 24's sentence when missing, the problems when wrong), `NO_STYLE` (that sentence), `styleCss(style) -> ':root{--s-stage:..;--s-ink:..;...}'` plus the face rule.
+  - `kitOf(config) -> config.shorts.kit` with the word slot moved under the spine when asked: `wordSlot(kit, { spine })`.
+  - `shorts.qa` keys (Task 11 reads them): `voiceStartSec 0.3`, `firstFrameMaxWords 12`, `firstFrameMaxTextShare 0.25`, `whiteFlash { luma: 200, share: 0.2 }`, `illustrationWarnSec 4`, `illustrationErrorSec 6`, `footageShare 0.5`, `artifactShare 0.3`, `heroShare 0.33`, `holdSec 0.5`, `minMbps 8`.
+- [ ] **Step 1: Failing tests**: both fixtures pass `styleProblems`; a style with a face that is not embedded names it; a palette colour `red` is refused; `styleOf(defaults)` throws `NO_STYLE`; defaults have `shorts.kit.column` `{ x0: 68, x1: 886 }` and no `shorts.style` and no `captionBand`; `styleCss` writes one variable per role; lint on a Short with no style lists `NO_STYLE`; a portrait list outside `shorts/` gets no such problem.
+- [ ] **Step 2: Run** `node --test tools/motion/test/short-style.test.mjs tools/roughcut/test/short-lint.test.mjs`. Expected: FAIL.
+- [ ] **Step 3: Implement.**
+- [ ] **Step 4: Run** the same plus `node --test tools/core/test/*.test.mjs`. Expected: PASS.
+- [ ] **Step 5: Commit** `Shorts style: each video names its own look in shorts.style; a Short build refuses without one`.
+
+---
+
+### Task 16: One render lock, the renderer's ffmpeg at 6 threads, the review encode
+
+**Files:**
+- Create: `tools/core/lib/render-lock.mjs`, `tools/motion/bin/ffmpeg-capped` (executable sh), `tools/motion/lib/review-encode.mjs`
+- Modify: `tools/motion/lib/hf.mjs` (`renderProject` takes the lock, sets `HYPERFRAMES_FFMPEG_PATH` and `YT_REAL_FFMPEG`)
+- Test: `tools/core/test/render-lock.test.mjs`, `tools/motion/test/hf.test.mjs`, `tools/motion/test/review-encode.test.mjs`
+
+**Interfaces:**
+- Produces:
+  - `lockDir(env = process.env) -> string`; `withRenderLock(what, fn, { dir, env, wait = sleepMs, alive = pidAlive, log }) -> fn()` (sync; Ruling 33).
+  - `cappedEnv(env = process.env) -> { HYPERFRAMES_FFMPEG_PATH, YT_REAL_FFMPEG }`.
+  - `reviewArgs(src, out) -> string[]` (Ruling 35, exact), `reviewEncode(src, out, { run })`.
+- [ ] **Step 1: Failing tests**: two `withRenderLock` calls on one dir run one after the other (the second waits while `owner.json` names a live pid); a dead pid's lock is taken over; `YT_RENDER_LOCK_HELD=1` runs `fn` without touching the dir; the lock is gone after `fn` throws. `ffmpeg-capped` with a fake `YT_REAL_FFMPEG` (an `echo` script) turns `-threads 18` into `-threads 6`, `-threads 0` into `-threads 6`, keeps `-threads 4`, and passes every other argument as is (spaces kept). `renderProject` with a fake `run` passes `HYPERFRAMES_FFMPEG_PATH` in the render call's env and takes the lock for a render, not for a still. `reviewArgs` holds `-b:v 12M -minrate 12M -maxrate 12M -bufsize 12M`, `nal-hrd=cbr`, `-tune animation`, `-threads 6`.
+- [ ] **Step 2: Run** `node --test tools/core/test/render-lock.test.mjs tools/motion/test/hf.test.mjs tools/motion/test/review-encode.test.mjs`. Expected: FAIL.
+- [ ] **Step 3: Implement.**
+- [ ] **Step 4: Run** the same. Expected: PASS. Then one real 2 s render (`hf-alpha.test.mjs`) while `ps` shows the renderer's ffmpeg with `-threads 6`.
+- [ ] **Step 5: Commit** `One render lock for every render; the renderer's own ffmpeg capped at 6 threads; review copies at constant 12 Mbps`.
+
+---
+
+### Task 17: Kit pieces, type: the column, `slam` and `set`, the word slot
+
+**Files:**
+- Create: `tools/motion/lib/short-time.mjs` (frame maths: `frameOf`, `steps`, `ease` by name, `rng`), `tools/motion/lib/short-type.mjs` (pure layout), `tools/motion/hf/_shorts/html.mjs` (`fr`, `pos`, `between`, `typeStyle`), `tools/motion/hf/_shorts/type.mjs`
+- Test: `tools/motion/test/short-type.test.mjs`, `tools/motion/test/short-time.test.mjs`
+
+**Interfaces:**
+- Produces:
+  - `fitSize(text, kit, style) = min(kit.sizeCap, (kit.column.x1 - kit.column.x0) / (chars * style.face.advance))`; throws when under `kit.minTextPx`: `"<text>" is <n> characters; at <px> px it reads under 36 px. Shorten the key phrase (at most 3 words)`.
+  - `typeLayout(lines, kit, style) -> [{ text, size, x, y, w, h }]`: lines stacked upward from the word slot's bottom, `kit.lineGap` apart.
+  - `typeHtml({ lines: [{ text, at }], until }, ctx) -> string`: each line enters by `style.entrance` (`slam`: seeded blocks in the stage colour removed in `n` steps on the stepped clock, a share open on frame 0; `set`: an eased rise and settle over `motion.enterSec` with `easeOut`), earlier lines leave by `style.exit` (`climb`: dim to the `dim` role and step up; `cut`: gone on the frame the next line starts).
+- [ ] **Step 1: Failing tests**: `fitSize('SPEEDRUN', kit, plain)` equals `818 / (8 * advance)` capped at 188; a 40-character line throws the 36 px sentence; `typeLayout` of two lines puts the second's bottom at `wordSlot.y1` and the first above it; `typeHtml` with `slam` at 0 already shows part of the line at frame 0 and the whole line by the last step; with `set` the frame list ends on the rest position and nothing changes after it (no idle drift); no colour literal appears in the HTML (only `var(--s-...)`).
+- [ ] **Step 2: Run** `node --test tools/motion/test/short-type.test.mjs tools/motion/test/short-time.test.mjs`. Expected: FAIL.
+- [ ] **Step 3: Implement**, porting the ep1 mechanics (`fit`, `slam`, `cover`, the climb) with every look value from `style`.
+- [ ] **Step 4: Run** the same. Expected: PASS.
+- [ ] **Step 5: Commit** `Shorts kit: the type column, the slam and set entrances, the word slot`.
+
+---
+
+### Task 18: Kit pieces, picture: hero panel, counter, spine, depth move, stand-in
+
+**Files:**
+- Create: `tools/motion/hf/_shorts/hero.mjs`, `counter.mjs`, `spine.mjs`, `depth.mjs`, `standin.mjs`, `tools/motion/lib/short-hero.mjs` (cover fit, whole-number pixel scale, the ffmpeg filter)
+- Test: `tools/motion/test/short-pieces.test.mjs`
+
+**Interfaces:**
+- Produces:
+  - `coverRect(src {w,h}, box {w,h}, focus {x,y}?) -> { x, y, w, h }` inside the picture's edges; `pixelScale(src, box) -> integer` (throws when below 1); `heroFilter(hero, src, box) -> string` (`crop,scale=:flags=lanczos` or `neighbor`, `negate,hue=h=180` for `invert`, `eq=brightness=` for `dim`).
+  - `heroHtml({ id, box, at, until }, ctx)` (a canvas clip of the prepared frames), `counterHtml({ to, from = 0, at, sec, fill: 'trace'|'bar'|'grid'|'checks', data }, ctx)` (value and fill driven by one eased clock; the finish from `motion.punch`; throws when `data` does not end at `to`), `spineHtml({ steps, current, at }, ctx)` (cells at the top of the safe box, a cell fills when its step ends and stays), `depthAttrs({ from, to, cause {x,y}, at }, ctx)` (old picture out from the cause point, new one in, over `motion.depthSec`), `standInHtml({ heading, at, until }, ctx)` (the heading holds the word "illustration"; throws over `kit.standInMaxSec`).
+- [ ] **Step 1: Failing tests**: `coverRect` of 3840x2160 into 818x700 stays inside the picture and keeps the box aspect within 1%; `pixelScale` of 256x240 into 818x700 is 2 and a 1.5 would throw; `heroFilter` for `invert` holds `negate,hue=h=180`; `counterHtml` to 42 shows `0` at its start frame and `42` at its end frame with the trace's width growing on the same frames, and refuses `data` ending at 41; `spineHtml` with 3 steps draws 3 cells and step 1 stays filled after step 2 starts; `depthAttrs` without a cause throws `a depth move needs a cause`; `standInHtml` without "illustration" in the heading throws, and over 4 s throws.
+- [ ] **Step 2: Run** `node --test tools/motion/test/short-pieces.test.mjs`. Expected: FAIL.
+- [ ] **Step 3: Implement**, porting the ep1 counter, trace, spine and depth mechanics with every look value from `style`.
+- [ ] **Step 4: Run** the same. Expected: PASS.
+- [ ] **Step 5: Commit** `Shorts kit: hero panel, counter and fill, progress spine, depth move, stand-in`.
+
+---
+
+### Task 19: The `Short` scene, one render, one clip per beat
+
+**Files:**
+- Create: `tools/motion/hf/Short/scene.mjs`, `tools/motion/lib/short-props.mjs`
+- Modify: `tools/motion/lib/shots.mjs` and `tools/motion/lib/props.mjs` (the Short composition and its checks), `tools/motion/render.mjs` (fills `timing` and `heroes`, prepares hero frames), `tools/roughcut/cut.mjs` (`focusMedia`, Ruling 29), `tools/roughcut/build-timeline.mjs` (`{ file, inSec }` entries), `tools/roughcut/lib/short-lint.mjs` (Card and Lines out, Ruling 30; one Short shot; the budget, Ruling 31)
+- Modify: `docs/how-to/make-shorts.md`
+- Test: `tools/motion/test/short-scene.test.mjs`, `tools/roughcut/test/short-timeline.test.mjs`, `tools/roughcut/test/frame-lint.test.mjs`
+
+**Interfaces:**
+- Consumes: Tasks 15, 17, 18.
+- Produces: `shortProps({ cut, raw, config, root, shot }) -> props` (`timing: [{ beat, start, dur }]`, `heroes: { <beat>: file }`); `build(props, ctx)` in the scene; `focusMedia(ctx)` entries `{ file, inSec }`.
+- [ ] **Step 1: Failing tests**: a Short shot with type on beat 1 and a counter on beat 2 builds one page whose length is the cut's length and whose beat-2 pieces start at beat 2's start; a beat with no piece and no footage is refused (`beat <n> has nothing to draw`); `runTimeline` with `{ file, inSec: 4.2 }` writes that clip from 4.2 s; a Card shot in a Short is a lint error with Ruling 30's text; two depth moves, one follow move and three spine moves count 4 against a budget of 3.
+- [ ] **Step 2: Run** `node --test tools/motion/test/short-scene.test.mjs tools/roughcut/test/short-timeline.test.mjs tools/roughcut/test/frame-lint.test.mjs`. Expected: FAIL.
+- [ ] **Step 3: Implement.** One draft render of a fixture Short at 540x960 under the lock; look at stills at 0, 0.5 s and each beat.
+- [ ] **Step 4: Run** the same. Expected: PASS.
+- [ ] **Step 5: Commit** `The Short scene: kit pieces per beat from the Short's motion list, rendered once, played beat by beat on the timeline`.
+
+---
+
+### Task 20: `commands/shorts.md`, the drafting brief
+
+**Files:**
+- Create: `commands/shorts.md`
+- Modify: `docs/how-to/make-shorts.md`, the command list test if one pins the commands folder
+- Test: `tools/core/test/commands*.test.mjs` (whatever already checks commands), plus a text check that the file names the steps
+
+- [ ] **Step 1: Write** the brief from the spec's "Drafting a Short with the kit": the six steps, the style bakeoff (2 or 3 directions from reference study on one real beat, the owner picks at the style gate, the pick goes in `shorts.style`; a video reuses another's style only on the owner's say), the self-checks (lint, Shorts QA on the draft, privacy OCR at 3 to 4 fps, one still a second), the storyboard strip (`yt cut strip`) for the storyboard gate, the phone look check (`yt cut review`) after the owner's yes, then the Resolve build. Owner gates 1 to 9 named. Plain text, no em-dashes.
+- [ ] **Step 2: Run** the commands tests. Expected: PASS.
+- [ ] **Step 3: Commit** `commands/shorts.md: how a Short is drafted with the kit, with the style bakeoff`.
+
+---
+
 ## Captions engine spike result
 
 2026-11-17: PASS. A transparent 1080x1920 kit page rendered by HyperFrames 0.9.40 with `--format mov -q draft` comes out as ProRes 4444, `pix_fmt=yuva444p12le`. At 0.5 s the corner pixel (10, 10) is `{ r: 0, g: 0, b: 0, a: 0 }` and the box pixel (540, 880) is `{ r: 26, g: 26, b: 26, a: 255 }` (#1a1a1a, fully opaque). Engine kept: `shorts.look.captions.engine` stays `"hyperframes"`, so the captions draw in Martian Mono SemiExpanded like the rest of the 06 look. Test: `tools/motion/test/hf-alpha.test.mjs`.
 
 ## Look sheet verdict
 
-(Task 8 writes the owner's words here.)
+2026-11-17: the owner first said yes, then withdrew it: "looks awful". The sheet is replaced by Task 8 (storyboard strip and phone look check) and the per-video style (Task 15). No look goes to the owner from this plan.
