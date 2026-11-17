@@ -53,3 +53,12 @@ test('loadChannelLayer reports outputBase, wrong types and bad JSON with the fil
     assert.ok(errors.every(e => e.includes(join(root, 'channels', id, 'config.json'))), id)
   }
 })
+
+test('loadChannelLayer refuses an id that is not a plain channel id', () => {
+  for (const id of ['../x', 'a/b', '', 'Story']) {
+    const { layer, errors } = loadChannelLayer(id)
+    assert.deepEqual(layer, {})
+    assert.equal(errors.length, 1)
+    assert.match(errors[0], /not a valid channel id/)
+  }
+})

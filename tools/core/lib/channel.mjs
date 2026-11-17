@@ -6,6 +6,7 @@ import { FOUNDATION_ROOT } from './foundation.mjs'
 import { validate } from './validate.mjs'
 
 export const DEFAULT_CHANNEL = 'agent-devlog'
+const ID_PATTERN = /^[a-z0-9][a-z0-9-]*$/
 
 /** A video names a channel that has no folder under channels/. */
 export class ChannelError extends Error {
@@ -28,6 +29,7 @@ export function listChannels(foundationRoot = FOUNDATION_ROOT) {
 /** The video's channel id: its `channel`, or the default. An id with no channel folder throws a ChannelError naming the known ones. */
 export function channelId(video, { foundationRoot = FOUNDATION_ROOT } = {}) {
   const id = video?.channel ?? DEFAULT_CHANNEL
+  if (typeof id !== 'string' || !ID_PATTERN.test(id)) throw new ChannelError(`channel ${JSON.stringify(id)} is not a valid channel id (lowercase letters, digits and dashes)`)
   const known = listChannels(foundationRoot)
   if (!known.includes(id)) throw new ChannelError(`channel "${id}" is not a known channel (known: ${known.join(', ') || 'none'})`)
   return id
@@ -35,6 +37,7 @@ export function channelId(video, { foundationRoot = FOUNDATION_ROOT } = {}) {
 
 /** One channel's config.json, parsed and schema-checked. Problems come back in `errors`, each starting with the file path. */
 export function loadChannelLayer(id, { foundationRoot = FOUNDATION_ROOT } = {}) {
+  if (typeof id !== 'string' || !ID_PATTERN.test(id)) return { layer: {}, errors: [`channel ${JSON.stringify(id)} is not a valid channel id (lowercase letters, digits and dashes)`] }
   const file = join(foundationRoot, 'channels', id, 'config.json')
   let layer
   try {

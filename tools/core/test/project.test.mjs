@@ -226,11 +226,37 @@ test('an unknown channel is a ConfigError that names the known ids', () => {
 test('a bad channel config.json refuses, or with lenient comes back as defaults with the error', () => {
   for (const body of [{ channel: CH_BLOCK, paths: { outputBase: '/x' } }, { channel: { ...CH_BLOCK, quota: 'many' } }]) {
     const foundationRoot = fakeFoundationChannel('story', body)
+    mkdirSync(join(foundationRoot, 'channels', 'agent-devlog'), { recursive: true })
+    writeFileSync(join(foundationRoot, 'channels', 'agent-devlog', 'config.json'), JSON.stringify({ channel: { ...CH_BLOCK, quota: 5000 } }))
     const root = tmp(); video(root, { ...GOOD, channel: 'story' })
     const file = join(foundationRoot, 'channels', 'story', 'config.json')
     assert.throws(() => loadConfig(root, { foundationRoot }), e => e instanceof ConfigError && e.message.includes(file))
     const { config, errors } = loadConfig(root, { foundationRoot, lenient: true })
     assert.ok(errors.some(e => e.includes(file)))
-    assert.equal(config.paths.cacheDir.includes('Library/Caches/yt'), true)
+    assert.equal(config.channel.id, 'agent-devlog')
+    assert.equal(config.channel.quota, 5000)
+    assert.deepEqual(config.paths, loadConfig(null, { foundationRoot }).config.paths)
   }
+})
+
+test('lenient with an unknown channel id lists the error and still carries the default channel block', () => {
+  const root = tmp(); video(root, { ...GOOD, channel: 'nope' })
+  const { config, errors } = loadConfig(root, { lenient: true, home: '/h' })
+  assert.ok(errors.some(e => e.includes('nope') && e.includes('video.json')))
+  assert.equal(config.channel.id, 'agent-devlog')
+  assert.equal(config.channel.paths.ideas, '/h/Movies/yt/channels/agent-devlog/ideas')
+})
+
+test('paths.raw adds up across defaults, the channel layer and the video', () => {
+  const foundationRoot = fakeFoundationChannel('story', { channel: CH_BLOCK, paths: { raw: ['chan-raw'] } })
+  const root = tmp(); video(root, { ...GOOD, channel: 'story', paths: { raw: ['vid-raw', 'raw'] } })
+  assert.deepEqual(loadConfig(root, { foundationRoot }).config.paths.raw, ['raw', 'casts', 'voice', 'chan-raw', 'vid-raw'])
+  const only = tmp(); video(only, { ...GOOD, channel: 'story' })
+  assert.deepEqual(loadConfig(only, { foundationRoot }).config.paths.raw, ['raw', 'casts', 'voice', 'chan-raw'])
+})
+
+test('a channel config.json with paths.output is refused', () => {
+  const foundationRoot = fakeFoundationChannel('story', { channel: CH_BLOCK, paths: { output: '/x' } })
+  const root = tmp(); video(root, { ...GOOD, channel: 'story' })
+  assert.throws(() => loadConfig(root, { foundationRoot }), e => e instanceof ConfigError && e.message.includes('story'))
 })

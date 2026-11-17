@@ -92,9 +92,29 @@ export class ConfigError extends Error {
 // A broken video.json never falls back to the defaults: they hold the real library and output paths, so a command run on them
 // would read and write the wrong place. Only a reader that reports the problem itself (yt doctor, the guard hooks) asks for
 // lenient, and gets the defaults with the problems listed.
-function refuse(errors, { defaults, home, lenient }) {
+// The defaults carry the default channel block when that layer loads, so a lenient caller sees the same shape as on success.
+// If the default channel's own file is broken too, `channel` is null.
+function refuse(errors, { defaults, home, lenient, foundationRoot }) {
   if (!lenient) throw new ConfigError(errors)
-  return { config: expandPaths(defaults, home), errors }
+  const r = layerChannel(defaults, DEFAULT_CHANNEL, foundationRoot)
+  return { config: expandPaths(r.errors.length ? { ...defaults, channel: null } : r.merged, home), errors }
+}
+
+/** Raw folders add up across layers: a later list never drops one from an earlier layer (voice/, casts/, raw/ stay protected). */
+function unionRaw(paths, below, own) {
+  if (!Array.isArray(own)) return paths
+  return { ...paths, raw: [...new Set([...(below ?? []), ...own])] }
+}
+
+/** The base config with one channel's layer merged on top and its identity block set. */
+function layerChannel(base, id, foundationRoot) {
+  const { layer, errors } = loadChannelLayer(id, { foundationRoot })
+  if (errors.length) return { errors }
+  const { channel, ...sections } = layer
+  const merged = deepMerge(base, sections)
+  merged.channel = { id, ...channel }
+  merged.paths = unionRaw(merged.paths, base.paths?.raw, sections.paths?.raw)
+  return { merged, errors }
 }
 
 /**
@@ -104,20 +124,9 @@ function refuse(errors, { defaults, home, lenient }) {
  */
 export function loadConfig(root, { home = homedir(), lenient = false, foundationRoot = FOUNDATION_ROOT } = {}) {
   const defaults = readDefaults()
-  // The channel layer sits between the defaults and the video. A broken one refuses like a broken video.json.
-  const withChannel = (base, id) => {
-    const { layer, errors } = loadChannelLayer(id, { foundationRoot })
-    if (errors.length) return { errors }
-    const { channel, ...sections } = layer
-    const merged = deepMerge(base, sections)
-    merged.channel = { id, ...channel }
-    // Raw folders add to the defaults, a channel's too.
-    if (Array.isArray(sections.paths?.raw)) merged.paths = { ...merged.paths, raw: [...new Set([...(base.paths?.raw ?? []), ...sections.paths.raw])] }
-    return { merged, errors }
-  }
   if (root === null) {
-    const r = withChannel(defaults, DEFAULT_CHANNEL)
-    if (r.errors.length) return refuse(r.errors, { defaults, home, lenient })
+    const r = layerChannel(defaults, DEFAULT_CHANNEL, foundationRoot)
+    if (r.errors.length) return refuse(r.errors, { defaults, home, lenient, foundationRoot })
     return { config: expandPaths(r.merged, home), errors: [] }
   }
   const file = join(root, 'video.json')
@@ -125,27 +134,26 @@ export function loadConfig(root, { home = homedir(), lenient = false, foundation
   try {
     local = JSON.parse(readFileSync(file, 'utf8'))
   } catch (e) {
-    return refuse([`${file}: ${e.message}`], { defaults, home, lenient })
+    return refuse([`${file}: ${e.message}`], { defaults, home, lenient, foundationRoot })
   }
   const errors = [
     ...validate('video', local).map(m => m.replace(/^video\.json: /, `${file}: `)),
     ...(local && typeof local === 'object' ? badRegexes(local).map(m => `${file}: ${m}`) : []),
   ]
-  if (errors.length) return refuse(errors, { defaults, home, lenient })
+  if (errors.length) return refuse(errors, { defaults, home, lenient, foundationRoot })
   let id
   try {
     id = channelId(local, { foundationRoot })
   } catch (e) {
     if (!(e instanceof ChannelError)) throw e
-    return refuse([`${file}: ${e.message}`], { defaults, home, lenient })
+    return refuse([`${file}: ${e.message}`], { defaults, home, lenient, foundationRoot })
   }
-  const layered = withChannel(defaults, id)
-  if (layered.errors.length) return refuse(layered.errors, { defaults, home, lenient })
+  const layered = layerChannel(defaults, id, foundationRoot)
+  if (layered.errors.length) return refuse(layered.errors, { defaults, home, lenient, foundationRoot })
   // The video's `channel` is the id string, already resolved above: it must not overwrite the channel block.
   const { channel: _id, ...own } = local
   const merged = deepMerge(layered.merged, own)
-  // Raw folders add to the layer below: a video's own list never drops voice/, casts/ or raw/ from protection.
-  if (Array.isArray(own.paths?.raw)) merged.paths = { ...merged.paths, raw: [...new Set([...(layered.merged.paths?.raw ?? []), ...own.paths.raw])] }
+  merged.paths = unionRaw(merged.paths, layered.merged.paths?.raw, own.paths?.raw)
   return { config: expandPaths(merged, home), errors }
 }
 

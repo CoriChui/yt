@@ -99,11 +99,8 @@
     "paths": {
       "type": "object",
       "additionalProperties": false,
-      "description": "paths.outputBase is not allowed in a channel config",
+      "description": "paths.outputBase and paths.output are not allowed in a channel config (every video of the channel would share one output folder)",
       "properties": {
-        "output": {
-          "type": "string"
-        },
         "cacheDir": {
           "type": "string"
         },
