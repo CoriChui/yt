@@ -120,6 +120,30 @@ describe('channel-owned keys', () => {
   });
 });
 
+describe('daily budget share', () => {
+  afterEach(() => delete process.env.YT_DAILY_BUDGET);
+  const withQuota = (id: string, quota: number) =>
+    writeFileSync(join(root, '..', 'channels', id, 'config.json'), JSON.stringify({ channel: { name: id, keychain: {}, quota } }));
+  it('another channel takes channel.quota as its budget and drops an inherited YT_DAILY_BUDGET', () => {
+    withQuota('story', 3000);
+    process.env.YT_DAILY_BUDGET = '5000';
+    applyChannel(resolveChannel(['--channel', 'story'], {}, root));
+    expect(process.env.YT_DAILY_BUDGET).toBe('3000');
+  });
+  it('its channel.env budget wins over the quota', () => {
+    withQuota('story', 3000);
+    writeFileSync(join(root, '..', 'channels', 'story', 'channel.env'), 'YT_DAILY_BUDGET=2500\n');
+    applyChannel(resolveChannel(['--channel', 'story'], {}, root));
+    expect(process.env.YT_DAILY_BUDGET).toBe('2500');
+  });
+  it('agent-devlog keeps today\'s env value or default', () => {
+    withQuota('agent-devlog', 4000);
+    process.env.YT_DAILY_BUDGET = '5000';
+    applyChannel(resolveChannel([], {}, root));
+    expect(process.env.YT_DAILY_BUDGET).toBe('5000');
+  });
+});
+
 describe('what each channel reads', () => {
   it('loadSources reads the active channel own sources.yaml', () => {
     setActiveChannel(resolveChannel(['--channel', 'story'], {}, REAL_ROOT));

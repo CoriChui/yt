@@ -3,20 +3,35 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { FOUNDATION_ROOT } from '../../core/lib/foundation.mjs'
-import { channelPaths } from '../../core/lib/channel.mjs'
+import { DEFAULT_CHANNEL, channelPaths } from '../../core/lib/channel.mjs'
 import { keychainHas } from '../../core/lib/keychain.mjs'
 import { ITEMS } from '../../youtube/lib/client.mjs'
 
-/** True when channels/<id>/channel.env (gitignored) has a non-empty OWN_CHANNEL_ID line. Only the key is looked at; the value is never returned. */
-function ownIdSet(id, { exists, readText, foundationRoot }) {
+const OWN_ID_LINE = /^\s*(?:export\s+)?OWN_CHANNEL_ID\s*=\s*["']?([^\s"']+)/m
+
+/**
+ * The channel's own YouTube channel id from channels/<id>/channel.env (gitignored), or '' when the file or the line is missing or empty.
+ * Only this function reads the value; callers must never print it in full.
+ */
+export function readOwnChannelId(id, { exists = existsSync, readText = (f) => readFileSync(f, 'utf8'), foundationRoot = FOUNDATION_ROOT } = {}) {
   const file = join(foundationRoot, 'channels', id, 'channel.env')
-  if (!exists(file)) return false
+  if (!exists(file)) return ''
   try {
-    return /^\s*(export\s+)?OWN_CHANNEL_ID\s*=\s*["']?[^\s"']/m.test(readText(file))
+    return OWN_ID_LINE.exec(readText(file))?.[1] ?? ''
   } catch {
-    return false
+    return ''
   }
 }
+
+/**
+ * The own channel id a sign-in checks the token against: channel.env first. Agent Devlog, until its value moves into
+ * channel.env, falls back to the OWN_CHANNEL_ID already in `env`; no other channel ever does.
+ */
+export function ownChannelIdFor(id, { env = process.env, ...fs } = {}) {
+  return readOwnChannelId(id, fs) || (id === DEFAULT_CHANNEL ? (env.OWN_CHANNEL_ID ?? '').trim() : '')
+}
+
+const ownIdSet = (id, fs) => readOwnChannelId(id, fs) !== ''
 
 /**
  * { id, name, signedIn, ownChannelIdSet, data, legacy } for one channel. `config` is that channel's loaded config.

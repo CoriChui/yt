@@ -77,7 +77,7 @@ function parseEnv(text: string): Array<[string, string]> {
 }
 
 /** Env keys that identify one channel's account and Telegram thread. */
-const CHANNEL_OWNED = ['OWN_CHANNEL_ID', 'TELEGRAM_THREAD_ID'];
+const CHANNEL_OWNED = ['OWN_CHANNEL_ID', 'TELEGRAM_THREAD_ID', 'YT_DAILY_BUDGET'];
 
 let active: Channel | null = null;
 
@@ -102,6 +102,13 @@ export function applyChannel(ch: Channel): void {
   if (ch.id !== DEFAULT_CHANNEL) for (const k of CHANNEL_OWNED) delete process.env[k];
   if (existsSync(ch.envFile)) {
     for (const [k, v] of parseEnv(readFileSync(ch.envFile, 'utf8'))) if (process.env[k] === undefined) process.env[k] = v;
+  }
+  // The channel's share of the project's daily units (channel.quota in its config.json) is its scout budget, unless its channel.env sets one.
+  if (ch.id !== DEFAULT_CHANNEL && process.env.YT_DAILY_BUDGET === undefined) {
+    try {
+      const quota = JSON.parse(readFileSync(join(ch.configDir, '..', 'config.json'), 'utf8'))?.channel?.quota;
+      if (Number.isInteger(quota) && quota > 0) process.env.YT_DAILY_BUDGET = String(quota);
+    } catch { /* no usable config.json: the default budget stays */ }
   }
   if (!process.env.DATA_DIR) process.env.DATA_DIR = ch.dataDir;
 }

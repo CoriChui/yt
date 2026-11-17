@@ -1,10 +1,10 @@
 import { channel } from './boot.js';
-import { configFile, keychainNames } from './channel.js';
+import { activeChannel, configFile, keychainNames } from './channel.js';
 import cron from 'node-cron';
 import { config } from './config.js';
 import { runCatchUp, runDigest, runPass, runWeekly } from './run.js';
 import { seedChannels } from './yt/discovery.js';
-import { unitsUsedToday } from './yt/api.js';
+import { recordUnits, unitsUsedToday } from './yt/api.js';
 import { readFileSync } from 'node:fs';
 import { runScout } from './session/scout.js';
 import { addPitches } from './session/add.js';
@@ -116,10 +116,11 @@ async function session(): Promise<boolean> {
   }
   if (has('--auth-youtube')) {
     await command(async () => {
+      // applyChannel put the channel's own id in the env: from its channel.env, or for agent-devlog the value already set.
       const token = await authorize(keychainStore(), (url) => {
         console.log(`Opening Google sign-in. If no browser opens, visit:\n${url}`);
         execFile('open', [url], () => {});
-      });
+      }, { ownChannelId: config.ownChannelId, channelId: activeChannel().id, count: () => recordUnits('channels') });
       console.log(`signed in; the refresh token is in the login Keychain (${keychainNames().service})`);
       // A new sign-in may be another account or brand channel: look the job up again.
       setState('reach_job_id', null);

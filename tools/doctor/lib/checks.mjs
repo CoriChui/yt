@@ -241,6 +241,28 @@ export function checkAnalytics(state) {
   return ok('analytics', `connected, reach job ${state.reach_job_id}`)
 }
 
+// The Data API units one Google Cloud project allows a day are shared by every channel. The channels' shares plus the
+// reserve (units kept for the owner by hand and retries) must fit in youtube.projectQuota. shares: [{ id, quota }].
+export function checkQuotaShares(youtube, shares) {
+  const { projectQuota, reserve } = youtube
+  const sum = shares.reduce((t, s) => t + (s.quota ?? 0), 0)
+  const total = sum + reserve
+  const parts = `${shares.map(s => `${s.id} ${s.quota ?? 0}`).join(' + ')} + reserve ${reserve} = ${total}`
+  if (total <= projectQuota) return ok('quota-shares', `${parts}, within ${projectQuota}`)
+  return fail('quota-shares', `${parts}, over the project quota ${projectQuota}`, 'lower a channel quota in channels/<id>/config.json, or youtube.reserve, or raise youtube.projectQuota (config/defaults.json) after the Google project quota was raised')
+}
+
+// One line per channel: warn when it has no YouTube sign-in yet (the Keychain token and OWN_CHANNEL_ID). Never fails.
+// states: channelState results ({ id, signedIn, ownChannelIdSet }).
+export function checkChannelSignin(states) {
+  return states.map(s => {
+    const name = `channel-signin ${s.id}`
+    if (s.signedIn) return ok(name, 'signed in')
+    if (!s.ownChannelIdSet) return warn(name, 'not signed in: OWN_CHANNEL_ID is not set', `set OWN_CHANNEL_ID in channels/${s.id}/channel.env, then run yt youtube login --channel ${s.id}`)
+    return warn(name, 'not signed in: no login token in the Keychain', `run yt youtube login --channel ${s.id}`)
+  })
+}
+
 // The sound library outside the repo: the folder, its index and the cue folder exist, and every SOURCES.md line has its file.
 // Reads no Keychain. exists(path) and cueFiles (the cue folder's listing) are injected. The library and index come from
 // yt audio sfx index; the cue folder is made by the first yt audio sfx apply --write, so its fix says that instead.

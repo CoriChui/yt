@@ -95,21 +95,62 @@ async function tokenCall(params: Record<string, string>): Promise<{ access_token
   return body;
 }
 
-/** A fresh access token from the stored refresh token. */
-export async function refreshAccess(store: TokenStore): Promise<string> {
-  const refresh = store.get();
-  if (!refresh) throw new AuthExpiredError('is missing');
+async function refreshWith(refresh: string): Promise<string> {
   needClient();
   const body = await tokenCall({ grant_type: 'refresh_token', refresh_token: refresh });
   if (!body.access_token) throw new Error('Google returned no access token');
   return body.access_token;
 }
 
+/** A fresh access token from the stored refresh token. */
+export async function refreshAccess(store: TokenStore): Promise<string> {
+  const refresh = store.get();
+  if (!refresh) throw new AuthExpiredError('is missing');
+  return refreshWith(refresh);
+}
+
+const last4 = (id: string): string => `…${id.slice(-4)}`;
+
+/**
+ * The token must belong to the channel it is for. One channels.list?part=id&mine=true call (1 unit, reported to `count`)
+ * names the channel the token serves; a different one throws, showing only the last 4 characters of each id. Call it
+ * before anything is stored.
+ */
+export async function checkTokenChannel(accessToken: string, ownChannelId: string, count: () => void = () => {}): Promise<void> {
+  count();
+  let res: Response;
+  try {
+    res = await fetch('https://www.googleapis.com/youtube/v3/channels?part=id&mine=true', {
+      headers: { Authorization: `Bearer ${accessToken}` }, signal: AbortSignal.timeout(15000),
+    });
+  } catch {
+    throw new Error('could not check which channel the login is for (network or timeout)');
+  }
+  if (!res.ok) throw new Error(`could not check which channel the login is for: YouTube said HTTP ${res.status}`);
+  const body = (await res.json().catch(() => ({}))) as { items?: Array<{ id?: string }> };
+  const got = body.items?.[0]?.id;
+  if (!got) throw new Error('this login has no channel: sign in again and pick the right channel');
+  if (got !== ownChannelId) throw new Error(`the login is for channel ${last4(got)}, but this channel is ${last4(ownChannelId)}: sign in again and pick the right channel`);
+}
+
+export interface AuthorizeOptions {
+  /** The channel's own YouTube channel id (OWN_CHANNEL_ID). Empty refuses before anything starts. */
+  ownChannelId: string;
+  /** The channel's id in channels/, for the error text. */
+  channelId?: string;
+  /** Reports the 1 unit of the channel check to the scout's quota log. */
+  count?: () => void;
+  timeoutMs?: number;
+}
+
 /**
  * Opens Google's consent page (through `open`), catches the redirect on 127.0.0.1, exchanges the code and stores
- * the refresh token. Returns an access token for follow-up calls. Times out after 5 minutes.
+ * the refresh token, but only after checkTokenChannel says the token is for the channel's own id. Returns an access token
+ * for follow-up calls. Times out after 5 minutes.
  */
-export async function authorize(store: TokenStore, open: (url: string) => void, timeoutMs = 300_000): Promise<string> {
+export async function authorize(store: TokenStore, open: (url: string) => void, opts: AuthorizeOptions): Promise<string> {
+  const { ownChannelId, channelId = 'agent-devlog', count, timeoutMs = 300_000 } = opts;
+  if (!ownChannelId.trim()) throw new Error(`set OWN_CHANNEL_ID in channels/${channelId}/channel.env first`);
   needClient();
   const { verifier, challenge } = pkce();
   const state = b64url(randomBytes(16));
@@ -157,6 +198,9 @@ export async function authorize(store: TokenStore, open: (url: string) => void, 
 
   const body = await tokenCall({ grant_type: 'authorization_code', code, code_verifier: verifier, redirect_uri: redirectUri });
   if (!body.refresh_token) throw new Error('Google returned no refresh token; remove the app at myaccount.google.com/permissions and try again');
+  const access = body.access_token ?? (await refreshWith(body.refresh_token));
+  // Before any Keychain write: a token for another channel is never stored.
+  await checkTokenChannel(access, ownChannelId.trim(), count);
   store.set(body.refresh_token);
-  return body.access_token ?? refreshAccess(store);
+  return access;
 }

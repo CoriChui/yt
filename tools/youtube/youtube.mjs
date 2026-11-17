@@ -1,5 +1,8 @@
 #!/usr/bin/env node
-// yt youtube login                          browser login for the channel; the refresh token goes to the Keychain
+// yt youtube login [--channel <id>]         browser login for the channel; the refresh token goes to the Keychain. The channel is the
+//                                           --channel id, else the video folder's channel, else agent-devlog. It needs OWN_CHANNEL_ID
+//                                           in channels/<id>/channel.env, and refuses a login that is for another channel.
+// Any command takes --channel <id> the same way, to use that channel's login.
 // yt youtube whoami                         the channel this login belongs to
 // yt youtube stats [<videoId>]              views, likes, comments and privacy of one video or of every upload
 // yt youtube retention <videoId>            views, watch time and the retention curve (YouTube Analytics)
@@ -18,15 +21,17 @@
 // --preview it shows the change and stops, sending nothing. The yt guard denies the writes to agents (only --preview
 // passes): the owner runs them, as `! yt youtube ...` in the session or in their own terminal.
 // Privacy changes only a private or unlisted video. Nothing here uploads; the owner uploads in YouTube Studio.
-// Secrets stay in the Keychain (account agentdevlog) and go out only as headers. Data API units are counted in
+// Secrets stay in the Keychain (the channel's account from its config.json; agentdevlog for Agent Devlog) and go out only as headers. Data API units are counted in
 // ~/Library/Caches/yt/youtube/quota.json, with a warning above 80% of the 10,000 a day.
 // See docs/how-to/use-the-youtube-api.md.
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-import { loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs'
-import { youtubeClient } from './lib/client.mjs'
+import { DEFAULT_CHANNEL } from '../core/lib/channel.mjs'
+import { loadChannelConfig, loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs'
+import { ownChannelIdFor } from '../channel/lib/state.mjs'
+import { accountFor, youtubeClient } from './lib/client.mjs'
 import { NO_TTY, runChange } from './lib/confirm.mjs'
 import { runLogin } from './lib/login.mjs'
 import { ledgerFile } from './lib/quota.mjs'
@@ -107,7 +112,9 @@ function insideVideo(p, dir, name, what) {
   return f
 }
 
-const client = () => youtubeClient({ ledger: ledgerFile(), warn: (m) => console.error(`warning: ${m}`) })
+let channelConfig = null
+/** The channel config this run uses; set once in main. */
+const client = () => youtubeClient({ ledger: ledgerFile(), account: accountFor(channelConfig), warn: (m) => console.error(`warning: ${m}`) })
 const print = (r) => r.lines.forEach((l) => console.log(l))
 
 const READS = {
@@ -202,17 +209,37 @@ const WRITES = {
   },
 }
 
+/** Takes `--channel <id>` out of argv. The last one wins. */
+function takeChannel(argv) {
+  const rest = []
+  let id = null
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === '--channel') {
+      if (argv[i + 1] === undefined || argv[i + 1].startsWith('--')) fail('--channel needs a channel id')
+      id = argv[++i]
+    } else rest.push(argv[i])
+  }
+  return { id, rest }
+}
+
 async function main() {
-  const [cmd, ...args] = process.argv.slice(2)
+  const taken = takeChannel(process.argv.slice(2))
+  const [cmd, ...args] = taken.rest
   if (!cmd) {
     console.error(USAGE)
     process.exit(0)
   }
-  if (cmd === 'login') {
-    if (args.length) fail('login takes no arguments')
-    return runLogin()
-  }
   const p = project()
+  if (taken.id) {
+    const r = loadChannelConfig(taken.id)
+    if (!r.config) fail(r.errors[0])
+    channelConfig = r.config
+  } else channelConfig = p?.config ?? loadChannelConfig(DEFAULT_CHANNEL).config
+  if (cmd === 'login') {
+    if (args.length) fail('login takes no arguments, only --channel <id>')
+    const id = channelConfig.channel.id
+    return runLogin({ config: channelConfig, ownChannelId: ownChannelIdFor(id), ledger: ledgerFile() })
+  }
   if (Object.hasOwn(READS, cmd)) return READS[cmd](args, p)
   // --preview is one whole word; the guard lets it through to agents, so it can't hide inside another argument
   if (args.some((a) => a !== '--preview' && a.includes('--preview'))) fail('--preview must be a word of its own')
