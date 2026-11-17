@@ -189,3 +189,13 @@ test('a running scout (something holds scout.db open) stops the run before the c
     holder.kill()
   }
 })
+
+test('a pid that pgrep lists but lsof cannot read does not end the run silently', () => {
+  const s = sources()
+  const bin = mkdtempSync(join(tmpdir(), 'yt-rehearsal-bin-'))
+  writeFileSync(join(bin, 'pgrep'), '#!/bin/sh\necho 999999\n', { mode: 0o755 })
+  writeFileSync(join(bin, 'lsof'), '#!/bin/sh\nexit 1\n', { mode: 0o755 })
+  const r = run(newScratch(), { ...s.env, PATH: `${bin}:${process.env.PATH}` })
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  assert.match(r.stdout, /rehearsal clean/)
+})

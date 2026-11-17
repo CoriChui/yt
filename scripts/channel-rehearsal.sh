@@ -65,7 +65,7 @@ for f in "$SRC_DATA/scout.db" "$SRC_DATA/scout.db-wal" "$SRC_DATA/scout.db-journ
   [ -e "$f" ] && { lsof -t -- "$f" >/dev/null 2>&1 && RUNNING=1; }
 done
 for pid in $(pgrep -f 'src/index\.ts' 2>/dev/null || true); do
-  cwd="$(lsof -a -p "$pid" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p' | head -1)"
+  cwd="$(lsof -a -p "$pid" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p' | head -1 || true)"
   [ "$cwd" = "$SCOUT_ROOT" ] && RUNNING=1
 done
 [ -z "$RUNNING" ] || die "a scout is running (it has $SRC_DATA open); stop it and rerun"
