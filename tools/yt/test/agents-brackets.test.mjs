@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { FOUNDATION_ROOT } from '../../core/lib/foundation.mjs'
 import { loadConfig } from '../../core/lib/project.mjs'
@@ -107,7 +107,11 @@ test('the resolver accepts the forms AGENTS.md uses', () => {
   }
 })
 
-for (const file of ['AGENTS.md', 'skills/story-principles/creator-rules.md']) {
+const channelRules = existsSync(join(FOUNDATION_ROOT, 'channels'))
+  ? readdirSync(join(FOUNDATION_ROOT, 'channels')).map(id => `channels/${id}/rules.md`).sort()
+  : []
+
+for (const file of ['AGENTS.md', 'skills/story-principles/creator-rules.md', ...channelRules]) {
   test(`every bracket in ${file} names a yt command, a rule id or a known hook`, t => {
     const path = join(FOUNDATION_ROOT, file)
     if (!existsSync(path)) {

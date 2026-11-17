@@ -1,0 +1,97 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { FOUNDATION_ROOT } from '../../core/lib/foundation.mjs'
+
+const read = f => readFileSync(join(FOUNDATION_ROOT, f), 'utf8')
+const bullets = text => text.split('\n').map(l => l.trim()).filter(l => l.startsWith('- '))
+
+// The original file, before the split.
+const original = execFileSync('git', ['show', '7dd85f5:AGENTS.md'], { cwd: FOUNDATION_ROOT, encoding: 'utf8' })
+
+// Bullets that were cut in two: the full original, the half that stays shared, the half that moved.
+const SPLITS = [
+  {
+    whole: '- Never invent events, results, counts or quotes. Every claim on screen points to real footage, a log, a report, or a render from real code. [yt build: honesty, line vs picture]',
+    shared: '- Never invent events, results, counts or quotes.',
+    moved: '- Every claim on screen points to real footage, a log, a report, or a render from real code. [yt build: honesty, line vs picture]'
+  },
+  {
+    whole: '- A method question ("how do you do X under Y?") is context, not a stake. The first 20 seconds show the artifact working or the odd thing happening, plus one sentence naming a question about the result, in words a stranger gets.',
+    shared: '- A method question ("how do you do X under Y?") is context, not a stake.',
+    moved: '- The first 20 seconds show the artifact working or the odd thing happening, plus one sentence naming a question about the result, in words a stranger gets.'
+  },
+  {
+    whole: '- Entertaining over complex. Name and show the tools. Slide real documents past as texture; do not read them. Dense screens of numbers are a dip, not depth. Seeing beats numbers.',
+    shared: '- Entertaining over complex. Slide real documents past as texture; do not read them. Dense screens of numbers are a dip, not depth. Seeing beats numbers.',
+    moved: '- Name and show the tools.'
+  },
+  {
+    whole: '- About 75% real footage plus simple designed visuals. Tasteful, not AI-looking. Hard cuts, motion inside the shot, one idea per frame, 0 to 3 words of text. A hard cut is the default. A push, iris, carry or camera move needs a cause (what became what) and counts against the video\'s transition budget.',
+    shared: '- Tasteful, not AI-looking. Hard cuts, motion inside the shot, one idea per frame, 0 to 3 words of text. A hard cut is the default. A push, iris, carry or camera move needs a cause (what became what) and counts against the video\'s transition budget.',
+    moved: '- About 75% real footage plus simple designed visuals.'
+  }
+]
+
+const agents = bullets(read('AGENTS.md'))
+const devlog = bullets(read('channels/agent-devlog/rules.md'))
+const story = bullets(read('channels/story/rules.md'))
+const count = (list, b) => list.filter(x => x === b).length
+
+test('every original bullet lands exactly once in AGENTS.md or the Agent Devlog rules', () => {
+  const split = new Map(SPLITS.map(s => [s.whole, s]))
+  const problems = []
+  for (const b of bullets(original)) {
+    const pieces = split.has(b) ? [split.get(b).shared, split.get(b).moved] : [b]
+    for (const p of pieces) {
+      const n = count(agents, p) + count(devlog, p)
+      if (n !== 1) problems.push(`${n}x: ${p.slice(0, 70)}`)
+    }
+  }
+  assert.deepEqual(problems, [])
+})
+
+test('the split halves each land in the right file', () => {
+  for (const s of SPLITS) {
+    assert.equal(count(agents, s.shared), 1, s.shared.slice(0, 50))
+    assert.equal(count(devlog, s.moved), 1, s.moved.slice(0, 50))
+  }
+})
+
+test('the shared and channel files add no bullet the original did not have', () => {
+  const known = new Set(bullets(original))
+  for (const s of SPLITS) { known.add(s.shared); known.add(s.moved) }
+  assert.deepEqual([...agents, ...devlog].filter(b => !known.has(b)), [])
+})
+
+test('no Agent Devlog rule leaks into the story rules', () => {
+  assert.deepEqual(devlog.filter(b => story.includes(b)), [])
+})
+
+test('AGENTS.md holds no build-only wording', () => {
+  const text = read('AGENTS.md')
+  for (const w of ['real footage', 'on screen by 0:20', 'OBS', 'dim-and-mark', 'No AI-use disclosure']) {
+    assert.equal(text.includes(w), false, w)
+  }
+})
+
+test('AGENTS.md opens with the channel-rules line', () => {
+  const lines = read('AGENTS.md').split('\n')
+  assert.equal(lines[0], '# Rules for every video made with the yt foundation')
+  assert.equal(lines[2], "A rule that only fits one channel goes in that channel's rules file.")
+})
+
+test('the story rules are marked draft and carry the three rules and three placeholders', () => {
+  const text = read('channels/story/rules.md')
+  assert.match(text, /Draft until the owner edits it\./)
+  assert.equal(story.length, 6)
+  assert.equal(story.filter(b => b.includes('not decided')).length, 3)
+})
+
+test('the profiles are in place and the old scout path is gone', () => {
+  assert.equal(existsSync(join(FOUNDATION_ROOT, 'channels/agent-devlog/profile.md')), true)
+  assert.equal(existsSync(join(FOUNDATION_ROOT, 'scout/config/channel.md')), false)
+  assert.match(read('channels/story/profile.md'), /Draft until the owner edits it\./)
+})
