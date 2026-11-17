@@ -59,7 +59,7 @@ export function heavyGuard({ recording = false, heavy = [] } = {}) {
 
 /**
  * The escape replays of a snapshot, from <snapshot>/replays.json: an array (or { replays: [...] }) of
- * { id, cutFile, beats: [n], expectRule }. A missing or empty file means none. Anything else that is wrong is an error.
+ * { id, cutFile, beats: [n], expectRule, preview? } (preview: a render in the snapshot to check, for a replay with its own cut; a replay on the run's own cut uses the preview the run made). A missing or empty file means none. Anything else that is wrong is an error.
  */
 export function readReplays(snapshotDir) {
   const file = join(snapshotDir, 'replays.json')
@@ -70,8 +70,8 @@ export function readReplays(snapshotDir) {
   try { json = JSON.parse(text) } catch (e) { throw new Error(`replays.json is not valid JSON: ${e.message}`) }
   const list = Array.isArray(json) ? json : json?.replays ?? []
   for (const r of list) {
-    if (!/^[a-z0-9][a-z0-9-]*$/.test(r?.id ?? '') || typeof r.cutFile !== 'string' || !r.cutFile || !Array.isArray(r.beats) || !r.beats.length || !r.beats.every(Number.isInteger) || typeof r.expectRule !== 'string' || !r.expectRule) {
-      throw new Error(`replays.json: each replay needs id (lowercase, digits, dashes), cutFile, beats (whole numbers) and expectRule; bad entry: ${JSON.stringify(r)}`)
+    if (!/^[a-z0-9][a-z0-9-]*$/.test(r?.id ?? '') || typeof r.cutFile !== 'string' || !r.cutFile || !Array.isArray(r.beats) || !r.beats.length || !r.beats.every(Number.isInteger) || typeof r.expectRule !== 'string' || !r.expectRule || (r.preview !== undefined && (typeof r.preview !== 'string' || !r.preview))) {
+      throw new Error(`replays.json: each replay needs id (lowercase, digits, dashes), cutFile, beats (whole numbers) and expectRule (preview is optional); bad entry: ${JSON.stringify(r)}`)
     }
   }
   return list
@@ -134,7 +134,7 @@ export function compareRuns(baseline, current) {
   const bR = new Map((baseline.replays ?? []).map((r) => [r.id, r]))
   for (const r of current.replays ?? []) {
     const b = bR.get(r.id)
-    if (r.pass || (b && !b.pass)) continue
+    if (r.pass !== false || b?.pass === false) continue
     const times = (r.at ?? []).join(', ')
     diffs.push({ kind: 'replay', what: `replay "${r.id}" ${b ? 'passed in the baseline and fails now' : 'fails (not in the baseline)'}: ${r.why}${times ? ` (beats at ${times})` : ''}`, ...(r.at?.length ? { at: r.at[0] } : {}) })
   }

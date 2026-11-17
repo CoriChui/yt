@@ -132,7 +132,8 @@ test('wrapCommand puts a step on the efficiency cores under taskpolicy -c backgr
 
 test('--full runs preview at 720p and qa, reads the QA report the run wrote, and checks the gate on each replay', () => {
   const f = fixture()
-  fs.writeFileSync(path.join(f.snap, 'replays.json'), JSON.stringify([{ id: 'flicker-a', cutFile: 'old-cut.json', beats: [2], expectRule: 'flicker' }]))
+  fs.writeFileSync(path.join(f.snap, 'replays.json'), JSON.stringify([{ id: 'flicker-a', cutFile: 'old-cut.json', preview: 'old-preview.mp4', beats: [2], expectRule: 'flicker' }]))
+  fs.writeFileSync(path.join(f.snap, 'old-preview.mp4'), 'x')
   const calls = []
   const r = runPipeline({ snapshotDir: f.snap, evalDir: f.evalDir, name: 'ep1', full: true, buildStepsFn: () => allSteps, exec: (step, { cwd }) => {
     calls.push({ name: step.name, argv: step.argv, cwd })
@@ -156,10 +157,58 @@ test('--full runs preview at 720p and qa, reads the QA report the run wrote, and
   assert.equal(rc.argv[0], YT)
   assert.deepEqual(rc.argv.slice(1, 3), ['cut', 'qa'])
   assert.ok(rc.argv[3].startsWith(path.join(f.snap, 'runs')), 'the replay runs on a copy inside the run, not the snapshot')
-  assert.deepEqual(rc.argv.slice(4), ['--beats', '2', '--gate'])
+  assert.deepEqual(rc.argv.slice(4), ['--beats', '2', '--gate', '--preview', path.join(f.snap, 'old-preview.mp4')])
   assert.deepEqual(r.result.replays.map((x) => [x.id, x.pass]), [['flicker-a', true]])
   assert.deepEqual(r.result.replays[0].at, ['0:02.0'])
   assert.ok(!fs.existsSync(path.join(f.snap, 'out')))
+})
+
+function replayRun(f, replays, { previewMade = true } = {}) {
+  fs.writeFileSync(path.join(f.snap, 'replays.json'), JSON.stringify(replays))
+  const calls = []
+  const r = runPipeline({ snapshotDir: f.snap, evalDir: f.evalDir, name: 'ep1', full: true, buildStepsFn: () => allSteps, exec: (step, { cwd }) => {
+    calls.push({ name: step.name, argv: step.argv })
+    if (step.name === 'preview' && previewMade) {
+      fs.mkdirSync(path.join(cwd, 'out', 'preview'), { recursive: true })
+      fs.writeFileSync(path.join(cwd, 'out', 'preview', 'cut-focus.mp4'), 'x')
+    }
+    if (step.name === 'story-json') return { ok: true, output: '{}' }
+    if (step.name.startsWith('replay-')) {
+      fs.mkdirSync(path.join(cwd, 'out', 'qa'), { recursive: true })
+      fs.writeFileSync(path.join(cwd, 'out', 'qa', `${step.name}-qa.json`), qaReport([{ rule: 'flicker', severity: 'error', beat: 1 }]))
+    }
+    return { ok: true, output: '' }
+  } })
+  return { r, calls }
+}
+
+test('a replay on the run\'s own cut uses the preview the full run just rendered', () => {
+  const f = fixture()
+  const { r, calls } = replayRun(f, [{ id: 'own', cutFile: 'cut.json', beats: [1], expectRule: 'flicker' }])
+  const rc = calls.find((c) => c.name === 'replay-own')
+  const i = rc.argv.indexOf('--preview')
+  assert.ok(i > 0)
+  assert.ok(rc.argv[i + 1].endsWith(path.join('out', 'preview', 'cut-focus.mp4')) && rc.argv[i + 1].startsWith(path.join(f.snap, 'runs')))
+  assert.equal(r.result.replays[0].pass, true)
+})
+
+test('a replay with no preview to check is not run: pass null, never a fail, and null to null is no difference', () => {
+  const f = fixture()
+  const own = replayRun(f, [{ id: 'own', cutFile: 'cut.json', beats: [1], expectRule: 'flicker' }], { previewMade: false })
+  assert.ok(!own.calls.some((c) => c.name === 'replay-own'), 'the gate is not called')
+  assert.deepEqual([own.r.result.replays[0].id, own.r.result.replays[0].pass, own.r.result.replays[0].why], ['own', null, 'not run: no preview'])
+  const f2 = fixture()
+  const other = replayRun(f2, [{ id: 'old', cutFile: 'old-cut.json', beats: [1], expectRule: 'flicker' }])
+  assert.equal(other.r.result.replays[0].pass, null)
+  assert.equal(other.r.result.replays[0].why, 'not run: no preview')
+  const f3 = fixture()
+  const gone = replayRun(f3, [{ id: 'old', cutFile: 'old-cut.json', preview: 'nope.mp4', beats: [1], expectRule: 'flicker' }])
+  assert.equal(gone.r.result.replays[0].pass, null)
+  const nullRun = runResult({ replays: [{ id: 'a', pass: null, why: 'not run: no preview', at: [] }] })
+  assert.deepEqual(compareRuns(nullRun, nullRun), [])
+  const failing = runResult({ replays: [{ id: 'a', pass: false, why: 'x', at: [] }] })
+  assert.deepEqual(compareRuns(runResult({ replays: [{ id: 'a', pass: true, why: 'ok', at: [] }] }), nullRun), [])
+  assert.equal(compareRuns(nullRun, failing).length, 1)
 })
 
 test('a light run does not run replays', () => {

@@ -52,14 +52,22 @@ function beatTimes(cutFile, beats, config) {
 }
 
 /** Runs one replay: its cut list copied into the run, then yt cut qa on its beats with the gate. Never throws; a replay that cannot run fails with its reason. */
-function runReplay(rep, { snapshotDir, run, config, yt, exec }) {
+function runReplay(rep, { snapshotDir, run, config, yt, exec, ownPreview }) {
   const src = resolve(snapshotDir, rep.cutFile)
   const rel = relative(snapshotDir, src)
   if (rel.startsWith('..') || isAbsolute(rel)) return { id: rep.id, pass: false, why: `the replay's cut file ${rep.cutFile} is outside the snapshot`, at: [] }
   if (!existsSync(src)) return { id: rep.id, pass: false, why: `the replay's cut file ${rep.cutFile} is not in the snapshot`, at: [] }
+  // the picture to check: the run's own preview for the run's own cut, else the replay's `preview` file. None: not run, never a fail.
+  let preview = null
+  if (rep.preview) {
+    const p = resolve(snapshotDir, rep.preview)
+    const pr = relative(snapshotDir, p)
+    if (!pr.startsWith('..') && !isAbsolute(pr) && existsSync(p)) preview = p
+  } else if (src === join(snapshotDir, 'cut.json') && ownPreview && existsSync(ownPreview)) preview = ownPreview
+  if (!preview) return { id: rep.id, pass: null, why: 'not run: no preview', at: [] }
   const copy = join(run, `replay-${rep.id}.json`)
   copyFileSync(src, copy)
-  const step = { name: `replay-${rep.id}`, argv: [yt, 'cut', 'qa', copy, '--beats', rep.beats.join(','), '--gate'] }
+  const step = { name: `replay-${rep.id}`, argv: [yt, 'cut', 'qa', copy, '--beats', rep.beats.join(','), '--gate', '--preview', preview] }
   const r = exec(step, { cwd: run, env: {} })
   writeFileSync(join(run, `${step.name}.log`), r.output)
   let report = null
@@ -125,7 +133,8 @@ export function runPipeline({ snapshotDir, evalDir, name, full = false, accept =
     const qa = join(config.paths.output, 'qa', 'cut-qa.json')
     if (existsSync(qa)) try { findings.push(...qaFindings(JSON.parse(readFileSync(qa, 'utf8')))) } catch { /* an unreadable report shows as a failed qa step */ }
   }
-  const replayResults = replays.map((rep) => runReplay(rep, { snapshotDir, run, config, yt: all[0].argv[0], exec }))
+  const previewOk = done.find((d) => d.name === 'preview')?.ok === true
+  const replayResults = replays.map((rep) => runReplay(rep, { snapshotDir, run, config, yt: all[0].argv[0], exec, ownPreview: previewOk ? join(config.paths.output, 'preview', 'cut-focus.mp4') : null }))
   const fcpxml = join(config.paths.output, 'cut.fcpxml')
   const tl = existsSync(fcpxml) ? parseTimeline(readFileSync(fcpxml, 'utf8')) : { fps: 60, clips: [] }
   const qaStep = done.find((s) => s.name === 'qa')
