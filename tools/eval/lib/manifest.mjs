@@ -41,11 +41,18 @@ export const defaultHash = (file, mode) => {
 
 const modeFor = (size) => (size < FULL_HASH_LIMIT ? 'full' : 'edges')
 
-/** One entry per file. stat(file) gives { size, mtimeMs } and throws when the file is missing; hash(file, mode) gives a hex string. */
+/** One entry per file; a file that is not there is recorded as { path, missing: true }. stat(file) gives { size, mtimeMs } and throws when the file is missing; hash(file, mode) gives a hex string. */
 export function buildManifest(files, { stat = defaultStat, hash = defaultHash } = {}) {
   const out = []
   for (const path of files) {
-    const { size, mtimeMs } = stat(path)
+    let st
+    try {
+      st = stat(path)
+    } catch {
+      out.push({ path, missing: true })
+      continue
+    }
+    const { size, mtimeMs } = st
     const full = size < FULL_HASH_LIMIT
     out.push({ path, size, mtimeMs, hash: hash(path, modeFor(size)), full })
   }
@@ -53,18 +60,23 @@ export function buildManifest(files, { stat = defaultStat, hash = defaultHash } 
 }
 
 /**
- * Checks the files against a manifest. missing: the file is gone. changed: the size differs, the hash differs, or (for a
+ * Checks the files against a manifest. missing: the file was there at snapshot time and is gone. A file that was already missing
+ * at snapshot time stays quiet while it is absent and is changed once it appears. changed: the size differs, the hash differs, or (for a
  * file that was only edge-hashed) the mtime differs, since a re-render of a big file can keep the same edges.
  */
 export function checkManifest(manifest, { stat = defaultStat, hash = defaultHash } = {}) {
   const missing = []
   const changed = []
   for (const e of manifest.files) {
-    let now
+    let now = null
     try {
       now = stat(e.path)
     } catch {
-      missing.push(e.path)
+      if (!e.missing) missing.push(e.path)
+      continue
+    }
+    if (e.missing) {
+      changed.push(e.path)
       continue
     }
     if (now.size !== e.size || (!e.full && now.mtimeMs !== e.mtimeMs) || hash(e.path, e.full ? 'full' : 'edges') !== e.hash) changed.push(e.path)

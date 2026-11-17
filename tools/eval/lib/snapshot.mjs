@@ -11,24 +11,16 @@ export { mapOldCut }
 
 const TEXT_EXT = new Set(['.json', '.md', '.txt', '.srt'])
 
-/** A motion render has a final (x.mp4) and a draft (x.draft.mp4). The cut names the final; with no final on disk, the draft is what exists. */
-function renderFile(file, exists) {
-  if (!/\.mp4$/.test(file) || /\.draft\.mp4$/.test(file) || exists(file)) return file
-  const draft = file.replace(/\.mp4$/, '.draft.mp4')
-  return exists(draft) ? draft : file
-}
-
 /**
  * Every file a cut list uses, absolute and without repeats: each media entry (recordings, motion renders, music and sound
- * files are all media keys). A relative path is read from `root`. A render named by its final file that is not there is
- * taken as its draft, when that exists.
+ * files are all media keys). A relative path is read from `root`. Paths are used as the cut names them, which is what the
+ * timeline does (it reads each media path as written).
  */
-export function mediaFiles(cut, { root, exists = existsSync } = {}) {
+export function mediaFiles(cut, { root } = {}) {
   const seen = new Set()
   for (const p of Object.values(cut?.media ?? {})) {
     if (typeof p !== 'string' || !p) continue
-    const abs = resolve(root ?? '.', expandHome(p))
-    seen.add(renderFile(abs, exists))
+    seen.add(resolve(root ?? '.', expandHome(p)))
   }
   return [...seen]
 }
@@ -53,13 +45,13 @@ function writeJson(file, data, written) {
 }
 
 /**
- * Writes the snapshot into `dest` (<evalRoot>/<name>). Refuses when `dest` already holds one, unless `replace`; a replace
- * rewrites the snapshot's own files and leaves out/ alone. The packaging thumbnail (any non-text file) goes in the manifest,
- * not the copy. Returns { written, manifest, mapped, missing }: missing are media files that were not on disk, left out of the manifest.
+ * Writes the snapshot into `dest` (<evalRoot>/<name>). Refuses when `dest` already exists, unless `replace`; a replace
+ * clears the snapshot's own files (cut, config, audio, verify, packaging, manifest, notes) and leaves out/ alone. The packaging thumbnail (any non-text file) goes in the manifest,
+ * not the copy. Returns { written, manifest, mapped, missing }: missing are media files that were not on disk, kept in the manifest as { path, missing: true }.
  */
-export function snapshot({ name, cutFile, videoFile, audioDir, ocrCache, packagingDir, dest, replace = false, stat = defaultStat, hash = defaultHash, exists = existsSync }) {
+export function snapshot({ name, cutFile, videoFile, audioDir, ocrCache, packagingDir, dest, replace = false, stat = defaultStat, hash = defaultHash }) {
   if (!name) throw new Error('a snapshot needs a name')
-  if (existsSync(join(dest, 'manifest.json')) && !replace) throw new Error(`there is already a snapshot at ${dest}; use --replace to write over it`)
+  if (existsSync(dest) && !replace) throw new Error(`there is already a snapshot at ${dest}; use --replace to write over it`)
   const written = []
   const { cut, mapped } = mapOldCut(JSON.parse(readFileSync(cutFile, 'utf8')))
   const video = JSON.parse(readFileSync(videoFile, 'utf8'))
@@ -67,7 +59,7 @@ export function snapshot({ name, cutFile, videoFile, audioDir, ocrCache, packagi
   delete video.paths.outputBase
 
   mkdirSync(dest, { recursive: true })
-  if (replace) for (const f of ['audio', 'packaging']) rmSync(join(dest, f), { recursive: true, force: true })
+  if (replace) for (const f of ['audio', 'packaging', 'verify', 'cut.json', 'video.json', 'manifest.json', 'notes.md']) rmSync(join(dest, f), { recursive: true, force: true })
   writeJson(join(dest, 'cut.json'), cut, written)
   writeJson(join(dest, 'video.json'), video, written)
   if (audioDir) copyTree(audioDir, join(dest, 'audio'), written)
@@ -79,10 +71,9 @@ export function snapshot({ name, cutFile, videoFile, audioDir, ocrCache, packagi
   const thumbnails = []
   if (packagingDir) copyTree(packagingDir, join(dest, 'packaging'), written, { textOnly: true, skipped: thumbnails })
 
-  const wanted = [...mediaFiles(cut, { root: dirname(resolve(cutFile)), exists }), ...thumbnails]
-  const present = wanted.filter((f) => exists(f))
-  const missing = wanted.filter((f) => !exists(f))
-  const manifest = buildManifest(present, { stat, hash })
+  const wanted = [...mediaFiles(cut, { root: dirname(resolve(cutFile)) }), ...thumbnails]
+  const manifest = buildManifest(wanted, { stat, hash })
+  const missing = manifest.files.filter((e) => e.missing).map((e) => e.path)
   writeJson(join(dest, 'manifest.json'), manifest, written)
 
   const notes = [

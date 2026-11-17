@@ -57,15 +57,16 @@ test('snapshot copies the cut, the config, the voice folder and the OCR cache, a
   assert.equal('outputBase' in video.paths, false)
   assert.deepEqual(video.paths.raw, ['rec'])
   const paths = r.manifest.files.map((e) => e.path).sort()
-  assert.deepEqual(paths, [f.cut.media.A, f.cut.media.B, f.cut.media.tune, path.join(f.dir, 'motion', 'm.draft.mp4'), path.join(f.packagingDir, 'thumbnail.png')].sort())
+  assert.deepEqual(paths, [f.cut.media.A, f.cut.media.B, f.cut.media.M, f.cut.media.tune, path.join(f.packagingDir, 'thumbnail.png')].sort())
+  assert.deepEqual(r.manifest.files.filter((e) => e.missing).map((e) => e.path), [f.cut.media.M], 'the render that is not on disk is recorded as missing')
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dest, 'manifest.json'), 'utf8')), r.manifest)
 })
 
-test('mediaFiles takes the draft of a render that has no final, and repeats nothing', () => {
+test('mediaFiles lists each media path as the cut names it, and repeats nothing', () => {
   const f = fixture()
   const files = mediaFiles({ media: { ...f.cut.media, A2: f.cut.media.A } }, { root: f.dir })
-  assert.equal(files.length, 4)
-  assert.ok(files.includes(path.join(f.dir, 'motion', 'm.draft.mp4')))
+  assert.deepEqual(files.sort(), Object.values(f.cut.media).sort())
+  assert.ok(!files.some((p) => p.endsWith('.draft.mp4')), 'no draft is swapped in')
 })
 
 test('snapshot refuses to write over an existing snapshot unless replace is set', () => {
@@ -78,12 +79,13 @@ test('snapshot refuses to write over an existing snapshot unless replace is set'
   assert.ok(fs.existsSync(path.join(dest, 'out', 'keep.txt')), 'replace leaves out/ alone')
 })
 
-test('a media file that is not on disk is noted and left out of the manifest', () => {
+test('a media file that is not on disk is noted and recorded as missing in the manifest', () => {
   const f = fixture()
   fs.rmSync(f.cut.media.B)
   const dest = path.join(f.dir, '_eval', 'fx')
   const r = snapshot({ name: 'fx', ...f, dest })
-  assert.deepEqual(r.missing, [f.cut.media.B])
+  assert.deepEqual(r.missing.sort(), [f.cut.media.B, f.cut.media.M].sort())
+  assert.ok(r.manifest.files.some((e) => e.path === f.cut.media.B && e.missing === true))
   assert.ok(fs.readFileSync(path.join(dest, 'notes.md'), 'utf8').includes(f.cut.media.B))
 })
 
@@ -119,4 +121,23 @@ test('mapOldCut takes the old sound-effect cues (music entries with an offset) o
   assert.deepEqual(r.cut.music, [{ src: 'bed', from: 1, to: 3, underVoice: true }, { src: 'sting', from: 4 }])
   assert.equal(r.mapped.length, 2)
   assert.match(r.mapped[0], /removed 1 old sound-effect cue /)
+})
+
+test('replace clears the old snapshot files, a stale OCR cache included, and keeps out/', () => {
+  const f = fixture()
+  const dest = path.join(f.dir, '_eval', 'fx')
+  snapshot({ name: 'fx', ...f, dest })
+  write(path.join(dest, 'out', 'keep.txt'))
+  snapshot({ name: 'fx', ...f, ocrCache: undefined, dest, replace: true })
+  assert.ok(!fs.existsSync(path.join(dest, 'verify', 'ocr-cache.json')))
+  assert.ok(fs.existsSync(path.join(dest, 'out', 'keep.txt')))
+})
+
+test('a folder that exists without a manifest (a half-written snapshot) is refused without replace', () => {
+  const f = fixture()
+  const dest = path.join(f.dir, '_eval', 'fx')
+  write(path.join(dest, 'cut.json'), '{}')
+  assert.throws(() => snapshot({ name: 'fx', ...f, dest }), /already/)
+  snapshot({ name: 'fx', ...f, dest, replace: true })
+  assert.ok(fs.existsSync(path.join(dest, 'manifest.json')))
 })

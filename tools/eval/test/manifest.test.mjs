@@ -43,3 +43,11 @@ test('checkManifest on an unchanged set returns empty lists', () => {
   const io = fakes(sizes)
   assert.deepEqual(checkManifest(buildManifest(Object.keys(sizes), io), io), { missing: [], changed: [] })
 })
+
+test('a file missing at snapshot time is recorded, stays quiet while absent, and is changed when it appears', () => {
+  const io = fakes({ '/a/here.mp4': 5 * MB })
+  const m = buildManifest(['/a/here.mp4', '/a/absent.mp4'], io)
+  assert.deepEqual(m.files[1], { path: '/a/absent.mp4', missing: true })
+  assert.deepEqual(checkManifest(m, io), { missing: [], changed: [] })
+  assert.deepEqual(checkManifest(m, fakes({ '/a/here.mp4': 5 * MB, '/a/absent.mp4': 1 * MB })), { missing: [], changed: ['/a/absent.mp4'] })
+})
