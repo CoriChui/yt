@@ -1,19 +1,23 @@
 // yt channel migrate: moves agent-devlog's data from the old shared paths to its own (the other channels started on the new
 // ones). The dry run lists the moves and writes nothing. The apply never loses a byte:
-//   1. refuse on a conflict, a staging folder left by a killed run, a running scout, a -wal or -journal beside the db, or too
-//      little free space;
+//   1. refuse on a conflict, a staging folder left by a killed run, a symlink in a source, a DATA_DIR in scout/.env that
+//      points anywhere but the old data folder, a running scout, a -wal or -journal beside the db, or too little free space;
 //   2. back up every source it will remove (and scout/.env, and channel.env when it exists) to <outputBase>/_backup/<stamp>/,
 //      and check the backup;
 //   3. copy each source to a staging path beside its destination and check it: the same files with the same byte sizes,
 //      and PRAGMA integrity_check says ok for scout.db;
-//   4. only then put the staged copies in place (a rename), write channel.env, and comment the moved lines out of scout/.env;
-//   5. remove each old copy: rename it aside to .<name>.removing, then delete that.
-// Any failure before step 4 removes nothing old and deletes only its own staged copies. A failure at step 5 leaves a complete
-// new copy in place and an old copy the next run reports as left over; the next run never copies over it.
+//   4. only then put the staged copies in place (a rename) and write channel.env;
+//   5. check again that no scout runs, no -wal or -journal is there, and no source changed since it was copied (sizes and
+//      mtimes, and the file list of a folder); on any of these nothing old is removed and scout/.env stays as it was;
+//   6. comment the moved lines (and a DATA_DIR that points at the old data folder) out of scout/.env, then remove each old
+//      copy: check it once more, rename it aside to .<name>.removing, then delete that. A source that changed is kept and
+//      nothing more is removed.
+// Any failure before step 4 removes nothing old and deletes only its own staged copies. A failure from step 5 on leaves a
+// complete new copy in place and an old copy the next run reports as left over; the next run never copies over it.
 // Env values are never printed: the plan holds key names only.
 import { execFileSync } from 'node:child_process'
 import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmdirSync, rmSync, statfsSync, writeFileSync } from 'node:fs'
-import { basename, dirname, join } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 import { DEFAULT_CHANNEL, channelPathSets } from '../../core/lib/channel.mjs'
@@ -30,6 +34,7 @@ export const ENV_KEYS = ['OWN_CHANNEL_ID', 'TELEGRAM_THREAD_ID']
 const SCOUT_ITEMS = ['scout.db', 'forecasts.jsonl', 'pack.md', 'finder']
 const ENV_LINE = /^[ \t]*(?:export[ \t]+)?([A-Za-z_][A-Za-z0-9_]*)[ \t]*=(.*)$/
 const MOVED_NOTE = `# moved to channels/${DEFAULT_CHANNEL}/channel.env: `
+const DATA_NOTE = `# moved: the scout finds its data in scout/data/${DEFAULT_CHANNEL}/ on its own: `
 
 const stageOf = (to) => join(dirname(to), `.${basename(to)}.migrating`)
 const trashOf = (from) => join(dirname(from), `.${basename(from)}.removing`)
@@ -46,6 +51,35 @@ function manifest(p, stat = lstatSync, prefix = '') {
   }
   walk(p, prefix)
   return out
+}
+
+/** Every entry under `p` as relative path to "size:mtime" ("d:mtime" for a folder), to tell whether a source changed. */
+function stamps(p, prefix = '') {
+  const out = new Map()
+  const walk = (abs, rel) => {
+    const st = lstatSync(abs)
+    out.set(rel, `${st.isDirectory() ? 'd' : st.size}:${st.mtimeMs}`)
+    if (st.isDirectory()) for (const n of readdirSync(abs).sort()) walk(join(abs, n), rel ? `${rel}/${n}` : n)
+  }
+  walk(p, prefix)
+  return out
+}
+
+/** Whether `p` still matches the stamps taken before it was copied; a source that is gone counts as changed. */
+function unchanged(p, before) {
+  try {
+    return sameManifest(stamps(p), before)
+  } catch {
+    return false
+  }
+}
+
+/** The first symlink at or under `p`, or null. */
+function symlinkIn(p) {
+  const st = lstatSync(p)
+  if (st.isSymbolicLink()) return p
+  if (st.isDirectory()) for (const n of readdirSync(p).sort()) { const l = symlinkIn(join(p, n)); if (l) return l }
+  return null
 }
 
 const sameManifest = (a, b) => a.size === b.size && [...a].every(([k, v]) => b.get(k) === v)
@@ -81,10 +115,27 @@ function envLines(text) {
 /** The last value of each key in an env file. */
 const envValues = (text) => new Map(envLines(text).map((l) => [l.key, l]))
 
-function planEnv(foundationRoot) {
+/** Whether a DATA_DIR value (relative to the scout folder, where the scout runs) names the old shared data folder. */
+function isOldData(value, foundationRoot) {
+  const old = join(foundationRoot, 'scout', 'data')
+  const abs = resolve(foundationRoot, 'scout', value)
+  if (abs === old) return true
+  try {
+    return realpathSync(abs) === realpathSync(old)
+  } catch {
+    return false
+  }
+}
+
+function planEnv(foundationRoot, problems) {
   const from = join(foundationRoot, 'scout', '.env')
   const to = join(foundationRoot, 'channels', DEFAULT_CHANNEL, 'channel.env')
-  const src = existsSync(from) ? envValues(readFileSync(from, 'utf8')) : new Map()
+  const text = existsSync(from) ? readFileSync(from, 'utf8') : ''
+  // the scout prefers DATA_DIR over its own folder rule: left pointing at the old folder it would make a fresh db there
+  const dataLines = envLines(text).filter((l) => l.key === 'DATA_DIR' && l.value !== '')
+  const comment = dataLines.length && dataLines.every((l) => isOldData(l.value, foundationRoot)) ? ['DATA_DIR'] : []
+  if (dataLines.length && !comment.length) problems.push(`${from} sets DATA_DIR to a folder other than the old data folder, so the scout would not use the moved data. Comment DATA_DIR out or point it at scout/data by hand, then run again`)
+  const src = envValues(text)
   const dst = existsSync(to) ? envValues(readFileSync(to, 'utf8')) : new Map()
   const keys = ENV_KEYS.filter((k) => src.has(k))
   let status
@@ -92,7 +143,7 @@ function planEnv(foundationRoot) {
   else if (keys.some((k) => dst.has(k) && dst.get(k).value !== src.get(k).value)) status = 'conflict'
   else if (keys.every((k) => dst.has(k))) status = 'leftover'
   else status = 'move'
-  return { from, to, keys, status }
+  return { from, to, keys, status, comment }
 }
 
 /** The concrete source and destination pairs of one move. */
@@ -104,6 +155,10 @@ function planMove(spec, stat, problems, leftovers) {
   const stage = stageOf(spec.to)
   if (existsSync(stage)) problems.push(`an earlier run left ${stage}: look at it and remove it by hand`)
   const present = all.filter((e) => existsSync(e.from))
+  for (const e of present) {
+    const link = symlinkIn(e.from)
+    if (link) problems.push(`${link} is a symlink; the migration copies plain files and folders only. Put what it points to there instead, or move it out, then run again`)
+  }
   const move = { key: spec.key, from: spec.from, to: spec.to, items: spec.items ? present.map((e) => e.rel) : null }
   const { bytes, files } = present.length ? total(moveManifest(present, 'from', stat)) : { bytes: 0, files: 0 }
   Object.assign(move, { bytes, files })
@@ -140,7 +195,7 @@ export function planMigration(id, { config, foundationRoot, stat = lstatSync } =
   const problems = []
   const leftovers = []
   const moves = specs.map((s) => planMove(s, stat, problems, leftovers))
-  const env = planEnv(foundationRoot)
+  const env = planEnv(foundationRoot, problems)
   if (existsSync(join(dirname(env.to), '.channel.env.migrating'))) problems.push(`an earlier run left ${join(dirname(env.to), '.channel.env.migrating')}: look at it and remove it by hand`)
   return { id, base: config.paths.outputBase, foundationRoot, moves, env, leftovers, problems }
 }
@@ -179,6 +234,7 @@ export function describePlan(plan) {
   }
   const e = plan.env
   const keys = e.keys.join(', ')
+  if (e.comment.length) lines.push(`would comment out ${e.comment.join(', ')} in ${e.from} (it points at the old data folder; the scout finds its own folder without it)`)
   if (e.status === 'move') lines.push(`would move ${keys} from ${e.from} to ${e.to}`)
   else if (e.status === 'skipped') lines.push(`skipped ${ENV_KEYS.join(', ')} in ${e.from}: not there`)
   else if (e.status === 'done') lines.push(`already moved: ${ENV_KEYS.join(', ')} to ${e.to}`)
@@ -261,27 +317,34 @@ export function applyMigration(plan, {
   if (conflicts.length) throw new MigrateError(`refused: ${conflicts.map((m) => `${m.to} already holds files that differ from ${m.from}`).join('; ')}. Nothing was moved`)
   if (plan.env.status === 'conflict') throw new MigrateError(`refused: ${plan.env.to} already sets ${plan.env.keys.join(', ')} to a different value. Nothing was moved`)
   const todo = plan.moves.filter((m) => m.status === 'move')
-  const envTodo = plan.env.status === 'move'
+  const envMove = plan.env.status === 'move'
+  const envComment = plan.env.comment
+  const envTodo = envMove || envComment.length > 0
   if (!todo.length && !envTodo) {
     const left = plan.moves.filter((m) => m.status === 'leftover').map((m) => m.from).concat(plan.leftovers)
     throw new MigrateError(`nothing to migrate: every move is done${left.length ? `; old copies left over: ${left.join(', ')} (remove them by hand after a look)` : ''}`)
   }
 
-  // a db with a write-ahead log or a rollback journal beside it may be mid-write: copying it now could lose rows
+  // Why the db may be in use right now, or null. A db with a write-ahead log or a rollback journal beside it may be
+  // mid-write: copying it, or removing the old one, could lose rows. Run before the copies and again before the removes.
   const scoutData = plan.moves.find((m) => m.key === 'scout-data')
-  for (const dir of [scoutData.from, scoutData.to]) {
-    for (const side of ['-wal', '-journal']) {
-      const f = join(dir, `scout.db${side}`)
-      if (existsSync(f)) throw new MigrateError(`refused: ${f} is there, so a scout may be writing the db. Stop the scout, let it close the db, and run again`)
+  const busy = () => {
+    for (const dir of [scoutData.from, scoutData.to]) {
+      for (const side of ['-wal', '-journal']) {
+        const f = join(dir, `scout.db${side}`)
+        if (existsSync(f)) return `${f} is there, so a scout may be writing the db`
+      }
     }
+    let pids
+    try {
+      pids = scoutRunning()
+    } catch (e) {
+      return `could not check for a running scout (${e.message.split('\n')[0]})`
+    }
+    return pids.length ? `a scout is running (process ${pids.join(', ')})` : null
   }
-  let pids
-  try {
-    pids = scoutRunning()
-  } catch (e) {
-    throw new MigrateError(`refused: could not check for a running scout (${e.message.split('\n')[0]})`)
-  }
-  if (pids.length) throw new MigrateError(`refused: a scout is running (process ${pids.join(', ')}). Stop it and run again`)
+  const first = busy()
+  if (first) throw new MigrateError(`refused: ${first}. Stop the scout, let it close the db, and run again`)
 
   const need = 2 * todo.reduce((s, m) => s + m.bytes, 0) + 64 * 1024 * 1024
   for (const where of new Set([plan.base, scoutData.to])) {
@@ -329,9 +392,11 @@ export function applyMigration(plan, {
 
   // 2. stage and check the copies
   const staged = []
+  const before = new Map() // source path -> its stamps right before it was copied
   for (const m of todo) {
     const stage = stageOf(m.to)
     const entries = entriesOf(m)
+    for (const e of entries) before.set(e.from, stamps(e.from))
     try {
       mkdirSync(dirname(stage), { recursive: true })
       if (m.items) mkdirSync(stage)
@@ -350,11 +415,13 @@ export function applyMigration(plan, {
       const r = integrity(join(stage, 'scout.db'))
       if (r !== 'ok') throw failBefore(`the copy of scout.db fails the integrity check: ${r}`, staged)
     }
+    const moving = entries.find((e) => !unchanged(e.from, before.get(e.from)))
+    if (moving) throw failBefore(`${moving.from} changed while it was copied`, staged)
   }
   let envText = null
   let envStage = null
   const scoutEnvText = envTodo ? readFileSync(plan.env.from, 'utf8') : null
-  if (envTodo) {
+  if (envMove) {
     const src = envValues(scoutEnvText)
     const had = existsSync(plan.env.to) ? readFileSync(plan.env.to, 'utf8') : ''
     const dst = envValues(had)
@@ -396,7 +463,7 @@ export function applyMigration(plan, {
       throw failBefore(`putting ${m.to} in place failed: ${e.message}${committed.length ? ` (already in place: ${committed.map((c) => c.to).join(', ')})` : ''}`, staged.filter((s) => existsSync(s)))
     }
   }
-  if (envTodo) {
+  if (envMove) {
     try {
       rename(envStage, plan.env.to)
       chmodSync(plan.env.to, 0o600)
@@ -406,25 +473,43 @@ export function applyMigration(plan, {
     log(`moved ${plan.env.keys.join(', ')} to ${plan.env.to}`)
   }
 
-  // 4. remove the old copies; from here a failure leaves complete new copies and reports what is left over
+  // 4. check again before removing anything old: a scout that started, a db in use, or a source written to since its copy
+  // (a ledger row appended now would be lost with the old file). Any of these keeps every old copy and scout/.env as it is.
+  const keptAll = `Nothing old was removed and ${plan.env.from} is unchanged; the new copies are in place. The backup is at ${backup}`
+  const late = busy()
+  if (late) throw new MigrateError(`moved, but before removing the old copies: ${late}. ${keptAll}`)
+  const entriesDone = committed.flatMap((m) => entriesOf(m))
+  const changed = entriesDone.find((e) => !unchanged(e.from, before.get(e.from)))
+  if (changed) throw new MigrateError(`moved, but ${changed.from} changed after it was copied, so it was kept; the new copy at ${changed.to} does not have the change, compare them by hand. ${keptAll}`)
+
+  // 5. comment the moved lines out of scout/.env, then remove the old copies; from here a failure leaves complete new
+  // copies and reports what is left over
   const failures = []
   if (envTodo) {
+    const names = [...(envMove ? plan.env.keys : []), ...envComment]
     const lines = scoutEnvText.split('\n')
-    for (const l of envLines(scoutEnvText)) if (ENV_KEYS.includes(l.key)) lines[l.index] = MOVED_NOTE + l.line
+    for (const l of envLines(scoutEnvText)) {
+      if (envMove && ENV_KEYS.includes(l.key)) lines[l.index] = MOVED_NOTE + l.line
+      else if (envComment.includes(l.key) && l.value !== '') lines[l.index] = DATA_NOTE + l.line
+    }
     const tmp = join(dirname(plan.env.from), '.env.migrating')
     try {
       const mode = lstatSync(plan.env.from).mode & 0o777
       writeFileSync(tmp, lines.join('\n'), { mode })
       chmodSync(tmp, mode)
       rename(tmp, plan.env.from)
-      log(`commented ${plan.env.keys.join(', ')} out of ${plan.env.from}`)
+      log(`commented ${names.join(', ')} out of ${plan.env.from}`)
     } catch (e) {
       rmSync(tmp, { force: true })
-      failures.push(`could not comment ${plan.env.keys.join(', ')} out of ${plan.env.from} (${e.message}); ${plan.env.to} has the same values, so comment them out by hand`)
+      failures.push(`could not comment ${names.join(', ')} out of ${plan.env.from} (${e.message}); comment them out by hand${envMove ? ` (${plan.env.to} has the moved values)` : ''}`)
     }
   }
-  for (const m of committed) {
+  removing: for (const m of committed) {
     for (const e of entriesOf(m)) {
+      if (!unchanged(e.from, before.get(e.from))) {
+        failures.push(`${e.from} changed after it was copied, so it was kept and nothing more was removed; the new copy at ${e.to} does not have the change, compare them by hand`)
+        break removing
+      }
       const trash = trashOf(e.from)
       try {
         rename(e.from, trash)

@@ -2,7 +2,7 @@
 // only, with a real small SQLite file. Never the real ~/Movies/yt, scout/data or scout/.env.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { closeSync, copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statSync, truncateSync, writeFileSync, writeSync } from 'node:fs'
+import { appendFileSync, closeSync, copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, readlinkSync, renameSync, rmSync, statSync, symlinkSync, truncateSync, writeFileSync, writeSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { test } from 'node:test'
@@ -76,7 +76,8 @@ function snapshot(...roots) {
     if (st.isDirectory()) {
       out[key] = 'dir'
       for (const n of readdirSync(p).sort()) walk(root, join(p, n))
-    } else out[key] = `${st.mode.toString(8)} ${readFileSync(p).toString('base64')}`
+    } else if (st.isSymbolicLink()) out[key] = `link ${readlinkSync(p)}`
+    else out[key] = `${st.mode.toString(8)} ${readFileSync(p).toString('base64')}`
   }
   for (const r of roots) walk(r, r)
   return out
@@ -101,7 +102,7 @@ test('the dry run lists six moves with sizes and the env key names, and writes n
   assert.deepEqual(p.moves.find((m) => m.key === 'ideas'), { key: 'ideas', from: join(w.base, 'ideas'), to: join(w.newBase, 'ideas'), items: null, bytes: 15, files: 2, status: 'move' })
   assert.equal(p.moves.find((m) => m.key === 'ledger').to, join(w.newBase, 'packaging-ledger.jsonl'))
   assert.equal(p.moves.find((m) => m.key === 'ranks').to, join(w.newBase, 'measure-ranks.jsonl'))
-  assert.deepEqual(p.env, { from: join(w.fr, 'scout', '.env'), to: join(w.fr, 'channels', 'agent-devlog', 'channel.env'), keys: ['OWN_CHANNEL_ID', 'TELEGRAM_THREAD_ID'], status: 'move' })
+  assert.deepEqual(p.env, { from: join(w.fr, 'scout', '.env'), to: join(w.fr, 'channels', 'agent-devlog', 'channel.env'), keys: ['OWN_CHANNEL_ID', 'TELEGRAM_THREAD_ID'], status: 'move', comment: [] })
   assert.equal(JSON.stringify(p).includes(OWN), false, 'the plan never holds an env value')
 
   const out = [], err = []
@@ -375,4 +376,126 @@ test('the CLI apply prints each step and the backup, and a refusal is one error 
   assert.equal(runChannel(['migrate', '--apply'], deps), 1)
   assert.equal(err.length, 1)
   assert.match(err[0], /^yt channel: nothing to migrate/)
+})
+
+// Fix round 1, finding 1: the real scout/.env sets DATA_DIR to the old data folder. Left alone, the scout would keep using
+// scout/data/ after the move and make a fresh empty db there while the yt tools read scout/data/agent-devlog/.
+const withData = (w, line) => writeFileSync(join(w.fr, 'scout', '.env'), `${ENV}${line}\n`)
+
+test('DATA_DIR pointing at the old data folder is listed by key and commented out by the env move', () => {
+  for (const v of ['data', './data', 'data/', '"data"', 'ABS']) {
+    const w = world()
+    withData(w, `DATA_DIR=${v === 'ABS' ? w.data : v}`)
+    const p = plan(w)
+    assert.deepEqual(p.problems, [], v)
+    assert.deepEqual(p.env.comment, ['DATA_DIR'], v)
+  }
+  const w = world()
+  withData(w, 'export DATA_DIR=./data')
+  const out = []
+  assert.equal(runChannel(['migrate'], { home: w.home, foundationRoot: w.fr, cwd: w.home, env: {}, out: (s) => out.push(s), err: (s) => out.push(s) }), 0)
+  assert.match(out.join('\n'), /would comment out DATA_DIR in .*scout\/\.env/)
+  assert.equal(out.join('\n').includes('./data'), false, 'the value is never printed')
+  apply(plan(w))
+  const lines = readFileSync(join(w.fr, 'scout', '.env'), 'utf8').split('\n')
+  assert.equal(lines.length, `${ENV}x\n`.split('\n').length, 'a line was deleted')
+  assert.ok(lines.some((l) => /^# moved.*: export DATA_DIR=\.\/data$/.test(l)), lines.join('\n'))
+  assert.equal(lines.some((l) => /^\s*(export\s+)?DATA_DIR\s*=/.test(l)), false)
+  assert.ok(lines.includes('TZ=UTC'))
+})
+
+test('DATA_DIR alone still gets commented out after the rest moved earlier', () => {
+  const w = world()
+  apply(plan(w))
+  appendFileSync(join(w.fr, 'scout', '.env'), 'DATA_DIR=data\n')
+  const p = plan(w)
+  assert.equal(p.env.status, 'done')
+  assert.deepEqual(p.env.comment, ['DATA_DIR'])
+  apply(p, { now: new Date(2026, 10, 18, 9, 6) })
+  assert.match(readFileSync(join(w.fr, 'scout', '.env'), 'utf8'), /^# moved.*: DATA_DIR=data$/m)
+  assert.throws(() => apply(plan(w), { now: new Date(2026, 10, 18, 9, 7) }), /nothing to migrate/)
+})
+
+test('DATA_DIR set to any other folder refuses, naming the key and not the value', () => {
+  const w = world()
+  withData(w, 'DATA_DIR=/private/elsewhere-secret')
+  const p = plan(w)
+  assert.equal(p.problems.length, 1)
+  assert.match(p.problems[0], /DATA_DIR/)
+  assert.equal(p.problems[0].includes('elsewhere-secret'), false)
+  const out = []
+  runChannel(['migrate'], { home: w.home, foundationRoot: w.fr, cwd: w.home, env: {}, out: (s) => out.push(s), err: (s) => out.push(s) })
+  assert.match(out.join('\n'), /refused: .*DATA_DIR/)
+  assert.equal(out.join('\n').includes('elsewhere-secret'), false)
+  const before = snapshot(w.fr, w.home)
+  assert.throws(() => apply(p), (e) => e instanceof MigrateError && /DATA_DIR/.test(e.message) && !e.message.includes('elsewhere-secret'))
+  assert.deepEqual(snapshot(w.fr, w.home), before)
+})
+
+// Fix round 1, finding 3: a source that changes after it was copied must not be removed (a ledger row appended late was lost).
+const oldOf = (w, m) => (m === 'ledger' ? join(w.base, 'packaging-ledger.jsonl') : m === 'ranks' ? join(w.base, 'measure-ranks.jsonl') : join(w.base, m))
+
+test('a source that changes after its copy was checked is kept, and nothing old is removed', () => {
+  const w = world()
+  const ledger = oldOf(w, 'ledger')
+  const log = (line) => { if (line.startsWith(`moved ${ledger}`)) appendFileSync(ledger, '{"slug":"late"}\n') }
+  assert.throws(() => apply(plan(w), { log }), (e) => {
+    assert.ok(e instanceof MigrateError)
+    assert.match(e.message, /packaging-ledger\.jsonl changed after it was copied/)
+    assert.match(e.message, /kept/)
+    return true
+  })
+  assert.match(readFileSync(ledger, 'utf8'), /late/)
+  for (const m of ['ideas', 'brand', 'ranks']) assert.ok(existsSync(oldOf(w, m)), `${m} was removed`)
+  assert.ok(existsSync(join(w.data, 'scout.db')), 'the old db was removed')
+  assert.equal(readFileSync(join(w.newBase, 'packaging-ledger.jsonl'), 'utf8'), '{"slug":"a"}\n')
+})
+
+test('a source that changes while the old copies are being removed is kept, and nothing more is removed', () => {
+  const w = world()
+  const ledger = oldOf(w, 'ledger')
+  const remove = (p) => {
+    if (p === join(w.base, '.brand.removing')) appendFileSync(ledger, '{"slug":"late"}\n')
+    rmSync(p, { recursive: true })
+  }
+  assert.throws(() => apply(plan(w), { remove }), /packaging-ledger\.jsonl changed after it was copied.*kept/)
+  assert.match(readFileSync(ledger, 'utf8'), /late/)
+  assert.equal(existsSync(oldOf(w, 'brand')), false)
+  assert.ok(existsSync(oldOf(w, 'ranks')), 'ranks was removed after a changed source')
+  assert.equal(readFileSync(join(w.newBase, 'measure-ranks.jsonl'), 'utf8'), '{"slug":"a","rank":1}\n')
+})
+
+test('a scout that starts, or a -wal that appears, before the remove phase keeps every old copy', () => {
+  const w = world()
+  let calls = 0
+  assert.throws(() => apply(plan(w), { scoutRunning: () => (++calls === 1 ? [] : ['7777']) }), /scout is running.*7777.*nothing old was removed/i)
+  assert.equal(calls, 2)
+  assert.ok(existsSync(join(w.data, 'scout.db')))
+  assert.ok(existsSync(oldOf(w, 'ideas')))
+  assert.ok(existsSync(join(w.newData, 'scout.db')))
+  const w2 = world()
+  const log = (line) => { if (line.startsWith(`moved ${w2.data}`)) writeFileSync(join(w2.newData, 'scout.db-wal'), 'x') }
+  assert.throws(() => apply(plan(w2), { log }), /scout\.db-wal.*nothing old was removed/i)
+  assert.ok(existsSync(join(w2.data, 'scout.db')))
+  assert.match(readFileSync(join(w2.fr, 'scout', '.env'), 'utf8'), /^OWN_CHANNEL_ID=/m)
+})
+
+// Fix round 1, finding 4: a symlink would be copied as a link, not as what it points to.
+test('a source holding a symlink, or one that is a symlink, refuses in the dry run and in apply', () => {
+  const w = world()
+  const target = mkdtempSync(join(tmpdir(), 'yt-migrate-t-'))
+  symlinkSync(target, join(w.base, 'ideas', 'linked'))
+  let p = plan(w)
+  assert.ok(p.problems.some((x) => x.includes(join(w.base, 'ideas', 'linked')) && /symlink/.test(x)), p.problems.join('\n'))
+  const out = []
+  runChannel(['migrate'], { home: w.home, foundationRoot: w.fr, cwd: w.home, env: {}, out: (s) => out.push(s), err: (s) => out.push(s) })
+  assert.match(out.join('\n'), /refused: .*ideas\/linked.*symlink/)
+  const before = snapshot(w.fr, w.home)
+  assert.throws(() => apply(p), /symlink/)
+  assert.deepEqual(snapshot(w.fr, w.home), before)
+
+  const w2 = world({ skip: ['brand'] })
+  symlinkSync(target, join(w2.base, 'brand'))
+  p = plan(w2)
+  assert.ok(p.problems.some((x) => x.includes(join(w2.base, 'brand')) && /symlink/.test(x)), p.problems.join('\n'))
 })

@@ -91,11 +91,12 @@ export function runChannel(argv, { cwd = process.cwd(), env = process.env, home 
       const plan = planMigration(id, { config, foundationRoot })
       if (!apply) {
         for (const line of describePlan(plan)) out(line)
-        if (plan.moves.some(m => m.status === 'move') || plan.env.status === 'move') out(`a backup goes to ${join(plan.base, '_backup')}/<date-time>/ first; run again with --apply to move them`)
+        if (plan.problems.length) out('--apply refuses until the refused items above are fixed')
+        else if (plan.moves.some(m => m.status === 'move') || plan.env.status === 'move' || plan.env.comment.length) out(`a backup goes to ${join(plan.base, '_backup')}/<date-time>/ first; run again with --apply to move them`)
         else out('nothing to migrate')
         return 0
       }
-      for (const line of describePlan(plan).filter(l => !l.startsWith('would move'))) out(line)
+      for (const line of describePlan(plan).filter(l => !l.startsWith('would '))) out(line)
       const r = applyMigration(plan, { log: out, ...migrate })
       out(`done: ${r.moved} ${r.moved === 1 ? 'move' : 'moves'}. The backup is at ${r.backup}`)
       return 0
