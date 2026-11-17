@@ -9,7 +9,7 @@ import { DEFAULT_CHANNEL, channelId } from '../core/lib/channel.mjs'
 import { FOUNDATION_ROOT, rtPaths } from '../core/lib/foundation.mjs'
 import { expandHome, loadConfig } from '../core/lib/project.mjs'
 import { findPitch } from './lib/pitch.mjs'
-import { pitchSource } from './lib/source.mjs'
+import { configSource } from './lib/source.mjs'
 import { ideaReportFor } from './lib/idea.mjs'
 import { conflicts, excludeWith, planScaffold, slugify } from './lib/scaffold.mjs'
 
@@ -45,7 +45,7 @@ const fixturePath = values.fixture ?? config.scout.fixture
 let pitch, source
 try {
   // a fixture stands in for the scout database, so only a real lookup needs the channel's own data folder
-  source = fixturePath ? { dbPath: join(config.scout.root, config.scout.db), forecastsPath: join(dirname(join(config.scout.root, config.scout.db)), channel === DEFAULT_CHANNEL ? '' : channel, 'forecasts.jsonl') } : pitchSource(channel, { db: config.scout.db })
+  source = configSource(config, { id: channel, fixture: Boolean(fixturePath) })
   pitch = findPitch(values.pitch, { dbPath: source.dbPath, fixturePath })
 } catch (e) {
   fail(e.message)

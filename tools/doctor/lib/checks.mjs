@@ -1,6 +1,9 @@
 // The checks behind yt doctor. Each returns { name, level, detail, fix? } where
 // level is 'ok', 'warn' or 'fail'. All inputs are injected so tests stay offline.
+import { execFileSync } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import { dirname, join, sep } from 'node:path'
+import { scoutDataFor } from '../../core/lib/channel.mjs'
 import { draftVoiceProblems } from '../../core/lib/draft-voice.mjs'
 import { hasRulesImport } from '../../channel/lib/link.mjs'
 import { findBannedWord } from '../../core/lib/text-rules.mjs'
@@ -236,6 +239,18 @@ export function checkWhisperModel(file, exists) {
   if (exists(file)) return ok('whisper model', file)
   const name = file.split('/').pop()
   return fail('whisper model', `missing at ${file}`, `mkdir -p ${dirname(file)} && curl -L -o ${file} https://huggingface.co/ggerganov/whisper.cpp/resolve/main/${name}   (or set audio.model in video.json to a model file you have)`)
+}
+
+// The scout's analytics state for the video's channel, read only: { analytics_status, reach_job_id }, or null without a
+// database. The db is found by the scout's own data rule (scoutDataFor), so a migrated channel is read from its own folder.
+export function scoutState(config, { exists = existsSync, run = execFileSync } = {}) {
+  const db = scoutDataFor(config, { exists })?.dbPath
+  if (!db) return null
+  try {
+    const out = run('sqlite3', ['-cmd', 'PRAGMA query_only=ON', '-json', db, "select key, value from health_state where key in ('analytics_status', 'reach_job_id')"], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+    const rows = out.trim() ? JSON.parse(out) : []
+    return Object.fromEntries(['analytics_status', 'reach_job_id'].map(k => [k, rows.find(r => r.key === k)?.value ?? null]))
+  } catch { return null }
 }
 
 // The channel's analytics, before the first upload: the reach reports reach back only 30 days from the day the

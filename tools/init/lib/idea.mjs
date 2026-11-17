@@ -1,9 +1,9 @@
-// The idea report a pitch was scored with, from the scout's forecast ledger (scout/data/forecasts.jsonl,
+// The idea report a pitch was scored with, from the channel's forecast ledger (forecasts.jsonl in its scout data folder,
 // one JSON object a line). Read as plain JSON so the init tool never imports the scout's TypeScript.
 import { existsSync, readFileSync } from 'node:fs'
 
 export function ideaReportFor(pitchId, ledgerFile) {
-  if (!existsSync(ledgerFile)) return null
+  if (!ledgerFile || !existsSync(ledgerFile)) return null
   let best = null
   for (const line of readFileSync(ledgerFile, 'utf8').split('\n')) {
     let r
