@@ -375,9 +375,9 @@ Also taken with the same yes, from the 50-Shorts measurement: the `shorts-voice-
 5. "let's not do the shorts for this video and do for another". The next video for Shorts is motion-design-comparison.
 6. On plan 2: "I only need the shorts as part of the yt framework".
 7. "there will be no specific one style for each shorts series". Read as: no fixed channel style for Shorts; each video's Shorts series gets its own style. So C and the ep1 drafts are the quality bar, not the look, and the kit takes its look from the video.
-8. The revised spec: "yes".
+8. The revised spec, with 9 and 10: "yes to all three, go".
 9. Footage reach: yes to other real footage of the same moments beyond the long cut's seconds, real recordings only, in real order. This replaces answer 2 of 2026-11-16.
-10. A repeated spine move counts once against the transition budget: "yes".
+10. A repeated spine move counts once against the transition budget.
 
 ## Settled after the builder check (lead's calls, the owner can overturn)
 
