@@ -129,10 +129,12 @@ export function openList(listFile) {
   const root = list.video ?? findProjectRoot(path.dirname(listFile))
   const { config } = loadConfigOrExit(root, 'yt motion')
   const rel = p => path.resolve(path.dirname(listFile), expandHome(p))
-  const out = list.out ? rel(list.out) : path.join(config.paths.output, 'motion')
   const cutFile = list.cut ? rel(list.cut) : null
+  // a Short's list renders into the Short's own output folder, never the long video's motion folder
+  const own = cutFile && shortOf(cutFile, root) ? listConfig(config, { root, file: cutFile }) : config
+  const out = list.out ? rel(list.out) : path.join(own.paths.output, 'motion')
   const cut = cutFile ? JSON.parse(fs.readFileSync(cutFile, 'utf8')) : null
-  return { list, config, rel, out, cut, cutFile, root }
+  return { list, config, own, rel, out, cut, cutFile, root }
 }
 
 // hfVersions: the installed HyperFrames key versions (injected by tests)
@@ -143,7 +145,7 @@ export async function main(args, { hfVersions = installedHfVersions } = {}) {
   const runAt = new Date().toISOString()
   const runT0 = Date.now()
   const shots = [] // for timings.jsonl: each shot's seconds, frames, whether it was kept, and why it re-rendered
-  const { list, config, rel, out, cut, cutFile, root } = openList(listFile)
+  const { list, config, own, rel, out, cut, cutFile, root } = openList(listFile)
   // --keys renders nothing, so it stays allowed while OBS records
   if (!args.includes('--keys') && isRecording(config, list.video ?? findProjectRoot(path.dirname(listFile)))) fail('OBS is recording; this render would make the recording stutter. Run it after yt rec stop.')
   const oi = args.indexOf('--only')
@@ -241,7 +243,7 @@ export async function main(args, { hfVersions = installedHfVersions } = {}) {
       todo.push({ ...p, ...job, why })
     }
   }
-  if (!todo.length) { recordMotionRun({ profile, concurrency, sec: +((Date.now() - runT0) / 1000).toFixed(1), shots }, { config, at: runAt }); return true }
+  if (!todo.length) { recordMotionRun({ profile, concurrency, sec: +((Date.now() - runT0) / 1000).toFixed(1), shots }, { config: own, at: runAt }); return true }
 
   // after a render: the key, the parts and the props it was rendered from, so a check can tell a stale render from a current one
   const finish = (t, t1) => {
@@ -262,7 +264,7 @@ export async function main(args, { hfVersions = installedHfVersions } = {}) {
       finish(t, t1)
     }
   } finally {
-    recordMotionRun({ profile, concurrency, sec: +((Date.now() - runT0) / 1000).toFixed(1), shots }, { config, at: runAt })
+    recordMotionRun({ profile, concurrency, sec: +((Date.now() - runT0) / 1000).toFixed(1), shots }, { config: own, at: runAt })
   }
   return true
 }

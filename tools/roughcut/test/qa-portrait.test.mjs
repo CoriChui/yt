@@ -86,7 +86,7 @@ test('stripFile reads the portrait strip name, and the kit strips are committed'
   assert.equal(stripFile('short-type', { repo }), null)
 })
 
-test('the kit\'s portrait strips are committed and read', { todo: 'cut from a render once the machine is free' }, () => {
+test('the kit\'s portrait strips are committed and read', () => {
   for (const p of ['short-type', 'short-counter']) {
     const file = stripFile(p, { portrait: true })
     assert.ok(file, `${p} strip`)

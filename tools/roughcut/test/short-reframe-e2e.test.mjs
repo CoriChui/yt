@@ -84,14 +84,15 @@ test('a 4K recording reframed into a Short: lint, focus, render, timeline, previ
     r = yts('cut', 'focus', list)
     assert.equal(r.status, 0, r.all)
     const demo = join(out, 'shorts', 'demo')
-    const drafts = mp4sUnder(join(demo, 'focus'))
+    // the vertical renders sit at the top of focus/ (focus/src/ holds the cut source clips, at their own size)
+    const drafts = readdirSync(join(demo, 'focus')).filter((f) => f.endsWith('.mp4')).map((f) => join(demo, 'focus', f))
     assert.ok(drafts.length >= 2, `a vertical render per footage beat (${drafts.length})`)
     for (const f of drafts) assert.equal(size(f), '540,960', `${relative(demo, f)} is a portrait draft`)
 
     r = yts('motion', 'render', 'shorts/demo/motion.json')
     assert.equal(r.status, 0, r.all)
     const render = join(demo, 'motion', 'short.draft.mp4')
-    assert.equal(size(render), '540,960')
+    assert.equal(size(render), '540,960', `${r.all}\n${mp4sUnder(out).map((f) => relative(out, f)).join('\n')}`)
 
     r = yts('cut', 'timeline', list, '--focus')
     assert.equal(r.status, 0, r.all)
