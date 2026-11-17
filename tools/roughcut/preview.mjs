@@ -44,6 +44,9 @@ export { atempo };
 /** The label burned into a beat's part: its timeline time, scene and label. */
 export const previewLabel = (cut, i, starts) => `beat ${i + 1} at ${fmtTimeline(starts[i].start)}  ${[cut.beats[i].scene, cut.beats[i].label].filter(Boolean).join(' ')}`.slice(0, 90);
 
+/** Caps the encoder at 6 threads (the machine rule for every encode): `-threads 6` goes just before the output file, the last argument. */
+export const capThreads = (args) => [...args.slice(0, -1), '-threads', '6', args[args.length - 1]];
+
 function defaultRun(args) {
   const r = spawnSync('ffmpeg', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   if (r.error) throw new Error(`ffmpeg not found: ${r.error.message}`);
@@ -129,7 +132,7 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
       if (!audio) args.push('-f', 'lavfi', '-t', String(len), '-i', 'anullsrc=r=48000:cl=stereo');
       args.push('-filter_complex', `[0:v]${v}[v];${audio ? `[0:a]${atempo(speed)},${memeGain ? `volume=${Number(memeGain.toFixed(2))}dB,` : ''}aresample=48000,aformat=channel_layouts=stereo,apad,atrim=end_sample=${samples}[a]` : `[1:a]apad,atrim=end_sample=${samples}[a]`}`, '-map', '[v]', '-map', '[a]');
       args.push('-c:v', 'libx264', '-crf', '20', '-preset', 'veryfast', '-c:a', 'pcm_s16le', '-y', part);
-      run(args);
+      run(capThreads(args));
     }
     files.push(part);
   });
@@ -174,11 +177,11 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
   if (bed || cues || voice?.pieces.length) {
     const joined = path.join(parts, 'joined.mov');
     run(['-v', 'error', '-f', 'concat', '-safe', '0', '-i', listTxt, '-c', 'copy', '-y', joined]);
-    run(voiceMixArgs({
+    run(capThreads(voiceMixArgs({
       joined, voice: voice?.pieces.length ? voice.file : null, pieces: voice?.pieces ?? [], fps: cut.fps, previewStarts,
       timelineStarts: starts.map((s) => s.startFrame), duckDb: config.audio?.duckDb ?? 0, out: dest, bed: bed?.file ?? null, sfx: cues?.file ?? null, clipPoints,
-    }));
-  } else run(['-v', 'error', '-f', 'concat', '-safe', '0', '-i', listTxt, '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', '-y', dest]);
+    })));
+  } else run(capThreads(['-v', 'error', '-f', 'concat', '-safe', '0', '-i', listTxt, '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', '-y', dest]));
   // which cut list this was made from, and on which clock; yt cut qa refuses a preview whose stamp is not the cut list's now
   writeStamp(dest, cutStampOf({ raw, file: listFile, root }), { cut: listFile, clock: PREVIEW_CLOCK, voiceless });
   if (!voiceOverride) fs.rmSync(draftSide, { force: true });

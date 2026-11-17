@@ -1,5 +1,8 @@
 // The golden run's pure parts: which steps run, how step output is cleaned of volatile text, the shape of a run's result,
 // and the compare of two results. Times are timeline times (m:ss.s).
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
 import { fmtTimeline } from '../../roughcut/lib/timeline.mjs'
 
 // Light: no focus renders, captions, times, preview or qa. (The timeline step writes the FCPXML and may render slates, retimes
@@ -13,7 +16,8 @@ export const FULL_STEPS = [...LIGHT_STEPS, 'preview', 'qa']
  */
 export function evalSteps(allSteps, { full = false, packaging = false } = {}) {
   const want = new Set(full ? FULL_STEPS : LIGHT_STEPS)
-  const steps = allSteps.filter((s) => want.has(s.name))
+  // a review copy: 720p is enough to judge it by, and cheaper than the 1080p default
+  const steps = allSteps.filter((s) => want.has(s.name)).map((s) => (s.name === 'preview' && !s.argv.includes('--height') ? { ...s, argv: [...s.argv, '--height', '720'] } : s))
   if (packaging) {
     const first = allSteps[0]?.argv ?? []
     steps.push({ name: 'packaging', argv: [first[0], 'packaging', 'check', first.at(-1)] })
@@ -39,8 +43,47 @@ export function normalize(text, { roots = [] } = {}) {
 }
 
 /** One run's result. steps: [{ name, ok, lines }]; findings: [{ rule, beat, level, at? }]; clips: [{ name, offset, start, duration }]; gate: 'pass' | 'fail' | null. */
-export function runResult({ steps = [], findings = [], clips = [], gate = null, fps = 60 }) {
-  return { fps, steps, findings, clips, gate }
+export function runResult({ steps = [], findings = [], clips = [], gate = null, fps = 60, replays = [] }) {
+  return { fps, steps, findings, clips, gate, replays }
+}
+
+/**
+ * The refusal line for a run, or null. recording: OBS is recording; heavy: the processes heavyOutsiders found
+ * ([{ pid, comm }]). Every eval run is guarded, light too: the timeline step can run ffmpeg.
+ */
+export function heavyGuard({ recording = false, heavy = [] } = {}) {
+  if (recording) return 'OBS is recording: a run reads the recordings and may encode. Stop the recording first.'
+  if (heavy.length) return `another heavy job is running (${heavy.map((p) => `${p.comm.split('/').pop()} ${p.pid}`).join(', ')}): wait for it, one heavy job at a time.`
+  return null
+}
+
+/**
+ * The escape replays of a snapshot, from <snapshot>/replays.json: an array (or { replays: [...] }) of
+ * { id, cutFile, beats: [n], expectRule }. A missing or empty file means none. Anything else that is wrong is an error.
+ */
+export function readReplays(snapshotDir) {
+  const file = join(snapshotDir, 'replays.json')
+  if (!existsSync(file)) return []
+  const text = readFileSync(file, 'utf8')
+  if (!text.trim()) return []
+  let json
+  try { json = JSON.parse(text) } catch (e) { throw new Error(`replays.json is not valid JSON: ${e.message}`) }
+  const list = Array.isArray(json) ? json : json?.replays ?? []
+  for (const r of list) {
+    if (!/^[a-z0-9][a-z0-9-]*$/.test(r?.id ?? '') || typeof r.cutFile !== 'string' || !r.cutFile || !Array.isArray(r.beats) || !r.beats.length || !r.beats.every(Number.isInteger) || typeof r.expectRule !== 'string' || !r.expectRule) {
+      throw new Error(`replays.json: each replay needs id (lowercase, digits, dashes), cutFile, beats (whole numbers) and expectRule; bad entry: ${JSON.stringify(r)}`)
+    }
+  }
+  return list
+}
+
+/** One replay's verdict from the QA report it produced ({ flags }, or null when there is none): its rule must fire on one of its beats. */
+export function replayVerdict(replay, report) {
+  const list = replay.beats.join(' or ')
+  if (!report || !Array.isArray(report.flags)) return { id: replay.id, pass: false, why: `no QA report for the replay (${replay.expectRule} expected on beat ${list})` }
+  const hit = report.flags.filter((f) => f.rule === replay.expectRule && replay.beats.includes(Number(f.beat)))
+  if (!hit.length) return { id: replay.id, pass: false, why: `${replay.expectRule} did not fire on beat ${list}` }
+  return { id: replay.id, pass: true, why: `${replay.expectRule} fired on beat ${[...new Set(hit.map((f) => f.beat))].join(', ')}` }
 }
 
 const keyOf = (f) => `${f.rule}|${f.beat ?? ''}`
@@ -86,6 +129,14 @@ export function compareRuns(baseline, current) {
       const more = gone.length + added.length - shown.length
       diffs.push({ kind: 'step', what: `${s.name} output changed: ${shown.join(' / ')}${more > 0 ? ` (and ${more} more lines)` : ''}` })
     }
+  }
+  // a replay that passed in the saved good run and fails now; a new replay that fails is a difference too
+  const bR = new Map((baseline.replays ?? []).map((r) => [r.id, r]))
+  for (const r of current.replays ?? []) {
+    const b = bR.get(r.id)
+    if (r.pass || (b && !b.pass)) continue
+    const times = (r.at ?? []).join(', ')
+    diffs.push({ kind: 'replay', what: `replay "${r.id}" ${b ? 'passed in the baseline and fails now' : 'fails (not in the baseline)'}: ${r.why}${times ? ` (beats at ${times})` : ''}`, ...(r.at?.length ? { at: r.at[0] } : {}) })
   }
   for (const s of baseline.steps) if (!cSteps.has(s.name)) diffs.push({ kind: 'step', what: `${s.name} did not run (it did in the baseline)` })
 

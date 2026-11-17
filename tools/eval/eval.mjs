@@ -4,7 +4,9 @@
 //   (path, size, mtime, hash; the media itself is never copied). Refuses to write over a snapshot unless --replace.
 // yt eval pipeline [<name>] [--full] [--accept "<why>"]
 //   runs the light golden run (--full adds preview and qa, heavy) on a snapshot and compares it with its saved good run.
-//   Exit 0 same as the baseline, 1 differences, 2 the snapshot is broken or there is no baseline yet. The baseline changes only with --accept.
+//   Exit 0 same as the baseline, 1 differences or a refusal (OBS recording, another heavy job, an invalid cut), 2 the snapshot is broken or
+//   there is no usable baseline yet. The baseline changes only with --accept. --full also runs the replays in <snapshot>/replays.json.
+//   Every run is refused while OBS records or another heavy job runs.
 // The files written: cut.json, video.json (its output pointed inside the snapshot), audio/, verify/ocr-cache.json,
 // packaging/ (text files only), manifest.json and notes.md (what was changed in the copy).
 import { spawnSync } from 'node:child_process'
@@ -15,6 +17,7 @@ import { heavyOutsiders } from '../rec/lib/session.mjs'
 
 import { loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs'
 import { evalRoot } from './lib/paths.mjs'
+import { heavyGuard } from './lib/pipeline.mjs'
 import { runPipeline } from './lib/run-pipeline.mjs'
 import { snapshot } from './lib/snapshot.mjs'
 
@@ -75,14 +78,10 @@ if (sub === 'snapshot') {
   try { root = resolveProjectRoot({ cwd: process.cwd(), env: process.env }) } catch (e) { fail(e.message) }
   const { config } = loadConfigOrExit(root, 'yt eval')
   const evalDir = evalRoot(config)
+  // every run is guarded, light too: the timeline step can run ffmpeg
   const busy = () => {
-    if (isRecording(config, root)) return 'OBS is recording: a run reads the recordings and builds a timeline. Stop the recording first.'
-    if (full) {
-      const ps = spawnSync('ps', ['-A', '-o', 'pid=,ppid=,%cpu=,comm='], { encoding: 'utf8' }).stdout ?? ''
-      const heavy = heavyOutsiders(ps)
-      if (heavy.length) return `another heavy job is running (${heavy.map((p) => `${p.comm.split('/').pop()} ${p.pid}`).join(', ')}): wait for it, one heavy job at a time.`
-    }
-    return null
+    const ps = spawnSync('ps', ['-A', '-o', 'pid=,ppid=,%cpu=,comm='], { encoding: 'utf8' }).stdout ?? ''
+    return heavyGuard({ recording: isRecording(config, root), heavy: heavyOutsiders(ps) })
   }
   let r
   try {
@@ -91,7 +90,7 @@ if (sub === 'snapshot') {
   } catch (e) {
     fail(e.message)
   }
-  for (const l of r.lines) console.log(l)
+  for (const l of r.lines) (r.refused ? console.error : console.log)(l)
   process.exit(r.exit)
 } else {
   fail(`usage: yt eval snapshot <name> --cut <file> --video <file> [--audio <dir>] [--ocr <file>] [--packaging <dir>] [--replace] | pipeline [<name>] [--full] [--accept "<why>"]`)
