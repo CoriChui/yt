@@ -161,6 +161,16 @@ export function loadConfig(root, { home = homedir(), lenient = false, foundation
   return { config: expandPaths(merged, home), errors }
 }
 
+/**
+ * One channel's config with no video on top: defaults, then channels/<id>/config.json, ~ expanded. A channel file that
+ * fails its check comes back as { config: null, errors }.
+ */
+export function loadChannelConfig(id, { home = homedir(), foundationRoot = FOUNDATION_ROOT } = {}) {
+  const r = layerChannel(readDefaults(), id, foundationRoot)
+  if (r.errors.length) return { config: null, errors: r.errors }
+  return { config: expandPaths(r.merged, home), errors: [] }
+}
+
 /** loadConfig for a command's entry: a ConfigError prints `<tool>: <the problems>` and exits 1; other errors are thrown. */
 export function loadConfigOrExit(root, tool, opts) {
   try {

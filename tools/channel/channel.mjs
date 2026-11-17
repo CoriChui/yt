@@ -1,0 +1,66 @@
+#!/usr/bin/env node
+// yt channel                  the channel of the current video folder (agent-devlog outside one): id and name
+// yt channel list             one line per channel: <id>  <name>  signed in|not signed in  data|no data. No network.
+// yt channel path <key>       one absolute path for the current channel. Keys: profile ideas brand ledger ranks rules scout-config scout-data
+//                             (an agent-devlog folder that is still on the old paths gets the old path, and a note on stderr)
+//
+// "signed in" means the Keychain holds the YouTube token for the channel's account. The check never reads the token.
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+import { DEFAULT_CHANNEL, channelPaths, listChannels, warnLegacyPaths } from '../core/lib/channel.mjs'
+import { FOUNDATION_ROOT } from '../core/lib/foundation.mjs'
+import { ConfigError, loadChannelConfig, loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
+import { keychainHas } from '../core/lib/keychain.mjs'
+import { channelState } from './lib/state.mjs'
+
+const KEYS = { profile: 'profile', ideas: 'ideas', brand: 'brand', ledger: 'ledger', ranks: 'ranks', rules: null, 'scout-config': 'scoutConfig', 'scout-data': 'scoutData' }
+const USAGE = 'usage: yt channel | yt channel list | yt channel path <key>'
+
+/** The config of the folder's channel: the video's own config in a video folder, the default channel's elsewhere. */
+function currentConfig({ cwd, env, home, foundationRoot }) {
+  const root = resolveProjectRoot({ cwd, env })
+  return loadConfig(root, { home, foundationRoot }).config
+}
+
+/** Runs one yt channel command. Returns the exit code; output goes through `out` and `err`. */
+export function runChannel(argv, { cwd = process.cwd(), env = process.env, home = homedir(), foundationRoot = FOUNDATION_ROOT, keychain = keychainHas, exists, out = console.log, err = console.error } = {}) {
+  const [sub, ...rest] = argv
+  const fs = exists ? { exists } : {}
+  try {
+    if (sub === undefined) {
+      const c = currentConfig({ cwd, env, home, foundationRoot })
+      out(`${c.channel.id}  ${c.channel.name}`)
+      return 0
+    }
+    if (sub === 'list') {
+      if (rest.length) { err(USAGE); return 1 }
+      for (const id of listChannels(foundationRoot)) {
+        const { config, errors } = loadChannelConfig(id, { home, foundationRoot })
+        if (!config) { out(`${id}  config problem: ${errors[0]}`); continue }
+        const s = channelState(id, { config, keychain, foundationRoot, ...fs })
+        out(`${s.id}  ${s.name}  ${s.signedIn ? 'signed in' : 'not signed in'}  ${s.data ? 'data' : 'no data'}`)
+      }
+      return 0
+    }
+    if (sub === 'path') {
+      const key = rest[0]
+      if (rest.length !== 1 || !Object.hasOwn(KEYS, key)) { err(`yt channel path <key>: keys are ${Object.keys(KEYS).join(' ')}`); return 1 }
+      const c = currentConfig({ cwd, env, home, foundationRoot })
+      if (key === 'rules') { out(join(foundationRoot, 'channels', c.channel.id, 'rules.md')); return 0 }
+      const paths = channelPaths(c, { foundationRoot, ...fs })
+      warnLegacyPaths(paths, err, [KEYS[key]])
+      out(paths[KEYS[key]])
+      return 0
+    }
+  } catch (e) {
+    if (!(e instanceof ConfigError)) throw e
+    err(`yt channel: ${e.message}`)
+    return 1
+  }
+  err(USAGE)
+  return 1
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) process.exit(runChannel(process.argv.slice(2)))

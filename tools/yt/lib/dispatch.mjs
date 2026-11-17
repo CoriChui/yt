@@ -7,6 +7,7 @@ export const TOOLS = {
   app: 'app/app.mjs',
   audio: 'audio/audio.mjs',
   build: 'roughcut/build.mjs',
+  channel: 'channel/channel.mjs',
   cast: 'cast/cast.mjs',
   critic: 'critic/critic.mjs',
   export: 'export/export.mjs',
