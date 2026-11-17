@@ -20,7 +20,7 @@ export const PEAKS = ['reveal', 'fail', 'twist', 'difference', 'joke', 'quote'];
 export const STORY_RULES = [
   'story-missing', 'bad-field', 'untagged', 'artifact-share', 'artifact-first', 'built-first', 'artifact-last', 'end-card',
   'ends-on-artifact', 'length', 'goal-early', 'peaks', 'status-line', 'connectives', 'number-without-picture',
-  'plain-footage-narration', 'explain-designed', 'reading-time', 'hook-phrase', 'promise-first',
+  'plain-footage-narration', 'explain-designed', 'reading-time', 'hook-phrase', 'promise-first', 'ending-phrase',
 ];
 
 import { fmtTimeline } from './timeline.mjs';
@@ -209,7 +209,7 @@ export function phraseHits(text, phrases) {
 const pct = (x) => Math.round(x * 10) / 10;
 
 /** Checks the story of a cut list. Returns { stats, findings }; each finding is { rule, level, beats: [{n, start, label}], detail }. */
-export function analyzeStory(cut, { thresholds = {}, connectives = [], starts = null, numberAllow = [], shownText = {}, readText = {}, hookPhrases = [] } = {}) {
+export function analyzeStory(cut, { thresholds = {}, connectives = [], starts = null, numberAllow = [], shownText = {}, readText = {}, hookPhrases = [], endingPhrases = [] } = {}) {
   const allowRes = numberAllowRes(numberAllow);
   const story = cut.story ?? {};
   const T = { ...thresholds, ...(story.thresholds ?? {}) };
@@ -344,6 +344,15 @@ export function analyzeStory(cut, { thresholds = {}, connectives = [], starts = 
   for (const b of bs) {
     if (b.start >= T.hookPhraseSec) continue;
     for (const p of phraseHits(b.voice, hookPhrases)) add('hook-phrase', 'warn', `"${p}" at ${mmss(b.start)} in the opening; cut it and start on the result (R15)`, [b]);
+  }
+
+  // 15 ending-phrase (R149): ending words tell viewers to leave, so they wait for the last story beat
+  const lastStory = bs.findLast((b) => PEAKS.includes(b.peak) || b.shows === 'artifact');
+  if (lastStory) {
+    for (const b of bs) {
+      if (b.n >= lastStory.n) break;
+      for (const p of phraseHits(b.voice, endingPhrases)) add('ending-phrase', 'warn', `"${p}" at ${mmss(b.start)} comes before the last story beat at ${mmss(lastStory.start)}; save it for the end or cut it (R149)`, [b]);
+    }
   }
 
   // 8 number-without-picture: a number the voice says must be on screen (an error). Plain rates in numberAllow

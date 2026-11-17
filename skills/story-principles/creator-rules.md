@@ -52,7 +52,7 @@ A line moves from Testing to its stage only when two of our videos agree and the
 - R101 (grade C, ADOPT): Write short plain sentences, as if to one friend. Read the script aloud once and mark every stumble.
 - R102 (grade C, ADAPT): Write what the viewer should know and do. Never claim how they feel.
 - R137 (grade C, ADOPT): Do not pad to reach a length. The dips list in this skill already says so.
-- R149 (grade C, ADOPT): No ending words before the last story beat: "in conclusion", "to wrap up", "at the end of the day".
+- R149 (grade C, ADOPT): No ending words before the last story beat: "in conclusion", "to wrap up", "at the end of the day". [yt cut story: ending-phrase]
 - Gap 9: no stock phrases and no em-dashes on voice lines, and no line that writes how something felt.
 
 ## Cut

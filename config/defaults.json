@@ -25,8 +25,10 @@
       "connectivesPer1000": "15 is a warning floor, not a target: comparable scripts run 25 to 35 per 1,000 words, and a higher floor would flag cuts the owner already approved (call of 2026-11-18)",
       "hookPhrases": "R15 (grade B): the first seconds show the thing, not throat-clearing. The audit's 'welcome', 'subscribe' and 'background' are cut to phrases, because single words fire on honest lines",
       "promiseFirstBy": "R6 (grade B): the first 10 s show the picture the thumbnail promised. A warning only, until our replay curves back it",
+      "endingPhrases": "R149 (grade C, cheap and plainly right): ending words in the middle tell viewers to leave",
       "hookPhraseSec": "R15: the window is the 0:20 opening AGENTS.md already holds"
     },
+    "endingPhrases": ["to wrap up", "in conclusion", "to sum up", "in summary", "that's it for", "that's all for", "at the end of the day"],
     "hookPhrases": ["welcome back", "welcome to", "hey guys", "in this video", "like and subscribe", "don't forget to subscribe", "let's get started", "before we start", "before we begin"],
     "connectives": ["because", "but", "so", "then", "which"],
     "bannedWords": [],

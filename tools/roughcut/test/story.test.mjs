@@ -368,3 +368,13 @@ test('promise-first: past 20 s only artifact-first fires; a Short never gets it'
   assert.ok(rules(r).includes('artifact-first') && !rules(r).includes('promise-first'));
   assert.ok(!rules(analyze(late(15), { ...config.story, thresholds: { ...config.story.thresholds, artifactFirstBy: 2 } })).includes('promise-first'));
 });
+
+test('ending-phrase: ending words before the last story beat are a warning with the time', () => {
+  const r = analyzeStory(withVoice(1, 'To wrap up,'));
+  assert.equal(lvl(r, 'ending-phrase'), 'warn');
+  assert.match(find(r, 'ending-phrase').detail, /"to wrap up" at 0:10/);
+});
+
+test('ending-phrase: on the last story beat, or after it, it is quiet', () => {
+  assert.ok(!rules(analyzeStory(withVoice(3, 'In conclusion,'))).includes('ending-phrase'));
+});
