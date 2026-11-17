@@ -104,7 +104,7 @@ The story channel's config.json starts by switching off the build-only checks (a
 
 ### Sign-in
 
-From the 2026-11-18 research (`~/.claude/reports/2026-11-18-youtube-multichannel-oauth.md`): Google asks which channel at consent; one token serves one channel; one OAuth client serves both; quota is per cloud project and shared.
+From the 2026-11-18 research report on multichannel uploads (in the owner's reports folder): Google asks which channel at consent; one token serves one channel; one OAuth client serves both; quota is per cloud project and shared.
 
 - Tokens: one per channel. Agent Devlog keeps its current Keychain names (`agentdevlog` for yt youtube, `agent-devlog-scout` for the scout), so no new sign-in. The story channel's names come from its config.json.
 - The OAuth client and API key stay one shared Keychain entry each.
