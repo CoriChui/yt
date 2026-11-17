@@ -396,7 +396,13 @@ export function applyMigration(plan, {
   for (const m of todo) {
     const stage = stageOf(m.to)
     const entries = entriesOf(m)
-    for (const e of entries) before.set(e.from, stamps(e.from))
+    for (const e of entries) {
+      try {
+        before.set(e.from, stamps(e.from))
+      } catch (err) {
+        throw failBefore(`${e.from} could not be read (${err.code === 'ENOENT' ? 'it vanished' : err.message}) before it was copied`, staged)
+      }
+    }
     try {
       mkdirSync(dirname(stage), { recursive: true })
       if (m.items) mkdirSync(stage)

@@ -435,6 +435,35 @@ test('DATA_DIR set to any other folder refuses, naming the key and not the value
 // Fix round 1, finding 3: a source that changes after it was copied must not be removed (a ledger row appended late was lost).
 const oldOf = (w, m) => (m === 'ledger' ? join(w.base, 'packaging-ledger.jsonl') : m === 'ranks' ? join(w.base, 'measure-ranks.jsonl') : join(w.base, m))
 
+test('a source that vanishes before its turn to be copied stops the run, cleans the staged copies and names the source', () => {
+  const w = world()
+  const before = snapshot(w.data, w.fr + '/scout', w.base)
+  const mine = ['ideas', 'brand', 'ledger', 'ranks'].map((m) => oldOf(w, m))
+  let gone = null
+  const copy = (from, to) => {
+    cpSync(from, to, { recursive: true })
+    if (!gone && to.includes('.migrating')) {
+      gone = mine.find((p) => p !== from && existsSync(p))
+      rmSync(gone, { recursive: true, force: true })
+    }
+  }
+  assert.throws(() => apply(plan(w), { copy }), (e) => {
+    assert.ok(e instanceof MigrateError, `plain error: ${e.message}`)
+    assert.ok(e.message.includes(gone), e.message)
+    assert.match(e.message, /nothing old was removed/i)
+    return true
+  })
+  const left = [w.base, w.newBase, w.data, join(w.fr, 'channels', 'agent-devlog')].filter(existsSync).flatMap((d) => readdirSync(d).filter((n) => n.endsWith('.migrating')))
+  assert.deepEqual(left, [], 'staged copies left behind')
+  assert.ok(existsSync(join(w.data, 'scout.db')), 'the old db was removed')
+  const after = snapshot(w.data, w.fr + '/scout', w.base)
+  for (const [k, v] of Object.entries(before)) {
+    const at = join(k.slice(0, k.indexOf(':')), k.slice(k.indexOf(':') + 1))
+    if (at === gone || at.startsWith(`${gone}/`)) continue
+    assert.equal(after[k], v, `changed: ${k}`)
+  }
+})
+
 test('a source that changes after its copy was checked is kept, and nothing old is removed', () => {
   const w = world()
   const ledger = oldOf(w, 'ledger')
