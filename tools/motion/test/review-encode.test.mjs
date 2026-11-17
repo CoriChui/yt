@@ -52,6 +52,8 @@ test('ffmpeg-capped turns -threads over 6, or 0, into 6 and passes everything el
   assert.deepEqual(viaWrapper(['-i', 'a b.mp4', '-threads', '18', '-c:v', 'libx264', 'out.mp4']), ['-i', 'a b.mp4', '-threads', '6', '-c:v', 'libx264', 'out.mp4'])
   assert.deepEqual(viaWrapper(['-threads', '0', 'x']), ['-threads', '6', 'x'])
   assert.deepEqual(viaWrapper(['-threads', '4', 'x']), ['-threads', '4', 'x'])
+  assert.deepEqual(viaWrapper(['-filter_threads', '18', '-filter_complex_threads', '0', '-threads', '2', 'x']), ['-filter_threads', '6', '-filter_complex_threads', '6', '-threads', '2', 'x'], 'the filter graph threads are capped too')
+  assert.deepEqual(viaWrapper(['-filter_threads', '3', 'x']), ['-filter_threads', '3', 'x'])
   assert.deepEqual(viaWrapper(['-version']), ['-version'])
   assert.deepEqual(viaWrapper(['-vf', "drawtext=text='-threads 18'", '']), ['-vf', "drawtext=text='-threads 18'", ''])
 })

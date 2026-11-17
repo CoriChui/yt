@@ -308,7 +308,7 @@ export function reframeLine(r) {
 /** ffmpeg args that draw each window (clip pixels) on a frame: the first 6 px wide, later ones 3 px, in the accent colour. */
 export function windowStillArgs(frameJpg, windows, out) {
   const boxes = windows.map((w, i) => `drawbox=x=${Math.round(w.x)}:y=${Math.round(w.y)}:w=${Math.round(w.w)}:h=${Math.round(w.h)}:color=0x3ad6ff:t=${i ? 3 : 6}`).join(',');
-  return ['-v', 'error', '-y', '-i', frameJpg, '-vf', boxes, '-frames:v', '1', out];
+  return ['-v', 'error', '-y', '-threads', '6', '-i', frameJpg, '-vf', boxes, '-frames:v', '1', out];
 }
 
 /**
