@@ -20,6 +20,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 
+import { acquireRenderLock } from '../../core/lib/render-lock.mjs'
 import { atempo } from '../../roughcut/lib/retime.mjs'
 import { MotionError } from './errors.mjs'
 import { checkEngine, renderProject, writeProject } from './hf.mjs'
@@ -34,8 +35,15 @@ export function hfSceneFile(hfDir, comp) {
   return fs.existsSync(f) ? f : null
 }
 
-/** The frame a profile renders: the cut list's format at the profile's scale. */
-export const hfFrame = (format, profile) => ({ width: Math.round(format.width * profile.scale), height: Math.round(format.height * profile.scale), fps: format.fps })
+/**
+ * The frame a profile renders: the cut list's format at the profile's scale. A portrait draft (a Short) is half size,
+ * 540x960, since a third of 1080x1920 is too small to judge type and pixel footage by.
+ */
+const PORTRAIT_DRAFT_SCALE = 1 / 2
+export const hfFrame = (format, profile) => {
+  const scale = profile.name === 'draft' && format.height > format.width ? PORTRAIT_DRAFT_SCALE : profile.scale
+  return { width: Math.round(format.width * scale), height: Math.round(format.height * scale), fps: format.fps }
+}
 
 /** The media names in resolved props: strings that name a file or folder under publicDir (what the media resolver hands out). */
 export function mediaNames(props, publicDir) {
@@ -140,6 +148,17 @@ export async function renderHfShot({ t, still, profile, hfDir, publicDir, worker
   const frame = { ...hfFrame(t.props.format, profile), fps }
   const seconds = t.props.seconds
   guard()
+  // a video job holds the shared render lock from here: a scene's build may decode footage (ffmpeg), which is as heavy as the render.
+  // renderProject takes it again below and finds it held. A still is one frame and takes none.
+  const release = still ? () => {} : acquireRenderLock(`a render of ${t.file}`)
+  try {
+    await renderHfJob({ t, still, profile, hfDir, publicDir, workers, run, frame, fps, seconds })
+  } finally {
+    release()
+  }
+}
+
+async function renderHfJob({ t, still, profile, hfDir, publicDir, workers, run, frame, fps, seconds }) {
   const project = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-motion-hf-'))
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-motion-hf-scratch-'))
   const ext = path.extname(t.file)

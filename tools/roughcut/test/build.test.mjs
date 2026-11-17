@@ -278,3 +278,31 @@ test('runResolve marks a click that got no report in time as timed out', async (
   assert.equal(r.ok, false)
   assert.equal(r.timedOut, true)
 })
+
+test('a portrait cut runs focus before honesty; a landscape cut keeps its order', () => {
+  const names = (c) => buildSteps('/v/cut.json', { config: c, root: '/v' }).map((s) => s.name)
+  const wide = names(config)
+  assert.ok(wide.indexOf('honesty') < wide.indexOf('focus'))
+  const tall = names({ ...config, timeline: { ...config.timeline, width: 1080, height: 1920 } })
+  assert.ok(tall.indexOf('focus') < tall.indexOf('honesty'))
+  assert.deepEqual([...tall].sort(), [...wide].sort())
+})
+
+test('a Short with a Short shot renders that scene once, before the timeline and preview, in the build\'s profile', () => {
+  const root = tmp()
+  fs.mkdirSync(path.join(root, 'shorts', 'a'), { recursive: true })
+  const cutFile = path.join(root, 'shorts', 'a', 'cut.json')
+  const list = path.join(root, 'shorts', 'a', 'motion.json')
+  fs.writeFileSync(cutFile, '{}')
+  fs.writeFileSync(list, JSON.stringify({ cut: 'cut.json', shots: [{ name: 'short', composition: 'Short', props: {} }] }))
+  const tall = { ...config, short: { name: 'a' }, timeline: { ...config.timeline, width: 1080, height: 1920 } }
+  const steps = buildSteps(cutFile, { config: tall, root })
+  const n = names(steps)
+  assert.ok(n.indexOf('times') < n.indexOf('short-render') && n.indexOf('short-render') < n.indexOf('timeline'))
+  assert.deepEqual(args(steps, 'short-render'), ['motion', 'render', list, '--only', 'short'])
+  assert.deepEqual(args(buildSteps(cutFile, { config: tall, root, final: true }), 'short-render'), ['motion', 'render', list, '--only', 'short', '--final'])
+  // no Short shot, or a long cut: no step
+  fs.writeFileSync(list, JSON.stringify({ cut: 'cut.json', shots: [] }))
+  assert.ok(!names(buildSteps(cutFile, { config: tall, root })).includes('short-render'))
+  assert.ok(!names(buildSteps('/v/cut.json', { config, root: '/v' })).includes('short-render'))
+})

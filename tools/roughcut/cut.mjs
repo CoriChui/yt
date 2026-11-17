@@ -10,6 +10,8 @@
 // yt cut preview [cut.json] [-o out.mp4] [--focus] [--height 1080] [--no-voice]     one watchable file of the whole cut; --height is the short side (a 9:16 cut is that wide); --no-voice leaves the voice track out (what yt voice booth plays)
 // yt cut preview <spec.json> [--no-voice]                    the sketch preview: a spec with "options" (not "beats") makes one page to choose between edit options
 // yt cut review [cut.json] [--port N] | --notes [--clear]    phone review notes on a local page, and the saved notes as one numbered batch
+// yt cut review --copy shorts/<name>/cut.json            the phone look copy of a Short: its preview at constant 12 Mbps, review.mp4
+// yt cut strip shorts/<name>/cut.json                     the storyboard strip of a Short: stills at 0, 0.5, 1, 2, 4, 8 s and each beat middle
 // yt cut qa-batch write|submit|fetch|read      bulk frame QA as a batch job (off by default, qa.batch.enabled)
 // yt cut qa [cut.json] [--changed | --beats 3,5] [--gate] [--final] [--baseline] [--preview file.mp4]   the QA gate; exit 1 when it is closed
 // yt cut install-resolve                                       installs the Resolve menu script
@@ -42,10 +44,12 @@ import { fmtTimeline } from './lib/timeline.mjs'
 import { installMenuScript } from './lib/resolve-task.mjs'
 import { runQa } from './qa.mjs'
 import { paperEdit, paperFile } from './lib/paper.mjs'
+import { renderTextByBeat } from './lib/render-text.mjs'
 import { motionFileFor, motionListFor } from './lib/shot-beats.mjs'
-import { listConfig, shortOf } from '../core/lib/short.mjs'
+import { shortRender } from './lib/short-render.mjs'
+import { defaultList, listConfig, shortOf } from '../core/lib/short.mjs'
 
-const USAGE = 'usage: yt cut lint|story|coverage|honesty|verify|focus|beat|timeline|preview|review|qa|qa-batch [cut.json] [options] | yt cut paper [cut.json] | yt cut install-resolve | yt cut probe-music [--measure [wav]] | yt cut prune-resolve [--keep N] [--apply] | yt cut calibrate-still [--labels file]'
+const USAGE = 'usage: yt cut lint|story|coverage|honesty|verify|focus|beat|timeline|preview|review|strip|qa|qa-batch [cut.json] [options] | yt cut paper [cut.json] | yt cut install-resolve | yt cut probe-music [--measure [wav]] | yt cut prune-resolve [--keep N] [--apply] | yt cut calibrate-still [--labels file]'
 
 function fail(msg, code = 1) {
   console.error(`yt cut: ${msg}`)
@@ -57,7 +61,8 @@ function context(args) {
   try { root = resolveProjectRoot({ cwd: process.cwd(), env: process.env }) } catch (e) { fail(e.message) }
   if (!root) fail(`run yt cut in a video folder (no video.json in ${process.cwd()} or above)`)
   const { config: videoConfig } = loadConfigOrExit(root, 'yt cut')
-  const file = resolve(args.find((a, i) => !a.startsWith('-') && !['--only', '-o', '--height', '--beats', '--preview', '--port'].includes(args[i - 1])) ?? resolve(root, 'cut.json'))
+  // no list named: the Short whose folder this runs in, else the long cut
+  const file = resolve(args.find((a, i) => !a.startsWith('-') && !['--only', '-o', '--height', '--beats', '--preview', '--port'].includes(args[i - 1])) ?? defaultList(root, process.cwd()))
   // a Short (shorts/<name>/cut.json) builds in its own context: its own output folder, size and voice
   let config
   try { config = listConfig(videoConfig, { root, file }) } catch (e) { fail(e.message) }
@@ -86,8 +91,9 @@ function runLint(args) {
       if (!/not timed yet/.test(e.message)) console.log(`warning: the voice timing could not be read, so music overlap counts every voiced beat as speech: ${e.message}`)
     }
   }
-  const { problems, warnings } = lint(raw, { config, motion: motionShots(file, root), speech, root, file })
+  const { problems, warnings, notes = [] } = lint(raw, { config, motion: motionShots(file, root), speech, root, file })
   for (const w of warnings) console.log(`warning: ${w}`)
+  for (const n of notes) console.log(`note: ${n}`)
   if (!problems.length) {
     // warnings only: beats that cross an unsafe span of their recording (guard 8)
     const ranges = join(config.paths.output, 'verify', 'safe-ranges.json')
@@ -170,8 +176,15 @@ async function runVerifyCmd(args) {
   if (!ok) process.exit(1)
 }
 
-// The focus renders the timeline uses with --focus: beat index -> media key and file.
+// The focus renders the timeline uses with --focus: beat index -> media key and file, or { file, inSec } for a Short render.
 function focusMedia(ctx) {
+  // a Short with a current render of its Short shot plays that one render, beat by beat
+  const short = shortRender(ctx)
+  if (short?.focus) {
+    console.log(`  the Short plays ${short.file}, one clip a beat`)
+    return short.focus
+  }
+  if (short) console.log(`  the Short render of ${short.shot.name} is ${short.file ? 'not current' : 'not made yet'}: run yt motion render on the Short's motion.json; until then each beat plays its own render`)
   const cut = readCut(ctx.raw, { config: ctx.config })
   const media = {}
   const stale = []
@@ -295,10 +308,12 @@ async function runPruneCmd(args) {
   try { process.exitCode = await (await import('./prune-resolve.mjs')).main(args, { root, config }) } catch (e) { fail(e.message) }
 }
 
-function runHonesty(args) {
+async function runHonesty(args) {
   const { root, config, file, raw } = context(args)
   const shots = motionShots(file, root)
-  const ocrByBeat = verifiedText(config, file)
+  // a portrait cut (a Short) is checked against the text of its vertical renders, not the 16:9 source (lib/render-text.mjs)
+  const portrait = (raw.height ?? config.timeline.height) > (raw.width ?? config.timeline.width)
+  const ocrByBeat = portrait ? { ...(verifiedText(config, file) ?? {}), ...(await renderTextByBeat({ config, raw })) } : verifiedText(config, file)
   // footage dates are warnings: listed, never a failure here (the packaging check holds them before an upload)
   const up = join(root, 'packaging', 'upload.json')
   let description = null
@@ -311,20 +326,42 @@ function runHonesty(args) {
   // claims: contradictions fail, a number or name with no claim is a warning
   const claimed = runClaims(root, config, raw)
   for (const w of claimed.warnings) console.log(`warning: ${w}`)
-  report('honesty', [...honesty(raw, { config, shots }), ...linePicture(raw, { config, shots, ocrByBeat }), ...claimed.errors], file)
+  report('honesty', [...honesty(raw, { config, shots }), ...linePicture(raw, { config, shots, ocrByBeat, portrait }), ...claimed.errors], file)
+}
+
+// yt cut strip and yt cut review --copy: the storyboard strip and the phone look copy of a Short (lib/short-strip.mjs)
+async function runShortLook(kind, args) {
+  const ctx = context(args)
+  const { isRecording } = await import('../../hooks/lib/context.mjs')
+  const what = kind === 'strip' ? 'yt cut strip' : 'yt cut review --copy'
+  if (isRecording(ctx.config, ctx.root)) fail(`${what}: OBS is recording; this runs ffmpeg and would make the recording stutter. Run it after yt rec stop.`)
+  const { reviewCopy, strip } = await import('./lib/short-strip.mjs')
+  try {
+    if (kind === 'strip') {
+      const r = strip(ctx)
+      console.log(`yt cut strip: ${r.tiles} stills from ${r.preview}\n  ${r.png}\n  ${r.txt}`)
+    } else {
+      const r = reviewCopy(ctx)
+      console.log(`yt cut review --copy: ${r.out} (12 Mbps, from ${r.src})`)
+    }
+  } catch (e) {
+    fail(e.message.startsWith(what) ? e.message : `${what}: ${e.message}`)
+  }
 }
 
 const [sub, ...rest] = process.argv.slice(2)
 if (sub === 'lint') runLint(rest)
 else if (sub === 'story') runStory(rest)
 else if (sub === 'coverage') runCoverage(rest)
-else if (sub === 'honesty') runHonesty(rest)
+else if (sub === 'honesty') await runHonesty(rest)
 else if (sub === 'verify') await runVerifyCmd(rest)
 else if (sub === 'timeline') runTimelineCmd(rest)
 else if (sub === 'focus') await runFocusCmd(rest)
 else if (sub === 'beat') await runBeatCmd(rest)
 else if (sub === 'preview') await runPreviewCmd(rest)
+else if (sub === 'review' && rest.includes('--copy')) await runShortLook('copy', rest)
 else if (sub === 'review') { if (!(await (await import('./review.mjs')).runReview(context(rest), rest))) process.exit(1) }
+else if (sub === 'strip') await runShortLook('strip', rest)
 else if (sub === 'qa-batch') { if (!(await (await import('./qa-batch.mjs')).runBatch(context(rest.slice(1)), rest))) process.exit(1) }
 else if (sub === 'qa') await runQaCmd(rest)
 else if (sub === 'paper') {

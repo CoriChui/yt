@@ -12,12 +12,25 @@ export const REPO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'
 
 /**
  * The strip file of a scene (composition name, any case), or null when none is committed: `<scene>.hyperframes.json`, cut
- * from a render on the 06 stage.
+ * from a render on the 06 stage, or `<scene>.portrait.hyperframes.json` for a portrait cut.
  */
-export function stripFile(scene, { cfg = DEFAULT_QA, repo = REPO } = {}) {
-  const name = `${String(scene).toLowerCase()}.hyperframes.json`;
+export function stripFile(scene, { cfg = DEFAULT_QA, repo = REPO, portrait = false } = {}) {
+  const name = `${String(scene).toLowerCase()}${portrait ? '.portrait' : ''}.hyperframes.json`;
   const f = path.resolve(repo, cfg.look.refDir, name);
   return fs.existsSync(f) ? f : null;
+}
+
+/**
+ * The kit piece a Short beat is compared as: null for a footage beat (its picture is the recording) or a beat the Short shot
+ * does not draw, else short-counter, short-standin or short-type, in that order. footage: the set of footage beat numbers.
+ */
+export function pieceOf(shortShot, n, footage) {
+  const b = shortShot?.props?.beats?.[n];
+  if (!b || footage.has(n)) return null;
+  if (b.counter) return 'short-counter';
+  if (b.standIn) return 'short-standin';
+  if (b.type?.length) return 'short-type';
+  return null;
 }
 
 /** Reads a strip file into { scene, source, w, h, frames: [{ at, gray: Uint8Array }] }, or null when it is not a valid strip. */
@@ -38,7 +51,7 @@ export function cutStrip(video, { scene, source, frames = DEFAULT_QA.look.refFra
   const probe = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', video], { encoding: 'utf8' });
   const dur = Number(probe.stdout);
   if (!(dur > 0)) throw new Error(`cannot read the length of ${video}`);
-  const r = spawnSync('ffmpeg', ['-v', 'error', '-i', video, '-vf', `fps=${frames / dur},scale=${w}:${h}:flags=area,format=gray`, '-frames:v', String(frames), '-f', 'rawvideo', '-'], { maxBuffer: 256 * 1024 * 1024 });
+  const r = spawnSync('ffmpeg', ['-v', 'error', '-threads', '6', '-i', video, '-vf', `fps=${frames / dur},scale=${w}:${h}:flags=area,format=gray`, '-frames:v', String(frames), '-f', 'rawvideo', '-'], { maxBuffer: 256 * 1024 * 1024 });
   const n = w * h;
   const got = Math.floor(r.stdout.length / n);
   if (r.status !== 0 || got < 1) throw new Error(`ffmpeg gave no frames from ${video}`);
@@ -55,16 +68,20 @@ export function stripSheet(video, out, { frames = DEFAULT_QA.look.refFrames } = 
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const args = process.argv.slice(2);
-  const [video, scene, ...note] = args;
+  const all = process.argv.slice(2);
+  const portrait = all.includes('--portrait');
+  const [video, scene, ...note] = all.filter((a) => a !== '--portrait');
   if (!video || !scene || !note.length) {
-    console.error('usage: node tools/roughcut/lib/ref-strip.mjs <video> <scene> <where the video came from>');
+    console.error('usage: node tools/roughcut/lib/ref-strip.mjs [--portrait] <video> <scene> <where the video came from>');
     process.exit(2);
   }
-  const strip = cutStrip(video, { scene, source: note.join(' ') });
-  const dir = path.join(REPO, DEFAULT_QA.look.refDir);
+  // a portrait strip is read at the portrait shape (qaForCut): 36x64 for the default 64x36
+  const L = DEFAULT_QA.look;
+  const size = portrait ? { w: L.refH, h: L.refW } : { w: L.refW, h: L.refH };
+  const strip = cutStrip(video, { scene, source: note.join(' '), ...size });
+  const dir = path.join(REPO, L.refDir);
   fs.mkdirSync(dir, { recursive: true });
-  const base = path.join(dir, scene.toLowerCase() + '.hyperframes');
+  const base = path.join(dir, scene.toLowerCase() + (portrait ? '.portrait' : '') + '.hyperframes');
   fs.writeFileSync(`${base}.json`, JSON.stringify(strip) + '\n');
   stripSheet(video, `${base}.png`);
   console.log(`${base}.json (${strip.frames.length} frames)`);

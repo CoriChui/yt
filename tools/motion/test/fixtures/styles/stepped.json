@@ -1,0 +1,11 @@
+{
+  "name": "stepped (test fixture)",
+  "why": "a test fixture for the slam entrance and the climb exit; not a look anyone picked",
+  "face": { "family": "JetBrains Mono", "weight": 800, "advance": 0.6, "lineBox": 1.0, "capsOffset": 0.1 },
+  "palette": { "stage": "#0d0b12", "ink": "#ece8f4", "dim": "#4a4458", "accent": "#e98aff", "panel": "#1a1622", "line": "#2d2738", "pass": "#8fe39a", "fail": "#ff7a7a" },
+  "backdrop": { "centre": "#15121c", "edge": "#08070b" },
+  "entrance": "slam",
+  "exit": "climb",
+  "motion": { "clockFps": 12, "enterSec": 0.25, "exitSec": 0.17, "depthSec": 0.4, "counterSec": 2, "easeIn": "cubicIn", "easeOut": "expoOut", "punch": [1.08, 1.03, 1] },
+  "captions": { "size": 60, "weight": 800, "role": "accent", "plate": "panel" }
+}

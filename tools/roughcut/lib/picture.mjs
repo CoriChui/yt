@@ -20,14 +20,23 @@ export function namesIn(voice, ignore = []) {
   return [...new Set(out)]
 }
 
-export function linePicture(cut, { config, ocrByBeat = null, shots = [] }) {
+// portrait: a portrait cut, where ocrByBeat is the text of each reframed beat's vertical render (lib/render-text.mjs). There a
+// beat with a frame counts only numbersShown, its shot's text and its render's text: verify and fx.target were read on the
+// 16:9 source, and the crop may have cut them out. A reframed beat with no render (null) cannot be checked, which is an error.
+export function linePicture(cut, { config, ocrByBeat = null, shots = [], portrait = false }) {
   const where = rawPlacer(cut, config)
   const out = []
   const allowRes = numberAllowRes(config.story?.numberAllow)
   ;(cut.beats ?? []).forEach((b, i) => {
     const voice = String(b?.voice ?? '').trim()
     if (!voice) return
-    const shown = [...strings(b.numbersShown), ...strings(b.verify), ...strings(b.fx?.target), shotText(shots, i + 1), ocrByBeat?.[i + 1] ?? ''].join(' ')
+    const vertical = portrait && b.frame !== undefined
+    if (vertical && ocrByBeat?.[i + 1] === null) {
+      out.push(`${where(i)}: no vertical render to check the line against; run yt cut focus`)
+      return
+    }
+    const source = vertical ? [] : [...strings(b.verify), ...strings(b.fx?.target)]
+    const shown = [...strings(b.numbersShown), ...source, shotText(shots, i + 1), ocrByBeat?.[i + 1] ?? ''].join(' ')
     const shownNumbers = new Set(numbersIn(shown, { codes: true }))
     const numbers = [...new Set(numbersIn(withoutAllowed(voice, allowRes)))].filter(n => !shownNumbers.has(n))
     const lower = shown.toLowerCase()

@@ -76,6 +76,12 @@ Two more calls pass. `hyperframes telemetry disable` only saves the opt-out to `
 
 npm commands that only read stay allowed: `npm ls hyperframes`, `npm view hyperframes`, `npm why hyperframes`, `npm outdated`, and `npm ci`. Installing or updating the package by name (`npm install hyperframes@x`) is denied, and so is a call that names a version other than the pin (`npx hyperframes@latest`). To change the version, edit the pin in `tools/motion/package.json`, run `npm install` with no package name in `tools/motion`, then commit the lockfile. (`npm ci` refuses while the lockfile is out of step with the pin.) A render key holds the installed versions of hyperframes, gsap, three, postprocessing, n8ao and esbuild, and a render stops with "run npm ci in tools/motion" when one differs from its pin.
 
+### One render at a time, six threads
+
+Every video render holds one shared render lock, so two sessions never render at once (`tools/core/lib/render-lock.mjs`). The lock is a folder, `~/Movies/yt/_stage-sheet/shorts-motion/.render-lock`, or the one `YT_RENDER_LOCK` names. A shell script takes the same folder with `until mkdir <lock> 2>/dev/null; do sleep 15; done` and removes it after. Inside, `owner.json` says which process holds it, since when and for what. A render that finds the lock taken waits and prints one line a minute. A lock whose process is gone is taken over. A still takes no lock. When a shell already holds it (before `npm test` or a long build), set `YT_RENDER_LOCK_HELD=1` so the renders inside don't wait for it.
+
+HyperFrames runs its own ffmpeg with `-threads` set to every core. Our renders point it at `tools/motion/bin/ffmpeg-capped` (through `HYPERFRAMES_FFMPEG_PATH`), which turns any `-threads` over 6, or 0, into 6 and hands the rest to the real ffmpeg. `YT_FFMPEG_THREADS` changes the cap. An ffmpeg you named in `HYPERFRAMES_FFMPEG_PATH` yourself is the one the wrapper runs.
+
 The guard reads the command line. It can't see a call hidden in an interpreter string (`node -e "..."` that builds the command at run time), inside a script file, or in a command name made at run time. Don't write one: the renderer in `tools/motion/lib/hf.mjs` is the only caller.
 
 ## Brief for the editor agent

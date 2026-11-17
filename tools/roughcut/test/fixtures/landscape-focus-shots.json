@@ -1,0 +1,165 @@
+{
+  "out": "<dir>/Movies/f/focus",
+  "cut": "<dir>/cut.json",
+  "video": "<dir>",
+  "shots": [
+    {
+      "name": "S02-b8139380",
+      "composition": "Focus",
+      "engine": "hyperframes",
+      "props": {
+        "fit": {
+          "x": 0,
+          "y": 0,
+          "w": 1920,
+          "h": 1080
+        },
+        "rate": 1,
+        "seconds": 2,
+        "samples": [
+          {
+            "t": 0,
+            "target": {
+              "x": 138,
+              "y": 99,
+              "w": 653.9999999999999,
+              "h": 72
+            },
+            "seen": true,
+            "blur": [],
+            "hide": [],
+            "cam": {
+              "s": 1.68135593220339,
+              "tx": -124.4745762711866,
+              "ty": 0
+            }
+          },
+          {
+            "t": 0.5,
+            "target": {
+              "x": 138,
+              "y": 99,
+              "w": 708,
+              "h": 72
+            },
+            "seen": true,
+            "blur": [],
+            "hide": [],
+            "cam": {
+              "s": 1.68135593220339,
+              "tx": -124.4745762711866,
+              "ty": 0
+            }
+          },
+          {
+            "t": 1,
+            "target": {
+              "x": 138,
+              "y": 99,
+              "w": 708,
+              "h": 72
+            },
+            "seen": true,
+            "blur": [],
+            "hide": [],
+            "cam": {
+              "s": 1.68135593220339,
+              "tx": -124.4745762711866,
+              "ty": 0
+            }
+          },
+          {
+            "t": 1.5,
+            "target": {
+              "x": 138,
+              "y": 99,
+              "w": 708,
+              "h": 72
+            },
+            "seen": true,
+            "blur": [],
+            "hide": [],
+            "cam": {
+              "s": 1.68135593220339,
+              "tx": -124.4745762711866,
+              "ty": 0
+            }
+          }
+        ],
+        "spot": "match",
+        "kind": "pass",
+        "video": "file:<dir>/Movies/f/focus/src/S02-35294846.mp4"
+      }
+    },
+    {
+      "name": "S03-652ff503",
+      "composition": "Focus",
+      "engine": "hyperframes",
+      "props": {
+        "fit": {
+          "x": 0,
+          "y": 0,
+          "w": 1920,
+          "h": 1080
+        },
+        "rate": 1,
+        "seconds": 2,
+        "samples": [
+          {
+            "t": 0,
+            "target": {
+              "x": 138,
+              "y": 99,
+              "w": 708,
+              "h": 72
+            },
+            "seen": true,
+            "blur": [],
+            "hide": [],
+            "cam": null
+          },
+          {
+            "t": 0.5,
+            "target": {
+              "x": 138,
+              "y": 99,
+              "w": 708,
+              "h": 72
+            },
+            "seen": true,
+            "blur": [],
+            "hide": [],
+            "cam": null
+          },
+          {
+            "t": 1,
+            "target": {
+              "x": 138,
+              "y": 99,
+              "w": 708,
+              "h": 72
+            },
+            "seen": true,
+            "blur": [],
+            "hide": [],
+            "cam": null
+          },
+          {
+            "t": 1.5,
+            "target": {
+              "x": 138,
+              "y": 99,
+              "w": 605.9999999999999,
+              "h": 72
+            },
+            "seen": true,
+            "blur": [],
+            "hide": [],
+            "cam": null
+          }
+        ],
+        "video": "file:<dir>/Movies/f/focus/src/S03-e762abf4.mp4"
+      }
+    }
+  ]
+}

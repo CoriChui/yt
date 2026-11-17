@@ -8,6 +8,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync
 import { homedir, tmpdir } from 'node:os'
 import { dirname, join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { plainStyle } from '../../motion/test/helpers/styles.mjs'
 
 import { expandHome, loadConfig } from '../../core/lib/project.mjs'
 import { cutStampOf } from '../lib/stamp.mjs'
@@ -37,10 +38,11 @@ test('a Short build next to the long build changes none of the long video files'
   const dir = mkdtempSync(join(tmpdir(), 'yt-short-e2e-'))
   const base = join(dir, 'Movies')
   const out = join(base, 'tiny')
-  const clip = join(dir, 'clip.mp4')
+  mkdirSync(join(dir, 'raw'))
+  const clip = join(dir, 'raw', 'clip.mp4') // a Short plays only original recordings (under paths.raw)
   const ff = spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=320x180:rate=30:duration=6', '-f', 'lavfi', '-i', 'sine=f=440:d=6', '-shortest', '-pix_fmt', 'yuv420p', '-c:a', 'aac', clip])
   assert.equal(ff.status, 0, String(ff.stderr))
-  const video = { slug: 'tiny', title: 'Tiny', pitch: { id: 'p' }, paths: { outputBase: base } }
+  const video = { slug: 'tiny', title: 'Tiny', pitch: { id: 'p' }, paths: { outputBase: base }, shorts: { style: plainStyle() } }
   writeFileSync(join(dir, 'video.json'), JSON.stringify(video))
   const longRaw = { name: 'Tiny cut', fps: 30, width: 320, height: 180, media: { A: clip }, beats: [
     { label: 'Hook', src: 'A', in: 0, dur: 2 }, { label: 'Fail', src: 'A', in: 2, dur: 2 }, { label: 'Win', src: 'A', in: 4, dur: 2 },
@@ -50,8 +52,8 @@ test('a Short build next to the long build changes none of the long video files'
   writeFileSync(join(dir, 'shorts/demo/cut.json'), JSON.stringify({ name: 'Demo', fps: 30, width: 1080, height: 1920, media: { A: clip },
     short: { from: '../../cut.json', fromStamp: cutStampOf({ raw: longRaw, file: join(dir, 'cut.json'), root: dir }) },
     beats: [
-      { label: 'Hook', src: 'A', in: 0.5, dur: 1.5, hookEnd: true, voice: 'It worked on the first try.', from: { beat: 1, label: 'Hook' } },
-      { label: 'Win', src: 'A', in: 4, dur: 2, from: { beat: 3, label: 'Win' } },
+      { label: 'Hook', src: 'A', in: 0.5, dur: 1.5, hookEnd: true, voice: 'It worked on the first try.', from: { beat: 1, label: 'Hook' }, frame: { mode: 'crop', crop: [108, 0, 102, 180] } },
+      { label: 'Win', src: 'A', in: 4, dur: 2, from: { beat: 3, label: 'Win' }, frame: { mode: 'crop', crop: [108, 0, 102, 180] } },
     ] }))
   const cut = (...a) => {
     const r = spawnSync(process.execPath, [yt, 'cut', ...a], { cwd: dir, encoding: 'utf8', env: { ...process.env, YT_PROJECT: '' } })
@@ -74,7 +76,7 @@ test('a Short build next to the long build changes none of the long video files'
   // 2. the Short: lint, timeline, preview
   r = cut('lint', 'shorts/demo/cut.json')
   assert.equal(r.status, 0, r.all)
-  assert.equal((r.stdout.match(/no reframe yet/g) ?? []).length, 2, r.all)
+  assert.doesNotMatch(r.all, /needs frame/)
   r = cut('timeline', 'shorts/demo/cut.json')
   assert.equal(r.status, 0, r.all)
   r = cut('preview', 'shorts/demo/cut.json')

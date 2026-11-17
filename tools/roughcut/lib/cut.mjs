@@ -18,7 +18,9 @@
 // seconds, or "out" a timecode instead. "pad" (seconds, default 0) starts that much earlier, for
 // sources whose timecodes are approximate.
 
-import { expandHome } from '../../core/lib/project.mjs';
+import path from 'node:path';
+
+import { configRoot, expandHome } from '../../core/lib/project.mjs';
 import { readSfx } from '../../audio/lib/sfx.mjs';
 import { memeDir } from '../../meme/lib/vault.mjs';
 import { readMusic } from './music.mjs';
@@ -35,7 +37,7 @@ export { parseTime };
  * Throws one Error listing every problem found, each placed by beat number, label and timeline time.
  * The timeline size defaults to config.timeline.
  */
-export function readCut(cut, { config = null } = {}) {
+export function readCut(cut, { config = null, root = configRoot(config) } = {}) {
   const problems = [];
   const size = config?.timeline ?? { fps: 60, width: 3840, height: 2160 };
   const fps = cut.fps ?? size.fps;
@@ -46,7 +48,11 @@ export function readCut(cut, { config = null } = {}) {
   const media = {};
   for (const [k, p] of Object.entries(cut.media ?? {})) {
     if (typeof p !== 'string' || !p) problems.push(`media "${k}" needs a file path`);
-    else media[k] = expandHome(p);
+    else {
+      // a relative path is read against the video folder, the way Short lint reads it, never against the shell's folder
+      const e = expandHome(p);
+      media[k] = root && !path.isAbsolute(e) ? path.resolve(root, e) : e;
+    }
   }
   if (!Array.isArray(cut.beats) || !cut.beats.length) problems.push('beats must be a non-empty list');
   const screens = readScreens(cut.screens, media, problems);
@@ -72,6 +78,9 @@ export function readCut(cut, { config = null } = {}) {
     }
     // for `roughcut focus`: the push-in, spotlight and chips (see lib/focus.mjs); speed 0.5 = half speed
     if (b?.fx !== undefined) base.fx = b.fx;
+    // a portrait cut: how the recording fills the 9:16 frame (lib/reframe.mjs), and the one accent word of the beat's caption
+    if (b?.frame !== undefined) base.frame = b.frame;
+    if (typeof b?.emphasis === 'string') base.emphasis = b.emphasis;
     // a meme beat: the vault id of the meme it shows (yt meme)
     if (typeof b?.meme === 'string') base.meme = b.meme;
     // mute: the clip's own sound is not wanted (the timeline sets its volume to nothing, focus renders and previews carry none)
@@ -130,7 +139,8 @@ export function readCut(cut, { config = null } = {}) {
       else durSec = parseTime(b.dur, 'dur') + (parseTime(b.in, 'in') - inSec);
       if (!(durSec > 0)) throw new Error('out must come after in');
       // a beat on a screen source is a focus shot, so the clip is cropped and drawn on the backdrop (an empty fx asks for nothing else)
-      if (screens[b.src] && base.fx === undefined) base.fx = {};
+      // a reframed beat is a focus shot too (yt cut focus draws the window)
+      if ((screens[b.src] || base.frame !== undefined) && base.fx === undefined) base.fx = {};
       beats.push({ ...base, kind: 'clip', src: b.src, inSec, durSec, ...(terminals.includes(b.src) ? { terminal: true } : {}) });
     } catch (e) {
       problems.push(`${where}: ${e.message}`);

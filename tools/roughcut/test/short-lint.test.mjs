@@ -8,9 +8,11 @@ import { loadConfig } from '../../core/lib/project.mjs'
 import { listConfig } from '../../core/lib/short.mjs'
 import { lint } from '../lib/lint.mjs'
 import { cutStampOf } from '../lib/stamp.mjs'
+import { plainStyle } from '../../motion/test/helpers/styles.mjs'
+import { NO_STYLE } from '../../motion/lib/short-style.mjs'
 
 const base = loadConfig(null).config
-const lc = { ...base, paths: { ...base.paths, output: '/m/yt/tiny' } }
+const lc = { ...base, paths: { ...base.paths, output: '/m' }, shorts: { ...base.shorts, style: plainStyle() } }
 const longRaw = { name: 'Tiny cut', fps: 30, width: 320, height: 180, media: { A: '/m/a.mp4' }, beats: [
   { label: 'Hook', src: 'A', in: 10, dur: 6 },
   { label: 'Fail', src: 'A', in: 30, dur: 8, pad: 1 },
@@ -40,23 +42,66 @@ const good = (stamp) => ({
 })
 const problemsOf = (raw, s) => lint(raw, { config: s.sc, root: s.root, file: s.file }).problems.join('\n')
 
-test('a good Short lints with no problems and one reframe warning per footage beat', () => {
+test('a Short with no frame on its footage beats: one needs-frame problem per footage beat', () => {
   const s = setup()
   const r = lint(good(s.stamp), { config: s.sc, root: s.root, file: s.file })
-  assert.deepEqual(r.problems, [])
-  const reframe = r.warnings.filter(w => /no reframe yet/.test(w))
-  assert.equal(reframe.length, 3)
-  assert.match(reframe[0], /^beat 1 "Hook" at 0:00\.0.*: no reframe yet, so this 16:9 picture shows with bars in the 9:16 frame$/)
+  const need = r.problems.filter(w => /needs frame/.test(w))
+  assert.equal(need.length, 3)
+  assert.match(need[0], /^beat 1 "Hook" at 0:00\.0.*: a footage beat in a portrait cut needs frame \(follow, crop or stack\), or its 16:9 picture shows with bars$/)
+  assert.deepEqual(r.problems.filter(w => !/needs frame/.test(w)), [])
 })
 
-test('the exact-seconds check reads pad and out the same way readCut does', () => {
+test('a span past its long beat needs reach; pad and out are read the same way readCut does', () => {
   const s = setup()
   const b = good(s.stamp)
   b.beats[1].in = 28.9 // the long beat starts at 29 (in 30 minus pad 1)
-  assert.match(problemsOf(b, s), /beat 2 "Fail" at .*runs 28\.9 to 37 s of the recording, but long beat 2 used only 29 to 38 s \(a Short uses only the exact seconds the long cut used\)/)
+  assert.match(problemsOf(b, s), /beat 2 "Fail" at .*: this beat runs 28\.9 to 37 s of \/m\/a\.mp4, past long beat 2's 29 to 38 s; say which moment it shows in reach: \{ "moment": "\.\.\." \}/)
+  b.beats[1].reach = { moment: 'the crash, same take' }
+  assert.doesNotMatch(problemsOf(b, s), /reach/)
   const w = good(s.stamp)
   w.beats[2].dur = 10.5
-  assert.match(problemsOf(w, s), /beat 3 "Win" at .*exact seconds the long cut used/)
+  assert.match(problemsOf(w, s), /beat 3 "Win" at .*past long beat 3's/)
+  const inside = good(s.stamp)
+  assert.doesNotMatch(problemsOf(inside, s), /reach/)
+})
+
+test('another real recording of the same moment needs reach too', () => {
+  const s = setup()
+  const other = good(s.stamp)
+  other.media.B = '/m/yt/tiny/b.mp4'
+  other.beats[2].src = 'B'
+  assert.match(problemsOf(other, s), /beat 3 "Win" at .*: this beat plays \/m\/yt\/tiny\/b\.mp4, not long beat 3's \/m\/a\.mp4; say which moment it shows in reach: \{ "moment": "\.\.\." \}/)
+  other.beats[2].reach = { moment: 'the win, seen from the log' }
+  assert.doesNotMatch(problemsOf(other, s), /reach|not long beat/)
+})
+
+test('reach needs a moment in words', () => {
+  const s = setup()
+  const b = good(s.stamp)
+  b.beats[1].in = 20
+  b.beats[1].reach = { moment: '  ' }
+  assert.match(problemsOf(b, s), /beat 2 "Fail" at .*past long beat 2's/)
+})
+
+test('a Short keeps real order: from never goes back', () => {
+  const s = setup()
+  const back = good(s.stamp)
+  back.beats[2].from = { beat: 1, label: 'Hook' }
+  back.beats[2].in = 11
+  back.beats[2].dur = 4
+  assert.match(problemsOf(back, s), /beat 3 "Win" at .*: from goes back to long beat 1 after long beat 2; a Short keeps real order/)
+  const same = good(s.stamp)
+  same.beats[2] = { label: 'Fail 2', src: 'A', in: 31, dur: 3, from: { beat: 2, label: 'Fail' } }
+  assert.doesNotMatch(problemsOf(same, s), /real order/)
+})
+
+test('a Short plays only original recordings and renders from real code', () => {
+  const s = setup()
+  const b = good(s.stamp)
+  b.media.D = '/Users/someone/Downloads/clip.mp4'
+  b.beats[2].src = 'D'
+  b.beats[2].reach = { moment: 'the win' }
+  assert.match(problemsOf(b, s), /media "D" is \/Users\/someone\/Downloads\/clip\.mp4, outside .*the output folder; a Short uses only the original recordings and renders from real code/)
 })
 
 test('from must name the long beat as it is now, with footage, from the same file', () => {
@@ -73,7 +118,7 @@ test('from must name the long beat as it is now, with footage, from the same fil
   const other = good(s.stamp)
   other.media.B = '/m/b.mp4'
   other.beats[2].src = 'B'
-  assert.match(problemsOf(other, s), /beat 3 "Win" at .*: this beat plays \/m\/b\.mp4, but long beat 3 plays \/m\/a\.mp4/)
+  assert.match(problemsOf(other, s), /beat 3 "Win" at .*: this beat plays \/m\/b\.mp4, not long beat 3's \/m\/a\.mp4/)
   const none = good(s.stamp)
   delete none.beats[2].from
   assert.match(problemsOf(none, s), /beat 3 "Win" at .*: every footage beat of a Short needs from: \{ "beat": <long beat number>, "label": "<its label>" \}/)
@@ -115,7 +160,7 @@ test('a short object outside shorts/<name>/ is refused', () => {
 test('a moved long cut stamp is a warning, not a problem', () => {
   const s = setup()
   const r = lint(good('0'.repeat(64)), { config: s.sc, root: s.root, file: s.file })
-  assert.deepEqual(r.problems, [])
+  assert.deepEqual(r.problems.filter(p => !/needs frame/.test(p)), [])
   assert.match(r.warnings.join('\n'), /the long cut changed since this Short was planned \(stamp 00000000 then, [0-9a-f]{8} now\); check every from/)
 })
 
@@ -144,11 +189,11 @@ test('short.from must point at the long cut', () => {
   assert.match(problemsOf(b, s), /short\.from must be the long cut \.\.\/\.\.\/cut\.json \(/)
 })
 
-test('a portrait cut that is not a Short still gets the reframe warning', () => {
+test('a portrait cut that is not a Short still needs a frame on its footage', () => {
   const s = setup()
   const raw = { name: 'Tall', fps: 30, width: 1080, height: 1920, media: { A: '/m/a.mp4' }, beats: [{ label: 'One', src: 'A', in: 0, dur: 2 }] }
   const r = lint(raw, { config: lc, root: s.root, file: join(s.root, 'tall.json') })
-  assert.match(r.warnings.join('\n'), /beat 1 "One" at .*: no reframe yet/)
+  assert.match(r.problems.join('\n'), /beat 1 "One" at .*: a footage beat in a portrait cut needs frame/)
 })
 
 test('a long-video cut list lints exactly as before', () => {
@@ -176,4 +221,25 @@ test('a long cut that does not read says why', () => {
   const s = setup()
   writeFileSync(join(s.root, 'cut.json'), JSON.stringify({ ...longRaw, beats: [{ label: 'Hook', src: 'Z', in: 0, dur: 1 }] }))
   assert.match(problemsOf(good(s.stamp), s), /run yt cut lint on it first \(.*Z.*\)/)
+})
+
+test('a Short with no shorts.style is refused at lint with how to get one; a portrait list outside shorts/ is not', () => {
+  const s = setup()
+  const bare = { ...base, paths: { ...base.paths, output: '/m' } }
+  const sc = listConfig(bare, { root: s.root, file: s.file, exists: () => false })
+  const p = lint(good(s.stamp), { config: sc, root: s.root, file: s.file }).problems
+  assert.ok(p.includes(NO_STYLE), p.join('\n'))
+  const loose = join(s.root, 'portrait.json')
+  const raw = { ...good(s.stamp) }
+  delete raw.short
+  raw.beats = raw.beats.map(({ from, hookEnd, ...b }) => b)
+  assert.ok(!lint(raw, { config: bare, root: s.root, file: loose }).problems.includes(NO_STYLE))
+})
+
+test('a Short with a broken style names the style problem', () => {
+  const s = setup()
+  const bad = plainStyle()
+  bad.palette.ink = 'red'
+  const sc = listConfig({ ...lc, shorts: { ...lc.shorts, style: bad } }, { root: s.root, file: s.file, exists: () => false })
+  assert.match(lint(good(s.stamp), { config: sc, root: s.root, file: s.file }).problems.join('\n'), /\/shorts\/style\/palette\/ink must match pattern/)
 })

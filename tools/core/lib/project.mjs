@@ -116,7 +116,23 @@ export function loadConfig(root, { home = homedir(), lenient = false } = {}) {
   const merged = deepMerge(defaults, local)
   // Raw folders add to the defaults: a video's own list never drops voice/, casts/ or raw/ from protection.
   if (Array.isArray(local.paths?.raw)) merged.paths = { ...merged.paths, raw: [...new Set([...(defaults.paths?.raw ?? []), ...local.paths.raw])] }
-  return { config: expandPaths(merged, home), errors }
+  const config = expandPaths(merged, home)
+  setConfigRoot(config, root)
+  return { config, errors }
+}
+
+/**
+ * The video folder a config was loaded from, or null. It rides on the config as a hidden field, so the config prints,
+ * hashes and compares as before; readCut uses it to read a relative media path against the video folder.
+ */
+export function configRoot(config) {
+  return (config && Object.getOwnPropertyDescriptor(config, 'root')?.value) ?? null
+}
+
+/** Puts the hidden video folder on a config (loadConfig, and listConfig for a Short's copy). */
+export function setConfigRoot(config, root) {
+  if (config && root) Object.defineProperty(config, 'root', { value: root, enumerable: false, configurable: true })
+  return config
 }
 
 /** loadConfig for a command's entry: a ConfigError prints `<tool>: <the problems>` and exits 1; other errors are thrown. */

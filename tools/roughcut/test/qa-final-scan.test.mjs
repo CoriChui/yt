@@ -26,18 +26,18 @@ const ff = (args) => ffFixture(args);
  * A video folder with a two-beat cut (3 s each), the clip and a preview of both beats. The second half of
  * the preview is `loud` dB louder than the first when given. extra: more of video.json.
  */
-function project({ video = {}, cut = {}, beats = null, loud = 0, motion = null } = {}) {
+function project({ video = {}, cut = {}, beats = null, loud = 0, motion = null, size = '320x180' } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-gate-'));
   const out = path.join(root, 'out');
   fs.writeFileSync(path.join(root, 'video.json'), JSON.stringify({ slug: 'gate', title: 'Gate try', pitch: { id: '5a3c9e21-7b4d-4f10-9c2e-8d1f0a6b2c77' }, paths: { outputBase: out }, ...video }));
   const clip = path.join(root, 'clip.mp4');
-  ff(['-f', 'lavfi', '-i', 'mandelbrot=s=320x180:r=30,trim=duration=6', '-f', 'lavfi', '-i', 'sine=f=440:d=6', '-pix_fmt', 'yuv420p', '-shortest', clip]);
+  ff(['-f', 'lavfi', '-i', `mandelbrot=s=${size}:r=30,trim=duration=6`, '-f', 'lavfi', '-i', 'sine=f=440:d=6', '-pix_fmt', 'yuv420p', '-shortest', clip]);
   // a plain card, for the beats that stand for a motion graphic
   const card = path.join(root, 'card.mp4');
   ff(['-f', 'lavfi', '-i', 'color=c=0x1e1e2e:s=320x180:r=30:d=6', '-f', 'lavfi', '-i', 'sine=f=440:d=6', '-pix_fmt', 'yuv420p', '-shortest', card]);
   const prev = path.join(out, 'gate', 'preview');
   fs.mkdirSync(prev, { recursive: true });
-  ff(['-f', 'lavfi', '-i', 'mandelbrot=s=320x180:r=30,trim=duration=6', '-f', 'lavfi', '-i', 'sine=f=440:d=3', '-f', 'lavfi', '-i', 'sine=f=440:d=3',
+  ff(['-f', 'lavfi', '-i', `mandelbrot=s=${size}:r=30,trim=duration=6`, '-f', 'lavfi', '-i', 'sine=f=440:d=3', '-f', 'lavfi', '-i', 'sine=f=440:d=3',
     '-filter_complex', `[1:a]volume=-30dB[a];[2:a]volume=${-30 + loud}dB[b];[a][b]concat=n=2:v=0:a=1[o]`, '-map', '0:v', '-map', '[o]', '-pix_fmt', 'yuv420p', path.join(prev, 'cut-focus.mp4')]);
   const raw = {
     name: 'Gate try', fps: 30, width: 320, height: 180, media: { A: clip, G: card },
@@ -90,6 +90,18 @@ test('the final scan reads every frame and flags a model name, with the beat, th
   assert.ok(!hits[0].evidence.includes(MODEL), 'the model name itself is not in the message');
   assert.equal(r.ok, false);
   assert.ok(r.meta.finalScan.frames > 10);
+});
+
+test('the final scan reads a portrait preview: a private word on the vertical picture is flagged on its beat', { skip, timeout: 120000 }, async () => {
+  const p = project({ size: '180x320', cut: { width: 1080, height: 1920 }, beats: [
+    { scene: 'S1', label: 'One', src: 'A', in: 0, dur: 3, frame: { mode: 'follow' }, fx: { target: 'status' } },
+    { scene: 'S2', label: 'Two', src: 'A', in: 3, dur: 3, frame: { mode: 'crop', crop: [0, 0, 180, 320] } },
+  ] });
+  const r = await gate(p, { final: true }, `status ${MODEL} ok`);
+  const hits = final(r, 'model name');
+  assert.deepEqual(hits.map((f) => f.beat), [1, 2]);
+  assert.equal(hits[0].severity, 'error');
+  assert.equal(r.ok, false);
 });
 
 test('the final scan finds a title bar in footage, a clean frame passes, and a waiver cannot let a hit through', { skip, timeout: 120000 }, async () => {
@@ -146,4 +158,44 @@ test('both rules are known to the waiver check (which never lets a privacy rule 
     assert.ok(RULES.includes(r), r);
     assert.ok(skill.includes(`\`${r}\``), r);
   }
+});
+
+test('a portrait cut gets the Shorts rules: media outside raw is an error, a platform word in a corner a warning; a landscape cut gets neither', { skip, timeout: 120000 }, async () => {
+  const beats = [
+    { scene: 'S1', label: 'One', src: 'A', in: 0, dur: 3, frame: { mode: 'follow' }, fx: { target: 'status' } },
+    { scene: 'S2', label: 'Two', src: 'A', in: 3, dur: 3, frame: { mode: 'crop', crop: [0, 0, 180, 320] } },
+  ];
+  const p = project({ size: '180x320', cut: { width: 1080, height: 1920 }, beats });
+  const r = await gate(p, {}, 'made with TikTok');
+  const wm = r.flags.filter((f) => f.rule === 'shorts-no-watermark');
+  // both media files of the fixture sit in the video folder itself, not under raw/: the clip (beat 1 plays it) and the unused card
+  const errs = wm.filter((f) => f.severity === 'error');
+  assert.deepEqual(errs.map((f) => f.evidence.slice(0, 9)), ['media "A"', 'media "G"']);
+  assert.equal(errs[0].beat, 1);
+  assert.match(errs[0].evidence, /^media "A" is .*clip\.mp4, outside raw, casts, voice and the output folder/);
+  const corner = wm.filter((f) => f.severity === 'warn');
+  assert.ok(corner.length >= 2 && corner.every((f) => /^"tiktok" in the (top|bottom) (left|right) corner at [\d.]+ s: a platform's watermark\?$/.test(f.evidence)), JSON.stringify(corner.slice(0, 2)));
+  assert.deepEqual([...new Set(corner.map((f) => f.beat))], [1, 2]);
+  const wide = await gate(project(), {}, 'made with TikTok');
+  assert.deepEqual(wide.flags.filter((f) => f.rule.startsWith('shorts-')), []);
+});
+
+test('a portrait cut gets the phone rules through the gate: length, voice start, first frame, ends on the result; a review copy under 8 Mbps', { skip, timeout: 120000 }, async () => {
+  const beats = [
+    { scene: 'S1', label: 'One', src: 'A', in: 0, dur: 3, frame: { mode: 'crop', crop: [0, 0, 180, 320] } },
+    { scene: 'S2', label: 'Two', src: 'A', in: 3, dur: 3, shows: 'explain', frame: { mode: 'crop', crop: [0, 0, 180, 320] } },
+  ];
+  const p = project({ size: '180x320', cut: { width: 1080, height: 1920 }, beats });
+  // a review copy at a low bitrate
+  ff(['-f', 'lavfi', '-i', 'testsrc2=s=180x320:r=30:d=1', '-c:v', 'libx264', '-b:v', '200k', '-pix_fmt', 'yuv420p', path.join(p.out, 'review.mp4')]);
+  const r = await gate(p, {});
+  const by = (rule) => r.flags.filter((f) => f.rule === rule).map((f) => [f.beat, f.severity, f.evidence]);
+  assert.deepEqual(by('shorts-length'), [[1, 'error', 'the Short is 0:06.0; it runs 15 to 40 s']]);
+  assert.deepEqual(by('shorts-voice-start'), [[1, 'warn', 'no voice yet']]);
+  assert.deepEqual(by('shorts-ends-on-result'), [[2, 'error', 'the last beat shows explain; a Short ends on the result (built or shows: artifact)']]);
+  assert.deepEqual(by('shorts-first-frame').map((f) => f[1]), ['warn']);
+  assert.deepEqual(by('shorts-encode').map((f) => f[1]), ['error']);
+  assert.match(by('shorts-encode')[0][2], /^review\.mp4 is 0\.\d Mbps; a Short is at least 8$/);
+  // both beats are footage, so there is no stand-in run
+  assert.deepEqual(by('shorts-illustration-run'), []);
 });

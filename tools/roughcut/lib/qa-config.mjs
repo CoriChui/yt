@@ -3,6 +3,8 @@
 // to these, so the numbers live in one place and a test can call a check with no config.
 import fs from 'node:fs';
 
+import { wordSlot } from '../../motion/lib/short-style.mjs';
+
 const defaults = JSON.parse(fs.readFileSync(new URL('../../../config/defaults.json', import.meta.url), 'utf8'));
 
 export const DEFAULT_QA = defaults.qa;
@@ -25,8 +27,8 @@ const READ_SIZES = [['edgeText', 'w', 'h'], ['emptyStart', 'w', 'h'], ['emptyEnd
 
 /**
  * The qa settings for a cut of this frame: a copy with every preview and render read size reshaped by
- * readSize. A landscape frame gets the same values. The designed-scene reference strips (look.refW/refH)
- * stay as they are: their portrait strips come later.
+ * readSize. A landscape frame gets the same values. The designed-scene reference strips (look.refW/refH) stay as
+ * they are here; qaForCut reshapes them for a portrait cut.
  */
 export function qaForFrame(qa, frame) {
   const out = { ...qa };
@@ -36,4 +38,30 @@ export function qaForFrame(qa, frame) {
     out[key] = { ...qa[key], [wk]: s.w, [hk]: s.h };
   }
   return out;
+}
+
+/**
+ * The qa settings for a cut: qaForFrame, and on a portrait frame the caption zone is the kit's word slot (config
+ * shorts.kit.wordSlot, under the spine when the Short shot has one: opts.spine) as { top, bottom } shares of the height,
+ * and the reference strips are read at the portrait shape (refW/refH by readSize, refBlocks turned). A landscape cut gets
+ * exactly qaForFrame.
+ */
+export function qaForCut(config, frame, { spine = false } = {}) {
+  const out = qaForFrame(config.qa, frame);
+  if (!frame || frame.width >= frame.height) return out;
+  const slot = wordSlot(config.shorts.kit, { spine });
+  out.captionZone = { ...out.captionZone, top: slot.y0 / frame.height, bottom: slot.y1 / frame.height };
+  const L = config.qa.look;
+  const s = readSize({ w: L.refW, h: L.refH }, frame);
+  out.look = { ...L, refW: s.w, refH: s.h, refBlocks: [L.refBlocks[1], L.refBlocks[0]] };
+  return out;
+}
+
+/** The plan pixels of a frame against the 4K plan they were tuned on: 0.5 on 1080x1920, 1 on 3840x2160. */
+export const planScale = (frame) => Math.max(frame.width, frame.height) / 3840;
+
+/** qa.plan with every *Px threshold times planScale(frame). */
+export function scalePlan(plan, frame) {
+  const k = planScale(frame);
+  return Object.fromEntries(Object.entries(plan).map(([key, v]) => [key, /Px$/.test(key) && typeof v === 'number' ? v * k : v]));
 }

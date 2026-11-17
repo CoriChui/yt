@@ -54,7 +54,14 @@
         "additionalProperties": false
       }
     },
-    "terminals": { "type": "array", "items": { "type": "string", "minLength": 1 }, "description": "Media keys of terminal recordings. With resolve.lut.terminals on, the Resolve import sets the terminal-neutral LUT (tools/roughcut/lib/lut.mjs) on their clips only." },
+    "terminals": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Media keys of terminal recordings. With resolve.lut.terminals on, the Resolve import sets the terminal-neutral LUT (tools/roughcut/lib/lut.mjs) on their clips only."
+    },
     "mediaDates": {
       "type": "object",
       "additionalProperties": {
@@ -545,6 +552,275 @@
                 "minLength": 1
               }
             }
+          },
+          "reach": {
+            "type": "object",
+            "description": "In a Short: a span outside its from beat (another real recording of the moment, or seconds past the long beat) says which moment it shows.",
+            "required": [
+              "moment"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "moment": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "frame": {
+            "description": "In a portrait cut: how the recording fills the 9:16 frame (follow a target, a fixed crop, or a stack of two panels). Rects are in recording pixels.",
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "mode"
+                ],
+                "properties": {
+                  "mode": {
+                    "const": "follow"
+                  },
+                  "zoom": {
+                    "type": "number",
+                    "minimum": 1,
+                    "maximum": 3
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "mode",
+                  "crop"
+                ],
+                "properties": {
+                  "mode": {
+                    "const": "crop"
+                  },
+                  "crop": {
+                    "type": "array",
+                    "minItems": 4,
+                    "maxItems": 4,
+                    "items": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "description": "[x, y, w, h] in recording pixels; w and h even"
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "mode",
+                  "top",
+                  "bottom"
+                ],
+                "properties": {
+                  "mode": {
+                    "const": "stack"
+                  },
+                  "top": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "crop"
+                        ],
+                        "properties": {
+                          "crop": {
+                            "type": "array",
+                            "minItems": 4,
+                            "maxItems": 4,
+                            "items": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "description": "[x, y, w, h] in recording pixels; w and h even"
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "follow"
+                        ],
+                        "properties": {
+                          "follow": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "target": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "zoom": {
+                                "type": "number",
+                                "minimum": 1,
+                                "maximum": 3
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  "bottom": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "src",
+                          "in",
+                          "crop"
+                        ],
+                        "properties": {
+                          "src": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "in": {
+                            "type": [
+                              "string",
+                              "number"
+                            ]
+                          },
+                          "from": {
+                            "type": "object",
+                            "description": "In a Short: the long beat this beat comes from, by number and label.",
+                            "required": [
+                              "beat",
+                              "label"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "beat": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "label": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            }
+                          },
+                          "reach": {
+                            "type": "object",
+                            "description": "In a Short: a span outside its from beat (another real recording of the moment, or seconds past the long beat) says which moment it shows.",
+                            "required": [
+                              "moment"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "moment": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            }
+                          },
+                          "crop": {
+                            "type": "array",
+                            "minItems": 4,
+                            "maxItems": 4,
+                            "items": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "description": "[x, y, w, h] in recording pixels; w and h even"
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "src",
+                          "in",
+                          "follow"
+                        ],
+                        "properties": {
+                          "src": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "in": {
+                            "type": [
+                              "string",
+                              "number"
+                            ]
+                          },
+                          "from": {
+                            "type": "object",
+                            "description": "In a Short: the long beat this beat comes from, by number and label.",
+                            "required": [
+                              "beat",
+                              "label"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "beat": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "label": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            }
+                          },
+                          "reach": {
+                            "type": "object",
+                            "description": "In a Short: a span outside its from beat (another real recording of the moment, or seconds past the long beat) says which moment it shows.",
+                            "required": [
+                              "moment"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "moment": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            }
+                          },
+                          "follow": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "target": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "zoom": {
+                                "type": "number",
+                                "minimum": 1,
+                                "maximum": 3
+                              }
+                            },
+                            "required": [
+                              "target"
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  "apart": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            ]
+          },
+          "emphasis": {
+            "type": "string",
+            "minLength": 1,
+            "description": "In a Short: the one word of this beat's voice line drawn in the accent colour in its caption."
           }
         },
         "additionalProperties": false,

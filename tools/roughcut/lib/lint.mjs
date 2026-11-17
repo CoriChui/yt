@@ -173,10 +173,13 @@ export function lint(raw, { config, vault = null, motion = [], speech = null, mu
   const sound = soundCueChecks(raw, config, fps)
   problems.push(...sound.problems)
   const warnings = [...musicOverlapWarnings(raw, read, speech, config), ...shortTrackWarnings(read, musicFileSec), ...ownSoundWarnings(raw, rawPlacer(raw, config)), ...sound.warnings]
+  const notes = []
   if (root) {
-    const s = shortLint(raw, { config, root, file })
+    const s = shortLint(raw, { config, root, file, motion })
     problems.push(...s.problems)
     warnings.push(...s.warnings)
+    notes.push(...s.notes)
   }
-  return { problems: [...new Set(problems)], warnings }
+  // notes (a stack apart on purpose) are said, never counted as warnings; the key is there only when there is one
+  return { problems: [...new Set(problems)], warnings, ...(notes.length ? { notes } : {}) }
 }

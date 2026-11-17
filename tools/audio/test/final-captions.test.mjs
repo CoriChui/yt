@@ -125,3 +125,15 @@ test('yt audio captions writes config captions.srt from the timed voice, and lea
   assert.match(r.stderr, /beat 4 "Pause" at .*: its voice line changed since the voice was timed/)
   assert.ok(existsSync(join(root, 'captions.srt')))
 })
+
+test('the split and skipBeats options: the defaults give the same result, a skipped beat drops its words as a designed beat', () => {
+  const { raw, read, spans } = timed()
+  const plain = finalCaptions(WORDS, raw, read, spans, CFG)
+  assert.deepEqual(finalCaptions(WORDS, raw, read, spans, { ...CFG, skipBeats: new Set() }), plain)
+  const skip = finalCaptions(WORDS, raw, read, spans, { ...CFG, skipBeats: new Set([3]) })
+  const ring = skip.dropped.filter((w) => w.why === 'designed beat').map((w) => w.word)
+  assert.deepEqual(ring, ['When', 'it', 'reaches', 'zero,', 'it', 'rings', 'loudly.'])
+  assert.ok(skip.cues.every((c) => !c.lines.join(' ').includes('loudly')))
+  const one = finalCaptions(WORDS, raw, read, spans, { ...CFG, split: (ws) => ws.map((w) => ({ start: w.start, end: w.end, lines: [w.word] })) })
+  assert.equal(one.cues[0].lines.join(' '), 'It')
+})
