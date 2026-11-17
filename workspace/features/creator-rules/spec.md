@@ -32,7 +32,7 @@ The owner picked this approach on 2026-11-18 ("go with tiers by evidence"), over
 
 - Bloat. `AGENTS.md` loads in every session and every helper. If creator advice lands there, every session pays for it. Creator rules go into stage files that load only when that stage runs.
 - Warning fatigue. A warning that fires on most good cuts teaches everyone to ignore warnings. Each new check must be quiet on a clean fixture and must name the beat by timeline time and the fix.
-- Weak advice turned into law. A grade C or D rule never becomes a check.
+- Weak advice turned into law. A grade D rule never becomes a check. A grade C rule does only when the check is cheap and plainly right, and it stays a warning.
 - Rules that read as if we invented them. Every added line says where it came from (cluster id, grade).
 
 ## Constraints

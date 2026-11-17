@@ -290,6 +290,10 @@ test('titleStyleWarnings: all-caps words and an exclamation mark warn; short acr
   assert.match(packagingWarnings({ upload: { ...UPLOAD, title: 'My Agent Built a TIMER!', thumbnailText: 'IT RANG' }, config }).join('\n'), /title: "TIMER" in capitals.*R123/)
 })
 
+test('titleStyleWarnings: DOOM, WASM, MIDI and CHIP are allowed names', () => {
+  assert.deepEqual(titleStyleWarnings('title', 'DOOM in WASM with MIDI on a CHIP', config.packaging.candidates), [])
+})
+
 test('phoneSizeWarnings: words OCR cannot read at 320x180 warn; no OCR warns; no words is quiet', () => {
   assert.match(phoneSizeWarnings('IT RANG', { lines: ['IT'], problem: null })[0], /not read at phone size \(320x180\): RANG/)
   assert.deepEqual(phoneSizeWarnings('IT RANG', { lines: ['IT RANG'], problem: null }), [])

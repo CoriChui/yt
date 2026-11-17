@@ -12,13 +12,16 @@ const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 export function packagingRow({ candidates, hookPick, readings }, { folder }) {
   const latest = readings['7d'] ?? readings['48h'];
   const pick = candidates?.pick ?? null;
-  const titleAngle = candidates?.titles?.find((t) => t.text === latest.title)?.angle ?? null;
+  const titleAngle = candidates?.titles?.find((t) => t.text === latest.title)?.angle
+    ?? (pick ? candidates?.titles?.[pick.title - 1]?.angle : null) ?? null;
   const thumbnailWords = pick ? candidates?.thumbnails?.[pick.thumbnail - 1]?.words ?? null : null;
   const missing = [];
   if (!candidates) missing.push('packaging/candidates.json');
   if (!hookPick) missing.push('hook/pick.json');
   if (!readings['48h']) missing.push('measure/48h.json');
   if (!readings['7d']) missing.push('measure/7d.json');
+  if (candidates && titleAngle === null) missing.push('title angle');
+  const partial = latest.impressions?.partial === true;
   return {
     videoId: latest.videoId,
     folder,
@@ -27,8 +30,8 @@ export function packagingRow({ candidates, hookPick, readings }, { folder }) {
     thumbnailWords,
     hookFamily: hookPick?.family ?? null,
     lengthSec: num(latest.durationSec),
-    impressions: num(latest.impressions?.value),
-    ctr: num(latest.impressions?.ctr),
+    impressions: partial ? null : num(latest.impressions?.value),
+    ctr: partial ? null : num(latest.impressions?.ctr),
     averageViewPercentage: num(latest.averageViewPercentage),
     views48h: num(readings['48h']?.views),
     views7d: num(readings['7d']?.views),

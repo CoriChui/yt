@@ -39,3 +39,18 @@ test('mergePackagingRow keeps one line per video', () => {
   assert.equal(mergePackagingRow(once, { videoId: 'b', views7d: 2 }).trim().split('\n').length, 2)
   assert.throws(() => mergePackagingRow('{nope\n', { videoId: 'a' }), /line 1/)
 })
+
+test('a partial impressions reading is null, not a number', () => {
+  const partial = { ...R48, impressions: { value: 0, ctr: 0, partial: true } }
+  const row = packagingRow({ candidates: CANDIDATES, hookPick: null, readings: { '48h': partial, '7d': null } }, { folder: 'video' })
+  assert.deepEqual([row.impressions, row.ctr], [null, null])
+})
+
+test('a title that was edited falls back to the picked candidate angle; with no pick it is listed missing', () => {
+  const edited = { ...R7, title: 'I gave an agent one page (edited)' }
+  const row = packagingRow({ candidates: CANDIDATES, hookPick: null, readings: { '48h': null, '7d': edited } }, { folder: 'video' })
+  assert.equal(row.titleAngle, 'result')
+  const none = packagingRow({ candidates: { ...CANDIDATES, pick: null }, hookPick: null, readings: { '48h': null, '7d': edited } }, { folder: 'video' })
+  assert.equal(none.titleAngle, null)
+  assert.ok(none.missing.includes('title angle'))
+})

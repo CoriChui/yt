@@ -370,13 +370,22 @@ test('promise-first: past 20 s only artifact-first fires; a Short never gets it'
 });
 
 test('ending-phrase: ending words before the last story beat are a warning with the time', () => {
-  const r = analyzeStory(withVoice(1, 'To wrap up,'));
+  const c = withVoice(1, 'To wrap up,');
+  c.beats[3].dur = 40;
+  const r = analyzeStory(c);
   assert.equal(lvl(r, 'ending-phrase'), 'warn');
   assert.match(find(r, 'ending-phrase').detail, /"to wrap up" at 0:10/);
 });
 
 test('ending-phrase: on the last story beat, or after it, it is quiet', () => {
   assert.ok(!rules(analyzeStory(withVoice(3, 'In conclusion,'))).includes('ending-phrase'));
+});
+
+test('ending-phrase: a normal close before the final artifact shot is quiet', () => {
+  const c = withVoice(2, 'So, to wrap up: it works, mostly.');
+  assert.ok(!rules(analyzeStory(c)).includes('ending-phrase'));
+  c.beats[3].dur = 40;
+  assert.ok(!rules(analyzeStory(c)).includes('ending-phrase'), 'on the last peak beat it stays quiet even in a long cut');
 });
 
 const dense = 'Orchestration frameworks coordinate asynchronous processes automatically. '.repeat(12).trim();
@@ -407,10 +416,19 @@ test('reading-level: quiet under 50 spoken words and on a cut with no voice', ()
 const full = (cut) => analyze(cut, storyOptions(config));
 
 test('voice-stock: an em-dash or a stock phrase in a voice line is a warning at its time', () => {
-  const r = full(withVoice(1, 'It was a journey \u2014 truly.'));
+  const r = full(withVoice(1, 'It was a game-changer \u2014 truly.'));
   const f = r.findings.filter((x) => x.rule === 'voice-stock');
   assert.equal(f.length, 2);
   assert.ok(f.every((x) => x.level === 'warn' && /at 0:10/.test(x.detail)));
+});
+
+test('voice-stock: honest spoken words are skipped', () => {
+  assert.ok(!rules(full(withVoice(1, "It didn't run perfectly."))).includes('voice-stock'));
+});
+
+test('reading score measures letters only, not punctuation', () => {
+  const c = { story, beats: [clip({ voice: 'Mostly. Orange. Purple. Silver. '.repeat(15).trim(), dur: 60, peak: 'reveal', goal: true })] };
+  assert.equal(analyzeStory(c).findings.find((f) => f.rule === 'reading-level'), undefined);
 });
 
 test('voice-stock: "first try" is skipped on voice lines, and good() stays clean with the full options', () => {

@@ -356,9 +356,11 @@ export function analyzeStory(cut, { thresholds = {}, connectives = [], starts = 
 
   // 15 ending-phrase (R149): ending words tell viewers to leave, so they wait for the last story beat
   const lastStory = bs.findLast((b) => PEAKS.includes(b.peak) || b.shows === 'artifact');
-  if (lastStory) {
+  const lastPeak = bs.findLast((b) => b.peak);
+  if (lastStory && lastPeak) {
     for (const b of bs) {
       if (b.n >= lastStory.n) break;
+      if (b.n >= lastPeak.n || b.start + beatLen(b) > total - T.endingEarlySec) continue;
       for (const p of phraseHits(b.voice, endingPhrases)) add('ending-phrase', 'warn', `"${p}" at ${mmss(b.start)} comes before the last story beat at ${mmss(lastStory.start)}; save it for the end or cut it (R149)`, [b]);
     }
   }
@@ -375,7 +377,7 @@ export function analyzeStory(cut, { thresholds = {}, connectives = [], starts = 
     const lens = sentenceLens(v);
     const top = Math.max(0, ...lens);
     sentenceTotal += lens.length;
-    longWords += spokenTokens(v).filter((t) => t.length >= T.longWordLetters).length;
+    longWords += spokenTokens(v).filter((t) => t.replace(/[^\p{L}]/gu, '').length >= T.longWordLetters).length;
     longest.push({ b, top });
     if (top > T.sentenceWordsMax) add('long-sentence', 'warn', `a sentence of ${top} spoken words at ${mmss(b.start)}, wanted ${T.sentenceWordsMax} or fewer (R21); split it`, [b]);
   }

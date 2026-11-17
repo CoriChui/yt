@@ -19,7 +19,7 @@
     "thresholds": {
       "artifactShareWarn": 30, "artifactShareError": 20, "artifactFirstBy": 20, "goalBy": 30, "minPeaks": 3, "minPeakTypes": 2,
       "statusMaxWords": 5, "statusSentenceMaxWords": 4, "connectivesPer1000": 15, "plainFootageSec": 6, "endCardSec": 6,
-      "readBaseSec": 2, "readWordsPerSec": 3, "hookPhraseSec": 20, "promiseFirstBy": 10, "sentenceWordsMax": 25, "lixMax": 45, "readingMinWords": 50, "longWordLetters": 7
+      "readBaseSec": 2, "readWordsPerSec": 3, "hookPhraseSec": 20, "endingEarlySec": 30, "promiseFirstBy": 10, "sentenceWordsMax": 25, "lixMax": 45, "readingMinWords": 50, "longWordLetters": 7
     },
     "why": {
       "connectivesPer1000": "15 is a warning floor, not a target: comparable scripts run 25 to 35 per 1,000 words, and a higher floor would flag cuts the owner already approved (call of 2026-11-18)",
@@ -31,10 +31,11 @@
       "readingMinWords": "R21: under 50 spoken words a score is noise, so the check stays quiet",
       "longWordLetters": "R21: a word of 7 or more letters counts as long in the LIX score",
       "voiceStockSkip": "gap 9: the packaging stock list on voice lines, minus phrases an honest narration says ('the first try failed')",
-      "hookPhraseSec": "R15: the window is the 0:20 opening AGENTS.md already holds"
+      "hookPhraseSec": "R15: the window is the 0:20 opening AGENTS.md already holds",
+      "endingEarlySec": "R149: an ending phrase is early only when its beat ends more than 30 s before the cut ends and sits before the last peak"
     },
     "endingPhrases": ["to wrap up", "in conclusion", "to sum up", "in summary", "that's it for", "that's all for", "at the end of the day"],
-    "voiceStockSkip": ["first try"],
+    "voiceStockSkip": ["first try", "perfectly", "flawless", "fully automated", "the world of", "journey"],
     "hookPhrases": ["welcome back", "welcome to", "hey guys", "in this video", "like and subscribe", "don't forget to subscribe", "let's get started", "before we start", "before we begin"],
     "connectives": ["because", "but", "so", "then", "which"],
     "bannedWords": [],
@@ -243,7 +244,7 @@
     "titleMax": 60, "closeSec": 20, "privacyWordsFile": null,
     "vendorNames": ["OpenAI", "ChatGPT", "GPT", "Gemini", "Gemma", "Bard", "Copilot", "Codex", "DeepSeek", "Grok", "Llama", "Mistral", "Mixtral", "Qwen", "Perplexity", "Opus", "Sonnet", "Haiku", "Fable", "Midjourney", "DALL-E", "DALLE", "Stable Diffusion", "Imagen", "Ideogram", "Sora", "Veo", "Runway ML", "ElevenLabs", "Eleven Labs", "Murf", "Cursor AI", "Windsurf", "Devin", "Aider", "Replit", "Tabnine", "Codeium"],
     "candidates": {
-      "titles": 10, "thumbnails": 3, "sameShare": 0.7, "thumbnailWordsMax": 5, "thumbnailRepeatShare": 0.5, "capsMinLetters": 4, "capsAllow": ["HTML", "JSON", "HTTP", "YAML"],
+      "titles": 10, "thumbnails": 3, "sameShare": 0.7, "thumbnailWordsMax": 5, "thumbnailRepeatShare": 0.5, "capsMinLetters": 4, "capsAllow": ["HTML", "JSON", "HTTP", "YAML", "DOOM", "WASM", "MIDI", "CHIP"],
       "genericWords": ["ai", "agent", "agents", "model", "models", "tool", "tools", "generation", "generator", "video", "videos", "new", "best", "free", "make", "makes", "build", "builds"],
       "why": {
         "titles": "10 titles decided before recording let the angles compete (research of 2026-11-16)",
