@@ -36,4 +36,3 @@ subsPer1k:
   high: 4.6
   source: "net subscribers per 1,000 public views, 25th to 75th percentile across 76 channels, https://www.overseeros.com/blog/youtube-subscriber-conversion-rate"
   reason: "rough, from a general rule; replaced by the channel's own numbers after 2 videos"
-reportsDir: "~/Movies/yt/ideas"

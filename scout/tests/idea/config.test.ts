@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { homedir, tmpdir } from 'node:os';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loadIdeaConfig } from '../../src/idea/config.js';
 
@@ -35,8 +35,25 @@ describe('loadIdeaConfig', () => {
     expect(c.breakoutScale.reason).toMatch(/2026-11-11/);
     expect(c.decay.points[2]).toEqual([28, 1]);
   });
-  it('expands ~ in the reports folder', () => {
-    expect(loadIdeaConfig(SHIPPED).reportsDir).toBe(join(homedir(), 'Movies', 'yt', 'ideas'));
+  it('an explicit reportsDir wins, with ~ expanded', () => {
+    const f = variant((t) => `${t}\nreportsDir: "~/somewhere/ideas"\n`);
+    expect(loadIdeaConfig(f, '/h', 'story').reportsDir).toBe('/h/somewhere/ideas');
+  });
+  it('with no reportsDir, a channel reports into its own ideas folder', () => {
+    expect(loadIdeaConfig(SHIPPED, '/h', 'story').reportsDir).toBe('/h/Movies/yt/channels/story/ideas');
+    expect(loadIdeaConfig(SHIPPED, '/h', 'agent-devlog').reportsDir).toBe('/h/Movies/yt/channels/agent-devlog/ideas');
+  });
+  it('agent-devlog keeps the old folder while its own is absent and the old one exists', () => {
+    const home = mkdtempSync(join(tmpdir(), 'idea-home-'));
+    try {
+      mkdirSync(join(home, 'Movies', 'yt', 'ideas'), { recursive: true });
+      expect(loadIdeaConfig(SHIPPED, home, 'agent-devlog').reportsDir).toBe(join(home, 'Movies', 'yt', 'ideas'));
+      expect(loadIdeaConfig(SHIPPED, home, 'story').reportsDir).toBe(join(home, 'Movies', 'yt', 'channels', 'story', 'ideas'));
+      mkdirSync(join(home, 'Movies', 'yt', 'channels', 'agent-devlog', 'ideas'), { recursive: true });
+      expect(loadIdeaConfig(SHIPPED, home, 'agent-devlog').reportsDir).toBe(join(home, 'Movies', 'yt', 'channels', 'agent-devlog', 'ideas'));
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
   });
   it('refuses weights that do not add up to 100', () => {
     const f = variant((t) => t.replace('demand:      { weight: 20', 'demand:      { weight: 21'));

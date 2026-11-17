@@ -1,8 +1,8 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { parse } from 'yaml';
-import { configFile } from '../channel.js';
+import { DEFAULT_CHANNEL, activeChannel, configFile } from '../channel.js';
 import type { PartKey, StrangerKey } from './types.js';
 
 /** The idea score's numbers (the channel's idea.yaml). Every one carries the reason it is set that way. */
@@ -35,7 +35,17 @@ const hasReason = (v: unknown) => typeof (v as { reason?: unknown })?.reason ===
 /** The active channel's idea.yaml. */
 export const defaultIdeaConfig = (): string => configFile('idea');
 
-export function loadIdeaConfig(file = defaultIdeaConfig(), home = homedir()): IdeaConfig {
+/**
+ * Where a channel's idea reports go when idea.yaml has no reportsDir: its own ideas folder, the same one
+ * `yt channel path ideas` prints. Agent Devlog keeps the old shared folder while its own is absent and the old one exists.
+ */
+export function defaultReportsDir(channel: string, home = homedir()): string {
+  const own = join(home, 'Movies', 'yt', 'channels', channel, 'ideas');
+  const old = join(home, 'Movies', 'yt', 'ideas');
+  return channel === DEFAULT_CHANNEL && !existsSync(own) && existsSync(old) ? old : own;
+}
+
+export function loadIdeaConfig(file = defaultIdeaConfig(), home = homedir(), channel = activeChannel().id): IdeaConfig {
   const c = parse(readFileSync(file, 'utf8')) as IdeaConfig;
   for (const k of PARTS) {
     const w = c.weights?.[k];
@@ -53,7 +63,7 @@ export function loadIdeaConfig(file = defaultIdeaConfig(), home = homedir()): Id
   if (total !== 100) throw new Error(`${file}: weights add up to ${total}, not 100`);
   const code = PARTS.filter((k) => c.weights[k].kind === 'code').reduce((s, k) => s + c.weights[k].weight, 0);
   if (code < MIN_CODE) throw new Error(`${file}: code parts carry ${code}, at least ${MIN_CODE} needed`);
-  const dir = String(c.reportsDir ?? '~/Movies/yt/ideas');
+  const dir = c.reportsDir === undefined ? defaultReportsDir(channel, home) : String(c.reportsDir);
   c.reportsDir = dir === '~' ? home : dir.startsWith('~/') ? join(home, dir.slice(2)) : dir;
   return c;
 }

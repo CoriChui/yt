@@ -97,4 +97,4 @@ For each idea, write `idea.json` in a scratch folder outside the repo:
 - Never say "likely to succeed" or promise views. The outlook is a range, and the page says how sure it is.
 - A failed step stays failed on the page. Never fill a number in.
 - Never run the `dev`, `once`, `digest` or `weekly` recipes: they send messages or run unattended.
-- Nothing is published. The reports stay in the folder `reportsDir` names in the channel's `idea.yaml`.
+- Nothing is published. The reports stay in the channel's ideas folder (`$(yt channel path ideas)`).

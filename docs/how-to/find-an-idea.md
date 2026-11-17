@@ -43,7 +43,7 @@ It is a range, not a promise. Search results favour videos that did well, so the
 
 ## Where things go
 
-- Reports: `<reports folder>/<date>-<slug>/report.html` (your local date), with `evidence.json`, `judge.json` and `scored.json` next to them. The reports folder is `reportsDir` in the channel's `idea.yaml`. Compare pages go in `<reports folder>/<date>-compare-<time>/`.
+- Reports: `<reports folder>/<date>-<slug>/report.html` (your local date), with `evidence.json`, `judge.json` and `scored.json` next to them. The reports folder is the channel's ideas folder (`yt channel path ideas`). Agent Devlog keeps using the old shared folder until its own exists. A `reportsDir` line in `idea.yaml` overrides both. Compare pages go in `<reports folder>/<date>-compare-<time>/`.
 - Every scored idea is saved as a scout pitch, so `/yt:verdict`, `/yt:start` and `yt shipped` work as before. The alternatives are the exception: they are scored without saving, so the scout's digest does not fill up with them. Take one and it is saved then.
 - Gathering an idea again moves its old `judge.json` to `judge.old.json`, since it judged other evidence. The scorer runs again.
 - The forecast ledger is `scout/data/forecasts.jsonl`, and it is not committed. Every score is frozen there, with a version of the numbers it used (any weight or threshold change, including the competition minimum, the staleness days, the breakout factor and the generic-word list, gives a new version). `/yt:verdict <id> taken` marks the pick, and undoing that verdict unmarks it.
