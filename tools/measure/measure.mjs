@@ -25,6 +25,7 @@ import { fmtTimeline } from '../roughcut/lib/timeline.mjs';
 import { scoutArgsError } from '../yt/lib/dispatch.mjs';
 import { findingsOf, formatProposals, mergeNotes, proposalsFrom, readNotes } from './lib/proposals.mjs';
 import { buildReading, LABELS, labelFor, videoIdOf } from './lib/retention.mjs';
+import { DEFAULT_CHANNEL, channelPaths, warnLegacyPaths } from '../core/lib/channel.mjs';
 import { mergePackagingRow, packagingRow } from './lib/ledger.mjs';
 import { ledgerRow, mergeRow, rankLines, rankOf, rankTable, readRows, yearCheck } from './lib/rank.mjs';
 
@@ -99,7 +100,14 @@ function propose({ root, config }) {
   console.log(`wrote measure/proposals.md; config is not changed: the owner says yes to each proposal`);
 }
 
-const ranksFile = (config) => path.join(config.paths.outputBase, 'measure-ranks.jsonl');
+const channelOf = (config) => config.channel?.id ?? DEFAULT_CHANNEL;
+/** One channel data path (ranks or ledger), saying once on stderr when it is still the old one. */
+function dataPath(config, key) {
+  const paths = channelPaths(config);
+  warnLegacyPaths(paths, undefined, [key]);
+  return paths[key];
+}
+const ranksFile = (config) => dataPath(config, 'ranks');
 
 /** The ledger text, or '' when there is no file yet. A bad line stops the command, naming it. */
 function readLedger(config) {
@@ -120,8 +128,8 @@ function rank({ config }) {
     console.log(`no readings in ${file} yet: the ledger starts with the first video measured`);
     return;
   }
-  for (const line of rankTable(rows, config.measure.rank)) console.log(line);
-  const year = yearCheck(rows, config.measure.rank, new Date());
+  for (const line of rankTable(rows, config.measure.rank, channelOf(config))) console.log(line);
+  const year = yearCheck(rows, config.measure.rank, new Date(), channelOf(config));
   if (year) console.log(year);
 }
 
@@ -138,8 +146,8 @@ function packagingLedger({ root, config }) {
   };
   const readings = { '48h': read('measure/48h.json'), '7d': read('measure/7d.json') };
   if (!readings['48h'] && !readings['7d']) fail('measure', 'no measure/48h.json or measure/7d.json: run yt measure first');
-  const row = packagingRow({ candidates: read('packaging/candidates.json'), hookPick: read('hook/pick.json'), readings }, { folder: path.basename(root) });
-  const file = path.join(config.paths.outputBase, 'packaging-ledger.jsonl');
+  const row = packagingRow({ candidates: read('packaging/candidates.json'), hookPick: read('hook/pick.json'), readings }, { folder: path.basename(root), channel: channelOf(config) });
+  const file = dataPath(config, 'ledger');
   let text = '';
   try {
     text = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
@@ -214,13 +222,13 @@ function measure(ctx, argv) {
   for (const w of reading.warnings) console.log(`  warning: ${w}`);
   console.log(`${replaced ? 'replaced' : 'wrote'} measure/${reading.label}.json`);
   // where this video ranks among the channel's own earlier long videos at this label; the ledger is shared by every video
-  const ledger = mergeRow(readLedger(config), ledgerRow(reading, { folder: path.basename(root), format: config.format ?? null }));
+  const ledger = mergeRow(readLedger(config), ledgerRow(reading, { folder: path.basename(root), format: config.format ?? null, channel: channelOf(config) }));
   fs.mkdirSync(path.dirname(ranksFile(config)), { recursive: true });
   fs.writeFileSync(ranksFile(config), ledger);
   const rows = readRows(ledger);
   const mine = rows.find((r) => r.videoId === reading.videoId && r.label === reading.label);
   for (const line of rankLines(mine, rankOf(mine, rows, config.measure.rank), config.measure.rank)) console.log(`  ${line}`);
-  const year = yearCheck(rows, config.measure.rank, new Date());
+  const year = yearCheck(rows, config.measure.rank, new Date(), channelOf(config));
   if (year) console.log(`  ${year}`);
   // the findings, for yt measure propose across videos; only when the beats line up with the upload
   if (Math.abs(reading.durationSec - reading.cutSec) > 1) {

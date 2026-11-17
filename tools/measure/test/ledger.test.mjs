@@ -15,7 +15,7 @@ const CANDIDATES = {
 
 test('packagingRow joins the pick, the hook family and the readings', () => {
   const row = packagingRow({ candidates: CANDIDATES, hookPick: { family: 'mystery' }, readings: { '48h': R48, '7d': R7 } }, { folder: 'video' })
-  assert.deepEqual(row, { videoId: 'abcdefghijk', folder: 'video', title: R48.title, titleAngle: 'result', thumbnailWords: 'IT RANG', hookFamily: 'mystery', lengthSec: 512, impressions: 15000, ctr: 0.061, averageViewPercentage: 38.5, views48h: 300, views7d: 1200, missing: [] })
+  assert.deepEqual(row, { videoId: 'abcdefghijk', folder: 'video', channel: 'agent-devlog', title: R48.title, titleAngle: 'result', thumbnailWords: 'IT RANG', hookFamily: 'mystery', lengthSec: 512, impressions: 15000, ctr: 0.061, averageViewPercentage: 38.5, views48h: 300, views7d: 1200, missing: [] })
 })
 
 test('only the 48 h reading and no hook pick: nulls and a missing list', () => {
@@ -53,4 +53,10 @@ test('a title that was edited falls back to the picked candidate angle; with no 
   const none = packagingRow({ candidates: { ...CANDIDATES, pick: null }, hookPick: null, readings: { '48h': null, '7d': edited } }, { folder: 'video' })
   assert.equal(none.titleAngle, null)
   assert.ok(none.missing.includes('title angle'))
+})
+
+test('packagingRow tags the channel, agent-devlog by default', () => {
+  const args = { candidates: CANDIDATES, hookPick: null, readings: { '48h': R48, '7d': R7 } }
+  assert.equal(packagingRow(args, { folder: 'v' }).channel, 'agent-devlog')
+  assert.equal(packagingRow(args, { folder: 'v', channel: 'story' }).channel, 'story')
 })

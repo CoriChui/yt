@@ -1,6 +1,6 @@
 // Channel profiles: one folder per channel under channels/, each with a config.json that sits between
 // config/defaults.json and a video's own video.json. No channel named means the default one.
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { FOUNDATION_ROOT } from './foundation.mjs'
 import { validate } from './validate.mjs'
@@ -48,3 +48,62 @@ export function loadChannelLayer(id, { foundationRoot = FOUNDATION_ROOT } = {}) 
   const errors = validate('channel', layer).map(m => m.replace(/^channel\.json: /, `${file}: `))
   return { layer: errors.length ? {} : layer, errors }
 }
+
+/** True for a folder with no entries or a file of zero bytes. */
+function isEmptyPath(p) {
+  const st = statSync(p)
+  return st.isDirectory() ? readdirSync(p).length === 0 : st.size === 0
+}
+
+/**
+ * Where one channel keeps its data. A new path wins when it exists and holds something. For agent-devlog only, an old
+ * path that exists is used instead (until `yt channel migrate agent-devlog` moves the data). Any other channel never
+ * falls back. `legacy` lists the keys that resolved to old paths. Pass `exists`, `isEmpty` and `foundationRoot` in tests.
+ */
+export function channelPaths(config, { exists = existsSync, isEmpty = isEmptyPath, foundationRoot = FOUNDATION_ROOT } = {}) {
+  const id = config.channel?.id ?? DEFAULT_CHANNEL
+  const own = config.channel?.paths ?? {}
+  const base = config.paths.outputBase
+  const dir = join(foundationRoot, 'channels', id)
+  const news = {
+    ideas: own.ideas ?? join(base, 'channels', id, 'ideas'),
+    brand: own.brand ?? join(base, 'channels', id, 'brand'),
+    ledger: own.ledger ?? join(base, 'channels', id, 'packaging-ledger.jsonl'),
+    ranks: own.ranks ?? join(base, 'channels', id, 'measure-ranks.jsonl'),
+    profile: join(dir, 'profile.md'),
+    scoutConfig: join(dir, 'scout'),
+    scoutData: join(foundationRoot, 'scout', 'data', id),
+  }
+  const olds = {
+    ideas: join(base, 'ideas'),
+    brand: join(base, 'brand'),
+    ledger: join(base, 'packaging-ledger.jsonl'),
+    ranks: join(base, 'measure-ranks.jsonl'),
+    profile: join(foundationRoot, 'scout', 'config', 'channel.md'),
+    scoutConfig: join(foundationRoot, 'scout', 'config'),
+    scoutData: join(foundationRoot, 'scout', 'data'),
+  }
+  const used = (p) => exists(p) && !isEmpty(p)
+  const out = { legacy: [] }
+  for (const key of Object.keys(news)) {
+    if (id === DEFAULT_CHANNEL && !used(news[key]) && exists(olds[key])) {
+      out[key] = olds[key]
+      out.legacy.push(key)
+    } else out[key] = news[key]
+  }
+  return out
+}
+
+const warned = new Set()
+/** Print "using the old <key> path" to stderr, once per key per run, for the legacy keys of a channelPaths result that the caller uses (all of them when `only` is not given). */
+export function warnLegacyPaths(paths, write = (line) => console.error(line), only = null) {
+  for (const key of paths.legacy) {
+    if (only && !only.includes(key)) continue
+    if (warned.has(key)) continue
+    warned.add(key)
+    write(`using the old ${key} path ${paths[key]}: run yt channel migrate agent-devlog to move it`)
+  }
+}
+
+/** The channel a ledger row belongs to; rows written before channels existed are agent-devlog's. */
+export const rowChannel = (row) => row?.channel ?? DEFAULT_CHANNEL

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import { loadConfig } from '../../core/lib/project.mjs'
+import { rowChannel } from '../../core/lib/channel.mjs'
 import { ledgerRow, mergeRow, rankLines, rankOf, rankTable, readRows, yearCheck } from '../lib/rank.mjs'
 
 const rank = loadConfig(null).config.measure.rank
@@ -16,7 +17,7 @@ const mine = (over = {}) => row({ publishedAt: '2026-06-01T10:00:00Z', ...over }
 
 test('ledgerRow keeps the fields of a reading and the folder and format', () => {
   const r = ledgerRow({ videoId: 'abcdefghijk', label: '48h', views: 420, takenAt: 't', publishedAt: 'p', durationSec: 300, extra: 1 }, { folder: 'video', format: 'ai-builds-breaks' })
-  assert.deepEqual(r, { videoId: 'abcdefghijk', folder: 'video', format: 'ai-builds-breaks', label: '48h', views: 420, takenAt: 't', publishedAt: 'p', durationSec: 300 })
+  assert.deepEqual(r, { videoId: 'abcdefghijk', folder: 'video', format: 'ai-builds-breaks', channel: 'agent-devlog', label: '48h', views: 420, takenAt: 't', publishedAt: 'p', durationSec: 300 })
   const bare = ledgerRow({ videoId: 'abcdefghijk', label: '48h' }, { folder: 'v' })
   assert.deepEqual([bare.format, bare.views, bare.publishedAt, bare.durationSec], [null, null, null, null])
 })
@@ -154,4 +155,46 @@ test('3x our own median is an outlier, 5x is still the breakout', () => {
   assert.match(rankTable([...rows, at3], rank).join('\n'), /outlier/)
   const at5 = mine({ views: 500 })
   assert.ok(!rankLines(at5, rankOf(at5, [...rows, at5], rank), rank).some(l => /^outlier:/.test(l)))
+})
+
+test('ledgerRow tags the channel, agent-devlog when none is given', () => {
+  assert.equal(ledgerRow({ videoId: 'abcdefghijk', label: '48h' }, { folder: 'v', channel: 'story' }).channel, 'story')
+  assert.equal(ledgerRow({ videoId: 'abcdefghijk', label: '48h' }, { folder: 'v' }).channel, 'agent-devlog')
+})
+
+test('rank is per channel: untagged rows count as agent-devlog, a story row starts from zero', () => {
+  const a1 = early(10), a2 = early(20)
+  const a3 = early(30, { channel: 'agent-devlog' })
+  const s1 = early(5000, { channel: 'story' })
+  const dev = mine({ views: 25, channel: 'agent-devlog' })
+  const story = mine({ views: 100, channel: 'story' })
+  const rows = [a1, a2, a3, s1, dev, story]
+  const d = rankOf(dev, rows, rank)
+  assert.deepEqual([d.status, d.of], ['ranked', 4])
+  const s = rankOf(story, rows, rank)
+  assert.deepEqual([s.status, s.have], ['too-few', 1])
+  const first = rankOf(story, [a1, a2, a3, story], rank)
+  assert.deepEqual([first.status, first.have], ['too-few', 0])
+  assert.deepEqual(rankLines(story, first, rank), ['no rank yet: first video of this channel'])
+  assert.deepEqual(rankLines(story, s, rank), ['no rank yet: 1 of 3 own long videos at 7d'])
+})
+
+test('rowChannel defaults an untagged row to agent-devlog', () => {
+  assert.equal(rowChannel({}), 'agent-devlog')
+  assert.equal(rowChannel({ channel: 'story' }), 'story')
+})
+
+test('rankTable and yearCheck take one channel and ignore the others', () => {
+  const peers = [early(100), early(200), early(300)]
+  const me = mine({ views: 250 })
+  const other = mine({ views: 99999, channel: 'story' })
+  const rows = [...peers, me, other]
+  const lines = rankTable(rows, rank, 'agent-devlog')
+  assert.ok(lines.some(l => l.includes(me.folder)))
+  assert.ok(!lines.some(l => l.includes(other.folder)))
+  assert.match(rankTable(rows, rank, 'story')[0], /no video is ranked yet/)
+  const big = mine({ views: 5000 })
+  const now = new Date('2027-08-01')
+  assert.equal(yearCheck([...peers, big, other], rank, now, 'agent-devlog'), null)
+  assert.match(yearCheck([...peers, big, other], rank, now, 'story'), /^12 months, no breakout/)
 })

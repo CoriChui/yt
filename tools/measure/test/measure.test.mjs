@@ -113,9 +113,9 @@ function folder() {
   chmodSync(bin, 0o755)
   const root = join(dir, 'video')
   mkdirSync(join(root, 'measure'), { recursive: true })
-  writeFileSync(join(root, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: '5a3c9e21' }, paths: { outputBase: join(dir, 'Movies') }, scout: { root: scout } }))
+  writeFileSync(join(root, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: '5a3c9e21' }, paths: { outputBase: join(dir, 'Movies', 'yt') }, scout: { root: scout } }))
   writeFileSync(join(root, 'cut.json'), JSON.stringify(CUT))
-  const run = (...a) => spawnSync(process.execPath, [yt, ...a], { cwd: root, encoding: 'utf8', env: { ...process.env, YT_PROJECT: '' } })
+  const run = (...a) => spawnSync(process.execPath, [yt, ...a], { cwd: root, encoding: 'utf8', env: { ...process.env, YT_PROJECT: '', HOME: dir } })
   return { dir, root, scout, run, calls: () => (existsSync(join(scout, 'calls.txt')) ? readFileSync(join(scout, 'calls.txt'), 'utf8') : '') }
 }
 
@@ -151,7 +151,7 @@ test('yt measure writes the dated reading with dips mapped to beats', () => {
   assert.match(r.stdout, /dip at 1:12\.0, beat 3 "Long log"/)
   assert.match(r.stdout, /impressions 4000 \(partial/)
   // the findings go to the notes for yt measure propose; reading again replaces them
-  const notes = () => readFileSync(join(f.dir, 'Movies', 'measure-notes.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l))
+  const notes = () => readFileSync(join(f.dir, 'Movies', 'yt', 'measure-notes.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l))
   assert.deepEqual(notes().map((n) => [n.video, n.label, n.type, n.at]), [['v', '48h', 'dip', '1:12.0'], ['v', '48h', 'replay', reading.replays[0].at]])
   assert.equal(f.run('measure', '--label', '48h').status, 0)
   assert.equal(notes().length, 2)
@@ -189,7 +189,7 @@ test('the drop at the end screen is an end drop: printed, kept out of the dips a
   const out = f.run('measure', '--label', '48h')
   assert.equal(out.status, 0, out.stderr)
   assert.match(out.stdout, /end drop at 4:5\d\.\d/)
-  const notes = readFileSync(join(f.dir, 'Movies', 'measure-notes.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l))
+  const notes = readFileSync(join(f.dir, 'Movies', 'yt', 'measure-notes.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l))
   assert.deepEqual(notes.filter((n) => n.type === 'dip').map((n) => n.at), ['1:12.0'])
 })
 
@@ -215,15 +215,16 @@ test('yt measure keeps the reading but notes no findings when the upload and the
   assert.equal(r.status, 0, r.stderr)
   assert.ok(existsSync(join(f.root, 'measure', '48h.json')))
   assert.match(r.stdout, /no findings noted/)
-  assert.ok(!existsSync(join(f.dir, 'Movies', 'measure-notes.jsonl')))
+  assert.ok(!existsSync(join(f.dir, 'Movies', 'yt', 'measure-notes.jsonl')))
 })
 
-// the shared ledger of readings: <outputBase>/measure-ranks.jsonl
-const ledgerPath = (f) => join(f.dir, 'Movies', 'measure-ranks.jsonl')
+// The ledger of readings. Each test has its own home, so the channel folder is new unless a test seeds the old file.
+const oldLedger = (f) => join(f.dir, 'Movies', 'yt', 'measure-ranks.jsonl')
+const ledgerPath = (f) => (existsSync(oldLedger(f)) ? oldLedger(f) : join(f.dir, 'Movies', 'yt', 'channels', 'agent-devlog', 'measure-ranks.jsonl'))
 const ledgerRows = (f) => readFileSync(ledgerPath(f), 'utf8').trim().split('\n').map((l) => JSON.parse(l))
 const seed = (f, rows) => {
-  mkdirSync(join(f.dir, 'Movies'), { recursive: true })
-  writeFileSync(ledgerPath(f), rows.map((r) => JSON.stringify({ folder: `old-${r.videoId}`, format: null, label: '48h', durationSec: 600, takenAt: '2026-10-05T00:00:00Z', publishedAt: '2026-10-01T10:00:00Z', ...r })).join('\n') + '\n')
+  mkdirSync(join(f.dir, 'Movies', 'yt'), { recursive: true })
+  writeFileSync(oldLedger(f), rows.map((r) => JSON.stringify({ folder: `old-${r.videoId}`, format: null, label: '48h', durationSec: 600, takenAt: '2026-10-05T00:00:00Z', publishedAt: '2026-10-01T10:00:00Z', ...r })).join('\n') + '\n')
 }
 const shippedAlready = (f) => writeFileSync(join(f.root, 'measure', 'shipped.json'), JSON.stringify({ videoId: 'abcdefghijk', at: '2026-11-08T10:00:00Z' }))
 
@@ -282,7 +283,7 @@ test('the rank lines print even when the upload and the cut differ and no findin
   const r = f.run('measure', '--label', '48h')
   assert.equal(r.status, 0, r.stderr)
   assert.match(r.stdout, /no findings noted/)
-  assert.match(r.stdout, /no rank yet: 0 of 3 own long videos at 48h/)
+  assert.match(r.stdout, /no rank yet: first video of this channel/)
 })
 
 test('yt measure rank prints the table and the 12-month line once', () => {
@@ -313,7 +314,7 @@ test('yt measure ledger writes one row to packaging-ledger.jsonl and a rerun rep
     thumbnails: [{ idea: 'a timer at zero', moment: 'planned:the ring', words: 'IT RANG' }],
     pick: { title: 1, thumbnail: 1, words: 'IT RANG', date: '2026-11-16' },
   }))
-  const file = join(f.dir, 'Movies', 'packaging-ledger.jsonl')
+  const file = join(f.dir, 'Movies', 'yt', 'channels', 'agent-devlog', 'packaging-ledger.jsonl')
   const first = f.run('measure', 'ledger')
   assert.equal(first.status, 0, first.stdout + first.stderr)
   assert.match(first.stdout, /missing: hook\/pick\.json/)
@@ -328,4 +329,15 @@ test('yt measure ledger with no reading at all says to run yt measure first', ()
   const r = f.run('measure', 'ledger')
   assert.equal(r.status, 1)
   assert.match(r.stderr, /no measure\/48h\.json or measure\/7d\.json: run yt measure first/)
+})
+
+test('an old ranks file prints the old-path line once on stderr and keeps stdout clean', () => {
+  const f = folder()
+  seed(f, [100, 110, 120, 130].map((views, i) => ({ videoId: `old0000000${i}`, views, label: '7d', publishedAt: `2020-0${i + 1}-01T10:00:00Z` })))
+  const r = f.run('measure', 'rank')
+  assert.equal(r.status, 0, r.stderr)
+  const lines = r.stderr.split('\n').filter((l) => /using the old/.test(l))
+  assert.equal(lines.length, 1)
+  assert.match(lines[0], /^using the old ranks path .*measure-ranks\.jsonl: run yt channel migrate agent-devlog to move it$/)
+  assert.doesNotMatch(r.stdout, /using the old/)
 })
