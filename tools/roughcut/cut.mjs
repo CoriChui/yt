@@ -10,6 +10,8 @@
 // yt cut preview [cut.json] [-o out.mp4] [--focus] [--height 1080] [--no-voice]     one watchable file of the whole cut; --height is the short side (a 9:16 cut is that wide); --no-voice leaves the voice track out (what yt voice booth plays)
 // yt cut preview <spec.json> [--no-voice]                    the sketch preview: a spec with "options" (not "beats") makes one page to choose between edit options
 // yt cut review [cut.json] [--port N] | --notes [--clear]    phone review notes on a local page, and the saved notes as one numbered batch
+// yt cut review --copy shorts/<name>/cut.json            the phone look copy of a Short: its preview at constant 12 Mbps, review.mp4
+// yt cut strip shorts/<name>/cut.json                     the storyboard strip of a Short: stills at 0, 0.5, 1, 2, 4, 8 s and each beat middle
 // yt cut qa-batch write|submit|fetch|read      bulk frame QA as a batch job (off by default, qa.batch.enabled)
 // yt cut qa [cut.json] [--changed | --beats 3,5] [--gate] [--final] [--baseline] [--preview file.mp4]   the QA gate; exit 1 when it is closed
 // yt cut install-resolve                                       installs the Resolve menu script
@@ -47,7 +49,7 @@ import { motionFileFor, motionListFor } from './lib/shot-beats.mjs'
 import { shortRender } from './lib/short-render.mjs'
 import { listConfig, shortOf } from '../core/lib/short.mjs'
 
-const USAGE = 'usage: yt cut lint|story|coverage|honesty|verify|focus|beat|timeline|preview|review|qa|qa-batch [cut.json] [options] | yt cut paper [cut.json] | yt cut install-resolve | yt cut probe-music [--measure [wav]] | yt cut prune-resolve [--keep N] [--apply] | yt cut calibrate-still [--labels file]'
+const USAGE = 'usage: yt cut lint|story|coverage|honesty|verify|focus|beat|timeline|preview|review|strip|qa|qa-batch [cut.json] [options] | yt cut paper [cut.json] | yt cut install-resolve | yt cut probe-music [--measure [wav]] | yt cut prune-resolve [--keep N] [--apply] | yt cut calibrate-still [--labels file]'
 
 function fail(msg, code = 1) {
   console.error(`yt cut: ${msg}`)
@@ -326,6 +328,26 @@ async function runHonesty(args) {
   report('honesty', [...honesty(raw, { config, shots }), ...linePicture(raw, { config, shots, ocrByBeat, portrait }), ...claimed.errors], file)
 }
 
+// yt cut strip and yt cut review --copy: the storyboard strip and the phone look copy of a Short (lib/short-strip.mjs)
+async function runShortLook(kind, args) {
+  const ctx = context(args)
+  const { isRecording } = await import('../../hooks/lib/context.mjs')
+  const what = kind === 'strip' ? 'yt cut strip' : 'yt cut review --copy'
+  if (isRecording(ctx.config, ctx.root)) fail(`${what}: OBS is recording; this runs ffmpeg and would make the recording stutter. Run it after yt rec stop.`)
+  const { reviewCopy, strip } = await import('./lib/short-strip.mjs')
+  try {
+    if (kind === 'strip') {
+      const r = strip(ctx)
+      console.log(`yt cut strip: ${r.tiles} stills from ${r.preview}\n  ${r.png}\n  ${r.txt}`)
+    } else {
+      const r = reviewCopy(ctx)
+      console.log(`yt cut review --copy: ${r.out} (12 Mbps, from ${r.src})`)
+    }
+  } catch (e) {
+    fail(e.message.startsWith(what) ? e.message : `${what}: ${e.message}`)
+  }
+}
+
 const [sub, ...rest] = process.argv.slice(2)
 if (sub === 'lint') runLint(rest)
 else if (sub === 'story') runStory(rest)
@@ -336,7 +358,9 @@ else if (sub === 'timeline') runTimelineCmd(rest)
 else if (sub === 'focus') await runFocusCmd(rest)
 else if (sub === 'beat') await runBeatCmd(rest)
 else if (sub === 'preview') await runPreviewCmd(rest)
+else if (sub === 'review' && rest.includes('--copy')) await runShortLook('copy', rest)
 else if (sub === 'review') { if (!(await (await import('./review.mjs')).runReview(context(rest), rest))) process.exit(1) }
+else if (sub === 'strip') await runShortLook('strip', rest)
 else if (sub === 'qa-batch') { if (!(await (await import('./qa-batch.mjs')).runBatch(context(rest.slice(1)), rest))) process.exit(1) }
 else if (sub === 'qa') await runQaCmd(rest)
 else if (sub === 'paper') {

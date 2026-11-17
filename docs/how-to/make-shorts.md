@@ -91,6 +91,17 @@ yt build shorts/<name>/cut.json --resolve
 
 `--resolve` imports the Short into the video's own Resolve project as a 1080x1920 timeline named `<long cut name> short <name> <date> <time>`, so it sorts next to the long video's timelines. It goes through a one-time import file and never touches the long video's `next-import.lua` (see [import-into-resolve.md](import-into-resolve.md#which-file-is-imported)). Run `yt cut install-resolve` once and restart Resolve before the first Short import.
 
+Two looks at a built Short, both from its preview:
+
+```
+yt cut strip shorts/<name>/cut.json
+yt cut review --copy shorts/<name>/cut.json
+```
+
+`yt cut strip` cuts stills at 0, 0.5, 1, 2, 4 and 8 s (the ones inside the Short) plus the middle of each beat, and tiles them into `strip.png` in the Short's output folder. `strip.txt` next to it names each tile's timeline time, beat and voice line. A beat middle within 0.1 s of a fixed still is one tile.
+
+`yt cut review --copy` writes `review.mp4` in the Short's output folder: the preview at a constant 12 Mbps with x264, so a phone shows the motion and the type the way the upload will. QA reads its bitrate. Plain `yt cut review` is still the phone notes page, for a Short as for the long cut. Both refuse while OBS records and on a list that is not a Short.
+
 `yt cut coverage` on a Short prints one line and passes. The owner's decisions in `scratchpad.md` belong to the long video and are covered by the long cut (`cut.json`), so a Short has nothing to map them to.
 
 ## Filling the 9:16 frame
