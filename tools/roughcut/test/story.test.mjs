@@ -407,7 +407,7 @@ test('reading-level: quiet under 50 spoken words and on a cut with no voice', ()
 const full = (cut) => analyze(cut, storyOptions(config));
 
 test('voice-stock: an em-dash or a stock phrase in a voice line is a warning at its time', () => {
-  const r = full(withVoice(1, 'It was a journey — truly.'));
+  const r = full(withVoice(1, 'It was a journey \u2014 truly.'));
   const f = r.findings.filter((x) => x.rule === 'voice-stock');
   assert.equal(f.length, 2);
   assert.ok(f.every((x) => x.level === 'warn' && /at 0:10/.test(x.detail)));

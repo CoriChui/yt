@@ -38,6 +38,8 @@
 
 ### Task 1: Connectives floor and thumbnail words agree
 
+**Status:** Built. Commit 450df0d.
+
 **Files:**
 - Modify: `config/defaults.json` (`story`)
 - Modify: `schema/video.schema.json` (`properties.story`)
@@ -96,6 +98,8 @@ git commit -m "Say connectives 15 is a floor and thumbnails carry 3 to 5 words"
 ```
 
 ### Task 2: The AGENTS.md brackets stay true
+
+**Status:** Built. Deviation: a `QA <words>` bracket may name a family of rules (`QA privacy` covers `privacy-leak`), the way a waiver does. Commit 05dc7b0.
 
 **Files:**
 - Modify: `tools/roughcut/lib/story.mjs` (new export `STORY_RULES`)
@@ -170,6 +174,8 @@ git commit -m "Test that every AGENTS.md bracket names a real command or rule"
 ## Tier 1: words in the right place
 
 ### Task 3: creator-rules.md from the audit
+
+**Status:** Built. R140 sits in Hook (not Idea), R20 and R103 in Cut (not Idea). Commit 56f4621.
 
 **Files:**
 - Create: `skills/story-principles/creator-rules.md`
@@ -246,6 +252,8 @@ git commit -m "Write the creator rules by stage, with grades, rejects and open t
 
 ### Task 4: Each stage reads its section; brief and channel get the lane
 
+**Status:** Built. Also fixed `packaging.md` step 2 from 3 to 6 words to 3 to 5. Commit 2ae552f.
+
 **Files:**
 - Modify: `commands/idea.md`, `commands/hook.md`, `commands/candidates.md`, `commands/packaging.md`, `commands/build.md`, `commands/after-publish.md`
 - Modify: `templates/project/brief.md`, `scout/config/channel.md`
@@ -311,6 +319,8 @@ git commit -m "Point each stage at its creator rules; add the lane sentence draf
 
 ### Task 5: Cold-viewer questions, template version 2
 
+**Status:** Built. Commit 2e4ab40.
+
 **Files:**
 - Modify: `skills/story-principles/cold-viewer.md`, `docs/reference/critic-round.md`
 - Test: `tools/critic/test/critic.test.mjs:24-28`
@@ -350,6 +360,8 @@ git commit -m "Add four cold-viewer questions from the creator rules; template 2
 ```
 
 ### Task 6: A rough package at the idea pick (R1, R4)
+
+**Status:** Built. `package` is required on `IdeaInput` in the types, but the report skips the card for old evidence that has none. The worktree needed a `scout/node_modules` symlink to the main checkout to run vitest (gitignored). Commit d6c80f2.
 
 **Files:**
 - Modify: `scout/src/idea/types.ts` (`IdeaInput`), `scout/src/idea/run.ts:46` (`checkIdea`), `scout/src/idea/report.ts`
@@ -406,6 +418,8 @@ Every task here ends by adding its bracket to its line in `creator-rules.md`, an
 
 ### Task 7: hook-phrase (R15)
 
+**Status:** Built. Commit 49cc274.
+
 **Files:**
 - Modify: `tools/roughcut/lib/story.mjs`, `config/defaults.json`, `schema/video.schema.json`, `skills/story-principles/creator-rules.md`
 - Test: `tools/roughcut/test/story.test.mjs`
@@ -459,6 +473,8 @@ git commit -m "Warn on throat-clearing phrases in the first 20 seconds"
 
 ### Task 8: promise-first (R6)
 
+**Status:** Built. Commit db79a94.
+
 **Files:** as Task 7.
 
 Spec note: the spec says "keep the 20 s error", but `artifact-first` at 20 s is a `warn` in `story.mjs:283`. It stays a warn.
@@ -496,6 +512,8 @@ test('promise-first: past 20 s only artifact-first fires; a Short never gets it'
 
 ### Task 9: ending-phrase (R149)
 
+**Status:** Built. Commit 707eb0f.
+
 **Files:** as Task 7.
 
 **Interfaces:**
@@ -530,6 +548,8 @@ The last story beat is the last beat with a `peak` in `PEAKS` or `shows: 'artifa
 - [ ] **Step 5: Bracket** `[yt cut story: ending-phrase]` on R149 in Script, id in `STORY_RULES`, bracket test, commit: `git commit -m "Warn on ending words before the last story beat"`.
 
 ### Task 10: long-sentence and reading-level (R21)
+
+**Status:** Built. Commit ddcddf4.
 
 **Files:** as Task 7.
 
@@ -578,6 +598,8 @@ test('reading-level: quiet under 50 spoken words and on a cut with no voice', ()
 
 ### Task 11: voice-stock (gap 9)
 
+**Status:** Built. `story.mjs` imports `lineProblems` from the packaging check with no import cycle. Commit 05220b7.
+
 **Files:**
 - Modify: `tools/roughcut/lib/story.mjs`, `tools/roughcut/lib/story-inputs.mjs` (`analyzeCut`), `tools/storyboard/lib/timeline.mjs:96`, `config/defaults.json`, `schema/video.schema.json`, `creator-rules.md`
 - Test: `tools/roughcut/test/story.test.mjs`
@@ -624,6 +646,8 @@ The gap 9 line in Script gets `[yt cut story: voice-stock]`. Id in `STORY_RULES`
 Then run the full suite once for Tier 2 story work: `taskpolicy -c background env YT_TEST_JOBS=4 npm test`. Expected: all pass.
 
 ### Task 12: thumbnail-repeat (R10)
+
+**Status:** Built. The candidates warning reads `thumbnail <k> has <pct>% of its words in title <t> (...)` so the plan's test regex matches. Commit 684793b.
 
 **Files:**
 - Modify: `tools/packaging/lib/check.mjs`, `tools/packaging/lib/candidates.mjs` (`checkCandidates`), `tools/packaging/lib/candidates-run.mjs` (`runCandidates`), `tools/packaging/packaging.mjs`, `config/defaults.json`, `schema/video.schema.json`, `creator-rules.md`
@@ -675,6 +699,8 @@ R10 in Packaging gets `[yt packaging candidates, check]`. Bracket test. `git com
 
 ### Task 13: Title style (R123)
 
+**Status:** Built. Commit bcbf03b.
+
 **Files:** as Task 12.
 
 **Interfaces:**
@@ -704,6 +730,8 @@ Plus the clean candidates `good()` still gives `warnings: []`.
 - [ ] **Step 5: Bracket, commit.** R123 gets `[yt packaging candidates, check]`. `git commit -m "Warn on capitals and exclamation marks in titles"`.
 
 ### Task 14: Thumbnail at phone size (R12)
+
+**Status:** Built. `phoneSizeWarnings` imports `notRead` from `tools/motion/check.mjs`. Commit 772e7cf.
 
 **Files:**
 - Modify: `tools/packaging/lib/check.mjs`, `tools/packaging/packaging.mjs` (the `check` path, after the 320x180 copy is written), `tools/roughcut/test/fixtures/fake-ocr.mjs`, `creator-rules.md`
@@ -741,6 +769,8 @@ test('phoneSizeWarnings: words OCR cannot read at 320x180 warn; no OCR warns; no
 
 ### Task 15: Our own outlier mark (R100)
 
+**Status:** Built. The table header stays `breakout`; the last column prints `breakout`, `outlier` or `-`. Commit fd40324.
+
 `rankOf` in `tools/measure/lib/rank.mjs` already gives each video's ratio to our own median at the same age, and marks a breakout at 5x. Only the audit's 3x flag is new.
 
 **Files:**
@@ -775,6 +805,8 @@ test('3x our own median is an outlier, 5x is still the breakout', () => {
 - [ ] **Step 5: Bracket, commit.** R100 in After publish gets `[yt measure rank]`. `git commit -m "Mark a video at 3x our own median as an outlier"`.
 
 ### Task 16: The preview beat (call 2: R91 and R142)
+
+**Status:** Built. Commit a2683ab.
 
 **Files:**
 - Modify: `schema/cut.schema.json` (beat `preview`), `tools/roughcut/lib/honesty.mjs`, `config/defaults.json` (`honesty`), `AGENTS.md` ("The story"), `creator-rules.md`
@@ -832,6 +864,8 @@ git commit -m "Allow one short spoken preview of the end result in the opening"
 
 ### Task 17: hypotheses.md
 
+**Status:** Built. 22 hypotheses. Commit 9b8cff2.
+
 **Files:**
 - Create: `workspace/features/creator-rules/hypotheses.md`
 - Test: `tools/yt/test/creator-rules.test.mjs`
@@ -856,6 +890,8 @@ test('hypotheses.md holds every TEST cluster and every provisional number, each 
 - [ ] **Step 5: Commit.** `git commit -m "Write the creator-rule hypotheses with what would promote or drop each"`.
 
 ### Task 18: The title test on outlier rows
+
+**Status:** Built and run on the real rows: 444 unique titles from 51 searches. Commit abf183e.
 
 **Files:**
 - Create: `tools/outliers/lib/title-test.mjs`
@@ -913,6 +949,8 @@ git commit -m "Test title length, numbers, first person and Title Case against o
 Expected: about 51 folders read, a few hundred unique rows.
 
 ### Task 19: yt measure ledger
+
+**Status:** Built. Commit 075414a.
 
 **Files:**
 - Create: `tools/measure/lib/ledger.mjs`, `tools/measure/test/ledger.test.mjs`
@@ -974,6 +1012,8 @@ Then run the full suite once: `taskpolicy -c background env YT_TEST_JOBS=4 npm t
 ## Blocked
 
 ### Task 20: Shorts rules and checks
+
+**Status:** not started, blocked on `feature/shorts`.
 
 **Blocked until `feature/shorts` is merged to main.** Do not start before that. Then rebase this branch on main, and re-read `tools/roughcut/lib/short-lint.mjs`, its test, `commands/shorts.md` and `docs/how-to/make-shorts.md` as they are after the merge. The names below are provisional and follow whatever that code uses.
 
