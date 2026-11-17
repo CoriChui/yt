@@ -18,6 +18,7 @@ import { risingSignals, type RisingSignal } from '../../src/hooks/rising.js';
 import { insertPitch } from '../../src/pitch/store.js';
 import { setState } from '../../src/db.js';
 import { addVerdict } from '../../src/session/verdicts.js';
+import { recordRun } from '../../src/out/health.js';
 import { buildPack, oneLine } from '../../src/session/pack.js';
 import { importOutliers } from '../../src/session/outliers.js';
 import type { Pitch } from '../../src/pitch/types.js';
@@ -184,5 +185,13 @@ describe('oneLine', () => {
   it('collapses whitespace, replaces pipes and cuts', () => {
     expect(oneLine('a\n  b | c', 50)).toBe('a b / c');
     expect(oneLine('abcdefghij', 5)).toBe('abcd…');
+  });
+
+  it('header says when a collector is partly down and why', () => {
+    recordRun(NOW, 'reddit', true, 'no posts from r/gamedev');
+    recordRun(NOW, 'hn', false, 'Reddit rate limited (429), one request per minute per IP');
+    const head = buildPack(NOW).split('\n').find((l) => l.startsWith('YouTube'))!;
+    expect(head).toContain('reddit partial (no posts from r/gamedev)');
+    expect(head).toContain('hn failed (Reddit rate limited (429), one request per minute per IP)');
   });
 });

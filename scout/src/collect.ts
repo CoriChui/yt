@@ -29,10 +29,12 @@ export function discoveryDue(now: Date): boolean {
   return !last || now.getTime() - new Date(last).getTime() >= DISCOVERY_GAP_H * 3600_000;
 }
 
-async function settle(name: string, fn: () => Promise<unknown>, now: Date): Promise<CollectResult> {
+async function settle(name: string, fn: (note: (n: string) => void) => Promise<unknown>, now: Date): Promise<CollectResult> {
   try {
-    await fn();
-    recordRun(now, name, true);
+    const notes: string[] = [];
+    await fn((n) => notes.push(n));
+    // A note on an ok run means partly down: the pack header shows it as "partial".
+    recordRun(now, name, true, notes.join('; ') || undefined);
     return { name, ok: true };
   } catch (e) {
     const error = e instanceof Error ? e.message : String(e);
@@ -47,10 +49,10 @@ async function settle(name: string, fn: () => Promise<unknown>, now: Date): Prom
  * read the outliers this pass just refreshed; analytics last, after own uploads are synced. Never throws; each result is recorded in `runs`.
  */
 export async function collectAll(now: Date): Promise<CollectResult[]> {
-  const collectors: Array<[string, () => Promise<unknown>]> = [
+  const collectors: Array<[string, (note: (n: string) => void) => Promise<unknown>]> = [
     ['watchlist', () => collectWatchlist(now)],
     ['hn', () => collectHn(undefined, now)],
-    ['reddit', () => collectReddit(undefined, { now })],
+    ['reddit', (note) => collectReddit(undefined, { now, onNote: note })],
     ['github', () => collectGithub(now)],
     ['releases', () => collectReleases(undefined, now)],
     ['games', () => collectGames(now)],

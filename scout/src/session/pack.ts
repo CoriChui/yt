@@ -60,7 +60,7 @@ function header(now: Date): string[] {
       collector: string; ok: number; error: string | null;
     }>;
     collectors = `collectors (${days(last.at, now).replace(' old', ' ago')}): ${rows
-      .map((r) => (r.ok ? `${r.collector} ok` : `${r.collector} failed (${oneLine(r.error ?? '', 60)})`))
+      .map((r) => (r.ok ? (r.error ? `${r.collector} partial (${oneLine(r.error, 80)})` : `${r.collector} ok`) : `${r.collector} failed (${oneLine(r.error ?? '', 80)})`))
       .join(', ')}`;
   }
   return [
