@@ -103,27 +103,34 @@ test('video ids from an id or a link', () => {
 })
 
 /** A video folder and a fake scout that records its calls and prints DETAIL for video-detail. */
-function folder() {
+function folder(channel) {
   const dir = mkdtempSync(join(tmpdir(), 'yt-measure-'))
   const scout = join(dir, 'scout')
   mkdirSync(join(scout, 'bin'), { recursive: true })
   writeFileSync(join(scout, 'detail.json'), JSON.stringify(DETAIL))
   const bin = join(scout, 'bin', 'scout')
-  writeFileSync(bin, '#!/bin/sh\nhere=$(dirname "$0")/..\necho "$@" >> "$here/calls.txt"\ncase "$1" in\n  video-detail) cat "$here/detail.json" ;;\n  shipped) echo "shipped: Timer -> $3" ;;\n  *) echo "no such recipe" >&2; exit 2 ;;\nesac\n')
+  writeFileSync(bin, '#!/bin/sh\nhere=$(dirname "$0")/..\necho "$@" >> "$here/calls.txt"\n[ "$1" = "--channel" ] && shift 2\ncase "$1" in\n  video-detail) cat "$here/detail.json" ;;\n  shipped) echo "shipped: Timer -> $3" ;;\n  *) echo "no such recipe" >&2; exit 2 ;;\nesac\n')
   chmodSync(bin, 0o755)
   const root = join(dir, 'video')
   mkdirSync(join(root, 'measure'), { recursive: true })
-  writeFileSync(join(root, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: '5a3c9e21' }, paths: { outputBase: join(dir, 'Movies', 'yt') }, scout: { root: scout } }))
+  writeFileSync(join(root, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: '5a3c9e21' }, ...(channel ? { channel } : {}), paths: { outputBase: join(dir, 'Movies', 'yt') }, scout: { root: scout } }))
   writeFileSync(join(root, 'cut.json'), JSON.stringify(CUT))
   const run = (...a) => spawnSync(process.execPath, [yt, ...a], { cwd: root, encoding: 'utf8', env: { ...process.env, YT_PROJECT: '', HOME: dir } })
   return { dir, root, scout, run, calls: () => (existsSync(join(scout, 'calls.txt')) ? readFileSync(join(scout, 'calls.txt'), 'utf8') : '') }
 }
 
+test('a story folder asks the story scout, not the default one', () => {
+  const f = folder('story')
+  const r = f.run('shipped', 'https://youtu.be/abcdefghijk')
+  assert.equal(r.status, 0, r.stderr)
+  assert.match(f.calls(), /^--channel story shipped 5a3c9e21 abcdefghijk$/m)
+})
+
 test('yt shipped links the pitch through the scout, writes measure/shipped.json, prints the due readings and its undo', () => {
   const f = folder()
   const r = f.run('shipped', 'https://youtu.be/abcdefghijk')
   assert.equal(r.status, 0, r.stderr)
-  assert.match(f.calls(), /^shipped 5a3c9e21 abcdefghijk$/m)
+  assert.match(f.calls(), /^--channel agent-devlog shipped 5a3c9e21 abcdefghijk$/m)
   const s = JSON.parse(readFileSync(join(f.root, 'measure', 'shipped.json'), 'utf8'))
   assert.equal(s.videoId, 'abcdefghijk')
   assert.ok(!Number.isNaN(Date.parse(s.at)))
@@ -142,7 +149,7 @@ test('yt measure writes the dated reading with dips mapped to beats', () => {
   writeFileSync(join(f.root, 'measure', 'shipped.json'), JSON.stringify({ videoId: 'abcdefghijk', at: '2026-11-08T10:00:00Z' }))
   const r = f.run('measure', '--label', '48h')
   assert.equal(r.status, 0, r.stdout + r.stderr)
-  assert.match(f.calls(), /^video-detail abcdefghijk$/m)
+  assert.match(f.calls(), /^--channel agent-devlog video-detail abcdefghijk$/m)
   const reading = JSON.parse(readFileSync(join(f.root, 'measure', '48h.json'), 'utf8'))
   assert.equal(reading.label, '48h')
   assert.equal(reading.takenAt, DETAIL.fetchedAt)

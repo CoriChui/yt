@@ -48,12 +48,12 @@ function project(tool) {
   return { root, config };
 }
 
-/** Runs a scout recipe (only the ones yt may run) and returns its stdout. */
+/** Runs a scout recipe (only the ones yt may run) for the folder's channel and returns its stdout. A recipe takes its channel only from --channel, never from the folder. */
 export function scout(config, args, tool) {
   const bad = scoutArgsError(args);
   if (bad) fail(tool, bad);
   const bin = path.join(config.scout.root, 'bin', 'scout');
-  const r = spawnSync(bin, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  const r = spawnSync(bin, ['--channel', config.channel?.id ?? DEFAULT_CHANNEL, ...args], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   if (r.error) fail(tool, `could not run the scout (${bin}): ${r.error.message}`);
   if (r.status !== 0) fail(tool, `scout ${args[0]} failed: ${(r.stderr || r.stdout).trim().split('\n').slice(-3).join('\n')}`);
   return r.stdout;
