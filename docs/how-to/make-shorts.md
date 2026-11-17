@@ -81,6 +81,8 @@ The story check uses the Shorts thresholds from config (`shorts.story.thresholds
 
 ## Commands
 
+An agent drafts a Short with `/yt:shorts <name>` (`commands/shorts.md`): the beats and key phrases, the style bakeoff when the video has no `shorts.style`, one kit piece per beat, the motion list, the self-checks, the storyboard strip for the owner, then the phone look copy and the Resolve build after the owner's yes. It names the nine owner gates in order.
+
 Run these in the video folder (or inside the Short's folder with `cut.json`):
 
 ```
