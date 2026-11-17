@@ -1,8 +1,8 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { parse } from 'yaml';
-import { DEFAULT_CHANNEL, activeChannel, configFile } from '../channel.js';
+import { DEFAULT_CHANNEL, SCOUT_ROOT, activeChannel, configFile } from '../channel.js';
 import type { PartKey, StrangerKey } from './types.js';
 
 /** The idea score's numbers (the channel's idea.yaml). Every one carries the reason it is set that way. */
@@ -35,14 +35,35 @@ const hasReason = (v: unknown) => typeof (v as { reason?: unknown })?.reason ===
 /** The active channel's idea.yaml. */
 export const defaultIdeaConfig = (): string => configFile('idea');
 
+const readJson = (file: string): any => {
+  try {
+    return JSON.parse(readFileSync(file, 'utf8'));
+  } catch {
+    return {};
+  }
+};
+const expandHome = (p: string, home: string): string => (p === '~' ? home : p.startsWith('~/') ? join(home, p.slice(2)) : p);
+/** The folder exists and holds something: the same test `yt channel path` uses before it prefers a new folder. */
+const holdsSomething = (p: string): boolean => {
+  try {
+    return statSync(p).isDirectory() ? readdirSync(p).length > 0 : statSync(p).size > 0;
+  } catch {
+    return false;
+  }
+};
+
 /**
- * Where a channel's idea reports go when idea.yaml has no reportsDir: its own ideas folder, the same one
- * `yt channel path ideas` prints. Agent Devlog keeps the old shared folder while its own is absent and the old one exists.
+ * Where a channel's idea reports go when idea.yaml has no reportsDir: the folder `yt channel path ideas` prints.
+ * That is channel.paths.ideas in the channel's config.json, else <outputBase>/channels/<id>/ideas (outputBase from the
+ * channel's config.json paths, else config/defaults.json). Agent Devlog keeps the old <outputBase>/ideas while its own
+ * folder is absent or empty and the old one exists. `root` is the foundation folder.
  */
-export function defaultReportsDir(channel: string, home = homedir()): string {
-  const own = join(home, 'Movies', 'yt', 'channels', channel, 'ideas');
-  const old = join(home, 'Movies', 'yt', 'ideas');
-  return channel === DEFAULT_CHANNEL && !existsSync(own) && existsSync(old) ? old : own;
+export function defaultReportsDir(channel: string, home = homedir(), root = join(SCOUT_ROOT, '..')): string {
+  const cfg = readJson(join(root, 'channels', channel, 'config.json'));
+  const base = expandHome(String(cfg.paths?.outputBase ?? readJson(join(root, 'config', 'defaults.json')).paths?.outputBase ?? '~/Movies/yt'), home);
+  const own = expandHome(String(cfg.channel?.paths?.ideas ?? join(base, 'channels', channel, 'ideas')), home);
+  const old = join(base, 'ideas');
+  return channel === DEFAULT_CHANNEL && !holdsSomething(own) && existsSync(old) ? old : own;
 }
 
 export function loadIdeaConfig(file = defaultIdeaConfig(), home = homedir(), channel = activeChannel().id): IdeaConfig {

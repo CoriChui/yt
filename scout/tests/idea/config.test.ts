@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { loadIdeaConfig } from '../../src/idea/config.js';
+import { defaultReportsDir, loadIdeaConfig } from '../../src/idea/config.js';
 
 const SHIPPED = join(import.meta.dirname, '..', '..', '..', 'channels', 'agent-devlog', 'scout', 'idea.yaml');
 let dir = '';
@@ -49,10 +49,37 @@ describe('loadIdeaConfig', () => {
       mkdirSync(join(home, 'Movies', 'yt', 'ideas'), { recursive: true });
       expect(loadIdeaConfig(SHIPPED, home, 'agent-devlog').reportsDir).toBe(join(home, 'Movies', 'yt', 'ideas'));
       expect(loadIdeaConfig(SHIPPED, home, 'story').reportsDir).toBe(join(home, 'Movies', 'yt', 'channels', 'story', 'ideas'));
-      mkdirSync(join(home, 'Movies', 'yt', 'channels', 'agent-devlog', 'ideas'), { recursive: true });
+      mkdirSync(join(home, 'Movies', 'yt', 'channels', 'agent-devlog', 'ideas', '2026-11-18-x'), { recursive: true });
       expect(loadIdeaConfig(SHIPPED, home, 'agent-devlog').reportsDir).toBe(join(home, 'Movies', 'yt', 'channels', 'agent-devlog', 'ideas'));
     } finally {
       rmSync(home, { recursive: true, force: true });
+    }
+  });
+  it('an empty own folder counts as absent, like yt channel path ideas', () => {
+    const home = mkdtempSync(join(tmpdir(), 'idea-home-'));
+    try {
+      mkdirSync(join(home, 'Movies', 'yt', 'ideas'), { recursive: true });
+      mkdirSync(join(home, 'Movies', 'yt', 'channels', 'agent-devlog', 'ideas'), { recursive: true });
+      expect(loadIdeaConfig(SHIPPED, home, 'agent-devlog').reportsDir).toBe(join(home, 'Movies', 'yt', 'ideas'));
+      writeFileSync(join(home, 'Movies', 'yt', 'channels', 'agent-devlog', 'ideas', 'x'), '');
+      expect(loadIdeaConfig(SHIPPED, home, 'agent-devlog').reportsDir).toBe(join(home, 'Movies', 'yt', 'channels', 'agent-devlog', 'ideas'));
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+  it('reads channel.paths.ideas and paths.outputBase from the channel config.json, like yt channel path ideas', () => {
+    const root = mkdtempSync(join(tmpdir(), 'idea-root-'));
+    try {
+      mkdirSync(join(root, 'channels', 'story'), { recursive: true });
+      mkdirSync(join(root, 'channels', 'other'), { recursive: true });
+      mkdirSync(join(root, 'config'), { recursive: true });
+      writeFileSync(join(root, 'config', 'defaults.json'), JSON.stringify({ paths: { outputBase: '~/Out' } }));
+      writeFileSync(join(root, 'channels', 'story', 'config.json'), JSON.stringify({ channel: { paths: { ideas: '~/Elsewhere/story-ideas' } } }));
+      writeFileSync(join(root, 'channels', 'other', 'config.json'), JSON.stringify({ channel: {} }));
+      expect(defaultReportsDir('story', '/h', root)).toBe('/h/Elsewhere/story-ideas');
+      expect(defaultReportsDir('other', '/h', root)).toBe('/h/Out/channels/other/ideas');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
     }
   });
   it('refuses weights that do not add up to 100', () => {
