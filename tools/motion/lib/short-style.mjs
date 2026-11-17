@@ -1,0 +1,53 @@
+// A video's Shorts look (video.json shorts.style) and the kit's geometry (config shorts.kit). The kit holds mechanics
+// only: every face, colour, entrance, exit, easing and caption treatment comes from the style, and with no style a
+// Short refuses to build (spec section 4). A style comes from the video's own bakeoff, picked by the owner.
+import { validatePart } from '../../core/lib/validate.mjs'
+import { faceOf } from '../hf/_shared/fonts.mjs'
+
+export const NO_STYLE = 'this video has no shorts.style; a Short takes its look from the video\'s own style. Run the style bakeoff (commands/shorts.md, step 2) and put the owner\'s pick in video.json shorts.style'
+
+/** Every problem of a style: its schema, then a face that is not embedded or lacks the weight or stretch. */
+export function styleProblems(style) {
+  const out = validatePart('video', 'shortStyle', ['shorts', 'style'], style)
+  if (out.length) return out
+  const { family, weight, stretch } = style.face
+  let face
+  try {
+    face = faceOf(family, 'face.family')
+  } catch (e) {
+    return [e.message.replace('look.motion.face.family', 'shorts.style.face.family')]
+  }
+  if (weight < face.weight[0] || weight > face.weight[1]) out.push(`shorts.style.face.weight is ${weight}; ${face.family} runs ${face.weight[0]} to ${face.weight[1]}`)
+  if (stretch !== undefined) {
+    if (!face.stretch) out.push(`shorts.style.face.stretch is ${stretch}; ${face.family} has no width axis`)
+    else if (stretch < face.stretch[0] || stretch > face.stretch[1]) out.push(`shorts.style.face.stretch is ${stretch}; ${face.family} runs ${face.stretch[0]} to ${face.stretch[1]}`)
+  }
+  return out
+}
+
+/** The video's style, checked. Throws NO_STYLE when there is none, and the problems when it is wrong. */
+export function styleOf(config) {
+  const style = config?.shorts?.style
+  if (style === undefined || style === null) throw new Error(NO_STYLE)
+  const p = styleProblems(style)
+  if (p.length) throw new Error(p.join('\n'))
+  return style
+}
+
+/** The kit geometry and limits (config shorts.kit). */
+export const kitOf = (config) => config.shorts.kit
+
+/** The word slot: under the spine when the Short has one (16 px below its cells). */
+export function wordSlot(kit, { spine = false } = {}) {
+  const s = kit.wordSlot
+  return spine ? { y0: Math.max(s.y0, kit.spine.y + kit.spine.h + 16), y1: s.y1 } : { ...s }
+}
+
+/** The style as CSS variables on :root: --s-<role> per palette role, the backdrop, the face, weight and stretch. */
+export function styleCss(style) {
+  const v = Object.entries(style.palette).map(([k, c]) => `--s-${k}:${c}`)
+  v.push(`--s-backdrop-centre:${style.backdrop.centre}`, `--s-backdrop-edge:${style.backdrop.edge}`)
+  v.push(`--s-face:'${style.face.family}'`, `--s-weight:${style.face.weight}`)
+  if (style.face.stretch !== undefined) v.push(`--s-stretch:${style.face.stretch}%`)
+  return `:root{${v.join(';')}}`
+}

@@ -8,6 +8,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync
 import { homedir, tmpdir } from 'node:os'
 import { dirname, join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { plainStyle } from '../../motion/test/helpers/styles.mjs'
 
 import { expandHome, loadConfig } from '../../core/lib/project.mjs'
 import { cutStampOf } from '../lib/stamp.mjs'
@@ -41,7 +42,7 @@ test('a Short build next to the long build changes none of the long video files'
   const clip = join(dir, 'raw', 'clip.mp4') // a Short plays only original recordings (under paths.raw)
   const ff = spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=320x180:rate=30:duration=6', '-f', 'lavfi', '-i', 'sine=f=440:d=6', '-shortest', '-pix_fmt', 'yuv420p', '-c:a', 'aac', clip])
   assert.equal(ff.status, 0, String(ff.stderr))
-  const video = { slug: 'tiny', title: 'Tiny', pitch: { id: 'p' }, paths: { outputBase: base } }
+  const video = { slug: 'tiny', title: 'Tiny', pitch: { id: 'p' }, paths: { outputBase: base }, shorts: { style: plainStyle() } }
   writeFileSync(join(dir, 'video.json'), JSON.stringify(video))
   const longRaw = { name: 'Tiny cut', fps: 30, width: 320, height: 180, media: { A: clip }, beats: [
     { label: 'Hook', src: 'A', in: 0, dur: 2 }, { label: 'Fail', src: 'A', in: 2, dur: 2 }, { label: 'Win', src: 'A', in: 4, dur: 2 },

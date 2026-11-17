@@ -28,10 +28,27 @@ function validator(name) {
   return compiled.get(name)
 }
 
+const extra = e => (e.keyword === 'additionalProperties' ? `: ${e.params.additionalProperty}` : '')
+const messages = (check, file) => check.errors.map(e => `${file}: ${e.instancePath ? `${e.instancePath} ` : ''}${e.message}${extra(e)}`)
+
 export function validate(schemaName, obj) {
   const check = validator(schemaName)
   if (check(obj)) return []
-  const file = FILES[schemaName] ?? `${schemaName}.json`
-  const extra = e => (e.keyword === 'additionalProperties' ? `: ${e.params.additionalProperty}` : '')
-  return check.errors.map(e => `${file}: ${e.instancePath ? `${e.instancePath} ` : ''}${e.message}${extra(e)}`)
+  return messages(check, FILES[schemaName] ?? `${schemaName}.json`)
+}
+
+/**
+ * Checks one part of a file against one definition of its schema, with the messages of a whole-file check: `wrap`
+ * places the part where it sits in the file (e.g. ['shorts', 'style']). video.json's shorts.style is checked this way.
+ */
+export function validatePart(schemaName, definition, wrap, part) {
+  const key = `${schemaName}#${definition}@${wrap.join('.')}`
+  if (!compiled.has(key)) {
+    const def = JSON.parse(readFileSync(join(FOUNDATION_ROOT, 'schema', `${schemaName}.schema.json`), 'utf8')).definitions[definition]
+    const schema = wrap.reduceRight((inner, k) => ({ type: 'object', required: [k], properties: { [k]: inner } }), def)
+    compiled.set(key, getAjv().compile(schema))
+  }
+  const check = compiled.get(key)
+  const obj = wrap.reduceRight((inner, k) => ({ [k]: inner }), part)
+  return check(obj) ? [] : messages(check, FILES[schemaName] ?? `${schemaName}.json`)
 }

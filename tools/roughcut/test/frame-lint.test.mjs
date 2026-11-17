@@ -9,9 +9,10 @@ import { listConfig } from '../../core/lib/short.mjs'
 import { lint } from '../lib/lint.mjs'
 import { viewAspect } from '../lib/short-lint.mjs'
 import { cutStampOf } from '../lib/stamp.mjs'
+import { plainStyle } from '../../motion/test/helpers/styles.mjs'
 
 const base = loadConfig(null).config
-const lc = { ...base, paths: { ...base.paths, output: '/m' } }
+const lc = { ...base, paths: { ...base.paths, output: '/m' }, shorts: { ...base.shorts, style: plainStyle() } }
 const longRaw = { name: 'Tiny cut', fps: 30, width: 320, height: 180, media: { A: '/m/a.mp4', B: '/m/b.mp4' }, beats: [
   { label: 'Hook', src: 'A', in: 10, dur: 6 },
   { label: 'Fail', src: 'A', in: 30, dur: 8, pad: 1 },

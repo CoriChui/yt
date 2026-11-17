@@ -10,6 +10,7 @@ import { expandHome } from '../../core/lib/project.mjs'
 import { shortOf } from '../../core/lib/short.mjs'
 import { readCut } from './cut.mjs'
 import { portraitTextProblems } from '../../motion/lib/portrait.mjs'
+import { NO_STYLE, styleProblems } from '../../motion/lib/short-style.mjs'
 import { probeCreation } from './footage-dates.mjs'
 import { rawPlacer } from './lint.mjs'
 import { mediaOutside, outsideText } from './qa-shorts.mjs'
@@ -159,6 +160,9 @@ export function shortLint(raw, { config, root, file, motion = null, probe = prob
   if (width !== sh.size.width || height !== sh.size.height || fps !== sh.fps) {
     problems.push(`a Short is ${sh.size.width}x${sh.size.height} at ${sh.fps} fps (config shorts); this list is ${width}x${height} at ${fps}`)
   }
+  // the look is the video's own (spec section 4): no style, no Short
+  if (sh.style === undefined || sh.style === null) problems.push(NO_STYLE)
+  else problems.push(...styleProblems(sh.style))
   if (raw?.story?.thresholds) problems.push('a Short takes its story thresholds from config shorts.story; remove story.thresholds')
   beats.forEach((b, i) => {
     if ((i === 0) !== (b?.hookEnd === true)) problems.push(`${where(i)}: the first beat is the hook: it alone has hookEnd: true`)

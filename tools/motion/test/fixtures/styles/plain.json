@@ -1,0 +1,11 @@
+{
+  "name": "plain (test fixture)",
+  "why": "a test fixture for the set entrance; not a look anyone picked",
+  "face": { "family": "Inter", "weight": 700, "advance": 0.62, "lineBox": 1.1, "capsOffset": 0.08 },
+  "palette": { "stage": "#101418", "ink": "#f2f4f6", "dim": "#59626b", "accent": "#7fd1ae", "panel": "#1b2128", "line": "#2c343d", "pass": "#5cc98a", "fail": "#e0685a" },
+  "backdrop": { "centre": "#151b21", "edge": "#0b0e11" },
+  "entrance": "set",
+  "exit": "cut",
+  "motion": { "clockFps": 30, "enterSec": 0.3, "exitSec": 0.2, "depthSec": 0.35, "counterSec": 1.6, "easeIn": "cubicIn", "easeOut": "cubicOut", "punch": [1.06, 1] },
+  "captions": { "size": 64, "weight": 700, "role": "ink", "plate": "none" }
+}

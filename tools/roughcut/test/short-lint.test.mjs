@@ -8,9 +8,11 @@ import { loadConfig } from '../../core/lib/project.mjs'
 import { listConfig } from '../../core/lib/short.mjs'
 import { lint } from '../lib/lint.mjs'
 import { cutStampOf } from '../lib/stamp.mjs'
+import { plainStyle } from '../../motion/test/helpers/styles.mjs'
+import { NO_STYLE } from '../../motion/lib/short-style.mjs'
 
 const base = loadConfig(null).config
-const lc = { ...base, paths: { ...base.paths, output: '/m' } }
+const lc = { ...base, paths: { ...base.paths, output: '/m' }, shorts: { ...base.shorts, style: plainStyle() } }
 const longRaw = { name: 'Tiny cut', fps: 30, width: 320, height: 180, media: { A: '/m/a.mp4' }, beats: [
   { label: 'Hook', src: 'A', in: 10, dur: 6 },
   { label: 'Fail', src: 'A', in: 30, dur: 8, pad: 1 },
@@ -219,4 +221,25 @@ test('a long cut that does not read says why', () => {
   const s = setup()
   writeFileSync(join(s.root, 'cut.json'), JSON.stringify({ ...longRaw, beats: [{ label: 'Hook', src: 'Z', in: 0, dur: 1 }] }))
   assert.match(problemsOf(good(s.stamp), s), /run yt cut lint on it first \(.*Z.*\)/)
+})
+
+test('a Short with no shorts.style is refused at lint with how to get one; a portrait list outside shorts/ is not', () => {
+  const s = setup()
+  const bare = { ...base, paths: { ...base.paths, output: '/m' } }
+  const sc = listConfig(bare, { root: s.root, file: s.file, exists: () => false })
+  const p = lint(good(s.stamp), { config: sc, root: s.root, file: s.file }).problems
+  assert.ok(p.includes(NO_STYLE), p.join('\n'))
+  const loose = join(s.root, 'portrait.json')
+  const raw = { ...good(s.stamp) }
+  delete raw.short
+  raw.beats = raw.beats.map(({ from, hookEnd, ...b }) => b)
+  assert.ok(!lint(raw, { config: bare, root: s.root, file: loose }).problems.includes(NO_STYLE))
+})
+
+test('a Short with a broken style names the style problem', () => {
+  const s = setup()
+  const bad = plainStyle()
+  bad.palette.ink = 'red'
+  const sc = listConfig({ ...lc, shorts: { ...lc.shorts, style: bad } }, { root: s.root, file: s.file, exists: () => false })
+  assert.match(lint(good(s.stamp), { config: sc, root: s.root, file: s.file }).problems.join('\n'), /\/shorts\/style\/palette\/ink must match pattern/)
 })

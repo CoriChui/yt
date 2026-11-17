@@ -12,6 +12,20 @@ The folder name is lowercase letters, digits and dashes, up to 40 characters (`f
 
 The list is 1080x1920 at 30 fps (`shorts.size` and `shorts.fps` in config). Its media keys point at the same recordings as the long cut and resolve against the video folder, exactly like the long cut's. A beat may play more of a recording than the long beat used, or another real recording of the same moment, when it says which moment in `reach: { "moment": "..." }`. Beats keep the real order of the long cut, and every file is an original recording or a render from real code (see `docs/reference/cut-list.md`).
 
+## Its look: the video's own style
+
+A Short has no house look. The kit (`tools/motion/hf/_shorts/`) holds the mechanics: the type column, the hero panel, the counter, the spine, the depth move, the stand-in, captions in the word slot. Their geometry and limits are config `shorts.kit` (the column x 68 to 886, the word slot y 300 to 440, the hero panel from y 470, type capped at 188 px and never under 36 px).
+
+Every look decision is the video's `shorts.style` in `video.json`: the face, its weight and measured `advance`, the palette roles (`stage`, `ink`, `dim`, `accent`, `panel`, `line`, `pass`, `fail`, each `#rrggbb`), the backdrop, the entrance (`slam` or `set`) and exit (`climb` or `cut`), the motion timings and easings, and the caption treatment. The schema is `definitions.shortStyle` in `schema/video.schema.json`.
+
+`config/defaults.json` has no style. Without one, `yt cut lint` on a Short (the first step of `yt build`) says so and stops:
+
+```
+this video has no shorts.style; a Short takes its look from the video's own style. Run the style bakeoff (commands/shorts.md, step 2) and put the owner's pick in video.json shorts.style
+```
+
+A style comes from the video's own bakeoff and the owner's pick. A video reuses another video's style only on the owner's say.
+
 ## Where its files go
 
 Everything a build writes for a Short lands in `<output>/shorts/<name>/`: the preview, the FCPXML, the QA report, the voice timing, the verify and focus work, the storyboard and the export record. Its import file is `next-import-short-<name>.lua` in `paths.outputBase`. It never writes `next-import.lua`, so the long video's import stays as it was.
