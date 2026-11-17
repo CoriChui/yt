@@ -6,7 +6,7 @@ import path from 'node:path'
 import { test } from 'node:test'
 
 import { channelChecks } from '../lib/channel-checks.mjs'
-import { channelState, ownChannelIdFor } from '../../channel/lib/state.mjs'
+import { channelState, ownChannelIdFor, readLegacyOwnChannelId, readOwnChannelId } from '../../channel/lib/state.mjs'
 import { loadChannelConfig } from '../../core/lib/project.mjs'
 import { FOUNDATION_ROOT } from '../../core/lib/foundation.mjs'
 
@@ -65,4 +65,16 @@ test('channelState and the login fallback use the legacy value for agent-devlog 
 test('the real doctor entry registers the channel checks', () => {
   const src = fs.readFileSync(path.join(FOUNDATION_ROOT, 'tools', 'doctor', 'doctor.mjs'), 'utf8')
   assert.match(src, /\.\.\.channelChecks\(config\.youtube\)/)
+})
+
+test('an empty OWN_CHANNEL_ID line followed by another line is not set (channel.env and the legacy scout/.env)', () => {
+  const multi = 'OWN_CHANNEL_ID=\nTELEGRAM_THREAD_ID=5\n'
+  const r = root({ legacyEnv: multi, devlogEnv: multi, storyEnv: 'OWN_CHANNEL_ID=   \nTELEGRAM_THREAD_ID=5\n' })
+  const cfg = (id) => loadChannelConfig(id, { foundationRoot: r }).config
+  assert.equal(readOwnChannelId('agent-devlog', { foundationRoot: r }), '')
+  assert.equal(readLegacyOwnChannelId('agent-devlog', { foundationRoot: r }), '')
+  assert.equal(ownChannelIdFor('story', { foundationRoot: r, env: {} }), '')
+  assert.equal(channelState('story', { config: cfg('story'), foundationRoot: r, keychain: () => true }).signedIn, false)
+  assert.equal(channelState('agent-devlog', { config: cfg('agent-devlog'), foundationRoot: r, keychain: () => true }).signedIn, false)
+  assert.equal(ownChannelIdFor('agent-devlog', { foundationRoot: r, env: {} }), '')
 })

@@ -7,7 +7,7 @@ import { DEFAULT_CHANNEL, channelPaths } from '../../core/lib/channel.mjs'
 import { keychainHas } from '../../core/lib/keychain.mjs'
 import { ITEMS } from '../../youtube/lib/client.mjs'
 
-const OWN_ID_LINE = /^\s*(?:export\s+)?OWN_CHANNEL_ID\s*=\s*["']?([^\s"']+)/m
+const OWN_ID_LINE = /^[ \t]*(?:export[ \t]+)?OWN_CHANNEL_ID[ \t]*=[ \t]*["']?([^\s"']+)/m
 
 /**
  * The channel's own YouTube channel id from channels/<id>/channel.env (gitignored), or '' when the file or the line is missing or empty.

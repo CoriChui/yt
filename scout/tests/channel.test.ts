@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { applyChannel, resolveChannel, setActiveChannel, keychainNames } from '../src/channel.js';
-import { loadSources, loadChannels } from '../src/config.js';
+import { loadSources, loadChannels, readConfig } from '../src/config.js';
 import { loadIdeaConfig } from '../src/idea/config.js';
 import { loadEvents } from '../src/events/events.js';
 import { keychainStore } from '../src/yt/oauth.js';
@@ -129,6 +129,12 @@ describe('daily budget share', () => {
     process.env.YT_DAILY_BUDGET = '5000';
     applyChannel(resolveChannel(['--channel', 'story'], {}, root));
     expect(process.env.YT_DAILY_BUDGET).toBe('3000');
+  });
+  it('the config the scout reads then holds the share, not the inherited 5000', () => {
+    withQuota('story', 3000);
+    process.env.YT_DAILY_BUDGET = '5000';
+    applyChannel(resolveChannel(['--channel', 'story'], {}, root));
+    expect(readConfig(process.env, []).ytDailyBudget).toBe(3000);
   });
   it('its channel.env budget wins over the quota', () => {
     withQuota('story', 3000);
