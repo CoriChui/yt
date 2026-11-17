@@ -1,12 +1,12 @@
-// The portrait (Shorts) look as the scenes and the checks read it: the phone safe box, the caption band and the look values,
+// The portrait (Shorts) look as the scenes and the checks read it: the phone safe box and the look values,
 // all from config shorts, so an owner's change to the vertical look is a config edit. Also what a portrait Card or Lines
 // cannot hold yet. Pure.
 import { rowsOf, stack } from './layout.mjs'
 
-/** { safeBox, captionBand, look } of config.shorts: the props a portrait shot carries as `portrait`. */
+/** { safeBox, look } of config.shorts: the props a portrait shot carries as `portrait`. */
 export function portraitOf(config) {
   const s = config.shorts
-  return { safeBox: s.safeBox, captionBand: s.captionBand, look: s.look }
+  return { safeBox: s.safeBox, look: s.look }
 }
 
 /** Whether a frame ({ width, height }) is portrait (taller than wide). */

@@ -6,23 +6,19 @@ import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 
-import { mergeTokens } from '../../lib/kit/tokens.mjs'
 import { heroBox, heroFilter } from '../../lib/short-hero.mjs'
-import { NO_STYLE, styleCss } from '../../lib/short-style.mjs'
+import { NO_STYLE } from '../../lib/short-style.mjs'
 import { frameOf } from '../../lib/short-time.mjs'
 import { clipInfo, pictureInfo } from '../_shared/clip.mjs'
-import { fontCss } from '../_shared/fonts.mjs'
-import { kitFiles } from '../_shared/kit.mjs'
-import { page } from '../_shared/stage.mjs'
 import { counterHtml } from '../_shorts/counter.mjs'
 import { depthAttrs } from '../_shorts/depth.mjs'
 import { heroHtml } from '../_shorts/hero.mjs'
+import { shortPage } from '../_shorts/page.mjs'
 import { between, fr, pos, W, H } from '../_shorts/html.mjs'
 import { spineHtml } from '../_shorts/spine.mjs'
 import { standInHtml } from '../_shorts/standin.mjs'
 import { typeHtml } from '../_shorts/type.mjs'
 
-const json = (v) => JSON.stringify(v).replace(/</g, '\\u003c')
 const even = (v) => Math.max(2, 2 * Math.round(v / 2))
 const heroSpec = (h) => (typeof h === 'string' ? { box: h } : { box: 'full', ...(h ?? {}) })
 
@@ -66,30 +62,7 @@ export async function build(props, ctx) {
     return `<div data-beat="${p.beat}" style="${pos(0, 0, W, H)}"${fr(between(frameOf(p.start, fps), frameOf(until, fps)))}>${inner}</div>`
   })
   const spine = props.spine ? spineHtml({ steps: props.spine.steps.map((b) => plan[b - 1].end), current: 0, at: 0 }, pctx(0)) : ''
-  const body = `<div style="${pos(0, 0, W, H)};transform:scale(${scale});transform-origin:0 0">${layers.join('')}${spine}</div>`
-  const face = style.face
-  // only the style's own face is declared: the page can draw with nothing else
-  const faceCss = fontCss().split('\n').filter((l) => l.includes(`font-family:'${face.family}'`)).join('\n')
-  const css = [faceCss, styleCss(style), `#root{font-family:'${face.family}'}`].join('\n')
-  const script = `
-{
-window.__hf = window.__hf || {};
-window.__hf.buildReady = window.__hf.buildReady || {};
-window.__hf.buildReady.fonts = document.fonts.load(${json(`${face.weight} 1em "${face.family}"`)}).then(list => {
-  if (!list.length) throw new Error('the embedded face ${face.family.replace(/'/g, '')} did not load: a Short never falls back to a system face');
-});
-YtKit.schedule(tl, document.getElementById('root'), ${json(mergeTokens({ grain: 0 }))}, { fps: ${fps}, seconds: ${ctx.seconds} });
-YtKit.clips(document.getElementById('root'));
-}`
-  const b = style.backdrop
-  const html = page({ ...ctx, look: { backdrop: { centre: b.centre, edge: b.edge } } }, {
-    head: '<script src="./vendor/yt-kit.js"></script>',
-    css,
-    body,
-    script,
-    backdrop: `radial-gradient(ellipse at 50% 40%, ${b.centre} 0%, ${b.edge} 100%)`,
-  })
-  return { files: { 'index.html': html, ...(await kitFiles()), ...files } }
+  return { files: { ...(await shortPage(ctx, style, { body: `${layers.join('')}${spine}` })), ...files } }
 }
 
 /** Cuts one beat's hero frames from its vertical render (heroFilter) into the scratch folder: { entry, files }. */

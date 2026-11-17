@@ -28,8 +28,24 @@ export const chunkSplit = (look) => (words) => chunkWords(words, look).map((c) =
 const norm = (w) => String(w).toLowerCase().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '')
 
 /**
- * A Short's caption cues: finalCaptions with word chunks, no captions over a Card or Lines beat (their words are the frame's
- * text, so they are dropped and reported), the beat's `emphasis` word marked as the accent (once a beat), and the first cue
+ * The words the Short shot's type column shows, per Short beat: Map<beat, Set<normalized word>>. A caption would say them twice.
+ */
+export function typeWords(shots = []) {
+  const out = new Map()
+  for (const sh of shots.filter((x) => x.composition === 'Short')) {
+    for (const [n, b] of Object.entries(sh.props?.beats ?? {})) {
+      const set = out.get(+n) ?? new Set()
+      for (const t of b.type ?? []) for (const w of String(t.text ?? '').split(/\s+/)) if (norm(w)) set.add(norm(w))
+      out.set(+n, set)
+    }
+  }
+  return out
+}
+
+/**
+ * A Short's caption cues: finalCaptions with word chunks, no caption for a word the Short shot's type column shows on that
+ * beat (Ruling 32), none over a Card or Lines beat of a portrait list (their words are the frame's text; both are dropped
+ * and reported), the beat's `emphasis` word marked as the accent (once a beat), and the first cue
  * pulled to frame 0 when it starts within look.firstAtMaxSec. opts: finalCaptions' options plus `shots` (the motion list's
  * shots). look: config shorts.look.captions. Returns { cues: [{ start, end, words: [{ text, accent }] }], dropped }.
  */
@@ -37,7 +53,9 @@ export function shortCues(words, raw, read, spans, opts, look) {
   const { shots = [], ...rest } = opts
   const designed = shotsByBeat(shots, raw.beats)
   const skipBeats = new Set([...designed].filter(([, s]) => ['Card', 'Lines'].includes(s.composition ?? 'Card')).map(([n]) => n))
-  const r = finalCaptions(words, raw, read, spans, { ...rest, split: chunkSplit(look), skipBeats })
+  const shown = typeWords(shots)
+  const skipWord = (beat, w) => shown.get(beat)?.has(norm(w)) ?? false
+  const r = finalCaptions(words, raw, read, spans, { ...rest, split: chunkSplit(look), skipBeats, skipWord })
   const starts = timelineStarts(read)
   const used = new Set()
   const cues = r.cues.map((c) => {

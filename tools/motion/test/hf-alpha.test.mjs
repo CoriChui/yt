@@ -47,14 +47,15 @@ test('a transparent kit page renders as ProRes 4444 with real alpha', { skip, ti
   console.log(`# spike: ${probe(out, 'stream=pix_fmt').trim()} corner ${JSON.stringify(px(10, 10))} box ${JSON.stringify(c)}`)
 })
 
-test('a Short captions overlay: the card where captionBoxes says, alpha 0 around it, nothing after the last cue', { skip, timeout: 300000 }, async () => {
+test('a Short captions overlay: the panel plate where captionBoxes says, in the style\'s panel colour, alpha 0 around it, nothing after the last cue', { skip, timeout: 300000 }, async () => {
   const { shortCaptionOverlay, shortCaptionSpec } = await import('../../roughcut/lib/captions.mjs')
   const { captionBoxes } = await import('../lib/captions-layout.mjs')
-  const { ratioOf } = await import('../hf/_shared/look.mjs')
+  const { plainStyle } = await import('./helpers/styles.mjs')
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'yt-hf-caps-')))
   made.push(dir)
   const { config: base } = loadConfig(null)
-  const config = { ...base, timeline: { width: 1080, height: 1920, fps: 30 } }
+  const style = { ...plainStyle(), captions: { ...plainStyle().captions, plate: 'panel' } }
+  const config = { ...base, timeline: { width: 1080, height: 1920, fps: 30 }, shorts: { ...base.shorts, style } }
   const cues = [{ start: 0, end: 0.8, words: [{ text: 'It', accent: false }] }, { start: 0.8, end: 1.4, words: [{ text: 'failed', accent: true }] }]
   const json = path.join(dir, 'captions.json')
   fs.writeFileSync(json, JSON.stringify({ cues }))
@@ -64,14 +65,22 @@ test('a Short captions overlay: the card where captionBoxes says, alpha 0 around
   assert.equal(shortCaptionOverlay(json, 2, config, out).fresh, false, 'reused when nothing changed')
   assert.match(probe(out, 'stream=pix_fmt'), /yuva444p/)
   const spec = shortCaptionSpec(cues, config)
-  const [card] = captionBoxes(cues[0], spec.props.look, spec.props.safeBox, spec.props.band, ratioOf(spec.look, 'mono'), 1080)
+  const [card] = captionBoxes(cues[0], spec.props.style, spec.props.kit)
+  assert.ok(card.y >= base.shorts.kit.wordSlot.y0 && card.y + card.h <= base.shorts.kit.wordSlot.y1, JSON.stringify(card))
   const px = rgbaAt(out, 0.2)
-  // inside the card, clear of the word: the panel colour, opaque
+  // inside the plate, clear of the word: the style's panel colour (#1b2128), opaque
   const inCard = px(Math.round(card.x + 6), Math.round(card.y + card.h / 2))
   assert.equal(inCard.a, 255, JSON.stringify(inCard))
-  assert.ok(Math.abs(inCard.r - 26) <= 3, JSON.stringify(inCard))
-  assert.equal(px(Math.round(card.x - 6), Math.round(card.y + card.h / 2)).a, 0, 'left of the card is clear')
-  assert.equal(px(540, Math.round(card.y - 6)).a, 0, 'above the card is clear')
+  assert.ok(Math.abs(inCard.r - 0x1b) <= 3 && Math.abs(inCard.g - 0x21) <= 3 && Math.abs(inCard.b - 0x28) <= 3, JSON.stringify(inCard))
+  assert.equal(px(Math.round(card.x - 6), Math.round(card.y + card.h / 2)).a, 0, 'left of the plate is clear')
+  assert.equal(px(540, Math.round(card.y - 6)).a, 0, 'above the plate is clear')
   const after = rgbaAt(out, 1.7)
-  for (const [x, y] of [[540, 850], [100, 100], [1000, 1800]]) assert.equal(after(x, y).a, 0)
+  for (const [x, y] of [[477, 370], [100, 100], [1000, 1800]]) assert.equal(after(x, y).a, 0)
+})
+
+test('with no shorts.style the caption overlay refuses with the style sentence', () => {
+  return import('../../roughcut/lib/captions.mjs').then(({ shortCaptionSpec }) => {
+    const { config } = loadConfig(null)
+    assert.throws(() => shortCaptionSpec([], config), /no shorts\.style/)
+  })
 })

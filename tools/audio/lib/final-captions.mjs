@@ -13,9 +13,11 @@ import { isRunOn, voiceRuns } from '../../roughcut/lib/voice-runs.mjs';
  * words: the transcript. raw / read: the cut list as written and as readCut reads it. spans: the voice timing.
  * Returns { cues: [{ start, end, lines }] in timeline seconds, dropped: [words not on the timeline] }.
  * split: how a group of words becomes cues (a Short's word chunks, lib/chunks.mjs); skipBeats: beat numbers (1-based) whose
- * words get no caption (a Short's Card and Lines beats, whose words are the frame's text), dropped with why 'designed beat'.
+ * words get no caption (a Card or Lines beat in a portrait list, whose words are the frame's text), dropped with why
+ * 'designed beat'; skipWord(beat, word): true for a word the frame already shows on that beat (a Short's type column),
+ * dropped with why 'type column'.
  */
-export function finalCaptions(words, raw, read, spans, { lead, tail, slack, joinGap, split = splitCaptions, skipBeats = new Set() }) {
+export function finalCaptions(words, raw, read, spans, { lead, tail, slack, joinGap, split = splitCaptions, skipBeats = new Set(), skipWord = () => false }) {
   const { fps } = read;
   const pieces = voicePieces(raw, read, spans, { lead, tail, joinGap });
   const starts = timelineStarts(read);
@@ -34,6 +36,10 @@ export function finalCaptions(words, raw, read, spans, { lead, tail, slack, join
     const beat = Math.max(0, starts.findLastIndex((s) => s.start <= at.start + 1e-9));
     if (skipBeats.has(beat + 1)) {
       dropped.push({ ...w, timeline: at.start, why: 'designed beat' });
+      continue;
+    }
+    if (skipWord(beat + 1, w.word)) {
+      dropped.push({ ...w, timeline: at.start, why: 'type column' });
       continue;
     }
     // a run-on reading's words on its own beats are one stretch, cut only at the reading's end

@@ -101,10 +101,11 @@ Every footage beat of a Short sets `frame`: follow a word on screen, a fixed cro
 
 A Short's captions are the owner's real voice, one word at a time (`shorts.look.captions.wordsPerChunk`). A word shorter than `minSec` takes the next one, up to `maxWords`. Each chunk shows until the next starts, or `holdSec` past its word when a pause follows. If the hook's first word starts within `firstAtMaxSec` of the start, its chunk starts at frame 0.
 
-- `emphasis` on a beat draws that one word of its line in the accent colour.
-- Nothing is captioned over a `Card` or `Lines` beat: the card's words are the frame's text. `yt audio captions` names the words it left out there.
+- `emphasis` on a beat draws that one word of its line in the style's accent role.
+- A word the Short shot's type column shows on that beat (`props.beats[n].type`) is not captioned, so the frame never says it twice. The same word on another beat still is. `yt audio captions` names the words it left out and why.
 - `yt audio captions shorts/<name>/cut.json` writes `captions.srt` (the chunks, for reading and for Resolve) and `captions.json` (the cues the overlay draws, with the accent word marked) in the Short's folder.
-- The timeline build draws `captions.json` with the HyperFrames `Captions` scene into a transparent ProRes 4444 overlay on track V2: a flat `#1a1a1a` card in the caption band (`shorts.captionBand`), Martian Mono in the ink colour. The engine is `shorts.look.captions.engine`.
+- The timeline build draws `captions.json` with the HyperFrames `Captions` scene into a transparent ProRes 4444 overlay on track V2. Each chunk sits centred in the kit's word slot (`shorts.kit.wordSlot`, x 68 to 886, y 300 to 440), under the spine when the Short shot has one. A long chunk is set smaller to fit, never under `shorts.kit.minTextPx`.
+- How the words look comes from the video's `shorts.style.captions`: `size`, `weight`, the palette `role` of the words, and `plate` (`none` for bare words, `panel` for a flat panel in the style's panel colour). With no `shorts.style` the overlay refuses, like the Short scene.
 
 ## Not here yet
 

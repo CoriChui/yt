@@ -245,7 +245,6 @@ async function main(argv) {
     'Shorts look sheet',
     '',
     `shorts.safeBox: ${JSON.stringify(s.safeBox)}`,
-    `shorts.captionBand: ${JSON.stringify(s.captionBand)}`,
     `shorts.reframe: ${JSON.stringify(s.reframe)}`,
     `shorts.look: ${JSON.stringify(s.look)}`,
     '',

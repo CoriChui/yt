@@ -117,3 +117,16 @@ test('yt audio picture on a portrait cut reads the vertical render, and names a 
   assert.equal(r.status, 1, r.stdout)
   assert.match(r.stderr, /beat \d "(Hook|Win)" at .*: no vertical render to check the line against; run yt cut focus/)
 })
+
+test('a word the Short shot\'s type column shows in that beat is not captioned; the other words are', () => {
+  const { raw, read, spans } = timed()
+  const shots = [{ name: 'short', composition: 'Short', props: { beats: { 3: { type: [{ text: 'NINE TESTS', at: 0 }] } } } }]
+  const r = shortCues(WORDS, raw, read, spans, { ...CFG, shots }, look)
+  const said = r.cues.flatMap(c => c.words.map(w => w.text))
+  // "nine" on beat 1 is still captioned: the type column shows NINE on beat 3 only
+  assert.ok(said.includes('nine'))
+  assert.ok(!said.includes('Nine') && !said.includes('tests'), said.join(' '))
+  assert.ok(said.includes('pass') && said.includes('now.'))
+  assert.deepEqual(r.dropped.filter(w => w.why === 'type column').map(w => w.word), ['Nine', 'tests'])
+  assert.equal(r.cues[0].start, 0)
+})

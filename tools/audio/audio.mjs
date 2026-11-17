@@ -668,11 +668,13 @@ function captions(ctx, argv) {
   const srtCues = portrait ? r.cues.map((c) => ({ start: c.start, end: c.end, lines: [c.words.map((w) => w.text).join(' ')] })) : r.cues;
   fs.writeFileSync(srt, toSrt(srtCues));
   const designed = r.dropped.filter((w) => w.why === 'designed beat');
-  const between = r.dropped.filter((w) => w.why !== 'designed beat');
+  const shown = r.dropped.filter((w) => w.why === 'type column');
+  const between = r.dropped.filter((w) => w.why !== 'designed beat' && w.why !== 'type column');
   console.log(`${r.cues.length} captions from ${words.length - r.dropped.length} words of ${path.basename(wordsFile)}`);
   const at = (w) => `"${w.word}"${w.timeline != null ? ` at ${fmtTimeline(w.timeline)}` : ` at recording ${w.start.toFixed(1)} s`}`;
   if (between.length) console.log(`  not captioned (said between lines, so not on the voice track): ${between.map(at).join(', ')}`);
-  if (designed.length) console.log(`  not captioned (said over a Card or Lines beat, whose words are the frame's text): ${designed.map(at).join(', ')}`);
+  if (designed.length) console.log(`  not captioned (said over a Card or Lines beat, whose words are the frame's text): ${designed.map(at).join(', ')}`)
+  if (shown.length) console.log(`  not captioned (the type column shows them on that beat): ${shown.map(at).join(', ')}`);
   console.log(`wrote ${srt}`);
   if (portrait) {
     const json = shortCaptionsJson(srt);

@@ -64,11 +64,17 @@ test('the shorts block is in the defaults and a video.json may override it', () 
   assert.deepEqual(validate('video', { ...VIDEO, shorts: { lengthSec: [20, 35] } }), [])
 })
 
-test('config shorts carries the safe box, the caption band, the reframe and the look, and the schema types them', () => {
+test('config shorts carries the safe box, the reframe and the caption timing, and the schema types them', () => {
   assert.deepEqual(base.shorts.safeBox, { x0: 65, x1: 888, y0: 290, y1: 1250 })
-  assert.deepEqual(base.shorts.captionBand, { y0: 700, y1: 1000 })
   assert.equal(base.shorts.reframe.minTextPx, 36)
   assert.equal(base.shorts.look.captions.wordsPerChunk, 1)
-  assert.match(validate('video', { ...VIDEO, shorts: { look: { captions: { fontPx: 'big' } } } }).join('\n'), /fontPx/)
-  assert.deepEqual(validate('video', { ...VIDEO, shorts: { look: { captions: { fontPx: 80 } } } }), [])
+  assert.match(validate('video', { ...VIDEO, shorts: { look: { captions: { holdSec: 'long' } } } }).join('\n'), /holdSec/)
+  assert.deepEqual(validate('video', { ...VIDEO, shorts: { look: { captions: { holdSec: 0.8 } } } }), [])
+})
+
+test('captions are drawn by the style and the word slot: no caption band, no drawing keys in shorts.look.captions', () => {
+  assert.equal(base.shorts.captionBand, undefined)
+  for (const k of ['fontPx', 'weight', 'lineHeight', 'maxRows', 'padX', 'padY', 'radius']) assert.equal(base.shorts.look.captions[k], undefined, k)
+  assert.ok(validate('video', { ...VIDEO, shorts: { captionBand: { y0: 700, y1: 1000 } } }).length > 0)
+  assert.ok(validate('video', { ...VIDEO, shorts: { look: { captions: { fontPx: 80 } } } }).length > 0)
 })
