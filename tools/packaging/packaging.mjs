@@ -19,7 +19,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs';
-import { ocrImages } from '../roughcut/lib/ocr.mjs';
+import { ocrBoxes, ocrImages } from '../roughcut/lib/ocr.mjs';
 import { chaptersFromCut } from './lib/chapters.mjs';
 import { readMediaDates } from '../roughcut/lib/footage-dates.mjs';
 import { checkPackaging, modelNameException, musicCheck, packagingWarnings, phoneSizeWarnings, privacyWords, syntheticWarnings, THUMB } from './lib/check.mjs';
@@ -73,9 +73,10 @@ function imageSize(file) {
 }
 
 /** The text lines on the thumbnail image (the same on-device OCR the QA gate uses): { lines, problem }. */
-async function thumbnailText(file, config) {
+async function thumbnailText(file, config, { boxes = false } = {}) {
   try {
-    return { lines: (await ocrImages([file], { jobs: 1, cacheDir: config.paths.cacheDir })).get(file) ?? [], problem: null };
+    const read = boxes ? ocrBoxes : ocrImages;
+    return { lines: (await read([file], { jobs: 1, cacheDir: config.paths.cacheDir })).get(file) ?? [], problem: null };
   } catch (e) {
     return { lines: null, problem: `could not read the text on the image: ${e.message}` };
   }
@@ -132,7 +133,7 @@ async function check({ root, config }, argv) {
     const r = spawnSync('ffmpeg', ['-v', 'error', '-y', '-i', thumbFile, '-vf', `scale=${THUMB.width / 4}:${THUMB.height / 4}:flags=lanczos`, '-frames:v', '1', small], { encoding: 'utf8' });
     if (r.error || r.status !== 0) fail(`ffmpeg could not make the phone-size thumbnail: ${(r.stderr || String(r.error)).trim()}`);
   }
-  if (small) warnings.push(...phoneSizeWarnings(upload.thumbnailText ?? '', await thumbnailText(small, config)));
+  if (small) warnings.push(...phoneSizeWarnings(upload.thumbnailText ?? '', await thumbnailText(small, config, { boxes: true }), config.packaging.candidates.phoneMinTextPx));
   console.log(`yt packaging check: ${path.relative(root, file)}`);
   for (const p of problems) console.log(`  ${p.where}: ${p.message}`);
   for (const w of warnings) console.log(`  warning: ${w}`);

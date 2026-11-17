@@ -294,6 +294,15 @@ test('titleStyleWarnings: DOOM, WASM, MIDI and CHIP are allowed names', () => {
   assert.deepEqual(titleStyleWarnings('title', 'DOOM in WASM with MIDI on a CHIP', config.packaging.candidates), [])
 })
 
+test('phoneSizeWarnings: thumbnail text OCR reads but under the min height at 320x180 warns', () => {
+  const tiny = [{ text: 'frame for frame in one week', box: [0.7, 0.94, 0.25, 0.03] }]
+  assert.match(phoneSizeWarnings('frame for frame in one week', { lines: tiny, problem: null }, 12)[0], /too small at phone size \(320x180\): "frame for frame in one week" is 5 px high, under 12/)
+  const big = [{ text: 'AI REBUILT IT', box: [0.1, 0.4, 0.8, 0.2] }]
+  assert.deepEqual(phoneSizeWarnings('AI rebuilt it', { lines: big, problem: null }, 12), [])
+  const other = [{ text: 'AI REBUILT IT', box: [0.1, 0.4, 0.8, 0.2] }, { text: 'v1.2', box: [0.9, 0.95, 0.05, 0.02] }]
+  assert.deepEqual(phoneSizeWarnings('AI rebuilt it', { lines: other, problem: null }, 12), [])
+})
+
 test('phoneSizeWarnings: words OCR cannot read at 320x180 warn; no OCR warns; no words is quiet', () => {
   assert.match(phoneSizeWarnings('IT RANG', { lines: ['IT'], problem: null })[0], /not read at phone size \(320x180\): RANG/)
   assert.deepEqual(phoneSizeWarnings('IT RANG', { lines: ['IT RANG'], problem: null }), [])

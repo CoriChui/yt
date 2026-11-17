@@ -222,12 +222,23 @@ export function packagingWarnings({ upload, config }) {
  * R12: the thumbnail words must read back from the 320x180 copy a phone's list shows. `small` is what OCR made of that copy:
  * { lines, problem }. When OCR could not run it warns; it never passes silently. A thumbnail with no words has nothing to read.
  */
-export function phoneSizeWarnings(thumbnailText, small) {
+export function phoneSizeWarnings(thumbnailText, small, minTextPx = 12) {
   const words = String(thumbnailText ?? '').split(/\s+/).filter(Boolean);
   if (!words.length) return [];
   if (!small || small.lines == null) return [`thumbnail not read at phone size (${small?.problem ?? 'no OCR result'}); check it by eye at 320x180 (R12)`];
-  const missing = notRead(words, small.lines);
-  return missing.length ? [`thumbnail words not read at phone size (320x180): ${missing.join(', ')}; make them bigger or fewer (R12)`] : [];
+  const texts = small.lines.map((l) => (typeof l === 'string' ? l : l.text));
+  const missing = notRead(words, texts);
+  if (missing.length) return [`thumbnail words not read at phone size (320x180): ${missing.join(', ')}; make them bigger or fewer (R12)`];
+  // OCR reads text a person can't at this size, so a line holding thumbnail words must also be tall enough.
+  const wanted = new Set(words.map((w) => w.toLowerCase()));
+  const out = [];
+  for (const l of small.lines) {
+    if (typeof l === 'string' || !l.box) continue;
+    const px = Math.round(l.box[3] * THUMB.height / 4);
+    const hit = l.text.toLowerCase().split(/\s+/).some((w) => wanted.has(w));
+    if (hit && px < minTextPx) out.push(`thumbnail text too small at phone size (320x180): "${l.text}" is ${px} px high, under ${minTextPx}; make it bigger (R12)`);
+  }
+  return out;
 }
 
 export function checkPackaging({ upload, description, cut, config, thumbnail, privacy = [], thumbnailOcr = null, footageDates = null, local }) {
