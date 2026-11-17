@@ -195,3 +195,23 @@ test('a non-empty table still rejects a family missing from it', () => {
   const { problems } = scoreCandidates(allFamilies(), { table: partial })
   assert.ok(problems.some(p => /family "how-to" is not in the angle table/.test(p)))
 })
+
+test('an empty angle table requires no family to have a candidate', () => {
+  const empty = { ...table, families: {} }
+  const { problems } = scoreCandidates({ candidates: [] }, { table: empty })
+  assert.ok(!problems.some(p => /has no candidate/.test(p)), problems.join('; '))
+})
+
+test('the families required follow the table keys', () => {
+  const partial = { ...table, families: { mystery: table.families.mystery } }
+  const { problems } = scoreCandidates({ candidates: [] }, { table: partial })
+  const missing = problems.filter(p => /has no candidate/.test(p))
+  assert.equal(missing.length, 1)
+  assert.match(missing[0], /family "mystery"/)
+})
+
+test('a full table still requires all five families', () => {
+  const { problems } = scoreCandidates({ candidates: [] }, { table })
+  const missing = problems.filter(p => /has no candidate/.test(p))
+  assert.equal(missing.length, FAMILIES.length)
+})

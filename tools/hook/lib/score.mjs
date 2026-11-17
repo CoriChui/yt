@@ -143,7 +143,8 @@ export function scoreCandidates(doc, { table, outliers = [], tags = [], pitch = 
     if (fam.note) notes.push(fam.note)
     rows.push({ ...c, lift: fam.lift, n: fam.n, signals: fam.signals, verdict, role, aiLift, notes, local: local[c.family] ?? null })
   }
-  for (const f of FAMILIES) if (!seen.has(f)) problems.push(`family "${f}" has no candidate; write one or add { "id", "family": "${f}", "skipped": "why" }`)
+  // The families required are the channel's table keys; an empty table requires none.
+  for (const f of Object.keys(table.families ?? {})) if (!seen.has(f)) problems.push(`family "${f}" has no candidate; write one or add { "id", "family": "${f}", "skipped": "why" }`)
   rows.sort((a, b) => order(a) - order(b) || (b.lift ?? 0) - (a.lift ?? 0) || a.id.localeCompare(b.id))
   return { rows, skipped, problems }
 }
