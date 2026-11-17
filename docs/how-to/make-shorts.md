@@ -124,7 +124,7 @@ A Short's captions are the owner's real voice, one word at a time (`shorts.look.
 
 `yt cut qa` on a Short reads the 1080x1920 preview with the same rules as the long cut, sized for the portrait frame.
 
-- The caption zone is the word slot (y 300 to 440, or under the spine), not the bottom of the frame. Text that OCR finds there is flagged `caption-overlap`. A beat whose type column draws in the slot is skipped here, because the type column is meant to be there; `shorts-caption-type` checks a caption cue against its type lines instead.
+- The caption zone is the word slot (y 300 to 440, or under the spine), not the bottom of the frame. Text that OCR finds there is flagged `caption-overlap`. A beat whose type column draws in the slot is skipped here, because the type column is meant to be there; `shorts-caption-type` checks a caption cue against its type lines (climbing ones included) and its counter value instead.
 - The camera plan thresholds (`qa.plan`, all the `...Px` ones) were set on 4K, so a 1080x1920 cut uses half of each.
 - A follow move that the reframe planned (`reframe.windows` with `move`) is not `camera-drift`. A pan nobody planned still is.
 - A portrait shot has no heading, so `heading-overlap` skips it.

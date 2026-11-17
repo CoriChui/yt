@@ -6,7 +6,7 @@ import path from 'node:path'
 import { test } from 'node:test'
 
 import { loadConfig } from '../../core/lib/project.mjs'
-import { plainStyle } from '../../motion/test/helpers/styles.mjs'
+import { plainStyle, steppedStyle } from '../../motion/test/helpers/styles.mjs'
 import {
   checkCornerText, checkCropScale, checkEdgeText, checkEncode, checkEndsOnResult, checkShortRender, checkFirstFrame, checkFollowMoves, checkFootageShare,
   checkHoldMotion, checkIllustrationRun, checkInsetText, checkLength, checkMediaOrigin, checkNoSynthetic, checkPanelFill, checkSafeZone,
@@ -119,6 +119,38 @@ test('shorts-caption-type: a caption box over a type line while both show is an 
   assert.match(r[0].evidence, /the type "STOP"/)
   // no Short shot, no style: nothing to check
   assert.deepEqual(checkCaptionType({ cues: [stopped], short: null, beats, config: cfg }), [])
+})
+
+test('shorts-caption-type: with the climb exit the earlier line stays up, dim and stepped, until it leaves the safe box', () => {
+  const climb = { ...cfg, shorts: { ...cfg.shorts, style: steppedStyle() } }
+  const beats = [{ n: 1, start: 0, end: 3 }]
+  const stopped = (start, end) => ({ start, end, words: [{ text: 'stopped' }] })
+  // small lines: the earlier one is stepped up 76 px, still inside the safe box, over where the caption is drawn
+  const small = { props: { beats: { 1: { type: [{ text: 'TIMER TWO', at: 0, size: 60 }, { text: 'GO', at: 1, size: 60 }] } } } }
+  const r = checkCaptionType({ cues: [stopped(1.5, 1.8)], short: small, beats, config: climb })
+  assert.equal(r.length, 1)
+  assert.match(r[0].evidence, /the type "TIMER TWO"/)
+  assert.equal(r[0].t, 1.5)
+  // the same cue under exit cut: that line is gone from 1 s
+  const cut = { ...cfg, shorts: { ...cfg.shorts, style: plainStyle() } }
+  assert.deepEqual(checkCaptionType({ cues: [stopped(1.5, 1.8)], short: small, beats, config: cut }), [])
+  // full-size lines: the earlier one climbs out of the safe box on the first step, so a late cue is clear
+  const big = { props: { beats: { 1: { type: [{ text: 'TIMER TWO', at: 0 }, { text: 'GO', at: 1 }] } } } }
+  assert.deepEqual(checkCaptionType({ cues: [stopped(1.5, 1.8)], short: big, beats, config: climb }), [])
+})
+
+test('shorts-caption-type: a caption over the counter value, from its at to the beat end', () => {
+  const short = { props: { beats: { 1: { counter: { to: 4242, at: 0.2 } } } } }
+  const beats = [{ n: 1, start: 0, end: 3 }, { n: 2, start: 3, end: 6 }]
+  const stopped = (start, end) => ({ start, end, words: [{ text: 'stopped' }] })
+  assert.deepEqual(checkCaptionType({ cues: [stopped(0, 0.15)], short, beats, config: cfg }), [])
+  const [f] = checkCaptionType({ cues: [stopped(1, 1.3)], short, beats, config: cfg })
+  assert.equal(f.rule, 'shorts-caption-type')
+  assert.equal(f.beat, 1)
+  assert.match(f.evidence, /sits over the counter 4242/)
+  // after the count lands it still shows, to the beat's end; the next beat is clear
+  assert.equal(checkCaptionType({ cues: [stopped(2.5, 2.9)], short, beats, config: cfg }).length, 1)
+  assert.deepEqual(checkCaptionType({ cues: [stopped(3.2, 3.6)], short, beats, config: cfg }), [])
 })
 
 test('shorts-length: 15 to 40 s', () => {
