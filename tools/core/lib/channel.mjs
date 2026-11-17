@@ -55,12 +55,8 @@ function isEmptyPath(p) {
   return st.isDirectory() ? readdirSync(p).length === 0 : st.size === 0
 }
 
-/**
- * Where one channel keeps its data. A new path wins when it exists and holds something. For agent-devlog only, an old
- * path that exists is used instead (until `yt channel migrate agent-devlog` moves the data). Any other channel never
- * falls back. `legacy` lists the keys that resolved to old paths. Pass `exists`, `isEmpty` and `foundationRoot` in tests.
- */
-export function channelPaths(config, { exists = existsSync, isEmpty = isEmptyPath, foundationRoot = FOUNDATION_ROOT } = {}) {
+/** One channel's new data paths and the old shared ones agent-devlog used before channels existed. No file system access. */
+export function channelPathSets(config, { foundationRoot = FOUNDATION_ROOT } = {}) {
   const id = config.channel?.id ?? DEFAULT_CHANNEL
   const own = config.channel?.paths ?? {}
   const base = config.paths.outputBase
@@ -83,6 +79,16 @@ export function channelPaths(config, { exists = existsSync, isEmpty = isEmptyPat
     scoutConfig: join(foundationRoot, 'scout', 'config'),
     scoutData: join(foundationRoot, 'scout', 'data'),
   }
+  return { id, news, olds }
+}
+
+/**
+ * Where one channel keeps its data. A new path wins when it exists and holds something. For agent-devlog only, an old
+ * path that exists is used instead (until `yt channel migrate agent-devlog` moves the data). Any other channel never
+ * falls back. `legacy` lists the keys that resolved to old paths. Pass `exists`, `isEmpty` and `foundationRoot` in tests.
+ */
+export function channelPaths(config, { exists = existsSync, isEmpty = isEmptyPath, foundationRoot = FOUNDATION_ROOT } = {}) {
+  const { id, news, olds } = channelPathSets(config, { foundationRoot })
   const used = (p) => exists(p) && !isEmpty(p)
   const out = { legacy: [] }
   for (const key of Object.keys(news)) {

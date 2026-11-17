@@ -8,6 +8,11 @@
 //                             adds the channel-rules import line to each video folder's instructions file. Without --apply it
 //                             prints the plan and writes nothing.
 //
+// yt channel migrate [agent-devlog] [--apply]
+//                             moves agent-devlog's data from the old shared paths to its own. Without --apply it lists every
+//                             move with sizes and writes nothing. With --apply: backup, copy, check, then remove the old copies
+//                             (tools/channel/lib/migrate.mjs). Env values are never printed.
+//
 // "signed in" means the Keychain holds the YouTube token for the channel's account and OWN_CHANNEL_ID is set in
 // channels/<id>/channel.env. The check never reads the token.
 import { homedir } from 'node:os'
@@ -20,9 +25,10 @@ import { ConfigError, loadChannelConfig, loadConfig, resolveProjectRoot } from '
 import { keychainHas } from '../core/lib/keychain.mjs'
 import { channelState } from './lib/state.mjs'
 import { LinkError, applyLink, planLink } from './lib/link.mjs'
+import { MigrateError, applyMigration, describePlan, planMigration } from './lib/migrate.mjs'
 
 const KEYS = { profile: 'profile', ideas: 'ideas', brand: 'brand', ledger: 'ledger', ranks: 'ranks', rules: null, 'scout-config': 'scoutConfig', 'scout-data': 'scoutData' }
-const USAGE = 'usage: yt channel | yt channel list | yt channel path <key> | yt channel link [--apply] <dirs...>'
+const USAGE = 'usage: yt channel | yt channel list | yt channel path <key> | yt channel link [--apply] <dirs...> | yt channel migrate [agent-devlog] [--apply]'
 
 /** The config of the folder's channel: the video's own config in a video folder, the default channel's elsewhere. */
 function currentConfig({ cwd, env, home, foundationRoot }) {
@@ -31,7 +37,7 @@ function currentConfig({ cwd, env, home, foundationRoot }) {
 }
 
 /** Runs one yt channel command. Returns the exit code; output goes through `out` and `err`. */
-export function runChannel(argv, { cwd = process.cwd(), env = process.env, home = homedir(), foundationRoot = FOUNDATION_ROOT, keychain = keychainHas, exists, readText, out = console.log, err = console.error } = {}) {
+export function runChannel(argv, { cwd = process.cwd(), env = process.env, home = homedir(), foundationRoot = FOUNDATION_ROOT, keychain = keychainHas, exists, readText, migrate = {}, out = console.log, err = console.error } = {}) {
   const [sub, ...rest] = argv
   const fs = { ...(exists ? { exists } : {}), ...(readText ? { readText } : {}) }
   try {
@@ -71,8 +77,31 @@ export function runChannel(argv, { cwd = process.cwd(), env = process.env, home 
       else out('run again with --apply to write these files')
       return 0
     }
+    if (sub === 'migrate') {
+      const apply = rest.includes('--apply')
+      const ids = rest.filter(a => a !== '--apply')
+      if (ids.length > 1 || ids.some(a => a.startsWith('-'))) { err(USAGE); return 1 }
+      const id = ids[0] ?? DEFAULT_CHANNEL
+      let config = null
+      if (id === DEFAULT_CHANNEL) {
+        const loaded = loadChannelConfig(id, { home, foundationRoot })
+        if (!loaded.config) { err(`yt channel migrate: ${loaded.errors[0]}`); return 1 }
+        config = loaded.config
+      }
+      const plan = planMigration(id, { config, foundationRoot })
+      if (!apply) {
+        for (const line of describePlan(plan)) out(line)
+        if (plan.moves.some(m => m.status === 'move') || plan.env.status === 'move') out(`a backup goes to ${join(plan.base, '_backup')}/<date-time>/ first; run again with --apply to move them`)
+        else out('nothing to migrate')
+        return 0
+      }
+      for (const line of describePlan(plan).filter(l => !l.startsWith('would move'))) out(line)
+      const r = applyMigration(plan, { log: out, ...migrate })
+      out(`done: ${r.moved} ${r.moved === 1 ? 'move' : 'moves'}. The backup is at ${r.backup}`)
+      return 0
+    }
   } catch (e) {
-    if (!(e instanceof ConfigError) && !(e instanceof LinkError)) throw e
+    if (!(e instanceof ConfigError) && !(e instanceof LinkError) && !(e instanceof MigrateError)) throw e
     err(`yt channel: ${e.message}`)
     return 1
   }
