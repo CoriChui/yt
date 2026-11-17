@@ -1,0 +1,80 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+
+import { lockDir, withRenderLock } from '../lib/render-lock.mjs'
+
+const tmp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'yt-lock-')))
+const owner = (dir, o) => { fs.mkdirSync(dir); fs.writeFileSync(path.join(dir, 'owner.json'), JSON.stringify(o)) }
+
+test('the lock is YT_RENDER_LOCK, else the folder the draft scripts already take', () => {
+  assert.equal(lockDir({ YT_RENDER_LOCK: '/x/lock' }, '/h'), '/x/lock')
+  assert.equal(lockDir({}, '/h'), '/h/Movies/yt/_stage-sheet/shorts-motion/.render-lock')
+})
+
+test('a free lock is taken, owner.json names the job, and it is gone after', () => {
+  const dir = path.join(tmp(), 'lock')
+  let seen = null
+  const r = withRenderLock('a draft render', () => { seen = JSON.parse(fs.readFileSync(path.join(dir, 'owner.json'), 'utf8')); return 7 }, { dir, env: {} })
+  assert.equal(r, 7)
+  assert.equal(seen.pid, process.pid)
+  assert.equal(seen.what, 'a draft render')
+  assert.ok(seen.since)
+  assert.equal(fs.existsSync(dir), false)
+})
+
+test('a lock held by a live process is waited for, with one line a minute', () => {
+  const dir = path.join(tmp(), 'lock')
+  owner(dir, { pid: 4242, since: '2026-11-17T10:00:00Z', what: 'another render' })
+  const logs = []
+  let waits = 0
+  const wait = (ms) => { waits += ms; if (waits >= 150000) fs.rmSync(dir, { recursive: true }) }
+  let ran = false
+  withRenderLock('mine', () => { ran = true }, { dir, env: {}, wait, alive: () => true, log: (m) => logs.push(m), pollMs: 5000 })
+  assert.ok(ran)
+  assert.equal(waits, 150000)
+  assert.equal(logs.length, 3, logs.join('\n'))
+  assert.match(logs[0], /^waiting for the render lock \(another render, pid 4242, since 2026-11-17T10:00:00Z\): .*lock$/)
+})
+
+test('a lock taken by a shell (no owner.json) is waited for', () => {
+  const dir = path.join(tmp(), 'lock')
+  fs.mkdirSync(dir)
+  const logs = []
+  withRenderLock('mine', () => {}, { dir, env: {}, wait: () => fs.rmSync(dir, { recursive: true }), alive: () => true, log: (m) => logs.push(m) })
+  assert.match(logs[0], /held by a shell/)
+})
+
+test('a lock whose owner is gone is taken over', () => {
+  const dir = path.join(tmp(), 'lock')
+  owner(dir, { pid: 4242, since: 'then', what: 'a render that crashed' })
+  let ran = false
+  withRenderLock('mine', () => { ran = true }, { dir, env: {}, wait: () => assert.fail('no wait for a dead owner'), alive: () => false, log: () => {} })
+  assert.ok(ran)
+  assert.equal(fs.existsSync(dir), false)
+})
+
+test('the lock lets go when the job throws', () => {
+  const dir = path.join(tmp(), 'lock')
+  assert.throws(() => withRenderLock('mine', () => { throw new Error('boom') }, { dir, env: {} }), /boom/)
+  assert.equal(fs.existsSync(dir), false)
+})
+
+test('YT_RENDER_LOCK_HELD=1 runs the job without touching the lock', () => {
+  const dir = path.join(tmp(), 'lock')
+  owner(dir, { pid: 4242, since: 'then', what: 'the shell that runs npm test' })
+  let ran = false
+  withRenderLock('mine', () => { ran = true }, { dir, env: { YT_RENDER_LOCK_HELD: '1' }, wait: () => assert.fail('no wait'), alive: () => true })
+  assert.ok(ran)
+  assert.ok(fs.existsSync(path.join(dir, 'owner.json')))
+})
+
+test('a job inside a job of the same process does not wait for itself', () => {
+  const dir = path.join(tmp(), 'lock')
+  let inner = false
+  withRenderLock('outer', () => withRenderLock('inner', () => { inner = true }, { dir, env: {}, wait: () => assert.fail('waited for itself') }), { dir, env: {} })
+  assert.ok(inner)
+  assert.equal(fs.existsSync(dir), false)
+})

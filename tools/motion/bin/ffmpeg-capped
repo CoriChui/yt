@@ -1,0 +1,13 @@
+#!/bin/sh
+# The renderer's own ffmpeg goes through here (HYPERFRAMES_FFMPEG_PATH). It asks for -threads <all cores>; any -threads N
+# over the cap, or 0 (all cores), becomes the cap (YT_FFMPEG_THREADS, else 6). Every other argument passes as is.
+cap=${YT_FFMPEG_THREADS:-6}
+n=$#
+prev=
+for a in "$@"; do
+  if [ "$prev" = "-threads" ] && { [ "$a" -eq 0 ] || [ "$a" -gt "$cap" ]; } 2>/dev/null; then a=$cap; fi
+  set -- "$@" "$a"
+  prev=$a
+done
+shift "$n"
+exec "${YT_REAL_FFMPEG:-ffmpeg}" "$@"

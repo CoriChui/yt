@@ -8,6 +8,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { withRenderLock } from '../../core/lib/render-lock.mjs'
 import { MotionError } from './errors.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -22,6 +23,16 @@ export const HF_ENV = Object.freeze({
   HYPERFRAMES_NO_UPDATE_CHECK: '1',
   HYPERFRAMES_SKIP_SKILLS: '1',
 })
+
+// HyperFrames runs its own ffmpeg with -threads <all cores>; this wrapper caps it at 6 (YT_FFMPEG_THREADS)
+export const FFMPEG_CAPPED = path.join(motionDir, 'bin', 'ffmpeg-capped')
+
+/** The env that sends the renderer's ffmpeg through the wrapper, and the wrapper on to the real one (an owner's pick is kept). */
+export function cappedEnv(env = process.env) {
+  const named = env.HYPERFRAMES_FFMPEG_PATH
+  const real = named && path.resolve(named) !== FFMPEG_CAPPED ? named : (env.YT_REAL_FFMPEG || 'ffmpeg')
+  return { HYPERFRAMES_FFMPEG_PATH: FFMPEG_CAPPED, YT_REAL_FFMPEG: real }
+}
 
 const deps = JSON.parse(fs.readFileSync(path.join(motionDir, 'package.json'), 'utf8')).dependencies
 // what draws a HyperFrames shot besides its own code: the engine, the libraries scenes import, and esbuild (it bundles them)
@@ -77,8 +88,8 @@ const envFor = () => ({ ...process.env, ...HF_ENV })
 const firstLines = r => [r.stderr, r.stdout, r.error?.message].map(s => String(s ?? '').trim()).filter(Boolean).join('\n').split('\n').slice(0, 5).join('\n') || 'no output'
 
 // step names what was running ("render", "snapshot", "mute and cut"), so the message never shows a flag
-function call(run, step, cmd, args, cwd) {
-  const r = run(cmd, args, { cwd, env: envFor(), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+function call(run, step, cmd, args, cwd, extra = {}) {
+  const r = run(cmd, args, { cwd, env: { ...envFor(), ...extra }, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
   if (r.error || r.status !== 0) fail(`HyperFrames ${step} failed:\n${firstLines(r)}`)
   return r
 }
@@ -88,8 +99,10 @@ function call(run, step, cmd, args, cwd) {
  * Nothing is left at `out` unless the whole render worked: the file is written as `<out minus ext>.part<ext>`, then renamed.
  * quality: draft | standard | high (the CLI's -q). workers: how many Chrome processes render frames at once; left out,
  * the engine sizes them itself from the cores and memory.
+ * A video render holds the shared render lock (`lock`, tools/core/lib/render-lock.mjs) and its ffmpeg runs at most 6
+ * threads (cappedEnv). A still takes no lock: it is one frame.
  */
-export function renderProject({ dir, out, width, height, fps, seconds, quality = 'high', still = null, workers = null, format = 'mp4', run = spawnSync }) {
+export function renderProject({ dir, out, width, height, fps, seconds, quality = 'high', still = null, workers = null, format = 'mp4', run = spawnSync, lock = withRenderLock }) {
   const ext = path.extname(out)
   const part = `${out.slice(0, out.length - ext.length)}.part${ext}`
   const scratch = `${part}.work`
@@ -105,11 +118,13 @@ export function renderProject({ dir, out, width, height, fps, seconds, quality =
     } else {
       fs.mkdirSync(scratch, { recursive: true })
       const raw = path.join(scratch, `raw${ext}`)
-      // mov: ProRes 4444 with alpha (a transparent page, such as a Short's captions overlay)
-      call(run, 'render', hfBin(), ['render', dir, '-o', raw, '-f', String(fps), '-q', quality, ...(preset ? ['--resolution', preset] : []), ...(workers ? ['--workers', String(workers)] : []), ...(format === 'mov' ? ['--format', 'mov'] : []), '--quiet'], dir)
-      if (!fs.existsSync(raw)) fail('render wrote no video')
-      // drop any audio track and cut to the length; a stream copy, no re-encode
-      call(run, 'mute and cut', 'ffmpeg', ['-v', 'error', '-y', '-i', raw, '-an', '-t', String(seconds), '-c:v', 'copy', ...(format === 'mov' ? [] : ['-movflags', '+faststart']), part], dir)
+      lock(`a render of ${out}`, () => {
+        // mov: ProRes 4444 with alpha (a transparent page, such as a Short's captions overlay)
+        call(run, 'render', hfBin(), ['render', dir, '-o', raw, '-f', String(fps), '-q', quality, ...(preset ? ['--resolution', preset] : []), ...(workers ? ['--workers', String(workers)] : []), ...(format === 'mov' ? ['--format', 'mov'] : []), '--quiet'], dir, cappedEnv())
+        if (!fs.existsSync(raw)) fail('render wrote no video')
+        // drop any audio track and cut to the length; a stream copy, no re-encode
+        call(run, 'mute and cut', 'ffmpeg', ['-v', 'error', '-y', '-i', raw, '-an', '-t', String(seconds), '-c:v', 'copy', ...(format === 'mov' ? [] : ['-movflags', '+faststart']), part], dir)
+      })
     }
     fs.renameSync(part, out)
   } finally {
