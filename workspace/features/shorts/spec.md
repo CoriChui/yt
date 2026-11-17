@@ -72,7 +72,7 @@ These count as failures even if the code works.
 - Loudness. No music in a Short (owner, 2026-11-16): the owner's voice plus the footage's own sound. Effect cues only on story moments, at least 12 dB under the voice, from the licensed library. No sudden jumps.
 - The look is the video's own Shorts style (section 4), not the 06 look and not a channel default. Whatever the style, colours keep one meaning across the Short (a Short is its own video for this rule), there is one backdrop, and a hold has no idle drift.
 - 0 to 3 words of designed text per frame; a dimmed earlier type line is dim-and-mark, not new words. No label chips, no source or date captions. A tag naming the thing in its own panel (a pane's role) counts as the graphic's own heading; the drafts used them, the owner has not ruled yet.
-- Hard cut by default. A depth move needs a cause and counts against the Short's transition budget (`motion.transitions.budget`, 3 today).
+- Hard cut by default. A depth move needs a cause and counts against the Short's transition budget (`motion.transitions.budget`, 3 today). The same move repeated as one device (each step of the progress spine) counts once (owner, 2026-11-17).
 - No AI-use disclosure in voice or description. No model or vendor names in title, caption or cover.
 - Agents never upload or post. The guard already denies it.
 
@@ -125,7 +125,7 @@ The measurement of 50 top Shorts (2026-11-16, `top-50-shorts-measured.md` in the
 `yt shorts plan <id>` writes `shorts/<name>/cut.json`. It is a normal cut list with `width: 1080`, `height: 1920`, `fps: 30` (its own timeline rate, see the settled list), and these additions (the schema has `additionalProperties: false`, so each is a schema change):
 
 - A top-level `short` object: `from` (the long cut, `../../cut.json`), `fromStamp` (its cut stamp when the Short was planned), `candidate` (the id in `shorts/candidates.json`). Lint warns when the long cut's stamp has moved since.
-- Per beat, `from`: the long beat it comes from (its number and label). Lint checks that `src`, `in` and `dur` lie inside that beat's recording span. Only the exact seconds the long cut used (owner, 2026-11-16): no widening, no footage the long video did not show.
+- Per beat, `from`: the long beat it comes from (its number and label). The footage may reach past the seconds the long cut used: more of the same recording, or another real recording of the same moment (owner, 2026-11-17, replacing the 2026-11-16 answer). Lint checks that `src` is an original recording or a render from real code, never generated media; that a beat whose `src`, `in` and `dur` lie outside its `from` beat's span carries `reach: { moment }`, one line naming the moment it shows; and that the Short's beats keep real order (their `from` beats never go backwards). No fact the long video did not show.
 - Per beat, `frame`: the reframe (see 3). Required on every footage beat of a portrait cut. Refused on a landscape cut.
 - The hook beat: the first beat, `hookEnd: true`, with the new hook line as its `voice`.
 - `synthetic` is refused in a Short (the owner said no cloned voice).
@@ -302,7 +302,7 @@ The check also needs a fresh passing Shorts `yt export check` for this cut, as t
 Lead's call, owner can overturn. An agent drafts, briefed by `commands/shorts.md`; scripts do the checks. It reads the Short's `cut.json` from `yt shorts plan`, the long video's `cut.json` (`peak`, `shows`, `built`, `voice`, `evidence`), its `motion.json` and the data behind it, its moments, and the record the long video cites.
 
 1. Keep the candidate's beats in real order. Mark each line's key phrase for the type column, at most 3 words.
-2. Pick a kit piece per beat: artifact or process footage gets a hero panel; a number the long video showed gets a counter and fill from the same data; an explaining designed shot becomes type on real footage, and a stand-in only for what no footage shows; a Short that walks a process gets the spine; a change of idea with a cause gets a depth move, within the budget. Designed shots are redrawn from their data, never ported. No fact and no second of footage the long video did not show.
+2. Pick a kit piece per beat: artifact or process footage gets a hero panel; a number the long video showed gets a counter and fill from the same data; an explaining designed shot becomes type on real footage, and a stand-in only for what no footage shows; a Short that walks a process gets the spine; a change of idea with a cause gets a depth move, within the budget. Designed shots are redrawn from their data, never ported. No fact the long video did not show. Footage may reach past the long cut's seconds into real recordings of the same moments, in real order, with `reach` filled in.
 3. Write `shorts/<name>/motion.json`: the `Short` scene, its pieces with beat times, the key phrases. The look comes from the video's `shorts.style`; the draft never invents one.
 4. Self-checks before the owner sees anything: `yt cut lint`, the Shorts QA rules on a draft render, a privacy OCR pass at 3 to 4 frames a second, and the agent's own read of one still a second: every word backed by the record, a hook that claims no more than the record, no tiny subject in a big box, the built thing last.
 5. The storyboard: a frame strip at 0, 0.5, 1, 2, 4 and 8 s and one still per beat, beside the beat list in timeline times with each beat's piece, source and fact. A strip that reads as a card with a caption goes back before the owner sees it.
@@ -375,6 +375,9 @@ Also taken with the same yes, from the 50-Shorts measurement: the `shorts-voice-
 5. "let's not do the shorts for this video and do for another". The next video for Shorts is motion-design-comparison.
 6. On plan 2: "I only need the shorts as part of the yt framework".
 7. "there will be no specific one style for each shorts series". Read as: no fixed channel style for Shorts; each video's Shorts series gets its own style. So C and the ep1 drafts are the quality bar, not the look, and the kit takes its look from the video.
+8. The revised spec: "yes".
+9. Footage reach: yes to other real footage of the same moments beyond the long cut's seconds, real recordings only, in real order. This replaces answer 2 of 2026-11-16.
+10. A repeated spine move counts once against the transition budget: "yes".
 
 ## Settled after the builder check (lead's calls, the owner can overturn)
 
