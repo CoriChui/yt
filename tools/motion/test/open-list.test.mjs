@@ -36,3 +36,16 @@ test('the long motion list keeps <output>/motion, and a written out wins', () =>
   fs.writeFileSync(short, JSON.stringify({ cut: 'cut.json', out: 'renders', shots: [] }))
   assert.equal(openList(short).out, path.join(dir, 'shorts', 'demo', 'renders'))
 })
+
+test('a Short motion list with no "cut" still renders into the Short output folder, from the Short\'s own cut.json', () => {
+  const dir = video()
+  const list = path.join(dir, 'shorts', 'demo', 'motion.json')
+  fs.writeFileSync(list, JSON.stringify({ shots: [] }))
+  const o = openList(list)
+  assert.equal(o.out, path.join(dir, 'out', 'shorts', 'demo', 'motion'))
+  assert.equal(o.cutFile, path.join(dir, 'shorts', 'demo', 'cut.json'))
+  assert.equal(o.cut.name, 'D')
+  // the long list with no cut stays cut-less
+  fs.writeFileSync(path.join(dir, 'motion.json'), JSON.stringify({ shots: [] }))
+  assert.equal(openList(path.join(dir, 'motion.json')).cutFile, null)
+})

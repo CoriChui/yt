@@ -129,7 +129,9 @@ export function openList(listFile) {
   const root = list.video ?? findProjectRoot(path.dirname(listFile))
   const { config } = loadConfigOrExit(root, 'yt motion')
   const rel = p => path.resolve(path.dirname(listFile), expandHome(p))
-  const cutFile = list.cut ? rel(list.cut) : null
+  // a list in shorts/<name>/ with no "cut" is that Short's: its cut is the cut.json beside it
+  const beside = path.join(path.dirname(listFile), 'cut.json')
+  const cutFile = list.cut ? rel(list.cut) : shortOf(beside, root) && fs.existsSync(beside) ? beside : null
   // a Short's list renders into the Short's own output folder, never the long video's motion folder
   const own = cutFile && shortOf(cutFile, root) ? listConfig(config, { root, file: cutFile }) : config
   const out = list.out ? rel(list.out) : path.join(own.paths.output, 'motion')
