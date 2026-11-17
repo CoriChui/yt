@@ -64,3 +64,19 @@ test('voiceAt is read as seconds from the beat start, and a bad one is placed on
   assert.equal(c.beats[0].voiceAt, 0.25)
   assert.throws(() => readCut({ media: { M: '/m/x.mp4' }, beats: [{ label: 'a', src: 'M', in: 0, dur: 2, voiceAt: -1 }] }), /beat 1 "a" at 0:00\.0: voiceAt must be seconds from the beat start/)
 })
+
+test('a relative media path resolves against the video root when the config knows it', async () => {
+  const { loadConfig } = await import('../../core/lib/project.mjs');
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-relmedia-'));
+  fs.writeFileSync(path.join(dir, 'video.json'), JSON.stringify({ slug: 's', title: 'S', pitch: { id: 'abc123def' } }));
+  const { config } = loadConfig(dir);
+  const raw = { media: { A: 'raw/clip.mp4', B: '/abs/b.mp4' }, beats: [{ label: 'One', src: 'A', in: 0, dur: 1 }] };
+  assert.equal(readCut(raw, { config }).media.A, path.join(dir, 'raw', 'clip.mp4'));
+  assert.equal(readCut(raw, { config }).media.B, '/abs/b.mp4');
+  assert.equal(readCut(raw, { config, root: '/elsewhere' }).media.A, '/elsewhere/raw/clip.mp4');
+  // no root known: the path stays as written, as before
+  assert.equal(readCut(raw, {}).media.A, 'raw/clip.mp4');
+});

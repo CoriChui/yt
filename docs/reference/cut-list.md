@@ -8,7 +8,7 @@ To write one in a round of the edit, see [make-a-rough-cut.md](../how-to/make-a-
 
 - `name`: the timeline's name in Resolve. Each import adds the date and time.
 - `fps`, `width`, `height`: the timeline. Defaults come from `config/defaults.json` (`timeline`: 60 fps, 3840 by 2160). `fps` is a whole number from 1 to 120.
-- `media`: short keys to files, for example `"A": "~/Movies/yt/<slug>/raw/session.mp4"`. Beats and music cues use the keys.
+- `media`: short keys to files, for example `"A": "~/Movies/yt/<slug>/raw/session.mp4"`. Beats and music cues use the keys. A relative path is read against the video folder (the one with `video.json`), also in a Short's list, wherever the command runs from.
 - `mediaDates`: optional, a recording's day by media key, `"A": "2026-11-09"` (`YYYY-MM-DD`, local time). It wins over the file name, the container time and the file's modified time. Use it when a copied file lost its real date. See "Footage dates" in [check-the-cut.md](../how-to/check-the-cut.md). The story's own days are `story.dates` in `video.json` (a list, since one story can span days).
 - `story`: `artifact`, `use` and `claim` in plain words, plus `thresholds` that override the story checks for this cut (names in [check-the-cut.md](../how-to/check-the-cut.md)).
 - `terminals`: optional, the media keys of terminal recordings, `["A"]`. With `resolve.lut.terminals` on, the Resolve import sets the terminal-neutral LUT on their clips. See [import-into-resolve.md](../how-to/import-into-resolve.md#terminal-recordings-in-the-06-look).

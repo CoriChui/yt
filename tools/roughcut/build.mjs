@@ -19,7 +19,7 @@ import { isRecording } from '../../hooks/lib/context.mjs'
 import { markTimelineImported } from '../export/lib/records.mjs'
 import { storyboardGate } from '../storyboard/lib/approval.mjs'
 import { ConfigError, expandHome, loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
-import { listConfig, listDir } from '../core/lib/short.mjs'
+import { defaultList, listConfig, listDir } from '../core/lib/short.mjs'
 import { logRun, readStepStats, whyOf } from '../core/lib/timings.mjs'
 import { machine, runResolve } from './lib/resolve-click.mjs'
 import { ONCE_IMPORT, importFileName } from './lib/resolve.mjs'
@@ -299,12 +299,18 @@ export async function main(args) {
     console.error(`yt build: ${e.message}`)
     return false
   }
-  const file = path.resolve(args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--why') ?? path.join(root, 'cut.json'))
+  const file = buildTarget(args, { root, cwd: process.cwd() })
   if (!fs.existsSync(file)) { console.error(`yt build: no cut list at ${file}`); return false }
   // a Short (shorts/<name>/cut.json) builds in its own context: its own output folder, size and voice
   let listCfg
   try { listCfg = listConfig(config, { root, file }) } catch (e) { console.error(`yt build: ${e.message}`); return false }
   return build({ root, config: listCfg, file }, { final: args.includes('--final'), all: args.includes('--all'), resolve: args.includes('--resolve'), verify: !args.includes('--no-verify') })
+}
+
+/** The list yt build works on: the one named, else the Short whose folder this runs in, else the long cut. */
+export function buildTarget(args, { root, cwd }) {
+  const named = args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--why')
+  return named ? path.resolve(named) : defaultList(root, cwd)
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

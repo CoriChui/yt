@@ -83,7 +83,7 @@ The story check uses the Shorts thresholds from config (`shorts.story.thresholds
 
 An agent drafts a Short with `/yt:shorts <name>` (`commands/shorts.md`): the beats and key phrases, the style bakeoff when the video has no `shorts.style`, one kit piece per beat, the motion list, the self-checks, the storyboard strip for the owner, then the phone look copy and the Resolve build after the owner's yes. It names the nine owner gates in order.
 
-Run these in the video folder (or inside the Short's folder with `cut.json`):
+Run these in the video folder. Inside `shorts/<name>/` (or a folder under it) `yt cut` and `yt build` with no list take that Short's `cut.json`; anywhere else they take the long cut. A video folder reached through a symlink still counts its Shorts.
 
 ```
 yt cut lint shorts/<name>/cut.json

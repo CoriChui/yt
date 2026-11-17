@@ -47,7 +47,7 @@ import { paperEdit, paperFile } from './lib/paper.mjs'
 import { renderTextByBeat } from './lib/render-text.mjs'
 import { motionFileFor, motionListFor } from './lib/shot-beats.mjs'
 import { shortRender } from './lib/short-render.mjs'
-import { listConfig, shortOf } from '../core/lib/short.mjs'
+import { defaultList, listConfig, shortOf } from '../core/lib/short.mjs'
 
 const USAGE = 'usage: yt cut lint|story|coverage|honesty|verify|focus|beat|timeline|preview|review|strip|qa|qa-batch [cut.json] [options] | yt cut paper [cut.json] | yt cut install-resolve | yt cut probe-music [--measure [wav]] | yt cut prune-resolve [--keep N] [--apply] | yt cut calibrate-still [--labels file]'
 
@@ -61,7 +61,8 @@ function context(args) {
   try { root = resolveProjectRoot({ cwd: process.cwd(), env: process.env }) } catch (e) { fail(e.message) }
   if (!root) fail(`run yt cut in a video folder (no video.json in ${process.cwd()} or above)`)
   const { config: videoConfig } = loadConfigOrExit(root, 'yt cut')
-  const file = resolve(args.find((a, i) => !a.startsWith('-') && !['--only', '-o', '--height', '--beats', '--preview', '--port'].includes(args[i - 1])) ?? resolve(root, 'cut.json'))
+  // no list named: the Short whose folder this runs in, else the long cut
+  const file = resolve(args.find((a, i) => !a.startsWith('-') && !['--only', '-o', '--height', '--beats', '--preview', '--port'].includes(args[i - 1])) ?? defaultList(root, process.cwd()))
   // a Short (shorts/<name>/cut.json) builds in its own context: its own output folder, size and voice
   let config
   try { config = listConfig(videoConfig, { root, file }) } catch (e) { fail(e.message) }

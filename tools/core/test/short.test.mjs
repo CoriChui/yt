@@ -1,8 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 
-import { loadConfig } from '../lib/project.mjs'
-import { listConfig, listDir, shortOf, withList } from '../lib/short.mjs'
+import { configRoot, loadConfig } from '../lib/project.mjs'
+import { defaultList, listConfig, listDir, shortOf, withList } from '../lib/short.mjs'
 import { validate } from '../lib/validate.mjs'
 
 const root = '/v/my-video'
@@ -77,4 +80,41 @@ test('captions are drawn by the style and the word slot: no caption band, no dra
   for (const k of ['fontPx', 'weight', 'lineHeight', 'maxRows', 'padX', 'padY', 'radius']) assert.equal(base.shorts.look.captions[k], undefined, k)
   assert.ok(validate('video', { ...VIDEO, shorts: { captionBand: { y0: 700, y1: 1000 } } }).length > 0)
   assert.ok(validate('video', { ...VIDEO, shorts: { look: { captions: { fontPx: 80 } } } }).length > 0)
+})
+
+test('shortOf sees a Short through a symlinked video folder, both ways round', () => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'yt-shortof-')))
+  const real = path.join(tmp, 'real')
+  fs.mkdirSync(path.join(real, 'shorts', 'a'), { recursive: true })
+  fs.symlinkSync(real, path.join(tmp, 'v'))
+  const got = shortOf(path.join(tmp, 'v', 'shorts', 'a', 'cut.json'), real)
+  assert.equal(got?.name, 'a')
+  assert.equal(got.dir, path.join(real, 'shorts', 'a'))
+  assert.equal(shortOf(path.join(real, 'shorts', 'a', 'cut.json'), path.join(tmp, 'v'))?.name, 'a')
+  assert.equal(shortOf(path.join(tmp, 'v', 'cut.json'), real), null)
+  // a list that does not exist yet still counts by its spelled path
+  assert.equal(shortOf(path.join(tmp, 'v', 'shorts', 'new', 'cut.json'), real)?.name, 'new')
+})
+
+test('the default list is the Short whose folder you are in, else the long cut', () => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'yt-deflist-')))
+  fs.mkdirSync(path.join(tmp, 'shorts', 'demo', 'notes'), { recursive: true })
+  fs.mkdirSync(path.join(tmp, 'shorts', 'empty'), { recursive: true })
+  fs.writeFileSync(path.join(tmp, 'shorts', 'demo', 'cut.json'), '{}')
+  assert.equal(defaultList(tmp, tmp), path.join(tmp, 'cut.json'))
+  assert.equal(defaultList(tmp, path.join(tmp, 'shorts', 'demo')), path.join(tmp, 'shorts', 'demo', 'cut.json'))
+  assert.equal(defaultList(tmp, path.join(tmp, 'shorts', 'demo', 'notes')), path.join(tmp, 'shorts', 'demo', 'cut.json'))
+  assert.equal(defaultList(tmp, path.join(tmp, 'shorts', 'empty')), path.join(tmp, 'cut.json'))
+  assert.equal(defaultList(tmp, path.join(tmp, 'shorts')), path.join(tmp, 'cut.json'))
+})
+
+test('a loaded config knows its video folder without printing it, and a Short config keeps it', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-cfgroot-'))
+  fs.writeFileSync(path.join(tmp, 'video.json'), JSON.stringify(VIDEO))
+  const { config: c } = loadConfig(tmp)
+  assert.equal(configRoot(c), tmp)
+  assert.ok(!('root' in JSON.parse(JSON.stringify(c))))
+  assert.equal(configRoot(listConfig(c, { root: tmp, file: path.join(tmp, 'shorts', 'x', 'cut.json'), exists: () => false })), tmp)
+  assert.equal(configRoot(loadConfig(null).config), null)
+  assert.equal(configRoot({}), null)
 })

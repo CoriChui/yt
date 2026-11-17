@@ -1,9 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join, sep } from 'node:path'
+import { dirname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { loadConfig } from '../../core/lib/project.mjs'
@@ -91,6 +91,24 @@ test('yt cut run from inside the Short folder with a relative path is still the 
   const { dir } = video()
   const r = cut(join(dir, 'shorts/demo'), 'coverage', 'cut.json')
   assert.match(r.stdout, /is a Short/)
+})
+
+test('yt cut with no list, run inside shorts/demo/, works on that Short', () => {
+  const { dir } = video()
+  const r = cut(join(dir, 'shorts/demo'), 'coverage')
+  assert.equal(r.status, 0, r.stderr)
+  assert.match(r.stdout, /is a Short/)
+  const long = cut(dir, 'coverage')
+  assert.doesNotMatch(long.stdout, /is a Short/)
+})
+
+test('yt build with no list, run inside shorts/demo/, builds that Short', async () => {
+  const { buildTarget } = await import('../build.mjs')
+  const { dir } = video()
+  const real = (p) => (existsSync(p) ? realpathSync(p) : p)
+  assert.equal(real(buildTarget([], { root: dir, cwd: join(dir, 'shorts/demo') })), real(join(dir, 'shorts/demo/cut.json')))
+  assert.equal(buildTarget([], { root: dir, cwd: dir }), join(dir, 'cut.json'))
+  assert.equal(buildTarget(['x.json'], { root: dir, cwd: dir }), resolve('x.json'))
 })
 
 test('yt cut on a badly named Short folder refuses plainly and writes nothing', () => {
