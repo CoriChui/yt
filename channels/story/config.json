@@ -22,12 +22,14 @@
     "thresholds": {
       "artifactShareWarn": 0,
       "artifactShareError": 0,
-      "artifactFirstBy": null
+      "artifactFirstBy": null,
+      "endOnArtifact": false
     },
     "why": {
       "artifactShareWarn": "story channel: build-video evidence, not yet researched for this channel (spec 2026-11-18)",
       "artifactShareError": "story channel: build-video evidence, not yet researched for this channel (spec 2026-11-18)",
-      "artifactFirstBy": "story channel: build-video evidence, not yet researched for this channel (spec 2026-11-18)"
+      "artifactFirstBy": "story channel: build-video evidence, not yet researched for this channel (spec 2026-11-18)",
+      "endOnArtifact": "story channel: build-video evidence, not yet researched for this channel (spec 2026-11-18)"
     }
   },
   "shorts": {

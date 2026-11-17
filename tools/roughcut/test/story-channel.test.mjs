@@ -18,7 +18,7 @@ const CUT = {
     { scene: 'S02', label: 'Result', placeholder: 5, shows: 'process', voice: 'It ended.' },
   ],
 }
-const OFF = ['artifact-share', 'artifact-first', 'built-first', 'ends-on-artifact']
+const OFF = ['artifact-share', 'artifact-first', 'built-first', 'artifact-last', 'ends-on-artifact']
 
 function video(channel) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-story-channel-'))
@@ -56,6 +56,7 @@ test('story channel: hook families and generic title words are empty', () => {
     assert.equal(config.story.thresholds.artifactFirstBy, null)
     assert.equal(config.shorts.story.thresholds.artifactFirstBy, null)
     assert.equal(config.shorts.story.thresholds.endOnArtifact, false)
+    assert.equal(config.story.thresholds.endOnArtifact, false)
     assert.match(config.story.why.artifactShareWarn, /story channel: build-video evidence, not yet researched for this channel \(spec 2026-11-18\)/)
   } finally { fs.rmSync(dir, { recursive: true, force: true }) }
 })
@@ -67,5 +68,6 @@ test('agent-devlog still gets the artifact-share error on the same cut', () => {
     const f = analyzeStory(CUT, storyOptions(config)).findings.find((x) => x.rule === 'artifact-share')
     assert.equal(f?.level, 'error')
     assert.ok(config.hook.families.mystery)
+    assert.ok(analyzeStory(CUT, storyOptions(config)).findings.some((x) => x.rule === 'artifact-last'))
   } finally { fs.rmSync(dir, { recursive: true, force: true }) }
 })
