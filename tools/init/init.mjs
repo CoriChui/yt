@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-// yt init --pitch <id-or-prefix> [--slug s] [--dir d] [--no-git] [--fixture pitch.json]
+// yt init --pitch <id-or-prefix> [--slug s] [--dir d] [--no-git] [--channel <id>] [--fixture pitch.json]
 // Scaffolds a video folder from a scout pitch. Never overwrites a file.
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
+import { DEFAULT_CHANNEL, channelId } from '../core/lib/channel.mjs'
 import { FOUNDATION_ROOT, rtPaths } from '../core/lib/foundation.mjs'
 import { expandHome, loadConfig } from '../core/lib/project.mjs'
 import { findPitch } from './lib/pitch.mjs'
@@ -17,6 +18,7 @@ const { values } = parseArgs({
     slug: { type: 'string' },
     dir: { type: 'string' },
     fixture: { type: 'string' },
+    channel: { type: 'string' },
     'no-git': { type: 'boolean', default: false },
     'output-base': { type: 'string' },
   },
@@ -28,6 +30,13 @@ function fail(msg, code = 1) {
 }
 
 if (!values.pitch) fail('usage: yt init --pitch <id-or-prefix> [--slug s] [--dir d] [--no-git] [--fixture pitch.json]', 2)
+
+let channel = DEFAULT_CHANNEL
+try {
+  channel = channelId({ channel: values.channel })
+} catch (e) {
+  fail(e.message)
+}
 
 const dir = resolve(values.dir ?? process.cwd())
 const { config } = loadConfig(null)
@@ -42,7 +51,7 @@ const slug = values.slug ?? slugify(pitch.title)
 if (!/^[a-z0-9][a-z0-9-]*$/.test(slug)) fail(`slug "${slug}" must be lowercase letters, digits and dashes`)
 const outputBase = expandHome(values['output-base'] ?? config.paths.outputBase)
 const ideaReport = ideaReportFor(pitch.id, join(dirname(join(config.scout.root, config.scout.db)), 'forecasts.jsonl'))
-const plan = planScaffold({ dir, slug, pitch, foundationRoot: FOUNDATION_ROOT, instructionsFileName: rtPaths().instructionsFileName, outputBase, ideaReport })
+const plan = planScaffold({ dir, slug, pitch, foundationRoot: FOUNDATION_ROOT, instructionsFileName: rtPaths().instructionsFileName, outputBase, ideaReport, channel })
 
 const taken = conflicts(plan, existsSync)
 if (taken.length) fail(`nothing written; these already exist:\n${taken.map(p => `  ${p}`).join('\n')}`)

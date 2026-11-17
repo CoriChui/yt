@@ -78,3 +78,8 @@ test('an empty OWN_CHANNEL_ID line followed by another line is not set (channel.
   assert.equal(channelState('agent-devlog', { config: cfg('agent-devlog'), foundationRoot: r, keychain: () => true }).signedIn, false)
   assert.equal(ownChannelIdFor('agent-devlog', { foundationRoot: r, env: {} }), '')
 })
+
+test('the real doctor entry registers the channel-rules-import check for a video folder', () => {
+  const src = fs.readFileSync(path.join(FOUNDATION_ROOT, 'tools', 'doctor', 'doctor.mjs'), 'utf8')
+  assert.match(src, /checkChannelRulesImport\(config\.channel\?\.id, readOrNull\(join\(root, rt\.instructionsFileName\)\)\)/)
+})

@@ -4,10 +4,14 @@
 // yt channel path <key>       one absolute path for the current channel. Keys: profile ideas brand ledger ranks rules scout-config scout-data
 //                             (an agent-devlog folder that is still on the old paths gets the old path, and a note on stderr)
 //
+// yt channel link [--apply] <dirs...>
+//                             adds the channel-rules import line to each video folder's instructions file. Without --apply it
+//                             prints the plan and writes nothing.
+//
 // "signed in" means the Keychain holds the YouTube token for the channel's account and OWN_CHANNEL_ID is set in
 // channels/<id>/channel.env. The check never reads the token.
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { DEFAULT_CHANNEL, channelPaths, listChannels, warnLegacyPaths } from '../core/lib/channel.mjs'
@@ -15,9 +19,10 @@ import { FOUNDATION_ROOT } from '../core/lib/foundation.mjs'
 import { ConfigError, loadChannelConfig, loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
 import { keychainHas } from '../core/lib/keychain.mjs'
 import { channelState } from './lib/state.mjs'
+import { LinkError, applyLink, planLink } from './lib/link.mjs'
 
 const KEYS = { profile: 'profile', ideas: 'ideas', brand: 'brand', ledger: 'ledger', ranks: 'ranks', rules: null, 'scout-config': 'scoutConfig', 'scout-data': 'scoutData' }
-const USAGE = 'usage: yt channel | yt channel list | yt channel path <key>'
+const USAGE = 'usage: yt channel | yt channel list | yt channel path <key> | yt channel link [--apply] <dirs...>'
 
 /** The config of the folder's channel: the video's own config in a video folder, the default channel's elsewhere. */
 function currentConfig({ cwd, env, home, foundationRoot }) {
@@ -55,8 +60,19 @@ export function runChannel(argv, { cwd = process.cwd(), env = process.env, home 
       out(paths[KEYS[key]])
       return 0
     }
+    if (sub === 'link') {
+      const apply = rest.includes('--apply')
+      const dirs = rest.filter(a => a !== '--apply')
+      if (!dirs.length || dirs.some(d => d.startsWith('--'))) { err(USAGE); return 1 }
+      const plan = planLink(dirs.map(d => resolve(cwd, d)), { foundationRoot, skip: (d, why) => err(`skipped ${d}: ${why}`) })
+      for (const p of plan) out(`${apply ? 'add' : 'would add'} to ${p.file}: ${p.add}`)
+      if (!plan.length) out('nothing to link')
+      else if (apply) applyLink(plan)
+      else out('run again with --apply to write these files')
+      return 0
+    }
   } catch (e) {
-    if (!(e instanceof ConfigError)) throw e
+    if (!(e instanceof ConfigError) && !(e instanceof LinkError)) throw e
     err(`yt channel: ${e.message}`)
     return 1
   }

@@ -2,6 +2,7 @@
 // the CLI's job, and it never overwrites anything.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { DEFAULT_CHANNEL } from '../../core/lib/channel.mjs'
 import { FOUNDATION_ROOT } from '../../core/lib/foundation.mjs'
 
 const MAX_SLUG = 48
@@ -24,7 +25,7 @@ function template(name) {
   return readFileSync(join(FOUNDATION_ROOT, 'templates', 'project', name), 'utf8')
 }
 
-export function planScaffold({ dir, slug, pitch, foundationRoot, instructionsFileName, outputBase, ideaReport }) {
+export function planScaffold({ dir, slug, pitch, foundationRoot, instructionsFileName, outputBase, ideaReport, channel = DEFAULT_CHANNEL }) {
   const values = {
     slug,
     title: pitch.title,
@@ -34,12 +35,12 @@ export function planScaffold({ dir, slug, pitch, foundationRoot, instructionsFil
     packagingTitle: pitch.packaging?.title ?? '(none)',
     packagingQuery: pitch.packaging?.query ?? '(none)',
   }
-  const video = { slug, title: pitch.title, pitch: { id: pitch.id }, candidatesRequired: true, ...(ideaReport ? { idea: { report: ideaReport } } : {}) }
+  const video = { slug, title: pitch.title, pitch: { id: pitch.id }, candidatesRequired: true, ...(channel !== DEFAULT_CHANNEL ? { channel } : {}), ...(ideaReport ? { idea: { report: ideaReport } } : {}) }
   const files = [
     { path: join(dir, 'video.json'), content: JSON.stringify(video, null, 2) + '\n' },
     ...TEMPLATES.map(t => ({ path: join(dir, t), content: fill(template(t), values) })),
     { path: join(dir, '.gitignore'), content: template('gitignore') },
-    { path: join(dir, instructionsFileName), content: `@${join(foundationRoot, 'AGENTS.md')}\n@AGENTS.md\n` },
+    { path: join(dir, instructionsFileName), content: `@${join(foundationRoot, 'AGENTS.md')}\n@${join(foundationRoot, 'channels', channel, 'rules.md')}\n@AGENTS.md\n` },
   ]
   const dirs = [...STAGE_DIRS.map(d => join(dir, d)), join(outputBase, slug, 'state')]
   return { files, dirs }

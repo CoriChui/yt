@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { checkQuotaShares, checkChannelSignin, checkNode, checkPython, checkBinaries, checkPluginEnv, checkGenerated, checkResolve, checkAccessibility, checkShellYt, findParentInstructionFiles, checkParentInstructions, checkBannedWord, checkConfig, trackedNameHits, checkHookProbe, checkWhisperModel, checkSfxLibrary, checkMusicLibrary, checkHyperframes, checkHfTelemetry, checkListener, checkMicPermission, checkGuideVoice, GUIDE_FIX } from '../lib/checks.mjs'
+import { checkChannelRulesImport, checkQuotaShares, checkChannelSignin, checkNode, checkPython, checkBinaries, checkPluginEnv, checkGenerated, checkResolve, checkAccessibility, checkShellYt, findParentInstructionFiles, checkParentInstructions, checkBannedWord, checkConfig, trackedNameHits, checkHookProbe, checkWhisperModel, checkSfxLibrary, checkMusicLibrary, checkHyperframes, checkHfTelemetry, checkListener, checkMicPermission, checkGuideVoice, GUIDE_FIX } from '../lib/checks.mjs'
 
 test('checkNode fails below 22.12', () => {
   assert.equal(checkNode('22.11.0').level, 'fail')
@@ -432,4 +432,17 @@ test('channel-signin warns for each channel that is not signed in, never fails',
   assert.match(rs[1].fix, /OWN_CHANNEL_ID in channels\/story\/channel\.env/)
   assert.match(rs[2].fix, /yt youtube login --channel other/)
   assert.ok(!rs.some(r => r.level === 'fail'))
+})
+
+test('channel-rules-import warns for a story video whose instructions file imports only AGENTS.md, and passes with the import', () => {
+  const only = '@/f/AGENTS.md\n@AGENTS.md\n'
+  const w = checkChannelRulesImport('story', only)
+  assert.equal(w.name, 'channel-rules-import')
+  assert.equal(w.level, 'warn')
+  assert.match(w.detail, /channels\/story\/rules\.md/)
+  assert.match(w.fix, /yt channel link/)
+  assert.equal(checkChannelRulesImport('story', '@/f/AGENTS.md\n@/f/channels/story/rules.md\n@AGENTS.md\n').level, 'ok')
+  assert.equal(checkChannelRulesImport('agent-devlog', only).level, 'warn')
+  assert.equal(checkChannelRulesImport('story', '@/f/AGENTS.md\n@/f/channels/agent-devlog/rules.md\n').level, 'warn')
+  assert.equal(checkChannelRulesImport('story', null).level, 'warn')
 })

@@ -2,6 +2,7 @@
 // level is 'ok', 'warn' or 'fail'. All inputs are injected so tests stay offline.
 import { dirname, join, sep } from 'node:path'
 import { draftVoiceProblems } from '../../core/lib/draft-voice.mjs'
+import { hasRulesImport } from '../../channel/lib/link.mjs'
 import { findBannedWord } from '../../core/lib/text-rules.mjs'
 import { parseSources } from '../../audio/sfx.mjs'
 import { sfxDir, sfxLibrary } from '../../audio/lib/sfx.mjs'
@@ -98,6 +99,14 @@ export function checkParentInstructions(dir, name, exists, repoRoot = null) {
   const outside = found.filter((f) => !inRepo(f))
   if (outside.length) return fail('parent instructions', `found above this video folder: ${outside.join(', ')}`, 'move or remove it; it changes what every session here reads')
   return warn('parent instructions', `the same repo's file loads here too: ${found.join(', ')}`, 'fine for a video kept inside its project; check its rules agree with the video rules')
+}
+
+export function checkChannelRulesImport(id, instructionsText) {
+  if (!id) return warn('channel-rules-import', 'no channel resolved for this video', 'fix video.json (see the video.json check)')
+  const rel = `channels/${id}/rules.md`
+  if (instructionsText == null) return warn('channel-rules-import', 'the video folder has no instructions file', `yt channel link --apply <this folder> after it exists, so it imports ${rel}`)
+  if (hasRulesImport(instructionsText, id)) return ok('channel-rules-import', `imports ${rel}`)
+  return warn('channel-rules-import', `the instructions file does not import ${rel}`, 'run: yt channel link <this folder> to see the plan, then add --apply')
 }
 
 export function checkBannedWord(repoDirs, gitGrep) {
