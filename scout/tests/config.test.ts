@@ -4,6 +4,8 @@ import { readConfig, loadSources, loadChannels } from '../src/config.js';
 describe('readConfig', () => {
   it('takes TZ_SCOUT when set', () => {
     expect(readConfig({ TZ_SCOUT: 'Etc/GMT-5' }, [], 'Etc/GMT+3').tz).toBe('Etc/GMT-5');
+    expect(readConfig({}, [], 'UTC').holidayCountry).toBe('');
+    expect(readConfig({ EVENTS_HOLIDAY_COUNTRY: ' xx ' }, [], 'UTC').holidayCountry).toBe('XX');
   });
 
   it('defaults to the machine zone, else UTC, never a zone written in the code', () => {
