@@ -7,16 +7,25 @@
 //   Exit 0 same as the baseline, 1 differences or a refusal (OBS recording, another heavy job, an invalid cut), 2 the snapshot is broken or
 //   there is no usable baseline yet. The baseline changes only with --accept. --full also runs the replays in <snapshot>/replays.json.
 //   Every run is refused while OBS records or another heavy job runs.
+// yt eval agents prepare [--kind <k>] [--only <id,...>]   one folder per case in <eval folder>/runs/<date>-<n>/, inputs and a brief each (no agent is run)
+// yt eval agents score <run>   scores the helpers' output.json / output.2.json, appends one agents row to the history, prints the compare
+// yt eval agents due           the kinds never scored, or whose agent files changed since their last scored run
 // The files written: cut.json, video.json (its output pointed inside the snapshot), audio/, verify/ocr-cache.json,
 // packaging/ (text files only), manifest.json and notes.md (what was changed in the copy).
 import { spawnSync } from 'node:child_process'
-import { join, resolve } from 'node:path'
+import { existsSync, readdirSync } from 'node:fs'
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 import { isRecording } from '../../hooks/lib/context.mjs'
 import { heavyOutsiders } from '../rec/lib/session.mjs'
 
 import { loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs'
 import { evalRoot } from './lib/paths.mjs'
+import { scoreRun } from './lib/agents.mjs'
+import { readCase } from './lib/cases.mjs'
+import { readHistory } from './lib/history.mjs'
+import { AGENT_FILES, KINDS, dueKinds, nextRunDir, prepareRun } from './lib/prepare.mjs'
 import { heavyGuard } from './lib/pipeline.mjs'
 import { runPipeline } from './lib/run-pipeline.mjs'
 import { snapshot } from './lib/snapshot.mjs'
@@ -92,6 +101,56 @@ if (sub === 'snapshot') {
   }
   for (const l of r.lines) (r.refused ? console.error : console.log)(l)
   process.exit(r.exit)
+} else if (sub === 'agents') {
+  const [action, ...args] = rest
+  let root = null
+  try { root = resolveProjectRoot({ cwd: process.cwd(), env: process.env }) } catch (e) { fail(e.message) }
+  const { config } = loadConfigOrExit(root, 'yt eval')
+  const evalDir = evalRoot(config)
+  const casesDir = join(evalDir, 'cases')
+  const historyFile = join(evalDir, 'history.jsonl')
+  if (action === 'prepare') {
+    let kind = null
+    let only = null
+    for (let i = 0; i < args.length; i++) {
+      if (args[i] === '--kind' || args[i] === '--only') {
+        if (args[i + 1] === undefined || args[i + 1].startsWith('--')) fail(`${args[i]} needs a value`)
+        if (args[i] === '--kind') kind = args[++i]
+        else only = args[++i].split(',').map((s) => s.trim()).filter(Boolean)
+      } else fail(`unknown option ${args[i]}`)
+    }
+    if (kind && !KINDS.includes(kind)) fail(`--kind must be one of ${KINDS.join(', ')}`)
+    const ids = existsSync(casesDir) ? readdirSync(casesDir).filter((d) => existsSync(join(casesDir, d, 'case.json'))).sort() : []
+    const all = ids.map((d) => ({ ...readCase(join(casesDir, d)), dir: join(casesDir, d) }))
+    const bad = all.filter((c) => c.problems.length)
+    if (bad.length) fail(`cases with problems: ${bad.map((c) => `${basename(c.dir)} (${c.problems.join('; ')})`).join(' | ')}`)
+    if (only) {
+      const missing = only.filter((id) => !all.some((c) => c.case.id === id))
+      if (missing.length) fail(`no such case: ${missing.join(', ')}`)
+    }
+    const picked = all.filter((c) => (!kind || c.case.kind === kind) && (!only || only.includes(c.case.id)))
+    if (!picked.length) fail(`no cases to prepare in ${casesDir}`)
+    const runDir = nextRunDir(join(evalDir, 'runs'))
+    try { for (const f of prepareRun(picked, runDir)) console.log(join(f, 'brief.md')) } catch (e) { fail(e.message) }
+    console.log(`run folder: ${runDir}`)
+  } else if (action === 'score') {
+    if (args.length !== 1) fail('usage: yt eval agents score <run folder or run name>')
+    const runDir = isAbsolute(args[0]) || existsSync(resolve(process.cwd(), args[0])) ? resolve(process.cwd(), args[0]) : join(evalDir, 'runs', args[0])
+    try {
+      const r = scoreRun({ runDir, casesDir, historyFile, config, root })
+      for (const l of r.lines) console.log(l)
+      for (const n of r.notes) console.log(`note: ${n}`)
+    } catch (e) { fail(e.message) }
+  } else if (action === 'due') {
+    const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
+    const changedSince = (paths, since) => {
+      const r = spawnSync('git', ['-C', repo, 'log', `--since=${since}`, '--format=%H', '--', ...paths], { encoding: 'utf8' })
+      return r.status === 0 && r.stdout.trim() !== ''
+    }
+    const due = dueKinds(readHistory(historyFile), changedSince)
+    if (!due.length) console.log('no kind is due')
+    for (const k of due) console.log(`${k} is due (${AGENT_FILES[k].join(', ')})`)
+  } else fail('usage: yt eval agents prepare [--kind <k>] [--only <id,...>] | score <run> | due')
 } else {
-  fail(`usage: yt eval snapshot <name> --cut <file> --video <file> [--audio <dir>] [--ocr <file>] [--packaging <dir>] [--replace] | pipeline [<name>] [--full] [--accept "<why>"]`)
+  fail(`usage: yt eval snapshot <name> --cut <file> --video <file> [--audio <dir>] [--ocr <file>] [--packaging <dir>] [--replace] | pipeline [<name>] [--full] [--accept "<why>"] | agents prepare|score|due`)
 }

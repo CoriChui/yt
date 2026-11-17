@@ -34,3 +34,23 @@ export function acceptBaseline({ snapshotDir, resultFile, why, historyFile, name
   copyFileSync(resultFile, baselineFile(snapshotDir))
   appendHistory(historyFile, { at: now.toISOString(), type: 'accept', name, why: why.trim() })
 }
+
+/** The last scored agents run before `at` (or the last one when `at` is not given), or null. */
+export function lastAgentsRun(rows, before = null) {
+  const list = rows.filter((r) => r?.type === 'agents' && Array.isArray(r.cases) && (before === null || r.at < before))
+  return list.length ? list[list.length - 1] : null
+}
+
+/** Compare two agents rows by case id: cases that went pass to fail first, then fail to pass, then new cases. No previous run: []. */
+export function compareAgentRuns(prev, cur) {
+  if (!prev) return []
+  const was = new Map(prev.cases.map((c) => [c.id, c.pass]))
+  const rank = { 'pass to fail': 0, 'fail to pass': 1, new: 2 }
+  const changes = []
+  for (const c of cur.cases) {
+    if (!was.has(c.id)) changes.push({ id: c.id, how: 'new' })
+    else if (was.get(c.id) !== c.pass) changes.push({ id: c.id, how: c.pass ? 'fail to pass' : 'pass to fail' })
+  }
+  changes.sort((a, b) => rank[a.how] - rank[b.how] || a.id.localeCompare(b.id))
+  return changes.map((c) => `${c.id}: ${c.how}`)
+}
