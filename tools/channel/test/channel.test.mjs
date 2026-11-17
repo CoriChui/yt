@@ -45,9 +45,20 @@ test('channelState for story: not signed in, no data, no own channel id', () => 
 test('channelState looks up the token under the channel account and reports signed in', () => {
   const { config } = loadChannelConfig('agent-devlog', { home })
   const asked = []
-  const s = channelState('agent-devlog', { config, env: {}, exists: () => false, keychain: (item) => { asked.push(item); return true } })
+  const withId = { exists: (p) => p.endsWith('channel.env'), readText: () => 'OWN_CHANNEL_ID=UCfake\n' }
+  const s = channelState('agent-devlog', { config, env: {}, ...withId, keychain: (item) => { asked.push(item); return true } })
   assert.equal(s.signedIn, true)
+  assert.equal(s.ownChannelIdSet, true)
   assert.deepEqual(asked, [{ service: 'youtube-oauth-token', account: 'agentdevlog' }])
+})
+
+test('a token with no OWN_CHANNEL_ID is not signed in', () => {
+  const { config } = loadChannelConfig('agent-devlog', { home })
+  const s = channelState('agent-devlog', { config, env: {}, exists: () => false, keychain: () => true })
+  assert.equal(s.signedIn, false)
+  assert.equal(s.ownChannelIdSet, false)
+  const empty = channelState('agent-devlog', { config, env: {}, exists: (p) => p.endsWith('channel.env'), readText: () => 'OWN_CHANNEL_ID=\n', keychain: () => true })
+  assert.equal(empty.signedIn, false)
 })
 
 test('channelState sees data and old paths for agent-devlog', () => {
@@ -67,7 +78,7 @@ test('list shows story as not signed in and exits 0', () => {
 })
 
 test('list says signed in when the keychain has the channel token', () => {
-  const r = capture(['list'], { keychain: (item) => item.account === 'agentdevlog' })
+  const r = capture(['list'], { keychain: (item) => item.account === 'agentdevlog', exists: (p) => p.endsWith('agent-devlog/channel.env'), readText: () => 'OWN_CHANNEL_ID=UCfake\n' })
   assert.match(r.out, /^agent-devlog {2}Agent Devlog {2}signed in /m)
   assert.match(r.out, /^story .* not signed in /m)
 })

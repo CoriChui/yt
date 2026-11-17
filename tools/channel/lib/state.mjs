@@ -1,4 +1,4 @@
-// What yt channel reports about one channel: its name, whether its YouTube sign-in is in the Keychain, whether its own
+// What yt channel reports about one channel: its name, whether its YouTube sign-in is in the Keychain with its own channel id set, whether its own
 // channel id is set, whether it has data, and which of its paths are still the old ones. Everything outside is injected.
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -26,11 +26,12 @@ function ownIdSet(id, { exists, readText, foundationRoot }) {
 export function channelState(id, { config, exists = existsSync, keychain = keychainHas, readText = (f) => readFileSync(f, 'utf8'), foundationRoot = FOUNDATION_ROOT } = {}) {
   const account = config.channel?.keychain?.youtube?.account ?? null
   const paths = channelPaths(config, { exists, foundationRoot })
+  const ownChannelIdSet = ownIdSet(id, { exists, readText, foundationRoot })
   return {
     id,
     name: config.channel?.name ?? id,
-    signedIn: account ? keychain({ service: ITEMS.token, account }) === true : false,
-    ownChannelIdSet: ownIdSet(id, { exists, readText, foundationRoot }),
+    signedIn: ownChannelIdSet && account ? keychain({ service: ITEMS.token, account }) === true : false,
+    ownChannelIdSet,
     data: ['ideas', 'ledger', 'ranks', 'scoutData'].some((k) => exists(paths[k])),
     legacy: paths.legacy,
   }

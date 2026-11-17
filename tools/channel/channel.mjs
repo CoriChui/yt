@@ -4,7 +4,8 @@
 // yt channel path <key>       one absolute path for the current channel. Keys: profile ideas brand ledger ranks rules scout-config scout-data
 //                             (an agent-devlog folder that is still on the old paths gets the old path, and a note on stderr)
 //
-// "signed in" means the Keychain holds the YouTube token for the channel's account. The check never reads the token.
+// "signed in" means the Keychain holds the YouTube token for the channel's account and OWN_CHANNEL_ID is set in
+// channels/<id>/channel.env. The check never reads the token.
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -25,9 +26,9 @@ function currentConfig({ cwd, env, home, foundationRoot }) {
 }
 
 /** Runs one yt channel command. Returns the exit code; output goes through `out` and `err`. */
-export function runChannel(argv, { cwd = process.cwd(), env = process.env, home = homedir(), foundationRoot = FOUNDATION_ROOT, keychain = keychainHas, exists, out = console.log, err = console.error } = {}) {
+export function runChannel(argv, { cwd = process.cwd(), env = process.env, home = homedir(), foundationRoot = FOUNDATION_ROOT, keychain = keychainHas, exists, readText, out = console.log, err = console.error } = {}) {
   const [sub, ...rest] = argv
-  const fs = exists ? { exists } : {}
+  const fs = { ...(exists ? { exists } : {}), ...(readText ? { readText } : {}) }
   try {
     if (sub === undefined) {
       const c = currentConfig({ cwd, env, home, foundationRoot })
