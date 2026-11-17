@@ -1,10 +1,11 @@
 import { describe, it, expect, beforeEach } from 'vitest';
+import { join } from 'node:path';
 import { freshDb } from '../helpers.js';
 import { getDb } from '../../src/db.js';
 import { upsertSignal } from '../../src/hooks/types.js';
 import { loadIdeaConfig } from '../../src/idea/config.js';
 import { aboutMade, ideaTerms, matchSignals } from '../../src/idea/signals.js';
-import { codeParts, judgeParts, overall, readJudge as readJudgeWith, refProblem, strangerFail, tieGroups, verdictOf } from '../../src/idea/score.js';
+import { codeParts, judgeParts, overall, readJudge as readJudgeWith, refProblem, strangerFail, strangerKeys, tieGroups, verdictOf } from '../../src/idea/score.js';
 import { suggestedAs } from '../../src/idea/signals.js';
 import type { Evidence, Judge, NicheStats, Part, SignalMatch } from '../../src/idea/types.js';
 
@@ -408,5 +409,22 @@ describe('dated events', () => {
   it('evidence without events scores as before', () => {
     const signals: SignalMatch = { recent: [], asks: [], window: { total: 50, newest: NOW.toISOString(), asOf: NOW.toISOString() } };
     expect(part(codeParts({ ...base, signals }, cfg), 'trend').why).not.toMatch(/event|too soon/);
+  });
+});
+
+describe('stranger checks come from the idea config', () => {
+  const STORY = join(import.meta.dirname, '..', '..', '..', 'channels', 'story', 'scout', 'idea.yaml');
+  const story = loadIdeaConfig(STORY);
+  const withoutFilmable = () => withStranger((s) => { delete s.checks.filmable; });
+
+  it('agent-devlog lists all five, in order', () => {
+    expect(strangerKeys(cfg)).toEqual(['oneLine', 'familiar', 'stake', 'visual', 'filmable']);
+  });
+  it('story lists the checks in its own file, without filmable', () => {
+    expect(strangerKeys(story)).toEqual(['oneLine', 'familiar', 'stake', 'visual']);
+  });
+  it('story accepts a judge.json without filmable; agent-devlog refuses it', () => {
+    expect(typeof readJudge(withoutFilmable(), story)).toBe('object');
+    expect(readJudge(withoutFilmable(), cfg)).toMatch(/stranger\.checks\.filmable/);
   });
 });

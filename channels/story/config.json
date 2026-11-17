@@ -17,5 +17,45 @@
       "ranks": "~/Movies/yt/channels/story/measure-ranks.jsonl"
     },
     "quota": 3000
+  },
+  "story": {
+    "thresholds": {
+      "artifactShareWarn": 0,
+      "artifactShareError": 0,
+      "artifactFirstBy": null
+    },
+    "why": {
+      "artifactShareWarn": "story channel: build-video evidence, not yet researched for this channel (spec 2026-11-18)",
+      "artifactShareError": "story channel: build-video evidence, not yet researched for this channel (spec 2026-11-18)",
+      "artifactFirstBy": "story channel: build-video evidence, not yet researched for this channel (spec 2026-11-18)"
+    }
+  },
+  "shorts": {
+    "story": {
+      "thresholds": {
+        "artifactFirstBy": null,
+        "endOnArtifact": false
+      }
+    },
+    "why": {
+      "artifactFirstBy": "story channel: build-video evidence, not yet researched for this channel (spec 2026-11-18)",
+      "endOnArtifact": "story channel: build-video evidence, not yet researched for this channel (spec 2026-11-18)"
+    }
+  },
+  "hook": {
+    "families": {},
+    "why": {
+      "families": "story channel: build-video evidence, not yet researched for this channel (spec 2026-11-18)"
+    }
+  },
+  "packaging": {
+    "candidates": {
+      "genericWords": [],
+      "capsAllow": [],
+      "why": {
+        "genericWords": "story channel: build-video evidence, not yet researched for this channel (spec 2026-11-18)",
+        "capsAllow": "story channel: build-video evidence, not yet researched for this channel (spec 2026-11-18)"
+      }
+    }
   }
 }

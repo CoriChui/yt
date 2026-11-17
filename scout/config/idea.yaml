@@ -23,6 +23,7 @@ staleDays:    { value: 3, reason: "trend and influence read signals the scout co
 breakoutScale: { value: 100, reason: "breakout score is the share of small-channel videos that beat the winner multiple, times this factor, capped at 100; 100 keeps 11 of 12 (92) apart from 6 of 12 (50), the old 200 scored both 100. Owner approved 2026-11-11" }
 stranger:
   maxWords: 12
+  checks: [oneLine, familiar, stake, visual, filmable]
   jargon: [api, cli, mcp, repo, sdk, llm, prompt, token, deploy, backend, frontend, framework, refactor, terminal]
   reason: "the stranger line is the idea for someone who has never opened a terminal: at most 12 words and none of these. Owner approved 2026-11-16"
 verdict:      { go: 65, change: 45, reason: "go at 65+, change at 45 to 64, drop under 45" }

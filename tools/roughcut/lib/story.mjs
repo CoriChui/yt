@@ -296,15 +296,18 @@ export function analyzeStory(cut, { thresholds = {}, connectives = [], starts = 
 
   if (tagged.length) {
     // 1 artifact-share
+    // a threshold of 0 never fires (share is never below 0); the story channel sets both to 0
     if (share.artifact < T.artifactShareError) add('artifact-share', 'error', `artifact is ${share.artifact}% of tagged runtime, error below ${T.artifactShareError}%`);
     else if (share.artifact < T.artifactShareWarn) add('artifact-share', 'warn', `artifact is ${share.artifact}% of tagged runtime, warn below ${T.artifactShareWarn}%`);
-    // 2 artifact-first
-    if (!firstArtifact) add('artifact-first', 'warn', 'no beat shows the artifact');
-    else if (firstArtifact.start > T.artifactFirstBy) add('artifact-first', 'warn', `first artifact beat starts at ${mmss(firstArtifact.start)}, wanted by ${T.artifactFirstBy} s`, [firstArtifact]);
+    // 2 artifact-first (artifactFirstBy null: the channel has no build artifact, so this and built-first are off)
+    const wantFirst = T.artifactFirstBy !== null && T.artifactFirstBy !== undefined;
+    if (wantFirst && !firstArtifact) add('artifact-first', 'warn', 'no beat shows the artifact');
+    else if (wantFirst && firstArtifact.start > T.artifactFirstBy) add('artifact-first', 'warn', `first artifact beat starts at ${mmss(firstArtifact.start)}, wanted by ${T.artifactFirstBy} s`, [firstArtifact]);
     // 2a promise-first (R6): inside the hard limit, but later than the picture the thumbnail promised should show
-    else if (firstArtifact.start > T.promiseFirstBy) add('promise-first', 'warn', `first artifact beat starts at ${mmss(firstArtifact.start)}, the promise wanted by ${T.promiseFirstBy} s (R6); move the working thing up`, [firstArtifact]);
+    else if (firstArtifact && firstArtifact.start > T.promiseFirstBy) add('promise-first', 'warn', `first artifact beat starts at ${mmss(firstArtifact.start)}, the promise wanted by ${T.promiseFirstBy} s (R6); move the working thing up`, [firstArtifact]);
     // 2b built-first: the thing this episode built, not only the original it is measured against
-    if (!firstBuilt) add('built-first', 'warn', 'no artifact beat has built: true (the thing this episode built)');
+    if (!wantFirst) { /* off */ }
+    else if (!firstBuilt) add('built-first', 'warn', 'no artifact beat has built: true (the thing this episode built)');
     else if (firstBuilt.start > T.artifactFirstBy) add('built-first', 'warn', `the built artifact first shows at ${mmss(firstBuilt.start)}, wanted by ${T.artifactFirstBy} s`, [firstBuilt]);
     // 3 artifact-last
     // a meme beat is a joke, so it never counts as one of the last two

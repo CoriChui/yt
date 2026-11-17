@@ -1,5 +1,5 @@
 import type { IdeaConfig } from './config.js';
-import { STRANGER_KEYS, tieGroups } from './score.js';
+import { tieGroups } from './score.js';
 import type { NicheVideo, Part, ScoredIdea, StrangerKey } from './types.js';
 
 /**
@@ -180,8 +180,8 @@ export const STRANGER_LABELS: Record<StrangerKey, string> = {
 function stranger(s: ScoredIdea): string {
   const st = s.judge.stranger;
   if (!st) return '<div class="card"><h2>Stranger test</h2><p class="meta">Not tested: scored before the stranger test.</p></div>';
-  const rows = STRANGER_KEYS.map((k) => {
-    const c = st.checks[k];
+  const rows = (Object.keys(STRANGER_LABELS) as StrangerKey[]).filter((k) => st.checks[k]).map((k) => {
+    const c = st.checks[k]!;
     return `<span>${esc(STRANGER_LABELS[k])} · ${c.pass ? 'passes' : '<b class="bad">fails</b>'}: ${esc(c.why)}</span><b>${c.pass ? 'pass' : 'fail'}</b>`;
   }).join('');
   return `<div class="card"><h2>Stranger test <em>a gate on the verdict, not a part of the score</em></h2><p class="title2">"${esc(st.line)}"</p><div class="kv">${rows}</div></div>`;

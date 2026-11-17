@@ -35,10 +35,14 @@ function isPlainObject(v) {
   return v !== null && typeof v === 'object' && !Array.isArray(v)
 }
 
-export function deepMerge(base, over) {
+// emptyClears: an empty object under a key of the top layer replaces the object below it instead of leaving it as it was.
+// Only a channel layer uses it, so a channel can say "this table is empty" (the story channel's hook families).
+export function deepMerge(base, over, { emptyClears = false } = {}) {
   if (!isPlainObject(base) || !isPlainObject(over)) return over === undefined ? base : over
   const out = { ...base }
-  for (const [k, v] of Object.entries(over)) out[k] = deepMerge(base[k], v)
+  for (const [k, v] of Object.entries(over)) {
+    out[k] = emptyClears && isPlainObject(v) && isPlainObject(base[k]) && Object.keys(v).length === 0 ? v : deepMerge(base[k], v, { emptyClears })
+  }
   return out
 }
 
@@ -111,7 +115,7 @@ function layerChannel(base, id, foundationRoot) {
   const { layer, errors } = loadChannelLayer(id, { foundationRoot })
   if (errors.length) return { errors }
   const { channel, ...sections } = layer
-  const merged = deepMerge(base, sections)
+  const merged = deepMerge(base, sections, { emptyClears: true })
   merged.channel = { id, ...channel }
   merged.paths = unionRaw(merged.paths, base.paths?.raw, sections.paths?.raw)
   return { merged, errors }
