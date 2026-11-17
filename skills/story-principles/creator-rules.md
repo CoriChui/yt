@@ -81,7 +81,7 @@ A line moves from Testing to its stage only when two of our videos agree and the
 - R89 (grade C, ADOPT): Write the one feeling (curiosity, desire, fear) as a sentence before any thumbnail design.
 - R94 (grade B, ADAPT): A cropped real UI frame can stop the scroll. Cover keys and names. The owner makes the art call.
 - R117 (grade B, ADAPT): Packaging is half the game. Treat it as one pass with R113, and hold it to one slogan with no number.
-- R123 (grade C, ADOPT): Titles in normal case: no shouting words, no exclamation mark. A cheap warning with no cost if wrong.
+- R123 (grade C, ADOPT): Titles in normal case: no shouting words, no exclamation mark. A cheap warning with no cost if wrong. [yt packaging candidates, check]
 
 ## After publish
 - R39 (grade A, ADOPT): Read click rate together with average view duration. Never swap a thumbnail on low click rate alone.

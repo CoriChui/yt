@@ -219,3 +219,9 @@ test('the picked thumbnail repeating the picked title is a warning, never a prob
   assert.match(r.warnings[0], /thumbnail 1 .*title 1.*R10/)
   assert.deepEqual(run(good()).warnings, [])
 })
+
+test('a shouting or exclaiming title is a warning naming the title, never a problem', () => {
+  const r = run(withTitle(3, 'Two robots race to build a CLOCK!'))
+  assert.deepEqual(r.problems, [])
+  assert.equal(r.warnings.filter(w => /^title 3: .*R123/.test(w)).length, 2)
+})

@@ -195,12 +195,25 @@ const repeatMessage = (where, share, words, titleWhere, genericWords, title) => 
   return `${where}: ${Math.round(share * 100)}% of its words are in ${titleWhere} (${hit.join(', ')}); let the picture say what the title does not (R10)`;
 };
 
+/** R123: no shouting words and no exclamation mark in a title. Returns warning lines that start with `where`. */
+export function titleStyleWarnings(where, title, cfg = {}) {
+  const min = cfg.capsMinLetters ?? 4;
+  const allow = new Set((cfg.capsAllow ?? []).map((w) => w.toUpperCase()));
+  const out = [];
+  for (const w of String(title ?? '').match(/\p{L}+/gu) ?? []) {
+    if (w.length >= min && w === w.toUpperCase() && w !== w.toLowerCase() && !allow.has(w)) out.push(`${where}: "${w}" in capitals; write it in normal case (R123)`);
+  }
+  if (String(title ?? '').includes('!')) out.push(`${where}: an exclamation mark; let the words carry it (R123)`);
+  return out;
+}
+
 /** Warnings on the upload that are creator advice, never errors (R10 thumbnail words repeat the title). */
 export function packagingWarnings({ upload, config }) {
   const cfg = config.packaging?.candidates ?? {};
   const out = [];
   const share = thumbnailRepeat(upload.thumbnailText, upload.title, cfg.genericWords);
   if (share >= (cfg.thumbnailRepeatShare ?? 0.5)) out.push(repeatMessage('thumbnail', share, upload.thumbnailText, 'the title', cfg.genericWords, upload.title));
+  out.push(...titleStyleWarnings('title', upload.title, cfg));
   return out;
 }
 

@@ -10,7 +10,7 @@ import { test } from 'node:test'
 
 import { makerName, runtimeName } from '../../core/lib/foundation.mjs'
 import { loadConfig } from '../../core/lib/project.mjs'
-import { checkPackaging, musicCheck, packagingWarnings, privacyWords, syntheticWarnings, thumbnailRepeat, vendorWords } from '../lib/check.mjs'
+import { checkPackaging, musicCheck, packagingWarnings, privacyWords, syntheticWarnings, thumbnailRepeat, titleStyleWarnings, vendorWords } from '../lib/check.mjs'
 
 const { config: defaults } = loadConfig(null)
 const config = defaults
@@ -281,4 +281,11 @@ test('packagingWarnings: a thumbnail that repeats the title warns; a clean uploa
   assert.match(packagingWarnings({ upload: { ...UPLOAD, thumbnailText: 'ONE PAGE' }, config }).join('\n'), /thumbnail: .*title.*R10/)
   assert.deepEqual(packagingWarnings({ upload: { ...UPLOAD, thumbnailText: 'IT RANG' }, config }), [])
   assert.deepEqual(packagingWarnings({ upload: { ...UPLOAD, thumbnailText: '' }, config }), [])
+})
+
+test('titleStyleWarnings: all-caps words and an exclamation mark warn; short acronyms and allowed words do not', () => {
+  const c = config.packaging.candidates
+  assert.equal(titleStyleWarnings('title', 'My Agent Built a TIMER!', c).length, 2)
+  assert.deepEqual(titleStyleWarnings('title', 'An AI agent writes HTML for an NES game', c), [])
+  assert.match(packagingWarnings({ upload: { ...UPLOAD, title: 'My Agent Built a TIMER!', thumbnailText: 'IT RANG' }, config }).join('\n'), /title: "TIMER" in capitals.*R123/)
 })

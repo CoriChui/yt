@@ -3,7 +3,7 @@
 // Fact refs are checked by the hook's own code (tools/hook/lib/score.mjs), so a ref means the same thing in both.
 import { factProblems } from '../../hook/lib/score.mjs'
 import { validate } from '../../core/lib/validate.mjs'
-import { flat, lineProblems, shownRules, thumbnailRepeat } from './check.mjs'
+import { flat, lineProblems, shownRules, thumbnailRepeat, titleStyleWarnings } from './check.mjs'
 import { foldTerms } from './fold.mjs'
 
 /** Shared terms over the smaller set's size; 0 when either has fewer than 2 terms (one word is never compared). */
@@ -48,6 +48,7 @@ export function checkCandidates(doc, { config, local = {}, privacy = [], refs, m
     if (!t.text.trim()) add(where, 'empty')
     else if (t.text.length > titleMax) add(where, `${t.text.length} characters; the limit is ${titleMax}`)
     for (const p of lineProblems(where, t.text, rules)) add(p.where, p.message)
+    warnings.push(...titleStyleWarnings(where, t.text, cfg))
     problems.push(...factProblems({ id: where, facts: t.facts.map(ref => ({ text: t.text, ref })) }, { ...refs, mode: 'score' }))
     if (mode === 'after' && t.facts.some(planned)) stale.titles.add(k + 1)
   })
