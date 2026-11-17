@@ -78,3 +78,54 @@ test('a job inside a job of the same process does not wait for itself', () => {
   assert.ok(inner)
   assert.equal(fs.existsSync(dir), false)
 })
+
+test('two waiters that both saw a dead lock: the second never removes the lock the first just took', () => {
+  const dir = path.join(tmp(), 'lock')
+  owner(dir, { pid: 1111, since: 'then', what: 'a render that crashed' })
+  const alive = (pid) => {
+    if (pid === 1111) {
+      // the other waiter finishes its takeover while this one is still deciding: a fresh lock held by a live process
+      fs.rmSync(dir, { recursive: true })
+      owner(dir, { pid: 9999, since: 'now', what: 'the other waiter' })
+      return false
+    }
+    return true
+  }
+  let ran = false
+  let seenWhenWaiting = null
+  const wait = () => {
+    seenWhenWaiting = JSON.parse(fs.readFileSync(path.join(dir, 'owner.json'), 'utf8')).pid
+    fs.rmSync(dir, { recursive: true })
+  }
+  withRenderLock('mine', () => { ran = true }, { dir, env: {}, wait, alive, log: () => {} })
+  assert.equal(seenWhenWaiting, 9999, 'the live lock was still there, whole, when this waiter had to wait')
+  assert.ok(ran)
+  assert.deepEqual(fs.readdirSync(path.dirname(dir)), [], 'no stale folder left behind')
+})
+
+test('a taken-over lock leaves no stale folder behind', () => {
+  const dir = path.join(tmp(), 'lock')
+  owner(dir, { pid: 1111, since: 'then', what: 'crashed' })
+  withRenderLock('mine', () => {}, { dir, env: {}, alive: () => false, log: () => {} })
+  assert.deepEqual(fs.readdirSync(path.dirname(dir)), [])
+})
+
+test('a lock with no owner.json says where it is and how to clear it, and is taken over once it is old', () => {
+  const dir = path.join(tmp(), 'lock')
+  fs.mkdirSync(dir)
+  const logs = []
+  let ran = false
+  const old = new Date(Date.now() - 3 * 3600 * 1000)
+  fs.utimesSync(dir, old, old)
+  withRenderLock('mine', () => { ran = true }, { dir, env: {}, wait: () => assert.fail('an old orphan is taken, not waited for'), alive: () => true, log: (m) => logs.push(m), orphanMs: 2 * 3600 * 1000 })
+  assert.ok(ran)
+  assert.match(logs.join('\n'), /no owner\.json/)
+  assert.ok(logs.join('\n').includes(dir))
+  // a young one is waited for, with the path and the fix in the message
+  const young = path.join(tmp(), 'lock')
+  fs.mkdirSync(young)
+  const say = []
+  withRenderLock('mine', () => {}, { dir: young, env: {}, wait: () => fs.rmSync(young, { recursive: true }), alive: () => true, log: (m) => say.push(m), orphanMs: 2 * 3600 * 1000 })
+  assert.ok(say[0].includes(young))
+  assert.match(say[0], /held by a shell.*no owner\.json.*rmdir/)
+})
