@@ -59,7 +59,6 @@ describe('resolveChannel', () => {
     expect(resolveChannel([], {}, root).dataDir).toBe(join(root, 'data', 'agent-devlog'));
   });
   it('story never uses the legacy folder', () => {
-    writeFileSync(join(root, 'data-placeholder'), '');
     mkdirSync(join(root, 'data'), { recursive: true });
     writeFileSync(join(root, 'data', 'scout.db'), '');
     expect(resolveChannel(['--channel', 'story'], {}, root).dataDir).toBe(join(root, 'data', 'story'));
@@ -97,6 +96,27 @@ describe('applyChannel', () => {
     vi.stubEnv('DATA_DIR', '/somewhere');
     applyChannel(resolveChannel([], {}, root));
     expect(process.env.DATA_DIR).toBe('/somewhere');
+  });
+});
+
+describe('channel-owned keys', () => {
+  const KEYS = ['OWN_CHANNEL_ID', 'TELEGRAM_THREAD_ID'];
+  afterEach(() => KEYS.forEach((k) => delete process.env[k]));
+  it('another channel drops inherited values and keeps only its own channel.env', () => {
+    process.env.OWN_CHANNEL_ID = 'UCinherited';
+    process.env.TELEGRAM_THREAD_ID = '11';
+    applyChannel(resolveChannel(['--channel', 'story'], {}, root));
+    expect(process.env.OWN_CHANNEL_ID).toBeUndefined();
+    expect(process.env.TELEGRAM_THREAD_ID).toBeUndefined();
+    writeFileSync(join(root, '..', 'channels', 'story', 'channel.env'), 'OWN_CHANNEL_ID=UCstory\n');
+    process.env.OWN_CHANNEL_ID = 'UCinherited';
+    applyChannel(resolveChannel(['--channel', 'story'], {}, root));
+    expect(process.env.OWN_CHANNEL_ID).toBe('UCstory');
+  });
+  it('agent-devlog keeps inherited values', () => {
+    process.env.OWN_CHANNEL_ID = 'UCinherited';
+    applyChannel(resolveChannel([], {}, root));
+    expect(process.env.OWN_CHANNEL_ID).toBe('UCinherited');
   });
 });
 

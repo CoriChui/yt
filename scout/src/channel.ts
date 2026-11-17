@@ -76,6 +76,9 @@ function parseEnv(text: string): Array<[string, string]> {
   return out;
 }
 
+/** Env keys that identify one channel's account and Telegram thread. */
+const CHANNEL_OWNED = ['OWN_CHANNEL_ID', 'TELEGRAM_THREAD_ID'];
+
 let active: Channel | null = null;
 
 /** Tests set the channel the default paths follow; null goes back to reading process.argv and the env. */
@@ -95,6 +98,8 @@ export function activeChannel(): Channel {
  */
 export function applyChannel(ch: Channel): void {
   active = ch;
+  // Until the old values leave scout/.env, they belong to agent-devlog: another channel never inherits them.
+  if (ch.id !== DEFAULT_CHANNEL) for (const k of CHANNEL_OWNED) delete process.env[k];
   if (existsSync(ch.envFile)) {
     for (const [k, v] of parseEnv(readFileSync(ch.envFile, 'utf8'))) if (process.env[k] === undefined) process.env[k] = v;
   }
