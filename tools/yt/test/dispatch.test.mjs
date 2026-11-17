@@ -34,5 +34,5 @@ test('every node tool starts with a usage comment, so --help has something to sa
     if (typeof entry !== 'string') continue
     assert.match(helpText(entry), /\S/, name)
   }
-  assert.equal(helpText('init/init.mjs').split('\n')[0], 'yt init --pitch <id-or-prefix> [--slug s] [--dir d] [--no-git] [--fixture pitch.json]')
+  assert.equal(helpText('init/init.mjs').split('\n')[0], 'yt init --pitch <id-or-prefix> [--slug s] [--dir d] [--no-git] [--channel <id>] [--fixture pitch.json]')
 })
