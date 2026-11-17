@@ -219,8 +219,9 @@
   "measure": {
     "dipPoints": 5, "windowSec": 5,
     "rank": {
-      "breakoutX": 5, "minOwn": 3, "shortMaxSec": 180, "checkpointDays": 365,
+      "breakoutX": 5, "outlierX": 3, "minOwn": 3, "shortMaxSec": 180, "checkpointDays": 365,
       "why": {
+        "outlierX": "R100 (grade C): 3x our own median at the same age is worth a note on why it worked; the median means little before about 10 videos",
         "breakoutX": "the playbook's checkpoint rule (research of 2026-11-16): a breakout is 5x the channel's own median at the same reading age",
         "minOwn": "under 3 earlier long videos a median is noise, so there is no rank and no breakout mark",
         "shortMaxSec": "Shorts are 3 minutes or less and are measured apart, so they are left out of this ranking",

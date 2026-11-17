@@ -91,7 +91,7 @@ A line moves from Testing to its stage only when two of our videos agree and the
 - R67 (grade A, ADOPT): Satisfaction counts, not only watch time. This backs honest packaging and a clear ending.
 - R71 (grade B, ADOPT): Before diagnosing, read traffic source, device and country in Studio, for private use only. Add the TV share.
 - R74 (grade B, ADOPT): Keep a post-publish log: result against expectation, likely cause, one lesson.
-- R100 (grade C, ADOPT): Compare each video's views to our own median at the same age. Flag 3x or more and write down why it worked.
+- R100 (grade C, ADOPT): Compare each video's views to our own median at the same age. Flag 3x or more and write down why it worked. [yt measure rank]
 - R107 (grade B, ADOPT): Diagnose a flop with three questions in the log: the click, the watch, the idea.
 - R112 (grade A, ADOPT): YouTube has no long or short preference. This backs long form. Do not chase Shorts. Read the device mix.
 - R131 (grade A, ADOPT): A flop does not punish the next video. No panic repackaging.

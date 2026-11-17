@@ -83,6 +83,7 @@ export function rankOf(row, rows, rank) {
     median: med,
     ratio,
     breakout: med > 0 && row.views >= rank.breakoutX * med,
+    outlier: med > 0 && row.views >= rank.outlierX * med,
   };
 }
 
@@ -109,6 +110,7 @@ export function rankLines(row, result, rank) {
       ? `breakout: make the next video in the same shape (format ${row.format})`
       : 'breakout: make the next video in the same shape; no format in video.json yet, ask the owner for one');
   }
+  if (result.outlier && !result.breakout) lines.push(`outlier: ${r2(result.ratio)}x our own median at ${row.label} (R100); write down why it worked`);
   return lines;
 }
 
@@ -118,7 +120,7 @@ export function rankTable(rows, rank) {
   if (!ranked.length) return [`no video is ranked yet (a reading needs ${rank.minOwn} earlier long videos at its label)`];
   const lines = ['video  label  views  ratio  format  breakout'];
   for (const { row, result } of ranked) {
-    lines.push(`${row.folder}  ${row.label}  ${row.views}  ${result.ratio === null ? 'no ratio' : `${r2(result.ratio)}x`}  ${row.format ?? 'no format'}  ${result.breakout ? 'breakout' : '-'}`);
+    lines.push(`${row.folder}  ${row.label}  ${row.views}  ${result.ratio === null ? 'no ratio' : `${r2(result.ratio)}x`}  ${row.format ?? 'no format'}  ${result.breakout ? 'breakout' : result.outlier ? 'outlier' : '-'}`);
   }
   const formats = [...new Set(ranked.map((x) => x.row.format ?? 'no format'))];
   lines.push('by format:');
