@@ -10,20 +10,23 @@
 // yt eval agents prepare [--kind <k>] [--only <id,...>]   one folder per case in <eval folder>/runs/<date>-<n>/, inputs and a brief each (no agent is run)
 // yt eval agents score <run>   scores the helpers' output.json / output.2.json, appends one agents row to the history, prints the compare
 // yt eval agents due           the kinds never scored, or whose agent files changed since their last scored run
+// yt eval glitch [<video folder>] "<m:ss.s>" "<what>" [--owner "<words>"] [--rule <id>]
+//   appends one row to <video folder>/glitches.jsonl (the folder defaults to the current video folder)
 // The files written: cut.json, video.json (its output pointed inside the snapshot), audio/, verify/ocr-cache.json,
 // packaging/ (text files only), manifest.json and notes.md (what was changed in the copy).
 import { spawnSync } from 'node:child_process'
-import { existsSync, readdirSync } from 'node:fs'
+import { appendFileSync, existsSync, readdirSync, statSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { isRecording } from '../../hooks/lib/context.mjs'
 import { heavyOutsiders } from '../rec/lib/session.mjs'
 
-import { loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs'
+import { findProjectRoot, loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs'
 import { evalRoot } from './lib/paths.mjs'
 import { scoreRun } from './lib/agents.mjs'
 import { readCase } from './lib/cases.mjs'
+import { glitchRow } from './lib/glitch.mjs'
 import { readHistory } from './lib/history.mjs'
 import { AGENT_FILES, KINDS, dueKinds, gitChangedSince, nextRunDir, prepareRun } from './lib/prepare.mjs'
 import { heavyGuard } from './lib/pipeline.mjs'
@@ -148,6 +151,33 @@ if (sub === 'snapshot') {
     if (!due.length) console.log('no kind is due')
     for (const k of due) console.log(`${k} is due (${AGENT_FILES[k].join(', ')})`)
   } else fail('usage: yt eval agents prepare [--kind <k>] [--only <id,...>] | score <run> | due')
+} else if (sub === 'glitch') {
+  const pos = []
+  let owner
+  let rule
+  for (let i = 0; i < rest.length; i++) {
+    const a = rest[i]
+    if (a === '--owner' || a === '--rule') {
+      if (rest[i + 1] === undefined) fail(`${a} needs a value`)
+      if (a === '--owner') owner = rest[++i]
+      else rule = rest[++i]
+    } else if (a.startsWith('--')) fail(`unknown option ${a}`)
+    else pos.push(a)
+  }
+  const usage = 'usage: yt eval glitch [<video folder>] "<m:ss.s>" "<what>" [--owner "<words>"] [--rule <id>]'
+  let folder = null
+  if (pos.length === 3) {
+    const d = resolve(process.cwd(), pos.shift())
+    if (!existsSync(d) || !statSync(d).isDirectory() || !existsSync(join(d, 'video.json'))) fail(`${d} is not a video folder (no video.json)`)
+    folder = d
+  } else if (pos.length === 2) {
+    try { folder = resolveProjectRoot({ cwd: process.cwd(), env: process.env }) } catch (e) { fail(e.message) }
+    if (!folder) fail('not in a video folder (no video.json here or above); give the folder first')
+  } else fail(usage)
+  let row
+  try { row = glitchRow({ time: pos[0], what: pos[1], owner, rule, now: new Date() }) } catch (e) { fail(e.message) }
+  appendFileSync(join(folder, 'glitches.jsonl'), `${JSON.stringify(row)}\n`)
+  console.log(`logged a glitch at ${row.time} in ${join(folder, 'glitches.jsonl')}`)
 } else {
-  fail(`usage: yt eval snapshot <name> --cut <file> --video <file> [--audio <dir>] [--ocr <file>] [--packaging <dir>] [--replace] | pipeline [<name>] [--full] [--accept "<why>"] | agents prepare|score|due`)
+  fail(`usage: yt eval snapshot <name> --cut <file> --video <file> [--audio <dir>] [--ocr <file>] [--packaging <dir>] [--replace] | pipeline [<name>] [--full] [--accept "<why>"] | agents prepare|score|due | glitch [<video folder>] "<m:ss.s>" "<what>" [--owner "<words>"] [--rule <id>]`)
 }
