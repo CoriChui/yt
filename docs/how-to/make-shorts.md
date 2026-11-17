@@ -26,6 +26,14 @@ this video has no shorts.style; a Short takes its look from the video's own styl
 
 A style comes from the video's own bakeoff and the owner's pick. A video reuses another video's style only on the owner's say.
 
+### The type column
+
+One to three words at a time sit in the word slot, the bottom line on the slot's bottom (`tools/motion/hf/_shorts/type.mjs`). A line's size fills the column from its length and the face's `advance`, up to 188 px (`tools/motion/lib/short-type.mjs`). A line that would read under 36 px is refused with a request to shorten it.
+
+With `entrance: "slam"` a line builds from blocks in the `stage` colour, removed in steps of the style's `motion.clockFps` clock. A line that starts on frame 0 is already half open, so the hook shows on the first frame. With `entrance: "set"` a line rises into place over `motion.enterSec` with `motion.easeOut`, then holds still.
+
+With `exit: "climb"` the earlier line turns to the `dim` colour and steps up when the next one starts. A line that would climb above the safe box top is gone on that step. With `exit: "cut"` the earlier line is gone on the frame the next one starts.
+
 ## Where its files go
 
 Everything a build writes for a Short lands in `<output>/shorts/<name>/`: the preview, the FCPXML, the QA report, the voice timing, the verify and focus work, the storyboard and the export record. Its import file is `next-import-short-<name>.lua` in `paths.outputBase`. It never writes `next-import.lua`, so the long video's import stays as it was.

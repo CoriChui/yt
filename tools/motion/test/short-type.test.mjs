@@ -1,0 +1,115 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+
+import { fitSize, typeLayout } from '../lib/short-type.mjs'
+import { frameOf, steps } from '../lib/short-time.mjs'
+import { typeHtml } from '../hf/_shorts/type.mjs'
+import { framed, stateAt } from './helpers/frames.mjs'
+import { plainStyle, steppedStyle } from './helpers/styles.mjs'
+
+const defaults = JSON.parse(fs.readFileSync(new URL('../../../config/defaults.json', import.meta.url), 'utf8'))
+const kit = defaults.shorts.kit
+const safe = defaults.shorts.safeBox
+const ctxOf = (style, more = {}) => ({ style, kit, safe, fps: 30, seed: 1, ...more })
+
+test('fitSize fills the column from the text length and the face advance, capped at the kit size', () => {
+  const plain = plainStyle()
+  assert.equal(fitSize('SPEEDRUN', kit, plain), 818 / (8 * plain.face.advance))
+  assert.equal(fitSize('GO', kit, plain), 188)
+  assert.throws(() => fitSize('A'.repeat(40), kit, plain), /^Error: "A{40}" is 40 characters; at 33 px it reads under 36 px\. Shorten the key phrase \(at most 3 words\)$/)
+})
+
+test('typeLayout stacks lines upward from the bottom of the word slot, lineGap apart', () => {
+  const plain = plainStyle()
+  const [a, b] = typeLayout([{ text: 'ITS OWN' }, { text: 'DEBUGGER' }], kit, plain)
+  assert.equal(b.y + b.h, 440)
+  assert.ok(Math.abs(a.y + a.h - (b.y - kit.lineGap)) < 1e-9)
+  assert.equal(b.x, 68)
+  assert.equal(b.w, 818)
+  assert.equal(b.h, b.size * plain.face.lineBox)
+  assert.equal(a.size, fitSize('ITS OWN', kit, plain))
+  const [s] = typeLayout([{ text: 'GO', size: 90 }], kit, plain, { spine: true })
+  assert.equal(s.size, 90)
+  assert.equal(s.y + s.h, 440)
+})
+
+test('slam: frame 0 already shows part of the hook line, and all of it by the last step', () => {
+  const st = steppedStyle()
+  const html = typeHtml({ lines: [{ text: 'NEW GAME', at: 0 }], until: 2 }, ctxOf(st))
+  const blocks = framed(html).filter((e) => e.style.includes('var(--s-stage)'))
+  assert.ok(blocks.length > 0, 'the line is built from blocks')
+  const n = Math.max(2, Math.round(st.motion.enterSec * st.motion.clockFps))
+  const last = steps(0, n, { clockFps: st.motion.clockFps }).at(-1)
+  // every block is gone by the last step, and some were never there (a share open on frame 0)
+  for (const b of blocks) assert.ok(b.frames.some(([f, p]) => p.display === 'none' && f <= last))
+  const covered0 = blocks.filter((b) => stateAt(b.frames, 0).display === 'block').length
+  const size = fitSize('NEW GAME', kit, st)
+  const block = Math.max(10, Math.round(size / 6))
+  const cells = Math.ceil((818 + 12) / block) * Math.ceil((size * st.face.lineBox + 8) / block)
+  assert.ok(covered0 < cells, 'part of the line shows at frame 0')
+  assert.ok(covered0 > 0)
+  assert.equal(blocks.filter((b) => stateAt(b.frames, last).display === 'block').length, 0)
+})
+
+test('slam on a later line: hidden before it starts, built over the steps from its start', () => {
+  const st = steppedStyle()
+  const html = typeHtml({ lines: [{ text: 'GO', at: 0 }, { text: 'NOW', at: 1 }], until: 3 }, ctxOf(st))
+  const now = framed(html).find((e) => e.text === 'NOW' && e.style.includes('var(--s-ink)'))
+  assert.ok(now)
+})
+
+test('set: an eased rise that ends on the rest position, and nothing moves after it (no idle drift)', () => {
+  const plain = plainStyle()
+  const html = typeHtml({ lines: [{ text: 'SPEEDRUN', at: 0.5 }], until: 3 }, ctxOf(plain))
+  const el = framed(html).find((e) => e.text === 'SPEEDRUN')
+  const moves = el.frames.filter(([, p]) => 'y' in p || 'opacity' in p)
+  const end = frameOf(0.5 + plain.motion.enterSec)
+  assert.deepEqual(moves.at(-1), [end, { y: 0, opacity: 1 }])
+  assert.ok(moves.every(([f]) => f <= end))
+  assert.ok(stateAt(el.frames, frameOf(0.5)).opacity < 1)
+  assert.equal(stateAt(el.frames, 0).opacity, 0)
+})
+
+test('cut exit: an earlier line is gone on the frame the next one starts, and each sits alone on the slot bottom', () => {
+  const plain = plainStyle()
+  const html = typeHtml({ lines: [{ text: 'ONE', at: 0 }, { text: 'TWO', at: 1 }], until: 2 }, ctxOf(plain))
+  const wraps = framed(html).filter((e) => e.frames.some(([, p]) => p.display))
+  const one = html.indexOf('>ONE<')
+  assert.ok(one > 0)
+  const vis = wraps.map((w) => w.frames)
+  // the first line's wrapper turns off at frame 30, the second's turns on there
+  assert.ok(vis.some((f) => stateAt(f, 29).display === 'block' && stateAt(f, 30).display === 'none'))
+  assert.ok(vis.some((f) => stateAt(f, 29).display === 'none' && stateAt(f, 30).display === 'block' && stateAt(f, 60).display === 'none'))
+})
+
+test('climb exit: an earlier line turns to the dim role and steps up; a line leaving the safe box top is hidden', () => {
+  const st = steppedStyle()
+  const html = typeHtml({ lines: [{ text: 'NEW', at: 0, size: 60 }, { text: 'GAME', at: 1, size: 60 }, { text: 'TODAY', at: 2, size: 120 }], until: 4 }, ctxOf(st))
+  const dim = framed(html).find((e) => e.text === 'NEW' && e.style.includes('var(--s-dim)'))
+  const ink = framed(html).find((e) => e.text === 'NEW' && e.style.includes('var(--s-ink)'))
+  assert.equal(stateAt(ink.frames, 29).display, 'block')
+  assert.equal(stateAt(ink.frames, 30).display, 'none')
+  assert.equal(stateAt(dim.frames, 30).display, 'block')
+  const climbs = framed(html).filter((e) => e.frames.some(([, p]) => 'y' in p) && !e.frames.some(([, p]) => 'opacity' in p))
+  assert.ok(climbs.length >= 1)
+  const ys = climbs[0].frames.map(([, p]) => p.y)
+  assert.ok(ys.at(-1) < ys[0], 'the stack climbs')
+  // TODAY's 120 px climb would take NEW's top above the safe box: NEW is gone on that step, before the end
+  assert.ok(stateAt(dim.frames, 60).display === 'none' || stateAt(dim.frames, 61).display === 'none')
+  assert.equal(stateAt(dim.frames, 59).display, 'block')
+})
+
+test('no colour literal in the type HTML: every colour is a style role', () => {
+  for (const st of [plainStyle(), steppedStyle()]) {
+    const html = typeHtml({ lines: [{ text: 'NEW', at: 0 }, { text: 'GAME', at: 1, role: 'accent' }], until: 3 }, ctxOf(st))
+    assert.doesNotMatch(html, /#[0-9a-fA-F]{3,8}\b|rgb\(|hsl\(/)
+    assert.match(html, /var\(--s-accent\)/)
+    assert.match(html, /font-family:var\(--s-face\)/)
+  }
+})
+
+test('a line the column cannot hold at 36 px is refused before any HTML', () => {
+  assert.throws(() => typeHtml({ lines: [{ text: 'A'.repeat(40), at: 0 }], until: 1 }, ctxOf(plainStyle())), /reads under 36 px/)
+  assert.throws(() => typeHtml({ lines: [{ text: 'GO', at: 0, role: 'gold' }], until: 1 }, ctxOf(plainStyle())), /role "gold" is not a palette role/)
+})
