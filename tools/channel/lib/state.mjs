@@ -23,15 +23,28 @@ export function readOwnChannelId(id, { exists = existsSync, readText = (f) => re
   }
 }
 
+/** Agent Devlog's own id while it still sits in the old scout/.env. Only agent-devlog; any other channel gets ''. */
+export function readLegacyOwnChannelId(id, { exists = existsSync, readText = (f) => readFileSync(f, 'utf8'), foundationRoot = FOUNDATION_ROOT } = {}) {
+  if (id !== DEFAULT_CHANNEL) return ''
+  const file = join(foundationRoot, 'scout', '.env')
+  if (!exists(file)) return ''
+  try {
+    return OWN_ID_LINE.exec(readText(file))?.[1] ?? ''
+  } catch {
+    return ''
+  }
+}
+
 /**
  * The own channel id a sign-in checks the token against: channel.env first. Agent Devlog, until its value moves into
  * channel.env, falls back to the OWN_CHANNEL_ID already in `env`; no other channel ever does.
  */
 export function ownChannelIdFor(id, { env = process.env, ...fs } = {}) {
-  return readOwnChannelId(id, fs) || (id === DEFAULT_CHANNEL ? (env.OWN_CHANNEL_ID ?? '').trim() : '')
+  return readOwnChannelId(id, fs) || (id === DEFAULT_CHANNEL ? (env.OWN_CHANNEL_ID ?? '').trim() || readLegacyOwnChannelId(id, fs) : '')
 }
 
-const ownIdSet = (id, fs) => readOwnChannelId(id, fs) !== ''
+/** Set in channel.env, or (agent-devlog only) still in the old scout/.env. Presence only. */
+const ownIdSet = (id, fs) => readOwnChannelId(id, fs) !== '' || readLegacyOwnChannelId(id, fs) !== ''
 
 /**
  * { id, name, signedIn, ownChannelIdSet, data, legacy } for one channel. `config` is that channel's loaded config.

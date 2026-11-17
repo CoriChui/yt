@@ -7,10 +7,9 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSyn
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { FOUNDATION_ROOT, rtPaths } from '../core/lib/foundation.mjs'
-import { listChannels } from '../core/lib/channel.mjs'
-import { loadChannelConfig, loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
-import { channelState } from '../channel/lib/state.mjs'
-import { checkAccessibility, checkBannedWord, checkBinaries, checkPython, checkConfig, checkGenerated, checkNode, checkParentInstructions, checkPluginEnv, checkResolve, checkHookProbe, checkShellYt, checkFfmpegFeatures, checkDtd, checkObs, checkObsKeychain, checkObsReach, checkScreenRecording, checkNoRecall, checkWhisperModel, checkAnalytics, checkQuotaShares, checkChannelSignin, checkDraftVoice, checkSfxLibrary, checkMusicLibrary, checkHyperframes, checkHfTelemetry, checkGitignore, appendGitignore, checkListener, checkMicPermission, checkGuideVoice, checkShapeVoice } from './lib/checks.mjs'
+import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
+import { channelChecks } from './lib/channel-checks.mjs'
+import { checkAccessibility, checkBannedWord, checkBinaries, checkPython, checkConfig, checkGenerated, checkNode, checkParentInstructions, checkPluginEnv, checkResolve, checkHookProbe, checkShellYt, checkFfmpegFeatures, checkDtd, checkObs, checkObsKeychain, checkObsReach, checkScreenRecording, checkNoRecall, checkWhisperModel, checkAnalytics, checkDraftVoice, checkSfxLibrary, checkMusicLibrary, checkHyperframes, checkHfTelemetry, checkGitignore, appendGitignore, checkListener, checkMicPermission, checkGuideVoice, checkShapeVoice } from './lib/checks.mjs'
 import { canShape, shapePythons } from '../audio/lib/shape.mjs'
 import { outwardTextHits } from './lib/outward.mjs'
 import { sfxDir, sfxSources } from '../audio/lib/sfx.mjs'
@@ -94,12 +93,6 @@ function musicInputs(config) {
   }
 }
 
-// Each channel's config and sign-in state. The Keychain check only asks whether the token item exists; it never reads it.
-function channelInputs() {
-  const configs = listChannels(FOUNDATION_ROOT).map(id => ({ id, config: loadChannelConfig(id).config })).filter(c => c.config)
-  return { shares: configs.map(c => ({ id: c.id, quota: c.config.channel?.quota })), states: configs.map(c => channelState(c.id, { config: c.config })) }
-}
-
 const rt = rtPaths()
 let root = null
 let rootError = null
@@ -125,7 +118,6 @@ if (process.argv.includes('--fix-gitignore')) {
   process.exit(0)
 }
 
-const channels = channelInputs()
 const checks = [
   checkNode(process.versions.node),
   ...checkBinaries(config.doctor.binaries, which),
@@ -138,8 +130,7 @@ const checks = [
   checkSfxLibrary(config, { exists: existsSync, sourcesText: existsSync(sfxSources(config)) ? readFileSync(sfxSources(config), 'utf8') : '', cueFiles: existsSync(sfxDir(config)) ? readdirSync(sfxDir(config)) : [] }),
   checkMusicLibrary(config, musicInputs(config)),
   checkAnalytics(scoutState(join(config.scout.root, config.scout.db))),
-  checkQuotaShares(config.youtube, channels.shares),
-  ...checkChannelSignin(channels.states),
+  ...channelChecks(config.youtube),
   checkListener({ state: listenState(listenBinary(config)), swiftc: which('swiftc'), bin: listenBinary(config), darwin: process.platform === 'darwin' }),
   checkMicPermission(listenState(listenBinary(config)) === 'missing' ? null : micStatus(listenBinary(config))),
   checkGuideVoice(expandHome(config.voice.booth.guidePython), { exists: existsSync, canImport: py => spawnSync(py, ['-I', '-c', 'import mlx_audio'], { stdio: 'ignore', timeout: 20000 }).status === 0 }),
