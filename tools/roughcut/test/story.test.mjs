@@ -378,3 +378,28 @@ test('ending-phrase: ending words before the last story beat are a warning with 
 test('ending-phrase: on the last story beat, or after it, it is quiet', () => {
   assert.ok(!rules(analyzeStory(withVoice(3, 'In conclusion,'))).includes('ending-phrase'));
 });
+
+const dense = 'Orchestration frameworks coordinate asynchronous processes automatically. '.repeat(12).trim();
+
+test('long-sentence: a sentence over 25 spoken words names its beat and length', () => {
+  const r = analyzeStory(withVoice(1, 'So we ' + Array(26).fill('ran').join(' ') + '.'));
+  assert.equal(lvl(r, 'long-sentence'), 'warn');
+  assert.match(find(r, 'long-sentence').detail, /28 spoken words at 0:10.*25/);
+});
+
+test('reading-level: dense voice over 50 words warns with the score and up to 3 beats', () => {
+  const c = good(); c.beats[0].voice = dense; c.beats[1].voice = dense;
+  const f = find(analyzeStory(c), 'reading-level');
+  assert.equal(f.level, 'warn');
+  assert.match(f.detail, /reading score \d+ .*wanted 45 or lower/);
+  assert.ok(f.beats.length >= 1 && f.beats.length <= 3);
+});
+
+test('reading-level: quiet under 50 spoken words and on a cut with no voice', () => {
+  const c = good(); c.beats.forEach((b) => delete b.voice); c.beats[0].voice = dense.slice(0, 80);
+  const r = analyzeStory(c);
+  assert.ok(!rules(r).includes('reading-level'));
+  assert.doesNotMatch(r.findings.map((f) => f.detail).join(' '), /NaN/);
+  const none = good(); none.beats.forEach((b) => delete b.voice);
+  assert.doesNotMatch(analyzeStory(none).findings.map((f) => f.detail).join(' '), /NaN/);
+});

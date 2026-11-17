@@ -19,13 +19,17 @@
     "thresholds": {
       "artifactShareWarn": 30, "artifactShareError": 20, "artifactFirstBy": 20, "goalBy": 30, "minPeaks": 3, "minPeakTypes": 2,
       "statusMaxWords": 5, "statusSentenceMaxWords": 4, "connectivesPer1000": 15, "plainFootageSec": 6, "endCardSec": 6,
-      "readBaseSec": 2, "readWordsPerSec": 3, "hookPhraseSec": 20, "promiseFirstBy": 10
+      "readBaseSec": 2, "readWordsPerSec": 3, "hookPhraseSec": 20, "promiseFirstBy": 10, "sentenceWordsMax": 25, "lixMax": 45, "readingMinWords": 50, "longWordLetters": 7
     },
     "why": {
       "connectivesPer1000": "15 is a warning floor, not a target: comparable scripts run 25 to 35 per 1,000 words, and a higher floor would flag cuts the owner already approved (call of 2026-11-18)",
       "hookPhrases": "R15 (grade B): the first seconds show the thing, not throat-clearing. The audit's 'welcome', 'subscribe' and 'background' are cut to phrases, because single words fire on honest lines",
       "promiseFirstBy": "R6 (grade B): the first 10 s show the picture the thumbnail promised. A warning only, until our replay curves back it",
       "endingPhrases": "R149 (grade C, cheap and plainly right): ending words in the middle tell viewers to leave",
+      "sentenceWordsMax": "R21 (grade B): short sentences for a non-native narrator; a sentence over 25 spoken words is hard to say and to follow",
+      "lixMax": "R21: LIX is the mean words per sentence plus the percent of words with 7 or more letters; 45 is about plain adult text, and it is not a grade formula because tech terms skew grades",
+      "readingMinWords": "R21: under 50 spoken words a score is noise, so the check stays quiet",
+      "longWordLetters": "R21: a word of 7 or more letters counts as long in the LIX score",
       "hookPhraseSec": "R15: the window is the 0:20 opening AGENTS.md already holds"
     },
     "endingPhrases": ["to wrap up", "in conclusion", "to sum up", "in summary", "that's it for", "that's all for", "at the end of the day"],

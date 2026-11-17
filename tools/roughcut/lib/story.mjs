@@ -20,7 +20,7 @@ export const PEAKS = ['reveal', 'fail', 'twist', 'difference', 'joke', 'quote'];
 export const STORY_RULES = [
   'story-missing', 'bad-field', 'untagged', 'artifact-share', 'artifact-first', 'built-first', 'artifact-last', 'end-card',
   'ends-on-artifact', 'length', 'goal-early', 'peaks', 'status-line', 'connectives', 'number-without-picture',
-  'plain-footage-narration', 'explain-designed', 'reading-time', 'hook-phrase', 'promise-first', 'ending-phrase',
+  'plain-footage-narration', 'explain-designed', 'reading-time', 'hook-phrase', 'promise-first', 'ending-phrase', 'long-sentence', 'reading-level',
 ];
 
 import { fmtTimeline } from './timeline.mjs';
@@ -352,6 +352,32 @@ export function analyzeStory(cut, { thresholds = {}, connectives = [], starts = 
     for (const b of bs) {
       if (b.n >= lastStory.n) break;
       for (const p of phraseHits(b.voice, endingPhrases)) add('ending-phrase', 'warn', `"${p}" at ${mmss(b.start)} comes before the last story beat at ${mmss(lastStory.start)}; save it for the end or cut it (R149)`, [b]);
+    }
+  }
+
+  // 16 long-sentence and 17 reading-level (R21): short plain sentences for a non-native narrator. The score is LIX:
+  // mean words per sentence plus the percent of long words. It is not a grade formula, because tech terms skew grades.
+  const sentenceLens = (v) => v.split(/(?<=[.!?])\s+/).filter(Boolean).map((x) => spokenWords(x));
+  let sentenceTotal = 0;
+  let longWords = 0;
+  const longest = [];
+  for (const b of bs) {
+    const v = (b.voice ?? '').trim();
+    if (!v) continue;
+    const lens = sentenceLens(v);
+    const top = Math.max(0, ...lens);
+    sentenceTotal += lens.length;
+    longWords += spokenTokens(v).filter((t) => t.length >= T.longWordLetters).length;
+    longest.push({ b, top });
+    if (top > T.sentenceWordsMax) add('long-sentence', 'warn', `a sentence of ${top} spoken words at ${mmss(b.start)}, wanted ${T.sentenceWordsMax} or fewer (R21); split it`, [b]);
+  }
+  if (wordsTotal >= T.readingMinWords && sentenceTotal) {
+    const mean = wordsTotal / sentenceTotal;
+    const share = (longWords / wordsTotal) * 100;
+    const lix = Math.round(mean + share);
+    if (lix > T.lixMax) {
+      const worst = longest.sort((a, c) => c.top - a.top).slice(0, 3).map((x) => x.b);
+      add('reading-level', 'warn', `reading score ${lix} (${pct(mean)} words a sentence, ${Math.round(share)}% long words), wanted ${T.lixMax} or lower (R21); start with the longest sentences in these beats`, worst);
     }
   }
 

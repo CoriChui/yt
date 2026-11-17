@@ -44,7 +44,7 @@ A line moves from Testing to its stage only when two of our videos agree and the
 - R140 (grade B, ADOPT): Each episode stands alone. Give a one-line catch-up in the hook, never "as we said last time".
 
 ## Script
-- R21 (grade B, ADAPT): Keep sentences short for a non-native narrator. We measure sentence length and the share of long words, not a grade, because tech terms skew grades. Read the script aloud once.
+- R21 (grade B, ADAPT): Keep sentences short for a non-native narrator. We measure sentence length and the share of long words, not a grade, because tech terms skew grades. Read the script aloud once. [yt cut story: long-sentence, reading-level]
 - R34 (grade C, ADAPT): Story comes first in the order of work: no motion polish before the story is locked. Drop "handmade".
 - R58 (grade C, ADAPT): Tie a dull topic to a result the viewer wants. Use the owner's decisions with their reasons.
 - R61 (grade B, ADAPT): Show the roadmap as a designed map of attempts, only from the plan on record at that time. The voice says it, not a label chip.
