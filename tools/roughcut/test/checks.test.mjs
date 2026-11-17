@@ -181,3 +181,19 @@ test('honesty skips meme beats', () => {
   assert.equal(r.length, 1)
   assert.match(r[0], /Bare/)
 })
+
+test('honesty: one preview of the end result, inside the first 20 s, 5 s at most, said in the voice', () => {
+  const pv = (o) => beat({ label: 'Preview', preview: true, dur: 4, voice: 'This is the end result.', ...o })
+  assert.deepEqual(honesty(cut([pv(), beat({ dur: 20 })]), { config }), [])
+  assert.match(honesty(cut([pv({ voice: 'Here it runs.' })]), { config })[0], /^beat 1 "Preview" at 0:00\.0.*end result/)
+  assert.match(honesty(cut([pv({ dur: 6 })]), { config })[0], /5 s at most/)
+  assert.match(honesty(cut([beat({ dur: 18 }), pv()]), { config })[0], /first 20 s/)
+  assert.match(honesty(cut([pv(), pv()]), { config }).join('\n'), /one preview/)
+  // starts inside 20 s but ends after it
+  assert.match(honesty(cut([beat({ dur: 18 }), pv({ dur: 4 })]), { config }).join('\n'), /first 20 s/)
+})
+
+test('cut schema: preview is a boolean', () => {
+  assert.deepEqual(validate('cut', cut([beat({ preview: true })])), [])
+  assert.notDeepEqual(validate('cut', cut([beat({ preview: 'yes' })])), [])
+})

@@ -513,6 +513,10 @@
           "hookEnd": {
             "type": "boolean"
           },
+          "preview": {
+            "type": "boolean",
+            "description": "One short preview of the finished artifact in the opening, said plainly in the voice. yt cut honesty checks its place, length and words."
+          },
           "synthetic": {
             "type": "string",
             "minLength": 1,

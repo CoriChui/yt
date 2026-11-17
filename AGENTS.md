@@ -66,6 +66,7 @@ Where a check enforces a rule, the check is named in brackets. Some named checks
 - Plan 3 to 5 peaks of at least two kinds, each with a setup in the 30 seconds before it. Never more than two wins in a row without a risk, a doubt or a reaction. [yt build: story]
 - Entertaining over complex. Name and show the tools. Slide real documents past as texture; do not read them. Dense screens of numbers are a dip, not depth. Seeing beats numbers.
 - Real chronology is kept. Do not reverse it for a better opening.
+- One exception: a single preview of the finished artifact, 5 s at most, inside the first 20 s, with the voice saying plainly it is the end result. Tag the beat `preview: true`. [yt cut honesty]
 - "I" in the voice is the owner only. No jargon a viewer cannot see on screen.
 - A choice that changes picture or pacing goes up the ladder: fact check, sketch, owner pick, real render, then a hard fact check and a cold viewer. [yt cut preview]
 - After every structural change, run a voice-to-picture round and repeat it until one comes back clean. Hook beats the owner locked are out of scope.

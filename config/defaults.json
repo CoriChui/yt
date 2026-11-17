@@ -59,7 +59,17 @@
   },
   "verify": { "searchSec": 20, "stepSec": 1, "sweepStepSec": 1, "jobs": 4 },
   "footage": { "namePatterns": ["(?<y>\\d{4})-(?<m>\\d{2})-(?<d>\\d{2})[ _T]\\d{2}[-:.]\\d{2}", "(?<y>\\d{4})(?<m>\\d{2})(?<d>\\d{2})[_-]\\d{6}"] },
-  "honesty": { "laterWords": ["later", "re-ran", "re-run", "demo"] },
+  "honesty": {
+    "laterWords": ["later", "re-ran", "re-run", "demo"],
+    "previewWords": ["end result", "ends up", "finished", "by the end", "at the end"],
+    "previewBySec": 20,
+    "previewMaxSec": 5,
+    "why": {
+      "previewWords": "call of 2026-11-18 on R91 and R142: real footage, said honestly, never the order re-cut",
+      "previewBySec": "call of 2026-11-18 on R91 and R142: the preview sits in the first 20 s, the same opening AGENTS.md holds",
+      "previewMaxSec": "call of 2026-11-18 on R91 and R142: 5 s at most, a taste and not a second hook"
+    }
+  },
   "picture": { "ignoreWords": ["I", "OK"] },
   "timeline": { "fps": 60, "width": 3840, "height": 2160 },
   "fcpxml": {
