@@ -180,3 +180,10 @@ test('the candidates schema refuses a title without text and a pick with index 0
   assert.ok(validate('packaging-candidates', zero).some(e => /pick/.test(e)))
   assert.deepEqual(validate('packaging-candidates', { ...good, pick: { title: 1, thumbnail: 1, words: 'the first', date: '2026-11-16' } }), [])
 })
+
+test('the story numbers have a why; connectives 15 is a floor under 25 to 35', () => {
+  const { config } = loadConfig(null)
+  assert.equal(config.story.thresholds.connectivesPer1000, 15)
+  assert.match(config.story.why.connectivesPer1000, /floor/)
+  assert.match(config.story.why.connectivesPer1000, /25 to 35/)
+})

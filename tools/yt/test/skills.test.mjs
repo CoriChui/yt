@@ -102,3 +102,10 @@ test('the story rubric weights add up to 100 and the skill points at it', () => 
   assert.deepEqual(findEmDashes(text), [])
   assert.match(readFileSync(join(skillsDir, 'story-principles', 'SKILL.md'), 'utf8'), /rubric\.md/)
 })
+
+test('story-principles says connectives 15 is a floor and thumbnails carry 3 to 5 words', () => {
+  const t = readFileSync(join(skillsDir, 'story-principles', 'SKILL.md'), 'utf8')
+  assert.match(t, /15 .*floor/)
+  assert.match(t, /Thumbnails: 3 to 5 words/)
+  assert.doesNotMatch(t, /3 to 6 words/)
+})

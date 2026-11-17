@@ -21,6 +21,9 @@
       "statusMaxWords": 5, "statusSentenceMaxWords": 4, "connectivesPer1000": 15, "plainFootageSec": 6, "endCardSec": 6,
       "readBaseSec": 2, "readWordsPerSec": 3
     },
+    "why": {
+      "connectivesPer1000": "15 is a warning floor, not a target: comparable scripts run 25 to 35 per 1,000 words, and a higher floor would flag cuts the owner already approved (call of 2026-11-18)"
+    },
     "connectives": ["because", "but", "so", "then", "which"],
     "bannedWords": [],
     "numberAllow": [
