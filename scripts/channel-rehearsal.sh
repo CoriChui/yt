@@ -15,6 +15,7 @@
 #      HOME=<scratch>/home
 #   5. prints, before and after: file counts and bytes of everything the migration moves, PRAGMA integrity_check of scout.db and
 #      the row count of every table
+#      A missing scout.db or ideas folder, or a running scout, stops the run before anything is copied (exit 2).
 #   6. exits 1 on any difference (a dry run that changed something, counts, bytes, contents, integrity, row counts, or an old
 #      copy left behind)
 #
@@ -52,6 +53,22 @@ fi
 
 [ -d "$SRC_DATA" ] || die "no scout data folder at $SRC_DATA (REHEARSAL_SCOUT_DATA)"
 [ -f "$SRC_ENV" ] || die "no scout env file at $SRC_ENV (REHEARSAL_SCOUT_ENV)"
+
+# required sources: the migration moves these, so a rehearsal without them proves nothing
+[ -f "$SRC_DATA/scout.db" ] || die "no scout.db in $SRC_DATA (REHEARSAL_SCOUT_DATA); nothing to rehearse"
+[ -d "$SRC_MOVIES/ideas" ] || die "no ideas folder at $SRC_MOVIES/ideas (REHEARSAL_MOVIES); nothing to rehearse"
+
+# a scout that is running makes the copy of its db unreliable (the real migration refuses too)
+SCOUT_ROOT="$(cd "$SRC_DATA/.." && pwd -P)"
+RUNNING=""
+for f in "$SRC_DATA/scout.db" "$SRC_DATA/scout.db-wal" "$SRC_DATA/scout.db-journal"; do
+  [ -e "$f" ] && { lsof -t -- "$f" >/dev/null 2>&1 && RUNNING=1; }
+done
+for pid in $(pgrep -f 'src/index\.ts' 2>/dev/null || true); do
+  cwd="$(lsof -a -p "$pid" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p' | head -1)"
+  [ "$cwd" = "$SCOUT_ROOT" ] && RUNNING=1
+done
+[ -z "$RUNNING" ] || die "a scout is running (it has $SRC_DATA open); stop it and rerun"
 
 mkdir -p "$SCRATCH"
 FR="$SCRATCH/foundation"

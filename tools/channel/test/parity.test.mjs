@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative } from 'node:path'
-import { before, test } from 'node:test'
+import { before, test as nodeTest } from 'node:test'
 import { pathToFileURL } from 'node:url'
 
 import { FOUNDATION_ROOT } from '../../core/lib/foundation.mjs'
@@ -43,8 +43,24 @@ const SHAPES = {
 let baseRoot
 let baseProject
 
+/** The commit to compare with: the merge base with main. Null, with the reason, when that would prove nothing or git can't say. */
+function baseline() {
+  const git = (...a) => execFileSync('git', a, { cwd: FOUNDATION_ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
+  try {
+    const sha = git('merge-base', 'main', 'HEAD')
+    if (sha === git('rev-parse', 'HEAD')) return { skip: 'the merge base with main is HEAD (the branch is merged), so the old and new code are the same code' }
+    return { sha }
+  } catch {
+    return { skip: 'there is no main branch to take the old code from' }
+  }
+}
+const BASE = baseline()
+if (BASE.skip) console.log(`# parity tests skipped: ${BASE.skip}`)
+const test = (name, fn) => nodeTest(name, { skip: BASE.skip }, fn)
+
 before(async () => {
-  const sha = execFileSync('git', ['merge-base', 'main', 'HEAD'], { cwd: FOUNDATION_ROOT, encoding: 'utf8' }).trim()
+  if (BASE.skip) return
+  const sha = BASE.sha
   baseRoot = realpathSync(mkdtempSync(join(tmpdir(), 'yt-parity-base-')))
   const tar = execFileSync('git', ['archive', sha], { cwd: FOUNDATION_ROOT, maxBuffer: 256 * 1024 * 1024 })
   execFileSync('tar', ['-x', '-C', baseRoot], { input: tar })

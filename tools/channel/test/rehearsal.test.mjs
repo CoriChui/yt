@@ -1,8 +1,8 @@
 // scripts/channel-rehearsal.sh on fake sources only: a small SQLite db, a few ideas files and a fake env file in a temp folder.
 // The script builds its scratch foundation from `git archive HEAD`, so it runs the committed migration code.
 import assert from 'node:assert/strict'
-import { execFileSync, spawnSync } from 'node:child_process'
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
+import { existsSync, lstatSync, rmSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { test } from 'node:test'
@@ -105,7 +105,8 @@ test('no secret value is printed or copied: the scratch env holds key names, pla
       else if (e.isFile() && !e.name.endsWith('.db')) files.push(q)
     }
   }
-  walk(scratch)
+  // the archived code (this test file included) is not data; every place data or env values could land is
+  for (const d of ['home', 'foundation/scout', 'foundation/channels']) walk(join(scratch, d))
   for (const f of files) assert.doesNotMatch(readFileSync(f, 'utf8').replace(/\0/g, ''), new RegExp(`${SECRET}|${THREAD}`), relative(scratch, f))
   // the migration commented the moved keys out of the scratch env; the other keys are still placeholders
   const env = readFileSync(join(scratch, 'foundation', 'scout', '.env'), 'utf8')
@@ -146,4 +147,45 @@ test('it needs the scout data folder and the env file, and says which is missing
   const b = run(newScratch(), { ...s.env, REHEARSAL_SCOUT_ENV: join(s.root, 'nope.env') })
   assert.equal(b.status, 2)
   assert.match(b.stderr, /REHEARSAL_SCOUT_ENV/)
+})
+
+test('a missing scout.db or ideas folder fails the run plainly, before anything is copied', () => {
+  const s = sources()
+  rmSync(join(s.data, 'scout.db'))
+  const scratch = newScratch()
+  const a = run(scratch, s.env)
+  assert.equal(a.status, 2)
+  assert.match(a.stderr, /no scout\.db in .*nothing to rehearse/)
+  assert.doesNotMatch(a.stdout, /rehearsal clean/)
+  assert.equal(existsSync(scratch), false)
+  const t = sources()
+  rmSync(join(t.movies, 'ideas'), { recursive: true })
+  const b = run(newScratch(), t.env)
+  assert.equal(b.status, 2)
+  assert.match(b.stderr, /no ideas folder/)
+})
+
+test('optional sources (brand, ranks, ledger) may be absent: the run still passes and says what it skipped', () => {
+  const s = sources()
+  rmSync(join(s.movies, 'brand'), { recursive: true })
+  rmSync(s.env.REHEARSAL_RANKS)
+  const r = run(newScratch(), s.env)
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  assert.match(r.stdout, /not there, skipped: brand/)
+  assert.match(r.stdout, /not there, skipped: measure-ranks\.jsonl/)
+})
+
+test('a running scout (something holds scout.db open) stops the run before the copy', async () => {
+  const s = sources()
+  const holder = spawn(process.execPath, ['-e', `const fs = require('node:fs'); fs.openSync(process.argv[1], 'r'); console.log('ready'); setInterval(() => {}, 1000)`, join(s.data, 'scout.db')], { stdio: ['ignore', 'pipe', 'inherit'] })
+  try {
+    await new Promise((resolve) => holder.stdout.once('data', resolve))
+    const scratch = newScratch()
+    const r = run(scratch, s.env)
+    assert.equal(r.status, 2, r.stdout + r.stderr)
+    assert.match(r.stderr, /a scout is running.*stop it and rerun/)
+    assert.equal(existsSync(scratch), false)
+  } finally {
+    holder.kill()
+  }
 })
