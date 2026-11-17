@@ -67,7 +67,7 @@ A line moves from Testing to its stage only when two of our videos agree and the
 
 ## Packaging
 - R10 (grade B, ADAPT): The thumbnail opens the gap and the title closes it, so they must not repeat each other. A judge reads whether the two do different jobs. [yt packaging candidates, check]
-- R12 (grade B, ADOPT): Judge the thumbnail at phone size, about 320x180, next to the top outlier thumbnails. Few elements, big words.
+- R12 (grade B, ADOPT): Judge the thumbnail at phone size, about 320x180, next to the top outlier thumbnails. Few elements, big words. [yt packaging check]
 - R25 (grade C, ADAPT): Keep a title shape (contradiction, superlative, every X) only when the video proves it with a number it shows. "Every X" only if countable.
 - R42 (grade B, ADAPT): Re-package an old underperformer once, with a big change, and log it. Test and Compare is desktop only and slow on a small channel.
 - R43 (grade A, ADAPT): Make three truly different thumbnail concepts, not colour swaps. A small channel often sees "performed the same", so log the variants ourselves.

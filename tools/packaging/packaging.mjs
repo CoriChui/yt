@@ -22,7 +22,7 @@ import { loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs';
 import { ocrImages } from '../roughcut/lib/ocr.mjs';
 import { chaptersFromCut } from './lib/chapters.mjs';
 import { readMediaDates } from '../roughcut/lib/footage-dates.mjs';
-import { checkPackaging, modelNameException, musicCheck, packagingWarnings, privacyWords, syntheticWarnings, THUMB } from './lib/check.mjs';
+import { checkPackaging, modelNameException, musicCheck, packagingWarnings, phoneSizeWarnings, privacyWords, syntheticWarnings, THUMB } from './lib/check.mjs';
 import { loadMusicIndex, musicLibrary } from '../audio/lib/music-library.mjs';
 import { newestExport } from '../export/lib/check.mjs';
 import { exportCheckFile, exportDir, exportRecordProblem, readRecord } from '../export/lib/records.mjs';
@@ -132,6 +132,7 @@ async function check({ root, config }, argv) {
     const r = spawnSync('ffmpeg', ['-v', 'error', '-y', '-i', thumbFile, '-vf', `scale=${THUMB.width / 4}:${THUMB.height / 4}:flags=lanczos`, '-frames:v', '1', small], { encoding: 'utf8' });
     if (r.error || r.status !== 0) fail(`ffmpeg could not make the phone-size thumbnail: ${(r.stderr || String(r.error)).trim()}`);
   }
+  if (small) warnings.push(...phoneSizeWarnings(upload.thumbnailText ?? '', await thumbnailText(small, config)));
   console.log(`yt packaging check: ${path.relative(root, file)}`);
   for (const p of problems) console.log(`  ${p.where}: ${p.message}`);
   for (const w of warnings) console.log(`  warning: ${w}`);

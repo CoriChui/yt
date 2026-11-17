@@ -17,6 +17,7 @@ import { leakFlat, leakHits, leakKey, parseLeakWords } from '../../roughcut/lib/
 import { fmtTimeline, timelineStarts } from '../../roughcut/lib/timeline.mjs';
 import { chapterProblems, parseChapter } from './chapters.mjs';
 import { foldTerms } from './fold.mjs';
+import { notRead } from '../../motion/check.mjs';
 
 export const THUMB = { width: 1280, height: 720 };
 
@@ -215,6 +216,18 @@ export function packagingWarnings({ upload, config }) {
   if (share >= (cfg.thumbnailRepeatShare ?? 0.5)) out.push(repeatMessage('thumbnail', share, upload.thumbnailText, 'the title', cfg.genericWords, upload.title));
   out.push(...titleStyleWarnings('title', upload.title, cfg));
   return out;
+}
+
+/**
+ * R12: the thumbnail words must read back from the 320x180 copy a phone's list shows. `small` is what OCR made of that copy:
+ * { lines, problem }. When OCR could not run it warns; it never passes silently. A thumbnail with no words has nothing to read.
+ */
+export function phoneSizeWarnings(thumbnailText, small) {
+  const words = String(thumbnailText ?? '').split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  if (!small || small.lines == null) return [`thumbnail not read at phone size (${small?.problem ?? 'no OCR result'}); check it by eye at 320x180 (R12)`];
+  const missing = notRead(words, small.lines);
+  return missing.length ? [`thumbnail words not read at phone size (320x180): ${missing.join(', ')}; make them bigger or fewer (R12)`] : [];
 }
 
 export function checkPackaging({ upload, description, cut, config, thumbnail, privacy = [], thumbnailOcr = null, footageDates = null, local }) {
