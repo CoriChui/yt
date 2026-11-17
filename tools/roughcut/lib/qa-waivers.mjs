@@ -47,7 +47,7 @@ export const RULES = [
   'standin-in-final',
   // a Short: only original recordings, only the owner's own voice (never waivable)
   'shorts-no-watermark', 'shorts-no-synthetic',
-  'shorts-safe-zone', 'shorts-length', 'shorts-voice-start', 'shorts-first-frame', 'shorts-ends-on-result', 'shorts-crop-scale',
+  'shorts-safe-zone', 'shorts-caption-type', 'shorts-length', 'shorts-voice-start', 'shorts-first-frame', 'shorts-ends-on-result', 'shorts-crop-scale',
   'shorts-text-size', 'shorts-follow-moves', 'shorts-edge-text', 'shorts-white-flash', 'shorts-inset-text',
   'shorts-illustration-run', 'shorts-footage-share', 'shorts-panel-fill', 'shorts-hold-motion', 'shorts-encode', 'shorts-render',
   // the waiver rules themselves

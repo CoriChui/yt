@@ -8,7 +8,7 @@ import path from 'node:path'
 import { expandHome } from '../../core/lib/project.mjs'
 import { captionBoxes } from '../../motion/lib/captions-layout.mjs'
 import { coverRect, heroBox } from '../../motion/lib/short-hero.mjs'
-import { typeLayout } from '../../motion/lib/short-type.mjs'
+import { counterShows, typeLayout, typeShows } from '../../motion/lib/short-type.mjs'
 import { sidecarFor } from '../../voice/lib/clone.mjs'
 import { transitionCount } from './short-lint.mjs'
 
@@ -162,6 +162,45 @@ export function checkSafeZone({ items = [], cues = [], short = null, beats = [],
         const e = edgeOf(box, safe)
         if (e) flag(Number(k), `the type "${l.text}" runs to ${e}`)
       }
+    }
+  }
+  return out
+}
+
+/**
+ * shorts-caption-type, error: a caption cue draws over a type line or the counter value of the Short shot while both are on
+ * screen. Both sit in the word slot (captions centred in it, the type column and the counter's value stacked up from its
+ * bottom), so a cue spoken while one shows lands on it. A type line shows from its beat's start plus its `at`; with exit "cut"
+ * until the next line, with "climb" also dim and stepped up until it leaves the safe box (typeShows). The counter shows from
+ * its `at` to the beat's end, punched up after the count lands (counterShows). cues: [{ start, end, words }]; short: the
+ * Short shot; beats: [{ n, start, end }] in timeline seconds.
+ */
+export function checkCaptionType({ cues = [], short = null, beats = [], config, spine = !!short?.props?.spine }) {
+  const style = config.shorts.style
+  const kit = config.shorts.kit
+  const out = []
+  if (!style || !kit || !short) return out
+  const lap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
+  const hit = (k, what, from, to, box) => {
+    for (const c of cues) {
+      if (!(Math.max(c.start, from) < Math.min(c.end, to))) continue
+      const [card] = captionBoxes(c, style, kit, { spine })
+      if (!card || !lap(card, box)) continue
+      const words = (c.words ?? []).map((w) => (typeof w === 'string' ? w : w.text)).join(' ')
+      out.push({ beat: k, rule: 'shorts-caption-type', severity: 'error', t: c.start, evidence: `the caption "${words}" at ${r1(c.start)} s sits over ${what} (the word slot, y ${Math.round(box.y)} to ${Math.round(box.y + box.h)}); both draw there. Move the caption off it, or drop the chunk it already shows` })
+    }
+  }
+  for (const [key, spec] of Object.entries(short.props?.beats ?? {})) {
+    const k = Number(key)
+    const beat = beats.find((b) => b.n === k)
+    if (!beat) continue
+    let shows = []
+    try { shows = typeShows(spec?.type ?? [], kit, style, { spine, safe: config.shorts.safeBox, until: beat.end - beat.start }) } catch { /* the scene refuses a line too long to read */ }
+    for (const t of shows) hit(k, `the type "${t.text}"`, beat.start + t.from, beat.start + t.to, t.box)
+    if (spec?.counter) {
+      let cs = []
+      try { cs = counterShows({ ...spec.counter, until: beat.end - beat.start }, kit, style, { spine }) } catch { /* too long to read */ }
+      for (const c of cs) hit(k, `the counter ${spec.counter.to}`, beat.start + c.from, beat.start + c.to, c.box)
     }
   }
   return out

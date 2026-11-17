@@ -49,7 +49,7 @@ import { checkPlan } from './lib/qa-plan.mjs';
 import * as px from './lib/qa-pixels.mjs';
 import {
   CORNERS, checkCornerText, checkCropScale, checkEdgeText, checkEncode, checkEndsOnResult, checkShortRender, checkFirstFrame, checkFollowMoves, checkFootageShare, checkHoldMotion,
-  checkIllustrationRun, checkInsetText, checkLength, checkMediaOrigin, checkNoSynthetic, checkPanelFill, checkSafeZone, checkTextSize, checkVoiceStart, checkWhiteFlash, shortReading,
+  checkCaptionType, checkIllustrationRun, checkInsetText, checkLength, checkMediaOrigin, checkNoSynthetic, checkPanelFill, checkSafeZone, checkTextSize, checkVoiceStart, checkWhiteFlash, shortReading,
 } from './lib/qa-shorts.mjs';
 import { shortRender } from './lib/short-render.mjs';
 import { shortCaptionsJson } from '../audio/lib/chunks.mjs';
@@ -453,6 +453,7 @@ function shortsLayoutFlags(I, { cues, rows, W, H, recording, short }) {
   const planned = rows.filter((x) => x.footage && x.plan);
   const out = [];
   out.push(...checkSafeZone({ items: planned.map((x) => ({ beat: x.n, start: x.b.start, text: x.r.fx?.target ?? x.r.frame?.follow?.target ?? x.b.label, props: x.plan })), cues, short, beats: rows.map((x) => ({ n: x.n, start: x.b.start, end: x.b.end })), config }));
+  out.push(...checkCaptionType({ cues, short, beats: rows.map((x) => ({ n: x.n, start: x.b.start, end: x.b.end })), config }));
   out.push(...checkLength(I.tlTotal, config));
   out.push(...checkVoiceStart(cues[0]?.start ?? null, { final: !!I.opts.final, config }));
   out.push(...checkEndsOnResult(I.raw, short));
