@@ -6,6 +6,10 @@ One screen. The owner approves it before any edit work.
 
 The one sentence a stranger gets, about the result, not the method. It comes from the hook bakeoff.
 
+## Who it is for
+
+One line: who watches and what they get. Start from the lane sentence in `scout/config/channel.md` (R41).
+
 ## The goal
 
 What the owner wanted, in their own words from the record. Said by 0:30.

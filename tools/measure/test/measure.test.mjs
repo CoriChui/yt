@@ -302,3 +302,30 @@ test('yt measure rank with an empty ledger says so and exits 0', () => {
   assert.equal(r.status, 0, r.stdout + r.stderr)
   assert.match(r.stdout, /no readings in .*measure-ranks\.jsonl yet/)
 })
+
+test('yt measure ledger writes one row to packaging-ledger.jsonl and a rerun replaces it', () => {
+  const f = folder()
+  shippedAlready(f)
+  assert.equal(f.run('measure', '--label', '48h').status, 0)
+  mkdirSync(join(f.root, 'packaging'), { recursive: true })
+  writeFileSync(join(f.root, 'packaging', 'candidates.json'), JSON.stringify({
+    titles: [{ text: 'Timer', angle: 'result', facts: [] }],
+    thumbnails: [{ idea: 'a timer at zero', moment: 'planned:the ring', words: 'IT RANG' }],
+    pick: { title: 1, thumbnail: 1, words: 'IT RANG', date: '2026-11-16' },
+  }))
+  const file = join(f.dir, 'Movies', 'packaging-ledger.jsonl')
+  const first = f.run('measure', 'ledger')
+  assert.equal(first.status, 0, first.stdout + first.stderr)
+  assert.match(first.stdout, /missing: hook\/pick\.json/)
+  assert.equal(f.run('measure', 'ledger').status, 0)
+  const rows = readFileSync(file, 'utf8').trim().split('\n').map((l) => JSON.parse(l))
+  assert.equal(rows.length, 1)
+  assert.deepEqual([rows[0].videoId, rows[0].titleAngle, rows[0].thumbnailWords, rows[0].views48h, rows[0].views7d], ['abcdefghijk', 'result', 'IT RANG', 420, null])
+})
+
+test('yt measure ledger with no reading at all says to run yt measure first', () => {
+  const f = folder()
+  const r = f.run('measure', 'ledger')
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /no measure\/48h\.json or measure\/7d\.json: run yt measure first/)
+})

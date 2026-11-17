@@ -4,7 +4,7 @@ One round is what the cold-viewer critic hands in for one read of one cut. The s
 
 ```json
 {
-  "template": 1,
+  "template": 2,
   "dimensions": { "hook": 6, "artifact": 7, "peaks": 5, "presence": 5, "explanations": 6,
                   "clarity": 7, "voice": 6, "honesty": 8, "pacing": 6, "packaging": 6 },
   "beats": [

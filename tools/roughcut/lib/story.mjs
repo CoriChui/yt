@@ -16,9 +16,16 @@
 
 export const SHOWS = ['artifact', 'process', 'explain', 'card', 'person'];
 export const PEAKS = ['reveal', 'fail', 'twist', 'difference', 'joke', 'quote'];
+// Every rule id analyzeStory can raise. A test keeps this list and the add() calls in step, so a bracket in the rules can name one.
+export const STORY_RULES = [
+  'story-missing', 'bad-field', 'untagged', 'artifact-share', 'artifact-first', 'built-first', 'artifact-last', 'end-card',
+  'ends-on-artifact', 'length', 'goal-early', 'peaks', 'status-line', 'connectives', 'number-without-picture',
+  'plain-footage-narration', 'explain-designed', 'reading-time', 'hook-phrase', 'promise-first', 'ending-phrase', 'long-sentence', 'reading-level', 'voice-stock',
+];
 
 import { fmtTimeline } from './timeline.mjs';
 import { countWords, readingSec } from '../../core/lib/reading.mjs';
+import { lineProblems } from '../../packaging/lib/check.mjs';
 
 // fx keys that point at something on screen (a push-in, spotlight, chip or annotation)
 const POINTING_FX = ['zoom', 'isolate', 'target', 'lit', 'chips', 'spotlight', 'annotate', 'annotations'];
@@ -194,10 +201,23 @@ const isMotion = (b) => b.type === 'graphic';
 export const hasPointing = (b) => !!b.held || (b.fx && typeof b.fx === 'object' && POINTING_FX.some((k) => b.fx[k] !== undefined && b.fx[k] !== false && !(Array.isArray(b.fx[k]) && !b.fx[k].length)));
 
 const mmss = fmtTimeline;
+
+/** The options analyzeStory reads: config.story plus the packaging stock phrases that suit a spoken line (gap 9). */
+export function storyOptions(config) {
+  const skip = new Set((config.story?.voiceStockSkip ?? []).map((p) => p.toLowerCase()));
+  const stockPhrases = (config.packaging?.stockPhrases ?? []).filter((p) => !skip.has(p.toLowerCase()));
+  return { ...config.story, stockPhrases };
+}
+
+/** Which of the phrases a text holds: case-insensitive, on word edges, with ' and ’ alike. Returns them as written in the list. */
+export function phraseHits(text, phrases) {
+  const low = String(text ?? '').toLowerCase();
+  return (phrases ?? []).filter((p) => new RegExp(`(^|[^a-z0-9])${String(p).toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/'/g, "['’]")}(?=$|[^a-z0-9])`).test(low));
+}
 const pct = (x) => Math.round(x * 10) / 10;
 
 /** Checks the story of a cut list. Returns { stats, findings }; each finding is { rule, level, beats: [{n, start, label}], detail }. */
-export function analyzeStory(cut, { thresholds = {}, connectives = [], starts = null, numberAllow = [], shownText = {}, readText = {} } = {}) {
+export function analyzeStory(cut, { thresholds = {}, connectives = [], starts = null, numberAllow = [], shownText = {}, readText = {}, hookPhrases = [], endingPhrases = [], stockPhrases = [] } = {}) {
   const allowRes = numberAllowRes(numberAllow);
   const story = cut.story ?? {};
   const T = { ...thresholds, ...(story.thresholds ?? {}) };
@@ -281,6 +301,8 @@ export function analyzeStory(cut, { thresholds = {}, connectives = [], starts = 
     // 2 artifact-first
     if (!firstArtifact) add('artifact-first', 'warn', 'no beat shows the artifact');
     else if (firstArtifact.start > T.artifactFirstBy) add('artifact-first', 'warn', `first artifact beat starts at ${mmss(firstArtifact.start)}, wanted by ${T.artifactFirstBy} s`, [firstArtifact]);
+    // 2a promise-first (R6): inside the hard limit, but later than the picture the thumbnail promised should show
+    else if (firstArtifact.start > T.promiseFirstBy) add('promise-first', 'warn', `first artifact beat starts at ${mmss(firstArtifact.start)}, the promise wanted by ${T.promiseFirstBy} s (R6); move the working thing up`, [firstArtifact]);
     // 2b built-first: the thing this episode built, not only the original it is measured against
     if (!firstBuilt) add('built-first', 'warn', 'no artifact beat has built: true (the thing this episode built)');
     else if (firstBuilt.start > T.artifactFirstBy) add('built-first', 'warn', `the built artifact first shows at ${mmss(firstBuilt.start)}, wanted by ${T.artifactFirstBy} s`, [firstBuilt]);
@@ -325,6 +347,56 @@ export function analyzeStory(cut, { thresholds = {}, connectives = [], starts = 
 
   // 7 connectives
   if (wordsTotal && connRate < T.connectivesPer1000) add('connectives', 'warn', `${connRate} ${connectives.join('/')} per 1,000 spoken words (${connTotal} in ${wordsTotal}), wanted ${T.connectivesPer1000}`);
+
+  // 14 hook-phrase (R15): throat-clearing in the opening seconds
+  for (const b of bs) {
+    if (b.start >= T.hookPhraseSec) continue;
+    for (const p of phraseHits(b.voice, hookPhrases)) add('hook-phrase', 'warn', `"${p}" at ${mmss(b.start)} in the opening; cut it and start on the result (R15)`, [b]);
+  }
+
+  // 15 ending-phrase (R149): ending words tell viewers to leave, so they wait for the last story beat
+  const lastStory = bs.findLast((b) => PEAKS.includes(b.peak) || b.shows === 'artifact');
+  const lastPeak = bs.findLast((b) => b.peak);
+  if (lastStory && lastPeak) {
+    for (const b of bs) {
+      if (b.n >= lastStory.n) break;
+      if (b.n >= lastPeak.n || b.start + beatLen(b) > total - T.endingEarlySec) continue;
+      for (const p of phraseHits(b.voice, endingPhrases)) add('ending-phrase', 'warn', `"${p}" at ${mmss(b.start)} comes before the last story beat at ${mmss(lastStory.start)}; save it for the end or cut it (R149)`, [b]);
+    }
+  }
+
+  // 16 long-sentence and 17 reading-level (R21): short plain sentences for a non-native narrator. The score is LIX:
+  // mean words per sentence plus the percent of long words. It is not a grade formula, because tech terms skew grades.
+  const sentenceLens = (v) => v.split(/(?<=[.!?])\s+/).filter(Boolean).map((x) => spokenWords(x));
+  let sentenceTotal = 0;
+  let longWords = 0;
+  const longest = [];
+  for (const b of bs) {
+    const v = (b.voice ?? '').trim();
+    if (!v) continue;
+    const lens = sentenceLens(v);
+    const top = Math.max(0, ...lens);
+    sentenceTotal += lens.length;
+    longWords += spokenTokens(v).filter((t) => t.replace(/[^\p{L}]/gu, '').length >= T.longWordLetters).length;
+    longest.push({ b, top });
+    if (top > T.sentenceWordsMax) add('long-sentence', 'warn', `a sentence of ${top} spoken words at ${mmss(b.start)}, wanted ${T.sentenceWordsMax} or fewer (R21); split it`, [b]);
+  }
+  if (wordsTotal >= T.readingMinWords && sentenceTotal) {
+    const mean = wordsTotal / sentenceTotal;
+    const share = (longWords / wordsTotal) * 100;
+    const lix = Math.round(mean + share);
+    if (lix > T.lixMax) {
+      const worst = longest.sort((a, c) => c.top - a.top).slice(0, 3).map((x) => x.b);
+      add('reading-level', 'warn', `reading score ${lix} (${pct(mean)} words a sentence, ${Math.round(share)}% long words), wanted ${T.lixMax} or lower (R21); start with the longest sentences in these beats`, worst);
+    }
+  }
+
+  // 18 voice-stock (gap 9): stock phrases and em-dashes on the voice lines, as on titles and descriptions
+  for (const b of bs) {
+    const v = (b.voice ?? '').trim();
+    if (!v) continue;
+    for (const p of lineProblems('voice', v, { vendors: [], privacy: [], stock: stockPhrases })) add('voice-stock', 'warn', `${p.message} at ${mmss(b.start)}`, [b]);
+  }
 
   // 8 number-without-picture: a number the voice says must be on screen (an error). Plain rates in numberAllow
   // ("sixty times a second") are taken out of the voice first; they need no picture.

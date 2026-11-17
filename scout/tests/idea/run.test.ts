@@ -17,6 +17,7 @@ let ledger: string;
 const idea = (over: Partial<IdeaInput> = {}): IdeaInput => ({
   slug: 'timer', title: 'An agent builds a timer from a one-page spec', searches: ['ai builds app from spec', 'agent coding challenge', 'ai makes a cli tool'],
   topic: 'ai builds a timer', effortDays: 4, trendLifeDays: 30,
+  package: { promise: 'A timer runs on the first try.', title: 'I gave an agent one page', thumbnail: 'the timer at zero', outlierWhy: 'a clear result in the title', twist: 'one page, no help' },
   pitch: { title: 'An agent builds a timer', build: 'a timer', whyNow: 'w', axes: ['useful'], effortDays: 4, trendLifeDays: 30, short: 's', promote: ['r/x'], evidence: ['q:x'], packaging: { title: 'I gave an agent one page', thumbnail: 'ONE PAGE', query: 'ai builds app from spec', outliers: ['o:v1', 'o:v2'] } },
   ...over,
 });
@@ -59,6 +60,12 @@ const inZone = <T>(tz: string, f: () => T): T => {
 };
 
 describe('ideaDir', () => {
+  it('gather refuses an idea without its rough package', async () => {
+    const bad = (i: IdeaInput) => gatherIdea(i, { now: NOW, cfg, ...stubs });
+    const { package: _p, ...bare } = idea();
+    await expect(bad(bare as unknown as IdeaInput)).rejects.toThrow(/rough package: promise, title, thumbnail, outlierWhy and twist/);
+    await expect(bad(idea({ package: { ...idea().package, twist: ' ' } }))).rejects.toThrow(/rough package: promise, title, thumbnail, outlierWhy and twist/);
+  });
   it('is a dated folder with a clean slug', () => {
     expect(inZone('UTC', () => ideaDir(idea({ slug: 'Timer: "1 page"!' }), NOW, cfg))).toBe(join(root, 'ideas', '2026-11-10-timer-1-page'));
   });

@@ -208,3 +208,20 @@ test('an unreadable candidates.json says why, not that it is missing', () => {
   assert.deepEqual(old.problems, [])
   assert.ok(old.warnings.some(w => /not valid JSON/.test(w)) && !old.warnings.some(w => /before candidates/.test(w)))
 })
+
+test('the picked thumbnail repeating the picked title is a warning, never a problem', () => {
+  const d = good()
+  d.thumbnails[0].words = 'ONE PAGE'
+  d.pick = { title: 1, thumbnail: 1, words: 'ONE PAGE', date: '2026-11-16' }
+  const r = run(d)
+  assert.deepEqual(r.problems, [])
+  assert.equal(r.warnings.length, 1)
+  assert.match(r.warnings[0], /thumbnail 1 .*title 1.*R10/)
+  assert.deepEqual(run(good()).warnings, [])
+})
+
+test('a shouting or exclaiming title is a warning naming the title, never a problem', () => {
+  const r = run(withTitle(3, 'Two robots race to build a CLOCK!'))
+  assert.deepEqual(r.problems, [])
+  assert.equal(r.warnings.filter(w => /^title 3: .*R123/.test(w)).length, 2)
+})

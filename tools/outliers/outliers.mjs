@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // yt outliers search <config.json>          videos that beat their own channel's usual views, for a list of searches
 // yt outliers early <out dir> <channel>...   a channel's first uploads, to see how it packaged its early work
+// yt outliers titles <finder dir> <out.md>   title length, a number, first person and Title Case against the outlier scores in the finder folders
 //
 // Public data only, through yt-dlp: no accounts, no API keys. Ported from nes-rebuild tools/outliers.
 // How-to: docs/how-to/find-outlier-videos.md.
@@ -14,6 +15,7 @@ import { cached } from './lib/cache.mjs'
 import { videoDetail } from './lib/detail.mjs'
 import { baseline, earliest, rank } from './lib/score.mjs'
 import { fmtDur, fmtViews, renderMarkdown } from './lib/render.mjs'
+import { renderTitleTest, titleTest } from './lib/title-test.mjs'
 import { loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs'
 
 const fail = msg => {
@@ -184,14 +186,35 @@ async function early(outDir, channels, n) {
   console.log(`yt outliers: ${path.join(outDir, 'early-uploads.md')}`)
 }
 
-const USAGE = 'usage: yt outliers search <config.json> | yt outliers early <out dir> <channel url>... [--first 20]'
+// The title test: reads the outliers.json in every folder of the finder dir (a list of rows with id, title and score) and writes one report.
+function titles(dir, out) {
+  if (!fs.existsSync(dir)) fail(`no finder folder at ${dir}`)
+  const rows = []
+  let folders = 0
+  for (const f of fs.readdirSync(dir, { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name).sort()) {
+    const file = path.join(dir, f, 'outliers.json')
+    if (!fs.existsSync(file)) continue
+    let list
+    try { list = JSON.parse(fs.readFileSync(file, 'utf8')) } catch (e) { fail(`${file} is not valid JSON (${e.message})`) }
+    if (!Array.isArray(list)) fail(`${file} is not a list of rows`)
+    folders++
+    for (const r of list) if (r && typeof r.id === 'string' && typeof r.title === 'string') rows.push({ id: r.id, title: r.title, score: Number(r.score) })
+  }
+  const result = titleTest(rows)
+  fs.mkdirSync(path.dirname(out), { recursive: true })
+  fs.writeFileSync(out, renderTitleTest(result, { date: today(), folders }))
+  console.log(`yt outliers: ${result.n} unique titles from ${folders} searches, written to ${out}`)
+}
+
+const USAGE = 'usage: yt outliers search <config.json> | yt outliers early <out dir> <channel url>... [--first 20] | yt outliers titles <finder dir> <out.md>'
 const args = process.argv.slice(2)
 if (args[0] === 'search' && args[1]) await search(path.resolve(args[1]))
 else if (args[0] === 'early' && args[1] && args[2]) {
   const ni = args.indexOf('--first')
   const n = ni > 0 ? Number(args[ni + 1]) : 20
   await early(path.resolve(args[1]), args.slice(2).filter((a, i, all) => a !== '--first' && all[i - 1] !== '--first'), n)
-} else {
+} else if (args[0] === 'titles' && args[1] && args[2]) titles(path.resolve(args[1]), path.resolve(args[2]))
+else {
   console.error(USAGE)
   process.exit(2)
 }

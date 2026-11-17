@@ -48,6 +48,10 @@ function checkIdea(idea: IdeaInput): void {
   if (!filled(idea.slug) || !filled(idea.topic) || !idea.pitch || typeof idea.pitch !== 'object') throw new Error('the idea needs a slug, a topic and a pitch');
   if (!Array.isArray(idea.searches) || idea.searches.length < 3 || idea.searches.length > 4) throw new Error('the idea needs 3 or 4 searches');
   if (!(idea.effortDays > 0) || !(idea.trendLifeDays > 0)) throw new Error('the idea needs effortDays and trendLifeDays above 0');
+  const p = idea.package;
+  if (!p || typeof p !== 'object' || !(['promise', 'title', 'thumbnail', 'outlierWhy', 'twist'] as const).every((k) => filled(p[k]))) {
+    throw new Error('the idea needs a rough package: promise, title, thumbnail, outlierWhy and twist (see /yt:idea)');
+  }
 }
 
 export async function gatherIdea(idea: IdeaInput, o: GatherOptions): Promise<Evidence> {

@@ -31,6 +31,8 @@ export interface IdeaInput {
   topic: string;
   effortDays: number;
   trendLifeDays: number;
+  /** the rough package at the idea pick (R1, R4): what a stranger sees, and why it should work; evidence gathered before this was asked for has none */
+  package: { promise: string; title: string; thumbnail: string; outlierWhy: string; twist: string };
   /** the add-pitches fields except scores */
   pitch: Record<string, unknown>;
 }
