@@ -49,6 +49,17 @@ function analyticsNote(): string | null {
 const days = (iso: string | null, now: Date) =>
   iso ? `${Math.max(0, Math.floor((now.getTime() - new Date(iso).getTime()) / DAY))}d old` : 'age unknown';
 
+/** One header line: how many Hugging Face trending models and spaces the scout holds from the last 7 days. */
+function hfLine(now: Date): string {
+  const rows = getDb()
+    .prepare(`SELECT id, first_seen FROM signals WHERE source = 'hf' AND last_seen >= ?`)
+    .all(new Date(now.getTime() - 7 * DAY).toISOString()) as Array<{ id: string; first_seen: string }>;
+  if (!rows.length) return 'Hugging Face trending: none collected yet';
+  const models = rows.filter((r) => r.id.startsWith('hf:model:')).length;
+  const fresh = rows.filter((r) => now.getTime() - new Date(r.first_seen).getTime() <= 2 * DAY).length;
+  return `Hugging Face trending: ${rows.length} this week (${models} models, ${rows.length - models} spaces), ${fresh} new in the last 48h`;
+}
+
 function header(now: Date): string[] {
   const { h, m } = localHourMinute(now, config.tz);
   const time = `${localDate(now, config.tz)} ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
@@ -67,6 +78,7 @@ function header(now: Date): string[] {
     `# Scout pack, ${time} (${utcOffset(now, config.tz)})`,
     '',
     `YouTube ${n(unitsUsedToday(now))}/${n(config.ytDailyBudget)} units today. ${collectors}`,
+    hfLine(now),
   ];
 }
 

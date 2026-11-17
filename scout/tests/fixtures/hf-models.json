@@ -1,0 +1,10 @@
+[
+  {"_id":"a1","id":"MiniMaxAI/MiniMax-H3-Image","baseModels":{"relation":"finetune","models":[{"id":"MiniMaxAI/MiniMax-H3"}]},"gated":false,"lastModified":"2026-11-16T10:00:08.000Z","likes":1394,"trendingScore":976,"downloads":727110,"tags":["diffusers","text-to-image","region:us"],"pipeline_tag":"text-to-image","createdAt":"2026-11-03T06:34:36.000Z"},
+  {"_id":"a2","id":"someone/llama-spam-ft","baseModels":{"relation":"finetune","models":[{"id":"meta-llama/Llama-9"}]},"gated":false,"lastModified":"2026-11-16T09:00:00.000Z","likes":400,"trendingScore":500,"downloads":9000,"tags":["text-generation"],"pipeline_tag":"text-generation","createdAt":"2026-11-10T00:00:00.000Z"},
+  {"_id":"a3","id":"unsloth/Cool-GGUF","baseModels":{"relation":"quantized","models":[{"id":"coolorg/Cool"}]},"gated":false,"lastModified":"2026-11-16T09:00:00.000Z","likes":300,"trendingScore":400,"downloads":50000,"tags":["gguf"],"pipeline_tag":"text-generation","createdAt":"2026-11-10T00:00:00.000Z"},
+  {"_id":"a4","id":"meta-llama/Gated-One","gated":"manual","lastModified":"2026-11-16T09:00:00.000Z","likes":5000,"trendingScore":300,"downloads":1,"tags":["text-generation"],"pipeline_tag":"text-generation","createdAt":"2026-11-10T00:00:00.000Z"},
+  {"_id":"a5","id":"spicy/Model","gated":false,"lastModified":"2026-11-16T09:00:00.000Z","likes":900,"trendingScore":250,"downloads":10,"tags":["not-for-all-audiences"],"pipeline_tag":"text-to-image","createdAt":"2026-11-10T00:00:00.000Z"},
+  {"_id":"a6","id":"tiny/Few-Likes","gated":false,"lastModified":"2026-11-16T09:00:00.000Z","likes":3,"trendingScore":200,"downloads":10,"tags":[],"pipeline_tag":"text-to-speech","createdAt":"2026-11-10T00:00:00.000Z"},
+  {"_id":"a7","id":"oldorg/Stale","gated":false,"lastModified":"2026-09-01T09:00:00.000Z","likes":900,"trendingScore":150,"downloads":10,"tags":[],"pipeline_tag":"text-to-speech","createdAt":"2026-01-10T00:00:00.000Z"},
+  {"_id":"a8","id":"labx/Covered-By-Blog","gated":false,"lastModified":"2026-11-16T09:00:00.000Z","likes":800,"trendingScore":120,"downloads":70000,"tags":[],"pipeline_tag":"automatic-speech-recognition","createdAt":"2026-11-12T00:00:00.000Z"}
+]

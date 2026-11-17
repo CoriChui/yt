@@ -34,3 +34,14 @@ feeds:
   - { name: GitHub Changelog, url: "https://github.blog/changelog/feed/", tier: normal }
 
 hnMinPoints: 100
+
+# Hugging Face trending models and Spaces (public Hub API, no token, sorted by the Hub's trendingScore).
+# Skips repos under minLikes, gated or flagged ones, repos not modified within windowDays, and third-party
+# derivatives (a model whose base-model relation is listed and whose base is from another org).
+huggingface:
+  minLikes: 50
+  modelLimit: 50
+  spaceLimit: 30
+  windowDays: 7
+  skipRelations: [finetune, adapter, quantized, merge]
+  skipTags: [not-for-all-audiences, nsfw]
