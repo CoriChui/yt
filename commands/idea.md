@@ -11,6 +11,8 @@ Idea: $ARGUMENTS
 
 Read first: `$(yt root)/scout/config/channel.md` (the channel and its rules) and `$(yt root)/docs/how-to/find-an-idea.md` (what each part of the score means). The numbers live in `$(yt root)/scout/config/idea.yaml`.
 
+Also read the Idea section of `$(yt root)/skills/story-principles/creator-rules.md`. Two rules change what this stage makes: each idea gets a rough package (R1), and says why the outlier it leans on worked and what our twist is (R4).
+
 Say how long it will take before starting: about 3 to 9 minutes of searching per idea, more for a scout run. Every scout command runs as `yt scout <recipe>`. Pass absolute paths to the idea recipes: they run in the scout's own folder.
 
 ## Write an idea input
@@ -25,11 +27,19 @@ For each idea, write `idea.json` in a scratch folder outside the repo:
   "topic": "ai builds a timer",
   "effortDays": 4,
   "trendLifeDays": 30,
+  "package": {
+    "promise": "One line a stranger reads: what they will see happen.",
+    "title": "A rough title, under 60 characters",
+    "thumbnail": "The picture in one line, from a moment that will be filmed",
+    "outlierWhy": "Why the outlier this pitch leans on worked",
+    "twist": "What we do differently"
+  },
   "pitch": { "...": "the add-pitches fields except scores, as in scout/docs/how-to/scout-in-a-session.md" }
 }
 ```
 
 - `searches`: 3 or 4 things a viewer would type. `packaging.query` in the pitch is one of them.
+- `package`: the rough package (R1, R4). `idea-gather` refuses an idea without all five lines. An idea whose promise has no visible result is dropped. Final art waits for the cut and a real frame.
 - `effortDays` and `trendLifeDays`: honest guesses. The score checks the trend outlives the build.
 - The pitch's `packaging.outliers` must be `o:` videos found by its own search. `idea-gather` imports them, so cite them after it runs, then run it again only if you changed the searches.
 
@@ -46,7 +56,7 @@ For each idea, write `idea.json` in a scratch folder outside the repo:
 
 1. Write one idea input from the owner's words. Keep their idea; do not improve it here.
 2. `yt scout idea-gather <abs path>/idea.json`, then score it (below).
-3. Make 3 alternatives: 2 repackagings of the same build (a different angle, title and thumbnail) and 1 shaped as episode 1 of a series. Each gets its own folder next to the main one, with a copy of the main `evidence.json` (no new searches; change only `idea.title`, `idea.slug` and `idea.pitch` to the alternative's) and its own scorer `judge.json`. Score each with `yt scout idea-score <alt folder> --no-save`, so untaken alternatives never reach the scout's digest. The code numbers are recomputed from the data at score time, so editing anything else in `evidence.json` changes nothing.
+3. Make 3 alternatives: 2 repackagings of the same build (a different angle, title and thumbnail) and 1 shaped as episode 1 of a series. Each gets its own folder next to the main one, with a copy of the main `evidence.json` (no new searches; change only `idea.title`, `idea.slug`, `idea.package` and `idea.pitch` to the alternative's) and its own scorer `judge.json`. Score each with `yt scout idea-score <alt folder> --no-save`, so untaken alternatives never reach the scout's digest. The code numbers are recomputed from the data at score time, so editing anything else in `evidence.json` changes nothing.
 4. Write `alternatives.json` in the main idea's folder (a list of the alternative folders; a relative path is read from the main folder) and run `yt scout idea-score <main folder>` again so the report links them. It refuses a listed folder that is not scored yet.
 5. Show the summary and ask whether to take it. On a yes, record it with `yt scout verdict <id> taken "<their words>"`. If the owner takes an alternative instead, run `yt scout idea-score <alt folder>` without `--no-save` first: that saves it and prints its id. The summary: the stranger line first, then verdict and score, the outlook with its confidence notes, the four top stats, the main risk, the alternatives with their scores, and the report path.
 

@@ -237,7 +237,7 @@ describe('suggestedAs', () => {
 
 describe('refProblem', () => {
   const ev = {
-    idea: { slug: 's', title: 't', searches: ['a'], topic: 't', effortDays: 4, trendLifeDays: 30, pitch: {} },
+    idea: { slug: 's', title: 't', searches: ['a'], topic: 't', effortDays: 4, trendLifeDays: 30, package: { promise: 'A timer runs on the first try.', title: 'I gave an agent one page', thumbnail: 'the timer at zero', outlierWhy: 'a clear result in the title', twist: 'one page, no help' }, pitch: {} },
     sample: [{ id: 'abc' }], stats, typed: [{ search: 'a', suggestion: 'a b' }], suggestions: ['a b'],
     made: [{ url: 'https://youtu.be/m', title: 't', channel: 'c', views: 1 }],
     signals: { recent: [{ id: 'hn:9', source: 'hn', title: 't', score: 1, url: 'https://news/9' }], asks: [{ id: '1', text: 'x', likes: 1 }] },
@@ -380,5 +380,33 @@ describe('verdictOf with the stranger test', () => {
   it('the stranger test does not change the total', () => {
     const parts = (j: Judge) => [...codeParts(base, cfg), ...judgeParts(j, cfg)];
     expect(overall(parts(failing('stake', 'x')), stats, cfg)).toEqual(overall(parts(readJudge(judge()) as Judge), stats, cfg));
+  });
+});
+
+describe('dated events', () => {
+  const ev = (name: string, daysUntil: number) => ({ id: `event:${name}`, name, date: '2026-12-01', kind: 'game' as const, topics: [] as string[], source: 'https://x.test', daysUntil });
+  beforeEach(() => freshDb());
+  it('matchSignals carries the upcoming events that match the idea', () => {
+    const up = [ev('Big Game', 2), ev('Other', 5)];
+    up[0].topics = ['bigtitle'];
+    const m = matchSignals(ideaTerms('agent plays bigtitle', cfg), NOW, cfg, up);
+    expect(m.events?.map((e) => e.name)).toEqual(['Big Game']);
+  });
+  it('a matched event the video can still catch counts toward trend and is a source', () => {
+    const signals: SignalMatch = { recent: [], asks: [], window: { total: 50, newest: NOW.toISOString(), asOf: NOW.toISOString() }, events: [ev('Big Game', 10)] };
+    const t = part(codeParts({ ...base, signals }, cfg), 'trend');
+    expect(t.score).toBeGreaterThan(0);
+    expect(t.why).toMatch(/Big Game in 10 days/);
+    expect(t.sources).toContain('event:Big Game');
+  });
+  it('an event sooner than the build takes is named but does not count', () => {
+    const signals: SignalMatch = { recent: [], asks: [], window: { total: 50, newest: NOW.toISOString(), asOf: NOW.toISOString() }, events: [ev('Big Game', 2)] };
+    const t = part(codeParts({ ...base, signals }, cfg), 'trend');
+    expect(t.score).toBe(0);
+    expect(t.why).toMatch(/Big Game in 2 days.*too soon/);
+  });
+  it('evidence without events scores as before', () => {
+    const signals: SignalMatch = { recent: [], asks: [], window: { total: 50, newest: NOW.toISOString(), asOf: NOW.toISOString() } };
+    expect(part(codeParts({ ...base, signals }, cfg), 'trend').why).not.toMatch(/event|too soon/);
   });
 });

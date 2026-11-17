@@ -6,7 +6,7 @@ import { verifyDir } from '../verify.mjs'
 import { readCut } from './cut.mjs'
 import { shotText } from './honesty.mjs'
 import { motionFileFor, motionListFor } from './shot-beats.mjs'
-import { analyzeStory } from './story.mjs'
+import { analyzeStory, storyOptions } from './story.mjs'
 import { timelineStarts } from './timeline.mjs'
 
 // One warning line on stderr: a broken input is said once, never skipped silently.
@@ -72,6 +72,6 @@ export function analyzeCut(raw, { config, file, root }) {
     shownText[n] = `${shotText(shots, n)} ${ocr[n] ?? ''}`
     readText[n] = beatReadText(b, n, shots)
   })
-  const result = analyzeStory(raw, { ...config.story, starts, shownText, readText })
+  const result = analyzeStory(raw, { ...storyOptions(config), starts, shownText, readText })
   return { result, starts, shots }
 }

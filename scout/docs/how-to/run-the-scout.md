@@ -67,12 +67,65 @@ Everything is in `data/scout.db` (SQLite):
 sqlite3 data/scout.db "SELECT pacific_day, SUM(units) FROM quota_log GROUP BY 1 ORDER BY 1 DESC LIMIT 7"
 ```
 
+## Dated events
+
+`config/events.yaml` is a hand-kept list of dated events (game launches, film releases, AI conferences,
+holidays), each with a date, kind, topic words and a source link. `src/events/events.ts` reads it and keeps
+the next 60 days. The pack header shows them as `Upcoming (60 days): <name> in <n>d`, and `/yt:idea` matches
+an idea against each event's topic words. A match counts toward the trend part when the video can still catch
+it (days until the event are at least the idea's build days), and is named in the part's reason either way.
+Evidence cites it as `event:<date>:<name>`.
+
+Holidays come from the free Nager.Date feed (no key). It needs a country code, which is empty by default so
+no country is committed: set `EVENTS_HOLIDAY_COUNTRY` in `.env` (or `holidays.country` in the yaml) and the
+`events` collector stores global public holidays for the window on each scout pass. Films and games have no
+free keyless feed that covers launch dates, so they stay in the yaml. Add an event only with a date you have
+checked at its source, and re-check the dates now and then, because launches slip.
+
+## Wikipedia pageviews
+
+`src/hooks/wikipedia.ts` reads daily human views for the pages listed under `wikipedia:` in
+`config/sources.yaml` from the official Wikimedia pageviews API (`per-article`, `all-access`, `user`, no key).
+It asks for the last `baselineDays` days up to yesterday (UTC). A page whose newest day is at least `minViews`,
+at least `minRatio` times its own average and at least `minZ` spreads above it becomes a signal
+(`wikipedia:<Page_name>`, title = the page name, score = that day's views). Each threshold's why is in the
+`reason` line next to it. Quiet pages emit nothing.
+
+The idea score reads these like any other signal. They match an idea by title words, count toward trend, and
+count as "other signals" in influence (the HN points part stays HN only). A flagged page shows under
+"Rising signals" in the pack. The pack header ends with `Wikipedia: N of M pages read, K jumped, F failed`.
+
+Things to know:
+- Pages are read one per second. A 200 ms pause hit 429 after about 10 calls in a live test. A 429 waits for
+  `Retry-After` (at most 30 s) and retries once.
+- A page with no data (404, a wrong name) or a series whose newest day is more than 3 days old counts as failed.
+  The collector fails only when every page failed.
+- The API is normally one day behind, so "yesterday" is the newest day; today's views are never read.
+- The request carries the scout's generic user agent (`video-idea-scout/0.1 (personal trend digest)`) with no contact
+  details. Wikimedia asks for contact details and may throttle clients without them. If that starts, add a project
+  URL (not a personal one) to `UA` in `src/hooks/types.ts`.
+- To add a topic, add the article name (underscores, as in the URL) to `pages`. Check it first with one call: a wrong
+  name shows up as a failed page in the next pack header.
+
 ## Known limits
 
 - Reddit's JSON API answers 403 without OAuth, so Reddit is read through hot RSS, which has no vote
-  counts. A post counts as rising when it is new in a subreddit's top 5. Anonymous RSS is also rate
-  limited; a failed subreddit is skipped (`src/hooks/reddit.ts`).
+  counts. A post counts as rising when it is new in a subreddit's top 5. Anonymous RSS allows one
+  request per minute per IP (the next one gets 429), so all subreddits are read in one combined request
+  (`/r/a+b+c/hot/.rss`). The pack header shows `reddit partial (...)` when some subreddit gave no posts and
+  `reddit failed (...)` with the reason (429, 403, unreadable) when the request failed (`src/hooks/reddit.ts`).
+  A session scout right after a scheduled pass can hit the 429; wait a minute and run it again.
 - Some lab sites have no RSS feed; their releases reach the scout through Hacker News and the
   Simon Willison feed.
+- Hugging Face trending (`src/hooks/huggingface.ts`) reads the public Hub API with no token: two calls a
+  pass (models and Spaces, `sort=trendingScore`), far under the anonymous limit of 500 requests per 5
+  minutes. Each kept repo becomes a signal `hf:model:<id>` or `hf:space:<id>` whose title carries the name,
+  the task (pipeline tag or SDK), the likes and downloads, and whose score is the Hub's trendingScore. It
+  is a chart like Steam: a repo new to the list rises once the list has history. The `huggingface:` block in
+  `config/sources.yaml` sets `minLikes`, `modelLimit`, `spaceLimit`, `windowDays` (repos not modified
+  within it are dropped), `skipRelations` (third-party finetunes, quants, adapters and merges are dropped;
+  an org's own derivative of its base stays) and `skipTags` (NSFW). Gated models are always skipped. A repo
+  whose id already appears in a release signal from the last 7 days is skipped. The pack header has a
+  `Hugging Face trending:` line with the counts held for the week.
 - Pitch dedup matches the `duplicateOf` id a pitch names, else an exact title from the last 30 days, so a
   reworded repeat without `duplicateOf` can slip through (`src/session/add.ts`).

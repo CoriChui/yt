@@ -1,0 +1,6 @@
+[
+  {"_id":"s1","id":"huggingface/moe-blogpost","cardData":{"title":"The Ultimate MoE Training Handbook","short_description":"A hands-on guide to training Mixture-of-Experts models"},"lastModified":"2026-11-15T18:07:55.000Z","likes":712,"trendingScore":191,"sdk":"docker","tags":["docker","region:us"],"createdAt":"2026-10-09T15:24:25.000Z"},
+  {"_id":"s2","id":"dev/voice-clone-demo","cardData":{"title":"Voice Clone Demo"},"lastModified":"2026-11-16T08:00:00.000Z","likes":150,"trendingScore":90,"sdk":"gradio","tags":["gradio"],"createdAt":"2026-11-14T00:00:00.000Z"},
+  {"_id":"s3","id":"x/nsfw-space","lastModified":"2026-11-16T08:00:00.000Z","likes":500,"trendingScore":80,"sdk":"gradio","tags":["not-for-all-audiences"],"createdAt":"2026-11-14T00:00:00.000Z"},
+  {"_id":"s4","id":"y/unloved","lastModified":"2026-11-16T08:00:00.000Z","likes":2,"trendingScore":70,"sdk":"gradio","tags":[],"createdAt":"2026-11-14T00:00:00.000Z"}
+]

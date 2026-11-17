@@ -12,6 +12,8 @@ export interface Config {
   googleClientSecret: string;
   githubToken: string;
   tz: string;
+  /** ISO country code for the holidays feed; empty by default so no country is committed anywhere. */
+  holidayCountry: string;
   digestMinRank: number;
   dryRun: boolean;
 }
@@ -39,6 +41,7 @@ export function readConfig(env: Env = process.env, argv: string[] = process.argv
     googleClientSecret: env.GOOGLE_OAUTH_CLIENT_SECRET ?? '',
     githubToken: env.GITHUB_TOKEN ?? '',
     tz: env.TZ_SCOUT || systemZone || 'UTC',
+    holidayCountry: (env.EVENTS_HOLIDAY_COUNTRY ?? '').trim().toUpperCase(),
     digestMinRank: num(env.DIGEST_MIN_RANK, 9),
     dryRun: !tgToken || argv.includes('--dry-run'),
   };
@@ -59,15 +62,62 @@ export interface Feed {
   tier: 'top' | 'normal';
 }
 
+export interface HfConfig {
+  /** Drop repos with fewer likes. */
+  minLikes: number;
+  modelLimit: number;
+  spaceLimit: number;
+  /** Drop repos not modified within this many days. */
+  windowDays: number;
+  /** Skip models whose base-model relation is one of these, unless the base model is from the same org. */
+  skipRelations: string[];
+  skipTags: string[];
+}
+
+export interface WikipediaConfig {
+  project: string;
+  pages: string[];
+  baselineDays: number;
+  minViews: number;
+  minRatio: number;
+  minZ: number;
+  reason: string;
+}
+
 export interface Sources {
   discoveryQueries: string[];
   subreddits: string[];
   feeds: Feed[];
   hnMinPoints: number;
+  huggingface?: HfConfig;
+  wikipedia?: WikipediaConfig;
 }
 
 function readYaml(path: string): Record<string, unknown> {
   return (parse(readFileSync(path, 'utf8')) as Record<string, unknown>) ?? {};
+}
+
+export const HF_DEFAULTS: HfConfig = {
+  minLikes: 50,
+  modelLimit: 50,
+  spaceLimit: 30,
+  windowDays: 7,
+  skipRelations: ['finetune', 'adapter', 'quantized', 'merge'],
+  skipTags: ['not-for-all-audiences', 'nsfw', 'gguf'],
+};
+
+function loadWikipedia(raw: unknown): WikipediaConfig | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const w = raw as Record<string, unknown>;
+  return {
+    project: String(w.project ?? 'en.wikipedia'),
+    pages: ((w.pages as unknown[]) ?? []).map(String),
+    baselineDays: Number(w.baselineDays ?? 14),
+    minViews: Number(w.minViews ?? 500),
+    minRatio: Number(w.minRatio ?? 2),
+    minZ: Number(w.minZ ?? 3),
+    reason: String(w.reason ?? ''),
+  };
 }
 
 export function loadSources(path = 'config/sources.yaml'): Sources {
@@ -77,6 +127,8 @@ export function loadSources(path = 'config/sources.yaml'): Sources {
     subreddits: (y.subreddits as string[]) ?? [],
     feeds: (y.feeds as Feed[]) ?? [],
     hnMinPoints: Number(y.hnMinPoints ?? 100),
+    huggingface: { ...HF_DEFAULTS, ...((y.huggingface as Partial<HfConfig>) ?? {}) },
+    wikipedia: loadWikipedia(y.wikipedia),
   };
 }
 

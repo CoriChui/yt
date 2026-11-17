@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { analyzeStory as analyze, numbersIn, spokenWords } from '../lib/story.mjs';
+import { analyzeStory as analyze, numbersIn, spokenWords, storyOptions } from '../lib/story.mjs';
 import { loadConfig } from '../../core/lib/project.mjs';
 
 // The thresholds live in config/defaults.json now; these tests run with the defaults.
@@ -337,4 +337,100 @@ test('Short thresholds: no goal beat is fine, the last beat must show the artifa
   assert.ok(short.findings.some((f) => f.rule === 'ends-on-artifact' && f.level === 'error' && /the last beat shows process; a Short ends on the artifact/.test(f.detail)));
   assert.ok(short.findings.some((f) => f.rule === 'length' && f.level === 'error' && /the cut is 0:10\.0 long; a Short runs 15 to 40 s/.test(f.detail)));
   assert.ok(analyze({ beats }, { ...config.story }).findings.some((f) => f.rule === 'goal-early' && f.level === 'error'), 'the long video still needs a goal beat');
+});
+
+const withVoice = (n, voice) => { const c = good(); c.beats[n].voice = voice + ' ' + c.beats[n].voice; return c };
+
+test('hook-phrase: throat-clearing in the first 20 s is a warning that names the phrase and the time', () => {
+  const r = analyzeStory(withVoice(0, 'Welcome back.'));
+  assert.equal(lvl(r, 'hook-phrase'), 'warn');
+  assert.match(find(r, 'hook-phrase').detail, /"welcome back" at 0:00/);
+  assert.deepEqual(find(r, 'hook-phrase').beats.map((b) => b.n), [1]);
+});
+
+test('hook-phrase: curly apostrophes and capitals still match; after 20 s it is quiet', () => {
+  assert.equal(lvl(analyzeStory(withVoice(1, 'LET’S GET STARTED.')), 'hook-phrase'), 'warn');
+  assert.ok(!rules(analyzeStory(withVoice(2, 'Welcome back.'))).includes('hook-phrase'));
+});
+
+const late = (sec) => ({ ...good(), beats: [clip({ label: 'pre', shows: 'process', dur: sec }), ...good().beats] });
+
+test('promise-first: an artifact first seen between 10 and 20 s is a warning that names the time', () => {
+  const r = analyzeStory(late(15));
+  assert.equal(lvl(r, 'promise-first'), 'warn');
+  assert.match(find(r, 'promise-first').detail, /0:15.*10 s/);
+  assert.deepEqual(find(r, 'promise-first').beats.map((b) => b.n), [2]);
+  assert.ok(!rules(r).includes('artifact-first'));
+});
+
+test('promise-first: past 20 s only artifact-first fires; a Short never gets it', () => {
+  const r = analyzeStory(late(25));
+  assert.ok(rules(r).includes('artifact-first') && !rules(r).includes('promise-first'));
+  assert.ok(!rules(analyze(late(15), { ...config.story, thresholds: { ...config.story.thresholds, artifactFirstBy: 2 } })).includes('promise-first'));
+});
+
+test('ending-phrase: ending words before the last story beat are a warning with the time', () => {
+  const c = withVoice(1, 'To wrap up,');
+  c.beats[3].dur = 40;
+  const r = analyzeStory(c);
+  assert.equal(lvl(r, 'ending-phrase'), 'warn');
+  assert.match(find(r, 'ending-phrase').detail, /"to wrap up" at 0:10/);
+});
+
+test('ending-phrase: on the last story beat, or after it, it is quiet', () => {
+  assert.ok(!rules(analyzeStory(withVoice(3, 'In conclusion,'))).includes('ending-phrase'));
+});
+
+test('ending-phrase: a normal close before the final artifact shot is quiet', () => {
+  const c = withVoice(2, 'So, to wrap up: it works, mostly.');
+  assert.ok(!rules(analyzeStory(c)).includes('ending-phrase'));
+  c.beats[3].dur = 40;
+  assert.ok(!rules(analyzeStory(c)).includes('ending-phrase'), 'on the last peak beat it stays quiet even in a long cut');
+});
+
+const dense = 'Orchestration frameworks coordinate asynchronous processes automatically. '.repeat(12).trim();
+
+test('long-sentence: a sentence over 25 spoken words names its beat and length', () => {
+  const r = analyzeStory(withVoice(1, 'So we ' + Array(26).fill('ran').join(' ') + '.'));
+  assert.equal(lvl(r, 'long-sentence'), 'warn');
+  assert.match(find(r, 'long-sentence').detail, /28 spoken words at 0:10.*25/);
+});
+
+test('reading-level: dense voice over 50 words warns with the score and up to 3 beats', () => {
+  const c = good(); c.beats[0].voice = dense; c.beats[1].voice = dense;
+  const f = find(analyzeStory(c), 'reading-level');
+  assert.equal(f.level, 'warn');
+  assert.match(f.detail, /reading score \d+ .*wanted 45 or lower/);
+  assert.ok(f.beats.length >= 1 && f.beats.length <= 3);
+});
+
+test('reading-level: quiet under 50 spoken words and on a cut with no voice', () => {
+  const c = good(); c.beats.forEach((b) => delete b.voice); c.beats[0].voice = dense.slice(0, 80);
+  const r = analyzeStory(c);
+  assert.ok(!rules(r).includes('reading-level'));
+  assert.doesNotMatch(r.findings.map((f) => f.detail).join(' '), /NaN/);
+  const none = good(); none.beats.forEach((b) => delete b.voice);
+  assert.doesNotMatch(analyzeStory(none).findings.map((f) => f.detail).join(' '), /NaN/);
+});
+
+const full = (cut) => analyze(cut, storyOptions(config));
+
+test('voice-stock: an em-dash or a stock phrase in a voice line is a warning at its time', () => {
+  const r = full(withVoice(1, 'It was a game-changer \u2014 truly.'));
+  const f = r.findings.filter((x) => x.rule === 'voice-stock');
+  assert.equal(f.length, 2);
+  assert.ok(f.every((x) => x.level === 'warn' && /at 0:10/.test(x.detail)));
+});
+
+test('voice-stock: honest spoken words are skipped', () => {
+  assert.ok(!rules(full(withVoice(1, "It didn't run perfectly."))).includes('voice-stock'));
+});
+
+test('reading score measures letters only, not punctuation', () => {
+  const c = { story, beats: [clip({ voice: 'Mostly. Orange. Purple. Silver. '.repeat(15).trim(), dur: 60, peak: 'reveal', goal: true })] };
+  assert.equal(analyzeStory(c).findings.find((f) => f.rule === 'reading-level'), undefined);
+});
+
+test('voice-stock: "first try" is skipped on voice lines, and good() stays clean with the full options', () => {
+  assert.deepEqual(full(good()).findings, []);
 });

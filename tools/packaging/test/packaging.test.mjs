@@ -18,7 +18,7 @@ const yt = join(here, '..', '..', 'yt', 'yt.mjs')
 const ffmpegOk = spawnSync('ffmpeg', ['-version']).status === 0
 const fakeOcr = join(here, '..', '..', 'roughcut', 'test', 'fixtures', 'fake-ocr.mjs')
 
-function folder({ size = '1280x720', ocrText = 'ONE PAGE', synthetic, exportCheck = 'fresh', candidates = null } = {}) {
+function folder({ size = '1280x720', ocrText = 'ONE PAGE', smallText = null, synthetic, exportCheck = 'fresh', candidates = null } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'yt-pack-'))
   const root = join(dir, 'video')
   mkdirSync(join(root, 'packaging'), { recursive: true })
@@ -36,7 +36,7 @@ function folder({ size = '1280x720', ocrText = 'ONE PAGE', synthetic, exportChec
   writeFileSync(join(root, 'packaging', 'upload.json'), JSON.stringify({ title: 'A timer from a one-page spec', description: 'description.md', thumbnail: 'thumbnail.png', thumbnailText: 'ONE PAGE', chapters: [], pinned: 'Which key would you add?', synthetic: { answer: 'no', why: 'All real footage.' } }, null, 2))
   if (ffmpegOk) assert.equal(spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', `color=c=0x101020:s=${size}:d=1`, '-frames:v', '1', join(root, 'packaging', 'thumbnail.png')]).status, 0)
   if (candidates) writeFileSync(join(root, 'packaging', 'candidates.json'), JSON.stringify(candidates))
-  const run = (...a) => spawnSync(process.execPath, [yt, 'packaging', ...a], { cwd: root, encoding: 'utf8', env: { ...process.env, YT_PROJECT: '', YT_OCR_BIN: fakeOcr, FAKE_OCR_TEXT: ocrText } })
+  const run = (...a) => spawnSync(process.execPath, [yt, 'packaging', ...a], { cwd: root, encoding: 'utf8', env: { ...process.env, YT_PROJECT: '', YT_OCR_BIN: fakeOcr, FAKE_OCR_TEXT: ocrText, ...(smallText ? { FAKE_OCR_SMALL_TEXT: smallText } : {}) } })
   // the export check's record: a passing check of an export in <output>/export/ for this cut (exportCheck 'fresh')
   const config = loadConfig(root).config
   const exportFile = join(dir, 'Movies', 'v', 'export', 'ep.mov')
@@ -181,4 +181,15 @@ test('yt packaging check warns, not fails, in an old folder without candidates.j
   const r = f.run('check')
   assert.equal(r.status, 0, r.stdout + r.stderr)
   assert.match(r.stdout, /warning: no packaging\/candidates\.json \(a folder from before candidates\)/)
+})
+
+test('yt packaging check warns when the phone-size thumbnail does not read back', { skip: !ffmpegOk && 'no ffmpeg' }, () => {
+  const f = folder({ smallText: 'ONE' })
+  assert.equal(f.run('chapters', '--write').status, 0)
+  const r = f.run('check')
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  assert.match(r.stdout, /warning: thumbnail words not read at phone size \(320x180\): PAGE/)
+  const clean = folder()
+  assert.equal(clean.run('chapters', '--write').status, 0)
+  assert.doesNotMatch(clean.run('check').stdout, /not read at phone size/)
 })

@@ -18,6 +18,7 @@ import { risingSignals, type RisingSignal } from '../../src/hooks/rising.js';
 import { insertPitch } from '../../src/pitch/store.js';
 import { setState } from '../../src/db.js';
 import { addVerdict } from '../../src/session/verdicts.js';
+import { recordRun } from '../../src/out/health.js';
 import { buildPack, oneLine } from '../../src/session/pack.js';
 import { importOutliers } from '../../src/session/outliers.js';
 import type { Pitch } from '../../src/pitch/types.js';
@@ -67,10 +68,32 @@ describe('buildPack', () => {
     expect(pack).toContain('YouTube 0/5,000 units');
   });
 
+  it('the header counts the Hugging Face trending signals of the week', () => {
+    expect(buildPack(NOW)).toContain('Hugging Face trending: none collected yet');
+    const ins = db.prepare(`INSERT INTO signals (id, source, url, title, score, first_seen, last_seen) VALUES (?, 'hf', 'u', 't', 1, ?, ?)`);
+    const fresh = new Date(NOW.getTime() - 3600_000).toISOString();
+    const older = new Date(NOW.getTime() - 4 * 86400_000).toISOString();
+    ins.run('hf:model:a/b', fresh, fresh);
+    ins.run('hf:model:c/d', older, fresh);
+    ins.run('hf:space:e/f', older, fresh);
+    expect(buildPack(NOW)).toContain('Hugging Face trending: 3 this week (2 models, 1 spaces), 1 new in the last 48h');
+  });
+
+  it('the header lists upcoming events with days until', () => {
+    const header = buildPack(NOW).split('\n').slice(0, 6).join('\n');
+    expect(header).toMatch(/Upcoming \(60 days\): .* in \d+d/);
+  });
+
   it('the header shows the UTC offset, not the zone name', () => {
     const first = buildPack(NOW).split('\n')[0];
     expect(first).toMatch(/\(UTC\+5\)$/);
     expect(first).not.toContain('GMT');
+  });
+
+  it('the header says how the Wikipedia pass went, and only once it has run', () => {
+    expect(buildPack(NOW)).not.toContain('Wikipedia');
+    setState('wikipedia_status', JSON.stringify({ pages: 26, flagged: 2, failed: 1 }));
+    expect(buildPack(NOW)).toContain('Wikipedia: 25 of 26 pages read, 2 jumped, 1 failed');
   });
 
   it('caps breakouts at 15 and rising signals at 20', () => {
@@ -184,5 +207,13 @@ describe('oneLine', () => {
   it('collapses whitespace, replaces pipes and cuts', () => {
     expect(oneLine('a\n  b | c', 50)).toBe('a b / c');
     expect(oneLine('abcdefghij', 5)).toBe('abcd…');
+  });
+
+  it('header says when a collector is partly down and why', () => {
+    recordRun(NOW, 'reddit', true, 'no posts from r/gamedev');
+    recordRun(NOW, 'hn', false, 'Reddit rate limited (429), one request per minute per IP');
+    const head = buildPack(NOW).split('\n').find((l) => l.startsWith('YouTube'))!;
+    expect(head).toContain('reddit partial (no posts from r/gamedev)');
+    expect(head).toContain('hn failed (Reddit rate limited (429), one request per minute per IP)');
   });
 });

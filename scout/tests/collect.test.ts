@@ -18,7 +18,9 @@ vi.mock('../src/hooks/hn.js', () => ({ collectHn: vi.fn(async () => []) }));
 vi.mock('../src/hooks/reddit.js', () => ({ collectReddit: vi.fn(async () => []) }));
 vi.mock('../src/hooks/github.js', () => ({ collectGithub: vi.fn(async () => []) }));
 vi.mock('../src/hooks/releases.js', () => ({ collectReleases: vi.fn(async () => []) }));
+vi.mock('../src/events/events.js', () => ({ collectEvents: vi.fn(async () => []) }));
 vi.mock('../src/hooks/games.js', () => ({ collectGames: vi.fn(async () => []) }));
+vi.mock('../src/hooks/wikipedia.js', () => ({ collectWikipedia: vi.fn(async () => []), WIKI_STATE: 'wikipedia_status' }));
 
 import { collectWatchlist } from '../src/yt/watchlist.js';
 import { collectCommentRequests } from '../src/yt/comments.js';
@@ -47,7 +49,7 @@ describe('collectAll', () => {
     expect(order).toEqual(['watchlist:done', 'comments:start']);
     expect(res.every((r) => r.ok)).toBe(true);
     const names = (db.prepare('SELECT collector FROM runs').all() as Array<{ collector: string }>).map((r) => r.collector);
-    expect(names).toEqual(expect.arrayContaining(['watchlist', 'suggest', 'comments', 'hn', 'own']));
+    expect(names).toEqual(expect.arrayContaining(['watchlist', 'suggest', 'comments', 'hn', 'own', 'events']));
     expect(names).not.toContain('discovery');
   });
 

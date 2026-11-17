@@ -144,3 +144,14 @@ test('yearCheck: a first long video 12 months old and no breakout gives the line
   assert.equal(yearCheck([], rank, now), null)
   assert.equal(yearCheck([early(50, { publishedAt: old, durationSec: 60 })], rank, now), null)
 })
+
+test('3x our own median is an outlier, 5x is still the breakout', () => {
+  const rows = [early(100), early(100), early(100)]
+  const at3 = mine({ views: 300 }); const at29 = mine({ views: 290 })
+  assert.deepEqual([rankOf(at3, [...rows, at3], rank).outlier, rankOf(at3, [...rows, at3], rank).breakout], [true, false])
+  assert.equal(rankOf(at29, [...rows, at29], rank).outlier, false)
+  assert.ok(rankLines(at3, rankOf(at3, [...rows, at3], rank), rank).some(l => /^outlier: 3x our own median at 7d \(R100\)/.test(l)))
+  assert.match(rankTable([...rows, at3], rank).join('\n'), /outlier/)
+  const at5 = mine({ views: 500 })
+  assert.ok(!rankLines(at5, rankOf(at5, [...rows, at5], rank), rank).some(l => /^outlier:/.test(l)))
+})

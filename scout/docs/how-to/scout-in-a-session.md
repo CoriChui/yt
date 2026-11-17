@@ -44,12 +44,13 @@ single run; rising signals and new search suggestions need history.
 Sections, each capped: breakout videos (15), packaging outliers (15, imported finder results, best score
 first), rising signals (20), new search suggestions (30), viewer requests (15), your videos (with analytics
 when connected), recent pitches (20) with their packaging title and your latest verdict, channels worth adding.
-The header shows YouTube units used today and each collector's last result.
+The header shows YouTube units used today, each collector's last result and the upcoming dated events
+(`Upcoming (60 days)`, from `config/events.yaml`; see [run-the-scout.md](run-the-scout.md)).
 
 Refs are what a pitch cites:
 
 - `v:<videoId>`: a video the scout has seen.
-- a signal id such as `hn:41234567` or `github:1440705679`: a community, release or game-chart signal. Copy it from the pack.
+- a signal id such as `hn:41234567` or `github:1440705679`: a community, release, game-chart or Wikipedia-views signal. Copy it from the pack.
 - `q:<suggestion>`: a YouTube search suggestion, for example `q:ai builds roguelike`.
 - `c:<commentId>`: a viewer request on a breakout video.
 - `o:<videoId>`: an imported outlier-finder video. Only for `packaging.outliers`.

@@ -1,5 +1,6 @@
 import { getDb } from '../db.js';
 import type { IdeaConfig } from './config.js';
+import { matchEvents, type UpcomingEvent } from '../events/events.js';
 import type { SignalMatch } from './types.js';
 
 const STOP = new Set(['the', 'and', 'for', 'with', 'from', 'into', 'that', 'this', 'you', 'your', 'our', 'are', 'was', 'how', 'what', 'why', 'one', 'can', 'just', 'its', 'has', 'have']);
@@ -51,7 +52,7 @@ export function suggestedAs(search: string, suggestions: string[]): string | nul
 }
 
 /** Recent community signals and viewer asks about the idea, from what the scout already collected. */
-export function matchSignals(terms: string[], now: Date, cfg: IdeaConfig): SignalMatch {
+export function matchSignals(terms: string[], now: Date, cfg: IdeaConfig, upcoming: UpcomingEvent[] = []): SignalMatch {
   const since = new Date(now.getTime() - cfg.trendDays.value * 86400_000).toISOString();
   const signals = getDb()
     .prepare('SELECT id, source, title, score, url FROM signals WHERE last_seen >= ? ORDER BY score DESC')
@@ -64,6 +65,7 @@ export function matchSignals(terms: string[], now: Date, cfg: IdeaConfig): Signa
   return {
     recent: signals.filter((s) => aboutIdea(terms, s.title)),
     asks: asks.filter((a) => aboutIdea(terms, a.text)),
+    events: matchEvents(terms, upcoming, cfg).map(({ id, name, date, kind, source, daysUntil }) => ({ id, name, date, kind, source, daysUntil })),
     window: { total: signals.length, newest, asOf: now.toISOString() },
   };
 }

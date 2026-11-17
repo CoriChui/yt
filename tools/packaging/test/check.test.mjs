@@ -10,7 +10,7 @@ import { test } from 'node:test'
 
 import { makerName, runtimeName } from '../../core/lib/foundation.mjs'
 import { loadConfig } from '../../core/lib/project.mjs'
-import { checkPackaging, musicCheck, privacyWords, syntheticWarnings, vendorWords } from '../lib/check.mjs'
+import { checkPackaging, musicCheck, packagingWarnings, privacyWords, phoneSizeWarnings, syntheticWarnings, thumbnailRepeat, titleStyleWarnings, vendorWords } from '../lib/check.mjs'
 
 const { config: defaults } = loadConfig(null)
 const config = defaults
@@ -268,4 +268,35 @@ test("the exception set anywhere but the video's own video.json is refused, and 
     assert.match(r, /^title: names an AI model or vendor/m)
     assert.equal(modelNameException(cfg, local).note, null)
   }
+})
+
+test('thumbnailRepeat: the share of thumbnail words already in the title', () => {
+  const g = config.packaging.candidates.genericWords
+  assert.equal(thumbnailRepeat('ONE PAGE', 'A timer from a one-page spec', g), 1)
+  assert.equal(thumbnailRepeat('IT RANG', 'A timer from a one-page spec', g), 0)
+  assert.equal(thumbnailRepeat('', 'A timer from a one-page spec', g), 0)
+})
+
+test('packagingWarnings: a thumbnail that repeats the title warns; a clean upload is quiet', () => {
+  assert.match(packagingWarnings({ upload: { ...UPLOAD, thumbnailText: 'ONE PAGE' }, config }).join('\n'), /thumbnail: .*title.*R10/)
+  assert.deepEqual(packagingWarnings({ upload: { ...UPLOAD, thumbnailText: 'IT RANG' }, config }), [])
+  assert.deepEqual(packagingWarnings({ upload: { ...UPLOAD, thumbnailText: '' }, config }), [])
+})
+
+test('titleStyleWarnings: all-caps words and an exclamation mark warn; short acronyms and allowed words do not', () => {
+  const c = config.packaging.candidates
+  assert.equal(titleStyleWarnings('title', 'My Agent Built a TIMER!', c).length, 2)
+  assert.deepEqual(titleStyleWarnings('title', 'An AI agent writes HTML for an NES game', c), [])
+  assert.match(packagingWarnings({ upload: { ...UPLOAD, title: 'My Agent Built a TIMER!', thumbnailText: 'IT RANG' }, config }).join('\n'), /title: "TIMER" in capitals.*R123/)
+})
+
+test('titleStyleWarnings: DOOM, WASM, MIDI and CHIP are allowed names', () => {
+  assert.deepEqual(titleStyleWarnings('title', 'DOOM in WASM with MIDI on a CHIP', config.packaging.candidates), [])
+})
+
+test('phoneSizeWarnings: words OCR cannot read at 320x180 warn; no OCR warns; no words is quiet', () => {
+  assert.match(phoneSizeWarnings('IT RANG', { lines: ['IT'], problem: null })[0], /not read at phone size \(320x180\): RANG/)
+  assert.deepEqual(phoneSizeWarnings('IT RANG', { lines: ['IT RANG'], problem: null }), [])
+  assert.match(phoneSizeWarnings('IT RANG', { lines: null, problem: 'no OCR helper' })[0], /^thumbnail not read at phone size \(no OCR helper\)/)
+  assert.deepEqual(phoneSizeWarnings('', { lines: null, problem: 'no OCR helper' }), [])
 })

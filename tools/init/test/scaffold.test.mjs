@@ -76,6 +76,7 @@ test('init with --fixture works with no scout database', () => {
   const vj = JSON.parse(readFileSync(join(dir, 'video.json'), 'utf8'))
   assert.equal(vj.slug, 'an-agent-builds-a-tiny-command-line-timer-from-a')
   for (const f of ['AGENTS.md', 'scratchpad.md', 'brief.md', 'editor-notes.md', 'cut.json', 'motion.json', '.gitignore']) assert.ok(existsSync(join(dir, f)), f)
+  assert.match(readFileSync(join(dir, 'brief.md'), 'utf8'), /^## Who it is for$/m)
 })
 
 test('init creates the output folder with state/', () => {

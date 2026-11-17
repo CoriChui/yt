@@ -12,3 +12,6 @@ tools/motion/node_modules
 tools/motion/public/
 .superpowers/
 __pycache__/
+
+# Transcripts of other creators videos: local study copies, never committed
+workspace/features/learning-material/transcripts/

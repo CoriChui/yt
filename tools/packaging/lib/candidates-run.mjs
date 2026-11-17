@@ -17,7 +17,7 @@ const NONE = () => ({ titles: new Set(), thumbnails: new Set() })
 export function runCandidates({ root, config, fixture = null, mode = 'before' }) {
   const file = path.join(root, 'packaging', 'candidates.json')
   const required = config.candidatesRequired === true
-  const base = { file, required, stale: NONE() }
+  const base = { file, required, stale: NONE(), warnings: [] }
   if (!fs.existsSync(file)) return { ...base, missing: true, doc: null, problems: [] }
   let doc
   try {
@@ -36,7 +36,7 @@ export function runCandidates({ root, config, fixture = null, mode = 'before' })
   try { local = JSON.parse(fs.readFileSync(path.join(root, 'video.json'), 'utf8')) } catch { /* the config loader already refused a bad video.json */ }
   const priv = privacyWords(config, { root })
   const r = checkCandidates(doc, { config, local, privacy: priv.words, refs, mode })
-  return { ...base, missing: false, doc, problems: r.problems, stale: r.stale }
+  return { ...base, missing: false, doc, problems: r.problems, stale: r.stale, warnings: r.warnings }
 }
 
 /**

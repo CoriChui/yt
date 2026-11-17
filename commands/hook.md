@@ -13,6 +13,8 @@ Run this in a video folder (one with `video.json`). Use check mode when the owne
 
 The tools never write a sentence. You write the candidates; `yt hook score` checks, ranks and reports them. The angle table in config is provisional and only orders the list. The bakeoff judges the sentences, and the owner picks.
 
+Read the Hook section of `$(yt root)/skills/story-principles/creator-rules.md` first. Two rules matter most: no throat-clearing in the first 20 seconds (R15), and the first 10 seconds show the picture the thumbnail promised (R6).
+
 ## Score mode (before recording)
 
 1. Read `video.json` and run `yt pitch <pitch id>`. The pitch's search is `packaging.query`. Note its `evidence` refs and `packaging.outliers` refs: a fact can point at those.

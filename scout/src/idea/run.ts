@@ -9,6 +9,7 @@ import { growthOutlook } from './outlook.js';
 import { renderCompare, renderReport } from './report.js';
 import { runSample, type FinderRun } from './sample.js';
 import { codeParts, judgeParts, overall, readJudge, refProblem, verdictOf } from './score.js';
+import { currentEvents } from '../events/events.js';
 import { aboutMade, ideaTerms, MATCH_RULE, matchSignals, suggestedAs } from './signals.js';
 import { nicheStats } from './stats.js';
 import type { Evidence, IdeaInput, ScoredIdea } from './types.js';
@@ -47,6 +48,10 @@ function checkIdea(idea: IdeaInput): void {
   if (!filled(idea.slug) || !filled(idea.topic) || !idea.pitch || typeof idea.pitch !== 'object') throw new Error('the idea needs a slug, a topic and a pitch');
   if (!Array.isArray(idea.searches) || idea.searches.length < 3 || idea.searches.length > 4) throw new Error('the idea needs 3 or 4 searches');
   if (!(idea.effortDays > 0) || !(idea.trendLifeDays > 0)) throw new Error('the idea needs effortDays and trendLifeDays above 0');
+  const p = idea.package;
+  if (!p || typeof p !== 'object' || !(['promise', 'title', 'thumbnail', 'outlierWhy', 'twist'] as const).every((k) => filled(p[k]))) {
+    throw new Error('the idea needs a rough package: promise, title, thumbnail, outlierWhy and twist (see /yt:idea)');
+  }
 }
 
 export async function gatherIdea(idea: IdeaInput, o: GatherOptions): Promise<Evidence> {
@@ -106,7 +111,7 @@ export async function gatherIdea(idea: IdeaInput, o: GatherOptions): Promise<Evi
     }
   }
 
-  const signals = matchSignals(terms, o.now, cfg);
+  const signals = matchSignals(terms, o.now, cfg, currentEvents(o.now));
   const stats = sample.error && !sample.videos.length ? null : nicheStats(sample.videos, cfg, o.now);
   const evidence: Evidence = {
     version: 1, matchRule: MATCH_RULE, at: o.now.toISOString(), dir, cheap: !!o.cheap, idea, sample: sample.videos, stats, made, madeChecked, suggestions, typed, signals,

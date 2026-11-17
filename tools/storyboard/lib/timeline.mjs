@@ -4,7 +4,7 @@
 import { beatHashes, cutHash } from '../../roughcut/lib/cut-hash.mjs'
 import { coverage, decisionsFrom } from '../../roughcut/lib/coverage.mjs'
 import { readCut } from '../../roughcut/lib/cut.mjs'
-import { analyzeStory } from '../../roughcut/lib/story.mjs'
+import { analyzeStory, storyOptions } from '../../roughcut/lib/story.mjs'
 import { fmtTimeline, timelineStarts } from '../../roughcut/lib/timeline.mjs'
 import { estimateVoice } from '../../roughcut/lib/voice-estimate.mjs'
 
@@ -93,7 +93,7 @@ export function buildTimeline(raw, inputs) {
   })
   const totalSec = beats.length ? beats.at(-1).end : 0
 
-  const result = story?.result ?? analyzeStory(raw, { ...config.story, starts })
+  const result = story?.result ?? analyzeStory(raw, { ...storyOptions(config), starts })
 
   return {
     title: String(raw.title ?? raw.name ?? ''),

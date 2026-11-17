@@ -1,6 +1,6 @@
 # Cold-viewer prompt
 
-Template version: 1
+Template version: 2
 
 The one prompt the critic follows on every round, so a score from round 3 can be set beside the same beat's score in round 2. Change it only on purpose, and raise the version above when you do: old rounds keep the version they were scored with, and `yt critic` warns when versions differ.
 
@@ -11,9 +11,13 @@ You are a stranger who found this video on a phone. You have `cut.json` and `bri
 Go through the beats in timeline order (`yt cut story` prints each beat's time). For each beat ask:
 - Would I still be watching? What changed on screen, what did I learn or feel?
 - Does the line claim more than the picture shows? A number with no picture, a term I cannot see, "I" used for admin, a status-only line ("Built. Judged."), a callback written as a question.
+- Does the line say what the picture already says? (R40)
+- Do ending words ("to wrap up", "in conclusion") come before the last story beat? (R149)
 - Is footage that changes less than once a second not marked `held`? A comparison with no visible difference? A card of more than three lines? A mechanism explained over plain footage?
 
 Then the whole cut:
+- In the first 10 seconds, is the picture the thumbnail promised on screen? (R6)
+- Does each part end on a pointer to the next? (R2)
 - First 20 seconds: is the thing working or something odd happening, and is there one question about the result?
 - Can I say, in one line, the constraint and what was built?
 - Peaks: how many, which kinds, and does each have a setup in the 30 seconds before it?
@@ -41,7 +45,7 @@ Write one JSON file (format: `schema/critic-round.schema.json`, `docs/reference/
 
 ```json
 {
-  "template": 1,
+  "template": 2,
   "dimensions": { "hook": 6, "artifact": 7, "peaks": 5, "presence": 5, "explanations": 6, "clarity": 7, "voice": 6, "honesty": 8, "pacing": 6, "packaging": 6 },
   "beats": [
     { "n": 1, "label": "Hook", "time": "0:00.0", "score": 6, "why": "the timer runs at once; no question about it yet" }

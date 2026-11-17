@@ -31,6 +31,8 @@ export interface IdeaInput {
   topic: string;
   effortDays: number;
   trendLifeDays: number;
+  /** the rough package at the idea pick (R1, R4): what a stranger sees, and why it should work; evidence gathered before this was asked for has none */
+  package: { promise: string; title: string; thumbnail: string; outlierWhy: string; twist: string };
   /** the add-pitches fields except scores */
   pitch: Record<string, unknown>;
 }
@@ -56,10 +58,21 @@ export interface Outlook {
   confidence: { n: number; widthX: number | null; checked: number; low: boolean; notes: string[] };
 }
 
+export interface EventMatch {
+  id: string;
+  name: string;
+  date: string;
+  kind: string;
+  source: string;
+  daysUntil: number;
+}
+
 export interface SignalMatch {
   recent: { id: string; source: string; title: string; score: number; url: string }[];
   asks: { id: string; text: string; likes: number }[];
   /** what the scout's database held when the idea was checked; absent in evidence gathered before this was recorded */
+  /** dated events coming up that the idea names (id, days until); absent in evidence gathered before events were added */
+  events?: EventMatch[];
   window?: { total: number; newest: string | null; asOf: string };
 }
 

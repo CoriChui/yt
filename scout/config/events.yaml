@@ -1,0 +1,12 @@
+# Dated events the idea scout can land a pitch on (next 60 days). Kept by hand: add real, sourced dates only.
+# kind: game | film | ai | holiday. topics: words or short phrases an idea must name to match (all words of one phrase).
+# Check the source before editing a date; studios move launch dates.
+holidays:
+  # ISO country code for the free holidays feed (date.nager.at, no key). Empty = no holidays pulled.
+  # Prefer the EVENTS_HOLIDAY_COUNTRY env var so no country lands in a committed file.
+  country: ""
+events:
+  - { name: "GTA VI launch", date: "2026-11-19", kind: game, topics: ["gta", "grand theft auto", "rockstar"], source: "https://www.rockstargames.com/newswire/article/ak3ak31a49a221/grand-theft-auto-vi-is-now-set-to-launch-november-19-2026" }
+  - { name: "AWS re:Invent starts", date: "2026-11-30", kind: ai, topics: ["reinvent", "aws"], source: "https://aws.amazon.com/events/reinvent/faqs/" }
+  - { name: "The Game Awards", date: "2026-12-10", kind: game, topics: ["game awards", "goty"], source: "https://press.disneyplus.com/news/the-game-awards" }
+  - { name: "Avengers: Doomsday in cinemas", date: "2026-12-18", kind: film, topics: ["avengers", "marvel", "doomsday"], source: "https://movies.disney.com/avengers-doomsday" }
