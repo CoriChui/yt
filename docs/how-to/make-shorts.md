@@ -34,6 +34,16 @@ With `entrance: "slam"` a line builds from blocks in the `stage` colour, removed
 
 With `exit: "climb"` the earlier line turns to the `dim` colour and steps up when the next one starts. A line that would climb above the safe box top is gone on that step. With `exit: "cut"` the earlier line is gone on the frame the next one starts.
 
+### The picture pieces
+
+The rest of the kit draws in the same style roles (`tools/motion/hf/_shorts/`):
+
+- The hero panel is a beat's own footage. A `full` hero fills the frame. An `under` hero fills the column from `shorts.kit.panelTop` (470) to the safe box bottom. It is cut from the beat's vertical render by a cover fit around the reframe target, so the privacy patches are already in it (`tools/motion/lib/short-hero.mjs`). A pixel picture scales by a whole number with hard pixels, never 1.5x. `page: "dim"` darkens a bright page; `page: "invert"` turns it dark and keeps its hues.
+- The counter counts up to its number over `motion.counterSec`, with a fill drawn on the same clock: a `trace` of real values (the last one must be the number), a `bar`, a `grid` or `checks`. The number lands on the last frame, then punches through `motion.punch` on the stepped clock.
+- The spine is one cell a step across the top of the safe box. A cell fills when its step ends and stays filled. With a spine the word slot starts under it.
+- A depth move takes the old picture out from a cause point and brings the new one in from depth over `motion.depthSec`. It needs a cause and counts against the transition budget.
+- A stand-in is a designed picture for what the footage cannot show. Its heading says "illustration" and it holds 4 s at most (`shorts.kit.standInMaxSec`).
+
 ## Where its files go
 
 Everything a build writes for a Short lands in `<output>/shorts/<name>/`: the preview, the FCPXML, the QA report, the voice timing, the verify and focus work, the storyboard and the export record. Its import file is `next-import-short-<name>.lua` in `paths.outputBase`. It never writes `next-import.lua`, so the long video's import stays as it was.
