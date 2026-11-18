@@ -1,0 +1,61 @@
+{
+  "id": "data-sonification",
+  "cat": "sound",
+  "scope": "both",
+  "name": "Data sonification",
+  "desc": "Each point on a graph plays one note, higher value higher pitch, and the line draws in time with the notes. House rule: the tones are agent-made and allowed only by the owner's exception (2026-11-19); at least 12 dB under the voice, never above it, and the whole shot counts as one effect cue.",
+  "piece": "A line graph draws left to right, one soft note per point, higher value higher pitch, about 300 ms a note, quiet under the voice.",
+  "numbers": [
+    {
+      "v": "one octave, 440 to 880 Hz, in the study's brightness-to-pitch mapping (second-hand: the 2024 Astronomical Journal paper reports it from Tucker Brown et al. 2022; the astronify code default differs, pitch_range 100 to 10000 Hz)",
+      "src": "arXiv 2209.04465 (astronify study), as cited in Guiotto and Nai Fovino 2024, AJ 167 150",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "G4 to F6, about two octaves, called the most accurate pitch range for most humans if a narrow range is acceptable",
+      "src": "Highcharts sonification docs, Mapping to Data (seen on the highcharts.com.cn mirror; no study cited)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "300 ms per note in the fixed-note example (noteDuration: 300)",
+      "src": "Highcharts sonification docs, Mapping to Data (one example only)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "which pitch range reads best for viewers",
+      "src": "no controlled study found",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Sonifying a light curve",
+      "ref": "astronify (arXiv 2209.04465)"
+    },
+    {
+      "label": "Highcharts sonification mapping",
+      "ref": "highcharts.com/docs/sonification/mapping"
+    }
+  ],
+  "preview": {
+    "kind": "sound",
+    "params": {
+      "shape": "tone",
+      "cues": [
+        0.2,
+        0.5,
+        0.8,
+        1.1,
+        1.4,
+        1.7
+      ],
+      "db": -18
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Agent-made tone per data point clashes with the audio rules. Only in a video where the owner allowed it. One shot, one effect cue, at least 12 dB under the voice.",
+  "goes": [
+    "line-tip-tracer"
+  ],
+  "clashes": {}
+}

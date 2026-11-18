@@ -1,0 +1,56 @@
+{
+  "id": "gradient-backdrop",
+  "cat": "style",
+  "scope": "both",
+  "name": "Soft gradient backdrop",
+  "desc": "A few soft colour blobs blended into one smooth backdrop, behind a window or an object. House rule: the one backdrop for the whole video, a stock look unless the colours are the channel's own; a still backdrop, no drifting blobs.",
+  "piece": "One smooth mesh gradient backdrop, three or four soft colour blobs blended, a fine grain on top, completely still.",
+  "numbers": [
+    {
+      "v": "an 8-bit channel has 256 levels, so a smooth gradient steps into bands; a light fine noise layer hides them",
+      "src": "Adobe community threads on gradient banding, and anisopteragames.com on dithering",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "start the noise low and raise it only until the bands go; one user reports a default grain of 0.04 was far better than banding",
+      "src": "Adobe and game-dev forum threads on banding",
+      "tag": "OPINION"
+    },
+    {
+      "v": "H.264 is lossy and 8-bit, so banding can come back after export even when the source is clean",
+      "src": "Adobe community, DV Info Net thread on banding in delivery files",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "how many blobs and which hues read as tasteful",
+      "src": "no published number",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Banding fixed with noise",
+      "ref": "Adobe community: how to create a gradient without banding"
+    },
+    {
+      "label": "Dithering to fix colour banding",
+      "ref": "anisopteragames.com"
+    }
+  ],
+  "preview": {
+    "kind": "swatch",
+    "params": {
+      "colors": [
+        "#1b1f3b",
+        "#5b3fd1",
+        "#e0508f",
+        "#f2a65a"
+      ],
+      "pattern": "circles"
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Stock gradient look: keep it one backdrop for the whole video and still, and check the exported file for banding.",
+  "goes": [],
+  "clashes": {}
+}

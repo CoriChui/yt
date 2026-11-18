@@ -139,12 +139,16 @@ const TRANSITION_SCENE = ['film-burn', 'light-leak', 'glitch-transition', 'page-
 const PASS3 = ['route-follow', 'map-region-fill', 'map-earth-zoom', 'glass-lens-refraction', 'paper-tear-transition', 'halftone-dot-wipe', 'frame-break-pop', 'type-z-tunnel', 'splat-flythrough']
 const PASS3_BOTH = ['glass-lens-refraction', 'frame-break-pop']
 const PASS3_SCENE = ['paper-tear-transition', 'halftone-dot-wipe', 'type-z-tunnel']
-// pass 4: second collections pass (data-sonification waits on an owner call)
+// pass 4: second collections pass 
 const PASS4 = ['bar-chart-race', 'line-tip-tracer', 'size-comparison-lineup', 'light-sweep-shine', 'pass-cycle-breakdown']
 const PASS4_BOTH = ['bar-chart-race', 'line-tip-tracer']
+// pass 5: gap fill (waveform, gradient, dark UI, 3D icons, anamorphic, split-flap, soft shadow, callout)
+const PASS5 = ['waveform-line', 'gradient-backdrop', 'dark-ui', '3d-icons', 'anamorphic-2x', 'split-flap', 'soft-shadow', 'callout', 'data-sonification']
+const PASS5_BOTH = ['soft-shadow', 'callout']
+const PASS5_SCENE = ['3d-icons', 'split-flap']
 const SCREEN_ALL = [...SCREEN_ONLY, ...NEW_SCREEN]
-const BOTH_ALL = [...SCREEN_AND_SCENE, ...NEW_BOTH, ...CAMERA_2D, ...FINISHING_LAYER, ...ANIMATION_BOTH, ...PASS3_BOTH, ...PASS4_BOTH]
-const SCENE_ALL = [...TYPE_SCENE, ...TRANSITION_SCENE, ...PASS3_SCENE]
+const BOTH_ALL = [...SCREEN_AND_SCENE, ...NEW_BOTH, ...CAMERA_2D, ...FINISHING_LAYER, ...ANIMATION_BOTH, ...PASS3_BOTH, ...PASS4_BOTH, ...PASS5_BOTH]
+const SCENE_ALL = [...TYPE_SCENE, ...TRANSITION_SCENE, ...PASS3_SCENE, ...PASS5_SCENE]
 const wantScope = (c) => (SCREEN_ALL.includes(c.id) ? 'screen' : BOTH_ALL.includes(c.id) ? 'both' : SCENE_ALL.includes(c.id) ? 'scene' : BOTH_CATS.has(c.cat) ? 'both' : 'scene')
 
 test('scopes follow the category rule, with every exception named', () => {
@@ -156,14 +160,14 @@ test('scopes follow the category rule, with every exception named', () => {
   for (const id of named) assert.ok(components.some((c) => c.id === id), id)
 })
 
-test('the library counts: 461 components, and what each switch option shows', () => {
+test('the library counts: 470 components, and what each switch option shows', () => {
   const { components } = loadCatalog()
   const n = (s) => components.filter((c) => c.scope === s).length
-  assert.equal(components.length, 461)
-  assert.deepEqual({ screen: n('screen'), both: n('both'), scene: n('scene') }, { screen: 67, both: 248, scene: 146 })
+  assert.equal(components.length, 470)
+  assert.deepEqual({ screen: n('screen'), both: n('both'), scene: n('scene') }, { screen: 67, both: 253, scene: 150 })
   // the switch: Screen recording shows screen and both, Scene shows scene and both
-  assert.equal(n('screen') + n('both'), 315)
-  assert.equal(n('scene') + n('both'), 394)
+  assert.equal(n('screen') + n('both'), 320)
+  assert.equal(n('scene') + n('both'), 403)
 })
 
 test('pass 2 components: step-label is left out, weak evidence is marked, the 3D moves say hero or outro only', () => {
@@ -206,9 +210,8 @@ test('pass 3 components: each is there, skipped ones stay out, house flags are i
   assert.match(byId.get('m3-emphasized-decelerate').desc, /camera ease/)
 })
 
-test('pass 4 components: each is there with its house-rule flag, sonification stays out, extensions landed', () => {
+test('pass 4 components: each is there with its house-rule flag, extensions landed', () => {
   const byId = new Map(raw.map((r) => [r.c.id, r.c]))
-  assert.equal(byId.has('data-sonification'), false)
   for (const id of PASS4) assert.match(byId.get(id)?.desc ?? '', /House rule: /, id)
   assert.equal(byId.get('light-sweep-shine').scope, 'scene', 'never on screen recordings')
   for (const id of ['film-grain', 'scratch-on-film']) assert.ok(byId.get(id).variants.includes('Gate weave'), id)
@@ -218,4 +221,12 @@ test('pass 4 components: each is there with its house-rule flag, sonification st
   assert.ok(byId.get('map-region-fill').variants.includes('Value ramp'))
   assert.ok(byId.get('m3-emphasized-decelerate').numbers.some((x) => x.v === 'easeOutExpo cubic-bezier(0.16, 1, 0.3, 1)' && x.tag === 'MEASURED'))
   for (const id of ['swing', 'parallax-layers']) assert.ok(!(byId.get(id).variants ?? []).some((v) => /lamp|poster/i.test(v)), `${id}: skipped extension`)
+})
+
+test('pass 5 components: each gap is filled and carries its house-rule flag', () => {
+  const byId = new Map(raw.map((r) => [r.c.id, r.c]))
+  for (const id of PASS5) assert.match(byId.get(id)?.desc ?? '', /House rule: /, id)
+  assert.equal(byId.get('anamorphic-2x').cat, 'lens')
+  assert.match(byId.get('data-sonification').desc, /owner's exception.*12 dB.*one effect cue/)
+  assert.match(byId.get('callout').ruleNote, /label chip/)
 })

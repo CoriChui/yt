@@ -1,0 +1,59 @@
+{
+  "id": "waveform-line",
+  "cat": "animation",
+  "scope": "scene",
+  "name": "Waveform line",
+  "desc": "A thin line that traces the shape of a sound, drawn to the voice or a sting. Visual only, it adds no sound. House rule: it moves all the time, so use it only while something is speaking and let it hold still in silence; not the same as audio-reactive-scale.",
+  "piece": "A single thin line across the frame that follows the loudness of the voice, flat and still when nobody speaks.",
+  "numbers": [
+    {
+      "v": "Digital draws one vertical line per sample between its min and max; Analog Lines joins samples like an oscilloscope; Analog Dots plots each sample",
+      "src": "Adobe After Effects manual, Audio waveform effect (manualsdir.com, CS3 and CS4 editions)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "controls that matter: thickness (width of the line) and softness (feather)",
+      "src": "Adobe After Effects manual, Beam effect (manualsdir.com)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "effect reads the source audio without time-remap, stretch, effects or levels; precompose the audio to change that",
+      "src": "Adobe After Effects manual, Audio waveform effect (manualsdir.com CS3)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "web builds: AnalyserNode fftSize default 2048 (a power of 2, 32 to 32768), smoothingTimeConstant default 0.8",
+      "src": "Web Audio API IDL (Servo WebIDL mirror) and react-native-audio-api AnalyserNode docs",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "a good line thickness and height for a 1080p frame",
+      "src": "none found, the tutorial values are tied to one project",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Audio Waveform effect, Analog Lines",
+      "ref": "Adobe After Effects"
+    },
+    {
+      "label": "Oscilloscope line from a Web Audio analyser",
+      "ref": "MDN Web Audio API visualizations"
+    }
+  ],
+  "preview": {
+    "kind": "enter",
+    "params": {
+      "kind": "draw",
+      "ms": 1400,
+      "from": 0
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Constant motion is idle drift when nobody speaks: hold the line flat in silence. One line, no label, no numbers.",
+  "goes": [
+    "audio-reactive-scale"
+  ],
+  "clashes": {}
+}

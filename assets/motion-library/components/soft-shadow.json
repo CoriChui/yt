@@ -1,0 +1,62 @@
+{
+  "id": "soft-shadow",
+  "cat": "light-grade",
+  "scope": "both",
+  "name": "Soft shadow",
+  "desc": "A wide, faint, slightly tinted shadow under an object or a window that lifts it off the backdrop. House rule: still, no animating shadow; stacks a few layers instead of one hard one.",
+  "piece": "A soft layered shadow under the object, wide and faint, tinted toward the backdrop colour, light from the top left.",
+  "numbers": [
+    {
+      "v": "two virtual lights: a key light makes sharper directional shadows, an ambient light makes soft diffused ones",
+      "src": "Material Design, Light and shadows (material.io/design/environment/light-shadows.html)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "elevation is the distance between surfaces on the z-axis, measured in dp",
+      "src": "Material Design, Environment (m1.material.io)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "layered shadows look more real than one; tint them toward the backdrop rather than using semi-transparent black",
+      "src": "Josh W. Comeau, Designing Beautiful Shadows in CSS",
+      "tag": "OPINION"
+    },
+    {
+      "v": "a card rests at 1 dp and is 8 dp when picked up",
+      "src": "Leviy style guide (third-party, not the Material spec)",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "blur, offset and opacity values for a video frame",
+      "src": "no published number",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Designing beautiful shadows",
+      "ref": "joshwcomeau.com/css/designing-shadows"
+    },
+    {
+      "label": "Light and shadows",
+      "ref": "Material Design"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "shadowdrop",
+      "mode": "loop",
+      "ms": 600,
+      "amount": 14,
+      "dir": "bottom"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written. Keep it still.",
+  "goes": [
+    "rounded-window-frame",
+    "soft-window-shadow"
+  ],
+  "clashes": {}
+}

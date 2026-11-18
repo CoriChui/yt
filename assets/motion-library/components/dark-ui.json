@@ -1,0 +1,58 @@
+{
+  "id": "dark-ui",
+  "cat": "style",
+  "scope": "both",
+  "name": "Dark UI",
+  "desc": "A dark interface look for screen shots: near-black surfaces, light text, one accent. House rule: contrast first, no glow chips or labels on top of it.",
+  "piece": "Dark interface look, near-black surface, off-white text, one accent colour, flat panels, no extra labels.",
+  "numbers": [
+    {
+      "v": "recommended dark surface colour #121212",
+      "src": "Material Design, Dark theme (m2.material.io/design/color/dark-theme)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "body text must reach 4.5:1 (AA) on the highest elevated surface, 24dp; the page ties 15.8:1 of white text on the base surface to that",
+      "src": "Material Design, Dark theme (m2.material.io/design/color/dark-theme)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "baseline dark theme uses the 200 tone of the primary colour, which passes 4.5:1 on all elevation surfaces",
+      "src": "Material Design, Dark theme",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "pure white on #121212 is about 18.7:1 by the WCAG luminance formula (own calculation, not a published figure)",
+      "src": "computed from WCAG relative luminance",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Dark theme surfaces and contrast",
+      "ref": "Material Design dark theme"
+    },
+    {
+      "label": "Design a dark theme",
+      "ref": "Google codelab: design-material-darktheme"
+    }
+  ],
+  "preview": {
+    "kind": "swatch",
+    "params": {
+      "colors": [
+        "#121212",
+        "#1e1e1e",
+        "#2c2c2c",
+        "#bb86fc"
+      ],
+      "pattern": "grid"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written. Do not add a label chip to the accent.",
+  "goes": [
+    "rounded-window-frame"
+  ],
+  "clashes": {}
+}

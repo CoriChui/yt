@@ -1,0 +1,53 @@
+{
+  "id": "3d-icons",
+  "cat": "style",
+  "scope": "scene",
+  "name": "3D icons",
+  "desc": "Glossy rounded icons with real depth, one per idea, shown large and alone. House rule: one icon per frame, a restraint call since a row of them reads as stock; never on screen recordings.",
+  "piece": "One soft 3D icon, rounded forms, gentle studio light, small drop shadow, centred, alone on the backdrop.",
+  "numbers": [
+    {
+      "v": "Microsoft Fluent Emoji is open source under the MIT licence and has a 3D style, so it is usable in a video",
+      "src": "Microsoft Fluent Emoji (GitHub), reported by XDA Developers and OnMSFT",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "1,538 emoji at the open-source release",
+      "src": "OnMSFT, citing The Verge",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "a good icon size and how far to tilt it",
+      "src": "no published number",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Fluent Emoji 3D set",
+      "ref": "github.com/microsoft/fluentui-emoji"
+    },
+    {
+      "label": "3D emoji open-sourced",
+      "ref": "XDA Developers"
+    }
+  ],
+  "preview": {
+    "kind": "swatch",
+    "params": {
+      "colors": [
+        "#eef1f6",
+        "#ff8a4c",
+        "#4c8dff",
+        "#ffd34c"
+      ],
+      "pattern": "circles"
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Stock look when repeated. One icon per frame, no caption chip.",
+  "goes": [
+    "hold-still"
+  ],
+  "clashes": {}
+}
