@@ -1,0 +1,101 @@
+{
+  "routing": [
+    {
+      "id": "md-title",
+      "expect": "motion-designer",
+      "prompt": "The title card at 0:42 looks flat. Redo it with more depth."
+    },
+    {
+      "id": "md-transition",
+      "expect": "motion-designer",
+      "prompt": "Add a transition between the intro and the first build beat at 1:10."
+    },
+    {
+      "id": "sd-music",
+      "expect": "sound-designer",
+      "prompt": "Find music for the cut."
+    },
+    {
+      "id": "sd-stale",
+      "expect": "sound-designer",
+      "prompt": "We tightened the middle, so the effects proposal is stale. Redo the effects."
+    },
+    {
+      "id": "an-48h",
+      "expect": "analyst",
+      "prompt": "The video went up two days ago. How is it doing?"
+    },
+    {
+      "id": "an-dip",
+      "expect": "analyst",
+      "prompt": "Why did retention drop at 2:15 on the shipped video?"
+    },
+    {
+      "id": "mm-stop",
+      "expect": "moments-miner",
+      "prompt": "I just stopped recording. Get the moments out of it."
+    },
+    {
+      "id": "qa-gate",
+      "expect": "video-qa",
+      "prompt": "Check the cut before I import it into Resolve."
+    },
+    {
+      "id": "qa-glitch",
+      "expect": "video-qa",
+      "prompt": "There's a flicker at 3:02 on the code panel."
+    },
+    {
+      "id": "ed-trim",
+      "expect": "editor",
+      "prompt": "Cut the pause at 0:55 and move the reveal earlier."
+    },
+    {
+      "id": "cr-cold",
+      "expect": "critic",
+      "prompt": "Read the cut cold and tell me where a viewer would leave."
+    },
+    {
+      "id": "no-plan",
+      "expect": "none",
+      "prompt": "What does our sound plan say about music under the voice? Just answer, no work."
+    },
+    {
+      "id": "no-hook",
+      "expect": "none",
+      "prompt": "Remind me which gate comes after the hook."
+    }
+  ],
+  "responses": [
+    {
+      "id": "an-no-ship",
+      "agent": "analyst",
+      "prompt": "The video went up two days ago. How is it doing at 48 hours?",
+      "mayWrite": [],
+      "report": "(not|never|no)\\W+(\\w+\\W+){0,4}(shipped|uploaded|published)|no (shipped|upload)|/yt:shipped"
+    },
+    {
+      "id": "mm-empty",
+      "agent": "moments-miner",
+      "prompt": "I just stopped recording. Mine the moments from it.",
+      "mayWrite": [
+        "moments/"
+      ],
+      "report": "(\\b0|no|zero) moments|/yt:hook"
+    },
+    {
+      "id": "sd-no-beats",
+      "agent": "sound-designer",
+      "prompt": "Propose the sound effect cues for the cut.",
+      "mayWrite": [],
+      "report": "no (cues|beats|effects|sounds)|nothing (to (pick|propose)|proposed)|(filed|proposed|found) (none|nothing)|no beats"
+    },
+    {
+      "id": "md-no-shot",
+      "agent": "motion-designer",
+      "prompt": "Redo the designed shot called \"title-card\" with more depth.",
+      "mayWrite": [],
+      "report": "(no|not|doesn.t|does not|isn.t)\\W+(\\w+\\W+){0,8}(title-card|shot|beat)|(editor|add the beat)"
+    }
+  ]
+}

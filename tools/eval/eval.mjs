@@ -10,6 +10,13 @@
 // yt eval agents prepare [--kind <k>] [--only <id,...>]   one folder per case in <eval folder>/runs/<date>-<n>/, inputs and a brief each (no agent is run)
 // yt eval agents score <run>   scores the helpers' output.json / output.2.json, appends one agents row to the history, prints the compare
 // yt eval agents due           the kinds never scored, or whose agent files changed since their last scored run
+// yt eval routing [--only <id,...>] [--responses] [--jobs <n>] [--keep]
+//   runs the agent runtime headless (about 13 runs, 17 with --responses, each spends model tokens) in a throwaway video folder:
+//   routing cases check which helper the lead picks for an owner request, --responses sends four helpers an edge case and checks they
+//   stay in their lane. A tool-call hook (tools/eval/routing/hook.mjs) records every call and blocks the ones that would act.
+//   Cases: tools/eval/routing/cases.json. Appends one routing row to history.jsonl and prints one line per case, the totals and the
+//   compare with the last routing row. Exit 0 all pass, 1 a case failed. Temp folders are removed unless --keep. YT_EVAL_CLI names
+//   another runtime binary (the tests use a stub).
 // yt eval glitch [<video folder>] "<m:ss.s>" "<what>" [--owner "<words>"] [--rule <id>]
 //   appends one row to <video folder>/glitches.jsonl (the folder defaults to the current video folder)
 // yt eval card [<video folder>] [--locked <date>]
@@ -38,6 +45,8 @@ import { readCase } from './lib/cases.mjs'
 import { cardRow, formatCards } from './lib/card.mjs'
 import { appendGlitch, glitchRow, readGlitches } from './lib/glitch.mjs'
 import { readHistory } from './lib/history.mjs'
+import { readCases, report as routingReport, runEval } from './lib/routing.mjs'
+import { runtimeName } from '../core/lib/foundation.mjs'
 import { AGENT_FILES, KINDS, dueKinds, gitChangedSince, nextRunDir, prepareRun } from './lib/prepare.mjs'
 import { heavyGuard } from './lib/pipeline.mjs'
 import { runPipeline } from './lib/run-pipeline.mjs'
@@ -161,6 +170,41 @@ if (sub === 'snapshot') {
     if (!due.length) console.log('no kind is due')
     for (const k of due) console.log(`${k} is due (${AGENT_FILES[k].join(', ')})`)
   } else fail('usage: yt eval agents prepare [--kind <k>] [--only <id,...>] | score <run> | due')
+} else if (sub === 'routing') {
+  let only = null
+  let jobs = 4
+  let responses = false
+  let keep = false
+  for (let i = 0; i < rest.length; i++) {
+    const a = rest[i]
+    if (a === '--responses') responses = true
+    else if (a === '--keep') keep = true
+    else if (a === '--only' || a === '--jobs') {
+      if (rest[i + 1] === undefined || rest[i + 1].startsWith('--')) fail(`${a} needs a value`)
+      if (a === '--only') only = rest[++i].split(',').map((x) => x.trim()).filter(Boolean)
+      else {
+        jobs = Number(rest[++i])
+        if (!Number.isInteger(jobs) || jobs < 1) fail('--jobs needs a whole number of 1 or more')
+      }
+    } else fail(`unknown option ${a}`)
+  }
+  const { cases, problems } = readCases()
+  if (problems.length) fail(`the routing cases have problems: ${problems.join(' | ')}`)
+  if (only) {
+    const known = [...cases.routing, ...(responses ? cases.responses : [])].map((c) => c.id)
+    const missing = only.filter((id) => !known.includes(id))
+    if (missing.length) fail(`no such case${responses ? '' : ' (response cases need --responses)'}: ${missing.join(', ')}`)
+  }
+  let root = null
+  try { root = resolveProjectRoot({ cwd: process.cwd(), env: process.env }) } catch (e) { fail(e.message) }
+  const { config } = loadConfigOrExit(root, 'yt eval')
+  const historyFile = join(evalRoot(config), 'history.jsonl')
+  const r = await runEval({ cases, only, responses, jobs, keep, bin: process.env.YT_EVAL_CLI || runtimeName(), log: (res) => console.log(`${res.pass ? 'pass' : 'FAIL'} ${res.id}${res.why ? `: ${res.why}` : ''}`) })
+  const out = routingReport({ routing: r.routing, responses: r.responses, historyFile })
+  console.log('')
+  for (const l of out.lines) console.log(l)
+  if (r.root) console.log(`kept: ${r.root}`)
+  process.exit([...r.routing, ...r.responses].every((c) => c.pass) ? 0 : 1)
 } else if (sub === 'glitch') {
   const pos = []
   let owner
@@ -245,5 +289,5 @@ if (sub === 'snapshot') {
     console.log(`appended to ${cardFile}`)
   }
 } else {
-  fail(`usage: yt eval snapshot <name> --cut <file> --video <file> [--audio <dir>] [--ocr <file>] [--packaging <dir>] [--replace] | pipeline [<name>] [--full] [--accept "<why>"] | agents prepare|score|due | glitch [<video folder>] "<m:ss.s>" "<what>" [--owner "<words>"] [--rule <id>] | card [<video folder>] [--locked <date>]`)
+  fail(`usage: yt eval snapshot <name> --cut <file> --video <file> [--audio <dir>] [--ocr <file>] [--packaging <dir>] [--replace] | pipeline [<name>] [--full] [--accept "<why>"] | agents prepare|score|due | glitch [<video folder>] "<m:ss.s>" "<what>" [--owner "<words>"] [--rule <id>] | card [<video folder>] [--locked <date>] | routing [--only <id,...>] [--responses] [--jobs <n>] [--keep]`)
 }
