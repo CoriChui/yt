@@ -35,6 +35,11 @@ const SPLITS = [
   }
 ]
 
+// Bullets the owner added after the split, word for word. A new rule goes here on purpose, never by accident.
+const ADDED = [
+  "- Answer with yt when yt can answer. Before answering any question about a video or a channel (views, retention, reach, ideas, what to make next, packaging, the cut, voice, music, sound, QA), check whether a yt tool covers it (`yt` with no arguments lists them, `docs/how-to/` explains them) and run it. Answer from its output and name the command. Notes, memory and earlier answers don't replace a yt tool that covers the question. If none does, or it fails, say so in the answer."
+]
+
 const agents = bullets(read('AGENTS.md'))
 const devlog = bullets(read('channels/agent-devlog/rules.md'))
 const story = bullets(read('channels/story/rules.md'))
@@ -63,6 +68,7 @@ test('the split halves each land in the right file', () => {
 test('the shared and channel files add no bullet the original did not have', () => {
   const known = new Set(bullets(original))
   for (const s of SPLITS) { known.add(s.shared); known.add(s.moved) }
+  for (const b of ADDED) known.add(b)
   assert.deepEqual([...agents, ...devlog].filter(b => !known.has(b)), [])
 })
 

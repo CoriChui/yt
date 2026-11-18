@@ -84,6 +84,7 @@ Where a check enforces a rule, the check is named in brackets. Some named checks
 - Say what state a thing is in (written, built, rendered, checked, imported). Say plainly what is not done. Check on disk before saying a setting is true.
 - Drafts the owner will paste go in a plain fenced block, with notes outside it.
 - When the owner has to pick between options (hooks, titles, alternatives, bakeoff results), show every option in full in the chat with its score. Never ask them to pick an id or a file they have not seen.
+- Answer with yt when yt can answer. Before answering any question about a video or a channel (views, retention, reach, ideas, what to make next, packaging, the cut, voice, music, sound, QA), check whether a yt tool covers it (`yt` with no arguments lists them, `docs/how-to/` explains them) and run it. Answer from its output and name the command. Notes, memory and earlier answers don't replace a yt tool that covers the question. If none does, or it fails, say so in the answer.
 
 ## Outward text
 
