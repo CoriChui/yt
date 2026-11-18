@@ -11,6 +11,31 @@ function sq(s) {
   return `'${String(s).replaceAll("'", "'\\''")}'`
 }
 
+// The foundation as a one-plugin marketplace, loaded from the repo folder in place (untracked, like the manifest).
+export const MARKETPLACE_NAME = 'yt-foundation'
+export const PLUGIN_KEY = `yt@${MARKETPLACE_NAME}`
+
+export function renderMarketplace() {
+  return JSON.stringify({ name: MARKETPLACE_NAME, owner: { name: 'Agent Devlog' }, plugins: [{ name: 'yt', source: './' }] }, null, 2) + '\n'
+}
+
+// Merge the two user-settings entries that load the plugin. Everything else in the file is kept.
+// existing is the file text, or null/blank when there is no file yet.
+export function mergeUserSettings(existing, repoRoot) {
+  const blank = existing == null || existing.trim() === ''
+  let obj = {}
+  if (!blank) {
+    try { obj = JSON.parse(existing) } catch { throw new Error('the user settings file is not valid JSON; fix it by hand first') }
+    if (obj === null || typeof obj !== 'object' || Array.isArray(obj)) throw new Error('the user settings file is not a JSON object; fix it by hand first')
+  }
+  const markets = { ...(obj.extraKnownMarketplaces ?? {}) }
+  markets[MARKETPLACE_NAME] = { ...(markets[MARKETPLACE_NAME] ?? {}), source: { source: 'directory', path: repoRoot } }
+  obj.extraKnownMarketplaces = markets
+  obj.enabledPlugins = { ...(obj.enabledPlugins ?? {}), [PLUGIN_KEY]: true }
+  const text = JSON.stringify(obj, null, 2) + '\n'
+  return { text, changed: blank ? true : text !== existing }
+}
+
 export function renderHooks({ nodePath, guardPath }) {
   const cmd = event => ({ type: 'command', command: `${sq(nodePath)} ${sq(guardPath)} ${event}` })
   return JSON.stringify({
@@ -34,15 +59,11 @@ export const NO_RECALL = ['yt marker*', 'yt hook pick*', 'yt scout verdict*', 'j
 // A config glob as a zsh pattern: * stays a wildcard, every other special character is literal.
 const zshPattern = p => String(p).replace(/[\\ ()|<>~#^?[\]"'$`;&!]/g, c => `\\${c}`)
 
-export function profileBlock({ repoRoot, pluginDirsEnv, noRecall = NO_RECALL }) {
+export function profileBlock({ repoRoot, noRecall = NO_RECALL }) {
   const bin = `${repoRoot}/bin`
-  const root = dq(repoRoot)
-  const v = pluginDirsEnv
   return [
     BLOCK_START,
     `export PATH=${dq(bin).slice(0, -1)}:$PATH"`,
-    '# the foundation joins the plugin dirs once, after any that are already set',
-    `case ":\${${v}:-}:" in *:${root}:*) ;; *) export ${v}="\${${v}:+\$${v}:}"${root} ;; esac`,
     '# oh-my-zsh\'s yarn plugin aliases yt to "yarn test"; the yt command needs the name',
     'unalias yt 2>/dev/null',
     '# on-camera state changes never come back with the up arrow: zsh drops a line this hook refuses',

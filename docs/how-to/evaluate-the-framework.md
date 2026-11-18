@@ -50,6 +50,8 @@ The baseline changes only with `--accept "<why>"`. The first run on a new snapsh
 
 If the media on disk changed on purpose, freeze again with `--replace`, then accept a new baseline.
 
+`--replace` rewrites the snapshot's own files: `cut.json`, `video.json`, `manifest.json`, `notes.md`, `scratchpad.md`, `audio/`, `packaging/` and `verify/`. A file you do not pass again (no `--audio`, no `--ocr`) is gone after the replace, not kept from before. It keeps the snapshot's history: `baseline/`, `runs/`, `replays.json` and `out/`, and the shared `history.jsonl` above it. So the old baseline stays until you accept a new one, and the next run shows what the re-freeze changed.
+
 ## Agent cases
 
 A case is a folder in `cases/<id>/` with a `case.json` (`schema/eval-case.schema.json`). The right answer of a case is a recorded owner verdict. A case without `record.file` (inside the case folder) and `record.words` or `record.date` is refused, and so is a case with a record file that is not there. Do not write a case from your own opinion.
@@ -62,7 +64,7 @@ yt eval agents score <run folder or run name>
 yt eval agents due
 ```
 
-`prepare` makes `runs/<date>-<n>/` with one folder per case: the inputs (never the recorded answer) and a `brief.md`. It runs no agent. Start one fresh helper per case, each reading its brief. The helper writes `output.json` in its case folder, or `output.2.json` for a second try.
+`prepare` makes `runs/<date>-<n>/` with one folder per case: the inputs (never the recorded answer) and a `brief.md`. It runs no agent. Start one fresh helper per case, each reading its brief. The helper writes `output.json` in its case folder, or `output.2.json` for a second try. The second name is on purpose: a case fails only when both tries fail, and the history keeps both results. There is no `output.3.json`; a third prepare points at `output.2.json` again and a new answer replaces the second one.
 
 `score` reads those files and appends one agents row to `history.jsonl`. It prints how many cases pass, the same for the last run, and a line for each failure. A missing, empty or non-JSON output scores as `no-output`, a fail with that reason, and the other cases still score. There is no judge model: scoring compares the output with the record.
 
@@ -75,6 +77,8 @@ yt eval glitch [<video folder>] "<m:ss.s>" "<what>" [--owner "<words>"] [--rule 
 ```
 
 It adds one row to `glitches.jsonl` in the video folder. The folder defaults to the current video folder. The time is a timeline time like `1:02.5`. A bad time, a missing description or a folder with no `video.json` is refused with one line and nothing is written. Use `--owner` for the owner's own words, kept as typed, and `--rule` for the qa rule that should have caught it.
+
+The log is a record, so the same glitch logged twice is two rows. Reading is forgiving: a file with no trailing newline, with Windows line ends or with a byte order mark reads fine, and a line that is not a glitch row (bad JSON, not an object, no text `time` and `what`) is skipped with a warning that names its line number.
 
 ## The scorecard
 

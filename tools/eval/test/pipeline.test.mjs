@@ -113,6 +113,16 @@ test('evalSteps adds the packaging check only when the snapshot has packaging/up
   assert.deepEqual(last.argv.slice(1), ['packaging', 'check', '/c/cut.json'])
 })
 
+test('the packaging check runs after the cut is built and gated (cut, qa gate, then packaging), in light and full runs', () => {
+  for (const full of [false, true]) {
+    const names = evalSteps(allSteps, { full, packaging: true }).map((s) => s.name)
+    assert.equal(names.at(-1), 'packaging')
+    assert.deepEqual(names.slice(0, -1), full ? FULL_STEPS : LIGHT_STEPS)
+    assert.ok(names.indexOf('timeline') < names.indexOf('packaging'))
+    if (full) assert.ok(names.indexOf('qa') < names.indexOf('packaging'))
+  }
+})
+
 test('the timeline reader takes the spine clips only, in frames of the cut', () => {
   const xml = `<fcpxml><resources><format id="r1" name="T" frameDuration="1/60s" width="1" height="1"/></resources>
   <library><event><project><sequence><spine>

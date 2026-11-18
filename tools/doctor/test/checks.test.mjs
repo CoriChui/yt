@@ -16,15 +16,28 @@ test('checkBinaries reports each missing tool with a fix', () => {
   assert.match(b.fix, /brew install yt-dlp/)
 })
 
-test('checkPluginEnv wants the variable to include the repo root', () => {
-  assert.equal(checkPluginEnv({}, 'X_DIRS', '/r').level, 'fail')
-  assert.equal(checkPluginEnv({ X_DIRS: '/other' }, 'X_DIRS', '/r').level, 'fail')
-  assert.equal(checkPluginEnv({ X_DIRS: '/r' }, 'X_DIRS', '/r').level, 'ok')
+const set = (root = '/r') => JSON.stringify({ extraKnownMarketplaces: { 'yt-foundation': { source: { source: 'directory', path: root } } }, enabledPlugins: { 'yt@yt-foundation': true } })
+
+test('checkPluginEnv: ok from user settings, warns on the variable alone, fails on neither or a wrong path', () => {
+  const ok = checkPluginEnv({}, 'X_DIRS', '/r', set())
+  assert.equal(ok.level, 'ok')
+  assert.equal(checkPluginEnv({ X_DIRS: '/r' }, 'X_DIRS', '/r', set()).level, 'ok')
+  const w = checkPluginEnv({ X_DIRS: '/r' }, 'X_DIRS', '/r', null)
+  assert.equal(w.level, 'warn')
+  assert.match(w.fix, /\.\/install/)
+  assert.equal(checkPluginEnv({}, 'X_DIRS', '/r', null).level, 'fail')
+  assert.equal(checkPluginEnv({ X_DIRS: '/other' }, 'X_DIRS', '/r', '{}').level, 'fail')
+  const wrong = checkPluginEnv({}, 'X_DIRS', '/r', set('/elsewhere'))
+  assert.equal(wrong.level, 'fail')
+  assert.match(wrong.detail, /\/elsewhere/)
+  assert.equal(checkPluginEnv({ X_DIRS: '/r' }, 'X_DIRS', '/r', set('/elsewhere')).level, 'fail')
+  assert.equal(checkPluginEnv({}, 'X_DIRS', '/r', '{bad').level, 'fail')
+  assert.equal(checkPluginEnv({}, 'X_DIRS', '/r', JSON.stringify({ extraKnownMarketplaces: { 'yt-foundation': { source: { source: 'directory', path: '/r' } } }, enabledPlugins: { 'yt@yt-foundation': false } })).level, 'fail')
 })
 
 test('checkGenerated wants the manifest and the hook wiring', () => {
   const r = checkGenerated('/r', '.rt-plugin', p => p.endsWith('hooks.json'))
-  assert.deepEqual(r.map(c => c.level), ['fail', 'ok'])
+  assert.deepEqual(r.map(c => c.level), ['fail', 'fail', 'ok'])
   assert.match(r[0].fix, /\.\/install/)
 })
 
