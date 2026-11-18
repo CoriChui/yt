@@ -2,7 +2,8 @@
 // one loop draws them all, the small ones at GRID_FPS and the loupe every frame (createPlayer in previews.js).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { GRID_FPS, createPlayer } from '../library/ui/previews.js'
+import { readFileSync } from 'node:fs'
+import { GRID_FPS, LOOP_FADE, createPlayer, loopPhase } from '../library/ui/previews.js'
 
 const card = (name, extra = {}) => ({ name, isConnected: true, ...extra })
 const names = (out) => out.map(([c]) => c.name).sort()
@@ -107,4 +108,38 @@ test('a kind that reports a frame key draws the same picture whenever the key re
   }
   assert.ok(keyed >= 100, `only ${keyed} components have a frame key`)
   assert.ok(skips > keyed * 20, 'keys should let the runner skip most frames of grades and focus holds')
+})
+
+test('a loop restarts seamlessly: its end dissolves into the first frame', () => {
+  const per = 2.4
+  // most of the loop is the plain picture
+  for (const t of [0, 0.5, 1.2, per - LOOP_FADE - 0.01]) assert.equal(loopPhase(per, t).fade, 0, `t ${t}`)
+  // the dissolve only rises across the last LOOP_FADE seconds, reaching the first frame right at the restart
+  let last = 0
+  for (let t = per - LOOP_FADE; t < per; t += 1 / 30) {
+    const f = loopPhase(per, t).fade
+    assert.ok(f >= last && f <= 1, `fade ${f} at ${t.toFixed(3)} after ${last}`)
+    last = f
+  }
+  assert.ok(loopPhase(per, per - 1e-6).fade > 0.999)
+  // after the restart the loop starts over, with nothing laid over it, forever
+  for (const n of [1, 2, 50]) {
+    const p = loopPhase(per, n * per + 0.1)
+    assert.ok(Math.abs(p.at - 0.1) < 1e-9)
+    assert.equal(p.fade, 0)
+  }
+  // a short loop keeps three quarters of itself undissolved
+  assert.equal(loopPhase(0.4, 0.29).fade, 0)
+  assert.ok(loopPhase(0.4, 0.39).fade > 0.9)
+})
+
+test('the runner lays the first frame over the end of every loop except a still swatch', () => {
+  const src = readFileSync(new URL('../library/ui/previews.js', import.meta.url), 'utf8')
+  assert.match(src, /const \{ at, fade: f \} = loopPhase\(kind\.period\(p\), t\)/)
+  assert.match(src, /const fade = kind\.seamless \? 0 : f/)
+  assert.match(src, /draw\(canvas, at, false, fade\)/)
+  // the frame key changes while the dissolve runs, so a hold never freezes it
+  assert.match(src, /if \(key !== undefined && fade > 0\) key = `\$\{key\}\|\$\{fade\.toFixed\(2\)\}`/)
+  assert.match(src, /kind\.draw\(b, s\.W, s\.H, comp\.preview\.params, 0, false, env\)/)
+  assert.equal([...src.matchAll(/seamless: true/g)].length, 1, 'only the swatch skips the dissolve')
 })

@@ -1,6 +1,7 @@
 // The small built previews inside each frame. Every component has preview { kind, params } (see assets/motion-library/previews.json).
 // Each kind draws on a canvas from its params alone. Every preview in or near the viewport loops on its own; the ones
-// scrolled away pause. One requestAnimationFrame loop draws them all: the contact sheet and the strip at GRID_FPS, the
+// scrolled away pause. The last LOOP_FADE seconds of a loop dissolve into its first frame, so the restart is seamless.
+// One requestAnimationFrame loop draws them all: the contact sheet and the strip at GRID_FPS, the
 // big loupe preview at the full rate. With prefers-reduced-motion every preview stays a still.
 //
 // Sizes in params ("px at preview size") are for a preview 160 px wide, so they scale with the canvas.
@@ -141,8 +142,9 @@ const KINDS = {}
 KINDS.swatch = {
   period: () => 1,
   poster: () => 0,
-  // a swatch is one still picture, so it is drawn once and then skipped
+  // a swatch is one still picture, so it is drawn once and then skipped, and its loop needs no dissolve
   key: () => 0,
+  seamless: true,
   draw(ctx, W, H, p) {
     const [bg, ...cs] = p.colors
     const c1 = cs[0], c2 = cs[1] ?? cs[0], c3 = cs[2] ?? c1
@@ -2039,6 +2041,19 @@ export function kindOf(preview) {
 export const GRID_FPS = 30
 const CACHE_MAX = 96
 
+/** Seconds at the end of each loop that dissolve into its first frame, so the restart never snaps. */
+export const LOOP_FADE = 0.3
+/**
+ * Where a looping preview is at t seconds: the time inside the loop, and how much of the first frame to lay over it
+ * (0 for most of the loop, easing up to 1 right before the restart, so the frame after the restart matches).
+ */
+export function loopPhase(period, t) {
+  const at = t % period
+  const f = Math.min(LOOP_FADE, period / 4)
+  const x = (at - (period - f)) / f
+  return { at, fade: x > 0 ? x * x * (3 - 2 * x) : 0 }
+}
+
 /**
  * Which previews play and which of them to draw on a given frame. Pure, so the play and pause rules are testable
  * without a browser. A preview's clock starts when it is shown, so it plays from the start each time it scrolls in.
@@ -2135,7 +2150,7 @@ export function createPreviews({ componentOf }) {
     }
     return { W: w, H: h, dpr }
   }
-  function draw(canvas, t, still) {
+  function draw(canvas, t, still, fade = 0) {
     const comp = componentOf(canvas.dataset.pv)
     const kind = comp && kindOf(comp.preview)
     const s = size(canvas)
@@ -2149,6 +2164,23 @@ export function createPreviews({ componentOf }) {
     ctx.clearRect(0, 0, s.W, s.H)
     try {
       kind.draw(ctx, s.W, s.H, comp.preview.params, t, still, env)
+      if (fade > 0) {
+        // the loop's first frame, laid over the end so the restart picks up from the same picture
+        const buf = env.scratch(canvas.width, canvas.height, 'loop-start')
+        const b = buf.getContext('2d')
+        b.setTransform(s.dpr, 0, 0, s.dpr, 0, 0)
+        b.globalAlpha = 1
+        b.globalCompositeOperation = 'source-over'
+        b.filter = 'none'
+        b.clearRect(0, 0, s.W, s.H)
+        kind.draw(b, s.W, s.H, comp.preview.params, 0, false, env)
+        ctx.setTransform(1, 0, 0, 1, 0, 0)
+        ctx.globalAlpha = fade
+        ctx.globalCompositeOperation = 'source-over'
+        ctx.filter = 'none'
+        ctx.drawImage(buf, 0, 0)
+        ctx.globalAlpha = 1
+      }
     } catch (e) {
       ctx.fillStyle = C.lit
       ctx.fillRect(0, 0, s.W, s.H)
@@ -2169,11 +2201,13 @@ export function createPreviews({ componentOf }) {
       const kind = comp && kindOf(comp.preview)
       if (!kind) continue
       const p = comp.preview.params
-      const at = t % kind.period(p)
+      const { at, fade: f } = loopPhase(kind.period(p), t)
+      const fade = kind.seamless ? 0 : f
       // a kind with a key says when its picture is unchanged (a hold, grain between ticks); then nothing is drawn
-      const key = kind.key?.(p, at)
+      let key = kind.key?.(p, at)
+      if (key !== undefined && fade > 0) key = `${key}|${fade.toFixed(2)}`
       if (key !== undefined && key === canvas._pvKey) continue
-      draw(canvas, at, false)
+      draw(canvas, at, false, fade)
       canvas._pvKey = key
     }
     if (player.size) raf = requestAnimationFrame(tick)

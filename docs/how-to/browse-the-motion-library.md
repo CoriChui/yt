@@ -29,10 +29,12 @@ yt motion library
 
 It prints a link. Open it in the browser on this Mac. It works offline, listens on 127.0.0.1 only, and stops after 30 minutes with no use.
 
-- The contact sheet shows every component as a film frame. The chips filter by category (pick several), and the search box finds a name. Press `/` to jump to it.
-- Every preview on screen plays on its own. The ones scrolled out of view pause, and the small ones draw at 30 frames a second so a full sheet stays light. The big preview in the loupe plays at the full rate. With reduced motion on, they all stay stills.
+- The contact sheet shows every component as a film frame, about three to a row on a wide window, two on a laptop and one on a narrow one.
+- The switch at the top shows All, Screen recording (components tagged `screen`) or Scene (the rest). Each option shows its count. The page remembers your pick in this browser.
+- The chips filter by category (pick several), and the search box finds a name. Press `/` to jump to it. The switch, the chips and the search narrow the sheet together.
+- Every preview on screen plays on its own and loops. The last moment of each loop fades into its first frame, so the restart doesn't jump. The ones scrolled out of view pause, and the small ones draw at 30 frames a second so a full sheet stays light. The big preview in the loupe plays at the full rate. With reduced motion on, they all stay stills.
 - Click a frame to see it in the loupe on the right: the prompt piece, numbers, examples, the rule note, what it goes with and what it clashes with.
-- Drag a frame into the strip, or press its plus, or focus it and press A. Drag inside the strip to reorder. With a strip frame focused, Alt and the arrow keys move it and Delete takes it out.
+- Drag a frame into the strip, or press Add on its card, or focus it and press A. Add puts it at the end of the strip once. On a frame that is already there it shows its number and points at its slot instead. Drag inside the strip to reorder. With a strip frame focused, Alt and the arrow keys move it and Delete takes it out.
 - Clashes show in red under the strip. They warn, they never block. The buttons next to them suggest pieces that go with what you have.
 - Pick the target and the length, then Generate prompt. Copy prompt gives the exact text `yt motion prompt` prints for the same recipe.
 - Save as recipe asks for a name and saves through the server. It then shows `yt motion use <id>` with a copy button. If the name is taken, it asks before it replaces the old one.
