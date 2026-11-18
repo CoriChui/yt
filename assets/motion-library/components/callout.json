@@ -1,0 +1,54 @@
+{
+  "id": "callout",
+  "cat": "animation",
+  "scope": "both",
+  "name": "Callout",
+  "desc": "One thin line from a spot on screen to a short label of up to 3 words. The line draws on once and holds. House rule: the label is a label chip, so no box and no fill; use the line plus plain words, or the line alone.",
+  "piece": "A thin line draws from the point to one short word of plain text beside it, then both hold still.",
+  "numbers": [
+    {
+      "v": "Camtasia has six annotation types: callouts, arrows, lines, shapes, blur and keystrokes",
+      "src": "TechSmith, Camtasia annotations tutorial (techsmith.com/learn/tutorials/camtasia/annotations)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "callout styling controls: border colour, fill colour, transparency, style, drop shadow, arrow or round caps on the line",
+      "src": "TechSmith, Camtasia Studio callout properties and effects (techshelps.github.io mirror)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "a Sketch Motion callout has a draw-time setting",
+      "src": "TechSmith, Camtasia annotations tutorial",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "a good draw time and line weight",
+      "src": "no published number",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Arrows, shapes and callouts",
+      "ref": "TechSmith Camtasia"
+    },
+    {
+      "label": "Snagit callout tool",
+      "ref": "TechSmith Snagit"
+    }
+  ],
+  "preview": {
+    "kind": "enter",
+    "params": {
+      "kind": "draw",
+      "ms": 600,
+      "from": 0
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "A boxed label is a label chip. Use the line and up to 3 plain words, no fill.",
+  "goes": [
+    "highlight-box"
+  ],
+  "clashes": {}
+}

@@ -1,0 +1,57 @@
+{
+  "id": "split-flap",
+  "cat": "type",
+  "scope": "scene",
+  "name": "Split-flap text",
+  "desc": "A short word that flips letter by letter through random characters before it lands, like an airport board. House rule: 3 words at most, flip once and hold still; no sound of its own.",
+  "piece": "One short word in a split-flap board style, each letter flips through a few characters and lands, then holds still.",
+  "numbers": [
+    {
+      "v": "each position holds a set of flaps with symbols printed on them; some boards have one flap per word, others one per character",
+      "src": "Wikipedia, Split-flap display",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "also called Solari boards after the maker Solari di Udine",
+      "src": "Wikipedia, Split-flap display",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "a hobby build uses 52 flaps per module, and a flap generator is tuned for 48",
+      "src": "scottbez1/splitflap README; hobbyist flap-generator page (not Solari specs)",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "flip time per flap and how many flaps to show on the way",
+      "src": "no published number",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Split-flap display",
+      "ref": "Wikipedia"
+    },
+    {
+      "label": "Open-source split-flap build",
+      "ref": "github.com/scottbez1/splitflap"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "flip",
+      "mode": "loop",
+      "ms": 500,
+      "amount": 90,
+      "axis": "x",
+      "dir": "center"
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Keep it to 3 words and one flip. No clacking sound unless the sound plan has a cue for it.",
+  "goes": [
+    "hold-still"
+  ],
+  "clashes": {}
+}

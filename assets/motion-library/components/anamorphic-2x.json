@@ -1,0 +1,67 @@
+{
+  "id": "anamorphic-2x",
+  "cat": "lens",
+  "scope": "scene",
+  "name": "Anamorphic 2x",
+  "desc": "A wide cinema look: oval out-of-focus lights and one long horizontal streak from a bright light. House rule: a streak or oval needs a bright light in the frame to be true; do not add a flare on a plain screen.",
+  "piece": "Anamorphic 2x squeeze lens look, wide frame, oval vertical bokeh on out-of-focus lights, a faint horizontal blue streak from the brightest light.",
+  "numbers": [
+    {
+      "v": "a 2x lens squeezes the picture by half sideways and it is stretched back in post",
+      "src": "ShareGrid, The History of Anamorphic; Videomaker",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "same vertical field of view as a spherical lens of the same focal length, about double the horizontal coverage at 2x",
+      "src": "filmdaft.com, Anamorphic Lenses: Squeeze Factors, Oval Bokeh and Flares",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "out-of-focus lights become vertical ovals, in proportion to the squeeze factor",
+      "src": "hometheaterhifi.com, development of modern anamorphic lenses",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "hard direct light makes a horizontal flare, often blue from the coating; the brighter the light, the longer the streak",
+      "src": "filmdaft.com, borrowlenses.com",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "2x is the original widescreen standard on 35 mm film and gives the strongest ovals and flares",
+      "src": "indepthcine.com, Understanding Anamorphic: 1.3x vs 1.5x vs 2x",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "streak length and strength for a digital recreation",
+      "src": "no published number",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Squeeze factors, oval bokeh and flares",
+      "ref": "filmdaft.com"
+    },
+    {
+      "label": "Understanding anamorphic",
+      "ref": "In Depth Cine"
+    }
+  ],
+  "preview": {
+    "kind": "focus",
+    "params": {
+      "from": 0.2,
+      "to": 0.2,
+      "blurPx": 6,
+      "seconds": 2
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "A streak needs a bright light in the shot and counts as a flare: use it once or twice at most.",
+  "goes": [
+    "static-lock"
+  ],
+  "clashes": {
+    "fisheye-180": "A fisheye and a 2x anamorphic are two different distortions of the same frame."
+  }
+}
