@@ -136,3 +136,34 @@ test('clean inputs print no warning', () => {
     assert.deepEqual(stderrOf(() => analyzeCut(CUT, { config, file: path.join(dir, 'cut.json'), root: dir })).lines, [])
   } finally { fs.rmSync(dir, { recursive: true, force: true }) }
 })
+
+test('free take: the trimmed transcript is the voice by picture time, and its errors are warnings', () => {
+  const free = video()
+  fs.writeFileSync(path.join(free, 'video.json'), JSON.stringify({ slug: 'si', title: 'SI', pitch: { id: 'p' }, paths: { outputBase: path.join(free, 'out') }, voice: { mode: 'free' } }))
+  const { config } = loadConfig(free)
+  fs.mkdirSync(path.join(config.paths.output, 'audio'), { recursive: true })
+  const phrase = { n: 1, text: 'It got 12 percent better.', voiceStart: 1, voiceEnd: 3, pictureStart: 15, pictureEnd: 17, take: 'seg-0001.wav' }
+  fs.writeFileSync(path.join(config.paths.output, 'audio', 'voice-free.map.json'), JSON.stringify({ version: 1, mode: 'free', phrases: [phrase] }))
+  const raw = JSON.parse(fs.readFileSync(path.join(free, 'cut.json'), 'utf8'))
+  const got = analyzeCut(raw, { config, file: path.join(free, 'cut.json'), root: free })
+  const num = got.result.findings.filter((f) => f.rule === 'number-without-picture')
+  assert.equal(num.length, 1, 'the number said in beat 3 is found')
+  assert.equal(num[0].level, 'warn')
+  assert.equal(got.result.findings.filter((f) => f.level === 'error').length, 0)
+
+  // the same words as written lines in the default mode stay an error
+  const lines = video()
+  const written = { ...CUT, beats: CUT.beats.map((b, i) => (i === 2 ? { ...b, voice: 'It got 12 percent better.' } : b)) }
+  fs.writeFileSync(path.join(lines, 'cut.json'), JSON.stringify(written))
+  const l = analyzeCut(written, { config: loadConfig(lines).config, file: path.join(lines, 'cut.json'), root: lines })
+  assert.equal(l.result.findings.find((f) => f.rule === 'number-without-picture')?.level, 'error')
+})
+
+test('free take without a built take reads the cut as written', () => {
+  const free = video()
+  fs.writeFileSync(path.join(free, 'video.json'), JSON.stringify({ slug: 'si', title: 'SI', pitch: { id: 'p' }, paths: { outputBase: path.join(free, 'out') }, voice: { mode: 'free' } }))
+  const { config } = loadConfig(free)
+  const got = analyzeCut(CUT, { config, file: path.join(free, 'cut.json'), root: free })
+  const plain = video()
+  assert.deepEqual(got.result, analyzeCut(CUT, { config: loadConfig(plain).config, file: path.join(plain, 'cut.json'), root: plain }).result)
+})

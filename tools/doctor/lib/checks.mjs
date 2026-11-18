@@ -123,11 +123,13 @@ export function checkChannelVoiceImport(id, instructionsText, { exists = existsS
   return warn('channel-voice-import', `the instructions file does not import ${rel}`, 'run: yt channel link <this folder> to see the plan, then add --apply')
 }
 
-export function checkBannedWord(repoDirs, gitGrep) {
+// note: the one line saying the owner's vendor name exception is on for the video (printed whatever the result)
+export function checkBannedWord(repoDirs, gitGrep, note = null) {
+  const tail = note ? `; ${note}` : ''
   const hits = repoDirs.flatMap(dir => gitGrep(dir).split('\n').filter(Boolean).map(l => `${dir}: ${l.split(':').slice(0, 2).join(':')}`))
-  if (!hits.length) return ok('outward text', 'the runtime name appears nowhere tracked')
+  if (!hits.length) return ok('outward text', (note ? 'only the instructions file name is searched for' : 'the runtime name appears nowhere tracked') + tail)
   const more = hits.length > 5 ? ` (+${hits.length - 5} more)` : ''
-  return fail('outward text', hits.slice(0, 5).join('; ') + more, 'remove the word from those files before committing')
+  return fail('outward text', hits.slice(0, 5).join('; ') + more + tail, 'remove the word from those files before committing')
 }
 
 // problems: the strings from loadCatalog and loadRecipes (tools/motion/lib/library/catalog.mjs); counts: { components, recipes, screen? }.
@@ -145,8 +147,8 @@ export function checkConfig(errors) {
 
 // Tracked file names (from git ls-files) that contain the runtime word, shaped
 // like git grep lines so checkBannedWord can report them.
-export function trackedNameHits(lsFiles) {
-  return lsFiles.split('\n').filter(n => n && findBannedWord(n).length).map(n => `${n}:0:(file name)`)
+export function trackedNameHits(lsFiles, opts = {}) {
+  return lsFiles.split('\n').filter(n => n && findBannedWord(n, opts).length).map(n => `${n}:0:(file name)`)
 }
 
 // run() feeds the hook command wired in hooks.json a delete in a probe video
@@ -428,4 +430,14 @@ export function checkShapeVoice(pythons, { canImport }) {
   const found = pythons.find((py) => canImport(py));
   if (found) return ok('shape voice', `parselmouth in ${found}`);
   return warn('shape voice', `none of ${pythons.join(', ')} can import parselmouth, so yt audio shape cannot run`, SHAPE_FIX);
+}
+
+/**
+ * The foundation bug reports waiting in the queue (tools/bug). open: how many are open, oldest: the oldest id. Inside a
+ * video folder it only states the count, since a video session cannot fix them; in a foundation session it warns.
+ */
+export function checkBugQueue({ open, oldest, inVideo = false }) {
+  if (!open) return ok('bug reports', 'none open')
+  const detail = `${open} open, oldest ${oldest}`
+  return inVideo ? ok('bug reports', `${detail} (the foundation lead fixes these)`) : warn('bug reports', detail, 'yt bug list')
 }

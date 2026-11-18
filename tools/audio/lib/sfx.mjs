@@ -21,6 +21,7 @@ import { memeDir } from '../../meme/lib/vault.mjs';
 import { memeSettings } from '../../meme/lib/py.mjs';
 import { fileSeconds } from '../../roughcut/lib/music.mjs';
 import { parseTime } from '../../roughcut/lib/timeline.mjs';
+import { capThreads } from '../../core/lib/ffthreads.mjs';
 
 export const SFX_DEFAULTS = {
   dir: '~/Movies/yt/sfx/assets',
@@ -223,7 +224,7 @@ export function sfxBed(cut, { config, voiceFile = null, voicePeak = undefined, t
     const args = ['-v', 'error', '-y'];
     for (const c of cues) args.push('-i', files[peakKey(c)]);
     args.push('-filter_complex', sfxFilter(cues, totalSec, { tailMs: s.tailMs }), '-map', '[sfx]', '-c:a', 'pcm_s16le', '-ar', '48000', `${out}.part.wav`);
-    const r = spawnSync('ffmpeg', args, { encoding: 'utf8' });
+    const r = spawnSync('ffmpeg', capThreads(args), { encoding: 'utf8' });
     if (r.status !== 0) throw new Error(`ffmpeg (sfx bed): ${(r.stderr || '').trim().split('\n').slice(-3).join('\n')}`);
     fs.renameSync(`${out}.part.wav`, out);
     fs.writeFileSync(`${out}.json`, stamp);
@@ -248,7 +249,7 @@ export function renderCueFiles(cues, files, { tailMs = SFX_DEFAULTS.tailMs, outD
     const out = path.join(outDir, `${path.basename(c.file, path.extname(c.file))}-${hash}.wav`);
     if (!fs.existsSync(out)) {
       const part = `${out}.part.wav`;
-      const r = spawnSync('ffmpeg', ['-v', 'error', '-y', '-i', src, '-filter_complex', `${chain}[cue]`, '-map', '[cue]', '-c:a', 'pcm_s16le', '-ar', '48000', '-ac', '2', part], { encoding: 'utf8' });
+      const r = spawnSync('ffmpeg', capThreads(['-v', 'error', '-y', '-i', src, '-filter_complex', `${chain}[cue]`, '-map', '[cue]', '-c:a', 'pcm_s16le', '-ar', '48000', '-ac', '2', part]), { encoding: 'utf8' });
       if (r.error || r.status !== 0) throw new Error(`ffmpeg (sound cue ${c.file}): ${(r.stderr || String(r.error)).trim().split('\n').slice(-3).join('\n')}`);
       fs.renameSync(part, out);
     }

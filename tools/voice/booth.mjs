@@ -9,8 +9,7 @@
 //
 // Listens on 127.0.0.1 only, under a random token path, port 0 (a free one) unless --port. The booth does not refuse while OBS
 // records (recording the voice is the owner's own session); making guides does. How-to: docs/how-to/record-the-voice.md.
-import { spawn, spawnSync } from 'node:child_process'
-import crypto from 'node:crypto'
+import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 
@@ -22,9 +21,10 @@ import { json, notFound, send, startTokenServer } from '../audio/lib/sfx-server.
 import { boothLines, cutSeconds } from './lib/booth-lines.mjs'
 import { boothPage } from './lib/booth-page.mjs'
 import { voicelessPreview } from './lib/booth-preview.mjs'
-import { boothFile, nextTakeName, readBooth, refreshLines, segmentOf, takesDir, writeBooth } from './lib/booth-state.mjs'
+import { boothFile, readBooth, refreshLines, segmentOf, takesDir, writeBooth } from './lib/booth-state.mjs'
 import { ensureListener } from './lib/listener.mjs'
 import { assignTakes, voicedSpans, words as wordsOf } from './lib/lines.mjs'
+import { createTakeRecorder, decode } from './lib/take-recorder.mjs'
 
 const HERE = path.dirname(new URL(import.meta.url).pathname)
 const GUIDE_FILE = /^draft-guide-[a-z0-9-]+\.wav$/
@@ -33,12 +33,6 @@ const RATE = 48000
 
 /** The two modules the page imports, read when asked (so an edit shows on reload). */
 const asset = (name) => fs.readFileSync(path.join(HERE, 'lib', name))
-
-function decode(file) {
-  const r = spawnSync('ffmpeg', ['-v', 'error', '-i', file, '-ac', '1', '-ar', String(RATE), '-f', 'f32le', '-'], { maxBuffer: 1 << 30 })
-  if (r.status !== 0) throw new Error(`ffmpeg could not read ${file}`)
-  return new Float32Array(r.stdout.buffer, r.stdout.byteOffset, Math.floor(r.stdout.length / 4))
-}
 
 /** The ffmpeg-free part of a line's recognised words: [{ w, s, e }] seconds on the timeline from a take's start offset. */
 const onTimeline = (list, offset) => list.map((w) => ({ w: w.w, s: +(offset + (w.s ?? 0)).toFixed(3), e: +(offset + (w.e ?? w.s ?? 0)).toFixed(3) }))
@@ -171,96 +165,33 @@ export async function startBooth(ctx, opts = {}) {
     return id
   }
 
-  // ---- takes on disk ----
-  // a take streams to disk while it records (seg/start, seg/append, seg/finish), so a reload loses at most the last second; one
-  // that stops getting audio (the page was reloaded or closed) is finished on its own after 6 s. The raw stream lives in
-  // <output>/audio/booth-open until it is closed; only the finished WAV goes into the takes folder.
-  const open = new Map()
-  let nextSeg = 1
-
-  function finishSeg(id) {
-    const o = open.get(id)
-    if (!o) return Promise.resolve(null)
-    open.delete(id)
-    return new Promise((done) => o.ws.end(() => done(saveRaw(o.raw, o.offset, o.listen))))
-  }
-
-  /** A take in the takes folder with exactly this file's bytes, or null. */
-  function sameTake(wav) {
-    const size = fs.statSync(wav).size
-    const digest = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex')
-    let mine = null
-    for (const f of fs.existsSync(takes) ? fs.readdirSync(takes) : []) {
-      const p = path.join(takes, f)
-      if (!fs.statSync(p).isFile() || fs.statSync(p).size !== size) continue
-      mine ??= digest(wav)
-      if (digest(p) === mine) return f
-    }
-    return null
-  }
-
-  function saveRaw(rawFile, offset, listenId, recovering = false) {
-    const meta = `${rawFile}.json`
-    const bytes = fs.existsSync(rawFile) ? fs.statSync(rawFile).size : 0
-    if (bytes < RATE * 4 * 0.5) { // under half a second
-      fs.rmSync(rawFile, { force: true })
-      fs.rmSync(meta, { force: true })
-      return null
-    }
-    const tmp = `${rawFile}.wav`
-    const r = spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'f32le', '-ar', String(RATE), '-ac', '1', '-i', rawFile, '-c:a', 'pcm_s24le', tmp])
-    if (r.status !== 0) {
-      log(`voice booth: could not save ${rawFile}: ${String(r.stderr).trim()}`)
-      return null
-    }
-    // a new file only: numbered after every file in the folder, and copied with no overwrite. A take already saved from
-    // this same recording (a stop between the copy and the state write) is used again on recovery, not saved a second time.
-    let file
-    try {
-      file = recovering ? sameTake(tmp) : null
-      while (!file) {
-        const name = nextTakeName(takes)
-        try {
-          fs.copyFileSync(tmp, path.join(takes, name), fs.constants.COPYFILE_EXCL)
-          file = name
-        } catch (e) {
-          if (e.code !== 'EEXIST') throw e
-        }
+  // ---- takes on disk ---- (tools/voice/lib/take-recorder.mjs: streamed to disk, new files only, locked once closed)
+  const recorder = createTakeRecorder({
+    takes,
+    openDir,
+    lock,
+    log: (l) => log(`voice booth: ${l}`),
+    onSaved({ file, offset, dur, samples }) {
+      const st = readState()
+      if (!st.segments.some((s) => s.file === file)) st.segments.push(segmentOf({ file, offset, dur, voiced: voicedSpans(samples, RATE, offset) }))
+      // a new take of a line means you want it: the line drops an older pick (an approved line keeps its take)
+      const took = assignTakes(st.lines, st.segments, st.approved, st.cleared, {})
+      for (const l of st.lines) if (took[l.n]?.file === file) delete st.picked[l.slug]
+      writeBooth(stateFile, st)
+    },
+    onLocked({ file, offset, listen, dur }) {
+      const sess = sessions.get(listen)
+      if (sess) {
+        sess.seg = file
+        attachWords(sess)
       }
-    } finally {
-      fs.rmSync(tmp, { force: true })
-    }
-    const dest = path.join(takes, file)
-    const x = decode(dest)
-    const st = readState()
-    if (!st.segments.some((s) => s.file === file)) st.segments.push(segmentOf({ file, offset, dur: x.length / RATE, voiced: voicedSpans(x, RATE, offset) }))
-    // a new take of a line means you want it: the line drops an older pick (an approved line keeps its take)
-    const took = assignTakes(st.lines, st.segments, st.approved, st.cleared, {})
-    for (const l of st.lines) if (took[l.n]?.file === file) delete st.picked[l.slug]
-    writeBooth(stateFile, st)
-    fs.rmSync(rawFile, { force: true })
-    fs.rmSync(meta, { force: true })
-    const locked = lock(dest)
-    if (!locked.ok) log(`voice booth: ${locked.line}`)
-    const sess = sessions.get(listenId)
-    if (sess) {
-      sess.seg = file
-      attachWords(sess)
-    }
-    transcribeFile(file)
-    log(`${file}: saved, ${(x.length / RATE).toFixed(1)} s from ${offset.toFixed(2)} s`)
-    return file
-  }
+      transcribeFile(file)
+      log(`${file}: saved, ${dur.toFixed(1)} s from ${offset.toFixed(2)} s`)
+    },
+  })
 
   // a take left open by a stopped booth is saved now; older takes without voiced stretches get them
-  for (const f of fs.readdirSync(openDir).filter((f) => /^open-.*\.f32$/.test(f))) {
-    const rawFile = path.join(openDir, f)
-    const meta = `${rawFile}.json`
-    let offset = null
-    try { offset = JSON.parse(fs.readFileSync(meta, 'utf8')).offset } catch { /* no meta */ }
-    if (Number.isFinite(offset)) saveRaw(rawFile, offset, null, true)
-    else log(`voice booth: booth-open/${f} has no start time; kept, not added as a take`)
-  }
+  recorder.recoverOpen()
   {
     const s = readState()
     let changed = false
@@ -273,7 +204,7 @@ export async function startBooth(ctx, opts = {}) {
   }
 
   const sweep = setInterval(() => {
-    for (const [id, o] of open) if (Date.now() - o.last > 6000) finishSeg(id)
+    recorder.sweep()
     // a listener nobody feeds (the page was closed mid-take) is ended after 20 s, and killed if it lingers
     for (const sess of sessions.values()) {
       if (sess.done || Date.now() - sess.last < 20000) continue
@@ -412,27 +343,20 @@ export async function startBooth(ctx, opts = {}) {
     if (key === 'seg/start') {
       const offset = Number(query.get('offset'))
       if (!Number.isFinite(offset) || offset < 0) return json(res, 400, { error: 'offset must be seconds on the timeline' })
-      const id = nextSeg++
-      const rawFile = path.join(openDir, `open-${Date.now()}-${id}.f32`)
-      fs.writeFileSync(`${rawFile}.json`, JSON.stringify({ offset }))
-      open.set(id, { raw: rawFile, offset, listen: Number(query.get('listen')) || null, last: Date.now(), ws: fs.createWriteStream(rawFile) })
-      return json(res, 200, { id })
+      return json(res, 200, { id: recorder.start(offset, Number(query.get('listen'))) })
     }
     if (key === 'seg/append') {
-      const o = open.get(Number(query.get('id')))
-      if (!o) {
+      const id = Number(query.get('id'))
+      if (!recorder.has(id)) {
         req.resume()
         return json(res, 404, { error: 'no open take' })
       }
-      req.on('data', (c) => {
-        o.ws.write(c)
-        o.last = Date.now()
-      })
+      req.on('data', (c) => recorder.append(id, c))
       req.on('end', () => json(res, 200, { ok: true }))
       return
     }
     if (key === 'seg/finish') {
-      await finishSeg(Number(query.get('id')))
+      await recorder.finish(Number(query.get('id')))
       return pageState(res)
     }
     if (key === 'pick') {
@@ -494,7 +418,7 @@ export async function startBooth(ctx, opts = {}) {
   const close = () => {
     closing ??= (async () => {
       clearInterval(sweep)
-      for (const id of [...open.keys()]) await finishSeg(id)
+      await recorder.finishAll()
       for (const sess of sessions.values()) sess.proc.kill()
       guideJob?.kill()
       for (const c of clients) c.end()
@@ -503,7 +427,7 @@ export async function startBooth(ctx, opts = {}) {
     return closing
   }
   server.closed.then(() => close())
-  return { ...server, close, stateFile, takes, lines, previewFile, listenOn: !!listenBin, guideOn, finishOpen: async () => { for (const id of [...open.keys()]) await finishSeg(id) } }
+  return { ...server, close, stateFile, takes, lines, previewFile, listenOn: !!listenBin, guideOn, finishOpen: () => recorder.finishAll() }
 }
 
 /** The command: starts the booth, prints the link, and runs until Ctrl-C or the idle stop. Throws a plain message on a refusal. */

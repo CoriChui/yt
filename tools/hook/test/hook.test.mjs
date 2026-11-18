@@ -215,3 +215,18 @@ test('the story channel is not held to the speech format', () => {
   const r = score(dir)
   assert.equal(r.status, 0, r.stderr)
 })
+
+// Free take: the opening as it was really said (the trimmed transcript) goes through the same speech checks, as a warning.
+test('free take: a greeting in the trimmed spoken opening is a warning, and exit stays 0', async () => {
+  const { loadConfig } = await import('../../core/lib/project.mjs')
+  const { mkdirSync } = await import('node:fs')
+  const dir = sampleCopy()
+  const vj = JSON.parse(readFileSync(join(dir, 'video.json'), 'utf8'))
+  writeFileSync(join(dir, 'video.json'), JSON.stringify({ ...vj, voice: { mode: 'free' } }))
+  const { config } = loadConfig(dir)
+  mkdirSync(join(config.paths.output, 'audio'), { recursive: true })
+  writeFileSync(join(config.paths.output, 'audio', 'voice-free.map.json'), JSON.stringify({ version: 1, mode: 'free', phrases: [{ n: 1, text: 'Hey guys welcome back, today I built a city.', voiceStart: 0.5, voiceEnd: 4, pictureStart: 0.5, pictureEnd: 4 }] }))
+  const r = score(dir)
+  assert.equal(r.status, 0, r.stderr)
+  assert.match(r.stderr, /spoken opening \(free take, trimmed\): greeting/)
+})

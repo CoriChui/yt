@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Free take</title>
+<style>
+:root { --bg: #14161f; --fg: #e8e9f0; --mute: #8a8fa8; --card: #1e2130; --ok: #4cc38a; --bad: #f0616d; --acc: #7c9cff; }
+@media (prefers-color-scheme: light) { :root { --bg: #f5f6fa; --fg: #1a1c28; --mute: #61667d; --card: #ffffff; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.5 system-ui, sans-serif; display: grid; grid-template-rows: auto 1fr auto; min-height: 100vh; }
+header { padding: 14px 20px; }
+#first { font-size: 22px; line-height: 1.35; max-width: 60ch; }
+#first small { display: block; color: var(--mute); font-size: 13px; margin-bottom: 4px; }
+main { display: grid; place-items: center; padding: 0 20px; }
+video { max-width: 100%; max-height: 62vh; border-radius: 8px; background: #000; }
+footer { padding: 14px 20px 20px; display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+button { background: var(--card); color: var(--fg); border: 1px solid var(--mute); border-radius: 8px; padding: 10px 16px; font: inherit; cursor: pointer; }
+button.rec { border-color: var(--bad); }
+button.on { background: var(--bad); color: #fff; }
+.meter { width: 160px; height: 10px; background: var(--card); border-radius: 5px; overflow: hidden; }
+#lvl { height: 100%; width: 0; background: var(--ok); }
+#takes { display: flex; gap: 8px; flex-wrap: wrap; }
+#verdict { color: var(--mute); }
+label { color: var(--mute); font-size: 14px; }
+</style>
+</head>
+<body>
+<header>
+  <div id="first"></div>
+</header>
+<main><video id="v" src="picture.mp4" preload="auto" playsinline></video></main>
+<footer>
+  <button id="bRec" class="rec">● Record (R)</button>
+  <button id="bPlay">Play (Space)</button>
+  <button id="bBack">Back 5 s (J)</button>
+  <span class="meter"><span id="lvl" style="display:block"></span></span><span id="db">-</span>
+  <select id="mic" aria-label="microphone"></select>
+  <label><input type="checkbox" id="snd"> headphones on (picture sound stays on while recording)</label>
+  <span id="takes"></span>
+  <span id="verdict"></span>
+</footer>
+<script>
+const $ = (id) => document.getElementById(id);
+const v = $('v');
+let ctx, stream, src, analyser, node, mode = 'idle', segId = null, segStart = 0, upQ = [], upChain = Promise.resolve(), micPick = null;
+
+// ---------- the mic: follows the Mac's default input unless you pick one ----------
+async function startMic() {
+  if (stream) stream.getTracks().forEach((t) => t.stop());
+  ctx ??= new AudioContext({ sampleRate: 48000 });
+  const clean = { echoCancellation: false, autoGainControl: false, noiseSuppression: false, channelCount: 1 };
+  stream = await navigator.mediaDevices.getUserMedia({ audio: { ...clean, deviceId: { exact: micPick ?? 'default' } } })
+    .catch(() => navigator.mediaDevices.getUserMedia({ audio: clean }));
+  const devs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audioinput');
+  const def = devs.find((d) => d.deviceId === 'default');
+  const name = (d) => (d.label || 'microphone').replace(/^Default - /, '');
+  $('mic').innerHTML = (def ? [`<option value="default"${micPick ? '' : ' selected'}>Mac default: ${name(def)}</option>`] : [])
+    .concat(devs.filter((d) => d.deviceId !== 'default').map((d) => `<option value="${d.deviceId}"${d.deviceId === micPick ? ' selected' : ''}>${name(d)}</option>`)).join('');
+  src?.disconnect();
+  src = ctx.createMediaStreamSource(stream);
+  analyser = ctx.createAnalyser(); analyser.fftSize = 2048;
+  src.connect(analyser);
+  if (!node) {
+    const code = `class R extends AudioWorkletProcessor { process(i) { const c = i[0] && i[0][0]; if (c) this.port.postMessage(c.slice(0)); return true; } } registerProcessor('rec', R);`;
+    await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([code], { type: 'application/javascript' })));
+    node = new AudioWorkletNode(ctx, 'rec');
+    node.port.onmessage = (e) => { if (mode === 'rec') upQ.push(e.data); };
+  }
+  src.connect(node);
+}
+const mbuf = new Float32Array(2048);
+function meter() {
+  if (analyser) {
+    analyser.getFloatTimeDomainData(mbuf);
+    let pk = 0; for (const x of mbuf) pk = Math.max(pk, Math.abs(x));
+    const d = 20 * Math.log10(Math.max(pk, 1e-5));
+    $('db').textContent = `${d.toFixed(0)} dB`;
+    $('lvl').style.width = `${Math.max(0, Math.min(1, (d + 60) / 60)) * 100}%`;
+    $('lvl').style.background = d > -3 ? 'var(--bad)' : d > -24 ? 'var(--ok)' : '#4a4f6e';
+  }
+  requestAnimationFrame(meter);
+}
+
+// ---------- recording: the take streams to the server while it records ----------
+function upload() {
+  if (segId == null || !upQ.length) return;
+  const n = upQ.reduce((a, c) => a + c.length, 0), x = new Float32Array(n);
+  let o = 0; for (const c of upQ) { x.set(c, o); o += c.length; }
+  upQ = [];
+  const id = segId;
+  upChain = upChain.then(() => fetch(`seg/append?id=${id}`, { method: 'POST', body: x.buffer })).catch(() => {});
+}
+setInterval(upload, 250);
+
+async function startRec() {
+  if (!stream) await startMic();
+  if (ctx.state === 'suspended') await ctx.resume();
+  v.pause();
+  v.muted = !$('snd').checked;   // nothing from the speakers may reach the take
+  segStart = v.currentTime;
+  upQ = [];
+  segId = (await (await fetch(`seg/start?offset=${segStart.toFixed(3)}`, { method: 'POST' })).json()).id;
+  mode = 'rec';
+  await v.play();
+  $('bRec').textContent = '■ Stop (R)';
+  $('bRec').classList.add('on');
+}
+async function stopRec() {
+  if (mode !== 'rec') return;
+  mode = 'idle';
+  v.pause();
+  $('bRec').textContent = '● Record (R)';
+  $('bRec').classList.remove('on');
+  upload();
+  const id = segId;
+  segId = null;
+  await upChain;
+  const s = await (await fetch(`seg/finish?id=${id}`, { method: 'POST' })).json();
+  showTakes(s.takes);
+}
+function showTakes(list) {
+  $('takes').innerHTML = list.map((t) => `<button data-f="${t.file}">${t.file.replace(/\.wav$/, '')} · from ${t.offset.toFixed(0)} s · ${t.dur.toFixed(0)} s</button>`).join('');
+  for (const b of $('takes').querySelectorAll('button')) b.onclick = () => new Audio(`take/${b.dataset.f}`).play();
+  $('verdict').textContent = list.length ? `${list.length} take${list.length === 1 ? '' : 's'} saved. Close the page when you are done, then: yt voice free trims` : '';
+}
+
+// ---------- controls ----------
+const toggleRec = () => (mode === 'rec' ? stopRec() : startRec());
+const togglePlay = () => { if (mode === 'rec') return; v.muted = false; v.paused ? v.play() : v.pause(); };
+$('bRec').onclick = toggleRec;
+$('bPlay').onclick = togglePlay;
+$('bBack').onclick = () => { v.currentTime = Math.max(0, v.currentTime - 5); };
+addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'SELECT' || e.metaKey || e.ctrlKey) return;
+  if (e.code === 'KeyR') toggleRec();
+  else if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
+  else if (e.code === 'KeyJ') $('bBack').onclick();
+});
+v.addEventListener('ended', () => { if (mode === 'rec') stopRec(); });
+$('mic').onchange = () => { micPick = $('mic').value === 'default' ? null : $('mic').value; startMic(); };
+navigator.mediaDevices.addEventListener('devicechange', () => { if (mode !== 'rec') startMic().catch(() => {}); });
+navigator.mediaDevices.getUserMedia({ audio: true }).then((s) => { s.getTracks().forEach((t) => t.stop()); startMic(); }).catch(() => { $('verdict').textContent = 'Allow the microphone for this page, then reload.'; });
+
+fetch('info.json').then((r) => r.json()).then((d) => {
+  $('first').innerHTML = d.firstLine ? `<small>Your first line</small>${d.firstLine.replace(/[<>&]/g, '')}` : '<small>No planned first line. Start with the thing on screen.</small>';
+  showTakes(d.takes);
+});
+meter();
+</script>
+</body>
+</html>

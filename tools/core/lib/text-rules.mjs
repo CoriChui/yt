@@ -1,6 +1,6 @@
 // Rules for outward text: the runtime's name never appears, and no em-dashes.
 // Positions are 1-based line and column.
-import { runtimeName } from './foundation.mjs'
+import { rtPaths, runtimeName } from './foundation.mjs'
 
 function positions(text, re) {
   const out = []
@@ -11,8 +11,11 @@ function positions(text, re) {
   return out
 }
 
-export function findBannedWord(text) {
-  return positions(text, new RegExp(runtimeName(), 'gi'))
+// opts.allowVendorName: the owner's per-video exception (lib/vendor-exception.mjs). The product name passes; the
+// private instructions file name still does not.
+export function findBannedWord(text, opts = {}) {
+  const word = opts.allowVendorName ? rtPaths().instructionsFileName.replace(/\./g, '\\.') : runtimeName()
+  return positions(text, new RegExp(word, 'gi'))
 }
 
 export function findEmDashes(text) {

@@ -5,6 +5,8 @@ import { readFileSync } from 'node:fs'
 import { basename, extname, isAbsolute, resolve } from 'node:path'
 import { homedir, tmpdir } from 'node:os'
 import { findBannedWord, findEmDashes } from '../../tools/core/lib/text-rules.mjs'
+import { findProjectRoot } from '../../tools/core/lib/project.mjs'
+import { vendorNameException } from '../../tools/core/lib/vendor-exception.mjs'
 import { CODE_LIMIT, commitSpec, expandPath, gitCall, isInside, realish, targetHits, touchedPaths, unwrap, walk, withoutInputs } from './shell.mjs'
 import { codeHit, expandCode, interpreterCode, interpreterFor, peelRunner } from './code.mjs'
 
@@ -69,14 +71,14 @@ export function commitSpecs(command, cwd) {
   return specs
 }
 
-function checkCommit(command, staged) {
-  if (findBannedWord(command).length) return { decision: 'deny', reason: 'the commit command or message names the agent runtime; outward text must not' }
+function checkCommit(command, staged, opts = {}) {
+  if (findBannedWord(command, opts).length) return { decision: 'deny', reason: 'the commit command or message names the agent runtime; outward text must not' }
   if (findEmDashes(command).length) return { decision: 'deny', reason: 'the commit message has an em-dash; use a comma, parentheses or two sentences' }
   for (const name of staged?.names ?? []) {
-    if (findBannedWord(name).length) return { decision: 'deny', reason: `the commit adds ${name}, whose name names the agent runtime; keep it untracked` }
+    if (findBannedWord(name, opts).length) return { decision: 'deny', reason: `the commit adds ${name}, whose name names the agent runtime; keep it untracked` }
   }
   for (const a of addedLines(staged?.diff ?? '')) {
-    if (findBannedWord(a.text).length) return { decision: 'deny', reason: `${a.file}:${a.line} names the agent runtime; committed text must not` }
+    if (findBannedWord(a.text, opts).length) return { decision: 'deny', reason: `${a.file}:${a.line} names the agent runtime; committed text must not` }
     if (TEXT_FILES.has(extname(a.file ?? '').toLowerCase()) && findEmDashes(a.text).length) return { decision: 'deny', reason: `${a.file}:${a.line} has an em-dash` }
   }
   return null
@@ -323,12 +325,17 @@ export function youtubeWriteDecision(command, cwd) {
 // that may throw when git can't say what the commit records.
 export function decidePreBash(command, ctx, staged) {
   const cwd = ctx.cwd ?? ctx.root
+  let note = null
   for (const spec of commitSpecs(command, cwd)) {
+    // the owner's exception counts only in a video folder, read from that folder's own video.json
+    const exc = ctx.kind === 'video' ? (ctx.vendorExceptionFor ?? ((dir) => vendorNameException(findProjectRoot(dir))))(spec.dir) : { on: false }
+    const opts = { allowVendorName: Boolean(exc.on) }
+    if (exc.on) note = exc.note
     let d
     try { d = typeof staged === 'function' ? staged(spec) : staged } catch (e) {
       return withWarning({ decision: 'deny', reason: `could not read what the commit records (${e.message}); fix that, then commit` }, ctx)
     }
-    const r = checkCommit(command, d)
+    const r = checkCommit(command, d, opts)
     if (r) return withWarning(r, ctx)
   }
   // the HyperFrames rule holds everywhere: the foundation repo is where tools/motion has the CLI installed
@@ -343,7 +350,7 @@ export function decidePreBash(command, ctx, staged) {
   const { hit, why, push } = rawScan(command, cwd, rawDirs(ctx), g)
   if (hit) return withWarning({ decision: 'deny', reason: `${hit} is or holds raw footage; it is never deleted, moved or overwritten by an agent${why ? ` (${why})` : ''}` }, ctx)
   if (push) return withWarning({ decision: 'ask', reason: 'pushing needs the owner\'s yes every time' }, ctx)
-  return ALLOW
+  return note ? { decision: 'allow', note } : ALLOW
 }
 
 // Walks a command for raw deletes and writes: { hit, why, push }. vars: variables

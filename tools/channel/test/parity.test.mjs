@@ -75,6 +75,11 @@ function normalize(config, foundation) {
   delete c.channel
   // the channel voice work gives Agent Devlog its speech checks on purpose (channels/agent-devlog/config.json)
   delete c.speech
+  // the free-take voice mode adds voice.mode and voice.free; the default mode, lines, is the old behaviour
+  if (c.voice) {
+    delete c.voice.mode
+    delete c.voice.free
+  }
   if (c.youtube) {
     delete c.youtube.projectQuota
     delete c.youtube.reserve
@@ -135,6 +140,7 @@ test('the only keys the branch adds to the default channel config are channel an
     }
   }
   walk(old, now, '')
-  assert.deepEqual(added.sort(), ['channel', 'youtube'])
+  const allowed = ['channel', 'voice.free', 'voice.mode', 'youtube']
+  assert.deepEqual(added.filter((k) => !allowed.includes(k)), [])
   assert.deepEqual(Object.keys(now.youtube).sort(), ['projectQuota', 'reserve', 'why'])
 })
