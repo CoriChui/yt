@@ -32,7 +32,7 @@ All run in the video folder. Files go to `<output>/audio/free/` unless named oth
 
 - `yt voice free record <picture.mp4> [--port N]` starts a local page on 127.0.0.1 under a random token path. It shows beat 0's voice from `cut.json` (the one planned line) and the picture. R records from the playhead, Space plays and stops, J goes back 5 s. The recording reuses the booth's take recorder (`tools/voice/lib/take-recorder.mjs`): streamed to disk, new files only, locked once closed, a take left open is saved on the next start. Writes `free.json`: the picture and the takes with their picture offset.
 - `yt voice free trims [--takes seg-0001.wav,...]` transcribes the takes (whisper, same settings as `yt audio transcribe`) into `transcript.json`, then proposes trims into `trims.json` and prints them as a list with ids and times. Nothing is cut.
-- `yt voice free approve <ids|all>` and `yt voice free reject <ids>` set the owner's answer per trim. Trims are written back with `status`: `proposed`, `approved` or `rejected`.
+- `yt voice free approve <ids|all>` and `yt voice free reject <ids>` set the owner's answer per trim (ids like `1,3,5-7`). Trims are written back with `status`: `proposed`, `approved` or `rejected`.
 - `yt voice free build` refuses while any trim is still `proposed`. Then it writes `<output>/audio/voice-free.wav`, `voice-free.words.json` (the `yt audio transcribe` format, on the trimmed clock, with a `.source.json` note), `voice-free.txt`, and `voice-free.map.json`.
 - `yt voice free status` says which step the video is at and what is left.
 
@@ -45,7 +45,7 @@ From the words of each take, in take time. Kinds, in priority (an overlap keeps 
 3. `stall`: `um`, `uh`, `uhm`, `er`, `erm`, `hmm`, `mm`. Words like "honestly", "I mean", "look", "like", "so" are the owner's and are never proposed.
 4. `dead-air`: a gap between two words over `voice.free.deadAirSec` (1.2 s), and silence at the start or end of a take over 0.6 s. The trim keeps `voice.free.keepGapSec` (0.5 s) of the gap.
 
-Each trim has `id`, `kind`, `take`, `start`, `end` (take seconds), `text` (the words it removes), `why`, `status`. Ids are stable for the same take and words (`t1-0004`), so an answer survives a second `trims` run; a changed or new trim comes back as `proposed`. A rejected trim stays rejected.
+Each trim has `id` (1, 2, 3 in time order, renumbered by every `trims` run), `key` (take, kind, times and words), `kind`, `take`, `start`, `end` (take seconds), `text` (the words it removes), `why`, `status`. Answers are matched by `key`, so an answer survives a second `trims` run; a changed or new trim comes back as `proposed`. A rejected trim stays rejected.
 
 ## What build does
 
@@ -64,4 +64,4 @@ For each chosen take (in picture order; takes whose picture ranges overlap need 
 
 ## Tests
 
-Fake inputs only: a short generated wav, a fake transcriber (the real one is injected, never called in tests), no mic. Cover: the take recorder (booth tests still pass), each trim kind, id stability and carry-over of answers, build refusing on `proposed`, the cut sample counts and the map's picture times, mode handling in script-check/retime/assemble/story, the schema.
+Fake inputs only: a short generated wav, a fake transcriber (the real one is injected, never called in tests), no mic. Also: `yt voice assemble` refuses in free mode. Cover: the take recorder (booth tests still pass), each trim kind, id stability and carry-over of answers, build refusing on `proposed`, the cut sample counts and the map's picture times, mode handling in script-check/retime/assemble/story, the schema.
