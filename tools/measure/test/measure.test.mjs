@@ -616,3 +616,88 @@ test('the live counts come from the Data API statistics; a video with no public 
   const none = youtubeClient({ secret: fakeSecret(), fetch: fakeFetch({ 'https://www.googleapis.com/youtube/v3/videos': () => json(200, { items: [{ id: 'abcdefghijk', statistics: {} }] }) }) })
   await assert.rejects(liveCountsFromApi(none, 'abcdefghijk'), /no public view count/)
 })
+
+// An upload that is the cut with its end trimmed off.
+import { judgeTrim, beatsNotInUpload, MAX_TRIM_FRACTION, TRIM_SLOP_SEC } from '../lib/trim.mjs'
+
+test('judgeTrim: same length, a clean tail trim, or a mismatch', () => {
+  assert.equal(judgeTrim({ durationSec: 300.8, cutSec: 300 }).kind, 'match')
+  assert.deepEqual(judgeTrim({ durationSec: 341, cutSec: 347.9 }), { kind: 'trimmed', trimmedEndAt: 341, source: 'auto' })
+  assert.deepEqual(judgeTrim({ durationSec: 341, cutSec: 347.9, explicit: 340 }), { kind: 'trimmed', trimmedEndAt: 340, source: 'shipped.json' })
+  assert.match(judgeTrim({ durationSec: 320, cutSec: 300 }).why, /longer than the cut/)
+  assert.match(judgeTrim({ durationSec: 200, cutSec: 300 }).why, new RegExp(`more than ${MAX_TRIM_FRACTION * 100}%`))
+  // a set trim point has to explain the difference
+  assert.equal(judgeTrim({ durationSec: 341, cutSec: 347.9, explicit: 341 + TRIM_SLOP_SEC + 0.5 }).kind, 'mismatch')
+  assert.equal(judgeTrim({ durationSec: 341, cutSec: 347.9, explicit: 341 - TRIM_SLOP_SEC - 0.5 }).kind, 'mismatch')
+  assert.equal(judgeTrim({ durationSec: 341, cutSec: 347.9, explicit: 400 }).kind, 'mismatch')
+  assert.equal(judgeTrim({ durationSec: 341, cutSec: 347.9, explicit: 339 }).kind, 'trimmed') // the 2 s fade
+})
+
+test('beats that do not end before the trim point are not in the upload', () => {
+  assert.deepEqual(beatsNotInUpload(read, 292).map((b) => b.beat), [4])
+  assert.deepEqual(beatsNotInUpload(read, 120).map((b) => b.beat), [4])
+  assert.deepEqual(beatsNotInUpload(read, 119).map((b) => b.beat), [3, 4])
+})
+
+test('a trimmed upload: the reading says so, and the findings skip beats that are not in it', () => {
+  const r = buildReading({ ...DETAIL, durationSec: 295 }, { label: '48h', shippedAt: DETAIL.publishedAt, raw: CUT, config: defaults })
+  assert.equal(r.beatsLineUp, true)
+  assert.deepEqual(r.trim.notInUpload.map((b) => b.beat), [4])
+  assert.equal(r.trim.source, 'auto')
+  assert.match(r.warnings.join('\n'), /trimmed at 4:55\.0.*assumed from the upload length.*beat 4 is not in the upload/)
+  const other = buildReading({ ...DETAIL, durationSec: 320 }, { label: '48h', shippedAt: DETAIL.publishedAt, raw: CUT, config: defaults })
+  assert.equal(other.beatsLineUp, false)
+  assert.equal(other.trim, null)
+})
+
+test('yt measure on a trimmed upload notes findings before the trim, lists the rest as not in the upload, and records the assumption', () => {
+  const f = folder()
+  setDetail(f, { durationSec: 295 })
+  writeFileSync(join(f.root, 'measure', 'shipped.json'), JSON.stringify({ videoId: 'abcdefghijk', at: '2026-11-08T10:00:00Z' }))
+  const r = f.run('measure', '--label', '48h')
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  assert.match(r.stdout, /not in the upload: beat 4 "Rings"/)
+  assert.match(r.stdout, /assumed: the upload \(4:55\.0\) is the cut \(5:00\.0\) with its end trimmed at 4:55\.0; recorded as trimmedEndAt 295/)
+  assert.doesNotMatch(r.stdout, /no findings noted/)
+  assert.equal(shippedJson(f).trimmedEndAt, 295)
+  const notes = readFileSync(join(f.dir, 'Movies', 'yt', 'measure-notes.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l))
+  assert.deepEqual(notes.map((n) => [n.type, n.beat]), [['dip', 2]]) // the 295 s upload squeezes the curve, so the fall lands in beat 2; the replay is in beat 4, which is cut off
+})
+
+test('yt shipped --trimmed-end sets the trim point; yt measure uses it, and a trim that does not fit refuses findings', () => {
+  const f = folder()
+  setDetail(f, { durationSec: 295 })
+  writeFileSync(join(f.root, 'measure', 'shipped.json'), JSON.stringify({ videoId: 'abcdefghijk', at: '2026-11-08T10:00:00Z', publishedAt: DETAIL.publishedAt }))
+  assert.equal(f.run('shipped', '--trimmed-end', 'soon').status, 1)
+  const s = f.run('shipped', '--trimmed-end', '294')
+  assert.equal(s.status, 0, s.stderr)
+  assert.equal(shippedJson(f).trimmedEndAt, 294)
+  const r = f.run('measure', '--label', '48h')
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  assert.match(r.stdout, /trimmed at 4:54\.0 \(trimmedEndAt from shipped\.json\)/)
+  assert.doesNotMatch(r.stdout, /assumed:/)
+  // a trim point 10 s off the upload's length explains nothing
+  assert.equal(f.run('shipped', '--trimmed-end', '280').status, 0)
+  const bad = f.run('measure', '--label', '48h')
+  assert.match(bad.stdout, /no findings noted/)
+  assert.match(readFileSync(join(f.root, 'measure', '48h.json'), 'utf8'), /does not explain the difference/)
+})
+
+test('yt shipped --trimmed-end with an id records it, and a rerun for the same video keeps it', () => {
+  const f = folder()
+  const a = f.run('shipped', 'abcdefghijk', '--trimmed-end', '340')
+  assert.equal(a.status, 0, a.stderr)
+  assert.equal(shippedJson(f).trimmedEndAt, 340)
+  assert.equal(f.run('shipped', 'abcdefghijk').status, 0)
+  assert.equal(shippedJson(f).trimmedEndAt, 340)
+  assert.equal(folder().run('shipped', '--trimmed-end', '340').status, 1) // nothing linked yet
+})
+
+test('an upload longer than the cut still refuses findings', () => {
+  const f = folder()
+  setDetail(f, { durationSec: 320 })
+  writeFileSync(join(f.root, 'measure', 'shipped.json'), JSON.stringify({ videoId: 'abcdefghijk', at: '2026-11-08T10:00:00Z' }))
+  const r = f.run('measure', '--label', '48h')
+  assert.match(r.stdout, /no findings noted/)
+  assert.equal(shippedJson(f).trimmedEndAt, undefined)
+})

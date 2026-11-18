@@ -4,6 +4,7 @@
 //                                  video's real publish time (YouTube's snippet.publishedAt, read through the scout's video-detail),
 //                                  kept as publishedAt in shipped.json; if it cannot be read, nothing is written.
 // yt shipped <id> --no-pitch "<why>"  for a video that never had a scout pitch: no scout call, shipped.json records pitch null and the reason
+// yt shipped <id> --trimmed-end <sec>  (or just yt shipped --trimmed-end <sec> once linked) records where a trimmed upload stops, in timeline seconds (trimmedEndAt)
 // yt shipped --clear              undoes it here (the scout keeps its link until the next yt shipped)
 // yt measure [--label 48h|7d]     reads the upload through the scout's video-detail and keeps the reading in
 //                                  measure/<label>.json (views are the live public count from the Data API; analytics numbers keep the day they cover) (a shipped.json with no publishedAt gets it filled in here): numbers, the curve on the timeline, dips and replays by beat,
@@ -144,14 +145,28 @@ async function shipped({ root, config }, argv) {
     console.log('cleared measure/shipped.json; the scout keeps its link until the next yt shipped');
     return;
   }
-  const USAGE = 'usage: yt shipped <video id or link> [--no-pitch "<why>"] | --clear';
+  const USAGE = 'usage: yt shipped <video id or link> [--no-pitch "<why>"] [--trimmed-end <sec>] | yt shipped --trimmed-end <sec> | --clear';
   const args = [...argv];
+  let trimmedEnd = null;
+  const t = args.indexOf('--trimmed-end');
+  if (t >= 0) {
+    const v = args[t + 1] ?? '';
+    trimmedEnd = /^\d+(\.\d+)?$/.test(v) ? Number(v) : NaN;
+    if (!(trimmedEnd > 0)) fail('shipped', `--trimmed-end needs the second of the timeline where the upload stops, as a number of seconds (for 5:40 write 340). ${USAGE}`);
+    args.splice(t, 2);
+  }
   let noPitch = null;
   const k = args.indexOf('--no-pitch');
   if (k >= 0) {
     noPitch = (args[k + 1] ?? '').trim();
     if (!noPitch || noPitch.startsWith('--')) fail('shipped', `--no-pitch needs the reason it has no scout pitch, in words. ${USAGE}`);
     args.splice(k, 2);
+  }
+  if (args.length === 0 && trimmedEnd !== null) {
+    if (!fs.existsSync(file)) fail('shipped', 'no measure/shipped.json to set trimmedEndAt in: run yt shipped <video id> first');
+    fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')), trimmedEndAt: trimmedEnd }, null, 2) + '\n');
+    console.log(`set trimmedEndAt ${trimmedEnd} (${fmtTimeline(trimmedEnd)}) in measure/shipped.json; yt measure reads the beats before it`);
+    return;
   }
   if (args.length !== 1) fail('shipped', USAGE);
   const id = videoIdOf(args[0]);
@@ -169,7 +184,13 @@ async function shipped({ root, config }, argv) {
   const at = new Date();
   const pub = Date.parse(publishedAt);
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify({ videoId: id, at: at.toISOString(), publishedAt, ...(noPitch === null ? {} : { pitch: null, noPitchReason: noPitch }) }, null, 2) + '\n');
+  // a trim point already recorded for this same video stays unless a new one is given
+  let before = {};
+  try {
+    before = JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch {}
+  const keepTrim = trimmedEnd ?? (before.videoId === id ? before.trimmedEndAt : undefined);
+  fs.writeFileSync(file, JSON.stringify({ videoId: id, at: at.toISOString(), publishedAt, ...(keepTrim === undefined ? {} : { trimmedEndAt: keepTrim }), ...(noPitch === null ? {} : { pitch: null, noPitchReason: noPitch }) }, null, 2) + '\n');
   console.log(`wrote measure/shipped.json (${id})`);
   console.log(`published ${when(pub)}; the readings count from then, not from now`);
   for (const [label, name] of [['48h', '48 h'], ['7d', '7 d']]) {
@@ -304,9 +325,16 @@ async function measure(ctx, argv) {
   const age = (Date.parse(detail.fetchedAt) - Date.parse(detail.publishedAt)) / 36e5;
   let reading;
   try {
-    reading = buildReading(detail, { label: label ?? labelFor(age), shippedAt: ship.at, raw, config, live, liveError, analyticsThrough });
+    reading = buildReading(detail, { label: label ?? labelFor(age), shippedAt: ship.at, raw, config, live, liveError, analyticsThrough, trimmedEndAt: Number.isFinite(ship.trimmedEndAt) ? ship.trimmedEndAt : null });
   } catch (e) {
     fail('measure', `could not read the cut list ${cutFile}: ${e.message}`);
+  }
+  if (reading.trim?.source === 'auto') {
+    // remembered, so the next reading and the owner see the same assumption; yt shipped --trimmed-end <sec> replaces it
+    fs.writeFileSync(sf, JSON.stringify({ ...JSON.parse(fs.readFileSync(sf, 'utf8')), trimmedEndAt: reading.trim.trimmedEndAt }, null, 2) + '\n');
+    console.log(`  assumed: the upload (${fmtTimeline(reading.durationSec)}) is the cut (${fmtTimeline(reading.cutSec)}) with its end trimmed at ${fmtTimeline(reading.trim.trimmedEndAt)}; recorded as trimmedEndAt ${reading.trim.trimmedEndAt} in measure/shipped.json. Wrong? yt shipped --trimmed-end <sec>`);
+  } else if (ship.trimmedEndAt !== undefined && !reading.trim) {
+    console.log(`  note: shipped.json has trimmedEndAt ${ship.trimmedEndAt} but it does not apply to this upload (${fmtTimeline(reading.durationSec)}, cut ${fmtTimeline(reading.cutSec)})`);
   }
   const out = path.join(root, 'measure', `${reading.label}.json`);
   const replaced = fs.existsSync(out);
@@ -353,8 +381,12 @@ async function measure(ctx, argv) {
   const year = yearCheck(rows, config.measure.rank, new Date(), channelOf(config));
   if (year) console.log(`  ${year}`);
   // the findings, for yt measure propose across videos; only when the beats line up with the upload
-  if (Math.abs(reading.durationSec - reading.cutSec) > 1) {
-    console.log(`no findings noted: the upload and the cut differ by more than 1 s, so the beats may not line up (${notesFile(config)} is unchanged)`);
+  if (reading.trim) {
+    console.log(`  the upload is the cut with its end trimmed at ${fmtTimeline(reading.trim.trimmedEndAt)} (${reading.trim.source === 'auto' ? 'assumed from the upload length, since no trimmedEndAt was set' : 'trimmedEndAt from shipped.json'}); findings cover the beats before it`);
+    for (const b of reading.trim.notInUpload) console.log(`  not in the upload: beat ${b.beat} "${b.label}" (${fmtTimeline(b.start)} to ${fmtTimeline(b.end)})`);
+  }
+  if (!reading.beatsLineUp) {
+    console.log(`no findings noted: the upload and the cut differ by more than 1 s and it is not a clean tail trim, so the beats may not line up (${notesFile(config)} is unchanged)`);
     return { reading, out };
   }
   const findings = findingsOf(reading, { video: config.slug, raw, config });
