@@ -6,7 +6,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import test from 'node:test'
 
-import { glitchRow, readGlitches } from '../lib/glitch.mjs'
+import { appendGlitch, glitchRow, readGlitches } from '../lib/glitch.mjs'
 
 const entry = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'eval.mjs')
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'yt-eval-glitch-'))
@@ -80,4 +80,21 @@ test('outside a video folder the command refuses with one line', () => {
   const r2 = run(tmp(), ['glitch', dir, '0:12.3', 'flicker'])
   assert.equal(r2.status, 1)
   assert.equal(r2.stderr.trim().split('\n').length, 1)
+})
+
+test('appendGlitch starts a new line when the file does not end with one', () => {
+  const f = path.join(tmp(), 'glitches.jsonl')
+  fs.writeFileSync(f, '{"at":"a","time":"0:01.0","what":"w"}')
+  appendGlitch(f, { at: 'b', time: '0:02.0', what: 'x' })
+  appendGlitch(f, { at: 'c', time: '0:03.0', what: 'y' })
+  assert.equal(readGlitches(f).length, 3)
+  assert.equal(fs.readFileSync(f, 'utf8').split('\n').length, 4)
+})
+
+test('a rule that is not a rule id is refused and nothing is written', () => {
+  const dir = project()
+  const r = run(dir, ['glitch', '1:02.5', 'box off', '--rule', 'Box On Text!'])
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /^yt eval: --rule/)
+  assert.equal(fs.existsSync(path.join(dir, 'glitches.jsonl')), false)
 })

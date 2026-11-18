@@ -32,7 +32,7 @@ yt eval pipeline [<name>] [--full] [--accept "<why>"]
 
 The name defaults to `ep1`. A light run does these build steps on the snapshot: lint, story, coverage, verify, honesty, picture and timeline (`LIGHT_STEPS` in `tools/eval/lib/pipeline.mjs`). It then compares the result with the saved baseline. Differences that are only volatile text (a timeline name with a time, a temp path, a timestamp, a step duration) are ignored.
 
-`--full` adds preview and qa. That is heavy: it runs ffmpeg, so start it only when OBS is idle and no other heavy job runs. It also runs the replays from `<name>/replays.json`. Each replay is a cut version that once had a glitch: `id`, `cutFile`, `beats`, `expectRule`, and an optional `preview`. The replay passes when qa still flags the expected rule on those beats. A replay with no preview to check is "not run", never a fail.
+`--full` adds preview and qa. That is heavy: it runs ffmpeg, so start it only when OBS is idle and no other heavy job runs. It also runs the replays from `<name>/replays.json`. Each replay is a cut version that once had a glitch: `id`, `cutFile`, `beats`, `expectRule`, and an optional `preview`. The replay passes when qa still flags the expected rule on those beats. A replay with no preview to check is "not run", never a fail. Against the baseline it is different: a replay that passed in the baseline and is lost, not run or missing in a later run counts as a difference (exit 1), so a run cannot get green by dropping its replays.
 
 Every run, light or full, is refused while OBS records or another heavy job runs.
 
@@ -75,6 +75,28 @@ yt eval glitch [<video folder>] "<m:ss.s>" "<what>" [--owner "<words>"] [--rule 
 ```
 
 It adds one row to `glitches.jsonl` in the video folder. The folder defaults to the current video folder. The time is a timeline time like `1:02.5`. A bad time, a missing description or a folder with no `video.json` is refused with one line and nothing is written. Use `--owner` for the owner's own words, kept as typed, and `--rule` for the qa rule that should have caught it.
+
+## The scorecard
+
+```
+yt eval card <video folder> [--locked <date>]
+yt eval card
+```
+
+With a folder, it builds one row for that video and appends it to `scorecard.jsonl` in the channel's data folder, next to `measure-ranks.jsonl` (`channelPaths(config).ranks` in `tools/core/lib/channel.mjs`). The row is also printed. Without a folder it prints one line per video for the channel of the current video folder. The code is `tools/eval/lib/card.mjs`.
+
+The fields and where each comes from:
+
+- glitches: `glitches.jsonl` in the video folder (count and list). A missing file is `null`; an empty one is 0.
+- gate rounds: builds in `timings.jsonl` whose qa step ran. `--locked <date>` counts only up to that date.
+- critic rounds: `critic/rounds.jsonl`, with the first and last total.
+- tokens: the weighted cost from the session transcripts, the same reader `yt tokens` uses.
+- hours: the message times of those sessions, with gaps over 30 minutes dropped.
+- forecast: the latest score row for the video's pitch id in the channel's `forecasts.jsonl`.
+- views48h: the 48h reading in the channel's measure ledger.
+- eval: the last pipeline run in `history.jsonl` and the last scored agents run.
+
+A field with no record is `null`, and the reason is in the row's `why` and printed under the row. Nothing is guessed. Run it at lock, and again after the 48-hour measure. Each run appends a new row, so the later row is the one to read.
 
 ## Related
 

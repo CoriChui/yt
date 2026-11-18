@@ -12,21 +12,31 @@
 // yt eval agents due           the kinds never scored, or whose agent files changed since their last scored run
 // yt eval glitch [<video folder>] "<m:ss.s>" "<what>" [--owner "<words>"] [--rule <id>]
 //   appends one row to <video folder>/glitches.jsonl (the folder defaults to the current video folder)
+// yt eval card [<video folder>] [--locked <date>]
+//   with a folder: builds the video's scorecard row from its records and appends it to the channel's scorecard.jsonl
+//   (next to measure-ranks.jsonl); a field with no record is null with a reason. Without one: one line per video for the channel.
+//   --locked counts gate rounds only up to that date. The lead runs it at lock and again after the 48-hour measure.
 // The files written: cut.json, video.json (its output pointed inside the snapshot), audio/, verify/ocr-cache.json,
 // packaging/ (text files only), manifest.json and notes.md (what was changed in the copy).
 import { spawnSync } from 'node:child_process'
-import { appendFileSync, existsSync, readdirSync, statSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { isRecording } from '../../hooks/lib/context.mjs'
 import { heavyOutsiders } from '../rec/lib/session.mjs'
 
-import { findProjectRoot, loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs'
+import { DEFAULT_CHANNEL, channelPaths, scoutDataFor } from '../core/lib/channel.mjs'
+import { loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs'
+import { timingsFile } from '../core/lib/timings.mjs'
+import { parseStore } from '../critic/lib/rounds.mjs'
+import { readRows } from '../measure/lib/rank.mjs'
+import { usageOf } from '../tokens/tokens.mjs'
 import { evalRoot } from './lib/paths.mjs'
 import { scoreRun } from './lib/agents.mjs'
 import { readCase } from './lib/cases.mjs'
-import { glitchRow } from './lib/glitch.mjs'
+import { cardRow, formatCards } from './lib/card.mjs'
+import { appendGlitch, glitchRow, readGlitches } from './lib/glitch.mjs'
 import { readHistory } from './lib/history.mjs'
 import { AGENT_FILES, KINDS, dueKinds, gitChangedSince, nextRunDir, prepareRun } from './lib/prepare.mjs'
 import { heavyGuard } from './lib/pipeline.mjs'
@@ -160,7 +170,10 @@ if (sub === 'snapshot') {
     if (a === '--owner' || a === '--rule') {
       if (rest[i + 1] === undefined) fail(`${a} needs a value`)
       if (a === '--owner') owner = rest[++i]
-      else rule = rest[++i]
+      else {
+        rule = rest[++i]
+        if (!/^[a-z0-9][a-z0-9-]*$/.test(rule)) fail('--rule must be a qa rule id (lowercase letters, digits and dashes), like box-on-text')
+      }
     } else if (a.startsWith('--')) fail(`unknown option ${a}`)
     else pos.push(a)
   }
@@ -176,8 +189,61 @@ if (sub === 'snapshot') {
   } else fail(usage)
   let row
   try { row = glitchRow({ time: pos[0], what: pos[1], owner, rule, now: new Date() }) } catch (e) { fail(e.message) }
-  appendFileSync(join(folder, 'glitches.jsonl'), `${JSON.stringify(row)}\n`)
+  appendGlitch(join(folder, 'glitches.jsonl'), row)
   console.log(`logged a glitch at ${row.time} in ${join(folder, 'glitches.jsonl')}`)
+} else if (sub === 'card') {
+  const pos = []
+  let locked = null
+  for (let i = 0; i < rest.length; i++) {
+    if (rest[i] === '--locked') {
+      if (rest[i + 1] === undefined || rest[i + 1].startsWith('--') || !Number.isFinite(Date.parse(rest[i + 1]))) fail('--locked needs a date: --locked 2026-11-10')
+      locked = rest[++i]
+    } else if (rest[i].startsWith('-')) fail(`unknown option ${rest[i]}`)
+    else pos.push(rest[i])
+  }
+  if (pos.length > 1) fail('usage: yt eval card [<video folder>] [--locked <date>]')
+  let folder
+  if (pos.length) {
+    folder = resolve(process.cwd(), pos[0])
+    if (!existsSync(folder) || !statSync(folder).isDirectory() || !existsSync(join(folder, 'video.json'))) fail(`${folder} is not a video folder (no video.json)`)
+  } else {
+    try { folder = resolveProjectRoot({ cwd: process.cwd(), env: process.env }) } catch (e) { fail(e.message) }
+    if (!folder) fail('not in a video folder (no video.json here or above); give the folder')
+  }
+  const { config } = loadConfigOrExit(folder, 'yt eval')
+  const channel = config.channel?.id ?? DEFAULT_CHANNEL
+  const cardFile = join(dirname(channelPaths(config).ranks), 'scorecard.jsonl')
+  const readLines = (file) => (existsSync(file) ? readFileSync(file, 'utf8').split('\n').flatMap((l) => { try { return l.trim() ? [JSON.parse(l)] : [] } catch { return [] } }) : null)
+  if (!pos.length) {
+    const rows = readLines(cardFile) ?? []
+    console.log(formatCards(rows))
+  } else {
+    const roundsFile = join(folder, 'critic', 'rounds.jsonl')
+    let rounds = null
+    try { rounds = existsSync(roundsFile) ? parseStore(readFileSync(roundsFile, 'utf8')) : null } catch (e) { fail(e.message) }
+    let ranks = []
+    try { const f = channelPaths(config).ranks; ranks = existsSync(f) ? readRows(readFileSync(f, 'utf8')) : [] } catch (e) { fail(e.message) }
+    const reading = ranks.find((r) => r.label === '48h' && r.folder && basename(r.folder) === basename(folder) && Number.isFinite(r.views))
+    const scout = scoutDataFor(config)
+    const scores = (scout ? readLines(join(scout.dir, 'forecasts.jsonl')) ?? [] : []).filter((r) => r.type === 'score' && r.pitchId && r.pitchId === config.pitch?.id)
+    const best = scores.sort((a, b) => String(a.at).localeCompare(String(b.at))).pop()
+    const usage = usageOf(folder)
+    const row = cardRow({
+      video: basename(folder), channel, now: new Date(),
+      glitches: existsSync(join(folder, 'glitches.jsonl')) ? readGlitches(join(folder, 'glitches.jsonl')) : null,
+      timings: readLines(timingsFile(config)), rounds,
+      tokens: usage, times: usage?.times ?? null,
+      forecast: best ? { total: best.total, outlook: best.outlook ?? null, at: best.at } : null,
+      views48h: reading?.views ?? null,
+      history: readHistory(join(evalRoot(config), 'history.jsonl')),
+      lockedAt: locked,
+    })
+    mkdirSync(dirname(cardFile), { recursive: true })
+    appendFileSync(cardFile, `${JSON.stringify(row)}\n`)
+    console.log(formatCards([row]))
+    for (const [k, why] of Object.entries(row.why)) console.log(`  ${k}: null, ${why}`)
+    console.log(`appended to ${cardFile}`)
+  }
 } else {
-  fail(`usage: yt eval snapshot <name> --cut <file> --video <file> [--audio <dir>] [--ocr <file>] [--packaging <dir>] [--replace] | pipeline [<name>] [--full] [--accept "<why>"] | agents prepare|score|due | glitch [<video folder>] "<m:ss.s>" "<what>" [--owner "<words>"] [--rule <id>]`)
+  fail(`usage: yt eval snapshot <name> --cut <file> --video <file> [--audio <dir>] [--ocr <file>] [--packaging <dir>] [--replace] | pipeline [<name>] [--full] [--accept "<why>"] | agents prepare|score|due | glitch [<video folder>] "<m:ss.s>" "<what>" [--owner "<words>"] [--rule <id>] | card [<video folder>] [--locked <date>]`)
 }

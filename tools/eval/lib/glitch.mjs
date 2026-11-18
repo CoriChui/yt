@@ -1,5 +1,5 @@
 // The glitch log: <video folder>/glitches.jsonl, one row per glitch the owner found in a cut.
-import { existsSync, readFileSync } from 'node:fs'
+import { appendFileSync, existsSync, readFileSync } from 'node:fs'
 
 // m:ss.s or h:mm:ss.s, one decimal; seconds and minutes under 60 when an hour is given
 const M_SS = /^\d+:[0-5]\d\.\d$/
@@ -32,4 +32,10 @@ export function readGlitches(file) {
     }
   })
   return rows
+}
+
+/** Appends one row as its own line, even when the last line of the file has no newline. */
+export function appendGlitch(file, row) {
+  const text = existsSync(file) ? readFileSync(file, 'utf8') : ''
+  appendFileSync(file, `${text && !text.endsWith('\n') ? '\n' : ''}${JSON.stringify(row)}\n`)
 }
