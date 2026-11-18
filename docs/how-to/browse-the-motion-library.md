@@ -29,7 +29,15 @@ yt motion library
 
 It prints a link. Open it in the browser on this Mac. It works offline, listens on 127.0.0.1 only, and stops after 30 minutes with no use.
 
-(The page part of this how-to is finished with the page: chips, search, the strip, drag and drop, generate, save.)
+- The contact sheet shows every component as a film frame. The chips filter by category (pick several), and the search box finds a name. Press `/` to jump to it.
+- A preview plays only while you hover or focus a frame. With reduced motion on, it stays a still.
+- Click a frame to see it in the loupe on the right: the prompt piece, numbers, examples, the rule note, what it goes with and what it clashes with.
+- Drag a frame into the strip, or press its plus, or focus it and press A. Drag inside the strip to reorder. With a strip frame focused, Alt and the arrow keys move it and Delete takes it out.
+- Clashes show in red under the strip. They warn, they never block. The buttons next to them suggest pieces that go with what you have.
+- Pick the target and the length, then Generate prompt. Copy prompt gives the exact text `yt motion prompt` prints for the same recipe.
+- Save as recipe asks for a name and saves through the server. It then shows `yt motion use <id>` with a copy button. If the name is taken, it asks before it replaces the old one.
+- The saved recipes button opens the list. Click one to load it into the strip.
+- If a library file is broken, a small "problems" button shows the list. The page still works with the rest.
 
 ## The pieces behind it
 
