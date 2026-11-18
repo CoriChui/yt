@@ -4,7 +4,7 @@ import cron from 'node-cron';
 import { config, loadSecrets } from './config.js';
 import { runCatchUp, runDigest, runPass, runWeekly } from './run.js';
 import { seedChannels } from './yt/discovery.js';
-import { recordUnits, unitsUsedToday } from './yt/api.js';
+import { recordUnits, projectUnitsToday } from './yt/api.js';
 import { readFileSync } from 'node:fs';
 import { runScout } from './session/scout.js';
 import { addPitches } from './session/add.js';
@@ -228,7 +228,7 @@ async function session(): Promise<boolean> {
       console.log(hits.length
         ? hits.map((h) => `- ${h.views.toLocaleString('en-US')} views · ${h.channel}: ${h.title} · ${h.url}`).join('\n')
         : 'nothing in the last 30 days');
-      console.log(`YouTube units today ${unitsUsedToday()}`);
+      console.log(`YouTube units today ${projectUnitsToday()}`);
     });
     return true;
   }
@@ -250,7 +250,7 @@ async function exclusive(name: string, fn: () => Promise<unknown>): Promise<void
     console.error(`[scheduler] ${name} failed: ${e instanceof Error ? e.message : String(e)}`);
   } finally {
     busy = false;
-    console.log(`[scheduler] ${name} done in ${((Date.now() - t0) / 1000).toFixed(1)}s, YouTube units today ${unitsUsedToday()}`);
+    console.log(`[scheduler] ${name} done in ${((Date.now() - t0) / 1000).toFixed(1)}s, YouTube units today ${projectUnitsToday()}`);
   }
 }
 
@@ -262,7 +262,7 @@ async function main(): Promise<void> {
 
   if (has('--seed-channels')) {
     const n = await seedChannels(configFile('channels'), { force: has('--force') });
-    console.log(`wrote ${n} channels to ${configFile('channels')} (YouTube units today ${unitsUsedToday()})`);
+    console.log(`wrote ${n} channels to ${configFile('channels')} (YouTube units today ${projectUnitsToday()})`);
     return;
   }
   if (has('--once')) return exclusive('pass', () => runPass());

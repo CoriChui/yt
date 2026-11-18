@@ -16,7 +16,7 @@ describe('readConfig', () => {
 
   it('uses the spec defaults when env is empty', () => {
     const c = readConfig({});
-    expect(c.ytDailyBudget).toBe(5000);
+    expect(c.ytDailyBudget).toBe(10000);
     expect(c.digestMinRank).toBe(9);
     expect(c.dryRun).toBe(true);
   });

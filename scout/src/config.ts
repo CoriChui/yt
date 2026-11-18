@@ -34,7 +34,7 @@ export function readConfig(env: Env = process.env, argv: string[] = process.argv
   const tgToken = env.TELEGRAM_BOT_TOKEN ?? '';
   return {
     ytKey: env.YOUTUBE_API_KEY ?? '',
-    ytDailyBudget: num(env.YT_DAILY_BUDGET, 5000),
+    ytDailyBudget: num(env.YT_DAILY_BUDGET, 10000),
     tgToken,
     tgChatId: env.TELEGRAM_GROUP_CHAT_ID ?? '',
     tgThreadId: env.TELEGRAM_THREAD_ID ?? '',
