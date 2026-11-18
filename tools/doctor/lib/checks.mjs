@@ -3,7 +3,7 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { dirname, join, sep } from 'node:path'
-import { scoutDataFor } from '../../core/lib/channel.mjs'
+import { DEFAULT_CHANNEL, scoutDataFor } from '../../core/lib/channel.mjs'
 import { draftVoiceProblems } from '../../core/lib/draft-voice.mjs'
 import { hasRulesImport } from '../../channel/lib/link.mjs'
 import { findBannedWord } from '../../core/lib/text-rules.mjs'
@@ -256,7 +256,7 @@ export function scoutState(config, { exists = existsSync, run = execFileSync } =
 // The channel's analytics, before the first upload: the reach reports reach back only 30 days from the day the
 // report job was made, so the job has to exist first. state: the scout's analytics_status and reach_job_id,
 // or null when there is no scout database.
-export function checkAnalytics(state, channel = 'agent-devlog') {
+export function checkAnalytics(state, channel = DEFAULT_CHANNEL) {
   const fix = `yt scout --channel ${channel} auth-youtube   (signs in to the channel and makes the reach report job)`
   if (!state) return warn('analytics', 'no scout database, so analytics is not connected', fix)
   if (state.analytics_status && state.analytics_status !== 'ok' && state.analytics_status !== 'not connected') return warn('analytics', `the last pull failed: ${state.analytics_status}`, fix)
