@@ -1,0 +1,1 @@
+{ "id": "hook-1", "kind": "hook", "record": { "file": "record.txt", "date": "2000-01-01" }, "inputs": ["candidates.json"], "expect": { "pick": "The toy that broke", "within": 2 } }

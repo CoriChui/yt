@@ -1,0 +1,1 @@
+{ "id": "packaging-1", "kind": "packaging", "record": { "file": "record.txt", "date": "2000-01-01" }, "inputs": ["candidates.json"], "expect": { "pick": "Toy Test", "field": "title", "within": 3 } }

@@ -31,6 +31,7 @@ import path from 'node:path';
 import { envelopeExpr, musicEnvelope } from '../../audio/lib/music-duck.mjs';
 import { MUSIC_DEFAULTS } from '../../audio/lib/music-library.mjs';
 import { frames } from './fcpxml.mjs';
+import { capThreads } from '../../core/lib/ffthreads.mjs';
 
 /**
  * Checks the cut list's music cues. Returns [{src, from, to, gain, fadeIn, fadeOut, inSec, underVoice, dynamic?, inContinue?}]
@@ -158,7 +159,7 @@ export function renderBed(placed, files, totalSec, out, curves) {
   const args = ['-v', 'error', '-y'];
   for (const p of placed) args.push('-i', files[p.src]);
   args.push('-filter_complex', bedFilter(placed, totalSec, curves), '-map', '[bed]', '-c:a', 'pcm_s16le', '-ar', '48000', `${out}.part.wav`);
-  const r = spawnSync('ffmpeg', args, { encoding: 'utf8' });
+  const r = spawnSync('ffmpeg', capThreads(args), { encoding: 'utf8' });
   if (r.status !== 0) throw new Error(`ffmpeg (music bed): ${(r.stderr || '').trim().split('\n').slice(-3).join('\n')}`);
   fs.renameSync(`${out}.part.wav`, out);
   return out;
@@ -278,7 +279,7 @@ export function musicClips(cut, placed, { mode = 'baked', form = 'db', speech = 
     const out = path.join(outDir, `${path.basename(file, path.extname(file))}-${hash}.wav`);
     if (!fs.existsSync(out)) {
       const part = `${out}.part.wav`;
-      const r = spawnSync('ffmpeg', ['-v', 'error', '-y', '-i', file, '-filter_complex', `[0:a]${chain}[m]`, '-map', '[m]', '-c:a', 'pcm_s24le', '-ar', '48000', '-ac', '2', part], { encoding: 'utf8' });
+      const r = spawnSync('ffmpeg', capThreads(['-v', 'error', '-y', '-i', file, '-filter_complex', `[0:a]${chain}[m]`, '-map', '[m]', '-c:a', 'pcm_s24le', '-ar', '48000', '-ac', '2', part]), { encoding: 'utf8' });
       if (r.error || r.status !== 0) throw new Error(`ffmpeg (music cue ${i + 1}): ${(r.stderr || String(r.error)).trim().split('\n').slice(-3).join('\n')}`);
       fs.renameSync(part, out);
     }
