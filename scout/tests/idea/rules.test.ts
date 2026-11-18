@@ -103,6 +103,15 @@ describe('the judge brief', () => {
     const bad = { idea: idea({ title: 'AI plays Snake' }) } as unknown as Evidence;
     expect(renderBrief(bad, loadIdeaConfig(), { profile: PROFILE })).toContain('- R35: title "AI plays Snake" opens with AI as the headline');
   });
+  it('gives the grade scale and the refs this evidence allows', () => {
+    const withStats = { idea: idea(), stats: { medianViews: 1 } } as unknown as Evidence;
+    const brief = renderBrief(withStats, loadIdeaConfig(), { profile: PROFILE });
+    expect(brief).toContain('1 (very weak) to 5 (very strong)');
+    expect(brief).toContain('"entertaining": 3');
+    expect(brief).toContain('`effortDays`');
+    expect(brief).toContain('`stats.medianViews`');
+    expect(brief).toContain('not a path into a field');
+  });
   it('refuses to write without a channel profile', () => {
     expect(() => renderBrief(ev, loadIdeaConfig(), { profile: null })).toThrow(/no profile\.md/);
   });

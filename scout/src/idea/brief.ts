@@ -77,7 +77,7 @@ export function renderBrief(e: Evidence, cfg: IdeaConfig, o: { profile?: string 
       impact: { score: 0, why: '...', refs: ['c:<id>'] },
       feasibility: { score: 0, why: '...', refs: ['effortDays'], pass: true },
       stranger: { line: 'Three AIs build the same game. One cheats.', checks: Object.fromEntries(keys.map((k) => [k, { pass: true, why: '...', refs: ['...'] }])) },
-      grades: { entertaining: 1, useful: 1, trendy: 1 },
+      grades: { entertaining: 3, useful: 3, trendy: 3 },
       rulesOk: true,
       rulesApplied: ['R1', 'R4'],
       strong: '...', risk: '...', better: '...',
@@ -90,7 +90,8 @@ export function renderBrief(e: Evidence, cfg: IdeaConfig, o: { profile?: string 
     `- Stranger test: \`line\` is the idea in one sentence for someone who has never opened a terminal, at most ${cfg.stranger.maxWords} words, none of: ${cfg.stranger.jargon.join(', ')}. Write exactly these checks and no others: ${keys.join(', ')}.`,
     ...keys.map((k) => `  - ${k}: ${STRANGER_HELP[k]}`),
     '  Any failed check makes the verdict at best "change". Each check needs a why and at least one ref.',
-    '- Every score and every stranger check cites at least one ref from the evidence: `o:<video id>`, `q:<suggestion or search>`, `c:<ask id>`, a signal id or url, a made-video url, an idea field (`effortDays`, `searches`), `stats.<field>`, `outlook` or `channel.md`. idea-score refuses any other ref.',
+    '- `grades`: entertaining, useful and trendy, each a whole number from 1 (very weak) to 5 (very strong). Never 0, and never 0 or 1 as no or yes.',
+    `- Every score and every stranger check cites at least one ref from the evidence: \`o:<video id>\`, \`q:<suggestion or search>\`, \`c:<ask id>\`, a signal id or url, a made-video url, \`outlook\`, \`channel.md\`, an idea field (${Object.keys(e.idea ?? {}).map((k) => `\`${k}\``).join(', ')})${Object.keys(e.stats ?? {}).length ? ` or a stats field (${Object.keys(e.stats ?? {}).map((k) => `\`stats.${k}\``).join(', ')})` : ''}. A ref is one of these names exactly, not a path into a field (\`pitch.build\`, \`idea.package.title\`) and not a part of judge.json (\`stranger.line\`). idea-score refuses any other ref.`,
     `- \`rulesApplied\`: the Idea rule ids you applied (${section.rules.map((r) => r.id).join(', ')}). \`rulesOk\` can be true only when this list is there. A broken channel rule or a broken Idea rule sets \`rulesOk: false\` and \`ruleBroken\`.`,
     '',
   ].join('\n');
