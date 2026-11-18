@@ -36,7 +36,7 @@ Read the channel's voice file first: `yt channel path voice` prints `voice.md` (
    - Designed shots are redrawn from their data, never ported from the long video. Card and Lines are not offered.
    - Footage may reach past the long cut's seconds into a real recording of the same moment, in real order, with `reach: { "moment": "<one line>" }` on the beat.
 
-4. **The motion list.** Write `shorts/<name>/motion.json`: one `Short` shot, its pieces per beat with times from the beat's start, and the key phrases as `type` lines. The look comes from `shorts.style`. Run `yt cut focus shorts/<name>/cut.json` first so every footage beat has its vertical render. `yt build` then renders the Short scene itself (the `short-render` step, once per build, kept when current); to make or refresh it alone: `yt motion render shorts/<name>/motion.json --only <shot name>`.
+4. **The motion list.** Start a fresh motion designer agent (`yt:motion-designer`) to write `shorts/<name>/motion.json`: one `Short` shot, its pieces per beat with times from the beat's start, and the key phrases as `type` lines. The look comes from `shorts.style`. Run `yt cut focus shorts/<name>/cut.json` first so every footage beat has its vertical render. `yt build` then renders the Short scene itself (the `short-render` step, once per build, kept when current); to make or refresh it alone: `yt motion render shorts/<name>/motion.json --only <shot name>`.
 
 5. **Self-checks, before the owner sees anything.**
    - `yt cut lint shorts/<name>/cut.json` with no errors.
@@ -60,7 +60,7 @@ In order. Each needs a named yes, recorded with the owner's words.
 4. Each Short's storyboard: the strip and the beat list of step 6.
 5. The hook takes, in the booth.
 6. The look check on the phone: `review.mp4` of step 7. Art call: the entrance, the type sizes, the word slot, the colours.
-7. Each Short's timeline in Resolve. Notes go through the usual editor round (`/yt:build`).
+7. Each Short's timeline in Resolve. Notes go through the usual round (`/yt:build`): the editor for the cut, the motion designer for the motion.
 8. Packaging per Short: title, Reels caption, tags, question, cover.
 9. Posting, by the owner, after the long video is public.
 

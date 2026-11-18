@@ -15,7 +15,7 @@ The tools: `yt cut qa [--changed | --beats 3,5] [--gate]` writes `<output>/qa/<c
 
 1. **Locate by time, not number.** The owner gives timeline times. Map the time to the beat in the cut list. If the beat has no such element, find the one that does and say which one you took.
 2. **Ask why QA missed it.** Run `yt cut qa --beats <n>` first. If a rule fired and was waived or ignored, that is the bug. If no rule covers it, the missing rule is part of the fix.
-3. **Fix the cause, not the instance.** One leaked path means the pattern list is incomplete; one blinking label means the drawing code has a state bug other shots share.
+3. **Fix the cause, not the instance.** If the cause is in a motion scene or `motion.json`, report it with the timeline time and cause: the lead sends the motion designer. QA fixes only its own rules and tests. One leaked path means the pattern list is incomplete; one blinking label means the drawing code has a state bug other shots share.
 4. **Add the rule.** A deterministic check plus a test that fails on the old render or plan. Confirm it fires on the real example before the fix lands (keep a copy of the old render).
 5. **Re-render only what changed**, then `yt build`.
 6. **Look.** Pull frames across the whole changed beat (every 0.25 s around the problem) and view them.

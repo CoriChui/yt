@@ -1,6 +1,6 @@
 # Make a motion scene
 
-A designed beat looks right when it is built from the kit and a real reference, not invented from a text note. Start from the idea, not from a liked shot: [design-a-motion-shot.md](design-a-motion-shot.md) comes first (one-sentence idea, three visual ideas, one picked with a reason, the hero, then motion). This page is the order of work and the brief to hand to the editor agent. The numbers and the rules are in `skills/motion-craft/` (load it first). The scenes and their props are in [render-motion-graphics.md](render-motion-graphics.md).
+A designed beat looks right when it is built from the kit and a real reference, not invented from a text note. Start from the idea, not from a liked shot: [design-a-motion-shot.md](design-a-motion-shot.md) comes first (one-sentence idea, three visual ideas, one picked with a reason, the hero, then motion). This page is the order of work and the brief to hand to the motion designer agent. The numbers and the rules are in `skills/motion-craft/` (load it first). The scenes and their props are in [render-motion-graphics.md](render-motion-graphics.md).
 
 ## Order of work
 
@@ -84,7 +84,7 @@ HyperFrames runs its own ffmpeg with `-threads` set to every core. Our renders p
 
 The guard reads the command line. It can't see a call hidden in an interpreter string (`node -e "..."` that builds the command at run time), inside a script file, or in a command name made at run time. Don't write one: the renderer in `tools/motion/lib/hf.mjs` is the only caller.
 
-## Brief for the editor agent
+## Brief for the motion designer agent
 
 Copy it, fill the angle brackets, send it. End it with the last line, always.
 
