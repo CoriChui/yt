@@ -17,15 +17,16 @@ export function glitchRow({ time, what, owner, rule, now = new Date() }) {
   return row
 }
 
-/** Every row, oldest first. A missing file is []. A bad line is skipped with a warning on stderr. */
+/** Every row, oldest first. A missing file is []. A bad line (not JSON, not an object, or without a text time and what) is skipped with a warning on stderr. */
 export function readGlitches(file) {
   if (!existsSync(file)) return []
   const rows = []
-  readFileSync(file, 'utf8').split('\n').forEach((line, i) => {
+  readFileSync(file, 'utf8').replace(/^\uFEFF/, '').split('\n').forEach((line, i) => {
     if (!line.trim()) return
     try {
       const r = JSON.parse(line)
       if (!r || typeof r !== 'object' || Array.isArray(r)) throw new Error('not an object')
+      if (typeof r.time !== 'string' || typeof r.what !== 'string') throw new Error('no time or what')
       rows.push(r)
     } catch {
       console.error(`yt eval: skipped line ${i + 1} of ${file}: not a glitch row`)

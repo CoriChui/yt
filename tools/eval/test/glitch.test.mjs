@@ -98,3 +98,84 @@ test('a rule that is not a rule id is refused and nothing is written', () => {
   assert.match(r.stderr, /^yt eval: --rule/)
   assert.equal(fs.existsSync(path.join(dir, 'glitches.jsonl')), false)
 })
+
+const quiet = (fn) => {
+  const warn = []
+  const orig = console.error
+  console.error = (m) => warn.push(m)
+  try { return { value: fn(), warn } } finally { console.error = orig }
+}
+const ROW = '{"at":"a","time":"0:01.0","what":"w"}'
+
+test('readGlitches: an empty or blank file is an empty list with no warning', () => {
+  const f = path.join(tmp(), 'glitches.jsonl')
+  fs.writeFileSync(f, '')
+  assert.deepEqual(quiet(() => readGlitches(f)), { value: [], warn: [] })
+  fs.writeFileSync(f, '\n  \n\n')
+  assert.deepEqual(quiet(() => readGlitches(f)), { value: [], warn: [] })
+})
+
+test('readGlitches: lines that are valid JSON but not a glitch row are skipped, with their line number', () => {
+  const f = path.join(tmp(), 'glitches.jsonl')
+  fs.writeFileSync(f, ['null', '5', '"text"', '{}', '{"time":"0:01.0"}', '{"what":"w"}', '{"time":1,"what":"w"}', ROW, ''].join('\n'))
+  const { value, warn } = quiet(() => readGlitches(f))
+  assert.equal(value.length, 1)
+  assert.equal(warn.length, 7)
+  assert.match(warn[0], /line 1 of/)
+  assert.match(warn[6], /line 7 of/)
+})
+
+test('readGlitches: a file with Windows line ends or a byte order mark still reads', () => {
+  const f = path.join(tmp(), 'glitches.jsonl')
+  fs.writeFileSync(f, `﻿${ROW}\r\n${ROW}\r\n`)
+  assert.deepEqual(quiet(() => readGlitches(f)), { value: [JSON.parse(ROW), JSON.parse(ROW)], warn: [] })
+})
+
+test('readGlitches: a file with no trailing newline reads its last row', () => {
+  const f = path.join(tmp(), 'glitches.jsonl')
+  fs.writeFileSync(f, `${ROW}\n${ROW}`)
+  assert.equal(readGlitches(f).length, 2)
+})
+
+test('the same glitch logged twice is two rows (the log is a record, nothing is merged)', () => {
+  const dir = project()
+  for (let i = 0; i < 2; i++) assert.equal(run(dir, ['glitch', '0:12.3', 'flicker']).status, 0)
+  assert.equal(readGlitches(path.join(dir, 'glitches.jsonl')).length, 2)
+})
+
+test('an empty or blank "what" is refused and nothing is written', () => {
+  const dir = project()
+  for (const what of ['', '   ']) {
+    const r = run(dir, ['glitch', '0:12.3', what])
+    assert.equal(r.status, 1)
+    assert.match(r.stderr, /^yt eval: say what/)
+  }
+  assert.equal(fs.existsSync(path.join(dir, 'glitches.jsonl')), false)
+})
+
+test('wrong argument shapes are refused and nothing is written', () => {
+  const dir = project()
+  const cases = [
+    ['glitch'],
+    ['glitch', '0:12.3'],
+    ['glitch', dir, '0:12.3', 'a', 'extra'],
+    ['glitch', '0:12.3', 'flicker', '--owner'],
+    ['glitch', '0:12.3', 'flicker', '--rule'],
+    ['glitch', '0:12.3', 'flicker', '--bogus'],
+  ]
+  for (const args of cases) {
+    const r = run(dir, args)
+    assert.equal(r.status, 1, args.join(' '))
+    assert.match(r.stderr, /^yt eval: /)
+  }
+  const notVideo = run(dir, ['glitch', tmp(), '0:12.3', 'x'])
+  assert.equal(notVideo.status, 1)
+  assert.match(notVideo.stderr, /not a video folder/)
+  assert.equal(fs.existsSync(path.join(dir, 'glitches.jsonl')), false)
+})
+
+test('an empty --owner string is kept as an empty string', () => {
+  const dir = project()
+  assert.equal(run(dir, ['glitch', '0:12.3', 'flicker', '--owner', '']).status, 0)
+  assert.equal(readGlitches(path.join(dir, 'glitches.jsonl'))[0].owner, '')
+})
