@@ -1,0 +1,34 @@
+{
+  "id": "screen-glow-vignette-sharpen",
+  "cat": "light-grade",
+  "name": "Glow, vignette, sharpen",
+  "desc": "Light finishing touches some screen tools offer. Use a faint glow behind one hero object only.",
+  "piece": "Faint glow behind the window; no sourced values for glow, vignette or sharpen.",
+  "numbers": [
+    {
+      "v": "glow, vignette and sharpen values",
+      "src": "none in the sources",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Effects",
+      "ref": "Openscreen (mintlify.com/siddharthvaddem/openscreen/features/effects)"
+    }
+  ],
+  "preview": {
+    "kind": "screen",
+    "params": {
+      "scene": "glow",
+      "ms": 1000
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Glow only faint behind one hero object, and it never drifts.",
+  "goes": [],
+  "clashes": {},
+  "tags": [
+    "screen"
+  ]
+}

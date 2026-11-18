@@ -1,0 +1,46 @@
+{
+  "id": "zoom-spring-settle",
+  "cat": "camera",
+  "name": "Zoom spring settle",
+  "desc": "The zoom eases in on a spring that nearly settles without a bounce, so it lands and stays still.",
+  "piece": "Zoom spring stiffness 205, damping 33.3, mass 1.5.",
+  "numbers": [
+    {
+      "v": "stiffness 205, damping 33.3, mass 1.5",
+      "src": "Cap (github.com/CapSoftware/Cap, crates/project/src/configuration.rs)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "focused preset 300 / 6.75 / 120 (a port, not the app)",
+      "src": "Screen-Studio-Effects (github.com/pythonlearner1025/Screen-Studio-Effects)",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Spring defaults",
+      "ref": "Cap"
+    },
+    {
+      "label": "Focused preset port",
+      "ref": "Screen-Studio-Effects"
+    }
+  ],
+  "preview": {
+    "kind": "screen",
+    "params": {
+      "scene": "spring",
+      "ms": 800,
+      "amount": 200
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Spring and timing values come from app defaults. Run an eyes-on test before calling it channel-ready.",
+  "goes": [
+    "punch-in-2x"
+  ],
+  "clashes": {},
+  "tags": [
+    "screen"
+  ]
+}

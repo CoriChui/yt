@@ -1,0 +1,39 @@
+{
+  "id": "shorts-caption",
+  "cat": "type",
+  "name": "Shorts-scale caption",
+  "desc": "A caption sized for a 1080 by 1920 Short.",
+  "piece": "Caption 60 to 75 px at 1080 by 1920, start at 65 px.",
+  "numbers": [
+    {
+      "v": "60 to 75 px at 1080 by 1920, 65 px start (sources disagree)",
+      "src": "Blitzcut caption size guide (blitzcutai.com/blog/best-caption-size-youtube-shorts-2026)",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "16:9 caption: 26 px glyph extent (3.6 percent of frame height), 42 percent of frame width, one line, karaoke style (spoken word white, rest grey) on a dark pill (aJ2P9i3tBRk at 23.0 s); one case",
+      "src": "frame-by-frame study of 7 screen videos (screen_frame_measurements.md): Alex Finn",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Best caption size for Shorts",
+      "ref": "Blitzcut"
+    }
+  ],
+  "preview": {
+    "kind": "screen",
+    "params": {
+      "scene": "caption",
+      "ms": 300
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "The zero to three words rule: a caption of more than three words breaks it.",
+  "goes": [],
+  "clashes": {},
+  "tags": [
+    "screen"
+  ]
+}

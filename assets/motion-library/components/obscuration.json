@@ -25,8 +25,5 @@
   "goes": [
     "overlay-scale-back"
   ],
-  "clashes": {},
-  "tags": [
-    "screen"
-  ]
+  "clashes": {}
 }

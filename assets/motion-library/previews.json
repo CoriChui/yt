@@ -81,6 +81,15 @@
         "guide": { "type": "enum", "values": ["none", "thirds", "center", "symmetry", "frame", "lines", "space"], "optional": true }
       }
     },
+    "screen": {
+      "draw": "A dark terminal window on a backdrop, for the moves and overlays of screen recordings. scene picks the picture. punch zooms to amount percent on one line and holds; line zooms to amount percent and centres one line of real text; spring settles the same zoom with a spring that barely overshoots; soft uses a fast-start, long-tail curve; blur adds motion blur while the zoom moves; locked holds the zoom while a cursor wanders and a dashed safe zone is drawn. ms is the length of each move (or the delay, for idle, and the length of the effect for the overlays). frame shows the window with rounded corners (amount is the radius in px at preview size); shadow shows its soft shadow (amount is percent); device puts it in a device bezel; glow puts a faint glow behind it; setup shows a large-font window and a small phone check. cursor is a smoothed cursor path; idle is a cursor that hides after ms; ripple is a click ring; highlight dims all but one line; patch covers one line with a solid patch (blur true shows a blurred line instead); keys shows two key caps; heading shows a heading card; caption shows a caption bar; webcam puts a round bubble in a corner; box outlines one line; keyword puts one big word over the window; cutaway holds the window, cuts to a plain frame with a word for ms, then back. ladder, speedup and cadence draw a timeline strip (speed steps, a mild speed-up, and few cuts against many). bitrate draws two bars.",
+      "params": {
+        "scene": { "type": "enum", "values": ["punch", "line", "spring", "soft", "blur", "locked", "frame", "shadow", "device", "glow", "setup", "cursor", "idle", "ripple", "highlight", "patch", "keys", "heading", "caption", "webcam", "box", "keyword", "cutaway", "ladder", "speedup", "cadence", "bitrate"] },
+        "ms": { "type": "int", "min": 100, "max": 4000 },
+        "amount": { "type": "number", "min": 0, "max": 500, "optional": true },
+        "blur": { "type": "bool", "optional": true }
+      }
+    },
     "grade": {
       "draw": "A fixed picture (a gradient scene with a bright point and a skin-tone shape) with the grade applied: saturation and contrast are multipliers (1 is unchanged), tint is a colour pushed into the shadows (null for none), grain, vignette and halation run 0 to 1. Static.",
       "params": {

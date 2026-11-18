@@ -1,0 +1,44 @@
+{
+  "id": "master-loudness",
+  "cat": "sound",
+  "name": "Master loudness",
+  "desc": "The loudness the finished video is mixed to.",
+  "piece": "-14 LUFS integrated, -1 dBTP; 4 of 7 measured channels sit near -14 to -16.",
+  "numbers": [
+    {
+      "v": "-14 LUFS integrated, -1 dBTP",
+      "src": "pixflow (pixflow.net/blog/audio-mixing-premiere-pro)",
+      "tag": "UNVERIFIED"
+    },
+    {
+      "v": "4 of 7 measured near -14 to -16",
+      "src": "seven-video channel study",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Audio mixing",
+      "ref": "pixflow"
+    },
+    {
+      "label": "Seven-video channel study",
+      "ref": "screen recording research report"
+    }
+  ],
+  "preview": {
+    "kind": "sound",
+    "params": {
+      "shape": "tone",
+      "cues": [],
+      "db": -14
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [],
+  "clashes": {},
+  "tags": [
+    "screen"
+  ]
+}

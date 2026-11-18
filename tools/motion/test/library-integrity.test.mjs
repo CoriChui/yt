@@ -72,3 +72,47 @@ test('tags are lower-case words and variants have no repeats', () => {
     assert.equal(new Set(v).size, v.length, `${c.id}: repeated variant`)
   }
 })
+
+const SCREEN_IDS = {
+  camera: ['punch-in-2x', 'zoom-to-line', 'zoom-spring-settle', 'locked-zoom-target', 'zoom-soft-curve', 'two-step-punch-in'],
+  lens: ['rounded-window-frame', 'soft-window-shadow', 'zoom-motion-blur', 'device-frame', 'webcam-bubble'],
+  transition: ['hard-cut', 'idle-cap-speed-ladder', 'dead-time-speed-up', 'screen-cut-cadence', 'held-screen-cutaway'],
+  animation: ['smoothed-cursor', 'idle-cursor-hide', 'click-ripple', 'highlight-mask', 'solid-privacy-patch', 'blur-pixelate-mask', 'keystroke-display', 'highlight-box'],
+  type: ['zoomed-pull-quote', 'heading-card', 'shorts-caption', 'big-keyword-overlay'],
+  style: ['recording-setup', 'saved-backdrop-preset'],
+  'light-grade': ['upload-bitrate-target', 'screen-glow-vignette-sharpen'],
+  sound: ['result-click-tone', 'auto-click-sound', 'zoom-whoosh', 'screen-music-bed', 'master-loudness', 'typing-tick'],
+}
+
+test('the screen recording components exist in their categories, tagged screen, and every category shows some', () => {
+  const byId = new Map(raw.map((r) => [r.c.id, r.c]))
+  const { components } = loadCatalog(dir)
+  for (const [cat, ids] of Object.entries(SCREEN_IDS)) {
+    for (const id of ids) {
+      const c = byId.get(id)
+      assert.ok(c, `${id} is missing`)
+      assert.equal(c.cat, cat, id)
+      assert.ok(c.tags.includes('screen'), `${id} is not tagged screen`)
+    }
+    // the chip filters by tag, so each category has components it would show
+    assert.ok(components.filter((c) => c.cat === cat && c.tags.includes('screen')).length >= ids.length, cat)
+  }
+})
+
+test('the screen components that break a channel rule warn and name the rule', () => {
+  const byId = new Map(raw.map((r) => [r.c.id, r.c]))
+  const rules = {
+    'auto-click-sound': /story moments/i, 'zoom-whoosh': /story moment/i, 'click-ripple': /one colour/i, 'keystroke-display': /label chip/i,
+    'locked-zoom-target': /idle drift/i, 'blur-pixelate-mask': /privacy/i, 'typing-tick': /typing tick/i, 'shorts-caption': /three words/i, 'punch-in-2x': /transition budget/i, 'big-keyword-overlay': /three words/i, 'webcam-bubble': /face/i, 'two-step-punch-in': /transition budget|cause/i, 'held-screen-cutaway': /face/i,
+  }
+  for (const [id, re] of Object.entries(rules)) {
+    assert.equal(byId.get(id).rule, 'warn', id)
+    assert.match(byId.get(id).ruleNote, re, id)
+  }
+})
+
+test('UI design looks are not tagged screen, and the spotlight note says no dim was measured', () => {
+  const byId = new Map(raw.map((r) => [r.c.id, r.c]))
+  for (const id of ['bento-grid', 'glassmorphism', 'neumorphism', 'skeleton-loader']) assert.ok(!(byId.get(id).tags ?? []).includes('screen'), id)
+  assert.match(byId.get('highlight-mask').ruleNote ?? '', /no dim|not measured/i)
+})

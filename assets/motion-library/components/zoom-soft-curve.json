@@ -1,0 +1,44 @@
+{
+  "id": "zoom-soft-curve",
+  "cat": "camera",
+  "name": "Zoom soft curve",
+  "desc": "A fast start with a long, quiet tail, so the zoom feels like it glides to rest.",
+  "piece": "Zoom curve cubic-bezier(0.16, 1, 0.3, 1), 600 ms in and 200 ms out.",
+  "numbers": [
+    {
+      "v": "cubic-bezier(0.16, 1, 0.3, 1), 600 ms in, 200 ms out (example)",
+      "src": "dev.to, how I built a GPU-accelerated zoom engine for screen recording (dev.to/mathisdev7)",
+      "tag": "OPINION"
+    },
+    {
+      "v": "slow start, fast middle, slow end (6q8joS_592k, 42.1 to 45.1 s, per-frame scale list); 1.9 s in and 1.75 to 3.4 s out at 10 to 90 percent; the 600 ms in and 200 ms out example is not seen",
+      "src": "frame-by-frame study of 7 screen videos (screen_frame_measurements.md): ease shape",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Zoom engine write-up",
+      "ref": "dev.to"
+    }
+  ],
+  "preview": {
+    "kind": "screen",
+    "params": {
+      "scene": "soft",
+      "ms": 600,
+      "amount": 200
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "An example curve from one write-up, not a measured default.",
+  "goes": [
+    "punch-in-2x"
+  ],
+  "clashes": {
+    "zoom-spring-settle": "Two zoom curves. Pick one."
+  },
+  "tags": [
+    "screen"
+  ]
+}

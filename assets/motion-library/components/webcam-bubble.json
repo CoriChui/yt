@@ -1,0 +1,49 @@
+{
+  "id": "webcam-bubble",
+  "cat": "lens",
+  "name": "Webcam bubble",
+  "desc": "A face camera sits in a circle or box on the screen footage. It does not scale when the screen zooms.",
+  "piece": "Webcam circle about 24 percent of frame height with a ring, in a window corner.",
+  "numbers": [
+    {
+      "v": "circle about 170 px (23.6 percent of height) with a white ring in the window corner (6q8joS_592k at 42.0 s); the webcam does not scale when the screen zooms (6q8joS_592k at 41.5 to 45.5 s, GUgxx6fMiR8 at 87.5 to 88.5 s)",
+      "src": "frame-by-frame study of 7 screen videos (screen_frame_measurements.md): Mikey No Code",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "circle about 260 px (36 percent of height) with an orange ring (GUgxx6fMiR8 at 110.0 s), by eye",
+      "src": "frame-by-frame study of 7 screen videos (screen_frame_measurements.md)",
+      "tag": "UNVERIFIED"
+    },
+    {
+      "v": "rounded rectangle 260 by 465 px (64 percent of height) beside the screen (aJ2P9i3tBRk at 23.0 s), by eye",
+      "src": "frame-by-frame study of 7 screen videos (screen_frame_measurements.md)",
+      "tag": "UNVERIFIED"
+    },
+    {
+      "v": "circle about 200 px, bottom right (5hyRBuW560c at 60.0 s), by eye; seen in 4 of 7 videos",
+      "src": "frame-by-frame study of 7 screen videos (screen_frame_measurements.md)",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Webcam circle",
+      "ref": "frame-by-frame study, 6q8joS_592k"
+    }
+  ],
+  "preview": {
+    "kind": "screen",
+    "params": {
+      "scene": "webcam",
+      "ms": 1000
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "It shows a face, which the channel bans (privacy rule: no face). Use the numbers as a size reference only.",
+  "goes": [],
+  "clashes": {},
+  "tags": [
+    "screen"
+  ]
+}

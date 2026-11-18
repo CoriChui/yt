@@ -39,7 +39,7 @@ test('the 24 seed components are all still there', () => {
 test('every preview in the catalog uses a kind and params that previews.json describes', () => {
   const previews = loadPreviews(real)
   const kinds = Object.keys(previews.kinds)
-  assert.ok(kinds.length <= 12)
+  assert.ok(kinds.length <= 13)
   const { components } = loadCatalog(real)
   assert.deepEqual(new Set(components.map((c) => c.preview.kind)), new Set(kinds))
 })

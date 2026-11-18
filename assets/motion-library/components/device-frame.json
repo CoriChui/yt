@@ -1,0 +1,36 @@
+{
+  "id": "device-frame",
+  "cat": "lens",
+  "name": "Device frame",
+  "desc": "The recording sits inside a laptop or phone frame.",
+  "piece": "Recording inside a plain device frame; used in 7 to 10 of 40 to 60 marketing UI videos.",
+  "numbers": [
+    {
+      "v": "used in 7 to 10 of 40 to 60 videos (marketing UI)",
+      "src": "ADVIDS, UI animation motion design trends (advids.co)",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "UI animation trends",
+      "ref": "ADVIDS"
+    }
+  ],
+  "preview": {
+    "kind": "screen",
+    "params": {
+      "scene": "device",
+      "ms": 1000
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "The frame is part of the picture, not a label chip. Keep one backdrop for the video.",
+  "goes": [
+    "rounded-window-frame"
+  ],
+  "clashes": {},
+  "tags": [
+    "screen"
+  ]
+}

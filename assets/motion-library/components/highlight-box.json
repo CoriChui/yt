@@ -1,0 +1,46 @@
+{
+  "id": "highlight-box",
+  "cat": "animation",
+  "name": "Highlight box",
+  "desc": "A plain rectangle in one accent colour around the line or option the viewer should look at.",
+  "piece": "Square-cornered rectangle, #FF7800, 8 px core with a 4 px glow, fade in under 0.125 s, visible 2.3 s.",
+  "numbers": [
+    {
+      "v": "#FF7800, 8 px solid core (about 1.1 percent of height, 1.4 with edge), 4 px glow, fade in under 0.125 s, visible 2.3 s, padding about 1 percent (GUgxx6fMiR8 at 109.6 to 111.9 s)",
+      "src": "frame-by-frame study of 7 screen videos (screen_frame_measurements.md): Tech With Tim",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "#FFC900, 4 to 5 px (0.6 to 0.7 percent), no glow (IuyVVtr1uhY at 78.0 s)",
+      "src": "frame-by-frame study of 7 screen videos (screen_frame_measurements.md): Programming with Mosh",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Orange box around a line",
+      "ref": "frame-by-frame study, GUgxx6fMiR8"
+    },
+    {
+      "label": "Yellow box around an option",
+      "ref": "frame-by-frame study, IuyVVtr1uhY"
+    }
+  ],
+  "preview": {
+    "kind": "screen",
+    "params": {
+      "scene": "box",
+      "ms": 125
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Use the same accent as the ripple and the arrow, one colour for look here. Seen in 2 of 7 videos.",
+  "goes": [
+    "click-ripple",
+    "highlight-mask"
+  ],
+  "clashes": {},
+  "tags": [
+    "screen"
+  ]
+}

@@ -35,8 +35,5 @@
   "goes": [
     "grid-reveal"
   ],
-  "clashes": {},
-  "tags": [
-    "screen"
-  ]
+  "clashes": {}
 }

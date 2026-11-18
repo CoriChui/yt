@@ -1,0 +1,42 @@
+{
+  "id": "zoom-whoosh",
+  "cat": "sound",
+  "name": "Zoom whoosh",
+  "desc": "A whoosh that peaks on the main acceleration of the zoom.",
+  "piece": "Whoosh peak on the main acceleration of the zoom.",
+  "numbers": [
+    {
+      "v": "peak on the main acceleration; decorative whooshes add little",
+      "src": "open-design sound guide (open-design.ai/blog/sound-design-product-videos)",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "level versus voice",
+      "src": "no sourced level",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Sound for product videos",
+      "ref": "open-design sound guide"
+    }
+  ],
+  "preview": {
+    "kind": "sound",
+    "params": {
+      "shape": "whoosh",
+      "cues": [
+        0.8
+      ],
+      "db": -12
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "A whoosh on every zoom is not a story moment. Only when the zoom is a deliberate transition.",
+  "goes": [],
+  "clashes": {},
+  "tags": [
+    "screen"
+  ]
+}

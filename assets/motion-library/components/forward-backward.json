@@ -34,8 +34,5 @@
   "goes": [
     "container-transform"
   ],
-  "clashes": {},
-  "tags": [
-    "screen"
-  ]
+  "clashes": {}
 }

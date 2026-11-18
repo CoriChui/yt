@@ -43,7 +43,7 @@
       "additionalProperties": false,
       "required": ["kind", "params"],
       "properties": {
-        "kind": { "enum": ["swatch", "pixels", "boil", "camera", "focus", "transition", "enter", "motion", "shot", "grade", "type", "sound"] },
+        "kind": { "enum": ["swatch", "pixels", "boil", "camera", "focus", "transition", "enter", "motion", "shot", "grade", "type", "sound", "screen"] },
         "params": { "type": "object" }
       }
     },

@@ -29,8 +29,5 @@
   "goes": [
     "list-stagger"
   ],
-  "clashes": {},
-  "tags": [
-    "screen"
-  ]
+  "clashes": {}
 }

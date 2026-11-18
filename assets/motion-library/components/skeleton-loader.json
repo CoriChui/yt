@@ -21,8 +21,5 @@
   "rule": "warn",
   "ruleNote": "A shimmer is idle motion on a hold. Keep it short, and only if the loading is the story.",
   "goes": [],
-  "clashes": {},
-  "tags": [
-    "screen"
-  ]
+  "clashes": {}
 }

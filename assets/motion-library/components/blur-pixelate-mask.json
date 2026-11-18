@@ -1,0 +1,39 @@
+{
+  "id": "blur-pixelate-mask",
+  "cat": "animation",
+  "name": "Blur or pixelate mask",
+  "desc": "The tool offers a blur or a pixelated block over private text. It stays partly readable.",
+  "piece": "Blur or pixelate over private text, as screen tools offer.",
+  "numbers": [
+    {
+      "v": "blur and pixelate can be reversed or read",
+      "src": "Bishop Fox; Positive Security",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Blur and pixelate options",
+      "ref": "Cap and Openscreen"
+    },
+    {
+      "label": "Why they fail",
+      "ref": "Bishop Fox"
+    }
+  ],
+  "preview": {
+    "kind": "screen",
+    "params": {
+      "scene": "patch",
+      "ms": 400,
+      "blur": true
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Privacy rule: cover private text with a solid patch in the surrounding colour, never a blur or pixelate.",
+  "goes": [],
+  "clashes": {},
+  "tags": [
+    "screen"
+  ]
+}

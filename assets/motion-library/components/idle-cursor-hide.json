@@ -1,0 +1,36 @@
+{
+  "id": "idle-cursor-hide",
+  "cat": "animation",
+  "name": "Idle cursor hide",
+  "desc": "The cursor fades out when it has not moved for a while.",
+  "piece": "Hide the cursor after 2.0 s idle.",
+  "numbers": [
+    {
+      "v": "hide after 2.0 s idle",
+      "src": "Cap (github.com/CapSoftware/Cap, crates/project/src/configuration.rs)",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Idle hide default",
+      "ref": "Cap"
+    }
+  ],
+  "preview": {
+    "kind": "screen",
+    "params": {
+      "scene": "idle",
+      "ms": 2000
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Supports the no idle drift rule: a still frame has no wandering cursor.",
+  "goes": [
+    "smoothed-cursor"
+  ],
+  "clashes": {},
+  "tags": [
+    "screen"
+  ]
+}

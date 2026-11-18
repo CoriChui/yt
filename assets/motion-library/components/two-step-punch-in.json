@@ -1,0 +1,40 @@
+{
+  "id": "two-step-punch-in",
+  "cat": "camera",
+  "name": "Two-step punch-in",
+  "desc": "The zoom lands in two quick steps instead of one, then holds. The exit is a hard cut.",
+  "piece": "Zoom 1.31x, then 1.32x more, 0.375 s each, about 0.6 s apart, hold, leave by a hard cut.",
+  "numbers": [
+    {
+      "v": "1.31 then 1.32 (1.73 together), 0.375 s per step, about 0.6 s apart, exit by hard cut (UngVdAsQEiU at 104.6 and 105.5 s, hold to 120.1 s)",
+      "src": "frame-by-frame study of 7 screen videos (screen_frame_measurements.md): Web Dev Simplified, one case",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Two-step zoom",
+      "ref": "frame-by-frame study, UngVdAsQEiU"
+    }
+  ],
+  "preview": {
+    "kind": "screen",
+    "params": {
+      "scene": "punch",
+      "ms": 375,
+      "amount": 173
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "A zoom needs a cause and counts against the transition budget.",
+  "goes": [
+    "punch-in-2x",
+    "hard-cut"
+  ],
+  "clashes": {
+    "punch-in-2x": "One zoom move per beat. Pick one."
+  },
+  "tags": [
+    "screen"
+  ]
+}

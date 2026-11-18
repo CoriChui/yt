@@ -1,0 +1,47 @@
+{
+  "id": "keystroke-display",
+  "cat": "animation",
+  "name": "Keystroke display",
+  "desc": "Key caps pop up on screen to show the shortcut being pressed.",
+  "piece": "Show the real shortcut as key caps, then remove it.",
+  "numbers": [
+    {
+      "v": "defaults",
+      "src": "none found",
+      "tag": "UNVERIFIED"
+    },
+    {
+      "v": "white glyph strip 38 px tall (5.3 percent of height) and 183 px wide (14 percent of width), bottom right, changes with the keys pressed (XFmYkJJxsr8 at 14.0 s); seen in 1 of 7 videos",
+      "src": "frame-by-frame study of 7 screen videos (screen_frame_measurements.md): Code with Beto",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Keyboard track, studio mode",
+      "ref": "Cap docs (cap.so/docs/recording/studio-mode)"
+    },
+    {
+      "label": "Glyph strip, bottom right",
+      "ref": "frame-by-frame study, XFmYkJJxsr8"
+    }
+  ],
+  "preview": {
+    "kind": "screen",
+    "params": {
+      "scene": "keys",
+      "ms": 600
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "A keystroke display is a label chip, and grouped key presses run past three words. Real shortcut only.",
+  "goes": [],
+  "clashes": {},
+  "tags": [
+    "screen"
+  ],
+  "variants": [
+    "Key caps",
+    "Glyph strip"
+  ]
+}

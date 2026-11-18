@@ -38,8 +38,5 @@
   "goes": [
     "series-build"
   ],
-  "clashes": {},
-  "tags": [
-    "screen"
-  ]
+  "clashes": {}
 }

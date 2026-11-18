@@ -37,8 +37,5 @@
   "rule": "warn",
   "ruleNote": "Blur is only a backdrop. Over private text in footage use a solid patch in the surrounding colour, never a blur.",
   "goes": [],
-  "clashes": {},
-  "tags": [
-    "screen"
-  ]
+  "clashes": {}
 }

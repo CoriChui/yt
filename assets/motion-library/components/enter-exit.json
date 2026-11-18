@@ -30,8 +30,5 @@
     "m3-emphasized-decelerate",
     "m3-emphasized-accelerate"
   ],
-  "clashes": {},
-  "tags": [
-    "screen"
-  ]
+  "clashes": {}
 }

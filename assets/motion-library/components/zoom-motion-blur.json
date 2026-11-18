@@ -1,0 +1,46 @@
+{
+  "id": "zoom-motion-blur",
+  "cat": "lens",
+  "name": "Zoom motion blur",
+  "desc": "A light blur on the frame while the zoom moves, gone when it settles.",
+  "piece": "Motion blur only while the zoom moves; cursor blur 1.0 in Cap.",
+  "numbers": [
+    {
+      "v": "cursor blur 1.0 (Cap default)",
+      "src": "Cap (github.com/CapSoftware/Cap, crates/project/src/configuration.rs)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "range for zoom blur",
+      "src": "none in the sources",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Cursor blur default",
+      "ref": "Cap"
+    },
+    {
+      "label": "Zoom motion blur",
+      "ref": "Screen Studio animations guide"
+    }
+  ],
+  "preview": {
+    "kind": "screen",
+    "params": {
+      "scene": "blur",
+      "ms": 450,
+      "amount": 200
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "A taste test against the not AI-looking rule. This is motion blur, not a privacy blur.",
+  "goes": [
+    "punch-in-2x"
+  ],
+  "clashes": {},
+  "tags": [
+    "screen"
+  ]
+}

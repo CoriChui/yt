@@ -513,7 +513,7 @@ KINDS.transition = {
       return
     }
     let from = A, to = B, q
-    if (still) q = p.kind === 'iris' || p.kind === 'dip' || p.kind === 'flood' ? 0.3 : 0.5
+    if (still) q = p.kind === 'iris' || p.kind === 'dip' || p.kind === 'flood' ? 0.3 : p.kind === 'carry' ? 0.42 : 0.5
     else {
       const ph = t % (2 * half)
       if (ph >= half) [from, to] = [B, A]
@@ -1595,6 +1595,412 @@ KINDS.sound = {
     }
   },
 }
+
+/* screen: a terminal window on a backdrop, with the moves and overlays used on screen recordings */
+const SCR = { back: '#c3b59f', win: '#1f1b17', bar: '#34302a', txt: '#d9cdb4', dim: '#8a8068', acc: '#fcb442' }
+const SCR_W = [0.5, 0.36, 0.62, 0.44, 0.3, 0.54]
+const SCR_MONO = '"JetBrains Mono", ui-monospace, monospace'
+const HOT = 2
+
+function scrWin(ctx, W, H, o = {}) {
+  const k = W / 160
+  const m = o.margin ?? 0.14
+  const x = W * m, y = H * m, w = W * (1 - 2 * m), h = H * (1 - 2 * m)
+  const r = (o.radius ?? 3) * k
+  const lh = h * 0.05 * (o.big ? 1.7 : 1)
+  const ly = (i) => y + h * (0.27 + i * (o.big ? 0.17 : 0.115))
+  const hotX = x + w * (0.07 + SCR_W[HOT] * 0.5)
+  const geo = { x, y, w, h, k, lh, ly, hotX, hotY: ly(HOT) }
+  if (o.dry) return geo
+  ctx.save()
+  if (o.shadow) {
+    ctx.shadowColor = `rgba(20,14,8,${(0.6 * o.shadow).toFixed(2)})`
+    ctx.shadowBlur = 12 * k * o.shadow
+    ctx.shadowOffsetY = 3 * k * o.shadow
+  }
+  ctx.fillStyle = SCR.win
+  rrect(ctx, x, y, w, h, r)
+  ctx.fill()
+  ctx.restore()
+  ctx.fillStyle = SCR.bar
+  rrect(ctx, x, y, w, h * 0.13, [r, r, 0, 0])
+  ctx.fill()
+  ;['#ba2c22', '#fcb442', '#417843'].forEach((c, i) => {
+    ctx.fillStyle = c
+    circle(ctx, x + (5 + i * 5) * k, y + h * 0.065, 1.4 * k)
+    ctx.fill()
+  })
+  const n = o.big ? 4 : SCR_W.length
+  for (let i = 0; i < n; i++) {
+    const hot = i === HOT
+    if (hot && o.text) {
+      ctx.fillStyle = SCR.acc
+      ctx.font = `600 ${(lh * 1.1).toFixed(1)}px ${SCR_MONO}`
+      ctx.textBaseline = 'middle'
+      ctx.textAlign = 'center'
+      ctx.fillText('$ build ok', hotX, ly(i))
+      ctx.textAlign = 'start'
+      continue
+    }
+    ctx.fillStyle = hot && o.hot ? SCR.acc : SCR.txt
+    ctx.globalAlpha = hot && o.hot ? 1 : i % 2 ? 0.45 : 0.8
+    if (!(hot && o.hide)) {
+      rrect(ctx, x + w * 0.07, ly(i) - lh / 2, w * SCR_W[i], lh, lh / 2)
+      ctx.fill()
+    }
+    ctx.globalAlpha = 1
+  }
+  return geo
+}
+function scrCursor(ctx, x, y, k, a = 1, press = 1) {
+  ctx.save()
+  ctx.globalAlpha = a
+  ctx.translate(x, y)
+  ctx.scale(k * press, k * press)
+  ctx.fillStyle = C.lit
+  ctx.strokeStyle = C.ink
+  ctx.lineWidth = 0.8
+  ctx.beginPath()
+  ctx.moveTo(0, 0)
+  ctx.lineTo(0, 9)
+  ctx.lineTo(2.6, 6.8)
+  ctx.lineTo(4.6, 11)
+  ctx.lineTo(6.2, 10.2)
+  ctx.lineTo(4.3, 6.2)
+  ctx.lineTo(7.4, 6.2)
+  ctx.closePath()
+  ctx.fill()
+  ctx.stroke()
+  ctx.restore()
+}
+const scrDamp = (u) => 1 - (1 + 7 * u) * Math.exp(-7 * u)
+const scrExpo = (u) => (u >= 1 ? 1 : 1 - 2 ** (-10 * u))
+const SCR_ZOOM = new Set(['punch', 'line', 'spring', 'soft', 'blur', 'locked'])
+const SCR_LOOP = new Set(['cursor', 'idle', 'ripple', 'highlight', 'patch', 'keys', 'heading', 'caption', 'ladder', 'speedup', 'cadence', 'webcam', 'box', 'keyword', 'cutaway'])
+KINDS.screen = {
+  period(p) {
+    const mv = p.ms / 1000
+    if (SCR_ZOOM.has(p.scene)) return 1.7 + 2 * mv
+    if (p.scene === 'idle') return mv + 1.4
+    return 1.6 + mv
+  },
+  poster(p) {
+    const mv = p.ms / 1000
+    if (SCR_ZOOM.has(p.scene)) return 0.5 + mv + 0.3
+    if (p.scene === 'idle') return 0.3
+    if (SCR_LOOP.has(p.scene)) return 0.6 + mv
+    return 0
+  },
+  draw(ctx, W, H, p, t, still) {
+    const k = W / 160
+    const mv = p.ms / 1000
+    ctx.fillStyle = SCR.back
+    ctx.fillRect(0, 0, W, H)
+    const s = p.scene
+    const ease = s === 'spring' ? scrDamp : s === 'soft' ? scrExpo : inout
+    if (SCR_ZOOM.has(s)) {
+      const hold = 0.8
+      let u
+      if (t < 0.5) u = 0
+      else if (t < 0.5 + mv) u = ease((t - 0.5) / mv)
+      else if (t < 0.5 + mv + hold) u = 1
+      else if (t < 0.5 + 2 * mv + hold) u = 1 - inout((t - 0.5 - mv - hold) / mv)
+      else u = 0
+      const A = (p.amount ?? 200) / 100
+      const z = 1 + (A - 1) * u
+      const g = scrWin(ctx, W, H, { dry: true })
+      ctx.save()
+      const toC = s === 'line'
+      ctx.translate(toC ? lerp(g.hotX, W / 2, u) : g.hotX, toC ? lerp(g.hotY, H / 2, u) : g.hotY)
+      ctx.scale(z, z)
+      ctx.translate(-g.hotX, -g.hotY)
+      const moving = (t >= 0.5 && t < 0.5 + mv) || (t >= 0.5 + mv + hold && t < 0.5 + 2 * mv + hold)
+      if (s === 'blur' && moving && !still) ctx.filter = `blur(${(Math.sin(Math.PI * u) * 2.2 * k).toFixed(2)}px)`
+      scrWin(ctx, W, H, { hot: s !== 'line', text: s === 'line', radius: 3, shadow: 0.5 })
+      ctx.filter = 'none'
+      if (s !== 'line') scrCursor(ctx, g.hotX + 3 * k, g.hotY + 1 * k, k / z)
+      ctx.restore()
+      if (s === 'locked') {
+        // the safe zone (inner 70 percent) and a cursor that wanders without moving the frame
+        const a = (Math.min(t, 3) * 1.7)
+        const cx = W / 2 + Math.sin(a) * W * 0.18, cy = H / 2 + Math.cos(a * 0.8) * H * 0.14
+        if (u > 0.9) {
+          ctx.save()
+          ctx.strokeStyle = C.ink
+          ctx.globalAlpha = 0.45
+          ctx.setLineDash([3 * k, 2 * k])
+          ctx.lineWidth = k
+          ctx.strokeRect(W * 0.15, H * 0.15, W * 0.7, H * 0.7)
+          ctx.restore()
+          scrCursor(ctx, cx, cy, k)
+        }
+      }
+      return
+    }
+    const loopT = still ? this.poster(p) : t
+    if (s === 'frame' || s === 'shadow' || s === 'device') {
+      const amount = p.amount ?? 8
+      if (s === 'device') {
+        const x = W * 0.12, y = H * 0.08, w = W * 0.76, h = H * 0.84
+        ctx.fillStyle = C.black
+        rrect(ctx, x, y, w, h, 5 * k)
+        ctx.fill()
+        ctx.save()
+        ctx.beginPath()
+        rrect(ctx, x + 3 * k, y + 3 * k, w - 6 * k, h - 6 * k, 3 * k)
+        ctx.clip()
+        ctx.fillStyle = SCR.back
+        ctx.fillRect(0, 0, W, H)
+        scrWin(ctx, W, H, { margin: 0.2, radius: 2 })
+        ctx.restore()
+        return
+      }
+      scrWin(ctx, W, H, { margin: s === 'frame' ? 0.17 : 0.14, radius: s === 'frame' ? amount : 3, shadow: s === 'shadow' ? amount / 100 : 0.5 })
+      return
+    }
+    if (s === 'glow') {
+      const g = ctx.createRadialGradient(W / 2, H / 2, H * 0.1, W / 2, H / 2, H * 0.62)
+      g.addColorStop(0, 'rgba(252,180,66,0.55)')
+      g.addColorStop(1, 'rgba(252,180,66,0)')
+      ctx.fillStyle = g
+      ctx.fillRect(0, 0, W, H)
+      scrWin(ctx, W, H, { margin: 0.2, radius: 3, shadow: 0.3, hot: true })
+      return
+    }
+    if (s === 'setup') {
+      scrWin(ctx, W, H, { margin: 0.08, big: true, hot: true })
+      // the playback-size check: a small phone with the same window
+      const px = W * 0.74, py = H * 0.5, pw = W * 0.2, ph = H * 0.42
+      ctx.fillStyle = C.black
+      rrect(ctx, px, py, pw, ph, 2.5 * k)
+      ctx.fill()
+      ctx.save()
+      ctx.beginPath()
+      rrect(ctx, px + k, py + 1.5 * k, pw - 2 * k, ph - 3 * k, 1.5 * k)
+      ctx.clip()
+      ctx.fillStyle = SCR.win
+      ctx.fillRect(px, py, pw, ph)
+      ctx.fillStyle = SCR.acc
+      ctx.fillRect(px + 3 * k, py + ph * 0.38, pw * 0.6, ph * 0.1)
+      ctx.fillStyle = SCR.txt
+      ctx.fillRect(px + 3 * k, py + ph * 0.6, pw * 0.4, ph * 0.1)
+      ctx.restore()
+      return
+    }
+    if (s === 'bitrate') {
+      ctx.font = `600 ${(6.5 * k).toFixed(1)}px ${SCR_MONO}`
+      ctx.textBaseline = 'middle'
+      const full = Math.min(1, clamp(loopT / 0.8))
+      const rows = [['1080p', 0.24], ['4K', 0.8]]
+      rows.forEach(([lab, len], i) => {
+        const y = H * (0.34 + i * 0.3)
+        ctx.fillStyle = C.ink
+        ctx.fillText(lab, W * 0.08, y)
+        ctx.fillStyle = i ? SCR.acc : C.mid
+        rrect(ctx, W * 0.3, y - 4 * k, W * 0.62 * len * out(full), 8 * k, 2 * k)
+        ctx.fill()
+      })
+      return
+    }
+    if (s === 'ladder' || s === 'speedup' || s === 'cadence') {
+      ctx.font = `600 ${(5.5 * k).toFixed(1)}px ${SCR_MONO}`
+      ctx.textBaseline = 'middle'
+      ctx.textAlign = 'center'
+      const x0 = W * 0.06, x1 = W * 0.94, y = H * 0.5, bh = H * 0.26
+      let segs
+      if (s === 'ladder') segs = [['1x', 0.3, SCR.win], ['3.5x', 0.2, SCR.bar], ['50x', 0.1, SCR.dim], ['250x', 0.06, SCR.acc], ['5x', 0.2, SCR.bar]]
+      else if (s === 'speedup') segs = [['1x', 0.4, SCR.win], ['2x', 0.2, SCR.acc], ['1x', 0.4, SCR.win]]
+      if (segs) {
+        const tot = segs.reduce((a, b) => a + b[1], 0)
+        let x = x0
+        for (const [lab, wd, col] of segs) {
+          const sw = ((x1 - x0) * wd) / tot
+          ctx.fillStyle = col
+          ctx.fillRect(x + 0.5 * k, y - bh / 2, sw - k, bh)
+          ctx.fillStyle = col === SCR.acc ? C.ink : C.lit
+          if (sw > 9 * k) ctx.fillText(lab, x + sw / 2, y)
+          x += sw
+        }
+      } else {
+        const rows = [['screen', [0.42, 0.78]], ['ad', [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]]]
+        rows.forEach(([lab, cuts], i) => {
+          const yy = H * (0.32 + i * 0.36)
+          ctx.fillStyle = SCR.win
+          ctx.fillRect(x0, yy - 5 * k, x1 - x0, 10 * k)
+          ctx.fillStyle = SCR.acc
+          for (const c of cuts) ctx.fillRect(x0 + (x1 - x0) * c - 0.6 * k, yy - 5 * k, 1.2 * k, 10 * k)
+          ctx.fillStyle = C.ink
+          ctx.textAlign = 'left'
+          ctx.fillText(lab, x0, yy - 9 * k)
+        })
+      }
+      ctx.textAlign = 'start'
+      const head = clamp(loopT / (0.6 + mv))
+      ctx.fillStyle = C.red
+      ctx.fillRect(lerp(x0, x1, head) - 0.75 * k, H * 0.2, 1.5 * k, H * 0.6)
+      return
+    }
+    // overlays on a still window: cursor, idle, ripple, highlight, patch, keys, heading, caption
+    if (s === 'cutaway') {
+      const inCut = loopT > 0.5 && loopT < 0.5 + mv
+      if (inCut) {
+        ctx.fillStyle = C.ink
+        ctx.fillRect(0, 0, W, H)
+        ctx.fillStyle = C.lit
+        ctx.font = `700 ${(14 * k).toFixed(1)}px "Helvetica Neue", Arial, sans-serif`
+        ctx.textBaseline = 'middle'
+        ctx.textAlign = 'center'
+        ctx.fillText('Why?', W / 2, H * 0.5)
+        ctx.textAlign = 'start'
+        return
+      }
+    }
+    const g = scrWin(ctx, W, H, { hot: s === 'highlight' || s === 'ripple' || s === 'box', hide: s === 'patch' && loopT > 0.3 + mv * 0.5 })
+    const u = clamp((loopT - 0.3) / Math.max(0.05, mv))
+    if (s === 'cursor') {
+      const sx = g.x + g.w * 0.12, sy = g.y + g.h * 0.85
+      const q = inout(clamp(loopT / (0.5 + mv)))
+      for (let i = 6; i >= 1; i--) {
+        const qq = Math.max(0, q - i * 0.045)
+        const bx = lerp(sx, g.hotX, qq), by = lerp(sy, g.hotY, qq) - Math.sin(qq * Math.PI) * g.h * 0.2
+        ctx.fillStyle = SCR.acc
+        ctx.globalAlpha = 0.5 - i * 0.07
+        circle(ctx, bx, by, 1.3 * k)
+        ctx.fill()
+      }
+      ctx.globalAlpha = 1
+      scrCursor(ctx, lerp(sx, g.hotX, q), lerp(sy, g.hotY, q) - Math.sin(q * Math.PI) * g.h * 0.2, k)
+    } else if (s === 'idle') {
+      const a = loopT < mv ? 1 : 1 - clamp((loopT - mv) / 0.3)
+      scrCursor(ctx, g.hotX, g.hotY, k, a)
+    } else if (s === 'ripple') {
+      const d = clamp((loopT - 0.4) / mv)
+      scrCursor(ctx, g.hotX, g.hotY, k, 1, loopT > 0.4 && d < 0.2 ? 0.85 : 1)
+      if (d > 0 && d < 1) {
+        ctx.strokeStyle = SCR.acc
+        ctx.globalAlpha = 1 - d
+        ctx.lineWidth = 1.6 * k
+        circle(ctx, g.hotX, g.hotY, 3 * k + 13 * k * out(d))
+        ctx.stroke()
+        ctx.globalAlpha = 1
+      }
+    } else if (s === 'highlight') {
+      ctx.save()
+      ctx.globalAlpha = 0.6 * out(u)
+      ctx.fillStyle = C.black
+      ctx.beginPath()
+      ctx.rect(0, 0, W, H)
+      rrect(ctx, g.x + g.w * 0.04, g.ly(HOT) - g.lh * 1.4, g.w * 0.8, g.lh * 2.8, 2 * k)
+      ctx.fill('evenodd')
+      ctx.restore()
+    } else if (s === 'patch') {
+      const pw = g.w * (SCR_W[HOT] + 0.06), ph = g.lh * 2
+      const px = g.x + g.w * 0.04, py = g.ly(HOT) - ph / 2
+      if (loopT <= 0.3 + mv * 0.5) {
+        ctx.fillStyle = SCR.txt
+        rrect(ctx, g.x + g.w * 0.07, g.ly(HOT) - g.lh / 2, g.w * SCR_W[HOT], g.lh, g.lh / 2)
+        ctx.fill()
+      } else if (p.blur) {
+        ctx.save()
+        ctx.filter = `blur(${(1.1 * k).toFixed(1)}px)`
+        ctx.fillStyle = SCR.txt
+        rrect(ctx, g.x + g.w * 0.07, g.ly(HOT) - g.lh / 2, g.w * SCR_W[HOT], g.lh, g.lh / 2)
+        ctx.fill()
+        ctx.restore()
+      } else {
+        ctx.fillStyle = SCR.win
+        ctx.fillRect(px, py, pw, ph)
+      }
+      ctx.save()
+      ctx.strokeStyle = SCR.acc
+      ctx.lineWidth = 0.8 * k
+      ctx.setLineDash([2 * k, 1.5 * k])
+      ctx.strokeRect(px, py, pw, ph)
+      ctx.restore()
+    } else if (s === 'keys') {
+      const a = clamp(u) * (loopT > 0.3 + mv + 0.6 ? 0 : 1)
+      ctx.globalAlpha = a
+      ctx.font = `600 ${(6 * k).toFixed(1)}px ${SCR_MONO}`
+      ctx.textBaseline = 'middle'
+      ctx.textAlign = 'center'
+      ;['Ctrl', 'K'].forEach((lab, i) => {
+        const cx = W * (0.4 + i * 0.2), cy = H * 0.84
+        ctx.fillStyle = C.paper
+        rrect(ctx, cx - 9 * k, cy - 5 * k, 18 * k, 10 * k, 2 * k)
+        ctx.fill()
+        ctx.fillStyle = C.ink
+        ctx.fillText(lab, cx, cy)
+      })
+      ctx.globalAlpha = 1
+      ctx.textAlign = 'start'
+    } else if (s === 'webcam') {
+      const a = clamp(u)
+      ctx.globalAlpha = a
+      const bx = g.x + g.w * 0.86, by = g.y + g.h * 0.8, br = g.h * 0.17 * (0.8 + 0.2 * a)
+      ctx.fillStyle = SCR.bar
+      circle(ctx, bx, by, br)
+      ctx.fill()
+      ctx.fillStyle = SCR.dim
+      circle(ctx, bx, by - br * 0.18, br * 0.32)
+      ctx.fill()
+      ctx.beginPath()
+      ctx.arc(bx, by + br * 0.75, br * 0.55, Math.PI, 0)
+      ctx.fill()
+      ctx.strokeStyle = C.paper
+      ctx.lineWidth = 1.2 * k
+      ctx.beginPath()
+      ctx.arc(bx, by, br, 0, Math.PI * 2)
+      ctx.stroke()
+      ctx.globalAlpha = 1
+    } else if (s === 'box') {
+      const a = clamp(u)
+      ctx.globalAlpha = a
+      ctx.strokeStyle = SCR.acc
+      ctx.lineWidth = 1.2 * k
+      const bw = g.w * 0.62 * (0.9 + 0.1 * a)
+      ctx.strokeRect(g.x + g.w * 0.07 - 1.5 * k, g.hotY - g.lh * 0.9, bw, g.lh * 1.8)
+      ctx.globalAlpha = 1
+    } else if (s === 'keyword') {
+      ctx.globalAlpha = clamp(u)
+      ctx.fillStyle = C.paper
+      ctx.font = `800 ${(20 * k).toFixed(1)}px "Helvetica Neue", Arial, sans-serif`
+      ctx.textBaseline = 'middle'
+      ctx.textAlign = 'center'
+      ctx.shadowColor = 'rgba(0,0,0,0.6)'
+      ctx.shadowBlur = 4 * k
+      ctx.fillText('FAST', W / 2, H * 0.52)
+      ctx.shadowBlur = 0
+      ctx.textAlign = 'start'
+      ctx.globalAlpha = 1
+    } else if (s === 'heading') {
+      ctx.globalAlpha = clamp(u)
+      ctx.fillStyle = C.paper
+      rrect(ctx, W * 0.24, H * 0.36, W * 0.52, H * 0.28, 3 * k)
+      ctx.fill()
+      ctx.fillStyle = C.ink
+      ctx.font = `700 ${(11 * k).toFixed(1)}px "Helvetica Neue", Arial, sans-serif`
+      ctx.textBaseline = 'middle'
+      ctx.textAlign = 'center'
+      ctx.fillText('Build ok', W / 2, H * 0.5)
+      ctx.textAlign = 'start'
+      ctx.globalAlpha = 1
+    } else if (s === 'caption') {
+      ctx.globalAlpha = clamp(u)
+      ctx.fillStyle = C.black
+      rrect(ctx, W * 0.2, H * 0.74, W * 0.6, H * 0.15, 3 * k)
+      ctx.fill()
+      ctx.fillStyle = C.lit
+      ctx.font = `700 ${(7.5 * k).toFixed(1)}px "Helvetica Neue", Arial, sans-serif`
+      ctx.textBaseline = 'middle'
+      ctx.textAlign = 'center'
+      ctx.fillText('it just works', W / 2, H * 0.815)
+      ctx.textAlign = 'start'
+      ctx.globalAlpha = 1
+    }
+  },
+}
+
+export { KINDS }
 
 /* ---------- the runner ---------- */
 

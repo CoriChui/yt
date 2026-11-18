@@ -31,8 +31,5 @@
   "rule": "warn",
   "ruleNote": "Low contrast: the controls are hard to see on a video. Check the frame, not the Figma.",
   "goes": [],
-  "clashes": {},
-  "tags": [
-    "screen"
-  ]
+  "clashes": {}
 }

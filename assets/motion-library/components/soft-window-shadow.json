@@ -1,0 +1,46 @@
+{
+  "id": "soft-window-shadow",
+  "cat": "lens",
+  "name": "Soft window shadow",
+  "desc": "A soft shadow under the window lifts it off the backdrop.",
+  "piece": "Window shadow 40 to 50 percent, Cap default 50 on its slider.",
+  "numbers": [
+    {
+      "v": "shadow 40 to 50 percent",
+      "src": "TemperStack, customize shadow settings (temperstack.com)",
+      "tag": "OPINION"
+    },
+    {
+      "v": "Cap shadow 50 (slider units)",
+      "src": "Cap (github.com/CapSoftware/Cap, crates/project/src/configuration.rs)",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Shadow defaults",
+      "ref": "Cap"
+    },
+    {
+      "label": "Shadow settings",
+      "ref": "TemperStack"
+    }
+  ],
+  "preview": {
+    "kind": "screen",
+    "params": {
+      "scene": "shadow",
+      "ms": 1000,
+      "amount": 50
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "rounded-window-frame"
+  ],
+  "clashes": {},
+  "tags": [
+    "screen"
+  ]
+}

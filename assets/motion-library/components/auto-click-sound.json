@@ -1,0 +1,46 @@
+{
+  "id": "auto-click-sound",
+  "cat": "sound",
+  "name": "Auto click sound per press",
+  "desc": "The tool plays a click on every mouse press.",
+  "piece": "Tool default click sound on each press.",
+  "numbers": [
+    {
+      "v": "tool default, no level",
+      "src": "Screen Studio click sound (screen.studio/guide/mouse-click-sound)",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "onsets in a voice pause, upper bound, not confirmed as cues: 0 to 23.7 per minute (6q8joS_592k 8.7, GUgxx6fMiR8 10.7, IuyVVtr1uhY 0, XFmYkJJxsr8 23.7, UngVdAsQEiU 12.0, 5hyRBuW560c 18.3, aJ2P9i3tBRk 6.3); no cue could be tied to a visible cause; not a cue rate",
+      "src": "frame-by-frame study of 7 screen videos (screen_frame_measurements.md): one onset detector, 2.5 to 10 kHz",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Mouse click sound",
+      "ref": "Screen Studio"
+    }
+  ],
+  "preview": {
+    "kind": "sound",
+    "params": {
+      "shape": "sting",
+      "cues": [
+        0.2,
+        0.6,
+        1,
+        1.4,
+        1.8
+      ],
+      "db": -12
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Cues are for story moments only, not UI events. Auto clicks break the 8 per minute cap on any busy screen.",
+  "goes": [],
+  "clashes": {},
+  "tags": [
+    "screen"
+  ]
+}

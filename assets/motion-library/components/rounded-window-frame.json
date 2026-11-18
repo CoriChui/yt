@@ -1,0 +1,52 @@
+{
+  "id": "rounded-window-frame",
+  "cat": "lens",
+  "name": "Rounded window frame",
+  "desc": "The recorded window sits inside the frame with padding around it and rounded corners.",
+  "piece": "Window padding 50 to 64 units, corner radius 16 px, Cap rounding 5.5 on its slider.",
+  "numbers": [
+    {
+      "v": "padding 50 to 64 units, radius 16 px (example)",
+      "src": "ScreenSnap and design write-ups in the report",
+      "tag": "UNVERIFIED"
+    },
+    {
+      "v": "Cap rounding 5.5 (slider units)",
+      "src": "Cap (github.com/CapSoftware/Cap, crates/project/src/configuration.rs)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "window 89.3 percent of frame width, padding 5.5 percent of width and 5.4 percent of height, radius about 20 px (2.8 percent of height), 5 px light-blue border (0.7 percent of height), flat blue-grey backdrop at luma about 130 (6q8joS_592k at 42.0 s); the other six videos have no frame or a plain rectangle",
+      "src": "frame-by-frame study of 7 screen videos (screen_frame_measurements.md): Mikey No Code",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Rounding default",
+      "ref": "Cap"
+    },
+    {
+      "label": "Padding example",
+      "ref": "ScreenSnap"
+    }
+  ],
+  "preview": {
+    "kind": "screen",
+    "params": {
+      "scene": "frame",
+      "ms": 1000,
+      "amount": 8
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "The backdrop must be the same in every shot of the video.",
+  "goes": [
+    "soft-window-shadow",
+    "terminal-screen"
+  ],
+  "clashes": {},
+  "tags": [
+    "screen"
+  ]
+}

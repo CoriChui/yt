@@ -1,0 +1,34 @@
+{
+  "id": "heading-card",
+  "cat": "type",
+  "name": "Heading card",
+  "desc": "A short heading card fades in over the footage.",
+  "piece": "Heading size 48, weight 700, fade 0.15 s.",
+  "numbers": [
+    {
+      "v": "size 48, weight 700, fade 0.15 s (test fixture)",
+      "src": "Cap (github.com/CapSoftware/Cap, crates/project/src/configuration.rs)",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Heading defaults",
+      "ref": "Cap"
+    }
+  ],
+  "preview": {
+    "kind": "screen",
+    "params": {
+      "scene": "heading",
+      "ms": 150
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Three words at most.",
+  "goes": [],
+  "clashes": {},
+  "tags": [
+    "screen"
+  ]
+}

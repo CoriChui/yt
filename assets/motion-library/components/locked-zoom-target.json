@@ -1,0 +1,51 @@
+{
+  "id": "locked-zoom-target",
+  "cat": "camera",
+  "name": "Locked zoom target",
+  "desc": "Once zoomed, the frame stays on the target. The cursor can move inside a safe zone without the frame following.",
+  "piece": "Zoom target locked while held; the frame moves only when the cursor leaves the inner 70 percent safe zone.",
+  "numbers": [
+    {
+      "v": "no cursor follow while held; safe zone inner 70 percent",
+      "src": "Screen-Studio-Effects (github.com/pythonlearner1025/Screen-Studio-Effects); Screen Studio animations guide (screen.studio/guide/animations)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "held zoom scale stayed flat between events in 3 held zooms (6q8joS_592k at 45.1 to 73.4 s; UngVdAsQEiU at 106 to 120.1 s); translation drift while held was not separately measured",
+      "src": "frame-by-frame study of 7 screen videos (screen_frame_measurements.md): held zooms",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Focused preset",
+      "ref": "Screen Studio animations guide"
+    },
+    {
+      "label": "Safe zone",
+      "ref": "Screen-Studio-Effects"
+    }
+  ],
+  "preview": {
+    "kind": "screen",
+    "params": {
+      "scene": "locked",
+      "ms": 450,
+      "amount": 200
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "The cursor-follow variant drifts on a hold, which breaks the no idle drift rule. Keep the target locked.",
+  "goes": [
+    "punch-in-2x",
+    "static-lock"
+  ],
+  "clashes": {},
+  "tags": [
+    "screen"
+  ],
+  "variants": [
+    "Locked target",
+    "Cursor follow"
+  ]
+}
