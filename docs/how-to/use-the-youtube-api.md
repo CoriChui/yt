@@ -114,3 +114,13 @@ The packaging check refuses AI model and vendor names in the title, description,
 ```
 
 `yt packaging check` then passes those names there and prints a note with the owner's why and date on every run. The pinned question and every other rule stay. It counts only in the video's own `video.json`: set in the foundation defaults, it fails the check. An agent never adds or edits it; only the owner, with their own words.
+
+## The AI headline exception (R35)
+
+`yt packaging check` warns, never fails, when the title opens with AI as the headline ("AI builds Doom" warns, "Doom, rebuilt by AI" passes). The pitch check in the scout warns on the same pattern. For one video the owner can turn both off in its `video.json`:
+
+```
+"packaging": { "allowAiHeadline": { "why": "<the owner's words>", "date": "YYYY-MM-DD" } }
+```
+
+The output then says the exception is on, with the why. Like the model name exception, it counts only in the video's own `video.json`, and an agent never adds or edits it. A model or vendor name in the title still fails the check.

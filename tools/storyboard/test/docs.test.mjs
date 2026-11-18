@@ -38,7 +38,7 @@ test('the how-to and the paper-edit command name yt storyboard --draft and the d
   assert.ok(doc.includes('yt storyboard --draft'))
   assert.match(doc, /out of date/)
   assert.match(doc, /draft voice/)
-  const cmd = readFileSync(join(FOUNDATION_ROOT, 'commands', 'paper-edit.md'), 'utf8')
+  const cmd = readFileSync(join(FOUNDATION_ROOT, 'skills', 'paper-edit', 'SKILL.md'), 'utf8')
   assert.ok(cmd.includes('yt storyboard --draft'))
   assert.deepEqual(findEmDashes(doc + cmd), [])
   assert.deepEqual(findBannedWord(doc + cmd), [])
@@ -47,7 +47,7 @@ test('the how-to and the paper-edit command name yt storyboard --draft and the d
 test('the early-render routine is in the how-to, the motion how-to and the paper-edit command', () => {
   const read = (...p) => readFileSync(join(FOUNDATION_ROOT, ...p), 'utf8')
   const docs = read('docs', 'how-to', 'judge-a-storyboard.md') + read('docs', 'how-to', 'render-motion-graphics.md')
-  const cmd = read('commands', 'paper-edit.md')
+  const cmd = read('skills', 'paper-edit', 'SKILL.md')
   for (const t of [docs, cmd]) {
     assert.ok(t.includes('yt motion render <motion.json> --only <name>'))
     assert.ok(t.includes('standin'))

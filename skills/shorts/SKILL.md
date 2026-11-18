@@ -1,8 +1,7 @@
 ---
 name: shorts
-description: Drafts one Short of this video with the Shorts kit, from its picked beats to a storyboard the owner can judge, then the phone look check and the Resolve build after the owner's yes. Runs the style bakeoff first when the video has no Shorts style yet. Run it in a video folder with the Short's name.
+description: Drafts one Short of this video with the Shorts kit, from its picked beats to a storyboard the owner can judge, then the phone look check and the Resolve build after the owner's yes. Runs the style bakeoff first when the video has no Shorts style yet. Use in a yt video folder when a Short is drafted, changed or judged.
 argument-hint: "<short name>"
-disable-model-invocation: true
 ---
 
 # Draft a Short with the kit
@@ -15,7 +14,7 @@ If the long video's `motion.json` has a `recipe`, read its prompt too: it is the
 
 Read before you draft: the Short's `cut.json`, the long video's `cut.json` (`peak`, `shows`, `built`, `voice`, `evidence`), its `motion.json` and the data behind its designed shots, its moments, and the record the long video cites. No fact the long video did not show.
 
-Read the channel's speech format before you write any spoken words: `yt channel path voice` prints `voice.md` (a channel without one exits 1, and has no format to follow).
+Read the channel's voice file first: `yt channel path voice` prints `voice.md` (a channel without one exits 1, and has no voice file to follow). A Short's voice starts from the owner's words too: trim repeats and stalls only, and plan only the first line.
 
 ## Steps
 

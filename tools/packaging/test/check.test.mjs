@@ -309,3 +309,35 @@ test('phoneSizeWarnings: words OCR cannot read at 320x180 warn; no OCR warns; no
   assert.match(phoneSizeWarnings('IT RANG', { lines: null, problem: 'no OCR helper' })[0], /^thumbnail not read at phone size \(no OCR helper\)/)
   assert.deepEqual(phoneSizeWarnings('', { lines: null, problem: 'no OCR helper' }), [])
 })
+
+test('R35: a title that opens with AI as the headline warns, a known thing first passes, never a failure', () => {
+  const t = (title, extra = {}) => packagingWarnings({ upload: { ...UPLOAD, title, thumbnailText: 'IT RANG' }, config, ...extra }).join('\n')
+  assert.match(t('AI builds Doom'), /title: .*opens with AI as the headline.*R35/)
+  assert.match(t('AI agents built a timer'), /R35/)
+  assert.equal(t('Doom, rebuilt by AI'), '')
+  assert.equal(run({ upload: { ...UPLOAD, title: 'AI builds Doom' } }).some((p) => /R35/.test(p.message)), false)
+})
+
+test('R35 exception: allowAiHeadline in the own video.json silences the warning and prints a note with the why', async () => {
+  const { aiHeadlineException } = await import('../lib/check.mjs')
+  const allow = { why: 'The AI is the story here', date: '2026-11-18' }
+  const cfg = { ...config, packaging: { ...config.packaging, allowAiHeadline: allow } }
+  const local = { packaging: { allowAiHeadline: allow } }
+  const upload = { ...UPLOAD, title: 'AI builds Doom', thumbnailText: 'IT RANG' }
+  assert.deepEqual(packagingWarnings({ upload, config: cfg, local }), [])
+  assert.match(aiHeadlineException(cfg, local).note, /2026-11-18.*"The AI is the story here"/)
+  // set anywhere but the video's own file: the warning stays and says why
+  assert.match(packagingWarnings({ upload, config: cfg, local: {} }).join('\n'), /allowAiHeadline: set outside/)
+  assert.match(packagingWarnings({ upload, config: cfg, local: {} }).join('\n'), /R35/)
+  assert.deepEqual(aiHeadlineException(config, {}), { note: null, problem: null })
+  // the model name rule is not touched by it
+  assert.match(where(run({ upload: { ...UPLOAD, title: 'Opus 5.5 rebuilt my timer' }, cfg, local })), /^title: names an AI model or vendor/m)
+})
+
+test('R35 exception: the schema wants why and a date', async () => {
+  const { validate } = await import('../../core/lib/validate.mjs')
+  const v = (allowAiHeadline) => validate('video', { packaging: { allowAiHeadline } }).filter((m) => m.includes('packaging'))
+  assert.deepEqual(v({ why: 'yes', date: '2026-11-18' }), [])
+  assert.notDeepEqual(v({ why: 'yes' }), [])
+  assert.notDeepEqual(v({ why: 'yes', date: 'today' }), [])
+})

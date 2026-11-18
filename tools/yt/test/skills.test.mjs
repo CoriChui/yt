@@ -11,7 +11,7 @@ const skillsDir = join(FOUNDATION_ROOT, 'skills')
 const commandsDir = join(FOUNDATION_ROOT, 'commands')
 // A skill folder that git ignores (a copy someone fetched by hand) is not ours to hold to these rules.
 const ignored = dir => { try { execFileSync('git', ['-C', FOUNDATION_ROOT, 'check-ignore', '-q', `skills/${dir}/`]); return true } catch { return false } }
-// skills/ holds what loads on its own when relevant; commands/ holds the stages the owner types.
+// skills/ holds what loads on its own when relevant (knowledge and procedures); commands/ holds the owner gates, typed only.
 const skills = readdirSync(skillsDir, { withFileTypes: true })
   .filter(d => d.isDirectory() && !ignored(d.name))
   .map(d => ({ kind: 'skill', name: d.name, where: `skills/${d.name}`, text: readFileSync(join(skillsDir, d.name, 'SKILL.md'), 'utf8') }))
@@ -72,12 +72,26 @@ for (const { kind, name, where, text } of [...skills, ...commands]) {
   })
 }
 
-test('the stage commands and the knowledge skills exist', () => {
-  const cmds = commands.map(c => c.name)
-  for (const n of ['build', 'record-prep', 'moments', 'paper-edit', 'memes', 'candidates']) assert.ok(cmds.includes(n), `missing commands/${n}.md`)
+// The sort (workspace/features/command-skills/spec.md): a procedure loads on its own, an owner gate is typed.
+const GATES = ['idea', 'hook', 'candidates', 'packaging', 'memes', 'verdict', 'shipped']
+const PROCEDURES = ['build', 'paper-edit', 'moments', 'record-prep', 'voiceover', 'music', 'sfx', 'shorts', 'start', 'after-publish']
+
+test('the owner gates are commands and the procedures and knowledge are skills', () => {
+  const cmds = commands.map(c => c.name).sort()
+  assert.deepEqual(cmds, [...GATES].sort())
   const names = skills.map(s => s.name)
-  for (const n of ['story-principles', 'video-qa']) assert.ok(names.includes(n), `missing skills/${n}`)
+  for (const n of [...PROCEDURES, 'story-principles', 'video-qa']) assert.ok(names.includes(n), `missing skills/${n}`)
 })
+
+for (const n of PROCEDURES) {
+  test(`skills/${n} keeps its arguments and is not typed-only`, () => {
+    const t = skills.find(s => s.name === n).text
+    const hint = frontmatter(t)['argument-hint']
+    if (hint) assert.ok(t.includes('$ARGUMENTS'), `${n} has an argument-hint but never reads $ARGUMENTS`)
+    else assert.ok(!t.includes('$ARGUMENTS'))
+    assert.doesNotMatch(t, /disable-model-invocation/)
+  })
+}
 
 const agentsDir = join(FOUNDATION_ROOT, 'agents')
 for (const name of ['editor', 'video-qa', 'critic']) {

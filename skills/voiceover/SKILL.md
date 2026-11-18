@@ -1,8 +1,7 @@
 ---
 name: voiceover
-description: Take the owner's recorded voice from the script to the timeline. Writes the script and cue sheet, then cleans, shapes, levels, transcribes and checks the take, times the cut to it on the owner's yes, and makes the final captions. Run it in a video folder once the cut is locked.
+description: Takes the owner's recorded voice from the script to the timeline: the script and cue sheet, then clean, shape, level, transcribe, check, time the cut to it on the owner's yes, and the final captions. Use in a yt video folder once the cut is locked and the voice comes up.
 argument-hint: "[the take in voice/, when it is recorded]"
-disable-model-invocation: true
 ---
 
 # The voiceover
@@ -11,7 +10,7 @@ Take: $ARGUMENTS
 
 Run this in a video folder. Record the voice after the cut is locked: a line changed after the take means another take.
 
-Read the channel's speech format before you write any spoken words: `yt channel path voice` prints `voice.md` (a channel without one exits 1, and has no format to follow). The script's opening is checked by `yt cut story`.
+Read the channel's voice file first: `yt channel path voice` prints `voice.md` (a channel without one exits 1, and has no voice file to follow). The script starts from the owner's own spoken take: transcribe it and cut repeats, stalls and dead air only. Plan only the first line. `yt cut story` warns about the opening; it does not refuse.
 
 1. **The script.** `yt audio script` writes `voiceover.txt` (one paragraph per voiced beat, what the owner reads) and the cue sheet in `<output>/audio/`. Show the lines the cue sheet flags too fast, by timeline time, and stop there until the owner has recorded. The owner records in `yt voice booth` (first `yt cut preview --no-voice`, the preview the booth plays); never record for them, and never start the booth for them while they are not there. When they are done, `yt voice assemble` builds one reading from the chosen takes to `<output>/audio/voice-assembled.wav` and names every line with no take or changed since it was recorded (`--allow-missing` is for a rough listen only). A recording made elsewhere, one file in `voice/`, still works: skip the booth and assemble.
    **The cloned voice** (the owner's own clone, decision D1): `yt voice clone revoice` re-voices the assembled reading, or `yt voice clone read` has the clone read the script. Run `--dry-run` first and show the counts; a real run sends text or audio to the voice service, so only on the owner's yes. The chain below then starts at loudness, and after retime `yt voice clone mark --write` marks the cloned beats `synthetic` on the owner's yes. See `docs/how-to/clone-the-voice.md`.

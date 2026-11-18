@@ -10,7 +10,7 @@ Type `/yt:build` with your notes, for example:
 /yt:build 0:42 the highlight lands on the wrong line; 1:10 too long, cut the install
 ```
 
-The skill (`commands/build.md`) does this:
+The skill (`skills/build/SKILL.md`) does this:
 
 1. It places each note on the beat at that timeline time.
 2. It starts a fresh editor agent with the notes and a pointer to the handoff. The editor changes `cut.json` (and `motion.json` for graphics), updates `editor-notes.md`, reports once and ends.

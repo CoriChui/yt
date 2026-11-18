@@ -23,7 +23,7 @@ import { loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs';
 import { ocrBoxes, ocrImages } from '../roughcut/lib/ocr.mjs';
 import { chaptersFromCut } from './lib/chapters.mjs';
 import { readMediaDates } from '../roughcut/lib/footage-dates.mjs';
-import { checkPackaging, modelNameException, musicCheck, packagingWarnings, phoneSizeWarnings, privacyWords, syntheticWarnings, THUMB } from './lib/check.mjs';
+import { aiHeadlineException, checkPackaging, modelNameException, musicCheck, packagingWarnings, phoneSizeWarnings, privacyWords, syntheticWarnings, THUMB } from './lib/check.mjs';
 import { loadMusicIndex, musicLibrary } from '../audio/lib/music-library.mjs';
 import { newestExport } from '../export/lib/check.mjs';
 import { exportCheckFile, exportDir, exportRecordProblem, readRecord } from '../export/lib/records.mjs';
@@ -99,7 +99,7 @@ async function check({ root, config }, argv) {
   const raw = cutOf(root, pos);
   const local = readJson(path.join(root, 'video.json'), 'video.json');
   const problems = checkPackaging({ upload, description, cut: raw, config, thumbnail, privacy: priv.words, thumbnailOcr: ocr.lines, footageDates: readMediaDates(raw, config), local });
-  const warnings = [...syntheticWarnings(raw, config), ...packagingWarnings({ upload, config })];
+  const warnings = [...syntheticWarnings(raw, config), ...packagingWarnings({ upload, config, local })];
   // the title comes from the candidates; after recording (moments exist) planned refs must have become moments
   const cand = runCandidates({ root, config, mode: fs.existsSync(path.join(root, 'moments', 'moments.json')) ? 'after' : 'before' });
   const final = finalCandidateCheck({ upload, doc: cand.doc, stale: cand.stale, required: cand.required, problems: cand.problems });
@@ -112,6 +112,8 @@ async function check({ root, config }, argv) {
   const notes = [];
   const exception = modelNameException(config, local).note;
   if (exception) notes.push(exception);
+  const aiNote = aiHeadlineException(config, local).note;
+  if (aiNote) notes.push(aiNote);
   if (Array.isArray(raw.music) && raw.music.length) {
     let entries = null;
     let why;

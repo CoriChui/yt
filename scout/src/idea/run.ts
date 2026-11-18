@@ -5,7 +5,7 @@ import { suggestFor } from '../hooks/suggest.js';
 import { addPitches } from '../session/add.js';
 import { searchRecent, type RecentVideo } from '../yt/recent.js';
 import { BRIEF_FILE, writeBrief } from './brief.js';
-import { hookPicked, hookTable, opensWithAi, pitchTitles, pitchWarnings, ruleSection } from './rules.js';
+import { aiHeadlineException, hookPicked, hookTable, opensWithAi, pitchTitles, pitchWarnings, ruleSection } from './rules.js';
 import { currentReportPath, legacyIdeasDir, loadIdeaConfig, type IdeaConfig } from './config.js';
 import { appendLedger, configVersion, ledgerFile, readLedger } from './ledger.js';
 import { growthOutlook } from './outlook.js';
@@ -163,7 +163,7 @@ function alternatives(dir: string): ScoredIdea['alternatives'] | string {
   if (unknown) return `alternatives.json: ${unknown.dir} has the family "${unknown.family}", which is not in the hook table (${table.join(', ')})`;
   const families = new Set(entries.map((x) => x.family).filter(Boolean));
   if (needFamily && families.size < 2) return `alternatives.json: the alternatives span ${families.size} hook family (${[...families].join(', ') || 'none'}); they need at least two different families`;
-  const aiRule = ruleSection('Idea').rules.some((r) => r.id === 'R35');
+  const aiRule = ruleSection('Idea').rules.some((r) => r.id === 'R35') && !aiHeadlineException();
   const out: NonNullable<ScoredIdea['alternatives']> = [];
   for (const x of entries) {
     const alt = resolve(dir, x.dir);
@@ -206,7 +206,9 @@ export function scoreIdea(dir: string, now: Date, o: { cfg?: IdeaConfig; ledger?
   const sampleFailed = evidence.failures?.sample;
   const parts = [...evidence.parts, ...judgeParts(judge, cfg)];
   const { total, partial, capped } = overall(parts, evidence.stats, cfg);
-  const ruleWarnings = pitchWarnings(evidence.idea, { profile: o.profile });
+  const aiException = aiHeadlineException();
+  if (aiException) console.log(`idea: R35 exception on (packaging.allowAiHeadline, ${aiException.date}): "${aiException.why}"`);
+  const ruleWarnings = pitchWarnings(evidence.idea, { profile: o.profile, aiException });
   const verdict = verdictOf(total, judge, cfg, sampleFailed, ruleWarnings);
   const earlier = existsSync(join(dir, 'scored.json')) ? (readJson(join(dir, 'scored.json')) as ScoredIdea).pitchId : null;
   let pitchId: string | null = null;

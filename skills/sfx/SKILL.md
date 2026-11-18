@@ -1,8 +1,7 @@
 ---
 name: sfx
-description: Propose sound effects for the cut, on story moments only and inside the budget (about 4 a minute). Picks the moments that earn an effect, finds 2 to 4 candidate sounds for each (house set, library, then Epidemic Sound) and writes them as a proposal the studio shows. Never picks a sound. Run it in a video folder with a cut list.
+description: Proposes sound effects for the cut, on story moments only and inside the budget (about 4 a minute): picks the moments, finds 2 to 4 candidate sounds for each and writes a proposal the studio shows. Never picks a sound. Use in a yt video folder with a cut list when sound effects are wanted.
 argument-hint: "[extra words about the sound, if any]"
-disable-model-invocation: true
 ---
 
 # Sound effects for this cut
@@ -11,7 +10,7 @@ Arguments: $ARGUMENTS
 
 Run this in a video folder (one with `video.json` and `cut.json`). It often runs as a background helper while the lead does other work.
 
-This command proposes. It never picks. The owner listens in the studio, clicks Use on the sound they want, and runs `yt audio sfx apply --write` themselves. You never write `cut.json`, never write `sfx-picks.json`, and never run `yt audio sfx apply --write`.
+This skill proposes. It never picks. The owner listens in the studio, clicks Use on the sound they want, and runs `yt audio sfx apply --write` themselves. You never write `cut.json`, never write `sfx-picks.json`, and never run `yt audio sfx apply --write`.
 
 `<output>` is the video's output folder: `paths.output` in `video.json` if it is set, else `~/Movies/yt/<slug>`. `<library>` is the sound library: `audio.sfx.library` in the config, `~/Movies/yt/sfx` by default.
 

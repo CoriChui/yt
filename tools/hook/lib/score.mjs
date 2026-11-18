@@ -117,6 +117,7 @@ export function scoreCandidates(doc, { table, outliers = [], tags = [], pitch = 
   for (const o of outliers) if (o?.id) refs.outlierIds.add(o.id)
   const local = localAngleStats(outliers, tags)
   const problems = []
+  const warnings = []
   const rows = []
   const skipped = []
   const seen = new Set()
@@ -133,8 +134,8 @@ export function scoreCandidates(doc, { table, outliers = [], tags = [], pitch = 
     let role = 'stake'
     let aiLift = null
     const context = isMethodQuestion(c.sentence, table.methodPatterns)
-    // The channel's speech format (channels/<id>/voice.md). A method question is background for the story, never the hook, so it is not held to it.
-    if (!context) problems.push(...openingProblems(c.sentence, speech?.opening).map(p => `${c.id}: the sentence fails the channel speech format (${p.id}): ${p.detail}`))
+    // The channel's speech checks (channels/<id>/voice.md) are warnings: they never fail the score. A method question is background for the story, never the hook, so it is not checked.
+    if (!context) warnings.push(...openingProblems(c.sentence, speech?.opening).map(p => `${c.id}: the sentence may not sound like the owner's opening (${p.id}): ${p.detail}`))
     if (context) {
       role = 'context'
       verdict = 'context'
@@ -150,5 +151,5 @@ export function scoreCandidates(doc, { table, outliers = [], tags = [], pitch = 
   // The families required are the channel's table keys; an empty table requires none.
   for (const f of Object.keys(table.families ?? {})) if (!seen.has(f)) problems.push(`family "${f}" has no candidate; write one or add { "id", "family": "${f}", "skipped": "why" }`)
   rows.sort((a, b) => order(a) - order(b) || (b.lift ?? 0) - (a.lift ?? 0) || a.id.localeCompare(b.id))
-  return { rows, skipped, problems }
+  return { rows, skipped, problems, warnings }
 }
