@@ -8,7 +8,7 @@ Code: `tools/youtube/lib/login.mjs` (the check before the Keychain write), `tool
 
 - A Keychain account for its sign-in token, named in `channels/<id>/config.json` under `channel.keychain.youtube.account`. Agent Devlog uses `agentdevlog`, the story channel uses `story`. Agent Devlog's names did not change, so its existing sign-in keeps working.
 - Its own YouTube channel id, as `OWN_CHANNEL_ID` in `channels/<id>/channel.env`. The file is gitignored. Never put the id in a tracked file or print it in full.
-- One shared OAuth client item (`youtube-oauth-client`, account `agentdevlog`) and one shared API key. See `docs/how-to/use-the-youtube-api.md`.
+- One shared OAuth client item (`youtube-oauth-client`, account `agentdevlog`) and one shared API key, unless the channel config names its own `client`, `key` or `token` items under `channel.keychain.youtube` (for a channel under a separate Google account). See `docs/how-to/use-the-youtube-api.md`.
 
 ## Sign in a channel
 

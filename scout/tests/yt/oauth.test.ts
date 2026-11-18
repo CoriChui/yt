@@ -127,7 +127,7 @@ describe('authorize', () => {
 
   it('needs the client id and secret', async () => {
     Object.assign(config, { googleClientId: '' });
-    await expect(authorize(memStore(), () => {}, opts)).rejects.toThrow('GOOGLE_OAUTH_CLIENT_ID');
+    await expect(authorize(memStore(), () => {}, opts)).rejects.toThrow('youtube-oauth-client');
   });
 
   it('refuses a token for another channel and keeps nothing in the store', async () => {
@@ -183,5 +183,32 @@ describe('keychainStore', () => {
     expect(keychainStore('s', 'a', fail(44)).get()).toBeNull();
     expect(() => keychainStore('s', 'a', fail(51)).get()).toThrow('Keychain');
     expect(keychainStore('s', 'a', () => 'tok\n').get()).toBe('tok');
+  });
+
+  it('stores the token through stdin, never in argv', () => {
+    const calls: Array<{ args: string[]; input?: string }> = [];
+    keychainStore('svc', 'acct', (args, input) => {
+      calls.push({ args, input });
+      return '';
+    }).set('tok-SECRET123');
+    expect(calls).toHaveLength(1);
+    expect(calls[0].args).toEqual(['-i']);
+    expect(calls[0].args.join(' ')).not.toContain('tok-SECRET123');
+    expect(calls[0].input).toBe('add-generic-password -U -s "svc" -a "acct" -w "tok-SECRET123"\n');
+  });
+
+  it('refuses a token with a quote, backslash, space or newline, and an error never carries it', () => {
+    let ran = false;
+    const store = keychainStore('svc', 'acct', () => {
+      ran = true;
+      return '';
+    });
+    for (const bad of ['a"b', 'a\\b', 'a b', 'a\nb', '']) expect(() => store.set(bad)).toThrow(/refused/);
+    expect(ran).toBe(false);
+    const failing = keychainStore('svc', 'acct', () => {
+      throw new Error('boom tok-SECRET123');
+    });
+    expect(() => failing.set('tok-SECRET123')).toThrow(/could not store/);
+    try { failing.set('tok-SECRET123'); } catch (e) { expect((e as Error).message).not.toContain('SECRET'); }
   });
 });

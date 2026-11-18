@@ -260,3 +260,14 @@ test('a channel config.json with paths.output is refused', () => {
   const root = tmp(); video(root, { ...GOOD, channel: 'story' })
   assert.throws(() => loadConfig(root, { foundationRoot }), e => e instanceof ConfigError && e.message.includes('story'))
 })
+
+test('a channel config may name its own OAuth client, API key and token items; half an item is refused', () => {
+  const item = { service: 's', account: 'a' }
+  const good = { ...CH_BLOCK, keychain: { ...CH_BLOCK.keychain, youtube: { account: 'a', client: item, key: item, token: item } } }
+  const ok = fakeFoundationChannel('story', { channel: good })
+  const root = tmp(); video(root, { ...GOOD, channel: 'story' })
+  assert.deepEqual(loadConfig(root, { foundationRoot: ok }).errors, [])
+  assert.deepEqual(loadConfig(root, { foundationRoot: ok }).config.channel.keychain.youtube.client, item)
+  const bad = fakeFoundationChannel('story', { channel: { ...good, keychain: { ...good.keychain, youtube: { account: 'a', key: { service: 's' } } } } })
+  assert.throws(() => loadConfig(root, { foundationRoot: bad }), e => e instanceof ConfigError && /key/.test(e.message))
+})

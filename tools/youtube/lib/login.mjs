@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process'
 import http from 'node:http'
 
 import { keychainSecret, keychainStore } from '../../core/lib/keychain.mjs'
-import { ACCOUNT, DATA, ITEMS, SCOPES, TOKEN_URL, UNITS, accountFor, readOAuthClient, scrub } from './client.mjs'
+import { ACCOUNT, DATA, ITEMS, SCOPES, TOKEN_URL, UNITS, accountFor, itemsFor, readOAuthClient, scrub } from './client.mjs'
 import { addUnits } from './quota.mjs'
 
 const AUTH = 'https://accounts.google.com/o/oauth2/v2/auth'
@@ -91,8 +91,8 @@ export async function runLogin({
 } = {}) {
   const id = config?.channel?.id ?? 'agent-devlog'
   if (!String(ownChannelId ?? '').trim()) throw new Error(`set OWN_CHANNEL_ID in channels/${id}/channel.env first`)
-  const account = config ? accountFor(config) : ACCOUNT
-  const c = readOAuthClient(secret)
+  const items = config ? itemsFor(config) : { client: { service: ITEMS.client, account: ACCOUNT }, token: { service: ITEMS.token, account: ACCOUNT } }
+  const c = readOAuthClient(secret, items.client)
   const { verifier, challenge } = pkcePair()
   const state = b64url(randomBytes(16))
   const lb = await listen()
@@ -124,12 +124,12 @@ export async function runLogin({
   if (!d.access_token) throw new Error('no access token came back, so the channel could not be checked; run yt youtube login again')
   // Before any Keychain write: the token must serve this channel. A mismatch throws and nothing is stored.
   await checkTokenChannel({ fetch, accessToken: d.access_token, ownChannelId: ownChannelId.trim(), ledger })
-  const item = { service: ITEMS.token, account }
+  const item = items.token
   store(item, d.refresh_token)
   let back = null
   try {
     back = secret(item)
   } catch { /* checked below */ }
-  if (back !== d.refresh_token) throw new Error(`the Keychain did not keep the login (service ${ITEMS.token}, account ${account})`)
+  if (back !== d.refresh_token) throw new Error(`the Keychain did not keep the login (service ${item.service}, account ${item.account})`)
   log('Logged in; the refresh token is in the Keychain. Logins last 7 days while the app is in Testing mode.')
 }

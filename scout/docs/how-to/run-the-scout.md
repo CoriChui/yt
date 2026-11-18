@@ -7,22 +7,23 @@ keeps collecting and posts saved pitches to a Telegram forum topic.
 ## Setup
 
 1. `just install`
-2. Create `.env` from `.env.example`. You need:
-   - `YOUTUBE_API_KEY`: a YouTube Data API v3 key. If it is the same key product-ideas uses, the
+2. Create `.env` from `.env.example`. Secrets do not go in it: the API key, the Telegram token and the OAuth client
+   live in the Keychain (see "Secrets and the scout" in `docs/how-to/use-the-youtube-api.md`). An env value still
+   works but prints a warning, and `yt doctor` fails on it. You need:
+   - A YouTube Data API v3 key, in the Keychain item `youtube-api-key` (account `agentdevlog`). If it is the same key product-ideas uses, the
      10,000 units/day pool is shared; this tool keeps its own spend under `YT_DAILY_BUDGET` (5,000).
      Searches (100 units each: discovery and `just made`) stop 500 units early, so the cheap watchlist
      calls always fit. `just idea-gather` also spends about 225 units a gather on channel and video
-     lookups, through the same counter. With no key here, the scout reads the Keychain item
-     `youtube-api-key` (account `agentdevlog`).
+     lookups, through the same counter.
    - `OUTLIER_FINDER`: the outlier finder `just find-outliers` runs, as a path or a command
      (`yt outliers`). There is no default.
    - Optional: `OWN_CHANNEL_ID` (your channel's `UC...` id, so finished videos are never pitched again),
-     and `GOOGLE_OAUTH_CLIENT_ID` / `GOOGLE_OAUTH_CLIENT_SECRET` for the channel's private analytics
+     and the Google OAuth client (Keychain item `youtube-oauth-client`) for the channel's private analytics
      ([connect-youtube-analytics.md](connect-youtube-analytics.md)).
-   - Optional, for Telegram: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_GROUP_CHAT_ID` (a forum supergroup) and
-     `TELEGRAM_THREAD_ID` (the topic the scout posts to). Open the topic in Telegram Web: the number after
+   - Optional, for Telegram: the bot token in the Keychain item `scout-telegram-bot` (account `agentdevlog`), `TELEGRAM_GROUP_CHAT_ID` (a forum supergroup) and
+     `TELEGRAM_THREAD_ID` in `.env` (the topic the scout posts to). Open the topic in Telegram Web: the number after
      the group id in the URL is the thread id. Without a token every send is a dry run.
-   - Optional: `GITHUB_TOKEN` (unauthenticated GitHub search is enough), `DIGEST_MIN_RANK`, and `TZ_SCOUT`
+   - Optional: `GITHUB_TOKEN` (unauthenticated GitHub search is enough; if you set it, do it in the shell, not in `.env`, where `yt doctor` flags it), `DIGEST_MIN_RANK`, and `TZ_SCOUT`
      for the digest and weekly times (default: this machine's zone, else UTC; the pack header shows only the
      UTC offset).
 3. Build the watchlist once: `just seed-channels` (about 800 YouTube units; add `--channel <id>` for a channel other than Agent Devlog). It writes

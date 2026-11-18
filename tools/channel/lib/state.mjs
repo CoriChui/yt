@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { FOUNDATION_ROOT } from '../../core/lib/foundation.mjs'
 import { DEFAULT_CHANNEL, channelPaths } from '../../core/lib/channel.mjs'
 import { keychainHas } from '../../core/lib/keychain.mjs'
-import { ITEMS } from '../../youtube/lib/client.mjs'
+import { itemsFor } from '../../youtube/lib/client.mjs'
 
 const OWN_ID_LINE = /^[ \t]*(?:export[ \t]+)?OWN_CHANNEL_ID[ \t]*=[ \t]*["']?([^\s"']+)/m
 
@@ -58,7 +58,7 @@ export function channelState(id, { config, exists = existsSync, keychain = keych
   return {
     id,
     name: config.channel?.name ?? id,
-    signedIn: ownChannelIdSet && account ? keychain({ service: ITEMS.token, account }) === true : false,
+    signedIn: ownChannelIdSet && account ? keychain(itemsFor(config).token) === true : false,
     ownChannelIdSet,
     data: ['ideas', 'ledger', 'ranks', 'scoutData'].some((k) => exists(paths[k])),
     legacy: paths.legacy,

@@ -89,3 +89,23 @@ test('the real doctor entry registers the channel-rules-import check for a video
   const src = fs.readFileSync(path.join(FOUNDATION_ROOT, 'tools', 'doctor', 'doctor.mjs'), 'utf8')
   assert.match(src, /checkChannelRulesImport\(config\.channel\?\.id, readOrNull\(join\(root, rt\.instructionsFileName\)\)\)/)
 })
+
+// env-secrets: a secret-looking variable in scout/.env or a channel.env fails the doctor. Names only, never values.
+import { envSecretCheck } from '../lib/channel-checks.mjs'
+
+test('env-secrets fails on a secret-looking name with a value, naming file and variable but never the value', () => {
+  const r = root({ legacyEnv: 'YOUTUBE_API_KEY=value-AAA-111\nTELEGRAM_BOT_TOKEN=value-BBB-222\nOWN_CHANNEL_ID=UCx\n# GITHUB_TOKEN=value-CCC\nGOOGLE_OAUTH_CLIENT_SECRET=\n', storyEnv: 'export DB_PASSWORD="value-DDD-444"\nTELEGRAM_THREAD_ID=5\n' })
+  const c = envSecretCheck({ foundationRoot: r })
+  assert.equal(c.name, 'env-secrets')
+  assert.equal(c.level, 'fail')
+  assert.match(c.detail, /scout\/\.env: YOUTUBE_API_KEY, TELEGRAM_BOT_TOKEN/)
+  assert.match(c.detail, /channels\/story\/channel\.env: DB_PASSWORD/)
+  assert.doesNotMatch(c.detail, /GITHUB_TOKEN|OWN_CHANNEL_ID|CLIENT_SECRET|TELEGRAM_THREAD/)
+  assert.doesNotMatch(JSON.stringify(c), /value-/)
+  assert.match(c.fix, /Keychain/)
+})
+
+test('env-secrets is ok when the env files hold no secret-looking variable, or do not exist', () => {
+  assert.equal(envSecretCheck({ foundationRoot: root() }).level, 'ok')
+  assert.equal(envSecretCheck({ foundationRoot: root({ legacyEnv: 'OWN_CHANNEL_ID=UCx\nTZ_SCOUT=UTC\n', storyEnv: 'TELEGRAM_THREAD_ID=5\n' }) }).level, 'ok')
+})

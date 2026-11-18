@@ -1,5 +1,5 @@
-import { execFileSync, type ChildProcess } from 'node:child_process';
-import { config } from '../config.js';
+import type { ChildProcess } from 'node:child_process';
+import { config, loadApiKey } from '../config.js';
 import { BudgetExceededError, QuotaExceededError, YtHttpError, ytGet, type YtMethod } from './api.js';
 
 /**
@@ -10,25 +10,12 @@ import { BudgetExceededError, QuotaExceededError, YtHttpError, ytGet, type YtMet
 
 const ALLOWED: ReadonlySet<string> = new Set(['channels', 'playlistItems', 'videos']);
 
-/** The Keychain item the foundation keeps the public-read API key in (docs/how-to/use-the-youtube-api.md). */
-const KEY_ITEM = { service: 'youtube-api-key', account: 'agentdevlog' };
-
 export type KeyLookup = () => string;
-const keychainKey: KeyLookup = () =>
-  execFileSync('security', ['find-generic-password', '-s', KEY_ITEM.service, '-a', KEY_ITEM.account, '-w'], {
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'ignore'],
-  }).trim();
 
-/** True when a key is set, from YOUTUBE_API_KEY or else the Keychain. The key stays in memory and is never printed. */
-export function ensureKey(lookup: KeyLookup = keychainKey): boolean {
+/** True when a key is set, from YOUTUBE_API_KEY or else the channel's Keychain item. The key stays in memory and is never printed. */
+export function ensureKey(lookup?: KeyLookup): boolean {
   if (config.ytKey) return true;
-  try {
-    config.ytKey = lookup();
-  } catch {
-    config.ytKey = '';
-  }
-  return Boolean(config.ytKey);
+  return loadApiKey(config, lookup ? () => lookup() : undefined);
 }
 
 interface Request {

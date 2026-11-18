@@ -1,7 +1,7 @@
-import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { parse } from 'yaml';
-import { configFile } from './channel.js';
+import { activeChannel, configFile } from './channel.js';
+import { SHARED_ITEMS, keychainGet, secretItems, secretOr, warnEnvSecret, type ItemReader, type KeychainItem, type SecretItems } from './secrets.js';
 
 export interface Config {
   ytKey: string;
@@ -49,23 +49,7 @@ export function readConfig(env: Env = process.env, argv: string[] = process.argv
   };
 }
 
-/** The one shared OAuth client item in the login Keychain (the same item tools/youtube/lib/client.mjs reads). */
-export const OAUTH_CLIENT_ITEM = { service: 'youtube-oauth-client', account: 'agentdevlog' };
-
-export type ClientReader = () => string;
-
-/** Reads the item's JSON text with `security`. The value is returned to the caller only, never printed. */
-const keychainClientText: ClientReader = () =>
-  execFileSync('security', ['find-generic-password', '-s', OAUTH_CLIENT_ITEM.service, '-a', OAUTH_CLIENT_ITEM.account, '-w'], {
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'ignore'],
-  });
-
-let defaultReader: ClientReader = keychainClientText;
-/** Replaces the default Keychain reader. For tests, so none of them touches the real Keychain. */
-export function setClientReader(r: ClientReader = keychainClientText): void {
-  defaultReader = r;
-}
+export type ClientReader = ItemReader;
 
 /** The id and secret from the item's JSON ({ installed | web: { client_id, client_secret } }), or null. */
 export function parseOAuthClient(raw: string): { id: string; secret: string } | null {
@@ -79,14 +63,17 @@ export function parseOAuthClient(raw: string): { id: string; secret: string } | 
 }
 
 /**
- * Fills the Google OAuth client id and secret from the Keychain item when the env did not set both. Env wins.
- * Returns whether the config now has both. A missing or unreadable item leaves the config as it was.
+ * Fills the Google OAuth client id and secret from the Keychain item when the env did not set both. Env wins, with a
+ * warning that names the variable. Returns whether the config now has both. A missing or unreadable item leaves the
+ * config as it was. `item` is the channel's client item (the shared one by default).
  */
-export function loadOAuthClient(cfg: Config = config, read: ClientReader = (): string => defaultReader()): boolean {
+export function loadOAuthClient(cfg: Config = config, read: ClientReader = (i) => keychainGet(i), item: KeychainItem = SHARED_ITEMS.client): boolean {
+  if (cfg.googleClientId) warnEnvSecret('GOOGLE_OAUTH_CLIENT_ID');
+  if (cfg.googleClientSecret) warnEnvSecret('GOOGLE_OAUTH_CLIENT_SECRET');
   if (cfg.googleClientId && cfg.googleClientSecret) return true;
   let c: { id: string; secret: string } | null = null;
   try {
-    c = parseOAuthClient(read());
+    c = parseOAuthClient(read(item));
   } catch {
     c = null;
   }
@@ -97,11 +84,32 @@ export function loadOAuthClient(cfg: Config = config, read: ClientReader = (): s
 }
 
 /** Same as loadOAuthClient, but throws a message that names the Keychain item when there is no client. */
-export function needOAuthClient(cfg: Config = config, read: ClientReader = (): string => defaultReader()): void {
-  if (loadOAuthClient(cfg, read)) return;
+export function needOAuthClient(cfg: Config = config, read: ClientReader = (i) => keychainGet(i), item: KeychainItem = secretItems(activeChannel()).client): void {
+  if (loadOAuthClient(cfg, read, item)) return;
   throw new Error(
-    `no Google OAuth client: set GOOGLE_OAUTH_CLIENT_ID and GOOGLE_OAUTH_CLIENT_SECRET in .env, or save the client JSON in the Keychain (item ${OAUTH_CLIENT_ITEM.service}, account ${OAUTH_CLIENT_ITEM.account}); see docs/how-to/use-the-youtube-api.md`,
+    `no Google OAuth client: save the client JSON in the Keychain (item ${item.service}, account ${item.account}); see docs/how-to/use-the-youtube-api.md`,
   );
+}
+
+/** The YouTube API key: YOUTUBE_API_KEY when set (with a warning), else the Keychain item. Returns whether there is one. */
+export function loadApiKey(cfg: Config = config, read: ClientReader = (i) => keychainGet(i), item: KeychainItem = secretItems(activeChannel()).key): boolean {
+  cfg.ytKey = secretOr(cfg.ytKey, 'YOUTUBE_API_KEY', item, read);
+  return Boolean(cfg.ytKey);
+}
+
+/** The Telegram bot token: TELEGRAM_BOT_TOKEN when set (with a warning), else the Keychain item. A token turns dry run off unless --dry-run. */
+export function loadTelegramToken(cfg: Config = config, read: ClientReader = (i) => keychainGet(i), argv: string[] = process.argv): boolean {
+  cfg.tgToken = secretOr(cfg.tgToken, 'TELEGRAM_BOT_TOKEN', SHARED_ITEMS.telegram, read);
+  cfg.dryRun = !cfg.tgToken || argv.includes('--dry-run');
+  return Boolean(cfg.tgToken);
+}
+
+/** Loads every secret the scout uses: API key, Telegram token, OAuth client. Call once at startup, after the channel is applied. */
+export function loadSecrets(cfg: Config = config, items: SecretItems = secretItems(activeChannel()), argv: string[] = process.argv): void {
+  const read: ClientReader = (i) => keychainGet(i);
+  loadApiKey(cfg, read, items.key);
+  loadTelegramToken(cfg, read, argv);
+  loadOAuthClient(cfg, read, items.client);
 }
 
 /** Live config. Mutable so tests can adjust single values. */

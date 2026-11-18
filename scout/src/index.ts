@@ -1,7 +1,7 @@
 import { channel } from './boot.js';
 import { activeChannel, configFile, keychainNames } from './channel.js';
 import cron from 'node-cron';
-import { config } from './config.js';
+import { config, loadSecrets } from './config.js';
 import { runCatchUp, runDigest, runPass, runWeekly } from './run.js';
 import { seedChannels } from './yt/discovery.js';
 import { recordUnits, unitsUsedToday } from './yt/api.js';
@@ -234,9 +234,10 @@ async function exclusive(name: string, fn: () => Promise<unknown>): Promise<void
 }
 
 async function main(): Promise<void> {
+  loadSecrets();
   if (await session()) return;
   console.log(`video-idea-scout · tz ${config.tz} · telegram ${config.dryRun ? 'dry run' : 'live'}`);
-  if (!config.ytKey) console.warn('YOUTUBE_API_KEY not set: YouTube collectors will fail');
+  if (!config.ytKey) console.warn('no YouTube API key (Keychain item youtube-api-key): YouTube collectors will fail');
 
   if (has('--seed-channels')) {
     const n = await seedChannels(configFile('channels'), { force: has('--force') });
