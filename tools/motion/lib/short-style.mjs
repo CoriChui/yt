@@ -4,7 +4,7 @@
 import { validatePart } from '../../core/lib/validate.mjs'
 import { faceOf } from '../hf/_shared/fonts.mjs'
 
-export const NO_STYLE = 'this video has no shorts.style; a Short takes its look from the video\'s own style. Run the style bakeoff (commands/shorts.md, step 2) and put the owner\'s pick in video.json shorts.style'
+export const NO_STYLE = 'this video has no shorts.style; a Short takes its look from the video\'s own style. Run the style bakeoff (skills/shorts/SKILL.md, step 2) and put the owner\'s pick in video.json shorts.style'
 
 /** Every problem of a style: its schema, then a face that is not embedded or lacks the weight or stretch. */
 export function styleProblems(style) {

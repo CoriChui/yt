@@ -6,7 +6,7 @@
 // yt cut review --copy <cut>  <output>/review.mp4: the preview at constant 12 Mbps, so a phone shows the motion and the type
 //                             the way the upload will (lib review-encode.mjs). QA reads its bitrate (shorts-encode).
 //
-// A Short's <output> is its own folder (listConfig). Neither has an owner gate in code; commands/shorts.md says when the
+// A Short's <output> is its own folder (listConfig). Neither has an owner gate in code; skills/shorts/SKILL.md says when the
 // owner looks. A still takes no render lock; the review copy does.
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'

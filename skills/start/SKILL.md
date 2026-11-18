@@ -1,7 +1,6 @@
 ---
 name: start
-description: Scaffold a new video folder from a scout pitch. Run it in an empty folder the owner made for one video.
-disable-model-invocation: true
+description: Scaffolds a new video folder from a scout pitch: confirms the pitch, picks a slug, runs yt init and yt doctor. Use when the owner has made an empty folder for a new yt video folder and opened a session in it.
 ---
 
 # Start a video folder
