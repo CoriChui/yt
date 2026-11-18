@@ -3,10 +3,12 @@
 //   yt voice free trims [--takes a.wav,b.wav]        transcribe the takes and propose trims (nothing is cut)
 //   yt voice free approve <ids|all> | reject <ids>   the owner's answer per trim (1,3,5-7)
 //   yt voice free build [--takes ...]                the trimmed voice, its word times and the picture map
+//   yt voice free retime [--hook-beats N] [--apply]  move cut.json to the trimmed voice: proposes; --apply writes (owner's yes)
 //   yt voice free status                             where the video is and what is left
 // Files: <output>/audio/free/{free,transcript,trims}.json; <output>/audio/voice-free.{wav,words.json,txt,map.json}. Takes go to
 // voice.booth.takes (the booth's folder), recorded by the booth's own take recorder. Docs: docs/how-to/talk-over-the-picture.md.
 import fs from 'node:fs'
+import crypto from 'node:crypto'
 import path from 'node:path'
 
 import { expandHome, loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs'
@@ -16,7 +18,11 @@ import { writeSource } from '../audio/lib/source.mjs'
 import { serveFile } from '../roughcut/review.mjs'
 import { json, notFound, send, startTokenServer } from '../audio/lib/sfx-server.mjs'
 import { writeWav } from './lib/assemble.mjs'
+import { fmtTimeline } from '../roughcut/lib/timeline.mjs'
+import { readCut } from '../roughcut/lib/cut.mjs'
+import { isFree, readFreeMap } from '../core/lib/free-voice.mjs'
 import { buildFree } from './lib/free-build.mjs'
+import { applyEdits, planRetime } from './lib/free-retime.mjs'
 import { freePage } from './lib/free-page.mjs'
 import { carryAnswers, numberTrims, proposeTrims } from './lib/free-trim.mjs'
 import { whisperTranscriber } from './lib/free-transcribe.mjs'
@@ -157,6 +163,76 @@ export function statusText({ config }) {
   return lines.join('\n')
 }
 
+const sha = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex')
+const retimeFile = (config) => path.join(audioOut(config), 'voice-free.retime.json')
+const fmtRow = (b) => {
+  const move = `${fmtTimeline(b.oldStart)} to ${fmtTimeline(b.newStart)}`
+  const lenOld = (b.oldEnd - b.oldStart).toFixed(1)
+  const lenNew = (b.newEnd - b.newStart).toFixed(1)
+  return `beat ${b.n}${b.label ? ` "${b.label}"` : ''}  starts ${move}  length ${lenOld} to ${lenNew} s  ${b.status}`
+}
+
+/**
+ * Moves cut.json to the trimmed voice. Without apply it only proposes: it prints what would change per beat (timeline times) and
+ * writes <output>/audio/voice-free.retime.json. With apply it writes cut.json from that saved proposal and keeps the old file as
+ * cut.json.bak-<time>. Refuses outside free mode, with no map, when the map is older than the approved trims, when cut.json or the
+ * map changed since the proposal, and once the map was applied. Returns { text, plan, applied }.
+ */
+export function retimeStep({ root, config }, { apply = false, hookBeats = null } = {}) {
+  if (!isFree(config)) throw new Error('this video is not in free-take mode (voice.mode "free" in video.json): retime moves the cut to a trimmed free take')
+  const audio = audioOut(config)
+  const mapFile = path.join(audio, 'voice-free.map.json')
+  const map = readFreeMap(config)
+  if (!map) throw new Error(`no voice-free.map.json in ${audio}: run yt voice free build first`)
+  const dir = freeDir(config)
+  const trimsFile = path.join(dir, 'trims.json')
+  const doc = readJson(trimsFile)
+  if (!doc) throw new Error('no trims.json: run yt voice free trims, then approve and build')
+  const approved = doc.trims.filter((t) => t.status === 'approved')
+  const mapIds = (map.trims ?? []).join(',')
+  const stale = fs.statSync(trimsFile).mtimeMs > fs.statSync(mapFile).mtimeMs + 1 || approved.map((t) => t.id).join(',') !== mapIds
+  if (stale) throw new Error('voice-free.map.json is older than the approved trims (they changed after the build): run yt voice free build again')
+  const cutFile = path.join(root, 'cut.json')
+  if (!fs.existsSync(cutFile)) throw new Error(`no cut.json in ${root}`)
+  const cutHash = sha(cutFile)
+  const mapHash = sha(mapFile)
+  const out = retimeFile(config)
+  const saved = readJson(out)
+  const moved = () => new Error(`this map was already moved onto cut.json (${saved.applied.at}, backup ${saved.applied.backup}). Its picture times belong to the cut the picture was made from: make the picture from the new cut, record again and build a new map`)
+  if (saved?.applied && saved.mapHash === mapHash) throw moved()
+  const text = fs.readFileSync(cutFile, 'utf8')
+  const raw = JSON.parse(text)
+  if (apply) {
+    if (!saved || saved.mapHash !== mapHash) throw new Error('no proposal for this map: run yt voice free retime first, it prints what would change')
+    if (saved.cutHash !== cutHash) throw new Error('cut.json changed since the proposal: run yt voice free retime again and read it before applying')
+    const next = applyEdits(raw, saved.edits, saved.cues ?? [])
+    readCut(next, { config, root })
+    let backup = `${cutFile}.bak-${new Date().toISOString().replace(/[:.]/g, '-')}`
+    for (let n = 2; fs.existsSync(backup); n++) backup = `${cutFile}.bak-${new Date().toISOString().replace(/[:.]/g, '-')}-${n}`
+    fs.copyFileSync(cutFile, backup)
+    const indent = /^\n?([ \t]+)"/m.exec(text)?.[1] ?? '  '
+    fs.writeFileSync(`${cutFile}.part`, `${JSON.stringify(next, null, indent)}\n`)
+    fs.renameSync(`${cutFile}.part`, cutFile)
+    saved.applied = { at: new Date().toISOString(), backup: path.basename(backup), cutHash: sha(cutFile) }
+    writeJson(out, saved)
+    return { text: `${saved.beats.map(fmtRow).join('\n')}\n\nwrote ${cutFile} (${saved.edits.length} beat lengths changed, ${(saved.cues ?? []).filter((c) => c.newAt !== c.oldAt).length} sound cues moved); the old one is ${backup}.\nNext: yt build, then open the new timeline in Resolve.`, plan: saved, applied: true }
+  }
+  const fps = raw.fps ?? config.timeline?.fps ?? 60
+  const hookEnd = (raw.beats ?? []).findIndex((b) => b?.hookEnd === true)
+  const hook = hookBeats ?? (hookEnd >= 0 ? hookEnd + 1 : 0)
+  const free = readFree(config)
+  const offsets = Object.fromEntries((free?.takes ?? []).map((t) => [t.file, t.offset]))
+  const trims = approved.filter((t) => t.take in offsets).map((t) => ({ id: t.id, start: offsets[t.take] + t.start, end: offsets[t.take] + t.end }))
+  const plan = planRetime({ raw, fps, map, trims, hookBeats: hook })
+  writeJson(out, { version: 1, createdAt: new Date().toISOString(), cutHash, mapHash, fps, hookBeats: hook, edits: plan.edits, cues: plan.cues, beats: plan.beats, problems: plan.problems, notes: plan.notes })
+  const lines = plan.beats.map(fmtRow)
+  if (!hook) lines.push('', 'no beat is marked hookEnd, so no hook is kept: pass --hook-beats N to keep the first N beats')
+  if (plan.problems.length) lines.push('', 'problems (kept as they are, not guessed):', ...plan.problems.map((p) => `  ${p}`))
+  if (plan.notes.length) lines.push('', 'notes:', ...plan.notes.map((p) => `  ${p}`))
+  lines.push('', `${plan.edits.length} beat lengths would change; the cut would run ${plan.total.toFixed(1)} s. Proposal saved to ${out}. cut.json is unchanged.`, 'Show this to the owner. On their yes: yt voice free retime --apply')
+  return { text: lines.join('\n'), plan, applied: false }
+}
+
 // ---- the recording page ----
 
 /**
@@ -240,7 +316,7 @@ const fail = (msg) => {
   console.error(`yt voice free: ${msg}`)
   process.exit(1)
 }
-const USAGE = 'usage: yt voice free record <picture.mp4> [--port N] | trims [--takes a.wav,b.wav] | approve <ids|all> | reject <ids> | build [--takes ...] | status'
+const USAGE = 'usage: yt voice free record <picture.mp4> [--port N] | trims [--takes a.wav,b.wav] | approve <ids|all> | reject <ids> | build [--takes ...] | retime [--hook-beats N] [--apply] | status'
 
 export async function runFree(argv) {
   const [sub, ...rest] = argv
@@ -290,6 +366,10 @@ export async function runFree(argv) {
       console.log(`wrote ${r.wav}: ${r.sec.toFixed(1)} s, ${plural(r.words.length, 'word')}, ${plural(r.phrases.length, 'phrase')}, ${r.approved} trims cut, ${r.rejected} kept`)
       console.log(`words: ${r.wordsFile}`)
       console.log(`picture map: ${path.join(audioOut(config), 'voice-free.map.json')} (each phrase with its voice time and the picture second it was said at)`)
+    } else if (sub === 'retime') {
+      const hb = opt('--hook-beats')
+      if (hb !== undefined && !/^\d+$/.test(hb)) fail('--hook-beats needs a number of beats')
+      console.log(retimeStep(ctx, { apply: rest.includes('--apply'), hookBeats: hb === undefined ? null : Number(hb) }).text)
     } else if (sub === 'status') {
       console.log(statusText(ctx))
     } else fail(USAGE)

@@ -26,7 +26,16 @@ The default is `"lines"`, the booth with written lines (`record-the-voice.md`). 
 
 ## Picture follows the voice
 
-`pictureStart` is the take's start offset (the playhead when R was pressed) plus the word's time in the take, so it is a second of the picture file as the owner watched it. The picture is assumed to play at normal speed during a take. To retime the cut, move each beat so the phrases that began in it land at their `voiceStart`. Applying that to `cut.json` is a separate step the owner approves; the map is the data for it.
+`pictureStart` is the take's start offset (the playhead when R was pressed) plus the word's time in the take, so it is a second of the picture file as the owner watched it. The picture is assumed to play at normal speed during a take. To retime the cut, move each beat so the phrases that began in it land at their `voiceStart`. `yt voice free retime` does that in two steps.
+
+1. `yt voice free retime [--hook-beats N]` proposes. It prints one line per beat (timeline start and length, before and after), then the problems, and saves the proposal as `<output>/audio/voice-free.retime.json`. `cut.json` is not touched. Show the output to the owner in full.
+2. On the owner's yes only: `yt voice free retime --apply` writes `cut.json` from that saved proposal and keeps the old file as `cut.json.bak-<time>` next to it. Then `yt build` and open the new timeline in Resolve. An agent never runs `--apply` on its own pick.
+
+Each beat starts where its first phrase's voice time minus the phrase's lead-in puts it, so the picture under the phrase is the picture it was said over. Only the length of a beat changes (`dur`, `out` or `placeholder`, speed kept), in whole frames. A beat that gets longer is listed: its clip needs that much more source. Sound cues (`sfx`) move with the beat they sit in and keep their offset from its start. A cue that no longer fits a shorter beat goes to the beat's last frame and is listed as a problem. The proposal shows each moved cue's before and after time, and `--apply` writes them. A cue in a kept hook beat stays.
+
+What it keeps as it is and lists as a problem, never guessing: a beat with no phrase over it; a beat whose start an approved trim crosses; a hook beat (up to the first `hookEnd: true`, or the first N with `--hook-beats`), which is locked; a beat that would need under one frame; a phrase that lands a frame or more off its voice time because of those; a voice and a cut that end apart.
+
+It refuses outside free mode, with no map, when `trims.json` is newer than the map or its approved trims differ from the map's (build again), when `cut.json` or the map changed since the proposal, and once a map has been applied. The map's picture times describe the picture as it was recorded, so a second retime on the same map would move an already moved cut. After an apply, make the picture from the new cut, record again and build a new map.
 
 ## What the checks do
 
