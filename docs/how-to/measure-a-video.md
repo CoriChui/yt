@@ -10,6 +10,8 @@ Connect the channel's analytics once with `yt scout --channel <id> auth-youtube`
 
 In the video folder, run `yt shipped <video id or link>`. It links the folder's pitch to the upload through the scout for the folder's channel (`yt scout --channel <id> shipped`, which `yt shipped` runs for you), writes `measure/shipped.json` with the video id and the time, and prints when the 48 h and 7 d readings are due. `yt shipped --clear` undoes it here.
 
+A video made before the scout existed has a `pitch.id` in `video.json` that the scout does not know, so the link fails with "no pitch with id". Link it without a pitch: `yt shipped <video id or link> --no-pitch "<why>"`. The reason is required. It does not call the scout, and `measure/shipped.json` records `"pitch": null` and `"noPitchReason"`. `yt measure` then runs as usual and prints that the video has no scout pitch. Nothing is attributed to a pitch: the scout's link and its learning from shipped pitches see only videos linked the normal way. Use it only when the pitch really never existed; a pitch that exists in the scout is linked the normal way.
+
 ## Take a reading
 
 `yt measure --label 48h`, and again with `--label 7d`. Without `--label` it picks 48h before 4 days and 7d after. It runs the scout's `video-detail` recipe (`scout/src/yt/analytics.ts` `videoDetail`), which reads one video's length, stats, retention curve, traffic sources and reach, and writes `measure/<label>.json` in the video folder. The scout overwrites its own tables on every run, so this dated copy is the history; git keeps it.
