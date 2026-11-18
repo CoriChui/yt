@@ -38,6 +38,7 @@ import { expandHome, loadConfigOrExit, resolveProjectRoot } from '../core/lib/pr
 import { withList } from '../core/lib/short.mjs';
 import { SHAPE_FIX, checkWhisperModel } from '../doctor/lib/checks.mjs';
 import { compare, formatCompare } from './lib/align.mjs';
+import { isFree } from '../core/lib/free-voice.mjs';
 import { audioDir, cleanupArgs, fixArgs, measureArgs, dtwOn, modelPath, outputProblem, whisperArgs, whisperInputArgs } from './lib/args.mjs';
 import { splitCaptions, toSrt } from './lib/captions.mjs';
 import { formatReport, judge, parseLoudnorm } from './lib/loudness.mjs';
@@ -316,6 +317,11 @@ function scriptCheck(ctx, argv) {
   const { pos } = parseArgs(argv, {});
   if (pos.length < 1 || pos.length > 2) fail('usage: yt audio script-check <words.json> [script.txt]');
   const words = readWords(input(ctx, pos[0]));
+  // free take: the owner's own words are the voice, so there is no script to hold them to (yt voice free build trims them)
+  if (isFree(ctx.config)) {
+    console.log(`free take (voice.mode "free"): ${words.length} words, not compared with cut.json. The trimmed transcript is the voice; yt cut story reads it and only warns.`);
+    return;
+  }
   const script = pos[1] ? input(ctx, pos[1]) : path.join(ctx.root, 'voiceover.txt');
   if (!fs.existsSync(script)) fail(`no script at ${script}; yt audio script writes it from the cut list`);
   const r = compare(words, fs.readFileSync(script, 'utf8'));
@@ -397,6 +403,7 @@ function sourceLengths(raw) {
 
 // The proposal goes to <output>/audio/retime.json every time; cut.json changes only with --write.
 function retime(ctx, argv) {
+  if (isFree(ctx.config)) fail('this video is in free-take mode (voice.mode "free"): retime matches the take word for word against cut.json lines, and a free take has none. The picture follows the voice from <output>/audio/voice-free.map.json (yt voice free build)');
   const { pos, opt } = parseArgs(argv, { write: 'bool' });
   const got = jsonArgs(ctx, pos);
   if (!got.wordsFile || pos.length > 2) fail('usage: yt audio retime <words.json> [cut.json] [--write]');
