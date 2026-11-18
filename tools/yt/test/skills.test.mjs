@@ -124,5 +124,19 @@ test('story-principles says connectives 15 is a floor and thumbnails carry 3 to 
   assert.doesNotMatch(t, /3 to 6 words/)
 })
 
-for (const name of ['editor', 'video-qa', 'critic', 'motion-designer', 'sound-designer', 'analyst']) {
+test('music and sfx launch the sound-designer agent and never pick', () => {
+  for (const n of ['music', 'sfx']) {
+    const t = readFileSync(join(FOUNDATION_ROOT, 'skills', n, 'SKILL.md'), 'utf8')
+    assert.match(t, /yt:sound-designer/)
+  }
+  const a = readFileSync(join(agentsDir, 'sound-designer.md'), 'utf8')
+  assert.match(a, /Never write `cut\.json`/)
+})
+
+test('after-publish hands the reading to the analyst agent and never edits config itself', () => {
+  const t = skills.find(s => s.name === 'after-publish').text
+  assert.match(t, /analyst agent/)
+  const a = readFileSync(join(agentsDir, 'analyst.md'), 'utf8')
+  assert.match(a, /yt measure --label/)
+  assert.match(a, /Never edit `config\/defaults\.json`/)
 })
