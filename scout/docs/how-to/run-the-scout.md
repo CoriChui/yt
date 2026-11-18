@@ -11,7 +11,9 @@ keeps collecting and posts saved pitches to a Telegram forum topic.
    - `YOUTUBE_API_KEY`: a YouTube Data API v3 key. If it is the same key product-ideas uses, the
      10,000 units/day pool is shared; this tool keeps its own spend under `YT_DAILY_BUDGET` (5,000).
      Searches (100 units each: discovery and `just made`) stop 500 units early, so the cheap watchlist
-     calls always fit.
+     calls always fit. `just idea-gather` also spends about 225 units a gather on channel and video
+     lookups, through the same counter. With no key here, the scout reads the Keychain item
+     `youtube-api-key` (account `agentdevlog`).
    - `OUTLIER_FINDER`: the outlier finder `just find-outliers` runs, as a path or a command
      (`yt outliers`). There is no default.
    - Optional: `OWN_CHANNEL_ID` (your channel's `UC...` id, so finished videos are never pitched again),
