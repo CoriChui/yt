@@ -1,7 +1,7 @@
 // Where the foundation lives, and the names of the agent runtime's own files.
 // The runtime's name is assembled from parts so it never appears literally in a
 // committed file (owner rule). Every other module asks this one for it.
-import { dirname, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 export const FOUNDATION_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
@@ -27,4 +27,9 @@ export function rtPaths() {
     instructionsFileName: `${RT}.md`,
     pluginDirsEnv: `${RT}_CODE_PLUGIN_DIRS`,
   }
+}
+
+// The runtime's user settings file inside a home folder (the caller passes the home so tests can use a temp one).
+export function userSettingsPath(home) {
+  return join(home, `.${runtimeName()}`, 'settings.json')
 }
