@@ -27,6 +27,7 @@ const doc = (over = {}) => ({
     { idea: 'a red cross over a clock', moment: 'planned:the failed run', words: 'WRONG' },
   ],
   pick: null,
+  rulesApplied: ['R10', 'R43'],
   ...over,
 })
 function withDoc(d) {
@@ -94,4 +95,18 @@ test('an unknown option is refused', () => {
   const r = run(withDoc(doc()), '--bogus')
   assert.equal(r.status, 1)
   assert.match(r.stderr, /unknown option --bogus/)
+})
+
+test('without rulesApplied the command exits 1, names /yt:candidates and prints the Packaging section', () => {
+  const { rulesApplied: _drop, ...bare } = doc()
+  const dir = withDoc(bare)
+  const r = run(dir, ...FIXTURE)
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /needs "rulesApplied"/)
+  assert.match(r.stderr, /run \/yt:candidates/)
+  assert.match(r.stderr, /R123/)
+})
+
+test('a rule id from another stage is refused, and cited rules are printed on a pass', () => {
+  assert.match(run(withDoc(doc({ rulesApplied: ['R6'] })), ...FIXTURE).stderr, /"R6", which is not a rule in the Packaging section/)
 })

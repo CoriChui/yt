@@ -1,0 +1,50 @@
+{
+  "id": "handheld-shake",
+  "cat": "camera",
+  "name": "Handheld",
+  "desc": "Small constant shake for a documentary feel.",
+  "piece": "Handheld feel: 1.5 to 3 Hz shake, 6 to 20 px at 1080p, 0.2 to 0.8 degree roll, never perfectly periodic.",
+  "numbers": [
+    {
+      "v": "1.5 to 3 Hz, 6 to 20 px",
+      "src": "report starting value",
+      "tag": "UNVERIFIED"
+    },
+    {
+      "v": "wiggle(1,25), wiggle(2,30), wiggle(3,20) disagree",
+      "src": "School of Motion, Pixflow",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Documentary feel",
+      "ref": "StudioBinder"
+    },
+    {
+      "label": "After Effects wiggle shake",
+      "ref": "School of Motion"
+    },
+    {
+      "label": "Handheld cut",
+      "ref": "Pixflow"
+    }
+  ],
+  "preview": {
+    "kind": "camera",
+    "params": {
+      "move": "handheld",
+      "seconds": 3,
+      "ease": "linear",
+      "amount": 6
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Constant shake is idle drift. The channel bans it on holds.",
+  "goes": [
+    "50mm-normal"
+  ],
+  "clashes": {
+    "hold-still": "A hold stays still; handheld never does."
+  }
+}

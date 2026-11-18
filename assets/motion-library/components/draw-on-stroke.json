@@ -1,0 +1,47 @@
+{
+  "id": "draw-on-stroke",
+  "cat": "animation",
+  "name": "Draw-on stroke",
+  "desc": "A line draws itself along its path.",
+  "piece": "Line draw-on via stroke-dashoffset over 300 to 600 ms, stroke 1.5 to 2 px.",
+  "numbers": [
+    {
+      "v": "300 to 600 ms",
+      "src": "report starting value",
+      "tag": "UNVERIFIED"
+    },
+    {
+      "v": "stroke 1.5 to 2 px",
+      "src": "report starting value",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Line icon draw",
+      "ref": "Line icon motion in the report"
+    },
+    {
+      "label": "Blueprint draw",
+      "ref": "Aesthetics Wiki blueprint notes"
+    },
+    {
+      "label": "Whiteboard hand",
+      "ref": "Blueforest animation styles"
+    }
+  ],
+  "preview": {
+    "kind": "enter",
+    "params": {
+      "kind": "draw",
+      "ms": 500,
+      "from": 0
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "",
+  "goes": [
+    "blueprint-lines"
+  ],
+  "clashes": {}
+}

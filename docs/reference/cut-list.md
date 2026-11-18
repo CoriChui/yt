@@ -8,7 +8,7 @@ To write one in a round of the edit, see [make-a-rough-cut.md](../how-to/make-a-
 
 - `name`: the timeline's name in Resolve. Each import adds the date and time.
 - `fps`, `width`, `height`: the timeline. Defaults come from `config/defaults.json` (`timeline`: 60 fps, 3840 by 2160). `fps` is a whole number from 1 to 120.
-- `media`: short keys to files, for example `"A": "~/Movies/yt/<slug>/raw/session.mp4"`. Beats and music cues use the keys.
+- `media`: short keys to files, for example `"A": "~/Movies/yt/<slug>/raw/session.mp4"`. Beats and music cues use the keys. A relative path is read against the video folder (the one with `video.json`), also in a Short's list, wherever the command runs from.
 - `mediaDates`: optional, a recording's day by media key, `"A": "2026-11-09"` (`YYYY-MM-DD`, local time). It wins over the file name, the container time and the file's modified time. Use it when a copied file lost its real date. See "Footage dates" in [check-the-cut.md](../how-to/check-the-cut.md). The story's own days are `story.dates` in `video.json` (a list, since one story can span days).
 - `story`: `artifact`, `use` and `claim` in plain words, plus `thresholds` that override the story checks for this cut (names in [check-the-cut.md](../how-to/check-the-cut.md)).
 - `terminals`: optional, the media keys of terminal recordings, `["A"]`. With `resolve.lut.terminals` on, the Resolve import sets the terminal-neutral LUT on their clips. See [import-into-resolve.md](../how-to/import-into-resolve.md#terminal-recordings-in-the-06-look).
@@ -71,16 +71,37 @@ A Short's list sits at `shorts/<name>/cut.json` in the video folder. It is a nor
   "media": { "A": "raw/session-1.mp4" },
   "short": { "from": "../../cut.json", "fromStamp": "<the long cut's stamp>" },
   "beats": [
-    { "label": "Hook", "src": "A", "in": 11, "dur": 4, "hookEnd": true, "voice": "It failed in nine seconds flat.", "from": { "beat": 1, "label": "Hook" } },
-    { "label": "Win", "src": "A", "in": 52, "dur": 6, "shows": "artifact", "from": { "beat": 3, "label": "Win" } }
+    { "label": "Hook", "src": "A", "in": 11, "dur": 4, "hookEnd": true, "voice": "It failed in nine seconds flat.", "emphasis": "nine", "from": { "beat": 1, "label": "Hook" }, "frame": { "mode": "follow" }, "fx": { "target": "TIMER" } },
+    { "label": "Win", "src": "A", "in": 52, "dur": 6, "shows": "artifact", "from": { "beat": 3, "label": "Win" }, "frame": { "mode": "crop", "crop": [1312, 0, 1216, 2160] } }
   ]
 }
 ```
 
 - `short` (top level, required in a Short): `from` is the long cut, always `../../cut.json`. `fromStamp` is the long cut's stamp when the Short was planned. `candidate` is optional for now. A list with `short` anywhere else is refused.
-- `from` (per beat): `{ "beat": <long beat number>, "label": "<its label>" }`, the long beat it comes from. Every beat with a `src` needs one. The label must be the long beat's label now, the long beat must have footage, and both must play the same recording. The beat's span of the recording, read the way the build reads it (`pad`, `out`, `dur`), must sit inside the span the long beat used. A Short uses only the exact seconds the long cut used, never more (owner, 2026-11-16).
+- `from` (per beat): `{ "beat": <long beat number>, "label": "<its label>" }`, the long beat it comes from. Every beat with a `src` needs one. The label must be the long beat's label now and the long beat must have footage. The `from` beats keep real order: a beat never names an earlier long beat than the beat before it (the same one is fine).
+- `reach` (per beat, and on a stack's `bottom`): `{ "moment": "<one line>" }`. A beat may play more of the same recording than its long beat used, or another real recording of the same moment (owner, 2026-11-17). Then it says which moment it shows. Without `reach`, a beat that plays another file, or a span past the long beat's (read the way the build reads it: `pad`, `out`, `dur`), is a lint error. A stack's bottom needs its own `reach`.
+- Media in a Short: every file is an original recording (under `paths.raw`) or a render from real code (under the video's output folder). Anything else is a lint error, and the same rule runs in QA.
 - The first beat is the hook. It alone has `hookEnd: true`, and it has its hook line as `voice`.
 - Refused in a Short: a size or rate that is not `shorts.size` and `shorts.fps` (1080x1920 at 30 fps), `synthetic` on any beat (the owner reads every line, no cloned voice), and `story.thresholds` in the list.
-- Warnings: the long cut's stamp moved since the Short was planned (check every `from`), and, in any portrait list, a footage beat that has no reframe yet and shows its 16:9 picture with bars.
+- Warnings: the long cut's stamp moved since the Short was planned (check every `from`).
+
+### Portrait frames
+
+In a portrait list (taller than wide, a Short or not) every footage beat fills the 9:16 frame from its real recording with `frame`. A footage beat without one is an error, since its 16:9 picture would show with bars. `frame` on a landscape list is an error too. Rects are in recording pixels, like `screens.crop`; the focus step subtracts a screen crop itself. Three modes:
+
+```json
+{ "frame": { "mode": "follow", "zoom": 1.2 }, "fx": { "target": "TIMER" } }
+{ "frame": { "mode": "crop", "crop": [1312, 0, 1216, 2160] } }
+{ "frame": { "mode": "stack", "top": { "crop": [0, 0, 1024, 908] }, "bottom": { "src": "B", "in": 30, "from": { "beat": 5, "label": "Log" }, "follow": { "target": "passed" } } } }
+```
+
+- `follow`: the window follows a target word through the beat, holding still while it stays near the middle. The target is `fx.target` or the first `verify` text. `zoom` (1 to 3) narrows the window by hand.
+- `crop`: one fixed window. Its aspect must be the view's within 1% (0.5625:1 on a full 1080x1920 frame), its width and height even.
+- `stack`: two panels, one above the other with a thin rule between, split at `shorts.look.stack.split`. The top panel is the beat itself (its own `src`, `in`, `dur`, `from`, `fx` and sound): the result. `bottom` brings its own `src`, `in` and, in a Short, `from`, and plays muted: the process. Each panel takes `crop` or `follow`; a bottom `follow` names its own `target`. Each panel stays inside its long beat's span unless it carries its own `reach`. `apart: "<why>"` says the panels show different moments on purpose.
+- `frame` replaces `fx.zoom`, `fx.stage` and `fx.drift`, which a portrait beat refuses.
+
+`emphasis` (per beat) is one word of the beat's `voice` line. Its caption chunk draws that word in the accent colour. A word that is not in the line is refused.
+
+A portrait list also refuses meme beats, any motion shot other than a `Card` or `Lines`, and a portrait `Card` or `Lines` with a heading, more than 3 words over all its lines, or one of the 06 devices (a dot leader `value`, an F row, the owner's mark).
 
 The story check (`yt cut story`) uses `shorts.story.thresholds` from config: the artifact on screen by 2 s, at least one peak, no end card, the last beat shows the artifact (`ends-on-artifact`), the whole cut runs 15 to 40 s (`length`), and no goal beat is needed.

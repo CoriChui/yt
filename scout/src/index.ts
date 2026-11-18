@@ -1,8 +1,10 @@
+import { channel } from './boot.js';
+import { activeChannel, configFile, keychainNames } from './channel.js';
 import cron from 'node-cron';
-import { config } from './config.js';
+import { config, loadSecrets } from './config.js';
 import { runCatchUp, runDigest, runPass, runWeekly } from './run.js';
 import { seedChannels } from './yt/discovery.js';
-import { unitsUsedToday } from './yt/api.js';
+import { recordUnits, unitsUsedToday } from './yt/api.js';
 import { readFileSync } from 'node:fs';
 import { runScout } from './session/scout.js';
 import { addPitches } from './session/add.js';
@@ -20,8 +22,12 @@ import { searchRecent } from './yt/recent.js';
 import { recordPick } from './idea/ledger.js';
 import { compareIdeas, gatherIdea, scoreIdea } from './idea/run.js';
 import type { IdeaInput } from './idea/types.js';
+import { writeBrief } from './idea/brief.js';
+import { loadIdeaConfig } from './idea/config.js';
+import { HOOK_UNTESTED, hookPicked } from './idea/rules.js';
 
-const argv = process.argv.slice(2);
+const argv = channel.argv;
+console.error(`scout: channel ${channel.id}`);
 const has = (flag: string) => argv.includes(flag);
 /** The arguments after a flag, up to the next flag. */
 const after = (flag: string): string[] => {
@@ -113,11 +119,12 @@ async function session(): Promise<boolean> {
   }
   if (has('--auth-youtube')) {
     await command(async () => {
+      // applyChannel put the channel's own id in the env: from its channel.env, or for agent-devlog the value already set.
       const token = await authorize(keychainStore(), (url) => {
         console.log(`Opening Google sign-in. If no browser opens, visit:\n${url}`);
         execFile('open', [url], () => {});
-      });
-      console.log('signed in; the refresh token is in the login Keychain (agent-devlog-scout)');
+      }, { ownChannelId: config.ownChannelId, channelId: activeChannel().id, count: () => recordUnits('channels') });
+      console.log(`signed in; the refresh token is in the login Keychain (${keychainNames().service})`);
       // A new sign-in may be another account or brand channel: look the job up again.
       setState('reach_job_id', null);
       console.log(`reach report job: ${await ensureReachJob(token)}`);
@@ -140,6 +147,15 @@ async function session(): Promise<boolean> {
     });
     return true;
   }
+  if (has('--idea-brief')) {
+    await command(() => {
+      const [dir] = after('--idea-brief');
+      if (!dir) throw new Error('usage: --idea-brief <idea folder>');
+      console.log(`judge brief: ${writeBrief(resolve(dir), loadIdeaConfig())}`);
+      console.log('give the scorer this brief and evidence.json; it writes judge.json with rulesApplied');
+    });
+    return true;
+  }
   if (has('--idea-score')) {
     await command(() => {
       const [dir] = after('--idea-score');
@@ -150,6 +166,8 @@ async function session(): Promise<boolean> {
       if (s.judge.stranger) console.log(`"${s.judge.stranger.line}"`);
       console.log(`${s.verdict.word}: ${s.judge.rulesOk ? `${s.total} of 100${s.partial ? ' (partial)' : ''}${s.capped ? ' (too thin, capped)' : ''}` : 'not scored'}. ${s.verdict.reason}`);
       if (o.views) console.log(`outlook: ${o.views.low} to ${o.views.high} views, ${o.subs?.low} to ${o.subs?.high} subscribers (rough) after 28 days`);
+      for (const w of s.ruleWarnings ?? []) console.log(`warning ${w.rule}: ${w.message}`);
+      if (!s.hookTested) console.log(`warning: ${HOOK_UNTESTED}`);
       console.log(s.saved);
       console.log(`report: ${dir}/report.html`);
     });
@@ -170,6 +188,7 @@ async function session(): Promise<boolean> {
       const p = addVerdict(id, word, reason.join(' '), now);
       recordPick(p.id, word, now);
       console.log(`${word}: ${p.title}`);
+      if (word === 'taken' && !hookPicked()) console.log(`warning: ${HOOK_UNTESTED}`);
       console.log(verdictUndoHint(p.id));
     });
     return true;
@@ -230,13 +249,14 @@ async function exclusive(name: string, fn: () => Promise<unknown>): Promise<void
 }
 
 async function main(): Promise<void> {
+  loadSecrets();
   if (await session()) return;
   console.log(`video-idea-scout · tz ${config.tz} · telegram ${config.dryRun ? 'dry run' : 'live'}`);
-  if (!config.ytKey) console.warn('YOUTUBE_API_KEY not set: YouTube collectors will fail');
+  if (!config.ytKey) console.warn('no YouTube API key (Keychain item youtube-api-key): YouTube collectors will fail');
 
   if (has('--seed-channels')) {
-    const n = await seedChannels('config/channels.yaml', { force: has('--force') });
-    console.log(`wrote ${n} channels to config/channels.yaml (YouTube units today ${unitsUsedToday()})`);
+    const n = await seedChannels(configFile('channels'), { force: has('--force') });
+    console.log(`wrote ${n} channels to ${configFile('channels')} (YouTube units today ${unitsUsedToday()})`);
     return;
   }
   if (has('--once')) return exclusive('pass', () => runPass());

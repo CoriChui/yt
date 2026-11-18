@@ -35,6 +35,10 @@ import { hfSceneFile, renderHfShot } from './lib/hf-shot.mjs'
 import { sceneProblems } from './lib/props.mjs'
 import { lengthOf, rulesPropProblem, shotProps } from './lib/shots.mjs'
 import { isStandin, standinFlagProblem } from './lib/standin.mjs'
+import { shortProps } from './lib/short-props.mjs'
+import { listConfig, shortOf } from '../core/lib/short.mjs'
+import { focusDir, pickFocus } from '../roughcut/focus.mjs'
+import { readCut } from '../roughcut/lib/cut.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const CONCURRENCY = 6
@@ -109,6 +113,15 @@ function makeMedia(rel) {
   return resolveMedia
 }
 
+/** What the Short shot of a Short's motion list is filled with (shortProps), read from that Short's cut list. */
+function shortFill({ shot, cut, cutFile, root, config }) {
+  if (!cut || !cutFile) throw new Error(`${shot.name}: a Short shot needs the motion list's cut (the Short's cut.json)`)
+  if (!shortOf(cutFile, root)) throw new Error(`${shot.name}: a Short shot draws a Short; its cut must be shorts/<name>/cut.json`)
+  const scfg = listConfig(config, { root, file: cutFile })
+  const beats = readCut(cut, { config: scfg }).beats
+  return shortProps({ raw: cut, config: scfg, shot, heroFile: (i) => pickFocus(focusDir(scfg), beats[i])?.file ?? null })
+}
+
 /** Loads a motion list with its video's config and cut list. */
 export function openList(listFile) {
   const list = JSON.parse(fs.readFileSync(listFile, 'utf8'))
@@ -116,9 +129,14 @@ export function openList(listFile) {
   const root = list.video ?? findProjectRoot(path.dirname(listFile))
   const { config } = loadConfigOrExit(root, 'yt motion')
   const rel = p => path.resolve(path.dirname(listFile), expandHome(p))
-  const out = list.out ? rel(list.out) : path.join(config.paths.output, 'motion')
-  const cut = list.cut ? JSON.parse(fs.readFileSync(rel(list.cut), 'utf8')) : null
-  return { list, config, rel, out, cut }
+  // a list in shorts/<name>/ with no "cut" is that Short's: its cut is the cut.json beside it
+  const beside = path.join(path.dirname(listFile), 'cut.json')
+  const cutFile = list.cut ? rel(list.cut) : shortOf(beside, root) && fs.existsSync(beside) ? beside : null
+  // a Short's list renders into the Short's own output folder, never the long video's motion folder
+  const own = cutFile && shortOf(cutFile, root) ? listConfig(config, { root, file: cutFile }) : config
+  const out = list.out ? rel(list.out) : path.join(own.paths.output, 'motion')
+  const cut = cutFile ? JSON.parse(fs.readFileSync(cutFile, 'utf8')) : null
+  return { list, config, own, rel, out, cut, cutFile, root }
 }
 
 // hfVersions: the installed HyperFrames key versions (injected by tests)
@@ -129,7 +147,7 @@ export async function main(args, { hfVersions = installedHfVersions } = {}) {
   const runAt = new Date().toISOString()
   const runT0 = Date.now()
   const shots = [] // for timings.jsonl: each shot's seconds, frames, whether it was kept, and why it re-rendered
-  const { list, config, rel, out, cut } = openList(listFile)
+  const { list, config, own, rel, out, cut, cutFile, root } = openList(listFile)
   // --keys renders nothing, so it stays allowed while OBS records
   if (!args.includes('--keys') && isRecording(config, list.video ?? findProjectRoot(path.dirname(listFile)))) fail('OBS is recording; this render would make the recording stutter. Run it after yt rec stop.')
   const oi = args.indexOf('--only')
@@ -162,6 +180,15 @@ export async function main(args, { hfVersions = installedHfVersions } = {}) {
       if (early.length) fail(`${shot.name}: ${early.join('; ')}`)
     }
     const props = resolveMedia(raw, prof)
+    // the Short shot gets its timing, its heroes and the style from the Short's own cut (Ruling 28); its vertical
+    // renders keep their full size even in a draft, since a hero is cut from them at the Short's own scale
+    if (comp === 'Short') {
+      try {
+        const fill = shortFill({ shot, cut, cutFile, root, config })
+        for (const h of Object.values(fill.heroes)) h.file = resolveMedia(h.file, 'final')
+        Object.assign(props, fill)
+      } catch (e) { fail(e.message) }
+    }
     try { props.seconds = lengthOf(shot, props, cut, cut?.fps ?? config.timeline.fps) } catch (e) { fail(e.message) }
     if (!(props.seconds > 0)) fail(`${shot.name}: no length (props.seconds or a cut-list beat)`)
     const bad = sceneProblems(comp, props, { standin: isStandin(shot), engine })
@@ -218,7 +245,7 @@ export async function main(args, { hfVersions = installedHfVersions } = {}) {
       todo.push({ ...p, ...job, why })
     }
   }
-  if (!todo.length) { recordMotionRun({ profile, concurrency, sec: +((Date.now() - runT0) / 1000).toFixed(1), shots }, { config, at: runAt }); return true }
+  if (!todo.length) { recordMotionRun({ profile, concurrency, sec: +((Date.now() - runT0) / 1000).toFixed(1), shots }, { config: own, at: runAt }); return true }
 
   // after a render: the key, the parts and the props it was rendered from, so a check can tell a stale render from a current one
   const finish = (t, t1) => {
@@ -239,7 +266,7 @@ export async function main(args, { hfVersions = installedHfVersions } = {}) {
       finish(t, t1)
     }
   } finally {
-    recordMotionRun({ profile, concurrency, sec: +((Date.now() - runT0) / 1000).toFixed(1), shots }, { config, at: runAt })
+    recordMotionRun({ profile, concurrency, sec: +((Date.now() - runT0) / 1000).toFixed(1), shots }, { config: own, at: runAt })
   }
   return true
 }

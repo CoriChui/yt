@@ -1,0 +1,57 @@
+{
+  "id": "big-grotesk",
+  "cat": "type",
+  "name": "Big grotesk",
+  "desc": "One heavy grotesk word, very large, tight tracking.",
+  "piece": "One word in a heavy grotesk at 20% of frame height, tracking -2%. Title size is 4 to 9 percent of frame height for lines.",
+  "numbers": [
+    {
+      "v": "0 to 3 words",
+      "src": "channel rules",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "titles 4 to 9 percent of frame height",
+      "src": "HyperFrames notes in the report",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "Helvetica 1,542 and Univers 663 uses",
+      "src": "Fonts In Use",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "One-word title",
+      "ref": "Fonts In Use"
+    },
+    {
+      "label": "Chapter card",
+      "ref": "this channel, first video"
+    },
+    {
+      "label": "Poster word",
+      "ref": "Behance"
+    }
+  ],
+  "preview": {
+    "kind": "type",
+    "params": {
+      "text": "WORD",
+      "weight": 900,
+      "tracking": -2,
+      "reveal": "static"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "",
+  "goes": [
+    "flat-stage",
+    "swiss-kinetic",
+    "word-slide-up"
+  ],
+  "clashes": {
+    "fisheye-180": "Straight text bends at the edges."
+  }
+}

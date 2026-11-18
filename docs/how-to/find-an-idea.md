@@ -1,11 +1,13 @@
 # Find an idea
 
-`/yt:idea` finds a video idea, or checks yours, and scores it. The command is in `commands/idea.md`; the code is in `scout/src/idea/`; the numbers are in `scout/config/idea.yaml`, each with its reason.
+`/yt:idea` finds a video idea, or checks yours, and scores it. The command is in `commands/idea.md`; the code is in `scout/src/idea/`; the numbers are in `channels/<id>/scout/idea.yaml`, each with its reason.
 
 - `/yt:idea` with no argument scouts. It writes 3 to 8 pitches, gives each a quick pass, gives the best 5 the full pass, and shows the top 3 side by side. You pick one.
 - `/yt:idea <your idea>` checks yours. You get the report, a short summary and 3 alternatives: 2 new packagings of the same build and 1 shaped as episode 1 of a series.
 
-Searching takes 1 to 3 minutes per search, 3 or 4 searches per idea, 40 results each. The command says how long before it starts. Searches are kept for 7 days in `~/Movies/yt/ideas/.finder-cache`, so checking an idea again soon is faster.
+Searching takes 1 to 3 minutes per search, 3 or 4 searches per idea, 40 results each. The command says how long before it starts. Searches are kept for 7 days in `.finder-cache` inside the reports folder, so checking an idea again soon is faster.
+
+Every scout call the command makes carries `--channel <id>` (the id from `yt channel` in the video folder). Run directly, a scout recipe takes its channel only from that flag or `YT_CHANNEL`, not from the folder it runs in. `yt scout` adds `--channel <id>` itself in a video folder (the video's channel) when you gave none, and does not pass `YT_CHANNEL` on, so it picks the channel the same way every other yt tool does. Outside a video folder with no flag it is agent-devlog.
 
 ## What the score is
 
@@ -14,7 +16,7 @@ One score out of 100, built from parts you can see. Code computes 60 of the poin
 - **Demand (20):** how many views a typical small-channel video in this niche gets by day 28, plus up to 20 for the idea's searches that YouTube suggests as you type (a search it suggests is one people really type).
 - **Small channels win (15):** the share of small-channel videos (1k to 10k subscribers) that beat 3x their channel's usual views, times 100 (so 11 of 12 scores 92 and 6 of 12 scores 50). Channels under 1k are left out because their ratios run wild.
 - **Competition (10):** 100 times (1 minus the share of checked videos that are about this idea). The checked videos are the most-viewed videos on the topic from the last 30 days (up to 50; YouTube sometimes returns fewer). When fewer than 20 were checked, the part fails with "too few checked (N)" and the score is marked partial. A video is about the idea when its title shares at least 2 of the idea's words and at least 1 of those words is not one of the search topic's own words (the video list comes from searching the topic, so topic words alone prove nothing). Matching folds simple plurals ("worlds" is "world") and ignores generic words (ai, agent, model, tool, generation, video, new, best, free, make, build and a few more; the list is `genericWords` in `idea.yaml`).
-- **Trend (10):** 20 points for each signal about the idea from HN, Reddit, GitHub and release feeds in the last 14 days, up to 100. A signal is about the idea when its title shares at least 2 of the idea's words (same plural folding and generic-word list; the topic rule is only for competition). It scores 0 when the trend ends before your upload. It fails, not 0, when the scout collected no signals in those 14 days, or when the newest collected signal is more than 3 days old: "the newest collected signal is N days old: run yt scout scout". The age is measured at the time the evidence was gathered.
+- **Trend (10):** 20 points for each signal about the idea from HN, Reddit, GitHub and release feeds in the last 14 days, up to 100. A signal is about the idea when its title shares at least 2 of the idea's words (same plural folding and generic-word list; the topic rule is only for competition). It scores 0 when the trend ends before your upload. It fails, not 0, when the scout collected no signals in those 14 days, or when the newest collected signal is more than 3 days old: "the newest collected signal is N days old: run yt scout --channel <id> scout". The age is measured at the time the evidence was gathered.
 - **Influence (5):** HN points divided by 5, plus 10 for each signal that is not from HN, up to 100, from the same matched signals as Trend. It fails in the same cases as Trend. Recent makers do not add to it.
 
 Evidence gathered with the older matching has no `matchRule` (and old runs lack the signal window). Scoring it again shows competition, trend and influence as failed ("gathered with the old match rule: run idea-gather again"), never a guessed number.
@@ -25,11 +27,31 @@ A separate scorer agent gives the other 40. It sees only the evidence, never the
 - **Impact (15):** series potential, viewers asking for it, fit with the channel.
 - **Can you make it (10):** fits a week, works on screen by 0:20. Failing this turns the verdict to "change" or "drop" whatever the score.
 
+## The Idea rules
+
+The score reads the Idea section of `skills/story-principles/creator-rules.md`. Two things make sure it is read, even when someone runs a raw scout recipe instead of `/yt:idea`:
+
+- `yt scout idea-brief <idea folder>` writes `judge-brief.md` from code. It holds the Idea section word for word, the hook family table (`config/defaults.json`, key `hook`) and the channel's `profile.md` (lane, audience, standing rules, angles: the channel's packaging taste). `idea-gather` writes it too. The scorer judges from this brief, not from a hand-made one. `idea-score` refuses a folder without `judge-brief.md`.
+- `judge.json` must list `rulesApplied`, the Idea rule ids the scorer used. `rulesOk` can be true only when the list is there and every id is in the Idea section. The ids are read from the file, so the check follows it.
+
+`idea-score` also checks the pitch itself against the rules code can decide, and prints each miss as `warning R<id>: ...` (they show on the report too):
+
+- R1: a rough one-line title, a thumbnail sketch and a promise.
+- R4: why the outlier worked, and our twist (two different lines).
+- R35: no title (the idea's, the rough package's, the pitch's packaging title) opens with AI as the headline ("AI builds", "Can AI predict", "Three AIs ..."). The rule stays as written. Naming the AI model in a title is a separate owner call.
+- R41: the channel profile has one lane sentence under `## Lane`.
+
+A rule whose id is no longer in the file is skipped. A pitch with a warning cannot be a "go": the verdict becomes "change" and the reason names the rules.
+
+Alternatives are listed in `alternatives.json` as `[{ "dir": "<folder>", "family": "<hook family>" }]`. `idea-score` refuses the list when an entry has no family, a family is not in the table, the alternatives span fewer than two families, or any alternative title opens with AI as the headline. The report shows each alternative's family.
+
+No pick before the hook: the report marks every title "hook untested" until `hook/pick.json` exists for the video (`yt scout` passes the video folder in a video folder). `yt scout verdict <id> taken` prints the same warning when there is no pick yet. It does not block the verdict.
+
 ## Stranger test
 
 The scorer also writes a `stranger` part of `judge.json`: the idea as one line for someone who has never opened a terminal, and five yes or no checks of it. The checks are: a stranger gets it from the line alone, it leans on something most people know, something can be won or lost, the payoff can be seen without reading code, and it can be filmed for real. Each check has a why and a ref into the evidence.
 
-It is a gate, not a weighted part. The score and its thresholds do not move. If any check fails, the verdict is "change" at best (or "drop" when the score is under the change line), and the reason names the first failed check. A broken channel rule still drops first. The code checks the line: at most 12 words (`stranger.maxWords`) and none of the words in `stranger.jargon`, both in `scout/config/idea.yaml` (`scout/src/idea/score.ts`, `readJudge`). A `judge.json` without `stranger` is refused and the scorer runs again. Ideas scored before the test still open and are shown as "not tested".
+It is a gate, not a weighted part. The score and its thresholds do not move. If any check fails, the verdict is "change" at best (or "drop" when the score is under the change line), and the reason names the first failed check. A broken channel rule still drops first. The code checks the line: at most 12 words (`stranger.maxWords`) and none of the words in `stranger.jargon`, both in `channels/<id>/scout/idea.yaml` (`scout/src/idea/score.ts`, `readJudge`). A `judge.json` without `stranger` is refused and the scorer runs again. Ideas scored before the test still open and are shown as "not tested".
 
 A broken channel rule (face, money, country, employer, copying, not something you build and film) drops the idea with no score.
 
@@ -43,10 +65,10 @@ It is a range, not a promise. Search results favour videos that did well, so the
 
 ## Where things go
 
-- Reports: `~/Movies/yt/ideas/<date>-<slug>/report.html` (your local date), with `evidence.json`, `judge.json` and `scored.json` next to them. Compare pages go in `~/Movies/yt/ideas/<date>-compare-<time>/`.
+- Reports: `<reports folder>/<date>-<slug>/report.html` (your local date), with `evidence.json`, `judge-brief.md`, `judge.json` and `scored.json` next to them. The reports folder is the channel's ideas folder (`yt channel path ideas`). Agent Devlog keeps using the old shared folder until its own exists. A `reportsDir` line in `idea.yaml` overrides both. Compare pages go in `<reports folder>/<date>-compare-<time>/`.
 - Every scored idea is saved as a scout pitch, so `/yt:verdict`, `/yt:start` and `yt shipped` work as before. The alternatives are the exception: they are scored without saving, so the scout's digest does not fill up with them. Take one and it is saved then.
 - Gathering an idea again moves its old `judge.json` to `judge.old.json`, since it judged other evidence. The scorer runs again.
-- The forecast ledger is `scout/data/forecasts.jsonl`, and it is not committed. Every score is frozen there, with a version of the numbers it used (any weight or threshold change, including the competition minimum, the staleness days, the breakout factor and the generic-word list, gives a new version). `/yt:verdict <id> taken` marks the pick, and undoing that verdict unmarks it.
-- `/yt:start` links the report in the new video's `video.json` (`idea.report`), and `/yt:hook` starts from the idea's searches.
+- The forecast ledger is `forecasts.jsonl` in the channel's scout data folder (`scout/data/<channel id>/`; the old shared `scout/data/` until `yt channel migrate`), and it is not committed. Every score is frozen there, with a version of the numbers it used (any weight or threshold change, including the competition minimum, the staleness days, the breakout factor and the generic-word list, gives a new version). `/yt:verdict <id> taken` marks the pick, and undoing that verdict unmarks it.
+- `/yt:start` links the report in the new video's `video.json` (`idea.report`), and `/yt:hook` starts from the idea's searches. After `yt channel migrate agent-devlog` the recorded report paths (in `forecasts.jsonl` and `video.json`) still name the old ideas folder and are not rewritten. `yt channel report <path>` prints where that report is now, and `yt init` uses the same rule.
 
 Comparing forecasts with real results (a 28-day reading in `yt measure`) and the proposals to change the numbers come in step 2 (`workspace/features/idea-score/spec.md`).

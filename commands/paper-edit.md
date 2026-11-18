@@ -11,6 +11,8 @@ Notes: $ARGUMENTS
 
 Run this in a video folder (one with `video.json` and `cut.json`). This is an owner gate: nothing renders for real until the owner approves the storyboard of the cut as it is.
 
+Read the channel's voice file first: `yt channel path voice` prints `voice.md` (a channel without one exits 1, and has no voice file to follow). The voice lines on the storyboard start from the owner's words. Trim repeats and stalls only; do not rewrite a line to a style. Plan only the first line.
+
 1. **Make both.** `yt storyboard` writes the storyboard page and PNG sheet to the video's output folder and `paper-edit.md` to the video folder. It never renders. A push-in or a graphic with no render yet shows its source frame, marked "no render yet". A missing source says so on its tile. Once the cut or its voice lines change, run `yt storyboard --draft` once (check `yt rec status` first): it adds a draft video with a temporary computer voice, so the owner can press play on the page and hear the pace. A plain run never makes a draft, and a draft that no longer matches the cut is not played.
 2. **Show them.** Give the owner the page and the sheet paths, and the paper edit. Say how many beats have a stand-in frame. Look at the sheet yourself first: a tile that shows the wrong thing is your finding to raise, not theirs to catch.
 3. **Take the notes by timeline time.** Map each note to its beat by the time on its tile. Changes to the cut list go through a fresh editor agent (one task, one report, then it ends), then `yt storyboard` again and show the new sheet.

@@ -1,0 +1,46 @@
+{
+  "id": "type-on",
+  "cat": "type",
+  "name": "Type-on",
+  "desc": "Letters appear one by one like typing.",
+  "piece": "Text types on one letter every 2 to 3 frames, no cursor blink.",
+  "numbers": [
+    {
+      "v": "2 to 3 frames per character",
+      "src": "report starting value",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Terminal line",
+      "ref": "Mr. Robot"
+    },
+    {
+      "label": "Caption build",
+      "ref": "Animista"
+    },
+    {
+      "label": "Search bar",
+      "ref": "search ad look"
+    }
+  ],
+  "preview": {
+    "kind": "type",
+    "params": {
+      "text": "TYPE",
+      "weight": 500,
+      "tracking": 0,
+      "reveal": "typeon",
+      "mono": true
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "No typing tick sounds on the channel.",
+  "goes": [
+    "mono-type"
+  ],
+  "clashes": {
+    "word-slide-up": "Two ways to reveal the same words."
+  }
+}

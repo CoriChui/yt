@@ -1,0 +1,81 @@
+{
+  "channel": {
+    "name": "Agent Devlog",
+    "keychain": {
+      "youtube": {
+        "account": "agentdevlog"
+      },
+      "scout": {
+        "service": "agent-devlog-scout",
+        "account": "youtube-analytics"
+      }
+    },
+    "paths": {
+      "ideas": "~/Movies/yt/channels/agent-devlog/ideas",
+      "brand": "~/Movies/yt/channels/agent-devlog/brand",
+      "ledger": "~/Movies/yt/channels/agent-devlog/packaging-ledger.jsonl",
+      "ranks": "~/Movies/yt/channels/agent-devlog/measure-ranks.jsonl"
+    },
+    "quota": 5000
+  },
+  "speech": {
+    "opening": {
+      "windowSec": 20,
+      "longSec": 45,
+      "hookWpmMax": 200,
+      "greetings": [
+        "hey guys",
+        "hey everyone",
+        "hey there",
+        "hi everyone",
+        "hi guys",
+        "hello",
+        "welcome",
+        "what's up",
+        "good morning"
+      ],
+      "subscribePhrases": [
+        "like and subscribe",
+        "smash that like",
+        "hit the subscribe",
+        "don't forget to subscribe",
+        "subscribe to the channel",
+        "subscribe",
+        "hit the bell"
+      ],
+      "introPhrases": [
+        "in this video",
+        "in today's video"
+      ],
+      "sponsorPhrases": [
+        "sponsored by",
+        "our sponsor",
+        "today's sponsor",
+        "use my code",
+        "use code",
+        "discount code",
+        "brought to you by"
+      ],
+      "bannedPhrases": [
+        "without further ado",
+        "it's worth noting",
+        "and honestly?",
+        "the result?",
+        "let's get started"
+      ],
+      "bannedPatterns": [
+        "\\bit['’]s not [^.,;!?]{1,40}, it['’]s\\b"
+      ]
+    },
+    "why": {
+      "windowSec": "the 0:20 opening the shared rules already hold",
+      "longSec": "more than twice the window. The owner's own one-take sample is about 108 words, 32 s at the hook pace, and the top creators' first 60 s run to 344 words, so this only flags a first line that has stopped being a first line",
+      "hookWpmMax": "the pace used to turn words into seconds: the top of the 170 to 200 words a minute hook pace. It is not a cap",
+      "greetings": "bakeoff 2026-11-18: no hello or welcome in the first 20 s; only 4 of the weak niche openings failed on greetings or subscribe asks, so this is a warning",
+      "subscribePhrases": "same bakeoff: a subscribe ask in the first 20 s is a warning",
+      "introPhrases": "same bakeoff: 'in this video' is a warning in the first 20 s",
+      "sponsorPhrases": "same bakeoff: a sponsor mention in the first 20 s is a warning",
+      "bannedPhrases": "stock lines forum complaints name as the sound of an AI-written script; a warning after the opening, kept only on purpose"
+    }
+  }
+}

@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { importOutliers } from '../session/outliers.js';
+import { serveApi } from '../yt/broker.js';
 import type { NicheVideo } from './types.js';
 
 /**
@@ -26,10 +27,15 @@ export function sampleConfig(queries: string[], out: string, cache?: string): Re
 
 const FINDER = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'tools', 'outliers', 'outliers.mjs');
 
-/** Runs the foundation's own finder (yt-dlp, no quota). */
+/**
+ * Runs the foundation's own finder. Searches go through yt-dlp. Channel baselines and video details use the YouTube
+ * Data API, answered here over IPC so every call counts against ytDailyBudget; with no key or no budget the finder
+ * falls back to yt-dlp and says which path ran.
+ */
 export const runFoundationFinder: FinderRun = (configPath) =>
   new Promise((ok, fail) => {
-    const p = spawn(process.execPath, [FINDER, 'search', configPath], { stdio: 'inherit' });
+    const p = spawn(process.execPath, [FINDER, 'search', configPath], { stdio: ['inherit', 'inherit', 'inherit', 'ipc'] });
+    serveApi(p);
     p.on('error', (e) => fail(new Error(`outlier finder did not start: ${e.message}`)));
     p.on('exit', (code) => (code === 0 ? ok() : fail(new Error(`outlier finder exited with code ${code}`))));
   });
@@ -57,6 +63,21 @@ export function winnersForImport(rows: unknown[]): unknown[] {
   return rows.filter((r) => (num((r as Record<string, unknown>)?.view_count) ?? 0) >= IMPORT_MIN_VIEWS).slice(0, IMPORT_TOP);
 }
 
+/** More undated videos than this share and the demand step has nothing to work from: the sample fails. */
+const MAX_UNDATED = 0.5;
+
+/** Why the finder got no dates, from the note it leaves next to its results. */
+function undatedCause(file: string): string {
+  try {
+    const p = JSON.parse(readFileSync(file, 'utf8')) as { reason?: unknown };
+    const reason = typeof p.reason === 'string' && p.reason ? p.reason : 'yt-dlp gave no reason';
+    const bot = /bot|sign in|429|too many/i.test(reason);
+    return `${reason}${bot ? ' (YouTube is limiting this connection; wait and run idea-gather again, cached videos are kept)' : ' (run idea-gather again; cached videos are kept)'}`;
+  } catch {
+    return 'the finder gave no reason (run idea-gather again)';
+  }
+}
+
 /** One finder run for all of an idea's searches, in <dir>/finder. */
 export async function runSample(
   queries: string[],
@@ -77,8 +98,13 @@ export async function runSample(
     if (!Array.isArray(rows)) throw new Error('the finder wrote no list of videos');
     // the finder writes an empty list when yt-dlp cannot reach YouTube: that is a failure, not an empty niche
     if (!rows.length) throw new Error('the finder found no videos (yt-dlp offline or blocked?)');
+    const videos = rows.map((r) => toNicheVideo(r as Record<string, unknown>)).filter((v): v is NicheVideo => v !== null);
+    const undated = videos.filter((v) => !v.uploadDate).length;
+    if (videos.length && undated / videos.length > MAX_UNDATED) {
+      throw new Error(`${undated} of ${videos.length} videos have no upload date: ${undatedCause(join(out, 'detail-problems.json'))}`);
+    }
     importOutliers(winnersForImport(rows), 'idea', now);
-    return { videos: rows.map((r) => toNicheVideo(r as Record<string, unknown>)).filter((v): v is NicheVideo => v !== null) };
+    return { videos };
   } catch (e) {
     return { videos: [], error: e instanceof Error ? e.message : String(e) };
   }

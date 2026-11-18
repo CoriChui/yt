@@ -1,0 +1,51 @@
+{
+  "id": "neo-brutalism",
+  "cat": "style",
+  "name": "Neo-brutalism",
+  "desc": "Thick black borders, hard offset shadows with no blur, flat fills.",
+  "piece": "Neo-brutalist look: solid black borders 2 to 4 px, hard offset shadows with no blur, flat bright fills, buttons move toward their shadow on press.",
+  "numbers": [
+    {
+      "v": "borders 2 to 4 px",
+      "src": "NN/g neobrutalism",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "shadow blur 0",
+      "src": "NN/g neobrutalism",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Bordered cards",
+      "ref": "NN/g neobrutalism article"
+    },
+    {
+      "label": "Hard shadow button",
+      "ref": "Behance"
+    },
+    {
+      "label": "Poster blocks",
+      "ref": "Dribbble"
+    }
+  ],
+  "preview": {
+    "kind": "swatch",
+    "params": {
+      "colors": [
+        "#ffe14d",
+        "#101010",
+        "#ff6b6b"
+      ],
+      "pattern": "bars"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits if the backdrop stays one colour.",
+  "goes": [
+    "big-grotesk",
+    "spring-pop"
+  ],
+  "clashes": {}
+}

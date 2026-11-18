@@ -1,0 +1,95 @@
+{
+  "about": "The preview kinds the library page can draw. Each component has preview { kind, params }. The page draws a small looping picture in the frame on hover or focus, and one still frame when it is not moving. Param types: int and number have min and max; enum has values; colors is a list of hex colours; color-or-null is one hex colour or null; numbers is a list of seconds (can be empty); string has maxLength; bool is true or false. A param marked optional can be left out.",
+  "kinds": {
+    "swatch": {
+      "draw": "Flat colour blocks laid out as a pattern. Shows a style's palette. Static.",
+      "params": {
+        "colors": { "type": "colors", "min": 2, "max": 5, "note": "first colour is the backdrop" },
+        "pattern": { "type": "enum", "values": ["bars", "dots", "grid", "stripes", "circles"] }
+      }
+    },
+    "pixels": {
+      "draw": "A small blocky sprite (a square that steps) on a grid x grid canvas, scaled up with no smoothing. It changes pose fps times a second, using that many palette colours.",
+      "params": {
+        "grid": { "type": "int", "min": 4, "max": 64 },
+        "colors": { "type": "int", "min": 2, "max": 16 },
+        "fps": { "type": "int", "min": 1, "max": 24 }
+      }
+    },
+    "boil": {
+      "draw": "A hand-drawn looking outline (a circle and a line) redrawn `drawings` different ways, cycling at fps, each shifted by up to amp pixels.",
+      "params": {
+        "amp": { "type": "number", "min": 0, "max": 8, "note": "wobble in px at preview size" },
+        "fps": { "type": "int", "min": 1, "max": 24 },
+        "drawings": { "type": "int", "min": 2, "max": 6 }
+      }
+    },
+    "camera": {
+      "draw": "A small scene (a framed box with a few shapes at different depths). The frame moves as named, over `seconds`, with the ease. amount is percent of the frame for push, pull, pan, crane, crashzoom and whip; degrees for orbit; px for shake and handheld; percent of field-of-view change for dollyzoom. static draws no move.",
+      "params": {
+        "move": { "type": "enum", "values": ["static", "push", "pull", "pan", "tilt", "orbit", "crane", "shake", "handheld", "roll", "dollyzoom", "crashzoom", "whip"] },
+        "seconds": { "type": "number", "min": 0.05, "max": 12 },
+        "ease": { "type": "enum", "values": ["linear", "in", "out", "inout"] },
+        "amount": { "type": "number", "min": 0, "max": 360 }
+      }
+    },
+    "focus": {
+      "draw": "Three layers at near, middle and far depth. Focus sits at depth `from` (0 is nearest, 1 is farthest) and moves to `to` over `seconds`. Layers away from the focus depth are blurred up to blurPx. from equal to `to` is a fixed focus.",
+      "params": {
+        "from": { "type": "number", "min": 0, "max": 1 },
+        "to": { "type": "number", "min": 0, "max": 1 },
+        "blurPx": { "type": "number", "min": 0, "max": 20 },
+        "seconds": { "type": "number", "min": 0.1, "max": 6 }
+      }
+    },
+    "transition": {
+      "draw": "Two plain frames, A then B, with the cut drawn between them over `frames` frames at 24 fps. cut and flash are instant. carry moves one shape along an arc from A into B. morph grows a small box into the whole frame.",
+      "params": {
+        "kind": { "type": "enum", "values": ["cut", "dissolve", "dip", "wipe", "iris", "match", "zoom", "flash", "carry", "morph"] },
+        "frames": { "type": "int", "min": 1, "max": 120 }
+      }
+    },
+    "enter": {
+      "draw": "One box (or a row of `count` boxes) arrives and then holds still. ms is the length. `from` depends on kind: fade is the rise in px (negative drops down); spring and scale are the start scale in percent (overshoot is how many percent it goes past 100); stagger is the rise in px of each item; pulse is the base size in percent (overshoot is the peak above it); shake is the side-to-side amplitude in px; steps is the start position (0 to 100) moved in `steps` hard steps; draw is a line drawn from 0 to full length.",
+      "params": {
+        "kind": { "type": "enum", "values": ["fade", "spring", "scale", "stagger", "pulse", "shake", "steps", "draw"] },
+        "ms": { "type": "int", "min": 50, "max": 3000 },
+        "from": { "type": "number", "min": -200, "max": 200 },
+        "overshoot": { "type": "number", "min": 0, "max": 30, "optional": true },
+        "steps": { "type": "int", "min": 2, "max": 24, "optional": true },
+        "count": { "type": "int", "min": 2, "max": 8, "optional": true }
+      }
+    },
+    "grade": {
+      "draw": "A fixed picture (a gradient scene with a bright point and a skin-tone shape) with the grade applied: saturation and contrast are multipliers (1 is unchanged), tint is a colour pushed into the shadows (null for none), grain, vignette and halation run 0 to 1. Static.",
+      "params": {
+        "saturation": { "type": "number", "min": 0, "max": 2 },
+        "contrast": { "type": "number", "min": 0.5, "max": 2 },
+        "tint": { "type": "color-or-null" },
+        "grain": { "type": "number", "min": 0, "max": 1 },
+        "vignette": { "type": "number", "min": 0, "max": 1 },
+        "halation": { "type": "number", "min": 0, "max": 1 }
+      }
+    },
+    "type": {
+      "draw": "A short word in the given weight and tracking (letter spacing in thousandths of an em, so -2 is tight and 30 is wide). reveal is how it arrives: static shows it at once; slide slides the word in as one block; typeon types it letter by letter; stagger slides each word up in turn; blur goes from blurred to sharp; scale tracks in from wide spacing. Optional flags pick a monospace, serif or condensed face.",
+      "params": {
+        "text": { "type": "string", "maxLength": 12 },
+        "weight": { "type": "int", "min": 100, "max": 900 },
+        "tracking": { "type": "number", "min": -20, "max": 60 },
+        "reveal": { "type": "enum", "values": ["static", "slide", "typeon", "stagger", "blur", "scale"] },
+        "mono": { "type": "bool", "optional": true },
+        "serif": { "type": "bool", "optional": true },
+        "condensed": { "type": "bool", "optional": true }
+      }
+    },
+    "sound": {
+      "draw": "A short waveform strip over 2 seconds with a marker at each cue time. shape sets the look of the wave: whoosh swells and fades, sting is a short bright burst, riser grows, hit is a sharp spike with a tail, tone is a thin steady wave. db is the level under the voice (negative); the strip is drawn that much lower than a voice line above it. An empty cues list draws a flat line.",
+      "params": {
+        "shape": { "type": "enum", "values": ["whoosh", "sting", "riser", "hit", "tone"] },
+        "cues": { "type": "numbers", "min": 0, "max": 2 },
+        "db": { "type": "number", "min": -60, "max": 0 }
+      }
+    }
+  }
+}

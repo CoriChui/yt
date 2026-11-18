@@ -1,0 +1,58 @@
+{
+  "id": "bleach-bypass",
+  "cat": "light-grade",
+  "name": "Bleach bypass",
+  "desc": "Low saturation, high contrast, silvery highlights.",
+  "piece": "Bleach bypass grade: a layer node with saturation 0 in Overlay mode, key output gain lowered from 1.00 to about 0.7 until skin reads as skin.",
+  "numbers": [
+    {
+      "v": "layer saturation 0, Overlay, gain about 0.7",
+      "src": "Resolve Club, Boris FX",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Overlay in 4 of 8 published recipes",
+      "src": "Resolve Club, Boris FX",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "node order: prime, balance, saturation",
+      "src": "Cullen Kelly template, Frame.io",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "War film look",
+      "ref": "Saving Private Ryan"
+    },
+    {
+      "label": "Cold thriller",
+      "ref": "Se7en"
+    },
+    {
+      "label": "Resolve recipe",
+      "ref": "Resolve Club"
+    }
+  ],
+  "preview": {
+    "kind": "grade",
+    "params": {
+      "saturation": 0.55,
+      "contrast": 1.35,
+      "tint": null,
+      "grain": 0.2,
+      "vignette": 0.2,
+      "halation": 0
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "A grade change is a backdrop change: owner call.",
+  "goes": [
+    "film-grain"
+  ],
+  "clashes": {
+    "pastel-lift": "Opposite looks: crushed and lifted.",
+    "vhs-crt": "Two heavy grades fight each other."
+  }
+}

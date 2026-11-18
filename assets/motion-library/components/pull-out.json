@@ -1,0 +1,44 @@
+{
+  "id": "pull-out",
+  "cat": "camera",
+  "name": "Pull-out reveal",
+  "desc": "Camera moves away to show context, isolation or an ending.",
+  "piece": "Pull out over 1.2 to 3 seconds, ease out, from close to wide, so the surroundings appear.",
+  "numbers": [
+    {
+      "v": "1.2 to 3 s, ease out",
+      "src": "report starting value",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Context reveal",
+      "ref": "StudioBinder"
+    },
+    {
+      "label": "Isolation shot",
+      "ref": "StudioBinder"
+    },
+    {
+      "label": "Ending pull",
+      "ref": "Runway camera terms"
+    }
+  ],
+  "preview": {
+    "kind": "camera",
+    "params": {
+      "move": "pull",
+      "seconds": 2,
+      "ease": "out",
+      "amount": 15
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Needs a cause.",
+  "goes": [
+    "24mm-wide",
+    "hard-cut"
+  ],
+  "clashes": {}
+}

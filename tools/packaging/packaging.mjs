@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // yt packaging check [cut.json]              the packaging rules on packaging/upload.json, before the owner uploads
 // yt packaging chapters [cut.json] [--write]  chapter lines from the cut's scenes; --write puts them in upload.json
-// yt packaging candidates [--after] [--fixture pitch.json]  print and check packaging/candidates.json (10 titles, 3 thumbnail ideas, the owner's pick); never writes it
+// yt packaging candidates [--after] [--fixture pitch.json]  print and check packaging/candidates.json (10 titles, 3 thumbnail ideas, the owner's pick); never writes it.
+//   The file must list the Packaging rule ids it applied (rulesApplied); without them the command prints the Packaging section and says to run /yt:candidates.
 //
 // The final check also wants the upload title to be one of the candidate titles (a new one is added to the list first and
 // passes the same checks). A video folder made before candidates (no candidatesRequired in video.json) gets a warning, not a failure.
@@ -29,6 +30,7 @@ import { exportCheckFile, exportDir, exportRecordProblem, readRecord } from '../
 import { cutStampOf } from '../roughcut/lib/stamp.mjs';
 import { finalCandidateCheck } from './lib/candidates.mjs';
 import { runCandidates } from './lib/candidates-run.mjs';
+import { citeProblem, ruleSection } from '../core/lib/creator-rules.mjs';
 
 const USAGE = 'usage: yt packaging check [cut.json] | chapters [cut.json] [--write] | candidates [--after] [--fixture pitch.json]';
 const TEMPLATE = 'templates/project/packaging/upload.json';
@@ -194,6 +196,15 @@ function candidates({ root, config }, argv) {
   if (args.length) fail(`${args[0].startsWith('--') ? 'unknown option' : 'unexpected argument'} ${args[0]}\n${USAGE}`);
   const r = runCandidates({ root, config, fixture, mode: after ? 'after' : 'before' });
   if (r.missing) fail('no packaging/candidates.json; /yt:candidates drafts it from the hook pick');
+  // the raw command used to skip the Packaging rules; the file must cite the ones applied (a raw run prints the section)
+  let rules;
+  try {
+    rules = ruleSection('Packaging');
+  } catch (e) {
+    fail(e.message);
+  }
+  const uncited = r.doc ? citeProblem(r.doc.rulesApplied, rules, { command: 'yt packaging candidates', slash: '/yt:candidates' }) : null;
+  if (uncited) fail(`packaging/candidates.json ${uncited}`);
   console.log(`yt packaging candidates: ${path.relative(root, r.file)}`);
   if (r.doc) {
     const titles = Array.isArray(r.doc.titles) ? r.doc.titles : [];
@@ -211,6 +222,7 @@ function candidates({ root, config }, argv) {
     console.log(`  ${r.problems.length} problem${r.problems.length > 1 ? 's' : ''}: fix them and run yt packaging candidates again`);
     process.exit(1);
   }
+  console.log(`  Packaging rules applied: ${r.doc.rulesApplied.join(', ')} (creator-rules.md, Packaging section)`);
   console.log('  passed');
 }
 

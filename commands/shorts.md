@@ -1,0 +1,70 @@
+---
+name: shorts
+description: Drafts one Short of this video with the Shorts kit, from its picked beats to a storyboard the owner can judge, then the phone look check and the Resolve build after the owner's yes. Runs the style bakeoff first when the video has no Shorts style yet. Run it in a video folder with the Short's name.
+argument-hint: "<short name>"
+disable-model-invocation: true
+---
+
+# Draft a Short with the kit
+
+Short: $ARGUMENTS
+
+Run this in a video folder (one with `video.json`). The Short lives in `shorts/<name>/`: its own `cut.json` (the picked beats, in real order, each with `from` pointing at the long cut's beat), its `motion.json` and its outputs. How the kit draws is in `docs/how-to/make-shorts.md`. Read that first.
+
+If the long video's `motion.json` has a `recipe`, read its prompt too: it is the look the owner picked.
+
+Read before you draft: the Short's `cut.json`, the long video's `cut.json` (`peak`, `shows`, `built`, `voice`, `evidence`), its `motion.json` and the data behind its designed shots, its moments, and the record the long video cites. No fact the long video did not show.
+
+Read the channel's voice file first: `yt channel path voice` prints `voice.md` (a channel without one exits 1, and has no voice file to follow). A Short's voice starts from the owner's words too: trim repeats and stalls only, and plan only the first line.
+
+## Steps
+
+1. **The beats.** Keep the candidate's beats in real order. `from.beat` never goes back from one Short beat to the next. Mark each voice line's key phrase for the type column, 3 words at most.
+
+2. **The style.** The look of every Short of this video is `shorts.style` in `video.json`. With no style, the Short build refuses. Never write one yourself. Get one with the style bakeoff, once per video:
+   - A short reference study for this video's topic: what strong Shorts on the same ground do with type, colour and motion.
+   - 2 or 3 distinct directions, each a full `shorts.style` (face, weight and its measured `advance`, palette roles, backdrop, entrance and exit, motion, captions), each rendered on one real beat of this video at 1080x1920.
+   - The lead looks at the frames first. Then the owner picks at the style gate (gate 3), seeing every direction as frames and a clip.
+   - The pick goes in `video.json` `shorts.style`. The owner's words go in the scratchpad Decisions.
+   - A video uses another video's style only when the owner says so, with their words recorded.
+
+3. **The pieces.** Pick one kit piece per beat:
+   - Artifact or process footage gets a hero panel (`full`, or `under` when type sits above it).
+   - A number the long video showed gets a counter, with its fill drawn from the same data.
+   - A designed shot that explains becomes type over real footage. A stand-in only for what no footage shows: its heading says "illustration", 4 s at most in a row.
+   - A Short that walks through a process gets the spine.
+   - A change of idea with a cause gets a depth move, inside the transition budget.
+   - Designed shots are redrawn from their data, never ported from the long video. Card and Lines are not offered.
+   - Footage may reach past the long cut's seconds into a real recording of the same moment, in real order, with `reach: { "moment": "<one line>" }` on the beat.
+
+4. **The motion list.** Write `shorts/<name>/motion.json`: one `Short` shot, its pieces per beat with times from the beat's start, and the key phrases as `type` lines. The look comes from `shorts.style`. Run `yt cut focus shorts/<name>/cut.json` first so every footage beat has its vertical render. `yt build` then renders the Short scene itself (the `short-render` step, once per build, kept when current); to make or refresh it alone: `yt motion render shorts/<name>/motion.json --only <shot name>`.
+
+5. **Self-checks, before the owner sees anything.**
+   - `yt cut lint shorts/<name>/cut.json` with no errors.
+   - `yt build shorts/<name>/cut.json` for the draft render (the Short scene first, then the preview that plays it) and the Shorts QA rules. QA flags a missing or stale Short render (`shorts-render`). Read every warning, fix or explain it.
+   - `yt cut qa shorts/<name>/cut.json --final` for the privacy pass. Its leak scan reads every frame the picture changes in, which is more than the 3 to 4 frames a second this step needs.
+   - Your own read of one still a second, cut from the preview in the Short's output folder (`ffmpeg -threads 6 -i <preview> -vf fps=1 <tmp>/s%03d.png`, under `taskpolicy -c background`). Check: every word is backed by the record, the hook claims no more than the record, no tiny subject in a big box, the built thing is the last thing seen.
+
+6. **The storyboard.** `yt cut strip shorts/<name>/cut.json` writes `strip.png` (stills at 0, 0.5, 1, 2, 4 and 8 s plus the middle of each beat) and `strip.txt` in the Short's output folder. Put the strip beside the beat list, in timeline times, with each beat's piece, source and fact. A strip that reads as a card with a caption goes back to step 3 before the owner sees it. Then the storyboard gate (gate 4).
+
+7. **The phone look check and Resolve, after the owner's yes.** `yt cut review --copy shorts/<name>/cut.json` writes `review.mp4`, the full render at a constant 12 Mbps. The owner watches it on their phone (gate 6) for the first Short of the video and for any Short with a layout they have not seen. Then `yt build shorts/<name>/cut.json --resolve`, and name the timeline to open (gate 7).
+
+Heavy steps (the build, the strip, the review copy, the stills) wait while OBS records. Check `yt rec status` first, one heavy job at a time.
+
+## Owner gates for Shorts
+
+In order. Each needs a named yes, recorded with the owner's words.
+
+1. The pick: 2 or 3 of the 3 to 5 candidates, each shown in full with its score.
+2. Each hook line, with its stranger test, before the booth.
+3. The video's Shorts style: the 2 or 3 directions of step 2. Once per video.
+4. Each Short's storyboard: the strip and the beat list of step 6.
+5. The hook takes, in the booth.
+6. The look check on the phone: `review.mp4` of step 7. Art call: the entrance, the type sizes, the word slot, the colours.
+7. Each Short's timeline in Resolve. Notes go through the usual editor round (`/yt:build`).
+8. Packaging per Short: title, Reels caption, tags, question, cover.
+9. Posting, by the owner, after the long video is public.
+
+## Report, under 10 lines
+
+What was drafted, the timeline name if one was imported, error and warning counts, the path of `strip.png` and `strip.txt`, which gate is next and what the owner must decide.

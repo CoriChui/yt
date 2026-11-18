@@ -1,0 +1,57 @@
+{
+  "id": "pencil-boil",
+  "cat": "style",
+  "name": "Pencil boil",
+  "desc": "Hand-drawn pencil lines that redraw slightly every couple of frames, so even a still drawing feels alive.",
+  "piece": "Graphite pencil on warm off-white paper, lines redrawn as 3 near-identical drawings at 12 per second with 1 to 2 px wobble, no pure black or white.",
+  "numbers": [
+    {
+      "v": "3 drawings at 8 to 12 per second",
+      "src": "Wiggly Paint, PremiumBeat",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "1 to 2 px wobble",
+      "src": "report starting value",
+      "tag": "UNVERIFIED"
+    },
+    {
+      "v": "SVG turbulence base frequency about 0.01 to 0.02",
+      "src": "Camillo Visini SVG filters",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Boiling line art",
+      "ref": "Squigglevision (5 drawings)"
+    },
+    {
+      "label": "Pencil test look",
+      "ref": "Sakugabooru wiki"
+    },
+    {
+      "label": "SVG hand-drawn motion",
+      "ref": "Camillo Visini"
+    }
+  ],
+  "preview": {
+    "kind": "boil",
+    "params": {
+      "amp": 2,
+      "fps": 12,
+      "drawings": 3
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Boil is idle motion, which the channel bans on holds. Use it on a moving shot only.",
+  "goes": [
+    "on-twos",
+    "paper-grain",
+    "dolly-in"
+  ],
+  "clashes": {
+    "hold-still": "Boil is motion on a hold.",
+    "motion-blur": "Motion blur fights the hand-drawn line."
+  }
+}

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { dataDir } from '../channel.js';
 import type { IdeaConfig } from './config.js';
 import type { Outlook, PartKey } from './types.js';
 
@@ -23,8 +24,8 @@ export type LedgerRow =
     }
   | { type: 'pick' | 'unpick'; at: string; pitchId: string };
 
-export function ledgerFile(dataDir = process.env.DATA_DIR ?? 'data'): string {
-  return join(dataDir, 'forecasts.jsonl');
+export function ledgerFile(dir = dataDir()): string {
+  return join(dir, 'forecasts.jsonl');
 }
 
 export function appendLedger(row: LedgerRow, file = ledgerFile()): void {

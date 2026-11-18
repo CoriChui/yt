@@ -1,0 +1,44 @@
+{
+  "id": "impact-shake",
+  "cat": "camera",
+  "name": "Impact shake",
+  "desc": "A short hard shake that dies away after a hit.",
+  "piece": "Impact shake at 6 to 10 Hz decaying over 0.3 to 0.6 seconds, 8 to 12 px at the start.",
+  "numbers": [
+    {
+      "v": "6 to 10 Hz, decays over 0.3 to 0.6 s",
+      "src": "report starting value",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Hit reaction",
+      "ref": "Sakugabooru effects tag"
+    },
+    {
+      "label": "Explosion shake",
+      "ref": "Pixflow"
+    },
+    {
+      "label": "Hard landing",
+      "ref": "StudioBinder"
+    }
+  ],
+  "preview": {
+    "kind": "camera",
+    "params": {
+      "move": "shake",
+      "seconds": 0.5,
+      "ease": "out",
+      "amount": 10
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Only on a hit, with a sound that lands on the same frame.",
+  "goes": [
+    "impact-hit",
+    "impact-frame"
+  ],
+  "clashes": {}
+}

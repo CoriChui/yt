@@ -41,6 +41,9 @@ export function unitsUsedToday(now = new Date()): number {
   return row.u;
 }
 
+/** Adds one call's units to the day's quota log (for a call made outside ytGet, such as the sign-in check). */
+export const recordUnits = (method: YtMethod, now = new Date()): void => logUnits(method, now);
+
 function logUnits(method: YtMethod, now: Date): void {
   getDb()
     .prepare(`INSERT INTO quota_log (at, pacific_day, method, units) VALUES (?, ?, ?, ?)`)

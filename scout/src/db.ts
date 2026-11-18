@@ -1,6 +1,7 @@
 import Database from 'better-sqlite3';
 import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { dataDir } from './channel.js';
 
 export type Db = Database.Database;
 
@@ -95,7 +96,7 @@ export function openDb(path: string): Db {
 let current: Db | null = null;
 
 export function getDb(): Db {
-  if (!current) current = openDb(join(process.env.DATA_DIR ?? 'data', 'scout.db'));
+  if (!current) current = openDb(join(dataDir(), 'scout.db'));
   return current;
 }
 

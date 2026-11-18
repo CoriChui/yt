@@ -19,11 +19,12 @@ In the Google Cloud console, in the project that holds the YouTube API key:
    about 7 days and the scout would ask you to sign in again every week. You don't need to submit the app for
    verification for your own account. The consent screen will show an "unverified app" warning that you
    click through.
-4. **Clients > Create client:** type **Desktop app**. Copy the client id and secret into `.env`:
+4. **Clients > Create client:** type **Desktop app**. Save the client JSON in the Keychain
+   item `youtube-oauth-client` (account `agentdevlog`), the same item `yt youtube` uses. Run this with `-w` last, so
+   `security` asks for the value, and paste the JSON as one line:
 
    ```
-   GOOGLE_OAUTH_CLIENT_ID=...apps.googleusercontent.com
-   GOOGLE_OAUTH_CLIENT_SECRET=...
+   security add-generic-password -U -s youtube-oauth-client -a agentdevlog -w
    ```
 
 ## 2. Sign in
@@ -65,7 +66,7 @@ it a little.
 
 ## Troubleshooting
 
-- **Pack says "Analytics not connected":** `.env` lacks the client id or secret, or there's no sign-in in the
+- **Pack says "Analytics not connected":** the Keychain has no `youtube-oauth-client` item, or there's no sign-in in the
   Keychain. Do steps 1 and 2.
 - **Pack says "Analytics failed: ... run just auth-youtube":** the sign-in expired or was revoked (an app
   left in Testing does this after about 7 days). Check step 1.3, then run `just auth-youtube` again.

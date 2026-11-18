@@ -31,3 +31,17 @@ export function keychainStore({ service, account }, value, exec = execFileSync) 
     throw new Error(`could not store the secret in the Keychain (service ${service}, account ${account})`)
   }
 }
+
+/**
+ * True when the Keychain holds the item. It asks for the item without `-w`, so the secret itself is never read or returned.
+ * A null account looks the item up by service only.
+ */
+export function keychainHas({ service, account }, exec = execFileSync) {
+  const byAccount = account != null && account !== ''
+  try {
+    exec('security', ['find-generic-password', '-s', service, ...(byAccount ? ['-a', account] : [])], { stdio: ['ignore', 'ignore', 'ignore'] })
+    return true
+  } catch {
+    return false
+  }
+}

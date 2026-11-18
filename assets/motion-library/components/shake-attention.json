@@ -1,0 +1,48 @@
+{
+  "id": "shake-attention",
+  "cat": "animation",
+  "name": "Shake",
+  "desc": "A quick side-to-side shake for a no, an error or a hit.",
+  "piece": "Shake horizontally 8 to 12 px over 12 to 20 frames, decaying.",
+  "numbers": [
+    {
+      "v": "8 to 12 px over 12 to 20 frames",
+      "src": "report starting value",
+      "tag": "UNVERIFIED"
+    },
+    {
+      "v": "shake-horizontal 0.8 s, plus and minus 10 px",
+      "src": "Animista",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Wrong answer",
+      "ref": "Animista shake"
+    },
+    {
+      "label": "Attention shake",
+      "ref": "animate.css shakeX"
+    },
+    {
+      "label": "Error nudge",
+      "ref": "Material 3"
+    }
+  ],
+  "preview": {
+    "kind": "enter",
+    "params": {
+      "kind": "shake",
+      "ms": 500,
+      "from": 10
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "",
+  "goes": [
+    "fail-buzz",
+    "impact-hit"
+  ],
+  "clashes": {}
+}

@@ -1,5 +1,7 @@
 # Rules for every video made with the yt foundation
 
+A rule that only fits one channel goes in that channel's rules file.
+
 These rules load in every video folder before the video's own notes. They hold for any topic. A rule that only works for one kind of video is a bug in this file.
 
 Where a check enforces a rule, the check is named in brackets. Some named checks are still being built; until one exists (`yt help` lists the tools), hold its rule by hand. Everything else is for the agent and the critic to hold, with the owner as the final judge.
@@ -13,18 +15,13 @@ Where a check enforces a rule, the check is named in brackets. Some named checks
 
 ## Honesty
 
-- Never invent events, results, counts or quotes. Every claim on screen points to real footage, a log, a report, or a render from real code. [yt build: honesty, line vs picture]
-- A demo recorded later is fine when the voice presents it as how a tool works, never as the original moment. Never present a new session as an earlier one; a fresh session is labelled with its real date.
+- Never invent events, results, counts or quotes.
 - Feelings and the owner's lines come only from the record: their typed words, decisions, counts and times. Never write how something felt.
-- Check every voice line against the record: times from session logs, numbers from test or judge runs, who typed what from the panes.
-- A capture gap is said once, in the voice or the description. Never cover it with other footage dressed up as the missing moment.
-- A made-up picture (an illustration of bytes, a layout, numbers) says "illustration" inside the graphic's own heading.
 - Joke pictures from an image tool need no line in the description. A photo-real one gets the upload box (see Disclosure). Never name the tool.
 - A number is spoken only when the picture shows it. [yt build: story]
 
 ## Disclosure
 
-- No AI-use disclosure: no line in the voice, no sentence in the description. The owner's call for the whole channel (2026-11-15).
 - Realistic AI-made media a viewer could take for real (a line in the owner's cloned voice, a photo-real generated clip or picture) means the owner ticks YouTube's "Altered or synthetic content" box at upload. Mark its beat with `synthetic` in the cut list. Stylized or plainly unreal pictures and the things the agents built do not count. [yt packaging check]
 - Never name the AI model or the vendor product in the title, thumbnail or description. The only way past this is an owner-approved exception for one video, in its own video.json: `"packaging": { "allowModelName": { "why": "<owner's words>", "date": "YYYY-MM-DD" } }`. An agent never adds or edits it; only the owner does, with their words. [yt packaging check]
 
@@ -44,13 +41,7 @@ Where a check enforces a rule, the check is named in brackets. Some named checks
 
 ## Recording
 
-- OBS must be recording before any on-camera action, including starting agent sessions. Check its status before typing into a recorded pane. [yt rec preflight]
-- Preflight must be all clear before every on-camera step. [yt rec preflight]
-- Before any new kind of shot, run the 10-second picture and sound test. Never claim a source records sound without measuring it. [yt rec test]
 - No heavy jobs while recording: no renders, full ffmpeg scans or big test runs. [hook: heavy jobs while recording]
-- A sequence that was filmed is never re-run on camera as if for the first time, and the owner is never asked to repeat one. Show the result and log the rest.
-- Give the owner every on-camera command written in full. Never "press up arrow".
-- Inside a sandbox the recorder may be out of reach. "Can't reach OBS from here" is not evidence that nothing was recorded.
 
 ## The scratchpad
 
@@ -60,13 +51,10 @@ Where a check enforces a rule, the check is named in brackets. Some named checks
 ## The story
 
 - Test the hook sentence against outlier data, across angle families, before any edit work. Never carry a hook forward untested. Run it again after recording against what really happened. [/yt:hook]
-- A method question ("how do you do X under Y?") is context, not a stake. The first 20 seconds show the artifact working or the odd thing happening, plus one sentence naming a question about the result, in words a stranger gets.
+- A method question ("how do you do X under Y?") is context, not a stake.
 - An angle that wins clicks, talk and attention is safe to lead with. One that wins only clicks is a title, not a video.
-- Show the thing being built, working: on screen by 0:20, 30% or more of the runtime, and the last thing we see. [yt build: story]
 - Plan 3 to 5 peaks of at least two kinds, each with a setup in the 30 seconds before it. Never more than two wins in a row without a risk, a doubt or a reaction. [yt build: story]
-- Entertaining over complex. Name and show the tools. Slide real documents past as texture; do not read them. Dense screens of numbers are a dip, not depth. Seeing beats numbers.
-- Real chronology is kept. Do not reverse it for a better opening.
-- One exception: a single preview of the finished artifact, 5 s at most, inside the first 20 s, with the voice saying plainly it is the end result. Tag the beat `preview: true`. [yt cut honesty]
+- Entertaining over complex. Slide real documents past as texture; do not read them. Dense screens of numbers are a dip, not depth. Seeing beats numbers.
 - "I" in the voice is the owner only. No jargon a viewer cannot see on screen.
 - A choice that changes picture or pacing goes up the ladder: fact check, sketch, owner pick, real render, then a hard fact check and a cold viewer. [yt cut preview]
 - After every structural change, run a voice-to-picture round and repeat it until one comes back clean. Hook beats the owner locked are out of scope.
@@ -74,11 +62,9 @@ Where a check enforces a rule, the check is named in brackets. Some named checks
 
 ## Look and sound
 
-- About 75% real footage plus simple designed visuals. Tasteful, not AI-looking. Hard cuts, motion inside the shot, one idea per frame, 0 to 3 words of text. A hard cut is the default. A push, iris, carry or camera move needs a cause (what became what) and counts against the video's transition budget.
+- Tasteful, not AI-looking. Hard cuts, motion inside the shot, one idea per frame, 0 to 3 words of text. A hard cut is the default. A push, iris, carry or camera move needs a cause (what became what) and counts against the video's transition budget.
 - No idle drift on designed shots: a hold stays still. A deliberate camera move between ideas is fine, and so is a faint glow behind one hero object.
 - A designed shot starts from its idea: one sentence of what it tells, then the motion. A shot the owner liked is a quality bar, not a template to copy.
-- Real footage proves, designed pictures explain. Use the real page, the real code or the real terminal over a designed stand-in. Screen and game footage sits alone on the backdrop, cropped to its picture.
-- Dim-and-mark is allowed on designed text holds (the old text drops to about 30%, the new line lights). On footage a highlight stays an underline only, per decision 0003.
 - No on-screen label chips (dates, tags, counts, "real audio") and no source or date captions under a shot. Facts the viewer must have for honesty go in the voice, in a graphic's own heading, or in the description notes.
 - Music under the voice only where the video's music plan puts it: ducked under every word and at least 18 LU below the voice (audio.music). The artifact's own sound plays low under the voice. Quiet effect cues are allowed on story moments only (a reveal, a result, a fail, a deliberate transition, a joke), never on text or boxes appearing and no typing ticks: about 4 a minute, at most 8 in any minute and 6 in the first minute, each naming its moment, from the licensed library only (memes: next line), at least 12 dB under the voice, nothing agent-made. [yt cut lint]
 - Memes come from the owner's meme vault with their source recorded, peak at least 6 dB under the voice, and a meme sound lasts 2 s at most. They go in only through /yt:memes; --apply is the owner's yes for every suggested one. [yt cut lint, preview and timeline]
@@ -98,6 +84,7 @@ Where a check enforces a rule, the check is named in brackets. Some named checks
 - Say what state a thing is in (written, built, rendered, checked, imported). Say plainly what is not done. Check on disk before saying a setting is true.
 - Drafts the owner will paste go in a plain fenced block, with notes outside it.
 - When the owner has to pick between options (hooks, titles, alternatives, bakeoff results), show every option in full in the chat with its score. Never ask them to pick an id or a file they have not seen.
+- Answer with yt when yt can answer. Before answering any question about a video or a channel (views, retention, reach, ideas, what to make next, packaging, the cut, voice, music, sound, QA), check whether a yt tool covers it (`yt` with no arguments lists them, `docs/how-to/` explains them) and run it. Answer from its output and name the command. Notes, memory and earlier answers don't replace a yt tool that covers the question. If none does, or it fails, say so in the answer.
 
 ## Outward text
 

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { readConfig, loadSources, loadChannels } from '../src/config.js';
+import { vi } from 'vitest';
+import { readConfig, loadSources, loadChannels, loadOAuthClient, needOAuthClient, type Config } from '../src/config.js';
 
 describe('readConfig', () => {
   it('takes TZ_SCOUT when set', () => {
@@ -38,5 +39,32 @@ describe('yaml config', () => {
   it('loads channels and tolerates an empty list', () => {
     expect(loadChannels('tests/fixtures/channels.yaml')).toEqual([{ id: 'UC1', label: 'One', tags: ['ai'] }]);
     expect(loadChannels('tests/fixtures/channels-empty.yaml')).toEqual([]);
+  });
+});
+
+describe('OAuth client from the Keychain', () => {
+  const blank = (env = {}): Config => readConfig(env, [], 'UTC');
+  const item = JSON.stringify({ installed: { client_id: 'kc-id', client_secret: 'kc-secret' } });
+
+  it('keeps the env values and never reads the Keychain when both are set', () => {
+    const read = vi.fn(() => item);
+    const c = blank({ GOOGLE_OAUTH_CLIENT_ID: 'env-id', GOOGLE_OAUTH_CLIENT_SECRET: 'env-secret' });
+    expect(loadOAuthClient(c, read)).toBe(true);
+    expect([c.googleClientId, c.googleClientSecret]).toEqual(['env-id', 'env-secret']);
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it('falls back to the Keychain item when the env has no client', () => {
+    const c = blank();
+    expect(loadOAuthClient(c, () => item)).toBe(true);
+    expect([c.googleClientId, c.googleClientSecret]).toEqual(['kc-id', 'kc-secret']);
+  });
+
+  it('fails with a message that names the Keychain item, and not the value', () => {
+    const missing = () => {
+      throw new Error('not found');
+    };
+    expect(() => needOAuthClient(blank(), missing)).toThrow(/youtube-oauth-client.*agentdevlog/);
+    expect(() => needOAuthClient(blank(), () => 'not json kc-secret')).toThrow('youtube-oauth-client');
   });
 });

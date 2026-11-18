@@ -1,5 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { dataDir } from '../channel.js';
 import { collectAll } from '../collect.js';
 import { buildPack } from './pack.js';
 
@@ -7,7 +8,7 @@ import { buildPack } from './pack.js';
 export async function runScout(now: Date, collect = true): Promise<string> {
   if (collect) await collectAll(now);
   const pack = buildPack(now);
-  const dir = process.env.DATA_DIR ?? 'data';
+  const dir = dataDir();
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, 'pack.md'), pack);
   return pack;

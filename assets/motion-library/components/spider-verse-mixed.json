@@ -1,0 +1,51 @@
+{
+  "id": "spider-verse-mixed",
+  "cat": "style",
+  "name": "Mixed frame rates",
+  "desc": "One scene with two drawing rates: one character on twos, another on ones. Smear frames replace blur, halftone dots stand in for shading.",
+  "piece": "Base 24 fps, hero animated on twos and a second element on ones in the same shot, holds of 1, 2 or 3 frames, smear instead of motion blur, halftone dots, slight colour misregistration.",
+  "numbers": [
+    {
+      "v": "base 24 fps, twos and ones mixed",
+      "src": "Wikipedia, fxguide on Into the Spider-Verse",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "holds of 1, 2 or 3 frames",
+      "src": "Wikipedia, fxguide on Into the Spider-Verse",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Mixed rates in one scene",
+      "ref": "Spider-Man: Into the Spider-Verse"
+    },
+    {
+      "label": "Same look, later film",
+      "ref": "The Mitchells vs. the Machines"
+    },
+    {
+      "label": "Same look, later film",
+      "ref": "Puss in Boots: The Last Wish"
+    }
+  ],
+  "preview": {
+    "kind": "pixels",
+    "params": {
+      "grid": 12,
+      "colors": 4,
+      "fps": 12
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Costly to build. Try it on one peak, not the whole video.",
+  "goes": [
+    "on-twos",
+    "smear-frame",
+    "impact-frame"
+  ],
+  "clashes": {
+    "motion-blur": "This look uses smear, not blur."
+  }
+}

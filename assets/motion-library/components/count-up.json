@@ -1,0 +1,43 @@
+{
+  "id": "count-up",
+  "cat": "animation",
+  "name": "Count up",
+  "desc": "A number rolls from zero to its value.",
+  "piece": "Count up over 20 to 45 frames, ease out, the last digits settle last.",
+  "numbers": [
+    {
+      "v": "20 to 45 frames",
+      "src": "report starting value",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Counter reveal",
+      "ref": "Animista"
+    },
+    {
+      "label": "Data build",
+      "ref": "Data journalism look in the report"
+    },
+    {
+      "label": "Number land",
+      "ref": "Stripe"
+    }
+  ],
+  "preview": {
+    "kind": "enter",
+    "params": {
+      "kind": "steps",
+      "ms": 900,
+      "steps": 10,
+      "from": 0
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Dense numbers are a dip. Use for one big number.",
+  "goes": [
+    "big-grotesk"
+  ],
+  "clashes": {}
+}

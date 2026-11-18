@@ -5,6 +5,7 @@
 import { readCut } from '../../roughcut/lib/cut.mjs';
 import { fmtTimeline, timelineStarts } from '../../roughcut/lib/timeline.mjs';
 import { findDips, findReplays } from './dips.mjs';
+import { beatsNotInUpload, judgeTrim } from './trim.mjs';
 
 export const PARTIAL_HOURS = 72;
 export const LABELS = ['48h', '7d'];
@@ -45,12 +46,30 @@ export const endDropFrom = (durationSec, config) => durationSec - Math.max(Numbe
 /** The label a reading gets when none is given: 48h before 4 days, else 7d. */
 export const labelFor = (ageHours) => (ageHours < 96 ? '48h' : '7d');
 
+/** Hours after publishing that each reading is meant for, how far past it still counts as on time, and how early. */
+export const WINDOW_HOURS = { '48h': 48, '7d': 168 };
+export const LATE_AFTER_HOURS = 24;
+export const EARLY_BY_HOURS = 12;
+
+/**
+ * 'on-time', 'late' or 'early': whether a reading taken at ageHours (counted from the publish time) is the
+ * reading its label says. Only an on-time reading goes into the ranks and the packaging ledger as that label's value.
+ * An unknown age is 'late': nothing vouches for it.
+ */
+export function timingOf(label, ageHours) {
+  const target = WINDOW_HOURS[label];
+  if (!Number.isFinite(ageHours) || target === undefined) return 'late';
+  if (ageHours > target + LATE_AFTER_HOURS) return 'late';
+  if (ageHours < target - EARLY_BY_HOURS) return 'early';
+  return 'on-time';
+}
+
 /**
  * detail: scout video-detail output. Returns the reading kept in measure/<label>.json: the numbers, the curve
  * on the timeline, the dips and replays with their beat's label, shows and peak, the end drops (dips in the
  * closing run, kept apart: they never become findings), and warnings.
  */
-export function buildReading(detail, { label, shippedAt, raw, config }) {
+export function buildReading(detail, { label, shippedAt, raw, config, live = null, liveError = null, analyticsThrough = null, trimmedEndAt = null }) {
   const read = readCut(raw, { config });
   const starts = timelineStarts(read);
   const cutSec = starts.at(-1)?.end ?? 0;
@@ -63,7 +82,15 @@ export function buildReading(detail, { label, shippedAt, raw, config }) {
   const endFrom = endDropFrom(detail.durationSec, config);
   const dips = findDips(retention, opts).map(named);
   const warnings = [];
-  if (Math.abs(detail.durationSec - cutSec) > 1) warnings.push(`the upload is ${fmtTimeline(detail.durationSec)}, the cut is ${fmtTimeline(cutSec)}: beats are mapped by timeline time, so check the cut is the one uploaded; no findings are noted for yt measure propose`);
+  const judged = judgeTrim({ durationSec: detail.durationSec, cutSec, explicit: trimmedEndAt });
+  let trim = null;
+  if (judged.kind === 'trimmed') {
+    const out = beatsNotInUpload(read, judged.trimmedEndAt).map((b) => ({ ...b, label: raw.beats[b.beat - 1]?.label ?? '' }));
+    trim = { trimmedEndAt: judged.trimmedEndAt, source: judged.source, notInUpload: out };
+    warnings.push(`the upload is ${fmtTimeline(detail.durationSec)}, the cut is ${fmtTimeline(cutSec)}: read as the cut with its end trimmed at ${fmtTimeline(judged.trimmedEndAt)} (${judged.source === 'auto' ? 'assumed from the upload length' : 'from shipped.json'}); beats before the trim are read, ${out.length ? `beat${out.length === 1 ? '' : 's'} ${out.map((b) => b.beat).join(', ')} ${out.length === 1 ? 'is' : 'are'} not in the upload` : 'every beat is in the upload'}`);
+  } else if (judged.kind === 'mismatch') {
+    warnings.push(`the upload is ${fmtTimeline(detail.durationSec)}, the cut is ${fmtTimeline(cutSec)}: beats are mapped by timeline time, so check the cut is the one uploaded; no findings are noted for yt measure propose (${judged.why})`);
+  }
   if (detail.reach?.error) warnings.push(`the reach report could not be read: ${detail.reach.error}`);
   return {
     label,
@@ -72,9 +99,20 @@ export function buildReading(detail, { label, shippedAt, raw, config }) {
     title: detail.title,
     publishedAt: detail.publishedAt,
     ageHours,
+    timing: timingOf(label, ageHours),
     durationSec: detail.durationSec,
     cutSec: r2(cutSec),
-    views: detail.views,
+    // set when the upload is the cut with its tail missing: where it stops, and the beats that are not in it
+    trim,
+    // the beats can be trusted to line up (same length, or a clean tail trim)
+    beatsLineUp: judged.kind !== 'mismatch',
+    // the public count from the Data API at takenAt; null when it could not be read (then the reading is not ranked)
+    live: live ? { views: live.views, likes: live.likes ?? null, comments: live.comments ?? null, readAt: live.readAt } : null,
+    ...(live ? {} : { liveError: liveError ?? 'the live public count was not read' }),
+    views: live ? live.views : null,
+    viewsSource: live ? 'live' : null,
+    // what Analytics says: it covers fully processed days only, so it is behind the live count
+    analytics: { views: detail.views, through: analyticsThrough },
     averageViewDuration: detail.averageViewDuration,
     averageViewPercentage: detail.averageViewPercentage,
     impressions: {

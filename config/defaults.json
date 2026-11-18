@@ -1,6 +1,7 @@
 {
   "paths": { "outputBase": "~/Movies/yt", "cacheDir": "~/Library/Caches/yt", "raw": ["raw", "casts", "voice"] },
   "scout": { "root": "scout", "db": "data/scout.db", "fixture": null },
+  "youtube": { "projectQuota": 10000, "reserve": 2000, "why": { "projectQuota": "the daily units of the one Google Cloud project all channels share", "reserve": "units kept back for the owner by hand and for retries, so no channel spends the whole project" } },
   "outliers": { "perQuery": 20, "channelSample": 30, "skipNewest": 5, "minViews": 20000, "minDurationSec": 180, "maxFollowers": 5000000, "top": 40, "thumbs": true },
   "hook": {
     "provisional": true,
@@ -153,7 +154,7 @@
     "emptyStart": { "at": [0.1, 0.2, 0.3, 0.4], "contrast": 40, "minShare": 0.005, "w": 480, "h": 270 },
     "emptyEnd": { "maxSec": 0.5, "step": 0.1, "contrast": 40, "minShare": 0.005, "w": 480, "h": 270 },
     "underline": { "tol": 60, "minShare": 0.04, "minPx": 6, "maxRows": 1, "settle": 0.15, "w": 960, "h": 540 },
-    "captionZone": { "top": 0.78, "minChars": 3, "at": [0.35, 0.6, 0.85, 0.97] },
+    "captionZone": { "top": 0.78, "bottom": 1, "minChars": 3, "at": [0.35, 0.6, 0.85, 0.97] },
     "height": { "minShare": 0.85, "fill": 0.92, "at": [0.4, 0.7, 0.92], "w": 480, "h": 270, "contentDiff": 16, "contentLine": 0.03 },
     "backdrop": { "tolerance": 6, "patch": 0.04, "fullSpread": 24, "roughness": 3, "minBeats": 3, "at": [0.2, 0.5, 0.8], "w": 480, "h": 270 },
     "illustration": { "words": ["illustration", "made up", "made-up", "not real", "not the real thing"] },
@@ -255,7 +256,7 @@
         "capsMinLetters": "R123 (grade C, cheap): no shouting words; acronyms under 4 letters (AI, NES) are fine",
         "capsAllow": "R123: real names written in capitals",
         "thumbnailRepeatShare": "R10 (grade B): the thumbnail opens the gap and the title closes it; half the thumbnail's words already in the title is one message said twice",
-        "genericWords": "a copy of genericWords in scout/config/idea.yaml, folded the same way; a test keeps the two lists equal"
+        "genericWords": "a copy of genericWords in channels/agent-devlog/scout/idea.yaml, folded the same way; a test keeps the two lists equal"
       }
     },
     "stockPhrases": ["dive into", "deep dive", "delve", "let's dive", "game-changer", "game changer", "unleash", "unlock the power", "seamless", "elevate", "in today's fast-paced", "it's worth noting", "buckle up", "without further ado", "journey", "revolutionize", "harness the power", "the world of", "perfectly", "flawless", "first try", "fully automated"]
@@ -329,9 +330,29 @@
     "fps": 30,
     "lengthSec": [15, 40],
     "story": { "thresholds": { "artifactFirstBy": 2, "minPeaks": 1, "minPeakTypes": 1, "endCardSec": 0, "goalRequired": false, "endOnArtifact": true } },
+    "safeBox": { "x0": 65, "x1": 888, "y0": 290, "y1": 1250 },
+    "reframe": { "deadZone": { "w": 0.5, "h": 0.4 }, "upscaleWarn": 1.25, "upscaleError": 1.5, "minTextPx": 36, "stackSyncSec": 2 },
+    "look": {
+      "captions": { "engine": "hyperframes", "wordsPerChunk": 1, "maxWords": 3, "minSec": 0.25, "holdSec": 0.6, "firstAtMaxSec": 0.3 },
+      "stack": { "split": 0.5, "rulePx": 4 },
+      "card": { "padX": 56, "padY": 64, "radius": 28, "maxFontPx": 132 },
+      "lines": { "maxFontPx": 112, "gap": 0.5 }
+    },
+    "kit": { "column": { "x0": 68, "x1": 886 }, "wordSlot": { "y0": 300, "y1": 440 }, "panelTop": 470, "sizeCap": 188, "minTextPx": 36, "lineGap": 10, "standInMaxSec": 4, "spine": { "y": 300, "h": 26, "gap": 8 } },
+    "qa": { "voiceStartSec": 0.3, "firstFrameMaxWords": 12, "firstFrameMaxTextShare": 0.25, "whiteFlash": { "luma": 200, "share": 0.2 }, "illustrationWarnSec": 4, "illustrationErrorSec": 6, "footageShare": 0.5, "artifactShare": 0.3, "heroShare": 0.33, "holdSec": 0.5, "minMbps": 8 },
+    "platformWords": ["tiktok", "capcut", "instagram", "reels", "youtube shorts", "inshot"],
     "why": {
+      "platformWords": "words of other platforms and editing apps whose watermark in a corner of a Short means a clip was saved from somewhere else (QA shorts-no-watermark)",
+      "safeBox": "the phone safe zone of a 1080x1920 Short: the platforms' buttons, title and captions cover the rest (spec, 2026-11-16)",
+      "reframe.minTextPx": "36 px OCR line box on the 1080x1920 frame, about 2.5 mm on a 6.1 inch phone held full screen, near iOS body text; provisional until the owner's phone test on the look sheet",
+      "reframe.upscale": "a window shown at more than 1.25x is a warning, above 1.5x an error (the lead's call in the spec): past that the picture goes soft",
+      "reframe.deadZone": "the follow window holds still while the target moves inside this part of it; no drift on a hold",
+      "reframe.stackSyncSec": "the two panels of a stack show the same moment: their real start times differ by at most this",
+      "look": "caption timing (how many words a chunk, how long each holds; where and how they are drawn is the kit's word slot and the video's shorts.style), plus the stack split and the Card and Lines sizes a portrait list outside shorts/ still uses",
       "fps": "a Short timeline is 30 fps inside the 60 fps project, and the export is 30 fps; Resolve renders at the timeline rate (owner, 2026-11-16)",
       "lengthSec": "15 to 40 seconds, the owner's call (2026-11-16); provisional until the channel's own Shorts data",
+      "kit": "the Shorts kit geometry and limits, no look: the type column x 68 to 886 inside the safe box, the word slot under the top of the safe box, the hero panel from y 470, type capped at 188 px and never under 36 px, at most 4 s of stand-in in a row, the spine cells at the top of the safe box (spec section 4; measured on the ep1 drafts the owner judged, provisional)",
+      "qa": "the Shorts QA thresholds of spec section 8: hook voice by 0.3 s, frame 0 not a page of text (12 words, a quarter of the frame), no near-white flash (luma 200 over a fifth of the frame), stand-in warn over 4 s and error over 6 s, hero-size footage (a third of the frame) half the runtime, the artifact 30%, something lands within 0.5 s of each beat, review copy and export at least 8 Mbps; provisional until the channel's own Shorts data",
       "story": "a Short shows the artifact by 2 s, has at least 1 peak, ends on the artifact and has no end card; one moment has no goal beat"
     }
   },

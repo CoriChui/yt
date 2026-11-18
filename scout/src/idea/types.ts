@@ -104,7 +104,8 @@ export interface StrangerCheck {
 /** The idea in one line for someone who has never opened a terminal, and five checks of it. */
 export interface Stranger {
   line: string;
-  checks: Record<StrangerKey, StrangerCheck>;
+  /** the keys the channel's idea config asks for; the others are absent */
+  checks: Partial<Record<StrangerKey, StrangerCheck>>;
 }
 
 /** What the separate scorer agent writes (judge.json). */
@@ -115,6 +116,8 @@ export interface Judge {
   stranger: Stranger;
   grades: { entertaining: number; useful: number; trendy: number };
   rulesOk: boolean;
+  /** the Idea rule ids (creator-rules.md) the scorer applied; required when rulesOk is true */
+  rulesApplied?: string[];
   ruleBroken?: string;
   strong: string;
   risk: string;
@@ -157,5 +160,9 @@ export interface ScoredIdea {
   pitchId: string | null;
   saved: string;
   /** links to alternative reports, when this idea has them */
-  alternatives?: { title: string; report: string; total: number }[];
+  alternatives?: { title: string; report: string; total: number; family?: string }[];
+  /** Idea rules the pitch itself misses, found by code (R1, R4, R35, R41) */
+  ruleWarnings?: { rule: string; message: string }[];
+  /** hook/pick.json exists for the video; until then the titles are placeholders */
+  hookTested?: boolean;
 }

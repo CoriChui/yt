@@ -5,6 +5,7 @@ import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { FOUNDATION_ROOT } from './foundation.mjs'
 import { validate } from './validate.mjs'
+import { ChannelError, DEFAULT_CHANNEL, channelId, loadChannelLayer } from './channel.mjs'
 
 export function findProjectRoot(startDir) {
   let dir = resolve(startDir)
@@ -34,10 +35,14 @@ function isPlainObject(v) {
   return v !== null && typeof v === 'object' && !Array.isArray(v)
 }
 
-export function deepMerge(base, over) {
+// emptyClears: an empty object under a key of the top layer replaces the object below it instead of leaving it as it was.
+// Only a channel layer uses it, so a channel can say "this table is empty" (the story channel's hook families).
+export function deepMerge(base, over, { emptyClears = false } = {}) {
   if (!isPlainObject(base) || !isPlainObject(over)) return over === undefined ? base : over
   const out = { ...base }
-  for (const [k, v] of Object.entries(over)) out[k] = deepMerge(base[k], v)
+  for (const [k, v] of Object.entries(over)) {
+    out[k] = emptyClears && isPlainObject(v) && isPlainObject(base[k]) && Object.keys(v).length === 0 ? v : deepMerge(base[k], v, { emptyClears })
+  }
   return out
 }
 
@@ -46,6 +51,9 @@ function readDefaults() {
 }
 
 function expandPaths(config, home) {
+  const channel = config.channel
+    ? { ...config.channel, paths: Object.fromEntries(Object.entries(config.channel.paths ?? {}).map(([k, v]) => [k, expandHome(v, home)])) }
+    : config.channel
   const paths = { ...config.paths }
   if (paths.outputBase) paths.outputBase = expandHome(paths.outputBase, home)
   if (paths.cacheDir) paths.cacheDir = expandHome(paths.cacheDir, home)
@@ -55,7 +63,7 @@ function expandPaths(config, home) {
   const scout = config.scout
     ? { ...config.scout, root: resolve(FOUNDATION_ROOT, expandHome(config.scout.root, home)) }
     : config.scout
-  return { ...config, paths, scout }
+  return { ...config, paths, scout, channel }
 }
 
 function badRegexes(config) {
@@ -88,9 +96,29 @@ export class ConfigError extends Error {
 // A broken video.json never falls back to the defaults: they hold the real library and output paths, so a command run on them
 // would read and write the wrong place. Only a reader that reports the problem itself (yt doctor, the guard hooks) asks for
 // lenient, and gets the defaults with the problems listed.
-function refuse(errors, { defaults, home, lenient }) {
+// The defaults carry the default channel block when that layer loads, so a lenient caller sees the same shape as on success.
+// If the default channel's own file is broken too, `channel` is null.
+function refuse(errors, { defaults, home, lenient, foundationRoot }) {
   if (!lenient) throw new ConfigError(errors)
-  return { config: expandPaths(defaults, home), errors }
+  const r = layerChannel(defaults, DEFAULT_CHANNEL, foundationRoot)
+  return { config: expandPaths(r.errors.length ? { ...defaults, channel: null } : r.merged, home), errors }
+}
+
+/** Raw folders add up across layers: a later list never drops one from an earlier layer (voice/, casts/, raw/ stay protected). */
+function unionRaw(paths, below, own) {
+  if (!Array.isArray(own)) return paths
+  return { ...paths, raw: [...new Set([...(below ?? []), ...own])] }
+}
+
+/** The base config with one channel's layer merged on top and its identity block set. */
+function layerChannel(base, id, foundationRoot) {
+  const { layer, errors } = loadChannelLayer(id, { foundationRoot })
+  if (errors.length) return { errors }
+  const { channel, ...sections } = layer
+  const merged = deepMerge(base, sections, { emptyClears: true })
+  merged.channel = { id, ...channel }
+  merged.paths = unionRaw(merged.paths, base.paths?.raw, sections.paths?.raw)
+  return { merged, errors }
 }
 
 /**
@@ -98,25 +126,65 @@ function refuse(errors, { defaults, home, lenient }) {
  * the schema is never merged, so a wrong type can't switch a guard off: it throws a ConfigError, or with `lenient` the defaults
  * come back alone with the problems in `errors`. root null: the defaults.
  */
-export function loadConfig(root, { home = homedir(), lenient = false } = {}) {
+export function loadConfig(root, { home = homedir(), lenient = false, foundationRoot = FOUNDATION_ROOT } = {}) {
   const defaults = readDefaults()
-  if (root === null) return { config: expandPaths(defaults, home), errors: [] }
+  if (root === null) {
+    const r = layerChannel(defaults, DEFAULT_CHANNEL, foundationRoot)
+    if (r.errors.length) return refuse(r.errors, { defaults, home, lenient, foundationRoot })
+    return { config: expandPaths(r.merged, home), errors: [] }
+  }
   const file = join(root, 'video.json')
   let local
   try {
     local = JSON.parse(readFileSync(file, 'utf8'))
   } catch (e) {
-    return refuse([`${file}: ${e.message}`], { defaults, home, lenient })
+    return refuse([`${file}: ${e.message}`], { defaults, home, lenient, foundationRoot })
   }
   const errors = [
     ...validate('video', local).map(m => m.replace(/^video\.json: /, `${file}: `)),
     ...(local && typeof local === 'object' ? badRegexes(local).map(m => `${file}: ${m}`) : []),
   ]
-  if (errors.length) return refuse(errors, { defaults, home, lenient })
-  const merged = deepMerge(defaults, local)
-  // Raw folders add to the defaults: a video's own list never drops voice/, casts/ or raw/ from protection.
-  if (Array.isArray(local.paths?.raw)) merged.paths = { ...merged.paths, raw: [...new Set([...(defaults.paths?.raw ?? []), ...local.paths.raw])] }
-  return { config: expandPaths(merged, home), errors }
+  if (errors.length) return refuse(errors, { defaults, home, lenient, foundationRoot })
+  let id
+  try {
+    id = channelId(local, { foundationRoot })
+  } catch (e) {
+    if (!(e instanceof ChannelError)) throw e
+    return refuse([`${file}: ${e.message}`], { defaults, home, lenient, foundationRoot })
+  }
+  const layered = layerChannel(defaults, id, foundationRoot)
+  if (layered.errors.length) return refuse(layered.errors, { defaults, home, lenient, foundationRoot })
+  // The video's `channel` is the id string, already resolved above: it must not overwrite the channel block.
+  const { channel: _id, ...own } = local
+  const merged = deepMerge(layered.merged, own)
+  merged.paths = unionRaw(merged.paths, layered.merged.paths?.raw, own.paths?.raw)
+  const config = expandPaths(merged, home)
+  setConfigRoot(config, root)
+  return { config, errors }
+}
+
+/**
+ * The video folder a config was loaded from, or null. It rides on the config as a hidden field, so the config prints,
+ * hashes and compares as before; readCut uses it to read a relative media path against the video folder.
+ */
+export function configRoot(config) {
+  return (config && Object.getOwnPropertyDescriptor(config, 'root')?.value) ?? null
+}
+
+/** Puts the hidden video folder on a config (loadConfig, and listConfig for a Short's copy). */
+export function setConfigRoot(config, root) {
+  if (config && root) Object.defineProperty(config, 'root', { value: root, enumerable: false, configurable: true })
+  return config
+}
+
+/**
+ * One channel's config with no video on top: defaults, then channels/<id>/config.json, ~ expanded. A channel file that
+ * fails its check comes back as { config: null, errors }.
+ */
+export function loadChannelConfig(id, { home = homedir(), foundationRoot = FOUNDATION_ROOT } = {}) {
+  const r = layerChannel(readDefaults(), id, foundationRoot)
+  if (r.errors.length) return { config: null, errors: r.errors }
+  return { config: expandPaths(r.merged, home), errors: [] }
 }
 
 /** loadConfig for a command's entry: a ConfigError prints `<tool>: <the problems>` and exits 1; other errors are thrown. */

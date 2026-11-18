@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { parse } from 'yaml';
+import { activeChannel, configFile } from './channel.js';
+import { SHARED_ITEMS, keychainGet, secretItems, secretOr, warnEnvSecret, type ItemReader, type KeychainItem, type SecretItems } from './secrets.js';
 
 export interface Config {
   ytKey: string;
@@ -45,6 +47,69 @@ export function readConfig(env: Env = process.env, argv: string[] = process.argv
     digestMinRank: num(env.DIGEST_MIN_RANK, 9),
     dryRun: !tgToken || argv.includes('--dry-run'),
   };
+}
+
+export type ClientReader = ItemReader;
+
+/** The id and secret from the item's JSON ({ installed | web: { client_id, client_secret } }), or null. */
+export function parseOAuthClient(raw: string): { id: string; secret: string } | null {
+  try {
+    const d = JSON.parse(raw) as { installed?: Record<string, string>; web?: Record<string, string> };
+    const c = d.installed ?? d.web;
+    return c?.client_id && c?.client_secret ? { id: c.client_id, secret: c.client_secret } : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Fills the Google OAuth client id and secret from the Keychain item when the env did not set both. Env wins, with a
+ * warning that names the variable. Returns whether the config now has both. A missing or unreadable item leaves the
+ * config as it was. `item` is the channel's client item (the shared one by default).
+ */
+export function loadOAuthClient(cfg: Config = config, read: ClientReader = (i) => keychainGet(i), item: KeychainItem = SHARED_ITEMS.client): boolean {
+  if (cfg.googleClientId) warnEnvSecret('GOOGLE_OAUTH_CLIENT_ID');
+  if (cfg.googleClientSecret) warnEnvSecret('GOOGLE_OAUTH_CLIENT_SECRET');
+  if (cfg.googleClientId && cfg.googleClientSecret) return true;
+  let c: { id: string; secret: string } | null = null;
+  try {
+    c = parseOAuthClient(read(item));
+  } catch {
+    c = null;
+  }
+  if (!c) return false;
+  cfg.googleClientId = c.id;
+  cfg.googleClientSecret = c.secret;
+  return true;
+}
+
+/** Same as loadOAuthClient, but throws a message that names the Keychain item when there is no client. */
+export function needOAuthClient(cfg: Config = config, read: ClientReader = (i) => keychainGet(i), item: KeychainItem = secretItems(activeChannel()).client): void {
+  if (loadOAuthClient(cfg, read, item)) return;
+  throw new Error(
+    `no Google OAuth client: save the client JSON in the Keychain (item ${item.service}, account ${item.account}); see docs/how-to/use-the-youtube-api.md`,
+  );
+}
+
+/** The YouTube API key: YOUTUBE_API_KEY when set (with a warning), else the Keychain item. Returns whether there is one. */
+export function loadApiKey(cfg: Config = config, read: ClientReader = (i) => keychainGet(i), item: KeychainItem = secretItems(activeChannel()).key): boolean {
+  cfg.ytKey = secretOr(cfg.ytKey, 'YOUTUBE_API_KEY', item, read);
+  return Boolean(cfg.ytKey);
+}
+
+/** The Telegram bot token: TELEGRAM_BOT_TOKEN when set (with a warning), else the Keychain item. A token turns dry run off unless --dry-run. */
+export function loadTelegramToken(cfg: Config = config, read: ClientReader = (i) => keychainGet(i), argv: string[] = process.argv): boolean {
+  cfg.tgToken = secretOr(cfg.tgToken, 'TELEGRAM_BOT_TOKEN', SHARED_ITEMS.telegram, read);
+  cfg.dryRun = !cfg.tgToken || argv.includes('--dry-run');
+  return Boolean(cfg.tgToken);
+}
+
+/** Loads every secret the scout uses: API key, Telegram token, OAuth client. Call once at startup, after the channel is applied. */
+export function loadSecrets(cfg: Config = config, items: SecretItems = secretItems(activeChannel()), argv: string[] = process.argv): void {
+  const read: ClientReader = (i) => keychainGet(i);
+  loadApiKey(cfg, read, items.key);
+  loadTelegramToken(cfg, read, argv);
+  loadOAuthClient(cfg, read, items.client);
 }
 
 /** Live config. Mutable so tests can adjust single values. */
@@ -120,7 +185,7 @@ function loadWikipedia(raw: unknown): WikipediaConfig | undefined {
   };
 }
 
-export function loadSources(path = 'config/sources.yaml'): Sources {
+export function loadSources(path = configFile('sources')): Sources {
   const y = readYaml(path);
   return {
     discoveryQueries: (y.discoveryQueries as string[]) ?? [],
@@ -132,6 +197,6 @@ export function loadSources(path = 'config/sources.yaml'): Sources {
   };
 }
 
-export function loadChannels(path = 'config/channels.yaml'): ChannelEntry[] {
+export function loadChannels(path = configFile('channels')): ChannelEntry[] {
   return ((readYaml(path).channels as ChannelEntry[]) ?? []).filter((c) => c && c.id);
 }

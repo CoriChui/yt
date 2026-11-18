@@ -69,8 +69,11 @@ export function stepOf(samples) {
   return d.length ? d[Math.floor(d.length / 2)] : 0.5;
 }
 
-/** Sideways camera moves while the text did not scroll, and direction reversals. */
-export function checkCamera(samples, { th = DEFAULT_QA.plan, frame = DEFAULT_FRAME } = {}) {
+/**
+ * Sideways camera moves while the text did not scroll, and direction reversals. moves: the times of a portrait reframe's
+ * planned follow moves (reframe.windows with move true); the pan into such a sample is the plan, not drift.
+ */
+export function checkCamera(samples, { th = DEFAULT_QA.plan, frame = DEFAULT_FRAME, moves = [] } = {}) {
   const out = [];
   let lastDx = 0;
   let lastDy = 0;
@@ -78,6 +81,7 @@ export function checkCamera(samples, { th = DEFAULT_QA.plan, frame = DEFAULT_FRA
     const a = samples[i - 1];
     const b = samples[i];
     if (!a.cam || !b.cam || !a.target || !b.target) continue;
+    if (moves.some((t) => Math.abs(t - b.t) < 1e-6)) continue;
     const dx = viewX(b.cam, frame.width) - viewX(a.cam, frame.width);
     const dy = viewY(b.cam, frame.height) - viewY(a.cam, frame.height);
     const scrolled = Math.abs(mid(b.target).y - mid(a.target).y) >= Math.max(1, a.target.h * th.noScrollFrac);

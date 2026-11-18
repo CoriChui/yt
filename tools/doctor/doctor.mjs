@@ -8,7 +8,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { FOUNDATION_ROOT, rtPaths } from '../core/lib/foundation.mjs'
 import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
-import { checkAccessibility, checkBannedWord, checkBinaries, checkPython, checkConfig, checkGenerated, checkNode, checkParentInstructions, checkPluginEnv, checkResolve, checkHookProbe, checkShellYt, checkFfmpegFeatures, checkDtd, checkObs, checkObsKeychain, checkObsReach, checkScreenRecording, checkNoRecall, checkWhisperModel, checkAnalytics, checkDraftVoice, checkSfxLibrary, checkMusicLibrary, checkHyperframes, checkHfTelemetry, checkGitignore, appendGitignore, checkListener, checkMicPermission, checkGuideVoice, checkShapeVoice } from './lib/checks.mjs'
+import { channelChecks, envSecretCheck } from './lib/channel-checks.mjs'
+import { checkChannelRulesImport, checkChannelVoiceImport, checkAccessibility, checkBannedWord, checkBinaries, checkPython, checkConfig, checkGenerated, checkNode, checkParentInstructions, checkPluginEnv, checkResolve, checkHookProbe, checkShellYt, checkFfmpegFeatures, checkDtd, checkObs, checkObsKeychain, checkObsReach, checkScreenRecording, checkNoRecall, checkWhisperModel, checkAnalytics, scoutState, checkDraftVoice, checkSfxLibrary, checkMusicLibrary, checkHyperframes, checkMotionLibrary, checkHfTelemetry, checkGitignore, appendGitignore, checkListener, checkMicPermission, checkGuideVoice, checkShapeVoice } from './lib/checks.mjs'
 import { canShape, shapePythons } from '../audio/lib/shape.mjs'
 import { outwardTextHits } from './lib/outward.mjs'
 import { sfxDir, sfxSources } from '../audio/lib/sfx.mjs'
@@ -16,6 +17,7 @@ import { musicLibrary, musicSources } from '../audio/lib/music-library.mjs'
 import { probePaths } from '../roughcut/lib/probe-music.mjs'
 import { reach } from '../obs/lib/reach.mjs'
 import { checkEngine, hfConfigFile } from '../motion/lib/hf.mjs'
+import { libraryDir, loadCatalog, loadRecipes } from '../motion/lib/library/catalog.mjs'
 import { createHash } from 'node:crypto'
 import { expandHome } from '../core/lib/project.mjs'
 import { listenBinary, listenState, micStatus } from '../voice/lib/listener.mjs'
@@ -48,16 +50,6 @@ function keychainHas({ service, account }) {
 
 // gitignored files (scraped research in hook/outliers/) are not searched: see lib/outward.mjs
 const gitGrep = (dir) => outwardTextHits(dir).map(l => `${l}\n`).join('')
-
-// The scout's analytics state, read only: { analytics_status, reach_job_id }, or null without a database.
-function scoutState(db) {
-  if (!existsSync(db)) return null
-  try {
-    const out = execFileSync('sqlite3', ['-cmd', 'PRAGMA query_only=ON', '-json', db, "select key, value from health_state where key in ('analytics_status', 'reach_job_id')"], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
-    const rows = out.trim() ? JSON.parse(out) : []
-    return Object.fromEntries(['analytics_status', 'reach_job_id'].map(k => [k, rows.find(r => r.key === k)?.value ?? null]))
-  } catch { return null }
-}
 
 // Runs the pre-bash command from hooks.json the way the runtime would.
 function probeHook() {
@@ -117,6 +109,14 @@ if (process.argv.includes('--fix-gitignore')) {
   process.exit(0)
 }
 
+// the motion library's files: schema, ids, text rules (tools/motion/lib/library/catalog.mjs)
+function motionLibraryCheck() {
+  const dir = libraryDir()
+  const cat = loadCatalog(dir)
+  const rec = loadRecipes(dir, new Set(cat.components.map(c => c.id)))
+  return checkMotionLibrary([...cat.problems, ...rec.problems], { components: cat.components.length, recipes: rec.recipes.length })
+}
+
 const checks = [
   checkNode(process.versions.node),
   ...checkBinaries(config.doctor.binaries, which),
@@ -128,13 +128,16 @@ const checks = [
   checkWhisperModel(expandHome(config.audio.model), existsSync),
   checkSfxLibrary(config, { exists: existsSync, sourcesText: existsSync(sfxSources(config)) ? readFileSync(sfxSources(config), 'utf8') : '', cueFiles: existsSync(sfxDir(config)) ? readdirSync(sfxDir(config)) : [] }),
   checkMusicLibrary(config, musicInputs(config)),
-  checkAnalytics(scoutState(join(config.scout.root, config.scout.db))),
+  checkAnalytics(scoutState(config), config.channel?.id),
+  ...channelChecks(config.youtube, { only: root ? config.channel?.id : undefined }),
+  envSecretCheck(),
   checkListener({ state: listenState(listenBinary(config)), swiftc: which('swiftc'), bin: listenBinary(config), darwin: process.platform === 'darwin' }),
   checkMicPermission(listenState(listenBinary(config)) === 'missing' ? null : micStatus(listenBinary(config))),
   checkGuideVoice(expandHome(config.voice.booth.guidePython), { exists: existsSync, canImport: py => spawnSync(py, ['-I', '-c', 'import mlx_audio'], { stdio: 'ignore', timeout: 20000 }).status === 0 }),
   checkShapeVoice(shapePythons(config), { canImport: canShape }),
   checkDtd({ ...config.fcpxml.dtd, file: expandHome(config.fcpxml.dtd.file) }, file => (existsSync(file) ? createHash('sha256').update(readFileSync(file)).digest('hex') : null)),
   checkHyperframes(checkEngine()),
+  motionLibraryCheck(),
   checkHfTelemetry(hfConfigFile(), readOrNull),
   checkResolve(resolveVersion(), config.resolve.maxTestedMajor, config.resolve.pinnedVersion ?? null),
   checkObs(obsVersion()),
@@ -157,7 +160,7 @@ if (rootError) checks.push({ name: 'video folder', level: 'fail', detail: rootEr
 const repoOf = (dir) => { try { return execFileSync('git', ['-C', dir, 'rev-parse', '--show-toplevel'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() || null } catch { return null } }
 if (root) {
   const real = realpathSync(root)
-  checks.push(checkConfig(errors), checkDraftVoice(config, root), checkParentInstructions(real, rt.instructionsFileName, existsSync, repoOf(real)), checkGitignore(readFileSync(TEMPLATE_GITIGNORE, 'utf8'), readOrNull(join(root, '.gitignore'))))
+  checks.push(checkConfig(errors), checkChannelRulesImport(config.channel?.id, readOrNull(join(root, rt.instructionsFileName))), checkChannelVoiceImport(config.channel?.id, readOrNull(join(root, rt.instructionsFileName))), checkDraftVoice(config, root), checkParentInstructions(real, rt.instructionsFileName, existsSync, repoOf(real)), checkGitignore(readFileSync(TEMPLATE_GITIGNORE, 'utf8'), readOrNull(join(root, '.gitignore'))))
 }
 
 const mark = { ok: 'ok  ', warn: 'warn', fail: 'FAIL' }

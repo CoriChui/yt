@@ -19,7 +19,7 @@ import { isRecording } from '../../hooks/lib/context.mjs'
 import { markTimelineImported } from '../export/lib/records.mjs'
 import { storyboardGate } from '../storyboard/lib/approval.mjs'
 import { ConfigError, expandHome, loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
-import { listConfig, listDir } from '../core/lib/short.mjs'
+import { defaultList, listConfig, listDir } from '../core/lib/short.mjs'
 import { logRun, readStepStats, whyOf } from '../core/lib/timings.mjs'
 import { machine, runResolve } from './lib/resolve-click.mjs'
 import { ONCE_IMPORT, importFileName } from './lib/resolve.mjs'
@@ -43,8 +43,11 @@ export function buildSteps(cutFile, { config, root, final = false, all = false, 
     { name: 'coverage', argv: y('coverage', cutFile) },
   ]
   if (verify) steps.push({ name: 'verify', argv: y('verify', cutFile) })
-  steps.push({ name: 'honesty', argv: y('honesty', cutFile) })
-  steps.push({ name: 'focus', argv: y('focus', cutFile, ...(final ? ['--final'] : [])) })
+  const honesty = { name: 'honesty', argv: y('honesty', cutFile) }
+  const focus = { name: 'focus', argv: y('focus', cutFile, ...(final ? ['--final'] : [])) }
+  // a portrait cut (a Short) checks its lines against the vertical renders, so they are made first
+  const portrait = config.timeline.height > config.timeline.width
+  steps.push(...(portrait ? [focus, honesty] : [honesty, focus]))
   // the timeline puts captions.srt on its own track, so a captions script rebuilds it from this cut first:
   // "yt <tool> ..." runs a yt command (the default, yt audio captions), anything else is a node script
   const script = config.captions?.script
@@ -57,6 +60,10 @@ export function buildSteps(cutFile, { config, root, final = false, all = false, 
   steps.push({ name: 'picture', argv: [YT, 'audio', 'picture', cutFile] })
   // the start of each script word per motion shot, for the scenes' `times` prop (yt audio times; one line when there is no voice)
   steps.push({ name: 'times', argv: [YT, 'audio', 'times', cutFile] })
+  // a Short's one Short scene renders once per build, before the timeline cuts it and the preview plays it; the render's own
+  // key keeps a current one, and it takes the shared render lock (yt motion render)
+  const shortShot = config.short ? motionListFor(cutFile, root)?.list?.shots?.find(s => s.composition === 'Short') : null
+  if (shortShot) steps.push({ name: 'short-render', argv: [YT, 'motion', 'render', motionListFor(cutFile, root).file, '--only', shortShot.name, ...(final ? ['--final'] : [])] })
   steps.push(
     { name: 'timeline', argv: y('timeline', cutFile, '--focus') },
     { name: 'preview', argv: y('preview', cutFile, '--focus') },
@@ -296,12 +303,18 @@ export async function main(args) {
     console.error(`yt build: ${e.message}`)
     return false
   }
-  const file = path.resolve(args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--why') ?? path.join(root, 'cut.json'))
+  const file = buildTarget(args, { root, cwd: process.cwd() })
   if (!fs.existsSync(file)) { console.error(`yt build: no cut list at ${file}`); return false }
   // a Short (shorts/<name>/cut.json) builds in its own context: its own output folder, size and voice
   let listCfg
   try { listCfg = listConfig(config, { root, file }) } catch (e) { console.error(`yt build: ${e.message}`); return false }
   return build({ root, config: listCfg, file }, { final: args.includes('--final'), all: args.includes('--all'), resolve: args.includes('--resolve'), verify: !args.includes('--no-verify') })
+}
+
+/** The list yt build works on: the one named, else the Short whose folder this runs in, else the long cut. */
+export function buildTarget(args, { root, cwd }) {
+  const named = args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--why')
+  return named ? path.resolve(named) : defaultList(root, cwd)
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

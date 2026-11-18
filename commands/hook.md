@@ -1,6 +1,6 @@
 ---
 name: hook
-description: Write and test the hook sentence for this video across five angle families, run a bakeoff on it, and record the owner's pick. After recording, run it again to drop hooks whose facts did not happen.
+description: Write and test the hook sentence for this video across the channel's angle families (when it has a table), run a bakeoff on it, and record the owner's pick. After recording, run it again to drop hooks whose facts did not happen.
 argument-hint: "[check]"
 disable-model-invocation: true
 ---
@@ -13,20 +13,22 @@ Run this in a video folder (one with `video.json`). Use check mode when the owne
 
 The tools never write a sentence. You write the candidates; `yt hook score` checks, ranks and reports them. The angle table in config is provisional and only orders the list. The bakeoff judges the sentences, and the owner picks.
 
+Read the channel's voice file first: `yt channel path voice` prints `voice.md` (a channel without one exits 1, and has no voice file to follow). Start from the owner's own words, spoken aloud, not from a template. Plan only the first line: one sentence that says the thing on screen, said until it sounds like the owner. `yt hook score` only warns, about a hello, a subscribe ask, "in this video", a sponsor mention or a very long opening; it never refuses.
+
 Read the Hook section of `$(yt root)/skills/story-principles/creator-rules.md` first. Two rules matter most: no throat-clearing in the first 20 seconds (R15), and the first 10 seconds show the picture the thumbnail promised (R6).
 
 ## Score mode (before recording)
 
 1. Read `video.json` and run `yt pitch <pitch id>`. The pitch's search is `packaging.query`. Note its `evidence` refs and `packaging.outliers` refs: a fact can point at those.
-2. If `video.json` has `idea.report`, the idea was scored with `/yt:idea`: read `evidence.json` next to that report and start from its `idea.searches`. Write `hook/outliers.config.json`: the pitch's search plus 2 to 4 searches a stranger would type to find the same result, with `"out": "outliers"`. Run `yt outliers search hook/outliers.config.json` (1 to 3 minutes a search, cached for 7 days). Then run `yt scout import-outliers hook/outliers/outliers.json` so later pitches can cite the rows.
-3. Tag the top 20 titles in `hook/outliers/outliers.md` by angle family from the title words alone, into `hook/outlier-tags.json` as `[{ "id": "<video id>", "family": "<family>" }]`. Leave out titles that fit no family. The families: `mystery`, `result-show`, `how-to`, `warning`, `personal-stake`.
-4. Write `hook/candidates.json` (schema: `$(yt root)/schema/hook-candidates.schema.json`). One candidate per family at least, or `{ "id", "family", "skipped": "<why>" }` when no honest one exists. Each candidate has:
+2. If `video.json` has `idea.report`, the idea was scored with `/yt:idea`: run `yt channel report <that path>` (it prints the path as it is now, in case the ideas folder was moved) and read `evidence.json` next to the printed report. Start from its `idea.searches`. Write `hook/outliers.config.json`: the pitch's search plus 2 to 4 searches a stranger would type to find the same result, with `"out": "outliers"`. Run `yt outliers search hook/outliers.config.json` (1 to 3 minutes a search, cached for 7 days). Then run `yt scout --channel <id> import-outliers hook/outliers/outliers.json` (the id is the first word of `yt channel` in this folder; without it the rows go to Agent Devlog's data) so later pitches can cite the rows.
+3. Run `yt hook families`: it prints this channel's angle families, one a line (Agent Devlog: `mystery`, `result-show`, `how-to`, `warning`, `personal-stake`). If it prints none, the channel has no angle table: skip this step, and write the candidates with no `family`. Otherwise tag the top 20 titles in `hook/outliers/outliers.md` by those families from the title words alone, into `hook/outlier-tags.json` as `[{ "id": "<video id>", "family": "<family>" }]`. Leave out titles that fit no family.
+4. Write `hook/candidates.json` (schema: `$(yt root)/schema/hook-candidates.schema.json`). It starts with `"rulesApplied"`: the Hook rule ids from the section you just read that the candidates were written against (for example R6 and R15). `yt hook score` refuses a file without them. With a table: one candidate per family at least, or `{ "id", "family", "skipped": "<why>" }` when no honest one exists. With no table: as many candidates as there are honest angles, each without a `family`. Each candidate has:
    - `sentence`: the line a stranger hears in the first 20 seconds. It names a question about the result, a person or a mystery, in plain words. A method question ("how do you do X?") may be written, and is scored as context, never as the stake.
    - `facts`: every claim the sentence rests on, each with a `ref`: `evidence:<ref>` (the pitch's evidence), `o:<video id>` (an outlier row or a pitch outlier), or `planned:<what will be filmed>`. A planned fact is a promise the recording must keep.
    - `titles`: 2 or 3, covering the angle, never naming the AI model or vendor.
    - `first20`: what the picture shows in the first 20 seconds. The artifact working or the odd thing happening comes first.
    Never invent an event, a number or a quote.
-5. Run `yt hook score`. If it prints problems, fix the candidates. Never fix a problem by inventing a ref.
+5. Run `yt hook score`. It puts the Hook section in `hook/bakeoff-brief.md`, so the bakeoff judges against the same rules. If it prints problems, fix the candidates. Never fix a problem by inventing a ref.
 6. Run the bakeoff skill on `hook/bakeoff-brief.md` as a round of its own, about the sentence only. Save its report to `hook/bakeoff.md`.
 7. Show the owner every candidate in the chat, not just ids or a file path. For each one: the full sentence, its family, its bakeoff score, and one short line on its weak spot (a skipped family gets one line with the reason). Put the bakeoff's pick first with its one reason, then the runner-up, then the rest in score order. Add one line saying the angle table is provisional. Never ask the owner to pick an id they haven't seen the sentence for. Wait for the owner's choice. Record it with their words:
 

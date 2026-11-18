@@ -8,6 +8,8 @@ import { authUrl, loopback, pkcePair, runLogin } from '../lib/login.mjs'
 import { CLIENT_SECRET, fakeFetch, fakeSecret, json, noSecretIn } from './fakes.mjs'
 
 const NEW_REFRESH = '1//new-refresh-SECRET-9'
+const OWN = 'UCownchannelid00000abcd'
+const CHANNELS = 'https://www.googleapis.com/youtube/v3/channels'
 const b64url = (b) => Buffer.from(b).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 
 test('pkcePair makes a long verifier and its S256 challenge', () => {
@@ -51,16 +53,17 @@ test('runLogin exchanges the code with the verifier and stores the refresh token
   const stored = []
   let keychain = null
   const flow = fakeFlow((state) => ({ code: 'the-code', state }))
-  const fetch = fakeFetch({ token: () => json(200, { access_token: 'ya29.x', refresh_token: NEW_REFRESH }) })
+  const fetch = fakeFetch({ token: () => json(200, { access_token: 'ya29.x', refresh_token: NEW_REFRESH }), [CHANNELS]: () => json(200, { items: [{ id: OWN }] }) })
   const logs = []
   await runLogin({
+    ownChannelId: OWN,
     secret: (item) => (item.service === 'youtube-oauth-token' ? keychain : fakeSecret()(item)),
     store: (item, v) => { stored.push(item); keychain = v },
     fetch, open: flow.open, listen: flow.listen, log: (m) => logs.push(m),
   })
   assert.equal(keychain, NEW_REFRESH)
   assert.deepEqual(stored, [{ service: 'youtube-oauth-token', account: 'agentdevlog' }])
-  const form = new URLSearchParams(fetch.calls[0].init.body)
+  const form = new URLSearchParams(fetch.calls.find((c) => c.url.startsWith('https://oauth2.googleapis.com/token')).init.body)
   assert.equal(form.get('grant_type'), 'authorization_code')
   assert.equal(form.get('code'), 'the-code')
   assert.equal(form.get('redirect_uri'), 'http://127.0.0.1:5555')
@@ -78,11 +81,11 @@ test('a wrong state, a refused login or a reply with no refresh token stores not
   for (const [reply, re] of cases) {
     const flow = fakeFlow(reply)
     let stored = false
-    await assert.rejects(runLogin({ secret: fakeSecret(), store: () => { stored = true }, fetch: fakeFetch({}), open: flow.open, listen: flow.listen, log: () => {} }), re)
+    await assert.rejects(runLogin({ ownChannelId: OWN, secret: fakeSecret(), store: () => { stored = true }, fetch: fakeFetch({}), open: flow.open, listen: flow.listen, log: () => {} }), re)
     assert.equal(stored, false)
   }
   const flow = fakeFlow((state) => ({ code: 'c', state }))
-  await assert.rejects(runLogin({ secret: fakeSecret(), store: () => assert.fail('stored'), fetch: fakeFetch({ token: () => json(200, { access_token: 'a' }) }), open: flow.open, listen: flow.listen, log: () => {} }),
+  await assert.rejects(runLogin({ ownChannelId: OWN, secret: fakeSecret(), store: () => assert.fail('stored'), fetch: fakeFetch({ token: () => json(200, { access_token: 'a' }) }), open: flow.open, listen: flow.listen, log: () => {} }),
     /no refresh token/)
 })
 

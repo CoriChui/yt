@@ -10,7 +10,60 @@ A Short is a vertical cut of one moment from the long video. It is a normal cut 
 
 The folder name is lowercase letters, digits and dashes, up to 40 characters (`fast-fail`, `first-win-2`). Any other name, with capitals, spaces or dots, is refused before anything is written. Rename the folder.
 
-The list is 1080x1920 at 30 fps (`shorts.size` and `shorts.fps` in config). Its media keys point at the same recordings as the long cut and resolve against the video folder, exactly like the long cut's.
+The list is 1080x1920 at 30 fps (`shorts.size` and `shorts.fps` in config). Its media keys point at the same recordings as the long cut and resolve against the video folder, exactly like the long cut's. A beat may play more of a recording than the long beat used, or another real recording of the same moment, when it says which moment in `reach: { "moment": "..." }`. Beats keep the real order of the long cut, and every file is an original recording or a render from real code (see `docs/reference/cut-list.md`).
+
+## Its look: the video's own style
+
+A Short has no house look. The kit (`tools/motion/hf/_shorts/`) holds the mechanics: the type column, the hero panel, the counter, the spine, the depth move, the stand-in, captions in the word slot. Their geometry and limits are config `shorts.kit` (the column x 68 to 886, the word slot y 300 to 440, the hero panel from y 470, type capped at 188 px and never under 36 px).
+
+Every look decision is the video's `shorts.style` in `video.json`: the face, its weight and measured `advance`, the palette roles (`stage`, `ink`, `dim`, `accent`, `panel`, `line`, `pass`, `fail`, each `#rrggbb`), the backdrop, the entrance (`slam` or `set`) and exit (`climb` or `cut`), the motion timings and easings, and the caption treatment. The schema is `definitions.shortStyle` in `schema/video.schema.json`.
+
+`config/defaults.json` has no style. Without one, `yt cut lint` on a Short (the first step of `yt build`) says so and stops:
+
+```
+this video has no shorts.style; a Short takes its look from the video's own style. Run the style bakeoff (commands/shorts.md, step 2) and put the owner's pick in video.json shorts.style
+```
+
+A style comes from the video's own bakeoff and the owner's pick. A video reuses another video's style only on the owner's say.
+
+### The type column
+
+One to three words at a time sit in the word slot, the bottom line on the slot's bottom (`tools/motion/hf/_shorts/type.mjs`). A line's size fills the column from its length and the face's `advance`, up to 188 px (`tools/motion/lib/short-type.mjs`). A line that would read under 36 px is refused with a request to shorten it.
+
+With `entrance: "slam"` a line builds from blocks in the `stage` colour, removed in steps of the style's `motion.clockFps` clock. A line that starts on frame 0 is already half open, so the hook shows on the first frame. With `entrance: "set"` a line rises into place over `motion.enterSec` with `motion.easeOut`, then holds still.
+
+With `exit: "climb"` the earlier line turns to the `dim` colour and steps up when the next one starts. A line that would climb above the safe box top is gone on that step. With `exit: "cut"` the earlier line is gone on the frame the next one starts.
+
+### The picture pieces
+
+The rest of the kit draws in the same style roles (`tools/motion/hf/_shorts/`):
+
+- The hero panel is a beat's own footage. A `full` hero fills the frame. An `under` hero fills the column from `shorts.kit.panelTop` (470) to the safe box bottom. It is cut from the beat's vertical render by a cover fit around the reframe target, so the privacy patches are already in it (`tools/motion/lib/short-hero.mjs`). A pixel picture scales by a whole number with hard pixels, never 1.5x. `page: "dim"` darkens a bright page; `page: "invert"` turns it dark and keeps its hues.
+- The counter counts up to its number over `motion.counterSec`, with a fill drawn on the same clock: a `trace` of real values (the last one must be the number), a `bar`, a `grid` or `checks`. The number lands on the last frame, then punches through `motion.punch` on the stepped clock.
+- The spine is one cell a step across the top of the safe box. A cell fills when its step ends and stays filled. With a spine the word slot starts under it.
+- A depth move takes the old picture out from a cause point and brings the new one in from depth over `motion.depthSec`. It needs a cause and counts against the transition budget.
+- A stand-in is a designed picture for what the footage cannot show. Its heading says "illustration" and it holds 4 s at most (`shorts.kit.standInMaxSec`).
+
+### The Short shot
+
+One shot draws every designed part of a Short. It sits in the Short's own `motion.json` with `composition: "Short"` and no `beat`, and its `props.beats` names the kit pieces of each Short beat by number:
+
+```json
+{ "cut": "cut.json", "shots": [{ "name": "short", "composition": "Short", "props": {
+  "beats": {
+    "1": { "hero": "under", "type": [{ "text": "IT BOOTS", "at": 0 }] },
+    "2": { "counter": { "to": 42, "at": 0.2, "fill": "bar" } },
+    "3": { "depth": { "cause": { "x": 480, "y": 900 } } }
+  },
+  "spine": { "steps": [1, 2, 3] }
+} }] }
+```
+
+The pieces are `type`, `counter`, `standIn`, `hero` and `depth`. Times inside a beat count from that beat's start. A footage beat always shows its hero (`full` unless it says `under`), cut from its vertical render, so run `yt cut focus` first: the shot refuses a footage beat that has no vertical render yet. A designed beat with nothing to draw is refused too. `spine.steps` names the beat each step ends on. `yt motion render` fills in each beat's start and length, the vertical renders and the style from the Short's cut and video.json, so the scene reads nothing else (`tools/motion/lib/short-props.mjs`).
+
+The shot renders once for the whole Short, into the Short's own output folder (`<output>/shorts/<name>/motion/`), never the long video's. A portrait draft is 540x960. `yt cut timeline --focus` then plays that one render beat by beat, each clip starting at its beat's start (`tools/roughcut/lib/short-render.mjs`). Until the render is current, each beat plays its own vertical render and the build says so.
+
+Card and Lines are not in a Short's menu: `yt cut lint` refuses them on a Short beat, and any other composition too. A Short's motion list holds one Short shot. Its depth moves, plus one for a spine however many steps it has, count against `motion.transitions.budget` (warning `shorts-follow-moves`; QA adds the follow moves it measures). A portrait list outside `shorts/` is not a Short and keeps Card and Lines.
 
 ## Where its files go
 
@@ -19,7 +72,7 @@ Everything a build writes for a Short lands in `<output>/shorts/<name>/`: the pr
 Its own files sit in its folder, next to its `cut.json`:
 
 - `voice.wav`, its reading. Until that file exists a Short has no voice at all; it never borrows the long video's.
-- `captions.srt`, `voice-changes.json`, `voice-approved.json`.
+- `captions.srt` and `captions.json` (see Captions below), `voice-changes.json`, `voice-approved.json`.
 - `motion.json`, if it has designed shots. The long video's `motion.json` is never read for a Short.
 - `paper-edit.md`, written by `yt cut paper` and `yt storyboard`.
 - `storyboard/approvals.jsonl`, the owner's yes for this Short's storyboard. Approving a Short leaves the long video's approval live, and the other way round. `yt build --final` needs the Short's own approval. `yt storyboard approve --clear shorts/<name>/cut.json` clears the Short's; without a list it clears the long video's.
@@ -28,7 +81,9 @@ The story check uses the Shorts thresholds from config (`shorts.story.thresholds
 
 ## Commands
 
-Run these in the video folder (or inside the Short's folder with `cut.json`):
+An agent drafts a Short with `/yt:shorts <name>` (`commands/shorts.md`): the beats and key phrases, the style bakeoff when the video has no `shorts.style`, one kit piece per beat, the motion list, the self-checks, the storyboard strip for the owner, then the phone look copy and the Resolve build after the owner's yes. It names the nine owner gates in order.
+
+Run these in the video folder. Inside `shorts/<name>/` (or a folder under it) `yt cut` and `yt build` with no list take that Short's `cut.json`; anywhere else they take the long cut. A video folder reached through a symlink still counts its Shorts.
 
 ```
 yt cut lint shorts/<name>/cut.json
@@ -38,11 +93,53 @@ yt build shorts/<name>/cut.json --resolve
 
 `--resolve` imports the Short into the video's own Resolve project as a 1080x1920 timeline named `<long cut name> short <name> <date> <time>`, so it sorts next to the long video's timelines. It goes through a one-time import file and never touches the long video's `next-import.lua` (see [import-into-resolve.md](import-into-resolve.md#which-file-is-imported)). Run `yt cut install-resolve` once and restart Resolve before the first Short import.
 
+Two looks at a built Short, both from its preview:
+
+```
+yt cut strip shorts/<name>/cut.json
+yt cut review --copy shorts/<name>/cut.json
+```
+
+`yt cut strip` cuts stills at 0, 0.5, 1, 2, 4 and 8 s (the ones inside the Short) plus the middle of each beat, and tiles them into `strip.png` in the Short's output folder. `strip.txt` next to it names each tile's timeline time, beat and voice line. A beat middle within 0.1 s of a fixed still is one tile.
+
+`yt cut review --copy` writes `review.mp4` in the Short's output folder: the preview at a constant 12 Mbps with x264, so a phone shows the motion and the type the way the upload will. QA reads its bitrate. Plain `yt cut review` is still the phone notes page, for a Short as for the long cut. Both refuse while OBS records and on a list that is not a Short.
+
 `yt cut coverage` on a Short prints one line and passes. The owner's decisions in `scratchpad.md` belong to the long video and are covered by the long cut (`cut.json`), so a Short has nothing to map them to.
+
+## Filling the 9:16 frame
+
+Every footage beat of a Short sets `frame`: follow a word on screen, a fixed crop, or a stack of two recordings of the same moment. The fields are in [cut-list.md](../reference/cut-list.md#portrait-frames). `yt cut focus` picks the window and prints it per beat (`window follow 1215x2160, 2 moves (3.5 s, 6.0 s), x0.89`), and `yt cut beat --beats N --stills` also writes `<name>@window.png`, the window drawn on the beat's first frame. The window is drawn at full size and only pans, so the picture stays as sharp as the recording.
+
+## Captions
+
+A Short's captions are the owner's real voice, one word at a time (`shorts.look.captions.wordsPerChunk`). A word shorter than `minSec` takes the next one, up to `maxWords`. Each chunk shows until the next starts, or `holdSec` past its word when a pause follows. If the hook's first word starts within `firstAtMaxSec` of the start, its chunk starts at frame 0.
+
+- `emphasis` on a beat draws that one word of its line in the style's accent role.
+- A word the Short shot's type column shows on that beat (`props.beats[n].type`) is not captioned, so the frame never says it twice. The same word on another beat still is. `yt audio captions` names the words it left out and why.
+- `yt audio captions shorts/<name>/cut.json` writes `captions.srt` (the chunks, for reading and for Resolve) and `captions.json` (the cues the overlay draws, with the accent word marked) in the Short's folder.
+- The timeline build draws `captions.json` with the HyperFrames `Captions` scene into a transparent ProRes 4444 overlay on track V2. Each chunk sits centred in the kit's word slot (`shorts.kit.wordSlot`, x 68 to 886, y 300 to 440), under the spine when the Short shot has one. A long chunk is set smaller to fit, never under `shorts.kit.minTextPx`.
+- How the words look comes from the video's `shorts.style.captions`: `size`, `weight`, the palette `role` of the words, and `plate` (`none` for bare words, `panel` for a flat panel in the style's panel colour). With no `shorts.style` the overlay refuses, like the Short scene.
+
+## How QA reads a Short
+
+`yt cut qa` on a Short reads the 1080x1920 preview with the same rules as the long cut, sized for the portrait frame.
+
+- The caption zone is the word slot (y 300 to 440, or under the spine), not the bottom of the frame. Text that OCR finds there is flagged `caption-overlap`. A beat whose type column draws in the slot is skipped here, because the type column is meant to be there; `shorts-caption-type` checks a caption cue against its type lines (climbing ones included) and its counter value instead.
+- The camera plan thresholds (`qa.plan`, all the `...Px` ones) were set on 4K, so a 1080x1920 cut uses half of each.
+- A follow move that the reframe planned (`reframe.windows` with `move`) is not `camera-drift`. A pan nobody planned still is.
+- A portrait shot has no heading, so `heading-overlap` skips it.
+- `look-reference` compares a stand-in beat (no footage) with the kit's own strips, `skills/motion-craft/refs/short-type.portrait.hyperframes.json` and `short-counter.portrait.hyperframes.json`. They were cut from a render in a test style, so they compare where light and dark sit, not the look. A light-stage style may warn; that warning is provisional. Footage beats are the recording and are not compared. To cut a new strip: `node tools/roughcut/lib/ref-strip.mjs --portrait <video> <piece> <where the video came from>`.
+
+On top of those, a Short gets its own phone rules (the `shorts-...` rules in `skills/video-qa/SKILL.md`, thresholds in config `shorts.qa` and `shorts.reframe`):
+
+- From the cut and the plans, no preview needed: the reframe target, the captions and the type stay in the safe box (`shorts-safe-zone`); the Short runs 15 to 40 s; the first caption chunk starts within 0.3 s; the last beat shows the result; a window is not blown up past 1.25x (warning) or 1.5x (error); the target text is 36 px or more, also when it is shrunk into the `under` box; follow moves, depth moves and the spine stay within the transition budget; stand-in beats in a row stay under 4 s; full-size footage fills half the Short and the artifact 30%; something lands in the first 0.5 s of every beat; a pixel picture scales by whole numbers with no bars.
+- From the preview: frame 0 has picture and text and is not a wall of words; text touching the edge of the frame or a stack panel is cut; one bright frame at a cut is a white flash; `review.mp4` in the Short's output folder is 8 Mbps or more.
+
+A stack's bottom panel is not held to the safe box. Voice start is read from the first caption chunk, so a Short with no captions yet gets "no voice yet" (an error with `--final`). A type line is never taller than the word slot: `fitSize` caps it at the slot's height, so a short key phrase stays inside the safe box.
 
 ## Not here yet
 
 `yt voice` (the booth, approve, claims, clone) works on the long cut only and refuses a Short's list for now, so a Short never writes its lines into the long video's booth state or approvals.
 
 
-Picking the moments, testing a Short's hook, reframing the 16:9 picture into the 9:16 frame, burned-in captions, the export and the packaging come in later steps. Until the reframe exists, a footage beat shows the whole 16:9 picture with bars in the vertical frame, and lint says so for each one.
+Picking the moments, testing a Short's hook, the Short's own reading, the export and the packaging come in later steps.

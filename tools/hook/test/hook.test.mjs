@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, mkdtempSync, readFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { candidates, hook, sampleCopy, saveCandidates } from './helpers.mjs'
@@ -140,4 +140,78 @@ test('a malformed outliers.json or outlier-tags.json names the file and the prob
       assert.doesNotMatch(r.stderr, /    at /, `${file} ${text}`)
     }
   }
+})
+
+test('yt hook families prints the channel table one family a line, and nothing for an empty table', () => {
+  const dir = sampleCopy()
+  const r = hook(dir, 'families')
+  assert.equal(r.status, 0, r.stderr)
+  assert.deepEqual(r.stdout.trim().split('\n'), ['mystery', 'result-show', 'how-to', 'warning', 'personal-stake'])
+  const vj = JSON.parse(readFileSync(join(dir, 'video.json'), 'utf8'))
+  writeFileSync(join(dir, 'video.json'), JSON.stringify({ ...vj, channel: 'story' }))
+  const s = hook(dir, 'families')
+  assert.equal(s.status, 0, s.stderr)
+  assert.equal(s.stdout.trim(), '')
+})
+
+// The channel's speech format: Agent Devlog warns about a hook that opens wrong; it still scores and writes.
+test('score warns about a hook with a greeting, still exits 0 and writes the output', () => {
+  const dir = sampleCopy()
+  const doc = candidates(dir)
+  doc.candidates[1].sentence = 'Hey guys, this timer was built by an agent from one page, and here it is ringing.'
+  saveCandidates(dir, doc)
+  const r = score(dir)
+  assert.equal(r.status, 0, r.stderr)
+  assert.match(r.stderr, /warning/i)
+  assert.match(r.stderr, /c2/)
+  assert.match(r.stderr, /greeting/)
+  assert.equal(existsSync(join(dir, 'hook', 'candidates.md')), true)
+})
+
+test('score warns about each opening fault by name and exits 0', () => {
+  const faults = {
+    greeting: 'Hello everyone, an agent built a timer from one page, and here it is ringing.',
+    subscribe: 'Like and subscribe, an agent built a timer from one page, and here it is ringing.',
+    'in-this-video': 'In this video an agent builds a timer from one page, and here it is ringing.',
+    sponsor: 'Thanks to our sponsor, an agent built a timer from one page, and here it is ringing.',
+    'long-opening': Array.from({ length: 200 }, () => 'timer').join(' ') + '.',
+  }
+  for (const [id, sentence] of Object.entries(faults)) {
+    const dir = sampleCopy()
+    const doc = candidates(dir)
+    doc.candidates[1].sentence = sentence
+    saveCandidates(dir, doc)
+    const r = score(dir)
+    assert.equal(r.status, 0, `${id}: ${r.stderr}`)
+    assert.match(r.stderr, new RegExp(id), id)
+    assert.equal(existsSync(join(dir, 'hook', 'candidates.md')), true, id)
+  }
+})
+
+test("the owner's spoken sample as a hook sentence gives no speech warning", () => {
+  const dir = sampleCopy()
+  const doc = candidates(dir)
+  doc.candidates[1].sentence = "Honestly, I've never built a city so it seemed an interesting idea for me to see what I can do with AI like building a GTA six style city and it actually built the whole city just from one prompt I mean look at all these streets towers all the details it looks really nice and it's crazy how AI can handle all this so let's see when it gets stuck."
+  saveCandidates(dir, doc)
+  const r = score(dir)
+  assert.equal(r.status, 0, r.stderr)
+  assert.doesNotMatch(r.stderr, /warning/i)
+})
+
+test('a method question scored as context is not refused for its question', () => {
+  const dir = sampleCopy()
+  const r = score(dir)
+  assert.equal(r.status, 0, r.stderr)
+  assert.match(readFileSync(join(dir, 'hook', 'candidates.md'), 'utf8'), /c4/)
+})
+
+test('the story channel is not held to the speech format', () => {
+  const dir = sampleCopy()
+  const vj = JSON.parse(readFileSync(join(dir, 'video.json'), 'utf8'))
+  writeFileSync(join(dir, 'video.json'), JSON.stringify({ ...vj, channel: 'story' }))
+  const doc = candidates(dir)
+  doc.candidates[1].sentence = 'Hey guys, in this video, bro.'
+  saveCandidates(dir, doc)
+  const r = score(dir)
+  assert.equal(r.status, 0, r.stderr)
 })

@@ -1,0 +1,51 @@
+{
+  "id": "rack-focus",
+  "cat": "lens",
+  "name": "Rack focus",
+  "desc": "Focus shifts from one plane to another to move attention.",
+  "piece": "Shallow depth of field, focus racks from the foreground object to the background over 0.3 to 1.0 seconds.",
+  "numbers": [
+    {
+      "v": "0.3 to 1.0 s",
+      "src": "report starting value",
+      "tag": "UNVERIFIED"
+    },
+    {
+      "v": "about 1 s pull",
+      "src": "StudioBinder",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Object to face",
+      "ref": "StudioBinder rack focus"
+    },
+    {
+      "label": "Reveal behind",
+      "ref": "No Country for Old Men"
+    },
+    {
+      "label": "Screen to user",
+      "ref": "Mr. Robot"
+    }
+  ],
+  "preview": {
+    "kind": "focus",
+    "params": {
+      "from": 0.15,
+      "to": 0.85,
+      "blurPx": 8,
+      "seconds": 1
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "",
+  "goes": [
+    "dolly-in",
+    "shallow-dof"
+  ],
+  "clashes": {
+    "35mm": "Deep focus and a rack focus contradict."
+  }
+}

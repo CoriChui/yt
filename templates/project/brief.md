@@ -8,7 +8,7 @@ The one sentence a stranger gets, about the result, not the method. It comes fro
 
 ## Who it is for
 
-One line: who watches and what they get. Start from the lane sentence in `scout/config/channel.md` (R41).
+One line: who watches and what they get. Start from the lane sentence in the channel profile (`yt channel path profile`) (R41).
 
 ## The goal
 

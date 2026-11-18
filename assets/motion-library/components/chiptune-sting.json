@@ -1,0 +1,49 @@
+{
+  "id": "chiptune-sting",
+  "cat": "sound",
+  "name": "Chiptune sting",
+  "desc": "One short 8-bit sound on a reveal.",
+  "piece": "One short 8-bit sting on the reveal, 12 dB under the voice, 2 seconds at most.",
+  "numbers": [
+    {
+      "v": "12 dB under the voice",
+      "src": "channel rules",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "2 s at most for a meme sound",
+      "src": "channel rules",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Level up",
+      "ref": "Epidemic Sound"
+    },
+    {
+      "label": "Coin",
+      "ref": "Epidemic Sound"
+    },
+    {
+      "label": "Fail buzz",
+      "ref": "Epidemic Sound"
+    }
+  ],
+  "preview": {
+    "kind": "sound",
+    "params": {
+      "shape": "sting",
+      "cues": [
+        0.5
+      ],
+      "db": -12
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Only on a story moment, about 4 a minute.",
+  "goes": [
+    "pixel-art"
+  ],
+  "clashes": {}
+}

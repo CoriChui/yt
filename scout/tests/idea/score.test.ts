@@ -1,10 +1,11 @@
 import { describe, it, expect, beforeEach } from 'vitest';
+import { join } from 'node:path';
 import { freshDb } from '../helpers.js';
 import { getDb } from '../../src/db.js';
 import { upsertSignal } from '../../src/hooks/types.js';
 import { loadIdeaConfig } from '../../src/idea/config.js';
 import { aboutMade, ideaTerms, matchSignals } from '../../src/idea/signals.js';
-import { codeParts, judgeParts, overall, readJudge as readJudgeWith, refProblem, strangerFail, tieGroups, verdictOf } from '../../src/idea/score.js';
+import { codeParts, judgeParts, overall, readJudge as readJudgeWith, refProblem, strangerFail, strangerKeys, tieGroups, verdictOf } from '../../src/idea/score.js';
 import { suggestedAs } from '../../src/idea/signals.js';
 import type { Evidence, Judge, NicheStats, Part, SignalMatch } from '../../src/idea/types.js';
 
@@ -31,7 +32,7 @@ const judge = (over: Partial<Judge> = {}): Record<string, unknown> => ({
     checks: Object.fromEntries(['oneLine', 'familiar', 'stake', 'visual', 'filmable'].map((k) => [k, { pass: true, why: `${k} holds`, refs: ['o:abc'] }])),
   },
   grades: { entertaining: 4, useful: 3, trendy: 4 },
-  rulesOk: true, strong: 'small channels win', risk: 'a small build', better: 'one prompt only',
+  rulesOk: true, rulesApplied: ['R1', 'R4', 'R35', 'R41'], strong: 'small channels win', risk: 'a small build', better: 'one prompt only',
   ...over,
 });
 
@@ -272,6 +273,15 @@ describe('readJudge', () => {
   it('refuses a broken channel rule without saying which', () => {
     expect(readJudge(judge({ rulesOk: false }))).toMatch(/ruleBroken/);
   });
+  it('rulesOk is true only when the judge cites Idea rule ids from creator-rules.md', () => {
+    const { rulesApplied: _r, ...bare } = judge();
+    expect(readJudge(bare)).toMatch(/^rulesOk is true but rulesApplied must list the Idea rule ids/);
+    expect(readJudge(judge({ rulesApplied: [] }))).toMatch(/rulesApplied must list/);
+    expect(readJudge(judge({ rulesApplied: ['R6'] }))).toMatch(/"R6", which is not a rule in the Idea section/);
+    expect(typeof readJudge(judge({ rulesApplied: ['R35'] }))).toBe('object');
+    // a judge that broke a rule needs no list: it says which rule instead
+    expect(typeof readJudge({ ...bare, rulesOk: false, ruleBroken: 'copies a game' })).toBe('object');
+  });
 });
 
 describe('overall', () => {
@@ -316,6 +326,12 @@ describe('verdictOf', () => {
     const v = verdictOf(90, j(), cfg, 'no network');
     expect(v.word).toBe('change');
     expect(v.reason).toMatch(/incomplete.*no network.*again/);
+  });
+  it('a pitch that misses an Idea rule cannot be a go, and the reason names the rule', () => {
+    const v = verdictOf(90, j(), cfg, undefined, [{ rule: 'R35', message: 'title "AI plays Snake" opens with AI as the headline' }]);
+    expect(v.word).toBe('change');
+    expect(v.reason).toMatch(/misses Idea rules: R35/);
+    expect(verdictOf(90, j(), cfg, undefined, []).word).toBe('go');
   });
   it('a broken channel rule drops the idea and names the rule', () => {
     const v = verdictOf(90, j({ rulesOk: false, ruleBroken: 'copies a game' }), cfg);
@@ -408,5 +424,22 @@ describe('dated events', () => {
   it('evidence without events scores as before', () => {
     const signals: SignalMatch = { recent: [], asks: [], window: { total: 50, newest: NOW.toISOString(), asOf: NOW.toISOString() } };
     expect(part(codeParts({ ...base, signals }, cfg), 'trend').why).not.toMatch(/event|too soon/);
+  });
+});
+
+describe('stranger checks come from the idea config', () => {
+  const STORY = join(import.meta.dirname, '..', '..', '..', 'channels', 'story', 'scout', 'idea.yaml');
+  const story = loadIdeaConfig(STORY);
+  const withoutFilmable = () => withStranger((s) => { delete s.checks.filmable; });
+
+  it('agent-devlog lists all five, in order', () => {
+    expect(strangerKeys(cfg)).toEqual(['oneLine', 'familiar', 'stake', 'visual', 'filmable']);
+  });
+  it('story lists the checks in its own file, without filmable', () => {
+    expect(strangerKeys(story)).toEqual(['oneLine', 'familiar', 'stake', 'visual']);
+  });
+  it('story accepts a judge.json without filmable; agent-devlog refuses it', () => {
+    expect(typeof readJudge(withoutFilmable(), story)).toBe('object');
+    expect(readJudge(withoutFilmable(), cfg)).toMatch(/stranger\.checks\.filmable/);
   });
 });

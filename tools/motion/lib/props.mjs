@@ -10,10 +10,12 @@ import { notesFitProblems } from '../hf/Notes/scene.mjs'
 import { standInFitProblems } from '../hf/StandIn/scene.mjs'
 import { quoteTooLong } from '../hf/Quote/scene.mjs'
 import { oneRowProblems } from '../hf/Lines/scene.mjs'
+import { isPortrait, portraitTextProblems } from './portrait.mjs'
 import { MAX_FAILS, VALUE_TONES, ownerMarkProblems } from '../hf/_shared/devices.mjs'
 import { markedWords, paceOf, timesOk } from './quoteMarks.mjs'
 import { sheetRows } from './notesText.mjs'
 import { MAX_PANES, footageRefs } from './standin.mjs'
+import { shortShotProblems } from './short-props.mjs'
 
 const isStr = v => typeof v === 'string' && v.trim() !== ''
 const isNum = v => typeof v === 'number' && Number.isFinite(v)
@@ -151,6 +153,10 @@ function quotePaced(p) {
 const FOCUS_KINDS = ['fail', 'point', 'pass', 'quote', 'number']
 
 const HF_CHECKS = {
+  // a whole Short drawn with the kit (hf/Short/scene.mjs): its pieces per beat
+  Short(p, bad) {
+    for (const m of shortShotProblems(p)) bad(m)
+  },
   // a footage clip with its focus move (hf/Focus/scene.mjs, made by yt cut focus); the rate is the range the engine plays a clip at
   Focus(p, bad) {
     if (!isStr(p.video)) bad('needs video ("file:~/clip.mp4")')
@@ -158,6 +164,15 @@ const HF_CHECKS = {
     if (!Array.isArray(p.samples)) bad('samples is a list')
     if (p.rate !== undefined && !(isNum(p.rate) && p.rate >= 0.1 && p.rate <= 10)) bad('rate is a number from 0.1 to 10')
     if (p.kind !== undefined && !FOCUS_KINDS.includes(p.kind)) bad(`kind is one of ${FOCUS_KINDS.join(', ')}`)
+  },
+  // two real panels of one moment (hf/Stack/scene.mjs, made by yt cut focus for a Short's stack frame): each panel is Focus props
+  Stack(p, bad) {
+    for (const k of ['top', 'bottom']) {
+      const q = p[k]
+      if (!q || typeof q !== 'object') { bad(`${k} is a panel's Focus props`); continue }
+      HF_CHECKS.Focus(q, m => bad(`${k}: ${m}`))
+    }
+    if (!(isNum(p.rule?.y) && isNum(p.rule?.h))) bad('rule needs y and h (frame pixels)')
   },
   // a drawn stand-in for footage (hf/StandIn/scene.mjs): the base StandIn checks, then the glyph check on forWhat,
   // captions and line, and the heading, caption and line text-fit rules at the look's face
@@ -213,6 +228,7 @@ const HF_CHECKS = {
   // a heading and one or more lines on one card (hf/Card/scene.mjs)
   // An empty line (text '') is accepted, and so are no heading written as '' or null, and step 0 (every line at once).
   Card(p, bad) {
+    if (isPortrait(p.format)) for (const m of portraitTextProblems(p, 'Card')) bad(m)
     if (!Array.isArray(p.lines) || p.lines.length < 1) return bad('needs lines (a list of one or more, each with text)')
     p.lines.forEach((l, i) => {
       if (typeof l?.text !== 'string') bad(`lines[${i}] needs text`)
@@ -229,6 +245,7 @@ const HF_CHECKS = {
   // The 06 devices: a value makes a line a dot leader (valueTone colours the value), and { fails: n } is an F row of n
   // marks with no text. Each is one row, so one that would wrap is refused at the look's face.
   Lines(p, bad) {
+    if (isPortrait(p.format)) for (const m of portraitTextProblems(p, 'Lines')) bad(m)
     const n = []
     const say = m => { n.push(m); bad(m) }
     BASE.Lines(p, say)

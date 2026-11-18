@@ -1,0 +1,47 @@
+{
+  "id": "hold-still",
+  "cat": "animation",
+  "name": "Hold still",
+  "desc": "After something lands, nothing big moves. The hold is perfectly still.",
+  "piece": "Land, then hold still for 0.4 to 0.6 seconds. No idle drift, no looping motion on a hold.",
+  "numbers": [
+    {
+      "v": "0.4 to 0.6 s after a hero entrance",
+      "src": "channel motion rules",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Card beat",
+      "ref": "this channel, first video"
+    },
+    {
+      "label": "Quote beat",
+      "ref": "this channel, first video"
+    },
+    {
+      "label": "Deck beat",
+      "ref": "this channel, first video"
+    }
+  ],
+  "preview": {
+    "kind": "enter",
+    "params": {
+      "kind": "fade",
+      "ms": 300,
+      "from": 0
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "This is the channel rule.",
+  "goes": [
+    "flat-stage",
+    "static-lock"
+  ],
+  "clashes": {
+    "handheld-shake": "Handheld never holds still.",
+    "pencil-boil": "Boil is motion on a hold."
+  },
+  "house": true
+}

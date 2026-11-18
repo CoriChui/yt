@@ -1,0 +1,52 @@
+{
+  "id": "35mm",
+  "cat": "lens",
+  "name": "35 mm deep focus",
+  "desc": "Natural, slightly wide view with everything sharp.",
+  "piece": "35 mm lens look, vertical field of view 37.8 degrees on full frame, deep focus, everything front to back sharp.",
+  "numbers": [
+    {
+      "v": "35 to 55 mm standard range",
+      "src": "StudioBinder lenses",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "vertical field of view 37.8 degrees (full frame), 31.4 (three.js 16:9)",
+      "src": "computed from fov = 2*atan(0.5*film/f)",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Room overview",
+      "ref": "StudioBinder lenses"
+    },
+    {
+      "label": "Desk scene",
+      "ref": "StudioBinder"
+    },
+    {
+      "label": "Street scene",
+      "ref": "Roma"
+    }
+  ],
+  "preview": {
+    "kind": "focus",
+    "params": {
+      "from": 0.5,
+      "to": 0.5,
+      "blurPx": 0,
+      "seconds": 2
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "",
+  "goes": [
+    "dolly-in",
+    "static-lock"
+  ],
+  "clashes": {
+    "rack-focus": "Deep focus and a rack focus contradict.",
+    "shallow-dof": "Deep focus and shallow focus contradict."
+  }
+}

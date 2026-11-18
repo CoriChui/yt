@@ -1,0 +1,38 @@
+{
+  "id": "silence-beat",
+  "cat": "sound",
+  "name": "Silence beat",
+  "desc": "Everything drops out for a moment before a line or a reveal.",
+  "piece": "Drop all effects and music for a short beat before the reveal, voice only.",
+  "numbers": [],
+  "examples": [
+    {
+      "label": "Quiet before the hit",
+      "ref": "StudioBinder smash cut"
+    },
+    {
+      "label": "Dip to black",
+      "ref": "StudioBinder"
+    },
+    {
+      "label": "Pause for emphasis",
+      "ref": "Pixflow"
+    }
+  ],
+  "preview": {
+    "kind": "sound",
+    "params": {
+      "shape": "tone",
+      "cues": [],
+      "db": -60
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "No source gives a length for silence as emphasis.",
+  "goes": [
+    "dip-to-black",
+    "riser-to-payoff",
+    "smash-cut"
+  ],
+  "clashes": {}
+}

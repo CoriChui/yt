@@ -1,10 +1,10 @@
 import { describe, it, expect, afterEach } from 'vitest';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { homedir, tmpdir } from 'node:os';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { loadIdeaConfig } from '../../src/idea/config.js';
+import { currentReportPath, defaultReportsDir, loadIdeaConfig } from '../../src/idea/config.js';
 
-const SHIPPED = join(import.meta.dirname, '..', '..', 'config', 'idea.yaml');
+const SHIPPED = join(import.meta.dirname, '..', '..', '..', 'channels', 'agent-devlog', 'scout', 'idea.yaml');
 let dir = '';
 afterEach(() => dir && rmSync(dir, { recursive: true, force: true }));
 
@@ -35,8 +35,52 @@ describe('loadIdeaConfig', () => {
     expect(c.breakoutScale.reason).toMatch(/2026-11-11/);
     expect(c.decay.points[2]).toEqual([28, 1]);
   });
-  it('expands ~ in the reports folder', () => {
-    expect(loadIdeaConfig(SHIPPED).reportsDir).toBe(join(homedir(), 'Movies', 'yt', 'ideas'));
+  it('an explicit reportsDir wins, with ~ expanded', () => {
+    const f = variant((t) => `${t}\nreportsDir: "~/somewhere/ideas"\n`);
+    expect(loadIdeaConfig(f, '/h', 'story').reportsDir).toBe('/h/somewhere/ideas');
+  });
+  it('with no reportsDir, a channel reports into its own ideas folder', () => {
+    expect(loadIdeaConfig(SHIPPED, '/h', 'story').reportsDir).toBe('/h/Movies/yt/channels/story/ideas');
+    expect(loadIdeaConfig(SHIPPED, '/h', 'agent-devlog').reportsDir).toBe('/h/Movies/yt/channels/agent-devlog/ideas');
+  });
+  it('agent-devlog keeps the old folder while its own is absent and the old one exists', () => {
+    const home = mkdtempSync(join(tmpdir(), 'idea-home-'));
+    try {
+      mkdirSync(join(home, 'Movies', 'yt', 'ideas'), { recursive: true });
+      expect(loadIdeaConfig(SHIPPED, home, 'agent-devlog').reportsDir).toBe(join(home, 'Movies', 'yt', 'ideas'));
+      expect(loadIdeaConfig(SHIPPED, home, 'story').reportsDir).toBe(join(home, 'Movies', 'yt', 'channels', 'story', 'ideas'));
+      mkdirSync(join(home, 'Movies', 'yt', 'channels', 'agent-devlog', 'ideas', '2026-11-18-x'), { recursive: true });
+      expect(loadIdeaConfig(SHIPPED, home, 'agent-devlog').reportsDir).toBe(join(home, 'Movies', 'yt', 'channels', 'agent-devlog', 'ideas'));
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+  it('an empty own folder counts as absent, like yt channel path ideas', () => {
+    const home = mkdtempSync(join(tmpdir(), 'idea-home-'));
+    try {
+      mkdirSync(join(home, 'Movies', 'yt', 'ideas'), { recursive: true });
+      mkdirSync(join(home, 'Movies', 'yt', 'channels', 'agent-devlog', 'ideas'), { recursive: true });
+      expect(loadIdeaConfig(SHIPPED, home, 'agent-devlog').reportsDir).toBe(join(home, 'Movies', 'yt', 'ideas'));
+      writeFileSync(join(home, 'Movies', 'yt', 'channels', 'agent-devlog', 'ideas', 'x'), '');
+      expect(loadIdeaConfig(SHIPPED, home, 'agent-devlog').reportsDir).toBe(join(home, 'Movies', 'yt', 'channels', 'agent-devlog', 'ideas'));
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+  it('reads channel.paths.ideas and paths.outputBase from the channel config.json, like yt channel path ideas', () => {
+    const root = mkdtempSync(join(tmpdir(), 'idea-root-'));
+    try {
+      mkdirSync(join(root, 'channels', 'story'), { recursive: true });
+      mkdirSync(join(root, 'channels', 'other'), { recursive: true });
+      mkdirSync(join(root, 'config'), { recursive: true });
+      writeFileSync(join(root, 'config', 'defaults.json'), JSON.stringify({ paths: { outputBase: '~/Out' } }));
+      writeFileSync(join(root, 'channels', 'story', 'config.json'), JSON.stringify({ channel: { paths: { ideas: '~/Elsewhere/story-ideas' } } }));
+      writeFileSync(join(root, 'channels', 'other', 'config.json'), JSON.stringify({ channel: {} }));
+      expect(defaultReportsDir('story', '/h', root)).toBe('/h/Elsewhere/story-ideas');
+      expect(defaultReportsDir('other', '/h', root)).toBe('/h/Out/channels/other/ideas');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
   it('refuses weights that do not add up to 100', () => {
     const f = variant((t) => t.replace('demand:      { weight: 20', 'demand:      { weight: 21'));
@@ -58,5 +102,26 @@ describe('loadIdeaConfig', () => {
   it('refuses a stranger section without its reason', () => {
     const f = variant((t) => t.replace(/(stranger:[\s\S]*?)  reason: "[^"]*"/, '$1  note: "x"'));
     expect(() => loadIdeaConfig(f)).toThrow(/stranger has no reason/);
+  });
+});
+
+describe('currentReportPath', () => {
+  it('maps a gone path under the old folder to the new folder, leaves other cases alone', () => {
+    dir = mkdtempSync(join(tmpdir(), 'idea-rep-'));
+    const old = join(dir, 'ideas');
+    const neu = join(dir, 'channels', 'agent-devlog', 'ideas');
+    mkdirSync(join(neu, '2026-11-01-a'), { recursive: true });
+    writeFileSync(join(neu, '2026-11-01-a', 'report.html'), 'x');
+    const moved = join(old, '2026-11-01-a', 'report.html');
+    expect(currentReportPath(moved, neu, old)).toBe(join(neu, '2026-11-01-a', 'report.html'));
+    // a path that exists stays as it is
+    expect(currentReportPath(join(neu, '2026-11-01-a', 'report.html'), neu, old)).toBe(join(neu, '2026-11-01-a', 'report.html'));
+    // missing with no copy in the new folder stays missing
+    const gone = join(old, '2026-11-02-b', 'report.html');
+    expect(currentReportPath(gone, neu, old)).toBe(gone);
+    // a path outside the old folder, or no old folder (another channel), is not mapped
+    const other = join(dir, 'elsewhere', '2026-11-01-a', 'report.html');
+    expect(currentReportPath(other, neu, old)).toBe(other);
+    expect(currentReportPath(moved, neu, null)).toBe(moved);
   });
 });

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { checkNode, checkPython, checkBinaries, checkPluginEnv, checkGenerated, checkResolve, checkAccessibility, checkShellYt, findParentInstructionFiles, checkParentInstructions, checkBannedWord, checkConfig, trackedNameHits, checkHookProbe, checkWhisperModel, checkSfxLibrary, checkMusicLibrary, checkHyperframes, checkHfTelemetry, checkListener, checkMicPermission, checkGuideVoice, GUIDE_FIX } from '../lib/checks.mjs'
+import { checkChannelRulesImport, checkChannelVoiceImport, checkQuotaShares, checkChannelSignin, checkNode, checkPython, checkBinaries, checkPluginEnv, checkGenerated, checkResolve, checkAccessibility, checkShellYt, findParentInstructionFiles, checkParentInstructions, checkBannedWord, checkConfig, trackedNameHits, checkHookProbe, checkWhisperModel, checkSfxLibrary, checkMusicLibrary, checkHyperframes, checkHfTelemetry, checkListener, checkMicPermission, checkGuideVoice, GUIDE_FIX } from '../lib/checks.mjs'
 
 test('checkNode fails below 22.12', () => {
   assert.equal(checkNode('22.11.0').level, 'fail')
@@ -65,6 +65,16 @@ test('a parent instructions file inside the video folder\'s own repo only warns;
   assert.doesNotMatch(both.detail, /\/home\/game\/RT\.md/)
   assert.equal(checkParentInstructions('/a/b', 'RT.md', p => p === '/a/RT.md', '/a/b').level, 'fail', 'a video folder that is its own repo')
   assert.equal(checkParentInstructions('/a/b', 'RT.md', p => p === '/a/RT.md', null).level, 'fail', 'no repo')
+})
+
+test('checkBannedWord shows the first 5 hits and counts the rest, so a 6th hit is never silent', () => {
+  const lines = Array.from({ length: 8 }, (_, i) => `f${i}.md:${i + 1}:x`).join('\n')
+  const c = checkBannedWord(['/r'], () => lines)
+  assert.equal(c.level, 'fail')
+  assert.match(c.detail, /f4\.md:5/)
+  assert.doesNotMatch(c.detail, /f5\.md/)
+  assert.match(c.detail, /\+3 more/)
+  assert.doesNotMatch(checkBannedWord(['/r'], () => 'a.md:1:x').detail, /more/)
 })
 
 test('checkBannedWord fails with file and line', () => {
@@ -407,4 +417,56 @@ test('checkGuideVoice: no environment, an environment without mlx-audio, and a g
   assert.match(GUIDE_FIX, /uv pip install mlx-audio/)
   assert.equal(checkGuideVoice(py, { exists: () => true, canImport: () => false }).fix, GUIDE_FIX)
   assert.equal(checkGuideVoice(py, { exists: () => true, canImport: () => true }).level, 'ok')
+})
+
+test('quota-shares passes at the real numbers and fails when the shares plus the reserve go over the project quota', () => {
+  const y = { projectQuota: 10000, reserve: 2000 }
+  const ok = checkQuotaShares(y, [{ id: 'agent-devlog', quota: 5000 }, { id: 'story', quota: 3000 }])
+  assert.equal(ok.level, 'ok')
+  const over = checkQuotaShares(y, [{ id: 'agent-devlog', quota: 5000 }, { id: 'story', quota: 3000 }, { id: 'third', quota: 1 }])
+  assert.equal(over.level, 'fail')
+  assert.match(over.detail, /10001/)
+  assert.match(over.detail, /10000/)
+  assert.ok(over.fix)
+  const five = checkQuotaShares(y, [{ id: 'a', quota: 5000 }, { id: 'b', quota: 3000 }, { id: 'c', quota: 2000 }, { id: 'd', quota: 1 }])
+  assert.equal(five.level, 'fail')
+})
+
+test('channel-signin warns for each channel that is not signed in, never fails', () => {
+  const rs = checkChannelSignin([
+    { id: 'agent-devlog', signedIn: true, ownChannelIdSet: true },
+    { id: 'story', signedIn: false, ownChannelIdSet: false },
+    { id: 'other', signedIn: false, ownChannelIdSet: true },
+  ])
+  assert.deepEqual(rs.map(r => [r.name, r.level]), [['channel-signin agent-devlog', 'ok'], ['channel-signin story', 'warn'], ['channel-signin other', 'warn']])
+  assert.match(rs[1].fix, /OWN_CHANNEL_ID in channels\/story\/channel\.env/)
+  assert.match(rs[2].fix, /yt youtube login --channel other/)
+  assert.ok(!rs.some(r => r.level === 'fail'))
+})
+
+test('channel-rules-import warns for a story video whose instructions file imports only AGENTS.md, and passes with the import', () => {
+  const only = '@/f/AGENTS.md\n@AGENTS.md\n'
+  const w = checkChannelRulesImport('story', only)
+  assert.equal(w.name, 'channel-rules-import')
+  assert.equal(w.level, 'warn')
+  assert.match(w.detail, /channels\/story\/rules\.md/)
+  assert.match(w.fix, /yt channel link/)
+  assert.equal(checkChannelRulesImport('story', '@/f/AGENTS.md\n@/f/channels/story/rules.md\n@AGENTS.md\n').level, 'ok')
+  assert.equal(checkChannelRulesImport('agent-devlog', only).level, 'warn')
+  assert.equal(checkChannelRulesImport('story', '@/f/AGENTS.md\n@/f/channels/agent-devlog/rules.md\n').level, 'warn')
+  assert.equal(checkChannelRulesImport('story', null).level, 'warn')
+})
+
+test('channel-voice-import warns when the channel has a voice.md and the instructions do not import it', () => {
+  const has = () => true
+  const none = () => false
+  const w = checkChannelVoiceImport('agent-devlog', '@/f/AGENTS.md\n@/f/channels/agent-devlog/rules.md\n@AGENTS.md\n', { exists: has })
+  assert.equal(w.name, 'channel-voice-import')
+  assert.equal(w.level, 'warn')
+  assert.match(w.detail, /channels\/agent-devlog\/voice\.md/)
+  assert.match(w.fix, /yt channel link/)
+  assert.equal(checkChannelVoiceImport('agent-devlog', '@/f/channels/agent-devlog/voice.md\n', { exists: has }).level, 'ok')
+  assert.equal(checkChannelVoiceImport('story', '@/f/AGENTS.md\n', { exists: none }).level, 'ok')
+  assert.equal(checkChannelVoiceImport('agent-devlog', null, { exists: has }).level, 'warn')
+  assert.equal(checkChannelVoiceImport(undefined, '', { exists: has }).level, 'warn')
 })

@@ -1,0 +1,48 @@
+{
+  "id": "mono-accent",
+  "cat": "light-grade",
+  "name": "Mono plus one accent",
+  "desc": "Everything grey except one colour that carries the point.",
+  "piece": "Saturation 0 for the frame, a hue key keeps one accent colour, and that colour always means the same thing.",
+  "numbers": [
+    {
+      "v": "saturation 0 with one hue key",
+      "src": "report unverified preset",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Colour keeps one meaning",
+      "ref": "Pixar colour scripts, MoMA"
+    },
+    {
+      "label": "One accent on grey",
+      "ref": "Data journalism look in the report"
+    },
+    {
+      "label": "Selective colour",
+      "ref": "Schindler's List"
+    }
+  ],
+  "preview": {
+    "kind": "grade",
+    "params": {
+      "saturation": 0.05,
+      "contrast": 1.1,
+      "tint": "#e30613",
+      "grain": 0,
+      "vignette": 0.1,
+      "halation": 0
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Matches the channel rule: one colour, one meaning.",
+  "goes": [
+    "flat-stage",
+    "big-grotesk"
+  ],
+  "clashes": {
+    "teal-orange": "Two palettes in one grade."
+  }
+}

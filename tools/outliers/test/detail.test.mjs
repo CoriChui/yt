@@ -8,7 +8,7 @@ test('the per-video detail keeps likes and comments, so the idea score can read 
   assert.equal(d.like_count, 120)
   assert.equal(d.comment_count, 14)
   assert.equal(d.upload_date, '20260901')
-  assert.equal(d.chapters, 2)
+  assert.equal('chapters' in d, false, 'nothing reads chapters, so they are not kept')
   assert.equal(d.description.length, 300)
 })
 

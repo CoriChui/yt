@@ -1,0 +1,46 @@
+{
+  "id": "mono-type",
+  "cat": "type",
+  "name": "Monospace type",
+  "desc": "Fixed-width letters for code, data and terminals.",
+  "piece": "Monospace type, one size for the whole line, left aligned, near-white on the dark stage.",
+  "numbers": [
+    {
+      "v": "terminal green #33FF66 on black #0C0C0C",
+      "src": "report starting recipe",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Terminal look",
+      "ref": "Aesthetics Wiki cassette futurism"
+    },
+    {
+      "label": "Code on screen",
+      "ref": "Mr. Robot"
+    },
+    {
+      "label": "Pixel font",
+      "ref": "Lospec fonts"
+    }
+  ],
+  "preview": {
+    "kind": "type",
+    "params": {
+      "text": ">_ run",
+      "weight": 400,
+      "tracking": 0,
+      "reveal": "static",
+      "mono": true
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "",
+  "goes": [
+    "pixel-art",
+    "type-on",
+    "blueprint-lines"
+  ],
+  "clashes": {}
+}

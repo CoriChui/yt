@@ -1,0 +1,47 @@
+{
+  "id": "hard-cut",
+  "cat": "transition",
+  "name": "Hard cut",
+  "desc": "Straight cut, no effect. The channel default between shots.",
+  "piece": "Hard cut out, no transition effect.",
+  "numbers": [
+    {
+      "v": "default transition",
+      "src": "channel rules",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Beat to beat",
+      "ref": "this channel, first video"
+    },
+    {
+      "label": "Cut on action",
+      "ref": "StudioBinder"
+    },
+    {
+      "label": "Plain edit",
+      "ref": "StudioBinder editing transitions"
+    }
+  ],
+  "preview": {
+    "kind": "transition",
+    "params": {
+      "kind": "cut",
+      "frames": 1
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Channel default.",
+  "goes": [
+    "flat-stage",
+    "static-lock"
+  ],
+  "clashes": {
+    "dip-to-black": "Pick one transition out.",
+    "dissolve": "Pick one transition out.",
+    "whip-pan": "The whip is the cut. Pick one."
+  },
+  "house": true
+}

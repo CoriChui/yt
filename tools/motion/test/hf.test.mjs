@@ -7,9 +7,11 @@ import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 
-import { HF_ENV, HF_PINS, MotionError, checkEngine, chromePath, hfBin, hfConfigFile, hfVersions, renderProject, writeProject } from '../lib/hf.mjs'
+import { FFMPEG_CAPPED, HF_ENV, HF_PINS, MotionError, checkEngine, chromePath, hfBin, hfConfigFile, hfVersions, renderProject, writeProject } from '../lib/hf.mjs'
 
 const tmp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'yt-hf-')))
+// the unit tests never wait on a real render lock
+process.env.YT_RENDER_LOCK = path.join(tmp(), 'render-lock')
 
 // A stand-in for spawnSync: records every call; render and ffmpeg write the file named by -o / the last argument.
 function fakeRun({ failRender = false, stderr = '' } = {}) {
@@ -114,6 +116,20 @@ test('renderProject calls the CLI with render, the frame args and HF_ENV merged 
   // never a subcommand other than render
   assert.ok(calls.every(c => c.cmd !== hfBin() || c.args[0] === 'render'))
   assert.equal(fs.readFileSync(out, 'utf8'), 'video')
+})
+
+test('renderProject runs the renderer with its own ffmpeg capped, and takes the render lock for a video, not a still', () => {
+  const out = path.join(tmp(), 'shot.mp4')
+  const { run, calls } = fakeRun()
+  const taken = []
+  const lock = (what, fn) => { taken.push(what); return fn() }
+  renderProject({ dir: tmp(), out, width: 1080, height: 1920, fps: 30, seconds: 1, run, lock })
+  const r = calls.find(c => c.args[0] === 'render')
+  assert.equal(r.opts.env.HYPERFRAMES_FFMPEG_PATH, FFMPEG_CAPPED)
+  assert.ok(r.opts.env.YT_REAL_FFMPEG)
+  assert.deepEqual(taken, [`a render of ${out}`])
+  renderProject({ dir: tmp(), out: path.join(tmp(), 'still.png'), width: 1080, height: 1920, fps: 30, seconds: 1, still: 0.5, run, lock })
+  assert.equal(taken.length, 1, 'a still takes no lock')
 })
 
 test('renderProject passes --workers only when it is asked for', () => {

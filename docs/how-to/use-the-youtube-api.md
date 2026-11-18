@@ -12,7 +12,7 @@ Three Keychain items, all with the account `agentdevlog`:
 
 - `youtube-oauth-client`: the OAuth client JSON (a Desktop app).
 - `youtube-oauth-token`: the refresh token. `yt youtube login` writes it.
-- `youtube-api-key`: an API key for public reads. Nothing uses it yet.
+- `youtube-api-key`: an API key for public reads. The scout's idea gather uses it for channel and video lookups when `YOUTUBE_API_KEY` is not set (see [find-outlier-videos.md](find-outlier-videos.md)).
 
 The tool reads them when it runs. It never prints them, never writes them to a file or a log, and never puts them in a URL: they go out as request headers only.
 
@@ -24,6 +24,42 @@ security add-generic-password -U -s youtube-oauth-client -a agentdevlog -w
 ```
 
 Paste the client JSON as one line when it asks, then again to confirm.
+
+## Secrets and the scout
+
+The scout reads every secret from the Keychain, through one reader (`scout/src/secrets.ts`):
+
+- the API key: `youtube-api-key`, account `agentdevlog`.
+- the OAuth client: `youtube-oauth-client`, account `agentdevlog` (the same item `yt youtube` reads).
+- the Telegram bot token: `scout-telegram-bot`, account `agentdevlog`.
+- the analytics refresh token: the channel's `keychain.scout` item (`just auth-youtube` writes it).
+
+An env variable still works for now, but the scout prints one line naming the variable and says to move it. It never prints a value. `yt doctor` fails (`env-secrets`) while `scout/.env` or any `channels/<id>/channel.env` has a variable named like a secret (KEY, TOKEN, SECRET or PASSWORD) with a value. It names the file and the variable only.
+
+Move the Telegram token like this. The last flag is `-w` with nothing after it, so `security` asks for the value and it never lands on the command line or in your shell history:
+
+```
+security add-generic-password -U -s scout-telegram-bot -a agentdevlog -w
+```
+
+Paste the token when it asks, then again to confirm. Then delete the `TELEGRAM_BOT_TOKEN=...` line from `scout/.env`. Do the same for `YOUTUBE_API_KEY`: the Keychain item `youtube-api-key` already exists, so only delete the line. Check with `yt doctor` and a `just once --dry-run` (the banner shows `telegram live` when the token is found).
+
+## A channel with its own Google account
+
+The default is one Google account with a Brand Account per channel, and the shared items above. A channel under a separate Google account with its own Cloud project can name its own Keychain items in `channels/<id>/config.json`, next to `account`:
+
+```json
+"keychain": {
+  "youtube": {
+    "account": "other",
+    "client": { "service": "other-oauth-client", "account": "other" },
+    "key":    { "service": "other-api-key", "account": "other" },
+    "token":  { "service": "other-oauth-token", "account": "other" }
+  }
+}
+```
+
+Each of `client`, `key` and `token` is optional and takes both `service` and `account`. A missing one keeps the default: the shared `youtube-oauth-client` and `youtube-api-key` items (account `agentdevlog`), and the refresh token `youtube-oauth-token` under the channel's `account`. `yt youtube` (reads, writes and `login`) and the scout take the names from this config (`itemsFor` in `tools/youtube/lib/client.mjs`, `secretItems` in `scout/src/secrets.ts`). The scout uses `client` and `key`; its analytics refresh token stays under `keychain.scout`. Store each item with the `-w` last command shown above. `schema/channel.schema.json` checks the fields.
 
 ## Log in
 

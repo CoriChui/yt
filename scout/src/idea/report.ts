@@ -1,5 +1,5 @@
 import type { IdeaConfig } from './config.js';
-import { STRANGER_KEYS, tieGroups } from './score.js';
+import { tieGroups } from './score.js';
 import type { NicheVideo, Part, ScoredIdea, StrangerKey } from './types.js';
 
 /**
@@ -93,6 +93,9 @@ const page = (title: string, body: string) => `<!DOCTYPE html>
 <style>${CSS}</style></head><body><div class="wrap">${body}</div></body></html>
 `;
 
+/** Shown next to every title until hook/pick.json exists for the video. */
+export const HOOK_UNTESTED_SHORT = 'hook untested: titles are placeholders until /yt:hook';
+
 const VERDICT_WORD = { go: 'Go', change: 'Change', drop: 'Drop' } as const;
 
 function ring(total: number): string {
@@ -105,6 +108,8 @@ function header(s: ScoredIdea): string {
   const flags = [
     s.partial ? '<span class="flag">partial: some parts failed</span>' : '',
     s.capped ? `<span class="flag">too thin to judge: capped at ${s.total}</span>` : '',
+    s.hookTested ? '' : `<span class="flag">${esc(HOOK_UNTESTED_SHORT)}</span>`,
+    ...(s.ruleWarnings ?? []).map((w) => `<span class="flag">${esc(w.rule)}: ${esc(w.message)}</span>`),
   ].join(' ');
   const meta = `Checked ${dateOf(e.at)} · ${e.idea.searches.length} searches · ${e.sample.length} videos in the sample${e.made ? ` · ${e.made.length} made in 30 days` : ''}`;
   return `<div class="head"><div><div class="kicker">Idea report</div><h1>${esc(e.idea.title)}</h1><div class="meta">${esc(meta)}</div>${flags}</div>
@@ -180,8 +185,8 @@ export const STRANGER_LABELS: Record<StrangerKey, string> = {
 function stranger(s: ScoredIdea): string {
   const st = s.judge.stranger;
   if (!st) return '<div class="card"><h2>Stranger test</h2><p class="meta">Not tested: scored before the stranger test.</p></div>';
-  const rows = STRANGER_KEYS.map((k) => {
-    const c = st.checks[k];
+  const rows = (Object.keys(STRANGER_LABELS) as StrangerKey[]).filter((k) => st.checks[k]).map((k) => {
+    const c = st.checks[k]!;
     return `<span>${esc(STRANGER_LABELS[k])} · ${c.pass ? 'passes' : '<b class="bad">fails</b>'}: ${esc(c.why)}</span><b>${c.pass ? 'pass' : 'fail'}</b>`;
   }).join('');
   return `<div class="card"><h2>Stranger test <em>a gate on the verdict, not a part of the score</em></h2><p class="title2">"${esc(st.line)}"</p><div class="kv">${rows}</div></div>`;
@@ -211,17 +216,17 @@ function review(s: ScoredIdea): string {
 function rough(s: ScoredIdea): string {
   const p = s.evidence.idea.package as ScoredIdea['evidence']['idea']['package'] | undefined;
   if (!p) return '';
-  const rows: [string, string][] = [['Promise', p.promise], ['Title', p.title], ['Thumbnail', p.thumbnail], ['Why the outlier worked', p.outlierWhy], ['Our twist', p.twist]];
+  const rows: [string, string][] = [['Promise', p.promise], ['Title', s.hookTested ? p.title : `${p.title} (hook untested)`], ['Thumbnail', p.thumbnail], ['Why the outlier worked', p.outlierWhy], ['Our twist', p.twist]];
   return `<div class="card"><h2>Rough package</h2><div class="kv">${rows.map(([k, v]) => `<span>${k}</span><b>${esc(v)}</b>`).join('')}</div></div>`;
 }
 
 function tail(s: ScoredIdea, cfg: IdeaConfig): string {
   const pk = (s.evidence.idea.pitch.packaging ?? {}) as { title?: string; thumbnail?: string };
   const alts = s.alternatives?.length
-    ? `<div class="card"><h2>Alternatives</h2><div class="kv">${s.alternatives.map((a) => `<span><a href="${esc(a.report)}">${esc(a.title)}</a></span><b class="num">${a.total}</b>`).join('')}</div></div>`
+    ? `<div class="card"><h2>Alternatives</h2><div class="kv">${s.alternatives.map((a) => `<span><a href="${esc(a.report)}">${esc(a.title)}</a>${a.family ? ` · ${esc(a.family)}` : ''}${s.hookTested ? '' : ' · hook untested'}</span><b class="num">${a.total}</b>`).join('')}</div></div>`
     : '';
-  const pitch = `<div class="card"><h2>Draft pitch</h2><div class="title2">${esc(pk.title ?? s.evidence.idea.title)}</div><div class="meta">Thumbnail: ${esc(pk.thumbnail ?? 'not set')} · ${esc(s.saved)}</div></div>`;
-  const foot = `<div class="foot"><b>Thresholds used.</b> Winner: ${cfg.winnerX.value}x the channel's usual views. Small channel: ${fmt(cfg.smallChannel.min)} to ${fmt(cfg.smallChannel.max)} subscribers. Too thin under ${cfg.thin.minSmall} small-channel videos (score capped at ${cfg.thin.cap}). Go at ${cfg.verdict.go}+, change at ${cfg.verdict.change}+. Ties within ${cfg.tieGap.value} points. Subscribers per 1,000 views ${cfg.subsPer1k.low} to ${cfg.subsPer1k.high}: ${esc(cfg.subsPer1k.source)}. Each number lives in scout/config/idea.yaml with its reason and changes only with your yes.</div>`;
+  const pitch = `<div class="card"><h2>Draft pitch</h2><div class="title2">${esc(pk.title ?? s.evidence.idea.title)}${s.hookTested ? '' : ' <small>(hook untested)</small>'}</div><div class="meta">Thumbnail: ${esc(pk.thumbnail ?? 'not set')} · ${esc(s.saved)}</div></div>`;
+  const foot = `<div class="foot"><b>Thresholds used.</b> Winner: ${cfg.winnerX.value}x the channel's usual views. Small channel: ${fmt(cfg.smallChannel.min)} to ${fmt(cfg.smallChannel.max)} subscribers. Too thin under ${cfg.thin.minSmall} small-channel videos (score capped at ${cfg.thin.cap}). Go at ${cfg.verdict.go}+, change at ${cfg.verdict.change}+. Ties within ${cfg.tieGap.value} points. Subscribers per 1,000 views ${cfg.subsPer1k.low} to ${cfg.subsPer1k.high}: ${esc(cfg.subsPer1k.source)}. Each number lives in channels/<id>/scout/idea.yaml with its reason and changes only with your yes.</div>`;
   return alts + pitch + foot;
 }
 
@@ -247,7 +252,7 @@ export function renderCompare(list: ScoredIdea[], cfg: IdeaConfig): string {
     const o = s.evidence.outlook;
     return `<div class="idea"><div class="rank">${label.get(i)}</div><h3>${esc(s.evidence.idea.title)}</h3>
 <div class="meta">${s.judge.stranger ? `"${esc(s.judge.stranger.line)}"` : 'no stranger line: scored before the test'}</div>
-<div><span class="pill ${s.verdict.word}">${VERDICT_WORD[s.verdict.word]}</span></div>
+<div><span class="pill ${s.verdict.word}">${VERDICT_WORD[s.verdict.word]}</span>${s.hookTested ? '' : ' <span class="meta">hook untested</span>'}${(s.ruleWarnings ?? []).length ? ` <span class="meta">breaks ${[...new Set(s.ruleWarnings!.map((w) => w.rule))].join(', ')}</span>` : ''}</div>
 <div class="tot">${s.judge.rulesOk ? `<b class="num">${s.total}</b> <span>of 100${s.partial ? ', partial' : ''}</span>` : '<span>not scored</span>'}</div>
 <div class="meta">Outlook: ${range(o.views)} views · ${range(o.subs)} subs</div><div class="meta">Risk: ${esc(s.judge.risk)}</div>
 <a href="${esc(`${s.evidence.dir}/report.html`)}">Open report</a></div>`;

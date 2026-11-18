@@ -10,6 +10,7 @@
 // 0.08 s apart, with no text and no voice words. Both are one row. An `ownerMark` puts the owner's block cursor after one
 // line (default the last), on when the last thing of that line shows.
 import { contentArea } from '../../lib/heading.mjs'
+import { uniformStack } from '../../lib/portrait.mjs'
 import { onVoice, startsFor } from '../../lib/kit/timing.mjs'
 import { mergeTokens } from '../../lib/kit/tokens.mjs'
 import { stack } from '../../lib/layout.mjs'
@@ -139,10 +140,27 @@ export function oneRowProblems(props, look) {
     : []))
 }
 
+/**
+ * Portrait Lines (a Short), in the 1080 x 1920 design box: the card is the phone safe box; the lines (0 to 3 words, no
+ * heading, no devices) are left aligned from its left edge plus portrait.look.card.padX to its right edge less the same,
+ * stacked at one size capped at portrait.look.lines.maxFontPx, look.lines.gap apart, vertically centred in it.
+ * Returns { card, lines: [{ x, y, w, size }] }; every number comes from `portrait` (config shorts).
+ */
+export function portraitLinesLayout(props, portrait, ratio) {
+  const sb = portrait.safeBox
+  const { card: c, lines: lk } = portrait.look
+  const card = { x: sb.x0, y: sb.y0, w: sb.x1 - sb.x0, h: sb.y1 - sb.y0 }
+  const x = sb.x0 + c.padX
+  const w = sb.x1 - c.padX - x
+  const st = uniformStack((props.lines ?? []).map((l) => String(l.text)), { w, h: card.h - 2 * c.padY, ratio, maxSize: lk.maxFontPx, gap: lk.gap })
+  return { card, lines: st.items.map((it) => ({ x, y: card.y + c.padY + it.y, w, size: st.size })) }
+}
+
 export async function build(props, ctx) {
   const { heading, lines } = props
   const serif = Boolean(lookOf(ctx.look).serifFace) // the blue stage's accent face, when the look has one
   for (const [i, l] of lines.entries()) if (l.tone !== undefined && !TONES.includes(l.tone)) throw new Error(`Lines: lines[${i}].tone "${l.tone}" is one of ${TONES.join(', ')}`)
+  if (props.portrait) return portraitBuild(props, ctx, serif)
   const wide = oneRowProblems(props, ctx.look)
   if (wide.length) throw new Error(`Lines: ${wide.join('; ')}`)
   // the card is a sibling before the lines, so no word fades with it
@@ -181,4 +199,23 @@ function lineHtml(l, p, after = '') {
   if (isFails(l)) return failRowHtml(l.fails, p.at) + after
   if (isLeader(l)) return leaderHtml({ label: l.text, value: l.value, tone: l.valueTone ?? 'number', at: p.at, after })
   return wordsHtml(l.text, { at: p.at, starts: p.starts, step: WORD_STEP }) + after
+}
+
+// the portrait branch: the flat card at the safe box, the lines left aligned in it at one size, on the voice's times
+async function portraitBuild(props, ctx, serif) {
+  const { lines } = props
+  const { card, lines: at } = portraitLinesLayout(props, props.portrait, ratioOf(ctx.look, 'font'))
+  const plan = lineTimes(props, props.tokens)
+  const body = [
+    surfaceHtml(card, { level: 2, radius: props.portrait.look.card.radius, hero: true, look: ctx.look, enter: { kind: 'card', at: 0.05, dy: 24, scale: 0.97 } }),
+    ...lines.map((l, i) => {
+      const accent = l.tone === 'accent' && serif
+      const style = [
+        'position:absolute', `left:${at[i].x}px`, `width:${at[i].w}px`, `top:${at[i].y}px`,
+        ...(accent ? [] : [`color:var(--c-${l.tone ?? 'ink'})`]), `font-size:${at[i].size}px`, 'line-height:1.25', ...(accent ? [] : ['font-weight:500']),
+      ]
+      return `<div class="line${accent ? ' accent' : ''}" style="${style.join(';')}">${lineHtml(l, plan[i])}</div>`
+    }),
+  ].join('')
+  return { files: { 'index.html': kitPage(ctx, { tokens: props.tokens, body }), ...(await kitFiles()) } }
 }

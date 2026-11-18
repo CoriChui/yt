@@ -5,6 +5,7 @@
 import { keychainSecret } from '../../core/lib/keychain.mjs'
 import { addUnits, quotaWarning } from './quota.mjs'
 
+/** Agent Devlog's Keychain account. It is also the account of the one shared OAuth client item and API key. */
 export const ACCOUNT = 'agentdevlog'
 export const ITEMS = { client: 'youtube-oauth-client', token: 'youtube-oauth-token', key: 'youtube-api-key' }
 export const SCOPES = ['https://www.googleapis.com/auth/youtube', 'https://www.googleapis.com/auth/yt-analytics.readonly']
@@ -27,22 +28,44 @@ export const UNITS = {
   'captions.update': 450,
 }
 
+/** The Keychain account that holds the channel's sign-in token: channel.keychain.youtube.account in its config. */
+export function accountFor(config) {
+  const account = config?.channel?.keychain?.youtube?.account
+  if (typeof account !== 'string' || !account) throw new Error(`channel ${config?.channel?.id ?? '?'} has no channel.keychain.youtube.account in its config.json`)
+  return account
+}
+
+/**
+ * The Keychain items for a channel: client (OAuth client JSON), key (public-read API key), token (refresh token).
+ * The channel config may name its own under channel.keychain.youtube.{client,key,token} (each { service, account });
+ * without that the client and key are the shared items and the token is under the channel's own account.
+ */
+export function itemsFor(config) {
+  const named = config?.channel?.keychain?.youtube ?? {}
+  const pick = (v, fallback) => (v && typeof v.service === 'string' && typeof v.account === 'string' ? { service: v.service, account: v.account } : fallback)
+  return {
+    client: pick(named.client, { service: ITEMS.client, account: ACCOUNT }),
+    key: pick(named.key, { service: ITEMS.key, account: ACCOUNT }),
+    token: pick(named.token, { service: ITEMS.token, account: accountFor(config) }),
+  }
+}
+
 export const LOGIN_AGAIN = 'The YouTube login has expired (logins last 7 days while the app is in Testing mode): run yt youtube login again.'
 
-/** The OAuth client ({ client_id, client_secret }) from its Keychain item. */
-export function readOAuthClient(secret = keychainSecret) {
+/** The OAuth client ({ client_id, client_secret }) from its Keychain item (the shared one unless `item` names another). */
+export function readOAuthClient(secret = keychainSecret, item = { service: ITEMS.client, account: ACCOUNT }) {
   let raw
   try {
-    raw = secret({ service: ITEMS.client, account: ACCOUNT })
+    raw = secret(item)
   } catch {
-    throw new Error(`no OAuth client in the Keychain (service ${ITEMS.client}, account ${ACCOUNT}); see docs/how-to/use-the-youtube-api.md`)
+    throw new Error(`no OAuth client in the Keychain (service ${item.service}, account ${item.account}); see docs/how-to/use-the-youtube-api.md`)
   }
   let c
   try {
     const d = JSON.parse(raw)
     c = d.installed ?? d.web
   } catch { /* not JSON */ }
-  if (!c?.client_id || !c?.client_secret) throw new Error(`the Keychain item ${ITEMS.client} is not an OAuth client JSON with client_id and client_secret`)
+  if (!c?.client_id || !c?.client_secret) throw new Error(`the Keychain item ${item.service} is not an OAuth client JSON with client_id and client_secret`)
   return c
 }
 
@@ -76,21 +99,22 @@ const withQuery = (base, params = {}) => {
 }
 
 /**
- * fetch, secret: injectable. ledger: the quota file, or null to not count. warn: gets the quota warning once a run.
+ * fetch, secret: injectable. account: the channel's token account (accountFor(config)). items: itemsFor(config), for a channel with its own client or token item; without it the client item is the shared one. ledger: the quota file, or null to not count. warn: gets the quota warning once a run.
  * Returns { token, data, upload, analytics, reporting, download }.
  */
-export function youtubeClient({ fetch = globalThis.fetch, secret = keychainSecret, ledger = null, warn = () => {}, now = () => new Date() } = {}) {
+export function youtubeClient({ fetch = globalThis.fetch, secret = keychainSecret, ledger = null, warn = () => {}, now = () => new Date(), account = ACCOUNT, items = null } = {}) {
+  const tokenItem = items?.token ?? { service: ITEMS.token, account }
   const secrets = []
   let access = null
   let warned = false
 
   async function token() {
     if (access) return access
-    const c = readOAuthClient(secret)
+    const c = readOAuthClient(secret, items?.client)
     secrets.push(c.client_secret)
     let refresh
     try {
-      refresh = secret({ service: ITEMS.token, account: ACCOUNT })
+      refresh = secret(tokenItem)
     } catch {
       throw new Error('no YouTube login in the Keychain yet: run yt youtube login')
     }

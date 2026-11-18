@@ -7,6 +7,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { capThreads } from '../../core/lib/ffthreads.mjs';
+import { fileURLToPath } from 'node:url';
+
+import { styleOf } from '../../motion/lib/short-style.mjs';
+import { motionListFor } from './shot-beats.mjs';
 
 // look: config "captions" { width, height, fps, style }. style is a libass force_style string; libass
 // sizes are in a 288-line space (13 is about 49 px on 1080), with a box behind the text for reading
@@ -45,6 +49,63 @@ export function captionOverlay(srt, sec, look, out = srt.replace(/\.srt$/i, '') 
   const r = spawnSync('ffmpeg', capThreads(captionArgs(srt, part, sec, look)), { encoding: 'utf8' });
   if (r.status !== 0) throw new Error(`ffmpeg (captions): ${(r.stderr || '').trim().split('\n').slice(-3).join('\n')}`);
   fs.renameSync(part, out);
+  fs.writeFileSync(keyFile, key);
+  return { ...info, fresh: true };
+}
+
+// ---- a Short's captions: word chunks drawn by the HyperFrames Captions scene in the video's own shorts.style ----
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const CAPTION_SCENE = [
+  path.join(here, '..', '..', 'motion', 'hf', 'Captions', 'scene.mjs'),
+  path.join(here, '..', '..', 'motion', 'lib', 'captions-layout.mjs'),
+  path.join(here, '..', '..', 'motion', 'hf', '_shorts', 'page.mjs'),
+];
+
+/**
+ * What the Captions scene draws for a Short: { props, width, height, fps }. The look is the video's shorts.style (no style
+ * throws the NO_STYLE sentence), the place the kit's word slot, under the spine when the Short shot has one (opts.spine).
+ */
+export function shortCaptionSpec(cues, config, { spine = false } = {}) {
+  const t = config.timeline;
+  const s = config.shorts;
+  return {
+    props: { cues, style: styleOf(config), kit: s.kit, safe: s.safeBox, spine: !!spine, format: { width: t.width, height: t.height, fps: t.fps } },
+    width: t.width, height: t.height, fps: t.fps,
+  };
+}
+
+/** Whether the Short shot of a Short's motion list draws a spine (the captions then sit under it). */
+export function shortSpine(cutFile, root) {
+  const shots = motionListFor(cutFile, root)?.list?.shots ?? [];
+  return shots.some((sh) => sh.composition === 'Short' && sh.props?.spine);
+}
+
+/** The cache key of a Short's caption overlay: the cues, the length, the style, the kit, the spine and the scene code. */
+export function shortCaptionKey(jsonText, sec, spec) {
+  const code = CAPTION_SCENE.map((f) => fs.readFileSync(f, 'utf8')).join('\n');
+  const p = spec.props;
+  return crypto.createHash('sha256').update(JSON.stringify([jsonText, sec.toFixed(3), p.style, p.kit, p.spine, p.format, code])).digest('hex').slice(0, 16);
+}
+
+/**
+ * Renders (or reuses) a Short's caption overlay from its captions.json (yt audio captions) as a transparent ProRes 4444
+ * video of `sec` seconds: { file, sec, width, height, fps, fresh }, like captionOverlay. The HyperFrames engine draws it
+ * (tools/motion/captions-render.mjs), in the video's own style. opts { spine } as shortCaptionSpec.
+ */
+export function shortCaptionOverlay(jsonFile, sec, config, out, opts = {}) {
+  const text = fs.readFileSync(jsonFile, 'utf8');
+  const spec = shortCaptionSpec(JSON.parse(text).cues ?? [], config, opts);
+  const key = shortCaptionKey(text, sec, spec);
+  const keyFile = `${out}.key`;
+  const info = { file: out, sec, width: spec.width, height: spec.height, fps: spec.fps };
+  if (fs.existsSync(out) && fs.existsSync(keyFile) && fs.readFileSync(keyFile, 'utf8') === key) return { ...info, fresh: false };
+  fs.mkdirSync(path.dirname(out), { recursive: true });
+  const specFile = `${out}.spec.json`;
+  fs.writeFileSync(specFile, JSON.stringify({ ...spec, seconds: +sec.toFixed(3), out }));
+  const r = spawnSync(process.execPath, [path.join(here, '..', '..', 'motion', 'captions-render.mjs'), specFile], { encoding: 'utf8' });
+  fs.rmSync(specFile, { force: true });
+  if (r.status !== 0) throw new Error(`the Short's captions overlay did not render: ${(r.stderr || r.stdout || '').trim().split('\n').slice(-3).join('\n')}`);
   fs.writeFileSync(keyFile, key);
   return { ...info, fresh: true };
 }

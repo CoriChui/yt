@@ -2,12 +2,25 @@
 // yt motion render <motion.json> [options]   render the motion list's shots (HyperFrames)
 // yt motion check <motion.json> [options]    read the renders back at phone size
 // The motion list defaults to motion.json in the video folder.
+// yt motion library [--port N]               open the motion library page: browse, stack components, save a recipe
+// yt motion recipes                          list the saved recipes
+// yt motion prompt <recipe> [--target video|hyperframes|still] [--length <sec>]   print the composed prompt
+// yt motion use <recipe>                     in a video folder: write the recipe and its prompt into motion.json ("recipe")
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { resolveProjectRoot } from '../core/lib/project.mjs'
+import { LIBRARY_COMMANDS, LIBRARY_USAGE, libraryMain } from './lib/library/cli.mjs'
 
-const USAGE = 'usage: yt motion render|check [motion.json] [--only a,b] [--still] [--final]'
+const USAGE = `usage: yt motion render|check [motion.json] [--only a,b] [--still] [--final]\n${LIBRARY_USAGE}`
 const [sub, ...rest] = process.argv.slice(2)
+if (LIBRARY_COMMANDS.includes(sub)) {
+  try {
+    process.exit(await libraryMain(sub, rest))
+  } catch (e) {
+    console.error(`yt motion: ${e.message}`)
+    process.exit(1)
+  }
+}
 if (sub !== 'render' && sub !== 'check') {
   console.error(USAGE)
   process.exit(2)

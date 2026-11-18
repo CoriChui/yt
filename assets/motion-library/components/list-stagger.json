@@ -1,0 +1,53 @@
+{
+  "id": "list-stagger",
+  "cat": "animation",
+  "name": "List stagger",
+  "desc": "Items of a list arrive one after another with a small gap.",
+  "piece": "List items enter 40 to 80 ms apart, total stagger capped near 500 ms.",
+  "numbers": [
+    {
+      "v": "40 to 80 ms per item",
+      "src": "HyperFrames motion notes in the report",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "about 50 ms per item, total under 500 ms",
+      "src": "UX sources, they disagree",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "60 ms for five items",
+      "src": "another UX source",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Menu items in",
+      "ref": "Material 3"
+    },
+    {
+      "label": "Card row",
+      "ref": "Atlassian motion foundations"
+    },
+    {
+      "label": "Stagger principle",
+      "ref": "Willenskomer UX in Motion"
+    }
+  ],
+  "preview": {
+    "kind": "enter",
+    "params": {
+      "kind": "stagger",
+      "ms": 500,
+      "from": 20,
+      "count": 5
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "",
+  "goes": [
+    "fade-up"
+  ],
+  "clashes": {}
+}

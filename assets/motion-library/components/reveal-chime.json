@@ -1,0 +1,44 @@
+{
+  "id": "reveal-chime",
+  "cat": "sound",
+  "name": "Reveal chime",
+  "desc": "One soft bell tone when a result appears.",
+  "piece": "One soft chime when the result lands, 14 dB under the voice.",
+  "numbers": [
+    {
+      "v": "at least 12 dB under the voice",
+      "src": "channel rules",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Result tone",
+      "ref": "Epidemic Sound"
+    },
+    {
+      "label": "Success cue",
+      "ref": "Epidemic Sound"
+    },
+    {
+      "label": "Unlock sound",
+      "ref": "Epidemic Sound"
+    }
+  ],
+  "preview": {
+    "kind": "sound",
+    "params": {
+      "shape": "tone",
+      "cues": [
+        0.8
+      ],
+      "db": -14
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Story moments only.",
+  "goes": [
+    "spring-pop"
+  ],
+  "clashes": {}
+}

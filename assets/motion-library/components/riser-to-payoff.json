@@ -1,0 +1,45 @@
+{
+  "id": "riser-to-payoff",
+  "cat": "sound",
+  "name": "Riser to payoff",
+  "desc": "A rising sound that ends exactly on the reveal.",
+  "piece": "A riser that ends exactly on the payoff frame, then silence or a hit.",
+  "numbers": [
+    {
+      "v": "must end exactly at the payoff",
+      "src": "Pixflow, Krotos",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Rising tension",
+      "ref": "Krotos"
+    },
+    {
+      "label": "Reveal build",
+      "ref": "Pixflow"
+    },
+    {
+      "label": "Trailer riser",
+      "ref": "Epidemic Sound"
+    }
+  ],
+  "preview": {
+    "kind": "sound",
+    "params": {
+      "shape": "riser",
+      "cues": [
+        1.2
+      ],
+      "db": -14
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Story moments only, about 4 cues a minute.",
+  "goes": [
+    "impact-hit",
+    "silence-beat"
+  ],
+  "clashes": {}
+}

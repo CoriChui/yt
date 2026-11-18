@@ -1,0 +1,56 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "motion library component",
+  "description": "One entry of the motion library: assets/motion-library/components/<id>.json. The file name is the id. The preview params are checked against assets/motion-library/previews.json by the library loader.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "cat", "name", "desc", "piece", "numbers", "examples", "preview", "rule", "ruleNote", "goes", "clashes"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,47}$" },
+    "cat": { "enum": ["style", "camera", "lens", "transition", "animation", "light-grade", "type", "sound"] },
+    "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+    "desc": { "type": "string", "minLength": 1, "maxLength": 400 },
+    "piece": { "type": "string", "minLength": 1, "maxLength": 600, "description": "The prompt words this component adds." },
+    "numbers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["v", "src", "tag"],
+        "properties": {
+          "v": { "type": "string", "minLength": 1 },
+          "src": { "type": "string", "minLength": 1 },
+          "tag": { "enum": ["MEASURED", "CONVENTION", "OPINION", "UNVERIFIED"] }
+        }
+      }
+    },
+    "examples": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 6,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["label", "ref"],
+        "properties": {
+          "label": { "type": "string", "minLength": 1 },
+          "ref": { "type": "string", "minLength": 1, "description": "A named work, a source name or a url. Text only." }
+        }
+      }
+    },
+    "preview": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "params"],
+      "properties": {
+        "kind": { "enum": ["swatch", "pixels", "boil", "camera", "focus", "transition", "enter", "grade", "type", "sound"] },
+        "params": { "type": "object" }
+      }
+    },
+    "rule": { "enum": ["ok", "warn"] },
+    "ruleNote": { "type": "string" },
+    "goes": { "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" } },
+    "clashes": { "type": "object", "propertyNames": { "pattern": "^[a-z0-9][a-z0-9-]*$" }, "additionalProperties": { "type": "string", "minLength": 1 } },
+    "house": { "type": "boolean", "description": "True for the channel's own defaults." }
+  }
+}

@@ -7,6 +7,8 @@ description: Evidence on what makes a video like this land (hooks, peaks, pacing
 
 The rules live in the foundation's `AGENTS.md`. This is the evidence behind them, so a judgment can say why. Numbers come from about 300 outlier videos, 3,000 comments on 15 videos and the replay heatmaps of 25, rated by one person. Every threshold is provisional until the channel's own retention data replaces it: one video's dip is a note, two is a rule.
 
+This evidence comes from build videos. It does not yet apply to the story channel.
+
 ## The hook
 
 - A method question ("how do you do X under limit Y?") describes the work. It is not a stake. The viewer needs a question about the result, a person or a mystery. In one past episode a method question was carried through ten edit versions untested; scoring the versions on structure never caught it, because every one inherited it.

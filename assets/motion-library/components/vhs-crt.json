@@ -1,0 +1,58 @@
+{
+  "id": "vhs-crt",
+  "cat": "style",
+  "name": "VHS and CRT",
+  "desc": "Scanlines, a little static, colour fringe and a bright tube glow, like an old tape on a tube TV.",
+  "piece": "VHS and CRT look: scanline opacity 0.4, scanline width 0.25, static noise 0.06, chromatic aberration 0.03, mask strength 0.22.",
+  "numbers": [
+    {
+      "v": "scanlines opacity 0.4, width 0.25",
+      "src": "Godot VHS and CRT shader",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "static noise 0.06, aberration 0.03",
+      "src": "Godot VHS and CRT shader",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "mask strength 0.22",
+      "src": "Godot VHS and CRT shader",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Shader parameters",
+      "ref": "Godot Shaders"
+    },
+    {
+      "label": "Retro tape",
+      "ref": "Glitchcore (Aesthetics Wiki)"
+    },
+    {
+      "label": "Boxy screens",
+      "ref": "Cassette Futurism (Aesthetics Wiki)"
+    }
+  ],
+  "preview": {
+    "kind": "grade",
+    "params": {
+      "saturation": 0.8,
+      "contrast": 1.2,
+      "tint": "#33ff66",
+      "grain": 0.4,
+      "vignette": 0.5,
+      "halation": 0.3
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Flicker can break the flash limit. Check it before use.",
+  "goes": [
+    "chromatic-split",
+    "film-grain"
+  ],
+  "clashes": {
+    "bleach-bypass": "Two heavy grades fight each other."
+  }
+}

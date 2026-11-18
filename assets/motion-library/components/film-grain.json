@@ -1,0 +1,51 @@
+{
+  "id": "film-grain",
+  "cat": "light-grade",
+  "name": "Film grain",
+  "desc": "Fine noise like film stock. A static overlay is the tell.",
+  "piece": "Film grain re-seeded every frame, amount 0.125, applied last after the grade, judged at full size after a compressed export.",
+  "numbers": [
+    {
+      "v": "grain 0.125",
+      "src": "hance CLI effect defaults",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "grain goes last, after the LUT",
+      "src": "Pixel Tools film emulation",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Grain profiles",
+      "ref": "Dehancer grain"
+    },
+    {
+      "label": "Stock look",
+      "ref": "Kodak Vision3 notes"
+    },
+    {
+      "label": "Grain order",
+      "ref": "ypresets Resolve guide"
+    }
+  ],
+  "preview": {
+    "kind": "grade",
+    "params": {
+      "saturation": 1,
+      "contrast": 1.05,
+      "tint": null,
+      "grain": 0.5,
+      "vignette": 0,
+      "halation": 0
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Moving grain is constant motion under holds. Check it against the hold rule.",
+  "goes": [
+    "bleach-bypass",
+    "halation"
+  ],
+  "clashes": {}
+}

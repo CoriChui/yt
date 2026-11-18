@@ -1,0 +1,47 @@
+{
+  "id": "quick-exit",
+  "cat": "animation",
+  "name": "Quick exit",
+  "desc": "Exits are shorter than entrances.",
+  "piece": "Exit 40 to 50 percent shorter than the entrance, accelerate curve (0.3, 0, 1, 1).",
+  "numbers": [
+    {
+      "v": "40 to 50 percent shorter than enter",
+      "src": "merged token proposal in the report",
+      "tag": "OPINION"
+    },
+    {
+      "v": "curve (0.3, 0, 1, 1)",
+      "src": "Material 3 and Fluent tokens",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Exit curve",
+      "ref": "Material 3 easing"
+    },
+    {
+      "label": "Fluent accelerate",
+      "ref": "Fluent tokens"
+    },
+    {
+      "label": "Dialog close",
+      "ref": "SAP Fiori, 50 ms"
+    }
+  ],
+  "preview": {
+    "kind": "enter",
+    "params": {
+      "kind": "fade",
+      "ms": 200,
+      "from": -20
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "",
+  "goes": [
+    "fade-up"
+  ],
+  "clashes": {}
+}

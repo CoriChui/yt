@@ -5,17 +5,44 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
-import { deepMerge } from './project.mjs'
+import { deepMerge, setConfigRoot } from './project.mjs'
 
 export const SHORT_NAME = /^[a-z0-9][a-z0-9-]{0,39}$/
 export const SHORT_VOICE = 'voice.wav'
+
+/** A path with symlinks resolved in the part that exists, so a video folder reached through a link still matches. */
+function realish(p) {
+  let head = path.resolve(p)
+  const tail = []
+  while (!fs.existsSync(head)) {
+    const up = path.dirname(head)
+    if (up === head) return path.resolve(p)
+    tail.unshift(path.basename(head))
+    head = up
+  }
+  return path.join(fs.realpathSync.native(head), ...tail)
+}
+
+/**
+ * The list a command takes when none is named: inside shorts/<name>/ (or deeper) with a cut.json there, that Short's
+ * cut.json; anywhere else, the long cut at the video root.
+ */
+export function defaultList(root, cwd) {
+  const rel = path.relative(realish(root), realish(cwd))
+  const parts = rel.split(path.sep)
+  if (parts[0] === 'shorts' && parts[1] && !rel.startsWith('..')) {
+    const f = path.join(path.resolve(root), 'shorts', parts[1], 'cut.json')
+    if (fs.existsSync(f)) return f
+  }
+  return path.join(path.resolve(root), 'cut.json')
+}
 
 /**
  * The Short a list file is, or null. A Short is exactly <root>/shorts/<name>/cut.json.
  * Throws when the folder name is not lowercase letters, digits and dashes.
  */
 export function shortOf(file, root) {
-  const rel = path.relative(path.resolve(root), path.resolve(file))
+  const rel = path.relative(realish(root), realish(file))
   const parts = rel.split(path.sep)
   if (parts.length !== 3 || parts[0] !== 'shorts' || parts[2] !== 'cut.json') return null
   const name = parts[1]
@@ -46,7 +73,7 @@ export function listConfig(config, { root, file, exists = fs.existsSync }) {
   // the video's own config, for reading the long cut as the long build reads it (its memes, its fps); kept out of
   // the enumerable fields so the Short's config prints and compares as before
   Object.defineProperty(out.short, 'video', { value: config, enumerable: false })
-  return out
+  return setConfigRoot(out, root)
 }
 
 /** The context with its config set for this list file. */

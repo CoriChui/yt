@@ -1,0 +1,58 @@
+{
+  "id": "pixel-art",
+  "cat": "style",
+  "name": "Pixel art",
+  "desc": "Low-res canvas scaled up with nearest-neighbour. One limited palette, no gradients, drawn frame by frame with no in-betweens.",
+  "piece": "Pixel art on a 320x180 canvas scaled 6x with nearest-neighbour, one limited palette with a 4x4 Bayer dither, 60 to 100 ms per frame, no tweening, integer pixel positions only.",
+  "numbers": [
+    {
+      "v": "320x180 scaled 6x to 1080p",
+      "src": "lemo-opuscar pixel-rpg style",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "60 to 100 ms per frame for effects and action",
+      "src": "Saint11 GIF headers",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "about 32 colours in the master palette",
+      "src": "lemo-opuscar pixel-rpg style",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "4-frame walk cycle",
+      "ref": "Saint11 pixel tutorials"
+    },
+    {
+      "label": "Monochrome dithered look",
+      "ref": "Return of the Obra Dinn"
+    },
+    {
+      "label": "Palette lists",
+      "ref": "Lospec"
+    }
+  ],
+  "preview": {
+    "kind": "pixels",
+    "params": {
+      "grid": 16,
+      "colors": 4,
+      "fps": 8
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Idle sprite loops break the channel rule: holds stay still.",
+  "goes": [
+    "steps-ease",
+    "chiptune-sting",
+    "hard-cut",
+    "mono-type"
+  ],
+  "clashes": {
+    "halation": "Glow bleeds across the pixel grid.",
+    "motion-blur": "Motion blur smears the pixel grid."
+  }
+}

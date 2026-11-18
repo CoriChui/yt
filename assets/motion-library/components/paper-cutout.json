@@ -1,0 +1,51 @@
+{
+  "id": "paper-cutout",
+  "cat": "style",
+  "name": "Paper cutout",
+  "desc": "Flat paper shapes with a small shadow, stepped rotation on twos. Like a collage on a table.",
+  "piece": "Paper cutout collage look, visible paper fibre, a 1 to 3 px soft drop shadow under each piece, jerky rotation on twos.",
+  "numbers": [
+    {
+      "v": "1 to 3 px drop shadow",
+      "src": "report starting recipe",
+      "tag": "UNVERIFIED"
+    },
+    {
+      "v": "on twos (12 per second)",
+      "src": "Sakugabooru glossary",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "First feature-length cutout film",
+      "ref": "The Adventures of Prince Achmed"
+    },
+    {
+      "label": "Paper cutout pilot",
+      "ref": "South Park pilot"
+    },
+    {
+      "label": "Collage explainer",
+      "ref": "Vox"
+    }
+  ],
+  "preview": {
+    "kind": "swatch",
+    "params": {
+      "colors": [
+        "#e8dcc4",
+        "#c0392b",
+        "#2c3e50"
+      ],
+      "pattern": "circles"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "",
+  "goes": [
+    "on-twos",
+    "paper-grain"
+  ],
+  "clashes": {}
+}

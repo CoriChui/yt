@@ -33,6 +33,20 @@ const rect = r => ({ display: 'block', left: r4(r.x), top: r4(r.y), width: r4(r.
 const OFF = { display: 'none' }
 
 export async function build(props, ctx) {
+  const { html, css, sound } = focusLayers(props, ctx)
+  return {
+    files: { 'index.html': kitPage(ctx, { tokens: { ...props.tokens, grain: 0 }, layers: html, css }), ...(await kitFiles()) },
+    ...(sound ? { sound } : {}),
+  }
+}
+
+/**
+ * The Focus shot's layers as HTML: { html, css, sound }. With no options it is the whole frame, scaled to the render size
+ * (the Focus page). For a panel of a Stack (hf/Stack/scene.mjs) `box` (frame pixels) clips the same layers to the panel and
+ * leaves the scaling to the page; `prefix` keeps the element ids apart and `track` puts the clip on its own engine track.
+ * All rects stay in frame pixels, so a panel's fit and samples are planned on the whole frame (yt cut focus).
+ */
+export function focusLayers(props, ctx, { prefix = '', box = null, track = 0 } = {}) {
   const { video, fit, rate = 1, mute = false, stage = false, sharp = false, spot, kind, fade, topBand, pop } = props
   const look = lookOf(ctx.look)
   const file = ctx.media?.[video]
@@ -75,26 +89,30 @@ export async function build(props, ctx) {
   // the clip sits in a window box at the fit: the engine draws each decoded frame as a picture beside the <video>, and copies
   // only some of the video's styles to it, so the corners, the shadow and the pixel-art scaling are the window's (its rule
   // covers whatever picture the engine puts in it)
-  const clip = `<div id="window" style="${pos};left:${fit.x}px;top:${fit.y}px;width:${fit.w}px;height:${fit.h}px;overflow:hidden${stage ? `;border-radius:${b.radius * k}px` : ''}${shadow}"><video id="clip" src="./${esc(video)}" muted playsinline data-start="0" data-duration="${ctx.seconds}" data-track-index="0" data-playback-rate="${rate}" style="${pos};width:${fit.w}px;height:${fit.h}px;object-fit:fill"></video></div>`
-  const slots = (name, count, style) => Array.from({ length: count }, (_, i) => `<div id="${name}${i}" style="${pos};${style}"${tr.attrOf(`${name}${i}`)}></div>`).join('')
+  const clip = `<div id="${prefix}window" style="${pos};left:${fit.x}px;top:${fit.y}px;width:${fit.w}px;height:${fit.h}px;overflow:hidden${stage ? `;border-radius:${b.radius * k}px` : ''}${shadow}"><video id="${prefix}clip" src="./${esc(video)}" muted playsinline data-start="0" data-duration="${ctx.seconds}" data-track-index="${track}" data-playback-rate="${rate}" style="${pos};width:${fit.w}px;height:${fit.h}px;object-fit:fill"></video></div>`
+  const slots = (name, count, style) => Array.from({ length: count }, (_, i) => `<div id="${prefix}${name}${i}" style="${pos};${style}"${tr.attrOf(`${name}${i}`)}></div>`).join('')
   const inCam = [
     clip,
     // a blur takes the stage's panel colour as its tint
     slots('blur', n.blur, 'backdrop-filter:blur(28px);background:rgb(from var(--c-panel) r g b / 0.35)'),
     slots('hide', n.hide, 'background:var(--fill)'),
     // everything outside the target's pane falls back into the stage colour
-    `<svg id="pane" width="${W}" height="${H}" style="${pos};overflow:visible"${tr.attrOf('pane')}><path id="panePath" fill-rule="evenodd" style="fill:var(--c-bg)"${tr.attrOf('panePath')}></path></svg>`,
+    `<svg id="${prefix}pane" width="${W}" height="${H}" style="${pos};overflow:visible"${tr.attrOf('pane')}><path id="${prefix}panePath" fill-rule="evenodd" style="fill:var(--c-bg)"${tr.attrOf('panePath')}></path></svg>`,
     slots('line', n.line, `background:var(--h-${kind ?? 'point'})`),
     slots('ring', n.ring, `border-style:solid;border-color:var(--c-${spot ?? 'ink'});box-sizing:border-box`),
   ].join('')
   const over = [
     fade ? `<div style="${pos};width:${W}px;height:${fade.h}px;background:linear-gradient(${fade.color}, ${fade.color}00)"></div><div style="position:absolute;left:0;bottom:0;width:${W}px;height:${fade.h}px;background:linear-gradient(to top, ${fade.color}, ${fade.color}00)"></div>` : '',
     topBand ? `<div style="${pos};width:${W}px;height:${topBand.h}px;background:${topBand.color}"></div>` : '',
-    pop ? `<img id="pop" src="./${esc(pop.image)}" style="position:absolute;left:${pop.x * W}px;top:${pop.y * H}px;height:${pop.h * H}px${look.shadow ? ';filter:drop-shadow(0 34px 44px rgb(from var(--shadow) r g b / 0.7)) drop-shadow(0 6px 10px rgb(from var(--shadow) r g b / 0.5))' : ''}"${tr.attrOf('pop')}>` : '',
+    pop ? `<img id="${prefix}pop" src="./${esc(pop.image)}" style="position:absolute;left:${pop.x * W}px;top:${pop.y * H}px;height:${pop.h * H}px${look.shadow ? ';filter:drop-shadow(0 34px 44px rgb(from var(--shadow) r g b / 0.7)) drop-shadow(0 6px 10px rgb(from var(--shadow) r g b / 0.5))' : ''}"${tr.attrOf('pop')}>` : '',
   ].join('')
-  const layers = `<div id="frame" style="${pos};width:${W}px;height:${H}px;overflow:hidden;transform-origin:0 0;transform:scale(${ctx.width / W})"><div id="drift" style="${pos};width:${W}px;height:${H}px"${tr.attrOf('drift')}><div id="cam" style="${pos};width:${W}px;height:${H}px"${tr.attrOf('cam')}>${inCam}</div></div>${over}</div>`
+  const inner = `<div id="${prefix}drift" style="${pos};width:${W}px;height:${H}px"${tr.attrOf('drift')}><div id="${prefix}cam" style="${pos};width:${W}px;height:${H}px"${tr.attrOf('cam')}>${inCam}</div></div>${over}`
+  const html = box
+    ? `<div id="${prefix}frame" style="${pos};left:${box.x}px;top:${box.y}px;width:${box.w}px;height:${box.h}px;overflow:hidden"><div style="${pos};left:${-box.x}px;top:${-box.y}px;width:${W}px;height:${H}px">${inner}</div></div>`
+    : `<div id="frame" style="${pos};width:${W}px;height:${H}px;overflow:hidden;transform-origin:0 0;transform:scale(${ctx.width / W})">${inner}</div>`
   return {
-    files: { 'index.html': kitPage(ctx, { tokens: { ...props.tokens, grain: 0 }, layers, css: sharp ? '#window video,#window img{image-rendering:pixelated}' : '' }), ...(await kitFiles()) },
-    ...(mute ? {} : { sound: { media: video, rate } }),
+    html,
+    css: sharp ? `#${prefix}window video,#${prefix}window img{image-rendering:pixelated}` : '',
+    sound: mute ? null : { media: video, rate },
   }
 }

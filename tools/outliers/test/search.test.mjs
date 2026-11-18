@@ -134,3 +134,20 @@ test('a cache folder in the config is shared across runs, so a recheck tomorrow 
   assert.ok(readdirSync(shared).some(f => f.startsWith('search-')), 'the search is cached in the shared folder')
   assert.equal(existsSync(join(r.dir, 'res', 'cache')), false)
 })
+
+test('video details that yt-dlp refuses are counted and the reason is written next to the results', () => {
+  const r = run({ queries: ['ai agent cli'], thumbs: false, skipNewest: 0, out: 'res' }, { YT_DLP: fake, FAKE_YTDLP_BLOCK: '1' })
+  assert.equal(r.status, 0, r.stderr)
+  assert.match(r.stdout, /no details for 2 of 2 videos/)
+  const p = JSON.parse(readFileSync(join(r.dir, 'res', 'detail-problems.json'), 'utf8'))
+  assert.equal(p.failed, 2)
+  assert.equal(p.total, 2)
+  assert.match(p.reason, /Sign in to confirm you.re not a bot/)
+  assert.ok(!p.reason.includes('example.test'), 'only the first sentence of the reason')
+})
+
+test('a run where every detail works leaves no detail-problems.json', () => {
+  const r = run({ queries: ['ai agent cli'], thumbs: false, skipNewest: 0, out: 'res' }, { YT_DLP: fake })
+  assert.equal(r.status, 0, r.stderr)
+  assert.ok(!existsSync(join(r.dir, 'res', 'detail-problems.json')))
+})

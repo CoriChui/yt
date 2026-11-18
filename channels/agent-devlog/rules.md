@@ -1,0 +1,38 @@
+# Agent Devlog rules
+
+These rules load after the shared rules in AGENTS.md, for videos on the Agent Devlog channel. Where a check enforces a rule, the check is named in brackets.
+
+## Honesty
+
+- Every claim on screen points to real footage, a log, a report, or a render from real code. [yt build: honesty, line vs picture]
+- A demo recorded later is fine when the voice presents it as how a tool works, never as the original moment. Never present a new session as an earlier one; a fresh session is labelled with its real date.
+- Check every voice line against the record: times from session logs, numbers from test or judge runs, who typed what from the panes.
+- A capture gap is said once, in the voice or the description. Never cover it with other footage dressed up as the missing moment.
+- A made-up picture (an illustration of bytes, a layout, numbers) says "illustration" inside the graphic's own heading.
+
+## Disclosure
+
+- No AI-use disclosure: no line in the voice, no sentence in the description. The owner's call for the whole channel (2026-11-15).
+
+## Recording
+
+- OBS must be recording before any on-camera action, including starting agent sessions. Check its status before typing into a recorded pane. [yt rec preflight]
+- Preflight must be all clear before every on-camera step. [yt rec preflight]
+- Before any new kind of shot, run the 10-second picture and sound test. Never claim a source records sound without measuring it. [yt rec test]
+- A sequence that was filmed is never re-run on camera as if for the first time, and the owner is never asked to repeat one. Show the result and log the rest.
+- Give the owner every on-camera command written in full. Never "press up arrow".
+- Inside a sandbox the recorder may be out of reach. "Can't reach OBS from here" is not evidence that nothing was recorded.
+
+## The story
+
+- The first 20 seconds show the artifact working or the odd thing happening, plus one sentence naming a question about the result, in words a stranger gets.
+- Show the thing being built, working: on screen by 0:20, 30% or more of the runtime, and the last thing we see. [yt build: story]
+- Name and show the tools.
+- Real chronology is kept. Do not reverse it for a better opening.
+- One exception: a single preview of the finished artifact, 5 s at most, inside the first 20 s, with the voice saying plainly it is the end result. Tag the beat `preview: true`. [yt cut honesty]
+
+## Look and sound
+
+- About 75% real footage plus simple designed visuals.
+- Real footage proves, designed pictures explain. Use the real page, the real code or the real terminal over a designed stand-in. Screen and game footage sits alone on the backdrop, cropped to its picture.
+- Dim-and-mark is allowed on designed text holds (the old text drops to about 30%, the new line lights). On footage a highlight stays an underline only, per decision 0003.

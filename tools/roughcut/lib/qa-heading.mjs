@@ -32,6 +32,9 @@ export function hfHeadingLayout(composition, props, look) {
 export function checkHeadingOverlap(items) {
   const flags = [];
   for (const { beat, shot } of items) {
+    // a portrait shot (a Short) has no heading: its honesty words are in the voice or the type column
+    const f = shot.props?.format;
+    if (f && f.height > f.width) continue;
     const { heading, boxes } = hfHeadingLayout(shot.composition, shot.props ?? {}, shot.look);
     if (!heading) continue;
     const hit = boxes.map((b) => ({ b, px: overlapOf(heading, b) })).find((v) => v.px > 0);

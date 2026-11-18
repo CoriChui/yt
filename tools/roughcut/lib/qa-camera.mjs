@@ -106,7 +106,7 @@ export function checkCamera(rows, th = DEFAULT_QA.camera, drift = DEFAULT_MOTION
 
 /** OCR lines { text, box: [x, y, w, h] } (0..1, top left) that reach into the caption zone. The label strip at the bottom is not content. */
 export function linesInCaptionZone(lines, th = DEFAULT_QA.captionZone, labelStrip = DEFAULT_QA.pixels.labelStrip) {
-  return lines.filter((l) => l.box && l.text.replace(/[^a-z0-9]/gi, '').length >= th.minChars && l.box[1] + l.box[3] > th.top && l.box[1] < labelStrip);
+  return lines.filter((l) => l.box && l.text.replace(/[^a-z0-9]/gi, '').length >= th.minChars && l.box[1] + l.box[3] > th.top && l.box[1] < Math.min(labelStrip, th.bottom ?? 1));
 }
 
 /** rows: [{ beat, at, lines }] in time order. One flag per beat, the first. at is seconds into the preview (flag time). */
@@ -117,7 +117,7 @@ export function checkCaptionZone(rows, th = DEFAULT_QA.captionZone) {
     if (seen.has(r.beat)) continue;
     seen.add(r.beat);
     const l = r.lines[0];
-    flags.push({ beat: r.beat, rule: 'caption-overlap', severity: 'warn', t: r.at, evidence: `content text "${l.text.slice(0, 40)}" reaches the caption zone (below ${Math.round(th.top * 100)}% of the frame) at ${r.at.toFixed(1)} s: the captions would cover it` });
+    flags.push({ beat: r.beat, rule: 'caption-overlap', severity: 'warn', t: r.at, evidence: `content text "${l.text.slice(0, 40)}" reaches the caption zone (${(th.bottom ?? 1) < 1 ? `${Math.round(th.top * 100)}% to ${Math.round(th.bottom * 100)}%` : `below ${Math.round(th.top * 100)}%`} of the frame) at ${r.at.toFixed(1)} s: the captions would cover it` });
   }
   return flags;
 }

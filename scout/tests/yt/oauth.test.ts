@@ -2,7 +2,22 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { get } from 'node:http';
 import { jsonResponse } from '../helpers.js';
 import { config } from '../../src/config.js';
+import { resolveChannel, keychainNames } from '../../src/channel.js';
 import { AuthExpiredError, authUrl, authorize, keychainStore, pkce, refreshAccess, type TokenStore } from '../../src/yt/oauth.js';
+
+const OWN = 'UCownchannelid00000abcd';
+const OTHER = 'UCotherchannelid0000wxyz';
+const opts = { ownChannelId: OWN, channelId: 'story' };
+/** A fetch that answers the token endpoint with `tokens` and channels.list with `ids`. */
+const routed = (tokens: Record<string, unknown>, ids: string[] = [OWN]) =>
+  vi.fn(async (url: string | URL | Request, _init?: RequestInit) => (String(url).startsWith('https://oauth2.googleapis.com/token') ? jsonResponse(tokens) : jsonResponse({ items: ids.map((id) => ({ id })) })));
+const browser = (url: string) => {
+  const u = new URL(url);
+  const back = new URL(u.searchParams.get('redirect_uri')!);
+  back.searchParams.set('code', 'the-code');
+  back.searchParams.set('state', u.searchParams.get('state')!);
+  get(back, (res) => res.resume());
+};
 
 const memStore = (v: string | null = null): TokenStore & { value: string | null } => ({
   value: v,
@@ -54,7 +69,7 @@ describe('refreshAccess', () => {
 describe('authorize', () => {
   it('catches the redirect on 127.0.0.1, exchanges the code and stores only the refresh token', async () => {
     const store = memStore();
-    const token = vi.fn(async () => jsonResponse({ access_token: 'at', refresh_token: 'rt-new', expires_in: 3599 }));
+    const token = routed({ access_token: 'at', refresh_token: 'rt-new', expires_in: 3599 });
     vi.stubGlobal('fetch', token);
     const open = (url: string) => {
       const u = new URL(url);
@@ -63,7 +78,7 @@ describe('authorize', () => {
       back.searchParams.set('state', u.searchParams.get('state')!);
       get(back, (res) => res.resume());
     };
-    expect(await authorize(store, open)).toBe('at');
+    expect(await authorize(store, open, opts)).toBe('at');
     expect(store.value).toBe('rt-new');
     const body = new URLSearchParams(String((token.mock.calls[0] as unknown as [string, RequestInit])[1].body));
     expect(body.get('code')).toBe('the-code');
@@ -71,7 +86,7 @@ describe('authorize', () => {
   });
 
   it('ignores stray requests and a malformed target, then takes the real redirect', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({ access_token: 'at', refresh_token: 'rt', expires_in: 3599 })));
+    vi.stubGlobal('fetch', routed({ access_token: 'at', refresh_token: 'rt', expires_in: 3599 }));
     const store = memStore();
     const statuses: number[] = [];
     const hit = (url: URL | string, path?: string) => new Promise<void>((done) => {
@@ -93,9 +108,9 @@ describe('authorize', () => {
       back.searchParams.set('state', u.searchParams.get('state')!);
       await hit(back);
     };
-    let browser: Promise<void> = Promise.resolve();
-    expect(await authorize(store, (u) => { browser = open(u); })).toBe('at');
-    await browser;
+    let page: Promise<void> = Promise.resolve();
+    expect(await authorize(store, (u) => { page = open(u); }, opts)).toBe('at');
+    await page;
     expect(statuses).toEqual([404, 400, 200]);
     expect(store.value).toBe('rt');
   });
@@ -107,12 +122,56 @@ describe('authorize', () => {
       back.searchParams.set('state', 'forged');
       get(back, (res) => res.resume());
     };
-    await expect(authorize(memStore(), open)).rejects.toThrow('state');
+    await expect(authorize(memStore(), open, opts)).rejects.toThrow('state');
   });
 
   it('needs the client id and secret', async () => {
     Object.assign(config, { googleClientId: '' });
-    await expect(authorize(memStore(), () => {})).rejects.toThrow('GOOGLE_OAUTH_CLIENT_ID');
+    await expect(authorize(memStore(), () => {}, opts)).rejects.toThrow('youtube-oauth-client');
+  });
+
+  it('refuses a token for another channel and keeps nothing in the store', async () => {
+    const store = memStore();
+    const count = vi.fn();
+    vi.stubGlobal('fetch', routed({ access_token: 'at-SECRET', refresh_token: 'rt-SECRET', expires_in: 3599 }, [OTHER]));
+    const err = await authorize(store, browser, { ...opts, count }).catch((e: Error) => e);
+    expect(err).toBeInstanceOf(Error);
+    const msg = (err as Error).message;
+    expect(msg).toContain('the login is for channel …wxyz, but this channel is …abcd: sign in again and pick the right channel');
+    for (const bad of [OWN, OTHER, 'at-SECRET', 'rt-SECRET']) expect(msg).not.toContain(bad);
+    expect(store.value).toBeNull();
+    expect(count).toHaveBeenCalledTimes(1);
+  });
+
+  it('checks the channel with channels.list part=id mine=true, counts 1 unit, then stores', async () => {
+    const store = memStore();
+    const count = vi.fn();
+    const f = routed({ access_token: 'at', refresh_token: 'rt-new', expires_in: 3599 });
+    vi.stubGlobal('fetch', f);
+    await authorize(store, browser, { ...opts, count });
+    const call = f.mock.calls.map((c) => [String(c[0]), c[1] as RequestInit | undefined] as const).find(([u]) => u.includes('/youtube/v3/channels'))!;
+    expect(new URL(call[0]).searchParams.get('mine')).toBe('true');
+    expect(new URL(call[0]).searchParams.get('part')).toBe('id');
+    expect((call[1]!.headers as Record<string, string>).Authorization).toBe('Bearer at');
+    expect(count).toHaveBeenCalledTimes(1);
+    expect(store.value).toBe('rt-new');
+  });
+
+  it('refuses to start without OWN_CHANNEL_ID: no browser, no request', async () => {
+    const f = vi.fn();
+    vi.stubGlobal('fetch', f);
+    const open = vi.fn();
+    for (const empty of ['', '  ']) {
+      await expect(authorize(memStore(), open, { ownChannelId: empty, channelId: 'story' })).rejects.toThrow('set OWN_CHANNEL_ID in channels/story/channel.env first');
+    }
+    expect(open).not.toHaveBeenCalled();
+    expect(f).not.toHaveBeenCalled();
+  });
+});
+
+describe('the Agent Devlog Keychain item', () => {
+  it('keeps its existing service and account, so the current sign-in keeps working', () => {
+    expect(keychainNames(resolveChannel([], {}))).toEqual({ service: 'agent-devlog-scout', account: 'youtube-analytics' });
   });
 });
 
@@ -124,5 +183,32 @@ describe('keychainStore', () => {
     expect(keychainStore('s', 'a', fail(44)).get()).toBeNull();
     expect(() => keychainStore('s', 'a', fail(51)).get()).toThrow('Keychain');
     expect(keychainStore('s', 'a', () => 'tok\n').get()).toBe('tok');
+  });
+
+  it('stores the token through stdin, never in argv', () => {
+    const calls: Array<{ args: string[]; input?: string }> = [];
+    keychainStore('svc', 'acct', (args, input) => {
+      calls.push({ args, input });
+      return '';
+    }).set('tok-SECRET123');
+    expect(calls).toHaveLength(1);
+    expect(calls[0].args).toEqual(['-i']);
+    expect(calls[0].args.join(' ')).not.toContain('tok-SECRET123');
+    expect(calls[0].input).toBe('add-generic-password -U -s "svc" -a "acct" -w "tok-SECRET123"\n');
+  });
+
+  it('refuses a token with a quote, backslash, space or newline, and an error never carries it', () => {
+    let ran = false;
+    const store = keychainStore('svc', 'acct', () => {
+      ran = true;
+      return '';
+    });
+    for (const bad of ['a"b', 'a\\b', 'a b', 'a\nb', '']) expect(() => store.set(bad)).toThrow(/refused/);
+    expect(ran).toBe(false);
+    const failing = keychainStore('svc', 'acct', () => {
+      throw new Error('boom tok-SECRET123');
+    });
+    expect(() => failing.set('tok-SECRET123')).toThrow(/could not store/);
+    try { failing.set('tok-SECRET123'); } catch (e) { expect((e as Error).message).not.toContain('SECRET'); }
   });
 });

@@ -1,13 +1,15 @@
 #!/usr/bin/env node
-// yt init --pitch <id-or-prefix> [--slug s] [--dir d] [--no-git] [--fixture pitch.json]
+// yt init --pitch <id-or-prefix> [--slug s] [--dir d] [--no-git] [--channel <id>] [--fixture pitch.json]
 // Scaffolds a video folder from a scout pitch. Never overwrites a file.
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
+import { DEFAULT_CHANNEL, channelId } from '../core/lib/channel.mjs'
 import { FOUNDATION_ROOT, rtPaths } from '../core/lib/foundation.mjs'
 import { expandHome, loadConfig } from '../core/lib/project.mjs'
 import { findPitch } from './lib/pitch.mjs'
+import { configSource } from './lib/source.mjs'
 import { ideaReportFor } from './lib/idea.mjs'
 import { conflicts, excludeWith, planScaffold, slugify } from './lib/scaffold.mjs'
 
@@ -17,6 +19,7 @@ const { values } = parseArgs({
     slug: { type: 'string' },
     dir: { type: 'string' },
     fixture: { type: 'string' },
+    channel: { type: 'string' },
     'no-git': { type: 'boolean', default: false },
     'output-base': { type: 'string' },
   },
@@ -27,13 +30,23 @@ function fail(msg, code = 1) {
   process.exit(code)
 }
 
-if (!values.pitch) fail('usage: yt init --pitch <id-or-prefix> [--slug s] [--dir d] [--no-git] [--fixture pitch.json]', 2)
+if (!values.pitch) fail('usage: yt init --pitch <id-or-prefix> [--slug s] [--dir d] [--no-git] [--channel <id>] [--fixture pitch.json]', 2)
+
+let channel = DEFAULT_CHANNEL
+try {
+  channel = channelId({ channel: values.channel })
+} catch (e) {
+  fail(e.message)
+}
 
 const dir = resolve(values.dir ?? process.cwd())
 const { config } = loadConfig(null)
-let pitch
+const fixturePath = values.fixture ?? config.scout.fixture
+let pitch, source
 try {
-  pitch = findPitch(values.pitch, { dbPath: join(config.scout.root, config.scout.db), fixturePath: values.fixture ?? config.scout.fixture })
+  // a fixture stands in for the scout database, so only a real lookup needs the channel's own data folder
+  source = configSource(config, { id: channel, fixture: Boolean(fixturePath) })
+  pitch = findPitch(values.pitch, { dbPath: source.dbPath, fixturePath })
 } catch (e) {
   fail(e.message)
 }
@@ -41,8 +54,8 @@ try {
 const slug = values.slug ?? slugify(pitch.title)
 if (!/^[a-z0-9][a-z0-9-]*$/.test(slug)) fail(`slug "${slug}" must be lowercase letters, digits and dashes`)
 const outputBase = expandHome(values['output-base'] ?? config.paths.outputBase)
-const ideaReport = ideaReportFor(pitch.id, join(dirname(join(config.scout.root, config.scout.db)), 'forecasts.jsonl'))
-const plan = planScaffold({ dir, slug, pitch, foundationRoot: FOUNDATION_ROOT, instructionsFileName: rtPaths().instructionsFileName, outputBase, ideaReport })
+const ideaReport = ideaReportFor(pitch.id, source.forecastsPath, config)
+const plan = planScaffold({ dir, slug, pitch, foundationRoot: FOUNDATION_ROOT, instructionsFileName: rtPaths().instructionsFileName, outputBase, ideaReport, channel })
 
 const taken = conflicts(plan, existsSync)
 if (taken.length) fail(`nothing written; these already exist:\n${taken.map(p => `  ${p}`).join('\n')}`)

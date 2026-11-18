@@ -10,8 +10,8 @@ growth outlook and a report page: see the foundation's `docs/how-to/find-an-idea
 ## The loop
 
 1. **Collect.** `just scout` runs every collector, then prints the evidence pack (also saved to
-   `data/pack.md`). `just pack` prints it again without collecting.
-2. **Write pitches.** The assistant reads the pack and `config/channel.md` and writes 3 to 8 pitches to a
+   `data/<channel id>/pack.md`). `just pack` prints it again without collecting.
+2. **Write pitches.** The assistant reads the pack and the channel profile (`yt channel path profile`) and writes 3 to 8 pitches to a
    scratch JSON file (format below). Every pitch cites refs from the pack, names a Short to cut from it and
    where to post the build. For the strongest ones it checks search demand with `just suggest <topic>` and
    an existing video with `just made <topic>`. `just suggest` saves what it finds, so any line it prints
@@ -45,7 +45,7 @@ Sections, each capped: breakout videos (15), packaging outliers (15, imported fi
 first), rising signals (20), new search suggestions (30), viewer requests (15), your videos (with analytics
 when connected), recent pitches (20) with their packaging title and your latest verdict, channels worth adding.
 The header shows YouTube units used today, each collector's last result and the upcoming dated events
-(`Upcoming (60 days)`, from `config/events.yaml`; see [run-the-scout.md](run-the-scout.md)).
+(`Upcoming (60 days)`, from `channels/<id>/scout/events.yaml`; see [run-the-scout.md](run-the-scout.md)).
 
 Refs are what a pitch cites:
 
@@ -113,8 +113,9 @@ PATH works too); `bin/scout --summary` lists the recipes.
 | `just add-pitches <file>` | none |
 | `just verdict <id> <word> ["reason"]` | none |
 | `just suggest <topic>` | none (unofficial endpoint) |
-| `just find-outliers <search>...` | none (the finder uses `yt-dlp`); results and a 7-day cache in `data/finder/<search>/` |
+| `just find-outliers <search>...` | none (this recipe runs the finder by hand, so it uses `yt-dlp`); results and a 7-day cache in `data/<channel id>/finder/<search>/` |
 | `just made <topic>` | about 101 units |
+| `just idea-gather <idea.json>` | about 225 units when the channel baselines and video details come from the Data API (searches stay on `yt-dlp`, 0 units); 0 when cached, or when it falls back to `yt-dlp` (no key, or no budget left). The finder prints which path ran |
 | `just digest`, `just weekly` | none |
 | `just import-outliers <file>...` | none |
 | `just shipped <id> <video>` | none |

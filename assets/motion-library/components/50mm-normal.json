@@ -1,0 +1,49 @@
+{
+  "id": "50mm-normal",
+  "cat": "lens",
+  "name": "50 mm normal",
+  "desc": "A neutral lens, close to how people expect a frame to look.",
+  "piece": "50 mm lens look, vertical field of view 27.0 degrees on full frame, neutral perspective, mild depth.",
+  "numbers": [
+    {
+      "v": "vertical field of view 27.0 degrees (full frame), 22.3 (three.js 16:9)",
+      "src": "computed from fov = 2*atan(0.5*film/f)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "After Effects 50 mm preset gives 39.6 degrees on a 36 mm film size",
+      "src": "Adobe help, After Effects cameras",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Neutral portrait",
+      "ref": "StudioBinder focal length"
+    },
+    {
+      "label": "Desk scene",
+      "ref": "StudioBinder"
+    },
+    {
+      "label": "Everyday shot",
+      "ref": "StudioBinder"
+    }
+  ],
+  "preview": {
+    "kind": "focus",
+    "params": {
+      "from": 0.5,
+      "to": 0.5,
+      "blurPx": 1,
+      "seconds": 2
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "",
+  "goes": [
+    "handheld-shake",
+    "static-lock"
+  ],
+  "clashes": {}
+}

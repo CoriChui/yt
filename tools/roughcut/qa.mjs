@@ -21,6 +21,7 @@
 // the last run (the others keep their last flags); --gate prints only the errors and fails on a stale
 // preview. Thresholds are in config/defaults.json under qa (and loudness); a video.json can override them.
 
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -31,7 +32,7 @@ import { expandHome } from '../core/lib/project.mjs';
 import { errorsByRule, writeStepStats } from '../core/lib/timings.mjs';
 import { motionListFor, shotsByBeat } from './lib/shot-beats.mjs';
 import { shotView } from './lib/shot-view.mjs';
-import { qaForFrame, readSize } from './lib/qa-config.mjs';
+import { qaForCut, readSize, scalePlan } from './lib/qa-config.mjs';
 import { focusDir, focusFile, pickFocus } from './focus.mjs';
 import { readCut } from './lib/cut.mjs';
 import { readFx, privatePatterns, GLIDE_AT, GLIDE_DUR } from './lib/focus.mjs';
@@ -46,10 +47,17 @@ import { isHf, lateElement, lateFootage, loudnessSteps, sameGraphic, shotStagger
 import * as mk from './lib/qa-marks.mjs';
 import { checkPlan } from './lib/qa-plan.mjs';
 import * as px from './lib/qa-pixels.mjs';
+import {
+  CORNERS, checkCornerText, checkCropScale, checkEdgeText, checkEncode, checkEndsOnResult, checkShortRender, checkFirstFrame, checkFollowMoves, checkFootageShare, checkHoldMotion,
+  checkCaptionType, checkIllustrationRun, checkInsetText, checkLength, checkMediaOrigin, checkNoSynthetic, checkPanelFill, checkSafeZone, checkTextSize, checkVoiceStart, checkWhiteFlash, shortReading,
+} from './lib/qa-shorts.mjs';
+import { shortRender } from './lib/short-render.mjs';
+import { shortCaptionsJson } from '../audio/lib/chunks.mjs';
+import { heroBox } from '../motion/lib/short-hero.mjs';
 import { renderHtml } from './lib/qa-report.mjs';
 import { beatTextFromFrames, mergeBeatText, renderTranscript, textFile, timelineWords } from './lib/qa-transcript.mjs';
 import { voiceFile } from './lib/voice-mix.mjs';
-import { PREVIEW_CLOCK, checkStamp, cutStampOf, oldClock } from './lib/stamp.mjs';
+import { PREVIEW_CLOCK, checkStamp, cutStampOf, oldClock, readStamp } from './lib/stamp.mjs';
 import { applySeverity, rulesKey } from './lib/qa-state.mjs';
 import { applyWaivers, changedWaivers, checkWaivers, sourceSignature } from './lib/qa-waivers.mjs';
 import { measureStill } from './lib/still.mjs';
@@ -64,7 +72,7 @@ import { checkUnderlineRows, hexRgb, phraseLine, underlineBelow } from './lib/qa
 import { heightFlags } from './lib/qa-height.mjs';
 import { backdropFlags } from './lib/qa-backdrop.mjs';
 import { linearMoves, moveSpeeds, oneStagger, referenceFlag, stripDistance } from './lib/qa-look.mjs';
-import { readStrip, stripFile } from './lib/ref-strip.mjs';
+import { pieceOf, readStrip, stripFile } from './lib/ref-strip.mjs';
 import { checkApprovedVoice, highlightVoice, readCaptions } from './lib/qa-voice.mjs';
 import { standinProblems } from './lib/qa-standin.mjs';
 import { checkDesignWords, checkIllustrations, checkQuoteSources, checkVoiceWords } from './lib/qa-words.mjs';
@@ -215,7 +223,7 @@ export function bandOnScreen(samples, t, { th, frame } = {}) {
 }
 
 /** Rules whose flags belong to the cut as a whole; a --changed run works them out again instead of carrying them over. */
-const GLOBAL_RULES = new Set(['stale-preview', 'length', 'markers', 'offline', 'gap', 'no-render', 'structure', 'continuity', 'same-graphic', 'loudness-step', 'waiver', 'hook-audio', 'voice-approved', 'banned-design-word', 'banned-voice-word', 'one-stagger', 'illustration-label', 'replayed-footage', 'card-row', 'real-footage-count', 'privacy-props', 'privacy-final', 'draft-voice-in-final', 'standin-in-final']);
+const GLOBAL_RULES = new Set(['stale-preview', 'length', 'markers', 'offline', 'gap', 'no-render', 'structure', 'continuity', 'same-graphic', 'loudness-step', 'waiver', 'hook-audio', 'voice-approved', 'banned-design-word', 'banned-voice-word', 'one-stagger', 'illustration-label', 'replayed-footage', 'card-row', 'real-footage-count', 'privacy-props', 'privacy-final', 'draft-voice-in-final', 'standin-in-final', 'shorts-no-synthetic', 'shorts-length', 'shorts-follow-moves', 'shorts-ends-on-result', 'shorts-render']);
 
 /**
  * The key of what a beat shows: the render's key, or for raw footage the clip, its cut and the recording
@@ -246,13 +254,16 @@ export function collect({ root, config, file, raw }, opts = {}) {
   const lay = layout({ raw, config });
   // the frame the focus plans were made in: the cut's own size (which defaults to the timeline config)
   const frame = { width: lay.cut.width, height: lay.cut.height };
-  // previews and renders are read at the cut's aspect (a 16:9 cut reads exactly as configured)
-  const th = qaForFrame(config.qa, frame);
+  const motion = motionListFor(file, root)?.list ?? null;
+  // a Short's one Short shot (the kit pieces per beat); its spine moves the caption zone down
+  const shortShot = (motion?.shots ?? []).find((s) => s.composition === 'Short') ?? null;
+  // previews and renders are read at the cut's aspect (a 16:9 cut reads exactly as configured); a portrait cut's caption
+  // zone is the kit's word slot
+  const th = qaForCut(config, frame, { spine: !!shortShot?.props?.spine });
   const cutBase = path.basename(file, '.json');
   const dir = qaDir(config);
   fs.mkdirSync(dir, { recursive: true });
   const focus = focusDir(config);
-  const motion = motionListFor(file, root)?.list ?? null;
   const shots = (readJson(path.join(focus, 'shots-all.json'), null) ?? readJson(path.join(focus, 'shots.json'), { shots: [] })).shots ?? [];
   // the renders the timeline plays, for every beat (the keys of --changed need them all)
   const picks = new Map();
@@ -280,7 +291,7 @@ export function collect({ root, config, file, raw }, opts = {}) {
   const captions = path.resolve(root, expandHome(config.captions?.srt ?? 'captions.srt'));
   return {
     stamp: cutStampOf({ raw, file, root }),
-    root, config, raw, th, frame, file, cutBase, dir, focus, motion, shots, picks, keys, last, only, changed, statePath, previewFile, rules, rulesChanged,
+    root, config, raw, th, frame, file, cutBase, dir, focus, motion, shortShot, shots, picks, keys, last, only, changed, statePath, previewFile, rules, rulesChanged,
     captionsFile: captions, statePathBase: path.join(dir, `${cutBase}-qa`), ...lay, opts,
     shotFor: shotsByBeat(motion?.shots ?? [], lay.beats, raw?.media),
     sel: (b) => !only || only.has(b.n),
@@ -373,6 +384,169 @@ async function finalLeakScan(I, flag, existing) {
   }
 }
 
+/**
+ * The Shorts rules on a portrait cut (lib/qa-shorts.mjs): only original recordings (media under raw, casts, voice or the
+ * output folder; no platform word in a corner of the preview), only the owner's own voice, and the phone rules from the
+ * layout (safe zone, length, voice start, crop scale, text size, ...) and the preview (frame 0, white flashes, cut text,
+ * the review copy's bitrate). Nothing on a landscape cut.
+ */
+async function shortsChecks(I, flag, plans = new Map()) {
+  if (!(I.frame.height > I.frame.width)) return;
+  const byN = new Map(I.beats.map((b) => [b.n, b]));
+  const put = (f) => flag(byN.get(f.beat) ?? I.beats[0], f.rule, f.severity, f.evidence, f.t ?? null);
+  for (const f of checkMediaOrigin(I.raw, { root: I.root, config: I.config })) put(f);
+  for (const f of checkNoSynthetic(shortReading({ root: I.root, config: I.config, file: I.file }))) put(f);
+  const data = shortsData(I, plans);
+  for (const f of shortsLayoutFlags(I, data)) put(f);
+  if (!fs.existsSync(I.previewFile) || I.opts.layoutOnly) return;
+  for (const f of await shortsPixelFlags(I, data)) put(f);
+  // the four corners of the first, middle and last frame of each beat, read once each
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-corners-'));
+  try {
+    const items = [];
+    for (const b of I.beats) {
+      for (const t of [b.start + 0.05, (b.start + b.end) / 2, b.end - 0.05]) {
+        const outs = CORNERS.map(([corner], k) => ({ beat: b.n, t, corner, file: path.join(tmp, `${b.n}-${t.toFixed(2)}-${k}.png`) }));
+        const graph = `[0:v]split=4${outs.map((_, k) => `[s${k}]`).join('')};${CORNERS.map(([, [x, y, w, h]], k) => `[s${k}]crop=iw*${w}:ih*${h}:iw*${x}:ih*${y}[c${k}]`).join(';')}`;
+        const r = ffmpegBg(['-v', 'error', '-y', '-threads', '6', '-ss', t.toFixed(3), '-i', I.previewFile, '-filter_complex', graph, ...outs.flatMap((o, k) => ['-map', `[c${k}]`, '-frames:v', '1', o.file])], { encoding: 'utf8' });
+        if (r.status === 0) items.push(...outs.filter((o) => fs.existsSync(o.file)));
+      }
+    }
+    const lines = await readText(I, items);
+    const cornerLines = items.map((o) => ({ beat: o.beat, t: o.t, corner: o.corner, text: (lines.get(o.file) ?? []).map((l) => (typeof l === 'string' ? l : l.text)).join(' ') }));
+    for (const f of checkCornerText(cornerLines, I.config)) put(f);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+/** ffmpeg on the efficiency cores (taskpolicy -c background on a Mac), as the machine's heavy-job rule asks. Same result as spawnSync. */
+const ffmpegBg = (args, opts = {}) => (process.platform === 'darwin' ? spawnSync('taskpolicy', ['-c', 'background', 'ffmpeg', ...args], opts) : spawnSync('ffmpeg', args, opts));
+
+const isFootageBeat = (r) => r?.src !== undefined && r?.placeholder === undefined;
+
+/** What the Shorts rules read from the cut, the Short shot, the focus plans and the Short's captions.json. */
+function shortsData(I, plans) {
+  const { config, raw, beats } = I;
+  const json = shortCaptionsJson(path.resolve(I.root, expandHome(config.captions?.srt ?? 'captions.srt')));
+  const cues = readJson(json, { cues: [] }).cues ?? [];
+  const W = I.frame.width;
+  const H = I.frame.height;
+  const sizes = new Map();
+  const recording = (src) => {
+    const file = I.cut.media[src];
+    if (!sizes.has(file)) {
+      const r = file && fs.existsSync(file) ? spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', file], { encoding: 'utf8' }) : null;
+      const [w, h] = (r?.status === 0 ? r.stdout.trim() : '').split(',').map(Number);
+      sizes.set(file, w > 0 && h > 0 ? { w, h } : null);
+    }
+    return sizes.get(file);
+  };
+  const rows = beats.map((b) => ({ n: b.n, b, r: raw.beats[b.i] ?? {}, len: b.len, footage: isFootageBeat(raw.beats[b.i]), shows: b.shows, plan: plans.get(b.n) ?? null }));
+  return { cues, rows, W, H, recording, short: I.shortShot };
+}
+
+/** The Shorts rules from the layout data alone (no preview needed). */
+function shortsLayoutFlags(I, { cues, rows, W, H, recording, short }) {
+  const { config } = I;
+  const Q = config.shorts.qa;
+  const planned = rows.filter((x) => x.footage && x.plan);
+  const out = [];
+  out.push(...checkSafeZone({ items: planned.map((x) => ({ beat: x.n, start: x.b.start, text: x.r.fx?.target ?? x.r.frame?.follow?.target ?? x.b.label, props: x.plan })), cues, short, beats: rows.map((x) => ({ n: x.n, start: x.b.start, end: x.b.end })), config }));
+  out.push(...checkCaptionType({ cues, short, beats: rows.map((x) => ({ n: x.n, start: x.b.start, end: x.b.end })), config }));
+  out.push(...checkLength(I.tlTotal, config));
+  out.push(...checkVoiceStart(cues[0]?.start ?? null, { final: !!I.opts.final, config }));
+  out.push(...checkEndsOnResult(I.raw, short));
+  if (short) {
+    const render = I.opts.shortRender !== undefined ? I.opts.shortRender : shortRender({ root: I.root, config, file: I.file, raw: I.raw });
+    const mtime = (f) => (f && fs.existsSync(f) ? fs.statSync(f).mtimeMs : null);
+    const available = fs.existsSync(shortCaptionsJson(path.resolve(I.root, expandHome(config.captions?.srt ?? 'captions.srt'))));
+    out.push(...checkShortRender({ render, previewMs: mtime(I.previewFile), renderMs: mtime(render?.file), captions: mtime(I.previewFile) !== null ? { inPreview: readStamp(I.previewFile)?.shortCaptions, available } : null }));
+  }
+  out.push(...checkCropScale(planned.filter((x) => x.plan.reframe).map((x) => ({ beat: x.n, reframe: x.plan.reframe, src: recording(x.r.src) ?? { w: '?', h: '?' }, view: { w: W, h: H } })), config));
+  out.push(...checkTextSize(planned.map((x) => ({ beat: x.n, props: x.plan })), config));
+  out.push(...checkFollowMoves(planned.map((x) => ({ beat: x.n, props: x.plan })), short, config));
+  const kit = config.shorts.kit;
+  const safe = config.shorts.safeBox;
+  out.push(...checkInsetText({ short, plans: new Map(planned.map((x) => [x.n, x.plan])), frame: { w: W, h: H }, kit, safe, config }));
+  const beatRows = rows.map((x) => ({ n: x.n, len: x.len, footage: x.footage, shows: x.shows }));
+  out.push(...checkIllustrationRun(beatRows, Q));
+  out.push(...checkFootageShare(beatRows, short, Q));
+  out.push(...checkHoldMotion(beatRows, short, Q));
+  // a pixel hero is cut from the beat's vertical render (frame size) into its box
+  out.push(...checkPanelFill(rows.filter((x) => x.footage && I.raw.screens?.[x.r.src]?.sharp === true).map((x) => {
+    const hero = short?.props?.beats?.[x.n]?.hero;
+    const spec = typeof hero === 'string' ? { box: hero } : hero ?? {};
+    const box = heroBox(spec.box ?? 'full', kit, safe);
+    return { beat: x.n, box: { w: box.w, h: box.h }, src: { w: W, h: H }, sharp: true, ...(spec.scale !== undefined ? { scale: spec.scale } : {}) };
+  })));
+  return out;
+}
+
+/** The Shorts rules read from the preview: frame 0, white flashes at the cuts, text cut at a panel edge, the review copy. */
+async function shortsPixelFlags(I, { cues, rows, W, H, short }) {
+  const { config } = I;
+  const Q = config.shorts.qa;
+  const out = [];
+  const S = I.th.emptyStart;
+  const f0 = await rgbFrame(I.previewFile, { t: 0, w: S.w, h: S.h });
+  const fps = I.cut.fps ?? 30;
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-short-qa-'));
+  try {
+    // frame 0 and the middle of each beat, at full size, read once
+    const shots = [{ beat: 1, t: 0, file: path.join(tmp, 'f0.png') }, ...rows.map((x) => ({ beat: x.n, t: (x.b.start + x.b.end) / 2, file: path.join(tmp, `mid-${x.n}.png`) }))];
+    for (const s of shots) ffmpegBg(['-v', 'error', '-y', '-threads', '6', '-ss', s.t.toFixed(3), '-i', I.previewFile, '-frames:v', '1', s.file]);
+    const have = shots.filter((s) => fs.existsSync(s.file));
+    const lines = have.length ? await readText(I, have) : new Map();
+    const boxed = (file) => (lines.get(file) ?? []).filter((l) => l && l.box).map((l) => ({ text: l.text, box: { x: l.box[0] * W, y: l.box[1] * H, w: l.box[2] * W, h: l.box[3] * H } }));
+    const first = fs.existsSync(shots[0].file) ? boxed(shots[0].file) : null;
+    const ocr = first ? { words: first.reduce((a, l) => a + l.text.split(/\s+/).filter(Boolean).length, 0), textShare: first.reduce((a, l) => a + l.box.w * l.box.h, 0) / (W * H) } : null;
+    out.push(...checkFirstFrame({ firstShare: f0 ? contentShare(f0, S.w, S.h, S) : null, cues, short, ocr, final: !!I.opts.final, config }));
+    // text cut at the edge of its panel: the frame, or a stack's two panels
+    const split = Math.round(H * config.shorts.look.stack.split);
+    const edgeRows = [];
+    for (const s of shots.slice(1)) {
+      const x = rows[s.beat - 1];
+      if (!fs.existsSync(s.file)) continue;
+      const ls = boxed(s.file);
+      const panels = x.r.frame?.mode === 'stack'
+        ? [['top panel', { x: 0, y: 0, w: W, h: split }], ['bottom panel', { x: 0, y: split, w: W, h: H - split }]]
+        : [['frame', { x: 0, y: 0, w: W, h: H }]];
+      for (const [panel, box] of panels) edgeRows.push({ beat: s.beat, t: s.t, panel, box, lines: ls.filter((l) => l.box.y + l.box.h / 2 >= box.y && l.box.y + l.box.h / 2 < box.y + box.h) });
+    }
+    const E = I.th.edgeText;
+    out.push(...checkEdgeText(edgeRows, { band: Math.max(1, Math.round((E.band * W) / E.w)) }));
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+  // a white flash: one bright frame between darker ones, around each cut
+  const F = Q.whiteFlash;
+  const fw = 54;
+  const fh = 96;
+  for (const x of rows.slice(1)) {
+    const ts = [-2, -1, 0, 1, 2].map((k) => x.b.start + k / fps).filter((t) => t >= 0);
+    const got = await Promise.all(ts.map((t) => rgbFrame(I.previewFile, { t, w: fw, h: fh })));
+    const flashRows = ts.map((t, j) => ({ beat: t < x.b.start ? x.n - 1 : x.n, t, share: got[j] ? brightShare(got[j], F.luma) : 0 }));
+    out.push(...checkWhiteFlash(flashRows, F));
+  }
+  // the review copy (yt cut review), when there is one
+  const review = path.join(config.paths.output, 'review.mp4');
+  if (fs.existsSync(review)) {
+    const r = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=bit_rate', '-of', 'csv=p=0', review], { encoding: 'utf8' });
+    const bitRate = r.status === 0 && Number(r.stdout.trim()) > 0 ? Number(r.stdout.trim()) : null;
+    out.push(...checkEncode({ file: review, bitRate }, Q));
+  }
+  return out;
+}
+
+/** Share of an RGB frame's pixels brighter than `luma` (Rec. 709 weights). */
+function brightShare(rgb, luma) {
+  let n = 0;
+  const px = rgb.length / 3;
+  for (let i = 0; i < rgb.length; i += 3) if (0.2126 * rgb[i] + 0.7152 * rgb[i + 1] + 0.0722 * rgb[i + 2] > luma) n++;
+  return n / px;
+}
+
 /** The cut list itself: gaps, offline media, missing renders, waivers, sequences, jumps, guards. */
 function cutChecks(I, flag, byN) {
   const { beats, cut, motion } = I;
@@ -444,7 +618,9 @@ function planChecks(I, flag, byN) {
       /* the cut list check reports bad fx */
     }
     fxTargets.set(b.n, targets);
-    for (const f of checkPlan(props.samples, { spot: props.spot, spotAt: props.spotAt, targets: targets.length, camFrom: props.camFrom, th: th.plan, frame })) flag(b, f.rule, f.severity, f.evidence, b.start + f.t);
+    // plan pixels were tuned on 4K: a 1080x1920 plan takes half; a portrait reframe's planned follow moves are not drift
+    const moves = (props.reframe?.windows ?? []).filter((w) => w.move).map((w) => w.t);
+    for (const f of checkPlan(props.samples, { spot: props.spot, spotAt: props.spotAt, targets: targets.length, camFrom: props.camFrom, th: scalePlan(th.plan, frame), frame, moves })) flag(b, f.rule, f.severity, f.evidence, b.start + f.t);
   }
   for (const f of xt.cameraPump(beats, plans, { frame })) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
   return { plans, fxTargets };
@@ -828,20 +1004,25 @@ async function designedChecks(I, flag, pixels) {
   const Z = I.th.captionZone;
   const picks = beats.flatMap((b) => [...new Set(Z.at.map((f) => frameOf(b, b.start + f * b.len - (f > 0.9 ? 0.05 : 0))))].map((k) => ({ b, k })));
   const lines = await readText(I, picks.map(({ k }) => ({ file: files[k] })));
-  const zoneRows = picks.map(({ b, k }) => ({ beat: b.n, at: k / fps, lines: linesInCaptionZone(lines.get(files[k]) ?? [], Z, I.th.pixels.labelStrip) })).filter((r) => r.lines.length);
+  // a Short beat whose type column draws in the word slot is checked against the captions by shorts-caption-type instead
+  const typeBeat = (n) => (I.shortShot?.props?.beats?.[n]?.type?.length ?? 0) > 0;
+  const zoneRows = picks.filter(({ b }) => !typeBeat(b.n)).map(({ b, k }) => ({ beat: b.n, at: k / fps, lines: linesInCaptionZone(lines.get(files[k]) ?? [], Z, I.th.pixels.labelStrip) })).filter((r) => r.lines.length);
   for (const f of checkCaptionZone(zoneRows, Z)) flag(I.beats[f.beat - 1], f.rule, f.severity, f.evidence, f.t);
   // each designed scene against the reference strip of its kind, when there is one (lib/ref-strip.mjs)
   const L = I.th.look;
+  const portrait = I.frame.height > I.frame.width;
+  // a Short's stand-in beats against the kit's own portrait strips; its footage beats are the recording, not a scene
+  const footage = new Set(beats.filter((b) => b.kind === 'clip').map((b) => b.n));
   await Promise.all(beats.map(async (b) => {
-    const shot = I.shotFor.get(b.n);
-    const file = shot ? stripFile(shot.composition, { cfg: I.th }) : null;
+    const shot = portrait ? null : I.shotFor.get(b.n);
+    const scene = portrait ? pieceOf(I.shortShot, b.n, footage) : shot?.composition;
+    const file = scene ? stripFile(scene, { cfg: I.th, portrait }) : null;
     const strip = file ? readStrip(file) : null;
-    // the reference strips are 16:9; a portrait cut skips this check until it has portrait strips
-    if (!strip || b.len < 1 || I.frame.height > I.frame.width) return;
+    if (!strip || b.len < 1) return;
     const g = await xt.clipGrayPooled(I.previewFile, b.start, b.len, L.refFrames / b.len, L.refW, L.refH);
     const samples = Array.from({ length: g.count }, (_, i) => ({ at: (i + 0.5) / g.count, gray: g.buf.subarray(i * g.n, (i + 1) * g.n), w: g.w, h: g.h }));
     if (!samples.length) return;
-    const f = referenceFlag(stripDistance(strip, samples, { cfg: I.th }), shot.composition, { cfg: I.th });
+    const f = referenceFlag(stripDistance(strip, samples, { cfg: I.th }), scene, { cfg: I.th });
     if (f) flag(b, f.rule, f.severity, f.evidence);
   }));
   // ink on the top, left and right edges, from three of the jpgs of each beat
@@ -960,6 +1141,7 @@ export async function check(I) {
   cutChecks(I, flag, byN);
   staggerChecks(I, flag);
   const { plans, fxTargets } = planChecks(I, flag, byN);
+  await shortsChecks(I, flag, plans);
   const pixels = await pixelChecks(I, flag, plans, fxTargets, meta);
   if (opts.final) {
     // a draft voice never reaches a final (not waivable); both preview names, since either can be the one the gate reads
