@@ -1,8 +1,8 @@
 #!/bin/sh
 # The renderer's own ffmpeg goes through here (HYPERFRAMES_FFMPEG_PATH). It asks for -threads <all cores>; any -threads N,
-# -filter_threads N or -filter_complex_threads N over the cap, or 0 (all cores), becomes the cap (YT_FFMPEG_THREADS, else 6).
+# -filter_threads N or -filter_complex_threads N over the cap, or 0 (all cores), becomes the cap (YT_FFMPEG_THREADS, else 8).
 # Every other argument passes as is.
-cap=${YT_FFMPEG_THREADS:-6}
+cap=${YT_FFMPEG_THREADS:-8}
 n=$#
 prev=
 for a in "$@"; do

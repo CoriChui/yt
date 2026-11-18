@@ -6,18 +6,19 @@ import path from 'node:path'
 
 import { withRenderLock } from '../../core/lib/render-lock.mjs'
 import { MotionError } from './errors.mjs'
+import { FF_THREADS, heavyCmd } from '../../core/lib/ffthreads.mjs'
 
 /** The ffmpeg arguments for the review copy of `src`, written to `out`. */
 export function reviewArgs(src, out) {
   return ['-v', 'error', '-y', '-i', src,
     '-c:v', 'libx264', '-preset', 'slow', '-tune', 'animation',
     '-b:v', '12M', '-minrate', '12M', '-maxrate', '12M', '-bufsize', '12M', '-x264-params', 'nal-hrd=cbr',
-    '-pix_fmt', 'yuv420p', '-r', '30', '-threads', '6',
+    '-pix_fmt', 'yuv420p', '-r', '30', '-threads', String(FF_THREADS),
     '-c:a', 'aac', '-b:a', '320k', '-movflags', '+faststart', out]
 }
 
-// on a Mac the encode runs on the efficiency cores
-const background = (args) => (process.platform === 'darwin' ? ['taskpolicy', ['-c', 'background', 'ffmpeg', ...args]] : ['ffmpeg', args])
+// on a Mac the encode runs at heavy-job priority
+const background = (args) => heavyCmd('ffmpeg', args)
 
 /** Writes the review copy of `src` to `out` under the render lock. Nothing is left at `out` unless the encode worked. */
 export function reviewEncode(src, out, { run = spawnSync, lock = withRenderLock } = {}) {

@@ -1,4 +1,4 @@
-// Every ffmpeg call the timeline step makes that writes a file carries -threads 6 before its output.
+// Every ffmpeg call the timeline step makes that writes a file carries -threads 8 before its output.
 // A fake ffmpeg and ffprobe on PATH record the arguments; no real encode runs.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -28,13 +28,13 @@ function withShim(fn) {
   try { fn(s) } finally { process.env.PATH = old.PATH; if (old.FF_LOG === undefined) delete process.env.FF_LOG; else process.env.FF_LOG = old.FF_LOG }
   return fs.existsSync(s.log) ? fs.readFileSync(s.log, 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : []
 }
-const carries = (args) => { const i = args.indexOf('-threads'); return i >= 0 && args[i + 1] === '6' && i + 2 === args.length - 1 }
+const carries = (args) => { const i = args.indexOf('-threads'); return i >= 0 && args[i + 1] === '8' && i + 2 === args.length - 1 }
 
 test('capThreads goes just before the output file', () => {
-  assert.deepEqual(capThreads(['-y', '-i', 'a', 'out.wav']), ['-y', '-i', 'a', '-threads', '6', 'out.wav'])
+  assert.deepEqual(capThreads(['-y', '-i', 'a', 'out.wav']), ['-y', '-i', 'a', '-threads', '8', 'out.wav'])
 })
 
-test('the music bed, the retime, the clip sound, the captions and the slate backdrop ffmpeg calls carry -threads 6', () => {
+test('the music bed, the retime, the clip sound, the captions and the slate backdrop ffmpeg calls carry -threads 8', () => {
   const calls = withShim(({ dir }) => {
     const src = path.join(dir, 'src.mp4')
     fs.writeFileSync(src, 'x')
@@ -46,5 +46,5 @@ test('the music bed, the retime, the clip sound, the captions and the slate back
     backdropFile(path.join(dir, 'backdrop'), {}, 320, 180)
   })
   assert.ok(calls.length >= 4, `saw ${calls.length} ffmpeg calls`)
-  for (const c of calls) assert.ok(carries(c), `-threads 6 before the output in: ${c.slice(-5).join(' ')}`)
+  for (const c of calls) assert.ok(carries(c), `-threads 8 before the output in: ${c.slice(-5).join(' ')}`)
 })
