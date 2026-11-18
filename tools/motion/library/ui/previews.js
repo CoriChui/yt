@@ -1,6 +1,7 @@
 // The small built previews inside each frame. Every component has preview { kind, params } (see assets/motion-library/previews.json).
-// Each kind draws on a canvas from its params alone. A frame shows one still picture at rest and loops only while it is
-// hovered or focused. With prefers-reduced-motion it never loops.
+// Each kind draws on a canvas from its params alone. Every preview in or near the viewport loops on its own; the ones
+// scrolled away pause. One requestAnimationFrame loop draws them all: the contact sheet and the strip at GRID_FPS, the
+// big loupe preview at the full rate. With prefers-reduced-motion every preview stays a still.
 //
 // Sizes in params ("px at preview size") are for a preview 160 px wide, so they scale with the canvas.
 //
@@ -140,6 +141,8 @@ const KINDS = {}
 KINDS.swatch = {
   period: () => 1,
   poster: () => 0,
+  // a swatch is one still picture, so it is drawn once and then skipped
+  key: () => 0,
   draw(ctx, W, H, p) {
     const [bg, ...cs] = p.colors
     const c1 = cs[0], c2 = cs[1] ?? cs[0], c3 = cs[2] ?? c1
@@ -421,18 +424,21 @@ KINDS.camera = {
   },
 }
 
+function focusAt(p, t) {
+  if (p.from === p.to) return p.from
+  const half = 0.4 + p.seconds + 0.8
+  const ph = t % (2 * half)
+  const q = inout(clamp(((ph % half) - 0.4) / p.seconds))
+  return ph < half ? lerp(p.from, p.to, q) : lerp(p.to, p.from, q)
+}
 KINDS.focus = {
   period: (p) => (p.from === p.to ? 2 : 2 * (0.4 + p.seconds + 0.8)),
   poster: () => 0,
+  // the picture only changes while focus moves; on the holds the runner skips the draw
+  key: (p, t) => focusAt(p, t).toFixed(3),
   draw(ctx, W, H, p, t) {
     const k = W / 160
-    let f = p.from
-    if (p.from !== p.to) {
-      const half = 0.4 + p.seconds + 0.8
-      const ph = t % (2 * half)
-      const q = inout(clamp(((ph % half) - 0.4) / p.seconds))
-      f = ph < half ? lerp(p.from, p.to, q) : lerp(p.to, p.from, q)
-    }
+    const f = focusAt(p, t)
     const blurOf = (d) => p.blurPx * k * Math.abs(d - f)
     const layer = (d, draw) => {
       const b = blurOf(d)
@@ -1396,61 +1402,76 @@ function gradeScene(o, W, H) {
 KINDS.grade = {
   period: () => 1,
   poster: () => 0,
+  // only the grain moves (12 times a second); without grain the graded frame never changes
+  key: (p, t) => (p.grain > 0 ? Math.floor(t * 12) % 12 : 0),
   draw(ctx, W, H, p, t, still, env) {
-    const off = env.scratch(Math.ceil(W * env.dpr), Math.ceil(H * env.dpr))
-    const o = off.getContext('2d')
-    o.setTransform(env.dpr, 0, 0, env.dpr, 0, 0)
-    gradeScene(o, W, H)
-    ctx.save()
-    ctx.filter = `saturate(${p.saturation}) contrast(${p.contrast})`
-    ctx.drawImage(off, 0, 0, off.width, off.height, 0, 0, W, H)
-    ctx.restore()
-    if (p.tint) {
-      ctx.save()
-      ctx.globalCompositeOperation = 'lighten'
-      ctx.globalAlpha = 0.38
-      ctx.fillStyle = p.tint
-      ctx.fillRect(0, 0, W, H)
-      ctx.restore()
-    }
-    if (p.halation > 0) {
-      ctx.save()
-      ctx.globalCompositeOperation = 'screen'
-      ctx.globalAlpha = p.halation
-      ctx.filter = `blur(${(H * 0.07).toFixed(1)}px)`
-      ctx.fillStyle = '#ff4a2a'
-      circle(ctx, W * 0.72, H * 0.27, H * 0.19)
-      ctx.fill()
-      ctx.restore()
-    }
-    if (p.vignette > 0) {
-      const v = ctx.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, Math.hypot(W, H) * 0.56)
-      v.addColorStop(0, 'rgba(10,8,6,0)')
-      v.addColorStop(1, `rgba(10,8,6,${(p.vignette * 0.9).toFixed(3)})`)
-      ctx.fillStyle = v
-      ctx.fillRect(0, 0, W, H)
-    }
-    if (p.grain > 0) {
-      // film grain changes 12 times a second while the frame plays
-      const seed = still ? 0 : Math.floor(t * 12)
-      const gw = Math.ceil(W / 1.5), gh = Math.ceil(H / 1.5)
-      const n = env.scratch(gw, gh, 'grain')
-      const nc = n.getContext('2d')
-      const img = nc.createImageData(gw, gh)
-      const r = rng(`grain-${seed}`)
-      for (let i = 0; i < img.data.length; i += 4) {
-        const v = r() * 255
-        img.data[i] = img.data[i + 1] = img.data[i + 2] = v
-        img.data[i + 3] = 255
-      }
-      nc.putImageData(img, 0, 0)
-      ctx.save()
-      ctx.globalCompositeOperation = 'overlay'
-      ctx.globalAlpha = Math.min(0.9, p.grain * 0.85)
-      ctx.drawImage(n, 0, 0, gw, gh, 0, 0, W, H)
-      ctx.restore()
-    }
+    const pw = Math.ceil(W * env.dpr), ph = Math.ceil(H * env.dpr)
+    // the graded picture under the grain is the same every frame, so it is drawn once per look and size
+    const sig = `grade:${pw}x${ph}:${p.saturation}:${p.contrast}:${p.tint ?? ''}:${p.halation}:${p.vignette}`
+    const base = env.cache(sig, pw, ph, (b) => {
+      const off = env.scratch(pw, ph)
+      const o = off.getContext('2d')
+      o.setTransform(env.dpr, 0, 0, env.dpr, 0, 0)
+      gradeScene(o, W, H)
+      b.setTransform(env.dpr, 0, 0, env.dpr, 0, 0)
+      gradeLook(b, W, H, p, off)
+    })
+    ctx.drawImage(base, 0, 0, base.width, base.height, 0, 0, W, H)
+    grain(ctx, W, H, p, t, still, env)
   },
+}
+function gradeLook(ctx, W, H, p, off) {
+  ctx.save()
+  ctx.filter = `saturate(${p.saturation}) contrast(${p.contrast})`
+  ctx.drawImage(off, 0, 0, off.width, off.height, 0, 0, W, H)
+  ctx.restore()
+  if (p.tint) {
+    ctx.save()
+    ctx.globalCompositeOperation = 'lighten'
+    ctx.globalAlpha = 0.38
+    ctx.fillStyle = p.tint
+    ctx.fillRect(0, 0, W, H)
+    ctx.restore()
+  }
+  if (p.halation > 0) {
+    ctx.save()
+    ctx.globalCompositeOperation = 'screen'
+    ctx.globalAlpha = p.halation
+    ctx.filter = `blur(${(H * 0.07).toFixed(1)}px)`
+    ctx.fillStyle = '#ff4a2a'
+    circle(ctx, W * 0.72, H * 0.27, H * 0.19)
+    ctx.fill()
+    ctx.restore()
+  }
+  if (p.vignette > 0) {
+    const v = ctx.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, Math.hypot(W, H) * 0.56)
+    v.addColorStop(0, 'rgba(10,8,6,0)')
+    v.addColorStop(1, `rgba(10,8,6,${(p.vignette * 0.9).toFixed(3)})`)
+    ctx.fillStyle = v
+    ctx.fillRect(0, 0, W, H)
+  }
+}
+
+function grain(ctx, W, H, p, t, still, env) {
+  if (!(p.grain > 0)) return
+  // film grain changes 12 times a second while the frame plays; the 12 grain frames are made once per size
+  const seed = still ? 0 : Math.floor(t * 12) % 12
+  const gw = Math.ceil(W / 1.5), gh = Math.ceil(H / 1.5)
+  const n = env.cache(`grain:${gw}x${gh}:${seed}`, gw, gh, (nc) => {
+    const img = nc.createImageData(gw, gh)
+    const r = rng(`grain-${seed}`)
+    for (let i = 0; i < img.data.length; i += 4) {
+      const v = r() * 255
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = v
+      img.data[i + 3] = 255
+    }
+    nc.putImageData(img, 0, 0)
+  })
+  ctx.save()
+  ctx.globalCompositeOperation = 'overlay'
+  ctx.globalAlpha = Math.min(0.9, p.grain * 0.85)
+  ctx.drawImage(n, 0, 0, gw, gh, 0, 0, W, H)
+  ctx.restore()
 }
 
 /* type: one short word, laid out letter by letter so tracking and reveals work everywhere */
@@ -2014,9 +2035,62 @@ export function kindOf(preview) {
 
 /* ---------- the runner ---------- */
 
+/** Frame rate for the small previews (sheet and strip). The loupe draws every frame. */
+export const GRID_FPS = 30
+const CACHE_MAX = 96
+
+/**
+ * Which previews play and which of them to draw on a given frame. Pure, so the play and pause rules are testable
+ * without a browser. A preview's clock starts when it is shown, so it plays from the start each time it scrolls in.
+ *   show(c, now)  start playing c (no-op if it already plays)
+ *   hide(c)       stop playing c; true if it was playing
+ *   frame(now)    [[c, seconds since its start], ...] to draw now; drops previews no longer in the page
+ */
+export function createPlayer({ gridFps = GRID_FPS, fullRate = () => false } = {}) {
+  const on = new Map() // preview -> start time (ms)
+  const full = new WeakMap()
+  const gap = 1000 / gridFps
+  let last = -Infinity
+  const isFull = (c) => {
+    let f = full.get(c)
+    if (f === undefined) full.set(c, (f = !!fullRate(c)))
+    return f
+  }
+  return {
+    show(c, now) {
+      if (!on.has(c)) on.set(c, now)
+    },
+    hide(c) {
+      return on.delete(c)
+    },
+    has: (c) => on.has(c),
+    get size() {
+      return on.size
+    },
+    clear() {
+      on.clear()
+    },
+    frame(now) {
+      // a little slack, so a 60 Hz or 120 Hz display hits every second or fourth frame and not one late
+      const grid = now - last >= gap - 2
+      if (grid) last = now
+      const out = []
+      for (const [c, t0] of on) {
+        if (c.isConnected === false) {
+          on.delete(c)
+          continue
+        }
+        if (grid || isFull(c)) out.push([c, Math.max(0, now - t0) / 1000])
+      }
+      return out
+    },
+  }
+}
+
 export function createPreviews({ componentOf }) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   const scratch = new Map()
+  const cache = new Map()
   const env = {
     dpr: 1,
     scratch(w, h, key = 'main') {
@@ -2029,8 +2103,25 @@ export function createPreviews({ componentOf }) {
       }
       return c
     },
+    /** A canvas painted once and kept for reuse (graded pictures, grain frames). Holds the last CACHE_MAX. */
+    cache(key, w, h, paint) {
+      let c = cache.get(key)
+      if (c) {
+        cache.delete(key)
+        cache.set(key, c)
+        return c
+      }
+      c = document.createElement('canvas')
+      c.width = w
+      c.height = h
+      paint(c.getContext('2d'))
+      cache.set(key, c)
+      if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value)
+      return c
+    },
   }
-  const active = new Map() // canvas -> start time
+  const player = createPlayer({ fullRate: (c) => !!c.closest('.lens') })
+  const watched = new Set()
   let raf = 0
 
   function size(canvas) {
@@ -2069,39 +2160,65 @@ export function createPreviews({ componentOf }) {
     const kind = comp && kindOf(comp.preview)
     if (!kind) return
     draw(canvas, kind.poster(comp.preview.params), true)
+    canvas._pvKey = undefined
   }
   function tick(now) {
     raf = 0
-    for (const [canvas, t0] of active) {
-      if (!canvas.isConnected) {
-        active.delete(canvas)
-        continue
-      }
+    for (const [canvas, t] of player.frame(now)) {
       const comp = componentOf(canvas.dataset.pv)
       const kind = comp && kindOf(comp.preview)
       if (!kind) continue
-      const period = kind.period(comp.preview.params)
-      draw(canvas, ((now - t0) / 1000) % period, false)
+      const p = comp.preview.params
+      const at = t % kind.period(p)
+      // a kind with a key says when its picture is unchanged (a hold, grain between ticks); then nothing is drawn
+      const key = kind.key?.(p, at)
+      if (key !== undefined && key === canvas._pvKey) continue
+      draw(canvas, at, false)
+      canvas._pvKey = key
     }
-    if (active.size) raf = requestAnimationFrame(tick)
+    if (player.size) raf = requestAnimationFrame(tick)
   }
+  function wake() {
+    if (player.size && !raf) raf = requestAnimationFrame(tick)
+  }
+  // 200 px of margin starts a preview just before it scrolls in, so it is already moving when it shows
+  const io = new IntersectionObserver((entries) => {
+    if (reduced.matches) return
+    const now = performance.now()
+    for (const e of entries) {
+      if (e.isIntersecting) player.show(e.target, now)
+      else player.hide(e.target)
+    }
+    wake()
+  }, { rootMargin: '200px 0px' })
+  function watch(root) {
+    for (const c of watched) {
+      if (!c.isConnected) {
+        io.unobserve(c)
+        watched.delete(c)
+        player.hide(c)
+      }
+    }
+    root.querySelectorAll('canvas[data-pv]').forEach((c) => {
+      if (watched.has(c)) return
+      watched.add(c)
+      io.observe(c)
+    })
+  }
+  reduced.addEventListener?.('change', () => {
+    player.clear()
+    watched.forEach((c) => {
+      still(c)
+      // observing again reports what is in view right now, which starts those previews
+      io.unobserve(c)
+      io.observe(c)
+    })
+  })
   return {
-    /** Draws the still frame of every preview canvas inside root. */
+    /** Draws the still frame of every preview canvas inside root, and lets the ones in view play. */
     paint(root = document) {
       root.querySelectorAll('canvas[data-pv]').forEach(still)
-    },
-    /** Starts the loop for the previews inside el (hover or focus). Does nothing with reduced motion. */
-    play(el) {
-      if (reduced.matches) return
-      const now = performance.now()
-      el.querySelectorAll('canvas[data-pv]').forEach((c) => active.has(c) || active.set(c, now))
-      if (active.size && !raf) raf = requestAnimationFrame(tick)
-    },
-    /** Stops the previews inside el and puts their still frame back. */
-    stop(el) {
-      el.querySelectorAll('canvas[data-pv]').forEach((c) => {
-        if (active.delete(c)) still(c)
-      })
+      watch(root)
     },
     kinds: Object.keys(KINDS),
   }

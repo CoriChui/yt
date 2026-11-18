@@ -58,20 +58,6 @@ function recall() {
   } catch {}
 }
 
-/* ---------- previews play on hover or focus only ---------- */
-document.addEventListener('pointerenter', (e) => e.target instanceof Element && e.target.matches('.play') && previews.play(e.target), true)
-document.addEventListener('pointerleave', (e) => {
-  const el = e.target
-  if (el instanceof Element && el.matches('.play') && !el.contains(document.activeElement)) previews.stop(el)
-}, true)
-document.addEventListener('focusin', (e) => {
-  const el = e.target.closest?.('.play')
-  if (el) previews.play(el)
-})
-document.addEventListener('focusout', (e) => {
-  const el = e.target.closest?.('.play')
-  if (el && !el.contains(e.relatedTarget) && !el.matches(':hover')) previews.stop(el)
-})
 const canvas = (id) => `<canvas data-pv="${esc(id)}" aria-hidden="true"></canvas>`
 const stage = (m) => `<span class="stage-wrap"><span class="stage">${canvas(m.id)}</span></span>`
 
@@ -149,7 +135,7 @@ function renderLoupe() {
   const ruleNote = m.ruleNote || (m.rule === 'ok' ? 'Fits the channel rules as written.' : 'Check the channel rules before using it.')
   el.innerHTML = `
     <div class="loupe-head">
-      <div class="lens play" tabindex="0" role="img" aria-label="Preview of ${esc(m.name)}. Hover or focus to play">
+      <div class="lens play" tabindex="0" role="img" aria-label="Preview of ${esc(m.name)}">
         <div class="lens-film"><div class="rail"></div>${stage(m)}<div class="edge" aria-hidden="true"><span>${pad(n)}</span><span>${CODE[m.cat] ?? ''}</span><span>${n}A</span></div><div class="rail"></div></div>
       </div>
       <div class="loupe-meta">

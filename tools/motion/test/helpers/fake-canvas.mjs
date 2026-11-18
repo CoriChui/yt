@@ -115,6 +115,19 @@ export function env() {
       c.height = h
       return c
     },
+    cache(key, w, h, paint) {
+      const id = `cache:${key}`
+      let c = scratch.get(id)
+      if (!c) {
+        c = { width: w, height: h }
+        c.ctx = fakeCtx(w, h)
+        c.grid = c.ctx.grid
+        c.getContext = () => c.ctx
+        paint(c.ctx)
+        scratch.set(id, c)
+      }
+      return c
+    },
   }
 }
 

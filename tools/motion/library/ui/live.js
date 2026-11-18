@@ -925,18 +925,29 @@ LIVE.type = {
   },
   draw(ctx, W, H, p, live, t, still, env) {
     const text = live.text ?? p.text
-    ctx.save()
-    ctx.filter = `blur(${(W / 160 * 1.6).toFixed(2)}px)`
-    ctx.translate(W / 2, H / 2)
-    ctx.scale(1.04, 1.04)
-    ctx.translate(-W / 2, -H / 2)
-    full(ctx, pic(env, live.subject), W, H)
-    ctx.restore()
-    ctx.filter = 'none'
-    ctx.fillStyle = '#0c0a0c'
-    ctx.globalAlpha = 0.5
-    ctx.fillRect(0, 0, W, H)
-    ctx.globalAlpha = 1
+    // the blurred, darkened backdrop never changes, so it is blurred once per size and reused every frame
+    const back = (b) => {
+      b.save()
+      b.filter = `blur(${(W / 160 * 1.6).toFixed(2)}px)`
+      b.translate(W / 2, H / 2)
+      b.scale(1.04, 1.04)
+      b.translate(-W / 2, -H / 2)
+      full(b, pic(env, live.subject), W, H)
+      b.restore()
+      b.filter = 'none'
+      b.fillStyle = '#0c0a0c'
+      b.globalAlpha = 0.5
+      b.fillRect(0, 0, W, H)
+      b.globalAlpha = 1
+    }
+    if (env.cache) {
+      const pw = Math.ceil(W * env.dpr), ph = Math.ceil(H * env.dpr)
+      const c = env.cache(`live:type-back:${live.subject}:${pw}x${ph}:${fontsState()}`, pw, ph, (b) => {
+        b.setTransform(env.dpr, 0, 0, env.dpr, 0, 0)
+        back(b)
+      })
+      ctx.drawImage(c, 0, 0, c.width, c.height, 0, 0, W, H)
+    } else back(ctx)
     const face = p.mono ? FACE.mono : p.serif ? FACE.serif : p.condensed ? FACE.condensed : FACE.sans
     const T = this.timing(p, text)
     const q = p.reveal === 'static' ? 1 : clamp((t - T.lead) / Math.max(T.dur, 0.01))
@@ -1096,16 +1107,21 @@ LIVE.focus = {
     return p.from === p.to ? 2 : 2 * this.half(p)
   },
   poster: () => 0,
+  at(p, t) {
+    if (p.from === p.to) return p.from
+    const half = this.half(p)
+    const ph = t % (2 * half)
+    const q = E.cam(clamp(((ph % half) - 0.5) / p.seconds))
+    return ph < half ? lerp(p.from, p.to, q) : lerp(p.to, p.from, q)
+  },
+  // the picture only changes while focus moves
+  key(p, live, t) {
+    return this.at(p, t).toFixed(3)
+  },
   draw(ctx, W, H, p, live, t, still, env) {
     const S = SUBJECTS[live.subject]
     const k = W / 160
-    let f = p.from
-    if (p.from !== p.to) {
-      const half = this.half(p)
-      const ph = t % (2 * half)
-      const q = E.cam(clamp(((ph % half) - 0.5) / p.seconds))
-      f = ph < half ? lerp(p.from, p.to, q) : lerp(p.to, p.from, q)
-    }
+    const f = this.at(p, t)
     for (const [layer, depth] of S.depth) {
       const b = p.blurPx * k * Math.abs(depth - f)
       ctx.save()
@@ -1209,6 +1225,7 @@ export function liveKind(preview) {
       poster: (p) => R.poster(p, live),
       draw: (ctx, W, H, p, t, still, env) => R.draw(ctx, W, H, p, live, t, still, env),
     }
+    if (R.key) out.key = (p, t) => R.key(p, live, t)
   }
   cache.set(preview, out)
   return out

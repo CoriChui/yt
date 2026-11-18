@@ -30,7 +30,7 @@ yt motion library
 It prints a link. Open it in the browser on this Mac. It works offline, listens on 127.0.0.1 only, and stops after 30 minutes with no use.
 
 - The contact sheet shows every component as a film frame. The chips filter by category (pick several), and the search box finds a name. Press `/` to jump to it.
-- A preview plays only while you hover or focus a frame. With reduced motion on, it stays a still.
+- Every preview on screen plays on its own. The ones scrolled out of view pause, and the small ones draw at 30 frames a second so a full sheet stays light. The big preview in the loupe plays at the full rate. With reduced motion on, they all stay stills.
 - Click a frame to see it in the loupe on the right: the prompt piece, numbers, examples, the rule note, what it goes with and what it clashes with.
 - Drag a frame into the strip, or press its plus, or focus it and press A. Drag inside the strip to reorder. With a strip frame focused, Alt and the arrow keys move it and Delete takes it out.
 - Clashes show in red under the strip. They warn, they never block. The buttons next to them suggest pieces that go with what you have.
