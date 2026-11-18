@@ -135,9 +135,13 @@ const ANIMATION_BOTH = ['m3-effects-fade', 'm3-emphasized-accelerate', 'm3-empha
 // Part B: both categories with members that would hide or restyle the screen
 const TYPE_SCENE = ['puffy-type', 'text-flicker-glow', 'text-shadow-pop', 'text-shadow-drop', 'weight-morph-type', 'letter-stagger']
 const TRANSITION_SCENE = ['film-burn', 'light-leak', 'glitch-transition', 'page-turn', 'cube', 'flip-card', 'grid-reveal', 'shape-wipe', 'ripple-dissolve', 'color-flood', 'wash', 'iris-close', 'defocus-transition']
+// pass 3: route-follow and the motion collections pass (pixel-sort-transition and card-carousel-3d left out)
+const PASS3 = ['route-follow', 'map-region-fill', 'map-earth-zoom', 'glass-lens-refraction', 'paper-tear-transition', 'halftone-dot-wipe', 'frame-break-pop', 'type-z-tunnel', 'splat-flythrough']
+const PASS3_BOTH = ['glass-lens-refraction', 'frame-break-pop']
+const PASS3_SCENE = ['paper-tear-transition', 'halftone-dot-wipe', 'type-z-tunnel']
 const SCREEN_ALL = [...SCREEN_ONLY, ...NEW_SCREEN]
-const BOTH_ALL = [...SCREEN_AND_SCENE, ...NEW_BOTH, ...CAMERA_2D, ...FINISHING_LAYER, ...ANIMATION_BOTH]
-const SCENE_ALL = [...TYPE_SCENE, ...TRANSITION_SCENE]
+const BOTH_ALL = [...SCREEN_AND_SCENE, ...NEW_BOTH, ...CAMERA_2D, ...FINISHING_LAYER, ...ANIMATION_BOTH, ...PASS3_BOTH]
+const SCENE_ALL = [...TYPE_SCENE, ...TRANSITION_SCENE, ...PASS3_SCENE]
 const wantScope = (c) => (SCREEN_ALL.includes(c.id) ? 'screen' : BOTH_ALL.includes(c.id) ? 'both' : SCENE_ALL.includes(c.id) ? 'scene' : BOTH_CATS.has(c.cat) ? 'both' : 'scene')
 
 test('scopes follow the category rule, with every exception named', () => {
@@ -149,14 +153,14 @@ test('scopes follow the category rule, with every exception named', () => {
   for (const id of named) assert.ok(components.some((c) => c.id === id), id)
 })
 
-test('the library counts: 447 components, and what each switch option shows', () => {
+test('the library counts: 456 components, and what each switch option shows', () => {
   const { components } = loadCatalog()
   const n = (s) => components.filter((c) => c.scope === s).length
-  assert.equal(components.length, 447)
-  assert.deepEqual({ screen: n('screen'), both: n('both'), scene: n('scene') }, { screen: 67, both: 243, scene: 137 })
+  assert.equal(components.length, 456)
+  assert.deepEqual({ screen: n('screen'), both: n('both'), scene: n('scene') }, { screen: 67, both: 245, scene: 144 })
   // the switch: Screen recording shows screen and both, Scene shows scene and both
-  assert.equal(n('screen') + n('both'), 310)
-  assert.equal(n('scene') + n('both'), 380)
+  assert.equal(n('screen') + n('both'), 312)
+  assert.equal(n('scene') + n('both'), 389)
 })
 
 test('pass 2 components: step-label is left out, weak evidence is marked, the 3D moves say hero or outro only', () => {
@@ -177,4 +181,24 @@ test('pass 2 components: step-label is left out, weak evidence is marked, the 3D
     assert.match(byId.get(id).desc, /hero or outro shot only, at most once a video/i, id)
     assert.equal(byId.get(id).rule, 'warn', id)
   }
+})
+
+test('pass 3 components: each is there, skipped ones stay out, house flags are in the description, weak values are marked', () => {
+  const byId = new Map(raw.map((r) => [r.c.id, r.c]))
+  for (const id of ['pixel-sort-transition', 'card-carousel-3d']) assert.equal(byId.has(id), false, id)
+  for (const id of PASS3) assert.ok(byId.get(id), id)
+  for (const id of PASS3.filter((x) => x !== 'route-follow')) {
+    assert.match(byId.get(id).desc, /House rule: /, `${id}: house-rule flag missing from desc`)
+    assert.ok(unverifiedOf(byId.get(id)).length >= 1, `${id}: the report left a value unverified`)
+  }
+  const route = byId.get('route-follow')
+  assert.deepEqual(route.numbers.map((x) => x.tag), ['OPINION', 'CONVENTION', 'CONVENTION'])
+  assert.ok(route.goes.includes('draw-on-stroke') && route.goes.includes('tracking-shot'))
+  // extensions to existing ids
+  assert.ok(byId.get('object-carry').variants.includes('Airplane window'))
+  assert.ok(byId.get('mask-wipe').variants.includes('Subject in front'))
+  assert.ok(byId.get('abstract-loop').variants.includes('Concentric expand'))
+  assert.ok(byId.get('bounce-in').numbers.some((x) => /2 frames before the first bounce/.test(x.v)))
+  assert.ok(byId.get('on-twos').numbers.some((x) => /Posterize Time at 12 fps inside a 24 fps comp/.test(x.v) && x.tag === 'CONVENTION'))
+  assert.match(byId.get('m3-emphasized-decelerate').desc, /camera ease/)
 })

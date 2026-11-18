@@ -1,0 +1,49 @@
+{
+  "id": "paper-tear-transition",
+  "cat": "transition",
+  "scope": "scene",
+  "name": "Paper tear transition",
+  "desc": "The picture tears like paper and the next shot shows through the rip. House rule: only in a paper-cutout or collage style, one a video.",
+  "piece": "Paper tear transition: a rough torn edge rips across the frame, a paper-white edge one frame behind it, and the next shot shows through.",
+  "numbers": [
+    {
+      "v": "rough edge matte, then a copy of the rip offset 1 frame later as the paper edge; Roughen Edges for a jagged tear",
+      "src": "Noble Desktop paper rip tutorial",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "duration; the only number found (5 frames) came from an AI-tool blog and is not used",
+      "src": "no number published",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Paper tear",
+      "ref": "youtube.com/watch?v=d7_ifDVZUZQ"
+    },
+    {
+      "label": "Paper rip",
+      "ref": "youtube.com/watch?v=yNI7b4epk2s"
+    },
+    {
+      "label": "Paper animations",
+      "ref": "youtube.com/watch?v=oqPjwd4CG4U"
+    }
+  ],
+  "preview": {
+    "kind": "transition",
+    "params": {
+      "kind": "wipe",
+      "frames": 10
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Out of place in a flat clean video: paper-cutout or collage style only, one a video.",
+  "goes": [
+    "paper-cutout",
+    "mixed-media-collage",
+    "paper-grain"
+  ],
+  "clashes": {}
+}

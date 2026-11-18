@@ -15,6 +15,11 @@
       "v": "steps(duration*12) in GSAP",
       "src": "GSAP SteppedEase docs",
       "tag": "CONVENTION"
+    },
+    {
+      "v": "Posterize Time at 12 fps inside a 24 fps comp",
+      "src": "Adobe Community thread",
+      "tag": "CONVENTION"
     }
   ],
   "examples": [
@@ -29,6 +34,10 @@
     {
       "label": "Twos and ones",
       "ref": "Spider-Man: Into the Spider-Verse"
+    },
+    {
+      "label": "Rough lyric motion on type",
+      "ref": "youtube.com/watch?v=9aogWuwsdNI"
     }
   ],
   "preview": {

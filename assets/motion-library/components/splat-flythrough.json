@@ -1,0 +1,54 @@
+{
+  "id": "splat-flythrough",
+  "cat": "camera",
+  "scope": "scene",
+  "name": "Splat flythrough",
+  "desc": "The camera moves through a real place captured as a Gaussian splat, so it looks like a photo with real parallax. House rule: needs a capture of a real place, so it is rarely usable.",
+  "piece": "Slow camera flythrough of a real place captured as a Gaussian splat, photo-real with real parallax, staying clear of the model surface.",
+  "numbers": [
+    {
+      "v": "an After Effects camera drives a splat file: a free MIT-licensed plugin from KIRI Engine renders a PLY through a native camera; a paid option is irrealix",
+      "src": "digitalproduction.com, 2026-08-18",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "the free Postshot version could no longer export PLY as of March 2026; one user report",
+      "src": "forum report in a search result",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "camera move values; clipping close to the model was reported, fix unknown",
+      "src": "no number published",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Gaussian splat flythrough",
+      "ref": "youtube.com/watch?v=uRrdz3BHlUk"
+    },
+    {
+      "label": "Splats in After Effects",
+      "ref": "digitalproduction.com"
+    }
+  ],
+  "preview": {
+    "kind": "camera",
+    "params": {
+      "move": "push",
+      "seconds": 4,
+      "ease": "inout",
+      "amount": 35
+    },
+    "live": {
+      "subject": "desk"
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Needs a capture of a real place, so it is rarely usable. Privacy rule: the place must not show where the owner lives or works.",
+  "goes": [
+    "parallax-layers",
+    "dolly-in"
+  ],
+  "clashes": {}
+}

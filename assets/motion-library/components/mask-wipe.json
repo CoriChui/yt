@@ -15,6 +15,11 @@
       "v": "wipes 0.3 to 0.8 s",
       "src": "Editframe",
       "tag": "CONVENTION"
+    },
+    {
+      "v": "subject in front: a cut-out subject stays in front while the new shot grows behind it; needs a matte",
+      "src": "no number published",
+      "tag": "UNVERIFIED"
     }
   ],
   "examples": [
@@ -33,6 +38,14 @@
     {
       "label": "Wipe types",
       "ref": "studiobinder.com/blog/types-of-editing-transitions-in-film"
+    },
+    {
+      "label": "Wipe behind the subject",
+      "ref": "youtube.com/watch?v=aX3F59F4dyg"
+    },
+    {
+      "label": "Subject in front wipe",
+      "ref": "youtube.com/watch?v=yiacY0QvyqE"
     }
   ],
   "preview": {
@@ -55,6 +68,7 @@
     "Heart wipe",
     "Matrix wipe",
     "Clock wipe",
-    "Invisible wipe"
+    "Invisible wipe",
+    "Subject in front"
   ]
 }

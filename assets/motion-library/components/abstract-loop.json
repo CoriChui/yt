@@ -10,12 +10,25 @@
       "v": "satisfying loops 4 to 10 seconds",
       "src": "research report starting values",
       "tag": "UNVERIFIED"
+    },
+    {
+      "v": "concentric expand: rings grow from the centre for ever; a satisfying loop for Shorts, not a story shot",
+      "src": "no number published",
+      "tag": "UNVERIFIED"
     }
   ],
   "examples": [
     {
       "label": "Abstract loops",
       "ref": "research report, 3D styles"
+    },
+    {
+      "label": "Concentric loop",
+      "ref": "youtube.com/watch?v=7b2BZWTb-aI"
+    },
+    {
+      "label": "Expanding rings loop",
+      "ref": "youtube.com/watch?v=Pv0BknZxmFY"
     }
   ],
   "preview": {
@@ -33,5 +46,8 @@
   "rule": "warn",
   "ruleNote": "A loop is idle motion on a hold, which the channel bans on designed shots.",
   "goes": [],
-  "clashes": {}
+  "clashes": {},
+  "variants": [
+    "Concentric expand"
+  ]
 }

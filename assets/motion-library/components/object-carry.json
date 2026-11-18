@@ -10,6 +10,11 @@
       "v": "18 to 30 frames",
       "src": "report starting value",
       "tag": "UNVERIFIED"
+    },
+    {
+      "v": "airplane window: a small object flies on an arc, then shrinks away through a window or hole in the next scene; needs a real filmed window; the exit uses scale and easing, no values",
+      "src": "recapio summary of one tutorial",
+      "tag": "UNVERIFIED"
     }
   ],
   "examples": [
@@ -24,6 +29,10 @@
     {
       "label": "Willenskomer transformation principle",
       "ref": "UX in Motion manifesto"
+    },
+    {
+      "label": "Airplane window transition",
+      "ref": "youtube.com/watch?v=BwPdS2-gA0Q"
     }
   ],
   "preview": {
@@ -38,5 +47,8 @@
   "goes": [
     "match-cut"
   ],
-  "clashes": {}
+  "clashes": {},
+  "variants": [
+    "Airplane window"
+  ]
 }

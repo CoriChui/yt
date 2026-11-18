@@ -3,7 +3,7 @@
   "cat": "animation",
   "scope": "both",
   "name": "Emphasized decelerate",
-  "desc": "Material enter curve: fast start, long soft landing. For things that arrive on screen. The legacy system, no longer maintained.",
+  "desc": "Material enter curve: fast start, long soft landing. For things that arrive on screen. The legacy system, no longer maintained. It also works as a smooth camera ease: use the same curve for camera moves.",
   "piece": "Enter with cubic-bezier(0.05, 0.7, 0.1, 1.0) over 400 ms.",
   "numbers": [
     {
@@ -15,12 +15,21 @@
       "v": "emphasized (begin and end on screen) 500 ms",
       "src": "m3.material.io/styles/motion/easing-and-duration/applying-easing-and-duration",
       "tag": "MEASURED"
+    },
+    {
+      "v": "as a camera ease preset; no camera values published",
+      "src": "easing and graph editor tutorials, titles only",
+      "tag": "UNVERIFIED"
     }
   ],
   "examples": [
     {
       "label": "Material easing and duration",
       "ref": "m3.material.io/styles/motion/easing-and-duration"
+    },
+    {
+      "label": "Smooth camera ease",
+      "ref": "youtube.com/watch?v=in_ECz4N2uI"
     }
   ],
   "preview": {
