@@ -2,7 +2,10 @@
 // one JSON object a line). Read as plain JSON so the init tool never imports the scout's TypeScript.
 import { existsSync, readFileSync } from 'node:fs'
 
-export function ideaReportFor(pitchId, ledgerFile) {
+import { currentReportPath } from '../../core/lib/channel.mjs'
+
+/** `config` (optional): maps a path recorded before `yt channel migrate` to where the report is now (currentReportPath). */
+export function ideaReportFor(pitchId, ledgerFile, config = null, opts = {}) {
   if (!ledgerFile || !existsSync(ledgerFile)) return null
   let best = null
   for (const line of readFileSync(ledgerFile, 'utf8').split('\n')) {
@@ -10,5 +13,6 @@ export function ideaReportFor(pitchId, ledgerFile) {
     try { r = JSON.parse(line) } catch { continue }
     if (r?.type === 'score' && r.pitchId === pitchId && typeof r.report === 'string' && (!best || r.at > best.at)) best = r
   }
-  return best?.report ?? null
+  if (!best) return null
+  return config ? currentReportPath(best.report, config, opts) : best.report
 }

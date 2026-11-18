@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { defaultReportsDir, loadIdeaConfig } from '../../src/idea/config.js';
+import { currentReportPath, defaultReportsDir, loadIdeaConfig } from '../../src/idea/config.js';
 
 const SHIPPED = join(import.meta.dirname, '..', '..', '..', 'channels', 'agent-devlog', 'scout', 'idea.yaml');
 let dir = '';
@@ -102,5 +102,26 @@ describe('loadIdeaConfig', () => {
   it('refuses a stranger section without its reason', () => {
     const f = variant((t) => t.replace(/(stranger:[\s\S]*?)  reason: "[^"]*"/, '$1  note: "x"'));
     expect(() => loadIdeaConfig(f)).toThrow(/stranger has no reason/);
+  });
+});
+
+describe('currentReportPath', () => {
+  it('maps a gone path under the old folder to the new folder, leaves other cases alone', () => {
+    dir = mkdtempSync(join(tmpdir(), 'idea-rep-'));
+    const old = join(dir, 'ideas');
+    const neu = join(dir, 'channels', 'agent-devlog', 'ideas');
+    mkdirSync(join(neu, '2026-11-01-a'), { recursive: true });
+    writeFileSync(join(neu, '2026-11-01-a', 'report.html'), 'x');
+    const moved = join(old, '2026-11-01-a', 'report.html');
+    expect(currentReportPath(moved, neu, old)).toBe(join(neu, '2026-11-01-a', 'report.html'));
+    // a path that exists stays as it is
+    expect(currentReportPath(join(neu, '2026-11-01-a', 'report.html'), neu, old)).toBe(join(neu, '2026-11-01-a', 'report.html'));
+    // missing with no copy in the new folder stays missing
+    const gone = join(old, '2026-11-02-b', 'report.html');
+    expect(currentReportPath(gone, neu, old)).toBe(gone);
+    // a path outside the old folder, or no old folder (another channel), is not mapped
+    const other = join(dir, 'elsewhere', '2026-11-01-a', 'report.html');
+    expect(currentReportPath(other, neu, old)).toBe(other);
+    expect(currentReportPath(moved, neu, null)).toBe(moved);
   });
 });

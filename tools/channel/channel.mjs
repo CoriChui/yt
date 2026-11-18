@@ -4,6 +4,9 @@
 // yt channel path <key>       one absolute path for the current channel. Keys: profile ideas brand ledger ranks rules scout-config scout-data
 //                             (an agent-devlog folder that is still on the old paths gets the old path, and a note on stderr)
 //
+// yt channel report <path>    an idea report path recorded in forecasts.jsonl or video.json (idea.report), as it can be opened now:
+//                             a path under the old ideas folder that migrate moved comes back at its new place. Nothing is rewritten.
+//
 // yt channel link [--apply] <dirs...>
 //                             adds the channel-rules import line to each video folder's instructions file. Without --apply it
 //                             prints the plan and writes nothing.
@@ -19,7 +22,7 @@ import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { DEFAULT_CHANNEL, channelPaths, listChannels, warnLegacyPaths } from '../core/lib/channel.mjs'
+import { DEFAULT_CHANNEL, channelPaths, currentReportPath, listChannels, warnLegacyPaths } from '../core/lib/channel.mjs'
 import { FOUNDATION_ROOT } from '../core/lib/foundation.mjs'
 import { ConfigError, loadChannelConfig, loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
 import { keychainHas } from '../core/lib/keychain.mjs'
@@ -28,7 +31,7 @@ import { LinkError, applyLink, planLink } from './lib/link.mjs'
 import { MigrateError, applyMigration, describePlan, planMigration } from './lib/migrate.mjs'
 
 const KEYS = { profile: 'profile', ideas: 'ideas', brand: 'brand', ledger: 'ledger', ranks: 'ranks', rules: null, 'scout-config': 'scoutConfig', 'scout-data': 'scoutData' }
-const USAGE = 'usage: yt channel | yt channel list | yt channel path <key> | yt channel link [--apply] <dirs...> | yt channel migrate [agent-devlog] [--apply]'
+const USAGE = 'usage: yt channel | yt channel list | yt channel path <key> | yt channel report <path> | yt channel link [--apply] <dirs...> | yt channel migrate [agent-devlog] [--apply]'
 
 /** The config of the folder's channel: the video's own config in a video folder, the default channel's elsewhere. */
 function currentConfig({ cwd, env, home, foundationRoot }) {
@@ -64,6 +67,12 @@ export function runChannel(argv, { cwd = process.cwd(), env = process.env, home 
       const paths = channelPaths(c, { foundationRoot, ...fs })
       warnLegacyPaths(paths, err, [KEYS[key]])
       out(paths[KEYS[key]])
+      return 0
+    }
+    if (sub === 'report') {
+      if (rest.length !== 1) { err(USAGE); return 1 }
+      const c = currentConfig({ cwd, env, home, foundationRoot })
+      out(currentReportPath(rest[0], c, { foundationRoot, ...(exists ? { exists } : {}) }))
       return 0
     }
     if (sub === 'link') {

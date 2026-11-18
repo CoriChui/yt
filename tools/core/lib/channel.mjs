@@ -1,7 +1,7 @@
 // Channel profiles: one folder per channel under channels/, each with a config.json that sits between
 // config/defaults.json and a video's own video.json. No channel named means the default one.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
-import { basename, dirname, join } from 'node:path'
+import { basename, dirname, isAbsolute, join, relative } from 'node:path'
 import { FOUNDATION_ROOT } from './foundation.mjs'
 import { validate } from './validate.mjs'
 
@@ -135,3 +135,20 @@ export function warnLegacyPaths(paths, write = (line) => console.error(line), on
 
 /** The channel a ledger row belongs to; rows written before channels existed are agent-devlog's. */
 export const rowChannel = (row) => row?.channel ?? DEFAULT_CHANNEL
+
+/**
+ * An idea report path recorded in forecasts.jsonl or a video.json (`idea.report`), as it can be opened now. A path that
+ * exists stays as it is. For agent-devlog, a path that is gone and sits under the old shared ideas folder maps to the
+ * same relative path under the channel's ideas folder when that file exists (`yt channel migrate` moved the folder).
+ * Anything else comes back unchanged, so a report that is really missing still reads as missing. Recorded paths are
+ * never rewritten; the same rule is currentReportPath in scout/src/idea/config.ts.
+ */
+export function currentReportPath(recorded, config, { exists = existsSync, foundationRoot = FOUNDATION_ROOT } = {}) {
+  if (typeof recorded !== 'string' || !recorded || exists(recorded)) return recorded
+  const { id, news, olds } = channelPathSets(config, { foundationRoot })
+  if (id !== DEFAULT_CHANNEL) return recorded
+  const rel = relative(olds.ideas, recorded)
+  if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) return recorded
+  const moved = join(news.ideas, rel)
+  return exists(moved) ? moved : recorded
+}

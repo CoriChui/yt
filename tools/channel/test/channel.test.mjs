@@ -132,3 +132,16 @@ test('an unknown subcommand exits 1 with usage', () => {
   assert.equal(r.code, 1)
   assert.match(r.err, /usage: yt channel/)
 })
+
+test('yt channel report maps a recorded path under the old ideas folder to where migrate put it', () => {
+  const h = mkdtempSync(join(tmpdir(), 'yt-channel-rep-'))
+  const { config } = loadChannelConfig('agent-devlog', { home: h })
+  const base = config.paths.outputBase
+  const oldPath = join(base, 'ideas', '2026-11-01-a', 'report.html')
+  const newPath = join(base, 'channels', 'agent-devlog', 'ideas', '2026-11-01-a', 'report.html')
+  const only = (set) => ({ exists: (p) => set.includes(p) })
+  assert.equal(capture(['report', oldPath], { home: h, ...only([newPath]) }).out.trim(), newPath)
+  assert.equal(capture(['report', oldPath], { home: h, ...only([oldPath, newPath]) }).out.trim(), oldPath)
+  assert.equal(capture(['report', oldPath], { home: h, ...only([]) }).out.trim(), oldPath)
+  assert.equal(capture(['report'], { home: h }).code, 1)
+})

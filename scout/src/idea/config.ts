@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { isAbsolute, join, relative } from 'node:path';
 import { parse } from 'yaml';
 import { DEFAULT_CHANNEL, SCOUT_ROOT, activeChannel, configFile } from '../channel.js';
 import type { PartKey, StrangerKey } from './types.js';
@@ -87,4 +87,26 @@ export function loadIdeaConfig(file = defaultIdeaConfig(), home = homedir(), cha
   const dir = c.reportsDir === undefined ? defaultReportsDir(channel, home) : String(c.reportsDir);
   c.reportsDir = dir === '~' ? home : dir.startsWith('~/') ? join(home, dir.slice(2)) : dir;
   return c;
+}
+
+/** The old shared ideas folder (<outputBase>/ideas) of the default channel, which had one before channels; null for any other channel. */
+export function legacyIdeasDir(channel: string, home = homedir(), root = join(SCOUT_ROOT, '..')): string | null {
+  if (channel !== DEFAULT_CHANNEL) return null;
+  const cfg = readJson(join(root, 'channels', channel, 'config.json'));
+  const base = expandHome(String(cfg.paths?.outputBase ?? readJson(join(root, 'config', 'defaults.json')).paths?.outputBase ?? '~/Movies/yt'), home);
+  return join(base, 'ideas');
+}
+
+/**
+ * A report path recorded in the forecast ledger, as it can be opened now. A path that exists stays as it is. One that is
+ * gone and sits under the old ideas folder maps to the same relative path under `reportsDir` when that file exists
+ * (`yt channel migrate` moved the folder). Otherwise it comes back unchanged. Same rule as currentReportPath in
+ * tools/core/lib/channel.mjs; recorded paths are never rewritten.
+ */
+export function currentReportPath(recorded: string, reportsDir: string, legacy: string | null): string {
+  if (existsSync(recorded) || !legacy) return recorded;
+  const rel = relative(legacy, recorded);
+  if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) return recorded;
+  const moved = join(reportsDir, rel);
+  return existsSync(moved) ? moved : recorded;
 }

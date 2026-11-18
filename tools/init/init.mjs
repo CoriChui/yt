@@ -54,7 +54,7 @@ try {
 const slug = values.slug ?? slugify(pitch.title)
 if (!/^[a-z0-9][a-z0-9-]*$/.test(slug)) fail(`slug "${slug}" must be lowercase letters, digits and dashes`)
 const outputBase = expandHome(values['output-base'] ?? config.paths.outputBase)
-const ideaReport = ideaReportFor(pitch.id, source.forecastsPath)
+const ideaReport = ideaReportFor(pitch.id, source.forecastsPath, config)
 const plan = planScaffold({ dir, slug, pitch, foundationRoot: FOUNDATION_ROOT, instructionsFileName: rtPaths().instructionsFileName, outputBase, ideaReport, channel })
 
 const taken = conflicts(plan, existsSync)
