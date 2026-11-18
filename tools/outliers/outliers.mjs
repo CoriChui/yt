@@ -17,6 +17,7 @@ import { ApiUnavailable, connectApi, detailFromApi, entryFromApi, fetchChannels,
 import { cached, writeJsonAtomic } from './lib/cache.mjs'
 import { videoDetail } from './lib/detail.mjs'
 import { baseline, earliest, rank } from './lib/score.mjs'
+import { runYtdlp } from './lib/ytdlp.mjs'
 import { fmtDur, fmtViews, renderMarkdown } from './lib/render.mjs'
 import { renderTitleTest, titleTest } from './lib/title-test.mjs'
 import { loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs'
@@ -35,7 +36,7 @@ const TIMEOUT_SEC = Number(process.env.YT_DLP_TIMEOUT_SEC) > 0 ? Number(process.
 let lastError = ''
 function ytdlp(args, target) {
   lastError = ''
-  const r = spawnSync(YT_DLP, ['--no-warnings', ...args, '--', target], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, timeout: TIMEOUT_SEC * 1000 })
+  const r = runYtdlp(YT_DLP, args, target, { spawnOpts: { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, timeout: TIMEOUT_SEC * 1000 } })
   if (r.error?.code === 'ETIMEDOUT') fail(`${YT_DLP} did not finish in ${TIMEOUT_SEC} s for ${target}; try again, or set YT_DLP_TIMEOUT_SEC higher`)
   if (r.error) fail(`could not run ${YT_DLP} (brew install yt-dlp, or set YT_DLP): ${r.error.message}`)
   if (r.status !== 0) {

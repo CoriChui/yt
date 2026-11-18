@@ -48,3 +48,7 @@ Writes `early-uploads.md`: each channel's oldest long-form uploads, scored again
 ## From the scout
 
 `yt scout --channel <id> find-outliers "<search>"` (the id comes from `yt channel`) runs this tool once per search and imports the results, so pitches can cite them as `o:<video id>`. The scout finds the tool through `OUTLIER_FINDER` in `scout/.env`, which holds the full path to `bin/yt` followed by `outliers`.
+
+## When YouTube refuses yt-dlp
+
+If YouTube answers a yt-dlp call with the bot check or a 429, the call runs once more with `--extractor-args youtube:player_client=android_vr` and one line says so. It never runs that way by default. If the retry fails too, the call fails as it did before. The same retry covers the meme tool's yt-dlp calls (`tools/meme/py/common.py`).
