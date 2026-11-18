@@ -1,8 +1,7 @@
 ---
 name: shorts
-description: Drafts one Short of this video with the Shorts kit, from its picked beats to a storyboard the owner can judge, then the phone look check and the Resolve build after the owner's yes. Runs the style bakeoff first when the video has no Shorts style yet. Run it in a video folder with the Short's name.
+description: Drafts one Short of this video with the Shorts kit, from its picked beats to a storyboard the owner can judge, then the phone look check and the Resolve build after the owner's yes. Runs the style bakeoff first when the video has no Shorts style yet. Use in a yt video folder when a Short is drafted, changed or judged.
 argument-hint: "<short name>"
-disable-model-invocation: true
 ---
 
 # Draft a Short with the kit

@@ -46,7 +46,7 @@ export const voiceWords = (line) => String(line ?? '').split(/\s+/).map((w) => w
 const cropAspectProblems = (crop, raw, config, panel) => cropProblems(crop, null, viewSize(raw, config, panel))
 
 const PORTRAIT_COMPS = new Set(['Card', 'Lines'])
-const MENU = "draw this beat with the Short scene (commands/shorts.md)"
+const MENU = "draw this beat with the Short scene (skills/shorts/SKILL.md)"
 
 /**
  * A Short's transition count (Ruling 31): its follow moves, the depth moves of its Short shot, and 1 when the shot has a
