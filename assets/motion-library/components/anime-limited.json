@@ -1,0 +1,50 @@
+{
+  "id": "anime-limited",
+  "cat": "style",
+  "name": "Anime limited",
+  "desc": "Limited animation: held poses, sharp key frames, smear frames on fast action, speed lines.",
+  "piece": "Limited anime animation, threes for talk, twos for movement, ones only on 1 to 3 second peaks, hard single-step cel shadow, thin dark lines, impact frame as a 1 to 2 frame inversion.",
+  "numbers": [
+    {
+      "v": "on threes (8 drawings per second) for holds",
+      "src": "Sakugabooru glossary",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "ones only on 1 to 3 second peaks",
+      "src": "report starting recipe",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Impact frame",
+      "ref": "Sakugabooru"
+    },
+    {
+      "label": "Speed-line hold",
+      "ref": "Mob Psycho 100"
+    },
+    {
+      "label": "Smear swing",
+      "ref": "Sakugabooru smears tag"
+    }
+  ],
+  "preview": {
+    "kind": "pixels",
+    "params": {
+      "grid": 8,
+      "colors": 3,
+      "fps": 8
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Not tried on the channel yet.",
+  "goes": [
+    "on-twos",
+    "crash-zoom",
+    "smear-frame",
+    "impact-frame"
+  ],
+  "clashes": {}
+}

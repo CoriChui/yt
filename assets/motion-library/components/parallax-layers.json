@@ -1,0 +1,48 @@
+{
+  "id": "parallax-layers",
+  "cat": "camera",
+  "name": "Parallax layers",
+  "desc": "Far layers move slower than near ones, so a flat picture feels deep.",
+  "piece": "Parallax slide with layers at z 1000, 500 and 250 moving 0.25x, 0.5x and 1.0x of the camera move.",
+  "numbers": [
+    {
+      "v": "shift proportional to 1/z, so 0.25x, 0.5x, 1.0x",
+      "src": "geometry",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "up to 7 glass layers in the multiplane camera",
+      "src": "Wikipedia multiplane camera",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Multiplane camera",
+      "ref": "Disney multiplane camera"
+    },
+    {
+      "label": "Layered title",
+      "ref": "Art of the Title"
+    },
+    {
+      "label": "Willenskomer parallax principle",
+      "ref": "UX in Motion manifesto"
+    }
+  ],
+  "preview": {
+    "kind": "camera",
+    "params": {
+      "move": "pan",
+      "seconds": 3,
+      "ease": "inout",
+      "amount": 12
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Keep it a single slide, not a slow drift.",
+  "goes": [
+    "35mm"
+  ],
+  "clashes": {}
+}

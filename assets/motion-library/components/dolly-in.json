@@ -1,0 +1,55 @@
+{
+  "id": "dolly-in",
+  "cat": "camera",
+  "name": "Slow dolly in",
+  "desc": "Camera travels toward the subject. Builds focus or quiet tension.",
+  "piece": "Slow dolly in over 4 seconds, scale 100 to 108 percent, ease in-out, no rotation.",
+  "numbers": [
+    {
+      "v": "slow dolly push-in over 4 seconds",
+      "src": "Runway camera terms",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "100 to 108 percent over 3 to 4 s",
+      "src": "report starting value",
+      "tag": "UNVERIFIED"
+    },
+    {
+      "v": "push-ins on about 3 peaks",
+      "src": "channel rules",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Push to a screen",
+      "ref": "StudioBinder"
+    },
+    {
+      "label": "Reveal a detail",
+      "ref": "StudioBinder"
+    },
+    {
+      "label": "Slow tension",
+      "ref": "Runway camera terms"
+    }
+  ],
+  "preview": {
+    "kind": "camera",
+    "params": {
+      "move": "push",
+      "seconds": 4,
+      "ease": "inout",
+      "amount": 8
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Needs a cause, about 3 per video.",
+  "goes": [
+    "35mm",
+    "rack-focus",
+    "pencil-boil"
+  ],
+  "clashes": {}
+}

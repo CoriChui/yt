@@ -1,0 +1,45 @@
+{
+  "id": "static-lock",
+  "cat": "camera",
+  "name": "Static lock",
+  "desc": "The camera does not move. Composition does the work, and a later small move feels big.",
+  "piece": "Locked-off camera, no movement, no drift.",
+  "numbers": [
+    {
+      "v": "0 movement",
+      "src": "StudioBinder camera movements",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Tripod shot",
+      "ref": "StudioBinder"
+    },
+    {
+      "label": "Dialogue frame",
+      "ref": "StudioBinder"
+    },
+    {
+      "label": "Wes Anderson symmetry",
+      "ref": "StudioBinder rule of thirds"
+    }
+  ],
+  "preview": {
+    "kind": "camera",
+    "params": {
+      "move": "static",
+      "seconds": 3,
+      "ease": "linear",
+      "amount": 0
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "The channel default for holds.",
+  "goes": [
+    "35mm",
+    "hold-still",
+    "hard-cut"
+  ],
+  "clashes": {}
+}

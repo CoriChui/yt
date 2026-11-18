@@ -1,0 +1,51 @@
+{
+  "id": "impact-hit",
+  "cat": "sound",
+  "name": "Impact hit",
+  "desc": "A short low hit that lands exactly on the contact frame.",
+  "piece": "A short low impact on the contact frame, with the whoosh before it, 12 dB under the voice.",
+  "numbers": [
+    {
+      "v": "lands on the contact frame",
+      "src": "Pixflow, Krotos",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "visual 2 to 3 frames ahead of the sound in one reference video",
+      "src": "owner reference video 12",
+      "tag": "OPINION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Contact frame",
+      "ref": "Krotos sound design in video editing"
+    },
+    {
+      "label": "Whoosh then hit",
+      "ref": "Pixflow"
+    },
+    {
+      "label": "Smash cut",
+      "ref": "StudioBinder"
+    }
+  ],
+  "preview": {
+    "kind": "sound",
+    "params": {
+      "shape": "hit",
+      "cues": [
+        0.6
+      ],
+      "db": -12
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Story moments only.",
+  "goes": [
+    "crash-zoom",
+    "impact-shake",
+    "smash-cut"
+  ],
+  "clashes": {}
+}

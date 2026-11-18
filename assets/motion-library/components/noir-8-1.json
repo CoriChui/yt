@@ -1,0 +1,54 @@
+{
+  "id": "noir-8-1",
+  "cat": "light-grade",
+  "name": "Noir 8:1",
+  "desc": "Hard key and almost no fill. Deep shadows for noir or horror.",
+  "piece": "Hard key light with key to fill 8:1 (three stops), deep shadows, a single motivated source.",
+  "numbers": [
+    {
+      "v": "8:1 is three stops, stylised noir and horror",
+      "src": "StudioBinder lighting ratios",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "10:1 reads as foreboding",
+      "src": "StudioBinder lighting ratios",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Lighting ratios",
+      "ref": "StudioBinder"
+    },
+    {
+      "label": "Split lighting at 90 degrees",
+      "ref": "PhotoWorkout"
+    },
+    {
+      "label": "Cold thriller grade",
+      "ref": "Se7en"
+    }
+  ],
+  "preview": {
+    "kind": "grade",
+    "params": {
+      "saturation": 0.7,
+      "contrast": 1.6,
+      "tint": null,
+      "grain": 0.1,
+      "vignette": 0.6,
+      "halation": 0
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "A new light mood is a backdrop change: owner call.",
+  "goes": [
+    "bleach-bypass",
+    "film-grain"
+  ],
+  "clashes": {
+    "key-fill-2-1": "Two different light ratios.",
+    "pastel-lift": "Opposite moods."
+  }
+}

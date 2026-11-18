@@ -1,0 +1,51 @@
+{
+  "id": "smear-frame",
+  "cat": "animation",
+  "name": "Smear frame",
+  "desc": "One frame that smears a fast move into a streak, instead of blur.",
+  "piece": "Draw one smear frame on the fastest move: stretch the shape along the path for a single frame.",
+  "numbers": [
+    {
+      "v": "1 frame",
+      "src": "Sakugabooru wiki on smears",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "62,445 posts tagged smears",
+      "src": "Sakugabooru tag list",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Early smear",
+      "ref": "The Dover Boys (1942)"
+    },
+    {
+      "label": "Sakuga smear",
+      "ref": "Sakugabooru wiki"
+    },
+    {
+      "label": "Modern smear",
+      "ref": "Spider-Man: Into the Spider-Verse"
+    }
+  ],
+  "preview": {
+    "kind": "enter",
+    "params": {
+      "kind": "steps",
+      "ms": 300,
+      "steps": 3,
+      "from": 0
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "",
+  "goes": [
+    "anime-limited",
+    "spider-verse-mixed"
+  ],
+  "clashes": {
+    "motion-blur": "Smear replaces blur. Use one."
+  }
+}

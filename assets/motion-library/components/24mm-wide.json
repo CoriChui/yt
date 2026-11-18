@@ -1,0 +1,51 @@
+{
+  "id": "24mm-wide",
+  "cat": "lens",
+  "name": "24 mm wide",
+  "desc": "A wide view that stretches space and exaggerates movement toward the camera.",
+  "piece": "24 mm lens look, vertical field of view 53.1 degrees on full frame, expanded space, strong depth on moves toward the camera.",
+  "numbers": [
+    {
+      "v": "vertical field of view 53.1 degrees (full frame), 44.6 (three.js 16:9)",
+      "src": "computed from fov = 2*atan(0.5*film/f)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "wide: under 35 mm",
+      "src": "StudioBinder lenses",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Establishing room",
+      "ref": "StudioBinder lenses"
+    },
+    {
+      "label": "Wide reveal",
+      "ref": "StudioBinder"
+    },
+    {
+      "label": "Three.js default camera",
+      "ref": "three.js docs (fov 50 is about 21 mm)"
+    }
+  ],
+  "preview": {
+    "kind": "focus",
+    "params": {
+      "from": 0.5,
+      "to": 0.5,
+      "blurPx": 0,
+      "seconds": 2
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "",
+  "goes": [
+    "pull-out",
+    "crane-up"
+  ],
+  "clashes": {
+    "135mm-compressed": "Wide and long lens together contradict."
+  }
+}

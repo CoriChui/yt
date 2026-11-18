@@ -1,0 +1,55 @@
+{
+  "id": "fade-up",
+  "cat": "animation",
+  "name": "Fade up",
+  "desc": "A plain entrance: fade in while rising a little, then land.",
+  "piece": "Entrance fade over 10 to 15 frames with a small rise of 40 px, opacity linear, move eased out.",
+  "numbers": [
+    {
+      "v": "10 to 15 frames",
+      "src": "report starting value",
+      "tag": "UNVERIFIED"
+    },
+    {
+      "v": "enter small 150 to 250 ms, decelerate (0, 0, 0, 1)",
+      "src": "merged token proposal in the report",
+      "tag": "OPINION"
+    },
+    {
+      "v": "opacity linear, never a spring",
+      "src": "Material 3 expressive effects springs",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Headline arrive",
+      "ref": "Vox analog recipe in the report"
+    },
+    {
+      "label": "Entrance fade",
+      "ref": "Animista entrances"
+    },
+    {
+      "label": "Fade in",
+      "ref": "animate.css fading"
+    }
+  ],
+  "preview": {
+    "kind": "enter",
+    "params": {
+      "kind": "fade",
+      "ms": 400,
+      "from": 40
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "",
+  "goes": [
+    "flat-stage",
+    "hold-still"
+  ],
+  "clashes": {
+    "spring-pop": "Two entrances for one element: pick one."
+  }
+}

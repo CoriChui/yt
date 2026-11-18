@@ -1,0 +1,43 @@
+{
+  "id": "steps-ease",
+  "cat": "animation",
+  "name": "Stepped ease",
+  "desc": "Motion in hard steps instead of a smooth curve. Mechanical, retro.",
+  "piece": "Motion in 6 hard steps, no smoothing between steps.",
+  "numbers": [
+    {
+      "v": "steps(5) in GSAP core ease",
+      "src": "GSAP SteppedEase docs",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Clock tick",
+      "ref": "Animista"
+    },
+    {
+      "label": "Retro menu",
+      "ref": "Lospec"
+    },
+    {
+      "label": "Counter",
+      "ref": "Animista"
+    }
+  ],
+  "preview": {
+    "kind": "enter",
+    "params": {
+      "kind": "steps",
+      "ms": 900,
+      "steps": 6,
+      "from": 0
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "",
+  "goes": [
+    "pixel-art"
+  ],
+  "clashes": {}
+}

@@ -1,0 +1,47 @@
+{
+  "id": "halation",
+  "cat": "light-grade",
+  "name": "Halation",
+  "desc": "A red-orange glow around bright points, like light bleeding in film.",
+  "piece": "Halation around bright sources, amount 0.25, radius 4, warm red-orange hue.",
+  "numbers": [
+    {
+      "v": "halation 0.25, radius 4",
+      "src": "hance CLI effect defaults",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Halation controls",
+      "ref": "Dehancer halation"
+    },
+    {
+      "label": "Film chain order",
+      "ref": "Pixel Tools film emulation"
+    },
+    {
+      "label": "Tungsten glow",
+      "ref": "Dehancer"
+    }
+  ],
+  "preview": {
+    "kind": "grade",
+    "params": {
+      "saturation": 1.05,
+      "contrast": 1.05,
+      "tint": "#ff6a3d",
+      "grain": 0.1,
+      "vignette": 0.1,
+      "halation": 0.6
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "A faint glow behind one hero object is fine.",
+  "goes": [
+    "film-grain"
+  ],
+  "clashes": {
+    "pixel-art": "Glow bleeds across the pixel grid."
+  }
+}

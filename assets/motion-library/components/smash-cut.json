@@ -1,0 +1,38 @@
+{
+  "id": "smash-cut",
+  "cat": "transition",
+  "name": "Smash cut",
+  "desc": "A sudden cut from quiet to loud, or calm to chaos.",
+  "piece": "Smash cut: cut hard on the loudest or most contrasting frame, no easing.",
+  "numbers": [],
+  "examples": [
+    {
+      "label": "Sudden contrast",
+      "ref": "StudioBinder smash cut"
+    },
+    {
+      "label": "Comic cut",
+      "ref": "StudioBinder"
+    },
+    {
+      "label": "Shock cut",
+      "ref": "StudioBinder editing transitions"
+    }
+  ],
+  "preview": {
+    "kind": "transition",
+    "params": {
+      "kind": "flash",
+      "frames": 2
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "",
+  "goes": [
+    "impact-hit",
+    "silence-beat"
+  ],
+  "clashes": {
+    "dissolve": "A smash cut is not soft."
+  }
+}

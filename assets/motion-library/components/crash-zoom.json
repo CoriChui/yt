@@ -1,0 +1,49 @@
+{
+  "id": "crash-zoom",
+  "cat": "camera",
+  "name": "Crash zoom",
+  "desc": "A very fast zoom onto a face or object. Comic or shock beat.",
+  "piece": "Crash zoom in 0.1 to 0.25 seconds to 130 to 180 percent, hard stop, slight overshoot.",
+  "numbers": [
+    {
+      "v": "0.1 to 0.25 s",
+      "src": "report starting value",
+      "tag": "UNVERIFIED"
+    },
+    {
+      "v": "130 to 180 percent",
+      "src": "report starting value",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Shock reveal",
+      "ref": "StudioBinder"
+    },
+    {
+      "label": "Comic beat",
+      "ref": "Runway camera terms"
+    },
+    {
+      "label": "Anime impact",
+      "ref": "Sakugabooru"
+    }
+  ],
+  "preview": {
+    "kind": "camera",
+    "params": {
+      "move": "crashzoom",
+      "seconds": 0.2,
+      "ease": "out",
+      "amount": 60
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "A peak move, use once.",
+  "goes": [
+    "anime-limited",
+    "impact-hit"
+  ],
+  "clashes": {}
+}

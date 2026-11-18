@@ -1,0 +1,57 @@
+{
+  "id": "spring-pop",
+  "cat": "animation",
+  "name": "Spring pop-in",
+  "desc": "Element scales up from 90% with a soft spring overshoot.",
+  "piece": "Elements enter from 90% scale with a light spring overshoot, spatial spring damping 0.7 to 0.9, over 350 ms.",
+  "numbers": [
+    {
+      "v": "scale from 90%",
+      "src": "Val Head and Nabors patterns",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "350 ms for the fast expressive spatial spring",
+      "src": "Material 3 expressive specs",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "damping 0.7 to 0.9 on position",
+      "src": "merged token proposal in the report",
+      "tag": "OPINION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Card enter",
+      "ref": "this channel, first video"
+    },
+    {
+      "label": "Icon appear",
+      "ref": "Material 3 expressive"
+    },
+    {
+      "label": "Number land",
+      "ref": "Stripe"
+    }
+  ],
+  "preview": {
+    "kind": "enter",
+    "params": {
+      "kind": "spring",
+      "ms": 350,
+      "from": 90,
+      "overshoot": 6
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Only small tiles overshoot. Opacity never does.",
+  "goes": [
+    "flat-stage",
+    "container-transform"
+  ],
+  "clashes": {
+    "fade-up": "Two entrances for one element: pick one.",
+    "word-slide-up": "Two entrances for one element: pick one."
+  }
+}

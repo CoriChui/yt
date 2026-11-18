@@ -1,0 +1,46 @@
+{
+  "id": "zoom-through",
+  "cat": "transition",
+  "name": "Zoom through",
+  "desc": "Scale up into a part of the shot until it fills the frame, then the next shot starts from that.",
+  "piece": "Scale-through over 18 to 36 frames into a dark or bright area, the next shot opens from the same area.",
+  "numbers": [
+    {
+      "v": "18 to 36 frames",
+      "src": "report starting value",
+      "tag": "UNVERIFIED"
+    },
+    {
+      "v": "8 to 15 frames per half",
+      "src": "report starting value",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Into the screen",
+      "ref": "StudioBinder transitions"
+    },
+    {
+      "label": "Hole to the next scene",
+      "ref": "Higgsfield motion presets"
+    },
+    {
+      "label": "Zoom through",
+      "ref": "Keynote Magic Move"
+    }
+  ],
+  "preview": {
+    "kind": "transition",
+    "params": {
+      "kind": "zoom",
+      "frames": 24
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Counts against the transition budget.",
+  "goes": [
+    "whoosh"
+  ],
+  "clashes": {}
+}

@@ -1,0 +1,54 @@
+{
+  "id": "motion-blur",
+  "cat": "light-grade",
+  "name": "Motion blur",
+  "desc": "Directional blur on fast movement, the 180 degree shutter look.",
+  "piece": "180 degree shutter motion blur on fast movement only: exposure 1/48 s at 24 fps.",
+  "numbers": [
+    {
+      "v": "180 degree shutter is 1/48 s at 24 fps",
+      "src": "Videomaker shutter angle",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "480 px/s at 24 fps blurs about 10 px",
+      "src": "computed from shutter angle",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Fast pan",
+      "ref": "StudioBinder"
+    },
+    {
+      "label": "Spin",
+      "ref": "Videomaker shutter angle"
+    },
+    {
+      "label": "Swipe",
+      "ref": "Motionographer"
+    }
+  ],
+  "preview": {
+    "kind": "camera",
+    "params": {
+      "move": "whip",
+      "seconds": 0.4,
+      "ease": "inout",
+      "amount": 60
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "",
+  "goes": [
+    "whip-pan"
+  ],
+  "clashes": {
+    "pencil-boil": "Motion blur fights the hand-drawn line.",
+    "pixel-art": "Motion blur smears the pixel grid.",
+    "smear-frame": "Smear replaces blur. Use one.",
+    "spider-verse-mixed": "This look uses smear, not blur.",
+    "stop-motion": "Stop motion has no blur on the stepped frames."
+  }
+}
