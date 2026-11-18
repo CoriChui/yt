@@ -120,11 +120,11 @@ export function scoreCandidates(doc, { table, outliers = [], tags = [], pitch = 
   const skipped = []
   const seen = new Set()
   for (const c of doc.candidates ?? []) {
-    seen.add(c.family)
+    if (c.family !== undefined) seen.add(c.family)
     // An empty table means the channel has no evidence yet: the family is not checked against it and the row says so.
     const noTable = Object.keys(table.families ?? {}).length === 0
     const fam = noTable ? { lift: null, n: null, signals: {}, note: 'no angle table for this channel' } : table.families?.[c.family]
-    if (!fam) { problems.push(`${c.id}: family "${c.family}" is not in the angle table`); continue }
+    if (!fam) { problems.push(c.family === undefined ? `${c.id}: needs a family from the angle table (${Object.keys(table.families).join(', ')})` : `${c.id}: family "${c.family}" is not in the angle table`); continue }
     if (c.skipped) { skipped.push({ id: c.id, family: c.family, skipped: c.skipped }); continue }
     problems.push(...factProblems(c, { ...refs, momentIds, mode }), ...textProblems(c))
     const notes = []
@@ -141,7 +141,7 @@ export function scoreCandidates(doc, { table, outliers = [], tags = [], pitch = 
       notes.push(`AI as the headline: lift ${table.aiHeadline.lift} (n=${table.aiHeadline.n}), one verdict level down`)
     }
     if (fam.note) notes.push(fam.note)
-    rows.push({ ...c, lift: fam.lift, n: fam.n, signals: fam.signals, verdict, role, aiLift, notes, local: local[c.family] ?? null })
+    rows.push({ ...c, lift: fam.lift, n: fam.n, signals: fam.signals, verdict, role, aiLift, notes, local: c.family === undefined ? null : (local[c.family] ?? null) })
   }
   // The families required are the channel's table keys; an empty table requires none.
   for (const f of Object.keys(table.families ?? {})) if (!seen.has(f)) problems.push(`family "${f}" has no candidate; write one or add { "id", "family": "${f}", "skipped": "why" }`)

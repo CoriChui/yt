@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // yt hook score [--fixture pitch.json] [--candidates file]   check, rank and report hook/candidates.json
+// yt hook families                                          the angle families of this channel's table, one a line (none when the table is empty)
 // yt hook pick <id> --words "<owner's words>" | --clear       record the owner's pick
 // yt hook check [--fixture pitch.json]                       after recording: drop candidates whose planned facts never became moments
 // The agent writes the candidates; this checks and records. See commands/hook.md.
@@ -11,7 +12,7 @@ import { factProblems, pitchRefs, scoreCandidates } from './lib/score.mjs'
 import { renderBrief, renderCandidates, renderCheck } from './lib/report.mjs'
 import { readJson as readJsonThrowing, readMomentIds, readOutliers, readPitch, readTags } from './lib/refs.mjs'
 
-const USAGE = 'usage: yt hook score [--fixture pitch.json] | yt hook pick <id> --words "<owner\'s words>" | yt hook pick --clear | yt hook check [--fixture pitch.json]'
+const USAGE = 'usage: yt hook families | yt hook score [--fixture pitch.json] | yt hook pick <id> --words "<owner\'s words>" | yt hook pick --clear | yt hook check [--fixture pitch.json]'
 
 function fail(msg, code = 1) {
   console.error(`yt hook: ${msg}`)
@@ -138,7 +139,13 @@ function check(args) {
 }
 
 const [sub, ...rest] = process.argv.slice(2)
+function families() {
+  const { config } = project()
+  for (const f of Object.keys(config.hook?.families ?? {})) console.log(f)
+}
+
 if (sub === 'score') score(rest)
+else if (sub === 'families') families()
 else if (sub === 'pick') pick(rest)
 else if (sub === 'check') check(rest)
 else fail(USAGE, 2)

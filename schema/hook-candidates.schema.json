@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "hook/candidates.json",
-  "description": "Hook candidates the agent writes, one or more per angle family, or a skipped reason. yt hook score checks and ranks them.",
+  "description": "Hook candidates the agent writes, one or more per angle family of the channel's table (yt hook families), or a skipped reason. A channel with an empty table has no families: family is then optional. yt hook score checks the family against the table and ranks them.",
   "type": "object",
   "required": ["candidates"],
   "properties": {
@@ -11,7 +11,7 @@
         "oneOf": [
           {
             "type": "object",
-            "required": ["id", "family", "sentence", "facts", "titles", "first20"],
+            "required": ["id", "sentence", "facts", "titles", "first20"],
             "properties": {
               "id": { "type": "string", "minLength": 1 },
               "family": { "$ref": "#/definitions/family" },
@@ -36,7 +36,7 @@
           },
           {
             "type": "object",
-            "required": ["id", "family", "skipped"],
+            "required": ["id", "skipped"],
             "properties": {
               "id": { "type": "string", "minLength": 1 },
               "family": { "$ref": "#/definitions/family" },
@@ -50,6 +50,6 @@
   },
   "additionalProperties": false,
   "definitions": {
-    "family": { "enum": ["mystery", "result-show", "how-to", "warning", "personal-stake"] }
+    "family": { "type": "string", "minLength": 1 }
   }
 }

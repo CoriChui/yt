@@ -170,6 +170,23 @@ test('candidates validate against the schema, skipped ones too', () => {
   assert.notDeepEqual(validate('hook-candidates', { candidates: [{ id: 'c1', family: 'tutorial', sentence: 's', facts: [], titles: ['a'], first20: 'f' }] }), [])
 })
 
+test('a story-channel candidates file with no families validates and scores against an empty table', () => {
+  const doc = { candidates: ['c1', 'c2', 'c3'].map(id => { const { family, ...rest } = cand(id, 'x', `Sentence of ${id}`); return rest }) }
+  assert.deepEqual(validate('hook-candidates', doc), [])
+  assert.deepEqual(validate('hook-candidates', { candidates: [{ id: 'c4', skipped: 'no honest angle' }] }), [])
+  // the build families are no longer the only strings the schema takes
+  assert.deepEqual(validate('hook-candidates', { candidates: [{ id: 'c5', family: 'a-story-angle', skipped: 'none' }] }), [])
+  const { rows, problems } = scoreCandidates(doc, { table: { ...table, families: {} } })
+  assert.deepEqual(problems, [])
+  assert.equal(rows.length, 3)
+})
+
+test('with a table, a candidate that has no family is a problem that lists the families', () => {
+  const { family, ...rest } = cand('c1', 'mystery', 'A sentence')
+  const { problems } = scoreCandidates({ candidates: [rest] }, { table })
+  assert.ok(problems.some(p => /c1: needs a family from the angle table \(mystery/.test(p)), problems.join('; '))
+})
+
 test('an empty angle table skips the family check and says so on the row', () => {
   const empty = { ...table, families: {} }
   const doc = allFamilies()
