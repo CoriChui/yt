@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // yt channel                  the channel of the current video folder (agent-devlog outside one): id and name
 // yt channel list             one line per channel: <id>  <name>  signed in|not signed in  data|no data. No network.
-// yt channel path <key>       one absolute path for the current channel. Keys: profile ideas brand ledger ranks rules scout-config scout-data
+// yt channel path <key>       one absolute path for the current channel. Keys: profile ideas brand ledger ranks rules voice scout-config scout-data
+//                             (voice is the channel's speech format; a channel without a voice.md exits 1)
 //                             (an agent-devlog folder that is still on the old paths gets the old path, and a note on stderr)
 //
 // yt channel report <path>    an idea report path recorded in forecasts.jsonl or video.json (idea.report), as it can be opened now:
@@ -18,6 +19,7 @@
 //
 // "signed in" means the Keychain holds the YouTube token for the channel's account and OWN_CHANNEL_ID is set in
 // channels/<id>/channel.env. The check never reads the token.
+import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -30,7 +32,7 @@ import { channelState } from './lib/state.mjs'
 import { LinkError, applyLink, planLink } from './lib/link.mjs'
 import { MigrateError, applyMigration, describePlan, planMigration } from './lib/migrate.mjs'
 
-const KEYS = { profile: 'profile', ideas: 'ideas', brand: 'brand', ledger: 'ledger', ranks: 'ranks', rules: null, 'scout-config': 'scoutConfig', 'scout-data': 'scoutData' }
+const KEYS = { profile: 'profile', ideas: 'ideas', brand: 'brand', ledger: 'ledger', ranks: 'ranks', rules: null, voice: null, 'scout-config': 'scoutConfig', 'scout-data': 'scoutData' }
 const USAGE = 'usage: yt channel | yt channel list | yt channel path <key> | yt channel report <path> | yt channel link [--apply] <dirs...> | yt channel migrate [agent-devlog] [--apply]'
 
 /** The config of the folder's channel: the video's own config in a video folder, the default channel's elsewhere. */
@@ -64,6 +66,12 @@ export function runChannel(argv, { cwd = process.cwd(), env = process.env, home 
       if (rest.length !== 1 || !Object.hasOwn(KEYS, key)) { err(`yt channel path <key>: keys are ${Object.keys(KEYS).join(' ')}`); return 1 }
       const c = currentConfig({ cwd, env, home, foundationRoot })
       if (key === 'rules') { out(join(foundationRoot, 'channels', c.channel.id, 'rules.md')); return 0 }
+      if (key === 'voice') {
+        const file = join(foundationRoot, 'channels', c.channel.id, 'voice.md')
+        if (!(exists ?? existsSync)(file)) { err(`yt channel path voice: the ${c.channel.id} channel has no voice.md, so it has no speech format`); return 1 }
+        out(file)
+        return 0
+      }
       const paths = channelPaths(c, { foundationRoot, ...fs })
       warnLegacyPaths(paths, err, [KEYS[key]])
       out(paths[KEYS[key]])

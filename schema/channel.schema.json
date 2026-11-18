@@ -155,6 +155,9 @@
     "story": {
       "$ref": "video.schema.json#/properties/story"
     },
+    "speech": {
+      "$ref": "video.schema.json#/properties/speech"
+    },
     "scout": {
       "$ref": "video.schema.json#/properties/scout"
     },

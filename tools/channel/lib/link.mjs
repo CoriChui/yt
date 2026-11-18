@@ -16,6 +16,12 @@ export class LinkError extends Error {
 /** The import line for one channel's rules file. */
 export const rulesImportLine = (foundationRoot, id) => `@${join(foundationRoot, 'channels', id, 'rules.md')}`
 
+/** The import line for one channel's speech format, or null when the channel has no voice.md. */
+export const voiceImportLine = (foundationRoot, id, exists = existsSync) => (exists(join(foundationRoot, 'channels', id, 'voice.md')) ? `@${join(foundationRoot, 'channels', id, 'voice.md')}` : null)
+
+/** True when some line of the instructions text imports channels/<id>/voice.md. */
+export const hasVoiceImport = (text, id) => text.split('\n').some(l => l.startsWith('@') && l.includes(`channels/${id}/voice.md`))
+
 /** True when some line of the instructions text imports channels/<id>/rules.md. */
 export const hasRulesImport = (text, id) => text.split('\n').some(l => l.startsWith('@') && l.includes(`channels/${id}/rules.md`))
 
@@ -39,10 +45,15 @@ export function planLink(videoDirs, { readFile = (f) => readFileSync(f, 'utf8'),
       throw new LinkError(`${dir}: ${e.message}`)
     }
     const text = readFile(file)
-    if (hasRulesImport(text, id)) continue
-    const after = text.split('\n').indexOf(foundationLine)
+    const voice = voiceImportLine(foundationRoot, id, exists)
+    const needRules = !hasRulesImport(text, id)
+    const needVoice = voice !== null && !hasVoiceImport(text, id)
+    if (!needRules && !needVoice) continue
+    const lines = text.split('\n')
+    // the rules line goes under the foundation line; a lone voice line goes under the rules line
+    const after = needRules ? lines.indexOf(foundationLine) : lines.findIndex(l => l.startsWith('@') && l.includes(`channels/${id}/rules.md`))
     if (after < 0) { skip(dir, `no ${foundationLine} line to put the import under`); continue }
-    plan.push({ dir, file, add: rulesImportLine(foundationRoot, id), after })
+    plan.push({ dir, file, add: [...(needRules ? [rulesImportLine(foundationRoot, id)] : []), ...(needVoice ? [voice] : [])].join('\n'), after })
   }
   return plan
 }

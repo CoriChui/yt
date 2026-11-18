@@ -101,3 +101,37 @@ test('runChannel link still exits 0 with nothing to link when every folder alrea
   assert.equal(runChannel(['link', d], { foundationRoot: fr, cwd: d, env: {}, out: (s) => out.push(s), err: () => {} }), 0)
   assert.deepEqual(out, ['nothing to link'])
 })
+
+// A channel with a voice.md also gets its import, under the rules line.
+function foundationWithVoice() {
+  const r = foundation()
+  writeFileSync(join(r, 'channels', 'agent-devlog', 'voice.md'), '# voice\n')
+  return r
+}
+
+test('planLink adds both lines when a channel has a voice.md and neither import is there', () => {
+  const fr = foundationWithVoice()
+  const a = video(null, `@${fr}/AGENTS.md\n@AGENTS.md\n`)
+  const [p] = planLink([a], { foundationRoot: fr })
+  assert.equal(p.add, `@${fr}/channels/agent-devlog/rules.md\n@${fr}/channels/agent-devlog/voice.md`)
+  assert.equal(p.after, 0)
+  applyLink([p])
+  assert.equal(readFileSync(join(a, NAME), 'utf8'), `@${fr}/AGENTS.md\n@${fr}/channels/agent-devlog/rules.md\n@${fr}/channels/agent-devlog/voice.md\n@AGENTS.md\n`)
+  assert.deepEqual(planLink([a], { foundationRoot: fr }), [])
+})
+
+test('planLink adds only the voice line when the rules import is already there', () => {
+  const fr = foundationWithVoice()
+  const a = video(null, `@${fr}/AGENTS.md\n@${fr}/channels/agent-devlog/rules.md\n@AGENTS.md\n`)
+  const [p] = planLink([a], { foundationRoot: fr })
+  assert.equal(p.add, `@${fr}/channels/agent-devlog/voice.md`)
+  assert.equal(p.after, 1)
+  applyLink([p])
+  assert.equal(readFileSync(join(a, NAME), 'utf8'), `@${fr}/AGENTS.md\n@${fr}/channels/agent-devlog/rules.md\n@${fr}/channels/agent-devlog/voice.md\n@AGENTS.md\n`)
+})
+
+test('the story channel has no voice.md, so nothing about voice is planned for it', () => {
+  const fr = foundationWithVoice()
+  const a = video('story', `@${fr}/AGENTS.md\n@${fr}/channels/story/rules.md\n@AGENTS.md\n`)
+  assert.deepEqual(planLink([a], { foundationRoot: fr }), [])
+})

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { checkChannelRulesImport, checkQuotaShares, checkChannelSignin, checkNode, checkPython, checkBinaries, checkPluginEnv, checkGenerated, checkResolve, checkAccessibility, checkShellYt, findParentInstructionFiles, checkParentInstructions, checkBannedWord, checkConfig, trackedNameHits, checkHookProbe, checkWhisperModel, checkSfxLibrary, checkMusicLibrary, checkHyperframes, checkHfTelemetry, checkListener, checkMicPermission, checkGuideVoice, GUIDE_FIX } from '../lib/checks.mjs'
+import { checkChannelRulesImport, checkChannelVoiceImport, checkQuotaShares, checkChannelSignin, checkNode, checkPython, checkBinaries, checkPluginEnv, checkGenerated, checkResolve, checkAccessibility, checkShellYt, findParentInstructionFiles, checkParentInstructions, checkBannedWord, checkConfig, trackedNameHits, checkHookProbe, checkWhisperModel, checkSfxLibrary, checkMusicLibrary, checkHyperframes, checkHfTelemetry, checkListener, checkMicPermission, checkGuideVoice, GUIDE_FIX } from '../lib/checks.mjs'
 
 test('checkNode fails below 22.12', () => {
   assert.equal(checkNode('22.11.0').level, 'fail')
@@ -455,4 +455,18 @@ test('channel-rules-import warns for a story video whose instructions file impor
   assert.equal(checkChannelRulesImport('agent-devlog', only).level, 'warn')
   assert.equal(checkChannelRulesImport('story', '@/f/AGENTS.md\n@/f/channels/agent-devlog/rules.md\n').level, 'warn')
   assert.equal(checkChannelRulesImport('story', null).level, 'warn')
+})
+
+test('channel-voice-import warns when the channel has a voice.md and the instructions do not import it', () => {
+  const has = () => true
+  const none = () => false
+  const w = checkChannelVoiceImport('agent-devlog', '@/f/AGENTS.md\n@/f/channels/agent-devlog/rules.md\n@AGENTS.md\n', { exists: has })
+  assert.equal(w.name, 'channel-voice-import')
+  assert.equal(w.level, 'warn')
+  assert.match(w.detail, /channels\/agent-devlog\/voice\.md/)
+  assert.match(w.fix, /yt channel link/)
+  assert.equal(checkChannelVoiceImport('agent-devlog', '@/f/channels/agent-devlog/voice.md\n', { exists: has }).level, 'ok')
+  assert.equal(checkChannelVoiceImport('story', '@/f/AGENTS.md\n', { exists: none }).level, 'ok')
+  assert.equal(checkChannelVoiceImport('agent-devlog', null, { exists: has }).level, 'warn')
+  assert.equal(checkChannelVoiceImport(undefined, '', { exists: has }).level, 'warn')
 })

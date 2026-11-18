@@ -75,7 +75,7 @@ function score(args) {
   const pitch = loadPitch(config, fixture)
   const outliers = loadOutliers(root)
   const tags = loadTags(root)
-  const { rows, skipped, problems } = scoreCandidates(doc, { table: config.hook, outliers, tags, pitch, momentIds: loadMoments(root, false) })
+  const { rows, skipped, problems } = scoreCandidates(doc, { table: config.hook, outliers, tags, pitch, momentIds: loadMoments(root, false), speech: config.speech })
   if (problems.length) fail(`fix these in the candidates, never by inventing a ref (nothing written):\n${problems.map(p => `  ${p}`).join('\n')}`)
   const meta = { date: new Date().toLocaleDateString('sv'), title: config.title, slug: config.slug, table: config.hook, skipped, rules, cited: doc.rulesApplied }
   mkdirSync(join(root, 'hook'), { recursive: true })

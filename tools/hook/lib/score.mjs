@@ -2,6 +2,7 @@
 // the list (the same family order on every run); the bakeoff judges the
 // sentences. Pure: callers pass in the table, the pitch and the outlier rows.
 import { findBannedWord, findEmDashes } from '../../core/lib/text-rules.mjs'
+import { openingProblems } from '../../core/lib/speech.mjs'
 
 export const FAMILIES = ['mystery', 'result-show', 'how-to', 'warning', 'personal-stake']
 const LEVELS = ['lead', 'maybe', 'title only', 'unproven']
@@ -111,7 +112,7 @@ function textProblems(c) {
 const order = r => (r.verdict === 'context' ? LEVELS.length : LEVELS.indexOf(r.verdict))
 
 // doc: hook/candidates.json. Returns ranked rows, skipped families and problems.
-export function scoreCandidates(doc, { table, outliers = [], tags = [], pitch = null, momentIds = null, mode = 'score' }) {
+export function scoreCandidates(doc, { table, outliers = [], tags = [], pitch = null, momentIds = null, mode = 'score', speech = null }) {
   const refs = pitchRefs(pitch)
   for (const o of outliers) if (o?.id) refs.outlierIds.add(o.id)
   const local = localAngleStats(outliers, tags)
@@ -131,7 +132,10 @@ export function scoreCandidates(doc, { table, outliers = [], tags = [], pitch = 
     let verdict = verdictFor(fam.signals)
     let role = 'stake'
     let aiLift = null
-    if (isMethodQuestion(c.sentence, table.methodPatterns)) {
+    const context = isMethodQuestion(c.sentence, table.methodPatterns)
+    // The channel's speech format (channels/<id>/voice.md). A method question is background for the story, never the hook, so it is not held to it.
+    if (!context) problems.push(...openingProblems(c.sentence, speech?.opening).map(p => `${c.id}: the sentence fails the channel speech format (${p.id}): ${p.detail}`))
+    if (context) {
       role = 'context'
       verdict = 'context'
       notes.push('a method question: context for the story, never the stake')

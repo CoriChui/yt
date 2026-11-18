@@ -115,11 +115,18 @@ test('path for agent-devlog on old paths gives the old path', () => {
   assert.equal(r.out.trim(), join(base, 'brand'))
 })
 
+test('path voice is the channel voice file; a channel without one exits 1 and says so', () => {
+  assert.equal(capture(['path', 'voice']).out.trim(), join(FOUNDATION_ROOT, 'channels', 'agent-devlog', 'voice.md'))
+  const none = capture(['path', 'voice'], { cwd: videoFolder('story') })
+  assert.equal(none.code, 1)
+  assert.match(none.err, /no voice\.md/)
+})
+
 test('path with an unknown key exits 1 and lists the keys; every named key resolves', () => {
   const r = capture(['path', 'nope'])
   assert.equal(r.code, 1)
-  assert.match(r.err, /profile ideas brand ledger ranks rules scout-config scout-data/)
-  for (const key of ['profile', 'ideas', 'brand', 'ledger', 'ranks', 'rules', 'scout-config', 'scout-data']) {
+  assert.match(r.err, /profile ideas brand ledger ranks rules voice scout-config scout-data/)
+  for (const key of ['profile', 'ideas', 'brand', 'ledger', 'ranks', 'rules', 'voice', 'scout-config', 'scout-data']) {
     const k = capture(['path', key])
     assert.equal(k.code, 0, key)
     assert.match(k.out.trim(), /^\//, key)

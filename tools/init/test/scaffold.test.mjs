@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { slugify, planScaffold, conflicts, excludeWith } from '../lib/scaffold.mjs'
-import { rtPaths } from '../../core/lib/foundation.mjs'
+import { FOUNDATION_ROOT, rtPaths } from '../../core/lib/foundation.mjs'
 import { validate } from '../../core/lib/validate.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -161,4 +161,11 @@ test('a new video.json requires candidates', () => {
   const vj = JSON.parse(planScaffold(base).files.find(f => f.path === '/v/timer/video.json').content)
   assert.equal(vj.candidatesRequired, true)
   assert.deepEqual(validate('video', vj), [])
+})
+
+test('a channel with a voice.md gets its import after the rules; one without gets none', () => {
+  const real = planScaffold({ ...base, foundationRoot: FOUNDATION_ROOT }).files.find(f => f.path === '/v/timer/RT.md').content
+  assert.equal(real, `@${FOUNDATION_ROOT}/AGENTS.md\n@${FOUNDATION_ROOT}/channels/agent-devlog/rules.md\n@${FOUNDATION_ROOT}/channels/agent-devlog/voice.md\n@AGENTS.md\n`)
+  const story = planScaffold({ ...base, foundationRoot: FOUNDATION_ROOT, channel: 'story' }).files.find(f => f.path === '/v/timer/RT.md').content
+  assert.equal(story.includes('voice.md'), false)
 })

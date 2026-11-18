@@ -153,3 +153,61 @@ test('yt hook families prints the channel table one family a line, and nothing f
   assert.equal(s.status, 0, s.stderr)
   assert.equal(s.stdout.trim(), '')
 })
+
+// The channel's speech format: Agent Devlog refuses a hook that opens wrong; nothing is written.
+test('score refuses a hook with a greeting and writes nothing', () => {
+  const dir = sampleCopy()
+  const doc = candidates(dir)
+  doc.candidates[1].sentence = 'Hey guys, this timer was built by an agent from one page, and here it is ringing.'
+  saveCandidates(dir, doc)
+  const r = score(dir)
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /c2/)
+  assert.match(r.stderr, /greeting/)
+  assert.equal(existsSync(join(dir, 'hook', 'candidates.md')), false)
+})
+
+test('score refuses each opening fault by name', () => {
+  const faults = {
+    'question-first': 'Can an agent build a timer from one page? Here it is ringing.',
+    'banned-phrase': 'In this video an agent builds a timer from one page, and here it is ringing.',
+    'reaction-word': 'Bro, an agent built this timer from one page, and here it is ringing.',
+    'too-many-words': Array.from({ length: 70 }, () => 'timer').join(' ') + '.',
+  }
+  for (const [id, sentence] of Object.entries(faults)) {
+    const dir = sampleCopy()
+    const doc = candidates(dir)
+    doc.candidates[1].sentence = sentence
+    saveCandidates(dir, doc)
+    const r = score(dir)
+    assert.equal(r.status, 1, id)
+    assert.match(r.stderr, new RegExp(id), id)
+  }
+})
+
+test('a method question scored as context is not refused for its question', () => {
+  const dir = sampleCopy()
+  const r = score(dir)
+  assert.equal(r.status, 0, r.stderr)
+  assert.match(readFileSync(join(dir, 'hook', 'candidates.md'), 'utf8'), /c4/)
+})
+
+test('the model hook cant-park passes score on Agent Devlog', () => {
+  const dir = sampleCopy()
+  const doc = candidates(dir)
+  doc.candidates[1].sentence = 'I\'ve never built a city. I can barely park a car. So I typed one sentence into an AI, "build a GTA 6-style city", and it built me this. Streets, towers, [real detail]. I\'m driving it right now. Next round, the sentence gets harder. Then harder. Let\'s see where it gives out.'
+  saveCandidates(dir, doc)
+  const r = score(dir)
+  assert.equal(r.status, 0, r.stderr)
+})
+
+test('the story channel is not held to the speech format', () => {
+  const dir = sampleCopy()
+  const vj = JSON.parse(readFileSync(join(dir, 'video.json'), 'utf8'))
+  writeFileSync(join(dir, 'video.json'), JSON.stringify({ ...vj, channel: 'story' }))
+  const doc = candidates(dir)
+  doc.candidates[1].sentence = 'Hey guys, in this video, bro.'
+  saveCandidates(dir, doc)
+  const r = score(dir)
+  assert.equal(r.status, 0, r.stderr)
+})

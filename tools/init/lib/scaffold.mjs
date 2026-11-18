@@ -1,6 +1,6 @@
 // Plans the files and folders of a new video folder. Pure: applying the plan is
 // the CLI's job, and it never overwrites anything.
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { DEFAULT_CHANNEL } from '../../core/lib/channel.mjs'
 import { FOUNDATION_ROOT } from '../../core/lib/foundation.mjs'
@@ -25,6 +25,12 @@ function template(name) {
   return readFileSync(join(FOUNDATION_ROOT, 'templates', 'project', name), 'utf8')
 }
 
+// The channel's speech format, for a channel that has one (channels/<id>/voice.md). The story channel has none.
+function voiceLine(foundationRoot, channel) {
+  const file = join(foundationRoot, 'channels', channel, 'voice.md')
+  return existsSync(file) ? `@${file}\n` : ''
+}
+
 export function planScaffold({ dir, slug, pitch, foundationRoot, instructionsFileName, outputBase, ideaReport, channel = DEFAULT_CHANNEL }) {
   const values = {
     slug,
@@ -40,7 +46,7 @@ export function planScaffold({ dir, slug, pitch, foundationRoot, instructionsFil
     { path: join(dir, 'video.json'), content: JSON.stringify(video, null, 2) + '\n' },
     ...TEMPLATES.map(t => ({ path: join(dir, t), content: fill(template(t), values) })),
     { path: join(dir, '.gitignore'), content: template('gitignore') },
-    { path: join(dir, instructionsFileName), content: `@${join(foundationRoot, 'AGENTS.md')}\n@${join(foundationRoot, 'channels', channel, 'rules.md')}\n@AGENTS.md\n` },
+    { path: join(dir, instructionsFileName), content: `@${join(foundationRoot, 'AGENTS.md')}\n@${join(foundationRoot, 'channels', channel, 'rules.md')}\n${voiceLine(foundationRoot, channel)}@AGENTS.md\n` },
   ]
   const dirs = [...STAGE_DIRS.map(d => join(dir, d)), join(outputBase, slug, 'state')]
   return { files, dirs }
