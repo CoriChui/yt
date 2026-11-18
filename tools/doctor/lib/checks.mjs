@@ -115,7 +115,8 @@ export function checkChannelRulesImport(id, instructionsText) {
 export function checkBannedWord(repoDirs, gitGrep) {
   const hits = repoDirs.flatMap(dir => gitGrep(dir).split('\n').filter(Boolean).map(l => `${dir}: ${l.split(':').slice(0, 2).join(':')}`))
   if (!hits.length) return ok('outward text', 'the runtime name appears nowhere tracked')
-  return fail('outward text', hits.slice(0, 5).join('; '), 'remove the word from those files before committing')
+  const more = hits.length > 5 ? ` (+${hits.length - 5} more)` : ''
+  return fail('outward text', hits.slice(0, 5).join('; ') + more, 'remove the word from those files before committing')
 }
 
 export function checkConfig(errors) {

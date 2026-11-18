@@ -67,6 +67,16 @@ test('a parent instructions file inside the video folder\'s own repo only warns;
   assert.equal(checkParentInstructions('/a/b', 'RT.md', p => p === '/a/RT.md', null).level, 'fail', 'no repo')
 })
 
+test('checkBannedWord shows the first 5 hits and counts the rest, so a 6th hit is never silent', () => {
+  const lines = Array.from({ length: 8 }, (_, i) => `f${i}.md:${i + 1}:x`).join('\n')
+  const c = checkBannedWord(['/r'], () => lines)
+  assert.equal(c.level, 'fail')
+  assert.match(c.detail, /f4\.md:5/)
+  assert.doesNotMatch(c.detail, /f5\.md/)
+  assert.match(c.detail, /\+3 more/)
+  assert.doesNotMatch(checkBannedWord(['/r'], () => 'a.md:1:x').detail, /more/)
+})
+
 test('checkBannedWord fails with file and line', () => {
   const grep = dir => (dir === '/r' ? 'docs/a.md:3:some text\n' : '')
   const c = checkBannedWord(['/r', '/v'], grep)
