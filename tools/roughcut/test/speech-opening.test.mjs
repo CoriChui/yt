@@ -24,14 +24,14 @@ test('speech-opening is a known story rule id', () => {
   assert.ok(STORY_RULES.includes('speech-opening'))
 })
 
-test('Agent Devlog: a greeting in the first beat is an error that names the beat and the problem', () => {
+test('Agent Devlog: a greeting in the first beat is a warning that names the beat and the problem', () => {
   const dir = video()
   try {
     const { config } = loadConfig(dir)
     const r = analyzeStory(cutWith('Hey guys, I built a city.'), storyOptions(config))
     const h = hits(r)
     assert.equal(h.length, 1)
-    assert.equal(h[0].level, 'error')
+    assert.equal(h[0].level, 'warn')
     assert.match(h[0].detail, /greeting/)
     assert.equal(h[0].beats[0].n, 1)
   } finally { fs.rmSync(dir, { recursive: true, force: true }) }
@@ -47,27 +47,40 @@ test('Agent Devlog: a clean opening raises nothing, and a greeting after the win
   } finally { fs.rmSync(dir, { recursive: true, force: true }) }
 })
 
-test('Agent Devlog: a reaction word, a question first and a banned phrase are each named', () => {
+test("Agent Devlog: the owner's spoken sample raises no speech warning", () => {
   const dir = video()
   try {
     const { config } = loadConfig(dir)
-    const detail = (text) => hits(analyzeStory(cutWith(text), storyOptions(config))).map((h) => h.detail).join(' | ')
-    assert.match(detail('Bro, I built a city.'), /reaction-word/)
-    assert.match(detail('Can AI build a city? I tried.'), /question-first/)
-    assert.match(detail('In this video I build a city.'), /banned-phrase/)
+    const sample = "Honestly, I've never built a city so it seemed an interesting idea for me to see what I can do with AI like building a GTA six style city and it actually built the whole city just from one prompt I mean look at all these streets towers all the details it looks really nice especially the helicopter station right there and we can also drive in the city so I'm driving it right now look and just look at all the textures it's crazy how AI can handle all this so let's try to build an even more beautiful city and see when it gets stuck."
+    const r = analyzeStory(cutWith(sample), storyOptions(config))
+    assert.deepEqual(hits(r), [])
+    assert.deepEqual(later(r), [])
   } finally { fs.rmSync(dir, { recursive: true, force: true }) }
 })
 
-test('Agent Devlog: too many words in the window is an error; a beat that runs past the window counts only its share', () => {
+test('Agent Devlog: a subscribe ask, "in this video" and a sponsor mention are each named as warnings', () => {
+  const dir = video()
+  try {
+    const { config } = loadConfig(dir)
+    const found = (text) => hits(analyzeStory(cutWith(text), storyOptions(config)))
+    assert.match(found('Like and subscribe, I built a city.')[0].detail, /subscribe/)
+    assert.match(found('In this video I build a city.')[0].detail, /in-this-video/)
+    assert.match(found('This video is sponsored by a tool. I built a city.')[0].detail, /sponsor/)
+    for (const f of found('In this video I build a city.')) assert.equal(f.level, 'warn')
+  } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('Agent Devlog: reaction words, a question first and a long word count raise nothing; a very long first line warns', () => {
   const dir = video()
   try {
     const { config } = loadConfig(dir)
     const words = (n) => Array.from({ length: n }, () => 'word').join(' ') + '.'
-    // 80 words in a 10 s beat that starts at 0: all 80 inside the 20 s window
-    assert.match(hits(analyzeStory(cutWith(words(80)), storyOptions(config)))[0].detail, /too-many-words/)
-    // the same 80 words spread over a 40 s beat: half fall inside the window, 40 <= 66
-    const slow = { story: cutWith('x').story, beats: [beat({ label: 'a', dur: 40, voice: words(80), goal: true, peak: 'reveal' })] }
-    assert.deepEqual(hits(analyzeStory(slow, storyOptions(config))), [])
+    assert.deepEqual(hits(analyzeStory(cutWith('Bro, wait, can AI build a city? I tried.'), storyOptions(config))), [])
+    assert.deepEqual(hits(analyzeStory(cutWith(words(80)), storyOptions(config))), [])
+    const r = hits(analyzeStory(cutWith(words(200)), storyOptions(config)))
+    assert.equal(r.length, 1)
+    assert.equal(r[0].level, 'warn')
+    assert.match(r[0].detail, /long-opening/)
   } finally { fs.rmSync(dir, { recursive: true, force: true }) }
 })
 
@@ -81,7 +94,7 @@ test('the story channel and a config with no speech section get no speech-openin
   assert.deepEqual(hits(analyzeStory(cutWith('Hey guys, in this video, bro?'), {})), [])
 })
 
-// Owner pick 2026-11-18: banned phrases stay an error in the opening and become a warning in the rest of the script.
+// Owner pick 2026-11-18: stock phrases after the opening window are a warning.
 const later = (result) => result.findings.filter((f) => f.rule === 'speech-banned')
 
 test('speech-banned is a known story rule id', () => {
@@ -101,16 +114,6 @@ test('Agent Devlog: a banned phrase after the opening window is a warning that n
     assert.match(w[0].detail, /the result\?/i)
     assert.equal(w[0].beats[0].n, 2)
     assert.deepEqual(hits(r), [])
-  } finally { fs.rmSync(dir, { recursive: true, force: true }) }
-})
-
-test('Agent Devlog: a banned phrase inside the window stays an opening error, not a second warning', () => {
-  const dir = video()
-  try {
-    const { config } = loadConfig(dir)
-    const r = analyzeStory(cutWith('In this video I build a city.'), storyOptions(config))
-    assert.equal(hits(r).length, 1)
-    assert.deepEqual(later(r), [])
   } finally { fs.rmSync(dir, { recursive: true, force: true }) }
 })
 
