@@ -198,6 +198,12 @@ export function planMigration(id, { config, foundationRoot, stat = lstatSync } =
   const env = planEnv(foundationRoot, problems)
   if (existsSync(join(dirname(env.to), '.channel.env.migrating'))) problems.push(`an earlier run left ${join(dirname(env.to), '.channel.env.migrating')}: look at it and remove it by hand`)
   const sd = moves.find((m) => m.key === 'scout-data')
+  // run from a checkout that has no scout data (a worktree), the other moves would take ideas, brand, ledger and ranks out
+  // from under the checkout that does have it: refuse before anything moves
+  const dbThere = existsSync(join(olds.scoutData, 'scout.db')) || existsSync(join(news.scoutData, 'scout.db'))
+  if (!dbThere && (moves.some((m) => m.status === 'move') || env.status === 'move' || env.comment.length)) {
+    problems.push(`scout.db is not at ${olds.scoutData} or ${news.scoutData}, so this is not the checkout that holds scout/data (looked in the foundation at ${foundationRoot}). Run it from the checkout that holds scout/data, after the merge to main`)
+  }
   const sideFiles = sd && sd.status === 'move' ? emptySideFiles(sd.from) : []
   return { id, base: config.paths.outputBase, foundationRoot, moves, env, leftovers, problems, sideFiles }
 }

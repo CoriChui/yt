@@ -70,8 +70,13 @@ export function runChannel(argv, { cwd = process.cwd(), env = process.env, home 
       const apply = rest.includes('--apply')
       const dirs = rest.filter(a => a !== '--apply')
       if (!dirs.length || dirs.some(d => d.startsWith('--'))) { err(USAGE); return 1 }
-      const plan = planLink(dirs.map(d => resolve(cwd, d)), { foundationRoot, skip: (d, why) => err(`skipped ${d}: ${why}`) })
+      let skipped = 0
+      const plan = planLink(dirs.map(d => resolve(cwd, d)), { foundationRoot, skip: (d, why) => { skipped++; err(`skipped ${d}: ${why}`) } })
       for (const p of plan) out(`${apply ? 'add' : 'would add'} to ${p.file}: ${p.add}`)
+      if (!plan.length && skipped === dirs.length) {
+        err(`yt channel link: none found under ${foundationRoot}: no folder has a video.json, an instructions file and an @${join(foundationRoot, 'AGENTS.md')} line. Run it from the checkout the video folders import from (main)`)
+        return 1
+      }
       if (!plan.length) out('nothing to link')
       else if (apply) applyLink(plan)
       else out('run again with --apply to write these files')

@@ -617,3 +617,23 @@ test('a side file that vanishes between the look and the stat counts as not ther
   const denied = () => { throw Object.assign(new Error('no'), { code: 'EACCES' }) }
   assert.throws(() => sizeIfThere('/x/scout.db-wal', denied), /no/)
 })
+
+test('migrate refuses, before anything moves, when scout.db is not in this checkout but other items would move', () => {
+  const w = world()
+  rmSync(join(w.data, 'scout.db'))
+  rmSync(join(w.fr, 'scout', '.env'))
+  const before = snapshot(w.fr, w.home)
+  const p = plan(w)
+  assert.equal(p.problems.length, 1)
+  assert.match(p.problems[0], new RegExp(w.fr.replaceAll('/', '\\/')))
+  assert.match(p.problems[0], /checkout that holds scout\/data/)
+  assert.throws(() => apply(p), /refused: scout\.db is not at/)
+  assert.deepEqual(snapshot(w.fr, w.home), before, 'a refused run moved something')
+})
+
+test('migrate does not refuse for a missing scout.db when it was already moved to the new place', () => {
+  const w = world()
+  apply(plan(w))
+  const p = plan(w)
+  assert.deepEqual(p.problems, [])
+})

@@ -83,3 +83,21 @@ test('runChannel link without --apply prints the plan and writes nothing; --appl
   assert.match(err, /nope/)
   assert.equal(runChannel(['link'], io), 1)
 })
+
+test('runChannel link exits 1 and says why when every folder is skipped', () => {
+  const fr = foundation()
+  const d = video(null, `@/elsewhere/AGENTS.md\n@AGENTS.md\n`)
+  const out = [], err = []
+  const code = runChannel(['link', d], { foundationRoot: fr, cwd: d, env: {}, out: (s) => out.push(s), err: (s) => err.push(s) })
+  assert.equal(code, 1)
+  assert.ok(err.some((l) => l.includes(`none found under ${fr}`)), err.join('\n'))
+  assert.equal(out.includes('nothing to link'), false)
+})
+
+test('runChannel link still exits 0 with nothing to link when every folder already has the import', () => {
+  const fr = foundation()
+  const d = video(null, `@${fr}/AGENTS.md\n@${fr}/channels/agent-devlog/rules.md\n@AGENTS.md\n`)
+  const out = []
+  assert.equal(runChannel(['link', d], { foundationRoot: fr, cwd: d, env: {}, out: (s) => out.push(s), err: () => {} }), 0)
+  assert.deepEqual(out, ['nothing to link'])
+})
