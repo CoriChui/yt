@@ -1,0 +1,34 @@
+{
+  "id": "upload-bitrate-target",
+  "cat": "light-grade",
+  "name": "Upload bitrate target",
+  "desc": "The bitrate to export at so screen text stays crisp after YouTube re-encodes.",
+  "piece": "1080p at 8 Mbps, 4K at 35 to 45 Mbps.",
+  "numbers": [
+    {
+      "v": "1080p 8 Mbps, 4K 35 to 45 Mbps",
+      "src": "YouTube help, recommended upload encoding settings (support.google.com/youtube/answer/1722171), via summary",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Recommended upload settings",
+      "ref": "YouTube help"
+    }
+  ],
+  "preview": {
+    "kind": "screen",
+    "params": {
+      "scene": "bitrate",
+      "ms": 800
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [],
+  "clashes": {},
+  "tags": [
+    "screen"
+  ]
+}

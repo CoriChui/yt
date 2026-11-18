@@ -1,0 +1,42 @@
+{
+  "id": "motion-comic",
+  "cat": "style",
+  "name": "Motion comic",
+  "desc": "Comic panels expanded into shots, with voice and music over a slow push.",
+  "piece": "Motion comic, panels as shots, slow push-in per panel, 2 to 5 seconds each.",
+  "numbers": [
+    {
+      "v": "panels expand to shots and add voice and music",
+      "src": "Wikipedia, Motion comic",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "2 to 5 second shots with a slow push-in",
+      "src": "research report, unverified",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Motion comic",
+      "ref": "en.wikipedia.org/wiki/Motion_comic"
+    }
+  ],
+  "preview": {
+    "kind": "swatch",
+    "params": {
+      "colors": [
+        "#f7f1e1",
+        "#1c1c1c",
+        "#d33f49"
+      ],
+      "pattern": "grid"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "dolly-in"
+  ],
+  "clashes": {}
+}

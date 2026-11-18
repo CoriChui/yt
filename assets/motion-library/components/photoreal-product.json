@@ -1,0 +1,37 @@
+{
+  "id": "photoreal-product",
+  "cat": "style",
+  "name": "Photoreal product turntable",
+  "desc": "A product rendered like a studio shot, turning slowly on a seamless ground.",
+  "piece": "Photoreal product render, studio softbox light, turntable 360 degrees in 6 to 12 seconds.",
+  "numbers": [
+    {
+      "v": "turntable 360 degrees in 6 to 12 seconds",
+      "src": "research report starting values",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Photoreal product",
+      "ref": "research report, 3D styles"
+    }
+  ],
+  "preview": {
+    "kind": "grade",
+    "params": {
+      "saturation": 1,
+      "contrast": 1.1,
+      "tint": null,
+      "grain": 0,
+      "vignette": 0.2,
+      "halation": 0.1
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "85mm-portrait"
+  ],
+  "clashes": {}
+}

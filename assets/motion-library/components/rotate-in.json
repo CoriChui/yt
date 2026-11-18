@@ -1,0 +1,61 @@
+{
+  "id": "rotate-in",
+  "cat": "animation",
+  "name": "Rotate in",
+  "desc": "The element turns into place around its centre, an edge, a corner or an axis while it fades in.",
+  "piece": "The element turns into place around its centre and fades up over 0.5 s.",
+  "numbers": [
+    {
+      "v": "13 animations in the group",
+      "src": "Animista play/entrances",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Category default 0.5 s, easeOutQuad (the group's own default may differ)",
+      "src": "Animista play/entrances data-options of the first animation",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animista rotate-in",
+      "ref": "animista.net/play/entrances"
+    },
+    {
+      "label": "animate.css rotating",
+      "ref": "animate.style"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "rotate",
+      "mode": "in",
+      "ms": 500,
+      "amount": 180,
+      "dir": "center",
+      "fade": true
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "hold-still"
+  ],
+  "clashes": {},
+  "variants": [
+    "rotate-in-center",
+    "rotate-in-top",
+    "rotate-in-tr",
+    "rotate-in-right",
+    "rotate-in-br",
+    "rotate-in-bottom",
+    "rotate-in-bl",
+    "rotate-in-left",
+    "rotate-in-tl",
+    "rotate-in-hor",
+    "rotate-in-ver",
+    "rotate-in-diag-1",
+    "rotate-in-diag-2"
+  ]
+}

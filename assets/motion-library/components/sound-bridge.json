@@ -1,0 +1,43 @@
+{
+  "id": "sound-bridge",
+  "cat": "sound",
+  "name": "Sound bridge",
+  "desc": "One sound runs across the cut so two shots feel like one beat.",
+  "piece": "A sound carries across the cut from one shot into the next.",
+  "numbers": [
+    {
+      "v": "sound bridge is a match-cut type",
+      "src": "StudioBinder, types of editing transitions",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "J or L offsets 3 to 5 up to 3 to 12 frames in vendor blogs, no fixed number",
+      "src": "research report",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Types of editing transitions",
+      "ref": "studiobinder.com/blog/types-of-editing-transitions-in-film"
+    }
+  ],
+  "preview": {
+    "kind": "sound",
+    "params": {
+      "shape": "tone",
+      "cues": [
+        0.9
+      ],
+      "db": -18
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "j-cut",
+    "l-cut",
+    "match-cut"
+  ],
+  "clashes": {}
+}

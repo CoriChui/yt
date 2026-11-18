@@ -23,6 +23,10 @@
     {
       "label": "Ping",
       "ref": "Animista pulsate"
+    },
+    {
+      "label": "Animista pulsate group (4 animations)",
+      "ref": "animista.net/play/attention"
     }
   ],
   "preview": {
@@ -37,5 +41,12 @@
   "rule": "warn",
   "ruleNote": "Looped pulses are idle motion. Play it once.",
   "goes": [],
-  "clashes": {}
+  "clashes": {},
+  "variants": [
+    "heartbeat",
+    "pulsate-bck",
+    "pulsate-fwd",
+    "ping",
+    "animate.css pulse, heartBeat"
+  ]
 }

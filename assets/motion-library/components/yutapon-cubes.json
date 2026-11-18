@@ -1,0 +1,35 @@
+{
+  "id": "yutapon-cubes",
+  "cat": "style",
+  "name": "Yutapon cubes",
+  "desc": "Debris and effects drawn as simple cuboids.",
+  "piece": "Yutapon cubes, debris as simple stacked cuboids.",
+  "numbers": [
+    {
+      "v": "258 posts tagged yutapon_cubes",
+      "src": "Sakugabooru tag list",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "yutapon_cubes",
+      "ref": "sakugabooru.com/wiki"
+    }
+  ],
+  "preview": {
+    "kind": "swatch",
+    "params": {
+      "colors": [
+        "#e8e4dc",
+        "#2d2d2d",
+        "#c0392b"
+      ],
+      "pattern": "grid"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [],
+  "clashes": {}
+}

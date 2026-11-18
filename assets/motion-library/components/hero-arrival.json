@@ -1,0 +1,48 @@
+{
+  "id": "hero-arrival",
+  "cat": "animation",
+  "name": "Hero arrival",
+  "desc": "The key element arrives on a long tail: it covers most of the distance fast and takes its time to settle.",
+  "piece": "Hero element arrives in 0.5 to 0.8 s, expo.out or power4.out, then holds still.",
+  "numbers": [
+    {
+      "v": "hero arrival 500 to 800 ms, expo.out or power4.out (video only)",
+      "src": "merged token proposal in the research report",
+      "tag": "OPINION"
+    },
+    {
+      "v": "fast moves 0.3 to 0.6 s, arrivals on a long tail",
+      "src": "HyperFrames motion.md (authors measured their own films, not independently checked)",
+      "tag": "OPINION"
+    },
+    {
+      "v": "the same power2.out at 0.5 s on everything feels generated",
+      "src": "HyperFrames motion.md",
+      "tag": "OPINION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "HyperFrames motion reference",
+      "ref": "github.com/heygen-com/hyperframes skills/hyperframes/references/motion.md"
+    },
+    {
+      "label": "Sculpting Software Animation",
+      "ref": "Pasquale D'Silva, medium.com/@pasql"
+    }
+  ],
+  "preview": {
+    "kind": "enter",
+    "params": {
+      "kind": "fade",
+      "ms": 650,
+      "from": 40
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "hold-still"
+  ],
+  "clashes": {}
+}

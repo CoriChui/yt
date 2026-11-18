@@ -1,0 +1,48 @@
+{
+  "id": "bounce-attention",
+  "cat": "animation",
+  "name": "Bounce",
+  "desc": "The element hops and lands with a small squash, upward, downward or sideways.",
+  "piece": "The element hops once and lands with a small squash.",
+  "numbers": [
+    {
+      "v": "4 animations in the group",
+      "src": "Animista play/attention",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Category default 0.3 s, linear, infinite (the group's own default may differ)",
+      "src": "Animista play/attention data-options of the first animation",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animista bounce",
+      "ref": "animista.net/play/attention"
+    },
+    {
+      "label": "animate.css bounce (attention seekers)",
+      "ref": "animate.style"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "squash",
+      "mode": "loop",
+      "ms": 700,
+      "amount": 0
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "A bounce reads playful. Use it once, on the one element that earns it.",
+  "goes": [],
+  "clashes": {},
+  "variants": [
+    "bounce-top",
+    "bounce-bottom",
+    "bounce-left",
+    "bounce-right"
+  ]
+}

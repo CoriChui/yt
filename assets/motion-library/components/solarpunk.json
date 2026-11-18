@@ -1,0 +1,36 @@
+{
+  "id": "solarpunk",
+  "cat": "style",
+  "name": "Solarpunk",
+  "desc": "Greenery on buildings, visible renewable energy, Art Nouveau curves and soft greens and browns.",
+  "piece": "Solarpunk, green rooftops, solar panels, Art Nouveau curves, soft greens and warm browns.",
+  "numbers": [
+    {
+      "v": "greenery on buildings, visible renewables, Art Nouveau, soft greens and browns",
+      "src": "Aesthetics Wiki, Solarpunk",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Solarpunk",
+      "ref": "aesthetics.fandom.com/wiki/Solarpunk"
+    }
+  ],
+  "preview": {
+    "kind": "swatch",
+    "params": {
+      "colors": [
+        "#f3f0d7",
+        "#7fb069",
+        "#d4a373",
+        "#2d6a4f"
+      ],
+      "pattern": "circles"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [],
+  "clashes": {}
+}

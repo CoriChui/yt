@@ -1,0 +1,37 @@
+{
+  "id": "hand-tinted-cinema",
+  "cat": "style",
+  "name": "Hand-tinted early cinema",
+  "desc": "Black and white film with colour painted on by hand, frame by frame, slightly off the lines.",
+  "piece": "Hand-tinted early cinema, black and white film with hand-painted colour, flicker.",
+  "numbers": [
+    {
+      "v": "named, no traits read",
+      "src": "research report, drawn and print forms",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Hand-tinted early cinema",
+      "ref": "research report, extra drawn and print forms"
+    }
+  ],
+  "preview": {
+    "kind": "grade",
+    "params": {
+      "saturation": 0.6,
+      "contrast": 1.15,
+      "tint": "#d98f6f",
+      "grain": 0.5,
+      "vignette": 0.4,
+      "halation": 0
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "film-grain"
+  ],
+  "clashes": {}
+}

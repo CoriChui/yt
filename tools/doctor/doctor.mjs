@@ -18,7 +18,7 @@ import { musicLibrary, musicSources } from '../audio/lib/music-library.mjs'
 import { probePaths } from '../roughcut/lib/probe-music.mjs'
 import { reach } from '../obs/lib/reach.mjs'
 import { checkEngine, hfConfigFile } from '../motion/lib/hf.mjs'
-import { libraryDir, loadCatalog, loadRecipes } from '../motion/lib/library/catalog.mjs'
+import { SCREEN_TAG, libraryDir, loadCatalog, loadRecipes } from '../motion/lib/library/catalog.mjs'
 import { createHash } from 'node:crypto'
 import { expandHome } from '../core/lib/project.mjs'
 import { listenBinary, listenState, micStatus } from '../voice/lib/listener.mjs'
@@ -116,7 +116,7 @@ function motionLibraryCheck() {
   const dir = libraryDir()
   const cat = loadCatalog(dir)
   const rec = loadRecipes(dir, new Set(cat.components.map(c => c.id)))
-  return checkMotionLibrary([...cat.problems, ...rec.problems], { components: cat.components.length, recipes: rec.recipes.length })
+  return checkMotionLibrary([...cat.problems, ...rec.problems], { components: cat.components.length, recipes: rec.recipes.length, screen: cat.components.filter(c => c.tags.includes(SCREEN_TAG)).length })
 }
 
 // open bug reports: an unreadable queue folder counts as none, the doctor never fails on it

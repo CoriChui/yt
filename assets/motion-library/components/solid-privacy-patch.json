@@ -1,0 +1,42 @@
+{
+  "id": "solid-privacy-patch",
+  "cat": "animation",
+  "name": "Solid privacy patch",
+  "desc": "A flat, opaque patch in the surrounding colour covers private text and is burned into the frames.",
+  "piece": "Opaque flat patch in the surrounding colour, burned in, tracked if the text scrolls.",
+  "numbers": [
+    {
+      "v": "opaque, flat, surrounding colour, burned into the frames, tracked if the text scrolls",
+      "src": "Bishop Fox, unredacter (bishopfox.com/blog/unredacter-winner); Positive Security, video depixelation (positive.security/blog/video-depixelation)",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Why blur and pixelate fail",
+      "ref": "Bishop Fox"
+    },
+    {
+      "label": "Video depixelation",
+      "ref": "Positive Security"
+    }
+  ],
+  "preview": {
+    "kind": "screen",
+    "params": {
+      "scene": "patch",
+      "ms": 400
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "The privacy rule. Cap and Openscreen offer only blur or pixelate, so this patch is built outside those tools.",
+  "goes": [
+    "terminal-screen"
+  ],
+  "clashes": {
+    "blur-pixelate-mask": "Blur is readable. Use the solid patch."
+  },
+  "tags": [
+    "screen"
+  ]
+}

@@ -28,6 +28,10 @@
     {
       "label": "Dialog close",
       "ref": "SAP Fiori, 50 ms"
+    },
+    {
+      "label": "Animista fade-out group (11 animations)",
+      "ref": "animista.net/play/exits"
     }
   ],
   "preview": {
@@ -43,5 +47,19 @@
   "goes": [
     "fade-up"
   ],
-  "clashes": {}
+  "clashes": {},
+  "variants": [
+    "fade-out",
+    "fade-out-bck",
+    "fade-out-fwd",
+    "fade-out-top",
+    "fade-out-tr",
+    "fade-out-right",
+    "fade-out-br",
+    "fade-out-bottom",
+    "fade-out-bl",
+    "fade-out-left",
+    "fade-out-tl",
+    "animate.css fading"
+  ]
 }

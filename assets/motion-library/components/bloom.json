@@ -1,0 +1,39 @@
+{
+  "id": "bloom",
+  "cat": "light-grade",
+  "name": "Bloom",
+  "desc": "Bright areas glow softly into the dark around them, unlike halation, which is a red-orange edge.",
+  "piece": "Soft bloom around the brightest highlights.",
+  "numbers": [
+    {
+      "v": "bloom has its own profiles",
+      "src": "Dehancer",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Film grain, halation and bloom in Resolve",
+      "ref": "ypresets.com film-grain-halation-bloom-davinci-resolve-free"
+    }
+  ],
+  "preview": {
+    "kind": "grade",
+    "params": {
+      "saturation": 1,
+      "contrast": 1,
+      "tint": null,
+      "grain": 0,
+      "vignette": 0,
+      "halation": 0.5
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "halation"
+  ],
+  "clashes": {
+    "halation": "Bloom and halation both glow. Use one."
+  }
+}

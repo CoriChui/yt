@@ -1,0 +1,44 @@
+{
+  "id": "key-fill-4-1",
+  "cat": "light-grade",
+  "name": "Key and fill 4:1",
+  "desc": "Two stops between key and fill. Strong shadows, the look of fashion and drama.",
+  "piece": "Key to fill 4:1, two stops, strong modelling, defined shadows.",
+  "numbers": [
+    {
+      "v": "4:1 is two stops, strong: fashion and drama",
+      "src": "StudioBinder, lighting ratios",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "sources disagree on which ratios are high key or low key, so define by outcome",
+      "src": "research report",
+      "tag": "OPINION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Lighting ratios",
+      "ref": "studiobinder.com/blog/lighting-ratios"
+    }
+  ],
+  "preview": {
+    "kind": "grade",
+    "params": {
+      "saturation": 0.95,
+      "contrast": 1.3,
+      "tint": null,
+      "grain": 0.05,
+      "vignette": 0.35,
+      "halation": 0
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "85mm-portrait"
+  ],
+  "clashes": {
+    "key-fill-2-1": "One key to fill ratio per shot."
+  }
+}

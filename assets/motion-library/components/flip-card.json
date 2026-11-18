@@ -1,0 +1,31 @@
+{
+  "id": "flip-card",
+  "cat": "transition",
+  "name": "Flip",
+  "desc": "The slide turns over like a card and the next is on its back.",
+  "piece": "The frame flips over like a card to reveal the next.",
+  "numbers": [
+    {
+      "v": "listed in the Keynote transitions",
+      "src": "Apple Keynote transitions",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Keynote transitions",
+      "ref": "support.apple.com/guide/keynote-ipad/tanff5ae749e/ipados"
+    }
+  ],
+  "preview": {
+    "kind": "transition",
+    "params": {
+      "kind": "flip",
+      "frames": 18
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Hard cut is the default. A transition needs a cause (what became what) and counts against the video's transition budget.",
+  "goes": [],
+  "clashes": {}
+}

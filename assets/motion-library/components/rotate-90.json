@@ -1,0 +1,65 @@
+{
+  "id": "rotate-90",
+  "cat": "animation",
+  "name": "Quarter turn",
+  "desc": "A 90 degree turn, clockwise or counter-clockwise, around the centre, an edge or a corner, or forward and back on an axis.",
+  "piece": "The element turns a quarter turn around a corner over 0.4 s.",
+  "numbers": [
+    {
+      "v": "22 animations in the group",
+      "src": "Animista play/basic",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Category default 0.4 s, easeOutSine (the group's own default may differ)",
+      "src": "Animista play/basic data-options of the first animation",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animista rotate-90",
+      "ref": "animista.net/play/basic"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "rotate",
+      "mode": "in",
+      "ms": 400,
+      "amount": 90,
+      "dir": "br"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "hold-still"
+  ],
+  "clashes": {},
+  "variants": [
+    "rotate-90-cw",
+    "rotate-90-ccw",
+    "rotate-90-top-cw",
+    "rotate-90-top-ccw",
+    "rotate-90-tr-cw",
+    "rotate-90-tr-ccw",
+    "rotate-90-right-cw",
+    "rotate-90-right-ccw",
+    "rotate-90-br-cw",
+    "rotate-90-br-ccw",
+    "rotate-90-bottom-cw",
+    "rotate-90-bottom-ccw",
+    "rotate-90-bl-cw",
+    "rotate-90-bl-ccw",
+    "rotate-90-left-cw",
+    "rotate-90-left-ccw",
+    "rotate-90-tl-cw",
+    "rotate-90-tl-ccw",
+    "rotate-90-horizontal-fwd",
+    "rotate-90-horizontal-bck",
+    "rotate-90-vertical-fwd",
+    "rotate-90-vertical-bck"
+  ]
+}

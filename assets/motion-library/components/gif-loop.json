@@ -1,0 +1,32 @@
+{
+  "id": "gif-loop",
+  "cat": "style",
+  "name": "GIF loop",
+  "desc": "A tiny loop of two to eight frames that repeats.",
+  "piece": "Looping GIF, 2 to 8 frames, hard stepped, repeats.",
+  "numbers": [
+    {
+      "v": "2 to 8 frames",
+      "src": "research report, unverified",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "GIF loops",
+      "ref": "research report, extra drawn and print forms"
+    }
+  ],
+  "preview": {
+    "kind": "pixels",
+    "params": {
+      "grid": 16,
+      "colors": 8,
+      "fps": 6
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "A loop is idle motion on a hold. Use it on a held shot only if the loop is the point.",
+  "goes": [],
+  "clashes": {}
+}

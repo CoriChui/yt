@@ -1,0 +1,47 @@
+{
+  "id": "apple-keynote-look",
+  "cat": "style",
+  "name": "Apple keynote look",
+  "desc": "Light backgrounds, a clean system sans, rounded panels and a frosted glass blur with a thin white stroke. One creator's reading, not Apple's spec.",
+  "piece": "Apple-style: light background, SF Pro, rounded panels, glass blur with a white stroke at about 30 percent.",
+  "numbers": [
+    {
+      "v": "glass blur plus a white stroke at about 30 percent",
+      "src": "NaughtyyJuan, The Ultimate Apple Style Animation Guide (5j4HmfgPCDI)",
+      "tag": "OPINION"
+    },
+    {
+      "v": "ends in a sales pitch; not Apple's spec",
+      "src": "research report",
+      "tag": "OPINION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Apple style animation guide",
+      "ref": "NaughtyyJuan (5j4HmfgPCDI)"
+    },
+    {
+      "label": "Apple HIG gives no motion durations",
+      "ref": "developer.apple.com HIG motion"
+    }
+  ],
+  "preview": {
+    "kind": "swatch",
+    "params": {
+      "colors": [
+        "#f5f5f7",
+        "#ffffff",
+        "#1d1d1f",
+        "#0071e3"
+      ],
+      "pattern": "bars"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "glassmorphism"
+  ],
+  "clashes": {}
+}

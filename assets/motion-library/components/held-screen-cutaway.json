@@ -1,0 +1,36 @@
+{
+  "id": "held-screen-cutaway",
+  "cat": "transition",
+  "name": "Cutaway over a held screen",
+  "desc": "The screen freezes on one state, the picture cuts away to another shot with a keyword, then cuts back to the same state.",
+  "piece": "Hold the screen state, cut away for about 0.6 s, cut back to the same state.",
+  "numbers": [
+    {
+      "v": "cut to a head shot and back on the same screen state at 124.8 to 125.4 s and 158.5 to 159.2 s (GUgxx6fMiR8); seen in 2 of 7 videos",
+      "src": "frame-by-frame study of 7 screen videos (screen_frame_measurements.md): Tech With Tim",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Head-shot cutaway",
+      "ref": "frame-by-frame study, GUgxx6fMiR8"
+    }
+  ],
+  "preview": {
+    "kind": "screen",
+    "params": {
+      "scene": "cutaway",
+      "ms": 1000
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "The measured cutaway is a face, which the channel bans. The screen-only version is a hold on the screen state with a voice line.",
+  "goes": [
+    "hard-cut"
+  ],
+  "clashes": {},
+  "tags": [
+    "screen"
+  ]
+}

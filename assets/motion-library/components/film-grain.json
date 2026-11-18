@@ -14,6 +14,16 @@
       "v": "grain goes last, after the LUT",
       "src": "Pixel Tools film emulation",
       "tag": "CONVENTION"
+    },
+    {
+      "v": "Dehancer profiles at ISO 50, 250 and 500, with no default numbers given",
+      "src": "Dehancer grain",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "judge grain at full size after a compressed export; a static overlay is the tell",
+      "src": "Dehancer grain",
+      "tag": "OPINION"
     }
   ],
   "examples": [
@@ -47,5 +57,11 @@
     "bleach-bypass",
     "halation"
   ],
-  "clashes": {}
+  "clashes": {},
+  "variants": [
+    "8 mm profile",
+    "16 mm profile",
+    "35 mm profile",
+    "65 mm profile"
+  ]
 }

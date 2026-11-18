@@ -8,6 +8,7 @@ const CODE = { style: 'STY', camera: 'CAM', lens: 'LNS', transition: 'TRN', anim
 const TARGET_ICON = { video: 'film', hyperframes: 'layers', still: 'image' }
 const TARGET_SHORT = { video: 'Video', hyperframes: 'HyperFrames', still: 'Still' }
 const STORE = 'yt-motion-library'
+const SCREEN = 'screen'
 
 let ALL = []
 let CATS = []
@@ -18,6 +19,7 @@ let problems = { components: [], recipes: [] }
 
 const state = {
   cats: new Set(),
+  screen: false, // the Screen recording chip: only components tagged screen, across the chosen categories
   q: '',
   selected: null,
   stack: [],
@@ -41,7 +43,7 @@ const previews = createPreviews({ componentOf: (id) => byId[id] })
 /* ---------- small conveniences kept in the browser (chips, target, length, the draft strip) ---------- */
 function remember() {
   try {
-    localStorage.setItem(STORE, JSON.stringify({ cats: [...state.cats], target: state.target, length: state.length, stack: state.stack }))
+    localStorage.setItem(STORE, JSON.stringify({ cats: [...state.cats], screen: state.screen, target: state.target, length: state.length, stack: state.stack }))
   } catch {}
 }
 function recall() {
@@ -49,6 +51,7 @@ function recall() {
     const s = JSON.parse(localStorage.getItem(STORE) || 'null')
     if (!s) return
     if (Array.isArray(s.cats)) s.cats.filter((c) => CATS.includes(c)).forEach((c) => state.cats.add(c))
+    state.screen = s.screen === true
     if (TARGETS.includes(s.target)) state.target = s.target
     if (Number.isInteger(s.length) && s.length >= 1 && s.length <= 600) state.length = s.length
     if (Array.isArray(s.stack)) state.stack = [...new Set(s.stack.filter((id) => byId[id]))]
@@ -75,13 +78,16 @@ const stage = (m) => `<span class="stage-wrap"><span class="stage">${canvas(m.id
 const GREASE = `<svg class="grease" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M8 4 C 30 1.5, 70 2.5, 93 3.5 C 98.5 4, 98.8 9, 98.5 30 C 98 60, 99.5 84, 97 95 C 95 98.6, 70 98, 40 97.6 C 18 97.4, 4 98.4, 2.4 94 C 1.2 80, 1.6 40, 2 14 C 2.2 6, 5 3.6, 14 3.2"/></svg>`
 
 /* ---------- chips and the contact sheet ---------- */
-const matches = (m) => !state.q || m.name.toLowerCase().includes(state.q) || m.id.includes(state.q)
+const isScreen = (m) => Array.isArray(m.tags) && m.tags.includes(SCREEN)
+const matchesQ = (m) => !state.q || m.name.toLowerCase().includes(state.q) || m.id.includes(state.q)
+const matches = (m) => matchesQ(m) && (!state.screen || isScreen(m))
 function renderChips() {
   const visible = ALL.filter(matches)
   const count = (c) => visible.filter((m) => m.cat === c).length
   $('#chips').innerHTML =
-    `<button class="chip" type="button" data-cat="" aria-pressed="${state.cats.size === 0}">All <span>${visible.length}</span></button>` +
-    CATS.map((c) => `<button class="chip" type="button" data-cat="${c}" aria-pressed="${state.cats.has(c)}">${esc(CAT_LABEL[c] ?? c)} <span>${count(c)}</span></button>`).join('')
+    `<button class="chip" type="button" data-cat="" aria-pressed="${state.cats.size === 0 && !state.screen}">All <span>${visible.length}</span></button>` +
+    CATS.map((c) => `<button class="chip" type="button" data-cat="${c}" aria-pressed="${state.cats.has(c)}">${esc(CAT_LABEL[c] ?? c)} <span>${count(c)}</span></button>`).join('') +
+    `<button class="chip" type="button" data-tag="${SCREEN}" aria-pressed="${state.screen}">Screen recording <span>${ALL.filter((m) => matchesQ(m) && isScreen(m)).length}</span></button>`
   $('#totalCount').textContent = ALL.length
 }
 function renderSheet() {
@@ -89,7 +95,7 @@ function renderSheet() {
   const groups = cats.map((c) => [c, ALL.filter((m) => m.cat === c && matches(m))]).filter(([, l]) => l.length)
   const box = $('#sheetScroll')
   if (!groups.length) {
-    box.innerHTML = `<div class="empty"><h2>Nothing on the table</h2><p>${state.q ? `No frame is called “${esc(state.q)}”. Try a shorter word${state.cats.size ? ', or show every category' : ''}.` : 'No frames in these categories.'}</p><button class="btn-ghost" type="button" id="clearAll">Clear search and filters</button></div>`
+    box.innerHTML = `<div class="empty"><h2>Nothing on the table</h2><p>${state.q ? `No frame is called “${esc(state.q)}”. Try a shorter word${state.cats.size || state.screen ? ', or show every category' : ''}.` : state.screen ? 'Nothing in these categories is tagged for screen recordings yet.' : 'No frames in these categories.'}</p><button class="btn-ghost" type="button" id="clearAll">Clear search and filters</button></div>`
     return
   }
   box.innerHTML = groups.map(([c, list]) => `
@@ -156,6 +162,7 @@ function renderLoupe() {
     <p class="ldesc">${esc(m.desc)}</p>
     <button class="btn-add" type="button" data-toggle="${m.id}">${icon(pos >= 0 ? 'x' : 'plus', 15)}${pos >= 0 ? `In the strip as frame ${pos + 1}. Take it out` : 'Add to strip'}</button>
     <div class="lsec"><h3>Prompt piece</h3><p class="piece">${esc(m.piece)}</p></div>
+    ${m.variants?.length ? `<div class="lsec"><h3>Variants</h3><p class="piece">${m.variants.map(esc).join(', ')}</p></div>` : ''}
     <div class="lsec"><h3>Numbers</h3>${m.numbers?.length ? `<ul class="nums">${m.numbers.map((x) => `<li><b>${esc(x.v)}</b><span>${esc(x.src)}</span></li>`).join('')}</ul>` : '<p class="none">No measured numbers on file yet.</p>'}</div>
     <div class="lsec"><h3>Examples</h3>${m.examples?.length ? `<ul class="exs">${m.examples.map((x) => `<li><b>${esc(x.label)}</b><span>${esc(x.ref)}</span></li>`).join('')}</ul>` : '<p class="none">No examples on file yet.</p>'}</div>
     <div class="lsec"><h3>Channel rule</h3><p class="rule ${m.rule === 'warn' ? 'warn' : ''}">${icon(m.rule === 'warn' ? 'warn' : 'ok', 15)}<span><small>${m.rule === 'warn' ? 'Check' : 'OK'}${m.house ? ', house default' : ''}</small>${esc(ruleNote)}</span></p></div>
@@ -289,12 +296,16 @@ document.addEventListener('click', (e) => {
   if (!t) return
   if (t.matches('.chip')) {
     const c = t.dataset.cat
-    if (!c) state.cats.clear()
-    else state.cats.has(c) ? state.cats.delete(c) : state.cats.add(c)
+    const tag = t.dataset.tag
+    if (tag === SCREEN) state.screen = !state.screen
+    else if (!c) {
+      state.cats.clear()
+      state.screen = false
+    } else state.cats.has(c) ? state.cats.delete(c) : state.cats.add(c)
     renderChips()
     renderSheet()
     remember()
-    document.querySelector(`.chip[data-cat="${CSS.escape(c)}"]`)?.focus()
+    document.querySelector(tag ? `.chip[data-tag="${CSS.escape(tag)}"]` : `.chip[data-cat="${CSS.escape(c)}"]`)?.focus()
   } else if (t.dataset.open) select(t.dataset.open)
   else if (t.dataset.toggle) {
     const id = t.dataset.toggle, inLoupe = t.matches('.btn-add')
@@ -314,6 +325,7 @@ document.addEventListener('click', (e) => {
     state.q = ''
     $('#q').value = ''
     state.cats.clear()
+    state.screen = false
     renderChips()
     renderSheet()
     $('#q').focus()
@@ -617,7 +629,7 @@ function renderRecipes() {
   const n = recipes.length
   $('#recipesBtn').innerHTML = n ? `<b>${n}</b> ${n === 1 ? 'recipe' : 'recipes'} saved` : 'No recipes saved'
   $('#recipesList').innerHTML = n
-    ? `<ul>${recipes.map((r) => `<li><button class="rec" type="button" data-recipe="${esc(r.id)}"><b>${esc(r.name)}</b><i>${esc(TARGET_SHORT[r.target] ?? r.target)}</i><span>${plural(r.components.length, 'frame')}, ${r.lengthSec} s · yt motion use ${esc(r.id)}</span></button></li>`).join('')}</ul>`
+    ? `<ul>${recipes.map((r) => `<li><button class="rec" type="button" data-recipe="${esc(r.id)}"><b>${esc(r.name)}</b><i>${esc(TARGET_SHORT[r.target] ?? r.target)}</i><span>${plural(r.components.length, 'frame')}, ${r.lengthSec} s${r.status === 'draft' ? ' · draft' : ''} · yt motion use ${esc(r.id)}</span></button></li>`).join('')}</ul>`
     : '<p class="none">Nothing saved yet. Generate a prompt and press Save as recipe.</p>'
 }
 function loadRecipe(id) {

@@ -1,0 +1,38 @@
+{
+  "id": "grunge-zine",
+  "cat": "style",
+  "name": "Grunge zine",
+  "desc": "Photocopied, torn, stepped. Motion runs at 8 to 12 frames a second with no easing.",
+  "piece": "Grunge zine, photocopy texture, torn edges, stepped 8 to 12 fps motion, no easing.",
+  "numbers": [
+    {
+      "v": "stepped 8 to 12 fps, no easing",
+      "src": "research report starting values",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "VOX analog look: posterize time at 12 fps",
+      "ref": "Chris Moran (sACZlG7z35Q)"
+    }
+  ],
+  "preview": {
+    "kind": "swatch",
+    "params": {
+      "colors": [
+        "#e7e2d6",
+        "#1a1a1a",
+        "#b5b0a3"
+      ],
+      "pattern": "stripes"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "on-twos",
+    "paper-grain"
+  ],
+  "clashes": {}
+}

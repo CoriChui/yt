@@ -1,0 +1,37 @@
+{
+  "id": "doc-desaturated",
+  "cat": "light-grade",
+  "name": "Desaturated documentary",
+  "desc": "Muted colour, honest and plain. Saturation pulled back to 60 to 80 percent.",
+  "piece": "Desaturated documentary grade, saturation about 70 percent, natural contrast.",
+  "numbers": [
+    {
+      "v": "saturation 60 to 80 percent",
+      "src": "research report unverified presets",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Documentary look",
+      "ref": "research report, colour grading and film looks"
+    }
+  ],
+  "preview": {
+    "kind": "grade",
+    "params": {
+      "saturation": 0.7,
+      "contrast": 1.05,
+      "tint": null,
+      "grain": 0.05,
+      "vignette": 0.1,
+      "halation": 0
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "handheld-shake"
+  ],
+  "clashes": {}
+}

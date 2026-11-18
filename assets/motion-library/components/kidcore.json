@@ -1,0 +1,37 @@
+{
+  "id": "kidcore",
+  "cat": "style",
+  "name": "Kidcore",
+  "desc": "Primary red, yellow and blue, bright toys and stickers.",
+  "piece": "Kidcore, primary red yellow and blue, toy colours, stickers.",
+  "numbers": [
+    {
+      "v": "red, yellow and blue; Lisa Frank, Furbies",
+      "src": "Aesthetics Wiki, Kidcore",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Kidcore",
+      "ref": "aesthetics.fandom.com/wiki/Kidcore"
+    }
+  ],
+  "preview": {
+    "kind": "swatch",
+    "params": {
+      "colors": [
+        "#fff7e0",
+        "#e63946",
+        "#ffd60a",
+        "#1d78ff",
+        "#34c759"
+      ],
+      "pattern": "circles"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [],
+  "clashes": {}
+}

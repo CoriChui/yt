@@ -1,0 +1,57 @@
+{
+  "id": "rotate-out",
+  "cat": "animation",
+  "name": "Rotate out",
+  "desc": "The element turns away around its centre, an edge, a corner or an axis while it fades.",
+  "piece": "The element turns away around its centre and fades out over 0.5 s.",
+  "numbers": [
+    {
+      "v": "13 animations in the group",
+      "src": "Animista play/exits",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Category default 0.5 s, easeInQuad (the group's own default may differ)",
+      "src": "Animista play/exits data-options of the first animation",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animista rotate-out",
+      "ref": "animista.net/play/exits"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "rotate",
+      "mode": "out",
+      "ms": 500,
+      "amount": 180,
+      "dir": "center",
+      "fade": true
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "hard-cut"
+  ],
+  "clashes": {},
+  "variants": [
+    "rotate-out-center",
+    "rotate-out-top",
+    "rotate-out-tr",
+    "rotate-out-right",
+    "rotate-out-br",
+    "rotate-out-bottom",
+    "rotate-out-bl",
+    "rotate-out-left",
+    "rotate-out-tl",
+    "rotate-out-hor",
+    "rotate-out-ver",
+    "rotate-out-diag-1",
+    "rotate-out-diag-2"
+  ]
+}

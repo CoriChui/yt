@@ -1,0 +1,47 @@
+{
+  "id": "focus-in",
+  "cat": "type",
+  "name": "Focus in",
+  "desc": "The text sharpens from a blur to a clean read, with or without a change of letter spacing.",
+  "piece": "The text pulls into focus from a heavy blur over 0.7 s.",
+  "numbers": [
+    {
+      "v": "5 animations in the group",
+      "src": "Animista play/text",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Category default 0.7 s, easeOutCubic (the group's own default may differ)",
+      "src": "Animista play/text data-options of the first animation",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animista focus-in",
+      "ref": "animista.net/play/text"
+    }
+  ],
+  "preview": {
+    "kind": "type",
+    "params": {
+      "text": "FOCUS",
+      "weight": 700,
+      "tracking": 0,
+      "reveal": "blur"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "big-grotesk"
+  ],
+  "clashes": {},
+  "variants": [
+    "text-focus-in",
+    "focus-in-expand",
+    "focus-in-expand-fwd",
+    "focus-in-contract",
+    "focus-in-contract-bck"
+  ]
+}

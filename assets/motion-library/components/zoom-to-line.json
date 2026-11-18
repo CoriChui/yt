@@ -1,0 +1,59 @@
+{
+  "id": "zoom-to-line",
+  "cat": "camera",
+  "name": "Zoom to one line",
+  "desc": "Zoom far enough that one line of the screen fills the frame. It replaces a caption.",
+  "piece": "Zoom 3x to 4x on one line of text, the line centred; record in 4K or with a large source font.",
+  "numbers": [
+    {
+      "v": "scale 3x to 4x (4x in the source)",
+      "src": "dev.to, how I built a GPU-accelerated zoom engine for screen recording (dev.to/mathisdev7)",
+      "tag": "OPINION"
+    },
+    {
+      "v": "centre clamp 0.5 over zoom",
+      "src": "dev.to, how I built a GPU-accelerated zoom engine for screen recording (dev.to/mathisdev7)",
+      "tag": "OPINION"
+    },
+    {
+      "v": "needs a 4K source or a large source font",
+      "src": "Tella help, Add a zoom (tella.com/docs/help/editing/add-a-zoom.md); dev.to, how I built a GPU-accelerated zoom engine for screen recording (dev.to/mathisdev7)",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "not seen: the largest zoom measured is 1.73x (UngVdAsQEiU, 104.6 to 106.0 s); the 3x to 4x level has no measured example",
+      "src": "frame-by-frame study of 7 screen videos (screen_frame_measurements.md): seven videos",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Zoom engine write-up",
+      "ref": "dev.to"
+    },
+    {
+      "label": "Add a zoom",
+      "ref": "Tella help"
+    }
+  ],
+  "preview": {
+    "kind": "screen",
+    "params": {
+      "scene": "line",
+      "ms": 600,
+      "amount": 350
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Passes the zero to three words rule: the footage line stands in for a caption. Counts against the transition budget.",
+  "goes": [
+    "terminal-screen",
+    "punch-in-2x"
+  ],
+  "clashes": {
+    "punch-in-2x": "Two zooms on one beat. Pick one."
+  },
+  "tags": [
+    "screen"
+  ]
+}

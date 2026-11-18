@@ -1,0 +1,42 @@
+{
+  "id": "flat-vector-explainer",
+  "cat": "style",
+  "name": "Flat vector explainer",
+  "desc": "Flat 2D vector art with a little 3D, quirky characters and sketch metaphors. Narration sets the timing.",
+  "piece": "Flat vector explainer, quirky characters, classic flat 2D with 3D touches, sketch metaphors first.",
+  "numbers": [
+    {
+      "v": "vector plus pixel illustration, quirky characters, classic flat 2D with 3D elements, narration sets timing",
+      "src": "kurzgesagt.org/youtube",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "palette and timing are unverified",
+      "src": "research report",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Kurzgesagt",
+      "ref": "kurzgesagt.org/youtube"
+    }
+  ],
+  "preview": {
+    "kind": "swatch",
+    "params": {
+      "colors": [
+        "#10172a",
+        "#ff6b6b",
+        "#ffd166",
+        "#06d6a0",
+        "#118ab2"
+      ],
+      "pattern": "circles"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [],
+  "clashes": {}
+}

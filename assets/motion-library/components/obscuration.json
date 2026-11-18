@@ -1,0 +1,29 @@
+{
+  "id": "obscuration",
+  "cat": "animation",
+  "name": "Obscuration",
+  "desc": "Everything behind the thing in focus blurs and dims, so the eye goes to one object.",
+  "piece": "The background blurs and dims; the focus object stays sharp.",
+  "numbers": [],
+  "examples": [
+    {
+      "label": "Obscuration (Willenskomer, UX in Motion)",
+      "ref": "uxmag.com UX in Motion manifesto"
+    }
+  ],
+  "preview": {
+    "kind": "focus",
+    "params": {
+      "from": 0.1,
+      "to": 0.1,
+      "blurPx": 9,
+      "seconds": 1
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "overlay-scale-back"
+  ],
+  "clashes": {}
+}

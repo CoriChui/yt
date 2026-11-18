@@ -1,0 +1,52 @@
+{
+  "id": "slide-bck",
+  "cat": "animation",
+  "name": "Slide back",
+  "desc": "The element moves away from the viewer in depth, from the centre or toward an edge or corner.",
+  "piece": "The element moves back into the screen and gets smaller over 0.4 s.",
+  "numbers": [
+    {
+      "v": "9 animations in the group",
+      "src": "Animista play/basic",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Category default 0.4 s, easeOutSine (the group's own default may differ)",
+      "src": "Animista play/basic data-options of the first animation",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animista slide-bck",
+      "ref": "animista.net/play/basic"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "zoomz",
+      "mode": "out",
+      "ms": 400,
+      "amount": 60,
+      "dir": "center"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "hold-still"
+  ],
+  "clashes": {},
+  "variants": [
+    "slide-bck-center",
+    "slide-bck-top",
+    "slide-bck-tr",
+    "slide-bck-right",
+    "slide-bck-br",
+    "slide-bck-bottom",
+    "slide-bck-bl",
+    "slide-bck-left",
+    "slide-bck-tl"
+  ]
+}

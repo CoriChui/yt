@@ -1,0 +1,44 @@
+{
+  "id": "flicker-in",
+  "cat": "animation",
+  "name": "Flicker in",
+  "desc": "The element switches on with a few flickers, like a failing light.",
+  "piece": "The element flickers on, three or four stutters, then holds.",
+  "numbers": [
+    {
+      "v": "2 animations in the group",
+      "src": "Animista play/entrances",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Category default 0.5 s, easeOutQuad (the group's own default may differ)",
+      "src": "Animista play/entrances data-options of the first animation",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animista flicker-in",
+      "ref": "animista.net/play/entrances"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "flicker",
+      "mode": "loop",
+      "ms": 600,
+      "amount": 1
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Flashing. Keep it under three flashes a second, and it is idle motion on a hold, which the channel bans.",
+  "goes": [
+    "hold-still"
+  ],
+  "clashes": {},
+  "variants": [
+    "flicker-in-1",
+    "flicker-in-2"
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "id": "slide-fwd",
+  "cat": "animation",
+  "name": "Slide forward",
+  "desc": "The element moves toward the viewer in depth, from the centre or toward an edge or corner.",
+  "piece": "The element moves toward the camera and gets bigger over 0.4 s.",
+  "numbers": [
+    {
+      "v": "9 animations in the group",
+      "src": "Animista play/basic",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Category default 0.4 s, easeOutSine (the group's own default may differ)",
+      "src": "Animista play/basic data-options of the first animation",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animista slide-fwd",
+      "ref": "animista.net/play/basic"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "zoomz",
+      "mode": "out",
+      "ms": 400,
+      "amount": 140,
+      "dir": "center"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "hold-still"
+  ],
+  "clashes": {},
+  "variants": [
+    "slide-fwd-center",
+    "slide-fwd-top",
+    "slide-fwd-tr",
+    "slide-fwd-right",
+    "slide-fwd-br",
+    "slide-fwd-bottom",
+    "slide-fwd-bl",
+    "slide-fwd-left",
+    "slide-fwd-tl"
+  ]
+}

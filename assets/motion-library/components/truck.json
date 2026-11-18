@@ -1,0 +1,43 @@
+{
+  "id": "truck",
+  "cat": "camera",
+  "name": "Truck",
+  "desc": "The whole camera slides sideways. Unlike a pan, the view changes angle on the objects, so layers shift against each other.",
+  "piece": "Camera trucks left to right along the scene over 4 seconds.",
+  "numbers": [
+    {
+      "v": "dolly moves toward or away, truck slides sideways",
+      "src": "Runway camera terms (help.runwayml.com); StudioBinder camera movements",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Truck left and Truck right",
+      "ref": "Hailuo 01-Director command list"
+    },
+    {
+      "label": "Camera movements",
+      "ref": "studiobinder.com/blog/different-types-of-camera-movements-in-film"
+    }
+  ],
+  "preview": {
+    "kind": "camera",
+    "params": {
+      "move": "pan",
+      "seconds": 4,
+      "ease": "inout",
+      "amount": 25
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "parallax-layers"
+  ],
+  "clashes": {},
+  "variants": [
+    "Truck left",
+    "Truck right"
+  ]
+}

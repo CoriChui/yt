@@ -1,0 +1,39 @@
+{
+  "id": "steadicam-gimbal",
+  "cat": "camera",
+  "name": "Steadicam and gimbal",
+  "desc": "A smooth, floating move that follows the subject with none of the handheld shake.",
+  "piece": "Smooth gimbal follow, steady and fluid, no shake.",
+  "numbers": [
+    {
+      "v": "steadicam and gimbal: smooth",
+      "src": "Runway camera terms (help.runwayml.com); StudioBinder camera movements",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Steadicam",
+      "ref": "studiobinder.com/blog/different-types-of-camera-movements-in-film"
+    },
+    {
+      "label": "Camera terms",
+      "ref": "help.runwayml.com Camera Terms"
+    }
+  ],
+  "preview": {
+    "kind": "camera",
+    "params": {
+      "move": "push",
+      "seconds": 5,
+      "ease": "linear",
+      "amount": 12
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [],
+  "clashes": {
+    "handheld-shake": "Smooth against shaky. Pick one."
+  }
+}

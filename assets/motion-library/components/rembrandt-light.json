@@ -1,0 +1,37 @@
+{
+  "id": "rembrandt-light",
+  "cat": "light-grade",
+  "name": "Rembrandt lighting",
+  "desc": "The key sits to one side and above, so the shadow side of the face keeps a small lit triangle under the eye.",
+  "piece": "Rembrandt lighting, key 45 to 60 degrees to one side, triangle of light on the shadow cheek.",
+  "numbers": [
+    {
+      "v": "key azimuth 45 to 60 degrees",
+      "src": "PhotoWorkout, butterfly lighting (portrait patterns)",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Portrait lighting patterns",
+      "ref": "photoworkout.com/butterfly-lighting"
+    }
+  ],
+  "preview": {
+    "kind": "grade",
+    "params": {
+      "saturation": 0.95,
+      "contrast": 1.25,
+      "tint": null,
+      "grain": 0.05,
+      "vignette": 0.4,
+      "halation": 0
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "85mm-portrait"
+  ],
+  "clashes": {}
+}

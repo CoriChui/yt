@@ -1,0 +1,44 @@
+{
+  "id": "palette-slso8",
+  "cat": "style",
+  "name": "SLSO8 palette",
+  "desc": "An eight-colour palette from deep navy to cream. A small, ready-made set.",
+  "piece": "Palette SLSO8: eight colours from dark navy to warm cream.",
+  "numbers": [
+    {
+      "v": "0d2b45 203c56 544e68 8d697a d08159 ffaa5e ffd4a3 ffecd6",
+      "src": "Lospec SLSO8",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "palette licence is unstated: link to the slug, do not bundle the data",
+      "src": "Lospec",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Lospec palette API",
+      "ref": "lospec.com/palettes/api"
+    }
+  ],
+  "preview": {
+    "kind": "swatch",
+    "params": {
+      "colors": [
+        "#0d2b45",
+        "#203c56",
+        "#544e68",
+        "#d08159",
+        "#ffecd6"
+      ],
+      "pattern": "bars"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "pixel-art"
+  ],
+  "clashes": {}
+}

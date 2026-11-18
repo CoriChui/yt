@@ -1,0 +1,62 @@
+{
+  "id": "swirl-out",
+  "cat": "animation",
+  "name": "Swirl out",
+  "desc": "The element spirals away toward the centre, an edge or a corner, shrinking as it fades, forward or back.",
+  "piece": "The element spirals out to the right, turning and shrinking, over 0.5 s.",
+  "numbers": [
+    {
+      "v": "18 animations in the group",
+      "src": "Animista play/exits",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Category default 0.5 s, easeInQuad (the group's own default may differ)",
+      "src": "Animista play/exits data-options of the first animation",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animista swirl-out",
+      "ref": "animista.net/play/exits"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "swirl",
+      "mode": "out",
+      "ms": 500,
+      "amount": 360,
+      "dir": "right",
+      "fade": true
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "hard-cut"
+  ],
+  "clashes": {},
+  "variants": [
+    "swirl-out-bck",
+    "swirl-out-fwd",
+    "swirl-out-top-bck",
+    "swirl-out-top-fwd",
+    "swirl-out-tr-bck",
+    "swirl-out-tr-fwd",
+    "swirl-out-right-bck",
+    "swirl-out-right-fwd",
+    "swirl-out-br-bck",
+    "swirl-out-br-fwd",
+    "swirl-out-bottom-bck",
+    "swirl-out-bottom-fwd",
+    "swirl-out-bl-bck",
+    "swirl-out-bl-fwd",
+    "swirl-out-left-bck",
+    "swirl-out-left-fwd",
+    "swirl-out-tl-bck",
+    "swirl-out-tl-fwd"
+  ]
+}

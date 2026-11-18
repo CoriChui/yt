@@ -1,0 +1,40 @@
+{
+  "id": "low-poly",
+  "cat": "style",
+  "name": "Low poly",
+  "desc": "Objects made of a few flat-shaded triangles.",
+  "piece": "Low poly 3D, 100 to 2,000 triangles per object, flat shading.",
+  "numbers": [
+    {
+      "v": "100 to 2,000 triangles per object",
+      "src": "research report starting values",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Low poly (Blueforest 3D family)",
+      "ref": "blueforeststudios.squarespace.com definitive guide to animation styles"
+    },
+    {
+      "label": "Polygon preset",
+      "ref": "higgsfield.ai/motion"
+    }
+  ],
+  "preview": {
+    "kind": "swatch",
+    "params": {
+      "colors": [
+        "#dfe7ee",
+        "#4f6d8f",
+        "#8fb3d9",
+        "#2b3a4f"
+      ],
+      "pattern": "grid"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [],
+  "clashes": {}
+}

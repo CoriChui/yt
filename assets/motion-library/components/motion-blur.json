@@ -28,6 +28,10 @@
     {
       "label": "Swipe",
       "ref": "Motionographer"
+    },
+    {
+      "label": "LOW SHUTTER preset",
+      "ref": "higgsfield.ai/camera-controls"
     }
   ],
   "preview": {

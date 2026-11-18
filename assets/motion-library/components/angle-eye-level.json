@@ -1,0 +1,37 @@
+{
+  "id": "angle-eye-level",
+  "cat": "camera",
+  "name": "Eye level",
+  "desc": "The neutral angle. The camera sits at the subject's eye height. It says connect.",
+  "piece": "Eye-level shot, camera at the subject's eye height.",
+  "numbers": [
+    {
+      "v": "eye level: neutral, \"Connect\"",
+      "src": "StudioBinder, camera shot angles; Runway camera terms",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Camera shot angles",
+      "ref": "studiobinder.com/blog/types-of-camera-shot-angles-in-film"
+    },
+    {
+      "label": "Camera terms",
+      "ref": "help.runwayml.com Camera Terms"
+    }
+  ],
+  "preview": {
+    "kind": "shot",
+    "params": {
+      "size": "medium",
+      "angle": "eye"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "static-lock"
+  ],
+  "clashes": {}
+}

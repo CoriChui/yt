@@ -1,0 +1,42 @@
+{
+  "id": "rotoscope",
+  "cat": "style",
+  "name": "Rotoscope",
+  "desc": "Live footage traced frame by frame. Lines wobble from the tracing errors and colour swims.",
+  "piece": "Rotoscoped look, traced live action, wobbling outlines, swimming colour fills.",
+  "numbers": [
+    {
+      "v": "invented by Fleischer in 1915; Waking Life was the first fully digitally rotoscoped feature",
+      "src": "Wikipedia, Rotoscoping",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Hunger (1973) rotoscoped only every 12th frame",
+      "src": "Wikipedia, Rotoscoping",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "swimming colour look",
+      "src": "research report, unverified",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Rotoscoping",
+      "ref": "en.wikipedia.org/wiki/Rotoscoping"
+    }
+  ],
+  "preview": {
+    "kind": "boil",
+    "params": {
+      "amp": 2,
+      "fps": 12,
+      "drawings": 4
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Boil is idle motion, which the channel bans on holds. Use it on a moving shot only.",
+  "goes": [],
+  "clashes": {}
+}

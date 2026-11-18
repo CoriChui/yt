@@ -1,0 +1,41 @@
+{
+  "id": "terminal-screen",
+  "cat": "style",
+  "name": "Terminal screen",
+  "desc": "Phosphor green monospace text on black, stepped in like a terminal.",
+  "piece": "Terminal screen, black #0C0C0C, phosphor green #33FF66, monospace, stepped text.",
+  "numbers": [
+    {
+      "v": "black #0C0C0C, phosphor green #33FF66",
+      "src": "research report, unverified",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Terminal",
+      "ref": "research report, technical styles"
+    }
+  ],
+  "preview": {
+    "kind": "swatch",
+    "params": {
+      "colors": [
+        "#0c0c0c",
+        "#33ff66",
+        "#1a7a35"
+      ],
+      "pattern": "bars"
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "No typing tick sounds on the channel. Private text in a terminal gets a solid patch.",
+  "goes": [
+    "mono-type",
+    "type-on"
+  ],
+  "clashes": {},
+  "tags": [
+    "screen"
+  ]
+}

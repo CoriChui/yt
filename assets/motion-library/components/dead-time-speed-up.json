@@ -1,0 +1,41 @@
+{
+  "id": "dead-time-speed-up",
+  "cat": "transition",
+  "name": "Dead-time speed-up",
+  "desc": "A mild speed-up through a wait, then back to normal speed.",
+  "piece": "Speed the dead time to 1.5x to 2x.",
+  "numbers": [
+    {
+      "v": "1.5x to 2x, mild",
+      "src": "Openscreen tips and tricks (mintlify.com/siddharthvaddem/openscreen)",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "not measured: no wait could be paired with a timer or clock",
+      "src": "frame-by-frame study of 7 screen videos (screen_frame_measurements.md)",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Tips and tricks",
+      "ref": "Openscreen"
+    }
+  ],
+  "preview": {
+    "kind": "screen",
+    "params": {
+      "scene": "speedup",
+      "ms": 1200
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Cue the change so the viewer knows time was skipped.",
+  "goes": [
+    "terminal-screen"
+  ],
+  "clashes": {},
+  "tags": [
+    "screen"
+  ]
+}

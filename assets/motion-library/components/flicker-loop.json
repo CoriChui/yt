@@ -1,0 +1,45 @@
+{
+  "id": "flicker-loop",
+  "cat": "animation",
+  "name": "Flicker",
+  "desc": "The element blinks in and out of brightness in five different rhythms.",
+  "piece": "The element flickers in an irregular rhythm for 0.3 s.",
+  "numbers": [
+    {
+      "v": "5 animations in the group",
+      "src": "Animista play/attention",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Category default 0.3 s, linear, infinite (the group's own default may differ)",
+      "src": "Animista play/attention data-options of the first animation",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animista flicker",
+      "ref": "animista.net/play/attention"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "flicker",
+      "mode": "loop",
+      "ms": 300,
+      "amount": 1
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Flashing. Keep it under three flashes a second, and it is idle motion on a hold, which the channel bans.",
+  "goes": [],
+  "clashes": {},
+  "variants": [
+    "flicker-1",
+    "flicker-2",
+    "flicker-3",
+    "flicker-4",
+    "flicker-5"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "id": "cottagecore",
+  "cat": "style",
+  "name": "Cottagecore",
+  "desc": "Light green, brown and straw colours, golden hour light, strawberries, mushrooms and flowers.",
+  "piece": "Cottagecore, golden hour light, light green and straw, wildflowers, strawberries, mushrooms.",
+  "numbers": [
+    {
+      "v": "light green, brown, straw, golden hour light, strawberries, mushrooms, flowers",
+      "src": "Aesthetics Wiki, Cottagecore",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Cottagecore",
+      "ref": "aesthetics.fandom.com/wiki/Cottagecore"
+    }
+  ],
+  "preview": {
+    "kind": "swatch",
+    "params": {
+      "colors": [
+        "#f6f0dc",
+        "#a8c686",
+        "#c19a6b",
+        "#e58b8b"
+      ],
+      "pattern": "circles"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "light-golden-hour"
+  ],
+  "clashes": {}
+}

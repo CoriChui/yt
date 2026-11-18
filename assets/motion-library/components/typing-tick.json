@@ -1,0 +1,43 @@
+{
+  "id": "typing-tick",
+  "cat": "sound",
+  "name": "Typing tick",
+  "desc": "A tick for each key typed. It exists as a product only in the ASMR coding niche.",
+  "piece": "A tick per keystroke.",
+  "numbers": [
+    {
+      "v": "ASMR coding niche only; no talking-voice developer channel documents it",
+      "src": "FluxNote, faceless ASMR videos (fluxnote.io/guides/how-to-make-faceless-asmr-videos)",
+      "tag": "OPINION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "ASMR coding videos",
+      "ref": "FluxNote"
+    }
+  ],
+  "preview": {
+    "kind": "sound",
+    "params": {
+      "shape": "sting",
+      "cues": [
+        0.2,
+        0.35,
+        0.5,
+        0.65,
+        0.8,
+        0.95,
+        1.1
+      ],
+      "db": -12
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Banned by the channel: no typing ticks.",
+  "goes": [],
+  "clashes": {},
+  "tags": [
+    "screen"
+  ]
+}

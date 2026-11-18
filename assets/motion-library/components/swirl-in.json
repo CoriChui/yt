@@ -1,0 +1,62 @@
+{
+  "id": "swirl-in",
+  "cat": "animation",
+  "name": "Swirl in",
+  "desc": "The element spirals in from the centre, an edge or a corner, turning and growing as it fades up, forward or back.",
+  "piece": "The element spirals in from the right, turning and growing, over 0.5 s.",
+  "numbers": [
+    {
+      "v": "18 animations in the group",
+      "src": "Animista play/entrances",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Category default 0.5 s, easeOutQuad (the group's own default may differ)",
+      "src": "Animista play/entrances data-options of the first animation",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animista swirl-in",
+      "ref": "animista.net/play/entrances"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "swirl",
+      "mode": "in",
+      "ms": 500,
+      "amount": 360,
+      "dir": "right",
+      "fade": true
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "hold-still"
+  ],
+  "clashes": {},
+  "variants": [
+    "swirl-in-fwd",
+    "swirl-in-bck",
+    "swirl-in-top-fwd",
+    "swirl-in-top-bck",
+    "swirl-in-tr-fwd",
+    "swirl-in-tr-bck",
+    "swirl-in-right-fwd",
+    "swirl-in-right-bck",
+    "swirl-in-br-fwd",
+    "swirl-in-br-bck",
+    "swirl-in-bottom-fwd",
+    "swirl-in-bottom-bck",
+    "swirl-in-bl-fwd",
+    "swirl-in-bl-bck",
+    "swirl-in-left-fwd",
+    "swirl-in-left-bck",
+    "swirl-in-tl-fwd",
+    "swirl-in-tl-bck"
+  ]
+}

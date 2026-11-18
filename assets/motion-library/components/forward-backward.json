@@ -1,0 +1,38 @@
+{
+  "id": "forward-backward",
+  "cat": "transition",
+  "name": "Forward and backward",
+  "desc": "Going deeper into a flow slides the next page in from the side; going back reverses it. Android adds a fade, iOS adds parallax.",
+  "piece": "Next screen slides in from the right with a fade; back reverses it.",
+  "numbers": [
+    {
+      "v": "horizontal slide, fade on Android, parallax on iOS",
+      "src": "m3.material.io/styles/motion/transitions/transition-patterns",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "300 ms is the safe base for a shared element",
+      "src": "research report",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Material transition patterns",
+      "ref": "m3.material.io/styles/motion/transitions/transition-patterns"
+    }
+  ],
+  "preview": {
+    "kind": "transition",
+    "params": {
+      "kind": "push",
+      "frames": 9
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Hard cut is the default. A transition needs a cause (what became what) and counts against the video's transition budget.",
+  "goes": [
+    "container-transform"
+  ],
+  "clashes": {}
+}

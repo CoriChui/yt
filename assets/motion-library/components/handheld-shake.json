@@ -28,6 +28,10 @@
     {
       "label": "Handheld cut",
       "ref": "Pixflow"
+    },
+    {
+      "label": "HANDHELD and WIGGLE presets",
+      "ref": "higgsfield.ai/camera-controls"
     }
   ],
   "preview": {
@@ -46,5 +50,10 @@
   ],
   "clashes": {
     "hold-still": "A hold stays still; handheld never does."
-  }
+  },
+  "variants": [
+    "Handheld",
+    "Wiggle",
+    "Shake"
+  ]
 }

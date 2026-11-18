@@ -1,0 +1,32 @@
+{
+  "id": "leading-lines",
+  "cat": "camera",
+  "name": "Leading lines",
+  "desc": "Lines in the scene point the eye at the subject.",
+  "piece": "Leading lines in the scene draw the eye to the subject.",
+  "numbers": [
+    {
+      "v": "leading lines is one of four composition terms",
+      "src": "Runway camera terms",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Camera terms",
+      "ref": "help.runwayml.com Camera Terms"
+    }
+  ],
+  "preview": {
+    "kind": "shot",
+    "params": {
+      "size": "medium",
+      "angle": "eye",
+      "guide": "lines"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [],
+  "clashes": {}
+}

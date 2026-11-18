@@ -1,0 +1,51 @@
+{
+  "id": "text-pop-up",
+  "cat": "type",
+  "name": "Text pop up",
+  "desc": "The text rises toward the viewer with a shadow that grows under it, from eight sides.",
+  "piece": "The text pops up toward the camera with a growing shadow over 0.7 s.",
+  "numbers": [
+    {
+      "v": "8 animations in the group",
+      "src": "Animista play/text",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Category default 0.7 s, easeOutCubic (the group's own default may differ)",
+      "src": "Animista play/text data-options of the first animation",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animista pop-up",
+      "ref": "animista.net/play/text"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "shadowpop",
+      "mode": "loop",
+      "ms": 700,
+      "amount": 14,
+      "dir": "top"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "big-grotesk"
+  ],
+  "clashes": {},
+  "variants": [
+    "text-pop-up-top",
+    "text-pop-up-tr",
+    "text-pop-up-right",
+    "text-pop-up-br",
+    "text-pop-up-bottom",
+    "text-pop-up-bl",
+    "text-pop-up-left",
+    "text-pop-up-tl"
+  ]
+}

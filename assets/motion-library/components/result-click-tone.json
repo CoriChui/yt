@@ -1,0 +1,49 @@
+{
+  "id": "result-click-tone",
+  "cat": "sound",
+  "name": "Result click or tone",
+  "desc": "A quiet click or completion tone on the result, aligned to the visible moment.",
+  "piece": "A click or completion tone on the result only; trim the 200 ms of leading silence.",
+  "numbers": [
+    {
+      "v": "trim 200 ms leading silence (6 frames at 30 fps)",
+      "src": "open-design sound guide (open-design.ai/blog/sound-design-product-videos)",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "level versus voice",
+      "src": "no sourced level",
+      "tag": "UNVERIFIED"
+    },
+    {
+      "v": "onsets in a voice pause, upper bound, not confirmed as cues: 0 to 23.7 per minute (6q8joS_592k 8.7, GUgxx6fMiR8 10.7, IuyVVtr1uhY 0, XFmYkJJxsr8 23.7, UngVdAsQEiU 12.0, 5hyRBuW560c 18.3, aJ2P9i3tBRk 6.3); no cue could be tied to a visible cause; not a cue rate",
+      "src": "frame-by-frame study of 7 screen videos (screen_frame_measurements.md): one onset detector, 2.5 to 10 kHz",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Sound for product videos",
+      "ref": "open-design sound guide"
+    }
+  ],
+  "preview": {
+    "kind": "sound",
+    "params": {
+      "shape": "tone",
+      "cues": [
+        1
+      ],
+      "db": -12
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Passes if the cue names a story moment: the result.",
+  "goes": [
+    "terminal-screen"
+  ],
+  "clashes": {},
+  "tags": [
+    "screen"
+  ]
+}

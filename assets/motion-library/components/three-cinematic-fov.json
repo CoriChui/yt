@@ -1,0 +1,54 @@
+{
+  "id": "three-cinematic-fov",
+  "cat": "lens",
+  "name": "Cinematic fov in three.js",
+  "desc": "For a 3D scene, a narrow field of view reads as a real camera. The library default of 50 reads as a wide lens.",
+  "piece": "Perspective camera with a vertical fov of 22 to 32 degrees, a long lens look.",
+  "numbers": [
+    {
+      "v": "a cinematic 16:9 three.js camera uses fov 22 to 32",
+      "src": "research report, derived from the focal length grid",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "default fov 50 at 16:9 matches about 21 mm, a wide look",
+      "src": "three.js PerspectiveCamera source",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "fov = 2 * atan(0.5 * filmHeight / f), filmGauge 35",
+      "src": "three.js PerspectiveCamera source",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "distance to frame an object of height H: d = (H / 2) / tan(v / 2)",
+      "src": "arithmetic",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "PerspectiveCamera source",
+      "ref": "github.com/mrdoob/three.js src/cameras/PerspectiveCamera.js"
+    },
+    {
+      "label": "Adobe cameras help (50 mm gives 39.6 degrees)",
+      "ref": "helpx.adobe.com after-effects cameras-lights-points-interest"
+    }
+  ],
+  "preview": {
+    "kind": "focus",
+    "params": {
+      "from": 0.4,
+      "to": 0.4,
+      "blurPx": 3,
+      "seconds": 2
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "85mm-portrait"
+  ],
+  "clashes": {}
+}

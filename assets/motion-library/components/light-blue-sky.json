@@ -1,0 +1,35 @@
+{
+  "id": "light-blue-sky",
+  "cat": "light-grade",
+  "name": "Blue sky, 12000 K",
+  "desc": "Cold, bright blue light from open shade or sky.",
+  "piece": "Cool blue-sky light, colour temperature about 12000 K.",
+  "numbers": [
+    {
+      "v": "blue sky 12000 K",
+      "src": "StudioBinder, colour temperature",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Colour temperature",
+      "ref": "studiobinder.com/blog/what-is-color-temperature-definition"
+    }
+  ],
+  "preview": {
+    "kind": "grade",
+    "params": {
+      "saturation": 1,
+      "contrast": 1,
+      "tint": "#7fb0ff",
+      "grain": 0,
+      "vignette": 0.1,
+      "halation": 0
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [],
+  "clashes": {}
+}

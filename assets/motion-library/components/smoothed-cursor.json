@@ -1,0 +1,51 @@
+{
+  "id": "smoothed-cursor",
+  "cat": "animation",
+  "name": "Smoothed cursor",
+  "desc": "The recorded cursor glides along a soft path instead of jumping, so the eye can follow it.",
+  "piece": "Cursor smoothing: Cap Mellow 470 / 3.0 / 70 at size 100 percent; Tella default 2x, range 0.5 to 6.",
+  "numbers": [
+    {
+      "v": "Mellow 470 / 3.0 / 70, size 100 percent",
+      "src": "Cap (github.com/CapSoftware/Cap, crates/project/src/configuration.rs)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Tella default 2x, range 0.5 to 6",
+      "src": "Tella smooth cursor (tella.com/agent/smooth-cursor-in-screen-recording.md)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "cursor size 1.4 to 2.8 percent of frame height, raw OS cursor at about 1.0x: 1.4 (UngVdAsQEiU at 100.0 s), 1.5 (5hyRBuW560c at 60.0 s), 2.1 hand pointer (GUgxx6fMiR8 at 110.0 s), 2.8 I-beam (XFmYkJJxsr8 at 14.0 s)",
+      "src": "frame-by-frame study of 7 screen videos (screen_frame_measurements.md): four videos",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Cursor presets",
+      "ref": "Cap"
+    },
+    {
+      "label": "Smooth cursor",
+      "ref": "Tella"
+    }
+  ],
+  "preview": {
+    "kind": "screen",
+    "params": {
+      "scene": "cursor",
+      "ms": 900
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "terminal-screen",
+    "idle-cursor-hide"
+  ],
+  "clashes": {},
+  "tags": [
+    "screen"
+  ]
+}

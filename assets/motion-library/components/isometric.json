@@ -1,0 +1,43 @@
+{
+  "id": "isometric",
+  "cat": "style",
+  "name": "Isometric",
+  "desc": "Objects drawn on 30 degree axes, three tones each, with no vanishing point.",
+  "piece": "Isometric, 30 degree axes, three tones per object.",
+  "numbers": [
+    {
+      "v": "isometric pixel art uses a 1:2 pixel ratio",
+      "src": "Wikipedia, Pixel art",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "30 degree axes, three tones per object",
+      "src": "research report, unverified",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Pixel art",
+      "ref": "en.wikipedia.org/wiki/Pixel_art"
+    }
+  ],
+  "preview": {
+    "kind": "swatch",
+    "params": {
+      "colors": [
+        "#eef2f7",
+        "#4a6fa5",
+        "#2f4a73",
+        "#9bb5d6"
+      ],
+      "pattern": "grid"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "blueprint-lines"
+  ],
+  "clashes": {}
+}

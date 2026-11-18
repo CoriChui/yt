@@ -1,0 +1,48 @@
+{
+  "id": "jello",
+  "cat": "animation",
+  "name": "Jello",
+  "desc": "The element wobbles like jelly, skewing back and forth and settling, horizontally, vertically or on a diagonal.",
+  "piece": "The element skews back and forth like jelly and settles.",
+  "numbers": [
+    {
+      "v": "4 animations in the group",
+      "src": "Animista play/attention",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Category default 0.3 s, linear, infinite (the group's own default may differ)",
+      "src": "Animista play/attention data-options of the first animation",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animista jello",
+      "ref": "animista.net/play/attention"
+    },
+    {
+      "label": "animate.css jello",
+      "ref": "animate.style"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "jello",
+      "mode": "loop",
+      "ms": 900,
+      "amount": 12
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Idle motion on a hold, which the channel bans. Use it as a short accent on a moving shot only.",
+  "goes": [],
+  "clashes": {},
+  "variants": [
+    "jello-horizontal",
+    "jello-vertical",
+    "jello-diagonal-1",
+    "jello-diagonal-2"
+  ]
+}

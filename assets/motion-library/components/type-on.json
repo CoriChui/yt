@@ -42,5 +42,8 @@
   ],
   "clashes": {
     "word-slide-up": "Two ways to reveal the same words."
-  }
+  },
+  "tags": [
+    "screen"
+  ]
 }

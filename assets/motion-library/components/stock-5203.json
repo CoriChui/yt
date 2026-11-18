@@ -1,0 +1,37 @@
+{
+  "id": "stock-5203",
+  "cat": "light-grade",
+  "name": "Kodak 5203 50D look",
+  "desc": "The most saturated Vision3 stock: rich colour in daylight.",
+  "piece": "Kodak Vision3 5203 50D negative look, very saturated daylight colour.",
+  "numbers": [
+    {
+      "v": "5203 50D is the most saturated Vision3 stock",
+      "src": "Cullen Kelly Genesis",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Genesis film emulation",
+      "ref": "cullenkellycolor.com/genesis"
+    }
+  ],
+  "preview": {
+    "kind": "grade",
+    "params": {
+      "saturation": 1.4,
+      "contrast": 1.1,
+      "tint": null,
+      "grain": 0.1,
+      "vignette": 0.1,
+      "halation": 0.05
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "film-grain"
+  ],
+  "clashes": {}
+}

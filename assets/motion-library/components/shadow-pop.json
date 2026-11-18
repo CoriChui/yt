@@ -1,0 +1,51 @@
+{
+  "id": "shadow-pop",
+  "cat": "animation",
+  "name": "Shadow pop",
+  "desc": "The element lifts toward a corner while a hard shadow appears under it.",
+  "piece": "The element pops toward the top right with a hard offset shadow.",
+  "numbers": [
+    {
+      "v": "4 animations in the group",
+      "src": "Animista play/basic",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Category default 0.4 s, easeOutSine (the group's own default may differ)",
+      "src": "Animista play/basic data-options of the first animation",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animista shadow-pop",
+      "ref": "animista.net/play/basic"
+    },
+    {
+      "label": "Neo-brutalist button press",
+      "ref": "NN/g neobrutalism article"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "shadowpop",
+      "mode": "loop",
+      "ms": 500,
+      "amount": 12,
+      "dir": "tr"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "hold-still"
+  ],
+  "clashes": {},
+  "variants": [
+    "shadow-pop-tr",
+    "shadow-pop-br",
+    "shadow-pop-bl",
+    "shadow-pop-tl"
+  ]
+}

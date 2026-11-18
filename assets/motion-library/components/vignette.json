@@ -1,0 +1,46 @@
+{
+  "id": "vignette",
+  "cat": "light-grade",
+  "name": "Vignette",
+  "desc": "The corners fall off in brightness so the eye stays near the middle.",
+  "piece": "Subtle vignette, corners darker, soft feather.",
+  "numbers": [
+    {
+      "v": "vignette 0.25 in one CLI's defaults",
+      "src": "hance CLI effects",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "controls: exposure, size, feather and centre",
+      "src": "Dehancer",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Dehancer controls",
+      "ref": "dehancer.com/learn"
+    },
+    {
+      "label": "hance defaults",
+      "ref": "hance.pages.dev/docs/cli/effects"
+    }
+  ],
+  "preview": {
+    "kind": "grade",
+    "params": {
+      "saturation": 1,
+      "contrast": 1,
+      "tint": null,
+      "grain": 0,
+      "vignette": 0.5,
+      "halation": 0
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "film-grain"
+  ],
+  "clashes": {}
+}

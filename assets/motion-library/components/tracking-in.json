@@ -9,6 +9,11 @@
       "v": "text animations default 0.7 s easeOutCubic",
       "src": "Animista text defaults",
       "tag": "MEASURED"
+    },
+    {
+      "v": "letter-spacing -0.5em to normal while opacity goes 0, 0.6 at 40 percent, 1",
+      "src": "Animista tracking-in-expand keyframes",
+      "tag": "MEASURED"
     }
   ],
   "examples": [
@@ -23,6 +28,10 @@
     {
       "label": "Focus-in text",
       "ref": "Animista"
+    },
+    {
+      "label": "Animista tracking-in group (8 animations)",
+      "ref": "animista.net/play/text"
     }
   ],
   "preview": {
@@ -39,5 +48,15 @@
   "goes": [],
   "clashes": {
     "word-slide-up": "Two ways to reveal the same words."
-  }
+  },
+  "variants": [
+    "tracking-in-expand",
+    "tracking-in-expand-fwd",
+    "tracking-in-expand-fwd-top",
+    "tracking-in-expand-fwd-bottom",
+    "tracking-in-contract",
+    "tracking-in-contract-bck",
+    "tracking-in-contract-bck-top",
+    "tracking-in-contract-bck-bottom"
+  ]
 }

@@ -1,0 +1,49 @@
+{
+  "id": "day-for-night",
+  "cat": "light-grade",
+  "name": "Day for night",
+  "desc": "A day shot graded to read as night: darker, cooler mids, warm practical lights kept bright.",
+  "piece": "Day for night: underexposed, low contrast, cool mids, practicals warm and brightest, skin protected.",
+  "numbers": [
+    {
+      "v": "underexpose 1.5 to 2 stops",
+      "src": "research report unverified presets",
+      "tag": "UNVERIFIED"
+    },
+    {
+      "v": "neutralise, cut luminance and contrast, cool the mids, keep practicals warm, protect skin",
+      "src": "Noam Kroll; Aelia Vision (no numeric values)",
+      "tag": "OPINION"
+    },
+    {
+      "v": "do not make every shadow blue",
+      "src": "Noam Kroll; Aelia Vision",
+      "tag": "OPINION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Day for night grade",
+      "ref": "noamkroll.com day-for-night tutorial"
+    },
+    {
+      "label": "Day for night guide",
+      "ref": "aeliavision.com/day-for-night-guide"
+    }
+  ],
+  "preview": {
+    "kind": "grade",
+    "params": {
+      "saturation": 0.7,
+      "contrast": 0.9,
+      "tint": "#2a4a8a",
+      "grain": 0.05,
+      "vignette": 0.4,
+      "halation": 0.15
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [],
+  "clashes": {}
+}

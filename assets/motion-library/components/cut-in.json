@@ -1,0 +1,33 @@
+{
+  "id": "cut-in",
+  "cat": "transition",
+  "name": "Cut in and insert",
+  "desc": "A cut to a closer detail of the same scene, or to an inserted object.",
+  "piece": "Cut in to a close insert of the object.",
+  "numbers": [
+    {
+      "v": "named in the glossary",
+      "src": "StudioBinder, types of editing transitions",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Editing transitions glossary",
+      "ref": "studiobinder.com/blog/types-of-editing-transitions-in-film"
+    }
+  ],
+  "preview": {
+    "kind": "transition",
+    "params": {
+      "kind": "cut",
+      "frames": 1
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "hard-cut"
+  ],
+  "clashes": {}
+}

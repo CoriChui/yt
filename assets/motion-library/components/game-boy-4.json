@@ -1,0 +1,35 @@
+{
+  "id": "game-boy-4",
+  "cat": "style",
+  "name": "Game Boy, 4 shades",
+  "desc": "Four greens on a 160 by 144 screen. Hard limits make a strong look.",
+  "piece": "Game Boy look, 160 by 144, 4 shades of green, no more.",
+  "numbers": [
+    {
+      "v": "160 by 144, 4 colours",
+      "src": "Wikipedia, Pixel art",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Platform limits",
+      "ref": "en.wikipedia.org/wiki/Pixel_art"
+    }
+  ],
+  "preview": {
+    "kind": "pixels",
+    "params": {
+      "grid": 16,
+      "colors": 4,
+      "fps": 8
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "pixel-art",
+    "steps-ease"
+  ],
+  "clashes": {}
+}

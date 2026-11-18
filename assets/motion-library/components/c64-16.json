@@ -1,0 +1,34 @@
+{
+  "id": "c64-16",
+  "cat": "style",
+  "name": "C64, 16 colours",
+  "desc": "A 320 by 200 screen with a fixed sixteen-colour palette.",
+  "piece": "Commodore 64 look, 320 by 200, 16 colour palette.",
+  "numbers": [
+    {
+      "v": "320 by 200, 16 colours",
+      "src": "Wikipedia, Pixel art",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Platform limits",
+      "ref": "en.wikipedia.org/wiki/Pixel_art"
+    }
+  ],
+  "preview": {
+    "kind": "pixels",
+    "params": {
+      "grid": 32,
+      "colors": 16,
+      "fps": 8
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "pixel-art"
+  ],
+  "clashes": {}
+}

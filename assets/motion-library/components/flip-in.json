@@ -1,0 +1,57 @@
+{
+  "id": "flip-in",
+  "cat": "animation",
+  "name": "Flip in",
+  "desc": "The element flips into view on a horizontal, vertical or diagonal edge.",
+  "piece": "The element flips into view, hinged on its bottom edge, over 0.5 s.",
+  "numbers": [
+    {
+      "v": "8 animations in the group",
+      "src": "Animista play/entrances",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Category default 0.5 s, easeOutQuad (the group's own default may differ)",
+      "src": "Animista play/entrances data-options of the first animation",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animista flip-in",
+      "ref": "animista.net/play/entrances"
+    },
+    {
+      "label": "animate.css flippers",
+      "ref": "animate.style"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "flip",
+      "mode": "in",
+      "ms": 500,
+      "amount": 90,
+      "axis": "x",
+      "dir": "bottom",
+      "fade": true
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "hold-still"
+  ],
+  "clashes": {},
+  "variants": [
+    "flip-in-hor-bottom",
+    "flip-in-hor-top",
+    "flip-in-ver-right",
+    "flip-in-ver-left",
+    "flip-in-diag-1-tr",
+    "flip-in-diag-1-bl",
+    "flip-in-diag-2-tl",
+    "flip-in-diag-2-br"
+  ]
+}

@@ -513,7 +513,7 @@ KINDS.transition = {
       return
     }
     let from = A, to = B, q
-    if (still) q = p.kind === 'iris' || p.kind === 'dip' ? 0.3 : 0.5
+    if (still) q = p.kind === 'iris' || p.kind === 'dip' || p.kind === 'flood' ? 0.3 : p.kind === 'carry' ? 0.42 : 0.5
     else {
       const ph = t % (2 * half)
       if (ph >= half) [from, to] = [B, A]
@@ -641,6 +641,88 @@ KINDS.transition = {
           B()
           ctx.globalAlpha = 1
         }
+        break
+      }
+      case 'push': {
+        // B pushes A out of the frame
+        ctx.save()
+        ctx.translate(-e * W, 0)
+        from()
+        ctx.restore()
+        ctx.save()
+        ctx.translate((1 - e) * W, 0)
+        to()
+        ctx.restore()
+        break
+      }
+      case 'flood': {
+        // a flat colour fills the frame from the left, then drains away to the right, leaving B
+        ;(q < 0.5 ? from : to)()
+        ctx.fillStyle = C.red
+        if (q < 0.5) ctx.fillRect(0, 0, W * out(q * 2), H)
+        else {
+          const x = W * out((q - 0.5) * 2)
+          ctx.fillRect(x, 0, W - x, H)
+        }
+        break
+      }
+      case 'grid': {
+        // B opens tile by tile across a grid, the tiles starting a frame or two apart
+        from()
+        const cols = 6, rows = 4, tw = W / cols, th = H / rows
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const lq = clamp((q - ((c + r) / (cols + rows - 2)) * 0.6) / 0.4)
+            if (lq <= 0) continue
+            ctx.save()
+            ctx.beginPath()
+            ctx.rect(c * tw + (tw * (1 - lq)) / 2, r * th + (th * (1 - lq)) / 2, tw * lq, th * lq)
+            ctx.clip()
+            to()
+            ctx.restore()
+          }
+        }
+        break
+      }
+      case 'flip': {
+        // the frame turns on its vertical axis and the back side is B
+        ctx.fillStyle = C.mid
+        ctx.fillRect(0, 0, W, H)
+        ctx.save()
+        ctx.translate(W / 2, H / 2)
+        ctx.scale(Math.max(0.02, Math.abs(Math.cos(e * Math.PI))), 1)
+        ctx.translate(-W / 2, -H / 2)
+        ;(e < 0.5 ? from : to)()
+        ctx.restore()
+        break
+      }
+      case 'glitch': {
+        // horizontal slices jump sideways and flip between A and B
+        const r = rng(`glitch${Math.floor(q * 12)}`)
+        const n = 10, amp = Math.sin(q * Math.PI) * W * 0.2
+        for (let i = 0; i < n; i++) {
+          ctx.save()
+          ctx.beginPath()
+          ctx.rect(0, (i * H) / n, W, H / n + 1)
+          ctx.clip()
+          ctx.translate((r() - 0.5) * 2 * amp, 0)
+          ;(q + (r() - 0.5) * 0.5 > 0.5 ? to : from)()
+          ctx.restore()
+        }
+        break
+      }
+      case 'leak': {
+        // a warm light sweeps across while A dissolves to B
+        from()
+        ctx.globalAlpha = e
+        to()
+        ctx.globalAlpha = 1
+        const a = Math.sin(q * Math.PI), cx = W * (0.15 + 0.7 * q), cy = H * 0.3
+        const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, W * 0.75)
+        g.addColorStop(0, `rgba(255,170,70,${0.95 * a})`)
+        g.addColorStop(1, 'rgba(255,90,40,0)')
+        ctx.fillStyle = g
+        ctx.fillRect(0, 0, W, H)
         break
       }
       default:
@@ -785,6 +867,504 @@ KINDS.enter = {
       default:
         card(ctx, bx, by, bw, bh, k)
     }
+  },
+}
+
+/* motion: one card makes a named move (rotate, flip, swing, slide, bounce, wobble, shadow, ken burns and so on). */
+const DIRS = { center: [0, 0], top: [0, -1], tr: [1, -1], right: [1, 0], br: [1, 1], bottom: [0, 1], bl: [-1, 1], left: [-1, 0], tl: [-1, -1] }
+// moves that ease the arrival themselves (the rest are run through an ease-out going in, an ease-in going out)
+const OWN_TIMING = new Set(['swing', 'bounce', 'wobble', 'jello', 'vibrate', 'flicker', 'blink', 'shadowdrop', 'shadowpop', 'shadowinset', 'squash', 'rubber', 'tada', 'hinge', 'kenburns', 'bgpan', 'colorchange', 'lightspeed', 'jackbox', 'back', 'anticipate'])
+const BACKGROUND = new Set(['kenburns', 'bgpan', 'colorchange'])
+function bounceOut(x) {
+  const n = 7.5625, d = 2.75
+  if (x < 1 / d) return n * x * x
+  if (x < 2 / d) return n * (x -= 1.5 / d) * x + 0.75
+  if (x < 2.5 / d) return n * (x -= 2.25 / d) * x + 0.9375
+  return n * (x -= 2.625 / d) * x + 0.984375
+}
+function keys(p, ks) {
+  // ks: [[at, value], ...] sorted by at
+  if (p <= ks[0][0]) return ks[0][1]
+  for (let i = 1; i < ks.length; i++) {
+    if (p <= ks[i][0]) return lerp(ks[i - 1][1], ks[i][1], (p - ks[i - 1][0]) / (ks[i][0] - ks[i - 1][0]))
+  }
+  return ks[ks.length - 1][1]
+}
+// The pose of the card when the move is `p` of the way through (1 is at rest for in and out, a phase 0 to 1 for loops).
+function motionPose(m, p, o, W, H, loop) {
+  const bw = W * 0.36, bh = H * 0.44
+  const [vx, vy] = DIRS[o.dir ?? 'center']
+  const n = Math.hypot(vx, vy) || 1
+  const ux = vx / n, uy = vy / n
+  const a = o.amount
+  const f = o.fade ? clamp(p * 1.6) : 1
+  const pose = { dx: 0, dy: 0, sx: 1, sy: 1, rot: 0, skx: 0, sky: 0, alpha: 1, blur: 0, px: (vx * bw) / 2, py: (vy * bh) / 2, sh: null }
+  switch (m) {
+    case 'scale':
+      if (loop) pose.sx = pose.sy = 1 - (1 - a / 100) * Math.sin(p * Math.PI)
+      else {
+        pose.sx = pose.sy = lerp(a / 100, 1, p)
+        pose.alpha = f
+      }
+      break
+    case 'rotate':
+      pose.rot = (1 - p) * a
+      pose.alpha = f
+      break
+    case 'swirl': {
+      pose.px = pose.py = 0
+      pose.rot = (1 - p) * a
+      const s = lerp(0.25, 1, p)
+      pose.sx = pose.sy = s
+      pose.dx = ux * (1 - p) * W * 0.22
+      pose.dy = uy * (1 - p) * H * 0.22
+      pose.alpha = f
+      break
+    }
+    case 'flip': {
+      const phi = ((1 - p) * a * Math.PI) / 180
+      const c = Math.cos(phi)
+      if (o.axis === 'y') pose.sx = c
+      else if (o.axis === 'd') {
+        pose.sx = c
+        pose.skx = (1 - p) * 18
+      } else pose.sy = c
+      pose.alpha = f
+      break
+    }
+    case 'swing':
+      pose.rot = a * Math.cos(p * Math.PI * 3) * (1 - p)
+      pose.alpha = f
+      break
+    case 'slide':
+      pose.px = pose.py = 0
+      pose.dx = ux * (1 - p) * W * (a / 100)
+      pose.dy = uy * (1 - p) * H * (a / 100) * 1.4
+      pose.alpha = f
+      if (o.blur) pose.blur = (1 - p) * 7
+      break
+    case 'zoomz':
+      pose.px = pose.py = 0
+      pose.sx = pose.sy = lerp(a / 100, 1, p)
+      pose.dx = ux * (1 - p) * W * 0.12
+      pose.dy = uy * (1 - p) * H * 0.12
+      pose.alpha = f
+      break
+    case 'roll':
+      pose.px = pose.py = 0
+      pose.dx = ux * (1 - p) * W * 0.5
+      pose.dy = uy * (1 - p) * H * 0.55
+      pose.rot = (1 - p) * a * (ux !== 0 ? Math.sign(ux) : Math.sign(-uy))
+      pose.alpha = f
+      if (o.blur) pose.blur = (1 - p) * 6
+      break
+    case 'elliptic':
+      pose.px = pose.py = 0
+      pose.dx = ux * (1 - p) * W * 0.4 - uy * Math.sin((1 - p) * Math.PI) * W * 0.16
+      pose.dy = uy * (1 - p) * H * 0.5 + ux * Math.sin((1 - p) * Math.PI) * H * 0.2
+      pose.alpha = f
+      break
+    case 'bounce': {
+      const e = bounceOut(p)
+      pose.px = pose.py = 0
+      if (vx === 0 && vy === 0) pose.sx = pose.sy = 1 + (1 - e) * (a / 100)
+      else {
+        pose.dx = ux * (1 - e) * W * (a / 100)
+        pose.dy = uy * (1 - e) * H * (a / 100) * 1.3
+      }
+      pose.alpha = clamp(p * 5)
+      break
+    }
+    case 'tilt':
+      pose.px = pose.py = 0
+      pose.skx = (1 - p) * a
+      pose.dx = ux * (1 - p) * W * 0.3
+      pose.dy = uy * (1 - p) * H * 0.3
+      pose.alpha = f
+      break
+    case 'slit': {
+      const t1 = clamp(p * 2), t2 = clamp(p * 2 - 1)
+      pose.px = pose.py = 0
+      if (o.axis === 'y') {
+        pose.sy = 0.03 + 0.97 * t1
+        pose.sx = 0.03 + 0.97 * t2
+      } else {
+        pose.sx = 0.03 + 0.97 * t1
+        pose.sy = 0.03 + 0.97 * t2
+      }
+      break
+    }
+    case 'puff':
+      pose.px = pose.py = 0
+      pose.sx = pose.sy = lerp(a / 100, 1, p)
+      pose.blur = (1 - p) * 8
+      pose.alpha = clamp(p * 2)
+      break
+    case 'back': {
+      const t = clamp(p / 0.6)
+      pose.px = pose.py = 0
+      pose.dx = ux * (1 - t) * W * 0.6
+      pose.dy = uy * (1 - t) * H * 0.9
+      pose.sx = pose.sy = p < 0.6 ? 0.7 : lerp(0.7, 1, (p - 0.6) / 0.4)
+      pose.alpha = lerp(0.7, 1, p)
+      break
+    }
+    case 'lightspeed':
+      pose.px = pose.py = 0
+      pose.dx = ux * (1 - p) * W * 0.6
+      pose.skx = a * keys(p, [[0, -1], [0.6, 0.66], [0.8, -0.17], [1, 0]])
+      pose.alpha = clamp(p * 3)
+      break
+    case 'jackbox': {
+      pose.px = 0
+      pose.py = bh / 2
+      pose.sx = pose.sy = lerp(0.1, 1, clamp(p / 0.5))
+      pose.rot = a * keys(p, [[0, 1], [0.5, -0.33], [0.7, 0.1], [0.85, -0.1], [1, 0]])
+      pose.alpha = clamp(p * 6)
+      break
+    }
+    case 'anticipate': {
+      pose.px = pose.py = 0
+      const start = -W * 0.3
+      pose.dx = p < 0.2 ? start - W * 0.05 * Math.sin((p / 0.2) * Math.PI * 0.5) : lerp(start - W * 0.05, 0, out((p - 0.2) / 0.8))
+      break
+    }
+    case 'wobble':
+      pose.dx = a * Math.sin(p * Math.PI * 6) * (1 - p)
+      pose.rot = 0.5 * a * Math.sin(p * Math.PI * 6) * (1 - p)
+      break
+    case 'jello':
+      pose.px = pose.py = 0
+      pose.skx = a * Math.sin(p * Math.PI * 6) * (1 - p)
+      pose.sky = 0.5 * pose.skx
+      break
+    case 'vibrate': {
+      const r = rng(`v${Math.floor(p * 30)}`)
+      pose.px = pose.py = 0
+      pose.dx = (r() - 0.5) * 2 * a
+      pose.dy = (r() - 0.5) * 1.2 * a
+      break
+    }
+    case 'flicker': {
+      const r = rng(`f${Math.floor(p * 14)}`)
+      pose.alpha = r() > 0.45 ? 1 : 0.15
+      if (p > 0.92) pose.alpha = 1
+      break
+    }
+    case 'blink':
+      pose.alpha = Math.floor(p * 4) % 2 === 0 || p > 0.99 ? 1 : 0.08
+      break
+    case 'shadowdrop':
+    case 'shadowpop': {
+      const k = Math.sin(p * Math.PI)
+      pose.sh = { x: ux * a * k * 0.5, y: uy * a * k * 0.5 + (vx === 0 && vy === 0 ? a * k * 0.25 : 0), b: a * 1.4 * k, solid: m === 'shadowpop' }
+      if (m === 'shadowpop') {
+        pose.dx = -ux * a * k * 0.3
+        pose.dy = -uy * a * k * 0.3
+      }
+      break
+    }
+    case 'shadowinset':
+      pose.inset = { k: Math.sin(p * Math.PI), ux, uy }
+      break
+    case 'squash': {
+      const s = Math.max(0, 1 - Math.min(p, 1 - p) / 0.15) // squashed as it lands, stretched a little in the air
+      pose.px = 0
+      pose.py = bh / 2
+      pose.sy = 1 - 0.3 * s + 0.08 * Math.sin(p * Math.PI)
+      pose.sx = 1 / pose.sy
+      pose.dy = -Math.sin(p * Math.PI) * H * 0.14
+      break
+    }
+    case 'rubber': {
+      pose.sx = keys(p, [[0, 1], [0.3, 1.25], [0.4, 0.75], [0.5, 1.15], [0.65, 0.95], [0.75, 1.05], [1, 1]])
+      pose.sy = keys(p, [[0, 1], [0.3, 0.75], [0.4, 1.25], [0.5, 0.85], [0.65, 1.05], [0.75, 0.95], [1, 1]])
+      break
+    }
+    case 'tada': {
+      const s = keys(p, [[0, 1], [0.1, 0.9], [0.2, 1.1], [0.9, 1.1], [1, 1]])
+      pose.sx = pose.sy = s
+      if (p > 0.1 && p < 0.9) pose.rot = (Math.floor((p - 0.1) / 0.1) % 2 ? -1 : 1) * 3 * (p > 0.2 ? 1 : 0.5)
+      break
+    }
+    case 'hinge': {
+      pose.px = -bw / 2
+      pose.py = -bh / 2
+      pose.rot = keys(p, [[0, 0], [0.2, 80], [0.4, 60], [0.6, 80], [0.8, 60], [1, 60]])
+      if (p > 0.8) {
+        pose.dy = ((p - 0.8) / 0.2) * H * 0.6
+        pose.alpha = 1 - (p - 0.8) / 0.2
+      }
+      break
+    }
+    default:
+      break
+  }
+  return pose
+}
+function motionCard(ctx, W, H, k, po) {
+  const bw = W * 0.36, bh = H * 0.44
+  ctx.save()
+  ctx.translate(W / 2 + po.dx, H / 2 + po.dy)
+  ctx.translate(po.px, po.py)
+  ctx.rotate((po.rot * Math.PI) / 180)
+  ctx.transform(1, Math.tan((po.sky * Math.PI) / 180), Math.tan((po.skx * Math.PI) / 180), 1, 0, 0)
+  ctx.scale(po.sx, po.sy)
+  ctx.translate(-po.px, -po.py)
+  ctx.globalAlpha *= clamp(po.alpha, 0, 1)
+  if (po.blur > 0.2) ctx.filter = `blur(${po.blur * k}px)`
+  if (po.sh) {
+    ctx.shadowColor = po.sh.solid ? C.ink : 'rgba(39,29,22,0.55)'
+    ctx.shadowOffsetX = po.sh.x * k
+    ctx.shadowOffsetY = po.sh.y * k
+    ctx.shadowBlur = po.sh.solid ? 0 : po.sh.b * k
+  }
+  card(ctx, -bw / 2, -bh / 2, bw, bh, k)
+  if (po.inset) {
+    // an inner shadow that grows from the side the direction points at
+    ctx.save()
+    rrect(ctx, -bw / 2, -bh / 2, bw, bh, Math.min(bw, bh) * 0.08)
+    ctx.clip()
+    const { k: ik, ux, uy } = po.inset
+    const g = ctx.createLinearGradient(0, 0, ux * bw * 0.5 || 0.001, uy * bh * 0.5 || 0.001)
+    g.addColorStop(0, 'rgba(233,221,196,0)')
+    g.addColorStop(1, `rgba(233,221,196,${0.55 * ik})`)
+    ctx.fillStyle = g
+    ctx.fillRect(-bw / 2, -bh / 2, bw, bh)
+    if (!ux && !uy) {
+      ctx.strokeStyle = `rgba(233,221,196,${0.5 * ik})`
+      ctx.lineWidth = bw * 0.16 * ik
+      ctx.strokeRect(-bw / 2, -bh / 2, bw, bh)
+    }
+    ctx.restore()
+  }
+  ctx.restore()
+}
+function motionBackground(ctx, W, H, p, q, still) {
+  const [vx, vy] = DIRS[p.dir ?? 'center']
+  if (p.move === 'kenburns') {
+    const s = 1 + (p.amount / 100) * q
+    const ox = W / 2 + vx * W * 0.45, oy = H / 2 + vy * H * 0.45
+    scene(ctx, W, H, (_depth, fn) => {
+      ctx.save()
+      ctx.translate(ox, oy)
+      ctx.scale(s, s)
+      ctx.translate(-ox, -oy)
+      fn()
+      ctx.restore()
+    })
+    return
+  }
+  if (p.move === 'bgpan') {
+    ctx.fillStyle = C.lit
+    ctx.fillRect(0, 0, W, H)
+    const step = W / 5
+    const off = q * step * 2.4
+    ctx.save()
+    ctx.beginPath()
+    ctx.rect(0, 0, W, H)
+    ctx.clip()
+    ctx.translate(-vx * off, -vy * off)
+    for (let i = -14; i < 20; i++) {
+      ctx.fillStyle = i % 2 ? C.ground : C.hills
+      ctx.beginPath()
+      ctx.moveTo(i * step, -H * 2)
+      ctx.lineTo(i * step + step, -H * 2)
+      ctx.lineTo(i * step + step - H * 4, H * 2)
+      ctx.lineTo(i * step - H * 4, H * 2)
+      ctx.closePath()
+      ctx.fill()
+    }
+    ctx.restore()
+    return
+  }
+  // colorchange: the backdrop steps through `amount` colours
+  const cols = [C.sky, C.sun, C.red, C.grass, C.mid].slice(0, Math.max(2, Math.min(5, Math.round(p.amount))))
+  const pos = q * (cols.length - 1)
+  const i = Math.min(cols.length - 2, Math.floor(pos))
+  const mix = pos - i
+  ctx.fillStyle = cols[i]
+  ctx.fillRect(0, 0, W, H)
+  ctx.globalAlpha = mix
+  ctx.fillStyle = cols[i + 1]
+  ctx.fillRect(0, 0, W, H)
+  ctx.globalAlpha = 1
+  if (still) {
+    const w = W / cols.length
+    cols.forEach((c, j) => {
+      ctx.fillStyle = c
+      ctx.fillRect(j * w, H * 0.88, w, H * 0.12)
+    })
+  }
+}
+KINDS.motion = {
+  timing(p) {
+    const dur = p.ms / 1000
+    if (p.mode === 'out') return { lead: 0.7, dur, hold: 0.45 }
+    if (p.mode === 'loop') return { lead: 0.3, dur, hold: 0.7 }
+    return { lead: 0.3, dur, hold: 1 }
+  },
+  period(p) {
+    const { lead, dur, hold } = this.timing(p)
+    return lead + dur + hold
+  },
+  poster(p) {
+    // a moment where the card sits at rest (and for the moves that never rest, partway through)
+    const { lead, dur } = this.timing(p)
+    if (BACKGROUND.has(p.move)) return lead + dur * 0.6
+    return p.mode === 'out' ? 0 : lead + dur + 0.01
+  },
+  draw(ctx, W, H, p, t, still) {
+    const k = W / 160
+    const { lead, dur } = this.timing(p)
+    const loop = p.mode === 'loop'
+    let q = clamp((t - lead) / dur)
+    if (p.mode === 'out' && t > lead + dur) q = 1
+    if (BACKGROUND.has(p.move)) {
+      const qq = still ? 0.6 : p.move === 'kenburns' ? out(q) : q
+      motionBackground(ctx, W, H, p, qq, still)
+      return
+    }
+    ctx.fillStyle = C.lit
+    ctx.fillRect(0, 0, W, H)
+    // pa: how far through the arrival (1 is at rest); loops use the plain phase
+    const arrive = (x) => (OWN_TIMING.has(p.move) ? x : out(x))
+    const leave = (x) => (OWN_TIMING.has(p.move) ? 1 - x : 1 - EASE.in(x))
+    let pa
+    if (loop) pa = q
+    else if (p.mode === 'out') pa = leave(q)
+    else pa = arrive(q)
+    if (still) {
+      // the trace: faint cards along the move, then the card at rest
+      const marks = loop ? [0.15, 0.3, 0.45, 0.6, 0.75] : [0.1, 0.3, 0.55]
+      marks.forEach((m, i) => {
+        ctx.save()
+        ctx.globalAlpha = 0.1 + i * 0.03
+        motionCard(ctx, W, H, k, motionPose(p.move, m, p, W, H, loop))
+        ctx.restore()
+      })
+      pa = loop && p.move === 'hinge' ? 0 : 1
+    }
+    const po = motionPose(p.move, pa, p, W, H, loop)
+    if (p.mode === 'out' && !still && t > lead + dur) return
+    motionCard(ctx, W, H, k, po)
+  },
+}
+
+/* shot: a figure in a frame at a named size, angle and composition guide */
+const SHOT_SCALE = { establishing: 0.07, 'extreme-wide': 0.14, wide: 0.28, full: 0.62, 'medium-wide': 0.9, cowboy: 1.12, medium: 1.45, 'medium-close': 1.9, close: 2.8, 'extreme-close': 5.2 }
+KINDS.shot = {
+  period: () => 2.4,
+  poster: () => 0,
+  draw(ctx, W, H, p, t, still) {
+    const k = W / 160
+    const s = SHOT_SCALE[p.size] ?? 0.62
+    const guide = p.guide ?? 'none'
+    const angle = p.angle ?? 'eye'
+    const drift = still ? 0 : Math.sin((t / 2.4) * Math.PI * 2) * 0.012 // the frame breathes a little so the loop is visible
+    ctx.save()
+    if (angle === 'dutch') {
+      ctx.translate(W / 2, H / 2)
+      ctx.rotate((-14 * Math.PI) / 180)
+      ctx.scale(1.35, 1.35)
+      ctx.translate(-W / 2, -H / 2)
+    }
+    // the world: sky and ground split at the horizon
+    const hz = { eye: 0.58, low: 0.84, high: 0.26, dutch: 0.58, overhead: -1, ground: 0.93, shoulder: 0.58 }[angle] ?? 0.58
+    ctx.fillStyle = C.lit
+    ctx.fillRect(-W, -H, W * 3, H * 3)
+    if (hz >= 0) {
+      ctx.fillStyle = C.ground
+      ctx.fillRect(-W, H * hz, W * 3, H * 2)
+      ctx.fillStyle = C.hills
+      ctx.beginPath()
+      ctx.moveTo(-W, H * hz)
+      for (let i = 0; i <= 8; i++) ctx.lineTo(-W + (i / 8) * W * 3, H * hz - (i % 2 ? H * 0.12 : H * 0.03))
+      ctx.lineTo(W * 2, H * hz)
+      ctx.fill()
+    } else {
+      // overhead: a floor of tiles
+      ctx.fillStyle = C.ground
+      for (let i = -2; i < 10; i++) for (let j = -2; j < 8; j++) if ((i + j) % 2 === 0) ctx.fillRect((i * W) / 6, (j * H) / 5, W / 6, H / 5)
+    }
+    // the figure's place in the frame
+    let fx = W * 0.5 + (guide === 'thirds' ? -W * 0.17 : guide === 'space' ? -W * 0.3 : 0)
+    if (angle === 'shoulder') fx = W * 0.62
+    const fh = H * s * (angle === 'low' || angle === 'ground' ? 1.12 : angle === 'high' ? 0.88 : 1) * (1 + drift)
+    const headY = s >= 1 ? H * 0.3 : H * (hz >= 0 ? Math.min(0.5, hz) : 0.5) - fh * 0.5
+    if (angle === 'overhead') {
+      ctx.fillStyle = C.ink
+      ctx.beginPath()
+      ctx.ellipse(fx, H * 0.5, Math.max(1, fh * 0.28), Math.max(1, fh * 0.16), 0, 0, Math.PI * 2)
+      ctx.fill()
+      circle(ctx, fx, H * 0.5, Math.max(1, fh * 0.1))
+      ctx.fillStyle = C.skin
+      ctx.fill()
+    } else {
+      const r = Math.max(0.8, fh * 0.075)
+      const top = s >= 1 ? headY - r : headY
+      ctx.fillStyle = C.ink
+      circle(ctx, fx, top + r, r)
+      ctx.fill()
+      const bodyW = fh * (angle === 'low' ? 0.2 : 0.26)
+      ctx.beginPath()
+      ctx.moveTo(fx - bodyW * 0.55, top + r * 2.2)
+      ctx.lineTo(fx + bodyW * 0.55, top + r * 2.2)
+      ctx.lineTo(fx + bodyW * (angle === 'low' ? 0.9 : 0.6), top + fh)
+      ctx.lineTo(fx - bodyW * (angle === 'low' ? 0.9 : 0.6), top + fh)
+      ctx.closePath()
+      ctx.fill()
+    }
+    if (angle === 'shoulder') {
+      ctx.fillStyle = C.black
+      ctx.beginPath()
+      ctx.ellipse(-W * 0.02, H * 1.0, W * 0.34, H * 0.46, 0, 0, Math.PI * 2)
+      ctx.fill()
+      circle(ctx, W * 0.1, H * 0.52, H * 0.15)
+      ctx.fill()
+    }
+    ctx.restore()
+    // composition guides
+    ctx.save()
+    ctx.strokeStyle = C.ink
+    ctx.globalAlpha = 0.55
+    ctx.lineWidth = 1 * k
+    if (guide === 'thirds') {
+      ctx.setLineDash([3 * k, 3 * k])
+      for (const f of [1 / 3, 2 / 3]) {
+        ctx.beginPath()
+        ctx.moveTo(W * f, 0)
+        ctx.lineTo(W * f, H)
+        ctx.moveTo(0, H * f)
+        ctx.lineTo(W, H * f)
+        ctx.stroke()
+      }
+    } else if (guide === 'center') {
+      ctx.beginPath()
+      ctx.moveTo(W / 2, 0)
+      ctx.lineTo(W / 2, H)
+      ctx.moveTo(0, H / 2)
+      ctx.lineTo(W, H / 2)
+      ctx.stroke()
+    } else if (guide === 'symmetry') {
+      ctx.setLineDash([5 * k, 3 * k])
+      ctx.beginPath()
+      ctx.moveTo(W / 2, 0)
+      ctx.lineTo(W / 2, H)
+      ctx.stroke()
+    } else if (guide === 'frame') {
+      ctx.globalAlpha = 0.9
+      ctx.lineWidth = H * 0.1
+      ctx.strokeRect(H * 0.05, H * 0.05, W - H * 0.1, H - H * 0.1)
+    } else if (guide === 'lines') {
+      for (const x of [0, W * 0.25, W * 0.75, W]) {
+        ctx.beginPath()
+        ctx.moveTo(x, H)
+        ctx.lineTo(W / 2 + (x - W / 2) * 0.12, H * 0.5)
+        ctx.stroke()
+      }
+    }
+    ctx.restore()
   },
 }
 
@@ -1015,6 +1595,412 @@ KINDS.sound = {
     }
   },
 }
+
+/* screen: a terminal window on a backdrop, with the moves and overlays used on screen recordings */
+const SCR = { back: '#c3b59f', win: '#1f1b17', bar: '#34302a', txt: '#d9cdb4', dim: '#8a8068', acc: '#fcb442' }
+const SCR_W = [0.5, 0.36, 0.62, 0.44, 0.3, 0.54]
+const SCR_MONO = '"JetBrains Mono", ui-monospace, monospace'
+const HOT = 2
+
+function scrWin(ctx, W, H, o = {}) {
+  const k = W / 160
+  const m = o.margin ?? 0.14
+  const x = W * m, y = H * m, w = W * (1 - 2 * m), h = H * (1 - 2 * m)
+  const r = (o.radius ?? 3) * k
+  const lh = h * 0.05 * (o.big ? 1.7 : 1)
+  const ly = (i) => y + h * (0.27 + i * (o.big ? 0.17 : 0.115))
+  const hotX = x + w * (0.07 + SCR_W[HOT] * 0.5)
+  const geo = { x, y, w, h, k, lh, ly, hotX, hotY: ly(HOT) }
+  if (o.dry) return geo
+  ctx.save()
+  if (o.shadow) {
+    ctx.shadowColor = `rgba(20,14,8,${(0.6 * o.shadow).toFixed(2)})`
+    ctx.shadowBlur = 12 * k * o.shadow
+    ctx.shadowOffsetY = 3 * k * o.shadow
+  }
+  ctx.fillStyle = SCR.win
+  rrect(ctx, x, y, w, h, r)
+  ctx.fill()
+  ctx.restore()
+  ctx.fillStyle = SCR.bar
+  rrect(ctx, x, y, w, h * 0.13, [r, r, 0, 0])
+  ctx.fill()
+  ;['#ba2c22', '#fcb442', '#417843'].forEach((c, i) => {
+    ctx.fillStyle = c
+    circle(ctx, x + (5 + i * 5) * k, y + h * 0.065, 1.4 * k)
+    ctx.fill()
+  })
+  const n = o.big ? 4 : SCR_W.length
+  for (let i = 0; i < n; i++) {
+    const hot = i === HOT
+    if (hot && o.text) {
+      ctx.fillStyle = SCR.acc
+      ctx.font = `600 ${(lh * 1.1).toFixed(1)}px ${SCR_MONO}`
+      ctx.textBaseline = 'middle'
+      ctx.textAlign = 'center'
+      ctx.fillText('$ build ok', hotX, ly(i))
+      ctx.textAlign = 'start'
+      continue
+    }
+    ctx.fillStyle = hot && o.hot ? SCR.acc : SCR.txt
+    ctx.globalAlpha = hot && o.hot ? 1 : i % 2 ? 0.45 : 0.8
+    if (!(hot && o.hide)) {
+      rrect(ctx, x + w * 0.07, ly(i) - lh / 2, w * SCR_W[i], lh, lh / 2)
+      ctx.fill()
+    }
+    ctx.globalAlpha = 1
+  }
+  return geo
+}
+function scrCursor(ctx, x, y, k, a = 1, press = 1) {
+  ctx.save()
+  ctx.globalAlpha = a
+  ctx.translate(x, y)
+  ctx.scale(k * press, k * press)
+  ctx.fillStyle = C.lit
+  ctx.strokeStyle = C.ink
+  ctx.lineWidth = 0.8
+  ctx.beginPath()
+  ctx.moveTo(0, 0)
+  ctx.lineTo(0, 9)
+  ctx.lineTo(2.6, 6.8)
+  ctx.lineTo(4.6, 11)
+  ctx.lineTo(6.2, 10.2)
+  ctx.lineTo(4.3, 6.2)
+  ctx.lineTo(7.4, 6.2)
+  ctx.closePath()
+  ctx.fill()
+  ctx.stroke()
+  ctx.restore()
+}
+const scrDamp = (u) => 1 - (1 + 7 * u) * Math.exp(-7 * u)
+const scrExpo = (u) => (u >= 1 ? 1 : 1 - 2 ** (-10 * u))
+const SCR_ZOOM = new Set(['punch', 'line', 'spring', 'soft', 'blur', 'locked'])
+const SCR_LOOP = new Set(['cursor', 'idle', 'ripple', 'highlight', 'patch', 'keys', 'heading', 'caption', 'ladder', 'speedup', 'cadence', 'webcam', 'box', 'keyword', 'cutaway'])
+KINDS.screen = {
+  period(p) {
+    const mv = p.ms / 1000
+    if (SCR_ZOOM.has(p.scene)) return 1.7 + 2 * mv
+    if (p.scene === 'idle') return mv + 1.4
+    return 1.6 + mv
+  },
+  poster(p) {
+    const mv = p.ms / 1000
+    if (SCR_ZOOM.has(p.scene)) return 0.5 + mv + 0.3
+    if (p.scene === 'idle') return 0.3
+    if (SCR_LOOP.has(p.scene)) return 0.6 + mv
+    return 0
+  },
+  draw(ctx, W, H, p, t, still) {
+    const k = W / 160
+    const mv = p.ms / 1000
+    ctx.fillStyle = SCR.back
+    ctx.fillRect(0, 0, W, H)
+    const s = p.scene
+    const ease = s === 'spring' ? scrDamp : s === 'soft' ? scrExpo : inout
+    if (SCR_ZOOM.has(s)) {
+      const hold = 0.8
+      let u
+      if (t < 0.5) u = 0
+      else if (t < 0.5 + mv) u = ease((t - 0.5) / mv)
+      else if (t < 0.5 + mv + hold) u = 1
+      else if (t < 0.5 + 2 * mv + hold) u = 1 - inout((t - 0.5 - mv - hold) / mv)
+      else u = 0
+      const A = (p.amount ?? 200) / 100
+      const z = 1 + (A - 1) * u
+      const g = scrWin(ctx, W, H, { dry: true })
+      ctx.save()
+      const toC = s === 'line'
+      ctx.translate(toC ? lerp(g.hotX, W / 2, u) : g.hotX, toC ? lerp(g.hotY, H / 2, u) : g.hotY)
+      ctx.scale(z, z)
+      ctx.translate(-g.hotX, -g.hotY)
+      const moving = (t >= 0.5 && t < 0.5 + mv) || (t >= 0.5 + mv + hold && t < 0.5 + 2 * mv + hold)
+      if (s === 'blur' && moving && !still) ctx.filter = `blur(${(Math.sin(Math.PI * u) * 2.2 * k).toFixed(2)}px)`
+      scrWin(ctx, W, H, { hot: s !== 'line', text: s === 'line', radius: 3, shadow: 0.5 })
+      ctx.filter = 'none'
+      if (s !== 'line') scrCursor(ctx, g.hotX + 3 * k, g.hotY + 1 * k, k / z)
+      ctx.restore()
+      if (s === 'locked') {
+        // the safe zone (inner 70 percent) and a cursor that wanders without moving the frame
+        const a = (Math.min(t, 3) * 1.7)
+        const cx = W / 2 + Math.sin(a) * W * 0.18, cy = H / 2 + Math.cos(a * 0.8) * H * 0.14
+        if (u > 0.9) {
+          ctx.save()
+          ctx.strokeStyle = C.ink
+          ctx.globalAlpha = 0.45
+          ctx.setLineDash([3 * k, 2 * k])
+          ctx.lineWidth = k
+          ctx.strokeRect(W * 0.15, H * 0.15, W * 0.7, H * 0.7)
+          ctx.restore()
+          scrCursor(ctx, cx, cy, k)
+        }
+      }
+      return
+    }
+    const loopT = still ? this.poster(p) : t
+    if (s === 'frame' || s === 'shadow' || s === 'device') {
+      const amount = p.amount ?? 8
+      if (s === 'device') {
+        const x = W * 0.12, y = H * 0.08, w = W * 0.76, h = H * 0.84
+        ctx.fillStyle = C.black
+        rrect(ctx, x, y, w, h, 5 * k)
+        ctx.fill()
+        ctx.save()
+        ctx.beginPath()
+        rrect(ctx, x + 3 * k, y + 3 * k, w - 6 * k, h - 6 * k, 3 * k)
+        ctx.clip()
+        ctx.fillStyle = SCR.back
+        ctx.fillRect(0, 0, W, H)
+        scrWin(ctx, W, H, { margin: 0.2, radius: 2 })
+        ctx.restore()
+        return
+      }
+      scrWin(ctx, W, H, { margin: s === 'frame' ? 0.17 : 0.14, radius: s === 'frame' ? amount : 3, shadow: s === 'shadow' ? amount / 100 : 0.5 })
+      return
+    }
+    if (s === 'glow') {
+      const g = ctx.createRadialGradient(W / 2, H / 2, H * 0.1, W / 2, H / 2, H * 0.62)
+      g.addColorStop(0, 'rgba(252,180,66,0.55)')
+      g.addColorStop(1, 'rgba(252,180,66,0)')
+      ctx.fillStyle = g
+      ctx.fillRect(0, 0, W, H)
+      scrWin(ctx, W, H, { margin: 0.2, radius: 3, shadow: 0.3, hot: true })
+      return
+    }
+    if (s === 'setup') {
+      scrWin(ctx, W, H, { margin: 0.08, big: true, hot: true })
+      // the playback-size check: a small phone with the same window
+      const px = W * 0.74, py = H * 0.5, pw = W * 0.2, ph = H * 0.42
+      ctx.fillStyle = C.black
+      rrect(ctx, px, py, pw, ph, 2.5 * k)
+      ctx.fill()
+      ctx.save()
+      ctx.beginPath()
+      rrect(ctx, px + k, py + 1.5 * k, pw - 2 * k, ph - 3 * k, 1.5 * k)
+      ctx.clip()
+      ctx.fillStyle = SCR.win
+      ctx.fillRect(px, py, pw, ph)
+      ctx.fillStyle = SCR.acc
+      ctx.fillRect(px + 3 * k, py + ph * 0.38, pw * 0.6, ph * 0.1)
+      ctx.fillStyle = SCR.txt
+      ctx.fillRect(px + 3 * k, py + ph * 0.6, pw * 0.4, ph * 0.1)
+      ctx.restore()
+      return
+    }
+    if (s === 'bitrate') {
+      ctx.font = `600 ${(6.5 * k).toFixed(1)}px ${SCR_MONO}`
+      ctx.textBaseline = 'middle'
+      const full = Math.min(1, clamp(loopT / 0.8))
+      const rows = [['1080p', 0.24], ['4K', 0.8]]
+      rows.forEach(([lab, len], i) => {
+        const y = H * (0.34 + i * 0.3)
+        ctx.fillStyle = C.ink
+        ctx.fillText(lab, W * 0.08, y)
+        ctx.fillStyle = i ? SCR.acc : C.mid
+        rrect(ctx, W * 0.3, y - 4 * k, W * 0.62 * len * out(full), 8 * k, 2 * k)
+        ctx.fill()
+      })
+      return
+    }
+    if (s === 'ladder' || s === 'speedup' || s === 'cadence') {
+      ctx.font = `600 ${(5.5 * k).toFixed(1)}px ${SCR_MONO}`
+      ctx.textBaseline = 'middle'
+      ctx.textAlign = 'center'
+      const x0 = W * 0.06, x1 = W * 0.94, y = H * 0.5, bh = H * 0.26
+      let segs
+      if (s === 'ladder') segs = [['1x', 0.3, SCR.win], ['3.5x', 0.2, SCR.bar], ['50x', 0.1, SCR.dim], ['250x', 0.06, SCR.acc], ['5x', 0.2, SCR.bar]]
+      else if (s === 'speedup') segs = [['1x', 0.4, SCR.win], ['2x', 0.2, SCR.acc], ['1x', 0.4, SCR.win]]
+      if (segs) {
+        const tot = segs.reduce((a, b) => a + b[1], 0)
+        let x = x0
+        for (const [lab, wd, col] of segs) {
+          const sw = ((x1 - x0) * wd) / tot
+          ctx.fillStyle = col
+          ctx.fillRect(x + 0.5 * k, y - bh / 2, sw - k, bh)
+          ctx.fillStyle = col === SCR.acc ? C.ink : C.lit
+          if (sw > 9 * k) ctx.fillText(lab, x + sw / 2, y)
+          x += sw
+        }
+      } else {
+        const rows = [['screen', [0.42, 0.78]], ['ad', [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]]]
+        rows.forEach(([lab, cuts], i) => {
+          const yy = H * (0.32 + i * 0.36)
+          ctx.fillStyle = SCR.win
+          ctx.fillRect(x0, yy - 5 * k, x1 - x0, 10 * k)
+          ctx.fillStyle = SCR.acc
+          for (const c of cuts) ctx.fillRect(x0 + (x1 - x0) * c - 0.6 * k, yy - 5 * k, 1.2 * k, 10 * k)
+          ctx.fillStyle = C.ink
+          ctx.textAlign = 'left'
+          ctx.fillText(lab, x0, yy - 9 * k)
+        })
+      }
+      ctx.textAlign = 'start'
+      const head = clamp(loopT / (0.6 + mv))
+      ctx.fillStyle = C.red
+      ctx.fillRect(lerp(x0, x1, head) - 0.75 * k, H * 0.2, 1.5 * k, H * 0.6)
+      return
+    }
+    // overlays on a still window: cursor, idle, ripple, highlight, patch, keys, heading, caption
+    if (s === 'cutaway') {
+      const inCut = loopT > 0.5 && loopT < 0.5 + mv
+      if (inCut) {
+        ctx.fillStyle = C.ink
+        ctx.fillRect(0, 0, W, H)
+        ctx.fillStyle = C.lit
+        ctx.font = `700 ${(14 * k).toFixed(1)}px "Helvetica Neue", Arial, sans-serif`
+        ctx.textBaseline = 'middle'
+        ctx.textAlign = 'center'
+        ctx.fillText('Why?', W / 2, H * 0.5)
+        ctx.textAlign = 'start'
+        return
+      }
+    }
+    const g = scrWin(ctx, W, H, { hot: s === 'highlight' || s === 'ripple' || s === 'box', hide: s === 'patch' && loopT > 0.3 + mv * 0.5 })
+    const u = clamp((loopT - 0.3) / Math.max(0.05, mv))
+    if (s === 'cursor') {
+      const sx = g.x + g.w * 0.12, sy = g.y + g.h * 0.85
+      const q = inout(clamp(loopT / (0.5 + mv)))
+      for (let i = 6; i >= 1; i--) {
+        const qq = Math.max(0, q - i * 0.045)
+        const bx = lerp(sx, g.hotX, qq), by = lerp(sy, g.hotY, qq) - Math.sin(qq * Math.PI) * g.h * 0.2
+        ctx.fillStyle = SCR.acc
+        ctx.globalAlpha = 0.5 - i * 0.07
+        circle(ctx, bx, by, 1.3 * k)
+        ctx.fill()
+      }
+      ctx.globalAlpha = 1
+      scrCursor(ctx, lerp(sx, g.hotX, q), lerp(sy, g.hotY, q) - Math.sin(q * Math.PI) * g.h * 0.2, k)
+    } else if (s === 'idle') {
+      const a = loopT < mv ? 1 : 1 - clamp((loopT - mv) / 0.3)
+      scrCursor(ctx, g.hotX, g.hotY, k, a)
+    } else if (s === 'ripple') {
+      const d = clamp((loopT - 0.4) / mv)
+      scrCursor(ctx, g.hotX, g.hotY, k, 1, loopT > 0.4 && d < 0.2 ? 0.85 : 1)
+      if (d > 0 && d < 1) {
+        ctx.strokeStyle = SCR.acc
+        ctx.globalAlpha = 1 - d
+        ctx.lineWidth = 1.6 * k
+        circle(ctx, g.hotX, g.hotY, 3 * k + 13 * k * out(d))
+        ctx.stroke()
+        ctx.globalAlpha = 1
+      }
+    } else if (s === 'highlight') {
+      ctx.save()
+      ctx.globalAlpha = 0.6 * out(u)
+      ctx.fillStyle = C.black
+      ctx.beginPath()
+      ctx.rect(0, 0, W, H)
+      rrect(ctx, g.x + g.w * 0.04, g.ly(HOT) - g.lh * 1.4, g.w * 0.8, g.lh * 2.8, 2 * k)
+      ctx.fill('evenodd')
+      ctx.restore()
+    } else if (s === 'patch') {
+      const pw = g.w * (SCR_W[HOT] + 0.06), ph = g.lh * 2
+      const px = g.x + g.w * 0.04, py = g.ly(HOT) - ph / 2
+      if (loopT <= 0.3 + mv * 0.5) {
+        ctx.fillStyle = SCR.txt
+        rrect(ctx, g.x + g.w * 0.07, g.ly(HOT) - g.lh / 2, g.w * SCR_W[HOT], g.lh, g.lh / 2)
+        ctx.fill()
+      } else if (p.blur) {
+        ctx.save()
+        ctx.filter = `blur(${(1.1 * k).toFixed(1)}px)`
+        ctx.fillStyle = SCR.txt
+        rrect(ctx, g.x + g.w * 0.07, g.ly(HOT) - g.lh / 2, g.w * SCR_W[HOT], g.lh, g.lh / 2)
+        ctx.fill()
+        ctx.restore()
+      } else {
+        ctx.fillStyle = SCR.win
+        ctx.fillRect(px, py, pw, ph)
+      }
+      ctx.save()
+      ctx.strokeStyle = SCR.acc
+      ctx.lineWidth = 0.8 * k
+      ctx.setLineDash([2 * k, 1.5 * k])
+      ctx.strokeRect(px, py, pw, ph)
+      ctx.restore()
+    } else if (s === 'keys') {
+      const a = clamp(u) * (loopT > 0.3 + mv + 0.6 ? 0 : 1)
+      ctx.globalAlpha = a
+      ctx.font = `600 ${(6 * k).toFixed(1)}px ${SCR_MONO}`
+      ctx.textBaseline = 'middle'
+      ctx.textAlign = 'center'
+      ;['Ctrl', 'K'].forEach((lab, i) => {
+        const cx = W * (0.4 + i * 0.2), cy = H * 0.84
+        ctx.fillStyle = C.paper
+        rrect(ctx, cx - 9 * k, cy - 5 * k, 18 * k, 10 * k, 2 * k)
+        ctx.fill()
+        ctx.fillStyle = C.ink
+        ctx.fillText(lab, cx, cy)
+      })
+      ctx.globalAlpha = 1
+      ctx.textAlign = 'start'
+    } else if (s === 'webcam') {
+      const a = clamp(u)
+      ctx.globalAlpha = a
+      const bx = g.x + g.w * 0.86, by = g.y + g.h * 0.8, br = g.h * 0.17 * (0.8 + 0.2 * a)
+      ctx.fillStyle = SCR.bar
+      circle(ctx, bx, by, br)
+      ctx.fill()
+      ctx.fillStyle = SCR.dim
+      circle(ctx, bx, by - br * 0.18, br * 0.32)
+      ctx.fill()
+      ctx.beginPath()
+      ctx.arc(bx, by + br * 0.75, br * 0.55, Math.PI, 0)
+      ctx.fill()
+      ctx.strokeStyle = C.paper
+      ctx.lineWidth = 1.2 * k
+      ctx.beginPath()
+      ctx.arc(bx, by, br, 0, Math.PI * 2)
+      ctx.stroke()
+      ctx.globalAlpha = 1
+    } else if (s === 'box') {
+      const a = clamp(u)
+      ctx.globalAlpha = a
+      ctx.strokeStyle = SCR.acc
+      ctx.lineWidth = 1.2 * k
+      const bw = g.w * 0.62 * (0.9 + 0.1 * a)
+      ctx.strokeRect(g.x + g.w * 0.07 - 1.5 * k, g.hotY - g.lh * 0.9, bw, g.lh * 1.8)
+      ctx.globalAlpha = 1
+    } else if (s === 'keyword') {
+      ctx.globalAlpha = clamp(u)
+      ctx.fillStyle = C.paper
+      ctx.font = `800 ${(20 * k).toFixed(1)}px "Helvetica Neue", Arial, sans-serif`
+      ctx.textBaseline = 'middle'
+      ctx.textAlign = 'center'
+      ctx.shadowColor = 'rgba(0,0,0,0.6)'
+      ctx.shadowBlur = 4 * k
+      ctx.fillText('FAST', W / 2, H * 0.52)
+      ctx.shadowBlur = 0
+      ctx.textAlign = 'start'
+      ctx.globalAlpha = 1
+    } else if (s === 'heading') {
+      ctx.globalAlpha = clamp(u)
+      ctx.fillStyle = C.paper
+      rrect(ctx, W * 0.24, H * 0.36, W * 0.52, H * 0.28, 3 * k)
+      ctx.fill()
+      ctx.fillStyle = C.ink
+      ctx.font = `700 ${(11 * k).toFixed(1)}px "Helvetica Neue", Arial, sans-serif`
+      ctx.textBaseline = 'middle'
+      ctx.textAlign = 'center'
+      ctx.fillText('Build ok', W / 2, H * 0.5)
+      ctx.textAlign = 'start'
+      ctx.globalAlpha = 1
+    } else if (s === 'caption') {
+      ctx.globalAlpha = clamp(u)
+      ctx.fillStyle = C.black
+      rrect(ctx, W * 0.2, H * 0.74, W * 0.6, H * 0.15, 3 * k)
+      ctx.fill()
+      ctx.fillStyle = C.lit
+      ctx.font = `700 ${(7.5 * k).toFixed(1)}px "Helvetica Neue", Arial, sans-serif`
+      ctx.textBaseline = 'middle'
+      ctx.textAlign = 'center'
+      ctx.fillText('it just works', W / 2, H * 0.815)
+      ctx.textAlign = 'start'
+      ctx.globalAlpha = 1
+    }
+  },
+}
+
+export { KINDS }
 
 /* ---------- the runner ---------- */
 

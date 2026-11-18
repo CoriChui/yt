@@ -33,6 +33,10 @@
     {
       "label": "Slow tension",
       "ref": "Runway camera terms"
+    },
+    {
+      "label": "DOLLY and SUPER DOLLY presets",
+      "ref": "higgsfield.ai/camera-controls"
     }
   ],
   "preview": {
@@ -51,5 +55,12 @@
     "rack-focus",
     "pencil-boil"
   ],
-  "clashes": {}
+  "clashes": {},
+  "variants": [
+    "Dolly in",
+    "Dolly left",
+    "Dolly right",
+    "Double dolly",
+    "Super dolly"
+  ]
 }

@@ -1,0 +1,37 @@
+{
+  "id": "modern-flat-tv",
+  "cat": "style",
+  "name": "Modern flat TV cartoon",
+  "desc": "Vector rig, one outline weight, three to five flat tones, held mouth shapes.",
+  "piece": "Modern flat TV cartoon, vector rig, uniform outline, 3 to 5 flat tones, held mouth shapes.",
+  "numbers": [
+    {
+      "v": "uniform outline, 3 to 5 flat tones",
+      "src": "research report, drawn and print forms",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Modern flat TV cartoon",
+      "ref": "research report, drawn styles"
+    }
+  ],
+  "preview": {
+    "kind": "swatch",
+    "params": {
+      "colors": [
+        "#fff4d6",
+        "#2b2b2b",
+        "#ff9f1c",
+        "#2ec4b6",
+        "#e71d36"
+      ],
+      "pattern": "bars"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [],
+  "clashes": {}
+}

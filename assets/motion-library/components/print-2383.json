@@ -1,0 +1,43 @@
+{
+  "id": "print-2383",
+  "cat": "light-grade",
+  "name": "Print 2383 look",
+  "desc": "A print stock with strong midtone contrast, the last step of the classic film chain.",
+  "piece": "Kodak 2383 print emulation, strong midtone contrast.",
+  "numbers": [
+    {
+      "v": "print 2383 has strong midtone contrast",
+      "src": "Cullen Kelly Genesis",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "film chain order: negative, print, halation, grain",
+      "src": "Pixel Tools, film emulation explained",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Genesis film emulation",
+      "ref": "cullenkellycolor.com/genesis"
+    }
+  ],
+  "preview": {
+    "kind": "grade",
+    "params": {
+      "saturation": 1.05,
+      "contrast": 1.3,
+      "tint": null,
+      "grain": 0.1,
+      "vignette": 0.15,
+      "halation": 0
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "halation",
+    "film-grain"
+  ],
+  "clashes": {}
+}

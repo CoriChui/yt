@@ -23,6 +23,10 @@
     {
       "label": "Ending pull",
       "ref": "Runway camera terms"
+    },
+    {
+      "label": "AERIAL PULLBACK preset",
+      "ref": "higgsfield.ai/camera-controls"
     }
   ],
   "preview": {
@@ -40,5 +44,10 @@
     "24mm-wide",
     "hard-cut"
   ],
-  "clashes": {}
+  "clashes": {},
+  "variants": [
+    "Pull out",
+    "Dolly out",
+    "Aerial pullback"
+  ]
 }

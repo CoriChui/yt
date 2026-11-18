@@ -1,0 +1,37 @@
+{
+  "id": "overlay-scale-back",
+  "cat": "animation",
+  "name": "Overlay, background scales back",
+  "desc": "A panel opens over the screen and the page behind it shrinks slightly and dims, to show what is in front.",
+  "piece": "Panel arrives; the page behind scales to 93 percent and dims.",
+  "numbers": [
+    {
+      "v": "background scaled to 0.93 behind an overlay",
+      "src": "research report, animate.css and Willenskomer coverage notes",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Overlay (Willenskomer, UX in Motion)",
+      "ref": "uxmag.com UX in Motion manifesto"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "zoomz",
+      "mode": "out",
+      "ms": 300,
+      "amount": 93,
+      "dir": "center"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "obscuration",
+    "dialog-open"
+  ],
+  "clashes": {}
+}

@@ -1,0 +1,35 @@
+{
+  "id": "futura-geometric",
+  "cat": "type",
+  "name": "Futura and geometric sans",
+  "desc": "Round, geometric capitals. Second most used face in Fonts In Use.",
+  "piece": "Futura, geometric sans in capitals, wide spacing.",
+  "numbers": [
+    {
+      "v": "Futura 1,248 uses",
+      "src": "Fonts In Use",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Fonts In Use",
+      "ref": "fontsinuse.com"
+    }
+  ],
+  "preview": {
+    "kind": "type",
+    "params": {
+      "text": "FUTURA",
+      "weight": 500,
+      "tracking": 6,
+      "reveal": "static"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "flat-stage"
+  ],
+  "clashes": {}
+}

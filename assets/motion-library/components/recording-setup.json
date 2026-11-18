@@ -1,0 +1,40 @@
+{
+  "id": "recording-setup",
+  "cat": "style",
+  "name": "Recording setup",
+  "desc": "Capture at the output resolution with an enlarged font and panels hidden, and check it at playback size.",
+  "piece": "Record at output resolution, enlarge the font, hide panels, check at playback size.",
+  "numbers": [
+    {
+      "v": "capture at output resolution, enlarged font, panels hidden, check at playback size",
+      "src": "Jeff Geerling (jeffgeerling.com/blog/2020/making-terminal-window-right-aspect-ratio-streaming-or-recording); egghead screencasting (how-to-egghead.netlify.app)",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Terminal window aspect ratio",
+      "ref": "Jeff Geerling"
+    },
+    {
+      "label": "Screen setup",
+      "ref": "egghead"
+    }
+  ],
+  "preview": {
+    "kind": "screen",
+    "params": {
+      "scene": "setup",
+      "ms": 1000
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "terminal-screen"
+  ],
+  "clashes": {},
+  "tags": [
+    "screen"
+  ]
+}

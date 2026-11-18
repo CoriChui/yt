@@ -1,0 +1,44 @@
+{
+  "id": "screen-music-bed",
+  "cat": "sound",
+  "name": "Music bed under voice",
+  "desc": "Music sits well below the voice and ducks a little more under every word.",
+  "piece": "Bed 18 to 25 dB under voice; duck 6 to 12 dB, attack 50 to 100 ms, release 300 to 500 ms.",
+  "numbers": [
+    {
+      "v": "18 to 25 dB under voice (one source 22 to 30 dB for dense tutorial narration)",
+      "src": "vidpros, music too loud (vidpros.com/fix-background-music-too-loud-video)",
+      "tag": "UNVERIFIED"
+    },
+    {
+      "v": "duck 6 to 12 dB, attack 50 to 100 ms, release 300 to 500 ms",
+      "src": "pixflow, audio mixing (pixflow.net/blog/audio-mixing-premiere-pro)",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Music too loud",
+      "ref": "vidpros"
+    },
+    {
+      "label": "Audio mixing",
+      "ref": "pixflow"
+    }
+  ],
+  "preview": {
+    "kind": "sound",
+    "params": {
+      "shape": "tone",
+      "cues": [],
+      "db": -18
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "The channel rule of 18 LU under the voice sits at the low edge of the range. The duck describes ducking, not the bed level.",
+  "goes": [],
+  "clashes": {},
+  "tags": [
+    "screen"
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "id": "neumorphism",
+  "cat": "style",
+  "name": "Neumorphism",
+  "desc": "Soft raised shapes the same colour as the background, with light and dark shadows.",
+  "piece": "Neumorphism, soft extruded shapes, same colour as the background, twin soft shadows.",
+  "numbers": [
+    {
+      "v": "fails the WCAG 3:1 non-text contrast; one blog computes about 1.4:1",
+      "src": "Medium, accessible neumorphism",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Accessible neumorphism",
+      "ref": "medium.com/@xurxe/accessible-neumorphism-soft-ui-992286900bfa"
+    }
+  ],
+  "preview": {
+    "kind": "swatch",
+    "params": {
+      "colors": [
+        "#e3e8ef",
+        "#ffffff",
+        "#b9c1cf"
+      ],
+      "pattern": "circles"
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Low contrast: the controls are hard to see on a video. Check the frame, not the Figma.",
+  "goes": [],
+  "clashes": {}
+}

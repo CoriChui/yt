@@ -1,0 +1,37 @@
+{
+  "id": "serif-condensed-pair",
+  "cat": "type",
+  "name": "Display serif with condensed sans",
+  "desc": "A display serif or deco face in capitals paired with an all-caps condensed sans.",
+  "piece": "Display serif capitals for the title, condensed sans capitals for the rest.",
+  "numbers": [
+    {
+      "v": "pairing seen in recent motion entries",
+      "src": "Fonts In Use, Granado animated film (Transat)",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Granado, Desde 1870, animated film",
+      "ref": "fontsinuse.com/uses/80956/granado-desde-1870-animated-film"
+    }
+  ],
+  "preview": {
+    "kind": "type",
+    "params": {
+      "text": "GRANADO",
+      "weight": 600,
+      "tracking": 8,
+      "reveal": "static",
+      "serif": true
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "serif-caps",
+    "condensed-sans"
+  ],
+  "clashes": {}
+}

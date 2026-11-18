@@ -1,0 +1,54 @@
+{
+  "id": "tracking-out",
+  "cat": "type",
+  "name": "Tracking out",
+  "desc": "Letter spacing contracts or expands while the text fades out.",
+  "piece": "The text spreads its letters wide and fades out over 0.7 s.",
+  "numbers": [
+    {
+      "v": "8 animations in the group",
+      "src": "Animista play/text",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Category default 0.7 s, easeOutCubic (the group's own default may differ)",
+      "src": "Animista play/text data-options of the first animation",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animista tracking-out",
+      "ref": "animista.net/play/text"
+    },
+    {
+      "label": "Pair with tracking-in",
+      "ref": "Animista text groups"
+    }
+  ],
+  "preview": {
+    "kind": "type",
+    "params": {
+      "text": "OUT",
+      "weight": 700,
+      "tracking": 40,
+      "reveal": "scale"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "big-grotesk"
+  ],
+  "clashes": {},
+  "variants": [
+    "tracking-out-contract",
+    "tracking-out-contract-bck",
+    "tracking-out-contract-bck-top",
+    "tracking-out-contract-bck-bottom",
+    "tracking-out-expand",
+    "tracking-out-expand-fwd",
+    "tracking-out-expand-fwd-top",
+    "tracking-out-expand-fwd-bottom"
+  ]
+}

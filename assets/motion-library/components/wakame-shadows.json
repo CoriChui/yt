@@ -1,0 +1,35 @@
+{
+  "id": "wakame-shadows",
+  "cat": "style",
+  "name": "Wakame shadows",
+  "desc": "Seaweed-like shading on metal, drawn by hand. 2D only.",
+  "piece": "Wakame shadows, wavy seaweed-like shading on a metal surface.",
+  "numbers": [
+    {
+      "v": "343 posts tagged wakame_shadows",
+      "src": "Sakugabooru tag list",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "wakame_shadows",
+      "ref": "sakugabooru.com/wiki"
+    }
+  ],
+  "preview": {
+    "kind": "swatch",
+    "params": {
+      "colors": [
+        "#cfd6dc",
+        "#2b3138",
+        "#8d98a3"
+      ],
+      "pattern": "stripes"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [],
+  "clashes": {}
+}

@@ -1,0 +1,40 @@
+{
+  "id": "light-daylight",
+  "cat": "light-grade",
+  "name": "Daylight, 5500 K",
+  "desc": "Neutral white. The reference point that other colour temperatures are warmer or cooler than.",
+  "piece": "Neutral daylight, colour temperature 5500 K, no colour cast.",
+  "numbers": [
+    {
+      "v": "daylight 5500 K",
+      "src": "StudioBinder, colour temperature",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "gels: CTB cools, CTO warms, plus green and minus green",
+      "src": "StudioBinder, colour temperature",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Colour temperature",
+      "ref": "studiobinder.com/blog/what-is-color-temperature-definition"
+    }
+  ],
+  "preview": {
+    "kind": "grade",
+    "params": {
+      "saturation": 1,
+      "contrast": 1,
+      "tint": null,
+      "grain": 0,
+      "vignette": 0,
+      "halation": 0
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [],
+  "clashes": {}
+}

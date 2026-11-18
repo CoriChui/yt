@@ -1,0 +1,52 @@
+{
+  "id": "slide-out-elliptic",
+  "cat": "animation",
+  "name": "Slide out on a curve",
+  "desc": "The element leaves along an elliptical path toward the top, right, bottom or left, forward or back.",
+  "piece": "The element leaves along a curved path to the right over 0.5 s.",
+  "numbers": [
+    {
+      "v": "8 animations in the group",
+      "src": "Animista play/exits",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Category default 0.5 s, easeInQuad (the group's own default may differ)",
+      "src": "Animista play/exits data-options of the first animation",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animista slide-out-elliptic",
+      "ref": "animista.net/play/exits"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "elliptic",
+      "mode": "out",
+      "ms": 500,
+      "amount": 100,
+      "dir": "right",
+      "fade": true
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "hard-cut"
+  ],
+  "clashes": {},
+  "variants": [
+    "slide-out-elliptic-top-bck",
+    "slide-out-elliptic-top-fwd",
+    "slide-out-elliptic-right-bck",
+    "slide-out-elliptic-right-fwd",
+    "slide-out-elliptic-bottom-bck",
+    "slide-out-elliptic-bottom-fwd",
+    "slide-out-elliptic-left-bck",
+    "slide-out-elliptic-left-fwd"
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "id": "jack-in-the-box",
+  "cat": "animation",
+  "name": "Jack in the box",
+  "desc": "The element pops up from small and rocks left and right as it settles, like a toy on a spring.",
+  "piece": "The element pops up from 10 percent size, rocking 30 degrees and settling, in 1 s.",
+  "numbers": [
+    {
+      "v": "default duration 1 s",
+      "src": "animate.style (animate.css), default duration 1 s",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "animate.css specials (jackInTheBox)",
+      "ref": "animate.style"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "jackbox",
+      "mode": "in",
+      "ms": 1000,
+      "amount": 30
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "A bounce or wobble reads playful. Use it once, on the one element that earns it.",
+  "goes": [],
+  "clashes": {}
+}

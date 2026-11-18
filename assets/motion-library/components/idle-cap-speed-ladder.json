@@ -1,0 +1,49 @@
+{
+  "id": "idle-cap-speed-ladder",
+  "cat": "transition",
+  "name": "Idle cap and speed ladder",
+  "desc": "Dead time is cut to a cap and long waits are sped up in steps, while reading stays at 1x.",
+  "piece": "Idle cap 2.0 s; 1x while reading, 3.5x for tool calls, 50x for a long wait, 250x for spinners, 5x for the final answer.",
+  "numbers": [
+    {
+      "v": "idle cap 2.0 s",
+      "src": "agents-nanny, agentic editing of terminal screencasts (gradion-ai.github.io/agents-nanny)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "1x read, 3.5x tool calls, 50x long wait, 250x spinners, 5x final answer",
+      "src": "agents-nanny (one case)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "no speed-up could be identified in 7 videos, so no factor was measured",
+      "src": "frame-by-frame study of 7 screen videos (screen_frame_measurements.md)",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Agentic editing of terminal screencasts",
+      "ref": "agents-nanny"
+    }
+  ],
+  "preview": {
+    "kind": "screen",
+    "params": {
+      "scene": "ladder",
+      "ms": 1200
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "A visible speed change needs a cause. One measured case, not a channel norm.",
+  "goes": [
+    "terminal-screen",
+    "dead-time-speed-up"
+  ],
+  "clashes": {
+    "dead-time-speed-up": "Two speed schemes. Pick one."
+  },
+  "tags": [
+    "screen"
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "id": "indie-sleaze",
+  "cat": "style",
+  "name": "Indie Sleaze",
+  "desc": "Flash photography with red-eye left in, acidic pink, green and silver. About 2005 to 2014.",
+  "piece": "Indie sleaze, direct flash photography, red-eye, acidic pink green and silver, grainy.",
+  "numbers": [
+    {
+      "v": "about 2005 to 2014; flash photography, red-eye left in, acidic pink, green and silver",
+      "src": "Aesthetics Wiki, Indie Sleaze",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Indie Sleaze",
+      "ref": "aesthetics.fandom.com/wiki/Indie_Sleaze"
+    }
+  ],
+  "preview": {
+    "kind": "grade",
+    "params": {
+      "saturation": 1.2,
+      "contrast": 1.4,
+      "tint": "#e0ff4f",
+      "grain": 0.5,
+      "vignette": 0.5,
+      "halation": 0.3
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [],
+  "clashes": {}
+}

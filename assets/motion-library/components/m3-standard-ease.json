@@ -1,0 +1,37 @@
+{
+  "id": "m3-standard-ease",
+  "cat": "animation",
+  "name": "Standard ease",
+  "desc": "Material standard curve for small moves that stay on screen: quick start, soft end.",
+  "piece": "Move with cubic-bezier(0.2, 0, 0, 1.0) over 300 ms.",
+  "numbers": [
+    {
+      "v": "cubic-bezier(0.2, 0, 0, 1.0), 300 ms",
+      "src": "m3.material.io/styles/motion/easing-and-duration/applying-easing-and-duration",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "duration tokens: short1 50 ms to short4 200, medium1 250 to medium4 400, long1 450 to long4 600, extra-long 700 to 1000",
+      "src": "m3.material.io/styles/motion/easing-and-duration/applying-easing-and-duration",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Material easing and duration",
+      "ref": "m3.material.io/styles/motion/easing-and-duration"
+    }
+  ],
+  "preview": {
+    "kind": "enter",
+    "params": {
+      "kind": "fade",
+      "ms": 300,
+      "from": 16
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [],
+  "clashes": {}
+}

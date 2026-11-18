@@ -1,0 +1,41 @@
+{
+  "id": "watercolour",
+  "cat": "style",
+  "name": "Watercolour",
+  "desc": "Wet edges, pigment pooling and soft washes. In motion the wash boils a little.",
+  "piece": "Watercolour, wet edges, pigment pooling, washes redrawn as 3 drawings on a slow boil.",
+  "numbers": [
+    {
+      "v": "feTurbulence with high octaves into feDisplacementMap at a large scale, then blur and contrast",
+      "src": "CodePen bldng RPKEBK",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "wet edges, pigment pooling, 3-drawing wash boil",
+      "src": "research report, unverified",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Watercolour displacement filter",
+      "ref": "codepen.io/bldng/pen/RPKEBK"
+    },
+    {
+      "label": "Iron Boy (watercolour), Annecy 2026",
+      "ref": "cartoonbrew.com annecy-winners-2026"
+    }
+  ],
+  "preview": {
+    "kind": "boil",
+    "params": {
+      "amp": 3,
+      "fps": 12,
+      "drawings": 3
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Boil is idle motion, which the channel bans on holds. Use it on a moving shot only.",
+  "goes": [],
+  "clashes": {}
+}

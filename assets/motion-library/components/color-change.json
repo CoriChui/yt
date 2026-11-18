@@ -1,0 +1,44 @@
+{
+  "id": "color-change",
+  "cat": "animation",
+  "name": "Colour change",
+  "desc": "The backdrop steps through two, three, four or five colours.",
+  "piece": "The backdrop eases through three colours over 5 s.",
+  "numbers": [
+    {
+      "v": "4 animations in the group",
+      "src": "Animista play/background",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Category default 5 s, easeOut (the group's own default may differ)",
+      "src": "Animista play/background data-options of the first animation",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animista color-change",
+      "ref": "animista.net/play/background"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "colorchange",
+      "mode": "in",
+      "ms": 5000,
+      "amount": 3
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "A change of backdrop is a story beat the owner approves, and a colour keeps one meaning across the video.",
+  "goes": [],
+  "clashes": {},
+  "variants": [
+    "color-change-2x",
+    "color-change-3x",
+    "color-change-4x",
+    "color-change-5x"
+  ]
+}

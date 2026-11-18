@@ -1,0 +1,39 @@
+{
+  "id": "dark-academia",
+  "cat": "style",
+  "name": "Dark Academia",
+  "desc": "Candlelit libraries in black, beige, dark brown, forest green and gold, with Latin and Greek text.",
+  "piece": "Dark academia, candlelit chiaroscuro, black, dark brown, forest green, cream and gold, old books.",
+  "numbers": [
+    {
+      "v": "black, beige, dark brown, forest green, cream, gold, burgundy; dim candlelit chiaroscuro; Latin and Greek text",
+      "src": "Aesthetics Wiki, Dark Academia",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Dark Academia",
+      "ref": "aesthetics.fandom.com/wiki/Dark_Academia"
+    }
+  ],
+  "preview": {
+    "kind": "swatch",
+    "params": {
+      "colors": [
+        "#1c1410",
+        "#6b4f3a",
+        "#2f4538",
+        "#d9c7a3",
+        "#c9a227"
+      ],
+      "pattern": "bars"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "light-candle"
+  ],
+  "clashes": {}
+}

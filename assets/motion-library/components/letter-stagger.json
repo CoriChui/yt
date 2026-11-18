@@ -1,0 +1,52 @@
+{
+  "id": "letter-stagger",
+  "cat": "type",
+  "name": "Letter stagger",
+  "desc": "Each letter arrives a frame or two after the one before it.",
+  "piece": "Letters arrive one after another, 1 to 2 frames apart.",
+  "numbers": [
+    {
+      "v": "letters a frame apart",
+      "src": "HyperFrames motion.md",
+      "tag": "OPINION"
+    },
+    {
+      "v": "stagger 1 to 2 frames",
+      "src": "School of Motion, Kinetic Typography pt. 1 (TjxIdXJBVAA)",
+      "tag": "OPINION"
+    },
+    {
+      "v": "per-letter 1 to 3 frames",
+      "src": "research report starting values",
+      "tag": "UNVERIFIED"
+    },
+    {
+      "v": "staggered start delays gave no benefit in an object-tracking study, so this is convention, not fact",
+      "src": "object-tracking study, hal.inrae.fr CRISTAL-MINT",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Type Chopper splits by letters, words or lines",
+      "ref": "schoolofmotion.com/blog/type-chopper"
+    }
+  ],
+  "preview": {
+    "kind": "type",
+    "params": {
+      "text": "STAGGER",
+      "weight": 700,
+      "tracking": 0,
+      "reveal": "stagger"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "big-grotesk"
+  ],
+  "clashes": {
+    "word-slide-up": "Letters or words, not both."
+  }
+}

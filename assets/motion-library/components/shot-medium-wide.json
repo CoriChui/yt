@@ -1,0 +1,42 @@
+{
+  "id": "shot-medium-wide",
+  "cat": "camera",
+  "name": "Medium wide",
+  "desc": "The subject from the knees up. For graphics, shot size is the zoom level of the same layer stack.",
+  "piece": "Medium wide shot, the subject framed from the knees up.",
+  "numbers": [
+    {
+      "v": "body crop: knees up",
+      "src": "StudioBinder, shot sizes",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "for graphics, shot size equals zoom level of the same layer stack",
+      "src": "research report (inference)",
+      "tag": "OPINION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Ten shot sizes",
+      "ref": "studiobinder.com/blog/types-of-camera-shots-sizes-in-film"
+    },
+    {
+      "label": "Shot size terms",
+      "ref": "help.runwayml.com Camera Terms"
+    }
+  ],
+  "preview": {
+    "kind": "shot",
+    "params": {
+      "size": "medium-wide",
+      "angle": "eye"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "static-lock"
+  ],
+  "clashes": {}
+}

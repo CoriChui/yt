@@ -1,0 +1,37 @@
+{
+  "id": "y2k-futurism",
+  "cat": "style",
+  "name": "Y2K Futurism",
+  "desc": "Chrome, icy blue, glossy white and bright citrus with blobby CGI. About 1997 to 2004.",
+  "piece": "Y2K futurism, chrome, icy blue, glossy white, citrus accents, blobby CGI shapes.",
+  "numbers": [
+    {
+      "v": "about 1997 to 2004: chrome, icy blue, glossy white, bright citrus, blobby CGI",
+      "src": "Aesthetics Wiki, Y2K",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Y2K",
+      "ref": "aesthetics.fandom.com/wiki/Y2K"
+    }
+  ],
+  "preview": {
+    "kind": "swatch",
+    "params": {
+      "colors": [
+        "#e8f4ff",
+        "#a7d8ff",
+        "#c0c0c0",
+        "#ffb703",
+        "#ffffff"
+      ],
+      "pattern": "circles"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [],
+  "clashes": {}
+}

@@ -1,0 +1,52 @@
+{
+  "id": "swing-in",
+  "cat": "animation",
+  "name": "Swing in",
+  "desc": "The element swings into place from the top, right, bottom or left, forward or back.",
+  "piece": "The element swings in from its top edge and settles over 0.5 s.",
+  "numbers": [
+    {
+      "v": "8 animations in the group",
+      "src": "Animista play/entrances",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Category default 0.5 s, easeOutQuad (the group's own default may differ)",
+      "src": "Animista play/entrances data-options of the first animation",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animista swing-in",
+      "ref": "animista.net/play/entrances"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "swing",
+      "mode": "in",
+      "ms": 900,
+      "amount": 70,
+      "dir": "top",
+      "fade": true
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "hold-still"
+  ],
+  "clashes": {},
+  "variants": [
+    "swing-in-top-fwd",
+    "swing-in-top-bck",
+    "swing-in-right-fwd",
+    "swing-in-right-bck",
+    "swing-in-bottom-fwd",
+    "swing-in-bottom-bck",
+    "swing-in-left-fwd",
+    "swing-in-left-bck"
+  ]
+}

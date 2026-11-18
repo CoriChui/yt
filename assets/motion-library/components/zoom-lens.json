@@ -1,0 +1,43 @@
+{
+  "id": "zoom-lens",
+  "cat": "camera",
+  "name": "Zoom",
+  "desc": "The focal length changes with no camera move. It flattens the space and feels artificial, which suits horror.",
+  "piece": "Slow zoom in on the subject, no camera movement, the lens changes.",
+  "numbers": [
+    {
+      "v": "zoom changes focal length without moving, feels artificial",
+      "src": "StudioBinder camera movements",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Zoom in and Zoom out",
+      "ref": "Hailuo 01-Director command list"
+    },
+    {
+      "label": "Camera movements",
+      "ref": "studiobinder.com/blog/different-types-of-camera-movements-in-film"
+    }
+  ],
+  "preview": {
+    "kind": "camera",
+    "params": {
+      "move": "push",
+      "seconds": 3,
+      "ease": "inout",
+      "amount": 15
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "A camera move needs a cause (what became what) and counts against the video's transition budget.",
+  "goes": [],
+  "clashes": {
+    "dolly-in": "A zoom and a dolly say different things. Pick one."
+  },
+  "variants": [
+    "Zoom in",
+    "Zoom out"
+  ]
+}

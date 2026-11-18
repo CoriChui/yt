@@ -1,0 +1,49 @@
+{
+  "id": "dialog-open",
+  "cat": "animation",
+  "name": "Dialog open",
+  "desc": "A dialog or panel opens over the screen: a short fade and grow in, a quicker close.",
+  "piece": "The dialog fades and grows from 92 percent in 200 to 300 ms; it closes in 50 to 150 ms.",
+  "numbers": [
+    {
+      "v": "modal 200 to 300 ms; large moves up to 400 ms",
+      "src": "NN/g, animation duration",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "dialog open 150 ms, close 50 ms",
+      "src": "SAP Fiori motion",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "200 to 300 ms values become the workhorses of a timing scale",
+      "src": "Rachel Nabors, A List Apart",
+      "tag": "OPINION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Dialog timing",
+      "ref": "nngroup.com/articles/animation-duration"
+    },
+    {
+      "label": "SAP Fiori",
+      "ref": "sap.com/design-system/fiori-design-web motion design"
+    }
+  ],
+  "preview": {
+    "kind": "enter",
+    "params": {
+      "kind": "scale",
+      "ms": 250,
+      "from": 92,
+      "overshoot": 0
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "hold-still"
+  ],
+  "clashes": {}
+}

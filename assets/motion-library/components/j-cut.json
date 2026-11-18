@@ -1,0 +1,40 @@
+{
+  "id": "j-cut",
+  "cat": "transition",
+  "name": "J cut",
+  "desc": "The sound of the next shot starts before its picture. The ear arrives first.",
+  "piece": "J cut: the next shot's audio leads in under the end of this shot.",
+  "numbers": [
+    {
+      "v": "next sound first; lead 12 to 36 frames",
+      "src": "research report starting values",
+      "tag": "UNVERIFIED"
+    },
+    {
+      "v": "vendor blogs give 3 to 5 up to 3 to 12 frames, one says no fixed number",
+      "src": "research report, sound-to-motion sync",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Transitions guide (use its J and L definitions; the match-cut page states them the wrong way round)",
+      "ref": "studiobinder.com/blog/types-of-editing-transitions-in-film"
+    }
+  ],
+  "preview": {
+    "kind": "transition",
+    "params": {
+      "kind": "cut",
+      "frames": 1
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "hard-cut"
+  ],
+  "clashes": {
+    "l-cut": "One audio overlap per cut."
+  }
+}

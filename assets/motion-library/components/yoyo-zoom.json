@@ -1,0 +1,29 @@
+{
+  "id": "yoyo-zoom",
+  "cat": "camera",
+  "name": "Yoyo zoom",
+  "desc": "The frame zooms in fast and back out, once or twice, like a yoyo.",
+  "piece": "Yoyo zoom: in and out, quick.",
+  "numbers": [],
+  "examples": [
+    {
+      "label": "YOYO ZOOM preset",
+      "ref": "higgsfield.ai/camera-controls"
+    }
+  ],
+  "preview": {
+    "kind": "camera",
+    "params": {
+      "move": "crashzoom",
+      "seconds": 0.5,
+      "ease": "inout",
+      "amount": 50
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "A camera move needs a cause (what became what) and counts against the video's transition budget.",
+  "goes": [],
+  "clashes": {
+    "crash-zoom": "Two zooms on one beat. Pick one."
+  }
+}

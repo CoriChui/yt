@@ -1,0 +1,39 @@
+{
+  "id": "cassette-futurism",
+  "cat": "style",
+  "name": "Cassette Futurism",
+  "desc": "Boxy CRTs, beige cases, rotary dials, cassettes and green monochrome screens.",
+  "piece": "Cassette futurism, beige plastic cases, boxy CRT monitors, rotary dials, green monochrome screens.",
+  "numbers": [
+    {
+      "v": "cassettes, boxy CRTs, beige cases, rotary dials, green monochrome screens",
+      "src": "Aesthetics Wiki, Cassette Futurism",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Cassette Futurism",
+      "ref": "aesthetics.fandom.com/wiki/Cassette_Futurism"
+    }
+  ],
+  "preview": {
+    "kind": "swatch",
+    "params": {
+      "colors": [
+        "#d9d0b8",
+        "#33ff66",
+        "#2b2b2b",
+        "#a89f8a"
+      ],
+      "pattern": "bars"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "vhs-crt",
+    "terminal-screen"
+  ],
+  "clashes": {}
+}

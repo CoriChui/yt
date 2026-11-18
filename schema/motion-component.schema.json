@@ -43,7 +43,7 @@
       "additionalProperties": false,
       "required": ["kind", "params"],
       "properties": {
-        "kind": { "enum": ["swatch", "pixels", "boil", "camera", "focus", "transition", "enter", "grade", "type", "sound"] },
+        "kind": { "enum": ["swatch", "pixels", "boil", "camera", "focus", "transition", "enter", "motion", "shot", "grade", "type", "sound", "screen"] },
         "params": { "type": "object" }
       }
     },
@@ -51,6 +51,20 @@
     "ruleNote": { "type": "string" },
     "goes": { "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" } },
     "clashes": { "type": "object", "propertyNames": { "pattern": "^[a-z0-9][a-z0-9-]*$" }, "additionalProperties": { "type": "string", "minLength": 1 } },
-    "house": { "type": "boolean", "description": "True for the channel's own defaults." }
+    "house": { "type": "boolean", "description": "True for the channel's own defaults." },
+    "tags": {
+      "type": "array",
+      "uniqueItems": true,
+      "default": [],
+      "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+      "description": "Cross-category tags. The first one in use is screen: made for screen recordings. The loader fills [] when a file has none."
+    },
+    "variants": {
+      "type": "array",
+      "uniqueItems": true,
+      "maxItems": 40,
+      "items": { "type": "string", "minLength": 1, "maxLength": 60 },
+      "description": "The directions or sub-forms of one move (for example the Animista names in a group). Text only; the preview shows the group's default."
+    }
   }
 }

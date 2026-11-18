@@ -1,0 +1,36 @@
+{
+  "id": "vector-flash",
+  "cat": "style",
+  "name": "Vector Flash",
+  "desc": "Early web cartoon look: clean vector shapes, tweened motion, limited palette.",
+  "piece": "Vector Flash animation, clean vector shapes, tweened moves, limited palette.",
+  "numbers": [
+    {
+      "v": "named, no traits read",
+      "src": "research report, drawn and print forms",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Vector Flash",
+      "ref": "research report, extra drawn and print forms"
+    }
+  ],
+  "preview": {
+    "kind": "swatch",
+    "params": {
+      "colors": [
+        "#ffffff",
+        "#1d1d1d",
+        "#e63946",
+        "#457b9d"
+      ],
+      "pattern": "bars"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [],
+  "clashes": {}
+}

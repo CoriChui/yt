@@ -1,0 +1,53 @@
+{
+  "id": "slide-in-blurred",
+  "cat": "animation",
+  "name": "Slide in blurred",
+  "desc": "A slide that starts blurred and sharpens as it arrives, from an edge or a corner.",
+  "piece": "The element slides in from the top, blurred, and sharpens as it lands, over 0.5 s.",
+  "numbers": [
+    {
+      "v": "8 animations in the group",
+      "src": "Animista play/entrances",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Category default 0.5 s, easeOutQuad (the group's own default may differ)",
+      "src": "Animista play/entrances data-options of the first animation",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animista slide-in-blurred",
+      "ref": "animista.net/play/entrances"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "slide",
+      "mode": "in",
+      "ms": 500,
+      "amount": 50,
+      "dir": "top",
+      "fade": true,
+      "blur": true
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "hold-still"
+  ],
+  "clashes": {},
+  "variants": [
+    "slide-in-blurred-top",
+    "slide-in-blurred-tr",
+    "slide-in-blurred-right",
+    "slide-in-blurred-br",
+    "slide-in-blurred-bottom",
+    "slide-in-blurred-bl",
+    "slide-in-blurred-left",
+    "slide-in-blurred-tl"
+  ]
+}

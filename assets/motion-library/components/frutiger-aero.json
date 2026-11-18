@@ -1,0 +1,36 @@
+{
+  "id": "frutiger-aero",
+  "cat": "style",
+  "name": "Frutiger Aero",
+  "desc": "Glass and water gloss, skeuomorphic buttons, nature mixed with technology.",
+  "piece": "Frutiger Aero, glossy glass, water droplets, skeuomorphic buttons, blue sky and green grass.",
+  "numbers": [
+    {
+      "v": "glass and water gloss, skeuomorphism, nature plus technology; named for the Frutiger typeface and Windows Aero",
+      "src": "Aesthetics Wiki, Frutiger Aero",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Frutiger Aero",
+      "ref": "aesthetics.fandom.com/wiki/Frutiger_Aero"
+    }
+  ],
+  "preview": {
+    "kind": "swatch",
+    "params": {
+      "colors": [
+        "#bfe9ff",
+        "#3aa6e8",
+        "#7ed957",
+        "#ffffff"
+      ],
+      "pattern": "circles"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [],
+  "clashes": {}
+}

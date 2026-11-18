@@ -1,0 +1,53 @@
+{
+  "id": "puff-out",
+  "cat": "animation",
+  "name": "Puff out",
+  "desc": "The element expands into a large, blurred, faint shape and disappears.",
+  "piece": "The element swells, blurs and fades out over 0.5 s.",
+  "numbers": [
+    {
+      "v": "11 animations in the group",
+      "src": "Animista play/exits",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Category default 0.5 s, easeInQuad (the group's own default may differ)",
+      "src": "Animista play/exits data-options of the first animation",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animista puff-out",
+      "ref": "animista.net/play/exits"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "puff",
+      "mode": "out",
+      "ms": 500,
+      "amount": 200
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "hard-cut"
+  ],
+  "clashes": {},
+  "variants": [
+    "puff-out-center",
+    "puff-out-top",
+    "puff-out-tr",
+    "puff-out-right",
+    "puff-out-br",
+    "puff-out-bottom",
+    "puff-out-bl",
+    "puff-out-left",
+    "puff-out-tl",
+    "puff-out-hor",
+    "puff-out-ver"
+  ]
+}

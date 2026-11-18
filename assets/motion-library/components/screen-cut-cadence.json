@@ -1,0 +1,50 @@
+{
+  "id": "screen-cut-cadence",
+  "cat": "transition",
+  "name": "Screen cut cadence",
+  "desc": "How often screen footage cuts: rarely. A shot can hold for tens of seconds to minutes.",
+  "piece": "Cut cadence for screen segments: 0.2 to 6.0 cuts per minute.",
+  "numbers": [
+    {
+      "v": "0.2 to 6.0 cuts per minute at threshold 0.3; mean shot 9.8 to 330 s",
+      "src": "seven-video channel study",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "8.4 to 8.6 scenes per minute for short marketing videos",
+      "src": "ADVIDS (advids.co)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "7 more videos: 0.3 to 2.0 real cuts per minute inside screen segments, 8 fps detector; consistent with the earlier range",
+      "src": "frame-by-frame study of 7 screen videos (screen_frame_measurements.md): seven videos",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Seven-video channel study",
+      "ref": "screen recording research report"
+    },
+    {
+      "label": "Scene rates",
+      "ref": "ADVIDS"
+    }
+  ],
+  "preview": {
+    "kind": "screen",
+    "params": {
+      "scene": "cadence",
+      "ms": 1200
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "The channel sets its own cadence. This is a reference range.",
+  "goes": [
+    "hard-cut"
+  ],
+  "clashes": {},
+  "tags": [
+    "screen"
+  ]
+}

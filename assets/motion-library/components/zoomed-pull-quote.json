@@ -1,0 +1,42 @@
+{
+  "id": "zoomed-pull-quote",
+  "cat": "type",
+  "name": "Zoomed pull-quote",
+  "desc": "A real line from the footage, enlarged until it reads as a quote.",
+  "piece": "A 54 px source label reads about 18 px on a phone at one third width, so enlarge the line.",
+  "numbers": [
+    {
+      "v": "54 px source label reads about 18 px on a phone at one third width",
+      "src": "open-design.ai, product demo zoom effects (open-design.ai/blog/product-demo-zoom-effects)",
+      "tag": "OPINION"
+    },
+    {
+      "v": "UI text cap height as a share of frame height at 1.0 scale: 0.8 to 0.9 percent (6q8joS_592k), 1.1 percent (UngVdAsQEiU, 5hyRBuW560c), 1.5 percent (XFmYkJJxsr8); large-font setups 2.1 percent (IuyVVtr1uhY); a 1.1 percent recording needs about 1.7x to reach 1.9 percent, which is what UngVdAsQEiU used",
+      "src": "frame-by-frame study of 7 screen videos (screen_frame_measurements.md): cap heights",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Product demo zoom",
+      "ref": "open-design.ai"
+    }
+  ],
+  "preview": {
+    "kind": "screen",
+    "params": {
+      "scene": "line",
+      "ms": 600,
+      "amount": 300
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Passes the zero to three words rule: the words come from the footage.",
+  "goes": [
+    "zoom-to-line"
+  ],
+  "clashes": {},
+  "tags": [
+    "screen"
+  ]
+}

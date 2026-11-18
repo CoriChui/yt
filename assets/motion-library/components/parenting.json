@@ -1,0 +1,33 @@
+{
+  "id": "parenting",
+  "cat": "animation",
+  "name": "Parenting",
+  "desc": "Child elements follow the parent: when the card moves, its parts move with it and a little after.",
+  "piece": "The parent moves first; its children follow, each a beat later, on the same path.",
+  "numbers": [],
+  "examples": [
+    {
+      "label": "Parenting (Willenskomer, UX in Motion)",
+      "ref": "uxmag.com UX in Motion manifesto"
+    },
+    {
+      "label": "Parenting",
+      "ref": "Val Head, Designing Interface Animation (choreography)"
+    }
+  ],
+  "preview": {
+    "kind": "enter",
+    "params": {
+      "kind": "stagger",
+      "ms": 500,
+      "from": 20,
+      "count": 3
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "list-stagger"
+  ],
+  "clashes": {}
+}

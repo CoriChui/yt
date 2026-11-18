@@ -9,6 +9,16 @@
       "v": "default transition",
       "src": "channel rules",
       "tag": "CONVENTION"
+    },
+    {
+      "v": "Tella Hard cut option; low measured cut rates on screen channels",
+      "src": "Tella help, Add a zoom (tella.com/docs/help/editing/add-a-zoom.md); seven-video channel study",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "real cuts per screen minute: 0.3 (IuyVVtr1uhY), 1.7 (XFmYkJJxsr8), 1.7 (UngVdAsQEiU), 0.3 (5hyRBuW560c, 1 cut in 180 s), 2.0 (aJ2P9i3tBRk, slides), 0.3 (6q8joS_592k) and 0.7 (GUgxx6fMiR8) both to a talking head; 8 fps detector, mean absolute difference above 25",
+      "src": "frame-by-frame study of 7 screen videos (screen_frame_measurements.md): seven videos",
+      "tag": "MEASURED"
     }
   ],
   "examples": [
@@ -23,6 +33,10 @@
     {
       "label": "Plain edit",
       "ref": "StudioBinder editing transitions"
+    },
+    {
+      "label": "Hard cut option",
+      "ref": "Tella help"
     }
   ],
   "preview": {
@@ -43,5 +57,8 @@
     "dissolve": "Pick one transition out.",
     "whip-pan": "The whip is the cut. Pick one."
   },
-  "house": true
+  "house": true,
+  "tags": [
+    "screen"
+  ]
 }

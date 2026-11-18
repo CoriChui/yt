@@ -1,0 +1,36 @@
+{
+  "id": "abstract-loop",
+  "cat": "style",
+  "name": "Abstract loop",
+  "desc": "A shape that moves and returns to its first frame so it can repeat for ever. A satisfying loop.",
+  "piece": "Abstract 3D loop, seamless, 4 to 10 seconds.",
+  "numbers": [
+    {
+      "v": "satisfying loops 4 to 10 seconds",
+      "src": "research report starting values",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Abstract loops",
+      "ref": "research report, 3D styles"
+    }
+  ],
+  "preview": {
+    "kind": "swatch",
+    "params": {
+      "colors": [
+        "#12121c",
+        "#7c5cff",
+        "#ff5c8a",
+        "#3ad1c8"
+      ],
+      "pattern": "circles"
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "A loop is idle motion on a hold, which the channel bans on designed shots.",
+  "goes": [],
+  "clashes": {}
+}

@@ -1,0 +1,54 @@
+{
+  "id": "shadow-inset",
+  "cat": "animation",
+  "name": "Shadow inset",
+  "desc": "An inner shadow grows inside the element from one side, a corner or all around.",
+  "piece": "An inner shadow grows inside the element from the top edge.",
+  "numbers": [
+    {
+      "v": "11 animations in the group",
+      "src": "Animista play/basic",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Category default 0.4 s, easeOutSine (the group's own default may differ)",
+      "src": "Animista play/basic data-options of the first animation",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animista shadow-inset",
+      "ref": "animista.net/play/basic"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "shadowinset",
+      "mode": "loop",
+      "ms": 600,
+      "amount": 14,
+      "dir": "top"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "hold-still"
+  ],
+  "clashes": {},
+  "variants": [
+    "shadow-inset-center",
+    "shadow-inset-top",
+    "shadow-inset-right",
+    "shadow-inset-bottom",
+    "shadow-inset-left",
+    "shadow-inset-lr",
+    "shadow-inset-tb",
+    "shadow-inset-tr",
+    "shadow-inset-br",
+    "shadow-inset-bl",
+    "shadow-inset-tl"
+  ]
+}

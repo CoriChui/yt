@@ -1,0 +1,36 @@
+{
+  "id": "float-drift",
+  "cat": "camera",
+  "name": "Float",
+  "desc": "A slow, small, constant drift of the camera. It makes a still frame feel alive, but it is motion on a hold.",
+  "piece": "Barely-there floating camera drift, 4 to 12 px at 1080p, 0.2 to 0.5 times a second.",
+  "numbers": [
+    {
+      "v": "0.2 to 0.5 Hz, 4 to 12 px at 1080p",
+      "src": "research report camera starting values",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Float drift",
+      "ref": "research report camera moves section"
+    }
+  ],
+  "preview": {
+    "kind": "camera",
+    "params": {
+      "move": "handheld",
+      "seconds": 4,
+      "ease": "linear",
+      "amount": 4
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Idle drift on a held shot, which the channel bans on designed shots.",
+  "goes": [],
+  "clashes": {
+    "static-lock": "A lock and a drift contradict each other.",
+    "hold-still": "A hold stays still."
+  }
+}

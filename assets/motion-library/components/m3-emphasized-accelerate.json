@@ -1,0 +1,43 @@
+{
+  "id": "m3-emphasized-accelerate",
+  "cat": "animation",
+  "name": "Emphasized accelerate",
+  "desc": "Material exit curve: slow start, quick leave. For things that leave the screen. Shorter than the way in.",
+  "piece": "Exit with cubic-bezier(0.3, 0, 0.8, 0.15) over 200 ms.",
+  "numbers": [
+    {
+      "v": "cubic-bezier(0.3, 0, 0.8, 0.15), 200 ms",
+      "src": "m3.material.io/styles/motion/easing-and-duration/applying-easing-and-duration",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "500 ms in, 200 ms out in the Material example",
+      "src": "research report, six design systems on one grid",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Material easing and duration",
+      "ref": "m3.material.io/styles/motion/easing-and-duration"
+    },
+    {
+      "label": "D'Silva disagrees on exit easing",
+      "ref": "Spatial Interfaces, medium.com/elepath-exports"
+    }
+  ],
+  "preview": {
+    "kind": "enter",
+    "params": {
+      "kind": "fade",
+      "ms": 200,
+      "from": -24
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "quick-exit"
+  ],
+  "clashes": {}
+}

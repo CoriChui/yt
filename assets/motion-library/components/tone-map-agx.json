@@ -1,0 +1,42 @@
+{
+  "id": "tone-map-agx",
+  "cat": "light-grade",
+  "name": "AgX tone mapping",
+  "desc": "For 3D scenes: a filmic curve that looks less saturated than ACES by default.",
+  "piece": "renderer.toneMapping = AgXToneMapping.",
+  "numbers": [
+    {
+      "v": "AgX looks less saturated than ACES by default",
+      "src": "three.js forum, AgX discussion",
+      "tag": "OPINION"
+    },
+    {
+      "v": "a half-float buffer is recommended for HDR",
+      "src": "three.js WebGLRenderer docs",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "AgX in three.js",
+      "ref": "discourse.threejs.org is-agx-tonemapping-implemented-correctly"
+    }
+  ],
+  "preview": {
+    "kind": "grade",
+    "params": {
+      "saturation": 0.85,
+      "contrast": 1.1,
+      "tint": null,
+      "grain": 0,
+      "vignette": 0,
+      "halation": 0
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "three-cinematic-fov"
+  ],
+  "clashes": {}
+}

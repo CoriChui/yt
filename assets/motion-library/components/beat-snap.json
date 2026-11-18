@@ -14,6 +14,16 @@
       "v": "11.25 frames per beat at 128 BPM and 24 fps, so it drifts",
       "src": "arithmetic: fps*60/BPM",
       "tag": "MEASURED"
+    },
+    {
+      "v": "15 frames per beat at 120 BPM and 30 fps, 30 at 60 fps",
+      "src": "arithmetic: fps * 60 / BPM",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "snap each cut to the nearest frame from a beat grid in seconds; use 24000/1001 for 23.976",
+      "src": "research report",
+      "tag": "CONVENTION"
     }
   ],
   "examples": [

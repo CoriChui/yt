@@ -1,0 +1,37 @@
+{
+  "id": "weirdcore",
+  "cat": "style",
+  "name": "Weirdcore",
+  "desc": "Low-fi photos with compression, odd borders and word art.",
+  "piece": "Weirdcore, low-fidelity photography, heavy compression, odd borders, word art.",
+  "numbers": [
+    {
+      "v": "low-fi photography, compression, odd borders, word art",
+      "src": "Aesthetics Wiki, Weirdcore",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Weirdcore",
+      "ref": "aesthetics.fandom.com/wiki/Weirdcore"
+    }
+  ],
+  "preview": {
+    "kind": "grade",
+    "params": {
+      "saturation": 0.7,
+      "contrast": 1.2,
+      "tint": "#a0c8ff",
+      "grain": 0.5,
+      "vignette": 0.4,
+      "halation": 0
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "vhs-crt"
+  ],
+  "clashes": {}
+}

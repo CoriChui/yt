@@ -19,6 +19,21 @@
       "v": "about 32 colours in the master palette",
       "src": "lemo-opuscar pixel-rpg style",
       "tag": "CONVENTION"
+    },
+    {
+      "v": "4 by 4 Bayer dither, sprites 20 to 34 px tall, portraits 32 by 32, integer-pixel camera moves",
+      "src": "lemo-opuscar pixel-rpg",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "hit freeze 2 to 4 frames, walk cycle 4 to 8 frames at 6 to 12 fps",
+      "src": "research report, unverified",
+      "tag": "UNVERIFIED"
+    },
+    {
+      "v": "no anti-alias on 45 degree or straight lines; one light direction",
+      "src": "saint11 pixel art articles",
+      "tag": "CONVENTION"
     }
   ],
   "examples": [
@@ -33,6 +48,10 @@
     {
       "label": "Palette lists",
       "ref": "Lospec"
+    },
+    {
+      "label": "244 pixel effects and a check script",
+      "ref": "github.com/patch-gg/pixelfx"
     }
   ],
   "preview": {

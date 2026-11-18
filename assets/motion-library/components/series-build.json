@@ -1,0 +1,35 @@
+{
+  "id": "series-build",
+  "cat": "animation",
+  "name": "Chart series build",
+  "desc": "The bars or points of a data series arrive one after another, with one accent colour on grey.",
+  "piece": "Bars build one by one over 600 to 1000 ms; one accent colour, the rest grey.",
+  "numbers": [
+    {
+      "v": "600 to 1000 ms series builds",
+      "src": "research report, data journalism (no source page)",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Data journalism style",
+      "ref": "research report, screen and technical styles"
+    }
+  ],
+  "preview": {
+    "kind": "enter",
+    "params": {
+      "kind": "stagger",
+      "ms": 800,
+      "from": 20,
+      "count": 5
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "list-stagger"
+  ],
+  "clashes": {}
+}

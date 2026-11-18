@@ -28,6 +28,10 @@
     {
       "label": "Wipe types",
       "ref": "StudioBinder transitions"
+    },
+    {
+      "label": "Wipe types",
+      "ref": "studiobinder.com/blog/types-of-editing-transitions-in-film"
     }
   ],
   "preview": {
@@ -44,5 +48,12 @@
     "whoosh",
     "match-cut"
   ],
-  "clashes": {}
+  "clashes": {},
+  "variants": [
+    "Iris wipe",
+    "Heart wipe",
+    "Matrix wipe",
+    "Clock wipe",
+    "Invisible wipe"
+  ]
 }

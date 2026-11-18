@@ -1,0 +1,34 @@
+{
+  "id": "chalkboard",
+  "cat": "style",
+  "name": "Chalkboard",
+  "desc": "White chalk lines on dark green, drawn on by a hand or by a line growing.",
+  "piece": "Chalkboard, dark green board, white chalk lines that draw on.",
+  "numbers": [
+    {
+      "v": "dark green with white lines, hand-draws-on reveal",
+      "src": "research report, drawn and print forms",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Opuscar chalkboard style",
+      "ref": "github.com/lemomo-ai/lemo-opuscar"
+    }
+  ],
+  "preview": {
+    "kind": "enter",
+    "params": {
+      "kind": "draw",
+      "ms": 800,
+      "from": 0
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "draw-on-stroke"
+  ],
+  "clashes": {}
+}

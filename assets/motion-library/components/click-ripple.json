@@ -1,0 +1,41 @@
+{
+  "id": "click-ripple",
+  "cat": "animation",
+  "name": "Click ripple",
+  "desc": "A ring spreads from the cursor on a click to show where it landed.",
+  "piece": "Click ripple 0.6 s, strength 0.7, off by default, in the channel accent colour.",
+  "numbers": [
+    {
+      "v": "0.6 s, strength 0.7, off by default",
+      "src": "Cap (github.com/CapSoftware/Cap, crates/project/src/configuration.rs)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "none seen in any of the seven videos (contact-sheet scan at 1 frame per 6 s plus the zoom stills); a 0.6 s ripple could be missed between samples, so absence is not proven",
+      "src": "frame-by-frame study of 7 screen videos (screen_frame_measurements.md): seven videos",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Click effect",
+      "ref": "Cap"
+    }
+  ],
+  "preview": {
+    "kind": "screen",
+    "params": {
+      "scene": "ripple",
+      "ms": 600
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "The default ripple is blue, which breaks one colour, one meaning. Use the channel accent, the same as the highlight and arrow.",
+  "goes": [
+    "smoothed-cursor"
+  ],
+  "clashes": {},
+  "tags": [
+    "screen"
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "id": "memphis",
+  "cat": "style",
+  "name": "Memphis",
+  "desc": "Clashing bright colours, squiggles, zig-zags and terrazzo. Milan, 1981.",
+  "piece": "Memphis design, clashing bright colours, squiggles, zig-zags, terrazzo, hard offset shadows.",
+  "numbers": [
+    {
+      "v": "Ettore Sottsass, first show 18 September 1981, Milan",
+      "src": "MasterClass, Memphis design guide",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "pink, yellow and blue shapes; purple and teal in the late 80s and early 90s; black zig-zag lines",
+      "src": "Aesthetics Wiki, Memphis Design",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "hard offset shadows, bouncy overshoot",
+      "src": "research report, unverified",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Memphis Design",
+      "ref": "aesthetics.fandom.com/wiki/Memphis_Design"
+    },
+    {
+      "label": "Memphis design guide",
+      "ref": "masterclass.com/articles/memphis-design-guide"
+    }
+  ],
+  "preview": {
+    "kind": "swatch",
+    "params": {
+      "colors": [
+        "#fff6e5",
+        "#ff6fb5",
+        "#ffd23f",
+        "#3b82f6",
+        "#111111"
+      ],
+      "pattern": "stripes"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "neo-brutalism"
+  ],
+  "clashes": {}
+}

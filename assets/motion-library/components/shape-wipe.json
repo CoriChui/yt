@@ -1,0 +1,33 @@
+{
+  "id": "shape-wipe",
+  "cat": "transition",
+  "name": "Shape wipe",
+  "desc": "A shape from the design (a circle, a block, a logo form) grows and carries the new shot in with it.",
+  "piece": "A shape from the design grows across the frame and reveals the next shot.",
+  "numbers": [
+    {
+      "v": "18 to 30 frames",
+      "src": "research report starting values",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Shape and colour transitions",
+      "ref": "research report, motion-design transitions"
+    }
+  ],
+  "preview": {
+    "kind": "transition",
+    "params": {
+      "kind": "wipe",
+      "frames": 24
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Hard cut is the default. A transition needs a cause (what became what) and counts against the video's transition budget.",
+  "goes": [
+    "swiss-kinetic"
+  ],
+  "clashes": {}
+}

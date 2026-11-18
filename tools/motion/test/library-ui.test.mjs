@@ -55,3 +55,32 @@ test('generate, clashes and suggestions come from compose.mjs, not the page', ()
 test('the page copy has no em-dashes', () => {
   for (const f of PAGE) assert.ok(!read(f).includes('\u2014'), `${f} has an em-dash`)
 })
+
+test('the Screen recording chip filters on the screen tag, with its own count, and combines with the category chips', () => {
+  const app = read('app.js')
+  assert.match(app, /Screen recording <span>\$\{ALL\.filter\(\(m\) => matchesQ\(m\) && isScreen\(m\)\)\.length\}<\/span>/)
+  assert.match(app, /data-tag="\$\{SCREEN\}" aria-pressed="\$\{state\.screen\}"/)
+  assert.match(app, /const SCREEN = 'screen'/)
+  // the sheet and the category counts both go through `matches`, which applies the tag filter after the search
+  assert.match(app, /const matches = \(m\) => matchesQ\(m\) && \(!state\.screen \|\| isScreen\(m\)\)/)
+  assert.match(app, /const count = \(c\) => visible\.filter\(\(m\) => m\.cat === c\)\.length/)
+  // the All chip clears both the categories and the screen filter; the chip is remembered with the others
+  assert.match(app, /state\.cats\.clear\(\)\s+state\.screen = false/)
+  assert.match(app, /JSON\.stringify\(\{ cats: \[\.\.\.state\.cats\], screen: state\.screen,/)
+})
+
+test('the screen chip logic keeps tagged components of every chosen category and counts zero cleanly', () => {
+  // the same two lines as app.js, run on a small list
+  const SCREEN = 'screen'
+  const isScreen = (m) => Array.isArray(m.tags) && m.tags.includes(SCREEN)
+  const all = [{ cat: 'style', tags: ['screen'] }, { cat: 'camera', tags: [] }, { cat: 'camera', tags: ['screen'] }, { cat: 'type' }]
+  const state = { screen: true, cats: new Set(['camera']) }
+  const shown = all.filter((m) => (!state.screen || isScreen(m)) && (!state.cats.size || state.cats.has(m.cat)))
+  assert.equal(shown.length, 1)
+  assert.equal(all.filter(isScreen).length, 2)
+  assert.equal([{ cat: 'type' }].filter(isScreen).length, 0)
+})
+
+test('the loupe lists a component\'s variants', () => {
+  assert.match(read('app.js'), /m\.variants\?\.length \? `<div class="lsec"><h3>Variants<\/h3>/)
+})

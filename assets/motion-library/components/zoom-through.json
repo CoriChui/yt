@@ -42,5 +42,9 @@
   "goes": [
     "whoosh"
   ],
-  "clashes": {}
+  "clashes": {},
+  "variants": [
+    "Zoom through",
+    "Through object"
+  ]
 }

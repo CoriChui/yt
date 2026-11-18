@@ -1,0 +1,68 @@
+{
+  "id": "scale-up",
+  "cat": "animation",
+  "name": "Scale up",
+  "desc": "The element grows from a smaller size to its own. Pivot at the centre, an edge or a corner, or grow along one axis only.",
+  "piece": "The element scales up from 50 percent to full size over 0.4 s, ease-out.",
+  "numbers": [
+    {
+      "v": "15 animations in the group",
+      "src": "Animista play/basic",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Category default 0.4 s, easeOutSine (the group's own default may differ)",
+      "src": "Animista play/basic data-options of the first animation",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "scale(0.5) to scale(1) in scale-up-center",
+      "src": "Animista scale-up-center keyframes",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "easeOutSine is cubic-bezier(0.39, 0.575, 0.565, 1)",
+      "src": "Animista easing map",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animista scale-up",
+      "ref": "animista.net/play/basic"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "scale",
+      "mode": "in",
+      "ms": 400,
+      "amount": 50,
+      "dir": "center"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "hold-still"
+  ],
+  "clashes": {},
+  "variants": [
+    "scale-up-center",
+    "scale-up-top",
+    "scale-up-tr",
+    "scale-up-right",
+    "scale-up-br",
+    "scale-up-bottom",
+    "scale-up-bl",
+    "scale-up-left",
+    "scale-up-tl",
+    "scale-up-hor-center",
+    "scale-up-hor-left",
+    "scale-up-hor-right",
+    "scale-up-ver-center",
+    "scale-up-ver-top",
+    "scale-up-ver-bottom"
+  ]
+}

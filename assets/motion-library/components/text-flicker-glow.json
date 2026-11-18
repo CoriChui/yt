@@ -1,0 +1,42 @@
+{
+  "id": "text-flicker-glow",
+  "cat": "type",
+  "name": "Text flicker glow",
+  "desc": "The text switches on or off with a glowing flicker.",
+  "piece": "The text flickers on with a soft glow, three or four stutters.",
+  "numbers": [
+    {
+      "v": "2 animations in the group",
+      "src": "Animista play/text",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Category default 0.7 s, easeOutCubic (the group's own default may differ)",
+      "src": "Animista play/text data-options of the first animation",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animista flicker",
+      "ref": "animista.net/play/text"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "flicker",
+      "mode": "loop",
+      "ms": 700,
+      "amount": 1
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Flashing. Keep it under three flashes a second, and it is idle motion on a hold, which the channel bans.",
+  "goes": [],
+  "clashes": {},
+  "variants": [
+    "text-flicker-in-glow",
+    "text-flicker-out-glow"
+  ]
+}

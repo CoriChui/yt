@@ -1,0 +1,52 @@
+{
+  "id": "roll-in",
+  "cat": "animation",
+  "name": "Roll in",
+  "desc": "The element rolls in from the left, top, right or bottom like a wheel.",
+  "piece": "The element rolls in from the left, turning as it travels, over 0.5 s.",
+  "numbers": [
+    {
+      "v": "4 animations in the group",
+      "src": "Animista play/entrances",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Category default 0.5 s, easeOutQuad (the group's own default may differ)",
+      "src": "Animista play/entrances data-options of the first animation",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animista roll-in",
+      "ref": "animista.net/play/entrances"
+    },
+    {
+      "label": "animate.css specials (rollIn, rollOut)",
+      "ref": "animate.style"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "roll",
+      "mode": "in",
+      "ms": 500,
+      "amount": 360,
+      "dir": "left",
+      "fade": true
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "hold-still"
+  ],
+  "clashes": {},
+  "variants": [
+    "roll-in-left",
+    "roll-in-top",
+    "roll-in-right",
+    "roll-in-bottom"
+  ]
+}

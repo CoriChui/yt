@@ -1,0 +1,33 @@
+{
+  "id": "rubber-band",
+  "cat": "animation",
+  "name": "Rubber band",
+  "desc": "The element stretches wide and thin, then tall and narrow, and snaps back, like a rubber band let go.",
+  "piece": "The element stretches wide and squashes, then tall and narrow, and settles back in 1 s.",
+  "numbers": [
+    {
+      "v": "default duration 1 s",
+      "src": "animate.style (animate.css), default duration 1 s",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "animate.css rubberBand (attention seekers)",
+      "ref": "animate.style"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "rubber",
+      "mode": "loop",
+      "ms": 1000,
+      "amount": 0
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "A bounce or wobble reads playful. Use it once, on the one element that earns it.",
+  "goes": [],
+  "clashes": {}
+}

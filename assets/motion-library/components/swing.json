@@ -1,0 +1,63 @@
+{
+  "id": "swing",
+  "cat": "animation",
+  "name": "Swing",
+  "desc": "The element swings like a pendulum from the top, a corner or a side, forward or back in depth.",
+  "piece": "The element swings from its top edge and settles, over 0.4 s.",
+  "numbers": [
+    {
+      "v": "16 animations in the group",
+      "src": "Animista play/basic",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Category default 0.4 s, easeOutSine (the group's own default may differ)",
+      "src": "Animista play/basic data-options of the first animation",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animista swing",
+      "ref": "animista.net/play/basic"
+    },
+    {
+      "label": "animate.css swing (attention seekers)",
+      "ref": "animate.style"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "swing",
+      "mode": "in",
+      "ms": 900,
+      "amount": 50,
+      "dir": "top"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "hold-still"
+  ],
+  "clashes": {},
+  "variants": [
+    "swing-top-fwd",
+    "swing-top-bck",
+    "swing-top-right-fwd",
+    "swing-top-right-bck",
+    "swing-right-fwd",
+    "swing-right-bck",
+    "swing-bottom-right-fwd",
+    "swing-bottom-right-bck",
+    "swing-bottom-fwd",
+    "swing-bottom-bck",
+    "swing-bottom-left-fwd",
+    "swing-bottom-left-bck",
+    "swing-left-fwd",
+    "swing-left-bck",
+    "swing-top-left-fwd",
+    "swing-top-left-bck"
+  ]
+}

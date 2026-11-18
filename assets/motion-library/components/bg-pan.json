@@ -1,0 +1,49 @@
+{
+  "id": "bg-pan",
+  "cat": "animation",
+  "name": "Background pan",
+  "desc": "A background image or pattern slides across behind the content, in eight directions.",
+  "piece": "The background pattern pans slowly to the left behind still content.",
+  "numbers": [
+    {
+      "v": "8 animations in the group",
+      "src": "Animista play/background",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Category default 5 s, easeOut (the group's own default may differ)",
+      "src": "Animista play/background data-options of the first animation",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animista bg-pan",
+      "ref": "animista.net/play/background"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "bgpan",
+      "mode": "in",
+      "ms": 5000,
+      "amount": 40,
+      "dir": "left"
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "A panning backdrop is idle drift, which the channel bans on holds. One backdrop for every shot in the video.",
+  "goes": [],
+  "clashes": {},
+  "variants": [
+    "bg-pan-left",
+    "bg-pan-right",
+    "bg-pan-top",
+    "bg-pan-bottom",
+    "bg-pan-tr",
+    "bg-pan-br",
+    "bg-pan-bl",
+    "bg-pan-tl"
+  ]
+}

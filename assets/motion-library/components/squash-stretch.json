@@ -1,0 +1,42 @@
+{
+  "id": "squash-stretch",
+  "cat": "animation",
+  "name": "Squash and stretch",
+  "desc": "The shape squashes on landing and stretches in the air, keeping its volume.",
+  "piece": "The shape squashes on contact and stretches while it travels; its area stays the same.",
+  "numbers": [
+    {
+      "v": "squash and stretch keep volume",
+      "src": "saint11 pixel art articles",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "squash tutorial GIF: 19 frames at 80 ms",
+      "src": "saint11 GIF header",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Pixel art squash",
+      "ref": "saint11.art/blog/pixel-art-tutorials"
+    },
+    {
+      "label": "Wordmark characters with squash and stretch",
+      "ref": "Comedy Central idents, Studio Dumbar/DEPT"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "squash",
+      "mode": "loop",
+      "ms": 700,
+      "amount": 0
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "A bounce or wobble reads playful. Use it once, on the one element that earns it.",
+  "goes": [],
+  "clashes": {}
+}

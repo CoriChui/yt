@@ -1,0 +1,43 @@
+{
+  "id": "tilt",
+  "cat": "camera",
+  "name": "Tilt",
+  "desc": "The camera swivels up or down on a fixed point, to reveal height or follow a fall.",
+  "piece": "Slow tilt up over 3 seconds, ease-in-out, camera on a tripod.",
+  "numbers": [
+    {
+      "v": "name and use",
+      "src": "Runway camera terms (help.runwayml.com); StudioBinder camera movements",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Tilt up and Tilt down",
+      "ref": "Hailuo 01-Director command list"
+    },
+    {
+      "label": "Camera terms",
+      "ref": "help.runwayml.com Camera Terms"
+    }
+  ],
+  "preview": {
+    "kind": "camera",
+    "params": {
+      "move": "tilt",
+      "seconds": 3,
+      "ease": "inout",
+      "amount": 20
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "35mm"
+  ],
+  "clashes": {},
+  "variants": [
+    "Tilt up",
+    "Tilt down"
+  ]
+}

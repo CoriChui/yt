@@ -1,0 +1,35 @@
+{
+  "id": "dreamcore",
+  "cat": "style",
+  "name": "Dreamcore",
+  "desc": "Bright hazy places with rainbows, clouds and floating eyes, and grainy text-to-speech.",
+  "piece": "Dreamcore, bright hazy dreamlike scenes, rainbows, clouds, floating eyes.",
+  "numbers": [
+    {
+      "v": "bright hazy settings, rainbows, clouds, floating eyes, grainy text-to-speech",
+      "src": "Aesthetics Wiki, Dreamcore",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Dreamcore",
+      "ref": "aesthetics.fandom.com/wiki/Dreamcore"
+    }
+  ],
+  "preview": {
+    "kind": "grade",
+    "params": {
+      "saturation": 0.9,
+      "contrast": 0.85,
+      "tint": "#ffd6f5",
+      "grain": 0.2,
+      "vignette": 0.2,
+      "halation": 0.6
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [],
+  "clashes": {}
+}

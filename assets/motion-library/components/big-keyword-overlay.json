@@ -1,0 +1,38 @@
+{
+  "id": "big-keyword-overlay",
+  "cat": "type",
+  "name": "Big keyword overlay",
+  "desc": "One or two block capitals in an accent or grey sit over the footage for several seconds.",
+  "piece": "One or two block capitals over the footage for 6 to 12 s.",
+  "numbers": [
+    {
+      "v": "one or two orange or grey block capitals for 6 to 12 s: \"DATABASES\" over a talking-head cutaway (GUgxx6fMiR8 at 159 s), \"SKILLS\" (XFmYkJJxsr8 at about 138 to 160 s); size not measured; seen in 2 of 7 videos",
+      "src": "frame-by-frame study of 7 screen videos (screen_frame_measurements.md): two videos",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "DATABASES overlay",
+      "ref": "frame-by-frame study, GUgxx6fMiR8"
+    },
+    {
+      "label": "SKILLS overlay",
+      "ref": "frame-by-frame study, XFmYkJJxsr8"
+    }
+  ],
+  "preview": {
+    "kind": "screen",
+    "params": {
+      "scene": "keyword",
+      "ms": 600
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "The zero to three words rule: keep it to one word, and it must be a word the voice says.",
+  "goes": [],
+  "clashes": {},
+  "tags": [
+    "screen"
+  ]
+}

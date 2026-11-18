@@ -14,6 +14,11 @@
       "v": "shake-horizontal 0.8 s, plus and minus 10 px",
       "src": "Animista",
       "tag": "MEASURED"
+    },
+    {
+      "v": "shake-horizontal steps: plus and minus 10 px, then 8 px at the end, easeInOutQuad",
+      "src": "Animista shake-horizontal keyframes",
+      "tag": "MEASURED"
     }
   ],
   "examples": [
@@ -28,6 +33,10 @@
     {
       "label": "Error nudge",
       "ref": "Material 3"
+    },
+    {
+      "label": "Animista shake group (11 animations)",
+      "ref": "animista.net/play/attention"
     }
   ],
   "preview": {
@@ -44,5 +53,19 @@
     "fail-buzz",
     "impact-hit"
   ],
-  "clashes": {}
+  "clashes": {},
+  "variants": [
+    "shake-horizontal",
+    "shake-vertical",
+    "shake-lr",
+    "shake-top",
+    "shake-tr",
+    "shake-right",
+    "shake-br",
+    "shake-bottom",
+    "shake-bl",
+    "shake-left",
+    "shake-tl",
+    "animate.css shakeX, shakeY, headShake"
+  ]
 }

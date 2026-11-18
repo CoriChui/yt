@@ -1,0 +1,46 @@
+{
+  "id": "rubber-hose",
+  "cat": "style",
+  "name": "Rubber hose",
+  "desc": "Limbs drawn as flowing curves with no joints, elastic motion. 1920s and 30s cartoons, revived by Cuphead.",
+  "piece": "Rubber hose cartoon, noodle limbs, pie-cut eyes, gloves, bounce on the beat, grainy black and white.",
+  "numbers": [
+    {
+      "v": "faded after Snow White (1937)",
+      "src": "Wikipedia, Rubber hose animation",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Cuphead: 24 fps animation in a 60 fps game",
+      "src": "Wikipedia, Cuphead",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "pie-cut eyes, gloves, bounce at about 12 drawings per second",
+      "src": "research report, traits unverified",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Rubber hose animation",
+      "ref": "en.wikipedia.org/wiki/Rubber_hose_animation"
+    },
+    {
+      "label": "Cuphead",
+      "ref": "en.wikipedia.org/wiki/Cuphead"
+    }
+  ],
+  "preview": {
+    "kind": "boil",
+    "params": {
+      "amp": 1.5,
+      "fps": 12,
+      "drawings": 3
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Boil is idle motion, which the channel bans on holds. Use it on a moving shot only.",
+  "goes": [],
+  "clashes": {}
+}

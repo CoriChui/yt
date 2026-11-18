@@ -1,0 +1,31 @@
+{
+  "id": "light-leak",
+  "cat": "transition",
+  "name": "Light leak",
+  "desc": "A warm flare sweeps across the frame and covers the change from one shot to the next.",
+  "piece": "Warm light leak sweeping over the cut.",
+  "numbers": [
+    {
+      "v": "10 to 20 frames",
+      "src": "research report starting values",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Light leak",
+      "ref": "research report, editing-side transitions"
+    }
+  ],
+  "preview": {
+    "kind": "transition",
+    "params": {
+      "kind": "leak",
+      "frames": 15
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Hard cut is the default. A transition needs a cause (what became what) and counts against the video's transition budget.",
+  "goes": [],
+  "clashes": {}
+}

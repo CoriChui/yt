@@ -1,0 +1,42 @@
+{
+  "id": "saved-backdrop-preset",
+  "cat": "style",
+  "name": "One saved backdrop preset",
+  "desc": "One preset for the whole video: the same wallpaper, padding, radius and shadow in every shot.",
+  "piece": "One preset per video; wallpaper, padding, radius and shadow fixed.",
+  "numbers": [
+    {
+      "v": "one preset per video",
+      "src": "Cap (github.com/CapSoftware/Cap, crates/project/src/configuration.rs); Openscreen",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Presets",
+      "ref": "Cap"
+    },
+    {
+      "label": "Presets",
+      "ref": "Openscreen"
+    }
+  ],
+  "preview": {
+    "kind": "screen",
+    "params": {
+      "scene": "frame",
+      "ms": 1000,
+      "amount": 8
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Supports the one backdrop for every shot rule.",
+  "goes": [
+    "rounded-window-frame",
+    "soft-window-shadow"
+  ],
+  "clashes": {},
+  "tags": [
+    "screen"
+  ]
+}

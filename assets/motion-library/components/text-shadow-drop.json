@@ -1,0 +1,52 @@
+{
+  "id": "text-shadow-drop",
+  "cat": "type",
+  "name": "Text shadow drop",
+  "desc": "A soft shadow grows behind the text on one side or all around.",
+  "piece": "A soft shadow grows behind the text toward the bottom right.",
+  "numbers": [
+    {
+      "v": "9 animations in the group",
+      "src": "Animista play/text",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Category default 0.7 s, easeOutCubic (the group's own default may differ)",
+      "src": "Animista play/text data-options of the first animation",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animista shadow-drop",
+      "ref": "animista.net/play/text"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "shadowdrop",
+      "mode": "loop",
+      "ms": 700,
+      "amount": 12,
+      "dir": "br"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "big-grotesk"
+  ],
+  "clashes": {},
+  "variants": [
+    "text-shadow-drop-center",
+    "text-shadow-drop-top",
+    "text-shadow-drop-tr",
+    "text-shadow-drop-right",
+    "text-shadow-drop-br",
+    "text-shadow-drop-bottom",
+    "text-shadow-drop-bl",
+    "text-shadow-drop-left",
+    "text-shadow-drop-tl"
+  ]
+}
