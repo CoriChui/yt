@@ -42,16 +42,32 @@ export function checkBinaries(list, which) {
   })
 }
 
-export function checkPluginEnv(env, varName, repoRoot) {
-  const value = env[varName]
-  const dirs = (value ?? '').split(':').filter(Boolean)
-  if (dirs.includes(repoRoot)) return ok('skills loaded', 'the foundation is in the plugin-dir variable')
-  return fail('skills loaded', value ? `the plugin-dir variable is set but does not include ${repoRoot}` : 'the plugin-dir variable is not set', 'run ./install and say yes to the shell profile block, then open a new terminal')
+// Skills load from the user settings entries (marketplace key yt-foundation) or, in older shells, the plugin-dir variable.
+export function checkPluginEnv(env, varName, repoRoot, settingsText = null) {
+  const fix = 'run ./install (it adds the plugin to the user settings), then start a new session'
+  let setPath = null
+  let enabled = false
+  let bad = false
+  if (settingsText != null) {
+    try {
+      const o = JSON.parse(settingsText)
+      setPath = o?.extraKnownMarketplaces?.['yt-foundation']?.source?.path ?? null
+      enabled = o?.enabledPlugins?.['yt@yt-foundation'] === true
+    } catch { bad = true }
+  }
+  if (bad) return fail('skills loaded', 'the user settings file is not valid JSON', 'fix the file by hand, then run ./install')
+  if (setPath && setPath !== repoRoot) return fail('skills loaded', `the user settings load the plugin from ${setPath}, not ${repoRoot}`, fix)
+  if (setPath === repoRoot && !enabled) return fail('skills loaded', 'the user settings list the foundation but yt@yt-foundation is not enabled', fix)
+  if (setPath === repoRoot) return ok('skills loaded', 'the foundation is in the user settings')
+  const dirs = (env[varName] ?? '').split(':').filter(Boolean)
+  if (dirs.includes(repoRoot)) return warn('skills loaded', 'loaded only through the plugin-dir variable; a terminal without the shell profile gets no skills', fix)
+  return fail('skills loaded', env[varName] ? `the plugin-dir variable is set but does not include ${repoRoot}, and the user settings do not load the plugin` : 'the plugin is in neither the user settings nor the plugin-dir variable', fix)
 }
 
 export function checkGenerated(repoRoot, manifestDirName, exists) {
   return [
     [join(repoRoot, manifestDirName, 'plugin.json'), 'plugin manifest'],
+    [join(repoRoot, manifestDirName, 'marketplace.json'), 'plugin marketplace file'],
     [join(repoRoot, 'hooks', 'hooks.json'), 'hook wiring'],
   ].map(([p, name]) => (exists(p) ? ok(name, p) : fail(name, `${p} is missing`, 'run ./install')))
 }
