@@ -45,6 +45,24 @@ export const endDropFrom = (durationSec, config) => durationSec - Math.max(Numbe
 /** The label a reading gets when none is given: 48h before 4 days, else 7d. */
 export const labelFor = (ageHours) => (ageHours < 96 ? '48h' : '7d');
 
+/** Hours after publishing that each reading is meant for, how far past it still counts as on time, and how early. */
+export const WINDOW_HOURS = { '48h': 48, '7d': 168 };
+export const LATE_AFTER_HOURS = 24;
+export const EARLY_BY_HOURS = 12;
+
+/**
+ * 'on-time', 'late' or 'early': whether a reading taken at ageHours (counted from the publish time) is the
+ * reading its label says. Only an on-time reading goes into the ranks and the packaging ledger as that label's value.
+ * An unknown age is 'late': nothing vouches for it.
+ */
+export function timingOf(label, ageHours) {
+  const target = WINDOW_HOURS[label];
+  if (!Number.isFinite(ageHours) || target === undefined) return 'late';
+  if (ageHours > target + LATE_AFTER_HOURS) return 'late';
+  if (ageHours < target - EARLY_BY_HOURS) return 'early';
+  return 'on-time';
+}
+
 /**
  * detail: scout video-detail output. Returns the reading kept in measure/<label>.json: the numbers, the curve
  * on the timeline, the dips and replays with their beat's label, shows and peak, the end drops (dips in the
@@ -72,6 +90,7 @@ export function buildReading(detail, { label, shippedAt, raw, config }) {
     title: detail.title,
     publishedAt: detail.publishedAt,
     ageHours,
+    timing: timingOf(label, ageHours),
     durationSec: detail.durationSec,
     cutSec: r2(cutSec),
     views: detail.views,

@@ -10,6 +10,8 @@ const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
  * measure/<label>.json object or null. At least one reading must exist (the caller checks).
  */
 export function packagingRow({ candidates, hookPick, readings }, { folder, channel = 'agent-devlog' }) {
+  // a reading taken outside its window is not that label's value: its views stay out of views48h / views7d
+  const onTime = (r) => (r && r.timing !== 'late' && r.timing !== 'early' ? r : null);
   const latest = readings['7d'] ?? readings['48h'];
   const pick = candidates?.pick ?? null;
   const titleAngle = candidates?.titles?.find((t) => t.text === latest.title)?.angle
@@ -18,8 +20,10 @@ export function packagingRow({ candidates, hookPick, readings }, { folder, chann
   const missing = [];
   if (!candidates) missing.push('packaging/candidates.json');
   if (!hookPick) missing.push('hook/pick.json');
-  if (!readings['48h']) missing.push('measure/48h.json');
-  if (!readings['7d']) missing.push('measure/7d.json');
+  for (const l of ['48h', '7d']) {
+    if (!readings[l]) missing.push(`measure/${l}.json`);
+    else if (!onTime(readings[l])) missing.push(`measure/${l}.json (taken at ${readings[l].ageHours ?? '?'} h, ${readings[l].timing}: views not used)`);
+  }
   if (candidates && titleAngle === null) missing.push('title angle');
   const partial = latest.impressions?.partial === true;
   return {
@@ -34,8 +38,8 @@ export function packagingRow({ candidates, hookPick, readings }, { folder, chann
     impressions: partial ? null : num(latest.impressions?.value),
     ctr: partial ? null : num(latest.impressions?.ctr),
     averageViewPercentage: num(latest.averageViewPercentage),
-    views48h: num(readings['48h']?.views),
-    views7d: num(readings['7d']?.views),
+    views48h: num(onTime(readings['48h'])?.views),
+    views7d: num(onTime(readings['7d'])?.views),
     missing,
   };
 }

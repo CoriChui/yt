@@ -16,8 +16,8 @@ const early = (views, over = {}) => row({ views, publishedAt: '2026-01-01T10:00:
 const mine = (over = {}) => row({ publishedAt: '2026-06-01T10:00:00Z', ...over })
 
 test('ledgerRow keeps the fields of a reading and the folder and format', () => {
-  const r = ledgerRow({ videoId: 'abcdefghijk', label: '48h', views: 420, takenAt: 't', publishedAt: 'p', durationSec: 300, extra: 1 }, { folder: 'video', format: 'ai-builds-breaks' })
-  assert.deepEqual(r, { videoId: 'abcdefghijk', folder: 'video', format: 'ai-builds-breaks', channel: 'agent-devlog', label: '48h', views: 420, takenAt: 't', publishedAt: 'p', durationSec: 300 })
+  const r = ledgerRow({ videoId: 'abcdefghijk', label: '48h', views: 420, takenAt: 't', publishedAt: 'p', ageHours: 48, timing: 'on-time', durationSec: 300, extra: 1 }, { folder: 'video', format: 'ai-builds-breaks' })
+  assert.deepEqual(r, { videoId: 'abcdefghijk', folder: 'video', format: 'ai-builds-breaks', channel: 'agent-devlog', label: '48h', views: 420, takenAt: 't', publishedAt: 'p', ageHours: 48, timing: 'on-time', durationSec: 300 })
   const bare = ledgerRow({ videoId: 'abcdefghijk', label: '48h' }, { folder: 'v' })
   assert.deepEqual([bare.format, bare.views, bare.publishedAt, bare.durationSec], [null, null, null, null])
 })
