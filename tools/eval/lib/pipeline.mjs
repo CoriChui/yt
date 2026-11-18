@@ -47,13 +47,17 @@ export function runResult({ steps = [], findings = [], clips = [], gate = null, 
   return { fps, steps, findings, clips, gate, replays }
 }
 
+/** How many other heavy jobs a run may start beside. */
+export const MAX_OTHER_HEAVY = 1
+
 /**
  * The refusal line for a run, or null. recording: OBS is recording; heavy: the processes heavyOutsiders found
- * ([{ pid, comm }]). Every eval run is guarded, light too: the timeline step can run ffmpeg.
+ * ([{ pid, comm }]). Every eval run is guarded, light too: the timeline step can run ffmpeg. Two heavy jobs may run at
+ * once, so one other is fine and a second refuses.
  */
 export function heavyGuard({ recording = false, heavy = [] } = {}) {
   if (recording) return 'OBS is recording: a run reads the recordings and may encode. Stop the recording first.'
-  if (heavy.length) return `another heavy job is running (${heavy.map((p) => `${p.comm.split('/').pop()} ${p.pid}`).join(', ')}): wait for it, one heavy job at a time.`
+  if (heavy.length >= MAX_OTHER_HEAVY + 1) return `two heavy jobs are already running (${heavy.map((p) => `${p.comm.split('/').pop()} ${p.pid}`).join(', ')}): wait for one to end, two heavy jobs at a time.`
   return null
 }
 

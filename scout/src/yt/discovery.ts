@@ -4,13 +4,9 @@ import { configFile } from '../channel.js';
 import { getDb } from '../db.js';
 import { loadChannels, loadSources, type Sources } from '../config.js';
 import { risingSignals } from '../hooks/rising.js';
-import { BudgetExceededError, QuotaExceededError, ytGet } from './api.js';
+import { BudgetExceededError, QuotaExceededError } from './api.js';
+import { searchVideos, WEEK } from './search.js';
 import { insertVideo, upsertChannels, currentOutliers } from './watchlist.js';
-
-interface SearchItem {
-  id?: { videoId?: string };
-  snippet?: { channelId?: string; channelTitle?: string; title?: string; publishedAt?: string };
-}
 
 const ROTATING = 4;
 
@@ -21,27 +17,24 @@ export function discoveryQueriesFor(now: Date, sources: Sources = loadSources())
 
 const isStop = (e: unknown) => e instanceof BudgetExceededError || e instanceof QuotaExceededError;
 
-/** Searches last week's most viewed videos per query. New channels are stored as discovered, never added to the watchlist. */
+/** Searches last week's most viewed videos per query (yt-dlp first, search.list only when it is refused). New channels are stored as discovered, never added to the watchlist. */
 export async function collectDiscovery(now = new Date(), sources: Sources = loadSources()): Promise<void> {
   const db = getDb();
-  const publishedAfter = new Date(now.getTime() - 7 * 86400_000).toISOString();
   const known = new Set((db.prepare('SELECT id FROM channels').all() as Array<{ id: string }>).map((r) => r.id));
   const newChannels = new Set<string>();
 
   for (const q of discoveryQueriesFor(now, sources)) {
-    let data: { items?: SearchItem[] };
+    let hits;
     try {
-      data = await ytGet('search', { part: 'snippet', type: 'video', order: 'viewCount', maxResults: 25, publishedAfter, q });
+      hits = await searchVideos(q, { max: 25, window: WEEK, now });
     } catch (e) {
       if (isStop(e)) break;
       throw e;
     }
-    for (const it of data.items ?? []) {
-      const id = it.id?.videoId;
-      const ch = it.snippet?.channelId;
-      if (!id || !ch || !it.snippet?.publishedAt) continue;
-      if (!known.has(ch)) newChannels.add(ch);
-      insertVideo({ id, channelId: ch, title: it.snippet.title ?? '', publishedAt: it.snippet.publishedAt });
+    for (const h of hits) {
+      if (!h.channelId || !h.publishedAt) continue; // a hit with no channel or date (no units left to fill it) cannot be stored
+      if (!known.has(h.channelId)) newChannels.add(h.channelId);
+      insertVideo({ id: h.id, channelId: h.channelId, title: h.title, publishedAt: h.publishedAt });
     }
   }
   if (newChannels.size) {
@@ -64,13 +57,11 @@ export async function seedChannels(
   const sources = opts.sources ?? loadSources();
   const counts = new Map<string, { title: string; hits: number }>();
   for (const q of sources.discoveryQueries) {
-    const data = await ytGet<{ items?: SearchItem[] }>('search', { part: 'snippet', type: 'video', maxResults: 50, q });
-    for (const it of data.items ?? []) {
-      const ch = it.snippet?.channelId;
-      if (!ch) continue;
-      const c = counts.get(ch) ?? { title: it.snippet?.channelTitle ?? '', hits: 0 };
+    for (const h of await searchVideos(q, { max: 50 })) {
+      if (!h.channelId) continue;
+      const c = counts.get(h.channelId) ?? { title: h.channelTitle ?? '', hits: 0 };
       c.hits++;
-      counts.set(ch, c);
+      counts.set(h.channelId, c);
     }
   }
   const now = new Date();

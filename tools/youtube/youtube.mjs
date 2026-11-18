@@ -22,7 +22,7 @@
 // passes): the owner runs them, as `! yt youtube ...` in the session or in their own terminal.
 // Privacy changes only a private or unlisted video. Nothing here uploads; the owner uploads in YouTube Studio.
 // Secrets stay in the Keychain (the channel's account from its config.json; agentdevlog for Agent Devlog) and go out only as headers. Data API units are counted in
-// ~/Library/Caches/yt/youtube/quota.json, with a warning above 80% of the 10,000 a day.
+// ~/Library/Caches/yt/youtube/quota/<project>/ (one folder per Google Cloud project, shared with the scout), with a warning above 80% of the channel's quota and a refusal at the limit.
 // See docs/how-to/use-the-youtube-api.md.
 import fs from 'node:fs'
 import os from 'node:os'
@@ -34,7 +34,7 @@ import { ownChannelIdFor } from '../channel/lib/state.mjs'
 import { accountFor, itemsFor, youtubeClient } from './lib/client.mjs'
 import { NO_TTY, runChange } from './lib/confirm.mjs'
 import { runLogin } from './lib/login.mjs'
-import { ledgerFile } from './lib/quota.mjs'
+import { DAILY, ledgerDir, projectId } from './lib/quota.mjs'
 import { reach, reportsCreatePlan, reportsFetch, reportsList, retention, stats, whoami } from './lib/reads.mjs'
 import { planCaptions, planDescription, planPrivacy, planThumbnail, planTitle } from './lib/writes.mjs'
 
@@ -114,7 +114,11 @@ function insideVideo(p, dir, name, what) {
 
 let channelConfig = null
 /** The channel config this run uses; set once in main. */
-const client = () => youtubeClient({ ledger: ledgerFile(), account: accountFor(channelConfig), items: itemsFor(channelConfig), warn: (m) => console.error(`warning: ${m}`) })
+/** The project's quota folder: channels that use the same API key item share one. */
+const projectLedger = () => ledgerDir(projectId(itemsFor(channelConfig).key))
+/** The most units a day this channel may bring the project to: channel.quota, else the whole 10000. */
+const quotaLimit = () => channelConfig?.channel?.quota ?? DAILY
+const client = () => youtubeClient({ ledger: projectLedger(), limit: quotaLimit(), account: accountFor(channelConfig), items: itemsFor(channelConfig), warn: (m) => console.error(`warning: ${m}`) })
 const print = (r) => r.lines.forEach((l) => console.log(l))
 
 const READS = {
@@ -238,7 +242,7 @@ async function main() {
   if (cmd === 'login') {
     if (args.length) fail('login takes no arguments, only --channel <id>')
     const id = channelConfig.channel.id
-    return runLogin({ config: channelConfig, ownChannelId: ownChannelIdFor(id), ledger: ledgerFile() })
+    return runLogin({ config: channelConfig, ownChannelId: ownChannelIdFor(id), ledger: projectLedger() })
   }
   if (Object.hasOwn(READS, cmd)) return READS[cmd](args, p)
   // --preview is one whole word; the guard lets it through to agents, so it can't hide inside another argument

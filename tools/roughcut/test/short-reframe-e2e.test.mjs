@@ -44,7 +44,7 @@ test('a 4K recording reframed into a Short: lint, focus, render, timeline, previ
     mkdirSync(join(dir, 'raw'))
     const clip = join(dir, 'raw', 'clip.mp4')
     // the timer text sits where the fake OCR says it is: x 0.42 to 0.58, y 0.45 to 0.5 of the frame
-    const ff = spawnSync('ffmpeg', ['-v', 'error', '-y', '-threads', '6', '-f', 'lavfi', '-i', 'testsrc2=size=3840x2160:rate=30:duration=4',
+    const ff = spawnSync('ffmpeg', ['-v', 'error', '-y', '-threads', '8', '-f', 'lavfi', '-i', 'testsrc2=size=3840x2160:rate=30:duration=4',
       '-vf', "drawtext=text='TIMER 10':x=w*0.42:y=h*0.45:fontsize=96:fontcolor=white:box=1:boxcolor=black",
       '-pix_fmt', 'yuv420p', '-c:v', 'libx264', '-preset', 'veryfast', clip])
     assert.equal(ff.status, 0, String(ff.stderr))

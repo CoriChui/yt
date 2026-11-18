@@ -5,7 +5,7 @@ description: The channel's rules for a 3D shot and how to build one as a HyperFr
 
 # 3D shots
 
-Load this before you write a 3D scene. Load `skills/motion-craft/` too: the idea comes first, and a camera move counts against the transition budget.
+Load this before you write a 3D scene (the motion designer agent does, for any 3D shot). Load `skills/motion-craft/` too: the idea comes first, and a camera move counts against the transition budget.
 
 The 3D look is the owner's pick from the 2026-11-13 bakeoff: "keep D's framing and taste and add A's surfaces". D was the channel's own 3D rules (framing, camera, timing, palette, restraint). A was the threejs-skills set (materials and light). `tools/motion/hf/IntoTheScreen/` is the first scene that does both, and the look lives in `tools/motion/hf/_shared/three-stage.js`. Build from those two. Do not invent a look from adjectives.
 

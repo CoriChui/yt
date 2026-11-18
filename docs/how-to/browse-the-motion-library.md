@@ -66,4 +66,4 @@ It prints a link. Open it in the browser on this Mac. It works offline, listens 
 
 1. Add or edit `assets/motion-library/components/<id>.json`. The file name is the id.
 2. Give every number a source and a tag. If you have no source, tag it UNVERIFIED.
-3. Run `yt doctor` (the "motion library" line) or `YT_TEST_JOBS=4 taskpolicy -c background node tools/core/run-tests.mjs 'tools/motion/test/library-*.test.mjs'`. They fail on a schema break, a clash or `goes` id that is not in the library, bad preview params, an em-dash, or the runtime's name.
+3. Run `yt doctor` (the "motion library" line) or `YT_TEST_JOBS=6 taskpolicy -c utility node tools/core/run-tests.mjs 'tools/motion/test/library-*.test.mjs'`. They fail on a schema break, a clash or `goes` id that is not in the library, bad preview params, an em-dash, or the runtime's name.

@@ -41,13 +41,13 @@ test('strip.txt names each tile, its timeline time, its beat and its line', () =
   assert.equal(rows[8], 'tile 9  0:16.0  beat 3  line 3')
 })
 
-test('stripArgs seeks each still, tiles them in one image, and caps ffmpeg at 6 threads', () => {
+test('stripArgs seeks each still, tiles them in one image, and caps ffmpeg at 8 threads', () => {
   const a = stripArgs('/p/cut-focus.mp4', stripTimes(beats([5, 7, 8])), '/o/strip.png')
   assert.equal(a.filter((x) => x === '-i').length, 9)
   assert.equal(a[a.indexOf('-ss') + 1], '0.000')
   const g = a[a.indexOf('-filter_complex') + 1]
   assert.match(g, /concat=n=9:v=1:a=0,tile=5x2/)
-  assert.ok(a.includes('-threads') && a[a.indexOf('-threads') + 1] === '6')
+  assert.ok(a.includes('-threads') && a[a.indexOf('-threads') + 1] === '8')
   assert.equal(a.at(-1), '/o/strip.png')
 })
 
@@ -68,7 +68,7 @@ test('the strip of a real preview: one image with every tile, and strip.txt next
   const out = path.join(root, 'out')
   const prev = path.join(out, 'preview')
   fs.mkdirSync(prev, { recursive: true })
-  const r = spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=s=108x192:r=30:d=6', '-pix_fmt', 'yuv420p', '-threads', '6', path.join(prev, 'cut-focus.mp4')])
+  const r = spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=s=108x192:r=30:d=6', '-pix_fmt', 'yuv420p', '-threads', '8', path.join(prev, 'cut-focus.mp4')])
   assert.equal(r.status, 0)
   const got = strip({ root, file, raw, config: { paths: { output: out }, timeline: { fps: 30 } } })
   assert.equal(got.png, path.join(out, 'strip.png'))

@@ -162,11 +162,19 @@ describe('daily budget share', () => {
     applyChannel(resolveChannel(['--channel', 'story'], {}, root));
     expect(process.env.YT_DAILY_BUDGET).toBe('2500');
   });
-  it('agent-devlog keeps today\'s env value or default', () => {
-    withQuota('agent-devlog', 4000);
+  it('agent-devlog takes its channel.quota too', () => {
+    withQuota('agent-devlog', 10000);
+    applyChannel(resolveChannel([], {}, root));
+    expect(process.env.YT_DAILY_BUDGET).toBe('10000');
+  });
+  it('an env YT_DAILY_BUDGET still wins for agent-devlog', () => {
+    withQuota('agent-devlog', 10000);
     process.env.YT_DAILY_BUDGET = '5000';
     applyChannel(resolveChannel([], {}, root));
     expect(process.env.YT_DAILY_BUDGET).toBe('5000');
+  });
+  it('the default budget with no config and no env is the whole 10000', () => {
+    expect(readConfig({}, []).ytDailyBudget).toBe(10000);
   });
 });
 

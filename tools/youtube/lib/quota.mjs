@@ -1,5 +1,5 @@
-// The Data API's daily quota (10,000 units, reset at midnight Pacific time), counted locally per call so a run can
-// warn before the platform says no. Analytics and Reporting have their own quotas and are not counted here.
+// The Data API's daily quota (10,000 units a Google Cloud project, reset at midnight Pacific time), counted locally per call so a run can
+// warn before the platform says no, and so no program goes over. Analytics and Reporting have their own quotas and are not counted here.
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -7,39 +7,48 @@ import path from 'node:path'
 export const DAILY = 10000
 export const WARN_AT = 0.8
 
-/** The ledger's place: one per machine, since the quota belongs to the cloud project, not to a video. */
-export const ledgerFile = (home = os.homedir()) => path.join(home, 'Library', 'Caches', 'yt', 'youtube', 'quota.json')
+/** The folder for one Google Cloud project's ledger. One per machine: the quota belongs to the project, not to a video or a channel. */
+export const ledgerDir = (project, home = os.homedir()) => path.join(home, 'Library', 'Caches', 'yt', 'youtube', 'quota', project)
+
+/**
+ * The project a channel spends from, named by its API key's Keychain item ({ service, account }, itemsFor(config).key).
+ * Channels that use the same key item are one project and share one count. The scout (scout/src/yt/ledger.ts) names it the same way.
+ */
+export const projectId = (keyItem) => `${keyItem.service}.${keyItem.account}`.replace(/[^A-Za-z0-9._-]/g, '_')
 
 /** YYYY-MM-DD in Los Angeles, the day the quota counts on. */
 export function quotaDay(now = new Date()) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now)
 }
 
-function read(file, day) {
+const dayFile = (dir, now) => path.join(dir, `${quotaDay(now)}.jsonl`)
+
+/** Units used today by everything that writes to this folder. A line that is not JSON is skipped. */
+export function readUsed(dir, now = new Date()) {
+  let text = ''
   try {
-    const d = JSON.parse(fs.readFileSync(file, 'utf8'))
-    if (d?.day === day && Number.isFinite(d.used)) return { day, used: d.used, calls: d.calls ?? {} }
-  } catch { /* none yet, or broken: start the day again */ }
-  return { day, used: 0, calls: {} }
+    text = fs.readFileSync(dayFile(dir, now), 'utf8')
+  } catch { /* nothing spent yet today */ }
+  let used = 0
+  for (const line of text.split('\n')) {
+    if (!line) continue
+    try {
+      const u = JSON.parse(line).units
+      if (Number.isFinite(u)) used += u
+    } catch { /* a torn or broken line: skip it */ }
+  }
+  return used
 }
 
-/** Units used today. */
-export function readUsed(file, now = new Date()) {
-  return read(file, quotaDay(now)).used
+/** Adds one call's units as one appended line (small appends do not overwrite each other) and returns today's total. */
+export function addUnits(dir, method, units, now = new Date()) {
+  fs.mkdirSync(dir, { recursive: true })
+  fs.appendFileSync(dayFile(dir, now), JSON.stringify({ at: now.toISOString(), method, units }) + '\n')
+  return readUsed(dir, now)
 }
 
-/** Adds one call's units and returns today's total. */
-export function addUnits(file, method, units, now = new Date()) {
-  const d = read(file, quotaDay(now))
-  d.used += units
-  d.calls[method] = (d.calls[method] ?? 0) + 1
-  fs.mkdirSync(path.dirname(file), { recursive: true })
-  fs.writeFileSync(file, JSON.stringify(d, null, 2) + '\n')
-  return d.used
-}
-
-/** One line when today's total is above 80% of the day's quota, else null. */
-export function quotaWarning(used) {
-  if (used <= DAILY * WARN_AT) return null
-  return `quota: ${used} of ${DAILY} units used today (Pacific time), ${Math.max(0, DAILY - used)} left; writes cost 50 to 450`
+/** One line when today's total is above 80% of the limit, else null. */
+export function quotaWarning(used, limit = DAILY) {
+  if (used <= limit * WARN_AT) return null
+  return `quota: ${used} of ${limit} units used today (Pacific time), ${Math.max(0, limit - used)} left; writes cost 50 to 450`
 }

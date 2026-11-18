@@ -5,7 +5,7 @@ description: The look of designed motion in numbers, the shared kit to build it 
 
 # Motion craft
 
-Load this before you touch a motion scene. The look is written in numbers (numbers.md), the pieces are in the kit (`tools/motion/hf/_shared/`), and the mistakes that have already happened are in known-mistakes.md. Build from those. Do not invent a scene alone from adjectives.
+Load this before you touch a motion scene. The motion designer agent (`yt:motion-designer`) loads it first, and the lead sends that agent for any designed shot. The look is written in numbers (numbers.md), the pieces are in the kit (`tools/motion/hf/_shared/`), and the mistakes that have already happened are in known-mistakes.md. Build from those. Do not invent a scene alone from adjectives.
 
 If the video's `motion.json` has a `recipe`, read it first: the owner picked that look with `yt motion use`, and its prompt (style, grade, type, camera, lens, animation, transition, sound) is the brief. The numbers below fill the gaps it leaves. Browse and compose recipes with `yt motion library`. With no recipe, start from `yt motion suggest "<what the shot says>" [--screen]`: it saves a draft stack from the catalog and prints the `yt motion prompt` line to run next.
 
