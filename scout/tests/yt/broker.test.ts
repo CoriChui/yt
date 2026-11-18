@@ -5,6 +5,10 @@ import { freshDb, jsonResponse, stubFetch } from '../helpers.js';
 import { config } from '../../src/config.js';
 import { unitsUsedToday } from '../../src/yt/api.js';
 import { answer, ensureKey, serveApi } from '../../src/yt/broker.js';
+import { spawn } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 
 const KEY = 'test-key-SECRET123';
 
@@ -83,4 +87,62 @@ describe('the finder API broker', () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(sent).toEqual([{ type: 'yt-api-reply', id: 3, ok: true, data: { items: [] } }]);
   });
+});
+
+describe('search through the broker (a hand run only)', () => {
+  it('is allowed when asked for, and costs 100 units in quota_log', async () => {
+    const f = stubFetch(jsonResponse({ items: [] }));
+    const r = await answer({ id: 1, method: 'search', params: { q: 'x' } }, undefined, { allowSearch: true });
+    expect(r).toMatchObject({ ok: true });
+    expect(f).toHaveBeenCalledTimes(1);
+    expect(unitsUsedToday()).toBe(100);
+  });
+
+  it('keeps the search reserve: no search when less than 500 units of the day are left', async () => {
+    config.ytDailyBudget = 550;
+    const f = stubFetch(jsonResponse({}));
+    const r = await answer({ id: 1, method: 'search', params: { q: 'x' } }, undefined, { allowSearch: true });
+    expect(r).toMatchObject({ ok: false, reason: 'budget' });
+    expect(f).not.toHaveBeenCalled();
+  });
+
+  it('still refuses other methods, and search without allowSearch', async () => {
+    stubFetch(jsonResponse({}));
+    expect(await answer({ id: 1, method: 'commentThreads', params: {} }, undefined, { allowSearch: true })).toMatchObject({ reason: 'refused' });
+    expect(await answer({ id: 2, method: 'search', params: {} }, undefined, {})).toMatchObject({ reason: 'refused' });
+  });
+});
+
+describe('--api-broker as a child process', () => {
+  const ROOT = resolve(__dirname, '..', '..');
+  it('says ready, answers over IPC, and with no key says nokey without any network call', async () => {
+    const data = mkdtempSync(join(tmpdir(), 'scout-broker-'));
+    const child = spawn(process.execPath, ['--import', 'tsx', 'src/index.ts', '--channel', 'story', '--api-broker'], {
+      cwd: ROOT,
+      stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
+      env: { ...process.env, DATA_DIR: data, SCOUT_DATA_ROOT: data, SCOUT_KEYCHAIN: 'off', YOUTUBE_API_KEY: '' },
+    });
+    try {
+      const messages: Array<Record<string, unknown>> = [];
+      const next = (type: string) =>
+        new Promise<Record<string, unknown>>((ok, bad) => {
+          const t = setTimeout(() => bad(new Error(`no ${type} from the broker`)), 20000);
+          const look = () => {
+            const m = messages.find((x) => x.type === type);
+            if (m) { clearTimeout(t); ok(m); } else setTimeout(look, 25);
+          };
+          look();
+        });
+      child.on('message', (m) => messages.push(m as Record<string, unknown>));
+      await next('yt-api-ready');
+      child.send({ type: 'yt-api', id: 9, method: 'videos', params: { id: 'a' } });
+      expect(await next('yt-api-reply')).toMatchObject({ id: 9, ok: false, reason: 'nokey' });
+      const exited = new Promise((ok) => child.on('exit', ok));
+      child.disconnect();
+      await exited;
+    } finally {
+      child.kill();
+      rmSync(data, { recursive: true, force: true });
+    }
+  }, 40000);
 });

@@ -7,11 +7,14 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { detailFromApi, entryFromApi, parseIsoDuration } from '../lib/api.mjs'
+import { apiAnswer } from './fixtures/fake-api.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const cli = join(here, '..', 'outliers.mjs')
 const fake = join(here, 'fixtures', 'fake-yt-dlp.mjs')
+const fakeScout = join(here, 'fixtures', 'fake-scout.mjs')
 chmodSync(fake, 0o755)
+chmodSync(fakeScout, 0o755)
 const recorded = JSON.parse(readFileSync(join(here, 'fixtures', 'api-recorded.json'), 'utf8'))
 
 test('durations, dates and counts from recorded API answers', () => {
@@ -45,45 +48,23 @@ function makeWorld({ videos = true } = {}) {
   }
 }
 
-const iso = s => `PT${Math.floor(s / 60)}M${s % 60}S`
-function apiAnswer(world, method, p) {
-  const ids = String(p.id ?? '').split(',')
-  if (method === 'channels') {
-    return { items: ids.filter(id => world.channels[id]).map(id => ({ id, snippet: { title: world.channels[id].title }, contentDetails: { relatedPlaylists: { uploads: `UU-${id}` } }, statistics: { subscriberCount: String(world.channels[id].followers), hiddenSubscriberCount: false } })) }
-  }
-  if (method === 'playlistItems') {
-    const id = p.playlistId.slice(3)
-    return { items: world.channels[id].uploads.slice(0, p.maxResults).map(u => ({ contentDetails: { videoId: u.id } })) }
-  }
-  if (method === 'videos') {
-    const all = Object.values(world.channels).flatMap(c => c.uploads)
-    const items = ids.flatMap(id => {
-      const u = all.find(x => x.id === id)
-      const v = world.videos[id]
-      const s = world.search.find(x => x.id === id)
-      if (u) return [{ id, snippet: { title: u.title, publishedAt: '2026-01-01T00:00:00Z', description: '' }, statistics: { viewCount: String(u.view_count) }, contentDetails: { duration: iso(u.duration) } }]
-      if (!v) return []
-      const d = v.upload_date
-      return [{ id, snippet: { title: s?.title, publishedAt: `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}T10:00:00Z`, description: v.description }, statistics: { viewCount: String(s?.view_count), likeCount: String(v.like_count), commentCount: String(v.comment_count) }, contentDetails: { duration: iso(s?.duration ?? 0) } }]
-    })
-    return { items }
-  }
-  throw new Error(`unexpected method ${method}`)
-}
-
 // Runs the finder as the scout does: with an IPC channel, answering from the world. `refuse` answers every call with that reason.
-function gather({ world = makeWorld(), broker = true, refuse = null, httpFor = null, env = {}, cfg = {} } = {}) {
+// broker: true = started by the scout (IPC channel), false = a hand run with --no-api, 'hand' = a hand run that starts its
+// own scout broker (the fake scout, which logs to the file named by brokerLog).
+function gather({ world = makeWorld(), broker = true, refuse = null, httpFor = null, env = {}, cfg = {}, flags = [] } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'yt-api-'))
   const worldFile = join(dir, 'world.json')
   writeFileSync(worldFile, JSON.stringify(world))
   const file = join(dir, 'config.json')
   writeFileSync(file, JSON.stringify({ queries: ['q'], thumbs: false, skipNewest: 0, minViews: 0, out: 'res', top: 100, ...cfg }))
   return new Promise(resolve => {
-    const child = spawn(process.execPath, [cli, 'search', file], { cwd: dir, env: { ...process.env, YT_PROJECT: '', YT_DLP: fake, FAKE_WORLD: worldFile, ...env }, stdio: ['ignore', 'pipe', 'pipe', ...(broker ? ['ipc'] : [])] })
+    const brokerLog = join(dir, 'broker.log')
+    const args = [cli, 'search', file, ...(broker === false ? ['--no-api'] : []), ...flags]
+    const child = spawn(process.execPath, args, { cwd: dir, env: { ...process.env, YT_PROJECT: '', YT_DLP: fake, FAKE_WORLD: worldFile, YT_SCOUT_BIN: broker === 'hand' ? fakeScout : '/nonexistent/scout', FAKE_BROKER_LOG: brokerLog, ...env }, stdio: ['ignore', 'pipe', 'pipe', ...(broker === true ? ['ipc'] : [])] })
     const calls = []
     let stdout = ''
     child.stdout.on('data', d => (stdout += d))
-    if (broker) {
+    if (broker === true) {
       child.on('message', m => {
         if (m?.type !== 'yt-api') return
         calls.push({ method: m.method, params: m.params })
@@ -92,10 +73,14 @@ function gather({ world = makeWorld(), broker = true, refuse = null, httpFor = n
         else child.send({ type: 'yt-api-reply', id: m.id, ok: true, data: apiAnswer(world, m.method, m.params) })
       })
     }
+    let stderr = ''
+    child.stderr.on('data', d => (stderr += d))
     child.on('exit', status => {
+      const log = existsSync(brokerLog) ? readFileSync(brokerLog, 'utf8').trim().split('\n').map(l => JSON.parse(l)) : []
+      if (broker === 'hand') calls.push(...log.filter(l => l.method))
       const out = join(dir, 'res', 'outliers.json')
       const problems = join(dir, 'res', 'detail-problems.json')
-      resolve({ status, stdout, calls, units: calls.length, dir, rows: existsSync(out) ? JSON.parse(readFileSync(out, 'utf8')) : null, problems: existsSync(problems) ? JSON.parse(readFileSync(problems, 'utf8')) : null })
+      resolve({ status, stdout, stderr, log, calls, units: calls.length, dir, rows: existsSync(out) ? JSON.parse(readFileSync(out, 'utf8')) : null, problems: existsSync(problems) ? JSON.parse(readFileSync(problems, 'utf8')) : null })
     })
   })
 }
@@ -149,8 +134,10 @@ test('a spent budget falls back to yt-dlp for everything and says why', async ()
 test('no key, and no scout, are named as the reason', async () => {
   const noKey = await gather({ refuse: 'nokey' })
   assert.match(noKey.stdout, /because no YouTube API key/)
-  const alone = await gather({ broker: false })
-  assert.match(alone.stdout, /yt-dlp for 2 channels and 2 videos because not started by the scout/)
+  const alone = await gather({ broker: 'hand', env: { FAKE_BROKER_MODE: 'exit' } })
+  assert.match(alone.stdout, /yt-dlp for 2 channels and 2 videos because the scout API broker did not start/)
+  const missing = await gather({ broker: 'hand', env: { YT_SCOUT_BIN: '/nonexistent/scout' } })
+  assert.match(missing.stdout, /yt-dlp for 2 channels and 2 videos because the scout API broker did not start/)
 })
 
 test('on the fallback path, refused details are still counted and written to detail-problems.json', async () => {
@@ -219,4 +206,138 @@ test('a gather of 130 channels and 40 ranked videos costs 225 units', async () =
   assert.equal(by('videos'), 91 + 1, '4,550 ids for the baselines, then 40 details')
   assert.equal(r.units, 3 + 130 + 92)
   assert.equal(r.rows.length, 40)
+})
+
+// ---- a hand run goes through the scout's broker ----
+
+test('a hand run starts the scout broker for the active channel and uses the API for baselines and details', async () => {
+  const r = await gather({ broker: 'hand' })
+  assert.equal(r.status, 0, r.stderr)
+  assert.deepEqual(r.log[0].argv, ['--channel', 'agent-devlog', 'api-broker'])
+  assert.equal(r.units, 5)
+  assert.match(r.stdout, /data path: searches by yt-dlp; YouTube API for 2 channels and 2 videos \(5 units\)/)
+  assert.ok(!/yt-dlp for/.test(r.stdout))
+  assert.equal(r.rows[0].upload_date, '20260105')
+})
+
+test('a hand run gives the same rows as the scout path and as yt-dlp alone', async () => {
+  const hand = await gather({ broker: 'hand' })
+  const viaDlp = await gather({ broker: false })
+  assert.deepEqual(sample(hand.rows), sample(viaDlp.rows))
+})
+
+test('--no-api keeps yt-dlp only: no broker is started, even when a scout binary exists', async () => {
+  const r = await gather({ broker: false, env: { YT_SCOUT_BIN: fakeScout } })
+  assert.equal(r.status, 0)
+  assert.deepEqual(r.log, [], 'the fake scout never ran')
+  assert.match(r.stdout, /yt-dlp for 2 channels and 2 videos because --no-api was given/)
+})
+
+test('--no-api also wins over the scout IPC channel', async () => {
+  const r = await gather({ broker: true, flags: ['--no-api'] })
+  assert.equal(r.units, 0)
+  assert.match(r.stdout, /because --no-api was given/)
+})
+
+test('a hand run with a spent budget, no key or a quota error falls back to yt-dlp and names the reason', async () => {
+  const viaDlp = await gather({ broker: false })
+  for (const [reason, text] of [['budget', /daily YouTube API budget is spent/], ['nokey', /no YouTube API key/], ['quota', /quota is used up/]]) {
+    const r = await gather({ broker: 'hand', env: { FAKE_BROKER_MODE: `refuse:${reason}` } })
+    assert.equal(r.status, 0)
+    assert.deepEqual(sample(r.rows), sample(viaDlp.rows))
+    assert.match(r.stdout, text)
+    assert.equal(r.calls.length, 1, 'it stops asking after the first refusal')
+  }
+})
+
+test('the key is never printed or put in the broker arguments', async () => {
+  const r = await gather({ broker: 'hand', env: { YOUTUBE_API_KEY: 'sekret-KEY-123' } })
+  assert.ok(!JSON.stringify(r.log).includes('sekret'))
+  assert.ok(!r.stdout.includes('sekret') && !r.stderr.includes('sekret'))
+})
+
+// ---- search fallback ----
+
+test('yt-dlp is the first choice for a search: no search.list call when it answers', async () => {
+  const r = await gather({ broker: 'hand' })
+  assert.ok(!r.calls.some(c => c.method === 'search'))
+  assert.match(r.stdout, /searches by yt-dlp;/)
+})
+
+test('a search yt-dlp is refused falls back to search.list, once a query, and the note says so', async () => {
+  const r = await gather({ broker: 'hand', env: { FAKE_YTDLP_BLOCK_SEARCH: '1' } })
+  assert.equal(r.status, 0, r.stderr)
+  const searches = r.calls.filter(c => c.method === 'search')
+  assert.equal(searches.length, 1)
+  assert.equal(searches[0].params.q, 'q')
+  assert.equal(searches[0].params.type, 'video')
+  assert.ok(r.rows.length >= 2, 'the ranked rows came from the API search')
+  assert.equal(r.rows[0].view_count, 100000)
+  assert.match(r.stdout, /data path: searches by the YouTube API for 1 of 1 queries because yt-dlp was refused \(100 units each\)/)
+})
+
+test('the search fallback is cached, so the same search tomorrow costs nothing', async () => {
+  const world = makeWorld()
+  const dir = mkdtempSync(join(tmpdir(), 'yt-api-'))
+  const first = await gather({ world, broker: 'hand', env: { FAKE_YTDLP_BLOCK_SEARCH: '1' }, cfg: { cache: join(dir, 'shared') } })
+  const second = await gather({ world, broker: 'hand', env: { FAKE_YTDLP_BLOCK_SEARCH: '1' }, cfg: { cache: join(dir, 'shared') } })
+  assert.ok(first.calls.some(c => c.method === 'search'))
+  assert.ok(!second.calls.some(c => c.method === 'search'))
+})
+
+test('no search fallback with --no-api: a refused search finds nothing, as before', async () => {
+  const r = await gather({ broker: false, env: { FAKE_YTDLP_BLOCK_SEARCH: '1' } })
+  assert.equal(r.calls.length, 0)
+  assert.deepEqual(r.rows, [])
+})
+
+test('no search.list when the day has no room for it: the refusal is named and the run goes on', async () => {
+  const r = await gather({ broker: 'hand', env: { FAKE_YTDLP_BLOCK_SEARCH: '1', FAKE_BROKER_MODE: 'refuse-search:budget' } })
+  assert.equal(r.status, 0)
+  assert.deepEqual(r.rows, [])
+  assert.match(r.stdout, /search by the YouTube API skipped: the daily YouTube API budget is spent/)
+})
+
+test('a scout-started run never gets API search: the scout refuses it, and the run does not break', async () => {
+  const r = await gather({ broker: true, refuse: 'refused', env: { FAKE_YTDLP_BLOCK_SEARCH: '1' } })
+  assert.equal(r.status, 0)
+  assert.deepEqual(r.rows, [])
+})
+
+test('yt-dlp refusals that are not a block (no results, odd errors) do not spend search units', async () => {
+  const world = makeWorld()
+  world.search = []
+  const r = await gather({ world, broker: 'hand' })
+  assert.ok(!r.calls.some(c => c.method === 'search'))
+})
+
+// ---- view counts ----
+
+function worldMissingViews() {
+  const world = makeWorld()
+  const vid2 = world.search.find(s => s.id === 'vid2')
+  vid2.true_views = vid2.view_count
+  vid2.view_count = null
+  return world
+}
+
+test('a hit yt-dlp lists without a view count is filled from videos.list when the API is there, and ranked', async () => {
+  const r = await gather({ world: worldMissingViews(), broker: 'hand' })
+  assert.equal(r.status, 0, r.stderr)
+  const row = r.rows.find(x => x.id === 'vid2')
+  assert.equal(row?.view_count, 50000)
+  assert.ok(r.rows.every(x => Number.isFinite(x.view_count)), 'every ranked row has a view count')
+  assert.match(r.stdout, /filled 1 view counts from the YouTube API/)
+})
+
+test('without the API a hit with no view count cannot be ranked, and every ranked row still has one', async () => {
+  const r = await gather({ world: worldMissingViews(), broker: false })
+  assert.equal(r.rows.find(x => x.id === 'vid2'), undefined)
+  assert.ok(r.rows.every(x => Number.isFinite(x.view_count)))
+})
+
+test('when nothing is missing, no units go on filling view counts', async () => {
+  const r = await gather({ broker: 'hand' })
+  assert.equal(r.units, 5)
+  assert.ok(!/filled/.test(r.stdout))
 })

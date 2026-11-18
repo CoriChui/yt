@@ -72,6 +72,11 @@ verdict-undo id:
 import-outliers +files:
     npx tsx src/index.ts --import-outliers "$@"
 
+# answer a hand run's YouTube API calls over IPC through the budget guard (`yt outliers` starts this; not for the terminal)
+api-broker:
+    # node, not npx: npx would swallow the IPC channel the caller opened
+    node --import tsx src/index.ts --api-broker
+
 # run the outlier finder once per query and import the results (no quota, 1 to 3 minutes a query)
 [positional-arguments]
 find-outliers +queries:

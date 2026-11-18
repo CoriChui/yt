@@ -16,7 +16,7 @@ function run(cfg, env = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'yt-outliers-'))
   const file = join(dir, 'config.json')
   writeFileSync(file, JSON.stringify(cfg))
-  const r = spawnSync(process.execPath, [cli, 'search', file], { cwd: dir, encoding: 'utf8', env: { ...process.env, YT_PROJECT: '', ...env } })
+  const r = spawnSync(process.execPath, [cli, 'search', file], { cwd: dir, encoding: 'utf8', env: { ...process.env, YT_PROJECT: '', YT_SCOUT_BIN: '/nonexistent/scout', ...env } })
   const result = join(dir, cfg.out ?? '.', 'outliers.json')
   return { ...r, dir, rows: existsSync(result) ? JSON.parse(readFileSync(result, 'utf8')) : null }
 }

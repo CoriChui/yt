@@ -12,7 +12,7 @@ Three Keychain items, all with the account `agentdevlog`:
 
 - `youtube-oauth-client`: the OAuth client JSON (a Desktop app).
 - `youtube-oauth-token`: the refresh token. `yt youtube login` writes it.
-- `youtube-api-key`: an API key for public reads. The scout's idea gather uses it for channel and video lookups when `YOUTUBE_API_KEY` is not set (see [find-outlier-videos.md](find-outlier-videos.md)).
+- `youtube-api-key`: an API key for public reads. The scout's idea gather, and a hand run of `yt outliers` (which starts a scout broker for the channel), use it for channel and video lookups when `YOUTUBE_API_KEY` is not set (see [find-outlier-videos.md](find-outlier-videos.md)).
 
 The tool reads them when it runs. It never prints them, never writes them to a file or a log, and never puts them in a URL: they go out as request headers only.
 
