@@ -9,6 +9,7 @@ import path from 'node:path';
 import { FOUNDATION_ROOT, makerName, runtimeName } from '../../core/lib/foundation.mjs';
 import { expandHome } from '../../core/lib/project.mjs';
 import { findEmDashes } from '../../core/lib/text-rules.mjs';
+import { isAiHeadline } from '../../hook/lib/score.mjs';
 import { readCut } from '../../roughcut/lib/cut.mjs';
 import { footageProblems } from '../../roughcut/lib/footage-dates.mjs';
 import { musicIndexNote, musicNotes, musicRoots } from '../../audio/lib/mixcheck.mjs';
@@ -176,6 +177,23 @@ export function modelNameException(config, local) {
 }
 
 /**
+ * The owner's per-video exception to R35 (a title that opens with AI as the headline), read the same way as the model name
+ * exception: only from the video's own video.json. Returns { note, problem }.
+ */
+export function aiHeadlineException(config, local) {
+  const a = config.packaging?.allowAiHeadline;
+  if (a === undefined) return { note: null, problem: null };
+  const own = local?.packaging?.allowAiHeadline;
+  if (own === undefined || JSON.stringify(own) !== JSON.stringify(a)) {
+    return { note: null, problem: "packaging.allowAiHeadline: set outside this video's own video.json; only the owner adds it there, so the R35 warning stays" };
+  }
+  const why = String(a?.why ?? '').trim();
+  const date = String(a?.date ?? '').trim();
+  if (!why || !date) return { note: null, problem: "packaging.allowAiHeadline: needs the owner's words in why and the day in date, so the R35 warning stays" };
+  return { note: `AI as the title headline allowed (R35) by the owner's exception of ${date}: "${why}"`, problem: null };
+}
+
+/**
  * upload: packaging/upload.json. description: the description file's text, or null when it is missing.
  * cut: the raw cut list. thumbnail: { width, height } of the image, or null when it is missing. privacy:
  * the owner's private words. thumbnailOcr: the text lines read off the thumbnail image (null: not read). local: the
@@ -209,12 +227,18 @@ export function titleStyleWarnings(where, title, cfg = {}) {
 }
 
 /** Warnings on the upload that are creator advice, never errors (R10 thumbnail words repeat the title). */
-export function packagingWarnings({ upload, config }) {
+export function packagingWarnings({ upload, config, local }) {
   const cfg = config.packaging?.candidates ?? {};
   const out = [];
   const share = thumbnailRepeat(upload.thumbnailText, upload.title, cfg.genericWords);
   if (share >= (cfg.thumbnailRepeatShare ?? 0.5)) out.push(repeatMessage('thumbnail', share, upload.thumbnailText, 'the title', cfg.genericWords, upload.title));
   out.push(...titleStyleWarnings('title', upload.title, cfg));
+  // R35: ride a known thing, not the AI. The same pattern the hook score and the pitch check use.
+  const ai = aiHeadlineException(config, local);
+  if (ai.problem) out.push(ai.problem);
+  if (!ai.note && isAiHeadline(String(upload.title ?? ''), config.hook?.aiHeadline?.pattern)) {
+    out.push('title: opens with AI as the headline; ride the known thing and put the AI after it (R35)');
+  }
   return out;
 }
 

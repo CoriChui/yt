@@ -37,3 +37,38 @@ test('the outward text check skips scraped research the video gitignore covers, 
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('with the owner\'s vendor name exception in the video\'s own video.json the product name passes; the instructions file name does not', async () => {
+  const { rtPaths } = await import('../../core/lib/foundation.mjs')
+  const dir = mkdtempSync(join(tmpdir(), 'yt-outward-ex-'))
+  try {
+    execFileSync('git', ['init', '-q'], { cwd: dir })
+    const video = { slug: 'v', title: 'V', pitch: { id: 'abc' } }
+    writeFileSync(join(dir, 'video.json'), JSON.stringify(video))
+    writeFileSync(join(dir, 'notes.md'), `entry four is ${runtimeName()}\n`)
+    writeFileSync(join(dir, `${runtimeName()}-entry.md`), 'x\n')
+    execFileSync('git', ['add', '-A'], { cwd: dir })
+    assert.equal(outwardTextHits(dir).length, 2, 'blocks without the exception')
+    writeFileSync(join(dir, 'video.json'), JSON.stringify({ ...video, privacy: { allowVendorName: { why: 'the owner said so', date: '2026-11-18' } } }))
+    assert.deepEqual(outwardTextHits(dir), [])
+    writeFileSync(join(dir, 'other.md'), `read ${rtPaths().instructionsFileName}\n`)
+    writeFileSync(join(dir, rtPaths().instructionsFileName), 'x\n')
+    execFileSync('git', ['add', '-A'], { cwd: dir })
+    const hits = outwardTextHits(dir)
+    assert.equal(hits.length, 2)
+    assert.ok(hits.some((h) => h.startsWith('other.md:1:')))
+    assert.ok(hits.some((h) => h.startsWith(`${rtPaths().instructionsFileName}:0:`)))
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('the outward text check prints the exception note and never applies in the foundation', async () => {
+  const { checkBannedWord } = await import('../lib/checks.mjs')
+  const c = checkBannedWord(['/v'], () => '', "model name allowed by the owner's exception of 2026-11-18")
+  assert.equal(c.level, 'ok')
+  assert.match(c.detail, /owner's exception of 2026-11-18/)
+  assert.equal(checkBannedWord(['/v'], () => 'a.md:1:x', 'note').level, 'fail')
+  assert.doesNotMatch(checkBannedWord(['/v'], () => '').detail, /exception/)
+  assert.deepEqual(outwardTextHits(FOUNDATION_ROOT).filter((l) => l.startsWith('NOPE')), [])
+})

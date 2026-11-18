@@ -11,6 +11,7 @@ import { resolveProjectRoot } from '../../core/lib/project.mjs'
 export const TOOLS = {
   app: 'app/app.mjs',
   audio: 'audio/audio.mjs',
+  bug: 'bug/bug.mjs',
   build: 'roughcut/build.mjs',
   channel: 'channel/channel.mjs',
   cast: 'cast/cast.mjs',

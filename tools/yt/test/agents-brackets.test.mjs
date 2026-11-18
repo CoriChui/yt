@@ -61,7 +61,7 @@ export function resolves(bracket) {
       const name = m[1].trim().split(/\s+/).join('-')
       if (!RULES.some(r => r === name || r.startsWith(`${name}-`))) return false
     } else if ((m = part.match(/^\/yt:([\w-]+)$/))) {
-      if (!existsSync(join(FOUNDATION_ROOT, 'commands', `${m[1]}.md`))) return false
+      if (!existsSync(join(FOUNDATION_ROOT, 'commands', `${m[1]}.md`)) && !existsSync(join(FOUNDATION_ROOT, 'skills', m[1], 'SKILL.md'))) return false
     } else if ((m = part.match(/^yt ([\w-]+)(.*)$/))) {
       const tool = m[1]
       if (!Object.hasOwn(TOOLS, tool)) return false

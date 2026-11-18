@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { decidePreBash, decidePreWrite, sessionStartSummary, addedLines } from '../lib/decide.mjs'
 import { loadConfig } from '../../tools/core/lib/project.mjs'
-import { runtimeName } from '../../tools/core/lib/foundation.mjs'
+import { rtPaths, runtimeName } from '../../tools/core/lib/foundation.mjs'
 
 const { config: defaults } = loadConfig(null)
 const root = '/v/my-video'
@@ -292,4 +292,30 @@ test('yt youtube writes are the owner\'s to run: denied for agents everywhere, h
       assert.equal(decidePreBash(c, ctx({ kind })).decision, 'allow', `${kind}: ${c}`)
     }
   }
+})
+
+const OWNER_OK = { on: true, note: "vendor name allowed by the owner's exception of 2026-11-18: \"the owner said so\"", problem: null }
+const exceptionCtx = (on = true) => ctx({ vendorExceptionFor: () => (on ? OWNER_OK : { on: false, note: null, problem: null }) })
+
+test('commit that names the runtime passes in a video with the owner\'s exception, and says so', () => {
+  const diff = `diff --git a/notes.md b/notes.md\n+++ b/notes.md\n@@ -0,0 +1 @@\n+entry four is ${runtimeName()}\n`
+  const r = decidePreBash(`git commit -m "Add the ${runtimeName()} entry"`, exceptionCtx(), { diff, names: [`${runtimeName()}-entry.md`] })
+  assert.equal(r.decision, 'allow')
+  assert.match(r.note, /owner's exception of 2026-11-18/)
+  assert.equal(decidePreBash(`git commit -m "Add the ${runtimeName()} entry"`, exceptionCtx(false), { diff }).decision, 'deny')
+})
+
+test('the instructions file name is still refused with the exception, in the diff, the names and the command', () => {
+  const file = rtPaths().instructionsFileName
+  const diff = `+++ b/x.md\n@@ -0,0 +1 @@\n+see ${file}\n`
+  assert.equal(decidePreBash('git commit -m "x"', exceptionCtx(), { diff }).decision, 'deny')
+  assert.equal(decidePreBash('git commit -m "x"', exceptionCtx(), { diff: '', names: [`docs/${file}`] }).decision, 'deny')
+  assert.equal(decidePreBash(`git commit -m "move ${file}"`, exceptionCtx(), { diff: '' }).decision, 'deny')
+  assert.equal(decidePreBash('git commit -m "x\u2014y"', exceptionCtx(), { diff: '' }).decision, 'deny', 'em-dash rule stays')
+})
+
+test('the exception does nothing in the foundation repo', () => {
+  const f = ctx({ kind: 'foundation', vendorExceptionFor: () => OWNER_OK })
+  const diff = `+++ b/x.md\n@@ -0,0 +1 @@\n+${runtimeName()}\n`
+  assert.equal(decidePreBash('git commit -m "x"', f, { diff }).decision, 'deny')
 })

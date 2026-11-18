@@ -97,7 +97,26 @@ export function laneSentence(profile: string): string | null {
   return m ? m[1].trim() : null;
 }
 
-type Ctx = { idea: IdeaInput; table: HookTable; profile: string | null };
+export interface AiHeadlineException { why: string; date: string }
+
+/**
+ * The owner's per-video R35 exception: packaging.allowAiHeadline in the video's own video.json (the folder the yt wrapper
+ * passes as YT_VIDEO_ROOT). Null when there is none or it lacks the owner's words or a date.
+ */
+export function aiHeadlineException(env: Record<string, string | undefined> = process.env): AiHeadlineException | null {
+  const root = env.YT_VIDEO_ROOT?.trim();
+  if (!root) return null;
+  try {
+    const a = JSON.parse(readFileSync(join(root, 'video.json'), 'utf8'))?.packaging?.allowAiHeadline;
+    const why = typeof a?.why === 'string' ? a.why.trim() : '';
+    const date = typeof a?.date === 'string' ? a.date.trim() : '';
+    return why && date ? { why, date } : null;
+  } catch {
+    return null;
+  }
+}
+
+type Ctx = { idea: IdeaInput; table: HookTable; profile: string | null; aiException: AiHeadlineException | null };
 /** One check per rule the code can decide. Each returns what is missing, in plain words. */
 const CHECKS: Record<string, (c: Ctx) => string[]> = {
   R1: ({ idea }) => {
@@ -117,7 +136,7 @@ const CHECKS: Record<string, (c: Ctx) => string[]> = {
     if (p?.outlierWhy && p?.twist && p.outlierWhy.trim().toLowerCase() === p.twist.trim().toLowerCase()) out.push('outlierWhy and twist are the same text');
     return out;
   },
-  R35: ({ idea, table }) => pitchTitles(idea).filter((t) => opensWithAi(t.title, table)).map((t) => `${t.field} "${t.title}" opens with AI as the headline`),
+  R35: ({ idea, table, aiException }) => aiException ? [] : pitchTitles(idea).filter((t) => opensWithAi(t.title, table)).map((t) => `${t.field} "${t.title}" opens with AI as the headline`),
   R41: ({ profile }) => {
     if (profile === null) return ['the channel has no profile.md, so no lane sentence'];
     const lane = laneSentence(profile);
@@ -135,9 +154,9 @@ export function channelProfile(): string | null {
 }
 
 /** The Idea rules this pitch misses, one warning per miss. A check whose rule left the file is skipped. */
-export function pitchWarnings(idea: IdeaInput, o: { profile?: string | null; file?: string; table?: HookTable } = {}): RuleWarning[] {
+export function pitchWarnings(idea: IdeaInput, o: { profile?: string | null; file?: string; table?: HookTable; aiException?: AiHeadlineException | null } = {}): RuleWarning[] {
   const ids = new Set(ruleSection('Idea', o.file).rules.map((r) => r.id));
-  const ctx: Ctx = { idea, table: o.table ?? hookTable(), profile: o.profile !== undefined ? o.profile : channelProfile() };
+  const ctx: Ctx = { idea, table: o.table ?? hookTable(), profile: o.profile !== undefined ? o.profile : channelProfile(), aiException: o.aiException !== undefined ? o.aiException : aiHeadlineException() };
   return CHECKED_RULES.filter((id) => ids.has(id)).flatMap((id) => CHECKS[id](ctx).map((message) => ({ rule: id, message })));
 }
 

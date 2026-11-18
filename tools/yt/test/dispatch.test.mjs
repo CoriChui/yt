@@ -12,6 +12,10 @@ test('resolveTool rejects an unknown tool with the list', () => {
   assert.match(r.error, /doctor/)
 })
 
+test('dispatch resolves bug', () => {
+  assert.deepEqual(resolveTool('bug'), { entry: 'bug/bug.mjs' })
+})
+
 test('dispatch resolves meme', () => {
   assert.deepEqual(resolveTool('meme'), { entry: 'meme/meme.mjs' })
 })

@@ -30,7 +30,7 @@ Where a check enforces a rule, the check is named in brackets. Some named checks
 - No face, no country, no employer, no money, anywhere: script, packaging, thumbnails, docs, metadata. [yt packaging check, QA privacy]
 - Secrets live in the macOS Keychain only. Never in files, flags, command lines, env defaults or logs. Never ask for, print or hard-code a token.
 - No keys or tokens on screen. Cover private text in footage with a solid patch in the surrounding colour, never a blur (blur stays readable). The privacy rule is never waived. [QA privacy]
-- The vendor's name and its instructions filename never appear in anything committed. [commit hook, yt doctor]
+- The vendor's name and its instructions filename never appear in anything committed. In a video folder the owner can allow the name, not the filename, for that one video in its own video.json (`privacy.allowVendorName`, see docs/how-to/allow-a-vendor-name.md). [commit hook, yt doctor, QA leak scan]
 
 ## Nothing public without the owner
 
@@ -104,4 +104,5 @@ Where a check enforces a rule, the check is named in brackets. Some named checks
 - Reviewers get the material, not your conclusion. An agent handed a hypothesis tends to confirm it.
 - One writer per file at a time. Never two agents editing the cut list at once.
 - Background research writes a self-contained report to the owner's reports folder; the chat gets a one-line summary and the path.
+- A video session never patches the foundation. A yt tool bug goes to `yt bug report "<what happened>"` (add `--cmd` and `--log`), then the video carries on. Foundation sessions fix open reports and close each with its commit. See `docs/how-to/report-a-foundation-bug.md`.
 - Every glitch the owner finds becomes a QA rule and a failing test, so the same kind never reaches the owner twice.

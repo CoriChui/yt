@@ -1,8 +1,7 @@
 ---
 name: music
-description: Propose Epidemic Sound music for the cut. Finds the spots that want music (intro, breaks, end, and under the voice only where the story brief asks), files 3 to 5 candidate tracks per spot into the music library and writes them as a proposal the studio shows. Never picks a track. Run it in a video folder with a cut list.
+description: Proposes Epidemic Sound music for the cut: finds the spots that want music, files 3 to 5 candidate tracks per spot and writes a proposal the studio shows. Never picks a track. Use in a yt video folder with a cut list when music for the cut is wanted.
 argument-hint: "[extra words for the mood, if any]"
-disable-model-invocation: true
 ---
 
 # Music for this cut
@@ -11,7 +10,7 @@ Arguments: $ARGUMENTS
 
 Run this in a video folder (one with `video.json` and `cut.json`). It often runs as a background helper while the lead does other work.
 
-This command proposes. It never picks. The owner listens in the studio, clicks Use on the track they want, and runs `yt audio music apply --write` themselves. You never write `cut.json`, never write `music-picks.json`, and never run `yt audio music apply --write`.
+This skill proposes. It never picks. The owner listens in the studio, clicks Use on the track they want, and runs `yt audio music apply --write` themselves. You never write `cut.json`, never write `music-picks.json`, and never run `yt audio music apply --write`.
 
 `<output>` is the video's output folder: `paths.output` in `video.json` if it is set, else `~/Movies/yt/<slug>`. `<library>` is the music library: `audio.music.library` in the config, `~/Movies/yt/music` by default.
 

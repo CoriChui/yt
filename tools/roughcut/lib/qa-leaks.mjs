@@ -18,7 +18,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { runtimeName } from '../../core/lib/foundation.mjs';
+import { makerName, runtimeName } from '../../core/lib/foundation.mjs';
 import { leakHits } from './leak-words.mjs';
 
 export const FINAL_RULE = 'privacy-final';
@@ -30,9 +30,11 @@ const SEP = '[/\\\\]';
 
 /**
  * The text patterns of one run: [{ kind, re }]. env: { username, home, uid }, from the machine (os.userInfo, os.homedir,
- * process.getuid). config is the merged config (privacy.blurWords, privacy.finalScan, packaging.vendorNames).
+ * process.getuid). config is the merged config (privacy.blurWords, privacy.finalScan, packaging.vendorNames). opts.allowVendorName:
+ * the owner's per-video exception (core/lib/vendor-exception.mjs); the runtime and maker names are then left out of the model
+ * name lists. Paths, accounts and every other model name are scanned as before.
  */
-export function textPatterns(config, env) {
+export function textPatterns(config, env, opts = {}) {
   const rt = runtimeName();
   const out = [];
   const add = (kind, src) => out.push({ kind, re: new RegExp(src, 'i') });
@@ -51,8 +53,9 @@ export function textPatterns(config, env) {
   add('temp path', `${SEP}p[a-z]{1,3}vate${SEP}tmp\\b`);
   // model names: the config's own list, and any vendor name followed by a version number ("<name> 4.5", "<name>-5")
   const fs_ = config.privacy?.finalScan ?? {};
-  for (const w of config.privacy?.blurWords ?? []) add('model name', `\\b${esc(w).replace(/\s+/g, '\\s*')}\\b`);
-  const vendors = [...(config.packaging?.vendorNames ?? []), ...(fs_.modelNames ?? [])].filter(Boolean);
+  const kept = (w) => !opts.allowVendorName || ![runtimeName(), makerName()].some((n) => String(w).toLowerCase().includes(n));
+  for (const w of (config.privacy?.blurWords ?? []).filter(kept)) add('model name', `\\b${esc(w).replace(/\s+/g, '\\s*')}\\b`);
+  const vendors = [...(config.packaging?.vendorNames ?? []), ...(fs_.modelNames ?? [])].filter(Boolean).filter(kept);
   if (vendors.length) add('model name', `\\b(?:${vendors.map((v) => esc(v).replace(/\s+/g, '\\s*')).join('|')})[\\s-]*v?\\d+(?:\\.\\d+)*\\b`);
   return out;
 }
