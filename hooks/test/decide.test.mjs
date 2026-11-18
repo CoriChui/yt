@@ -16,6 +16,19 @@ test('upload command is denied in a video folder', () => {
   assert.match(r.reason, /owner/)
 })
 
+test('reading a file whose path holds the publishing words is not publishing (bug 20261118-135933-201a)', () => {
+  for (const cmd of [
+    'cd ~/Desktop/web/youtube/gta6; cat packaging/upload.json',
+    'cat /Users/me/Desktop/web/youtube/gta6/packaging/upload.json',
+    'jq .title "./packaging/upload.json" ~/web/youtube/x',
+  ]) assert.equal(decidePreBash(cmd, ctx()).decision, 'allow', cmd)
+  for (const cmd of [
+    'youtube-upload --title x v.mp4',
+    'cd ~/web/youtube/gta6; youtube-upload --title x v.mp4',
+    'curl -T v.mp4 www.googleapis.com/upload/youtube/v3/videos',
+  ]) assert.equal(decidePreBash(cmd, ctx()).decision, 'deny', cmd)
+})
+
 test('git push asks', () => {
   assert.equal(decidePreBash('git push origin main', ctx()).decision, 'ask')
 })

@@ -46,5 +46,7 @@ if (!process.env.YT_TEST_HOME) {
   // the process that made it removes it; every test file in the run has finished by then
   process.on('exit', () => fs.rmSync(home, { recursive: true, force: true }));
 }
+// a hand run of `yt outliers` starts a scout broker; tests must never start the real one (it would open the real Keychain and quota log)
+if (!process.env.YT_SCOUT_BIN) process.env.YT_SCOUT_BIN = '/nonexistent/scout';
 process.env.HOME = process.env.YT_TEST_HOME;
 if (os.homedir() !== process.env.YT_TEST_HOME) throw new Error(`hermetic tests: HOME is ${os.homedir()}, not the test home`);

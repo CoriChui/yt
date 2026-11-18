@@ -88,6 +88,19 @@ function matchesAny(text, patterns) {
   return (patterns ?? []).some(p => { try { return new RegExp(p).test(text) } catch { return false } })
 }
 
+// A folder or file path is where a command works, not what it does: the video folders live
+// under a folder named after the channel site, so a path can hold the publishing words without
+// any publishing. Hosts (a dot before the first slash) and URLs stay, so an upload URL is still seen.
+function withoutPaths(command) {
+  return command.split(/(\s+|[;&|()])/).map(tok => {
+    const t = tok.replace(/^['"]|['"]$/g, '')
+    if (!t.includes('/') || t.includes('://')) return tok
+    const first = t.split('/')[0]
+    if (first === '' || first === '~' || first === '.' || first === '..' || !first.includes('.')) return ''
+    return tok
+  }).join('')
+}
+
 function withWarning(result, ctx) {
   if (result.decision === 'allow' || !ctx.configErrors?.length) return result
   return { ...result, reason: `${result.reason} (config problem, defaults used: ${ctx.configErrors[0]})` }
@@ -345,7 +358,7 @@ export function decidePreBash(command, ctx, staged) {
   if (yt) return withWarning(yt, ctx)
   if (ctx.kind !== 'video') return ALLOW
   const g = ctx.config.guard ?? {}
-  if (matchesAny(command, g.denyCommands)) return withWarning({ decision: 'deny', reason: 'uploads and publishing are the owner\'s job' }, ctx)
+  if (matchesAny(withoutPaths(command), g.denyCommands)) return withWarning({ decision: 'deny', reason: 'uploads and publishing are the owner\'s job' }, ctx)
   if (ctx.recording && matchesAny(command, g.heavyCommands)) return withWarning({ decision: 'deny', reason: 'OBS is recording; heavy jobs make the recording stutter. Run it after yt rec stop.' }, ctx)
   const { hit, why, push } = rawScan(command, cwd, rawDirs(ctx), g)
   if (hit) return withWarning({ decision: 'deny', reason: `${hit} is or holds raw footage; it is never deleted, moved or overwritten by an agent${why ? ` (${why})` : ''}` }, ctx)

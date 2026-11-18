@@ -62,13 +62,13 @@ test('with no new options the ffmpeg calls equal the golden file', { skip, timeo
   assert.deepEqual(got, JSON.parse(fs.readFileSync(GOLDEN, 'utf8')));
 });
 
-test('preview ffmpeg args carry -threads 6 on every encode, before the output file', { skip, timeout: 120000 }, () => {
+test('preview ffmpeg args carry -threads 8 on every encode, before the output file', { skip, timeout: 120000 }, () => {
   const { calls } = capture(project());
   const encodes = calls.filter((a) => a.includes('libx264') || a.includes('aac'));
   assert.ok(encodes.length >= 2);
   for (const args of encodes) {
     const i = args.indexOf('-threads');
-    assert.ok(i >= 0 && args[i + 1] === '6', `-threads 6 in ${args.slice(-4).join(' ')}`);
+    assert.ok(i >= 0 && args[i + 1] === '8', `-threads 8 in ${args.slice(-4).join(' ')}`);
     assert.ok(i + 2 < args.length, 'the output file stays last');
   }
 });

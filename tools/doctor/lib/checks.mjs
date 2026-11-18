@@ -303,15 +303,29 @@ export function checkAnalytics(state, channel = DEFAULT_CHANNEL) {
   return ok('analytics', `connected, reach job ${state.reach_job_id}`)
 }
 
-// The Data API units one Google Cloud project allows a day are shared by every channel. The channels' shares plus the
-// reserve (units kept for the owner by hand and retries) must fit in youtube.projectQuota. shares: [{ id, quota }].
+// The Data API's units are counted per Google Cloud project (youtube.projectQuota a day), and a channel's API key item names its
+// project. Each project is checked on its own: its channels' quotas must add up to no more than the project quota, with no
+// reserve. Channels that share a key (story, until it has a key item of its own) share the project's count at run time, so
+// over-committing a shared project warns; one channel over the whole project quota fails. shares: [{ id, quota, project }].
 export function checkQuotaShares(youtube, shares) {
-  const { projectQuota, reserve } = youtube
-  const sum = shares.reduce((t, s) => t + (s.quota ?? 0), 0)
-  const total = sum + reserve
-  const parts = `${shares.map(s => `${s.id} ${s.quota ?? 0}`).join(' + ')} + reserve ${reserve} = ${total}`
-  if (total <= projectQuota) return ok('quota-shares', `${parts}, within ${projectQuota}`)
-  return fail('quota-shares', `${parts}, over the project quota ${projectQuota}`, 'lower a channel quota in channels/<id>/config.json, or youtube.reserve, or raise youtube.projectQuota (config/defaults.json) after the Google project quota was raised')
+  const { projectQuota } = youtube
+  const projects = new Map()
+  for (const s of shares) projects.set(s.project, [...(projects.get(s.project) ?? []), s])
+  const lines = []
+  const over = []
+  for (const [project, list] of projects) {
+    const total = list.reduce((t, s) => t + (s.quota ?? 0), 0)
+    lines.push(`${project}: ${list.map(s => `${s.id} ${s.quota ?? 0}`).join(' + ')} = ${total} of ${projectQuota}`)
+    if (total > projectQuota) over.push({ project, list, total })
+  }
+  const detail = lines.join('; ')
+  const tooBig = shares.find(s => (s.quota ?? 0) > projectQuota)
+  if (tooBig) return fail('quota-shares', `${detail}; ${tooBig.id} alone is over the project quota ${projectQuota}`, `lower channel.quota in channels/${tooBig.id}/config.json, or raise youtube.projectQuota (config/defaults.json) after the Google project quota was raised`)
+  if (over.length) {
+    const ids = over.flatMap(o => o.list.map(s => s.id)).join(', ')
+    return warn('quota-shares', `${detail}; ${ids} share one project, so they share one count`, `give the channel its own Google Cloud project: its own API key item (channel.keychain.youtube.key in channels/<id>/config.json), or lower the channels' quotas on the shared project`)
+  }
+  return ok('quota-shares', `${detail}`)
 }
 
 // One line per channel: warn when it has no YouTube sign-in yet (the Keychain token and OWN_CHANNEL_ID). Never fails.

@@ -4,7 +4,7 @@ import cron from 'node-cron';
 import { config, loadSecrets } from './config.js';
 import { runCatchUp, runDigest, runPass, runWeekly } from './run.js';
 import { seedChannels } from './yt/discovery.js';
-import { recordUnits, unitsUsedToday } from './yt/api.js';
+import { recordUnits, projectUnitsToday } from './yt/api.js';
 import { readFileSync } from 'node:fs';
 import { runScout } from './session/scout.js';
 import { addPitches } from './session/add.js';
@@ -12,10 +12,11 @@ import { addVerdict, undoVerdict, verdictUndoHint } from './session/verdicts.js'
 import { importOutliers } from './session/outliers.js';
 import { linkShipped } from './session/shipped.js';
 import { findOutliers } from './session/finder.js';
+import { serveParent } from './yt/broker.js';
 import { basename, dirname, resolve } from 'node:path';
 import { execFile } from 'node:child_process';
 import { authorize, keychainStore } from './yt/oauth.js';
-import { ensureReachJob, videoDetail } from './yt/analytics.js';
+import { ensureReachJob, syncOwnAnalytics, videoDetail } from './yt/analytics.js';
 import { setState } from './db.js';
 import { suggestFor } from './hooks/suggest.js';
 import { searchRecent } from './yt/recent.js';
@@ -100,6 +101,11 @@ async function session(): Promise<boolean> {
     });
     return true;
   }
+  if (has('--api-broker')) {
+    // Started by a hand run of `yt outliers`: answers its YouTube calls over IPC until it lets go.
+    await command(() => serveParent());
+    return true;
+  }
   if (has('--shipped')) {
     await command(() => {
       const [id, video] = after('--shipped');
@@ -128,6 +134,8 @@ async function session(): Promise<boolean> {
       // A new sign-in may be another account or brand channel: look the job up again.
       setState('reach_job_id', null);
       console.log(`reach report job: ${await ensureReachJob(token)}`);
+      // Pull once now, so the stored status (yt doctor, the morning pack) says connected without waiting for the next run.
+      console.log(`analytics: ${await syncOwnAnalytics(now)}`);
     });
     return true;
   }
@@ -222,7 +230,7 @@ async function session(): Promise<boolean> {
       console.log(hits.length
         ? hits.map((h) => `- ${h.views.toLocaleString('en-US')} views · ${h.channel}: ${h.title} · ${h.url}`).join('\n')
         : 'nothing in the last 30 days');
-      console.log(`YouTube units today ${unitsUsedToday()}`);
+      console.log(`YouTube units today ${projectUnitsToday()}`);
     });
     return true;
   }
@@ -244,7 +252,7 @@ async function exclusive(name: string, fn: () => Promise<unknown>): Promise<void
     console.error(`[scheduler] ${name} failed: ${e instanceof Error ? e.message : String(e)}`);
   } finally {
     busy = false;
-    console.log(`[scheduler] ${name} done in ${((Date.now() - t0) / 1000).toFixed(1)}s, YouTube units today ${unitsUsedToday()}`);
+    console.log(`[scheduler] ${name} done in ${((Date.now() - t0) / 1000).toFixed(1)}s, YouTube units today ${projectUnitsToday()}`);
   }
 }
 
@@ -256,7 +264,7 @@ async function main(): Promise<void> {
 
   if (has('--seed-channels')) {
     const n = await seedChannels(configFile('channels'), { force: has('--force') });
-    console.log(`wrote ${n} channels to ${configFile('channels')} (YouTube units today ${unitsUsedToday()})`);
+    console.log(`wrote ${n} channels to ${configFile('channels')} (YouTube units today ${projectUnitsToday()})`);
     return;
   }
   if (has('--once')) return exclusive('pass', () => runPass());

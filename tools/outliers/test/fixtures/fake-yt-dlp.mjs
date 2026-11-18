@@ -14,7 +14,10 @@ const out = v => process.stdout.write(JSON.stringify(v))
 // parity tests also use to answer the API, so both data paths see the same YouTube.
 if (process.env.FAKE_WORLD) {
   const world = JSON.parse(readFileSync(process.env.FAKE_WORLD, 'utf8'))
-  if (/^ytsearch\d+:/.test(target)) out({ entries: world.search })
+  if (/^ytsearch\d+:/.test(target) && process.env.FAKE_YTDLP_BLOCK_SEARCH) {
+    process.stderr.write('ERROR: [youtube] x: HTTP Error 429: Too Many Requests\n')
+    process.exit(1)
+  } else if (/^ytsearch\d+:/.test(target)) out({ entries: world.search })
   else if (target.endsWith('/videos')) {
     const id = target.match(/channel\/([^/]+)/)?.[1]
     const c = world.channels[id]

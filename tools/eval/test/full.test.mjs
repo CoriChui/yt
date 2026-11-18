@@ -40,12 +40,15 @@ test('full refuses while recording', () => {
   assert.equal(heavyGuard({ recording: false, heavy: [] }), null)
 })
 
-test('full refuses while another heavy job runs and names it', () => {
-  const ps = ' 4242     1 310.0 /usr/local/bin/ffmpeg\n 7     1   2.0 /bin/zsh\n  99    1 400.0 /Applications/OBS.app/Contents/MacOS/OBS\n'
+test('full runs beside one other heavy job, refuses beside two and names them', () => {
+  const one = ' 4242     1 310.0 /usr/local/bin/ffmpeg\n 7     1   2.0 /bin/zsh\n  99    1 400.0 /Applications/OBS.app/Contents/MacOS/OBS\n'
+  assert.equal(heavyGuard({ recording: false, heavy: heavyOutsiders(one) }), null)
+  const ps = one + ' 5151     1 250.0 /usr/local/bin/ffmpeg\n'
   const heavy = heavyOutsiders(ps)
   const why = heavyGuard({ recording: false, heavy })
-  assert.match(why, /another heavy job is running/)
+  assert.match(why, /two heavy jobs are already running/)
   assert.match(why, /ffmpeg 4242/)
+  assert.match(why, /ffmpeg 5151/)
   assert.ok(!/OBS/.test(why.replace('OBS is recording', '')))
 })
 
@@ -123,9 +126,9 @@ test('a run leaves the snapshot unchanged (audio is copied, not linked), except 
 })
 
 // ---- full mode ----
-test('wrapCommand puts a step on the efficiency cores under taskpolicy -c background', () => {
+test('wrapCommand runs a step at heavy-job priority under taskpolicy -c utility', () => {
   const w = wrapCommand(['/yt.mjs', 'cut', 'preview'], { taskpolicy: '/usr/sbin/taskpolicy' })
-  assert.deepEqual([w.cmd, ...w.args], ['/usr/sbin/taskpolicy', '-c', 'background', process.execPath, '/yt.mjs', 'cut', 'preview'])
+  assert.deepEqual([w.cmd, ...w.args], ['/usr/sbin/taskpolicy', '-c', 'utility', process.execPath, '/yt.mjs', 'cut', 'preview'])
   const plain = wrapCommand(['/yt.mjs', 'cut', 'lint'], { taskpolicy: null })
   assert.deepEqual([plain.cmd, ...plain.args], [process.execPath, '/yt.mjs', 'cut', 'lint'])
 })
@@ -240,15 +243,15 @@ test('a refusal after the run folder was made removes it and still writes its hi
   }
 })
 
-test('the CLI refuses a run while another heavy job runs, naming it: exit 1, one yt eval line', () => {
+test('the CLI refuses a run while two other heavy jobs run, naming them: exit 1, one yt eval line', () => {
   const f = fixture()
   fs.writeFileSync(path.join(f.dir, 'video.json'), JSON.stringify({ slug: 'x', title: 'x', pitch: { id: 'x' }, paths: { outputBase: f.dir } }))
   const bin = path.join(f.dir, 'bin')
   fs.mkdirSync(bin)
-  fs.writeFileSync(path.join(bin, 'ps'), '#!/bin/sh\necho " 4242 1 310.0 /usr/local/bin/ffmpeg"\n', { mode: 0o755 })
+  fs.writeFileSync(path.join(bin, 'ps'), '#!/bin/sh\necho " 4242 1 310.0 /usr/local/bin/ffmpeg"\necho " 5151 1 250.0 /usr/local/bin/ffmpeg"\n', { mode: 0o755 })
   const r = spawnSync(process.execPath, [entry, 'pipeline'], { cwd: f.dir, encoding: 'utf8', env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}` } })
   assert.equal(r.status, 1, r.stdout + r.stderr)
-  assert.match(r.stderr, /^yt eval: another heavy job is running \(ffmpeg 4242\)/)
+  assert.match(r.stderr, /^yt eval: two heavy jobs are already running \(ffmpeg 4242, ffmpeg 5151\)/)
   assert.equal(r.stderr.trim().split('\n').length, 1)
   assert.equal(r.stdout, '')
 })

@@ -16,7 +16,7 @@
       "ledger": "~/Movies/yt/channels/story/packaging-ledger.jsonl",
       "ranks": "~/Movies/yt/channels/story/measure-ranks.jsonl"
     },
-    "quota": 3000
+    "quota": 10000
   },
   "story": {
     "thresholds": {

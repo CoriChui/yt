@@ -1,6 +1,7 @@
-// The YouTube Data API path of the outlier finder. This tool never holds a key and never counts quota: when the
-// scout starts it, the scout keeps an IPC channel open and answers each call itself through its own budget guard and
-// quota log (scout/src/yt/broker.ts). Without that channel (plain `yt outliers`), there is no API path and yt-dlp runs.
+// The YouTube Data API path of the outlier finder. This tool never holds a key and never counts quota: the scout
+// answers each call itself through its own budget guard and quota log (scout/src/yt/broker.ts), over an IPC channel.
+// The scout opens that channel when it starts the tool (`yt scout find-outliers`), or the tool starts a scout broker
+// itself on a hand run (lib/broker.mjs). With no channel at all, yt-dlp runs.
 
 /** Why the API could not be used: the reason is one of nokey, budget, quota, http, network, unavailable. */
 export class ApiUnavailable extends Error {
@@ -14,7 +15,8 @@ const WHY = {
   nokey: 'no YouTube API key (Keychain item youtube-api-key, or YOUTUBE_API_KEY in the scout)',
   budget: 'the daily YouTube API budget is spent',
   quota: 'YouTube says the API quota is used up for today',
-  unavailable: 'not started by the scout, which owns the API quota counter',
+  unavailable: 'the scout API broker did not start',
+  refused: 'the scout does not allow that call here',
 }
 export const whyText = (reason, message) => WHY[reason] ?? message ?? reason
 
@@ -57,8 +59,11 @@ export function connectApi(proc = process) {
     const w = m && m.type === 'yt-api-reply' ? waiting.get(m.id) : null
     if (!w) return
     waiting.delete(m.id)
-    // a refused or unanswered call costs nothing; the rest cost 1 unit each
-    if (m.ok || m.reason === 'http' || m.reason === 'quota' || m.reason === 'network') api.calls++
+    // a refused or unanswered call costs nothing; the rest cost their units (1, or 100 for a search)
+    if (m.ok || m.reason === 'http' || m.reason === 'quota' || m.reason === 'network') {
+      api.calls++
+      api.units += w.method === 'search' ? 100 : 1
+    }
     if (m.ok) w.resolve(m.data)
     else w.reject(new ApiUnavailable(m.reason ?? 'http', m.message ?? 'the YouTube API call failed'))
   })
@@ -68,10 +73,11 @@ export function connectApi(proc = process) {
   })
   const api = {
     calls: 0,
+    units: 0,
     get(method, params) {
       return new Promise((resolve, reject) => {
         const id = next++
-        waiting.set(id, { resolve, reject })
+        waiting.set(id, { resolve, reject, method })
         try {
           proc.send({ type: 'yt-api', id, method, params })
         } catch (e) {
@@ -114,4 +120,15 @@ export async function fetchChannels(api, ids) {
 export async function fetchUploadIds(api, playlistId, limit) {
   const r = await api.get('playlistItems', { part: 'contentDetails', playlistId, maxResults: Math.min(50, Math.max(1, limit)) })
   return (r?.items ?? []).map(i => i.contentDetails?.videoId).filter(Boolean)
+}
+
+/**
+ * Videos for a search through search.list (100 units), then their views and lengths through videos.list (1 unit per 50).
+ * The entries have the shape of yt-dlp's flat search, so the cache and the ranking do not care which path ran.
+ */
+export async function searchVideos(api, q, perQuery) {
+  const r = await api.get('search', { part: 'snippet', type: 'video', q, maxResults: Math.min(50, Math.max(1, perQuery)) })
+  const hits = (r?.items ?? []).filter(i => i?.id?.videoId).map(i => ({ id: i.id.videoId, title: i.snippet?.title, channel: i.snippet?.channelTitle, channel_id: i.snippet?.channelId }))
+  const items = await fetchVideos(api, hits.map(h => h.id), 'contentDetails,statistics')
+  return hits.map(h => ({ ...h, view_count: count(items.get(h.id)?.statistics?.viewCount), duration: parseIsoDuration(items.get(h.id)?.contentDetails?.duration) ?? undefined }))
 }

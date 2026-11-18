@@ -62,3 +62,13 @@ test('earliest: oldest first from a newest-first list, Shorts skipped', () => {
   assert.deepEqual(e.map((x) => x.id), ['old', 'mid']);
   assert.equal(e[0].score, 0.5);
 });
+
+test('rank: a hit with no view count is never ranked, even with minViews 0', () => {
+  const hits = [
+    { id: 'a', channel_id: 'c', view_count: null, duration: 600, query: 'q' },
+    { id: 'b', channel_id: 'c', view_count: undefined, duration: 600, query: 'q' },
+    { id: 'c', channel_id: 'c', view_count: 500, duration: 600, query: 'q' },
+  ];
+  const out = rank(hits, new Map([['c', { median: 100 }]]), { minViews: 0, minDurationSec: 180 });
+  assert.deepEqual(out.map((r) => r.id), ['c']);
+});

@@ -1,9 +1,9 @@
 // The channel's YouTube access: the OAuth client and the refresh token come from the Keychain at call time, the access
 // token is refreshed once per run, and every call sends it as an Authorization header. No secret goes in a URL, a log,
-// a file or an error message. Each Data API call adds its units to the local quota ledger (lib/quota.mjs) before it is
-// sent; Analytics and Reporting have their own quotas. fetch and the Keychain read are injected, so tests stay offline.
+// a file or an error message. Each Data API call adds its units to the project's quota ledger (lib/quota.mjs) before it is
+// sent, and is refused when the project's day total would pass the limit; Analytics and Reporting have their own quotas. fetch and the Keychain read are injected, so tests stay offline.
 import { keychainSecret } from '../../core/lib/keychain.mjs'
-import { addUnits, quotaWarning } from './quota.mjs'
+import { addUnits, DAILY, quotaWarning, readUsed } from './quota.mjs'
 
 /** Agent Devlog's Keychain account. It is also the account of the one shared OAuth client item and API key. */
 export const ACCOUNT = 'agentdevlog'
@@ -99,10 +99,10 @@ const withQuery = (base, params = {}) => {
 }
 
 /**
- * fetch, secret: injectable. account: the channel's token account (accountFor(config)). items: itemsFor(config), for a channel with its own client or token item; without it the client item is the shared one. ledger: the quota file, or null to not count. warn: gets the quota warning once a run.
+ * fetch, secret: injectable. account: the channel's token account (accountFor(config)). items: itemsFor(config), for a channel with its own client or token item; without it the client item is the shared one. ledger: the project's quota folder (lib/quota.mjs), or null to not count. limit: the most units a day this run may bring the project's total to (the channel's quota; 10000 by default); a call that would pass it is refused before it is sent. warn: gets the quota warning once a run.
  * Returns { token, data, upload, analytics, reporting, download }.
  */
-export function youtubeClient({ fetch = globalThis.fetch, secret = keychainSecret, ledger = null, warn = () => {}, now = () => new Date(), account = ACCOUNT, items = null } = {}) {
+export function youtubeClient({ fetch = globalThis.fetch, secret = keychainSecret, ledger = null, limit = DAILY, warn = () => {}, now = () => new Date(), account = ACCOUNT, items = null } = {}) {
   const tokenItem = items?.token ?? { service: ITEMS.token, account }
   const secrets = []
   let access = null
@@ -156,8 +156,10 @@ export function youtubeClient({ fetch = globalThis.fetch, secret = keychainSecre
   function count(method) {
     if (!Object.hasOwn(UNITS, method)) throw new Error(`no quota cost known for ${method}; add it to UNITS in tools/youtube/lib/client.mjs first`)
     if (!ledger) return
+    const before = readUsed(ledger, now())
+    if (before + UNITS[method] > limit) throw new Error(`quota: ${method} costs ${UNITS[method]} units and would pass the ${limit} units a day (${before} used today by every program on this Google Cloud project); try again after midnight Pacific time`)
     const used = addUnits(ledger, method, UNITS[method], now())
-    const w = quotaWarning(used)
+    const w = quotaWarning(used, limit)
     if (w && !warned) {
       warned = true
       warn(w)

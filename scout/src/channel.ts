@@ -108,8 +108,8 @@ export function applyChannel(ch: Channel): void {
   if (existsSync(ch.envFile)) {
     for (const [k, v] of parseEnv(readFileSync(ch.envFile, 'utf8'))) if (process.env[k] === undefined) process.env[k] = v;
   }
-  // The channel's share of the project's daily units (channel.quota in its config.json) is its scout budget, unless its channel.env sets one.
-  if (ch.id !== DEFAULT_CHANNEL && process.env.YT_DAILY_BUDGET === undefined) {
+  // The channel's daily units (channel.quota in its config.json) are its scout budget, unless the env or its channel.env sets one.
+  if (process.env.YT_DAILY_BUDGET === undefined) {
     try {
       const quota = JSON.parse(readFileSync(join(ch.configDir, '..', 'config.json'), 'utf8'))?.channel?.quota;
       if (Number.isInteger(quota) && quota > 0) process.env.YT_DAILY_BUDGET = String(quota);

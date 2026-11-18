@@ -16,7 +16,7 @@
       "ledger": "~/Movies/yt/channels/agent-devlog/packaging-ledger.jsonl",
       "ranks": "~/Movies/yt/channels/agent-devlog/measure-ranks.jsonl"
     },
-    "quota": 5000
+    "quota": 10000
   },
   "speech": {
     "opening": {

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { vi } from 'vitest';
 import { readConfig, loadSources, loadChannels, loadOAuthClient, needOAuthClient, type Config } from '../src/config.js';
+import { resetEnvWarnings } from '../src/secrets.js';
 
 describe('readConfig', () => {
   it('takes TZ_SCOUT when set', () => {
@@ -16,7 +17,7 @@ describe('readConfig', () => {
 
   it('uses the spec defaults when env is empty', () => {
     const c = readConfig({});
-    expect(c.ytDailyBudget).toBe(5000);
+    expect(c.ytDailyBudget).toBe(10000);
     expect(c.digestMinRank).toBe(9);
     expect(c.dryRun).toBe(true);
   });
@@ -58,6 +59,16 @@ describe('OAuth client from the Keychain', () => {
     const c = blank();
     expect(loadOAuthClient(c, () => item)).toBe(true);
     expect([c.googleClientId, c.googleClientSecret]).toEqual(['kc-id', 'kc-secret']);
+  });
+
+  it('does not warn about the env when a second call finds the values it took from the Keychain', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    resetEnvWarnings();
+    const c = blank();
+    expect(loadOAuthClient(c, () => item)).toBe(true);
+    expect(loadOAuthClient(c, () => item)).toBe(true);
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
   });
 
   it('fails with a message that names the Keychain item, and not the value', () => {

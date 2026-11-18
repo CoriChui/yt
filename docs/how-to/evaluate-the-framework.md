@@ -32,14 +32,14 @@ yt eval pipeline [<name>] [--full] [--accept "<why>"]
 
 The name defaults to `ep1`. A light run does these build steps on the snapshot: lint, story, coverage, verify, honesty, picture and timeline (`LIGHT_STEPS` in `tools/eval/lib/pipeline.mjs`). It then compares the result with the saved baseline. Differences that are only volatile text (a timeline name with a time, a temp path, a timestamp, a step duration) are ignored.
 
-`--full` adds preview and qa. That is heavy: it runs ffmpeg, so start it only when OBS is idle and no other heavy job runs. It also runs the replays from `<name>/replays.json`. Each replay is a cut version that once had a glitch: `id`, `cutFile`, `beats`, `expectRule`, and an optional `preview`. The replay passes when qa still flags the expected rule on those beats. A replay with no preview to check is "not run", never a fail. Against the baseline it is different: a replay that passed in the baseline and is lost, not run or missing in a later run counts as a difference (exit 1), so a run cannot get green by dropping its replays.
+`--full` adds preview and qa. That is heavy: it runs ffmpeg, so start it only when OBS is idle and at most one other heavy job runs. It also runs the replays from `<name>/replays.json`. Each replay is a cut version that once had a glitch: `id`, `cutFile`, `beats`, `expectRule`, and an optional `preview`. The replay passes when qa still flags the expected rule on those beats. A replay with no preview to check is "not run", never a fail. Against the baseline it is different: a replay that passed in the baseline and is lost, not run or missing in a later run counts as a difference (exit 1), so a run cannot get green by dropping its replays.
 
-Every run, light or full, is refused while OBS records or another heavy job runs.
+Every run, light or full, is refused while OBS records or two other heavy jobs run.
 
 Exit codes:
 
 - 0: same as the baseline, or the baseline was just saved or replaced.
-- 1: differences, or a refusal (OBS recording, another heavy job, an unusable cut list). A difference counts as a regression until the lead accepts it. A refusal prints one `yt eval:` line.
+- 1: differences, or a refusal (OBS recording, two other heavy jobs, an unusable cut list). A difference counts as a regression until the lead accepts it. A refusal prints one `yt eval:` line.
 - 2: the snapshot is broken (a media file is missing or changed since the freeze; the files are listed), the snapshot does not exist, or there is no baseline yet.
 
 When to run it: a light run before merging any change to a tool that the build uses. Run `--full` after changes to qa, preview or the replayed rules.

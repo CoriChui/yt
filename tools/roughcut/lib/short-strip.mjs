@@ -15,6 +15,7 @@ import path from 'node:path'
 import { shortOf } from '../../core/lib/short.mjs'
 import { reviewEncode } from '../../motion/lib/review-encode.mjs'
 import { fmtTimeline, rawStarts } from './timeline.mjs'
+import { FF_THREADS, heavyCmd } from '../../core/lib/ffthreads.mjs'
 
 const FIXED = [0, 0.5, 1, 2, 4, 8]
 const NEAR = 0.1
@@ -48,7 +49,7 @@ export function stripArgs(preview, tiles, out) {
   const rows = Math.max(1, Math.ceil(tiles.length / COLS))
   const cols = Math.min(COLS, Math.max(1, tiles.length))
   const graph = `${each.join(';')};${tiles.map((_, k) => `[v${k}]`).join('')}concat=n=${tiles.length}:v=1:a=0,tile=${cols}x${rows}:padding=6:margin=6:color=0x202020[out]`
-  return ['-v', 'error', '-y', ...ins, '-filter_complex', graph, '-map', '[out]', '-frames:v', '1', '-threads', '6', out]
+  return ['-v', 'error', '-y', ...ins, '-filter_complex', graph, '-map', '[out]', '-frames:v', '1', '-threads', String(FF_THREADS), out]
 }
 
 function needShort(ctx, what) {
@@ -71,7 +72,7 @@ export function shortBeats(raw, fps) {
   return beats.map((b, i) => ({ n: i + 1, start: starts[i].start, end: starts[i + 1].start, line: String(b.voice ?? '').trim() || `[${b.label ?? ''}]` })).filter((b) => b.end > b.start)
 }
 
-const background = (args) => (process.platform === 'darwin' ? ['taskpolicy', ['-c', 'background', 'ffmpeg', ...args]] : ['ffmpeg', args])
+const background = (args) => heavyCmd('ffmpeg', args)
 
 /** Writes <output>/strip.png and strip.txt for a Short. Returns { png, txt, tiles }. */
 export function strip(ctx, { run = spawnSync } = {}) {

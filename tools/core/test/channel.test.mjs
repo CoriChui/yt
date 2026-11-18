@@ -38,7 +38,7 @@ test('channelId falls back to the default and names the known ids for an unknown
 test('loadChannelLayer returns the parsed layer', () => {
   const { layer, errors } = loadChannelLayer('story')
   assert.deepEqual(errors, [])
-  assert.equal(layer.channel.quota, 3000)
+  assert.equal(layer.channel.quota, 10000)
 })
 
 test('loadChannelLayer reports outputBase, wrong types and bad JSON with the file path', () => {

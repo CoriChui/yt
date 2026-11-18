@@ -1,10 +1,12 @@
 #!/usr/bin/env node
-// yt outliers search <config.json>          videos that beat their own channel's usual views, for a list of searches
+// yt outliers search <config.json> [--no-api]   videos that beat their own channel's usual views, for a list of searches
 // yt outliers early <out dir> <channel>...   a channel's first uploads, to see how it packaged its early work
 // yt outliers titles <finder dir> <out.md>   title length, a number, first person and Title Case against the outlier scores in the finder folders
 //
-// Searches always go through yt-dlp (public data, no key). Channel baselines and video details use the YouTube Data
-// API when the scout started this tool (it answers the calls through its own quota counter), else yt-dlp.
+// Searches go through yt-dlp first (public data, no key). Channel baselines and video details use the YouTube Data API,
+// answered by the scout through its own budget guard and quota counter: the scout when it started this tool, else a
+// scout broker this tool starts itself (lib/broker.mjs). --no-api, no key, no budget or a quota error mean yt-dlp only.
+// A search yt-dlp is refused falls back to search.list (100 units) when the day's budget has room.
 // Ported from nes-rebuild tools/outliers.
 // How-to: docs/how-to/find-outlier-videos.md.
 import { spawnSync } from 'node:child_process'
@@ -13,13 +15,15 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-import { ApiUnavailable, connectApi, detailFromApi, entryFromApi, fetchChannels, fetchUploadIds, fetchVideos, whyText } from './lib/api.mjs'
+import { ApiUnavailable, connectApi, detailFromApi, entryFromApi, fetchChannels, fetchUploadIds, fetchVideos, searchVideos, whyText } from './lib/api.mjs'
+import { startBroker } from './lib/broker.mjs'
 import { cached, writeJsonAtomic } from './lib/cache.mjs'
 import { videoDetail } from './lib/detail.mjs'
 import { baseline, earliest, rank } from './lib/score.mjs'
-import { runYtdlp } from './lib/ytdlp.mjs'
+import { isBlock, runYtdlp } from './lib/ytdlp.mjs'
 import { fmtDur, fmtViews, renderMarkdown } from './lib/render.mjs'
 import { renderTitleTest, titleTest } from './lib/title-test.mjs'
+import { FOUNDATION_ROOT } from '../core/lib/foundation.mjs'
 import { loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs'
 
 const fail = msg => {
@@ -72,7 +76,7 @@ const channelFile = (cacheDir, channelUrl, limit) => path.join(cacheDir, `channe
 const fresh = (file, days) => fs.existsSync(file) && Date.now() - fs.statSync(file).mtimeMs < days * 24 * 3600 * 1000
 
 // Which data path ran, for the plain line at the end.
-const route = { api: null, client: null, why: '', channelsApi: 0, channelsYtdlp: 0, detailsApi: 0, detailsYtdlp: 0 }
+const route = { api: null, client: null, why: '', channelsApi: 0, channelsYtdlp: 0, detailsApi: 0, detailsYtdlp: 0, searchApi: 0, searchSkipped: '', filled: 0 }
 
 // A call the API refused for a reason that will not change this run (no key, budget, quota, no scout): stop asking.
 function apiDown(e) {
@@ -197,11 +201,78 @@ function sheet(items, thumbsDir, out) {
 // Defaults from config/defaults.json, then video.json, then the search config file.
 // fixture and out come only from the search config: a video.json fixture must never
 // reach a scout run started from inside a video folder.
-function settings(fileCfg) {
+function activeConfig() {
   let root = null
   try { root = resolveProjectRoot({ cwd: process.cwd(), env: process.env }) } catch { root = null }
-  const { fixture: _f, out: _o, ...base } = loadConfigOrExit(root, 'yt outliers').config.outliers ?? {}
+  return loadConfigOrExit(root, 'yt outliers').config
+}
+
+function settings(fileCfg, config) {
+  const { fixture: _f, out: _o, ...base } = config.outliers ?? {}
   return { ...base, ...fileCfg }
+}
+
+// The API client for this run: the scout's own channel when it started us, else a scout broker we start for the active
+// channel. Null (with route.why set) for --no-api, a missing scout or a broker that does not come up.
+async function openApi(noApi, config) {
+  if (noApi) {
+    route.why = '--no-api was given'
+    return null
+  }
+  const own = connectApi()
+  if (own) return own
+  const { api } = await startBroker({ channel: config.channel?.id ?? 'agent-devlog', scoutRoot: path.resolve(FOUNDATION_ROOT, config.scout?.root ?? 'scout') })
+  if (!api) route.why = whyText('unavailable')
+  return api
+}
+
+// Why a call to the API for a search failed, said once: the run goes on without it.
+function searchApiFailed(e) {
+  if (!(e instanceof ApiUnavailable)) throw e
+  if (e.reason === 'refused') return // the scout does not allow search on this path: nothing to say
+  route.searchSkipped = whyText(e.reason, e.message)
+  if (e.reason !== 'budget' && e.reason !== 'http') apiDown(e)
+}
+
+// One search: the cache, then yt-dlp, then (only when yt-dlp was refused) the API's search.list, which costs 100 units.
+async function searchOne(file, q, perQuery) {
+  if (fresh(file, 7)) return JSON.parse(fs.readFileSync(file, 'utf8'))
+  const d = ytdlp(['--flat-playlist', '-J'], `ytsearch${perQuery}:${q}`)
+  if (d) {
+    writeJsonAtomic(file, d)
+    return d
+  }
+  if (!route.api || !isBlock(lastError)) return null
+  try {
+    const entries = await searchVideos(route.api, q, perQuery)
+    route.searchApi++
+    const out = { entries }
+    writeJsonAtomic(file, out)
+    return out
+  } catch (e) {
+    searchApiFailed(e)
+    return null
+  }
+}
+
+// Hits yt-dlp listed without a view count or length cannot be ranked: ask videos.list for them (50 a unit).
+async function fillHits(hits) {
+  const lacking = hits.filter(h => !Number.isFinite(h.view_count) || !Number.isFinite(h.duration))
+  if (!route.api || !lacking.length) return
+  try {
+    const items = await fetchVideos(route.api, lacking.map(h => h.id), 'contentDetails,statistics')
+    for (const h of lacking) {
+      const e = items.has(h.id) ? entryFromApi(items.get(h.id)) : null
+      if (!e) continue
+      if (!Number.isFinite(h.view_count) && Number.isFinite(e.view_count)) {
+        h.view_count = e.view_count
+        route.filled++
+      }
+      if (!Number.isFinite(h.duration) && Number.isFinite(e.duration)) h.duration = e.duration
+    }
+  } catch (e) {
+    apiDown(e)
+  }
 }
 
 function readJson(file, what) {
@@ -218,9 +289,10 @@ function write(out, ranked, meta) {
   fs.writeFileSync(path.join(out, 'outliers.json'), JSON.stringify(ranked, null, 2) + '\n')
 }
 
-async function search(cfgFile) {
+async function search(cfgFile, { noApi = false } = {}) {
   const fileCfg = readJson(cfgFile, 'the search config')
-  const cfg = settings(fileCfg)
+  const config = activeConfig()
+  const cfg = settings(fileCfg, config)
   if (!Array.isArray(cfg.queries) || !cfg.queries.length) fail(`${cfgFile}: the config needs a "queries" list`)
   const base = path.dirname(cfgFile)
   const out = path.resolve(base, cfg.out ?? '.')
@@ -242,16 +314,16 @@ async function search(cfgFile) {
   // a cache folder in the config is shared across runs (the idea score keeps one for all ideas)
   const cacheDir = cfg.cache ? path.resolve(base, cfg.cache) : path.join(out, 'cache')
   const hits = []
+  route.client = route.api = await openApi(noApi, config)
   for (const [i, q] of cfg.queries.entries()) {
-    const d = cached(path.join(cacheDir, `search-${key(q + cfg.perQuery)}.json`), 7, () => ytdlp(['--flat-playlist', '-J'], `ytsearch${cfg.perQuery}:${q}`))
+    const d = await searchOne(path.join(cacheDir, `search-${key(q + cfg.perQuery)}.json`), q, cfg.perQuery)
     const n = (d?.entries ?? []).length
     for (const e of d?.entries ?? []) hits.push({ id: e.id, title: e.title, channel: e.channel, channel_id: e.channel_id, view_count: e.view_count, duration: e.duration, query: q })
     console.log(`  search ${i + 1}/${cfg.queries.length}: ${n} results for "${q}"`)
   }
 
+  await fillHits(hits)
   const channels = [...new Set(hits.map(h => h.channel_id).filter(Boolean))]
-  route.client = route.api = connectApi()
-  if (!route.api) route.why = whyText('unavailable')
   const baselines = new Map()
   const followers = new Map()
   const listings = await channelListings(channels, cacheDir, cfg.channelSample + cfg.skipNewest)
@@ -304,9 +376,16 @@ async function search(cfgFile) {
   }
 
   route.client?.close()
-  const apiPart = route.channelsApi || route.detailsApi ? `YouTube API for ${route.channelsApi} channels and ${route.detailsApi} videos (${route.client.calls} units)` : ''
+  const apiPart = route.channelsApi || route.detailsApi ? `YouTube API for ${route.channelsApi} channels and ${route.detailsApi} videos (${route.client.units} units)` : route.client?.units ? `YouTube API ${route.client.units} units` : ''
+  const nq = cfg.queries.length
+  const searchPart = !route.searchApi
+    ? 'searches by yt-dlp'
+    : route.searchApi === nq
+      ? `searches by the YouTube API for ${route.searchApi} of ${nq} queries because yt-dlp was refused (100 units each)`
+      : `searches by yt-dlp for ${nq - route.searchApi} queries and by the YouTube API for ${route.searchApi} of ${nq} because yt-dlp was refused (100 units each)`
+  const extra = [route.searchSkipped ? `search by the YouTube API skipped: ${route.searchSkipped}` : '', route.filled ? `filled ${route.filled} view counts from the YouTube API` : ''].filter(Boolean)
   const dlpPart = route.channelsYtdlp || route.detailsYtdlp ? `yt-dlp for ${route.channelsYtdlp} channels and ${route.detailsYtdlp} videos${route.why ? ` because ${route.why}` : ''}` : ''
-  console.log(`yt outliers: data path: searches by yt-dlp; ${[apiPart, dlpPart].filter(Boolean).join('; ') || 'everything came from the cache'}`)
+  console.log(`yt outliers: data path: ${[searchPart, ...extra, apiPart, dlpPart].filter(Boolean).join('; ') || 'everything came from the cache'}`)
 
   const ok = cfg.thumbs ? sheet(ranked, thumbsDir, path.join(out, 'sheet.png')) : false
   write(out, ranked, { date: today(), cfg, searches: cfg.queries.length, hits: hits.length, channels: channels.length, sheet: ok })
@@ -352,9 +431,9 @@ function titles(dir, out) {
   console.log(`yt outliers: ${result.n} unique titles from ${folders} searches, written to ${out}`)
 }
 
-const USAGE = 'usage: yt outliers search <config.json> | yt outliers early <out dir> <channel url>... [--first 20] | yt outliers titles <finder dir> <out.md>'
+const USAGE = 'usage: yt outliers search <config.json> [--no-api] | yt outliers early <out dir> <channel url>... [--first 20] | yt outliers titles <finder dir> <out.md>'
 const args = process.argv.slice(2)
-if (args[0] === 'search' && args[1]) await search(path.resolve(args[1]))
+if (args[0] === 'search' && args[1] && !args[1].startsWith('--')) await search(path.resolve(args[1]), { noApi: args.includes('--no-api') })
 else if (args[0] === 'early' && args[1] && args[2]) {
   const ni = args.indexOf('--first')
   const n = ni > 0 ? Number(args[ni + 1]) : 20

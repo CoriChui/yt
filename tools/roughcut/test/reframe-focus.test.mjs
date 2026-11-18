@@ -78,7 +78,7 @@ test('the report line and the window still', () => {
   const a = windowStillArgs('/f.jpg', [{ x: 1, y: 2, w: 30, h: 40 }, { x: 5, y: 2, w: 30, h: 40 }], '/o.png')
   assert.match(a.join(' '), /drawbox=x=1:y=2:w=30:h=40:color=0x3ad6ff:t=6,drawbox=x=5:y=2:w=30:h=40:color=0x3ad6ff:t=3/)
   assert.equal(a.at(-1), '/o.png')
-  assert.equal(a[a.indexOf('-threads') + 1], '6', 'the window still caps ffmpeg at 6 threads')
+  assert.equal(a[a.indexOf('-threads') + 1], '8', 'the window still caps ffmpeg at 8 threads')
 })
 
 // the landscape fixture of focus-plan.test.mjs; its shots.json must be what it was before reframes existed

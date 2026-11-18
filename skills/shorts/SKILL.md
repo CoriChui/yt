@@ -36,19 +36,19 @@ Read the channel's voice file first: `yt channel path voice` prints `voice.md` (
    - Designed shots are redrawn from their data, never ported from the long video. Card and Lines are not offered.
    - Footage may reach past the long cut's seconds into a real recording of the same moment, in real order, with `reach: { "moment": "<one line>" }` on the beat.
 
-4. **The motion list.** Write `shorts/<name>/motion.json`: one `Short` shot, its pieces per beat with times from the beat's start, and the key phrases as `type` lines. The look comes from `shorts.style`. Run `yt cut focus shorts/<name>/cut.json` first so every footage beat has its vertical render. `yt build` then renders the Short scene itself (the `short-render` step, once per build, kept when current); to make or refresh it alone: `yt motion render shorts/<name>/motion.json --only <shot name>`.
+4. **The motion list.** Start a fresh motion designer agent (`yt:motion-designer`) to write `shorts/<name>/motion.json`: one `Short` shot, its pieces per beat with times from the beat's start, and the key phrases as `type` lines. The look comes from `shorts.style`. Run `yt cut focus shorts/<name>/cut.json` first so every footage beat has its vertical render. `yt build` then renders the Short scene itself (the `short-render` step, once per build, kept when current); to make or refresh it alone: `yt motion render shorts/<name>/motion.json --only <shot name>`.
 
 5. **Self-checks, before the owner sees anything.**
    - `yt cut lint shorts/<name>/cut.json` with no errors.
    - `yt build shorts/<name>/cut.json` for the draft render (the Short scene first, then the preview that plays it) and the Shorts QA rules. QA flags a missing or stale Short render (`shorts-render`). Read every warning, fix or explain it.
    - `yt cut qa shorts/<name>/cut.json --final` for the privacy pass. Its leak scan reads every frame the picture changes in, which is more than the 3 to 4 frames a second this step needs.
-   - Your own read of one still a second, cut from the preview in the Short's output folder (`ffmpeg -threads 6 -i <preview> -vf fps=1 <tmp>/s%03d.png`, under `taskpolicy -c background`). Check: every word is backed by the record, the hook claims no more than the record, no tiny subject in a big box, the built thing is the last thing seen.
+   - Your own read of one still a second, cut from the preview in the Short's output folder (`ffmpeg -threads 8 -i <preview> -vf fps=1 <tmp>/s%03d.png`, under `taskpolicy -c utility`). Check: every word is backed by the record, the hook claims no more than the record, no tiny subject in a big box, the built thing is the last thing seen.
 
 6. **The storyboard.** `yt cut strip shorts/<name>/cut.json` writes `strip.png` (stills at 0, 0.5, 1, 2, 4 and 8 s plus the middle of each beat) and `strip.txt` in the Short's output folder. Put the strip beside the beat list, in timeline times, with each beat's piece, source and fact. A strip that reads as a card with a caption goes back to step 3 before the owner sees it. Then the storyboard gate (gate 4).
 
 7. **The phone look check and Resolve, after the owner's yes.** `yt cut review --copy shorts/<name>/cut.json` writes `review.mp4`, the full render at a constant 12 Mbps. The owner watches it on their phone (gate 6) for the first Short of the video and for any Short with a layout they have not seen. Then `yt build shorts/<name>/cut.json --resolve`, and name the timeline to open (gate 7).
 
-Heavy steps (the build, the strip, the review copy, the stills) wait while OBS records. Check `yt rec status` first, one heavy job at a time.
+Heavy steps (the build, the strip, the review copy, the stills) wait while OBS records. Check `yt rec status` first. At most two heavy jobs at once, and one render.
 
 ## Owner gates for Shorts
 
@@ -60,7 +60,7 @@ In order. Each needs a named yes, recorded with the owner's words.
 4. Each Short's storyboard: the strip and the beat list of step 6.
 5. The hook takes, in the booth.
 6. The look check on the phone: `review.mp4` of step 7. Art call: the entrance, the type sizes, the word slot, the colours.
-7. Each Short's timeline in Resolve. Notes go through the usual editor round (`/yt:build`).
+7. Each Short's timeline in Resolve. Notes go through the usual round (`/yt:build`): the editor for the cut, the motion designer for the motion.
 8. Packaging per Short: title, Reels caption, tags, question, cover.
 9. Posting, by the owner, after the long video is public.
 

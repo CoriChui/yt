@@ -82,17 +82,19 @@ Only the last 4 characters of each id are shown. Run the login again and pick th
 
 ## Quota
 
-Both channels spend from one Google Cloud project. The Data API gives that project 10,000 units a day, counted from midnight Pacific time. The numbers live here:
+The Data API gives each Google Cloud project 10,000 units a day, counted from midnight Pacific time. Each project is counted on its own. A channel's API key item in the Keychain names its project, so channels that use the same key item are one project and share one count.
 
-- `youtube.projectQuota` in `config/defaults.json`: 10000, the project's units a day.
-- `youtube.reserve` in `config/defaults.json`: 2000, units kept back for the owner by hand and for retries.
-- `channel.quota` in `channels/<id>/config.json`: the channel's share. Agent Devlog 5000, story 3000.
+- `youtube.projectQuota` in `config/defaults.json`: 10000, the units a day one project has. There is no reserve.
+- `channel.quota` in `channels/<id>/config.json`: the most units a day this channel may bring its project to. Agent Devlog 10000, story 10000.
+- `channel.keychain.youtube.key` in `channels/<id>/config.json` (optional, `{ "service", "account" }`): the channel's own API key item, which is how it gets its own project. Without it the channel uses the shared key item `youtube-api-key` (account `agentdevlog`).
 
-The shares plus the reserve must fit in the project quota. Today that is 5000 + 3000 + 2000 = 10000. `yt doctor` fails the `quota-shares` check when the sum is over. To give one channel more, lower the other share or the reserve, then run `yt doctor`.
+Today story has no key item of its own, so it shares Agent Devlog's project and `yt doctor` warns on `quota-shares`. When the story channel has its own Google account and project, put its key in the Keychain, add `channel.keychain.youtube.key` to its config, and the warning goes away. Each project then has 10,000.
 
-The scout turns the share into its daily budget. A channel other than Agent Devlog uses its `channel.quota` as `YT_DAILY_BUDGET`. A `YT_DAILY_BUDGET` line in its `channel.env` wins over that. Agent Devlog keeps `YT_DAILY_BUDGET` from `scout/.env`, and 5000 when it is not set.
+One count per project. The `yt youtube` tools and the scout both write one line per call to `~/Library/Caches/yt/youtube/quota/<project>/<Pacific day>.jsonl`, and both add up that file before a call. So neither can push the project over its limit, whoever spent first. A `yt youtube` call that would pass the channel's quota is refused before it is sent. The scout turns `channel.quota` into its daily budget, and searches stop 500 units early so cheap reads always fit. The scout also keeps its own `quota_log`.
 
-To raise the project quota itself, ask Google in the Cloud console (APIs & Services, YouTube Data API v3, Quotas). Change `youtube.projectQuota` only after Google has agreed.
+`YT_DAILY_BUDGET` in the environment or in a `channel.env` still wins over `channel.quota`. A `YT_DAILY_BUDGET` line left in `scout/.env` keeps Agent Devlog at that number, so delete the line to use the 10000 from its config.
+
+To raise a project's quota itself, ask Google in the Cloud console (APIs & Services, YouTube Data API v3, Quotas). Change `youtube.projectQuota` only after Google has agreed.
 
 ## Check the state
 

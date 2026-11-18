@@ -23,7 +23,7 @@
 #   REHEARSAL_SCOUT_DATA   <repo main checkout>/scout/data      REHEARSAL_SCOUT_ENV  <main checkout>/scout/.env
 #   REHEARSAL_MOVIES       ~/Movies/yt (ideas/, brand/, packaging-ledger.jsonl under it)
 #   REHEARSAL_RANKS        $REHEARSAL_MOVIES/measure-ranks.jsonl
-# Run it under: taskpolicy -c background scripts/channel-rehearsal.sh <scratch-dir>
+# Run it under: taskpolicy -c utility scripts/channel-rehearsal.sh <scratch-dir>
 set -euo pipefail
 
 die() { echo "channel-rehearsal: $*" >&2; exit 2; }
