@@ -96,9 +96,9 @@ export function runChannel(argv, { cwd = process.cwd(), env = process.env, home 
         else out('nothing to migrate')
         return 0
       }
-      for (const line of describePlan(plan).filter(l => !l.startsWith('would ') && !l.startsWith('empty SQLite side files'))) out(line)
+      for (const line of describePlan(plan).filter(l => !l.startsWith('would ') && !l.startsWith('SQLite side files'))) out(line)
       const r = applyMigration(plan, { log: out, ...migrate })
-      if (r.sideFiles?.length) out(`left beside the old db: ${r.sideFiles.join(', ')} (empty SQLite side files from the old db, safe to remove by hand)`)
+      if (r.sideFiles?.length) out(`left beside the old db: ${r.sideFiles.join(', ')} (SQLite side files from the old db, no rows in them, safe to remove by hand)`)
       out(`done: ${r.moved} ${r.moved === 1 ? 'move' : 'moves'}. The backup is at ${r.backup}`)
       return 0
     }

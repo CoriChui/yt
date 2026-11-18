@@ -242,7 +242,7 @@ export function describePlan(plan) {
   else if (e.status === 'done') lines.push(`already moved: ${ENV_KEYS.join(', ')} to ${e.to}`)
   else if (e.status === 'leftover') lines.push(`left over: ${keys} in ${e.from} (${e.to} has the same values; comment the lines out by hand)`)
   else lines.push(`conflict: ${e.to} already sets ${keys} to a different value`)
-  if (plan.sideFiles?.length) lines.push(`empty SQLite side files beside the old db, not moved: ${plan.sideFiles.join(', ')} (safe to remove by hand after the move)`)
+  if (plan.sideFiles?.length) lines.push(`SQLite side files beside the old db, not moved: ${plan.sideFiles.join(', ')} (no rows in them, safe to remove by hand after the move)`)
   for (const l of plan.leftovers) lines.push(`left over: ${l} (an old copy a remove could not finish; remove it by hand after a look)`)
   for (const p of plan.problems) lines.push(`refused: ${p}`)
   return lines
@@ -307,17 +307,24 @@ export function dbOpenHandles({ dirs, run = runQuiet, exists = existsSync }) {
 }
 
 /** SQLite side files beside the old db that hold no rows and are not moved: every -shm, and a -wal or -journal of 0 bytes. */
-export function emptySideFiles(dir) {
+export function emptySideFiles(dir, stat = statSync) {
   const out = []
   for (const side of ['-wal', '-shm', '-journal']) {
     const f = join(dir, `scout.db${side}`)
-    try {
-      if (side === '-shm' || statSync(f).size === 0) out.push(f)
-    } catch {
-      // not there
-    }
+    const size = sizeIfThere(f, stat)
+    if (size !== null && (side === '-shm' || size === 0)) out.push(f)
   }
   return out
+}
+
+/** A file's size, or null when it is not there (or vanished since it was looked for). Other errors throw. */
+export function sizeIfThere(f, stat = statSync) {
+  try {
+    return stat(f).size
+  } catch (e) {
+    if (e.code === 'ENOENT') return null
+    throw e
+  }
 }
 
 function nearestDir(p) {
@@ -370,7 +377,7 @@ export function applyMigration(plan, {
     for (const dir of [scoutData.from, scoutData.to]) {
       for (const side of ['-wal', '-journal']) {
         const f = join(dir, `scout.db${side}`)
-        if (existsSync(f) && statSync(f).size > 0) return `${f} is there, so a scout may be writing the db`
+        if ((sizeIfThere(f) ?? 0) > 0) return `${f} is there, so a scout may be writing the db`
       }
     }
     let holders

@@ -10,7 +10,7 @@ import { test } from 'node:test'
 import { FOUNDATION_ROOT } from '../../core/lib/foundation.mjs'
 import { channelPaths } from '../../core/lib/channel.mjs'
 import { loadChannelConfig } from '../../core/lib/project.mjs'
-import { MigrateError, applyMigration, planMigration, scoutProcesses, sqliteIntegrity } from '../lib/migrate.mjs'
+import { MigrateError, applyMigration, emptySideFiles, planMigration, scoutProcesses, sizeIfThere, sqliteIntegrity } from '../lib/migrate.mjs'
 import { runChannel } from '../channel.mjs'
 
 const OWN = 'UCzzSECRETownid0000'
@@ -594,4 +594,12 @@ test('the dry run names the empty side file', () => {
   const line = out.find((l) => l.includes('scout.db-wal'))
   assert.ok(line, out.join('\n'))
   assert.ok(line.includes('scout.db-shm') && /not moved/.test(line), line)
+})
+
+test('a side file that vanishes between the look and the stat counts as not there', () => {
+  const gone = () => { throw Object.assign(new Error('gone'), { code: 'ENOENT' }) }
+  assert.equal(sizeIfThere('/x/scout.db-wal', gone), null)
+  assert.deepEqual(emptySideFiles('/x', gone), [])
+  const denied = () => { throw Object.assign(new Error('no'), { code: 'EACCES' }) }
+  assert.throws(() => sizeIfThere('/x/scout.db-wal', denied), /no/)
 })
