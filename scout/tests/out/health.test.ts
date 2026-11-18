@@ -50,6 +50,6 @@ describe('healthAlertText', () => {
 describe('healthLine', () => {
   it('summarises the last pass and quota', () => {
     const at = pass(0, OK);
-    expect(healthLine(at)).toBe('collectors 2/3 ok · YouTube 0/5,000 units');
+    expect(healthLine(at)).toBe('collectors 2/3 ok · YouTube 0/10,000 units');
   });
 });

@@ -432,17 +432,27 @@ test('checkGuideVoice: no environment, an environment without mlx-audio, and a g
   assert.equal(checkGuideVoice(py, { exists: () => true, canImport: () => true }).level, 'ok')
 })
 
-test('quota-shares passes at the real numbers and fails when the shares plus the reserve go over the project quota', () => {
-  const y = { projectQuota: 10000, reserve: 2000 }
-  const ok = checkQuotaShares(y, [{ id: 'agent-devlog', quota: 5000 }, { id: 'story', quota: 3000 }])
-  assert.equal(ok.level, 'ok')
-  const over = checkQuotaShares(y, [{ id: 'agent-devlog', quota: 5000 }, { id: 'story', quota: 3000 }, { id: 'third', quota: 1 }])
-  assert.equal(over.level, 'fail')
-  assert.match(over.detail, /10001/)
-  assert.match(over.detail, /10000/)
-  assert.ok(over.fix)
-  const five = checkQuotaShares(y, [{ id: 'a', quota: 5000 }, { id: 'b', quota: 3000 }, { id: 'c', quota: 2000 }, { id: 'd', quota: 1 }])
-  assert.equal(five.level, 'fail')
+test('quota-shares checks each Google Cloud project on its own: no reserve, each project has the whole project quota', () => {
+  const y = { projectQuota: 10000 }
+  const own = checkQuotaShares(y, [{ id: 'agent-devlog', quota: 10000, project: 'k.agentdevlog' }, { id: 'story', quota: 10000, project: 'k.story' }])
+  assert.equal(own.level, 'ok')
+  assert.match(own.detail, /k\.agentdevlog: agent-devlog 10000/)
+  assert.match(own.detail, /k\.story: story 10000/)
+  const split = checkQuotaShares(y, [{ id: 'a', quota: 6000, project: 'p' }, { id: 'b', quota: 4000, project: 'p' }])
+  assert.equal(split.level, 'ok')
+  assert.match(split.detail, /a 6000 \+ b 4000 = 10000/)
+})
+
+test('quota-shares warns when channels on one project add up to more than it has, and fails when one channel alone is over', () => {
+  const y = { projectQuota: 10000 }
+  const shared = checkQuotaShares(y, [{ id: 'agent-devlog', quota: 10000, project: 'k' }, { id: 'story', quota: 10000, project: 'k' }])
+  assert.equal(shared.level, 'warn')
+  assert.match(shared.detail, /20000/)
+  assert.match(shared.detail, /10000/)
+  assert.match(shared.fix, /channel\.keychain\.youtube\.key/)
+  const alone = checkQuotaShares(y, [{ id: 'a', quota: 10001, project: 'p' }])
+  assert.equal(alone.level, 'fail')
+  assert.ok(alone.fix)
 })
 
 test('channel-signin warns for each channel that is not signed in, never fails', () => {

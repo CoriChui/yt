@@ -18,6 +18,7 @@ import { between, fr, pos, W, H } from '../_shorts/html.mjs'
 import { spineHtml } from '../_shorts/spine.mjs'
 import { standInHtml } from '../_shorts/standin.mjs'
 import { typeHtml } from '../_shorts/type.mjs'
+import { FF_THREADS, HEAVY_QOS } from '../../lib/heavy.mjs'
 
 const even = (v) => Math.max(2, 2 * Math.round(v / 2))
 const heroSpec = (h) => (typeof h === 'string' ? { box: h } : { box: 'full', ...(h ?? {}) })
@@ -79,8 +80,8 @@ function prepareHero(p, props, ctx, scale) {
   const dir = path.join(ctx.scratch, 'heroes', String(p.beat))
   fs.mkdirSync(dir, { recursive: true })
   const count = Math.max(1, Math.round(p.dur * ctx.fps))
-  const args = ['-v', 'error', '-y', '-i', file, '-an', '-vf', vf, '-frames:v', String(count), '-start_number', '0', '-threads', '6', path.join(dir, 'f%05d.png')]
-  const r = process.platform === 'darwin' ? spawnSync('taskpolicy', ['-c', 'background', 'ffmpeg', ...args], { encoding: 'utf8' }) : spawnSync('ffmpeg', args, { encoding: 'utf8' })
+  const args = ['-v', 'error', '-y', '-i', file, '-an', '-vf', vf, '-frames:v', String(count), '-start_number', '0', '-threads', String(FF_THREADS), path.join(dir, 'f%05d.png')]
+  const r = process.platform === 'darwin' ? spawnSync('taskpolicy', ['-c', HEAVY_QOS, 'ffmpeg', ...args], { encoding: 'utf8' }) : spawnSync('ffmpeg', args, { encoding: 'utf8' })
   if (r.status !== 0) throw new Error(`beat ${p.beat}: could not cut its hero frames: ${String(r.stderr).trim().split('\n')[0]}`)
   const names = fs.readdirSync(dir).filter((f) => /^f\d{5}\.png$/.test(f)).sort()
   if (!names.length) throw new Error(`beat ${p.beat}: no hero frames in ${path.basename(file)}`)

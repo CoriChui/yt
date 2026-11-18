@@ -42,7 +42,7 @@ Owner gates are marked GATE. The owner is the only one who passes one.
 ### 6. Paper edit and cut
 - Commands: `/yt:build` (`commands/build.md`), `/yt:paper-edit`, `/yt:memes` (owner's yes is `--apply`), `/yt:music`, `/yt:sfx`.
 - Tools: `yt build` runs, in order (`tools/roughcut/build.mjs` `buildSteps`): `yt cut lint`, `yt cut story`, `yt cut coverage`, `yt cut verify`, `yt cut honesty`, `yt cut focus`, captions, `yt audio picture`, `yt audio times`, `yt cut timeline`, `yt cut preview`, `yt cut qa --gate`, then `--resolve` import.
-- Agents: `yt:editor` (changes `cut.json`), `yt:critic` (cold read, `yt critic add`), `yt:video-qa` (gate and glitch reports).
+- Agents: `yt:editor` (changes `cut.json`), `yt:critic` (cold read, `yt critic add`), `yt:video-qa` (gate and glitch reports), `yt:sound-designer` (proposes music and effects, never picks).
 - Skills: `story-principles` (with `rubric.md`, `cold-viewer.md`), `video-qa`.
 - Owner judges on the Resolve timeline. GATE inside: `yt build --final` refuses a cut without a current storyboard approval.
 

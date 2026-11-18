@@ -94,7 +94,7 @@ for (const n of PROCEDURES) {
 }
 
 const agentsDir = join(FOUNDATION_ROOT, 'agents')
-for (const name of ['editor', 'video-qa', 'critic', 'motion-designer']) {
+for (const name of ['editor', 'video-qa', 'critic', 'motion-designer', 'sound-designer']) {
   test(`agents/${name} has a name and a description and no hooks or permission fields`, () => {
     const text = readFileSync(join(agentsDir, `${name}.md`), 'utf8')
     const fm = frontmatter(text)
@@ -122,4 +122,13 @@ test('story-principles says connectives 15 is a floor and thumbnails carry 3 to 
   assert.match(t, /15 .*floor/)
   assert.match(t, /Thumbnails: 3 to 5 words/)
   assert.doesNotMatch(t, /3 to 6 words/)
+})
+
+test('music and sfx launch the sound-designer agent and never pick', () => {
+  for (const n of ['music', 'sfx']) {
+    const t = readFileSync(join(FOUNDATION_ROOT, 'skills', n, 'SKILL.md'), 'utf8')
+    assert.match(t, /yt:sound-designer/)
+  }
+  const a = readFileSync(join(agentsDir, 'sound-designer.md'), 'utf8')
+  assert.match(a, /Never write `cut\.json`/)
 })

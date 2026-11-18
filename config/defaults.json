@@ -1,7 +1,7 @@
 {
   "paths": { "outputBase": "~/Movies/yt", "cacheDir": "~/Library/Caches/yt", "raw": ["raw", "casts", "voice"] },
   "scout": { "root": "scout", "db": "data/scout.db", "fixture": null },
-  "youtube": { "projectQuota": 10000, "reserve": 2000, "why": { "projectQuota": "the daily units of the one Google Cloud project all channels share", "reserve": "units kept back for the owner by hand and for retries, so no channel spends the whole project" } },
+  "youtube": { "projectQuota": 10000, "why": { "projectQuota": "the daily Data API units of one Google Cloud project; each project is counted on its own, and a channel's API key item names its project" } },
   "outliers": { "perQuery": 20, "channelSample": 30, "skipNewest": 5, "minViews": 20000, "minDurationSec": 180, "maxFollowers": 5000000, "top": 40, "thumbs": true },
   "hook": {
     "provisional": true,

@@ -42,13 +42,13 @@ Read the channel's voice file first: `yt channel path voice` prints `voice.md` (
    - `yt cut lint shorts/<name>/cut.json` with no errors.
    - `yt build shorts/<name>/cut.json` for the draft render (the Short scene first, then the preview that plays it) and the Shorts QA rules. QA flags a missing or stale Short render (`shorts-render`). Read every warning, fix or explain it.
    - `yt cut qa shorts/<name>/cut.json --final` for the privacy pass. Its leak scan reads every frame the picture changes in, which is more than the 3 to 4 frames a second this step needs.
-   - Your own read of one still a second, cut from the preview in the Short's output folder (`ffmpeg -threads 6 -i <preview> -vf fps=1 <tmp>/s%03d.png`, under `taskpolicy -c background`). Check: every word is backed by the record, the hook claims no more than the record, no tiny subject in a big box, the built thing is the last thing seen.
+   - Your own read of one still a second, cut from the preview in the Short's output folder (`ffmpeg -threads 8 -i <preview> -vf fps=1 <tmp>/s%03d.png`, under `taskpolicy -c utility`). Check: every word is backed by the record, the hook claims no more than the record, no tiny subject in a big box, the built thing is the last thing seen.
 
 6. **The storyboard.** `yt cut strip shorts/<name>/cut.json` writes `strip.png` (stills at 0, 0.5, 1, 2, 4 and 8 s plus the middle of each beat) and `strip.txt` in the Short's output folder. Put the strip beside the beat list, in timeline times, with each beat's piece, source and fact. A strip that reads as a card with a caption goes back to step 3 before the owner sees it. Then the storyboard gate (gate 4).
 
 7. **The phone look check and Resolve, after the owner's yes.** `yt cut review --copy shorts/<name>/cut.json` writes `review.mp4`, the full render at a constant 12 Mbps. The owner watches it on their phone (gate 6) for the first Short of the video and for any Short with a layout they have not seen. Then `yt build shorts/<name>/cut.json --resolve`, and name the timeline to open (gate 7).
 
-Heavy steps (the build, the strip, the review copy, the stills) wait while OBS records. Check `yt rec status` first, one heavy job at a time.
+Heavy steps (the build, the strip, the review copy, the stills) wait while OBS records. Check `yt rec status` first. At most two heavy jobs at once, and one render.
 
 ## Owner gates for Shorts
 

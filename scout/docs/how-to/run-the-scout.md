@@ -10,10 +10,12 @@ keeps collecting and posts saved pitches to a Telegram forum topic.
 2. Create `.env` from `.env.example`. Secrets do not go in it: the API key, the Telegram token and the OAuth client
    live in the Keychain (see "Secrets and the scout" in `docs/how-to/use-the-youtube-api.md`). An env value still
    works but prints a warning, and `yt doctor` fails on it. You need:
-   - A YouTube Data API v3 key, in the Keychain item `youtube-api-key` (account `agentdevlog`). If it is the same key product-ideas uses, the
-     10,000 units/day pool is shared; this tool keeps its own spend under `YT_DAILY_BUDGET` (5,000).
-     Searches (100 units each: discovery and `just made`) stop 500 units early, so the cheap watchlist
-     calls always fit. `just idea-gather` also spends about 225 units a gather on channel and video
+   - A YouTube Data API v3 key, in the Keychain item `youtube-api-key` (account `agentdevlog`). The channel's daily budget is its
+     `channel.quota` (10,000 for Agent Devlog), or `YT_DAILY_BUDGET` when that is set. The guard counts the whole Google Cloud
+     project's spend that day (the ledger the `yt youtube` tools also write to), not only the scout's own.
+     Searches (100 units each) stop 500 units early, so the cheap watchlist calls always fit. Discovery,
+     `seed-channels` and the topic search (`just made`) try yt-dlp first and fill dates and views with `videos.list` (1 unit
+     per 50 videos); `search.list` runs only when yt-dlp is refused twice and the budget has room. `just idea-gather` also spends about 225 units a gather on channel and video
      lookups, through the same counter.
    - `OUTLIER_FINDER`: the outlier finder `just find-outliers` runs, as a path or a command
      (`yt outliers`). There is no default.

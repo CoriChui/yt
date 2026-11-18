@@ -2,9 +2,10 @@
 // design videos and skips every video already in seen-videos.tsv, then adds the new ones to it.
 // Usage: node api-pass.mjs <out.json> <queries.json> [pass-name]
 //   queries.json is a list of [language, query] pairs. Each search costs 100 quota units.
-// The key is read from the Keychain into memory only. Every call is logged in the scout's quota_log.
+// The key is read from the Keychain into memory only. Every call is logged in the scout's quota_log and in the project's shared quota ledger.
 import { execFileSync } from 'node:child_process'
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs'
+import { addUnits, ledgerDir, projectId } from '../../../tools/youtube/lib/quota.mjs'
 
 const HERE = new URL('.', import.meta.url).pathname
 const DB = HERE + '../../../scout/data/scout.db'
@@ -17,7 +18,9 @@ const SEEN = new Set(readFileSync(SEEN_FILE, 'utf8').split('\n').slice(1).map(l 
 const PASS = process.argv[4] ?? 'api-pass'
 
 const pacificDay = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(new Date())
+const LEDGER = ledgerDir(projectId({ service: 'youtube-api-key', account: 'agentdevlog' })) // the project's shared count, the same one the scout and yt youtube add to
 function logQuota(method, units) {
+  addUnits(LEDGER, method, units)
   execFileSync('sqlite3', [DB, `insert into quota_log(at,pacific_day,method,units) values('${new Date().toISOString()}','${pacificDay()}','${method}',${units})`])
 }
 let spent = 0

@@ -31,6 +31,7 @@ import { coverOf, inkSpan, paneOf, regionOf, snapToInk } from './lib/ink.mjs';
 import { ocrBoxes, ocrVersion } from './lib/ocr.mjs';
 import { beatWhere, parseTime, timelineStarts } from './lib/timeline.mjs';
 import { leakWords as readLeakWords } from './verify.mjs';
+import { FF_THREADS } from '../core/lib/ffthreads.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 // seconds between OCR samples
@@ -308,7 +309,7 @@ export function reframeLine(r) {
 /** ffmpeg args that draw each window (clip pixels) on a frame: the first 6 px wide, later ones 3 px, in the accent colour. */
 export function windowStillArgs(frameJpg, windows, out) {
   const boxes = windows.map((w, i) => `drawbox=x=${Math.round(w.x)}:y=${Math.round(w.y)}:w=${Math.round(w.w)}:h=${Math.round(w.h)}:color=0x3ad6ff:t=${i ? 3 : 6}`).join(',');
-  return ['-v', 'error', '-y', '-threads', '6', '-i', frameJpg, '-vf', boxes, '-frames:v', '1', out];
+  return ['-v', 'error', '-y', '-threads', String(FF_THREADS), '-i', frameJpg, '-vf', boxes, '-frames:v', '1', out];
 }
 
 /**
