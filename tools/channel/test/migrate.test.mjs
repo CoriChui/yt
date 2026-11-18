@@ -18,6 +18,7 @@ const THREAD = '987654321'
 const ENV = `# scout settings\nYOUTUBE_API_KEY_SERVICE=kc-item\nOWN_CHANNEL_ID=${OWN}\nYT_DAILY_BUDGET=5000\nexport TELEGRAM_THREAD_ID="${THREAD}"\nTZ=UTC\n`
 const NOW = new Date(2026, 10, 18, 9, 5)
 const idle = () => []
+const noHandles = () => []
 
 /** A small real SQLite db in WAL mode, closed cleanly (no -wal left), made in a child so the test output stays quiet. */
 function makeDb(file) {
@@ -84,7 +85,7 @@ function snapshot(...roots) {
 }
 
 const plan = (w, opts = {}) => planMigration('agent-devlog', { config: w.config, foundationRoot: w.fr, home: w.home, ...opts })
-const apply = (p, opts = {}) => applyMigration(p, { now: NOW, scoutRunning: idle, log: () => {}, ...opts })
+const apply = (p, opts = {}) => applyMigration(p, { now: NOW, scoutRunning: idle, openHandles: noHandles, log: () => {}, ...opts })
 
 test('the dry run lists six moves with sizes and the env key names, and writes nothing', () => {
   const w = world()
@@ -367,7 +368,7 @@ test('scoutProcesses: pids holding the db open, plus scout runs whose folder is 
 test('the CLI apply prints each step and the backup, and a refusal is one error line with exit 1', () => {
   const w = world()
   const out = [], err = []
-  const deps = { home: w.home, foundationRoot: w.fr, cwd: w.home, env: {}, migrate: { now: NOW, scoutRunning: idle }, out: (s) => out.push(s), err: (s) => err.push(s) }
+  const deps = { home: w.home, foundationRoot: w.fr, cwd: w.home, env: {}, migrate: { now: NOW, scoutRunning: idle, openHandles: noHandles }, out: (s) => out.push(s), err: (s) => err.push(s) }
   assert.equal(runChannel(['migrate', 'agent-devlog', '--apply'], deps), 0, err.join('\n'))
   assert.equal(out[0], `backup: ${join(w.base, '_backup', '2026-11-18-0905')}`)
   assert.equal(out.at(-1), `done: 6 moves. The backup is at ${join(w.base, '_backup', '2026-11-18-0905')}`)
@@ -527,4 +528,70 @@ test('a source holding a symlink, or one that is a symlink, refuses in the dry r
   symlinkSync(target, join(w2.base, 'brand'))
   p = plan(w2)
   assert.ok(p.problems.some((x) => x.includes(join(w2.base, 'brand')) && /symlink/.test(x)), p.problems.join('\n'))
+})
+
+// Fix: a scout that closed cleanly can leave a 0-byte -wal and a -shm. They hold no rows, so they must not block the move.
+const emptySides = (w) => {
+  writeFileSync(join(w.data, 'scout.db-wal'), '')
+  writeFileSync(join(w.data, 'scout.db-shm'), 'shm'.repeat(100))
+}
+
+test('an empty -wal beside the db does not block the migration', () => {
+  const w = world()
+  emptySides(w)
+  const bytes = readFileSync(join(w.data, 'scout.db'))
+  const r = apply(plan(w))
+  assert.deepEqual(readFileSync(join(w.newData, 'scout.db')), bytes)
+  assert.deepEqual(r.sideFiles, [join(w.data, 'scout.db-wal'), join(w.data, 'scout.db-shm')])
+  assert.ok(existsSync(join(w.data, 'scout.db-wal')))
+  assert.ok(existsSync(join(w.data, 'scout.db-shm')))
+  assert.equal(existsSync(join(w.newData, 'scout.db-wal')), false)
+  assert.equal(existsSync(join(w.data, 'scout.db')), false)
+  const out = []
+  const w2 = world()
+  emptySides(w2)
+  const deps = { home: w2.home, foundationRoot: w2.fr, cwd: w2.home, env: {}, migrate: { now: NOW, scoutRunning: idle, openHandles: noHandles }, out: (s) => out.push(s), err: (s) => out.push(`ERR ${s}`) }
+  assert.equal(runChannel(['migrate', 'agent-devlog', '--apply'], deps), 0, out.join('\n'))
+  const line = out.find((l) => l.startsWith('left beside the old db'))
+  assert.ok(line, out.join('\n'))
+  assert.ok(line.includes(join(w2.data, 'scout.db-wal')) && line.includes(join(w2.data, 'scout.db-shm')) && /safe to remove/.test(line), line)
+})
+
+test('a non-empty -wal or -journal still refuses', () => {
+  for (const side of ['-wal', '-journal']) {
+    const w = world()
+    writeFileSync(join(w.data, `scout.db${side}`), 'x')
+    const b = snapshot(w.fr, w.home)
+    assert.throws(() => apply(plan(w)), new RegExp(`scout\\.db${side} is there, so a scout may be writing the db`))
+    assert.deepEqual(snapshot(w.fr, w.home), b)
+  }
+})
+
+test('an open handle on the db refuses, whatever the process is called', () => {
+  const w = world()
+  const b = snapshot(w.fr, w.home)
+  assert.throws(() => apply(plan(w), { openHandles: () => ['5151'] }), /open.*5151/)
+  assert.deepEqual(snapshot(w.fr, w.home), b)
+  const w2 = world()
+  let calls = 0
+  assert.throws(() => apply(plan(w2), { openHandles: () => (++calls === 1 ? [] : ['6262']) }), /open.*6262.*nothing old was removed/i)
+  assert.equal(calls, 2)
+  assert.ok(existsSync(join(w2.data, 'scout.db')))
+})
+
+test('a failing open-handle check refuses with could not check', () => {
+  const w = world()
+  const b = snapshot(w.fr, w.home)
+  assert.throws(() => apply(plan(w), { openHandles: () => { throw new Error('lsof: command not found') } }), /could not check whether the db is open \(lsof: command not found\)/)
+  assert.deepEqual(snapshot(w.fr, w.home), b)
+})
+
+test('the dry run names the empty side file', () => {
+  const w = world()
+  emptySides(w)
+  const out = []
+  assert.equal(runChannel(['migrate', 'agent-devlog'], { home: w.home, foundationRoot: w.fr, cwd: w.home, env: {}, out: (s) => out.push(s), err: () => {} }), 0)
+  const line = out.find((l) => l.includes('scout.db-wal'))
+  assert.ok(line, out.join('\n'))
+  assert.ok(line.includes('scout.db-shm') && /not moved/.test(line), line)
 })

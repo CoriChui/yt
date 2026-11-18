@@ -16,7 +16,7 @@
 // complete new copy in place and an old copy the next run reports as left over; the next run never copies over it.
 // Env values are never printed: the plan holds key names only.
 import { execFileSync } from 'node:child_process'
-import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmdirSync, rmSync, statfsSync, writeFileSync } from 'node:fs'
+import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmdirSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
@@ -197,7 +197,9 @@ export function planMigration(id, { config, foundationRoot, stat = lstatSync } =
   const moves = specs.map((s) => planMove(s, stat, problems, leftovers))
   const env = planEnv(foundationRoot, problems)
   if (existsSync(join(dirname(env.to), '.channel.env.migrating'))) problems.push(`an earlier run left ${join(dirname(env.to), '.channel.env.migrating')}: look at it and remove it by hand`)
-  return { id, base: config.paths.outputBase, foundationRoot, moves, env, leftovers, problems }
+  const sd = moves.find((m) => m.key === 'scout-data')
+  const sideFiles = sd && sd.status === 'move' ? emptySideFiles(sd.from) : []
+  return { id, base: config.paths.outputBase, foundationRoot, moves, env, leftovers, problems, sideFiles }
 }
 
 /** YYYY-MM-DD-HHMM in local time. */
@@ -240,6 +242,7 @@ export function describePlan(plan) {
   else if (e.status === 'done') lines.push(`already moved: ${ENV_KEYS.join(', ')} to ${e.to}`)
   else if (e.status === 'leftover') lines.push(`left over: ${keys} in ${e.from} (${e.to} has the same values; comment the lines out by hand)`)
   else lines.push(`conflict: ${e.to} already sets ${keys} to a different value`)
+  if (plan.sideFiles?.length) lines.push(`empty SQLite side files beside the old db, not moved: ${plan.sideFiles.join(', ')} (safe to remove by hand after the move)`)
   for (const l of plan.leftovers) lines.push(`left over: ${l} (an old copy a remove could not finish; remove it by hand after a look)`)
   for (const p of plan.problems) lines.push(`refused: ${p}`)
   return lines
@@ -286,6 +289,37 @@ export function scoutProcesses({ dbs, scoutRoot, run = runQuiet, exists = exists
   return [...pids]
 }
 
+/**
+ * Process ids that have scout.db, its -wal or its -journal open at any of `dirs`, whatever the process is called. lsof
+ * exits 1 with nothing printed when no one does; any other failure throws, so the caller refuses rather than guessing.
+ */
+export function dbOpenHandles({ dirs, run = runQuiet, exists = existsSync }) {
+  const files = dirs.flatMap((d) => ['scout.db', 'scout.db-wal', 'scout.db-journal'].map((n) => join(d, n))).filter((f) => exists(f))
+  if (!files.length) return []
+  let text
+  try {
+    text = run('lsof', ['-t', '--', ...files])
+  } catch (e) {
+    if (e.status !== 1) throw e
+    text = e.stdout ?? ''
+  }
+  return [...new Set(String(text).split('\n').map((l) => l.trim()).filter(Boolean))]
+}
+
+/** SQLite side files beside the old db that hold no rows and are not moved: every -shm, and a -wal or -journal of 0 bytes. */
+export function emptySideFiles(dir) {
+  const out = []
+  for (const side of ['-wal', '-shm', '-journal']) {
+    const f = join(dir, `scout.db${side}`)
+    try {
+      if (side === '-shm' || statSync(f).size === 0) out.push(f)
+    } catch {
+      // not there
+    }
+  }
+  return out
+}
+
 function nearestDir(p) {
   let d = p
   while (!existsSync(d) && dirname(d) !== d) d = dirname(d)
@@ -303,10 +337,12 @@ const defaultFree = (p) => {
  * Runs a plan from planMigration: backup, copy, check, put in place, remove the old copies (see the top of this file).
  * Returns { backup, moved, leftovers }. Throws a MigrateError saying what failed and where the backup is. Everything that
  * touches the outside is injected for tests: copy(from, to), integrity(file), remove(path), rename(from, to),
- * scoutRunning() (process ids), freeBytes(path), log(line).
+ * scoutRunning() (process ids), openHandles() (process ids holding the db files open, whatever they are called),
+ * freeBytes(path), log(line).
  */
 export function applyMigration(plan, {
   now = new Date(), copy = defaultCopy, integrity = sqliteIntegrity, remove = defaultRemove, rename = renameSync, freeBytes = defaultFree, log = console.log,
+  openHandles = () => dbOpenHandles({ dirs: [join(plan.foundationRoot, 'scout', 'data'), join(plan.foundationRoot, 'scout', 'data', DEFAULT_CHANNEL)] }),
   scoutRunning = () => {
     const root = join(plan.foundationRoot, 'scout')
     return scoutProcesses({ dbs: [join(root, 'data', 'scout.db'), join(root, 'data', DEFAULT_CHANNEL, 'scout.db')], scoutRoot: existsSync(root) ? realpathSync(root) : root })
@@ -325,16 +361,25 @@ export function applyMigration(plan, {
     throw new MigrateError(`nothing to migrate: every move is done${left.length ? `; old copies left over: ${left.join(', ')} (remove them by hand after a look)` : ''}`)
   }
 
-  // Why the db may be in use right now, or null. A db with a write-ahead log or a rollback journal beside it may be
-  // mid-write: copying it, or removing the old one, could lose rows. Run before the copies and again before the removes.
+  // Why the db may be in use right now, or null. A db with a non-empty write-ahead log or rollback journal beside it may be
+  // mid-write: copying it, or removing the old one, could lose rows. A 0-byte one holds no rows (a closed scout leaves
+  // them), so it passes; a process holding any db file open does not, whatever it is called. Run before the copies and
+  // again before the removes.
   const scoutData = plan.moves.find((m) => m.key === 'scout-data')
   const busy = () => {
     for (const dir of [scoutData.from, scoutData.to]) {
       for (const side of ['-wal', '-journal']) {
         const f = join(dir, `scout.db${side}`)
-        if (existsSync(f)) return `${f} is there, so a scout may be writing the db`
+        if (existsSync(f) && statSync(f).size > 0) return `${f} is there, so a scout may be writing the db`
       }
     }
+    let holders
+    try {
+      holders = openHandles()
+    } catch (e) {
+      return `could not check whether the db is open (${e.message.split('\n')[0]})`
+    }
+    if (holders.length) return `a process has the db open (process ${holders.join(', ')})`
     let pids
     try {
       pids = scoutRunning()
@@ -532,5 +577,6 @@ export function applyMigration(plan, {
     }
   }
   if (failures.length) throw new MigrateError(`moved, but ${failures.join('; ')}. The backup is at ${backup}`)
-  return { backup, moved: todo.length + (envTodo ? 1 : 0), leftovers: plan.leftovers }
+  const sideFiles = committed.some((m) => m.key === 'scout-data') ? emptySideFiles(scoutData.from) : []
+  return { backup, moved: todo.length + (envTodo ? 1 : 0), leftovers: plan.leftovers, sideFiles }
 }
