@@ -170,7 +170,7 @@ test('#7 a marker voided after mining is dropped from moments.json on the next r
 })
 
 test('#8 the session window is never the agent\'s own terminal: yt session start opens a new one', () => {
-  const text = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'commands', 'record-prep.md'), 'utf8')
+  const text = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'skills', 'record-prep', 'SKILL.md'), 'utf8')
   assert.match(text, /`yt session start` opens its own terminal window/)
 })
 

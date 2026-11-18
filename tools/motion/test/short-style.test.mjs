@@ -34,7 +34,7 @@ test('a style names its problems: a face that is not embedded, a colour that is 
 test('the defaults hold no style; a Short asks for one in one sentence', () => {
   assert.equal(defaults.shorts.style, undefined)
   assert.throws(() => styleOf(defaults), (e) => e.message === NO_STYLE)
-  assert.equal(NO_STYLE, 'this video has no shorts.style; a Short takes its look from the video\'s own style. Run the style bakeoff (commands/shorts.md, step 2) and put the owner\'s pick in video.json shorts.style')
+  assert.equal(NO_STYLE, 'this video has no shorts.style; a Short takes its look from the video\'s own style. Run the style bakeoff (skills/shorts/SKILL.md, step 2) and put the owner\'s pick in video.json shorts.style')
   assert.equal(styleOf(withStyle(plainStyle())).name, 'plain (test fixture)')
   const bad = plainStyle()
   bad.palette.ink = 'red'

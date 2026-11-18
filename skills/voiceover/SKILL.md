@@ -1,8 +1,7 @@
 ---
 name: voiceover
-description: Take the owner's recorded voice from the script to the timeline. Writes the script and cue sheet, then cleans, shapes, levels, transcribes and checks the take, times the cut to it on the owner's yes, and makes the final captions. Run it in a video folder once the cut is locked.
+description: Takes the owner's recorded voice from the script to the timeline: the script and cue sheet, then clean, shape, level, transcribe, check, time the cut to it on the owner's yes, and the final captions. Use in a yt video folder once the cut is locked and the voice comes up.
 argument-hint: "[the take in voice/, when it is recorded]"
-disable-model-invocation: true
 ---
 
 # The voiceover

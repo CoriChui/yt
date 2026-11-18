@@ -41,6 +41,7 @@ import { fmtSource, fmtTimeline, previewSpans, timelineStarts } from './lib/time
 import { beatLoudness, readLoudness } from './lib/loudness.mjs';
 import * as xt from './lib/qa-extra.mjs';
 import { checkFocusProps, lateHighlights } from './lib/qa-focus.mjs';
+import { vendorNameException } from '../core/lib/vendor-exception.mjs';
 import { leakFrames, mergeRuns, scanLines, scanProps, textPatterns } from './lib/qa-leaks.mjs';
 import * as gl from './lib/qa-glyphs.mjs';
 import { isHf, lateElement, lateFootage, loudnessSteps, sameGraphic, shotStaggerSets } from './lib/qa-guards.mjs';
@@ -342,7 +343,8 @@ function leakScanSetup(config, root) {
   } catch {
     /* the pixel pass says the leak-words file is unreadable */
   }
-  return { patterns: textPatterns(config, { username, home: homedir, uid: process.getuid?.() ?? null }), leak, final: config.privacy?.finalScan ?? {} };
+  const allowVendorName = vendorNameException(root).on;
+  return { patterns: textPatterns(config, { username, home: homedir, uid: process.getuid?.() ?? null }, { allowVendorName }), leak, final: config.privacy?.finalScan ?? {} };
 }
 
 // the normal pass's rule for a kind it also finds, so the final scan does not say the same thing twice on a beat
@@ -1286,6 +1288,9 @@ export async function runQa(ctx, opts = {}) {
   const listWaivers = () => {
     for (const w of r.waiversChanged) console.log(`  waiver to re-check: ${w.where}: "${w.allow.join('", "')}" (${w.why}); ${w.reason}`);
   };
+  const vendorEx = vendorNameException(ctx.root);
+  if (vendorEx.on) console.log(`  ${vendorEx.note}`);
+  if (vendorEx.problem) console.log(`  ${vendorEx.problem}`);
   if (r.meta.finalScan) console.log(`  final leak scan: ${r.meta.finalScan.frames} frames read in ${r.meta.finalScan.sec} s`);
   if (opts.gate) {
     // the gate before a Resolve import: just what blocks it

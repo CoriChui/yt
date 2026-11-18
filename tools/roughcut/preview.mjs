@@ -42,12 +42,14 @@ import { slateFile } from './lib/slate.mjs';
 import { PREVIEW_CLOCK, cutStampOf, writeStamp } from './lib/stamp.mjs';
 import { PREVIEW_FPS, beatWhere, fmtTimeline, previewSpans, timelineStarts } from './lib/timeline.mjs';
 import { piecePlaces, voiceFile, voiceMixArgs, voicePlan } from './lib/voice-mix.mjs';
+import { capThreads } from '../core/lib/ffthreads.mjs';
 
 export { atempo };
 
 /** The label burned into a beat's part: its timeline time, scene and label. */
 export const previewLabel = (cut, i, starts) => `beat ${i + 1} at ${fmtTimeline(starts[i].start)}  ${[cut.beats[i].scene, cut.beats[i].label].filter(Boolean).join(' ')}`.slice(0, 90);
 
+export { capThreads };
 /** A Short's word-caption overlay (the one the timeline uses, same file and key), or null before yt audio captions made captions.json. */
 function shortCaptions({ root, config, file, sec, out }) {
   const json = shortCaptionsJson(path.resolve(root, expandHome(config.captions?.srt ?? 'captions.srt')));
@@ -149,7 +151,7 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
       const vgraph = ov === null ? `[0:v]${v}[v]` : `[0:v]${v}[b];[${ov}:v]scale=${width}:${h},fps=${PREVIEW_FPS},setpts=PTS-STARTPTS,format=yuva444p[o];[b][o]overlay=eof_action=pass:format=auto,format=yuv420p[v]`;
       args.push('-filter_complex', `${vgraph};${audio ? `[0:a]${atempo(speed)},${memeGain ? `volume=${Number(memeGain.toFixed(2))}dB,` : ''}aresample=48000,aformat=channel_layouts=stereo,apad,atrim=end_sample=${samples}[a]` : `[1:a]apad,atrim=end_sample=${samples}[a]`}`, '-map', '[v]', '-map', '[a]');
       args.push('-c:v', 'libx264', '-crf', '20', '-preset', 'veryfast', '-c:a', 'pcm_s16le', '-y', part);
-      run(args);
+      run(capThreads(args));
     }
     files.push(part);
   });
@@ -194,11 +196,11 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
   if (bed || cues || voice?.pieces.length) {
     const joined = path.join(parts, 'joined.mov');
     run(['-v', 'error', '-f', 'concat', '-safe', '0', '-i', listTxt, '-c', 'copy', '-y', joined]);
-    run(voiceMixArgs({
+    run(capThreads(voiceMixArgs({
       joined, voice: voice?.pieces.length ? voice.file : null, pieces: voice?.pieces ?? [], fps: cut.fps, previewStarts,
       timelineStarts: starts.map((s) => s.startFrame), duckDb: config.audio?.duckDb ?? 0, out: dest, bed: bed?.file ?? null, sfx: cues?.file ?? null, clipPoints,
-    }));
-  } else run(['-v', 'error', '-f', 'concat', '-safe', '0', '-i', listTxt, '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', '-y', dest]);
+    })));
+  } else run(capThreads(['-v', 'error', '-f', 'concat', '-safe', '0', '-i', listTxt, '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', '-y', dest]));
   // which cut list this was made from, and on which clock; yt cut qa refuses a preview whose stamp is not the cut list's now
   writeStamp(dest, cutStampOf({ raw, file: listFile, root }), { cut: listFile, clock: PREVIEW_CLOCK, voiceless, shortCaptions: short ? !!overlay : null });
   if (!voiceOverride) fs.rmSync(draftSide, { force: true });

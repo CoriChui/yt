@@ -21,7 +21,7 @@ Every look decision is the video's `shorts.style` in `video.json`: the face, its
 `config/defaults.json` has no style. Without one, `yt cut lint` on a Short (the first step of `yt build`) says so and stops:
 
 ```
-this video has no shorts.style; a Short takes its look from the video's own style. Run the style bakeoff (commands/shorts.md, step 2) and put the owner's pick in video.json shorts.style
+this video has no shorts.style; a Short takes its look from the video's own style. Run the style bakeoff (skills/shorts/SKILL.md, step 2) and put the owner's pick in video.json shorts.style
 ```
 
 A style comes from the video's own bakeoff and the owner's pick. A video reuses another video's style only on the owner's say.
@@ -81,7 +81,7 @@ The story check uses the Shorts thresholds from config (`shorts.story.thresholds
 
 ## Commands
 
-An agent drafts a Short with `/yt:shorts <name>` (`commands/shorts.md`): the beats and key phrases, the style bakeoff when the video has no `shorts.style`, one kit piece per beat, the motion list, the self-checks, the storyboard strip for the owner, then the phone look copy and the Resolve build after the owner's yes. It names the nine owner gates in order.
+An agent drafts a Short with `/yt:shorts <name>` (`skills/shorts/SKILL.md`): the beats and key phrases, the style bakeoff when the video has no `shorts.style`, one kit piece per beat, the motion list, the self-checks, the storyboard strip for the owner, then the phone look copy and the Resolve build after the owner's yes. It names the nine owner gates in order.
 
 Run these in the video folder. Inside `shorts/<name>/` (or a folder under it) `yt cut` and `yt build` with no list take that Short's `cut.json`; anywhere else they take the long cut. A video folder reached through a symlink still counts its Shorts.
 

@@ -1,4 +1,4 @@
-// commands/shorts.md: the drafting brief for a Short. The refusal without a style points at its step 2.
+// skills/shorts/SKILL.md: the drafting brief for a Short. The refusal without a style points at its step 2.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -7,11 +7,11 @@ import { fileURLToPath } from 'node:url'
 
 import { NO_STYLE } from '../../motion/lib/short-style.mjs'
 
-const text = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'commands', 'shorts.md'), 'utf8')
+const text = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'skills', 'shorts', 'SKILL.md'), 'utf8')
 const step = (n) => text.match(new RegExp(`^${n}\\. \\*\\*([^*]+)\\*\\*`, 'm'))?.[1]
 
 test('step 2 is the style bakeoff, the step the no-style refusal names', () => {
-  assert.match(NO_STYLE, /commands\/shorts\.md, step 2/)
+  assert.match(NO_STYLE, /skills\/shorts\/SKILL\.md, step 2/)
   assert.equal(step(2), 'The style.')
   const two = text.slice(text.indexOf('2. **The style.**'), text.indexOf('3. **The pieces.**'))
   assert.match(two, /style bakeoff/)

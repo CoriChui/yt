@@ -1,8 +1,7 @@
 ---
 name: paper-edit
-description: The owner's read of the story before anything renders. Writes the paper edit (the story in words, by timeline time) and the storyboard (one real frame per beat with its voice line), takes the owner's notes by timeline time, rebuilds, and records their verdict only on their yes. Run it in a video folder once a cut list exists.
+description: The owner's read of the story before anything renders. Writes the paper edit (the story in words, by timeline time) and the storyboard (one real frame per beat with its voice line), takes the owner's notes by timeline time, rebuilds, and records their verdict only on their yes. Use in a yt video folder when a cut list exists and the story, the storyboard or the paper edit comes up.
 argument-hint: "[the owner's notes, with timeline times]"
-disable-model-invocation: true
 ---
 
 # Paper edit and storyboard

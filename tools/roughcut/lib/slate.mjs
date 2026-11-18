@@ -8,6 +8,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 import { backdropArgs, backdropOf } from '../../motion/lib/backdrop.mjs';
+import { capThreads } from '../../core/lib/ffthreads.mjs';
 
 /** The lines a slate shows. */
 export function slateText(beat) {
@@ -26,7 +27,7 @@ export function backdropFile(dir, backdrop, width, height) {
   const file = path.join(dir, `backdrop-${crypto.createHash('sha256').update(JSON.stringify([b.centre, b.edge, b.vignette, b.cy, width, height])).digest('hex').slice(0, 10)}.png`);
   if (!fs.existsSync(file)) {
     fs.mkdirSync(dir, { recursive: true });
-    const r = spawnSync('ffmpeg', backdropArgs(b, width, height, file), { encoding: 'utf8' });
+    const r = spawnSync('ffmpeg', capThreads(backdropArgs(b, width, height, file)), { encoding: 'utf8' });
     if (r.error || r.status !== 0) throw new Error(`ffmpeg could not render the backdrop: ${(r.stderr || String(r.error)).trim()}`);
   }
   return file;

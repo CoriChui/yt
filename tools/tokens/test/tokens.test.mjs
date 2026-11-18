@@ -61,3 +61,13 @@ test('main prints totals, the split, top rows, the rule of thumb and the handoff
 test('main says so when there are no transcripts', () => {
   assert.throws(() => main(['--project', '/tmp/none'], { home: os.tmpdir(), log() {} }), /no transcripts/)
 })
+
+test('usageOf returns weighted cost, message count and times, or null with no transcripts', async () => {
+  const { usageOf } = await import('../tokens.mjs')
+  const { home } = fixture()
+  const u = usageOf('/tmp/my video', { home })
+  assert.ok(u.messages >= 2)
+  assert.ok(u.weighted > 0)
+  assert.equal(u.times.length, u.messages)
+  assert.equal(usageOf('/tmp/nothing-here-xyz', { home }), null)
+})

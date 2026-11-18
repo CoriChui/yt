@@ -1,8 +1,7 @@
 ---
 name: record-prep
-description: Gets this video ready to record. Sets up the OBS scenes from video.json, runs the picture and sound test for every new kind of shot, opens the recorded terminal session, and gives the owner every on-camera command written in full. Run it in a video folder before a recording.
+description: Gets this video ready to record: the OBS scenes from video.json, the picture and sound test for every new kind of shot, the recorded terminal session, and every on-camera command written in full. Use in a yt video folder before a recording.
 argument-hint: "[what will be recorded today]"
-disable-model-invocation: true
 ---
 
 # Before a recording
