@@ -1,6 +1,7 @@
 {
   "id": "parallax-slide",
   "cat": "transition",
+  "scope": "both",
   "name": "Parallax slide",
   "desc": "Layers slide at different speeds, so the move has depth.",
   "piece": "Layers slide across at 0.4, 0.7 and 1.0 times the speed.",

@@ -1,6 +1,7 @@
 {
   "id": "held-screen-cutaway",
   "cat": "transition",
+  "scope": "screen",
   "name": "Cutaway over a held screen",
   "desc": "The screen freezes on one state, the picture cuts away to another shot with a keyword, then cuts back to the same state.",
   "piece": "Hold the screen state, cut away for about 0.6 s, cut back to the same state.",
@@ -29,8 +30,5 @@
   "goes": [
     "hard-cut"
   ],
-  "clashes": {},
-  "tags": [
-    "screen"
-  ]
+  "clashes": {}
 }

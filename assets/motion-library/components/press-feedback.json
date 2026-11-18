@@ -1,6 +1,7 @@
 {
   "id": "press-feedback",
   "cat": "animation",
+  "scope": "both",
   "name": "Press feedback",
   "desc": "A button dips a little when pressed and comes back. Instant, so the screen feels like it answered.",
   "piece": "On press the element scales to 97 percent in about 100 ms and returns.",

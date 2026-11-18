@@ -1,6 +1,7 @@
 {
   "id": "contrast-cut",
   "cat": "transition",
+  "scope": "both",
   "name": "Contrast cut",
   "desc": "A cut between two shots that clash in mood, size or colour, to make a point.",
   "piece": "Hard cut from a loud shot to a quiet one.",

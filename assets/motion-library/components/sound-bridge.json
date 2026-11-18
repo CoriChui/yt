@@ -1,6 +1,7 @@
 {
   "id": "sound-bridge",
   "cat": "sound",
+  "scope": "both",
   "name": "Sound bridge",
   "desc": "One sound runs across the cut so two shots feel like one beat.",
   "piece": "A sound carries across the cut from one shot into the next.",

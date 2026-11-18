@@ -1,6 +1,7 @@
 {
   "id": "vector-flash",
   "cat": "style",
+  "scope": "both",
   "name": "Vector Flash",
   "desc": "Early web cartoon look: clean vector shapes, tweened motion, limited palette.",
   "piece": "Vector Flash animation, clean vector shapes, tweened moves, limited palette.",

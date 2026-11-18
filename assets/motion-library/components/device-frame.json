@@ -1,6 +1,7 @@
 {
   "id": "device-frame",
   "cat": "lens",
+  "scope": "screen",
   "name": "Device frame",
   "desc": "The recording sits inside a laptop or phone frame.",
   "piece": "Recording inside a plain device frame; used in 7 to 10 of 40 to 60 marketing UI videos.",
@@ -29,8 +30,5 @@
   "goes": [
     "rounded-window-frame"
   ],
-  "clashes": {},
-  "tags": [
-    "screen"
-  ]
+  "clashes": {}
 }

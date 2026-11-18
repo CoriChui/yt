@@ -1,6 +1,7 @@
 {
   "id": "zoomed-pull-quote",
   "cat": "type",
+  "scope": "screen",
   "name": "Zoomed pull-quote",
   "desc": "A real line from the footage, enlarged until it reads as a quote.",
   "piece": "A 54 px source label reads about 18 px on a phone at one third width, so enlarge the line.",
@@ -35,8 +36,5 @@
   "goes": [
     "zoom-to-line"
   ],
-  "clashes": {},
-  "tags": [
-    "screen"
-  ]
+  "clashes": {}
 }

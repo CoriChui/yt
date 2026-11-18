@@ -1,6 +1,7 @@
 {
   "id": "serif-condensed-pair",
   "cat": "type",
+  "scope": "both",
   "name": "Display serif with condensed sans",
   "desc": "A display serif or deco face in capitals paired with an all-caps condensed sans.",
   "piece": "Display serif capitals for the title, condensed sans capitals for the rest.",

@@ -1,6 +1,7 @@
 {
   "id": "roll-in-blurred",
   "cat": "animation",
+  "scope": "scene",
   "name": "Roll in blurred",
   "desc": "A roll-in that starts blurred and sharpens as it lands.",
   "piece": "The element rolls in from the left, blurred, and sharpens as it lands, over 0.5 s.",

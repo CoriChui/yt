@@ -1,6 +1,7 @@
 {
   "id": "hero-arrival",
   "cat": "animation",
+  "scope": "scene",
   "name": "Hero arrival",
   "desc": "The key element arrives on a long tail: it covers most of the distance fast and takes its time to settle.",
   "piece": "Hero element arrives in 0.5 to 0.8 s, expo.out or power4.out, then holds still.",

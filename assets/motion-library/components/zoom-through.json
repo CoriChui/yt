@@ -1,6 +1,7 @@
 {
   "id": "zoom-through",
   "cat": "transition",
+  "scope": "both",
   "name": "Zoom through",
   "desc": "Scale up into a part of the shot until it fills the frame, then the next shot starts from that.",
   "piece": "Scale-through over 18 to 36 frames into a dark or bright area, the next shot opens from the same area.",

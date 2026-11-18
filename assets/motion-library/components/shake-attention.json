@@ -1,6 +1,7 @@
 {
   "id": "shake-attention",
   "cat": "animation",
+  "scope": "scene",
   "name": "Shake",
   "desc": "A quick side-to-side shake for a no, an error or a hit.",
   "piece": "Shake horizontally 8 to 12 px over 12 to 20 frames, decaying.",

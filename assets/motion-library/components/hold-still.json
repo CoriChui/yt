@@ -1,6 +1,7 @@
 {
   "id": "hold-still",
   "cat": "animation",
+  "scope": "both",
   "name": "Hold still",
   "desc": "After something lands, nothing big moves. The hold is perfectly still.",
   "piece": "Land, then hold still for 0.4 to 0.6 seconds. No idle drift, no looping motion on a hold.",

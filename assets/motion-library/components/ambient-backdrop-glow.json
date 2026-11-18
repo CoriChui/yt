@@ -1,0 +1,48 @@
+{
+  "id": "ambient-backdrop-glow",
+  "cat": "light-grade",
+  "scope": "screen",
+  "name": "Ambient backdrop glow",
+  "desc": "The backdrop is a heavily blurred copy of the recording, so the colours around the window always match the screen.",
+  "piece": "Backdrop from the recording blurred until only colour remains, slightly saturated and dimmed, quiet and still.",
+  "numbers": [
+    {
+      "v": "the clip's recording blurred until only colours remain; black with no recording; set per clip",
+      "src": "Tella, ambient background (tella.com/help/editing/use-an-ambient-background.md)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "boost saturation, not gain, or bright footage washes the surround out",
+      "src": "smoothui Video Ambient write-up (smoothui.dev/docs/components/video-ambient)",
+      "tag": "OPINION"
+    },
+    {
+      "v": "blur radius and dim",
+      "src": "no number published",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Ambient background",
+      "ref": "Tella"
+    },
+    {
+      "label": "Video Ambient",
+      "ref": "smoothui"
+    }
+  ],
+  "preview": {
+    "kind": "screen",
+    "params": {
+      "scene": "glow",
+      "ms": 800
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "One backdrop for every shot, and no idle drift: keep the glow quiet and still. Changing backdrop is an owner-approved story beat.",
+  "goes": [],
+  "clashes": {
+    "saved-backdrop-preset": "Two backdrops. One backdrop for every shot."
+  }
+}

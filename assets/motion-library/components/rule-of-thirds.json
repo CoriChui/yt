@@ -1,6 +1,7 @@
 {
   "id": "rule-of-thirds",
   "cat": "camera",
+  "scope": "both",
   "name": "Rule of thirds",
   "desc": "A 3 by 3 grid. Put the subject on a line or a crossing. A golden guideline, not a real rule.",
   "piece": "Subject placed on the left third line, 3 by 3 grid.",

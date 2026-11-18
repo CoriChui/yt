@@ -1,6 +1,7 @@
 {
   "id": "whoosh",
   "cat": "sound",
+  "scope": "both",
   "name": "Soft whoosh",
   "desc": "Air movement under a camera move or a wipe.",
   "piece": "A soft whoosh under the move, leading it slightly and peaking in the middle, 12 dB under the voice.",

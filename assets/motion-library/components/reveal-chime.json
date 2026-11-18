@@ -1,6 +1,7 @@
 {
   "id": "reveal-chime",
   "cat": "sound",
+  "scope": "both",
   "name": "Reveal chime",
   "desc": "One soft bell tone when a result appears.",
   "piece": "One soft chime when the result lands, 14 dB under the voice.",

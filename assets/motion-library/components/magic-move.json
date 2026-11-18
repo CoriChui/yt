@@ -1,20 +1,34 @@
 {
   "id": "magic-move",
   "cat": "transition",
+  "scope": "both",
   "name": "Magic Move",
-  "desc": "Objects that appear in both slides glide and morph from their place in the first to their place in the second.",
+  "desc": "Objects that appear in both slides glide and morph from their place in the first to their place in the second. Token match: in a code or equation edit, matching tokens glide to their new places and the changed ones fade.",
   "piece": "Matching objects glide and resize from slide one to slide two.",
   "numbers": [
     {
       "v": "listed in the Keynote transitions",
       "src": "Apple Keynote transitions",
       "tag": "CONVENTION"
+    },
+    {
+      "v": "token match: default 1 s run, unmatched parts fade out or in",
+      "src": "Manim docs, TransformMatchingTex and the default run time",
+      "tag": "MEASURED"
     }
   ],
   "examples": [
     {
       "label": "Keynote transitions",
       "ref": "support.apple.com/guide/keynote-ipad/tanff5ae749e/ipados"
+    },
+    {
+      "label": "Equation token match",
+      "ref": "youtube.com/watch?v=60CkvVopyW4"
+    },
+    {
+      "label": "Matching tokens in Manim",
+      "ref": "youtube.com/watch?v=dWWBpvqdbbE"
     }
   ],
   "preview": {
@@ -31,5 +45,8 @@
   ],
   "clashes": {
     "container-transform": "Two morphs saying the same thing. Pick one."
-  }
+  },
+  "variants": [
+    "Token match"
+  ]
 }

@@ -1,6 +1,7 @@
 {
   "id": "tracking-shot",
   "cat": "camera",
+  "scope": "scene",
   "name": "Tracking shot",
   "desc": "The camera moves alongside or behind the subject and keeps it in the same place in the frame.",
   "piece": "Tracking shot alongside the subject, camera moving at the same speed.",

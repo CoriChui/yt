@@ -1,6 +1,7 @@
 {
   "id": "click-ripple",
   "cat": "animation",
+  "scope": "screen",
   "name": "Click ripple",
   "desc": "A ring spreads from the cursor on a click to show where it landed.",
   "piece": "Click ripple 0.6 s, strength 0.7, off by default, in the channel accent colour.",
@@ -14,12 +15,30 @@
       "v": "none seen in any of the seven videos (contact-sheet scan at 1 frame per 6 s plus the zoom stills); a 0.6 s ripple could be missed between samples, so absence is not proven",
       "src": "frame-by-frame study of 7 screen videos (screen_frame_measurements.md): seven videos",
       "tag": "MEASURED"
+    },
+    {
+      "v": "four click burst animations",
+      "src": "Camtasia cursor effects (techsmith.com/learn/tutorials/camtasia/cursor-effects)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Click Depth and Click Duration controls; no default published",
+      "src": "Cursors.drfx for Resolve (dvblend.com/product/cursor-fx-davinci-resolve)",
+      "tag": "UNVERIFIED"
     }
   ],
   "examples": [
     {
       "label": "Click effect",
       "ref": "Cap"
+    },
+    {
+      "label": "Click burst animations",
+      "ref": "Camtasia"
+    },
+    {
+      "label": "Click Depth and Click Duration",
+      "ref": "Cursors.drfx (Resolve)"
     }
   ],
   "preview": {
@@ -34,8 +53,5 @@
   "goes": [
     "smoothed-cursor"
   ],
-  "clashes": {},
-  "tags": [
-    "screen"
-  ]
+  "clashes": {}
 }

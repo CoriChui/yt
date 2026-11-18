@@ -1,6 +1,7 @@
 {
   "id": "parallax-layers",
   "cat": "camera",
+  "scope": "both",
   "name": "Parallax layers",
   "desc": "Far layers move slower than near ones, so a flat picture feels deep.",
   "piece": "Parallax slide with layers at z 1000, 500 and 250 moving 0.25x, 0.5x and 1.0x of the camera move.",

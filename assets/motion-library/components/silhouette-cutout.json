@@ -1,6 +1,7 @@
 {
   "id": "silhouette-cutout",
   "cat": "style",
+  "scope": "both",
   "name": "Silhouette cutout",
   "desc": "Backlit black cut-paper figures against a glowing ground. The earliest surviving feature used it.",
   "piece": "Backlit silhouette cutout animation, black paper figures on a glowing warm ground.",

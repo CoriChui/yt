@@ -1,6 +1,7 @@
 {
   "id": "blur-pixelate-mask",
   "cat": "animation",
+  "scope": "screen",
   "name": "Blur or pixelate mask",
   "desc": "The tool offers a blur or a pixelated block over private text. It stays partly readable.",
   "piece": "Blur or pixelate over private text, as screen tools offer.",
@@ -9,6 +10,16 @@
       "v": "blur and pixelate can be reversed or read",
       "src": "Bishop Fox; Positive Security",
       "tag": "CONVENTION"
+    },
+    {
+      "v": "blur is never lighter than its default intensity, so covered content stays hidden",
+      "src": "Tella blurring and highlighting (tella.com/help/editing/blurring-and-highlighting.md)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "masks take their colour from what they cover, which is still not a solid patch",
+      "src": "Screen Studio masks (screen.studio/guide/adding-a-mask-and-highlight)",
+      "tag": "MEASURED"
     }
   ],
   "examples": [
@@ -19,6 +30,14 @@
     {
       "label": "Why they fail",
       "ref": "Bishop Fox"
+    },
+    {
+      "label": "Blurring and highlighting",
+      "ref": "Tella"
+    },
+    {
+      "label": "Mask and highlight",
+      "ref": "Screen Studio"
     }
   ],
   "preview": {
@@ -30,10 +49,7 @@
     }
   },
   "rule": "warn",
-  "ruleNote": "Privacy rule: cover private text with a solid patch in the surrounding colour, never a blur or pixelate.",
+  "ruleNote": "Privacy rule: cover private text with a solid patch in the surrounding colour, never a blur or pixelate. A solid fill still has to be built outside these tools.",
   "goes": [],
-  "clashes": {},
-  "tags": [
-    "screen"
-  ]
+  "clashes": {}
 }

@@ -1,6 +1,7 @@
 {
   "id": "zoom-soft-curve",
   "cat": "camera",
+  "scope": "screen",
   "name": "Zoom soft curve",
   "desc": "A fast start with a long, quiet tail, so the zoom feels like it glides to rest.",
   "piece": "Zoom curve cubic-bezier(0.16, 1, 0.3, 1), 600 ms in and 200 ms out.",
@@ -37,8 +38,5 @@
   ],
   "clashes": {
     "zoom-spring-settle": "Two zoom curves. Pick one."
-  },
-  "tags": [
-    "screen"
-  ]
+  }
 }

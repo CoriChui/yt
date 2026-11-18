@@ -1,6 +1,7 @@
 {
   "id": "swing",
   "cat": "animation",
+  "scope": "scene",
   "name": "Swing",
   "desc": "The element swings like a pendulum from the top, a corner or a side, forward or back in depth.",
   "piece": "The element swings from its top edge and settles, over 0.4 s.",

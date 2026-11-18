@@ -1,9 +1,10 @@
 {
   "id": "smoothed-cursor",
   "cat": "animation",
+  "scope": "screen",
   "name": "Smoothed cursor",
   "desc": "The recorded cursor glides along a soft path instead of jumping, so the eye can follow it.",
-  "piece": "Cursor smoothing: Cap Mellow 470 / 3.0 / 70 at size 100 percent; Tella default 2x, range 0.5 to 6.",
+  "piece": "Cursor smoothing: Cap Mellow 470 / 3.0 / 70 at size 100 percent; Tella default 2x, range 0.5 to 6. Keep the cursor landing on each click.",
   "numbers": [
     {
       "v": "Mellow 470 / 3.0 / 70, size 100 percent",
@@ -19,6 +20,11 @@
       "v": "cursor size 1.4 to 2.8 percent of frame height, raw OS cursor at about 1.0x: 1.4 (UngVdAsQEiU at 100.0 s), 1.5 (5hyRBuW560c at 60.0 s), 2.1 hand pointer (GUgxx6fMiR8 at 110.0 s), 2.8 I-beam (XFmYkJJxsr8 at 14.0 s)",
       "src": "frame-by-frame study of 7 screen videos (screen_frame_measurements.md): four videos",
       "tag": "MEASURED"
+    },
+    {
+      "v": "the cursor still lands on the click; only the path between clicks is smoothed",
+      "src": "Tella animated cursor (tella.com/help/editing/customize-animated-cursor.md); Screen Studio cursor guide (screen.studio/guide/cursor)",
+      "tag": "MEASURED"
     }
   ],
   "examples": [
@@ -29,6 +35,10 @@
     {
       "label": "Smooth cursor",
       "ref": "Tella"
+    },
+    {
+      "label": "Smooth mouse movement",
+      "ref": "Screen Studio"
     }
   ],
   "preview": {
@@ -44,8 +54,5 @@
     "terminal-screen",
     "idle-cursor-hide"
   ],
-  "clashes": {},
-  "tags": [
-    "screen"
-  ]
+  "clashes": {}
 }

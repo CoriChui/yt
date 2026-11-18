@@ -1,6 +1,7 @@
 {
   "id": "shot-establishing",
   "cat": "camera",
+  "scope": "both",
   "name": "Establishing shot",
   "desc": "The whole place, to say where we are. People are tiny or not there. For graphics, shot size is the zoom level of the same layer stack.",
   "piece": "Establishing shot, the whole location, the subject tiny or absent.",

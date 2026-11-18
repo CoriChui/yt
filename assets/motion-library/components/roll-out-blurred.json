@@ -1,6 +1,7 @@
 {
   "id": "roll-out-blurred",
   "cat": "animation",
+  "scope": "scene",
   "name": "Roll out blurred",
   "desc": "A roll-out that blurs as it leaves.",
   "piece": "The element rolls off to the right, blurring as it goes, over 0.5 s.",

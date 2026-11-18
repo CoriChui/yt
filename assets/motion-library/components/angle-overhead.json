@@ -1,6 +1,7 @@
 {
   "id": "angle-overhead",
   "cat": "camera",
+  "scope": "scene",
   "name": "Overhead",
   "desc": "Straight down from above, 90 degrees. It shows the whole layout and takes the subject out of the story.",
   "piece": "Overhead shot, camera 90 degrees above the subject.",

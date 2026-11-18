@@ -1,6 +1,7 @@
 {
   "id": "art-deco",
   "cat": "style",
+  "scope": "both",
   "name": "Art Deco",
   "desc": "Symmetry, sunbursts, chevrons and zig-zags in gold and chrome, with streamlined curves.",
   "piece": "Art Deco, symmetrical sunbursts and chevrons, gold on black, slow symmetric reveals.",

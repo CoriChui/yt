@@ -1,6 +1,7 @@
 {
   "id": "slide-in",
   "cat": "animation",
+  "scope": "both",
   "name": "Slide in",
   "desc": "The element slides into place from an edge or a corner.",
   "piece": "The element slides in from the left and fades up over 0.5 s, ease-out.",

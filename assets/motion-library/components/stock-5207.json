@@ -1,6 +1,7 @@
 {
   "id": "stock-5207",
   "cat": "light-grade",
+  "scope": "scene",
   "name": "Kodak 5207 look",
   "desc": "The highest-contrast Vision3 stock: deep blacks, punchy mids.",
   "piece": "Kodak Vision3 5207 negative look, high contrast.",

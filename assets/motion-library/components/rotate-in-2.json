@@ -1,6 +1,7 @@
 {
   "id": "rotate-in-2",
   "cat": "animation",
+  "scope": "scene",
   "name": "Rotate in, second set",
   "desc": "A second turn-in set: clockwise or counter-clockwise, forward or back in depth, or from a corner.",
   "piece": "The element turns clockwise into place from a corner and fades up over 0.5 s.",

@@ -1,6 +1,7 @@
 {
   "id": "angle-eye-level",
   "cat": "camera",
+  "scope": "scene",
   "name": "Eye level",
   "desc": "The neutral angle. The camera sits at the subject's eye height. It says connect.",
   "piece": "Eye-level shot, camera at the subject's eye height.",

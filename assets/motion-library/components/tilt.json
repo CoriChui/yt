@@ -1,6 +1,7 @@
 {
   "id": "tilt",
   "cat": "camera",
+  "scope": "both",
   "name": "Tilt",
   "desc": "The camera swivels up or down on a fixed point, to reveal height or follow a fall.",
   "piece": "Slow tilt up over 3 seconds, ease-in-out, camera on a tripod.",

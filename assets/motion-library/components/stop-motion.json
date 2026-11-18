@@ -1,6 +1,7 @@
 {
   "id": "stop-motion",
   "cat": "style",
+  "scope": "both",
   "name": "Stop motion",
   "desc": "Physical or faked tabletop look: 12 changes a second, small jitter on textures, hard shadows, shallow focus.",
   "piece": "Stop-motion look at 12 fps, plus or minus 1 px jitter on textures, hard tabletop shadows, shallow depth of field, no motion blur.",

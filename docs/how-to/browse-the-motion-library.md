@@ -5,7 +5,7 @@ Use this when you want a look for a motion shot, a Short or a video model prompt
 ## What is in it
 
 - One JSON file per component in `assets/motion-library/components/`, checked by `schema/motion-component.schema.json`. Each has a category, a name, a description, the prompt words (`piece`), numbers with a source and a tag, text-only examples, a preview, a channel rule note, and links to components that go well with it or clash with it.
-- Every number is tagged MEASURED, CONVENTION, OPINION or UNVERIFIED. A number with no real source is UNVERIFIED, and the prompt keeps the word "about" for it.
+- Every number is tagged MEASURED, CONVENTION, OPINION or UNVERIFIED. A number with no real source is UNVERIFIED, and the prompt keeps the word "about" for it. UNVERIFIED is how the library marks weak evidence: a blog figure, a search summary, or a value no tool publishes. The loupe shows an Unverified mark before its source, and `yt motion suggest` adds "some numbers unverified" to the reason for a pick that has one.
 - A rule note warns. It never blocks. A style that breaks a channel rule stays in the library, and you decide per video.
 - Saved recipes live in `assets/motion-library/recipes/`, checked by `schema/motion-recipe.schema.json`.
 
@@ -45,10 +45,12 @@ yt motion library
 
 It prints a link. Open it in the browser on this Mac. It works offline, listens on 127.0.0.1 only, and stops after 30 minutes with no use.
 
-- The contact sheet shows every component as a film frame. The chips filter by category (pick several), and the search box finds a name. Press `/` to jump to it.
-- A preview plays only while you hover or focus a frame. With reduced motion on, it stays a still.
+- The contact sheet shows every component as a film frame, about three to a row on a wide window, two on a laptop and one on a narrow one.
+- The switch at the top shows All, Screen recording or Scene, from each component's `scope`. A component with scope `both` shows under both options, so their counts add up to more than All. Each option shows its count. The page remembers your pick in this browser.
+- The chips filter by category (pick several), and the search box finds a name. Press `/` to jump to it. The switch, the chips and the search narrow the sheet together.
+- Every preview on screen plays on its own and loops. The last moment of each loop fades into its first frame, so the restart doesn't jump. The ones scrolled out of view pause, and the small ones draw at 30 frames a second so a full sheet stays light. The big preview in the loupe plays at the full rate. With reduced motion on, they all stay stills.
 - Click a frame to see it in the loupe on the right: the prompt piece, numbers, examples, the rule note, what it goes with and what it clashes with.
-- Drag a frame into the strip, or press its plus, or focus it and press A. Drag inside the strip to reorder. With a strip frame focused, Alt and the arrow keys move it and Delete takes it out.
+- Drag a frame into the strip, or press Add on its card, or focus it and press A. Add puts it at the end of the strip once. On a frame that is already there it shows its number and points at its slot instead. Drag inside the strip to reorder. With a strip frame focused, Alt and the arrow keys move it and Delete takes it out.
 - Clashes show in red under the strip. They warn, they never block. The buttons next to them suggest pieces that go with what you have.
 - Pick the target and the length, then Generate prompt. Copy prompt gives the exact text `yt motion prompt` prints for the same recipe.
 - Save as recipe asks for a name and saves through the server. It then shows `yt motion use <id>` with a copy button. If the name is taken, it asks before it replaces the old one.
@@ -61,9 +63,12 @@ It prints a link. Open it in the browser on this Mac. It works offline, listens 
 - `tools/motion/lib/library/catalog.mjs`: loads and checks the files.
 - `tools/motion/lib/library/server.mjs`: the page server.
 - `assets/motion-library/previews.json`: the preview kinds the page draws and their params.
+- `tools/motion/library/ui/live.js`: live previews. They play a component's own preview params on a made-up subject (an app window, a code editor, a terminal, a dusk film frame, a desk with a toast, a small game scene). The subjects and the kinds each can show are listed under `live` in previews.json.
 
 ## Add or change a component
 
 1. Add or edit `assets/motion-library/components/<id>.json`. The file name is the id.
 2. Give every number a source and a tag. If you have no source, tag it UNVERIFIED.
-3. Run `yt doctor` (the "motion library" line) or `YT_TEST_JOBS=6 taskpolicy -c utility node tools/core/run-tests.mjs 'tools/motion/test/library-*.test.mjs'`. They fail on a schema break, a clash or `goes` id that is not in the library, bad preview params, an em-dash, or the runtime's name.
+3. Set `scope`: `screen` (made for screen recordings), `scene` (designed motion scenes) or `both`. The rule: style, type, sound and transition are `both`, except looks that hide or restyle the screen (3D flips, film damage, puffy or flickering type), which are `scene`. Camera, lens, light and grade, and animation are `scene`, except moves that work on a flat picture (pan, zoom, push, framing, shot sizes), overlay motion (slides, scales, springs, staggers) and the faint finishing layer (grain, vignette, bloom), which are `both`. Recording techniques (cursor, zoom, window frame, privacy patch) are `screen`. `tools/motion/test/library-integrity.test.mjs` names every exception. The loader turns `screen` and `both` into the `screen` tag that `yt motion suggest --screen` and `yt doctor` read, so never write that tag by hand.
+4. To play it on a real-looking subject, add `"live": { "subject": "app" }` next to `kind` in its preview. Pick a subject whose `kinds` in previews.json include the preview's kind. A type preview can add `"text"` (up to 3 words) and a pixels preview a `"palette"` of hex colours. If the subject cannot show those params (a camera orbit, say), the page draws the plain preview instead.
+5. Run `yt doctor` (the "motion library" line) or `YT_TEST_JOBS=6 taskpolicy -c utility node tools/core/run-tests.mjs 'tools/motion/test/library-*.test.mjs'`. They fail on a schema break (a missing `scope` included), a clash or `goes` id that is not in the library, bad preview params, an em-dash, or the runtime's name.

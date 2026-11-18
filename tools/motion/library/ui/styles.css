@@ -119,7 +119,24 @@ svg{display:block}
 /* ---------- contact sheet ---------- */
 .sheet{grid-area:sheet;display:flex;flex-direction:column;min-height:0;position:relative}
 .sheet::before{content:"";position:absolute;inset:0;background-image:var(--grain);opacity:.05;pointer-events:none}
-.chips{display:flex;flex-wrap:wrap;gap:6px;padding:var(--s-4) var(--s-6) var(--s-3);position:relative;z-index:1}
+.chips{display:flex;flex-wrap:wrap;gap:6px;padding:var(--s-3) var(--s-6) var(--s-3);position:relative;z-index:1}
+
+/* the switch over the sheet: All, Screen recording, Scene */
+.views{border:0;margin:0;padding:var(--s-4) var(--s-6) 0;min-width:0;position:relative;z-index:1}
+.views-seg{display:inline-flex;gap:2px;padding:2px;border:1px solid var(--line);border-radius:var(--r-2);max-width:100%;overflow-x:auto;scrollbar-width:none}
+.view{
+  position:relative;display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 12px;flex:none;
+  border:1px solid transparent;border-radius:var(--r-1);cursor:pointer;white-space:nowrap;
+  font:500 12.5px var(--f-mono);color:var(--fg-2);letter-spacing:.01em;
+  transition:background-color var(--d-fast) var(--ease-out),border-color var(--d-fast) var(--ease-out),color var(--d-fast) var(--ease-out);
+}
+.view::before{content:"";position:absolute;inset:-6px 0}
+.view input{position:absolute;opacity:0;pointer-events:none}
+.view span{font-weight:400;color:var(--fg-3);font-variant-numeric:tabular-nums}
+.view:hover{background:var(--k-850);color:var(--fg)}
+.view:has(input:checked){border-color:var(--line-strong);background:var(--k-800);color:var(--fg)}
+.view:has(input:checked) span{color:var(--fg-2)}
+.view:has(input:focus-visible){outline:2px solid var(--fg);outline-offset:1px}
 .chip{
   display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 11px;
   border:1px solid var(--line);border-radius:999px;background:transparent;
@@ -138,7 +155,7 @@ svg{display:block}
 .group-h h2{margin:0;font:700 22px/1 var(--f-display);text-transform:uppercase;letter-spacing:.02em;color:var(--fg)}
 .group-h span{font:400 12px var(--f-mono);color:var(--fg-3);font-variant-numeric:tabular-nums}
 .group-h::after{content:"";flex:1;height:1px;background:var(--line);translate:0 -4px}
-.frames{display:grid;grid-template-columns:repeat(auto-fill,minmax(184px,1fr));column-gap:0;row-gap:var(--s-5)}
+.frames{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,276px),1fr));column-gap:0;row-gap:var(--s-5)}
 
 .frame{position:relative;cursor:grab;padding:0}
 .frame:active{cursor:grabbing}
@@ -157,20 +174,23 @@ svg{display:block}
 .stage-wrap::after{content:"";position:absolute;inset:0;background:oklch(0.15 0.01 60);opacity:.16;transition:opacity var(--d-ui) var(--ease-out);pointer-events:none}
 .play:hover .stage-wrap::after,.play:focus-within .stage-wrap::after,.frame.is-sel .stage-wrap::after{opacity:0}
 
+/* add to strip: on every card, no hover needed; once the frame is on the strip it shows its place there */
 .add{
   position:absolute;top:18px;right:12px;z-index:3;
-  width:30px;height:30px;border-radius:50%;
-  display:grid;place-items:center;
+  height:28px;padding:0 10px 0 8px;border-radius:999px;
+  display:inline-flex;align-items:center;gap:5px;
   background:oklch(0.16 0.01 60 / .88);border:1px solid oklch(0.5 0.015 70 / .6);color:var(--fg);
-  opacity:0;transform:scale(.94);
-  transition:opacity var(--d-fast) var(--ease-out),transform var(--d-fast) var(--ease-out),background-color var(--d-fast) var(--ease-out);
+  font:500 11.5px/1 var(--f-mono);letter-spacing:.02em;font-variant-numeric:tabular-nums;
+  transition:background-color var(--d-fast) var(--ease-out),color var(--d-fast) var(--ease-out),border-color var(--d-fast) var(--ease-out),transform var(--d-fast) var(--ease-out);
 }
-.add::before{content:"";position:absolute;inset:-7px}
-.frame:hover .add,.frame:focus-within .add,.add[aria-pressed="true"]{opacity:1;transform:none}
+.add::before{content:"";position:absolute;inset:-8px -4px}
+.add svg{flex:none}
 .add:hover{background:var(--k-700)}
-.add:active{transform:scale(.92)}
-.add[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg);font:500 12px/1 var(--f-mono)}
-@media (hover:none){.add{opacity:1;transform:none}}
+.add:active{transform:scale(.96)}
+.add:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+.add[data-on="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.add.just svg{animation:add-check var(--d-ui) var(--ease-out)}
+@keyframes add-check{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:none}}
 
 .grease{position:absolute;inset:-7px -5px 22px -5px;pointer-events:none;color:var(--accent-hi);opacity:0;z-index:2}
 .frame.is-sel .grease{opacity:1}
@@ -214,9 +234,11 @@ svg{display:block}
 .lsec h3{margin:0 0 var(--s-3);font:500 10.5px var(--f-mono);letter-spacing:.14em;text-transform:uppercase;color:var(--fg-3)}
 .piece{margin:0;font:400 12.5px/1.6 var(--f-mono);color:var(--fg);background:oklch(0.21 0.012 62);border-left:2px solid var(--fg-3);padding:var(--s-3) var(--s-3) var(--s-3) var(--s-4)}
 .nums,.exs{list-style:none;margin:0;padding:0;display:grid;gap:var(--s-2)}
-.nums li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--s-3);align-items:baseline}
+.nums li{display:grid;gap:2px}
 .nums b{font:500 13px var(--f-mono);font-variant-numeric:tabular-nums;color:var(--fg)}
-.nums span,.exs span{color:var(--fg-3);font-size:14px;font-style:italic;text-align:right}
+.nums span{color:var(--fg-3);font-size:13px;font-style:italic;overflow-wrap:anywhere}
+.exs span{color:var(--fg-3);font-size:14px;font-style:italic;text-align:right}
+.nums .unv{font:500 11px/1 var(--f-mono);font-style:normal;letter-spacing:.04em;text-transform:uppercase;color:var(--edge);margin-right:var(--s-1)}
 .exs li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--s-3);align-items:baseline}
 .exs b{font-weight:500;color:var(--fg)}
 .none{color:var(--fg-3);font-style:italic;margin:0}
@@ -258,6 +280,9 @@ body.dragging .strip-rail,.strip.over .strip-rail{opacity:1}
 .tool:disabled{opacity:.35;cursor:default}
 .slot.clashing .stage-wrap::before{content:"";position:absolute;inset:0;border:2px solid var(--accent-hi);z-index:2;pointer-events:none}
 .slot .stage-wrap::after{opacity:0}
+/* a card's add button points at the frame's slot */
+.slot.flash .stage-wrap::before{content:"";position:absolute;inset:0;border:2px solid var(--fg);z-index:2;pointer-events:none;animation:slot-flash .9s var(--ease-out) forwards}
+@keyframes slot-flash{0%,60%{opacity:1}100%{opacity:0}}
 .xmark{position:absolute;left:5px;top:5px;z-index:3;color:var(--accent-hi);pointer-events:none;filter:drop-shadow(0 1px 0 oklch(0.1 0 0 / .6))}
 .leader{width:138px;flex:none;height:78px;border:1px dashed oklch(0.5 0.02 70 / .45);border-radius:2px;display:grid;place-items:center;color:var(--fg-3);background:repeating-linear-gradient(135deg,transparent 0 6px,oklch(0.25 0.015 55) 6px 7px)}
 .strip-empty{position:absolute;left:calc(138px * 2 + 40px);top:50%;translate:0 -50%;max-width:360px;font-size:14px;color:var(--fg-2);line-height:1.4;pointer-events:none}
@@ -434,6 +459,7 @@ dialog.print-dlg[open] .dev{animation:dev-in 240ms var(--ease-out) both;animatio
   dialog.print-dlg[open] .print-wrap,dialog.print-dlg[open] .tint,dialog.print-dlg[open] .dev{animation:none}
   dialog.print-dlg[open] .tint{opacity:0}
   *,*::before,*::after{transition-duration:0ms!important}
+  .add.just svg,.slot.flash .stage-wrap::before{animation:none}
 }
 @media (prefers-contrast: more){
   :root{--fg-3:var(--c-200);--line:var(--k-600)}
@@ -441,7 +467,7 @@ dialog.print-dlg[open] .dev{animation:dev-in 240ms var(--ease-out) both;animatio
 
 /* ---------- narrower screens ---------- */
 @media (max-width:1240px){
-  .top-l{padding:0 var(--s-5)} .chips,.sheet-scroll,.dock-l{padding-left:var(--s-5);padding-right:var(--s-5)}
+  .top-l{padding:0 var(--s-5)} .views,.chips,.sheet-scroll,.dock-l{padding-left:var(--s-5);padding-right:var(--s-5)}
   .loupe-col,.dock-r,.top-r{padding-left:var(--s-5);padding-right:var(--s-5)}
   .mark small{display:none}
   .fno{display:none}
@@ -467,12 +493,14 @@ dialog.print-dlg[open] .dev{animation:dev-in 240ms var(--ease-out) both;animatio
   .group{margin-top:var(--s-3)}
   .group-h{margin-bottom:var(--s-2)}
   .group-h h2{font-size:19px}
-  .frames{grid-template-columns:repeat(auto-fill,minmax(152px,1fr));row-gap:var(--s-3)}
+  .frames{grid-template-columns:repeat(auto-fill,minmax(min(100%,252px),1fr));row-gap:var(--s-3)}
   .rail{height:9px;background-size:11px 9px}
   .edge{height:11px;font-size:8px}
   .cap{padding-top:5px;min-height:26px}
   .cap .nm{font-size:14px}
-  .add{top:14px;right:10px;width:28px;height:28px}
+  .add{top:14px;right:10px}
+  .views{padding-top:var(--s-2)}
+  .view{height:28px;padding:0 10px;font-size:11.5px;gap:6px}
 
   .loupe-col{padding-top:var(--s-4)}
   .loupe-col h2.lname{font-size:38px;margin-top:var(--s-4)}

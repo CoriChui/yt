@@ -1,6 +1,7 @@
 {
   "id": "riser-to-payoff",
   "cat": "sound",
+  "scope": "both",
   "name": "Riser to payoff",
   "desc": "A rising sound that ends exactly on the reveal.",
   "piece": "A riser that ends exactly on the payoff frame, then silence or a hit.",

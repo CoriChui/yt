@@ -1,6 +1,7 @@
 {
   "id": "webcam-bubble",
   "cat": "lens",
+  "scope": "screen",
   "name": "Webcam bubble",
   "desc": "A face camera sits in a circle or box on the screen footage. It does not scale when the screen zooms.",
   "piece": "Webcam circle about 24 percent of frame height with a ring, in a window corner.",
@@ -42,8 +43,5 @@
   "rule": "warn",
   "ruleNote": "It shows a face, which the channel bans (privacy rule: no face). Use the numbers as a size reference only.",
   "goes": [],
-  "clashes": {},
-  "tags": [
-    "screen"
-  ]
+  "clashes": {}
 }

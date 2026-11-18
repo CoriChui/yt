@@ -1,6 +1,7 @@
 {
   "id": "cube",
   "cat": "transition",
+  "scope": "scene",
   "name": "Cube",
   "desc": "The two slides sit on the faces of a cube that turns.",
   "piece": "The frame turns like a cube face to the next.",

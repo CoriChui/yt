@@ -1,6 +1,7 @@
 {
   "id": "particle-generative",
   "cat": "style",
+  "scope": "both",
   "name": "Particles and generative",
   "desc": "Many small points moving by a rule. A fixed seed makes it repeat exactly.",
   "piece": "Particle scene, thousands of points, fixed random seed so every render matches.",

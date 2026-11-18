@@ -1,6 +1,7 @@
 {
   "id": "text-flicker-glow",
   "cat": "type",
+  "scope": "scene",
   "name": "Text flicker glow",
   "desc": "The text switches on or off with a glowing flicker.",
   "piece": "The text flickers on with a soft glow, three or four stutters.",

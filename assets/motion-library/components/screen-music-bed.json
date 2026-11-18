@@ -1,6 +1,7 @@
 {
   "id": "screen-music-bed",
   "cat": "sound",
+  "scope": "screen",
   "name": "Music bed under voice",
   "desc": "Music sits well below the voice and ducks a little more under every word.",
   "piece": "Bed 18 to 25 dB under voice; duck 6 to 12 dB, attack 50 to 100 ms, release 300 to 500 ms.",
@@ -14,6 +15,16 @@
       "v": "duck 6 to 12 dB, attack 50 to 100 ms, release 300 to 500 ms",
       "src": "pixflow, audio mixing (pixflow.net/blog/audio-mixing-premiere-pro)",
       "tag": "UNVERIFIED"
+    },
+    {
+      "v": "effects mix over the voice at a per-effect volume of 0 to 200 percent; groups Interface, Transitions, Reactions, Atmosphere, Everyday",
+      "src": "Tella sound effects (tella.com/help/editing/sound-effects.md)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "level against the voice for screens",
+      "src": "no tool publishes a level rule",
+      "tag": "UNVERIFIED"
     }
   ],
   "examples": [
@@ -24,6 +35,10 @@
     {
       "label": "Audio mixing",
       "ref": "pixflow"
+    },
+    {
+      "label": "Sound effects library",
+      "ref": "Tella"
     }
   ],
   "preview": {
@@ -37,8 +52,5 @@
   "rule": "ok",
   "ruleNote": "The channel rule of 18 LU under the voice sits at the low edge of the range. The duck describes ducking, not the bed level.",
   "goes": [],
-  "clashes": {},
-  "tags": [
-    "screen"
-  ]
+  "clashes": {}
 }

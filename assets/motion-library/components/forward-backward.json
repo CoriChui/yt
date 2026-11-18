@@ -1,6 +1,7 @@
 {
   "id": "forward-backward",
   "cat": "transition",
+  "scope": "both",
   "name": "Forward and backward",
   "desc": "Going deeper into a flow slides the next page in from the side; going back reverses it. Android adds a fade, iOS adds parallax.",
   "piece": "Next screen slides in from the right with a fade; back reverses it.",

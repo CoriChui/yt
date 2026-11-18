@@ -1,6 +1,7 @@
 {
   "id": "sand-paint-glass",
   "cat": "style",
+  "scope": "both",
   "name": "Sand and paint on glass",
   "desc": "Images pushed around in sand or paint under a camera, so every shot melts into the next.",
   "piece": "Sand animation, grains pushed and smoothed, each image melting into the next.",

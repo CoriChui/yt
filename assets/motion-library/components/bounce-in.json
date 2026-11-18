@@ -1,6 +1,7 @@
 {
   "id": "bounce-in",
   "cat": "animation",
+  "scope": "both",
   "name": "Bounce in",
   "desc": "The element drops or flies in and bounces before it rests, from an edge or forward and back in depth.",
   "piece": "The element drops in from the top and bounces to rest over 0.5 s.",
@@ -14,6 +15,26 @@
       "v": "Category default 0.5 s, easeOutQuad (the group's own default may differ)",
       "src": "Animista play/entrances data-options of the first animation",
       "tag": "MEASURED"
+    },
+    {
+      "v": "stretch the object 2 frames before the first bounce, and again around each bounce",
+      "src": "Adobe Animate bounce tutorial",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "heavier objects squash less; the volume stays constant",
+      "src": "animation practice",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "snappy spring: stiffness 400, damping 28",
+      "src": "react-motion docs",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "decay factor per bounce (each bounce lower than the last)",
+      "src": "no number published",
+      "tag": "UNVERIFIED"
     }
   ],
   "examples": [
@@ -24,6 +45,10 @@
     {
       "label": "animate.css bouncing",
       "ref": "animate.style"
+    },
+    {
+      "label": "Realistic bounce versus basic drop",
+      "ref": "youtube.com/watch?v=fUZ1HV9LmZU"
     }
   ],
   "preview": {
@@ -48,6 +73,7 @@
     "bounce-in-bottom",
     "bounce-in-left",
     "bounce-in-fwd",
-    "bounce-in-bck"
+    "bounce-in-bck",
+    "Decaying bounces"
   ]
 }

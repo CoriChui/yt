@@ -1,6 +1,7 @@
 {
   "id": "series-build",
   "cat": "animation",
+  "scope": "both",
   "name": "Chart series build",
   "desc": "The bars or points of a data series arrive one after another, with one accent colour on grey.",
   "piece": "Bars build one by one over 600 to 1000 ms; one accent colour, the rest grey.",

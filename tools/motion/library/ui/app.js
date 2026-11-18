@@ -3,12 +3,12 @@
 // `yt motion prompt <recipe>` exactly. This file only draws and wires the page.
 import { compose, clashesOf, suggest, SECTION_ORDER, CAT_LABEL, TARGETS, TARGET_LABEL } from './compose.mjs'
 import { createPreviews } from './previews.js'
+import { VIEWS, VIEW_LABEL, asView, matches as matchesFilter, viewCounts, addToStrip } from './filter.js'
 
 const CODE = { style: 'STY', camera: 'CAM', lens: 'LNS', transition: 'TRN', animation: 'ANI', 'light-grade': 'LGT', type: 'TYP', sound: 'SND' }
 const TARGET_ICON = { video: 'film', hyperframes: 'layers', still: 'image' }
 const TARGET_SHORT = { video: 'Video', hyperframes: 'HyperFrames', still: 'Still' }
 const STORE = 'yt-motion-library'
-const SCREEN = 'screen'
 
 let ALL = []
 let CATS = []
@@ -19,7 +19,7 @@ let problems = { components: [], recipes: [] }
 
 const state = {
   cats: new Set(),
-  screen: false, // the Screen recording chip: only components tagged screen, across the chosen categories
+  view: 'all', // the switch over the sheet: all, screen (scope screen or both) or scene (scope scene or both)
   q: '',
   selected: null,
   stack: [],
@@ -28,6 +28,7 @@ const state = {
   composed: null, // { result, error } for the strip as it stands
   printed: null, // the compose result shown in the print
   recipeName: '', // the name of the recipe the strip came from, if any
+  justAdded: null, // the card whose add button shows its check for a moment
 }
 
 const $ = (s) => document.querySelector(s)
@@ -43,7 +44,7 @@ const previews = createPreviews({ componentOf: (id) => byId[id] })
 /* ---------- small conveniences kept in the browser (chips, target, length, the draft strip) ---------- */
 function remember() {
   try {
-    localStorage.setItem(STORE, JSON.stringify({ cats: [...state.cats], screen: state.screen, target: state.target, length: state.length, stack: state.stack }))
+    localStorage.setItem(STORE, JSON.stringify({ cats: [...state.cats], view: state.view, target: state.target, length: state.length, stack: state.stack }))
   } catch {}
 }
 function recall() {
@@ -51,51 +52,41 @@ function recall() {
     const s = JSON.parse(localStorage.getItem(STORE) || 'null')
     if (!s) return
     if (Array.isArray(s.cats)) s.cats.filter((c) => CATS.includes(c)).forEach((c) => state.cats.add(c))
-    state.screen = s.screen === true
+    // an older page kept a Screen recording chip as screen: true
+    state.view = asView(s.view ?? (s.screen === true ? 'screen' : 'all'))
     if (TARGETS.includes(s.target)) state.target = s.target
     if (Number.isInteger(s.length) && s.length >= 1 && s.length <= 600) state.length = s.length
     if (Array.isArray(s.stack)) state.stack = [...new Set(s.stack.filter((id) => byId[id]))]
   } catch {}
 }
 
-/* ---------- previews play on hover or focus only ---------- */
-document.addEventListener('pointerenter', (e) => e.target instanceof Element && e.target.matches('.play') && previews.play(e.target), true)
-document.addEventListener('pointerleave', (e) => {
-  const el = e.target
-  if (el instanceof Element && el.matches('.play') && !el.contains(document.activeElement)) previews.stop(el)
-}, true)
-document.addEventListener('focusin', (e) => {
-  const el = e.target.closest?.('.play')
-  if (el) previews.play(el)
-})
-document.addEventListener('focusout', (e) => {
-  const el = e.target.closest?.('.play')
-  if (el && !el.contains(e.relatedTarget) && !el.matches(':hover')) previews.stop(el)
-})
 const canvas = (id) => `<canvas data-pv="${esc(id)}" aria-hidden="true"></canvas>`
 const stage = (m) => `<span class="stage-wrap"><span class="stage">${canvas(m.id)}</span></span>`
 
 const GREASE = `<svg class="grease" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M8 4 C 30 1.5, 70 2.5, 93 3.5 C 98.5 4, 98.8 9, 98.5 30 C 98 60, 99.5 84, 97 95 C 95 98.6, 70 98, 40 97.6 C 18 97.4, 4 98.4, 2.4 94 C 1.2 80, 1.6 40, 2 14 C 2.2 6, 5 3.6, 14 3.2"/></svg>`
 
 /* ---------- chips and the contact sheet ---------- */
-const isScreen = (m) => Array.isArray(m.tags) && m.tags.includes(SCREEN)
-const matchesQ = (m) => !state.q || m.name.toLowerCase().includes(state.q) || m.id.includes(state.q)
-const matches = (m) => matchesQ(m) && (!state.screen || isScreen(m))
+// the search and the switch narrow everything; the category chips then pick groups, and count under the first two
+const matches = (m) => matchesFilter(m, { q: state.q, view: state.view })
 function renderChips() {
   const visible = ALL.filter(matches)
   const count = (c) => visible.filter((m) => m.cat === c).length
   $('#chips').innerHTML =
-    `<button class="chip" type="button" data-cat="" aria-pressed="${state.cats.size === 0 && !state.screen}">All <span>${visible.length}</span></button>` +
-    CATS.map((c) => `<button class="chip" type="button" data-cat="${c}" aria-pressed="${state.cats.has(c)}">${esc(CAT_LABEL[c] ?? c)} <span>${count(c)}</span></button>`).join('') +
-    `<button class="chip" type="button" data-tag="${SCREEN}" aria-pressed="${state.screen}">Screen recording <span>${ALL.filter((m) => matchesQ(m) && isScreen(m)).length}</span></button>`
+    `<button class="chip" type="button" data-cat="" aria-pressed="${state.cats.size === 0}">All <span>${visible.length}</span></button>` +
+    CATS.map((c) => `<button class="chip" type="button" data-cat="${c}" aria-pressed="${state.cats.has(c)}">${esc(CAT_LABEL[c] ?? c)} <span>${count(c)}</span></button>`).join('')
+  renderViews()
   $('#totalCount').textContent = ALL.length
+}
+function renderViews() {
+  const n = viewCounts(ALL, { q: state.q, cats: state.cats })
+  $('#views').innerHTML = VIEWS.map((v) => `<label class="view"><input type="radio" name="view" value="${v}" ${v === state.view ? 'checked' : ''}>${esc(VIEW_LABEL[v])} <span>${n[v]}</span></label>`).join('')
 }
 function renderSheet() {
   const cats = state.cats.size ? CATS.filter((c) => state.cats.has(c)) : CATS
   const groups = cats.map((c) => [c, ALL.filter((m) => m.cat === c && matches(m))]).filter(([, l]) => l.length)
   const box = $('#sheetScroll')
   if (!groups.length) {
-    box.innerHTML = `<div class="empty"><h2>Nothing on the table</h2><p>${state.q ? `No frame is called “${esc(state.q)}”. Try a shorter word${state.cats.size || state.screen ? ', or show every category' : ''}.` : state.screen ? 'Nothing in these categories is tagged for screen recordings yet.' : 'No frames in these categories.'}</p><button class="btn-ghost" type="button" id="clearAll">Clear search and filters</button></div>`
+    box.innerHTML = `<div class="empty"><h2>Nothing on the table</h2><p>${state.q ? `No frame is called “${esc(state.q)}”. Try a shorter word${state.cats.size || state.view !== 'all' ? ', or show every frame' : ''}.` : state.view === 'screen' ? 'Nothing in these categories is tagged for screen recordings yet.' : state.view === 'scene' ? 'Every frame in these categories is made for screen recordings.' : 'No frames in these categories.'}</p><button class="btn-ghost" type="button" id="clearAll">Clear search and filters</button></div>`
     return
   }
   box.innerHTML = groups.map(([c, list]) => `
@@ -118,7 +109,7 @@ function frameHTML(m) {
       <div class="rail"></div>
     </div>
     <div class="cap"><span class="nm">${esc(m.name)}</span><span class="marks">${marks}</span></div>
-    <button class="add" type="button" data-toggle="${m.id}"></button>
+    <button class="add" type="button" data-card-add="${m.id}"></button>
     ${GREASE}
   </li>`
 }
@@ -128,9 +119,11 @@ function syncMarks() {
     el.classList.toggle('is-sel', id === state.selected)
     el.querySelector('.frame-open').setAttribute('aria-current', id === state.selected ? 'true' : 'false')
     const b = el.querySelector('.add')
-    b.setAttribute('aria-pressed', pos >= 0)
-    b.setAttribute('aria-label', pos >= 0 ? `${m.name} is frame ${pos + 1} in the strip. Remove it` : `Add ${m.name} to the strip`)
-    b.innerHTML = pos >= 0 ? String(pos + 1) : icon('plus', 15)
+    const on = pos >= 0, fresh = on && id === state.justAdded
+    b.dataset.on = on
+    b.classList.toggle('just', fresh)
+    b.setAttribute('aria-label', on ? `${m.name} is frame ${pos + 1} on the strip` : `Add ${m.name} to the strip`)
+    b.innerHTML = on ? `${icon('check', 14)}<span>${fresh ? 'On strip' : pad(pos + 1)}</span>` : `${icon('plus', 14)}<span>Add</span>`
   })
 }
 
@@ -149,7 +142,7 @@ function renderLoupe() {
   const ruleNote = m.ruleNote || (m.rule === 'ok' ? 'Fits the channel rules as written.' : 'Check the channel rules before using it.')
   el.innerHTML = `
     <div class="loupe-head">
-      <div class="lens play" tabindex="0" role="img" aria-label="Preview of ${esc(m.name)}. Hover or focus to play">
+      <div class="lens play" tabindex="0" role="img" aria-label="Preview of ${esc(m.name)}">
         <div class="lens-film"><div class="rail"></div>${stage(m)}<div class="edge" aria-hidden="true"><span>${pad(n)}</span><span>${CODE[m.cat] ?? ''}</span><span>${n}A</span></div><div class="rail"></div></div>
       </div>
       <div class="loupe-meta">
@@ -163,7 +156,7 @@ function renderLoupe() {
     <button class="btn-add" type="button" data-toggle="${m.id}">${icon(pos >= 0 ? 'x' : 'plus', 15)}${pos >= 0 ? `In the strip as frame ${pos + 1}. Take it out` : 'Add to strip'}</button>
     <div class="lsec"><h3>Prompt piece</h3><p class="piece">${esc(m.piece)}</p></div>
     ${m.variants?.length ? `<div class="lsec"><h3>Variants</h3><p class="piece">${m.variants.map(esc).join(', ')}</p></div>` : ''}
-    <div class="lsec"><h3>Numbers</h3>${m.numbers?.length ? `<ul class="nums">${m.numbers.map((x) => `<li><b>${esc(x.v)}</b><span>${esc(x.src)}</span></li>`).join('')}</ul>` : '<p class="none">No measured numbers on file yet.</p>'}</div>
+    <div class="lsec"><h3>Numbers</h3>${m.numbers?.length ? `<ul class="nums">${m.numbers.map((x) => `<li><b>${esc(x.v)}</b><span>${x.tag === 'UNVERIFIED' ? '<i class="unv">Unverified</i> ' : ''}${esc(x.src)}</span></li>`).join('')}</ul>` : '<p class="none">No measured numbers on file yet.</p>'}</div>
     <div class="lsec"><h3>Examples</h3>${m.examples?.length ? `<ul class="exs">${m.examples.map((x) => `<li><b>${esc(x.label)}</b><span>${esc(x.ref)}</span></li>`).join('')}</ul>` : '<p class="none">No examples on file yet.</p>'}</div>
     <div class="lsec"><h3>Channel rule</h3><p class="rule ${m.rule === 'warn' ? 'warn' : ''}">${icon(m.rule === 'warn' ? 'warn' : 'ok', 15)}<span><small>${m.rule === 'warn' ? 'Check' : 'OK'}${m.house ? ', house default' : ''}</small>${esc(ruleNote)}</span></p></div>
     ${goes.length ? `<div class="lsec"><h3>Goes with</h3><div class="links">${goes.map((id) => `<button class="link" type="button" data-open="${id}">${esc(byId[id].name)}</button>`).join('')}</div></div>` : ''}
@@ -290,27 +283,50 @@ function select(id) {
 function toggle(id) {
   state.stack.includes(id) ? remove(id) : add(id)
 }
+// the add button on a card: adds once, and for a frame already on the strip points at its slot instead
+function addFromCard(id) {
+  if (!byId[id]) return
+  const r = addToStrip(state.stack, id)
+  if (!r.added) {
+    flashSlot(id)
+    live(`${byId[id].name} is already frame ${r.at + 1} on the strip`)
+    return
+  }
+  state.justAdded = id
+  add(id)
+  clearTimeout(addFromCard.t)
+  addFromCard.t = setTimeout(() => {
+    state.justAdded = null
+    syncMarks()
+  }, 1400)
+  flashSlot(id)
+}
+function flashSlot(id) {
+  const slot = document.querySelector(`.slot[data-id="${CSS.escape(id)}"]`)
+  if (!slot) return
+  slot.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  slot.classList.remove('flash')
+  void slot.offsetWidth // restart the flash when the button is pressed again quickly
+  slot.classList.add('flash')
+  setTimeout(() => slot.classList.remove('flash'), 900)
+}
 
 document.addEventListener('click', (e) => {
   const t = e.target.closest('button')
   if (!t) return
   if (t.matches('.chip')) {
     const c = t.dataset.cat
-    const tag = t.dataset.tag
-    if (tag === SCREEN) state.screen = !state.screen
-    else if (!c) {
-      state.cats.clear()
-      state.screen = false
-    } else state.cats.has(c) ? state.cats.delete(c) : state.cats.add(c)
+    if (!c) state.cats.clear()
+    else state.cats.has(c) ? state.cats.delete(c) : state.cats.add(c)
     renderChips()
     renderSheet()
     remember()
-    document.querySelector(tag ? `.chip[data-tag="${CSS.escape(tag)}"]` : `.chip[data-cat="${CSS.escape(c)}"]`)?.focus()
+    document.querySelector(`.chip[data-cat="${CSS.escape(c)}"]`)?.focus()
   } else if (t.dataset.open) select(t.dataset.open)
+  else if (t.dataset.cardAdd) addFromCard(t.dataset.cardAdd)
   else if (t.dataset.toggle) {
-    const id = t.dataset.toggle, inLoupe = t.matches('.btn-add')
-    toggle(id)
-    ;(inLoupe ? $('#loupe .btn-add') : document.querySelector(`.frame[data-id="${id}"] .add`))?.focus()
+    toggle(t.dataset.toggle)
+    $('#loupe .btn-add')?.focus()
   } else if (t.dataset.add) {
     add(t.dataset.add)
     ;($('#suggest .sug') || $('#gen')).focus()
@@ -325,11 +341,21 @@ document.addEventListener('click', (e) => {
     state.q = ''
     $('#q').value = ''
     state.cats.clear()
-    state.screen = false
+    state.view = 'all'
     renderChips()
     renderSheet()
+    remember()
     $('#q').focus()
   }
+})
+
+$('#views').addEventListener('change', (e) => {
+  if (e.target.name !== 'view') return
+  state.view = asView(e.target.value)
+  renderChips()
+  renderSheet()
+  remember()
+  document.querySelector(`#views input[value="${state.view}"]`)?.focus()
 })
 
 const q = $('#q')

@@ -1,6 +1,7 @@
 {
   "id": "fisheye-180",
   "cat": "lens",
+  "scope": "scene",
   "name": "Fisheye",
   "desc": "An extreme wide lens that bends straight lines. Comic or tense.",
   "piece": "Fisheye lens look, about 180 degrees across, strong barrel bending at the edges.",

@@ -2,9 +2,9 @@
 // A candidate scores by how many words of the sentence appear in its name (3 each), tags and id (2) and desc (1). Only
 // candidates that score at least 2 are picked. At most one pick per category. Candidates that carry rule "warn" are never
 // picked on their own, and nothing is picked that clashes with a pick already made. A "goes" pair with a pick adds to the
-// score, and so does the screen tag when --screen is on.
+// score, and so does a scope of screen or both when --screen is on.
 import { clashesOf } from './compose.mjs'
-import { SCREEN_TAG } from './catalog.mjs'
+import { SCREEN_TAG, inScreen, unverifiedOf } from './catalog.mjs'
 
 const STOP = new Set(('a an the and or of to in on at is are was were be been it its this that these those with for from by as into over under ' +
   'then than so we you i my our your his her their shot shows show says say what where when how while just very more most some any all one two ' +
@@ -37,7 +37,9 @@ const HOUSE_BONUS = 0.25
 export function matchScore(c, shotWords) {
   const fields = {
     name: new Set(words(`${c.name} ${c.id.replace(/-/g, ' ')}`)),
-    tags: new Set(words((c.tags ?? []).join(' '))),
+    // the screen tag is derived from scope; as a word it only counts for components made for screen recordings alone,
+    // so a shot that says "screen" does not match every component scoped both
+    tags: new Set(words([...(c.tags ?? []).filter((t) => t !== SCREEN_TAG), ...(c.scope === 'screen' ? [SCREEN_TAG] : [])].join(' '))),
     desc: new Set(words(c.desc)),
   }
   let score = 0
@@ -73,6 +75,7 @@ export function suggestStack({ components, shot, screen = false, pick = [] }) {
     const m = matchScore(c, shotWords)
     const bits = [m.hit.length ? `matches "${m.hit.join('", "')}"` : 'your pick']
     if (c.rule === 'warn') bits.push(`rule warning: ${c.ruleNote ?? 'check the channel rules'}`)
+    if (unverifiedOf(c).length) bits.push('some numbers unverified')
     return { id: c.id, cat: c.cat, why: `${bits.join('; ')}`, source: 'pick' }
   })
   const chosen = [...picked]
@@ -89,7 +92,7 @@ export function suggestStack({ components, shot, screen = false, pick = [] }) {
       if (taken.has(x.c.cat)) continue
       if (clashesOf([...chosen, x.c]).some((cl) => cl.a === x.c.id || cl.b === x.c.id)) continue
       const pairs = chosen.filter((p) => p.goes?.includes(x.c.id) || x.c.goes?.includes(p.id))
-      const isScreen = screen && (x.c.tags ?? []).includes(SCREEN_TAG)
+      const isScreen = screen && inScreen(x.c)
       const total = x.score + pairs.length * GOES_BONUS + (isScreen ? SCREEN_BONUS : 0) + (x.c.house ? HOUSE_BONUS : 0)
       if (!best || total > best.total || (total === best.total && x.order < best.x.order)) best = { x, total, pairs, isScreen }
     }
@@ -97,7 +100,8 @@ export function suggestStack({ components, shot, screen = false, pick = [] }) {
     const { x, pairs, isScreen } = best
     const bits = [`matches "${x.hit.join('", "')}"`]
     if (pairs.length) bits.push(`goes with ${pairs.map((p) => p.id).join(', ')}`)
-    if (isScreen) bits.push('made for screen recordings')
+    if (isScreen) bits.push(x.c.scope === 'screen' ? 'made for screen recordings' : 'fits screen recordings and scenes')
+    if (unverifiedOf(x.c).length) bits.push('some numbers unverified')
     picks.push({ id: x.c.id, cat: x.c.cat, why: bits.join('; '), source: 'auto' })
     chosen.push(x.c)
     taken.add(x.c.cat)

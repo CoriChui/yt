@@ -1,6 +1,7 @@
 {
   "id": "corporate-memphis",
   "cat": "style",
+  "scope": "both",
   "name": "Corporate Memphis",
   "desc": "Flat figures with huge limbs and tiny heads, non-realistic skin tones, no shading. Alegria.",
   "piece": "Corporate Memphis, flat figures with oversized limbs and tiny heads, limited flat palette, no shading.",

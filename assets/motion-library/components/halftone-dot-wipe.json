@@ -1,0 +1,53 @@
+{
+  "id": "halftone-dot-wipe",
+  "cat": "transition",
+  "scope": "scene",
+  "name": "Halftone dot wipe",
+  "desc": "A grid of dots grows to cover the old shot, then shrinks to show the new one. House rule: only in a comic-halftone style; alone it is a gimmick.",
+  "piece": "Halftone dot wipe: a grid of dots grows to cover the shot, then shrinks to reveal the next, driven by one progress value.",
+  "numbers": [
+    {
+      "v": "one progress value animated 0 to 100 drives it (Wipe Percent)",
+      "src": "Boris FX Sapphire WipeDots doc",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "the max dot size sets the grid interval; no value given",
+      "src": "Toolfarm halftone tool doc",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "duration",
+      "src": "no number published",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Halftone transition",
+      "ref": "youtube.com/watch?v=0l3rhfyiNmQ"
+    },
+    {
+      "label": "WipeDots",
+      "ref": "Boris FX Sapphire docs"
+    },
+    {
+      "label": "Halftone tool",
+      "ref": "Toolfarm docs"
+    }
+  ],
+  "preview": {
+    "kind": "transition",
+    "params": {
+      "kind": "grid",
+      "frames": 18
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Comic-halftone style only; on its own it reads as a gimmick.",
+  "goes": [
+    "comic-halftone",
+    "motion-comic"
+  ],
+  "clashes": {}
+}

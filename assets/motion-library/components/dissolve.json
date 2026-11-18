@@ -1,6 +1,7 @@
 {
   "id": "dissolve",
   "cat": "transition",
+  "scope": "both",
   "name": "Dissolve",
   "desc": "One shot fades through the next. Time passing.",
   "piece": "Cross dissolve over 24 to 48 frames.",

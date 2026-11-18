@@ -1,6 +1,7 @@
 {
   "id": "shot-medium-wide",
   "cat": "camera",
+  "scope": "both",
   "name": "Medium wide",
   "desc": "The subject from the knees up. For graphics, shot size is the zoom level of the same layer stack.",
   "piece": "Medium wide shot, the subject framed from the knees up.",

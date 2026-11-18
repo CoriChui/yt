@@ -1,6 +1,7 @@
 {
   "id": "impact-shake",
   "cat": "camera",
+  "scope": "scene",
   "name": "Impact shake",
   "desc": "A short hard shake that dies away after a hit.",
   "piece": "Impact shake at 6 to 10 Hz decaying over 0.3 to 0.6 seconds, 8 to 12 px at the start.",

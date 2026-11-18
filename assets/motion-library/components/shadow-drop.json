@@ -1,6 +1,7 @@
 {
   "id": "shadow-drop",
   "cat": "animation",
+  "scope": "scene",
   "name": "Shadow drop",
   "desc": "A soft shadow grows behind the element on one side, two opposite sides, a corner or all around.",
   "piece": "A soft drop shadow grows behind the element toward the bottom right.",

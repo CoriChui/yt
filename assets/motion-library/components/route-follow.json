@@ -1,0 +1,68 @@
+{
+  "id": "route-follow",
+  "cat": "camera",
+  "scope": "scene",
+  "name": "Route follow",
+  "desc": "An arrow or route line draws across a map and the camera trails its tip: wide on the whole route, in on the tip while it travels, back out to the whole route as it lands. The history-video map move. Build it in HyperFrames as an SVG map with a GSAP path draw; bring in MapLibre only when a real map is needed.",
+  "piece": "Route line draws across the map at constant speed, eased only at the start and end; the camera trails its tip about 0.3 s behind on a smoothed path, starting wide on the whole route, pushing in while the line travels, pulling back to the whole route as it lands.",
+  "numbers": [
+    {
+      "v": "camera aim trails the tip on a smoothed path, never locked to it; lag about 0.3 s (locking to the leading edge shook the footage)",
+      "src": "Mapbox, cinematic route animations (mapbox.com/blog/building-cinematic-route-animations-with-mapboxgl)",
+      "tag": "OPINION"
+    },
+    {
+      "v": "zoom shape: wide, in, out",
+      "src": "Adobe, map animation (adobe.com/learn/after-effects/web/map-animation); Mapcreator auto keyframe (mapcreator.io/new-map-animations-now-on-autopilot-with-auto-keyframe)",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "line draws at constant speed along the path length (stroke-dashoffset), eased only at start and end",
+      "src": "Codrops, scroll-driven SVG map animations with GSAP (tympanus.net/codrops/2026/05/21/creating-scroll-driven-svg-map-animations-with-gsap)",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "History map move",
+      "ref": "youtu.be/a0RfM0lOnew"
+    },
+    {
+      "label": "Cinematic route animations",
+      "ref": "Mapbox blog"
+    },
+    {
+      "label": "Map animation",
+      "ref": "Adobe"
+    },
+    {
+      "label": "Auto keyframe map animations",
+      "ref": "Mapcreator"
+    },
+    {
+      "label": "SVG map path draw with GSAP",
+      "ref": "Codrops"
+    },
+    {
+      "label": "Historical basemaps (map data)",
+      "ref": "github.com/aourednik/historical-basemaps"
+    }
+  ],
+  "preview": {
+    "kind": "enter",
+    "params": {
+      "kind": "draw",
+      "ms": 2400,
+      "from": 0
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "The push in needs its cause, the route moving, and push-ins stay on about three peaks a video.",
+  "goes": [
+    "draw-on-stroke",
+    "tracking-shot",
+    "map-region-fill",
+    "map-earth-zoom"
+  ],
+  "clashes": {}
+}

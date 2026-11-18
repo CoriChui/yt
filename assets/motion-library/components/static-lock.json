@@ -1,6 +1,7 @@
 {
   "id": "static-lock",
   "cat": "camera",
+  "scope": "both",
   "name": "Static lock",
   "desc": "The camera does not move. Composition does the work, and a later small move feels big.",
   "piece": "Locked-off camera, no movement, no drift.",

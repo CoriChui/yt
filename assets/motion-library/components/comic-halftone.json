@@ -1,6 +1,7 @@
 {
   "id": "comic-halftone",
   "cat": "style",
+  "scope": "both",
   "name": "Comic halftone",
   "desc": "Ben-Day dots, four-colour print, motion lines and onomatopoeia.",
   "piece": "Comic halftone, Ben-Day dots at 45 degrees, CMYK palette, speed lines, onomatopoeia.",

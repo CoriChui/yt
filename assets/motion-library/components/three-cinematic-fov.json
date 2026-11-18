@@ -1,6 +1,7 @@
 {
   "id": "three-cinematic-fov",
   "cat": "lens",
+  "scope": "scene",
   "name": "Cinematic fov in three.js",
   "desc": "For a 3D scene, a narrow field of view reads as a real camera. The library default of 50 reads as a wide lens.",
   "piece": "Perspective camera with a vertical fov of 22 to 32 degrees, a long lens look.",

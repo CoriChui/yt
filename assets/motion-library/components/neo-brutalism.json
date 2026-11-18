@@ -1,6 +1,7 @@
 {
   "id": "neo-brutalism",
   "cat": "style",
+  "scope": "both",
   "name": "Neo-brutalism",
   "desc": "Thick black borders, hard offset shadows with no blur, flat fills.",
   "piece": "Neo-brutalist look: solid black borders 2 to 4 px, hard offset shadows with no blur, flat bright fills, buttons move toward their shadow on press.",

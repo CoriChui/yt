@@ -1,6 +1,7 @@
 {
   "id": "flip-scale-2",
   "cat": "animation",
+  "scope": "scene",
   "name": "Flip and scale on an edge",
   "desc": "The flip and scale move, hinged on the top, right, bottom or left edge.",
   "piece": "The element flips and changes size, hinged on its right edge, over 0.4 s.",

@@ -1,0 +1,51 @@
+{
+  "id": "map-earth-zoom",
+  "cat": "camera",
+  "scope": "scene",
+  "name": "Map earth zoom",
+  "desc": "The camera drops from space to a place on a satellite globe, then lands on a flat map or a stylised scene. House rule: one map zoom a video.",
+  "piece": "Camera drops from orbit to one place on a satellite globe, decelerating, and lands on a flat map of that place.",
+  "numbers": [
+    {
+      "v": "camera path exported from a Google Earth Studio style tool; no numbers given",
+      "src": "Skillshare class description",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "duration and easing; start with the emphasized decelerate curve and judge by eye",
+      "src": "no number published",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Map zoom with 3D tracking",
+      "ref": "youtube.com/watch?v=vFjSQCXDEEg"
+    },
+    {
+      "label": "3D map zoom",
+      "ref": "youtube.com/watch?v=8M7z1tRasak"
+    },
+    {
+      "label": "Documentary-style map",
+      "ref": "youtube.com/watch?v=JRCCTbBR2tI"
+    }
+  ],
+  "preview": {
+    "kind": "camera",
+    "params": {
+      "move": "push",
+      "seconds": 3,
+      "ease": "out",
+      "amount": 85
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Map zooms are common: keep it to one a video.",
+  "goes": [
+    "m3-emphasized-decelerate",
+    "route-follow",
+    "map-region-fill"
+  ],
+  "clashes": {}
+}

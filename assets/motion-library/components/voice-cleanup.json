@@ -1,0 +1,54 @@
+{
+  "id": "voice-cleanup",
+  "cat": "sound",
+  "scope": "both",
+  "name": "Voice cleanup",
+  "desc": "One pass of noise, click and echo clean-up on the voice before mixing. Does not apply to a cloned voice.",
+  "piece": "Clean the voice once before the mix: low cut, light de-click, light noise reduction.",
+  "numbers": [
+    {
+      "v": "EQ with a low cut, de-click Light or Strong",
+      "src": "Cap docs, studio mode (cap.so/docs/recording/studio-mode)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Studio Voice, Enhance Audio, declick",
+      "src": "Tella changelog (tella.com/docs/changelog)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "AI noise reduction, Studio Sound",
+      "src": "Descript features (descript.com/features)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "levels",
+      "src": "no number published",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Audio",
+      "ref": "Cap"
+    },
+    {
+      "label": "Studio Sound",
+      "ref": "Descript"
+    }
+  ],
+  "preview": {
+    "kind": "sound",
+    "params": {
+      "shape": "tone",
+      "cues": [],
+      "db": -30
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "master-loudness"
+  ],
+  "clashes": {}
+}

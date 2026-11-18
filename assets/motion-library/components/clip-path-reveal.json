@@ -1,6 +1,7 @@
 {
   "id": "clip-path-reveal",
   "cat": "transition",
+  "scope": "both",
   "name": "Clip-path reveal",
   "desc": "The new content is revealed by a growing clip shape over the old.",
   "piece": "The new view is revealed by a growing clip over 500 ms.",

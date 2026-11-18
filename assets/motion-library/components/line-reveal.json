@@ -1,6 +1,7 @@
 {
   "id": "line-reveal",
   "cat": "type",
+  "scope": "both",
   "name": "Line by line reveal",
   "desc": "A stacked layout appears one line after the next, each line sliding up.",
   "piece": "Stacked lines reveal one at a time, 6 to 10 frames apart.",

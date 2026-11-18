@@ -12,6 +12,16 @@ import { compose } from './compose.mjs'
 
 /** The tag for components made for screen recordings. */
 export const SCREEN_TAG = 'screen'
+/**
+ * Which videos a component is for: screen recordings, designed motion scenes, or both. Every component file has one.
+ * The loader turns screen and both into the screen tag, so anything that reads tags (yt motion suggest --screen,
+ * yt doctor) counts them as screen. The tag is never written by hand.
+ */
+export const SCOPES = ['screen', 'scene', 'both']
+export const inScreen = (c) => c?.scope === 'screen' || c?.scope === 'both'
+export const inScene = (c) => c?.scope === 'scene' || c?.scope === 'both'
+/** The numbers tagged UNVERIFIED: the catalog's mark for weak evidence (a blog figure, a search summary, or a value no source publishes). */
+export const unverifiedOf = (c) => (c?.numbers ?? []).filter((n) => n.tag === 'UNVERIFIED')
 
 export const CAT_ORDER = ['style', 'camera', 'lens', 'transition', 'animation', 'light-grade', 'type', 'sound']
 
@@ -78,6 +88,24 @@ export function previewProblems(preview, previews) {
         out.push(`previews.json: unknown param type "${p.type}"`)
     }
   }
+  if (preview.live !== undefined) out.push(...liveProblems(preview, previews))
+  return out
+}
+
+/** Problems in preview.live: the subject must be in previews.json live.subjects and show this kind; text stays short. */
+function liveProblems(preview, previews) {
+  const live = preview.live
+  if (!live || typeof live !== 'object') return ['preview live must be an object']
+  const subject = previews.live?.subjects?.[live.subject]
+  if (!subject) return [`preview live subject "${live.subject}" is not in previews.json`]
+  const out = []
+  if (!subject.kinds.includes(preview.kind)) out.push(`preview live subject "${live.subject}" cannot show kind ${preview.kind}`)
+  if (live.text !== undefined) {
+    if (typeof live.text !== 'string' || !live.text.trim() || live.text.length > 24) out.push('preview live text must be 1 to 24 characters')
+    else if (live.text.trim().split(/\s+/).length > 3) out.push('preview live text must be at most 3 words')
+    if (preview.kind !== 'type') out.push('preview live text only works with the type kind')
+  }
+  if (live.palette !== undefined && (!Array.isArray(live.palette) || live.palette.length < 2 || !live.palette.every(isHex))) out.push('preview live palette must be 2 or more hex colours')
   return out
 }
 
@@ -117,6 +145,8 @@ export function loadCatalog(dir = libraryDir()) {
     if (errs.length === 0) {
       problems.push(...previewProblems(comp.preview, previews).map((m) => `${label}: ${m}`))
       if (!Array.isArray(comp.tags)) comp.tags = []
+      if (comp.tags.includes(SCREEN_TAG)) problems.push(`${label}: the screen tag comes from scope; set "scope" and drop the tag`)
+      else if (inScreen(comp)) comp.tags.push(SCREEN_TAG)
     }
     loaded.push(comp)
   }

@@ -1,6 +1,7 @@
 {
   "id": "flip-in",
   "cat": "animation",
+  "scope": "scene",
   "name": "Flip in",
   "desc": "The element flips into view on a horizontal, vertical or diagonal edge.",
   "piece": "The element flips into view, hinged on its bottom edge, over 0.5 s.",

@@ -1,0 +1,51 @@
+{
+  "id": "code-line-focus",
+  "cat": "animation",
+  "scope": "screen",
+  "name": "Code line focus",
+  "desc": "All the code is dimmed except the lines being talked about.",
+  "piece": "Dim every code line except the ones being discussed; one dim value for the whole video.",
+  "numbers": [
+    {
+      "v": "a rectangle matching the code lines, corners radius 0 to 64 px",
+      "src": "Tella, blurring and highlighting (tella.com/help/editing/blurring-and-highlighting.md)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "darken the rest of the screen rather than highlight the text",
+      "src": "WebDevStudios screencast guide (webdevstudios.com/2015/07/23/how-to-produce-a-high-quality-screencast/)",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "dim value",
+      "src": "no number published",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Highlight",
+      "ref": "Tella"
+    },
+    {
+      "label": "Screencast guide",
+      "ref": "WebDevStudios"
+    }
+  ],
+  "preview": {
+    "kind": "screen",
+    "params": {
+      "scene": "box",
+      "ms": 150
+    },
+    "live": {
+      "subject": "terminal"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "zoom-to-line"
+  ],
+  "clashes": {}
+}

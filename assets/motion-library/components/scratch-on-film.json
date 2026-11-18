@@ -1,13 +1,19 @@
 {
   "id": "scratch-on-film",
   "cat": "style",
+  "scope": "both",
   "name": "Scratch on film",
-  "desc": "Scratches, dust and flicker marked straight onto the film strip.",
+  "desc": "Scratches, dust and flicker marked straight onto the film strip. Gate weave moves the whole picture: keep it very small, never on screen text that must stay sharp.",
   "piece": "Scratch-on-film, hand-scratched lines and dust over old film.",
   "numbers": [
     {
       "v": "named, no traits read",
       "src": "research report, drawn and print forms",
+      "tag": "UNVERIFIED"
+    },
+    {
+      "v": "gate weave: a tiny irregular frame shift with a faint flicker; wiggle(70, 3), one user; see film-grain",
+      "src": "aejuice forum thread",
       "tag": "UNVERIFIED"
     }
   ],
@@ -15,6 +21,10 @@
     {
       "label": "Scratch-on-film",
       "ref": "research report, extra drawn and print forms"
+    },
+    {
+      "label": "Film grain, flicker and gate weave",
+      "ref": "youtube.com/watch?v=ZP_eglqgsYE"
     }
   ],
   "preview": {
@@ -33,5 +43,8 @@
   "goes": [
     "film-grain"
   ],
-  "clashes": {}
+  "clashes": {},
+  "variants": [
+    "Gate weave"
+  ]
 }

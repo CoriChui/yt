@@ -1,6 +1,7 @@
 {
   "id": "paper-cutout",
   "cat": "style",
+  "scope": "both",
   "name": "Paper cutout",
   "desc": "Flat paper shapes with a small shadow, stepped rotation on twos. Like a collage on a table.",
   "piece": "Paper cutout collage look, visible paper fibre, a 1 to 3 px soft drop shadow under each piece, jerky rotation on twos.",

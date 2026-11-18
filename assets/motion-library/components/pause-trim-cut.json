@@ -1,0 +1,48 @@
+{
+  "id": "pause-trim-cut",
+  "cat": "transition",
+  "scope": "screen",
+  "name": "Pause trim cut",
+  "desc": "Long pauses in the recording are cut out, so nothing sits idle on screen.",
+  "piece": "Cut every pause longer than 2 s down to a short beat.",
+  "numbers": [
+    {
+      "v": "idle cap 2.0 s",
+      "src": "earlier screen recording report: one agent-terminal edit",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "finds filler words and long pauses and offers to shorten them",
+      "src": "Screen Studio 4 (screen.studio/4)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Automated editing removes silences and filler words on every new recording",
+      "src": "Tella changelog (tella.com/docs/changelog)",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Pause removal",
+      "ref": "Screen Studio 4"
+    },
+    {
+      "label": "Automated editing",
+      "ref": "Tella"
+    }
+  ],
+  "preview": {
+    "kind": "screen",
+    "params": {
+      "scene": "ladder",
+      "ms": 2000
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "idle-cap-speed-ladder"
+  ],
+  "clashes": {}
+}

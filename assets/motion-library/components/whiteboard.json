@@ -1,6 +1,7 @@
 {
   "id": "whiteboard",
   "cat": "style",
+  "scope": "both",
   "name": "Whiteboard",
   "desc": "Thin marker lines on white, three to five colours, often a hand visible while it draws.",
   "piece": "Whiteboard animation, thin marker lines, 3 to 5 colours, a hand drawing on.",

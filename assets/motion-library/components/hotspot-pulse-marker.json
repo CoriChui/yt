@@ -1,0 +1,39 @@
+{
+  "id": "hotspot-pulse-marker",
+  "cat": "animation",
+  "scope": "screen",
+  "name": "Hotspot pulse marker",
+  "desc": "A pulsing marker on one UI element, from product demo tools.",
+  "piece": "A small pulsing dot on one UI element, no text.",
+  "numbers": [
+    {
+      "v": "3 tooltip styles (Pointer, Callout, Custom Area); S, M or L widths; colour and animation choice; backdrop shading on or off; a step counter",
+      "src": "Supademo hotspot docs (docs.supademo.com/customize/hotspot)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "pulse timing",
+      "src": "no number published",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Hotspots",
+      "ref": "Supademo"
+    }
+  ],
+  "preview": {
+    "kind": "enter",
+    "params": {
+      "kind": "pulse",
+      "ms": 1200,
+      "from": 100,
+      "overshoot": 12
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "The short label is a label chip. Use the dot alone, in the channel accent, and no step counter.",
+  "goes": [],
+  "clashes": {}
+}

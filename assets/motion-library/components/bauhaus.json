@@ -1,6 +1,7 @@
 {
   "id": "bauhaus",
   "cat": "style",
+  "scope": "both",
   "name": "Bauhaus",
   "desc": "Primary red, blue and yellow, circles, squares and triangles, steps of 90 degrees.",
   "piece": "Bauhaus, primary red blue and yellow, basic geometric shapes, 90 degree rotation steps.",

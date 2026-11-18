@@ -1,6 +1,7 @@
 {
   "id": "rotoscope",
   "cat": "style",
+  "scope": "both",
   "name": "Rotoscope",
   "desc": "Live footage traced frame by frame. Lines wobble from the tracing errors and colour swims.",
   "piece": "Rotoscoped look, traced live action, wobbling outlines, swimming colour fills.",

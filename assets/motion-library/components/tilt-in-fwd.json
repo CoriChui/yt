@@ -1,6 +1,7 @@
 {
   "id": "tilt-in-fwd",
   "cat": "animation",
+  "scope": "scene",
   "name": "Tilt in forward",
   "desc": "A tilt-in from a corner, coming toward the viewer.",
   "piece": "The element tilts in from the top right, coming toward the camera, over 0.5 s.",

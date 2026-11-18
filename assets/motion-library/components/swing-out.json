@@ -1,6 +1,7 @@
 {
   "id": "swing-out",
   "cat": "animation",
+  "scope": "scene",
   "name": "Swing out",
   "desc": "The element swings away from the top, right, bottom or left, forward or back.",
   "piece": "The element swings away from its top edge over 0.5 s.",

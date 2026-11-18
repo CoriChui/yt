@@ -1,6 +1,7 @@
 {
   "id": "on-twos",
   "cat": "animation",
+  "scope": "scene",
   "name": "On twos",
   "desc": "Each drawing holds 2 frames (12 per second). The classic hand-made rhythm.",
   "piece": "Animate on twos: each drawing held 2 frames at 24 fps, 12 drawings per second. In code, use steps(duration*12).",
@@ -13,6 +14,11 @@
     {
       "v": "steps(duration*12) in GSAP",
       "src": "GSAP SteppedEase docs",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "Posterize Time at 12 fps inside a 24 fps comp",
+      "src": "Adobe Community thread",
       "tag": "CONVENTION"
     }
   ],
@@ -28,6 +34,10 @@
     {
       "label": "Twos and ones",
       "ref": "Spider-Man: Into the Spider-Verse"
+    },
+    {
+      "label": "Rough lyric motion on type",
+      "ref": "youtube.com/watch?v=9aogWuwsdNI"
     }
   ],
   "preview": {

@@ -1,0 +1,70 @@
+{
+  "id": "map-region-fill",
+  "cat": "animation",
+  "scope": "scene",
+  "name": "Map region fill",
+  "desc": "A country or region fills with colour by a wipe, and its border gets a thin glow. Shows a takeover or an expansion. House rule: the muted documentary palette, not neon, and a low glow. Value ramp: the fill colour follows a value year by year, like a choropleth timeline; it needs real data.",
+  "piece": "Region fills with a flat muted colour by a wipe over 2 s, its border a 1 px stroke with a faint low glow.",
+  "numbers": [
+    {
+      "v": "fill over 2 s (fill layer opacity 0 to 100 percent)",
+      "src": "GEOlayers tutorial summary (recapio digest of \"From USSR to 15 Countries\")",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "border stroke 1 px, hardness 79, then several glows; one tutorial, a starting point",
+      "src": "recapio digest of a documentary map tutorial",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "fill style: wipe, not fade; no timing",
+      "src": "Map Studio Lab description, no number",
+      "tag": "UNVERIFIED"
+    },
+    {
+      "v": "value ramp timing",
+      "src": "no number published",
+      "tag": "UNVERIFIED"
+    },
+    {
+      "v": "value ramp: one hue from light to dark",
+      "src": "choropleth practice",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Region takeover map",
+      "ref": "youtube.com/watch?v=QYAZtRzJf6Q"
+    },
+    {
+      "label": "Map expansion",
+      "ref": "youtube.com/watch?v=RLFYbaPiYm8"
+    },
+    {
+      "label": "Map fill",
+      "ref": "youtube.com/watch?v=gOOlWSATIJU"
+    },
+    {
+      "label": "Choropleth timeline",
+      "ref": "youtube.com/watch?v=ghEI2DvUboM"
+    }
+  ],
+  "preview": {
+    "kind": "transition",
+    "params": {
+      "kind": "wipe",
+      "frames": 48
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Muted palette and a low glow; the fill colour keeps one meaning across the video.",
+  "goes": [
+    "route-follow",
+    "map-earth-zoom"
+  ],
+  "clashes": {},
+  "variants": [
+    "Value ramp"
+  ]
+}

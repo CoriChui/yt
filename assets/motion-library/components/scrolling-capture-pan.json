@@ -1,0 +1,42 @@
+{
+  "id": "scrolling-capture-pan",
+  "cat": "camera",
+  "scope": "screen",
+  "name": "Scrolling capture pan",
+  "desc": "A long page or file is captured as one tall still, then the frame pans down it.",
+  "piece": "One tall scrolling capture of the page, panned top to bottom at a steady reading pace.",
+  "numbers": [
+    {
+      "v": "scrolling capture with an Auto-Scroll option, and horizontal scrolling capture",
+      "src": "CleanShot X changelog (cleanshot.com/changelog)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "pan speed",
+      "src": "no number published",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Scrolling capture",
+      "ref": "CleanShot X"
+    }
+  ],
+  "preview": {
+    "kind": "camera",
+    "params": {
+      "move": "tilt",
+      "seconds": 3,
+      "ease": "inout",
+      "amount": 30
+    },
+    "live": {
+      "subject": "app"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [],
+  "clashes": {}
+}

@@ -1,6 +1,7 @@
 {
   "id": "light-golden-hour",
   "cat": "light-grade",
+  "scope": "scene",
   "name": "Sunrise and sunset, 3200 K",
   "desc": "Warm low sun. Gold on the highlights and long soft shadows.",
   "piece": "Golden hour light, colour temperature about 3200 K, warm and low.",

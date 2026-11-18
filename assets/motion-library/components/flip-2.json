@@ -1,6 +1,7 @@
 {
   "id": "flip-2",
   "cat": "animation",
+  "scope": "scene",
   "name": "Flip on an edge",
   "desc": "A flip hinged on the top, bottom, left or right edge, in one or two steps, forward or back.",
   "piece": "The element flips over, hinged on its top edge, over 0.4 s.",

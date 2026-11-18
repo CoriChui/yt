@@ -1,6 +1,7 @@
 {
   "id": "ken-burns",
   "cat": "animation",
+  "scope": "both",
   "name": "Ken Burns",
   "desc": "A slow zoom and drift across a picture, toward one of eight directions.",
   "piece": "Slow push of 25 percent with a small lift over 5 s on a still picture, ease-out.",

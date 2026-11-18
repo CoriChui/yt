@@ -1,6 +1,7 @@
 {
   "id": "slit-out",
   "cat": "animation",
+  "scope": "scene",
   "name": "Slit out",
   "desc": "The element closes down to a thin line, vertical, horizontal or diagonal.",
   "piece": "The element closes to a thin vertical line over 0.5 s.",

@@ -1,6 +1,7 @@
 {
   "id": "enter-exit",
   "cat": "transition",
+  "scope": "both",
   "name": "Enter and exit",
   "desc": "A single element arrives on screen or leaves it, with a short fade and move.",
   "piece": "The element enters with a decelerate curve and exits faster with an accelerate curve.",

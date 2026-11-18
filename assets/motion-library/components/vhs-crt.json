@@ -1,6 +1,7 @@
 {
   "id": "vhs-crt",
   "cat": "style",
+  "scope": "both",
   "name": "VHS and CRT",
   "desc": "Scanlines, a little static, colour fringe and a bright tube glow, like an old tape on a tube TV.",
   "piece": "VHS and CRT look: scanline opacity 0.4, scanline width 0.25, static noise 0.06, chromatic aberration 0.03, mask strength 0.22.",

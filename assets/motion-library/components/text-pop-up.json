@@ -1,6 +1,7 @@
 {
   "id": "text-pop-up",
   "cat": "type",
+  "scope": "both",
   "name": "Text pop up",
   "desc": "The text rises toward the viewer with a shadow that grows under it, from eight sides.",
   "piece": "The text pops up toward the camera with a growing shadow over 0.7 s.",

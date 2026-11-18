@@ -1,6 +1,7 @@
 {
   "id": "angle-dutch",
   "cat": "camera",
+  "scope": "scene",
   "name": "Dutch angle",
   "desc": "The horizon is tilted in the frame. It means something is off.",
   "piece": "Dutch angle, the camera tilted so the horizon runs diagonally.",

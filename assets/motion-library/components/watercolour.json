@@ -1,6 +1,7 @@
 {
   "id": "watercolour",
   "cat": "style",
+  "scope": "both",
   "name": "Watercolour",
   "desc": "Wet edges, pigment pooling and soft washes. In motion the wash boils a little.",
   "piece": "Watercolour, wet edges, pigment pooling, washes redrawn as 3 drawings on a slow boil.",

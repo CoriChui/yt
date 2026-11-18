@@ -1,6 +1,7 @@
 {
   "id": "ukiyo-e",
   "cat": "style",
+  "scope": "both",
   "name": "Ukiyo-e",
   "desc": "Japanese woodblock prints: flat colour areas, strong outlines, wave and cloud patterns.",
   "piece": "Ukiyo-e woodblock print, flat colour areas, strong outlines, indigo and cream.",

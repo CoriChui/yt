@@ -1,6 +1,7 @@
 {
   "id": "zoom-motion-blur",
   "cat": "lens",
+  "scope": "screen",
   "name": "Zoom motion blur",
   "desc": "A light blur on the frame while the zoom moves, gone when it settles.",
   "piece": "Motion blur only while the zoom moves; cursor blur 1.0 in Cap.",
@@ -39,8 +40,5 @@
   "goes": [
     "punch-in-2x"
   ],
-  "clashes": {},
-  "tags": [
-    "screen"
-  ]
+  "clashes": {}
 }

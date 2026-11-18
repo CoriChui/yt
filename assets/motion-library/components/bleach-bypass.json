@@ -1,6 +1,7 @@
 {
   "id": "bleach-bypass",
   "cat": "light-grade",
+  "scope": "scene",
   "name": "Bleach bypass",
   "desc": "Low saturation, high contrast, silvery highlights.",
   "piece": "Bleach bypass grade: a layer node with saturation 0 in Overlay mode, key output gain lowered from 1.00 to about 0.7 until skin reads as skin.",

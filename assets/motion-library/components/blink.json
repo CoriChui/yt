@@ -1,6 +1,7 @@
 {
   "id": "blink",
   "cat": "animation",
+  "scope": "scene",
   "name": "Blink",
   "desc": "The element blinks on and off in two rhythms.",
   "piece": "The element blinks twice.",

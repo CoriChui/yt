@@ -1,0 +1,51 @@
+{
+  "id": "type-z-tunnel",
+  "cat": "type",
+  "scope": "scene",
+  "name": "Type z tunnel",
+  "desc": "A few words sit in 3D space one behind the other and the camera flies through them. House rule: three words at most, each word its own beat.",
+  "piece": "Three words float in 3D depth one behind another; a 35 mm camera flies forward through them, one word per beat.",
+  "numbers": [
+    {
+      "v": "camera starts at Z about -600 to -900 (After Effects px in a 1080p comp, so it scales with comp size)",
+      "src": "two tutorials, Layers Magazine steps",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "35 mm lens",
+      "src": "recapio digest of a 3D text tutorial",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "spacing between words",
+      "src": "no number published",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "3D camera typography tunnel",
+      "ref": "youtube.com/watch?v=dQhMNN2Ku0Q"
+    },
+    {
+      "label": "3D camera guide",
+      "ref": "youtube.com/watch?v=Rymou71qo9U"
+    }
+  ],
+  "preview": {
+    "kind": "type",
+    "params": {
+      "text": "THROUGH",
+      "weight": 800,
+      "tracking": -2,
+      "reveal": "scale"
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Text rule: 0 to 3 words. A long tunnel of text breaks it.",
+  "goes": [
+    "35mm",
+    "dolly-in"
+  ],
+  "clashes": {}
+}

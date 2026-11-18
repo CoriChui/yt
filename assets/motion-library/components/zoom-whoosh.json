@@ -1,6 +1,7 @@
 {
   "id": "zoom-whoosh",
   "cat": "sound",
+  "scope": "both",
   "name": "Zoom whoosh",
   "desc": "A whoosh that peaks on the main acceleration of the zoom.",
   "piece": "Whoosh peak on the main acceleration of the zoom.",
@@ -35,8 +36,5 @@
   "rule": "warn",
   "ruleNote": "A whoosh on every zoom is not a story moment. Only when the zoom is a deliberate transition.",
   "goes": [],
-  "clashes": {},
-  "tags": [
-    "screen"
-  ]
+  "clashes": {}
 }

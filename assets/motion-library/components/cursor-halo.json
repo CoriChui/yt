@@ -1,0 +1,53 @@
+{
+  "id": "cursor-halo",
+  "cat": "animation",
+  "scope": "screen",
+  "name": "Cursor halo",
+  "desc": "A soft ring or glow around the cursor, so the eye finds it on a busy screen.",
+  "piece": "A faint ring around the cursor in the channel accent, with a contrast outline on light or busy screens.",
+  "numbers": [
+    {
+      "v": "size, thickness, opacity, colour, glow, contrast outline for light, dark or busy footage",
+      "src": "Cursors.drfx for Resolve (dvblend.com/product/cursor-fx-davinci-resolve/)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "a cursor glow",
+      "src": "VM Cursor for Resolve (videometrixs.com/en/vm-cursor)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "circular gradient highlight",
+      "src": "Camtasia cursor effects (techsmith.com/learn/tutorials/camtasia/cursor-effects/)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "defaults",
+      "src": "no number published",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Cursors.drfx",
+      "ref": "dvblend"
+    },
+    {
+      "label": "Cursor highlight",
+      "ref": "Camtasia"
+    }
+  ],
+  "preview": {
+    "kind": "screen",
+    "params": {
+      "scene": "cursor",
+      "ms": 700
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Use the channel accent, the same colour as the ripple and the highlight.",
+  "goes": [
+    "smoothed-cursor"
+  ],
+  "clashes": {}
+}

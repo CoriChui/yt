@@ -1,6 +1,7 @@
 {
   "id": "obscuration",
   "cat": "animation",
+  "scope": "scene",
   "name": "Obscuration",
   "desc": "Everything behind the thing in focus blurs and dims, so the eye goes to one object.",
   "piece": "The background blurs and dims; the focus object stays sharp.",

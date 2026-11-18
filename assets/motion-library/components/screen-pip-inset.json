@@ -1,0 +1,46 @@
+{
+  "id": "screen-pip-inset",
+  "cat": "lens",
+  "scope": "screen",
+  "name": "Screen picture-in-picture",
+  "desc": "A small second recording sits in a corner of the main one.",
+  "piece": "A small second recording inset in one corner, rounded, with a soft shadow.",
+  "numbers": [
+    {
+      "v": "Floating scene",
+      "src": "Cap docs, studio mode (cap.so/docs/recording/studio-mode)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "bubble presets, mirror, shadow and roundness controls, and react to zoom",
+      "src": "Recordly readme (github.com/webadderallorg/recordly)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "3 bubble sizes",
+      "src": "Loom, search summary only",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Floating scene",
+      "ref": "Cap"
+    },
+    {
+      "label": "Bubble presets",
+      "ref": "Recordly"
+    }
+  ],
+  "preview": {
+    "kind": "screen",
+    "params": {
+      "scene": "webcam",
+      "ms": 400
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [],
+  "clashes": {}
+}

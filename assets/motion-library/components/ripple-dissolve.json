@@ -1,6 +1,7 @@
 {
   "id": "ripple-dissolve",
   "cat": "transition",
+  "scope": "scene",
   "name": "Ripple dissolve",
   "desc": "A dissolve with a rippling distortion, the classic flashback or dream signal.",
   "piece": "Ripple dissolve between the two shots.",

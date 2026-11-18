@@ -1,6 +1,7 @@
 {
   "id": "handheld-shake",
   "cat": "camera",
+  "scope": "scene",
   "name": "Handheld",
   "desc": "Small constant shake for a documentary feel.",
   "piece": "Handheld feel: 1.5 to 3 Hz shake, 6 to 20 px at 1080p, 0.2 to 0.8 degree roll, never perfectly periodic.",

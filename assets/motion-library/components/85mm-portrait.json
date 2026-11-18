@@ -1,6 +1,7 @@
 {
   "id": "85mm-portrait",
   "cat": "lens",
+  "scope": "scene",
   "name": "85 mm portrait",
   "desc": "A longer lens that flatters a single subject and softens the background.",
   "piece": "85 mm lens look, vertical field of view 16.1 degrees on full frame, compressed space, soft background.",

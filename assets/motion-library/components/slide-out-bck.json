@@ -1,6 +1,7 @@
 {
   "id": "slide-out-bck",
   "cat": "animation",
+  "scope": "both",
   "name": "Slide out back",
   "desc": "The element recedes into the screen, from the centre, an edge or a corner.",
   "piece": "The element moves back into the screen, smaller and fading, over 0.5 s.",

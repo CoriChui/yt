@@ -1,10 +1,22 @@
 {
   "id": "parenting",
   "cat": "animation",
+  "scope": "scene",
   "name": "Parenting",
   "desc": "Child elements follow the parent: when the card moves, its parts move with it and a little after.",
   "piece": "The parent moves first; its children follow, each a beat later, on the same path.",
-  "numbers": [],
+  "numbers": [
+    {
+      "v": "overlap: offset each level about 2 to 4 frames at 24 fps",
+      "src": "a skills site, non-academic",
+      "tag": "UNVERIFIED"
+    },
+    {
+      "v": "overlap: the next move starts before the last one settles, in chain order (arm, then hand, then stick)",
+      "src": "School of Motion follow-through article (the idea, not the numbers)",
+      "tag": "MEASURED"
+    }
+  ],
   "examples": [
     {
       "label": "Parenting (Willenskomer, UX in Motion)",
@@ -13,6 +25,10 @@
     {
       "label": "Parenting",
       "ref": "Val Head, Designing Interface Animation (choreography)"
+    },
+    {
+      "label": "Overlapping keyframes",
+      "ref": "youtube.com/watch?v=jp-XjJGxXHg"
     }
   ],
   "preview": {
@@ -29,5 +45,8 @@
   "goes": [
     "list-stagger"
   ],
-  "clashes": {}
+  "clashes": {},
+  "variants": [
+    "Overlap"
+  ]
 }

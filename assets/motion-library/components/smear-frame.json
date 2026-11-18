@@ -1,6 +1,7 @@
 {
   "id": "smear-frame",
   "cat": "animation",
+  "scope": "scene",
   "name": "Smear frame",
   "desc": "One frame that smears a fast move into a streak, instead of blur.",
   "piece": "Draw one smear frame on the fastest move: stretch the shape along the path for a single frame.",

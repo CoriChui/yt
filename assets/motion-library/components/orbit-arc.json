@@ -1,6 +1,7 @@
 {
   "id": "orbit-arc",
   "cat": "camera",
+  "scope": "scene",
   "name": "Orbit arc",
   "desc": "Camera travels on a curve around the subject.",
   "piece": "Orbit around the subject through 90 degrees at 15 to 45 degrees per second, subject stays centred.",

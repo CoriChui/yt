@@ -1,6 +1,7 @@
 {
   "id": "blur-out",
   "cat": "type",
+  "scope": "both",
   "name": "Blur out",
   "desc": "The text blurs away, with or without a change of letter spacing.",
   "piece": "The text dissolves into a blur over 0.7 s.",

@@ -1,6 +1,7 @@
 {
   "id": "saul-bass",
   "cat": "style",
+  "scope": "both",
   "name": "Saul Bass",
   "desc": "Black paper cut-outs, hand-cut type and linear moves that start and stop fast.",
   "piece": "Saul Bass title style, flat black cut-paper shapes, hand-cut type, hard linear moves.",

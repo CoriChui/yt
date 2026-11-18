@@ -1,0 +1,49 @@
+{
+  "id": "screen-split-layout",
+  "cat": "lens",
+  "scope": "screen",
+  "name": "Screen split layout",
+  "desc": "Two sources side by side or stacked, each pane zoomed and placed on its own.",
+  "piece": "Two recordings side by side, each pane framed on its own, one clean gap between them.",
+  "numbers": [
+    {
+      "v": "Split Screen and Floating scenes; each scene has its own transition-in and transition-out duration; panes zoom and move separately",
+      "src": "Cap docs, studio mode (cap.so/docs/recording/studio-mode)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Split screen layout with animated changes",
+      "src": "Screen Studio (screen.studio/llms.txt)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "split ratio",
+      "src": "no number published",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Scenes",
+      "ref": "Cap"
+    },
+    {
+      "label": "Split screen",
+      "ref": "Screen Studio"
+    }
+  ],
+  "preview": {
+    "kind": "transition",
+    "params": {
+      "kind": "push",
+      "frames": 10
+    },
+    "live": {
+      "subject": "app"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [],
+  "clashes": {}
+}

@@ -1,6 +1,7 @@
 {
   "id": "angle-low",
   "cat": "camera",
+  "scope": "scene",
   "name": "Low angle",
   "desc": "The camera looks up at the subject. It gives them power.",
   "piece": "Low-angle shot, camera below the subject looking up.",

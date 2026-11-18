@@ -1,0 +1,45 @@
+{
+  "id": "line-tip-tracer",
+  "cat": "animation",
+  "scope": "both",
+  "name": "Line tip tracer",
+  "desc": "A line chart draws left to right, a dot rides the tip of the line, and the current value sits next to the dot and counts. It is draw-on-stroke and count-up joined at the tip. House rule: one idea per frame, and a number is spoken only when the picture shows it.",
+  "piece": "Line chart draws left to right, a small dot riding its tip with the current value counting up beside it.",
+  "numbers": [
+    {
+      "v": "draw lasts 1 s by default, set with run_time",
+      "src": "Manim docs: any animation passed to play lasts one second",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "dot size and easing; the tip value uses count-up, no new number",
+      "src": "no number published",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Satellite count line chart",
+      "ref": "youtube.com/watch?v=2oKdgSxWuRs"
+    },
+    {
+      "label": "Line grows with a tip marker",
+      "ref": "youtube.com/watch?v=AifG3Mrb3xY"
+    }
+  ],
+  "preview": {
+    "kind": "enter",
+    "params": {
+      "kind": "draw",
+      "ms": 1000,
+      "from": 0
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "One line, one value at the tip.",
+  "goes": [
+    "draw-on-stroke",
+    "count-up"
+  ],
+  "clashes": {}
+}

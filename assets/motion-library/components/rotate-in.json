@@ -1,6 +1,7 @@
 {
   "id": "rotate-in",
   "cat": "animation",
+  "scope": "scene",
   "name": "Rotate in",
   "desc": "The element turns into place around its centre, an edge, a corner or an axis while it fades in.",
   "piece": "The element turns into place around its centre and fades up over 0.5 s.",

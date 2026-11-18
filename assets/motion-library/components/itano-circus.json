@@ -1,6 +1,7 @@
 {
   "id": "itano-circus",
   "cat": "animation",
+  "scope": "scene",
   "name": "Itano circus",
   "desc": "A craft dodging in curves while a swarm of projectiles chases it. Named from Macross, 1982.",
   "piece": "Many small projectiles leave one point in curving trails and chase a fast target.",

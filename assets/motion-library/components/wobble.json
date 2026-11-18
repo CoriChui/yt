@@ -1,6 +1,7 @@
 {
   "id": "wobble",
   "cat": "animation",
+  "scope": "scene",
   "name": "Wobble",
   "desc": "The element rocks side to side and settles, pivoting on the top or bottom edge or on the left or right side.",
   "piece": "The element rocks side to side with a small tilt and settles.",

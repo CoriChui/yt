@@ -1,6 +1,7 @@
 {
   "id": "iris-close",
   "cat": "transition",
+  "scope": "scene",
   "name": "Iris",
   "desc": "A circle closes on a subject, or opens from one.",
   "piece": "Iris close onto the subject over 12 to 24 frames, the next shot opens with an iris open.",

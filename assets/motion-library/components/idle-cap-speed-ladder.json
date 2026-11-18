@@ -1,6 +1,7 @@
 {
   "id": "idle-cap-speed-ladder",
   "cat": "transition",
+  "scope": "screen",
   "name": "Idle cap and speed ladder",
   "desc": "Dead time is cut to a cap and long waits are sped up in steps, while reading stays at 1x.",
   "piece": "Idle cap 2.0 s; 1x while reading, 3.5x for tool calls, 50x for a long wait, 250x for spinners, 5x for the final answer.",
@@ -42,8 +43,5 @@
   ],
   "clashes": {
     "dead-time-speed-up": "Two speed schemes. Pick one."
-  },
-  "tags": [
-    "screen"
-  ]
+  }
 }

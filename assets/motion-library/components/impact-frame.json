@@ -1,6 +1,7 @@
 {
   "id": "impact-frame",
   "cat": "animation",
+  "scope": "scene",
   "name": "Impact frame",
   "desc": "A flat, high-contrast drawing flashed for a moment on a hit.",
   "piece": "Impact frame: a monochrome or colour-flipped drawing held for 1 to 2 frames at the hit.",

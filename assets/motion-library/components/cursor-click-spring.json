@@ -1,0 +1,53 @@
+{
+  "id": "cursor-click-spring",
+  "cat": "animation",
+  "scope": "screen",
+  "name": "Cursor click spring",
+  "desc": "The cursor shrinks a little on a click and springs back.",
+  "piece": "On each click the cursor shrinks slightly and springs back, spring 530 / 1.0 / 40.",
+  "numbers": [
+    {
+      "v": "click spring 530 / 1.0 / 40",
+      "src": "Cap (github.com/CapSoftware/Cap, crates/project/src/configuration.rs)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Click spring and Movement tilt are off by default; Click ripple is separate; Hide when inactive fades the cursor out",
+      "src": "Tella, customize the animated cursor (tella.com/help/editing/customize-animated-cursor.md)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "4 click burst animations plus Sound and Scaling click effects",
+      "src": "Camtasia cursor effects (techsmith.com/learn/tutorials/camtasia/cursor-effects/)",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Click spring",
+      "ref": "Cap"
+    },
+    {
+      "label": "Cursor options",
+      "ref": "Tella"
+    },
+    {
+      "label": "Click effects",
+      "ref": "Camtasia"
+    }
+  ],
+  "preview": {
+    "kind": "screen",
+    "params": {
+      "scene": "ripple",
+      "ms": 530
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "click-ripple",
+    "smoothed-cursor"
+  ],
+  "clashes": {}
+}

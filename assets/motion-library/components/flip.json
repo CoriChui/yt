@@ -1,6 +1,7 @@
 {
   "id": "flip",
   "cat": "animation",
+  "scope": "scene",
   "name": "Flip",
   "desc": "The element turns over on a horizontal, vertical or diagonal axis, as if it had a back side.",
   "piece": "The element flips over on its horizontal axis over 0.4 s.",

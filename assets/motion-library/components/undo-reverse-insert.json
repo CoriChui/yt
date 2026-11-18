@@ -1,0 +1,34 @@
+{
+  "id": "undo-reverse-insert",
+  "cat": "animation",
+  "scope": "screen",
+  "name": "Undo reverse insert",
+  "desc": "Code appears all at once: record the file being emptied, then play the undo so it fills back in.",
+  "piece": "The finished code appears in one go, made by recording an undo of the emptied file.",
+  "numbers": [
+    {
+      "v": "the trick itself",
+      "src": "Fireship creator article, search summary only, over 1,000 days old",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Creator article",
+      "ref": "Fireship, search summary"
+    }
+  ],
+  "preview": {
+    "kind": "enter",
+    "params": {
+      "kind": "steps",
+      "ms": 300,
+      "from": 0,
+      "steps": 2
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [],
+  "clashes": {}
+}

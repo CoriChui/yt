@@ -1,6 +1,7 @@
 {
   "id": "swing-in",
   "cat": "animation",
+  "scope": "scene",
   "name": "Swing in",
   "desc": "The element swings into place from the top, right, bottom or left, forward or back.",
   "piece": "The element swings in from its top edge and settles over 0.5 s.",

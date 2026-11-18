@@ -1,0 +1,43 @@
+{
+  "id": "clean-cursor-replace",
+  "cat": "animation",
+  "scope": "screen",
+  "name": "Clean cursor replace",
+  "desc": "The OS cursor is replaced by a clean, larger vector cursor with the shakes removed.",
+  "piece": "Replace the cursor with a clean vector one at 2x size, shakes removed.",
+  "numbers": [
+    {
+      "v": "starts at 2x size; styles macOS Sequoia, Tahoe, Golden Gate, Windows, Touch; Animated or Hidden is chosen at recording",
+      "src": "Tella, customize the animated cursor (tella.com/help/editing/customize-animated-cursor.md)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "macOS or Touch type, size slider, remove cursor shakes, optimize original cursor types",
+      "src": "Screen Studio guide, cursor (screen.studio/guide/cursor)",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animated cursor",
+      "ref": "Tella"
+    },
+    {
+      "label": "Cursor",
+      "ref": "Screen Studio"
+    }
+  ],
+  "preview": {
+    "kind": "screen",
+    "params": {
+      "scene": "cursor",
+      "ms": 500
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "smoothed-cursor"
+  ],
+  "clashes": {}
+}

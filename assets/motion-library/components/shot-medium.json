@@ -1,6 +1,7 @@
 {
   "id": "shot-medium",
   "cat": "camera",
+  "scope": "both",
   "name": "Medium shot",
   "desc": "The subject from the waist up. For graphics, shot size is the zoom level of the same layer stack.",
   "piece": "Medium shot, the subject framed from the waist up.",

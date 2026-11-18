@@ -1,6 +1,7 @@
 {
   "id": "mono-accent",
   "cat": "light-grade",
+  "scope": "both",
   "name": "Mono plus one accent",
   "desc": "Everything grey except one colour that carries the point.",
   "piece": "Saturation 0 for the frame, a hue key keeps one accent colour, and that colour always means the same thing.",

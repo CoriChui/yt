@@ -1,0 +1,61 @@
+{
+  "id": "zoom-intensity-preset",
+  "cat": "camera",
+  "scope": "screen",
+  "name": "Zoom intensity preset",
+  "desc": "One switch sets how strong and how fast every auto zoom in the video is, so all zooms share one feel.",
+  "piece": "One zoom preset for the whole video: Moderate strength, a calm animation step, no overshoot.",
+  "numbers": [
+    {
+      "v": "5 generate styles: Gentle, Subtle, Moderate (default), Focused, Intense; Gentle starts a little before the click",
+      "src": "Tella, animation style (tella.com/help/editing/animation-style.md)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "10-step animation slider: Gentlest, Gentle, Relaxed, Smooth, Moderate, Brisk, Focused, Snappy, Punchy, Snappiest; Focused and Punchy ease onto the target without overshoot",
+      "src": "Tella, animation style (tella.com/help/editing/animation-style.md)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Focused (settles quickly, easier to read) or Smooth (creative, not made for reading)",
+      "src": "Screen Studio guide, animations (screen.studio/guide/animations)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "zoom scale per preset",
+      "src": "no number published",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animation style",
+      "ref": "Tella"
+    },
+    {
+      "label": "Animations",
+      "ref": "Screen Studio"
+    }
+  ],
+  "preview": {
+    "kind": "screen",
+    "params": {
+      "scene": "soft",
+      "ms": 800,
+      "amount": 160
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "zoom-soft-curve"
+  ],
+  "clashes": {},
+  "variants": [
+    "Gentle",
+    "Subtle",
+    "Moderate",
+    "Focused",
+    "Intense"
+  ]
+}

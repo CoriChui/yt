@@ -1,6 +1,7 @@
 {
   "id": "shape-wipe",
   "cat": "transition",
+  "scope": "scene",
   "name": "Shape wipe",
   "desc": "A shape from the design (a circle, a block, a logo form) grows and carries the new shot in with it.",
   "piece": "A shape from the design grows across the frame and reveals the next shot.",

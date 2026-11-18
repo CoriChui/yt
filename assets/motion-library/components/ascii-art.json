@@ -1,6 +1,7 @@
 {
   "id": "ascii-art",
   "cat": "style",
+  "scope": "both",
   "name": "ASCII art",
   "desc": "The picture drawn from text characters in a monospace grid.",
   "piece": "ASCII art, the image built from monospace characters on a black ground.",

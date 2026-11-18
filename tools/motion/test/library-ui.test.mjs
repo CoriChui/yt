@@ -8,7 +8,7 @@ import { libraryDir } from '../lib/library/catalog.mjs'
 
 const UI = fileURLToPath(new URL('../library/ui/', import.meta.url))
 const read = (f) => readFileSync(join(UI, f), 'utf8')
-const PAGE = ['index.html', 'styles.css', 'app.js', 'previews.js']
+const PAGE = ['index.html', 'styles.css', 'app.js', 'previews.js', 'live.js', 'filter.js']
 
 test('the page files exist and every local file they name is there', () => {
   for (const f of PAGE) assert.ok(existsSync(join(UI, f)), `${f} is missing`)
@@ -56,29 +56,9 @@ test('the page copy has no em-dashes', () => {
   for (const f of PAGE) assert.ok(!read(f).includes('\u2014'), `${f} has an em-dash`)
 })
 
-test('the Screen recording chip filters on the screen tag, with its own count, and combines with the category chips', () => {
-  const app = read('app.js')
-  assert.match(app, /Screen recording <span>\$\{ALL\.filter\(\(m\) => matchesQ\(m\) && isScreen\(m\)\)\.length\}<\/span>/)
-  assert.match(app, /data-tag="\$\{SCREEN\}" aria-pressed="\$\{state\.screen\}"/)
-  assert.match(app, /const SCREEN = 'screen'/)
-  // the sheet and the category counts both go through `matches`, which applies the tag filter after the search
-  assert.match(app, /const matches = \(m\) => matchesQ\(m\) && \(!state\.screen \|\| isScreen\(m\)\)/)
-  assert.match(app, /const count = \(c\) => visible\.filter\(\(m\) => m\.cat === c\)\.length/)
-  // the All chip clears both the categories and the screen filter; the chip is remembered with the others
-  assert.match(app, /state\.cats\.clear\(\)\s+state\.screen = false/)
-  assert.match(app, /JSON\.stringify\(\{ cats: \[\.\.\.state\.cats\], screen: state\.screen,/)
-})
-
-test('the screen chip logic keeps tagged components of every chosen category and counts zero cleanly', () => {
-  // the same two lines as app.js, run on a small list
-  const SCREEN = 'screen'
-  const isScreen = (m) => Array.isArray(m.tags) && m.tags.includes(SCREEN)
-  const all = [{ cat: 'style', tags: ['screen'] }, { cat: 'camera', tags: [] }, { cat: 'camera', tags: ['screen'] }, { cat: 'type' }]
-  const state = { screen: true, cats: new Set(['camera']) }
-  const shown = all.filter((m) => (!state.screen || isScreen(m)) && (!state.cats.size || state.cats.has(m.cat)))
-  assert.equal(shown.length, 1)
-  assert.equal(all.filter(isScreen).length, 2)
-  assert.equal([{ cat: 'type' }].filter(isScreen).length, 0)
+test('the loupe marks an unverified number next to its source', () => {
+  assert.match(read('app.js'), /x\.tag === 'UNVERIFIED' \? '<i class="unv">Unverified<\/i> ' : ''/)
+  assert.match(read('styles.css'), /\.nums \.unv\{/)
 })
 
 test('the loupe lists a component\'s variants', () => {

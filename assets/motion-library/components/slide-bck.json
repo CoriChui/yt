@@ -1,6 +1,7 @@
 {
   "id": "slide-bck",
   "cat": "animation",
+  "scope": "both",
   "name": "Slide back",
   "desc": "The element moves away from the viewer in depth, from the centre or toward an edge or corner.",
   "piece": "The element moves back into the screen and gets smaller over 0.4 s.",

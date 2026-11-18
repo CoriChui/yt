@@ -1,6 +1,7 @@
 {
   "id": "angle-pov",
   "cat": "camera",
+  "scope": "scene",
   "name": "Point of view",
   "desc": "The camera shows what the character sees, often with hands or the edge of a body in the frame.",
   "piece": "POV shot, the camera is the character's eyes.",

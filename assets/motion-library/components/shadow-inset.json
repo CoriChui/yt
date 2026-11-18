@@ -1,6 +1,7 @@
 {
   "id": "shadow-inset",
   "cat": "animation",
+  "scope": "scene",
   "name": "Shadow inset",
   "desc": "An inner shadow grows inside the element from one side, a corner or all around.",
   "piece": "An inner shadow grows inside the element from the top edge.",

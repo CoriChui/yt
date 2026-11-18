@@ -1,6 +1,7 @@
 {
   "id": "heading-card",
   "cat": "type",
+  "scope": "both",
   "name": "Heading card",
   "desc": "A short heading card fades in over the footage.",
   "piece": "Heading size 48, weight 700, fade 0.15 s.",
@@ -27,8 +28,5 @@
   "rule": "ok",
   "ruleNote": "Three words at most.",
   "goes": [],
-  "clashes": {},
-  "tags": [
-    "screen"
-  ]
+  "clashes": {}
 }

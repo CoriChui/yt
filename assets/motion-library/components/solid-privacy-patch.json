@@ -1,6 +1,7 @@
 {
   "id": "solid-privacy-patch",
   "cat": "animation",
+  "scope": "screen",
   "name": "Solid privacy patch",
   "desc": "A flat, opaque patch in the surrounding colour covers private text and is burned into the frames.",
   "piece": "Opaque flat patch in the surrounding colour, burned in, tracked if the text scrolls.",
@@ -35,8 +36,5 @@
   ],
   "clashes": {
     "blur-pixelate-mask": "Blur is readable. Use the solid patch."
-  },
-  "tags": [
-    "screen"
-  ]
+  }
 }

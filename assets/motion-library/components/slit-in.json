@@ -1,6 +1,7 @@
 {
   "id": "slit-in",
   "cat": "animation",
+  "scope": "scene",
   "name": "Slit in",
   "desc": "The element opens from a thin line, vertical, horizontal or diagonal, to its full shape.",
   "piece": "The element opens from a thin vertical line to full size over 0.5 s.",

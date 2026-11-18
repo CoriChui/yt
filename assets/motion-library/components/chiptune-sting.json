@@ -1,6 +1,7 @@
 {
   "id": "chiptune-sting",
   "cat": "sound",
+  "scope": "both",
   "name": "Chiptune sting",
   "desc": "One short 8-bit sound on a reveal.",
   "piece": "One short 8-bit sting on the reveal, 12 dB under the voice, 2 seconds at most.",

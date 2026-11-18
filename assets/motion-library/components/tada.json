@@ -1,6 +1,7 @@
 {
   "id": "tada",
   "cat": "animation",
+  "scope": "scene",
   "name": "Tada",
   "desc": "A small shrink, then a grow with a quick left-right rock, then a settle. An announce-the-result move.",
   "piece": "The element shrinks a little, grows and rocks left and right, then settles in 1 s.",

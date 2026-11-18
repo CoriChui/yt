@@ -1,6 +1,7 @@
 {
   "id": "idle-cursor-hide",
   "cat": "animation",
+  "scope": "screen",
   "name": "Idle cursor hide",
   "desc": "The cursor fades out when it has not moved for a while.",
   "piece": "Hide the cursor after 2.0 s idle.",
@@ -29,8 +30,5 @@
   "goes": [
     "smoothed-cursor"
   ],
-  "clashes": {},
-  "tags": [
-    "screen"
-  ]
+  "clashes": {}
 }

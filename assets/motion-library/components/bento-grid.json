@@ -1,6 +1,7 @@
 {
   "id": "bento-grid",
   "cat": "style",
+  "scope": "both",
   "name": "Bento grid",
   "desc": "Rounded tiles of three or four sizes packed into a grid, one idea per tile.",
   "piece": "Bento grid, rounded tiles with 12 to 24 px radius and 16 px gaps, three or four tile sizes.",

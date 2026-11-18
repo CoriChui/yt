@@ -1,6 +1,7 @@
 {
   "id": "hand-tinted-cinema",
   "cat": "style",
+  "scope": "both",
   "name": "Hand-tinted early cinema",
   "desc": "Black and white film with colour painted on by hand, frame by frame, slightly off the lines.",
   "piece": "Hand-tinted early cinema, black and white film with hand-painted colour, flicker.",

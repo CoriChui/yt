@@ -4,10 +4,10 @@ import { spawnSync } from 'node:child_process'
 import { cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { libraryDir, loadCatalog, loadRecipes, promptOf } from '../lib/library/catalog.mjs'
+import { inScreen, libraryDir, loadCatalog, loadRecipes, promptOf } from '../lib/library/catalog.mjs'
 import { clashesOf } from '../lib/library/compose.mjs'
 import { libraryMain } from '../lib/library/cli.mjs'
-import { suggestStack, words } from '../lib/library/suggest.mjs'
+import { matchScore, suggestStack, words } from '../lib/library/suggest.mjs'
 
 const { components } = loadCatalog(libraryDir({}))
 const ids = (r) => r.picks.map((p) => p.id)
@@ -80,21 +80,57 @@ test('rule-warn components are never picked unless passed with --pick', () => {
   assert.match(row.why, /rule warning: .*typing tick/i)
 })
 
-test('--screen ranks screen-tagged components first', () => {
-  const base = { rule: 'ok', numbers: [], desc: '' }
-  const plain = { ...base, id: 'aaa-zoom', cat: 'camera', name: 'Zoom', tags: [] }
-  const scr = { ...base, id: 'zzz-zoom', cat: 'camera', name: 'Zoom', tags: ['screen'] }
-  assert.deepEqual(ids(suggestStack({ components: [plain, scr], shot: 'zoom' })), ['aaa-zoom'])
-  const r = suggestStack({ components: [plain, scr], shot: 'zoom', screen: true })
+test('--screen ranks components scoped screen or both above scene ones', () => {
+  const base = { rule: 'ok', numbers: [], desc: '', cat: 'camera', name: 'Zoom' }
+  const scene = { ...base, id: 'aaa-zoom', scope: 'scene', tags: [] }
+  const both = { ...base, id: 'mmm-zoom', scope: 'both', tags: ['screen'] }
+  const scr = { ...base, id: 'zzz-zoom', scope: 'screen', tags: ['screen'] }
+  assert.deepEqual(ids(suggestStack({ components: [scene, scr], shot: 'zoom' })), ['aaa-zoom'])
+  const r = suggestStack({ components: [scene, scr], shot: 'zoom', screen: true })
   assert.deepEqual(ids(r), ['zzz-zoom'])
-  assert.match(r.picks[0].why, /screen recordings/)
-  // on the real catalog, --screen never lowers the share of screen components in the stack
+  assert.match(r.picks[0].why, /made for screen recordings/)
+  const rb = suggestStack({ components: [scene, both], shot: 'zoom', screen: true })
+  assert.deepEqual(ids(rb), ['mmm-zoom'])
+  assert.match(rb.picks[0].why, /fits screen recordings and scenes/)
+  // scope decides, not a tag: a scene component with a stray screen tag gets no bonus
+  const stray = { ...base, id: 'zzz-stray', scope: 'scene', tags: ['screen'] }
+  assert.deepEqual(ids(suggestStack({ components: [scene, stray], shot: 'zoom', screen: true })), ['aaa-zoom'])
+  // on the real catalog, --screen never lowers the share of screen-fit components in the stack
   const share = (screen) => {
     const rr = suggestStack({ components, shot: 'the terminal zooms to the build result', screen })
-    return rr.picks.filter((p) => byId.get(p.id).tags.includes('screen')).length
+    return rr.picks.filter((p) => inScreen(byId.get(p.id))).length
   }
   assert.ok(share(true) >= share(false))
   assert.ok(share(true) >= 3)
+})
+
+test('the word screen in a shot matches components made for screen recordings, not every one scoped both', () => {
+  const base = { rule: 'ok', numbers: [], desc: '', cat: 'lens' }
+  const scr = { ...base, id: 'frame-a', name: 'Window frame', scope: 'screen', tags: ['screen'] }
+  const both = { ...base, id: 'glow-b', name: 'Glow', scope: 'both', tags: ['screen'] }
+  const scene = { ...base, id: 'lens-c', name: 'Anamorphic', scope: 'scene', tags: [] }
+  assert.deepEqual(matchScore(scr, words('the screen')).score, 2)
+  assert.deepEqual(matchScore(both, words('the screen')).score, 0)
+  assert.deepEqual(matchScore(scene, words('the screen')).score, 0)
+  // other tags still match as words
+  assert.deepEqual(matchScore({ ...both, tags: ['shorts', 'screen'] }, words('a shorts caption')).hit, ['short'])
+  // on the real catalog a shot that only says screen picks nothing scoped both unless its own name or desc says so
+  for (const p of suggestStack({ components, shot: 'the screen' }).picks) {
+    const c = byId.get(p.id)
+    assert.ok(c.scope === 'screen' || words(`${c.name} ${c.id} ${c.desc}`).includes('screen'), `${c.id} (${c.scope})`)
+  }
+})
+
+test('a pick whose numbers include an unverified one says so in its why', () => {
+  const base = { rule: 'ok', desc: '', cat: 'camera', name: 'Zoom', scope: 'screen', tags: ['screen'] }
+  const weak = { ...base, id: 'weak-zoom', numbers: [{ v: 'dead zone size', src: 'no number published', tag: 'UNVERIFIED' }] }
+  const firm = { ...base, id: 'firm-zoom', cat: 'lens', numbers: [{ v: '0.35 s', src: 'Cap', tag: 'MEASURED' }] }
+  const r = suggestStack({ components: [weak, firm], shot: 'zoom' })
+  const why = Object.fromEntries(r.picks.map((p) => [p.id, p.why]))
+  assert.match(why['weak-zoom'], /numbers unverified/)
+  assert.doesNotMatch(why['firm-zoom'], /unverified/)
+  const rp = suggestStack({ components: [weak, firm], shot: 'zoom', pick: ['weak-zoom'] })
+  assert.match(rp.picks[0].why, /numbers unverified/)
 })
 
 test('--pick checks an unknown id and a clash, and says why', () => {

@@ -1,6 +1,7 @@
 {
   "id": "flip-card",
   "cat": "transition",
+  "scope": "scene",
   "name": "Flip",
   "desc": "The slide turns over like a card and the next is on its back.",
   "piece": "The frame flips over like a card to reveal the next.",

@@ -1,6 +1,7 @@
 {
   "id": "swiss-kinetic",
   "cat": "style",
+  "scope": "both",
   "name": "Swiss kinetic",
   "desc": "Grid-locked type and shapes that move on strict rhythm. Off-white, black and one red.",
   "piece": "Swiss kinetic typography on a strict 12-column grid, off-white #F5F5F0, black #111 and one red #E30613 only, moves snap to grid lines, ease-in-out over 8 to 14 frames.",

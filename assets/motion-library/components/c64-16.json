@@ -1,6 +1,7 @@
 {
   "id": "c64-16",
   "cat": "style",
+  "scope": "both",
   "name": "C64, 16 colours",
   "desc": "A 320 by 200 screen with a fixed sixteen-colour palette.",
   "piece": "Commodore 64 look, 320 by 200, 16 colour palette.",

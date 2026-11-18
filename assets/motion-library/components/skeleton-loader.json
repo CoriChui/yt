@@ -1,6 +1,7 @@
 {
   "id": "skeleton-loader",
   "cat": "transition",
+  "scope": "both",
   "name": "Skeleton loader",
   "desc": "Grey placeholder shapes stand in for content while it loads, then the real content replaces them.",
   "piece": "Grey skeleton blocks shimmer, then are replaced by the real content.",

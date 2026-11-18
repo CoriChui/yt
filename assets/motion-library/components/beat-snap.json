@@ -1,6 +1,7 @@
 {
   "id": "beat-snap",
   "cat": "sound",
+  "scope": "both",
   "name": "Cuts on the beat",
   "desc": "Cuts land on a beat grid worked out in seconds, then snapped to the nearest frame.",
   "piece": "Cut on the beat: frames per beat is fps times 60 divided by BPM, 12 frames at 120 BPM and 24 fps, snapped to whole frames from a beat grid in seconds.",

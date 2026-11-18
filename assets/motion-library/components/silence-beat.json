@@ -1,6 +1,7 @@
 {
   "id": "silence-beat",
   "cat": "sound",
+  "scope": "both",
   "name": "Silence beat",
   "desc": "Everything drops out for a moment before a line or a reveal.",
   "piece": "Drop all effects and music for a short beat before the reveal, voice only.",

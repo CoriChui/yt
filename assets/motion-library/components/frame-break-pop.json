@@ -1,0 +1,50 @@
+{
+  "id": "frame-break-pop",
+  "cat": "animation",
+  "scope": "both",
+  "name": "Frame break pop",
+  "desc": "A subject steps out of its frame: part of it overlaps the frame edge, so the picture gains depth. On a screen recording the cursor or a window is the subject. House rule: needs a clean cutout matte; a rough one looks cheap.",
+  "piece": "The subject pops out past the edge of its own frame: a cropped back copy inside the frame, a cut-out front copy over the frame edge.",
+  "numbers": [
+    {
+      "v": "two copies of the same picture: the back copy cropped to a shape, the front copy with its background removed on top, over the frame edge",
+      "src": "description of the PowerPoint tutorial youtube.com/watch?v=2td_gLd1vEo",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "motion; the sources show only the still layout",
+      "src": "no number published",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Type breaks out of the picture",
+      "ref": "youtube.com/watch?v=2td_gLd1vEo"
+    },
+    {
+      "label": "Object beyond the frame",
+      "ref": "youtube.com/watch?v=Z7RJHzR4ysI"
+    },
+    {
+      "label": "Pop-up cutout transition",
+      "ref": "youtube.com/watch?v=slMj3A0U8DY"
+    }
+  ],
+  "preview": {
+    "kind": "enter",
+    "params": {
+      "kind": "spring",
+      "ms": 400,
+      "from": 92,
+      "overshoot": 6
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "One idea per frame. Use it only with a clean matte.",
+  "goes": [
+    "frame-within-frame",
+    "silhouette-cutout"
+  ],
+  "clashes": {}
+}

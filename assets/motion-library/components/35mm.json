@@ -1,6 +1,7 @@
 {
   "id": "35mm",
   "cat": "lens",
+  "scope": "scene",
   "name": "35 mm deep focus",
   "desc": "Natural, slightly wide view with everything sharp.",
   "piece": "35 mm lens look, vertical field of view 37.8 degrees on full frame, deep focus, everything front to back sharp.",

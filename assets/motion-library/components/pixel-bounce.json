@@ -1,6 +1,7 @@
 {
   "id": "pixel-bounce",
   "cat": "animation",
+  "scope": "scene",
   "name": "Pixel bounce",
   "desc": "A ball in pixel art rises in shrinking whole-pixel steps, then holds on the ground frame.",
   "piece": "The sprite moves up 4, 3, 2, 1 pixels, then holds 300 ms on the ground frame. Whole pixels only.",

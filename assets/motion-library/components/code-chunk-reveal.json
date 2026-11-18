@@ -1,0 +1,43 @@
+{
+  "id": "code-chunk-reveal",
+  "cat": "animation",
+  "scope": "screen",
+  "name": "Code chunk reveal",
+  "desc": "A file is revealed in chunks as the voice reaches each part.",
+  "piece": "Reveal the file chunk by chunk with the voice, 15 to 20 lines on screen at most.",
+  "numbers": [
+    {
+      "v": "15 to 20 lines on screen",
+      "src": "WebDevStudios screencast guide (webdevstudios.com/2015/07/23/how-to-produce-a-high-quality-screencast/)",
+      "tag": "UNVERIFIED"
+    },
+    {
+      "v": "chunk timing",
+      "src": "Code School screencast notes",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Screencast guide",
+      "ref": "WebDevStudios"
+    },
+    {
+      "label": "Screencast notes",
+      "ref": "Code School"
+    }
+  ],
+  "preview": {
+    "kind": "enter",
+    "params": {
+      "kind": "stagger",
+      "ms": 400,
+      "from": 12,
+      "count": 4
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [],
+  "clashes": {}
+}

@@ -1,6 +1,7 @@
 {
   "id": "bounce-out",
   "cat": "animation",
+  "scope": "both",
   "name": "Bounce out",
   "desc": "The element bounces and leaves toward an edge or forward and back in depth.",
   "piece": "The element bounces off the top over 0.5 s.",

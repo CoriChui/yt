@@ -1,6 +1,7 @@
 {
   "id": "color-change",
   "cat": "animation",
+  "scope": "scene",
   "name": "Colour change",
   "desc": "The backdrop steps through two, three, four or five colours.",
   "piece": "The backdrop eases through three colours over 5 s.",

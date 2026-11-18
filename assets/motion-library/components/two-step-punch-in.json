@@ -1,6 +1,7 @@
 {
   "id": "two-step-punch-in",
   "cat": "camera",
+  "scope": "screen",
   "name": "Two-step punch-in",
   "desc": "The zoom lands in two quick steps instead of one, then holds. The exit is a hard cut.",
   "piece": "Zoom 1.31x, then 1.32x more, 0.375 s each, about 0.6 s apart, hold, leave by a hard cut.",
@@ -33,8 +34,5 @@
   ],
   "clashes": {
     "punch-in-2x": "One zoom move per beat. Pick one."
-  },
-  "tags": [
-    "screen"
-  ]
+  }
 }

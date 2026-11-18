@@ -1,6 +1,7 @@
 {
   "id": "data-journalism",
   "cat": "style",
+  "scope": "both",
   "name": "Data journalism",
   "desc": "One accent colour on grey, series that build in 600 to 1000 ms. Plain, readable, no decoration.",
   "piece": "Data journalism look, grey chart on a pale ground, one accent colour on the key series.",

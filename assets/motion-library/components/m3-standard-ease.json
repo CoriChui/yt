@@ -1,6 +1,7 @@
 {
   "id": "m3-standard-ease",
   "cat": "animation",
+  "scope": "both",
   "name": "Standard ease",
   "desc": "Material standard curve for small moves that stay on screen: quick start, soft end.",
   "piece": "Move with cubic-bezier(0.2, 0, 0, 1.0) over 300 ms.",

@@ -1,6 +1,7 @@
 {
   "id": "shorts-caption",
   "cat": "type",
+  "scope": "both",
   "name": "Shorts-scale caption",
   "desc": "A caption sized for a 1080 by 1920 Short.",
   "piece": "Caption 60 to 75 px at 1080 by 1920, start at 65 px.",
@@ -32,8 +33,5 @@
   "rule": "warn",
   "ruleNote": "The zero to three words rule: a caption of more than three words breaks it.",
   "goes": [],
-  "clashes": {},
-  "tags": [
-    "screen"
-  ]
+  "clashes": {}
 }

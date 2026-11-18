@@ -1,6 +1,7 @@
 {
   "id": "swirl-out",
   "cat": "animation",
+  "scope": "scene",
   "name": "Swirl out",
   "desc": "The element spirals away toward the centre, an edge or a corner, shrinking as it fades, forward or back.",
   "piece": "The element spirals out to the right, turning and shrinking, over 0.5 s.",

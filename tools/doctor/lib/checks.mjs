@@ -150,7 +150,7 @@ export function checkBannedWord(repoDirs, gitGrep, note = null) {
 
 // problems: the strings from loadCatalog and loadRecipes (tools/motion/lib/library/catalog.mjs); counts: { components, recipes, screen? }.
 export function checkMotionLibrary(problems, counts) {
-  const screen = Number.isInteger(counts.screen) ? `, ${counts.screen} tagged screen` : ''
+  const screen = Number.isInteger(counts.screen) ? `, ${counts.screen} for screen recordings` : ''
   if (!problems.length) return ok('motion library', `${counts.components} components, ${counts.recipes} recipes${screen}, all valid`)
   const more = problems.length > 3 ? ` (+${problems.length - 3} more)` : ''
   return fail('motion library', problems.slice(0, 3).join('; ') + more, 'fix the files named in assets/motion-library/')

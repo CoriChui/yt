@@ -1,0 +1,54 @@
+{
+  "id": "glass-lens-refraction",
+  "cat": "lens",
+  "scope": "both",
+  "name": "Glass lens refraction",
+  "desc": "A glass shape over the picture bends and magnifies what is behind it, with a soft bright edge: the lens, not the frosted panel. On a screen recording it works as a magnifier over a button. House rule: one hero shape only, never on every panel.",
+  "piece": "One glass lens shape over the picture magnifies what is behind it to 110 percent and bends it at the rim, with a soft bright edge.",
+  "numbers": [
+    {
+      "v": "magnify 110 percent inside the lens",
+      "src": "summyt.app summary of one native After Effects rebuild",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "refraction: vertical displacement -110",
+      "src": "summyt.app summary of one native After Effects rebuild",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "edge blur; tune by eye",
+      "src": "no number published",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Liquid glass look",
+      "ref": "youtube.com/watch?v=qP-B9Imqz9o"
+    },
+    {
+      "label": "Glass in Blender",
+      "ref": "youtube.com/watch?v=lz0gXjEs9GY"
+    },
+    {
+      "label": "Glass effect",
+      "ref": "youtube.com/watch?v=6KUUln6la38"
+    }
+  ],
+  "preview": {
+    "kind": "screen",
+    "params": {
+      "scene": "line",
+      "ms": 400,
+      "amount": 110
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Trend and gimmick risk: one hero shape per shot, never every panel.",
+  "goes": [
+    "cursor-magnifier",
+    "glassmorphism"
+  ],
+  "clashes": {}
+}

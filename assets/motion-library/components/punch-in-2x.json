@@ -1,6 +1,7 @@
 {
   "id": "punch-in-2x",
   "cat": "camera",
+  "scope": "screen",
   "name": "Punch-in 2x",
   "desc": "A settled zoom to about double size on the spot where the action happens, held still, then back out.",
   "piece": "Zoom to 2x over the target, starting 0.35 s before the action, hold at least 1 s, tail up to 2.5 s, at least 4 s before the next zoom.",
@@ -95,8 +96,5 @@
   ],
   "clashes": {
     "crash-zoom": "A punch-in and a crash zoom are different moves. Pick one per beat."
-  },
-  "tags": [
-    "screen"
-  ]
+  }
 }

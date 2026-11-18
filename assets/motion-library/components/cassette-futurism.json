@@ -1,6 +1,7 @@
 {
   "id": "cassette-futurism",
   "cat": "style",
+  "scope": "both",
   "name": "Cassette Futurism",
   "desc": "Boxy CRTs, beige cases, rotary dials, cassettes and green monochrome screens.",
   "piece": "Cassette futurism, beige plastic cases, boxy CRT monitors, rotary dials, green monochrome screens.",

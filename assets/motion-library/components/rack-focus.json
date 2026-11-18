@@ -1,6 +1,7 @@
 {
   "id": "rack-focus",
   "cat": "lens",
+  "scope": "scene",
   "name": "Rack focus",
   "desc": "Focus shifts from one plane to another to move attention.",
   "piece": "Shallow depth of field, focus racks from the foreground object to the background over 0.3 to 1.0 seconds.",
@@ -32,6 +33,7 @@
   ],
   "preview": {
     "kind": "focus",
+    "live": { "subject": "desk" },
     "params": {
       "from": 0.15,
       "to": 0.85,

@@ -1,6 +1,7 @@
 {
   "id": "hd-2d",
   "cat": "style",
+  "scope": "both",
   "name": "HD-2D",
   "desc": "Pixel sprites in a 3D-lit scene with depth of field and glow.",
   "piece": "HD-2D, pixel sprites lit in 3D space, shallow depth of field, bloom.",

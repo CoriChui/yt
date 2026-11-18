@@ -1,6 +1,7 @@
 {
   "id": "crane-up",
   "cat": "camera",
+  "scope": "scene",
   "name": "Crane up",
   "desc": "Camera rises to reveal. Good for endings.",
   "piece": "Crane up over 3 to 8 seconds, ease in-out, camera rises and tilts down to keep the subject framed.",

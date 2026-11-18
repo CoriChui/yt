@@ -1,6 +1,7 @@
 {
   "id": "slide-fwd",
   "cat": "animation",
+  "scope": "both",
   "name": "Slide forward",
   "desc": "The element moves toward the viewer in depth, from the centre or toward an edge or corner.",
   "piece": "The element moves toward the camera and gets bigger over 0.4 s.",

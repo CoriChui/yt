@@ -1,6 +1,7 @@
 {
   "id": "scale-out",
   "cat": "animation",
+  "scope": "both",
   "name": "Scale out",
   "desc": "The element shrinks away while it fades, toward the centre, an edge, a corner or one axis.",
   "piece": "The element scales down and fades out over 0.5 s, ease-in.",

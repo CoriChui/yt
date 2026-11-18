@@ -1,6 +1,7 @@
 {
   "id": "cyberpunk",
   "cat": "style",
+  "scope": "both",
   "name": "Cyberpunk",
   "desc": "Neon-lit dense cities, high tech and low life.",
   "piece": "Cyberpunk, dense neon-lit city at night, rain, high tech and low life.",

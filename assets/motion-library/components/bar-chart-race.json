@@ -1,0 +1,60 @@
+{
+  "id": "bar-chart-race",
+  "cat": "animation",
+  "scope": "both",
+  "name": "Bar chart race",
+  "desc": "Horizontal bars for a few items rank themselves over time: bars slide past each other when the order changes and a big year label counts forward. One accent colour on grey. House rule: one story with 3 to 6 bars; a race of many bars with tiny labels is a dip, not depth. The year label is part of the graphic, not a label chip.",
+  "piece": "Bar chart race: up to 6 horizontal bars in grey, one in the accent colour, re-rank over time and slide past each other, a large year label counting forward.",
+  "numbers": [
+    {
+      "v": "10 steps per period",
+      "src": "bar_chart_race README on PyPI (parameters shown with their default values)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "period length 500 ms",
+      "src": "bar_chart_race README on PyPI (parameters shown with their default values)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "6 bars shown; keep the cap, more turns it into a dense screen of numbers",
+      "src": "bar_chart_race README on PyPI (parameters shown with their default values)",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Bar chart race, 1560 to 2025",
+      "ref": "youtube.com/watch?v=DSZGVqC42XI"
+    },
+    {
+      "label": "Cartoon ranking race",
+      "ref": "youtube.com/watch?v=i6P0WUmPJl0"
+    },
+    {
+      "label": "Bar chart race in Canva",
+      "ref": "youtube.com/watch?v=QU9FW-8M2m4"
+    },
+    {
+      "label": "Population race",
+      "ref": "youtube.com/watch?v=FhuuXC8iA0Y"
+    }
+  ],
+  "preview": {
+    "kind": "enter",
+    "params": {
+      "kind": "stagger",
+      "ms": 500,
+      "from": 20,
+      "count": 6
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Seeing beats numbers: 3 to 6 bars, labels big enough to read.",
+  "goes": [
+    "series-build",
+    "count-up",
+    "data-journalism"
+  ],
+  "clashes": {}
+}

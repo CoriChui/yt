@@ -1,0 +1,39 @@
+{
+  "id": "device-orbit-showcase",
+  "cat": "camera",
+  "scope": "screen",
+  "name": "Device orbit showcase",
+  "desc": "A 3D camera moves around a device that shows the recording. Hero or outro shot only, at most once a video.",
+  "piece": "A slow virtual camera move around a device showing the recording, once, as the hero or outro shot.",
+  "numbers": [
+    {
+      "v": "virtual camera lens control, and jumps between camera positions without animating each one (vendor claim)",
+      "src": "Rotato (rotato.app)",
+      "tag": "OPINION"
+    },
+    {
+      "v": "orbit angle and speed",
+      "src": "no number published",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Device mockup animation",
+      "ref": "Rotato"
+    }
+  ],
+  "preview": {
+    "kind": "screen",
+    "params": {
+      "scene": "device",
+      "ms": 1200
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Hero or outro shot only, at most once a video. A 3D move needs a cause and counts against the transition budget; tasteful, not AI-looking. Owner call.",
+  "goes": [
+    "device-frame"
+  ],
+  "clashes": {}
+}

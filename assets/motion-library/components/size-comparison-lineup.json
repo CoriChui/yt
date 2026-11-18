@@ -1,0 +1,51 @@
+{
+  "id": "size-comparison-lineup",
+  "cat": "camera",
+  "scope": "scene",
+  "name": "Size comparison lineup",
+  "desc": "Objects at true relative size stand on one baseline, smallest to largest, and the camera trucks along them; the biggest one ends the shot. House rule: needs correct scale data (never invent sizes), 3 to 5 objects, read one at a time; a long lineup is a dense screen.",
+  "piece": "Three to five objects at true relative size on one baseline, smallest to largest; the camera trucks sideways along them and ends on the largest.",
+  "numbers": [
+    {
+      "v": "order: small to large on one baseline",
+      "src": "the layout of every example",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "camera speed and ease",
+      "src": "none found",
+      "tag": "UNVERIFIED"
+    },
+    {
+      "v": "a 2D version (silhouettes and a ruler) reads the same",
+      "src": "research pass",
+      "tag": "OPINION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Size comparison flyover",
+      "ref": "youtube.com/watch?v=lANgQyfpFj0"
+    },
+    {
+      "label": "Character size comparison",
+      "ref": "youtube.com/watch?v=Io2O9ulnA0U"
+    }
+  ],
+  "preview": {
+    "kind": "camera",
+    "params": {
+      "move": "pan",
+      "seconds": 4,
+      "ease": "inout",
+      "amount": 25
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Honesty rule: sizes come from real data.",
+  "goes": [
+    "truck",
+    "parallax-layers"
+  ],
+  "clashes": {}
+}

@@ -1,0 +1,55 @@
+{
+  "id": "synthetic-cursor-path",
+  "cat": "animation",
+  "scope": "screen",
+  "name": "Synthetic cursor path",
+  "desc": "A cursor and its clicks are drawn onto footage that has none, such as a terminal agent run.",
+  "piece": "Draw a clean cursor path with clicks over footage that has no cursor, matching what really happened.",
+  "numbers": [
+    {
+      "v": "Cursor Path Creator designs a path for a still or outside video, with Left Click and Right Click effects",
+      "src": "Camtasia cursor effects (techsmith.com/learn/tutorials/camtasia/cursor-effects/)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "9 cursor states and click animations",
+      "src": "Mouse Pack for After Effects (aescreens.com/tools/mouse-pack)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Auto Capture takes carry an animated cursor and the keys an agent pressed",
+      "src": "Tella changelog (tella.com/docs/changelog)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "path timing",
+      "src": "no number published",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Cursor Path Creator",
+      "ref": "Camtasia"
+    },
+    {
+      "label": "Cursors.drfx",
+      "ref": "dvblend"
+    },
+    {
+      "label": "Mouse Pack",
+      "ref": "aescreens"
+    }
+  ],
+  "preview": {
+    "kind": "screen",
+    "params": {
+      "scene": "cursor",
+      "ms": 900
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Never invent events: only draw clicks and moves that really happened, at their real times.",
+  "goes": [],
+  "clashes": {}
+}

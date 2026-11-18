@@ -1,6 +1,7 @@
 {
   "id": "lofi-art",
   "cat": "style",
+  "scope": "both",
   "name": "Lo-fi art",
   "desc": "Muted cool palette, warm desk-lamp light, 90s and 2000s anime backgrounds, soft focus and VHS static.",
   "piece": "Lo-fi art, muted analogous cool palette, warm desk-lamp glow, soft focus, film grain.",

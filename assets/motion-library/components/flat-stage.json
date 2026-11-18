@@ -1,6 +1,7 @@
 {
   "id": "flat-stage",
   "cat": "style",
+  "scope": "both",
   "name": "Flat stage",
   "desc": "The channel look. Flat #101010 stage, one backdrop for the whole video, 0 to 3 words, holds stay perfectly still.",
   "piece": "Flat #101010 stage, one backdrop for the whole video, at most 3 words on screen, holds stay perfectly still, hard cuts.",

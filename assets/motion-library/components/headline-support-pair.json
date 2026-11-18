@@ -1,6 +1,7 @@
 {
   "id": "headline-support-pair",
   "cat": "type",
+  "scope": "both",
   "name": "Headline and support size",
   "desc": "A big headline and a smaller support line, with fixed margins, on a 1080 px wide frame.",
   "piece": "Headline 84 px, support line 44 px, 80 px side margins, 100 px top and bottom.",

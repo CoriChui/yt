@@ -1,6 +1,7 @@
 {
   "id": "photoreal-product",
   "cat": "style",
+  "scope": "both",
   "name": "Photoreal product turntable",
   "desc": "A product rendered like a studio shot, turning slowly on a seamless ground.",
   "piece": "Photoreal product render, studio softbox light, turntable 360 degrees in 6 to 12 seconds.",

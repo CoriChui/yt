@@ -1,6 +1,7 @@
 {
   "id": "slide-out-elliptic",
   "cat": "animation",
+  "scope": "both",
   "name": "Slide out on a curve",
   "desc": "The element leaves along an elliptical path toward the top, right, bottom or left, forward or back.",
   "piece": "The element leaves along a curved path to the right over 0.5 s.",

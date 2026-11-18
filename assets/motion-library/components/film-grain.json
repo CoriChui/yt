@@ -1,8 +1,9 @@
 {
   "id": "film-grain",
   "cat": "light-grade",
+  "scope": "both",
   "name": "Film grain",
-  "desc": "Fine noise like film stock. A static overlay is the tell.",
+  "desc": "Fine noise like film stock. A static overlay is the tell. Gate weave moves the whole picture: keep it very small, never on screen text that must stay sharp.",
   "piece": "Film grain re-seeded every frame, amount 0.125, applied last after the grade, judged at full size after a compressed export.",
   "numbers": [
     {
@@ -24,6 +25,21 @@
       "v": "judge grain at full size after a compressed export; a static overlay is the tell",
       "src": "Dehancer grain",
       "tag": "OPINION"
+    },
+    {
+      "v": "gate weave: a tiny irregular frame shift 24 times a second with a faint exposure flicker; wiggle(70, 3) as frequency and amplitude, one user (another used wiggle(12, 7), a much stronger jitter)",
+      "src": "aejuice forum thread",
+      "tag": "UNVERIFIED"
+    },
+    {
+      "v": "gate weave wants high frequency and really low amplitude",
+      "src": "aejuice forum thread",
+      "tag": "OPINION"
+    },
+    {
+      "v": "scale the layer up slightly to hide the edges the shift shows; it softens the picture a little",
+      "src": "Kdenlive gate-weave docs",
+      "tag": "MEASURED"
     }
   ],
   "examples": [
@@ -38,6 +54,10 @@
     {
       "label": "Grain order",
       "ref": "ypresets Resolve guide"
+    },
+    {
+      "label": "Film grain, flicker and gate weave",
+      "ref": "youtube.com/watch?v=ZP_eglqgsYE"
     }
   ],
   "preview": {
@@ -62,6 +82,7 @@
     "8 mm profile",
     "16 mm profile",
     "35 mm profile",
-    "65 mm profile"
+    "65 mm profile",
+    "Gate weave"
   ]
 }

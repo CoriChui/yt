@@ -1,0 +1,48 @@
+{
+  "id": "cursor-tilt-perspective",
+  "cat": "camera",
+  "scope": "screen",
+  "name": "Cursor tilt perspective",
+  "desc": "The window tilts slightly in 3D and follows the cursor. Hero or outro shot only, at most once a video.",
+  "piece": "A very slight 3D tilt of the window that follows the cursor, a degree or two at most.",
+  "numbers": [
+    {
+      "v": "tilt and perspective: 3D motion that follows the cursor",
+      "src": "FocuSee (focusee.imobie.com)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "a Perspective option on cut-out layouts, a subtle 3D tilt",
+      "src": "Tella changelog (tella.com/docs/changelog)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "tilt angle",
+      "src": "no number published",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Tilt and perspective",
+      "ref": "FocuSee"
+    },
+    {
+      "label": "Perspective layout",
+      "ref": "Tella"
+    }
+  ],
+  "preview": {
+    "kind": "camera",
+    "params": {
+      "move": "orbit",
+      "seconds": 2,
+      "ease": "inout",
+      "amount": 6
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Hero or outro shot only, at most once a video. Likely reads as AI-looking unless tiny; a move needs a cause. Owner call.",
+  "goes": [],
+  "clashes": {}
+}

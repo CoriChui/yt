@@ -1,6 +1,7 @@
 {
   "id": "push",
   "cat": "transition",
+  "scope": "both",
   "name": "Push",
   "desc": "The next frame pushes the old one off the screen in a straight line.",
   "piece": "The next frame pushes the old one out, side by side.",

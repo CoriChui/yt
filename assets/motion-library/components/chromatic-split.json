@@ -1,6 +1,7 @@
 {
   "id": "chromatic-split",
   "cat": "light-grade",
+  "scope": "scene",
   "name": "Chromatic split",
   "desc": "Red and blue channels slip apart for a few frames.",
   "piece": "RGB channel split of 2 to 10 px for 2 to 8 frames on the hit, then back to zero.",

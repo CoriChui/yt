@@ -1,6 +1,7 @@
 {
   "id": "yutapon-cubes",
   "cat": "style",
+  "scope": "both",
   "name": "Yutapon cubes",
   "desc": "Debris and effects drawn as simple cuboids.",
   "piece": "Yutapon cubes, debris as simple stacked cuboids.",

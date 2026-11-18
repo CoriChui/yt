@@ -1,6 +1,7 @@
 {
   "id": "rubber-hose",
   "cat": "style",
+  "scope": "both",
   "name": "Rubber hose",
   "desc": "Limbs drawn as flowing curves with no joints, elastic motion. 1920s and 30s cartoons, revived by Cuphead.",
   "piece": "Rubber hose cartoon, noodle limbs, pie-cut eyes, gloves, bounce on the beat, grainy black and white.",

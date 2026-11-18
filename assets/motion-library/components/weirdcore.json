@@ -1,6 +1,7 @@
 {
   "id": "weirdcore",
   "cat": "style",
+  "scope": "both",
   "name": "Weirdcore",
   "desc": "Low-fi photos with compression, odd borders and word art.",
   "piece": "Weirdcore, low-fidelity photography, heavy compression, odd borders, word art.",

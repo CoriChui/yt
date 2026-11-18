@@ -1,6 +1,7 @@
 {
   "id": "claymation",
   "cat": "style",
+  "scope": "both",
   "name": "Claymation",
   "desc": "Clay figures photographed a frame at a time. Fingerprints, soft shadows, slight jitter.",
   "piece": "Claymation, visible fingerprints in the clay, hard tabletop shadows, shallow depth of field, shot on twos.",

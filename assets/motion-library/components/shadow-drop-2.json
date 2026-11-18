@@ -1,6 +1,7 @@
 {
   "id": "shadow-drop-2",
   "cat": "animation",
+  "scope": "scene",
   "name": "Shadow drop, second set",
   "desc": "A second set of drop shadows, with the same sides and corners as the first.",
   "piece": "A deeper drop shadow grows behind the element toward the top right.",

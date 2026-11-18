@@ -1,6 +1,7 @@
 {
   "id": "liminal-space",
   "cat": "style",
+  "scope": "both",
   "name": "Liminal space",
   "desc": "Empty in-between rooms: linoleum, cool fluorescent light, no people.",
   "piece": "Liminal space, empty corridor, linoleum floor, cool fluorescent light, no people.",

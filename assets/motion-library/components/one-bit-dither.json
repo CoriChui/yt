@@ -1,6 +1,7 @@
 {
   "id": "one-bit-dither",
   "cat": "style",
+  "scope": "both",
   "name": "1-bit dither",
   "desc": "Two colours only. Dither patterns make the greys. The look of Return of the Obra Dinn.",
   "piece": "1-bit monochrome, two colours, ordered dither for the shades.",

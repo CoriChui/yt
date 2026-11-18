@@ -1,6 +1,7 @@
 {
   "id": "flat-vector-explainer",
   "cat": "style",
+  "scope": "both",
   "name": "Flat vector explainer",
   "desc": "Flat 2D vector art with a little 3D, quirky characters and sketch metaphors. Narration sets the timing.",
   "piece": "Flat vector explainer, quirky characters, classic flat 2D with 3D touches, sketch metaphors first.",

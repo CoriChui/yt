@@ -1,6 +1,7 @@
 {
   "id": "paper-grain",
   "cat": "light-grade",
+  "scope": "both",
   "name": "Paper grain",
   "desc": "A fixed paper texture over the frame. Warm and hand-made.",
   "piece": "A still paper texture over the frame at 8% opacity, not animated.",

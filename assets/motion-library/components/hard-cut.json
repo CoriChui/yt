@@ -1,6 +1,7 @@
 {
   "id": "hard-cut",
   "cat": "transition",
+  "scope": "both",
   "name": "Hard cut",
   "desc": "Straight cut, no effect. The channel default between shots.",
   "piece": "Hard cut out, no transition effect.",
@@ -57,8 +58,5 @@
     "dissolve": "Pick one transition out.",
     "whip-pan": "The whip is the cut. Pick one."
   },
-  "house": true,
-  "tags": [
-    "screen"
-  ]
+  "house": true
 }

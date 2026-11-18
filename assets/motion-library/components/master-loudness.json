@@ -1,6 +1,7 @@
 {
   "id": "master-loudness",
   "cat": "sound",
+  "scope": "both",
   "name": "Master loudness",
   "desc": "The loudness the finished video is mixed to.",
   "piece": "-14 LUFS integrated, -1 dBTP; 4 of 7 measured channels sit near -14 to -16.",
@@ -37,8 +38,5 @@
   "rule": "ok",
   "ruleNote": "Fits the channel rules as written.",
   "goes": [],
-  "clashes": {},
-  "tags": [
-    "screen"
-  ]
+  "clashes": {}
 }

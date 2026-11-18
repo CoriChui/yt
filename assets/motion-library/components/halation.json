@@ -1,6 +1,7 @@
 {
   "id": "halation",
   "cat": "light-grade",
+  "scope": "both",
   "name": "Halation",
   "desc": "A red-orange glow around bright points, like light bleeding in film.",
   "piece": "Halation around bright sources, amount 0.25, radius 4, warm red-orange hue.",

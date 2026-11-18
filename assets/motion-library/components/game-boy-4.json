@@ -1,6 +1,7 @@
 {
   "id": "game-boy-4",
   "cat": "style",
+  "scope": "both",
   "name": "Game Boy, 4 shades",
   "desc": "Four greens on a 160 by 144 screen. Hard limits make a strong look.",
   "piece": "Game Boy look, 160 by 144, 4 shades of green, no more.",
@@ -19,6 +20,7 @@
   ],
   "preview": {
     "kind": "pixels",
+    "live": { "subject": "game", "palette": ["#0f380f", "#306230", "#8bac0f", "#9bbc0f"] },
     "params": {
       "grid": 16,
       "colors": 4,

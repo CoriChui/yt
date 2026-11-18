@@ -1,6 +1,7 @@
 {
   "id": "dolly-zoom",
   "cat": "camera",
+  "scope": "scene",
   "name": "Dolly zoom",
   "desc": "The camera moves one way while the lens zooms the other, so the subject holds size and the room stretches.",
   "piece": "Dolly zoom over 2 to 4 seconds, the focal length changes 1.5 to 2.5 times while the camera moves, subject size stays fixed.",

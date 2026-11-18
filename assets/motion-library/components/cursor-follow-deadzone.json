@@ -1,0 +1,54 @@
+{
+  "id": "cursor-follow-deadzone",
+  "cat": "camera",
+  "scope": "screen",
+  "name": "Cursor follow dead zone",
+  "desc": "While zoomed in, the frame pans with the cursor only when it leaves a calm middle zone, then stops. The zoomed view never shows past the edge of the recording.",
+  "piece": "Zoomed frame follows the cursor only after it leaves a central dead zone, then settles; the view stays inside the recording.",
+  "numbers": [
+    {
+      "v": "configurable dead zone and a follow edge zone; the visible area stays fully covered",
+      "src": "Zoominator, OBS plugin (obsproject.com/forum/resources/zoominator-source-zoom-and-mouse-follow-plugin.2357/)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "a follow zoom keeps going while clicks continue and eases out when they stop",
+      "src": "Cursorful (cursorful.com)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "viewport clamp 0.5 / zoom",
+      "src": "earlier screen recording report: one agent-terminal edit",
+      "tag": "OPINION"
+    },
+    {
+      "v": "dead zone size",
+      "src": "no number published",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Dead zone and follow edge zone",
+      "ref": "Zoominator"
+    },
+    {
+      "label": "Follow zoom",
+      "ref": "Cursorful"
+    }
+  ],
+  "preview": {
+    "kind": "screen",
+    "params": {
+      "scene": "locked",
+      "ms": 600,
+      "amount": 180
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "locked-zoom-target"
+  ],
+  "clashes": {}
+}

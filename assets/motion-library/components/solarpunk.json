@@ -1,6 +1,7 @@
 {
   "id": "solarpunk",
   "cat": "style",
+  "scope": "both",
   "name": "Solarpunk",
   "desc": "Greenery on buildings, visible renewable energy, Art Nouveau curves and soft greens and browns.",
   "piece": "Solarpunk, green rooftops, solar panels, Art Nouveau curves, soft greens and warm browns.",

@@ -1,6 +1,7 @@
 {
   "id": "14mm-ultra-wide",
   "cat": "lens",
+  "scope": "scene",
   "name": "14 mm ultra wide",
   "desc": "A very wide view. It stretches space, pushes things away and exaggerates movement toward the camera.",
   "piece": "14mm ultra-wide lens, deep space, strong perspective, edges stretched.",

@@ -1,6 +1,7 @@
 {
   "id": "angle-high",
   "cat": "camera",
+  "scope": "scene",
   "name": "High angle",
   "desc": "The camera looks down on the subject. It makes them look small or weak.",
   "piece": "High-angle shot, camera above the subject looking down.",

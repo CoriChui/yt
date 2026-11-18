@@ -1,6 +1,7 @@
 {
   "id": "rotate-out",
   "cat": "animation",
+  "scope": "scene",
   "name": "Rotate out",
   "desc": "The element turns away around its centre, an edge, a corner or an axis while it fades.",
   "piece": "The element turns away around its centre and fades out over 0.5 s.",

@@ -1,6 +1,7 @@
 {
   "id": "recording-setup",
   "cat": "style",
+  "scope": "screen",
   "name": "Recording setup",
   "desc": "Capture at the output resolution with an enlarged font and panels hidden, and check it at playback size.",
   "piece": "Record at output resolution, enlarge the font, hide panels, check at playback size.",
@@ -9,6 +10,16 @@
       "v": "capture at output resolution, enlarged font, panels hidden, check at playback size",
       "src": "Jeff Geerling (jeffgeerling.com/blog/2020/making-terminal-window-right-aspect-ratio-streaming-or-recording); egghead screencasting (how-to-egghead.netlify.app)",
       "tag": "CONVENTION"
+    },
+    {
+      "v": "a preset window size, so every recording has the same frame",
+      "src": "Tella changelog, resize help (tella.com/docs/changelog)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "project presets saved and reused",
+      "src": "Screen Studio 4 (screen.studio/4)",
+      "tag": "MEASURED"
     }
   ],
   "examples": [
@@ -19,6 +30,14 @@
     {
       "label": "Screen setup",
       "ref": "egghead"
+    },
+    {
+      "label": "Preset window size",
+      "ref": "Tella"
+    },
+    {
+      "label": "Project presets",
+      "ref": "Screen Studio"
     }
   ],
   "preview": {
@@ -33,8 +52,5 @@
   "goes": [
     "terminal-screen"
   ],
-  "clashes": {},
-  "tags": [
-    "screen"
-  ]
+  "clashes": {}
 }

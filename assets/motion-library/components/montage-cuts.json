@@ -1,6 +1,7 @@
 {
   "id": "montage-cuts",
   "cat": "transition",
+  "scope": "both",
   "name": "Montage cuts",
   "desc": "A run of very short shots, one cut after another, for a burst of energy.",
   "piece": "Montage: cuts every 0.13 to 0.8 s.",

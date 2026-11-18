@@ -1,6 +1,7 @@
 {
   "id": "truck",
   "cat": "camera",
+  "scope": "scene",
   "name": "Truck",
   "desc": "The whole camera slides sideways. Unlike a pan, the view changes angle on the objects, so layers shift against each other.",
   "piece": "Camera trucks left to right along the scene over 4 seconds.",

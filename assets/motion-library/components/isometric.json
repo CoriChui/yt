@@ -1,6 +1,7 @@
 {
   "id": "isometric",
   "cat": "style",
+  "scope": "both",
   "name": "Isometric",
   "desc": "Objects drawn on 30 degree axes, three tones each, with no vanishing point.",
   "piece": "Isometric, 30 degree axes, three tones per object.",

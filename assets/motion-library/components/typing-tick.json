@@ -1,6 +1,7 @@
 {
   "id": "typing-tick",
   "cat": "sound",
+  "scope": "screen",
   "name": "Typing tick",
   "desc": "A tick for each key typed. It exists as a product only in the ASMR coding niche.",
   "piece": "A tick per keystroke.",
@@ -36,8 +37,5 @@
   "rule": "warn",
   "ruleNote": "Banned by the channel: no typing ticks.",
   "goes": [],
-  "clashes": {},
-  "tags": [
-    "screen"
-  ]
+  "clashes": {}
 }

@@ -1,6 +1,7 @@
 {
   "id": "shot-full",
   "cat": "camera",
+  "scope": "both",
   "name": "Full shot",
   "desc": "The whole body, head to toe. For graphics, shot size is the zoom level of the same layer stack.",
   "piece": "Full shot, the subject from head to toe.",

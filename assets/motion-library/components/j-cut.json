@@ -1,6 +1,7 @@
 {
   "id": "j-cut",
   "cat": "transition",
+  "scope": "both",
   "name": "J cut",
   "desc": "The sound of the next shot starts before its picture. The ear arrives first.",
   "piece": "J cut: the next shot's audio leads in under the end of this shot.",

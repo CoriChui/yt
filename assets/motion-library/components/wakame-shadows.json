@@ -1,6 +1,7 @@
 {
   "id": "wakame-shadows",
   "cat": "style",
+  "scope": "both",
   "name": "Wakame shadows",
   "desc": "Seaweed-like shading on metal, drawn by hand. 2D only.",
   "piece": "Wakame shadows, wavy seaweed-like shading on a metal surface.",

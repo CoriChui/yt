@@ -1,6 +1,7 @@
 {
   "id": "storybook",
   "cat": "style",
+  "scope": "both",
   "name": "Storybook",
   "desc": "Illustrated pages with soft colour and a calm turn from one to the next.",
   "piece": "Storybook illustration, soft painted pages, gentle page-to-page moves.",

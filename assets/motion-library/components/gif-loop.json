@@ -1,6 +1,7 @@
 {
   "id": "gif-loop",
   "cat": "style",
+  "scope": "both",
   "name": "GIF loop",
   "desc": "A tiny loop of two to eight frames that repeats.",
   "piece": "Looping GIF, 2 to 8 frames, hard stepped, repeats.",

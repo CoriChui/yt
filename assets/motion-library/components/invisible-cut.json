@@ -1,6 +1,7 @@
 {
   "id": "invisible-cut",
   "cat": "transition",
+  "scope": "both",
   "name": "Invisible cut",
   "desc": "A cut hidden by a dark frame, a wipe or a move, so the viewer does not see it.",
   "piece": "Invisible cut hidden behind a passing object.",

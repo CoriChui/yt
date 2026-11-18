@@ -1,6 +1,7 @@
 {
   "id": "fail-buzz",
   "cat": "sound",
+  "scope": "both",
   "name": "Fail buzz",
   "desc": "A dry short buzz when something breaks.",
   "piece": "A dry short buzz on the failure, 12 dB under the voice.",

@@ -1,6 +1,7 @@
 {
   "id": "fpv-drone",
   "cat": "camera",
+  "scope": "scene",
   "name": "FPV drone",
   "desc": "A fast flying move that dives and weaves through the space, first person.",
   "piece": "FPV drone shot, fast flight through the scene.",

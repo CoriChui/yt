@@ -1,6 +1,7 @@
 {
   "id": "rotate-out-2",
   "cat": "animation",
+  "scope": "scene",
   "name": "Rotate out, second set",
   "desc": "A second turn-out set: clockwise or counter-clockwise, forward or back in depth, or toward a corner.",
   "piece": "The element turns clockwise out toward a corner and fades over 0.5 s.",
