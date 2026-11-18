@@ -16,7 +16,7 @@ import { serveParent } from './yt/broker.js';
 import { basename, dirname, resolve } from 'node:path';
 import { execFile } from 'node:child_process';
 import { authorize, keychainStore } from './yt/oauth.js';
-import { ensureReachJob, videoDetail } from './yt/analytics.js';
+import { ensureReachJob, syncOwnAnalytics, videoDetail } from './yt/analytics.js';
 import { setState } from './db.js';
 import { suggestFor } from './hooks/suggest.js';
 import { searchRecent } from './yt/recent.js';
@@ -134,6 +134,8 @@ async function session(): Promise<boolean> {
       // A new sign-in may be another account or brand channel: look the job up again.
       setState('reach_job_id', null);
       console.log(`reach report job: ${await ensureReachJob(token)}`);
+      // Pull once now, so the stored status (yt doctor, the morning pack) says connected without waiting for the next run.
+      console.log(`analytics: ${await syncOwnAnalytics(now)}`);
     });
     return true;
   }
