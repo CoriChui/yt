@@ -1,6 +1,7 @@
 {
   "id": "snorricam",
   "cat": "camera",
+  "scope": "scene",
   "name": "Snorricam",
   "desc": "The camera is fixed to the subject, so the subject stays still and the world shakes around them.",
   "piece": "Snorricam: camera locked to the subject's body, the background moves.",

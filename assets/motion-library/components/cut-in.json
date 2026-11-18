@@ -1,6 +1,7 @@
 {
   "id": "cut-in",
   "cat": "transition",
+  "scope": "both",
   "name": "Cut in and insert",
   "desc": "A cut to a closer detail of the same scene, or to an inserted object.",
   "piece": "Cut in to a close insert of the object.",

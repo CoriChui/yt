@@ -1,6 +1,7 @@
 {
   "id": "memphis",
   "cat": "style",
+  "scope": "both",
   "name": "Memphis",
   "desc": "Clashing bright colours, squiggles, zig-zags and terrazzo. Milan, 1981.",
   "piece": "Memphis design, clashing bright colours, squiggles, zig-zags, terrazzo, hard offset shadows.",

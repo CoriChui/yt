@@ -1,6 +1,7 @@
 {
   "id": "high-three-quarter",
   "cat": "camera",
+  "scope": "scene",
   "name": "High three-quarter, slow push",
   "desc": "A high three-quarter camera on a narrow 24 degree lens, still shots that push in slowly. A written style rule.",
   "piece": "High three-quarter camera, 24 degree lens, still shots that slowly push in.",

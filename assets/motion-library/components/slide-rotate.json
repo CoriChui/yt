@@ -1,6 +1,7 @@
 {
   "id": "slide-rotate",
   "cat": "animation",
+  "scope": "scene",
   "name": "Slide and rotate",
   "desc": "A slide that turns the element on a horizontal or vertical axis from the top, bottom, left or right, forward or back.",
   "piece": "The element tips over a horizontal axis from the top as it slides, over 0.4 s.",

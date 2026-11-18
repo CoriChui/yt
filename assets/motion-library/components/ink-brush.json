@@ -1,6 +1,7 @@
 {
   "id": "ink-brush",
   "cat": "style",
+  "scope": "both",
   "name": "Ink and brush",
   "desc": "Varying line weight in black ink on cream paper, with one red accent. Sumi-e.",
   "piece": "Sumi-e ink and brush, varying line weight, black on cream, one red accent stamp.",

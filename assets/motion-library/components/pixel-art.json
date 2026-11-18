@@ -1,6 +1,7 @@
 {
   "id": "pixel-art",
   "cat": "style",
+  "scope": "both",
   "name": "Pixel art",
   "desc": "Low-res canvas scaled up with nearest-neighbour. One limited palette, no gradients, drawn frame by frame with no in-betweens.",
   "piece": "Pixel art on a 320x180 canvas scaled 6x with nearest-neighbour, one limited palette with a 4x4 Bayer dither, 60 to 100 ms per frame, no tweening, integer pixel positions only.",

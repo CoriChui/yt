@@ -1,6 +1,7 @@
 {
   "id": "zoom-lens",
   "cat": "camera",
+  "scope": "scene",
   "name": "Zoom",
   "desc": "The focal length changes with no camera move. It flattens the space and feels artificial, which suits horror.",
   "piece": "Slow zoom in on the subject, no camera movement, the lens changes.",

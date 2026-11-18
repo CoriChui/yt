@@ -1,6 +1,7 @@
 {
   "id": "jello",
   "cat": "animation",
+  "scope": "scene",
   "name": "Jello",
   "desc": "The element wobbles like jelly, skewing back and forth and settling, horizontally, vertically or on a diagonal.",
   "piece": "The element skews back and forth like jelly and settles.",

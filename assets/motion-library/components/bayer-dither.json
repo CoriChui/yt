@@ -1,6 +1,7 @@
 {
   "id": "bayer-dither",
   "cat": "style",
+  "scope": "both",
   "name": "Bayer dither",
   "desc": "An ordered dither: a repeating threshold matrix decides each pixel. Gives a regular crosshatch grain.",
   "piece": "Ordered 4 by 4 Bayer dither, palette snap, nearest-neighbour upscale.",

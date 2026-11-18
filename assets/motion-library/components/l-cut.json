@@ -1,6 +1,7 @@
 {
   "id": "l-cut",
   "cat": "transition",
+  "scope": "both",
   "name": "L cut",
   "desc": "The picture changes but the sound of the previous shot carries on under it.",
   "piece": "L cut: the previous shot's audio continues over the next picture.",

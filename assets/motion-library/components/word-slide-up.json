@@ -1,6 +1,7 @@
 {
   "id": "word-slide-up",
   "cat": "animation",
+  "scope": "scene",
   "name": "Word slide up",
   "desc": "Each word slides up in place, one after the other. No bounce, no fading letters. Reads as premium.",
   "piece": "Each word slides up in place one after the other, 60 to 120 ms between words, no bounce, no per-letter fade.",

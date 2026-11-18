@@ -1,6 +1,7 @@
 {
   "id": "stained-glass",
   "cat": "style",
+  "scope": "both",
   "name": "Stained glass",
   "desc": "Bright colour panes divided by dark lead lines, light shining through.",
   "piece": "Stained glass, saturated panes with thick dark lead lines, light shining through.",

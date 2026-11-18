@@ -1,6 +1,7 @@
 {
   "id": "roll",
   "cat": "camera",
+  "scope": "scene",
   "name": "Roll",
   "desc": "The camera rotates around the lens axis, so the horizon tilts. Only to unsettle.",
   "piece": "The camera rolls 15 degrees clockwise over 2 seconds.",

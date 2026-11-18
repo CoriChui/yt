@@ -1,6 +1,7 @@
 {
   "id": "center-framing",
   "cat": "camera",
+  "scope": "scene",
   "name": "Centre framing",
   "desc": "The subject sits dead centre. The main alternative to thirds. Calm, formal, a little confrontational.",
   "piece": "Subject dead centre in the frame, centred composition.",

@@ -1,6 +1,7 @@
 {
   "id": "letter-stagger",
   "cat": "type",
+  "scope": "both",
   "name": "Letter stagger",
   "desc": "Each letter arrives a frame or two after the one before it.",
   "piece": "Letters arrive one after another, 1 to 2 frames apart.",

@@ -1,6 +1,7 @@
 {
   "id": "frutiger-aero",
   "cat": "style",
+  "scope": "both",
   "name": "Frutiger Aero",
   "desc": "Glass and water gloss, skeuomorphic buttons, nature mixed with technology.",
   "piece": "Frutiger Aero, glossy glass, water droplets, skeuomorphic buttons, blue sky and green grass.",

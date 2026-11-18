@@ -1,6 +1,7 @@
 {
   "id": "slide-in-fwd",
   "cat": "animation",
+  "scope": "scene",
   "name": "Slide in forward",
   "desc": "The element comes toward the viewer from far away, from the centre, an edge or a corner.",
   "piece": "The element travels toward the camera from far away and settles over 0.5 s.",

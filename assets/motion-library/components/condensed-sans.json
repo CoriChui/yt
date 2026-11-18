@@ -1,6 +1,7 @@
 {
   "id": "condensed-sans",
   "cat": "type",
+  "scope": "both",
   "name": "Condensed caps",
   "desc": "Tall narrow capitals that fit many letters in a small width.",
   "piece": "All-caps condensed sans, weight 700, tight leading, fills the width of a lower third.",

@@ -1,6 +1,7 @@
 {
   "id": "glitch-transition",
   "cat": "transition",
+  "scope": "both",
   "name": "Glitch cut",
   "desc": "Slices of the frame jump sideways and flip between the two shots for a few frames.",
   "piece": "Glitch transition, sliced and shifted frames for a few frames.",

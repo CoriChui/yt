@@ -1,6 +1,7 @@
 {
   "id": "focus-in",
   "cat": "type",
+  "scope": "both",
   "name": "Focus in",
   "desc": "The text sharpens from a blur to a clean read, with or without a change of letter spacing.",
   "piece": "The text pulls into focus from a heavy blur over 0.7 s.",

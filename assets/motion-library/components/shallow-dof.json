@@ -1,6 +1,7 @@
 {
   "id": "shallow-dof",
   "cat": "lens",
+  "scope": "scene",
   "name": "Shallow depth of field",
   "desc": "Only a thin slice is sharp. Everything else melts.",
   "piece": "Shallow depth of field, low f-number, subject close to the lens, background blurred 8 to 12 px at 1080p.",

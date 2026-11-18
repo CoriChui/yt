@@ -1,6 +1,7 @@
 {
   "id": "wide-block-slide",
   "cat": "type",
+  "scope": "both",
   "name": "Wide block slide",
   "desc": "A wide heavy word slides in as one block. A stacked layout reveals line by line.",
   "piece": "A wide heavy word slides in as one block; stacked text reveals one line at a time, 6 to 10 frames between lines.",

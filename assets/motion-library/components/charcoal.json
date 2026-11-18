@@ -1,6 +1,7 @@
 {
   "id": "charcoal",
   "cat": "style",
+  "scope": "both",
   "name": "Charcoal",
   "desc": "Smudged black on rough paper, soft edges and strong tone.",
   "piece": "Charcoal sketch animation, smudged soft blacks on rough paper.",

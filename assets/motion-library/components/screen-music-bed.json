@@ -1,6 +1,7 @@
 {
   "id": "screen-music-bed",
   "cat": "sound",
+  "scope": "screen",
   "name": "Music bed under voice",
   "desc": "Music sits well below the voice and ducks a little more under every word.",
   "piece": "Bed 18 to 25 dB under voice; duck 6 to 12 dB, attack 50 to 100 ms, release 300 to 500 ms.",
@@ -37,8 +38,5 @@
   "rule": "ok",
   "ruleNote": "The channel rule of 18 LU under the voice sits at the low edge of the range. The duck describes ducking, not the bed level.",
   "goes": [],
-  "clashes": {},
-  "tags": [
-    "screen"
-  ]
+  "clashes": {}
 }

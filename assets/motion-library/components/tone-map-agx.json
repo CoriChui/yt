@@ -1,6 +1,7 @@
 {
   "id": "tone-map-agx",
   "cat": "light-grade",
+  "scope": "both",
   "name": "AgX tone mapping",
   "desc": "For 3D scenes: a filmic curve that looks less saturated than ACES by default.",
   "piece": "renderer.toneMapping = AgXToneMapping.",

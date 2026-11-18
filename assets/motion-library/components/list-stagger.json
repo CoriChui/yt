@@ -1,6 +1,7 @@
 {
   "id": "list-stagger",
   "cat": "animation",
+  "scope": "scene",
   "name": "List stagger",
   "desc": "Items of a list arrive one after another with a small gap.",
   "piece": "List items enter 40 to 80 ms apart, total stagger capped near 500 ms.",

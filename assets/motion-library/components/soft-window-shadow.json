@@ -1,6 +1,7 @@
 {
   "id": "soft-window-shadow",
   "cat": "lens",
+  "scope": "screen",
   "name": "Soft window shadow",
   "desc": "A soft shadow under the window lifts it off the backdrop.",
   "piece": "Window shadow 40 to 50 percent, Cap default 50 on its slider.",
@@ -39,8 +40,5 @@
   "goes": [
     "rounded-window-frame"
   ],
-  "clashes": {},
-  "tags": [
-    "screen"
-  ]
+  "clashes": {}
 }

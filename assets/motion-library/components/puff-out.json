@@ -1,6 +1,7 @@
 {
   "id": "puff-out",
   "cat": "animation",
+  "scope": "scene",
   "name": "Puff out",
   "desc": "The element expands into a large, blurred, faint shape and disappears.",
   "piece": "The element swells, blurs and fades out over 0.5 s.",

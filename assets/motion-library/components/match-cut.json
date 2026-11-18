@@ -1,6 +1,7 @@
 {
   "id": "match-cut",
   "cat": "transition",
+  "scope": "both",
   "name": "Match cut",
   "desc": "End on a shape the next shot opens with, so the eye carries over.",
   "piece": "End on a shape that matches the next shot's first shape, then cut.",

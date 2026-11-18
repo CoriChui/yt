@@ -1,6 +1,7 @@
 {
   "id": "motion-blur",
   "cat": "light-grade",
+  "scope": "both",
   "name": "Motion blur",
   "desc": "Directional blur on fast movement, the 180 degree shutter look.",
   "piece": "180 degree shutter motion blur on fast movement only: exposure 1/48 s at 24 fps.",

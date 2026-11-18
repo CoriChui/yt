@@ -1,6 +1,7 @@
 {
   "id": "container-transform",
   "cat": "transition",
+  "scope": "both",
   "name": "Container transform",
   "desc": "A small element grows into the next screen. The most expressive Material pattern.",
   "piece": "Container transform: 300 ms in, 250 ms out, curve cubic-bezier(0.4, 0, 0.2, 1), the element becomes the next view.",

@@ -1,6 +1,7 @@
 {
   "id": "roll-out",
   "cat": "animation",
+  "scope": "scene",
   "name": "Roll out",
   "desc": "The element rolls off toward the left, top, right or bottom like a wheel.",
   "piece": "The element rolls off to the right, turning as it goes, over 0.5 s.",

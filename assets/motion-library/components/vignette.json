@@ -1,6 +1,7 @@
 {
   "id": "vignette",
   "cat": "light-grade",
+  "scope": "both",
   "name": "Vignette",
   "desc": "The corners fall off in brightness so the eye stays near the middle.",
   "piece": "Subtle vignette, corners darker, soft feather.",

@@ -1,6 +1,7 @@
 {
   "id": "24mm-wide",
   "cat": "lens",
+  "scope": "scene",
   "name": "24 mm wide",
   "desc": "A wide view that stretches space and exaggerates movement toward the camera.",
   "piece": "24 mm lens look, vertical field of view 53.1 degrees on full frame, expanded space, strong depth on moves toward the camera.",

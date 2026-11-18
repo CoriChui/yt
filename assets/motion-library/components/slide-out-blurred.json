@@ -1,6 +1,7 @@
 {
   "id": "slide-out-blurred",
   "cat": "animation",
+  "scope": "scene",
   "name": "Slide out blurred",
   "desc": "A slide-out that blurs as it leaves, toward an edge or a corner.",
   "piece": "The element slides off to the top, blurring as it goes, over 0.5 s.",

@@ -1,6 +1,7 @@
 {
   "id": "smoothed-cursor",
   "cat": "animation",
+  "scope": "screen",
   "name": "Smoothed cursor",
   "desc": "The recorded cursor glides along a soft path instead of jumping, so the eye can follow it.",
   "piece": "Cursor smoothing: Cap Mellow 470 / 3.0 / 70 at size 100 percent; Tella default 2x, range 0.5 to 6.",
@@ -44,8 +45,5 @@
     "terminal-screen",
     "idle-cursor-hide"
   ],
-  "clashes": {},
-  "tags": [
-    "screen"
-  ]
+  "clashes": {}
 }

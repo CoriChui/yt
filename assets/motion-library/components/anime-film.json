@@ -1,6 +1,7 @@
 {
   "id": "anime-film",
   "cat": "style",
+  "scope": "both",
   "name": "Anime film",
   "desc": "Film anime spends its drawing budget on lit landscapes and backgrounds, with realistic character acting.",
   "piece": "Anime feature film look, richly lit painted backgrounds, restrained realistic character animation.",

@@ -1,6 +1,7 @@
 {
   "id": "50mm-normal",
   "cat": "lens",
+  "scope": "scene",
   "name": "50 mm normal",
   "desc": "A neutral lens, close to how people expect a frame to look.",
   "piece": "50 mm lens look, vertical field of view 27.0 degrees on full frame, neutral perspective, mild depth.",

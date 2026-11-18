@@ -1,6 +1,7 @@
 {
   "id": "light-blue-sky",
   "cat": "light-grade",
+  "scope": "both",
   "name": "Blue sky, 12000 K",
   "desc": "Cold, bright blue light from open shade or sky.",
   "piece": "Cool blue-sky light, colour temperature about 12000 K.",

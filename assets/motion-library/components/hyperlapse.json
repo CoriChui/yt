@@ -1,6 +1,7 @@
 {
   "id": "hyperlapse",
   "cat": "camera",
+  "scope": "scene",
   "name": "Hyperlapse",
   "desc": "A sped-up travelling move through a place, time compressed.",
   "piece": "Hyperlapse: fast forward travel through the place.",

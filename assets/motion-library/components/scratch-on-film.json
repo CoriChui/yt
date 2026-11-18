@@ -1,6 +1,7 @@
 {
   "id": "scratch-on-film",
   "cat": "style",
+  "scope": "both",
   "name": "Scratch on film",
   "desc": "Scratches, dust and flicker marked straight onto the film strip.",
   "piece": "Scratch-on-film, hand-scratched lines and dust over old film.",

@@ -1,6 +1,7 @@
 {
   "id": "tracking-in",
   "cat": "type",
+  "scope": "both",
   "name": "Tracking in",
   "desc": "Letters start spread wide and pull together as they appear.",
   "piece": "Text tracks in from wide letter-spacing to normal over 0.5 to 0.7 seconds with ease-out-cubic.",

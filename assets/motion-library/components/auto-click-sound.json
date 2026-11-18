@@ -1,6 +1,7 @@
 {
   "id": "auto-click-sound",
   "cat": "sound",
+  "scope": "screen",
   "name": "Auto click sound per press",
   "desc": "The tool plays a click on every mouse press.",
   "piece": "Tool default click sound on each press.",
@@ -39,8 +40,5 @@
   "rule": "warn",
   "ruleNote": "Cues are for story moments only, not UI events. Auto clicks break the 8 per minute cap on any busy screen.",
   "goes": [],
-  "clashes": {},
-  "tags": [
-    "screen"
-  ]
+  "clashes": {}
 }

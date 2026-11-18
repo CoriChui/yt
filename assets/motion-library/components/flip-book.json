@@ -1,6 +1,7 @@
 {
   "id": "flip-book",
   "cat": "style",
+  "scope": "both",
   "name": "Flip-book",
   "desc": "Drawn pages riffled by thumb: a few drawings, rough, handmade.",
   "piece": "Flip-book animation, pencil drawings on paper pages, rough timing.",

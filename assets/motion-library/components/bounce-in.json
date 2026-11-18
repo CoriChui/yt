@@ -1,6 +1,7 @@
 {
   "id": "bounce-in",
   "cat": "animation",
+  "scope": "scene",
   "name": "Bounce in",
   "desc": "The element drops or flies in and bounces before it rests, from an edge or forward and back in depth.",
   "piece": "The element drops in from the top and bounces to rest over 0.5 s.",

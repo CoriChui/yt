@@ -1,6 +1,7 @@
 {
   "id": "whoosh-then-impact",
   "cat": "sound",
+  "scope": "both",
   "name": "Whoosh into impact",
   "desc": "The whoosh leads the move and the hit lands on the contact frame.",
   "piece": "Whoosh leading the move, impact exactly on the contact frame.",

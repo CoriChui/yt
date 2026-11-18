@@ -1,6 +1,7 @@
 {
   "id": "speed-ramp",
   "cat": "transition",
+  "scope": "both",
   "name": "Speed ramp",
   "desc": "The shot speeds up into the cut and the next one slows down out of it.",
   "piece": "Speed ramp: accelerate into the cut, ease out of it.",

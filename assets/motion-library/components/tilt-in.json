@@ -1,6 +1,7 @@
 {
   "id": "tilt-in",
   "cat": "animation",
+  "scope": "scene",
   "name": "Tilt in",
   "desc": "The element arrives skewed and straightens as it settles, from an edge or a corner.",
   "piece": "The element slides in from the top, skewed, and straightens over 0.5 s.",

@@ -1,6 +1,7 @@
 {
   "id": "impact-hit",
   "cat": "sound",
+  "scope": "both",
   "name": "Impact hit",
   "desc": "A short low hit that lands exactly on the contact frame.",
   "piece": "A short low impact on the contact frame, with the whoosh before it, 12 dB under the voice.",

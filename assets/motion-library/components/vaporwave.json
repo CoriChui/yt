@@ -1,6 +1,7 @@
 {
   "id": "vaporwave",
   "cat": "style",
+  "scope": "both",
   "name": "Vaporwave",
   "desc": "Greco-Roman busts, palms, pink and cyan pastels, tiled floors, Windows 95 and full-width Japanese text, with glitches on purpose.",
   "piece": "Vaporwave, marble busts, palms, pink and cyan pastels, checkered floor, Windows 95 windows, intentional glitch.",

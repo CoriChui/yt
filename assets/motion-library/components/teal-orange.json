@@ -1,6 +1,7 @@
 {
   "id": "teal-orange",
   "cat": "light-grade",
+  "scope": "both",
   "name": "Teal and orange",
   "desc": "Skin stays warm orange, the background is pushed toward teal.",
   "piece": "Teal and orange grade: skin on the skin tone line near 11 o'clock on the vectorscope, background pushed to the complement.",

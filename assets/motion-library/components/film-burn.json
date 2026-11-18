@@ -1,6 +1,7 @@
 {
   "id": "film-burn",
   "cat": "transition",
+  "scope": "both",
   "name": "Film burn",
   "desc": "The frame burns out in orange and white like a film strip catching, then the next shot appears.",
   "piece": "Film burn over the cut, orange and white.",

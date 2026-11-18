@@ -1,6 +1,7 @@
 {
   "id": "squash-stretch",
   "cat": "animation",
+  "scope": "scene",
   "name": "Squash and stretch",
   "desc": "The shape squashes on landing and stretches in the air, keeping its volume.",
   "piece": "The shape squashes on contact and stretches while it travels; its area stays the same.",

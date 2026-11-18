@@ -1,6 +1,7 @@
 {
   "id": "fade-through",
   "cat": "transition",
+  "scope": "both",
   "name": "Top level (fade through)",
   "desc": "The old content fades out fully, then the new content fades in. For switching between unrelated top-level views.",
   "piece": "Old screen fades out quickly, then the new one fades in.",

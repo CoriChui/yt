@@ -1,6 +1,7 @@
 {
   "id": "synthwave",
   "cat": "style",
+  "scope": "both",
   "name": "Synthwave and Outrun",
   "desc": "Neon grid, wireframes, chrome lettering and a striped retro sun on deep black.",
   "piece": "Synthwave, neon grid horizon, wireframe mountains, chrome lettering, a striped retrosun from yellow to magenta.",

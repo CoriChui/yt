@@ -1,6 +1,7 @@
 {
   "id": "vibrate",
   "cat": "animation",
+  "scope": "scene",
   "name": "Vibrate",
   "desc": "A fast small shudder in place, in three strengths.",
   "piece": "The element vibrates a few pixels at 30 steps a second for 0.3 s.",

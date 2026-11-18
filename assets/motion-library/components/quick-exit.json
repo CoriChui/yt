@@ -1,6 +1,7 @@
 {
   "id": "quick-exit",
   "cat": "animation",
+  "scope": "scene",
   "name": "Quick exit",
   "desc": "Exits are shorter than entrances.",
   "piece": "Exit 40 to 50 percent shorter than the entrance, accelerate curve (0.3, 0, 1, 1).",

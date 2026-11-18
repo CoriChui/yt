@@ -1,6 +1,7 @@
 {
   "id": "chalkboard",
   "cat": "style",
+  "scope": "both",
   "name": "Chalkboard",
   "desc": "White chalk lines on dark green, drawn on by a hand or by a line growing.",
   "piece": "Chalkboard, dark green board, white chalk lines that draw on.",

@@ -1,6 +1,7 @@
 {
   "id": "smash-cut",
   "cat": "transition",
+  "scope": "both",
   "name": "Smash cut",
   "desc": "A sudden cut from quiet to loud, or calm to chaos.",
   "piece": "Smash cut: cut hard on the loudest or most contrasting frame, no easing.",

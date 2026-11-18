@@ -1,6 +1,7 @@
 {
   "id": "screen-cut-cadence",
   "cat": "transition",
+  "scope": "screen",
   "name": "Screen cut cadence",
   "desc": "How often screen footage cuts: rarely. A shot can hold for tens of seconds to minutes.",
   "piece": "Cut cadence for screen segments: 0.2 to 6.0 cuts per minute.",
@@ -43,8 +44,5 @@
   "goes": [
     "hard-cut"
   ],
-  "clashes": {},
-  "tags": [
-    "screen"
-  ]
+  "clashes": {}
 }

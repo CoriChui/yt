@@ -1,6 +1,7 @@
 {
   "id": "m3-emphasized-accelerate",
   "cat": "animation",
+  "scope": "scene",
   "name": "Emphasized accelerate",
   "desc": "Material exit curve: slow start, quick leave. For things that leave the screen. Shorter than the way in.",
   "piece": "Exit with cubic-bezier(0.3, 0, 0.8, 0.15) over 200 ms.",

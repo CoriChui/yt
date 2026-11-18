@@ -1,6 +1,7 @@
 {
   "id": "swirl-in",
   "cat": "animation",
+  "scope": "scene",
   "name": "Swirl in",
   "desc": "The element spirals in from the centre, an edge or a corner, turning and growing as it fades up, forward or back.",
   "piece": "The element spirals in from the right, turning and growing, over 0.5 s.",

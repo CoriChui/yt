@@ -1,6 +1,7 @@
 {
   "id": "game-boy-4",
   "cat": "style",
+  "scope": "both",
   "name": "Game Boy, 4 shades",
   "desc": "Four greens on a 160 by 144 screen. Hard limits make a strong look.",
   "piece": "Game Boy look, 160 by 144, 4 shades of green, no more.",

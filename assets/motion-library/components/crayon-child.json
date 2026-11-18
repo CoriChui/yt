@@ -1,6 +1,7 @@
 {
   "id": "crayon-child",
   "cat": "style",
+  "scope": "both",
   "name": "Crayon and child drawing",
   "desc": "Waxy strokes that miss the outline, boiling slowly at six to eight a second.",
   "piece": "Crayon child drawing, waxy strokes that miss the outline, boil at 6 to 8 per second.",

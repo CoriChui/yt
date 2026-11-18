@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { CAT_ORDER, SCREEN_TAG, isSafeId, libraryDir, loadCatalog, loadPreviews, loadRecipes, previewProblems, promptOf, recipeFromRequest, recipeProblems, safeId, saveRecipe } from '../lib/library/catalog.mjs'
+import { CAT_ORDER, SCOPES, SCREEN_TAG, isSafeId, inScreen, inScene, libraryDir, loadCatalog, loadPreviews, loadRecipes, previewProblems, promptOf, recipeFromRequest, recipeProblems, safeId, saveRecipe } from '../lib/library/catalog.mjs'
 
 const real = libraryDir({})
 const tmpLib = () => {
@@ -14,7 +14,7 @@ const tmpLib = () => {
 const writeComp = (dir, o) => writeFileSync(join(dir, 'components', `${o.id}.json`), JSON.stringify(o, null, 2))
 const base = (id, extra = {}) => ({
   id, cat: 'style', name: id, desc: 'd', piece: 'p', numbers: [], examples: [{ label: 'l', ref: 'r' }],
-  preview: { kind: 'swatch', params: { colors: ['#000000', '#ffffff'], pattern: 'bars' } }, rule: 'ok', ruleNote: '', goes: [], clashes: {}, ...extra,
+  preview: { kind: 'swatch', params: { colors: ['#000000', '#ffffff'], pattern: 'bars' } }, rule: 'ok', ruleNote: '', goes: [], clashes: {}, scope: 'both', ...extra,
 })
 
 test('the seeded catalog is clean, has 60 or more entries and 6 or more in every category', () => {
@@ -141,17 +141,55 @@ test('the shipped recipes folder has only valid recipes', () => {
 test('tags default to an empty list, variants are optional, and bad ones are problems', () => {
   const d = tmpLib()
   writeComp(d, base('zz-plain'))
-  writeComp(d, base('zz-tagged', { tags: ['screen'], variants: ['left', 'right'] }))
+  writeComp(d, base('zz-tagged', { tags: ['shorts'], variants: ['left', 'right'], scope: 'scene' }))
   writeComp(d, base('zz-badtag', { tags: ['Screen Recording'] }))
-  writeComp(d, base('zz-duptag', { tags: ['screen', 'screen'] }))
+  writeComp(d, base('zz-duptag', { tags: ['shorts', 'shorts'] }))
   writeComp(d, base('zz-badvar', { variants: ['left', 'left'] }))
   const { components, problems } = loadCatalog(d)
-  assert.deepEqual(components.find((c) => c.id === 'zz-plain').tags, [])
-  assert.deepEqual(components.find((c) => c.id === 'zz-tagged').tags, [SCREEN_TAG])
+  assert.deepEqual(components.find((c) => c.id === 'zz-plain').tags, [SCREEN_TAG], 'scope both gives the screen tag')
+  assert.deepEqual(components.find((c) => c.id === 'zz-tagged').tags, ['shorts'])
   assert.deepEqual(components.find((c) => c.id === 'zz-tagged').variants, ['left', 'right'])
   const text = problems.join('\n')
   assert.match(text, /zz-badtag\.json: .*tags/)
   assert.match(text, /zz-duptag\.json: .*tags/)
   assert.match(text, /zz-badvar\.json: .*variants/)
   assert.ok(!/zz-plain|zz-tagged/.test(text))
+})
+
+test('every component has a scope: screen, scene or both', () => {
+  assert.deepEqual(SCOPES, ['screen', 'scene', 'both'])
+  const { components, problems } = loadCatalog(real)
+  assert.deepEqual(problems, [])
+  for (const c of components) assert.ok(SCOPES.includes(c.scope), `${c.id} has scope ${c.scope}`)
+  const d = tmpLib()
+  const { scope, ...noScope } = base('zz-noscope')
+  writeComp(d, noScope)
+  writeComp(d, base('zz-badscope', { scope: 'screens' }))
+  const text = loadCatalog(d).problems.join('\n')
+  assert.match(text, /zz-noscope\.json: .*scope/)
+  assert.match(text, /zz-badscope\.json: .*scope/)
+})
+
+test('scope screen or both counts as screen everywhere the screen tag is read', () => {
+  const d = tmpLib()
+  writeComp(d, base('zz-screen', { scope: 'screen' }))
+  writeComp(d, base('zz-both', { scope: 'both', tags: ['shorts'] }))
+  writeComp(d, base('zz-scene', { scope: 'scene' }))
+  const { components, problems } = loadCatalog(d)
+  assert.deepEqual(problems, [])
+  const by = (id) => components.find((c) => c.id === id)
+  // the loader adds the screen tag, so readers of tags (yt motion suggest --screen, yt doctor) see it
+  assert.ok(by('zz-screen').tags.includes(SCREEN_TAG))
+  assert.deepEqual(by('zz-both').tags, ['shorts', SCREEN_TAG])
+  assert.ok(!by('zz-scene').tags.includes(SCREEN_TAG))
+  assert.deepEqual([inScreen(by('zz-screen')), inScreen(by('zz-both')), inScreen(by('zz-scene'))], [true, true, false])
+  assert.deepEqual([inScene(by('zz-screen')), inScene(by('zz-both')), inScene(by('zz-scene'))], [false, true, true])
+  // on the real library every screen-tagged component is in the screen scope and the other way round
+  for (const c of loadCatalog(real).components) assert.equal(c.tags.includes(SCREEN_TAG), inScreen(c), c.id)
+})
+
+test('the screen tag is not written by hand: scope is the one place it comes from', () => {
+  const d = tmpLib()
+  writeComp(d, base('zz-handtag', { scope: 'scene', tags: ['screen'] }))
+  assert.match(loadCatalog(d).problems.join('\n'), /zz-handtag\.json: the screen tag comes from scope/)
 })

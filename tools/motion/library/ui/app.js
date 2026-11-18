@@ -19,7 +19,7 @@ let problems = { components: [], recipes: [] }
 
 const state = {
   cats: new Set(),
-  view: 'all', // the switch over the sheet: all, screen (components tagged screen) or scene (the rest)
+  view: 'all', // the switch over the sheet: all, screen (scope screen or both) or scene (scope scene or both)
   q: '',
   selected: null,
   stack: [],

@@ -1,6 +1,7 @@
 {
   "id": "color-flood",
   "cat": "transition",
+  "scope": "both",
   "name": "Colour flood",
   "desc": "A flat colour fills the frame from one side, then drains away to show the next shot.",
   "piece": "A flat colour fills the frame, then drains off to reveal the next shot.",

@@ -1,6 +1,7 @@
 {
   "id": "zoom-to-line",
   "cat": "camera",
+  "scope": "screen",
   "name": "Zoom to one line",
   "desc": "Zoom far enough that one line of the screen fills the frame. It replaces a caption.",
   "piece": "Zoom 3x to 4x on one line of text, the line centred; record in 4K or with a large source font.",
@@ -52,8 +53,5 @@
   ],
   "clashes": {
     "punch-in-2x": "Two zooms on one beat. Pick one."
-  },
-  "tags": [
-    "screen"
-  ]
+  }
 }

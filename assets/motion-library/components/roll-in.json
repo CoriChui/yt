@@ -1,6 +1,7 @@
 {
   "id": "roll-in",
   "cat": "animation",
+  "scope": "scene",
   "name": "Roll in",
   "desc": "The element rolls in from the left, top, right or bottom like a wheel.",
   "piece": "The element rolls in from the left, turning as it travels, over 0.5 s.",

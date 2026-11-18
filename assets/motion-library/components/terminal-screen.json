@@ -1,6 +1,7 @@
 {
   "id": "terminal-screen",
   "cat": "style",
+  "scope": "both",
   "name": "Terminal screen",
   "desc": "Phosphor green monospace text on black, stepped in like a terminal.",
   "piece": "Terminal screen, black #0C0C0C, phosphor green #33FF66, monospace, stepped text.",
@@ -34,8 +35,5 @@
     "mono-type",
     "type-on"
   ],
-  "clashes": {},
-  "tags": [
-    "screen"
-  ]
+  "clashes": {}
 }

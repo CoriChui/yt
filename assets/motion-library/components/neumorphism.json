@@ -1,6 +1,7 @@
 {
   "id": "neumorphism",
   "cat": "style",
+  "scope": "both",
   "name": "Neumorphism",
   "desc": "Soft raised shapes the same colour as the background, with light and dark shadows.",
   "piece": "Neumorphism, soft extruded shapes, same colour as the background, twin soft shadows.",

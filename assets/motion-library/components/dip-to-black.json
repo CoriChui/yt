@@ -1,6 +1,7 @@
 {
   "id": "dip-to-black",
   "cat": "transition",
+  "scope": "both",
   "name": "Dip to black",
   "desc": "Fade out to black, then in. A clear break between sections.",
   "piece": "Dip to black, 12 to 24 frames out and 12 to 24 frames in.",

@@ -1,6 +1,7 @@
 {
   "id": "flicker-out",
   "cat": "animation",
+  "scope": "scene",
   "name": "Flicker out",
   "desc": "The element goes out with a few flickers, like a failing light.",
   "piece": "The element flickers and goes out, three or four stutters.",

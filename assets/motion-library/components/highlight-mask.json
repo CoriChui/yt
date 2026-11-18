@@ -1,6 +1,7 @@
 {
   "id": "highlight-mask",
   "cat": "animation",
+  "scope": "screen",
   "name": "Highlight mask",
   "desc": "The screen dims everywhere except one region, so the eye goes to it.",
   "piece": "Highlight mask fade 0.15 s; dim value not sourced.",
@@ -43,8 +44,5 @@
   "goes": [
     "click-ripple"
   ],
-  "clashes": {},
-  "tags": [
-    "screen"
-  ]
+  "clashes": {}
 }

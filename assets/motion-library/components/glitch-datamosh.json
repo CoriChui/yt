@@ -1,6 +1,7 @@
 {
   "id": "glitch-datamosh",
   "cat": "style",
+  "scope": "both",
   "name": "Glitch and datamosh",
   "desc": "Broken video: RGB splits, blocky smears of motion, hard jumps. Glitchcore peaked on TikTok in 2020 and 2021.",
   "piece": "Glitch and datamosh, RGB channel split, pixel smear, ultrafast cuts, saturated neon.",

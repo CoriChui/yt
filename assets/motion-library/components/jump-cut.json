@@ -1,6 +1,7 @@
 {
   "id": "jump-cut",
   "cat": "transition",
+  "scope": "both",
   "name": "Jump cut",
   "desc": "A cut inside one shot that removes a piece of time. The subject seems to skip.",
   "piece": "Jump cut, a few frames of the same shot removed.",

@@ -1,6 +1,7 @@
 {
   "id": "dolly-in",
   "cat": "camera",
+  "scope": "scene",
   "name": "Slow dolly in",
   "desc": "Camera travels toward the subject. Builds focus or quiet tension.",
   "piece": "Slow dolly in over 4 seconds, scale 100 to 108 percent, ease in-out, no rotation.",

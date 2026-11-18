@@ -1,6 +1,7 @@
 {
   "id": "rotate-scale",
   "cat": "animation",
+  "scope": "scene",
   "name": "Rotate and scale",
   "desc": "A turn and a size change at once, around the centre, a horizontal or vertical axis or a diagonal.",
   "piece": "The element turns and grows (or shrinks) together over 0.4 s.",

@@ -1,6 +1,7 @@
 {
   "id": "lateral",
   "cat": "transition",
+  "scope": "both",
   "name": "Lateral",
   "desc": "Peer content slides across in unison, with no fade, like swiping between tabs.",
   "piece": "Peer screens slide sideways together, no fade.",

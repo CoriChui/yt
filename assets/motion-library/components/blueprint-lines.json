@@ -1,6 +1,7 @@
 {
   "id": "blueprint-lines",
   "cat": "style",
+  "scope": "both",
   "name": "Blueprint lines",
   "desc": "Thin white lines drawn on Prussian blue, like a technical plan.",
   "piece": "Blueprint look: Prussian blue #0B3D91 backdrop, 1 px white lines drawn on over 600 to 1200 ms with linear timing, monospace labels.",

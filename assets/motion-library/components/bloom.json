@@ -1,6 +1,7 @@
 {
   "id": "bloom",
   "cat": "light-grade",
+  "scope": "both",
   "name": "Bloom",
   "desc": "Bright areas glow softly into the dark around them, unlike halation, which is a red-orange edge.",
   "piece": "Soft bloom around the brightest highlights.",

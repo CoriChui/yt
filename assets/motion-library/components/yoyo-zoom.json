@@ -1,6 +1,7 @@
 {
   "id": "yoyo-zoom",
   "cat": "camera",
+  "scope": "scene",
   "name": "Yoyo zoom",
   "desc": "The frame zooms in fast and back out, once or twice, like a yoyo.",
   "piece": "Yoyo zoom: in and out, quick.",

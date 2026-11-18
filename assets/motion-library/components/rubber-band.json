@@ -1,6 +1,7 @@
 {
   "id": "rubber-band",
   "cat": "animation",
+  "scope": "scene",
   "name": "Rubber band",
   "desc": "The element stretches wide and thin, then tall and narrow, and snaps back, like a rubber band let go.",
   "piece": "The element stretches wide and squashes, then tall and narrow, and settles back in 1 s.",

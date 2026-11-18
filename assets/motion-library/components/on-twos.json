@@ -1,6 +1,7 @@
 {
   "id": "on-twos",
   "cat": "animation",
+  "scope": "scene",
   "name": "On twos",
   "desc": "Each drawing holds 2 frames (12 per second). The classic hand-made rhythm.",
   "piece": "Animate on twos: each drawing held 2 frames at 24 fps, 12 drawings per second. In code, use steps(duration*12).",

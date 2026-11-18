@@ -1,6 +1,7 @@
 {
   "id": "toon-cel-3d",
   "cat": "style",
+  "scope": "both",
   "name": "Toon cel-shaded 3D",
   "desc": "A 3D model that reads as hand-drawn: cel shading, outlines, a low frame rate.",
   "piece": "Cel-shaded 3D at about 12 fps, hard toon steps, ink outline.",

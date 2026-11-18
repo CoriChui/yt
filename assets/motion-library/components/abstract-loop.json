@@ -1,6 +1,7 @@
 {
   "id": "abstract-loop",
   "cat": "style",
+  "scope": "both",
   "name": "Abstract loop",
   "desc": "A shape that moves and returns to its first frame so it can repeat for ever. A satisfying loop.",
   "piece": "Abstract 3D loop, seamless, 4 to 10 seconds.",

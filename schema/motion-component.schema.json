@@ -4,7 +4,7 @@
   "description": "One entry of the motion library: assets/motion-library/components/<id>.json. The file name is the id. The preview params are checked against assets/motion-library/previews.json by the library loader.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["id", "cat", "name", "desc", "piece", "numbers", "examples", "preview", "rule", "ruleNote", "goes", "clashes"],
+  "required": ["id", "cat", "name", "desc", "piece", "numbers", "examples", "preview", "rule", "ruleNote", "goes", "clashes", "scope"],
   "properties": {
     "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,47}$" },
     "cat": { "enum": ["style", "camera", "lens", "transition", "animation", "light-grade", "type", "sound"] },
@@ -63,12 +63,16 @@
     "goes": { "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" } },
     "clashes": { "type": "object", "propertyNames": { "pattern": "^[a-z0-9][a-z0-9-]*$" }, "additionalProperties": { "type": "string", "minLength": 1 } },
     "house": { "type": "boolean", "description": "True for the channel's own defaults." },
+    "scope": {
+      "enum": ["screen", "scene", "both"],
+      "description": "Which videos it is for: screen recordings, designed motion scenes, or both. The loader adds the screen tag for screen and both; never write that tag by hand."
+    },
     "tags": {
       "type": "array",
       "uniqueItems": true,
       "default": [],
       "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
-      "description": "Cross-category tags. The first one in use is screen: made for screen recordings. The loader fills [] when a file has none."
+      "description": "Cross-category tags. The loader fills [] when a file has none and adds screen when scope is screen or both."
     },
     "variants": {
       "type": "array",

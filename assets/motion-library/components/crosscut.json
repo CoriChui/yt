@@ -1,6 +1,7 @@
 {
   "id": "crosscut",
   "cat": "transition",
+  "scope": "both",
   "name": "Crosscut",
   "desc": "Cutting back and forth between two things happening at once.",
   "piece": "Crosscut between two actions at the same time.",

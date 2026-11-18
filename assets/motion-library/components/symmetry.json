@@ -1,6 +1,7 @@
 {
   "id": "symmetry",
   "cat": "camera",
+  "scope": "scene",
   "name": "Symmetry",
   "desc": "The left and right halves mirror each other around a centre line.",
   "piece": "Perfectly symmetrical composition around the centre line.",

@@ -1,6 +1,7 @@
 {
   "id": "mono-type",
   "cat": "type",
+  "scope": "both",
   "name": "Monospace type",
   "desc": "Fixed-width letters for code, data and terminals.",
   "piece": "Monospace type, one size for the whole line, left aligned, near-white on the dark stage.",

@@ -1,6 +1,7 @@
 {
   "id": "angle-ground-level",
   "cat": "camera",
+  "scope": "scene",
   "name": "Ground and low levels",
   "desc": "The camera sits at hip, knee or ground level.",
   "piece": "Ground-level shot, the camera on the floor looking along it.",

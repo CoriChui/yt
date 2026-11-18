@@ -1,6 +1,7 @@
 {
   "id": "rotate-90",
   "cat": "animation",
+  "scope": "scene",
   "name": "Quarter turn",
   "desc": "A 90 degree turn, clockwise or counter-clockwise, around the centre, an edge or a corner, or forward and back on an axis.",
   "piece": "The element turns a quarter turn around a corner over 0.4 s.",

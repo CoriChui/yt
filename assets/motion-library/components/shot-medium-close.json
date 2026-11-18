@@ -1,6 +1,7 @@
 {
   "id": "shot-medium-close",
   "cat": "camera",
+  "scope": "scene",
   "name": "Medium close-up",
   "desc": "The subject from the chest up. For graphics, shot size is the zoom level of the same layer stack.",
   "piece": "Medium close-up, the subject framed from the chest up.",

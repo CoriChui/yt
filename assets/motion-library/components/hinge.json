@@ -1,6 +1,7 @@
 {
   "id": "hinge",
   "cat": "animation",
+  "scope": "scene",
   "name": "Hinge",
   "desc": "The element hangs from a corner, swings on it a few times and drops away.",
   "piece": "The element swings from its top left corner, then falls off the bottom of the frame.",

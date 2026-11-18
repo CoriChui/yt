@@ -1,6 +1,7 @@
 {
   "id": "dead-time-speed-up",
   "cat": "transition",
+  "scope": "screen",
   "name": "Dead-time speed-up",
   "desc": "A mild speed-up through a wait, then back to normal speed.",
   "piece": "Speed the dead time to 1.5x to 2x.",
@@ -34,8 +35,5 @@
   "goes": [
     "terminal-screen"
   ],
-  "clashes": {},
-  "tags": [
-    "screen"
-  ]
+  "clashes": {}
 }

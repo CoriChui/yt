@@ -1,6 +1,7 @@
 {
   "id": "swap",
   "cat": "transition",
+  "scope": "both",
   "name": "Swap",
   "desc": "The two slides trade places, one passing in front of the other.",
   "piece": "The two frames swap places.",

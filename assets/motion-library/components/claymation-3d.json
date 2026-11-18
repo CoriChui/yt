@@ -1,6 +1,7 @@
 {
   "id": "claymation-3d",
   "cat": "style",
+  "scope": "both",
   "name": "Claymation 3D",
   "desc": "A 3D render made to look like clay: posterized frame rate, no motion blur.",
   "piece": "3D claymation, renders posterized from 24 to 12 to 18 fps, no motion blur.",

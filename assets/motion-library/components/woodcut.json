@@ -1,6 +1,7 @@
 {
   "id": "woodcut",
   "cat": "style",
+  "scope": "both",
   "name": "Woodcut",
   "desc": "Bold carved lines in flat ink on paper, with visible grain and uneven edges.",
   "piece": "Woodcut print, bold carved black lines, flat ink colours, wood grain texture.",

@@ -1,6 +1,7 @@
 {
   "id": "flicker-in",
   "cat": "animation",
+  "scope": "scene",
   "name": "Flicker in",
   "desc": "The element switches on with a few flickers, like a failing light.",
   "piece": "The element flickers on, three or four stutters, then holds.",

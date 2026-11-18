@@ -1,6 +1,7 @@
 {
   "id": "serif-caps",
   "cat": "type",
+  "scope": "both",
   "name": "Display serif caps",
   "desc": "A display serif in capitals, often paired with a condensed sans.",
   "piece": "Display serif in all caps with wide tracking, paired with an all-caps condensed sans for small lines.",

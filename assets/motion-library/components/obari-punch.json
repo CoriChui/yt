@@ -1,6 +1,7 @@
 {
   "id": "obari-punch",
   "cat": "animation",
+  "scope": "scene",
   "name": "Obari punch",
   "desc": "A set-pose punch driven toward the camera, big and close.",
   "piece": "The fist drives toward the camera and grows large in the frame in a few frames.",

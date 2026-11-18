@@ -1,6 +1,7 @@
 {
   "id": "flip-scale",
   "cat": "animation",
+  "scope": "scene",
   "name": "Flip and scale",
   "desc": "A flip that grows or shrinks the element as it turns, on a horizontal, vertical or diagonal axis.",
   "piece": "The element flips on a diagonal while it changes size, over 0.4 s.",

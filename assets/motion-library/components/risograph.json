@@ -1,6 +1,7 @@
 {
   "id": "risograph",
   "cat": "style",
+  "scope": "both",
   "name": "Risograph print",
   "desc": "Two or three spot inks on cream. Layers sit a little out of register and overprint like film.",
   "piece": "Risograph print look, 2 to 3 translucent spot inks on cream #F4EFE6, multiply blend, 1 to 3 px offset between ink layers, fluorescent pink #FF48B0 as one ink.",

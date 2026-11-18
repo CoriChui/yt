@@ -1,6 +1,7 @@
 {
   "id": "frame-within-frame",
   "cat": "camera",
+  "scope": "scene",
   "name": "Frame within a frame",
   "desc": "A door, window or screen edge frames the subject inside the picture.",
   "piece": "The subject seen through a doorway, a frame inside the frame.",

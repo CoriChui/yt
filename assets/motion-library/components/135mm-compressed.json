@@ -1,6 +1,7 @@
 {
   "id": "135mm-compressed",
   "cat": "lens",
+  "scope": "scene",
   "name": "135 mm compressed",
   "desc": "A long lens that stacks layers and exaggerates sideways movement and shake.",
   "piece": "135 mm lens look, vertical field of view 10.2 degrees on full frame, flattened depth, background stacked close behind the subject.",

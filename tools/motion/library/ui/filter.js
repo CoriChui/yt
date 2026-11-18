@@ -1,16 +1,22 @@
 // The contact sheet's filters and the add-to-strip rule. Pure functions with no page access, so the tests run them
 // as they are. app.js draws the page from them.
 
-/** The tag for components made for screen recordings (SCREEN_TAG in lib/library/catalog.mjs). */
+/** The tag the loader gives components for screen recordings (SCREEN_TAG in lib/library/catalog.mjs). */
 export const SCREEN = 'screen'
+/**
+ * A component's scope: screen, scene or both (SCOPES in lib/library/catalog.mjs). A broken file can reach the page
+ * without one; then the screen tag decides, and anything else is a scene.
+ */
+export const scopeOf = (m) =>
+  ['screen', 'scene', 'both'].includes(m.scope) ? m.scope : Array.isArray(m.tags) && m.tags.includes(SCREEN) ? 'screen' : 'scene'
 
-/** The three-way switch over the sheet: every frame, the screen-recording ones, or the designed scenes (the rest). */
+/** The three-way switch over the sheet: every frame, the ones for screen recordings, or the ones for designed scenes.
+ * A component with scope both shows under either. */
 export const VIEWS = ['all', 'screen', 'scene']
 export const VIEW_LABEL = { all: 'All', screen: 'Screen recording', scene: 'Scene' }
 export const asView = (v) => (VIEWS.includes(v) ? v : 'all')
 
-export const isScreen = (m) => Array.isArray(m.tags) && m.tags.includes(SCREEN)
-export const inView = (m, view) => (view === 'screen' ? isScreen(m) : view === 'scene' ? !isScreen(m) : true)
+export const inView = (m, view) => (view === 'all' ? true : scopeOf(m) === view || scopeOf(m) === 'both')
 export const matchesQ = (m, q) => !q || m.name.toLowerCase().includes(q) || m.id.includes(q)
 export const inCats = (m, cats) => !cats?.size || cats.has(m.cat)
 
@@ -23,7 +29,8 @@ export function viewCounts(list, { q = '', cats } = {}) {
   for (const m of list) {
     if (!matchesQ(m, q) || !inCats(m, cats)) continue
     out.all++
-    out[isScreen(m) ? 'screen' : 'scene']++
+    if (inView(m, 'screen')) out.screen++
+    if (inView(m, 'scene')) out.scene++
   }
   return out
 }

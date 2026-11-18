@@ -3,16 +3,16 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { SCREEN_TAG, loadCatalog } from '../lib/library/catalog.mjs'
-import { SCREEN, VIEWS, VIEW_LABEL, asView, isScreen, inView, matches, viewCounts, addToStrip } from '../library/ui/filter.js'
+import { SCOPES, SCREEN_TAG, inScene as catInScene, inScreen as catInScreen, loadCatalog } from '../lib/library/catalog.mjs'
+import { SCREEN, VIEWS, VIEW_LABEL, asView, scopeOf, inView, matches, viewCounts, addToStrip } from '../library/ui/filter.js'
 
 const read = (f) => readFileSync(new URL(`../library/ui/${f}`, import.meta.url), 'utf8')
 const LIST = [
-  { id: 'cursor-zoom', name: 'Cursor zoom', cat: 'camera', tags: ['screen'] },
-  { id: 'crane-up', name: 'Crane up', cat: 'camera', tags: [] },
-  { id: 'shorts-caption', name: 'Shorts caption', cat: 'type', tags: ['screen', 'shorts'] },
-  { id: 'big-grotesk', name: 'Big grotesk', cat: 'type' },
-  { id: 'film-grain', name: 'Film grain', cat: 'light-grade', tags: ['grade'] },
+  { id: 'cursor-zoom', name: 'Cursor zoom', cat: 'camera', scope: 'screen' },
+  { id: 'crane-up', name: 'Crane up', cat: 'camera', scope: 'scene' },
+  { id: 'shorts-caption', name: 'Shorts caption', cat: 'type', scope: 'both' },
+  { id: 'big-grotesk', name: 'Big grotesk', cat: 'type', scope: 'both' },
+  { id: 'film-grain', name: 'Film grain', cat: 'light-grade', scope: 'both' },
 ]
 const ids = (xs) => xs.map((m) => m.id)
 
@@ -27,13 +27,25 @@ test('the switch has three options in order, and anything else reads as All', ()
   for (const v of [undefined, null, '', 'Screen', 'scenes', 3]) assert.equal(asView(v), 'all')
 })
 
-test('Screen recording is the tagged components, Scene is every other one, and together they are All', () => {
-  assert.deepEqual(ids(LIST.filter((m) => inView(m, 'screen'))), ['cursor-zoom', 'shorts-caption'])
-  assert.deepEqual(ids(LIST.filter((m) => inView(m, 'scene'))), ['crane-up', 'big-grotesk', 'film-grain'])
+test('Screen recording is scope screen or both, Scene is scope scene or both, All is everything', () => {
+  assert.deepEqual(ids(LIST.filter((m) => inView(m, 'screen'))), ['cursor-zoom', 'shorts-caption', 'big-grotesk', 'film-grain'])
+  assert.deepEqual(ids(LIST.filter((m) => inView(m, 'scene'))), ['crane-up', 'shorts-caption', 'big-grotesk', 'film-grain'])
   assert.equal(LIST.filter((m) => inView(m, 'all')).length, LIST.length)
-  for (const m of LIST) assert.equal(inView(m, 'screen'), !inView(m, 'scene'), m.id)
-  // a component with no tags list at all is a scene
-  assert.equal(isScreen({ id: 'x' }), false)
+  // a component in neither view would vanish from the switch; none can
+  for (const m of LIST) assert.ok(inView(m, 'screen') || inView(m, 'scene'), m.id)
+})
+
+test('the page reads scope the same way the catalog does', () => {
+  for (const scope of SCOPES) {
+    const m = { scope }
+    assert.equal(inView(m, 'screen'), catInScreen(m), scope)
+    assert.equal(inView(m, 'scene'), catInScene(m), scope)
+  }
+  // a broken file the loader still hands over without a scope: the screen tag decides, else it is a scene
+  assert.equal(scopeOf({ tags: [SCREEN] }), 'screen')
+  assert.equal(scopeOf({ tags: [] }), 'scene')
+  assert.equal(scopeOf({}), 'scene')
+  assert.equal(scopeOf({ scope: 'nonsense' }), 'scene')
 })
 
 test('the switch narrows together with the search and the category chips', () => {
@@ -45,19 +57,23 @@ test('the switch narrows together with the search and the category chips', () =>
 })
 
 test('each option counts what it would show under the current search and chips', () => {
-  assert.deepEqual(viewCounts(LIST), { all: 5, screen: 2, scene: 3 })
-  assert.deepEqual(viewCounts(LIST, { cats: new Set(['type']) }), { all: 2, screen: 1, scene: 1 })
+  assert.deepEqual(viewCounts(LIST), { all: 5, screen: 4, scene: 4 })
+  assert.deepEqual(viewCounts(LIST, { cats: new Set(['camera']) }), { all: 2, screen: 1, scene: 1 })
   assert.deepEqual(viewCounts(LIST, { q: 'zzz' }), { all: 0, screen: 0, scene: 0 })
-  const counts = viewCounts(LIST, { q: 'c' })
-  assert.equal(counts.screen + counts.scene, counts.all)
+  for (const q of ['', 'c', 'gr']) {
+    const n = viewCounts(LIST, { q })
+    assert.equal(n.all, LIST.filter((m) => matches(m, { q })).length)
+    for (const v of ['screen', 'scene']) assert.equal(n[v], LIST.filter((m) => matches(m, { q, view: v })).length, `${q} ${v}`)
+  }
 })
 
-test('on the real library the two options split all components between them', () => {
+test('on the real library both options show the shared components and together cover all of them', () => {
   const { components } = loadCatalog()
   const n = viewCounts(components)
+  const both = components.filter((c) => c.scope === 'both').length
   assert.equal(n.all, components.length)
-  assert.equal(n.screen + n.scene, n.all)
-  assert.ok(n.screen > 0 && n.scene > 0, `screen ${n.screen}, scene ${n.scene}`)
+  assert.equal(n.screen + n.scene - both, n.all)
+  assert.ok(n.screen > 200 && n.scene > 300, `screen ${n.screen}, scene ${n.scene}`)
 })
 
 test('the add button puts a component at the end of the strip once', () => {

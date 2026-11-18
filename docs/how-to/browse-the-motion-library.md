@@ -30,7 +30,7 @@ yt motion library
 It prints a link. Open it in the browser on this Mac. It works offline, listens on 127.0.0.1 only, and stops after 30 minutes with no use.
 
 - The contact sheet shows every component as a film frame, about three to a row on a wide window, two on a laptop and one on a narrow one.
-- The switch at the top shows All, Screen recording (components tagged `screen`) or Scene (the rest). Each option shows its count. The page remembers your pick in this browser.
+- The switch at the top shows All, Screen recording or Scene, from each component's `scope`. A component with scope `both` shows under both options, so their counts add up to more than All. Each option shows its count. The page remembers your pick in this browser.
 - The chips filter by category (pick several), and the search box finds a name. Press `/` to jump to it. The switch, the chips and the search narrow the sheet together.
 - Every preview on screen plays on its own and loops. The last moment of each loop fades into its first frame, so the restart doesn't jump. The ones scrolled out of view pause, and the small ones draw at 30 frames a second so a full sheet stays light. The big preview in the loupe plays at the full rate. With reduced motion on, they all stay stills.
 - Click a frame to see it in the loupe on the right: the prompt piece, numbers, examples, the rule note, what it goes with and what it clashes with.
@@ -53,5 +53,6 @@ It prints a link. Open it in the browser on this Mac. It works offline, listens 
 
 1. Add or edit `assets/motion-library/components/<id>.json`. The file name is the id.
 2. Give every number a source and a tag. If you have no source, tag it UNVERIFIED.
-3. To play it on a real-looking subject, add `"live": { "subject": "app" }` next to `kind` in its preview. Pick a subject whose `kinds` in previews.json include the preview's kind. A type preview can add `"text"` (up to 3 words) and a pixels preview a `"palette"` of hex colours. If the subject cannot show those params (a camera orbit, say), the page draws the plain preview instead.
-4. Run `yt doctor` (the "motion library" line) or `YT_TEST_JOBS=4 taskpolicy -c background node tools/core/run-tests.mjs 'tools/motion/test/library-*.test.mjs'`. They fail on a schema break, a clash or `goes` id that is not in the library, bad preview params, an em-dash, or the runtime's name.
+3. Set `scope`: `screen` (made for screen recordings), `scene` (designed motion scenes) or `both`. The rule so far: style, light and grade, type, sound and transition are `both`; camera, lens and animation are `scene`; recording techniques (cursor, zoom, window frame, privacy patch) are `screen`. The loader turns `screen` and `both` into the `screen` tag that `yt motion suggest --screen` and `yt doctor` read, so never write that tag by hand.
+4. To play it on a real-looking subject, add `"live": { "subject": "app" }` next to `kind` in its preview. Pick a subject whose `kinds` in previews.json include the preview's kind. A type preview can add `"text"` (up to 3 words) and a pixels preview a `"palette"` of hex colours. If the subject cannot show those params (a camera orbit, say), the page draws the plain preview instead.
+5. Run `yt doctor` (the "motion library" line) or `YT_TEST_JOBS=4 taskpolicy -c background node tools/core/run-tests.mjs 'tools/motion/test/library-*.test.mjs'`. They fail on a schema break (a missing `scope` included), a clash or `goes` id that is not in the library, bad preview params, an em-dash, or the runtime's name.

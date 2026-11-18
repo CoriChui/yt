@@ -1,6 +1,7 @@
 {
   "id": "slide-out-fwd",
   "cat": "animation",
+  "scope": "scene",
   "name": "Slide out forward",
   "desc": "The element comes toward the viewer and leaves, from the centre, an edge or a corner.",
   "piece": "The element moves toward the camera, bigger and fading, over 0.5 s.",

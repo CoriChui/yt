@@ -1,6 +1,7 @@
 {
   "id": "blur-pixelate-mask",
   "cat": "animation",
+  "scope": "screen",
   "name": "Blur or pixelate mask",
   "desc": "The tool offers a blur or a pixelated block over private text. It stays partly readable.",
   "piece": "Blur or pixelate over private text, as screen tools offer.",
@@ -32,8 +33,5 @@
   "rule": "warn",
   "ruleNote": "Privacy rule: cover private text with a solid patch in the surrounding colour, never a blur or pixelate.",
   "goes": [],
-  "clashes": {},
-  "tags": [
-    "screen"
-  ]
+  "clashes": {}
 }

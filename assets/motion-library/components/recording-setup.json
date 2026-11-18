@@ -1,6 +1,7 @@
 {
   "id": "recording-setup",
   "cat": "style",
+  "scope": "screen",
   "name": "Recording setup",
   "desc": "Capture at the output resolution with an enlarged font and panels hidden, and check it at playback size.",
   "piece": "Record at output resolution, enlarge the font, hide panels, check at playback size.",
@@ -33,8 +34,5 @@
   "goes": [
     "terminal-screen"
   ],
-  "clashes": {},
-  "tags": [
-    "screen"
-  ]
+  "clashes": {}
 }

@@ -1,6 +1,7 @@
 {
   "id": "futura-geometric",
   "cat": "type",
+  "scope": "both",
   "name": "Futura and geometric sans",
   "desc": "Round, geometric capitals. Second most used face in Fonts In Use.",
   "piece": "Futura, geometric sans in capitals, wide spacing.",

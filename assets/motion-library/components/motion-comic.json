@@ -1,6 +1,7 @@
 {
   "id": "motion-comic",
   "cat": "style",
+  "scope": "both",
   "name": "Motion comic",
   "desc": "Comic panels expanded into shots, with voice and music over a slow push.",
   "piece": "Motion comic, panels as shots, slow push-in per panel, 2 to 5 seconds each.",

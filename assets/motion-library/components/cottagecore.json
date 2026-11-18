@@ -1,6 +1,7 @@
 {
   "id": "cottagecore",
   "cat": "style",
+  "scope": "both",
   "name": "Cottagecore",
   "desc": "Light green, brown and straw colours, golden hour light, strawberries, mushrooms and flowers.",
   "piece": "Cottagecore, golden hour light, light green and straw, wildflowers, strawberries, mushrooms.",

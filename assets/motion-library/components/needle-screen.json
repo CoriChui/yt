@@ -1,6 +1,7 @@
 {
   "id": "needle-screen",
   "cat": "style",
+  "scope": "both",
   "name": "Pinscreen",
   "desc": "Thousands of pins pushed to different heights, so light makes soft engraved shades.",
   "piece": "Pinscreen needle animation, soft engraved greys.",

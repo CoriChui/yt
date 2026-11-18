@@ -1,6 +1,7 @@
 {
   "id": "tracking-out",
   "cat": "type",
+  "scope": "both",
   "name": "Tracking out",
   "desc": "Letter spacing contracts or expands while the text fades out.",
   "piece": "The text spreads its letters wide and fades out over 0.7 s.",

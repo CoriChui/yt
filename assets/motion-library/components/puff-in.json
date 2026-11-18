@@ -1,6 +1,7 @@
 {
   "id": "puff-in",
   "cat": "animation",
+  "scope": "scene",
   "name": "Puff in",
   "desc": "The element condenses from a large, blurred, faint shape to its own size.",
   "piece": "The element starts large, blurred and faint, and tightens into place over 0.5 s.",

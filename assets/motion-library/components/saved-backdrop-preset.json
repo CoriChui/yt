@@ -1,6 +1,7 @@
 {
   "id": "saved-backdrop-preset",
   "cat": "style",
+  "scope": "screen",
   "name": "One saved backdrop preset",
   "desc": "One preset for the whole video: the same wallpaper, padding, radius and shadow in every shot.",
   "piece": "One preset per video; wallpaper, padding, radius and shadow fixed.",
@@ -35,8 +36,5 @@
     "rounded-window-frame",
     "soft-window-shadow"
   ],
-  "clashes": {},
-  "tags": [
-    "screen"
-  ]
+  "clashes": {}
 }

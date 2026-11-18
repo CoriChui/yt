@@ -1,6 +1,7 @@
 {
   "id": "parenting",
   "cat": "animation",
+  "scope": "scene",
   "name": "Parenting",
   "desc": "Child elements follow the parent: when the card moves, its parts move with it and a little after.",
   "piece": "The parent moves first; its children follow, each a beat later, on the same path.",

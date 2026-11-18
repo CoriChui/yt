@@ -1,6 +1,7 @@
 {
   "id": "film-grain",
   "cat": "light-grade",
+  "scope": "both",
   "name": "Film grain",
   "desc": "Fine noise like film stock. A static overlay is the tell.",
   "piece": "Film grain re-seeded every frame, amount 0.125, applied last after the grade, judged at full size after a compressed export.",

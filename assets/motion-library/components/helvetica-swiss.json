@@ -1,6 +1,7 @@
 {
   "id": "helvetica-swiss",
   "cat": "type",
+  "scope": "both",
   "name": "Helvetica and the Swiss grotesks",
   "desc": "Neutral grotesk sans, hierarchy from scale and weight on a grid. The most used face in Fonts In Use.",
   "piece": "Helvetica, flush-left, hierarchy from scale and weight only.",

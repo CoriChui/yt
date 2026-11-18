@@ -1,6 +1,7 @@
 {
   "id": "kanada-flare",
   "cat": "style",
+  "scope": "both",
   "name": "Kanada light flare",
   "desc": "A cross-shaped flare drawn over a bright point. A named sakuga effect.",
   "piece": "Cross-shaped light flare over the bright point, Kanada style.",

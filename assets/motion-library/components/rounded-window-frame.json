@@ -1,6 +1,7 @@
 {
   "id": "rounded-window-frame",
   "cat": "lens",
+  "scope": "screen",
   "name": "Rounded window frame",
   "desc": "The recorded window sits inside the frame with padding around it and rounded corners.",
   "piece": "Window padding 50 to 64 units, corner radius 16 px, Cap rounding 5.5 on its slider.",
@@ -45,8 +46,5 @@
     "soft-window-shadow",
     "terminal-screen"
   ],
-  "clashes": {},
-  "tags": [
-    "screen"
-  ]
+  "clashes": {}
 }

@@ -1,6 +1,7 @@
 {
   "id": "zx-spectrum",
   "cat": "style",
+  "scope": "both",
   "name": "ZX Spectrum, 15 colours",
   "desc": "A 256 by 192 screen with fifteen colours and the colour clash that comes with them.",
   "piece": "ZX Spectrum look, 256 by 192, 15 colours, attribute colour clash.",

@@ -1,6 +1,7 @@
 {
   "id": "bg-pan",
   "cat": "animation",
+  "scope": "scene",
   "name": "Background pan",
   "desc": "A background image or pattern slides across behind the content, in eight directions.",
   "piece": "The background pattern pans slowly to the left behind still content.",

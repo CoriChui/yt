@@ -1,6 +1,7 @@
 {
   "id": "fade-up",
   "cat": "animation",
+  "scope": "scene",
   "name": "Fade up",
   "desc": "A plain entrance: fade in while rising a little, then land.",
   "piece": "Entrance fade over 10 to 15 frames with a small rise of 40 px, opacity linear, move eased out.",

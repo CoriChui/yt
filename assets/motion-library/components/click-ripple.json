@@ -1,6 +1,7 @@
 {
   "id": "click-ripple",
   "cat": "animation",
+  "scope": "screen",
   "name": "Click ripple",
   "desc": "A ring spreads from the cursor on a click to show where it landed.",
   "piece": "Click ripple 0.6 s, strength 0.7, off by default, in the channel accent colour.",
@@ -34,8 +35,5 @@
   "goes": [
     "smoothed-cursor"
   ],
-  "clashes": {},
-  "tags": [
-    "screen"
-  ]
+  "clashes": {}
 }

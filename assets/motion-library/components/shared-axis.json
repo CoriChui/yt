@@ -1,6 +1,7 @@
 {
   "id": "shared-axis",
   "cat": "transition",
+  "scope": "both",
   "name": "Shared axis",
   "desc": "Old content fades and slides out along one axis while the new content slides in on the same axis, the fades hidden in the fastest part.",
   "piece": "Old view fades 90 ms and slides 300 ms; the new view fades in 210 ms after a 90 ms delay.",

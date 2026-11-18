@@ -1,6 +1,7 @@
 {
   "id": "big-keyword-overlay",
   "cat": "type",
+  "scope": "both",
   "name": "Big keyword overlay",
   "desc": "One or two block capitals in an accent or grey sit over the footage for several seconds.",
   "piece": "One or two block capitals over the footage for 6 to 12 s.",
@@ -31,8 +32,5 @@
   "rule": "warn",
   "ruleNote": "The zero to three words rule: keep it to one word, and it must be a word the voice says.",
   "goes": [],
-  "clashes": {},
-  "tags": [
-    "screen"
-  ]
+  "clashes": {}
 }

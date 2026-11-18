@@ -1,6 +1,7 @@
 {
   "id": "count-up",
   "cat": "animation",
+  "scope": "scene",
   "name": "Count up",
   "desc": "A number rolls from zero to its value.",
   "piece": "Count up over 20 to 45 frames, ease out, the last digits settle last.",

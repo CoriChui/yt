@@ -1,6 +1,7 @@
 {
   "id": "shot-extreme-close",
   "cat": "camera",
+  "scope": "scene",
   "name": "Extreme close-up",
   "desc": "A part of the face or one detail fills the frame. For graphics, shot size is the zoom level of the same layer stack.",
   "piece": "Extreme close-up on one detail, the eyes.",

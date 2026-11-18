@@ -1,6 +1,7 @@
 {
   "id": "screen-glow-vignette-sharpen",
   "cat": "light-grade",
+  "scope": "screen",
   "name": "Glow, vignette, sharpen",
   "desc": "Light finishing touches some screen tools offer. Use a faint glow behind one hero object only.",
   "piece": "Faint glow behind the window; no sourced values for glow, vignette or sharpen.",
@@ -27,8 +28,5 @@
   "rule": "ok",
   "ruleNote": "Glow only faint behind one hero object, and it never drifts.",
   "goes": [],
-  "clashes": {},
-  "tags": [
-    "screen"
-  ]
+  "clashes": {}
 }

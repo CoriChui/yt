@@ -84,7 +84,7 @@ const SCREEN_IDS = {
   sound: ['result-click-tone', 'auto-click-sound', 'zoom-whoosh', 'screen-music-bed', 'master-loudness', 'typing-tick'],
 }
 
-test('the screen recording components exist in their categories, tagged screen, and every category shows some', () => {
+test('the screen recording components exist in their categories, scoped for screen, and every category shows some', () => {
   const byId = new Map(raw.map((r) => [r.c.id, r.c]))
   const { components } = loadCatalog(dir)
   for (const [cat, ids] of Object.entries(SCREEN_IDS)) {
@@ -92,9 +92,9 @@ test('the screen recording components exist in their categories, tagged screen, 
       const c = byId.get(id)
       assert.ok(c, `${id} is missing`)
       assert.equal(c.cat, cat, id)
-      assert.ok(c.tags.includes('screen'), `${id} is not tagged screen`)
+      assert.ok(['screen', 'both'].includes(c.scope), `${id} has scope ${c.scope}`)
     }
-    // the chip filters by tag, so each category has components it would show
+    // the loader turns that scope into the screen tag, so each category has components the screen filters show
     assert.ok(components.filter((c) => c.cat === cat && c.tags.includes('screen')).length >= ids.length, cat)
   }
 })
@@ -111,8 +111,23 @@ test('the screen components that break a channel rule warn and name the rule', (
   }
 })
 
-test('UI design looks are not tagged screen, and the spotlight note says no dim was measured', () => {
+test('UI design looks are not screen-only, and the spotlight note says no dim was measured', () => {
   const byId = new Map(raw.map((r) => [r.c.id, r.c]))
-  for (const id of ['bento-grid', 'glassmorphism', 'neumorphism', 'skeleton-loader']) assert.ok(!(byId.get(id).tags ?? []).includes('screen'), id)
+  // they are looks, not recording techniques: style and transition fit both kinds of video, never screen alone
+  for (const id of ['bento-grid', 'glassmorphism', 'neumorphism', 'skeleton-loader']) assert.notEqual(byId.get(id).scope, 'screen', id)
   assert.match(byId.get('highlight-mask').ruleNote ?? '', /no dim|not measured/i)
+})
+
+// The scope rule: style, light and grade, type, sound and transition fit both kinds of video; camera, lens and
+// animation are scene moves. The components made for screen recordings are screen, and a few of those fit scenes too.
+const BOTH_CATS = new Set(['style', 'light-grade', 'type', 'sound', 'transition'])
+const SCREEN_ONLY = ['auto-click-sound', 'blur-pixelate-mask', 'click-ripple', 'dead-time-speed-up', 'device-frame', 'held-screen-cutaway', 'highlight-box', 'highlight-mask', 'idle-cap-speed-ladder', 'idle-cursor-hide', 'keystroke-display', 'locked-zoom-target', 'punch-in-2x', 'recording-setup', 'rounded-window-frame', 'saved-backdrop-preset', 'screen-cut-cadence', 'screen-glow-vignette-sharpen', 'screen-music-bed', 'smoothed-cursor', 'soft-window-shadow', 'solid-privacy-patch', 'two-step-punch-in', 'typing-tick', 'upload-bitrate-target', 'webcam-bubble', 'zoom-motion-blur', 'zoom-soft-curve', 'zoom-spring-settle', 'zoom-to-line', 'zoomed-pull-quote']
+const SCREEN_AND_SCENE = ['big-keyword-overlay', 'hard-cut', 'heading-card', 'master-loudness', 'result-click-tone', 'shorts-caption', 'terminal-screen', 'type-on', 'zoom-whoosh']
+
+test('scopes follow the category rule, with the screen recording components named', () => {
+  const { components } = loadCatalog()
+  const want = (c) => (SCREEN_ONLY.includes(c.id) ? 'screen' : SCREEN_AND_SCENE.includes(c.id) ? 'both' : BOTH_CATS.has(c.cat) ? 'both' : 'scene')
+  const off = components.filter((c) => c.scope !== want(c)).map((c) => `${c.id}: ${c.scope}, rule says ${want(c)}`)
+  assert.deepEqual(off, [])
+  for (const id of [...SCREEN_ONLY, ...SCREEN_AND_SCENE]) assert.ok(components.some((c) => c.id === id), id)
 })

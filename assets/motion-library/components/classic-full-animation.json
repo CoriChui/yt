@@ -1,6 +1,7 @@
 {
   "id": "classic-full-animation",
   "cat": "style",
+  "scope": "both",
   "name": "Classic full animation",
   "desc": "Smooth, soft painted backgrounds, ones on fast turns and twos elsewhere.",
   "piece": "Classic full animation, soft painted backgrounds, fluid character motion, ones on fast turns and twos elsewhere.",

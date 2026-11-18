@@ -1,6 +1,7 @@
 {
   "id": "manga-screentone",
   "cat": "style",
+  "scope": "both",
   "name": "Manga screentone",
   "desc": "Printed tone sheets: dot and line patterns in black on white that make grey.",
   "piece": "Manga screentone, black and white, dot tone patterns for shading, speed lines.",

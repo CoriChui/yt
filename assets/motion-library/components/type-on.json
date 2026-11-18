@@ -1,6 +1,7 @@
 {
   "id": "type-on",
   "cat": "type",
+  "scope": "both",
   "name": "Type-on",
   "desc": "Letters appear one by one like typing.",
   "piece": "Text types on one letter every 2 to 3 frames, no cursor blink.",
@@ -42,8 +43,5 @@
   ],
   "clashes": {
     "word-slide-up": "Two ways to reveal the same words."
-  },
-  "tags": [
-    "screen"
-  ]
+  }
 }

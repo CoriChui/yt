@@ -1,6 +1,7 @@
 {
   "id": "steadicam-gimbal",
   "cat": "camera",
+  "scope": "scene",
   "name": "Steadicam and gimbal",
   "desc": "A smooth, floating move that follows the subject with none of the handheld shake.",
   "piece": "Smooth gimbal follow, steady and fluid, no shake.",

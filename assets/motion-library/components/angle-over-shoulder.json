@@ -1,6 +1,7 @@
 {
   "id": "angle-over-shoulder",
   "cat": "camera",
+  "scope": "scene",
   "name": "Over the shoulder",
   "desc": "The camera sits behind one person and looks past their shoulder at another. Common in talk scenes.",
   "piece": "Over-the-shoulder shot, the foreground shoulder soft and dark.",

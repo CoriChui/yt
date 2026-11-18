@@ -1,6 +1,7 @@
 {
   "id": "back-in",
   "cat": "animation",
+  "scope": "scene",
   "name": "Back in",
   "desc": "The element slides in small and faint from off the edge, then grows to full size.",
   "piece": "The element slides in at 70 percent size from the top, then grows to 100 percent.",

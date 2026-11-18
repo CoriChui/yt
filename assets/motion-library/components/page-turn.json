@@ -1,6 +1,7 @@
 {
   "id": "page-turn",
   "cat": "transition",
+  "scope": "both",
   "name": "Page turn",
   "desc": "The frame turns like a page of a book. Only for book topics.",
   "piece": "The frame turns like a page.",

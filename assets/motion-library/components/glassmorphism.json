@@ -1,6 +1,7 @@
 {
   "id": "glassmorphism",
   "cat": "style",
+  "scope": "both",
   "name": "Glassmorphism",
   "desc": "Frosted panels over a colourful background: translucent white, blur, rounded corners.",
   "piece": "Glassmorphism, translucent white panels at 15 to 20 percent, 10 to 16 px backdrop blur, 16 px radius.",

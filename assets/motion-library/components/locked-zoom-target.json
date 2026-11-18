@@ -1,6 +1,7 @@
 {
   "id": "locked-zoom-target",
   "cat": "camera",
+  "scope": "screen",
   "name": "Locked zoom target",
   "desc": "Once zoomed, the frame stays on the target. The cursor can move inside a safe zone without the frame following.",
   "piece": "Zoom target locked while held; the frame moves only when the cursor leaves the inner 70 percent safe zone.",
@@ -41,9 +42,6 @@
     "static-lock"
   ],
   "clashes": {},
-  "tags": [
-    "screen"
-  ],
   "variants": [
     "Locked target",
     "Cursor follow"

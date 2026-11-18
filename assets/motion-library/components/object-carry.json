@@ -1,6 +1,7 @@
 {
   "id": "object-carry",
   "cat": "transition",
+  "scope": "both",
   "name": "Object carry",
   "desc": "An object travels on an arc from the old shot into the new one, so the cause of the cut is visible.",
   "piece": "Carry the object along an arc over 18 to 30 frames; it lands as the first thing in the next shot.",

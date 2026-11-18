@@ -1,6 +1,7 @@
 {
   "id": "mosaic",
   "cat": "transition",
+  "scope": "both",
   "name": "Mosaic",
   "desc": "The old slide breaks into tiles that give way to the next.",
   "piece": "The frame breaks into tiles that open onto the next shot.",

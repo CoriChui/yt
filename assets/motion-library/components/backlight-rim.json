@@ -1,6 +1,7 @@
 {
   "id": "backlight-rim",
   "cat": "light-grade",
+  "scope": "both",
   "name": "Backlight and rim",
   "desc": "A light from behind outlines the subject with a bright edge and separates it from the background.",
   "piece": "Strong backlight, bright rim along the subject's edges, background darker.",

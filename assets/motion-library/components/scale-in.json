@@ -1,6 +1,7 @@
 {
   "id": "scale-in",
   "cat": "animation",
+  "scope": "scene",
   "name": "Scale in",
   "desc": "The element grows into place while it fades in, from the centre, an edge, a corner or one axis.",
   "piece": "The element scales in from a small size and fades up over 0.5 s, ease-out.",

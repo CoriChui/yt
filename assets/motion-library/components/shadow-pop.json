@@ -1,6 +1,7 @@
 {
   "id": "shadow-pop",
   "cat": "animation",
+  "scope": "scene",
   "name": "Shadow pop",
   "desc": "The element lifts toward a corner while a hard shadow appears under it.",
   "piece": "The element pops toward the top right with a hard offset shadow.",

@@ -1,6 +1,7 @@
 {
   "id": "spider-verse-mixed",
   "cat": "style",
+  "scope": "both",
   "name": "Mixed frame rates",
   "desc": "One scene with two drawing rates: one character on twos, another on ones. Smear frames replace blur, halftone dots stand in for shading.",
   "piece": "Base 24 fps, hero animated on twos and a second element on ones in the same shot, holds of 1, 2 or 3 frames, smear instead of motion blur, halftone dots, slight colour misregistration.",

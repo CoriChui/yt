@@ -1,6 +1,7 @@
 {
   "id": "anticipation",
   "cat": "animation",
+  "scope": "scene",
   "name": "Anticipation",
   "desc": "A small move the other way before the main move. It tells the eye where to look.",
   "piece": "The element steps back a little first, then moves forward with the main move.",

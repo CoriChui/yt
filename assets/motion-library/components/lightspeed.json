@@ -1,6 +1,7 @@
 {
   "id": "lightspeed",
   "cat": "animation",
+  "scope": "scene",
   "name": "Lightspeed",
   "desc": "The element shoots in from a side, skewed along its path, and straightens as it lands.",
   "piece": "The element shoots in from the right skewed by 30 degrees, then straightens in 1 s.",

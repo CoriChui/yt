@@ -1,6 +1,7 @@
 {
   "id": "steps-ease",
   "cat": "animation",
+  "scope": "scene",
   "name": "Stepped ease",
   "desc": "Motion in hard steps instead of a smooth curve. Mechanical, retro.",
   "piece": "Motion in 6 hard steps, no smoothing between steps.",

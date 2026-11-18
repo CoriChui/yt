@@ -1,6 +1,7 @@
 {
   "id": "audio-reactive-scale",
   "cat": "sound",
+  "scope": "both",
   "name": "Audio-reactive scale",
   "desc": "An element grows a little with the loudness of a low band, with separate attack and release.",
   "piece": "Scale 1 + amount * level, amount 0.05 to 0.2, low band, smoothed.",

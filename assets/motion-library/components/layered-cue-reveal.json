@@ -1,6 +1,7 @@
 {
   "id": "layered-cue-reveal",
   "cat": "sound",
+  "scope": "both",
   "name": "Layered cue reveal",
   "desc": "Sound builds in layers so each cue reveals one more part of the picture.",
   "piece": "Elements introduced one at a time, each with its own layered cue.",

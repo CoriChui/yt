@@ -1,6 +1,7 @@
 {
   "id": "zoom-spring-settle",
   "cat": "camera",
+  "scope": "screen",
   "name": "Zoom spring settle",
   "desc": "The zoom eases in on a spring that nearly settles without a bounce, so it lands and stays still.",
   "piece": "Zoom spring stiffness 205, damping 33.3, mass 1.5.",
@@ -39,8 +40,5 @@
   "goes": [
     "punch-in-2x"
   ],
-  "clashes": {},
-  "tags": [
-    "screen"
-  ]
+  "clashes": {}
 }

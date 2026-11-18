@@ -1,6 +1,7 @@
 {
   "id": "pedestal-boom",
   "cat": "camera",
+  "scope": "scene",
   "name": "Pedestal and boom",
   "desc": "The camera rises or lowers straight up and down with no tilt. For reveals and endings.",
   "piece": "Camera pedestals up smoothly over 3 seconds.",

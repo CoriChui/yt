@@ -1,6 +1,7 @@
 {
   "id": "keystroke-display",
   "cat": "animation",
+  "scope": "screen",
   "name": "Keystroke display",
   "desc": "Key caps pop up on screen to show the shortcut being pressed.",
   "piece": "Show the real shortcut as key caps, then remove it.",
@@ -37,9 +38,6 @@
   "ruleNote": "A keystroke display is a label chip, and grouped key presses run past three words. Real shortcut only.",
   "goes": [],
   "clashes": {},
-  "tags": [
-    "screen"
-  ],
   "variants": [
     "Key caps",
     "Glyph strip"

@@ -1,6 +1,7 @@
 {
   "id": "jack-in-the-box",
   "cat": "animation",
+  "scope": "scene",
   "name": "Jack in the box",
   "desc": "The element pops up from small and rocks left and right as it settles, like a toy on a spring.",
   "piece": "The element pops up from 10 percent size, rocking 30 degrees and settling, in 1 s.",

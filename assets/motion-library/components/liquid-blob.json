@@ -1,6 +1,7 @@
 {
   "id": "liquid-blob",
   "cat": "style",
+  "scope": "both",
   "name": "Liquid and blob",
   "desc": "Soft glossy forms that stretch, merge and split.",
   "piece": "Liquid blob morph, glossy metaballs merging, 4 to 8 seconds.",

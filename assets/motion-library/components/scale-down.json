@@ -1,6 +1,7 @@
 {
   "id": "scale-down",
   "cat": "animation",
+  "scope": "scene",
   "name": "Scale down",
   "desc": "The element shrinks toward a pivot at the centre, an edge or a corner, or along one axis only.",
   "piece": "The element scales down toward its pivot over 0.4 s.",

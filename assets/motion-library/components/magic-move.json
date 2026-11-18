@@ -1,6 +1,7 @@
 {
   "id": "magic-move",
   "cat": "transition",
+  "scope": "both",
   "name": "Magic Move",
   "desc": "Objects that appear in both slides glide and morph from their place in the first to their place in the second.",
   "piece": "Matching objects glide and resize from slide one to slide two.",

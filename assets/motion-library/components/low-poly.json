@@ -1,6 +1,7 @@
 {
   "id": "low-poly",
   "cat": "style",
+  "scope": "both",
   "name": "Low poly",
   "desc": "Objects made of a few flat-shaded triangles.",
   "piece": "Low poly 3D, 100 to 2,000 triangles per object, flat shading.",

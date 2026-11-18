@@ -1,6 +1,7 @@
 {
   "id": "gouache",
   "cat": "style",
+  "scope": "both",
   "name": "Gouache",
   "desc": "Opaque flat paint in five to eight colours, shown on twos or threes.",
   "piece": "Gouache, opaque flat paint, 5 to 8 colours, animated on twos or threes.",

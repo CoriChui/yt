@@ -1,6 +1,7 @@
 {
   "id": "scale-up",
   "cat": "animation",
+  "scope": "scene",
   "name": "Scale up",
   "desc": "The element grows from a smaller size to its own. Pivot at the centre, an edge or a corner, or grow along one axis only.",
   "piece": "The element scales up from 50 percent to full size over 0.4 s, ease-out.",

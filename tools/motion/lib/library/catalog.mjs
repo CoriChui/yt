@@ -12,6 +12,14 @@ import { compose } from './compose.mjs'
 
 /** The tag for components made for screen recordings. */
 export const SCREEN_TAG = 'screen'
+/**
+ * Which videos a component is for: screen recordings, designed motion scenes, or both. Every component file has one.
+ * The loader turns screen and both into the screen tag, so anything that reads tags (yt motion suggest --screen,
+ * yt doctor) counts them as screen. The tag is never written by hand.
+ */
+export const SCOPES = ['screen', 'scene', 'both']
+export const inScreen = (c) => c?.scope === 'screen' || c?.scope === 'both'
+export const inScene = (c) => c?.scope === 'scene' || c?.scope === 'both'
 
 export const CAT_ORDER = ['style', 'camera', 'lens', 'transition', 'animation', 'light-grade', 'type', 'sound']
 
@@ -135,6 +143,8 @@ export function loadCatalog(dir = libraryDir()) {
     if (errs.length === 0) {
       problems.push(...previewProblems(comp.preview, previews).map((m) => `${label}: ${m}`))
       if (!Array.isArray(comp.tags)) comp.tags = []
+      if (comp.tags.includes(SCREEN_TAG)) problems.push(`${label}: the screen tag comes from scope; set "scope" and drop the tag`)
+      else if (inScreen(comp)) comp.tags.push(SCREEN_TAG)
     }
     loaded.push(comp)
   }

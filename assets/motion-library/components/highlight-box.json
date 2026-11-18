@@ -1,6 +1,7 @@
 {
   "id": "highlight-box",
   "cat": "animation",
+  "scope": "screen",
   "name": "Highlight box",
   "desc": "A plain rectangle in one accent colour around the line or option the viewer should look at.",
   "piece": "Square-cornered rectangle, #FF7800, 8 px core with a 4 px glow, fade in under 0.125 s, visible 2.3 s.",
@@ -40,8 +41,5 @@
     "click-ripple",
     "highlight-mask"
   ],
-  "clashes": {},
-  "tags": [
-    "screen"
-  ]
+  "clashes": {}
 }

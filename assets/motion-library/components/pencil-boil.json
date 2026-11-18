@@ -1,6 +1,7 @@
 {
   "id": "pencil-boil",
   "cat": "style",
+  "scope": "both",
   "name": "Pencil boil",
   "desc": "Hand-drawn pencil lines that redraw slightly every couple of frames, so even a still drawing feels alive.",
   "piece": "Graphite pencil on warm off-white paper, lines redrawn as 3 near-identical drawings at 12 per second with 1 to 2 px wobble, no pure black or white.",

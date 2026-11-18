@@ -1,6 +1,7 @@
 {
   "id": "shot-extreme-wide",
   "cat": "camera",
+  "scope": "scene",
   "name": "Extreme wide",
   "desc": "The subject is small against the place. For graphics, shot size is the zoom level of the same layer stack.",
   "piece": "Extreme wide shot, the subject small against the place.",

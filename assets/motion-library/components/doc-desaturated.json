@@ -1,6 +1,7 @@
 {
   "id": "doc-desaturated",
   "cat": "light-grade",
+  "scope": "both",
   "name": "Desaturated documentary",
   "desc": "Muted colour, honest and plain. Saturation pulled back to 60 to 80 percent.",
   "piece": "Desaturated documentary grade, saturation about 70 percent, natural contrast.",

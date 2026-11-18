@@ -1,6 +1,7 @@
 {
   "id": "retrofuturism",
   "cat": "style",
+  "scope": "both",
   "name": "Retrofuturism",
   "desc": "The future as imagined in the past. A family of sub-styles.",
   "piece": "Retrofuturism, the past's idea of the future, chrome rockets and rounded machines.",

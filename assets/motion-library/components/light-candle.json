@@ -1,6 +1,7 @@
 {
   "id": "light-candle",
   "cat": "light-grade",
+  "scope": "both",
   "name": "Candle light, 1500 K",
   "desc": "Deep orange light, the colour of a candle flame.",
   "piece": "Warm candle light, colour temperature 1500 K, orange, dim, edges falling off.",

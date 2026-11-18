@@ -1,6 +1,7 @@
 {
   "id": "anime-limited",
   "cat": "style",
+  "scope": "both",
   "name": "Anime limited",
   "desc": "Limited animation: held poses, sharp key frames, smear frames on fast action, speed lines.",
   "piece": "Limited anime animation, threes for talk, twos for movement, ones only on 1 to 3 second peaks, hard single-step cel shadow, thin dark lines, impact frame as a 1 to 2 frame inversion.",

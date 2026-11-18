@@ -1,6 +1,7 @@
 {
   "id": "etching",
   "cat": "style",
+  "scope": "both",
   "name": "Etching",
   "desc": "Fine crosshatched lines in dark ink on pale paper.",
   "piece": "Etching, fine crosshatching, dark ink on pale paper.",

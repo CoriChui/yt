@@ -1,6 +1,7 @@
 {
   "id": "cutaway",
   "cat": "transition",
+  "scope": "both",
   "name": "Cutaway",
   "desc": "A cut away from the main action to something else, then back.",
   "piece": "Cutaway to a related detail, then back to the main shot.",
