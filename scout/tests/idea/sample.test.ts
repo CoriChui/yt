@@ -86,4 +86,32 @@ describe('runSample', () => {
     });
     expect(r).toEqual({ videos: [], error: 'outlier finder exited with code 1' });
   });
+  it('a sample where most videos have no upload date fails and names the cause from the finder', async () => {
+    const run = async (cfgPath: string) => {
+      const cfg = JSON.parse(readFileSync(cfgPath, 'utf8')) as { out: string };
+      const rows = Array.from({ length: 10 }, (_, i) => raw(i, 3000, i < 2 ? {} : { upload_date: undefined }));
+      writeFileSync(join(cfg.out, 'outliers.json'), JSON.stringify(rows));
+      writeFileSync(join(cfg.out, 'detail-problems.json'), JSON.stringify({ failed: 8, total: 10, reason: 'Sign in to confirm you are not a bot' }));
+    };
+    const r = await runSample(['q'], dir, NOW, run);
+    expect(r.videos).toEqual([]);
+    expect(r.error).toBe('8 of 10 videos have no upload date: Sign in to confirm you are not a bot (YouTube is limiting this connection; wait and run idea-gather again, cached videos are kept)');
+  });
+  it('without a reason from the finder it still fails and says how many are undated', async () => {
+    const run = async (cfgPath: string) => {
+      const cfg = JSON.parse(readFileSync(cfgPath, 'utf8')) as { out: string };
+      writeFileSync(join(cfg.out, 'outliers.json'), JSON.stringify(Array.from({ length: 4 }, (_, i) => raw(i, 3000, { upload_date: undefined }))));
+    };
+    const r = await runSample(['q'], dir, NOW, run);
+    expect(r.error).toMatch(/^4 of 4 videos have no upload date: the finder gave no reason/);
+  });
+  it('a few undated videos are fine', async () => {
+    const run = async (cfgPath: string) => {
+      const cfg = JSON.parse(readFileSync(cfgPath, 'utf8')) as { out: string };
+      writeFileSync(join(cfg.out, 'outliers.json'), JSON.stringify(Array.from({ length: 10 }, (_, i) => raw(i, 3000, i < 2 ? { upload_date: undefined } : {}))));
+    };
+    const r = await runSample(['q'], dir, NOW, run);
+    expect(r.error).toBeUndefined();
+    expect(r.videos).toHaveLength(10);
+  });
 });

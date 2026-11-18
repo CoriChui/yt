@@ -21,6 +21,10 @@ if (search) {
   const id = target.match(/channel\/([^/]+)/)?.[1]
   const views = id === 'c1' ? 10000 : 25000
   out({ channel: id, channel_follower_count: 1000, entries: Array.from({ length: 12 }, (_, i) => ({ id: `${id}-${i}`, title: `u${i}`, view_count: views, duration: 600 })) })
+} else if (target.includes('watch?v=') && process.env.FAKE_YTDLP_BLOCK) {
+  // what YouTube answers when it asks a client to prove it is not a bot
+  process.stderr.write(`ERROR: [youtube] ${target.split('=')[1]}: Sign in to confirm you\u2019re not a bot. Use --cookies-from-browser or --cookies for the authentication. See https://example.test/faq for more\n`)
+  process.exit(1)
 } else if (target.includes('watch?v=')) {
   out({ upload_date: '20260101', like_count: 5, chapters: [], description: 'd' })
 } else {
