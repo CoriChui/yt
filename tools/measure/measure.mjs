@@ -24,7 +24,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { accountFor, youtubeClient } from '../youtube/lib/client.mjs';
+import { measureClient } from './lib/client.mjs';
 import { analyticsThroughFromApi, liveCountsFromApi } from './lib/live.mjs';
 import { publishedAtFromApi } from './lib/published.mjs';
 
@@ -76,7 +76,7 @@ async function publishedAtOf(config, id, tool) {
   let apiWhy = 'skipped';
   if (process.env.YT_PUBLISH_TIME_NO_API !== '1') {
     try {
-      return await publishedAtFromApi(youtubeClient({ account: accountFor(config) }), id);
+      return await publishedAtFromApi(measureClient(config), id);
     } catch (e) {
       apiWhy = e.message;
     }
@@ -108,7 +108,7 @@ async function liveOf(config, id, publishedAt) {
   }
   let client;
   try {
-    client = youtubeClient({ account: accountFor(config) });
+    client = measureClient(config);
   } catch (e) {
     return { live: null, liveError: e.message, analyticsThrough: null };
   }

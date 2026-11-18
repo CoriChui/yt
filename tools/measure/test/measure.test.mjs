@@ -701,3 +701,20 @@ test('an upload longer than the cut still refuses findings', () => {
   assert.match(r.stdout, /no findings noted/)
   assert.equal(shippedJson(f).trimmedEndAt, undefined)
 })
+
+test('measureClient reads the Keychain items the channel config names', async () => {
+  const { measureClient } = await import('../lib/client.mjs')
+  const { fakeFetch, json } = await import('../../youtube/test/fakes.mjs')
+  const asked = []
+  const secret = (item) => {
+    asked.push(`${item.service}/${item.account}`)
+    if (item.service === 'c-svc') return JSON.stringify({ installed: { client_id: 'cid', client_secret: 'csec' } })
+    if (item.service === 't-svc') return 'refresh-x'
+    throw new Error('no secret')
+  }
+  const fetch = fakeFetch({ token: () => json(200, { access_token: 'acc' }), 'https://www.googleapis.com/youtube/v3/channels': () => json(200, { items: [] }) })
+  const config = { channel: { id: 'x', keychain: { youtube: { account: 'a', client: { service: 'c-svc', account: 'c-acct' }, token: { service: 't-svc', account: 't-acct' } } } } }
+  const c = measureClient(config, { secret, fetch })
+  await c.data('channels.list', 'channels', { params: {} })
+  assert.deepEqual(asked, ['c-svc/c-acct', 't-svc/t-acct'])
+})

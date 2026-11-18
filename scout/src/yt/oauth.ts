@@ -30,8 +30,13 @@ export interface TokenStore {
   set(token: string): void;
 }
 
-type Security = (args: string[]) => string;
-const security: Security = (args) => execFileSync('security', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+/** Runs `security` with args; `input` goes on its stdin (so a secret never shows in the process list). */
+type Security = (args: string[], input?: string) => string;
+const security: Security = (args, input) =>
+  execFileSync('security', args, input === undefined
+    ? { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }
+    : { encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'ignore'] });
+const SAFE = /^[^\s"\\]+$/;
 /** `security` exits with 44 when the item does not exist. */
 const NOT_FOUND = 44;
 
@@ -51,7 +56,14 @@ export function keychainStore(service?: string, account?: string, run: Security 
       }
     },
     set(token: string) {
-      run(['add-generic-password', '-U', '-s', svc, '-a', acct, '-w', token]);
+      // The token goes on stdin to `security -i`, never on the command line. A value that would break the quoting is refused.
+      if (!SAFE.test(svc) || !SAFE.test(acct)) throw new Error('the Keychain service and account must be plain words');
+      if (!SAFE.test(token)) throw new Error('refused to store the refresh token: it is empty or has a space, a quote or a backslash');
+      try {
+        run(['-i'], `add-generic-password -U -s "${svc}" -a "${acct}" -w "${token}"\n`);
+      } catch {
+        throw new Error(`could not store the refresh token in the Keychain (service ${svc}, account ${acct})`);
+      }
     },
   };
 }
