@@ -1,6 +1,6 @@
 ---
 name: sfx
-description: Proposes sound effects for the cut, on story moments only and inside the budget (about 4 a minute): picks the moments, finds 2 to 4 candidate sounds for each and writes a proposal the studio shows. Never picks a sound. Use in a yt video folder with a cut list when sound effects are wanted, or when a retime, tighten or new beats left the existing proposal stale.
+description: Launcher only: it starts the yt:sound-designer agent, which does the work. Never do this work inline. The agent proposes sound effects for the cut, on story moments only and inside the budget (about 4 a minute): picks the moments, finds 2 to 4 candidate sounds for each and writes a proposal the studio shows. Never picks a sound. Use in a yt video folder with a cut list when sound effects are wanted, or when a retime, tighten or new beats left the existing proposal stale.
 argument-hint: "[extra words about the sound, if any]"
 ---
 

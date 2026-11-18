@@ -1,6 +1,6 @@
 ---
 name: 3d
-description: The channel's rules for a 3D shot and how to build one as a HyperFrames scene with three.js (light, materials, camera, restraint, determinism, stills, render, what QA skips). Use in a yt video folder when you plan, build, change or judge a 3D shot, before you write any scene code.
+description: The channel's rules for a 3D shot and how to build one as a HyperFrames scene with three.js (light, materials, camera, restraint, determinism, stills, render, what QA skips). Use in a yt video folder when you plan, build, change or judge a 3D shot, before you write any scene code. The lead never builds a shot itself: it sends the yt:motion-designer agent, which reads this first.
 ---
 
 # 3D shots

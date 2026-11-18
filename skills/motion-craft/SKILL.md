@@ -1,6 +1,6 @@
 ---
 name: motion-craft
-description: The look of designed motion in numbers, the shared kit to build it from, and the habits for briefing a motion scene. Use in a yt video folder when you build, change or judge a motion scene, a transition or a designed hold, before you write any scene code.
+description: The look of designed motion in numbers, the shared kit to build it from, and the habits for briefing a motion scene. Use in a yt video folder when you build, change or judge a motion scene, a transition or a designed hold, before you write any scene code. The lead never builds a shot itself: it sends the yt:motion-designer agent, which reads this first.
 ---
 
 # Motion craft

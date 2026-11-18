@@ -150,3 +150,24 @@ test('after-publish hands the reading to the analyst agent and never edits confi
   assert.match(a, /yt measure --label/)
   assert.match(a, /Never edit `config\/defaults\.json`/)
 })
+
+// When a skill and an agent cover the same work, the agent wins: the skill's description sends the work to the
+// agent, and the agent's description says to delegate. Otherwise the lead can load the skill and do the job inline.
+const AGENT_OWNS = {
+  music: 'sound-designer',
+  sfx: 'sound-designer',
+  moments: 'moments-miner',
+  'after-publish': 'analyst',
+  'motion-craft': 'motion-designer',
+  '3d': 'motion-designer',
+  'video-qa': 'video-qa',
+}
+for (const [skill, agent] of Object.entries(AGENT_OWNS)) {
+  test(`skills/${skill} sends its work to the ${agent} agent, and the agent says to delegate`, () => {
+    const sd = frontmatter(readFileSync(join(skillsDir, skill, 'SKILL.md'), 'utf8')).description
+    assert.match(sd, new RegExp(`yt:${agent} agent`))
+    assert.match(sd, /Never do this work inline|never (builds|runs)/)
+    const ad = frontmatter(readFileSync(join(FOUNDATION_ROOT, 'agents', `${agent}.md`), 'utf8')).description
+    assert.match(ad, /do not do this work yourself/)
+  })
+}

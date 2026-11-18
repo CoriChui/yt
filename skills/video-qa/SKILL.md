@@ -1,6 +1,6 @@
 ---
 name: video-qa
-description: Checks a cut in a yt video folder before the owner sees it, and works an owner's glitch report end to end (locate by timeline time, find why QA missed it, fix the cause, add a rule, rebuild, gate, look at frames). Use in a yt video folder when a cut is about to go to Resolve or the owner reports a visual glitch.
+description: Checks a cut in a yt video folder before the owner sees it, and works an owner's glitch report end to end (locate by timeline time, find why QA missed it, fix the cause, add a rule, rebuild, gate, look at frames). Use in a yt video folder when a cut is about to go to Resolve or the owner reports a visual glitch. The lead never runs this inline: it sends the yt:video-qa agent, which follows it.
 ---
 
 # Video QA

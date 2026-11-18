@@ -1,6 +1,6 @@
 ---
 name: moments
-description: Mines this video's recording into moments for the edit, each with an id and where it can be seen in the footage, and logs the gaps no footage covers in the scratchpad. Use in a yt video folder after a recording has stopped, or when moments are needed.
+description: Launcher only: it starts the yt:moments-miner agent, which does the work. Never do this work inline. The agent mines this video's recording into moments for the edit, each with an id and where it can be seen in the footage, and logs the gaps no footage covers in the scratchpad. Use in a yt video folder after a recording has stopped, or when moments are needed.
 argument-hint: "[--since HH:MM] [--until HH:MM]"
 ---
 

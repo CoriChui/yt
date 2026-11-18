@@ -1,6 +1,6 @@
 ---
 name: music
-description: Proposes Epidemic Sound music for the cut: finds the spots that want music, files 3 to 5 candidate tracks per spot and writes a proposal the studio shows. Never picks a track. Use in a yt video folder with a cut list when music for the cut is wanted, or when a retime, tighten or new beats left the existing proposal stale.
+description: Launcher only: it starts the yt:sound-designer agent, which does the work. Never do this work inline. The agent proposes Epidemic Sound music for the cut: finds the spots that want music, files 3 to 5 candidate tracks per spot and writes a proposal the studio shows. Never picks a track. Use in a yt video folder with a cut list when music for the cut is wanted, or when a retime, tighten or new beats left the existing proposal stale.
 argument-hint: "[extra words for the mood, if any]"
 ---
 

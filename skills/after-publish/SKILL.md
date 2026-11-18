@@ -1,6 +1,6 @@
 ---
 name: after-publish
-description: The 48 h and 7 d readings after the owner uploads: dips and replays by timeline time with the beat and its storyboard frame, the rank against the channel's own earlier videos, and the proposals two videos agree on. Config changes only on the owner's yes. Use in a yt video folder after the owner has uploaded and run /yt:shipped, for any question about views, retention, reach, impressions or click rate on a shipped video, and when a 48 h or 7 d clock in measure/shipped.json is due.
+description: Launcher only: it starts the yt:analyst agent, which does the work. Never do this work inline. The agent gives the 48 h and 7 d readings after the owner uploads: dips and replays by timeline time with the beat and its storyboard frame, the rank against the channel's own earlier videos, and the proposals two videos agree on. Config changes only on the owner's yes. Use in a yt video folder after the owner has uploaded and run /yt:shipped, for any question about views, retention, reach, impressions or click rate on a shipped video, and when a 48 h or 7 d clock in measure/shipped.json is due.
 argument-hint: "[48h | 7d]"
 ---
 
