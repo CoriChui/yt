@@ -4,9 +4,9 @@
 // yt doctor --fix-gitignore: appends the template gitignore lines the video folder's .gitignore lacks.
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { FOUNDATION_ROOT, rtPaths } from '../core/lib/foundation.mjs'
+import { FOUNDATION_ROOT, rtPaths, userSettingsPath } from '../core/lib/foundation.mjs'
 import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
 import { channelChecks, envSecretCheck } from './lib/channel-checks.mjs'
 import { checkChannelRulesImport, checkChannelVoiceImport, checkAccessibility, checkBannedWord, checkBinaries, checkPython, checkConfig, checkGenerated, checkNode, checkParentInstructions, checkPluginEnv, checkResolve, checkHookProbe, checkShellYt, checkFfmpegFeatures, checkDtd, checkObs, checkObsKeychain, checkObsReach, checkScreenRecording, checkNoRecall, checkWhisperModel, checkAnalytics, scoutState, checkDraftVoice, checkSfxLibrary, checkMusicLibrary, checkHyperframes, checkMotionLibrary, checkHfTelemetry, checkGitignore, appendGitignore, checkListener, checkMicPermission, checkGuideVoice, checkShapeVoice, checkBugQueue } from './lib/checks.mjs'
@@ -124,11 +124,15 @@ function bugState() {
   try { return openSummary(queueDir()) } catch { return { open: 0, oldest: null } }
 }
 
+function readUserSettings() {
+  try { return readFileSync(userSettingsPath(homedir()), 'utf8') } catch { return null }
+}
+
 const checks = [
   checkNode(process.versions.node),
   ...checkBinaries(config.doctor.binaries, which),
   checkPython(pythonVersion()),
-  checkPluginEnv(process.env, rt.pluginDirsEnv, FOUNDATION_ROOT),
+  checkPluginEnv(process.env, rt.pluginDirsEnv, FOUNDATION_ROOT, readUserSettings()),
   ...checkGenerated(FOUNDATION_ROOT, rt.manifestDirName, existsSync),
   checkHookProbe(probeHook),
   checkFfmpegFeatures(kind => execFileSync('ffmpeg', ['-hide_banner', `-${kind}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })),
