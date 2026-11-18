@@ -1,17 +1,29 @@
 # Find outlier videos for a search
 
-`yt outliers` finds videos that beat their own channel's usual views. Searches always go through yt-dlp. Channel baselines and video details use the YouTube Data API when the scout (`just idea-gather`) starts the tool, and yt-dlp otherwise. Code: `tools/outliers/`.
+`yt outliers` finds videos that beat their own channel's usual views. Searches go through yt-dlp first. Channel baselines and video details use the YouTube Data API, by hand or from the scout, and yt-dlp when the API is off or cannot answer. Code: `tools/outliers/`.
 
 ## Which data path runs
 
-The tool holds no key and keeps no quota count. When the scout starts it, the scout answers each API call itself, through the same budget guard and `quota_log` as its other YouTube calls, so the calls count against `YT_DAILY_BUDGET`. The key comes from the Keychain item `youtube-api-key` (account `agentdevlog`, or the item the channel config names); a `YOUTUBE_API_KEY` env value still works but is deprecated. It stays inside the scout and is never printed.
+The tool holds no key and keeps no quota count. The scout answers each API call itself, through the same budget guard and `quota_log` as its other YouTube calls, so the calls count against `YT_DAILY_BUDGET`. When the scout starts the tool (`just idea-gather`, `find-outliers`), it answers over the channel it opened. On a hand run (`yt outliers search ...`) the tool starts a small scout process for the active channel (`scout --channel <id> api-broker`) and talks to it the same way. It stops when the run ends. The key comes from the Keychain item `youtube-api-key` (account `agentdevlog`, or the item the channel config names); a `YOUTUBE_API_KEY` env value still works but is deprecated. It stays inside the scout and is never printed.
 
 - Baselines: `channels.list` (50 channels a call), the uploads playlist (1 call a channel), then `videos.list` for views and lengths (50 ids a call, across channels). Shorts under 61 s are dropped, as the channel's Videos tab does.
 - Details: `videos.list` with `snippet,statistics,contentDetails`, 50 ids a call. It gives the upload date, likes, comments and the start of the description.
 - Cost: every call is 1 unit. A gather of 130 channels and 40 ranked videos is 225 units (3 + 130 + 91 + 1), against 100 for each search the API would have run. Cached channels (7 days) and videos (30 days) cost nothing.
 - Chapters are not kept. Nothing reads them, and the API has no chapters field.
 
-When there is no key, the day's budget is spent, the quota is used up, or `yt outliers` was run by hand (no scout), the tool uses yt-dlp for what is left and says so in one line, for example `data path: searches by yt-dlp; yt-dlp for 130 channels and 40 videos because the daily YouTube API budget is spent`. A video the API answers without (private or deleted) is counted as a failed detail. On the yt-dlp path the refusal count, `detail-problems.json` and the stop after 5 refusals in a row work as before. Both paths write the same cache files and the same rows.
+`--no-api` skips all of this and gives yt-dlp only, as before. When there is no key, the day's budget is spent, the quota is used up, or the scout process does not start, the tool uses yt-dlp for what is left and says so in one line, for example `data path: searches by yt-dlp; yt-dlp for 130 channels and 40 videos because the daily YouTube API budget is spent`. A video the API answers without (private or deleted) is counted as a failed detail. On the yt-dlp path the refusal count, `detail-problems.json` and the stop after 5 refusals in a row work as before. Both paths write the same cache files and the same rows.
+
+### When yt-dlp is refused a search
+
+A search is free on yt-dlp, so it stays first. If yt-dlp is refused a search (the bot check or a 429, after the android_vr retry below), the tool asks the API's `search.list` for that one query. That costs 100 units, and only runs when the day's budget has room: the scout keeps 500 units back for cheap calls, so a search cannot spend the last of the day. The answer is cached like a yt-dlp search. The note says how many queries went this way, for example `searches by the YouTube API for 2 of 16 queries because yt-dlp was refused (100 units each)`. If the budget has no room it says `search by the YouTube API skipped: the daily YouTube API budget is spent`, and that query finds nothing. A run the scout started never gets API search: the scout refuses it. `--no-api` turns the fallback off too.
+
+### View counts
+
+Every ranked row has a view count. A search hit that yt-dlp lists without one (a live stream, a premiere, an odd entry) is filled from `videos.list` when the API is available (1 unit per 50 hits), and the note says `filled N view counts`. Without the API such a hit cannot be scored and is dropped. Before this change, with `minViews` at 0 (the idea gather uses that) a hit with no view count was ranked with a score of 0 and no views; it is now dropped.
+
+### What a hand run costs
+
+Searches on yt-dlp cost nothing. A research pass of 16 searches at 20 results each gives about 300 hits from around 250 channels, so a cold run is about 430 units: 5 for `channels.list`, 250 for the uploads playlists, 175 for the baseline views, 1 for the details. Channels cached in the last 7 days cost nothing, so a second pass on the same topic is far cheaper. If YouTube refuses every search to yt-dlp, add 1,600 units for 16 API searches. The run prints its units in the data-path line.
 
 ## Search
 
@@ -26,6 +38,8 @@ Then run:
 ```
 yt outliers search hook/outliers.config.json
 ```
+
+Add `--no-api` to use yt-dlp only.
 
 It writes `outliers.json` and `outliers.md` into `out` (relative to the config file), plus `thumbs/` and a labelled `sheet.png` unless `"thumbs": false`. Searches and channel listings are cached in `out/cache/` for 7 days, video details for 30.
 

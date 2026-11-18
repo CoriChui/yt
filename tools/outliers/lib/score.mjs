@@ -40,7 +40,8 @@ export function rank(hits, baselines, { minViews = 20000, minDurationSec = 180, 
     const b = baselines.get(h.channel_id);
     if (!b || !b.median) continue;
     if (b.followers && b.followers > maxFollowers) continue;
-    if (!(h.view_count >= minViews) || !(h.duration >= minDurationSec)) continue;
+    // null >= 0 is true, so a hit with no view count would rank with a zero score when minViews is 0
+    if (!Number.isFinite(h.view_count) || !(h.view_count >= minViews) || !(h.duration >= minDurationSec)) continue;
     out.push({ ...h, queries: [...h.queries], channelMedian: b.median, score: h.view_count / b.median });
   }
   return out.sort((a, b) => b.score - a.score || b.view_count - a.view_count);

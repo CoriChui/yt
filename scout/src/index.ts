@@ -12,6 +12,7 @@ import { addVerdict, undoVerdict, verdictUndoHint } from './session/verdicts.js'
 import { importOutliers } from './session/outliers.js';
 import { linkShipped } from './session/shipped.js';
 import { findOutliers } from './session/finder.js';
+import { serveParent } from './yt/broker.js';
 import { basename, dirname, resolve } from 'node:path';
 import { execFile } from 'node:child_process';
 import { authorize, keychainStore } from './yt/oauth.js';
@@ -98,6 +99,11 @@ async function session(): Promise<boolean> {
       }
       if (results.every((r) => r.error)) process.exitCode = 1;
     });
+    return true;
+  }
+  if (has('--api-broker')) {
+    // Started by a hand run of `yt outliers`: answers its YouTube calls over IPC until it lets go.
+    await command(() => serveParent());
     return true;
   }
   if (has('--shipped')) {
