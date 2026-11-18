@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { importOutliers } from '../session/outliers.js';
+import { serveApi } from '../yt/broker.js';
 import type { NicheVideo } from './types.js';
 
 /**
@@ -26,10 +27,15 @@ export function sampleConfig(queries: string[], out: string, cache?: string): Re
 
 const FINDER = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'tools', 'outliers', 'outliers.mjs');
 
-/** Runs the foundation's own finder (yt-dlp, no quota). */
+/**
+ * Runs the foundation's own finder. Searches go through yt-dlp. Channel baselines and video details use the YouTube
+ * Data API, answered here over IPC so every call counts against ytDailyBudget; with no key or no budget the finder
+ * falls back to yt-dlp and says which path ran.
+ */
 export const runFoundationFinder: FinderRun = (configPath) =>
   new Promise((ok, fail) => {
-    const p = spawn(process.execPath, [FINDER, 'search', configPath], { stdio: 'inherit' });
+    const p = spawn(process.execPath, [FINDER, 'search', configPath], { stdio: ['inherit', 'inherit', 'inherit', 'ipc'] });
+    serveApi(p);
     p.on('error', (e) => fail(new Error(`outlier finder did not start: ${e.message}`)));
     p.on('exit', (code) => (code === 0 ? ok() : fail(new Error(`outlier finder exited with code ${code}`))));
   });

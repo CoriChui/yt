@@ -113,8 +113,9 @@ PATH works too); `bin/scout --summary` lists the recipes.
 | `just add-pitches <file>` | none |
 | `just verdict <id> <word> ["reason"]` | none |
 | `just suggest <topic>` | none (unofficial endpoint) |
-| `just find-outliers <search>...` | none (the finder uses `yt-dlp`); results and a 7-day cache in `data/<channel id>/finder/<search>/` |
+| `just find-outliers <search>...` | none (this recipe runs the finder by hand, so it uses `yt-dlp`); results and a 7-day cache in `data/<channel id>/finder/<search>/` |
 | `just made <topic>` | about 101 units |
+| `just idea-gather <idea.json>` | about 225 units when the channel baselines and video details come from the Data API (searches stay on `yt-dlp`, 0 units); 0 when cached, or when it falls back to `yt-dlp` (no key, or no budget left). The finder prints which path ran |
 | `just digest`, `just weekly` | none |
 | `just import-outliers <file>...` | none |
 | `just shipped <id> <video>` | none |

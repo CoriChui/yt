@@ -1,0 +1,10 @@
+{
+  "note": "Trimmed live answers from a public channel (2026-11-18): the field shapes the finder reads.",
+  "channels": { "items": [ { "id": "UC_x5XG1OV2P6uZZ5FSM9Ttw", "snippet": { "title": "Google for Developers" }, "contentDetails": { "relatedPlaylists": { "uploads": "UU_x5XG1OV2P6uZZ5FSM9Ttw" } }, "statistics": { "viewCount": "1", "subscriberCount": "2540000", "hiddenSubscriberCount": false, "videoCount": "5" } } ] },
+  "playlistItems": { "items": [ { "contentDetails": { "videoId": "aRIFzzr_Mi0", "videoPublishedAt": "2026-11-17T17:00:29Z" } }, { "contentDetails": { "videoId": "vLAegkGGWrM", "videoPublishedAt": "2026-11-12T17:00:11Z" } } ] },
+  "videos": { "items": [
+    { "id": "aRIFzzr_Mi0", "snippet": { "publishedAt": "2026-11-17T17:00:29Z", "title": "EmbeddingGemma 2: How natively multimodal embeddings work", "description": "Embeddings, explained." }, "statistics": { "viewCount": "16813", "likeCount": "276", "favoriteCount": "0", "commentCount": "17" }, "contentDetails": { "duration": "PT5M1S" } },
+    { "id": "vLAegkGGWrM", "snippet": { "publishedAt": "2026-11-12T17:00:11Z", "title": "Building with Gemini in Google Antigravity", "description": "" }, "statistics": { "viewCount": "20657", "likeCount": "200", "favoriteCount": "0", "commentCount": "13" }, "contentDetails": { "duration": "PT1M3S" } },
+    { "id": "hidden000001", "snippet": { "publishedAt": "2026-10-29T20:00:20Z", "title": "Comments and likes hidden" }, "statistics": { "viewCount": "100" }, "contentDetails": { "duration": "PT1H2M3S" } }
+  ] }
+}
