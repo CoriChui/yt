@@ -9,15 +9,15 @@ import { ledgerRow, mergeRow, rankLines, rankOf, rankTable, readRows, yearCheck 
 const rank = loadConfig(null).config.measure.rank
 let n = 0
 const row = (over = {}) => ({
-  videoId: `v${String(++n).padStart(10, '0')}`, folder: `f${n}`, format: null, label: '7d', views: 100,
+  videoId: `v${String(++n).padStart(10, '0')}`, folder: `f${n}`, format: null, label: '7d', views: 100, viewsSource: 'live',
   takenAt: '2026-11-20T10:00:00Z', publishedAt: `2026-0${(n % 9) + 1}-01T10:00:00Z`, durationSec: 600, ...over,
 })
 const early = (views, over = {}) => row({ views, publishedAt: '2026-01-01T10:00:00Z', ...over })
 const mine = (over = {}) => row({ publishedAt: '2026-06-01T10:00:00Z', ...over })
 
 test('ledgerRow keeps the fields of a reading and the folder and format', () => {
-  const r = ledgerRow({ videoId: 'abcdefghijk', label: '48h', views: 420, takenAt: 't', publishedAt: 'p', ageHours: 48, timing: 'on-time', durationSec: 300, extra: 1 }, { folder: 'video', format: 'ai-builds-breaks' })
-  assert.deepEqual(r, { videoId: 'abcdefghijk', folder: 'video', format: 'ai-builds-breaks', channel: 'agent-devlog', label: '48h', views: 420, takenAt: 't', publishedAt: 'p', ageHours: 48, timing: 'on-time', durationSec: 300 })
+  const r = ledgerRow({ videoId: 'abcdefghijk', label: '48h', views: 41, live: { views: 420 }, takenAt: 't', publishedAt: 'p', ageHours: 48, timing: 'on-time', durationSec: 300, extra: 1 }, { folder: 'video', format: 'ai-builds-breaks' })
+  assert.deepEqual(r, { videoId: 'abcdefghijk', folder: 'video', format: 'ai-builds-breaks', channel: 'agent-devlog', label: '48h', views: 420, viewsSource: 'live', takenAt: 't', publishedAt: 'p', ageHours: 48, timing: 'on-time', durationSec: 300 })
   const bare = ledgerRow({ videoId: 'abcdefghijk', label: '48h' }, { folder: 'v' })
   assert.deepEqual([bare.format, bare.views, bare.publishedAt, bare.durationSec], [null, null, null, null])
 })

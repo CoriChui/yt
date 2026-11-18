@@ -6,7 +6,7 @@
 import { DEFAULT_CHANNEL, rowChannel } from '../../core/lib/channel.mjs';
 import { fmtTimeline } from '../../roughcut/lib/timeline.mjs';
 
-const KEYS = ['videoId', 'folder', 'format', 'channel', 'label', 'views', 'takenAt', 'publishedAt', 'ageHours', 'timing', 'durationSec'];
+const KEYS = ['videoId', 'folder', 'format', 'channel', 'label', 'views', 'viewsSource', 'takenAt', 'publishedAt', 'ageHours', 'timing', 'durationSec'];
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const time = (v) => (typeof v === 'string' && Number.isFinite(Date.parse(v)) ? Date.parse(v) : null);
 
@@ -18,7 +18,8 @@ export function ledgerRow(reading, { folder, format = null, channel = DEFAULT_CH
     format: format ?? null,
     channel,
     label: reading.label,
-    views: num(reading.views),
+    views: num(reading.live?.views),
+    viewsSource: num(reading.live?.views) === null ? null : 'live',
     takenAt: reading.takenAt ?? null,
     publishedAt: reading.publishedAt ?? null,
     ageHours: num(reading.ageHours),
@@ -64,6 +65,8 @@ const median = (xs) => {
 
 /** A row from a reading taken outside its window (late or early). Rows written before timing was kept count as on time. */
 const offWindow = (r) => r.timing === 'late' || r.timing === 'early';
+/** Only a live public count is comparable. A row written before the live count was kept holds analytics views (days behind). */
+const comparable = (r) => r.viewsSource === 'live' && num(r.views) !== null;
 const isLong = (r, rank) => num(r.durationSec) !== null && r.durationSec > rank.shortMaxSec;
 const mss = (sec) => fmtTimeline(sec).replace(/\.\d+$/, '');
 
@@ -76,10 +79,13 @@ export function rankOf(row, rows, rank) {
   if (offWindow(row)) return { status: 'not-ranked', why: `taken at ${row.ageHours ?? 'an unknown number of'} h, so it is ${row.timing === 'early' ? 'an early' : 'a late'} ${age(row.label)} reading, not an on-time one` };
   if (num(row.durationSec) === null) return { status: 'not-ranked', why: "the upload's duration is not known" };
   if (!isLong(row, rank)) return { status: 'not-ranked', why: `${mss(row.durationSec)} is a Short (${rank.shortMaxSec / 60} min or less)` };
+  if (row.viewsSource !== 'live') {
+    return { status: 'not-ranked', why: num(row.views) === null ? 'no live view count in this reading (the YouTube Data API could not be read)' : `its views are analytics views, days behind, not a live count (read it again: yt measure --label ${row.label})` };
+  }
   if (num(row.views) === null) return { status: 'not-ranked', why: 'no views in this reading' };
   const mine = time(row.publishedAt);
   if (mine === null) return { status: 'not-ranked', why: 'the publish time is not known' };
-  const peers = rows.filter((r) => rowChannel(r) === rowChannel(row) && r.label === row.label && !offWindow(r) && r.videoId !== row.videoId && isLong(r, rank) && num(r.views) !== null && time(r.publishedAt) !== null && time(r.publishedAt) < mine);
+  const peers = rows.filter((r) => rowChannel(r) === rowChannel(row) && r.label === row.label && !offWindow(r) && r.videoId !== row.videoId && isLong(r, rank) && comparable(r) && time(r.publishedAt) !== null && time(r.publishedAt) < mine);
   if (peers.length < rank.minOwn) {
     const earlier = rows.filter((r) => rowChannel(r) === rowChannel(row) && r.videoId !== row.videoId && time(r.publishedAt) !== null && time(r.publishedAt) < mine).length;
     return { status: 'too-few', have: peers.length, earlier };
@@ -147,7 +153,7 @@ export function rankTable(allRows, rank, channel = null) {
 /** The 12 month line, or null: the first long video is old enough and no row is a breakout against its own peers. */
 export function yearCheck(allRows, rank, now, channel = null) {
   const rows = channel ? allRows.filter((r) => rowChannel(r) === channel) : allRows;
-  const long = rows.filter((r) => isLong(r, rank) && num(r.views) !== null && time(r.publishedAt) !== null);
+  const long = rows.filter((r) => isLong(r, rank) && comparable(r) && time(r.publishedAt) !== null);
   if (!long.length) return null;
   const first = Math.min(...long.map((r) => time(r.publishedAt)));
   if (now.getTime() - first < rank.checkpointDays * 86400_000) return null;

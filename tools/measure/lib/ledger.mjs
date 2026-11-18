@@ -12,6 +12,8 @@ const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 export function packagingRow({ candidates, hookPick, readings }, { folder, channel = 'agent-devlog' }) {
   // a reading taken outside its window is not that label's value: its views stay out of views48h / views7d
   const onTime = (r) => (r && r.timing !== 'late' && r.timing !== 'early' ? r : null);
+  // the live public count only; the analytics view count lags by days and is never used here
+  const liveViews = (r) => num(r?.live?.views);
   const latest = readings['7d'] ?? readings['48h'];
   const pick = candidates?.pick ?? null;
   const titleAngle = candidates?.titles?.find((t) => t.text === latest.title)?.angle
@@ -23,6 +25,7 @@ export function packagingRow({ candidates, hookPick, readings }, { folder, chann
   for (const l of ['48h', '7d']) {
     if (!readings[l]) missing.push(`measure/${l}.json`);
     else if (!onTime(readings[l])) missing.push(`measure/${l}.json (taken at ${readings[l].ageHours ?? '?'} h, ${readings[l].timing}: views not used)`);
+    else if (liveViews(readings[l]) === null) missing.push(`measure/${l}.json (no live view count: views not used; read it again with yt measure --label ${l})`);
   }
   if (candidates && titleAngle === null) missing.push('title angle');
   const partial = latest.impressions?.partial === true;
@@ -38,8 +41,8 @@ export function packagingRow({ candidates, hookPick, readings }, { folder, chann
     impressions: partial ? null : num(latest.impressions?.value),
     ctr: partial ? null : num(latest.impressions?.ctr),
     averageViewPercentage: num(latest.averageViewPercentage),
-    views48h: num(onTime(readings['48h'])?.views),
-    views7d: num(onTime(readings['7d'])?.views),
+    views48h: liveViews(onTime(readings['48h'])),
+    views7d: liveViews(onTime(readings['7d'])),
     missing,
   };
 }

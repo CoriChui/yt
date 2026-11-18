@@ -44,7 +44,7 @@ function curve() {
 }
 const DETAIL = {
   videoId: 'abcdefghijk', title: 'Timer', publishedAt: '2026-11-08T10:00:00Z', durationSec: 300, fetchedAt: '2026-11-10T10:00:00Z',
-  views: 420, averageViewDuration: 135, averageViewPercentage: 45, retention: curve(),
+  views: 41, averageViewDuration: 135, averageViewPercentage: 45, retention: curve(),
   traffic: [{ source: 'YT_SEARCH', views: 300, minutes: 9 }], reach: { impressions: 4000, ctr: 0.035, days: 1, lastDay: '20261108' },
 }
 
@@ -115,8 +115,10 @@ function folder(channel) {
   mkdirSync(join(root, 'measure'), { recursive: true })
   writeFileSync(join(root, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: '5a3c9e21' }, ...(channel ? { channel } : {}), paths: { outputBase: join(dir, 'Movies', 'yt') }, scout: { root: scout } }))
   writeFileSync(join(root, 'cut.json'), JSON.stringify(CUT))
-  const run = (...a) => spawnSync(process.execPath, [yt, ...a], { cwd: root, encoding: 'utf8', env: { ...process.env, YT_PROJECT: '', HOME: dir, YT_PUBLISH_TIME_NO_API: '1' } })
-  return { dir, root, scout, run, calls: () => (existsSync(join(scout, 'calls.txt')) ? readFileSync(join(scout, 'calls.txt'), 'utf8') : '') }
+  // the live public count is faked through the env (no network in tests); f.live = null means the Data API could not be read
+  const self = { live: { views: 420, likes: 12, comments: 3, analyticsThrough: '2026-11-07' } }
+  const run = (...a) => spawnSync(process.execPath, [yt, ...a], { cwd: root, encoding: 'utf8', env: { ...process.env, YT_PROJECT: '', HOME: dir, YT_PUBLISH_TIME_NO_API: '1', YT_LIVE_COUNTS_FAKE: self.live ? JSON.stringify(self.live) : '' } })
+  return Object.assign(self, { dir, root, scout, run, calls: () => (existsSync(join(scout, 'calls.txt')) ? readFileSync(join(scout, 'calls.txt'), 'utf8') : '') })
 }
 
 const setDetail = (f, over) => writeFileSync(join(f.scout, 'detail.json'), JSON.stringify({ ...DETAIL, ...over }))
@@ -274,7 +276,7 @@ const ledgerPath = (f) => (existsSync(oldLedger(f)) ? oldLedger(f) : join(f.dir,
 const ledgerRows = (f) => readFileSync(ledgerPath(f), 'utf8').trim().split('\n').map((l) => JSON.parse(l))
 const seed = (f, rows) => {
   mkdirSync(join(f.dir, 'Movies', 'yt'), { recursive: true })
-  writeFileSync(oldLedger(f), rows.map((r) => JSON.stringify({ folder: `old-${r.videoId}`, format: null, label: '48h', durationSec: 600, takenAt: '2026-10-05T00:00:00Z', publishedAt: '2026-10-01T10:00:00Z', ...r })).join('\n') + '\n')
+  writeFileSync(oldLedger(f), rows.map((r) => JSON.stringify({ folder: `old-${r.videoId}`, format: null, label: '48h', viewsSource: 'live', durationSec: 600, takenAt: '2026-10-05T00:00:00Z', publishedAt: '2026-10-01T10:00:00Z', ...r })).join('\n') + '\n')
 }
 const shippedAlready = (f) => writeFileSync(join(f.root, 'measure', 'shipped.json'), JSON.stringify({ videoId: 'abcdefghijk', at: '2026-11-08T10:00:00Z' }))
 
@@ -503,7 +505,7 @@ test('a late 48 h reading does not count as a peer, and its views stay out of th
   const { rankOf, ledgerRow } = await import('../lib/rank.mjs')
   const { packagingRow } = await import('../lib/ledger.mjs')
   const R = M.rank
-  const mk = (id, views, pub, extra = {}) => ({ videoId: id, label: '48h', views, durationSec: 600, publishedAt: pub, ...extra })
+  const mk = (id, views, pub, extra = {}) => ({ videoId: id, label: '48h', viewsSource: 'live', views, durationSec: 600, publishedAt: pub, ...extra })
   const peers = [mk('p1', 50, '2026-10-01T10:00:00Z'), mk('p2', 80, '2026-10-02T10:00:00Z'), mk('p3', 100, '2026-10-03T10:00:00Z', { timing: 'late', ageHours: 100 })]
   const me = mk('me', 420, '2026-11-08T10:00:00Z', { timing: 'on-time', ageHours: 48 })
   assert.equal(rankOf(me, [...peers, me], R).status, 'too-few', 'the late peer is not counted')
@@ -523,4 +525,179 @@ test('the publish time comes from the Data API snippet; a video with none is an 
   assert.equal(await publishedAtFromApi(client({ id: 'abcdefghijk', snippet: { publishedAt: '2026-11-15T09:05:00Z' } }), 'abcdefghijk'), '2026-11-15T09:05:00.000Z')
   await assert.rejects(publishedAtFromApi(client({ id: 'abcdefghijk', snippet: {} }), 'abcdefghijk'), /gave no publish time/)
   await assert.rejects(publishedAtFromApi(client(null), 'abcdefghijk'), /no video abcdefghijk/)
+})
+
+test('the reading keeps the live public count and the analytics numbers apart, and the ranks use the live count', () => {
+  const f = folder()
+  shippedAlready(f)
+  const r = f.run('measure', '--label', '48h')
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  const reading = JSON.parse(readFileSync(join(f.root, 'measure', '48h.json'), 'utf8'))
+  assert.deepEqual([reading.live.views, reading.live.likes, reading.live.comments], [420, 12, 3])
+  assert.ok(Number.isFinite(Date.parse(reading.live.readAt)))
+  assert.deepEqual(reading.analytics, { views: 41, through: '2026-11-07' })
+  assert.equal(reading.views, 420)
+  assert.equal(reading.viewsSource, 'live')
+  assert.match(r.stdout, /views 420 public, likes 12, comments 3 \(live from the Data API, read /)
+  assert.match(r.stdout, /analytics through 2026-11-07 .*views 41,/)
+  const row = ledgerRows(f)[0]
+  assert.deepEqual([row.views, row.viewsSource], [420, 'live'])
+})
+
+test('a live count that cannot be read is said plainly, the reading is not ranked, and the analytics count is not used', () => {
+  const f = folder()
+  shippedAlready(f)
+  seed(f, [{ videoId: 'aaaaaaaaaa1', views: 50 }, { videoId: 'aaaaaaaaaa2', views: 80 }, { videoId: 'aaaaaaaaaa3', views: 100 }])
+  f.live = null
+  const r = f.run('measure', '--label', '48h')
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  assert.match(r.stdout, /live views: not read \(/)
+  assert.match(r.stdout, /not ranked: no live view count in this reading/)
+  assert.doesNotMatch(r.stdout, /rank: |breakout/)
+  const reading = JSON.parse(readFileSync(join(f.root, 'measure', '48h.json'), 'utf8'))
+  assert.equal(reading.live, null)
+  assert.equal(reading.views, null)
+  assert.equal(reading.analytics.views, 41)
+  assert.ok(reading.liveError)
+  const row = ledgerRows(f).find((x) => x.videoId === 'abcdefghijk')
+  assert.deepEqual([row.views, row.viewsSource], [null, null])
+  const l = f.run('measure', 'ledger')
+  assert.equal(l.status, 0, l.stderr)
+  assert.match(l.stdout, /no live view count/)
+  assert.match(l.stdout, /views at 48 h -,/)
+})
+
+test('a reading with no live count does not replace one that has it', () => {
+  const f = folder()
+  shippedAlready(f)
+  assert.equal(f.run('measure', '--label', '48h').status, 0)
+  f.live = null
+  const r = f.run('measure', '--label', '48h')
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /has a live view count \(420.*not replacing it/)
+  assert.equal(JSON.parse(readFileSync(join(f.root, 'measure', '48h.json'), 'utf8')).live.views, 420)
+})
+
+test('an old reading with analytics views only is re-read and replaced by one with the live count', () => {
+  const f = folder()
+  shippedAlready(f)
+  const old = JSON.parse(JSON.stringify({ label: '48h', videoId: 'abcdefghijk', views: 41, timing: 'on-time', ageHours: 48 }))
+  writeFileSync(join(f.root, 'measure', '48h.json'), JSON.stringify(old))
+  assert.equal(f.run('measure', '--label', '48h').status, 0)
+  const now = JSON.parse(readFileSync(join(f.root, 'measure', '48h.json'), 'utf8'))
+  assert.deepEqual([now.views, now.live.views, now.analytics.views], [420, 420, 41])
+})
+
+test('a ledger row from before the live count is not ranked and not a peer', async () => {
+  const { rankOf } = await import('../lib/rank.mjs')
+  const R = M.rank
+  const mk = (id, over = {}) => ({ videoId: id, label: '48h', views: 100, viewsSource: 'live', durationSec: 600, publishedAt: '2026-10-01T10:00:00Z', ...over })
+  const peers = [mk('p1'), mk('p2'), mk('p3', { viewsSource: undefined })]
+  const me = mk('me', { views: 400, publishedAt: '2026-11-08T10:00:00Z' })
+  assert.equal(rankOf(me, [...peers, me], R).status, 'too-few', 'the analytics-only peer is not counted')
+  const res = rankOf(peers[2], [...peers, me], R)
+  assert.equal(res.status, 'not-ranked')
+  assert.match(res.why, /analytics views, days behind/)
+})
+
+test('the live counts come from the Data API statistics; a video with no public count is an error', async () => {
+  const { liveCountsFromApi, analyticsThroughFromApi } = await import('../lib/live.mjs')
+  const { youtubeClient } = await import('../../youtube/lib/client.mjs')
+  const { fakeFetch, fakeSecret, json } = await import('../../youtube/test/fakes.mjs')
+  const fetch = fakeFetch({
+    'https://www.googleapis.com/youtube/v3/videos': () => json(200, { items: [{ id: 'abcdefghijk', statistics: { viewCount: '308', likeCount: '20' } }] }),
+    'https://youtubeanalytics.googleapis.com/v2/reports': () => json(200, { rows: [['2026-11-16', 5], ['2026-11-17', 36]] }),
+  })
+  const client = youtubeClient({ secret: fakeSecret(), fetch })
+  const at = new Date('2026-11-18T10:00:00Z')
+  assert.deepEqual(await liveCountsFromApi(client, 'abcdefghijk', at), { views: 308, likes: 20, comments: null, readAt: '2026-11-18T10:00:00.000Z' })
+  assert.equal(await analyticsThroughFromApi(client, 'abcdefghijk', '2026-11-15T09:00:00Z', at), '2026-11-17')
+  assert.equal(fetch.calls.filter((c) => c.url.startsWith('https://www.googleapis.com/youtube/v3/videos')).length, 1, 'one videos.list call')
+  const none = youtubeClient({ secret: fakeSecret(), fetch: fakeFetch({ 'https://www.googleapis.com/youtube/v3/videos': () => json(200, { items: [{ id: 'abcdefghijk', statistics: {} }] }) }) })
+  await assert.rejects(liveCountsFromApi(none, 'abcdefghijk'), /no public view count/)
+})
+
+// An upload that is the cut with its end trimmed off.
+import { judgeTrim, beatsNotInUpload, MAX_TRIM_FRACTION, TRIM_SLOP_SEC } from '../lib/trim.mjs'
+
+test('judgeTrim: same length, a clean tail trim, or a mismatch', () => {
+  assert.equal(judgeTrim({ durationSec: 300.8, cutSec: 300 }).kind, 'match')
+  assert.deepEqual(judgeTrim({ durationSec: 341, cutSec: 347.9 }), { kind: 'trimmed', trimmedEndAt: 341, source: 'auto' })
+  assert.deepEqual(judgeTrim({ durationSec: 341, cutSec: 347.9, explicit: 340 }), { kind: 'trimmed', trimmedEndAt: 340, source: 'shipped.json' })
+  assert.match(judgeTrim({ durationSec: 320, cutSec: 300 }).why, /longer than the cut/)
+  assert.match(judgeTrim({ durationSec: 200, cutSec: 300 }).why, new RegExp(`more than ${MAX_TRIM_FRACTION * 100}%`))
+  // a set trim point has to explain the difference
+  assert.equal(judgeTrim({ durationSec: 341, cutSec: 347.9, explicit: 341 + TRIM_SLOP_SEC + 0.5 }).kind, 'mismatch')
+  assert.equal(judgeTrim({ durationSec: 341, cutSec: 347.9, explicit: 341 - TRIM_SLOP_SEC - 0.5 }).kind, 'mismatch')
+  assert.equal(judgeTrim({ durationSec: 341, cutSec: 347.9, explicit: 400 }).kind, 'mismatch')
+  assert.equal(judgeTrim({ durationSec: 341, cutSec: 347.9, explicit: 339 }).kind, 'trimmed') // the 2 s fade
+})
+
+test('beats that do not end before the trim point are not in the upload', () => {
+  assert.deepEqual(beatsNotInUpload(read, 292).map((b) => b.beat), [4])
+  assert.deepEqual(beatsNotInUpload(read, 120).map((b) => b.beat), [4])
+  assert.deepEqual(beatsNotInUpload(read, 119).map((b) => b.beat), [3, 4])
+})
+
+test('a trimmed upload: the reading says so, and the findings skip beats that are not in it', () => {
+  const r = buildReading({ ...DETAIL, durationSec: 295 }, { label: '48h', shippedAt: DETAIL.publishedAt, raw: CUT, config: defaults })
+  assert.equal(r.beatsLineUp, true)
+  assert.deepEqual(r.trim.notInUpload.map((b) => b.beat), [4])
+  assert.equal(r.trim.source, 'auto')
+  assert.match(r.warnings.join('\n'), /trimmed at 4:55\.0.*assumed from the upload length.*beat 4 is not in the upload/)
+  const other = buildReading({ ...DETAIL, durationSec: 320 }, { label: '48h', shippedAt: DETAIL.publishedAt, raw: CUT, config: defaults })
+  assert.equal(other.beatsLineUp, false)
+  assert.equal(other.trim, null)
+})
+
+test('yt measure on a trimmed upload notes findings before the trim, lists the rest as not in the upload, and records the assumption', () => {
+  const f = folder()
+  setDetail(f, { durationSec: 295 })
+  writeFileSync(join(f.root, 'measure', 'shipped.json'), JSON.stringify({ videoId: 'abcdefghijk', at: '2026-11-08T10:00:00Z' }))
+  const r = f.run('measure', '--label', '48h')
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  assert.match(r.stdout, /not in the upload: beat 4 "Rings"/)
+  assert.match(r.stdout, /assumed: the upload \(4:55\.0\) is the cut \(5:00\.0\) with its end trimmed at 4:55\.0; recorded as trimmedEndAt 295/)
+  assert.doesNotMatch(r.stdout, /no findings noted/)
+  assert.equal(shippedJson(f).trimmedEndAt, 295)
+  const notes = readFileSync(join(f.dir, 'Movies', 'yt', 'measure-notes.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l))
+  assert.deepEqual(notes.map((n) => [n.type, n.beat]), [['dip', 2]]) // the 295 s upload squeezes the curve, so the fall lands in beat 2; the replay is in beat 4, which is cut off
+})
+
+test('yt shipped --trimmed-end sets the trim point; yt measure uses it, and a trim that does not fit refuses findings', () => {
+  const f = folder()
+  setDetail(f, { durationSec: 295 })
+  writeFileSync(join(f.root, 'measure', 'shipped.json'), JSON.stringify({ videoId: 'abcdefghijk', at: '2026-11-08T10:00:00Z', publishedAt: DETAIL.publishedAt }))
+  assert.equal(f.run('shipped', '--trimmed-end', 'soon').status, 1)
+  const s = f.run('shipped', '--trimmed-end', '294')
+  assert.equal(s.status, 0, s.stderr)
+  assert.equal(shippedJson(f).trimmedEndAt, 294)
+  const r = f.run('measure', '--label', '48h')
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  assert.match(r.stdout, /trimmed at 4:54\.0 \(trimmedEndAt from shipped\.json\)/)
+  assert.doesNotMatch(r.stdout, /assumed:/)
+  // a trim point 10 s off the upload's length explains nothing
+  assert.equal(f.run('shipped', '--trimmed-end', '280').status, 0)
+  const bad = f.run('measure', '--label', '48h')
+  assert.match(bad.stdout, /no findings noted/)
+  assert.match(readFileSync(join(f.root, 'measure', '48h.json'), 'utf8'), /does not explain the difference/)
+})
+
+test('yt shipped --trimmed-end with an id records it, and a rerun for the same video keeps it', () => {
+  const f = folder()
+  const a = f.run('shipped', 'abcdefghijk', '--trimmed-end', '340')
+  assert.equal(a.status, 0, a.stderr)
+  assert.equal(shippedJson(f).trimmedEndAt, 340)
+  assert.equal(f.run('shipped', 'abcdefghijk').status, 0)
+  assert.equal(shippedJson(f).trimmedEndAt, 340)
+  assert.equal(folder().run('shipped', '--trimmed-end', '340').status, 1) // nothing linked yet
+})
+
+test('an upload longer than the cut still refuses findings', () => {
+  const f = folder()
+  setDetail(f, { durationSec: 320 })
+  writeFileSync(join(f.root, 'measure', 'shipped.json'), JSON.stringify({ videoId: 'abcdefghijk', at: '2026-11-08T10:00:00Z' }))
+  const r = f.run('measure', '--label', '48h')
+  assert.match(r.stdout, /no findings noted/)
+  assert.equal(shippedJson(f).trimmedEndAt, undefined)
 })

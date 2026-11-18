@@ -33,7 +33,10 @@ export function findingsOf(reading, { video, raw, config = null }) {
       shows: b.shows ?? null, peak: b.peak ?? null, lengthSec: r2(starts[i].end - starts[i].start), intoSec: r2(e.sec - starts[k.from].start), points: e.points,
     };
   };
-  return [...(reading.dips ?? []).map((e) => one('dip', e)), ...(reading.replays ?? []).map((e) => one('replay', e))];
+  // beats cut off or removed by a tail trim are not in the upload: no finding for them
+  const gone = new Set((reading.trim?.notInUpload ?? []).map((b) => b.beat));
+  const keep = (e) => !gone.has(e.beat);
+  return [...(reading.dips ?? []).filter(keep).map((e) => one('dip', e)), ...(reading.replays ?? []).filter(keep).map((e) => one('replay', e))];
 }
 
 /**
