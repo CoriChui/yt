@@ -8,13 +8,17 @@ Connect the channel's analytics once with `yt scout --channel <id> auth-youtube`
 
 ## Link the upload
 
-In the video folder, run `yt shipped <video id or link>`. It links the folder's pitch to the upload through the scout for the folder's channel (`yt scout --channel <id> shipped`, which `yt shipped` runs for you), writes `measure/shipped.json` with the video id and the time, and prints when the 48 h and 7 d readings are due. `yt shipped --clear` undoes it here.
+In the video folder, run `yt shipped <video id or link>`. It links the folder's pitch to the upload through the scout for the folder's channel (`yt scout --channel <id> shipped`, which `yt shipped` runs for you), writes `measure/shipped.json` with the video id, the link time (`at`) and the publish time (`publishedAt`), and prints when the 48 h and 7 d readings are due. `yt shipped --clear` undoes it here.
+
+The due times count from the publish time, not from the moment of linking. `publishedAt` is YouTube's `snippet.publishedAt`, read with the channel's own login (the same client as `yt youtube`; if that fails, the scout's `video-detail` is asked, which reads the same field). If neither gives it, `yt shipped` fails and writes nothing: the link time is never used instead. Linking late is fine. A window that has already passed is printed as passed ("48 h window passed (it was due ...)"); a reading taken then is late (below).
+
+A `shipped.json` written before this (no `publishedAt`) is corrected by the next `yt measure`: it reads the publish time with the video detail it already fetches, adds `publishedAt` to the file and says so. The link time stays. Nobody edits the file by hand.
 
 A video made before the scout existed has a `pitch.id` in `video.json` that the scout does not know, so the link fails with "no pitch with id". Link it without a pitch: `yt shipped <video id or link> --no-pitch "<why>"`. The reason is required. It does not call the scout, and `measure/shipped.json` records `"pitch": null` and `"noPitchReason"`. `yt measure` then runs as usual and prints that the video has no scout pitch. Nothing is attributed to a pitch: the scout's link and its learning from shipped pitches see only videos linked the normal way. Use it only when the pitch really never existed; a pitch that exists in the scout is linked the normal way.
 
 ## Take a reading
 
-`yt measure --label 48h`, and again with `--label 7d`. Without `--label` it picks 48h before 4 days and 7d after. It runs the scout's `video-detail` recipe (`scout/src/yt/analytics.ts` `videoDetail`), which reads one video's length, stats, retention curve, traffic sources and reach, and writes `measure/<label>.json` in the video folder. The scout overwrites its own tables on every run, so this dated copy is the history; git keeps it.
+`yt measure --label 48h`, and again with `--label 7d`. Without `--label` it picks 48h before 4 days after the publish time and 7d after. It runs the scout's `video-detail` recipe (`scout/src/yt/analytics.ts` `videoDetail`), which reads one video's length, stats, retention curve, traffic sources and reach, and writes `measure/<label>.json` in the video folder. The scout overwrites its own tables on every run, so this dated copy is the history; git keeps it.
 
 The reading puts the retention curve on the timeline: the upload is the final cut, so a second of the video is the same second of the timeline, and each point names the beat there (`tools/measure/lib/retention.mjs`). A warning says when the upload and the cut differ in length.
 
@@ -25,6 +29,15 @@ The reading puts the retention curve on the timeline: the upload is the final cu
 
 For a quick look between readings, `yt youtube retention <video id>` and `yt youtube reach <video id>` read the same numbers straight from the channel (`docs/how-to/use-the-youtube-api.md`). They print and keep a copy in `<output>/build/youtube/`, but add no findings.
 
+## Late and early readings
+
+A reading is on time when its age, counted from the publish time, is from 12 h before its window to 24 h after it: 36 to 72 h for `48h`, 156 to 192 h for `7d` (`timingOf` in `tools/measure/lib/retention.mjs`). Outside that it is late (or early). `yt measure` prints it plainly ("late: the 48 h window ended at 72 h and this reading is at 96 h") and keeps it:
+
+- `measure/<label>.json` records the real `ageHours` and `timing` (`on-time`, `late` or `early`).
+- The rank ledger row records the same `ageHours` and `timing`. A late or early row is never ranked ("not ranked: taken at 96 h, so it is a late 48 h reading") and is never a peer for another video's rank. Rows written before this count as on time.
+- The packaging ledger leaves `views48h` / `views7d` empty for such a reading and names it under `missing`.
+- A late reading never replaces an on-time one of the same label: `yt measure` stops and says so. Its retention curve, dips and replays are still real, so the findings are still worth having; only the views stop being a 48 h or 7 d number.
+
 ## Findings and proposals
 
 Each reading adds its findings to `<outputBase>/measure-notes.jsonl` (one file for all channels, each row tagged with its `channel`; a row with no channel is Agent Devlog's, and `yt measure propose` reads only the current channel's rows): a dip or replay at a beat, with the beat's `shows`, `peak` and length. Reading the same video and label again replaces its findings, even when the new reading finds none. When the upload and the cut differ by more than 1 s, the reading is kept but no findings are noted, since the beats may not line up.
@@ -33,7 +46,7 @@ Each reading adds its findings to `<outputBase>/measure-notes.jsonl` (one file f
 
 ## Rank against our own videos
 
-Each `yt measure --label 48h|7d` also adds one row to a shared ledger, the channel's own file (`yt channel path ranks`): video id, folder name, format, label, views at that reading, the reading's time, the published time and the duration. A rerun of the same label for the same video replaces its row. The ledger starts with the first video measured after this feature; there is no backfill. The code is `tools/measure/lib/rank.mjs`.
+Each `yt measure --label 48h|7d` also adds one row to a shared ledger, the channel's own file (`yt channel path ranks`): video id, folder name, format, label, views at that reading, the reading's time, the published time, the real age of the reading with its timing, and the duration. A rerun of the same label for the same video replaces its row. The ledger starts with the first video measured after this feature; there is no backfill. The code is `tools/measure/lib/rank.mjs`.
 
 - Peers are the channel's own rows with the same label (48h with 48h, 7d with 7d), a duration over `measure.rank.shortMaxSec` (180 s, so Shorts are left out), known views, and a publish time earlier than this video's. A later video never changes an earlier one's mark.
 - A video is not ranked, and the output says why, when its duration or publish time is unknown, when the reading has no views, or when it is a Short. Nothing is filled in.

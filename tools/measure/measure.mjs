@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 // yt shipped <video-id or link>   links this video's pitch to the upload (through the scout), writes
-//                                  measure/shipped.json, prints when the 48 h and 7 d readings are due
+//                                  measure/shipped.json, prints when the 48 h and 7 d readings are due. The due times count from the
+//                                  video's real publish time (YouTube's snippet.publishedAt, read through the scout's video-detail),
+//                                  kept as publishedAt in shipped.json; if it cannot be read, nothing is written.
 // yt shipped <id> --no-pitch "<why>"  for a video that never had a scout pitch: no scout call, shipped.json records pitch null and the reason
 // yt shipped --clear              undoes it here (the scout keeps its link until the next yt shipped)
 // yt measure [--label 48h|7d]     reads the upload through the scout's video-detail and keeps the reading in
-//                                  measure/<label>.json: numbers, the curve on the timeline, dips and replays by beat,
+//                                  measure/<label>.json (a shipped.json with no publishedAt gets it filled in here): numbers, the curve on the timeline, dips and replays by beat,
 //                                  and adds its findings (each row tagged with the channel) to <outputBase>/measure-notes.jsonl, shared by all channels. It also adds one row to the channel's
-//                                  ranks file (channelPaths(config).ranks, measure-ranks.jsonl) (a rerun of the same label replaces it) and prints where the
+//                                  ranks file; a reading taken more than 24 h after its window (or 12 h before it) is marked late (early) with its real age and is never ranked (channelPaths(config).ranks, measure-ranks.jsonl) (a rerun of the same label replaces it) and prints where the
 //                                  video ranks among the channel's own earlier long videos at that label, and whether it is a breakout
 // yt measure rank                 prints the whole rank table: every ranked video, and per format the count and median ratio
 // yt measure ledger               adds this video's row to the channel's ledger (channelPaths(config).ledger, packaging-ledger.jsonl): the title angle, thumbnail words and hook family
@@ -21,11 +23,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { accountFor, youtubeClient } from '../youtube/lib/client.mjs';
+import { publishedAtFromApi } from './lib/published.mjs';
+
 import { loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs';
 import { fmtTimeline } from '../roughcut/lib/timeline.mjs';
 import { scoutArgsError } from '../yt/lib/dispatch.mjs';
 import { findingsOf, formatProposals, mergeNotes, proposalsFrom, readNotes } from './lib/proposals.mjs';
-import { buildReading, LABELS, labelFor, videoIdOf } from './lib/retention.mjs';
+import { buildReading, EARLY_BY_HOURS, LABELS, LATE_AFTER_HOURS, WINDOW_HOURS, labelFor, videoIdOf } from './lib/retention.mjs';
 import { DEFAULT_CHANNEL, channelPaths, rowChannel, warnLegacyPaths } from '../core/lib/channel.mjs';
 import { mergePackagingRow, packagingRow } from './lib/ledger.mjs';
 import { ledgerRow, mergeRow, rankLines, rankOf, rankTable, readRows, yearCheck } from './lib/rank.mjs';
@@ -60,10 +65,43 @@ export function scout(config, args, tool, hint = '') {
   return r.stdout;
 }
 
+/**
+ * The video's real publish time (an ISO string). First the YouTube Data API with the channel's own login; if that fails, the
+ * scout's video-detail (which reads the same field). Fails, saying so, when neither gives it: the link time is never a stand-in.
+ * YT_PUBLISH_TIME_NO_API=1 skips the first (the tests use it so they never reach the network).
+ */
+async function publishedAtOf(config, id, tool) {
+  let apiWhy = 'skipped';
+  if (process.env.YT_PUBLISH_TIME_NO_API !== '1') {
+    try {
+      return await publishedAtFromApi(youtubeClient({ account: accountFor(config) }), id);
+    } catch (e) {
+      apiWhy = e.message;
+    }
+  }
+  if (apiWhy !== 'skipped') console.error(`yt ${tool}: the YouTube Data API did not give the publish time (${apiWhy}); asking the scout`);
+  let detail;
+  try {
+    detail = JSON.parse(scout(config, ['video-detail', id], tool, ''));
+  } catch (e) {
+    return fail(tool, `could not get the publish time of ${id}: the scout's video-detail did not print JSON (${e.message}). Nothing was written.`);
+  }
+  if (!Number.isFinite(Date.parse(detail.publishedAt ?? ''))) fail(tool, `could not get the publish time of ${id}: the scout's video-detail gave none (YouTube Data API: ${apiWhy}). Nothing was written.`);
+  return detail.publishedAt;
+}
+
+function detailOf(config, id, tool) {
+  try {
+    return JSON.parse(scout(config, ['video-detail', id], tool));
+  } catch (e) {
+    return fail(tool, `the scout's video-detail did not print JSON: ${e.message}`);
+  }
+}
+
 const shippedFile = (root) => path.join(root, 'measure', 'shipped.json');
 const when = (ms) => new Date(ms).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
 
-function shipped({ root, config }, argv) {
+async function shipped({ root, config }, argv) {
   const file = shippedFile(root);
   if (argv.length === 1 && argv[0] === '--clear') {
     if (!fs.existsSync(file)) fail('shipped', 'nothing to clear: no measure/shipped.json');
@@ -83,6 +121,8 @@ function shipped({ root, config }, argv) {
   if (args.length !== 1) fail('shipped', USAGE);
   const id = videoIdOf(args[0]);
   if (!id) fail('shipped', `${args[0]} is not a video id or link`);
+  // the publish time first: if it cannot be read, nothing is linked and nothing is written
+  const publishedAt = await publishedAtOf(config, id, 'shipped');
   const NO_PITCH_HINT = '\nIf this video never had a scout pitch, link it without one: yt shipped <video id> --no-pitch "<why>"';
   if (noPitch === null) {
     const pitch = config.pitch?.id;
@@ -92,11 +132,17 @@ function shipped({ root, config }, argv) {
     console.log(`no scout pitch linked: ${noPitch}`);
   }
   const at = new Date();
+  const pub = Date.parse(publishedAt);
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify({ videoId: id, at: at.toISOString(), ...(noPitch === null ? {} : { pitch: null, noPitchReason: noPitch }) }, null, 2) + '\n');
+  fs.writeFileSync(file, JSON.stringify({ videoId: id, at: at.toISOString(), publishedAt, ...(noPitch === null ? {} : { pitch: null, noPitchReason: noPitch }) }, null, 2) + '\n');
   console.log(`wrote measure/shipped.json (${id})`);
-  console.log(`48 h reading due ${when(at.getTime() + 2 * DAY)}: yt measure --label 48h`);
-  console.log(`7 d reading due ${when(at.getTime() + 7 * DAY)}: yt measure --label 7d`);
+  console.log(`published ${when(pub)}; the readings count from then, not from now`);
+  for (const [label, name] of [['48h', '48 h'], ['7d', '7 d']]) {
+    const due = pub + WINDOW_HOURS[label] * 36e5;
+    const lateAt = due + LATE_AFTER_HOURS * 36e5;
+    if (at.getTime() > lateAt) console.log(`${name} window passed (it was due ${when(due)}); a reading now is late: kept with its real age, never ranked: yt measure --label ${label}`);
+    else console.log(`${name} reading due ${when(due)}: yt measure --label ${label} (on time until ${when(lateAt)})`);
+  }
   console.log('undo: yt shipped --clear');
 }
 
@@ -211,14 +257,15 @@ function measure(ctx, argv) {
   } catch (e) {
     fail('measure', `could not read the cut list ${cutFile}: ${e.code === 'ENOENT' ? 'no such file' : e.message}`);
   }
-  let detail;
-  try {
-    detail = JSON.parse(scout(config, ['video-detail', ship.videoId], 'measure'));
-  } catch (e) {
-    fail('measure', `the scout's video-detail did not print JSON: ${e.message}`);
-  }
+  const detail = detailOf(config, ship.videoId, 'measure');
   if (ship.pitch === null) console.log(`  no scout pitch for this video: ${ship.noPitchReason ?? 'no reason recorded'}; nothing is attributed to a pitch`);
-  const age = (Date.parse(detail.fetchedAt) - Date.parse(detail.publishedAt || ship.at)) / 36e5;
+  if (!Number.isFinite(Date.parse(detail.publishedAt ?? ''))) fail('measure', `could not get the publish time of ${ship.videoId}: the scout's video-detail gave none, and the link time is not a stand-in. Nothing was written.`);
+  if (ship.publishedAt !== detail.publishedAt) {
+    // shipped.json written before publishedAt was kept (or with a wrong one): corrected in place, the link time stays
+    fs.writeFileSync(sf, JSON.stringify({ ...ship, publishedAt: detail.publishedAt }, null, 2) + '\n');
+    console.log(ship.publishedAt ? `  publish time changed from ${ship.publishedAt} to ${detail.publishedAt} in measure/shipped.json` : `  publish time ${detail.publishedAt} added to measure/shipped.json (it was linked without one; the readings count from it)`);
+  }
+  const age = (Date.parse(detail.fetchedAt) - Date.parse(detail.publishedAt)) / 36e5;
   let reading;
   try {
     reading = buildReading(detail, { label: label ?? labelFor(age), shippedAt: ship.at, raw, config });
@@ -227,11 +274,24 @@ function measure(ctx, argv) {
   }
   const out = path.join(root, 'measure', `${reading.label}.json`);
   const replaced = fs.existsSync(out);
+  if (replaced && reading.timing !== 'on-time') {
+    let before = null;
+    try {
+      before = JSON.parse(fs.readFileSync(out, 'utf8'));
+    } catch {}
+    if (before && before.timing !== 'late' && before.timing !== 'early') fail('measure', `measure/${reading.label}.json is an on-time reading (taken at ${before.ageHours ?? '?'} h) and this one is ${reading.timing} (${reading.ageHours} h): not replacing it. Nothing was written.`);
+  }
   fs.writeFileSync(out, JSON.stringify(reading, null, 2) + '\n');
   const pct = (x) => (x == null ? '-' : `${(x * 100).toFixed(1)}%`);
   console.log(`yt measure ${reading.label}: "${reading.title}" at ${reading.ageHours} h`);
   console.log(`  views ${reading.views}, average viewed ${reading.averageViewPercentage}% (${fmtTimeline(reading.averageViewDuration)})`);
   console.log(`  impressions ${reading.impressions.value} (${reading.impressions.partial ? 'partial: ' + reading.impressions.note : `${reading.impressions.days} days`}), click rate ${pct(reading.impressions.ctr)}`);
+  if (reading.timing !== 'on-time') {
+    const w = WINDOW_HOURS[reading.label];
+    console.log(reading.timing === 'late'
+      ? `  late: the ${reading.label.replace(/^(\d+)/, '$1 ')} window ended at ${w + LATE_AFTER_HOURS} h and this reading is at ${reading.ageHours} h. It is kept with its real age, but it is not ranked and its views are not the ${reading.label.replace(/^(\d+)/, '$1 ')} value`
+      : `  early: the ${reading.label.replace(/^(\d+)/, '$1 ')} window opens at ${w - EARLY_BY_HOURS} h and this reading is at ${reading.ageHours} h. It is kept with its real age, but it is not ranked and its views are not the ${reading.label.replace(/^(\d+)/, '$1 ')} value`);
+  }
   for (const d of reading.dips) console.log(`  dip at ${d.at}, beat ${d.beat} "${d.label}"${d.shows ? ` (${d.shows})` : ''}: ${d.points} points from ${d.from} to ${d.to}`);
   for (const r of reading.replays) console.log(`  replay at ${r.at}, beat ${r.beat} "${r.label}"${r.peak ? ` (peak: ${r.peak})` : ''}: up ${r.points} points`);
   for (const d of reading.endDrops) console.log(`  end drop at ${d.at}, beat ${d.beat} "${d.label}": ${d.points} points (the end screen; not a finding)`);

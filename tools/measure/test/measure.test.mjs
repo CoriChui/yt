@@ -115,9 +115,13 @@ function folder(channel) {
   mkdirSync(join(root, 'measure'), { recursive: true })
   writeFileSync(join(root, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: '5a3c9e21' }, ...(channel ? { channel } : {}), paths: { outputBase: join(dir, 'Movies', 'yt') }, scout: { root: scout } }))
   writeFileSync(join(root, 'cut.json'), JSON.stringify(CUT))
-  const run = (...a) => spawnSync(process.execPath, [yt, ...a], { cwd: root, encoding: 'utf8', env: { ...process.env, YT_PROJECT: '', HOME: dir } })
+  const run = (...a) => spawnSync(process.execPath, [yt, ...a], { cwd: root, encoding: 'utf8', env: { ...process.env, YT_PROJECT: '', HOME: dir, YT_PUBLISH_TIME_NO_API: '1' } })
   return { dir, root, scout, run, calls: () => (existsSync(join(scout, 'calls.txt')) ? readFileSync(join(scout, 'calls.txt'), 'utf8') : '') }
 }
+
+const setDetail = (f, over) => writeFileSync(join(f.scout, 'detail.json'), JSON.stringify({ ...DETAIL, ...over }))
+const shippedJson = (f) => JSON.parse(readFileSync(join(f.root, 'measure', 'shipped.json'), 'utf8'))
+const recent = () => new Date(Date.now() - 36e5).toISOString()
 
 test('a story folder asks the story scout, not the default one', () => {
   const f = folder('story')
@@ -128,6 +132,7 @@ test('a story folder asks the story scout, not the default one', () => {
 
 test('yt shipped links the pitch through the scout, writes measure/shipped.json, prints the due readings and its undo', () => {
   const f = folder()
+  setDetail(f, { publishedAt: recent() })
   const r = f.run('shipped', 'https://youtu.be/abcdefghijk')
   assert.equal(r.status, 0, r.stderr)
   assert.match(f.calls(), /^--channel agent-devlog shipped 5a3c9e21 abcdefghijk$/m)
@@ -145,9 +150,10 @@ test('yt shipped links the pitch through the scout, writes measure/shipped.json,
 
 test('yt shipped --no-pitch skips the scout, records the pitch as absent with the reason, and yt measure runs on it', () => {
   const f = folder()
+  setDetail(f, { publishedAt: recent() })
   const r = f.run('shipped', 'abcdefghijk', '--no-pitch', 'made before the scout existed')
   assert.equal(r.status, 0, r.stderr)
-  assert.equal(f.calls(), '', 'the scout is not asked to link anything')
+  assert.doesNotMatch(f.calls(), /shipped/, 'the scout is not asked to link anything')
   const s = JSON.parse(readFileSync(join(f.root, 'measure', 'shipped.json'), 'utf8'))
   assert.equal(s.videoId, 'abcdefghijk')
   assert.equal(s.pitch, null)
@@ -172,7 +178,7 @@ test('yt shipped --no-pitch needs a reason', () => {
 
 test('a failed scout link names --no-pitch', () => {
   const f = folder()
-  writeFileSync(join(f.scout, 'bin', 'scout'), '#!/bin/sh\necho "no pitch with id 5a3c9e21 in db" >&2\nexit 1\n', { mode: 0o755 })
+  writeFileSync(join(f.scout, 'bin', 'scout'), `#!/bin/sh\n[ "$1" = "--channel" ] && shift 2\n[ "$1" = "video-detail" ] && { cat "$(dirname "$0")/../detail.json"; exit 0; }\necho "no pitch with id 5a3c9e21 in db" >&2\nexit 1\n`, { mode: 0o755 })
   const r = f.run('shipped', 'abcdefghijk')
   assert.equal(r.status, 1)
   assert.match(r.stderr, /no pitch with id/)
@@ -398,4 +404,123 @@ test('yt measure ledger reads an old <outputBase>/packaging-ledger.jsonl for age
   const rows = readFileSync(old, 'utf8').trim().split('\n').map((l) => JSON.parse(l))
   assert.deepEqual(rows.map((x) => x.folder).sort(), ['older', 'video'])
   assert.ok(!existsSync(join(f.dir, 'Movies', 'yt', 'channels', 'agent-devlog', 'packaging-ledger.jsonl')))
+})
+
+// Publish time: the readings count from when the video went public, not from when it was linked.
+
+test('yt shipped linked late counts the due times from the publish time and says a passed window passed', () => {
+  const f = folder()
+  setDetail(f, { publishedAt: '2026-11-08T10:00:00Z' }) // long ago: both windows are over
+  const r = f.run('shipped', 'abcdefghijk')
+  assert.equal(r.status, 0, r.stderr)
+  assert.equal(shippedJson(f).publishedAt, '2026-11-08T10:00:00Z')
+  assert.match(r.stdout, /published 8 Nov 2026/)
+  assert.match(r.stdout, /48 h window passed/)
+  assert.match(r.stdout, /7 d window passed/)
+  assert.doesNotMatch(r.stdout, /reading due/)
+})
+
+test('yt shipped on a video one day old: 48 h is due 24 h from now, counted from the publish time', () => {
+  const f = folder()
+  const pub = new Date(Date.now() - 864e5)
+  setDetail(f, { publishedAt: pub.toISOString() })
+  const r = f.run('shipped', 'abcdefghijk', '--no-pitch', 'no pitch')
+  assert.equal(r.status, 0, r.stderr)
+  const due48 = new Date(pub.getTime() + 2 * 864e5).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })
+  assert.match(r.stdout, new RegExp(`48 h reading due ${due48}: yt measure --label 48h`))
+  assert.match(r.stdout, /7 d reading due .*: yt measure --label 7d/)
+  assert.doesNotMatch(r.stdout, /window passed/)
+})
+
+test('yt shipped fails, writing nothing, when the publish time cannot be fetched', () => {
+  const f = folder()
+  setDetail(f, { publishedAt: undefined })
+  const r = f.run('shipped', 'abcdefghijk')
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /could not get the publish time of abcdefghijk/)
+  assert.ok(!existsSync(join(f.root, 'measure', 'shipped.json')))
+  assert.doesNotMatch(f.calls(), /^--channel agent-devlog shipped /m, 'the pitch is not linked either')
+  writeFileSync(join(f.scout, 'bin', 'scout'), '#!/bin/sh\necho "analytics is not connected" >&2\nexit 1\n', { mode: 0o755 })
+  const r2 = f.run('shipped', 'abcdefghijk')
+  assert.equal(r2.status, 1)
+  assert.match(r2.stderr, /analytics is not connected/)
+  assert.ok(!existsSync(join(f.root, 'measure', 'shipped.json')))
+})
+
+test('yt measure fills publishedAt into an old shipped.json that has none, and prints it', () => {
+  const f = folder()
+  shippedAlready(f) // no publishedAt, linked at 10:00 on the 8th
+  setDetail(f, { publishedAt: '2026-11-06T09:30:00Z', fetchedAt: '2026-11-08T09:30:00Z' })
+  const r = f.run('measure', '--label', '48h')
+  assert.equal(r.status, 0, r.stderr)
+  const s = shippedJson(f)
+  assert.equal(s.publishedAt, '2026-11-06T09:30:00Z')
+  assert.equal(s.at, '2026-11-08T10:00:00Z', 'the link time stays')
+  assert.match(r.stdout, /publish time 2026-11-06T09:30:00Z added to measure\/shipped\.json/)
+  assert.equal(JSON.parse(readFileSync(join(f.root, 'measure', '48h.json'), 'utf8')).ageHours, 48)
+})
+
+test('yt measure fails rather than count from the link time when the publish time is missing', () => {
+  const f = folder()
+  shippedAlready(f)
+  setDetail(f, { publishedAt: undefined })
+  const r = f.run('measure', '--label', '48h')
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /could not get the publish time/)
+  assert.ok(!existsSync(join(f.root, 'measure', '48h.json')))
+})
+
+test('a 48 h reading taken at day 4 is marked late, keeps its real age, and stays out of the ranks', () => {
+  const f = folder()
+  shippedAlready(f)
+  seed(f, [{ videoId: 'aaaaaaaaaa1', views: 50 }, { videoId: 'aaaaaaaaaa2', views: 80 }, { videoId: 'aaaaaaaaaa3', views: 100 }])
+  setDetail(f, { fetchedAt: '2026-11-12T10:00:00Z' }) // published 11-08 10:00: 96 h
+  const r = f.run('measure', '--label', '48h')
+  assert.equal(r.status, 0, r.stderr)
+  assert.match(r.stdout, /late: the 48 h window ended at 72 h and this reading is at 96 h/)
+  assert.match(r.stdout, /not ranked: taken at 96 h, so it is a late 48 h reading/)
+  assert.doesNotMatch(r.stdout, /breakout|rank: /)
+  const reading = JSON.parse(readFileSync(join(f.root, 'measure', '48h.json'), 'utf8'))
+  assert.equal(reading.ageHours, 96)
+  assert.equal(reading.timing, 'late')
+  const row = ledgerRows(f).find((x) => x.videoId === 'abcdefghijk')
+  assert.deepEqual([row.ageHours, row.timing], [96, 'late'])
+})
+
+test('an on-time reading is not replaced by a late one of the same label', () => {
+  const f = folder()
+  shippedAlready(f)
+  assert.equal(f.run('measure', '--label', '48h').status, 0)
+  setDetail(f, { fetchedAt: '2026-11-12T10:00:00Z', views: 999 })
+  const r = f.run('measure', '--label', '48h')
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /measure\/48h\.json is an on-time reading/)
+  assert.equal(JSON.parse(readFileSync(join(f.root, 'measure', '48h.json'), 'utf8')).views, 420)
+  assert.equal(ledgerRows(f).length, 1)
+})
+
+test('a late 48 h reading does not count as a peer, and its views stay out of the packaging ledger', async () => {
+  const { rankOf, ledgerRow } = await import('../lib/rank.mjs')
+  const { packagingRow } = await import('../lib/ledger.mjs')
+  const R = M.rank
+  const mk = (id, views, pub, extra = {}) => ({ videoId: id, label: '48h', views, durationSec: 600, publishedAt: pub, ...extra })
+  const peers = [mk('p1', 50, '2026-10-01T10:00:00Z'), mk('p2', 80, '2026-10-02T10:00:00Z'), mk('p3', 100, '2026-10-03T10:00:00Z', { timing: 'late', ageHours: 100 })]
+  const me = mk('me', 420, '2026-11-08T10:00:00Z', { timing: 'on-time', ageHours: 48 })
+  assert.equal(rankOf(me, [...peers, me], R).status, 'too-few', 'the late peer is not counted')
+  assert.equal(rankOf(peers[2], [...peers, me], R).status, 'not-ranked')
+  const late = buildReading({ ...DETAIL, fetchedAt: '2026-11-12T10:00:00Z' }, { label: '48h', shippedAt: DETAIL.publishedAt, raw: CUT, config: defaults })
+  assert.equal(ledgerRow(late, { folder: 'x' }).timing, 'late')
+  const row = packagingRow({ candidates: null, hookPick: null, readings: { '48h': late, '7d': null } }, { folder: 'x' })
+  assert.equal(row.views48h, null)
+  assert.ok(row.missing.some((m) => /measure\/48h\.json \(taken at 96 h, late/.test(m)))
+})
+
+test('the publish time comes from the Data API snippet; a video with none is an error, not the link time', async () => {
+  const { publishedAtFromApi } = await import('../lib/published.mjs')
+  const { youtubeClient } = await import('../../youtube/lib/client.mjs')
+  const { fakeFetch, fakeSecret, json } = await import('../../youtube/test/fakes.mjs')
+  const client = (item) => youtubeClient({ secret: fakeSecret(), fetch: fakeFetch({ 'https://www.googleapis.com/youtube/v3/videos': () => json(200, { items: item ? [item] : [] }) }) })
+  assert.equal(await publishedAtFromApi(client({ id: 'abcdefghijk', snippet: { publishedAt: '2026-11-15T09:05:00Z' } }), 'abcdefghijk'), '2026-11-15T09:05:00.000Z')
+  await assert.rejects(publishedAtFromApi(client({ id: 'abcdefghijk', snippet: {} }), 'abcdefghijk'), /gave no publish time/)
+  await assert.rejects(publishedAtFromApi(client(null), 'abcdefghijk'), /no video abcdefghijk/)
 })
