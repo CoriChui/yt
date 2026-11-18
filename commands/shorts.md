@@ -15,7 +15,7 @@ If the long video's `motion.json` has a `recipe`, read its prompt too: it is the
 
 Read before you draft: the Short's `cut.json`, the long video's `cut.json` (`peak`, `shows`, `built`, `voice`, `evidence`), its `motion.json` and the data behind its designed shots, its moments, and the record the long video cites. No fact the long video did not show.
 
-Read the channel's speech format before you write any spoken words: `yt channel path voice` prints `voice.md` (a channel without one exits 1, and has no format to follow).
+Read the channel's voice file first: `yt channel path voice` prints `voice.md` (a channel without one exits 1, and has no voice file to follow). A Short's voice starts from the owner's words too: trim repeats and stalls only, and plan only the first line.
 
 ## Steps
 
