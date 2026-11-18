@@ -94,7 +94,7 @@ for (const n of PROCEDURES) {
 }
 
 const agentsDir = join(FOUNDATION_ROOT, 'agents')
-for (const name of ['editor', 'video-qa', 'critic', 'motion-designer', 'sound-designer']) {
+for (const name of ['editor', 'video-qa', 'critic', 'motion-designer', 'sound-designer', 'analyst']) {
   test(`agents/${name} has a name and a description and no hooks or permission fields`, () => {
     const text = readFileSync(join(agentsDir, `${name}.md`), 'utf8')
     const fm = frontmatter(text)
@@ -131,4 +131,12 @@ test('music and sfx launch the sound-designer agent and never pick', () => {
   }
   const a = readFileSync(join(agentsDir, 'sound-designer.md'), 'utf8')
   assert.match(a, /Never write `cut\.json`/)
+})
+
+test('after-publish hands the reading to the analyst agent and never edits config itself', () => {
+  const t = skills.find(s => s.name === 'after-publish').text
+  assert.match(t, /analyst agent/)
+  const a = readFileSync(join(agentsDir, 'analyst.md'), 'utf8')
+  assert.match(a, /yt measure --label/)
+  assert.match(a, /Never edit `config\/defaults\.json`/)
 })

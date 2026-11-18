@@ -103,7 +103,7 @@ The Data API gives each Google Cloud project 10,000 units a day, reset at midnig
 
 ## After the upload
 
-At the 48 h and 7 d check-ins (`/yt:after-publish`, `docs/how-to/measure-a-video.md`), `yt youtube retention` and `yt youtube reach` give a quick look at the same video without the scout. `yt measure` is still what puts the curve on the timeline and turns dips into findings.
+At the 48 h and 7 d check-ins (`/yt:after-publish`, which the `analyst` agent runs, `docs/how-to/measure-a-video.md`), `yt youtube retention` and `yt youtube reach` give a quick look at the same video without the scout. `yt measure` is still what puts the curve on the timeline and turns dips into findings.
 
 ## The model name exception
 
