@@ -1,0 +1,51 @@
+{
+  "id": "stop-motion",
+  "cat": "style",
+  "name": "Stop motion",
+  "desc": "Physical or faked tabletop look: 12 changes a second, small jitter on textures, hard shadows, shallow focus.",
+  "piece": "Stop-motion look at 12 fps, plus or minus 1 px jitter on textures, hard tabletop shadows, shallow depth of field, no motion blur.",
+  "numbers": [
+    {
+      "v": "12 fps (twos on 24)",
+      "src": "Scott Daros, Adobe claymation",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "plus or minus 1 px jitter",
+      "src": "report starting recipe",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Claymation rate",
+      "ref": "Scott Daros"
+    },
+    {
+      "label": "Posterised 3D clay",
+      "ref": "School of Motion Cinema 4D claymation"
+    },
+    {
+      "label": "Cel-shaded at 12 fps",
+      "ref": "The Dragon Prince"
+    }
+  ],
+  "preview": {
+    "kind": "boil",
+    "params": {
+      "amp": 1,
+      "fps": 12,
+      "drawings": 2
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "The jitter is idle motion on holds. Keep it to moving shots.",
+  "goes": [
+    "on-twos",
+    "shallow-dof",
+    "paper-grain"
+  ],
+  "clashes": {
+    "motion-blur": "Stop motion has no blur on the stepped frames."
+  }
+}

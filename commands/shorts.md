@@ -11,6 +11,8 @@ Short: $ARGUMENTS
 
 Run this in a video folder (one with `video.json`). The Short lives in `shorts/<name>/`: its own `cut.json` (the picked beats, in real order, each with `from` pointing at the long cut's beat), its `motion.json` and its outputs. How the kit draws is in `docs/how-to/make-shorts.md`. Read that first.
 
+If the long video's `motion.json` has a `recipe`, read its prompt too: it is the look the owner picked.
+
 Read before you draft: the Short's `cut.json`, the long video's `cut.json` (`peak`, `shows`, `built`, `voice`, `evidence`), its `motion.json` and the data behind its designed shots, its moments, and the record the long video cites. No fact the long video did not show.
 
 ## Steps

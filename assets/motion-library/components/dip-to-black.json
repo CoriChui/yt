@@ -1,0 +1,43 @@
+{
+  "id": "dip-to-black",
+  "cat": "transition",
+  "name": "Dip to black",
+  "desc": "Fade out to black, then in. A clear break between sections.",
+  "piece": "Dip to black, 12 to 24 frames out and 12 to 24 frames in.",
+  "numbers": [
+    {
+      "v": "12 to 24 frames each side",
+      "src": "report starting value",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Chapter break",
+      "ref": "StudioBinder transitions"
+    },
+    {
+      "label": "Fade glossary",
+      "ref": "StudioBinder"
+    },
+    {
+      "label": "Scene end",
+      "ref": "Wikipedia lap dissolve"
+    }
+  ],
+  "preview": {
+    "kind": "transition",
+    "params": {
+      "kind": "dip",
+      "frames": 36
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Counts against the transition budget.",
+  "goes": [
+    "silence-beat"
+  ],
+  "clashes": {
+    "hard-cut": "Pick one transition out."
+  }
+}

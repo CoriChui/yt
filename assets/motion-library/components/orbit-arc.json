@@ -1,0 +1,49 @@
+{
+  "id": "orbit-arc",
+  "cat": "camera",
+  "name": "Orbit arc",
+  "desc": "Camera travels on a curve around the subject.",
+  "piece": "Orbit around the subject through 90 degrees at 15 to 45 degrees per second, subject stays centred.",
+  "numbers": [
+    {
+      "v": "name the arc: 90, 180 or 360 degrees",
+      "src": "Luma camera prompts",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "15 to 45 degrees per second",
+      "src": "report starting value",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Circle a hero object",
+      "ref": "Luma camera prompts"
+    },
+    {
+      "label": "Product turntable",
+      "ref": "Runway camera terms"
+    },
+    {
+      "label": "Arc reveal",
+      "ref": "StudioBinder"
+    }
+  ],
+  "preview": {
+    "kind": "camera",
+    "params": {
+      "move": "orbit",
+      "seconds": 3,
+      "ease": "inout",
+      "amount": 90
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "A strong move. Counts against the camera budget.",
+  "goes": [
+    "85mm-portrait",
+    "shallow-dof"
+  ],
+  "clashes": {}
+}

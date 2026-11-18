@@ -1,0 +1,57 @@
+{
+  "id": "swiss-kinetic",
+  "cat": "style",
+  "name": "Swiss kinetic",
+  "desc": "Grid-locked type and shapes that move on strict rhythm. Off-white, black and one red.",
+  "piece": "Swiss kinetic typography on a strict 12-column grid, off-white #F5F5F0, black #111 and one red #E30613 only, moves snap to grid lines, ease-in-out over 8 to 14 frames.",
+  "numbers": [
+    {
+      "v": "8 to 14 frames per move",
+      "src": "report starting recipe",
+      "tag": "UNVERIFIED"
+    },
+    {
+      "v": "off-white #F5F5F0, black #111, red #E30613",
+      "src": "report starting recipe",
+      "tag": "UNVERIFIED"
+    },
+    {
+      "v": "Helvetica in 1,542 Fonts In Use entries",
+      "src": "Fonts In Use",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Grid title reveal",
+      "ref": "Fonts In Use"
+    },
+    {
+      "label": "Swiss design history",
+      "ref": "Smashing Magazine"
+    },
+    {
+      "label": "Poster in motion",
+      "ref": "Behance"
+    }
+  ],
+  "preview": {
+    "kind": "swatch",
+    "params": {
+      "colors": [
+        "#f5f5f0",
+        "#111111",
+        "#e30613"
+      ],
+      "pattern": "grid"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the rules if the backdrop stays one colour.",
+  "goes": [
+    "big-grotesk",
+    "mask-wipe",
+    "word-slide-up"
+  ],
+  "clashes": {}
+}

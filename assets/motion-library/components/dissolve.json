@@ -1,0 +1,47 @@
+{
+  "id": "dissolve",
+  "cat": "transition",
+  "name": "Dissolve",
+  "desc": "One shot fades through the next. Time passing.",
+  "piece": "Cross dissolve over 24 to 48 frames.",
+  "numbers": [
+    {
+      "v": "24 to 48 frames (1 to 2 s)",
+      "src": "StudioBinder transitions",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "6 to 12 frames for a short softening dissolve",
+      "src": "StudioBinder transitions",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Time passing",
+      "ref": "StudioBinder"
+    },
+    {
+      "label": "Memory",
+      "ref": "StudioBinder"
+    },
+    {
+      "label": "Soft end",
+      "ref": "Wikipedia lap dissolve"
+    }
+  ],
+  "preview": {
+    "kind": "transition",
+    "params": {
+      "kind": "dissolve",
+      "frames": 36
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Counts against the transition budget. The owner's reference videos call plain cross-dissolves cheap.",
+  "goes": [],
+  "clashes": {
+    "hard-cut": "Pick one transition out.",
+    "smash-cut": "A smash cut is not soft."
+  }
+}

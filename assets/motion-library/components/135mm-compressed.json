@@ -1,0 +1,45 @@
+{
+  "id": "135mm-compressed",
+  "cat": "lens",
+  "name": "135 mm compressed",
+  "desc": "A long lens that stacks layers and exaggerates sideways movement and shake.",
+  "piece": "135 mm lens look, vertical field of view 10.2 degrees on full frame, flattened depth, background stacked close behind the subject.",
+  "numbers": [
+    {
+      "v": "vertical field of view 10.2 degrees (full frame), 8.3 (three.js 16:9)",
+      "src": "computed from fov = 2*atan(0.5*film/f)",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Compressed street",
+      "ref": "StudioBinder lenses"
+    },
+    {
+      "label": "Stacked layers",
+      "ref": "StudioBinder focal length"
+    },
+    {
+      "label": "Long tracking",
+      "ref": "Runway camera terms"
+    }
+  ],
+  "preview": {
+    "kind": "focus",
+    "params": {
+      "from": 0.2,
+      "to": 0.2,
+      "blurPx": 10,
+      "seconds": 2
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "",
+  "goes": [
+    "shallow-dof"
+  ],
+  "clashes": {
+    "24mm-wide": "Wide and long lens together contradict."
+  }
+}

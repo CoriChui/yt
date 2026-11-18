@@ -1,0 +1,52 @@
+{
+  "id": "paper-grain",
+  "cat": "light-grade",
+  "name": "Paper grain",
+  "desc": "A fixed paper texture over the frame. Warm and hand-made.",
+  "piece": "A still paper texture over the frame at 8% opacity, not animated.",
+  "numbers": [
+    {
+      "v": "8% opacity",
+      "src": "report starting value",
+      "tag": "UNVERIFIED"
+    },
+    {
+      "v": "authenticity in 8 of 11 trend reports",
+      "src": "2025-26 trend reports in the report",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Zine look",
+      "ref": "Behance"
+    },
+    {
+      "label": "Collage explainer",
+      "ref": "Vox"
+    },
+    {
+      "label": "Storybook look",
+      "ref": "Cartoon Saloon"
+    }
+  ],
+  "preview": {
+    "kind": "grade",
+    "params": {
+      "saturation": 0.9,
+      "contrast": 1,
+      "tint": "#e8dcc4",
+      "grain": 0.15,
+      "vignette": 0,
+      "halation": 0
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Keep it still. Animated grain is idle drift.",
+  "goes": [
+    "pencil-boil",
+    "risograph",
+    "paper-cutout"
+  ],
+  "clashes": {}
+}

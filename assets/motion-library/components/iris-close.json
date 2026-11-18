@@ -1,0 +1,39 @@
+{
+  "id": "iris-close",
+  "cat": "transition",
+  "name": "Iris",
+  "desc": "A circle closes on a subject, or opens from one.",
+  "piece": "Iris close onto the subject over 12 to 24 frames, the next shot opens with an iris open.",
+  "numbers": [
+    {
+      "v": "12 to 24 frames",
+      "src": "report starting value",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Silent-era iris",
+      "ref": "StudioBinder transitions"
+    },
+    {
+      "label": "Cartoon ending",
+      "ref": "Looney Tunes"
+    },
+    {
+      "label": "Focus on a detail",
+      "ref": "StudioBinder"
+    }
+  ],
+  "preview": {
+    "kind": "transition",
+    "params": {
+      "kind": "iris",
+      "frames": 18
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Needs a cause and counts against the budget.",
+  "goes": [],
+  "clashes": {}
+}

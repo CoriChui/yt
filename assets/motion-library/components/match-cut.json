@@ -1,0 +1,36 @@
+{
+  "id": "match-cut",
+  "cat": "transition",
+  "name": "Match cut",
+  "desc": "End on a shape the next shot opens with, so the eye carries over.",
+  "piece": "End on a shape that matches the next shot's first shape, then cut.",
+  "numbers": [],
+  "examples": [
+    {
+      "label": "Bone to satellite",
+      "ref": "2001: A Space Odyssey"
+    },
+    {
+      "label": "Circle to moon",
+      "ref": "Art of the Title"
+    },
+    {
+      "label": "Graphic match",
+      "ref": "StudioBinder"
+    }
+  ],
+  "preview": {
+    "kind": "transition",
+    "params": {
+      "kind": "match",
+      "frames": 1
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Needs a cause.",
+  "goes": [
+    "mask-wipe",
+    "object-carry"
+  ],
+  "clashes": {}
+}

@@ -1,0 +1,58 @@
+{
+  "id": "risograph",
+  "cat": "style",
+  "name": "Risograph print",
+  "desc": "Two or three spot inks on cream. Layers sit a little out of register and overprint like film.",
+  "piece": "Risograph print look, 2 to 3 translucent spot inks on cream #F4EFE6, multiply blend, 1 to 3 px offset between ink layers, fluorescent pink #FF48B0 as one ink.",
+  "numbers": [
+    {
+      "v": "0 to 3 mm misregistration allowed",
+      "src": "SAIC service bureau guide",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "fluorescent pink #FF48B0",
+      "src": "SAIC service bureau guide",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "2 to 3 inks on cream #F4EFE6",
+      "src": "report starting recipe",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Spot ink overprint",
+      "ref": "SAIC Everything Riso guide"
+    },
+    {
+      "label": "Zine look",
+      "ref": "Behance"
+    },
+    {
+      "label": "Print-run poster",
+      "ref": "Fonts In Use"
+    }
+  ],
+  "preview": {
+    "kind": "swatch",
+    "params": {
+      "colors": [
+        "#f4efe6",
+        "#ff48b0",
+        "#2b5fd9"
+      ],
+      "pattern": "circles"
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "A new colour set is a backdrop change: owner call.",
+  "goes": [
+    "paper-grain",
+    "big-grotesk"
+  ],
+  "clashes": {
+    "flat-stage": "The channel stage is one flat dark backdrop."
+  }
+}

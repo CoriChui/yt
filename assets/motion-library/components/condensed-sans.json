@@ -1,0 +1,44 @@
+{
+  "id": "condensed-sans",
+  "cat": "type",
+  "name": "Condensed caps",
+  "desc": "Tall narrow capitals that fit many letters in a small width.",
+  "piece": "All-caps condensed sans, weight 700, tight leading, fills the width of a lower third.",
+  "numbers": [
+    {
+      "v": "Helvetica Condensed and Univers Ultra Condensed in music-video credits",
+      "src": "Fonts In Use",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Music video credits",
+      "ref": "Fonts In Use"
+    },
+    {
+      "label": "Stage graphics",
+      "ref": "Fonts In Use tags (174 uses)"
+    },
+    {
+      "label": "Credits roll",
+      "ref": "Fonts In Use tags (345 uses)"
+    }
+  ],
+  "preview": {
+    "kind": "type",
+    "params": {
+      "text": "CREDITS",
+      "weight": 700,
+      "tracking": 2,
+      "reveal": "static",
+      "condensed": true
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "",
+  "goes": [
+    "serif-caps"
+  ],
+  "clashes": {}
+}

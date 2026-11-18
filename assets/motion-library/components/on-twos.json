@@ -1,0 +1,51 @@
+{
+  "id": "on-twos",
+  "cat": "animation",
+  "name": "On twos",
+  "desc": "Each drawing holds 2 frames (12 per second). The classic hand-made rhythm.",
+  "piece": "Animate on twos: each drawing held 2 frames at 24 fps, 12 drawings per second. In code, use steps(duration*12).",
+  "numbers": [
+    {
+      "v": "12 drawings per second",
+      "src": "Sakugabooru glossary, Wikipedia on Spider-Verse",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "steps(duration*12) in GSAP",
+      "src": "GSAP SteppedEase docs",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Hand-drawn walk",
+      "ref": "Sakugabooru"
+    },
+    {
+      "label": "Stepped bounce",
+      "ref": "Animation Obsessive"
+    },
+    {
+      "label": "Twos and ones",
+      "ref": "Spider-Man: Into the Spider-Verse"
+    }
+  ],
+  "preview": {
+    "kind": "enter",
+    "params": {
+      "kind": "steps",
+      "ms": 1000,
+      "steps": 12,
+      "from": 0
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "",
+  "goes": [
+    "pencil-boil",
+    "anime-limited",
+    "spider-verse-mixed",
+    "stop-motion"
+  ],
+  "clashes": {}
+}

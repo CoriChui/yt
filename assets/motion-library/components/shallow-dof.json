@@ -1,0 +1,52 @@
+{
+  "id": "shallow-dof",
+  "cat": "lens",
+  "name": "Shallow depth of field",
+  "desc": "Only a thin slice is sharp. Everything else melts.",
+  "piece": "Shallow depth of field, low f-number, subject close to the lens, background blurred 8 to 12 px at 1080p.",
+  "numbers": [
+    {
+      "v": "depth falls with lower f-number, bigger sensor, closer subject",
+      "src": "StudioBinder depth of field",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "background blur 8 to 12 px at 1080p",
+      "src": "report starting value",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Thin focus plane",
+      "ref": "StudioBinder depth of field"
+    },
+    {
+      "label": "Stop-motion tabletop",
+      "ref": "Scott Daros"
+    },
+    {
+      "label": "Portrait melt",
+      "ref": "Runway camera terms"
+    }
+  ],
+  "preview": {
+    "kind": "focus",
+    "params": {
+      "from": 0.3,
+      "to": 0.3,
+      "blurPx": 10,
+      "seconds": 2
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "",
+  "goes": [
+    "rack-focus",
+    "85mm-portrait",
+    "stop-motion"
+  ],
+  "clashes": {
+    "35mm": "Deep focus and shallow focus contradict."
+  }
+}

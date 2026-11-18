@@ -1,0 +1,46 @@
+{
+  "id": "container-transform",
+  "cat": "transition",
+  "name": "Container transform",
+  "desc": "A small element grows into the next screen. The most expressive Material pattern.",
+  "piece": "Container transform: 300 ms in, 250 ms out, curve cubic-bezier(0.4, 0, 0.2, 1), the element becomes the next view.",
+  "numbers": [
+    {
+      "v": "300 ms in and 250 ms out",
+      "src": "Material Components Android Motion",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "cubic-bezier(0.4, 0, 0.2, 1)",
+      "src": "Material Components Android Motion",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Card to detail",
+      "ref": "Material 3 transition patterns"
+    },
+    {
+      "label": "Shared axis view transition",
+      "ref": "Chrome View Transitions docs"
+    },
+    {
+      "label": "List to page",
+      "ref": "Material 3"
+    }
+  ],
+  "preview": {
+    "kind": "transition",
+    "params": {
+      "kind": "morph",
+      "frames": 8
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "",
+  "goes": [
+    "spring-pop"
+  ],
+  "clashes": {}
+}

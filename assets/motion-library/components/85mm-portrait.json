@@ -1,0 +1,49 @@
+{
+  "id": "85mm-portrait",
+  "cat": "lens",
+  "name": "85 mm portrait",
+  "desc": "A longer lens that flatters a single subject and softens the background.",
+  "piece": "85 mm lens look, vertical field of view 16.1 degrees on full frame, compressed space, soft background.",
+  "numbers": [
+    {
+      "v": "vertical field of view 16.1 degrees (full frame), 13.2 (three.js 16:9)",
+      "src": "computed from fov = 2*atan(0.5*film/f)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "telephoto generally above 70 mm",
+      "src": "StudioBinder lenses",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Portrait look",
+      "ref": "StudioBinder focal length"
+    },
+    {
+      "label": "Close detail",
+      "ref": "StudioBinder"
+    },
+    {
+      "label": "Product close-up",
+      "ref": "Runway camera terms"
+    }
+  ],
+  "preview": {
+    "kind": "focus",
+    "params": {
+      "from": 0.2,
+      "to": 0.2,
+      "blurPx": 6,
+      "seconds": 2
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "",
+  "goes": [
+    "orbit-arc",
+    "shallow-dof"
+  ],
+  "clashes": {}
+}

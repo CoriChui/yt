@@ -1,0 +1,41 @@
+{
+  "id": "pulse-emphasis",
+  "cat": "animation",
+  "name": "Pulse",
+  "desc": "A short grow and settle to point at one thing.",
+  "piece": "Pulse 100 to 108 to 100 percent over 12 to 18 frames, once.",
+  "numbers": [
+    {
+      "v": "100 to 108 to 100 percent over 12 to 18 frames",
+      "src": "report starting value",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Attention pulse",
+      "ref": "Animista attention seekers"
+    },
+    {
+      "label": "Heartbeat",
+      "ref": "animate.css heartBeat"
+    },
+    {
+      "label": "Ping",
+      "ref": "Animista pulsate"
+    }
+  ],
+  "preview": {
+    "kind": "enter",
+    "params": {
+      "kind": "pulse",
+      "ms": 400,
+      "from": 100,
+      "overshoot": 8
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Looped pulses are idle motion. Play it once.",
+  "goes": [],
+  "clashes": {}
+}

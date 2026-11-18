@@ -1,0 +1,45 @@
+{
+  "id": "teal-orange",
+  "cat": "light-grade",
+  "name": "Teal and orange",
+  "desc": "Skin stays warm orange, the background is pushed toward teal.",
+  "piece": "Teal and orange grade: skin on the skin tone line near 11 o'clock on the vectorscope, background pushed to the complement.",
+  "numbers": [
+    {
+      "v": "skin tone line near 11 o'clock",
+      "src": "DFI Rentals",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Why films look orange and teal",
+      "ref": "DFI Rentals"
+    },
+    {
+      "label": "Colour grading tutorial",
+      "ref": "Frame.io blog"
+    },
+    {
+      "label": "Complement split",
+      "ref": "Resolve grading guides"
+    }
+  ],
+  "preview": {
+    "kind": "grade",
+    "params": {
+      "saturation": 1.2,
+      "contrast": 1.15,
+      "tint": "#1d8f9a",
+      "grain": 0.05,
+      "vignette": 0.2,
+      "halation": 0
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "A grade change is a backdrop change: owner call. No wheel values were found.",
+  "goes": [],
+  "clashes": {
+    "mono-accent": "Two palettes in one grade."
+  }
+}

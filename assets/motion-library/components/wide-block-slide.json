@@ -1,0 +1,44 @@
+{
+  "id": "wide-block-slide",
+  "cat": "type",
+  "name": "Wide block slide",
+  "desc": "A wide heavy word slides in as one block. A stacked layout reveals line by line.",
+  "piece": "A wide heavy word slides in as one block; stacked text reveals one line at a time, 6 to 10 frames between lines.",
+  "numbers": [
+    {
+      "v": "per-line stagger 6 to 10 frames",
+      "src": "report starting value",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Motion from the design",
+      "ref": "School of Motion type rules"
+    },
+    {
+      "label": "Stacked reveal",
+      "ref": "School of Motion"
+    },
+    {
+      "label": "Block slide",
+      "ref": "Behance"
+    }
+  ],
+  "preview": {
+    "kind": "type",
+    "params": {
+      "text": "BLOCK",
+      "weight": 900,
+      "tracking": 0,
+      "reveal": "slide"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "",
+  "goes": [
+    "big-grotesk",
+    "flat-stage"
+  ],
+  "clashes": {}
+}

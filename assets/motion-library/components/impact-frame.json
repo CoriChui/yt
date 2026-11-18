@@ -1,0 +1,50 @@
+{
+  "id": "impact-frame",
+  "cat": "animation",
+  "name": "Impact frame",
+  "desc": "A flat, high-contrast drawing flashed for a moment on a hit.",
+  "piece": "Impact frame: a monochrome or colour-flipped drawing held for 1 to 2 frames at the hit.",
+  "numbers": [
+    {
+      "v": "1 to 2 frames",
+      "src": "report starting recipe",
+      "tag": "UNVERIFIED"
+    },
+    {
+      "v": "13,960 posts tagged impact_frames",
+      "src": "Sakugabooru tag list",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Hit flash",
+      "ref": "Sakugabooru glossary"
+    },
+    {
+      "label": "Anime impact",
+      "ref": "Sakugabooru"
+    },
+    {
+      "label": "Comic punch",
+      "ref": "Spider-Man: Into the Spider-Verse"
+    }
+  ],
+  "preview": {
+    "kind": "enter",
+    "params": {
+      "kind": "steps",
+      "ms": 200,
+      "steps": 2,
+      "from": 0
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "A flash. Check the flash limit and keep it to 1 or 2 frames.",
+  "goes": [
+    "anime-limited",
+    "impact-hit",
+    "crash-zoom"
+  ],
+  "clashes": {}
+}

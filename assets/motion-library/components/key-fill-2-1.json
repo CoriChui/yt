@@ -1,0 +1,58 @@
+{
+  "id": "key-fill-2-1",
+  "cat": "light-grade",
+  "name": "Key and fill 2:1",
+  "desc": "Soft, balanced light with a clear key. Realistic and calm.",
+  "piece": "Three-point light with key to fill about 2:1 (one stop), key at 45 degrees, fill at 50 to 75 percent of key, a rim light for separation.",
+  "numbers": [
+    {
+      "v": "2:1 is one stop",
+      "src": "StudioBinder lighting ratios",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "key angle 45 degrees most common, range 15 to 70",
+      "src": "StudioBinder three-point lighting",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "fill 25 to 45 percent for cinematic narrative",
+      "src": "StudioBinder three-point lighting",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Three-point setup",
+      "ref": "StudioBinder three-point lighting"
+    },
+    {
+      "label": "Rembrandt at 45 to 60 degrees",
+      "ref": "PhotoWorkout"
+    },
+    {
+      "label": "Corporate 1.5:1",
+      "ref": "StudioBinder"
+    }
+  ],
+  "preview": {
+    "kind": "grade",
+    "params": {
+      "saturation": 1,
+      "contrast": 1.05,
+      "tint": null,
+      "grain": 0,
+      "vignette": 0.2,
+      "halation": 0
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "",
+  "goes": [
+    "85mm-portrait",
+    "shallow-dof"
+  ],
+  "clashes": {
+    "noir-8-1": "Two different light ratios."
+  }
+}

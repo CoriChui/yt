@@ -1,0 +1,44 @@
+{
+  "id": "serif-caps",
+  "cat": "type",
+  "name": "Display serif caps",
+  "desc": "A display serif in capitals, often paired with a condensed sans.",
+  "piece": "Display serif in all caps with wide tracking, paired with an all-caps condensed sans for small lines.",
+  "numbers": [
+    {
+      "v": "pairing seen in recent motion entries",
+      "src": "Fonts In Use, Granado animated film",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animated film credits",
+      "ref": "Granado, Fonts In Use"
+    },
+    {
+      "label": "Title sequence pairing",
+      "ref": "Fonts In Use title tags"
+    },
+    {
+      "label": "Deco caps",
+      "ref": "Art Deco, Aesthetics Wiki"
+    }
+  ],
+  "preview": {
+    "kind": "type",
+    "params": {
+      "text": "TITLE",
+      "weight": 600,
+      "tracking": 8,
+      "reveal": "static",
+      "serif": true
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "",
+  "goes": [
+    "dissolve"
+  ],
+  "clashes": {}
+}

@@ -1,0 +1,46 @@
+{
+  "id": "whip-pan",
+  "cat": "camera",
+  "name": "Whip pan",
+  "desc": "Camera snaps sideways so fast the frame smears into streaks. Hides a cut.",
+  "piece": "Whip pan in 4 to 7 frames at 24 fps with heavy directional blur, fast start, hard stop, cut at the blur peak.",
+  "numbers": [
+    {
+      "v": "4 to 7 frames (0.15 to 0.3 s)",
+      "src": "report starting value, StudioBinder",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Jump between rooms",
+      "ref": "StudioBinder whip pan"
+    },
+    {
+      "label": "Hidden cut",
+      "ref": "StudioBinder"
+    },
+    {
+      "label": "Flashback or place change",
+      "ref": "StudioBinder"
+    }
+  ],
+  "preview": {
+    "kind": "camera",
+    "params": {
+      "move": "whip",
+      "seconds": 0.25,
+      "ease": "inout",
+      "amount": 100
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Counts against the transition budget.",
+  "goes": [
+    "motion-blur",
+    "whoosh"
+  ],
+  "clashes": {
+    "hard-cut": "The whip is the cut. Pick one."
+  }
+}

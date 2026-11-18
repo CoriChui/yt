@@ -1,0 +1,43 @@
+{
+  "id": "crane-up",
+  "cat": "camera",
+  "name": "Crane up",
+  "desc": "Camera rises to reveal. Good for endings.",
+  "piece": "Crane up over 3 to 8 seconds, ease in-out, camera rises and tilts down to keep the subject framed.",
+  "numbers": [
+    {
+      "v": "3 to 8 s",
+      "src": "report starting value",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Rising reveal",
+      "ref": "StudioBinder crane shots"
+    },
+    {
+      "label": "Ending shot",
+      "ref": "Runway camera terms"
+    },
+    {
+      "label": "Wide finish",
+      "ref": "StudioBinder"
+    }
+  ],
+  "preview": {
+    "kind": "camera",
+    "params": {
+      "move": "crane",
+      "seconds": 5,
+      "ease": "inout",
+      "amount": 20
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "",
+  "goes": [
+    "24mm-wide"
+  ],
+  "clashes": {}
+}

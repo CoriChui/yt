@@ -1,0 +1,48 @@
+{
+  "id": "pastel-lift",
+  "cat": "light-grade",
+  "name": "Pastel lift",
+  "desc": "Lifted blacks and soft colour. Light and friendly.",
+  "piece": "Pastel grade: lift the blacks, saturation at 50 to 70 percent.",
+  "numbers": [
+    {
+      "v": "saturation 50 to 70 percent",
+      "src": "report unverified preset",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Soft explainer",
+      "ref": "Kurzgesagt-like flat vector"
+    },
+    {
+      "label": "Lo-fi look",
+      "ref": "Lo-fi Art, Aesthetics Wiki"
+    },
+    {
+      "label": "Dreamy light",
+      "ref": "Dreamcore, Aesthetics Wiki"
+    }
+  ],
+  "preview": {
+    "kind": "grade",
+    "params": {
+      "saturation": 0.6,
+      "contrast": 0.85,
+      "tint": "#f5d9e6",
+      "grain": 0,
+      "vignette": 0,
+      "halation": 0.1
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "A grade change is a backdrop change: owner call.",
+  "goes": [
+    "risograph"
+  ],
+  "clashes": {
+    "bleach-bypass": "Opposite looks: crushed and lifted.",
+    "noir-8-1": "Opposite moods."
+  }
+}

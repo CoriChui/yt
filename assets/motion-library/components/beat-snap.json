@@ -1,0 +1,52 @@
+{
+  "id": "beat-snap",
+  "cat": "sound",
+  "name": "Cuts on the beat",
+  "desc": "Cuts land on a beat grid worked out in seconds, then snapped to the nearest frame.",
+  "piece": "Cut on the beat: frames per beat is fps times 60 divided by BPM, 12 frames at 120 BPM and 24 fps, snapped to whole frames from a beat grid in seconds.",
+  "numbers": [
+    {
+      "v": "12 frames per beat at 120 BPM and 24 fps",
+      "src": "arithmetic: fps*60/BPM",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "11.25 frames per beat at 128 BPM and 24 fps, so it drifts",
+      "src": "arithmetic: fps*60/BPM",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Beat grid",
+      "ref": "librosa beat tracking"
+    },
+    {
+      "label": "Music-synced edit",
+      "ref": "Pixflow"
+    },
+    {
+      "label": "Sound last",
+      "ref": "owner reference video 3"
+    }
+  ],
+  "preview": {
+    "kind": "sound",
+    "params": {
+      "shape": "tone",
+      "cues": [
+        0.5,
+        1,
+        1.5,
+        2
+      ],
+      "db": -18
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Music sits under the voice only where the video's music plan puts it.",
+  "goes": [
+    "hard-cut"
+  ],
+  "clashes": {}
+}

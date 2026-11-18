@@ -1,0 +1,50 @@
+{
+  "id": "chromatic-split",
+  "cat": "light-grade",
+  "name": "Chromatic split",
+  "desc": "Red and blue channels slip apart for a few frames.",
+  "piece": "RGB channel split of 2 to 10 px for 2 to 8 frames on the hit, then back to zero.",
+  "numbers": [
+    {
+      "v": "2 to 10 px for 2 to 8 frames",
+      "src": "report starting value",
+      "tag": "UNVERIFIED"
+    },
+    {
+      "v": "aberration 0.03 in the VHS shader",
+      "src": "Godot VHS and CRT shader",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Glitch hit",
+      "ref": "Glitchcore, Aesthetics Wiki"
+    },
+    {
+      "label": "Tape fringe",
+      "ref": "Godot Shaders"
+    },
+    {
+      "label": "RGB split in editors",
+      "ref": "PremiumBeat"
+    }
+  ],
+  "preview": {
+    "kind": "grade",
+    "params": {
+      "saturation": 1.2,
+      "contrast": 1.2,
+      "tint": "#ff00aa",
+      "grain": 0.2,
+      "vignette": 0,
+      "halation": 0.2
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Flicker can break the flash limit. Short and rare.",
+  "goes": [
+    "vhs-crt"
+  ],
+  "clashes": {}
+}

@@ -1,0 +1,48 @@
+{
+  "id": "mask-wipe",
+  "cat": "transition",
+  "name": "Mask wipe",
+  "desc": "A shape or an object in frame wipes across and reveals the next shot.",
+  "piece": "An in-frame shape wipes left to right over 18 to 30 frames and reveals the next shot.",
+  "numbers": [
+    {
+      "v": "18 to 30 frames",
+      "src": "report starting value",
+      "tag": "UNVERIFIED"
+    },
+    {
+      "v": "wipes 0.3 to 0.8 s",
+      "src": "Editframe",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Object wipe",
+      "ref": "Art of the Title"
+    },
+    {
+      "label": "Type wipe",
+      "ref": "Behance"
+    },
+    {
+      "label": "Wipe types",
+      "ref": "StudioBinder transitions"
+    }
+  ],
+  "preview": {
+    "kind": "transition",
+    "params": {
+      "kind": "wipe",
+      "frames": 24
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Counts against the transition budget.",
+  "goes": [
+    "swiss-kinetic",
+    "whoosh",
+    "match-cut"
+  ],
+  "clashes": {}
+}

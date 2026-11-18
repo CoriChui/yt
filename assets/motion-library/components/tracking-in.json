@@ -1,0 +1,43 @@
+{
+  "id": "tracking-in",
+  "cat": "type",
+  "name": "Tracking in",
+  "desc": "Letters start spread wide and pull together as they appear.",
+  "piece": "Text tracks in from wide letter-spacing to normal over 0.5 to 0.7 seconds with ease-out-cubic.",
+  "numbers": [
+    {
+      "v": "text animations default 0.7 s easeOutCubic",
+      "src": "Animista text defaults",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Tracking-in text",
+      "ref": "Animista text"
+    },
+    {
+      "label": "Title reveal",
+      "ref": "Animista"
+    },
+    {
+      "label": "Focus-in text",
+      "ref": "Animista"
+    }
+  ],
+  "preview": {
+    "kind": "type",
+    "params": {
+      "text": "IN",
+      "weight": 700,
+      "tracking": 30,
+      "reveal": "scale"
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "The owner's reference video 3 favours words sliding up over letters fading in. Keep this to scale only, no letter fades.",
+  "goes": [],
+  "clashes": {
+    "word-slide-up": "Two ways to reveal the same words."
+  }
+}

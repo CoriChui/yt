@@ -1,0 +1,51 @@
+{
+  "id": "whoosh",
+  "cat": "sound",
+  "name": "Soft whoosh",
+  "desc": "Air movement under a camera move or a wipe.",
+  "piece": "A soft whoosh under the move, leading it slightly and peaking in the middle, 12 dB under the voice.",
+  "numbers": [
+    {
+      "v": "at most 8 cues in any minute",
+      "src": "channel rules",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "12 dB under the voice",
+      "src": "channel rules",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Whip pan",
+      "ref": "Epidemic Sound"
+    },
+    {
+      "label": "Wipe",
+      "ref": "Epidemic Sound"
+    },
+    {
+      "label": "Overused whooshes dull",
+      "ref": "Pixflow cinematic whoosh guide"
+    }
+  ],
+  "preview": {
+    "kind": "sound",
+    "params": {
+      "shape": "whoosh",
+      "cues": [
+        0.6
+      ],
+      "db": -12
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Never on boxes or text appearing.",
+  "goes": [
+    "whip-pan",
+    "mask-wipe",
+    "zoom-through"
+  ],
+  "clashes": {}
+}

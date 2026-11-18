@@ -1,0 +1,56 @@
+{
+  "id": "flat-stage",
+  "cat": "style",
+  "name": "Flat stage",
+  "desc": "The channel look. Flat #101010 stage, one backdrop for the whole video, 0 to 3 words, holds stay perfectly still.",
+  "piece": "Flat #101010 stage, one backdrop for the whole video, at most 3 words on screen, holds stay perfectly still, hard cuts.",
+  "numbers": [
+    {
+      "v": "0 to 3 words",
+      "src": "channel rules",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "3 transitions per video",
+      "src": "channel rules",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Card beat",
+      "ref": "this channel, first video"
+    },
+    {
+      "label": "Quote beat",
+      "ref": "this channel, first video"
+    },
+    {
+      "label": "Deck beat",
+      "ref": "this channel, first video"
+    }
+  ],
+  "preview": {
+    "kind": "swatch",
+    "params": {
+      "colors": [
+        "#101010",
+        "#f2f2f2",
+        "#7a7a7a"
+      ],
+      "pattern": "bars"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "This is the channel look.",
+  "goes": [
+    "hard-cut",
+    "spring-pop",
+    "big-grotesk",
+    "hold-still"
+  ],
+  "clashes": {
+    "risograph": "The channel stage is one flat dark backdrop."
+  },
+  "house": true
+}
