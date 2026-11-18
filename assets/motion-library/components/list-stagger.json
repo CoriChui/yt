@@ -3,7 +3,7 @@
   "cat": "animation",
   "scope": "both",
   "name": "List stagger",
-  "desc": "Items of a list arrive one after another with a small gap.",
+  "desc": "Items of a list arrive one after another with a small gap. Radial order (items start by distance from a point) is a flourish: use it only when the grid is the one idea.",
   "piece": "List items enter 40 to 80 ms apart, total stagger capped near 500 ms.",
   "numbers": [
     {
@@ -20,6 +20,26 @@
       "v": "60 ms for five items",
       "src": "another UX source",
       "tag": "CONVENTION"
+    },
+    {
+      "v": "radial order: GSAP stagger takes from (\"center\", \"edges\", \"start\", \"random\"), grid (\"auto\" or [rows, columns]), each or amount, and ease",
+      "src": "GSAP stagger docs",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "radial order gap per item: start at 30 to 50 ms (sources disagree: 20 to 50, 30 to 80, 50, 100 ms)",
+      "src": "research pass",
+      "tag": "OPINION"
+    },
+    {
+      "v": "overlap: offset each level about 2 to 4 frames at 24 fps",
+      "src": "a skills site, non-academic",
+      "tag": "UNVERIFIED"
+    },
+    {
+      "v": "overlap: the next move starts before the last one settles, in chain order (arm, then hand, then stick)",
+      "src": "School of Motion follow-through article (the idea, not the numbers)",
+      "tag": "MEASURED"
     }
   ],
   "examples": [
@@ -34,6 +54,14 @@
     {
       "label": "Stagger principle",
       "ref": "Willenskomer UX in Motion"
+    },
+    {
+      "label": "Radial wave over a grid",
+      "ref": "youtube.com/watch?v=UZkABX0WM_k"
+    },
+    {
+      "label": "Overlapping keyframes",
+      "ref": "youtube.com/watch?v=jp-XjJGxXHg"
     }
   ],
   "preview": {
@@ -50,5 +78,9 @@
   "goes": [
     "fade-up"
   ],
-  "clashes": {}
+  "clashes": {},
+  "variants": [
+    "Radial order",
+    "Overlap"
+  ]
 }

@@ -3,7 +3,7 @@
   "cat": "animation",
   "scope": "both",
   "name": "Emphasized decelerate",
-  "desc": "Material enter curve: fast start, long soft landing. For things that arrive on screen. The legacy system, no longer maintained. It also works as a smooth camera ease: use the same curve for camera moves.",
+  "desc": "Material enter curve: fast start, long soft landing. For things that arrive on screen. The legacy system, no longer maintained. It also works as a smooth camera ease: use the same curve for camera moves. For a sharper snap then settle, use easeOutExpo.",
   "piece": "Enter with cubic-bezier(0.05, 0.7, 0.1, 1.0) over 400 ms.",
   "numbers": [
     {
@@ -20,6 +20,31 @@
       "v": "as a camera ease preset; no camera values published",
       "src": "easing and graph editor tutorials, titles only",
       "tag": "UNVERIFIED"
+    },
+    {
+      "v": "easeOutExpo cubic-bezier(0.16, 1, 0.3, 1)",
+      "src": "easings.net",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "easeInOutExpo cubic-bezier(0.87, 0, 0.13, 1)",
+      "src": "easings.net",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "easeOutCubic cubic-bezier(0.33, 1, 0.68, 1)",
+      "src": "easings.net",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "easeInOutCubic cubic-bezier(0.65, 0, 0.35, 1)",
+      "src": "easings.net",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "easeOutQuart cubic-bezier(0.25, 1, 0.5, 1)",
+      "src": "easings.net",
+      "tag": "MEASURED"
     }
   ],
   "examples": [
@@ -30,6 +55,18 @@
     {
       "label": "Smooth camera ease",
       "ref": "youtube.com/watch?v=in_ECz4N2uI"
+    },
+    {
+      "label": "Speed graphs you need to know",
+      "ref": "youtube.com/watch?v=tpZTiA8syhI"
+    },
+    {
+      "label": "Speed graph tip",
+      "ref": "youtube.com/watch?v=F81ZRAuYoh8"
+    },
+    {
+      "label": "Keyframe easing",
+      "ref": "youtube.com/watch?v=B_GlodEvrus"
     }
   ],
   "preview": {

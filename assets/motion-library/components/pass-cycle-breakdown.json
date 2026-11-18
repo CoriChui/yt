@@ -1,0 +1,57 @@
+{
+  "id": "pass-cycle-breakdown",
+  "cat": "transition",
+  "scope": "both",
+  "name": "Pass cycle breakdown",
+  "desc": "The same locked shot in stages, each replacing the last: plain plate, rough pass, finished. In a devlog: the raw recording, then the overlays, then the final. House rule: camera and framing stay identical between stages, or it looks like a mistake; a hard cut changes the stage.",
+  "piece": "One locked shot shown in three stages, plain plate, rough pass, finished, each replacing the last on a hard cut with identical framing.",
+  "numbers": [
+    {
+      "v": "stage change: hard cut by default",
+      "src": "house rule: a hard cut is the default",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "3 to 4 stages",
+      "src": "research pass",
+      "tag": "OPINION"
+    },
+    {
+      "v": "timing per stage",
+      "src": "none found",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "VFX breakdown short",
+      "ref": "youtube.com/watch?v=z3SOKyD_XnE"
+    },
+    {
+      "label": "Breakdown short",
+      "ref": "youtube.com/watch?v=He8ygoao1zU"
+    },
+    {
+      "label": "Before and after breakdown",
+      "ref": "youtube.com/watch?v=DaXGNKfKZGw"
+    },
+    {
+      "label": "Pass breakdown",
+      "ref": "youtube.com/watch?v=Uv5rVlZ7crY"
+    }
+  ],
+  "preview": {
+    "kind": "transition",
+    "params": {
+      "kind": "cut",
+      "frames": 1
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Hard cut, locked framing.",
+  "goes": [
+    "hard-cut",
+    "before-after-split"
+  ],
+  "clashes": {}
+}

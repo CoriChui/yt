@@ -3,7 +3,7 @@
   "cat": "animation",
   "scope": "scene",
   "name": "Map region fill",
-  "desc": "A country or region fills with colour by a wipe, and its border gets a thin glow. Shows a takeover or an expansion. House rule: the muted documentary palette, not neon, and a low glow.",
+  "desc": "A country or region fills with colour by a wipe, and its border gets a thin glow. Shows a takeover or an expansion. House rule: the muted documentary palette, not neon, and a low glow. Value ramp: the fill colour follows a value year by year, like a choropleth timeline; it needs real data.",
   "piece": "Region fills with a flat muted colour by a wipe over 2 s, its border a 1 px stroke with a faint low glow.",
   "numbers": [
     {
@@ -20,6 +20,16 @@
       "v": "fill style: wipe, not fade; no timing",
       "src": "Map Studio Lab description, no number",
       "tag": "UNVERIFIED"
+    },
+    {
+      "v": "value ramp timing",
+      "src": "no number published",
+      "tag": "UNVERIFIED"
+    },
+    {
+      "v": "value ramp: one hue from light to dark",
+      "src": "choropleth practice",
+      "tag": "CONVENTION"
     }
   ],
   "examples": [
@@ -34,6 +44,10 @@
     {
       "label": "Map fill",
       "ref": "youtube.com/watch?v=gOOlWSATIJU"
+    },
+    {
+      "label": "Choropleth timeline",
+      "ref": "youtube.com/watch?v=ghEI2DvUboM"
     }
   ],
   "preview": {
@@ -49,5 +63,8 @@
     "route-follow",
     "map-earth-zoom"
   ],
-  "clashes": {}
+  "clashes": {},
+  "variants": [
+    "Value ramp"
+  ]
 }

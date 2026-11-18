@@ -1,0 +1,44 @@
+{
+  "id": "light-sweep-shine",
+  "cat": "animation",
+  "scope": "scene",
+  "name": "Light sweep shine",
+  "desc": "One soft diagonal band of light crosses a logo or a word once. House rule: a stock corporate look and a risk for tasteful, not AI-looking; once a video at most, on one hero object, never on screen recordings.",
+  "piece": "One soft diagonal band of light crosses the hero word once, left to right, then the word holds still.",
+  "numbers": [
+    {
+      "v": "move it by animating the sweep centre across the layer",
+      "src": "PremiumBeat CC Light Sweep tutorial",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "controls that matter: direction (angle), cone width in px, falloff distance, intensity; no defaults given",
+      "src": "Boris FX BCC Light Sweep docs",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "defaults and a good band width",
+      "src": "none found",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Light sweep on a logo",
+      "ref": "youtube.com/watch?v=Puw5CjH3Aqc"
+    }
+  ],
+  "preview": {
+    "kind": "transition",
+    "params": {
+      "kind": "leak",
+      "frames": 18
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Stock corporate look: once a video at most, one hero object.",
+  "goes": [
+    "glossy-3d-title"
+  ],
+  "clashes": {}
+}

@@ -3,19 +3,33 @@
   "cat": "transition",
   "scope": "scene",
   "name": "Grid reveal",
-  "desc": "The next shot opens tile by tile across a grid, each tile starting a frame or two after its neighbour.",
+  "desc": "The next shot opens tile by tile across a grid, each tile starting a frame or two after its neighbour. Radial order (items start by distance from a point) is a flourish: use it only when the grid is the one idea.",
   "piece": "A grid of tiles opens onto the next shot, 1 to 3 frames of stagger.",
   "numbers": [
     {
       "v": "1 to 3 frames of stagger",
       "src": "research report starting values",
       "tag": "UNVERIFIED"
+    },
+    {
+      "v": "radial order: GSAP stagger takes from (\"center\", \"edges\", \"start\", \"random\"), grid (\"auto\" or [rows, columns]), each or amount, and ease",
+      "src": "GSAP stagger docs",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "radial order gap per item: start at 30 to 50 ms (sources disagree: 20 to 50, 30 to 80, 50, 100 ms)",
+      "src": "research pass",
+      "tag": "OPINION"
     }
   ],
   "examples": [
     {
       "label": "Grid reveal",
       "ref": "research report, motion-design transitions"
+    },
+    {
+      "label": "Radial wave over a grid",
+      "ref": "youtube.com/watch?v=UZkABX0WM_k"
     }
   ],
   "preview": {
@@ -28,5 +42,8 @@
   "rule": "warn",
   "ruleNote": "Hard cut is the default. A transition needs a cause (what became what) and counts against the video's transition budget.",
   "goes": [],
-  "clashes": {}
+  "clashes": {},
+  "variants": [
+    "Radial order"
+  ]
 }
