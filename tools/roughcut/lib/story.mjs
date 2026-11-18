@@ -20,12 +20,13 @@ export const PEAKS = ['reveal', 'fail', 'twist', 'difference', 'joke', 'quote'];
 export const STORY_RULES = [
   'story-missing', 'bad-field', 'untagged', 'artifact-share', 'artifact-first', 'built-first', 'artifact-last', 'end-card',
   'ends-on-artifact', 'length', 'goal-early', 'peaks', 'status-line', 'connectives', 'number-without-picture',
-  'plain-footage-narration', 'explain-designed', 'reading-time', 'hook-phrase', 'promise-first', 'ending-phrase', 'long-sentence', 'reading-level', 'voice-stock',
+  'plain-footage-narration', 'explain-designed', 'reading-time', 'hook-phrase', 'promise-first', 'ending-phrase', 'long-sentence', 'reading-level', 'voice-stock', 'speech-opening',
 ];
 
 import { fmtTimeline } from './timeline.mjs';
 import { countWords, readingSec } from '../../core/lib/reading.mjs';
 import { lineProblems } from '../../packaging/lib/check.mjs';
+import { openingProblems } from '../../core/lib/speech.mjs';
 
 // fx keys that point at something on screen (a push-in, spotlight, chip or annotation)
 const POINTING_FX = ['zoom', 'isolate', 'target', 'lit', 'chips', 'spotlight', 'annotate', 'annotations'];
@@ -206,7 +207,7 @@ const mmss = fmtTimeline;
 export function storyOptions(config) {
   const skip = new Set((config.story?.voiceStockSkip ?? []).map((p) => p.toLowerCase()));
   const stockPhrases = (config.packaging?.stockPhrases ?? []).filter((p) => !skip.has(p.toLowerCase()));
-  return { ...config.story, stockPhrases };
+  return { ...config.story, stockPhrases, speech: config.speech };
 }
 
 /** Which of the phrases a text holds: case-insensitive, on word edges, with ' and ’ alike. Returns them as written in the list. */
@@ -217,7 +218,7 @@ export function phraseHits(text, phrases) {
 const pct = (x) => Math.round(x * 10) / 10;
 
 /** Checks the story of a cut list. Returns { stats, findings }; each finding is { rule, level, beats: [{n, start, label}], detail }. */
-export function analyzeStory(cut, { thresholds = {}, connectives = [], starts = null, numberAllow = [], shownText = {}, readText = {}, hookPhrases = [], endingPhrases = [], stockPhrases = [] } = {}) {
+export function analyzeStory(cut, { thresholds = {}, connectives = [], starts = null, numberAllow = [], shownText = {}, readText = {}, hookPhrases = [], endingPhrases = [], stockPhrases = [], speech = null } = {}) {
   const allowRes = numberAllowRes(numberAllow);
   const story = cut.story ?? {};
   const T = { ...thresholds, ...(story.thresholds ?? {}) };
@@ -355,6 +356,22 @@ export function analyzeStory(cut, { thresholds = {}, connectives = [], starts = 
   for (const b of bs) {
     if (b.start >= T.hookPhraseSec) continue;
     for (const p of phraseHits(b.voice, hookPhrases)) add('hook-phrase', 'warn', `"${p}" at ${mmss(b.start)} in the opening; cut it and start on the result (R15)`, [b]);
+  }
+
+  // 14b speech-opening: the channel speech format on the first seconds (channels/<id>/voice.md). Off without speech.opening.
+  if (speech?.opening) {
+    const win = speech.opening.windowSec;
+    const inside = bs.filter((b) => b.start < win && (b.voice ?? '').trim());
+    inside.forEach((b, i) => {
+      const share = b.len > 0 ? Math.min(1, (win - b.start) / b.len) : 1;
+      const words = Math.round(spokenWords(b.voice) * share);
+      // only the first sentence of the opening is the "first sentence"
+      for (const p of openingProblems(b.voice, speech.opening, { words })) if (i === 0 || p.id !== 'question-first') add('speech-opening', 'error', `${p.id} at ${mmss(b.start)}: ${p.detail}`, [b]);
+    });
+    // the word limit is for the whole window, not for one beat
+    const total = inside.reduce((a, b) => a + Math.round(spokenWords(b.voice) * (b.len > 0 ? Math.min(1, (win - b.start) / b.len) : 1)), 0);
+    const max = Math.floor((speech.opening.hookWpmMax * win) / 60);
+    if (inside.length > 1 && total > max) add('speech-opening', 'error', `too-many-words across the first ${win} s: ${total} words, at most ${max} fit at ${speech.opening.hookWpmMax} words a minute; cut ${total - max}`, inside);
   }
 
   // 15 ending-phrase (R149): ending words tell viewers to leave, so they wait for the last story beat

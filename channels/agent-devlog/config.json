@@ -17,5 +17,49 @@
       "ranks": "~/Movies/yt/channels/agent-devlog/measure-ranks.jsonl"
     },
     "quota": 5000
+  },
+  "speech": {
+    "opening": {
+      "windowSec": 20,
+      "hookWpmMax": 200,
+      "greetings": [
+        "hey guys",
+        "hey everyone",
+        "hey there",
+        "hi everyone",
+        "hi guys",
+        "hello",
+        "welcome",
+        "what's up",
+        "good morning"
+      ],
+      "bannedPhrases": [
+        "in this video",
+        "in today's video",
+        "without further ado",
+        "it's worth noting",
+        "and honestly?",
+        "the result?",
+        "let's get started",
+        "smash that like",
+        "like and subscribe"
+      ],
+      "bannedPatterns": [
+        "\\bit['’]s not [^.,;!?]{1,40}, it['’]s\\b"
+      ],
+      "reactionWords": [
+        "bro",
+        "wait",
+        "whoa"
+      ]
+    },
+    "why": {
+      "greetings": "report rules 2 and 3: no hello, subscribe, sponsor or welcome in the first 20 s; none of the three niche breakouts greeted in 120 s, 3 of the bottom 7 did within 20 s",
+      "question-first": "report rule 2: no first sentence was a question in 24 openings from 9 creators",
+      "bannedPhrases": "report rules 2 and 15: 'in this video' and the phrases forum complaints name as the sound of an AI-written script",
+      "reactionWords": "report rule 13: median zero in the top openings; the 3.1x and 0.4x niche videos burst into them after the claim",
+      "hookWpmMax": "report rule 11: the top of the 170 to 200 words a minute hook pace (voice-only median 174 words in 60 s, speaking pace about 200); the rest of the video keeps the channel pace",
+      "windowSec": "the 0:20 opening the shared rules already hold"
+    }
   }
 }

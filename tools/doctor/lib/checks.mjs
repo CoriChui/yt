@@ -5,7 +5,8 @@ import { existsSync } from 'node:fs'
 import { dirname, join, sep } from 'node:path'
 import { DEFAULT_CHANNEL, scoutDataFor } from '../../core/lib/channel.mjs'
 import { draftVoiceProblems } from '../../core/lib/draft-voice.mjs'
-import { hasRulesImport } from '../../channel/lib/link.mjs'
+import { hasRulesImport, hasVoiceImport } from '../../channel/lib/link.mjs'
+import { FOUNDATION_ROOT } from '../../core/lib/foundation.mjs'
 import { findBannedWord } from '../../core/lib/text-rules.mjs'
 import { parseSources } from '../../audio/sfx.mjs'
 import { sfxDir, sfxLibrary } from '../../audio/lib/sfx.mjs'
@@ -110,6 +111,16 @@ export function checkChannelRulesImport(id, instructionsText) {
   if (instructionsText == null) return warn('channel-rules-import', 'the video folder has no instructions file', `yt channel link --apply <this folder> after it exists, so it imports ${rel}`)
   if (hasRulesImport(instructionsText, id)) return ok('channel-rules-import', `imports ${rel}`)
   return warn('channel-rules-import', `the instructions file does not import ${rel}`, 'run: yt channel link <this folder> to see the plan, then add --apply')
+}
+
+// A channel with a voice.md (its speech format) must have it imported by the video's instructions file.
+export function checkChannelVoiceImport(id, instructionsText, { exists = existsSync, foundationRoot = FOUNDATION_ROOT } = {}) {
+  if (!id) return warn('channel-voice-import', 'no channel resolved for this video', 'fix video.json (see the video.json check)')
+  const rel = `channels/${id}/voice.md`
+  if (!exists(join(foundationRoot, rel))) return ok('channel-voice-import', `the ${id} channel has no voice.md, nothing to import`)
+  if (instructionsText == null) return warn('channel-voice-import', 'the video folder has no instructions file', `yt channel link --apply <this folder> after it exists, so it imports ${rel}`)
+  if (hasVoiceImport(instructionsText, id)) return ok('channel-voice-import', `imports ${rel}`)
+  return warn('channel-voice-import', `the instructions file does not import ${rel}`, 'run: yt channel link <this folder> to see the plan, then add --apply')
 }
 
 export function checkBannedWord(repoDirs, gitGrep) {

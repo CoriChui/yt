@@ -73,6 +73,8 @@ before(async () => {
 function normalize(config, foundation) {
   const c = structuredClone(config)
   delete c.channel
+  // the channel voice work gives Agent Devlog its speech checks on purpose (channels/agent-devlog/config.json)
+  delete c.speech
   if (c.youtube) {
     delete c.youtube.projectQuota
     delete c.youtube.reserve
