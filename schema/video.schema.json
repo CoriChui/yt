@@ -51,7 +51,7 @@
     },
     "speech": {
       "type": "object",
-      "description": "The channel speech format as far as a script can decide it (channels/<id>/voice.md). Set per channel; a config with no speech.opening runs no opening-speech check. (`voice` is the voice booth section.)",
+      "description": "The channel speech checks as far as a script can decide them (channels/<id>/voice.md). All warnings, none refuse. Set per channel; a config with no speech.opening runs no opening-speech check. (`voice` is the voice booth section.)",
       "additionalProperties": false,
       "properties": {
         "opening": {
@@ -60,11 +60,14 @@
           "required": ["windowSec", "hookWpmMax"],
           "properties": {
             "windowSec": { "type": "number", "exclusiveMinimum": 0 },
+            "longSec": { "type": "number", "exclusiveMinimum": 0 },
             "hookWpmMax": { "type": "number", "exclusiveMinimum": 0 },
             "greetings": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+            "subscribePhrases": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+            "introPhrases": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+            "sponsorPhrases": { "type": "array", "items": { "type": "string", "minLength": 1 } },
             "bannedPhrases": { "type": "array", "items": { "type": "string", "minLength": 1 } },
-            "bannedPatterns": { "type": "array", "items": { "type": "string", "minLength": 1 } },
-            "reactionWords": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+            "bannedPatterns": { "type": "array", "items": { "type": "string", "minLength": 1 } }
           }
         },
         "why": { "type": "object" }

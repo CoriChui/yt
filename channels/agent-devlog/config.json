@@ -21,6 +21,7 @@
   "speech": {
     "opening": {
       "windowSec": 20,
+      "longSec": 45,
       "hookWpmMax": 200,
       "greetings": [
         "hey guys",
@@ -33,33 +34,48 @@
         "what's up",
         "good morning"
       ],
-      "bannedPhrases": [
+      "subscribePhrases": [
+        "like and subscribe",
+        "smash that like",
+        "hit the subscribe",
+        "don't forget to subscribe",
+        "subscribe to the channel",
+        "subscribe",
+        "hit the bell"
+      ],
+      "introPhrases": [
         "in this video",
-        "in today's video",
+        "in today's video"
+      ],
+      "sponsorPhrases": [
+        "sponsored by",
+        "our sponsor",
+        "today's sponsor",
+        "use my code",
+        "use code",
+        "discount code",
+        "brought to you by"
+      ],
+      "bannedPhrases": [
         "without further ado",
         "it's worth noting",
         "and honestly?",
         "the result?",
-        "let's get started",
-        "smash that like",
-        "like and subscribe"
+        "let's get started"
       ],
       "bannedPatterns": [
         "\\bit['’]s not [^.,;!?]{1,40}, it['’]s\\b"
-      ],
-      "reactionWords": [
-        "bro",
-        "wait",
-        "whoa"
       ]
     },
     "why": {
-      "greetings": "report rules 2 and 3: no hello, subscribe, sponsor or welcome in the first 20 s; none of the three niche breakouts greeted in 120 s, 3 of the bottom 7 did within 20 s",
-      "question-first": "report rule 2: no first sentence was a question in 24 openings from 9 creators",
-      "bannedPhrases": "report rules 2 and 15: 'in this video' and the phrases forum complaints name as the sound of an AI-written script",
-      "reactionWords": "report rule 13: median zero in the top openings; the 3.1x and 0.4x niche videos burst into them after the claim",
-      "hookWpmMax": "report rule 11: the top of the 170 to 200 words a minute hook pace (voice-only median 174 words in 60 s, speaking pace about 200); the rest of the video keeps the channel pace",
-      "windowSec": "the 0:20 opening the shared rules already hold"
+      "windowSec": "the 0:20 opening the shared rules already hold",
+      "longSec": "more than twice the window. The owner's own one-take sample is about 108 words, 32 s at the hook pace, and the top creators' first 60 s run to 344 words, so this only flags a first line that has stopped being a first line",
+      "hookWpmMax": "the pace used to turn words into seconds: the top of the 170 to 200 words a minute hook pace. It is not a cap",
+      "greetings": "bakeoff 2026-11-18: no hello or welcome in the first 20 s; only 4 of the weak niche openings failed on greetings or subscribe asks, so this is a warning",
+      "subscribePhrases": "same bakeoff: a subscribe ask in the first 20 s is a warning",
+      "introPhrases": "same bakeoff: 'in this video' is a warning in the first 20 s",
+      "sponsorPhrases": "same bakeoff: a sponsor mention in the first 20 s is a warning",
+      "bannedPhrases": "stock lines forum complaints name as the sound of an AI-written script; a warning after the opening, kept only on purpose"
     }
   }
 }
