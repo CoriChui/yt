@@ -1,4 +1,4 @@
-import { config } from '../config.js';
+import { config, loadOAuthClient, needOAuthClient } from '../config.js';
 import { getDb, getState, setState } from '../db.js';
 import { AuthExpiredError, keychainStore, refreshAccess, type TokenStore } from './oauth.js';
 import { parseIsoDuration } from './outliers.js';
@@ -205,7 +205,7 @@ async function syncReach(token: string, now: Date): Promise<void> {
  */
 export async function syncOwnAnalytics(now: Date, store: TokenStore = keychainStore()): Promise<'ok' | 'not connected'> {
   try {
-    if (!config.googleClientId || !config.googleClientSecret || !store.get()) {
+    if (!loadOAuthClient() || !store.get()) {
       setState('analytics_status', 'not connected');
       return 'not connected';
     }
@@ -300,7 +300,8 @@ export interface VideoDetail {
  * exception: syncReach creates the reach reporting job on Google's side (a POST) when none exists yet.
  */
 export async function videoDetail(id: string, now: Date, store: TokenStore = keychainStore()): Promise<VideoDetail> {
-  if (!config.googleClientId || !config.googleClientSecret || !store.get()) {
+  needOAuthClient();
+  if (!store.get()) {
     throw new Error('analytics is not connected: run just auth-youtube (yt scout auth-youtube) first');
   }
   const token = await refreshAccess(store);

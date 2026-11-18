@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { keychainNames } from '../channel.js';
-import { config } from '../config.js';
+import { config, needOAuthClient } from '../config.js';
 
 /**
  * Google sign-in for the channel's private analytics: the desktop OAuth flow with a loopback redirect and PKCE.
@@ -71,9 +71,7 @@ export function authUrl(redirectUri: string, challenge: string, state: string): 
 }
 
 function needClient(): void {
-  if (!config.googleClientId || !config.googleClientSecret) {
-    throw new Error('set GOOGLE_OAUTH_CLIENT_ID and GOOGLE_OAUTH_CLIENT_SECRET in .env (docs/how-to/connect-youtube-analytics.md)');
-  }
+  needOAuthClient();
 }
 
 async function tokenCall(params: Record<string, string>): Promise<{ access_token?: string; refresh_token?: string; error?: string }> {

@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { parse } from 'yaml';
 import { configFile } from './channel.js';
@@ -46,6 +47,61 @@ export function readConfig(env: Env = process.env, argv: string[] = process.argv
     digestMinRank: num(env.DIGEST_MIN_RANK, 9),
     dryRun: !tgToken || argv.includes('--dry-run'),
   };
+}
+
+/** The one shared OAuth client item in the login Keychain (the same item tools/youtube/lib/client.mjs reads). */
+export const OAUTH_CLIENT_ITEM = { service: 'youtube-oauth-client', account: 'agentdevlog' };
+
+export type ClientReader = () => string;
+
+/** Reads the item's JSON text with `security`. The value is returned to the caller only, never printed. */
+const keychainClientText: ClientReader = () =>
+  execFileSync('security', ['find-generic-password', '-s', OAUTH_CLIENT_ITEM.service, '-a', OAUTH_CLIENT_ITEM.account, '-w'], {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'ignore'],
+  });
+
+let defaultReader: ClientReader = keychainClientText;
+/** Replaces the default Keychain reader. For tests, so none of them touches the real Keychain. */
+export function setClientReader(r: ClientReader = keychainClientText): void {
+  defaultReader = r;
+}
+
+/** The id and secret from the item's JSON ({ installed | web: { client_id, client_secret } }), or null. */
+export function parseOAuthClient(raw: string): { id: string; secret: string } | null {
+  try {
+    const d = JSON.parse(raw) as { installed?: Record<string, string>; web?: Record<string, string> };
+    const c = d.installed ?? d.web;
+    return c?.client_id && c?.client_secret ? { id: c.client_id, secret: c.client_secret } : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Fills the Google OAuth client id and secret from the Keychain item when the env did not set both. Env wins.
+ * Returns whether the config now has both. A missing or unreadable item leaves the config as it was.
+ */
+export function loadOAuthClient(cfg: Config = config, read: ClientReader = (): string => defaultReader()): boolean {
+  if (cfg.googleClientId && cfg.googleClientSecret) return true;
+  let c: { id: string; secret: string } | null = null;
+  try {
+    c = parseOAuthClient(read());
+  } catch {
+    c = null;
+  }
+  if (!c) return false;
+  cfg.googleClientId = c.id;
+  cfg.googleClientSecret = c.secret;
+  return true;
+}
+
+/** Same as loadOAuthClient, but throws a message that names the Keychain item when there is no client. */
+export function needOAuthClient(cfg: Config = config, read: ClientReader = (): string => defaultReader()): void {
+  if (loadOAuthClient(cfg, read)) return;
+  throw new Error(
+    `no Google OAuth client: set GOOGLE_OAUTH_CLIENT_ID and GOOGLE_OAUTH_CLIENT_SECRET in .env, or save the client JSON in the Keychain (item ${OAUTH_CLIENT_ITEM.service}, account ${OAUTH_CLIENT_ITEM.account}); see docs/how-to/use-the-youtube-api.md`,
+  );
 }
 
 /** Live config. Mutable so tests can adjust single values. */

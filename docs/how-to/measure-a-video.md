@@ -4,7 +4,7 @@ The owner uploads. Agents never upload, publish or post. After the upload, two r
 
 ## Before the first upload
 
-Connect the channel's analytics once with `yt scout --channel <id> auth-youtube` (the sign-in is per channel; `yt channel` prints the id). It signs in (read only scopes) and makes the reach report job. The reach reports only reach back 30 days from the day that job was made, so `yt doctor` fails until it exists.
+Connect the channel's analytics once with `yt scout --channel <id> auth-youtube` (the sign-in is per channel; `yt channel` prints the id). The scout takes the OAuth client from `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET` in its `.env` when they are set. If not, it reads the Keychain item `youtube-oauth-client` (account `agentdevlog`), so nothing goes in `.env`. It signs in (read only scopes) and makes the reach report job. The reach reports only reach back 30 days from the day that job was made, so `yt doctor` fails until it exists.
 
 ## Link the upload
 
