@@ -201,7 +201,7 @@ test('loadConfig with no video is the agent-devlog channel and changes no story 
   const { config } = loadConfig(null, { home: '/h' })
   const defaults = JSON.parse(readFileSync(join(FOUNDATION_ROOT, 'config', 'defaults.json'), 'utf8'))
   assert.equal(config.channel.id, 'agent-devlog')
-  assert.equal(config.channel.quota, 5000)
+  assert.equal(config.channel.quota, 10000)
   assert.equal(config.channel.paths.ideas, '/h/Movies/yt/channels/agent-devlog/ideas')
   assert.deepEqual(config.story, defaults.story)
 })

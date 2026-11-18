@@ -1,7 +1,7 @@
 import { config } from '../config.js';
 import { getDb, getState, setState } from '../db.js';
 import { pacificDay } from '../time.js';
-import { unitsUsedToday } from '../yt/api.js';
+import { projectUnitsToday } from '../yt/api.js';
 
 /** One collector result; every collector of one pass shares the pass start time. */
 export function recordRun(passAt: Date, collector: string, ok: boolean, error?: string): void {
@@ -47,7 +47,7 @@ const failed = (p: PassResult) => p.watchlistFailed || p.ok * 2 <= p.total;
 export function healthLine(now: Date): string {
   const [last] = lastPasses(1, now);
   const collectors = last ? `collectors ${last.ok}/${last.total} ok` : 'no pass yet';
-  const units = unitsUsedToday(now).toLocaleString('en-US');
+  const units = projectUnitsToday(now).toLocaleString('en-US');
   const budget = config.ytDailyBudget.toLocaleString('en-US');
   return `${collectors} · YouTube ${units}/${budget} units`;
 }

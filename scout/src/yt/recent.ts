@@ -1,6 +1,4 @@
-import { ytGet } from './api.js';
-
-interface SearchItem { id?: { videoId?: string }; snippet?: { title?: string; channelTitle?: string } }
+import { MONTH, searchVideos } from './search.js';
 
 /** The core words of a title, for the YouTube search. */
 function coreQuery(title: string): string {
@@ -14,25 +12,15 @@ export interface RecentVideo {
   views: number;
 }
 
-/** The most viewed videos from the last 30 days for a topic (one 100-unit search plus one videos call). */
+/** The most viewed videos from the last 30 days for a topic: yt-dlp finds them, one videos call (1 unit per 50) fills the views. */
 export async function searchRecent(topic: string, now: Date, max = 5): Promise<RecentVideo[]> {
-  const search = await ytGet<{ items?: SearchItem[] }>('search', {
-    part: 'snippet', type: 'video', order: 'viewCount', maxResults: max,
-    publishedAfter: new Date(now.getTime() - 30 * 86400_000).toISOString(),
-    q: coreQuery(topic),
-  });
-  const hits = (search.items ?? []).filter((i) => i.id?.videoId);
-  if (!hits.length) return [];
-  const stats = await ytGet<{ items?: Array<{ id: string; statistics?: { viewCount?: string } }> }>('videos', {
-    part: 'statistics', id: hits.map((h) => h.id!.videoId!).join(','),
-  });
-  const views = new Map((stats.items ?? []).map((v) => [v.id, Number(v.statistics?.viewCount ?? 0)]));
+  const hits = await searchVideos(coreQuery(topic), { max, window: MONTH, now });
   return hits
     .map((h) => ({
-      url: `https://www.youtube.com/watch?v=${h.id!.videoId!}`,
-      title: h.snippet?.title ?? '',
-      channel: h.snippet?.channelTitle ?? '',
-      views: views.get(h.id!.videoId!) ?? 0,
+      url: `https://www.youtube.com/watch?v=${h.id}`,
+      title: h.title,
+      channel: h.channelTitle ?? '',
+      views: h.views ?? 0,
     }))
     .sort((a, b) => b.views - a.views);
 }

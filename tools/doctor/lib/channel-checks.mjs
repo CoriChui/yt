@@ -1,21 +1,32 @@
-// The doctor's per-channel checks: each channel's quota share against the project quota, and each channel's sign-in.
+// The doctor's per-channel checks: each Google Cloud project's channel quotas against the project quota, and each channel's sign-in.
 // The Keychain check only asks whether the token item exists; it never reads it. Everything outside is injectable.
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { listChannels } from '../../core/lib/channel.mjs'
 import { FOUNDATION_ROOT } from '../../core/lib/foundation.mjs'
 import { loadChannelConfig } from '../../core/lib/project.mjs'
+import { itemsFor } from '../../youtube/lib/client.mjs'
+import { projectId } from '../../youtube/lib/quota.mjs'
 import { channelState } from '../../channel/lib/state.mjs'
 import { checkChannelSignin, checkQuotaShares } from './checks.mjs'
 
+/** The Google Cloud project a channel spends from: named by its API key item. A config with no usable keychain block is a project of its own. */
+function projectOf(config) {
+  try {
+    return projectId(itemsFor(config).key)
+  } catch {
+    return config.channel?.name ?? 'unknown'
+  }
+}
+
 /**
- * [quota-shares, ...one channel-signin per channel]. `youtube` is config.youtube (projectQuota, reserve). `only` (a video
+ * [quota-shares, ...one channel-signin per channel]. `youtube` is config.youtube (projectQuota). `only` (a video
  * folder's channel id) keeps the sign-in line for that channel alone; the quota share always counts every channel.
  */
 export function channelChecks(youtube, { foundationRoot = FOUNDATION_ROOT, home, only, ...fs } = {}) {
   const configs = listChannels(foundationRoot).map(id => ({ id, config: loadChannelConfig(id, { foundationRoot, ...(home ? { home } : {}) }).config })).filter(c => c.config)
   return [
-    checkQuotaShares(youtube, configs.map(c => ({ id: c.id, quota: c.config.channel?.quota }))),
+    checkQuotaShares(youtube, configs.map(c => ({ id: c.id, quota: c.config.channel?.quota, project: projectOf(c.config) }))),
     ...checkChannelSignin(configs.filter(c => !only || c.id === only).map(c => channelState(c.id, { config: c.config, foundationRoot, ...fs }))),
   ]
 }

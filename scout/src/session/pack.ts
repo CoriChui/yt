@@ -2,7 +2,7 @@ import { config } from '../config.js';
 import { getDb, getState } from '../db.js';
 import { ownAnalytics } from '../yt/analytics.js';
 import { localDate, localHourMinute, utcOffset } from '../time.js';
-import { unitsUsedToday } from '../yt/api.js';
+import { projectUnitsToday } from '../yt/api.js';
 import { currentOutliers } from '../yt/watchlist.js';
 import { channelsWorthAdding } from '../yt/discovery.js';
 import { WIKI_STATE } from '../hooks/wikipedia.js';
@@ -91,7 +91,7 @@ function header(now: Date): string[] {
   return [
     `# Scout pack, ${time} (${utcOffset(now, config.tz)})`,
     '',
-    `YouTube ${n(unitsUsedToday(now))}/${n(config.ytDailyBudget)} units today. ${collectors}${wikipediaNote()}`,
+    `YouTube ${n(projectUnitsToday(now))}/${n(config.ytDailyBudget)} units today. ${collectors}${wikipediaNote()}`,
     hfLine(now),
     eventsLine(now),
   ];
