@@ -20,13 +20,13 @@ export const PEAKS = ['reveal', 'fail', 'twist', 'difference', 'joke', 'quote'];
 export const STORY_RULES = [
   'story-missing', 'bad-field', 'untagged', 'artifact-share', 'artifact-first', 'built-first', 'artifact-last', 'end-card',
   'ends-on-artifact', 'length', 'goal-early', 'peaks', 'status-line', 'connectives', 'number-without-picture',
-  'plain-footage-narration', 'explain-designed', 'reading-time', 'hook-phrase', 'promise-first', 'ending-phrase', 'long-sentence', 'reading-level', 'voice-stock', 'speech-opening',
+  'plain-footage-narration', 'explain-designed', 'reading-time', 'hook-phrase', 'promise-first', 'ending-phrase', 'long-sentence', 'reading-level', 'voice-stock', 'speech-opening', 'speech-banned',
 ];
 
 import { fmtTimeline } from './timeline.mjs';
 import { countWords, readingSec } from '../../core/lib/reading.mjs';
 import { lineProblems } from '../../packaging/lib/check.mjs';
-import { openingProblems } from '../../core/lib/speech.mjs';
+import { bannedIn, openingProblems } from '../../core/lib/speech.mjs';
 
 // fx keys that point at something on screen (a push-in, spotlight, chip or annotation)
 const POINTING_FX = ['zoom', 'isolate', 'target', 'lit', 'chips', 'spotlight', 'annotate', 'annotations'];
@@ -372,6 +372,12 @@ export function analyzeStory(cut, { thresholds = {}, connectives = [], starts = 
     const total = inside.reduce((a, b) => a + Math.round(spokenWords(b.voice) * (b.len > 0 ? Math.min(1, (win - b.start) / b.len) : 1)), 0);
     const max = Math.floor((speech.opening.hookWpmMax * win) / 60);
     if (inside.length > 1 && total > max) add('speech-opening', 'error', `too-many-words across the first ${win} s: ${total} words, at most ${max} fit at ${speech.opening.hookWpmMax} words a minute; cut ${total - max}`, inside);
+    // 14c speech-banned: after the window the banned phrases are a warning, so an honest line can stay (owner, 2026-11-18)
+    for (const b of bs) {
+      if (b.start < win) continue;
+      const found = bannedIn(b.voice, speech.opening);
+      if (found.length) add('speech-banned', 'warn', `"${found[0]}" at ${mmss(b.start)}; it reads as a stock line, say it plainly or keep it on purpose`, [b]);
+    }
   }
 
   // 15 ending-phrase (R149): ending words tell viewers to leave, so they wait for the last story beat

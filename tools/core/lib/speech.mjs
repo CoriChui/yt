@@ -22,6 +22,12 @@ function interjections(text, words) {
   })
 }
 
+/** The banned phrases a text holds, then a name for each banned pattern it matches. The story check also runs this after the opening. */
+export function bannedIn(text, opening) {
+  const t = String(text ?? '')
+  return [...hits(t, opening?.bannedPhrases), ...(opening?.bannedPatterns ?? []).filter((p) => new RegExp(p, 'i').test(t)).map(() => 'it\'s not X, it\'s Y')]
+}
+
 /** How many words fit the opening window at the top of the hook pace. */
 export const openingLimit = (opening) => Math.floor((opening.hookWpmMax * opening.windowSec) / 60)
 
@@ -39,7 +45,7 @@ export function openingProblems(text, opening, { words } = {}) {
   if (g.length) out.push({ id: 'greeting', detail: `greeting "${g[0]}" in the first ${opening.windowSec} s; start on the thing, not on hello` })
   const first = t.split(/(?<=[.!?])\s+/)[0]
   if (first.endsWith('?')) out.push({ id: 'question-first', detail: 'the first sentence is a question; open with a statement that names the thing or the rule' })
-  const b = [...hits(t, opening.bannedPhrases), ...(opening.bannedPatterns ?? []).filter((p) => new RegExp(p, 'i').test(t)).map(() => 'it\'s not X, it\'s Y')]
+  const b = bannedIn(t, opening)
   if (b.length) out.push({ id: 'banned-phrase', detail: `banned phrase "${b[0]}"; say it plainly` })
   const r = interjections(t, opening.reactionWords)
   if (r.length) out.push({ id: 'reaction-word', detail: `reaction word "${r[0]}" in the first ${opening.windowSec} s; cut it` })

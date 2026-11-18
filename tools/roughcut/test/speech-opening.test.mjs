@@ -80,3 +80,42 @@ test('the story channel and a config with no speech section get no speech-openin
   } finally { fs.rmSync(dir, { recursive: true, force: true }) }
   assert.deepEqual(hits(analyzeStory(cutWith('Hey guys, in this video, bro?'), {})), [])
 })
+
+// Owner pick 2026-11-18: banned phrases stay an error in the opening and become a warning in the rest of the script.
+const later = (result) => result.findings.filter((f) => f.rule === 'speech-banned')
+
+test('speech-banned is a known story rule id', () => {
+  assert.ok(STORY_RULES.includes('speech-banned'))
+})
+
+test('Agent Devlog: a banned phrase after the opening window is a warning that names the beat', () => {
+  const dir = video()
+  try {
+    const { config } = loadConfig(dir)
+    const cut = cutWith('I built a city from one sentence.', 'The result? It held up.')
+    cut.beats[0].dur = 25
+    const r = analyzeStory(cut, storyOptions(config))
+    const w = later(r)
+    assert.equal(w.length, 1)
+    assert.equal(w[0].level, 'warn')
+    assert.match(w[0].detail, /the result\?/i)
+    assert.equal(w[0].beats[0].n, 2)
+    assert.deepEqual(hits(r), [])
+  } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('Agent Devlog: a banned phrase inside the window stays an opening error, not a second warning', () => {
+  const dir = video()
+  try {
+    const { config } = loadConfig(dir)
+    const r = analyzeStory(cutWith('In this video I build a city.'), storyOptions(config))
+    assert.equal(hits(r).length, 1)
+    assert.deepEqual(later(r), [])
+  } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('the story channel gets no speech-banned finding', () => {
+  const cut = cutWith('I built a city.', 'Without further ado, it runs.')
+  cut.beats[0].dur = 25
+  assert.deepEqual(later(analyzeStory(cut, {})), [])
+})

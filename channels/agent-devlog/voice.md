@@ -24,7 +24,7 @@ The owner's brief (2026-11-18): the narration has to sound like a person talking
 - Contractions. One idea per sentence. Short sentences. Rewrite any sentence that fails when read aloud. Report rule 14.
 - Use a specific first-hand detail from the build over a stock phrase. The tells of a script that sounds fake are "And honestly?", "The result?", "it's not X, it's Y", the same rhythm every line, and no real detail. Report rules 14 and 15.
 - Connectives ("because", "but", "so", "then") roughly 15 to 30 per 1,000 words in the first 2 minutes, as "so ... but ..." pairs, not "so we're going to...". This is guidance. The story check keeps its own floor. Report rule 12.
-- Banned in the opening: "in this video", "in today's video", "without further ado", "it's worth noting", "let's get started", "smash that like", "like and subscribe", "and honestly?", "the result?", and "it's not X, it's Y". [yt hook score, yt cut story] Report rule 15.
+- Banned in the opening: "in this video", "in today's video", "without further ado", "it's worth noting", "let's get started", "smash that like", "like and subscribe", "and honestly?", "the result?", and "it's not X, it's Y". [yt hook score, yt cut story] Report rule 15. After the opening the same list is a warning: keep one only on purpose. [yt cut story]
 
 ## Delivery
 

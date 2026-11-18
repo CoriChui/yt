@@ -49,7 +49,7 @@ Delivery:
 
 Words to avoid:
 
-- The ban list comes from forum complaints about scripts that sound AI-written: "And honestly?", "The result?", "it's not X, it's Y", plus "in today's video", "without further ado" and "it's worth noting" (report rule 15). The evidence is anecdote, not data. Check: `banned-phrase`, in the opening only.
+- The ban list comes from forum complaints about scripts that sound AI-written: "And honestly?", "The result?", "it's not X, it's Y", plus "in today's video", "without further ado" and "it's worth noting" (report rule 15). The evidence is anecdote, not data. Check: `banned-phrase` is an error in the opening (`yt hook score`, `speech-opening` in `yt cut story`). After the first 20 s the same list is a warning, `speech-banned`, so an honest line can stay. The owner picked that on 2026-11-18.
 - The cheap opposite is one specific first-hand detail from the build.
 
 ## What the checks do and do not do
