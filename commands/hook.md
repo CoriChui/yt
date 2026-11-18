@@ -41,7 +41,7 @@ Read the Hook section of `$(yt root)/skills/story-principles/creator-rules.md` f
 
 ## Check mode (after recording)
 
-1. `moments/moments.json` must exist. If it does not, say the next step is `/yt:moments` and stop.
+1. `moments/moments.json` must exist and be current. If it is missing or older than the last recording stop, start the moments-miner agent (see `skills/moments/SKILL.md`), then go on. Running the miner is not an owner gate.
 2. For each candidate that is not skipped, re-point each `planned:` fact at the `moment:<id>` that really shows it. Leave it as it is when no moment shows it: the candidate is then dropped. Never stretch a moment to fit. Facts that point at the pitch's evidence or an outlier row stay as they are; they are records that already exist. Change only refs, never a sentence: the owner picked the words, and `yt hook check` stops if the picked sentence changed.
 3. Run `yt hook check` (add `--fixture <pitch.json>` when the pitch came from a file). It writes `hook/check.md` and `hook/check.json`.
 4. Tell the owner plainly whether the pick held. If it was dropped, list the facts that did not happen and offer the best kept candidate. The owner decides, and a new choice is recorded with `yt hook pick`.
