@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { FOUNDATION_ROOT } from '../../core/lib/foundation.mjs'
 import { findBannedWord, findEmDashes } from '../../core/lib/text-rules.mjs'
@@ -86,9 +86,11 @@ test('creator-rules.md reads like a person wrote it, and SKILL.md points at it',
 })
 
 const STAGE_OF = { idea: ['Idea'], hook: ['Hook'], candidates: ['Packaging'], packaging: ['Packaging'], build: ['Script', 'Cut'], 'after-publish': ['After publish'] }
-const cmd = name => readFileSync(join(FOUNDATION_ROOT, 'commands', `${name}.md`), 'utf8')
+// a stage is a command (an owner gate) or a skill (a procedure)
+const STAGE_FILE = name => existsSync(join(FOUNDATION_ROOT, 'commands', `${name}.md`)) ? `commands/${name}.md` : `skills/${name}/SKILL.md`
+const cmd = name => readFileSync(join(FOUNDATION_ROOT, STAGE_FILE(name)), 'utf8')
 for (const [name, sections] of Object.entries(STAGE_OF)) {
-  test(`commands/${name}.md reads its section of creator-rules.md`, () => {
+  test(`${STAGE_FILE(name)} reads its section of creator-rules.md`, () => {
     const t = cmd(name)
     assert.match(t, /creator-rules\.md/)
     for (const s of sections) assert.match(t, new RegExp(`the ${s} section`))

@@ -1,8 +1,7 @@
 ---
 name: build
-description: One editing round for this video. The editor changes the cut list, a critic reads it cold, yt build runs every check and imports into Resolve, and the reply names the new timeline. Run it in a video folder after the owner gives notes or asks for a cut.
+description: One editing round for this video: the editor changes the cut list, a critic reads it cold, yt build runs every check and imports into Resolve, and the reply names the new timeline. Use in a yt video folder when the owner gives notes on the cut or asks for a cut.
 argument-hint: "[the owner's notes, with timeline times]"
-disable-model-invocation: true
 ---
 
 # One editing round
@@ -20,5 +19,7 @@ Read the channel's voice file first: `yt channel path voice` prints `voice.md` (
 5. **Look.** Pull frames from the preview across every beat that changed, every 0.25 s around each change, and look at them. A green gate is not proof the owner's note is fixed.
 6. **Update `editor-notes.md`**: the version, what changed, what is still open, any new banned pattern.
 7. **Report, under 10 lines:** each note and what was done, by timeline time; the gate result; whether the new timeline is in Resolve, with its exact name (the last line `yt build` prints says it); and what is not done.
+
+The owner gates stay with the owner. If `yt build --final` refuses for a missing storyboard approval, stop and tell the owner it needs `/yt:paper-edit`; if `yt rec preflight` or the packaging check refuses for a missing pick, tell them it needs `/yt:candidates`. Never record an approval or a pick for them.
 
 Never run `yt build` while OBS records: it refuses, and so should you. If Resolve could not be clicked, `yt build` prints the manual import steps. Pass them on and say plainly that Resolve does not have the new timeline yet. If Resolve has another project open, the import refuses and names both projects: tell the owner to open the video's project, then run the build again. Never switch projects for them.
