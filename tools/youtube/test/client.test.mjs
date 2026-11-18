@@ -99,3 +99,36 @@ test('scrub takes control characters out of text from outside (a login error, a 
   const { scrub } = await import('../lib/client.mjs')
   assert.equal(scrub('access_denied\u001b[2J\u009bx', []), 'access_denied [2J x')
 })
+
+// Per-channel Keychain items: a channel config may name its own OAuth client, API key and refresh token items.
+import { ACCOUNT, ITEMS, itemsFor } from '../lib/client.mjs'
+
+test('itemsFor defaults to the shared client and key items and the channel account for the token', () => {
+  const it = itemsFor({ channel: { id: 'x', keychain: { youtube: { account: 'acct' } } } })
+  assert.deepEqual(it.client, { service: ITEMS.client, account: ACCOUNT })
+  assert.deepEqual(it.key, { service: ITEMS.key, account: ACCOUNT })
+  assert.deepEqual(it.token, { service: ITEMS.token, account: 'acct' })
+})
+
+test('itemsFor takes the items the channel config names', () => {
+  const youtube = { account: 'acct', client: { service: 'c-svc', account: 'c-acct' }, key: { service: 'k-svc', account: 'k-acct' }, token: { service: 't-svc', account: 't-acct' } }
+  const it = itemsFor({ channel: { id: 'x', keychain: { youtube } } })
+  assert.deepEqual(it.client, { service: 'c-svc', account: 'c-acct' })
+  assert.deepEqual(it.key, { service: 'k-svc', account: 'k-acct' })
+  assert.deepEqual(it.token, { service: 't-svc', account: 't-acct' })
+})
+
+test('the client reads the channel items for the OAuth client and the refresh token', async () => {
+  const asked = []
+  const secret = (item) => {
+    asked.push(`${item.service}/${item.account}`)
+    if (item.service === 'c-svc') return JSON.stringify({ installed: { client_id: 'cid', client_secret: 'csec' } })
+    if (item.service === 't-svc') return 'refresh-x'
+    throw new Error('no secret')
+  }
+  const fetch = fakeFetch({ token: () => json(200, { access_token: ACCESS }), 'https://www.googleapis.com/youtube/v3/channels': () => json(200, { items: [] }) })
+  const items = itemsFor({ channel: { keychain: { youtube: { account: 'a', client: { service: 'c-svc', account: 'c-acct' }, token: { service: 't-svc', account: 't-acct' } } } } })
+  const c = youtubeClient({ fetch, secret, ledger: ledger(), items })
+  await c.data('channels.list', 'channels', { params: {} })
+  assert.deepEqual(asked, ['c-svc/c-acct', 't-svc/t-acct'])
+})

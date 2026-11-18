@@ -31,7 +31,7 @@ import path from 'node:path'
 import { DEFAULT_CHANNEL } from '../core/lib/channel.mjs'
 import { loadChannelConfig, loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs'
 import { ownChannelIdFor } from '../channel/lib/state.mjs'
-import { accountFor, youtubeClient } from './lib/client.mjs'
+import { accountFor, itemsFor, youtubeClient } from './lib/client.mjs'
 import { NO_TTY, runChange } from './lib/confirm.mjs'
 import { runLogin } from './lib/login.mjs'
 import { ledgerFile } from './lib/quota.mjs'
@@ -114,7 +114,7 @@ function insideVideo(p, dir, name, what) {
 
 let channelConfig = null
 /** The channel config this run uses; set once in main. */
-const client = () => youtubeClient({ ledger: ledgerFile(), account: accountFor(channelConfig), warn: (m) => console.error(`warning: ${m}`) })
+const client = () => youtubeClient({ ledger: ledgerFile(), account: accountFor(channelConfig), items: itemsFor(channelConfig), warn: (m) => console.error(`warning: ${m}`) })
 const print = (r) => r.lines.forEach((l) => console.log(l))
 
 const READS = {

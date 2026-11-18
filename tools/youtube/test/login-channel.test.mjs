@@ -147,3 +147,24 @@ test('own channel id: channel.env first; only agent-devlog falls back to the env
   fs.rmSync(path.join(root, 'channels', 'story', 'channel.env'))
   assert.equal(ownChannelIdFor('story', { foundationRoot: root, env: { OWN_CHANNEL_ID: OTHER } }), '')
 })
+
+test('login reads and writes the items the channel config names', async () => {
+  const f = flow()
+  const stored = []
+  const asked = []
+  const fetch = fakeFetch({
+    token: () => json(200, { access_token: ACCESS, refresh_token: NEW_REFRESH }),
+    [CH]: () => json(200, { items: [{ id: OWN }] }),
+  })
+  const secret = ({ service, account }) => {
+    asked.push(`${service}/${account}`)
+    if (service === 'c-svc') return JSON.stringify({ installed: { client_id: 'cid.apps', client_secret: CLIENT_SECRET } })
+    const hit = stored.find((s) => s.item.service === service && s.item.account === account)
+    if (hit) return hit.value
+    throw new Error('no secret')
+  }
+  const config = { channel: { id: 'sep', keychain: { youtube: { account: 'sep', client: { service: 'c-svc', account: 'c-acct' }, token: { service: 't-svc', account: 't-acct' } } } } }
+  await runLogin({ config, ownChannelId: OWN, fetch, secret, store: (item, value) => stored.push({ item, value }), open: f.open, listen: f.listen, log: () => {} })
+  assert.deepEqual(stored.map((s) => s.item), [{ service: 't-svc', account: 't-acct' }])
+  assert.ok(asked.includes('c-svc/c-acct'))
+})
