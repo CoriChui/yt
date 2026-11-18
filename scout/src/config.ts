@@ -68,6 +68,7 @@ export function parseOAuthClient(raw: string): { id: string; secret: string } | 
  * config as it was. `item` is the channel's client item (the shared one by default).
  */
 export function loadOAuthClient(cfg: Config = config, read: ClientReader = (i) => keychainGet(i), item: KeychainItem = SHARED_ITEMS.client): boolean {
+  if (fromKeychain.has(cfg)) return true;
   if (cfg.googleClientId) warnEnvSecret('GOOGLE_OAUTH_CLIENT_ID');
   if (cfg.googleClientSecret) warnEnvSecret('GOOGLE_OAUTH_CLIENT_SECRET');
   if (cfg.googleClientId && cfg.googleClientSecret) return true;
@@ -80,8 +81,12 @@ export function loadOAuthClient(cfg: Config = config, read: ClientReader = (i) =
   if (!c) return false;
   cfg.googleClientId = c.id;
   cfg.googleClientSecret = c.secret;
+  fromKeychain.add(cfg);
   return true;
 }
+
+/** Configs whose client came from the Keychain, so a later call does not mistake those values for env ones. */
+const fromKeychain = new WeakSet<Config>();
 
 /** Same as loadOAuthClient, but throws a message that names the Keychain item when there is no client. */
 export function needOAuthClient(cfg: Config = config, read: ClientReader = (i) => keychainGet(i), item: KeychainItem = secretItems(activeChannel()).client): void {
