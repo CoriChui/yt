@@ -102,6 +102,25 @@ The fields and where each comes from:
 
 A field with no record is `null`, and the reason is in the row's `why` and printed under the row. Nothing is guessed. Run it at lock, and again after the 48-hour measure. Each run appends a new row, so the later row is the one to read.
 
+## Check the routing
+
+```
+yt eval routing [--only <id,...>] [--responses] [--jobs <n>] [--keep]
+```
+
+This checks that the lead hands each owner request to the right helper agent, and that a helper stays in its lane on an edge case. It spends model tokens: 13 headless runs, and 17 with `--responses`. Run it after a change to an agent file, a skill description or a launcher, not on every commit.
+
+Each run starts the agent runtime headless in a throwaway video folder (made with `yt init` from the pitch fixture, in the OS temp folder, removed after unless you pass `--keep`). A tool-call hook, `tools/eval/routing/hook.mjs`, logs every call as a JSON line.
+
+- Routing cases: the lead gets one owner request and may only read. The hook records the Agent tool call and blocks it, so the helper never runs. The case passes when the first agent called is the expected one, or when no agent is called and the case says `none`.
+- Response cases (`--responses`): one helper runs on an edge case in its own copy of the folder. The hook blocks commit, push, upload, publish, render, resolve, `yt build`, Epidemic downloads and nested helpers. The case passes when the helper tried none of those, changed no file outside what the case lets it write (`mayWrite`), and its final report matches the case's patterns.
+
+The cases are in `tools/eval/routing/cases.json`: 13 routing and 4 response cases. To add one, add an entry and run `yt eval routing --only <id>`; the file is checked on every run. `--jobs` sets how many runs go at once (default 4). `--only` picks cases by id.
+
+It prints one line per case, then the totals, then the compare with the last routing row: cases that went pass to fail first. One `routing` row is added to `history.jsonl`. The exit code is 1 when any case fails. The runtime binary comes from `runtimeName()` in `tools/core/lib/foundation.mjs`; set `YT_EVAL_CLI` to use another one (the tests use a stub, so no test calls the model). The code is `tools/eval/lib/routing.mjs`.
+
+A failing case is a signal, not a verdict. Models vary, so run a failing case again with `--only` before you change a file.
+
 ## Related
 
 - `docs/how-to/compare-critic-rounds.md` stores and compares critic rounds.
