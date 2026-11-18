@@ -17,6 +17,8 @@ GENERIC_WORDS = frozenset({
 
 # Only a failed run with one of these is "YouTube blocked". "not a bot" covers both
 # apostrophes of "you're". "Sign in to confirm your age" is a normal failure.
+RETRY_PATTERNS = ("not a bot", "HTTP Error 429", "Too Many Requests")
+RETRY_ARGS = ["--extractor-args", "youtube:player_client=android_vr"]
 BLOCK_PATTERNS = ("HTTP Error 403", "not a bot")
 ID_RE = re.compile(r"^[A-Za-z0-9_-]{6,20}$")
 SECTION_RE = re.compile(r"(\d+)(?::(\d{2}))?-(\d+)(?::(\d{2}))?", re.ASCII)
@@ -107,6 +109,11 @@ def fail(code: int, msg: str) -> NoReturn:
 
 def run(cmd: list, timeout: int = 120) -> subprocess.CompletedProcess:
     proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    # the bot check or a 429 from yt-dlp: one retry with the android_vr client, never by default
+    if (proc.returncode != 0 and Path(cmd[0]).name == "yt-dlp"
+            and any(p in (proc.stderr or "") for p in RETRY_PATTERNS)):
+        print("yt-dlp refused the call (bot check or 429); retrying once with the android_vr client", file=sys.stderr)
+        proc = subprocess.run([cmd[0], *RETRY_ARGS, *cmd[1:]], capture_output=True, text=True, timeout=timeout)
     if proc.returncode != 0 and any(p in (proc.stderr or "") for p in BLOCK_PATTERNS):
         raise YouTubeBlocked(proc.stderr.strip())
     return proc
