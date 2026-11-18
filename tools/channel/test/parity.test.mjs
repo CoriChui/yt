@@ -82,7 +82,6 @@ function normalize(config, foundation) {
   }
   if (c.youtube) {
     delete c.youtube.projectQuota
-    delete c.youtube.reserve
     delete c.youtube.why
     if (!Object.keys(c.youtube).length) delete c.youtube
   }
@@ -129,7 +128,7 @@ test('naming agent-devlog in video.json is the same as naming no channel', () =>
   assert.deepEqual(named, plain)
 })
 
-test('the only keys the branch adds to the default channel config are channel and youtube.projectQuota, reserve and their notes', () => {
+test('the only keys the branch adds to the default channel config are channel and youtube.projectQuota and its note', () => {
   const old = baseProject.loadConfig(videoFolder(SHAPES.minimal), { home: HOME }).config
   const now = loadConfig(videoFolder(SHAPES.minimal), { home: HOME }).config
   const added = []
@@ -142,5 +141,5 @@ test('the only keys the branch adds to the default channel config are channel an
   walk(old, now, '')
   const allowed = ['channel', 'voice.free', 'voice.mode', 'youtube']
   assert.deepEqual(added.filter((k) => !allowed.includes(k)), [])
-  assert.deepEqual(Object.keys(now.youtube).sort(), ['projectQuota', 'reserve', 'why'])
+  assert.deepEqual(Object.keys(now.youtube).sort(), ['projectQuota', 'why'])
 })
