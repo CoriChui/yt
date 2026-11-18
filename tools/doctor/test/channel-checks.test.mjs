@@ -32,6 +32,12 @@ test('the channel checks include quota-shares and one channel-signin per channel
   assert.deepEqual(rs.map(r => [r.name, r.level]), [['quota-shares', 'ok'], ['channel-signin agent-devlog', 'ok'], ['channel-signin story', 'ok']])
 })
 
+test('inside a video folder only that channel gets a sign-in line; the quota share still counts every channel', () => {
+  const rs = channelChecks(YT, { foundationRoot: root({ legacyEnv: `OWN_CHANNEL_ID=${ID}\n` }), keychain: () => true, only: 'agent-devlog' })
+  assert.deepEqual(rs.map(r => [r.name, r.level]), [['quota-shares', 'ok'], ['channel-signin agent-devlog', 'ok']])
+  assert.match(rs[0].detail, /story/)
+})
+
 test('a share over the project quota fails through the same entry', () => {
   const r = root()
   fs.writeFileSync(path.join(r, 'channels', 'story', 'config.json'), body('story', 'story', 3001))
@@ -64,7 +70,7 @@ test('channelState and the login fallback use the legacy value for agent-devlog 
 
 test('the real doctor entry registers the channel checks', () => {
   const src = fs.readFileSync(path.join(FOUNDATION_ROOT, 'tools', 'doctor', 'doctor.mjs'), 'utf8')
-  assert.match(src, /\.\.\.channelChecks\(config\.youtube\)/)
+  assert.match(src, /\.\.\.channelChecks\(config\.youtube, \{ only: root \? config\.channel\?\.id : undefined \}\)/)
 })
 
 test('an empty OWN_CHANNEL_ID line followed by another line is not set (channel.env and the legacy scout/.env)', () => {
