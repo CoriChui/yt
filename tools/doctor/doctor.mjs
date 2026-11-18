@@ -4,14 +4,15 @@
 // yt doctor --fix-gitignore: appends the template gitignore lines the video folder's .gitignore lacks.
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { FOUNDATION_ROOT, rtPaths } from '../core/lib/foundation.mjs'
+import { FOUNDATION_ROOT, rtPaths, userSettingsPath } from '../core/lib/foundation.mjs'
 import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
 import { channelChecks, envSecretCheck } from './lib/channel-checks.mjs'
-import { checkChannelRulesImport, checkChannelVoiceImport, checkAccessibility, checkBannedWord, checkBinaries, checkPython, checkConfig, checkGenerated, checkNode, checkParentInstructions, checkPluginEnv, checkResolve, checkHookProbe, checkShellYt, checkFfmpegFeatures, checkDtd, checkObs, checkObsKeychain, checkObsReach, checkScreenRecording, checkNoRecall, checkWhisperModel, checkAnalytics, scoutState, checkDraftVoice, checkSfxLibrary, checkMusicLibrary, checkHyperframes, checkMotionLibrary, checkHfTelemetry, checkGitignore, appendGitignore, checkListener, checkMicPermission, checkGuideVoice, checkShapeVoice } from './lib/checks.mjs'
+import { checkChannelRulesImport, checkChannelVoiceImport, checkAccessibility, checkBannedWord, checkBinaries, checkPython, checkConfig, checkGenerated, checkNode, checkParentInstructions, checkPluginEnv, checkResolve, checkHookProbe, checkShellYt, checkFfmpegFeatures, checkDtd, checkObs, checkObsKeychain, checkObsReach, checkScreenRecording, checkNoRecall, checkWhisperModel, checkAnalytics, scoutState, checkDraftVoice, checkSfxLibrary, checkMusicLibrary, checkHyperframes, checkMotionLibrary, checkHfTelemetry, checkGitignore, appendGitignore, checkListener, checkMicPermission, checkGuideVoice, checkShapeVoice, checkBugQueue } from './lib/checks.mjs'
 import { canShape, shapePythons } from '../audio/lib/shape.mjs'
 import { outwardTextHits } from './lib/outward.mjs'
+import { vendorNameException } from '../core/lib/vendor-exception.mjs'
 import { sfxDir, sfxSources } from '../audio/lib/sfx.mjs'
 import { musicLibrary, musicSources } from '../audio/lib/music-library.mjs'
 import { probePaths } from '../roughcut/lib/probe-music.mjs'
@@ -22,6 +23,7 @@ import { createHash } from 'node:crypto'
 import { expandHome } from '../core/lib/project.mjs'
 import { listenBinary, listenState, micStatus } from '../voice/lib/listener.mjs'
 import { spawnSync } from 'node:child_process'
+import { openSummary, queueDir } from '../bug/lib/queue.mjs'
 
 function which(bin) {
   try { return execFileSync('/usr/bin/which', [bin], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() || null } catch { return null }
@@ -117,11 +119,20 @@ function motionLibraryCheck() {
   return checkMotionLibrary([...cat.problems, ...rec.problems], { components: cat.components.length, recipes: rec.recipes.length, screen: cat.components.filter(c => c.tags.includes(SCREEN_TAG)).length })
 }
 
+// open bug reports: an unreadable queue folder counts as none, the doctor never fails on it
+function bugState() {
+  try { return openSummary(queueDir()) } catch { return { open: 0, oldest: null } }
+}
+
+function readUserSettings() {
+  try { return readFileSync(userSettingsPath(homedir()), 'utf8') } catch { return null }
+}
+
 const checks = [
   checkNode(process.versions.node),
   ...checkBinaries(config.doctor.binaries, which),
   checkPython(pythonVersion()),
-  checkPluginEnv(process.env, rt.pluginDirsEnv, FOUNDATION_ROOT),
+  checkPluginEnv(process.env, rt.pluginDirsEnv, FOUNDATION_ROOT, readUserSettings()),
   ...checkGenerated(FOUNDATION_ROOT, rt.manifestDirName, existsSync),
   checkHookProbe(probeHook),
   checkFfmpegFeatures(kind => execFileSync('ffmpeg', ['-hide_banner', `-${kind}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })),
@@ -147,7 +158,8 @@ const checks = [
   checkAccessibility(() => execFileSync('osascript', ['-e', 'tell application "System Events" to get UI elements enabled'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })),
   checkNoRecall(() => execFileSync('zsh', ['-ic', 'print -l -- $zshaddhistory_functions'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 10000 })),
   checkShellYt(() => execFileSync('zsh', ['-ic', 'whence -v yt'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 10000 }), join(FOUNDATION_ROOT, 'bin', 'yt')),
-  checkBannedWord(root ? [FOUNDATION_ROOT, root] : [FOUNDATION_ROOT], gitGrep),
+  checkBugQueue({ ...bugState(), inVideo: Boolean(root) }),
+  checkBannedWord(root ? [FOUNDATION_ROOT, root] : [FOUNDATION_ROOT], gitGrep, root ? vendorNameException(root).note : null),
 ]
 // opt-in: it imports a fixture into Resolve, so it only runs when the owner asks (never in npm test)
 if (process.argv.includes('--resolve-smoke')) {

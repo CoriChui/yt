@@ -4,6 +4,9 @@ The owner reads the voiceover in the booth (`yt voice booth`), in many takes: a 
 of one line after the rest is done. `yt voice assemble` puts the chosen takes together into one reading, and the usual voice
 chain takes it from there. Never record for the owner.
 
+A channel whose `voice.md` says the owner talks freely (Agent Devlog) does not use written lines: see
+[talk-over-the-picture.md](talk-over-the-picture.md) (`yt voice free`).
+
 ## The booth
 
 ```

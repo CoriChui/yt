@@ -207,6 +207,9 @@
   },
   "loudness": { "maxStepLu": null, "windowSec": 3 },
   "voice": {
+    "mode": "lines",
+    "free": { "deadAirSec": 1.2, "keepGapSec": 0.5, "fadeSec": 0.006, "phraseGapSec": 0.6, "phraseMaxWords": 25,
+      "why": { "mode": "lines: the owner reads written lines in the booth. free: the owner talks over the finished picture and the take is only trimmed (channels/agent-devlog/voice.md)", "deadAirSec": "a gap in the talk longer than this is proposed as a trim; the trim keeps keepGapSec of it" } },
     "file": null, "base": "voice-base.json", "changes": "voice-changes.json", "approved": "voice-approved.json", "claims": "voice-claims.json", "claimTol": { "minuteSec": 60, "secondSec": 2 },
     "pronounce": "pronounce.json",
     "booth": { "port": 0, "takes": "voice/takes", "runUpSec": 2, "idleMinutes": 240, "guideVoice": "am_liam", "guidePython": "~/Library/Caches/yt/voice/tts/bin/python", "listen": "~/Library/Caches/yt/voice/listen",

@@ -1,4 +1,6 @@
+import io
 import os
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -6,7 +8,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from common import (NoSpecificWords, SectionError, YouTubeBlocked, meme_words,  # noqa: E402
+from common import (RETRY_ARGS, NoSpecificWords, SectionError, YouTubeBlocked, meme_words,  # noqa: E402
                     parse_section, run, slugify, title_matches, vault_dir)
 
 
@@ -68,6 +70,73 @@ class TestCommon(unittest.TestCase):
     def test_vault_dir_env(self):
         with mock.patch.dict(os.environ, {"MEME_VAULT": "/tmp/x"}):
             self.assertEqual(str(vault_dir()), "/tmp/x")
+
+
+def _done(code, err="", out=""):
+    return subprocess.CompletedProcess([], code, stdout=out, stderr=err)
+
+
+class TestYtDlpRetry(unittest.TestCase):
+    def test_bot_check_retries_once_with_android_vr(self):
+        calls = []
+
+        def fake(cmd, **kw):
+            calls.append(cmd)
+            return _done(1, "ERROR: Sign in to confirm you are not a bot") if len(calls) == 1 else _done(0, out="ok")
+
+        with mock.patch("common.subprocess.run", fake), mock.patch("sys.stderr", new=io.StringIO()) as err:
+            proc = run(["yt-dlp", "-J", "https://x"])
+        self.assertEqual(proc.returncode, 0)
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(calls[1][1:3], RETRY_ARGS)
+        self.assertEqual(calls[1][-2:], ["-J", "https://x"])
+        self.assertNotIn("--extractor-args", calls[0])
+        self.assertEqual(err.getvalue().count("android_vr"), 1)
+
+    def test_429_retries_and_a_failed_retry_fails_as_before(self):
+        calls = []
+
+        def fake(cmd, **kw):
+            calls.append(cmd)
+            return _done(1, "ERROR: unable to download: HTTP Error 429: Too Many Requests")
+
+        with mock.patch("common.subprocess.run", fake), mock.patch("sys.stderr", new=io.StringIO()):
+            proc = run(["yt-dlp", "-J", "https://x"])
+        self.assertEqual(proc.returncode, 1)
+        self.assertEqual(len(calls), 2)
+
+    def test_a_failed_retry_after_the_bot_check_still_raises_blocked(self):
+        calls = []
+
+        def fake(cmd, **kw):
+            calls.append(cmd)
+            return _done(1, "ERROR: Sign in to confirm you are not a bot")
+
+        with mock.patch("common.subprocess.run", fake), mock.patch("sys.stderr", new=io.StringIO()):
+            with self.assertRaises(YouTubeBlocked):
+                run(["yt-dlp", "-J", "https://x"])
+        self.assertEqual(len(calls), 2)
+
+    def test_other_errors_and_other_commands_do_not_retry(self):
+        calls = []
+
+        def fake(cmd, **kw):
+            calls.append(cmd)
+            return _done(1, "ERROR: [youtube] x: Video unavailable")
+
+        with mock.patch("common.subprocess.run", fake):
+            run(["yt-dlp", "-J", "https://x"])
+        self.assertEqual(len(calls), 1)
+        calls.clear()
+
+        def bot(cmd, **kw):
+            calls.append(cmd)
+            return _done(1, "not a bot")
+
+        with mock.patch("common.subprocess.run", bot):
+            with self.assertRaises(YouTubeBlocked):
+                run(["sh", "-c", "x"])
+        self.assertEqual(len(calls), 1)
 
 
 if __name__ == "__main__":

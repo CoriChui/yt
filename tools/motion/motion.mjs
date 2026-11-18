@@ -6,6 +6,7 @@
 // yt motion recipes                          list the saved recipes
 // yt motion prompt <recipe> [--target video|hyperframes|still] [--length <sec>]   print the composed prompt
 // yt motion use <recipe>                     in a video folder: write the recipe and its prompt into motion.json ("recipe")
+// yt motion suggest "<shot>" [--screen] [--pick id,id,...]   propose a stack from the catalog, save it as a draft recipe
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { resolveProjectRoot } from '../core/lib/project.mjs'

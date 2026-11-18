@@ -77,7 +77,7 @@ test('3: a tool call that waited for a person\'s permission answer is a permissi
 })
 
 test('4: record-prep clears a fresh agent\'s first-run questions before the take, and opens the session window itself', () => {
-  const text = readFileSync(join(here, '..', '..', '..', 'commands', 'record-prep.md'), 'utf8')
+  const text = readFileSync(join(here, '..', '..', '..', 'skills', 'record-prep', 'SKILL.md'), 'utf8')
   assert.match(text, /first-run questions/)
   assert.match(text, /folder trust/)
   assert.match(text, /permission mode/)

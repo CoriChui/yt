@@ -11,6 +11,7 @@ import { resolveProjectRoot } from '../../core/lib/project.mjs'
 export const TOOLS = {
   app: 'app/app.mjs',
   audio: 'audio/audio.mjs',
+  bug: 'bug/bug.mjs',
   build: 'roughcut/build.mjs',
   channel: 'channel/channel.mjs',
   cast: 'cast/cast.mjs',
@@ -18,6 +19,7 @@ export const TOOLS = {
   export: 'export/export.mjs',
   cut: 'roughcut/cut.mjs',
   doctor: 'doctor/doctor.mjs',
+  eval: 'eval/eval.mjs',
   hook: 'hook/hook.mjs',
   init: 'init/init.mjs',
   meme: 'meme/meme.mjs',

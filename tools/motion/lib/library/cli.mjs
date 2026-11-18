@@ -2,17 +2,20 @@
 // out and err so tests can read it.
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { ChannelError, DEFAULT_CHANNEL, channelId } from '../../../core/lib/channel.mjs'
 import { FOUNDATION_ROOT } from '../../../core/lib/foundation.mjs'
 import { resolveProjectRoot } from '../../../core/lib/project.mjs'
-import { TARGETS } from './compose.mjs'
-import { libraryDir, loadCatalog, loadRecipes, promptOf } from './catalog.mjs'
+import { CAT_LABEL, TARGETS } from './compose.mjs'
+import { isSafeId, libraryDir, loadCatalog, loadRecipes, promptOf, recipeFromRequest, safeId, saveRecipe } from './catalog.mjs'
+import { matchScore, suggestStack, words } from './suggest.mjs'
 
-export const LIBRARY_COMMANDS = ['library', 'recipes', 'prompt', 'use']
+export const LIBRARY_COMMANDS = ['library', 'recipes', 'prompt', 'use', 'suggest']
 export const LIBRARY_USAGE = [
   'yt motion library [--port N]                      open the motion library page (browse, stack, save a recipe)',
   'yt motion recipes                                 list the saved recipes',
   'yt motion prompt <recipe> [--target video|hyperframes|still] [--length <sec>]   print the composed prompt',
   'yt motion use <recipe>                            hand a recipe to the video in this folder (writes motion.json "recipe")',
+  'yt motion suggest "<what the shot says>" [--screen] [--pick id,id,...]   propose a stack, save it as a draft recipe',
 ].join('\n')
 
 class Refusal extends Error {}
@@ -21,13 +24,17 @@ const refuse = (m) => {
 }
 
 /** Splits args into positionals and --flag value pairs. Unknown flags are a refusal. */
-function parse(args, allowed) {
+function parse(args, allowed, bools = []) {
   const pos = []
   const flags = {}
   for (let i = 0; i < args.length; i++) {
     const a = args[i]
     if (a.startsWith('--')) {
       const k = a.slice(2)
+      if (bools.includes(k)) {
+        flags[k] = true
+        continue
+      }
       if (!allowed.includes(k)) refuse(`unknown option --${k}`)
       if (i + 1 >= args.length || args[i + 1].startsWith('--')) refuse(`--${k} needs a value`)
       flags[k] = args[++i]
@@ -104,7 +111,7 @@ export async function libraryMain(sub, args, ctx = {}) {
       const { recipes, problems } = loadRecipes(dir, new Set(components.map((c) => c.id)))
       for (const p of problems) err(`recipe problem: ${p}`)
       if (!recipes.length) out('No saved recipes yet. Build one in yt motion library.')
-      for (const r of recipes) out(`${r.id}  ${r.target}, ${r.lengthSec} s, ${r.components.length} components  ${r.name}`)
+      for (const r of recipes) out(`${r.id}  ${r.target}, ${r.lengthSec} s, ${r.components.length} components  ${r.name}${r.status === "draft" ? " (draft)" : ""}`)
       return problems.length ? 1 : 0
     }
     if (sub === 'prompt') {
@@ -137,6 +144,63 @@ export async function libraryMain(sub, args, ctx = {}) {
       writeFileSync(tmp, `${JSON.stringify(list, null, 2)}\n`)
       renameSync(tmp, file)
       out(`Wrote recipe "${recipe.id}" (${recipe.target}, ${recipe.lengthSec} s) into ${file} under "recipe". The editor and the motion agents build from it.\n\n${text}`)
+      return 0
+    }
+    if (sub === 'suggest') {
+      const { pos, flags } = parse(args, ['pick'], ['screen'])
+      if (pos.length !== 1 || !pos[0].trim()) refuse('usage: yt motion suggest "<what the shot says>" [--screen] [--pick id,id,...]')
+      const shot = pos[0].trim().replace(/\s+/g, ' ')
+      if (shot.length > 300) refuse('the shot sentence is longer than 300 characters; say it in one sentence')
+      if (!words(shot).length) refuse('the shot sentence has no words to match on; say what the shot shows')
+      const pick = flags.pick === undefined ? [] : flags.pick.split(',').map((x) => x.trim()).filter(Boolean)
+      if (flags.pick !== undefined && !pick.length) refuse('--pick needs component ids, separated by commas')
+      // the channel: the video's own when run in a video folder, else the default one
+      let channel = DEFAULT_CHANNEL
+      const root = resolveProjectRoot({ cwd, env })
+      if (root) {
+        let video
+        try {
+          video = JSON.parse(readFileSync(join(root, 'video.json'), 'utf8'))
+        } catch (e) {
+          refuse(`${join(root, 'video.json')} is not valid JSON (${e.message}); fix it first`)
+        }
+        try {
+          channel = channelId(video)
+        } catch (e) {
+          if (!(e instanceof ChannelError)) throw e
+          refuse(e.message)
+        }
+      }
+      const components = openLibrary(dir)
+      const { picks, problems } = suggestStack({ components, shot, screen: flags.screen === true, pick })
+      if (problems.length) refuse(`${problems.join('; ')}. Nothing was saved`)
+      if (!picks.length) refuse('nothing in the library matches that sentence, so no draft was saved. Say more about what the shot shows, or name components with --pick')
+      const base = safeId(`draft ${shot}`)?.slice(0, 44).replace(/-+$/g, '') ?? 'draft'
+      const note = `Suggested by yt motion suggest for channel ${channel}${flags.screen ? ' (screen recording footage)' : ''}. A proposal: open it on the light table and change it.`
+      let id = base
+      let saved = null
+      for (let n = 1; n <= 99 && !saved; n++) {
+        id = n === 1 ? base : `${base}-${n}`
+        if (!isSafeId(id)) refuse('could not make a recipe id from that sentence')
+        const recipe = recipeFromRequest({ id, name: `Draft: ${shot}`.slice(0, 80), target: 'video', lengthSec: 6, components: picks.map((p) => p.id), status: 'draft', shot, note }, components)
+        try {
+          saveRecipe(dir, recipe)
+          saved = recipe
+        } catch (e) {
+          if (!e.exists) throw e
+        }
+      }
+      if (!saved) refuse('too many drafts with that name; remove some from the recipes folder')
+      const byId = new Map(components.map((c) => [c.id, c]))
+      out(`Channel: ${channel}${root ? '' : ' (default, not in a video folder)'}`)
+      out(`Shot: ${shot}`)
+      out(`Stack, ${picks.length} ${picks.length === 1 ? 'component' : 'components'}:`)
+      for (const p of picks) out(`  ${(CAT_LABEL[p.cat] ?? p.cat).padEnd(15)} ${p.id}: ${p.why}`)
+      const skipped = components.filter((c) => c.rule === 'warn' && !picks.some((p) => p.id === c.id))
+        .map((c) => ({ c, ...matchScore(c, words(shot)) })).filter((x) => x.score >= 2).sort((a, b) => b.score - a.score).slice(0, 3)
+      if (skipped.length) out(`Left out for a rule warning (add with --pick to use anyway): ${skipped.map((x) => x.c.id).join(', ')}`)
+      out(`Saved as draft recipe "${saved.id}" in ${join(dir, 'recipes')}. It opens in yt motion library.`)
+      out(`Next: yt motion prompt ${saved.id}`)
       return 0
     }
     refuse(`unknown library command "${sub}"`)

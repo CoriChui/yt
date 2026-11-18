@@ -15,11 +15,27 @@ Use this when you want a look for a motion shot, a Short or a video model prompt
 yt motion recipes
 yt motion prompt <recipe> [--target video|hyperframes|still] [--length <sec>]
 yt motion use <recipe>
+yt motion suggest "<what the shot says>" [--screen] [--pick id,id,...]
 ```
 
 - `recipes` lists what is saved.
 - `prompt` prints the composed text. The same recipe gives the same text in the terminal and on the page. A still target leaves out camera, transition, animation and sound pieces and says so in the text.
 - `use` runs in a video folder (one with `video.json`). It writes `recipe` (id, name, target, length and the composed prompt) into the folder's `motion.json`. If there is no `motion.json` it starts one from the project template. Outside a video folder it refuses. The motion-craft skill and the editor read `recipe` when it is set.
+
+## Start from a suggestion
+
+Use this when there is no recipe yet and you know what the shot says.
+
+```
+yt motion suggest "the terminal zooms to the build result" --screen
+yt motion suggest "a slow reveal of the finished city" --pick dolly-in,film-grain
+```
+
+- It reads the catalog, the channel of the video you are in (the default channel outside a video folder) and your sentence. No model is called, so the same sentence gives the same stack.
+- It picks at most one component per category, only where a word of your sentence matches the name, tags or description. A pair that goes together ranks higher. `--screen` ranks components tagged `screen` higher.
+- It never picks a component with a rule warning, and never two that clash. It lists the best warned matches it left out, so you can add one with `--pick` if you accept the rule note.
+- `--pick` names your own components. They go first. An unknown id or two picks that clash stop the command with the reason and save nothing. A pick with a rule warning is kept, and its line shows the warning.
+- It saves a draft recipe (status `draft`, your sentence kept in `shot`) with the normal recipe save. The light table lists it with "draft", and it prints the stack with one line of why per pick and the `yt motion prompt <id>` line to run next.
 
 ## On the page
 

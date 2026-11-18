@@ -154,25 +154,27 @@ test('yt hook families prints the channel table one family a line, and nothing f
   assert.equal(s.stdout.trim(), '')
 })
 
-// The channel's speech format: Agent Devlog refuses a hook that opens wrong; nothing is written.
-test('score refuses a hook with a greeting and writes nothing', () => {
+// The channel's speech format: Agent Devlog warns about a hook that opens wrong; it still scores and writes.
+test('score warns about a hook with a greeting, still exits 0 and writes the output', () => {
   const dir = sampleCopy()
   const doc = candidates(dir)
   doc.candidates[1].sentence = 'Hey guys, this timer was built by an agent from one page, and here it is ringing.'
   saveCandidates(dir, doc)
   const r = score(dir)
-  assert.equal(r.status, 1)
+  assert.equal(r.status, 0, r.stderr)
+  assert.match(r.stderr, /warning/i)
   assert.match(r.stderr, /c2/)
   assert.match(r.stderr, /greeting/)
-  assert.equal(existsSync(join(dir, 'hook', 'candidates.md')), false)
+  assert.equal(existsSync(join(dir, 'hook', 'candidates.md')), true)
 })
 
-test('score refuses each opening fault by name', () => {
+test('score warns about each opening fault by name and exits 0', () => {
   const faults = {
-    'question-first': 'Can an agent build a timer from one page? Here it is ringing.',
-    'banned-phrase': 'In this video an agent builds a timer from one page, and here it is ringing.',
-    'reaction-word': 'Bro, an agent built this timer from one page, and here it is ringing.',
-    'too-many-words': Array.from({ length: 70 }, () => 'timer').join(' ') + '.',
+    greeting: 'Hello everyone, an agent built a timer from one page, and here it is ringing.',
+    subscribe: 'Like and subscribe, an agent built a timer from one page, and here it is ringing.',
+    'in-this-video': 'In this video an agent builds a timer from one page, and here it is ringing.',
+    sponsor: 'Thanks to our sponsor, an agent built a timer from one page, and here it is ringing.',
+    'long-opening': Array.from({ length: 200 }, () => 'timer').join(' ') + '.',
   }
   for (const [id, sentence] of Object.entries(faults)) {
     const dir = sampleCopy()
@@ -180,9 +182,20 @@ test('score refuses each opening fault by name', () => {
     doc.candidates[1].sentence = sentence
     saveCandidates(dir, doc)
     const r = score(dir)
-    assert.equal(r.status, 1, id)
+    assert.equal(r.status, 0, `${id}: ${r.stderr}`)
     assert.match(r.stderr, new RegExp(id), id)
+    assert.equal(existsSync(join(dir, 'hook', 'candidates.md')), true, id)
   }
+})
+
+test("the owner's spoken sample as a hook sentence gives no speech warning", () => {
+  const dir = sampleCopy()
+  const doc = candidates(dir)
+  doc.candidates[1].sentence = "Honestly, I've never built a city so it seemed an interesting idea for me to see what I can do with AI like building a GTA six style city and it actually built the whole city just from one prompt I mean look at all these streets towers all the details it looks really nice and it's crazy how AI can handle all this so let's see when it gets stuck."
+  saveCandidates(dir, doc)
+  const r = score(dir)
+  assert.equal(r.status, 0, r.stderr)
+  assert.doesNotMatch(r.stderr, /warning/i)
 })
 
 test('a method question scored as context is not refused for its question', () => {
@@ -190,15 +203,6 @@ test('a method question scored as context is not refused for its question', () =
   const r = score(dir)
   assert.equal(r.status, 0, r.stderr)
   assert.match(readFileSync(join(dir, 'hook', 'candidates.md'), 'utf8'), /c4/)
-})
-
-test('the model hook cant-park passes score on Agent Devlog', () => {
-  const dir = sampleCopy()
-  const doc = candidates(dir)
-  doc.candidates[1].sentence = 'I\'ve never built a city. I can barely park a car. So I typed one sentence into an AI, "build a GTA 6-style city", and it built me this. Streets, towers, [real detail]. I\'m driving it right now. Next round, the sentence gets harder. Then harder. Let\'s see where it gives out.'
-  saveCandidates(dir, doc)
-  const r = score(dir)
-  assert.equal(r.status, 0, r.stderr)
 })
 
 test('the story channel is not held to the speech format', () => {
@@ -210,4 +214,19 @@ test('the story channel is not held to the speech format', () => {
   saveCandidates(dir, doc)
   const r = score(dir)
   assert.equal(r.status, 0, r.stderr)
+})
+
+// Free take: the opening as it was really said (the trimmed transcript) goes through the same speech checks, as a warning.
+test('free take: a greeting in the trimmed spoken opening is a warning, and exit stays 0', async () => {
+  const { loadConfig } = await import('../../core/lib/project.mjs')
+  const { mkdirSync } = await import('node:fs')
+  const dir = sampleCopy()
+  const vj = JSON.parse(readFileSync(join(dir, 'video.json'), 'utf8'))
+  writeFileSync(join(dir, 'video.json'), JSON.stringify({ ...vj, voice: { mode: 'free' } }))
+  const { config } = loadConfig(dir)
+  mkdirSync(join(config.paths.output, 'audio'), { recursive: true })
+  writeFileSync(join(config.paths.output, 'audio', 'voice-free.map.json'), JSON.stringify({ version: 1, mode: 'free', phrases: [{ n: 1, text: 'Hey guys welcome back, today I built a city.', voiceStart: 0.5, voiceEnd: 4, pictureStart: 0.5, pictureEnd: 4 }] }))
+  const r = score(dir)
+  assert.equal(r.status, 0, r.stderr)
+  assert.match(r.stderr, /spoken opening \(free take, trimmed\): greeting/)
 })

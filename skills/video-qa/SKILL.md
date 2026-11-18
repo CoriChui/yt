@@ -20,7 +20,7 @@ The tools: `yt cut qa [--changed | --beats 3,5] [--gate]` writes `<output>/qa/<c
 5. **Re-render only what changed**, then `yt build`.
 6. **Look.** Pull frames across the whole changed beat (every 0.25 s around the problem) and view them.
 7. **Import, then read the import report** (items, offline clips, markers), and give the owner the new timeline's exact name.
-8. **Log it** in `scratchpad.md`: time, what, cause, fix.
+8. **Log it** in `scratchpad.md`: time, what, cause, fix. Then count it: `yt eval glitch "<timeline time>" "<what>" --owner "<the owner's words>" --rule <rule id>`. Only glitches the owner found go in, never QA's own catches.
 
 ## Gate order
 

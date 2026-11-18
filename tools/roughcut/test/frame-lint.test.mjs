@@ -172,7 +172,7 @@ test('Card and Lines are not in a Short\'s drafting menu; one Short shot draws t
   const s = setup()
   const b = withFrames(good(s.stamp))
   b.beats.push({ label: 'Card', placeholder: 2 })
-  const menu = /beat 4 "Card" at .*: Card and Lines are not in a Short's drafting menu; draw this beat with the Short scene \(commands\/shorts\.md\)/
+  const menu = /beat 4 "Card" at .*: Card and Lines are not in a Short's drafting menu; draw this beat with the Short scene \(skills\/shorts\/SKILL\.md\)/
   assert.match(problemsOf(b, s, [{ name: 'c', composition: 'Card', beat: 4, props: { lines: [{ text: 'It boots' }] } }]), menu)
   assert.match(problemsOf(b, s, [{ name: 'l', composition: 'Lines', beat: 4, props: { lines: [{ text: 'ok' }] } }]), /beat 4 "Card" at .*: Card and Lines are not in a Short's drafting menu/)
   assert.deepEqual(run(b, s, [{ name: 'short', composition: 'Short', props: { beats: { 4: { type: [{ text: 'IT BOOTS', at: 0 }] } } } }]).problems, [])

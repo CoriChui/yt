@@ -35,6 +35,7 @@ import { cutStampOf } from './lib/stamp.mjs'
 import { lastTimelineFile, timelineRecord, writeRecord } from '../export/lib/records.mjs'
 import { fmtTimeline } from './lib/timeline.mjs'
 import { probeAudio, voiceFile, voicePlan } from './lib/voice-mix.mjs'
+import { capThreads } from '../core/lib/ffthreads.mjs'
 
 export function probe(file) {
   if (!fs.existsSync(file)) throw new Error(`missing file: ${file}`)
@@ -77,7 +78,7 @@ export function withSlates(cut, dir, look) {
         fs.writeFileSync(f, line)
         return f
       })
-      const r = spawnSync('ffmpeg', slateArgs({ textFiles, out: file, durSec: b.durSec, fps: cut.fps, width: cut.width, height: cut.height, font: look.slateFont, ink: look.slateInk, paper: look.slatePaper, image: backdropFile(path.join(path.dirname(dir), 'backdrop'), look.motion?.backdrop, cut.width, cut.height) }), { encoding: 'utf8' })
+      const r = spawnSync('ffmpeg', capThreads(slateArgs({ textFiles, out: file, durSec: b.durSec, fps: cut.fps, width: cut.width, height: cut.height, font: look.slateFont, ink: look.slateInk, paper: look.slatePaper, image: backdropFile(path.join(path.dirname(dir), 'backdrop'), look.motion?.backdrop, cut.width, cut.height) })), { encoding: 'utf8' })
       for (const f of textFiles) fs.rmSync(f, { force: true })
       if (r.error || r.status !== 0) throw new Error(`ffmpeg could not render the slate for "${b.label}": ${(r.stderr || String(r.error)).trim()}`)
       made++

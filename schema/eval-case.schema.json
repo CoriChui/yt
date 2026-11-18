@@ -1,0 +1,44 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "eval case",
+  "description": "One case of the agent-step eval set. The right answer is a recorded owner verdict: record.file is the file that holds it, and one of record.date or record.words says which verdict.",
+  "type": "object",
+  "required": ["id", "kind", "record", "inputs", "expect"],
+  "properties": {
+    "id": { "type": "string", "minLength": 1 },
+    "kind": { "enum": ["critic", "editor", "hook", "packaging"] },
+    "record": {
+      "type": "object",
+      "required": ["file"],
+      "anyOf": [{ "required": ["date"] }, { "required": ["words"] }],
+      "properties": {
+        "file": { "type": "string", "minLength": 1 },
+        "date": { "type": "string", "minLength": 1 },
+        "line": { "type": "integer", "minimum": 1 },
+        "words": { "type": "string", "minLength": 1 }
+      },
+      "additionalProperties": false
+    },
+    "inputs": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+    "expect": { "type": "object" }
+  },
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": { "properties": { "kind": { "const": "critic" } } },
+      "then": { "properties": { "expect": { "type": "object", "required": ["beats", "within"], "properties": { "beats": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } }, "within": { "type": "integer", "minimum": 1 } }, "additionalProperties": false } } }
+    },
+    {
+      "if": { "properties": { "kind": { "const": "editor" } } },
+      "then": { "properties": { "expect": { "type": "object", "required": ["beat", "change", "reach"], "properties": { "beat": { "type": "string", "minLength": 1 }, "change": { "enum": ["removed", "shorter", "source"] }, "reach": { "type": "integer", "minimum": 0 } }, "additionalProperties": false } } }
+    },
+    {
+      "if": { "properties": { "kind": { "const": "hook" } } },
+      "then": { "properties": { "expect": { "type": "object", "required": ["pick", "within"], "properties": { "pick": { "type": "string", "minLength": 1 }, "within": { "type": "integer", "minimum": 1 } }, "additionalProperties": false } } }
+    },
+    {
+      "if": { "properties": { "kind": { "const": "packaging" } } },
+      "then": { "properties": { "expect": { "type": "object", "required": ["pick", "field", "within"], "properties": { "pick": { "type": "string", "minLength": 1 }, "field": { "enum": ["title", "thumbnailText"] }, "within": { "type": "integer", "minimum": 1 } }, "additionalProperties": false } } }
+    }
+  ]
+}

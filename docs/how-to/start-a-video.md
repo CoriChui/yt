@@ -2,8 +2,10 @@
 
 Once per machine:
 
-1. In this repo run `./install` in a terminal and say yes to the shell profile block. Where it can't ask (a `!` command in a session), run `./install --yes`.
+1. In this repo run `./install` in a terminal and say yes to the shell profile block. Where it can't ask (a `!` command in a session), run `./install --yes`. To see what it would change first, run `./install --dry-run`; it prints the planned user settings entries and the shell block and writes nothing.
 2. Open a new terminal and run `yt doctor`. Fix anything marked FAIL; each line says how.
+
+`./install` also adds two entries to the agent runtime's user settings file (`extraKnownMarketplaces` and `enabledPlugins`, marketplace `yt-foundation`), so the yt skills and commands load in every new session, from any terminal or app, without the shell profile. It reads the file, changes only those two keys, and keeps a backup next to it first. The plugin loads from this folder in place: edits show at the next session start or after `/reload-plugins`. `yt doctor` passes when the entries point at this folder, warns when only the old plugin-dir variable loads the plugin, and fails when neither does.
 
 In a video folder made before a line joined `templates/project/gitignore`, `yt doctor` warns and names the missing lines. `yt doctor --fix-gitignore` appends them to the folder's `.gitignore` and prints what it added. It never removes or reorders a line.
 

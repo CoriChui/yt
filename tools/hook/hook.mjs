@@ -9,6 +9,8 @@ import { join, resolve } from 'node:path'
 import { loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs'
 import { citeProblem, ruleSection } from '../core/lib/creator-rules.mjs'
 import { validate } from '../core/lib/validate.mjs'
+import { freeOpening, isFree, readFreeMap } from '../core/lib/free-voice.mjs'
+import { openingProblems } from '../core/lib/speech.mjs'
 import { factProblems, pitchRefs, scoreCandidates } from './lib/score.mjs'
 import { renderBrief, renderCandidates, renderCheck } from './lib/report.mjs'
 import { readJson as readJsonThrowing, readMomentIds, readOutliers, readPitch, readTags } from './lib/refs.mjs'
@@ -75,8 +77,15 @@ function score(args) {
   const pitch = loadPitch(config, fixture)
   const outliers = loadOutliers(root)
   const tags = loadTags(root)
-  const { rows, skipped, problems } = scoreCandidates(doc, { table: config.hook, outliers, tags, pitch, momentIds: loadMoments(root, false), speech: config.speech })
+  const { rows, skipped, problems, warnings } = scoreCandidates(doc, { table: config.hook, outliers, tags, pitch, momentIds: loadMoments(root, false), speech: config.speech })
   if (problems.length) fail(`fix these in the candidates, never by inventing a ref (nothing written):\n${problems.map(p => `  ${p}`).join('\n')}`)
+  for (const w of warnings) console.error(`yt hook: warning: ${w}`)
+  // free take: the opening as it was really said (the trimmed transcript), against the same speech checks; warnings only
+  const spoken = isFree(config) ? readFreeMap(config) : null
+  if (spoken && config.speech?.opening) {
+    const text = freeOpening(spoken, config.speech.opening.windowSec ?? 20)
+    for (const p of openingProblems(text, config.speech.opening)) console.error(`yt hook: warning: the spoken opening (free take, trimmed): ${p.id}: ${p.detail}`)
+  }
   const meta = { date: new Date().toLocaleDateString('sv'), title: config.title, slug: config.slug, table: config.hook, skipped, rules, cited: doc.rulesApplied }
   mkdirSync(join(root, 'hook'), { recursive: true })
   writeFileSync(join(root, 'hook', 'candidates.md'), renderCandidates(rows, meta))

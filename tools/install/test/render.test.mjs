@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import { spawnSync } from 'node:child_process'
 import assert from 'node:assert/strict'
-import { renderManifest, renderHooks, profileBlock, applyProfileBlock, BLOCK_START, BLOCK_END, npmInstalls, profileAction } from '../lib/render.mjs'
+import { renderManifest, renderHooks, profileBlock, applyProfileBlock, BLOCK_START, BLOCK_END, npmInstalls, profileAction, renderMarketplace, mergeUserSettings, MARKETPLACE_NAME, PLUGIN_KEY } from '../lib/render.mjs'
 
 test('manifest names the plugin yt', () => {
   const m = JSON.parse(renderManifest({ version: '0.1.0' }))
@@ -19,12 +19,12 @@ test('hooks file uses absolute paths and the three events', () => {
   assert.match(h.SessionStart[0].hooks[0].command, / session-start$/)
 })
 
-const block = profileBlock({ repoRoot: '/r/video-editing', pluginDirsEnv: 'X_PLUGIN_DIRS' })
+const block = profileBlock({ repoRoot: '/r/video-editing' })
 
-test('profile block sets PATH and adds the foundation to the plugin dir', () => {
+test('profile block sets PATH and no longer exports the plugin-dir variable', () => {
   assert.ok(block.startsWith(BLOCK_START) && block.trimEnd().endsWith(BLOCK_END))
   assert.match(block, /export PATH="\/r\/video-editing\/bin:\$PATH"/)
-  assert.match(block, /X_PLUGIN_DIRS/)
+  assert.doesNotMatch(block, /X_PLUGIN_DIRS/)
   assert.doesNotMatch(block, /HISTORY_IGNORE=/, 'HISTORY_IGNORE only filters the history file; the recall guard is a zshaddhistory hook')
 })
 
@@ -48,14 +48,14 @@ test('a second apply changes nothing', () => {
 })
 
 test('profile block quotes a repo path with spaces and dollar signs', () => {
-  const b = profileBlock({ repoRoot: '/My Drive/$yt', pluginDirsEnv: 'X' })
-  const r = spawnSync('zsh', ['-f', '-c', `${b}\nprint -r -- "$X"`], { encoding: 'utf8' })
-  assert.equal(r.stdout.trim(), '/My Drive/$yt')
+  const b = profileBlock({ repoRoot: '/My Drive/$yt' })
+  const r = spawnSync('zsh', ['-f', '-c', `${b}\nprint -r -- "\${path[1]}"`], { encoding: 'utf8' })
+  assert.equal(r.stdout.trim(), '/My Drive/$yt/bin')
 })
 
 // the block run for real in a bare zsh (-f: no user config)
 const zsh = (script, env = {}) => spawnSync('zsh', ['-f', '-c', script], { encoding: 'utf8', env: { PATH: process.env.PATH, ...env } })
-const recall = profileBlock({ repoRoot: '/r/video-editing', pluginDirsEnv: 'X_PLUGIN_DIRS', noRecall: ['yt marker*', 'yt hook pick*', 'just verdict*'] })
+const recall = profileBlock({ repoRoot: '/r/video-editing', noRecall: ['yt marker*', 'yt hook pick*', 'just verdict*'] })
 
 test('in zsh, an on-camera state change is kept out of recall and other lines are not', () => {
   const r = zsh(`${recall}
@@ -68,10 +68,9 @@ done`)
   ])
 })
 
-test('sourcing the block twice adds the hook once and the foundation to the plugin dir once, keeping what was there', () => {
+test('sourcing the block twice adds the hook once and leaves the plugin-dir variable alone', () => {
   const r = zsh(`${recall}\n${recall}\nprint -r -- \${#zshaddhistory_functions}; print -r -- "$X_PLUGIN_DIRS"`, { X_PLUGIN_DIRS: '/other/plugin' })
-  assert.deepEqual(r.stdout.trim().split('\n'), ['1', '/other/plugin:/r/video-editing'])
-  assert.equal(zsh(`${recall}\nprint -r -- "$X_PLUGIN_DIRS"`).stdout.trim(), '/r/video-editing')
+  assert.deepEqual(r.stdout.trim().split('\n'), ['1', '/other/plugin'])
 })
 
 test('a stray end marker above the block does not make a second block', () => {
@@ -102,4 +101,50 @@ test('profileAction: --yes applies without a terminal, no terminal and no flag s
   assert.equal(profileAction({ changed: true, tty: false, yes: true, noProfile: false }), 'apply')
   assert.equal(profileAction({ changed: true, tty: true, yes: false, noProfile: false }), 'ask')
   assert.equal(profileAction({ changed: true, tty: false, yes: false, noProfile: false }), 'no-terminal')
+})
+
+test('marketplace file names one plugin, yt, from the repo root', () => {
+  const m = JSON.parse(renderMarketplace())
+  assert.equal(m.name, MARKETPLACE_NAME)
+  assert.equal(m.owner.name, 'Agent Devlog')
+  assert.deepEqual(m.plugins, [{ name: 'yt', source: './' }])
+  assert.equal(PLUGIN_KEY, `yt@${MARKETPLACE_NAME}`)
+})
+
+test('mergeUserSettings adds exactly the two keys and keeps everything else', () => {
+  const before = JSON.stringify({ model: 'x', enabledPlugins: { 'a@b': true }, extraKnownMarketplaces: { other: { source: { source: 'github', repo: 'o/r' } } }, hooks: { A: [] } }, null, 2) + '\n'
+  const { text, changed } = mergeUserSettings(before, '/r/video-editing')
+  assert.equal(changed, true)
+  const o = JSON.parse(text)
+  assert.equal(o.model, 'x')
+  assert.deepEqual(o.hooks, { A: [] })
+  assert.deepEqual(o.enabledPlugins, { 'a@b': true, [PLUGIN_KEY]: true })
+  assert.deepEqual(o.extraKnownMarketplaces[MARKETPLACE_NAME], { source: { source: 'directory', path: '/r/video-editing' } })
+  assert.deepEqual(o.extraKnownMarketplaces.other, { source: { source: 'github', repo: 'o/r' } })
+  assert.ok(text.endsWith('}\n') && text.includes('\n  "model"'))
+})
+
+test('mergeUserSettings on a missing or empty file creates the two keys', () => {
+  for (const before of [null, '', '  \n']) {
+    const o = JSON.parse(mergeUserSettings(before, '/r').text)
+    assert.deepEqual(Object.keys(o).sort(), ['enabledPlugins', 'extraKnownMarketplaces'])
+  }
+})
+
+test('mergeUserSettings run twice changes nothing the second time', () => {
+  const once = mergeUserSettings('{"a":1}', '/r').text
+  const twice = mergeUserSettings(once, '/r')
+  assert.equal(twice.changed, false)
+  assert.equal(twice.text, once)
+})
+
+test('mergeUserSettings repairs a wrong path or a disabled flag, and refuses invalid JSON', () => {
+  const stale = JSON.stringify({ extraKnownMarketplaces: { [MARKETPLACE_NAME]: { source: { source: 'directory', path: '/old' }, extra: 1 } }, enabledPlugins: { [PLUGIN_KEY]: false } })
+  const { text, changed } = mergeUserSettings(stale, '/new')
+  assert.equal(changed, true)
+  const o = JSON.parse(text)
+  assert.equal(o.extraKnownMarketplaces[MARKETPLACE_NAME].source.path, '/new')
+  assert.equal(o.enabledPlugins[PLUGIN_KEY], true)
+  assert.throws(() => mergeUserSettings('{oops', '/r'), /not valid JSON/)
+  assert.throws(() => mergeUserSettings('[]', '/r'), /not a JSON object/)
 })

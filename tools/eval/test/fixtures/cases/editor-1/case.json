@@ -1,0 +1,1 @@
+{ "id": "editor-1", "kind": "editor", "record": { "file": "record.txt", "words": "fake: cut the slow part" }, "inputs": ["cut.json"], "expect": { "beat": "slow", "change": "removed", "reach": 1 } }
