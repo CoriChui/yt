@@ -12,6 +12,7 @@ import { channelChecks, envSecretCheck } from './lib/channel-checks.mjs'
 import { checkChannelRulesImport, checkChannelVoiceImport, checkAccessibility, checkBannedWord, checkBinaries, checkPython, checkConfig, checkGenerated, checkNode, checkParentInstructions, checkPluginEnv, checkResolve, checkHookProbe, checkShellYt, checkFfmpegFeatures, checkDtd, checkObs, checkObsKeychain, checkObsReach, checkScreenRecording, checkNoRecall, checkWhisperModel, checkAnalytics, scoutState, checkDraftVoice, checkSfxLibrary, checkMusicLibrary, checkHyperframes, checkMotionLibrary, checkHfTelemetry, checkGitignore, appendGitignore, checkListener, checkMicPermission, checkGuideVoice, checkShapeVoice, checkBugQueue } from './lib/checks.mjs'
 import { canShape, shapePythons } from '../audio/lib/shape.mjs'
 import { outwardTextHits } from './lib/outward.mjs'
+import { vendorNameException } from '../core/lib/vendor-exception.mjs'
 import { sfxDir, sfxSources } from '../audio/lib/sfx.mjs'
 import { musicLibrary, musicSources } from '../audio/lib/music-library.mjs'
 import { probePaths } from '../roughcut/lib/probe-music.mjs'
@@ -154,7 +155,7 @@ const checks = [
   checkNoRecall(() => execFileSync('zsh', ['-ic', 'print -l -- $zshaddhistory_functions'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 10000 })),
   checkShellYt(() => execFileSync('zsh', ['-ic', 'whence -v yt'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 10000 }), join(FOUNDATION_ROOT, 'bin', 'yt')),
   checkBugQueue({ ...bugState(), inVideo: Boolean(root) }),
-  checkBannedWord(root ? [FOUNDATION_ROOT, root] : [FOUNDATION_ROOT], gitGrep),
+  checkBannedWord(root ? [FOUNDATION_ROOT, root] : [FOUNDATION_ROOT], gitGrep, root ? vendorNameException(root).note : null),
 ]
 // opt-in: it imports a fixture into Resolve, so it only runs when the owner asks (never in npm test)
 if (process.argv.includes('--resolve-smoke')) {
