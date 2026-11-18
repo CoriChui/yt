@@ -17,8 +17,9 @@ Read the channel's voice file first: `yt channel path voice` prints `voice.md` (
 3. **Critic, cold.** Start the critic agent on the new `cut.json` and `brief.md` only. Don't send the editor's reasoning: a reviewer handed a conclusion tends to agree with it. Pass its findings back to the editor in one message, and repeat once at most. Have the critic write its round file and store it with `yt critic add` (see docs/how-to/compare-critic-rounds.md), so the next round shows what moved.
 4. **Build.** `yt build --resolve`. It runs lint, story, coverage, verify, honesty, focus, timeline, preview and the QA gate, then imports into Resolve. It stops at the first failure and shows that step's last lines. Fix the cause, never the symptom, and run it again. Waivers need a written reason; privacy is never waived.
 5. **Look.** Pull frames from the preview across every beat that changed, every 0.25 s around each change, and look at them. A green gate is not proof the owner's note is fixed.
-6. **Update `editor-notes.md`**: the version, what changed, what is still open, any new banned pattern.
-7. **Report, under 10 lines:** each note and what was done, by timeline time; the gate result; whether the new timeline is in Resolve, with its exact name (the last line `yt build` prints says it); and what is not done.
+6. **Check the sound plan.** If `<output>/audio/sfx-proposal.json` exists and its `stamp` differs from `yt audio sfx moments --json`, tell the owner the proposal is stale and offer `/yt:sfx`.
+7. **Update `editor-notes.md`**: the version, what changed, what is still open, any new banned pattern.
+8. **Report, under 10 lines:** each note and what was done, by timeline time; the gate result; whether the new timeline is in Resolve, with its exact name (the last line `yt build` prints says it); and what is not done.
 
 The owner gates stay with the owner. If `yt build --final` refuses for a missing storyboard approval, stop and tell the owner it needs `/yt:paper-edit`; if `yt rec preflight` or the packaging check refuses for a missing pick, tell them it needs `/yt:candidates`. Never record an approval or a pick for them.
 

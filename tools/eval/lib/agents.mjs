@@ -9,6 +9,7 @@ import { lineProblems, privacyWords, shownRules } from '../../packaging/lib/chec
 import { readCase } from './cases.mjs'
 import { appendHistory, compareAgentRuns, lastAgentsRun, readHistory } from './history.mjs'
 import { scoreCase } from './score.mjs'
+import { HEAVY_QOS } from '../../core/lib/ffthreads.mjs'
 
 const YT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'yt', 'yt.mjs')
 const OUTPUTS = ['output.json', 'output.2.json']
@@ -21,10 +22,10 @@ export function readOutputs(caseDir) {
   return outs.length ? outs : [null]
 }
 
-/** Runs node with the argv in dir as the project, on the efficiency cores when taskpolicy is there. */
+/** Runs node with the argv in dir as the project, at heavy-job priority when taskpolicy is there. */
 export function runStep(argv, { cwd }) {
   const tp = '/usr/sbin/taskpolicy'
-  const [cmd, args] = existsSync(tp) ? [tp, ['-c', 'background', process.execPath, ...argv]] : [process.execPath, argv]
+  const [cmd, args] = existsSync(tp) ? [tp, ['-c', HEAVY_QOS, process.execPath, ...argv]] : [process.execPath, argv]
   const r = spawnSync(cmd, args, { cwd, env: { ...process.env, YT_PROJECT: cwd }, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
   return { ok: r.status === 0 && !r.error, output: `${r.stdout ?? ''}${r.stderr ?? ''}${r.error ? r.error.message : ''}` }
 }

@@ -5,7 +5,7 @@ Music comes from Epidemic Sound, through the channel's subscription. An agent ca
 ## The flow, in order
 
 1. Get candidates into the music library, one of two ways.
-   - `/yt:music` in the video folder. It reads the spots and the story brief's "Music" section, searches Epidemic through its MCP server, files 3 to 5 tracks per spot (`audio.music.candidates`, 4 by default) and writes `<output>/audio/music-proposal.json`. It never picks a track (`skills/music/SKILL.md`).
+   - `/yt:music` in the video folder. It reads the spots and the story brief's "Music" section, searches Epidemic through its MCP server, files 3 to 5 tracks per spot (`audio.music.candidates`, 4 by default) and writes `<output>/audio/music-proposal.json`. It never picks a track (`agents/sound-designer.md`).
    - By hand: download a track on the Epidemic site and run `yt audio music inbox`, or file an agent's download with `yt audio music add <file> --id <uuid> --title "<title>" [--bpm N] [--moods a,b] [--genres a,b]`.
 2. `yt build`. The studio plays the preview without the music, and the build makes it.
 3. `yt audio sfx studio`. The page has a music lane under the sound lane (below).
