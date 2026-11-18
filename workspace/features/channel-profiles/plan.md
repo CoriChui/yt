@@ -238,6 +238,7 @@ Files:
 
 ## After the build (lead, owner gates)
 
-1. Show the owner the rehearsal report and the dry run on real data. Real `--apply` only with their yes.
-2. Show the `yt channel link` plan for existing video folders. Apply only with their yes.
-3. Merge feature/channel-profiles to main (pre-approved). Push only with a yes.
+1. Show the owner the rehearsal report and the dry run on real data.
+2. Merge feature/channel-profiles to main (pre-approved). Push only with a yes. Link and migrate both take their folders from the checkout they run in, so they run from main, after the merge, never from the worktree.
+3. From main, right after the merge: show the `yt channel link` plan for existing video folders, apply only with their yes (existing Agent Devlog folders lack the moved rules until then).
+4. From main: `yt channel migrate agent-devlog` dry run, then `--apply` only with the owner's yes. Until then the legacy paths cover Agent Devlog.

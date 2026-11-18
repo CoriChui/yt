@@ -34,7 +34,7 @@ Inside a video folder, `--channel` is optional: the video's own channel is used.
 cd scout && just auth-youtube --channel story
 ```
 
-Both commands refuse to start when `OWN_CHANNEL_ID` is empty. The message is `set OWN_CHANNEL_ID in channels/<id>/channel.env first`. Agent Devlog, until its id moves into `channel.env`, uses the `OWN_CHANNEL_ID` already set in `scout/.env` (for the scout) or in the shell (for `yt`).
+Both commands refuse to start when `OWN_CHANNEL_ID` is empty. The message is `set OWN_CHANNEL_ID in channels/<id>/channel.env first`. Agent Devlog, until its id moves into `channel.env`, uses the `OWN_CHANNEL_ID` already set in `scout/.env` (the scout reads it there; `yt` reads `channel.env`, then the shell, then falls back to `scout/.env`).
 
 ## Start a video on a channel
 
@@ -62,7 +62,11 @@ yt channel link --apply <folder>
 
 For each folder it reads the channel from `video.json` (none means `agent-devlog`). It then inserts one line, `@<foundation>/channels/<id>/rules.md`, right under the foundation rules line in the instructions file. No other line changes. A folder that already has the line is left alone, and when every folder has it the output is `nothing to link`.
 
+Run it from the checkout the video folders import from (main). A folder's import line holds the absolute path of that checkout's `AGENTS.md`, so run from a worktree it skips every folder. When every folder is skipped it prints `none found under <root>` with the reason and exits 1.
+
 A folder is skipped, with a `skipped <folder>: <why>` line, when it has no `video.json`, no instructions file, or no foundation rules line to put the new line under. A `video.json` that names a channel that does not exist stops the whole run with a message that starts with that folder.
+
+Order for the first rollout: merge the branch to main, run `yt channel link` for the existing folders right away (before the next session in a video folder), then `yt channel migrate agent-devlog`, all from the main checkout. Migrate refuses when the checkout it runs from holds no `scout.db` (at the old place or the new one) and other items would move, so a run from a worktree stops instead of half-moving. Between the merge and the migrate, Agent Devlog reads its data from the old paths.
 
 `yt doctor` has the same check per video (`channel-rules-import`). It warns when the import is missing and tells you to run `yt channel link`.
 
