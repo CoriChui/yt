@@ -16,6 +16,10 @@
 // A local page to record the voice against the cut: the preview without a voice track (yt cut preview --no-voice) plays while the
 // script scrolls past a reading arrow; takes go to voice.booth.takes (new files, locked once closed); the state is
 // <output>/audio/booth.json. Port 0 (a free one) unless --port. Then yt voice assemble.
+// yt voice free record <picture.mp4> | trims | approve <ids|all> | reject <ids> | build | status
+// Free take, for a video with voice.mode "free": the owner talks over the finished picture, the take is trimmed (repeats, false
+// starts, stalls, dead air) only on their yes, and voice-free.map.json says where each phrase sat against the picture.
+// See free.mjs and docs/how-to/talk-over-the-picture.md.
 // yt voice build-listener
 // Builds the speech listener the booth uses (swiftc, once, into voice.booth.listen). The booth builds it itself when it is missing.
 // See docs/how-to/record-the-voice.md.
@@ -102,6 +106,7 @@ function assemble(args) {
   const root = resolveProjectRoot({ cwd: process.cwd(), env: process.env })
   if (!root) fail('run it in a video folder (no video.json found)')
   const { config } = loadConfigOrExit(root, 'yt voice')
+  if (config.voice?.mode === 'free') fail('this video is in free-take mode (voice.mode "free"): there are no written lines to assemble. Record with yt voice free record <picture.mp4>, then yt voice free trims and build')
   if (isRecording(config, root)) fail('OBS is recording: wait for it to stop')
   const audio = join(config.paths.output, 'audio')
   const stateFile = join(audio, 'booth.json')
@@ -175,5 +180,6 @@ else if (sub === 'claims') claims(rest)
 else if (sub === 'assemble') assemble(rest)
 else if (sub === 'booth') await booth(rest)
 else if (sub === 'build-listener') buildListenerCmd()
+else if (sub === 'free') await (await import('./free.mjs')).runFree(rest)
 else if (sub === 'clone') await (await import('./clone.mjs')).runClone(rest)
-else fail('usage: yt voice approve [--base cut.json] [--changes file.json] [--out file.json] | yt voice claims [--cut cut.json] | yt voice booth [cut.json] [--port N] | yt voice assemble [--allow-missing] | yt voice build-listener | yt voice clone read|revoice|mark')
+else fail('usage: yt voice approve [--base cut.json] [--changes file.json] [--out file.json] | yt voice claims [--cut cut.json] | yt voice booth [cut.json] [--port N] | yt voice assemble [--allow-missing] | yt voice build-listener | yt voice free record|trims|approve|reject|build|status | yt voice clone read|revoice|mark')

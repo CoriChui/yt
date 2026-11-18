@@ -2,6 +2,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { beatReadText } from '../../core/lib/reading.mjs'
+import { isFree, readFreeMap, voiceFromPhrases, warnOnly } from '../../core/lib/free-voice.mjs'
 import { verifyDir } from '../verify.mjs'
 import { readCut } from './cut.mjs'
 import { shotText } from './honesty.mjs'
@@ -72,6 +73,10 @@ export function analyzeCut(raw, { config, file, root }) {
     shownText[n] = `${shotText(shots, n)} ${ocr[n] ?? ''}`
     readText[n] = beatReadText(b, n, shots)
   })
-  const result = analyzeStory(raw, { ...storyOptions(config), starts, shownText, readText })
+  // free take: the trimmed transcript is the voice, read by picture time, and the checks only warn (voice.mode "free")
+  const freeMap = isFree(config) ? readFreeMap(config) : null
+  const spoken = freeMap ? voiceFromPhrases(raw, starts, freeMap) : raw
+  const found = analyzeStory(spoken, { ...storyOptions(config), starts, shownText, readText })
+  const result = isFree(config) ? warnOnly(found) : found
   return { result, starts, shots }
 }
