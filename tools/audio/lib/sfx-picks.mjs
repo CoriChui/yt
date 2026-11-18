@@ -2,7 +2,7 @@
 //
 // The picks file is <output>/audio/sfx-picks.json:
 //   { version: 2, cut: <absolute cut path>, stamp: <cutStampOf at studio start>, base: <cut.sfx as raw JSON>, proposed: ProposedCue[], updated: ISO }
-//   ProposedCue = { at: timeline seconds, gain, pitch, file?: cue-folder name, id?: library entry, meme?: vault id (then file is the meme file),
+//   ProposedCue = { at: timeline seconds, gain, pitch, file?: cue-folder name, id?: library entry, meme?: vault id (then file is the meme file), sonification?: shot id (then file is in the video's audio/sonification folder),
 //                   base?: index of the cut cue it came from (with version 2, a cue without it is an added one) }
 //
 // apply shows the changes by timeline time. With write it copies the picked library sounds into the cue folder under safe
@@ -18,7 +18,7 @@ import { readCut } from '../../roughcut/lib/cut.mjs';
 import { cutStampOf } from '../../roughcut/lib/stamp.mjs';
 import { timingFile } from './retime.mjs';
 import { fmtTimeline, parseTime, timelineStarts } from '../../roughcut/lib/timeline.mjs';
-import { readSfx, sfxDir, sfxLibrary, sfxSources } from './sfx.mjs';
+import { readSfx, sfxDir, sfxLibrary, sfxSources, sonificationDir } from './sfx.mjs';
 import { loadIndex, sourceFields } from './sfx-library.mjs';
 
 export const picksPath = (config) => path.join(config.paths.output, 'audio', 'sfx-picks.json');
@@ -293,6 +293,7 @@ export function applyPicks({ config, root, cutFile, raw, picks, index = loadInde
 
   // the cues as they would be written
   const memeOk = config?.paths?.output ? memeDir(config) : null;
+  const sonOk = config?.paths?.output ? sonificationDir(config) : null;
   // new cues are written in the form the cut's own cues use: numbers or "m:ss" strings, and pitch only where the cues carry it
   const baseCues = picks.base ?? [];
   const numeric = typeof baseCues.find((c) => c?.at !== undefined)?.at === 'number';
@@ -305,12 +306,13 @@ export function applyPicks({ config, root, cutFile, raw, picks, index = loadInde
       const gain = num(p.gain, GAIN);
       const pitch = num(p.pitch, 0);
       // a cue left as it was stays as written, so a tidy-up never reformats the owner's list (same test as the diff)
-      if (b && b.file === file && timeOf(b.at) !== null && Math.abs(timeOf(b.at) - p.at) <= MOVED && num(b.gain, GAIN) === gain && num(b.pitch, 0) === pitch && b.meme === p.meme && (p.moment ?? b.moment) === b.moment && (p.role ?? b.role) === b.role) return b;
+      if (b && b.file === file && timeOf(b.at) !== null && Math.abs(timeOf(b.at) - p.at) <= MOVED && num(b.gain, GAIN) === gain && num(b.pitch, 0) === pitch && b.meme === p.meme && b.sonification === p.sonification && (p.moment ?? b.moment) === b.moment && (p.role ?? b.role) === b.role) return b;
       // only the moment or role changed: the cue keeps its own text and gets the new words
-      if (b && b.file === file && timeOf(b.at) !== null && Math.abs(timeOf(b.at) - p.at) <= MOVED && num(b.gain, GAIN) === gain && num(b.pitch, 0) === pitch && b.meme === p.meme) return { ...b, ...(p.moment !== undefined ? { moment: p.moment } : {}), ...(p.role !== undefined ? { role: p.role } : {}) };
+      if (b && b.file === file && timeOf(b.at) !== null && Math.abs(timeOf(b.at) - p.at) <= MOVED && num(b.gain, GAIN) === gain && num(b.pitch, 0) === pitch && b.meme === p.meme && b.sonification === p.sonification) return { ...b, ...(p.moment !== undefined ? { moment: p.moment } : {}), ...(p.role !== undefined ? { role: p.role } : {}) };
       const cue = { at: numeric ? Math.round(p.at * 1000) / 1000 : fmtAt(p.at), file, gain };
       if (pitch || carryPitch) cue.pitch = pitch;
       if (p.meme !== undefined) cue.meme = p.meme;
+      if (p.sonification !== undefined) cue.sonification = p.sonification;
       // what the cue is for stays with it through a swap: the moment, the role and a waiver (the budget, audio.sfx.budget)
       for (const k of ['moment', 'role', 'qa']) if ((p[k] ?? b?.[k]) !== undefined) cue[k] = p[k] ?? b[k];
       return cue;
@@ -318,7 +320,7 @@ export function applyPicks({ config, root, cutFile, raw, picks, index = loadInde
   let sfx = buildSfx();
   const incoming = new Set([...plan.values()].map((x) => x.name));
   const problems = [];
-  readSfx(sfx, { config, dir, has: (f) => incoming.has(f) || fs.existsSync(path.join(dir, f)), memeDir: memeOk, totalSec, fps: cut.fps, problems });
+  readSfx(sfx, { config, dir, has: (f) => incoming.has(f) || fs.existsSync(path.join(dir, f)), memeDir: memeOk, sonificationDir: sonOk, totalSec, fps: cut.fps, problems });
   if (problems.length) throw new Error(`the picks do not make a valid sound list:\n  ${problems.join('\n  ')}`);
   const toCopy = [...plan.values()].filter((x) => x.copy);
   const toList = [...plan.values()].filter((x) => x.needsLine);

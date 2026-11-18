@@ -37,6 +37,18 @@ export const BUDGET_DEFAULTS = {
 export const CUE_RULES = ['sound-budget', 'sound-moment', 'sound-banned'];
 const waives = (c, rule) => (Array.isArray(c?.qa?.allow) ? c.qa.allow : []).some((a) => a === rule || a === 'sound');
 const isMeme = (c) => c?.meme !== undefined;
+/** A data-sonification cue (owner exception 2026-11-19): the whole sonified shot counts as one effect cue, however many cues it has. */
+const isSon = (c) => c?.sonification !== undefined;
+/** The cues, with the later cues of a sonified shot left out: each shot counts once, at its first cue. */
+const oncePerShot = (list) => {
+  const seen = new Set();
+  return list.filter((x) => {
+    if (!isSon(x.c)) return true;
+    if (seen.has(x.c.sonification)) return false;
+    seen.add(x.c.sonification);
+    return true;
+  });
+};
 
 /** config audio.sfx.budget over the defaults (why merges key by key). */
 export function budgetSettings(config) {
@@ -102,7 +114,7 @@ export function cueBudget(list, { totalSec, settings = BUDGET_DEFAULTS } = {}) {
     if (word && !waives(x.c, 'sound-banned')) put(problems, 'sound-banned', x, `the file name has "${word}": no typing ticks (owner, 2026-11-12); pick a round sound for a story moment, or drop it`);
   }
 
-  const counted = all.filter((x) => !isMeme(x.c) && !waives(x.c, 'sound-budget'));
+  const counted = oncePerShot(all.filter((x) => !isMeme(x.c) && !waives(x.c, 'sound-budget')));
   const minutes = Math.max(totalSec, 60) / 60;
   const allowed = Math.floor(s.avgPerMin * minutes + 1e-9);
   if (counted.length > allowed) {
@@ -124,7 +136,7 @@ export function cueBudget(list, { totalSec, settings = BUDGET_DEFAULTS } = {}) {
     for (let m = 0; m < whole; m++) if (counted.filter((x) => x.t >= m * 60 && x.t < (m + 1) * 60).length <= s.quietMax) quiet++;
     if (quiet < s.quietMinutes) put(warnings, 'sound-quiet', counted[0], `only ${quiet} whole minute(s) have ${s.quietMax} cues or fewer (want ${s.quietMinutes}): leave quiet minutes for the voice and the artifact's own sound`);
   }
-  const heard = all.filter((x) => isMeme(x.c) || !waives(x.c, 'sound-budget'));
+  const heard = oncePerShot(all.filter((x) => isMeme(x.c) || !waives(x.c, 'sound-budget')));
   const total = busiest(heard);
   if (total && total.count > s.maxInAnyMin && !(busy && busy.count > s.maxInAnyMin)) {
     const memes = total.inWin.filter((x) => isMeme(x.c)).length;
@@ -142,7 +154,7 @@ export function minuteCounts(list, { totalSec, settings = BUDGET_DEFAULTS } = {}
   const all = timed(list);
   const n = Math.max(1, Math.ceil(totalSec / 60 - 1e-9));
   return Array.from({ length: n }, (_, m) => {
-    const inMin = all.filter((x) => x.t >= m * 60 && x.t < (m + 1) * 60);
+    const inMin = oncePerShot(all).filter((x) => x.t >= m * 60 && x.t < (m + 1) * 60);
     const memes = inMin.filter((x) => isMeme(x.c)).length;
     const waived = inMin.filter((x) => !isMeme(x.c) && waives(x.c, 'sound-budget')).length;
     const effects = inMin.length - memes - waived;

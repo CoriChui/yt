@@ -10,7 +10,7 @@
 // yt audio sfx house [--max-len S] [--fade S] [--port N]   a local page to star the channel's house sounds by kind, in order
 // yt audio sfx house export <folder> [--kinds a,b] [--max-len S]   the starred sounds as <kind>-<n>.wav (48 kHz) plus SOURCES.md, for another project; never overwrites
 //
-// The library holds licensed files only (AGENTS.md and the motion spec: nothing synthesised or agent-made). Every
+// The library holds licensed files only (AGENTS.md and the motion spec: nothing synthesised or agent-made; the one exception is a data-sonification tone, kept in the video's audio/sonification folder, not here). Every
 // file has a SOURCES line: name | URL | licence | date.
 import fs from 'node:fs';
 import path from 'node:path';

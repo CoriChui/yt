@@ -70,6 +70,7 @@ function seedProposed(base) {
     }
     const cue = { at, gain: typeof c.gain === 'number' ? c.gain : GAIN, pitch: typeof c.pitch === 'number' ? c.pitch : 0, file: c.file };
     if (c.meme !== undefined) cue.meme = c.meme;
+    if (c.sonification !== undefined) cue.sonification = c.sonification;
     for (const k of ['moment', 'role', 'qa']) if (c[k] !== undefined) cue[k] = c[k];
     cue.base = i;
     return cue;
@@ -95,7 +96,7 @@ function wasApplied(picks, sfx) {
       return false;
     }
     if (c?.id !== undefined && match[i] && match[i].file === s.file) return false;
-    return Math.abs(at - c.at) <= 0.0005 && (s.gain ?? GAIN) === (c.gain ?? GAIN) && (s.pitch ?? 0) === (c.pitch ?? 0) && s.meme === c.meme && (c.file === undefined || c.file === s.file);
+    return Math.abs(at - c.at) <= 0.0005 && (s.gain ?? GAIN) === (c.gain ?? GAIN) && (s.pitch ?? 0) === (c.pitch ?? 0) && s.meme === c.meme && s.sonification === c.sonification && (c.file === undefined || c.file === s.file);
   });
 }
 
@@ -321,7 +322,7 @@ function cueFreePreview({ root, config, cutAbs, raw, recording, log, makePreview
   if (!found) throw new Error('there is no preview of this cut yet: run yt build first');
   const out = path.join(config.paths.output, 'preview', `${path.basename(cutAbs, '.json')}-nocues-nomusic.mp4`);
   const parts = path.join(config.paths.output, 'preview', 'parts');
-  const memesOnly = { ...raw, sfx: (raw.sfx ?? []).filter((c) => c?.meme !== undefined) };
+  const memesOnly = { ...raw, sfx: (raw.sfx ?? []).filter((c) => c?.meme !== undefined || c?.sonification !== undefined) };
   log('Making the preview without library cues or music...');
   const run = (args) => {
     // a beat's part is <parts>/<16 hex>.mov; being asked for one means the cache yt build left is gone or old
@@ -385,7 +386,7 @@ export async function startStudio(ctx, opts = {}) {
   const sourceLines = fs.existsSync(srcFile) ? parseSources(fs.readFileSync(srcFile, 'utf8')) : [];
   const cueFiles = new Map();
   for (const c of base) {
-    if (c?.meme !== undefined || typeof c?.file !== 'string' || c.file !== path.basename(c.file) || cueFiles.has(c.file)) continue;
+    if (c?.meme !== undefined || c?.sonification !== undefined || typeof c?.file !== 'string' || c.file !== path.basename(c.file) || cueFiles.has(c.file)) continue;
     const abs = path.join(dir, c.file);
     const licence = sourceLines.find((l) => l.file === c.file)?.licence ?? 'no SOURCES line';
     cueFiles.set(c.file, fs.existsSync(abs) ? { abs, peakDb: peakDb(abs), durSec: fileSeconds(abs), licence } : { abs: null, peakDb: null, durSec: null, licence, missing: true });
@@ -393,6 +394,7 @@ export async function startStudio(ctx, opts = {}) {
 
   const altOf = (e, house) => ({ id: e.id, name: names.get(e.id), source: e.source, licence: e.licence, durSec: e.durSec, peakDb: e.peakDb, region: e.region ?? null, house: house.includes(e.id) });
   const soundOf = (c) => {
+    if (c.sonification !== undefined) return { name: c.file, source: 'sonification', licence: '', durSec: null, peakDb: null, region: null, src: null };
     if (c.meme !== undefined) return { name: c.file, source: 'meme', licence: '', durSec: null, peakDb: null, region: null, src: null };
     if (c.id !== undefined) {
       const e = entries.get(c.id);
@@ -409,7 +411,7 @@ export async function startStudio(ctx, opts = {}) {
   const proposalSize = proposal.reduce((m, p) => Math.max(m, p.n + 1), 0);
   const budget = budgetSettings(config);
   const changes = () => diffPicks(picks.base ?? [], picks.proposed, { entryOf, version: picks.version }).length;
-  const memeSeeds = new Map(seedProposed(base).filter((c) => c.meme !== undefined).map((c) => [c.base, c]));
+  const memeSeeds = new Map(seedProposed(base).filter((c) => c.meme !== undefined || c.sonification !== undefined).map((c) => [c.base, c]));
 
   /** The page's proposed list, checked and clamped; meme cues come back exactly as the cut has them. Throws a plain message. */
   const cleanProposed = (list) => {
@@ -420,7 +422,7 @@ export async function startStudio(ctx, opts = {}) {
     list.forEach((c, i) => {
       const where = `cue ${i + 1}`;
       if (!c || typeof c !== 'object' || Array.isArray(c)) throw new Error(`${where} must be an object`);
-      if (c.meme !== undefined) {
+      if (c.meme !== undefined || c.sonification !== undefined) {
         const seed = memeSeeds.get(c.base);
         if (seed && !used.has(c.base)) {
           used.add(c.base);
@@ -438,7 +440,7 @@ export async function startStudio(ctx, opts = {}) {
       } else if (typeof c.file === 'string' && cueFiles.has(c.file)) cue.file = c.file;
       else throw new Error(`${where}: ${String(c.file).slice(0, 80)} is not a cue-folder sound this cut uses`);
       Object.assign(cue, cueWords(c, proposalSize));
-      if (Number.isInteger(c.base) && c.base >= 0 && c.base < base.length && !used.has(c.base) && base[c.base]?.meme === undefined) {
+      if (Number.isInteger(c.base) && c.base >= 0 && c.base < base.length && !used.has(c.base) && base[c.base]?.meme === undefined && base[c.base]?.sonification === undefined) {
         used.add(c.base);
         cue.base = c.base;
       }

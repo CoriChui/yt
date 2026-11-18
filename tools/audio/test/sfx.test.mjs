@@ -301,3 +301,48 @@ test('limitedSfx: no cues is null; a meme cue keeps its 6 dB ceiling, a library 
   assert.equal(lim.files['meme:wow.wav'], path.join(out, 'memes', 'wow.wav'));
   fs.rmSync(dir, { recursive: true });
 });
+
+test('readSfx: a sonification cue resolves in the sonification folder; a file outside it fails', () => {
+  const problems = [];
+  const opts = { has: () => false, dir: '/lib', sonificationDir: '/out/audio/sonification', hasSonification: (f) => f === 'graph.wav', totalSec: 10 };
+  const got = readSfx([{ at: 2, file: 'graph.wav', sonification: 'growth-graph', moment: 'the line climbs', gain: -9 }], { ...opts, problems });
+  assert.deepEqual(problems, []);
+  assert.deepEqual(got, [{ at: 2, file: 'graph.wav', gain: -9, pitch: 0, sonification: 'growth-graph' }]);
+  const outside = [];
+  readSfx([{ at: 3, file: 'elsewhere.wav', sonification: 'growth-graph' }, { at: 4, file: '../graph.wav', sonification: 'growth-graph' }], { ...opts, problems: outside });
+  assert.match(outside[0], /sfx cue 1: sonification file "elsewhere.wav" at 3 is not in the sonification folder \(\/out\/audio\/sonification\)/);
+  assert.match(outside[1], /sfx cue 2: file must be a name in the sonification folder, with no path/);
+  const badId = [];
+  readSfx([{ at: 1, file: 'graph.wav', sonification: 'Growth Graph' }], { ...opts, problems: badId });
+  assert.match(badId[0], /sonification must be a shot id/);
+});
+
+test('readSfx: a library cue pointing at a generated file still fails, and a missing library file still fails', () => {
+  const problems = [];
+  readSfx([{ at: 1, file: 'graph.wav' }, { at: 2, file: 'gone.wav' }], { has: (f) => f === 'tick.wav', dir: '/lib', sonificationDir: '/out/audio/sonification', hasSonification: () => true, totalSec: 10, problems });
+  assert.match(problems[0], /sfx cue 1: file "graph.wav" is not in the sound library/);
+  assert.match(problems[1], /sfx cue 2: file "gone.wav" is not in the sound library/);
+});
+
+test('readSfx: a cue cannot be both a meme and a sonification', () => {
+  const problems = [];
+  readSfx([{ at: 1, file: 'a.wav', meme: 'wow', sonification: 'x' }], { has: () => true, dir: '/lib', memeDir: '/m', hasMeme: () => true, sonificationDir: '/s', hasSonification: () => true, totalSec: 10, problems });
+  assert.match(problems[0], /cannot be both a meme and a sonification/);
+});
+
+test('limitedSfx: a sonification cue is held 12 dB under the voice and never above it', () => {
+  const dir = tmp();
+  const out = path.join(dir, 'out');
+  fs.mkdirSync(path.join(out, 'audio', 'sonification'), { recursive: true });
+  fixtureTone(path.join(out, 'audio', 'sonification'), 'graph.wav', { vol: 0.9 });
+  fixtureTone(dir, 'tick.wav', { vol: 0.9 });
+  const config = { paths: { output: out }, audio: { sfx: { dir } } };
+  const cut = { sfx: [{ at: 0, file: 'graph.wav', gain: 0, pitch: 0, sonification: 'growth' }, { at: 1, file: 'tick.wav', gain: 0, pitch: 0 }] };
+  const lim = limitedSfx(cut, { config, voicePeak: -6, timelineStarts: [0], previewStarts: [0], totalSec: 3 });
+  const peak = peakDb(path.join(out, 'audio', 'sonification', 'graph.wav'));
+  assert.ok(Math.abs(peak + lim.cues[0].gain - -18) < 0.01);
+  assert.ok(peak + lim.cues[0].gain <= -6);
+  assert.equal(lim.files['sonification:graph.wav'], path.join(out, 'audio', 'sonification', 'graph.wav'));
+  assert.equal(lim.files['tick.wav'], path.join(dir, 'tick.wav'));
+  fs.rmSync(dir, { recursive: true });
+});

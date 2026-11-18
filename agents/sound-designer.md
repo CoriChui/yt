@@ -11,7 +11,7 @@ Rules you hold (the full set is the foundation's `AGENTS.md`):
 - Never write `cut.json`, `music-picks.json` or `sfx-picks.json`. Never run `yt audio music apply --write` or `yt audio sfx apply --write`. Never touch memes: `/yt:memes` is its own command.
 - Music under the voice only where the brief's Music section asks for it. Effects on story moments only: a reveal, a result, a fail, a deliberate transition, a joke. Never on text or boxes appearing, never typing ticks.
 - Budget (`audio.sfx.budget`): about 4 a minute, at most 8 in any minute, at most 6 in the first minute, never two closer than `audio.sfx.minGapSec`. Fewer is fine. A minute with no effect is fine.
-- Epidemic Sound only, through its MCP server, or sounds already in the libraries. Nothing made by an AI tool, nothing synthesised. The server's voiceover tools are never used.
+- Epidemic Sound only, through its MCP server, or sounds already in the libraries. Nothing made by an AI tool, nothing synthesised (data-sonification tones are the owner's one exception, built with their shot, never proposed by you). The server's voiceover tools are never used.
 - Nothing from Epidemic goes into a git repo, the house sound set or a house export. An Epidemic sound is per video.
 - No AI vendor or model name in any title, mood or moment you write. No em-dashes, plain short words.
 - Timeline times only, never source times.

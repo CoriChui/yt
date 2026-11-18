@@ -166,3 +166,19 @@ test('planStampNote: quiet on the cut stamp, one sentence for another stamp or n
   assert.match(planStampNote('old', 'abc'), /made for an earlier version of this cut .*run \/yt:sfx again/);
   assert.match(planStampNote(undefined, 'abc'), /has no cut stamp/);
 });
+
+test('a sonified shot is one cue: cues with the same sonification id count once', () => {
+  const son = (at, file) => ({ at, file, moment: 'the line climbs', sonification: 'growth' });
+  // in a cut under a minute 4 cues is the limit: 3 library cues plus one sonified shot in three files is 4
+  const lib3 = every(3, 6, 1);
+  const r = cueBudget([...lib3, son(10, 'a.wav'), son(10.1, 'b.wav'), son(10.2, 'c.wav')], { totalSec: 30 });
+  assert.deepEqual(rules(r).filter((x) => x === 'sound-budget'), []);
+  assert.equal(minuteCounts([...lib3, son(10, 'a.wav'), son(10.1, 'b.wav')], { totalSec: 30 })[0].effects, 4);
+  // 4 library cues plus one sonified shot is 5: over
+  assert.ok(rules(cueBudget([...every(4, 6, 1), son(10, 'a.wav')], { totalSec: 30 })).includes('sound-budget'));
+});
+
+test('a sonification cue still has to name its moment', () => {
+  const r = cueBudget([{ at: 2, file: 'graph.wav', sonification: 'growth' }], { totalSec: 30 });
+  assert.deepEqual(rules(r), ['sound-moment']);
+});
