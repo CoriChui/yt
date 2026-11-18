@@ -11,6 +11,17 @@ function hits(text, phrases) {
   return (phrases ?? []).filter((p) => new RegExp(`(^|[^a-z0-9])${escape(p)}(?=$|[^a-z0-9])`, 'i').test(text))
 }
 
+/**
+ * Which reaction words a text uses as an interjection: at the start of a sentence, after a comma, or before a comma,
+ * an exclamation mark or a trailing dot. "Wait, it built a city" counts; "we wait for the build" does not.
+ */
+function interjections(text, words) {
+  return (words ?? []).filter((w) => {
+    const e = escape(w)
+    return new RegExp(`(^|[.!?…]\\s+|,\\s*)${e}(?=$|[^a-z0-9])`, 'i').test(text) || new RegExp(`(^|[^a-z0-9])${e}\\s*(,|!|…|\\.\\.\\.)`, 'i').test(text)
+  })
+}
+
 /** How many words fit the opening window at the top of the hook pace. */
 export const openingLimit = (opening) => Math.floor((opening.hookWpmMax * opening.windowSec) / 60)
 
@@ -30,7 +41,7 @@ export function openingProblems(text, opening, { words } = {}) {
   if (first.endsWith('?')) out.push({ id: 'question-first', detail: 'the first sentence is a question; open with a statement that names the thing or the rule' })
   const b = [...hits(t, opening.bannedPhrases), ...(opening.bannedPatterns ?? []).filter((p) => new RegExp(p, 'i').test(t)).map(() => 'it\'s not X, it\'s Y')]
   if (b.length) out.push({ id: 'banned-phrase', detail: `banned phrase "${b[0]}"; say it plainly` })
-  const r = hits(t, opening.reactionWords)
+  const r = interjections(t, opening.reactionWords)
   if (r.length) out.push({ id: 'reaction-word', detail: `reaction word "${r[0]}" in the first ${opening.windowSec} s; cut it` })
   const n = words ?? countWords(t)
   const max = openingLimit(opening)

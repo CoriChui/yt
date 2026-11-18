@@ -1,6 +1,6 @@
 # Agent Devlog: how the voice talks
 
-This file loads after the channel rules, for every Agent Devlog video. It sets how the spoken words sound: the hook above all, then the first minute, then the rest. Read it before you write or judge any line the owner will say. "Report" means `research/reports/YouTube hook speech patterns.md` (24 openings from 9 creators, plus 10 niche videos). The evidence behind each rule is in `docs/explanation/channel-voice.md`. The samples are small, so this is direction, not law. Where a check enforces a rule, the check is named in brackets.
+This file loads after the channel rules, for every Agent Devlog video. It sets how the spoken words sound: the hook above all, then the first minute, then the rest. Read it before you write or judge any line the owner will say. "Report rule N" is one of the 15 hook rules in the speech-patterns research (24 openings from 9 creators, plus 10 niche videos), kept in the gta6 video folder. The evidence behind each rule, with its numbers, is in the yt foundation at `docs/explanation/channel-voice.md`. The samples are small, so this is direction, not law. Where a check enforces a rule, the check is named in brackets.
 
 The owner's brief (2026-11-18): the narration has to sound like a person talking live, "as if my head was in the video". Joy, life and some entertainment, not a caption read aloud.
 

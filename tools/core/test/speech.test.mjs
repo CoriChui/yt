@@ -51,6 +51,11 @@ test('a first sentence that is a question is refused; a later question is fine',
 test('a reaction word is refused', () => {
   for (const t of ['Bro, it built a city.', 'Wait, it built a city.', 'Whoa. It built a city.']) assert.ok(ids(t).includes('reaction-word'), t)
   assert.deepEqual(ids('The brother built a city. I await the result.'), [])
+  for (const t of ['It built a city, bro.', 'It works! Wait! It works?', 'Whoa, it built a city.']) assert.ok(ids(t).includes('reaction-word'), t)
+})
+
+test('a reaction word used as a plain word is not refused', () => {
+  for (const t of ['We wait for the build.', 'I sit and wait while it builds.', 'So I wait. It builds a city.']) assert.deepEqual(ids(t), [], t)
 })
 
 test('more words than the window holds at the hook pace is refused, naming the count', () => {
