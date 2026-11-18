@@ -1,7 +1,7 @@
 {
   "id": "weight-morph-type",
   "cat": "type",
-  "scope": "both",
+  "scope": "scene",
   "name": "Weight morph",
   "desc": "Variable type whose weight swells and thins in motion, with match cuts at the curve peaks.",
   "piece": "Variable font weight morphs from light to black over the move, easy-ease extreme.",

@@ -1,0 +1,44 @@
+{
+  "id": "layout-switch",
+  "cat": "transition",
+  "scope": "screen",
+  "name": "Layout switch",
+  "desc": "The layout changes at a set moment, for example from full screen to split, with a hard cut or a smooth move.",
+  "piece": "Change layout at the moment the story needs it; a hard cut by default.",
+  "numbers": [
+    {
+      "v": "Smooth or Hard cut between layouts and clips; layout animation uses the same 10-step slider",
+      "src": "Tella, clip transitions (tella.com/help/editing/clip-transitions.md)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "independent transition-in and transition-out durations per scene",
+      "src": "Cap docs, studio mode (cap.so/docs/recording/studio-mode)",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Clip transitions",
+      "ref": "Tella"
+    },
+    {
+      "label": "Scenes",
+      "ref": "Cap"
+    }
+  ],
+  "preview": {
+    "kind": "transition",
+    "params": {
+      "kind": "morph",
+      "frames": 10
+    },
+    "live": {
+      "subject": "app"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "A hard cut is the default. A smooth layout move needs a cause and counts against the transition budget.",
+  "goes": [],
+  "clashes": {}
+}

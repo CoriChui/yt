@@ -1,0 +1,38 @@
+{
+  "id": "stress-word-micro-punch",
+  "cat": "camera",
+  "scope": "both",
+  "name": "Stress word micro punch",
+  "desc": "A tiny punch-in on the word the voice stresses, held for one beat, then back.",
+  "piece": "Tiny punch-in, about 5 to 15 percent, on the stressed word, held one beat.",
+  "numbers": [
+    {
+      "v": "5 to 15 percent scale",
+      "src": "creatoros Fireship guide, search summary only (creatoros.ca/blog/fireship-style-video-editing-with-ai/)",
+      "tag": "UNVERIFIED"
+    },
+    {
+      "v": "no zoom call-outs in the one Fireship transcript read",
+      "src": "one transcript read, pass 2 research",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Fireship-style editing guide",
+      "ref": "creatoros"
+    }
+  ],
+  "preview": {
+    "kind": "screen",
+    "params": {
+      "scene": "punch",
+      "ms": 200,
+      "amount": 110
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Push-ins only on about three peaks a video, and each needs a cause. A punch on every stressed word breaks the transition budget.",
+  "goes": [],
+  "clashes": {}
+}

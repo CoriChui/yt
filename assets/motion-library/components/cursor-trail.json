@@ -1,0 +1,42 @@
+{
+  "id": "cursor-trail",
+  "cat": "animation",
+  "scope": "screen",
+  "name": "Cursor trail",
+  "desc": "A short fading trail behind a fast cursor move.",
+  "piece": "A short, faint trail behind fast cursor moves only.",
+  "numbers": [
+    {
+      "v": "trail length and fade",
+      "src": "OBS zoom-to-mouse-ULTIMATE forum listing",
+      "tag": "UNVERIFIED"
+    },
+    {
+      "v": "the sourced relative is blur along the cursor path",
+      "src": "Tella, customize the animated cursor (tella.com/help/editing/customize-animated-cursor.md)",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Trail option",
+      "ref": "OBS zoom-to-mouse-ULTIMATE"
+    },
+    {
+      "label": "Cursor motion blur",
+      "ref": "Tella"
+    }
+  ],
+  "preview": {
+    "kind": "screen",
+    "params": {
+      "scene": "cursor",
+      "ms": 300,
+      "blur": true
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Tasteful, not AI-looking: a trail reads as a gimmick. Prefer motion blur along the path, or nothing.",
+  "goes": [],
+  "clashes": {}
+}

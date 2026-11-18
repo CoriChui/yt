@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { CAT_ORDER, SCOPES, SCREEN_TAG, isSafeId, inScreen, inScene, libraryDir, loadCatalog, loadPreviews, loadRecipes, previewProblems, promptOf, recipeFromRequest, recipeProblems, safeId, saveRecipe } from '../lib/library/catalog.mjs'
+import { CAT_ORDER, SCOPES, SCREEN_TAG, isSafeId, inScreen, inScene, libraryDir, loadCatalog, loadPreviews, loadRecipes, previewProblems, promptOf, recipeFromRequest, recipeProblems, safeId, saveRecipe, unverifiedOf } from '../lib/library/catalog.mjs'
 
 const real = libraryDir({})
 const tmpLib = () => {
@@ -192,4 +192,19 @@ test('the screen tag is not written by hand: scope is the one place it comes fro
   const d = tmpLib()
   writeComp(d, base('zz-handtag', { scope: 'scene', tags: ['screen'] }))
   assert.match(loadCatalog(d).problems.join('\n'), /zz-handtag\.json: the screen tag comes from scope/)
+})
+
+test('unverifiedOf lists the numbers tagged UNVERIFIED, the mark for weak evidence', () => {
+  const c = { numbers: [{ v: '0.6 s', src: 'Cap', tag: 'MEASURED' }, { v: 'dim value', src: 'no number published', tag: 'UNVERIFIED' }] }
+  assert.deepEqual(unverifiedOf(c).map((n) => n.v), ['dim value'])
+  assert.deepEqual(unverifiedOf({ numbers: [] }), [])
+  assert.deepEqual(unverifiedOf({}), [])
+  // the schema only takes the four tags, so a made-up mark is a problem
+  const lib = mkdtempSync(join(tmpdir(), 'motion-unverified-'))
+  cpSync(libraryDir({}), lib, { recursive: true })
+  const f = join(lib, 'components', 'hard-cut.json')
+  const c2 = JSON.parse(readFileSync(f, 'utf8'))
+  c2.numbers = [{ v: 'x', src: 'y', tag: 'FEATURE' }]
+  writeFileSync(f, JSON.stringify(c2, null, 2))
+  assert.ok(loadCatalog(lib).problems.some((m) => m.startsWith('components/hard-cut.json')))
 })

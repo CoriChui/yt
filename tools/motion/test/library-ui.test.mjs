@@ -56,6 +56,11 @@ test('the page copy has no em-dashes', () => {
   for (const f of PAGE) assert.ok(!read(f).includes('\u2014'), `${f} has an em-dash`)
 })
 
+test('the loupe marks an unverified number next to its source', () => {
+  assert.match(read('app.js'), /x\.tag === 'UNVERIFIED' \? '<i class="unv">Unverified<\/i> ' : ''/)
+  assert.match(read('styles.css'), /\.nums \.unv\{/)
+})
+
 test('the loupe lists a component\'s variants', () => {
   assert.match(read('app.js'), /m\.variants\?\.length \? `<div class="lsec"><h3>Variants<\/h3>/)
 })

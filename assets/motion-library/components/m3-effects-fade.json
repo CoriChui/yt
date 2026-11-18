@@ -1,7 +1,7 @@
 {
   "id": "m3-effects-fade",
   "cat": "animation",
-  "scope": "scene",
+  "scope": "both",
   "name": "Material effects fade",
   "desc": "Material 3 Expressive motion for colour and opacity. It never overshoots. Three speeds.",
   "piece": "Effects spring, default: cubic-bezier(0.34, 0.80, 0.34, 1.0) over 200 ms, no overshoot.",

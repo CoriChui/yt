@@ -1,7 +1,7 @@
 {
   "id": "colour-script",
   "cat": "light-grade",
-  "scope": "both",
+  "scope": "scene",
   "name": "Colour script",
   "desc": "Colour intensity follows the story: more intense with emotion, muted in somber moments. One colour keeps one meaning.",
   "piece": "Colour saturation rises with the emotion of the beat and drops in the quiet ones.",

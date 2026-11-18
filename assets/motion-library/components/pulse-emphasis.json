@@ -1,7 +1,7 @@
 {
   "id": "pulse-emphasis",
   "cat": "animation",
-  "scope": "scene",
+  "scope": "both",
   "name": "Pulse",
   "desc": "A short grow and settle to point at one thing.",
   "piece": "Pulse 100 to 108 to 100 percent over 12 to 18 frames, once.",

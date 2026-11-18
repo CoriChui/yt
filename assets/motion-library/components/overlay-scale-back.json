@@ -1,7 +1,7 @@
 {
   "id": "overlay-scale-back",
   "cat": "animation",
-  "scope": "scene",
+  "scope": "both",
   "name": "Overlay, background scales back",
   "desc": "A panel opens over the screen and the page behind it shrinks slightly and dims, to show what is in front.",
   "piece": "Panel arrives; the page behind scales to 93 percent and dims.",

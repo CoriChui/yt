@@ -1,7 +1,7 @@
 {
   "id": "slide-in-elliptic",
   "cat": "animation",
-  "scope": "scene",
+  "scope": "both",
   "name": "Slide in on a curve",
   "desc": "The element arrives along an elliptical path from the top, right, bottom or left, forward or back in depth.",
   "piece": "The element arrives along a curved path from the right over 0.5 s.",

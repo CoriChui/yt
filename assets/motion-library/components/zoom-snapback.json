@@ -1,0 +1,40 @@
+{
+  "id": "zoom-snapback",
+  "cat": "camera",
+  "scope": "screen",
+  "name": "Zoom snapback",
+  "desc": "A quick return from a zoom to the full frame, back to how the screen looked before the zoom.",
+  "piece": "Snap back from the zoom to the full frame quickly, restoring the view from before the zoom.",
+  "numbers": [
+    {
+      "v": "a snapback action restores the state from before the previous action; two video actions cannot share a time span",
+      "src": "ScreenFlow 10 User Guide (telestream.net/pdfs/user-guides/ScreenFlow-10-User-Guide.pdf)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "snapback duration",
+      "src": "no number published",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Adding a snapback action",
+      "ref": "ScreenFlow 10 User Guide"
+    }
+  ],
+  "preview": {
+    "kind": "screen",
+    "params": {
+      "scene": "punch",
+      "ms": 250,
+      "amount": 180
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "punch-in-2x"
+  ],
+  "clashes": {}
+}

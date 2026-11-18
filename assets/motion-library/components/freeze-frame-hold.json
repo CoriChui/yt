@@ -1,0 +1,42 @@
+{
+  "id": "freeze-frame-hold",
+  "cat": "transition",
+  "scope": "both",
+  "name": "Freeze frame hold",
+  "desc": "One frame freezes while the voice keeps talking over it.",
+  "piece": "Freeze on one frame and hold it still while the voice finishes the point.",
+  "numbers": [
+    {
+      "v": "Creating a Freeze Frame",
+      "src": "ScreenFlow 10 User Guide (telestream.net/pdfs/user-guides/ScreenFlow-10-User-Guide.pdf)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "hold length",
+      "src": "no number published",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Freeze frame",
+      "ref": "ScreenFlow 10 User Guide"
+    }
+  ],
+  "preview": {
+    "kind": "camera",
+    "params": {
+      "move": "static",
+      "seconds": 2,
+      "ease": "linear",
+      "amount": 0
+    },
+    "live": {
+      "subject": "app"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [],
+  "clashes": {}
+}

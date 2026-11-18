@@ -1,7 +1,7 @@
 {
   "id": "text-shadow-drop",
   "cat": "type",
-  "scope": "both",
+  "scope": "scene",
   "name": "Text shadow drop",
   "desc": "A soft shadow grows behind the text on one side or all around.",
   "piece": "A soft shadow grows behind the text toward the bottom right.",

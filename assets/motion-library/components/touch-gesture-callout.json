@@ -1,0 +1,46 @@
+{
+  "id": "touch-gesture-callout",
+  "cat": "animation",
+  "scope": "screen",
+  "name": "Touch gesture callout",
+  "desc": "Finger dots or swipes drawn over phone screen footage, so taps can be seen.",
+  "piece": "Soft finger dots on each tap and a short trail on each swipe.",
+  "numbers": [
+    {
+      "v": "Touch Callout properties: count of touch areas, fill and outline colour, size, spacing, opacity",
+      "src": "ScreenFlow 10 User Guide (telestream.net/pdfs/user-guides/ScreenFlow-10-User-Guide.pdf)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "a Touch cursor style",
+      "src": "Tella, customize the animated cursor (tella.com/help/editing/customize-animated-cursor.md)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "dot size and fade",
+      "src": "no number published",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Touch callouts",
+      "ref": "ScreenFlow"
+    },
+    {
+      "label": "Touch cursor",
+      "ref": "Tella and Screen Studio"
+    }
+  ],
+  "preview": {
+    "kind": "screen",
+    "params": {
+      "scene": "ripple",
+      "ms": 400
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [],
+  "clashes": {}
+}

@@ -1,0 +1,56 @@
+{
+  "id": "cursor-magnifier",
+  "cat": "lens",
+  "scope": "screen",
+  "name": "Cursor magnifier",
+  "desc": "A loupe follows the cursor over small text and enlarges it, while the rest of the screen stays still.",
+  "piece": "A small loupe over the cursor enlarges the text under it; the screen itself does not move.",
+  "numbers": [
+    {
+      "v": "Zoom Up 0 to 500 percent inside the callout area",
+      "src": "ScreenFlow 10 User Guide (telestream.net/pdfs/user-guides/ScreenFlow-10-User-Guide.pdf)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Lens: a cursor-area magnifying glass with no frame",
+      "src": "Camtasia cursor effects (techsmith.com/learn/tutorials/camtasia/cursor-effects/)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Glass Loupe bends the recording through a curved glass edge, for where a classic zoom would move too much of the screen",
+      "src": "Screen Studio 4 (screen.studio/4)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "a loupe that follows the cursor",
+      "src": "VM Cursor for Resolve (videometrixs.com/en/vm-cursor)",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Callouts",
+      "ref": "ScreenFlow"
+    },
+    {
+      "label": "Lens",
+      "ref": "Camtasia"
+    },
+    {
+      "label": "Glass Loupe",
+      "ref": "Screen Studio 4"
+    }
+  ],
+  "preview": {
+    "kind": "screen",
+    "params": {
+      "scene": "line",
+      "ms": 300,
+      "amount": 300
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [],
+  "clashes": {}
+}

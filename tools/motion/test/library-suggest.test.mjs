@@ -121,6 +121,18 @@ test('the word screen in a shot matches components made for screen recordings, n
   }
 })
 
+test('a pick whose numbers include an unverified one says so in its why', () => {
+  const base = { rule: 'ok', desc: '', cat: 'camera', name: 'Zoom', scope: 'screen', tags: ['screen'] }
+  const weak = { ...base, id: 'weak-zoom', numbers: [{ v: 'dead zone size', src: 'no number published', tag: 'UNVERIFIED' }] }
+  const firm = { ...base, id: 'firm-zoom', cat: 'lens', numbers: [{ v: '0.35 s', src: 'Cap', tag: 'MEASURED' }] }
+  const r = suggestStack({ components: [weak, firm], shot: 'zoom' })
+  const why = Object.fromEntries(r.picks.map((p) => [p.id, p.why]))
+  assert.match(why['weak-zoom'], /numbers unverified/)
+  assert.doesNotMatch(why['firm-zoom'], /unverified/)
+  const rp = suggestStack({ components: [weak, firm], shot: 'zoom', pick: ['weak-zoom'] })
+  assert.match(rp.picks[0].why, /numbers unverified/)
+})
+
 test('--pick checks an unknown id and a clash, and says why', () => {
   const unknown = suggestStack({ components, shot: 'zoom', pick: ['no-such-thing', 'punch-in-2x'] })
   assert.match(unknown.problems[0], /unknown id "no-such-thing"/)

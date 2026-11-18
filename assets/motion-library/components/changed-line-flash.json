@@ -1,0 +1,37 @@
+{
+  "id": "changed-line-flash",
+  "cat": "animation",
+  "scope": "screen",
+  "name": "Changed line flash",
+  "desc": "Lines that changed get a short flash, the rest stay neutral.",
+  "piece": "A short flash in the accent on the changed lines only; everything else stays neutral.",
+  "numbers": [
+    {
+      "v": "strong colour for changes and errors",
+      "src": "ktcplay theme-design blog",
+      "tag": "UNVERIFIED"
+    },
+    {
+      "v": "flash length",
+      "src": "none found",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Theme design",
+      "ref": "ktcplay"
+    }
+  ],
+  "preview": {
+    "kind": "screen",
+    "params": {
+      "scene": "box",
+      "ms": 300
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [],
+  "clashes": {}
+}

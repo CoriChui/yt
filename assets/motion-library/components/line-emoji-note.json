@@ -1,0 +1,34 @@
+{
+  "id": "line-emoji-note",
+  "cat": "animation",
+  "scope": "screen",
+  "name": "Line icon note",
+  "desc": "A small icon appears beside one code line for 1 to 5 seconds.",
+  "piece": "A small icon beside one code line, held 1 to 5 s, then gone.",
+  "numbers": [
+    {
+      "v": "1 to 5 s",
+      "src": "Fireship creator article, search summary only",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Creator article",
+      "ref": "Fireship, search summary"
+    }
+  ],
+  "preview": {
+    "kind": "enter",
+    "params": {
+      "kind": "spring",
+      "ms": 300,
+      "from": 20,
+      "overshoot": 10
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Emoji read as low-quality stickers and work like a label chip. Crisp vector icons only, and rarely.",
+  "goes": [],
+  "clashes": {}
+}

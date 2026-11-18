@@ -1,0 +1,62 @@
+{
+  "id": "cursor-spotlight",
+  "cat": "animation",
+  "scope": "screen",
+  "name": "Cursor spotlight",
+  "desc": "Everything outside a spot, a region or the front window is dimmed and can be blurred. The spot can follow the cursor.",
+  "piece": "Dim outside one region and keep one dim value for the whole video; a light blur outside is optional.",
+  "numbers": [
+    {
+      "v": "outside opacity 0 to 100 percent; blur 0 to 16 px; Zoom Up 0 to 500 percent; feather 0 to 20 px; round corners 0 to 59 px; build in and out 0 to 4 s; can follow the pointer or the front window",
+      "src": "ScreenFlow 10 User Guide (telestream.net/pdfs/user-guides/ScreenFlow-10-User-Guide.pdf)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Intensity (darkness outside); corners Auto, Square, Round or Squircle; radius 0 to 64 px",
+      "src": "Tella, blurring and highlighting (tella.com/help/editing/blurring-and-highlighting.md)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "one mask or highlight at a time per frame",
+      "src": "Screen Studio guide, mask and highlight (screen.studio/guide/adding-a-mask-and-highlight)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "default dim",
+      "src": "no number published; set by eye and keep one value",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Callout properties",
+      "ref": "ScreenFlow"
+    },
+    {
+      "label": "Highlight",
+      "ref": "Tella"
+    },
+    {
+      "label": "Mask and highlight",
+      "ref": "Screen Studio"
+    }
+  ],
+  "preview": {
+    "kind": "screen",
+    "params": {
+      "scene": "highlight",
+      "ms": 300
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [],
+  "clashes": {
+    "highlight-mask": "Two dim layers at once. Use one."
+  },
+  "variants": [
+    "Follows the cursor",
+    "Front window",
+    "Fixed region"
+  ]
+}

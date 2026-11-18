@@ -1,7 +1,7 @@
 {
   "id": "rembrandt-light",
   "cat": "light-grade",
-  "scope": "both",
+  "scope": "scene",
   "name": "Rembrandt lighting",
   "desc": "The key sits to one side and above, so the shadow side of the face keeps a small lit triangle under the eye.",
   "piece": "Rembrandt lighting, key 45 to 60 degrees to one side, triangle of light on the shadow cheek.",

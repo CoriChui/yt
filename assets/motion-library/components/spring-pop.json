@@ -1,7 +1,7 @@
 {
   "id": "spring-pop",
   "cat": "animation",
-  "scope": "scene",
+  "scope": "both",
   "name": "Spring pop-in",
   "desc": "Element scales up from 90% with a soft spring overshoot.",
   "piece": "Elements enter from 90% scale with a light spring overshoot, spatial spring damping 0.7 to 0.9, over 350 ms.",

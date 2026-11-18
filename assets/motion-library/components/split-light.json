@@ -1,7 +1,7 @@
 {
   "id": "split-light",
   "cat": "light-grade",
-  "scope": "both",
+  "scope": "scene",
   "name": "Split lighting",
   "desc": "The key sits at 90 degrees to the face, so one half is lit and the other is in shadow.",
   "piece": "Split lighting, key light at 90 degrees, half the face in shadow.",

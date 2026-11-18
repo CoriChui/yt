@@ -1,7 +1,7 @@
 {
   "id": "slide-in-bck",
   "cat": "animation",
-  "scope": "scene",
+  "scope": "both",
   "name": "Slide in back",
   "desc": "The element comes from near the camera and settles back into its place, from the centre, an edge or a corner.",
   "piece": "The element starts close to the camera and moves back into place over 0.5 s.",

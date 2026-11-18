@@ -1,0 +1,39 @@
+{
+  "id": "adjacent-zoom-pan",
+  "cat": "camera",
+  "scope": "screen",
+  "name": "Adjacent zoom pan",
+  "desc": "When two zoomed clicks sit close together, the frame pans from one to the next instead of zooming out and straight back in.",
+  "piece": "Clicks close together share one zoom: pan between them, no zoom out and back in; each zoom lasts at least 1 s.",
+  "numbers": [
+    {
+      "v": "clicks close together after a cut share one zoom; a zoom range is at least 1 s; zooms end at least 1 s before the clip ends; clicks in the last second start no zoom",
+      "src": "Tella, add a zoom (tella.com/help/editing/add-a-zoom.md)",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Add a zoom",
+      "ref": "Tella"
+    }
+  ],
+  "preview": {
+    "kind": "camera",
+    "params": {
+      "move": "pan",
+      "seconds": 1,
+      "ease": "inout",
+      "amount": 20
+    },
+    "live": {
+      "subject": "app"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "locked-zoom-target"
+  ],
+  "clashes": {}
+}

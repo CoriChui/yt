@@ -1,7 +1,7 @@
 {
   "id": "draw-on-stroke",
   "cat": "animation",
-  "scope": "scene",
+  "scope": "both",
   "name": "Draw-on stroke",
   "desc": "A line draws itself along its path.",
   "piece": "Line draw-on via stroke-dashoffset over 300 to 600 ms, stroke 1.5 to 2 px.",

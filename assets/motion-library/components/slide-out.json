@@ -1,7 +1,7 @@
 {
   "id": "slide-out",
   "cat": "animation",
-  "scope": "scene",
+  "scope": "both",
   "name": "Slide out",
   "desc": "The element slides off to an edge or a corner.",
   "piece": "The element slides off to the right and fades out over 0.5 s, ease-in.",

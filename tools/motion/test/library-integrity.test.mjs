@@ -5,7 +5,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { validate } from '../../core/lib/validate.mjs'
-import { CAT_ORDER, libraryDir, loadCatalog, loadPreviews, previewProblems } from '../lib/library/catalog.mjs'
+import { CAT_ORDER, libraryDir, loadCatalog, loadPreviews, previewProblems, unverifiedOf } from '../lib/library/catalog.mjs'
 
 const dir = libraryDir({})
 const files = readdirSync(join(dir, 'components')).filter((f) => f.endsWith('.json')).sort()
@@ -118,16 +118,63 @@ test('UI design looks are not screen-only, and the spotlight note says no dim wa
   assert.match(byId.get('highlight-mask').ruleNote ?? '', /no dim|not measured/i)
 })
 
-// The scope rule: style, light and grade, type, sound and transition fit both kinds of video; camera, lens and
-// animation are scene moves. The components made for screen recordings are screen, and a few of those fit scenes too.
-const BOTH_CATS = new Set(['style', 'light-grade', 'type', 'sound', 'transition'])
+// The scope rule. Style, type, sound and transition fit both kinds of video; camera, lens, light and grade, and animation
+// are scene moves. The research on screen recordings (pass 2, Part B) moves some across: 2D camera moves, overlay motion
+// primitives and the faint finishing layer fit both; scene-only looks in type and transition (3D, film damage, wipes
+// that hide the screen) are scene. The components made for screen recordings are screen, and a few of those fit scenes too.
+const BOTH_CATS = new Set(['style', 'type', 'sound', 'transition'])
 const SCREEN_ONLY = ['auto-click-sound', 'blur-pixelate-mask', 'click-ripple', 'dead-time-speed-up', 'device-frame', 'held-screen-cutaway', 'highlight-box', 'highlight-mask', 'idle-cap-speed-ladder', 'idle-cursor-hide', 'keystroke-display', 'locked-zoom-target', 'punch-in-2x', 'recording-setup', 'rounded-window-frame', 'saved-backdrop-preset', 'screen-cut-cadence', 'screen-glow-vignette-sharpen', 'screen-music-bed', 'smoothed-cursor', 'soft-window-shadow', 'solid-privacy-patch', 'two-step-punch-in', 'typing-tick', 'upload-bitrate-target', 'webcam-bubble', 'zoom-motion-blur', 'zoom-soft-curve', 'zoom-spring-settle', 'zoom-to-line', 'zoomed-pull-quote']
 const SCREEN_AND_SCENE = ['big-keyword-overlay', 'hard-cut', 'heading-card', 'master-loudness', 'result-click-tone', 'shorts-caption', 'terminal-screen', 'type-on', 'zoom-whoosh']
+// pass 2, Part A: 43 new screen recording components (step-label left out, it is a label chip)
+const NEW_SCREEN = ['cursor-follow-deadzone', 'adjacent-zoom-pan', 'zoom-intensity-preset', 'zoom-snapback', 'scrolling-capture-pan', 'device-orbit-showcase', 'zoom-lead-in', 'cursor-tilt-perspective', 'cursor-magnifier', 'crop-reframe', 'screen-split-layout', 'before-after-split', 'screen-pip-inset', 'browser-chrome-hide', 'cursor-spotlight', 'cursor-halo', 'clean-cursor-replace', 'cursor-trail', 'touch-gesture-callout', 'hotspot-pulse-marker', 'code-line-focus', 'code-chunk-reveal', 'undo-reverse-insert', 'changed-line-flash', 'line-emoji-note', 'cursor-click-spring', 'cursor-hide-while-typing', 'cursor-loop-return', 'synthetic-cursor-path', 'cursor-continuity-bridge', 'pause-trim-cut', 'layout-switch', 'typing-segment-speed', 'syntax-contrast-theme', 'ambient-backdrop-glow', 'zoom-detail-upscale']
+const NEW_BOTH = ['stress-word-micro-punch', 'ink-annotation-fade', 'in-during-out-behavior', 'word-highlight-caption', 'freeze-frame-hold', 'voice-cleanup', 'filler-trim']
+// Part B: scene categories with members that work on a flat picture or an overlay
+const CAMERA_2D = ['pan', 'tilt', 'dolly-in', 'pull-out', 'static-lock', 'crash-zoom', 'emphasis-push', 'yoyo-zoom', 'whip-pan', 'zoom-lens', 'parallax-layers', 'center-framing', 'rule-of-thirds', 'symmetry', 'leading-lines', 'negative-space', 'frame-within-frame', 'shot-close', 'shot-cowboy', 'shot-establishing', 'shot-extreme-close', 'shot-extreme-wide', 'shot-full', 'shot-medium-close', 'shot-medium-wide', 'shot-medium', 'shot-wide']
+const FINISHING_LAYER = ['bloom', 'film-grain', 'halation', 'mono-accent', 'motion-blur', 'paper-grain', 'vignette']
+const ANIMATION_BOTH = ['m3-effects-fade', 'm3-emphasized-accelerate', 'm3-emphasized-decelerate', 'm3-spatial-spring', 'm3-standard-ease', 'scale-down', 'scale-in', 'scale-out', 'scale-up', 'slide-bck', 'slide-fwd', 'slide-in-bck', 'slide-in-blurred', 'slide-in-elliptic', 'slide-in-fwd', 'slide-in', 'slide-out-bck', 'slide-out-blurred', 'slide-out-elliptic', 'slide-out-fwd', 'slide-out', 'slide-rotate', 'slide', 'fade-up', 'bounce-attention', 'bounce-in', 'bounce-out', 'spring-pop', 'anticipation', 'press-feedback', 'list-stagger', 'series-build', 'hold-still', 'pulse-emphasis', 'dialog-open', 'count-up', 'draw-on-stroke', 'overlay-scale-back', 'quick-exit', 'word-slide-up', 'ken-burns']
+// Part B: both categories with members that would hide or restyle the screen
+const TYPE_SCENE = ['puffy-type', 'text-flicker-glow', 'text-shadow-pop', 'text-shadow-drop', 'weight-morph-type', 'letter-stagger']
+const TRANSITION_SCENE = ['film-burn', 'light-leak', 'glitch-transition', 'page-turn', 'cube', 'flip-card', 'grid-reveal', 'shape-wipe', 'ripple-dissolve', 'color-flood', 'wash', 'iris-close', 'defocus-transition']
+const SCREEN_ALL = [...SCREEN_ONLY, ...NEW_SCREEN]
+const BOTH_ALL = [...SCREEN_AND_SCENE, ...NEW_BOTH, ...CAMERA_2D, ...FINISHING_LAYER, ...ANIMATION_BOTH]
+const SCENE_ALL = [...TYPE_SCENE, ...TRANSITION_SCENE]
+const wantScope = (c) => (SCREEN_ALL.includes(c.id) ? 'screen' : BOTH_ALL.includes(c.id) ? 'both' : SCENE_ALL.includes(c.id) ? 'scene' : BOTH_CATS.has(c.cat) ? 'both' : 'scene')
 
-test('scopes follow the category rule, with the screen recording components named', () => {
+test('scopes follow the category rule, with every exception named', () => {
   const { components } = loadCatalog()
-  const want = (c) => (SCREEN_ONLY.includes(c.id) ? 'screen' : SCREEN_AND_SCENE.includes(c.id) ? 'both' : BOTH_CATS.has(c.cat) ? 'both' : 'scene')
-  const off = components.filter((c) => c.scope !== want(c)).map((c) => `${c.id}: ${c.scope}, rule says ${want(c)}`)
+  const off = components.filter((c) => c.scope !== wantScope(c)).map((c) => `${c.id}: ${c.scope}, rule says ${wantScope(c)}`)
   assert.deepEqual(off, [])
-  for (const id of [...SCREEN_ONLY, ...SCREEN_AND_SCENE]) assert.ok(components.some((c) => c.id === id), id)
+  const named = [...SCREEN_ALL, ...BOTH_ALL, ...SCENE_ALL]
+  assert.equal(new Set(named).size, named.length, 'an id is named twice')
+  for (const id of named) assert.ok(components.some((c) => c.id === id), id)
+})
+
+test('the library counts: 447 components, and what each switch option shows', () => {
+  const { components } = loadCatalog()
+  const n = (s) => components.filter((c) => c.scope === s).length
+  assert.equal(components.length, 447)
+  assert.deepEqual({ screen: n('screen'), both: n('both'), scene: n('scene') }, { screen: 67, both: 243, scene: 137 })
+  // the switch: Screen recording shows screen and both, Scene shows scene and both
+  assert.equal(n('screen') + n('both'), 310)
+  assert.equal(n('scene') + n('both'), 380)
+})
+
+test('pass 2 components: step-label is left out, weak evidence is marked, the 3D moves say hero or outro only', () => {
+  const byId = new Map(raw.map((r) => [r.c.id, r.c]))
+  assert.equal(byId.has('step-label'), false, 'step-label is a label chip')
+  for (const id of [...NEW_SCREEN, ...NEW_BOTH]) {
+    const c = byId.get(id)
+    assert.ok(c, id)
+    assert.ok(c.numbers.length >= 1, `${id}: no numbers; write a missing value as UNVERIFIED`)
+  }
+  // the research tagged these UNVERIFIED, or they publish no number for the value that matters: each carries an UNVERIFIED number
+  const weak = ['stress-word-micro-punch', 'before-after-split', 'cursor-trail', 'ink-annotation-fade', 'code-chunk-reveal', 'undo-reverse-insert', 'changed-line-flash', 'line-emoji-note', 'syntax-contrast-theme',
+    'cursor-follow-deadzone', 'zoom-intensity-preset', 'zoom-snapback', 'scrolling-capture-pan', 'device-orbit-showcase', 'cursor-tilt-perspective', 'screen-split-layout', 'screen-pip-inset', 'cursor-spotlight', 'cursor-halo',
+    'touch-gesture-callout', 'hotspot-pulse-marker', 'code-line-focus', 'cursor-hide-while-typing', 'cursor-loop-return', 'synthetic-cursor-path', 'cursor-continuity-bridge', 'freeze-frame-hold', 'voice-cleanup', 'filler-trim',
+    'ambient-backdrop-glow', 'zoom-detail-upscale']
+  for (const id of weak) assert.ok(unverifiedOf(byId.get(id)).length >= 1, `${id}: weak evidence is not marked`)
+  for (const id of ['device-orbit-showcase', 'cursor-tilt-perspective']) {
+    assert.match(byId.get(id).desc, /hero or outro shot only, at most once a video/i, id)
+    assert.equal(byId.get(id).rule, 'warn', id)
+  }
 })

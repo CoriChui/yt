@@ -1,7 +1,7 @@
 {
   "id": "emphasis-push",
   "cat": "camera",
-  "scope": "scene",
+  "scope": "both",
   "name": "Emphasis push",
   "desc": "A short, quick push on one word or beat to underline it.",
   "piece": "Quick push to 105 percent over 0.4 to 0.8 s on the key word, ease-in-out.",

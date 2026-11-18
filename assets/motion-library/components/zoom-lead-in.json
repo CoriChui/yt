@@ -1,0 +1,49 @@
+{
+  "id": "zoom-lead-in",
+  "cat": "camera",
+  "scope": "screen",
+  "name": "Zoom lead-in",
+  "desc": "The zoom starts a little before the action, so the frame is already in place when the click lands.",
+  "piece": "Start the zoom about 0.35 s before the click, so it is settled when the action starts.",
+  "numbers": [
+    {
+      "v": "zoom starts 0.35 s before the click",
+      "src": "Cap (github.com/CapSoftware/Cap, crates/project/src/configuration.rs)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Start animation early: the video is zoomed in by the time the action starts (no seconds)",
+      "src": "Screen Studio 4 (screen.studio/4)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "the Gentle style starts a little before the click",
+      "src": "Tella, animation style (tella.com/help/editing/animation-style.md)",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Zoom timing",
+      "ref": "Cap"
+    },
+    {
+      "label": "Start animation early",
+      "ref": "Screen Studio 4"
+    }
+  ],
+  "preview": {
+    "kind": "screen",
+    "params": {
+      "scene": "line",
+      "ms": 350,
+      "amount": 200
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "punch-in-2x"
+  ],
+  "clashes": {}
+}

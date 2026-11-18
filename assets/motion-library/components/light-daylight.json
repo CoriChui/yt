@@ -1,7 +1,7 @@
 {
   "id": "light-daylight",
   "cat": "light-grade",
-  "scope": "both",
+  "scope": "scene",
   "name": "Daylight, 5500 K",
   "desc": "Neutral white. The reference point that other colour temperatures are warmer or cooler than.",
   "piece": "Neutral daylight, colour temperature 5500 K, no colour cast.",

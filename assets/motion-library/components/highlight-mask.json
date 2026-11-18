@@ -20,6 +20,16 @@
       "v": "dim outside the focus at ratio 1.00, none, when the highlight is a box (GUgxx6fMiR8, 55.47 at 108.5 s against 55.55 at 110.5 s); no spotlight dim was found in any of the seven videos",
       "src": "frame-by-frame study of 7 screen videos (screen_frame_measurements.md): mean luminance outside the box",
       "tag": "MEASURED"
+    },
+    {
+      "v": "blur is never lighter than its default intensity, so covered content stays hidden",
+      "src": "Tella blurring and highlighting (tella.com/help/editing/blurring-and-highlighting.md)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "masks take their colour from what they cover, which is still not a solid patch",
+      "src": "Screen Studio masks (screen.studio/guide/adding-a-mask-and-highlight)",
+      "tag": "MEASURED"
     }
   ],
   "examples": [
@@ -30,6 +40,14 @@
     {
       "label": "Effects",
       "ref": "Openscreen (mintlify.com/siddharthvaddem/openscreen/features/effects)"
+    },
+    {
+      "label": "Blurring and highlighting",
+      "ref": "Tella"
+    },
+    {
+      "label": "Mask and highlight",
+      "ref": "Screen Studio"
     }
   ],
   "preview": {

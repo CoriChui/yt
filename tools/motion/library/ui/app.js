@@ -156,7 +156,7 @@ function renderLoupe() {
     <button class="btn-add" type="button" data-toggle="${m.id}">${icon(pos >= 0 ? 'x' : 'plus', 15)}${pos >= 0 ? `In the strip as frame ${pos + 1}. Take it out` : 'Add to strip'}</button>
     <div class="lsec"><h3>Prompt piece</h3><p class="piece">${esc(m.piece)}</p></div>
     ${m.variants?.length ? `<div class="lsec"><h3>Variants</h3><p class="piece">${m.variants.map(esc).join(', ')}</p></div>` : ''}
-    <div class="lsec"><h3>Numbers</h3>${m.numbers?.length ? `<ul class="nums">${m.numbers.map((x) => `<li><b>${esc(x.v)}</b><span>${esc(x.src)}</span></li>`).join('')}</ul>` : '<p class="none">No measured numbers on file yet.</p>'}</div>
+    <div class="lsec"><h3>Numbers</h3>${m.numbers?.length ? `<ul class="nums">${m.numbers.map((x) => `<li><b>${esc(x.v)}</b><span>${x.tag === 'UNVERIFIED' ? '<i class="unv">Unverified</i> ' : ''}${esc(x.src)}</span></li>`).join('')}</ul>` : '<p class="none">No measured numbers on file yet.</p>'}</div>
     <div class="lsec"><h3>Examples</h3>${m.examples?.length ? `<ul class="exs">${m.examples.map((x) => `<li><b>${esc(x.label)}</b><span>${esc(x.ref)}</span></li>`).join('')}</ul>` : '<p class="none">No examples on file yet.</p>'}</div>
     <div class="lsec"><h3>Channel rule</h3><p class="rule ${m.rule === 'warn' ? 'warn' : ''}">${icon(m.rule === 'warn' ? 'warn' : 'ok', 15)}<span><small>${m.rule === 'warn' ? 'Check' : 'OK'}${m.house ? ', house default' : ''}</small>${esc(ruleNote)}</span></p></div>
     ${goes.length ? `<div class="lsec"><h3>Goes with</h3><div class="links">${goes.map((id) => `<button class="link" type="button" data-open="${id}">${esc(byId[id].name)}</button>`).join('')}</div></div>` : ''}

@@ -1,0 +1,48 @@
+{
+  "id": "cursor-continuity-bridge",
+  "cat": "transition",
+  "scope": "screen",
+  "name": "Cursor continuity bridge",
+  "desc": "After a cut inside a recording the cursor does not jump: it glides to where it is next and still lands on each click on time.",
+  "piece": "Across a cut, the cursor glides to its next spot instead of jumping, and lands on the click on time.",
+  "numbers": [
+    {
+      "v": "the cursor still lands on each click on time: it speeds up just before a click while smoothing everywhere else",
+      "src": "Tella, customize the animated cursor (tella.com/help/editing/customize-animated-cursor.md)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Disable smooth mouse movement and Hide cursor can be set per section, for menus",
+      "src": "Screen Studio guide, disable smooth mouse movement (screen.studio/guide/disable-smooth-mouse-movement)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "glide time",
+      "src": "no number published",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Cursor",
+      "ref": "Tella"
+    },
+    {
+      "label": "Disable smooth movement",
+      "ref": "Screen Studio"
+    }
+  ],
+  "preview": {
+    "kind": "screen",
+    "params": {
+      "scene": "cursor",
+      "ms": 400
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "smoothed-cursor"
+  ],
+  "clashes": {}
+}

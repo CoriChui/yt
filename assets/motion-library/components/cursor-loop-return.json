@@ -1,0 +1,46 @@
+{
+  "id": "cursor-loop-return",
+  "cat": "animation",
+  "scope": "screen",
+  "name": "Cursor loop return",
+  "desc": "Near the end, the cursor moves back to where it started, so the clip loops cleanly. Useful for Shorts and GIF loops.",
+  "piece": "In the last second the cursor glides back to its start point so the loop is seamless.",
+  "numbers": [
+    {
+      "v": "Loop cursor position",
+      "src": "Screen Studio guide, cursor (screen.studio/guide/cursor)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "cursor loop mode",
+      "src": "Recordly readme (github.com/webadderallorg/recordly)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "return length",
+      "src": "no number published",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Loop cursor position",
+      "ref": "Screen Studio"
+    },
+    {
+      "label": "Cursor loop mode",
+      "ref": "Recordly"
+    }
+  ],
+  "preview": {
+    "kind": "screen",
+    "params": {
+      "scene": "cursor",
+      "ms": 1200
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [],
+  "clashes": {}
+}

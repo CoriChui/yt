@@ -1,0 +1,58 @@
+{
+  "id": "typing-segment-speed",
+  "cat": "transition",
+  "scope": "screen",
+  "name": "Typing segment speed",
+  "desc": "Typing is found on its own and sped up, while the rest plays at normal speed.",
+  "piece": "Speed up long typing to 2 to 4x; typing a prompt the viewer must read stays at 1x.",
+  "numbers": [
+    {
+      "v": "auto-detects typing segments, with a speed slider per segment",
+      "src": "Screen Studio guide, speed up typing segments (screen.studio/guide/speed-up-typing-segments)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "segment speeds 0.25, 0.5, 1, 1.5, 2, 4 or 8x, audio muted, natural pitch, or pitch following speed",
+      "src": "Cap docs, studio mode (cap.so/docs/recording/studio-mode)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "any segment up to 10x",
+      "src": "Cursorful (cursorful.com)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "overlay speed 1x to 4x",
+      "src": "Tella changelog (tella.com/docs/changelog)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "prompt typing stays 1x",
+      "src": "earlier screen recording report: one agent-terminal edit",
+      "tag": "OPINION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Speed up typing",
+      "ref": "Screen Studio"
+    },
+    {
+      "label": "Segment speed",
+      "ref": "Cap"
+    }
+  ],
+  "preview": {
+    "kind": "screen",
+    "params": {
+      "scene": "speedup",
+      "ms": 800
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "dead-time-speed-up"
+  ],
+  "clashes": {}
+}

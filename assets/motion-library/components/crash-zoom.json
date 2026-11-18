@@ -1,7 +1,7 @@
 {
   "id": "crash-zoom",
   "cat": "camera",
-  "scope": "scene",
+  "scope": "both",
   "name": "Crash zoom",
   "desc": "A very fast zoom onto a face or object. Comic or shock beat.",
   "piece": "Crash zoom in 0.1 to 0.25 seconds to 130 to 180 percent, hard stop, slight overshoot.",

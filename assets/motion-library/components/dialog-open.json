@@ -1,7 +1,7 @@
 {
   "id": "dialog-open",
   "cat": "animation",
-  "scope": "scene",
+  "scope": "both",
   "name": "Dialog open",
   "desc": "A dialog or panel opens over the screen: a short fade and grow in, a quicker close.",
   "piece": "The dialog fades and grows from 92 percent in 200 to 300 ms; it closes in 50 to 150 ms.",

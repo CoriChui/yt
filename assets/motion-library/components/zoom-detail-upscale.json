@@ -1,0 +1,45 @@
+{
+  "id": "zoom-detail-upscale",
+  "cat": "light-grade",
+  "scope": "screen",
+  "name": "Zoom detail upscale",
+  "desc": "Only where a zoom enlarges the picture, the recording is upscaled so small text stays sharp.",
+  "piece": "Upscale and sharpen only inside zooms, so enlarged text stays crisp.",
+  "numbers": [
+    {
+      "v": "upscales the recording wherever a zoom enlarges it, on every frame",
+      "src": "Screen Studio 4 (screen.studio/4)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "zooms look soft at low resolution",
+      "src": "earlier screen recording report: one agent-terminal edit",
+      "tag": "OPINION"
+    },
+    {
+      "v": "sharpen amount",
+      "src": "no number published",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Sharper zoomed text",
+      "ref": "Screen Studio 4"
+    }
+  ],
+  "preview": {
+    "kind": "screen",
+    "params": {
+      "scene": "soft",
+      "ms": 600,
+      "amount": 220
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "punch-in-2x"
+  ],
+  "clashes": {}
+}

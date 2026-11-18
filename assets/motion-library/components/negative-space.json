@@ -1,7 +1,7 @@
 {
   "id": "negative-space",
   "cat": "camera",
-  "scope": "scene",
+  "scope": "both",
   "name": "Negative space",
   "desc": "The subject is small and to one side, and the empty room around it carries the mood.",
   "piece": "The subject small to one side, lots of empty negative space.",

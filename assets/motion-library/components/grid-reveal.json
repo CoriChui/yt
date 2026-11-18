@@ -1,7 +1,7 @@
 {
   "id": "grid-reveal",
   "cat": "transition",
-  "scope": "both",
+  "scope": "scene",
   "name": "Grid reveal",
   "desc": "The next shot opens tile by tile across a grid, each tile starting a frame or two after its neighbour.",
   "piece": "A grid of tiles opens onto the next shot, 1 to 3 frames of stagger.",

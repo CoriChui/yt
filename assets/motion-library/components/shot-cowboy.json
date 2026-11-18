@@ -1,7 +1,7 @@
 {
   "id": "shot-cowboy",
   "cat": "camera",
-  "scope": "scene",
+  "scope": "both",
   "name": "Cowboy shot",
   "desc": "The subject from mid-thigh up. For graphics, shot size is the zoom level of the same layer stack.",
   "piece": "Cowboy shot, the subject framed from mid-thigh up.",

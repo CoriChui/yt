@@ -1,7 +1,7 @@
 {
   "id": "slide",
   "cat": "animation",
-  "scope": "scene",
+  "scope": "both",
   "name": "Slide",
   "desc": "The element moves sideways, up or down, or diagonally to a corner.",
   "piece": "The element slides in from the left over 0.4 s.",

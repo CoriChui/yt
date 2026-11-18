@@ -1,0 +1,52 @@
+{
+  "id": "word-highlight-caption",
+  "cat": "type",
+  "scope": "both",
+  "name": "Word highlight caption",
+  "desc": "One short phrase on screen at a time, with the word being spoken lit up.",
+  "piece": "One short phrase at a time, the spoken word lit in the accent, at most three words.",
+  "numbers": [
+    {
+      "v": "font, size, weight, uppercase, colours, background opacity, position, active-word highlight with its own colour, animation, fade duration",
+      "src": "Cap docs, studio mode (cap.so/docs/recording/studio-mode)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "line by line or word by word",
+      "src": "Screen Studio guide, captions (screen.studio/guide/captions)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "outline thickness, background roundness from square to pill, optional border",
+      "src": "Tella changelog (tella.com/docs/changelog)",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Captions",
+      "ref": "Cap"
+    },
+    {
+      "label": "Captions",
+      "ref": "Screen Studio"
+    },
+    {
+      "label": "Subtitle decoration",
+      "ref": "Tella"
+    }
+  ],
+  "preview": {
+    "kind": "screen",
+    "params": {
+      "scene": "caption",
+      "ms": 400
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "0 to 3 words of text: keep each phrase to three words or fewer, and never cover the line being read.",
+  "goes": [],
+  "clashes": {
+    "shorts-caption": "Two caption styles. Pick one."
+  }
+}

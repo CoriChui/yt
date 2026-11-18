@@ -1,7 +1,7 @@
 {
   "id": "print-2383",
   "cat": "light-grade",
-  "scope": "both",
+  "scope": "scene",
   "name": "Print 2383 look",
   "desc": "A print stock with strong midtone contrast, the last step of the classic film chain.",
   "piece": "Kodak 2383 print emulation, strong midtone contrast.",

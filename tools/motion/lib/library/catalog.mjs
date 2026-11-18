@@ -20,6 +20,8 @@ export const SCREEN_TAG = 'screen'
 export const SCOPES = ['screen', 'scene', 'both']
 export const inScreen = (c) => c?.scope === 'screen' || c?.scope === 'both'
 export const inScene = (c) => c?.scope === 'scene' || c?.scope === 'both'
+/** The numbers tagged UNVERIFIED: the catalog's mark for weak evidence (a blog figure, a search summary, or a value no source publishes). */
+export const unverifiedOf = (c) => (c?.numbers ?? []).filter((n) => n.tag === 'UNVERIFIED')
 
 export const CAT_ORDER = ['style', 'camera', 'lens', 'transition', 'animation', 'light-grade', 'type', 'sound']
 

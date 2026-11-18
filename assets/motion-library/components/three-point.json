@@ -1,7 +1,7 @@
 {
   "id": "three-point",
   "cat": "light-grade",
-  "scope": "both",
+  "scope": "scene",
   "name": "Three-point lighting",
   "desc": "A key light at about 45 degrees, a softer fill, and a backlight from behind to separate the subject.",
   "piece": "Three-point lighting: key at 45 degrees, fill at 50 to 75 percent of key, backlight from behind.",

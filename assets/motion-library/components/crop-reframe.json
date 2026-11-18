@@ -1,0 +1,53 @@
+{
+  "id": "crop-reframe",
+  "cat": "lens",
+  "scope": "screen",
+  "name": "Crop reframe",
+  "desc": "Crop the recording to the active pane or window and fill the frame with it.",
+  "piece": "Crop to the active window and fill the frame; record at 4K or with a large font so the crop stays sharp.",
+  "numbers": [
+    {
+      "v": "Crop tool, and a Crop 1 layout to reframe one layout only",
+      "src": "Tella changelog (tella.com/docs/changelog)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "the editor crops the desktop recording to the active window, can be overridden",
+      "src": "Cursorful (cursorful.com)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "needs 4K or a large font above 2x",
+      "src": "earlier screen recording report: one agent-terminal edit",
+      "tag": "OPINION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Crop",
+      "ref": "Tella"
+    },
+    {
+      "label": "Auto crop to window",
+      "ref": "Cursorful"
+    }
+  ],
+  "preview": {
+    "kind": "camera",
+    "params": {
+      "move": "push",
+      "seconds": 0.5,
+      "ease": "out",
+      "amount": 20
+    },
+    "live": {
+      "subject": "app"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "browser-chrome-hide"
+  ],
+  "clashes": {}
+}

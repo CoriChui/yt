@@ -1,7 +1,7 @@
 {
   "id": "wash",
   "cat": "transition",
-  "scope": "both",
+  "scope": "scene",
   "name": "Wash",
   "desc": "The picture fades to a flat colour (white, red) and then the next shot fades up from it.",
   "piece": "Wash: fade to a flat colour, then up into the next shot.",

@@ -1,7 +1,7 @@
 {
   "id": "defocus-transition",
   "cat": "transition",
-  "scope": "both",
+  "scope": "scene",
   "name": "Defocus",
   "desc": "The shot blurs out of focus and the next shot sharpens in.",
   "piece": "Defocus: blur out, then the next shot pulls into focus.",

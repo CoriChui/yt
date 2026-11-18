@@ -1,0 +1,44 @@
+{
+  "id": "cursor-hide-while-typing",
+  "cat": "animation",
+  "scope": "screen",
+  "name": "Cursor hide while typing",
+  "desc": "The cursor fades out while keys are typed and comes back when the mouse moves.",
+  "piece": "Fade the cursor out while typing; bring it back on the next mouse move.",
+  "numbers": [
+    {
+      "v": "the cursor fades out while you type",
+      "src": "Screen Studio 4 (screen.studio/4)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "hide the cursor if it is not moving",
+      "src": "Screen Studio guide, cursor (screen.studio/guide/cursor)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "fade length",
+      "src": "no number published",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Screen Studio 4",
+      "ref": "Screen Studio"
+    }
+  ],
+  "preview": {
+    "kind": "screen",
+    "params": {
+      "scene": "idle",
+      "ms": 300
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "idle-cursor-hide"
+  ],
+  "clashes": {}
+}

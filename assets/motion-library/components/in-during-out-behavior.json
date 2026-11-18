@@ -1,0 +1,52 @@
+{
+  "id": "in-during-out-behavior",
+  "cat": "animation",
+  "scope": "both",
+  "name": "In, during, out behavior",
+  "desc": "Every overlay gets an entrance, a quiet middle and an exit, all from one shared timing kit.",
+  "piece": "Every overlay: short entrance, still middle, short exit, the same timings across the video.",
+  "numbers": [
+    {
+      "v": "Build Duration In and Duration Out, 0 to 4 s, two decimals",
+      "src": "ScreenFlow 10 User Guide (telestream.net/pdfs/user-guides/ScreenFlow-10-User-Guide.pdf)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "keystrokes have In and Out animations",
+      "src": "Tella, show keystrokes (tella.com/help/editing/show-keystrokes.md)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "In, During and Out behaviors",
+      "src": "Camtasia cursor effects (techsmith.com/learn/tutorials/camtasia/cursor-effects/)",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Callout build",
+      "ref": "ScreenFlow"
+    },
+    {
+      "label": "Behaviors",
+      "ref": "Camtasia"
+    }
+  ],
+  "preview": {
+    "kind": "enter",
+    "params": {
+      "kind": "fade",
+      "ms": 300,
+      "from": 12
+    },
+    "live": {
+      "subject": "editor"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "keystroke-display"
+  ],
+  "clashes": {}
+}

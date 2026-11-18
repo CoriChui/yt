@@ -1,7 +1,7 @@
 {
   "id": "slide-in-blurred",
   "cat": "animation",
-  "scope": "scene",
+  "scope": "both",
   "name": "Slide in blurred",
   "desc": "A slide that starts blurred and sharpens as it arrives, from an edge or a corner.",
   "piece": "The element slides in from the top, blurred, and sharpens as it lands, over 0.5 s.",

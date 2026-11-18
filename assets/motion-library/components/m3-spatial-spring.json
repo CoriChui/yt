@@ -1,7 +1,7 @@
 {
   "id": "m3-spatial-spring",
   "cat": "animation",
-  "scope": "scene",
+  "scope": "both",
   "name": "Material spatial spring",
   "desc": "Material 3 Expressive motion for position, size and rotation. It may overshoot. Three speeds.",
   "piece": "Spatial spring, expressive default: cubic-bezier(0.38, 1.21, 0.22, 1.0) over 500 ms.",

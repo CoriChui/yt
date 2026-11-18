@@ -1,7 +1,7 @@
 {
   "id": "light-leak",
   "cat": "transition",
-  "scope": "both",
+  "scope": "scene",
   "name": "Light leak",
   "desc": "A warm flare sweeps across the frame and covers the change from one shot to the next.",
   "piece": "Warm light leak sweeping over the cut.",

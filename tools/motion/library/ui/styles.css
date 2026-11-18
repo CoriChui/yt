@@ -234,9 +234,11 @@ svg{display:block}
 .lsec h3{margin:0 0 var(--s-3);font:500 10.5px var(--f-mono);letter-spacing:.14em;text-transform:uppercase;color:var(--fg-3)}
 .piece{margin:0;font:400 12.5px/1.6 var(--f-mono);color:var(--fg);background:oklch(0.21 0.012 62);border-left:2px solid var(--fg-3);padding:var(--s-3) var(--s-3) var(--s-3) var(--s-4)}
 .nums,.exs{list-style:none;margin:0;padding:0;display:grid;gap:var(--s-2)}
-.nums li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--s-3);align-items:baseline}
+.nums li{display:grid;gap:2px}
 .nums b{font:500 13px var(--f-mono);font-variant-numeric:tabular-nums;color:var(--fg)}
-.nums span,.exs span{color:var(--fg-3);font-size:14px;font-style:italic;text-align:right}
+.nums span{color:var(--fg-3);font-size:13px;font-style:italic;overflow-wrap:anywhere}
+.exs span{color:var(--fg-3);font-size:14px;font-style:italic;text-align:right}
+.nums .unv{font:500 11px/1 var(--f-mono);font-style:normal;letter-spacing:.04em;text-transform:uppercase;color:var(--edge);margin-right:var(--s-1)}
 .exs li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--s-3);align-items:baseline}
 .exs b{font-weight:500;color:var(--fg)}
 .none{color:var(--fg-3);font-style:italic;margin:0}

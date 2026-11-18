@@ -1,0 +1,52 @@
+{
+  "id": "filler-trim",
+  "cat": "sound",
+  "scope": "both",
+  "name": "Filler trim",
+  "desc": "Filler words are cut out and every join stays clean, never mid-word.",
+  "piece": "Cut filler words, but leave one that runs straight into the next word, so no join clicks.",
+  "numbers": [
+    {
+      "v": "an uh said straight into the next word is left in, so cuts do not join words mid-voice with a click",
+      "src": "Tella changelog (tella.com/docs/changelog)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "filler word detection needs cloud transcription",
+      "src": "Screen Studio 4 (screen.studio/4)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "gap length at a join",
+      "src": "no number published",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Filler removal",
+      "ref": "Tella"
+    },
+    {
+      "label": "Filler words",
+      "ref": "Descript"
+    }
+  ],
+  "preview": {
+    "kind": "sound",
+    "params": {
+      "shape": "tone",
+      "cues": [
+        0.6,
+        1.4
+      ],
+      "db": -24
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "voice-cleanup"
+  ],
+  "clashes": {}
+}

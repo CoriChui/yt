@@ -1,0 +1,37 @@
+{
+  "id": "before-after-split",
+  "cat": "lens",
+  "scope": "screen",
+  "name": "Before and after split",
+  "desc": "The same screen before and after a change, side by side, with one hard dividing line.",
+  "piece": "Before on the left, after on the right, one hard vertical line between them.",
+  "numbers": [
+    {
+      "v": "no tool page describes it; built from the split layout",
+      "src": "none found",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Split layout",
+      "ref": "Cap scenes"
+    }
+  ],
+  "preview": {
+    "kind": "transition",
+    "params": {
+      "kind": "wipe",
+      "frames": 24
+    },
+    "live": {
+      "subject": "app"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "screen-split-layout"
+  ],
+  "clashes": {}
+}

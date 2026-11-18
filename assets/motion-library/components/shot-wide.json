@@ -1,7 +1,7 @@
 {
   "id": "shot-wide",
   "cat": "camera",
-  "scope": "scene",
+  "scope": "both",
   "name": "Wide shot",
   "desc": "The subject and the space around it. For graphics, shot size is the zoom level of the same layer stack.",
   "piece": "Wide shot, the subject and the space around them.",

@@ -1,7 +1,7 @@
 {
   "id": "whip-pan",
   "cat": "camera",
-  "scope": "scene",
+  "scope": "both",
   "name": "Whip pan",
   "desc": "Camera snaps sideways so fast the frame smears into streaks. Hides a cut.",
   "piece": "Whip pan in 4 to 7 frames at 24 fps with heavy directional blur, fast start, hard stop, cut at the blur peak.",

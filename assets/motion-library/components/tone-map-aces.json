@@ -1,7 +1,7 @@
 {
   "id": "tone-map-aces",
   "cat": "light-grade",
-  "scope": "both",
+  "scope": "scene",
   "name": "ACES filmic tone mapping",
   "desc": "For 3D scenes: a filmic curve that rolls highlights off and adds contrast and saturation.",
   "piece": "renderer.toneMapping = ACESFilmicToneMapping, toneMappingExposure 1.",

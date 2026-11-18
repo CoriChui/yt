@@ -1,7 +1,7 @@
 {
   "id": "pull-out",
   "cat": "camera",
-  "scope": "scene",
+  "scope": "both",
   "name": "Pull-out reveal",
   "desc": "Camera moves away to show context, isolation or an ending.",
   "piece": "Pull out over 1.2 to 3 seconds, ease out, from close to wide, so the surroundings appear.",

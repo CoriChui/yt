@@ -1,0 +1,53 @@
+{
+  "id": "syntax-contrast-theme",
+  "cat": "style",
+  "scope": "screen",
+  "name": "Syntax contrast theme",
+  "desc": "A code theme chosen for video: high contrast, large text, few lines on screen.",
+  "piece": "High-contrast code theme, large font, 15 to 20 lines and 80 to 120 columns on screen.",
+  "numbers": [
+    {
+      "v": "font 24 pt or more",
+      "src": "Code School screencast notes (gist.github.com/olivierlacan/4062929)",
+      "tag": "UNVERIFIED"
+    },
+    {
+      "v": "Consolas 15",
+      "src": "Hanselman, quality technical screencasts (hanselman.com/blog/the-guide-to-creating-quality-technical-screencasts)",
+      "tag": "UNVERIFIED"
+    },
+    {
+      "v": "15 to 20 lines, 80 to 120 columns",
+      "src": "WebDevStudios screencast guide (webdevstudios.com/2015/07/23/how-to-produce-a-high-quality-screencast/)",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Screencast notes",
+      "ref": "Code School"
+    },
+    {
+      "label": "Quality technical screencasts",
+      "ref": "Hanselman"
+    }
+  ],
+  "preview": {
+    "kind": "swatch",
+    "params": {
+      "colors": [
+        "#1f1b17",
+        "#d9cdb4",
+        "#fcb442",
+        "#8a8068"
+      ],
+      "pattern": "bars"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "recording-setup"
+  ],
+  "clashes": {}
+}

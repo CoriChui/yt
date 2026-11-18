@@ -4,7 +4,7 @@
 // picked on their own, and nothing is picked that clashes with a pick already made. A "goes" pair with a pick adds to the
 // score, and so does a scope of screen or both when --screen is on.
 import { clashesOf } from './compose.mjs'
-import { SCREEN_TAG, inScreen } from './catalog.mjs'
+import { SCREEN_TAG, inScreen, unverifiedOf } from './catalog.mjs'
 
 const STOP = new Set(('a an the and or of to in on at is are was were be been it its this that these those with for from by as into over under ' +
   'then than so we you i my our your his her their shot shows show says say what where when how while just very more most some any all one two ' +
@@ -75,6 +75,7 @@ export function suggestStack({ components, shot, screen = false, pick = [] }) {
     const m = matchScore(c, shotWords)
     const bits = [m.hit.length ? `matches "${m.hit.join('", "')}"` : 'your pick']
     if (c.rule === 'warn') bits.push(`rule warning: ${c.ruleNote ?? 'check the channel rules'}`)
+    if (unverifiedOf(c).length) bits.push('some numbers unverified')
     return { id: c.id, cat: c.cat, why: `${bits.join('; ')}`, source: 'pick' }
   })
   const chosen = [...picked]
@@ -100,6 +101,7 @@ export function suggestStack({ components, shot, screen = false, pick = [] }) {
     const bits = [`matches "${x.hit.join('", "')}"`]
     if (pairs.length) bits.push(`goes with ${pairs.map((p) => p.id).join(', ')}`)
     if (isScreen) bits.push(x.c.scope === 'screen' ? 'made for screen recordings' : 'fits screen recordings and scenes')
+    if (unverifiedOf(x.c).length) bits.push('some numbers unverified')
     picks.push({ id: x.c.id, cat: x.c.cat, why: bits.join('; '), source: 'auto' })
     chosen.push(x.c)
     taken.add(x.c.cat)

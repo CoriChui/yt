@@ -1,7 +1,7 @@
 {
   "id": "text-shadow-pop",
   "cat": "type",
-  "scope": "both",
+  "scope": "scene",
   "name": "Text shadow pop",
   "desc": "The text lifts toward a corner while a hard shadow appears under it.",
   "piece": "The text pops toward the top right with a hard offset shadow.",

@@ -1,0 +1,42 @@
+{
+  "id": "ink-annotation-fade",
+  "cat": "animation",
+  "scope": "both",
+  "name": "Ink annotation fade",
+  "desc": "A hand-drawn circle or underline draws on over one thing, then fades.",
+  "piece": "A hand-drawn circle draws on around one thing in the accent colour, holds, then fades.",
+  "numbers": [
+    {
+      "v": "fades after 5 s",
+      "src": "Loom, search summary only",
+      "tag": "UNVERIFIED"
+    },
+    {
+      "v": "draw time (Camtasia Sketch Motion has a draw-time setting)",
+      "src": "Camtasia, search summary only",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Drawing",
+      "ref": "Loom"
+    },
+    {
+      "label": "Sketch Motion",
+      "ref": "Camtasia"
+    }
+  ],
+  "preview": {
+    "kind": "enter",
+    "params": {
+      "kind": "draw",
+      "ms": 900,
+      "from": 0
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [],
+  "clashes": {}
+}

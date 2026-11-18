@@ -1,7 +1,7 @@
 {
   "id": "leading-lines",
   "cat": "camera",
-  "scope": "scene",
+  "scope": "both",
   "name": "Leading lines",
   "desc": "Lines in the scene point the eye at the subject.",
   "piece": "Leading lines in the scene draw the eye to the subject.",

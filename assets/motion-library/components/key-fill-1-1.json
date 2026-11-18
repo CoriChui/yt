@@ -1,7 +1,7 @@
 {
   "id": "key-fill-1-1",
   "cat": "light-grade",
-  "scope": "both",
+  "scope": "scene",
   "name": "Key and fill 1:1",
   "desc": "Flat light: key and fill are equal, so there are no shadows to speak of. Even, safe, a little dull.",
   "piece": "Flat even lighting, key and fill equal, almost no shadow.",

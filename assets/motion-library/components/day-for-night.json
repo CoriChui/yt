@@ -1,7 +1,7 @@
 {
   "id": "day-for-night",
   "cat": "light-grade",
-  "scope": "both",
+  "scope": "scene",
   "name": "Day for night",
   "desc": "A day shot graded to read as night: darker, cooler mids, warm practical lights kept bright.",
   "piece": "Day for night: underexposed, low contrast, cool mids, practicals warm and brightest, skin protected.",

@@ -1,0 +1,34 @@
+{
+  "id": "browser-chrome-hide",
+  "cat": "lens",
+  "scope": "screen",
+  "name": "Browser chrome hide",
+  "desc": "Hide the tab strip, address bar and bookmarks so the recording shows only the page.",
+  "piece": "The browser page only: no tab strip, address bar or bookmarks.",
+  "numbers": [
+    {
+      "v": "one click hides the tab strip, address bar and bookmarks",
+      "src": "Cursorful (cursorful.com)",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Hide browser bars",
+      "ref": "Cursorful"
+    }
+  ],
+  "preview": {
+    "kind": "screen",
+    "params": {
+      "scene": "frame",
+      "ms": 600
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "crop-reframe"
+  ],
+  "clashes": {}
+}

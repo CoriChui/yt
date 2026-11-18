@@ -1,7 +1,7 @@
 {
   "id": "bounce-attention",
   "cat": "animation",
-  "scope": "scene",
+  "scope": "both",
   "name": "Bounce",
   "desc": "The element hops and lands with a small squash, upward, downward or sideways.",
   "piece": "The element hops once and lands with a small squash.",
