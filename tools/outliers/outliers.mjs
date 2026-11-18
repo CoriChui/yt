@@ -29,13 +29,28 @@ const today = () => new Date().toLocaleDateString('sv')
 const TIMEOUT_SEC = Number(process.env.YT_DLP_TIMEOUT_SEC) > 0 ? Number(process.env.YT_DLP_TIMEOUT_SEC) : 300
 
 // The target (a search, a channel or a video URL) goes after --, so it is never read as an option.
+let lastError = ''
 function ytdlp(args, target) {
+  lastError = ''
   const r = spawnSync(YT_DLP, ['--no-warnings', ...args, '--', target], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, timeout: TIMEOUT_SEC * 1000 })
   if (r.error?.code === 'ETIMEDOUT') fail(`${YT_DLP} did not finish in ${TIMEOUT_SEC} s for ${target}; try again, or set YT_DLP_TIMEOUT_SEC higher`)
   if (r.error) fail(`could not run ${YT_DLP} (brew install yt-dlp, or set YT_DLP): ${r.error.message}`)
-  if (r.status !== 0) return null
+  if (r.status !== 0) {
+    lastError = r.stderr ?? ''
+    return null
+  }
   return JSON.parse(r.stdout)
 }
+
+// The first sentence of yt-dlp's error, without the "[youtube] id:" prefix: enough to say why a call was refused.
+export function reasonOf(stderr) {
+  const line = String(stderr).split('\n').find(l => l.startsWith('ERROR')) ?? String(stderr).trim().split('\n')[0] ?? ''
+  const text = line.replace(/^ERROR:\s*/, '').replace(/^\[[^\]]+\]\s*[\w-]*:\s*/, '')
+  return (text.split(/\.\s/)[0] || 'yt-dlp gave no reason').replace(/\.$/, '').slice(0, 160)
+}
+
+// This many refused video pages in a row: stop asking, it only makes the block last longer.
+const GIVE_UP_AFTER = 5
 
 const key = s => crypto.createHash('sha256').update(s).digest('hex').slice(0, 12)
 const cell = s => String(s ?? '').replace(/\|/g, '/').replace(/\n/g, ' ')
@@ -151,16 +166,36 @@ async function search(cfgFile) {
   const ranked = rank(hits, baselines, { minViews: cfg.minViews, minDurationSec: cfg.minDurationSec, maxFollowers: cfg.maxFollowers }).slice(0, cfg.top)
   const thumbsDir = path.join(out, 'thumbs')
   if (cfg.thumbs) fs.mkdirSync(thumbsDir, { recursive: true })
+  const problems = path.join(out, 'detail-problems.json')
+  fs.rmSync(problems, { force: true })
+  let failed = 0
+  let streak = 0
+  let reason = ''
   for (const [i, h] of ranked.entries()) {
     h.rank = i + 1
     h.followers = followers.get(h.channel_id)
     // video2-: the detail gained comment_count, so older cache files are not reused
-    const d = cached(path.join(cacheDir, `video2-${h.id}.json`), 30, () => videoDetail(ytdlp(['-J', '--skip-download'], `https://www.youtube.com/watch?v=${h.id}`)))
+    let d = null
+    if (streak < GIVE_UP_AFTER) {
+      d = cached(path.join(cacheDir, `video2-${h.id}.json`), 30, () => videoDetail(ytdlp(['-J', '--skip-download'], `https://www.youtube.com/watch?v=${h.id}`)))
+      if (d) streak = 0
+      else {
+        streak++
+        reason = reasonOf(lastError)
+      }
+    } else if (fs.existsSync(path.join(cacheDir, `video2-${h.id}.json`))) {
+      d = JSON.parse(fs.readFileSync(path.join(cacheDir, `video2-${h.id}.json`), 'utf8'))
+    }
+    if (!d) failed++
     Object.assign(h, d ?? {})
     if (cfg.thumbs) await thumb(h.id, path.join(thumbsDir, `${h.id}.jpg`))
     process.stdout.write(`\r  details ${i + 1}/${ranked.length}`)
   }
   console.log('')
+  if (failed) {
+    fs.writeFileSync(problems, `${JSON.stringify({ failed, total: ranked.length, reason, gaveUp: streak >= GIVE_UP_AFTER }, null, 2)}\n`)
+    console.log(`yt outliers: no details for ${failed} of ${ranked.length} videos (no upload date, likes or comments): ${reason}${streak >= GIVE_UP_AFTER ? '; stopped asking after 5 refusals in a row' : ''}. Run it again later: the videos that worked are cached.`)
+  }
 
   const ok = cfg.thumbs ? sheet(ranked, thumbsDir, path.join(out, 'sheet.png')) : false
   write(out, ranked, { date: today(), cfg, searches: cfg.queries.length, hits: hits.length, channels: channels.length, sheet: ok })
