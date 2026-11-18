@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url'
 import { FOUNDATION_ROOT } from '../../core/lib/foundation.mjs'
 import { loadConfig } from '../../core/lib/project.mjs'
 import { checkAnalytics } from '../../doctor/lib/checks.mjs'
-import { findingsOf, mergeNotes, proposalsFrom } from '../lib/proposals.mjs'
+import { findingsOf, mergeNotes, proposalsFrom, readNotes } from '../lib/proposals.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const yt = join(here, '..', '..', 'yt', 'yt.mjs')
@@ -34,7 +34,7 @@ const fmt = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')
 test('a dip at plain footage under narration is a plain-footage finding with the beat length', () => {
   const f = findingsOf(reading('48h', 66, 2), { video: 'timer', raw: cutWith(64, 8), config })
   assert.equal(f.length, 1)
-  assert.deepEqual({ ...f[0], takenAt: undefined }, { video: 'timer', label: '48h', takenAt: undefined, type: 'dip', kind: 'plain-footage', at: '1:06.0', beat: 2, beatLabel: 'Long log', shows: 'process', peak: null, lengthSec: 8, intoSec: 2, points: 6.1 })
+  assert.deepEqual({ ...f[0], takenAt: undefined }, { channel: 'agent-devlog', video: 'timer', label: '48h', takenAt: undefined, type: 'dip', kind: 'plain-footage', at: '1:06.0', beat: 2, beatLabel: 'Long log', shows: 'process', peak: null, lengthSec: 8, intoSec: 2, points: 6.1 })
 })
 
 test('one video\'s dip is a note, not a proposal', () => {
@@ -107,3 +107,32 @@ test('a re-read that finds nothing clears that video and label\'s earlier findin
   const after = mergeNotes(before, [], { video: 'timer', label: '48h' })
   assert.deepEqual(after.trim().split('\n').map((l) => JSON.parse(l).video), ['clock'])
 })
+
+test('proposals use only the current channel\'s notes; a row with no channel is agent-devlog\'s', () => {
+  const story = { ...config, channel: { id: 'story' } };
+  const ad = (video, at) => ({ ...findingsOf(reading('48h', at, 2), { video, raw: cutWith(at - 2, 8), config })[0] });
+  const a1 = ad('timer', 66);
+  const a2 = ad('clock', 48);
+  const legacy = (n) => { const { channel, ...rest } = n; return rest; };
+  const s1 = { ...findingsOf(reading('48h', 66, 2), { video: 'tale', raw: cutWith(64, 8), config: story })[0] };
+  assert.equal(s1.channel, 'story');
+  // one agent-devlog row and one story row of the same kind are not two videos for anyone
+  assert.deepEqual(proposalsFrom([a1, s1], config), []);
+  assert.deepEqual(proposalsFrom([a1, s1], story), []);
+  // legacy rows (no channel) count for agent-devlog, never for story
+  assert.equal(proposalsFrom([legacy(a1), a2], config).length, 1);
+  assert.deepEqual(proposalsFrom([legacy(a1), legacy(a2)], story), []);
+  assert.equal(proposalsFrom([legacy(a1), s1, a2], config).length, 1);
+});
+
+test('mergeNotes keeps another channel\'s findings for a video with the same slug', () => {
+  const story = { ...config, channel: { id: 'story' } };
+  const mine = findingsOf(reading('48h', 66, 2), { video: 'same', raw: cutWith(64, 8), config });
+  const theirs = findingsOf(reading('48h', 66, 2), { video: 'same', raw: cutWith(64, 8), config: story });
+  const first = mergeNotes('', theirs, { video: 'same', label: '48h', channel: 'story' });
+  const both = mergeNotes(first, mine, { video: 'same', label: '48h', channel: 'agent-devlog' });
+  assert.deepEqual(readNotes(both).map((n) => n.channel).sort(), ['agent-devlog', 'story'].flatMap((c) => Array(mine.length).fill(c)));
+  // a re-read replaces only its own channel's rows
+  const again = mergeNotes(both, [], { video: 'same', label: '48h', channel: 'story' });
+  assert.deepEqual([...new Set(readNotes(again).map((n) => n.channel))], ['agent-devlog']);
+});

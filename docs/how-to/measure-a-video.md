@@ -25,7 +25,7 @@ For a quick look between readings, `yt youtube retention <video id>` and `yt you
 
 ## Findings and proposals
 
-Each reading adds its findings to `<outputBase>/measure-notes.jsonl`: a dip or replay at a beat, with the beat's `shows`, `peak` and length. Reading the same video and label again replaces its findings, even when the new reading finds none. When the upload and the cut differ by more than 1 s, the reading is kept but no findings are noted, since the beats may not line up.
+Each reading adds its findings to `<outputBase>/measure-notes.jsonl` (one file for all channels, each row tagged with its `channel`; a row with no channel is Agent Devlog's, and `yt measure propose` reads only the current channel's rows): a dip or replay at a beat, with the beat's `shows`, `peak` and length. Reading the same video and label again replaces its findings, even when the new reading finds none. When the upload and the cut differ by more than 1 s, the reading is kept but no findings are noted, since the beats may not line up.
 
 `yt measure propose` groups the findings by kind (`tools/measure/lib/proposals.mjs`). One video's dip is a note. A kind seen in two videos becomes a proposal, for example `story.thresholds.plainFootageSec 6 -> 5: dips at plain footage over 5 s in <video A> 1:12.0 and <video B> 0:48.0`. Proposals are printed and written to `measure/proposals.md`. The tool never changes config: the owner says yes to each one, and the change lands as its own commit (`/yt:after-publish`).
 
