@@ -118,6 +118,11 @@ describe('channel-owned keys', () => {
     applyChannel(resolveChannel([], {}, root));
     expect(process.env.OWN_CHANNEL_ID).toBe('UCinherited');
   });
+  it('SCOUT_DATA_ROOT moves the data folders, for every channel', () => {
+    const elsewhere = join(root, 'elsewhere');
+    expect(resolveChannel(['--channel', 'story'], { SCOUT_DATA_ROOT: elsewhere }, root).dataDir).toBe(join(elsewhere, 'story'));
+    expect(resolveChannel([], { SCOUT_DATA_ROOT: elsewhere }, root).dataDir).toBe(elsewhere);
+  });
   it('another channel drops an inherited DATA_DIR and writes to its own folder, unless its channel.env sets one', () => {
     vi.stubEnv('DATA_DIR', join(root, 'data'));
     const story = resolveChannel(['--channel', 'story'], {}, root);

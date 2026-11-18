@@ -58,8 +58,10 @@ export function resolveChannel(argv: string[], env: Env, root = SCOUT_ROOT): Cha
   const known = listChannels(root);
   if (!known.includes(id)) throw new Error(`channel "${id}" is not a known channel (known: ${known.join(', ') || 'none'})`);
   const dir = join(root, '..', 'channels', id);
-  const own = join(root, 'data', id);
-  const dataDir = id === DEFAULT_CHANNEL && !existsSync(join(own, 'scout.db')) ? join(root, 'data') : own;
+  // SCOUT_DATA_ROOT moves the whole data folder, so a test run never writes into the foundation's scout/data.
+  const dataRoot = env.SCOUT_DATA_ROOT?.trim() || join(root, 'data');
+  const own = join(dataRoot, id);
+  const dataDir = id === DEFAULT_CHANNEL && !existsSync(join(own, 'scout.db')) ? dataRoot : own;
   return { id, configDir: join(dir, 'scout'), dataDir, envFile: join(dir, 'channel.env'), argv: rest };
 }
 
