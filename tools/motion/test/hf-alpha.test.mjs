@@ -23,7 +23,7 @@ after(() => { for (const d of made) fs.rmSync(d, { recursive: true, force: true 
 
 /** The frame at `t` as RGBA, read by (x, y). */
 export function rgbaAt(file, t, w = 1080, h = 1920) {
-  const r = spawnSync('ffmpeg', ['-v', 'error', '-threads', '6', '-ss', String(t), '-i', file, '-frames:v', '1', '-pix_fmt', 'rgba', '-f', 'rawvideo', '-'], { maxBuffer: w * h * 4 + 1024 })
+  const r = spawnSync('ffmpeg', ['-v', 'error', '-threads', '8', '-ss', String(t), '-i', file, '-frames:v', '1', '-pix_fmt', 'rgba', '-f', 'rawvideo', '-'], { maxBuffer: w * h * 4 + 1024 })
   assert.equal(r.stdout.length, w * h * 4, String(r.stderr))
   return (x, y) => { const i = (y * w + x) * 4; return { r: r.stdout[i], g: r.stdout[i + 1], b: r.stdout[i + 2], a: r.stdout[i + 3] } }
 }

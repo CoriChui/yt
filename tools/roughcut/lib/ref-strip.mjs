@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { DEFAULT_QA } from './qa-config.mjs';
+import { FF_THREADS } from '../../core/lib/ffthreads.mjs';
 
 export const REPO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
@@ -51,7 +52,7 @@ export function cutStrip(video, { scene, source, frames = DEFAULT_QA.look.refFra
   const probe = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', video], { encoding: 'utf8' });
   const dur = Number(probe.stdout);
   if (!(dur > 0)) throw new Error(`cannot read the length of ${video}`);
-  const r = spawnSync('ffmpeg', ['-v', 'error', '-threads', '6', '-i', video, '-vf', `fps=${frames / dur},scale=${w}:${h}:flags=area,format=gray`, '-frames:v', String(frames), '-f', 'rawvideo', '-'], { maxBuffer: 256 * 1024 * 1024 });
+  const r = spawnSync('ffmpeg', ['-v', 'error', '-threads', String(FF_THREADS), '-i', video, '-vf', `fps=${frames / dur},scale=${w}:${h}:flags=area,format=gray`, '-frames:v', String(frames), '-f', 'rawvideo', '-'], { maxBuffer: 256 * 1024 * 1024 });
   const n = w * h;
   const got = Math.floor(r.stdout.length / n);
   if (r.status !== 0 || got < 1) throw new Error(`ffmpeg gave no frames from ${video}`);

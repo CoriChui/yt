@@ -10,13 +10,13 @@ import { channelState, ownChannelIdFor, readLegacyOwnChannelId, readOwnChannelId
 import { loadChannelConfig } from '../../core/lib/project.mjs'
 import { FOUNDATION_ROOT } from '../../core/lib/foundation.mjs'
 
-const body = (id, account, quota) => JSON.stringify({ channel: { name: id, keychain: { youtube: { account }, scout: { service: `${id}-scout`, account: 'youtube-analytics' } }, paths: { ideas: '/x/ideas', brand: '/x/brand', ledger: '/x/l.jsonl', ranks: '/x/r.jsonl' }, quota } })
-const YT = { projectQuota: 10000, reserve: 2000 }
+const body = (id, account, quota, key) => JSON.stringify({ channel: { name: id, keychain: { youtube: { account, ...(key ? { key } : {}) }, scout: { service: `${id}-scout`, account: 'youtube-analytics' } }, paths: { ideas: '/x/ideas', brand: '/x/brand', ledger: '/x/l.jsonl', ranks: '/x/r.jsonl' }, quota } })
+const YT = { projectQuota: 10000 }
 const ID = 'UCsecretlegacyid0000wxyz'
 
 function root({ legacyEnv, devlogEnv, storyEnv } = {}) {
   const r = fs.mkdtempSync(path.join(os.tmpdir(), 'ytcc-'))
-  for (const [id, account, quota] of [['agent-devlog', 'agentdevlog', 5000], ['story', 'story', 3000]]) {
+  for (const [id, account, quota] of [['agent-devlog', 'agentdevlog', 10000], ['story', 'story', 10000]]) {
     fs.mkdirSync(path.join(r, 'channels', id), { recursive: true })
     fs.writeFileSync(path.join(r, 'channels', id, 'config.json'), body(id, account, quota))
   }
@@ -29,18 +29,27 @@ const run = (r, keychain = () => true) => channelChecks(YT, { foundationRoot: r,
 
 test('the channel checks include quota-shares and one channel-signin per channel', () => {
   const rs = run(root({ legacyEnv: `OWN_CHANNEL_ID=${ID}\n`, storyEnv: 'OWN_CHANNEL_ID=UCstory\n' }))
-  assert.deepEqual(rs.map(r => [r.name, r.level]), [['quota-shares', 'ok'], ['channel-signin agent-devlog', 'ok'], ['channel-signin story', 'ok']])
+  assert.deepEqual(rs.map(r => [r.name, r.level]), [['quota-shares', 'warn'], ['channel-signin agent-devlog', 'ok'], ['channel-signin story', 'ok']])
 })
 
 test('inside a video folder only that channel gets a sign-in line; the quota share still counts every channel', () => {
   const rs = channelChecks(YT, { foundationRoot: root({ legacyEnv: `OWN_CHANNEL_ID=${ID}\n` }), keychain: () => true, only: 'agent-devlog' })
-  assert.deepEqual(rs.map(r => [r.name, r.level]), [['quota-shares', 'ok'], ['channel-signin agent-devlog', 'ok']])
+  assert.deepEqual(rs.map(r => [r.name, r.level]), [['quota-shares', 'warn'], ['channel-signin agent-devlog', 'ok']])
   assert.match(rs[0].detail, /story/)
 })
 
-test('a share over the project quota fails through the same entry', () => {
+test('both channels on one key is a warning; a key item of its own for story makes two projects and passes', () => {
   const r = root()
-  fs.writeFileSync(path.join(r, 'channels', 'story', 'config.json'), body('story', 'story', 3001))
+  assert.equal(run(r)[0].level, 'warn')
+  fs.writeFileSync(path.join(r, 'channels', 'story', 'config.json'), body('story', 'story', 10000, { service: 'youtube-api-key', account: 'story' }))
+  const q = run(r)[0]
+  assert.equal(q.level, 'ok')
+  assert.match(q.detail, /youtube-api-key\.story: story 10000/)
+})
+
+test('one channel over the project quota fails', () => {
+  const r = root()
+  fs.writeFileSync(path.join(r, 'channels', 'story', 'config.json'), body('story', 'story', 10001, { service: 'youtube-api-key', account: 'story' }))
   assert.equal(run(r)[0].level, 'fail')
 })
 

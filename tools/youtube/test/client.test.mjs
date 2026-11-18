@@ -5,6 +5,7 @@ import fs from 'node:fs'
 import { test } from 'node:test'
 
 import { LOGIN_AGAIN, youtubeClient } from '../lib/client.mjs'
+import { addUnits, readUsed } from '../lib/quota.mjs'
 import { ACCESS, REFRESH, fakeFetch, fakeSecret, json, noSecretIn, tmpLedger } from './fakes.mjs'
 
 const ledger = tmpLedger
@@ -25,7 +26,7 @@ test('a Data API read refreshes the token once, sends it as a bearer header and 
   assert.equal(api.url, 'https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true')
   assert.equal(api.init.headers.Authorization, `Bearer ${ACCESS}`)
   for (const x of fetch.calls) noSecretIn(x.url)
-  assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).used, 2)
+  assert.equal(readUsed(file), 2)
 })
 
 test('invalid_grant at the token endpoint says to log in again, in one sentence', async () => {
@@ -62,7 +63,7 @@ test('a 401 on a call is a lapsed login too', async () => {
 
 test('the quota warning fires once a run, above 80%', async () => {
   const file = ledger()
-  fs.writeFileSync(file, JSON.stringify({ day: new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(new Date()), used: 7990, calls: {} }))
+  addUnits(file, 'videos.update', 7990)
   const warnings = []
   const fetch = fakeFetch({ 'https://www.googleapis.com/youtube/v3/videos': () => json(200, { items: [] }) })
   const c = youtubeClient({ fetch, secret: fakeSecret(), ledger: file, warn: (m) => warnings.push(m) })
@@ -70,6 +71,26 @@ test('the quota warning fires once a run, above 80%', async () => {
   await c.data('videos.list', 'videos', { params: {} })
   assert.equal(warnings.length, 1)
   assert.match(warnings[0], /8040 of 10000/)
+})
+
+test('a call that would pass the limit is refused before it is sent, and the units stay unspent', async () => {
+  const file = ledger()
+  addUnits(file, 'videos.list', 9980) // another program on the same project already spent these
+  const fetch = fakeFetch({ 'https://www.googleapis.com/youtube/v3/videos': () => json(200, { items: [] }) })
+  const c = youtubeClient({ fetch, secret: fakeSecret(), ledger: file })
+  await assert.rejects(c.data('videos.update', 'videos', { method: 'PUT', params: { part: 'snippet' }, body: {} }), /would pass the 10000 units a day.*9980 used/)
+  assert.equal(fetch.calls.filter((x) => x.url.includes('/youtube/v3/')).length, 0)
+  assert.equal(readUsed(file), 9980)
+  await c.data('videos.list', 'videos', { params: {} }) // 1 unit still fits
+  assert.equal(readUsed(file), 9981)
+})
+
+test('the limit can be a channel quota below 10000', async () => {
+  const file = ledger()
+  addUnits(file, 'videos.list', 4990)
+  const fetch = fakeFetch({ 'https://www.googleapis.com/youtube/v3/videos': () => json(200, { items: [] }) })
+  const c = youtubeClient({ fetch, secret: fakeSecret(), ledger: file, limit: 5000 })
+  await assert.rejects(c.data('videos.update', 'videos', { method: 'PUT', params: { part: 'snippet' }, body: {} }), /would pass the 5000 units a day/)
 })
 
 test('an unknown Data API method is refused before any call, so every call is counted', async () => {

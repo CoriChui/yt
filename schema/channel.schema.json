@@ -145,10 +145,6 @@
         "projectQuota": {
           "type": "integer",
           "minimum": 1
-        },
-        "reserve": {
-          "type": "integer",
-          "minimum": 0
         }
       }
     },

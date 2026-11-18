@@ -11,7 +11,7 @@
 //   phone/ladder.png (one real line of text at 24 to 56 px OCR height), phone/look-clip.mp4
 //   notes.txt    the config values used and the sources by file name
 // The caption words are one real sentence of the long video's voiceover, timed evenly, since no Short reading exists yet.
-// Every ffmpeg call runs with -threads 6; the script refuses to start while OBS records.
+// Every ffmpeg call runs with the shared thread cap (FF_THREADS); the script refuses to start while OBS records.
 //
 // The spec (JSON):
 // { "follow": { "file", "in", "dur", "target" },
@@ -30,6 +30,7 @@ import { chunkWords } from '../audio/lib/chunks.mjs'
 import { expandHome, loadConfig } from '../core/lib/project.mjs'
 import { shortCaptionOverlay } from './lib/captions.mjs'
 import { ocrBoxes } from './lib/ocr.mjs'
+import { FF_THREADS } from '../core/lib/ffthreads.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const YT = path.join(here, '..', 'yt', 'yt.mjs')
@@ -136,7 +137,7 @@ const run = (cmd, args, opts = {}) => {
   if (r.status !== 0) fail(`${path.basename(cmd)} ${args.slice(0, 3).join(' ')} failed: ${(r.stderr || r.stdout || r.error?.message || '').trim().split('\n').slice(-4).join('\n')}`)
   return r.stdout
 }
-const ff = (args) => run('ffmpeg', ['-v', 'error', '-y', '-threads', '6', ...args])
+const ff = (args) => run('ffmpeg', ['-v', 'error', '-y', '-threads', String(FF_THREADS), ...args])
 const drawPath = (p) => p.replace(/\\/g, '\\\\').replace(/:/g, '\\:').replace(/'/g, "\\'")
 
 // the phone ladder: one real line of text from a frame, scaled to each OCR height, on the stage colour

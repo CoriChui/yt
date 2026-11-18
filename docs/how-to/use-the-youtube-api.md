@@ -99,11 +99,11 @@ Title and description writes send the whole snippet back with only the one field
 
 ## Quota
 
-The Data API gives 10,000 units a day, reset at midnight Pacific time. A read costs 1 unit, listing captions 50, a title, description, thumbnail or privacy change 50, new captions 400 and replaced captions 450. Each call adds its units to `~/Library/Caches/yt/youtube/quota.json` before it goes out, and above 8,000 a warning prints. The Analytics and Reporting APIs have their own quotas and are not counted.
+The Data API gives each Google Cloud project 10,000 units a day, reset at midnight Pacific time. A read costs 1 unit, listing captions 50, a title, description, thumbnail or privacy change 50, new captions 400 and replaced captions 450. Each call adds its units to the project's ledger in `~/Library/Caches/yt/youtube/quota/<project>/` before it goes out. The scout writes to the same ledger, so the count is the whole project's. Above 80% of the channel's `quota` a warning prints, and a call that would pass it is refused before it is sent. See `docs/how-to/run-two-channels.md` for how channels map to projects. The Analytics and Reporting APIs have their own quotas and are not counted.
 
 ## After the upload
 
-At the 48 h and 7 d check-ins (`/yt:after-publish`, `docs/how-to/measure-a-video.md`), `yt youtube retention` and `yt youtube reach` give a quick look at the same video without the scout. `yt measure` is still what puts the curve on the timeline and turns dips into findings.
+At the 48 h and 7 d check-ins (`/yt:after-publish`, which the `analyst` agent runs, `docs/how-to/measure-a-video.md`), `yt youtube retention` and `yt youtube reach` give a quick look at the same video without the scout. `yt measure` is still what puts the curve on the timeline and turns dips into findings.
 
 ## The model name exception
 

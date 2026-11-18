@@ -8,7 +8,7 @@ A session at 400k context pays for 400k tokens even when it answers "nothing new
 
 These are in `AGENTS.md`, section "Working with agents". In short:
 
-- A fresh helper agent per task: editor, critic, QA, moments miner. Its brief is the task, a pointer to the handoff file and the files it needs. It sends one final report in the short format and ends.
+- A fresh helper agent per task: editor, motion designer, critic, QA, moments miner. Its brief is the task, a pointer to the handoff file and the files it needs. It sends one final report in the short format and ends.
 - Resume an agent only while its context is under about 150k. After that it writes a handoff and a fresh agent takes over.
 - No idle repeats. After the report, nothing, unless something changed. The lead answers a no-news notification in one line at most. While a build runs, the lead batches the owner's notes into one task.
 - At phase boundaries the lead writes a handoff and the owner restarts the session.

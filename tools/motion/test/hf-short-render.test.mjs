@@ -25,7 +25,7 @@ const skip = engine.ok ? false : `HyperFrames engine not ready: ${engine.problem
 
 const made = []
 after(() => { for (const d of made) fs.rmSync(d, { recursive: true, force: true }) })
-const ff = (args) => { const r = spawnSync('ffmpeg', ['-v', 'error', '-y', '-threads', '6', ...args], { encoding: 'utf8' }); if (r.status !== 0) throw new Error(r.stderr) }
+const ff = (args) => { const r = spawnSync('ffmpeg', ['-v', 'error', '-y', '-threads', '8', ...args], { encoding: 'utf8' }); if (r.status !== 0) throw new Error(r.stderr) }
 const probe = (file) => {
   const j = JSON.parse(spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height:format=duration', '-of', 'json', file], { encoding: 'utf8' }).stdout)
   return { width: j.streams[0].width, height: j.streams[0].height, sec: Number(j.format.duration) }
