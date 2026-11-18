@@ -20,7 +20,7 @@ test('the old single-channel paths are named nowhere outside the migration code'
   assert.equal(r.stdout.trim(), '', 'old paths still named:\n' + r.stdout)
 })
 
-// A scout recipe picks its channel from --channel or YT_CHANNEL only, never from the folder it runs in.
+// Run directly, a scout recipe picks its channel from --channel or YT_CHANNEL only; `yt scout` adds the video folder's. The commands still name it.
 test('every scout call in commands and skills names the channel', () => {
   const files = spawnSync('git', ['ls-files', 'commands', 'skills'], { cwd: FOUNDATION_ROOT, encoding: 'utf8' }).stdout.split('\n').filter(f => f.endsWith('.md'))
   assert.ok(files.length > 5)

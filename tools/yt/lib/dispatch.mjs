@@ -2,6 +2,11 @@
 // relative to tools/; {exec} is a program relative to the foundation root,
 // run with the arguments unchanged.
 import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+import { channelId } from '../../core/lib/channel.mjs'
+import { FOUNDATION_ROOT } from '../../core/lib/foundation.mjs'
+import { resolveProjectRoot } from '../../core/lib/project.mjs'
 
 export const TOOLS = {
   app: 'app/app.mjs',
@@ -81,4 +86,31 @@ export function helpText(entry) {
     out.push(line.replace(/^\/\/ ?/, ''))
   }
   return out.join('\n')
+}
+
+/**
+ * The scout's channel for one `yt scout` call, so it agrees with every other yt tool. In a video folder the video's
+ * channel is passed as `--channel <id>` unless the caller gave one. Outside a video folder nothing is added. The
+ * scout's own YT_CHANNEL variable is not passed on from yt (the other yt tools ignore it too, so a leftover export would
+ * send only the scout to another channel); `ignoredEnv` carries its value so the caller can say so. Returns
+ * { args, env, ignoredEnv, error }; error is set when the folder's video.json cannot name a channel.
+ */
+export function scoutChannel(args, { cwd = process.cwd(), env = process.env, foundationRoot = FOUNDATION_ROOT } = {}) {
+  const ignoredEnv = env.YT_CHANNEL?.trim() || null
+  const { YT_CHANNEL: _drop, ...rest } = env
+  const out = { args, env: rest, ignoredEnv, error: null }
+  if (args[0] === '--channel' || args[0] === '--summary' || args[0] === '--list') return out
+  let root
+  try {
+    root = resolveProjectRoot({ cwd, env })
+  } catch (e) {
+    return { ...out, error: e.message }
+  }
+  if (!root) return out
+  try {
+    const id = channelId(JSON.parse(readFileSync(join(root, 'video.json'), 'utf8')), { foundationRoot })
+    return { ...out, args: ['--channel', id, ...args] }
+  } catch (e) {
+    return { ...out, error: `${join(root, 'video.json')}: ${e.message}` }
+  }
 }

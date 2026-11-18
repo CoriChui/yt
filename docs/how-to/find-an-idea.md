@@ -7,7 +7,7 @@
 
 Searching takes 1 to 3 minutes per search, 3 or 4 searches per idea, 40 results each. The command says how long before it starts. Searches are kept for 7 days in `.finder-cache` inside the reports folder, so checking an idea again soon is faster.
 
-Every scout call the command makes carries `--channel <id>` (the id from `yt channel` in the video folder). A scout recipe takes its channel only from that flag or `YT_CHANNEL`, not from the folder it runs in.
+Every scout call the command makes carries `--channel <id>` (the id from `yt channel` in the video folder). Run directly, a scout recipe takes its channel only from that flag or `YT_CHANNEL`, not from the folder it runs in. `yt scout` adds `--channel <id>` itself in a video folder (the video's channel) when you gave none, and does not pass `YT_CHANNEL` on, so it picks the channel the same way every other yt tool does. Outside a video folder with no flag it is agent-devlog.
 
 ## What the score is
 
