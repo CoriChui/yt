@@ -36,11 +36,12 @@ export function scanFile(file, since = '') {
   const tot = Object.fromEntries(KEYS.map((k) => [k, 0]))
   let first = ''
   let last = ''
+  const times = []
   for (const { u, ts } of seen.values()) {
     for (const k of KEYS) tot[k] += u[k] ?? 0
-    if (ts) { if (!first || ts < first) first = ts; if (!last || ts > last) last = ts }
+    if (ts) { times.push(ts); if (!first || ts < first) first = ts; if (!last || ts > last) last = ts }
   }
-  return { tot, n: seen.size, first, last }
+  return { tot, n: seen.size, first, last, times }
 }
 
 function walk(dir, out = []) {
@@ -72,6 +73,22 @@ export function labelOf(file) {
   } catch {
     return `agent: ${path.basename(file).replace(/^agent-/, '').replace(/\.jsonl$/, '')}`
   }
+}
+
+/** One project's totals for a reader that is not the printer (yt eval card): weighted cost, message count and every message time. null when the project has no transcripts. */
+export function usageOf(project, { home = os.homedir(), since = '' } = {}) {
+  const root = path.join(userFolder(home), 'projects', projectSlug(path.resolve(project)))
+  if (!fs.existsSync(root)) return null
+  let weighted = 0
+  let messages = 0
+  const times = []
+  for (const f of collectFiles(root)) {
+    const r = scanFile(f, since)
+    weighted += cost(r.tot)
+    messages += r.n
+    times.push(...r.times)
+  }
+  return messages ? { weighted: Math.round(weighted), messages, times } : null
 }
 
 export function main(args, { cwd = process.cwd(), home = os.homedir(), log = console.log } = {}) {
