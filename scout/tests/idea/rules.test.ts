@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { CHECKED_RULES, citeProblem, hookPicked, hookTable, laneSentence, opensWithAi, pitchWarnings, ruleSection } from '../../src/idea/rules.js';
+import { CHECKED_RULES, aiHeadlineException, citeProblem, hookPicked, hookTable, laneSentence, opensWithAi, pitchWarnings, ruleSection } from '../../src/idea/rules.js';
 import { renderBrief } from '../../src/idea/brief.js';
 import { loadIdeaConfig } from '../../src/idea/config.js';
 import type { Evidence, IdeaInput } from '../../src/idea/types.js';
@@ -114,5 +114,22 @@ describe('the judge brief', () => {
   });
   it('refuses to write without a channel profile', () => {
     expect(() => renderBrief(ev, loadIdeaConfig(), { profile: null })).toThrow(/no profile\.md/);
+  });
+});
+
+describe('R35 per-video exception', () => {
+  const bad = idea({ title: 'AI builds Doom', package: undefined });
+  it('is quiet when the video.json carries allowAiHeadline with why and date', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'r35-'));
+    writeFileSync(join(dir, 'video.json'), JSON.stringify({ packaging: { allowAiHeadline: { why: 'The AI is the story', date: '2026-11-18' } } }));
+    expect(aiHeadlineException({ YT_VIDEO_ROOT: dir })?.why).toBe('The AI is the story');
+    expect(pitchWarnings(bad, { profile: null, aiException: aiHeadlineException({ YT_VIDEO_ROOT: dir }) }).some((w) => w.rule === 'R35')).toBe(false);
+  });
+  it('still warns without it, or with a blank why', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'r35-'));
+    writeFileSync(join(dir, 'video.json'), JSON.stringify({ packaging: { allowAiHeadline: { why: ' ', date: '2026-11-18' } } }));
+    expect(aiHeadlineException({ YT_VIDEO_ROOT: dir })).toBeNull();
+    expect(aiHeadlineException({})).toBeNull();
+    expect(pitchWarnings(bad, { profile: null }).some((w) => w.rule === 'R35')).toBe(true);
   });
 });
