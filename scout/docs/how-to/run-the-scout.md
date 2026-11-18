@@ -23,11 +23,11 @@ keeps collecting and posts saved pitches to a Telegram forum topic.
    - Optional: `GITHUB_TOKEN` (unauthenticated GitHub search is enough), `DIGEST_MIN_RANK`, and `TZ_SCOUT`
      for the digest and weekly times (default: this machine's zone, else UTC; the pack header shows only the
      UTC offset).
-3. Build the watchlist once: `just seed-channels` (about 800 YouTube units). It writes
-   `config/channels.yaml` with ~60 channels found by the discovery queries. Delete the ones that are
+3. Build the watchlist once: `just seed-channels` (about 800 YouTube units; add `--channel <id>` for a channel other than Agent Devlog). It writes
+   `channels/<id>/scout/channels.yaml` with ~60 channels found by the discovery queries. Delete the ones that are
    not in your space. It refuses to overwrite a non-empty list; `just seed-channels --force` replaces it.
-4. Check `config/channel.md` (the channel profile and rules every pitch is held to) and
-   `config/sources.yaml` (discovery queries, subreddits, release feeds).
+4. Check `channels/<id>/profile.md` (the channel profile and rules every pitch is held to; `yt channel path profile` prints it) and
+   `channels/<id>/scout/sources.yaml` (discovery queries, subreddits, release feeds).
 
 ## Run
 
@@ -58,18 +58,18 @@ All of it comes from pitches saved in a session with `just add-pitches`.
 
 ## Where things are logged
 
-Everything is in `data/scout.db` (SQLite):
+Everything is in `scout.db` (SQLite) in the channel's data folder, `data/<channel id>/` (the old shared `data/` until `yt channel migrate`):
 - `quota_log`: every YouTube call and its unit cost, per Pacific day.
 - `runs`: each collector's result per pass.
 - `pitches`: every pitch with its status (`candidate`, `graded`, `dropped`, sent timestamps).
 
 ```sh
-sqlite3 data/scout.db "SELECT pacific_day, SUM(units) FROM quota_log GROUP BY 1 ORDER BY 1 DESC LIMIT 7"
+sqlite3 data/<channel id>/scout.db "SELECT pacific_day, SUM(units) FROM quota_log GROUP BY 1 ORDER BY 1 DESC LIMIT 7"
 ```
 
 ## Dated events
 
-`config/events.yaml` is a hand-kept list of dated events (game launches, film releases, AI conferences,
+`channels/<id>/scout/events.yaml` is a hand-kept list of dated events (game launches, film releases, AI conferences,
 holidays), each with a date, kind, topic words and a source link. `src/events/events.ts` reads it and keeps
 the next 60 days. The pack header shows them as `Upcoming (60 days): <name> in <n>d`, and `/yt:idea` matches
 an idea against each event's topic words. A match counts toward the trend part when the video can still catch
@@ -85,7 +85,7 @@ checked at its source, and re-check the dates now and then, because launches sli
 ## Wikipedia pageviews
 
 `src/hooks/wikipedia.ts` reads daily human views for the pages listed under `wikipedia:` in
-`config/sources.yaml` from the official Wikimedia pageviews API (`per-article`, `all-access`, `user`, no key).
+`channels/<id>/scout/sources.yaml` from the official Wikimedia pageviews API (`per-article`, `all-access`, `user`, no key).
 It asks for the last `baselineDays` days up to yesterday (UTC). A page whose newest day is at least `minViews`,
 at least `minRatio` times its own average and at least `minZ` spreads above it becomes a signal
 (`wikipedia:<Page_name>`, title = the page name, score = that day's views). Each threshold's why is in the
@@ -122,7 +122,7 @@ Things to know:
   minutes. Each kept repo becomes a signal `hf:model:<id>` or `hf:space:<id>` whose title carries the name,
   the task (pipeline tag or SDK), the likes and downloads, and whose score is the Hub's trendingScore. It
   is a chart like Steam: a repo new to the list rises once the list has history. The `huggingface:` block in
-  `config/sources.yaml` sets `minLikes`, `modelLimit`, `spaceLimit`, `windowDays` (repos not modified
+  `channels/<id>/scout/sources.yaml` sets `minLikes`, `modelLimit`, `spaceLimit`, `windowDays` (repos not modified
   within it are dropped), `skipRelations` (third-party finetunes, quants, adapters and merges are dropped;
   an org's own derivative of its base stays) and `skipTags` (NSFW). Gated models are always skipped. A repo
   whose id already appears in a release signal from the last 7 days is skipped. The pack header has a

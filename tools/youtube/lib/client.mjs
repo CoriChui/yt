@@ -5,6 +5,7 @@
 import { keychainSecret } from '../../core/lib/keychain.mjs'
 import { addUnits, quotaWarning } from './quota.mjs'
 
+/** Agent Devlog's Keychain account. It is also the account of the one shared OAuth client item and API key. */
 export const ACCOUNT = 'agentdevlog'
 export const ITEMS = { client: 'youtube-oauth-client', token: 'youtube-oauth-token', key: 'youtube-api-key' }
 export const SCOPES = ['https://www.googleapis.com/auth/youtube', 'https://www.googleapis.com/auth/yt-analytics.readonly']
@@ -25,6 +26,13 @@ export const UNITS = {
   'thumbnails.set': 50,
   'captions.insert': 400,
   'captions.update': 450,
+}
+
+/** The Keychain account that holds the channel's sign-in token: channel.keychain.youtube.account in its config. */
+export function accountFor(config) {
+  const account = config?.channel?.keychain?.youtube?.account
+  if (typeof account !== 'string' || !account) throw new Error(`channel ${config?.channel?.id ?? '?'} has no channel.keychain.youtube.account in its config.json`)
+  return account
 }
 
 export const LOGIN_AGAIN = 'The YouTube login has expired (logins last 7 days while the app is in Testing mode): run yt youtube login again.'
@@ -76,10 +84,10 @@ const withQuery = (base, params = {}) => {
 }
 
 /**
- * fetch, secret: injectable. ledger: the quota file, or null to not count. warn: gets the quota warning once a run.
+ * fetch, secret: injectable. account: the channel's token account (accountFor(config)); the OAuth client item is shared. ledger: the quota file, or null to not count. warn: gets the quota warning once a run.
  * Returns { token, data, upload, analytics, reporting, download }.
  */
-export function youtubeClient({ fetch = globalThis.fetch, secret = keychainSecret, ledger = null, warn = () => {}, now = () => new Date() } = {}) {
+export function youtubeClient({ fetch = globalThis.fetch, secret = keychainSecret, ledger = null, warn = () => {}, now = () => new Date(), account = ACCOUNT } = {}) {
   const secrets = []
   let access = null
   let warned = false
@@ -90,7 +98,7 @@ export function youtubeClient({ fetch = globalThis.fetch, secret = keychainSecre
     secrets.push(c.client_secret)
     let refresh
     try {
-      refresh = secret({ service: ITEMS.token, account: ACCOUNT })
+      refresh = secret({ service: ITEMS.token, account })
     } catch {
       throw new Error('no YouTube login in the Keychain yet: run yt youtube login')
     }

@@ -40,9 +40,31 @@ test('an older video.json with a disclosure block still validates', () => {
   assert.deepEqual(validate('video', { ...obj, disclosure: { spoken: 'AI agents did the building.', description: 'Made with AI agents.' } }), [])
 })
 
-test('instructions file imports foundation AGENTS.md then the local one', () => {
+test('instructions file imports foundation AGENTS.md, the channel rules, then the local one', () => {
   const f = planScaffold(base).files.find(f => f.path === '/v/timer/RT.md')
-  assert.equal(f.content, '@/f/AGENTS.md\n@AGENTS.md\n')
+  assert.equal(f.content, '@/f/AGENTS.md\n@/f/channels/agent-devlog/rules.md\n@AGENTS.md\n')
+})
+
+test('a story init writes the channel into video.json and imports the story rules; the default channel writes no channel field', () => {
+  const story = planScaffold({ ...base, channel: 'story' })
+  const vj = JSON.parse(story.files.find(f => f.path === '/v/timer/video.json').content)
+  assert.equal(vj.channel, 'story')
+  assert.deepEqual(validate('video', vj), [])
+  assert.equal(story.files.find(f => f.path === '/v/timer/RT.md').content, '@/f/AGENTS.md\n@/f/channels/story/rules.md\n@AGENTS.md\n')
+  assert.equal(JSON.parse(planScaffold(base).files.find(f => f.path === '/v/timer/video.json').content).channel, undefined)
+})
+
+test('init --channel story writes the field; an unknown channel writes nothing and names the id', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'yt-init-'))
+  const r = runInit(dir, ['--channel', 'story'])
+  assert.equal(r.status, 0, r.stderr)
+  assert.equal(JSON.parse(readFileSync(join(dir, 'video.json'), 'utf8')).channel, 'story')
+  assert.match(readFileSync(join(dir, rtPaths().instructionsFileName), 'utf8'), /channels\/story\/rules\.md\n@AGENTS\.md\n$/)
+  const bad = mkdtempSync(join(tmpdir(), 'yt-init-'))
+  const b = runInit(bad, ['--channel', 'nope'])
+  assert.equal(b.status, 1)
+  assert.match(b.stderr, /nope/)
+  assert.equal(existsSync(join(bad, 'video.json')), false)
 })
 
 test('plan creates the stage folders and the output state folder', () => {

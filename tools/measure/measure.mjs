@@ -4,11 +4,11 @@
 // yt shipped --clear              undoes it here (the scout keeps its link until the next yt shipped)
 // yt measure [--label 48h|7d]     reads the upload through the scout's video-detail and keeps the reading in
 //                                  measure/<label>.json: numbers, the curve on the timeline, dips and replays by beat,
-//                                  and adds its findings to <outputBase>/measure-notes.jsonl. It also adds one row to the shared
-//                                  <outputBase>/measure-ranks.jsonl (a rerun of the same label replaces it) and prints where the
+//                                  and adds its findings (each row tagged with the channel) to <outputBase>/measure-notes.jsonl, shared by all channels. It also adds one row to the channel's
+//                                  ranks file (channelPaths(config).ranks, measure-ranks.jsonl) (a rerun of the same label replaces it) and prints where the
 //                                  video ranks among the channel's own earlier long videos at that label, and whether it is a breakout
 // yt measure rank                 prints the whole rank table: every ranked video, and per format the count and median ratio
-// yt measure ledger               adds this video's row to <outputBase>/packaging-ledger.jsonl: the title angle, thumbnail words and hook family
+// yt measure ledger               adds this video's row to the channel's ledger (channelPaths(config).ledger, packaging-ledger.jsonl): the title angle, thumbnail words and hook family
 //                                  that shipped, and how it did at 48 h and 7 d (a rerun replaces the row). It only reads files that already exist.
 // yt measure propose              groups the findings of every video; a kind seen in two videos is a proposal,
 //                                  printed and written to measure/proposals.md. Config is never changed here.
@@ -25,6 +25,7 @@ import { fmtTimeline } from '../roughcut/lib/timeline.mjs';
 import { scoutArgsError } from '../yt/lib/dispatch.mjs';
 import { findingsOf, formatProposals, mergeNotes, proposalsFrom, readNotes } from './lib/proposals.mjs';
 import { buildReading, LABELS, labelFor, videoIdOf } from './lib/retention.mjs';
+import { DEFAULT_CHANNEL, channelPaths, rowChannel, warnLegacyPaths } from '../core/lib/channel.mjs';
 import { mergePackagingRow, packagingRow } from './lib/ledger.mjs';
 import { ledgerRow, mergeRow, rankLines, rankOf, rankTable, readRows, yearCheck } from './lib/rank.mjs';
 
@@ -47,12 +48,12 @@ function project(tool) {
   return { root, config };
 }
 
-/** Runs a scout recipe (only the ones yt may run) and returns its stdout. */
+/** Runs a scout recipe (only the ones yt may run) for the folder's channel and returns its stdout. A recipe takes its channel only from --channel, never from the folder. */
 export function scout(config, args, tool) {
   const bad = scoutArgsError(args);
   if (bad) fail(tool, bad);
   const bin = path.join(config.scout.root, 'bin', 'scout');
-  const r = spawnSync(bin, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  const r = spawnSync(bin, ['--channel', config.channel?.id ?? DEFAULT_CHANNEL, ...args], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   if (r.error) fail(tool, `could not run the scout (${bin}): ${r.error.message}`);
   if (r.status !== 0) fail(tool, `scout ${args[0]} failed: ${(r.stderr || r.stdout).trim().split('\n').slice(-3).join('\n')}`);
   return r.stdout;
@@ -88,7 +89,8 @@ const notesFile = (config) => path.join(config.paths.outputBase, 'measure-notes.
 
 function propose({ root, config }) {
   const file = notesFile(config);
-  const notes = readNotes(fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '');
+  // the file is shared by all channels; this channel's rows only (a row with no channel is agent-devlog's)
+  const notes = readNotes(fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '').filter((n) => rowChannel(n) === channelOf(config));
   const list = proposalsFrom(notes, config);
   const out = path.join(root, 'measure', 'proposals.md');
   fs.mkdirSync(path.dirname(out), { recursive: true });
@@ -99,7 +101,14 @@ function propose({ root, config }) {
   console.log(`wrote measure/proposals.md; config is not changed: the owner says yes to each proposal`);
 }
 
-const ranksFile = (config) => path.join(config.paths.outputBase, 'measure-ranks.jsonl');
+const channelOf = (config) => config.channel?.id ?? DEFAULT_CHANNEL;
+/** One channel data path (ranks or ledger), saying once on stderr when it is still the old one. */
+function dataPath(config, key) {
+  const paths = channelPaths(config);
+  warnLegacyPaths(paths, undefined, [key]);
+  return paths[key];
+}
+const ranksFile = (config) => dataPath(config, 'ranks');
 
 /** The ledger text, or '' when there is no file yet. A bad line stops the command, naming it. */
 function readLedger(config) {
@@ -120,8 +129,8 @@ function rank({ config }) {
     console.log(`no readings in ${file} yet: the ledger starts with the first video measured`);
     return;
   }
-  for (const line of rankTable(rows, config.measure.rank)) console.log(line);
-  const year = yearCheck(rows, config.measure.rank, new Date());
+  for (const line of rankTable(rows, config.measure.rank, channelOf(config))) console.log(line);
+  const year = yearCheck(rows, config.measure.rank, new Date(), channelOf(config));
   if (year) console.log(year);
 }
 
@@ -138,8 +147,8 @@ function packagingLedger({ root, config }) {
   };
   const readings = { '48h': read('measure/48h.json'), '7d': read('measure/7d.json') };
   if (!readings['48h'] && !readings['7d']) fail('measure', 'no measure/48h.json or measure/7d.json: run yt measure first');
-  const row = packagingRow({ candidates: read('packaging/candidates.json'), hookPick: read('hook/pick.json'), readings }, { folder: path.basename(root) });
-  const file = path.join(config.paths.outputBase, 'packaging-ledger.jsonl');
+  const row = packagingRow({ candidates: read('packaging/candidates.json'), hookPick: read('hook/pick.json'), readings }, { folder: path.basename(root), channel: channelOf(config) });
+  const file = dataPath(config, 'ledger');
   let text = '';
   try {
     text = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
@@ -214,13 +223,13 @@ function measure(ctx, argv) {
   for (const w of reading.warnings) console.log(`  warning: ${w}`);
   console.log(`${replaced ? 'replaced' : 'wrote'} measure/${reading.label}.json`);
   // where this video ranks among the channel's own earlier long videos at this label; the ledger is shared by every video
-  const ledger = mergeRow(readLedger(config), ledgerRow(reading, { folder: path.basename(root), format: config.format ?? null }));
+  const ledger = mergeRow(readLedger(config), ledgerRow(reading, { folder: path.basename(root), format: config.format ?? null, channel: channelOf(config) }));
   fs.mkdirSync(path.dirname(ranksFile(config)), { recursive: true });
   fs.writeFileSync(ranksFile(config), ledger);
   const rows = readRows(ledger);
   const mine = rows.find((r) => r.videoId === reading.videoId && r.label === reading.label);
   for (const line of rankLines(mine, rankOf(mine, rows, config.measure.rank), config.measure.rank)) console.log(`  ${line}`);
-  const year = yearCheck(rows, config.measure.rank, new Date());
+  const year = yearCheck(rows, config.measure.rank, new Date(), channelOf(config));
   if (year) console.log(`  ${year}`);
   // the findings, for yt measure propose across videos; only when the beats line up with the upload
   if (Math.abs(reading.durationSec - reading.cutSec) > 1) {
@@ -230,7 +239,7 @@ function measure(ctx, argv) {
   const findings = findingsOf(reading, { video: config.slug, raw, config });
   const nf = notesFile(config);
   fs.mkdirSync(path.dirname(nf), { recursive: true });
-  fs.writeFileSync(nf, mergeNotes(fs.existsSync(nf) ? fs.readFileSync(nf, 'utf8') : '', findings, { video: config.slug, label: reading.label }));
+  fs.writeFileSync(nf, mergeNotes(fs.existsSync(nf) ? fs.readFileSync(nf, 'utf8') : '', findings, { video: config.slug, label: reading.label, channel: channelOf(config) }));
   console.log(`noted ${findings.length} finding${findings.length === 1 ? '' : 's'} in ${nf}`);
   return { reading, out };
 }

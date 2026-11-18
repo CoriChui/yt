@@ -169,3 +169,66 @@ test('candidates validate against the schema, skipped ones too', () => {
   assert.deepEqual(validate('hook-candidates', { candidates: [{ id: 'c1', family: 'warning', skipped: 'no honest warning' }] }), [])
   assert.notDeepEqual(validate('hook-candidates', { candidates: [{ id: 'c1', family: 'tutorial', sentence: 's', facts: [], titles: ['a'], first20: 'f' }] }), [])
 })
+
+test('a story-channel candidates file with no families validates and scores against an empty table', () => {
+  const doc = { candidates: ['c1', 'c2', 'c3'].map(id => { const { family, ...rest } = cand(id, 'x', `Sentence of ${id}`); return rest }) }
+  assert.deepEqual(validate('hook-candidates', doc), [])
+  assert.deepEqual(validate('hook-candidates', { candidates: [{ id: 'c4', skipped: 'no honest angle' }] }), [])
+  // the build families are no longer the only strings the schema takes
+  assert.deepEqual(validate('hook-candidates', { candidates: [{ id: 'c5', family: 'a-story-angle', skipped: 'none' }] }), [])
+  const { rows, problems } = scoreCandidates(doc, { table: { ...table, families: {} } })
+  assert.deepEqual(problems, [])
+  assert.equal(rows.length, 3)
+})
+
+test('with a table, a candidate that has no family is a problem that lists the families', () => {
+  const { family, ...rest } = cand('c1', 'mystery', 'A sentence')
+  const { problems } = scoreCandidates({ candidates: [rest] }, { table })
+  assert.ok(problems.some(p => /c1: needs a family from the angle table \(mystery/.test(p)), problems.join('; '))
+})
+
+test('an empty angle table skips the family check and says so on the row', () => {
+  const empty = { ...table, families: {} }
+  const doc = allFamilies()
+  const { rows, problems } = scoreCandidates(doc, { table: empty })
+  assert.equal(rows.length, FAMILIES.length)
+  assert.ok(!problems.some(p => /not in the angle table/.test(p)), problems.join('; '))
+  for (const r of rows) {
+    assert.ok(r.notes.includes('no angle table for this channel'))
+    assert.equal(r.verdict, 'unproven')
+    assert.equal(r.lift, null)
+  }
+})
+
+test('an empty angle table still runs the fact and text checks', () => {
+  const empty = { ...table, families: {} }
+  const doc = allFamilies({ mystery: cand('c1', 'mystery', 'The timer \u2014 rang twice') })
+  const { problems } = scoreCandidates(doc, { table: empty })
+  assert.ok(problems.some(p => /em-dash/.test(p)), problems.join('; '))
+})
+
+test('a non-empty table still rejects a family missing from it', () => {
+  const partial = { ...table, families: { mystery: table.families.mystery } }
+  const { problems } = scoreCandidates(allFamilies(), { table: partial })
+  assert.ok(problems.some(p => /family "how-to" is not in the angle table/.test(p)))
+})
+
+test('an empty angle table requires no family to have a candidate', () => {
+  const empty = { ...table, families: {} }
+  const { problems } = scoreCandidates({ candidates: [] }, { table: empty })
+  assert.ok(!problems.some(p => /has no candidate/.test(p)), problems.join('; '))
+})
+
+test('the families required follow the table keys', () => {
+  const partial = { ...table, families: { mystery: table.families.mystery } }
+  const { problems } = scoreCandidates({ candidates: [] }, { table: partial })
+  const missing = problems.filter(p => /has no candidate/.test(p))
+  assert.equal(missing.length, 1)
+  assert.match(missing[0], /family "mystery"/)
+})
+
+test('a full table still requires all five families', () => {
+  const { problems } = scoreCandidates({ candidates: [] }, { table })
+  const missing = problems.filter(p => /has no candidate/.test(p))
+  assert.equal(missing.length, FAMILIES.length)
+})

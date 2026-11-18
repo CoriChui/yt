@@ -4,6 +4,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { findPitch } from '../../init/lib/pitch.mjs'
+import { configSource } from '../../init/lib/source.mjs'
 import { pitchRefs } from './score.mjs'
 
 export function readJson(file, what) {
@@ -29,7 +30,8 @@ export function readMomentIds(root, { required = false } = {}) {
 
 export function readPitch(config, fixture) {
   try {
-    return findPitch(config.pitch.id, { dbPath: join(config.scout.root, config.scout.db), fixturePath: fixture ? resolve(fixture) : config.scout.fixture })
+    const fixturePath = fixture ? resolve(fixture) : config.scout.fixture
+    return findPitch(config.pitch.id, { dbPath: configSource(config, { fixture: Boolean(fixturePath) }).dbPath, fixturePath })
   } catch (e) {
     throw new Error(`could not read pitch ${config.pitch?.id}, so its evidence can't be checked: ${e.message}`)
   }

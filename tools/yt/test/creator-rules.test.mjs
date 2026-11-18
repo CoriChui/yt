@@ -102,7 +102,7 @@ test('candidates asks for three truly different thumbnail concepts; packaging sh
 })
 
 test('channel.md holds the lane sentence, marked as a draft', () => {
-  const t = readFileSync(join(FOUNDATION_ROOT, 'scout', 'config', 'channel.md'), 'utf8')
+  const t = readFileSync(join(FOUNDATION_ROOT, 'channels', 'agent-devlog', 'profile.md'), 'utf8')
   assert.match(t, /^## Lane$/m)
   assert.match(t, /For curious people who don't code: watch AI agents build a real game or tool from start to finish, struggles included, and see if it works\./)
   assert.match(t, /draft/i)

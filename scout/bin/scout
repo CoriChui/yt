@@ -2,6 +2,12 @@
 # scout <recipe> [args...]: runs a scout recipe from any folder. `scout --summary` lists them.
 # just runs each recipe in the scout's own folder, so config/, data/ and .env resolve there.
 set -e
+# A leading `--channel <id>` picks the channel for the whole run (the scout reads YT_CHANNEL; the flag beats it).
+if [ "$1" = "--channel" ] && [ $# -ge 2 ]; then
+  YT_CHANNEL=$2
+  export YT_CHANNEL
+  shift 2
+fi
 self=$0
 while [ -L "$self" ]; do
   link=$(readlink "$self")

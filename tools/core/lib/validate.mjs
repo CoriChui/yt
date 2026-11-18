@@ -23,6 +23,8 @@ const FILES = { video: 'video.json', 'hook-candidates': 'hook/candidates.json', 
 function validator(name) {
   if (!compiled.has(name)) {
     const schema = JSON.parse(readFileSync(join(FOUNDATION_ROOT, 'schema', `${name}.schema.json`), 'utf8'))
+    // A channel config reuses the video schema's sections by $ref, so that schema is registered under its file name first.
+    if (name === 'channel') getAjv().addSchema(JSON.parse(readFileSync(join(FOUNDATION_ROOT, 'schema', 'video.schema.json'), 'utf8')), 'video.schema.json')
     compiled.set(name, getAjv().compile(schema))
   }
   return compiled.get(name)

@@ -1,5 +1,5 @@
 import type { RecentVideo } from '../yt/recent.js';
-import type { IdeaConfig } from './config.js';
+import { ALL_STRANGER_KEYS, type IdeaConfig } from './config.js';
 import { foldedWords, stem } from './signals.js';
 import type { Evidence, Judge, JudgePart, NicheStats, Part, PartKey, SignalMatch, StrangerKey } from './types.js';
 
@@ -136,8 +136,9 @@ export function refProblem(j: Judge, e: Evidence): string | null {
     const bad = j[key].refs.find((r) => !known.has(r.trim()));
     if (bad !== undefined) return `${key} ref "${bad}" is not in the evidence: ${REF_HELP}`;
   }
-  for (const key of STRANGER_KEYS) {
-    const bad = j.stranger.checks[key].refs.find((r) => !known.has(r.trim()));
+  // readJudge already required every check the channel asks for, so the checks present are the ones to verify
+  for (const key of presentKeys(j)) {
+    const bad = j.stranger.checks[key]?.refs.find((r) => !known.has(r.trim()));
     if (bad !== undefined) return `stranger.${key} ref "${bad}" is not in the evidence: ${REF_HELP}`;
   }
   return null;
@@ -145,11 +146,15 @@ export function refProblem(j: Judge, e: Evidence): string | null {
 
 const text = (v: unknown) => typeof v === 'string' && v.trim() !== '';
 
-export const STRANGER_KEYS: StrangerKey[] = ['oneLine', 'familiar', 'stake', 'visual', 'filmable'];
+/** The stranger checks this config asks for, in its order; a config without the list asks for all five. */
+export const strangerKeys = (cfg: IdeaConfig): StrangerKey[] => cfg.stranger.checks ?? ALL_STRANGER_KEYS;
+
+/** The checks a judge.json holds, in the fixed order. */
+const presentKeys = (j: Judge): StrangerKey[] => ALL_STRANGER_KEYS.filter((k) => j.stranger.checks[k]);
 
 /** The first stranger check that failed, in the fixed order; null when all pass. */
 export function strangerFail(j: Judge): { key: StrangerKey; why: string } | null {
-  for (const key of STRANGER_KEYS) if (!j.stranger.checks[key].pass) return { key, why: j.stranger.checks[key].why };
+  for (const key of presentKeys(j)) if (!j.stranger.checks[key]?.pass) return { key, why: j.stranger.checks[key]?.why ?? '' };
   return null;
 }
 
@@ -174,7 +179,7 @@ export function readJudge(raw: unknown, cfg: IdeaConfig): Judge | string {
   const st = r.stranger as { line?: unknown; checks?: Record<string, unknown> } | undefined;
   if (!st || typeof st !== 'object') return 'stranger is missing: this judge.json was written before the stranger test; have the scorer write it again (see /yt:idea)';
   if (!text(st.line)) return 'stranger.line is missing';
-  for (const key of STRANGER_KEYS) {
+  for (const key of strangerKeys(cfg)) {
     const c = st.checks?.[key] as { pass?: unknown; why?: unknown; refs?: unknown } | undefined;
     const refs = c?.refs;
     if (!c || typeof c.pass !== 'boolean' || !text(c.why) || !Array.isArray(refs) || refs.length === 0 || !refs.every((x) => text(x))) {

@@ -9,4 +9,4 @@ disable-model-invocation: true
 
 Arguments: $ARGUMENTS
 
-Run `yt scout verdict <pitch-id> <taken|skipped|liked> "<reason>"`. The id can be its first 8 characters. The reason is the owner's own words; it steers the next scout round, so ask for it if it is missing. Show the command's output.
+Run `yt scout --channel <id> verdict <pitch-id> <taken|skipped|liked> "<reason>"`. `<id>` is the channel the pitch belongs to (`yt channel` in a video folder, else ask the owner), because the pitch lives in that channel's scout data. The pitch id can be its first 8 characters. The reason is the owner's own words; it steers the next scout round, so ask for it if it is missing. Show the command's output.

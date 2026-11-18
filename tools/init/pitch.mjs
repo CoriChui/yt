@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // yt pitch <id-or-prefix> [--fixture file]: print one scout pitch as JSON.
-import { join } from 'node:path'
 import { findPitch } from './lib/pitch.mjs'
+import { configSource } from './lib/source.mjs'
 import { loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs'
 
 const args = process.argv.slice(2)
@@ -16,7 +16,8 @@ let root = null
 try { root = resolveProjectRoot({ cwd: process.cwd(), env: process.env }) } catch { root = null }
 const { config } = loadConfigOrExit(root, 'yt pitch')
 try {
-  const pitch = findPitch(id, { dbPath: join(config.scout.root, config.scout.db), fixturePath: fixture ?? config.scout.fixture })
+  const fixturePath = fixture ?? config.scout.fixture
+  const pitch = findPitch(id, { dbPath: configSource(config, { fixture: Boolean(fixturePath) }).dbPath, fixturePath })
   console.log(JSON.stringify(pitch, null, 2))
 } catch (e) {
   console.error(e.message)

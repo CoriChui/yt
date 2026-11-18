@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { freshDb } from '../helpers.js';
 import { getDb } from '../../src/db.js';
 import { loadIdeaConfig } from '../../src/idea/config.js';
@@ -200,6 +200,19 @@ describe('scoreIdea', () => {
     if (typeof again === 'string') throw new Error(again);
     expect(again.pitchId).toBe(first.pitchId);
     expect(again.saved).toBe(`saved earlier: ${first.pitchId.slice(0, 8)}`);
+    expect(readLedger(ledger).length).toBe(1);
+  });
+  it('a forecast row with the pre-move report path counts as the same report, so scoring again adds no row', async () => {
+    const e = await gatherIdea(idea(), { now: NOW, cfg, ...stubs, log: () => {} });
+    writeFileSync(join(e.dir, 'judge.json'), JSON.stringify(judge));
+    const first = scoreIdea(e.dir, NOW, { cfg, ledger, save: false });
+    if (typeof first === 'string') throw new Error(first);
+    // the ledger as migrate leaves it: the row names the old folder, the report now sits under the new one
+    const old = join(root, 'old-ideas');
+    const rows = readLedger(ledger).map((r) => ({ ...r, report: r.type === 'score' ? join(old, relative(cfg.reportsDir, r.report)) : undefined }));
+    writeFileSync(ledger, rows.map((r) => JSON.stringify(r)).join('\n') + '\n');
+    const again = scoreIdea(e.dir, NOW, { cfg, ledger, save: false, legacyIdeas: old });
+    if (typeof again === 'string') throw new Error(again);
     expect(readLedger(ledger).length).toBe(1);
   });
   it('recomputes the code parts at score time, so a hand edit cannot change them', async () => {

@@ -33,7 +33,7 @@ describe('loadEvents', () => {
     expect(() => loadEvents(write('events:\n  - { name: A, date: "2026-12-01", kind: party, topics: [], source: "https://x.test" }\n'))).toThrow(/kind/);
   });
   it('the shipped file loads, every event has a source, and no country is named', () => {
-    const file = join(import.meta.dirname, '..', '..', 'config', 'events.yaml');
+    const file = join(import.meta.dirname, '..', '..', '..', 'channels', 'agent-devlog', 'scout', 'events.yaml');
     const e = loadEvents(file);
     expect(e.events.length).toBeGreaterThanOrEqual(3);
     expect(e.holidayCountry).toBe('');

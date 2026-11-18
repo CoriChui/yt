@@ -4,11 +4,11 @@ The owner uploads. Agents never upload, publish or post. After the upload, two r
 
 ## Before the first upload
 
-Connect the channel's analytics once with `yt scout auth-youtube`. It signs in (read only scopes) and makes the reach report job. The reach reports only reach back 30 days from the day that job was made, so `yt doctor` fails until it exists.
+Connect the channel's analytics once with `yt scout --channel <id> auth-youtube` (the sign-in is per channel; `yt channel` prints the id). It signs in (read only scopes) and makes the reach report job. The reach reports only reach back 30 days from the day that job was made, so `yt doctor` fails until it exists.
 
 ## Link the upload
 
-In the video folder, run `yt shipped <video id or link>`. It links the folder's pitch to the upload through the scout (`yt scout shipped`), writes `measure/shipped.json` with the video id and the time, and prints when the 48 h and 7 d readings are due. `yt shipped --clear` undoes it here.
+In the video folder, run `yt shipped <video id or link>`. It links the folder's pitch to the upload through the scout for the folder's channel (`yt scout --channel <id> shipped`, which `yt shipped` runs for you), writes `measure/shipped.json` with the video id and the time, and prints when the 48 h and 7 d readings are due. `yt shipped --clear` undoes it here.
 
 ## Take a reading
 
@@ -25,13 +25,13 @@ For a quick look between readings, `yt youtube retention <video id>` and `yt you
 
 ## Findings and proposals
 
-Each reading adds its findings to `<outputBase>/measure-notes.jsonl`: a dip or replay at a beat, with the beat's `shows`, `peak` and length. Reading the same video and label again replaces its findings, even when the new reading finds none. When the upload and the cut differ by more than 1 s, the reading is kept but no findings are noted, since the beats may not line up.
+Each reading adds its findings to `<outputBase>/measure-notes.jsonl` (one file for all channels, each row tagged with its `channel`; a row with no channel is Agent Devlog's, and `yt measure propose` reads only the current channel's rows): a dip or replay at a beat, with the beat's `shows`, `peak` and length. Reading the same video and label again replaces its findings, even when the new reading finds none. When the upload and the cut differ by more than 1 s, the reading is kept but no findings are noted, since the beats may not line up.
 
 `yt measure propose` groups the findings by kind (`tools/measure/lib/proposals.mjs`). One video's dip is a note. A kind seen in two videos becomes a proposal, for example `story.thresholds.plainFootageSec 6 -> 5: dips at plain footage over 5 s in <video A> 1:12.0 and <video B> 0:48.0`. Proposals are printed and written to `measure/proposals.md`. The tool never changes config: the owner says yes to each one, and the change lands as its own commit (`/yt:after-publish`).
 
 ## Rank against our own videos
 
-Each `yt measure --label 48h|7d` also adds one row to a shared ledger, `<outputBase>/measure-ranks.jsonl`: video id, folder name, format, label, views at that reading, the reading's time, the published time and the duration. A rerun of the same label for the same video replaces its row. The ledger starts with the first video measured after this feature; there is no backfill. The code is `tools/measure/lib/rank.mjs`.
+Each `yt measure --label 48h|7d` also adds one row to a shared ledger, the channel's own file (`yt channel path ranks`): video id, folder name, format, label, views at that reading, the reading's time, the published time and the duration. A rerun of the same label for the same video replaces its row. The ledger starts with the first video measured after this feature; there is no backfill. The code is `tools/measure/lib/rank.mjs`.
 
 - Peers are the channel's own rows with the same label (48h with 48h, 7d with 7d), a duration over `measure.rank.shortMaxSec` (180 s, so Shorts are left out), known views, and a publish time earlier than this video's. A later video never changes an earlier one's mark.
 - A video is not ranked, and the output says why, when its duration or publish time is unknown, when the reading has no views, or when it is a Short. Nothing is filled in.

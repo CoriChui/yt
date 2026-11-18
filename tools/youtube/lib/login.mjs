@@ -6,7 +6,8 @@ import { execFileSync } from 'node:child_process'
 import http from 'node:http'
 
 import { keychainSecret, keychainStore } from '../../core/lib/keychain.mjs'
-import { ACCOUNT, ITEMS, SCOPES, TOKEN_URL, readOAuthClient, scrub } from './client.mjs'
+import { ACCOUNT, DATA, ITEMS, SCOPES, TOKEN_URL, UNITS, accountFor, readOAuthClient, scrub } from './client.mjs'
+import { addUnits } from './quota.mjs'
 
 const AUTH = 'https://accounts.google.com/o/oauth2/v2/auth'
 const b64url = (b) => Buffer.from(b).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
@@ -54,18 +55,50 @@ export function loopback({ timeoutMs = 5 * 60 * 1000 } = {}) {
   })
 }
 
+const last4 = (id) => `…${String(id).slice(-4)}`
+
+/**
+ * The login's token must belong to the channel it is for. One channels.list?part=id&mine=true call (1 unit, counted in
+ * `ledger` when given) names the channel the token serves; a different one throws, showing only the last 4 characters
+ * of each id. Call it before anything is stored.
+ */
+export async function checkTokenChannel({ fetch = globalThis.fetch, accessToken, ownChannelId, ledger = null, now = () => new Date() }) {
+  if (ledger) addUnits(ledger, 'channels.list', UNITS['channels.list'], now())
+  let r
+  try {
+    r = await fetch(`${DATA}/channels?part=id&mine=true`, { method: 'GET', headers: { Authorization: `Bearer ${accessToken}` } })
+  } catch (e) {
+    throw new Error(`could not check which channel the login is for: ${scrub(e?.message ?? e, [accessToken])}`)
+  }
+  if (r.status < 200 || r.status >= 300) throw new Error(`could not check which channel the login is for: YouTube said HTTP ${r.status}`)
+  let d = {}
+  try {
+    d = await r.json()
+  } catch { /* no JSON */ }
+  const got = d.items?.[0]?.id
+  if (!got) throw new Error('this login has no channel: sign in again and pick the right channel')
+  if (got !== ownChannelId) throw new Error(`the login is for channel ${last4(got)}, but this channel is ${last4(ownChannelId)}: sign in again and pick the right channel`)
+}
+
 const openInBrowser = (url) => execFileSync('open', [url], { stdio: 'ignore' })
 
+/**
+ * config: the channel's loaded config (its Keychain account and name). ownChannelId: the channel's own YouTube channel id
+ * (channel.env OWN_CHANNEL_ID); empty refuses before anything starts. ledger: the quota file for the channel check.
+ */
 export async function runLogin({
-  secret = keychainSecret, store = keychainStore, fetch = globalThis.fetch, open = openInBrowser, listen = loopback, log = console.log,
+  config = null, ownChannelId = '', ledger = null, secret = keychainSecret, store = keychainStore, fetch = globalThis.fetch, open = openInBrowser, listen = loopback, log = console.log,
 } = {}) {
+  const id = config?.channel?.id ?? 'agent-devlog'
+  if (!String(ownChannelId ?? '').trim()) throw new Error(`set OWN_CHANNEL_ID in channels/${id}/channel.env first`)
+  const account = config ? accountFor(config) : ACCOUNT
   const c = readOAuthClient(secret)
   const { verifier, challenge } = pkcePair()
   const state = b64url(randomBytes(16))
   const lb = await listen()
   let q
   try {
-    log('Opening the browser for the login. Pick the Agent Devlog account (not Graded Agents) and accept the "unverified app" warning.')
+    log(`Opening the browser for the login. Pick the ${config?.channel?.name ?? 'Agent Devlog'} channel and accept the "unverified app" warning.`)
     const waiting = lb.waitForQuery()
     open(authUrl({ clientId: c.client_id, redirect: lb.redirect, challenge, state }))
     q = await waiting
@@ -88,12 +121,15 @@ export async function runLogin({
   } catch { /* no JSON */ }
   if (r.status !== 200) throw new Error(`Google's login service said HTTP ${r.status}${d.error ? ` (${scrub(d.error, [c.client_secret])})` : ''}`)
   if (!d.refresh_token) throw new Error('no refresh token came back; run yt youtube login again')
-  const item = { service: ITEMS.token, account: ACCOUNT }
+  if (!d.access_token) throw new Error('no access token came back, so the channel could not be checked; run yt youtube login again')
+  // Before any Keychain write: the token must serve this channel. A mismatch throws and nothing is stored.
+  await checkTokenChannel({ fetch, accessToken: d.access_token, ownChannelId: ownChannelId.trim(), ledger })
+  const item = { service: ITEMS.token, account }
   store(item, d.refresh_token)
   let back = null
   try {
     back = secret(item)
   } catch { /* checked below */ }
-  if (back !== d.refresh_token) throw new Error(`the Keychain did not keep the login (service ${ITEMS.token}, account ${ACCOUNT})`)
+  if (back !== d.refresh_token) throw new Error(`the Keychain did not keep the login (service ${ITEMS.token}, account ${account})`)
   log('Logged in; the refresh token is in the Keychain. Logins last 7 days while the app is in Testing mode.')
 }

@@ -3,6 +3,7 @@
 // videos becomes a proposal. A proposal is printed and written, never applied: the owner approves each change.
 // Kinds: plain-footage (footage under a voice line with no push-in, spotlight or annotation), end-card (a card in
 // the closing run), else dip-<shows>; replays are replay-<peak or shows>.
+import { DEFAULT_CHANNEL, rowChannel } from '../../core/lib/channel.mjs';
 import { readCut } from '../../roughcut/lib/cut.mjs';
 import { hasPointing, isFootage } from '../../roughcut/lib/story.mjs';
 import { timelineStarts } from '../../roughcut/lib/timeline.mjs';
@@ -19,15 +20,16 @@ function dipKind(raw, i) {
   return { kind: `dip-${b.shows ?? 'untagged'}`, from: i };
 }
 
-/** The findings of one reading: [{ video, label, takenAt, type, kind, at, beat, beatLabel, shows, peak, lengthSec, intoSec, points }]. */
+/** The findings of one reading: [{ channel, video, label, takenAt, type, kind, at, beat, beatLabel, shows, peak, lengthSec, intoSec, points }]. */
 export function findingsOf(reading, { video, raw, config = null }) {
   const starts = timelineStarts(readCut(raw, { config }));
+  const channel = config?.channel?.id ?? DEFAULT_CHANNEL;
   const one = (type, e) => {
     const i = e.beat - 1;
     const b = raw.beats[i] ?? {};
     const k = type === 'dip' ? dipKind(raw, i) : { kind: `replay-${b.peak ?? b.shows ?? 'untagged'}`, from: i };
     return {
-      video, label: reading.label, takenAt: reading.takenAt, type, kind: k.kind, at: e.at, beat: e.beat, beatLabel: b.label ?? '',
+      channel, video, label: reading.label, takenAt: reading.takenAt, type, kind: k.kind, at: e.at, beat: e.beat, beatLabel: b.label ?? '',
       shows: b.shows ?? null, peak: b.peak ?? null, lengthSec: r2(starts[i].end - starts[i].start), intoSec: r2(e.sec - starts[k.from].start), points: e.points,
     };
   };
@@ -35,18 +37,19 @@ export function findingsOf(reading, { video, raw, config = null }) {
 }
 
 /**
- * The notes file's text with this reading's findings in place of any earlier ones for the same video and label.
- * video and label are passed, so a re-read that finds nothing still clears the old findings.
+ * The notes file's text with this reading's findings in place of any earlier ones for the same channel, video and label.
+ * video and label are passed, so a re-read that finds nothing still clears the old findings. A row with no channel is
+ * agent-devlog's, so another channel's video with the same slug never replaces it.
  */
-export function mergeNotes(text, findings, { video, label }) {
-  const drop = new Set([`${video}\u0000${label}`]);
+export function mergeNotes(text, findings, { video, label, channel = DEFAULT_CHANNEL }) {
+  const drop = new Set([`${channel}\u0000${video}\u0000${label}`]);
   const kept = String(text ?? '')
     .split('\n')
     .filter(Boolean)
     .filter((l) => {
       try {
         const n = JSON.parse(l);
-        return !drop.has(`${n.video}\u0000${n.label}`);
+        return !drop.has(`${rowChannel(n)}\u0000${n.video}\u0000${n.label}`);
       } catch {
         return true;
       }
@@ -78,12 +81,15 @@ const get = (obj, key) => key.split('.').reduce((o, k) => o?.[k], obj);
 const list = (xs) => (xs.length > 2 ? `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}` : xs.join(' and '));
 
 /**
- * notes: every finding so far. Returns [{ kind, videos, change: { key, from, to } | null, text }] for each kind
+ * notes: every finding so far; only the config's channel's rows count (a row with no channel is agent-devlog's).
+ * Returns [{ kind, videos, change: { key, from, to } | null, text }] for each kind
  * seen in two or more videos. config is read for the current values; it is never changed here.
  */
 export function proposalsFrom(notes, config) {
   const byKind = new Map();
+  const mine = config?.channel?.id ?? DEFAULT_CHANNEL;
   for (const n of notes) {
+    if (rowChannel(n) !== mine) continue;
     if (!byKind.has(n.kind)) byKind.set(n.kind, new Map());
     const videos = byKind.get(n.kind);
     // one finding per video: the latest reading wins

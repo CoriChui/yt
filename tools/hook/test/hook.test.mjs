@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, mkdtempSync, readFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { candidates, hook, sampleCopy, saveCandidates } from './helpers.mjs'
@@ -140,4 +140,16 @@ test('a malformed outliers.json or outlier-tags.json names the file and the prob
       assert.doesNotMatch(r.stderr, /    at /, `${file} ${text}`)
     }
   }
+})
+
+test('yt hook families prints the channel table one family a line, and nothing for an empty table', () => {
+  const dir = sampleCopy()
+  const r = hook(dir, 'families')
+  assert.equal(r.status, 0, r.stderr)
+  assert.deepEqual(r.stdout.trim().split('\n'), ['mystery', 'result-show', 'how-to', 'warning', 'personal-stake'])
+  const vj = JSON.parse(readFileSync(join(dir, 'video.json'), 'utf8'))
+  writeFileSync(join(dir, 'video.json'), JSON.stringify({ ...vj, channel: 'story' }))
+  const s = hook(dir, 'families')
+  assert.equal(s.status, 0, s.stderr)
+  assert.equal(s.stdout.trim(), '')
 })

@@ -9,7 +9,7 @@ const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
  * candidates: packaging/candidates.json or null. hookPick: hook/pick.json or null. readings: { '48h', '7d' }, each a
  * measure/<label>.json object or null. At least one reading must exist (the caller checks).
  */
-export function packagingRow({ candidates, hookPick, readings }, { folder }) {
+export function packagingRow({ candidates, hookPick, readings }, { folder, channel = 'agent-devlog' }) {
   const latest = readings['7d'] ?? readings['48h'];
   const pick = candidates?.pick ?? null;
   const titleAngle = candidates?.titles?.find((t) => t.text === latest.title)?.angle
@@ -25,6 +25,7 @@ export function packagingRow({ candidates, hookPick, readings }, { folder }) {
   return {
     videoId: latest.videoId,
     folder,
+    channel,
     title: latest.title ?? null,
     titleAngle,
     thumbnailWords,

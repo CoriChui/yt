@@ -104,7 +104,8 @@ export interface StrangerCheck {
 /** The idea in one line for someone who has never opened a terminal, and five checks of it. */
 export interface Stranger {
   line: string;
-  checks: Record<StrangerKey, StrangerCheck>;
+  /** the keys the channel's idea config asks for; the others are absent */
+  checks: Partial<Record<StrangerKey, StrangerCheck>>;
 }
 
 /** What the separate scorer agent writes (judge.json). */

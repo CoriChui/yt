@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { parse } from 'yaml';
+import { configFile } from './channel.js';
 
 export interface Config {
   ytKey: string;
@@ -120,7 +121,7 @@ function loadWikipedia(raw: unknown): WikipediaConfig | undefined {
   };
 }
 
-export function loadSources(path = 'config/sources.yaml'): Sources {
+export function loadSources(path = configFile('sources')): Sources {
   const y = readYaml(path);
   return {
     discoveryQueries: (y.discoveryQueries as string[]) ?? [],
@@ -132,6 +133,6 @@ export function loadSources(path = 'config/sources.yaml'): Sources {
   };
 }
 
-export function loadChannels(path = 'config/channels.yaml'): ChannelEntry[] {
+export function loadChannels(path = configFile('channels')): ChannelEntry[] {
   return ((readYaml(path).channels as ChannelEntry[]) ?? []).filter((c) => c && c.id);
 }

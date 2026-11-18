@@ -7,7 +7,7 @@ Run `/yt:hook` in the video folder. The command is in `commands/hook.md`; the to
 ## Before recording
 
 1. The agent runs `yt outliers search` for the pitch's search and a few related ones (see [find-outlier-videos.md](find-outlier-videos.md)), then tags the top titles by angle family.
-2. It writes `hook/candidates.json`: at least one candidate per family (mystery, result-show, how-to, warning, personal-stake) or a reason for skipping one. Each candidate has the sentence, the facts it rests on with a ref for each, 2 or 3 titles and a first-20-seconds draft.
+2. It writes `hook/candidates.json`: at least one candidate per family of the channel's angle table (`yt hook families`; Agent Devlog has mystery, result-show, how-to, warning, personal-stake) or a reason for skipping one. A channel with an empty table, such as story, has no families: its candidates carry no `family` and none is asked for. Each candidate has the sentence, the facts it rests on with a ref for each, 2 or 3 titles and a first-20-seconds draft.
 3. `yt hook score` checks it and writes `hook/candidates.md` and `hook/bakeoff-brief.md`. It stops and writes nothing when a fact points at nothing, a family is missing, or a sentence or title breaks the outward text rules.
 4. The bakeoff judges the sentences in a round of their own and writes `hook/bakeoff.md`.
 5. You pick. `yt hook pick <id> --words "<your words>"` records it in `hook/pick.json`; `yt hook pick --clear` undoes it. Every pick and clear, with your words, also stays in `hook/picks.jsonl`, so a changed mind never loses the earlier call.

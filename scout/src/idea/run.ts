@@ -1,9 +1,10 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { activeChannel } from '../channel.js';
 import { suggestFor } from '../hooks/suggest.js';
 import { addPitches } from '../session/add.js';
 import { searchRecent, type RecentVideo } from '../yt/recent.js';
-import { loadIdeaConfig, type IdeaConfig } from './config.js';
+import { currentReportPath, legacyIdeasDir, loadIdeaConfig, type IdeaConfig } from './config.js';
 import { appendLedger, configVersion, ledgerFile, readLedger } from './ledger.js';
 import { growthOutlook } from './outlook.js';
 import { renderCompare, renderReport } from './report.js';
@@ -160,7 +161,7 @@ function alternatives(dir: string): ScoredIdea['alternatives'] | string {
 }
 
 /** `save: false` scores without saving the pitch (an alternative the owner has not taken); the forecast is still frozen. */
-export function scoreIdea(dir: string, now: Date, o: { cfg?: IdeaConfig; ledger?: string; save?: boolean } = {}): ScoredIdea | string {
+export function scoreIdea(dir: string, now: Date, o: { cfg?: IdeaConfig; ledger?: string; save?: boolean; legacyIdeas?: string | null } = {}): ScoredIdea | string {
   const cfg = o.cfg ?? loadIdeaConfig();
   const evFile = join(dir, 'evidence.json');
   if (!existsSync(evFile)) return `evidence.json is missing in ${dir}: run idea-gather first`;
@@ -210,8 +211,9 @@ export function scoreIdea(dir: string, now: Date, o: { cfg?: IdeaConfig; ledger?
   writeFileSync(join(dir, 'scored.json'), `${JSON.stringify(scored, null, 2)}\n`);
   const ledger = o.ledger ?? ledgerFile();
   const version = configVersion(cfg);
+  const legacy = o.legacyIdeas !== undefined ? o.legacyIdeas : legacyIdeasDir(activeChannel().id);
   // one forecast per idea folder and result: scoring again with the same outcome adds nothing
-  const same = readLedger(ledger).some((r) => r.type === 'score' && r.report === report && r.total === total && r.pitchId === pitchId && r.configVersion === version);
+  const same = readLedger(ledger).some((r) => r.type === 'score' && currentReportPath(r.report, cfg.reportsDir, legacy) === report && r.total === total && r.pitchId === pitchId && r.configVersion === version);
   if (judge.rulesOk && !sampleFailed && !same) {
     appendLedger({
       type: 'score', at: now.toISOString(), pitchId, slug: evidence.idea.slug, report, total, partial,

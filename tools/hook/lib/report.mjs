@@ -1,7 +1,8 @@
 // The hook stage's markdown files. Pure: everything comes in through the arguments.
 
 const signalText = s => ['clicks', 'talk', 'attention'].map(k => `${k} ${s?.[k] ?? 'unmeasured'}`).join(', ')
-const local = r => (r.local ? `in this search, ${r.local.n} tagged ${r.family} ${r.local.n === 1 ? 'title' : 'titles'}, median ${r.local.median.toFixed(1)}x` : `no tagged ${r.family} titles in this search`)
+const fam = r => r.family ?? 'no family'
+const local = r => (r.local ? `in this search, ${r.local.n} tagged ${fam(r)} ${r.local.n === 1 ? 'title' : 'titles'}, median ${r.local.median.toFixed(1)}x` : `no tagged ${fam(r)} titles in this search`)
 
 // meta: { date, title, slug, table, skipped }
 export function renderCandidates(rows, meta) {
@@ -17,11 +18,11 @@ export function renderCandidates(rows, meta) {
   ]
   rows.forEach((r, i) => {
     out.push(
-      `## ${i + 1}. ${r.id}, ${r.family}: ${r.verdict}`,
+      `## ${i + 1}. ${r.id}, ${fam(r)}: ${r.verdict}`,
       '',
       `> ${r.sentence}`,
       '',
-      `- Lift ${r.lift} (n=${r.n})${r.aiLift !== null ? `, AI as the headline ${r.aiLift}` : ''}. Signals: ${signalText(r.signals)}.`,
+      ...(r.lift === null ? [] : [`- Lift ${r.lift} (n=${r.n})${r.aiLift !== null ? `, AI as the headline ${r.aiLift}` : ''}. Signals: ${signalText(r.signals)}.`]),
       `- ${local(r)[0].toUpperCase()}${local(r).slice(1)}.`,
       ...r.notes.map(n => `- Note: ${n}.`),
       '- Titles:',
@@ -34,7 +35,7 @@ export function renderCandidates(rows, meta) {
   })
   if (meta.skipped.length) {
     out.push('## Families skipped', '')
-    for (const s of meta.skipped) out.push(`- ${s.family} (${s.id}), skipped: ${s.skipped}`)
+    for (const s of meta.skipped) out.push(`- ${s.family ?? 'no family'} (${s.id}), skipped: ${s.skipped}`)
     out.push('')
   }
   return out.join('\n')
@@ -55,7 +56,7 @@ export function renderBrief(rows, meta) {
     '',
   ]
   for (const r of rows) {
-    out.push(`## ${r.id} (${r.family}${r.role === 'context' ? ', method question' : ''})`, '', `> ${r.sentence}`, '', 'Facts:')
+    out.push(`## ${r.id} (${fam(r)}${r.role === 'context' ? ', method question' : ''})`, '', `> ${r.sentence}`, '', 'Facts:')
     for (const f of r.facts) out.push(`- ${f.text} (${f.ref})`)
     out.push(`First 20 seconds: ${r.first20}`, '')
   }
@@ -72,13 +73,13 @@ export function renderCheck(result, doc, meta) {
   if (!result.kept.length) out.push('None.')
   for (const id of result.kept) {
     const c = byId.get(id)
-    out.push(`- ${id} (${c.family}): ${c.sentence}`, ...c.facts.map(f => `  - ${f.text} (${f.ref})`))
+    out.push(`- ${id} (${fam(c)}): ${c.sentence}`, ...c.facts.map(f => `  - ${f.text} (${f.ref})`))
   }
   out.push('', '## Dropped', '')
   if (!result.dropped.length) out.push('None.')
   for (const d of result.dropped) {
     const c = byId.get(d.id)
-    out.push(`- ${d.id} (${c.family}): ${c.sentence}`, '  Facts that did not hold:', ...d.unmapped.map(u => `  - ${u.text} (${u.ref})`))
+    out.push(`- ${d.id} (${fam(c)}): ${c.sentence}`, '  Facts that did not hold:', ...d.unmapped.map(u => `  - ${u.text} (${u.ref})`))
   }
   return out.join('\n') + '\n'
 }

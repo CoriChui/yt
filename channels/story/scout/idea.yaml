@@ -1,0 +1,38 @@
+# The idea score's numbers (/yt:idea). Every number here is a starting guess until the channel's own
+# videos replace it. The owner approves every change (two videos make a rule).
+weights:
+  demand:      { weight: 20, kind: code,  reason: "how many people watch this kind of video on small channels" }
+  breakout:    { weight: 15, kind: code,  reason: "whether small channels can beat their usual views here" }
+  competition: { weight: 10, kind: code,  reason: "fewer fresh videos on it means more room" }
+  trend:       { weight: 10, kind: code,  reason: "talk about it now, and the trend outlives the build" }
+  influence:   { weight: 5,  kind: code,  reason: "who is talking about it and how far they reach" }
+  packaging:   { weight: 15, kind: judge, reason: "a title and thumbnail that stand apart win the click" }
+  impact:      { weight: 15, kind: judge, reason: "series, viewer asks and channel fit bring subscribers" }
+  feasibility: { weight: 10, kind: judge, reason: "a video made badly in a week loses viewers" }
+smallChannel: { min: 1000, max: 10000, reason: "under 1k inflates ratios; over 10k is not our size" }
+winnerX:      { value: 3, reason: "3x the channel's usual views counts as a breakout" }
+thin:         { minSmall: 12, cap: 60, reason: "fewer small-channel videos than this is too little to judge" }
+tieGap:       { value: 5, reason: "judges and data vary by about this much" }
+trendDays:    { value: 14, reason: "signals older than two weeks are not a trend" }
+buildBufferDays: { value: 7, reason: "upload comes about a week after the build starts" }
+minChecked:   { value: 20, reason: "competition is a share of the videos checked; under 20 checked a share is noise, so the part fails instead of guessing. Owner approved 2026-11-11" }
+genericWords:
+  words: []
+  reason: "story channel: the build-video word list does not apply and is not yet researched for this channel; kept equal to genericWords in its config.json (spec 2026-11-18)"
+staleDays:    { value: 3, reason: "trend and influence read signals the scout collected; when the newest one is older than 3 days they describe the past, so they fail and ask for a new scout run. Owner approved 2026-11-11" }
+breakoutScale: { value: 100, reason: "breakout score is the share of small-channel videos that beat the winner multiple, times this factor, capped at 100; 100 keeps 11 of 12 (92) apart from 6 of 12 (50), the old 200 scored both 100. Owner approved 2026-11-11" }
+stranger:
+  maxWords: 12
+  checks: [oneLine, familiar, stake, visual]
+  jargon: [api, cli, mcp, repo, sdk, llm, prompt, token, deploy, backend, frontend, framework, refactor, terminal]
+  reason: "the stranger line is the idea for someone who has never opened a terminal: at most 12 words and none of these. Owner approved 2026-11-16"
+verdict:      { go: 65, change: 45, reason: "go at 65+, change at 45 to 64, drop under 45" }
+decay:
+  # share of day-28 views a video has by this age (days); ages in between are interpolated
+  points: [[1, 0.25], [7, 0.6], [28, 1.0], [90, 1.3], [365, 1.6]]
+  reason: "rough curve until the channel's own videos give one"
+subsPer1k:
+  low: 0.5
+  high: 4.6
+  source: "net subscribers per 1,000 public views, 25th to 75th percentile across 76 channels, https://www.overseeros.com/blog/youtube-subscriber-conversion-rate"
+  reason: "rough, from a general rule; replaced by the channel's own numbers after 2 videos"

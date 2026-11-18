@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
+import { configFile } from '../channel.js';
 import { config } from '../config.js';
 import { getState, setState } from '../db.js';
 import { fetchJson } from '../hooks/types.js';
@@ -28,15 +29,16 @@ export interface UpcomingEvent extends EventItem {
 export const WINDOW_DAYS = 60;
 const HEADER_MAX = 6;
 const DAY = 86400_000;
-export const DEFAULT_EVENTS = join(import.meta.dirname, '..', '..', 'config', 'events.yaml');
+/** The active channel's events.yaml. */
+export const defaultEvents = (): string => configFile('events');
 const STATE_KEY = 'events_holidays';
 
 const dayNumber = (ymd: string) => Date.parse(`${ymd}T00:00:00Z`) / DAY;
 const realDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && new Date(`${s}T00:00:00Z`).toISOString().slice(0, 10) === s;
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
-/** The hand-kept events (config/events.yaml). Every event needs a real date, a known kind and a source link. */
-export function loadEvents(file = DEFAULT_EVENTS): { events: EventItem[]; holidayCountry: string } {
+/** The hand-kept events (the channel's events.yaml). Every event needs a real date, a known kind and a source link. */
+export function loadEvents(file = defaultEvents()): { events: EventItem[]; holidayCountry: string } {
   const y = (parse(readFileSync(file, 'utf8')) as { events?: unknown[]; holidays?: { country?: unknown } } | null) ?? {};
   const events = (y.events ?? []).map((raw, i) => {
     const e = (raw ?? {}) as Record<string, unknown>;
@@ -104,12 +106,12 @@ function storedHolidays(): EventItem[] {
 }
 
 /** Everything upcoming: the yaml events plus the holidays the last scout pass stored. */
-export function currentEvents(now: Date, file = DEFAULT_EVENTS): UpcomingEvent[] {
+export function currentEvents(now: Date, file = defaultEvents()): UpcomingEvent[] {
   return upcomingEvents(loadEvents(file).events, storedHolidays(), now);
 }
 
 /** The pack header line. */
-export function eventsLine(now: Date, file = DEFAULT_EVENTS): string {
+export function eventsLine(now: Date, file = defaultEvents()): string {
   const up = currentEvents(now, file);
   const label = `Upcoming (${WINDOW_DAYS} days): `;
   if (!up.length) return `${label}none`;

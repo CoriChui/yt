@@ -1,7 +1,11 @@
 // The checks behind yt doctor. Each returns { name, level, detail, fix? } where
 // level is 'ok', 'warn' or 'fail'. All inputs are injected so tests stay offline.
+import { execFileSync } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import { dirname, join, sep } from 'node:path'
+import { DEFAULT_CHANNEL, scoutDataFor } from '../../core/lib/channel.mjs'
 import { draftVoiceProblems } from '../../core/lib/draft-voice.mjs'
+import { hasRulesImport } from '../../channel/lib/link.mjs'
 import { findBannedWord } from '../../core/lib/text-rules.mjs'
 import { parseSources } from '../../audio/sfx.mjs'
 import { sfxDir, sfxLibrary } from '../../audio/lib/sfx.mjs'
@@ -98,6 +102,14 @@ export function checkParentInstructions(dir, name, exists, repoRoot = null) {
   const outside = found.filter((f) => !inRepo(f))
   if (outside.length) return fail('parent instructions', `found above this video folder: ${outside.join(', ')}`, 'move or remove it; it changes what every session here reads')
   return warn('parent instructions', `the same repo's file loads here too: ${found.join(', ')}`, 'fine for a video kept inside its project; check its rules agree with the video rules')
+}
+
+export function checkChannelRulesImport(id, instructionsText) {
+  if (!id) return warn('channel-rules-import', 'no channel resolved for this video', 'fix video.json (see the video.json check)')
+  const rel = `channels/${id}/rules.md`
+  if (instructionsText == null) return warn('channel-rules-import', 'the video folder has no instructions file', `yt channel link --apply <this folder> after it exists, so it imports ${rel}`)
+  if (hasRulesImport(instructionsText, id)) return ok('channel-rules-import', `imports ${rel}`)
+  return warn('channel-rules-import', `the instructions file does not import ${rel}`, 'run: yt channel link <this folder> to see the plan, then add --apply')
 }
 
 export function checkBannedWord(repoDirs, gitGrep) {
@@ -229,16 +241,50 @@ export function checkWhisperModel(file, exists) {
   return fail('whisper model', `missing at ${file}`, `mkdir -p ${dirname(file)} && curl -L -o ${file} https://huggingface.co/ggerganov/whisper.cpp/resolve/main/${name}   (or set audio.model in video.json to a model file you have)`)
 }
 
+// The scout's analytics state for the video's channel, read only: { analytics_status, reach_job_id }, or null without a
+// database. The db is found by the scout's own data rule (scoutDataFor), so a migrated channel is read from its own folder.
+export function scoutState(config, { exists = existsSync, run = execFileSync } = {}) {
+  const db = scoutDataFor(config, { exists })?.dbPath
+  if (!db) return null
+  try {
+    const out = run('sqlite3', ['-cmd', 'PRAGMA query_only=ON', '-json', db, "select key, value from health_state where key in ('analytics_status', 'reach_job_id')"], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+    const rows = out.trim() ? JSON.parse(out) : []
+    return Object.fromEntries(['analytics_status', 'reach_job_id'].map(k => [k, rows.find(r => r.key === k)?.value ?? null]))
+  } catch { return null }
+}
+
 // The channel's analytics, before the first upload: the reach reports reach back only 30 days from the day the
 // report job was made, so the job has to exist first. state: the scout's analytics_status and reach_job_id,
 // or null when there is no scout database.
-export function checkAnalytics(state) {
-  const fix = 'yt scout auth-youtube   (signs in to the channel and makes the reach report job)'
+export function checkAnalytics(state, channel = DEFAULT_CHANNEL) {
+  const fix = `yt scout --channel ${channel} auth-youtube   (signs in to the channel and makes the reach report job)`
   if (!state) return warn('analytics', 'no scout database, so analytics is not connected', fix)
   if (state.analytics_status && state.analytics_status !== 'ok' && state.analytics_status !== 'not connected') return warn('analytics', `the last pull failed: ${state.analytics_status}`, fix)
   if (!state.reach_job_id) return warn('analytics', 'no reach report job yet: impressions and click rate before it are lost', fix)
   if (state.analytics_status === 'not connected') return warn('analytics', 'not connected', fix)
   return ok('analytics', `connected, reach job ${state.reach_job_id}`)
+}
+
+// The Data API units one Google Cloud project allows a day are shared by every channel. The channels' shares plus the
+// reserve (units kept for the owner by hand and retries) must fit in youtube.projectQuota. shares: [{ id, quota }].
+export function checkQuotaShares(youtube, shares) {
+  const { projectQuota, reserve } = youtube
+  const sum = shares.reduce((t, s) => t + (s.quota ?? 0), 0)
+  const total = sum + reserve
+  const parts = `${shares.map(s => `${s.id} ${s.quota ?? 0}`).join(' + ')} + reserve ${reserve} = ${total}`
+  if (total <= projectQuota) return ok('quota-shares', `${parts}, within ${projectQuota}`)
+  return fail('quota-shares', `${parts}, over the project quota ${projectQuota}`, 'lower a channel quota in channels/<id>/config.json, or youtube.reserve, or raise youtube.projectQuota (config/defaults.json) after the Google project quota was raised')
+}
+
+// One line per channel: warn when it has no YouTube sign-in yet (the Keychain token and OWN_CHANNEL_ID). Never fails.
+// states: channelState results ({ id, signedIn, ownChannelIdSet }).
+export function checkChannelSignin(states) {
+  return states.map(s => {
+    const name = `channel-signin ${s.id}`
+    if (s.signedIn) return ok(name, 'signed in')
+    if (!s.ownChannelIdSet) return warn(name, 'not signed in: OWN_CHANNEL_ID is not set', `set OWN_CHANNEL_ID in channels/${s.id}/channel.env, then run yt youtube login --channel ${s.id}`)
+    return warn(name, 'not signed in: no login token in the Keychain', `run yt youtube login --channel ${s.id}`)
+  })
 }
 
 // The sound library outside the repo: the folder, its index and the cue folder exist, and every SOURCES.md line has its file.
