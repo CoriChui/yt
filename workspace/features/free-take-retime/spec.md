@@ -17,7 +17,7 @@
 - A beat is kept as it is (and listed as a problem) when: no phrase begins in it; an approved trim covers its start (the cut crosses the beat edge); it is a hook beat (up to the first `hookEnd: true`, or `--hook-beats N`). Kept beats keep their length. The beat before them gives or takes the difference.
 - A beat the plan cannot fit (it would need under one frame) keeps its length and is listed with the shortfall.
 - Every anchored phrase that does not land within one frame of its voice time is listed with how far off it lands, as is a cut that ends far from the voice length.
-- Only the length of a beat changes (`dur`, `out` or `placeholder`, in seconds, speed kept). Beats that get longer are listed: a clip needs that much more source. Sound cues (`sfx`) are placed by timeline time and are not moved; the count is printed.
+- Only the length of a beat changes (`dur`, `out` or `placeholder`, in seconds, speed kept). Beats that get longer are listed: a clip needs that much more source. Sound cues (`sfx`) move with their beat: same offset from the beat's start. If the beat got too short, the cue goes to the beat's last frame and is a problem. Before and after times are in the proposal; `--apply` writes them.
 - The new list must read (`readCut`) before it is written.
 
 ## Tests

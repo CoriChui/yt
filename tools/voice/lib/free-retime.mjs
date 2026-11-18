@@ -10,7 +10,7 @@ const named = (b, n) => `beat ${n}${b?.label ? ` "${b.label}"` : ''}`
 /**
  * raw: the cut list as written. fps: its frame rate. map: { sec, phrases: [{ voiceStart, pictureStart }] }. trims: the approved
  * ones in picture seconds [{ id, start, end }]. hookBeats: how many beats from the start are the locked hook (not moved).
- * Returns { beats: [{ n, label, status, oldStart, oldEnd, newStart, newEnd, grows? }], edits: [{ beat, frames, fps }], problems, notes, total }.
+ * Returns { cues: [{ index, beat, oldAt, newAt, clamped }], beats: [{ n, label, status, oldStart, oldEnd, newStart, newEnd, grows? }], edits: [{ beat, frames, fps }], problems, notes, total }.
  * status: moved, same, kept (no phrase, or a trim crosses its start), hook. Times are timeline seconds.
  */
 export function planRetime({ raw, fps, map, trims = [], hookBeats = 0 }) {
@@ -93,15 +93,43 @@ export function planRetime({ raw, fps, map, trims = [], hookBeats = 0 }) {
     if (newLen[i] !== len[i]) edits.push({ beat: i + 1, frames: newLen[i], fps })
     out.push(row)
   })
-  if (Array.isArray(raw.sfx) && raw.sfx.length) notes.push(`${raw.sfx.length} sound cue${raw.sfx.length === 1 ? '' : 's'} (sfx) are placed by timeline time and were not moved: check them after the retime`)
-  return { beats: out, edits, problems, notes, total: sec(total, fps) }
+  // sound cues are placed by timeline time: each moves with its beat, keeping its offset from the beat's start
+  const cues = []
+  ;(Array.isArray(raw.sfx) ? raw.sfx : []).forEach((c, index) => {
+    let at
+    try {
+      at = parseTime(c?.at, 'at')
+    } catch {
+      problems.push(`sfx cue ${index + 1}: its time cannot be read, so it was not moved`)
+      return
+    }
+    const af = at * fps
+    const i = oldStart.findIndex((st, k) => af >= st - 1e-6 && af < oldEnd[k] - 1e-6)
+    let newAtF
+    let clamped = false
+    if (i < 0) newAtF = af - oldEnd.at(-1) + total // at or past the end: keeps its distance from the end
+    else {
+      const off = af - oldStart[i]
+      if (newStart[i] + off > newStart[i] + newLen[i] - 1 + 1e-6) {
+        newAtF = newStart[i] + newLen[i] - 1
+        clamped = true
+        problems.push(`sfx cue ${index + 1} at ${fmtTimeline(at)} sat ${f1(off / fps)} s into ${label(i)}, which is now ${f1(sec(newLen[i], fps))} s long: kept at the last frame of the beat (${fmtTimeline(sec(newAtF, fps))})`)
+      } else newAtF = newStart[i] + off
+    }
+    const newAt = Math.max(0, Math.round(newAtF * 1e3) / 1e3 / fps)
+    const same = Math.abs(newAt - at) < 1e-6
+    cues.push({ index: index + 1, file: c.file ?? '', beat: i < 0 ? null : i + 1, oldAt: at, newAt, clamped })
+    if (!same) notes.push(`sfx cue ${index + 1}${c.file ? ` (${c.file})` : ''}: ${fmtTimeline(at)} to ${fmtTimeline(newAt)}`)
+  })
+  return { beats: out, edits, cues, problems, notes, total: sec(total, fps) }
 }
 
 const up5 = (x) => Math.ceil(x * 1e5 - 1e-6) / 1e5
 
-/** A copy of raw with the beats' lengths set to the edits ({ beat, frames, fps }): dur, out or placeholder, speed kept. */
-export function applyEdits(raw, edits) {
+/** A copy of raw with the beats' lengths set to the edits ({ beat, frames, fps }): dur, out or placeholder, speed kept, and the sound cues set to their new times (cues: { index, newAt }). */
+export function applyEdits(raw, edits, cues = []) {
   const out = structuredClone(raw)
+  for (const c of cues) if (Math.abs(c.newAt - c.oldAt) > 1e-6) out.sfx[c.index - 1].at = up5(c.newAt)
   for (const e of edits) {
     const b = out.beats[e.beat - 1]
     const span = rawSpan(b)

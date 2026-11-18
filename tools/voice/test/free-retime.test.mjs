@@ -194,3 +194,22 @@ test('--hook-beats keeps that many beats when nothing is marked', () => {
   const f = folder()
   assert.equal(retimeStep(f.ctx, { hookBeats: 1 }).plan.beats[0].status, 'hook')
 })
+
+test('sound cues move with their beat, keep their offset, clamp when the beat got short, and apply writes them', () => {
+  const raw = { fps: 10, sfx: [{ at: 0.5, file: 'a.wav' }, { at: 5, file: 'b.wav' }, { at: 7.8, file: 'c.wav' }, { at: '0:09.5', file: 'd.wav' }], beats: [{ label: 'B1', placeholder: 4 }, { label: 'B2', placeholder: 4 }, { label: 'B3', placeholder: 4 }] }
+  const plan = planRetime({ raw, fps: 10, map: { phrases: [ph(0.5, 0.5), ph(3, 4), ph(6, 8)] }, trims: [], hookBeats: 0 })
+  assert.deepEqual(plan.cues.map((c) => [c.oldAt, c.newAt]), [[0.5, 0.5], [5, 4], [7.8, 5.9], [9.5, 7.5]])
+  assert.equal(plan.cues[2].clamped, true)
+  assert.match(plan.problems.join('\n'), /sfx cue 3 .*last frame/)
+  assert.match(plan.notes.join('\n'), /sfx cue 2 \(b\.wav\): 0:05\.0 to 0:04\.0/)
+  assert.doesNotMatch(plan.notes.join('\n'), /not moved/)
+  const out = applyEdits(raw, plan.edits, plan.cues)
+  assert.deepEqual(out.sfx.map((c) => c.at), [0.5, 4, 5.9, 7.5])
+  assert.equal(raw.sfx[1].at, 5)
+})
+
+test('a cue in a kept hook beat does not move', () => {
+  const raw = { fps: 10, sfx: [{ at: 1, file: 'a.wav' }], beats: [{ label: 'B1', placeholder: 4 }, { label: 'B2', placeholder: 4 }] }
+  const plan = planRetime({ raw, fps: 10, map: { phrases: [ph(0.5, 0.5), ph(3, 4)] }, trims: [], hookBeats: 1 })
+  assert.equal(plan.cues[0].newAt, 1)
+})

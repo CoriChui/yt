@@ -205,7 +205,7 @@ export function retimeStep({ root, config }, { apply = false, hookBeats = null }
   if (apply) {
     if (!saved || saved.mapHash !== mapHash) throw new Error('no proposal for this map: run yt voice free retime first, it prints what would change')
     if (saved.cutHash !== cutHash) throw new Error('cut.json changed since the proposal: run yt voice free retime again and read it before applying')
-    const next = applyEdits(raw, saved.edits)
+    const next = applyEdits(raw, saved.edits, saved.cues ?? [])
     readCut(next, { config, root })
     let backup = `${cutFile}.bak-${new Date().toISOString().replace(/[:.]/g, '-')}`
     for (let n = 2; fs.existsSync(backup); n++) backup = `${cutFile}.bak-${new Date().toISOString().replace(/[:.]/g, '-')}-${n}`
@@ -215,7 +215,7 @@ export function retimeStep({ root, config }, { apply = false, hookBeats = null }
     fs.renameSync(`${cutFile}.part`, cutFile)
     saved.applied = { at: new Date().toISOString(), backup: path.basename(backup), cutHash: sha(cutFile) }
     writeJson(out, saved)
-    return { text: `${saved.beats.map(fmtRow).join('\n')}\n\nwrote ${cutFile} (${saved.edits.length} beat lengths changed); the old one is ${backup}.\nNext: yt build, then open the new timeline in Resolve.`, plan: saved, applied: true }
+    return { text: `${saved.beats.map(fmtRow).join('\n')}\n\nwrote ${cutFile} (${saved.edits.length} beat lengths changed, ${(saved.cues ?? []).filter((c) => c.newAt !== c.oldAt).length} sound cues moved); the old one is ${backup}.\nNext: yt build, then open the new timeline in Resolve.`, plan: saved, applied: true }
   }
   const fps = raw.fps ?? config.timeline?.fps ?? 60
   const hookEnd = (raw.beats ?? []).findIndex((b) => b?.hookEnd === true)
@@ -224,7 +224,7 @@ export function retimeStep({ root, config }, { apply = false, hookBeats = null }
   const offsets = Object.fromEntries((free?.takes ?? []).map((t) => [t.file, t.offset]))
   const trims = approved.filter((t) => t.take in offsets).map((t) => ({ id: t.id, start: offsets[t.take] + t.start, end: offsets[t.take] + t.end }))
   const plan = planRetime({ raw, fps, map, trims, hookBeats: hook })
-  writeJson(out, { version: 1, createdAt: new Date().toISOString(), cutHash, mapHash, fps, hookBeats: hook, edits: plan.edits, beats: plan.beats, problems: plan.problems, notes: plan.notes })
+  writeJson(out, { version: 1, createdAt: new Date().toISOString(), cutHash, mapHash, fps, hookBeats: hook, edits: plan.edits, cues: plan.cues, beats: plan.beats, problems: plan.problems, notes: plan.notes })
   const lines = plan.beats.map(fmtRow)
   if (!hook) lines.push('', 'no beat is marked hookEnd, so no hook is kept: pass --hook-beats N to keep the first N beats')
   if (plan.problems.length) lines.push('', 'problems (kept as they are, not guessed):', ...plan.problems.map((p) => `  ${p}`))
