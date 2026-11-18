@@ -44,7 +44,9 @@ const ADDED = [
 // Original bullets the owner changed later: the original, then its wording now. Changed on purpose, never by accident.
 const CHANGED = new Map([
   // 2026-11-18, owner on the vendor name in video folders: "that was for my projects code, here skip this rule"
-  ["- The vendor's name and its instructions filename never appear in anything committed. [commit hook, yt doctor]", "- The vendor's name and its instructions filename never appear in anything committed. In a video folder the owner can allow the name, not the filename, for that one video in its own video.json (`privacy.allowVendorName`, see docs/how-to/allow-a-vendor-name.md). [commit hook, yt doctor, QA privacy]"]
+  ["- The vendor's name and its instructions filename never appear in anything committed. [commit hook, yt doctor]", "- The vendor's name and its instructions filename never appear in anything committed. In a video folder the owner can allow the name, not the filename, for that one video in its own video.json (`privacy.allowVendorName`, see docs/how-to/allow-a-vendor-name.md). [commit hook, yt doctor, QA privacy]"],
+  // helper agents that run on their own: the sound designer joins the list of fresh helpers
+  ["- A fresh helper agent per task (editor, critic, QA). The cut list is the editor's contract; `editor-notes.md` and the handoff carry memory between rounds. The brief is the task plus a pointer to the handoff and the files it needs. The agent sends one final report in the owner's short format and ends.", "- A fresh helper agent per task (editor, critic, QA, sound designer for music and effects proposals). The cut list is the editor's contract; `editor-notes.md` and the handoff carry memory between rounds. The brief is the task plus a pointer to the handoff and the files it needs. The agent sends one final report in the owner's short format and ends."]
 ])
 
 const agents = bullets(read('AGENTS.md'))
