@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { keychainNames } from '../channel.js';
 import { config, needOAuthClient } from '../config.js';
+import { keychainGet } from '../secrets.js';
 
 /**
  * Google sign-in for the channel's private analytics: the desktop OAuth flow with a loopback redirect and PKCE.
@@ -42,7 +43,7 @@ export function keychainStore(service?: string, account?: string, run: Security 
   return {
     get() {
       try {
-        return run(['find-generic-password', '-s', svc, '-a', acct, '-w']).trim() || null;
+        return keychainGet({ service: svc, account: acct }, run).trim() || null;
       } catch (e) {
         const status = (e as { status?: number }).status;
         if (status === NOT_FOUND) return null;

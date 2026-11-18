@@ -10,7 +10,7 @@ describe('bin/scout', () => {
   it('runs the scout recipes from any folder', () => {
     const elsewhere = mkdtempSync(join(tmpdir(), 'scout-cwd-'));
     try {
-      const r = spawnSync(BIN, ['--summary'], { cwd: elsewhere, encoding: 'utf8' });
+      const r = spawnSync(BIN, ['--summary'], { cwd: elsewhere, encoding: 'utf8', env: { ...process.env, SCOUT_KEYCHAIN: 'off' } });
       expect(r.status).toBe(0);
       for (const recipe of ['scout', 'find-outliers', 'add-pitches', 'verdict', 'suggest', 'made', 'shipped', 'video-detail']) {
         expect(r.stdout.split(/\s+/)).toContain(recipe);
@@ -24,7 +24,7 @@ describe('bin/scout', () => {
     const dir = mkdtempSync(join(tmpdir(), 'scout-link-'));
     try {
       spawnSync('ln', ['-s', BIN, join(dir, 'scout')]);
-      const r = spawnSync(join(dir, 'scout'), ['--summary'], { cwd: dir, encoding: 'utf8' });
+      const r = spawnSync(join(dir, 'scout'), ['--summary'], { cwd: dir, encoding: 'utf8', env: { ...process.env, SCOUT_KEYCHAIN: 'off' } });
       expect(r.status).toBe(0);
       expect(r.stdout).toContain('find-outliers');
     } finally {

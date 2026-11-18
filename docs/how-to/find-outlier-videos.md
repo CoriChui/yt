@@ -4,7 +4,7 @@
 
 ## Which data path runs
 
-The tool holds no key and keeps no quota count. When the scout starts it, the scout answers each API call itself, through the same budget guard and `quota_log` as its other YouTube calls, so the calls count against `YT_DAILY_BUDGET`. The key comes from `YOUTUBE_API_KEY`, else the Keychain item `youtube-api-key` (account `agentdevlog`). It stays inside the scout and is never printed.
+The tool holds no key and keeps no quota count. When the scout starts it, the scout answers each API call itself, through the same budget guard and `quota_log` as its other YouTube calls, so the calls count against `YT_DAILY_BUDGET`. The key comes from the Keychain item `youtube-api-key` (account `agentdevlog`, or the item the channel config names); a `YOUTUBE_API_KEY` env value still works but is deprecated. It stays inside the scout and is never printed.
 
 - Baselines: `channels.list` (50 channels a call), the uploads playlist (1 call a channel), then `videos.list` for views and lengths (50 ids a call, across channels). Shorts under 61 s are dropped, as the channel's Videos tab does.
 - Details: `videos.list` with `snippet,statistics,contentDetails`, 50 ids a call. It gives the upload date, likes, comments and the start of the description.

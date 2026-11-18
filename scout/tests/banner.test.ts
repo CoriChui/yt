@@ -15,7 +15,7 @@ describe('the channel banner', () => {
       const r = spawnSync('npx', ['tsx', 'src/index.ts', '--channel', 'story', '--pack'], {
         cwd: ROOT,
         encoding: 'utf8',
-        env: { ...process.env, DATA_DIR: data, SCOUT_DATA_ROOT: data },
+        env: { ...process.env, DATA_DIR: data, SCOUT_DATA_ROOT: data, SCOUT_KEYCHAIN: 'off' },
       });
       expect(r.stderr).toContain('scout: channel story');
       expect(r.stdout).not.toContain('scout: channel');

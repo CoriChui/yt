@@ -127,7 +127,7 @@ describe('authorize', () => {
 
   it('needs the client id and secret', async () => {
     Object.assign(config, { googleClientId: '' });
-    await expect(authorize(memStore(), () => {}, opts)).rejects.toThrow('GOOGLE_OAUTH_CLIENT_ID');
+    await expect(authorize(memStore(), () => {}, opts)).rejects.toThrow('youtube-oauth-client');
   });
 
   it('refuses a token for another channel and keeps nothing in the store', async () => {
