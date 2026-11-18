@@ -41,6 +41,12 @@ const ADDED = [
   "- A video session never patches the foundation. A yt tool bug goes to `yt bug report \"<what happened>\"` (add `--cmd` and `--log`), then the video carries on. Foundation sessions fix open reports and close each with its commit. See `docs/how-to/report-a-foundation-bug.md`."
 ]
 
+// Original bullets the owner changed later: the original, then its wording now. Changed on purpose, never by accident.
+const CHANGED = new Map([
+  // 2026-11-18, owner on the vendor name in video folders: "that was for my projects code, here skip this rule"
+  ["- The vendor's name and its instructions filename never appear in anything committed. [commit hook, yt doctor]", "- The vendor's name and its instructions filename never appear in anything committed. In a video folder the owner can allow the name, not the filename, for that one video in its own video.json (`privacy.allowVendorName`, see docs/how-to/allow-a-vendor-name.md). [commit hook, yt doctor, QA privacy]"]
+])
+
 const agents = bullets(read('AGENTS.md'))
 const devlog = bullets(read('channels/agent-devlog/rules.md'))
 const story = bullets(read('channels/story/rules.md'))
@@ -50,7 +56,7 @@ test('every original bullet lands exactly once in AGENTS.md or the Agent Devlog 
   const split = new Map(SPLITS.map(s => [s.whole, s]))
   const problems = []
   for (const b of bullets(original)) {
-    const pieces = split.has(b) ? [split.get(b).shared, split.get(b).moved] : [b]
+    const pieces = split.has(b) ? [split.get(b).shared, split.get(b).moved] : [CHANGED.get(b) ?? b]
     for (const p of pieces) {
       const n = count(agents, p) + count(devlog, p)
       if (n !== 1) problems.push(`${n}x: ${p.slice(0, 70)}`)
@@ -70,6 +76,7 @@ test('the shared and channel files add no bullet the original did not have', () 
   const known = new Set(bullets(original))
   for (const s of SPLITS) { known.add(s.shared); known.add(s.moved) }
   for (const b of ADDED) known.add(b)
+  for (const b of CHANGED.values()) known.add(b)
   assert.deepEqual([...agents, ...devlog].filter(b => !known.has(b)), [])
 })
 
