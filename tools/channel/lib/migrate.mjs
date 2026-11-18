@@ -434,7 +434,9 @@ export function applyMigration(plan, {
     try {
       for (const [src, name] of [[plan.env.from, 'scout.env'], [plan.env.to, 'channel.env']]) {
         if (!existsSync(src)) continue
-        writeFileSync(join(backup, name), readFileSync(src), { mode: 0o600 })
+        // only the lines migrate moves or comments out: the rest of the file holds API keys and bot tokens
+        const kept = envLines(readFileSync(src, 'utf8')).filter((l) => ENV_KEYS.includes(l.key) || l.key === 'DATA_DIR').map((l) => l.line)
+        writeFileSync(join(backup, name), kept.length ? `${kept.join('\n')}\n` : '', { mode: 0o600 })
         chmodSync(join(backup, name), 0o600)
       }
     } catch (e) {

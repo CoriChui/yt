@@ -118,6 +118,20 @@ test('the dry run lists six moves with sizes and the env key names, and writes n
   assert.deepEqual(snapshot(w.fr, w.home), before, 'the dry run wrote something')
 })
 
+test('the env backup holds only the lines migrate moves, never another key or value', () => {
+  const w = world()
+  writeFileSync(join(w.fr, 'scout', '.env'), `${ENV}SECRET_KEY=hunter2value\nTELEGRAM_BOT_TOKEN=tok-9999\nDATA_DIR=data\n`)
+  const r = apply(plan(w))
+  const files = []
+  const walk = (d) => { for (const e of readdirSync(d, { withFileTypes: true })) e.isDirectory() ? walk(join(d, e.name)) : files.push(join(d, e.name)) }
+  walk(r.backup)
+  for (const f of files.filter((f) => /\.env$/.test(f))) {
+    const t = readFileSync(f, 'utf8')
+    assert.doesNotMatch(t, /SECRET_KEY|hunter2value|tok-9999|TELEGRAM_BOT_TOKEN|YT_DAILY_BUDGET|YOUTUBE_API_KEY/, f)
+  }
+  assert.match(readFileSync(join(r.backup, 'scout.env'), 'utf8'), /OWN_CHANNEL_ID=/)
+})
+
 test('apply leaves a backup of every source, the new files, no old files, and the env split', () => {
   const w = world()
   const old = snapshot(w.data, w.base)
@@ -132,7 +146,7 @@ test('apply leaves a backup of every source, the new files, no old files, and th
   for (const f of ['scout-data/forecasts.jsonl', 'scout-data/pack.md', 'scout-data/finder/q1/a.json', 'ideas/one/idea.json', 'ideas/list.md', 'brand/logo.svg', 'packaging-ledger.jsonl', 'measure-ranks.jsonl']) {
     assert.ok(existsSync(join(r.backup, f)), f)
   }
-  assert.equal(readFileSync(join(r.backup, 'scout.env'), 'utf8'), ENV)
+  assert.equal(readFileSync(join(r.backup, 'scout.env'), 'utf8'), `OWN_CHANNEL_ID=${OWN}\nexport TELEGRAM_THREAD_ID="${THREAD}"\n`)
   assert.equal(statSync(join(r.backup, 'scout.env')).mode & 0o777, 0o600)
 
   // new files, byte for byte
