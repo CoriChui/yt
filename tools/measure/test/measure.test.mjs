@@ -143,6 +143,43 @@ test('yt shipped links the pitch through the scout, writes measure/shipped.json,
   assert.match(f.run('shipped', 'nope').stderr, /not a video id or link/)
 })
 
+test('yt shipped --no-pitch skips the scout, records the pitch as absent with the reason, and yt measure runs on it', () => {
+  const f = folder()
+  const r = f.run('shipped', 'abcdefghijk', '--no-pitch', 'made before the scout existed')
+  assert.equal(r.status, 0, r.stderr)
+  assert.equal(f.calls(), '', 'the scout is not asked to link anything')
+  const s = JSON.parse(readFileSync(join(f.root, 'measure', 'shipped.json'), 'utf8'))
+  assert.equal(s.videoId, 'abcdefghijk')
+  assert.equal(s.pitch, null)
+  assert.equal(s.noPitchReason, 'made before the scout existed')
+  assert.match(r.stdout, /48 h reading due/)
+  const m = f.run('measure', '--label', '48h')
+  assert.equal(m.status, 0, m.stderr)
+  assert.match(m.stdout, /no scout pitch for this video: made before the scout existed/)
+  assert.ok(existsSync(join(f.root, 'measure', '48h.json')))
+  assert.doesNotMatch(f.calls(), /shipped/)
+})
+
+test('yt shipped --no-pitch needs a reason', () => {
+  const f = folder()
+  for (const a of [['abcdefghijk', '--no-pitch'], ['--no-pitch', 'abcdefghijk']]) {
+    const r = f.run('shipped', ...a)
+    assert.equal(r.status, 1)
+    assert.ok(!existsSync(join(f.root, 'measure', 'shipped.json')))
+  }
+  assert.match(f.run('shipped', 'abcdefghijk', '--no-pitch').stderr, /needs the reason/)
+})
+
+test('a failed scout link names --no-pitch', () => {
+  const f = folder()
+  writeFileSync(join(f.scout, 'bin', 'scout'), '#!/bin/sh\necho "no pitch with id 5a3c9e21 in db" >&2\nexit 1\n', { mode: 0o755 })
+  const r = f.run('shipped', 'abcdefghijk')
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /no pitch with id/)
+  assert.match(r.stderr, /--no-pitch/)
+  assert.ok(!existsSync(join(f.root, 'measure', 'shipped.json')))
+})
+
 test('yt measure writes the dated reading with dips mapped to beats', () => {
   const f = folder()
   assert.equal(f.run('measure').status, 1, 'no reading before yt shipped')

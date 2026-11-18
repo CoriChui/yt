@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // yt shipped <video-id or link>   links this video's pitch to the upload (through the scout), writes
 //                                  measure/shipped.json, prints when the 48 h and 7 d readings are due
+// yt shipped <id> --no-pitch "<why>"  for a video that never had a scout pitch: no scout call, shipped.json records pitch null and the reason
 // yt shipped --clear              undoes it here (the scout keeps its link until the next yt shipped)
 // yt measure [--label 48h|7d]     reads the upload through the scout's video-detail and keeps the reading in
 //                                  measure/<label>.json: numbers, the curve on the timeline, dips and replays by beat,
@@ -49,13 +50,13 @@ function project(tool) {
 }
 
 /** Runs a scout recipe (only the ones yt may run) for the folder's channel and returns its stdout. A recipe takes its channel only from --channel, never from the folder. */
-export function scout(config, args, tool) {
+export function scout(config, args, tool, hint = '') {
   const bad = scoutArgsError(args);
   if (bad) fail(tool, bad);
   const bin = path.join(config.scout.root, 'bin', 'scout');
   const r = spawnSync(bin, ['--channel', config.channel?.id ?? DEFAULT_CHANNEL, ...args], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   if (r.error) fail(tool, `could not run the scout (${bin}): ${r.error.message}`);
-  if (r.status !== 0) fail(tool, `scout ${args[0]} failed: ${(r.stderr || r.stdout).trim().split('\n').slice(-3).join('\n')}`);
+  if (r.status !== 0) fail(tool, `scout ${args[0]} failed: ${(r.stderr || r.stdout).trim().split('\n').slice(-3).join('\n')}${hint}`);
   return r.stdout;
 }
 
@@ -70,15 +71,29 @@ function shipped({ root, config }, argv) {
     console.log('cleared measure/shipped.json; the scout keeps its link until the next yt shipped');
     return;
   }
-  if (argv.length !== 1) fail('shipped', 'usage: yt shipped <video id or link> | --clear');
-  const id = videoIdOf(argv[0]);
-  if (!id) fail('shipped', `${argv[0]} is not a video id or link`);
-  const pitch = config.pitch?.id;
-  if (!pitch) fail('shipped', 'video.json has no pitch.id to link');
-  process.stdout.write(scout(config, ['shipped', pitch, id], 'shipped'));
+  const USAGE = 'usage: yt shipped <video id or link> [--no-pitch "<why>"] | --clear';
+  const args = [...argv];
+  let noPitch = null;
+  const k = args.indexOf('--no-pitch');
+  if (k >= 0) {
+    noPitch = (args[k + 1] ?? '').trim();
+    if (!noPitch || noPitch.startsWith('--')) fail('shipped', `--no-pitch needs the reason it has no scout pitch, in words. ${USAGE}`);
+    args.splice(k, 2);
+  }
+  if (args.length !== 1) fail('shipped', USAGE);
+  const id = videoIdOf(args[0]);
+  if (!id) fail('shipped', `${args[0]} is not a video id or link`);
+  const NO_PITCH_HINT = '\nIf this video never had a scout pitch, link it without one: yt shipped <video id> --no-pitch "<why>"';
+  if (noPitch === null) {
+    const pitch = config.pitch?.id;
+    if (!pitch) fail('shipped', `video.json has no pitch.id to link.${NO_PITCH_HINT}`);
+    process.stdout.write(scout(config, ['shipped', pitch, id], 'shipped', NO_PITCH_HINT));
+  } else {
+    console.log(`no scout pitch linked: ${noPitch}`);
+  }
   const at = new Date();
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify({ videoId: id, at: at.toISOString() }, null, 2) + '\n');
+  fs.writeFileSync(file, JSON.stringify({ videoId: id, at: at.toISOString(), ...(noPitch === null ? {} : { pitch: null, noPitchReason: noPitch }) }, null, 2) + '\n');
   console.log(`wrote measure/shipped.json (${id})`);
   console.log(`48 h reading due ${when(at.getTime() + 2 * DAY)}: yt measure --label 48h`);
   console.log(`7 d reading due ${when(at.getTime() + 7 * DAY)}: yt measure --label 7d`);
@@ -202,6 +217,7 @@ function measure(ctx, argv) {
   } catch (e) {
     fail('measure', `the scout's video-detail did not print JSON: ${e.message}`);
   }
+  if (ship.pitch === null) console.log(`  no scout pitch for this video: ${ship.noPitchReason ?? 'no reason recorded'}; nothing is attributed to a pitch`);
   const age = (Date.parse(detail.fetchedAt) - Date.parse(detail.publishedAt || ship.at)) / 36e5;
   let reading;
   try {
