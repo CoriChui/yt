@@ -1,0 +1,36 @@
+{
+  "id": "lightspeed",
+  "cat": "animation",
+  "name": "Lightspeed",
+  "desc": "The element shoots in from a side, skewed along its path, and straightens as it lands.",
+  "piece": "The element shoots in from the right skewed by 30 degrees, then straightens in 1 s.",
+  "numbers": [
+    {
+      "v": "default duration 1 s",
+      "src": "animate.style (animate.css), default duration 1 s",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "animate.css lightspeed",
+      "ref": "animate.style"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "lightspeed",
+      "mode": "in",
+      "ms": 900,
+      "amount": 30,
+      "dir": "right"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "hold-still"
+  ],
+  "clashes": {}
+}

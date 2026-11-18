@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { CAT_ORDER, isSafeId, libraryDir, loadCatalog, loadPreviews, loadRecipes, previewProblems, promptOf, recipeFromRequest, recipeProblems, safeId, saveRecipe } from '../lib/library/catalog.mjs'
+import { CAT_ORDER, SCREEN_TAG, isSafeId, libraryDir, loadCatalog, loadPreviews, loadRecipes, previewProblems, promptOf, recipeFromRequest, recipeProblems, safeId, saveRecipe } from '../lib/library/catalog.mjs'
 
 const real = libraryDir({})
 const tmpLib = () => {
@@ -39,7 +39,7 @@ test('the 24 seed components are all still there', () => {
 test('every preview in the catalog uses a kind and params that previews.json describes', () => {
   const previews = loadPreviews(real)
   const kinds = Object.keys(previews.kinds)
-  assert.ok(kinds.length <= 11)
+  assert.ok(kinds.length <= 12)
   const { components } = loadCatalog(real)
   assert.deepEqual(new Set(components.map((c) => c.preview.kind)), new Set(kinds))
 })
@@ -136,4 +136,22 @@ test('the shipped recipes folder has only valid recipes', () => {
   const { components } = loadCatalog(real)
   assert.deepEqual(loadRecipes(real, new Set(components.map((c) => c.id))).problems, [])
   assert.ok(readdirSync(join(real, 'recipes')).every((f) => f === '.gitkeep' || f.endsWith('.json')))
+})
+
+test('tags default to an empty list, variants are optional, and bad ones are problems', () => {
+  const d = tmpLib()
+  writeComp(d, base('zz-plain'))
+  writeComp(d, base('zz-tagged', { tags: ['screen'], variants: ['left', 'right'] }))
+  writeComp(d, base('zz-badtag', { tags: ['Screen Recording'] }))
+  writeComp(d, base('zz-duptag', { tags: ['screen', 'screen'] }))
+  writeComp(d, base('zz-badvar', { variants: ['left', 'left'] }))
+  const { components, problems } = loadCatalog(d)
+  assert.deepEqual(components.find((c) => c.id === 'zz-plain').tags, [])
+  assert.deepEqual(components.find((c) => c.id === 'zz-tagged').tags, [SCREEN_TAG])
+  assert.deepEqual(components.find((c) => c.id === 'zz-tagged').variants, ['left', 'right'])
+  const text = problems.join('\n')
+  assert.match(text, /zz-badtag\.json: .*tags/)
+  assert.match(text, /zz-duptag\.json: .*tags/)
+  assert.match(text, /zz-badvar\.json: .*variants/)
+  assert.ok(!/zz-plain|zz-tagged/.test(text))
 })

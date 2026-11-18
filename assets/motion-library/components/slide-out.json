@@ -1,0 +1,52 @@
+{
+  "id": "slide-out",
+  "cat": "animation",
+  "name": "Slide out",
+  "desc": "The element slides off to an edge or a corner.",
+  "piece": "The element slides off to the right and fades out over 0.5 s, ease-in.",
+  "numbers": [
+    {
+      "v": "8 animations in the group",
+      "src": "Animista play/exits",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Category default 0.5 s, easeInQuad (the group's own default may differ)",
+      "src": "Animista play/exits data-options of the first animation",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animista slide-out",
+      "ref": "animista.net/play/exits"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "slide",
+      "mode": "out",
+      "ms": 500,
+      "amount": 50,
+      "dir": "right",
+      "fade": true
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "hard-cut"
+  ],
+  "clashes": {},
+  "variants": [
+    "slide-out-top",
+    "slide-out-tr",
+    "slide-out-right",
+    "slide-out-br",
+    "slide-out-bottom",
+    "slide-out-bl",
+    "slide-out-left",
+    "slide-out-tl"
+  ]
+}

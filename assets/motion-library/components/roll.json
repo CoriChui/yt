@@ -1,0 +1,37 @@
+{
+  "id": "roll",
+  "cat": "camera",
+  "name": "Roll",
+  "desc": "The camera rotates around the lens axis, so the horizon tilts. Only to unsettle.",
+  "piece": "The camera rolls 15 degrees clockwise over 2 seconds.",
+  "numbers": [
+    {
+      "v": "roll: only to unsettle",
+      "src": "Runway camera terms (help.runwayml.com); StudioBinder camera movements",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Roll (Kling basic move)",
+      "ref": "kling.ai camera control guide"
+    },
+    {
+      "label": "Camera terms",
+      "ref": "help.runwayml.com Camera Terms"
+    }
+  ],
+  "preview": {
+    "kind": "camera",
+    "params": {
+      "move": "roll",
+      "seconds": 2,
+      "ease": "inout",
+      "amount": 15
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "A camera move needs a cause (what became what) and counts against the video's transition budget.",
+  "goes": [],
+  "clashes": {}
+}

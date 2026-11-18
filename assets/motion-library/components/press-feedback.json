@@ -1,0 +1,52 @@
+{
+  "id": "press-feedback",
+  "cat": "animation",
+  "name": "Press feedback",
+  "desc": "A button dips a little when pressed and comes back. Instant, so the screen feels like it answered.",
+  "piece": "On press the element scales to 97 percent in about 100 ms and returns.",
+  "numbers": [
+    {
+      "v": "scale(0.97) on press",
+      "src": "Emil Kowalski, you-dont-need-animations (emilkowal.ski)",
+      "tag": "OPINION"
+    },
+    {
+      "v": "feedback about 100 ms",
+      "src": "NN/g, animation duration",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "under 150 ms for direct manipulation",
+      "src": "SAP Fiori motion",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Press scale",
+      "ref": "emilkowal.ski/ui/you-dont-need-animations"
+    },
+    {
+      "label": "Duration guidance",
+      "ref": "nngroup.com/articles/animation-duration"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "scale",
+      "mode": "loop",
+      "ms": 160,
+      "amount": 97
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "hold-still"
+  ],
+  "clashes": {},
+  "tags": [
+    "screen"
+  ]
+}

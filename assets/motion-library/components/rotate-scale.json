@@ -1,0 +1,53 @@
+{
+  "id": "rotate-scale",
+  "cat": "animation",
+  "name": "Rotate and scale",
+  "desc": "A turn and a size change at once, around the centre, a horizontal or vertical axis or a diagonal.",
+  "piece": "The element turns and grows (or shrinks) together over 0.4 s.",
+  "numbers": [
+    {
+      "v": "10 animations in the group",
+      "src": "Animista play/basic",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Category default 0.4 s, easeOutSine (the group's own default may differ)",
+      "src": "Animista play/basic data-options of the first animation",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animista rotate-scale",
+      "ref": "animista.net/play/basic"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "swirl",
+      "mode": "in",
+      "ms": 400,
+      "amount": 180,
+      "dir": "center"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "hold-still"
+  ],
+  "clashes": {},
+  "variants": [
+    "rotate-scale-up",
+    "rotate-scale-down",
+    "rotate-scale-up-hor",
+    "rotate-scale-down-hor",
+    "rotate-scale-up-ver",
+    "rotate-scale-down-ver",
+    "rotate-scale-up-diag-1",
+    "rotate-scale-down-diag-1",
+    "rotate-scale-up-diag-2",
+    "rotate-scale-down-diag-2"
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "id": "back-in",
+  "cat": "animation",
+  "name": "Back in",
+  "desc": "The element slides in small and faint from off the edge, then grows to full size.",
+  "piece": "The element slides in at 70 percent size from the top, then grows to 100 percent.",
+  "numbers": [
+    {
+      "v": "default duration 1 s",
+      "src": "animate.style (animate.css), default duration 1 s",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "animate.css back entrances and exits",
+      "ref": "animate.style"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "back",
+      "mode": "in",
+      "ms": 1000,
+      "amount": 70,
+      "dir": "top"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "hold-still"
+  ],
+  "clashes": {}
+}

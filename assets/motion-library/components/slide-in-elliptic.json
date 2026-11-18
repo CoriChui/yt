@@ -1,0 +1,52 @@
+{
+  "id": "slide-in-elliptic",
+  "cat": "animation",
+  "name": "Slide in on a curve",
+  "desc": "The element arrives along an elliptical path from the top, right, bottom or left, forward or back in depth.",
+  "piece": "The element arrives along a curved path from the right over 0.5 s.",
+  "numbers": [
+    {
+      "v": "8 animations in the group",
+      "src": "Animista play/entrances",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Category default 0.5 s, easeOutQuad (the group's own default may differ)",
+      "src": "Animista play/entrances data-options of the first animation",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animista slide-in-elliptic",
+      "ref": "animista.net/play/entrances"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "elliptic",
+      "mode": "in",
+      "ms": 500,
+      "amount": 100,
+      "dir": "right",
+      "fade": true
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "hold-still"
+  ],
+  "clashes": {},
+  "variants": [
+    "slide-in-elliptic-top-fwd",
+    "slide-in-elliptic-top-bck",
+    "slide-in-elliptic-right-fwd",
+    "slide-in-elliptic-right-bck",
+    "slide-in-elliptic-bottom-fwd",
+    "slide-in-elliptic-bottom-bck",
+    "slide-in-elliptic-left-fwd",
+    "slide-in-elliptic-left-bck"
+  ]
+}

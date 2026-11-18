@@ -1,0 +1,53 @@
+{
+  "id": "slide-out-fwd",
+  "cat": "animation",
+  "name": "Slide out forward",
+  "desc": "The element comes toward the viewer and leaves, from the centre, an edge or a corner.",
+  "piece": "The element moves toward the camera, bigger and fading, over 0.5 s.",
+  "numbers": [
+    {
+      "v": "9 animations in the group",
+      "src": "Animista play/exits",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Category default 0.5 s, easeInQuad (the group's own default may differ)",
+      "src": "Animista play/exits data-options of the first animation",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animista slide-out-fwd",
+      "ref": "animista.net/play/exits"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "zoomz",
+      "mode": "out",
+      "ms": 500,
+      "amount": 150,
+      "dir": "center",
+      "fade": true
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "hard-cut"
+  ],
+  "clashes": {},
+  "variants": [
+    "slide-out-fwd-center",
+    "slide-out-fwd-top",
+    "slide-out-fwd-tr",
+    "slide-out-fwd-right",
+    "slide-out-fwd-br",
+    "slide-out-fwd-bottom",
+    "slide-out-fwd-bl",
+    "slide-out-fwd-left",
+    "slide-out-fwd-tl"
+  ]
+}

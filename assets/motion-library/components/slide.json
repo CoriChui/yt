@@ -1,0 +1,55 @@
+{
+  "id": "slide",
+  "cat": "animation",
+  "name": "Slide",
+  "desc": "The element moves sideways, up or down, or diagonally to a corner.",
+  "piece": "The element slides in from the left over 0.4 s.",
+  "numbers": [
+    {
+      "v": "8 animations in the group",
+      "src": "Animista play/basic",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Category default 0.4 s, easeOutSine (the group's own default may differ)",
+      "src": "Animista play/basic data-options of the first animation",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animista slide",
+      "ref": "animista.net/play/basic"
+    },
+    {
+      "label": "animate.css sliding",
+      "ref": "animate.style"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "slide",
+      "mode": "in",
+      "ms": 400,
+      "amount": 40,
+      "dir": "left"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "hold-still"
+  ],
+  "clashes": {},
+  "variants": [
+    "slide-top",
+    "slide-tr",
+    "slide-right",
+    "slide-br",
+    "slide-bottom",
+    "slide-bl",
+    "slide-left",
+    "slide-tl"
+  ]
+}

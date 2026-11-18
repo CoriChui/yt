@@ -1,0 +1,43 @@
+{
+  "id": "pan",
+  "cat": "camera",
+  "name": "Pan",
+  "desc": "The camera swivels left or right on a fixed point to follow something or reveal the next thing.",
+  "piece": "Smooth pan to the right over 3 seconds, ease-in-out, camera on a tripod.",
+  "numbers": [
+    {
+      "v": "name and use",
+      "src": "Runway camera terms (help.runwayml.com); StudioBinder camera movements",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Pan left and Pan right",
+      "ref": "Hailuo 01-Director command list"
+    },
+    {
+      "label": "Camera terms",
+      "ref": "help.runwayml.com Camera Terms"
+    }
+  ],
+  "preview": {
+    "kind": "camera",
+    "params": {
+      "move": "pan",
+      "seconds": 3,
+      "ease": "inout",
+      "amount": 20
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "35mm"
+  ],
+  "clashes": {},
+  "variants": [
+    "Pan left",
+    "Pan right"
+  ]
+}

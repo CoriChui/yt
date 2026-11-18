@@ -1,0 +1,47 @@
+{
+  "id": "emphasis-push",
+  "cat": "camera",
+  "name": "Emphasis push",
+  "desc": "A short, quick push on one word or beat to underline it.",
+  "piece": "Quick push to 105 percent over 0.4 to 0.8 s on the key word, ease-in-out.",
+  "numbers": [
+    {
+      "v": "scale 105 percent over 0.4 to 0.8 s",
+      "src": "research report camera starting values",
+      "tag": "UNVERIFIED"
+    },
+    {
+      "v": "push-ins only on about three peaks",
+      "src": "channel rule",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "stacked zooms look like ad editing",
+      "src": "Ben Marriott, This Animation Technique Works Every Time (ythBGTLjot8)",
+      "tag": "OPINION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Fast emphasis push",
+      "ref": "research report camera moves section"
+    }
+  ],
+  "preview": {
+    "kind": "camera",
+    "params": {
+      "move": "push",
+      "seconds": 0.6,
+      "ease": "inout",
+      "amount": 5
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Push-ins only on about three peaks per video. Stacked zooms look like ad editing.",
+  "goes": [
+    "impact-hit"
+  ],
+  "clashes": {
+    "dolly-in": "Two pushes on one beat. Pick one."
+  }
+}

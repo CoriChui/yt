@@ -1,0 +1,37 @@
+{
+  "id": "angle-dutch",
+  "cat": "camera",
+  "name": "Dutch angle",
+  "desc": "The horizon is tilted in the frame. It means something is off.",
+  "piece": "Dutch angle, the camera tilted so the horizon runs diagonally.",
+  "numbers": [
+    {
+      "v": "Dutch angle: disorientation",
+      "src": "StudioBinder, camera shot angles; Runway camera terms",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Camera shot angles",
+      "ref": "studiobinder.com/blog/types-of-camera-shot-angles-in-film"
+    },
+    {
+      "label": "Camera terms",
+      "ref": "help.runwayml.com Camera Terms"
+    }
+  ],
+  "preview": {
+    "kind": "shot",
+    "params": {
+      "size": "medium",
+      "angle": "dutch"
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "A tilted frame is a strong choice. It needs a cause in the story.",
+  "goes": [
+    "static-lock"
+  ],
+  "clashes": {}
+}

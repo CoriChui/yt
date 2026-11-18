@@ -1,0 +1,49 @@
+{
+  "id": "roll-out-blurred",
+  "cat": "animation",
+  "name": "Roll out blurred",
+  "desc": "A roll-out that blurs as it leaves.",
+  "piece": "The element rolls off to the right, blurring as it goes, over 0.5 s.",
+  "numbers": [
+    {
+      "v": "4 animations in the group",
+      "src": "Animista play/exits",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Category default 0.5 s, easeInQuad (the group's own default may differ)",
+      "src": "Animista play/exits data-options of the first animation",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animista roll-out-blurred",
+      "ref": "animista.net/play/exits"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "roll",
+      "mode": "out",
+      "ms": 500,
+      "amount": 360,
+      "dir": "right",
+      "fade": true,
+      "blur": true
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "hard-cut"
+  ],
+  "clashes": {},
+  "variants": [
+    "roll-out-blurred-left",
+    "roll-out-blurred-top",
+    "roll-out-blurred-right",
+    "roll-out-blurred-bottom"
+  ]
+}

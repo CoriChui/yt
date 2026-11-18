@@ -1,0 +1,48 @@
+{
+  "id": "flip-scale-2",
+  "cat": "animation",
+  "name": "Flip and scale on an edge",
+  "desc": "The flip and scale move, hinged on the top, right, bottom or left edge.",
+  "piece": "The element flips and changes size, hinged on its right edge, over 0.4 s.",
+  "numbers": [
+    {
+      "v": "4 animations in the group",
+      "src": "Animista play/basic",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Category default 0.4 s, easeOutSine (the group's own default may differ)",
+      "src": "Animista play/basic data-options of the first animation",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animista flip-scale-2",
+      "ref": "animista.net/play/basic"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "flip",
+      "mode": "in",
+      "ms": 400,
+      "amount": 180,
+      "axis": "y",
+      "dir": "right"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "hold-still"
+  ],
+  "clashes": {},
+  "variants": [
+    "flip-scale-2-hor-top",
+    "flip-scale-2-ver-right",
+    "flip-scale-2-hor-bottom",
+    "flip-scale-2-ver-left"
+  ]
+}

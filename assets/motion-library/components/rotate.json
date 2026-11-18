@@ -1,0 +1,64 @@
+{
+  "id": "rotate",
+  "cat": "animation",
+  "name": "Rotate",
+  "desc": "The element turns around its centre, an edge or a corner, or around a horizontal, vertical or diagonal axis.",
+  "piece": "The element rotates around its pivot over 0.4 s.",
+  "numbers": [
+    {
+      "v": "21 animations in the group",
+      "src": "Animista play/basic",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Category default 0.4 s, easeOutSine (the group's own default may differ)",
+      "src": "Animista play/basic data-options of the first animation",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animista rotate",
+      "ref": "animista.net/play/basic"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "rotate",
+      "mode": "in",
+      "ms": 400,
+      "amount": 180,
+      "dir": "center"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "hold-still"
+  ],
+  "clashes": {},
+  "variants": [
+    "rotate-center",
+    "rotate-top",
+    "rotate-tr",
+    "rotate-right",
+    "rotate-br",
+    "rotate-bottom",
+    "rotate-bl",
+    "rotate-left",
+    "rotate-tl",
+    "rotate-hor-center",
+    "rotate-hor-top",
+    "rotate-hor-bottom",
+    "rotate-vert-center",
+    "rotate-vert-left",
+    "rotate-vert-right",
+    "rotate-diagonal-1",
+    "rotate-diagonal-2",
+    "rotate-diagonal-tr",
+    "rotate-diagonal-br",
+    "rotate-diagonal-bl",
+    "rotate-diagonal-tl"
+  ]
+}

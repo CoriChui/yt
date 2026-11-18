@@ -1,0 +1,51 @@
+{
+  "id": "14mm-ultra-wide",
+  "cat": "lens",
+  "name": "14 mm ultra wide",
+  "desc": "A very wide view. It stretches space, pushes things away and exaggerates movement toward the camera.",
+  "piece": "14mm ultra-wide lens, deep space, strong perspective, edges stretched.",
+  "numbers": [
+    {
+      "v": "vertical field of view 81.2 degrees (full frame), 70.2 (three.js 16:9), 102.7 (9:16), 55.2 (2.39:1)",
+      "src": "research report field-of-view grid (arithmetic)",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "wide lenses expand space and exaggerate movement toward the camera",
+      "src": "StudioBinder, camera lenses explained",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "wide is under 35 mm; the page also says 14 to 35 mm",
+      "src": "StudioBinder, camera lenses explained",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Lens classes",
+      "ref": "studiobinder.com/blog/different-types-camera-lenses-explained"
+    },
+    {
+      "label": "Focal length",
+      "ref": "studiobinder.com/blog/focal-length-camera-lenses-explained"
+    }
+  ],
+  "preview": {
+    "kind": "focus",
+    "params": {
+      "from": 0.5,
+      "to": 0.5,
+      "blurPx": 0,
+      "seconds": 2
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "24mm-wide"
+  ],
+  "clashes": {
+    "135mm-compressed": "Wide and long lenses fight over how deep the space is."
+  }
+}

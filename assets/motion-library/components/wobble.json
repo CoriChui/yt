@@ -1,0 +1,48 @@
+{
+  "id": "wobble",
+  "cat": "animation",
+  "name": "Wobble",
+  "desc": "The element rocks side to side and settles, pivoting on the top or bottom edge or on the left or right side.",
+  "piece": "The element rocks side to side with a small tilt and settles.",
+  "numbers": [
+    {
+      "v": "4 animations in the group",
+      "src": "Animista play/attention",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Category default 0.3 s, linear, infinite (the group's own default may differ)",
+      "src": "Animista play/attention data-options of the first animation",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animista wobble",
+      "ref": "animista.net/play/attention"
+    },
+    {
+      "label": "animate.css wobble",
+      "ref": "animate.style"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "wobble",
+      "mode": "loop",
+      "ms": 1000,
+      "amount": 10
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Idle motion on a hold, which the channel bans. Use it as a short accent on a moving shot only.",
+  "goes": [],
+  "clashes": {},
+  "variants": [
+    "wobble-hor-bottom",
+    "wobble-hor-top",
+    "wobble-ver-left",
+    "wobble-ver-right"
+  ]
+}

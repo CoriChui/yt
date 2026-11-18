@@ -1,0 +1,27 @@
+{
+  "id": "snorricam",
+  "cat": "camera",
+  "name": "Snorricam",
+  "desc": "The camera is fixed to the subject, so the subject stays still and the world shakes around them.",
+  "piece": "Snorricam: camera locked to the subject's body, the background moves.",
+  "numbers": [],
+  "examples": [
+    {
+      "label": "SNORRICAM preset",
+      "ref": "higgsfield.ai/camera-controls"
+    }
+  ],
+  "preview": {
+    "kind": "camera",
+    "params": {
+      "move": "handheld",
+      "seconds": 3,
+      "ease": "linear",
+      "amount": 8
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "A camera move needs a cause (what became what) and counts against the video's transition budget.",
+  "goes": [],
+  "clashes": {}
+}

@@ -1,0 +1,46 @@
+{
+  "id": "pixel-bounce",
+  "cat": "animation",
+  "name": "Pixel bounce",
+  "desc": "A ball in pixel art rises in shrinking whole-pixel steps, then holds on the ground frame.",
+  "piece": "The sprite moves up 4, 3, 2, 1 pixels, then holds 300 ms on the ground frame. Whole pixels only.",
+  "numbers": [
+    {
+      "v": "up 4, 3, 2, 1 px then hold",
+      "src": "saint11, A Basic Aseprite Animation",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "300 ms hold on the ground frame",
+      "src": "saint11, A Basic Aseprite Animation",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "60 to 100 ms per frame for effects and action",
+      "src": "saint11 GIF headers",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Bounce ball lesson",
+      "ref": "saint11.art/pixel_art_articles/article3"
+    }
+  ],
+  "preview": {
+    "kind": "enter",
+    "params": {
+      "kind": "steps",
+      "ms": 600,
+      "steps": 4,
+      "from": 0
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "pixel-art",
+    "steps-ease"
+  ],
+  "clashes": {}
+}

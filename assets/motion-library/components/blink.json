@@ -1,0 +1,46 @@
+{
+  "id": "blink",
+  "cat": "animation",
+  "name": "Blink",
+  "desc": "The element blinks on and off in two rhythms.",
+  "piece": "The element blinks twice.",
+  "numbers": [
+    {
+      "v": "2 animations in the group",
+      "src": "Animista play/attention",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Category default 0.3 s, linear, infinite (the group's own default may differ)",
+      "src": "Animista play/attention data-options of the first animation",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animista blink",
+      "ref": "animista.net/play/attention"
+    },
+    {
+      "label": "animate.css flash",
+      "ref": "animate.style"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "blink",
+      "mode": "loop",
+      "ms": 800,
+      "amount": 1
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Flashing. Keep it under three flashes a second, and it is idle motion on a hold, which the channel bans.",
+  "goes": [],
+  "clashes": {},
+  "variants": [
+    "blink-1",
+    "blink-2"
+  ]
+}

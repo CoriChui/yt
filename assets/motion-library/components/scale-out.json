@@ -1,0 +1,63 @@
+{
+  "id": "scale-out",
+  "cat": "animation",
+  "name": "Scale out",
+  "desc": "The element shrinks away while it fades, toward the centre, an edge, a corner or one axis.",
+  "piece": "The element scales down and fades out over 0.5 s, ease-in.",
+  "numbers": [
+    {
+      "v": "15 animations in the group",
+      "src": "Animista play/exits",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Category default 0.5 s, easeInQuad (the group's own default may differ)",
+      "src": "Animista play/exits data-options of the first animation",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animista scale-out",
+      "ref": "animista.net/play/exits"
+    },
+    {
+      "label": "animate.css zooming",
+      "ref": "animate.style"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "scale",
+      "mode": "out",
+      "ms": 500,
+      "amount": 30,
+      "dir": "center",
+      "fade": true
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "hard-cut"
+  ],
+  "clashes": {},
+  "variants": [
+    "scale-out-center",
+    "scale-out-top",
+    "scale-out-tr",
+    "scale-out-right",
+    "scale-out-br",
+    "scale-out-bottom",
+    "scale-out-bl",
+    "scale-out-left",
+    "scale-out-tl",
+    "scale-out-horizontal",
+    "scale-out-hor-left",
+    "scale-out-hor-right",
+    "scale-out-vertical",
+    "scale-out-ver-top",
+    "scale-out-ver-bottom"
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "id": "pedestal-boom",
+  "cat": "camera",
+  "name": "Pedestal and boom",
+  "desc": "The camera rises or lowers straight up and down with no tilt. For reveals and endings.",
+  "piece": "Camera pedestals up smoothly over 3 seconds.",
+  "numbers": [
+    {
+      "v": "crane, boom, jib, pedestal: vertical moves for reveals and endings",
+      "src": "Runway camera terms (help.runwayml.com); StudioBinder camera movements",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Pedestal up and Pedestal down",
+      "ref": "Hailuo 01-Director command list"
+    },
+    {
+      "label": "Camera movements",
+      "ref": "studiobinder.com/blog/different-types-of-camera-movements-in-film"
+    }
+  ],
+  "preview": {
+    "kind": "camera",
+    "params": {
+      "move": "crane",
+      "seconds": 3,
+      "ease": "inout",
+      "amount": 10
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "24mm-wide"
+  ],
+  "clashes": {},
+  "variants": [
+    "Pedestal up",
+    "Pedestal down",
+    "Boom",
+    "Jib"
+  ]
+}

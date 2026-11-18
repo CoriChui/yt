@@ -1,0 +1,54 @@
+{
+  "id": "shadow-drop-2",
+  "cat": "animation",
+  "name": "Shadow drop, second set",
+  "desc": "A second set of drop shadows, with the same sides and corners as the first.",
+  "piece": "A deeper drop shadow grows behind the element toward the top right.",
+  "numbers": [
+    {
+      "v": "11 animations in the group",
+      "src": "Animista play/basic",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Category default 0.4 s, easeOutSine (the group's own default may differ)",
+      "src": "Animista play/basic data-options of the first animation",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animista shadow-drop-2",
+      "ref": "animista.net/play/basic"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "shadowdrop",
+      "mode": "loop",
+      "ms": 600,
+      "amount": 20,
+      "dir": "tr"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "hold-still"
+  ],
+  "clashes": {},
+  "variants": [
+    "shadow-drop-2-center",
+    "shadow-drop-2-top",
+    "shadow-drop-2-right",
+    "shadow-drop-2-bottom",
+    "shadow-drop-2-left",
+    "shadow-drop-2-lr",
+    "shadow-drop-2-tb",
+    "shadow-drop-2-tr",
+    "shadow-drop-2-br",
+    "shadow-drop-2-bl",
+    "shadow-drop-2-tl"
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "id": "high-three-quarter",
+  "cat": "camera",
+  "name": "High three-quarter, slow push",
+  "desc": "A high three-quarter camera on a narrow 24 degree lens, still shots that push in slowly. A written style rule.",
+  "piece": "High three-quarter camera, 24 degree lens, still shots that slowly push in.",
+  "numbers": [
+    {
+      "v": "24 degree lens",
+      "src": "Tensaikun, How I Use the agent for Video Editing and Animation (-x6ZjVTK8aI)",
+      "tag": "OPINION"
+    },
+    {
+      "v": "slow push-in on still shots",
+      "src": "Tensaikun (-x6ZjVTK8aI)",
+      "tag": "OPINION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Style skill example",
+      "ref": "Tensaikun (-x6ZjVTK8aI)"
+    }
+  ],
+  "preview": {
+    "kind": "camera",
+    "params": {
+      "move": "push",
+      "seconds": 6,
+      "ease": "inout",
+      "amount": 6
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "dolly-in"
+  ],
+  "clashes": {}
+}

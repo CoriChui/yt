@@ -1,0 +1,33 @@
+{
+  "id": "tada",
+  "cat": "animation",
+  "name": "Tada",
+  "desc": "A small shrink, then a grow with a quick left-right rock, then a settle. An announce-the-result move.",
+  "piece": "The element shrinks a little, grows and rocks left and right, then settles in 1 s.",
+  "numbers": [
+    {
+      "v": "default duration 1 s",
+      "src": "animate.style (animate.css), default duration 1 s",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "animate.css tada (attention seekers)",
+      "ref": "animate.style"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "tada",
+      "mode": "loop",
+      "ms": 1000,
+      "amount": 0
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "A bounce or wobble reads playful. Use it once, on the one element that earns it.",
+  "goes": [],
+  "clashes": {}
+}

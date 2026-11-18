@@ -1,0 +1,32 @@
+{
+  "id": "frame-within-frame",
+  "cat": "camera",
+  "name": "Frame within a frame",
+  "desc": "A door, window or screen edge frames the subject inside the picture.",
+  "piece": "The subject seen through a doorway, a frame inside the frame.",
+  "numbers": [
+    {
+      "v": "frame within frame is one of four composition terms",
+      "src": "Runway camera terms",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Camera terms",
+      "ref": "help.runwayml.com Camera Terms"
+    }
+  ],
+  "preview": {
+    "kind": "shot",
+    "params": {
+      "size": "medium",
+      "angle": "eye",
+      "guide": "frame"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [],
+  "clashes": {}
+}

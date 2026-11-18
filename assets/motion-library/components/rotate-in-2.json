@@ -1,0 +1,58 @@
+{
+  "id": "rotate-in-2",
+  "cat": "animation",
+  "name": "Rotate in, second set",
+  "desc": "A second turn-in set: clockwise or counter-clockwise, forward or back in depth, or from a corner.",
+  "piece": "The element turns clockwise into place from a corner and fades up over 0.5 s.",
+  "numbers": [
+    {
+      "v": "14 animations in the group",
+      "src": "Animista play/entrances",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Category default 0.5 s, easeOutQuad (the group's own default may differ)",
+      "src": "Animista play/entrances data-options of the first animation",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animista rotate-in-2",
+      "ref": "animista.net/play/entrances"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "rotate",
+      "mode": "in",
+      "ms": 500,
+      "amount": 120,
+      "dir": "tr",
+      "fade": true
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "hold-still"
+  ],
+  "clashes": {},
+  "variants": [
+    "rotate-in-2-cw",
+    "rotate-in-2-ccw",
+    "rotate-in-2-fwd-cw",
+    "rotate-in-2-fwd-ccw",
+    "rotate-in-2-bck-cw",
+    "rotate-in-2-bck-ccw",
+    "rotate-in-2-tr-cw",
+    "rotate-in-2-tr-ccw",
+    "rotate-in-2-br-cw",
+    "rotate-in-2-br-ccw",
+    "rotate-in-2-bl-cw",
+    "rotate-in-2-bl-ccw",
+    "rotate-in-2-tl-cw",
+    "rotate-in-2-tl-ccw"
+  ]
+}

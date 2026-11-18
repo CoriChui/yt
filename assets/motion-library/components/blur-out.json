@@ -1,0 +1,47 @@
+{
+  "id": "blur-out",
+  "cat": "type",
+  "name": "Blur out",
+  "desc": "The text blurs away, with or without a change of letter spacing.",
+  "piece": "The text dissolves into a blur over 0.7 s.",
+  "numbers": [
+    {
+      "v": "5 animations in the group",
+      "src": "Animista play/text",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Category default 0.7 s, easeOutCubic (the group's own default may differ)",
+      "src": "Animista play/text data-options of the first animation",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animista blur-out",
+      "ref": "animista.net/play/text"
+    }
+  ],
+  "preview": {
+    "kind": "type",
+    "params": {
+      "text": "BLUR",
+      "weight": 700,
+      "tracking": 0,
+      "reveal": "blur"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "big-grotesk"
+  ],
+  "clashes": {},
+  "variants": [
+    "text-blur-out",
+    "blur-out-contract",
+    "blur-out-contract-bck",
+    "blur-out-expand",
+    "blur-out-expand-fwd"
+  ]
+}

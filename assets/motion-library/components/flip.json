@@ -1,0 +1,59 @@
+{
+  "id": "flip",
+  "cat": "animation",
+  "name": "Flip",
+  "desc": "The element turns over on a horizontal, vertical or diagonal axis, as if it had a back side.",
+  "piece": "The element flips over on its horizontal axis over 0.4 s.",
+  "numbers": [
+    {
+      "v": "16 animations in the group",
+      "src": "Animista play/basic",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Category default 0.4 s, easeOutSine (the group's own default may differ)",
+      "src": "Animista play/basic data-options of the first animation",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animista flip",
+      "ref": "animista.net/play/basic"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "flip",
+      "mode": "in",
+      "ms": 400,
+      "amount": 180,
+      "axis": "x"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "hold-still"
+  ],
+  "clashes": {},
+  "variants": [
+    "flip-horizontal-bottom",
+    "flip-horizontal-top",
+    "flip-horizontal-bck",
+    "flip-horizontal-fwd",
+    "flip-vertical-right",
+    "flip-vertical-left",
+    "flip-vertical-bck",
+    "flip-vertical-fwd",
+    "flip-diagonal-1-tr",
+    "flip-diagonal-1-bl",
+    "flip-diagonal-1-bck",
+    "flip-diagonal-1-fwd",
+    "flip-diagonal-2-br",
+    "flip-diagonal-2-tl",
+    "flip-diagonal-2-bck",
+    "flip-diagonal-2-fwd"
+  ]
+}

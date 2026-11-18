@@ -1,0 +1,37 @@
+{
+  "id": "rule-of-thirds",
+  "cat": "camera",
+  "name": "Rule of thirds",
+  "desc": "A 3 by 3 grid. Put the subject on a line or a crossing. A golden guideline, not a real rule.",
+  "piece": "Subject placed on the left third line, 3 by 3 grid.",
+  "numbers": [
+    {
+      "v": "at 1920 by 1080 the lines sit at x = 640 and 1280, y = 360 and 720",
+      "src": "arithmetic from the 3 by 3 grid",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "\"a golden guideline, not a real rule\"",
+      "src": "StudioBinder, rule of thirds",
+      "tag": "OPINION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Rule of thirds",
+      "ref": "studiobinder.com/blog/what-is-the-rule-of-thirds"
+    }
+  ],
+  "preview": {
+    "kind": "shot",
+    "params": {
+      "size": "medium",
+      "angle": "eye",
+      "guide": "thirds"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [],
+  "clashes": {}
+}

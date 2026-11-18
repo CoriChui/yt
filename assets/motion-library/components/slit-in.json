@@ -1,0 +1,47 @@
+{
+  "id": "slit-in",
+  "cat": "animation",
+  "name": "Slit in",
+  "desc": "The element opens from a thin line, vertical, horizontal or diagonal, to its full shape.",
+  "piece": "The element opens from a thin vertical line to full size over 0.5 s.",
+  "numbers": [
+    {
+      "v": "4 animations in the group",
+      "src": "Animista play/entrances",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Category default 0.5 s, easeOutQuad (the group's own default may differ)",
+      "src": "Animista play/entrances data-options of the first animation",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animista slit-in",
+      "ref": "animista.net/play/entrances"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "slit",
+      "mode": "in",
+      "ms": 500,
+      "amount": 100,
+      "axis": "x"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "hold-still"
+  ],
+  "clashes": {},
+  "variants": [
+    "slit-in-vertical",
+    "slit-in-horizontal",
+    "slit-in-diagonal-1",
+    "slit-in-diagonal-2"
+  ]
+}

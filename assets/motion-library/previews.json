@@ -43,9 +43,9 @@
       }
     },
     "transition": {
-      "draw": "Two plain frames, A then B, with the cut drawn between them over `frames` frames at 24 fps. cut and flash are instant. carry moves one shape along an arc from A into B. morph grows a small box into the whole frame.",
+      "draw": "Two plain frames, A then B, with the cut drawn between them over `frames` frames at 24 fps. cut and flash are instant. carry moves one shape along an arc from A into B. morph grows a small box into the whole frame. push slides B in and pushes A out. flood fills the frame with a flat colour from the left, then drains it to the right to show B. grid opens B tile by tile across a grid. flip turns the frame on its vertical axis. glitch jumps horizontal slices sideways between A and B. leak sweeps a warm light across a dissolve.",
       "params": {
-        "kind": { "type": "enum", "values": ["cut", "dissolve", "dip", "wipe", "iris", "match", "zoom", "flash", "carry", "morph"] },
+        "kind": { "type": "enum", "values": ["cut", "dissolve", "dip", "wipe", "iris", "match", "zoom", "flash", "carry", "morph", "push", "flood", "grid", "flip", "glitch", "leak"] },
         "frames": { "type": "int", "min": 1, "max": 120 }
       }
     },
@@ -58,6 +58,27 @@
         "overshoot": { "type": "number", "min": 0, "max": 30, "optional": true },
         "steps": { "type": "int", "min": 2, "max": 24, "optional": true },
         "count": { "type": "int", "min": 2, "max": 8, "optional": true }
+      }
+    },
+    "motion": {
+      "draw": "One card makes a named move, then holds. mode: in arrives at rest, out leaves from rest, loop runs the move in place and ends at rest. ms is the length of the move. amount depends on the move: degrees for rotate, swirl, flip, swing, roll, tilt, jackbox, jello, lightspeed (skew) and wobble (px); the start scale in percent for scale, zoomz and puff (and the end scale in percent for a loop of scale, such as a press at 97); percent of the frame for slide and bounce; px for shadow moves, vibrate and wobble; percent growth for kenburns; the number of colours for colorchange. dir picks the pivot or the side the move comes from (center, top, tr, right, br, bottom, bl, left, tl). axis picks the flip or slit axis (x, y or d for diagonal). fade adds an opacity rise; blur adds a motion blur. Moves: scale, rotate, swirl (rotate and scale), flip, swing, slide, zoomz (scale as if moving in depth), roll (slide and rotate), elliptic (slide on a curve), bounce, tilt (skew in), slit (opens from a line), puff (grows and blurs), back (slides in small, then grows), lightspeed (skewed fast slide), jackbox (pops up and rocks), anticipate (a small step back, then the move), wobble, jello, vibrate, flicker, blink, shadowdrop, shadowpop, shadowinset, squash (a hop with squash and stretch), rubber, tada, hinge (swings on a corner and falls), kenburns (slow zoom on a picture), bgpan (a pattern pans) and colorchange (the backdrop steps through colours).",
+      "params": {
+        "move": { "type": "enum", "values": ["scale", "rotate", "swirl", "flip", "swing", "slide", "zoomz", "roll", "elliptic", "bounce", "tilt", "slit", "puff", "back", "lightspeed", "jackbox", "anticipate", "wobble", "jello", "vibrate", "flicker", "blink", "shadowdrop", "shadowpop", "shadowinset", "squash", "rubber", "tada", "hinge", "kenburns", "bgpan", "colorchange"] },
+        "mode": { "type": "enum", "values": ["in", "out", "loop"] },
+        "ms": { "type": "int", "min": 50, "max": 8000 },
+        "amount": { "type": "number", "min": 0, "max": 720, "note": "see the move" },
+        "dir": { "type": "enum", "values": ["center", "top", "tr", "right", "br", "bottom", "bl", "left", "tl"], "optional": true },
+        "axis": { "type": "enum", "values": ["x", "y", "d"], "optional": true },
+        "fade": { "type": "bool", "optional": true },
+        "blur": { "type": "bool", "optional": true }
+      }
+    },
+    "shot": {
+      "draw": "A small scene with one figure, framed at a named shot size, from a named angle, with an optional composition guide drawn over it. size runs from establishing (the figure is tiny in a big place) to extreme-close (a part of the face fills the frame). angle: eye, low (looking up, horizon low), high (looking down, horizon high), dutch (the whole frame tilted), overhead (straight down), ground (camera on the floor) and shoulder (over the shoulder of a second figure). guide: none, thirds (a 3 by 3 grid), center, symmetry (a mirror line), frame (a frame inside the frame), lines (lines that lead to a point) or space (the figure small to one side with empty room). Static; the frame breathes slightly while it plays.",
+      "params": {
+        "size": { "type": "enum", "values": ["establishing", "extreme-wide", "wide", "full", "medium-wide", "cowboy", "medium", "medium-close", "close", "extreme-close"] },
+        "angle": { "type": "enum", "values": ["eye", "low", "high", "dutch", "overhead", "ground", "shoulder"], "optional": true },
+        "guide": { "type": "enum", "values": ["none", "thirds", "center", "symmetry", "frame", "lines", "space"], "optional": true }
       }
     },
     "grade": {

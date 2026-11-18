@@ -42,5 +42,8 @@
   "goes": [
     "spring-pop"
   ],
-  "clashes": {}
+  "clashes": {},
+  "tags": [
+    "screen"
+  ]
 }

@@ -28,6 +28,10 @@
     {
       "label": "Arc reveal",
       "ref": "StudioBinder"
+    },
+    {
+      "label": "ARC, 360 ORBIT, LAZY SUSAN presets",
+      "ref": "higgsfield.ai/camera-controls"
     }
   ],
   "preview": {
@@ -45,5 +49,11 @@
     "85mm-portrait",
     "shallow-dof"
   ],
-  "clashes": {}
+  "clashes": {},
+  "variants": [
+    "Arc left",
+    "Arc right",
+    "360 orbit",
+    "Lazy susan"
+  ]
 }

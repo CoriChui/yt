@@ -1,0 +1,49 @@
+{
+  "id": "bounce-out",
+  "cat": "animation",
+  "name": "Bounce out",
+  "desc": "The element bounces and leaves toward an edge or forward and back in depth.",
+  "piece": "The element bounces off the top over 0.5 s.",
+  "numbers": [
+    {
+      "v": "6 animations in the group",
+      "src": "Animista play/exits",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Category default 0.5 s, easeInQuad (the group's own default may differ)",
+      "src": "Animista play/exits data-options of the first animation",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animista bounce-out",
+      "ref": "animista.net/play/exits"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "bounce",
+      "mode": "out",
+      "ms": 900,
+      "amount": 80,
+      "dir": "top"
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "A bounce reads playful. Use it once, on the one element that earns it.",
+  "goes": [
+    "hard-cut"
+  ],
+  "clashes": {},
+  "variants": [
+    "bounce-out-top",
+    "bounce-out-right",
+    "bounce-out-bottom",
+    "bounce-out-left",
+    "bounce-out-bck",
+    "bounce-out-fwd"
+  ]
+}

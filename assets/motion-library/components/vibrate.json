@@ -1,0 +1,43 @@
+{
+  "id": "vibrate",
+  "cat": "animation",
+  "name": "Vibrate",
+  "desc": "A fast small shudder in place, in three strengths.",
+  "piece": "The element vibrates a few pixels at 30 steps a second for 0.3 s.",
+  "numbers": [
+    {
+      "v": "3 animations in the group",
+      "src": "Animista play/attention",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Category default 0.3 s, linear, infinite (the group's own default may differ)",
+      "src": "Animista play/attention data-options of the first animation",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animista vibrate",
+      "ref": "animista.net/play/attention"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "vibrate",
+      "mode": "loop",
+      "ms": 300,
+      "amount": 3
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Idle motion on a hold, which the channel bans. Use it as a short accent on a moving shot only.",
+  "goes": [],
+  "clashes": {},
+  "variants": [
+    "vibrate-1",
+    "vibrate-2",
+    "vibrate-3"
+  ]
+}

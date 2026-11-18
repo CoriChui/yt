@@ -1,0 +1,27 @@
+{
+  "id": "fpv-drone",
+  "cat": "camera",
+  "name": "FPV drone",
+  "desc": "A fast flying move that dives and weaves through the space, first person.",
+  "piece": "FPV drone shot, fast flight through the scene.",
+  "numbers": [],
+  "examples": [
+    {
+      "label": "FPV DRONE preset",
+      "ref": "higgsfield.ai/camera-controls"
+    }
+  ],
+  "preview": {
+    "kind": "camera",
+    "params": {
+      "move": "crane",
+      "seconds": 2,
+      "ease": "inout",
+      "amount": 35
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "A camera move needs a cause (what became what) and counts against the video's transition budget.",
+  "goes": [],
+  "clashes": {}
+}

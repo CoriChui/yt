@@ -1,0 +1,37 @@
+{
+  "id": "angle-over-shoulder",
+  "cat": "camera",
+  "name": "Over the shoulder",
+  "desc": "The camera sits behind one person and looks past their shoulder at another. Common in talk scenes.",
+  "piece": "Over-the-shoulder shot, the foreground shoulder soft and dark.",
+  "numbers": [
+    {
+      "v": "over the shoulder (Runway camera terms)",
+      "src": "StudioBinder, camera shot angles; Runway camera terms",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Camera shot angles",
+      "ref": "studiobinder.com/blog/types-of-camera-shot-angles-in-film"
+    },
+    {
+      "label": "Camera terms",
+      "ref": "help.runwayml.com Camera Terms"
+    }
+  ],
+  "preview": {
+    "kind": "shot",
+    "params": {
+      "size": "medium",
+      "angle": "shoulder"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "static-lock"
+  ],
+  "clashes": {}
+}

@@ -1,0 +1,52 @@
+{
+  "id": "swing-out",
+  "cat": "animation",
+  "name": "Swing out",
+  "desc": "The element swings away from the top, right, bottom or left, forward or back.",
+  "piece": "The element swings away from its top edge over 0.5 s.",
+  "numbers": [
+    {
+      "v": "8 animations in the group",
+      "src": "Animista play/exits",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Category default 0.5 s, easeInQuad (the group's own default may differ)",
+      "src": "Animista play/exits data-options of the first animation",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animista swing-out",
+      "ref": "animista.net/play/exits"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "swing",
+      "mode": "out",
+      "ms": 900,
+      "amount": 70,
+      "dir": "top",
+      "fade": true
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "hard-cut"
+  ],
+  "clashes": {},
+  "variants": [
+    "swing-out-top-bck",
+    "swing-out-top-fwd",
+    "swing-out-right-bck",
+    "swing-out-right-fwd",
+    "swing-out-bottom-bck",
+    "swing-out-bottom-fwd",
+    "swing-out-left-bck",
+    "swing-out-left-fwd"
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "id": "slide-out-blurred",
+  "cat": "animation",
+  "name": "Slide out blurred",
+  "desc": "A slide-out that blurs as it leaves, toward an edge or a corner.",
+  "piece": "The element slides off to the top, blurring as it goes, over 0.5 s.",
+  "numbers": [
+    {
+      "v": "8 animations in the group",
+      "src": "Animista play/exits",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Category default 0.5 s, easeInQuad (the group's own default may differ)",
+      "src": "Animista play/exits data-options of the first animation",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animista slide-out-blurred",
+      "ref": "animista.net/play/exits"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "slide",
+      "mode": "out",
+      "ms": 500,
+      "amount": 50,
+      "dir": "top",
+      "fade": true,
+      "blur": true
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "hard-cut"
+  ],
+  "clashes": {},
+  "variants": [
+    "slide-out-blurred-top",
+    "slide-out-blurred-tr",
+    "slide-out-blurred-right",
+    "slide-out-blurred-br",
+    "slide-out-blurred-bottom",
+    "slide-out-blurred-bl",
+    "slide-out-blurred-left",
+    "slide-out-blurred-tl"
+  ]
+}

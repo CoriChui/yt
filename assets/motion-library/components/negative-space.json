@@ -1,0 +1,32 @@
+{
+  "id": "negative-space",
+  "cat": "camera",
+  "name": "Negative space",
+  "desc": "The subject is small and to one side, and the empty room around it carries the mood.",
+  "piece": "The subject small to one side, lots of empty negative space.",
+  "numbers": [
+    {
+      "v": "negative space is one of four composition terms",
+      "src": "Runway camera terms",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Camera terms",
+      "ref": "help.runwayml.com Camera Terms"
+    }
+  ],
+  "preview": {
+    "kind": "shot",
+    "params": {
+      "size": "medium",
+      "angle": "eye",
+      "guide": "space"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [],
+  "clashes": {}
+}

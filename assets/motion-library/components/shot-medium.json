@@ -1,0 +1,42 @@
+{
+  "id": "shot-medium",
+  "cat": "camera",
+  "name": "Medium shot",
+  "desc": "The subject from the waist up. For graphics, shot size is the zoom level of the same layer stack.",
+  "piece": "Medium shot, the subject framed from the waist up.",
+  "numbers": [
+    {
+      "v": "body crop: waist up",
+      "src": "StudioBinder, shot sizes",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "for graphics, shot size equals zoom level of the same layer stack",
+      "src": "research report (inference)",
+      "tag": "OPINION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Ten shot sizes",
+      "ref": "studiobinder.com/blog/types-of-camera-shots-sizes-in-film"
+    },
+    {
+      "label": "Shot size terms",
+      "ref": "help.runwayml.com Camera Terms"
+    }
+  ],
+  "preview": {
+    "kind": "shot",
+    "params": {
+      "size": "medium",
+      "angle": "eye"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "static-lock"
+  ],
+  "clashes": {}
+}

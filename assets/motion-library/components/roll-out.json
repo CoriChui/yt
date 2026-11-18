@@ -1,0 +1,52 @@
+{
+  "id": "roll-out",
+  "cat": "animation",
+  "name": "Roll out",
+  "desc": "The element rolls off toward the left, top, right or bottom like a wheel.",
+  "piece": "The element rolls off to the right, turning as it goes, over 0.5 s.",
+  "numbers": [
+    {
+      "v": "4 animations in the group",
+      "src": "Animista play/exits",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Category default 0.5 s, easeInQuad (the group's own default may differ)",
+      "src": "Animista play/exits data-options of the first animation",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animista roll-out",
+      "ref": "animista.net/play/exits"
+    },
+    {
+      "label": "animate.css specials (rollIn, rollOut)",
+      "ref": "animate.style"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "roll",
+      "mode": "out",
+      "ms": 500,
+      "amount": 360,
+      "dir": "right",
+      "fade": true
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "hard-cut"
+  ],
+  "clashes": {},
+  "variants": [
+    "roll-out-left",
+    "roll-out-top",
+    "roll-out-right",
+    "roll-out-bottom"
+  ]
+}

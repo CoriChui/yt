@@ -1,0 +1,37 @@
+{
+  "id": "obari-punch",
+  "cat": "animation",
+  "name": "Obari punch",
+  "desc": "A set-pose punch driven toward the camera, big and close.",
+  "piece": "The fist drives toward the camera and grows large in the frame in a few frames.",
+  "numbers": [
+    {
+      "v": "194 posts tagged obari_punch",
+      "src": "Sakugabooru tag list",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Obari punch",
+      "ref": "sakugabooru.com wiki"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "zoomz",
+      "mode": "in",
+      "ms": 250,
+      "amount": 30,
+      "dir": "center"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "impact-frame",
+    "smear-frame"
+  ],
+  "clashes": {}
+}

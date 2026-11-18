@@ -513,7 +513,7 @@ KINDS.transition = {
       return
     }
     let from = A, to = B, q
-    if (still) q = p.kind === 'iris' || p.kind === 'dip' ? 0.3 : 0.5
+    if (still) q = p.kind === 'iris' || p.kind === 'dip' || p.kind === 'flood' ? 0.3 : 0.5
     else {
       const ph = t % (2 * half)
       if (ph >= half) [from, to] = [B, A]
@@ -641,6 +641,88 @@ KINDS.transition = {
           B()
           ctx.globalAlpha = 1
         }
+        break
+      }
+      case 'push': {
+        // B pushes A out of the frame
+        ctx.save()
+        ctx.translate(-e * W, 0)
+        from()
+        ctx.restore()
+        ctx.save()
+        ctx.translate((1 - e) * W, 0)
+        to()
+        ctx.restore()
+        break
+      }
+      case 'flood': {
+        // a flat colour fills the frame from the left, then drains away to the right, leaving B
+        ;(q < 0.5 ? from : to)()
+        ctx.fillStyle = C.red
+        if (q < 0.5) ctx.fillRect(0, 0, W * out(q * 2), H)
+        else {
+          const x = W * out((q - 0.5) * 2)
+          ctx.fillRect(x, 0, W - x, H)
+        }
+        break
+      }
+      case 'grid': {
+        // B opens tile by tile across a grid, the tiles starting a frame or two apart
+        from()
+        const cols = 6, rows = 4, tw = W / cols, th = H / rows
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const lq = clamp((q - ((c + r) / (cols + rows - 2)) * 0.6) / 0.4)
+            if (lq <= 0) continue
+            ctx.save()
+            ctx.beginPath()
+            ctx.rect(c * tw + (tw * (1 - lq)) / 2, r * th + (th * (1 - lq)) / 2, tw * lq, th * lq)
+            ctx.clip()
+            to()
+            ctx.restore()
+          }
+        }
+        break
+      }
+      case 'flip': {
+        // the frame turns on its vertical axis and the back side is B
+        ctx.fillStyle = C.mid
+        ctx.fillRect(0, 0, W, H)
+        ctx.save()
+        ctx.translate(W / 2, H / 2)
+        ctx.scale(Math.max(0.02, Math.abs(Math.cos(e * Math.PI))), 1)
+        ctx.translate(-W / 2, -H / 2)
+        ;(e < 0.5 ? from : to)()
+        ctx.restore()
+        break
+      }
+      case 'glitch': {
+        // horizontal slices jump sideways and flip between A and B
+        const r = rng(`glitch${Math.floor(q * 12)}`)
+        const n = 10, amp = Math.sin(q * Math.PI) * W * 0.2
+        for (let i = 0; i < n; i++) {
+          ctx.save()
+          ctx.beginPath()
+          ctx.rect(0, (i * H) / n, W, H / n + 1)
+          ctx.clip()
+          ctx.translate((r() - 0.5) * 2 * amp, 0)
+          ;(q + (r() - 0.5) * 0.5 > 0.5 ? to : from)()
+          ctx.restore()
+        }
+        break
+      }
+      case 'leak': {
+        // a warm light sweeps across while A dissolves to B
+        from()
+        ctx.globalAlpha = e
+        to()
+        ctx.globalAlpha = 1
+        const a = Math.sin(q * Math.PI), cx = W * (0.15 + 0.7 * q), cy = H * 0.3
+        const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, W * 0.75)
+        g.addColorStop(0, `rgba(255,170,70,${0.95 * a})`)
+        g.addColorStop(1, 'rgba(255,90,40,0)')
+        ctx.fillStyle = g
+        ctx.fillRect(0, 0, W, H)
         break
       }
       default:
@@ -785,6 +867,504 @@ KINDS.enter = {
       default:
         card(ctx, bx, by, bw, bh, k)
     }
+  },
+}
+
+/* motion: one card makes a named move (rotate, flip, swing, slide, bounce, wobble, shadow, ken burns and so on). */
+const DIRS = { center: [0, 0], top: [0, -1], tr: [1, -1], right: [1, 0], br: [1, 1], bottom: [0, 1], bl: [-1, 1], left: [-1, 0], tl: [-1, -1] }
+// moves that ease the arrival themselves (the rest are run through an ease-out going in, an ease-in going out)
+const OWN_TIMING = new Set(['swing', 'bounce', 'wobble', 'jello', 'vibrate', 'flicker', 'blink', 'shadowdrop', 'shadowpop', 'shadowinset', 'squash', 'rubber', 'tada', 'hinge', 'kenburns', 'bgpan', 'colorchange', 'lightspeed', 'jackbox', 'back', 'anticipate'])
+const BACKGROUND = new Set(['kenburns', 'bgpan', 'colorchange'])
+function bounceOut(x) {
+  const n = 7.5625, d = 2.75
+  if (x < 1 / d) return n * x * x
+  if (x < 2 / d) return n * (x -= 1.5 / d) * x + 0.75
+  if (x < 2.5 / d) return n * (x -= 2.25 / d) * x + 0.9375
+  return n * (x -= 2.625 / d) * x + 0.984375
+}
+function keys(p, ks) {
+  // ks: [[at, value], ...] sorted by at
+  if (p <= ks[0][0]) return ks[0][1]
+  for (let i = 1; i < ks.length; i++) {
+    if (p <= ks[i][0]) return lerp(ks[i - 1][1], ks[i][1], (p - ks[i - 1][0]) / (ks[i][0] - ks[i - 1][0]))
+  }
+  return ks[ks.length - 1][1]
+}
+// The pose of the card when the move is `p` of the way through (1 is at rest for in and out, a phase 0 to 1 for loops).
+function motionPose(m, p, o, W, H, loop) {
+  const bw = W * 0.36, bh = H * 0.44
+  const [vx, vy] = DIRS[o.dir ?? 'center']
+  const n = Math.hypot(vx, vy) || 1
+  const ux = vx / n, uy = vy / n
+  const a = o.amount
+  const f = o.fade ? clamp(p * 1.6) : 1
+  const pose = { dx: 0, dy: 0, sx: 1, sy: 1, rot: 0, skx: 0, sky: 0, alpha: 1, blur: 0, px: (vx * bw) / 2, py: (vy * bh) / 2, sh: null }
+  switch (m) {
+    case 'scale':
+      if (loop) pose.sx = pose.sy = 1 - (1 - a / 100) * Math.sin(p * Math.PI)
+      else {
+        pose.sx = pose.sy = lerp(a / 100, 1, p)
+        pose.alpha = f
+      }
+      break
+    case 'rotate':
+      pose.rot = (1 - p) * a
+      pose.alpha = f
+      break
+    case 'swirl': {
+      pose.px = pose.py = 0
+      pose.rot = (1 - p) * a
+      const s = lerp(0.25, 1, p)
+      pose.sx = pose.sy = s
+      pose.dx = ux * (1 - p) * W * 0.22
+      pose.dy = uy * (1 - p) * H * 0.22
+      pose.alpha = f
+      break
+    }
+    case 'flip': {
+      const phi = ((1 - p) * a * Math.PI) / 180
+      const c = Math.cos(phi)
+      if (o.axis === 'y') pose.sx = c
+      else if (o.axis === 'd') {
+        pose.sx = c
+        pose.skx = (1 - p) * 18
+      } else pose.sy = c
+      pose.alpha = f
+      break
+    }
+    case 'swing':
+      pose.rot = a * Math.cos(p * Math.PI * 3) * (1 - p)
+      pose.alpha = f
+      break
+    case 'slide':
+      pose.px = pose.py = 0
+      pose.dx = ux * (1 - p) * W * (a / 100)
+      pose.dy = uy * (1 - p) * H * (a / 100) * 1.4
+      pose.alpha = f
+      if (o.blur) pose.blur = (1 - p) * 7
+      break
+    case 'zoomz':
+      pose.px = pose.py = 0
+      pose.sx = pose.sy = lerp(a / 100, 1, p)
+      pose.dx = ux * (1 - p) * W * 0.12
+      pose.dy = uy * (1 - p) * H * 0.12
+      pose.alpha = f
+      break
+    case 'roll':
+      pose.px = pose.py = 0
+      pose.dx = ux * (1 - p) * W * 0.5
+      pose.dy = uy * (1 - p) * H * 0.55
+      pose.rot = (1 - p) * a * (ux !== 0 ? Math.sign(ux) : Math.sign(-uy))
+      pose.alpha = f
+      if (o.blur) pose.blur = (1 - p) * 6
+      break
+    case 'elliptic':
+      pose.px = pose.py = 0
+      pose.dx = ux * (1 - p) * W * 0.4 - uy * Math.sin((1 - p) * Math.PI) * W * 0.16
+      pose.dy = uy * (1 - p) * H * 0.5 + ux * Math.sin((1 - p) * Math.PI) * H * 0.2
+      pose.alpha = f
+      break
+    case 'bounce': {
+      const e = bounceOut(p)
+      pose.px = pose.py = 0
+      if (vx === 0 && vy === 0) pose.sx = pose.sy = 1 + (1 - e) * (a / 100)
+      else {
+        pose.dx = ux * (1 - e) * W * (a / 100)
+        pose.dy = uy * (1 - e) * H * (a / 100) * 1.3
+      }
+      pose.alpha = clamp(p * 5)
+      break
+    }
+    case 'tilt':
+      pose.px = pose.py = 0
+      pose.skx = (1 - p) * a
+      pose.dx = ux * (1 - p) * W * 0.3
+      pose.dy = uy * (1 - p) * H * 0.3
+      pose.alpha = f
+      break
+    case 'slit': {
+      const t1 = clamp(p * 2), t2 = clamp(p * 2 - 1)
+      pose.px = pose.py = 0
+      if (o.axis === 'y') {
+        pose.sy = 0.03 + 0.97 * t1
+        pose.sx = 0.03 + 0.97 * t2
+      } else {
+        pose.sx = 0.03 + 0.97 * t1
+        pose.sy = 0.03 + 0.97 * t2
+      }
+      break
+    }
+    case 'puff':
+      pose.px = pose.py = 0
+      pose.sx = pose.sy = lerp(a / 100, 1, p)
+      pose.blur = (1 - p) * 8
+      pose.alpha = clamp(p * 2)
+      break
+    case 'back': {
+      const t = clamp(p / 0.6)
+      pose.px = pose.py = 0
+      pose.dx = ux * (1 - t) * W * 0.6
+      pose.dy = uy * (1 - t) * H * 0.9
+      pose.sx = pose.sy = p < 0.6 ? 0.7 : lerp(0.7, 1, (p - 0.6) / 0.4)
+      pose.alpha = lerp(0.7, 1, p)
+      break
+    }
+    case 'lightspeed':
+      pose.px = pose.py = 0
+      pose.dx = ux * (1 - p) * W * 0.6
+      pose.skx = a * keys(p, [[0, -1], [0.6, 0.66], [0.8, -0.17], [1, 0]])
+      pose.alpha = clamp(p * 3)
+      break
+    case 'jackbox': {
+      pose.px = 0
+      pose.py = bh / 2
+      pose.sx = pose.sy = lerp(0.1, 1, clamp(p / 0.5))
+      pose.rot = a * keys(p, [[0, 1], [0.5, -0.33], [0.7, 0.1], [0.85, -0.1], [1, 0]])
+      pose.alpha = clamp(p * 6)
+      break
+    }
+    case 'anticipate': {
+      pose.px = pose.py = 0
+      const start = -W * 0.3
+      pose.dx = p < 0.2 ? start - W * 0.05 * Math.sin((p / 0.2) * Math.PI * 0.5) : lerp(start - W * 0.05, 0, out((p - 0.2) / 0.8))
+      break
+    }
+    case 'wobble':
+      pose.dx = a * Math.sin(p * Math.PI * 6) * (1 - p)
+      pose.rot = 0.5 * a * Math.sin(p * Math.PI * 6) * (1 - p)
+      break
+    case 'jello':
+      pose.px = pose.py = 0
+      pose.skx = a * Math.sin(p * Math.PI * 6) * (1 - p)
+      pose.sky = 0.5 * pose.skx
+      break
+    case 'vibrate': {
+      const r = rng(`v${Math.floor(p * 30)}`)
+      pose.px = pose.py = 0
+      pose.dx = (r() - 0.5) * 2 * a
+      pose.dy = (r() - 0.5) * 1.2 * a
+      break
+    }
+    case 'flicker': {
+      const r = rng(`f${Math.floor(p * 14)}`)
+      pose.alpha = r() > 0.45 ? 1 : 0.15
+      if (p > 0.92) pose.alpha = 1
+      break
+    }
+    case 'blink':
+      pose.alpha = Math.floor(p * 4) % 2 === 0 || p > 0.99 ? 1 : 0.08
+      break
+    case 'shadowdrop':
+    case 'shadowpop': {
+      const k = Math.sin(p * Math.PI)
+      pose.sh = { x: ux * a * k * 0.5, y: uy * a * k * 0.5 + (vx === 0 && vy === 0 ? a * k * 0.25 : 0), b: a * 1.4 * k, solid: m === 'shadowpop' }
+      if (m === 'shadowpop') {
+        pose.dx = -ux * a * k * 0.3
+        pose.dy = -uy * a * k * 0.3
+      }
+      break
+    }
+    case 'shadowinset':
+      pose.inset = { k: Math.sin(p * Math.PI), ux, uy }
+      break
+    case 'squash': {
+      const s = Math.max(0, 1 - Math.min(p, 1 - p) / 0.15) // squashed as it lands, stretched a little in the air
+      pose.px = 0
+      pose.py = bh / 2
+      pose.sy = 1 - 0.3 * s + 0.08 * Math.sin(p * Math.PI)
+      pose.sx = 1 / pose.sy
+      pose.dy = -Math.sin(p * Math.PI) * H * 0.14
+      break
+    }
+    case 'rubber': {
+      pose.sx = keys(p, [[0, 1], [0.3, 1.25], [0.4, 0.75], [0.5, 1.15], [0.65, 0.95], [0.75, 1.05], [1, 1]])
+      pose.sy = keys(p, [[0, 1], [0.3, 0.75], [0.4, 1.25], [0.5, 0.85], [0.65, 1.05], [0.75, 0.95], [1, 1]])
+      break
+    }
+    case 'tada': {
+      const s = keys(p, [[0, 1], [0.1, 0.9], [0.2, 1.1], [0.9, 1.1], [1, 1]])
+      pose.sx = pose.sy = s
+      if (p > 0.1 && p < 0.9) pose.rot = (Math.floor((p - 0.1) / 0.1) % 2 ? -1 : 1) * 3 * (p > 0.2 ? 1 : 0.5)
+      break
+    }
+    case 'hinge': {
+      pose.px = -bw / 2
+      pose.py = -bh / 2
+      pose.rot = keys(p, [[0, 0], [0.2, 80], [0.4, 60], [0.6, 80], [0.8, 60], [1, 60]])
+      if (p > 0.8) {
+        pose.dy = ((p - 0.8) / 0.2) * H * 0.6
+        pose.alpha = 1 - (p - 0.8) / 0.2
+      }
+      break
+    }
+    default:
+      break
+  }
+  return pose
+}
+function motionCard(ctx, W, H, k, po) {
+  const bw = W * 0.36, bh = H * 0.44
+  ctx.save()
+  ctx.translate(W / 2 + po.dx, H / 2 + po.dy)
+  ctx.translate(po.px, po.py)
+  ctx.rotate((po.rot * Math.PI) / 180)
+  ctx.transform(1, Math.tan((po.sky * Math.PI) / 180), Math.tan((po.skx * Math.PI) / 180), 1, 0, 0)
+  ctx.scale(po.sx, po.sy)
+  ctx.translate(-po.px, -po.py)
+  ctx.globalAlpha *= clamp(po.alpha, 0, 1)
+  if (po.blur > 0.2) ctx.filter = `blur(${po.blur * k}px)`
+  if (po.sh) {
+    ctx.shadowColor = po.sh.solid ? C.ink : 'rgba(39,29,22,0.55)'
+    ctx.shadowOffsetX = po.sh.x * k
+    ctx.shadowOffsetY = po.sh.y * k
+    ctx.shadowBlur = po.sh.solid ? 0 : po.sh.b * k
+  }
+  card(ctx, -bw / 2, -bh / 2, bw, bh, k)
+  if (po.inset) {
+    // an inner shadow that grows from the side the direction points at
+    ctx.save()
+    rrect(ctx, -bw / 2, -bh / 2, bw, bh, Math.min(bw, bh) * 0.08)
+    ctx.clip()
+    const { k: ik, ux, uy } = po.inset
+    const g = ctx.createLinearGradient(0, 0, ux * bw * 0.5 || 0.001, uy * bh * 0.5 || 0.001)
+    g.addColorStop(0, 'rgba(233,221,196,0)')
+    g.addColorStop(1, `rgba(233,221,196,${0.55 * ik})`)
+    ctx.fillStyle = g
+    ctx.fillRect(-bw / 2, -bh / 2, bw, bh)
+    if (!ux && !uy) {
+      ctx.strokeStyle = `rgba(233,221,196,${0.5 * ik})`
+      ctx.lineWidth = bw * 0.16 * ik
+      ctx.strokeRect(-bw / 2, -bh / 2, bw, bh)
+    }
+    ctx.restore()
+  }
+  ctx.restore()
+}
+function motionBackground(ctx, W, H, p, q, still) {
+  const [vx, vy] = DIRS[p.dir ?? 'center']
+  if (p.move === 'kenburns') {
+    const s = 1 + (p.amount / 100) * q
+    const ox = W / 2 + vx * W * 0.45, oy = H / 2 + vy * H * 0.45
+    scene(ctx, W, H, (_depth, fn) => {
+      ctx.save()
+      ctx.translate(ox, oy)
+      ctx.scale(s, s)
+      ctx.translate(-ox, -oy)
+      fn()
+      ctx.restore()
+    })
+    return
+  }
+  if (p.move === 'bgpan') {
+    ctx.fillStyle = C.lit
+    ctx.fillRect(0, 0, W, H)
+    const step = W / 5
+    const off = q * step * 2.4
+    ctx.save()
+    ctx.beginPath()
+    ctx.rect(0, 0, W, H)
+    ctx.clip()
+    ctx.translate(-vx * off, -vy * off)
+    for (let i = -14; i < 20; i++) {
+      ctx.fillStyle = i % 2 ? C.ground : C.hills
+      ctx.beginPath()
+      ctx.moveTo(i * step, -H * 2)
+      ctx.lineTo(i * step + step, -H * 2)
+      ctx.lineTo(i * step + step - H * 4, H * 2)
+      ctx.lineTo(i * step - H * 4, H * 2)
+      ctx.closePath()
+      ctx.fill()
+    }
+    ctx.restore()
+    return
+  }
+  // colorchange: the backdrop steps through `amount` colours
+  const cols = [C.sky, C.sun, C.red, C.grass, C.mid].slice(0, Math.max(2, Math.min(5, Math.round(p.amount))))
+  const pos = q * (cols.length - 1)
+  const i = Math.min(cols.length - 2, Math.floor(pos))
+  const mix = pos - i
+  ctx.fillStyle = cols[i]
+  ctx.fillRect(0, 0, W, H)
+  ctx.globalAlpha = mix
+  ctx.fillStyle = cols[i + 1]
+  ctx.fillRect(0, 0, W, H)
+  ctx.globalAlpha = 1
+  if (still) {
+    const w = W / cols.length
+    cols.forEach((c, j) => {
+      ctx.fillStyle = c
+      ctx.fillRect(j * w, H * 0.88, w, H * 0.12)
+    })
+  }
+}
+KINDS.motion = {
+  timing(p) {
+    const dur = p.ms / 1000
+    if (p.mode === 'out') return { lead: 0.7, dur, hold: 0.45 }
+    if (p.mode === 'loop') return { lead: 0.3, dur, hold: 0.7 }
+    return { lead: 0.3, dur, hold: 1 }
+  },
+  period(p) {
+    const { lead, dur, hold } = this.timing(p)
+    return lead + dur + hold
+  },
+  poster(p) {
+    // a moment where the card sits at rest (and for the moves that never rest, partway through)
+    const { lead, dur } = this.timing(p)
+    if (BACKGROUND.has(p.move)) return lead + dur * 0.6
+    return p.mode === 'out' ? 0 : lead + dur + 0.01
+  },
+  draw(ctx, W, H, p, t, still) {
+    const k = W / 160
+    const { lead, dur } = this.timing(p)
+    const loop = p.mode === 'loop'
+    let q = clamp((t - lead) / dur)
+    if (p.mode === 'out' && t > lead + dur) q = 1
+    if (BACKGROUND.has(p.move)) {
+      const qq = still ? 0.6 : p.move === 'kenburns' ? out(q) : q
+      motionBackground(ctx, W, H, p, qq, still)
+      return
+    }
+    ctx.fillStyle = C.lit
+    ctx.fillRect(0, 0, W, H)
+    // pa: how far through the arrival (1 is at rest); loops use the plain phase
+    const arrive = (x) => (OWN_TIMING.has(p.move) ? x : out(x))
+    const leave = (x) => (OWN_TIMING.has(p.move) ? 1 - x : 1 - EASE.in(x))
+    let pa
+    if (loop) pa = q
+    else if (p.mode === 'out') pa = leave(q)
+    else pa = arrive(q)
+    if (still) {
+      // the trace: faint cards along the move, then the card at rest
+      const marks = loop ? [0.15, 0.3, 0.45, 0.6, 0.75] : [0.1, 0.3, 0.55]
+      marks.forEach((m, i) => {
+        ctx.save()
+        ctx.globalAlpha = 0.1 + i * 0.03
+        motionCard(ctx, W, H, k, motionPose(p.move, m, p, W, H, loop))
+        ctx.restore()
+      })
+      pa = loop && p.move === 'hinge' ? 0 : 1
+    }
+    const po = motionPose(p.move, pa, p, W, H, loop)
+    if (p.mode === 'out' && !still && t > lead + dur) return
+    motionCard(ctx, W, H, k, po)
+  },
+}
+
+/* shot: a figure in a frame at a named size, angle and composition guide */
+const SHOT_SCALE = { establishing: 0.07, 'extreme-wide': 0.14, wide: 0.28, full: 0.62, 'medium-wide': 0.9, cowboy: 1.12, medium: 1.45, 'medium-close': 1.9, close: 2.8, 'extreme-close': 5.2 }
+KINDS.shot = {
+  period: () => 2.4,
+  poster: () => 0,
+  draw(ctx, W, H, p, t, still) {
+    const k = W / 160
+    const s = SHOT_SCALE[p.size] ?? 0.62
+    const guide = p.guide ?? 'none'
+    const angle = p.angle ?? 'eye'
+    const drift = still ? 0 : Math.sin((t / 2.4) * Math.PI * 2) * 0.012 // the frame breathes a little so the loop is visible
+    ctx.save()
+    if (angle === 'dutch') {
+      ctx.translate(W / 2, H / 2)
+      ctx.rotate((-14 * Math.PI) / 180)
+      ctx.scale(1.35, 1.35)
+      ctx.translate(-W / 2, -H / 2)
+    }
+    // the world: sky and ground split at the horizon
+    const hz = { eye: 0.58, low: 0.84, high: 0.26, dutch: 0.58, overhead: -1, ground: 0.93, shoulder: 0.58 }[angle] ?? 0.58
+    ctx.fillStyle = C.lit
+    ctx.fillRect(-W, -H, W * 3, H * 3)
+    if (hz >= 0) {
+      ctx.fillStyle = C.ground
+      ctx.fillRect(-W, H * hz, W * 3, H * 2)
+      ctx.fillStyle = C.hills
+      ctx.beginPath()
+      ctx.moveTo(-W, H * hz)
+      for (let i = 0; i <= 8; i++) ctx.lineTo(-W + (i / 8) * W * 3, H * hz - (i % 2 ? H * 0.12 : H * 0.03))
+      ctx.lineTo(W * 2, H * hz)
+      ctx.fill()
+    } else {
+      // overhead: a floor of tiles
+      ctx.fillStyle = C.ground
+      for (let i = -2; i < 10; i++) for (let j = -2; j < 8; j++) if ((i + j) % 2 === 0) ctx.fillRect((i * W) / 6, (j * H) / 5, W / 6, H / 5)
+    }
+    // the figure's place in the frame
+    let fx = W * 0.5 + (guide === 'thirds' ? -W * 0.17 : guide === 'space' ? -W * 0.3 : 0)
+    if (angle === 'shoulder') fx = W * 0.62
+    const fh = H * s * (angle === 'low' || angle === 'ground' ? 1.12 : angle === 'high' ? 0.88 : 1) * (1 + drift)
+    const headY = s >= 1 ? H * 0.3 : H * (hz >= 0 ? Math.min(0.5, hz) : 0.5) - fh * 0.5
+    if (angle === 'overhead') {
+      ctx.fillStyle = C.ink
+      ctx.beginPath()
+      ctx.ellipse(fx, H * 0.5, Math.max(1, fh * 0.28), Math.max(1, fh * 0.16), 0, 0, Math.PI * 2)
+      ctx.fill()
+      circle(ctx, fx, H * 0.5, Math.max(1, fh * 0.1))
+      ctx.fillStyle = C.skin
+      ctx.fill()
+    } else {
+      const r = Math.max(0.8, fh * 0.075)
+      const top = s >= 1 ? headY - r : headY
+      ctx.fillStyle = C.ink
+      circle(ctx, fx, top + r, r)
+      ctx.fill()
+      const bodyW = fh * (angle === 'low' ? 0.2 : 0.26)
+      ctx.beginPath()
+      ctx.moveTo(fx - bodyW * 0.55, top + r * 2.2)
+      ctx.lineTo(fx + bodyW * 0.55, top + r * 2.2)
+      ctx.lineTo(fx + bodyW * (angle === 'low' ? 0.9 : 0.6), top + fh)
+      ctx.lineTo(fx - bodyW * (angle === 'low' ? 0.9 : 0.6), top + fh)
+      ctx.closePath()
+      ctx.fill()
+    }
+    if (angle === 'shoulder') {
+      ctx.fillStyle = C.black
+      ctx.beginPath()
+      ctx.ellipse(-W * 0.02, H * 1.0, W * 0.34, H * 0.46, 0, 0, Math.PI * 2)
+      ctx.fill()
+      circle(ctx, W * 0.1, H * 0.52, H * 0.15)
+      ctx.fill()
+    }
+    ctx.restore()
+    // composition guides
+    ctx.save()
+    ctx.strokeStyle = C.ink
+    ctx.globalAlpha = 0.55
+    ctx.lineWidth = 1 * k
+    if (guide === 'thirds') {
+      ctx.setLineDash([3 * k, 3 * k])
+      for (const f of [1 / 3, 2 / 3]) {
+        ctx.beginPath()
+        ctx.moveTo(W * f, 0)
+        ctx.lineTo(W * f, H)
+        ctx.moveTo(0, H * f)
+        ctx.lineTo(W, H * f)
+        ctx.stroke()
+      }
+    } else if (guide === 'center') {
+      ctx.beginPath()
+      ctx.moveTo(W / 2, 0)
+      ctx.lineTo(W / 2, H)
+      ctx.moveTo(0, H / 2)
+      ctx.lineTo(W, H / 2)
+      ctx.stroke()
+    } else if (guide === 'symmetry') {
+      ctx.setLineDash([5 * k, 3 * k])
+      ctx.beginPath()
+      ctx.moveTo(W / 2, 0)
+      ctx.lineTo(W / 2, H)
+      ctx.stroke()
+    } else if (guide === 'frame') {
+      ctx.globalAlpha = 0.9
+      ctx.lineWidth = H * 0.1
+      ctx.strokeRect(H * 0.05, H * 0.05, W - H * 0.1, H - H * 0.1)
+    } else if (guide === 'lines') {
+      for (const x of [0, W * 0.25, W * 0.75, W]) {
+        ctx.beginPath()
+        ctx.moveTo(x, H)
+        ctx.lineTo(W / 2 + (x - W / 2) * 0.12, H * 0.5)
+        ctx.stroke()
+      }
+    }
+    ctx.restore()
   },
 }
 

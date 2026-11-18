@@ -1,0 +1,49 @@
+{
+  "id": "anticipation",
+  "cat": "animation",
+  "name": "Anticipation",
+  "desc": "A small move the other way before the main move. It tells the eye where to look.",
+  "piece": "The element steps back a little first, then moves forward with the main move.",
+  "numbers": [
+    {
+      "v": "a small opposite move first, then the action",
+      "src": "Ben Marriott, The #1 Skill All Animators Need (LcWJKYbYvi8)",
+      "tag": "OPINION"
+    },
+    {
+      "v": "fall in 10 frames, impact key 3 frames before the end",
+      "src": "MotionXP, After Effects Easing like a pro (HpVtzOtaHlg)",
+      "tag": "OPINION"
+    },
+    {
+      "v": "do not wobble every object",
+      "src": "the twenty videos agree",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Anticipation on a mood change",
+      "ref": "JohnHeibel hand-painted p5.js rules file (anticipation on every mood change)"
+    },
+    {
+      "label": "Disney principles for graphics",
+      "ref": "Joshua Craigie, 10 Motion Design Principles"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "anticipate",
+      "mode": "in",
+      "ms": 700,
+      "amount": 0
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "hold-still"
+  ],
+  "clashes": {}
+}

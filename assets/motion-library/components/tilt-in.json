@@ -1,0 +1,56 @@
+{
+  "id": "tilt-in",
+  "cat": "animation",
+  "name": "Tilt in",
+  "desc": "The element arrives skewed and straightens as it settles, from an edge or a corner.",
+  "piece": "The element slides in from the top, skewed, and straightens over 0.5 s.",
+  "numbers": [
+    {
+      "v": "12 animations in the group",
+      "src": "Animista play/entrances",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Category default 0.5 s, easeOutQuad (the group's own default may differ)",
+      "src": "Animista play/entrances data-options of the first animation",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animista tilt-in",
+      "ref": "animista.net/play/entrances"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "tilt",
+      "mode": "in",
+      "ms": 500,
+      "amount": 40,
+      "dir": "top",
+      "fade": true
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "hold-still"
+  ],
+  "clashes": {},
+  "variants": [
+    "tilt-in-top-1",
+    "tilt-in-top-2",
+    "tilt-in-tr",
+    "tilt-in-right-1",
+    "tilt-in-right-2",
+    "tilt-in-br",
+    "tilt-in-bottom-1",
+    "tilt-in-bottom-2",
+    "tilt-in-bl",
+    "tilt-in-left-1",
+    "tilt-in-left-2",
+    "tilt-in-tl"
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "id": "slide-in-bck",
+  "cat": "animation",
+  "name": "Slide in back",
+  "desc": "The element comes from near the camera and settles back into its place, from the centre, an edge or a corner.",
+  "piece": "The element starts close to the camera and moves back into place over 0.5 s.",
+  "numbers": [
+    {
+      "v": "9 animations in the group",
+      "src": "Animista play/entrances",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Category default 0.5 s, easeOutQuad (the group's own default may differ)",
+      "src": "Animista play/entrances data-options of the first animation",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animista slide-in-bck",
+      "ref": "animista.net/play/entrances"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "zoomz",
+      "mode": "in",
+      "ms": 500,
+      "amount": 150,
+      "dir": "center",
+      "fade": true
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "hold-still"
+  ],
+  "clashes": {},
+  "variants": [
+    "slide-in-bck-center",
+    "slide-in-bck-top",
+    "slide-in-bck-tr",
+    "slide-in-bck-right",
+    "slide-in-bck-br",
+    "slide-in-bck-bottom",
+    "slide-in-bck-bl",
+    "slide-in-bck-left",
+    "slide-in-bck-tl"
+  ]
+}

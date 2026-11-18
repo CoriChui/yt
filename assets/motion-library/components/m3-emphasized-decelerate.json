@@ -1,0 +1,41 @@
+{
+  "id": "m3-emphasized-decelerate",
+  "cat": "animation",
+  "name": "Emphasized decelerate",
+  "desc": "Material enter curve: fast start, long soft landing. For things that arrive on screen. The legacy system, no longer maintained.",
+  "piece": "Enter with cubic-bezier(0.05, 0.7, 0.1, 1.0) over 400 ms.",
+  "numbers": [
+    {
+      "v": "cubic-bezier(0.05, 0.7, 0.1, 1.0), 400 ms",
+      "src": "m3.material.io/styles/motion/easing-and-duration/applying-easing-and-duration",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "emphasized (begin and end on screen) 500 ms",
+      "src": "m3.material.io/styles/motion/easing-and-duration/applying-easing-and-duration",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Material easing and duration",
+      "ref": "m3.material.io/styles/motion/easing-and-duration"
+    }
+  ],
+  "preview": {
+    "kind": "enter",
+    "params": {
+      "kind": "fade",
+      "ms": 400,
+      "from": 24
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "hold-still"
+  ],
+  "clashes": {
+    "m3-emphasized-accelerate": "One is the way in, the other the way out. Do not put both on one move."
+  }
+}

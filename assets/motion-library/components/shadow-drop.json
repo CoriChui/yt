@@ -1,0 +1,54 @@
+{
+  "id": "shadow-drop",
+  "cat": "animation",
+  "name": "Shadow drop",
+  "desc": "A soft shadow grows behind the element on one side, two opposite sides, a corner or all around.",
+  "piece": "A soft drop shadow grows behind the element toward the bottom right.",
+  "numbers": [
+    {
+      "v": "11 animations in the group",
+      "src": "Animista play/basic",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Category default 0.4 s, easeOutSine (the group's own default may differ)",
+      "src": "Animista play/basic data-options of the first animation",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animista shadow-drop",
+      "ref": "animista.net/play/basic"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "shadowdrop",
+      "mode": "loop",
+      "ms": 600,
+      "amount": 14,
+      "dir": "br"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "hold-still"
+  ],
+  "clashes": {},
+  "variants": [
+    "shadow-drop-center",
+    "shadow-drop-top",
+    "shadow-drop-right",
+    "shadow-drop-bottom",
+    "shadow-drop-left",
+    "shadow-drop-lr",
+    "shadow-drop-tb",
+    "shadow-drop-tr",
+    "shadow-drop-br",
+    "shadow-drop-bl",
+    "shadow-drop-tl"
+  ]
+}

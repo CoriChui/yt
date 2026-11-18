@@ -1,0 +1,39 @@
+{
+  "id": "tracking-shot",
+  "cat": "camera",
+  "name": "Tracking shot",
+  "desc": "The camera moves alongside or behind the subject and keeps it in the same place in the frame.",
+  "piece": "Tracking shot alongside the subject, camera moving at the same speed.",
+  "numbers": [
+    {
+      "v": "tracking is in the core list shared by four or more vendors",
+      "src": "research report, camera vocabulary for AI video (inference)",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Tracking shot (Hailuo command list)",
+      "ref": "fal.ai minimax video-01-director"
+    },
+    {
+      "label": "Camera movements",
+      "ref": "studiobinder.com/blog/different-types-of-camera-movements-in-film"
+    }
+  ],
+  "preview": {
+    "kind": "camera",
+    "params": {
+      "move": "pan",
+      "seconds": 5,
+      "ease": "linear",
+      "amount": 25
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "35mm"
+  ],
+  "clashes": {}
+}

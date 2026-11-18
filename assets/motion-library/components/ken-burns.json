@@ -1,0 +1,54 @@
+{
+  "id": "ken-burns",
+  "cat": "animation",
+  "name": "Ken Burns",
+  "desc": "A slow zoom and drift across a picture, toward one of eight directions.",
+  "piece": "Slow push of 25 percent with a small lift over 5 s on a still picture, ease-out.",
+  "numbers": [
+    {
+      "v": "8 animations in the group",
+      "src": "Animista play/background",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Category default 5 s, easeOut (the group's own default may differ)",
+      "src": "Animista play/background data-options of the first animation",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "scale 1 to 1.25 with a 15 px lift over 5 s in kenburns-top",
+      "src": "Animista kenburns-top keyframes",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animista ken-burns",
+      "ref": "animista.net/play/background"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "kenburns",
+      "mode": "in",
+      "ms": 5000,
+      "amount": 25,
+      "dir": "top"
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Slow drift on a held picture is idle drift, which the channel bans on designed shots. Fine on a picture that is not a designed shot.",
+  "goes": [],
+  "clashes": {},
+  "variants": [
+    "kenburns-top",
+    "kenburns-top-right",
+    "kenburns-right",
+    "kenburns-bottom-right",
+    "kenburns-bottom",
+    "kenburns-bottom-left",
+    "kenburns-left",
+    "kenburns-top-left"
+  ]
+}

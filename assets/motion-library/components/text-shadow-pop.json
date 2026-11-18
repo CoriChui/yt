@@ -1,0 +1,51 @@
+{
+  "id": "text-shadow-pop",
+  "cat": "type",
+  "name": "Text shadow pop",
+  "desc": "The text lifts toward a corner while a hard shadow appears under it.",
+  "piece": "The text pops toward the top right with a hard offset shadow.",
+  "numbers": [
+    {
+      "v": "8 animations in the group",
+      "src": "Animista play/text",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Category default 0.7 s, easeOutCubic (the group's own default may differ)",
+      "src": "Animista play/text data-options of the first animation",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animista shadow-pop",
+      "ref": "animista.net/play/text"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "shadowpop",
+      "mode": "loop",
+      "ms": 700,
+      "amount": 10,
+      "dir": "tr"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "big-grotesk"
+  ],
+  "clashes": {},
+  "variants": [
+    "text-shadow-pop-top",
+    "text-shadow-pop-tr",
+    "text-shadow-pop-right",
+    "text-shadow-pop-br",
+    "text-shadow-pop-bottom",
+    "text-shadow-pop-bl",
+    "text-shadow-pop-left",
+    "text-shadow-pop-tl"
+  ]
+}

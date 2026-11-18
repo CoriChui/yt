@@ -1,0 +1,33 @@
+{
+  "id": "hinge",
+  "cat": "animation",
+  "name": "Hinge",
+  "desc": "The element hangs from a corner, swings on it a few times and drops away.",
+  "piece": "The element swings from its top left corner, then falls off the bottom of the frame.",
+  "numbers": [
+    {
+      "v": "default duration 1 s",
+      "src": "animate.style (animate.css), default duration 1 s",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "animate.css specials (hinge)",
+      "ref": "animate.style"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "hinge",
+      "mode": "loop",
+      "ms": 2000,
+      "amount": 0
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "A bounce or wobble reads playful. Use it once, on the one element that earns it.",
+  "goes": [],
+  "clashes": {}
+}

@@ -1,0 +1,51 @@
+{
+  "id": "flip-scale",
+  "cat": "animation",
+  "name": "Flip and scale",
+  "desc": "A flip that grows or shrinks the element as it turns, on a horizontal, vertical or diagonal axis.",
+  "piece": "The element flips on a diagonal while it changes size, over 0.4 s.",
+  "numbers": [
+    {
+      "v": "8 animations in the group",
+      "src": "Animista play/basic",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Category default 0.4 s, easeOutSine (the group's own default may differ)",
+      "src": "Animista play/basic data-options of the first animation",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animista flip-scale",
+      "ref": "animista.net/play/basic"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "flip",
+      "mode": "in",
+      "ms": 400,
+      "amount": 180,
+      "axis": "d"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "hold-still"
+  ],
+  "clashes": {},
+  "variants": [
+    "flip-scale-up-hor",
+    "flip-scale-down-hor",
+    "flip-scale-up-ver",
+    "flip-scale-down-ver",
+    "flip-scale-up-diag-1",
+    "flip-scale-down-diag-1",
+    "flip-scale-up-diag-2",
+    "flip-scale-down-diag-2"
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "id": "flicker-out",
+  "cat": "animation",
+  "name": "Flicker out",
+  "desc": "The element goes out with a few flickers, like a failing light.",
+  "piece": "The element flickers and goes out, three or four stutters.",
+  "numbers": [
+    {
+      "v": "2 animations in the group",
+      "src": "Animista play/exits",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Category default 0.5 s, easeInQuad (the group's own default may differ)",
+      "src": "Animista play/exits data-options of the first animation",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animista flicker-out",
+      "ref": "animista.net/play/exits"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "flicker",
+      "mode": "loop",
+      "ms": 600,
+      "amount": 1
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Flashing. Keep it under three flashes a second, and it is idle motion on a hold, which the channel bans.",
+  "goes": [
+    "hard-cut"
+  ],
+  "clashes": {},
+  "variants": [
+    "flicker-out-1",
+    "flicker-out-2"
+  ]
+}

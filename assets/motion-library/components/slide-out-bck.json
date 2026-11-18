@@ -1,0 +1,53 @@
+{
+  "id": "slide-out-bck",
+  "cat": "animation",
+  "name": "Slide out back",
+  "desc": "The element recedes into the screen, from the centre, an edge or a corner.",
+  "piece": "The element moves back into the screen, smaller and fading, over 0.5 s.",
+  "numbers": [
+    {
+      "v": "9 animations in the group",
+      "src": "Animista play/exits",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Category default 0.5 s, easeInQuad (the group's own default may differ)",
+      "src": "Animista play/exits data-options of the first animation",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animista slide-out-bck",
+      "ref": "animista.net/play/exits"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "zoomz",
+      "mode": "out",
+      "ms": 500,
+      "amount": 40,
+      "dir": "center",
+      "fade": true
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "hard-cut"
+  ],
+  "clashes": {},
+  "variants": [
+    "slide-out-bck-center",
+    "slide-out-bck-top",
+    "slide-out-bck-tr",
+    "slide-out-bck-right",
+    "slide-out-bck-br",
+    "slide-out-bck-bottom",
+    "slide-out-bck-bl",
+    "slide-out-bck-left",
+    "slide-out-bck-tl"
+  ]
+}

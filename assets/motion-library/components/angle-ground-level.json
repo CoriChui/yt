@@ -1,0 +1,43 @@
+{
+  "id": "angle-ground-level",
+  "cat": "camera",
+  "name": "Ground and low levels",
+  "desc": "The camera sits at hip, knee or ground level.",
+  "piece": "Ground-level shot, the camera on the floor looking along it.",
+  "numbers": [
+    {
+      "v": "hip, knee, ground and shoulder level",
+      "src": "StudioBinder, camera shot angles; Runway camera terms",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Camera shot angles",
+      "ref": "studiobinder.com/blog/types-of-camera-shot-angles-in-film"
+    },
+    {
+      "label": "Camera terms",
+      "ref": "help.runwayml.com Camera Terms"
+    }
+  ],
+  "preview": {
+    "kind": "shot",
+    "params": {
+      "size": "medium",
+      "angle": "ground"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "static-lock"
+  ],
+  "clashes": {},
+  "variants": [
+    "Hip level",
+    "Knee level",
+    "Ground level",
+    "Shoulder level"
+  ]
+}

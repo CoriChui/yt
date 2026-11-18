@@ -1,0 +1,47 @@
+{
+  "id": "slit-out",
+  "cat": "animation",
+  "name": "Slit out",
+  "desc": "The element closes down to a thin line, vertical, horizontal or diagonal.",
+  "piece": "The element closes to a thin vertical line over 0.5 s.",
+  "numbers": [
+    {
+      "v": "4 animations in the group",
+      "src": "Animista play/exits",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Category default 0.5 s, easeInQuad (the group's own default may differ)",
+      "src": "Animista play/exits data-options of the first animation",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animista slit-out",
+      "ref": "animista.net/play/exits"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "slit",
+      "mode": "out",
+      "ms": 500,
+      "amount": 100,
+      "axis": "x"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "hard-cut"
+  ],
+  "clashes": {},
+  "variants": [
+    "slit-out-vertical",
+    "slit-out-horizontal",
+    "slit-out-diagonal-1",
+    "slit-out-diagonal-2"
+  ]
+}

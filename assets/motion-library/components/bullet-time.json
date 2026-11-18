@@ -1,0 +1,27 @@
+{
+  "id": "bullet-time",
+  "cat": "camera",
+  "name": "Bullet time",
+  "desc": "Time slows to almost a stop while the camera circles the subject.",
+  "piece": "Bullet time: the action freezes while the camera arcs 180 degrees around the subject.",
+  "numbers": [],
+  "examples": [
+    {
+      "label": "BULLET TIME preset",
+      "ref": "higgsfield.ai/camera-controls"
+    }
+  ],
+  "preview": {
+    "kind": "camera",
+    "params": {
+      "move": "orbit",
+      "seconds": 2,
+      "ease": "inout",
+      "amount": 180
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "A camera move needs a cause (what became what) and counts against the video's transition budget.",
+  "goes": [],
+  "clashes": {}
+}

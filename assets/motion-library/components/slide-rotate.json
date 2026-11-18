@@ -1,0 +1,56 @@
+{
+  "id": "slide-rotate",
+  "cat": "animation",
+  "name": "Slide and rotate",
+  "desc": "A slide that turns the element on a horizontal or vertical axis from the top, bottom, left or right, forward or back.",
+  "piece": "The element tips over a horizontal axis from the top as it slides, over 0.4 s.",
+  "numbers": [
+    {
+      "v": "12 animations in the group",
+      "src": "Animista play/basic",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Category default 0.4 s, easeOutSine (the group's own default may differ)",
+      "src": "Animista play/basic data-options of the first animation",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animista slide-rotate",
+      "ref": "animista.net/play/basic"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "flip",
+      "mode": "in",
+      "ms": 400,
+      "amount": 90,
+      "axis": "x",
+      "dir": "top"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "hold-still"
+  ],
+  "clashes": {},
+  "variants": [
+    "slide-rotate-hor-top",
+    "slide-rotate-hor-t-bck",
+    "slide-rotate-hor-t-fwd",
+    "slide-rotate-ver-right",
+    "slide-rotate-ver-r-bck",
+    "slide-rotate-ver-r-fwd",
+    "slide-rotate-hor-bottom",
+    "slide-rotate-hor-b-bck",
+    "slide-rotate-hor-b-fwd",
+    "slide-rotate-ver-left",
+    "slide-rotate-ver-l-bck",
+    "slide-rotate-ver-l-fwd"
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "id": "center-framing",
+  "cat": "camera",
+  "name": "Centre framing",
+  "desc": "The subject sits dead centre. The main alternative to thirds. Calm, formal, a little confrontational.",
+  "piece": "Subject dead centre in the frame, centred composition.",
+  "numbers": [
+    {
+      "v": "the main alternative to the rule of thirds",
+      "src": "StudioBinder, rule of thirds",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "keep the action in the dead centre",
+      "src": "Rourke, How To Make Motion Graphics (cDb-wPq0Iyk)",
+      "tag": "OPINION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Kubrick",
+      "ref": "StudioBinder, rule of thirds"
+    },
+    {
+      "label": "Wes Anderson",
+      "ref": "StudioBinder, rule of thirds"
+    }
+  ],
+  "preview": {
+    "kind": "shot",
+    "params": {
+      "size": "medium",
+      "angle": "eye",
+      "guide": "center"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [],
+  "clashes": {}
+}

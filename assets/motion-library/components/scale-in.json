@@ -1,0 +1,63 @@
+{
+  "id": "scale-in",
+  "cat": "animation",
+  "name": "Scale in",
+  "desc": "The element grows into place while it fades in, from the centre, an edge, a corner or one axis.",
+  "piece": "The element scales in from a small size and fades up over 0.5 s, ease-out.",
+  "numbers": [
+    {
+      "v": "15 animations in the group",
+      "src": "Animista play/entrances",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Category default 0.5 s, easeOutQuad (the group's own default may differ)",
+      "src": "Animista play/entrances data-options of the first animation",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animista scale-in",
+      "ref": "animista.net/play/entrances"
+    },
+    {
+      "label": "animate.css zooming",
+      "ref": "animate.style"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "scale",
+      "mode": "in",
+      "ms": 500,
+      "amount": 30,
+      "dir": "center",
+      "fade": true
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "hold-still"
+  ],
+  "clashes": {},
+  "variants": [
+    "scale-in-center",
+    "scale-in-top",
+    "scale-in-tr",
+    "scale-in-right",
+    "scale-in-br",
+    "scale-in-bottom",
+    "scale-in-bl",
+    "scale-in-left",
+    "scale-in-tl",
+    "scale-in-hor-center",
+    "scale-in-hor-left",
+    "scale-in-hor-right",
+    "scale-in-ver-center",
+    "scale-in-ver-top",
+    "scale-in-ver-bottom"
+  ]
+}

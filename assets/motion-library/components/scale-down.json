@@ -1,0 +1,58 @@
+{
+  "id": "scale-down",
+  "cat": "animation",
+  "name": "Scale down",
+  "desc": "The element shrinks toward a pivot at the centre, an edge or a corner, or along one axis only.",
+  "piece": "The element scales down toward its pivot over 0.4 s.",
+  "numbers": [
+    {
+      "v": "15 animations in the group",
+      "src": "Animista play/basic",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Category default 0.4 s, easeOutSine (the group's own default may differ)",
+      "src": "Animista play/basic data-options of the first animation",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animista scale-down",
+      "ref": "animista.net/play/basic"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "scale",
+      "mode": "out",
+      "ms": 400,
+      "amount": 50,
+      "dir": "center"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "hold-still"
+  ],
+  "clashes": {},
+  "variants": [
+    "scale-down-center",
+    "scale-down-top",
+    "scale-down-tr",
+    "scale-down-right",
+    "scale-down-br",
+    "scale-down-bottom",
+    "scale-down-bl",
+    "scale-down-left",
+    "scale-down-tl",
+    "scale-down-hor-center",
+    "scale-down-hor-left",
+    "scale-down-hor-right",
+    "scale-down-ver-center",
+    "scale-down-ver-top",
+    "scale-down-ver-bottom"
+  ]
+}

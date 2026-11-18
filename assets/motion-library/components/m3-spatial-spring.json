@@ -1,0 +1,52 @@
+{
+  "id": "m3-spatial-spring",
+  "cat": "animation",
+  "name": "Material spatial spring",
+  "desc": "Material 3 Expressive motion for position, size and rotation. It may overshoot. Three speeds.",
+  "piece": "Spatial spring, expressive default: cubic-bezier(0.38, 1.21, 0.22, 1.0) over 500 ms.",
+  "numbers": [
+    {
+      "v": "expressive fast 350 ms, cubic-bezier(0.42, 1.67, 0.21, 0.90)",
+      "src": "m3.material.io/styles/motion/overview/specs",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "expressive default 500 ms, cubic-bezier(0.38, 1.21, 0.22, 1.00)",
+      "src": "m3.material.io/styles/motion/overview/specs",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "expressive slow 650 ms, cubic-bezier(0.39, 1.29, 0.35, 0.98)",
+      "src": "m3.material.io/styles/motion/overview/specs",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "standard spatial 350, 500, 750 ms, cubic-bezier(0.27, 1.06, 0.18, 1.00)",
+      "src": "m3.material.io/styles/motion/overview/specs",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Material 3 Expressive, May 2025",
+      "ref": "m3.material.io/styles/motion/overview/how-it-works"
+    }
+  ],
+  "preview": {
+    "kind": "enter",
+    "params": {
+      "kind": "spring",
+      "ms": 500,
+      "from": 90,
+      "overshoot": 6
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "spring-pop"
+  ],
+  "clashes": {
+    "m3-effects-fade": "Springs for position, a plain curve for colour and opacity. Do not mix them on one property."
+  }
+}

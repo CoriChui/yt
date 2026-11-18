@@ -1,0 +1,45 @@
+{
+  "id": "angle-low",
+  "cat": "camera",
+  "name": "Low angle",
+  "desc": "The camera looks up at the subject. It gives them power.",
+  "piece": "Low-angle shot, camera below the subject looking up.",
+  "numbers": [
+    {
+      "v": "low angle: power, \"Empower\"",
+      "src": "StudioBinder, camera shot angles; Runway camera terms",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "for graphics: a perspective tilt of the plane, rotateX 10 to 25 degrees",
+      "src": "research report starting value",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Camera shot angles",
+      "ref": "studiobinder.com/blog/types-of-camera-shot-angles-in-film"
+    },
+    {
+      "label": "Camera terms",
+      "ref": "help.runwayml.com Camera Terms"
+    }
+  ],
+  "preview": {
+    "kind": "shot",
+    "params": {
+      "size": "medium",
+      "angle": "low"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "static-lock"
+  ],
+  "clashes": {},
+  "variants": [
+    "Worm's eye"
+  ]
+}

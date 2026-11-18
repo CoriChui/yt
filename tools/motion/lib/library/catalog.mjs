@@ -10,6 +10,9 @@ import { validate } from '../../../core/lib/validate.mjs'
 import { findBannedWord, findEmDashes } from '../../../core/lib/text-rules.mjs'
 import { compose } from './compose.mjs'
 
+/** The tag for components made for screen recordings. */
+export const SCREEN_TAG = 'screen'
+
 export const CAT_ORDER = ['style', 'camera', 'lens', 'transition', 'animation', 'light-grade', 'type', 'sound']
 
 export function libraryDir(env = process.env) {
@@ -111,7 +114,10 @@ export function loadCatalog(dir = libraryDir()) {
     const errs = validate('motion-component', comp)
     problems.push(...errs.map((m) => `${label}: ${m}`))
     if (comp?.id && `${comp.id}.json` !== f) problems.push(`${label}: the id "${comp.id}" does not match the file name`)
-    if (errs.length === 0) problems.push(...previewProblems(comp.preview, previews).map((m) => `${label}: ${m}`))
+    if (errs.length === 0) {
+      problems.push(...previewProblems(comp.preview, previews).map((m) => `${label}: ${m}`))
+      if (!Array.isArray(comp.tags)) comp.tags = []
+    }
     loaded.push(comp)
   }
   const ids = new Set(loaded.map((c) => c?.id))

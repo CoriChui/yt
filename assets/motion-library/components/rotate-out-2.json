@@ -1,0 +1,56 @@
+{
+  "id": "rotate-out-2",
+  "cat": "animation",
+  "name": "Rotate out, second set",
+  "desc": "A second turn-out set: clockwise or counter-clockwise, forward or back in depth, or toward a corner.",
+  "piece": "The element turns clockwise out toward a corner and fades over 0.5 s.",
+  "numbers": [
+    {
+      "v": "12 animations in the group",
+      "src": "Animista play/exits",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Category default 0.5 s, easeInQuad (the group's own default may differ)",
+      "src": "Animista play/exits data-options of the first animation",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Animista rotate-out-2",
+      "ref": "animista.net/play/exits"
+    }
+  ],
+  "preview": {
+    "kind": "motion",
+    "params": {
+      "move": "rotate",
+      "mode": "out",
+      "ms": 500,
+      "amount": 120,
+      "dir": "tr",
+      "fade": true
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "hard-cut"
+  ],
+  "clashes": {},
+  "variants": [
+    "rotate-out-2-cw",
+    "rotate-out-2-ccw",
+    "rotate-out-2-bck",
+    "rotate-out-2-fwd",
+    "rotate-out-2-tr-cw",
+    "rotate-out-2-tr-ccw",
+    "rotate-out-2-br-cw",
+    "rotate-out-2-br-ccw",
+    "rotate-out-2-bl-cw",
+    "rotate-out-2-bl-ccw",
+    "rotate-out-2-tl-cw",
+    "rotate-out-2-tl-ccw"
+  ]
+}

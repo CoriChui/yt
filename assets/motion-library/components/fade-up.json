@@ -19,6 +19,11 @@
       "v": "opacity linear, never a spring",
       "src": "Material 3 expressive effects springs",
       "tag": "CONVENTION"
+    },
+    {
+      "v": "fade-in group: 1.2 s easeOutSine on an image, opacity 0 to 1",
+      "src": "Animista fade-in keyframes",
+      "tag": "MEASURED"
     }
   ],
   "examples": [
@@ -33,6 +38,10 @@
     {
       "label": "Fade in",
       "ref": "animate.css fading"
+    },
+    {
+      "label": "Animista fade-in group (11 animations)",
+      "ref": "animista.net/play/entrances"
     }
   ],
   "preview": {
@@ -51,5 +60,19 @@
   ],
   "clashes": {
     "spring-pop": "Two entrances for one element: pick one."
-  }
+  },
+  "variants": [
+    "fade-in",
+    "fade-in-fwd",
+    "fade-in-bck",
+    "fade-in-top",
+    "fade-in-tr",
+    "fade-in-right",
+    "fade-in-br",
+    "fade-in-bottom",
+    "fade-in-bl",
+    "fade-in-left",
+    "fade-in-tl",
+    "animate.css fading"
+  ]
 }
