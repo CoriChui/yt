@@ -1,0 +1,172 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { libraryDir, loadCatalog, loadRecipes, promptOf } from '../lib/library/catalog.mjs'
+import { clashesOf } from '../lib/library/compose.mjs'
+import { libraryMain } from '../lib/library/cli.mjs'
+import { suggestStack, words } from '../lib/library/suggest.mjs'
+
+const { components } = loadCatalog(libraryDir({}))
+const ids = (r) => r.picks.map((p) => p.id)
+const byId = new Map(components.map((c) => [c.id, c]))
+
+function world() {
+  const lib = mkdtempSync(join(tmpdir(), 'motion-suggest-lib-'))
+  cpSync(libraryDir({}), lib, { recursive: true })
+  const outs = []
+  const errs = []
+  const run = (args, extra = {}) => libraryMain('suggest', args, { dir: lib, cwd: tmpdir(), env: {}, out: (s) => outs.push(s), err: (s) => errs.push(s), ...extra })
+  return { lib, outs, errs, run }
+}
+
+test('words drops filler, stems lightly and keeps a word once', () => {
+  assert.deepEqual(words('The terminal zooms to the build, zoom!'), ['terminal', 'zoom', 'build'])
+})
+
+test('the same sentence gives the same stack', () => {
+  const a = suggestStack({ components, shot: 'a slow reveal of the city at golden hour' })
+  const b = suggestStack({ components, shot: 'a slow reveal of the city at golden hour' })
+  assert.deepEqual(a, b)
+  assert.ok(a.picks.length > 0)
+})
+
+test('it picks at most one per category and nothing that clashes', () => {
+  for (const shot of ['the terminal zooms to the build result', 'zoom in on the cursor click', 'a slow reveal at golden hour with grain']) {
+    for (const screen of [false, true]) {
+      const r = suggestStack({ components, shot, screen })
+      const cats = r.picks.map((p) => p.cat)
+      assert.equal(new Set(cats).size, cats.length, shot)
+      assert.deepEqual(clashesOf(r.picks.map((p) => byId.get(p.id))), [], shot)
+    }
+  }
+})
+
+test('a clash with an earlier pick is skipped for the next best', () => {
+  // two camera moves share a category, so after a pick the second is never chosen; a listed clash across categories is skipped too
+  const a = { id: 'a-zoom', cat: 'camera', name: 'Zoom', desc: 'zoom', tags: [], rule: 'ok', numbers: [] }
+  const b = { id: 'b-zoom-lens', cat: 'lens', name: 'Zoom lens', desc: 'zoom', tags: [], rule: 'ok', clashes: { 'a-zoom': 'no' }, numbers: [] }
+  const c = { id: 'c-zoom-type', cat: 'type', name: 'Zoom type', desc: 'zoom', tags: [], rule: 'ok', numbers: [] }
+  const r = suggestStack({ components: [a, b, c], shot: 'zoom zoom' })
+  assert.ok(!(ids(r).includes('a-zoom') && ids(r).includes('b-zoom-lens')))
+  assert.ok(ids(r).includes('c-zoom-type'))
+})
+
+test('a goes pair is preferred over an equal word match', () => {
+  const base = { rule: 'ok', numbers: [], tags: [], desc: '' }
+  const cam = { ...base, id: 'cam-one', cat: 'camera', name: 'Zoom camera', goes: ['lens-two'] }
+  const l1 = { ...base, id: 'lens-one', cat: 'lens', name: 'Zoom blur lens' }
+  const l2 = { ...base, id: 'lens-two', cat: 'lens', name: 'Zoom lens' }
+  const r = suggestStack({ components: [cam, l1, l2], shot: 'zoom' })
+  assert.ok(ids(r).includes('cam-one'))
+  assert.ok(ids(r).includes('lens-two'), ids(r).join())
+  assert.ok(!ids(r).includes('lens-one'))
+  assert.match(r.picks.find((p) => p.id === 'lens-two').why, /goes with cam-one/)
+})
+
+test('rule-warn components are never picked unless passed with --pick', () => {
+  const warned = components.filter((c) => c.rule === 'warn')
+  assert.ok(warned.length > 10)
+  for (const shot of ['typing ticks in the terminal', 'crash zoom to the result', 'blur the private text', 'the terminal screen with a cursor']) {
+    const r = suggestStack({ components, shot, screen: true })
+    for (const p of r.picks) assert.notEqual(byId.get(p.id).rule, 'warn', `${shot}: ${p.id}`)
+  }
+  const forced = suggestStack({ components, shot: 'typing ticks in the terminal', pick: ['typing-tick'] })
+  assert.deepEqual(forced.problems, [])
+  const row = forced.picks.find((p) => p.id === 'typing-tick')
+  assert.equal(row.source, 'pick')
+  assert.match(row.why, /rule warning: .*typing tick/i)
+})
+
+test('--screen ranks screen-tagged components first', () => {
+  const base = { rule: 'ok', numbers: [], desc: '' }
+  const plain = { ...base, id: 'aaa-zoom', cat: 'camera', name: 'Zoom', tags: [] }
+  const scr = { ...base, id: 'zzz-zoom', cat: 'camera', name: 'Zoom', tags: ['screen'] }
+  assert.deepEqual(ids(suggestStack({ components: [plain, scr], shot: 'zoom' })), ['aaa-zoom'])
+  const r = suggestStack({ components: [plain, scr], shot: 'zoom', screen: true })
+  assert.deepEqual(ids(r), ['zzz-zoom'])
+  assert.match(r.picks[0].why, /screen recordings/)
+  // on the real catalog, --screen never lowers the share of screen components in the stack
+  const share = (screen) => {
+    const rr = suggestStack({ components, shot: 'the terminal zooms to the build result', screen })
+    return rr.picks.filter((p) => byId.get(p.id).tags.includes('screen')).length
+  }
+  assert.ok(share(true) >= share(false))
+  assert.ok(share(true) >= 3)
+})
+
+test('--pick checks an unknown id and a clash, and says why', () => {
+  const unknown = suggestStack({ components, shot: 'zoom', pick: ['no-such-thing', 'punch-in-2x'] })
+  assert.match(unknown.problems[0], /unknown id "no-such-thing"/)
+  assert.deepEqual(unknown.picks, [])
+  const cams = components.filter((c) => c.cat === 'camera').slice(0, 2).map((c) => c.id)
+  const clash = suggestStack({ components, shot: 'zoom', pick: cams })
+  assert.equal(clash.problems.length, 1)
+  assert.match(clash.problems[0], new RegExp(`picks ${cams[0]} and ${cams[1]} clash`))
+})
+
+test('the command saves a draft recipe that loads, keeps the shot and has a prompt', async () => {
+  const w = world()
+  assert.equal(await w.run(['the terminal zooms to the build result', '--screen']), 0)
+  const text = w.outs.join('\n')
+  assert.match(text, /^Channel: agent-devlog \(default, not in a video folder\)/)
+  assert.match(text, /Stack, \d+ components:/)
+  assert.match(text, /made for screen recordings/)
+  const m = text.match(/Next: yt motion prompt (\S+)/)
+  assert.ok(m, text)
+  const { recipes, problems } = loadRecipes(w.lib, new Set(components.map((c) => c.id)))
+  assert.deepEqual(problems, [])
+  const r = recipes.find((x) => x.id === m[1])
+  assert.equal(r.status, 'draft')
+  assert.equal(r.shot, 'the terminal zooms to the build result')
+  assert.ok(r.components.length >= 3)
+  assert.equal(r.prompt, promptOf(r, components).text)
+  // a second run with the same sentence keeps the first draft
+  w.outs.length = 0
+  assert.equal(await w.run(['the terminal zooms to the build result']), 0)
+  assert.match(w.outs.join('\n'), new RegExp(`Next: yt motion prompt ${m[1]}-2`))
+  // and the recipes command marks drafts
+  w.outs.length = 0
+  assert.equal(await libraryMain('recipes', [], { dir: w.lib, cwd: tmpdir(), env: {}, out: (s) => w.outs.push(s), err: () => {} }), 0)
+  assert.match(w.outs.join('\n'), /\(draft\)/)
+})
+
+test('the command refuses bad input and writes nothing', async () => {
+  const w = world()
+  const before = existsSync(join(w.lib, 'recipes')) ? loadRecipes(w.lib).recipes.length : 0
+  assert.equal(await w.run([]), 1)
+  assert.equal(await w.run(['the and of']), 1)
+  assert.match(w.errs.at(-1), /no words to match/)
+  assert.equal(await w.run(['zoom', '--pick', 'nope']), 1)
+  assert.match(w.errs.at(-1), /unknown id "nope".*Nothing was saved/)
+  assert.equal(await w.run(['zoom', '--wat', 'x']), 1)
+  assert.equal(await w.run(['qqqzzz xyzzy']), 1)
+  assert.match(w.errs.at(-1), /nothing in the library matches/)
+  const after = existsSync(join(w.lib, 'recipes')) ? loadRecipes(w.lib).recipes.length : 0
+  assert.equal(after, before)
+})
+
+test('in a video folder it reads the video channel, and an unknown channel is refused', async () => {
+  const w = world()
+  const video = mkdtempSync(join(tmpdir(), 'motion-suggest-video-'))
+  writeFileSync(join(video, 'video.json'), JSON.stringify({ slug: 's', title: 'T', pitch: { id: 's-1' }, channel: 'story', paths: { output: join(video, 'out') } }))
+  assert.equal(await w.run(['the terminal zooms to the build result'], { cwd: video }), 0)
+  assert.match(w.outs.join('\n'), /^Channel: story\n/)
+  writeFileSync(join(video, 'video.json'), JSON.stringify({ slug: 's', title: 'T', pitch: { id: 's-1' }, channel: 'nope', paths: { output: join(video, 'out') } }))
+  assert.equal(await w.run(['zoom'], { cwd: video }), 1)
+  assert.match(w.errs.at(-1), /not a known channel/)
+})
+
+test('the motion command routes suggest and lists it in the usage', () => {
+  const lib = mkdtempSync(join(tmpdir(), 'motion-suggest-spawn-'))
+  cpSync(libraryDir({}), lib, { recursive: true })
+  const env = { ...process.env, YT_MOTION_LIBRARY: lib }
+  const motion = join(import.meta.dirname, '..', 'motion.mjs')
+  const r = spawnSync(process.execPath, [motion, 'suggest', 'the terminal zooms to the build result', '--screen'], { encoding: 'utf8', env, cwd: lib })
+  assert.equal(r.status, 0, r.stderr)
+  assert.match(r.stdout, /Next: yt motion prompt draft-/)
+  const bad = spawnSync(process.execPath, [motion, 'wat'], { encoding: 'utf8', env, cwd: lib })
+  assert.match(bad.stderr, /yt motion suggest/)
+})

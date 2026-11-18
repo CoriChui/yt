@@ -629,7 +629,7 @@ function renderRecipes() {
   const n = recipes.length
   $('#recipesBtn').innerHTML = n ? `<b>${n}</b> ${n === 1 ? 'recipe' : 'recipes'} saved` : 'No recipes saved'
   $('#recipesList').innerHTML = n
-    ? `<ul>${recipes.map((r) => `<li><button class="rec" type="button" data-recipe="${esc(r.id)}"><b>${esc(r.name)}</b><i>${esc(TARGET_SHORT[r.target] ?? r.target)}</i><span>${plural(r.components.length, 'frame')}, ${r.lengthSec} s · yt motion use ${esc(r.id)}</span></button></li>`).join('')}</ul>`
+    ? `<ul>${recipes.map((r) => `<li><button class="rec" type="button" data-recipe="${esc(r.id)}"><b>${esc(r.name)}</b><i>${esc(TARGET_SHORT[r.target] ?? r.target)}</i><span>${plural(r.components.length, 'frame')}, ${r.lengthSec} s${r.status === 'draft' ? ' · draft' : ''} · yt motion use ${esc(r.id)}</span></button></li>`).join('')}</ul>`
     : '<p class="none">Nothing saved yet. Generate a prompt and press Save as recipe.</p>'
 }
 function loadRecipe(id) {

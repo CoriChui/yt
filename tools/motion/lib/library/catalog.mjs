@@ -201,6 +201,8 @@ export function recipeFromRequest(body, components, now = new Date()) {
     prompt: '',
   }
   if (typeof body.note === 'string' && body.note.trim()) recipe.note = body.note.trim()
+  if (body.status !== undefined) recipe.status = body.status
+  if (typeof body.shot === 'string' && body.shot.trim()) recipe.shot = body.shot.trim()
   const byId = new Map(components.map((c) => [c.id, c]))
   for (const cid of recipe.components) if (!byId.has(cid)) throw new Error(`"${cid}" is not in the library`)
   recipe.prompt = promptOf(recipe, components).text
