@@ -82,6 +82,7 @@ function normalize(config, foundation) {
   }
   if (c.youtube) {
     delete c.youtube.projectQuota
+    delete c.youtube.reserve
     delete c.youtube.why
     if (!Object.keys(c.youtube).length) delete c.youtube
   }
