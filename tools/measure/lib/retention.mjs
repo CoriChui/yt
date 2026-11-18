@@ -68,7 +68,7 @@ export function timingOf(label, ageHours) {
  * on the timeline, the dips and replays with their beat's label, shows and peak, the end drops (dips in the
  * closing run, kept apart: they never become findings), and warnings.
  */
-export function buildReading(detail, { label, shippedAt, raw, config }) {
+export function buildReading(detail, { label, shippedAt, raw, config, live = null, liveError = null, analyticsThrough = null }) {
   const read = readCut(raw, { config });
   const starts = timelineStarts(read);
   const cutSec = starts.at(-1)?.end ?? 0;
@@ -93,7 +93,13 @@ export function buildReading(detail, { label, shippedAt, raw, config }) {
     timing: timingOf(label, ageHours),
     durationSec: detail.durationSec,
     cutSec: r2(cutSec),
-    views: detail.views,
+    // the public count from the Data API at takenAt; null when it could not be read (then the reading is not ranked)
+    live: live ? { views: live.views, likes: live.likes ?? null, comments: live.comments ?? null, readAt: live.readAt } : null,
+    ...(live ? {} : { liveError: liveError ?? 'the live public count was not read' }),
+    views: live ? live.views : null,
+    viewsSource: live ? 'live' : null,
+    // what Analytics says: it covers fully processed days only, so it is behind the live count
+    analytics: { views: detail.views, through: analyticsThrough },
     averageViewDuration: detail.averageViewDuration,
     averageViewPercentage: detail.averageViewPercentage,
     impressions: {

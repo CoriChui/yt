@@ -6,7 +6,7 @@
 // yt shipped <id> --no-pitch "<why>"  for a video that never had a scout pitch: no scout call, shipped.json records pitch null and the reason
 // yt shipped --clear              undoes it here (the scout keeps its link until the next yt shipped)
 // yt measure [--label 48h|7d]     reads the upload through the scout's video-detail and keeps the reading in
-//                                  measure/<label>.json (a shipped.json with no publishedAt gets it filled in here): numbers, the curve on the timeline, dips and replays by beat,
+//                                  measure/<label>.json (views are the live public count from the Data API; analytics numbers keep the day they cover) (a shipped.json with no publishedAt gets it filled in here): numbers, the curve on the timeline, dips and replays by beat,
 //                                  and adds its findings (each row tagged with the channel) to <outputBase>/measure-notes.jsonl, shared by all channels. It also adds one row to the channel's
 //                                  ranks file; a reading taken more than 24 h after its window (or 12 h before it) is marked late (early) with its real age and is never ranked (channelPaths(config).ranks, measure-ranks.jsonl) (a rerun of the same label replaces it) and prints where the
 //                                  video ranks among the channel's own earlier long videos at that label, and whether it is a breakout
@@ -24,6 +24,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { accountFor, youtubeClient } from '../youtube/lib/client.mjs';
+import { analyticsThroughFromApi, liveCountsFromApi } from './lib/live.mjs';
 import { publishedAtFromApi } from './lib/published.mjs';
 
 import { loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs';
@@ -88,6 +89,40 @@ async function publishedAtOf(config, id, tool) {
   }
   if (!Number.isFinite(Date.parse(detail.publishedAt ?? ''))) fail(tool, `could not get the publish time of ${id}: the scout's video-detail gave none (YouTube Data API: ${apiWhy}). Nothing was written.`);
   return detail.publishedAt;
+}
+
+/**
+ * The live public counts (Data API videos.list statistics) and the last day Analytics covers, read now. Never throws: a count
+ * that cannot be read comes back as liveError, in words, and the reading is then not ranked (the analytics view count is
+ * never a stand-in). YT_PUBLISH_TIME_NO_API=1 skips the network (the tests); YT_LIVE_COUNTS_FAKE then supplies
+ * {"views":..,"likes":..,"comments":..,"analyticsThrough":"YYYY-MM-DD"}, and without it the live count is unavailable.
+ */
+async function liveOf(config, id, publishedAt) {
+  const now = new Date();
+  if (process.env.YT_PUBLISH_TIME_NO_API === '1') {
+    const fake = process.env.YT_LIVE_COUNTS_FAKE;
+    if (!fake) return { live: null, liveError: 'the YouTube Data API was skipped (YT_PUBLISH_TIME_NO_API=1)', analyticsThrough: null };
+    const f = JSON.parse(fake);
+    return { live: { views: f.views, likes: f.likes ?? null, comments: f.comments ?? null, readAt: now.toISOString() }, liveError: null, analyticsThrough: f.analyticsThrough ?? null };
+  }
+  let client;
+  try {
+    client = youtubeClient({ account: accountFor(config) });
+  } catch (e) {
+    return { live: null, liveError: e.message, analyticsThrough: null };
+  }
+  let live = null;
+  let liveError = null;
+  try {
+    live = await liveCountsFromApi(client, id, now);
+  } catch (e) {
+    liveError = e.message;
+  }
+  let analyticsThrough = null;
+  try {
+    analyticsThrough = await analyticsThroughFromApi(client, id, publishedAt, now);
+  } catch { /* stays null: printed as unknown */ }
+  return { live, liveError, analyticsThrough };
 }
 
 function detailOf(config, id, tool) {
@@ -225,7 +260,7 @@ function packagingLedger({ root, config }) {
   if (row.missing.length) console.log(`  missing: ${row.missing.join(', ')}`);
 }
 
-function measure(ctx, argv) {
+async function measure(ctx, argv) {
   if (argv[0] === 'ledger') {
     if (argv.length > 1) fail('measure', 'usage: yt measure ledger');
     return packagingLedger(ctx);
@@ -265,10 +300,11 @@ function measure(ctx, argv) {
     fs.writeFileSync(sf, JSON.stringify({ ...ship, publishedAt: detail.publishedAt }, null, 2) + '\n');
     console.log(ship.publishedAt ? `  publish time changed from ${ship.publishedAt} to ${detail.publishedAt} in measure/shipped.json` : `  publish time ${detail.publishedAt} added to measure/shipped.json (it was linked without one; the readings count from it)`);
   }
+  const { live, liveError, analyticsThrough } = await liveOf(config, ship.videoId, detail.publishedAt);
   const age = (Date.parse(detail.fetchedAt) - Date.parse(detail.publishedAt)) / 36e5;
   let reading;
   try {
-    reading = buildReading(detail, { label: label ?? labelFor(age), shippedAt: ship.at, raw, config });
+    reading = buildReading(detail, { label: label ?? labelFor(age), shippedAt: ship.at, raw, config, live, liveError, analyticsThrough });
   } catch (e) {
     fail('measure', `could not read the cut list ${cutFile}: ${e.message}`);
   }
@@ -281,11 +317,20 @@ function measure(ctx, argv) {
     } catch {}
     if (before && before.timing !== 'late' && before.timing !== 'early') fail('measure', `measure/${reading.label}.json is an on-time reading (taken at ${before.ageHours ?? '?'} h) and this one is ${reading.timing} (${reading.ageHours} h): not replacing it. Nothing was written.`);
   }
+  if (replaced && !reading.live) {
+    let before = null;
+    try {
+      before = JSON.parse(fs.readFileSync(out, 'utf8'));
+    } catch {}
+    if (before?.live) fail('measure', `measure/${reading.label}.json has a live view count (${before.live.views}, read ${before.live.readAt}) and this reading has none (${liveError}): not replacing it. Nothing was written.`);
+  }
   fs.writeFileSync(out, JSON.stringify(reading, null, 2) + '\n');
   const pct = (x) => (x == null ? '-' : `${(x * 100).toFixed(1)}%`);
   console.log(`yt measure ${reading.label}: "${reading.title}" at ${reading.ageHours} h`);
-  console.log(`  views ${reading.views}, average viewed ${reading.averageViewPercentage}% (${fmtTimeline(reading.averageViewDuration)})`);
-  console.log(`  impressions ${reading.impressions.value} (${reading.impressions.partial ? 'partial: ' + reading.impressions.note : `${reading.impressions.days} days`}), click rate ${pct(reading.impressions.ctr)}`);
+  if (reading.live) console.log(`  views ${reading.live.views} public, likes ${reading.live.likes ?? '-'}, comments ${reading.live.comments ?? '-'} (live from the Data API, read ${reading.live.readAt})`);
+  else console.log(`  live views: not read (${liveError}). This reading has no view count to rank on; the analytics count below is days behind and is not used. Run yt measure --label ${reading.label} again.`);
+  console.log(`  analytics through ${reading.analytics.through ?? 'an unknown day'} (fully processed days only; the live count is ahead of these): views ${reading.analytics.views}, average viewed ${reading.averageViewPercentage}% (${fmtTimeline(reading.averageViewDuration)})`);
+  console.log(`  impressions ${reading.impressions.value} (${reading.impressions.partial ? 'partial: ' + reading.impressions.note : `${reading.impressions.days} days`}${reading.impressions.lastDay ? `, reach through ${reading.impressions.lastDay}` : ''}), click rate ${pct(reading.impressions.ctr)}`);
   if (reading.timing !== 'on-time') {
     const w = WINDOW_HOURS[reading.label];
     console.log(reading.timing === 'late'
