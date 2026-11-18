@@ -1,6 +1,6 @@
 # Add sound cues
 
-A sound cue is a short effect on a story moment: a reveal, a result, a fail, a deliberate transition, a joke. Never on text or boxes appearing, and no typing ticks. About 4 a minute is the budget (see [The budget](#the-budget)). Cues come from the cue folder (`audio.sfx.dir`, outside the repo) and nowhere else. Never make or synthesise a cue. Every file in the folder has a line in the repo's `assets/sfx/SOURCES.md` (name, URL, licence, date), so a claim on a file can be answered in minutes.
+A sound cue is a short effect on a story moment: a reveal, a result, a fail, a deliberate transition, a joke. Never on text or boxes appearing, and no typing ticks. About 4 a minute is the budget (see [The budget](#the-budget)). Cues come from the cue folder (`audio.sfx.dir`, outside the repo) and nowhere else. Never make or synthesise a cue (the one exception is a data-sonification tone, see [Data-sonification tones](#data-sonification-tones)). Every file in the folder has a line in the repo's `assets/sfx/SOURCES.md` (name, URL, licence, date), so a claim on a file can be answered in minutes.
 
 Place cues with an `sfx` list in the cut list:
 
@@ -25,6 +25,16 @@ The owner's rule (decision D5, 2026-11-14), in `audio.sfx.budget` with a why for
 `yt cut lint` fails a cut that breaks one of these and names the cue that tips it over, by timeline time. It also warns when a cut of 3 minutes or more has fewer than 2 whole minutes with 2 cues or fewer (`quietMinutes`, `quietMax`): leave quiet minutes for the voice and the artifact's own sound.
 
 Meme cues are not counted for these errors: each one has the owner's own yes through `/yt:memes`. A viewer hears the total, though, so lint warns when effects and meme sounds together pass 8 in any 60 s.
+
+## Data-sonification tones
+
+The owner allowed one agent-made sound (2026-11-19): the tones of a data-sonification shot, where each graph point plays a note and the line draws in time with the notes. A tone cue has a `sonification` field, the shot's id:
+
+```json
+{ "at": "2:10.0", "file": "growth-graph.wav", "sonification": "growth-graph", "moment": "the line climbs", "gain": -9 }
+```
+
+Its `file` is a name in the video's sonification folder (`<output>/audio/sonification/`), not in the library. `lint` fails a sonification cue whose file is not there, and fails a library cue that points at a generated file. The tones are held `audio.sfx.maxBelowVoiceDb` (12) under the voice and never above it, like a library cue. They play only inside their shot. The whole sonified shot counts as one cue in the budget, even if its tones are split over several cue entries with the same `sonification` id. It still needs a `moment`.
 
 Why these numbers: an earlier cut had 78 effects a minute, half of them one tick in typing bursts, and the owner said "we overuse sounds". 13 videos with 1M+ views averaged about 4 a minute and never passed 8 in any minute.
 

@@ -21,7 +21,7 @@
 import path from 'node:path';
 
 import { configRoot, expandHome } from '../../core/lib/project.mjs';
-import { readSfx } from '../../audio/lib/sfx.mjs';
+import { readSfx, sonificationDir } from '../../audio/lib/sfx.mjs';
 import { memeDir } from '../../meme/lib/vault.mjs';
 import { readMusic } from './music.mjs';
 import { readScreens } from './screen.mjs';
@@ -151,7 +151,7 @@ export function readCut(cut, { config = null, root = configRoot(config) } = {}) 
   const music = readMusic(cut.music, media, beats.length, problems, { beatsSec: beats.map((b) => beatFrames(b, clockFps) / clockFps) });
   // the sound cues, placed by timeline time (tools/audio/lib/sfx.mjs), on a timeline of whole frames
   const totalSec = beats.reduce((a, b) => a + beatFrames(b, clockFps), 0) / clockFps;
-  const sfx = readSfx(cut.sfx, { config, memeDir: config?.paths?.output ? memeDir(config) : null, totalSec, fps: clockFps, problems });
+  const sfx = readSfx(cut.sfx, { config, memeDir: config?.paths?.output ? memeDir(config) : null, sonificationDir: config?.paths?.output ? sonificationDir(config) : null, totalSec, fps: clockFps, problems });
   if (problems.length) throw new Error(`cut list problems:\n  ${problems.join('\n  ')}`);
   return { name: String(cut.name ?? 'Rough cut'), fps, width, height, media, screens, beats, music, sfx, ...(terminals.length ? { terminals } : {}) };
 }

@@ -1,5 +1,6 @@
 // Sound cues: short effect sounds from the licensed library (the cue folder, config audio.sfx.dir; each sound has a line in the repo's SOURCES.md),
-// one quiet cue per visual event. AGENTS.md: from the library only, nothing agent-made, and a cue never
+// one quiet cue per visual event. AGENTS.md: from the library only, nothing agent-made (the one exception: a
+// data-sonification cue, owner exception 2026-11-19, kept in the video's own audio/sonification folder), and a cue never
 // peaks above the voice.
 //
 // In the cut list:
@@ -52,15 +53,21 @@ export const sfxSources = (config) => path.resolve(FOUNDATION_ROOT, expandHome(s
 /** The sound library folder (inbox, index, cue folder), absolute. */
 export const sfxLibrary = (config) => path.resolve(FOUNDATION_ROOT, expandHome(sfxSettings(config).library));
 
+/**
+ * The folder that holds the tones of data-sonification shots for one video: <output>/audio/sonification. These are the one agent-made
+ * sound allowed (AGENTS.md, owner exception 2026-11-19). A cue names its shot in "sonification" and its file is in this folder.
+ */
+export const sonificationDir = (config) => path.join(config.paths.output, 'audio', 'sonification');
+
 const round3 = (x) => Math.round(x * 1000) / 1000;
 
 /**
- * Checks the cut list's sfx cues. Returns [{ at, file, gain, pitch }] (plus meme for a meme cue, whose file is looked up in memeDir) and pushes problems. totalSec: the cut's length;
+ * Checks the cut list's sfx cues. Returns [{ at, file, gain, pitch }] (plus meme for a meme cue, whose file is looked up in memeDir, or sonification for a data-sonification cue, whose file is looked up in sonificationDir) and pushes problems. totalSec: the cut's length;
  * fps: the timeline's frame rate, when totalSec is whole frames. A cue up to one frame past the end is let through: the studio saves
  * the end as the total rounded to 3 places, which can be a hair past it, and placeSfx drops a cue that starts at or after the end anyway.
  * dir and has(file) say what the library holds (the defaults read config and the disk).
  */
-export function readSfx(list, { config = null, dir = sfxDir(config), has = (f) => fs.existsSync(path.join(dir, f)), memeDir = null, hasMeme = (f) => fs.existsSync(path.join(memeDir, f)), totalSec = Infinity, fps = null, problems }) {
+export function readSfx(list, { config = null, dir = sfxDir(config), has = (f) => fs.existsSync(path.join(dir, f)), memeDir = null, hasMeme = (f) => fs.existsSync(path.join(memeDir, f)), sonificationDir = null, hasSonification = (f) => fs.existsSync(path.join(sonificationDir, f)), totalSec = Infinity, fps = null, problems }) {
   const endSec = totalSec + (fps ? 1 / fps : 0);
   if (list === undefined) return [];
   if (!Array.isArray(list)) {
@@ -87,8 +94,16 @@ export function readSfx(list, { config = null, dir = sfxDir(config), has = (f) =
       }
     }
     if (c.meme !== undefined && (typeof c.meme !== 'string' || !/^[a-z0-9][a-z0-9-]*$/.test(c.meme))) bad('meme must be a vault id (lowercase letters, digits and dashes)');
-    // a meme cue's file is in the video's meme folder, not in the sound library
-    if (c.meme !== undefined) {
+    if (c.sonification !== undefined && (typeof c.sonification !== 'string' || !/^[a-z0-9][a-z0-9-]*$/.test(c.sonification))) bad('sonification must be a shot id (lowercase letters, digits and dashes)');
+    if (c.meme !== undefined && c.sonification !== undefined) bad('a cue cannot be both a meme and a sonification');
+    // a meme cue's file is in the video's meme folder, a sonification cue's in its sonification folder, not in the sound library
+    if (c.meme !== undefined && c.sonification !== undefined) {
+      // already named above
+    } else if (c.sonification !== undefined) {
+      if (typeof c.file !== 'string' || !c.file || c.file !== path.basename(c.file)) bad('file must be a name in the sonification folder, with no path');
+      else if (!sonificationDir) bad('no output folder to find the sonification file in');
+      else if (!hasSonification(c.file)) bad(`sonification file "${c.file}" at ${c.at} is not in the sonification folder (${sonificationDir}); it must be a data-sonification tone made for this video`);
+    } else if (c.meme !== undefined) {
       if (typeof c.file !== 'string' || !c.file || c.file !== path.basename(c.file)) bad('file must be a name in the meme folder, with no path');
       else if (!memeDir) bad('no output folder to find the meme file in');
       else if (!hasMeme(c.file)) bad(`meme file "${c.file}" at ${c.at} is not in the meme folder (${memeDir}); run yt meme get`);
@@ -101,7 +116,7 @@ export function readSfx(list, { config = null, dir = sfxDir(config), has = (f) =
     };
     const gain = num(c.gain, DEFAULT_GAIN, 'gain', -60, 0);
     const pitch = num(c.pitch, 0, 'pitch', -12, 12);
-    if (ok) out.push(c.meme === undefined ? { at, file: c.file, gain, pitch } : { at, file: c.file, gain, pitch, meme: c.meme });
+    if (ok) out.push({ at, file: c.file, gain, pitch, ...(c.meme !== undefined ? { meme: c.meme } : {}), ...(c.sonification !== undefined ? { sonification: c.sonification } : {}) });
   });
   return out;
 }
@@ -127,8 +142,8 @@ export function placeSfx(cues, { timelineStarts, previewStarts, fileSec, totalSe
 /** Where a cue's peak must stay under: the voice's peak minus maxBelow dB, or null with no voice. */
 export const cueCeilingDb = (voicePeak, maxBelow) => (Number.isFinite(voicePeak) ? voicePeak - maxBelow : null);
 
-/** The key a cue's file has in the peaks map: a meme cue's file is in another folder than a library one, so the names may repeat. */
-export const peakKey = (c) => (c.meme === undefined ? c.file : `meme:${c.file}`);
+/** The key a cue's file has in the peaks map: a meme or sonification cue's file is in another folder than a library one, so the names may repeat. */
+export const peakKey = (c) => (c.meme !== undefined ? `meme:${c.file}` : c.sonification !== undefined ? `sonification:${c.file}` : c.file);
 
 /**
  * Turns down any cue whose peak (file peak plus its gain) is over its ceiling, never turns one up. peaks: peakKey(cue) -> peak dB.
@@ -190,7 +205,7 @@ export function peakDb(file) {
  * or null without cues. cues: placed and limited ([{ ...cue, startSec, durSec }], gain turned down where needed). files: peakKey(cue) -> absolute
  * source file. timelineStarts and previewStarts: each beat's start on the timeline and where it plays, seconds. voicePeak: the voice's peak in dB,
  * or null with no voice. A meme cue's file is in the video's meme folder and is held memes.maxBelowVoiceDb under the voice; a library cue keeps
- * audio.sfx.maxBelowVoiceDb.
+ * audio.sfx.maxBelowVoiceDb. A sonification cue's file is in the video's audio/sonification folder and is held audio.sfx.maxBelowVoiceDb under the voice, like a library cue.
  */
 export function limitedSfx(cut, { config, voicePeak, timelineStarts, previewStarts, totalSec }) {
   if (!cut.sfx?.length) return null;
@@ -198,7 +213,8 @@ export function limitedSfx(cut, { config, voicePeak, timelineStarts, previewStar
   const dir = sfxDir(config);
   const mdir = cut.sfx.some((c) => c.meme !== undefined) ? memeDir(config) : null;
   const files = {};
-  for (const c of cut.sfx) files[peakKey(c)] = path.join(c.meme === undefined ? dir : mdir, c.file);
+  const sdir = cut.sfx.some((c) => c.sonification !== undefined) ? sonificationDir(config) : null;
+  for (const c of cut.sfx) files[peakKey(c)] = path.join(c.meme !== undefined ? mdir : c.sonification !== undefined ? sdir : dir, c.file);
   for (const f of Object.values(files)) if (!fs.existsSync(f)) throw new Error(`sound file missing: ${f} (see ${sfxSources(config)})`);
   const lens = {};
   const placed = placeSfx(cut.sfx, { timelineStarts, previewStarts, fileSec: (f, c) => (lens[peakKey(c)] ??= fileSeconds(files[peakKey(c)])), totalSec });
