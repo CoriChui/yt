@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { FOUNDATION_ROOT } from '../../core/lib/foundation.mjs'
 import { findBannedWord, findEmDashes } from '../../core/lib/text-rules.mjs'
@@ -94,7 +94,7 @@ for (const n of PROCEDURES) {
 }
 
 const agentsDir = join(FOUNDATION_ROOT, 'agents')
-for (const name of ['editor', 'video-qa', 'critic', 'motion-designer', 'sound-designer', 'analyst']) {
+for (const name of ['editor', 'video-qa', 'critic', 'motion-designer', 'sound-designer', 'analyst', 'moments-miner']) {
   test(`agents/${name} has a name and a description and no hooks or permission fields`, () => {
     const text = readFileSync(join(agentsDir, `${name}.md`), 'utf8')
     const fm = frontmatter(text)
@@ -122,6 +122,16 @@ test('story-principles says connectives 15 is a floor and thumbnails carry 3 to 
   assert.match(t, /15 .*floor/)
   assert.match(t, /Thumbnails: 3 to 5 words/)
   assert.doesNotMatch(t, /3 to 6 words/)
+})
+
+test('every agent a skill names has a file in agents/', () => {
+  for (const n of readdirSync(join(FOUNDATION_ROOT, 'skills'))) {
+    const f = join(FOUNDATION_ROOT, 'skills', n, 'SKILL.md')
+    if (!existsSync(f)) continue
+    for (const m of readFileSync(f, 'utf8').matchAll(/agents\/([a-z-]+)\.md/g)) {
+      assert.ok(existsSync(join(FOUNDATION_ROOT, 'agents', `${m[1]}.md`)), `skills/${n} names agents/${m[1]}.md, which is missing`)
+    }
+  }
 })
 
 test('music and sfx launch the sound-designer agent and never pick', () => {

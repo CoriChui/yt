@@ -29,7 +29,7 @@ The packaging is decided before the build. The tools never write a title; you wr
 
 ## After recording
 
-1. `moments/moments.json` must exist. If it does not, say the next step is `/yt:moments` and stop.
+1. `moments/moments.json` must exist and be current. If it is missing or older than the last recording stop, start the moments-miner agent (see `skills/moments/SKILL.md`), then go on. Running the miner is not an owner gate.
 2. Re-point each `planned:` ref at the `moment:<id>` that really shows it, where one does. Leave it as it is when no moment shows it. Never stretch a moment to fit.
 3. Run `yt packaging candidates --after`. A candidate with a `planned:` ref left is marked stale: it stays in the file, shows as stale and can never be picked. Tell the owner plainly if their pick went stale, and ask again; do not choose for them.
 4. The final title in `packaging/upload.json` must be one of the candidate titles (`/yt:packaging` checks it). A new title is added to the list first and passes the same checks.
