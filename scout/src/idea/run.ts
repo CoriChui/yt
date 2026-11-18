@@ -4,6 +4,8 @@ import { activeChannel } from '../channel.js';
 import { suggestFor } from '../hooks/suggest.js';
 import { addPitches } from '../session/add.js';
 import { searchRecent, type RecentVideo } from '../yt/recent.js';
+import { BRIEF_FILE, writeBrief } from './brief.js';
+import { hookPicked, hookTable, opensWithAi, pitchTitles, pitchWarnings, ruleSection } from './rules.js';
 import { currentReportPath, legacyIdeasDir, loadIdeaConfig, type IdeaConfig } from './config.js';
 import { appendLedger, configVersion, ledgerFile, readLedger } from './ledger.js';
 import { growthOutlook } from './outlook.js';
@@ -121,6 +123,7 @@ export async function gatherIdea(idea: IdeaInput, o: GatherOptions): Promise<Evi
   evidence.parts = computedParts(evidence, cfg);
   writeFileSync(join(dir, 'evidence.json'), `${JSON.stringify(evidence, null, 2)}\n`);
   log(`evidence: ${join(dir, 'evidence.json')}`);
+  log(`judge brief: ${writeBrief(dir, cfg)}`);
   return evidence;
 }
 
@@ -136,37 +139,52 @@ function computedParts(e: Evidence, cfg: IdeaConfig) {
 }
 
 /**
- * The alternatives listed in <dir>/alternatives.json, for the report: folders already scored, a relative path
- * read from the idea's folder. A listed folder that is not scored is a reason to refuse, never left off quietly.
+ * The alternatives listed in <dir>/alternatives.json, for the report: [{ dir, family }] with folders already scored (a
+ * relative path is read from the idea's folder) and the hook family each one is built on. A listed folder that is not
+ * scored, a missing family, fewer than two families, or a title that opens with AI as the headline (R35) is a reason to refuse.
  */
 function alternatives(dir: string): ScoredIdea['alternatives'] | string {
   const file = join(dir, 'alternatives.json');
   if (!existsSync(file)) return undefined;
-  let dirs: unknown;
+  let list: unknown;
   try {
-    dirs = readJson(file);
+    list = readJson(file);
   } catch (e) {
     return `alternatives.json: ${msg(e)}`;
   }
-  if (!Array.isArray(dirs) || !dirs.every((d) => typeof d === 'string' && d.trim() !== '')) return 'alternatives.json must be a list of folders';
+  const table = Object.keys(hookTable().families);
+  const named = (d: unknown): d is { dir: string; family?: string } => !!d && typeof d === 'object' && typeof (d as { dir?: unknown }).dir === 'string' && (d as { dir: string }).dir.trim() !== '';
+  const entries = Array.isArray(list) ? list.map((d) => (typeof d === 'string' && d.trim() !== '' ? { dir: d, family: undefined } : d)) : null;
+  if (!entries || !entries.every(named)) return 'alternatives.json must be a list of { "dir": "<folder>", "family": "<hook family>" }';
+  const needFamily = table.length > 0;
+  const noFamily = entries.find((x) => needFamily && (typeof x.family !== 'string' || x.family.trim() === ''));
+  if (noFamily) return `alternatives.json: ${noFamily.dir} has no hook family. Each entry is { "dir": "<folder>", "family": "<one of ${table.join(', ')}>" }`;
+  const unknown = entries.find((x) => needFamily && !table.includes(x.family!));
+  if (unknown) return `alternatives.json: ${unknown.dir} has the family "${unknown.family}", which is not in the hook table (${table.join(', ')})`;
+  const families = new Set(entries.map((x) => x.family).filter(Boolean));
+  if (needFamily && families.size < 2) return `alternatives.json: the alternatives span ${families.size} hook family (${[...families].join(', ') || 'none'}); they need at least two different families`;
+  const aiRule = ruleSection('Idea').rules.some((r) => r.id === 'R35');
   const out: NonNullable<ScoredIdea['alternatives']> = [];
-  for (const d of dirs as string[]) {
-    const alt = resolve(dir, d);
+  for (const x of entries) {
+    const alt = resolve(dir, x.dir);
     const f = join(alt, 'scored.json');
-    if (!existsSync(f)) return `alternatives.json lists ${d}, which is not scored yet: run idea-score on it first`;
+    if (!existsSync(f)) return `alternatives.json lists ${x.dir}, which is not scored yet: run idea-score on it first`;
     const s = readJson(f) as ScoredIdea;
-    out.push({ title: s.evidence.idea.title, report: join(alt, 'report.html'), total: s.total });
+    const ai = aiRule ? pitchTitles(s.evidence.idea).find((t) => opensWithAi(t.title)) : undefined;
+    if (ai) return `alternatives.json lists ${x.dir}, whose ${ai.field} "${ai.title}" opens with AI as the headline (R35): ride the known thing, not the AI`;
+    out.push({ title: s.evidence.idea.title, report: join(alt, 'report.html'), total: s.total, ...(x.family ? { family: x.family } : {}) });
   }
   return out;
 }
 
 /** `save: false` scores without saving the pitch (an alternative the owner has not taken); the forecast is still frozen. */
-export function scoreIdea(dir: string, now: Date, o: { cfg?: IdeaConfig; ledger?: string; save?: boolean; legacyIdeas?: string | null } = {}): ScoredIdea | string {
+export function scoreIdea(dir: string, now: Date, o: { cfg?: IdeaConfig; ledger?: string; save?: boolean; legacyIdeas?: string | null; profile?: string | null; hookTested?: boolean } = {}): ScoredIdea | string {
   const cfg = o.cfg ?? loadIdeaConfig();
   const evFile = join(dir, 'evidence.json');
   if (!existsSync(evFile)) return `evidence.json is missing in ${dir}: run idea-gather first`;
   const jFile = join(dir, 'judge.json');
-  if (!existsSync(jFile)) return `judge.json is missing in ${dir}`;
+  if (!existsSync(jFile)) return `judge.json is missing in ${dir}: run yt scout idea-brief ${dir}, give the scorer judge-brief.md and evidence.json, and have it write judge.json`;
+  if (!existsSync(join(dir, BRIEF_FILE))) return `${BRIEF_FILE} is missing in ${dir}: run yt scout idea-brief ${dir} and have the scorer judge from it`;
   const evidence = readJson(evFile) as Evidence;
   let raw: unknown;
   try {
@@ -188,7 +206,8 @@ export function scoreIdea(dir: string, now: Date, o: { cfg?: IdeaConfig; ledger?
   const sampleFailed = evidence.failures?.sample;
   const parts = [...evidence.parts, ...judgeParts(judge, cfg)];
   const { total, partial, capped } = overall(parts, evidence.stats, cfg);
-  const verdict = verdictOf(total, judge, cfg, sampleFailed);
+  const ruleWarnings = pitchWarnings(evidence.idea, { profile: o.profile });
+  const verdict = verdictOf(total, judge, cfg, sampleFailed, ruleWarnings);
   const earlier = existsSync(join(dir, 'scored.json')) ? (readJson(join(dir, 'scored.json')) as ScoredIdea).pitchId : null;
   let pitchId: string | null = null;
   let saved: string;
@@ -205,7 +224,7 @@ export function scoreIdea(dir: string, now: Date, o: { cfg?: IdeaConfig; ledger?
     pitchId = r.id ?? null;
     saved = r.id ? `${r.status}: ${r.id.slice(0, 8)} rank ${r.rank}` : `${r.status}: ${r.reason ?? 'not saved'}`;
   }
-  const scored: ScoredIdea = { evidence, judge, parts, total, partial, capped, verdict, pitchId, saved, alternatives: alts };
+  const scored: ScoredIdea = { evidence, judge, parts, total, partial, capped, verdict, pitchId, saved, alternatives: alts, ruleWarnings, hookTested: o.hookTested ?? hookPicked() };
   const report = join(dir, 'report.html');
   writeFileSync(report, renderReport(scored, cfg));
   writeFileSync(join(dir, 'scored.json'), `${JSON.stringify(scored, null, 2)}\n`);

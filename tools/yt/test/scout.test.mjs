@@ -104,3 +104,16 @@ test('scoutChannel refuses a folder whose video.json names no known channel', ()
   const r = scoutChannel(['pack'], { cwd: videoIn('nope'), env: {} })
   assert.match(r.error, /nope/)
 })
+
+test('scoutChannel tells the scout which video folder it runs in (YT_VIDEO_ROOT) and drops a leftover export', () => {
+  const v = videoIn('story')
+  assert.equal(scoutChannel(['verdict', 'a', 'taken'], { cwd: v, env: {} }).env.YT_VIDEO_ROOT, v)
+  assert.equal(scoutChannel(['--channel', 'story', 'verdict', 'a', 'taken'], { cwd: v, env: {} }).env.YT_VIDEO_ROOT, v)
+  const none = mkdtempSync(join(tmpdir(), 'yt-scout-none-'))
+  assert.equal('YT_VIDEO_ROOT' in scoutChannel(['pack'], { cwd: none, env: { YT_VIDEO_ROOT: '/old' } }).env, false)
+})
+
+test('yt scout runs idea-brief with one folder', () => {
+  assert.equal(scoutArgsError(['idea-brief', '/tmp/x']), null)
+  assert.match(scoutArgsError(['idea-brief']), /takes 1 argument/)
+})

@@ -22,6 +22,9 @@ import { searchRecent } from './yt/recent.js';
 import { recordPick } from './idea/ledger.js';
 import { compareIdeas, gatherIdea, scoreIdea } from './idea/run.js';
 import type { IdeaInput } from './idea/types.js';
+import { writeBrief } from './idea/brief.js';
+import { loadIdeaConfig } from './idea/config.js';
+import { HOOK_UNTESTED, hookPicked } from './idea/rules.js';
 
 const argv = channel.argv;
 console.error(`scout: channel ${channel.id}`);
@@ -144,6 +147,15 @@ async function session(): Promise<boolean> {
     });
     return true;
   }
+  if (has('--idea-brief')) {
+    await command(() => {
+      const [dir] = after('--idea-brief');
+      if (!dir) throw new Error('usage: --idea-brief <idea folder>');
+      console.log(`judge brief: ${writeBrief(resolve(dir), loadIdeaConfig())}`);
+      console.log('give the scorer this brief and evidence.json; it writes judge.json with rulesApplied');
+    });
+    return true;
+  }
   if (has('--idea-score')) {
     await command(() => {
       const [dir] = after('--idea-score');
@@ -154,6 +166,8 @@ async function session(): Promise<boolean> {
       if (s.judge.stranger) console.log(`"${s.judge.stranger.line}"`);
       console.log(`${s.verdict.word}: ${s.judge.rulesOk ? `${s.total} of 100${s.partial ? ' (partial)' : ''}${s.capped ? ' (too thin, capped)' : ''}` : 'not scored'}. ${s.verdict.reason}`);
       if (o.views) console.log(`outlook: ${o.views.low} to ${o.views.high} views, ${o.subs?.low} to ${o.subs?.high} subscribers (rough) after 28 days`);
+      for (const w of s.ruleWarnings ?? []) console.log(`warning ${w.rule}: ${w.message}`);
+      if (!s.hookTested) console.log(`warning: ${HOOK_UNTESTED}`);
       console.log(s.saved);
       console.log(`report: ${dir}/report.html`);
     });
@@ -174,6 +188,7 @@ async function session(): Promise<boolean> {
       const p = addVerdict(id, word, reason.join(' '), now);
       recordPick(p.id, word, now);
       console.log(`${word}: ${p.title}`);
+      if (word === 'taken' && !hookPicked()) console.log(`warning: ${HOOK_UNTESTED}`);
       console.log(verdictUndoHint(p.id));
     });
     return true;

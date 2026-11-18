@@ -57,7 +57,7 @@ export function resolveTool(name) {
 const SCOUT_RECIPES = {
   scout: 0, pack: 0, 'add-pitches': 1, verdict: '+', 'verdict-undo': 1, 'import-outliers': '+', 'find-outliers': '+',
   shipped: 2, 'video-detail': 1, suggest: '+', made: '+', 'seed-channels': '*', 'auth-youtube': 0, install: 0, test: 0, types: 0,
-  'idea-gather': '+', 'idea-score': '+', 'idea-compare': '+',
+  'idea-gather': '+', 'idea-brief': 1, 'idea-score': '+', 'idea-compare': '+',
 }
 const NEVER_FROM_YT = ['digest', 'weekly', 'dev', 'once']
 
@@ -97,16 +97,20 @@ export function helpText(entry) {
  */
 export function scoutChannel(args, { cwd = process.cwd(), env = process.env, foundationRoot = FOUNDATION_ROOT } = {}) {
   const ignoredEnv = env.YT_CHANNEL?.trim() || null
-  const { YT_CHANNEL: _drop, ...rest } = env
+  // YT_VIDEO_ROOT is set here and nowhere else: a leftover export must not make the scout believe in a video folder.
+  const { YT_CHANNEL: _drop, YT_VIDEO_ROOT: _stale, ...rest } = env
   const out = { args, env: rest, ignoredEnv, error: null }
-  if (args[0] === '--channel' || args[0] === '--summary' || args[0] === '--list') return out
+  const named = args[0] === '--channel' || args[0] === '--summary' || args[0] === '--list'
   let root
   try {
     root = resolveProjectRoot({ cwd, env })
   } catch (e) {
-    return { ...out, error: e.message }
+    return named ? out : { ...out, error: e.message }
   }
   if (!root) return out
+  // the video folder, so the scout can tell whether its hook is picked (hook/pick.json): the idea report and `verdict taken` say "hook untested" until then
+  out.env = { ...rest, YT_VIDEO_ROOT: root }
+  if (named) return out
   try {
     const id = channelId(JSON.parse(readFileSync(join(root, 'video.json'), 'utf8')), { foundationRoot })
     return { ...out, args: ['--channel', id, ...args] }

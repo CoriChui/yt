@@ -16,6 +16,7 @@ The title and thumbnail are decided before the build, not after the cut. `/yt:ca
 - Two titles that share 70% or more of their words that matter fail, naming the pair (`sameShare`). The words are folded as the idea score folds them (`tools/packaging/lib/fold.mjs`, pinned to `scout/src/idea/signals.ts` by `fold-cases.json`). Two titles that differ only by case and punctuation are the same title.
 - `thumbnails`: exactly 3. `words` is 0 to 5 words. Two ideas with the same `idea` and `moment` fail as the same idea twice. The check cannot see colour, so a colour change is not a new idea.
 - `facts` and `moment` use the hook's fact refs (`evidence:<ref>`, `o:<video id>`, `planned:<what will be filmed>`, and after recording `moment:<id>`), checked by the hook's own code (`tools/hook/lib/score.mjs`, with the file loaders in `tools/hook/lib/refs.mjs`). A thumbnail moment must be `planned:` or `moment:`, since a thumbnail shows a real frame.
+- `rulesApplied` lists the Packaging rule ids (from the Packaging section of `skills/story-principles/creator-rules.md`) the candidates were written against. `yt packaging candidates` stops without it, prints the Packaging section and says to run `/yt:candidates`. The final `yt packaging check` does not need it.
 - `pick` is `null` until the owner picks. Then it holds the title and thumbnail numbers (they start at 1, as `yt packaging candidates` prints them), the owner's words and the date. An agent records the pick and never chooses.
 
 ## After recording

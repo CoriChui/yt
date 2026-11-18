@@ -54,6 +54,7 @@ export function renderBrief(rows, meta) {
     '',
     'A method question ("how do you do X?") is context for the story, not a stake. Score it as context. The order below comes from a provisional angle table and is not a judgment of the sentences.',
     '',
+    ...(meta.rules ? ['## Hook rules (creator-rules.md, the Hook section, word for word)', '', meta.rules.text, '', `The candidates were written against: ${(meta.cited ?? []).join(', ')}. Judge the sentences against all of them.`, ''] : []),
   ]
   for (const r of rows) {
     out.push(`## ${r.id} (${fam(r)}${r.role === 'context' ? ', method question' : ''})`, '', `> ${r.sentence}`, '', 'Facts:')

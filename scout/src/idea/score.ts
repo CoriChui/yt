@@ -1,6 +1,7 @@
 import type { RecentVideo } from '../yt/recent.js';
 import { ALL_STRANGER_KEYS, type IdeaConfig } from './config.js';
 import { foldedWords, stem } from './signals.js';
+import { citeProblem, ruleSection, type RuleWarning } from './rules.js';
 import type { Evidence, Judge, JudgePart, NicheStats, Part, PartKey, SignalMatch, StrangerKey } from './types.js';
 
 export const LABELS: Record<PartKey, string> = {
@@ -162,7 +163,7 @@ export function strangerFail(j: Judge): { key: StrangerKey; why: string } | null
 const countWords = (line: string) => line.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
 
 /** The scorer agent's judge.json, or the reason it is refused. */
-export function readJudge(raw: unknown, cfg: IdeaConfig): Judge | string {
+export function readJudge(raw: unknown, cfg: IdeaConfig, ideaRules: ReturnType<typeof ruleSection> = ruleSection('Idea')): Judge | string {
   if (!raw || typeof raw !== 'object') return 'judge.json is not an object';
   const r = raw as Record<string, unknown>;
   for (const key of ['packaging', 'impact', 'feasibility'] as const) {
@@ -174,6 +175,11 @@ export function readJudge(raw: unknown, cfg: IdeaConfig): Judge | string {
     return 'grades need entertaining, useful and trendy as whole numbers 1 to 5';
   }
   if (typeof r.rulesOk !== 'boolean') return 'rulesOk must be true or false';
+  // rulesOk is true only when the scorer names the Idea rules it applied: a judge that never read them cannot say they hold
+  if (r.rulesOk) {
+    const cited = citeProblem(r.rulesApplied, ideaRules);
+    if (cited) return `rulesOk is true but ${cited}`;
+  }
   if (!r.rulesOk && !text(r.ruleBroken)) return 'rulesOk is false: ruleBroken must say which rule';
   for (const key of ['strong', 'risk', 'better'] as const) if (!text(r[key])) return `${key} is missing`;
   const st = r.stranger as { line?: unknown; checks?: Record<string, unknown> } | undefined;
@@ -223,7 +229,7 @@ export function tieGroups(totals: number[], gap: number): number[][] {
   return groups;
 }
 
-export function verdictOf(total: number, j: Judge, cfg: IdeaConfig, sampleFailed?: string): { word: 'go' | 'change' | 'drop'; reason: string } {
+export function verdictOf(total: number, j: Judge, cfg: IdeaConfig, sampleFailed?: string, warnings: RuleWarning[] = []): { word: 'go' | 'change' | 'drop'; reason: string } {
   if (!j.rulesOk) return { word: 'drop', reason: `breaks a channel rule: ${j.ruleBroken}` };
   if (sampleFailed) return { word: 'change', reason: `incomplete: the search failed (${sampleFailed}); run idea-gather again` };
   if (!j.feasibility.pass) {
@@ -231,6 +237,9 @@ export function verdictOf(total: number, j: Judge, cfg: IdeaConfig, sampleFailed
   }
   const s = strangerFail(j);
   if (s) return { word: total < cfg.verdict.change ? 'drop' : 'change', reason: `fails the stranger test: ${s.key}: ${s.why}` };
+  if (total >= cfg.verdict.go && warnings.length) {
+    return { word: 'change', reason: `scores ${total}, but the pitch misses Idea rules: ${[...new Set(warnings.map((w) => w.rule))].join(', ')}. ${warnings[0].message}` };
+  }
   if (total >= cfg.verdict.go) return { word: 'go', reason: `scores ${total}. ${j.strong}` };
   if (total >= cfg.verdict.change) return { word: 'change', reason: `scores ${total}. ${j.better}` };
   return { word: 'drop', reason: `scores ${total}. ${j.risk}` };
