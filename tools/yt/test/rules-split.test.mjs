@@ -37,7 +37,8 @@ const SPLITS = [
 
 // Bullets the owner added after the split, word for word. A new rule goes here on purpose, never by accident.
 const ADDED = [
-  "- Answer with yt when yt can answer. Before answering any question about a video or a channel (views, retention, reach, ideas, what to make next, packaging, the cut, voice, music, sound, QA), check whether a yt tool covers it (`yt` with no arguments lists them, `docs/how-to/` explains them) and run it. Answer from its output and name the command. Notes, memory and earlier answers don't replace a yt tool that covers the question. If none does, or it fails, say so in the answer."
+  "- Answer with yt when yt can answer. Before answering any question about a video or a channel (views, retention, reach, ideas, what to make next, packaging, the cut, voice, music, sound, QA), check whether a yt tool covers it (`yt` with no arguments lists them, `docs/how-to/` explains them) and run it. Answer from its output and name the command. Notes, memory and earlier answers don't replace a yt tool that covers the question. If none does, or it fails, say so in the answer.",
+  "- A video session never patches the foundation. A yt tool bug goes to `yt bug report \"<what happened>\"` (add `--cmd` and `--log`), then the video carries on. Foundation sessions fix open reports and close each with its commit. See `docs/how-to/report-a-foundation-bug.md`."
 ]
 
 const agents = bullets(read('AGENTS.md'))

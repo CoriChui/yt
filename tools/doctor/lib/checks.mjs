@@ -428,3 +428,13 @@ export function checkShapeVoice(pythons, { canImport }) {
   if (found) return ok('shape voice', `parselmouth in ${found}`);
   return warn('shape voice', `none of ${pythons.join(', ')} can import parselmouth, so yt audio shape cannot run`, SHAPE_FIX);
 }
+
+/**
+ * The foundation bug reports waiting in the queue (tools/bug). open: how many are open, oldest: the oldest id. Inside a
+ * video folder it only states the count, since a video session cannot fix them; in a foundation session it warns.
+ */
+export function checkBugQueue({ open, oldest, inVideo = false }) {
+  if (!open) return ok('bug reports', 'none open')
+  const detail = `${open} open, oldest ${oldest}`
+  return inVideo ? ok('bug reports', `${detail} (the foundation lead fixes these)`) : warn('bug reports', detail, 'yt bug list')
+}
