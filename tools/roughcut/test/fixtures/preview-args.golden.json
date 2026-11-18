@@ -30,7 +30,7 @@
   "pcm_s16le",
   "-y",
   "-threads",
-  "6",
+  "8",
   "<TMP>/Movies/v/preview/parts/KEY.mov"
  ],
  [
@@ -58,7 +58,7 @@
   "pcm_s16le",
   "-y",
   "-threads",
-  "6",
+  "8",
   "<TMP>/Movies/v/preview/parts/KEY.mov"
  ],
  [
@@ -86,7 +86,7 @@
   "pcm_s16le",
   "-y",
   "-threads",
-  "6",
+  "8",
   "<TMP>/Movies/v/preview/parts/KEY.mov"
  ],
  [
@@ -108,7 +108,7 @@
   "+faststart",
   "-y",
   "-threads",
-  "6",
+  "8",
   "<TMP>/Movies/v/preview/cut.mp4"
  ]
 ]

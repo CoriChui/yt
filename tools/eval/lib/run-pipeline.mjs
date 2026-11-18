@@ -12,15 +12,16 @@ import { acceptBaseline, appendHistory, readBaseline } from './history.mjs'
 import { checkManifest } from './manifest.mjs'
 import { FULL_STEPS, LIGHT_STEPS, compareRuns, evalSteps, formatDiff, normalize, qaFindings, readReplays, replayVerdict, runResult, storyFindings } from './pipeline.mjs'
 import { parseTimeline } from './timeline-clips.mjs'
+import { HEAVY_QOS } from '../../core/lib/ffthreads.mjs'
 
 const p2 = (n) => String(n).padStart(2, '0')
 export const stampOf = (d) => `${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}`
 
 const TASKPOLICY = '/usr/sbin/taskpolicy'
 
-/** The command for a step: node with its argv, on the efficiency cores (taskpolicy -c background) when taskpolicy is there. */
+/** The command for a step: node with its argv, at heavy-job priority (taskpolicy -c utility) when taskpolicy is there. */
 export function wrapCommand(argv, { taskpolicy = existsSync(TASKPOLICY) ? TASKPOLICY : null } = {}) {
-  return taskpolicy ? { cmd: taskpolicy, args: ['-c', 'background', process.execPath, ...argv] } : { cmd: process.execPath, args: argv }
+  return taskpolicy ? { cmd: taskpolicy, args: ['-c', HEAVY_QOS, process.execPath, ...argv] } : { cmd: process.execPath, args: argv }
 }
 
 /** Runs node with the argv in the run folder, as the yt CLI would; every step, light or full, runs under taskpolicy. */

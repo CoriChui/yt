@@ -79,6 +79,7 @@ import { standinProblems } from './lib/qa-standin.mjs';
 import { checkDesignWords, checkIllustrations, checkQuoteSources, checkVoiceWords } from './lib/qa-words.mjs';
 import { voiceInputs } from './lib/voice-mix.mjs';
 import { leakWords } from './verify.mjs';
+import { FF_THREADS, HEAVY_QOS } from '../core/lib/ffthreads.mjs';
 
 export { applyWaivers };
 
@@ -410,7 +411,7 @@ async function shortsChecks(I, flag, plans = new Map()) {
       for (const t of [b.start + 0.05, (b.start + b.end) / 2, b.end - 0.05]) {
         const outs = CORNERS.map(([corner], k) => ({ beat: b.n, t, corner, file: path.join(tmp, `${b.n}-${t.toFixed(2)}-${k}.png`) }));
         const graph = `[0:v]split=4${outs.map((_, k) => `[s${k}]`).join('')};${CORNERS.map(([, [x, y, w, h]], k) => `[s${k}]crop=iw*${w}:ih*${h}:iw*${x}:ih*${y}[c${k}]`).join(';')}`;
-        const r = ffmpegBg(['-v', 'error', '-y', '-threads', '6', '-ss', t.toFixed(3), '-i', I.previewFile, '-filter_complex', graph, ...outs.flatMap((o, k) => ['-map', `[c${k}]`, '-frames:v', '1', o.file])], { encoding: 'utf8' });
+        const r = ffmpegBg(['-v', 'error', '-y', '-threads', String(FF_THREADS), '-ss', t.toFixed(3), '-i', I.previewFile, '-filter_complex', graph, ...outs.flatMap((o, k) => ['-map', `[c${k}]`, '-frames:v', '1', o.file])], { encoding: 'utf8' });
         if (r.status === 0) items.push(...outs.filter((o) => fs.existsSync(o.file)));
       }
     }
@@ -422,8 +423,8 @@ async function shortsChecks(I, flag, plans = new Map()) {
   }
 }
 
-/** ffmpeg on the efficiency cores (taskpolicy -c background on a Mac), as the machine's heavy-job rule asks. Same result as spawnSync. */
-const ffmpegBg = (args, opts = {}) => (process.platform === 'darwin' ? spawnSync('taskpolicy', ['-c', 'background', 'ffmpeg', ...args], opts) : spawnSync('ffmpeg', args, opts));
+/** ffmpeg at heavy-job priority (taskpolicy -c utility on a Mac), as the machine's heavy-job rule asks. Same result as spawnSync. */
+const ffmpegBg = (args, opts = {}) => (process.platform === 'darwin' ? spawnSync('taskpolicy', ['-c', HEAVY_QOS, 'ffmpeg', ...args], opts) : spawnSync('ffmpeg', args, opts));
 
 const isFootageBeat = (r) => r?.src !== undefined && r?.placeholder === undefined;
 
@@ -497,7 +498,7 @@ async function shortsPixelFlags(I, { cues, rows, W, H, short }) {
   try {
     // frame 0 and the middle of each beat, at full size, read once
     const shots = [{ beat: 1, t: 0, file: path.join(tmp, 'f0.png') }, ...rows.map((x) => ({ beat: x.n, t: (x.b.start + x.b.end) / 2, file: path.join(tmp, `mid-${x.n}.png`) }))];
-    for (const s of shots) ffmpegBg(['-v', 'error', '-y', '-threads', '6', '-ss', s.t.toFixed(3), '-i', I.previewFile, '-frames:v', '1', s.file]);
+    for (const s of shots) ffmpegBg(['-v', 'error', '-y', '-threads', String(FF_THREADS), '-ss', s.t.toFixed(3), '-i', I.previewFile, '-frames:v', '1', s.file]);
     const have = shots.filter((s) => fs.existsSync(s.file));
     const lines = have.length ? await readText(I, have) : new Map();
     const boxed = (file) => (lines.get(file) ?? []).filter((l) => l && l.box).map((l) => ({ text: l.text, box: { x: l.box[0] * W, y: l.box[1] * H, w: l.box[2] * W, h: l.box[3] * H } }));
