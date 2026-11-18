@@ -94,7 +94,7 @@ for (const n of PROCEDURES) {
 }
 
 const agentsDir = join(FOUNDATION_ROOT, 'agents')
-for (const name of ['editor', 'video-qa', 'critic']) {
+for (const name of ['editor', 'video-qa', 'critic', 'analyst']) {
   test(`agents/${name} has a name and a description and no hooks or permission fields`, () => {
     const text = readFileSync(join(agentsDir, `${name}.md`), 'utf8')
     const fm = frontmatter(text)
@@ -122,4 +122,12 @@ test('story-principles says connectives 15 is a floor and thumbnails carry 3 to 
   assert.match(t, /15 .*floor/)
   assert.match(t, /Thumbnails: 3 to 5 words/)
   assert.doesNotMatch(t, /3 to 6 words/)
+})
+
+test('after-publish hands the reading to the analyst agent and never edits config itself', () => {
+  const t = skills.find(s => s.name === 'after-publish').text
+  assert.match(t, /analyst agent/)
+  const a = readFileSync(join(agentsDir, 'analyst.md'), 'utf8')
+  assert.match(a, /yt measure --label/)
+  assert.match(a, /Never edit `config\/defaults\.json`/)
 })
