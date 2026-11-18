@@ -119,6 +119,13 @@ export function checkBannedWord(repoDirs, gitGrep) {
   return fail('outward text', hits.slice(0, 5).join('; ') + more, 'remove the word from those files before committing')
 }
 
+// problems: the strings from loadCatalog and loadRecipes (tools/motion/lib/library/catalog.mjs); counts: { components, recipes }.
+export function checkMotionLibrary(problems, counts) {
+  if (!problems.length) return ok('motion library', `${counts.components} components, ${counts.recipes} recipes, all valid`)
+  const more = problems.length > 3 ? ` (+${problems.length - 3} more)` : ''
+  return fail('motion library', problems.slice(0, 3).join('; ') + more, 'fix the files named in assets/motion-library/')
+}
+
 export function checkConfig(errors) {
   if (!errors.length) return ok('video.json', 'valid')
   return fail('video.json', errors.join('; '), 'fix video.json; tools use the defaults until then')
