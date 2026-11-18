@@ -1,0 +1,40 @@
+{
+  "id": "layered-cue-reveal",
+  "cat": "sound",
+  "name": "Layered cue reveal",
+  "desc": "Sound builds in layers so each cue reveals one more part of the picture.",
+  "piece": "Elements introduced one at a time, each with its own layered cue.",
+  "numbers": [
+    {
+      "v": "elements introduced one at a time, sound layered",
+      "src": "Studio Dumbar, OpenAI brand film",
+      "tag": "OPINION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "OpenAI brand film, Studio Dumbar/DEPT",
+      "ref": "studiodumbar.com/work/openai-brand-film"
+    },
+    {
+      "label": "DixonBaxi ADC 106 with Zelig Sound",
+      "ref": "dixonbaxi.com/case-study/adc-106"
+    }
+  ],
+  "preview": {
+    "kind": "sound",
+    "params": {
+      "shape": "sting",
+      "cues": [
+        0.4,
+        0.9,
+        1.4
+      ],
+      "db": -16
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Effect cues only on story moments (a reveal, a result, a fail, a transition, a joke), at least 12 dB under the voice, never on text appearing.",
+  "goes": [],
+  "clashes": {}
+}

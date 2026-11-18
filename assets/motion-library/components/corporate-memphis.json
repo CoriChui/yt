@@ -1,0 +1,42 @@
+{
+  "id": "corporate-memphis",
+  "cat": "style",
+  "name": "Corporate Memphis",
+  "desc": "Flat figures with huge limbs and tiny heads, non-realistic skin tones, no shading. Alegria.",
+  "piece": "Corporate Memphis, flat figures with oversized limbs and tiny heads, limited flat palette, no shading.",
+  "numbers": [
+    {
+      "v": "massive torsos, tiny heads, bendy limbs, non-representational skin tones, no shading",
+      "src": "Aesthetics Wiki, Corporate Memphis",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "one source credits Buck with the Facebook Alegria system; needs a primary check",
+      "src": "Wikipedia, Corporate Memphis",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Corporate Memphis",
+      "ref": "aesthetics.fandom.com/wiki/Corporate_Memphis"
+    }
+  ],
+  "preview": {
+    "kind": "swatch",
+    "params": {
+      "colors": [
+        "#fdf1e3",
+        "#6c5ce7",
+        "#ff7675",
+        "#fdcb6e",
+        "#00b894"
+      ],
+      "pattern": "circles"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [],
+  "clashes": {}
+}

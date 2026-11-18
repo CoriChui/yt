@@ -1,0 +1,39 @@
+{
+  "id": "helvetica-swiss",
+  "cat": "type",
+  "name": "Helvetica and the Swiss grotesks",
+  "desc": "Neutral grotesk sans, hierarchy from scale and weight on a grid. The most used face in Fonts In Use.",
+  "piece": "Helvetica, flush-left, hierarchy from scale and weight only.",
+  "numbers": [
+    {
+      "v": "Helvetica 1,542 uses, Univers 663, Akzidenz-Grotesk 443, Neue Haas Grotesk 303, Suisse Int'l 376",
+      "src": "Fonts In Use",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Helvetica",
+      "ref": "fontsinuse.com/typefaces/44/helvetica"
+    },
+    {
+      "label": "Swiss style",
+      "ref": "smashingmagazine.com lessons from Swiss style"
+    }
+  ],
+  "preview": {
+    "kind": "type",
+    "params": {
+      "text": "SWISS",
+      "weight": 700,
+      "tracking": -1,
+      "reveal": "static"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "swiss-kinetic"
+  ],
+  "clashes": {}
+}

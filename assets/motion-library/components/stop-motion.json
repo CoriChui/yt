@@ -28,6 +28,10 @@
     {
       "label": "Cel-shaded at 12 fps",
       "ref": "The Dragon Prince"
+    },
+    {
+      "label": "Stop motion history",
+      "ref": "en.wikipedia.org/wiki/Stop_motion"
     }
   ],
   "preview": {
@@ -47,5 +51,10 @@
   ],
   "clashes": {
     "motion-blur": "Stop motion has no blur on the stepped frames."
-  }
+  },
+  "variants": [
+    "Replacement animation (Puppetoons, 1932)",
+    "Pixilation (McLaren, 1952)",
+    "Go motion (motion blur added during exposure)"
+  ]
 }

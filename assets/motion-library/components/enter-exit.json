@@ -1,0 +1,37 @@
+{
+  "id": "enter-exit",
+  "cat": "transition",
+  "name": "Enter and exit",
+  "desc": "A single element arrives on screen or leaves it, with a short fade and move.",
+  "piece": "The element enters with a decelerate curve and exits faster with an accelerate curve.",
+  "numbers": [
+    {
+      "v": "enter 400 ms decelerate, exit 200 ms accelerate",
+      "src": "Material easing and duration",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Material transition patterns",
+      "ref": "m3.material.io/styles/motion/transitions/transition-patterns"
+    }
+  ],
+  "preview": {
+    "kind": "transition",
+    "params": {
+      "kind": "dissolve",
+      "frames": 10
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Hard cut is the default. A transition needs a cause (what became what) and counts against the video's transition budget.",
+  "goes": [
+    "m3-emphasized-decelerate",
+    "m3-emphasized-accelerate"
+  ],
+  "clashes": {},
+  "tags": [
+    "screen"
+  ]
+}

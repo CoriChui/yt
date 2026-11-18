@@ -1,0 +1,35 @@
+{
+  "id": "woodcut",
+  "cat": "style",
+  "name": "Woodcut",
+  "desc": "Bold carved lines in flat ink on paper, with visible grain and uneven edges.",
+  "piece": "Woodcut print, bold carved black lines, flat ink colours, wood grain texture.",
+  "numbers": [
+    {
+      "v": "named, no traits read",
+      "src": "research report, drawn and print forms",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Woodcut",
+      "ref": "research report, extra drawn and print forms"
+    }
+  ],
+  "preview": {
+    "kind": "swatch",
+    "params": {
+      "colors": [
+        "#efe3c8",
+        "#1b1b1b",
+        "#a63d2f"
+      ],
+      "pattern": "stripes"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [],
+  "clashes": {}
+}

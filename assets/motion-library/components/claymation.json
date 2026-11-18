@@ -1,0 +1,52 @@
+{
+  "id": "claymation",
+  "cat": "style",
+  "name": "Claymation",
+  "desc": "Clay figures photographed a frame at a time. Fingerprints, soft shadows, slight jitter.",
+  "piece": "Claymation, visible fingerprints in the clay, hard tabletop shadows, shallow depth of field, shot on twos.",
+  "numbers": [
+    {
+      "v": "the term claymation was coined in 1977",
+      "src": "Wikipedia, Stop motion",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "usually shot at 24 or 30 fps on twos",
+      "src": "Scott Daros; Adobe",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "name the medium first, then its flaws: clay fingerprints, 12 fps jitter",
+      "src": "research report, video model prompts",
+      "tag": "OPINION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Stop motion",
+      "ref": "en.wikipedia.org/wiki/Stop_motion"
+    },
+    {
+      "label": "Claymation frame rates",
+      "ref": "scottdaros.com/claymation-frame-rates.html"
+    },
+    {
+      "label": "Veo guide lists claymation style",
+      "ref": "cloud.google.com Veo prompt guide"
+    }
+  ],
+  "preview": {
+    "kind": "boil",
+    "params": {
+      "amp": 1,
+      "fps": 12,
+      "drawings": 2
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Boil is idle motion, which the channel bans on holds. Use it on a moving shot only.",
+  "goes": [
+    "shallow-dof"
+  ],
+  "clashes": {}
+}

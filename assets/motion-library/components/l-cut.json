@@ -1,0 +1,33 @@
+{
+  "id": "l-cut",
+  "cat": "transition",
+  "name": "L cut",
+  "desc": "The picture changes but the sound of the previous shot carries on under it.",
+  "piece": "L cut: the previous shot's audio continues over the next picture.",
+  "numbers": [
+    {
+      "v": "previous sound continues; lead 12 to 36 frames",
+      "src": "research report starting values",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Transitions guide",
+      "ref": "studiobinder.com/blog/types-of-editing-transitions-in-film"
+    }
+  ],
+  "preview": {
+    "kind": "transition",
+    "params": {
+      "kind": "cut",
+      "frames": 1
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "hard-cut"
+  ],
+  "clashes": {}
+}

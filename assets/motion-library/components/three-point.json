@@ -1,0 +1,47 @@
+{
+  "id": "three-point",
+  "cat": "light-grade",
+  "name": "Three-point lighting",
+  "desc": "A key light at about 45 degrees, a softer fill, and a backlight from behind to separate the subject.",
+  "piece": "Three-point lighting: key at 45 degrees, fill at 50 to 75 percent of key, backlight from behind.",
+  "numbers": [
+    {
+      "v": "key angle 15 to 70 degrees, 45 most common",
+      "src": "StudioBinder, three-point lighting",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "fill at 50 to 75 percent of key (85 to 95 commercial, 25 to 45 cinematic narrative)",
+      "src": "StudioBinder, three-point lighting",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "key to fill about 2:1 cinematic, about 1.5:1 corporate",
+      "src": "StudioBinder, three-point lighting",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Three-point lighting",
+      "ref": "studiobinder.com/blog/three-point-lighting-setup"
+    }
+  ],
+  "preview": {
+    "kind": "grade",
+    "params": {
+      "saturation": 1,
+      "contrast": 1.1,
+      "tint": null,
+      "grain": 0,
+      "vignette": 0.15,
+      "halation": 0.1
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "key-fill-2-1"
+  ],
+  "clashes": {}
+}

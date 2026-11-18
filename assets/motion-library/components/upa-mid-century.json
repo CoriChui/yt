@@ -1,0 +1,48 @@
+{
+  "id": "upa-mid-century",
+  "cat": "style",
+  "name": "UPA and mid-century limited",
+  "desc": "Flat colour shapes offset from their outlines, minimal backgrounds, held poses. The look that made TV animation affordable.",
+  "piece": "UPA style, flat colour shapes slightly off their outlines, minimal backgrounds, held poses, 6 to 8 drawings a second.",
+  "numbers": [
+    {
+      "v": "6 to 8 drawings per second",
+      "src": "research report, unverified",
+      "tag": "UNVERIFIED"
+    },
+    {
+      "v": "Gerald McBoing-Boing (1951)",
+      "src": "Wikipedia, Limited animation",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Hanna-Barbera limited animation from 1957; one Charlie Brown special cost $76,000 and took four months",
+      "src": "Wikipedia, Limited animation",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Limited animation",
+      "ref": "en.wikipedia.org/wiki/Limited_animation"
+    }
+  ],
+  "preview": {
+    "kind": "swatch",
+    "params": {
+      "colors": [
+        "#f2e8d0",
+        "#e0533d",
+        "#2f6f8f",
+        "#1d1d1d"
+      ],
+      "pattern": "circles"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "on-twos"
+  ],
+  "clashes": {}
+}

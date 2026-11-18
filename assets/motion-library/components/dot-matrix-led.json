@@ -1,0 +1,32 @@
+{
+  "id": "dot-matrix-led",
+  "cat": "style",
+  "name": "Dot matrix and LED",
+  "desc": "Round dots with a one-dot gap, drawn in 5 by 7 pixel type.",
+  "piece": "Dot matrix LED display, round dots with a 1 dot gap, 5 by 7 pixel type.",
+  "numbers": [
+    {
+      "v": "round dots, 1 dot gap, 5 by 7 pixel fonts",
+      "src": "research report, unverified",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Dot matrix and LED",
+      "ref": "research report, technical styles"
+    }
+  ],
+  "preview": {
+    "kind": "pixels",
+    "params": {
+      "grid": 16,
+      "colors": 2,
+      "fps": 8
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [],
+  "clashes": {}
+}

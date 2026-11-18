@@ -33,6 +33,10 @@
     {
       "label": "Boxy screens",
       "ref": "Cassette Futurism (Aesthetics Wiki)"
+    },
+    {
+      "label": "Godot VHS and CRT shader",
+      "ref": "godotshaders.com/shader/vhs-and-crt-monitor-effect"
     }
   ],
   "preview": {

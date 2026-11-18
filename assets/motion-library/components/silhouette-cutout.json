@@ -1,0 +1,37 @@
+{
+  "id": "silhouette-cutout",
+  "cat": "style",
+  "name": "Silhouette cutout",
+  "desc": "Backlit black cut-paper figures against a glowing ground. The earliest surviving feature used it.",
+  "piece": "Backlit silhouette cutout animation, black paper figures on a glowing warm ground.",
+  "numbers": [
+    {
+      "v": "The Adventures of Prince Achmed (1926, Lotte Reiniger) is the earliest surviving feature",
+      "src": "Wikipedia, Cutout animation",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Cutout animation",
+      "ref": "en.wikipedia.org/wiki/Cutout_animation"
+    }
+  ],
+  "preview": {
+    "kind": "swatch",
+    "params": {
+      "colors": [
+        "#f0c987",
+        "#141414",
+        "#7a4a2a"
+      ],
+      "pattern": "circles"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "paper-cutout"
+  ],
+  "clashes": {}
+}

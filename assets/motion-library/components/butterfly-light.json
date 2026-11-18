@@ -1,0 +1,37 @@
+{
+  "id": "butterfly-light",
+  "cat": "light-grade",
+  "name": "Butterfly lighting",
+  "desc": "The key sits straight in front and above the face, casting a small butterfly shadow under the nose. Glamour light.",
+  "piece": "Butterfly lighting, key light directly in front and above, soft shadow under the nose.",
+  "numbers": [
+    {
+      "v": "key azimuth 0 degrees",
+      "src": "PhotoWorkout, butterfly lighting",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Butterfly lighting",
+      "ref": "photoworkout.com/butterfly-lighting"
+    }
+  ],
+  "preview": {
+    "kind": "grade",
+    "params": {
+      "saturation": 1,
+      "contrast": 1.1,
+      "tint": null,
+      "grain": 0,
+      "vignette": 0.15,
+      "halation": 0
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "85mm-portrait"
+  ],
+  "clashes": {}
+}

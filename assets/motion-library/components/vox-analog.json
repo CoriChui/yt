@@ -1,0 +1,40 @@
+{
+  "id": "vox-analog",
+  "cat": "style",
+  "name": "Vox analog",
+  "desc": "Warm off-white, rough edges, a halftone-grunge overlay and subtle chromatic aberration, time posterized to 12 fps.",
+  "piece": "Vox analog look: warm off-white, rough edges 2 to 3, halftone grunge overlay, subtle chromatic aberration, posterize time 12 fps.",
+  "numbers": [
+    {
+      "v": "rough edges 2 to 3, posterize time at 12 fps (8 for collage)",
+      "src": "Chris Moran, How VOX breaks the Digital Feel (sACZlG7z35Q)",
+      "tag": "OPINION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "How VOX breaks the Digital Feel",
+      "ref": "Chris Moran (sACZlG7z35Q)"
+    }
+  ],
+  "preview": {
+    "kind": "swatch",
+    "params": {
+      "colors": [
+        "#f1e8d6",
+        "#1c1c1c",
+        "#e04f39",
+        "#3b6ea8"
+      ],
+      "pattern": "dots"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "on-twos",
+    "chromatic-split",
+    "paper-grain"
+  ],
+  "clashes": {}
+}

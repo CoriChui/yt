@@ -1,0 +1,31 @@
+{
+  "id": "speed-ramp",
+  "cat": "transition",
+  "name": "Speed ramp",
+  "desc": "The shot speeds up into the cut and the next one slows down out of it.",
+  "piece": "Speed ramp: accelerate into the cut, ease out of it.",
+  "numbers": [
+    {
+      "v": "6 to 12 frames each way",
+      "src": "research report starting values",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Speed ramps in the list of short-form styles",
+      "ref": "capcut.com help latest-capcut-editing-trends"
+    }
+  ],
+  "preview": {
+    "kind": "transition",
+    "params": {
+      "kind": "zoom",
+      "frames": 9
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Hard cut is the default. A transition needs a cause (what became what) and counts against the video's transition budget.",
+  "goes": [],
+  "clashes": {}
+}

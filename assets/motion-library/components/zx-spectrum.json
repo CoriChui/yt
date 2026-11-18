@@ -1,0 +1,34 @@
+{
+  "id": "zx-spectrum",
+  "cat": "style",
+  "name": "ZX Spectrum, 15 colours",
+  "desc": "A 256 by 192 screen with fifteen colours and the colour clash that comes with them.",
+  "piece": "ZX Spectrum look, 256 by 192, 15 colours, attribute colour clash.",
+  "numbers": [
+    {
+      "v": "256 by 192, 15 colours",
+      "src": "Wikipedia, Pixel art",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Platform limits",
+      "ref": "en.wikipedia.org/wiki/Pixel_art"
+    }
+  ],
+  "preview": {
+    "kind": "pixels",
+    "params": {
+      "grid": 24,
+      "colors": 15,
+      "fps": 8
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "pixel-art"
+  ],
+  "clashes": {}
+}

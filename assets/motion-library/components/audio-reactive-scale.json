@@ -1,0 +1,46 @@
+{
+  "id": "audio-reactive-scale",
+  "cat": "sound",
+  "name": "Audio-reactive scale",
+  "desc": "An element grows a little with the loudness of a low band, with separate attack and release.",
+  "piece": "Scale 1 + amount * level, amount 0.05 to 0.2, low band, smoothed.",
+  "numbers": [
+    {
+      "v": "amount about 0.05 to 0.2",
+      "src": "research report suggestion",
+      "tag": "UNVERIFIED"
+    },
+    {
+      "v": "smoothingTimeConstant defaults to 0.8, fftSize to 2048",
+      "src": "MDN AnalyserNode",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "pre-compute the envelope offline so the render is deterministic",
+      "src": "research report",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "AnalyserNode smoothing",
+      "ref": "developer.mozilla.org Web/API/AnalyserNode/smoothingTimeConstant"
+    },
+    {
+      "label": "librosa beat analysis",
+      "ref": "github.com/librosa/librosa"
+    }
+  ],
+  "preview": {
+    "kind": "sound",
+    "params": {
+      "shape": "tone",
+      "cues": [],
+      "db": -18
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Constant pulsing is idle motion on a held shot, which the channel bans. Use it on a beat that earns it.",
+  "goes": [],
+  "clashes": {}
+}

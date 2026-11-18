@@ -1,0 +1,38 @@
+{
+  "id": "whiteboard",
+  "cat": "style",
+  "name": "Whiteboard",
+  "desc": "Thin marker lines on white, three to five colours, often a hand visible while it draws.",
+  "piece": "Whiteboard animation, thin marker lines, 3 to 5 colours, a hand drawing on.",
+  "numbers": [
+    {
+      "v": "thin marker, hand visible, 3 to 5 colours",
+      "src": "research report, drawn and print forms",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Whiteboard",
+      "ref": "research report; Blueforest analog family"
+    },
+    {
+      "label": "Opuscar whiteboard style",
+      "ref": "github.com/lemomo-ai/lemo-opuscar"
+    }
+  ],
+  "preview": {
+    "kind": "enter",
+    "params": {
+      "kind": "draw",
+      "ms": 900,
+      "from": 0
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "draw-on-stroke"
+  ],
+  "clashes": {}
+}

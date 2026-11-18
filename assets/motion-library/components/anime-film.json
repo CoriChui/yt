@@ -1,0 +1,43 @@
+{
+  "id": "anime-film",
+  "cat": "style",
+  "name": "Anime film",
+  "desc": "Film anime spends its drawing budget on lit landscapes and backgrounds, with realistic character acting.",
+  "piece": "Anime feature film look, richly lit painted backgrounds, restrained realistic character animation.",
+  "numbers": [
+    {
+      "v": "sakuga goes into backgrounds, lit landscapes and the comet in Your Name",
+      "src": "Nihon Narratives, sakuga animation",
+      "tag": "OPINION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Your Name",
+      "ref": "Nihon Narratives, sakuga animation"
+    },
+    {
+      "label": "Masashi Ando, realistic character animation",
+      "ref": "Nihon Narratives"
+    }
+  ],
+  "preview": {
+    "kind": "swatch",
+    "params": {
+      "colors": [
+        "#9fc7e8",
+        "#f2dca8",
+        "#2c3e50",
+        "#d98b5f"
+      ],
+      "pattern": "bars"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "anime-limited",
+    "halation"
+  ],
+  "clashes": {}
+}

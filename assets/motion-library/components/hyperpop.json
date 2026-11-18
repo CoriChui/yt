@@ -1,0 +1,36 @@
+{
+  "id": "hyperpop",
+  "cat": "style",
+  "name": "PC Music and hyperpop",
+  "desc": "Hyper-real CGI with a signature pure blue.",
+  "piece": "Hyperpop, hyper-real glossy CGI, signature blue #0000ff, candy plastics.",
+  "numbers": [
+    {
+      "v": "hyper-real CGI, signature #0000ff blue",
+      "src": "Aesthetics Wiki, PC Music",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "PC Music",
+      "ref": "aesthetics.fandom.com/wiki/PC_Music"
+    }
+  ],
+  "preview": {
+    "kind": "swatch",
+    "params": {
+      "colors": [
+        "#ffffff",
+        "#0000ff",
+        "#ff6ad5",
+        "#c9f0ff"
+      ],
+      "pattern": "circles"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [],
+  "clashes": {}
+}

@@ -1,0 +1,40 @@
+{
+  "id": "line-reveal",
+  "cat": "type",
+  "name": "Line by line reveal",
+  "desc": "A stacked layout appears one line after the next, each line sliding up.",
+  "piece": "Stacked lines reveal one at a time, 6 to 10 frames apart.",
+  "numbers": [
+    {
+      "v": "per-line stagger 6 to 10 frames",
+      "src": "research report starting values",
+      "tag": "UNVERIFIED"
+    },
+    {
+      "v": "a stacked layout reveals line by line, a wide heavy word slides as a block",
+      "src": "School of Motion, tiny typography decisions",
+      "tag": "OPINION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Ten rules of motion typography",
+      "ref": "schoolofmotion.com/blog/tiny-typography-decisions-motion-graphics"
+    }
+  ],
+  "preview": {
+    "kind": "type",
+    "params": {
+      "text": "LINE",
+      "weight": 800,
+      "tracking": 0,
+      "reveal": "stagger"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "wide-block-slide"
+  ],
+  "clashes": {}
+}

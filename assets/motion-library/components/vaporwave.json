@@ -1,0 +1,38 @@
+{
+  "id": "vaporwave",
+  "cat": "style",
+  "name": "Vaporwave",
+  "desc": "Greco-Roman busts, palms, pink and cyan pastels, tiled floors, Windows 95 and full-width Japanese text, with glitches on purpose.",
+  "piece": "Vaporwave, marble busts, palms, pink and cyan pastels, checkered floor, Windows 95 windows, intentional glitch.",
+  "numbers": [
+    {
+      "v": "busts, palms, pink and cyan pastels, tiled floors, Windows 95, full-width Japanese characters, intentional glitches",
+      "src": "Aesthetics Wiki, Vaporwave",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Vaporwave",
+      "ref": "aesthetics.fandom.com/wiki/Vaporwave"
+    }
+  ],
+  "preview": {
+    "kind": "swatch",
+    "params": {
+      "colors": [
+        "#ffd1f0",
+        "#7df9ff",
+        "#b967ff",
+        "#fffb96"
+      ],
+      "pattern": "grid"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "vhs-crt"
+  ],
+  "clashes": {}
+}

@@ -9,6 +9,11 @@
       "v": "halation 0.25, radius 4",
       "src": "hance CLI effect defaults",
       "tag": "CONVENTION"
+    },
+    {
+      "v": "red-orange halo around bright sources, strong with tungsten, weak with LED",
+      "src": "Dehancer halation",
+      "tag": "CONVENTION"
     }
   ],
   "examples": [

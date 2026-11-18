@@ -1,0 +1,38 @@
+{
+  "id": "cyberpunk",
+  "cat": "style",
+  "name": "Cyberpunk",
+  "desc": "Neon-lit dense cities, high tech and low life.",
+  "piece": "Cyberpunk, dense neon-lit city at night, rain, high tech and low life.",
+  "numbers": [
+    {
+      "v": "neon-lit dense cities, \"high tech, low life\"",
+      "src": "Aesthetics Wiki, Cyberpunk",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Cyberpunk",
+      "ref": "aesthetics.fandom.com/wiki/Cyberpunk"
+    }
+  ],
+  "preview": {
+    "kind": "swatch",
+    "params": {
+      "colors": [
+        "#0a0a14",
+        "#ff2a6d",
+        "#05d9e8",
+        "#d1f7ff"
+      ],
+      "pattern": "stripes"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "chromatic-split"
+  ],
+  "clashes": {}
+}

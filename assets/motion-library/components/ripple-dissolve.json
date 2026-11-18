@@ -1,0 +1,34 @@
+{
+  "id": "ripple-dissolve",
+  "cat": "transition",
+  "name": "Ripple dissolve",
+  "desc": "A dissolve with a rippling distortion, the classic flashback or dream signal.",
+  "piece": "Ripple dissolve between the two shots.",
+  "numbers": [
+    {
+      "v": "dissolves typically 24 to 48 frames",
+      "src": "StudioBinder, types of editing transitions",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Types of editing transitions",
+      "ref": "studiobinder.com/blog/types-of-editing-transitions-in-film"
+    }
+  ],
+  "preview": {
+    "kind": "transition",
+    "params": {
+      "kind": "dissolve",
+      "frames": 30
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Hard cut is the default. A transition needs a cause (what became what) and counts against the video's transition budget.",
+  "goes": [],
+  "clashes": {
+    "dissolve": "One dissolve style per cut.",
+    "hard-cut": "Pick one transition out."
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "id": "crayon-child",
+  "cat": "style",
+  "name": "Crayon and child drawing",
+  "desc": "Waxy strokes that miss the outline, boiling slowly at six to eight a second.",
+  "piece": "Crayon child drawing, waxy strokes that miss the outline, boil at 6 to 8 per second.",
+  "numbers": [
+    {
+      "v": "boil at 6 to 8 per second",
+      "src": "research report, drawn and print forms",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Opuscar crayon-book style",
+      "ref": "github.com/lemomo-ai/lemo-opuscar"
+    }
+  ],
+  "preview": {
+    "kind": "boil",
+    "params": {
+      "amp": 3,
+      "fps": 7,
+      "drawings": 3
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Boil is idle motion, which the channel bans on holds. Use it on a moving shot only.",
+  "goes": [],
+  "clashes": {}
+}

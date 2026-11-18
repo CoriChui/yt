@@ -1,0 +1,48 @@
+{
+  "id": "mixed-media-collage",
+  "cat": "style",
+  "name": "Mixed-media collage",
+  "desc": "Cut paper, photos and textures layered, hand-made and a little rough. The strongest trend signal in the reports read.",
+  "piece": "Mixed-media collage, torn paper, photo cutouts, texture, hand-made imperfection.",
+  "numbers": [
+    {
+      "v": "analog texture plus imperfection plus collage runs against clean AI polish",
+      "src": "research report, trend reports tally",
+      "tag": "OPINION"
+    },
+    {
+      "v": "posterize time at 8 fps for collage",
+      "src": "Chris Moran, How VOX breaks the Digital Feel (sACZlG7z35Q)",
+      "tag": "OPINION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Collage Explainer (HyperFrames style sample)",
+      "ref": "github.com/heygen-com/hyperframes"
+    },
+    {
+      "label": "Higgsfield Scrapbook Collage preset",
+      "ref": "higgsfield.ai/motion"
+    }
+  ],
+  "preview": {
+    "kind": "swatch",
+    "params": {
+      "colors": [
+        "#efe6d2",
+        "#c44536",
+        "#283d3b",
+        "#e0a458",
+        "#772e25"
+      ],
+      "pattern": "circles"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "paper-grain"
+  ],
+  "clashes": {}
+}

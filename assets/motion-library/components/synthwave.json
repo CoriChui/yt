@@ -1,0 +1,39 @@
+{
+  "id": "synthwave",
+  "cat": "style",
+  "name": "Synthwave and Outrun",
+  "desc": "Neon grid, wireframes, chrome lettering and a striped retro sun on deep black.",
+  "piece": "Synthwave, neon grid horizon, wireframe mountains, chrome lettering, a striped retrosun from yellow to magenta.",
+  "numbers": [
+    {
+      "v": "palette of magenta, cyan and violet on deep black; a \"Retrosun\" of horizontal stripes from yellow to magenta",
+      "src": "Aesthetics Wiki, Synthwave",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Synthwave",
+      "ref": "aesthetics.fandom.com/wiki/Synthwave"
+    }
+  ],
+  "preview": {
+    "kind": "swatch",
+    "params": {
+      "colors": [
+        "#0b0221",
+        "#ff2fa8",
+        "#1ed8e6",
+        "#8a2be2",
+        "#ffd23f"
+      ],
+      "pattern": "stripes"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "chromatic-split"
+  ],
+  "clashes": {}
+}

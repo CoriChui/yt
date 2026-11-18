@@ -1,0 +1,28 @@
+{
+  "id": "skeleton-loader",
+  "cat": "transition",
+  "name": "Skeleton loader",
+  "desc": "Grey placeholder shapes stand in for content while it loads, then the real content replaces them.",
+  "piece": "Grey skeleton blocks shimmer, then are replaced by the real content.",
+  "numbers": [],
+  "examples": [
+    {
+      "label": "Material transition patterns (skeleton loaders)",
+      "ref": "m3.material.io/styles/motion/transitions/transition-patterns"
+    }
+  ],
+  "preview": {
+    "kind": "transition",
+    "params": {
+      "kind": "dissolve",
+      "frames": 12
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "A shimmer is idle motion on a hold. Keep it short, and only if the loading is the story.",
+  "goes": [],
+  "clashes": {},
+  "tags": [
+    "screen"
+  ]
+}

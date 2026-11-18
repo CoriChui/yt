@@ -1,0 +1,31 @@
+{
+  "id": "wash",
+  "cat": "transition",
+  "name": "Wash",
+  "desc": "The picture fades to a flat colour (white, red) and then the next shot fades up from it.",
+  "piece": "Wash: fade to a flat colour, then up into the next shot.",
+  "numbers": [
+    {
+      "v": "fade to a colour",
+      "src": "StudioBinder, types of editing transitions",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Types of editing transitions",
+      "ref": "studiobinder.com/blog/types-of-editing-transitions-in-film"
+    }
+  ],
+  "preview": {
+    "kind": "transition",
+    "params": {
+      "kind": "flood",
+      "frames": 30
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Hard cut is the default. A transition needs a cause (what became what) and counts against the video's transition budget.",
+  "goes": [],
+  "clashes": {}
+}

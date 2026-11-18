@@ -1,0 +1,47 @@
+{
+  "id": "toon-cel-3d",
+  "cat": "style",
+  "name": "Toon cel-shaded 3D",
+  "desc": "A 3D model that reads as hand-drawn: cel shading, outlines, a low frame rate.",
+  "piece": "Cel-shaded 3D at about 12 fps, hard toon steps, ink outline.",
+  "numbers": [
+    {
+      "v": "cel-shaded 3D at near 12 fps reads as hand-drawn 2D in The Dragon Prince",
+      "src": "Cornell Sun, cel shading and frame rates",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "toon shading in three.js needs a gradient map with nearest filtering and an outline pass or an inverted hull",
+      "src": "three.js MeshToonMaterial docs",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "The Dragon Prince",
+      "ref": "cornellsun.com guest room cel shading framerates"
+    },
+    {
+      "label": "MeshToonMaterial",
+      "ref": "threejs.org/docs/pages/MeshToonMaterial.html"
+    }
+  ],
+  "preview": {
+    "kind": "swatch",
+    "params": {
+      "colors": [
+        "#fff8e7",
+        "#2d2d2d",
+        "#e76f51",
+        "#2a9d8f"
+      ],
+      "pattern": "bars"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "on-twos"
+  ],
+  "clashes": {}
+}

@@ -42,5 +42,8 @@
     "type-on",
     "blueprint-lines"
   ],
-  "clashes": {}
+  "clashes": {},
+  "tags": [
+    "screen"
+  ]
 }

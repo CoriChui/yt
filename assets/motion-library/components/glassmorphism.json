@@ -1,0 +1,44 @@
+{
+  "id": "glassmorphism",
+  "cat": "style",
+  "name": "Glassmorphism",
+  "desc": "Frosted panels over a colourful background: translucent white, blur, rounded corners.",
+  "piece": "Glassmorphism, translucent white panels at 15 to 20 percent, 10 to 16 px backdrop blur, 16 px radius.",
+  "numbers": [
+    {
+      "v": "rgba(255, 255, 255, 0.15 to 0.2), blur 10 to 16 px, radius 16 px",
+      "src": "OpenReplay, glassmorphic UI in CSS",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "low-contrast text is the main pitfall",
+      "src": "OpenReplay",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Glassmorphic UI",
+      "ref": "blog.openreplay.com/create-glassmorphic-ui-css"
+    }
+  ],
+  "preview": {
+    "kind": "swatch",
+    "params": {
+      "colors": [
+        "#5b6cff",
+        "#ff7ac6",
+        "#ffffff",
+        "#1d2a5a"
+      ],
+      "pattern": "circles"
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Blur is only a backdrop. Over private text in footage use a solid patch in the surrounding colour, never a blur.",
+  "goes": [],
+  "clashes": {},
+  "tags": [
+    "screen"
+  ]
+}

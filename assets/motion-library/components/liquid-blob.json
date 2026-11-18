@@ -1,0 +1,36 @@
+{
+  "id": "liquid-blob",
+  "cat": "style",
+  "name": "Liquid and blob",
+  "desc": "Soft glossy forms that stretch, merge and split.",
+  "piece": "Liquid blob morph, glossy metaballs merging, 4 to 8 seconds.",
+  "numbers": [
+    {
+      "v": "liquid morphs 4 to 8 seconds",
+      "src": "research report starting values",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Liquid or blob",
+      "ref": "research report, 3D styles"
+    }
+  ],
+  "preview": {
+    "kind": "swatch",
+    "params": {
+      "colors": [
+        "#10121a",
+        "#5ac8fa",
+        "#af52de",
+        "#ffffff"
+      ],
+      "pattern": "circles"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [],
+  "clashes": {}
+}

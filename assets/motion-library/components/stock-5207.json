@@ -1,0 +1,37 @@
+{
+  "id": "stock-5207",
+  "cat": "light-grade",
+  "name": "Kodak 5207 look",
+  "desc": "The highest-contrast Vision3 stock: deep blacks, punchy mids.",
+  "piece": "Kodak Vision3 5207 negative look, high contrast.",
+  "numbers": [
+    {
+      "v": "5207 is the highest-contrast Vision3 stock",
+      "src": "Cullen Kelly Genesis",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Genesis film emulation",
+      "ref": "cullenkellycolor.com/genesis"
+    }
+  ],
+  "preview": {
+    "kind": "grade",
+    "params": {
+      "saturation": 1,
+      "contrast": 1.4,
+      "tint": null,
+      "grain": 0.2,
+      "vignette": 0.1,
+      "halation": 0.1
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "film-grain"
+  ],
+  "clashes": {}
+}

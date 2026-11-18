@@ -1,0 +1,31 @@
+{
+  "id": "defocus-transition",
+  "cat": "transition",
+  "name": "Defocus",
+  "desc": "The shot blurs out of focus and the next shot sharpens in.",
+  "piece": "Defocus: blur out, then the next shot pulls into focus.",
+  "numbers": [
+    {
+      "v": "named in the glossary",
+      "src": "StudioBinder, types of editing transitions",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Types of editing transitions",
+      "ref": "studiobinder.com/blog/types-of-editing-transitions-in-film"
+    }
+  ],
+  "preview": {
+    "kind": "transition",
+    "params": {
+      "kind": "dissolve",
+      "frames": 24
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Hard cut is the default. A transition needs a cause (what became what) and counts against the video's transition budget.",
+  "goes": [],
+  "clashes": {}
+}

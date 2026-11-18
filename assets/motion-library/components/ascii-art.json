@@ -1,0 +1,37 @@
+{
+  "id": "ascii-art",
+  "cat": "style",
+  "name": "ASCII art",
+  "desc": "The picture drawn from text characters in a monospace grid.",
+  "piece": "ASCII art, the image built from monospace characters on a black ground.",
+  "numbers": [
+    {
+      "v": "named, no traits read",
+      "src": "research report, drawn and print forms",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "ASCII",
+      "ref": "research report, extra drawn and print forms"
+    }
+  ],
+  "preview": {
+    "kind": "swatch",
+    "params": {
+      "colors": [
+        "#0c0c0c",
+        "#33ff66",
+        "#1a7a35"
+      ],
+      "pattern": "grid"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "mono-type"
+  ],
+  "clashes": {}
+}

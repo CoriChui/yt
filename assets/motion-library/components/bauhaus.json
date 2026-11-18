@@ -1,0 +1,44 @@
+{
+  "id": "bauhaus",
+  "cat": "style",
+  "name": "Bauhaus",
+  "desc": "Primary red, blue and yellow, circles, squares and triangles, steps of 90 degrees.",
+  "piece": "Bauhaus, primary red blue and yellow, basic geometric shapes, 90 degree rotation steps.",
+  "numbers": [
+    {
+      "v": "red #D6291F, blue #1F3A93, yellow #F2C230, 90 degree rotation steps",
+      "src": "research report starting values",
+      "tag": "UNVERIFIED"
+    },
+    {
+      "v": "the Bauhaus wiki page is marked Needs Work",
+      "src": "Aesthetics Wiki, Bauhaus",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Bauhaus",
+      "ref": "aesthetics.fandom.com/wiki/Bauhaus"
+    }
+  ],
+  "preview": {
+    "kind": "swatch",
+    "params": {
+      "colors": [
+        "#f3ecdc",
+        "#d6291f",
+        "#1f3a93",
+        "#f2c230",
+        "#111111"
+      ],
+      "pattern": "bars"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "swiss-kinetic"
+  ],
+  "clashes": {}
+}

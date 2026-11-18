@@ -1,0 +1,40 @@
+{
+  "id": "sand-paint-glass",
+  "cat": "style",
+  "name": "Sand and paint on glass",
+  "desc": "Images pushed around in sand or paint under a camera, so every shot melts into the next.",
+  "piece": "Sand animation, grains pushed and smoothed, each image melting into the next.",
+  "numbers": [
+    {
+      "v": "Caroline Leaf sand films, 1968 and 1974",
+      "src": "Wikipedia, Sand animation",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "every shot melts into the next",
+      "src": "research report, unverified",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Sand animation",
+      "ref": "en.wikipedia.org/wiki/Sand_animation"
+    }
+  ],
+  "preview": {
+    "kind": "swatch",
+    "params": {
+      "colors": [
+        "#d9b77a",
+        "#3b2a1a",
+        "#f4e4bf"
+      ],
+      "pattern": "stripes"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [],
+  "clashes": {}
+}

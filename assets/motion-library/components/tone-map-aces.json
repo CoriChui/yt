@@ -1,0 +1,44 @@
+{
+  "id": "tone-map-aces",
+  "cat": "light-grade",
+  "name": "ACES filmic tone mapping",
+  "desc": "For 3D scenes: a filmic curve that rolls highlights off and adds contrast and saturation.",
+  "piece": "renderer.toneMapping = ACESFilmicToneMapping, toneMappingExposure 1.",
+  "numbers": [
+    {
+      "v": "toneMapping defaults to none; Linear, Reinhard, Cineon, ACESFilmic, AgX, Neutral and Custom exist",
+      "src": "three.js WebGLRenderer docs",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "toneMappingExposure defaults to 1",
+      "src": "three.js WebGLRenderer docs",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "WebGLRenderer",
+      "ref": "threejs.org/docs/pages/WebGLRenderer.html"
+    }
+  ],
+  "preview": {
+    "kind": "grade",
+    "params": {
+      "saturation": 1.1,
+      "contrast": 1.15,
+      "tint": null,
+      "grain": 0,
+      "vignette": 0,
+      "halation": 0
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "three-cinematic-fov"
+  ],
+  "clashes": {
+    "tone-map-agx": "One tone mapper per scene."
+  }
+}

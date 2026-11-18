@@ -1,0 +1,37 @@
+{
+  "id": "scratch-on-film",
+  "cat": "style",
+  "name": "Scratch on film",
+  "desc": "Scratches, dust and flicker marked straight onto the film strip.",
+  "piece": "Scratch-on-film, hand-scratched lines and dust over old film.",
+  "numbers": [
+    {
+      "v": "named, no traits read",
+      "src": "research report, drawn and print forms",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Scratch-on-film",
+      "ref": "research report, extra drawn and print forms"
+    }
+  ],
+  "preview": {
+    "kind": "grade",
+    "params": {
+      "saturation": 0.6,
+      "contrast": 1.2,
+      "tint": "#d9c9a0",
+      "grain": 0.6,
+      "vignette": 0.3,
+      "halation": 0
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "film-grain"
+  ],
+  "clashes": {}
+}

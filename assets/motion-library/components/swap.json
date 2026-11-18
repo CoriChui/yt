@@ -1,0 +1,31 @@
+{
+  "id": "swap",
+  "cat": "transition",
+  "name": "Swap",
+  "desc": "The two slides trade places, one passing in front of the other.",
+  "piece": "The two frames swap places.",
+  "numbers": [
+    {
+      "v": "listed in the Keynote transitions",
+      "src": "Apple Keynote transitions",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Keynote transitions",
+      "ref": "support.apple.com/guide/keynote-ipad/tanff5ae749e/ipados"
+    }
+  ],
+  "preview": {
+    "kind": "transition",
+    "params": {
+      "kind": "push",
+      "frames": 18
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Hard cut is the default. A transition needs a cause (what became what) and counts against the video's transition budget.",
+  "goes": [],
+  "clashes": {}
+}

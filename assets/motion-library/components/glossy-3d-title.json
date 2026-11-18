@@ -1,0 +1,44 @@
+{
+  "id": "glossy-3d-title",
+  "cat": "style",
+  "name": "Glossy 3D title",
+  "desc": "Shiny plastic 3D figures and type made in Cinema 4D and Redshift. Seen in 2025 title sequences.",
+  "piece": "Glossy plastic 3D figures and type, studio light, Cinema 4D and Redshift look.",
+  "numbers": [
+    {
+      "v": "Babystar (2025) is \"95% just Cinema 4D and Redshift\", glossy plastic figures",
+      "src": "Art of the Title, Babystar",
+      "tag": "OPINION"
+    },
+    {
+      "v": "Duster (2025) uses miniatures; Bonjour Tristesse (2025) uses photographed ceramic tiles with grain and gate weave",
+      "src": "Art of the Title",
+      "tag": "OPINION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Babystar",
+      "ref": "artofthetitle.com/title/babystar"
+    },
+    {
+      "label": "Bonjour Tristesse",
+      "ref": "artofthetitle.com/title/bonjour-tristesse-2024"
+    }
+  ],
+  "preview": {
+    "kind": "grade",
+    "params": {
+      "saturation": 1.2,
+      "contrast": 1.15,
+      "tint": null,
+      "grain": 0,
+      "vignette": 0.2,
+      "halation": 0.2
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [],
+  "clashes": {}
+}

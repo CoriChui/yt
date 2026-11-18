@@ -1,0 +1,44 @@
+{
+  "id": "particle-generative",
+  "cat": "style",
+  "name": "Particles and generative",
+  "desc": "Many small points moving by a rule. A fixed seed makes it repeat exactly.",
+  "piece": "Particle scene, thousands of points, fixed random seed so every render matches.",
+  "numbers": [
+    {
+      "v": "particle scenes use fixed seeds",
+      "src": "research report, 3D styles",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "Higgsfield Particles preset",
+      "src": "higgsfield.ai/motion",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Particles",
+      "ref": "higgsfield.ai/motion"
+    },
+    {
+      "label": "Generative and audio-reactive identities, De Bijloke",
+      "ref": "creativeboom.com Pentagram De Bijloke"
+    }
+  ],
+  "preview": {
+    "kind": "swatch",
+    "params": {
+      "colors": [
+        "#0a0a12",
+        "#ffffff",
+        "#6c63ff"
+      ],
+      "pattern": "dots"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [],
+  "clashes": {}
+}

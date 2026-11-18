@@ -1,0 +1,44 @@
+{
+  "id": "weight-morph-type",
+  "cat": "type",
+  "name": "Weight morph",
+  "desc": "Variable type whose weight swells and thins in motion, with match cuts at the curve peaks.",
+  "piece": "Variable font weight morphs from light to black over the move, easy-ease extreme.",
+  "numbers": [
+    {
+      "v": "three bespoke typefaces, weight morphs, near-extreme easy-ease curves, match cuts at peaks",
+      "src": "It's Nice That, BBH rebrand",
+      "tag": "OPINION"
+    },
+    {
+      "v": "After Effects 26.0 supports variable font axes",
+      "src": "Digital Production",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "BBH rebrand, Studio Dumbar",
+      "ref": "itsnicethat.com bbh-studio-drama-rebrand"
+    },
+    {
+      "label": "Variable fonts in 2026 trends",
+      "ref": "blog.depositphotos.com trends-2026-faq"
+    }
+  ],
+  "preview": {
+    "kind": "type",
+    "params": {
+      "text": "MORPH",
+      "weight": 900,
+      "tracking": 0,
+      "reveal": "slide"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "match-cut"
+  ],
+  "clashes": {}
+}

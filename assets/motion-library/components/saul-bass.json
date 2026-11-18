@@ -1,0 +1,46 @@
+{
+  "id": "saul-bass",
+  "cat": "style",
+  "name": "Saul Bass",
+  "desc": "Black paper cut-outs, hand-cut type and linear moves that start and stop fast.",
+  "piece": "Saul Bass title style, flat black cut-paper shapes, hand-cut type, hard linear moves.",
+  "numbers": [
+    {
+      "v": "animated cut-out arm for The Man with the Golden Arm (1955); cut-out body parts in Anatomy of a Murder (1959)",
+      "src": "Wikipedia, Saul Bass",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "linear moves that start and stop fast",
+      "src": "Tuts+ Saul Bass title tutorial",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Saul Bass",
+      "ref": "en.wikipedia.org/wiki/Saul_Bass"
+    },
+    {
+      "label": "Title animation tutorial",
+      "ref": "photography.tutsplus.com Saul Bass title animation"
+    }
+  ],
+  "preview": {
+    "kind": "swatch",
+    "params": {
+      "colors": [
+        "#e8a33c",
+        "#141414",
+        "#f1e6d0"
+      ],
+      "pattern": "bars"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "paper-cutout"
+  ],
+  "clashes": {}
+}

@@ -49,5 +49,8 @@
   "goes": [
     "fade-up"
   ],
-  "clashes": {}
+  "clashes": {},
+  "tags": [
+    "screen"
+  ]
 }

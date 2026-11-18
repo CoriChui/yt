@@ -1,0 +1,35 @@
+{
+  "id": "etching",
+  "cat": "style",
+  "name": "Etching",
+  "desc": "Fine crosshatched lines in dark ink on pale paper.",
+  "piece": "Etching, fine crosshatching, dark ink on pale paper.",
+  "numbers": [
+    {
+      "v": "named, no traits read",
+      "src": "research report, drawn and print forms",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Etching",
+      "ref": "research report, extra drawn and print forms"
+    }
+  ],
+  "preview": {
+    "kind": "swatch",
+    "params": {
+      "colors": [
+        "#f0e9d8",
+        "#2a2622",
+        "#8c8576"
+      ],
+      "pattern": "stripes"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [],
+  "clashes": {}
+}

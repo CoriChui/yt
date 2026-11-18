@@ -1,0 +1,39 @@
+{
+  "id": "shared-axis",
+  "cat": "transition",
+  "name": "Shared axis",
+  "desc": "Old content fades and slides out along one axis while the new content slides in on the same axis, the fades hidden in the fastest part.",
+  "piece": "Old view fades 90 ms and slides 300 ms; the new view fades in 210 ms after a 90 ms delay.",
+  "numbers": [
+    {
+      "v": "old fade 90 ms, slide 300 ms, new fade 210 ms with a 90 ms delay",
+      "src": "Chrome, same-document view transitions",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "hide any cross fade in the fastest part of the motion",
+      "src": "Material, applying transitions",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "View transitions",
+      "ref": "developer.chrome.com/docs/web-platform/view-transitions/same-document"
+    }
+  ],
+  "preview": {
+    "kind": "transition",
+    "params": {
+      "kind": "push",
+      "frames": 9
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Hard cut is the default. A transition needs a cause (what became what) and counts against the video's transition budget.",
+  "goes": [],
+  "clashes": {},
+  "tags": [
+    "screen"
+  ]
+}

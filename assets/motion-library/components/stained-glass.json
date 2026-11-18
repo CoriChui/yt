@@ -1,0 +1,37 @@
+{
+  "id": "stained-glass",
+  "cat": "style",
+  "name": "Stained glass",
+  "desc": "Bright colour panes divided by dark lead lines, light shining through.",
+  "piece": "Stained glass, saturated panes with thick dark lead lines, light shining through.",
+  "numbers": [
+    {
+      "v": "named, no traits read",
+      "src": "research report, drawn and print forms",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Stained glass",
+      "ref": "research report, extra drawn and print forms"
+    }
+  ],
+  "preview": {
+    "kind": "swatch",
+    "params": {
+      "colors": [
+        "#151515",
+        "#d62839",
+        "#1b6ca8",
+        "#f4b942",
+        "#2e8b57"
+      ],
+      "pattern": "grid"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [],
+  "clashes": {}
+}

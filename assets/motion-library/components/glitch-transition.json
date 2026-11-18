@@ -1,0 +1,38 @@
+{
+  "id": "glitch-transition",
+  "cat": "transition",
+  "name": "Glitch cut",
+  "desc": "Slices of the frame jump sideways and flip between the two shots for a few frames.",
+  "piece": "Glitch transition, sliced and shifted frames for a few frames.",
+  "numbers": [
+    {
+      "v": "3 to 8 frames",
+      "src": "research report starting values",
+      "tag": "UNVERIFIED"
+    },
+    {
+      "v": "RGB split 2 to 10 px, 2 to 8 frames a hit",
+      "src": "research report, glitch and datamosh",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Glitchcore",
+      "ref": "aesthetics.fandom.com/wiki/Glitchcore"
+    }
+  ],
+  "preview": {
+    "kind": "transition",
+    "params": {
+      "kind": "glitch",
+      "frames": 5
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Glitch hits flash. Keep to the flash limit. Hard cut is the default. A transition needs a cause (what became what) and counts against the video's transition budget.",
+  "goes": [
+    "chromatic-split"
+  ],
+  "clashes": {}
+}

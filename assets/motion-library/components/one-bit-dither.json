@@ -1,0 +1,43 @@
+{
+  "id": "one-bit-dither",
+  "cat": "style",
+  "name": "1-bit dither",
+  "desc": "Two colours only. Dither patterns make the greys. The look of Return of the Obra Dinn.",
+  "piece": "1-bit monochrome, two colours, ordered dither for the shades.",
+  "numbers": [
+    {
+      "v": "1bit Monitor Glow palette: 222323 and f0f6f0",
+      "src": "Lospec palette list",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "Return of the Obra Dinn is monochrome and dithered, with a motion-sickness fix in the dither",
+      "src": "Wikipedia, Return of the Obra Dinn",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Return of the Obra Dinn",
+      "ref": "en.wikipedia.org/wiki/Return_of_the_Obra_Dinn"
+    },
+    {
+      "label": "1bit Monitor Glow",
+      "ref": "lospec.com/palette-list"
+    }
+  ],
+  "preview": {
+    "kind": "pixels",
+    "params": {
+      "grid": 32,
+      "colors": 2,
+      "fps": 6
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "pixel-art"
+  ],
+  "clashes": {}
+}

@@ -14,6 +14,11 @@
       "v": "shadow blur 0",
       "src": "NN/g neobrutalism",
       "tag": "CONVENTION"
+    },
+    {
+      "v": "buttons move toward the shadow on press",
+      "src": "NN/g, neobrutalism",
+      "tag": "CONVENTION"
     }
   ],
   "examples": [
@@ -47,5 +52,8 @@
     "big-grotesk",
     "spring-pop"
   ],
-  "clashes": {}
+  "clashes": {},
+  "tags": [
+    "screen"
+  ]
 }

@@ -1,0 +1,38 @@
+{
+  "id": "kanada-flare",
+  "cat": "style",
+  "name": "Kanada light flare",
+  "desc": "A cross-shaped flare drawn over a bright point. A named sakuga effect.",
+  "piece": "Cross-shaped light flare over the bright point, Kanada style.",
+  "numbers": [
+    {
+      "v": "1,336 posts tagged kanada_light_flare",
+      "src": "Sakugabooru tag list",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "kanada_light_flare",
+      "ref": "sakugabooru.com/wiki"
+    }
+  ],
+  "preview": {
+    "kind": "grade",
+    "params": {
+      "saturation": 1.1,
+      "contrast": 1.1,
+      "tint": "#fff0c0",
+      "grain": 0,
+      "vignette": 0,
+      "halation": 0.9
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "halation",
+    "impact-frame"
+  ],
+  "clashes": {}
+}

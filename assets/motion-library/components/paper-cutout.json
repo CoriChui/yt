@@ -28,6 +28,10 @@
     {
       "label": "Collage explainer",
       "ref": "Vox"
+    },
+    {
+      "label": "South Park pilot used paper cutouts",
+      "ref": "en.wikipedia.org/wiki/Cutout_animation"
     }
   ],
   "preview": {
@@ -47,5 +51,10 @@
     "on-twos",
     "paper-grain"
   ],
-  "clashes": {}
+  "clashes": {},
+  "variants": [
+    "Collage",
+    "Silhouette",
+    "Soviet cutout"
+  ]
 }

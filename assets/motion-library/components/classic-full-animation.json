@@ -1,0 +1,36 @@
+{
+  "id": "classic-full-animation",
+  "cat": "style",
+  "name": "Classic full animation",
+  "desc": "Smooth, soft painted backgrounds, ones on fast turns and twos elsewhere.",
+  "piece": "Classic full animation, soft painted backgrounds, fluid character motion, ones on fast turns and twos elsewhere.",
+  "numbers": [
+    {
+      "v": "ones on fast turns, twos elsewhere",
+      "src": "research report, drawn and print forms",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Snow White, Lion King, Iron Giant",
+      "ref": "research report, drawn styles"
+    }
+  ],
+  "preview": {
+    "kind": "swatch",
+    "params": {
+      "colors": [
+        "#f3e6c8",
+        "#6a9bd1",
+        "#c8553d",
+        "#4a6b3a"
+      ],
+      "pattern": "circles"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [],
+  "clashes": {}
+}

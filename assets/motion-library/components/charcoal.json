@@ -1,0 +1,39 @@
+{
+  "id": "charcoal",
+  "cat": "style",
+  "name": "Charcoal",
+  "desc": "Smudged black on rough paper, soft edges and strong tone.",
+  "piece": "Charcoal sketch animation, smudged soft blacks on rough paper.",
+  "numbers": [
+    {
+      "v": "named, no traits read",
+      "src": "research report, drawn and print forms",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Charcoal sketch animation",
+      "ref": "Veo prompt guide wording"
+    },
+    {
+      "label": "Charcoal",
+      "ref": "research report, extra drawn and print forms"
+    }
+  ],
+  "preview": {
+    "kind": "grade",
+    "params": {
+      "saturation": 0,
+      "contrast": 1.3,
+      "tint": null,
+      "grain": 0.5,
+      "vignette": 0.3,
+      "halation": 0
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [],
+  "clashes": {}
+}

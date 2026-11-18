@@ -1,0 +1,42 @@
+{
+  "id": "liminal-space",
+  "cat": "style",
+  "name": "Liminal space",
+  "desc": "Empty in-between rooms: linoleum, cool fluorescent light, no people.",
+  "piece": "Liminal space, empty corridor, linoleum floor, cool fluorescent light, no people.",
+  "numbers": [
+    {
+      "v": "empty transitional rooms, linoleum, cool fluorescent light",
+      "src": "Aesthetics Wiki, Liminal Space",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "liminal and strange aesthetics searches +200%",
+      "src": "Canva Imperfect by Design",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Liminal Space",
+      "ref": "aesthetics.fandom.com/wiki/Liminal_Space"
+    }
+  ],
+  "preview": {
+    "kind": "grade",
+    "params": {
+      "saturation": 0.6,
+      "contrast": 0.9,
+      "tint": "#bfd8d2",
+      "grain": 0.2,
+      "vignette": 0.3,
+      "halation": 0
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "static-lock"
+  ],
+  "clashes": {}
+}

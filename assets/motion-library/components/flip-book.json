@@ -1,0 +1,32 @@
+{
+  "id": "flip-book",
+  "cat": "style",
+  "name": "Flip-book",
+  "desc": "Drawn pages riffled by thumb: a few drawings, rough, handmade.",
+  "piece": "Flip-book animation, pencil drawings on paper pages, rough timing.",
+  "numbers": [
+    {
+      "v": "named, no traits read",
+      "src": "research report, drawn and print forms",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Flip-book",
+      "ref": "research report, extra drawn and print forms"
+    }
+  ],
+  "preview": {
+    "kind": "boil",
+    "params": {
+      "amp": 2,
+      "fps": 8,
+      "drawings": 4
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Boil is idle motion, which the channel bans on holds. Use it on a moving shot only.",
+  "goes": [],
+  "clashes": {}
+}

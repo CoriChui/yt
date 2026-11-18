@@ -1,0 +1,42 @@
+{
+  "id": "bento-grid",
+  "cat": "style",
+  "name": "Bento grid",
+  "desc": "Rounded tiles of three or four sizes packed into a grid, one idea per tile.",
+  "piece": "Bento grid, rounded tiles with 12 to 24 px radius and 16 px gaps, three or four tile sizes.",
+  "numbers": [
+    {
+      "v": "tile radius about 12 to 24 px, gap 8 to 16 px (24 to 32 px reads premium), 3 to 4 tile sizes",
+      "src": "SaaSFrame, bento grids 2026",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Designing bento grids",
+      "ref": "saasframe.io/blog/designing-bento-grids-that-actually-work-a-2026-practical-guide"
+    }
+  ],
+  "preview": {
+    "kind": "swatch",
+    "params": {
+      "colors": [
+        "#f4f4f0",
+        "#ffffff",
+        "#1d1d1f",
+        "#ffb703",
+        "#8ecae6"
+      ],
+      "pattern": "grid"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "grid-reveal"
+  ],
+  "clashes": {},
+  "tags": [
+    "screen"
+  ]
+}

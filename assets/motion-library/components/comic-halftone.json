@@ -1,0 +1,54 @@
+{
+  "id": "comic-halftone",
+  "cat": "style",
+  "name": "Comic halftone",
+  "desc": "Ben-Day dots, four-colour print, motion lines and onomatopoeia.",
+  "piece": "Comic halftone, Ben-Day dots at 45 degrees, CMYK palette, speed lines, onomatopoeia.",
+  "numbers": [
+    {
+      "v": "Ben-Day dots, Kirby Krackle, motion lines, onomatopoeia",
+      "src": "Wikipedia, Spider-Man: Into the Spider-Verse",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "CMYK palette, dot grid at 45 degrees, speed lines in bands",
+      "src": "research report, unverified",
+      "tag": "UNVERIFIED"
+    },
+    {
+      "v": "CSS halftone: blur a dot grid and push contrast",
+      "src": "leanrada.com pure-css-halftone",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Spider-Verse print look",
+      "ref": "en.wikipedia.org/wiki/Spider-Man:_Into_the_Spider-Verse"
+    },
+    {
+      "label": "Pure CSS halftone",
+      "ref": "leanrada.com/notes/pure-css-halftone"
+    }
+  ],
+  "preview": {
+    "kind": "swatch",
+    "params": {
+      "colors": [
+        "#fdf6e3",
+        "#00aeef",
+        "#ec008c",
+        "#fff200",
+        "#111111"
+      ],
+      "pattern": "dots"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "spider-verse-mixed",
+    "risograph"
+  ],
+  "clashes": {}
+}

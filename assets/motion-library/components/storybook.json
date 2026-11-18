@@ -1,0 +1,36 @@
+{
+  "id": "storybook",
+  "cat": "style",
+  "name": "Storybook",
+  "desc": "Illustrated pages with soft colour and a calm turn from one to the next.",
+  "piece": "Storybook illustration, soft painted pages, gentle page-to-page moves.",
+  "numbers": [
+    {
+      "v": "named as a term, no recipe read",
+      "src": "research report, drawn and print forms",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Storybook (named with comic forms)",
+      "ref": "research report, comic and halftone"
+    }
+  ],
+  "preview": {
+    "kind": "swatch",
+    "params": {
+      "colors": [
+        "#f8ecd2",
+        "#e9a66b",
+        "#5c7d8a",
+        "#8a5a44"
+      ],
+      "pattern": "circles"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [],
+  "clashes": {}
+}

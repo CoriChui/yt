@@ -1,0 +1,35 @@
+{
+  "id": "ink-brush",
+  "cat": "style",
+  "name": "Ink and brush",
+  "desc": "Varying line weight in black ink on cream paper, with one red accent. Sumi-e.",
+  "piece": "Sumi-e ink and brush, varying line weight, black on cream, one red accent stamp.",
+  "numbers": [
+    {
+      "v": "varying line weight on cream with a red accent",
+      "src": "research report, drawn and print forms",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Ink and brush",
+      "ref": "research report, drawn styles"
+    }
+  ],
+  "preview": {
+    "kind": "swatch",
+    "params": {
+      "colors": [
+        "#f3ead3",
+        "#161616",
+        "#b3261e"
+      ],
+      "pattern": "stripes"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [],
+  "clashes": {}
+}

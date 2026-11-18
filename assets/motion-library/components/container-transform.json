@@ -28,6 +28,10 @@
     {
       "label": "List to page",
       "ref": "Material 3"
+    },
+    {
+      "label": "Material container transform",
+      "ref": "m3.material.io/styles/motion/transitions/transition-patterns"
     }
   ],
   "preview": {

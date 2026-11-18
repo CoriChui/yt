@@ -1,0 +1,37 @@
+{
+  "id": "gouache",
+  "cat": "style",
+  "name": "Gouache",
+  "desc": "Opaque flat paint in five to eight colours, shown on twos or threes.",
+  "piece": "Gouache, opaque flat paint, 5 to 8 colours, animated on twos or threes.",
+  "numbers": [
+    {
+      "v": "5 to 8 colours, twos or threes",
+      "src": "research report, drawn and print forms",
+      "tag": "UNVERIFIED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Gouache",
+      "ref": "research report, drawn styles"
+    }
+  ],
+  "preview": {
+    "kind": "swatch",
+    "params": {
+      "colors": [
+        "#f0e2c2",
+        "#d9534f",
+        "#3a7ca5",
+        "#e8b04b",
+        "#4d7c4f"
+      ],
+      "pattern": "circles"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [],
+  "clashes": {}
+}

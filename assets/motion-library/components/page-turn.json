@@ -1,0 +1,31 @@
+{
+  "id": "page-turn",
+  "cat": "transition",
+  "name": "Page turn",
+  "desc": "The frame turns like a page of a book. Only for book topics.",
+  "piece": "The frame turns like a page.",
+  "numbers": [
+    {
+      "v": "page turn only for book topics",
+      "src": "research report starting values",
+      "tag": "OPINION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Page turn",
+      "ref": "research report, motion-design transitions"
+    }
+  ],
+  "preview": {
+    "kind": "transition",
+    "params": {
+      "kind": "flip",
+      "frames": 24
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Only for book topics. Hard cut is the default. A transition needs a cause (what became what) and counts against the video's transition budget.",
+  "goes": [],
+  "clashes": {}
+}

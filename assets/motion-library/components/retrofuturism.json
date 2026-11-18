@@ -1,0 +1,52 @@
+{
+  "id": "retrofuturism",
+  "cat": "style",
+  "name": "Retrofuturism",
+  "desc": "The future as imagined in the past. A family of sub-styles.",
+  "piece": "Retrofuturism, the past's idea of the future, chrome rockets and rounded machines.",
+  "numbers": [
+    {
+      "v": "sub-styles: Steampunk, Dieselpunk, Raygun Gothic, Space Age, Atompunk, Cassette Futurism, Cyberpunk, Y2K Futurism, Frutiger Aero",
+      "src": "Aesthetics Wiki, Retrofuturism",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "Atompunk is thin on the wiki",
+      "src": "Aesthetics Wiki, Atompunk",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Retrofuturism",
+      "ref": "aesthetics.fandom.com/wiki/Retrofuturism"
+    }
+  ],
+  "preview": {
+    "kind": "swatch",
+    "params": {
+      "colors": [
+        "#f4e9d3",
+        "#d1495b",
+        "#00798c",
+        "#edae49"
+      ],
+      "pattern": "circles"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [],
+  "clashes": {},
+  "variants": [
+    "Steampunk",
+    "Dieselpunk",
+    "Raygun Gothic",
+    "Space Age",
+    "Atompunk",
+    "Cassette Futurism",
+    "Cyberpunk",
+    "Y2K Futurism",
+    "Frutiger Aero"
+  ]
+}

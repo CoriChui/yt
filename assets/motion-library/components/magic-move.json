@@ -1,0 +1,35 @@
+{
+  "id": "magic-move",
+  "cat": "transition",
+  "name": "Magic Move",
+  "desc": "Objects that appear in both slides glide and morph from their place in the first to their place in the second.",
+  "piece": "Matching objects glide and resize from slide one to slide two.",
+  "numbers": [
+    {
+      "v": "listed in the Keynote transitions",
+      "src": "Apple Keynote transitions",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Keynote transitions",
+      "ref": "support.apple.com/guide/keynote-ipad/tanff5ae749e/ipados"
+    }
+  ],
+  "preview": {
+    "kind": "transition",
+    "params": {
+      "kind": "morph",
+      "frames": 18
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Hard cut is the default. A transition needs a cause (what became what) and counts against the video's transition budget.",
+  "goes": [
+    "container-transform"
+  ],
+  "clashes": {
+    "container-transform": "Two morphs saying the same thing. Pick one."
+  }
+}

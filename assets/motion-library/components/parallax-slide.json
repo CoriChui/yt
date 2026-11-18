@@ -1,0 +1,33 @@
+{
+  "id": "parallax-slide",
+  "cat": "transition",
+  "name": "Parallax slide",
+  "desc": "Layers slide at different speeds, so the move has depth.",
+  "piece": "Layers slide across at 0.4, 0.7 and 1.0 times the speed.",
+  "numbers": [
+    {
+      "v": "layers at 0.4x, 0.7x and 1x",
+      "src": "Willenskomer summary, rar.design UX in motion",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "UX in Motion, 12 principles",
+      "ref": "rar.design/posts/ux-in-motion-12-principles-ui-animation"
+    }
+  ],
+  "preview": {
+    "kind": "transition",
+    "params": {
+      "kind": "push",
+      "frames": 18
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Hard cut is the default. A transition needs a cause (what became what) and counts against the video's transition budget.",
+  "goes": [
+    "parallax-layers"
+  ],
+  "clashes": {}
+}

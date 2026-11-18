@@ -1,0 +1,44 @@
+{
+  "id": "bayer-dither",
+  "cat": "style",
+  "name": "Bayer dither",
+  "desc": "An ordered dither: a repeating threshold matrix decides each pixel. Gives a regular crosshatch grain.",
+  "piece": "Ordered 4 by 4 Bayer dither, palette snap, nearest-neighbour upscale.",
+  "numbers": [
+    {
+      "v": "4 by 4 Bayer first rows: 0, 8, 2, 10 and 12, 4, 14, 6",
+      "src": "Wikipedia, Ordered dithering",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "dithering makes a third colour at a distance",
+      "src": "Wikipedia, Pixel art",
+      "tag": "MEASURED"
+    },
+    {
+      "v": "avoid dithering on clothes",
+      "src": "saint11 pixel art articles",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Ordered dithering",
+      "ref": "en.wikipedia.org/wiki/Ordered_dithering"
+    }
+  ],
+  "preview": {
+    "kind": "pixels",
+    "params": {
+      "grid": 32,
+      "colors": 3,
+      "fps": 8
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "pixel-art"
+  ],
+  "clashes": {}
+}

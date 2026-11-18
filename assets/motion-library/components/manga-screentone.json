@@ -1,0 +1,41 @@
+{
+  "id": "manga-screentone",
+  "cat": "style",
+  "name": "Manga screentone",
+  "desc": "Printed tone sheets: dot and line patterns in black on white that make grey.",
+  "piece": "Manga screentone, black and white, dot tone patterns for shading, speed lines.",
+  "numbers": [
+    {
+      "v": "Zip-A-Tone (1937), Chart-Pak (1949), Letratone (1966)",
+      "src": "Wikipedia, Screentone",
+      "tag": "MEASURED"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Screentone",
+      "ref": "en.wikipedia.org/wiki/Screentone"
+    },
+    {
+      "label": "Opuscar manga-panels style (needs an outside image generator)",
+      "ref": "github.com/lemomo-ai/lemo-opuscar"
+    }
+  ],
+  "preview": {
+    "kind": "swatch",
+    "params": {
+      "colors": [
+        "#ffffff",
+        "#111111",
+        "#9a9a9a"
+      ],
+      "pattern": "dots"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "comic-halftone"
+  ],
+  "clashes": {}
+}

@@ -1,0 +1,47 @@
+{
+  "id": "whoosh-then-impact",
+  "cat": "sound",
+  "name": "Whoosh into impact",
+  "desc": "The whoosh leads the move and the hit lands on the contact frame.",
+  "piece": "Whoosh leading the move, impact exactly on the contact frame.",
+  "numbers": [
+    {
+      "v": "whoosh leads, impact lands on the contact frame",
+      "src": "Pixflow; Krotos",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "overused whooshes dull",
+      "src": "Pixflow",
+      "tag": "OPINION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Cinematic whoosh effects",
+      "ref": "pixflow.net/blog/cinematic-whoosh-sound-effects"
+    },
+    {
+      "label": "Sound design in video editing",
+      "ref": "krotos.studio/blog/what-is-sound-design-in-video-editing"
+    }
+  ],
+  "preview": {
+    "kind": "sound",
+    "params": {
+      "shape": "hit",
+      "cues": [
+        0.5,
+        1.1
+      ],
+      "db": -12
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "Effect cues only on story moments (a reveal, a result, a fail, a transition, a joke), at least 12 dB under the voice, never on text appearing.",
+  "goes": [
+    "whoosh",
+    "impact-hit"
+  ],
+  "clashes": {}
+}

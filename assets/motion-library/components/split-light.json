@@ -1,0 +1,37 @@
+{
+  "id": "split-light",
+  "cat": "light-grade",
+  "name": "Split lighting",
+  "desc": "The key sits at 90 degrees to the face, so one half is lit and the other is in shadow.",
+  "piece": "Split lighting, key light at 90 degrees, half the face in shadow.",
+  "numbers": [
+    {
+      "v": "key azimuth 90 degrees",
+      "src": "PhotoWorkout, butterfly lighting (portrait patterns)",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Portrait lighting patterns",
+      "ref": "photoworkout.com/butterfly-lighting"
+    }
+  ],
+  "preview": {
+    "kind": "grade",
+    "params": {
+      "saturation": 0.9,
+      "contrast": 1.5,
+      "tint": null,
+      "grain": 0.05,
+      "vignette": 0.55,
+      "halation": 0
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "noir-8-1"
+  ],
+  "clashes": {}
+}

@@ -1,0 +1,33 @@
+{
+  "id": "puffy-type",
+  "cat": "type",
+  "name": "Puffy bubble letters",
+  "desc": "Soft, inflated letterforms. Named in Adobe's 2026 graphic trends.",
+  "piece": "Puffy bubble letters, rounded and heavy.",
+  "numbers": [
+    {
+      "v": "bubbly puffy letters",
+      "src": "Adobe Express design trends 2026",
+      "tag": "OPINION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Adobe Express design trends 2026",
+      "ref": "adobe.com/express/learn/blog/design-trends-2026"
+    }
+  ],
+  "preview": {
+    "kind": "type",
+    "params": {
+      "text": "PUFFY",
+      "weight": 900,
+      "tracking": 4,
+      "reveal": "scale"
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "No bouncing: a puffy face with a bounce reads playful and breaks the plain channel style. The preview shows the weight only.",
+  "goes": [],
+  "clashes": {}
+}

@@ -1,0 +1,35 @@
+{
+  "id": "light-candle",
+  "cat": "light-grade",
+  "name": "Candle light, 1500 K",
+  "desc": "Deep orange light, the colour of a candle flame.",
+  "piece": "Warm candle light, colour temperature 1500 K, orange, dim, edges falling off.",
+  "numbers": [
+    {
+      "v": "candle 1500 K",
+      "src": "StudioBinder, colour temperature",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Colour temperature",
+      "ref": "studiobinder.com/blog/what-is-color-temperature-definition"
+    }
+  ],
+  "preview": {
+    "kind": "grade",
+    "params": {
+      "saturation": 1.1,
+      "contrast": 1.1,
+      "tint": "#ff9a3c",
+      "grain": 0.1,
+      "vignette": 0.5,
+      "halation": 0.2
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [],
+  "clashes": {}
+}

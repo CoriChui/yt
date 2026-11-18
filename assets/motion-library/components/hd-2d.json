@@ -1,0 +1,35 @@
+{
+  "id": "hd-2d",
+  "cat": "style",
+  "name": "HD-2D",
+  "desc": "Pixel sprites in a 3D-lit scene with depth of field and glow.",
+  "piece": "HD-2D, pixel sprites lit in 3D space, shallow depth of field, bloom.",
+  "numbers": [
+    {
+      "v": "listed as the 2.5D pixel style",
+      "src": "lemo-opuscar",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Opuscar hd-2d",
+      "ref": "github.com/lemomo-ai/lemo-opuscar"
+    }
+  ],
+  "preview": {
+    "kind": "pixels",
+    "params": {
+      "grid": 24,
+      "colors": 12,
+      "fps": 8
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "pixel-art",
+    "shallow-dof"
+  ],
+  "clashes": {}
+}

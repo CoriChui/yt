@@ -1,0 +1,45 @@
+{
+  "id": "headline-support-pair",
+  "cat": "type",
+  "name": "Headline and support size",
+  "desc": "A big headline and a smaller support line, with fixed margins, on a 1080 px wide frame.",
+  "piece": "Headline 84 px, support line 44 px, 80 px side margins, 100 px top and bottom.",
+  "numbers": [
+    {
+      "v": "84 px headline and 44 px support text at 1080 px wide",
+      "src": "Remotion video-layout.md",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "80 px side margins, 100 px top and bottom",
+      "src": "Remotion video-layout.md",
+      "tag": "CONVENTION"
+    },
+    {
+      "v": "titles 4 to 9 percent of frame height",
+      "src": "HyperFrames motion.md",
+      "tag": "OPINION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Remotion layout guide",
+      "ref": "github.com/remotion-dev/skills video-layout.md"
+    }
+  ],
+  "preview": {
+    "kind": "type",
+    "params": {
+      "text": "HEAD",
+      "weight": 700,
+      "tracking": -1,
+      "reveal": "static"
+    }
+  },
+  "rule": "warn",
+  "ruleNote": "0 to 3 words on screen. A support line counts as words.",
+  "goes": [
+    "big-grotesk"
+  ],
+  "clashes": {}
+}

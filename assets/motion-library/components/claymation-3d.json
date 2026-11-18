@@ -1,0 +1,36 @@
+{
+  "id": "claymation-3d",
+  "cat": "style",
+  "name": "Claymation 3D",
+  "desc": "A 3D render made to look like clay: posterized frame rate, no motion blur.",
+  "piece": "3D claymation, renders posterized from 24 to 12 to 18 fps, no motion blur.",
+  "numbers": [
+    {
+      "v": "24 fps renders posterized to 12 to 18 fps with no motion blur",
+      "src": "School of Motion, claymation in Cinema 4D",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Claymation in Cinema 4D",
+      "ref": "schoolofmotion.com/blog/claymation-cinema-4d"
+    }
+  ],
+  "preview": {
+    "kind": "swatch",
+    "params": {
+      "colors": [
+        "#f0d9b5",
+        "#c9684a",
+        "#4a8fa8",
+        "#6d4c3d"
+      ],
+      "pattern": "circles"
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [],
+  "clashes": {}
+}

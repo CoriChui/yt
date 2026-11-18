@@ -1,0 +1,33 @@
+{
+  "id": "invisible-cut",
+  "cat": "transition",
+  "name": "Invisible cut",
+  "desc": "A cut hidden by a dark frame, a wipe or a move, so the viewer does not see it.",
+  "piece": "Invisible cut hidden behind a passing object.",
+  "numbers": [
+    {
+      "v": "named in the glossary",
+      "src": "StudioBinder, types of editing transitions",
+      "tag": "CONVENTION"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Editing transitions glossary",
+      "ref": "studiobinder.com/blog/types-of-editing-transitions-in-film"
+    }
+  ],
+  "preview": {
+    "kind": "transition",
+    "params": {
+      "kind": "cut",
+      "frames": 1
+    }
+  },
+  "rule": "ok",
+  "ruleNote": "Fits the channel rules as written.",
+  "goes": [
+    "hard-cut"
+  ],
+  "clashes": {}
+}
