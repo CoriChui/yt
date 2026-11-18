@@ -36,6 +36,7 @@
   ],
   "preview": {
     "kind": "transition",
+    "live": { "subject": "app" },
     "params": {
       "kind": "morph",
       "frames": 8

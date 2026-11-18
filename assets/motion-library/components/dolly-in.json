@@ -41,6 +41,7 @@
   ],
   "preview": {
     "kind": "camera",
+    "live": { "subject": "app" },
     "params": {
       "move": "push",
       "seconds": 4,

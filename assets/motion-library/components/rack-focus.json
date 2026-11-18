@@ -32,6 +32,7 @@
   ],
   "preview": {
     "kind": "focus",
+    "live": { "subject": "desk" },
     "params": {
       "from": 0.15,
       "to": 0.85,

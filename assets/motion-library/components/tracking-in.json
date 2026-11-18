@@ -36,6 +36,7 @@
   ],
   "preview": {
     "kind": "type",
+    "live": { "subject": "dusk", "text": "IT WORKS" },
     "params": {
       "text": "IN",
       "weight": 700,

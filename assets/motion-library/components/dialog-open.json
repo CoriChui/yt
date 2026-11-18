@@ -33,6 +33,7 @@
   ],
   "preview": {
     "kind": "enter",
+    "live": { "subject": "editor" },
     "params": {
       "kind": "scale",
       "ms": 250,

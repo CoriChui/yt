@@ -3,6 +3,11 @@
 // hovered or focused. With prefers-reduced-motion it never loops.
 //
 // Sizes in params ("px at preview size") are for a preview 160 px wide, so they scale with the canvas.
+//
+// A component with preview.live plays the same params on a real-looking subject instead (see live.js). Without it, or
+// when the live renderer cannot draw those params, the abstract kind below draws it.
+
+import { liveKind } from './live.js'
 
 const C = {
   lit: '#e9ddc4', ink: '#271d16', ground: '#c3b59f', paper: '#f1ebdc', pxbg: '#ddcfb4', mid: '#93846f', hills: '#b0a38c',
@@ -2002,6 +2007,11 @@ KINDS.screen = {
 
 export { KINDS }
 
+/** The renderer for a preview: the live one when the component has one that fits, else the abstract kind. */
+export function kindOf(preview) {
+  return liveKind(preview) ?? KINDS[preview?.kind]
+}
+
 /* ---------- the runner ---------- */
 
 export function createPreviews({ componentOf }) {
@@ -2036,7 +2046,7 @@ export function createPreviews({ componentOf }) {
   }
   function draw(canvas, t, still) {
     const comp = componentOf(canvas.dataset.pv)
-    const kind = comp && KINDS[comp.preview?.kind]
+    const kind = comp && kindOf(comp.preview)
     const s = size(canvas)
     if (!kind || !s) return
     const ctx = canvas.getContext('2d')
@@ -2056,7 +2066,7 @@ export function createPreviews({ componentOf }) {
   }
   function still(canvas) {
     const comp = componentOf(canvas.dataset.pv)
-    const kind = comp && KINDS[comp.preview?.kind]
+    const kind = comp && kindOf(comp.preview)
     if (!kind) return
     draw(canvas, kind.poster(comp.preview.params), true)
   }
@@ -2068,7 +2078,7 @@ export function createPreviews({ componentOf }) {
         continue
       }
       const comp = componentOf(canvas.dataset.pv)
-      const kind = comp && KINDS[comp.preview?.kind]
+      const kind = comp && kindOf(comp.preview)
       if (!kind) continue
       const period = kind.period(comp.preview.params)
       draw(canvas, ((now - t0) / 1000) % period, false)

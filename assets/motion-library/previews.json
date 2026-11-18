@@ -121,5 +121,16 @@
         "db": { "type": "number", "min": -60, "max": 0 }
       }
     }
+  },
+  "live": {
+    "about": "Live previews play a component's own params on a made-up but real-looking subject, so the viewer sees the move do its job. A component opts in with preview.live { subject, text?, palette? }. Each subject lists the kinds it can show. When a subject cannot show the params, the page draws the abstract kind instead. text replaces the type kind's text (at most 3 words). palette gives the colours for pixels.",
+    "subjects": {
+      "app": { "shows": "a build dashboard window: a Runs list with a Deploy button, and the run page a row opens", "kinds": ["camera", "transition"] },
+      "editor": { "shows": "a code editor with one file open, and a Save changes dialog that opens over it", "kinds": ["camera", "enter"] },
+      "terminal": { "shows": "a test run in a terminal whose result line prints last", "kinds": ["camera", "screen"] },
+      "dusk": { "shows": "a film frame of a lake at sunset with a walker seen from behind", "kinds": ["camera", "type", "grade"] },
+      "desk": { "shows": "a Build passed toast in front of a dashboard window, at two depths", "kinds": ["camera", "focus"] },
+      "game": { "shows": "a small side-scroller with a robot hopping a crate", "kinds": ["pixels"] }
+    }
   }
 }

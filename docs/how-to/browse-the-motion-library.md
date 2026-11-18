@@ -45,9 +45,11 @@ It prints a link. Open it in the browser on this Mac. It works offline, listens 
 - `tools/motion/lib/library/catalog.mjs`: loads and checks the files.
 - `tools/motion/lib/library/server.mjs`: the page server.
 - `assets/motion-library/previews.json`: the preview kinds the page draws and their params.
+- `tools/motion/library/ui/live.js`: live previews. They play a component's own preview params on a made-up subject (an app window, a code editor, a terminal, a dusk film frame, a desk with a toast, a small game scene). The subjects and the kinds each can show are listed under `live` in previews.json.
 
 ## Add or change a component
 
 1. Add or edit `assets/motion-library/components/<id>.json`. The file name is the id.
 2. Give every number a source and a tag. If you have no source, tag it UNVERIFIED.
-3. Run `yt doctor` (the "motion library" line) or `YT_TEST_JOBS=4 taskpolicy -c background node tools/core/run-tests.mjs 'tools/motion/test/library-*.test.mjs'`. They fail on a schema break, a clash or `goes` id that is not in the library, bad preview params, an em-dash, or the runtime's name.
+3. To play it on a real-looking subject, add `"live": { "subject": "app" }` next to `kind` in its preview. Pick a subject whose `kinds` in previews.json include the preview's kind. A type preview can add `"text"` (up to 3 words) and a pixels preview a `"palette"` of hex colours. If the subject cannot show those params (a camera orbit, say), the page draws the plain preview instead.
+4. Run `yt doctor` (the "motion library" line) or `YT_TEST_JOBS=4 taskpolicy -c background node tools/core/run-tests.mjs 'tools/motion/test/library-*.test.mjs'`. They fail on a schema break, a clash or `goes` id that is not in the library, bad preview params, an em-dash, or the runtime's name.

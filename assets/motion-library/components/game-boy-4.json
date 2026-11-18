@@ -19,6 +19,7 @@
   ],
   "preview": {
     "kind": "pixels",
+    "live": { "subject": "game", "palette": ["#0f380f", "#306230", "#8bac0f", "#9bbc0f"] },
     "params": {
       "grid": 16,
       "colors": 4,

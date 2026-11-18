@@ -28,6 +28,7 @@
   ],
   "preview": {
     "kind": "screen",
+    "live": { "subject": "terminal" },
     "params": {
       "scene": "box",
       "ms": 125

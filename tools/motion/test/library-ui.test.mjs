@@ -8,7 +8,7 @@ import { libraryDir } from '../lib/library/catalog.mjs'
 
 const UI = fileURLToPath(new URL('../library/ui/', import.meta.url))
 const read = (f) => readFileSync(join(UI, f), 'utf8')
-const PAGE = ['index.html', 'styles.css', 'app.js', 'previews.js']
+const PAGE = ['index.html', 'styles.css', 'app.js', 'previews.js', 'live.js']
 
 test('the page files exist and every local file they name is there', () => {
   for (const f of PAGE) assert.ok(existsSync(join(UI, f)), `${f} is missing`)

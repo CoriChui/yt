@@ -44,7 +44,18 @@
       "required": ["kind", "params"],
       "properties": {
         "kind": { "enum": ["swatch", "pixels", "boil", "camera", "focus", "transition", "enter", "motion", "shot", "grade", "type", "sound", "screen"] },
-        "params": { "type": "object" }
+        "params": { "type": "object" },
+        "live": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["subject"],
+          "description": "Plays the same params on a real-looking subject from previews.json live.subjects. The page falls back to the abstract kind when the subject cannot show these params.",
+          "properties": {
+            "subject": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+            "text": { "type": "string", "minLength": 1, "maxLength": 24 },
+            "palette": { "type": "array", "minItems": 2, "maxItems": 16, "items": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" } }
+          }
+        }
       }
     },
     "rule": { "enum": ["ok", "warn"] },

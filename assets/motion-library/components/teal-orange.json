@@ -32,6 +32,7 @@
   ],
   "preview": {
     "kind": "grade",
+    "live": { "subject": "dusk" },
     "params": {
       "saturation": 1.2,
       "contrast": 1.15,
