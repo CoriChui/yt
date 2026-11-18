@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// yt hook score [--fixture pitch.json] [--candidates file]   check, rank and report hook/candidates.json
+// yt hook score [--fixture pitch.json] [--candidates file]   check, rank and report hook/candidates.json; the file must list the Hook rule ids it applied (rulesApplied), else the Hook section is printed and /yt:hook is named
 // yt hook families                                          the angle families of this channel's table, one a line (none when the table is empty)
 // yt hook pick <id> --words "<owner's words>" | --clear       record the owner's pick
 // yt hook check [--fixture pitch.json]                       after recording: drop candidates whose planned facts never became moments
@@ -7,6 +7,7 @@
 import { appendFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs'
+import { citeProblem, ruleSection } from '../core/lib/creator-rules.mjs'
 import { validate } from '../core/lib/validate.mjs'
 import { factProblems, pitchRefs, scoreCandidates } from './lib/score.mjs'
 import { renderBrief, renderCandidates, renderCheck } from './lib/report.mjs'
@@ -67,16 +68,20 @@ function score(args) {
   const candidatesFile = option(args, '--candidates')
   const { root, config } = project()
   const doc = loadCandidates(root, candidatesFile)
+  // yt hook score used to run without the Hook rules ever loading; the file must cite the ones applied (a raw run prints the section)
+  const rules = guarded(ruleSection)('Hook')
+  const uncited = citeProblem(doc.rulesApplied, rules, { command: 'yt hook score', slash: '/yt:hook' })
+  if (uncited) fail(`hook/candidates.json ${uncited}`)
   const pitch = loadPitch(config, fixture)
   const outliers = loadOutliers(root)
   const tags = loadTags(root)
   const { rows, skipped, problems } = scoreCandidates(doc, { table: config.hook, outliers, tags, pitch, momentIds: loadMoments(root, false) })
   if (problems.length) fail(`fix these in the candidates, never by inventing a ref (nothing written):\n${problems.map(p => `  ${p}`).join('\n')}`)
-  const meta = { date: new Date().toLocaleDateString('sv'), title: config.title, slug: config.slug, table: config.hook, skipped }
+  const meta = { date: new Date().toLocaleDateString('sv'), title: config.title, slug: config.slug, table: config.hook, skipped, rules, cited: doc.rulesApplied }
   mkdirSync(join(root, 'hook'), { recursive: true })
   writeFileSync(join(root, 'hook', 'candidates.md'), renderCandidates(rows, meta))
   writeFileSync(join(root, 'hook', 'bakeoff-brief.md'), renderBrief(rows, meta))
-  console.log(`yt hook: ${rows.length} candidates ranked in hook/candidates.md (${rows.map(r => `${r.id} ${r.verdict}`).join(', ')}); bakeoff brief in hook/bakeoff-brief.md`)
+  console.log(`yt hook: ${rows.length} candidates ranked in hook/candidates.md (${rows.map(r => `${r.id} ${r.verdict}`).join(', ')}); bakeoff brief in hook/bakeoff-brief.md\nHook rules applied: ${doc.rulesApplied.join(', ')} (creator-rules.md, Hook section)`)
 }
 
 function pick(args) {

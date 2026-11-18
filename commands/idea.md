@@ -11,7 +11,7 @@ Idea: $ARGUMENTS
 
 Read first: `$(yt channel path profile)` (the channel and its rules) and `$(yt root)/docs/how-to/find-an-idea.md` (what each part of the score means). The numbers live in `$(yt channel path scout-config)/idea.yaml`. Run `yt channel path` from the video folder, or from anywhere for the default channel; to score for another channel, run it from a folder of that channel.
 
-Also read the Idea section of `$(yt root)/skills/story-principles/creator-rules.md`. Two rules change what this stage makes: each idea gets a rough package (R1), and says why the outlier it leans on worked and what our twist is (R4).
+Also read the Idea section of `$(yt root)/skills/story-principles/creator-rules.md`. Two rules change what this stage makes: each idea gets a rough package (R1), and says why the outlier it leans on worked and what our twist is (R4). R35 keeps AI out of the headline of a title. Code checks these (and R41) in `idea-score`, and the scorer's brief holds the whole section, so running a raw scout recipe cannot skip them.
 
 Say how long it will take before starting: about 3 to 9 minutes of searching per idea, more for a scout run. First run `yt channel` in this folder and keep the channel id (its first word). Every scout command runs as `yt scout --channel <id> <recipe>`: a scout recipe takes its channel only from `--channel`, never from the folder, so leaving it off would score a story idea with Agent Devlog's settings. Pass absolute paths to the idea recipes: they run in the scout's own folder.
 
@@ -56,41 +56,17 @@ For each idea, write `idea.json` in a scratch folder outside the repo:
 
 1. Write one idea input from the owner's words. Keep their idea; do not improve it here.
 2. `yt scout --channel <id> idea-gather <abs path>/idea.json`, then score it (below).
-3. Make 3 alternatives: 2 repackagings of the same build (a different angle, title and thumbnail) and 1 shaped as episode 1 of a series. Each gets its own folder next to the main one, with a copy of the main `evidence.json` (no new searches; change only `idea.title`, `idea.slug`, `idea.package` and `idea.pitch` to the alternative's) and its own scorer `judge.json`. Score each with `yt scout --channel <id> idea-score <alt folder> --no-save`, so untaken alternatives never reach the scout's digest. The code numbers are recomputed from the data at score time, so editing anything else in `evidence.json` changes nothing.
-4. Write `alternatives.json` in the main idea's folder (a list of the alternative folders; a relative path is read from the main folder) and run `yt scout --channel <id> idea-score <main folder>` again so the report links them. It refuses a listed folder that is not scored yet.
+3. Make 3 alternatives: 2 repackagings of the same build (a different angle, title and thumbnail) and 1 shaped as episode 1 of a series. Each gets its own folder next to the main one, with a copy of the main `evidence.json` (no new searches; change only `idea.title`, `idea.slug`, `idea.package` and `idea.pitch` to the alternative's) and its own scorer `judge.json` (run `idea-brief` on the folder first, then the scorer steps below). Score each with `yt scout --channel <id> idea-score <alt folder> --no-save`, so untaken alternatives never reach the scout's digest. The code numbers are recomputed from the data at score time, so editing anything else in `evidence.json` changes nothing.
+4. Tag each alternative with the hook family it is built on (the `yt hook families` list; Agent Devlog has mystery, result-show, how-to, warning, personal-stake). Write `alternatives.json` in the main idea's folder as `[{ "dir": "<alternative folder>", "family": "<family>" }]` (a relative path is read from the main folder) and run `yt scout --channel <id> idea-score <main folder>` again so the report links them. It refuses a listed folder that is not scored yet, an entry with no family, alternatives that span fewer than two families, and any alternative whose title opens with AI as the headline (R35). Ride a known non-AI thing instead.
 5. Show the summary and ask whether to take it. On a yes, record it with `yt scout --channel <id> verdict <id> taken "<their words>"`. If the owner takes an alternative instead, run `yt scout --channel <id> idea-score <alt folder>` without `--no-save` first: that saves it and prints its id. The summary: the stranger line first, then verdict and score, the outlook with its confidence notes, the four top stats, the main risk, the alternatives with their scores, and the report path.
 
 ## Score one idea
 
-1. Start a separate scorer agent. Give it only the idea folder's `evidence.json`, `$(yt channel path profile)` and `$(yt root)/skills/story-principles/SKILL.md`, never the reasoning of whoever wrote the pitch. It writes `judge.json` in the folder:
-
-   ```json
-   {
-     "packaging": { "score": 0, "why": "...", "refs": ["o:<id>"] },
-     "impact": { "score": 0, "why": "...", "refs": ["c:<id>"] },
-     "feasibility": { "score": 0, "why": "...", "refs": ["effortDays"], "pass": true },
-     "stranger": {
-       "line": "Three AIs build the same game. One cheats.",
-       "checks": {
-         "oneLine":  { "pass": true, "why": "...", "refs": ["..."] },
-         "familiar": { "pass": true, "why": "...", "refs": ["o:<id>"] },
-         "stake":    { "pass": true, "why": "...", "refs": ["..."] },
-         "visual":   { "pass": true, "why": "...", "refs": ["..."] }
-       }
-     },
-     "grades": { "entertaining": 1, "useful": 1, "trendy": 1 },
-     "rulesOk": true,
-     "strong": "...", "risk": "...", "better": "..."
-   }
-   ```
-
-   - Packaging: does the title and thumbnail stand apart from the top results, carry an angle that works, and make a promise the video can pay by 0:20.
-   - Impact: series potential (3 next episodes named, else at most 50), viewers asking for it, subscribers per view of small-channel winners, fit with the channel.
-   - Feasibility: fits the week, a working result on screen by 0:20, what could go wrong on camera. `pass: false` when it does not fit.
-   - Stranger test: `line` is the idea in one sentence for someone who has never opened a terminal. At most 12 words, and none of the words in `stranger.jargon` in `idea.yaml`. `oneLine`: a stranger gets what happens from `line` alone. `familiar`: it leans on something most people know (a famous game, a sport, a household task, a known app); cite an `o:` or `q:` ref that shows broad interest. `stake`: something can be won, lost, broken or go wrong. `visual`: the payoff can be seen without reading code. Which checks apply is the `stranger.checks` list in the channel's `idea.yaml`: write exactly those and no others. Agent Devlog's list also has `filmable`: it can be recorded for real with the channel's setup, nothing staged; cite `effortDays` or `channel.md` (the ref name for the channel profile), as `"filmable": { "pass": true, "why": "...", "refs": ["effortDays"] }`. The story channel's list stops at `visual`. Each check needs a `why` and at least one ref. Any failed check makes the verdict at best "change". An old `judge.json` without `stranger` is refused: the scorer writes it again.
-   - Every score and every stranger check cites at least one ref from the evidence: `o:<video id>` from `sample`, `q:<suggestion or search>`, `c:<ask id>`, a signal id or url, a `made` video url, an idea field (`effortDays`, `searches`), `stats.<field>`, `outlook` or `channel.md`. `idea-score` refuses any other ref. A broken channel rule sets `rulesOk: false` and `ruleBroken`.
-2. `yt scout --channel <id> idea-score <abs path to the folder>`. It refuses a bad `judge.json` and says why; have the scorer fix it. Gathering again moves an old `judge.json` to `judge.old.json`: score it again.
-3. If it prints `rejected:` for the pitch, fix the pitch's refs in the folder's `evidence.json` (`idea.pitch`) with real evidence: the suggestions the gather saved are `q:` refs, its winners are `o:` refs. Then run `idea-score` again. Never invent a ref to make it pass.
+1. `yt scout --channel <id> idea-brief <abs path to the folder>` (idea-gather already wrote it; run it again after any change to the evidence, and for each alternative folder). The brief is written by code: the Idea section of creator-rules.md word for word, the hook family table, the channel profile (its packaging taste), the judge.json format and the checks the code runs on the pitch. Never write a brief by hand.
+2. Start a separate scorer agent. Give it the folder's `judge-brief.md` and `evidence.json`, plus `$(yt root)/skills/story-principles/SKILL.md`, never the reasoning of whoever wrote the pitch. It writes `judge.json` in the folder, in the format the brief shows. `rulesApplied` lists the Idea rule ids it applied, and `rulesOk` can be true only with that list.
+3. `yt scout --channel <id> idea-score <abs path to the folder>`. It refuses a bad `judge.json` and says why (a ref that is not in the evidence, no `rulesApplied`, a missing stranger check); have the scorer fix it. Gathering again moves an old `judge.json` to `judge.old.json`: score it again.
+4. Read the `warning R<id>:` lines it prints. They are the pitch missing an Idea rule that code can decide: no rough title or thumbnail (R1), no outlier reason or twist (R4), AI as the headline of a title (R35), no lane sentence (R41). A pitch with a warning is at best a "change". Fix the package and gather again, or tell the owner plainly. It also prints `hook untested` until the hook is picked; the titles are placeholders, and `/yt:hook` comes after the idea pick.
+5. If it prints `rejected:` for the pitch, fix the pitch's refs in the folder's `evidence.json` (`idea.pitch`) with real evidence: the suggestions the gather saved are `q:` refs, its winners are `o:` refs. Then run `idea-score` again. Never invent a ref to make it pass.
 
 ## Rules
 

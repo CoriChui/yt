@@ -5,6 +5,12 @@
   "type": "object",
   "required": ["candidates"],
   "properties": {
+    "rulesApplied": {
+      "description": "The ids of the creator rules the agent applied, from the stage section of skills/story-principles/creator-rules.md. The raw command refuses a file without them and prints the section.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "pattern": "^R[0-9]+$" }
+    },
     "candidates": {
       "type": "array",
       "items": {

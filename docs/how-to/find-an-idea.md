@@ -27,6 +27,26 @@ A separate scorer agent gives the other 40. It sees only the evidence, never the
 - **Impact (15):** series potential, viewers asking for it, fit with the channel.
 - **Can you make it (10):** fits a week, works on screen by 0:20. Failing this turns the verdict to "change" or "drop" whatever the score.
 
+## The Idea rules
+
+The score reads the Idea section of `skills/story-principles/creator-rules.md`. Two things make sure it is read, even when someone runs a raw scout recipe instead of `/yt:idea`:
+
+- `yt scout idea-brief <idea folder>` writes `judge-brief.md` from code. It holds the Idea section word for word, the hook family table (`config/defaults.json`, key `hook`) and the channel's `profile.md` (lane, audience, standing rules, angles: the channel's packaging taste). `idea-gather` writes it too. The scorer judges from this brief, not from a hand-made one. `idea-score` refuses a folder without `judge-brief.md`.
+- `judge.json` must list `rulesApplied`, the Idea rule ids the scorer used. `rulesOk` can be true only when the list is there and every id is in the Idea section. The ids are read from the file, so the check follows it.
+
+`idea-score` also checks the pitch itself against the rules code can decide, and prints each miss as `warning R<id>: ...` (they show on the report too):
+
+- R1: a rough one-line title, a thumbnail sketch and a promise.
+- R4: why the outlier worked, and our twist (two different lines).
+- R35: no title (the idea's, the rough package's, the pitch's packaging title) opens with AI as the headline ("AI builds", "Can AI predict", "Three AIs ..."). The rule stays as written. Naming the AI model in a title is a separate owner call.
+- R41: the channel profile has one lane sentence under `## Lane`.
+
+A rule whose id is no longer in the file is skipped. A pitch with a warning cannot be a "go": the verdict becomes "change" and the reason names the rules.
+
+Alternatives are listed in `alternatives.json` as `[{ "dir": "<folder>", "family": "<hook family>" }]`. `idea-score` refuses the list when an entry has no family, a family is not in the table, the alternatives span fewer than two families, or any alternative title opens with AI as the headline. The report shows each alternative's family.
+
+No pick before the hook: the report marks every title "hook untested" until `hook/pick.json` exists for the video (`yt scout` passes the video folder in a video folder). `yt scout verdict <id> taken` prints the same warning when there is no pick yet. It does not block the verdict.
+
 ## Stranger test
 
 The scorer also writes a `stranger` part of `judge.json`: the idea as one line for someone who has never opened a terminal, and five yes or no checks of it. The checks are: a stranger gets it from the line alone, it leans on something most people know, something can be won or lost, the payoff can be seen without reading code, and it can be filmed for real. Each check has a why and a ref into the evidence.
@@ -45,7 +65,7 @@ It is a range, not a promise. Search results favour videos that did well, so the
 
 ## Where things go
 
-- Reports: `<reports folder>/<date>-<slug>/report.html` (your local date), with `evidence.json`, `judge.json` and `scored.json` next to them. The reports folder is the channel's ideas folder (`yt channel path ideas`). Agent Devlog keeps using the old shared folder until its own exists. A `reportsDir` line in `idea.yaml` overrides both. Compare pages go in `<reports folder>/<date>-compare-<time>/`.
+- Reports: `<reports folder>/<date>-<slug>/report.html` (your local date), with `evidence.json`, `judge-brief.md`, `judge.json` and `scored.json` next to them. The reports folder is the channel's ideas folder (`yt channel path ideas`). Agent Devlog keeps using the old shared folder until its own exists. A `reportsDir` line in `idea.yaml` overrides both. Compare pages go in `<reports folder>/<date>-compare-<time>/`.
 - Every scored idea is saved as a scout pitch, so `/yt:verdict`, `/yt:start` and `yt shipped` work as before. The alternatives are the exception: they are scored without saving, so the scout's digest does not fill up with them. Take one and it is saved then.
 - Gathering an idea again moves its old `judge.json` to `judge.old.json`, since it judged other evidence. The scorer runs again.
 - The forecast ledger is `forecasts.jsonl` in the channel's scout data folder (`scout/data/<channel id>/`; the old shared `scout/data/` until `yt channel migrate`), and it is not committed. Every score is frozen there, with a version of the numbers it used (any weight or threshold change, including the competition minimum, the staleness days, the breakout factor and the generic-word list, gives a new version). `/yt:verdict <id> taken` marks the pick, and undoing that verdict unmarks it.
