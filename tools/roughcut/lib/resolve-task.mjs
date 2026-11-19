@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url'
 
 import { installLut } from './lut.mjs'
 import { luaString, resolveScriptDirs } from './resolve.mjs'
-import { menuPaths } from './resolve-click.mjs'
+import { menuPaths, readyResolve } from './resolve-click.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 export const resolveDir = path.join(here, '..', 'resolve')
@@ -60,8 +60,9 @@ export function installMenuScript(config, home = os.homedir()) {
  * Returns { ok, text?, why? }.
  */
 export async function runTask({ task, luaFile, spec, config, waitSec = 120 }, deps) {
-  if (!deps.running()) return { ok: false, why: 'DaVinci Resolve is not running: open the project, then run again' }
-  if (!deps.accessible()) return { ok: false, why: 'the terminal has no Accessibility permission: System Settings > Privacy & Security > Accessibility' }
+  if (!deps.launch && !deps.running()) return { ok: false, why: 'DaVinci Resolve is not running: open it, then run again' }
+  const notReady = await readyResolve(deps, { launchWaitSec: config.resolve.launchWaitSec })
+  if (notReady) return { ok: false, why: notReady }
   const taskFile = path.join(config.paths.outputBase, `next-${task}.lua`)
   const body = fs.readFileSync(path.join(resolveDir, luaFile), 'utf8')
   if (!body.includes('local spec = SPEC')) throw new Error(`${luaFile} has no SPEC line`)

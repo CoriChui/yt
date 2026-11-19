@@ -1,6 +1,6 @@
 // The Resolve import, run by `yt build --resolve`: clicks Workspace > Scripts > <script> in DaVinci
 // Resolve, waits for the script's report, and judges it (every clip online, every marker added). It
-// needs Resolve open, Accessibility permission for the terminal, and no playback (Resolve holds its
+// needs Accessibility permission for the terminal. It launches Resolve when closed and stops playback (Resolve holds its
 // menus while it plays). When any of that fails, the owner gets the manual steps and a plain line
 // that Resolve does not have the new timeline yet. The parts that touch the machine are passed in
 // (deps), so every path can be tested.
@@ -91,6 +91,11 @@ export function machine(reportFile) {
       child.unref()
       return child
     },
+    // open the installed app (App Store build included: open -a finds it by name)
+    launch: () => { spawnSync('open', ['-a', 'DaVinci Resolve']) },
+    menuReady: () => spawnSync('osascript', ['-e', 'tell application "System Events" to tell process "Resolve" to get name of menu bar item "Workspace" of menu bar 1'], { encoding: 'utf8' }).status === 0,
+    // Playback > Stop; a Resolve with another menu layout just errors, which is ignored
+    stopPlayback: () => { spawnSync('osascript', ['-e', 'tell application "System Events" to tell process "Resolve" to click menu item "Stop" of menu 1 of menu bar item "Playback" of menu bar 1'], { stdio: 'ignore', timeout: 5000 }) },
     sleep: ms => new Promise(r => setTimeout(r, ms)),
     now: () => Date.now(),
     reportMtime: () => (fs.existsSync(reportFile) ? fs.statSync(reportFile).mtimeMs : 0),
@@ -98,11 +103,35 @@ export function machine(reportFile) {
   }
 }
 
+/**
+ * Get Resolve ready to be clicked: running with its menu reachable, and not playing. A deps without launch/menuReady/stopPlayback
+ * (older callers, tests) keeps the old rule: Resolve must already be running. Returns null when ready, else why not.
+ * launchWaitSec bounds the wait for a launched Resolve to show its menu.
+ */
+export async function readyResolve(deps, { launchWaitSec = 90 } = {}) {
+  if (!deps.running()) {
+    if (!deps.launch) return 'DaVinci Resolve is not running: open it, then run yt build --resolve again'
+    if (!deps.accessible()) return 'the terminal has no Accessibility permission: System Settings > Privacy & Security > Accessibility'
+    deps.launch()
+    const start = deps.now()
+    let ready = false
+    while (deps.now() - start < launchWaitSec * 1000) {
+      if (deps.running() && deps.menuReady()) { ready = true; break }
+      await deps.sleep(2000)
+    }
+    if (!ready) return `DaVinci Resolve was started but did not open its menu within ${launchWaitSec} s`
+  }
+  if (!deps.accessible()) return 'the terminal has no Accessibility permission: System Settings > Privacy & Security > Accessibility'
+  // Resolve holds its menus while it plays, and its script API has no stop call: the Playback menu's Stop does it
+  if (deps.stopPlayback) { await deps.stopPlayback(); await deps.sleep(500) }
+  return null
+}
+
 /** spec: { fcpxml, project, scriptName, waitSec, expected }. Returns { ok, output, timeline?, notes? } (notes: lines the build prints in full). */
 export async function runResolve(spec, deps) {
   const fail = (why, extra = []) => ({ ok: false, output: [...extra, ...manualSteps({ ...spec, why })].join('\n') })
-  if (!deps.running()) return fail('DaVinci Resolve is not running: open it, then run yt build --resolve again')
-  if (!deps.accessible()) return fail('the terminal has no Accessibility permission: System Settings > Privacy & Security > Accessibility')
+  const notReady = await readyResolve(deps, { launchWaitSec: spec.launchWaitSec })
+  if (notReady) return fail(notReady)
   const before = deps.reportMtime()
   let got = false
   let missing = 0

@@ -43,6 +43,8 @@ const ADDED = [
 
 // Original bullets the owner changed later: the original, then its wording now. Changed on purpose, never by accident.
 const CHANGED = new Map([
+  // 2026-11-19, owner: "The OBS and resolve fully automated, the recording fully automated whatever the agent needs can be controlled."
+  ["- The Resolve import and prune run only in the video's own project. With another project open they refuse; they never switch projects on their own. [yt build: resolve]", "- The Resolve import and prune open the video's own project themselves, saving the open one first, and never change another project. [yt build: resolve]"],
   // 2026-11-18, owner on the vendor name in video folders: "that was for my projects code, here skip this rule"
   ["- The vendor's name and its instructions filename never appear in anything committed. [commit hook, yt doctor]", "- The vendor's name and its instructions filename never appear in anything committed. In a video folder the owner can allow the name, not the filename, for that one video in its own video.json (`privacy.allowVendorName`, see docs/how-to/allow-a-vendor-name.md). [commit hook, yt doctor, QA privacy]"],
   // 2026-11-19, helper agents that run on their own: the motion designer, the sound designer, the analyst and the moments miner join the list of fresh helpers

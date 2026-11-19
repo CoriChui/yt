@@ -12,7 +12,7 @@ const resolveDir = path.join(here, '..', 'resolve');
 const hasLua = spawnSync('luajit', ['-v']).status === 0;
 
 // A fake Resolve: the open project is `open` (or none). Every call lands in the log file.
-function run({ script, open, spec, task }) {
+function run({ script, open, spec, known = null, saveFails = false }) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'guard-'));
   const log = path.join(dir, 'calls.txt');
   const report = path.join(dir, 'report.txt');
@@ -28,20 +28,21 @@ local function project(name)
 end
 local pm = {}
 function pm:GetCurrentProject() ${open === null ? 'return nil' : `return project(${JSON.stringify(open)})`} end
-function pm:SaveProject() note("save") end
-function pm:LoadProject(n) note("load " .. n) return project(n) end
+function pm:SaveProject() note("save") ${saveFails ? 'return false' : ''} end
+local known = { ${(known ?? [spec.project]).map((k) => '[' + JSON.stringify(k) + '] = true').join(', ')} }
+function pm:LoadProject(n) if not known[n] then return nil end note("load " .. n) return project(n) end
 function pm:CreateProject(n) note("create " .. n) return project(n) end
 resolve = { GetProjectManager = function() return pm end }
 `;
   const lua = fs.readFileSync(path.join(resolveDir, script), 'utf8');
   let main;
   if (script === 'yt_import.lua') {
-    fs.writeFileSync(path.join(dir, 'next-import.lua'), `return { project = ${JSON.stringify(spec.project)}, fcpxml = "/x.fcpxml", timelineName = "T", report = ${JSON.stringify(report)}, markers = {} }`);
+    fs.writeFileSync(path.join(dir, 'next-import.lua'), `return { project = ${JSON.stringify(spec.project)}, createProject = ${spec.createProject ? 'true' : 'false'}, fcpxml = "/x.fcpxml", timelineName = "T", report = ${JSON.stringify(report)}, markers = {} }`);
     main = lua.replace('__NEXT_IMPORT__', path.join(dir, 'next-import.lua'));
   } else if (script === 'smoke.lua') {
     main = lua.replace('local spec = SPEC', `local spec = { project = ${JSON.stringify(spec.project)}, fcpxml = "/x.fcpxml", timelineName = "T", report = ${JSON.stringify(report)} }`);
   } else {
-    main = lua.replace('local spec = SPEC', `local spec = { mode = "inventory", project = ${JSON.stringify(spec.project)}, report = ${JSON.stringify(report)} }`);
+    main = lua.replace('local spec = SPEC', `local spec = { mode = "inventory", project = ${JSON.stringify(spec.project)}, createProject = ${spec.createProject ? 'true' : 'false'}, report = ${JSON.stringify(report)} }`);
   }
   const file = path.join(dir, 'run.lua');
   fs.writeFileSync(file, fake + '\n' + main);
@@ -50,16 +51,36 @@ resolve = { GetProjectManager = function() return pm end }
   return { report: fs.existsSync(report) ? fs.readFileSync(report, 'utf8') : '', calls: fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '' };
 }
 
-test('import refuses when another project is open, names both, never switches', { skip: !hasLua }, () => {
+test('import saves the open project, then loads the video project, then imports', { skip: !hasLua }, () => {
   const r = run({ script: 'yt_import.lua', open: 'other work', spec: { project: 'my-video' } });
-  assert.match(r.report, /error=.*other work.*my-video.*open.*Nothing was changed/i);
-  assert.doesNotMatch(r.calls, /load|create|save|import/);
+  assert.deepEqual(r.calls.split('\n').filter((l) => /^(save|load|import)/.test(l)).slice(0, 3), ['save', 'load my-video', 'import']);
+  assert.match(r.report, /project=my-video/);
+  assert.match(r.report, /switched_from=other work/);
+  assert.doesNotMatch(r.calls, /create/);
 });
 
-test('import refuses when no project is open', { skip: !hasLua }, () => {
+test('import loads the video project when none is open, with no save', { skip: !hasLua }, () => {
   const r = run({ script: 'yt_import.lua', open: null, spec: { project: 'my-video' } });
-  assert.match(r.report, /error=.*my-video/);
-  assert.doesNotMatch(r.calls, /load|create/);
+  assert.match(r.calls, /load my-video\nmedia pool\nimport/);
+  assert.doesNotMatch(r.calls, /save\nload|create/);
+});
+
+test('import refuses a missing project by default: saves the open one, creates nothing, imports nothing', { skip: !hasLua }, () => {
+  const r = run({ script: 'yt_import.lua', open: 'other work', known: [], spec: { project: 'my-video' } });
+  assert.match(r.report, /error=.*no project named "my-video".*resolve\.createProject/i);
+  assert.doesNotMatch(r.calls, /create|import/);
+});
+
+test('import creates the missing project only when the config says so', { skip: !hasLua }, () => {
+  const r = run({ script: 'yt_import.lua', open: 'other work', known: [], spec: { project: 'my-video', createProject: true } });
+  assert.match(r.calls, /save\ncreate my-video/);
+  assert.match(r.calls, /import/);
+});
+
+test('import stops when the open project cannot be saved, and changes nothing', { skip: !hasLua }, () => {
+  const r = run({ script: 'yt_import.lua', open: 'other work', saveFails: true, spec: { project: 'my-video' } });
+  assert.match(r.report, /error=.*other work.*(not saved|could not save)/i);
+  assert.doesNotMatch(r.calls, /load|create|import/);
 });
 
 test('import goes ahead when the video project is already open', { skip: !hasLua }, () => {
@@ -68,10 +89,17 @@ test('import goes ahead when the video project is already open', { skip: !hasLua
   assert.doesNotMatch(r.calls, /load|create/);
 });
 
-test('prune refuses another open project with a plain message naming both', { skip: !hasLua }, () => {
+test('prune saves the open project and loads the video project, then reads it', { skip: !hasLua }, () => {
   const r = run({ script: 'prune.lua', open: 'other work', spec: { project: 'my-video' } });
-  assert.match(r.report, /error=.*other work.*my-video.*open.*Nothing was changed/i);
-  assert.doesNotMatch(r.calls, /load|create|save|media pool/);
+  assert.match(r.calls, /save\nload my-video\nmedia pool/);
+  assert.match(r.report, /project=my-video/);
+  assert.doesNotMatch(r.calls, /create/);
+});
+
+test('prune refuses a missing project by default and creates nothing', { skip: !hasLua }, () => {
+  const r = run({ script: 'prune.lua', open: 'other work', known: [], spec: { project: 'my-video' } });
+  assert.match(r.report, /error=.*my-video/);
+  assert.doesNotMatch(r.calls, /create|media pool/);
 });
 
 test('smoke refuses when another project is open, names both, never switches', { skip: !hasLua }, () => {
