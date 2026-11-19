@@ -306,3 +306,37 @@ test('a Short with a Short shot renders that scene once, before the timeline and
   assert.ok(!names(buildSteps(cutFile, { config: tall, root })).includes('short-render'))
   assert.ok(!names(buildSteps('/v/cut.json', { config, root: '/v' })).includes('short-render'))
 })
+
+test('Resolve closed: the build launches it, waits for the menu, then clicks', async () => {
+  const calls = []
+  let up = false
+  const r = await runResolve({ ...spec, launchWaitSec: 30 }, fakes({
+    running: () => up,
+    launch: () => { calls.push('launch'); up = true },
+    menuReady: () => { calls.push('menu'); return calls.filter((c) => c === 'menu').length >= 3 },
+  }))
+  assert.equal(r.ok, true)
+  assert.equal(calls[0], 'launch')
+  assert.equal(calls.filter((c) => c === 'menu').length, 3)
+})
+
+test('Resolve that never gets a menu in the bounded wait gives the manual steps', async () => {
+  const r = await runResolve({ ...spec, launchWaitSec: 6 }, fakes({ running: () => false, launch: () => {}, menuReady: () => false }))
+  assert.equal(r.ok, false)
+  assert.match(r.output, /did not open its menu within 6 s/)
+  assert.match(r.output, /Resolve does not have the new timeline yet/)
+})
+
+test('Resolve closed and no Accessibility: it is not launched', async () => {
+  let launched = false
+  const r = await runResolve(spec, fakes({ running: () => false, accessible: () => false, launch: () => { launched = true }, menuReady: () => true }))
+  assert.equal(launched, false)
+  assert.match(r.output, /Accessibility/)
+})
+
+test('playback is stopped before the click', async () => {
+  const calls = []
+  const r = await runResolve(spec, fakes({ stopPlayback: () => calls.push('stop'), click: () => { calls.push('click'); return { exitCode: 0 } }, reportMtime: () => (calls.includes('click') ? 2 : 1) }))
+  assert.equal(r.ok, true)
+  assert.deepEqual(calls.slice(0, 2), ['stop', 'click'])
+})

@@ -38,7 +38,7 @@ export async function main(args, { root, config, deps = null, install = installM
   const report = path.join(config.paths.outputBase, 'prune-report.txt')
   const d = deps ?? realDeps(machine, report)
   if (!deps) install(config) // so the menu script knows to run a waiting task file
-  const run = (spec) => runTask({ task: 'prune', luaFile: 'prune.lua', spec: { ...spec, project, report }, config }, d)
+  const run = (spec) => runTask({ task: 'prune', luaFile: 'prune.lua', spec: { ...spec, project, createProject: config.resolve.createProject === true, report }, config }, d)
 
   const first = await run({ mode: 'inventory' })
   if (!first.ok) { log(`yt cut: prune-resolve: ${first.why}`); return 1 }

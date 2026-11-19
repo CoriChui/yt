@@ -2,7 +2,8 @@
 -- by `yt cut prune-resolve`, which fills in SPEC). Two modes:
 --   inventory: only reads. Lists every timeline (with the Media Pool clips it uses) and every pool clip.
 --   apply:     deletes exactly the timelines and clips the plan named by unique id, then saves.
--- It touches only the project named in the spec, and refuses (never switches) when another is open. It never deletes files on disk.
+-- It works on the project named in the spec: another open project is saved first and then left alone (see ensureProject),
+-- and a missing project is created only when spec.createProject is true. It never deletes files on disk.
 
 local spec = SPEC
 local out = io.open(spec.report .. ".part", "w")
@@ -23,15 +24,32 @@ local function uidOf(o)
   return nil
 end
 
+-- Make the video's own project the open one. Another open project is saved first, so nothing of it is lost, and is
+-- then left alone (never closed, deleted or edited). A project Resolve does not have is created only when the
+-- config says so (create); by default it is refused. Returns the project and the name it switched from, or nil.
+local function ensureProject(pm, want, create)
+  local proj = pm:GetCurrentProject()
+  if proj and proj:GetName() == want then return proj, nil end
+  local from = proj and proj:GetName() or nil
+  if proj and pm:SaveProject() == false then
+    error("Resolve has \"" .. from .. "\" open and could not save it, so it was not switched to this video's project \"" .. want .. "\". Nothing was changed.")
+  end
+  local loaded = pm:LoadProject(want)
+  if not loaded and create then loaded = pm:CreateProject(want) end
+  if not loaded then
+    error("Resolve has no project named \"" .. want .. "\" (this video's project)." .. (from and (" The open project \"" .. from .. "\" was saved and left open.") or "") .. " Create it in Resolve (File > Project Manager), or set resolve.createProject to true in video.json, then run again.")
+  end
+  return loaded, from
+end
+
 local ok, err = pcall(function()
   local r = resolve or Resolve()
   local pm = r:GetProjectManager()
-  local proj = pm:GetCurrentProject()
-  if not proj then error("Resolve has no project open. Open \"" .. tostring(spec.project) .. "\", then run again. Nothing was changed.") end
+  local want = spec.project
+  if want == nil or want == "" then error("the prune spec names no project") end
+  local proj, from = ensureProject(pm, want, spec.createProject == true)
+  if from then log("switched_from", from) end
   log("project", proj:GetName())
-  if spec.project and spec.project ~= "" and proj:GetName() ~= spec.project then
-    error("Resolve has \"" .. proj:GetName() .. "\" open, but this video's project is \"" .. spec.project .. "\". Open \"" .. spec.project .. "\" in Resolve (File > Project Manager), then run again. Nothing was changed.")
-  end
   local mp = proj:GetMediaPool()
   local current = proj:GetCurrentTimeline()
   if current then log("current", uidOf(current) or current:GetName()) end

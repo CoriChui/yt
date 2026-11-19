@@ -80,7 +80,7 @@ Where a check enforces a rule, the check is named in brackets. Some named checks
 - Before building an ambiguous creative ask, restate it in one line or a quick sketch.
 - Give timeline times, never source times. The owner reads every time as a timeline position. [yt build: lint]
 - The owner judges a cut on the Resolve timeline, not in an mp4. After every build, say plainly whether the newest cut is in Resolve, and name the exact timeline to open. Each import makes a new timeline named with its time. [yt build: resolve]
-- The Resolve import and prune run only in the video's own project. With another project open they refuse; they never switch projects on their own. [yt build: resolve]
+- The Resolve import and prune open the video's own project themselves, saving the open one first, and never change another project. [yt build: resolve]
 - Say what state a thing is in (written, built, rendered, checked, imported). Say plainly what is not done. Check on disk before saying a setting is true.
 - Drafts the owner will paste go in a plain fenced block, with notes outside it.
 - When the owner has to pick between options (hooks, titles, alternatives, bakeoff results), show every option in full in the chat with its score. Never ask them to pick an id or a file they have not seen.

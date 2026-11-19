@@ -227,7 +227,7 @@ export async function importStep({ file, root, config, mineText, log }, {
   const h = mineText && readHandoffText(mineText)
   const wrong = checkHandoff(h, { output: config.paths.output, expected: h?.timelineName, installed: installed(), handoffFile: mainFile, cutHash: nowRaw ? cutStampOf({ raw: nowRaw, file, root }) : null })
   if (wrong) return done({ ok: false, output: wrong })
-  const spec = { fcpxml: h.fcpxml, project: h.project, scriptName: config.resolve.scriptName, waitSec: config.resolve.waitSec, expected: h.timelineName }
+  const spec = { fcpxml: h.fcpxml, project: h.project, scriptName: config.resolve.scriptName, waitSec: config.resolve.waitSec, launchWaitSec: config.resolve.launchWaitSec, expected: h.timelineName }
   let r
   if (short) {
     spec.size = { width: nowRaw?.width ?? config.timeline.width, height: nowRaw?.height ?? config.timeline.height }

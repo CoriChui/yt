@@ -14,9 +14,16 @@ It copies the script `yt_import` (`tools/roughcut/resolve/yt_import.lua`) into R
 
 `yt cut timeline` writes the FCPXML into `<output>/` and the hand-off `next-import.lua` into `paths.outputBase` (for example `~/Movies/yt/`). It checks the FCPXML against Apple's FCPXML 1.9 DTD first. Then in Resolve: Workspace > Scripts > `yt_import`.
 
-Open the video's own project in Resolve first (`resolve.project` in config, `yt` by default). The script imports the timeline into the open project only when it is that one. With another project open, or none, it refuses and the report says which project is open and which one to open. It never saves, switches or creates a project on its own, and nothing is changed. The timeline name carries the date and time. It adds a marker at the start of every beat: red for a placeholder, blue for a clip, named from the scene and label, with the beat's `note`. It writes a report of the project, the timeline, the frame count, the clips, the offline clips and the markers added. `yt build` reads that report. A round fails if any clip is offline.
+`yt build --resolve` gets Resolve ready itself:
 
-Stop playback first. Resolve holds its menu while it plays. If Resolve is closed, playing, or the terminal has no Accessibility permission, `yt build --resolve` prints the FCPXML path and the steps, and says plainly that Resolve does not have the new timeline yet.
+- Resolve closed: it opens the installed app (`open -a "DaVinci Resolve"`, the App Store build too) and waits for the Workspace menu, up to `resolve.launchWaitSec` (90 s).
+- Playing: it clicks Playback > Stop first. Resolve's script API has no stop call, so this is a menu click. A Resolve whose menu has no such item is left as it is, and then Resolve's menu may stay held; stop playback by hand.
+- Another project open, or none: the script saves the open project, then loads the video's own project (`resolve.project` in config, the video's slug by default). It never closes, deletes or edits the other project beyond that save. If the save fails, it stops and changes nothing.
+- The video's project does not exist: the import refuses and says so. With `"resolve": { "createProject": true }` in `video.json` it creates the project instead. The default is off.
+
+The timeline name carries the date and time. It adds a marker at the start of every beat: red for a placeholder, blue for a clip, named from the scene and label, with the beat's `note`. It writes a report of the project (and `switched_from=<name>` when it changed projects), the timeline, the frame count, the clips, the offline clips and the markers added. `yt build` reads that report. A round fails if any clip is offline.
+
+The terminal still needs Accessibility permission (System Settings > Privacy & Security > Accessibility). Without it, or when Resolve never shows its menu in time, `yt build --resolve` prints the FCPXML path and the steps, and says plainly that Resolve does not have the new timeline yet.
 
 Music comes in as one clip per music cue, named `Music <from>-<to> <title>`, on the music lane (a second music lane for a cue that overlaps the one before it). `audio.music.resolveVolume` sets how the level gets there. `baked`, the default, gives each cue its own file with the duck rendered in, so the duck can't be edited in Resolve and a trim has no handles. `keyframes` points the clip at the whole track with the duck as volume keyframes, and is used only after `yt cut probe-music` passed on this Resolve. A music clip you move in Resolve keeps its own duck, which then no longer matches the voice: put the change back through the studio. See [pick-music.md](pick-music.md#in-resolve) and [add-music.md](add-music.md#music-in-resolve).
 
@@ -61,13 +68,13 @@ yt cut prune-resolve            # a dry run: lists what it would delete, changes
 yt cut prune-resolve --apply    # deletes exactly what the dry run listed
 ```
 
-Run the dry run first and read the list. Open the video's project in Resolve and stop playback, as for an import.
+Run the dry run first and read the list. Resolve is opened, playback stopped and the project loaded as for an import.
 
 - The newest `resolve.prune.keepNewest` timelines stay (3 by default), and `--keep N` overrides it for one run. The count is per list: the long video's timelines and each Short's (any timeline named `<long cut name> short <name> <date> <time>`, even after its folder is gone) each keep their own newest N, so Short builds never push the long video's timelines out. With Shorts in the project, the plan tags each row with its list. The timeline that is open always stays.
 - Only timelines whose name ends in a build stamp are candidates (`resolve.prune.pattern`). A timeline you made by hand is never touched, and its clips count as in use.
 - A Media Pool clip is dropped only when no timeline that stays uses it. Clips under the `paths.raw` folders (raw, casts, voice) are never dropped, and neither are pool items with no file (generators, titles).
 - The files on disk are never deleted. Clips leave the Media Pool only.
-- It works on the project named by `resolve.project` (the video's slug by default) and refuses, without switching, if another project is open. The message names both projects. Open the video's project in Resolve (File > Project Manager) and run it again.
+- It works on the project named by `resolve.project` (the video's slug by default). With another project open it saves that one and loads the video's, as the import does, and never changes the other project. A missing project is refused unless `resolve.createProject` is true.
 
 How it works: the Lua script `tools/roughcut/resolve/prune.lua` only reads Resolve and lists its timelines and clips. The plan is made in `tools/roughcut/lib/prune.mjs`. With `--apply` the script runs again and deletes the timelines and clips the plan named, by id. It runs through the same menu script as the import, so run `yt cut install-resolve` once and restart Resolve after you update the foundation. The copy in Resolve's script folder only changes when you run that command, so an older copy keeps the old behaviour until then.
 
