@@ -154,7 +154,7 @@ export function makeProbe(config, obs, root) {
       } catch (e) {
         throw new ObsError(e.message);
       }
-      return repointWindow(obs, cfg, null, { windowId });
+      return repointWindow(obs, cfg, null, { windowId, verifyFrame: true });
     },
   };
 }

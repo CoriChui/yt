@@ -42,6 +42,7 @@ Where a check enforces a rule, the check is named in brackets. Some named checks
 ## Recording
 
 - No heavy jobs while recording: no renders, full ffmpeg scans or big test runs. [hook: heavy jobs while recording]
+- While a build runs, the lead watches it against the storyboard and tells the owner in one line when a moment worth recording is coming (a first run, a likely fail, a reveal), including one the storyboard lacks, and offers to start the recording or to adjust the storyboard. It starts a recording on its own only at a moment the storyboard already holds; an off-storyboard one waits for the owner's yes.
 
 ## The scratchpad
 

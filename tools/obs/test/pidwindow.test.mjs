@@ -92,8 +92,29 @@ test('repointWindow takes a window id, only when OBS lists it', async () => {
   const calls = []
   const obs = (reqs) => { calls.push(...reqs); return obsWith([11, 12])(reqs) }
   assert.equal(await repointWindow(obs, { input: 'T', kind: 'window' }, null, { sleep: async () => {}, windowId: 12 }), 12)
-  assert.deepEqual(calls.at(-1)[1].inputSettings, { type: 1, window: 12, show_cursor: false })
+  assert.deepEqual(calls.at(-1)[1].inputSettings, { type: 1, window: 12, show_cursor: false, show_hidden_windows: true })
   await assert.rejects(repointWindow(obsWith([11]), { input: 'T', kind: 'window' }, null, { sleep: async () => {}, windowId: 12 }), (e) => e instanceof ObsError && /does not list window 12/.test(e.message))
+})
+
+test('a window picked by process is listed with hidden windows on, and a frame OBS cannot render is refused', async () => {
+  const png = 'x'.repeat(5000)
+  const base = obsWith([12])
+  const run = (shot) => {
+    const seen = []
+    const f = async (reqs) => {
+      seen.push(reqs[0][0] + (reqs[0][1]?.inputSettings?.show_hidden_windows ? '+hidden' : ''))
+      if (reqs[0][0] === 'GetSourceScreenshot') return [shot()]
+      return base(reqs)
+    }
+    return { f, seen }
+  }
+  const ok = run(() => ({ imageData: png }))
+  assert.equal(await repointWindow(ok.f, { input: 'T', kind: 'window' }, null, { sleep: async () => {}, windowId: 12, verifyFrame: true }), 12)
+  assert.equal(ok.seen[1], 'SetInputSettings+hidden')
+  assert.equal(ok.seen.at(-1), 'GetSourceScreenshot')
+  for (const [shot, why] of [[() => ({ imageData: 'tiny' }), /blank frame/], [() => ({}), /empty/], [() => { throw new ObsError('Failed to render screenshot') }, /request failed/]]) {
+    await assert.rejects(repointWindow(run(shot).f, { input: 'T', kind: 'window' }, null, { sleep: async () => {}, windowId: 12, verifyFrame: true }), (e) => e instanceof ObsError && why.test(e.message) && /background tab/.test(e.message))
+  }
 })
 
 test('a remembered target survives a changed title: same window id, or the one window left, else a clear error', () => {

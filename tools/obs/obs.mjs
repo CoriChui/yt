@@ -105,7 +105,7 @@ try {
         ? await selfWindow({ io: realIo, from: process.pid })
         : pickByPid(listWindows(), opt.pid, opt.title)
       if (found.error) fail(found.error)
-      const id = await repointWindow(obs, scenes[key], null, { windowId: found.id })
+      const id = await repointWindow(obs, scenes[key], null, { windowId: found.id, verifyFrame: true })
       saveTarget(targets, key, { pid: opt.self ? found.app : opt.pid, id, ...(opt.title ? { title: opt.title } : {}) })
       console.log(`window: "${scenes[key].input}" captures window ${id} of process ${opt.self ? found.app : opt.pid} (the watchdog repoints it by that process)`)
     } else {

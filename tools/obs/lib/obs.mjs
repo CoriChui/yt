@@ -147,7 +147,7 @@ export function windowRegex(scene, config) {
  * restarts a stalled capture. An input that is not a window capture in OBS is refused, not changed. The input is never removed: removing it lost a scene once (2026-11-04).
  * obs(requests) is the request function; returns the window id.
  */
-export async function repointWindow(obs, scene, re, { sleep = (ms) => new Promise((r) => setTimeout(r, ms)), ignore = [], windowId = null } = {}) {
+export async function repointWindow(obs, scene, re, { sleep = (ms) => new Promise((r) => setTimeout(r, ms)), ignore = [], windowId = null, verifyFrame = false } = {}) {
   if (scene.kind !== 'window') throw new ObsError(`"${scene.input}" is not a window capture, so it has no window to point at`);
   // the input OBS has must already be a window capture: its type is the owner's, never changed here
   const [{ inputKind, inputSettings }] = await obs([['GetInputSettings', { inputName: scene.input }]]);
@@ -155,6 +155,9 @@ export async function repointWindow(obs, scene, re, { sleep = (ms) => new Promis
     const what = inputKind !== 'screen_capture' ? `a ${inputKind}` : 'a screen capture of another type';
     throw new ObsError(`"${scene.input}" is not a window capture in OBS (it is ${what}); set it to a window capture in OBS, or point the scene at another input`);
   }
+  // OBS caches its window list and leaves out windows other than the front tab of an app: a window chosen by
+  // process is listed only with show_hidden_windows on, and reading the list refreshes the cache
+  if (windowId != null) await obs([['SetInputSettings', { inputName: scene.input, inputSettings: { type: 1, show_hidden_windows: true } }]]);
   const [{ propertyItems }] = await obs([['GetInputPropertiesListPropertyItems', { inputName: scene.input, propertyName: 'window' }]]);
   let id;
   if (windowId != null) {
@@ -167,6 +170,32 @@ export async function repointWindow(obs, scene, re, { sleep = (ms) => new Promis
   }
   await obs([['SetInputSettings', { inputName: scene.input, inputSettings: { type: 1, window: 0 } }]]);
   await sleep(500);
-  await obs([['SetInputSettings', { inputName: scene.input, inputSettings: { type: 1, window: id, show_cursor: false } }]]);
+  await obs([['SetInputSettings', { inputName: scene.input, inputSettings: { type: 1, window: id, show_cursor: false, ...(windowId != null ? { show_hidden_windows: true } : {}) } }]]);
+  if (verifyFrame) {
+    await sleep(500);
+    const why = await frameProblem(obs, scene.input);
+    if (why) throw new ObsError(`OBS gets no picture from window ${id} for "${scene.input}": ${why}. A background tab gives OBS no frames even when it is listed (macOS still screenshots it, so a screencapture check proves nothing): bring the window to the front, or give it its own window instead of a tab`);
+  }
   return id;
+}
+
+/** A PNG of a 320 px wide blank (white or black) frame is tiny; a terminal with text is several times bigger. */
+const BLANK_BASE64_CHARS = 2000;
+
+/**
+ * Asks OBS itself for a frame of the input (never macOS: screencapture grabs windows OBS can't). null when
+ * the frame has content, else why not: the request failed, or the picture is blank.
+ */
+export async function frameProblem(obs, inputName) {
+  let img;
+  try {
+    [img] = await obs([['GetSourceScreenshot', { sourceName: inputName, imageFormat: 'png', imageWidth: 320 }]]);
+  } catch (e) {
+    if (!(e instanceof ObsError)) throw e;
+    return `its screenshot request failed (${e.message})`;
+  }
+  const data = String(img?.imageData ?? '');
+  if (!data) return 'its screenshot came back empty';
+  if (data.length < BLANK_BASE64_CHARS) return 'its screenshot is a blank frame';
+  return null;
 }

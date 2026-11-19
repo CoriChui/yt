@@ -19,4 +19,6 @@ Run this in a video folder (one with `video.json`). Scenes, panes and apps come 
 6. **Commands for the owner.** Give each on-camera command written in full, never "press up arrow": `yt rec start`, then `yt rec preflight` (all clear before any on-camera step), `yt marker <what happened>` during the take (it prints its own undo), and `yt rec stop` at the end.
 7. **Scratchpad.** Log anything that went wrong while getting ready, with the time.
 
+8. **Timing advice.** Recording can start in the middle of the build, not only at the start. While the build runs, read it against the storyboard and tell the owner in one line when a moment worth recording is coming: a first run, a likely fail, a reveal. Say it before the moment, and include moments the storyboard lacks. Offer two things: start the recording, or adjust the storyboard. Start a recording yourself only at a moment the storyboard already holds. For an off-storyboard moment, wait for the owner's yes, then start it and note it in the scratchpad so the storyboard can take it in.
+
 No heavy jobs while recording: no renders, builds or big test runs. The hooks block them and so should you.
