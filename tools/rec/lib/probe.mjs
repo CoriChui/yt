@@ -6,7 +6,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import { join } from 'node:path';
 
-import { repointWindow, windowRegex } from '../../obs/lib/obs.mjs';
+import { ObsError, repointWindow, windowRegex } from '../../obs/lib/obs.mjs';
+import { listWindows } from '../../obs/lib/pidwindow.mjs';
+import { readTargets, targetWindow } from '../../obs/lib/target.mjs';
+import { statePaths } from './state.mjs';
 import { sessionName } from '../../session/lib/session.mjs';
 import { heavyOutsiders, paneIds, parseLayout } from './session.mjs';
 import { RATE_WINDOW_MS, pictureRates } from './watch.mjs';
@@ -141,6 +144,17 @@ export function makeProbe(config, obs, root) {
       ]);
       return pictureRates(winPrints, obsPrints, (Date.now() - t0) / 1000);
     },
-    recreate: (cfg) => repointWindow(obs, cfg, windowRegex(cfg, config)),
+    recreate(cfg) {
+      // a scene pointed at a process's window (yt obs window --pid) is repointed by that process, not by a title pattern
+      const target = readTargets(statePaths(config, root).windowTargets)[cfg.name];
+      if (!target) return repointWindow(obs, cfg, windowRegex(cfg, config));
+      let windowId;
+      try {
+        windowId = targetWindow(target, listWindows());
+      } catch (e) {
+        throw new ObsError(e.message);
+      }
+      return repointWindow(obs, cfg, null, { windowId, verifyFrame: true });
+    },
   };
 }
