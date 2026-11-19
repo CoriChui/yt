@@ -111,14 +111,14 @@ test('the config holds the settings and none of the private strings', () => {
   assert.ok(!text.toLowerCase().includes(rt));
 });
 
-test('with the owner\'s vendor name exception the runtime and maker names in the model lists are not scanned for; the rest still is', async () => {
+test('the runtime and maker names in the model lists are not scanned for, with or without the exception; paths, accounts and other names still are', async () => {
   const { makerName } = await import('../../core/lib/foundation.mjs');
   const cfg = { ...config, privacy: { ...config.privacy, blurWords: [...config.privacy.blurWords, `${rt} Code 2`], finalScan: { ...final, modelNames: [rt, makerName()] } } };
   const text = [L(`${rt} Code 2`), L(`${rt} 4`), L(`${makerName()} 3`), L(MODEL)];
   const k = (c, allow) => scanLines(text, { patterns: textPatterns(c, env, { allowVendorName: allow }), final }).map((h) => h.kind);
-  assert.equal(k(cfg, false).length, 4);
+  assert.deepEqual(k(cfg, false), ['model name']);
   assert.deepEqual(k(cfg, true), ['model name']);
   assert.deepEqual(kinds([L(`/private/tmp/${rt}-777/x`)]), ['temp path']);
-  const withPaths = scanLines([L(`/private/tmp/${rt}-777/x`), L('cd /Users/anyone/x')], { patterns: textPatterns(cfg, env, { allowVendorName: true }), final }).map((h) => h.kind);
+  const withPaths = scanLines([L(`/private/tmp/${rt}-777/x`), L('cd /Users/anyone/x')], { patterns: textPatterns(cfg, env, {}), final }).map((h) => h.kind);
   assert.deepEqual(withPaths, ['temp path', 'home path']);
 });

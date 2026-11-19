@@ -1,5 +1,6 @@
 // The owner's per-video exception to the vendor name rule (decided 2026-11-18): the rule that keeps the agent runtime's
-// and its maker's product name out of tracked files is for the owner's software repos. A video that names an entry after
+// and its maker's product name out of commits (messages and committed files) is for the owner's software repos. Since
+// 2026-11-20 it covers commits only: renders and the doctor's outward text no longer block the name. A video that names an entry after
 // that product says so in its own video.json:
 //   "privacy": { "allowVendorName": { "why": "<the owner's words>", "date": "YYYY-MM-DD" } }
 // Read from that one file only, never from a merged config, and never in the foundation checkout. The instructions
@@ -11,7 +12,7 @@ import { FOUNDATION_ROOT } from './foundation.mjs'
 
 const OFF = { on: false, note: null, problem: null }
 
-const isFoundation = (dir) => {
+export const isFoundation = (dir) => {
   const d = resolve(dir)
   return d === FOUNDATION_ROOT || d.startsWith(FOUNDATION_ROOT + sep) || existsSync(join(d, 'tools', 'core', 'lib', 'foundation.mjs'))
 }
@@ -27,5 +28,5 @@ export function vendorNameException(root) {
   const why = typeof a?.why === 'string' ? a.why.trim() : ''
   const date = typeof a?.date === 'string' ? a.date.trim() : ''
   if (!why || !date) return { ...OFF, problem: "privacy.allowVendorName needs the owner's words in why and the day in date, so the rule stays" }
-  return { on: true, note: `vendor name allowed in this video's files and renders by the owner's exception of ${date}: "${why}" (the instructions file name stays blocked)`, problem: null }
+  return { on: true, note: `vendor name allowed in this video's commits by the owner's exception of ${date}: "${why}" (the instructions file name stays blocked)`, problem: null }
 }

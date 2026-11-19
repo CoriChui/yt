@@ -43,7 +43,7 @@ export function scrubText(text, { privacy = [], config = {}, matchers = [], env 
     }
     for (const [a, b] of hits.reverse()) s = s.slice(0, a) + MARK + s.slice(b)
   }
-  for (const { re } of textPatterns(config, env)) s = s.replace(new RegExp(re.source, re.flags.includes('g') ? re.flags : `${re.flags}g`), MARK)
+  for (const { re } of textPatterns(config, env, { withVendor: true })) s = s.replace(new RegExp(re.source, re.flags.includes('g') ? re.flags : `${re.flags}g`), MARK)
   for (const w of privacy) {
     const re = wordRe(w)
     if (re) s = s.replace(re, MARK)
