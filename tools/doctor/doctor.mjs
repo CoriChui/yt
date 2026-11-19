@@ -9,7 +9,7 @@ import { dirname, join } from 'node:path'
 import { FOUNDATION_ROOT, rtPaths, userSettingsPath } from '../core/lib/foundation.mjs'
 import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
 import { channelChecks, envSecretCheck } from './lib/channel-checks.mjs'
-import { checkChannelRulesImport, checkChannelVoiceImport, checkAccessibility, checkBannedWord, checkBinaries, checkPython, checkConfig, checkGenerated, checkNode, checkParentInstructions, checkPluginEnv, checkResolve, checkHookProbe, checkShellYt, checkFfmpegFeatures, checkDtd, checkObs, checkObsKeychain, checkObsReach, checkScreenRecording, checkNoRecall, checkWhisperModel, checkAnalytics, scoutState, checkDraftVoice, checkSfxLibrary, checkMusicLibrary, checkHyperframes, checkMotionLibrary, checkHfTelemetry, checkGitignore, appendGitignore, checkListener, checkMicPermission, checkGuideVoice, checkShapeVoice, checkBugQueue } from './lib/checks.mjs'
+import { checkChannelRulesImport, checkChannelVoiceImport, checkAccessibility, checkBannedWord, checkBinaries, checkPython, checkConfig, checkGenerated, checkNode, checkParentInstructions, checkPluginEnv, checkResolve, checkHookProbe, checkShellYt, checkFfmpegFeatures, checkDtd, checkObs, checkObsKeychain, checkObsReach, checkScreenRecording, SCREEN_RECORDING_PROBE, checkNoRecall, checkWhisperModel, checkAnalytics, scoutState, checkDraftVoice, checkSfxLibrary, checkMusicLibrary, checkHyperframes, checkMotionLibrary, checkHfTelemetry, checkGitignore, appendGitignore, checkListener, checkMicPermission, checkGuideVoice, checkShapeVoice, checkBugQueue } from './lib/checks.mjs'
 import { canShape, shapePythons } from '../audio/lib/shape.mjs'
 import { outwardTextHits } from './lib/outward.mjs'
 import { vendorNameException } from '../core/lib/vendor-exception.mjs'
@@ -154,7 +154,7 @@ const checks = [
   checkObs(obsVersion()),
   checkObsKeychain(config.obs.keychain, keychainHas),
   checkObsReach(await reach(config.obs.url)),
-  checkScreenRecording(() => execFileSync('osascript', ['-l', 'JavaScript', '-e', "ObjC.import('CoreGraphics'); $.CGPreflightScreenCaptureAccess()"], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 5000 })),
+  checkScreenRecording(() => execFileSync('osascript', SCREEN_RECORDING_PROBE, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 5000 })),
   checkAccessibility(() => execFileSync('osascript', ['-e', 'tell application "System Events" to get UI elements enabled'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })),
   checkNoRecall(() => execFileSync('zsh', ['-ic', 'print -l -- $zshaddhistory_functions'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 10000 })),
   checkShellYt(() => execFileSync('zsh', ['-ic', 'whence -v yt'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 10000 }), join(FOUNDATION_ROOT, 'bin', 'yt')),

@@ -249,6 +249,11 @@ export function checkObsReach(r) {
 }
 
 // The watchdog compares screenshots of the recorded window, which needs Screen Recording permission.
+// The JXA probe for the terminal's Screen Recording grant. JXA's CoreGraphics import does not expose
+// CGPreflightScreenCaptureAccess, so the function must be bound first; without that the call throws and the
+// check warned on a machine that had the grant.
+export const SCREEN_RECORDING_PROBE = ['-l', 'JavaScript', '-e', "ObjC.import('CoreGraphics'); ObjC.bindFunction('CGPreflightScreenCaptureAccess', ['bool', []]); $.CGPreflightScreenCaptureAccess()"]
+
 // run() -> 'true' | 'false' (CGPreflightScreenCaptureAccess for the terminal).
 export function checkScreenRecording(run) {
   const fix = 'System Settings > Privacy & Security > Screen Recording: allow your terminal app'

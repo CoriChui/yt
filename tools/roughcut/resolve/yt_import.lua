@@ -2,7 +2,8 @@
 -- which writes the path of the next import (<outputBase>/next-import.lua) in place of the token below.
 -- Imports the timeline `yt cut timeline` prepared last into the video's own Resolve project, adds a
 -- timeline marker for every beat, and writes a short report that `yt build` reads. It only runs when
--- that project is the open one. With another project open it refuses; it never switches projects.
+-- that project is the open one: it saves any other open project first, then loads the video's own project (created only
+-- when resolve.createProject says so). It never closes, deletes or edits another project.
 
 local nextImport = "__NEXT_IMPORT__"
 
@@ -44,16 +45,31 @@ end
 local out = io.open(spec.report .. ".part", "w")
 local function log(k, v) out:write(k .. "=" .. tostring(v) .. "\n") end
 
+-- Make the video's own project the open one. Another open project is saved first, so nothing of it is lost, and is
+-- then left alone (never closed, deleted or edited). A project Resolve does not have is created only when the
+-- config says so (create); by default it is refused. Returns the project and the name it switched from, or nil.
+local function ensureProject(pm, want, create)
+  local proj = pm:GetCurrentProject()
+  if proj and proj:GetName() == want then return proj, nil end
+  local from = proj and proj:GetName() or nil
+  if proj and pm:SaveProject() == false then
+    error("Resolve has \"" .. from .. "\" open and could not save it, so it was not switched to this video's project \"" .. want .. "\". Nothing was changed.")
+  end
+  local loaded = pm:LoadProject(want)
+  if not loaded and create then loaded = pm:CreateProject(want) end
+  if not loaded then
+    error("Resolve has no project named \"" .. want .. "\" (this video's project)." .. (from and (" The open project \"" .. from .. "\" was saved and left open.") or "") .. " Create it in Resolve (File > Project Manager), or set resolve.createProject to true in video.json, then run again.")
+  end
+  return loaded, from
+end
+
 local ok, err = pcall(function()
   local r = resolve or Resolve()
   local pm = r:GetProjectManager()
-  local proj = pm:GetCurrentProject()
   local want = spec.project
   if want == nil or want == "" then want = "yt" end
-  if not proj or proj:GetName() ~= want then
-    local open = proj and ("\"" .. proj:GetName() .. "\"") or "no project"
-    error("Resolve has " .. open .. " open, but this video's project is \"" .. want .. "\". Open \"" .. want .. "\" in Resolve (File > Project Manager), then run the import again. Nothing was changed.")
-  end
+  local proj, from = ensureProject(pm, want, spec.createProject == true)
+  if from then log("switched_from", from) end
   log("project", proj:GetName())
   local mp = proj:GetMediaPool()
   local tl = mp:ImportTimelineFromFile(spec.fcpxml, { timelineName = spec.timelineName, importSourceClips = true })

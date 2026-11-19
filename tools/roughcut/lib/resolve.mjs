@@ -58,7 +58,7 @@ export const ONCE_IMPORT = 'next-import-once.lua';
  * names of the clips it goes on (lib/lut.mjs lutFilesOf).
  * width, height: the timeline's size; the import sets it on a timeline that took the project's size instead.
  */
-export function importFile({ fcpxml, timelineName, project, markers, report, hookAudioCheck = false, hookEndFrame = 0, musicFiles = [], clipSoundFiles = [], cutHash = '', masterPreset = null, lut = '', lutFiles = [], width = null, height = null }) {
+export function importFile({ fcpxml, timelineName, project, createProject = false, markers, report, hookAudioCheck = false, hookEndFrame = 0, musicFiles = [], clipSoundFiles = [], cutHash = '', masterPreset = null, lut = '', lutFiles = [], width = null, height = null }) {
   const rows = markers.map((m) => `    { frame = ${m.frame}, color = ${luaString(m.color)}, name = ${luaString(m.name)}, note = ${luaString(m.note)} },`);
   return [
     '-- Written by yt cut timeline. Read by the yt_import script in DaVinci Resolve.',
@@ -66,6 +66,8 @@ export function importFile({ fcpxml, timelineName, project, markers, report, hoo
     `  fcpxml = ${luaString(fcpxml)},`,
     `  timelineName = ${luaString(timelineName)},`,
     `  project = ${luaString(project ?? '')},`,
+    // whether the import may create the project when Resolve has none of that name (resolve.createProject)
+    `  createProject = ${createProject ? 'true' : 'false'},`,
     `  report = ${luaString(report)},`,
     `  hookAudioCheck = ${hookAudioCheck ? 'true' : 'false'},`,
     `  hookEndFrame = ${hookEndFrame},`,
