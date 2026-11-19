@@ -113,3 +113,17 @@ test('argument parsing', () => {
   assert.equal(parseTyping('keys', ['agent', '--text']), null)
   assert.equal(parseTyping('keys', ['agent', 'Enter']).keys[0], 'Enter')
 })
+
+test('screen prints the pane\'s viewport, with the same refusals', () => {
+  const calls = []
+  const run = (cmd, args) => {
+    calls.push(args.join(' '))
+    if (args.includes('dump-screen')) return { status: 0, stdout: 'Do you trust this folder?\n\n' }
+    return fake().run(cmd, args)
+  }
+  const r = typeIntoPane({ config, parsed: parseTyping('screen', ['agent']), run })
+  assert.deepEqual(r, { ok: true, message: 'Do you trust this folder?' })
+  assert.ok(calls.some((c) => c === '-s mdc-rec action dump-screen -p terminal_3'))
+  assert.equal(typeIntoPane({ config, parsed: parseTyping('screen', ['agent']), run: fake({ layout: OWNER }).run }).ok, false)
+  assert.equal(parseTyping('screen', ['agent', 'x']), null)
+})

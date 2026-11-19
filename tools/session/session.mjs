@@ -14,6 +14,7 @@
 //                         and the pane's name as its session name, so no mode prompt shows on camera.
 // yt session keys <pane> [--text <t>] [<key>...]   answer a prompt: literal text, then named keys
 //                         (Enter, Down, "Ctrl c", y, 1), one send-keys each. Same refusals as run.
+// yt session screen <pane>   print what the pane shows now (to read a prompt before answering it)
 // yt session pane <name>  a pane's shell inside asciinema, saved to <video>/casts/; the layout runs it.
 //                         The cast doesn't depend on OBS: a stalled OBS can't lose terminal output.
 import { spawnSync } from 'node:child_process';
@@ -28,8 +29,8 @@ import { castFile, cleanEnv } from './lib/session.mjs';
 import { attachSession, parseTyping, startSession, typeIntoPane } from './lib/steps.mjs';
 
 const [step, ...rest] = process.argv.slice(2);
-const USAGE = 'usage: yt session start | attach | pane <name> | run <pane> [--agent [--mode <m>]] [-- <command...>] | keys <pane> [--text <t>] [<key>...]';
-const parsed = step === 'run' || step === 'keys' ? parseTyping(step, rest) : null;
+const USAGE = 'usage: yt session start | attach | pane <name> | run <pane> [--agent [--mode <m>]] [-- <command...>] | keys <pane> [--text <t>] [<key>...] | screen <pane>';
+const parsed = ['run', 'keys', 'screen'].includes(step) ? parseTyping(step, rest) : null;
 if (!(['start', 'attach'].includes(step) && rest.length === 0) && !(step === 'pane' && rest.length === 1) && !parsed) {
   console.error(USAGE);
   process.exit(2);
@@ -44,7 +45,7 @@ if (!root) fail('run it in a video folder (no video.json found)');
 const { config } = loadConfigOrExit(root, 'yt session');
 const panes = config.recording?.panes ?? [];
 
-if (step === 'run' || step === 'keys') {
+if (parsed) {
   const r = typeIntoPane({ config, parsed, run: (cmd, args) => spawnSync(cmd, args, { encoding: 'utf8' }) });
   if (!r.ok) fail(r.message);
   console.log(r.message);

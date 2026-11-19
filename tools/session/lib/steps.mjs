@@ -47,6 +47,7 @@ export function attachSession({ config, root, io }) {
 export function parseTyping(step, rest) {
   const [pane, ...args] = rest;
   if (!pane || pane.startsWith('-')) return null;
+  if (step === 'screen') return args.length ? null : { step, pane };
   if (step === 'keys') {
     const keys = [];
     let text;
@@ -72,6 +73,10 @@ export function typeIntoPane({ config, parsed, run }) {
   const found = findPane({ config, name: parsed.pane, run });
   if (!found.ok) return found;
   const { session, paneId } = found;
+  if (parsed.step === 'screen') {
+    const d = run('zellij', ['-s', session, 'action', 'dump-screen', '-p', paneId]);
+    return d.status === 0 ? { ok: true, message: String(d.stdout ?? '').replace(/\s+$/, '') } : { ok: false, message: `zellij could not read the pane: ${(d.stderr || '').trim()}` };
+  }
   if (parsed.step === 'keys') {
     const r = sendKeys({ session, paneId, text: parsed.text, keys: parsed.keys, run });
     return r.ok ? { ok: true, message: `session: sent ${[parsed.text !== undefined ? 'text' : null, ...parsed.keys].filter(Boolean).join(', ')} to ${parsed.pane}` } : r;

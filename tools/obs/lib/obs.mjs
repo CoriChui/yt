@@ -143,11 +143,11 @@ export function windowRegex(scene, config) {
 }
 
 /**
- * Points a window capture at the newest window matching `re`. It goes through window 0 first, which
+ * Points a window capture at the newest window matching `re`, or at `windowId` when one is given (then `re` is not used). It goes through window 0 first, which
  * restarts a stalled capture. An input that is not a window capture in OBS is refused, not changed. The input is never removed: removing it lost a scene once (2026-11-04).
  * obs(requests) is the request function; returns the window id.
  */
-export async function repointWindow(obs, scene, re, { sleep = (ms) => new Promise((r) => setTimeout(r, ms)), ignore = [] } = {}) {
+export async function repointWindow(obs, scene, re, { sleep = (ms) => new Promise((r) => setTimeout(r, ms)), ignore = [], windowId = null } = {}) {
   if (scene.kind !== 'window') throw new ObsError(`"${scene.input}" is not a window capture, so it has no window to point at`);
   // the input OBS has must already be a window capture: its type is the owner's, never changed here
   const [{ inputKind, inputSettings }] = await obs([['GetInputSettings', { inputName: scene.input }]]);
@@ -156,8 +156,15 @@ export async function repointWindow(obs, scene, re, { sleep = (ms) => new Promis
     throw new ObsError(`"${scene.input}" is not a window capture in OBS (it is ${what}); set it to a window capture in OBS, or point the scene at another input`);
   }
   const [{ propertyItems }] = await obs([['GetInputPropertiesListPropertyItems', { inputName: scene.input, propertyName: 'window' }]]);
-  const id = pickWindow(propertyItems, re, ignore);
-  if (id == null) throw new ObsError(`no window matching ${re} for "${scene.input}"`);
+  let id;
+  if (windowId != null) {
+    // a window chosen by its owner process: OBS must list that exact window, or it can't capture it
+    id = propertyItems.some((i) => i.itemValue === windowId) ? windowId : null;
+    if (id == null) throw new ObsError(`OBS does not list window ${windowId} for "${scene.input}" (it may be closed, minimised or on a space OBS can't see)`);
+  } else {
+    id = pickWindow(propertyItems, re, ignore);
+    if (id == null) throw new ObsError(`no window matching ${re} for "${scene.input}"`);
+  }
   await obs([['SetInputSettings', { inputName: scene.input, inputSettings: { type: 1, window: 0 } }]]);
   await sleep(500);
   await obs([['SetInputSettings', { inputName: scene.input, inputSettings: { type: 1, window: id, show_cursor: false } }]]);

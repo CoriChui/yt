@@ -316,7 +316,6 @@
     "terminalApp": "/Applications/Ghostty.app",
     "session": null,
     "layout": "row",
-    "agentMode": "acceptEdits",
     "panes": [{ "name": "agent", "cwd": ".", "agent": true }],
     "watch": { "intervalMs": 10000, "startGraceMs": 30000, "heavyEveryMs": 60000, "stallNeeded": 2, "speedMin": 0.95, "speedNeeded": 2, "lagFrames": 30, "rateEveryMs": 60000, "rateWindowMs": 3000, "rateMinObsPerSec": 5, "rateWindowMoving": 0.6, "rateNeeded": 2 },
     "test": { "seconds": 10, "minDistinctPerSec": 5, "silentDb": -60 },

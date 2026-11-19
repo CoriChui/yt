@@ -16,6 +16,7 @@ export function statePaths(config, root) {
     caffeinatePid: join(dir, 'caffeinate.pid'),
     tests: join(dir, 'rec-tests.jsonl'),
     markers: join(dir, 'markers.jsonl'),
+    windowTargets: join(dir, 'window-targets.json'),
   };
 }
 
