@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { checkChannelRulesImport, checkChannelVoiceImport, checkQuotaShares, checkChannelSignin, checkNode, checkPython, checkBinaries, checkPluginEnv, checkGenerated, checkResolve, checkAccessibility, checkShellYt, findParentInstructionFiles, checkParentInstructions, checkBannedWord, checkConfig, trackedNameHits, checkHookProbe, checkWhisperModel, checkSfxLibrary, checkMusicLibrary, checkHyperframes, checkHfTelemetry, checkListener, checkMicPermission, checkGuideVoice, GUIDE_FIX } from '../lib/checks.mjs'
+import { checkChannelRulesImport, checkChannelVoiceImport, checkQuotaShares, checkChannelSignin, checkNode, checkPython, checkBinaries, checkPluginEnv, checkGenerated, checkResolve, checkAccessibility, checkShellYt, findParentInstructionFiles, checkParentInstructions, checkBannedWord, checkConfig, trackedNameHits, checkHookProbe, checkWhisperModel, checkSfxLibrary, checkMusicLibrary, checkHyperframes, checkHfTelemetry, checkListener, checkMicPermission, checkGuideVoice, GUIDE_FIX, SCREEN_RECORDING_PROBE } from '../lib/checks.mjs'
+import { execFileSync } from 'node:child_process'
 
 test('checkNode fails below 22.12', () => {
   assert.equal(checkNode('22.11.0').level, 'fail')
@@ -504,4 +505,9 @@ test('a worktree nested in its own video folder: the main checkout\'s copy of th
   assert.match(above.detail, /\/v\/RT\.md/)
   assert.doesNotMatch(above.detail, /\/v\/gta6\/RT\.md/)
   assert.equal(checkParentInstructions('/a/b', 'RT.md', (p) => p === '/a/RT.md', '/a/b', null).level, 'fail', 'not a worktree')
+})
+
+test('the screen recording probe runs and answers true or false, never throws (an unbound JXA call threw and warned falsely)', { skip: process.platform !== 'darwin' }, () => {
+  const out = execFileSync('osascript', SCREEN_RECORDING_PROBE, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 5000 }).trim()
+  assert.match(out, /^(true|false)$/)
 })
