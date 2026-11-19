@@ -493,3 +493,15 @@ test('channel-voice-import warns when the channel has a voice.md and the instruc
   assert.equal(checkChannelVoiceImport('agent-devlog', null, { exists: has }).level, 'warn')
   assert.equal(checkChannelVoiceImport(undefined, '', { exists: has }).level, 'warn')
 })
+
+test('a worktree nested in its own video folder: the main checkout\'s copy of the file is not a parent; others still fail', () => {
+  const wt = '/v/gta6/.wt/city'
+  const c = checkParentInstructions(wt, 'RT.md', (p) => p === '/v/gta6/RT.md', wt, '/v/gta6')
+  assert.equal(c.level, 'ok')
+  assert.match(c.detail, /main checkout/)
+  const above = checkParentInstructions(wt, 'RT.md', (p) => p === '/v/gta6/RT.md' || p === '/v/RT.md', wt, '/v/gta6')
+  assert.equal(above.level, 'fail')
+  assert.match(above.detail, /\/v\/RT\.md/)
+  assert.doesNotMatch(above.detail, /\/v\/gta6\/RT\.md/)
+  assert.equal(checkParentInstructions('/a/b', 'RT.md', (p) => p === '/a/RT.md', '/a/b', null).level, 'fail', 'not a worktree')
+})

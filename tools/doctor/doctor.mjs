@@ -5,7 +5,7 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { FOUNDATION_ROOT, rtPaths, userSettingsPath } from '../core/lib/foundation.mjs'
 import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
 import { channelChecks, envSecretCheck } from './lib/channel-checks.mjs'
@@ -170,9 +170,11 @@ if (process.argv.includes('--resolve-smoke')) {
 if (rootError) checks.push({ name: 'video folder', level: 'fail', detail: rootError, fix: 'unset YT_PROJECT or point it at a folder with video.json' })
 // the git repo the video folder sits in, if any: its own instructions file only warns (a video kept inside its project)
 const repoOf = (dir) => { try { return execFileSync('git', ['-C', dir, 'rev-parse', '--show-toplevel'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() || null } catch { return null } }
+// a linked worktree's main checkout: the folder that holds the shared .git, or null when dir is the main checkout
+const mainOf = (dir) => { try { const common = execFileSync('git', ['-C', dir, 'rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); const main = common.endsWith('/.git') ? dirname(common) : null; return main && main !== repoOf(dir) ? realpathSync(main) : null } catch { return null } }
 if (root) {
   const real = realpathSync(root)
-  checks.push(checkConfig(errors), checkChannelRulesImport(config.channel?.id, readOrNull(join(root, rt.instructionsFileName))), checkChannelVoiceImport(config.channel?.id, readOrNull(join(root, rt.instructionsFileName))), checkDraftVoice(config, root), checkParentInstructions(real, rt.instructionsFileName, existsSync, repoOf(real)), checkGitignore(readFileSync(TEMPLATE_GITIGNORE, 'utf8'), readOrNull(join(root, '.gitignore'))))
+  checks.push(checkConfig(errors), checkChannelRulesImport(config.channel?.id, readOrNull(join(root, rt.instructionsFileName))), checkChannelVoiceImport(config.channel?.id, readOrNull(join(root, rt.instructionsFileName))), checkDraftVoice(config, root), checkParentInstructions(real, rt.instructionsFileName, existsSync, repoOf(real), mainOf(real)), checkGitignore(readFileSync(TEMPLATE_GITIGNORE, 'utf8'), readOrNull(join(root, '.gitignore'))))
 }
 
 const mark = { ok: 'ok  ', warn: 'warn', fail: 'FAIL' }

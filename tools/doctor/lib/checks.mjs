@@ -112,9 +112,13 @@ export function findParentInstructionFiles(dir, name, exists) {
 
 // repoRoot: the git repo the video folder sits in, or null. A video kept inside a project's own repo (a release
 // video next to its game) reads that repo's file on purpose, so that one only warns; a file above the repo fails.
-export function checkParentInstructions(dir, name, exists, repoRoot = null) {
-  const found = findParentInstructionFiles(dir, name, exists)
-  if (!found.length) return ok('parent instructions', 'none above this folder')
+// mainCheckout: when dir is a linked git worktree, the main checkout of the same repo, or null. A worktree nested
+// inside its own video folder finds the video's own file there; that is the same file, so it is not a parent.
+export function checkParentInstructions(dir, name, exists, repoRoot = null, mainCheckout = null) {
+  const own = (f) => mainCheckout && mainCheckout !== dir && dirname(f) === mainCheckout
+  const all = findParentInstructionFiles(dir, name, exists)
+  const found = all.filter((f) => !own(f))
+  if (!found.length) return ok('parent instructions', all.length ? `only this video's own file, from its main checkout ${mainCheckout}` : 'none above this folder')
   const inRepo = (f) => repoRoot && repoRoot !== dir && (dirname(f) === repoRoot || dirname(f).startsWith(repoRoot + sep))
   const outside = found.filter((f) => !inRepo(f))
   if (outside.length) return fail('parent instructions', `found above this video folder: ${outside.join(', ')}`, 'move or remove it; it changes what every session here reads')
