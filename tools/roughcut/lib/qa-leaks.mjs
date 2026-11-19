@@ -30,11 +30,11 @@ const SEP = '[/\\\\]';
 
 /**
  * The text patterns of one run: [{ kind, re }]. env: { username, home, uid }, from the machine (os.userInfo, os.homedir,
- * process.getuid). config is the merged config (privacy.blurWords, privacy.finalScan, packaging.vendorNames). opts.allowVendorName:
- * the owner's per-video exception (core/lib/vendor-exception.mjs); the runtime and maker names are then left out of the model
- * name lists. Paths, accounts and every other model name are scanned as before.
+ * process.getuid). config is the merged config (privacy.blurWords, privacy.finalScan, packaging.vendorNames). the runtime and maker
+ * names are left out of the model name lists (owner call 2026-11-20: that name is only barred from commits, not from
+ * video content). Paths, accounts and every other model name are scanned as before.
  */
-export function textPatterns(config, env, opts = {}) {
+export function textPatterns(config, env) {
   const rt = runtimeName();
   const out = [];
   const add = (kind, src) => out.push({ kind, re: new RegExp(src, 'i') });
@@ -53,7 +53,7 @@ export function textPatterns(config, env, opts = {}) {
   add('temp path', `${SEP}p[a-z]{1,3}vate${SEP}tmp\\b`);
   // model names: the config's own list, and any vendor name followed by a version number ("<name> 4.5", "<name>-5")
   const fs_ = config.privacy?.finalScan ?? {};
-  const kept = (w) => !opts.allowVendorName || ![runtimeName(), makerName()].some((n) => String(w).toLowerCase().includes(n));
+  const kept = (w) => ![runtimeName(), makerName()].some((n) => String(w).toLowerCase().includes(n));
   for (const w of (config.privacy?.blurWords ?? []).filter(kept)) add('model name', `\\b${esc(w).replace(/\s+/g, '\\s*')}\\b`);
   const vendors = [...(config.packaging?.vendorNames ?? []), ...(fs_.modelNames ?? [])].filter(Boolean).filter(kept);
   if (vendors.length) add('model name', `\\b(?:${vendors.map((v) => esc(v).replace(/\s+/g, '\\s*')).join('|')})[\\s-]*v?\\d+(?:\\.\\d+)*\\b`);

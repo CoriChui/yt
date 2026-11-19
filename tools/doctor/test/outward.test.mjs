@@ -19,7 +19,7 @@ test('the video gitignore, and the sample video\'s, keep the scraped outlier lis
   }
 })
 
-test('the outward text check skips scraped research the video gitignore covers, and still finds the word elsewhere', () => {
+test('the outward text check skips scraped research the video gitignore covers, lets the name through in a video folder, and still finds the instructions file name', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'yt-outward-'))
   try {
     execFileSync('git', ['init', '-q'], { cwd: dir })
@@ -30,6 +30,9 @@ test('the outward text check skips scraped research the video gitignore covers, 
     writeFileSync(join(dir, SCRAPED[1]), `- ${title}\n`)
     assert.deepEqual(outwardTextHits(dir), [])
     writeFileSync(join(dir, 'notes.md'), `made with ${runtimeName()}\n`)
+    assert.deepEqual(outwardTextHits(dir), [], 'a video folder text with the name passes with no exception')
+    const { rtPaths } = await import('../../core/lib/foundation.mjs')
+    writeFileSync(join(dir, 'notes.md'), `read ${rtPaths().instructionsFileName}\n`)
     const hits = outwardTextHits(dir)
     assert.equal(hits.length, 1)
     assert.match(hits[0], /^notes\.md:1:/)
@@ -48,12 +51,12 @@ test('with the owner\'s vendor name exception in the video\'s own video.json the
     writeFileSync(join(dir, 'notes.md'), `entry four is ${runtimeName()}\n`)
     writeFileSync(join(dir, `${runtimeName()}-entry.md`), 'x\n')
     execFileSync('git', ['add', '-A'], { cwd: dir })
-    assert.equal(outwardTextHits(dir).length, 2, 'blocks without the exception')
+    assert.equal(outwardTextHits(dir).length, 1, 'file names stay blocked without the exception (they are committed)')
     writeFileSync(join(dir, 'video.json'), JSON.stringify({ ...video, privacy: { allowVendorName: { why: 'the owner said so', date: '2026-11-18' } } }))
     assert.deepEqual(outwardTextHits(dir), [])
     writeFileSync(join(dir, 'other.md'), `read ${rtPaths().instructionsFileName}\n`)
     writeFileSync(join(dir, rtPaths().instructionsFileName), 'x\n')
-    execFileSync('git', ['add', '-A'], { cwd: dir })
+    execFileSync('git', ['add', '-A', '-f'], { cwd: dir }) // -f: the owner's global gitignore lists that file
     const hits = outwardTextHits(dir)
     assert.equal(hits.length, 2)
     assert.ok(hits.some((h) => h.startsWith('other.md:1:')))
