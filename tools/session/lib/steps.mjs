@@ -2,6 +2,7 @@
 // them with a fake zellij, window opener and terminal.
 // io: { run(cmd, args) -> { status, stdout, stderr, error } (captured), interactive(cmd, args) -> exit status
 // (on the caller's terminal), exists(path), writeLayout(path, text), out(line), err(line), node, yt, layoutPath }
+import { agentLine, commandLine, findPane, sendKeys, typeLine } from './type.mjs';
 import { attachPlan, layoutKdl, sessionName, sessionTitle, windowLaunch } from './session.mjs';
 
 /**
@@ -36,4 +37,53 @@ export function attachSession({ config, root, io }) {
   io.writeLayout(io.layoutPath, layoutKdl({ panes, root, node: io.node, yt: io.yt, layout: config.recording?.layout }));
   // No mouse hover tips: zellij 0.45 draws "Alt <Click> - group" help over the panes, on camera
   return io.interactive('zellij', ['--session', session, '--new-session-with-layout', io.layoutPath, 'options', '--mouse-hover-tips', 'false', '--mouse-hover-effects', 'false']);
+}
+
+/**
+ * The arguments of `yt session run|keys`, or null when they are wrong.
+ * run <pane> -- <command...> | run <pane> --agent [--mode <m>] [-- <extra agent args...>]
+ * keys <pane> [--text <t>] [<key>...]
+ */
+export function parseTyping(step, rest) {
+  const [pane, ...args] = rest;
+  if (!pane || pane.startsWith('-')) return null;
+  if (step === 'keys') {
+    const keys = [];
+    let text;
+    for (let i = 0; i < args.length; i++) {
+      if (args[i] === '--text') { if (text !== undefined || i + 1 >= args.length) return null; text = args[++i]; } else keys.push(args[i]);
+    }
+    return text === undefined && !keys.length ? null : { step, pane, text, keys };
+  }
+  const dash = args.indexOf('--');
+  const flags = dash < 0 ? args : args.slice(0, dash);
+  const command = dash < 0 ? [] : args.slice(dash + 1);
+  const agent = flags.includes('--agent');
+  const mi = flags.indexOf('--mode');
+  const mode = mi < 0 ? undefined : flags[mi + 1];
+  if (flags.some((f, i) => f !== '--agent' && f !== '--mode' && flags[i - 1] !== '--mode')) return null;
+  if (mi >= 0 && (!agent || !mode)) return null;
+  if (!agent && !command.length) return null;
+  return { step, pane, agent, mode, command };
+}
+
+/** yt session run / keys: types into a pane of the recording session. -> { ok, message } */
+export function typeIntoPane({ config, parsed, run }) {
+  const found = findPane({ config, name: parsed.pane, run });
+  if (!found.ok) return found;
+  const { session, paneId } = found;
+  if (parsed.step === 'keys') {
+    const r = sendKeys({ session, paneId, text: parsed.text, keys: parsed.keys, run });
+    return r.ok ? { ok: true, message: `session: sent ${[parsed.text !== undefined ? 'text' : null, ...parsed.keys].filter(Boolean).join(', ')} to ${parsed.pane}` } : r;
+  }
+  let line;
+  try {
+    line = parsed.agent
+      ? agentLine({ pane: parsed.pane, mode: parsed.mode ?? config.recording?.agentMode ?? 'acceptEdits', extra: parsed.command })
+      : commandLine(parsed.command);
+  } catch (e) {
+    return { ok: false, message: e.message };
+  }
+  const r = typeLine({ session, paneId, line, run });
+  return r.ok ? { ok: true, message: `session: typed into ${parsed.pane}: ${line}` } : r;
 }
