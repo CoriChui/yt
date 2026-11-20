@@ -37,6 +37,8 @@ const SPLITS = [
 
 // Bullets the owner added after the split, word for word. A new rule goes here on purpose, never by accident.
 const ADDED = [
+  // 2026-11-20, owner approved the designer habits: one ease and one set of durations per video, with a warning when a designed shot strays
+  "- One ease and one set of durations for every designed shot in a video (`motionStyle` in video.json, set by the owner). A designed shot whose tweens use another ease or a duration outside the set gets a warning. [yt motion render]",
   // 2026-11-19, owner: "The recording can start in the middle of the build, from the beginning depending on the storyboard. The session should also advice when the best time to record, even if it's not a part of the storyboard. We can adjust the storyboard."
   "- While a build runs, the lead watches it against the storyboard and tells the owner in one line when a moment worth recording is coming (a first run, a likely fail, a reveal), including one the storyboard lacks, and offers to start the recording or to adjust the storyboard. It starts a recording on its own only at a moment the storyboard already holds; an off-storyboard one waits for the owner's yes.",
   "- Answer with yt when yt can answer. Before answering any question about a video or a channel (views, retention, reach, ideas, what to make next, packaging, the cut, voice, music, sound, QA), check whether a yt tool covers it (`yt` with no arguments lists them, `docs/how-to/` explains them) and run it. Answer from its output and name the command. Notes, memory and earlier answers don't replace a yt tool that covers the question. If none does, or it fails, say so in the answer.",
