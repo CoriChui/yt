@@ -5,11 +5,12 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { libraryDir } from '../lib/library/catalog.mjs'
+import { copyLibrary } from './library-copy.mjs'
 import { startLibrary, staticFile } from '../lib/library/server.mjs'
 
 const setup = async (opts = {}) => {
   const dir = mkdtempSync(join(tmpdir(), 'motion-srv-'))
-  cpSync(libraryDir({}), join(dir, 'lib'), { recursive: true })
+  copyLibrary(join(dir, 'lib'))
   const ui = join(dir, 'ui')
   mkdirSync(join(ui, 'fonts'), { recursive: true })
   writeFileSync(join(ui, 'index.html'), '<!doctype html><title>t</title>')

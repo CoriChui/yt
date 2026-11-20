@@ -4,11 +4,12 @@ import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSy
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { CAT_ORDER, SCOPES, SCREEN_TAG, isSafeId, inScreen, inScene, libraryDir, loadCatalog, loadPreviews, loadRecipes, previewProblems, promptOf, recipeFromRequest, recipeProblems, safeId, saveRecipe, unverifiedOf } from '../lib/library/catalog.mjs'
+import { copyLibrary } from './library-copy.mjs'
 
 const real = libraryDir({})
 const tmpLib = () => {
   const d = mkdtempSync(join(tmpdir(), 'motion-lib-'))
-  cpSync(real, d, { recursive: true })
+  copyLibrary(d, real)
   return d
 }
 const writeComp = (dir, o) => writeFileSync(join(dir, 'components', `${o.id}.json`), JSON.stringify(o, null, 2))
@@ -201,7 +202,7 @@ test('unverifiedOf lists the numbers tagged UNVERIFIED, the mark for weak eviden
   assert.deepEqual(unverifiedOf({}), [])
   // the schema only takes the four tags, so a made-up mark is a problem
   const lib = mkdtempSync(join(tmpdir(), 'motion-unverified-'))
-  cpSync(libraryDir({}), lib, { recursive: true })
+  copyLibrary(lib)
   const f = join(lib, 'components', 'hard-cut.json')
   const c2 = JSON.parse(readFileSync(f, 'utf8'))
   c2.numbers = [{ v: 'x', src: 'y', tag: 'FEATURE' }]
