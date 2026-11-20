@@ -30,6 +30,7 @@ export function maxSlots(env = process.env) {
   return Number.isInteger(n) && n > 0 ? n : DEFAULT_MAX
 }
 
+const inSlot = new Set()
 const readOwner = (dir) => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'owner.json'), 'utf8')) } catch { return null } }
 
 /**
@@ -59,6 +60,8 @@ export function loadCheck({ max = LOAD_LIMIT, load = () => os.loadavg()[0], wait
  */
 export function acquireHeavySlot(what, { dir, env = process.env, wait = sleepMs, alive = pidAlive, log = (m) => process.stderr.write(`${m}\n`), pollMs = POLL_MS, orphanMs = ORPHAN_MS, load = {} } = {}) {
   const base = path.resolve(dir ?? heavyDir(env))
+  // this process holds a slot already (in this folder): a nested job shares it, whichever slot it is
+  if (inSlot.has(base) || env.YT_HEAVY_LOCK_HELD === '1') return () => {}
   fs.mkdirSync(base, { recursive: true })
   const n = maxSlots(env)
   let waited = 0
@@ -68,8 +71,11 @@ export function acquireHeavySlot(what, { dir, env = process.env, wait = sleepMs,
       const said = { what, who: '' }
       const release = tryTake(path.join(base, `slot-${i}`), { env, alive, orphanMs, log, said, heldEnv: 'YT_HEAVY_LOCK_HELD' })
       if (release) {
-        if (load !== false) loadCheck({ wait, log, ...load })
-        return release
+        inSlot.add(base)
+        if (load !== false) {
+          try { loadCheck({ wait, log, ...load }) } catch (e) { inSlot.delete(base); release(); throw e }
+        }
+        return () => { inSlot.delete(base); release() }
       }
     }
     if (last === null || waited - last >= SAY_EVERY_MS) {

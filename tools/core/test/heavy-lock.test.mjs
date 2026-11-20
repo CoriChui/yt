@@ -108,3 +108,12 @@ test('a render waits for a slot when two other jobs hold both', () => {
   assert.ok(waits > 0)
   release()
 })
+
+test('a nested job shares the outer slot even when slot-0 is free', () => {
+  const dir = tmp()
+  slot(dir, 0, { pid: process.pid + 99999, since: 'a', what: 'other' })
+  withHeavy('outer', () => {
+    fs.rmSync(path.join(dir, 'slot-0'), { recursive: true })
+    withHeavy('inner', () => assert.deepEqual(fs.readdirSync(dir), ['slot-1']), { dir, env: {}, load: false, alive: () => true })
+  }, { dir, env: {}, load: false, alive: () => true })
+})
