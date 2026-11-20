@@ -11,6 +11,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import { acquireHeavySlot } from './lib/heavy-lock.mjs';
+
 export const DEFAULT_GLOBS = ['tools/**/test/*.test.mjs', 'hooks/test/*.test.mjs'];
 const RUN_PREFIX = 'yt-testrun-';
 const STALE_MS = 6 * 3600 * 1000; // a run folder this old belongs to a run that was killed
@@ -31,6 +33,9 @@ export function nodeArgs(argv, jobs) {
   const named = argv.some((a) => !a.startsWith('-'));
   return ['--import', pathToFileURL(HERMETIC).href, '--test', `--test-concurrency=${jobs}`, ...argv, ...(named ? [] : DEFAULT_GLOBS)];
 }
+
+/** True when the run covers the whole suite (no file or pattern named): that is a heavy job and takes one of the shared slots. */
+export const isFullRun = (argv) => !argv.some((a) => !a.startsWith('-'));
 
 /** Run folders in `dir` older than `maxAgeMs`: left by a run that was killed before it could clean up. */
 export function staleRuns(dir, now, maxAgeMs) {
@@ -62,14 +67,17 @@ function main() {
   } catch {
     // not allowed here: run at normal priority
   }
+  // a full run is a heavy job: at most two across sessions, and it waits while the machine is loaded. What it starts shares its slot.
+  const release = isFullRun(process.argv.slice(2)) ? acquireHeavySlot('a full test run') : () => {};
   const args = nodeArgs(process.argv.slice(2), defaultJobs(os.availableParallelism(), process.env));
-  const env = { ...process.env, TMPDIR: runDir };
+  const env = { ...process.env, TMPDIR: runDir, YT_HEAVY_LOCK_HELD: '1' };
   delete env.NODE_TEST_CONTEXT; // set when started from inside a test run; it would make this run report to that one
   const child = spawn(process.execPath, args, { cwd: root, stdio: 'inherit', env });
   // Ctrl-C reaches the test run too; stay alive until it stops so the run folder is still removed.
   for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => child.kill(sig));
   child.on('exit', (code, signal) => {
     fs.rmSync(runDir, { recursive: true, force: true });
+    release();
     process.exit(code ?? (signal ? 1 : 0));
   });
 }

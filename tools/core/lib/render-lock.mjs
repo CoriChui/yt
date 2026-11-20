@@ -8,6 +8,8 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
+import { acquireHeavySlot } from './heavy-lock.mjs'
+
 const POLL_MS = 15000
 const SAY_EVERY_MS = 60000
 // a lock folder with no owner.json is a shell's (the draft scripts) or a run that died before it wrote one; after this long it is taken over
@@ -33,20 +35,20 @@ const heldHere = new Set()
  * Takes the lock when it is free (or its owner is gone) and returns release(), or returns null when it is held by someone
  * else right now. A lock this process holds already gives back a no-op release.
  */
-function tryTake(lock, { env, alive, orphanMs, log, said }) {
-  if (env.YT_RENDER_LOCK_HELD === '1' || heldHere.has(lock)) return () => {}
+export function tryTake(lock, { env, alive, orphanMs, log, said, heldEnv = 'YT_RENDER_LOCK_HELD' }) {
+  if (env[heldEnv] === '1' || heldHere.has(lock)) return () => {}
   try {
     fs.mkdirSync(lock)
   } catch (e) {
     if (e.code !== 'EEXIST') throw e
     const owner = readOwner(lock)
     if (owner && Number.isInteger(owner.pid) && owner.pid !== process.pid && !alive(owner.pid)) {
-      if (takeOver(lock, owner.pid, null, log)) return tryTake(lock, { env, alive, orphanMs, log, said })
+      if (takeOver(lock, owner.pid, null, log)) return tryTake(lock, { env, alive, orphanMs, log, said, heldEnv })
     } else if (!owner) {
       const age = ageMs(lock)
       if (age !== null && age >= orphanMs && takeOver(lock, null, orphanMs, log)) {
         log(`the render lock had no owner.json and was ${Math.round(age / 60000)} min old; took it over: ${lock}`)
-        return tryTake(lock, { env, alive, orphanMs, log, said })
+        return tryTake(lock, { env, alive, orphanMs, log, said, heldEnv })
       }
     }
     said.who = owner ? `${owner.what}, pid ${owner.pid}, since ${owner.since}` : `held by a shell (no owner.json), or by a run that died; taken over after ${Math.round(orphanMs / 60000)} min, or clear it now with: rmdir "${lock}"`
@@ -100,7 +102,7 @@ function takeOver(lock, judged, orphanMs) {
  * Waits for the lock and returns release(). For a caller whose job is async (a scene's build then its render); a sync job
  * uses withRenderLock. Release in a finally. Same waiting, takeover and messages as withRenderLock.
  */
-export function acquireRenderLock(what, { dir, env = process.env, wait = sleepMs, alive = pidAlive, log = (m) => process.stderr.write(`${m}\n`), pollMs = POLL_MS, orphanMs = ORPHAN_MS } = {}) {
+export function acquireRenderLock(what, { dir, env = process.env, wait = sleepMs, alive = pidAlive, log = (m) => process.stderr.write(`${m}\n`), pollMs = POLL_MS, orphanMs = ORPHAN_MS, heavy } = {}) {
   const lock = path.resolve(dir ?? lockDir(env))
   fs.mkdirSync(path.dirname(lock), { recursive: true })
   const said = { what, who: '' }
@@ -108,7 +110,19 @@ export function acquireRenderLock(what, { dir, env = process.env, wait = sleepMs
   let last = null
   for (;;) {
     const release = tryTake(lock, { env, alive, orphanMs, log, said })
-    if (release) return release
+    if (release) {
+      // a render is one heavy job too: it also takes one of the shared slots (tools/core/lib/heavy-lock.mjs), after the render lock
+      // an explicit lock folder without a `heavy` option is a bare render lock (tests); production callers give no folder
+      if (heavy === false || (dir && heavy === undefined)) return release
+      let slot
+      try {
+        slot = acquireHeavySlot(what, { dir: dir ? `${lock}-slots` : undefined, env, wait, alive, log, orphanMs, ...heavy })
+      } catch (e) {
+        release()
+        throw e
+      }
+      return () => { slot(); release() }
+    }
     if (last === null || waited - last >= SAY_EVERY_MS) {
       log(`waiting for the render lock (${said.who}): ${lock}`)
       last = waited
