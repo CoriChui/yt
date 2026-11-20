@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { libraryDir, loadCatalog, promptOf, recipeFromRequest, saveRecipe } from '../lib/library/catalog.mjs'
+import { copyLibrary } from './library-copy.mjs'
 import { libraryMain } from '../lib/library/cli.mjs'
 import { openList } from '../render.mjs'
 
@@ -13,7 +14,7 @@ const motionMjs = join(dirname(fileURLToPath(import.meta.url)), '..', 'motion.mj
 
 function world() {
   const lib = mkdtempSync(join(tmpdir(), 'motion-cli-lib-'))
-  cpSync(libraryDir({}), lib, { recursive: true })
+  copyLibrary(lib)
   const { components } = loadCatalog(lib)
   saveRecipe(lib, recipeFromRequest({ name: 'Pixel intro', target: 'video', lengthSec: 4, components: ['pixel-art', 'dolly-in', 'chiptune-sting'] }, components))
   const video = mkdtempSync(join(tmpdir(), 'motion-cli-video-'))
@@ -123,7 +124,7 @@ test('library prints the link and the count, then waits', async () => {
 
 test('the motion command routes the library commands and still refuses an unknown one', () => {
   const lib = mkdtempSync(join(tmpdir(), 'motion-cli-spawn-'))
-  cpSync(libraryDir({}), lib, { recursive: true })
+  copyLibrary(lib)
   const env = { ...process.env, YT_MOTION_LIBRARY: lib }
   const r = spawnSync(process.execPath, [motionMjs, 'recipes'], { encoding: 'utf8', env, cwd: lib })
   assert.equal(r.status, 0)

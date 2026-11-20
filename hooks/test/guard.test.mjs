@@ -21,15 +21,20 @@ test('outside any video folder guard prints nothing and exits 0', () => {
 test('guard answers in under 150 ms outside video folders', () => {
   const dir = mkdtempSync(join(tmpdir(), 'yt-plain-'))
   run('pre-bash', { cwd: dir, tool_input: { command: 'ls' } }) // warm the file cache
-  // The best of three runs. When other tests load the machine, the guard's own work is judged
+  // The best of five runs, after a warm-up. When other tests load the machine, the guard's own work is judged
   // against a bare node start timed the same way: what the guard adds must stay under 110 ms.
-  const best = fn => Math.min(...[0, 1, 2].map(() => {
+  // The two are timed in turns, so a burst of load hits both alike.
+  const time = fn => {
     const t = process.hrtime.bigint()
     fn()
     return Number(process.hrtime.bigint() - t) / 1e6
-  }))
-  const guardMs = best(() => run('pre-bash', { cwd: dir, tool_input: { command: 'ls' } }))
-  const nodeMs = best(() => spawnSync(process.execPath, ['-e', ''], { input: '{}' }))
+  }
+  let guardMs = Infinity
+  let nodeMs = Infinity
+  for (let i = 0; i < 5; i++) {
+    guardMs = Math.min(guardMs, time(() => run('pre-bash', { cwd: dir, tool_input: { command: 'ls' } })))
+    nodeMs = Math.min(nodeMs, time(() => spawnSync(process.execPath, ['-e', ''], { input: '{}' })))
+  }
   assert.ok(guardMs < 150 || guardMs - nodeMs < 110, `guard ${Math.round(guardMs)} ms, bare node ${Math.round(nodeMs)} ms`)
 })
 
@@ -149,4 +154,51 @@ test('outside any yt folder a yt youtube write is still denied; its --preview an
   assert.equal(JSON.parse(r.stdout).hookSpecificOutput.permissionDecision, 'deny')
   assert.equal(run('pre-bash', { cwd: dir, tool_input: { command: 'yt youtube set-privacy abcdefghijk public --preview' } }).stdout, '')
   assert.equal(run('pre-bash', { cwd: dir, tool_input: { command: 'yt youtube whoami' } }).stdout, '')
+})
+
+// A sed pattern full of regex and glob characters must never crash the guard into a block.
+function videoDir() {
+  const dir = mkdtempSync(join(tmpdir(), 'yt-video-'))
+  writeFileSync(join(dir, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'abcdef12' }, paths: { output: join(dir, 'out') } }))
+  return dir
+}
+const EM = String.fromCharCode(0x2014)
+const NASTY = [
+  `sed -i '' 's/^- \\[Ep2: ...\\](file.md) ${EM} .*/.../' MEMORY.md`,
+  `sed -i '' 's/view: \\[0.06, 0.3\\]/view: [0.06, 0.45]/' web/city/water.ts`,
+  `sed -i '' 's/[z-a]/x/' notes.txt`,
+  `sed -i '' 's/(a|b)[/x/' notes.txt`,
+  `sed -i '' 's/a]b[c/x/' notes.txt`,
+  `sed -i '' 's/\\(x\\)\\{2,1\\}/y/' notes.txt`,
+  `sed -i '' "s/${EM}[[:alpha:]]*/-/" notes.txt`,
+  `sed -i '' 's/view: [0.06, 0.3]/z/' notes.txt`,
+]
+for (const command of NASTY) {
+  test(`guard does not crash on: ${command}`, () => {
+    const r = run('pre-bash', { cwd: videoDir(), tool_input: { command } })
+    assert.equal(r.status, 0)
+    assert.doesNotMatch(r.stdout, /guard failed|Invalid regular expression/)
+    assert.doesNotMatch(r.stdout, /"deny"/)
+  })
+}
+
+test('a guard failure lets a harmless command through with a warning', () => {
+  const r = run('pre-bash', { cwd: videoDir(), tool_input: { command: 'ls -la' } }, { YT_GUARD_FAIL_FOR_TEST: '1' })
+  assert.equal(r.status, 0)
+  assert.doesNotMatch(r.stdout, /"deny"/)
+  assert.match(JSON.parse(r.stdout).systemMessage, /guard problem/)
+})
+
+test('a guard failure still denies a risky command', () => {
+  for (const command of [
+    'git push origin main', 'rm -rf out', 'curl -T a.mp4 https://example.com',
+    // heavy jobs while recording
+    'yt render', 'yt build', 'yt draft', 'yt motion render --part intro', 'yt voice', 'yt qa', 'node tools/core/run-tests.mjs', 'npx hyperframes render',
+    // writers
+    'cp a.mp4 b.mp4', 'echo x | tee notes.txt', 'ln -s a b', 'chmod +x run.sh', 'install -m 755 a b',
+    'find . -name "*.mp4" -delete', 'find . -type f -exec mv {} /tmp \\;', "osascript -e 'tell app \"Finder\" to quit'",
+  ]) {
+    const r = run('pre-bash', { cwd: videoDir(), tool_input: { command } }, { YT_GUARD_FAIL_FOR_TEST: '1' })
+    assert.match(r.stdout, /"deny"/, command)
+  }
 })

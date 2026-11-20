@@ -5,6 +5,7 @@ import { cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { inScreen, libraryDir, loadCatalog, loadRecipes, promptOf } from '../lib/library/catalog.mjs'
+import { copyLibrary } from './library-copy.mjs'
 import { clashesOf } from '../lib/library/compose.mjs'
 import { libraryMain } from '../lib/library/cli.mjs'
 import { matchScore, suggestStack, words } from '../lib/library/suggest.mjs'
@@ -15,7 +16,7 @@ const byId = new Map(components.map((c) => [c.id, c]))
 
 function world() {
   const lib = mkdtempSync(join(tmpdir(), 'motion-suggest-lib-'))
-  cpSync(libraryDir({}), lib, { recursive: true })
+  copyLibrary(lib)
   const outs = []
   const errs = []
   const run = (args, extra = {}) => libraryMain('suggest', args, { dir: lib, cwd: tmpdir(), env: {}, out: (s) => outs.push(s), err: (s) => errs.push(s), ...extra })
@@ -195,9 +196,29 @@ test('in a video folder it reads the video channel, and an unknown channel is re
   assert.match(w.errs.at(-1), /not a known channel/)
 })
 
+test('in a video folder the draft is written into the video folder, not the library', async () => {
+  const w = world()
+  const video = mkdtempSync(join(tmpdir(), 'motion-suggest-video-'))
+  writeFileSync(join(video, 'video.json'), JSON.stringify({ slug: 's', title: 'T', pitch: { id: 's-1' }, paths: { output: join(video, 'out') } }))
+  const libBefore = existsSync(join(w.lib, 'recipes')) ? loadRecipes(w.lib).recipes.length : 0
+  assert.equal(await w.run(['the terminal zooms to the build result'], { cwd: video }), 0)
+  const id = w.outs.join('\n').match(/Next: yt motion prompt (\S+)/)[1]
+  const after = existsSync(join(w.lib, 'recipes')) ? loadRecipes(w.lib).recipes.length : 0
+  assert.equal(after, libBefore)
+  assert.ok(existsSync(join(video, 'motion-drafts', 'recipes', `${id}.json`)))
+  assert.match(w.outs.join('\n'), new RegExp(`in ${join(video, 'motion-drafts').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`))
+  // the follow-up commands find it from the video folder
+  const o2 = []
+  const ctx = { dir: w.lib, cwd: video, env: {}, out: (x) => o2.push(x), err: (x) => o2.push(x) }
+  assert.equal(await libraryMain('prompt', [id], ctx), 0, o2.join('\n'))
+  assert.equal(await libraryMain('recipes', [], ctx), 0)
+  assert.match(o2.join('\n'), /\(draft\)/)
+  assert.equal(await libraryMain('use', [id], ctx), 0, o2.join('\n'))
+})
+
 test('the motion command routes suggest and lists it in the usage', () => {
   const lib = mkdtempSync(join(tmpdir(), 'motion-suggest-spawn-'))
-  cpSync(libraryDir({}), lib, { recursive: true })
+  copyLibrary(lib)
   const env = { ...process.env, YT_MOTION_LIBRARY: lib }
   const motion = join(import.meta.dirname, '..', 'motion.mjs')
   const r = spawnSync(process.execPath, [motion, 'suggest', 'the terminal zooms to the build result', '--screen'], { encoding: 'utf8', env, cwd: lib })

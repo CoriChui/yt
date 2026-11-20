@@ -338,7 +338,11 @@ function globRegex(segment) {
     else if (c === '[') { const end = segment.indexOf(']', i + 1); if (end > i) { re += segment.slice(i, end + 1).replace(/^\[!/, '[^'); i = end } else re += '\\[' }
     else re += c.replace(/[.+^${}()|\\]/g, '\\$&')
   }
-  return new RegExp(`^${re}$`, CASELESS ? 'i' : '')
+  // A glob from raw command text may not be a valid class (a sed pattern, a stray ] or a bad range).
+  // Never let that throw: fall back to the segment as plain text, every character escaped.
+  try { return new RegExp(`^${re}$`, CASELESS ? 'i' : '') } catch {
+    return new RegExp(`^${segment.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, CASELESS ? 'i' : '')
+  }
 }
 
 // Whether touching `target` (a path, maybe a glob) reaches into a protected dir.

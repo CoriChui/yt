@@ -15,7 +15,7 @@ export const LIBRARY_USAGE = [
   'yt motion recipes                                 list the saved recipes',
   'yt motion prompt <recipe> [--target video|hyperframes|still] [--length <sec>]   print the composed prompt',
   'yt motion use <recipe>                            hand a recipe to the video in this folder (writes motion.json "recipe")',
-  'yt motion suggest "<what the shot says>" [--screen] [--pick id,id,...]   propose a stack, save it as a draft recipe',
+  'yt motion suggest "<what the shot says>" [--screen] [--pick id,id,...]   propose a stack, save it as a draft recipe (in the video folder when run in one)',
 ].join('\n')
 
 class Refusal extends Error {}
@@ -49,9 +49,23 @@ function openLibrary(dir) {
   return components
 }
 
-function findRecipe(dir, components, id) {
+// Drafts from `yt motion suggest` run in a video folder live in that folder, never in the foundation library.
+const draftsDir = (root) => join(root, 'motion-drafts')
+
+// The library's recipes plus this video folder's drafts (when run in one). A library recipe wins on a clashing id.
+function allRecipes(dir, components, root) {
+  const ids = new Set(components.map((c) => c.id))
+  const lib = loadRecipes(dir, ids)
+  if (!root || !existsSync(join(draftsDir(root), 'recipes'))) return lib
+  const own = loadRecipes(draftsDir(root), ids)
+  const taken = new Set(lib.recipes.map((r) => r.id))
+  const recipes = [...lib.recipes, ...own.recipes.filter((r) => !taken.has(r.id))].sort((a, b) => a.id.localeCompare(b.id))
+  return { recipes, problems: [...lib.problems, ...own.problems.map((m) => `${draftsDir(root)}/${m}`)] }
+}
+
+function findRecipe(dir, components, id, root = null) {
   if (!id) refuse('give a recipe id (yt motion recipes lists them)')
-  const { recipes } = loadRecipes(dir, new Set(components.map((c) => c.id)))
+  const { recipes } = allRecipes(dir, components, root)
   const r = recipes.find((x) => x.id === id)
   if (!r) refuse(`no recipe "${id}"${recipes.length ? `. Saved recipes: ${recipes.map((x) => x.id).join(', ')}` : '. None are saved yet'}`)
   return r
@@ -108,7 +122,7 @@ export async function libraryMain(sub, args, ctx = {}) {
     if (sub === 'recipes') {
       parse(args, [])
       const components = openLibrary(dir)
-      const { recipes, problems } = loadRecipes(dir, new Set(components.map((c) => c.id)))
+      const { recipes, problems } = allRecipes(dir, components, resolveProjectRoot({ cwd, env }))
       for (const p of problems) err(`recipe problem: ${p}`)
       if (!recipes.length) out('No saved recipes yet. Build one in yt motion library.')
       for (const r of recipes) out(`${r.id}  ${r.target}, ${r.lengthSec} s, ${r.components.length} components  ${r.name}${r.status === "draft" ? " (draft)" : ""}`)
@@ -118,7 +132,7 @@ export async function libraryMain(sub, args, ctx = {}) {
       const { pos, flags } = parse(args, ['target', 'length'])
       if (pos.length !== 1) refuse('usage: yt motion prompt <recipe> [--target video|hyperframes|still] [--length <sec>]')
       const components = openLibrary(dir)
-      out(promptOf(findRecipe(dir, components, pos[0]), components, overrides(flags)).text)
+      out(promptOf(findRecipe(dir, components, pos[0], resolveProjectRoot({ cwd, env })), components, overrides(flags)).text)
       return 0
     }
     if (sub === 'use') {
@@ -127,7 +141,7 @@ export async function libraryMain(sub, args, ctx = {}) {
       const root = resolveProjectRoot({ cwd, env })
       if (!root) refuse('yt motion use: run it in a video folder (one with video.json)')
       const components = openLibrary(dir)
-      const recipe = findRecipe(dir, components, pos[0])
+      const recipe = findRecipe(dir, components, pos[0], root)
       const text = promptOf(recipe, components).text
       const file = join(root, 'motion.json')
       let list
@@ -184,7 +198,7 @@ export async function libraryMain(sub, args, ctx = {}) {
         if (!isSafeId(id)) refuse('could not make a recipe id from that sentence')
         const recipe = recipeFromRequest({ id, name: `Draft: ${shot}`.slice(0, 80), target: 'video', lengthSec: 6, components: picks.map((p) => p.id), status: 'draft', shot, note }, components)
         try {
-          saveRecipe(dir, recipe)
+          saveRecipe(root ? draftsDir(root) : dir, recipe)
           saved = recipe
         } catch (e) {
           if (!e.exists) throw e
@@ -199,7 +213,7 @@ export async function libraryMain(sub, args, ctx = {}) {
       const skipped = components.filter((c) => c.rule === 'warn' && !picks.some((p) => p.id === c.id))
         .map((c) => ({ c, ...matchScore(c, words(shot)) })).filter((x) => x.score >= 2).sort((a, b) => b.score - a.score).slice(0, 3)
       if (skipped.length) out(`Left out for a rule warning (add with --pick to use anyway): ${skipped.map((x) => x.c.id).join(', ')}`)
-      out(`Saved as draft recipe "${saved.id}" in ${join(dir, 'recipes')}. It opens in yt motion library.`)
+      out(`Saved as draft recipe "${saved.id}" in ${root ? draftsDir(root) : join(dir, 'recipes')}.${root ? '' : ' It opens in yt motion library.'}`)
       out(`Next: yt motion prompt ${saved.id}`)
       return 0
     }
