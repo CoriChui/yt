@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Guard hook entry: node hooks/guard.mjs <pre-bash|pre-write|session-start>.
 // Reads the hook's JSON from stdin. Prints nothing outside video folders and
-// this repo, so other projects are not touched. Inside a video folder any
-// internal error denies the call: a guard that crashes must not let it through.
+// this repo, so other projects are not touched. Inside a video folder an internal
+// error still denies a command that looks dangerous (see RISKY); a harmless one
+// goes through with a warning, so a parse bug in the guard never blocks plain work.
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -43,11 +44,15 @@ function commitDiff({ dir, all, paths }) {
   }
 }
 
+// Words a command needs to do harm the guard exists to stop. Only used when the guard itself fails.
+const RISKY = /\bgit\s+(?:-\S+\s+)*(?:push|commit|reset|rebase|clean|filter-branch|update-ref|branch\s+-D|checkout\s+--|restore)\b|\brm\b|\bunlink\b|\btruncate\b|\bshred\b|\bdd\b|\bcurl\b|\bwget\b|\bscp\b|\brsync\b|\bupload|\bpublish|\bmv\b|\bxargs\b|\beval\b|\b(?:ba|z)?sh\s+-c\b|\bnode\s+-e\b|\bpython3?\b|\bperl\b|\bruby\b|\bffmpeg\b|\bsudo\b|>\s*\S|\byt\s+(?:upload|publish|post|release)/i
+
 let input = null
 try {
   input = JSON.parse(readFileSync(0, 'utf8') || '{}')
   const ctx = buildContext({ cwd: input.cwd ?? process.cwd(), env: process.env })
   if (ctx) {
+    if (event === 'pre-bash' && process.env.YT_GUARD_FAIL_FOR_TEST) throw new Error('forced failure for the tests')
     if (event === 'pre-bash') emit(decidePreBash(input.tool_input?.command ?? '', ctx, commitDiff))
     else if (event === 'pre-write') emit(decidePreWrite(input.tool_input?.file_path, ctx))
     else if (event === 'session-start' && ctx.kind === 'video') {
@@ -66,6 +71,8 @@ try {
   if (inVideo) {
     const reason = `the yt guard failed (${e.message}), so it blocks this call. Run yt doctor.`
     if (event === 'session-start') process.stdout.write(`yt guard problem: ${e.message}`)
-    else emit({ decision: 'deny', reason })
+    else if (event === 'pre-bash' && input && !RISKY.test(String(input?.tool_input?.command ?? ''))) {
+      process.stdout.write(JSON.stringify({ systemMessage: `yt guard problem (call let through, nothing risky in it): ${e.message}. Run yt doctor.` }))
+    } else emit({ decision: 'deny', reason })
   }
 }

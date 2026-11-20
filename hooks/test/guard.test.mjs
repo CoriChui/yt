@@ -150,3 +150,43 @@ test('outside any yt folder a yt youtube write is still denied; its --preview an
   assert.equal(run('pre-bash', { cwd: dir, tool_input: { command: 'yt youtube set-privacy abcdefghijk public --preview' } }).stdout, '')
   assert.equal(run('pre-bash', { cwd: dir, tool_input: { command: 'yt youtube whoami' } }).stdout, '')
 })
+
+// A sed pattern full of regex and glob characters must never crash the guard into a block.
+function videoDir() {
+  const dir = mkdtempSync(join(tmpdir(), 'yt-video-'))
+  writeFileSync(join(dir, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'abcdef12' }, paths: { output: join(dir, 'out') } }))
+  return dir
+}
+const EM = String.fromCharCode(0x2014)
+const NASTY = [
+  `sed -i '' 's/^- \\[Ep2: ...\\](file.md) ${EM} .*/.../' MEMORY.md`,
+  `sed -i '' 's/view: \\[0.06, 0.3\\]/view: [0.06, 0.45]/' web/city/water.ts`,
+  `sed -i '' 's/[z-a]/x/' notes.txt`,
+  `sed -i '' 's/(a|b)[/x/' notes.txt`,
+  `sed -i '' 's/a]b[c/x/' notes.txt`,
+  `sed -i '' 's/\\(x\\)\\{2,1\\}/y/' notes.txt`,
+  `sed -i '' "s/${EM}[[:alpha:]]*/-/" notes.txt`,
+  `sed -i '' 's/view: [0.06, 0.3]/z/' notes.txt`,
+]
+for (const command of NASTY) {
+  test(`guard does not crash on: ${command}`, () => {
+    const r = run('pre-bash', { cwd: videoDir(), tool_input: { command } })
+    assert.equal(r.status, 0)
+    assert.doesNotMatch(r.stdout, /guard failed|Invalid regular expression/)
+    assert.doesNotMatch(r.stdout, /"deny"/)
+  })
+}
+
+test('a guard failure lets a harmless command through with a warning', () => {
+  const r = run('pre-bash', { cwd: videoDir(), tool_input: { command: 'ls -la' } }, { YT_GUARD_FAIL_FOR_TEST: '1' })
+  assert.equal(r.status, 0)
+  assert.doesNotMatch(r.stdout, /"deny"/)
+  assert.match(JSON.parse(r.stdout).systemMessage, /guard problem/)
+})
+
+test('a guard failure still denies a risky command', () => {
+  for (const command of ['git push origin main', 'rm -rf out', 'curl -T a.mp4 https://example.com']) {
+    const r = run('pre-bash', { cwd: videoDir(), tool_input: { command } }, { YT_GUARD_FAIL_FOR_TEST: '1' })
+    assert.match(r.stdout, /"deny"/, command)
+  }
+})
