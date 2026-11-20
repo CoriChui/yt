@@ -42,7 +42,7 @@ test('the proxy arguments: 360 short side, 30 fps, all-intra, no sound, small de
   assert.match(a, /-g 1 -bf 0/)
   assert.match(a, /fps=30/)
   assert.match(a, /-an/)
-  assert.match(a, /-threads 2 -i in\.mp4/)
+  assert.match(a, /-threads 4 -i in\.mp4/)
 })
 
 test('a real proxy of a 60 fps source is 360 high, 30 fps, every frame a keyframe, and is reused after', () => {
