@@ -6,7 +6,7 @@ import path from 'node:path'
 import { test } from 'node:test'
 
 import { youtubeClient } from '../lib/client.mjs'
-import { parseCsv, reach, reportsCreatePlan, reportsFetch, reportsList, retention, stats, whoami } from '../lib/reads.mjs'
+import { comments, parseCsv, reach, reportsCreatePlan, reportsFetch, reportsList, retention, stats, whoami } from '../lib/reads.mjs'
 import { fakeFetch, fakeSecret, json, tmpLedger } from './fakes.mjs'
 
 const D = 'https://www.googleapis.com/youtube/v3/'
@@ -154,4 +154,31 @@ test('reports create lists the jobs first and refuses a duplicate', async () => 
   await plan.apply()
   const post = fetch.calls.find((x) => x.init.method === 'POST' && x.url.startsWith(`${R}jobs`))
   assert.deepEqual(JSON.parse(post.init.body), { reportTypeId: 'channel_demographics_a1', name: 'yt channel_demographics_a1' })
+})
+
+const C = (author, text, at, likes = 0) => ({ snippet: { authorDisplayName: author, textOriginal: text, publishedAt: at, likeCount: likes } })
+
+test('comments lists each thread with its id, newest first, its replies oldest first, and viewer text made safe to show', async () => {
+  const { c, fetch } = client({
+    [`${D}commentThreads`]: () => json(200, { items: [
+      { id: 'UgxA1234567', snippet: { totalReplyCount: 7, topLevelComment: { id: 'UgxA1234567', ...C('@mike', 'Good first vid', '2026-11-19T03:45:00Z', 1) } }, replies: { comments: [{ id: 'UgxA1234567.b', ...C('@AgentDevlog', 'Thanks', '2026-11-20T00:00:00Z') }, { id: 'UgxA1234567.a', ...C('@x', 'same', '2026-11-19T05:00:00Z') }] } },
+      { id: 'UgxB1234567', snippet: { totalReplyCount: 0, topLevelComment: { id: 'UgxB1234567', ...C('@lee', 'Useful\u001b[2J\nline two', '2026-11-16T07:26:00Z') } } },
+    ], nextPageToken: 'n' }),
+  })
+  const r = await comments(c, 'v1')
+  const p = q(fetch.calls.at(-1).url)
+  assert.equal(p.videoId, 'v1')
+  assert.equal(p.order, 'time')
+  assert.deepEqual(r.lines, [
+    'UgxA1234567 | 2026-11-19 | @mike | 1 like | 7 replies', '  Good first vid',
+    '  -> 2026-11-19 | @x', '     same', '  -> 2026-11-20 | @AgentDevlog', '     Thanks', '  -> 5 more not shown (YouTube sends 5 a thread)',
+    'UgxB1234567 | 2026-11-16 | @lee | 0 likes | 0 replies', '  Useful\\x1b[2J', '  line two',
+    'only the newest 100 threads are shown',
+  ])
+  assert.equal(r.data.threads[0].replies[0].author, '@x')
+})
+
+test('comments on a video with none says so', async () => {
+  const { c } = client({ [`${D}commentThreads`]: () => json(200, { items: [] }) })
+  assert.deepEqual((await comments(c, 'v1')).lines, ['no comments on v1'])
 })

@@ -293,22 +293,23 @@ export function hyperframesProblem(command, cwd) {
   return hyperframesCheck(command, cwd)?.problem ?? null
 }
 
-// yt youtube writes change the live channel (title, description, thumbnail, captions, privacy, report jobs). The owner
+// yt youtube writes change the live channel (title, description, thumbnail, captions, privacy, report jobs, comment
+// replies). The owner
 // runs them; an agent may only run them with --preview, which sends nothing. A terminal prompt is not enough on its own,
 // since script, tmux or expect can type the yes, so this holds everywhere, not only in a video folder. Each invocation is
 // read with its quotes taken off, through the wrappers the HyperFrames rule sees through; any invocation that is not a
-// plain reader and has `youtube` followed by set-* or reports create in its words, with no --preview word, is denied.
-const YT_WRITE_REASON = 'yt youtube writes change the live channel, so the owner runs them: `! yt youtube ...` in this session or in their own terminal. Agents may add --preview to see the exact change without sending it.'
+// plain reader and has `youtube` followed by set-*, reply or reports create in its words, with no --preview word, is denied.
+const YT_WRITE_REASON = 'yt youtube writes change the live channel, so the owner runs them in their own terminal (`yt youtube ...`; a `!` line in the session has no terminal for the y/N). Agents may add --preview to see the exact change without sending it.'
 const YT_READERS = new Set(['grep', 'egrep', 'fgrep', 'rg', 'ag', 'cat', 'head', 'tail', 'less', 'more', 'wc', 'git', 'diff', 'ls', 'stat', 'file'])
 const ytPlain = w => String(w).replace(/['"\\]/g, '')
-const YT_WRITE_TEXT = /\byoutube\b[^;&|\n]*?(?:\bset-[a-z]|\breports\s+create\b)/
+const YT_WRITE_TEXT = /\byoutube\b[^;&|\n]*?(?:\bset-[a-z]|\breply\b|\breports\s+create\b)/
 function ytWriteWords(words) {
   const ws = words.map(ytPlain)
   const preview = ws.includes('--preview')
   for (let i = 0; i < ws.length; i++) {
     if (!/^youtube(?:\.mjs)?$/.test(ws[i].split('/').pop())) continue
     const sub = ws[i + 1] ?? ''
-    if (/^set-/.test(sub) || (sub === 'reports' && ws[i + 2] === 'create')) return !preview
+    if (/^set-/.test(sub) || sub === 'reply' || (sub === 'reports' && ws[i + 2] === 'create')) return !preview
   }
   // a write spelled in a way the words don't show (a substitution, text typed into another program)
   return !preview && !YT_READERS.has(ws[0]?.split('/').pop()) && YT_WRITE_TEXT.test(ws.join(' '))

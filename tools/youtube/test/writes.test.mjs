@@ -9,7 +9,7 @@ import { test } from 'node:test'
 
 import { youtubeClient } from '../lib/client.mjs'
 import { confirm } from '../lib/confirm.mjs'
-import { lineDiff, planCaptions, planDescription, planPrivacy, planThumbnail, planTitle } from '../lib/writes.mjs'
+import { lineDiff, planCaptions, planDescription, planPrivacy, planReply, planThumbnail, planTitle } from '../lib/writes.mjs'
 import { fakeFetch, fakeSecret, json, tmpLedger } from './fakes.mjs'
 
 const D = 'https://www.googleapis.com/youtube/v3/'
@@ -189,4 +189,43 @@ test('after the yes, a video changed since the preview is not overwritten', asyn
   await assert.rejects(title.apply(), /changed since the preview.*nothing was sent/)
   await assert.rejects(privacy.apply(), /changed since the preview.*nothing was sent/)
   assert.equal(writes(fetch).length, 0)
+})
+
+const THREAD = (channelId = 'UCown') => ({ items: [{ id: 'UgxTop123456', snippet: { channelId, videoId: 'v1', topLevelComment: { snippet: { authorDisplayName: '@fan', textOriginal: 'Good first vid\nKeep it up' } } } }] })
+const replySetup = (thread = THREAD()) => setup({}, {
+  [`${D}commentThreads`]: () => json(200, thread),
+  [`${D}comments`]: (url, init) => json(200, { id: 'UgxTop123456.r1', ...JSON.parse(init.body) }),
+})
+
+test('reply shows the video, who it answers and the reply, sends nothing until apply, then one comments.insert', async () => {
+  const { c, fetch } = replySetup()
+  const plan = await planReply(c, 'UgxTop123456', 'Thanks!\nRoom 6 is next', { ownChannelId: 'UCown' })
+  assert.deepEqual(plan.lines, ['video v1 "Old title"', 'reply to comment UgxTop123456 by @fan:', '  Good first vid Keep it up', 'reply:', '+ Thanks!', '+ Room 6 is next', 'it is public as soon as it is sent', 'cost: 50 quota units'])
+  assert.equal(writes(fetch).length, 0)
+  await plan.apply()
+  const post = writes(fetch)
+  assert.equal(post.length, 1)
+  assert.equal(new URL(post[0].url).pathname, '/youtube/v3/comments')
+  assert.equal(new URL(post[0].url).searchParams.get('part'), 'snippet')
+  assert.deepEqual(JSON.parse(post[0].init.body), { snippet: { parentId: 'UgxTop123456', textOriginal: 'Thanks!\nRoom 6 is next' } })
+})
+
+test('reply refuses a reply id, an empty, too long or control-character text, another channel and a missing thread', async () => {
+  const { c } = replySetup()
+  const own = { ownChannelId: 'UCown' }
+  await assert.rejects(planReply(c, 'UgxTop123456.r1', 'hi', own), /is a reply; reply under its thread instead, comment UgxTop123456/)
+  await assert.rejects(planReply(c, 'UgxTop123456', '  ', own), /empty/)
+  await assert.rejects(planReply(c, 'UgxTop123456', 'x'.repeat(10001), own), /10001 characters; the limit is 10000/)
+  await assert.rejects(planReply(c, 'UgxTop123456', 'a\u001b[2Jb', own), /control character/)
+  await assert.rejects(planReply(c, 'UgxTop123456', 'hi', {}), /own id is not set/)
+  await assert.rejects(planReply(replySetup(THREAD('UCother')).c, 'UgxTop123456', 'hi', own), /not on this channel's video/)
+  await assert.rejects(planReply(replySetup({ items: [] }).c, 'UgxTop123456', 'hi', own), /no comment thread UgxTop123456/)
+})
+
+test("a viewer's comment is quoted on one line, cut at 200 characters, with control characters made visible", async () => {
+  const t = THREAD()
+  t.items[0].snippet.topLevelComment.snippet.textOriginal = `\u001b[2J${'y'.repeat(300)}`
+  const plan = await planReply(replySetup(t).c, 'UgxTop123456', 'hi', { ownChannelId: 'UCown' })
+  assert.ok(plan.lines[2].startsWith('  \\x1b[2Jyyy'))
+  assert.ok(plan.lines[2].endsWith('…'))
 })

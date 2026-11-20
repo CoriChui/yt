@@ -2,7 +2,7 @@
 // answers for them, and with no terminal (a pipe, an agent's shell) the change is refused.
 import readline from 'node:readline'
 
-export const NO_TTY = 'this changes the live channel, so it asks for a typed yes on a terminal: the owner runs it in their own terminal or as `! yt youtube ...` in the session. --preview shows the change without sending it'
+export const NO_TTY = 'this changes the live channel, so it asks for a typed yes on a terminal: the owner runs it in their own terminal (a `!` line in an agent session has no terminal). --preview shows the change without sending it'
 
 export function confirm({ stdin = process.stdin, stdout = process.stdout, question = 'Make this change on YouTube? [y/N] ' } = {}) {
   if (!stdin.isTTY) return Promise.reject(new Error(NO_TTY))

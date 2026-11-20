@@ -7,12 +7,13 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 import { UNITS } from './client.mjs'
-import { getVideo } from './reads.mjs'
+import { CONTROL, getVideo, visible } from './reads.mjs'
 
 const TITLE_MAX = 100
 const DESCRIPTION_MAX_BYTES = 5000
 const THUMB_MAX = 2 * 1024 * 1024
 const CAPTION_MAX = 100 * 1024 * 1024
+const REPLY_MAX = 10000
 const cost = (...methods) => `cost: ${methods.reduce((s, m) => s + UNITS[m], 0)} quota units`
 const sizeText = (b) => (b >= 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1)} MB` : b >= 1024 ? `${(b / 1024).toFixed(0)} KB` : `${b} bytes`)
 
@@ -53,11 +54,7 @@ const SNIPPET_KEYS = ['title', 'description', 'categoryId', 'tags', 'defaultLang
 const STATUS_KEYS = ['privacyStatus', 'embeddable', 'license', 'publicStatsViewable', 'selfDeclaredMadeForKids', 'containsSyntheticMedia']
 const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o?.[k] !== undefined).map((k) => [k, o[k]]))
 
-// C0 controls but tab and newline, DEL and C1 controls: any of them could move the cursor or redraw the change shown
-const CONTROL = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/
-
-/** Text shown on the terminal: control characters written out as \xNN, so nothing can redraw the change. */
-export const visible = (t) => String(t ?? '').replace(new RegExp(CONTROL.source, 'g'), (ch) => `\\x${ch.charCodeAt(0).toString(16).padStart(2, '0')}`)
+export { visible }
 
 const head = (v) => `video ${v.id} "${visible(v.snippet?.title)}"`
 
@@ -186,5 +183,36 @@ export async function planPrivacy(c, id, target) {
       if (!same({ ...pick(again.status, STATUS_KEYS), publishAt: again.status?.publishAt ?? null }, before)) throw new Error(STALE(id))
       return c.data('videos.update', 'videos', { method: 'PUT', params: { part: 'status' }, body: { id, status: { ...pick(v.status, STATUS_KEYS), privacyStatus: target } } })
     },
+  }
+}
+
+/** The start of a viewer's comment for the change shown: one line, 200 characters at most. */
+const quote = (t) => {
+  const one = String(t ?? '').replace(/\s+/g, ' ').trim()
+  return visible(one.length > 200 ? `${one.slice(0, 199)}…` : one)
+}
+
+/**
+ * A reply under a top-level comment on one of the channel's own videos (ownChannelId). It reads the thread first and
+ * shows who and what it answers, then the reply. A reply id (parent.suffix) is refused: YouTube threads replies under
+ * the top-level comment only.
+ */
+export async function planReply(c, commentId, text, { ownChannelId } = {}) {
+  const id = String(commentId ?? '')
+  if (id.includes('.')) throw new Error(`${id} is a reply; reply under its thread instead, comment ${id.split('.')[0]}`)
+  if (!ownChannelId) throw new Error("the channel's own id is not set (OWN_CHANNEL_ID in its channel.env), so the tool cannot check the comment is on this channel's video")
+  const t = String(text ?? '').replace(/\r\n/g, '\n').trim()
+  if (!t) throw new Error('the reply is empty')
+  if ([...t].length > REPLY_MAX) throw new Error(`the reply is ${[...t].length} characters; the limit is ${REPLY_MAX}`)
+  noControls('reply', t)
+  const d = await c.data('commentThreads.list', 'commentThreads', { params: { part: 'snippet', id, textFormat: 'plainText' } })
+  const thread = d.items?.[0]
+  if (!thread) throw new Error(`no comment thread ${id}; yt youtube comments <videoId> lists the comment ids`)
+  if (thread.snippet?.channelId !== ownChannelId) throw new Error(`comment ${id} is not on this channel's video; replies go only under the channel's own videos`)
+  const top = thread.snippet?.topLevelComment?.snippet ?? {}
+  const v = await getVideo(c, thread.snippet.videoId, 'snippet')
+  return {
+    lines: [head(v), `reply to comment ${id} by ${visible(top.authorDisplayName)}:`, `  ${quote(top.textOriginal ?? top.textDisplay)}`, 'reply:', ...t.split('\n').map((l) => `+ ${visible(l)}`), 'it is public as soon as it is sent', cost('comments.insert')],
+    apply: () => c.data('comments.insert', 'comments', { method: 'POST', params: { part: 'snippet' }, body: { snippet: { parentId: id, textOriginal: t } } }),
   }
 }

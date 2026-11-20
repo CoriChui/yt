@@ -16,7 +16,7 @@ test('yt youtube is registered', () => {
 test('--help lists the reads and the writes', () => {
   const r = run('--help')
   assert.equal(r.status, 0)
-  for (const w of ['login', 'whoami', 'retention', 'reach', 'reports', 'set-title', 'set-privacy']) assert.match(r.stdout, new RegExp(w))
+  for (const w of ['login', 'whoami', 'retention', 'reach', 'comments', 'reports', 'set-title', 'set-privacy', 'reply']) assert.match(r.stdout, new RegExp(w))
 })
 
 test('a bad video id is refused before anything else', () => {
@@ -26,7 +26,7 @@ test('a bad video id is refused before anything else', () => {
 })
 
 test('every write refuses without a terminal and says nothing was changed', () => {
-  for (const args of [['set-title', 'abcdefghijk', 'New'], ['set-privacy', 'abcdefghijk', 'public'], ['set-thumbnail', 'abcdefghijk', 'x.png'], ['set-description', 'abcdefghijk', 'd.md'], ['set-captions', 'abcdefghijk', 'c.srt'], ['reports', 'create', 'channel_x_a1']]) {
+  for (const args of [['set-title', 'abcdefghijk', 'New'], ['set-privacy', 'abcdefghijk', 'public'], ['set-thumbnail', 'abcdefghijk', 'x.png'], ['set-description', 'abcdefghijk', 'd.md'], ['set-captions', 'abcdefghijk', 'c.srt'], ['reports', 'create', 'channel_x_a1'], ['reply', 'UgxAbcdefghij', 'Thanks']]) {
     const r = run(...args)
     assert.equal(r.status, 1, args.join(' '))
     assert.match(r.stderr, /typed yes on a terminal/, args.join(' '))
@@ -59,4 +59,11 @@ test('upload.json files outside the video folder are refused before anything is 
   const t = inRoot('set-thumbnail', 'abcdefghijk', '--preview')
   assert.equal(t.status, 1)
   assert.match(t.stderr, /thumbnail .*outside the video folder/)
+})
+
+test('reply checks its comment id before anything else', () => {
+  const r = run('reply', 'not an id!', 'hi', '--preview')
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /is not a comment id/)
+  assert.match(run('reply', 'UgxAbcdefghij', '--preview').stderr, /needs a comment id and the reply text/)
 })

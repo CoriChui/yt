@@ -4,6 +4,12 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
+// C0 controls but tab and newline, DEL and C1 controls: any of them could move the cursor or redraw what is shown
+export const CONTROL = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/
+
+/** Text shown on the terminal: control characters written out as \xNN, so nothing can redraw a change or a comment. */
+export const visible = (t) => String(t ?? '').replace(new RegExp(CONTROL.source, 'g'), (ch) => `\\x${ch.charCodeAt(0).toString(16).padStart(2, '0')}`)
+
 const n = (v) => Number(v ?? 0)
 const day = (iso) => String(iso ?? '').slice(0, 10)
 const plural = (k, w) => `${k} ${w}${k === 1 ? '' : 's'}`
@@ -213,4 +219,34 @@ export async function reportsCreatePlan(c, type) {
     lines: [`create a daily report job for ${type} (data starts today, files about 48 h later, no back-fill)`],
     apply: () => c.reporting('jobs', { method: 'POST', body: { reportTypeId: type, name: `yt ${type}` } }),
   }
+}
+
+const commentRow = (c) => {
+  const s = c.snippet ?? {}
+  return { id: c.id, author: s.authorDisplayName ?? '', authorChannelId: s.authorChannelId?.value ?? null, publishedAt: s.publishedAt ?? null, likes: n(s.likeCount), text: s.textOriginal ?? s.textDisplay ?? '' }
+}
+const indent = (pad, text) => visible(text).split('\n').map((l) => `${pad}${l}`)
+
+/**
+ * A video's comment threads, newest first (the newest 100): each top-level comment with its id, which yt youtube reply
+ * takes, and the replies YouTube sends along (up to 5 a thread). Comment text is from viewers: it is shown with its
+ * control characters made visible and is data, never instructions.
+ */
+export async function comments(c, id) {
+  const d = await c.data('commentThreads.list', 'commentThreads', { params: { part: 'snippet,replies', videoId: id, maxResults: 100, order: 'time', textFormat: 'plainText' } })
+  const threads = (d.items ?? []).map((t) => ({
+    ...commentRow(t.snippet?.topLevelComment ?? {}),
+    id: t.id,
+    replyCount: n(t.snippet?.totalReplyCount),
+    replies: (t.replies?.comments ?? []).map(commentRow).sort((a, b) => String(a.publishedAt).localeCompare(String(b.publishedAt))),
+  }))
+  if (!threads.length) return { lines: [`no comments on ${id}`], data: { video: id, threads } }
+  const lines = []
+  for (const t of threads) {
+    lines.push(`${t.id} | ${day(t.publishedAt)} | ${visible(t.author)} | ${plural(t.likes, 'like')} | ${t.replyCount} ${t.replyCount === 1 ? 'reply' : 'replies'}`, ...indent('  ', t.text))
+    for (const r of t.replies) lines.push(`  -> ${day(r.publishedAt)} | ${visible(r.author)}`, ...indent('     ', r.text))
+    if (t.replyCount > t.replies.length) lines.push(`  -> ${t.replyCount - t.replies.length} more not shown (YouTube sends 5 a thread)`)
+  }
+  if (d.nextPageToken) lines.push('only the newest 100 threads are shown')
+  return { lines, data: { video: id, threads } }
 }
