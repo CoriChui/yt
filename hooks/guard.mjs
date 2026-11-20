@@ -45,7 +45,7 @@ function commitDiff({ dir, all, paths }) {
 }
 
 // Words a command needs to do harm the guard exists to stop. Only used when the guard itself fails.
-const RISKY = /\bgit\s+(?:-\S+\s+)*(?:push|commit|reset|rebase|clean|filter-branch|update-ref|branch\s+-D|checkout\s+--|restore)\b|\brm\b|\bunlink\b|\btruncate\b|\bshred\b|\bdd\b|\bcurl\b|\bwget\b|\bscp\b|\brsync\b|\bupload|\bpublish|\bmv\b|\bxargs\b|\beval\b|\b(?:ba|z)?sh\s+-c\b|\bnode\s+-e\b|\bpython3?\b|\bperl\b|\bruby\b|\bffmpeg\b|\bsudo\b|>\s*\S|\byt\s+(?:upload|publish|post|release)/i
+const RISKY = /\bgit\s+(?:-\S+\s+)*(?:push|commit|reset|rebase|clean|filter-branch|update-ref|branch\s+-D|checkout\s+--|restore)\b|\brm\b|\bunlink\b|\btruncate\b|\bshred\b|\bdd\b|\bcurl\b|\bwget\b|\bscp\b|\brsync\b|\bupload|\bpublish|\bmv\b|\bxargs\b|\beval\b|\b(?:ba|z)?sh\s+-c\b|\bnode\s+-e\b|\bpython3?\b|\bperl\b|\bruby\b|\bffmpeg\b|\bsudo\b|>\s*\S|\byt\s+(?:upload|publish|post|release|render|build|draft|motion\s+render|voice|qa)\b|\brun-tests\b|\bhyperframes\b|\b(?:cp|tee|ln|chmod|chown|install|osascript)\b|\bfind\b[^|;&]*\s-(?:delete|exec|execdir|ok)\b/i
 
 let input = null
 try {

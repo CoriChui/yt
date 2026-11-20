@@ -190,7 +190,14 @@ test('a guard failure lets a harmless command through with a warning', () => {
 })
 
 test('a guard failure still denies a risky command', () => {
-  for (const command of ['git push origin main', 'rm -rf out', 'curl -T a.mp4 https://example.com']) {
+  for (const command of [
+    'git push origin main', 'rm -rf out', 'curl -T a.mp4 https://example.com',
+    // heavy jobs while recording
+    'yt render', 'yt build', 'yt draft', 'yt motion render --part intro', 'yt voice', 'yt qa', 'node tools/core/run-tests.mjs', 'npx hyperframes render',
+    // writers
+    'cp a.mp4 b.mp4', 'echo x | tee notes.txt', 'ln -s a b', 'chmod +x run.sh', 'install -m 755 a b',
+    'find . -name "*.mp4" -delete', 'find . -type f -exec mv {} /tmp \\;', "osascript -e 'tell app \"Finder\" to quit'",
+  ]) {
     const r = run('pre-bash', { cwd: videoDir(), tool_input: { command } }, { YT_GUARD_FAIL_FOR_TEST: '1' })
     assert.match(r.stdout, /"deny"/, command)
   }
