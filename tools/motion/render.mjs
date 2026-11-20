@@ -1,4 +1,4 @@
-// yt motion render <motion.json> [--only name,name] [--still [--at 2,5.5]] [--final] [--force] [--concurrency N] [--keys]
+// yt motion render <motion.json> [--only name,name] [--part name] [--chain [--full]] [--still [--at 2,5.5]] [--final] [--force] [--concurrency N] [--keys]
 //
 // Renders every shot in a motion list with HyperFrames. A scene is tools/motion/hf/<composition>/scene.mjs, see
 // lib/hf-shot.mjs; YT_MOTION_HF_DIR points at another scenes folder, for tests. An older list may still say "engine": "remotion";
@@ -18,6 +18,11 @@
 // storyboard can tell a stale still from a current one. --keys prints the current keys and stops:
 // { name: { draft, final, still: { draft, final } } }.
 // Each shot is its own HyperFrames project and render.
+// A shot may name its "part" ("intro"); --part picks that part's shots, in cut order (an unknown part lists the known ones).
+// --chain renders the picked shots (--part or --only) the normal way and joins them in order into one silent mp4 at <out>/chain/, with a
+// contact sheet of a frame on either side of every join and warnings about the joins (see lib/chain.mjs). Its size is quick, 640x360 at
+// 30 fps, written under <out>/quick/ as <name>.quick.mp4; --full makes the chain from the 720p drafts instead. It never writes cut.json,
+// the preview or Resolve, and a quick render is never picked up by a build or a final. --final and --still don't go with --chain.
 import { spawnSync } from 'node:child_process'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
@@ -29,6 +34,7 @@ import { expandHome, findProjectRoot, loadConfigOrExit } from '../core/lib/proje
 import { recordMotionRun, whyOf } from '../core/lib/timings.mjs'
 import { retiredEngineNote, shotEngine } from './lib/engine.mjs'
 import { MotionError } from './lib/errors.mjs'
+import { QUICK_FPS, joinClips, joinWarnings, backdropSig, partProblems, selectShots } from './lib/chain.mjs'
 import { PROFILES, assetSignature, changedParts, keyFile, keyParts, partsFile, profileFile, readKey, renderKey } from './lib/cache.mjs'
 import { hfVersions as installedHfVersions } from './lib/hf.mjs'
 import { hfSceneFile, renderHfShot } from './lib/hf-shot.mjs'
@@ -36,6 +42,8 @@ import { sceneProblems } from './lib/props.mjs'
 import { lengthOf, rulesPropProblem, shotProps } from './lib/shots.mjs'
 import { isStandin, standinFlagProblem } from './lib/standin.mjs'
 import { shortProps } from './lib/short-props.mjs'
+import { tokensFromConfig } from './lib/kit/tokens.mjs'
+import { shotBeatIndex } from '../roughcut/lib/shot-beats.mjs'
 import { listConfig, shortOf } from '../core/lib/short.mjs'
 import { focusDir, pickFocus } from '../roughcut/focus.mjs'
 import { readCut } from '../roughcut/lib/cut.mjs'
@@ -106,7 +114,7 @@ function makeMedia(rel) {
   }
   const resolveMedia = (v, prof) =>
     typeof v === 'string'
-      ? prof === 'draft' && /^file:.*\.(mp4|mov|m4v)$/i.test(v) ? thirdSize(media(v)) : media(v)
+      ? (prof === 'draft' || prof === 'quick') && /^file:.*\.(mp4|mov|m4v)$/i.test(v) ? thirdSize(media(v)) : media(v)
       : Array.isArray(v)
         ? v.map(x => resolveMedia(x, prof))
         : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, resolveMedia(x, prof)])) : v
@@ -139,6 +147,27 @@ export function openList(listFile) {
   return { list, config, own, rel, out, cut, cutFile, root }
 }
 
+/** Joins the chain's renders in order and prints where the mp4 and the sheet are, then the warnings about the joins. */
+function runChain({ picked, prepared, shotsDir, out, profile, label, config }) {
+  const files = picked.map(sh => profileFile(path.join(shotsDir, `${sh.name}.mp4`), profile))
+  const dir = path.join(out, 'chain')
+  const tag = profile === 'quick' ? 'quick' : 'draft'
+  const name = `${label.replace(/[^\w.-]+/g, '-')}.${tag}`
+  const r = joinClips(files, { out: path.join(dir, `${name}.mp4`), sheet: path.join(dir, `${name}-joins.png`), dir: path.join(dir, `${name}-joins`) })
+  const items = picked.map((sh, i) => ({ name: sh.name, backdrop: backdropSig(prepared.get(sh.name).props), transition: sh.transition, first: r.stats[i].first, last: r.stats[i].last }))
+  const warnings = joinWarnings(items, { budget: tokensFromConfig(config.motion).transitions.budget })
+  const f = prepared.get(picked[0].name).props.format
+  const secs = picked.reduce((a, sh) => a + prepared.get(sh.name).props.seconds, 0)
+  const size = profile === 'quick' ? '640x360 at 30 fps' : `${Math.round(f.width * PROFILES.draft.scale)}x${Math.round(f.height * PROFILES.draft.scale)} at ${f.fps} fps`
+  console.log(`chain ${label}: ${picked.length} shot${picked.length === 1 ? '' : 's'} (${picked.map(sh => sh.name).join(', ')}), ${secs.toFixed(1)} s, ${size}, silent`)
+  console.log(`  mp4: ${r.out}`)
+  console.log(`  join sheet: ${r.sheet ?? 'none (one shot, no joins)'}`)
+  console.log('  every join is a hard cut (a transition lives inside its shot)')
+  for (const w of warnings) console.log(`  warning: ${w.text}`)
+  if (!warnings.length) console.log('  join checks: no warnings')
+  if (profile === 'quick') console.log('  a quick chain is for looking only: no build, preview or final uses it')
+}
+
 // hfVersions: the installed HyperFrames key versions (injected by tests)
 export async function main(args, { hfVersions = installedHfVersions } = {}) {
   if (!args[0]) fail('usage: yt motion render <motion.json> [--only a,b] [--still] [--final]')
@@ -151,12 +180,24 @@ export async function main(args, { hfVersions = installedHfVersions } = {}) {
   // --keys renders nothing, so it stays allowed while OBS records
   if (!args.includes('--keys') && isRecording(config, list.video ?? findProjectRoot(path.dirname(listFile)))) fail('OBS is recording; this render would make the recording stutter. Run it after yt rec stop.')
   const oi = args.indexOf('--only')
-  const only = oi >= 0 ? args[oi + 1].split(',') : null
+  const pi = args.indexOf('--part')
+  const chain = args.includes('--chain')
+  if (chain && (args.includes('--final') || args.includes('--still'))) fail('--chain makes a quick test of the motion; it does not go with --final or --still')
+  if (args.includes('--full') && !chain) fail('--full only goes with --chain')
+  if (chain && !(pi >= 0 || oi >= 0)) fail('--chain needs --part <name> or --only a,b,c')
+  if (pi >= 0 && !args[pi + 1]) fail('--part needs a name')
+  const partBad = partProblems(list.shots)
+  if (partBad.length) fail(partBad.join('\n'))
+  // the shots a part or --only picks, in cut order; the render loop below skips every other shot
+  const picked = pi >= 0 || (chain && oi >= 0)
+    ? selectShots(list.shots, { part: pi >= 0 ? args[pi + 1] : null, only: oi >= 0 ? args[oi + 1].split(',') : null, beatOf: sh => shotBeatIndex(sh, cut?.beats ?? [], cut?.media ?? null) })
+    : null
+  const only = picked ? picked.map(sh => sh.name) : oi >= 0 ? args[oi + 1].split(',') : null
   const note = retiredEngineNote(list.shots.filter(sh => !only || only.includes(sh.name)))
   if (note) console.error(note) // stderr: --keys prints JSON on stdout
   const still = args.includes('--still')
   const force = args.includes('--force')
-  const profile = args.includes('--final') ? 'final' : 'draft'
+  const profile = args.includes('--final') ? 'final' : chain && !args.includes('--full') ? 'quick' : 'draft'
   const ci = args.indexOf('--concurrency')
   const concurrency = ci >= 0 ? Number(args[ci + 1]) : CONCURRENCY
   // HyperFrames sizes its own workers from the cores and memory unless --concurrency is given
@@ -190,6 +231,11 @@ export async function main(args, { hfVersions = installedHfVersions } = {}) {
       } catch (e) { fail(e.message) }
     }
     try { props.seconds = lengthOf(shot, props, cut, cut?.fps ?? config.timeline.fps) } catch (e) { fail(e.message) }
+    // a quick render runs at its own rate; seconds is rounded to a whole frame of it (a length times 30 can land on a half frame)
+    if (prof === 'quick' && props.seconds > 0) {
+      props.format = { ...props.format, fps: QUICK_FPS }
+      props.seconds = Math.max(1, Math.round(props.seconds * QUICK_FPS)) / QUICK_FPS
+    }
     if (!(props.seconds > 0)) fail(`${shot.name}: no length (props.seconds or a cut-list beat)`)
     const bad = sceneProblems(comp, props, { standin: isStandin(shot), engine })
     if (bad.length) fail(`${shot.name}: ${bad.join('; ')}`)
@@ -224,15 +270,19 @@ export async function main(args, { hfVersions = installedHfVersions } = {}) {
   }
 
   fs.mkdirSync(out, { recursive: true })
+  // a quick render lives under <out>/quick/, away from the names a build looks for (<name>.mp4, <name>.draft.mp4)
+  const shotsDir = profile === 'quick' ? path.join(out, 'quick') : out
   const todo = []
+  const prepared = new Map() // name -> prepared shot, for the chain's checks
   for (const shot of list.shots) {
     if (only && !only.includes(shot.name)) continue
     const p = prepare(shot, profile)
+    prepared.set(shot.name, p)
     const fps = p.props.format.fps
     const last = Math.round(p.props.seconds * fps) - 1
     const jobs = still
-      ? (atSecs ?? [null]).map(sec => ({ file: profileFile(path.join(out, sec === null ? `${shot.name}.png` : `${shot.name}@${sec}.png`), profile), frame: sec === null ? last : Math.min(last, Math.round(sec * fps)), ...(sec === null ? { key: keyOf(p, profile, last) } : {}) }))
-      : [{ file: profileFile(path.join(out, `${shot.name}.mp4`), profile), key: keyOf(p, profile), parts: keyParts({ comp: p.comp, props: p.props, profile, media: assetSignature(p.props, publicDir), ...engineKey() }) }]
+      ? (atSecs ?? [null]).map(sec => ({ file: profileFile(path.join(shotsDir, sec === null ? `${shot.name}.png` : `${shot.name}@${sec}.png`), profile), frame: sec === null ? last : Math.min(last, Math.round(sec * fps)), ...(sec === null ? { key: keyOf(p, profile, last) } : {}) }))
+      : [{ file: profileFile(path.join(shotsDir, `${shot.name}.mp4`), profile), key: keyOf(p, profile), parts: keyParts({ comp: p.comp, props: p.props, profile, media: assetSignature(p.props, publicDir), ...engineKey() }) }]
     for (const job of jobs) {
       if (!still && !force && fs.existsSync(job.file) && readKey(job.file) === job.key) {
         console.log(`  ${shot.name}: current, kept ${job.file}`)
@@ -245,7 +295,8 @@ export async function main(args, { hfVersions = installedHfVersions } = {}) {
       todo.push({ ...p, ...job, why })
     }
   }
-  if (!todo.length) { recordMotionRun({ profile, concurrency, sec: +((Date.now() - runT0) / 1000).toFixed(1), shots }, { config: own, at: runAt }); return true }
+  const record = () => recordMotionRun({ profile, concurrency, sec: +((Date.now() - runT0) / 1000).toFixed(1), shots }, { config: own, at: runAt })
+  if (!todo.length && !chain) { record(); return true }
 
   // after a render: the key, the parts and the props it was rendered from, so a check can tell a stale render from a current one
   const finish = (t, t1) => {
@@ -266,8 +317,9 @@ export async function main(args, { hfVersions = installedHfVersions } = {}) {
       finish(t, t1)
     }
   } finally {
-    recordMotionRun({ profile, concurrency, sec: +((Date.now() - runT0) / 1000).toFixed(1), shots }, { config: own, at: runAt })
+    record()
   }
+  if (chain) runChain({ picked, prepared, shotsDir, out, profile, label: pi >= 0 ? args[pi + 1] : 'only', config })
   return true
 }
 

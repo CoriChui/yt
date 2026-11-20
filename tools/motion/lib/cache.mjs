@@ -26,6 +26,9 @@ export const PROFILES = {
   draft: { name: 'draft', scale: 1 / 3, crf: 18, preset: 'veryfast', jpegQuality: 95, suffix: '.draft', hfQuality: 'standard' },
   // full 3840x2160
   final: { name: 'final', scale: 1, crf: 14, preset: 'faster', jpegQuality: 95, suffix: '', hfQuality: 'high' },
+  // 640x360 at 30 fps, for testing the motion of a part (yt motion render --chain). Its own name and suffix, and render.mjs writes it under
+  // <out>/quick/, so no build, preview or final ever finds it (pickRender only looks for final and draft).
+  quick: { name: 'quick', scale: 1 / 6, fps: 30, crf: 23, preset: 'ultrafast', jpegQuality: 80, suffix: '.quick', hfQuality: 'draft' },
 };
 
 const sha = (s) => crypto.createHash('sha1').update(s).digest('hex');
@@ -159,7 +162,7 @@ export const stable = (v) =>
   Array.isArray(v) ? v.map(stable) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, stable(v[k])])) : v;
 
 /** What of a profile changes the picture. */
-const profileParts = (p) => [p.name, p.scale, p.bitrate ?? null, p.crf ?? null, p.preset ?? null, p.jpegQuality ?? null];
+const profileParts = (p) => [p.name, p.scale, p.bitrate ?? null, p.crf ?? null, p.preset ?? null, p.jpegQuality ?? null, ...(p.fps ? [p.fps] : [])];
 
 // hfDir is the scenes folder; versions is hfVersions(): the installed engine, libraries and esbuild. The profile part adds the encoder preset.
 const versionText = (versions) => Object.keys(versions).sort().map((k) => `${k}@${versions[k]}`).join(' ');
