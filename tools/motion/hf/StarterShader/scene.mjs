@@ -4,7 +4,7 @@
 // the scenes but never the blend.
 // Seeded from the showreel chapter 10 (2026-11-11, HyperFrames entry), ported to the kit: size, length and colours come
 // from the shot, the times scale with the shot's length (they were written for 5 s), and the chapter's corner labels are gone.
-// shader-transitions.js is the package's own MIT build (shader-transitions.LICENSE); it works in a root composition only,
+// tools/motion/vendor/shader-transitions.js is the package's own MIT build (shader-transitions.LICENSE beside it, kept outside hf/ because a build holds colour literals); it works in a root composition only,
 // which is what the kit's page() makes.
 // Status: unjudged. The owner has not picked it as a judged starter (see starter.json). Copy it, change the idea.
 // Props (all optional): first and second (shader names, default cross-warp-morph and whip-pan).
@@ -41,7 +41,7 @@ export async function build(props, ctx) {
   const files = {
     'index.html': page(ctx, { head, css, body, script: script(cfg, u) }),
     ...vendor(),
-    'vendor/shader-transitions.js': fs.readFileSync(new URL('./shader-transitions.js', import.meta.url)),
+    'vendor/shader-transitions.js': fs.readFileSync(new URL('../../vendor/shader-transitions.js', import.meta.url)),
   }
   return { files }
 }

@@ -24,6 +24,7 @@ export async function build(props, ctx) {
   const cfg = {
     width: ctx.width, height: ctx.height, seconds: ctx.seconds, seed: props.seed ?? 11,
     bg: look.backdrop.edge, ground: look.colors.panel, dark: look.colors.line, light: look.colors.ink,
+    sky: look.colors.ink, shade: look.colors.line, sun: look.colors.ink,
     hero: props.heroColor ?? look.highlight.number, accent: look.highlight.point, pass: look.highlight.pass,
   }
   const css = '#gl{position:absolute;left:0;top:0}'
@@ -41,8 +42,8 @@ const script = cfg => `
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.outputColorSpace = T.SRGBColorSpace;
   const scene = new T.Scene(); scene.background = new T.Color(CFG.bg); scene.fog = new T.Fog(CFG.bg, 60, 190);
   const cam = new T.PerspectiveCamera(34, W / H, 1, 400);
-  scene.add(new T.HemisphereLight('#c9d8e6', '#34363c', 1.5));
-  const sun = new T.DirectionalLight('#fff1dc', 2.6); sun.position.set(-50, 38, 30); sun.castShadow = true;
+  scene.add(new T.HemisphereLight(CFG.sky, CFG.shade, 1.5));
+  const sun = new T.DirectionalLight(CFG.sun, 2.6); sun.position.set(-50, 38, 30); sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048); const sc = sun.shadow.camera; sc.left = -70; sc.right = 70; sc.top = 70; sc.bottom = -70; sc.near = 1; sc.far = 200; sun.shadow.bias = -0.0004;
   scene.add(sun); scene.add(sun.target);
   const ground = new T.Mesh(new T.PlaneGeometry(400, 400), new T.MeshStandardMaterial({ color: CFG.ground, roughness: 0.95 }));
