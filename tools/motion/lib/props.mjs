@@ -13,6 +13,7 @@ import { notesFitProblems } from '../hf/Notes/scene.mjs'
 import { standInFitProblems } from '../hf/StandIn/scene.mjs'
 import { quoteTooLong } from '../hf/Quote/scene.mjs'
 import { oneRowProblems } from '../hf/Lines/scene.mjs'
+import { MAX_COLUMNS, MAX_ROWS, barsFitProblems, tonesOf } from '../hf/Bars/scene.mjs'
 import { isPortrait, portraitTextProblems } from './portrait.mjs'
 import { MAX_FAILS, VALUE_TONES, ownerMarkProblems } from '../hf/_shared/devices.mjs'
 import { markedWords, paceOf, timesOk } from './quoteMarks.mjs'
@@ -303,6 +304,38 @@ const HF_CHECKS = {
     for (const m of ownerMarkProblems(p.ownerMark, null)) bad(m)
     const texts = [['text', p.text, p.face === 'mono' ? 'mono' : 'font'], ['who', p.who, 'font'], ['time', p.time || undefined, 'mono'], ...marked]
     for (const m of glyphProblems(p, texts)) bad(m)
+  },
+  // one card of rows with one or two bars each, on a shared scale per column (hf/Bars/scene.mjs). Every colour is a name from
+  // the theme's colors. A value past its column's max is refused (the scale is shared, so it would run off the bar's room),
+  // and so is a column with no room for a bar at the look's face.
+  Bars(p, bad) {
+    headingProblems(p, bad)
+    const cols = Array.isArray(p.columns) ? p.columns : null
+    if (!cols || cols.length < 1 || cols.length > MAX_COLUMNS) bad(`needs 1 to ${MAX_COLUMNS} columns: [{ max, unit?, prefix?, digits? }]`)
+    else {
+      cols.forEach((c, k) => {
+        if (!isNum(c?.max) || !(c.max > 0)) bad(`columns[${k}].max is the shared scale, a number above 0`)
+        if (c?.unit !== undefined && typeof c.unit !== 'string') bad(`columns[${k}].unit is text`)
+        if (c?.prefix !== undefined && typeof c.prefix !== 'string') bad(`columns[${k}].prefix is text`)
+        if (c?.digits !== undefined && !(Number.isInteger(c.digits) && c.digits >= 0 && c.digits <= 3)) bad(`columns[${k}].digits is a whole number from 0 to 3`)
+      })
+    }
+    const rows = Array.isArray(p.rows) ? p.rows : null
+    if (!rows || rows.length < 1 || rows.length > MAX_ROWS) bad(`needs 1 to ${MAX_ROWS} rows: [{ label, values, tone?, at? }]`)
+    const tones = tonesOf(p.theme)
+    const texts = [['heading', isStr(p.heading) ? p.heading : undefined, 'font']]
+    let shaped = Boolean(cols && rows)
+    rows?.forEach((r, i) => {
+      if (!isStr(r?.label)) { bad(`rows[${i}] needs label`); shaped = false }
+      if (r?.tone !== undefined && !tones.includes(r.tone)) bad(`rows[${i}].tone is one of ${tones.join(', ')}`)
+      if (r?.at !== undefined && !isNum(r.at)) bad(`rows[${i}].at must be a number (seconds)`)
+      if (!Array.isArray(r?.values) || (cols && r.values.length !== cols.length) || !r.values.every(v => isNum(v) && v >= 0)) { bad(`rows[${i}].values is one number (0 or more) for each column${cols ? `, ${cols.length} here` : ''}`); shaped = false }
+      else cols?.forEach((c, k) => { if (isNum(c?.max) && r.values[k] > c.max) bad(`rows[${i}].values[${k}] is ${r.values[k]}, over the column's max ${c.max}: raise the max, every card of the series shares it`) })
+      texts.push([`rows[${i}].label`, r?.label, 'font'])
+    })
+    cols?.forEach((c, k) => { texts.push([`columns[${k}].unit`, c?.unit, 'font'], [`columns[${k}].prefix`, c?.prefix, 'font']) })
+    for (const m of glyphProblems(p, texts)) bad(m)
+    if (shaped && cols.every(c => isNum(c?.max) && c.max > 0)) for (const m of barsFitProblems(p, p.theme)) bad(m)
   },
   // the small scene the render tests use
   TestCard(p, bad) {
