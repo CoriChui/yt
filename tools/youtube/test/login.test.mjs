@@ -27,7 +27,7 @@ test('authUrl asks for both scopes, offline access, consent, S256 and the state'
   assert.equal(q.get('client_id'), 'cid.apps')
   assert.equal(q.get('redirect_uri'), 'http://127.0.0.1:5555')
   assert.equal(q.get('response_type'), 'code')
-  assert.equal(q.get('scope'), 'https://www.googleapis.com/auth/youtube https://www.googleapis.com/auth/yt-analytics.readonly')
+  assert.equal(q.get('scope'), 'https://www.googleapis.com/auth/youtube https://www.googleapis.com/auth/youtube.force-ssl https://www.googleapis.com/auth/yt-analytics.readonly')
   assert.equal(q.get('code_challenge'), 'ch')
   assert.equal(q.get('code_challenge_method'), 'S256')
   assert.equal(q.get('state'), 'st')

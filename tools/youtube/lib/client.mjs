@@ -8,7 +8,7 @@ import { addUnits, DAILY, quotaWarning, readUsed } from './quota.mjs'
 /** Agent Devlog's Keychain account. It is also the account of the one shared OAuth client item and API key. */
 export const ACCOUNT = 'agentdevlog'
 export const ITEMS = { client: 'youtube-oauth-client', token: 'youtube-oauth-token', key: 'youtube-api-key' }
-export const SCOPES = ['https://www.googleapis.com/auth/youtube', 'https://www.googleapis.com/auth/yt-analytics.readonly']
+export const SCOPES = ['https://www.googleapis.com/auth/youtube', 'https://www.googleapis.com/auth/youtube.force-ssl', 'https://www.googleapis.com/auth/yt-analytics.readonly']
 
 export const DATA = 'https://www.googleapis.com/youtube/v3'
 export const UPLOAD = 'https://www.googleapis.com/upload/youtube/v3'
