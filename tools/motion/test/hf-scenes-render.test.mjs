@@ -119,3 +119,9 @@ async function stillsKeepOffEdges(make) {
     fs.rmSync(dir, { recursive: true, force: true })
   }
 }
+
+test('Bars renders a still on HyperFrames from neutral props, and its text keeps off the frame edges', { skip, timeout: 300000 }, async () => {
+  await stillsKeepOffEdges([
+    { name: 'bars', composition: 'Bars', engine: 'hyperframes', props: { seconds: 3, heading: 'Minutes and dollars', columns: [{ max: 100, unit: 'min' }, { max: 40, prefix: '$' }], rows: [{ label: 'One', tone: 'accent', values: [34, 8.7] }, { label: 'Two', tone: 'match', values: [96, 15.9] }, { label: 'Three', tone: 'fail', values: [46, 9.2] }] } },
+  ])
+})

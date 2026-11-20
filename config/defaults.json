@@ -141,7 +141,7 @@
       "peaks": { "reveal": "match", "fail": "fail", "default": "accent" }
     }
   },
-  "preview": { "voice": { "name": "Samantha", "wpm": 165 }, "leadSec": 0.25, "maxLengthDiffSec": 0.5 },
+  "preview": { "voice": { "engine": "say", "name": "Samantha", "wpm": 165, "guideVoice": "am_liam" }, "leadSec": 0.25, "maxLengthDiffSec": 0.5 },
   "review": { "host": "0.0.0.0", "port": 0, "idleMinutes": 60 },
   "qa": {
     "severity": {},
