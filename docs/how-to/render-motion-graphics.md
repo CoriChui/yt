@@ -11,6 +11,7 @@ Add an entry to `shots` in `motion.json`:
   "props": { "lines": [{ "text": "Three tries" }, { "text": "Two failed", "tone": "fail" }, { "text": "One worked", "tone": "match" }] } }
 ```
 
+- `part` (optional): one word naming the part of the video the shot belongs to, such as `intro`. `--part intro` picks those shots in cut order; `--part intro --chain` joins them for a quick look ([test-the-motion-of-one-part.md](test-the-motion-of-one-part.md)).
 - `name`: the render's file name. Use the same name as the beat's `src` render in the cut list.
 - `composition`: the scene. Left out, it is `Card`.
 - `beat`: the cut-list beat the shot belongs to (a number from 1, or the start of its label). The shot is as long as that beat, so the render fits the timeline. Or give `props.seconds`.
@@ -43,6 +44,7 @@ A shot with a missing or wrong prop stops before it renders, with a sentence nam
 cd <video folder>
 yt motion render --only tries --still        # a PNG of the last frame, for a quick look
 yt motion render --only tries --still --at 0.8,2.5
+yt motion render --part intro --chain       # a part joined in cut order: quick mp4 + join sheet (test-the-motion-of-one-part.md)
 yt motion render --only tries                # a draft video (a third size, 1280x720)
 yt motion check --only tries                 # reads the draft back at phone size
 yt cut beat --beats 5 --stills               # the beat's stills at 0.4, 2 and 4 seconds
