@@ -3,6 +3,7 @@
 // yt motion check <motion.json> [options]    read the renders back at phone size
 // The motion list defaults to motion.json in the video folder.
 // yt motion measure <shot.mp4|shot> [--per-frame] [--json]   every frame of a render: blinks, blank or muddy frames, text size, edges, empty areas
+// yt motion starters                        list the starter scenes (working 3D, light and shader-transition scenes to copy), with their status
 // yt motion library [--port N]               open the motion library page: browse, stack components, save a recipe
 // yt motion recipes                          list the saved recipes
 // yt motion prompt <recipe> [--target video|hyperframes|still] [--length <sec>]   print the composed prompt
@@ -22,6 +23,11 @@ if (LIBRARY_COMMANDS.includes(sub)) {
     console.error(`yt motion: ${e.message}`)
     process.exit(1)
   }
+}
+if (sub === 'starters') {
+  const { listStarters, startersText } = await import('./lib/starters.mjs')
+  console.log(startersText(listStarters(join(import.meta.dirname, 'hf'))))
+  process.exit(0)
 }
 if (sub === 'measure') {
   try {

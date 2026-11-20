@@ -1,0 +1,8 @@
+{
+  "scene": "StarterShader",
+  "status": "unjudged",
+  "teaches": "shader transitions between full-frame scenes (a cross-warp morph, then a whip pan with motion blur) from the HyperFrames shader-transitions package",
+  "seededFrom": "showreel 2026-11-11, HyperFrames entry, chapter 10 (Transitions)",
+  "judgedBy": null,
+  "note": "A working start, not a finished shot. A shader transition only shows in a real render, never in a still. The owner decides when it counts as a judged starter. The bundled shader-transitions.js is the package's MIT-licensed build (shader-transitions.LICENSE)."
+}

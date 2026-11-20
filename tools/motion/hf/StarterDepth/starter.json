@@ -1,0 +1,8 @@
+{
+  "scene": "StarterDepth",
+  "status": "unjudged",
+  "teaches": "a real 3D camera move (orbit and dolly) with depth of field and a focus pull, shadows and fog",
+  "seededFrom": "showreel 2026-11-11, HyperFrames entry, chapter 07 (Depth)",
+  "judgedBy": null,
+  "note": "A working start, not a finished shot. The owner decides when it counts as a judged starter."
+}
