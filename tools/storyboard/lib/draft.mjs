@@ -8,8 +8,11 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 
+import { expandHome } from '../../core/lib/project.mjs'
 import { isRecording } from '../../../hooks/lib/context.mjs'
+import { guideTts } from '../../audio/lib/guide-tts.mjs'
 import { defaultFfmpeg, sayAvailable, tts, wavSec } from '../../audio/lib/tts.mjs'
+import { DEFAULT_GUIDE_VOICE, guideInstalled, guidePythonOf } from '../../voice/lib/guide-run.mjs'
 import { withSlates } from '../../roughcut/build-timeline.mjs'
 import { readCut } from '../../roughcut/lib/cut.mjs'
 import { PREVIEW_CLOCK, checkStamp, cutStampOf } from '../../roughcut/lib/stamp.mjs'
@@ -88,9 +91,9 @@ const voicedLines = (raw) => raw.beats.map((b, i) => ({ n: i + 1, line: typeof b
 /**
  * Makes the draft. ctx: { root, config, file, raw, motion? } (motion: { file, list } as motionListFor gives it).
  * opts: say (null for "no say on this machine"), ff (voice file ffmpeg), run (preview ffmpeg), recording (the
- * OBS check), now. Returns { dest, sidecar (the object written), sidecarFile, notes }.
+ * OBS check), guide ({ python, run }: the guide voice's Python path and runner, for tests), now. Returns { dest, sidecar (the object written), sidecarFile, notes }.
  */
-export async function makeDraft(ctx, { say, ff, run, recording = () => isRecording(ctx.config, ctx.root), now = new Date(), plan: planner = planFrames } = {}) {
+export async function makeDraft(ctx, { say, ff, run, guide = {}, recording = () => isRecording(ctx.config, ctx.root), now = new Date(), plan: planner = planFrames } = {}) {
   if (recording()) throw new Error(RECORDING_MESSAGE)
   const { root, config, file, raw } = ctx
   const motion = ctx.motion === undefined ? motionListFor(file, root) : ctx.motion
@@ -121,9 +124,20 @@ export async function makeDraft(ctx, { say, ff, run, recording = () => isRecordi
   // the temporary voice
   const voice = { name: config.preview?.voice?.name ?? 'Samantha', wpm: config.preview?.voice?.wpm ?? 165 }
   const lines = voicedLines(raw)
-  const sayOn = say === null ? false : say === undefined ? sayAvailable() : true
+  // engine "guide" reads the lines with the booth's guide voice; without its Python it falls back to say, said once
+  let engine = config.preview?.voice?.engine ?? 'say'
+  const guideVoice = config.preview?.voice?.guideVoice ?? config.voice?.booth?.guideVoice ?? DEFAULT_GUIDE_VOICE
+  const guidePython = guide.python !== undefined ? guide.python : guidePythonOf(config)
+  if (engine === 'guide' && !guideInstalled(guidePython)) {
+    notes.push(`draft voice: the guide voice is not installed (${guidePython ?? 'no path'}), using say instead`)
+    engine = 'say'
+  }
+  const guideOn = engine === 'guide'
+  const sayOn = guideOn || (say === null ? false : say === undefined ? sayAvailable() : true)
   if (!sayOn) notes.push('no draft voice: say not found')
-  const voiceKey = { ...voice, hash: hash(lines.map((x) => [x.n, x.line])) }
+  const voiceKey = guideOn
+    ? { engine: 'guide', name: guideVoice, wpm: voice.wpm, hash: hash(lines.map((x) => [x.n, x.line])) }
+    : { ...voice, hash: hash(lines.map((x) => [x.n, x.line])) }
   let voiceOverride = { file: null, pieces: [], warnings: [] }
   const voiceLines = []
   if (sayOn && lines.length) {
@@ -132,19 +146,30 @@ export async function makeDraft(ctx, { say, ff, run, recording = () => isRecordi
       const cache = path.join(out, 'previews', '.cache')
       fs.mkdirSync(cache, { recursive: true })
       const sayFn = say ?? undefined
-      const files = new Map()
-      const todo = [...new Set(lines.map((x) => x.line))]
-      for (let k = 0; k < todo.length; k += 4) {
-        await Promise.all(todo.slice(k, k + 4).map(async (l) => files.set(l, await tts(l, voice, cache, { ...(sayFn ? { say: sayFn } : {}), ...(ff ? { ff } : {}) }))))
-      }
       const fps = read.fps
       const lead = config.audio?.lead ?? 0.25
+      const files = new Map() // say: by line text; guide: by beat number (the slot is part of a reading)
+      if (guideOn) {
+        // the guide speeds a line up to fit what is left of its beat after the lead
+        const slots = lines.map(({ n, line }) => {
+          const b = read.beats[n - 1]
+          return { n, line, slot: b.durSec / (b.speed ?? 1) - (raw.beats[n - 1].voiceAt ?? lead) }
+        })
+        const got = await guideTts(slots, { cache, python: guidePython, voice: guideVoice, pronFile: path.resolve(root, expandHome(config.voice?.pronounce ?? 'pronounce.json')), ...(guide.run ? { run: guide.run } : {}), ...(ff ? { ff } : {}) })
+        for (const [n, f] of got) files.set(n, f)
+      } else {
+        const todo = [...new Set(lines.map((x) => x.line))]
+        for (let k = 0; k < todo.length; k += 4) {
+          await Promise.all(todo.slice(k, k + 4).map(async (l) => files.set(l, await tts(l, voice, cache, { ...(sayFn ? { say: sayFn } : {}), ...(ff ? { ff } : {}) }))))
+        }
+      }
+      const fileOf = (n, line) => files.get(guideOn ? n : line)
       let at = 0
       const pieces = lines.map(({ n, line }) => {
-        const sec = wavSec(files.get(line))
+        const sec = wavSec(fileOf(n, line))
         const durFrames = Math.max(1, Math.ceil(sec * fps - 1e-6))
         const voiceAt = raw.beats[n - 1].voiceAt ?? lead
-        const piece = { beat: n, srcFrame: at, durFrames, startFrame: starts[n - 1].startFrame + Math.round(voiceAt * fps), src: files.get(line), sec }
+        const piece = { beat: n, srcFrame: at, durFrames, startFrame: starts[n - 1].startFrame + Math.round(voiceAt * fps), src: fileOf(n, line), sec }
         at += durFrames
         voiceLines.push({ n, sec: Math.round(sec * 1000) / 1000 })
         return piece

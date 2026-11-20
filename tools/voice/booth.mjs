@@ -25,6 +25,7 @@ import { boothFile, readBooth, refreshLines, segmentOf, takesDir, writeBooth } f
 import { ensureListener } from './lib/listener.mjs'
 import { assignTakes, voicedSpans, words as wordsOf } from './lib/lines.mjs'
 import { createTakeRecorder, decode } from './lib/take-recorder.mjs'
+import { guideCommand, startGuide } from './lib/guide-run.mjs'
 
 const HERE = path.dirname(new URL(import.meta.url).pathname)
 const GUIDE_FILE = /^draft-guide-[a-z0-9-]+\.wav$/
@@ -231,10 +232,7 @@ export async function startBooth(ctx, opts = {}) {
     fs.mkdirSync(guideDir, { recursive: true })
     const list = path.join(guideDir, 'lines.json')
     fs.writeFileSync(list, JSON.stringify({ lines }))
-    const venv = path.dirname(path.dirname(guidePython))
-    const env = { ...process.env, VIRTUAL_ENV: venv, PATH: `${path.dirname(guidePython)}:${process.env.PATH}` }
-    const args = ['-I', path.join(HERE, 'py', 'guide.py'), list, guideDir, '--pronounce', pronFile, '--voice', voice ?? b.guideVoice ?? 'am_liam']
-    guideJob = spawn(guidePython, args, { env, stdio: ['ignore', 'pipe', 'pipe'] })
+    guideJob = startGuide(guideCommand({ guidePython, list, outDir: guideDir, pronFile, voice: voice ?? b.guideVoice ?? 'am_liam' }))
     jsonLines(guideJob.stdout, (m) => broadcast({ type: 'guide', ...m }))
     guideJob.stderr.on('data', () => {})
     guideJob.on('exit', (code) => {

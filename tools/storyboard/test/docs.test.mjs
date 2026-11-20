@@ -57,3 +57,10 @@ test('the early-render routine is in the how-to, the motion how-to and the paper
   assert.deepEqual(findEmDashes(docs + cmd), [])
   assert.deepEqual(findBannedWord(docs + cmd), [])
 })
+
+test('the how-to explains the guide voice for the draft', () => {
+  const doc = readFileSync(join(FOUNDATION_ROOT, 'docs', 'how-to', 'judge-a-storyboard.md'), 'utf8')
+  assert.ok(doc.includes('preview.voice.engine'))
+  assert.ok(doc.includes('guideVoice'))
+  assert.match(doc, /guide Python is missing/)
+})

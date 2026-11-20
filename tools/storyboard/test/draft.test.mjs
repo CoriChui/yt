@@ -299,3 +299,118 @@ test('a picture file that vanished after planning falls back to the beat\'s sour
   assert.deepEqual(r.sidecar.notes, r.notes)
   assert.ok(!run.some((a) => a.includes(gone)), 'the missing file is never an ffmpeg input')
 })
+
+// ---- the guide voice (preview.voice.engine = "guide") ----
+/** A fake guide run: writes draft-guide-sb-<n>.wav for every line in the list (half a second a word) and the index. */
+const fakeGuide = (calls = []) => async (spec) => {
+  calls.push(spec)
+  const list = JSON.parse(fs.readFileSync(spec.args[spec.args.indexOf(spec.args.find((a) => a.endsWith('lines.json')))], 'utf8'))
+  const outDir = spec.args[spec.args.indexOf(spec.args.find((a) => a.endsWith('lines.json'))) + 1]
+  const index = {}
+  for (const l of list.lines) {
+    const file = `draft-guide-${l.slug}.wav`
+    fs.writeFileSync(path.join(outDir, file), 'guide')
+    index[l.slug] = { file, dur: 1, speed: 1, voice: 'am_liam', key: 'k' }
+  }
+  fs.writeFileSync(path.join(outDir, 'guides.json'), JSON.stringify(index))
+  return []
+}
+/** A voice ffmpeg for guide lines: the converted file is one second long, whatever the text. */
+const guideFf = (calls = []) => async (args) => {
+  calls.push(args)
+  const outFile = args.at(-1)
+  if (args.includes('-filter_complex')) fs.writeFileSync(outFile, 'joined')
+  else fs.writeFileSync(outFile, Buffer.alloc(78 + 192000))
+}
+const withEngine = (p, voice) => {
+  const c = p.ctx()
+  c.config = { ...c.config, preview: { ...c.config.preview, voice: { ...c.config.preview.voice, ...voice } } }
+  return c
+}
+const fakePython = (dir) => {
+  const f = path.join(dir, 'python')
+  fs.writeFileSync(f, '')
+  return f
+}
+
+test('engine guide reads the lines through the guide script, with the guide voice and each line\'s slot', async () => {
+  const p = project()
+  const python = fakePython(p.dir)
+  const guideCalls = []
+  const say = []
+  const r = await makeDraft(withEngine(p, { engine: 'guide' }), { recording: () => false, say: fakeSay(say), ff: guideFf(), run: fakeRun(), guide: { python, run: fakeGuide(guideCalls) } })
+  assert.equal(say.length, 0, 'say is not used')
+  assert.equal(guideCalls.length, 1, 'one guide run for all the lines')
+  const a = guideCalls[0].args
+  assert.equal(a[a.indexOf('--voice') + 1], 'am_liam')
+  assert.equal(guideCalls[0].cmd, python)
+  assert.equal(r.sidecar.voiceKey.engine, 'guide')
+  assert.equal(r.sidecar.voiceKey.name, 'am_liam')
+  assert.deepEqual(r.sidecar.voiceLines, [{ n: 1, sec: 1 }, { n: 3, sec: 1 }])
+  assert.deepEqual(r.notes, [])
+  assert.ok(fs.readdirSync(path.join(p.out, 'v', 'previews', '.cache')).some((f) => /^tts-[0-9a-f]{12}\.wav$/.test(f)))
+})
+
+test('the slot given to the guide is the beat length minus the lead', async () => {
+  const p = project({ voiceAt: 0.5 })
+  const python = fakePython(p.dir)
+  let slots
+  const run = async (spec) => {
+    const list = spec.args.find((x) => x.endsWith('lines.json'))
+    slots = JSON.parse(fs.readFileSync(list, 'utf8')).lines.map((l) => [l.n, l.slotEnd - l.slotStart])
+    return fakeGuide()(spec)
+  }
+  await makeDraft(withEngine(p, { engine: 'guide' }), { recording: () => false, ff: guideFf(), run: fakeRun(), guide: { python, run } })
+  assert.deepEqual(slots, [[1, 1.75], [3, 1.5]], 'beat 1: 2 s - 0.25 lead; beat 3: 2 s - 0.5 voiceAt')
+})
+
+test('a guide reading is cached: a second draft does not run the guide again', async () => {
+  const p = project()
+  const python = fakePython(p.dir)
+  const calls = []
+  const opts = { recording: () => false, ff: guideFf(), run: fakeRun(), guide: { python, run: fakeGuide(calls) } }
+  await makeDraft(withEngine(p, { engine: 'guide' }), opts)
+  await makeDraft(withEngine(p, { engine: 'guide' }), opts)
+  assert.equal(calls.length, 1)
+})
+
+test('changing the text, the guide voice or the engine makes a new reading', async () => {
+  const p = project()
+  const python = fakePython(p.dir)
+  const calls = []
+  const opts = { recording: () => false, ff: guideFf(), run: fakeRun(), guide: { python, run: fakeGuide(calls) } }
+  await makeDraft(withEngine(p, { engine: 'guide' }), opts)
+  await makeDraft(withEngine(p, { engine: 'guide', guideVoice: 'am_michael' }), opts)
+  assert.equal(calls.length, 2, 'another voice, another reading')
+  const raw = JSON.parse(JSON.stringify(p.cut))
+  raw.beats[0].voice = 'Hello there!'
+  const c = withEngine(p, { engine: 'guide' })
+  c.raw = raw
+  await makeDraft(c, opts)
+  assert.equal(calls.length, 3, 'another text, another reading')
+})
+
+test('engine guide without the guide Python falls back to say with one note', async () => {
+  const p = project()
+  const sayCalls = []
+  const r = await makeDraft(withEngine(p, { engine: 'guide' }), { recording: () => false, say: fakeSay(sayCalls), ff: fakeFf(), run: fakeRun(), guide: { python: path.join(p.dir, 'missing', 'python') } })
+  assert.equal(r.notes.length, 1)
+  assert.match(r.notes[0], /guide voice is not installed.*using say/)
+  assert.equal(sayCalls.length, 2, 'the lines were read by say')
+  assert.equal(r.sidecar.voiceKey.engine, undefined, 'the key is the say key')
+  assert.equal(r.sidecar.voiceLines.length, 2)
+})
+
+test('a guide that fails gives a silent draft and a note, never an abort', async () => {
+  const p = project()
+  const python = fakePython(p.dir)
+  const r = await makeDraft(withEngine(p, { engine: 'guide' }), { recording: () => false, ff: guideFf(), run: fakeRun(), guide: { python, run: async () => { throw new Error('the guide voice failed: no model') } } })
+  assert.deepEqual(r.notes, ['no draft voice: the guide voice failed: no model'])
+  assert.deepEqual(r.sidecar.voiceLines, [])
+})
+
+test('the default engine is say', async () => {
+  const p = project()
+  assert.equal(p.config.preview.voice.engine, 'say')
+  assert.equal(p.config.preview.voice.guideVoice, 'am_liam')
+})
