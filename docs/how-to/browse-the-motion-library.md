@@ -33,6 +33,7 @@ yt motion suggest "a slow reveal of the finished city" --pick dolly-in,film-grai
 
 - It reads the catalog, the channel of the video you are in (the default channel outside a video folder) and your sentence. No model is called, so the same sentence gives the same stack.
 - It picks at most one component per category, only where a word of your sentence matches the name, tags or description. A pair that goes together ranks higher. `--screen` ranks components tagged `screen` higher.
+- Run in a video folder, it saves the draft in that folder under `motion-drafts/recipes/`, and `yt motion recipes`, `prompt` and `use` find it from there. Outside a video folder it saves into the library's recipes folder.
 - It never picks a component with a rule warning, and never two that clash. It lists the best warned matches it left out, so you can add one with `--pick` if you accept the rule note.
 - `--pick` names your own components. They go first. An unknown id or two picks that clash stop the command with the reason and save nothing. A pick with a rule warning is kept, and its line shows the warning.
 - It saves a draft recipe (status `draft`, your sentence kept in `shot`) with the normal recipe save. The light table lists it with "draft", and it prints the stack with one line of why per pick and the `yt motion prompt <id>` line to run next.
