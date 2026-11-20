@@ -21,15 +21,20 @@ test('outside any video folder guard prints nothing and exits 0', () => {
 test('guard answers in under 150 ms outside video folders', () => {
   const dir = mkdtempSync(join(tmpdir(), 'yt-plain-'))
   run('pre-bash', { cwd: dir, tool_input: { command: 'ls' } }) // warm the file cache
-  // The best of three runs. When other tests load the machine, the guard's own work is judged
+  // The best of five runs, after a warm-up. When other tests load the machine, the guard's own work is judged
   // against a bare node start timed the same way: what the guard adds must stay under 110 ms.
-  const best = fn => Math.min(...[0, 1, 2].map(() => {
+  // The two are timed in turns, so a burst of load hits both alike.
+  const time = fn => {
     const t = process.hrtime.bigint()
     fn()
     return Number(process.hrtime.bigint() - t) / 1e6
-  }))
-  const guardMs = best(() => run('pre-bash', { cwd: dir, tool_input: { command: 'ls' } }))
-  const nodeMs = best(() => spawnSync(process.execPath, ['-e', ''], { input: '{}' }))
+  }
+  let guardMs = Infinity
+  let nodeMs = Infinity
+  for (let i = 0; i < 5; i++) {
+    guardMs = Math.min(guardMs, time(() => run('pre-bash', { cwd: dir, tool_input: { command: 'ls' } })))
+    nodeMs = Math.min(nodeMs, time(() => spawnSync(process.execPath, ['-e', ''], { input: '{}' })))
+  }
   assert.ok(guardMs < 150 || guardMs - nodeMs < 110, `guard ${Math.round(guardMs)} ms, bare node ${Math.round(nodeMs)} ms`)
 })
 
