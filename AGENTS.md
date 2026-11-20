@@ -71,6 +71,7 @@ Where a check enforces a rule, the check is named in brackets. Some named checks
 - Memes come from the owner's meme vault with their source recorded, peak at least 6 dB under the voice, and a meme sound lasts 2 s at most. They go in only through /yt:memes; --apply is the owner's yes for every suggested one. [yt cut lint, preview and timeline]
 - No sudden loudness jumps between shots. Until the real voice exists, keep the artifact's sound flat; duck it against the real recording later. Effect cues count in the loudness check, and a cue never peaks above the voice. [QA loudness step]
 - Colours keep one meaning across the whole video. One backdrop for every shot in the video. A change of backdrop is a story beat the owner approved.
+- One ease and one set of durations for every designed shot in a video (`motionStyle` in video.json, set by the owner). A designed shot whose tweens use another ease or a duration outside the set gets a warning. [yt motion render]
 - Until the cut is locked, motion drafts render at 720p and previews at 1080p. Push-ins only on about three peaks.
 - Quality first. Variety (memes, other footage) only when it is crisp; low-quality stickers are out.
 

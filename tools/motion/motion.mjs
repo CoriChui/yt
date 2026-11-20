@@ -3,6 +3,8 @@
 // yt motion render <motion.json> --part intro --chain   a quick test of one part: its shots joined in cut order into one silent mp4 (640x360, 30 fps; --full for the 720p draft) and a join sheet
 // yt motion check <motion.json> [options]    read the renders back at phone size
 // The motion list defaults to motion.json in the video folder.
+// yt motion measure <shot.mp4|shot> [--per-frame] [--json]   every frame of a render: blinks, blank or muddy frames, text size, edges, empty areas
+// yt motion starters                        list the starter scenes (working 3D, light and shader-transition scenes to copy), with their status
 // yt motion library [--port N]               open the motion library page: browse, stack components, save a recipe
 // yt motion recipes                          list the saved recipes
 // yt motion prompt <recipe> [--target video|hyperframes|still] [--length <sec>]   print the composed prompt
@@ -13,11 +15,25 @@ import { join } from 'node:path'
 import { resolveProjectRoot } from '../core/lib/project.mjs'
 import { LIBRARY_COMMANDS, LIBRARY_USAGE, libraryMain } from './lib/library/cli.mjs'
 
-const USAGE = `usage: yt motion render|check [motion.json] [--only a,b] [--part name] [--chain [--full]] [--still] [--final]\n${LIBRARY_USAGE}`
+const USAGE = `usage: yt motion render|check [motion.json] [--only a,b] [--part name] [--chain [--full]] [--still] [--final]\n       yt motion measure <shot.mp4|shot> [--per-frame] [--json]\n${LIBRARY_USAGE}`
 const [sub, ...rest] = process.argv.slice(2)
 if (LIBRARY_COMMANDS.includes(sub)) {
   try {
     process.exit(await libraryMain(sub, rest))
+  } catch (e) {
+    console.error(`yt motion: ${e.message}`)
+    process.exit(1)
+  }
+}
+if (sub === 'starters') {
+  const { listStarters, startersText } = await import('./lib/starters.mjs')
+  console.log(startersText(listStarters(join(import.meta.dirname, 'hf'))))
+  process.exit(0)
+}
+if (sub === 'measure') {
+  try {
+    const { main } = await import('./measure.mjs')
+    process.exit((await main(rest)) ? 0 : 1)
   } catch (e) {
     console.error(`yt motion: ${e.message}`)
     process.exit(1)

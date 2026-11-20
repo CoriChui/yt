@@ -43,7 +43,7 @@ A scene is a function of `t` (seconds since its shot started). No wall clock, no
 
 ## Idea first
 
-Before any reference or motion, write the shot's idea: one plain sentence, three different visual ideas, the one picked with a reason, the hero the eye follows. A liked shot is a quality bar, never a template to copy devices from. The full brief is `docs/how-to/design-a-motion-shot.md`. Every preview of a shot shows its idea sentence.
+Before any reference or motion, write the shot's idea: one plain sentence, three different visual ideas, the one picked with a reason, the hero the eye follows. A liked shot is a quality bar, never a template to copy devices from. When the video has a locked style frame, the idea decides only what the shot says and which real material it uses; the look follows the frame closely (layout, type, colour, motion) with no "beat it" and no new visual concept. The full brief is `docs/how-to/design-a-motion-shot.md`. Every preview of a shot shows its idea sentence.
 
 ## Measure the reference, then build
 

@@ -6,6 +6,9 @@ import { faceOf, missingGlyphs } from '../hf/_shared/fonts.mjs'
 import { ratioOf } from '../hf/_shared/look.mjs'
 import { HEADING, headingFit, headingTooLong } from './heading.mjs'
 import { deckFitProblems } from '../hf/Deck/scene.mjs'
+import { starterDepthProblems } from '../hf/StarterDepth/scene.mjs'
+import { starterLightProblems } from '../hf/StarterLight/scene.mjs'
+import { starterShaderProblems } from '../hf/StarterShader/scene.mjs'
 import { notesFitProblems } from '../hf/Notes/scene.mjs'
 import { standInFitProblems } from '../hf/StandIn/scene.mjs'
 import { quoteTooLong } from '../hf/Quote/scene.mjs'
@@ -153,6 +156,10 @@ function quotePaced(p) {
 const FOCUS_KINDS = ['fail', 'point', 'pass', 'quote', 'number']
 
 const HF_CHECKS = {
+  // the starter scenes (hf/Starter*/scene.mjs): optional props only
+  StarterDepth(p, bad) { for (const m of starterDepthProblems(p)) bad(m) },
+  StarterLight(p, bad) { for (const m of starterLightProblems(p)) bad(m) },
+  StarterShader(p, bad) { for (const m of starterShaderProblems(p)) bad(m) },
   // a whole Short drawn with the kit (hf/Short/scene.mjs): its pieces per beat
   Short(p, bad) {
     for (const m of shortShotProblems(p)) bad(m)

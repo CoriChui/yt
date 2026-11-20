@@ -9,7 +9,7 @@ import { test } from 'node:test';
 
 import { pathToFileURL } from 'node:url';
 
-import { DEFAULT_GLOBS, HERMETIC, defaultJobs, nodeArgs, staleRuns } from '../run-tests.mjs';
+import { DEFAULT_GLOBS, HERMETIC, defaultJobs, isFullRun, nodeArgs, staleRuns } from '../run-tests.mjs';
 
 const runner = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'run-tests.mjs');
 
@@ -90,4 +90,10 @@ test('the runner and its test files run at low priority', () => {
 test('npm test goes through the runner', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(path.dirname(runner), '..', '..', 'package.json'), 'utf8'));
   assert.equal(pkg.scripts.test, 'node tools/core/run-tests.mjs');
+});
+
+test('only a run with no file named is a full run (a heavy job that takes a slot)', () => {
+  assert.equal(isFullRun([]), true);
+  assert.equal(isFullRun(['--test-reporter=spec']), true);
+  assert.equal(isFullRun(['tools/core/test/a.test.mjs']), false);
 });

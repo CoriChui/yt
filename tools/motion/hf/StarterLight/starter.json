@@ -1,0 +1,8 @@
+{
+  "scene": "StarterLight",
+  "status": "unjudged",
+  "teaches": "light and material: two moving shadowed point lights across a fluted wall, a pearly clear-coated sphere, ACES tone mapping, seeded film grain and vignette in a custom shader pass",
+  "seededFrom": "showreel 2026-11-11, HyperFrames entry, chapter 11 (Light and texture)",
+  "judgedBy": null,
+  "note": "A working start, not a finished shot. The owner decides when it counts as a judged starter."
+}

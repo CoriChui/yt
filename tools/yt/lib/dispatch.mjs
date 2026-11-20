@@ -19,6 +19,7 @@ export const TOOLS = {
   export: 'export/export.mjs',
   cut: 'roughcut/cut.mjs',
   doctor: 'doctor/doctor.mjs',
+  draft: 'draft/draft.mjs',
   eval: 'eval/eval.mjs',
   hook: 'hook/hook.mjs',
   init: 'init/init.mjs',

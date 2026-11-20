@@ -20,6 +20,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 
+import { tweenStyleWarnings } from './tween-style.mjs'
 import { acquireRenderLock } from '../../core/lib/render-lock.mjs'
 import { atempo } from '../../roughcut/lib/retime.mjs'
 import { MotionError } from './errors.mjs'
@@ -186,6 +187,7 @@ async function renderHfJob({ t, still, profile, hfDir, publicDir, workers, run, 
       const dest = path.resolve(project, rel)
       if (taken.some(m => dest === m || dest.startsWith(m + path.sep))) fail(`scene ${t.comp} wrote ${rel}, which is a media path; a scene never writes its media`)
     }
+    for (const w of tweenStyleWarnings(files['index.html'].toString(), t.props.motionStyle, t.shot.name)) console.warn(`  warning: ${w}`)
     writeProject(project, files)
     needEngine(run)
     renderProject({ dir: project, out: part, ...frame, seconds, quality: profile.hfQuality ?? 'high', still: still ? t.frame / fps : null, workers, run })

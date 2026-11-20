@@ -14,6 +14,8 @@ Use this for every new or redone motion shot, before any motion is built. Shots 
 
 ## 3. The visual idea
 
+If the video already has a locked style frame, skip the three ideas. Step 2 says what the shot tells and which real material it uses. The look follows the style frame closely: layout family, type, colour and how things move. Do not try to beat it and do not add a new visual concept on top of a set look. Two tests (a Swiss look and an Apple keynote look) went to the take that copied the frame, and lost when an extra concept (frosted glass) brought blur and muddy frames into a crisp look. The rest of this step is for a shot with no style frame yet.
+
 - Write down three different ways to show that one idea (a picture, a metaphor, an action, a comparison). Ideas, not layouts.
 - Pick one and say in one line why it shows the idea best.
 - Use real material (footage, logs, real text) wherever it proves something. A designed picture only explains, and its heading says it is an illustration.

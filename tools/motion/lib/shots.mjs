@@ -128,6 +128,8 @@ export function shotProps(list, shot, { config, cut }) {
     // the kit's token table from config motion (flat keys and motion.tokens), so a channel's numbers reach every scene
     tokens: tokensOf(shot, comp, props, config),
     theme: lookFor(shot, comp, config.look.motion),
+    // the video's one ease and durations (video.json motionStyle): the render warns about a designed shot that strays from them
+    ...(config.motionStyle ? { motionStyle: config.motionStyle } : {}),
     format,
     ...(portrait ? { portrait: portraitOf(config) } : {}),
   }

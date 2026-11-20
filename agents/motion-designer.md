@@ -15,7 +15,7 @@ Who writes what, so there is one writer per file:
 - You don't run `yt build` or import into Resolve. The lead does, after you end. If your report asks for beat changes, the lead sends a fresh editor once more, never in parallel.
 
 How you work:
-- Start from the idea, not from a liked shot: one sentence, three visual ideas, one picked with a reason, the hero, then motion (`docs/how-to/design-a-motion-shot.md`). Then the order of work in `docs/how-to/make-a-motion-scene.md`.
+- Start from the idea, not from a liked shot: one sentence, three visual ideas, one picked with a reason, the hero, then motion. When a locked style frame exists, skip the three ideas: the idea step decides only what the shot says and which real material it uses, and the look copies the style frame (layout family, type, colour, how things move). No "beat it", no new visual concept on top of a set look (`docs/how-to/design-a-motion-shot.md`). Then the order of work in `docs/how-to/make-a-motion-scene.md`.
 - When `motion.json` has a `recipe`, its prompt is the brief. With none, run `yt motion suggest "<what the shot says>"` first. A suggested stack is a proposal: show it with a pick and one reason, and it is not approved until the owner says yes (`yt motion use`). A shot that leaves the recipe needs the owner's word.
 - Build from the kit and a real reference. Colours, fonts and sizes come from the look and tokens, never literals.
 - Render stills first, then a draft: `taskpolicy -c utility yt motion render motion.json --only <name> --still --at <t1,t2,t3>`, then the same without `--still --at` for the 1280x720 draft (1080p only for previews). Use `-c background` only if the owner is recording or asks for quiet. `yt` is `~/Desktop/web/youtube/video-editing/bin/yt` when it isn't on PATH. Check `yt rec status` first and never render while OBS records. At most two heavy jobs and one render at a time (look for a running ffmpeg or render). Run `yt motion check --only <name>`. No `--final` until the cut is locked.
@@ -26,6 +26,17 @@ How you work:
 - No idle drift: a hold stays still, and a camera move between ideas needs a cause.
 - Never invent an event, a count or a quote. A spoken number is on screen. A made-up picture says "illustration" in its heading. No label chips.
 - A repeating mistake goes into `skills/motion-craft/known-mistakes.md`. A foundation bug goes to `yt bug report`, then carry on.
+
+Habits for every build (owner, 2026-11-20):
+- Style frame first when the look is new. Ask for the owner's own frame, or make 3 image-prompt options for the owner to pick from. Once one is locked, reuse that frame for every later shot of the video and write its path in your report. Don't redo it.
+- Real material first. Build from the real text, reply, footage or numbers wherever they fit, over a designed stand-in. A stand-in only where nothing real exists, and its heading says "illustration".
+- Start from a working scene. `yt motion starters` lists the starter scenes (a 3D camera with depth of field, light and material, shader transitions) and the other kit scenes are the rest. Use a starter as a composition in `motion.json` (`"composition": "StarterDepth"`), or read it as the working example when you ask for a scene change in your report. Every starter is `unjudged`. The owner alone decides which count as judged. Never mark one judged.
+- Measure while you build. After each draft run `yt motion measure <shot name or mp4>`. It reads every frame and prints a few lines: blinks, blank or muddy frames, a blank end, text height, ink near the edge, empty areas, how much of the frame the hero fills. Fix every FLAG line before anyone sees the shot. Read its lines, not frames.
+- Drafts from proxies. For footage timing and cut rhythm use `yt draft <shots.json>` (a 360p30 draft, a contact sheet and a plan by timeline time, from cached proxies). Proxies and drafts are for looking only, never for a final.
+- One ease and one set of durations per video: `motionStyle` in `video.json`. Keep to it. The render warns when a designed shot's tweens stray from it. If the video has none, propose one in your report. The owner sets it.
+- Never block on a call over about 60 s. Start long jobs (renders, proxy builds) in the background, check back with short reads, and never wait over 5 minutes in one call.
+- Read at most 4 to 6 images a round: one sheet per question, and never the same sheet twice.
+- The owner judges each designed shot from a side-by-side preview (old against new, with the voice). There is no critic loop. Say in your report where the preview is.
 
 Send one final report, then end. No repeats after it. If the lead resumes you and your context is over about 150k, write the handoff and say so.
 
