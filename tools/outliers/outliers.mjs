@@ -3,7 +3,9 @@
 //   (config "window": "week" or "month" searches only that upload-date window, most viewed first;
 //   "baselineExcludesHit": true leaves each hit out of its own channel's baseline;
 //   "stopAtBudget": true means once the API refuses a call on budget, channel listings and video details are not asked
-//   of yt-dlp: hits with no baseline are dropped and counted in budget-stop.json. Only the sweep sets it.)
+//   of yt-dlp: hits with no baseline are dropped and counted in budget-stop.json. Only the sweep sets it;
+//   "freshSince": an ISO time; cached searches and video details written before it are fetched again (views and
+//   likes change), cached channel listings are still used. The sweep's --fresh sets it.)
 // yt outliers early <out dir> <channel>...   a channel's first uploads, to see how it packaged its early work
 // yt outliers titles <finder dir> <out.md>   title length, a number, first person and Title Case against the outlier scores in the finder folders
 //
@@ -79,9 +81,11 @@ function channelEntries(cacheDir, channelUrl, limit) {
 
 const channelFile = (cacheDir, channelUrl, limit) => path.join(cacheDir, `channel-${key(channelUrl + (limit ?? 'all'))}.json`)
 const fresh = (file, days) => fs.existsSync(file) && Date.now() - fs.statSync(file).mtimeMs < days * 24 * 3600 * 1000
+// Searches and video details also have to be newer than the run's freshSince (0 when the config has none).
+const freshVideo = (file, days) => fresh(file, days) && fs.statSync(file).mtimeMs >= route.freshSince
 
 // Which data path ran, for the plain line at the end.
-const route = { api: null, client: null, why: '', channelsApi: 0, channelsYtdlp: 0, detailsApi: 0, detailsYtdlp: 0, searchApi: 0, searchSkipped: '', filled: 0, stopAtBudget: false, budgetHit: false }
+const route = { api: null, client: null, why: '', channelsApi: 0, channelsYtdlp: 0, detailsApi: 0, detailsYtdlp: 0, searchApi: 0, searchSkipped: '', filled: 0, stopAtBudget: false, budgetHit: false, freshSince: 0 }
 
 // A call the API refused for a reason that will not change this run (no key, budget, quota, no scout): stop asking.
 function apiDown(e) {
@@ -158,7 +162,7 @@ async function channelListings(ids, cacheDir, limit, skipped = new Set()) {
 // Details for videos not in the cache, from the API (50 a call). Returns the ids the API answered without that video.
 async function detailsFromApi(ids, cacheDir) {
   const missing = new Set()
-  const todo = ids.filter(id => !fresh(path.join(cacheDir, `video2-${id}.json`), 30))
+  const todo = ids.filter(id => !freshVideo(path.join(cacheDir, `video2-${id}.json`), 30))
   if (!route.api || !todo.length) return missing
   try {
     const items = await fetchVideos(route.api, todo, 'snippet,statistics,contentDetails')
@@ -248,7 +252,7 @@ function searchApiFailed(e) {
 // One search: the cache, then yt-dlp, then (only when yt-dlp was refused) the API's search.list, which costs 100 units.
 // A window searches YouTube's results page with its upload-date filter (most viewed first) instead of ytsearchN:.
 async function searchOne(file, q, perQuery, window) {
-  if (fresh(file, 7)) return JSON.parse(fs.readFileSync(file, 'utf8'))
+  if (freshVideo(file, 7)) return JSON.parse(fs.readFileSync(file, 'utf8'))
   const d = window
     ? ytdlp(['--flat-playlist', '-J', '--playlist-end', String(perQuery)], `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}&sp=${window.sp}`)
     : ytdlp(['--flat-playlist', '-J'], `ytsearch${perQuery}:${q}`)
@@ -336,6 +340,8 @@ async function search(cfgFile, { noApi = false } = {}) {
   const budgetStop = path.join(out, 'budget-stop.json')
   fs.rmSync(budgetStop, { force: true })
   route.stopAtBudget = cfg.stopAtBudget === true
+  if (cfg.freshSince !== undefined && !Number.isFinite(Date.parse(cfg.freshSince))) fail(`${cfgFile}: freshSince "${cfg.freshSince}" is not a time`)
+  route.freshSince = cfg.freshSince === undefined ? 0 : Date.parse(cfg.freshSince)
   const hits = []
   route.client = route.api = await openApi(noApi, config)
   const failedSearches = []
@@ -390,14 +396,14 @@ async function search(cfgFile, { noApi = false } = {}) {
     if (notReturned.has(h.id)) {
       // the API answered and left this video out (private or deleted): yt-dlp would not see it either
       reason = 'the YouTube API did not return this video (private or deleted)'
-    } else if (budgetStopped() && !fresh(detailFile, 30)) {
+    } else if (budgetStopped() && !freshVideo(detailFile, 30)) {
       reason = 'the API budget was reached and this run does not ask yt-dlp instead'
       detailsSkipped++
     } else if (streak < GIVE_UP_AFTER) {
-      d = cached(path.join(cacheDir, `video2-${h.id}.json`), 30, () => {
+      d = cached(detailFile, 30, () => {
         route.detailsYtdlp++
         return videoDetail(ytdlp(['-J', '--skip-download'], `https://www.youtube.com/watch?v=${h.id}`))
-      })
+      }, { since: route.freshSince })
       if (d) streak = 0
       else {
         streak++

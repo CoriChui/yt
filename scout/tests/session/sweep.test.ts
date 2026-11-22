@@ -114,6 +114,20 @@ describe('runSweep', () => {
     expect(calls.length).toBe(2);
   });
 
+  it('--fresh tells the finder to fetch searches and details again from the sweep start, and a plain sweep does not', async () => {
+    const opts = { sources: sources(['i tried']), cfg, log: () => {} };
+    await runSweep(NOW, { ...opts, run: fakeRun({ week: [row('a')], month: [] }) });
+    const plain = JSON.parse(readFileSync(join(dir, '.sweep', 'month', 'config.json'), 'utf8'));
+    expect(plain.freshSince).toBeUndefined();
+    const before = Date.now();
+    await runSweep(NOW, { ...opts, fresh: true, run: fakeRun({ week: [row('b')], month: [] }) });
+    for (const w of ['week', 'month']) {
+      const c = JSON.parse(readFileSync(join(dir, '.sweep', w, 'config.json'), 'utf8'));
+      expect(Date.parse(c.freshSince)).toBeGreaterThanOrEqual(before - 1000);
+      expect(Date.parse(c.freshSince)).toBeLessThanOrEqual(Date.now());
+    }
+  });
+
   it('a stale running row does not block', async () => {
     getDb().prepare(`INSERT INTO sweeps (started_at, status, reason, units, searches, kept) VALUES (?, 'running', '', 0, 0, 0)`)
       .run(new Date(NOW.getTime() - 4 * 3600_000).toISOString());

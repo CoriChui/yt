@@ -133,11 +133,14 @@ const ageText = (ms: number): string => {
   return h < 48 ? `${h} h` : `${Math.floor(h / 24)} days`;
 };
 
-/** Each window's own finder config: recent uploads only, every hit kept so the filters here decide. */
-export function sweepConfig(queries: string[], window: Window, out: string, cache: string, f: Filters): Record<string, unknown> {
+/**
+ * Each window's own finder config: recent uploads only, every hit kept so the filters here decide. `freshSince` (--fresh)
+ * makes the finder fetch searches and video details again that were cached before it; channel listings keep their cache.
+ */
+export function sweepConfig(queries: string[], window: Window, out: string, cache: string, f: Filters, freshSince?: string): Record<string, unknown> {
   return {
     queries, out, cache, window, perQuery: 40, minViews: f.minViews, minDurationSec: 180, maxFollowers: f.maxSubs, top: 1000,
-    thumbs: false, baselineExcludesHit: true, stopAtBudget: true,
+    thumbs: false, baselineExcludesHit: true, stopAtBudget: true, ...(freshSince ? { freshSince } : {}),
   };
 }
 
@@ -157,7 +160,7 @@ function readNote(file: string): { failed: number; reason: string } | undefined 
   return { failed: num(p.failed) ?? 0, reason: str(p.reason) || 'no reason given' };
 }
 
-async function runWindow(window: Window, queries: string[], cfg: IdeaConfig, run: FinderRun, stats: ApiStats): Promise<WindowResult> {
+async function runWindow(window: Window, queries: string[], cfg: IdeaConfig, run: FinderRun, stats: ApiStats, freshSince?: string): Promise<WindowResult> {
   const out = join(cfg.reportsDir, '.sweep', window);
   mkdirSync(out, { recursive: true });
   const result = join(out, 'outliers.json');
@@ -167,7 +170,7 @@ async function runWindow(window: Window, queries: string[], cfg: IdeaConfig, run
   const stopFile = join(out, 'budget-stop.json');
   for (const f of [result, problemsFile, searchFile, stopFile]) rmSync(f, { force: true });
   const file = join(out, 'config.json');
-  writeFileSync(file, `${JSON.stringify(sweepConfig(queries, window, out, join(cfg.reportsDir, '.finder-cache'), cfg.sweep), null, 2)}\n`);
+  writeFileSync(file, `${JSON.stringify(sweepConfig(queries, window, out, join(cfg.reportsDir, '.finder-cache'), cfg.sweep, freshSince), null, 2)}\n`);
   try {
     await run(file, { reserve: gatherReserve(), stats });
     const rows = JSON.parse(readFileSync(result, 'utf8')) as unknown;
@@ -220,13 +223,15 @@ export async function runSweep(
     getDb().prepare(`INSERT INTO sweeps (started_at, status, reason, units, searches, kept) VALUES (?, 'running', '', 0, ?, 0)`)
       .run(now.toISOString(), searches).lastInsertRowid,
   );
+  // the finder's cache files carry real times, so --fresh counts from the real start
+  const freshSince = o.fresh ? new Date().toISOString() : undefined;
   // quota_log is kept by the real day, so the units are measured in real time like the gather's
   const unitsBefore = unitsUsedToday(new Date());
   const spent = () => Math.max(0, unitsUsedToday(new Date()) - unitsBefore);
   try {
     const stats: ApiStats = { calls: 0, refused: {} };
     const run = o.run ?? runFoundationFinder;
-    const results = await Promise.all(WINDOW_NAMES.map((w) => runWindow(w, queries, cfg, run, stats)));
+    const results = await Promise.all(WINDOW_NAMES.map((w) => runWindow(w, queries, cfg, run, stats, freshSince)));
     const rows = results.flatMap((r) => r.rows);
     const { kept, dropped } = pickBreakouts(rows, f, now);
 

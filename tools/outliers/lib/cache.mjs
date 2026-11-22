@@ -18,9 +18,12 @@ export function writeJsonAtomic(file, v, { write = fs.writeFileSync } = {}) {
   }
 }
 
-/** JSON from cache if younger than maxAgeDays, else from fn() (a null answer is not cached). */
-export function cached(file, maxAgeDays, fn) {
-  if (fs.existsSync(file) && Date.now() - fs.statSync(file).mtimeMs < maxAgeDays * DAY) return JSON.parse(fs.readFileSync(file, 'utf8'))
+/** JSON from cache if younger than maxAgeDays and written at or after `since` (ms), else from fn() (a null answer is not cached). */
+export function cached(file, maxAgeDays, fn, { since = 0 } = {}) {
+  if (fs.existsSync(file)) {
+    const t = fs.statSync(file).mtimeMs
+    if (Date.now() - t < maxAgeDays * DAY && t >= since) return JSON.parse(fs.readFileSync(file, 'utf8'))
+  }
   const v = fn()
   if (v !== null) writeJsonAtomic(file, v)
   return v
