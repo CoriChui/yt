@@ -36,3 +36,13 @@ subsPer1k:
   high: 4.6
   source: "net subscribers per 1,000 public views, 25th to 75th percentile across 76 channels, https://www.overseeros.com/blog/youtube-subscriber-conversion-rate"
   reason: "rough, from a general rule; replaced by the channel's own numbers after 2 videos"
+# The YouTube sweep (yt scout sweep): what counts as a breakout. These pick format signals for pitches;
+# they never change a score. smallChannel above stays the idea score's own size band.
+sweep:
+  maxAgeDays: 30
+  minSubs: 1000
+  maxSubs: 50000
+  minScore: 5
+  minViews: 10000
+  reuseDays: 7
+  reason: "the sweep looks for formats winning on channels up to 50k in the last month; 5x and 10k views keep tiny-channel noise out; starting guesses until the channel's own results replace them"

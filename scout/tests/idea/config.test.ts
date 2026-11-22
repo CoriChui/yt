@@ -99,6 +99,19 @@ describe('loadIdeaConfig', () => {
     expect(c.stranger.maxWords).toBe(12);
     expect(c.stranger.jargon).toEqual(['api', 'cli', 'mcp', 'repo', 'sdk', 'llm', 'prompt', 'token', 'deploy', 'backend', 'frontend', 'framework', 'refactor', 'terminal']);
   });
+  it('loadIdeaConfig reads the sweep block', () => {
+    const { reason, ...nums } = loadIdeaConfig(SHIPPED).sweep;
+    expect(nums).toEqual({ maxAgeDays: 30, minSubs: 1000, maxSubs: 50000, minScore: 5, minViews: 10000, reuseDays: 7 });
+    expect(reason).toMatch(/formats/);
+  });
+  it('loadIdeaConfig refuses a sweep block with no reason', () => {
+    const f = variant((t) => t.replace(/(sweep:[\s\S]*?)  reason: "[^"]*"/, '$1  note: "x"'));
+    expect(() => loadIdeaConfig(f)).toThrow('sweep has no reason');
+  });
+  it('the story channel carries the same sweep numbers', () => {
+    const story = join(import.meta.dirname, '..', '..', '..', 'channels', 'story', 'scout', 'idea.yaml');
+    expect(loadIdeaConfig(story, '/h', 'story').sweep).toEqual(loadIdeaConfig(SHIPPED).sweep);
+  });
   it('refuses a stranger section without its reason', () => {
     const f = variant((t) => t.replace(/(stranger:[\s\S]*?)  reason: "[^"]*"/, '$1  note: "x"'));
     expect(() => loadIdeaConfig(f)).toThrow(/stranger has no reason/);

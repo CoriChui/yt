@@ -9,7 +9,7 @@ import { isRising } from '../../src/hooks/rising.js';
 const NOW = new Date('2026-11-17T12:00:00Z');
 const fx = (n: string) => JSON.parse(readFileSync(`tests/fixtures/${n}`, 'utf8'));
 const sources = (hf = {}): Sources => ({
-  discoveryQueries: [], subreddits: [], feeds: [], hnMinPoints: 100, huggingface: { ...HF_DEFAULTS, ...hf },
+  discoveryQueries: [], sweepQueries: [], subreddits: [], feeds: [], hnMinPoints: 100, huggingface: { ...HF_DEFAULTS, ...hf },
 });
 
 beforeEach(() => { freshDb(); });
