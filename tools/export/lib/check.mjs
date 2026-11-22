@@ -49,6 +49,15 @@ export function videoDuration(file, spawn = spawnSync) {
 const TOLERANCE = { frames: 2, ms: 50 };
 
 /**
+ * A draft timeline (yt build --draft) fails the export check, so packaging never takes it: its "I" lines and voice
+ * approvals were only warnings. A normal timeline is ok.
+ */
+export function judgeDraft(timeline) {
+  if (!timeline?.draft) return { name: 'draft', level: 'ok', text: 'draft       no, a full build' };
+  return { name: 'draft', level: 'fail', text: `draft       the draft timeline "${timeline.timelineName}" never counts as final; build without --draft (yt build --resolve), export that timeline and check again` };
+}
+
+/**
  * The export's length against the timeline record. Off by more than tolerance.frames frames or tolerance.ms ms, whichever
  * is larger (export.lengthTolerance), fails naming both lengths.
  */

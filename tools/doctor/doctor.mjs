@@ -9,13 +9,14 @@ import { dirname, join } from 'node:path'
 import { FOUNDATION_ROOT, rtPaths, userSettingsPath } from '../core/lib/foundation.mjs'
 import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
 import { channelChecks, envSecretCheck } from './lib/channel-checks.mjs'
-import { checkChannelRulesImport, checkChannelVoiceImport, checkAccessibility, checkBannedWord, checkBinaries, checkPython, checkConfig, checkGenerated, checkNode, checkParentInstructions, checkPluginEnv, checkResolve, checkHookProbe, checkShellYt, checkFfmpegFeatures, checkDtd, checkObs, checkObsKeychain, checkObsReach, checkScreenRecording, SCREEN_RECORDING_PROBE, checkNoRecall, checkWhisperModel, checkAnalytics, scoutState, checkDraftVoice, checkSfxLibrary, checkMusicLibrary, checkHyperframes, checkMotionLibrary, checkHfTelemetry, checkGitignore, appendGitignore, checkListener, checkMicPermission, checkGuideVoice, checkShapeVoice, checkBugQueue } from './lib/checks.mjs'
+import { checkChannelRulesImport, checkChannelVoiceImport, checkAccessibility, checkBannedWord, checkBinaries, checkPython, checkConfig, checkGenerated, checkNode, checkParentInstructions, checkPluginEnv, checkResolve, checkResolveScript, checkHookProbe, checkShellYt, checkFfmpegFeatures, checkDtd, checkObs, checkObsKeychain, checkObsReach, checkScreenRecording, SCREEN_RECORDING_PROBE, checkNoRecall, checkWhisperModel, checkAnalytics, scoutState, checkDraftVoice, checkSfxLibrary, checkMusicLibrary, checkHyperframes, checkMotionLibrary, checkHfTelemetry, checkGitignore, appendGitignore, checkListener, checkMicPermission, checkGuideVoice, checkShapeVoice, checkBugQueue } from './lib/checks.mjs'
 import { canShape, shapePythons } from '../audio/lib/shape.mjs'
 import { outwardTextHits } from './lib/outward.mjs'
 import { vendorNameException } from '../core/lib/vendor-exception.mjs'
 import { sfxDir, sfxSources } from '../audio/lib/sfx.mjs'
 import { musicLibrary, musicSources } from '../audio/lib/music-library.mjs'
 import { probePaths } from '../roughcut/lib/probe-music.mjs'
+import { installedScriptState } from '../roughcut/lib/resolve-task.mjs'
 import { reach } from '../obs/lib/reach.mjs'
 import { checkEngine, hfConfigFile } from '../motion/lib/hf.mjs'
 import { SCREEN_TAG, libraryDir, loadCatalog, loadRecipes } from '../motion/lib/library/catalog.mjs'
@@ -151,6 +152,7 @@ const checks = [
   motionLibraryCheck(),
   checkHfTelemetry(hfConfigFile(), readOrNull),
   checkResolve(resolveVersion(), config.resolve.maxTestedMajor, config.resolve.pinnedVersion ?? null),
+  ...(resolveVersion() ? [checkResolveScript(installedScriptState(config))] : []),
   checkObs(obsVersion()),
   checkObsKeychain(config.obs.keychain, keychainHas),
   checkObsReach(await reach(config.obs.url)),

@@ -200,12 +200,14 @@ const RECORDING = 'OBS is recording; this makes pictures and sound with ffmpeg a
 /**
  * The timeline's name: "<cut name> <date> <time>". A Short's is "<long cut name> short <name> <date> <time>", so it
  * sorts next to its long video in the project; without a readable long cut it falls back to its own list's name.
+ * A draft build (yt build --draft) puts "draft" right before the stamp, so the name says it and prune still reads the stamp.
  */
-export function timelineNameFor({ cut, config, now, readLong = (p) => JSON.parse(fs.readFileSync(p, 'utf8')) }) {
-  if (!config?.short) return `${cut.name} ${stampOf(now)}`
+export function timelineNameFor({ cut, config, now, draft = false, readLong = (p) => JSON.parse(fs.readFileSync(p, 'utf8')) }) {
+  const stamp = `${draft ? 'draft ' : ''}${stampOf(now)}`
+  if (!config?.short) return `${cut.name} ${stamp}`
   let longName = null
   try { longName = readLong(config.short.longCut)?.name ?? null } catch { /* the long cut is gone or broken */ }
-  return `${longName || cut.name} short ${config.short.name} ${stampOf(now)}`
+  return `${longName || cut.name} short ${config.short.name} ${stamp}`
 }
 
 export function hookEndProblem(raw, hookAudioCheck) {
@@ -218,7 +220,7 @@ export function lutHandoff(cut, config) {
   return config.resolve?.lut?.terminals === true ? { lut: LUT_NAME, lutFiles: lutFilesOf(cut) } : { lut: '', lutFiles: [] }
 }
 
-export function runTimeline({ root, config, file, raw }, { gaps = false, noCaptions = false, focus = null, now = new Date() } = {}) {
+export function runTimeline({ root, config, file, raw }, { gaps = false, noCaptions = false, focus = null, now = new Date(), draft: draftBuild = false } = {}) {
   // slates, retimes and the music render with ffmpeg: never while OBS records
   if (isRecording(config, root)) throw new Error(RECORDING)
   // the temporary voice never goes into a timeline, final or not: stop before anything is written
@@ -314,7 +316,7 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
   const check = validateFcpxml(outFile, { dtd: expandHome(config.fcpxml.dtd.file) })
   if (!check.ok) throw new Error(`the FCPXML does not match the FCPXML 1.9 DTD, so Resolve may misread it:\n  ${check.errors.join('\n  ')}`)
 
-  const timelineName = timelineNameFor({ cut, config, now })
+  const timelineName = timelineNameFor({ cut, config, now, draft: draftBuild })
   // the end of the hook (the first beat marked hookEnd), for the optional hook audio check
   const hookProblem = hookEndProblem(raw, config.resolve.hookAudioCheck)
   if (hookProblem) throw new Error(hookProblem)
@@ -342,12 +344,13 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
   if (path.basename(handoff) === 'next-import.lua' || config.short) {
     writeRecord(lastTimelineFile(config), timelineRecord({
       timelineName, fps: cut.fps, beatFrames: beatSec.map(s => Math.round(s * cut.fps)), labels: cut.beats.map(b => b.label ?? ''),
-      cutHash: cutStampOf({ raw, file, root }), list: file, now, imported: false, report: path.join(out, 'resolve-report.txt'),
+      cutHash: cutStampOf({ raw, file, root }), list: file, now, imported: false, report: path.join(out, 'resolve-report.txt'), draft: draftBuild,
     }))
   }
 
   const holes = cut.beats.filter(b => b.placeholder || b.kind === 'placeholder').length
   console.log(`yt cut timeline: ${outFile}`)
+  if (draftBuild) console.log(`  draft timeline: yt export check and packaging refuse it; build without --draft for the one that ships`)
   console.log(`  timeline "${timelineName}", ${fmtTimeline(totalSec)} long: ${cut.beats.length - holes} clips, ${holes} placeholders${gaps ? ' (gaps)' : ` (slates, ${made} new)`}, ${sped} retimed${focus ? `, ${focused} with focus renders` : ''}`)
   if (music.clips.length) console.log(`  music: ${music.clips.length} cues, their own clips (${music.mode})`)
   if (clip?.files.length) console.log(`  clip sound: ${clip.files.length} beats ducked under the voice (baked, ${clipDuck(config).depthDb} dB)`)

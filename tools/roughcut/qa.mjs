@@ -73,7 +73,7 @@ import { heightFlags } from './lib/qa-height.mjs';
 import { backdropFlags } from './lib/qa-backdrop.mjs';
 import { linearMoves, moveSpeeds, oneStagger, referenceFlag, stripDistance } from './lib/qa-look.mjs';
 import { pieceOf, readStrip, stripFile } from './lib/ref-strip.mjs';
-import { checkApprovedVoice, highlightVoice, readCaptions } from './lib/qa-voice.mjs';
+import { checkApprovedVoice, draftFlags, highlightVoice, readCaptions } from './lib/qa-voice.mjs';
 import { standinProblems } from './lib/qa-standin.mjs';
 import { checkDesignWords, checkIllustrations, checkQuoteSources, checkVoiceWords } from './lib/qa-words.mjs';
 import { voiceInputs } from './lib/voice-mix.mjs';
@@ -1222,7 +1222,9 @@ export function report(I, { flags, meta, pixels }) {
   // the gate before an import needs a current preview: a stale one is an error
   if (opts.gate) for (const f of flags) if (f.rule === 'stale-preview' && f.severity === 'warn') f.severity = 'error';
 
-  const { flags: kept, waived } = applyWaivers(applySeverity(flags, I.th.severity), beats);
+  // a draft build (yt build --draft) warns on the voice rules the owner's recording settles; it never counts as final
+  const severe = applySeverity(flags, I.th.severity);
+  const { flags: kept, waived } = applyWaivers(opts.draft ? draftFlags(severe) : severe, beats);
   const counts = { error: 0, warn: 0, info: 0 };
   for (const f of kept) counts[f.severity]++;
   if (pixels.attachThumbs) pixels.attachThumbs(kept);
@@ -1239,7 +1241,7 @@ export function report(I, { flags, meta, pixels }) {
   // waivers whose beat's source changed since the last gate; a gate run records the files it saw
   const waiversChanged = changedWaivers(beats, I.last?.waivers ?? {});
   const result = {
-    meta: { ...meta, cutHash: I.stamp, counts, waived: waived.length, stale: pixels.stale ?? undefined },
+    meta: { ...meta, cutHash: I.stamp, counts, waived: waived.length, stale: pixels.stale ?? undefined, draft: opts.draft ? true : undefined },
     flags: kept.map(place).map(clean),
     waived: waived.map(place).map(clean),
     waiversChanged: waiversChanged.map((w) => ({ ...w, where: place({ beat: w.beat, t: byN.get(w.beat).start }).where })),
@@ -1283,7 +1285,7 @@ export async function runQa(ctx, opts = {}) {
   const c = r.meta.counts;
   const secs = ((Date.now() - t0) / 1000).toFixed(0);
   writeStepStats({ qa: { errors: c.error, warnings: c.warn, rules: errorsByRule(r.flags), mode: r.meta.mode } });
-  console.log(`yt cut qa${opts.gate ? ' --gate' : ''}: ${c.error} errors, ${c.warn} warnings, ${c.info} notes, ${r.meta.waived} waived (${r.meta.mode}, ${secs} s)`);
+  console.log(`yt cut qa${opts.gate ? ' --gate' : ''}${opts.draft ? ' --draft' : ''}: ${c.error} errors, ${c.warn} warnings, ${c.info} notes, ${r.meta.waived} waived (${r.meta.mode}, ${secs} s)`);
   const listWaivers = () => {
     for (const w of r.waiversChanged) console.log(`  waiver to re-check: ${w.where}: "${w.allow.join('", "')}" (${w.why}); ${w.reason}`);
   };

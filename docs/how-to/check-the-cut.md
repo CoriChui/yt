@@ -80,6 +80,7 @@ An error is something to fix. A warning is something to look at. A note is infor
 - `--beats 8,13` picks beats by hand and drops the flags of the others. `yt build --all` checks every beat.
 - `--baseline` stores a few frames per beat in `<output>/qa/baseline/` once a cut looks right. Later runs compare against them and list beats that changed, so a fix for one beat that quietly changed another shows up. Run it again after a change you meant to make.
 - `--preview <file>` judges another preview file.
+- `--draft` (`yt build --draft` passes it) turns a `voice-approved` error into a warning that starts with `draft:`, so the gate opens before the owner has approved the voice. The report says `--draft`. Nothing else changes, and privacy stays an error. See [edit-a-video.md](edit-a-video.md#a-draft-build).
 
 The first run reads the text in every sampled frame, which takes a minute or two. Results are cached by frame content (`<output>/qa/ocr-content-cache.json`), so later runs are quick. The frame and clip reads run through a pool of 8 ffmpeg processes (`tools/roughcut/lib/ffpool.mjs`). Do not run the gate while recording.
 

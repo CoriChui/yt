@@ -5,7 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 
-import { formatPlan, isRaw, listOf, parseInventory, planPrune } from '../lib/prune.mjs'
+import { DEFAULT_PATTERN, formatPlan, isRaw, listOf, parseInventory, planPrune } from '../lib/prune.mjs'
 import { luaValue, runTask } from '../lib/resolve-task.mjs'
 import { longNameOf, main, parseArgs, shortNamesOf } from '../prune-resolve.mjs'
 
@@ -247,4 +247,13 @@ test('prune reads the long cut name from the video folder', () => {
   assert.equal(longNameOf(root), null)
   fs.writeFileSync(path.join(root, 'cut.json'), JSON.stringify({ name: 'NES', beats: [] }))
   assert.equal(longNameOf(root), 'NES')
+})
+
+test('a timeline Resolve renamed on import (seconds added to the stamp) is still a prune candidate in its own list', () => {
+  const re = new RegExp(DEFAULT_PATTERN)
+  assert.ok(re.test('Cut 2026-11-23 14:05:37'))
+  assert.ok(re.test('Cut draft 2026-11-23 14:05'))
+  assert.ok(!re.test('Cut 2026-11-23 14:05 by hand'))
+  assert.equal(listOf('Long short fast-fail 2026-11-23 14:05:37', { longName: 'Long' }), 'short:fast-fail')
+  assert.equal(listOf('Long short fast-fail draft 2026-11-23 14:05', { longName: 'Long' }), 'short:fast-fail')
 })

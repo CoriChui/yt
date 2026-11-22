@@ -80,6 +80,15 @@ export function checkResolve(version, maxTestedMajor, pinned = null) {
   return ok('resolve', version)
 }
 
+// The menu script Resolve runs (yt cut install-resolve) against the foundation's yt_import.lua, by hash with the
+// hand-off path put back (installedScriptState). An old copy misses newer import fixes; Resolve reads it at start.
+export function checkResolveScript({ state, file }) {
+  const fix = 'run yt cut install-resolve, then restart Resolve once'
+  if (state === 'current') return ok('resolve script', `${file} matches the foundation's copy`)
+  if (state === 'old') return warn('resolve script', `${file} differs from the foundation's copy (installed from an older foundation)`, fix)
+  return warn('resolve script', `no import script at ${file}, so yt build --resolve cannot click it`, fix)
+}
+
 export function checkAccessibility(run) {
   try {
     if (String(run()).trim() === 'true') return ok('accessibility', 'the terminal may click menus')

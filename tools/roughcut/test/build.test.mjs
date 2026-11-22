@@ -340,3 +340,53 @@ test('playback is stopped before the click', async () => {
   assert.equal(r.ok, true)
   assert.deepEqual(calls.slice(0, 2), ['stop', 'click'])
 })
+
+test('a draft round passes --draft to honesty, timeline and qa, and runs every other step as usual', () => {
+  const steps = buildSteps('/v/cut.json', { config, root: '/v', draft: true, resolve: true })
+  assert.deepEqual(names(steps), ['lint', 'story', 'coverage', 'verify', 'honesty', 'focus', 'captions', 'picture', 'times', 'timeline', 'preview', 'qa', 'resolve'])
+  assert.deepEqual(args(steps, 'honesty'), ['cut', 'honesty', '/v/cut.json', '--draft'])
+  assert.deepEqual(args(steps, 'timeline'), ['cut', 'timeline', '/v/cut.json', '--focus', '--draft'])
+  assert.deepEqual(args(steps, 'qa'), ['cut', 'qa', '/v/cut.json', '--changed', '--gate', '--draft'])
+  const plain = buildSteps('/v/cut.json', { config, root: '/v' })
+  for (const n of ['honesty', 'timeline', 'qa']) assert.ok(!args(plain, n).includes('--draft'))
+})
+
+test('a draft and a final in one run are refused', () => {
+  assert.throws(() => buildSteps('/v/cut.json', { config, root: '/v', draft: true, final: true }), /use --draft or --final, not both/)
+})
+
+test('the last line of a draft round says the timeline is a draft and cannot ship', () => {
+  assert.match(finalLine({ timelineName: 'Cut draft 1', project: 'sample' }, { resolve: true, ok: true, draft: true }), /draft timeline "Cut draft 1" is in Resolve.*never counts as final/i)
+})
+
+test('a renamed import (Resolve already had the name) is judged against the name it was built with', () => {
+  const r = parseReport('project=sample\ntimeline=Cut 2026-11-23 14:05:37\nrenamed_from=Cut 2026-11-23 14:05\nitems=2\noffline=0\nmarkers=2 of 2\n')
+  assert.equal(r.renamedFrom, 'Cut 2026-11-23 14:05')
+  assert.deepEqual(judgeReport(r, { expected: 'Cut 2026-11-23 14:05' }), [])
+  assert.match(judgeReport(r, { expected: 'Other 2026-11-23 14:05' }).join(), /another build took the import/)
+})
+
+test('a renamed import says the new name in a note and in the last line', async () => {
+  const renamed = report.replace(/timeline=.*/, 'timeline=Sample rough cut 2026-11-09 13:24:05\nrenamed_from=Sample rough cut 2026-11-09 13:24')
+  const r = await runResolve({ ...spec, expected: 'Sample rough cut 2026-11-09 13:24' }, fakes({ readReport: () => renamed }))
+  assert.equal(r.ok, true, r.output)
+  assert.equal(r.timeline, 'Sample rough cut 2026-11-09 13:24:05')
+  assert.ok(r.notes.some(n => /already had "Sample rough cut 2026-11-09 13:24", so this import is "Sample rough cut 2026-11-09 13:24:05"/.test(n)), r.notes.join('\n'))
+  assert.match(finalLine({ timelineName: 'Sample rough cut 2026-11-09 13:24', project: 'sample' }, { resolve: true, ok: true, imported: r.timeline }), /"Sample rough cut 2026-11-09 13:24:05" is in Resolve/)
+})
+
+test('an open dialog in Resolve refuses the import before any click, and says nothing is queued', async () => {
+  let clicked = false
+  const r = await runResolve(spec, fakes({ dialogOpen: () => true, click: () => { clicked = true; return { exitCode: 0 } } }))
+  assert.equal(r.ok, false)
+  assert.equal(clicked, false)
+  assert.match(r.output, /a dialog is open in Resolve/)
+  assert.match(r.output, /nothing was clicked, so no import is queued/)
+})
+
+test('a click that got no report in time is stopped, so it cannot fire later', async () => {
+  let killed = 0
+  const r = await runResolve(spec, fakes({ reportMtime: () => 1, click: () => ({ exitCode: null }), stopClick: () => { killed++ } }))
+  assert.equal(r.timedOut, true)
+  assert.ok(killed >= 1)
+})

@@ -511,3 +511,16 @@ test('the screen recording probe runs and answers true or false, never throws (a
   const out = execFileSync('osascript', SCREEN_RECORDING_PROBE, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 5000 }).trim()
   assert.match(out, /^(true|false)$/)
 })
+
+import { checkResolveScript } from '../lib/checks.mjs'
+
+test('the installed Resolve import script: current is ok, an old or missing copy says to reinstall and restart Resolve', () => {
+  assert.equal(checkResolveScript({ state: 'current', file: '/s/yt_import.lua' }).level, 'ok')
+  const old = checkResolveScript({ state: 'old', file: '/s/yt_import.lua' })
+  assert.equal(old.level, 'warn')
+  assert.match(old.detail, /differs from the foundation's copy/)
+  assert.match(old.fix, /yt cut install-resolve, then restart Resolve/)
+  const none = checkResolveScript({ state: 'missing', file: '/s/yt_import.lua' })
+  assert.equal(none.level, 'warn')
+  assert.match(none.fix, /yt cut install-resolve, then restart Resolve/)
+})

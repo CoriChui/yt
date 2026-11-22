@@ -15,8 +15,8 @@ export function cutLines(cut) {
   return out
 }
 
-/** Returns { errors, warnings, claims, lines }. */
-export function runClaims(root, config, cut) {
+/** Returns { errors, warnings, claims, lines }. draft: the first-person check warns (checkClaims). */
+export function runClaims(root, config, cut, { draft = false } = {}) {
   const file = resolve(root, expandHome(config.voice?.claims ?? 'voice-claims.json'))
   let claims = {}
   if (existsSync(file)) {
@@ -40,5 +40,5 @@ export function runClaims(root, config, cut) {
     return existsSync(f) ? readFileSync(f, 'utf8') : null
   }
   const lines = cutLines(cut)
-  return { ...checkClaims({ lines, claims, moments, readFile, config }), claims, lines }
+  return { ...checkClaims({ lines, claims, moments, readFile, config, draft }), claims, lines }
 }

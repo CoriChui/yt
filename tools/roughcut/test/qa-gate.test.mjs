@@ -412,6 +412,20 @@ test('voice-approved: no list is info only; a list makes a reverted or unapprove
   assert.equal(w.ok, true, JSON.stringify(errors(w)));
 });
 
+test('voice-approved in a draft build: an unapproved line is a warning marked draft, and the gate opens', { skip, timeout: 120000 }, async () => {
+  const p = project({ beats: [
+    { scene: 'S1', label: 'One', src: 'A', in: 0, dur: 3, voice: 'It counts down.' },
+    { scene: 'S2', label: 'Two', src: 'A', in: 3, dur: 3, voice: 'We ran it once.' },
+  ] });
+  fs.writeFileSync(path.join(p.root, 'voice-approved.json'), JSON.stringify({ One: 'It counts down.', Two: 'We ran it twice.' }));
+  const r = await gate(p, { draft: true });
+  const f = r.flags.find((x) => x.rule === 'voice-approved');
+  assert.equal(f.severity, 'warn');
+  assert.match(f.evidence, /^draft: /);
+  assert.equal(r.ok, true, JSON.stringify(errors(r)));
+  assert.equal(r.meta.draft, true);
+});
+
 test('a preview made from another cut list, or with no stamp, is refused by the gate', { skip, timeout: 120000 }, async () => {
   const p = project();
   assert.ok(!(await gate(p)).flags.some((f) => f.rule === 'stale-preview'), 'a stamped preview of this cut list passes');

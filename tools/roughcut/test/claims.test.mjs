@@ -271,3 +271,11 @@ test('first person: with no moments.json a cited moment is not judged, and the e
   assert.deepEqual(r.errors, []);
   assert.match(r.warnings.join('\n'), /no moments.json/);
 });
+
+test('first person in a draft build: an I line with no owner event is a warning, every other claim error stays', () => {
+  const r = fp({ A: 'I asked for a timer.' }, {}, { draft: true });
+  assert.equal(r.errors.length, 0);
+  assert.ok(r.warnings.some((w) => /^draft: A: .*first person.*"I"/.test(w)), r.warnings.join('\n'));
+  const broken = fp({ A: 'I asked for a timer.' }, { A: [own('a timer', {})] }, { draft: true });
+  assert.ok(broken.errors.some((e) => /no source|needs a moment/.test(e)), 'a broken claim is still an error in a draft');
+});

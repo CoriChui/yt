@@ -162,6 +162,19 @@ test('yt cut install-resolve writes the next-import path into the installed scri
   assert.ok(!src.includes('__NEXT_IMPORT__'))
 })
 
+test('the installed script is told apart from the foundation copy: current, old or missing', async () => {
+  const { installMenuScript, installedScriptState } = await import('../lib/resolve-task.mjs')
+  const home = tmp()
+  const config = { paths: { outputBase: join(home, 'Movies', 'yt') }, resolve: { scriptName: 'yt_import', lut: { terminals: false } } }
+  assert.equal(installedScriptState(config, home).state, 'missing')
+  const { dir } = installMenuScript(config, home)
+  assert.equal(installedScriptState(config, home).state, 'current')
+  writeFileSync(join(dir, 'yt_import.lua'), readFileSync(join(dir, 'yt_import.lua'), 'utf8') + '\n-- an old copy\n')
+  const old = installedScriptState(config, home)
+  assert.equal(old.state, 'old')
+  assert.equal(old.file, join(dir, 'yt_import.lua'))
+})
+
 test('yt cut timeline refuses a draft voice.file on every build, before any FCPXML is written', { skip: !has('ffmpeg') && 'no ffmpeg' }, () => {
   const { dir, out, base } = video({ extra: { voice: { file: 'Movies/tiny/audio/draft-sb-voice-ab12.wav' } } })
   const r = cut(dir, 'timeline')

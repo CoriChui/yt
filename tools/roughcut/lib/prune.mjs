@@ -7,10 +7,13 @@ import path from 'node:path'
 
 import { expandHome } from '../../core/lib/project.mjs'
 
-/** A build names its timeline "<cut name> YYYY-MM-DD HH:MM" (build-timeline.mjs). */
-export const DEFAULT_PATTERN = '\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}$'
+/**
+ * A build names its timeline "<cut name> YYYY-MM-DD HH:MM" (build-timeline.mjs). The import adds ":SS" when Resolve
+ * already has that name (yt_import.lua), and "-2" on in the rare case that name is taken too, so both are optional.
+ */
+export const DEFAULT_PATTERN = '\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}(:\\d{2}(-\\d+)?)?$'
 
-const STAMP = /(\d{4}-\d{2}-\d{2} \d{2}:\d{2})\s*$/
+const STAMP = /(\d{4}-\d{2}-\d{2} \d{2}:\d{2}(?::\d{2}(?:-\d+)?)?)\s*$/
 
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
@@ -21,7 +24,7 @@ const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
  * whose own name holds the word "short" stays "main".
  */
 export function listOf(name, { longName = null, shortNames = [] } = {}) {
-  const tail = ' short ([a-z0-9][a-z0-9-]{0,39}) \\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}\\s*$'
+  const tail = ' short ([a-z0-9][a-z0-9-]{0,39}) (?:draft )?\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}(?::\\d{2}(?:-\\d+)?)?\\s*$'
   if (longName) {
     const m = new RegExp(`^${escapeRe(longName)}${tail}`).exec(String(name))
     if (m) return `short:${m[1]}`

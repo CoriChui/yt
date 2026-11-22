@@ -1,5 +1,9 @@
 #!/usr/bin/env node
-// yt build [cut.json] [--final] [--all] [--resolve] [--no-verify] [--why "text"]
+// yt build [cut.json] [--final | --draft] [--all] [--resolve] [--no-verify] [--why "text"]
+//
+// --draft: a round before the owner has recorded or approved the voice. The first-person check (an "I" with no owner
+// event) and the voice-approved QA rule warn instead of failing; every other step and check runs as usual. The timeline
+// is named "<cut name> draft <stamp>", and yt export check and packaging refuse it, so a draft never counts as final.
 //
 // One editing round in the spec's order: lint, story, coverage, verify, honesty (after verify, so the
 // line-vs-picture check has the OCR text), focus renders, captions (config captions.script, by default
@@ -23,7 +27,7 @@ import { defaultList, listConfig, listDir } from '../core/lib/short.mjs'
 import { logRun, readStepStats, whyOf } from '../core/lib/timings.mjs'
 import { machine, runResolve } from './lib/resolve-click.mjs'
 import { ONCE_IMPORT, importFileName } from './lib/resolve.mjs'
-import { installedScriptText } from './lib/resolve-task.mjs'
+import { installedScriptText, scriptStateOf } from './lib/resolve-task.mjs'
 import { motionListFor } from './lib/shot-beats.mjs'
 import { cutStampOf } from './lib/stamp.mjs'
 
@@ -35,15 +39,17 @@ export const INSTALLED = path.join(os.homedir(), 'Library', 'Caches', 'yt', 'res
 export const FAIL_TAIL = 15
 
 /** The steps of one round, in order: [{ name, argv }] (argv for node), or { name, resolve: true }. */
-export function buildSteps(cutFile, { config, root, final = false, all = false, resolve = false, verify = true }) {
+export function buildSteps(cutFile, { config, root, final = false, draft = false, all = false, resolve = false, verify = true }) {
+  if (draft && final) throw new Error('use --draft or --final, not both: a draft timeline never counts as final')
   const y = (...a) => [YT, 'cut', ...a]
+  const d = draft ? ['--draft'] : []
   const steps = [
     { name: 'lint', argv: y('lint', cutFile) },
     { name: 'story', argv: y('story', cutFile) },
     { name: 'coverage', argv: y('coverage', cutFile) },
   ]
   if (verify) steps.push({ name: 'verify', argv: y('verify', cutFile) })
-  const honesty = { name: 'honesty', argv: y('honesty', cutFile) }
+  const honesty = { name: 'honesty', argv: y('honesty', cutFile, ...d) }
   const focus = { name: 'focus', argv: y('focus', cutFile, ...(final ? ['--final'] : [])) }
   // a portrait cut (a Short) checks its lines against the vertical renders, so they are made first
   const portrait = config.timeline.height > config.timeline.width
@@ -65,9 +71,9 @@ export function buildSteps(cutFile, { config, root, final = false, all = false, 
   const shortShot = config.short ? motionListFor(cutFile, root)?.list?.shots?.find(s => s.composition === 'Short') : null
   if (shortShot) steps.push({ name: 'short-render', argv: [YT, 'motion', 'render', motionListFor(cutFile, root).file, '--only', shortShot.name, ...(final ? ['--final'] : [])] })
   steps.push(
-    { name: 'timeline', argv: y('timeline', cutFile, '--focus') },
+    { name: 'timeline', argv: y('timeline', cutFile, '--focus', ...d) },
     { name: 'preview', argv: y('preview', cutFile, '--focus') },
-    { name: 'qa', argv: y('qa', cutFile, ...(all ? [] : ['--changed']), '--gate', ...(final ? ['--final'] : [])) },
+    { name: 'qa', argv: y('qa', cutFile, ...(all ? [] : ['--changed']), '--gate', ...(final ? ['--final'] : []), ...d) },
   )
   if (resolve) steps.push({ name: 'resolve', resolve: true })
   return steps
@@ -189,12 +195,18 @@ export function checkHandoff(h, { output, expected, installed = null, handoffFil
   return null
 }
 
-/** The last line of a round: the timeline, and whether Resolve has it. handoff is null when no timeline was built. */
-export function finalLine(handoff, { resolve, ok }) {
+/**
+ * The last line of a round: the timeline, and whether Resolve has it. handoff is null when no timeline was built.
+ * imported: the name Resolve gave it, when the import renamed it. draft: a yt build --draft round.
+ */
+export function finalLine(handoff, { resolve, ok, draft = false, imported = null }) {
   if (!handoff) return 'No new timeline was built this round.'
-  if (resolve && ok) return `Timeline "${handoff.timelineName}" is in Resolve, project "${handoff.project}". Open it there.`
-  if (resolve) return `Timeline "${handoff.timelineName}" is built, but Resolve does not have it yet: import it by hand (steps above).`
-  return `Timeline "${handoff.timelineName}" is built. Resolve was not touched; run yt build --resolve to import it.`
+  const name = resolve && ok && imported ? imported : handoff.timelineName
+  const what = draft ? `Draft timeline "${name}"` : `Timeline "${name}"`
+  const tail = draft ? ' It is a draft (first-person and voice checks only warned), so it never counts as final.' : ''
+  if (resolve && ok) return `${what} is in Resolve, project "${handoff.project}". Open it there.${tail}`
+  if (resolve) return `${what} is built, but Resolve does not have it yet: import it by hand (steps above).${tail}`
+  return `${what} is built. Resolve was not touched; run yt build --resolve to import it.${tail}`
 }
 
 /**
@@ -227,6 +239,9 @@ export async function importStep({ file, root, config, mineText, log }, {
   const h = mineText && readHandoffText(mineText)
   const wrong = checkHandoff(h, { output: config.paths.output, expected: h?.timelineName, installed: installed(), handoffFile: mainFile, cutHash: nowRaw ? cutStampOf({ raw: nowRaw, file, root }) : null })
   if (wrong) return done({ ok: false, output: wrong })
+  // an installed menu script older than the foundation's copy still imports, but misses the newer fixes (the renamed
+  // duplicate, the Short's once file): say so once, the import goes on
+  const stale = scriptStateOf(scriptText()) === 'old' ? "the installed Resolve script is older than the foundation's copy: run yt cut install-resolve, then restart Resolve once" : null
   const spec = { fcpxml: h.fcpxml, project: h.project, scriptName: config.resolve.scriptName, waitSec: config.resolve.waitSec, launchWaitSec: config.resolve.launchWaitSec, expected: h.timelineName }
   let r
   if (short) {
@@ -246,12 +261,17 @@ export async function importStep({ file, root, config, mineText, log }, {
     fs.writeFileSync(mainFile, mineText)
     r = await run(spec, machineFor(h.report))
   }
-  // only now is the built timeline in Resolve, so only now may yt export check use its record
-  if (r.ok) markTimelineImported(config, h.timelineName)
+  // only now is the built timeline in Resolve, so only now may yt export check use its record (under the name Resolve gave it)
+  if (r.ok) markTimelineImported(config, h.timelineName, new Date(), r.timeline ?? null)
+  if (stale) r = { ...r, output: `${r.output}\n${stale}`, notes: [...(r.notes ?? []), stale] }
   return done(r)
 }
 
 export async function build({ root, config, file }, opts = {}) {
+  if (opts.draft && opts.final) {
+    console.error('yt build: use --draft or --final, not both: a draft timeline never counts as final')
+    return false
+  }
   if (isRecording(config, root)) {
     console.error('yt build: OBS is recording; renders would make the recording stutter. Run it after yt rec stop.')
     return false
@@ -271,12 +291,18 @@ export async function build({ root, config, file }, opts = {}) {
   const logDir = path.join(config.paths.output, 'build')
   const handoffName = importFileName(file, root)
   const handoffFile = path.join(config.paths.outputBase, handoffName)
-  const steps = buildSteps(file, { config, root, ...opts })
+  let steps
+  try { steps = buildSteps(file, { config, root, ...opts }) } catch (e) { console.error(`yt build: ${e.message}`); return false }
   console.log(`yt build ${label}: ${steps.map(s => s.name).join(', ')}  (logs in ${logDir})`)
   // the hand-off as this build's timeline step wrote it: another video's build may write the shared file
   // while this one previews and gates, so it is put back just before the click, and the report must name it
   let mine = null
-  const resolveStep = async (_step, log) => importStep({ file, root, config, mineText: mine?.text ?? null, log })
+  let imported = null
+  const resolveStep = async (_step, log) => {
+    const r = await importStep({ file, root, config, mineText: mine?.text ?? null, log })
+    if (r.ok) imported = r.timeline ?? null
+    return r
+  }
   const run = async (s, log) => {
     if (s.resolve) return resolveStep(s, log)
     const r = await runNode(s, log)
@@ -286,7 +312,7 @@ export async function build({ root, config, file }, opts = {}) {
   const { ok, steps: done } = await runBuild(steps, { run, logDir, label })
   const built = done.some(s => s.name === 'timeline' && s.ok)
   const resolveRow = done.find(s => s.name === 'resolve')
-  console.log(finalLine(built && mine ? readHandoffText(mine.text) : null, { resolve: Boolean(opts.resolve) && Boolean(resolveRow), ok: Boolean(resolveRow?.ok) }))
+  console.log(finalLine(built && mine ? readHandoffText(mine.text) : null, { resolve: Boolean(opts.resolve) && Boolean(resolveRow), ok: Boolean(resolveRow?.ok), draft: Boolean(opts.draft), imported }))
   return ok
 }
 
@@ -308,7 +334,7 @@ export async function main(args) {
   // a Short (shorts/<name>/cut.json) builds in its own context: its own output folder, size and voice
   let listCfg
   try { listCfg = listConfig(config, { root, file }) } catch (e) { console.error(`yt build: ${e.message}`); return false }
-  return build({ root, config: listCfg, file }, { final: args.includes('--final'), all: args.includes('--all'), resolve: args.includes('--resolve'), verify: !args.includes('--no-verify') })
+  return build({ root, config: listCfg, file }, { final: args.includes('--final'), draft: args.includes('--draft'), all: args.includes('--all'), resolve: args.includes('--resolve'), verify: !args.includes('--no-verify') })
 }
 
 /** The list yt build works on: the one named, else the Short whose folder this runs in, else the long cut. */

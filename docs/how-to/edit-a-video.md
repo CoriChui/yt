@@ -37,7 +37,20 @@ In order, stopping at the first failure:
 
 Each step's full output is in `<output>/build/`, and `timings.jsonl` there keeps every round's step times (see [Read the build timings](read-build-timings.md)). `yt build` refuses to run while OBS records.
 
-If Resolve can't be clicked (it's closed, playing back, or the terminal has no Accessibility permission), `yt build` prints the FCPXML path and the steps to import it by hand, and says Resolve does not have the new timeline yet.
+If Resolve can't be clicked (it's closed, playing back, a dialog is open, or the terminal has no Accessibility permission), `yt build` prints the FCPXML path and the steps to import it by hand, and says Resolve does not have the new timeline yet.
+
+## A draft build
+
+`yt build --draft --resolve` is for the rounds before the owner has recorded or approved the voice. Every step still runs: preview, QA, timeline and the Resolve import. Two kinds of check only warn, and each warning starts with `draft:`:
+
+- `honesty`: a first-person line ("I", "my") that the record does not back.
+- `qa`: a voice line that differs from `voice-approved.json` (`voice-approved`).
+
+Everything else stays hard: lint, story, coverage, a spoken number or name the picture lacks, the draft-voice check and privacy.
+
+The timeline is named `<cut name> draft <date> <time>` (a Short's: `<long cut name> short <name> draft <date> <time>`) and its record carries `draft: true`. `yt export check` fails a draft timeline and the packaging check refuses its export, so a draft can never count as final. `--draft` with `--final` is refused.
+
+Use it to show the owner the picture and pacing while the voice is still the stand-in. Never use it for the cut that ships: once the voice is recorded and approved, build without `--draft` and fix what the hard checks say.
 
 ## Once per machine
 
