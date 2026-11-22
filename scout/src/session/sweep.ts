@@ -49,11 +49,15 @@ const WINDOW_NAMES = Object.keys(WINDOWS) as Window[];
 const STALE_RUNNING_MS = 3 * 3600_000;
 /**
  * Wall time per sweep search, its details included. Both windows run at once, so the sweep takes about one window's
- * time. Measured on the first real sweep (docs/how-to/find-an-idea.md).
+ * time. The first real sweep (2026-11-23, 30 searches, cold cache) took 8 minutes: 16 s a search.
  */
-export const SECONDS_PER_SEARCH = 90;
-/** API units per search and window with a cold cache: the 16-search cold pass of about 430 units. */
-const UNITS_PER_SEARCH = 27;
+export const SECONDS_PER_SEARCH = 16;
+/**
+ * API units per search and window with a cold cache, for a channel's first sweep (later ones use the last sweep's
+ * units). The first real sweep spent 2481 units on 60 searches, about 41 each: its wide searches reach more channels
+ * than an idea's narrow ones (27 each in the 16-search cold pass).
+ */
+const UNITS_PER_SEARCH = 41;
 const DAY_MS = 86400_000;
 
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
