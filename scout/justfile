@@ -82,6 +82,11 @@ api-broker:
 find-outliers +queries:
     npx tsx src/index.ts --find-outliers "$@"
 
+# sweep broad searches for this week's and this month's breakouts on channels under 50k (reused 7 days; --fresh sweeps again)
+[positional-arguments]
+sweep *args:
+    npx tsx src/index.ts --sweep "$@"
+
 # link a pitch to the upload it became: planned packaging shows next to the shipped one
 [positional-arguments]
 shipped id video:

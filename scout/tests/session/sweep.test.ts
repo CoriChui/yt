@@ -1,0 +1,162 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { freshDb } from '../helpers.js';
+import { getDb } from '../../src/db.js';
+import { loadIdeaConfig, type IdeaConfig } from '../../src/idea/config.js';
+import type { Sources } from '../../src/config.js';
+import type { FinderRun } from '../../src/idea/sample.js';
+import { importOutliers, packagingOutlier } from '../../src/session/outliers.js';
+import { latestSweep, pickBreakouts, runSweep, sweepBreakouts } from '../../src/session/sweep.js';
+
+const NOW = new Date('2026-11-20T12:00:00Z');
+let dir: string;
+let cfg: IdeaConfig;
+const F = () => cfg.sweep;
+
+const row = (id: string, o: Record<string, unknown> = {}) => ({
+  id, title: `T ${id}`, channel: `C ${id}`, channel_id: `UC${id}`, followers: 20000, view_count: 50000, channelMedian: 5000,
+  score: 10, upload_date: '20261110', duration: 600, queries: ['i made a game in'], ...o,
+});
+
+const sources = (sweepQueries: string[]): Sources => ({
+  discoveryQueries: [], sweepQueries, subreddits: [], feeds: [], hnMinPoints: 100,
+});
+
+/** A stand-in finder: writes the rows given for the config's window into its out folder. */
+function fakeRun(byWindow: Record<string, unknown[] | Error>, calls: string[] = [], extra?: FinderRun): FinderRun {
+  return async (cfgPath, opts) => {
+    const c = JSON.parse(readFileSync(cfgPath, 'utf8')) as { window: string; out: string };
+    calls.push(c.window);
+    if (extra) await extra(cfgPath, opts);
+    const rows = byWindow[c.window];
+    if (rows instanceof Error) throw rows;
+    writeFileSync(join(c.out, 'outliers.json'), JSON.stringify(rows ?? []));
+  };
+}
+
+beforeEach(() => {
+  freshDb();
+  dir = mkdtempSync(join(tmpdir(), 'sweep-'));
+  cfg = { ...loadIdeaConfig(), reportsDir: dir };
+});
+afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+describe('pickBreakouts', () => {
+  it('keeps only rows inside every filter', () => {
+    const rows = [
+      row('ok'),
+      row('old', { upload_date: '20261020' }),
+      row('tiny', { followers: 900 }),
+      row('big', { followers: 60000 }),
+      row('weak', { score: 4.9 }),
+      row('few', { view_count: 9999 }),
+    ];
+    const r = pickBreakouts(rows, F(), NOW);
+    expect(r.kept.map((b) => b.videoId)).toEqual(['ok']);
+    expect(r.kept[0]).toEqual({
+      videoId: 'ok', title: 'T ok', channel: 'C ok', subs: 20000, views: 50000, score: 10, uploadDate: '2026-11-10',
+      queries: ['i made a game in'],
+    });
+  });
+
+  it('drops rows with no date or no subscribers and counts them', () => {
+    const r = pickBreakouts([row('a', { upload_date: null }), row('b', { followers: null }), row('c')], F(), NOW);
+    expect(r.kept.map((b) => b.videoId)).toEqual(['c']);
+    expect(r.dropped).toEqual({ noDate: 1, noSubs: 1 });
+  });
+
+  it('a video found by both windows and two searches is one breakout with both queries', () => {
+    const r = pickBreakouts([row('v', { queries: ['i tried'] }), row('v', { queries: ['in 7 days', 'i tried'] })], F(), NOW);
+    expect(r.kept.length).toBe(1);
+    expect(r.kept[0].queries).toEqual(['i tried', 'in 7 days']);
+  });
+});
+
+describe('runSweep', () => {
+  it('stores breakouts that resolve as o: refs', async () => {
+    const calls: string[] = [];
+    const s = await runSweep(NOW, { run: fakeRun({ week: [row('w1')], month: [row('m1', { score: 20 }), row('x', { followers: 90000 })] }, calls), sources: sources(['i made a game in']), cfg, log: () => {} });
+    expect(calls.sort()).toEqual(['month', 'week']);
+    expect(s.status).toBe('ok');
+    expect(s.kept).toBe(2);
+    expect(s.searches).toBe(2);
+    expect(sweepBreakouts(s.id).map((b) => b.videoId)).toEqual(['m1', 'w1']);
+    expect(packagingOutlier('w1')?.queries).toContain('i made a game in');
+    expect(packagingOutlier('x')).toBeNull();
+    const c = JSON.parse(readFileSync(join(dir, '.sweep', 'week', 'config.json'), 'utf8'));
+    expect(c).toMatchObject({
+      queries: ['i made a game in'], window: 'week', perQuery: 40, minViews: 10000, minDurationSec: 180, maxFollowers: 50000,
+      top: 1000, thumbs: false, baselineExcludesHit: true, cache: join(dir, '.finder-cache'),
+    });
+  });
+
+  it('a later idea import keeps the sweep rows', async () => {
+    const s = await runSweep(NOW, { run: fakeRun({ week: [row('v')], month: [] }), sources: sources(['i made a game in']), cfg, log: () => {} });
+    const before = sweepBreakouts(s.id);
+    importOutliers([row('v', { queries: ['ai game jam'], score: 3 })], 'idea', NOW);
+    expect(sweepBreakouts(s.id)).toEqual(before);
+    expect(packagingOutlier('v')?.queries).toEqual(['i made a game in', 'ai game jam']);
+  });
+
+  it('a sweep younger than reuseDays is reused, --fresh runs again', async () => {
+    const opts = { sources: sources(['i tried']), cfg, log: () => {} };
+    await runSweep(NOW, { ...opts, run: fakeRun({ week: [row('a')], month: [] }) });
+    const calls: string[] = [];
+    const lines: string[] = [];
+    const later = new Date(NOW.getTime() + 2 * 86400_000);
+    const again = await runSweep(later, { ...opts, run: fakeRun({ week: [], month: [] }, calls), log: (l) => lines.push(l) });
+    expect(calls.length).toBe(0);
+    expect(again.kept).toBe(1);
+    expect(lines.join('\n')).toContain('--fresh to sweep again');
+    await runSweep(later, { ...opts, fresh: true, run: fakeRun({ week: [row('b')], month: [] }, calls) });
+    expect(calls.length).toBe(2);
+  });
+
+  it('a stale running row does not block', async () => {
+    getDb().prepare(`INSERT INTO sweeps (started_at, status, reason, units, searches, kept) VALUES (?, 'running', '', 0, 0, 0)`)
+      .run(new Date(NOW.getTime() - 4 * 3600_000).toISOString());
+    const s = latestSweep(NOW);
+    expect(s?.status).toBe('failed');
+    expect(s?.reason).toBe('did not finish');
+    const calls: string[] = [];
+    await runSweep(NOW, { run: fakeRun({ week: [], month: [row('a')] }, calls), sources: sources(['i tried']), cfg, log: () => {} });
+    expect(calls.length).toBe(2);
+  });
+
+  it('a failed window makes the sweep partial with the reason', async () => {
+    const s = await runSweep(NOW, { run: fakeRun({ week: new Error('outlier finder exited with code 1'), month: [row('a')] }), sources: sources(['i tried']), cfg, log: () => {} });
+    expect(s.status).toBe('partial');
+    expect(s.reason).toContain('week search failed');
+    expect(s.kept).toBe(1);
+  });
+
+  it('both windows failing makes the sweep failed', async () => {
+    const err = new Error('outlier finder exited with code 1');
+    const s = await runSweep(NOW, { run: fakeRun({ week: err, month: err }), sources: sources(['i tried']), cfg, log: () => {} });
+    expect(s.status).toBe('failed');
+  });
+
+  it('budget refusals make the sweep partial', async () => {
+    const bump: FinderRun = async (_p, opts) => {
+      if (opts?.stats) opts.stats.refused.budget = (opts.stats.refused.budget ?? 0) + 3;
+      expect(opts?.reserve).toBeGreaterThan(0);
+    };
+    const s = await runSweep(NOW, { run: fakeRun({ week: [row('a')], month: [] }, [], bump), sources: sources(['i tried']), cfg, log: () => {} });
+    expect(s.status).toBe('partial');
+    expect(s.reason).toContain('API calls refused: budget');
+  });
+
+  it('hits with no date or subscribers make the sweep partial and say how many', async () => {
+    const s = await runSweep(NOW, { run: fakeRun({ week: [row('a'), row('b', { upload_date: null })], month: [] }), sources: sources(['i tried']), cfg, log: () => {} });
+    expect(s.status).toBe('partial');
+    expect(s.reason).toContain('1 hits had no date, 0 no subscriber count');
+  });
+
+  it('no sweepQueries fails with the file path', async () => {
+    await expect(runSweep(NOW, { run: fakeRun({}), sources: sources([]), sourcesFile: '/x/sources.yaml', cfg, log: () => {} }))
+      .rejects.toThrow('no sweepQueries in /x/sources.yaml');
+    expect(getDb().prepare(`SELECT COUNT(*) AS n FROM sweeps WHERE status = 'ok'`).get()).toEqual({ n: 0 });
+  });
+});

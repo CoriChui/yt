@@ -1,0 +1,256 @@
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { configFile } from '../channel.js';
+import { loadSources, type Sources } from '../config.js';
+import { getDb } from '../db.js';
+import { loadIdeaConfig, type IdeaConfig } from '../idea/config.js';
+import { gatherReserve } from '../idea/run.js';
+import { runFoundationFinder, type FinderRun } from '../idea/sample.js';
+import { unitsUsedToday } from '../yt/api.js';
+import type { ApiStats } from '../yt/broker.js';
+import { WINDOWS } from '../../../tools/outliers/lib/windows.mjs';
+import { importOutliers } from './outliers.js';
+
+/**
+ * `yt scout sweep`: the channel's broad sweep searches, each run for this week's and this month's uploads, keep the
+ * videos that did far better than their channel's usual views on channels under the sweep's size cap. They are stored
+ * as packaging outliers (citable as `o:<id>`) and as the sweep's own breakouts, which the pack shows first.
+ */
+
+export type SweepStatus = 'running' | 'ok' | 'partial' | 'failed';
+
+export interface Sweep {
+  id: number;
+  startedAt: string;
+  finishedAt: string | null;
+  status: SweepStatus;
+  reason: string;
+  units: number;
+  searches: number;
+  kept: number;
+}
+
+export interface Breakout {
+  videoId: string;
+  title: string;
+  channel: string;
+  subs: number;
+  views: number;
+  score: number;
+  uploadDate: string;
+  queries: string[];
+}
+
+type Filters = IdeaConfig['sweep'];
+type Window = keyof typeof WINDOWS;
+const WINDOW_NAMES = Object.keys(WINDOWS) as Window[];
+
+/** A running row older than this was left by a crashed run: it counts as failed and never blocks a new sweep. */
+const STALE_RUNNING_MS = 3 * 3600_000;
+/**
+ * Wall time per sweep search, its details included. Both windows run at once, so the sweep takes about one window's
+ * time. Measured on the first real sweep (docs/how-to/find-an-idea.md).
+ */
+export const SECONDS_PER_SEARCH = 90;
+/** API units per search and window with a cold cache: the 16-search cold pass of about 430 units. */
+const UNITS_PER_SEARCH = 27;
+const DAY_MS = 86400_000;
+
+const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+const str = (v: unknown): string => (typeof v === 'string' ? v : '');
+const isoDate = (d: string): string | null => (/^\d{8}$/.test(d) ? `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}` : null);
+
+/** Merges rows by video id (one video found by several searches or both windows), then keeps the ones inside every filter. */
+export function pickBreakouts(rows: unknown[], f: Filters, now: Date): { kept: Breakout[]; dropped: { noDate: number; noSubs: number } } {
+  const byId = new Map<string, Record<string, unknown>>();
+  for (const raw of rows) {
+    const r = (raw ?? {}) as Record<string, unknown>;
+    const id = str(r.id);
+    if (!id) continue;
+    const queries = Array.isArray(r.queries) ? r.queries.map(str).filter(Boolean) : [];
+    const old = byId.get(id);
+    if (!old) byId.set(id, { ...r, queries });
+    else old.queries = [...new Set([...(old.queries as string[]), ...queries])];
+  }
+  const kept: Breakout[] = [];
+  const dropped = { noDate: 0, noSubs: 0 };
+  for (const r of byId.values()) {
+    const uploadDate = isoDate(str(r.upload_date));
+    const subs = num(r.followers);
+    if (!uploadDate) {
+      dropped.noDate++;
+      continue;
+    }
+    if (!subs) {
+      dropped.noSubs++;
+      continue;
+    }
+    const views = num(r.view_count) ?? 0;
+    const score = num(r.score) ?? 0;
+    const age = (now.getTime() - Date.parse(`${uploadDate}T00:00:00Z`)) / DAY_MS;
+    if (age > f.maxAgeDays || subs < f.minSubs || subs > f.maxSubs || score < f.minScore || views < f.minViews) continue;
+    kept.push({ videoId: str(r.id), title: str(r.title), channel: str(r.channel), subs, views, score, uploadDate, queries: r.queries as string[] });
+  }
+  return { kept: kept.sort((a, b) => b.score - a.score || b.views - a.views), dropped };
+}
+
+interface SweepRow {
+  id: number; started_at: string; finished_at: string | null; status: SweepStatus; reason: string | null;
+  units: number | null; searches: number | null; kept: number | null;
+}
+
+const toSweep = (r: SweepRow, now: Date): Sweep => {
+  const stale = r.status === 'running' && now.getTime() - Date.parse(r.started_at) > STALE_RUNNING_MS;
+  return {
+    id: r.id, startedAt: r.started_at, finishedAt: r.finished_at, status: stale ? 'failed' : r.status,
+    reason: stale ? 'did not finish' : (r.reason ?? ''), units: r.units ?? 0, searches: r.searches ?? 0, kept: r.kept ?? 0,
+  };
+};
+
+/** The newest sweep. A running row older than 3 hours is reported as failed ("did not finish"). */
+export function latestSweep(now: Date): Sweep | null {
+  const r = getDb().prepare('SELECT * FROM sweeps ORDER BY id DESC LIMIT 1').get() as SweepRow | undefined;
+  return r ? toSweep(r, now) : null;
+}
+
+/** One sweep's breakouts, best score first. */
+export function sweepBreakouts(id: number): Breakout[] {
+  const rows = getDb().prepare('SELECT * FROM sweep_breakouts WHERE sweep_id = ? ORDER BY score DESC, views DESC').all(id) as Array<{
+    video_id: string; title: string; channel: string; subs: number; views: number; score: number; upload_date: string; queries: string;
+  }>;
+  return rows.map((r) => ({
+    videoId: r.video_id, title: r.title, channel: r.channel, subs: r.subs, views: r.views, score: r.score,
+    uploadDate: r.upload_date, queries: JSON.parse(r.queries) as string[],
+  }));
+}
+
+const ageText = (ms: number): string => {
+  const h = Math.floor(ms / 3600_000);
+  return h < 48 ? `${h} h` : `${Math.floor(h / 24)} days`;
+};
+
+/** Each window's own finder config: recent uploads only, every hit kept so the filters here decide. */
+export function sweepConfig(queries: string[], window: Window, out: string, cache: string, f: Filters): Record<string, unknown> {
+  return {
+    queries, out, cache, window, perQuery: 40, minViews: f.minViews, minDurationSec: 180, maxFollowers: f.maxSubs, top: 1000,
+    thumbs: false, baselineExcludesHit: true,
+  };
+}
+
+interface WindowResult {
+  window: Window;
+  rows: unknown[];
+  error?: string;
+  problems?: { failed: number; reason: string };
+}
+
+async function runWindow(window: Window, queries: string[], cfg: IdeaConfig, run: FinderRun, stats: ApiStats): Promise<WindowResult> {
+  const out = join(cfg.reportsDir, '.sweep', window);
+  mkdirSync(out, { recursive: true });
+  const result = join(out, 'outliers.json');
+  const problemsFile = join(out, 'detail-problems.json');
+  // a failed run must not count what an earlier run left behind
+  rmSync(result, { force: true });
+  rmSync(problemsFile, { force: true });
+  const file = join(out, 'config.json');
+  writeFileSync(file, `${JSON.stringify(sweepConfig(queries, window, out, join(cfg.reportsDir, '.finder-cache'), cfg.sweep), null, 2)}\n`);
+  try {
+    await run(file, { reserve: gatherReserve(), stats });
+    const rows = JSON.parse(readFileSync(result, 'utf8')) as unknown;
+    if (!Array.isArray(rows)) throw new Error('the finder wrote no list of videos');
+    let problems: WindowResult['problems'];
+    if (existsSync(problemsFile)) {
+      const p = JSON.parse(readFileSync(problemsFile, 'utf8')) as { failed?: unknown; reason?: unknown };
+      problems = { failed: num(p.failed) ?? 0, reason: str(p.reason) || 'no reason given' };
+    }
+    return { window, rows, problems };
+  } catch (e) {
+    return { window, rows: [], error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/** Closes the sweep's row; it ends no earlier than it started, so a run given a later `now` still reads in order. */
+function finish(id: number, started: Date, searches: number, s: Pick<Sweep, 'status' | 'reason' | 'units' | 'kept'>): Sweep {
+  const end = new Date(Math.max(Date.now(), started.getTime())).toISOString();
+  getDb().prepare('UPDATE sweeps SET finished_at = ?, status = ?, reason = ?, units = ?, kept = ? WHERE id = ?')
+    .run(end, s.status, s.reason, s.units, s.kept, id);
+  return { id, startedAt: started.toISOString(), finishedAt: end, searches, ...s };
+}
+
+export async function runSweep(
+  now: Date,
+  o: { fresh?: boolean; run?: FinderRun; sources?: Sources; sourcesFile?: string; cfg?: IdeaConfig; log?: (l: string) => void } = {},
+): Promise<Sweep> {
+  const log = o.log ?? ((l: string) => console.error(l));
+  const cfg = o.cfg ?? loadIdeaConfig();
+  const f = cfg.sweep;
+  const last = latestSweep(now);
+  if (!o.fresh && last && (last.status === 'ok' || last.status === 'partial')) {
+    const age = now.getTime() - Date.parse(last.startedAt);
+    if (age < f.reuseDays * DAY_MS) {
+      log(`sweep from ${last.startedAt.slice(0, 10)}, ${ageText(age)} old, ${last.kept} breakouts; --fresh to sweep again`);
+      return last;
+    }
+  }
+  const sourcesFile = o.sourcesFile ?? configFile('sources');
+  const queries = (o.sources ?? loadSources(sourcesFile)).sweepQueries;
+  if (!queries.length) throw new Error(`no sweepQueries in ${sourcesFile}`);
+
+  const searches = queries.length * WINDOW_NAMES.length;
+  const lastUnits = last && last.status !== 'running' && last.units > 0 ? last.units : 0;
+  const units = lastUnits || searches * UNITS_PER_SEARCH;
+  const minutes = Math.ceil((queries.length * SECONDS_PER_SEARCH) / 60);
+  log(`${queries.length} searches x ${WINDOW_NAMES.length} windows, about ${minutes} min and up to ${units} API units; ${gatherReserve()} units kept back for idea-gather`);
+
+  const id = Number(
+    getDb().prepare(`INSERT INTO sweeps (started_at, status, reason, units, searches, kept) VALUES (?, 'running', '', 0, ?, 0)`)
+      .run(now.toISOString(), searches).lastInsertRowid,
+  );
+  // quota_log is kept by the real day, so the units are measured in real time like the gather's
+  const unitsBefore = unitsUsedToday(new Date());
+  const spent = () => Math.max(0, unitsUsedToday(new Date()) - unitsBefore);
+  try {
+    const stats: ApiStats = { calls: 0, refused: {} };
+    const run = o.run ?? runFoundationFinder;
+    const results = await Promise.all(WINDOW_NAMES.map((w) => runWindow(w, queries, cfg, run, stats)));
+    const rows = results.flatMap((r) => r.rows);
+    const { kept, dropped } = pickBreakouts(rows, f, now);
+
+    const ins = getDb().prepare(
+      `INSERT INTO sweep_breakouts (sweep_id, video_id, title, channel, subs, views, score, upload_date, queries)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    );
+    getDb().transaction(() => {
+      for (const b of kept) ins.run(id, b.videoId, b.title, b.channel, b.subs, b.views, b.score, b.uploadDate, JSON.stringify(b.queries));
+    })();
+    // the kept rows only, each with every query that found it, so a pitch's own sweep search backs its o: ref
+    const byId = new Map(kept.map((b) => [b.videoId, b]));
+    const forImport = new Map<string, Record<string, unknown>>();
+    for (const raw of rows) {
+      const r = (raw ?? {}) as Record<string, unknown>;
+      const b = byId.get(str(r.id));
+      if (b && !forImport.has(b.videoId)) forImport.set(b.videoId, { ...r, queries: b.queries });
+    }
+    importOutliers([...forImport.values()], 'sweep', now);
+
+    const causes: string[] = [];
+    for (const r of results) if (r.error) causes.push(`${r.window} search failed: ${r.error}`);
+    for (const why of ['budget', 'quota'] as const) {
+      const n = stats.refused[why] ?? 0;
+      if (n) causes.push(`${n} API calls refused: ${why}`);
+    }
+    const problems = results.filter((r) => r.problems?.failed);
+    if (problems.length) {
+      causes.push(`no details for ${problems.reduce((a, r) => a + r.problems!.failed, 0)} videos: ${problems.map((r) => r.problems!.reason).join('; ')}`);
+    }
+    if (dropped.noDate || dropped.noSubs) causes.push(`${dropped.noDate} hits had no date, ${dropped.noSubs} no subscriber count`);
+
+    const allFailed = results.every((r) => r.error);
+    const nothing = !allFailed && rows.length === 0;
+    if (nothing) causes.push('the finder found no videos (yt-dlp offline or blocked?)');
+    const status: SweepStatus = allFailed || nothing ? 'failed' : causes.length ? 'partial' : 'ok';
+    return finish(id, now, searches, { status, reason: causes.join('; '), units: spent(), kept: kept.length });
+  } catch (e) {
+    return finish(id, now, searches, { status: 'failed', reason: e instanceof Error ? e.message : String(e), units: spent(), kept: 0 });
+  }
+}
