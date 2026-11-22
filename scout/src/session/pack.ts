@@ -1,7 +1,7 @@
 import { config } from '../config.js';
 import { getDb, getState } from '../db.js';
 import { ownAnalytics } from '../yt/analytics.js';
-import { localDate, localHourMinute, utcOffset } from '../time.js';
+import { localDate, localDateTime, utcOffset } from '../time.js';
 import { projectUnitsToday } from '../yt/api.js';
 import { currentOutliers } from '../yt/watchlist.js';
 import { channelsWorthAdding } from '../yt/discovery.js';
@@ -82,8 +82,7 @@ function wikipediaNote(): string {
 }
 
 function header(now: Date): string[] {
-  const { h, m } = localHourMinute(now, config.tz);
-  const time = `${localDate(now, config.tz)} ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+  const time = localDateTime(now, config.tz);
   const db = getDb();
   const last = db.prepare('SELECT MAX(at) at FROM runs').get() as { at: string | null };
   let collectors = 'collectors: no pass yet';
@@ -121,7 +120,11 @@ function sweepReuseDays(): number {
 function breakoutLines(now: Date): string[] {
   const days = sweepReuseDays();
   const s = latestSweep(now);
-  if (!s || s.status === 'running' || now.getTime() - Date.parse(s.startedAt) > days * DAY) {
+  // a running sweep has stored nothing yet; one left over 3 hours comes back from latestSweep as failed
+  if (s?.status === 'running') {
+    return [`sweep running since ${localDateTime(new Date(s.startedAt), config.tz)}; wait for it to exit, then run yt scout --channel ${activeChannel().id} pack`];
+  }
+  if (!s || now.getTime() - Date.parse(s.startedAt) > days * DAY) {
     return [`no sweep in the last ${days} days (run yt scout --channel ${activeChannel().id} sweep)`];
   }
   const status = `sweep ${localDate(new Date(s.startedAt), config.tz)}, ${s.status}, ${s.kept} breakouts${s.reason ? `, ${oneLine(s.reason, 200)}` : ''}`;

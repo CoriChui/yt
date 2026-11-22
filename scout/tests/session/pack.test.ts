@@ -22,6 +22,7 @@ import { recordRun } from '../../src/out/health.js';
 import { buildPack, oneLine } from '../../src/session/pack.js';
 import { importOutliers } from '../../src/session/outliers.js';
 import { activeChannel } from '../../src/channel.js';
+import { localDateTime } from '../../src/time.js';
 import type { Pitch } from '../../src/pitch/types.js';
 
 const NOW = new Date('2026-11-06T12:00:00Z');
@@ -258,6 +259,22 @@ describe('the sweep section', () => {
     sweep('ok', '', new Date(NOW.getTime() - 9 * 86400_000));
     const s = section(buildPack(NOW), 'Breakouts on channels under 50k');
     expect(s).toContain(`no sweep in the last 7 days (run yt scout --channel ${activeChannel().id} sweep)`);
+  });
+
+  it('a running sweep says so, with its start and the command to run once it exits', () => {
+    const started = new Date(NOW.getTime() - 3600_000);
+    sweep('running', '', started);
+    const s = section(buildPack(NOW), 'Breakouts on channels under 50k');
+    const id = activeChannel().id;
+    expect(s).toContain(`sweep running since ${localDateTime(started, config.tz)}; wait for it to exit, then run yt scout --channel ${id} pack`);
+    expect(s).not.toContain('no sweep in the last');
+  });
+
+  it('a running sweep left over 3 hours ago shows as failed, not as running', () => {
+    sweep('running', '', new Date(NOW.getTime() - 4 * 3600_000));
+    const s = section(buildPack(NOW), 'Breakouts on channels under 50k');
+    expect(s).toContain('failed');
+    expect(s).not.toContain('sweep running since');
   });
 
   it('a partial sweep shows its reason in the status line', () => {
