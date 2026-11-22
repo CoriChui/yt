@@ -141,6 +141,19 @@ describe('gatherIdea', () => {
     ];
     expect((await gatherIdea(idea(), { now: NOW, cfg, ...stubs, made, log: () => {} })).madeChecked).toBe(2);
   });
+  it('tags the finder and made-it calls with one source per gather run, so the sweep reserve can count each run', async () => {
+    const seen: Array<string | undefined> = [];
+    const run = async (p: string, opts?: { source?: string }) => { seen.push(opts?.source); await finder(p); };
+    const made = async (_t: string, _n: Date, source?: string) => { seen.push(source); return []; };
+    await gatherIdea(idea(), { now: NOW, cfg, ...stubs, run, made, log: () => {} });
+    await gatherIdea(idea(), { now: NOW, cfg, ...stubs, run, made, log: () => {} });
+    expect(seen).toHaveLength(4);
+    expect(seen[0]).toMatch(/^gather:/);
+    expect(seen[1]).toBe(seen[0]);
+    expect(seen[2]).toMatch(/^gather:/);
+    expect(seen[2]).not.toBe(seen[0]);
+    expect(seen[3]).toBe(seen[2]);
+  });
   it('an empty suggestion list is not known, not zero', async () => {
     const e = await gatherIdea(idea(), { now: NOW, cfg, ...stubs, suggest: async () => [], log: () => {} });
     expect(e.suggestions).toBeNull();

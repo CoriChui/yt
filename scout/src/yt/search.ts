@@ -28,6 +28,8 @@ export interface SearchOpts {
   /** Only videos uploaded within the window, most viewed first. Without it the order is YouTube's relevance. */
   window?: Window;
   now?: Date;
+  /** Tags the API calls in quota_log, so a run can count its own units. */
+  source?: string;
 }
 
 export interface SearchDeps {
@@ -81,12 +83,12 @@ interface VideoItem {
 }
 
 /** Fills channel, date and views from videos.list (1 unit per 50). A refusal for budget or quota leaves the hits as they were. */
-async function fill(hits: SearchHit[]): Promise<void> {
+async function fill(hits: SearchHit[], source?: string): Promise<void> {
   for (let i = 0; i < hits.length; i += 50) {
     const batch = hits.slice(i, i + 50);
     let items: VideoItem[] = [];
     try {
-      items = (await ytGet<{ items?: VideoItem[] }>('videos', { part: 'snippet,statistics', id: batch.map((h) => h.id).join(',') })).items ?? [];
+      items = (await ytGet<{ items?: VideoItem[] }>('videos', { part: 'snippet,statistics', id: batch.map((h) => h.id).join(',') }, { source })).items ?? [];
     } catch (e) {
       if (e instanceof BudgetExceededError || e instanceof QuotaExceededError) return;
       throw e;
@@ -110,7 +112,7 @@ async function apiHits(q: string, opts: SearchOpts, now: Date): Promise<SearchHi
     params.order = 'viewCount';
     params.publishedAfter = new Date(now.getTime() - opts.window.days * 86400_000).toISOString();
   }
-  const data = await ytGet<{ items?: Array<{ id?: { videoId?: string } }> }>('search', params);
+  const data = await ytGet<{ items?: Array<{ id?: { videoId?: string } }> }>('search', params, { source: opts.source });
   return (data.items ?? [])
     .map((i) => i.id?.videoId)
     .filter((id): id is string => Boolean(id))
@@ -125,7 +127,7 @@ export async function searchVideos(q: string, opts: SearchOpts, deps: SearchDeps
   else if (dlp.refused) hits = await apiHits(q, opts, now);
   else return [];
   if (!hits.length) return [];
-  await fill(hits);
+  await fill(hits, opts.source);
   if (opts.window) {
     const from = now.getTime() - opts.window.days * 86400_000;
     hits = hits.filter((h) => h.publishedAt === null || new Date(h.publishedAt).getTime() >= from);

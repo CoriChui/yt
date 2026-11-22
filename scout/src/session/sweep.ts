@@ -120,14 +120,14 @@ const toSweep = (r: SweepRow, now: Date): Sweep => {
 const RESERVE_FLOOR = 430;
 
 /**
- * Units the sweep leaves for the rest of the scout: the most any one Pacific day of the last 30 spent outside the sweep
- * (gathers, collects, pack refreshes), and never less than one cold idea-gather. quota_log is kept in real time.
+ * Units the sweep leaves for one idea-gather: the most any single gather run spent in the last 30 Pacific days, and never
+ * less than one cold gather. Each gather tags its calls 'gather:<run id>' in quota_log; untagged rows do not count.
  */
 export function sweepReserve(now = new Date()): number {
   const since = pacificDay(new Date(now.getTime() - 29 * DAY_MS));
   const r = getDb().prepare(
     `SELECT COALESCE(MAX(u), 0) AS u FROM (SELECT SUM(units) AS u FROM quota_log
-     WHERE pacific_day >= ? AND (source IS NULL OR source != 'sweep') GROUP BY pacific_day)`,
+     WHERE pacific_day >= ? AND source LIKE 'gather:%' GROUP BY source)`,
   ).get(since) as { u: number };
   return Math.max(RESERVE_FLOOR, r.u);
 }

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { activeChannel } from '../channel.js';
@@ -63,7 +64,8 @@ export interface GatherOptions {
   now: Date;
   cheap?: boolean;
   run?: FinderRun;
-  made?: (topic: string, now: Date) => Promise<RecentVideo[]>;
+  /** The made-it search. `source` is this gather run's quota_log tag. */
+  made?: (topic: string, now: Date, source?: string) => Promise<RecentVideo[]>;
   suggest?: (topic: string, now: Date) => Promise<string[]>;
   cfg?: IdeaConfig;
   log?: (line: string) => void;
@@ -100,7 +102,9 @@ export async function gatherIdea(idea: IdeaInput, o: GatherOptions): Promise<Evi
   const topicTerms = ideaTerms(idea.topic, cfg);
 
   log('searching: the outlier finder, every result');
-  const sample = await runSample(idea.searches, dir, o.now, o.run, join(cfg.reportsDir, '.finder-cache'));
+  // every API call of this run carries one tag, so the sweep can keep back what a single gather spends
+  const source = `gather:${idea.slug}:${randomUUID().slice(0, 8)}`;
+  const sample = await runSample(idea.searches, dir, o.now, o.run, join(cfg.reportsDir, '.finder-cache'), source);
   if (sample.error) failures.sample = sample.error;
   log(`  ${sample.videos.length} videos`);
 
@@ -131,7 +135,7 @@ export async function gatherIdea(idea: IdeaInput, o: GatherOptions): Promise<Evi
     log('who made it in the last 30 days');
     try {
       // the 50 most viewed recent videos on the topic (one search costs the same for 5 or 50); only the ones about this idea count
-      const recent = await (o.made ?? ((t, now) => searchRecent(t, now, 50)))(idea.topic, o.now);
+      const recent = await (o.made ?? ((t, now, src) => searchRecent(t, now, 50, src)))(idea.topic, o.now, source);
       madeChecked = recent.length;
       made = recent.filter((m) => aboutMade(terms, topicTerms, m.title));
     } catch (e) {

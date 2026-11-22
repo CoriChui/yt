@@ -85,6 +85,7 @@ export async function runSample(
   now: Date,
   run: FinderRun = runFoundationFinder,
   cache?: string,
+  source?: string,
 ): Promise<{ videos: NicheVideo[]; error?: string }> {
   const out = join(dir, 'finder');
   mkdirSync(out, { recursive: true });
@@ -93,7 +94,7 @@ export async function runSample(
   const cfg = join(out, 'config.json');
   writeFileSync(cfg, `${JSON.stringify(sampleConfig(queries, out, cache), null, 2)}\n`);
   try {
-    await run(cfg);
+    await run(cfg, source ? { source } : undefined);
     const rows = JSON.parse(readFileSync(result, 'utf8')) as unknown;
     if (!Array.isArray(rows)) throw new Error('the finder wrote no list of videos');
     // the finder writes an empty list when yt-dlp cannot reach YouTube: that is a failure, not an empty niche

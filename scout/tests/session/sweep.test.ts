@@ -274,21 +274,30 @@ describe('sweepReserve', () => {
     getDb().prepare('INSERT INTO quota_log (at, pacific_day, method, units, source) VALUES (?, ?, ?, ?, ?)')
       .run(`${day}T20:00:00Z`, day, 'videos', units, source);
 
-  it('is 430 with nothing logged, and when no day went over 430', () => {
+  it('is 430 with nothing logged, and when no gather run went over 430', () => {
     expect(sweepReserve(at)).toBe(430);
-    log('2026-11-19', 200, null);
+    log('2026-11-19', 200, 'gather:a');
     expect(sweepReserve(at)).toBe(430);
   });
 
-  it('is the largest day of non-sweep units in the last 30 Pacific days', () => {
-    log('2026-11-19', 400, null);
-    log('2026-11-19', 300, null);
-    log('2026-11-18', 900, null);
+  it('is the most units one gather run spent in the last 30 days; untagged and sweep rows never count', () => {
+    log('2026-11-18', 4988, null); // a heavy untagged test day
     log('2026-11-18', 5000, 'sweep');
-    log('2026-10-21', 600, null); // the 30th day back counts
-    log('2026-10-20', 9000, null); // the 31st does not
-    expect(sweepReserve(at)).toBe(900);
-    log('2026-11-20', 950, 'other');
-    expect(sweepReserve(at)).toBe(950);
+    log('2026-11-19', 120, 'gather:a');
+    log('2026-11-19', 80, 'gather:a');
+    log('2026-11-19', 350, 'gather:b');
+    expect(sweepReserve(at)).toBe(430);
+    getDb().prepare("UPDATE quota_log SET units = 600 WHERE source = 'gather:b'").run();
+    expect(sweepReserve(at)).toBe(600);
+    getDb().prepare("UPDATE quota_log SET units = 350 WHERE source = 'gather:b'").run();
+    log('2026-11-20', 400, 'gather:a'); // the same run, still going: 600 in all
+    expect(sweepReserve(at)).toBe(600);
+  });
+
+  it('forgets gather runs older than 30 Pacific days', () => {
+    log('2026-10-22', 700, 'gather:old'); // today and the 29 days before it count
+    expect(sweepReserve(at)).toBe(700);
+    getDb().prepare("UPDATE quota_log SET pacific_day = '2026-10-21' WHERE source = 'gather:old'").run();
+    expect(sweepReserve(at)).toBe(430);
   });
 });

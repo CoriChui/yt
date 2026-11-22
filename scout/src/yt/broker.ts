@@ -8,7 +8,7 @@ import { BudgetExceededError, QuotaExceededError, SEARCH_RESERVE, UNIT_COST, YtH
  * to quota_log like any other. Search costs 100 units and stays on yt-dlp, so it is refused unless the broker was
  * started for a hand run (`just api-broker`, allowSearch), where it is the fallback for a search yt-dlp was refused.
  * ytGet keeps SEARCH_RESERVE units back, so a search can never spend the day's last cheap calls. A `reserve` keeps that many
- * more units back (the sweep keeps the largest day the rest of the scout spent lately), so a long run cannot leave the next
+ * more units back (the sweep keeps what the costliest recent idea-gather run spent), so a long run cannot leave the next
  * gather without budget.
  */
 
