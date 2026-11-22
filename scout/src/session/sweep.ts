@@ -1,18 +1,19 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { configFile } from '../channel.js';
-import { loadSources, type Sources } from '../config.js';
+import { config, loadSources, type Sources } from '../config.js';
 import { getDb } from '../db.js';
 import { loadIdeaConfig, type IdeaConfig } from '../idea/config.js';
 import { gatherReserve } from '../idea/run.js';
 import { runFoundationFinder, type FinderRun } from '../idea/sample.js';
+import { localDateTime } from '../time.js';
 import { unitsUsedToday } from '../yt/api.js';
 import type { ApiStats } from '../yt/broker.js';
 import { WINDOWS } from '../../../tools/outliers/lib/windows.mjs';
 import { importOutliers } from './outliers.js';
 
 /**
- * `yt scout sweep`: the channel's broad sweep searches, each run for this week's and this month's uploads, keep the
+ * `yt scout sweep`: the channel's broad sweep searches, each run for this month's and then this week's uploads, keep the
  * videos that did far better than their channel's usual views on channels under the sweep's size cap. They are stored
  * as packaging outliers (citable as `o:<id>`) and as the sweep's own breakouts, which the pack shows first.
  */
@@ -43,19 +44,23 @@ export interface Breakout {
 
 type Filters = IdeaConfig['sweep'];
 type Window = keyof typeof WINDOWS;
-const WINDOW_NAMES = Object.keys(WINDOWS) as Window[];
+/** One after the other, month first: the week's channels are mostly in the month's results, so it reuses their cache. */
+const WINDOW_NAMES: Window[] = ['month', 'week'];
 
 /** A running row older than this was left by a crashed run: it counts as failed and never blocks a new sweep. */
 const STALE_RUNNING_MS = 3 * 3600_000;
 /**
- * Wall time per sweep search, its details included. Both windows run at once, so the sweep takes about one window's
- * time. The first real sweep (2026-11-23, 30 searches, cold cache) took 8 minutes: 16 s a search.
+ * Wall time per search and window, its details included. The windows run one after the other, so every search of both
+ * counts. The first real sweep (2026-11-23, 30 searches, cold cache) ran both windows at once and took 8 minutes, so each
+ * window took about 16 s a search. Run in turn, the week reuses the month's channel cache and takes less, so this is an
+ * upper bound.
  */
 export const SECONDS_PER_SEARCH = 16;
 /**
  * API units per search and window with a cold cache, for a channel's first sweep (later ones use the last sweep's
  * units). The first real sweep spent 2481 units on 60 searches, about 41 each: its wide searches reach more channels
- * than an idea's narrow ones (27 each in the 16-search cold pass).
+ * than an idea's narrow ones (27 each in the 16-search cold pass). Both windows then fetched the same channels at once;
+ * run in turn the week reuses the month's, so 41 is now an upper bound.
  */
 const UNITS_PER_SEARCH = 41;
 const DAY_MS = 86400_000;
@@ -110,6 +115,16 @@ const toSweep = (r: SweepRow, now: Date): Sweep => {
     reason: stale ? 'did not finish' : (r.reason ?? ''), units: r.units ?? 0, searches: r.searches ?? 0, kept: r.kept ?? 0,
   };
 };
+
+/** The newest running sweep younger than 3 hours, if any: it blocks a new one. */
+function runningSweep(now: Date): Sweep | null {
+  const r = getDb().prepare(`SELECT * FROM sweeps WHERE status = 'running' ORDER BY id DESC LIMIT 1`).get() as SweepRow | undefined;
+  const s = r ? toSweep(r, now) : null;
+  return s?.status === 'running' ? s : null;
+}
+
+const runningError = (s: Sweep) =>
+  new Error(`a sweep is running since ${localDateTime(new Date(s.startedAt), config.tz)}; wait for it to exit (one that started over 3 h ago counts as failed)`);
 
 /** The newest sweep. A running row older than 3 hours is reported as failed ("did not finish"). */
 export function latestSweep(now: Date): Sweep | null {
@@ -201,6 +216,9 @@ export async function runSweep(
   const log = o.log ?? ((l: string) => console.error(l));
   const cfg = o.cfg ?? loadIdeaConfig();
   const f = cfg.sweep;
+  // --fresh does not get past a running sweep: two at once would fetch the same channels twice
+  const running = runningSweep(now);
+  if (running) throw runningError(running);
   const last = latestSweep(now);
   if (!o.fresh && last && (last.status === 'ok' || last.status === 'partial')) {
     const age = now.getTime() - Date.parse(last.startedAt);
@@ -216,13 +234,18 @@ export async function runSweep(
   const searches = queries.length * WINDOW_NAMES.length;
   const lastUnits = last && last.status !== 'running' && last.units > 0 ? last.units : 0;
   const units = lastUnits || searches * UNITS_PER_SEARCH;
-  const minutes = Math.ceil((queries.length * SECONDS_PER_SEARCH) / 60);
+  const minutes = Math.ceil((searches * SECONDS_PER_SEARCH) / 60);
   log(`${queries.length} searches x ${WINDOW_NAMES.length} windows, about ${minutes} min and up to ${units} API units; ${gatherReserve()} units kept back for idea-gather`);
 
-  const id = Number(
-    getDb().prepare(`INSERT INTO sweeps (started_at, status, reason, units, searches, kept) VALUES (?, 'running', '', 0, ?, 0)`)
-      .run(now.toISOString(), searches).lastInsertRowid,
-  );
+  // checked again under a write lock, so two sweeps started at the same moment cannot both get a row
+  const id = getDb().transaction(() => {
+    const other = runningSweep(now);
+    if (other) throw runningError(other);
+    return Number(
+      getDb().prepare(`INSERT INTO sweeps (started_at, status, reason, units, searches, kept) VALUES (?, 'running', '', 0, ?, 0)`)
+        .run(now.toISOString(), searches).lastInsertRowid,
+    );
+  }).immediate();
   // the finder's cache files carry real times, so --fresh counts from the real start
   const freshSince = o.fresh ? new Date().toISOString() : undefined;
   // quota_log is kept by the real day, so the units are measured in real time like the gather's
@@ -231,7 +254,8 @@ export async function runSweep(
   try {
     const stats: ApiStats = { calls: 0, refused: {} };
     const run = o.run ?? runFoundationFinder;
-    const results = await Promise.all(WINDOW_NAMES.map((w) => runWindow(w, queries, cfg, run, stats, freshSince)));
+    const results: WindowResult[] = [];
+    for (const w of WINDOW_NAMES) results.push(await runWindow(w, queries, cfg, run, stats, freshSince));
     const rows = results.flatMap((r) => r.rows);
     const { kept, dropped } = pickBreakouts(rows, f, now);
 

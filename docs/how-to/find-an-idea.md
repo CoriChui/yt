@@ -67,7 +67,7 @@ It is a range, not a promise. Search results favour videos that did well, so the
 
 `yt scout --channel <id> sweep` looks for formats that are winning for small channels right now, with or without AI. `/yt:idea` starts it before the scout pack, and at least 3 of the 5 pitches start from what it found when it found at least 3. The code is `scout/src/session/sweep.ts`.
 
-It runs every search in `sweepQueries` (in `channels/<id>/scout/sources.yaml`) twice: once for this week's uploads and once for this month's, both sorted by views. Month alone tends to return bigger channels; the week adds the fresh small ones. The list is broad on purpose (games, making things, hacks, experiments, challenges, AI builds). Edit it freely.
+It runs every search in `sweepQueries` (in `channels/<id>/scout/sources.yaml`) twice: first for this month's uploads, then for this week's, both sorted by views. Month alone tends to return bigger channels; the week adds the fresh small ones. The two run one after the other, so the week reuses the channels the month already fetched. While a sweep runs, a second one refuses to start (`a sweep is running since <time>`), with `--fresh` too. A sweep that started over 3 hours ago and never finished counts as failed and no longer blocks. The list is broad on purpose (games, making things, hacks, experiments, challenges, AI builds). Edit it freely.
 
 Each hit is scored the way the outlier finder scores any video: its views over its channel's usual views. The hit itself is left out of its own channel's baseline, so one big video does not pull its channel's usual views up. A hit is kept as a breakout only when all of these hold (the `sweep` block in `idea.yaml`, with its reason):
 
@@ -84,7 +84,7 @@ A sweep is reused for 7 days (`reuseDays`): run it again and it prints its age a
 
 Before it starts it prints how long it expects to take and the API units it may spend. Its API calls stop before the day's budget leaves less than one full idea-gather needs, on top of the 500 units the scout always keeps back. Once the API says no on budget, the sweep does not carry on with yt-dlp for channels and video details (that would take hours): hits with no baseline are dropped and counted, and the sweep is partial with the budget as the reason. That reserve is the largest idea-gather recorded so far, or 430 units (the cold 16-search pass) until one is recorded.
 
-The first real sweep (2026-11-23, Agent Devlog, 30 searches, cold cache) took 8 minutes and spent 2,481 API units. It kept 164 breakouts. Later sweeps reuse the cached channels and videos, so they cost less. The budget is shared with the rest of the scout, so with a 5,000-unit day a sweep is best run once per scout.
+The first real sweep (2026-11-23, Agent Devlog, 30 searches, cold cache) ran both windows at once, took 8 minutes and spent 2,481 API units. It kept 164 breakouts. With the windows in turn the estimate is up to 16 s for each search of each window (16 minutes for 30 searches), and less in practice, since the week reuses the month's channels. Later sweeps reuse the cached channels and videos, so they cost less. The budget is shared with the rest of the scout, so with a 5,000-unit day a sweep is best run once per scout.
 
 ## Where things go
 

@@ -45,6 +45,12 @@ export function localHourMinute(d: Date, tz: string): { h: number; m: number; we
   return { h: Number(p.hour), m: Number(p.minute), weekday: WEEKDAYS.indexOf(p.weekday) };
 }
 
+/** YYYY-MM-DD HH:MM in the given zone. */
+export function localDateTime(d: Date, tz: string): string {
+  const { h, m } = localHourMinute(d, tz);
+  return `${localDate(d, tz)} ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
 /** ISO 8601 week of the local date, e.g. 2026-W45. */
 export function isoWeek(d: Date, tz: string): string {
   const [y, m, day] = localDate(d, tz).split('-').map(Number);

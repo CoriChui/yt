@@ -78,7 +78,7 @@ describe('runSweep', () => {
   it('stores breakouts that resolve as o: refs', async () => {
     const calls: string[] = [];
     const s = await runSweep(NOW, { run: fakeRun({ week: [row('w1')], month: [row('m1', { score: 20 }), row('x', { followers: 90000 })] }, calls), sources: sources(['i made a game in']), cfg, log: () => {} });
-    expect(calls.sort()).toEqual(['month', 'week']);
+    expect(calls).toEqual(['month', 'week']);
     expect(s.status).toBe('ok');
     expect(s.kept).toBe(2);
     expect(s.searches).toBe(2);
@@ -126,6 +126,36 @@ describe('runSweep', () => {
       expect(Date.parse(c.freshSince)).toBeGreaterThanOrEqual(before - 1000);
       expect(Date.parse(c.freshSince)).toBeLessThanOrEqual(Date.now());
     }
+  });
+
+  it('runs the month window to the end before the week window starts', async () => {
+    const events: string[] = [];
+    const slow: FinderRun = async (cfgPath) => {
+      const c = JSON.parse(readFileSync(cfgPath, 'utf8')) as { window: string };
+      events.push(`start ${c.window}`);
+      await new Promise((r) => setTimeout(r, 20));
+      events.push(`end ${c.window}`);
+    };
+    await runSweep(NOW, { run: fakeRun({ week: [], month: [row('a')] }, [], slow), sources: sources(['i tried']), cfg, log: () => {} });
+    expect(events).toEqual(['start month', 'end month', 'start week', 'end week']);
+  });
+
+  it('prints the time for every search of both windows, one after the other', async () => {
+    const lines: string[] = [];
+    const qs = Array.from({ length: 15 }, (_, i) => `q${i}`);
+    await runSweep(NOW, { run: fakeRun({ week: [], month: [row('a')] }), sources: sources(qs), cfg, log: (l) => lines.push(l) });
+    expect(lines[0]).toContain('15 searches x 2 windows, about 8 min');
+  });
+
+  it('a running sweep that is not stale blocks a new one, --fresh too', async () => {
+    const started = new Date(NOW.getTime() - 3600_000);
+    getDb().prepare(`INSERT INTO sweeps (started_at, status, reason, units, searches, kept) VALUES (?, 'running', '', 0, 2, 0)`).run(started.toISOString());
+    const calls: string[] = [];
+    const opts = { run: fakeRun({ week: [], month: [row('a')] }, calls), sources: sources(['i tried']), cfg, log: () => {} };
+    await expect(runSweep(NOW, opts)).rejects.toThrow(/a sweep is running since \d{4}-\d{2}-\d{2} \d{2}:\d{2}/);
+    await expect(runSweep(NOW, { ...opts, fresh: true })).rejects.toThrow('a sweep is running since');
+    expect(calls.length).toBe(0);
+    expect(getDb().prepare('SELECT COUNT(*) AS n FROM sweeps').get()).toEqual({ n: 1 });
   });
 
   it('a stale running row does not block', async () => {
