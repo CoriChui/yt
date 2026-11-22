@@ -7,7 +7,9 @@ import { getDb } from '../../src/db.js';
 import { writeBrief } from '../../src/idea/brief.js';
 import { loadIdeaConfig } from '../../src/idea/config.js';
 import { readLedger } from '../../src/idea/ledger.js';
-import { compareIdeas, gatherIdea, ideaDir, scoreIdea } from '../../src/idea/run.js';
+import { compareIdeas, gatherIdea, gatherReserve, ideaDir, scoreIdea } from '../../src/idea/run.js';
+import { getState, setState } from '../../src/db.js';
+import { pacificDay } from '../../src/time.js';
 import type { IdeaInput } from '../../src/idea/types.js';
 
 const NOW = new Date('2026-11-10T12:00:00Z');
@@ -168,6 +170,28 @@ describe('gatherIdea', () => {
   });
   it('refuses an idea without 3 or 4 searches', async () => {
     await expect(gatherIdea(idea({ searches: ['one'] }), { now: NOW, cfg, ...stubs, log: () => {} })).rejects.toThrow('3 or 4 searches');
+  });
+});
+
+describe('the idea-gather reserve', () => {
+  it('gatherReserve is 430 with no recorded gather, else the recorded largest', () => {
+    expect(gatherReserve()).toBe(430);
+    setState('idea_gather_units_max', '812');
+    expect(gatherReserve()).toBe(812);
+  });
+
+  it('gatherIdea records its units, and a smaller later gather does not lower it', async () => {
+    const spending = (units: number) => async (cfgPath: string) => {
+      for (let i = 0; i < units; i++) {
+        getDb().prepare(`INSERT INTO quota_log (at, pacific_day, method, units) VALUES (?, ?, 'videos', 1)`).run(new Date().toISOString(), pacificDay(new Date()));
+      }
+      await finder(cfgPath);
+    };
+    await gatherIdea(idea(), { now: NOW, cfg, ...stubs, run: spending(3), log: () => {} });
+    expect(getState('idea_gather_units_max')).toBe('3');
+    expect(gatherReserve()).toBe(3);
+    await gatherIdea(idea({ slug: 'other' }), { now: NOW, cfg, ...stubs, run: spending(1), log: () => {} });
+    expect(getState('idea_gather_units_max')).toBe('3');
   });
 });
 

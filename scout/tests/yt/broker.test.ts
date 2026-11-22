@@ -4,7 +4,9 @@ import type { ChildProcess } from 'node:child_process';
 import { freshDb, jsonResponse, stubFetch } from '../helpers.js';
 import { config } from '../../src/config.js';
 import { unitsUsedToday } from '../../src/yt/api.js';
-import { answer, ensureKey, serveApi } from '../../src/yt/broker.js';
+import { answer, ensureKey, serveApi, type ApiStats } from '../../src/yt/broker.js';
+import { getDb } from '../../src/db.js';
+import { pacificDay } from '../../src/time.js';
 import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -86,6 +88,34 @@ describe('the finder API broker', () => {
     child.emit('message', { type: 'yt-api', id: 3, method: 'videos', params: { id: 'a' } });
     await new Promise((r) => setTimeout(r, 20));
     expect(sent).toEqual([{ type: 'yt-api-reply', id: 3, ok: true, data: { items: [] } }]);
+  });
+});
+
+describe('the idea-gather reserve', () => {
+  const logged = (units: number) =>
+    getDb().prepare(`INSERT INTO quota_log (at, pacific_day, method, units) VALUES (?, ?, 'videos', ?)`).run(new Date().toISOString(), pacificDay(new Date()), units);
+
+  it('answer refuses a call that would eat into the reserve', async () => {
+    config.ytDailyBudget = 10000;
+    logged(9000);
+    const f = stubFetch(jsonResponse({ items: [] }));
+    const r = await answer({ id: 1, method: 'videos', params: { id: 'a' } }, undefined, { reserve: 600 });
+    expect(r).toMatchObject({ ok: false, reason: 'budget', message: expect.stringContaining('kept back for idea-gather') });
+    expect(f).not.toHaveBeenCalled();
+    expect(await answer({ id: 2, method: 'videos', params: { id: 'a' } }, undefined, { reserve: 0 })).toMatchObject({ ok: true });
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+
+  it('answer counts refusals into stats', async () => {
+    config.ytDailyBudget = 10000;
+    logged(9000);
+    stubFetch(jsonResponse({ items: [] }));
+    const stats: ApiStats = { calls: 0, refused: {} };
+    await answer({ id: 1, method: 'videos', params: {} }, undefined, { reserve: 600, stats });
+    await answer({ id: 2, method: 'videos', params: {} }, undefined, { reserve: 600, stats });
+    await answer({ id: 3, method: 'search', params: {} }, undefined, { stats });
+    await answer({ id: 4, method: 'videos', params: {} }, undefined, { stats });
+    expect(stats).toEqual({ calls: 4, refused: { budget: 2, refused: 1 } });
   });
 });
 
