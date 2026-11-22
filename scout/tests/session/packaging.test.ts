@@ -72,6 +72,21 @@ describe('importOutliers', () => {
     expect(packagingOutlier('y2022')?.title).toBe('Finder y2022');
   });
 
+  it('a gather import keeps a sweep row\'s score, channel median, upload date and source, and merges its searches', () => {
+    importOutliers([finderRow('swp', 30, { channelMedian: 2000, upload_date: '20261110', queries: ['i made a game in'] })], 'sweep', NOW);
+    importOutliers([finderRow('swp', 3, { channelMedian: 40000, upload_date: null, queries: ['ai game jam'] })], 'idea', NOW);
+    expect(packagingOutlier('swp')).toMatchObject({
+      score: 30, channelMedian: 2000, uploadDate: '2026-11-10', source: 'sweep', queries: ['i made a game in', 'ai game jam'],
+    });
+    importOutliers([finderRow('swp', 12, { channelMedian: 4000, upload_date: '20261110' })], 'sweep', NOW);
+    expect(packagingOutlier('swp')).toMatchObject({ score: 12, channelMedian: 4000, source: 'sweep' });
+  });
+
+  it('an import never replaces a known upload date with none', () => {
+    importOutliers([finderRow('aaa', 41, { upload_date: null })], 'run-2', NOW);
+    expect(packagingOutlier('aaa')).toMatchObject({ score: 41, uploadDate: '2026-03-01' });
+  });
+
   it('rejects input that is not an array', () => {
     expect(() => importOutliers({ id: 'x' }, 'run', NOW)).toThrow('outliers file must be a JSON array');
   });
