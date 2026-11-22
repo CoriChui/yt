@@ -1,5 +1,4 @@
 // The story numbers for a cut, assembled in one place so yt cut story and the storyboard page agree.
-import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -19,21 +18,39 @@ function warn(file, why) {
 
 const BRIEF_TEMPLATE = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'templates', 'project', 'brief.md')
 
-// The text below the title line, with trailing spaces gone, so a brief yt init wrote compares equal to the template.
-const body = text => text.split('\n').slice(1).map(l => l.trimEnd()).join('\n').trim()
+// The spine of a brief: the heading of each section and the name a warning gives it.
+const SPINE = [['The question', 'the question'], ['The goal', 'the goal'], ['The turn', 'the turn'], ['Ending', 'the payoff']]
+// Guidance text earlier templates had in a spine section, so a brief made from one is still read as unanswered.
+const PAST_GUIDANCE = { Ending: ['The artifact in use, one short close, then a wordless tail.'] }
 
-// Fingerprints of earlier versions of templates/project/brief.md, so a video made from an older template is still
-// caught. When the template changes, add the old version's: sha256 of its body, first 16 hex characters.
-const PAST_TEMPLATES = new Set(['d4b485c64c6cbc44', 'bd47b5328819a4a6', 'ab7701e7747e55a6', 'cf4b17e13562327c'])
-export const briefFingerprint = text => createHash('sha256').update(body(text)).digest('hex').slice(0, 16)
+const norm = text => text.split('\n').map(l => l.trimEnd()).join('\n').trim()
 
-/** True when the video's brief.md is still a template yt init copied (this one or an earlier one). No brief.md: false. */
-export function briefIsTemplate(root, template = BRIEF_TEMPLATE) {
+/** The `## ` sections of a markdown file: { heading: body }, bodies trimmed. */
+export function briefSections(text) {
+  const out = {}
+  let cur = null
+  for (const line of text.split('\n')) {
+    const m = line.match(/^##\s+(.+?)\s*$/)
+    if (m) { cur = m[1]; out[cur] = []; continue }
+    if (cur) out[cur].push(line)
+  }
+  return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, norm(v.join('\n'))]))
+}
+
+/**
+ * The spine sections of the video's brief.md that are still unanswered: missing, empty, or holding only the template's
+ * own guidance (this template's or an earlier one's). Names like 'the question'. A video with no brief.md gives [].
+ */
+export function unansweredSpine(root, template = BRIEF_TEMPLATE) {
   const f = join(root ?? '', 'brief.md')
-  if (!root || !existsSync(f)) return false
-  const mine = readFileSync(f, 'utf8')
-  if (PAST_TEMPLATES.has(briefFingerprint(mine))) return true
-  return existsSync(template) && body(mine) === body(readFileSync(template, 'utf8'))
+  if (!root || !existsSync(f)) return []
+  const mine = briefSections(readFileSync(f, 'utf8'))
+  const tpl = existsSync(template) ? briefSections(readFileSync(template, 'utf8')) : {}
+  return SPINE.filter(([h]) => {
+    const body = mine[h]
+    if (!body) return true
+    return [tpl[h], ...(PAST_GUIDANCE[h] ?? [])].some(g => g && body === g)
+  }).map(([, name]) => name)
 }
 
 const whyBroken = e => (e instanceof SyntaxError ? 'is not valid JSON' : `could not be read (${e.message})`)
@@ -100,8 +117,9 @@ export function analyzeCut(raw, { config, file, root }) {
   const found = analyzeStory(spoken, { ...storyOptions(config), starts, shownText, readText })
   const result = isFree(config) ? warnOnly(found) : found
   // a cut that grows with no brief behind it is how a story drifts: say so, never block
-  if (briefIsTemplate(root)) {
-    result.findings.push({ rule: 'brief-template', level: 'warn', beats: [], detail: 'brief.md is still the template. Answer its questions (the question, the goal, the turn, the payoff) so later changes have a spine to check against' })
+  const open = unansweredSpine(root)
+  if (open.length) {
+    result.findings.push({ rule: 'brief-template', level: 'warn', beats: [], detail: `brief.md has no answer yet for ${open.join(', ')}. Fill ${open.length === 1 ? 'it' : 'them'} in so later changes have a spine to check against` })
   }
   return { result, starts, shots }
 }
