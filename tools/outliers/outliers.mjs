@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 // yt outliers search <config.json> [--no-api]   videos that beat their own channel's usual views, for a list of searches
+//   (config "window": "week" or "month" searches only that upload-date window, most viewed first;
+//   "baselineExcludesHit": true leaves each hit out of its own channel's baseline)
 // yt outliers early <out dir> <channel>...   a channel's first uploads, to see how it packaged its early work
 // yt outliers titles <finder dir> <out.md>   title length, a number, first person and Title Case against the outlier scores in the finder folders
 //
@@ -20,6 +22,7 @@ import { startBroker } from './lib/broker.mjs'
 import { cached, writeJsonAtomic } from './lib/cache.mjs'
 import { videoDetail } from './lib/detail.mjs'
 import { baseline, earliest, rank } from './lib/score.mjs'
+import { WINDOWS } from './lib/windows.mjs'
 import { isBlock, runYtdlp } from './lib/ytdlp.mjs'
 import { fmtDur, fmtViews, renderMarkdown } from './lib/render.mjs'
 import { renderTitleTest, titleTest } from './lib/title-test.mjs'
@@ -235,16 +238,20 @@ function searchApiFailed(e) {
 }
 
 // One search: the cache, then yt-dlp, then (only when yt-dlp was refused) the API's search.list, which costs 100 units.
-async function searchOne(file, q, perQuery) {
+// A window searches YouTube's results page with its upload-date filter (most viewed first) instead of ytsearchN:.
+async function searchOne(file, q, perQuery, window) {
   if (fresh(file, 7)) return JSON.parse(fs.readFileSync(file, 'utf8'))
-  const d = ytdlp(['--flat-playlist', '-J'], `ytsearch${perQuery}:${q}`)
+  const d = window
+    ? ytdlp(['--flat-playlist', '-J', '--playlist-end', String(perQuery)], `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}&sp=${window.sp}`)
+    : ytdlp(['--flat-playlist', '-J'], `ytsearch${perQuery}:${q}`)
   if (d) {
+    if (window && Array.isArray(d.entries)) d.entries = d.entries.slice(0, perQuery)
     writeJsonAtomic(file, d)
     return d
   }
   if (!route.api || !isBlock(lastError)) return null
   try {
-    const entries = await searchVideos(route.api, q, perQuery)
+    const entries = await searchVideos(route.api, q, perQuery, window)
     route.searchApi++
     const out = { entries }
     writeJsonAtomic(file, out)
@@ -294,6 +301,8 @@ async function search(cfgFile, { noApi = false } = {}) {
   const config = activeConfig()
   const cfg = settings(fileCfg, config)
   if (!Array.isArray(cfg.queries) || !cfg.queries.length) fail(`${cfgFile}: the config needs a "queries" list`)
+  if (cfg.window !== undefined && !Object.hasOwn(WINDOWS, cfg.window)) fail(`${cfgFile}: window "${cfg.window}" is not one of ${Object.keys(WINDOWS).join(', ')}`)
+  const window = cfg.window === undefined ? undefined : WINDOWS[cfg.window]
   const base = path.dirname(cfgFile)
   const out = path.resolve(base, cfg.out ?? '.')
 
@@ -316,7 +325,7 @@ async function search(cfgFile, { noApi = false } = {}) {
   const hits = []
   route.client = route.api = await openApi(noApi, config)
   for (const [i, q] of cfg.queries.entries()) {
-    const d = await searchOne(path.join(cacheDir, `search-${key(q + cfg.perQuery)}.json`), q, cfg.perQuery)
+    const d = await searchOne(path.join(cacheDir, `search-${key(q + cfg.perQuery + (cfg.window ?? ''))}.json`), q, cfg.perQuery, window)
     const n = (d?.entries ?? []).length
     for (const e of d?.entries ?? []) hits.push({ id: e.id, title: e.title, channel: e.channel, channel_id: e.channel_id, view_count: e.view_count, duration: e.duration, query: q })
     console.log(`  search ${i + 1}/${cfg.queries.length}: ${n} results for "${q}"`)
@@ -329,7 +338,8 @@ async function search(cfgFile, { noApi = false } = {}) {
   const listings = await channelListings(channels, cacheDir, cfg.channelSample + cfg.skipNewest)
   for (const id of channels) {
     const c = listings.get(id)
-    const b = c ? baseline(c.entries, { skipNewest: cfg.skipNewest }) : null
+    const exclude = cfg.baselineExcludesHit ? new Set(hits.filter(h => h.channel_id === id).map(h => h.id)) : new Set()
+    const b = c ? baseline(c.entries, { skipNewest: cfg.skipNewest, exclude }) : null
     baselines.set(id, b ? { ...b, followers: c.followers } : null)
     followers.set(id, c?.followers ?? null)
   }

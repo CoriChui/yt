@@ -151,3 +151,51 @@ test('a run where every detail works leaves no detail-problems.json', () => {
   assert.equal(r.status, 0, r.stderr)
   assert.ok(!existsSync(join(r.dir, 'res', 'detail-problems.json')))
 })
+
+test('search with window "month" asks yt-dlp for the results page with the month filter', () => {
+  const log = join(mkdtempSync(join(tmpdir(), 'yt-dlp-log-')), 'calls.jsonl')
+  const r = run({ queries: ['q'], window: 'month', perQuery: 40, thumbs: false, skipNewest: 0, out: 'res' }, { YT_DLP: fake, FAKE_YTDLP_LOG: log })
+  assert.equal(r.status, 0, r.stderr)
+  const calls = readFileSync(log, 'utf8').trim().split('\n').map(l => JSON.parse(l))
+  const searches = calls.filter(a => a.at(-1).startsWith('https://www.youtube.com/results?'))
+  assert.equal(searches.length, 1)
+  assert.equal(searches[0].at(-1), 'https://www.youtube.com/results?search_query=q&sp=CAMSBAgEEAE%3D')
+  const i = searches[0].indexOf('--playlist-end')
+  assert.ok(i > 0 && searches[0][i + 1] === '40', JSON.stringify(searches[0]))
+  assert.equal(r.rows[0].id, 'vid1')
+})
+
+test('a window search and a plain search of the same query use different cache files', () => {
+  const shared = mkdtempSync(join(tmpdir(), 'yt-outliers-cache-'))
+  const a = run({ queries: ['q'], window: 'week', thumbs: false, skipNewest: 0, out: 'res', cache: shared }, { YT_DLP: fake })
+  const b = run({ queries: ['q'], thumbs: false, skipNewest: 0, out: 'res', cache: shared }, { YT_DLP: fake })
+  assert.equal(a.status, 0, a.stderr)
+  assert.equal(b.status, 0, b.stderr)
+  assert.equal(readdirSync(shared).filter(f => f.startsWith('search-')).length, 2)
+})
+
+test('an unknown window fails with a message naming it', () => {
+  const r = run({ queries: ['q'], window: 'year', thumbs: false }, { YT_DLP: fake })
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /window "year"/)
+})
+
+test('baselineExcludesHit scores a breakout against the rest of its channel', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'yt-world-'))
+  const world = join(dir, 'world.json')
+  const others = [1000, 2000, 3000, 4000, 5000].map((v, i) => ({ id: `c1-${i}`, title: `u${i}`, view_count: v, duration: 600 }))
+  writeFileSync(world, JSON.stringify({
+    search: [{ id: 'hit', title: 'The hit', channel: 'One', channel_id: 'c1', view_count: 90000, duration: 600 }],
+    channels: { c1: { title: 'One', followers: 2000, uploads: [{ id: 'hit', title: 'The hit', view_count: 90000, duration: 600 }, ...others] } },
+    videos: { hit: { upload_date: '20261110', like_count: 5, comment_count: 1, description: 'd' } },
+  }))
+  const cfg = { queries: ['q'], thumbs: false, skipNewest: 0, minViews: 0, out: 'res' }
+  const plain = run(cfg, { YT_DLP: fake, FAKE_WORLD: world })
+  assert.equal(plain.status, 0, plain.stderr)
+  assert.equal(plain.rows[0].channelMedian, 3500, 'the hit counts in its own baseline without the flag')
+  const r = run({ ...cfg, baselineExcludesHit: true }, { YT_DLP: fake, FAKE_WORLD: world })
+  assert.equal(r.status, 0, r.stderr)
+  assert.equal(r.rows[0].id, 'hit')
+  assert.equal(r.rows[0].channelMedian, 3000)
+  assert.equal(r.rows[0].score, 30)
+})

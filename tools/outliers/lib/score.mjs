@@ -13,10 +13,11 @@ export const isLongForm = (e, minSec = 61) => Number.isFinite(e?.duration) && e.
 /**
  * A channel's baseline from its recent uploads (yt-dlp flat entries, newest first). skipNewest drops the
  * latest uploads, which haven't had time to collect views (frequent uploaders would look tiny otherwise).
+ * exclude holds video ids left out before the median (a breakout should not pull up its own channel's usual views).
  * Returns null when there are too few long-form videos to trust it.
  */
-export function baseline(entries, { minVideos = 5, skipNewest = 0 } = {}) {
-  const views = entries.slice(skipNewest).filter((e) => isLongForm(e)).map((e) => e.view_count);
+export function baseline(entries, { minVideos = 5, skipNewest = 0, exclude = new Set() } = {}) {
+  const views = entries.slice(skipNewest).filter((e) => isLongForm(e) && !exclude.has(e.id)).map((e) => e.view_count);
   if (views.length < minVideos) return null;
   return { median: median(views), videos: views.length };
 }

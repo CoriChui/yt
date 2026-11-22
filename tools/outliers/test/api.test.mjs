@@ -276,6 +276,15 @@ test('a search yt-dlp is refused falls back to search.list, once a query, and th
   assert.match(r.stdout, /data path: searches by the YouTube API for 1 of 1 queries because yt-dlp was refused \(100 units each\)/)
 })
 
+test('a window search that falls back to search.list asks for the most viewed of that window', async () => {
+  const r = await gather({ broker: 'hand', env: { FAKE_YTDLP_BLOCK_SEARCH: '1' }, cfg: { window: 'week' } })
+  assert.equal(r.status, 0, r.stderr)
+  const [s] = r.calls.filter(c => c.method === 'search')
+  assert.equal(s.params.order, 'viewCount')
+  const age = Date.now() - Date.parse(s.params.publishedAfter)
+  assert.ok(Math.abs(age - 7 * 86400_000) < 600_000, s.params.publishedAfter)
+})
+
 test('the search fallback is cached, so the same search tomorrow costs nothing', async () => {
   const world = makeWorld()
   const dir = mkdtempSync(join(tmpdir(), 'yt-api-'))

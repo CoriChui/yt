@@ -47,6 +47,8 @@ Score is views divided by the channel's median over its recent long-form uploads
 
 Other settings, with their defaults from `config/defaults.json` (`outliers`): `perQuery` 20, `channelSample` 30, `skipNewest` 5, `minViews` 20000, `minDurationSec` 180, `maxFollowers` 5000000, `top` 40, `thumbs` true. A video folder can override them in `video.json` under `outliers`, and the config file overrides both.
 
+Two more keys have no default. `"window": "week"` or `"month"` searches only videos uploaded in the last 7 or 30 days, most viewed first. It asks YouTube's results page with its upload-date filter (`--playlist-end` caps it at `perQuery`), and a search.list fallback asks for the same window (`order=viewCount`, `publishedAfter`). Without it the search is `ytsearchN:`, which has no date filter and leans to all-time hits. A window search is cached apart from the plain search of the same query. `"baselineExcludesHit": true` leaves each search hit out of its own channel's baseline, so a small channel's breakout does not pull up the median it is scored against. The scout's sweep sets both (`yt scout --channel <id> sweep`).
+
 ## Without the network
 
 Add `"fixture": "<path to an outliers.json>"` to the config. The rows are read from that file, ranked by score and cut to `top`, and nothing is fetched. The sample project and the tests use this. `YT_DLP` points the tool at another yt-dlp binary. Each yt-dlp call stops after 300 s; `YT_DLP_TIMEOUT_SEC` changes that.

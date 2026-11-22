@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { isBlock, runYtdlp, type Spawn } from '../../../tools/outliers/lib/ytdlp.mjs';
+import { WINDOWS } from '../../../tools/outliers/lib/windows.mjs';
 import { BudgetExceededError, QuotaExceededError, ytGet } from './api.js';
 
 /**
@@ -17,9 +18,9 @@ export interface SearchHit {
   views: number | null;
 }
 
-/** YouTube's own "sort by view count, type video" search filters, for an upload date window (base64 of the filter message). */
-export const WEEK = { days: 7, sp: 'CAMSBAgDEAE%3D' } as const;
-export const MONTH = { days: 30, sp: 'CAMSBAgEEAE%3D' } as const;
+/** YouTube's own "sort by view count, type video" search filters, for an upload date window. Shared with the outlier finder. */
+export const WEEK = WINDOWS.week;
+export const MONTH = WINDOWS.month;
 export type Window = { days: number; sp: string };
 
 export interface SearchOpts {
