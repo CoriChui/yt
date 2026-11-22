@@ -293,7 +293,7 @@ export function main(args, { cwd = process.cwd(), home = os.homedir(), log = con
     log(`  ${((100 * cost(r.tot)) / total).toFixed(1).padStart(5)}%  ${r.name.slice(0, 52).padEnd(52)} ${r.first.slice(0, 10)}  msgs ${String(r.n).padStart(5)}  ~${ctx.toFixed(0).padStart(4)}k context/msg  out ${(r.tot.output_tokens / 1e6).toFixed(2)}M`)
   }
   log('')
-  log('rule of thumb: above about 150k to 200k context per message, with a few hundred messages, hand over to a fresh agent.')
+  log('rule of thumb: an agent that has compacted or run about 100 steps hands over; never resume a large agent after more than 5 minutes idle.')
   log(`handoffs for this project: ${path.join(user, 'handoffs', path.basename(project))}`)
   return true
 }
