@@ -119,6 +119,18 @@ describe('the idea-gather reserve', () => {
   });
 });
 
+describe('the source tag', () => {
+  it('a call answered with a source writes that source into quota_log, and one without writes none', async () => {
+    stubFetch(jsonResponse({ items: [] }), jsonResponse({ items: [] }));
+    await answer({ id: 1, method: 'videos', params: {} }, undefined, { source: 'sweep' });
+    await answer({ id: 2, method: 'channels', params: {} });
+    expect(getDb().prepare('SELECT method, source FROM quota_log ORDER BY rowid').all()).toEqual([
+      { method: 'videos', source: 'sweep' },
+      { method: 'channels', source: null },
+    ]);
+  });
+});
+
 describe('search through the broker (a hand run only)', () => {
   it('is allowed when asked for, and costs 100 units in quota_log', async () => {
     const f = stubFetch(jsonResponse({ items: [] }));

@@ -75,6 +75,8 @@ const ADDED_COLUMNS: Array<[table: string, column: string, type: string]> = [
   ['pitches', 'packaging', 'TEXT'],
   ['pitches', 'video_id', 'TEXT'],
   ['own_videos', 'duration_s', 'INTEGER'],
+  // who spent the units: 'sweep' for the YouTube sweep's calls, null for everything else (and every older row)
+  ['quota_log', 'source', 'TEXT'],
 ];
 
 export function migrate(db: Db): void {

@@ -4,10 +4,8 @@ import { configFile } from '../channel.js';
 import { config, loadSources, type Sources } from '../config.js';
 import { getDb } from '../db.js';
 import { loadIdeaConfig, type IdeaConfig } from '../idea/config.js';
-import { gatherReserve } from '../idea/run.js';
 import { runFoundationFinder, type FinderRun } from '../idea/sample.js';
-import { localDateTime } from '../time.js';
-import { unitsUsedToday } from '../yt/api.js';
+import { localDateTime, pacificDay } from '../time.js';
 import type { ApiStats } from '../yt/broker.js';
 import { WINDOWS } from '../../../tools/outliers/lib/windows.mjs';
 import { importOutliers } from './outliers.js';
@@ -118,6 +116,28 @@ const toSweep = (r: SweepRow, now: Date): Sweep => {
   };
 };
 
+/** With nothing else logged: a cold idea-gather of 16 searches (docs/how-to/find-outlier-videos.md). */
+const RESERVE_FLOOR = 430;
+
+/**
+ * Units the sweep leaves for the rest of the scout: the most any one Pacific day of the last 30 spent outside the sweep
+ * (gathers, collects, pack refreshes), and never less than one cold idea-gather. quota_log is kept in real time.
+ */
+export function sweepReserve(now = new Date()): number {
+  const since = pacificDay(new Date(now.getTime() - 29 * DAY_MS));
+  const r = getDb().prepare(
+    `SELECT COALESCE(MAX(u), 0) AS u FROM (SELECT SUM(units) AS u FROM quota_log
+     WHERE pacific_day >= ? AND (source IS NULL OR source != 'sweep') GROUP BY pacific_day)`,
+  ).get(since) as { u: number };
+  return Math.max(RESERVE_FLOOR, r.u);
+}
+
+/** Units this sweep's own calls spent: its tagged quota_log rows since it started. */
+function sweepUnits(sinceIso: string): number {
+  const r = getDb().prepare(`SELECT COALESCE(SUM(units), 0) AS u FROM quota_log WHERE source = 'sweep' AND at >= ?`).get(sinceIso) as { u: number };
+  return r.u;
+}
+
 /** The newest running sweep younger than 3 hours, if any: it blocks a new one. */
 function runningSweep(now: Date): Sweep | null {
   const r = getDb().prepare(`SELECT * FROM sweeps WHERE status = 'running' ORDER BY id DESC LIMIT 1`).get() as SweepRow | undefined;
@@ -177,7 +197,7 @@ function readNote(file: string): { failed: number; reason: string } | undefined 
   return { failed: num(p.failed) ?? 0, reason: str(p.reason) || 'no reason given' };
 }
 
-async function runWindow(window: Window, queries: string[], cfg: IdeaConfig, run: FinderRun, stats: ApiStats, freshSince?: string): Promise<WindowResult> {
+async function runWindow(window: Window, queries: string[], cfg: IdeaConfig, run: FinderRun, stats: ApiStats, reserve: number, freshSince?: string): Promise<WindowResult> {
   const out = join(cfg.reportsDir, '.sweep', window);
   mkdirSync(out, { recursive: true });
   const result = join(out, 'outliers.json');
@@ -189,7 +209,7 @@ async function runWindow(window: Window, queries: string[], cfg: IdeaConfig, run
   const file = join(out, 'config.json');
   writeFileSync(file, `${JSON.stringify(sweepConfig(queries, window, out, join(cfg.reportsDir, '.finder-cache'), cfg.sweep, freshSince), null, 2)}\n`);
   try {
-    await run(file, { reserve: gatherReserve(), stats });
+    await run(file, { reserve, stats, source: 'sweep' });
     const rows = JSON.parse(readFileSync(result, 'utf8')) as unknown;
     if (!Array.isArray(rows)) throw new Error('the finder wrote no list of videos');
     let budgetStop: WindowResult['budgetStop'];
@@ -239,7 +259,8 @@ export async function runSweep(
   const lastUnits = last && last.status !== 'running' && last.units > 0 ? last.units : 0;
   const units = lastUnits || searches * UNITS_PER_SEARCH;
   const minutes = Math.ceil((searches * SECONDS_PER_SEARCH) / 60);
-  log(`${queries.length} searches x ${WINDOW_NAMES.length} windows, about ${minutes} min and up to ${units} API units; ${gatherReserve()} units kept back for idea-gather`);
+  const reserve = sweepReserve(new Date());
+  log(`${queries.length} searches x ${WINDOW_NAMES.length} windows, about ${minutes} min and up to ${units} API units; ${reserve} units kept back for idea-gather`);
 
   // checked again under a write lock, so two sweeps started at the same moment cannot both get a row
   const id = getDb().transaction(() => {
@@ -252,14 +273,14 @@ export async function runSweep(
   }).immediate();
   // the finder's cache files carry real times, so --fresh counts from the real start
   const freshSince = o.fresh ? new Date().toISOString() : undefined;
-  // quota_log is kept by the real day, so the units are measured in real time like the gather's
-  const unitsBefore = unitsUsedToday(new Date());
-  const spent = () => Math.max(0, unitsUsedToday(new Date()) - unitsBefore);
+  // quota_log is kept in real time; only the sweep's own tagged rows count, so a gather meanwhile is not added in
+  const startedIso = new Date().toISOString();
+  const spent = () => sweepUnits(startedIso);
   try {
     const stats: ApiStats = { calls: 0, refused: {} };
     const run = o.run ?? runFoundationFinder;
     const results: WindowResult[] = [];
-    for (const w of WINDOW_NAMES) results.push(await runWindow(w, queries, cfg, run, stats, freshSince));
+    for (const w of WINDOW_NAMES) results.push(await runWindow(w, queries, cfg, run, stats, reserve, freshSince));
     const rows = results.flatMap((r) => r.rows);
     const { kept, dropped } = pickBreakouts(rows, f, now);
 

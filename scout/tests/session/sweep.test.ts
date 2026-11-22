@@ -8,7 +8,8 @@ import { loadIdeaConfig, type IdeaConfig } from '../../src/idea/config.js';
 import type { Sources } from '../../src/config.js';
 import type { FinderRun } from '../../src/idea/sample.js';
 import { importOutliers, packagingOutlier } from '../../src/session/outliers.js';
-import { latestSweep, pickBreakouts, runSweep, sweepBreakouts } from '../../src/session/sweep.js';
+import { latestSweep, pickBreakouts, runSweep, sweepBreakouts, sweepReserve } from '../../src/session/sweep.js';
+import { pacificDay } from '../../src/time.js';
 
 const NOW = new Date('2026-11-20T12:00:00Z');
 let dir: string;
@@ -193,6 +194,20 @@ describe('runSweep', () => {
     expect(s.status).toBe('failed');
   });
 
+  it('counts only its own tagged units, not what other runs spent meanwhile', async () => {
+    const log = (units: number, source: string | null, ago = 0) =>
+      getDb().prepare('INSERT INTO quota_log (at, pacific_day, method, units, source) VALUES (?, ?, ?, ?, ?)')
+        .run(new Date(Date.now() - ago).toISOString(), pacificDay(new Date()), 'videos', units, source);
+    log(50, 'sweep', 1000); // an earlier sweep today
+    const spend: FinderRun = async (_p, opts) => {
+      expect(opts?.source).toBe('sweep');
+      log(7, 'sweep');
+      log(30, null); // an idea-gather running at the same time
+    };
+    const s = await runSweep(NOW, { run: fakeRun({ week: [row('a')], month: [] }, [], spend), sources: sources(['i tried']), cfg, log: () => {} });
+    expect(s.units).toBe(14);
+  });
+
   it('budget refusals make the sweep partial', async () => {
     const bump: FinderRun = async (_p, opts) => {
       if (opts?.stats) opts.stats.refused.budget = (opts.stats.refused.budget ?? 0) + 3;
@@ -250,5 +265,30 @@ describe('runSweep', () => {
     await expect(runSweep(NOW, { run: fakeRun({}), sources: sources([]), sourcesFile: '/x/sources.yaml', cfg, log: () => {} }))
       .rejects.toThrow('no sweepQueries in /x/sources.yaml');
     expect(getDb().prepare(`SELECT COUNT(*) AS n FROM sweeps WHERE status = 'ok'`).get()).toEqual({ n: 0 });
+  });
+});
+
+describe('sweepReserve', () => {
+  const at = new Date('2026-11-20T20:00:00Z');
+  const log = (day: string, units: number, source: string | null) =>
+    getDb().prepare('INSERT INTO quota_log (at, pacific_day, method, units, source) VALUES (?, ?, ?, ?, ?)')
+      .run(`${day}T20:00:00Z`, day, 'videos', units, source);
+
+  it('is 430 with nothing logged, and when no day went over 430', () => {
+    expect(sweepReserve(at)).toBe(430);
+    log('2026-11-19', 200, null);
+    expect(sweepReserve(at)).toBe(430);
+  });
+
+  it('is the largest day of non-sweep units in the last 30 Pacific days', () => {
+    log('2026-11-19', 400, null);
+    log('2026-11-19', 300, null);
+    log('2026-11-18', 900, null);
+    log('2026-11-18', 5000, 'sweep');
+    log('2026-10-21', 600, null); // the 30th day back counts
+    log('2026-10-20', 9000, null); // the 31st does not
+    expect(sweepReserve(at)).toBe(900);
+    log('2026-11-20', 950, 'other');
+    expect(sweepReserve(at)).toBe(950);
   });
 });

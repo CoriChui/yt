@@ -8,7 +8,8 @@ import { BudgetExceededError, QuotaExceededError, SEARCH_RESERVE, UNIT_COST, YtH
  * to quota_log like any other. Search costs 100 units and stays on yt-dlp, so it is refused unless the broker was
  * started for a hand run (`just api-broker`, allowSearch), where it is the fallback for a search yt-dlp was refused.
  * ytGet keeps SEARCH_RESERVE units back, so a search can never spend the day's last cheap calls. A `reserve` keeps that many
- * more units back (the sweep keeps one idea-gather's worth), so a long run cannot leave the next gather without budget.
+ * more units back (the sweep keeps the largest day the rest of the scout spent lately), so a long run cannot leave the next
+ * gather without budget.
  */
 
 const ALLOWED: ReadonlySet<string> = new Set(['channels', 'playlistItems', 'videos']);
@@ -44,6 +45,8 @@ export interface AnswerOptions {
   /** Units kept back on top of SEARCH_RESERVE: a call that would reach into them is answered `budget`. */
   reserve?: number;
   stats?: ApiStats;
+  /** Tags each call's quota_log row (the sweep sets 'sweep'). */
+  source?: string;
 }
 
 export async function answer(m: Request, lookup?: KeyLookup, opts: AnswerOptions = {}): Promise<Reply> {
@@ -67,7 +70,7 @@ async function reply(m: Request, lookup: KeyLookup | undefined, opts: AnswerOpti
   }
   if (!ensureKey(lookup)) return no('nokey', 'no YouTube API key');
   try {
-    return { type: 'yt-api-reply', id, ok: true, data: await ytGet(method, params) };
+    return { type: 'yt-api-reply', id, ok: true, data: await ytGet(method, params, { source: opts.source }) };
   } catch (e) {
     if (e instanceof BudgetExceededError) return no('budget', e.message);
     if (e instanceof QuotaExceededError) return no('quota', e.message);

@@ -4,8 +4,6 @@ import { activeChannel } from '../channel.js';
 import { suggestFor } from '../hooks/suggest.js';
 import { addPitches } from '../session/add.js';
 import { searchRecent, type RecentVideo } from '../yt/recent.js';
-import { unitsUsedToday } from '../yt/api.js';
-import { getState, setState } from '../db.js';
 import { BRIEF_FILE, writeBrief } from './brief.js';
 import { aiHeadlineException, hookPicked, hookTable, opensWithAi, pitchTitles, pitchWarnings, ruleSection } from './rules.js';
 import { currentReportPath, legacyIdeasDir, loadIdeaConfig, type IdeaConfig } from './config.js';
@@ -31,22 +29,6 @@ const day = (now: Date) => `${now.getFullYear()}-${two(now.getMonth() + 1)}-${tw
 const hhmm = (now: Date) => `${two(now.getHours())}${two(now.getMinutes())}`;
 const cleanSlug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'idea';
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
-
-/** The most API units one idea-gather has spent, so the sweep can keep that much of the day's budget back. */
-const GATHER_UNITS_MAX = 'idea_gather_units_max';
-/** With no gather recorded yet: a cold pass of 16 searches (docs/how-to/find-outlier-videos.md). */
-const COLD_GATHER_UNITS = 430;
-
-/** The units one full idea-gather needs: the largest recorded, else the cold 16-search figure. */
-export function gatherReserve(): number {
-  const v = Number(getState(GATHER_UNITS_MAX));
-  return Number.isFinite(v) && v > 0 ? v : COLD_GATHER_UNITS;
-}
-
-function recordGatherUnits(units: number): void {
-  const old = Number(getState(GATHER_UNITS_MAX)) || 0;
-  if (units > old) setState(GATHER_UNITS_MAX, String(units));
-}
 
 export function ideaDir(idea: IdeaInput, now: Date, cfg: IdeaConfig): string {
   return join(cfg.reportsDir, `${day(now)}-${cleanSlug(idea.slug)}`);
@@ -93,7 +75,6 @@ export async function gatherIdea(idea: IdeaInput, o: GatherOptions): Promise<Evi
   const topicTerms = ideaTerms(idea.topic, cfg);
 
   log('searching: the outlier finder, every result');
-  const unitsBefore = unitsUsedToday(new Date());
   const sample = await runSample(idea.searches, dir, o.now, o.run, join(cfg.reportsDir, '.finder-cache'));
   if (sample.error) failures.sample = sample.error;
   log(`  ${sample.videos.length} videos`);
@@ -132,9 +113,6 @@ export async function gatherIdea(idea: IdeaInput, o: GatherOptions): Promise<Evi
       failures.made = msg(e);
     }
   }
-
-  // the whole gather's units (the sample and the made-it search), real time: quota_log is kept by the real day
-  recordGatherUnits(unitsUsedToday(new Date()) - unitsBefore);
 
   const signals = matchSignals(terms, o.now, cfg, currentEvents(o.now));
   const stats = sample.error && !sample.videos.length ? null : nicheStats(sample.videos, cfg, o.now);
