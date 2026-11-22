@@ -128,6 +128,39 @@ for (const event of ['pre-write', 'session-start']) {
   })
 }
 
+// Bug 20261120-134816-58e5: a hand-made load test started four `(while :; do :; done) &` loops and its
+// `kill $(jobs -p)` found no jobs, so the loops spun for four hours after the session ended.
+const SPIN = [
+  '(for i in 1 2 3 4; do (while :; do :; done) & done; sleep 0.2; node --test a.test.mjs; kill $(jobs -p)) 2>/dev/null',
+  'while true; do true; done &',
+  'until false; do :; done',
+  'while :\ndo\n  :\ndone &',
+  "sh -c 'while :; do :; done' &",
+  'for ((;;)); do :; done &',
+  'while [ 1 ]; do :; done',
+]
+const NOT_SPIN = [
+  'while ! grep -q done log.txt; do sleep 10; done',
+  'until [ -f out.mp4 ]; do sleep 1; done; ls',
+  `node -e "const end = Date.now() + 20e3; while (Date.now() < end);" &`,
+  'while read -r f; do echo "$f"; done < list.txt',
+  'for i in 1 2 3; do :; done',
+]
+for (const [where, cwd] of [['outside any yt folder', () => mkdtempSync(join(tmpdir(), 'yt-plain-'))], ['in a video folder', videoDir]]) {
+  for (const command of SPIN) {
+    test(`${where} a loop that only spins is denied: ${JSON.stringify(command)}`, () => {
+      const r = run('pre-bash', { cwd: cwd(), tool_input: { command } })
+      assert.equal(decision(r), 'deny')
+      assert.match(JSON.parse(r.stdout).hookSpecificOutput.permissionDecisionReason, /ends itself/)
+    })
+  }
+  for (const command of NOT_SPIN) {
+    test(`${where} a loop that waits or ends is let through: ${JSON.stringify(command)}`, () => {
+      assert.doesNotMatch(run('pre-bash', { cwd: cwd(), tool_input: { command } }).stdout, /"deny"/)
+    })
+  }
+}
+
 test('in the foundation repo a hyperframes publish is denied and a render is not', () => {
   const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
   assert.equal(decision(run('pre-bash', { cwd: join(root, 'tools', 'motion'), tool_input: { command: 'npx hyperframes publish' } })), 'deny')

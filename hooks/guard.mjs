@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { buildContext, videoRoot } from './lib/context.mjs'
-import { decidePreBash, decidePreWrite, sessionStartSummary, youtubeWriteDecision } from './lib/decide.mjs'
+import { decidePreBash, decidePreWrite, sessionStartSummary, spinLoopDecision, youtubeWriteDecision } from './lib/decide.mjs'
 
 const event = process.argv[2]
 const MAX = 512 * 1024 * 1024
@@ -60,10 +60,12 @@ try {
       process.stdout.write(sessionStartSummary(ctx, existsSync(pad) ? readFileSync(pad, 'utf8') : ''))
     }
   }
-  // outside any yt folder only the channel writes are held: they reach the live channel from anywhere
+  // outside any yt folder only the channel writes (they reach the live channel from anywhere) and loops that
+  // only spin (they load the whole machine, and every render on it) are held
   else if (event === 'pre-bash') {
-    const yt = youtubeWriteDecision(input.tool_input?.command ?? '', input.cwd ?? process.cwd())
-    if (yt) emit(yt)
+    const command = input.tool_input?.command ?? ''
+    const held = youtubeWriteDecision(command, input.cwd ?? process.cwd()) ?? spinLoopDecision(command)
+    if (held) emit(held)
   }
 } catch (e) {
   let inVideo = false

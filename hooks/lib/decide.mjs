@@ -335,6 +335,15 @@ export function youtubeWriteDecision(command, cwd) {
   return youtubeWriteCheck(command, cwd) ? { decision: 'deny', reason: YT_WRITE_REASON } : null
 }
 
+// A shell loop that never ends and only runs no-ops (`:` or `true`) burns a core. Started in the background it
+// outlives the session when the kill after it misses (a subshell's `jobs -p` is empty), and four of them once
+// spun for hours at parent pid 1. Read on the raw text, so a loop inside `sh -c '...'` counts too.
+const SPIN_LOOP = /\b(?:(?:while|until)\s+(?::|true|false|\[\s*1\s*\]|\(\(\s*1\s*\)\))|for\s*\(\(\s*;\s*;\s*\)\))\s*;?\s*do\s+(?:(?::|true)\s*;?\s*)+done\b/
+const SPIN_REASON = 'this loop only spins: it never ends and does nothing, so it burns a core, and in the background it outlives the session if the kill misses. For a load test use one that ends itself, e.g. node -e "const end = Date.now() + 20e3; while (Date.now() < end);" &'
+export function spinLoopDecision(command) {
+  return SPIN_LOOP.test(String(command)) ? { decision: 'deny', reason: SPIN_REASON } : null
+}
+
 // staged: { diff, names } for every commit, or a function spec => { diff, names }
 // that may throw when git can't say what the commit records.
 export function decidePreBash(command, ctx, staged) {
@@ -357,6 +366,8 @@ export function decidePreBash(command, ctx, staged) {
   if (hf) return withWarning({ decision: 'deny', reason: hf.reason ?? `${hf.problem}: only hyperframes render, snapshot and telemetry disable are allowed (the rest talks to the network or an account)` }, ctx)
   const yt = youtubeWriteDecision(command, cwd)
   if (yt) return withWarning(yt, ctx)
+  const spin = spinLoopDecision(command)
+  if (spin) return withWarning(spin, ctx)
   if (ctx.kind !== 'video') return ALLOW
   const g = ctx.config.guard ?? {}
   if (matchesAny(withoutPaths(command), g.denyCommands)) return withWarning({ decision: 'deny', reason: 'uploads and publishing are the owner\'s job' }, ctx)
