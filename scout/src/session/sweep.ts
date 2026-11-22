@@ -137,7 +137,7 @@ const ageText = (ms: number): string => {
 export function sweepConfig(queries: string[], window: Window, out: string, cache: string, f: Filters): Record<string, unknown> {
   return {
     queries, out, cache, window, perQuery: 40, minViews: f.minViews, minDurationSec: 180, maxFollowers: f.maxSubs, top: 1000,
-    thumbs: false, baselineExcludesHit: true,
+    thumbs: false, baselineExcludesHit: true, stopAtBudget: true,
   };
 }
 
@@ -147,6 +147,7 @@ interface WindowResult {
   error?: string;
   problems?: { failed: number; reason: string };
   searchProblems?: { failed: number; reason: string };
+  budgetStop?: { hitsDropped: number; detailsSkipped: number };
 }
 
 /** A finder note left next to its results (detail-problems.json, search-problems.json), or undefined when none. */
@@ -163,14 +164,20 @@ async function runWindow(window: Window, queries: string[], cfg: IdeaConfig, run
   const problemsFile = join(out, 'detail-problems.json');
   const searchFile = join(out, 'search-problems.json');
   // a failed run must not count what an earlier run left behind
-  for (const f of [result, problemsFile, searchFile]) rmSync(f, { force: true });
+  const stopFile = join(out, 'budget-stop.json');
+  for (const f of [result, problemsFile, searchFile, stopFile]) rmSync(f, { force: true });
   const file = join(out, 'config.json');
   writeFileSync(file, `${JSON.stringify(sweepConfig(queries, window, out, join(cfg.reportsDir, '.finder-cache'), cfg.sweep), null, 2)}\n`);
   try {
     await run(file, { reserve: gatherReserve(), stats });
     const rows = JSON.parse(readFileSync(result, 'utf8')) as unknown;
     if (!Array.isArray(rows)) throw new Error('the finder wrote no list of videos');
-    return { window, rows, problems: readNote(problemsFile), searchProblems: readNote(searchFile) };
+    let budgetStop: WindowResult['budgetStop'];
+    if (existsSync(stopFile)) {
+      const b = JSON.parse(readFileSync(stopFile, 'utf8')) as { hitsDropped?: unknown; detailsSkipped?: unknown };
+      budgetStop = { hitsDropped: num(b.hitsDropped) ?? 0, detailsSkipped: num(b.detailsSkipped) ?? 0 };
+    }
+    return { window, rows, problems: readNote(problemsFile), searchProblems: readNote(searchFile), budgetStop };
   } catch (e) {
     return { window, rows: [], error: e instanceof Error ? e.message : String(e) };
   }
@@ -250,6 +257,12 @@ export async function runSweep(
     for (const why of ['budget', 'quota', 'refused'] as const) {
       const n = stats.refused[why] ?? 0;
       if (n) causes.push(`${n} API calls refused: ${why}`);
+    }
+    const stops = results.filter((r) => r.budgetStop);
+    if (stops.length) {
+      const dropped = stops.reduce((a, r) => a + r.budgetStop!.hitsDropped, 0);
+      const noDetails = stops.reduce((a, r) => a + r.budgetStop!.detailsSkipped, 0);
+      causes.push(`API budget reached: ${dropped} hits dropped with no baseline, ${noDetails} videos without details (yt-dlp is not used instead)`);
     }
     const problems = results.filter((r) => r.problems?.failed);
     if (problems.length) {

@@ -88,7 +88,7 @@ describe('runSweep', () => {
     const c = JSON.parse(readFileSync(join(dir, '.sweep', 'week', 'config.json'), 'utf8'));
     expect(c).toMatchObject({
       queries: ['i made a game in'], window: 'week', perQuery: 40, minViews: 10000, minDurationSec: 180, maxFollowers: 50000,
-      top: 1000, thumbs: false, baselineExcludesHit: true, cache: join(dir, '.finder-cache'),
+      top: 1000, thumbs: false, baselineExcludesHit: true, stopAtBudget: true, cache: join(dir, '.finder-cache'),
     });
   });
 
@@ -156,6 +156,16 @@ describe('runSweep', () => {
     const s = await runSweep(NOW, { run: fakeRun({ week: [row('a')], month: [] }, [], failWeek), sources: sources(['a', 'b', 'c']), cfg, log: () => {} });
     expect(s.status).toBe('partial');
     expect(s.reason).toContain('2 of 6 searches failed: HTTP Error 429');
+  });
+
+  it('a budget stop in the finder makes the sweep partial and counts the dropped hits', async () => {
+    const stop: FinderRun = async (cfgPath) => {
+      const c = JSON.parse(readFileSync(cfgPath, 'utf8')) as { window: string; out: string };
+      writeFileSync(join(c.out, 'budget-stop.json'), JSON.stringify({ channelsSkipped: 3, hitsDropped: 4, detailsSkipped: 1, reason: 'the daily YouTube API budget is spent' }));
+    };
+    const s = await runSweep(NOW, { run: fakeRun({ week: [row('a')], month: [] }, [], stop), sources: sources(['a']), cfg, log: () => {} });
+    expect(s.status).toBe('partial');
+    expect(s.reason).toContain('API budget reached: 8 hits dropped with no baseline, 2 videos without details');
   });
 
   it('a search left over from an earlier run is not counted', async () => {

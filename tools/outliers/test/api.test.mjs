@@ -51,7 +51,7 @@ function makeWorld({ videos = true } = {}) {
 // Runs the finder as the scout does: with an IPC channel, answering from the world. `refuse` answers every call with that reason.
 // broker: true = started by the scout (IPC channel), false = a hand run with --no-api, 'hand' = a hand run that starts its
 // own scout broker (the fake scout, which logs to the file named by brokerLog).
-function gather({ world = makeWorld(), broker = true, refuse = null, httpFor = null, env = {}, cfg = {}, flags = [] } = {}) {
+function gather({ world = makeWorld(), broker = true, refuse = null, httpFor = null, refuseFor = null, env = {}, cfg = {}, flags = [] } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'yt-api-'))
   const worldFile = join(dir, 'world.json')
   writeFileSync(worldFile, JSON.stringify(world))
@@ -69,6 +69,7 @@ function gather({ world = makeWorld(), broker = true, refuse = null, httpFor = n
         if (m?.type !== 'yt-api') return
         calls.push({ method: m.method, params: m.params })
         if (httpFor?.(m)) child.send({ type: 'yt-api-reply', id: m.id, ok: false, reason: 'http', message: 'HTTP 404' })
+        else if (refuseFor?.(m)) child.send({ type: 'yt-api-reply', id: m.id, ok: false, reason: refuseFor(m) })
         else if (refuse) child.send({ type: 'yt-api-reply', id: m.id, ok: false, reason: refuse })
         else child.send({ type: 'yt-api-reply', id: m.id, ok: true, data: apiAnswer(world, m.method, m.params) })
       })
@@ -80,7 +81,8 @@ function gather({ world = makeWorld(), broker = true, refuse = null, httpFor = n
       if (broker === 'hand') calls.push(...log.filter(l => l.method))
       const out = join(dir, 'res', 'outliers.json')
       const problems = join(dir, 'res', 'detail-problems.json')
-      resolve({ status, stdout, stderr, log, calls, units: calls.length, dir, rows: existsSync(out) ? JSON.parse(readFileSync(out, 'utf8')) : null, problems: existsSync(problems) ? JSON.parse(readFileSync(problems, 'utf8')) : null })
+      const stop = join(dir, 'res', 'budget-stop.json')
+      resolve({ status, stdout, stderr, log, calls, units: calls.length, dir, rows: existsSync(out) ? JSON.parse(readFileSync(out, 'utf8')) : null, problems: existsSync(problems) ? JSON.parse(readFileSync(problems, 'utf8')) : null, budgetStop: existsSync(stop) ? JSON.parse(readFileSync(stop, 'utf8')) : null })
     })
   })
 }
@@ -129,6 +131,39 @@ test('a spent budget falls back to yt-dlp for everything and says why', async ()
   assert.deepEqual(sample(r.rows), sample(viaDlp.rows))
   assert.equal(r.units, 1, 'it stops asking after the first refusal')
   assert.match(r.stdout, /yt-dlp for 2 channels and 2 videos because the daily YouTube API budget is spent/)
+})
+
+// the yt-dlp calls a run made, from FAKE_YTDLP_LOG
+const dlpCalls = file => (existsSync(file) ? readFileSync(file, 'utf8').trim().split('\n').filter(Boolean).map(l => JSON.parse(l).at(-1)) : [])
+
+test('stopAtBudget: a spent budget stops channel listings instead of falling back to yt-dlp, and the dropped hits are counted', async () => {
+  const log = join(mkdtempSync(join(tmpdir(), 'yt-dlp-log-')), 'calls.jsonl')
+  const r = await gather({ refuse: 'budget', cfg: { stopAtBudget: true }, env: { FAKE_YTDLP_LOG: log } })
+  assert.equal(r.status, 0)
+  assert.deepEqual(r.rows, [])
+  const urls = dlpCalls(log)
+  assert.ok(urls.some(u => u.startsWith('https://www.youtube.com/results?') || u.startsWith('ytsearch')), 'the search still ran')
+  assert.ok(!urls.some(u => u.endsWith('/videos') || u.includes('watch?v=')), urls.join('\n'))
+  assert.deepEqual(r.budgetStop, { channelsSkipped: 2, hitsDropped: 3, detailsSkipped: 0, reason: 'the daily YouTube API budget is spent' })
+  assert.match(r.stdout, /API budget reached: 3 hits dropped with no baseline/)
+})
+
+test('stopAtBudget: details the budget refuses are not asked of yt-dlp, and they count as failed details', async () => {
+  const log = join(mkdtempSync(join(tmpdir(), 'yt-dlp-log-')), 'calls.jsonl')
+  const details = m => (m.method === 'videos' && String(m.params.part).includes('snippet') ? 'budget' : null)
+  const r = await gather({ refuseFor: details, cfg: { stopAtBudget: true }, env: { FAKE_YTDLP_LOG: log } })
+  assert.equal(r.status, 0)
+  assert.equal(r.rows.length, 2, 'the baselines came from the API')
+  assert.ok(!dlpCalls(log).some(u => u.includes('watch?v=')))
+  assert.equal(r.problems.failed, 2)
+  assert.match(r.problems.reason, /budget/)
+  assert.equal(r.budgetStop.detailsSkipped, 2)
+})
+
+test('without stopAtBudget a run leaves no budget-stop.json', async () => {
+  const r = await gather({ refuse: 'budget' })
+  assert.equal(r.budgetStop, null)
+  assert.ok(r.rows.length >= 2)
 })
 
 test('no key, and no scout, are named as the reason', async () => {
