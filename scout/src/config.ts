@@ -156,6 +156,8 @@ export interface WikipediaConfig {
 
 export interface Sources {
   discoveryQueries: string[];
+  /** The YouTube sweep's broad searches (`yt scout sweep`), each run for this week and this month. */
+  sweepQueries: string[];
   subreddits: string[];
   feeds: Feed[];
   hnMinPoints: number;
@@ -194,6 +196,7 @@ export function loadSources(path = configFile('sources')): Sources {
   const y = readYaml(path);
   return {
     discoveryQueries: (y.discoveryQueries as string[]) ?? [],
+    sweepQueries: ((y.sweepQueries as unknown[]) ?? []).map(String).filter((q) => q.trim() !== ''),
     subreddits: (y.subreddits as string[]) ?? [],
     feeds: (y.feeds as Feed[]) ?? [],
     hnMinPoints: Number(y.hnMinPoints ?? 100),

@@ -120,3 +120,13 @@ describe('searchVideos: yt-dlp first', () => {
     expect(hits.map((h) => h.id)).toEqual(['a']);
   });
 });
+
+describe('search windows', () => {
+  it("WEEK and MONTH come from the finder's windows", async () => {
+    const { WINDOWS } = await import('../../../tools/outliers/lib/windows.mjs');
+    expect(WEEK.sp).toBe('CAMSBAgDEAE%3D');
+    expect(MONTH.days).toBe(30);
+    expect(WEEK).toBe(WINDOWS.week);
+    expect(MONTH).toBe(WINDOWS.month);
+  });
+});

@@ -8,7 +8,7 @@ import { isRising } from '../../src/hooks/rising.js';
 
 const NOW = new Date('2026-11-17T12:00:00Z');
 const wiki: WikipediaConfig = { project: 'en.wikipedia', pages: ['Large_language_model', 'Doom_(1993_video_game)'], baselineDays: 14, minViews: 500, minRatio: 2, minZ: 3, reason: 'test' };
-const sources = (w: WikipediaConfig = wiki): Sources => ({ discoveryQueries: [], subreddits: [], feeds: [], hnMinPoints: 100, wikipedia: w });
+const sources = (w: WikipediaConfig = wiki): Sources => ({ discoveryQueries: [], sweepQueries: [], subreddits: [], feeds: [], hnMinPoints: 100, wikipedia: w });
 const series = (article: string, views: number[]) =>
   jsonResponse({ items: views.map((v, i) => ({ project: 'en.wikipedia', article, granularity: 'daily', timestamp: `202611${String(2 + i).padStart(2, '0')}00`, access: 'all-access', agent: 'user', views: v })) });
 const flat = (n: number, base = 1000) => Array.from({ length: n }, (_, i) => base + (i % 3) * 20);

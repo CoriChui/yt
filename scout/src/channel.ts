@@ -85,10 +85,12 @@ function parseEnv(text: string): Array<[string, string]> {
 const CHANNEL_OWNED = ['OWN_CHANNEL_ID', 'TELEGRAM_THREAD_ID', 'YT_DAILY_BUDGET', 'DATA_DIR'];
 
 let active: Channel | null = null;
+let warnedDataDir = false;
 
-/** Tests set the channel the default paths follow; null goes back to reading process.argv and the env. */
+/** Tests set the channel the default paths follow; null goes back to reading process.argv and the env (and the DATA_DIR warning). */
 export function setActiveChannel(ch: Channel | null): void {
   active = ch;
+  if (!ch) warnedDataDir = false;
 }
 
 /** The channel this run is for. Resolved once from process.argv and the env unless applyChannel or setActiveChannel set it. */
@@ -99,7 +101,9 @@ export function activeChannel(): Channel {
 
 /**
  * Makes `ch` the channel of this run: loads its channel.env into process.env (never over a value already set, and never
- * printed) and points DATA_DIR at its data folder unless DATA_DIR is set. Call once, before the config is read.
+ * printed) and points DATA_DIR at its data folder unless DATA_DIR is set. SCOUT_DATA_ROOT beats any DATA_DIR, so a test
+ * run never writes into the real scout/data. A DATA_DIR that is not the channel's folder gets one warning on stderr.
+ * Call once, before the config is read.
  */
 export function applyChannel(ch: Channel): void {
   active = ch;
@@ -115,7 +119,14 @@ export function applyChannel(ch: Channel): void {
       if (Number.isInteger(quota) && quota > 0) process.env.YT_DAILY_BUDGET = String(quota);
     } catch { /* no usable config.json: the default budget stays */ }
   }
-  if (!process.env.DATA_DIR) process.env.DATA_DIR = ch.dataDir;
+  const set = process.env.DATA_DIR?.trim();
+  const moved = Boolean(process.env.SCOUT_DATA_ROOT?.trim());
+  if (set && resolve(set) !== resolve(ch.dataDir) && !warnedDataDir) {
+    warnedDataDir = true;
+    const effect = moved ? `SCOUT_DATA_ROOT wins, so data goes to ${ch.dataDir}` : `the scout uses it instead of ${ch.dataDir}`;
+    console.error(`DATA_DIR is set to ${set}: ${effect}. Leave DATA_DIR unset and the channel picks its own folder.`);
+  }
+  if (moved || !set) process.env.DATA_DIR = ch.dataDir;
 }
 
 /** Where this run keeps its data: DATA_DIR when set, else the active channel's data folder. */

@@ -72,3 +72,8 @@ test('rank: a hit with no view count is never ranked, even with minViews 0', () 
   const out = rank(hits, new Map([['c', { median: 100 }]]), { minViews: 0, minDurationSec: 180 });
   assert.deepEqual(out.map((r) => r.id), ['c']);
 });
+
+test('baseline leaves out the excluded ids', () => {
+  const list = vids([100, 100, 100, 100, 100, 9000]);
+  assert.deepEqual(baseline(list, { exclude: new Set(['v5']) }), { median: 100, videos: 5 });
+});

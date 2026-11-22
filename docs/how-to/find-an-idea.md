@@ -63,6 +63,29 @@ The outlook is likely views after 28 days: the middle half of small-channel vide
 
 It is a range, not a promise. Search results favour videos that did well, so the range may read high, and the page says so. A new channel usually lands below it. Until 3 forecasts have been checked against real results, the page says the confidence is low.
 
+## The YouTube sweep
+
+`yt scout --channel <id> sweep` looks for formats that are winning for small channels right now, with or without AI. `/yt:idea` starts it before the scout pack, and at least 3 of the 5 pitches start from what it found when it found at least 3. The code is `scout/src/session/sweep.ts`.
+
+It runs every search in `sweepQueries` (in `channels/<id>/scout/sources.yaml`) twice: first for this month's uploads, then for this week's, both sorted by views. Month alone tends to return bigger channels; the week adds the fresh small ones. The two run one after the other, so the week reuses the channels the month already fetched. While a sweep runs, a second one refuses to start (`a sweep is running since <time>`), with `--fresh` too. A sweep that started over 3 hours ago and never finished counts as failed and no longer blocks. The list is broad on purpose (games, making things, hacks, experiments, challenges, AI builds). Edit it freely.
+
+Each hit is scored the way the outlier finder scores any video: its views over its channel's usual views. The hit itself is left out of its own channel's baseline, so one big video does not pull its channel's usual views up. A hit is kept as a breakout only when all of these hold (the `sweep` block in `idea.yaml`, with its reason):
+
+- uploaded in the last 30 days (`maxAgeDays`), the same span as the month search;
+- a channel from 1,000 to 50,000 subscribers (`minSubs`, `maxSubs`). This is wider than the score's own 1k to 10k band, which stays as it is: the sweep looks for formats, and a 40k channel's hit is still a format signal;
+- at least 5 times the channel's usual views (`minScore`);
+- at least 10,000 views (`minViews`), so a tiny channel's 2,000-view video does not count.
+
+These numbers are starting guesses until the channel's own results replace them. They do not change any score.
+
+A hit with no upload date or no subscriber count is dropped and counted in the sweep's reason. Kept breakouts are stored as packaging outliers, so a pitch can cite one as `o:<id>`, with the searches that found it. A later idea-gather that finds the same video keeps those searches. When an idea's searches include a sweep search, idea-gather adds the newest sweep's breakouts for that search to the evidence sample, marked `"from": "sweep"`. That way a pitch built from a breakout can cite it. They are picked winners, not a fair sample, so they stay out of the niche stats, the outlook and the report's video counts. The pack shows the newest sweep first, under "Breakouts on channels under 50k", grouped by the search that found each one. While a sweep is still running the section says `sweep running since <time>`: wait for it to exit, then run `yt scout --channel <id> pack` for a pack with its breakouts.
+
+A sweep is reused for 7 days (`reuseDays`): run it again and it prints its age and exits at once. A partial sweep is reused for 1 day only, so the next day's scout tries again. `--fresh` sweeps again, and fetches the searches and video details again instead of reading them from the cache, since views change. Channel listings still come from their 7-day cache. Its last line says what happened: `sweep <status>: <n> breakouts from <n> searches, <n> units`, and a reason when it is partial or failed. Partial means a window failed, some searches failed (yt-dlp was refused and the API gave no answer; the reason says how many of all), the API refused calls, or some videos had no details. Failed means both windows failed or nothing came back; only then does it exit with code 1.
+
+Before it starts it prints how long it expects to take and the API units it may spend. Its API calls stop before they reach a reserve kept for one idea-gather, on top of the 500 units the scout always keeps back. That reserve is the most units any single idea-gather run spent in the last 30 days, and never less than 430 units (the cold 16-search pass). Each gather tags its calls in the quota log with its own run, so older untagged calls don't count. The sweep tags its own calls in the quota log, so the units it reports are its own, even when a gather runs at the same time. Once the API says no on budget, the sweep does not carry on with yt-dlp for channels and video details (that would take hours): hits with no baseline are dropped and counted, and the sweep is partial with the budget as the reason.
+
+The first real sweep (2026-11-23, Agent Devlog, 30 searches, cold cache) ran both windows at once, took 8 minutes and spent 2,481 API units. It kept 164 breakouts. With the windows in turn the estimate is up to 16 s for each search of each window (16 minutes for 30 searches), and less in practice, since the week reuses the month's channels. Later sweeps reuse the cached channels and videos, so they cost less. The budget is shared with the rest of the scout, so with a 5,000-unit day a sweep is best run once per scout.
+
 ## Where things go
 
 - Reports: `<reports folder>/<date>-<slug>/report.html` (your local date), with `evidence.json`, `judge-brief.md`, `judge.json` and `scored.json` next to them. The reports folder is the channel's ideas folder (`yt channel path ideas`). Agent Devlog keeps using the old shared folder until its own exists. A `reportsDir` line in `idea.yaml` overrides both. Compare pages go in `<reports folder>/<date>-compare-<time>/`.

@@ -12,9 +12,12 @@ export interface RecentVideo {
   views: number;
 }
 
-/** The most viewed videos from the last 30 days for a topic: yt-dlp finds them, one videos call (1 unit per 50) fills the views. */
-export async function searchRecent(topic: string, now: Date, max = 5): Promise<RecentVideo[]> {
-  const hits = await searchVideos(coreQuery(topic), { max, window: MONTH, now });
+/**
+ * The most viewed videos from the last 30 days for a topic: yt-dlp finds them, one videos call (1 unit per 50) fills the
+ * views. `source` tags those calls in quota_log.
+ */
+export async function searchRecent(topic: string, now: Date, max = 5, source?: string): Promise<RecentVideo[]> {
+  const hits = await searchVideos(coreQuery(topic), { max, window: MONTH, now, source });
   return hits
     .map((h) => ({
       url: `https://www.youtube.com/watch?v=${h.id}`,

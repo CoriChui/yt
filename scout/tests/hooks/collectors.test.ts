@@ -12,6 +12,7 @@ import type { Sources } from '../../src/config.js';
 const NOW = new Date('2026-11-04T12:00:00Z');
 const sources: Sources = {
   discoveryQueries: [],
+  sweepQueries: [],
   subreddits: ['gamedev', 'singularity'],
   feeds: [{ name: 'Lab', url: 'https://lab.example/rss', tier: 'top' }],
   hnMinPoints: 100,

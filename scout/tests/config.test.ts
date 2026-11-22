@@ -37,6 +37,18 @@ describe('yaml config', () => {
     expect(s.hnMinPoints).toBe(100);
   });
 
+  it('loadSources reads sweepQueries, and [] when the key is absent', () => {
+    expect(loadSources('tests/fixtures/sources.yaml').sweepQueries).toEqual([]);
+    expect(loadSources('tests/fixtures/sources-sweep.yaml').sweepQueries).toEqual(['i made a game in', 'for 24 hours']);
+  });
+
+  it('agent-devlog sweep searches are broad', () => {
+    const q = loadSources('../channels/agent-devlog/scout/sources.yaml').sweepQueries;
+    expect(q.length).toBeGreaterThanOrEqual(25);
+    const ai = q.filter((x) => /\b(ai|agents?)\b/i.test(x));
+    expect(ai.length).toBeLessThan(q.length / 3);
+  });
+
   it('loads channels and tolerates an empty list', () => {
     expect(loadChannels('tests/fixtures/channels.yaml')).toEqual([{ id: 'UC1', label: 'One', tags: ['ai'] }]);
     expect(loadChannels('tests/fixtures/channels-empty.yaml')).toEqual([]);

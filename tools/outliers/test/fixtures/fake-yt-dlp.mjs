@@ -9,15 +9,17 @@ const target = args[args.length - 1]
 if (process.env.FAKE_YTDLP_LOG) appendFileSync(process.env.FAKE_YTDLP_LOG, JSON.stringify(args) + '\n')
 if (process.env.FAKE_YTDLP_SLEEP) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, Number(process.env.FAKE_YTDLP_SLEEP) * 1000)
 const out = v => process.stdout.write(JSON.stringify(v))
+// a plain search (ytsearchN:) or a window search (the results page with an upload-date filter)
+const isSearch = t => /^ytsearch\d+:/.test(t) || t.startsWith('https://www.youtube.com/results?')
 
 // FAKE_WORLD: a JSON file { search, channels: { id: { followers, uploads } }, videos: { id: detail } } that the
 // parity tests also use to answer the API, so both data paths see the same YouTube.
 if (process.env.FAKE_WORLD) {
   const world = JSON.parse(readFileSync(process.env.FAKE_WORLD, 'utf8'))
-  if (/^ytsearch\d+:/.test(target) && process.env.FAKE_YTDLP_BLOCK_SEARCH) {
+  if (isSearch(target) && process.env.FAKE_YTDLP_BLOCK_SEARCH) {
     process.stderr.write('ERROR: [youtube] x: HTTP Error 429: Too Many Requests\n')
     process.exit(1)
-  } else if (/^ytsearch\d+:/.test(target)) out({ entries: world.search })
+  } else if (isSearch(target)) out({ entries: world.search })
   else if (target.endsWith('/videos')) {
     const id = target.match(/channel\/([^/]+)/)?.[1]
     const c = world.channels[id]
@@ -31,8 +33,7 @@ if (process.env.FAKE_WORLD) {
   process.exit(0)
 }
 
-const search = target.match(/^ytsearch\d+:(.*)$/)
-if (search) {
+if (isSearch(target)) {
   out({ entries: [
     { id: 'vid1', title: 'First result', channel: 'One', channel_id: 'c1', view_count: 100000, duration: 600 },
     { id: 'vid2', title: 'Second result', channel: 'Two', channel_id: 'c2', view_count: 50000, duration: 600 },

@@ -59,15 +59,18 @@ export function unitsUsedToday(now = new Date()): number {
 /** Adds one call's units to the day's quota log (for a call made outside ytGet, such as the sign-in check). */
 export const recordUnits = (method: YtMethod, now = new Date()): void => logUnits(method, now);
 
-function logUnits(method: YtMethod, now: Date): void {
+function logUnits(method: YtMethod, now: Date, source: string | null = null): void {
   ledgerAdd(projectLedger(), `${method}.list`, UNIT_COST[method], now);
   getDb()
-    .prepare(`INSERT INTO quota_log (at, pacific_day, method, units) VALUES (?, ?, ?, ?)`)
-    .run(now.toISOString(), pacificDay(now), method, UNIT_COST[method]);
+    .prepare(`INSERT INTO quota_log (at, pacific_day, method, units, source) VALUES (?, ?, ?, ?, ?)`)
+    .run(now.toISOString(), pacificDay(now), method, UNIT_COST[method], source);
 }
 
-/** GET a YouTube Data API v3 resource, with quota accounting and the daily budget guard. */
-export async function ytGet<T>(method: YtMethod, params: Record<string, string | number>): Promise<T> {
+/**
+ * GET a YouTube Data API v3 resource, with quota accounting and the daily budget guard. `source` tags the call's
+ * quota_log row (the sweep's are 'sweep'), so a run can count its own units while others spend at the same time.
+ */
+export async function ytGet<T>(method: YtMethod, params: Record<string, string | number>, opts: { source?: string } = {}): Promise<T> {
   const now = new Date();
   const today = pacificDay(now);
   if (getState(QUOTA_FLAG) === today) throw new QuotaExceededError();
@@ -86,7 +89,7 @@ export async function ytGet<T>(method: YtMethod, params: Record<string, string |
   } catch {
     throw new Error(`YouTube ${method} request failed (network or timeout)`);
   }
-  logUnits(method, now);
+  logUnits(method, now, opts.source ?? null);
 
   if (res.ok) return (await res.json()) as T;
 

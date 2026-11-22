@@ -8,6 +8,10 @@ import { writeBrief } from '../../src/idea/brief.js';
 import { loadIdeaConfig } from '../../src/idea/config.js';
 import { readLedger } from '../../src/idea/ledger.js';
 import { compareIdeas, gatherIdea, ideaDir, scoreIdea } from '../../src/idea/run.js';
+import { getState, setState } from '../../src/db.js';
+import { pacificDay } from '../../src/time.js';
+import { runSweep } from '../../src/session/sweep.js';
+import type { FinderRun } from '../../src/idea/sample.js';
 import type { IdeaInput } from '../../src/idea/types.js';
 
 const NOW = new Date('2026-11-10T12:00:00Z');
@@ -137,6 +141,19 @@ describe('gatherIdea', () => {
     ];
     expect((await gatherIdea(idea(), { now: NOW, cfg, ...stubs, made, log: () => {} })).madeChecked).toBe(2);
   });
+  it('tags the finder and made-it calls with one source per gather run, so the sweep reserve can count each run', async () => {
+    const seen: Array<string | undefined> = [];
+    const run = async (p: string, opts?: { source?: string }) => { seen.push(opts?.source); await finder(p); };
+    const made = async (_t: string, _n: Date, source?: string) => { seen.push(source); return []; };
+    await gatherIdea(idea(), { now: NOW, cfg, ...stubs, run, made, log: () => {} });
+    await gatherIdea(idea(), { now: NOW, cfg, ...stubs, run, made, log: () => {} });
+    expect(seen).toHaveLength(4);
+    expect(seen[0]).toMatch(/^gather:/);
+    expect(seen[1]).toBe(seen[0]);
+    expect(seen[2]).toMatch(/^gather:/);
+    expect(seen[2]).not.toBe(seen[0]);
+    expect(seen[3]).toBe(seen[2]);
+  });
   it('an empty suggestion list is not known, not zero', async () => {
     const e = await gatherIdea(idea(), { now: NOW, cfg, ...stubs, suggest: async () => [], log: () => {} });
     expect(e.suggestions).toBeNull();
@@ -168,6 +185,65 @@ describe('gatherIdea', () => {
   });
   it('refuses an idea without 3 or 4 searches', async () => {
     await expect(gatherIdea(idea({ searches: ['one'] }), { now: NOW, cfg, ...stubs, log: () => {} })).rejects.toThrow('3 or 4 searches');
+  });
+});
+
+describe('a pitch built from a sweep breakout', () => {
+  const SWEEP_Q = 'can you actually';
+  // the sweep finds bk1 under its search; the idea's own finder (no date filter) never returns it
+  const sweepFinder: FinderRun = async (cfgPath) => {
+    const c = JSON.parse(readFileSync(cfgPath, 'utf8')) as { window: string; out: string };
+    const rows = c.window === 'month' ? [{
+      id: 'bk1', title: 'Can you actually ship in a day', channel: 'Small', channel_id: 'UCs', followers: 20000, view_count: 90000,
+      channelMedian: 6000, score: 15, upload_date: '20261101', duration: 600, queries: [SWEEP_Q],
+    }] : [];
+    writeFileSync(join(c.out, 'outliers.json'), JSON.stringify(rows));
+  };
+  const big = async (cfgPath: string) => {
+    const c = JSON.parse(readFileSync(cfgPath, 'utf8')) as { out: string };
+    writeFileSync(join(c.out, 'outliers.json'), JSON.stringify(Array.from({ length: 14 }, (_, i) => row(i, 30000 * (i + 1), 2000))));
+  };
+  const fromSweep = (over: Partial<IdeaInput> = {}) => {
+    const base = idea({ searches: ['ai builds app from spec', 'agent coding challenge', SWEEP_Q], ...over });
+    return { ...base, pitch: { ...base.pitch, packaging: { ...(base.pitch.packaging as Record<string, unknown>), query: SWEEP_Q, outliers: ['o:bk1', 'o:v1'] } } };
+  };
+
+  beforeEach(async () => {
+    getDb().prepare('INSERT INTO suggestions (query, suggestion, first_seen, last_seen) VALUES (?, ?, ?, ?)').run('t', 'x', NOW.toISOString(), NOW.toISOString());
+    const s = await runSweep(new Date(NOW.getTime() - 86400_000), {
+      run: sweepFinder, cfg, log: () => {},
+      sources: { discoveryQueries: [], sweepQueries: [SWEEP_Q], subreddits: [], feeds: [], hnMinPoints: 100 },
+    });
+    expect(s.kept).toBe(1);
+  });
+
+  it('idea-gather adds the breakout to the sample, marked from the sweep, and idea-score saves the pitch citing it', async () => {
+    const e = await gatherIdea(fromSweep(), { now: NOW, cfg, ...stubs, run: big, log: () => {} });
+    const bk = e.sample.find((v) => v.id === 'bk1');
+    expect(bk).toMatchObject({ from: 'sweep', queries: [SWEEP_Q], views: 90000, subs: 20000, channelMedian: 6000, score: 15, uploadDate: '2026-11-01' });
+    writeFileSync(join(e.dir, 'judge.json'), JSON.stringify({ ...judge, packaging: { ...judge.packaging, refs: ['o:bk1', 'o:v1'] } }));
+    const s = scoreIdea(e.dir, NOW, { cfg, ledger });
+    if (typeof s === 'string') throw new Error(s);
+    expect(s.pitchId, s.saved).toBeTruthy();
+    expect(s.saved).toMatch(/^saved/);
+    const html = readFileSync(join(e.dir, 'report.html'), 'utf8');
+    expect(html).toContain(`<span>${SWEEP_Q}</span><b class="num">0 videos</b>`);
+    expect(html).toContain('14 videos in the sample');
+  });
+
+  it('adding the breakout changes neither the stats nor the outlook', async () => {
+    const plain = await gatherIdea(idea({ slug: 'plain', searches: ['ai builds app from spec', 'agent coding challenge', SWEEP_Q] }), { now: NOW, cfg, ...stubs, run: big, log: () => {} });
+    getDb().prepare('DELETE FROM sweep_breakouts').run();
+    const without = await gatherIdea(idea({ slug: 'without', searches: ['ai builds app from spec', 'agent coding challenge', SWEEP_Q] }), { now: NOW, cfg, ...stubs, run: big, log: () => {} });
+    expect(plain.sample.length).toBe(without.sample.length + 1);
+    expect(plain.stats).toEqual(without.stats);
+    expect(plain.outlook).toEqual(without.outlook);
+    expect(plain.parts).toEqual(without.parts);
+  });
+
+  it('a pitch whose searches do not include the sweep search gets no breakout', async () => {
+    const e = await gatherIdea(idea(), { now: NOW, cfg, ...stubs, run: big, log: () => {} });
+    expect(e.sample.some((v) => v.id === 'bk1')).toBe(false);
   });
 });
 

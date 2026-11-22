@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { importOutliers } from '../session/outliers.js';
-import { serveApi } from '../yt/broker.js';
+import { serveApi, type AnswerOptions } from '../yt/broker.js';
 import type { NicheVideo } from './types.js';
 
 /**
@@ -11,7 +11,7 @@ import type { NicheVideo } from './types.js';
  * channel's usual views, so it holds both the winners and the videos that did not break out.
  */
 
-export type FinderRun = (configPath: string) => Promise<void>;
+export type FinderRun = (configPath: string, opts?: AnswerOptions) => Promise<void>;
 
 /** The old finder filter (scout/src/session/finder.ts): what gets imported as citable packaging outliers. */
 const IMPORT_MIN_VIEWS = 20000;
@@ -30,12 +30,12 @@ const FINDER = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..'
 /**
  * Runs the foundation's own finder. Searches go through yt-dlp. Channel baselines and video details use the YouTube
  * Data API, answered here over IPC so every call counts against ytDailyBudget; with no key or no budget the finder
- * falls back to yt-dlp and says which path ran.
+ * falls back to yt-dlp and says which path ran. `opts` go to the broker (a reserve to keep back, stats to count into).
  */
-export const runFoundationFinder: FinderRun = (configPath) =>
+export const runFoundationFinder: FinderRun = (configPath, opts = {}) =>
   new Promise((ok, fail) => {
     const p = spawn(process.execPath, [FINDER, 'search', configPath], { stdio: ['inherit', 'inherit', 'inherit', 'ipc'] });
-    serveApi(p);
+    serveApi(p, undefined, opts);
     p.on('error', (e) => fail(new Error(`outlier finder did not start: ${e.message}`)));
     p.on('exit', (code) => (code === 0 ? ok() : fail(new Error(`outlier finder exited with code ${code}`))));
   });
@@ -85,6 +85,7 @@ export async function runSample(
   now: Date,
   run: FinderRun = runFoundationFinder,
   cache?: string,
+  source?: string,
 ): Promise<{ videos: NicheVideo[]; error?: string }> {
   const out = join(dir, 'finder');
   mkdirSync(out, { recursive: true });
@@ -93,7 +94,7 @@ export async function runSample(
   const cfg = join(out, 'config.json');
   writeFileSync(cfg, `${JSON.stringify(sampleConfig(queries, out, cache), null, 2)}\n`);
   try {
-    await run(cfg);
+    await run(cfg, source ? { source } : undefined);
     const rows = JSON.parse(readFileSync(result, 'utf8')) as unknown;
     if (!Array.isArray(rows)) throw new Error('the finder wrote no list of videos');
     // the finder writes an empty list when yt-dlp cannot reach YouTube: that is a failure, not an empty niche

@@ -11,6 +11,47 @@ discoveryQueries:
   - ai reverse engineering
   - retro game dev from scratch
 
+# The YouTube sweep (yt scout --channel agent-devlog sweep): broad searches, each run for this week and this month,
+# that find recent breakouts on channels under 50k. Kept broad on purpose, with or without AI: a breakout is a
+# format signal, and the pitch moves the format into our lane. Edit freely.
+sweepQueries:
+  # games
+  - i made a game in
+  - i built a game
+  - making a game in 48 hours
+  - i made my own console
+  - i made a game with no experience
+  # making things
+  - i built my own
+  - from scratch
+  - i made my own app
+  - i built a robot
+  - i built a tiny computer
+  - i made a website that
+  # hacks and reverse engineering
+  - i hacked my
+  - reverse engineered
+  - i found a hidden
+  - i broke into my own
+  - what happens if you
+  # experiments
+  - i tried
+  - i let
+  - i asked strangers to
+  - i tested every
+  - can you actually
+  # challenges
+  - in 7 days
+  - for 24 hours
+  - in 30 days
+  - with only
+  - for 100 days
+  # AI builds
+  - i let ai build
+  - ai built my
+  - i gave ai agents
+  - coding agent built
+
 # Subreddits read through hot RSS (no votes; position in hot is the score)
 subreddits:
   - artificial

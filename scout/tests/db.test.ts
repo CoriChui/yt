@@ -29,11 +29,15 @@ describe('migrate', () => {
       evidence TEXT, effort_days REAL, trend_life_days REAL, strength REAL, status TEXT,
       scores TEXT, rank REAL, already_made TEXT, risk TEXT, rising_again INTEGER DEFAULT 0,
       sent_daily_at TEXT, sent_alert_at TEXT, sent_weekly_at TEXT);
-      CREATE TABLE own_videos (id TEXT PRIMARY KEY, title TEXT, published_at TEXT);`);
+      CREATE TABLE own_videos (id TEXT PRIMARY KEY, title TEXT, published_at TEXT);
+      CREATE TABLE quota_log (at TEXT, pacific_day TEXT, method TEXT, units INTEGER);
+      INSERT INTO quota_log VALUES ('2026-11-01T00:00:00Z', '2026-10-31', 'videos', 1);`);
     applySchema(db);
     const cols = (t: string) => (db.prepare(`PRAGMA table_info(${t})`).all() as Array<{ name: string }>).map((c) => c.name);
     expect(cols('pitches')).toEqual(expect.arrayContaining(['short', 'promote']));
     expect(cols('own_videos')).toEqual(expect.arrayContaining(['views', 'likes', 'comments']));
+    expect(cols('quota_log')).toContain('source');
+    expect(db.prepare('SELECT source FROM quota_log').get()).toEqual({ source: null });
     expect(() => applySchema(db)).not.toThrow();
   });
 

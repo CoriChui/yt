@@ -22,6 +22,7 @@ import { discoveryQueriesFor, collectDiscovery, seedChannels } from '../../src/y
 const NOW = new Date('2026-11-04T12:00:00Z');
 const sources: Sources = {
   discoveryQueries: ['q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7', 'q8'],
+  sweepQueries: [],
   subreddits: [], feeds: [], hnMinPoints: 100,
 };
 const hit = (vid: string, ch: string) => ({ id: vid, title: `v-${vid}`, channelId: ch, channelTitle: `T-${ch}`, publishedAt: '2026-11-03T00:00:00Z', views: 10 });

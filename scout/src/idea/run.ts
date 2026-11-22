@@ -1,8 +1,11 @@
+import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { activeChannel } from '../channel.js';
 import { suggestFor } from '../hooks/suggest.js';
 import { addPitches } from '../session/add.js';
+import { packagingOutlier } from '../session/outliers.js';
+import { recentBreakouts } from '../session/sweep.js';
 import { searchRecent, type RecentVideo } from '../yt/recent.js';
 import { BRIEF_FILE, writeBrief } from './brief.js';
 import { aiHeadlineException, hookPicked, hookTable, opensWithAi, pitchTitles, pitchWarnings, ruleSection } from './rules.js';
@@ -15,7 +18,7 @@ import { codeParts, judgeParts, overall, readJudge, refProblem, verdictOf } from
 import { currentEvents } from '../events/events.js';
 import { aboutMade, ideaTerms, MATCH_RULE, matchSignals, suggestedAs } from './signals.js';
 import { nicheStats } from './stats.js';
-import type { Evidence, IdeaInput, ScoredIdea } from './types.js';
+import type { Evidence, IdeaInput, NicheVideo, ScoredIdea } from './types.js';
 
 /**
  * The two phases of /yt:idea around the scorer agent: idea-gather collects the evidence and computes the code
@@ -30,6 +33,29 @@ const hhmm = (now: Date) => `${two(now.getHours())}${two(now.getMinutes())}`;
 const cleanSlug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'idea';
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
+const normQ = (q: string) => q.toLowerCase().replace(/\s+/g, ' ').trim();
+
+/**
+ * The newest sweep's breakouts found by one of the idea's searches, as sample rows marked `from: 'sweep'`. The idea's
+ * own finder has no date filter, so it rarely returns them; without them a pitch built from a breakout could not cite
+ * it. Each keeps only the idea's searches that found it, so the packaging check counts it as found by that search.
+ */
+function sweepSample(searches: string[], have: NicheVideo[], now: Date, cfg: IdeaConfig): NicheVideo[] {
+  const seen = new Set(have.map((v) => v.id));
+  const out: NicheVideo[] = [];
+  for (const b of recentBreakouts(now, cfg.sweep?.reuseDays ?? 7)) {
+    const found = new Set(b.queries.map(normQ));
+    const queries = searches.filter((q) => found.has(normQ(q)));
+    if (!queries.length || seen.has(b.videoId)) continue;
+    const median = packagingOutlier(b.videoId)?.channelMedian || Math.round(b.views / b.score);
+    out.push({
+      id: b.videoId, title: b.title, channel: b.channel, channelId: '', subs: b.subs, views: b.views, durationS: 0,
+      uploadDate: b.uploadDate, likes: null, comments: null, channelMedian: median, score: b.score, queries, from: 'sweep',
+    });
+  }
+  return out;
+}
+
 export function ideaDir(idea: IdeaInput, now: Date, cfg: IdeaConfig): string {
   return join(cfg.reportsDir, `${day(now)}-${cleanSlug(idea.slug)}`);
 }
@@ -38,7 +64,8 @@ export interface GatherOptions {
   now: Date;
   cheap?: boolean;
   run?: FinderRun;
-  made?: (topic: string, now: Date) => Promise<RecentVideo[]>;
+  /** The made-it search. `source` is this gather run's quota_log tag. */
+  made?: (topic: string, now: Date, source?: string) => Promise<RecentVideo[]>;
   suggest?: (topic: string, now: Date) => Promise<string[]>;
   cfg?: IdeaConfig;
   log?: (line: string) => void;
@@ -75,7 +102,9 @@ export async function gatherIdea(idea: IdeaInput, o: GatherOptions): Promise<Evi
   const topicTerms = ideaTerms(idea.topic, cfg);
 
   log('searching: the outlier finder, every result');
-  const sample = await runSample(idea.searches, dir, o.now, o.run, join(cfg.reportsDir, '.finder-cache'));
+  // every API call of this run carries one tag, so the sweep can keep back what a single gather spends
+  const source = `gather:${idea.slug}:${randomUUID().slice(0, 8)}`;
+  const sample = await runSample(idea.searches, dir, o.now, o.run, join(cfg.reportsDir, '.finder-cache'), source);
   if (sample.error) failures.sample = sample.error;
   log(`  ${sample.videos.length} videos`);
 
@@ -106,7 +135,7 @@ export async function gatherIdea(idea: IdeaInput, o: GatherOptions): Promise<Evi
     log('who made it in the last 30 days');
     try {
       // the 50 most viewed recent videos on the topic (one search costs the same for 5 or 50); only the ones about this idea count
-      const recent = await (o.made ?? ((t, now) => searchRecent(t, now, 50)))(idea.topic, o.now);
+      const recent = await (o.made ?? ((t, now, src) => searchRecent(t, now, 50, src)))(idea.topic, o.now, source);
       madeChecked = recent.length;
       made = recent.filter((m) => aboutMade(terms, topicTerms, m.title));
     } catch (e) {
@@ -115,9 +144,12 @@ export async function gatherIdea(idea: IdeaInput, o: GatherOptions): Promise<Evi
   }
 
   const signals = matchSignals(terms, o.now, cfg, currentEvents(o.now));
+  // the stats and the outlook come from the finder's fair sample only; the sweep's breakouts are picked winners
   const stats = sample.error && !sample.videos.length ? null : nicheStats(sample.videos, cfg, o.now);
+  const fromSweep = sweepSample(idea.searches, sample.videos, o.now, cfg);
+  if (fromSweep.length) log(`  ${fromSweep.length} breakouts from the sweep, found by ${[...new Set(fromSweep.flatMap((v) => v.queries))].map((q) => `"${q}"`).join(', ')}`);
   const evidence: Evidence = {
-    version: 1, matchRule: MATCH_RULE, at: o.now.toISOString(), dir, cheap: !!o.cheap, idea, sample: sample.videos, stats, made, madeChecked, suggestions, typed, signals,
+    version: 1, matchRule: MATCH_RULE, at: o.now.toISOString(), dir, cheap: !!o.cheap, idea, sample: [...sample.videos, ...fromSweep], stats, made, madeChecked, suggestions, typed, signals,
     parts: [], outlook: growthOutlook(stats ?? nicheStats([], cfg, o.now), cfg, 0), failures,
   };
   evidence.parts = computedParts(evidence, cfg);

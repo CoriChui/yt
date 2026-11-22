@@ -22,11 +22,13 @@ export interface IdeaConfig {
   verdict: { go: number; change: number; reason: string };
   decay: { points: [number, number][]; reason: string };
   subsPer1k: { low: number; high: number; source: string; reason: string };
+  /** What the YouTube sweep keeps as a breakout (`yt scout sweep`). It picks format signals, never a score. */
+  sweep: { maxAgeDays: number; minSubs: number; maxSubs: number; minScore: number; minViews: number; reuseDays: number; reason: string };
   reportsDir: string;
 }
 
 const PARTS: PartKey[] = ['demand', 'breakout', 'competition', 'trend', 'influence', 'packaging', 'impact', 'feasibility'];
-const NEEDS_REASON = ['smallChannel', 'winnerX', 'thin', 'tieGap', 'trendDays', 'breakoutScale', 'staleDays', 'genericWords', 'minChecked', 'buildBufferDays', 'verdict', 'stranger', 'decay', 'subsPer1k'] as const;
+const NEEDS_REASON = ['smallChannel', 'winnerX', 'thin', 'tieGap', 'trendDays', 'breakoutScale', 'staleDays', 'genericWords', 'minChecked', 'buildBufferDays', 'verdict', 'stranger', 'decay', 'subsPer1k', 'sweep'] as const;
 const MIN_CODE = 60;
 export const ALL_STRANGER_KEYS: StrangerKey[] = ['oneLine', 'familiar', 'stake', 'visual', 'filmable'];
 

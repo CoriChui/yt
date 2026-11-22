@@ -21,10 +21,12 @@ import { addVerdict } from '../../src/session/verdicts.js';
 import { recordRun } from '../../src/out/health.js';
 import { buildPack, oneLine } from '../../src/session/pack.js';
 import { importOutliers } from '../../src/session/outliers.js';
+import { activeChannel } from '../../src/channel.js';
+import { localDateTime } from '../../src/time.js';
 import type { Pitch } from '../../src/pitch/types.js';
 
 const NOW = new Date('2026-11-06T12:00:00Z');
-const HEADINGS = ['Breakout videos', 'Packaging outliers', 'Rising signals', 'New search suggestions', 'Viewer requests', 'Your videos', 'Recent pitches', 'Channels worth adding'];
+const HEADINGS = ['Breakouts on channels under 50k', 'Breakout videos', 'Packaging outliers', 'Rising signals', 'New search suggestions', 'Viewer requests', 'Your videos', 'Recent pitches', 'Channels worth adding'];
 let db: Db;
 
 const outlier = (i: number) => ({
@@ -141,6 +143,16 @@ describe('packaging', () => {
     expect(lines[0]).toBe('- o:o19 · C: Finder 19 · 90,000 views · 20.0x usual · 2026-03-01 · from "nes"');
   });
 
+  it('leaves packaging outliers older than 12 months or undated out of the pack', () => {
+    importOutliers([
+      { id: 'y2022', title: 'Old', channel: 'C', view_count: 9e6, channelMedian: 1000, score: 900, upload_date: '20220601', queries: ['nes'] },
+      { id: 'nodate', title: 'Undated', channel: 'C', view_count: 9e6, channelMedian: 1000, score: 800, queries: ['nes'] },
+      { id: 'fresh', title: 'Fresh', channel: 'C', view_count: 90000, channelMedian: 1000, score: 2, upload_date: '20261010', queries: ['nes'] },
+    ], 'run', NOW);
+    const lines = items(buildPack(NOW), 'Packaging outliers');
+    expect(lines.map((l) => l.split(' ')[1])).toEqual(['o:fresh']);
+  });
+
   it('shows the packaging title of a recent pitch', () => {
     insertPitch(pitch('abcdef1234-5678', { title: 'Forge game', packaging: pkg }));
     expect(items(buildPack(NOW), 'Recent pitches')[0]).toContain('packaged as "I Made AI Rebuild an NES Game"');
@@ -215,5 +227,65 @@ describe('oneLine', () => {
     const head = buildPack(NOW).split('\n').find((l) => l.startsWith('YouTube'))!;
     expect(head).toContain('reddit partial (no posts from r/gamedev)');
     expect(head).toContain('hn failed (Reddit rate limited (429), one request per minute per IP)');
+  });
+});
+
+describe('the sweep section', () => {
+  const sweep = (status: string, reason: string, startedAt: Date) =>
+    Number(db.prepare(`INSERT INTO sweeps (started_at, finished_at, status, reason, units, searches, kept) VALUES (?, ?, ?, ?, 300, 60, 2)`)
+      .run(startedAt.toISOString(), startedAt.toISOString(), status, reason, ).lastInsertRowid);
+  const breakout = (id: number, vid: string, score: number, queries: string[]) =>
+    db.prepare(`INSERT INTO sweep_breakouts VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(id, vid, `Title ${vid}`, `Chan ${vid}`, 12000, 80000, score, '2026-11-01', JSON.stringify(queries));
+
+  it('the pack opens with breakouts on channels under 50k', () => {
+    const old = sweep('ok', '', new Date(NOW.getTime() - 20 * 86400_000));
+    breakout(old, 'gone', 50, ['i tried']);
+    const id = sweep('ok', '', new Date(NOW.getTime() - 86400_000));
+    breakout(id, 'b1', 8, ['in 7 days', 'i tried']);
+    breakout(id, 'b2', 12.5, ['i tried']);
+    const pack = buildPack(NOW);
+    expect(pack.split('\n').find((l) => l.startsWith('## '))).toBe('## Breakouts on channels under 50k');
+    const s = section(pack, 'Breakouts on channels under 50k');
+    expect(s).toContain('sweep 2026-11-05, ok, 2 breakouts');
+    expect(s).not.toContain('gone');
+    expect(s.indexOf('### i tried')).toBeLessThan(s.indexOf('### in 7 days'));
+    expect(s.split('### in 7 days')[1]).toContain('- o:b1 · Chan b1 (12,000 subs): Title b1 · 80,000 views · 8.0x usual · 2026-11-01');
+    expect(s.split('### i tried')[1].split('###')[0]).toContain('- o:b2 · Chan b2 (12,000 subs): Title b2 · 80,000 views · 12.5x usual · 2026-11-01');
+    expect(s.split('### i tried')[1].split('###')[0]).not.toContain('o:b1');
+  });
+
+  it('with no sweep in reuseDays the section says so and names the command', () => {
+    sweep('ok', '', new Date(NOW.getTime() - 9 * 86400_000));
+    const s = section(buildPack(NOW), 'Breakouts on channels under 50k');
+    expect(s).toContain(`no sweep in the last 7 days (run yt scout --channel ${activeChannel().id} sweep)`);
+  });
+
+  it('a running sweep says so, with its start and the command to run once it exits', () => {
+    const started = new Date(NOW.getTime() - 3600_000);
+    sweep('running', '', started);
+    const s = section(buildPack(NOW), 'Breakouts on channels under 50k');
+    const id = activeChannel().id;
+    expect(s).toContain(`sweep running since ${localDateTime(started, config.tz)}; wait for it to exit, then run yt scout --channel ${id} pack`);
+    expect(s).not.toContain('no sweep in the last');
+  });
+
+  it('a running sweep left over 3 hours ago shows as failed, not as running', () => {
+    sweep('running', '', new Date(NOW.getTime() - 4 * 3600_000));
+    const s = section(buildPack(NOW), 'Breakouts on channels under 50k');
+    expect(s).toContain('failed');
+    expect(s).not.toContain('sweep running since');
+  });
+
+  it('a partial sweep shows its reason in the status line', () => {
+    const id = sweep('partial', 'week search failed: blocked', new Date(NOW.getTime() - 3600_000));
+    breakout(id, 'b1', 8, ['i tried']);
+    expect(section(buildPack(NOW), 'Breakouts on channels under 50k')).toContain('sweep 2026-11-06, partial, 2 breakouts, week search failed: blocked');
+  });
+
+  it('caps the section at 40 rows', () => {
+    const id = sweep('ok', '', new Date(NOW.getTime() - 3600_000));
+    for (let i = 0; i < 50; i++) breakout(id, `v${i}`, 50 - i, [`q${i % 3}`]);
+    expect(items(buildPack(NOW), 'Breakouts on channels under 50k')).toHaveLength(40);
   });
 });

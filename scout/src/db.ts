@@ -59,6 +59,10 @@ CREATE TABLE IF NOT EXISTS packaging_outliers (
   id TEXT PRIMARY KEY, title TEXT, channel TEXT, views INTEGER, channel_median INTEGER, score REAL,
   upload_date TEXT, queries TEXT, imported_at TEXT, source TEXT
 );
+CREATE TABLE IF NOT EXISTS sweeps (id INTEGER PRIMARY KEY AUTOINCREMENT, started_at TEXT, finished_at TEXT,
+  status TEXT, reason TEXT, units INTEGER, searches INTEGER, kept INTEGER);
+CREATE TABLE IF NOT EXISTS sweep_breakouts (sweep_id INTEGER, video_id TEXT, title TEXT, channel TEXT, subs INTEGER,
+  views INTEGER, score REAL, upload_date TEXT, queries TEXT, PRIMARY KEY (sweep_id, video_id));
 `;
 
 /** Columns added after the first release; created on old databases by `migrate`. */
@@ -71,6 +75,8 @@ const ADDED_COLUMNS: Array<[table: string, column: string, type: string]> = [
   ['pitches', 'packaging', 'TEXT'],
   ['pitches', 'video_id', 'TEXT'],
   ['own_videos', 'duration_s', 'INTEGER'],
+  // who spent the units: 'sweep' for the YouTube sweep's calls, null for everything else (and every older row)
+  ['quota_log', 'source', 'TEXT'],
 ];
 
 export function migrate(db: Db): void {

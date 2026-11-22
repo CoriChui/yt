@@ -111,7 +111,7 @@ function header(s: ScoredIdea): string {
     s.hookTested ? '' : `<span class="flag">${esc(HOOK_UNTESTED_SHORT)}</span>`,
     ...(s.ruleWarnings ?? []).map((w) => `<span class="flag">${esc(w.rule)}: ${esc(w.message)}</span>`),
   ].join(' ');
-  const meta = `Checked ${dateOf(e.at)} · ${e.idea.searches.length} searches · ${e.sample.length} videos in the sample${e.made ? ` · ${e.made.length} made in 30 days` : ''}`;
+  const meta = `Checked ${dateOf(e.at)} · ${e.idea.searches.length} searches · ${e.sample.filter((v) => !v.from).length} videos in the sample${e.made ? ` · ${e.made.length} made in 30 days` : ''}`;
   return `<div class="head"><div><div class="kicker">Idea report</div><h1>${esc(e.idea.title)}</h1><div class="meta">${esc(meta)}</div>${flags}</div>
 <div class="scorebox">${dropped ? '' : ring(s.total)}<div class="verdict ${s.verdict.word}"><div class="word">${VERDICT_WORD[s.verdict.word]}</div>
 <p>${dropped ? `dropped: ${esc(s.judge.ruleBroken)}` : esc(s.verdict.reason)}</p></div></div></div>`;
@@ -195,7 +195,7 @@ function stranger(s: ScoredIdea): string {
 function details(s: ScoredIdea): string {
   const e = s.evidence;
   const typed = new Set((e.typed ?? []).map((t) => t.search));
-  const demand = `<div class="card"><h2>Demand <em>searches YouTube suggests are marked</em></h2><div class="kv">${e.idea.searches.map((q) => `<span>${esc(q)}${typed.has(q) ? ' · <b>suggested</b>' : ''}</span><b class="num">${e.sample.filter((v) => v.queries.includes(q)).length} videos</b>`).join('')}</div>
+  const demand = `<div class="card"><h2>Demand <em>searches YouTube suggests are marked</em></h2><div class="kv">${e.idea.searches.map((q) => `<span>${esc(q)}${typed.has(q) ? ' · <b>suggested</b>' : ''}</span><b class="num">${e.sample.filter((v) => !v.from && v.queries.includes(q)).length} videos</b>`).join('')}</div>
 <div class="tags">${(e.suggestions ?? []).slice(0, 12).map((q) => `<span class="tag">${esc(q)}</span>`).join('') || `<span class="meta">${e.suggestions === null ? 'search suggestions not known' : 'no search suggestions'}</span>`}</div></div>`;
   const made = `<div class="card"><h2>Who already made it <em>last 30 days</em></h2>${e.made === null
     ? `<p class="meta">${esc(e.failures.made ? `failed: ${e.failures.made}` : 'not checked in the quick pass')}</p>`

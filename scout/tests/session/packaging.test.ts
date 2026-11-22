@@ -10,7 +10,7 @@ import { currentOutliers, type Outlier } from '../../src/yt/watchlist.js';
 import { findPitchByPrefix, queryPitches } from '../../src/pitch/store.js';
 import { addPitches } from '../../src/session/add.js';
 import { evidenceContext, resolveOutlierRef, resolveRef } from '../../src/session/evidence.js';
-import { importOutliers, packagingOutliers } from '../../src/session/outliers.js';
+import { importOutliers, packagingOutlier, packagingOutliers } from '../../src/session/outliers.js';
 import { linkShipped } from '../../src/session/shipped.js';
 
 const NOW = new Date('2026-11-07T12:00:00Z');
@@ -56,6 +56,35 @@ describe('importOutliers', () => {
     importOutliers([finderRow('aaa', 50, { queries: ['ai horror game'] })], 'ai-horror-game', NOW);
     importOutliers([finderRow('aaa', 50, { queries: ['AI Horror Game', 'scary ai'] })], 'scary-ai', NOW);
     expect(packagingOutliers(10).find((o) => o.id === 'aaa')?.queries).toEqual(['frame perfect', 'nes', 'ai horror game', 'scary ai']);
+  });
+
+  it('packaging outliers older than 12 months or undated stay out of the pack list', () => {
+    importOutliers([
+      finderRow('y2022', 900, { upload_date: '20220601' }),
+      finderRow('nodate', 800, { upload_date: null }),
+      finderRow('recent', 1, { upload_date: '20261010' }),
+    ], 'run', NOW);
+    const ids = packagingOutliers(15, { now: NOW, maxAgeDays: 365 }).map((o) => o.id);
+    expect(ids).toContain('recent');
+    expect(ids).not.toContain('y2022');
+    expect(ids).not.toContain('nodate');
+    expect(packagingOutliers(15).map((o) => o.id)).toContain('y2022');
+    expect(packagingOutlier('y2022')?.title).toBe('Finder y2022');
+  });
+
+  it('a gather import keeps a sweep row\'s score, channel median, upload date and source, and merges its searches', () => {
+    importOutliers([finderRow('swp', 30, { channelMedian: 2000, upload_date: '20261110', queries: ['i made a game in'] })], 'sweep', NOW);
+    importOutliers([finderRow('swp', 3, { channelMedian: 40000, upload_date: null, queries: ['ai game jam'] })], 'idea', NOW);
+    expect(packagingOutlier('swp')).toMatchObject({
+      score: 30, channelMedian: 2000, uploadDate: '2026-11-10', source: 'sweep', queries: ['i made a game in', 'ai game jam'],
+    });
+    importOutliers([finderRow('swp', 12, { channelMedian: 4000, upload_date: '20261110' })], 'sweep', NOW);
+    expect(packagingOutlier('swp')).toMatchObject({ score: 12, channelMedian: 4000, source: 'sweep' });
+  });
+
+  it('an import never replaces a known upload date with none', () => {
+    importOutliers([finderRow('aaa', 41, { upload_date: null })], 'run-2', NOW);
+    expect(packagingOutlier('aaa')).toMatchObject({ score: 41, uploadDate: '2026-03-01' });
   });
 
   it('rejects input that is not an array', () => {

@@ -1,5 +1,11 @@
 #!/usr/bin/env node
 // yt outliers search <config.json> [--no-api]   videos that beat their own channel's usual views, for a list of searches
+//   (config "window": "week" or "month" searches only that upload-date window, most viewed first;
+//   "baselineExcludesHit": true leaves each hit out of its own channel's baseline;
+//   "stopAtBudget": true means once the API refuses a call on budget, channel listings and video details are not asked
+//   of yt-dlp: hits with no baseline are dropped and counted in budget-stop.json. Only the sweep sets it;
+//   "freshSince": an ISO time; cached searches and video details written before it are fetched again (views and
+//   likes change), cached channel listings are still used. The sweep's --fresh sets it.)
 // yt outliers early <out dir> <channel>...   a channel's first uploads, to see how it packaged its early work
 // yt outliers titles <finder dir> <out.md>   title length, a number, first person and Title Case against the outlier scores in the finder folders
 //
@@ -20,6 +26,7 @@ import { startBroker } from './lib/broker.mjs'
 import { cached, writeJsonAtomic } from './lib/cache.mjs'
 import { videoDetail } from './lib/detail.mjs'
 import { baseline, earliest, rank } from './lib/score.mjs'
+import { WINDOWS } from './lib/windows.mjs'
 import { isBlock, runYtdlp } from './lib/ytdlp.mjs'
 import { fmtDur, fmtViews, renderMarkdown } from './lib/render.mjs'
 import { renderTitleTest, titleTest } from './lib/title-test.mjs'
@@ -74,9 +81,11 @@ function channelEntries(cacheDir, channelUrl, limit) {
 
 const channelFile = (cacheDir, channelUrl, limit) => path.join(cacheDir, `channel-${key(channelUrl + (limit ?? 'all'))}.json`)
 const fresh = (file, days) => fs.existsSync(file) && Date.now() - fs.statSync(file).mtimeMs < days * 24 * 3600 * 1000
+// Searches and video details also have to be newer than the run's freshSince (0 when the config has none).
+const freshVideo = (file, days) => fresh(file, days) && fs.statSync(file).mtimeMs >= route.freshSince
 
 // Which data path ran, for the plain line at the end.
-const route = { api: null, client: null, why: '', channelsApi: 0, channelsYtdlp: 0, detailsApi: 0, detailsYtdlp: 0, searchApi: 0, searchSkipped: '', filled: 0 }
+const route = { api: null, client: null, why: '', channelsApi: 0, channelsYtdlp: 0, detailsApi: 0, detailsYtdlp: 0, searchApi: 0, searchSkipped: '', filled: 0, stopAtBudget: false, budgetHit: false, freshSince: 0 }
 
 // A call the API refused for a reason that will not change this run (no key, budget, quota, no scout): stop asking.
 function apiDown(e) {
@@ -84,8 +93,12 @@ function apiDown(e) {
   if (e.reason === 'http') return false
   route.why = whyText(e.reason, e.message)
   route.api = null
+  if (e.reason === 'budget') route.budgetHit = true
   return true
 }
+
+// With stopAtBudget, a budget refusal ends the run's channel and detail calls: yt-dlp is not asked instead.
+const budgetStopped = () => route.stopAtBudget && route.budgetHit
 
 // Channel baselines from the API: channels.list (50 a call), the uploads playlist (1 call a channel), then
 // videos.list for views and lengths (50 a call, across channels). Shorts are dropped, as the channel's Videos tab does.
@@ -114,8 +127,9 @@ async function channelsFromApi(api, ids, cacheDir, limit) {
   return done
 }
 
-// Every channel's listing: from the cache, then the API, then yt-dlp for what is left.
-async function channelListings(ids, cacheDir, limit) {
+// Every channel's listing: from the cache, then the API, then yt-dlp for what is left (none of it after a budget stop;
+// those ids go in `skipped`).
+async function channelListings(ids, cacheDir, limit, skipped = new Set()) {
   const out = new Map()
   const pending = []
   for (const id of ids) {
@@ -135,7 +149,8 @@ async function channelListings(ids, cacheDir, limit) {
     }
   }
   for (const [i, id] of ids.entries()) {
-    if (!out.has(id)) {
+    if (!out.has(id) && budgetStopped()) skipped.add(id)
+    else if (!out.has(id)) {
       out.set(id, channelEntries(cacheDir, `https://www.youtube.com/channel/${id}`, limit))
       route.channelsYtdlp++
     }
@@ -147,7 +162,7 @@ async function channelListings(ids, cacheDir, limit) {
 // Details for videos not in the cache, from the API (50 a call). Returns the ids the API answered without that video.
 async function detailsFromApi(ids, cacheDir) {
   const missing = new Set()
-  const todo = ids.filter(id => !fresh(path.join(cacheDir, `video2-${id}.json`), 30))
+  const todo = ids.filter(id => !freshVideo(path.join(cacheDir, `video2-${id}.json`), 30))
   if (!route.api || !todo.length) return missing
   try {
     const items = await fetchVideos(route.api, todo, 'snippet,statistics,contentDetails')
@@ -235,16 +250,20 @@ function searchApiFailed(e) {
 }
 
 // One search: the cache, then yt-dlp, then (only when yt-dlp was refused) the API's search.list, which costs 100 units.
-async function searchOne(file, q, perQuery) {
-  if (fresh(file, 7)) return JSON.parse(fs.readFileSync(file, 'utf8'))
-  const d = ytdlp(['--flat-playlist', '-J'], `ytsearch${perQuery}:${q}`)
+// A window searches YouTube's results page with its upload-date filter (most viewed first) instead of ytsearchN:.
+async function searchOne(file, q, perQuery, window) {
+  if (freshVideo(file, 7)) return JSON.parse(fs.readFileSync(file, 'utf8'))
+  const d = window
+    ? ytdlp(['--flat-playlist', '-J', '--playlist-end', String(perQuery)], `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}&sp=${window.sp}`)
+    : ytdlp(['--flat-playlist', '-J'], `ytsearch${perQuery}:${q}`)
   if (d) {
+    if (window && Array.isArray(d.entries)) d.entries = d.entries.slice(0, perQuery)
     writeJsonAtomic(file, d)
     return d
   }
   if (!route.api || !isBlock(lastError)) return null
   try {
-    const entries = await searchVideos(route.api, q, perQuery)
+    const entries = await searchVideos(route.api, q, perQuery, window)
     route.searchApi++
     const out = { entries }
     writeJsonAtomic(file, out)
@@ -294,8 +313,13 @@ async function search(cfgFile, { noApi = false } = {}) {
   const config = activeConfig()
   const cfg = settings(fileCfg, config)
   if (!Array.isArray(cfg.queries) || !cfg.queries.length) fail(`${cfgFile}: the config needs a "queries" list`)
+  if (cfg.window !== undefined && !Object.hasOwn(WINDOWS, cfg.window)) fail(`${cfgFile}: window "${cfg.window}" is not one of ${Object.keys(WINDOWS).join(', ')}`)
+  const window = cfg.window === undefined ? undefined : WINDOWS[cfg.window]
   const base = path.dirname(cfgFile)
   const out = path.resolve(base, cfg.out ?? '.')
+  // searches that found nothing because yt-dlp failed and the API gave no answer, so a caller can tell them from empty ones
+  const searchProblems = path.join(out, 'search-problems.json')
+  fs.rmSync(searchProblems, { force: true })
 
   if (cfg.fixture) {
     const fixture = path.resolve(base, cfg.fixture)
@@ -313,23 +337,42 @@ async function search(cfgFile, { noApi = false } = {}) {
 
   // a cache folder in the config is shared across runs (the idea score keeps one for all ideas)
   const cacheDir = cfg.cache ? path.resolve(base, cfg.cache) : path.join(out, 'cache')
+  const budgetStop = path.join(out, 'budget-stop.json')
+  fs.rmSync(budgetStop, { force: true })
+  route.stopAtBudget = cfg.stopAtBudget === true
+  if (cfg.freshSince !== undefined && !Number.isFinite(Date.parse(cfg.freshSince))) fail(`${cfgFile}: freshSince "${cfg.freshSince}" is not a time`)
+  route.freshSince = cfg.freshSince === undefined ? 0 : Date.parse(cfg.freshSince)
   const hits = []
   route.client = route.api = await openApi(noApi, config)
+  const failedSearches = []
+  let searchReason = ''
   for (const [i, q] of cfg.queries.entries()) {
-    const d = await searchOne(path.join(cacheDir, `search-${key(q + cfg.perQuery)}.json`), q, cfg.perQuery)
+    const d = await searchOne(path.join(cacheDir, `search-${key(q + cfg.perQuery + (cfg.window ?? ''))}.json`), q, cfg.perQuery, window)
+    if (!d) {
+      failedSearches.push(q)
+      searchReason = route.searchSkipped || reasonOf(lastError)
+    }
     const n = (d?.entries ?? []).length
     for (const e of d?.entries ?? []) hits.push({ id: e.id, title: e.title, channel: e.channel, channel_id: e.channel_id, view_count: e.view_count, duration: e.duration, query: q })
-    console.log(`  search ${i + 1}/${cfg.queries.length}: ${n} results for "${q}"`)
+    console.log(`  search ${i + 1}/${cfg.queries.length}: ${d ? `${n} results` : 'failed'} for "${q}"`)
+  }
+  if (failedSearches.length) {
+    fs.mkdirSync(out, { recursive: true })
+    fs.writeFileSync(searchProblems, `${JSON.stringify({ failed: failedSearches.length, total: cfg.queries.length, reason: searchReason, queries: failedSearches }, null, 2)}\n`)
+    console.log(`yt outliers: ${failedSearches.length} of ${cfg.queries.length} searches failed: ${searchReason}`)
   }
 
   await fillHits(hits)
   const channels = [...new Set(hits.map(h => h.channel_id).filter(Boolean))]
   const baselines = new Map()
   const followers = new Map()
-  const listings = await channelListings(channels, cacheDir, cfg.channelSample + cfg.skipNewest)
+  const skippedChannels = new Set()
+  const listings = await channelListings(channels, cacheDir, cfg.channelSample + cfg.skipNewest, skippedChannels)
+  const hitsDropped = new Set(hits.filter(h => skippedChannels.has(h.channel_id)).map(h => h.id)).size
   for (const id of channels) {
     const c = listings.get(id)
-    const b = c ? baseline(c.entries, { skipNewest: cfg.skipNewest }) : null
+    const exclude = cfg.baselineExcludesHit ? new Set(hits.filter(h => h.channel_id === id).map(h => h.id)) : new Set()
+    const b = c ? baseline(c.entries, { skipNewest: cfg.skipNewest, exclude }) : null
     baselines.set(id, b ? { ...b, followers: c.followers } : null)
     followers.set(id, c?.followers ?? null)
   }
@@ -342,20 +385,25 @@ async function search(cfgFile, { noApi = false } = {}) {
   let failed = 0
   let streak = 0
   let reason = ''
+  let detailsSkipped = 0
   const notReturned = await detailsFromApi(ranked.map(h => h.id), cacheDir)
   for (const [i, h] of ranked.entries()) {
     h.rank = i + 1
     h.followers = followers.get(h.channel_id)
     // video2-: the detail gained comment_count, so older cache files are not reused
+    const detailFile = path.join(cacheDir, `video2-${h.id}.json`)
     let d = null
     if (notReturned.has(h.id)) {
       // the API answered and left this video out (private or deleted): yt-dlp would not see it either
       reason = 'the YouTube API did not return this video (private or deleted)'
+    } else if (budgetStopped() && !freshVideo(detailFile, 30)) {
+      reason = 'the API budget was reached and this run does not ask yt-dlp instead'
+      detailsSkipped++
     } else if (streak < GIVE_UP_AFTER) {
-      d = cached(path.join(cacheDir, `video2-${h.id}.json`), 30, () => {
+      d = cached(detailFile, 30, () => {
         route.detailsYtdlp++
         return videoDetail(ytdlp(['-J', '--skip-download'], `https://www.youtube.com/watch?v=${h.id}`))
-      })
+      }, { since: route.freshSince })
       if (d) streak = 0
       else {
         streak++
@@ -373,6 +421,12 @@ async function search(cfgFile, { noApi = false } = {}) {
   if (failed) {
     fs.writeFileSync(problems, `${JSON.stringify({ failed, total: ranked.length, reason, gaveUp: streak >= GIVE_UP_AFTER }, null, 2)}\n`)
     console.log(`yt outliers: no details for ${failed} of ${ranked.length} videos (no upload date, likes or comments): ${reason}${streak >= GIVE_UP_AFTER ? '; stopped asking after 5 refusals in a row' : ''}. Run it again later: the videos that worked are cached.`)
+  }
+
+  if (skippedChannels.size || detailsSkipped) {
+    fs.mkdirSync(out, { recursive: true })
+    fs.writeFileSync(budgetStop, `${JSON.stringify({ channelsSkipped: skippedChannels.size, hitsDropped, detailsSkipped, reason: route.why }, null, 2)}\n`)
+    console.log(`yt outliers: API budget reached: ${hitsDropped} hits dropped with no baseline (${skippedChannels.size} channels), ${detailsSkipped} videos without details; yt-dlp was not asked instead`)
   }
 
   route.client?.close()

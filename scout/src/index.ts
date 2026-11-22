@@ -12,6 +12,7 @@ import { addVerdict, undoVerdict, verdictUndoHint } from './session/verdicts.js'
 import { importOutliers } from './session/outliers.js';
 import { linkShipped } from './session/shipped.js';
 import { findOutliers } from './session/finder.js';
+import { runSweep } from './session/sweep.js';
 import { serveParent } from './yt/broker.js';
 import { basename, dirname, resolve } from 'node:path';
 import { execFile } from 'node:child_process';
@@ -98,6 +99,14 @@ async function session(): Promise<boolean> {
         else console.log(`"${r.query}": imported ${r.count} outliers from ${r.folder}`);
       }
       if (results.every((r) => r.error)) process.exitCode = 1;
+    });
+    return true;
+  }
+  if (has('--sweep')) {
+    await command(async () => {
+      const s = await runSweep(now, { fresh: has('--fresh') });
+      console.log(`sweep ${s.status}: ${s.kept} breakouts from ${s.searches} searches, ${s.units} units${s.reason ? `; ${s.reason}` : ''}`);
+      if (s.status === 'failed') process.exitCode = 1;
     });
     return true;
   }

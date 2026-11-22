@@ -125,9 +125,15 @@ export async function fetchUploadIds(api, playlistId, limit) {
 /**
  * Videos for a search through search.list (100 units), then their views and lengths through videos.list (1 unit per 50).
  * The entries have the shape of yt-dlp's flat search, so the cache and the ranking do not care which path ran.
+ * A window ({ days }, from lib/windows.mjs) asks for the most viewed uploads of the last `days` days.
  */
-export async function searchVideos(api, q, perQuery) {
-  const r = await api.get('search', { part: 'snippet', type: 'video', q, maxResults: Math.min(50, Math.max(1, perQuery)) })
+export async function searchVideos(api, q, perQuery, window, now = new Date()) {
+  const params = { part: 'snippet', type: 'video', q, maxResults: Math.min(50, Math.max(1, perQuery)) }
+  if (window) {
+    params.order = 'viewCount'
+    params.publishedAfter = new Date(now.getTime() - window.days * 86400_000).toISOString()
+  }
+  const r = await api.get('search', params)
   const hits = (r?.items ?? []).filter(i => i?.id?.videoId).map(i => ({ id: i.id.videoId, title: i.snippet?.title, channel: i.snippet?.channelTitle, channel_id: i.snippet?.channelId }))
   const items = await fetchVideos(api, hits.map(h => h.id), 'contentDetails,statistics')
   return hits.map(h => ({ ...h, view_count: count(items.get(h.id)?.statistics?.viewCount), duration: parseIsoDuration(items.get(h.id)?.contentDetails?.duration) ?? undefined }))

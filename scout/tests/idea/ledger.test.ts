@@ -59,6 +59,10 @@ describe('the forecast ledger', () => {
     expect(configVersion({ ...c, winnerX: { ...c.winnerX, reason: 'other words' } })).toBe(v);
     expect(configVersion({ ...c, reportsDir: '/elsewhere' })).toBe(v);
   });
+  it('the sweep filters do not change the config version: they pick breakouts, not scores', () => {
+    const c = loadIdeaConfig();
+    expect(configVersion({ ...c, sweep: { ...c.sweep, minScore: 9 } })).toBe(configVersion(c));
+  });
   it('the stranger list does not change the config version', () => {
     const c = loadIdeaConfig();
     expect(configVersion({ ...c, stranger: { ...c.stranger, jargon: ['x'] } })).toBe(configVersion(c));
