@@ -19,6 +19,11 @@ export interface NicheVideo {
   /** views / the channel's usual views */
   score: number;
   queries: string[];
+  /**
+   * 'sweep' for a breakout added from the newest YouTube sweep because one of the idea's searches is a sweep search.
+   * It can be cited like any sample video, but it stays out of the niche stats. Absent for the finder's own videos.
+   */
+  from?: 'sweep';
 }
 
 /** One idea to check: written by the agent from the owner's words or from a scouted pitch. */

@@ -154,6 +154,13 @@ export function latestSweep(now: Date): Sweep | null {
   return r ? toSweep(r, now) : null;
 }
 
+/** The newest sweep's breakouts if it finished (ok or partial) in the last maxAgeDays, the window the pack shows; else none. */
+export function recentBreakouts(now: Date, maxAgeDays: number): Breakout[] {
+  const s = latestSweep(now);
+  if (!s || (s.status !== 'ok' && s.status !== 'partial')) return [];
+  return now.getTime() - Date.parse(s.startedAt) > maxAgeDays * DAY_MS ? [] : sweepBreakouts(s.id);
+}
+
 /** One sweep's breakouts, best score first. */
 export function sweepBreakouts(id: number): Breakout[] {
   const rows = getDb().prepare('SELECT * FROM sweep_breakouts WHERE sweep_id = ? ORDER BY score DESC, views DESC').all(id) as Array<{
