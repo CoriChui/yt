@@ -82,7 +82,7 @@ api-broker:
 find-outliers +queries:
     npx tsx src/index.ts --find-outliers "$@"
 
-# sweep broad searches for this week's and this month's breakouts on channels under 50k (reused 7 days; --fresh sweeps again)
+# sweep broad searches for this week's and this month's breakouts on channels under 50k (reused 7 days, a partial one 1 day; --fresh sweeps again)
 [positional-arguments]
 sweep *args:
     npx tsx src/index.ts --sweep "$@"

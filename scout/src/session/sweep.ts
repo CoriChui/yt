@@ -64,6 +64,8 @@ export const SECONDS_PER_SEARCH = 16;
  */
 const UNITS_PER_SEARCH = 41;
 const DAY_MS = 86400_000;
+/** A partial sweep is reused this long; an ok one for the sweep block's reuseDays. */
+const PARTIAL_REUSE_DAYS = 1;
 
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
@@ -222,7 +224,9 @@ export async function runSweep(
   const last = latestSweep(now);
   if (!o.fresh && last && (last.status === 'ok' || last.status === 'partial')) {
     const age = now.getTime() - Date.parse(last.startedAt);
-    if (age < f.reuseDays * DAY_MS) {
+    // a partial sweep missed part of YouTube: try again the next day, not a week later
+    const reuse = last.status === 'ok' ? f.reuseDays : PARTIAL_REUSE_DAYS;
+    if (age < reuse * DAY_MS) {
       log(`sweep from ${last.startedAt.slice(0, 10)}, ${ageText(age)} old, ${last.kept} breakouts; --fresh to sweep again`);
       return last;
     }

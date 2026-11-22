@@ -114,6 +114,17 @@ describe('runSweep', () => {
     expect(calls.length).toBe(2);
   });
 
+  it('a partial sweep is reused for 1 day only', async () => {
+    const opts = { sources: sources(['i tried']), cfg, log: () => {} };
+    const first = await runSweep(NOW, { ...opts, run: fakeRun({ week: new Error('blocked'), month: [row('a')] }) });
+    expect(first.status).toBe('partial');
+    const calls: string[] = [];
+    await runSweep(new Date(NOW.getTime() + 12 * 3600_000), { ...opts, run: fakeRun({ week: [], month: [] }, calls) });
+    expect(calls.length).toBe(0);
+    await runSweep(new Date(NOW.getTime() + 25 * 3600_000), { ...opts, run: fakeRun({ week: [], month: [row('b')] }, calls) });
+    expect(calls).toEqual(['month', 'week']);
+  });
+
   it('--fresh tells the finder to fetch searches and details again from the sweep start, and a plain sweep does not', async () => {
     const opts = { sources: sources(['i tried']), cfg, log: () => {} };
     await runSweep(NOW, { ...opts, run: fakeRun({ week: [row('a')], month: [] }) });
