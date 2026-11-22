@@ -1,6 +1,6 @@
 # Keep token use down
 
-Most of the cost of a video is not what agents write. It is every message re-reading a long context. In the older episode project, re-reading cached context was about 73% of the price-weighted cost. The lead session alone was 47% (about 410k context per message). One long-lived build agent was 22% and the long-lived editor 12.5%. All the fact checks, voice-to-picture rounds, bakeoffs and research together were about 6%. This framework's own build session looked the same: the main session was 67%, at about 380k context per message over 1,354 messages.
+Most of the cost of a video is not what agents write. It is every message re-reading a long context. In the older episode project (`yt tokens` on 2026-11-23, at each model's own price), re-reading cached context was 71% of the cost and writing the cache 18%. The lead session alone was 40%, at about 413k context per message over 7,674 messages. One long-lived build agent was 13% and a long-lived editor 8%, both above 450k context per message. This framework's own repo looks the same: its three biggest main sessions are 31% of its cost, at 160k to 380k context per message, and 517 cache re-writes after idle gaps wrote 35M tokens again.
 
 A session at 400k context pays for 400k tokens even when it answers "nothing new" in one line. A handoff does not fix cost by itself: splitting long agents into short tasks saved 0 to 4% in the 11-22 model, and loses money when a fresh agent needs over about 10 steps to get oriented. Handoffs are for quality and for resuming after a long idle.
 
