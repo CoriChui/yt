@@ -13,11 +13,18 @@ import { queryPitches } from '../pitch/store.js';
 import { latestVerdicts } from './verdicts.js';
 import { eventsLine } from '../events/events.js';
 import { packagingOutliers } from './outliers.js';
+import { latestSweep, sweepBreakouts, type Breakout } from './sweep.js';
+import { activeChannel } from '../channel.js';
+import { loadIdeaConfig } from '../idea/config.js';
 
 const DAY = 86400_000;
 /** Lab release feeds post often (hiring, partnerships); cap them so community signals still show. */
 const MAX_RELEASES = 6;
 const n = (x: number) => x.toLocaleString('en-US');
+/** The pack's breakouts section holds this many rows at most. */
+const MAX_BREAKOUTS = 40;
+/** The pack's packaging outliers leave out videos older than a year (the outlook ignores them too). */
+const OUTLIER_MAX_AGE_DAYS = 365;
 
 /** One line of plain text for the pack: whitespace collapsed, `|` replaced, cut to `max` with an ellipsis. */
 export function oneLine(s: string, max: number): string {
@@ -101,15 +108,49 @@ function section(title: string, lines: string[], empty = 'none'): string[] {
   return ['', `## ${title}`, '', ...(lines.length ? lines : [empty])];
 }
 
+/** How long a sweep counts as current: the sweep's reuseDays, else a week when idea.yaml cannot be read. */
+function sweepReuseDays(): number {
+  try {
+    return loadIdeaConfig().sweep?.reuseDays ?? 7;
+  } catch {
+    return 7;
+  }
+}
+
+/** The newest sweep's breakouts, best first, under the first search that found each one. */
+function breakoutLines(now: Date): string[] {
+  const days = sweepReuseDays();
+  const s = latestSweep(now);
+  if (!s || s.status === 'running' || now.getTime() - Date.parse(s.startedAt) > days * DAY) {
+    return [`no sweep in the last ${days} days (run yt scout --channel ${activeChannel().id} sweep)`];
+  }
+  const status = `sweep ${localDate(new Date(s.startedAt), config.tz)}, ${s.status}, ${s.kept} breakouts${s.reason ? `, ${oneLine(s.reason, 200)}` : ''}`;
+  const groups = new Map<string, Breakout[]>();
+  for (const b of sweepBreakouts(s.id).slice(0, MAX_BREAKOUTS)) {
+    const q = b.queries[0] ?? 'no search recorded';
+    groups.set(q, [...(groups.get(q) ?? []), b]);
+  }
+  const out = [status];
+  for (const [q, list] of groups) {
+    out.push('', `### ${oneLine(q, 80)}`, '');
+    for (const b of list) {
+      out.push(`- o:${b.videoId} · ${oneLine(b.channel, 40)} (${n(b.subs)} subs): ${oneLine(b.title, 90)} · ${n(b.views)} views · ${b.score.toFixed(1)}x usual · ${b.uploadDate}`);
+    }
+  }
+  return out;
+}
+
 /** The evidence pack the session writes pitches from. Every item carries the ref a pitch cites. */
 export function buildPack(now: Date): string {
   const db = getDb();
   const out = header(now);
 
+  out.push(...section('Breakouts on channels under 50k', breakoutLines(now)));
+
   out.push(...section('Breakout videos', currentOutliers(3, now).slice(0, 15).map((o) =>
     `- v:${o.videoId} · ${oneLine(o.channelTitle, 40)}: ${oneLine(o.title, 90)} · ${n(o.views)} views · ${o.ratio.toFixed(1)}x usual · ${days(o.publishedAt, now)}${o.isShort ? ' · Short' : ''}`)));
 
-  out.push(...section('Packaging outliers', packagingOutliers(15).map((o) => {
+  out.push(...section('Packaging outliers', packagingOutliers(15, { now, maxAgeDays: OUTLIER_MAX_AGE_DAYS }).map((o) => {
     const from = o.queries.length ? ` · from "${oneLine(o.queries.join('; '), 50)}"` : '';
     return `- o:${o.id} · ${oneLine(o.channel, 40)}: ${oneLine(o.title, 90)} · ${n(o.views)} views · ${o.score.toFixed(1)}x usual · ${o.uploadDate ?? 'date unknown'}${from}`;
   }), 'none yet (run just find-outliers "<search>")'));

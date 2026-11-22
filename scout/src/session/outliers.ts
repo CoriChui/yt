@@ -70,9 +70,17 @@ const toOutlier = (r: Row): PackagingOutlier => ({
   source: r.source,
 });
 
-/** Imported outliers, best score first. */
-export function packagingOutliers(limit: number): PackagingOutlier[] {
-  return (getDb().prepare('SELECT * FROM packaging_outliers ORDER BY score DESC LIMIT ?').all(limit) as Row[]).map(toOutlier);
+/**
+ * Imported outliers, best score first. With `maxAgeDays`, a video with no upload date or an older one is left out
+ * (the pack hides old hits; `packagingOutlier` still resolves any stored row, so old `o:` refs keep working).
+ */
+export function packagingOutliers(limit: number, o: { now?: Date; maxAgeDays?: number } = {}): PackagingOutlier[] {
+  if (o.maxAgeDays === undefined) {
+    return (getDb().prepare('SELECT * FROM packaging_outliers ORDER BY score DESC LIMIT ?').all(limit) as Row[]).map(toOutlier);
+  }
+  const since = new Date((o.now ?? new Date()).getTime() - o.maxAgeDays * 86400_000).toISOString().slice(0, 10);
+  return (getDb().prepare('SELECT * FROM packaging_outliers WHERE upload_date >= ? ORDER BY score DESC LIMIT ?').all(since, limit) as Row[])
+    .map(toOutlier);
 }
 
 export function packagingOutlier(id: string): PackagingOutlier | null {
