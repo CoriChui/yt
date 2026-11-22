@@ -12,7 +12,7 @@ import { beatReadText } from '../../core/lib/reading.mjs'
 import { readCut } from '../lib/cut.mjs'
 import { shotText } from '../lib/honesty.mjs'
 import { analyzeStory } from '../lib/story.mjs'
-import { analyzeCut } from '../lib/story-inputs.mjs'
+import { analyzeCut, briefIsTemplate } from '../lib/story-inputs.mjs'
 import { timelineStarts } from '../lib/timeline.mjs'
 import { verifyDir } from '../verify.mjs'
 
@@ -166,4 +166,49 @@ test('free take without a built take reads the cut as written', () => {
   const got = analyzeCut(CUT, { config, file: path.join(free, 'cut.json'), root: free })
   const plain = video()
   assert.deepEqual(got.result, analyzeCut(CUT, { config: loadConfig(plain).config, file: path.join(plain, 'cut.json'), root: plain }).result)
+})
+
+const TEMPLATE = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'templates', 'project', 'brief.md'), 'utf8')
+const briefWarn = r => r.findings.filter(f => f.rule === 'brief-template')
+
+test('a brief.md still equal to the template gets one brief-template warning', () => {
+  const dir = video({ 'brief.md': TEMPLATE.replace('{{title}}', 'SI') })
+  try {
+    const { config } = loadConfig(dir)
+    const { result } = analyzeCut(CUT, { config, file: path.join(dir, 'cut.json'), root: dir })
+    const w = briefWarn(result)
+    assert.equal(w.length, 1)
+    assert.equal(w[0].level, 'warn')
+    assert.match(w[0].detail, /brief\.md is still the template/)
+    assert.deepEqual(w[0].beats, [])
+  } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('a filled-in brief and a missing brief get no brief-template warning', () => {
+  const filled = video({ 'brief.md': TEMPLATE.replace('{{title}}', 'SI').replace('## The turn', '## The turn\n\nThe timer rang early.') })
+  const none = video()
+  try {
+    for (const dir of [filled, none]) {
+      const { config } = loadConfig(dir)
+      assert.deepEqual(briefWarn(analyzeCut(CUT, { config, file: path.join(dir, 'cut.json'), root: dir }).result), [])
+    }
+  } finally {
+    for (const d of [filled, none]) fs.rmSync(d, { recursive: true, force: true })
+  }
+})
+
+test('the brief-template warning never fails yt cut story', () => {
+  const dir = video({ 'brief.md': TEMPLATE.replace('{{title}}', 'SI') })
+  try {
+    const r = spawnSync(process.execPath, [cutBin, 'story'], { cwd: dir, encoding: 'utf8' })
+    assert.match(r.stdout, /WARN  brief-template: brief\.md is still the template/)
+    assert.ok(!/ERROR brief-template/.test(r.stdout))
+  } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('a brief copied from an earlier template is still caught', () => {
+  const old = spawnSync('git', ['show', '03749d5:templates/project/brief.md'], { cwd: path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..'), encoding: 'utf8' })
+  assert.equal(old.status, 0, old.stderr)
+  const dir = video({ 'brief.md': old.stdout.replace('{{title}}', 'Old') })
+  try { assert.equal(briefIsTemplate(dir), true) } finally { fs.rmSync(dir, { recursive: true, force: true }) }
 })

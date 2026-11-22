@@ -63,6 +63,8 @@ Where a check enforces a rule, the check is named in brackets. Some named checks
 - A choice that changes picture or pacing goes up the ladder: fact check, sketch, owner pick, real render, then a hard fact check and a cold viewer. [yt cut preview]
 - After every structural change, run a voice-to-picture round and repeat it until one comes back clean. Hook beats the owner locked are out of scope.
 - Thresholds are provisional until the channel's own retention data replaces them. One video's dip is a note; two is a rule.
+- Check the real reference before the look is locked: photos of the real place, the real product, the primary source. A look built on generated pictures first gets rebuilt later.
+- Log each owner request in the scratchpad's Changes list with a size: small swaps a beat, medium adds or moves one, large changes the question, the goal, the turn, the payoff, the look target or the artifact. No request is refused. Only a large one gets the question "new story, or next episode?", and a new story goes on at once with brief.md rewritten to match.
 
 ## Look and sound
 
@@ -104,6 +106,7 @@ Where a check enforces a rule, the check is named in brackets. Some named checks
 - No idle repeats. Nothing after the report unless something changed. The lead answers a no-news notification in one line at most, and batches the owner's notes into one task while a build runs.
 - At each phase boundary (storyboard approved, cut locked, before the voice recording, before packaging) the lead writes a handoff, then the owner clears the session and says "Read <handoff> and continue". Handoffs live in the agent runtime's user folder under `handoffs/<video folder name>/`, outside the repo, never committed. [yt tokens shows the folder]
 - Mechanical checks are scripts, not agents: leak scans, timing, repeated pictures, commit paths. Agents are for judgment.
+- A look or detail ask with no clear end ("add all details", "keep improving the city") gets a checkpoint when it is logged: after about 10 steps, or at a point named then. The lead shows the owner stills and the cost so far (`yt tokens`), and the owner says "go on" or "enough". A checkpoint, not a stop: the current step finishes, and the next waits for the answer. Handing over the order of work is not such an ask.
 - When the owner hands over autonomy ("do it all, keep working"), the lead writes a queue file of next steps in the video folder, runs one cheap watcher (a script, not a model turn) and answers "what's left" from that file. It never ends a turn with work queued.
 - The lead never `cd`s outside its own worktree: teammates follow its working directory, and the worktree guard then blocks all their shell commands. Use absolute paths, or a subshell `( cd ... && yt ... )`.
 - A helper that starts a long job (a render, a build) waits for it in the foreground until the process ends, and never ends its turn while its job runs.

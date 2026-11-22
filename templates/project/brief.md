@@ -1,6 +1,8 @@
 # Story brief: {{title}}
 
-One screen. The owner approves it before any edit work.
+One screen. The owner approves it before any edit work. Four of these are the spine: the question, the goal, the turn
+and the payoff (the ending). They are questions to answer, not fixed slots. A late idea is checked against them: if it
+changes one, it is a large change and the owner decides whether it is a new story or the next episode.
 
 ## The question
 
@@ -22,6 +24,11 @@ What gets built and what using it looks like. On screen by 0:20, 30% or more of 
 
 Three to five, each a real moment from the record, of at least two kinds (reveal, fail, twist, difference, joke, quote).
 
+## The turn
+
+The moment the story changes direction: what we thought, what really happened. From the record. Rewrite it when a late
+idea changes it, and note the change in the scratchpad.
+
 ## What went wrong
 
 Told flat, in a sentence each.
@@ -32,7 +39,7 @@ The one proof beat and the one honesty line.
 
 ## Ending
 
-The artifact in use, one short close, then a wordless tail.
+The payoff: the answer to the question. The artifact in use, one short close, then a wordless tail.
 
 ## Music
 

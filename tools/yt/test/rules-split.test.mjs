@@ -52,6 +52,9 @@ const ADDED = [
   // 2026-11-21, owner: "do all autonomously with your recommendations", "Don't stop, keep working"; approved 2026-11-23 (report 2.9)
   "- When the owner hands over autonomy (\"do it all, keep working\"), the lead writes a queue file of next steps in the video folder, runs one cheap watcher (a script, not a model turn) and answers \"what's left\" from that file. It never ends a turn with work queued.",
   // 2026-11-19, no cd outside the worktree in a lead session (report 2.12), approved 2026-11-23
+  "- Check the real reference before the look is locked: photos of the real place, the real product, the primary source. A look built on generated pictures first gets rebuilt later.",
+  "- Log each owner request in the scratchpad's Changes list with a size: small swaps a beat, medium adds or moves one, large changes the question, the goal, the turn, the payoff, the look target or the artifact. No request is refused. Only a large one gets the question \"new story, or next episode?\", and a new story goes on at once with brief.md rewritten to match.",
+  "- A look or detail ask with no clear end (\"add all details\", \"keep improving the city\") gets a checkpoint when it is logged: after about 10 steps, or at a point named then. The lead shows the owner stills and the cost so far (`yt tokens`), and the owner says \"go on\" or \"enough\". A checkpoint, not a stop: the current step finishes, and the next waits for the answer. Handing over the order of work is not such an ask.",
   "- The lead never `cd`s outside its own worktree: teammates follow its working directory, and the worktree guard then blocks all their shell commands. Use absolute paths, or a subshell `( cd ... && yt ... )`."
 ]
 
