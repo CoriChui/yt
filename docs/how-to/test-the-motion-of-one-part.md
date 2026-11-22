@@ -45,7 +45,7 @@ A warning is a thing to look at on the sheet. It is not always wrong.
 1. The owner asks to test the motion of a part first. The lead sends the motion designer.
 2. The designer builds only that part's shots, runs the chain, and looks at the mp4 and the join stills.
 3. The report gives the mp4, the sheet and the stills at each join, and the warnings.
-4. Owner notes go back to the same designer while its context is under about 150k.
+4. Owner notes go back to the same designer unless it has compacted or sat idle over 5 minutes.
 5. Nothing goes into the cut until the owner's verdict. Then the editor adds the beats.
 
 The owner can run the same command with `! yt motion render --part intro --chain`.
