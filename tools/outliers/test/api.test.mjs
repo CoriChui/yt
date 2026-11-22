@@ -307,6 +307,25 @@ test('no search.list when the day has no room for it: the refusal is named and t
   assert.match(r.stdout, /search by the YouTube API skipped: the daily YouTube API budget is spent/)
 })
 
+test('a search that comes back empty-handed is counted in search-problems.json with the reason', async () => {
+  const r = await gather({ broker: false, env: { FAKE_YTDLP_BLOCK_SEARCH: '1' }, cfg: { queries: ['q', 'r'] } })
+  assert.equal(r.status, 0)
+  const p = JSON.parse(readFileSync(join(r.dir, 'res', 'search-problems.json'), 'utf8'))
+  assert.equal(p.failed, 2)
+  assert.equal(p.total, 2)
+  assert.deepEqual(p.queries, ['q', 'r'])
+  assert.match(p.reason, /429/)
+  assert.match(r.stdout, /2 of 2 searches failed/)
+  const scout = await gather({ broker: true, refuse: 'refused', env: { FAKE_YTDLP_BLOCK_SEARCH: '1' } })
+  assert.equal(JSON.parse(readFileSync(join(scout.dir, 'res', 'search-problems.json'), 'utf8')).failed, 1)
+})
+
+test('a run where every search answers leaves no search-problems.json', async () => {
+  const r = await gather()
+  assert.equal(r.status, 0)
+  assert.equal(existsSync(join(r.dir, 'res', 'search-problems.json')), false)
+})
+
 test('a scout-started run never gets API search: the scout refuses it, and the run does not break', async () => {
   const r = await gather({ broker: true, refuse: 'refused', env: { FAKE_YTDLP_BLOCK_SEARCH: '1' } })
   assert.equal(r.status, 0)

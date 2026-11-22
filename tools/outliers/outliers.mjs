@@ -305,6 +305,9 @@ async function search(cfgFile, { noApi = false } = {}) {
   const window = cfg.window === undefined ? undefined : WINDOWS[cfg.window]
   const base = path.dirname(cfgFile)
   const out = path.resolve(base, cfg.out ?? '.')
+  // searches that found nothing because yt-dlp failed and the API gave no answer, so a caller can tell them from empty ones
+  const searchProblems = path.join(out, 'search-problems.json')
+  fs.rmSync(searchProblems, { force: true })
 
   if (cfg.fixture) {
     const fixture = path.resolve(base, cfg.fixture)
@@ -324,11 +327,22 @@ async function search(cfgFile, { noApi = false } = {}) {
   const cacheDir = cfg.cache ? path.resolve(base, cfg.cache) : path.join(out, 'cache')
   const hits = []
   route.client = route.api = await openApi(noApi, config)
+  const failedSearches = []
+  let searchReason = ''
   for (const [i, q] of cfg.queries.entries()) {
     const d = await searchOne(path.join(cacheDir, `search-${key(q + cfg.perQuery + (cfg.window ?? ''))}.json`), q, cfg.perQuery, window)
+    if (!d) {
+      failedSearches.push(q)
+      searchReason = route.searchSkipped || reasonOf(lastError)
+    }
     const n = (d?.entries ?? []).length
     for (const e of d?.entries ?? []) hits.push({ id: e.id, title: e.title, channel: e.channel, channel_id: e.channel_id, view_count: e.view_count, duration: e.duration, query: q })
-    console.log(`  search ${i + 1}/${cfg.queries.length}: ${n} results for "${q}"`)
+    console.log(`  search ${i + 1}/${cfg.queries.length}: ${d ? `${n} results` : 'failed'} for "${q}"`)
+  }
+  if (failedSearches.length) {
+    fs.mkdirSync(out, { recursive: true })
+    fs.writeFileSync(searchProblems, `${JSON.stringify({ failed: failedSearches.length, total: cfg.queries.length, reason: searchReason, queries: failedSearches }, null, 2)}\n`)
+    console.log(`yt outliers: ${failedSearches.length} of ${cfg.queries.length} searches failed: ${searchReason}`)
   }
 
   await fillHits(hits)

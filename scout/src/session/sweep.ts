@@ -146,6 +146,14 @@ interface WindowResult {
   rows: unknown[];
   error?: string;
   problems?: { failed: number; reason: string };
+  searchProblems?: { failed: number; reason: string };
+}
+
+/** A finder note left next to its results (detail-problems.json, search-problems.json), or undefined when none. */
+function readNote(file: string): { failed: number; reason: string } | undefined {
+  if (!existsSync(file)) return undefined;
+  const p = JSON.parse(readFileSync(file, 'utf8')) as { failed?: unknown; reason?: unknown };
+  return { failed: num(p.failed) ?? 0, reason: str(p.reason) || 'no reason given' };
 }
 
 async function runWindow(window: Window, queries: string[], cfg: IdeaConfig, run: FinderRun, stats: ApiStats): Promise<WindowResult> {
@@ -153,21 +161,16 @@ async function runWindow(window: Window, queries: string[], cfg: IdeaConfig, run
   mkdirSync(out, { recursive: true });
   const result = join(out, 'outliers.json');
   const problemsFile = join(out, 'detail-problems.json');
+  const searchFile = join(out, 'search-problems.json');
   // a failed run must not count what an earlier run left behind
-  rmSync(result, { force: true });
-  rmSync(problemsFile, { force: true });
+  for (const f of [result, problemsFile, searchFile]) rmSync(f, { force: true });
   const file = join(out, 'config.json');
   writeFileSync(file, `${JSON.stringify(sweepConfig(queries, window, out, join(cfg.reportsDir, '.finder-cache'), cfg.sweep), null, 2)}\n`);
   try {
     await run(file, { reserve: gatherReserve(), stats });
     const rows = JSON.parse(readFileSync(result, 'utf8')) as unknown;
     if (!Array.isArray(rows)) throw new Error('the finder wrote no list of videos');
-    let problems: WindowResult['problems'];
-    if (existsSync(problemsFile)) {
-      const p = JSON.parse(readFileSync(problemsFile, 'utf8')) as { failed?: unknown; reason?: unknown };
-      problems = { failed: num(p.failed) ?? 0, reason: str(p.reason) || 'no reason given' };
-    }
-    return { window, rows, problems };
+    return { window, rows, problems: readNote(problemsFile), searchProblems: readNote(searchFile) };
   } catch (e) {
     return { window, rows: [], error: e instanceof Error ? e.message : String(e) };
   }
@@ -239,7 +242,12 @@ export async function runSweep(
 
     const causes: string[] = [];
     for (const r of results) if (r.error) causes.push(`${r.window} search failed: ${r.error}`);
-    for (const why of ['budget', 'quota'] as const) {
+    const failedSearches = results.reduce((a, r) => a + (r.searchProblems?.failed ?? 0), 0);
+    if (failedSearches) {
+      const why = [...new Set(results.filter((r) => r.searchProblems?.failed).map((r) => r.searchProblems!.reason))].join('; ');
+      causes.push(`${failedSearches} of ${searches} searches failed: ${why}`);
+    }
+    for (const why of ['budget', 'quota', 'refused'] as const) {
       const n = stats.refused[why] ?? 0;
       if (n) causes.push(`${n} API calls refused: ${why}`);
     }

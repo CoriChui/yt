@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { freshDb } from '../helpers.js';
@@ -146,6 +146,33 @@ describe('runSweep', () => {
     const s = await runSweep(NOW, { run: fakeRun({ week: [row('a')], month: [] }, [], bump), sources: sources(['i tried']), cfg, log: () => {} });
     expect(s.status).toBe('partial');
     expect(s.reason).toContain('API calls refused: budget');
+  });
+
+  it('searches the finder could not run make the sweep partial and say how many of all', async () => {
+    const failWeek: FinderRun = async (cfgPath) => {
+      const c = JSON.parse(readFileSync(cfgPath, 'utf8')) as { window: string; out: string };
+      if (c.window === 'week') writeFileSync(join(c.out, 'search-problems.json'), JSON.stringify({ failed: 2, total: 3, reason: 'HTTP Error 429', queries: ['a', 'b'] }));
+    };
+    const s = await runSweep(NOW, { run: fakeRun({ week: [row('a')], month: [] }, [], failWeek), sources: sources(['a', 'b', 'c']), cfg, log: () => {} });
+    expect(s.status).toBe('partial');
+    expect(s.reason).toContain('2 of 6 searches failed: HTTP Error 429');
+  });
+
+  it('a search left over from an earlier run is not counted', async () => {
+    const out = join(dir, '.sweep', 'week');
+    mkdirSync(out, { recursive: true });
+    writeFileSync(join(out, 'search-problems.json'), JSON.stringify({ failed: 1, total: 1, reason: 'old' }));
+    const s = await runSweep(NOW, { run: fakeRun({ week: [row('a')], month: [] }), sources: sources(['a']), cfg, log: () => {} });
+    expect(s.status).toBe('ok');
+  });
+
+  it('calls the broker refused make the sweep partial', async () => {
+    const bump: FinderRun = async (_p, opts) => {
+      if (opts?.stats) opts.stats.refused.refused = (opts.stats.refused.refused ?? 0) + 1;
+    };
+    const s = await runSweep(NOW, { run: fakeRun({ week: [row('a')], month: [] }, [], bump), sources: sources(['i tried']), cfg, log: () => {} });
+    expect(s.status).toBe('partial');
+    expect(s.reason).toContain('2 API calls refused: refused');
   });
 
   it('hits with no date or subscribers make the sweep partial and say how many', async () => {
