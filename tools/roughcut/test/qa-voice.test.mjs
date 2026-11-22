@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { contentWords, highlightVoice, readCaptions, spokenDuring } from '../lib/qa-voice.mjs';
+import { contentWords, draftFlags, highlightVoice, readCaptions, spokenDuring } from '../lib/qa-voice.mjs';
 
 const SRT = `1
 00:00:21,650 --> 00:00:23,525
@@ -53,3 +53,16 @@ test('silent stretches, beats without a highlight and pure clocks are left alone
   assert.deepEqual(highlightVoice([{ n: 1, label: 'a', start: 21.4, end: 23.5, fx: { target: '13:26:43' } }], caps), []);
 });
 
+
+test('draftFlags: in a draft build an unapproved voice line is a warning marked draft; every other error stays', () => {
+  const flags = [
+    { beat: 2, rule: 'voice-approved', severity: 'error', evidence: 'the voice line is not the approved one' },
+    { beat: 3, rule: 'leak', severity: 'error', evidence: 'a token on screen' },
+    { beat: 4, rule: 'voice-approved', severity: 'info', evidence: 'no approved voice list' },
+  ];
+  const out = draftFlags(flags);
+  assert.equal(out[0].severity, 'warn');
+  assert.match(out[0].evidence, /^draft: the voice line is not the approved one/);
+  assert.equal(out[1].severity, 'error');
+  assert.equal(out[2].severity, 'info');
+});

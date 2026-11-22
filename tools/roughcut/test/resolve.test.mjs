@@ -288,7 +288,7 @@ test('master preset: off when no name is set, and the call is not made', { skip:
 
 // The real yt_import.lua against a fake Resolve whose imported timeline reports size (width, height, as
 // strings) until SetSetting is called, then sizeAfter. files: { 'next-import.lua': spec, ... } beside it.
-function importRun({ files, size = ['1080', '1920'], sizeAfter = size }) {
+function importRun({ files, size = ['1080', '1920'], sizeAfter = size, existing = null }) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'import-'));
   const log = path.join(dir, 'calls.txt');
   const report = path.join(dir, 'report.txt');
@@ -313,6 +313,9 @@ local proj = {}
 function proj:GetName() return "my-video" end
 function proj:GetMediaPool() return { ImportTimelineFromFile = function(_, f, o) note("import " .. o.timelineName) return timeline(o.timelineName) end } end
 function proj:SetCurrentTimeline() return true end
+${existing ? `local names = { ${existing.map((n) => JSON.stringify(n)).join(', ')} }
+function proj:GetTimelineCount() return #names end
+function proj:GetTimelineByIndex(i) local n = names[i] return { GetName = function() return n end } end` : ''}
 local pm = {}
 function pm:GetCurrentProject() return proj end
 function pm:SaveProject() return true end
@@ -362,4 +365,17 @@ test('import: no once file imports next-import.lua as before', { skip: !hasLua &
   assert.match(r.calls, /import LONG/);
   assert.match(r.report, /timeline=LONG/);
   assert.doesNotMatch(r.calls, /SetSetting/);
+});
+
+test('import: a timeline name Resolve already has gets the seconds added to its stamp, and the report says so', { skip: !hasLua && 'no luajit' }, () => {
+  const r = importRun({ files: { 'next-import.lua': { timelineName: 'Cut 2026-11-23 14:05' } }, existing: ['Cut 2026-11-23 14:05', 'Other'] });
+  assert.match(r.calls, /^import Cut 2026-11-23 14:05:\d{2}$/m);
+  assert.match(r.report, /^timeline=Cut 2026-11-23 14:05:\d{2}$/m);
+  assert.match(r.report, /^renamed_from=Cut 2026-11-23 14:05$/m);
+});
+
+test('import: a free timeline name is imported as it is', { skip: !hasLua && 'no luajit' }, () => {
+  const r = importRun({ files: { 'next-import.lua': { timelineName: 'Cut 2026-11-23 14:05' } }, existing: ['Other'] });
+  assert.match(r.calls, /^import Cut 2026-11-23 14:05$/m);
+  assert.doesNotMatch(r.report, /renamed_from/);
 });

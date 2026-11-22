@@ -20,7 +20,7 @@ const round3 = (n) => Math.round(n * 1000) / 1000;
  * false when the timeline is built but not yet in Resolve (the build writes it so; the import marks it), left out on an
  * older record. report: the Resolve import report the menu script writes, which also shows an import done by hand.
  */
-export function timelineRecord({ timelineName, fps, beatFrames, labels = [], cutHash, list, now = new Date(), imported, report }) {
+export function timelineRecord({ timelineName, fps, beatFrames, labels = [], cutHash, list, now = new Date(), imported, report, draft = false }) {
   let at = 0;
   const beats = beatFrames.map((f, i) => {
     const b = { n: i + 1, label: labels[i] ?? '', start: round3(at / fps), end: round3((at + f) / fps) };
@@ -29,16 +29,21 @@ export function timelineRecord({ timelineName, fps, beatFrames, labels = [], cut
   });
   return {
     timelineName, fps, frames: at, totalSec: round3(at / fps), beats, cutHash, list, builtAt: now.toISOString(),
-    ...(imported === undefined ? {} : { imported }), ...(report ? { report } : {}),
+    ...(imported === undefined ? {} : { imported }), ...(report ? { report } : {}), ...(draft ? { draft: true } : {}),
   };
 }
 
-/** Marks last-timeline.json imported when it is the record of timelineName. Returns whether it did. */
-export function markTimelineImported(config, timelineName, now = new Date()) {
+/**
+ * Marks last-timeline.json imported when it is the record of timelineName. actual: the name Resolve gave it, when the
+ * import renamed it because Resolve already had that name; the record then takes it and keeps the built one as builtName.
+ * Returns whether it did.
+ */
+export function markTimelineImported(config, timelineName, now = new Date(), actual = null) {
   const file = lastTimelineFile(config);
   const rec = readRecord(file);
   if (!rec || rec.timelineName !== timelineName) return false;
-  writeRecord(file, { ...rec, imported: true, importedAt: now.toISOString() });
+  const renamed = actual && actual !== timelineName ? { timelineName: actual, builtName: timelineName } : {};
+  writeRecord(file, { ...rec, ...renamed, imported: true, importedAt: now.toISOString() });
   return true;
 }
 
@@ -51,7 +56,9 @@ export function timelinePending(rec, report) {
   if (rec?.imported !== false) return null;
   if (report && report.mtimeMs >= Date.parse(rec.builtAt ?? 0)) {
     const r = parseReport(report.text);
-    if (r.timeline === rec.timelineName && !judgeReport(r, { expected: rec.timelineName }).length) return null;
+    // a renamed import (Resolve already had the name) is still the import of this timeline
+    const ofThis = r.timeline === rec.timelineName || r.renamedFrom === rec.timelineName;
+    if (ofThis && !judgeReport(r, { expected: rec.timelineName }).length) return null;
   }
   return `the newest built timeline "${rec.timelineName}" is not in Resolve yet (its import is pending); import it (yt build --resolve, or Workspace > Scripts in Resolve), export it and ${RUN}`;
 }
@@ -88,6 +95,7 @@ const RUN = 'run yt export check';
  */
 export function exportRecordProblem({ record, cutHash, stat, newest = null }) {
   if (!record) return `no export check on record; export the timeline from Resolve into the export folder and ${RUN}`;
+  if (record.draft) return `the checked export is of the draft timeline "${record.timelineName}", which never counts as final; build without --draft (yt build --resolve), export that timeline and ${RUN}`;
   if (!record.pass) return `the last export check failed (${record.file}); fix it in Resolve, export again and ${RUN}`;
   if (record.cutHash !== cutHash) return `the export was checked for an older cut (the cut list changed since); build, export the new timeline and ${RUN}`;
   if (!stat) return `the checked export ${record.file} is gone; ${RUN}`;

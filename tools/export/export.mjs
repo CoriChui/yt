@@ -14,7 +14,7 @@ import path from 'node:path';
 import { isRecording } from '../../hooks/lib/context.mjs';
 import { judgeMix, measureMix } from '../audio/lib/mixcheck.mjs';
 import { loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs';
-import { judgeLength, judgeSteps, newestExport, summary, videoDuration } from './lib/check.mjs';
+import { judgeDraft, judgeLength, judgeSteps, newestExport, summary, videoDuration } from './lib/check.mjs';
 import { exportCheckFile, exportDir, lastTimelineFile, readImportReport, readRecord, timelinePending, writeRecord } from './lib/records.mjs';
 
 const USAGE = 'usage: yt export check [export.mp4|mov] [--json]';
@@ -70,6 +70,8 @@ function check({ root, config }, argv) {
     fail(e.message);
   }
   const checks = judgeMix(m, a, a.mixcheck);
+  // a draft timeline (yt build --draft) is checked as usual, but never passes, so packaging never takes it
+  if (timeline.draft) checks.unshift(judgeDraft(timeline));
   if (!m.silent) {
     checks.push(judgeLength(videoDuration(file) ?? m.duration, timeline, config.export?.lengthTolerance));
     checks.push(judgeSteps(m.frames, timeline, config.loudness?.maxStepLu ?? null, config.loudness?.windowSec ?? 3));
@@ -77,7 +79,7 @@ function check({ root, config }, argv) {
   const pass = !checks.some((c) => c.level === 'fail');
   const st = fs.statSync(file);
   writeRecord(exportCheckFile(config), {
-    file, size: st.size, mtimeMs: st.mtimeMs, cutHash: timeline.cutHash, timelineName: timeline.timelineName,
+    file, size: st.size, mtimeMs: st.mtimeMs, cutHash: timeline.cutHash, timelineName: timeline.timelineName, ...(timeline.draft ? { draft: true } : {}),
     pass, warnings: checks.filter((c) => c.level === 'warn').length, checkedAt: new Date().toISOString(), checks,
   });
   if (json) {

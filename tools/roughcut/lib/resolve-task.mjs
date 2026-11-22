@@ -2,6 +2,7 @@
 // the import uses). The menu script runs a waiting <outputBase>/next-<task>.lua instead of an import,
 // once, and deletes it. Used by prune-resolve and the doctor smoke test. The machine parts are passed
 // in (deps, as lib/resolve-click.mjs does), so the flow is testable without Resolve.
+import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -34,6 +35,25 @@ function scriptDir(home) {
 export function installedScriptText(config, home = os.homedir()) {
   const file = path.join(scriptDir(home).dir, `${config.resolve.scriptName}.lua`)
   try { return fs.readFileSync(file, 'utf8') } catch { return null }
+}
+
+// the line install-resolve writes the hand-off path into; put back to the token, an installed copy reads like the source
+const NEXT_LINE = /^local nextImport = "(?:[^"\\]|\\.)*"$/m
+const sha = (text) => createHash('sha256').update(text).digest('hex')
+
+/**
+ * Whether an installed menu script's text is the foundation's yt_import.lua with only the hand-off path written in:
+ * 'current', 'old' (any other difference: an install from an older foundation), or 'missing' (no text).
+ */
+export function scriptStateOf(text, source = fs.readFileSync(path.join(resolveDir, 'yt_import.lua'), 'utf8')) {
+  if (text == null) return 'missing'
+  return sha(String(text).replace(NEXT_LINE, 'local nextImport = "__NEXT_IMPORT__"')) === sha(source) ? 'current' : 'old'
+}
+
+/** The installed menu script against the foundation's copy: { state: 'current' | 'old' | 'missing', file } (yt doctor). */
+export function installedScriptState(config, home = os.homedir()) {
+  const file = path.join(scriptDir(home).dir, `${config.resolve.scriptName}.lua`)
+  return { state: scriptStateOf(installedScriptText(config, home)), file }
 }
 
 /**

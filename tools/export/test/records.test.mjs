@@ -144,3 +144,27 @@ test('a build of another list leaves last-timeline.json alone', { skip, timeout:
   const b = build('options.json');
   assert.equal(readRecord(lastTimelineFile(b.config)), null);
 });
+
+test('exportRecordProblem: an export check of a draft timeline never clears packaging', () => {
+  const stat = { size: 10, mtimeMs: 5 };
+  const record = { file: '/x/cut.mp4', pass: true, cutHash: 'h', size: 10, mtimeMs: 5, draft: true, timelineName: 'Cut draft 2026-11-15 10:00' };
+  assert.match(exportRecordProblem({ record, cutHash: 'h', stat }), /draft timeline .*yt build --resolve/);
+  assert.equal(exportRecordProblem({ record: { ...record, draft: undefined }, cutHash: 'h', stat }), null);
+});
+
+test('markTimelineImported: a renamed import keeps the name Resolve gave it and the name it was built with', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rec-'));
+  const config = { paths: { output: dir } };
+  writeRecord(lastTimelineFile(config), timelineRecord({ timelineName: 'Cut 2026-11-15 10:00', fps: 30, beatFrames: [30], cutHash: 'h', list: '/v/cut.json', imported: false }));
+  assert.equal(markTimelineImported(config, 'Cut 2026-11-15 10:00', new Date(), 'Cut 2026-11-15 10:00:41'), true);
+  const rec = readRecord(lastTimelineFile(config));
+  assert.equal(rec.timelineName, 'Cut 2026-11-15 10:00:41');
+  assert.equal(rec.builtName, 'Cut 2026-11-15 10:00');
+  assert.equal(rec.imported, true);
+});
+
+test('timelinePending: a hand-run import that Resolve renamed still counts as the import of that timeline', () => {
+  const rec = timelineRecord({ timelineName: 'Cut 2026-11-15 10:00', fps: 30, beatFrames: [30], cutHash: 'h', list: '/v/cut.json', imported: false, now: new Date(1000) });
+  const text = 'project=p\ntimeline=Cut 2026-11-15 10:00:41\nrenamed_from=Cut 2026-11-15 10:00\nitems=1\noffline=0\nmarkers=1 of 1\n';
+  assert.equal(timelinePending(rec, { text, mtimeMs: 5000 }), null);
+});

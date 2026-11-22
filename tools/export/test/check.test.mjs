@@ -8,7 +8,7 @@ import { test } from 'node:test';
 
 import { loadConfig } from '../../core/lib/project.mjs';
 import { judgeMix, measureMix } from '../../audio/lib/mixcheck.mjs';
-import { judgeLength, judgeSteps, newestExport, summary, videoDuration } from '../lib/check.mjs';
+import { judgeDraft, judgeLength, judgeSteps, newestExport, summary, videoDuration } from '../lib/check.mjs';
 import { timelineRecord } from '../lib/records.mjs';
 
 const { config: defaults } = loadConfig(null);
@@ -117,4 +117,14 @@ test('measureMix also returns the momentary loudness frames from the same scan',
   assert.equal(n, 2, 'two scans, no third');
   assert.deepEqual(m.frames, [{ t: 0.1, m: -20 }, { t: 0.2, m: null }]);
   assert.equal(m.duration, 10);
+});
+
+test('judgeDraft: a draft timeline fails the export check, so it can never count as final; a normal one is ok', () => {
+  const draft = timelineRecord({ timelineName: 'Cut draft 2026-11-15 10:00', fps: 30, beatFrames: [150], cutHash: 'h', list: '/v/cut.json', draft: true });
+  assert.equal(draft.draft, true);
+  const c = judgeDraft(draft);
+  assert.equal(c.level, 'fail');
+  assert.match(c.text, /draft timeline "Cut draft 2026-11-15 10:00".*never counts as final.*yt build --resolve/);
+  assert.equal(judgeDraft(timeline).level, 'ok');
+  assert.equal(timeline.draft, undefined);
 });

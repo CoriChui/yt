@@ -102,9 +102,10 @@ function firstPersonErrors(label, voice, ownerClaims, notOwner) {
 /**
  * lines: { beat label: voice line }. claims: the manifest. moments: the moments.json list, or null when
  * there is none. readFile(path): the text of a cited file, or null when it does not exist.
- * Returns { errors, warnings }, plain lines.
+ * Returns { errors, warnings }, plain lines. draft (yt build --draft): an "I" with no owner event is a warning marked
+ * "draft:", since the owner has not recorded or approved the lines yet; every other claim error stays an error.
  */
-export function checkClaims({ lines, claims, moments, readFile, config = {} }) {
+export function checkClaims({ lines, claims, moments, readFile, config = {}, draft = false }) {
   const errors = []
   const warnings = []
   const tol = { ...DEFAULT_TOL, ...(config.voice?.claimTol ?? {}) }
@@ -201,7 +202,11 @@ export function checkClaims({ lines, claims, moments, readFile, config = {} }) {
     })
   }
 
-  for (const [label, voice] of Object.entries(lines)) errors.push(...firstPersonErrors(label, voice, ownerBy[label] ?? [], notOwnerBy[label] ?? []))
+  for (const [label, voice] of Object.entries(lines)) {
+    const fp = firstPersonErrors(label, voice, ownerBy[label] ?? [], notOwnerBy[label] ?? [])
+    if (draft) warnings.push(...fp.map((e) => `draft: ${e}`))
+    else errors.push(...fp)
+  }
 
   // numbers and names in a line that no claim covers
   for (const [label, voice] of Object.entries(lines)) {

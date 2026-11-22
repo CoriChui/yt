@@ -2,18 +2,18 @@
 // yt cut lint [cut.json]           the cut list against its schema; every problem placed on the timeline
 // yt cut story [cut.json] [--json] the story shape checks, thresholds from config
 // yt cut coverage [cut.json]       every decision in scratchpad.md maps to a beat or an explicit cut
-// yt cut honesty [cut.json]        every beat says what it shows; spoken numbers and names are on screen
+// yt cut honesty [cut.json] [--draft]  every beat says what it shows; spoken numbers and names are on screen (--draft: an "I" with no owner event warns)
 // yt cut verify [cut.json] [--only 2,5] [--write] [--sweep]   text on screen, OCR for voiced clips, safe ranges
 // yt cut focus [cut.json] [--only 8,14] [--plan] [--still] [--final]   push-in and spotlight renders for fx beats
 // yt cut beat [cut.json] --beats 6,24 [--stills]   plan, QA, draft render and a contact sheet for a few beats (no preview, no Resolve)
-// yt cut timeline [cut.json] [--gaps] [--no-captions] [--focus] the FCPXML for Resolve and the import hand-off
+// yt cut timeline [cut.json] [--gaps] [--no-captions] [--focus] [--draft] the FCPXML for Resolve and the import hand-off
 // yt cut preview [cut.json] [-o out.mp4] [--focus] [--height 1080] [--no-voice]     one watchable file of the whole cut; --height is the short side (a 9:16 cut is that wide); --no-voice leaves the voice track out (what yt voice booth plays)
 // yt cut preview <spec.json> [--no-voice]                    the sketch preview: a spec with "options" (not "beats") makes one page to choose between edit options
 // yt cut review [cut.json] [--port N] | --notes [--clear]    phone review notes on a local page, and the saved notes as one numbered batch
 // yt cut review --copy shorts/<name>/cut.json            the phone look copy of a Short: its preview at constant 12 Mbps, review.mp4
 // yt cut strip shorts/<name>/cut.json                     the storyboard strip of a Short: stills at 0, 0.5, 1, 2, 4, 8 s and each beat middle
 // yt cut qa-batch write|submit|fetch|read      bulk frame QA as a batch job (off by default, qa.batch.enabled)
-// yt cut qa [cut.json] [--changed | --beats 3,5] [--gate] [--final] [--baseline] [--preview file.mp4]   the QA gate; exit 1 when it is closed
+// yt cut qa [cut.json] [--changed | --beats 3,5] [--gate] [--final | --draft] [--baseline] [--preview file.mp4]   the QA gate; exit 1 when it is closed
 // yt cut install-resolve                                       installs the Resolve menu script
 // yt cut probe-music [--measure [wav]]                         the one-time check that Resolve reads music volume keyframes (the owner runs it)
 // yt cut paper [cut.json]                                       the paper edit: the story in words, written to paper-edit.md
@@ -261,7 +261,8 @@ async function runQaCmd(args) {
   if (beats && args.includes('--changed')) fail('use --beats or --changed, not both')
   let ok
   try {
-    ok = await runQa(ctx, { beats, changed: args.includes('--changed'), gate: args.includes('--gate'), final: args.includes('--final'), baseline: args.includes('--baseline'), preview: pi >= 0 ? resolve(args[pi + 1]) : null })
+    if (args.includes('--draft') && args.includes('--final')) fail('use --draft or --final, not both')
+    ok = await runQa(ctx, { beats, changed: args.includes('--changed'), gate: args.includes('--gate'), final: args.includes('--final'), draft: args.includes('--draft'), baseline: args.includes('--baseline'), preview: pi >= 0 ? resolve(args[pi + 1]) : null })
   } catch (e) {
     fail(e.message)
   }
@@ -271,7 +272,7 @@ async function runQaCmd(args) {
 function runTimelineCmd(args) {
   const ctx = context(args)
   try {
-    runTimeline(ctx, { gaps: args.includes('--gaps'), noCaptions: args.includes('--no-captions'), focus: args.includes('--focus') ? focusMedia(ctx) : null })
+    runTimeline(ctx, { gaps: args.includes('--gaps'), noCaptions: args.includes('--no-captions'), focus: args.includes('--focus') ? focusMedia(ctx) : null, draft: args.includes('--draft') })
   } catch (e) {
     fail(e.message)
   }
@@ -323,8 +324,11 @@ async function runHonesty(args) {
   } catch { /* no upload.json yet: the description is not written */ }
   const dated = footageProblems(raw, { config, dates: readMediaDates(raw, config), description })
   for (const w of dated) console.log(`warning: ${w}`)
-  // claims: contradictions fail, a number or name with no claim is a warning
-  const claimed = runClaims(root, config, raw)
+  // claims: contradictions fail, a number or name with no claim is a warning. --draft (yt build --draft): an "I" line
+  // with no owner event yet is a warning too; the picture check and every other claim error stay hard
+  const draft = args.includes('--draft')
+  if (draft) console.log('yt cut honesty: draft run, first-person lines with no owner event are warnings (a draft timeline never counts as final)')
+  const claimed = runClaims(root, config, raw, { draft })
   for (const w of claimed.warnings) console.log(`warning: ${w}`)
   report('honesty', [...honesty(raw, { config, shots }), ...linePicture(raw, { config, shots, ocrByBeat, portrait }), ...claimed.errors], file)
 }

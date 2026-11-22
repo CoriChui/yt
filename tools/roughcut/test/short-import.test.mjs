@@ -54,6 +54,21 @@ test('a Short timeline is named after the long cut, the Short and the build time
   assert.equal(timelineNameFor({ cut: { name: 'NES rebuild' }, config: {}, now }), 'NES rebuild 2026-11-16 14:05')
 })
 
+test('a draft timeline has the word draft before its stamp, long cut and Short alike', () => {
+  const now = new Date(2026, 10, 16, 14, 5)
+  assert.equal(timelineNameFor({ cut: { name: 'NES rebuild' }, config: {}, now, draft: true }), 'NES rebuild draft 2026-11-16 14:05')
+  const config = { short: { name: 'fast-fail', longCut: '/v/cut.json' } }
+  assert.equal(timelineNameFor({ cut: { name: 'Fast fail' }, config, now, draft: true, readLong: () => ({ name: 'NES rebuild' }) }), 'NES rebuild short fast-fail draft 2026-11-16 14:05')
+})
+
+test('an import with an older installed Resolve script still runs, with a note to reinstall', async () => {
+  const f = folder()
+  const file = path.join(f.dir, 'cut.json')
+  const r = await importStep({ root: f.dir, file, config: f.long, mineText: mine(f, file, f.long), log: path.join(f.dir, 'resolve.log') }, { run: async () => ({ ok: true, output: 'ok', notes: [] }), machineFor: () => ({}), installed: () => f.next, scriptText: () => NEW_SCRIPT })
+  assert.equal(r.ok, true, r.output)
+  assert.ok(r.notes.some((n) => /the installed Resolve script is older than the foundation's copy: run yt cut install-resolve, then restart Resolve once/.test(n)), r.notes.join('\n'))
+})
+
 test('a Short import clicks through the once file and never writes next-import.lua', async () => {
   const f = folder()
   const s = shortCase(f)

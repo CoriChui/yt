@@ -22,7 +22,7 @@ export function parseReport(text) {
   }
   const m = /^(\d+) of (\d+)$/.exec(kv.markers ?? '')
   return {
-    project: kv.project ?? null, timeline: kv.timeline ?? null, error: kv.error ?? null, hookCheck: kv.hook_check ?? null,
+    project: kv.project ?? null, timeline: kv.timeline ?? null, renamedFrom: kv.renamed_from ?? null, error: kv.error ?? null, hookCheck: kv.hook_check ?? null,
     items: kv.items === undefined ? null : Number(kv.items), offline: kv.offline === undefined ? null : Number(kv.offline),
     markersAdded: m ? Number(m[1]) : null, markersOf: m ? Number(m[2]) : null,
     masterPreset: kv.master_preset ?? null, masterPresetName: kv.master_preset_name ?? null,
@@ -43,6 +43,11 @@ export function lutNote(r) {
   return `LUT: Resolve set ${r.lut} on ${r.lutGraded} of ${r.lutOf} terminal clips; set it by hand on the Color page (docs/how-to/import-into-resolve.md)`
 }
 
+/** One line when the import renamed the timeline because Resolve already had its name, else null. */
+export function renamedNote(r) {
+  return r.renamedFrom ? `Resolve already had "${r.renamedFrom}", so this import is "${r.timeline}"` : null
+}
+
 /** One reminder line when Resolve did not apply the master preset (refused, or no such call), else null. */
 export function masterPresetNote(r) {
   if (r.masterPreset !== 'refused' && r.masterPreset !== 'missing') return null
@@ -51,13 +56,14 @@ export function masterPresetNote(r) {
 }
 
 /**
- * What is wrong with an import, from its report. expected: the timeline name this build made. size: the
+ * What is wrong with an import, from its report. expected: the timeline name this build made; a timeline the script
+ * renamed because Resolve already had that name (renamed_from) is still this build's. size: the
  * { width, height } the timeline must have; a report from an older script with no size line is not judged.
  */
 export function judgeReport(r, { expected = null, size = null } = {}) {
   const out = []
   if (size && r.width !== null && r.height !== null && (r.width !== size.width || r.height !== size.height)) out.push(`Resolve made the timeline ${r.width}x${r.height}, not ${size.width}x${size.height}`)
-  if (expected && r.timeline && r.timeline !== expected) out.push(`Resolve imported "${r.timeline}", not "${expected}": another build took the import`)
+  if (expected && r.timeline && r.timeline !== expected && r.renamedFrom !== expected) out.push(`Resolve imported "${r.timeline}", not "${expected}": another build took the import`)
   if (r.error) out.push(`Resolve said: ${r.error}`)
   if (!r.timeline) out.push('the report names no timeline')
   if (r.offline) out.push(`${r.offline} clip(s) are offline in Resolve`)
@@ -77,6 +83,22 @@ export function manualSteps({ fcpxml, project, scriptName, why }) {
   ]
 }
 
+/** AppleScript that counts Resolve's open dialogs and sheets (System Events). */
+export const DIALOG_PROBE = [
+  'tell application "System Events" to tell process "Resolve"',
+  'set n to 0',
+  'repeat with w in windows',
+  'try',
+  'if subrole of w is in {"AXDialog", "AXSystemDialog"} then set n to n + 1',
+  'end try',
+  'try',
+  'set n to n + (count of sheets of w)',
+  'end try',
+  'end repeat',
+  'return n as text',
+  'end tell',
+]
+
 /** The real machine: Resolve's process, System Events, the report file. */
 export function machine(reportFile) {
   return {
@@ -90,6 +112,16 @@ export function machine(reportFile) {
       const child = spawn('osascript', ['-e', `tell application "System Events" to tell process "Resolve" to click ${path}`], { stdio: 'ignore', detached: true })
       child.unref()
       return child
+    },
+    // a click that got no report in time is killed, so it cannot fire later (a dialog closed after the build gave up)
+    stopClick: child => { try { process.kill(-child.pid, 'SIGTERM') } catch { try { child.kill('SIGTERM') } catch { /* already gone */ } } },
+    // a modal window in Resolve (a dialog, a sheet) holds its menus: a click then waits, and fires once it closes.
+    // true when one is open, false when none is, null when System Events cannot tell (then the click goes ahead)
+    dialogOpen: () => {
+      const r = spawnSync('osascript', DIALOG_PROBE.flatMap(l => ['-e', l]), { encoding: 'utf8', timeout: 5000 })
+      if (r.status !== 0) return null
+      const n = Number(String(r.stdout).trim())
+      return Number.isFinite(n) ? n > 0 : null
     },
     // open the installed app (App Store build included: open -a finds it by name)
     launch: () => { spawnSync('open', ['-a', 'DaVinci Resolve']) },
@@ -122,6 +154,8 @@ export async function readyResolve(deps, { launchWaitSec = 90 } = {}) {
     if (!ready) return `DaVinci Resolve was started but did not open its menu within ${launchWaitSec} s`
   }
   if (!deps.accessible()) return 'the terminal has no Accessibility permission: System Settings > Privacy & Security > Accessibility'
+  // an open dialog holds the menus: the click would wait and fire later, so refuse before clicking anything
+  if (deps.dialogOpen && (await deps.dialogOpen()) === true) return 'a dialog is open in Resolve: close it, then run yt build --resolve again. The menu click fails while a dialog is open; nothing was clicked, so no import is queued'
   // Resolve holds its menus while it plays, and its script API has no stop call: the Playback menu's Stop does it
   if (deps.stopPlayback) { await deps.stopPlayback(); await deps.sleep(500) }
   return null
@@ -138,23 +172,31 @@ export async function runResolve(spec, deps) {
   for (const p of menuPaths(spec.scriptName)) {
     const child = deps.click(p)
     const start = deps.now()
+    let ended = false
     while (deps.now() - start < spec.waitSec * 1000) {
       await deps.sleep(2000)
       if (deps.reportMtime() > before) { got = true; break }
+      if (child.exitCode !== null) ended = true
       if (child.exitCode !== null && child.exitCode !== 0) { missing++; break } // that menu path does not exist
     }
+    // a click still waiting when the time ran out is stopped, so nothing is left queued in Resolve
+    if (!got && !ended && deps.stopClick) deps.stopClick(child)
     if (got) break
   }
   if (!got && missing === menuPaths(spec.scriptName).length) {
     return fail(`Workspace > Scripts has no ${spec.scriptName}: run yt cut install-resolve in this video folder, then restart Resolve once`)
   }
   // timedOut: the click went out but no report came; the script may still run later
-  if (!got) return { ...fail(`no report from the import script within ${spec.waitSec} s: is playback stopped, and is the script installed (yt cut install-resolve)?`), timedOut: true }
+  if (!got) {
+    const dialog = deps.dialogOpen ? (await deps.dialogOpen()) === true : false
+    const why = dialog ? `no report from the import script within ${spec.waitSec} s, and a dialog is open in Resolve: close it, then run again (the click was stopped)` : `no report from the import script within ${spec.waitSec} s: is playback stopped, and is the script installed (yt cut install-resolve)?`
+    return { ...fail(why), timedOut: true }
+  }
   await deps.sleep(1000) // let the script finish writing
   const text = deps.readReport()
   const r = parseReport(text)
   const problems = judgeReport(r, { expected: spec.expected ?? null, size: spec.size ?? null })
   if (problems.length) return fail(problems.join('; '), text.trim().split('\n'))
-  const notes = [masterPresetNote(r), lutNote(r)].filter(Boolean)
+  const notes = [renamedNote(r), masterPresetNote(r), lutNote(r)].filter(Boolean)
   return { ok: true, output: [text.trim(), ...notes].join('\n'), timeline: r.timeline, notes }
 }

@@ -63,6 +63,27 @@ local function ensureProject(pm, want, create)
   return loaded, from
 end
 
+-- A timeline name the project already has gets the seconds added to its stamp ("... 14:05" becomes "... 14:05:37"),
+-- so a second import in the same minute still lands and yt cut prune-resolve still reads the stamp. A name with no
+-- stamp gets " HH:MM:SS". A Resolve that cannot list its timelines keeps the name as it is.
+local function freeName(proj, want)
+  local taken = {}
+  local okList = pcall(function()
+    for i = 1, proj:GetTimelineCount() do
+      local t = proj:GetTimelineByIndex(i)
+      if t then taken[t:GetName()] = true end
+    end
+  end)
+  if not okList or not taken[want] then return want end
+  local base = want:match("%d%d%d%d%-%d%d%-%d%d %d%d:%d%d$") and (want .. ":" .. os.date("%S")) or (want .. " " .. os.date("%H:%M:%S"))
+  local name, n = base, 1
+  while taken[name] do
+    n = n + 1
+    name = base .. "-" .. n
+  end
+  return name
+end
+
 local ok, err = pcall(function()
   local r = resolve or Resolve()
   local pm = r:GetProjectManager()
@@ -72,7 +93,9 @@ local ok, err = pcall(function()
   if from then log("switched_from", from) end
   log("project", proj:GetName())
   local mp = proj:GetMediaPool()
-  local tl = mp:ImportTimelineFromFile(spec.fcpxml, { timelineName = spec.timelineName, importSourceClips = true })
+  local name = freeName(proj, spec.timelineName)
+  if name ~= spec.timelineName then log("renamed_from", spec.timelineName) end
+  local tl = mp:ImportTimelineFromFile(spec.fcpxml, { timelineName = name, importSourceClips = true })
   if not tl then error("Resolve could not import " .. spec.fcpxml) end
   proj:SetCurrentTimeline(tl)
   log("timeline", tl:GetName())

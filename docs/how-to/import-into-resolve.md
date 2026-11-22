@@ -10,6 +10,8 @@ yt cut install-resolve
 
 It copies the script `yt_import` (`tools/roughcut/resolve/yt_import.lua`) into Resolve's script folder, the App Store build's sandbox when that is the one installed. Restart Resolve once. If a Scripts menu exists without the script in it, the build says to install it.
 
+The copy in Resolve's folder only changes when you run that command again. `yt doctor` compares it with the foundation's `yt_import.lua` by hash (the hand-off path line is put back first) and warns `resolve script` when they differ or the copy is missing. `yt build --resolve` adds the same note after an import. Either way: run `yt cut install-resolve`, then restart Resolve once.
+
 ## Every round
 
 `yt cut timeline` writes the FCPXML into `<output>/` and the hand-off `next-import.lua` into `paths.outputBase` (for example `~/Movies/yt/`). It checks the FCPXML against Apple's FCPXML 1.9 DTD first. Then in Resolve: Workspace > Scripts > `yt_import`.
@@ -20,8 +22,9 @@ It copies the script `yt_import` (`tools/roughcut/resolve/yt_import.lua`) into R
 - Playing: it clicks Playback > Stop first. Resolve's script API has no stop call, so this is a menu click. A Resolve whose menu has no such item is left as it is, and then Resolve's menu may stay held; stop playback by hand.
 - Another project open, or none: the script saves the open project, then loads the video's own project (`resolve.project` in config, the video's slug by default). It never closes, deletes or edits the other project beyond that save. If the save fails, it stops and changes nothing.
 - The video's project does not exist: the import refuses and says so. With `"resolve": { "createProject": true }` in `video.json` it creates the project instead. The default is off.
+- A dialog or sheet open in Resolve: it refuses before any click and says to close it, then run again. A menu click waits while a dialog is open and would fire once it closes, so nothing is clicked and nothing is queued. A click that gets no report in time is stopped for the same reason.
 
-The timeline name carries the date and time. It adds a marker at the start of every beat: red for a placeholder, blue for a clip, named from the scene and label, with the beat's `note`. It writes a report of the project (and `switched_from=<name>` when it changed projects), the timeline, the frame count, the clips, the offline clips and the markers added. `yt build` reads that report. A round fails if any clip is offline.
+The timeline name carries the date and time. When the project already has a timeline of that name (two imports in the same minute), the script adds the seconds (`... 14:05` becomes `... 14:05:37`, and `-2` on the rare chance that is taken too) instead of refusing. The report says `renamed_from=<name>`, and `yt build` names the new timeline in its last line. It adds a marker at the start of every beat: red for a placeholder, blue for a clip, named from the scene and label, with the beat's `note`. It writes a report of the project (and `switched_from=<name>` when it changed projects), the timeline, the frame count, the clips, the offline clips and the markers added. `yt build` reads that report. A round fails if any clip is offline.
 
 The terminal still needs Accessibility permission (System Settings > Privacy & Security > Accessibility). Without it, or when Resolve never shows its menu in time, `yt build --resolve` prints the FCPXML path and the steps, and says plainly that Resolve does not have the new timeline yet.
 
@@ -61,7 +64,7 @@ After an import, read the report Resolve wrote. A warning from the QA step that 
 
 ## Clean up old timelines
 
-Every build adds a timeline named `<cut name> <date> <time>`, and its clips stay in the Media Pool. After a few rounds the project is full of them. This removes the old ones:
+Every build adds a timeline named `<cut name> <date> <time>` (with `draft ` before the date for a draft build, and the seconds when the minute's name was taken), and its clips stay in the Media Pool. After a few rounds the project is full of them. This removes the old ones:
 
 ```
 yt cut prune-resolve            # a dry run: lists what it would delete, changes nothing
