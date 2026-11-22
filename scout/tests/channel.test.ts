@@ -138,6 +138,28 @@ describe('channel-owned keys', () => {
     applyChannel(resolveChannel([], {}, root));
     expect(process.env.DATA_DIR).toBe('/inherited');
   });
+  it('SCOUT_DATA_ROOT beats any DATA_DIR, inherited or from channel.env, so a test run never writes into scout/data', () => {
+    const elsewhere = join(root, 'elsewhere');
+    vi.stubEnv('SCOUT_DATA_ROOT', elsewhere);
+    vi.stubEnv('DATA_DIR', 'data');
+    applyChannel(resolveChannel([], { SCOUT_DATA_ROOT: elsewhere }, root));
+    expect(process.env.DATA_DIR).toBe(elsewhere);
+    writeFileSync(join(root, '..', 'channels', 'story', 'channel.env'), 'DATA_DIR=/story/own\n');
+    applyChannel(resolveChannel(['--channel', 'story'], { SCOUT_DATA_ROOT: elsewhere }, root));
+    expect(process.env.DATA_DIR).toBe(join(elsewhere, 'story'));
+  });
+  it('warns once when DATA_DIR points anywhere but the channel folder, and not at all when it points there', () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const devlog = resolveChannel([], {}, root);
+    vi.stubEnv('DATA_DIR', devlog.dataDir);
+    applyChannel(devlog);
+    expect(err).not.toHaveBeenCalled();
+    vi.stubEnv('DATA_DIR', '/inherited');
+    applyChannel(devlog);
+    applyChannel(devlog);
+    expect(err).toHaveBeenCalledTimes(1);
+    expect(String(err.mock.calls[0][0])).toMatch(/DATA_DIR is set to \/inherited/);
+  });
 });
 
 describe('daily budget share', () => {
