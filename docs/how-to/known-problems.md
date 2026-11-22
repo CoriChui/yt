@@ -52,6 +52,10 @@ A zero-length stroke with a round cap draws a dot. QA checks for marks that show
 
 Do not run renders, full ffmpeg scans or big test runs while OBS records. `yt build` and the sweep refuse, and the agent hook refuses the heavy commands in `guard.heavyCommands`. The same commands typed by the owner are not stopped, so say so if they are about to.
 
+## The lead's shell
+
+The lead never `cd`s outside its own worktree. Teammates follow the lead's working directory, and the worktree guard then blocked all of their shell commands for minutes (2026-11-19). Use absolute paths, or a subshell: `( cd /path && yt ... )`.
+
 ## Habits for scratch scripts
 
 These are about shell and ffmpeg, not about framework code, so no tool checks them.

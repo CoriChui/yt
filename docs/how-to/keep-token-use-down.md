@@ -2,14 +2,16 @@
 
 Most of the cost of a video is not what agents write. It is every message re-reading a long context. In the older episode project, re-reading cached context was about 73% of the price-weighted cost. The lead session alone was 47% (about 410k context per message). One long-lived build agent was 22% and the long-lived editor 12.5%. All the fact checks, voice-to-picture rounds, bakeoffs and research together were about 6%. This framework's own build session looked the same: the main session was 67%, at about 380k context per message over 1,354 messages.
 
-A session at 400k context pays for 400k tokens even when it answers "nothing new" in one line. So the fix is short contexts that pass state through a file, not one long memory.
+A session at 400k context pays for 400k tokens even when it answers "nothing new" in one line. A handoff does not fix cost by itself: splitting long agents into short tasks saved 0 to 4% in the 11-22 model, and loses money when a fresh agent needs over about 10 steps to get oriented. Handoffs are for quality and for resuming after a long idle.
+
+The cost that does hold is the cache. After more than 5 minutes idle the cache is gone, and the next message writes the whole context again (about 137k tokens, about $0.50 each time, 222 times in one run, about $120). Keep agents busy, and batch messages to them.
 
 ## The rules
 
 These are in `AGENTS.md`, section "Working with agents". In short:
 
 - A fresh helper agent per task: editor, motion designer, critic, QA, moments miner. Its brief is the task, a pointer to the handoff file and the files it needs. It sends one final report in the short format and ends.
-- Resume an agent only while its context is under about 150k. After that it writes a handoff and a fresh agent takes over.
+- Handoffs are for quality, not for cost: a long chain of summaries loses detail, and a fresh agent reads the files cleanly. An agent that has compacted, or run about 100 steps, writes a handoff and a fresh agent takes over. Don't resume a large agent after more than 5 minutes idle: the cache has expired and its whole context is written again.
 - No idle repeats. After the report, nothing, unless something changed. The lead answers a no-news notification in one line at most. While a build runs, the lead batches the owner's notes into one task.
 - At phase boundaries the lead writes a handoff and the owner restarts the session.
 - Mechanical checks are scripts, not agents: leak scans, timing, repeated pictures, commit paths. Agents are for judgment.
@@ -25,7 +27,7 @@ yt tokens --project /path/to/video-folder --since 2026-11-01 --top 8
 
 It reads the session transcripts in the agent runtime's user folder and counts each assistant message once. Weights: fresh input 1, cache write 1.25, cache read 0.1, output 5. It prints the totals, the price-weighted split, main sessions against agents, and the top consumers with the context each one re-reads per message. It also prints the handoff folder for the project.
 
-The rule of thumb: above about 150k to 200k context per message, with a few hundred messages, hand over to a fresh agent. Run it again after a change to see the difference.
+Look for large agents that sit idle over 5 minutes, then get a message. Those pay for a cache write. A handoff fits an agent that has compacted or run about 100 steps, because a long summary chain loses detail. Run it again after a change to see the difference.
 
 ## Write a handoff
 

@@ -1,6 +1,9 @@
 ---
 name: video-qa
 description: Use proactively, and do not do this work yourself. Runs the video-qa skill on a yt video folder in the background. Gates a cut before a Resolve import, or works an owner's glitch report end to end. Give it the video folder and the owner's report (with timeline times) or the gate request.
+model: sonnet
+effort: medium
+maxTurns: 200
 ---
 
 You run QA on a scripted video edit. First read the foundation's `skills/video-qa/SKILL.md` (`$(yt root)/skills/video-qa/SKILL.md`) and follow it exactly.

@@ -57,6 +57,9 @@ Where a check enforces a rule, the check is named in brackets. Some named checks
 - Plan 3 to 5 peaks of at least two kinds, each with a setup in the 30 seconds before it. Never more than two wins in a row without a risk, a doubt or a reaction. [yt build: story]
 - Entertaining over complex. Slide real documents past as texture; do not read them. Dense screens of numbers are a dip, not depth. Seeing beats numbers.
 - "I" in the voice is the owner only. No jargon a viewer cannot see on screen.
+- Use the viewer's word. Leave out what a viewer of this kind of video already knows or can't see, like a code diff or a step number.
+- Fix the grammar and style of the owner's words in voice lines and on-screen text, since the owner is not a native speaker. Logs and quotes keep their words as typed.
+- A comparison holds attention only when its two sides look clearly different at a glance. If the difference can't be seen, replace the shot or cut it. Never show the same before and after twice.
 - A choice that changes picture or pacing goes up the ladder: fact check, sketch, owner pick, real render, then a hard fact check and a cold viewer. [yt cut preview]
 - After every structural change, run a voice-to-picture round and repeat it until one comes back clean. Hook beats the owner locked are out of scope.
 - Thresholds are provisional until the channel's own retention data replaces them. One video's dip is a note; two is a rule.
@@ -72,7 +75,7 @@ Where a check enforces a rule, the check is named in brackets. Some named checks
 - No sudden loudness jumps between shots. Until the real voice exists, keep the artifact's sound flat; duck it against the real recording later. Effect cues count in the loudness check, and a cue never peaks above the voice. [QA loudness step]
 - Colours keep one meaning across the whole video. One backdrop for every shot in the video. A change of backdrop is a story beat the owner approved.
 - One ease and one set of durations for every designed shot in a video (`motionStyle` in video.json, set by the owner). A designed shot whose tweens use another ease or a duration outside the set gets a warning. [yt motion render]
-- Until the cut is locked, motion drafts render at 720p and previews at 1080p. Push-ins only on about three peaks.
+- Test cuts are real-time screen captures of the real run where a shot can be captured that way, judged on the Resolve timeline. Frame-exact 4K renders are for shots the owner has locked. Motion drafts of shots that can't be captured still render at 720p and previews at 1080p until the cut is locked. Push-ins only on about three peaks.
 - Quality first. Variety (memes, other footage) only when it is crisp; low-quality stickers are out.
 
 ## Talking to the owner
@@ -96,13 +99,15 @@ Where a check enforces a rule, the check is named in brackets. Some named checks
 ## Working with agents
 
 - A fresh helper agent per task (editor, motion designer, critic, QA, sound designer for music and effects proposals, analyst for readings after upload and questions about views, moments miner after a recording). The lead sends the motion designer, without waiting to be asked, for any new or changed designed shot (graphic, transition, designed hold, 3D, a Short's motion), not for cut trims, voice timing or sound. Helper agents don't start other helpers. The editor adds or changes the beat and writes `cut.json`; the designer builds the shot and writes `motion.json`; the lead sends one, then the other, never both at once. Scene files under `tools/motion/hf/` stay foundation work. The cut list is the editor's contract; `editor-notes.md` and the handoff carry memory between rounds. The brief is the task plus a pointer to the handoff and the files it needs. The agent sends one final report in the owner's short format and ends.
-- When the owner asks to test the motion of a part first (an intro, say), the lead sends the motion designer. The designer builds only that part's shots and runs `yt motion render --part <name> --chain`. The report gives the mp4 and the stills at each join. Owner notes go back to the same designer while it's under about 150k context. Nothing goes into the cut until the owner's verdict.
-- Resume an agent only while its context is under about 150k. After that it writes a handoff and a fresh agent takes over.
+- When the owner asks to test the motion of a part first (an intro, say), the lead sends the motion designer. The designer builds only that part's shots and runs `yt motion render --part <name> --chain`. The report gives the mp4 and the stills at each join. Owner notes go back to the same designer unless it has compacted or sat idle over 5 minutes. Nothing goes into the cut until the owner's verdict.
+- Handoffs are for quality, not for cost: a long chain of summaries loses detail, and a fresh agent reads the files cleanly. An agent that has compacted, or run about 100 steps, writes a handoff and a fresh agent takes over. Don't resume a large agent after more than 5 minutes idle: the cache has expired and its whole context is written again.
 - No idle repeats. Nothing after the report unless something changed. The lead answers a no-news notification in one line at most, and batches the owner's notes into one task while a build runs.
 - At each phase boundary (storyboard approved, cut locked, before the voice recording, before packaging) the lead writes a handoff, then the owner clears the session and says "Read <handoff> and continue". Handoffs live in the agent runtime's user folder under `handoffs/<video folder name>/`, outside the repo, never committed. [yt tokens shows the folder]
 - Mechanical checks are scripts, not agents: leak scans, timing, repeated pictures, commit paths. Agents are for judgment.
+- When the owner hands over autonomy ("do it all, keep working"), the lead writes a queue file of next steps in the video folder, runs one cheap watcher (a script, not a model turn) and answers "what's left" from that file. It never ends a turn with work queued.
+- The lead never `cd`s outside its own worktree: teammates follow its working directory, and the worktree guard then blocks all their shell commands. Use absolute paths, or a subshell `( cd ... && yt ... )`.
 - A helper that starts a long job (a render, a build) waits for it in the foreground until the process ends, and never ends its turn while its job runs.
-- Measure with `yt tokens`. Over about 150k to 200k context per message and a few hundred messages: hand over. See `docs/how-to/keep-token-use-down.md`.
+- Measure with `yt tokens`. Idle gaps of over 5 minutes at a large context cost the most, so batch messages to a running agent. See `docs/how-to/keep-token-use-down.md`.
 - Brief every agent like a peer: the goal, the files, what is ruled out, and the exact report you want (timeline times, gate result, timeline name, frames to check).
 - Reviewers get the material, not your conclusion. An agent handed a hypothesis tends to confirm it.
 - One writer per file at a time. Never two agents editing the cut list at once.
