@@ -35,7 +35,7 @@ import { loadMusicIndex, musicLibrary, musicSettings, rankMusic } from './lib/mu
 import { MUSIC_PICKS_VERSION, diffMusic, musicPicksPath, normMusicCue, readMusicPicks, seedMusicPicks, writeMusicPicks } from './lib/music-picks.mjs';
 import { speechOf } from './lib/speech.mjs';
 import { cutStampOf } from '../roughcut/lib/stamp.mjs';
-import { parseTime, previewSpans, timelineStarts } from '../roughcut/lib/timeline.mjs';
+import { fmtTimeline, parseTime, previewSpans, timelineStarts } from '../roughcut/lib/timeline.mjs';
 import { voiceFile } from '../roughcut/lib/voice-mix.mjs';
 import { cueCeilingDb, peakDb, sfxDir, sfxLibrary, sfxSettings, sfxSources, voicePeakFor } from './lib/sfx.mjs';
 import { fileDownloads, freesoundSearchUrl } from './lib/sfx-inbox.mjs';
@@ -261,12 +261,42 @@ function cueWords(c, proposalCount) {
 }
 
 /**
+ * The proposed cues after the cut changed under them. A cue on a beat that kept its start stays as it is. A cue on a beat that
+ * moved goes with the beat (same offset into it) and gets a line to confirm. With no record of where the beats were (picks
+ * from before beatStarts) or with fewer beats now, a cue is kept as it is and the line says its time is unconfirmed.
+ * Returns { proposed, notes }. Nothing is dropped.
+ */
+export function carryPicks(had, beatStarts) {
+  const old = Array.isArray(had.beatStarts) ? had.beatStarts : null;
+  const notes = [];
+  const proposed = (had.proposed ?? []).map((c) => {
+    const where = `the pick at ${fmtTimeline(c.at)}`;
+    if (!old || !beatStarts) {
+      notes.push(`${where} was kept as it is; the cut changed and its time is not confirmed, check it on the timeline`);
+      return c;
+    }
+    let i = old.length - 1;
+    while (i > 0 && old[i] > c.at + 1e-9) i--;
+    if (i < 0 || i >= beatStarts.length) {
+      notes.push(`${where} was kept as it is; its beat is gone from the cut, check it`);
+      return c;
+    }
+    const shift = beatStarts[i] - old[i];
+    if (Math.abs(shift) < 0.0005) return c;
+    const at = round3(c.at + shift);
+    notes.push(`${where} moved to ${fmtTimeline(at)} with beat ${i + 1}, which moved by ${shift > 0 ? '+' : ''}${round3(shift)} s; confirm it`);
+    return { ...c, at };
+  });
+  return { proposed, notes };
+}
+
+/**
  * The picks the studio opens with. Kept: a file for this cut and stamp whose base is the cut's cues now (one with no version is
  * written back as version 2 first). Otherwise seeded fresh
  * from the cut. Old picks that still hold changes not applied (apply --write has not put them in the cut), or that cannot
  * be read, are first moved to a new oldPicksName file, with one line: the owner's picks are never dropped or overwritten.
  */
-function openPicks({ config, cutAbs, stamp, raw, entryOf, log, now = new Date() }) {
+function openPicks({ config, cutAbs, stamp, raw, entryOf, log, now = new Date(), beatStarts = null }) {
   const file = picksPath(config);
   let had = null;
   let why = null;
@@ -277,10 +307,18 @@ function openPicks({ config, cutAbs, stamp, raw, entryOf, log, now = new Date() 
   }
   const base = raw.sfx ?? [];
   if (had && had.cut === cutAbs && had.stamp === stamp && isDeepStrictEqual(had.base ?? [], base) && Array.isArray(had.proposed)) {
-    if (had.version >= PICKS_VERSION) return had;
-    const upgraded = upgradePicks(had);
-    writePicks(config, upgraded);
-    return upgraded;
+    const keep = had.version >= PICKS_VERSION ? had : upgradePicks(had);
+    const out = beatStarts && !isDeepStrictEqual(keep.beatStarts, beatStarts) ? { ...keep, beatStarts } : keep;
+    if (out !== had) writePicks(config, out);
+    return out;
+  }
+  // the cut changed (a voice edit, a retime) but its sound cues did not: the owner's picks stay, shifted with their beat
+  if (had && !why && had.cut === cutAbs && had.stamp !== stamp && isDeepStrictEqual(had.base ?? [], base) && Array.isArray(had.proposed) && !wasApplied(had, base)) {
+    const carried = carryPicks(had, beatStarts);
+    for (const l of carried.notes) log(`yt audio sfx studio: ${l}`);
+    const picks = { ...had, version: PICKS_VERSION, stamp, proposed: carried.proposed, ...(beatStarts ? { beatStarts } : {}), updated: now.toISOString() };
+    writePicks(config, picks);
+    return picks;
   }
   // picks that apply --write already put in the cut, or that change nothing, are not worth keeping
   if (had && !why && !wasApplied(had, base)) {
@@ -301,7 +339,7 @@ function openPicks({ config, cutAbs, stamp, raw, entryOf, log, now = new Date() 
     fs.renameSync(file, old);
     log(`yt audio sfx studio: the saved picks ${why}; moved them to ${old} and started fresh from cut.json`);
   }
-  const picks = { version: PICKS_VERSION, cut: cutAbs, stamp, base, proposed: seedProposed(base), updated: now.toISOString() };
+  const picks = { version: PICKS_VERSION, cut: cutAbs, stamp, base, proposed: seedProposed(base), ...(beatStarts ? { beatStarts } : {}), updated: now.toISOString() };
   writePicks(config, picks);
   return picks;
 }
@@ -404,7 +442,7 @@ export async function startStudio(ctx, opts = {}) {
     return { name: c.file, source: 'cue folder', licence: f?.licence ?? '', durSec: f?.durSec ?? null, peakDb: f?.peakDb ?? null, region: null, src: f && !f.missing ? `cue/${encodeURIComponent(c.file)}` : null, ...(f?.missing || !f ? { missing: true } : {}) };
   };
 
-  let picks = openPicks({ config, cutAbs, stamp, raw, entryOf, log });
+  let picks = openPicks({ config, cutAbs, stamp, raw, entryOf, log, beatStarts: beats.map((b) => round3(b.tlStart)) });
   // the sound plan's proposed cues (/yt:sfx); a proposal index is kept on a cue made from one, so its dashed mark goes
   const proposal = readSfxProposal(config, total, entries, log, stamp);
   const proposalSize = proposal.reduce((m, p) => Math.max(m, p.n + 1), 0);
