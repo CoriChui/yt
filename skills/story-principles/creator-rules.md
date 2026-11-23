@@ -14,7 +14,7 @@ A line moves from Testing to its stage only when two of our videos agree and the
 - R23 (grade B, ADAPT): End on what is next, and point the end screen at our best related video. Track its click rate. A fixed upload slot waits for R135.
 - R26 (grade C, ADOPT): Put what only we offer in the lane sentence (R41): agents building real things, shown live.
 - R29 (grade C, ADOPT): No sponsor deals or money asks in early videos. Credits and sponsor reads are the retention cliff.
-- R35 (grade B, ADAPT): Ride a known non-AI thing, such as a famous game or a known puzzle. The AI headline is ours already, and the title never names the model or vendor.
+- R35 (grade B, ADAPT): Ride a known non-AI thing, such as a famous game or a known puzzle. The AI headline is ours already.
 - R38 (grade C, ADAPT): Show the idea and title to one real non-dev, and the hook to a peer at our size, before we commit.
 - R41 (grade C, ADOPT): Write one lane sentence: who watches and what they get. The owner keeps or rewrites it.
 - R45 (grade A, ADOPT): TV viewing grows, which backs long form. It is not a reason to pad (R137). The phone-size text check already covers TV.

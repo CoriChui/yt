@@ -23,7 +23,7 @@ Where a check enforces a rule, the check is named in brackets. Some named checks
 ## Disclosure
 
 - Realistic AI-made media a viewer could take for real (a line in the owner's cloned voice, a photo-real generated clip or picture) means the owner ticks YouTube's "Altered or synthetic content" box at upload. Mark its beat with `synthetic` in the cut list. Stylized or plainly unreal pictures and the things the agents built do not count. [yt packaging check]
-- Never name the AI model or the vendor product in the title, thumbnail or description. The only way past this is an owner-approved exception for one video, in its own video.json: `"packaging": { "allowModelName": { "why": "<owner's words>", "date": "YYYY-MM-DD" } }`. An agent never adds or edits it; only the owner does, with their words. [yt packaging check]
+- Model and vendor names are fine in the title, thumbnail, description and voice (owner, 2026-11-23: "drop the ban, no warning").
 
 ## Privacy and secrets
 

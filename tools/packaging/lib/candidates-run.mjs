@@ -32,10 +32,8 @@ export function runCandidates({ root, config, fixture = null, mode = 'before' })
     return { ...base, missing: false, doc, problems: [e.message] }
   }
   if (mode === 'after' && !refs.momentIds) return { ...base, missing: false, doc, problems: ['no moments/moments.json yet; run /yt:moments first'] }
-  let local = {}
-  try { local = JSON.parse(fs.readFileSync(path.join(root, 'video.json'), 'utf8')) } catch { /* the config loader already refused a bad video.json */ }
   const priv = privacyWords(config, { root })
-  const r = checkCandidates(doc, { config, local, privacy: priv.words, refs, mode })
+  const r = checkCandidates(doc, { config, privacy: priv.words, refs, mode })
   return { ...base, missing: false, doc, problems: r.problems, stale: r.stale, warnings: r.warnings }
 }
 

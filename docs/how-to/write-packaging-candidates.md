@@ -12,7 +12,7 @@ The title and thumbnail are decided before the build, not after the cut. `/yt:ca
 }
 ```
 
-- `titles`: 10 or more (`packaging.candidates.titles` in `config/defaults.json`; a title may be added later). Each is under `packaging.titleMax` characters and passes the text rules of the final title: no model or vendor name, no private word, no stock phrase, no em-dash.
+- `titles`: 10 or more (`packaging.candidates.titles` in `config/defaults.json`; a title may be added later). Each is under `packaging.titleMax` characters and passes the text rules of the final title: no private word, no stock phrase, no em-dash. Model names are fine.
 - Two titles that share 70% or more of their words that matter fail, naming the pair (`sameShare`). The words are folded as the idea score folds them (`tools/packaging/lib/fold.mjs`, pinned to `scout/src/idea/signals.ts` by `fold-cases.json`). Two titles that differ only by case and punctuation are the same title.
 - `thumbnails`: exactly 3. `words` is 0 to 5 words. Two ideas with the same `idea` and `moment` fail as the same idea twice. The check cannot see colour, so a colour change is not a new idea.
 - `facts` and `moment` use the hook's fact refs (`evidence:<ref>`, `o:<video id>`, `planned:<what will be filmed>`, and after recording `moment:<id>`), checked by the hook's own code (`tools/hook/lib/score.mjs`, with the file loaders in `tools/hook/lib/refs.mjs`). A thumbnail moment must be `planned:` or `moment:`, since a thumbnail shows a real frame.

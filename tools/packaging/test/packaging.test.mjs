@@ -94,12 +94,12 @@ test('yt packaging check without upload.json says where the template is', () => 
   assert.match(r.stderr, /templates\/project\/packaging\/upload\.json/)
 })
 
-test('yt packaging check reads the text off the thumbnail: a vendor word only in the image fails', { skip: !ffmpegOk && 'no ffmpeg' }, () => {
+test('yt packaging check reads the text off the thumbnail: a word only in the image fails, and a model name is no problem', { skip: !ffmpegOk && 'no ffmpeg' }, () => {
   const f = folder({ ocrText: 'ONE PAGE GEMINI' })
   assert.equal(f.run('chapters', '--write').status, 0)
   const r = f.run('check')
   assert.equal(r.status, 1, r.stdout + r.stderr)
-  assert.match(r.stdout, /thumbnail image: names an AI model or vendor \(Gemini\)/)
+  assert.doesNotMatch(r.stdout, /names an AI model/)
   assert.match(r.stdout, /thumbnail image: words on the image that thumbnailText does not list \(gemini\)/)
 })
 

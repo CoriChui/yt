@@ -25,7 +25,7 @@ Read the Hook section of `$(yt root)/skills/story-principles/creator-rules.md` f
 4. Write `hook/candidates.json` (schema: `$(yt root)/schema/hook-candidates.schema.json`). It starts with `"rulesApplied"`: the Hook rule ids from the section you just read that the candidates were written against (for example R6 and R15). `yt hook score` refuses a file without them. With a table: one candidate per family at least, or `{ "id", "family", "skipped": "<why>" }` when no honest one exists. With no table: as many candidates as there are honest angles, each without a `family`. Each candidate has:
    - `sentence`: the line a stranger hears in the first 20 seconds. It names a question about the result, a person or a mystery, in plain words. A method question ("how do you do X?") may be written, and is scored as context, never as the stake.
    - `facts`: every claim the sentence rests on, each with a `ref`: `evidence:<ref>` (the pitch's evidence), `o:<video id>` (an outlier row or a pitch outlier), or `planned:<what will be filmed>`. A planned fact is a promise the recording must keep.
-   - `titles`: 2 or 3, covering the angle, never naming the AI model or vendor.
+   - `titles`: 2 or 3, covering the angle.
    - `first20`: what the picture shows in the first 20 seconds. The artifact working or the odd thing happening comes first.
    Never invent an event, a number or a quote.
 5. Run `yt hook score`. It puts the Hook section in `hook/bakeoff-brief.md`, so the bakeoff judges against the same rules. If it prints problems, fix the candidates. Never fix a problem by inventing a ref.

@@ -1,12 +1,12 @@
 // The packaging check, run before the owner uploads. It holds the rules from AGENTS.md (Disclosure,
-// Privacy, Outward text) and the platform's own: no AI model or vendor name in the title, the description
-// or the thumbnail text (unless the video.json carries the owner's packaging.allowModelName exception); no private word; no em-dash or stock phrase; the title within its limit; chapters the platform
+// Privacy, Outward text) and the platform's own: no private word in the title, the description or the thumbnail
+// text; no em-dash or stock phrase; the title within its limit; chapters the platform
 // shows, in the description where it reads them; the same rules on the text read off the thumbnail; an answer to the synthetic or altered content question; a 1280x720 thumbnail. Every problem
 // names where it is. Beats marked `synthetic` get a warning, and fail only with the upload answer "no". Pure: the CLI reads the files.
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { FOUNDATION_ROOT, makerName, runtimeName } from '../../core/lib/foundation.mjs';
+import { FOUNDATION_ROOT } from '../../core/lib/foundation.mjs';
 import { expandHome } from '../../core/lib/project.mjs';
 import { findEmDashes } from '../../core/lib/text-rules.mjs';
 import { isAiHeadline } from '../../hook/lib/score.mjs';
@@ -14,7 +14,7 @@ import { readCut } from '../../roughcut/lib/cut.mjs';
 import { footageProblems } from '../../roughcut/lib/footage-dates.mjs';
 import { musicIndexNote, musicNotes, musicRoots } from '../../audio/lib/mixcheck.mjs';
 import { musicSettings } from '../../audio/lib/music-library.mjs';
-import { leakFlat, leakHits, leakKey, parseLeakWords } from '../../roughcut/lib/leak-words.mjs';
+import { leakHits, parseLeakWords } from '../../roughcut/lib/leak-words.mjs';
 import { fmtTimeline, timelineStarts } from '../../roughcut/lib/timeline.mjs';
 import { chapterProblems, parseChapter } from './chapters.mjs';
 import { foldTerms } from './fold.mjs';
@@ -40,34 +40,7 @@ export function musicCheck({ cut, config, entries, today, why = 'there is no mus
   return { notes: r.notes, problems: r.problems.map((message) => ({ where: 'music', message })) };
 }
 
-/** AI model and vendor names: packaging.vendorNames, privacy.blurWords, and the runtime and its maker (built, never written). */
-export function vendorWords(config) {
-  return [...new Set([...(config.packaging?.vendorNames ?? []), ...(config.privacy?.blurWords ?? []), runtimeName(), makerName()])];
-}
-
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-/**
- * The vendor words seen in a text. A word matches as a whole word, or with a version glued on ("GPT4o"). The
- * runtime and maker names (glued) also match inside another word ("<Name>Code"). When a longer name matches
- * ("Opus 5.5"), the shorter one inside it ("Opus") is not named again.
- */
-export function vendorHits(text, words, glued = [runtimeName(), makerName()]) {
-  const t = Array.isArray(text) ? text.join(' ') : String(text);
-  const spaced = ` ${leakFlat(t)} `;
-  const joined = spaced.replace(/ /g, '');
-  const whole = new Set(leakHits(t, words));
-  const gluedKeys = new Set(glued.map(leakKey));
-  const hits = words.filter((w) => {
-    if (whole.has(w)) return true;
-    const k = leakKey(w);
-    if (!k || !/^[a-z0-9 ]+$/.test(k)) return false;
-    if (new RegExp(` ${escapeRe(k)}\\d`).test(spaced)) return true;
-    return gluedKeys.has(k) && joined.includes(k.replace(/ /g, ''));
-  });
-  const keys = hits.map(leakKey);
-  return hits.filter((w, i) => !keys.some((k, j) => j !== i && k !== keys[i] && ` ${k} `.includes(` ${keys[i]} `)));
-}
 
 const inside = (p, dir) => p === dir || p.startsWith(dir + path.sep);
 
@@ -84,25 +57,22 @@ export function privacyWords(config, { root, foundation = FOUNDATION_ROOT }) {
 const stockRe = (phrase) => new RegExp(`(^|[^a-z0-9])${escapeRe(phrase.toLowerCase()).replace(/'/g, "['’]")}(?=$|[^a-z0-9])`);
 
 /** The text rules on one line of outward text. */
-export function lineProblems(where, line, { vendors, privacy, stock }) {
+export function lineProblems(where, line, { privacy = [], stock = [] }) {
   const out = [];
   if (findEmDashes(line).length) out.push({ where, message: 'an em-dash; use a comma, brackets or two sentences' });
   const low = line.toLowerCase();
   for (const s of stock) if (stockRe(s).test(low)) out.push({ where, message: `a stock phrase ("${s}"); say it plainly` });
-  const v = vendorHits(line, vendors);
-  if (v.length) out.push({ where, message: `names an AI model or vendor (${v.join(', ')}); "AI agents" is enough` });
   const p = leakHits(line, privacy);
   if (p.length) out.push({ where, message: `a private word (${p.join(', ')}); take it out` });
   return out;
 }
 
 /**
- * The rules the shown text is held to (title, description, chapters, thumbnail words): vendor names drop out under the owner's
- * model name exception (local: the video's own video.json as written). `privacy`: the owner's private words.
+ * The rules the shown text is held to (title, description, chapters, pinned, thumbnail words). `privacy`: the owner's
+ * private words. Model and vendor names are allowed (owner, 2026-11-23: "drop the ban, no warning").
  */
-export function shownRules(config, local, privacy = []) {
-  const rules = { vendors: vendorWords(config), privacy, stock: config.packaging?.stockPhrases ?? [] };
-  return modelNameException(config, local).note ? { ...rules, vendors: [] } : rules;
+export function shownRules(config, privacy = []) {
+  return { privacy, stock: config.packaging?.stockPhrases ?? [] };
 }
 
 /** The text rules on a field; a text of several lines names the line. */
@@ -158,27 +128,8 @@ function imageProblems(lines, thumbnailText, rules) {
 }
 
 /**
- * The owner's per-video exception to the model and vendor name rule. config: the merged config; local: the video's own
- * video.json as written. The exception counts only when that file carries it exactly as the merged config does, so one
- * set in the foundation defaults is refused. Returns { note, problem }: the note (with the owner's why and date) is
- * printed on every run; a problem keeps the rule and fails the check.
- */
-export function modelNameException(config, local) {
-  const a = config.packaging?.allowModelName;
-  if (a === undefined) return { note: null, problem: null };
-  const own = local?.packaging?.allowModelName;
-  if (own === undefined || JSON.stringify(own) !== JSON.stringify(a)) {
-    return { note: null, problem: "set outside this video's own video.json (the foundation defaults or another layer); only the owner adds it, in the video's video.json, so the rule stays" };
-  }
-  const why = String(a?.why ?? '').trim();
-  const date = String(a?.date ?? '').trim();
-  if (!why || !date) return { note: null, problem: "needs the owner's words in why and the day in date, so the rule stays" };
-  return { note: `model and vendor names allowed in the title, description, chapters and thumbnail by the owner's exception of ${date}: "${why}"`, problem: null };
-}
-
-/**
- * The owner's per-video exception to R35 (a title that opens with AI as the headline), read the same way as the model name
- * exception: only from the video's own video.json. Returns { note, problem }.
+ * The owner's per-video exception to R35 (a title that opens with AI as the headline), read only from the video's own
+ * video.json. Returns { note, problem }.
  */
 export function aiHeadlineException(config, local) {
   const a = config.packaging?.allowAiHeadline;
@@ -196,8 +147,7 @@ export function aiHeadlineException(config, local) {
 /**
  * upload: packaging/upload.json. description: the description file's text, or null when it is missing.
  * cut: the raw cut list. thumbnail: { width, height } of the image, or null when it is missing. privacy:
- * the owner's private words. thumbnailOcr: the text lines read off the thumbnail image (null: not read). local: the
- * video's own video.json as written (for the model name exception).
+ * the owner's private words. thumbnailOcr: the text lines read off the thumbnail image (null: not read).
  * Returns [{ where, message }], empty when the set may go up.
  */
 /** The share of the thumbnail's words (folded, generic words left out) that are also in the title; 0 for a thumbnail with no words. */
@@ -265,15 +215,10 @@ export function phoneSizeWarnings(thumbnailText, small, minTextPx = 12) {
   return out;
 }
 
-export function checkPackaging({ upload, description, cut, config, thumbnail, privacy = [], thumbnailOcr = null, footageDates = null, local }) {
+export function checkPackaging({ upload, description, cut, config, thumbnail, privacy = [], thumbnailOcr = null, footageDates = null }) {
   const pk = config.packaging ?? {};
-  const rules = { vendors: vendorWords(config), privacy, stock: pk.stockPhrases ?? [] };
-  // with the owner's exception the vendor words drop out of the title, description, chapters and thumbnail; the pinned
-  // question and every other rule stay
-  const exception = modelNameException(config, local);
-  const shown = shownRules(config, local, privacy);
+  const shown = shownRules(config, privacy);
   const out = [];
-  if (exception.problem) out.push({ where: 'packaging.allowModelName', message: exception.problem });
   const title = String(upload.title ?? '');
   if (!title.trim()) out.push({ where: 'title', message: 'empty' });
   else if (title.length > (pk.titleMax ?? 60)) out.push({ where: 'title', message: `${title.length} characters; the limit is ${pk.titleMax ?? 60}` });
@@ -302,7 +247,7 @@ export function checkPackaging({ upload, description, cut, config, thumbnail, pr
   }
 
   if (!String(upload.pinned ?? '').trim()) out.push({ where: 'upload.json', message: 'no pinned question' });
-  else out.push(...textProblems('pinned', upload.pinned, rules));
+  else out.push(...textProblems('pinned', upload.pinned, shown));
 
   const syn = upload.synthetic;
   if (!syn || syn.answer == null) out.push({ where: 'upload.json', message: 'no answer to the synthetic or altered content question (synthetic: { answer: "yes" or "no", why })' });

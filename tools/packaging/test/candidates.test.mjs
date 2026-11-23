@@ -47,12 +47,12 @@ test('11 titles pass: a title may be added later', () => {
   assert.deepEqual(run(d).problems, [])
 })
 
-test('a title over the limit, with an em-dash, a stock phrase or a vendor name fails, naming the title number', () => {
+test('a title over the limit, with an em-dash or a stock phrase fails, naming the title number; a model name passes', () => {
   const long = run(withTitle(4, 'x'.repeat(61))).problems
   assert.ok(long.some(p => /title 4/.test(p) && /61 characters/.test(p)), long.join('\n'))
   assert.ok(run(withTitle(5, 'A tiny spec \u2014 a huge mess')).problems.some(p => /title 5/.test(p) && /em-dash/.test(p)))
   assert.ok(run(withTitle(6, 'Let us dive into a working alarm')).problems.some(p => /title 6/.test(p) && /stock phrase/.test(p)))
-  assert.ok(run(withTitle(7, 'GPT builds a bell in seven minutes')).problems.some(p => /title 7/.test(p) && /vendor/.test(p)))
+  assert.ok(!run(withTitle(7, 'GPT builds a bell in seven minutes')).problems.some(p => /title 7/.test(p)))
 })
 
 test("a fact ref that points at nothing fails through the hook's own check", () => {

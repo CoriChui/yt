@@ -23,7 +23,7 @@ import { loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs';
 import { ocrBoxes, ocrImages } from '../roughcut/lib/ocr.mjs';
 import { chaptersFromCut } from './lib/chapters.mjs';
 import { readMediaDates } from '../roughcut/lib/footage-dates.mjs';
-import { aiHeadlineException, checkPackaging, modelNameException, musicCheck, packagingWarnings, phoneSizeWarnings, privacyWords, syntheticWarnings, THUMB } from './lib/check.mjs';
+import { aiHeadlineException, checkPackaging, musicCheck, packagingWarnings, phoneSizeWarnings, privacyWords, syntheticWarnings, THUMB } from './lib/check.mjs';
 import { loadMusicIndex, musicLibrary } from '../audio/lib/music-library.mjs';
 import { newestExport } from '../export/lib/check.mjs';
 import { exportCheckFile, exportDir, exportRecordProblem, readRecord } from '../export/lib/records.mjs';
@@ -98,7 +98,7 @@ async function check({ root, config }, argv) {
   const ocr = thumbnail ? await thumbnailText(thumbFile, config) : { lines: null, problem: null };
   const raw = cutOf(root, pos);
   const local = readJson(path.join(root, 'video.json'), 'video.json');
-  const problems = checkPackaging({ upload, description, cut: raw, config, thumbnail, privacy: priv.words, thumbnailOcr: ocr.lines, footageDates: readMediaDates(raw, config), local });
+  const problems = checkPackaging({ upload, description, cut: raw, config, thumbnail, privacy: priv.words, thumbnailOcr: ocr.lines, footageDates: readMediaDates(raw, config) });
   const warnings = [...syntheticWarnings(raw, config), ...packagingWarnings({ upload, config, local })];
   // the title comes from the candidates; after recording (moments exist) planned refs must have become moments
   const cand = runCandidates({ root, config, mode: fs.existsSync(path.join(root, 'moments', 'moments.json')) ? 'after' : 'before' });
@@ -110,8 +110,6 @@ async function check({ root, config }, argv) {
   // subscription music: a note that does not block, and a problem once audio.music.subscriptionUntil has passed
   // a missing or unreadable index is a note too, so the check never passes music it could not look at
   const notes = [];
-  const exception = modelNameException(config, local).note;
-  if (exception) notes.push(exception);
   const aiNote = aiHeadlineException(config, local).note;
   if (aiNote) notes.push(aiNote);
   if (Array.isArray(raw.music) && raw.music.length) {

@@ -60,6 +60,8 @@ const ADDED = [
 
 // Original bullets the owner changed later: the original, then its wording now. Changed on purpose, never by accident.
 const CHANGED = new Map([
+  // 2026-11-23, owner on the model name ban in packaging: "drop the ban, no warning"
+  ["- Never name the AI model or the vendor product in the title, thumbnail or description. The only way past this is an owner-approved exception for one video, in its own video.json: `\"packaging\": { \"allowModelName\": { \"why\": \"<owner's words>\", \"date\": \"YYYY-MM-DD\" } }`. An agent never adds or edits it; only the owner does, with their words. [yt packaging check]", "- Model and vendor names are fine in the title, thumbnail, description and voice (owner, 2026-11-23: \"drop the ban, no warning\")."],
   // 2026-11-21, owner: "what if we put the tracks in the resolve ... and work with resolve instead of rendering" replaced the 720p drafts call (report 2.2)
   ["- Until the cut is locked, motion drafts render at 720p and previews at 1080p. Push-ins only on about three peaks.", "- Test cuts are real-time screen captures of the real run where a shot can be captured that way, judged on the Resolve timeline. Frame-exact 4K renders are for shots the owner has locked. Motion drafts of shots that can't be captured still render at 720p and previews at 1080p until the cut is locked. Push-ins only on about three peaks."],
   // 2026-11-23, owner approved the handoff rule rewrite (report 1.3): handoffs are for quality, the cost rule is the 5 minute cache

@@ -16,7 +16,7 @@ Rules you hold (the full set is the foundation's `AGENTS.md`):
 - Budget (`audio.sfx.budget`): about 4 a minute, at most 8 in any minute, at most 6 in the first minute, never two closer than `audio.sfx.minGapSec`. Fewer is fine. A minute with no effect is fine.
 - Epidemic Sound only, through its MCP server, or sounds already in the libraries. Nothing made by an AI tool, nothing synthesised (data-sonification tones are the owner's one exception, built with their shot, never proposed by you). The server's voiceover tools are never used.
 - Nothing from Epidemic goes into a git repo, the house sound set or a house export. An Epidemic sound is per video.
-- No AI vendor or model name in any title, mood or moment you write. No em-dashes, plain short words.
+- No em-dashes in any title, mood or moment you write. Plain short words.
 - Timeline times only, never source times.
 - A search or a download that fails is retried once. A second failure drops that item and the report says so. Never loop.
 

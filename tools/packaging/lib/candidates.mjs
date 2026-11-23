@@ -29,13 +29,13 @@ const planned = ref => String(ref).startsWith('planned:')
  * (planned refs are fine) or 'after' (recording is done: a planned ref marks its candidate stale; momentIds must be a Set).
  * Returns { problems: string[], stale: { titles: Set, thumbnails: Set }, warnings: string[] }; indexes are 1-based and problems name them. Warnings are creator advice (R10) and never fail a folder.
  */
-export function checkCandidates(doc, { config, local = {}, privacy = [], refs, mode = 'before' }) {
+export function checkCandidates(doc, { config, privacy = [], refs, mode = 'before' }) {
   const stale = { titles: new Set(), thumbnails: new Set() }
   const schema = validate('packaging-candidates', doc)
   if (schema.length) return { problems: schema, stale, warnings: [] }
   const cfg = config.packaging.candidates
   const titleMax = config.packaging.titleMax ?? 60
-  const rules = shownRules(config, local, privacy)
+  const rules = shownRules(config, privacy)
   const problems = []
   const warnings = []
   const add = (where, message) => problems.push(`${where}: ${message}`)

@@ -415,7 +415,7 @@ export function analyzeStory(cut, { thresholds = {}, connectives = [], starts = 
   for (const b of bs) {
     const v = (b.voice ?? '').trim();
     if (!v) continue;
-    for (const p of lineProblems('voice', v, { vendors: [], privacy: [], stock: stockPhrases })) add('voice-stock', 'warn', `${p.message} at ${mmss(b.start)}`, [b]);
+    for (const p of lineProblems('voice', v, { stock: stockPhrases })) add('voice-stock', 'warn', `${p.message} at ${mmss(b.start)}`, [b]);
   }
 
   // 8 number-without-picture: a number the voice says must be on screen (an error). Plain rates in numberAllow

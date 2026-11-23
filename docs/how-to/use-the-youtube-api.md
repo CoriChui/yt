@@ -108,16 +108,6 @@ The Data API gives each Google Cloud project 10,000 units a day, reset at midnig
 
 At the 48 h and 7 d check-ins (`/yt:after-publish`, which the `analyst` agent runs, `docs/how-to/measure-a-video.md`), `yt youtube retention` and `yt youtube reach` give a quick look at the same video without the scout. `yt measure` is still what puts the curve on the timeline and turns dips into findings.
 
-## The model name exception
-
-The packaging check refuses AI model and vendor names in the title, description, chapters and thumbnail. For one video the owner can allow them in its `video.json`:
-
-```
-"packaging": { "allowModelName": { "why": "<the owner's words>", "date": "YYYY-MM-DD" } }
-```
-
-`yt packaging check` then passes those names there and prints a note with the owner's why and date on every run. The pinned question and every other rule stay. It counts only in the video's own `video.json`: set in the foundation defaults, it fails the check. An agent never adds or edits it; only the owner, with their own words.
-
 ## The AI headline exception (R35)
 
 `yt packaging check` warns, never fails, when the title opens with AI as the headline ("AI builds Doom" warns, "Doom, rebuilt by AI" passes). The pitch check in the scout warns on the same pattern. For one video the owner can turn both off in its `video.json`:
@@ -126,4 +116,4 @@ The packaging check refuses AI model and vendor names in the title, description,
 "packaging": { "allowAiHeadline": { "why": "<the owner's words>", "date": "YYYY-MM-DD" } }
 ```
 
-The output then says the exception is on, with the why. Like the model name exception, it counts only in the video's own `video.json`, and an agent never adds or edits it. A model or vendor name in the title still fails the check.
+The output then says the exception is on, with the why. It counts only in the video's own `video.json`, and an agent never adds or edits it.

@@ -10,7 +10,7 @@ import { test } from 'node:test'
 
 import { makerName, runtimeName } from '../../core/lib/foundation.mjs'
 import { loadConfig } from '../../core/lib/project.mjs'
-import { checkPackaging, musicCheck, packagingWarnings, privacyWords, phoneSizeWarnings, syntheticWarnings, thumbnailRepeat, titleStyleWarnings, vendorWords } from '../lib/check.mjs'
+import { checkPackaging, musicCheck, packagingWarnings, privacyWords, phoneSizeWarnings, syntheticWarnings, thumbnailRepeat, titleStyleWarnings } from '../lib/check.mjs'
 
 const { config: defaults } = loadConfig(null)
 const config = defaults
@@ -48,19 +48,14 @@ test('a clean set passes', () => {
   assert.deepEqual(run(), [])
 })
 
-test('a model or vendor name in the title, the description or the thumbnail text fails, naming where', () => {
-  assert.match(where(run({ upload: { ...UPLOAD, title: 'ChatGPT built my timer' } })), /^title: names an AI model or vendor \(ChatGPT\)/m)
-  assert.match(where(run({ upload: { ...UPLOAD, thumbnailText: 'OPUS 5.5 DID IT' } })), /^thumbnail text: names an AI model or vendor \(Opus 5\.5\)/m)
-  const desc = `A timer.\nMade with AI agents.\nBuilt with ${runtimeName()} help.\n`
-  assert.match(where(run({ description: desc })), /^description line 3: names an AI model or vendor/m)
-})
-
-test('the vendor list holds the runtime name, the blur words and the config list, with no literal name in the config', () => {
-  const words = vendorWords(config)
-  assert.ok(words.includes(runtimeName()))
-  for (const w of config.privacy.blurWords) assert.ok(words.includes(w))
-  for (const w of config.packaging.vendorNames) assert.ok(words.includes(w))
-  assert.ok(!config.packaging.vendorNames.some((w) => w.toLowerCase().includes(runtimeName())))
+test('model and vendor names pass everywhere, with no warning (owner, 2026-11-23)', () => {
+  const named = `${runtimeName()} rebuilt my timer`
+  const upload = { ...UPLOAD, title: 'Opus 5.5 rebuilt my timer', thumbnailText: 'OPUS 5.5', pinned: 'Would GPT-6 do better?', chapters: ['0:00 Hook', `0:12 ${named}`, '0:30 End'] }
+  const desc = `A timer.\nBuilt by ${named} and ${makerName()}AI.\n\n0:00 Hook\n0:12 ${named}\n0:30 End\n`
+  assert.deepEqual(run({ upload, description: desc, thumbnailOcr: ['OPUS 5.5'] }), [])
+  assert.deepEqual(packagingWarnings({ upload: { ...upload, thumbnailText: 'IT RANG' }, config }), [])
+  // every other text rule still holds on a named title
+  assert.match(where(run({ upload: { ...upload, title: 'Opus 5.5 \u2014 rebuilt' } })), /^title: an em-dash/m)
 })
 
 test('no disclosure is asked for: no disclosure block, no line in the description, none in the voice', () => {
@@ -111,23 +106,11 @@ test('the thumbnail must be 1280x720', () => {
   assert.match(where(run({ upload: { ...UPLOAD, thumbnailText: undefined } })), /^upload\.json: no thumbnailText/m)
 })
 
-test('family names without a version, versions glued on, and the built names glued to a word all fail', () => {
-  assert.match(where(run({ upload: { ...UPLOAD, title: 'Opus built my timer' } })), /^title: names an AI model or vendor \(Opus\)/m)
-  assert.match(where(run({ upload: { ...UPLOAD, title: 'Sonnet 4 built my timer' } })), /^title: names an AI model or vendor \(Sonnet\)/m)
-  assert.match(where(run({ upload: { ...UPLOAD, title: 'GPT4o built my timer' } })), /^title: names an AI model or vendor \(GPT\)/m)
-  const glued = `${runtimeName()[0].toUpperCase()}${runtimeName().slice(1)}Code built my timer`
-  assert.match(where(run({ upload: { ...UPLOAD, title: glued } })), /^title: names an AI model or vendor/m)
-  assert.match(where(run({ upload: { ...UPLOAD, pinned: `Seen ${makerName()}AI do this?` } })), /^pinned: names an AI model or vendor/m)
-  assert.match(where(run({ upload: { ...UPLOAD, thumbnailText: 'MIDJOURNEY ART' } })), /^thumbnail text: names an AI model or vendor \(Midjourney\)/m)
-  // a plain word that only starts like a name is fine
-  assert.deepEqual(run({ upload: { ...UPLOAD, title: 'A timer from a one-page spec, Opusculum' } }), [])
-})
-
 test('the text read off the thumbnail image gets the same rules, and words not in thumbnailText fail', () => {
   assert.deepEqual(run({ thumbnailOcr: ['ONE PAGE'] }), [])
-  const r = where(run({ thumbnailOcr: ['ONE PAGE', 'opus'] }))
-  assert.match(r, /^thumbnail image: names an AI model or vendor \(Opus\)/m)
-  assert.match(r, /^thumbnail image: words on the image that thumbnailText does not list \(opus\)/m)
+  const r = where(run({ privacy: ['wonderland'], thumbnailOcr: ['ONE PAGE', 'wonderland'] }))
+  assert.match(r, /^thumbnail image: a private word \(wonderland\)/m)
+  assert.match(r, /^thumbnail image: words on the image that thumbnailText does not list \(wonderland\)/m)
 })
 
 test('chapters are checked where the platform reads them: the description', () => {
@@ -226,50 +209,6 @@ test('music with no readable music index is a note saying subscription music was
   assert.deepEqual(musicCheck({ cut: clone(CUT), config, entries: null, today: '2026-11-13' }), { notes: [], problems: [] })
 })
 
-test('an owner-approved per-video exception lets model and vendor names through in the title, description, chapters and thumbnail, with one note', async () => {
-  const { modelNameException } = await import('../lib/check.mjs')
-  const allow = { why: 'Keep the model name in the title, it is the story', date: '2026-11-16' }
-  const cfg = { ...config, packaging: { ...config.packaging, allowModelName: allow } }
-  const local = { packaging: { allowModelName: allow } }
-  const named = `${runtimeName()} rebuilt my timer`
-  const upload = { ...UPLOAD, title: 'Opus 5.5 rebuilt my timer', thumbnailText: 'OPUS 5.5', chapters: ['0:00 Hook', `0:12 ${named}`, '0:30 End'] }
-  const desc = `A timer.\nBuilt by ${named}.\n\n0:00 Hook\n0:12 ${named}\n0:30 End\n`
-  assert.deepEqual(run({ upload, description: desc, cfg, local, thumbnailOcr: ['OPUS 5.5'] }), [])
-  assert.match(modelNameException(cfg, local).note, /exception of 2026-11-16.*"Keep the model name in the title, it is the story"/)
-  // the pinned question keeps the rule, and so does every other text rule
-  assert.match(where(run({ upload: { ...upload, pinned: 'Would Opus do better?' }, description: desc, cfg, local })), /^pinned: names an AI model or vendor \(Opus\)/m)
-  assert.match(where(run({ upload: { ...upload, title: 'Opus 5.5 \u2014 rebuilt' }, description: desc, cfg, local })), /^title: an em-dash/m)
-  // without it, nothing changes
-  assert.deepEqual(modelNameException(config, {}), { note: null, problem: null })
-  assert.match(where(run({ upload, description: desc })), /^title: names an AI model or vendor/m)
-})
-
-test('the exception is read from video.json only, and the schema wants why and a date', async () => {
-  const { modelNameException } = await import('../lib/check.mjs')
-  assert.equal(config.packaging.allowModelName, undefined)
-  const blank = { why: '', date: '2026-11-16' }
-  assert.match(modelNameException({ packaging: { allowModelName: blank } }, { packaging: { allowModelName: blank } }).problem, /why/)
-  const { validate } = await import('../../core/lib/validate.mjs')
-  const v = (allowModelName) => validate('video', { packaging: { allowModelName } }).filter((m) => m.includes('packaging'))
-  assert.deepEqual(v({ why: 'yes', date: '2026-11-16' }), [])
-  assert.notDeepEqual(v({ why: 'yes' }), [])
-  assert.notDeepEqual(v({ why: 'yes', date: 'today' }), [])
-  assert.notDeepEqual(v(true), [])
-})
-
-test("the exception set anywhere but the video's own video.json is refused, and the rule stays", async () => {
-  const { modelNameException } = await import('../lib/check.mjs')
-  const allow = { why: 'the owner said so', date: '2026-11-16' }
-  const cfg = { ...config, packaging: { ...config.packaging, allowModelName: allow } }
-  const upload = { ...UPLOAD, title: 'Opus 5.5 rebuilt my timer' }
-  for (const local of [{}, { packaging: {} }, { packaging: { allowModelName: { why: 'other words', date: '2026-11-16' } } }, undefined]) {
-    const r = where(run({ upload, cfg, local }))
-    assert.match(r, /^packaging\.allowModelName: set outside this video's own video\.json/m, JSON.stringify(local))
-    assert.match(r, /^title: names an AI model or vendor/m)
-    assert.equal(modelNameException(cfg, local).note, null)
-  }
-})
-
 test('thumbnailRepeat: the share of thumbnail words already in the title', () => {
   const g = config.packaging.candidates.genericWords
   assert.equal(thumbnailRepeat('ONE PAGE', 'A timer from a one-page spec', g), 1)
@@ -330,8 +269,6 @@ test('R35 exception: allowAiHeadline in the own video.json silences the warning 
   assert.match(packagingWarnings({ upload, config: cfg, local: {} }).join('\n'), /allowAiHeadline: set outside/)
   assert.match(packagingWarnings({ upload, config: cfg, local: {} }).join('\n'), /R35/)
   assert.deepEqual(aiHeadlineException(config, {}), { note: null, problem: null })
-  // the model name rule is not touched by it
-  assert.match(where(run({ upload: { ...UPLOAD, title: 'Opus 5.5 rebuilt my timer' }, cfg, local })), /^title: names an AI model or vendor/m)
 })
 
 test('R35 exception: the schema wants why and a date', async () => {

@@ -59,7 +59,7 @@ export function editorChecks({ runCaseDir, kase, output, n, exec = runStep }) {
 export function packagingLineProblems(output, { config, root }) {
   const ranked = Array.isArray(output?.ranked) ? output.ranked : []
   const priv = privacyWords(config, { root })
-  const rules = shownRules(config, {}, priv.words)
+  const rules = shownRules(config, priv.words)
   const out = []
   for (const r of ranked) for (const p of lineProblems('ranked', String(r), rules)) out.push({ text: String(r), error: p.message })
   return { problems: out, note: priv.problem }

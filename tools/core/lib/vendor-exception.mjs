@@ -4,7 +4,7 @@
 // that product says so in its own video.json:
 //   "privacy": { "allowVendorName": { "why": "<the owner's words>", "date": "YYYY-MM-DD" } }
 // Read from that one file only, never from a merged config, and never in the foundation checkout. The instructions
-// file name, secrets and privacy words stay blocked; the packaging rule (allowModelName) is separate.
+// file name, secrets and privacy words stay blocked.
 import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve, sep } from 'node:path'
 
