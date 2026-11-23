@@ -108,3 +108,7 @@ yt audio sfx house export <folder> --max-len 0.9
 ```
 
 nes-rebuild sets its own variants and gains. Nothing here hooks into its build.
+
+## A voice line edited before the retime
+
+`yt cut preview` (and so the studio's own preview) no longer stops when a beat's voice line changed since the voice was timed. It plays that beat on the old timing and puts one warning in its output naming the beats. Pick sounds on it, then run `yt audio retime` before the build: `yt build`, the timeline and the audio steps still refuse a changed line. After the retime your picks follow their beats (see above).

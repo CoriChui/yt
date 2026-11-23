@@ -8,7 +8,7 @@ import path from 'node:path';
 
 import { expandHome } from '../../core/lib/project.mjs';
 import { envelopeExpr } from '../../audio/lib/music-duck.mjs';
-import { loadTiming, matchSpans, timingFile, voicePieces } from '../../audio/lib/retime.mjs';
+import { changedLines, loadTiming, matchSpans, timingFile, voicePieces } from '../../audio/lib/retime.mjs';
 import { fmtTimeline, timelineStarts } from './timeline.mjs';
 import { voiceRuns } from './voice-runs.mjs';
 
@@ -37,7 +37,7 @@ export function voiceInputs({ root, config }) {
  * The recorded voice cut into one piece per voiced beat at the times yt audio retime found, or null when no
  * voice file is set: { file, sec, channels, rate, pieces, warnings }. Lines that run past their beat are named.
  */
-export function voicePlan({ root, config, raw }, read) {
+export function voicePlan({ root, config, raw }, read, { allowChanged = false } = {}) {
   const file = voiceFile({ root, config });
   if (!file) return null;
   const timing = loadTiming(config, { voiceFile: file });
@@ -45,8 +45,10 @@ export function voicePlan({ root, config, raw }, read) {
   const a = probeAudio(file);
   const lead = timing.lead ?? config.audio.lead;
   const tail = timing.tail ?? config.audio.tail;
-  const pieces = voicePieces(raw, read, matchSpans(raw, timing.spans, { config }), { lead, tail, recordingSec: a.durationSec, joinGap: config.audio?.joinGapSec });
-  return { file, sec: a.durationSec, channels: a.channels, rate: a.rate, pieces, warnings: overrunWarnings(pieces, raw, read) };
+  const pieces = voicePieces(raw, read, matchSpans(raw, timing.spans, { config, allowChanged }), { lead, tail, recordingSec: a.durationSec, joinGap: config.audio?.joinGapSec });
+  const changed = allowChanged ? changedLines(raw, timing.spans) : [];
+  const warnings = changed.length ? [`the voice line changed since the voice was timed on beat ${changed.join(', ')}: this draft plays the old timing there; run yt audio retime before a build`] : [];
+  return { file, sec: a.durationSec, channels: a.channels, rate: a.rate, pieces, warnings: [...warnings, ...overrunWarnings(pieces, raw, read)] };
 }
 
 /** The lines that run past their beat, as messages; a run-on line (lib/voice-runs.mjs) only past its reading's last beat. */
