@@ -305,7 +305,8 @@ function cliSetup({ recording = false } = {}) {
   fs.writeFileSync(path.join(dir, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'abcdef12' }, paths: { output: out }, audio: { music: { library: lib, downloads } } }));
   return { dir, lib, downloads };
 }
-const yt = (dir, ...args) => spawnSync('node', [AUDIO, 'music', ...args], { cwd: dir, encoding: 'utf8' });
+// HOME is a temp folder too, so a run that wrongly falls back to the defaults' library never touches the real one
+const yt = (dir, ...args) => spawnSync('node', [AUDIO, 'music', ...args], { cwd: dir, encoding: 'utf8', env: { ...process.env, HOME: path.join(dir, 'home') } });
 
 test('music add, index, find and the guard, end to end on a temp library', () => {
   const { dir, lib } = cliSetup();
@@ -340,8 +341,8 @@ test('music add refuses a video.json that fails the schema and writes nothing, n
   assert.equal(r.status, 1);
   assert.match(r.stderr, /yt audio: video\.json has a problem, so nothing was run:\n.*additional properties: nope/);
   assert.ok(!fs.existsSync(lib));
-  // the defaults' library sits under HOME, which the test run points at a temp folder
-  assert.ok(!fs.existsSync(path.join(os.homedir(), 'Movies', 'yt', 'music')));
+  // the defaults' library sits under HOME, which yt() points at a temp folder
+  assert.ok(!fs.existsSync(path.join(dir, 'home', 'Movies', 'yt', 'music')));
 });
 
 test('music add, inbox and index refuse while OBS records and change nothing', () => {
