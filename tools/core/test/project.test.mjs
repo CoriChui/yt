@@ -197,13 +197,22 @@ function fakeFoundationChannel(id, body) {
 }
 const CH_BLOCK = { name: 'X', keychain: { youtube: { account: 'a' }, scout: { service: 's', account: 'b' } }, paths: { ideas: '~/i', brand: '~/b', ledger: '~/l', ranks: '~/r' }, quota: 1 }
 
-test('loadConfig with no video is the agent-devlog channel and changes no story number', () => {
+test('loadConfig with no video is the agent-devlog channel and changes no story number but the shot lengths', () => {
   const { config } = loadConfig(null, { home: '/h' })
   const defaults = JSON.parse(readFileSync(join(FOUNDATION_ROOT, 'config', 'defaults.json'), 'utf8'))
   assert.equal(config.channel.id, 'agent-devlog')
   assert.equal(config.channel.quota, 10000)
   assert.equal(config.channel.paths.ideas, '/h/Movies/yt/channels/agent-devlog/ideas')
-  assert.deepEqual(config.story, defaults.story)
+  // owner 2026-11-24: a median shot of about 3 s on this channel, with a short-shot share; every other story number is the foundation's
+  const { shotMedianMaxSec, shortShotMinPct, ...thresholds } = config.story.thresholds
+  assert.equal(shotMedianMaxSec, 3)
+  assert.equal(typeof shortShotMinPct, 'number')
+  const { shotMedianMaxSec: _m, shortShotMinPct: _p, ...foundation } = defaults.story.thresholds
+  assert.deepEqual(thresholds, foundation)
+  const { thresholds: _t, why, ...rest } = config.story
+  const { thresholds: _d, why: dWhy, ...dRest } = defaults.story
+  assert.deepEqual(rest, dRest)
+  assert.deepEqual({ ...why, shotMedianMaxSec: undefined, shortShotMinPct: undefined }, { ...dWhy, shotMedianMaxSec: undefined, shortShotMinPct: undefined })
 })
 
 test('a video that names a channel gets its layer, and its own values still win', () => {

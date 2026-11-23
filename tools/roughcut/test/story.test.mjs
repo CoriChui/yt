@@ -4,8 +4,14 @@ import { test } from 'node:test';
 import { analyzeStory as analyze, formatReport, numbersIn, spokenWords, storyOptions } from '../lib/story.mjs';
 import { loadConfig } from '../../core/lib/project.mjs';
 
-// The thresholds live in config/defaults.json now; these tests run with the defaults.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { FOUNDATION_ROOT } from '../../core/lib/foundation.mjs';
+
+// The thresholds live in config/defaults.json; these tests run with the foundation's own story numbers, not the
+// default channel's (Agent Devlog turns the shot-length checks on).
 const { config } = loadConfig(null);
+config.story = JSON.parse(readFileSync(join(FOUNDATION_ROOT, 'config', 'defaults.json'), 'utf8')).story;
 const analyzeStory = (cut) => analyze(cut, config.story);
 
 const story = { artifact: 'a thing', use: 'use it', claim: 'it works' };

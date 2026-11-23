@@ -13,6 +13,8 @@ import { insertMemes } from '../lib/insert.mjs'
 
 const raw = JSON.parse(readFileSync(join(FOUNDATION_ROOT, 'sample', 'cut.json'), 'utf8'))
 const { config } = loadConfig(null)
+// the foundation's story numbers, not the default channel's shot-length checks
+config.story = JSON.parse(readFileSync(join(FOUNDATION_ROOT, 'config', 'defaults.json'), 'utf8')).story
 const noVoice = { ...config, voice: { ...config.voice, file: null } }
 const bare = { ...raw, sfx: undefined }
 const dir = '/out/memes'

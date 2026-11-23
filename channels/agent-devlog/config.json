@@ -111,5 +111,15 @@
     "transitions": {
       "budget": 3
     }
+  },
+  "story": {
+    "thresholds": {
+      "shotMedianMaxSec": 3,
+      "shortShotMinPct": 30
+    },
+    "why": {
+      "shotMedianMaxSec": "owner 2026-11-24 picked a median shot of about 3 s for this channel. The 3 niche references gta6 measured run 1.2, 2.5 and 3.2 s",
+      "shortShotMinPct": "the lead's provisional pick, below the 40 to 68% of shots under 2 s in those references, so a first cut is pushed without failing every beat. Replace it with a yt study reading or the channel's own retention data"
+    }
   }
 }
