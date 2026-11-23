@@ -180,6 +180,17 @@ test('a staged diff over 1 MB is still checked', () => {
   assert.equal(decision(r), 'deny')
 })
 
+test('a commit in a video folder that names the runtime passes (owner, 2026-11-23: "drop the check")', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'yt-video-commit-'))
+  const git = (...a) => spawnSync('git', a, { cwd: dir, encoding: 'utf8' })
+  git('init', '-q')
+  writeFileSync(join(dir, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'abcdef12' } }))
+  writeFileSync(join(dir, 'note.md'), `made by ${['cl', 'au', 'de'].join('')}\n`)
+  git('add', '.')
+  const r = run('pre-bash', { cwd: dir, tool_input: { command: 'git commit -m x' } })
+  assert.notEqual(decision(r), 'deny')
+})
+
 test('outside any yt folder a yt youtube write is still denied; its --preview and other commands pass silently', () => {
   const dir = mkdtempSync(join(tmpdir(), 'yt-plain-'))
   const r = run('pre-bash', { cwd: dir, tool_input: { command: 'yt youtube set-privacy abcdefghijk public' } })

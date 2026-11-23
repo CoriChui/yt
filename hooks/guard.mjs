@@ -15,8 +15,6 @@ const MAX = 512 * 1024 * 1024
 
 function emit(result) {
   if (result.decision === 'allow') {
-    // the owner's vendor name exception is on for this commit: say so once
-    if (result.note) process.stdout.write(JSON.stringify({ systemMessage: result.note }))
     return
   }
   process.stdout.write(JSON.stringify({

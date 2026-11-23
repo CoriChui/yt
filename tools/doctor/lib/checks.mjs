@@ -152,11 +152,11 @@ export function checkChannelVoiceImport(id, instructionsText, { exists = existsS
   return warn('channel-voice-import', `the instructions file does not import ${rel}`, 'run: yt channel link <this folder> to see the plan, then add --apply')
 }
 
-// note: the one line saying the owner's vendor name exception is on for the video (printed whatever the result)
+// note: one line on what the video folder's search leaves out (printed whatever the result)
 export function checkBannedWord(repoDirs, gitGrep, note = null) {
   const tail = note ? `; ${note}` : ''
   const hits = repoDirs.flatMap(dir => gitGrep(dir).split('\n').filter(Boolean).map(l => `${dir}: ${l.split(':').slice(0, 2).join(':')}`))
-  if (!hits.length) return ok('outward text', (note ? 'only the instructions file name is searched for' : 'the runtime name appears nowhere tracked') + tail)
+  if (!hits.length) return ok('outward text', (note ? 'the runtime name appears nowhere tracked in the foundation' : 'the runtime name appears nowhere tracked') + tail)
   const more = hits.length > 5 ? ` (+${hits.length - 5} more)` : ''
   return fail('outward text', hits.slice(0, 5).join('; ') + more + tail, 'remove the word from those files before committing')
 }

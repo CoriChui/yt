@@ -1,10 +1,17 @@
 // Where the foundation lives, and the names of the agent runtime's own files.
 // The runtime's name is assembled from parts so it never appears literally in a
 // committed file (owner rule). Every other module asks this one for it.
-import { dirname, join, resolve } from 'node:path'
+import { existsSync } from 'node:fs'
+import { dirname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 export const FOUNDATION_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
+
+/** True for the foundation checkout itself, or a copy of it (a worktree, a builder checkout). */
+export const isFoundation = (dir) => {
+  const d = resolve(dir)
+  return d === FOUNDATION_ROOT || d.startsWith(FOUNDATION_ROOT + sep) || existsSync(join(d, 'tools', 'core', 'lib', 'foundation.mjs'))
+}
 
 const PARTS = ['cl', 'au', 'de']
 

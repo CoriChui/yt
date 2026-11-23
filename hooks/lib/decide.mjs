@@ -4,9 +4,9 @@
 import { readFileSync } from 'node:fs'
 import { basename, extname, isAbsolute, resolve } from 'node:path'
 import { homedir, tmpdir } from 'node:os'
-import { findBannedWord, findEmDashes } from '../../tools/core/lib/text-rules.mjs'
+import { isFoundation } from '../../tools/core/lib/foundation.mjs'
 import { findProjectRoot } from '../../tools/core/lib/project.mjs'
-import { vendorNameException } from '../../tools/core/lib/vendor-exception.mjs'
+import { findBannedWord, findEmDashes } from '../../tools/core/lib/text-rules.mjs'
 import { CODE_LIMIT, commitSpec, expandPath, gitCall, isInside, realish, targetHits, touchedPaths, unwrap, walk, withoutInputs } from './shell.mjs'
 import { codeHit, expandCode, interpreterCode, interpreterFor, peelRunner } from './code.mjs'
 
@@ -348,12 +348,11 @@ export function spinLoopDecision(command) {
 // that may throw when git can't say what the commit records.
 export function decidePreBash(command, ctx, staged) {
   const cwd = ctx.cwd ?? ctx.root
-  let note = null
+  // the product name is fine in a video folder's commits (owner, 2026-11-23: "drop the check"); the foundation and any
+  // other repo keep it out. Read per commit from the folder the commit lands in, not from the session's folder.
+  const videoDir = ctx.isVideoDir ?? ((dir) => { const r = findProjectRoot(dir); return Boolean(r) && !isFoundation(r) })
   for (const spec of commitSpecs(command, cwd)) {
-    // the owner's exception counts only in a video folder, read from that folder's own video.json
-    const exc = ctx.kind === 'video' ? (ctx.vendorExceptionFor ?? ((dir) => vendorNameException(findProjectRoot(dir))))(spec.dir) : { on: false }
-    const opts = { allowVendorName: Boolean(exc.on) }
-    if (exc.on) note = exc.note
+    const opts = { allowVendorName: videoDir(spec.dir) }
     let d
     try { d = typeof staged === 'function' ? staged(spec) : staged } catch (e) {
       return withWarning({ decision: 'deny', reason: `could not read what the commit records (${e.message}); fix that, then commit` }, ctx)
@@ -375,7 +374,7 @@ export function decidePreBash(command, ctx, staged) {
   const { hit, why, push } = rawScan(command, cwd, rawDirs(ctx), g)
   if (hit) return withWarning({ decision: 'deny', reason: `${hit} is or holds raw footage; it is never deleted, moved or overwritten by an agent${why ? ` (${why})` : ''}` }, ctx)
   if (push) return withWarning({ decision: 'ask', reason: 'pushing needs the owner\'s yes every time' }, ctx)
-  return note ? { decision: 'allow', note } : ALLOW
+  return ALLOW
 }
 
 // Walks a command for raw deletes and writes: { hit, why, push }. vars: variables

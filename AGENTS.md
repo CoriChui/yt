@@ -30,7 +30,7 @@ Where a check enforces a rule, the check is named in brackets. Some named checks
 - No face, no country, no employer, no money, anywhere: script, packaging, thumbnails, docs, metadata. [yt packaging check, QA privacy]
 - Secrets live in the macOS Keychain only. Never in files, flags, command lines, env defaults or logs. Never ask for, print or hard-code a token.
 - No keys or tokens on screen. Cover private text in footage with a solid patch in the surrounding colour, never a blur (blur stays readable). The privacy rule is never waived. [QA privacy]
-- The vendor's name stays out of commits only (commit messages and committed files); video content may name it. The owner's per-video exception (`privacy.allowVendorName`, see docs/how-to/allow-a-vendor-name.md) still covers a video folder's commits. The instructions filename never appears anywhere committed. [commit hook, yt doctor]
+- The vendor's name is fine in a video folder, its commits included (owner, 2026-11-23: "drop the check"). The foundation repo keeps it out of its own commits. The instructions filename never appears anywhere committed. [commit hook, yt doctor]
 
 ## Nothing public without the owner
 

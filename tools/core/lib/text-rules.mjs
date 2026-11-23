@@ -11,8 +11,8 @@ function positions(text, re) {
   return out
 }
 
-// opts.allowVendorName: the owner's per-video exception (lib/vendor-exception.mjs). The product name passes; the
-// private instructions file name still does not.
+// opts.allowVendorName: set for a video folder, where the product name is fine (owner, 2026-11-23: "drop the check").
+// The private instructions file name still is not.
 export function findBannedWord(text, opts = {}) {
   const word = opts.allowVendorName ? rtPaths().instructionsFileName.replace(/\./g, '\\.') : runtimeName()
   return positions(text, new RegExp(word, 'gi'))

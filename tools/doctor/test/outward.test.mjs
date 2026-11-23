@@ -41,18 +41,15 @@ test('the outward text check skips scraped research the video gitignore covers, 
   }
 })
 
-test('with the owner\'s vendor name exception in the video\'s own video.json the product name passes; the instructions file name does not', async () => {
+test('in a video folder the product name passes in file names too; the instructions file name does not', async () => {
   const { rtPaths } = await import('../../core/lib/foundation.mjs')
   const dir = mkdtempSync(join(tmpdir(), 'yt-outward-ex-'))
   try {
     execFileSync('git', ['init', '-q'], { cwd: dir })
-    const video = { slug: 'v', title: 'V', pitch: { id: 'abc' } }
-    writeFileSync(join(dir, 'video.json'), JSON.stringify(video))
+    writeFileSync(join(dir, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'abc' } }))
     writeFileSync(join(dir, 'notes.md'), `entry four is ${runtimeName()}\n`)
     writeFileSync(join(dir, `${runtimeName()}-entry.md`), 'x\n')
     execFileSync('git', ['add', '-A'], { cwd: dir })
-    assert.equal(outwardTextHits(dir).length, 1, 'file names stay blocked without the exception (they are committed)')
-    writeFileSync(join(dir, 'video.json'), JSON.stringify({ ...video, privacy: { allowVendorName: { why: 'the owner said so', date: '2026-11-18' } } }))
     assert.deepEqual(outwardTextHits(dir), [])
     writeFileSync(join(dir, 'other.md'), `read ${rtPaths().instructionsFileName}\n`)
     writeFileSync(join(dir, rtPaths().instructionsFileName), 'x\n')
@@ -66,12 +63,11 @@ test('with the owner\'s vendor name exception in the video\'s own video.json the
   }
 })
 
-test('the outward text check prints the exception note and never applies in the foundation', async () => {
+test('the outward text check prints its note whatever the result', async () => {
   const { checkBannedWord } = await import('../lib/checks.mjs')
-  const c = checkBannedWord(['/v'], () => '', "model name allowed by the owner's exception of 2026-11-18")
+  const c = checkBannedWord(['/v'], () => '', 'the vendor name is fine there')
   assert.equal(c.level, 'ok')
-  assert.match(c.detail, /owner's exception of 2026-11-18/)
+  assert.match(c.detail, /fine there/)
   assert.equal(checkBannedWord(['/v'], () => 'a.md:1:x', 'note').level, 'fail')
-  assert.doesNotMatch(checkBannedWord(['/v'], () => '').detail, /exception/)
-  assert.deepEqual(outwardTextHits(FOUNDATION_ROOT).filter((l) => l.startsWith('NOPE')), [])
+  assert.doesNotMatch(checkBannedWord(['/v'], () => '').detail, /fine there/)
 })

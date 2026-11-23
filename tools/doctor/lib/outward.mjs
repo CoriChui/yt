@@ -1,8 +1,7 @@
 // The outward text check's search: where a repo names the agent runtime.
 import { execFileSync } from 'node:child_process'
 
-import { rtPaths, runtimeName } from '../../core/lib/foundation.mjs'
-import { isFoundation, vendorNameException } from '../../core/lib/vendor-exception.mjs'
+import { isFoundation, rtPaths, runtimeName } from '../../core/lib/foundation.mjs'
 import { trackedNameHits } from './checks.mjs'
 
 const git = (args, cwd) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024 })
@@ -15,10 +14,10 @@ const git = (args, cwd) => execFileSync('git', args, { cwd, encoding: 'utf8', st
  */
 export function outwardTextHits(dir) {
   try {
-    // in a video folder the product name is no longer an outward-text hit (owner call 2026-11-20: it is barred from commits
-    // only), the instructions file name still is. File names are committed files, so the per-video exception still covers them.
-    const allow = vendorNameException(dir).on
-    const word = isFoundation(dir) ? runtimeName() : rtPaths().instructionsFileName
+    // in a video folder the product name is fine, in files, file names and commits (owner, 2026-11-23: "drop the check");
+    // the instructions file name is not. The foundation keeps both out.
+    const allow = !isFoundation(dir)
+    const word = allow ? rtPaths().instructionsFileName : runtimeName()
     let out = ''
     try { out = git(['grep', '-i', '-n', '-I', '--untracked', '-F', word], dir) } catch { /* no match */ }
     return [...out.split('\n').filter(Boolean), ...trackedNameHits(git(['ls-files'], dir), { allowVendorName: allow })]
