@@ -42,10 +42,14 @@ function firstFrameAfter(at, fps) {
 }
 
 let config
+let foundationMotion
 /** `props` as the renderer passes them: plus the config's token table and look, a 1920 x 1080 format at `fps`, and `seconds`. */
 export function sceneProps(props, { fps = 30, seconds } = {}) {
   config ??= loadConfig(null).config
-  return { ...props, tokens: tokensFromConfig(config.motion), theme: config.look.motion, format: { width: 1920, height: 1080, fps }, seconds }
+  // the foundation's own motion numbers, not the default channel's: the pinned frames are the foundation's, and a channel
+  // that allows a slow push on holds (Agent Devlog) must not move them
+  foundationMotion ??= JSON.parse(fs.readFileSync(path.join(MOTION, '..', '..', 'config', 'defaults.json'), 'utf8')).motion
+  return { ...props, tokens: tokensFromConfig(foundationMotion), theme: config.look.motion, format: { width: 1920, height: 1080, fps }, seconds }
 }
 
 // ---- reading markup

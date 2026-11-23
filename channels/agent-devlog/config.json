@@ -95,5 +95,21 @@
         "settings": "picked by ear from a 5-line test: v4 at stability 0/0.5/1 and style 0/1, against multilingual v2, turbo 2.5 and flash 2.5. On v4 the sliders barely changed the read (pitch spread 10.7 to 12.4 semitones); the older models read lower and flatter (6 to 7 semitones). Style 0 keeps a long script even"
       }
     }
+  },
+  "motion": {
+    "drift": 0.006,
+    "peakDrift": 0.02,
+    "transitions": {
+      "budget": 12
+    },
+    "why": {
+      "pace": "owner 2026-11-24: picked a slow push on holds and a transition budget in config, raised for this channel, after gta6 measured 3 niche references (median shot 1.2, 2.5, 3.2 s; wipes, whips and push-ins throughout). \"We want this fast pace action driven video guide to be real guard rails and always lead me to its implementaton\". The numbers are the lead's provisional pick: drift under the kit caps (0.01, 0.03), 12 transitions a video",
+      "shorts": "a Short keeps the foundation's 3: the owner raised the budget for the long video only"
+    }
+  },
+  "shorts": {
+    "transitions": {
+      "budget": 3
+    }
   }
 }

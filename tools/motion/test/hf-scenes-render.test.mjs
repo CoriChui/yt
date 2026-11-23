@@ -102,7 +102,8 @@ async function stillsKeepOffEdges(make) {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'yt-hf-scenes-')))
   const shots = typeof make === 'function' ? make(dir) : make
   try {
-    fs.writeFileSync(path.join(dir, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'abcdef12' }, paths: { output: path.join(dir, 'video-out') } }))
+    // the layout at rest: a channel's slow push on holds (Agent Devlog) grows a picture toward the edges by design
+    fs.writeFileSync(path.join(dir, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'abcdef12' }, paths: { output: path.join(dir, 'video-out') }, motion: { drift: 0, peakDrift: 0 } }))
     const list = path.join(dir, 'motion.json')
     // the 06 stage is one flat colour, so the corner pixel stands for the whole edge band and only the scene's own drawing counts
     fs.writeFileSync(list, JSON.stringify({ out: path.join(dir, 'out'), shots }))

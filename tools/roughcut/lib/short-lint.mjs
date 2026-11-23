@@ -50,14 +50,14 @@ const MENU = "draw this beat with the Short scene (skills/shorts/SKILL.md)"
 
 /**
  * A Short's transition count (Ruling 31): its follow moves, the depth moves of its Short shot, and 1 when the shot has a
- * spine (a repeated spine move counts once), against motion.transitions.budget. over is the warning text, or null.
+ * spine (a repeated spine move counts once), against shorts.transitions.budget, else motion.transitions.budget. over is the warning text, or null.
  */
 export function transitionCount({ follow = 0, shot = null }, config) {
   const beats = shot?.props?.beats ?? {}
   const depth = Object.values(beats).filter((b) => b && typeof b === 'object' && b.depth !== undefined).length
   const spine = shot?.props?.spine ? 1 : 0
   const total = follow + depth + spine
-  const budget = config.motion.transitions.budget
+  const budget = config.shorts?.transitions?.budget ?? config.motion.transitions.budget
   const n = (k, one, many) => `${k} ${k === 1 ? one : many}`
   const parts = [n(follow, 'follow move', 'follow moves'), n(depth, 'depth move', 'depth moves')]
   const said = spine ? `${parts.join(', ')} and the spine` : parts.join(' and ')

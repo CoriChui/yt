@@ -186,3 +186,13 @@ test('the transition budget: follow moves plus depth moves plus 1 for a spine, h
   assert.deepEqual(c, { follow: 1, depth: 2, spine: 1, total: 4, budget: 3, over: 'shorts-follow-moves: 1 follow move, 2 depth moves and the spine count 4 transitions, over the budget of 3' })
   assert.equal(transitionCount({ follow: 0, shot: { props: { beats: {} } } }, { motion: { transitions: { budget: 3 } } }).over, null)
 })
+
+test('a Short keeps its own transition budget when the long video raises the shared one', async () => {
+  const { transitionCount } = await import('../lib/short-lint.mjs')
+  const shot = { props: { beats: {}, spine: { steps: [1, 2] } } }
+  const raised = { motion: { transitions: { budget: 12 } } }
+  assert.equal(transitionCount({ follow: 4, shot }, raised).over, null)
+  const c = transitionCount({ follow: 4, shot }, { ...raised, shorts: { transitions: { budget: 3 } } })
+  assert.equal(c.budget, 3)
+  assert.match(c.over, /count 5 transitions, over the budget of 3/)
+})
