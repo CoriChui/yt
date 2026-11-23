@@ -44,8 +44,11 @@ yt voice clone read [cut.json] [--beats 3,7-9]
 
 One request per voice line, with the lines before and after it sent as context so the reading flows, and the words from
 `pronounce.json` said the way it says. Each reply is cached in `voice.clone.cache` by its text, voice, model and
-settings, so a second run sends nothing. `--beats` makes only those beats' lines; the reading is written once every line
-is cached.
+settings, so a second run sends nothing. `--beats` makes only those beats' lines. With no saved reading yet, the reading is written once every line
+is cached. With a saved reading in the same voice (`voice-clone.json`), `--beats 20` edits it: a line you name is made again only
+if its text changed (or it has no take), every other line keeps the take it has (its neighbours are not re-read, whatever they now
+say), and the new line is spliced in with the later lines shifted. The reading and `voice-clone.json` are written at once, so a
+one-line edit costs one line. A line you did not name keeps its old text in the sidecar even if the cut's text changed.
 
 It writes `<output>/audio/voice-clone.wav`: the lines in script order, the model's own silence trimmed, `voice.assemble.gapSec`
 between lines. `voice-clone.json` next to it says which beat, line and cached file each stretch is.

@@ -249,6 +249,29 @@ export async function runRevoice({ samples, pieces, booth, cfg, voiceId, outDir,
 const lineName = (l) => `line ${l.n} (beat ${l.beat}${l.label ? ` "${l.label}"` : ''})`
 
 /**
+ * The saved reading to splice into, or null. With --beats, a reading that already exists is edited, not made again: every line
+ * keeps the take it has, and only the asked-for lines that changed (or have no take) are made. Needs the sidecar of a read in
+ * this voice, and a take on disk for every line that is not asked for. Returns { byBeat: Map(beat -> sidecar line) }.
+ */
+function spliceBase({ lines, voiceId, only, outDir }) {
+  if (!only) return null
+  let side
+  try {
+    side = JSON.parse(fs.readFileSync(path.join(outDir, 'voice-clone.json'), 'utf8'))
+  } catch {
+    return null
+  }
+  if (!side || side.mode !== 'read' || side.voiceId !== voiceId || !Array.isArray(side.lines)) return null
+  const byBeat = new Map(side.lines.map((l) => [l.beat, l]))
+  for (const l of lines) {
+    if (only.has(l.beat)) continue
+    const e = byBeat.get(l.beat)
+    if (!e || typeof e.file !== 'string' || !fs.existsSync(e.file)) return null
+  }
+  return { byBeat }
+}
+
+/**
  * yt voice clone read. only: a Set of beat numbers to make (others are only read from the cache). dryRun: counts only.
  * Returns { toMake, cached, chars } on a dry run, else { made, cached, wrote (the reading, or null), missing (line ns) }.
  */
@@ -258,7 +281,17 @@ export async function runRead({ lines, cfg, voiceId, pron = {}, only = null, out
     const bad = [...only].filter((b) => !voiced.has(b))
     if (bad.length) throw new Error(`beat ${bad.join(', ')} has no voice line`)
   }
-  const items = readItems({ lines, cfg, voiceId, pron })
+  let items = readItems({ lines, cfg, voiceId, pron })
+  // a one-line edit costs one line: the others keep the takes the saved reading has, whatever their neighbours now say
+  const splice = spliceBase({ lines, voiceId, only, outDir })
+  if (splice) {
+    items = items.map((it) => {
+      const e = splice.byBeat.get(it.line.beat)
+      const same = e && fs.existsSync(e.file) && spokenText(e.line, pron) === it.body.text
+      if (only.has(it.line.beat) && !same) return it
+      return { ...it, file: e.file, kept: true, savedText: e.line }
+    })
+  }
   const isCached = (it) => fs.existsSync(it.file)
   const wanted = items.filter((it) => !only || only.has(it.line.beat))
   const toMake = wanted.filter((it) => !isCached(it))
@@ -293,7 +326,7 @@ export async function runRead({ lines, cfg, voiceId, pron = {}, only = null, out
   items.forEach((it, k) => {
     const x = cleanReadLine(decode(it.file))
     if (k) { parts.push(gap); t += gap.length }
-    side.push({ n: it.line.n, beat: it.line.beat, label: it.line.label, line: it.line.text, file: it.file, start: r3(t / RATE), end: r3((t + x.length) / RATE) })
+    side.push({ n: it.line.n, beat: it.line.beat, label: it.line.label, line: it.kept ? it.savedText : it.line.text, file: it.file, start: r3(t / RATE), end: r3((t + x.length) / RATE) })
     parts.push(x)
     t += x.length
   })
