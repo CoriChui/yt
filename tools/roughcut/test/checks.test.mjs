@@ -47,6 +47,14 @@ test('a list line in the Decisions section that is not read as a decision is nam
   assert.deepEqual(unreadDecisionLines(scratchpad), [])
 })
 
+test('a plain dated note in the Decisions section is skipped, not named as an unread decision', () => {
+  const pad = ['## Decisions', '- D1 (2026-11-09 10:00): kept', '- 2026-11-23 21:10 Glitch: the shot froze, re-rendered', '* note: D1 was revisited'].join('\n')
+  assert.deepEqual(unreadDecisionLines(pad), [])
+  assert.deepEqual(decisionsFrom(pad).map(d => d.id), ['D1'])
+  const bad = pad + '\n- D2: no date'
+  assert.deepEqual(unreadDecisionLines(bad), [{ line: 5, text: '- D2: no date' }])
+})
+
 test('coverage: a decision maps to a beat or an explicit cut', () => {
   const c = { ...cut([beat({ label: 'Ring', decisions: ['D1'] }), beat({ label: 'Fix', decisions: ['D2', 'D7'] })]), cuts: [{ decision: 'D3', why: 'the install is dull' }] }
   const r = coverage(decisionsFrom(scratchpad), c)
