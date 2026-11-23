@@ -84,8 +84,9 @@ const pageArgs = (o = {}) => ({
   ],
   base: [{ at: 7.5, gain: -9, pitch: 0, file: 'tick.wav' }, { at: 20, gain: -10, pitch: 0, file: 'boom.wav', meme: 'boom' }],
   changes: 1,
-  voicePeak: null,
-  ceilingDb: null,
+  voicePeak: -1.5,
+  ceilingDb: -13.5,
+  voiceAssumed: true,
   tailMs: 150,
   frameSec: 1 / 30,
   alternatives: 8,
@@ -111,12 +112,12 @@ test('the page: a lane with one marker per cue at its timeline time, memes greye
   assert.ok(!/<script[^>]*src=/.test(html) && !/<link[^>]*stylesheet/.test(html), 'no outside assets');
   assert.ok(!html.includes('<cut>'), 'names are escaped');
   assert.match(html, /prefers-color-scheme:\s*dark/);
-  assert.match(html, /no voice yet: levels are not checked/);
+  assert.match(html, /no voice yet: cues are held under -13\.5 dB, 12 dB under a voice brought to its usual peak of -1\.5 dB/);
   assert.match(html, /1 change not applied\. Run: yt audio sfx apply|1 changes not applied\. Run: yt audio sfx apply/);
   assert.ok(!html.includes('\u2014'), 'no em-dash');
   assert.ok(!/cl[a]ude/i.test(html));
   // with a voice the heading gives the ceiling instead, and no changes shows no status
-  const voiced = studioPage(pageArgs({ voicePeak: -3, ceilingDb: -15, changes: 0 }));
+  const voiced = studioPage(pageArgs({ voicePeak: -3, ceilingDb: -15, voiceAssumed: false, changes: 0 }));
   assert.ok(!voiced.includes('no voice yet'));
   assert.ok(!/changes? not applied/.test(voiced.replace(/<script[\s\S]*<\/script>/, '')));
 });
@@ -208,7 +209,7 @@ test('the server: token, 127.0.0.1, ids not paths, sounds and preview, picks cla
     assert.match(page.headers.get('content-type'), /text\/html/);
     const html = await page.text();
     assert.match(html, /id="lane"/);
-    assert.match(html, /no voice yet: levels are not checked/);
+    assert.match(html, /no voice yet: cues are held under -13\.0 dB, 12 dB under a voice brought to its usual peak of -1\.0 dB/);
     assert.ok(!html.includes(r.token));
 
     // the picks file was seeded from the cut, every cue with its base index and a number time

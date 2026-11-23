@@ -11,7 +11,7 @@ import { test } from 'node:test';
 import { readCut } from '../../roughcut/lib/cut.mjs';
 import { lint } from '../../roughcut/lib/lint.mjs';
 import { FOUNDATION_ROOT } from '../../core/lib/foundation.mjs';
-import { cueChain, cueCeilingDb, limitCues, limitedSfx, peakDb, placeSfx, readSfx, renderCueFiles, sfxBed, sfxDir, sfxFilter, sfxSettings, sfxSources, toPreviewTime } from '../lib/sfx.mjs';
+import { cueChain, cueCeilingDb, limitCues, limitedSfx, peakDb, placeSfx, readSfx, renderCueFiles, sfxBed, sfxDir, sfxFilter, sfxSettings, sfxSources, toPreviewTime, voicePeakFor } from '../lib/sfx.mjs';
 import { voiceMixArgs } from '../../roughcut/lib/voice-mix.mjs';
 
 const has = (names) => (f) => names.includes(f);
@@ -103,6 +103,20 @@ test('placeSfx: cues in preview time, sorted, cut off at the end', () => {
   const cues = [{ at: 5, file: 'pop.wav', gain: -6, pitch: 0 }, { at: 1, file: 'tick.wav', gain: -6, pitch: 0 }];
   const placed = placeSfx(cues, { timelineStarts: [0, 4], previewStarts: [0, 4.1], fileSec: (f) => (f === 'pop.wav' ? 2 : 0.5), totalSec: 6 });
   assert.deepEqual(placed.map((p) => [p.file, p.startSec, p.durSec]), [['tick.wav', 1, 0.5], ['pop.wav', 5.1, 0.9]]);
+});
+
+test('voicePeakFor: a voice file is measured; with no voice yet the cues are held under the level yt audio brings a voice to', () => {
+  const config = { audio: { peakDbtp: -1, peakMargin: 0.5 } };
+  assert.deepEqual(voicePeakFor(null, config), { peak: -1.5, assumed: true });
+  assert.deepEqual(voicePeakFor('/no/such/voice.wav', config), { peak: -1.5, assumed: true });
+  assert.deepEqual(voicePeakFor(null, { audio: { peakDbtp: -2 } }), { peak: -2, assumed: true });
+  const dir = tmp();
+  const voice = fixtureTone(dir, 'voice.wav', { vol: 0.25 });
+  const r = voicePeakFor(voice, config);
+  assert.equal(r.assumed, false);
+  assert.ok(Math.abs(r.peak - peakDb(voice)) < 1e-9);
+  // the stand-in voice gives a real ceiling, so a temp-voice preview never plays cues at whatever level they were written
+  assert.equal(cueCeilingDb(voicePeakFor(null, config).peak, 12), -13.5);
 });
 
 test('cueCeilingDb and limitCues: a cue stays maxBelow dB under the voice peak and is turned down, never up', () => {

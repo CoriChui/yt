@@ -14,7 +14,7 @@ import { draftVoiceProblems } from '../core/lib/draft-voice.mjs'
 import { expandHome } from '../core/lib/project.mjs'
 import { outputProblem } from '../audio/lib/args.mjs'
 import { loadMusicIndex, measureLufs, musicLibrary, musicSettings } from '../audio/lib/music-library.mjs'
-import { limitedSfx, peakDb, renderCueFiles } from '../audio/lib/sfx.mjs'
+import { limitedSfx, renderCueFiles, voicePeakFor } from '../audio/lib/sfx.mjs'
 import { speechOf } from '../audio/lib/speech.mjs'
 import { writeStepStats } from '../core/lib/timings.mjs'
 import { LUT_NAME, lutFilesOf } from './lib/lut.mjs'
@@ -240,8 +240,9 @@ export function runTimeline({ root, config, file, raw }, { gaps = false, noCapti
   if (missing.length) throw new Error(`can't read the media:\n  ${missing.join('\n  ')}`)
   const over = overruns(cut, probes)
   if (over.length) throw new Error(`clips past the end of their file:\n  ${over.join('\n  ')}`)
-  // the voice's peak, measured once and only when something is held under it: the sound cues and the meme clips
-  const voicePeak = voice && (cut.sfx?.length || cut.beats.some(b => b.meme !== undefined)) ? peakDb(voice.file) : null
+  // the voice's peak, measured once and only when something is held under it: the sound cues and the meme clips.
+  // With no voice yet it is the peak yt audio brings a voice to, the same as in the preview
+  const voicePeak = cut.sfx?.length || cut.beats.some(b => b.meme !== undefined) ? voicePeakFor(voice?.file, config).peak : null
   // meme clips are turned down on their timeline clip, the same as in the preview (measured on the recordings as written)
   const memes = memeBeatGains(cut, { config, voicePeak })
   // a beat with a focus render (focus: { 'focus-<i>': file }) plays the render, already cut and retimed; a Short's one

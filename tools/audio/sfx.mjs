@@ -17,7 +17,7 @@ import path from 'node:path';
 
 import { expandHome } from '../core/lib/project.mjs';
 import { isRecording } from '../../hooks/lib/context.mjs';
-import { cueCeilingDb, peakDb, sfxDir, sfxLibrary, sfxSettings, sfxSources } from './lib/sfx.mjs';
+import { cueCeilingDb, peakDb, sfxDir, sfxLibrary, sfxSettings, sfxSources, voicePeakFor } from './lib/sfx.mjs';
 import { buildIndex, loadIndex, rankAlternatives, readHouse, readHouseSet, writeIndex } from './lib/sfx-library.mjs';
 import { exportHouse } from './lib/sfx-house-export.mjs';
 import { addEpidemic } from './lib/sfx-add.mjs';
@@ -167,10 +167,9 @@ export function sfx(ctx, argv, { fail, readCutFile, voiceFile }) {
     }
     const l = listing(ctx.config);
     const s = sfxSettings(ctx.config);
-    const vf = voiceFile(ctx);
-    const voicePeak = vf && fs.existsSync(vf) ? peakDb(vf) : null;
+    const { peak: voicePeak, assumed } = voicePeakFor(voiceFile(ctx), ctx.config);
     const ceiling = cueCeilingDb(voicePeak, s.maxBelowVoiceDb);
-    console.log(`${cut.sfx.length} cue(s); ${ceiling === null ? 'no voice recording, so no level ceiling' : `voice peak ${voicePeak.toFixed(1)} dB, cues held under ${ceiling.toFixed(1)} dB`}`);
+    console.log(`${cut.sfx.length} cue(s); ${assumed ? `no voice recording yet, so cues are held under ${ceiling.toFixed(1)} dB, as under a voice brought to its usual peak of ${voicePeak.toFixed(1)} dB` : `voice peak ${voicePeak.toFixed(1)} dB, cues held under ${ceiling.toFixed(1)} dB`}`);
     let bad = 0;
     for (const c of cut.sfx) {
       const peak = peakDb(path.join(l.dir, c.file));

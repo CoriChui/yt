@@ -26,7 +26,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { musicSettings } from '../audio/lib/music-library.mjs';
-import { peakDb, sfxBed, toPreviewTime } from '../audio/lib/sfx.mjs';
+import { sfxBed, toPreviewTime, voicePeakFor } from '../audio/lib/sfx.mjs';
 import { speechOfPlan } from '../audio/lib/speech.mjs';
 import { clipDuck, clipEnvelope, clipSoundOn, duckedBeats, maskedPoints } from './lib/clip-sound.mjs';
 import { readCut } from './lib/cut.mjs';
@@ -105,10 +105,11 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
   const parts = path.join(DIR, 'parts');
   const dest = out ? path.resolve(out) : path.join(DIR, `${path.basename(listFile, '.json')}${useFocus ? '-focus' : ''}${withMusic ? '' : '-nomusic'}${voiceless ? '-novoice' : ''}.mp4`);
   fs.mkdirSync(parts, { recursive: true });
-  // the voice's peak, measured once: the memes (clips and sounds) are held under it
+  // the voice's peak, measured once: the sound cues and the memes (clips and sounds) are held under it. With no voice yet
+  // it is the peak yt audio brings a voice to, so a draft never plays the effects at whatever level they were written
   const voiceSrc = voice ? voice.file : voiceFile({ root: root ?? path.dirname(listFile), config });
   const needsPeak = cut.sfx?.length || cut.beats.some((b) => b.meme !== undefined);
-  const voicePeak = needsPeak && voiceSrc ? peakDb(voiceSrc) : null;
+  const voicePeak = needsPeak ? voicePeakFor(voiceSrc, config).peak : null;
   const memes = memeBeatGains(cut, { config, voicePeak });
   // A Short plays its one Short render beat by beat, with its word captions on top: the picture that ships, not each beat's own
   // render. A Short render that is missing or not current is refused with the command that makes it.

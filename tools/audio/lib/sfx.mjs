@@ -142,6 +142,17 @@ export function placeSfx(cues, { timelineStarts, previewStarts, fileSec, totalSe
 /** Where a cue's peak must stay under: the voice's peak minus maxBelow dB, or null with no voice. */
 export const cueCeilingDb = (voicePeak, maxBelow) => (Number.isFinite(voicePeak) ? voicePeak - maxBelow : null);
 
+/**
+ * The voice peak the cues are held under: { peak, assumed }. A voice file that exists is measured. With no voice yet
+ * (none set, or the file is missing) it is the peak yt audio brings a voice to (audio.peakDbtp minus audio.peakMargin),
+ * so effects on a temp or no voice play at the level they will have under the real one, not at whatever they were written.
+ */
+export function voicePeakFor(file, config, measure = peakDb) {
+  if (file && fs.existsSync(file)) return { peak: measure(file), assumed: false };
+  const a = config?.audio ?? {};
+  return { peak: (a.peakDbtp ?? -1) - (a.peakMargin ?? 0), assumed: true };
+}
+
 /** The key a cue's file has in the peaks map: a meme or sonification cue's file is in another folder than a library one, so the names may repeat. */
 export const peakKey = (c) => (c.meme !== undefined ? `meme:${c.file}` : c.sonification !== undefined ? `sonification:${c.file}` : c.file);
 

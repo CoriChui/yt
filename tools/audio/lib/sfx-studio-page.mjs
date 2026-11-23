@@ -761,7 +761,7 @@ function musicBars(music, beats, total) {
  * relative link, or null for a meme or a missing file). base: the cut's cues with `at` in seconds, to mark changed ones, each with
  * its own `sound` (null for a meme) for "Back to the cut's sound".
  * beats: [{ tlStart, pStart, tlLen, pLen }]. total: the timeline's length. changes: the server's count of changes not applied.
- * voicePeak and ceilingDb: null with no voice. alternatives: how many the panel lists at most.
+ * voicePeak and ceilingDb: null with no voice; voiceAssumed: true when voicePeak is the stand-in for a voice not recorded yet. alternatives: how many the panel lists at most.
  * music: { cues, base, speech, duck, spots, changes }. cues: the music picks, each { from, to (null for a sting), gain, fadeIn,
  * fadeOut, in, underVoice, src or id, base?, sound: { title, licence, bpm, durSec, src, missing? } }; base: the cut's own cues
  * the same way (for "Back to the cut's music"); speech: [{ start, end }] in timeline seconds, or null with no voice timing;
@@ -769,7 +769,7 @@ function musicBars(music, beats, total) {
  * the server's count of music changes not applied. proposal: the sound plan's cues { n, at, beat, moment, role, candidates (a
  * count) }; budget: { avgPerMin, maxInAnyMin, maxFirstMin } from audio.sfx.budget.
  */
-export function studioPage({ title, cutName, beats, total, cues, base = [], changes = 0, voicePeak, ceilingDb, tailMs, frameSec, alternatives, freesoundMaxSec, music = NO_MUSIC, proposal = [], budget = NO_BUDGET }) {
+export function studioPage({ title, cutName, beats, total, cues, base = [], changes = 0, voicePeak, ceilingDb, voiceAssumed = false, tailMs, frameSec, alternatives, freesoundMaxSec, music = NO_MUSIC, proposal = [], budget = NO_BUDGET }) {
   const data = JSON.stringify({ beats, total, cues, base, changes, voicePeak, ceilingDb, tailMs, frameSec, freesoundMaxSec, music, proposal, budget }).replace(/</g, '\\u003c');
   const markers = cues
     .map((c, i) => {
@@ -787,7 +787,9 @@ export function studioPage({ title, cutName, beats, total, cues, base = [], chan
       return `<button type="button" class="marker proposed" data-p="${p.n}" data-at="${p.at}" aria-label="${esc(label)}" style="left:${Math.min(100, Math.max(0, (p.at / (total || 1)) * 100))}%;top:34px"></button>`;
     })
     .join('');
-  const levels = ceilingDb === null || ceilingDb === undefined ? 'no voice yet: levels are not checked' : `cues are held under ${ceilingDb.toFixed(1)} dB, ${(voicePeak - ceilingDb).toFixed(0)} dB under the voice's peak`;
+  const levels = ceilingDb === null || ceilingDb === undefined ? 'no voice yet: levels are not checked'
+    : voiceAssumed ? `no voice yet: cues are held under ${ceilingDb.toFixed(1)} dB, ${(voicePeak - ceilingDb).toFixed(0)} dB under a voice brought to its usual peak of ${voicePeak.toFixed(1)} dB`
+    : `cues are held under ${ceilingDb.toFixed(1)} dB, ${(voicePeak - ceilingDb).toFixed(0)} dB under the voice's peak`;
   const duckText = music.speech ? `ducks under the voice: ${-music.duck.depthDb} dB down where a cue is marked under the voice, silent where it is not` : 'no voice timing yet: nothing ducks';
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">

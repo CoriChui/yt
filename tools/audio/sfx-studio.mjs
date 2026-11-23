@@ -37,7 +37,7 @@ import { speechOf } from './lib/speech.mjs';
 import { cutStampOf } from '../roughcut/lib/stamp.mjs';
 import { parseTime, previewSpans, timelineStarts } from '../roughcut/lib/timeline.mjs';
 import { voiceFile } from '../roughcut/lib/voice-mix.mjs';
-import { cueCeilingDb, peakDb, sfxDir, sfxLibrary, sfxSettings, sfxSources } from './lib/sfx.mjs';
+import { cueCeilingDb, peakDb, sfxDir, sfxLibrary, sfxSettings, sfxSources, voicePeakFor } from './lib/sfx.mjs';
 import { fileDownloads, freesoundSearchUrl } from './lib/sfx-inbox.mjs';
 import { entryNames, isSubscription, loadIndex, normKind, rankAlternatives, readHouse, starHouse, wordsOf } from './lib/sfx-library.mjs';
 import { PICKS_VERSION, diffPicks, matchCues, picksPath, readPicks, writePicks } from './lib/sfx-picks.mjs';
@@ -378,9 +378,8 @@ export async function startStudio(ctx, opts = {}) {
 
   // levels, measured once: the voice, and each cue-folder sound the cut uses
   const vf = voiceFile({ root, config });
-  let voicePeak = null;
-  if (vf && fs.existsSync(vf)) voicePeak = peakDb(vf);
-  else if (vf) log(`yt audio sfx studio: the voice file ${vf} is missing, so levels are not checked`);
+  const { peak: voicePeak, assumed: voiceAssumed } = voicePeakFor(vf, config);
+  if (vf && voiceAssumed) log(`yt audio sfx studio: the voice file ${vf} is missing, so cues are held under a voice at its usual peak of ${voicePeak.toFixed(1)} dB`);
   const ceilingDb = cueCeilingDb(voicePeak, s.maxBelowVoiceDb);
   const srcFile = sfxSources(config);
   const sourceLines = fs.existsSync(srcFile) ? parseSources(fs.readFileSync(srcFile, 'utf8')) : [];
@@ -462,6 +461,7 @@ export async function startStudio(ctx, opts = {}) {
       changes: changes(),
       voicePeak,
       ceilingDb,
+      voiceAssumed,
       tailMs: s.tailMs,
       frameSec: 1 / cut.fps,
       alternatives: s.alternatives,
