@@ -39,7 +39,7 @@
       "properties": {
         "artifact": { "type": "string" }, "use": { "type": "string" }, "claim": { "type": "string" },
         "dates": { "type": "array", "items": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" }, "minItems": 1 },
-        "thresholds": { "type": "object", "additionalProperties": { "type": ["number", "null", "boolean"] } },
+        "thresholds": { "type": "object", "properties": { "shotMedianMaxSec": { "type": ["number", "null"], "exclusiveMinimum": 0 }, "shortShotMinPct": { "type": ["number", "null"], "minimum": 0, "maximum": 100 }, "shortShotSec": { "type": "number", "exclusiveMinimum": 0 } }, "additionalProperties": { "type": ["number", "null", "boolean"] } },
         "why": { "type": "object" },
         "hookPhrases": { "type": "array", "items": { "type": "string", "minLength": 1 } },
         "voiceStockSkip": { "type": "array", "items": { "type": "string", "minLength": 1 } },

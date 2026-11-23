@@ -19,6 +19,7 @@ Run them in a video folder. Reports name a beat as `beat 3 "label" at 0:07.5 (so
 - `connectives`: because, but, so, then, which at least 15 per 1,000 spoken words (warn).
 - `number-without-picture`: a number the voice says is not on screen (error).
 - `plain-footage-narration`: footage over 6 s with a voice and no push-in, underline or `held` (warn).
+- `shot-length`: the median shot over `shotMedianMaxSec`, or fewer than `shortShotMinPct` percent of shots under `shortShotSec` (2 s) (warn). Both thresholds are `null` (off) in `config/defaults.json`; set them under `story.thresholds` in a channel's config or a video's `video.json`. A shot is a beat of the cut list. The report always prints the median shot and the share under 2 s, whether or not a threshold is set. The numbers are provisional: three reference videos in one niche had median shots of 1.2, 2.5 and 3.2 s.
 - `explain-designed`: `explain` must be a graphic or footage with a highlight (error).
 - `end-card`: trailing cards over 6 s in total without `over: "artifact"` (warn).
 - `reading-time`: the words a beat puts on screen need longer than the beat is on screen (warn). Reading time is `readBaseSec` (2) plus one second per `readWordsPerSec` (3) words, defined once in `tools/core/lib/reading.mjs`. A graphic's words are the text its shots in `motion.json` draw; a footage beat's are its `held` label. `verify` text is proof for the OCR check, not reading, and the voice is never counted. Raise `readBaseSec` or lower `readWordsPerSec` for slower reading.
