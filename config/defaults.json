@@ -161,6 +161,7 @@
     "captionZone": { "top": 0.78, "bottom": 1, "minChars": 3, "at": [0.35, 0.6, 0.85, 0.97] },
     "height": { "minShare": 0.85, "fill": 0.92, "at": [0.4, 0.7, 0.92], "w": 480, "h": 270, "contentDiff": 16, "contentLine": 0.03 },
     "backdrop": { "tolerance": 6, "patch": 0.04, "fullSpread": 24, "roughness": 3, "minBeats": 3, "at": [0.2, 0.5, 0.8], "w": 480, "h": 270 },
+    "overlay": { "fps": 4, "alpha": 16, "blankSec": 0.5, "edgePx": 1, "edgeShare": 0.2, "safeMargin": 0.05, "safeShare": 0.2, "leadSec": 0.75, "tailSec": 0.75, "pastTolSec": 0.1 },
     "illustration": { "words": ["illustration", "made up", "made-up", "not real", "not the real thing"] },
     "gate": { "ssimChanged": 0.985, "baselineAt": [0.25, 0.5, 0.75], "lengthTolSec": 1.5, "zoomed": 1.05, "spotAt": 0.72 },
     "plan": {

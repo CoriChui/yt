@@ -36,3 +36,15 @@ A beat of type `graphic` is checked for `camera-move`, `caption-overlap`, `edge-
 ## After a rule changes
 
 The QA state file keeps a fingerprint of the QA code and the settings it reads. When it differs, `yt cut qa --changed` checks every beat again, so no flag made by older rules is carried over.
+
+## Overlay cards
+
+A beat with an `overlay` (a kinetic type card, a transparent ProRes 4444 clip on its own video track, `overlay: { src, at }` in the cut list) is checked on the card file itself, not on the preview. `yt cut qa` reads the alpha plane with ffmpeg's bbox filter, 4 samples a second, so a 4K card costs one decode pass and no pictures. The settings are `qa.overlay` (provisional until the channel has its own data).
+
+- `overlay-blank` (error): the card is fully transparent everywhere, or has a blank stretch of `blankSec` (0.5 s) or more between two stretches of type, or cannot be read (no alpha channel, bad file).
+- `overlay-clipped` (error): the type touches the frame edge on `edgeShare` (20%) or more of the samples that show anything. One pass through the edge as the type slides in is fine.
+- `overlay-outside-safe` (warning): the type sits outside the title-safe margin (`safeMargin`, 5% each side) on `safeShare` of the samples without touching the edge.
+- `overlay-timing` (warning): the card starts after its beat ends, runs past the beat's end (more than `pastTolSec`), shows no type for its first `leadSec` (0.75 s), or has none for its last `tailSec`.
+- `overlay-size` (warning): the card is not the frame's size, so the timeline scales it and the type lands off its place.
+
+A deliberate exception is a waiver on the beat, like any rule: `"qa": { "allow": ["overlay-clipped"], "why": "..." }`. Times in the evidence are timeline times.

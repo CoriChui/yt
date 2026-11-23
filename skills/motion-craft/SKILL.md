@@ -22,7 +22,7 @@ They were measured frame by frame on 15 moments from four reference videos and o
 - `tools/motion/hf/_shared/kit-browser.mjs`: the one browser script that turns those attributes into tweens on a paused GSAP timeline, with the numbers and curves above.
 - `tools/motion/lib/kit/transition-math.mjs`: the maths of `push`, `iris`, `carry` and `camera` transitions. No scene draws them yet; a transition shot is a new HyperFrames scene built on this maths.
 
-A scene is a function of `t` (seconds since its shot started). No wall clock, no random, no `Date`. Sizes are in the 1920 x 1080 design box.
+A scene is a function of `t` (seconds since its shot started). No wall clock, no random, no `Date`. Sizes are in the 1920 x 1080 design box, and every position and size in a card scales with the output size (rule 15).
 
 ## The rules
 
@@ -40,6 +40,7 @@ A scene is a function of `t` (seconds since its shot started). No wall clock, no
 12. Motion never adds, reorders or implies anything the footage and the record do not show. A made-up picture says "illustration" in its own heading.
 13. The 06 devices (docs/how-to/render-motion-graphics.md, "The 06 devices") keep their meaning. Section rules print once a section, from the cut list's `section`, never on every shot. A dot leader's value and an F row's count come from the record. The white block cursor (`ownerMark`) is the owner's mark only: a deliberate mark on the owner's own decision or words, never decoration. No check can tell, so the builder and the critic hold it.
 14. A part is tested as a chain before it goes near the cut: `part` on each shot, then `yt motion render --part <name> --chain` joins them in cut order at 640x360, 30 fps, and warns on a backdrop change, a brightness or colour jump, and too many transitions at a join. See `docs/how-to/test-the-motion-of-one-part.md`.
+15. Every position and size in a card scales with the output size. A card drawn at 4K must match the 1080p draw once shrunk. A flash, a mark or a box placed in design units instead of scaled units lands at half its place at 4K, and no 1080p look shows it. Draw every x, y, width, height, radius and stroke as design value times the scale. Check at 4K: `yt motion scale-check <times> -- <card command>` draws the card at 1x and 2x and lists the frames that differ (docs/how-to/check-card-scale.md).
 
 ## Idea first
 
@@ -67,4 +68,4 @@ Reference strips come from the owner's chosen previews or from the owner's own r
 
 ## Checking your work
 
-Render stills at the start, middle and end of every move and look at them yourself. A still shows a half-dark frame, a clipped edge and a blur that never cleared. Run `npm test` in the repo; the kit's pure parts have tests in `tools/motion/test/kit.test.mjs`.
+Render stills at the start, middle and end of every move and look at them yourself. A still shows a half-dark frame, a clipped edge and a blur that never cleared. For a card drawn by a script, run `yt motion scale-check` over the frames where something lands or flashes. Run `npm test` in the repo; the kit's pure parts have tests in `tools/motion/test/kit.test.mjs`.

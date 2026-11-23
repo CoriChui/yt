@@ -38,6 +38,7 @@ export const TOOLS = {
   session: 'session/session.mjs',
   shipped: 'measure/shipped.mjs',
   stats: 'roughcut/stats.mjs',
+  study: 'study/study.mjs',
   tokens: 'tokens/tokens.mjs',
   storyboard: 'storyboard/storyboard.mjs',
   voice: 'voice/voice.mjs',

@@ -25,6 +25,8 @@ export const RULES = [
   'late-element', 'same-graphic', 'loudness-step',
   // a note: a HyperFrames shot's props could not be resolved for QA
   'shot-props',
+  // the beat overlay track (kinetic type cards with alpha)
+  'overlay-blank', 'overlay-clipped', 'overlay-outside-safe', 'overlay-timing', 'overlay-size',
   // highlights
   'underline-offset',
   // layout

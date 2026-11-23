@@ -4,7 +4,7 @@
 // text cut off by a push-in, a camera that drifts, a flickering spotlight, stuck or empty shots,
 // floating panes, repeated shots, private text on screen, black frames, and beats that changed since the
 // last good run, marks drawn before their animation, a missing chapter card, hard cuts inside a beat,
-// dropped frames, a choppy source recording and spotlights on the wrong text. Three layers:
+// dropped frames, a choppy source recording, spotlights on the wrong text and the beat overlay cards (lib/qa-overlay.mjs). Three layers:
 //   1. plan checks, from the shot plans in the focus folder (lib/qa-plan.mjs)
 //   2. pixel checks, from the rendered preview (lib/qa-pixels.mjs, lib/qa-extra.mjs)
 //   3. guards on the cut as a whole (lib/qa-guards.mjs): a late element, the same graphic twice, a loudness step
@@ -65,6 +65,7 @@ import { checkSound, cuesOnPreview, soundRows } from './lib/qa-sound.mjs';
 import { checkCamera, checkCaptionZone, declaresCamera, fitMove, grayOfFile, linesInCaptionZone } from './lib/qa-camera.mjs';
 import { checkEdgeRows, checkEmptyEnd, checkEmptyStart, contentShare, edgeInk, rgbFrame } from './lib/qa-designed.mjs';
 import { checkCardRows, checkRealFootage } from './lib/qa-layout.mjs';
+import { checkOverlay, sampleOverlay } from './lib/qa-overlay.mjs';
 import { checkHeadingOverlap } from './lib/qa-heading.mjs';
 import { checkReplay } from './lib/qa-replay.mjs';
 import { checkSpeedNotes } from './lib/qa-speed.mjs';
@@ -312,6 +313,31 @@ async function readText(I, items) {
     cacheDir: I.config.paths.cacheDir,
     note: (n) => process.stderr.write(`  reading text in ${n} frames (first run is slow; results are cached)\n`),
   });
+}
+
+/**
+ * The beat overlay track (kinetic type cards, a transparent clip over a beat: `overlay: { src, at }` in the cut list):
+ * read from the card's alpha plane, a few frames a second (lib/qa-overlay.mjs), not from the preview.
+ */
+function overlayChecks(I, flag) {
+  for (const b of I.beats) {
+    const o = I.raw.beats[b.i]?.overlay;
+    if (!o || !I.sel(b)) continue;
+    const file = I.cut.media[o.src];
+    if (!file || !fs.existsSync(file)) {
+      flag(b, 'offline', 'error', `the overlay card ${o.src} (${file ?? 'not in media'}) is missing`);
+      continue;
+    }
+    let card;
+    try {
+      card = sampleOverlay(file, { fps: I.th.overlay.fps, alpha: I.th.overlay.alpha });
+    } catch (e) {
+      flag(b, 'overlay-blank', 'error', `the overlay card could not be read: ${e.message}`);
+      continue;
+    }
+    const found = checkOverlay({ samples: card.samples, width: card.width, height: card.height, frameWidth: I.frame.width, frameHeight: I.frame.height, at: o.at, beatSec: b.tlEnd - b.tlStart, cardSec: card.sec, beatStart: b.tlStart }, I.th.overlay);
+    for (const f of found) flag(b, f.rule, f.severity, f.evidence, b.start + Math.min(f.t, b.len));
+  }
 }
 
 /**
@@ -575,6 +601,7 @@ function cutChecks(I, flag, byN) {
   });
   for (const f of [...checkCardRows(shotItems, I.frame.width, I.th.cardRow), ...checkRealFootage(beats, I.th.realFootage)]) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
   for (const f of checkHeadingOverlap(shotItems)) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
+  overlayChecks(I, flag);
   // a motion shot's items arrive before the last half second of the shot
   for (const b of beats) {
     const shot = I.shotFor.get(b.n);
