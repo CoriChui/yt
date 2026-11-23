@@ -58,6 +58,12 @@ test('overruns: a clip past the end of its file is caught', () => {
   assert.match(msgs[0], /Publish 02.*5274\.0 s.*5273\.0 s/);
 });
 
+test('overruns: an end less than one source frame past the file is not an overrun', () => {
+  const c = readCut({ media: { A: '/m/a.mp4' }, beats: [{ label: 'icons', src: 'A', in: 0, dur: 7.4834 }] });
+  const len = 449 / 60;
+  assert.deepEqual(overruns(c, { A: { durationSec: len, fps: 60 } }), []);
+  assert.equal(overruns(c, { A: { durationSec: len - 1 / 60, fps: 60 } }).length, 1);
+});
 
 test('voiceAt is read as seconds from the beat start, and a bad one is placed on the timeline', () => {
   const c = readCut({ media: { M: '/m/x.mp4' }, beats: [{ label: 'a', src: 'M', in: 0, dur: 2, voice: 'Hi.', voiceAt: 0.25 }] })

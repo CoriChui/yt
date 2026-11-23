@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { analyzeStory as analyze, numbersIn, spokenWords, storyOptions } from '../lib/story.mjs';
+import { analyzeStory as analyze, formatReport, numbersIn, spokenWords, storyOptions } from '../lib/story.mjs';
 import { loadConfig } from '../../core/lib/project.mjs';
 
 // The thresholds live in config/defaults.json now; these tests run with the defaults.
@@ -433,4 +433,35 @@ test('reading score measures letters only, not punctuation', () => {
 
 test('voice-stock: "first try" is skipped on voice lines, and good() stays clean with the full options', () => {
   assert.deepEqual(full(good()).findings, []);
+});
+
+test('shot lengths: the readout always shows, and defaults warn about nothing', () => {
+  const r = analyzeStory({ story, beats: [clip({ label: 'a', dur: 1 }), clip({ label: 'b', dur: 1.5 }), clip({ label: 'c', dur: 3 }), clip({ label: 'd', dur: 9 })] });
+  assert.equal(r.stats.medianShotSec, 2.25);
+  assert.equal(r.stats.shortShots, 2);
+  assert.equal(r.stats.shortShotPct, 50);
+  assert.equal(r.stats.shortShotSec, 2);
+  assert.ok(!rules(r).includes('shot-length'));
+  assert.match(formatReport(r), /shots: median 2\.25 s, 2 of 4 \(50%\) under 2 s/);
+});
+
+test('shot lengths: thresholds from the cut or the config turn the warning on', () => {
+  const beats = [clip({ label: 'a', dur: 6 }), clip({ label: 'b', dur: 8 }), clip({ label: 'c', dur: 10 })];
+  const r = analyze({ story: { ...story, thresholds: { shotMedianMaxSec: 4, shortShotMinPct: 20 } }, beats }, config.story);
+  const found = r.findings.filter((f) => f.rule === 'shot-length');
+  assert.ok(found.every((f) => f.level === 'warn'));
+  assert.match(found[0].detail, /median shot is 8 s, above the 4 s limit/);
+  assert.match(found[1].detail, /beat 3 is one 10 s shot at 0:14\.0: split it at a cut point.*fx\.zoom.*yt cut focus --only 3/);
+  assert.match(found[2].detail, /0% of shots are under 2 s, below the 20% minimum.*beat 3 at 0:14\.0/);
+  assert.equal(found.length, 3);
+  const g = analyze({ story: { ...story, thresholds: { shotMedianMaxSec: 3 } }, beats: [gfx({ label: 'g', dur: 12 })] }, config.story);
+  assert.match(g.findings.filter((f) => f.rule === 'shot-length').at(-1).detail, /beat 1 is one 12 s shot at 0:00\.0: split it into two designed shots/);
+  const ok = analyze({ story: { ...story, thresholds: { shotMedianMaxSec: 9, shortShotMinPct: 0 } }, beats }, config.story);
+  assert.ok(!rules(ok).includes('shot-length'));
+});
+
+test('shot lengths: the config ships with the checks off', () => {
+  assert.equal(config.story.thresholds.shotMedianMaxSec, null);
+  assert.equal(config.story.thresholds.shortShotMinPct, null);
+  assert.equal(config.story.thresholds.shortShotSec, 2);
 });

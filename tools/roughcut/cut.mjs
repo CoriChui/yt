@@ -34,6 +34,7 @@ import { runClaims } from './lib/claims-run.mjs'
 import { footageProblems, readMediaDates } from './lib/footage-dates.mjs'
 import { formatReport } from './lib/story.mjs'
 import { analyzeCut } from './lib/story-inputs.mjs'
+import { writeStepStats } from '../core/lib/timings.mjs'
 import { unsafeOverlaps } from './lib/safe-ranges.mjs'
 import { runVerify, verifyDir } from './verify.mjs'
 import { runTimeline } from './build-timeline.mjs'
@@ -118,6 +119,7 @@ function runStory(args) {
   } catch (e) {
     fail(e.message)
   }
+  writeStepStats({ story: { errors: result.findings.filter(f => f.level === 'error').length, warnings: result.findings.filter(f => f.level !== 'error').length } })
   console.log(args.includes('--json') ? JSON.stringify(result, null, 2) : formatReport(result))
   if (result.findings.some(f => f.level === 'error')) process.exit(1)
 }

@@ -20,7 +20,8 @@
     "thresholds": {
       "artifactShareWarn": 30, "artifactShareError": 20, "artifactFirstBy": 20, "goalBy": 30, "minPeaks": 3, "minPeakTypes": 2,
       "statusMaxWords": 5, "statusSentenceMaxWords": 4, "connectivesPer1000": 15, "plainFootageSec": 6, "endCardSec": 6,
-      "readBaseSec": 2, "readWordsPerSec": 3, "hookPhraseSec": 20, "endingEarlySec": 30, "promiseFirstBy": 10, "sentenceWordsMax": 25, "lixMax": 45, "readingMinWords": 50, "longWordLetters": 7
+      "readBaseSec": 2, "readWordsPerSec": 3, "hookPhraseSec": 20, "endingEarlySec": 30, "promiseFirstBy": 10, "sentenceWordsMax": 25, "lixMax": 45, "readingMinWords": 50, "longWordLetters": 7,
+      "shotMedianMaxSec": null, "shortShotMinPct": null, "shortShotSec": 2
     },
     "why": {
       "connectivesPer1000": "15 is a warning floor, not a target: comparable scripts run 25 to 35 per 1,000 words, and a higher floor would flag cuts the owner already approved (call of 2026-11-18)",
@@ -31,6 +32,9 @@
       "lixMax": "R21: LIX is the mean words per sentence plus the percent of words with 7 or more letters; 45 is about plain adult text, and it is not a grade formula because tech terms skew grades",
       "readingMinWords": "R21: under 50 spoken words a score is noise, so the check stays quiet",
       "longWordLetters": "R21: a word of 7 or more letters counts as long in the LIX score",
+      "shotMedianMaxSec": "off (null) until a channel or video sets it. Provisional: three reference videos in one niche cut at median shots of 1.2, 2.5 and 3.2 s. The readout always prints; the warning needs this set",
+      "shortShotMinPct": "off (null) until a channel or video sets it. Provisional: the same three videos had 40 to 68 shots under 2 s. A warning when fewer than this percent of shots are shorter than shortShotSec",
+      "shortShotSec": "a shot under this many seconds counts as short in the readout",
       "voiceStockSkip": "gap 9: the packaging stock list on voice lines, minus phrases an honest narration says ('the first try failed')",
       "hookPhraseSec": "R15: the window is the 0:20 opening AGENTS.md already holds",
       "endingEarlySec": "R149: an ending phrase is early only when its beat ends more than 30 s before the cut ends and sits before the last peak"

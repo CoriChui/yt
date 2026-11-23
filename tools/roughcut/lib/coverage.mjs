@@ -14,13 +14,13 @@ export function decisionsFrom(text) {
   return out
 }
 
-/** List lines in the Decisions section that decisionsFrom does not read, so they are never dropped in silence: [{ line, text }], line 1-based. */
+/** List lines in the Decisions section that start like a decision (a D-number after the bullet) but that decisionsFrom does not read, so a decision is never dropped in silence: [{ line, text }], line 1-based. Other list lines there (a dated glitch note, say) are not decisions and are skipped. */
 export function unreadDecisionLines(text) {
   const out = []
   let inside = false
   String(text ?? '').split('\n').forEach((line, i) => {
     if (/^##\s/.test(line)) { inside = /^##\s+Decisions\s*$/i.test(line); return }
-    if (!inside || !/^\s*(?:[-*+]|\d+[.)])\s/.test(line)) return
+    if (!inside || !/^\s*(?:[-*+]|\d+[.)])\s+[^\w\s]*D\d+\b/.test(line)) return
     if (!/^\s*-\s*(D\d+)\s*\(([^)]*)\):\s*(.+?)\s*$/.test(line)) out.push({ line: i + 1, text: line.trim() })
   })
   return out

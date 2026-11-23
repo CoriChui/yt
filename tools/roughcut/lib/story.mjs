@@ -20,7 +20,7 @@ export const PEAKS = ['reveal', 'fail', 'twist', 'difference', 'joke', 'quote'];
 export const STORY_RULES = [
   'story-missing', 'bad-field', 'untagged', 'artifact-share', 'artifact-first', 'built-first', 'artifact-last', 'end-card',
   'ends-on-artifact', 'length', 'goal-early', 'peaks', 'status-line', 'connectives', 'number-without-picture',
-  'plain-footage-narration', 'explain-designed', 'reading-time', 'hook-phrase', 'promise-first', 'ending-phrase', 'long-sentence', 'reading-level', 'voice-stock', 'speech-opening', 'speech-banned',
+  'plain-footage-narration', 'explain-designed', 'reading-time', 'hook-phrase', 'promise-first', 'ending-phrase', 'long-sentence', 'reading-level', 'voice-stock', 'speech-opening', 'speech-banned', 'shot-length',
 ];
 
 import { fmtTimeline } from './timeline.mjs';
@@ -270,7 +270,19 @@ export function analyzeStory(cut, { thresholds = {}, connectives = [], starts = 
   }
   const connRate = wordsTotal ? pct((connTotal / wordsTotal) * 1000) : 0;
 
+  // shot lengths: a beat is one shot in the cut list (a beat holds one clip, picture or designed shot), so a shot's length is its beat's
+  const shortSec = T.shortShotSec ?? 2;
+  const shotLens = bs.map((b) => b.len).sort((a, b) => a - b);
+  const half = shotLens.length >> 1;
+  const medianShotSec = shotLens.length ? (shotLens.length % 2 ? shotLens[half] : (shotLens[half - 1] + shotLens[half]) / 2) : 0;
+  const shortShots = shotLens.filter((x) => x < shortSec - 1e-6).length;
+  const shortShotPct = shotLens.length ? pct((shortShots / shotLens.length) * 100) : 0;
+
   const stats = {
+    medianShotSec: Math.round(medianShotSec * 100) / 100,
+    shortShots,
+    shortShotPct,
+    shortShotSec: shortSec,
     totalSec: Math.round(total * 10) / 10,
     beats: bs.length,
     tagged: tagged.length,
@@ -288,6 +300,27 @@ export function analyzeStory(cut, { thresholds = {}, connectives = [], starts = 
     words: wordsTotal,
     connectivesPer1000: connRate,
   };
+
+  // shot length: warns only when the channel or the video sets a threshold (provisional, from three reference videos in one niche).
+  // Each warning names the beats to change, by timeline time, with the fix and the command that makes it.
+  const secText = (x) => `${Math.round(x * 10) / 10} s`;
+  const shotFix = (b) => {
+    if (isMotion(b)) return 'split it into two designed shots (two beats, each with its own motion shot) or shorten its dur, then send it to the motion designer';
+    if (b.placeholder !== undefined) return 'shorten the placeholder, or fill it with footage and cut that into shorter beats';
+    return `split it at a cut point into two beats of the same recording (set in and dur on each), or punch in: set fx.zoom and fx.target on the beat and run yt cut focus --only ${b.n}, or set speed above 1 if nothing happens in it (yt audio tighten does this for idle tails once the voice is timed)`;
+  };
+  const longSec = typeof T.shotMedianMaxSec === 'number' ? T.shotMedianMaxSec * 2 : null;
+  const longBeats = longSec === null ? [] : bs.filter((b) => b.len > longSec + 1e-6);
+  if (typeof T.shotMedianMaxSec === 'number' && bs.length && medianShotSec > T.shotMedianMaxSec) {
+    add('shot-length', 'warn', `the median shot is ${secText(medianShotSec)}, above the ${T.shotMedianMaxSec} s limit; the shots over ${secText(longSec)} are listed next, longest first`);
+    for (const b of [...longBeats].sort((x, y) => y.len - x.len)) {
+      add('shot-length', 'warn', `beat ${b.n} is one ${secText(b.len)} shot at ${mmss(b.start)}: ${shotFix(b)}`);
+    }
+  }
+  if (typeof T.shortShotMinPct === 'number' && bs.length && shortShotPct < T.shortShotMinPct) {
+    const biggest = [...bs].sort((x, y) => y.len - x.len).slice(0, 5).map((b) => `beat ${b.n} at ${mmss(b.start)} (${secText(b.len)})`).join(', ');
+    add('shot-length', 'warn', `${shortShotPct}% of shots are under ${shortSec} s, below the ${T.shortShotMinPct}% minimum; cut shorter shots by splitting the longest beats (${biggest}) with a second beat of the same recording (set in and dur), or add inserts of other footage`);
+  }
 
   // 12 untagged
   if (untagged.length) {
@@ -464,6 +497,7 @@ export function formatReport(result) {
   lines.push('');
   lines.push(`summary: ${mmss(s.totalSec)}, ${s.beats} beats (${s.untagged} untagged); artifact ${s.artifactPct}%, process ${s.processPct}%, explain ${s.explainPct}%, card ${s.cardPct}%, person ${s.personPct}%`);
   lines.push(`         first artifact ${s.firstArtifactSec === null ? 'none' : mmss(s.firstArtifactSec)}, first built ${s.firstBuiltSec === null ? 'none' : mmss(s.firstBuiltSec)}, goal ${s.goalSec === null ? 'none' : mmss(s.goalSec)}, peaks ${s.peaks.length} (${s.peaks.map((p) => `${mmss(p.start)} ${p.peak}`).join(', ') || 'none'}), connectives ${s.connectivesPer1000}/1000 words`);
+  lines.push(`         shots: median ${s.medianShotSec} s, ${s.shortShots} of ${s.beats} (${s.shortShotPct}%) under ${s.shortShotSec} s`);
   lines.push(`         ${errors} error(s), ${warns} warning(s). Thresholds are provisional.`);
   return lines.join('\n');
 }
