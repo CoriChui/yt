@@ -48,6 +48,7 @@ function toneWav(sec) {
 /** The decoder stub: a 16-bit mono WAV file to float samples. */
 const decode = (file) => {
   const b = fs.readFileSync(file)
+  if (b.readUInt16LE(34) === 24) return Float32Array.from({ length: (b.length - 44) / 3 }, (_, i) => b.readIntLE(44 + i * 3, 3) / 8388607)
   const n = (b.length - 44) / 2
   return Float32Array.from({ length: n }, (_, i) => b.readInt16LE(44 + i * 2) / 32767)
 }
@@ -276,4 +277,49 @@ test('a 3 ms click whose 10 ms RMS is under -50 dB still goes: its peak gives it
   const sparse = new Float32Array(Math.round(0.01 * SR)); sparse[100] = 0.02; sparse[101] = -0.02
   const x = cleanReadLine(join(tone(1), quiet(0.45), sparse, quiet(0.05)))
   assert.ok(x.length < (1 + 0.2) * SR, `kept ${(x.length / SR).toFixed(3)} s`)
+})
+
+test('runRead --beats on a saved reading: a one-line edit makes one line, the neighbours keep their takes, later lines shift', async () => {
+  const { cfg: c, outDir } = setup()
+  await runRead({ lines, cfg: c, voiceId: 'v1', pron: {}, outDir, client: stubClient().client, decode, gapSec: 0.6 })
+  const before = JSON.parse(fs.readFileSync(path.join(outDir, 'voice-clone.json'), 'utf8'))
+  before.wavCopy = path.join(outDir, 'before.wav')
+  fs.copyFileSync(path.join(outDir, 'voice-clone.wav'), before.wavCopy)
+  const decode2 = decode
+  const edited = lines.map((l) => (l.beat === 3 ? { ...l, text: 'A longer second line.' } : l))
+  const long = { calls: [], client: null }
+  long.client = {
+    async voice(id) { return { voice_id: id, name: 'Owner', category: 'cloned' } },
+    async speak(id, body) { long.calls.push(body); return toneWav(2) },
+  }
+  // dry run: one line to make
+  const dry = await runRead({ lines: edited, cfg: c, voiceId: 'v1', pron: {}, outDir, client: long.client, decode, only: new Set([3]), dryRun: true })
+  assert.deepEqual([dry.toMake, dry.cached], [1, 0])
+  const r = await runRead({ lines: edited, cfg: c, voiceId: 'v1', pron: {}, outDir, client: long.client, decode, only: new Set([3]), gapSec: 0.6 })
+  assert.equal(r.made, 1)
+  assert.equal(long.calls.length, 1)
+  assert.equal(long.calls[0].text, 'A longer second line.')
+  assert.equal(r.wrote, path.join(outDir, 'voice-clone.wav'))
+  const after = JSON.parse(fs.readFileSync(path.join(outDir, 'voice-clone.json'), 'utf8'))
+  assert.equal(after.lines.length, 3)
+  assert.equal(after.lines[0].file, before.lines[0].file)
+  assert.equal(after.lines[2].file, before.lines[2].file, 'the neighbour after keeps its old take')
+  assert.notEqual(after.lines[1].file, before.lines[1].file)
+  assert.equal(after.lines[1].line, 'A longer second line.')
+  assert.ok(after.lines[1].end - after.lines[1].start > 2.1)
+  assert.ok(after.lines[2].start > before.lines[2].start + 0.9, 'the later line moved')
+  assert.ok(Math.abs(after.lines[2].end - after.lines[2].start - (before.lines[2].end - before.lines[2].start)) < 1e-6)
+  assert.equal(after.sec, after.lines[2].end)
+  const wav = fs.readFileSync(path.join(outDir, 'voice-clone.wav'))
+  assert.ok(Math.abs((wav.length - 44) / 3 / RATE - after.sec) < 0.002)
+  assert.deepEqual(after.splice, { beats: [3] })
+  // kept lines are cut from the saved reading itself: the last line's samples are the same before and after, just later
+  const oldWav = decode2(before.wavCopy)
+  const newWav = decode2(path.join(outDir, 'voice-clone.wav'))
+  const seg = (w, l) => w.subarray(l.samples[0], l.samples[1])
+  assert.deepEqual(Array.from(seg(newWav, after.lines[2]).slice(0, 2000)), Array.from(seg(oldWav, before.lines[2]).slice(0, 2000)))
+  // the same edit again costs nothing
+  const again = await runRead({ lines: edited, cfg: c, voiceId: 'v1', pron: {}, outDir, client: long.client, decode, only: new Set([3]), gapSec: 0.6 })
+  assert.equal(again.made, 0)
+  assert.equal(long.calls.length, 1)
 })

@@ -13,7 +13,7 @@ import { readCut } from '../../roughcut/lib/cut.mjs'
 import { buildFcpxml } from '../../roughcut/lib/fcpxml.mjs'
 import { validateFcpxml } from '../../roughcut/lib/fcpxml-validate.mjs'
 import { timelineStarts } from '../../roughcut/lib/timeline.mjs'
-import { loadTiming, matchSpans, retimePlan, voicePieces, voiceSpans } from '../lib/retime.mjs'
+import { changedLines, loadTiming, matchSpans, retimePlan, voicePieces, voiceSpans } from '../lib/retime.mjs'
 import { writeSource } from '../lib/source.mjs'
 import { voicePlan } from '../../roughcut/lib/voice-mix.mjs'
 
@@ -147,6 +147,12 @@ test('saved spans follow their lines when a silent beat is added, and refuse a c
   const edited = clone(CUT)
   edited.beats[2].voice = 'When it reaches zero, it beeps.'
   assert.throws(() => matchSpans(edited, saved), /beat 3 "Ring" at 0:03\.0: its voice line changed since the voice was timed; run yt audio retime again/)
+  // a draft (the preview) may use the old timing for the changed line
+  assert.equal(matchSpans(edited, saved, { allowChanged: true }).length, 4)
+  assert.deepEqual(changedLines(edited, saved), [3])
+  const fewer = clone(CUT)
+  fewer.beats[2].voice = ''
+  assert.throws(() => matchSpans(fewer, saved, { allowChanged: true }), /timed for|changed since/)
 })
 
 test('voice pieces start at the beat plus voiceAt, with the lead and tail around the words', () => {
@@ -230,13 +236,14 @@ test('a voice piece that starts after the timeline ends is a problem, not a sile
 })
 
 // Two takes in a video folder, the words of take 2 timed by yt audio retime.
-function twoTakes() {
+function twoTakes({ real = false } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'yt-retake-'))
   const root = join(dir, 'video')
   mkdirSync(root)
   const take = (n, text) => { const f = join(dir, `take${n}.wav`); writeFileSync(f, text); return f }
   const take1 = take(1, 'the first take')
   const take2 = take(2, 'the second take, longer')
+  if (real) assert.equal(spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'sine=f=300:d=30', take2]).status, 0)
   const words = join(dir, 'take2.words.json')
   writeFileSync(words, JSON.stringify(WORDS))
   writeSource(words, take2)
@@ -374,4 +381,16 @@ test('a moved cue keeps its moment, role and waiver (the effects budget, audio.s
   const cue = { at: 6, file: 'c.wav', moment: 'the ring', role: 'reveal', qa: { allow: ['sound-budget'], why: 'the hook' } }
   const plan = retimePlan(withCues([cue]), voiceSpans(WORDS, PARAS, CUT.beats), CFGC)
   assert.deepEqual(plan.cut.sfx, [{ ...cue, at: r3(6 + GROW) }])
+})
+
+test('a preview plan plays an edited voice line on its old timing and names the beat; the build plan still refuses', { skip: !has('ffmpeg') && 'no ffmpeg' }, () => {
+  const t = twoTakes({ real: true })
+  const raw = t.raw()
+  const i = raw.beats.findIndex((b) => b.voice)
+  raw.beats[i].voice = `${raw.beats[i].voice} again`
+  assert.throws(() => voicePlan({ root: t.root, config: t.config(), raw }, readCut(raw)), /voice line changed since the voice was timed/)
+  const plan = voicePlan({ root: t.root, config: t.config(), raw }, readCut(raw), { allowChanged: true })
+  assert.ok(plan.pieces.length > 0)
+  assert.match(plan.warnings.join('\n'), new RegExp(`beat ${i + 1}`))
+  assert.match(plan.warnings.join('\n'), /yt audio retime/)
 })

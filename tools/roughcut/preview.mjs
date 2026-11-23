@@ -95,7 +95,7 @@ export function preview({ root = null, config, file: listFile, raw }, { out = nu
   const cut = readCut(raw, { config });
   const starts = timelineStarts(cut);
   const spans = previewSpans(cut);
-  const voice = voiceless ? null : (voiceOverride ?? voicePlan({ root: root ?? path.dirname(listFile), config, raw }, cut));
+  const voice = voiceless ? null : (voiceOverride ?? voicePlan({ root: root ?? path.dirname(listFile), config, raw }, cut, { allowChanged: true }));
   const DIR = path.join(config.paths.output, 'preview');
   // height is the short side; a portrait cut keeps its own aspect
   const { width, height: h } = previewSize(cut, height);

@@ -249,6 +249,34 @@ export async function runRevoice({ samples, pieces, booth, cfg, voiceId, outDir,
 const lineName = (l) => `line ${l.n} (beat ${l.beat}${l.label ? ` "${l.label}"` : ''})`
 
 /**
+ * The saved reading to splice into, or null. With --beats, a reading that already exists is edited, not made again: every line
+ * keeps the take it has, and only the asked-for lines that changed (or have no take) are made. Needs the sidecar of a read in
+ * this voice, and a take on disk for every line that is not asked for. Returns { byBeat: Map(beat -> sidecar line) }.
+ */
+function spliceBase({ lines, voiceId, only, outDir, decode }) {
+  if (!only) return null
+  let side
+  try {
+    side = JSON.parse(fs.readFileSync(path.join(outDir, 'voice-clone.json'), 'utf8'))
+  } catch {
+    return null
+  }
+  if (!side || side.mode !== 'read' || side.voiceId !== voiceId || !Array.isArray(side.lines)) return null
+  const byBeat = new Map(side.lines.map((l) => [l.beat, l]))
+  for (const l of lines) {
+    if (only.has(l.beat)) continue
+    const e = byBeat.get(l.beat)
+    if (!e || typeof e.file !== 'string' || !fs.existsSync(e.file)) return null
+  }
+  // the saved reading's own samples, so a kept line stays exactly as it is in the file (never re-cut from its take)
+  let old = null
+  try {
+    old = decode(path.join(outDir, 'voice-clone.wav'))
+  } catch { /* no reading file to cut from: kept lines are cut from their takes */ }
+  return { byBeat, old }
+}
+
+/**
  * yt voice clone read. only: a Set of beat numbers to make (others are only read from the cache). dryRun: counts only.
  * Returns { toMake, cached, chars } on a dry run, else { made, cached, wrote (the reading, or null), missing (line ns) }.
  */
@@ -258,7 +286,17 @@ export async function runRead({ lines, cfg, voiceId, pron = {}, only = null, out
     const bad = [...only].filter((b) => !voiced.has(b))
     if (bad.length) throw new Error(`beat ${bad.join(', ')} has no voice line`)
   }
-  const items = readItems({ lines, cfg, voiceId, pron })
+  let items = readItems({ lines, cfg, voiceId, pron })
+  // a one-line edit costs one line: the others keep the takes the saved reading has, whatever their neighbours now say
+  const splice = spliceBase({ lines, voiceId, only, outDir, decode })
+  if (splice) {
+    items = items.map((it) => {
+      const e = splice.byBeat.get(it.line.beat)
+      const same = e && fs.existsSync(e.file) && spokenText(e.line, pron) === it.body.text
+      if (only.has(it.line.beat) && !same) return it
+      return { ...it, file: e.file, kept: true, savedText: e.line }
+    })
+  }
   const isCached = (it) => fs.existsSync(it.file)
   const wanted = items.filter((it) => !only || only.has(it.line.beat))
   const toMake = wanted.filter((it) => !isCached(it))
@@ -291,9 +329,12 @@ export async function runRead({ lines, cfg, voiceId, pron = {}, only = null, out
   let t = 0
   const gap = new Float32Array(Math.round(gapSec * RATE))
   items.forEach((it, k) => {
-    const x = cleanReadLine(decode(it.file))
+    const e = it.kept ? splice?.byBeat.get(it.line.beat) : null
+    const [a, b] = Array.isArray(e?.samples) ? e.samples : [Math.round((e?.start ?? 0) * RATE), Math.round((e?.end ?? 0) * RATE)]
+    const seg = e && splice.old && b > a ? splice.old.subarray(a, b) : null
+    const x = seg ?? cleanReadLine(decode(it.file))
     if (k) { parts.push(gap); t += gap.length }
-    side.push({ n: it.line.n, beat: it.line.beat, label: it.line.label, line: it.line.text, file: it.file, start: r3(t / RATE), end: r3((t + x.length) / RATE) })
+    side.push({ n: it.line.n, beat: it.line.beat, label: it.line.label, line: it.kept ? it.savedText : it.line.text, file: it.file, start: r3(t / RATE), end: r3((t + x.length) / RATE), samples: [t, t + x.length] })
     parts.push(x)
     t += x.length
   })
@@ -303,6 +344,6 @@ export async function runRead({ lines, cfg, voiceId, pron = {}, only = null, out
   fs.mkdirSync(outDir, { recursive: true })
   const wav = path.join(outDir, 'voice-clone.wav')
   writeWav(wav, samples)
-  fs.writeFileSync(path.join(outDir, 'voice-clone.json'), `${JSON.stringify({ clone: true, mode: 'read', voiceId, model: cfg.read.model, sec: r3(t / RATE), lines: side }, null, 1)}\n`)
+  fs.writeFileSync(path.join(outDir, 'voice-clone.json'), `${JSON.stringify({ clone: true, mode: 'read', voiceId, model: cfg.read.model, sec: r3(t / RATE), lines: side, ...(splice ? { splice: { beats: items.filter((it) => !it.kept).map((it) => it.line.beat) } } : {}) }, null, 1)}\n`)
   return { made: toMake.length, cached, wrote: wav, missing: [] }
 }

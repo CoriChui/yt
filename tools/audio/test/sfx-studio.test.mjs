@@ -340,7 +340,7 @@ test('seeding: picks for this cut are kept; a hand-edited cue list moves them as
   assert.deepEqual(readPicks(applied.config).base, applied.raw.sfx);
 });
 
-test('seeding: a swap not applied yet is kept aside when a beat changes, even though times and levels match the cut', { skip, timeout: 120000 }, async () => {
+test('seeding: a swap not applied yet is carried over when a beat changes, even though times and levels match the cut', { skip, timeout: 120000 }, async () => {
   // the owner swapped one sound only, closed the studio, then edited a beat (the cues untouched) and opened it again
   const s = setup({ seed: ({ cutFile, raw, stamp }) => ({ version: 2, cut: cutFile, stamp, base: raw.sfx, proposed: [{ at: 7.5, gain: -9, pitch: 0, id: 'c3', base: 0 }, { at: 20, gain: -10, pitch: 0, file: 'boom.wav', meme: 'boom', base: 1 }], updated: 'x' }) });
   const raw2 = { ...s.raw, beats: [s.raw.beats[0], { ...s.raw.beats[1], placeholder: 21 }] };
@@ -348,14 +348,13 @@ test('seeding: a swap not applied yet is kept aside when a beat changes, even th
   const logs = [];
   const r = await startStudio(s.ctx, { cutFile: s.cutFile, previewFile: s.previewFile, recording: () => false, log: (l) => logs.push(l) });
   await r.close();
-  const [old, ...more] = oldFiles(s.config);
-  assert.ok(old, 'the swap was moved aside, not dropped');
-  assert.deepEqual(more, []);
-  assert.equal(JSON.parse(fs.readFileSync(path.join(s.out, 'audio', old), 'utf8')).proposed[0].id, 'c3');
-  assert.equal(logs.length, 1);
-  assert.match(logs[0], /earlier version of this cut/);
-  assert.ok(logs[0].includes(old));
-  assert.equal(readPicks(s.config).proposed[0].file, 'tick.wav', 'started fresh from the cut');
+  // the picks stay (nothing the owner picked is dropped); the file has no record of the old beat times, so each pick gets a line
+  assert.deepEqual(oldFiles(s.config), []);
+  assert.equal(readPicks(s.config).proposed[0].id, 'c3');
+  assert.equal(readPicks(s.config).proposed.length, 2);
+  assert.equal(logs.length, 2);
+  assert.match(logs[0], /not confirmed/);
+  assert.deepEqual(readPicks(s.config).beatStarts, [0, 10]);
 
   // the same swap after apply --write put it in the cut (the file at that cue changed) starts fresh quietly
   const t = setup({ seed: ({ cutFile, raw, stamp }) => ({ version: 2, cut: cutFile, stamp, base: raw.sfx, proposed: [{ at: 7.5, gain: -9, pitch: 0, id: 'c3', base: 0 }, { at: 20, gain: -10, pitch: 0, file: 'boom.wav', meme: 'boom', base: 1 }], updated: 'x' }) });
@@ -535,4 +534,21 @@ test('the page shows the sound plan: a dashed mark per open proposed cue, the mo
   assert.match(js, /if\(c\.moment\)o\.moment=c\.moment;/);
   assert.match(js, /if\(c\.proposal!==undefined\)o\.proposal=c\.proposal;/);
   assert.ok(!html.includes('—'));
+});
+
+test('seeding: picks follow a changed cut; a beat that moved takes its picks along and they are flagged', { skip, timeout: 120000 }, async () => {
+  const s = setup({ seed: ({ cutFile, raw, stamp }) => ({ version: 2, cut: cutFile, stamp, base: raw.sfx, beatStarts: [0, 10], proposed: [{ at: 5, gain: -9, pitch: 0, id: 'c3', base: 0 }, { at: 15, gain: -10, pitch: 0, id: 'c4', base: 1 }], updated: 'x' }) });
+  // beat 1 grows by 2 s: beat 2 and its pick move, beat 1 and its pick do not
+  const raw2 = { ...s.raw, beats: [{ ...s.raw.beats[0], placeholder: 12 }, s.raw.beats[1]] };
+  fs.writeFileSync(s.cutFile, `${JSON.stringify(raw2, null, 2)}\n`);
+  const logs = [];
+  const r = await startStudio(s.ctx, { cutFile: s.cutFile, previewFile: s.previewFile, recording: () => false, log: (l) => logs.push(l) });
+  await r.close();
+  assert.deepEqual(oldFiles(s.config), []);
+  const got = readPicks(s.config);
+  assert.deepEqual(got.proposed.map((c) => [c.id, c.at]), [['c3', 5], ['c4', 17]]);
+  assert.deepEqual(got.beatStarts, [0, 12]);
+  assert.equal(logs.length, 1);
+  assert.match(logs[0], /beat 2/);
+  assert.match(logs[0], /confirm/);
 });

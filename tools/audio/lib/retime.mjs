@@ -47,14 +47,21 @@ export function voiceSpans(words, scriptParagraphs, beats) {
  * Saved spans placed on the cut as it is now: the k-th voiced beat takes the k-th span when its line is
  * the same, so adding or moving a silent beat keeps the timing. Throws when a line changed.
  */
-export function matchSpans(raw, saved, { config = null } = {}) {
+export function matchSpans(raw, saved, { config = null, allowChanged = false } = {}) {
   const voiced = voicedBeats(raw.beats ?? []);
   const starts = timelineStarts(readCut(raw, { config }));
   for (const [k, v] of voiced.entries()) {
+    if (allowChanged && saved[k] && saved.length === voiced.length) continue;
     if (!saved[k] || oneLine(saved[k].voice) !== v.voice) throw new Error(`${where(raw, v.i, starts)}: its voice line changed since the voice was timed; run yt audio retime again`);
   }
   if (saved.length !== voiced.length) throw new Error(`the voice was timed for ${saved.length} lines, the cut has ${voiced.length}; run yt audio retime again`);
   return voiced.map((v, k) => ({ ...saved[k], beat: v.i + 1 }));
+}
+
+/** The beats (1-based) whose voice line differs from the one the voice was timed for; only meaningful when the line counts match. */
+export function changedLines(raw, saved) {
+  const voiced = voicedBeats(raw.beats ?? []);
+  return voiced.filter((v, k) => saved[k] && oneLine(saved[k].voice) !== v.voice).map((v) => v.i + 1);
 }
 
 /**
