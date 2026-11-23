@@ -4,6 +4,7 @@
 // yt motion check <motion.json> [options]    read the renders back at phone size
 // The motion list defaults to motion.json in the video folder.
 // yt motion measure <shot.mp4|shot> [--per-frame] [--json]   every frame of a render: blinks, blank or muddy frames, text size, edges, empty areas
+// yt motion scale-check <t0:t1:step|t,t,...> [--limit 0.002] [--design 1920x1080] -- <card command...>   a card drawn at 2x (4K) must match 1x: every position and size scales
 // yt motion starters                        list the starter scenes (working 3D, light and shader-transition scenes to copy), with their status
 // yt motion library [--port N]               open the motion library page: browse, stack components, save a recipe
 // yt motion recipes                          list the saved recipes
@@ -15,11 +16,30 @@ import { join } from 'node:path'
 import { resolveProjectRoot } from '../core/lib/project.mjs'
 import { LIBRARY_COMMANDS, LIBRARY_USAGE, libraryMain } from './lib/library/cli.mjs'
 
-const USAGE = `usage: yt motion render|check [motion.json] [--only a,b] [--part name] [--chain [--full]] [--still] [--final]\n       yt motion measure <shot.mp4|shot> [--per-frame] [--json]\n${LIBRARY_USAGE}`
+const USAGE = `usage: yt motion render|check [motion.json] [--only a,b] [--part name] [--chain [--full]] [--still] [--final]\n       yt motion scale-check <times> [--limit 0.002] -- <card command...>\n       yt motion measure <shot.mp4|shot> [--per-frame] [--json]\n${LIBRARY_USAGE}`
 const [sub, ...rest] = process.argv.slice(2)
 if (LIBRARY_COMMANDS.includes(sub)) {
   try {
     process.exit(await libraryMain(sub, rest))
+  } catch (e) {
+    console.error(`yt motion: ${e.message}`)
+    process.exit(1)
+  }
+}
+if (sub === 'scale-check') {
+  try {
+    const { parseTimes, scaleCheck } = await import('./lib/scale-check.mjs')
+    const cut = rest.indexOf('--')
+    const head = cut < 0 ? rest : rest.slice(0, cut)
+    const run = cut < 0 ? [] : rest.slice(cut + 1)
+    const opt = (n, d) => (head.includes(n) ? head[head.indexOf(n) + 1] : d)
+    if (!head[0] || head[0].startsWith('--') || !run.length) throw new Error('usage: yt motion scale-check <t0:t1:step|t,t,...> [--limit 0.002] [--design 1920x1080] [--scale-env CARD_SCALE] [--stills-env CW_STILLS] -- <card command...>')
+    const [width, height] = opt('--design', '1920x1080').split('x').map(Number)
+    const times = parseTimes(head[0])
+    const bad = scaleCheck({ run, times, design: { width, height }, limit: Number(opt('--limit', 0.002)), scaleEnv: opt('--scale-env', 'CARD_SCALE'), stillsEnv: opt('--stills-env', 'CW_STILLS') })
+    for (const b of bad) console.log(`card-scale: ${run.at(-1).split('/').pop()} at ${b.t} s: the 4K draw differs from the 1080p draw in ${(b.share * 100).toFixed(2)}% of the pixels`)
+    console.log(bad.length ? `${bad.length} of ${times.length} frames differ` : `card-scale: ${times.length} frames match at 1x and 2x`)
+    process.exit(bad.length ? 1 : 0)
   } catch (e) {
     console.error(`yt motion: ${e.message}`)
     process.exit(1)

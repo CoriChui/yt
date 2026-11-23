@@ -29,3 +29,4 @@ Each line is a thing that went wrong, how to see it, and what to do. When an own
 20. A reference circle wipe measured too long. The click wipe is 0.2 s, not 0.83 s. Check a duration against the frames, not against a burst sheet.
 
 ## Add new ones below, newest last
+21. A flash placed in design units. On a card drawn at 4K the newest rows' flash landed at half its position, because its x and y were not scaled with the output. A 1080p look cannot show it. Scale every position and size, and run `yt motion scale-check` at 4K (rule 15).
