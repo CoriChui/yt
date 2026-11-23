@@ -14,10 +14,11 @@ Each hit is an error and cannot be waived. The message names the kind and the pl
 
 - home path: the user name or home folder inside an absolute path (the name is read from the machine at run time, it is not in any file).
 - temp path: a temp folder of the agent runtime, such as the system temp root with the runtime's name and the user id, or a `.<runtime>/` folder.
-- model name: a word from `privacy.blurWords`, or any name in `packaging.vendorNames` followed by a version number.
 - leak word: a word from the leak-words file (`privacy.leakWordsFile`), Latin whole words and other scripts anywhere in the line.
 - title bar: an app name from `privacy.finalScan.appNames` in the top band of a footage frame, or a line matching `titlePatterns` (emulator ids and the like). Designed shots are not checked for title bars.
 - file listing: an `ls -l` row, or three or more bare file names in one frame (`listingMin`, `fileExts`). A line of prose that names a file is not a listing.
+
+Model and vendor names are fine on screen (owner, 2026-11-23). Only the bug-report scrubber still removes them, using `privacy.blurWords`, `privacy.finalScan.modelNames` and `packaging.vendorNames`.
 
 ## Settings
 
@@ -25,7 +26,7 @@ All in `config/defaults.json` under `privacy.finalScan`. A `video.json` can over
 
 - `fps`: `"all"` (default) keeps every frame that differs from the last kept one, so a new line of text always has its frame. A number reads a frame every 1/n seconds instead.
 - `gapSec`: frames of one kind this close are one hit.
-- `titleBand`, `appNames`, `titlePatterns`, `fileExts`, `listingMin`, `modelNames` (more names to treat as models).
+- `titleBand`, `appNames`, `titlePatterns`, `fileExts`, `listingMin`. `modelNames` adds names for the bug-report scrubber only.
 
 ## Speed
 

@@ -356,7 +356,7 @@ export async function focus({ root, config, file: listFile, raw }, { only = null
   });
 
   const prepare = (b, i, emit, role = null) => {
-    const fx = readFx(b.fx, b.verify, { blurWords: config.privacy?.blurWords ?? [] });
+    const fx = readFx(b.fx, b.verify);
     const src = cut.media[b.src];
     // the work files (clip, frames, caches) go by the engine-free key; the render by its own name
     const key = workKey(b);
@@ -453,7 +453,7 @@ export async function focus({ root, config, file: listFile, raw }, { only = null
       const panel = role === 'bottom' ? b.stackPanel : role === 'top' ? b.frame.top : null;
       try {
         rf = reframePlan({
-          fx: panel?.follow?.target ? readFx({ ...b.fx, target: panel.follow.target }, b.verify, { blurWords: config.privacy?.blurWords ?? [] }) : fx,
+          fx: panel?.follow?.target ? readFx({ ...b.fx, target: panel.follow.target }, b.verify) : fx,
           samples, src: { w, h }, frame: { width: W, height: H }, beatFrame: panel ? panelFrame(panel) : b.frame, shorts: config.shorts, planOpts,
           screenCrop: screen?.crop ?? null, sharp: Boolean(screen?.sharp), ...(role ? { view: role, box: views[role] } : {}),
         });

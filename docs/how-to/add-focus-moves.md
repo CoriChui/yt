@@ -39,7 +39,7 @@ Nothing is dimmed. A highlight draws one underline under the phrase and leaves t
 
 ## Private text
 
-Every focus shot hides private text without being asked. `privatePatterns` in `lib/focus.mjs` covers local temp and scratch paths, memory folders, the account name and the shapes local paths take, including OCR misreads such as `/pravate/tmp`. Lines that match are covered with a solid patch in the surrounding colour, because a blur stays readable. Only when the colour cannot be read from the frame does it fall back to a blur. `privacy.blurWords` in config (the model names) and `privacy.patterns` add more. The agent app's start banner is covered the same way. The QA rules `privacy-*` check the result and cannot be waived.
+Every focus shot hides private text without being asked. `privatePatterns` in `lib/focus.mjs` covers local temp and scratch paths, memory folders, the account name and the shapes local paths take, including OCR misreads such as `/pravate/tmp`. Lines that match are covered with a solid patch in the surrounding colour, because a blur stays readable. Only when the colour cannot be read from the frame does it fall back to a blur. `privacy.patterns` in config adds more. Model names are not hidden (owner, 2026-11-23); a beat that must hide a word names it in `fx.blurText`. The agent app's start banner is covered the same way. The QA rules `privacy-*` check the result and cannot be waived.
 
 ## Running it
 

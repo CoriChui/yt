@@ -36,14 +36,19 @@ test('temp paths of the agent runtime are found by their shape, with the user id
   assert.deepEqual(kinds([L(`${rt} is a word with no number`)]), []);
 });
 
-test('model names: the config list, and a vendor name with a version number', () => {
-  assert.deepEqual(kinds([L(`model ${MODEL} | ctx 12%`)]), ['model name']);
-  assert.deepEqual(kinds([L(MODEL2.replace(' ', ''))]), ['model name']);
-  assert.deepEqual(kinds([L('using GPT-4 today')]), ['model name']);
-  assert.deepEqual(kinds([L('Llama 3 8B')]), ['model name']);
+test('model names are fine in the picture; the bug-report scrubber still finds them (owner, 2026-11-23: "drop it")', () => {
+  assert.deepEqual(kinds([L(`model ${MODEL} | ctx 12%`)]), []);
+  assert.deepEqual(kinds([L(MODEL2.replace(' ', ''))]), []);
+  assert.deepEqual(kinds([L('using GPT-4 today')]), []);
+  const scrub = textPatterns(config, env, { withVendor: true });
+  const k = (t) => scanLines([L(t)], { patterns: scrub, final }).map((h) => h.kind);
+  assert.deepEqual(k(`model ${MODEL} | ctx 12%`), ['model name']);
+  assert.deepEqual(k(MODEL2.replace(' ', '')), ['model name']);
+  assert.deepEqual(k('using GPT-4 today'), ['model name']);
+  assert.deepEqual(k('Llama 3 8B'), ['model name']);
   // a name with no version, or a look-alike word, is not a model line
-  assert.deepEqual(kinds([L('the sonnet form has 14 lines')]), []);
-  assert.deepEqual(kinds([L('a gptable file')]), []);
+  assert.deepEqual(k('the sonnet form has 14 lines'), []);
+  assert.deepEqual(k('a gptable file'), []);
 });
 
 test('leak words: Latin whole words, and other scripts anywhere in the line', () => {
@@ -87,7 +92,7 @@ test('a hit carries its kind and position, never the private text', () => {
 test('props: every string is read, file references are not, and the message names the prop, not the text', () => {
   const props = { lines: [{ text: 'built in /Users/zeldaq/x' }, { text: 'fine', tone: 'dim' }], pop: { image: '/Users/zeldaq/pic.png' }, bg: 'file:~/Users/zeldaq/a.png', note: `${MODEL} did it` };
   const r = scanProps(props, { patterns, final });
-  assert.deepEqual(r.map((x) => x.kind).sort(), ['home path', 'model name']);
+  assert.deepEqual(r.map((x) => x.kind).sort(), ['home path']);
   assert.ok(r.every((x) => x.rule === 'privacy-props' && !x.where.includes('zeldaq')));
   assert.ok(r.some((x) => x.where === 'home path in the props (lines[0].text)'));
   assert.deepEqual(scanProps({ lines: [{ text: 'One page, one timer' }] }, { patterns, final }), []);
@@ -111,13 +116,11 @@ test('the config holds the settings and none of the private strings', () => {
   assert.ok(!text.toLowerCase().includes(rt));
 });
 
-test('the runtime and maker names in the model lists are not scanned for, with or without the exception; paths, accounts and other names still are', async () => {
+test('the runtime and maker names are not scanned for in the picture; paths and accounts still are', async () => {
   const { makerName } = await import('../../core/lib/foundation.mjs');
   const cfg = { ...config, privacy: { ...config.privacy, blurWords: [...config.privacy.blurWords, `${rt} Code 2`], finalScan: { ...final, modelNames: [rt, makerName()] } } };
   const text = [L(`${rt} Code 2`), L(`${rt} 4`), L(`${makerName()} 3`), L(MODEL)];
-  const k = (c, allow) => scanLines(text, { patterns: textPatterns(c, env, { allowVendorName: allow }), final }).map((h) => h.kind);
-  assert.deepEqual(k(cfg, false), ['model name']);
-  assert.deepEqual(k(cfg, true), ['model name']);
+  assert.deepEqual(scanLines(text, { patterns: textPatterns(cfg, env), final }).map((h) => h.kind), []);
   assert.deepEqual(kinds([L(`/private/tmp/${rt}-777/x`)]), ['temp path']);
   const withPaths = scanLines([L(`/private/tmp/${rt}-777/x`), L('cd /Users/anyone/x')], { patterns: textPatterns(cfg, env, {}), final }).map((h) => h.kind);
   assert.deepEqual(withPaths, ['temp path', 'home path']);

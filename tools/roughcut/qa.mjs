@@ -614,7 +614,7 @@ function planChecks(I, flag, byN) {
     plans.set(b.n, props);
     let targets = [];
     try {
-      targets = readFx(b.fx, b.verify, { blurWords: config.privacy?.blurWords ?? [] }).targets;
+      targets = readFx(b.fx, b.verify).targets;
     } catch {
       /* the cut list check reports bad fx */
     }

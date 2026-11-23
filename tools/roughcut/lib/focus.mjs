@@ -38,8 +38,8 @@ export const HIGHLIGHT_KINDS = ['fail', 'point', 'pass', 'quote', 'number'];
 export const defaultKind = (isolate) => (isolate === 'fail' ? 'fail' : isolate === 'match' ? 'pass' : 'point');
 
 /**
- * Checks a beat's fx and returns it filled in, or throws. blurWords (config privacy.blurWords): words
- * blurred in every focus shot, such as the AI model's name.
+ * Checks a beat's fx and returns it filled in, or throws. Model names are not blurred (owner, 2026-11-23); a beat
+ * that must hide a word names it in fx.blurText.
  */
 /** The fx.engine values a beat may carry: HyperFrames draws every focus shot, and an old list's "remotion" is read as HyperFrames. */
 const FOCUS_ENGINES = ['hyperframes', 'remotion'];
@@ -47,7 +47,7 @@ const FOCUS_ENGINES = ['hyperframes', 'remotion'];
 /** Whether a beat's fx still names the retired engine (yt cut focus prints one note for those). */
 export const namesRetiredEngine = (fx) => fx?.engine === 'remotion';
 
-export function readFx(fx, verify = [], { blurWords = [] } = {}) {
+export function readFx(fx, verify = []) {
   if (!fx || typeof fx !== 'object') throw new Error('fx must be an object');
   if (fx.chips !== undefined) throw new Error('fx.chips is not allowed: no on-screen label chips (AGENTS.md); say it in the voice or a graphic\'s heading');
   const out = {
@@ -56,8 +56,8 @@ export function readFx(fx, verify = [], { blurWords = [] } = {}) {
     isolate: fx.isolate ?? null,
     hide: [].concat(fx.hide ?? []),
     blur: [].concat(fx.blur ?? []),
-    // the config's blur words (the model's name) are blurred wherever they show, with the words a beat names for itself
-    blurText: [...new Set([...[].concat(fx.blurText ?? []), ...blurWords])],
+    // the words a beat names for itself are blurred wherever they show
+    blurText: [...new Set([].concat(fx.blurText ?? []))],
     pop: fx.pop ?? null,
     stage: Boolean(fx.stage),
     blurUnion: Boolean(fx.blurUnion),

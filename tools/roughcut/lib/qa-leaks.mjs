@@ -5,7 +5,6 @@
 // message. Privacy rules are errors and cannot be waived.
 //   home path     the machine's user name in an absolute path, or the home folder itself
 //   temp path     a temp folder of the agent runtime (/private/tmp/<runtime>-<uid>/ and friends)
-//   model name    a model name from config (privacy.blurWords) or a vendor name with a version number
 //   leak word     a word from the leak-words file (other scripts too, lib/leak-words.mjs)
 //   title bar     an app or emulator window title in the top band of footage
 //   file listing  a directory listing: ls -l rows, or several bare file names
@@ -18,7 +17,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { makerName, runtimeName } from '../../core/lib/foundation.mjs';
+import { runtimeName } from '../../core/lib/foundation.mjs';
 import { leakHits } from './leak-words.mjs';
 
 export const FINAL_RULE = 'privacy-final';
@@ -30,9 +29,9 @@ const SEP = '[/\\\\]';
 
 /**
  * The text patterns of one run: [{ kind, re }]. env: { username, home, uid }, from the machine (os.userInfo, os.homedir,
- * process.getuid). config is the merged config (privacy.blurWords, privacy.finalScan, packaging.vendorNames). the runtime and maker
- * names are left out of the model name lists (owner call 2026-11-20: that name is only barred from commits, not from
- * video content). Paths, accounts and every other model name are scanned as before. opts.withVendor keeps those names in:
+ * process.getuid). config is the merged config (privacy.blurWords, privacy.finalScan, packaging.vendorNames). Model and
+ * vendor names are fine in the picture (owner, 2026-11-23: "drop it"), so the scan looks for paths and accounts only.
+ * opts.withVendor adds the model names (privacy.blurWords, finalScan.modelNames, a vendor name with a version number):
  * the bug-report scrubber uses it, because bug reports are committed to the foundation repo.
  */
 export function textPatterns(config, env, opts = {}) {
@@ -52,11 +51,11 @@ export function textPatterns(config, env, opts = {}) {
   add('temp path', `\\.${esc(rt)}${SEP}`);
   add('temp path', `${SEP}var${SEP}folders${SEP}`);
   add('temp path', `${SEP}p[a-z]{1,3}vate${SEP}tmp\\b`);
-  // model names: the config's own list, and any vendor name followed by a version number ("<name> 4.5", "<name>-5")
+  // model names: only for the bug-report scrubber, never for the picture
+  if (opts.withVendor !== true) return out;
   const fs_ = config.privacy?.finalScan ?? {};
-  const kept = (w) => opts.withVendor === true || ![runtimeName(), makerName()].some((n) => String(w).toLowerCase().includes(n));
-  for (const w of (config.privacy?.blurWords ?? []).filter(kept)) add('model name', `\\b${esc(w).replace(/\s+/g, '\\s*')}\\b`);
-  const vendors = [...(config.packaging?.vendorNames ?? []), ...(fs_.modelNames ?? [])].filter(Boolean).filter(kept);
+  for (const w of config.privacy?.blurWords ?? []) add('model name', `\\b${esc(w).replace(/\s+/g, '\\s*')}\\b`);
+  const vendors = [...(config.packaging?.vendorNames ?? []), ...(fs_.modelNames ?? [])].filter(Boolean);
   if (vendors.length) add('model name', `\\b(?:${vendors.map((v) => esc(v).replace(/\s+/g, '\\s*')).join('|')})[\\s-]*v?\\d+(?:\\.\\d+)*\\b`);
   return out;
 }

@@ -76,20 +76,27 @@ const errors = (r) => r.flags.filter((f) => f.severity === 'error');
 const final = (r, kind) => r.flags.filter((f) => f.rule === 'privacy-final' && (!kind || f.evidence.startsWith(kind)));
 const MODEL = loadConfig(null).config.privacy.blurWords[0];
 const TOP = '0.3,0.01,0.2,0.03';
+const LISTING = 'timer.js timer.test.js spec.md';
 
-test('the final scan reads every frame and flags a model name, with the beat, the timeline time and no private text', { skip, timeout: 120000 }, async () => {
+test('the final scan reads every frame and flags a file listing, with the beat, the timeline time and no private text', { skip, timeout: 120000 }, async () => {
   const p = project();
-  const off = await gate(p, {}, `status ${MODEL} ok`);
+  const off = await gate(p, {}, LISTING);
   assert.deepEqual(off.flags.filter((f) => f.rule === 'privacy-final'), [], 'a normal gate does not run the final scan');
-  const r = await gate(p, { final: true }, `status ${MODEL} ok`);
-  const hits = final(r, 'model name');
+  const r = await gate(p, { final: true }, LISTING);
+  const hits = final(r, 'file listing');
   assert.deepEqual(hits.map((f) => f.beat), [1, 2]);
   assert.equal(hits[0].severity, 'error');
   assert.match(hits[0].where, /beat 1 .* at 0:0/);
-  assert.match(hits[0].evidence, /^model name on screen at x 10%, y 10%, \d+ frames? from [\d.]+ to [\d.]+ s into the preview \(final scan of \d+ frames\)$/);
-  assert.ok(!hits[0].evidence.includes(MODEL), 'the model name itself is not in the message');
+  assert.match(hits[0].evidence, /^file listing on screen at x 10%, y 10%, 3 file names, \d+ frames? from [\d.]+ to [\d.]+ s into the preview \(final scan of \d+ frames\)$/);
+  assert.ok(!hits[0].evidence.includes('timer.js'), 'the listing itself is not in the message');
   assert.equal(r.ok, false);
   assert.ok(r.meta.finalScan.frames > 10);
+});
+
+test('a model name on screen passes the final scan (owner, 2026-11-23: "drop it")', { skip, timeout: 120000 }, async () => {
+  const r = await gate(project(), { final: true }, `status ${MODEL} ok`);
+  assert.deepEqual(r.flags.filter((f) => f.rule.startsWith('privacy')), []);
+  assert.equal(r.ok, true);
 });
 
 test('the final scan reads a portrait preview: a private word on the vertical picture is flagged on its beat', { skip, timeout: 120000 }, async () => {
@@ -97,8 +104,8 @@ test('the final scan reads a portrait preview: a private word on the vertical pi
     { scene: 'S1', label: 'One', src: 'A', in: 0, dur: 3, frame: { mode: 'follow' }, fx: { target: 'status' } },
     { scene: 'S2', label: 'Two', src: 'A', in: 3, dur: 3, frame: { mode: 'crop', crop: [0, 0, 180, 320] } },
   ] });
-  const r = await gate(p, { final: true }, `status ${MODEL} ok`);
-  const hits = final(r, 'model name');
+  const r = await gate(p, { final: true }, LISTING);
+  const hits = final(r, 'file listing');
   assert.deepEqual(hits.map((f) => f.beat), [1, 2]);
   assert.equal(hits[0].severity, 'error');
   assert.equal(r.ok, false);
@@ -135,7 +142,7 @@ test('the final scan does not repeat what the normal pass already named on the s
 
 test('the props check runs on every build, not only a final one, and names the prop, not the text', { skip, timeout: 120000 }, async () => {
   const shot = (beat, text) => ({ name: `card${beat}`, composition: 'Card', beat, props: { lines: [{ text, at: 0.3 }], image: 'file:/Users/someone/pic.png' } });
-  const p = project({ motion: { defaults: {}, shots: [shot(1, `built with ${MODEL}`), shot(2, 'a clean card')] }, beats: [
+  const p = project({ motion: { defaults: {}, shots: [shot(1, 'built in /Users/someone/x'), shot(2, `a clean card made with ${MODEL}`)] }, beats: [
     { scene: 'S1', label: 'One', src: 'G', in: 0, dur: 3, type: 'graphic' },
     { scene: 'S2', label: 'Two', src: 'G', in: 3, dur: 3, type: 'graphic' },
   ] });
@@ -144,7 +151,7 @@ test('the props check runs on every build, not only a final one, and names the p
   assert.equal(hits.length, 1);
   assert.equal(hits[0].beat, 1);
   assert.equal(hits[0].severity, 'error');
-  assert.match(hits[0].evidence, /^model name in the props \(lines\[0\]\.text\), shot "card1"$/);
+  assert.match(hits[0].evidence, /^home path in the props \(lines\[0\]\.text\), shot "card1"$/);
   assert.equal(r.ok, false);
   // a --changed run recomputes it instead of carrying it over: still one flag
   const again = await gate(p, { changed: true });

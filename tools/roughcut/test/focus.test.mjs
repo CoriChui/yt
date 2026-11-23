@@ -333,14 +333,11 @@ test('readFx takes a drift between 0 and 0.1 and refuses the rest', () => {
   assert.throws(() => readFx({ drift: 'a' }), /drift/);
 });
 
-test('readFx keeps blurText as a list of words to blur', () => {
-  // the model's names are blurred in every shot, with whatever words the beat names for itself
-  // the model names come from config (privacy.blurWords), never from code
-  assert.deepEqual(readFx({ blurText: blurWords[0] }, [], { blurWords }).blurText, blurWords);
-  assert.deepEqual(readFx({ blurText: ['a', 'b'] }, [], { blurWords }).blurText, ['a', 'b', ...blurWords]);
-  assert.deepEqual(readFx({}, [], { blurWords }).blurText, blurWords);
+test('readFx keeps blurText as a list of words to blur, and adds no model names (owner, 2026-11-23: "drop it")', () => {
+  assert.deepEqual(readFx({ blurText: 'secret' }, []).blurText, ['secret']);
+  assert.deepEqual(readFx({ blurText: ['a', 'b', 'a'] }, []).blurText, ['a', 'b']);
   assert.deepEqual(readFx({}, []).blurText, []);
-  assert.ok(blurWords.length >= 4);
+  assert.deepEqual(readFx({}, [], { blurWords }).blurText, []);
 });
 
 test('readFx checks a pop card and keeps it', () => {
