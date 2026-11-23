@@ -156,14 +156,19 @@ export function readCut(cut, { config = null, root = configRoot(config) } = {}) 
   return { name: String(cut.name ?? 'Rough cut'), fps, width, height, media, screens, beats, music, sfx, ...(terminals.length ? { terminals } : {}) };
 }
 
-/** Clips that run past their source's length, as messages. probes: {key: {durationSec}} */
+/**
+ * Clips that run past their source's length, as messages. probes: {key: {durationSec, fps?}}.
+ * An end less than one source frame past the file is not an overrun: a shot re-rendered one frame shorter ends on a
+ * rounded dur (7.4834 s on 449 frames at 60 fps = 7.4833 s), and the FCPXML floors every clip to whole frames, so it never asks for media past the end.
+ */
 export function overruns(cut, probes) {
   const out = [];
   const starts = timelineStarts(cut);
   cut.beats.forEach((b, i) => {
     if (b.kind !== 'clip') return;
     const len = probes[b.src]?.durationSec;
-    if (len !== undefined && b.inSec + b.durSec > len + 1e-6) {
+    const frame = 1 / (probes[b.src]?.fps > 0 ? probes[b.src].fps : cut.fps);
+    if (len !== undefined && b.inSec + b.durSec > len + frame - 1e-6) {
       out.push(`${beatWhere(cut, i, starts)}: ends at ${(b.inSec + b.durSec).toFixed(1)} s, but ${b.src} is ${len.toFixed(1)} s long`);
     }
   });
