@@ -213,6 +213,10 @@ test('the build prints where the time went and saves the same text as <cut>-summ
   assert.match(saved, /total\s+ok/)
 })
 
+test('detailLines: the story step reports its warning count', () => {
+  assert.deepEqual(detailLines({ name: 'story', detail: { story: { errors: 0, warnings: 3 } } }), ['story: 0 errors, 3 warnings'])
+})
+
 test('detailLines: a step without detail has none, and a qa step without phases shows its counts', () => {
   assert.deepEqual(detailLines({ name: 'story', ok: true, sec: 1 }), [])
   assert.deepEqual(detailLines({ name: 'qa', detail: { qa: { errors: 0, warnings: 4, mode: 'changed' } } }), ['qa: 0 errors, 4 warnings (changed)'])

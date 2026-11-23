@@ -101,6 +101,7 @@ export function detailLines(row) {
     const slow = shots.filter(x => !x.cached).sort((a, b) => b.sec - a.sec).slice(0, 3).map(x => `${x.name} ${sec(x.sec)}`)
     out.push(`${row.name}: motion renders ${sec(d.motion.sec)} (${d.motion.profile}), ${shots.length - cached} rendered, ${cached} cached${slow.length ? `; slowest ${slow.join(', ')}` : ''}`)
   }
+  if (d.story) out.push(`${row.name}: ${d.story.errors} errors, ${d.story.warnings} warnings`)
   if (d.clipSound?.beats) out.push(`${row.name}: clip sound ${sec(d.clipSound.sec)}, ${d.clipSound.rendered} rendered, ${d.clipSound.cached} cached`)
   if (d.qa?.phases) out.push(`${row.name}: ${Object.entries(d.qa.phases).filter(([, v]) => typeof v === 'number').map(([k, v]) => `${k} ${sec(v)}`).join(', ')}`)
   else if (d.qa) out.push(`${row.name}: ${d.qa.errors} errors, ${d.qa.warnings} warnings${d.qa.mode ? ` (${d.qa.mode})` : ''}`)
