@@ -92,15 +92,21 @@ const OWN = new Set(['cloned', 'professional'])
 
 /**
  * Only the owner's voice: reads the voice's record and refuses anything but a clone (a stock voice is category "premade").
- * voiceId comes only from config. Returns { name, category }.
+ * A professional voice is trained per model (fine_tuning.state), so with a model given, one the record says is not
+ * trained yet is refused before any line is sent. voiceId comes only from config. Returns { name, category }.
  */
-export async function checkOwnVoice(client, voiceId) {
+export async function checkOwnVoice(client, voiceId, model = null) {
   if (!voiceId) throw new Error('voice.clone.voiceId is not set: put the id of your cloned voice in video.json (voice.clone.voiceId)')
   const v = await client.voice(voiceId)
   const category = String(v?.category ?? 'unknown')
   if (!OWN.has(category)) {
     const what = category === 'premade' ? `a stock voice (category premade)` : `a voice of category ${category}`
     throw new Error(`voice ${voiceId} is ${what}; yt voice clone uses only the owner's own clone (category cloned or professional)`)
+  }
+  const state = v?.fine_tuning?.state
+  if (model && state && typeof state === 'object' && state[model] !== undefined && state[model] !== 'fine_tuned') {
+    const ready = Object.keys(state).filter((m) => state[m] === 'fine_tuned')
+    throw new Error(`voice ${voiceId} is not trained for ${model} yet (${state[model]}). Ready: ${ready.join(', ') || 'none'}. Wait, or set the model in voice.clone to a ready one`)
   }
   return { name: String(v.name ?? ''), category }
 }

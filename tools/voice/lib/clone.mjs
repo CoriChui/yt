@@ -11,6 +11,7 @@ import path from 'node:path'
 
 import { writeWav } from './assemble.mjs'
 import { checkOwnVoice } from './clone-vendor.mjs'
+import { soundRuns } from '../../audio/lib/clicks.mjs'
 
 const RATE = 48000
 const r3 = (x) => +x.toFixed(3)
@@ -77,6 +78,37 @@ export function trimSilence(x) {
   let b = x.length - 1
   while (b > a && Math.abs(x[b]) <= floor) b--
   return x.subarray(Math.max(0, a - Math.round(0.03 * RATE)), Math.min(x.length, b + Math.round(0.08 * RATE)))
+}
+
+// The service sometimes ends a line with a pop: its last 10 to 30 ms, after a lull of about 0.4 s past the last word
+// (gta6, 2026-11-23: 15 of 58 lines), and it could start one the same way. A burst that short, that far from the speech,
+// is not a word, so it is zeroed. A t or a k released right after the word sits much closer and stays. Sound here is
+// what trimSilence keeps (a peak over -50 dB): a raw pop can peak near -41 dB, under the check's floor for a loud file.
+const FRAME = Math.round(0.01 * RATE)
+function dropEdgeClicks(x, { maxClickSec = 0.12, minLullSec = 0.25 } = {}) {
+  const runs = soundRuns(x, RATE, { peakDb: -50 }).runs.map((r) => [r.a, r.b])
+  const isClick = (r, gap) => (r[1] - r[0]) / 100 <= maxClickSec && gap / 100 >= minLullSec
+  const pad = Math.round(0.03 * RATE)
+  let y = x
+  while (runs.length > 1 && isClick(runs[runs.length - 1], runs[runs.length - 1][0] - runs[runs.length - 2][1])) {
+    const [a] = runs.pop()
+    if (y === x) y = Float32Array.from(x)
+    y.fill(0, Math.max(runs[runs.length - 1][1] * FRAME, a * FRAME - pad))
+  }
+  while (runs.length > 1 && isClick(runs[0], runs[1][0] - runs[0][1])) {
+    const [, b] = runs.shift()
+    if (y === x) y = Float32Array.from(x)
+    y.fill(0, 0, Math.min(runs[0][0] * FRAME, b * FRAME + pad))
+  }
+  return y
+}
+
+/** One read line ready to join: edge clicks dropped, silence trimmed, 10 ms fades in and out so no seam clicks. */
+export function cleanReadLine(x) {
+  const y = Float32Array.from(trimSilence(dropEdgeClicks(x)))
+  const f = Math.min(Math.round(0.01 * RATE), Math.floor(y.length / 2))
+  for (let i = 0; i < f; i++) { const g = i / f; y[i] *= g; y[y.length - 1 - i] *= g }
+  return y
 }
 
 /** Writes bytes to a cache file through a .part file, so a failed call never leaves half a result. */
@@ -182,7 +214,7 @@ export async function runRevoice({ samples, pieces, booth, cfg, voiceId, outDir,
   const toMake = items.filter((it) => !fs.existsSync(it.file))
   const cached = items.length - toMake.length
   if (dryRun) return { toMake: toMake.length, cached, seconds: r3(toMake.reduce((s, it) => s + it.piece.length / RATE, 0)) }
-  if (toMake.length) await checkOwnVoice(client, voiceId)
+  if (toMake.length) await checkOwnVoice(client, voiceId, cfg.revoice.model)
   for (const it of toMake) {
     let bytes
     try {
@@ -232,7 +264,7 @@ export async function runRead({ lines, cfg, voiceId, pron = {}, only = null, out
   const toMake = wanted.filter((it) => !isCached(it))
   const cached = wanted.length - toMake.length
   if (dryRun) return { toMake: toMake.length, cached, chars: toMake.reduce((n, it) => n + it.body.text.length, 0) }
-  if (toMake.length) await checkOwnVoice(client, voiceId)
+  if (toMake.length) await checkOwnVoice(client, voiceId, cfg.read.model)
   for (const it of toMake) {
     let bytes
     try {
@@ -259,7 +291,7 @@ export async function runRead({ lines, cfg, voiceId, pron = {}, only = null, out
   let t = 0
   const gap = new Float32Array(Math.round(gapSec * RATE))
   items.forEach((it, k) => {
-    const x = trimSilence(decode(it.file))
+    const x = cleanReadLine(decode(it.file))
     if (k) { parts.push(gap); t += gap.length }
     side.push({ n: it.line.n, beat: it.line.beat, label: it.line.label, line: it.line.text, file: it.file, start: r3(t / RATE), end: r3((t + x.length) / RATE) })
     parts.push(x)

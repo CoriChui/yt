@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url'
 
 import { loadConfig } from '../../core/lib/project.mjs'
 import { boothLines } from '../lib/booth-lines.mjs'
-import { parseBeats, readItems, runRead, sidecarFor, spokenText } from '../lib/clone.mjs'
+import { cleanReadLine, parseBeats, readItems, runRead, sidecarFor, spokenText } from '../lib/clone.mjs'
 
 const RATE = 48000
 const config = { audio: { lead: 0.25, tail: 0.3 }, timeline: { fps: 30, width: 320, height: 180 } }
@@ -235,4 +235,45 @@ test('read and revoice count as heavy commands while OBS records; a dry run and 
   assert.ok(!heavy('yt voice clone read --dry-run'))
   assert.ok(!heavy('yt voice clone revoice --dry-run'))
   assert.ok(!heavy('yt voice clone mark --write'))
+})
+
+// gta6, 2026-11-23, owner: "there are many outlier noise in the voice tracks". 15 of 57 read lines ended with a 10 to
+// 70 ms click after a lull of about 0.4 s, and it survived the limiter and the loudness fix.
+const SR = 48000
+const tone = (sec, amp = 0.3) => Float32Array.from({ length: Math.round(sec * SR) }, (_, i) => amp * Math.sin(i / 7))
+const join = (...xs) => { const out = new Float32Array(xs.reduce((n, x) => n + x.length, 0)); let o = 0; for (const x of xs) { out.set(x, o); o += x.length } return out }
+const quiet = (sec) => new Float32Array(Math.round(sec * SR))
+
+test('a read line loses a click after its last word, and one before its first word', () => {
+  const speech = tone(1.2)
+  const tail = cleanReadLine(join(quiet(0.05), speech, quiet(0.42), tone(0.03, 0.2), quiet(0.05)))
+  assert.ok(tail.length < (0.05 + 1.2 + 0.2) * SR, `the click is gone (${(tail.length / SR).toFixed(3)} s left)`)
+  assert.ok(tail.length > 1.2 * SR, 'the speech stays')
+  const head = cleanReadLine(join(tone(0.02, 0.2), quiet(0.4), speech, quiet(0.05)))
+  assert.ok(head.length < (1.2 + 0.2) * SR, `the leading click is gone (${(head.length / SR).toFixed(3)} s left)`)
+})
+
+test('a pop in the last samples of the file goes, as the service makes it: 3 ms near -41 dB, nothing after', () => {
+  const pop = quiet(0.01); pop[470] = 0.009; pop[471] = -0.009; pop[472] = 0.009
+  const x = cleanReadLine(join(quiet(0.03), tone(1.2), quiet(0.42), pop))
+  assert.ok(x.length < (1.2 + 0.2) * SR, `kept ${(x.length / SR).toFixed(3)} s`)
+})
+
+test('a short last sound right after the word stays: a t or a k is not a click', () => {
+  const x = cleanReadLine(join(tone(1), quiet(0.08), tone(0.04, 0.2), quiet(0.1)))
+  assert.ok(x.length >= (1 + 0.08 + 0.04) * SR, `kept ${(x.length / SR).toFixed(3)} s`)
+})
+
+test('every read line fades in and out over 10 ms, so a seam never clicks', () => {
+  const x = cleanReadLine(tone(0.5, 0.5).map(() => 0.5))
+  assert.equal(x[0], 0)
+  assert.equal(x[x.length - 1], 0)
+  assert.ok(Math.abs(x[Math.round(0.005 * SR)]) < 0.3, 'still rising 5 ms in')
+  assert.ok(Math.abs(x[Math.round(0.25 * SR)] - 0.5) < 1e-6, 'the middle is untouched')
+})
+
+test('a 3 ms click whose 10 ms RMS is under -50 dB still goes: its peak gives it away', () => {
+  const sparse = new Float32Array(Math.round(0.01 * SR)); sparse[100] = 0.02; sparse[101] = -0.02
+  const x = cleanReadLine(join(tone(1), quiet(0.45), sparse, quiet(0.05)))
+  assert.ok(x.length < (1 + 0.2) * SR, `kept ${(x.length / SR).toFixed(3)} s`)
 })

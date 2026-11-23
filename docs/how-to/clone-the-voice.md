@@ -50,6 +50,14 @@ is cached.
 It writes `<output>/audio/voice-clone.wav`: the lines in script order, the model's own silence trimmed, `voice.assemble.gapSec`
 between lines. `voice-clone.json` next to it says which beat, line and cached file each stretch is.
 
+The service sometimes ends a line with a pop: its last 10 to 70 ms, about 0.4 s after the last word (15 of 58 lines on
+gta6). The reading drops a short sound that far from the speech at either end of a line, then fades each line in and
+out over 10 ms, so the joins don't click. A t or a k right after the word is close to it and stays.
+
+For a voice file made before that, or any other one, `yt audio clicks <voice> [words.json]` lists the clicks left alone
+in the silence (by recording time, under no word in the words file next to it) and fails when there are any. `--fix`
+writes `<stem>.declick.wav` with each one zeroed 30 ms either side. `yt audio transcribe` warns when it hears one.
+
 ## Revoice
 
 ```

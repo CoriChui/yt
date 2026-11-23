@@ -4,6 +4,7 @@
 // yt audio level <file>                            every line within audio.level.toleranceDb of the median line (at most maxDb), ramps in the silence; writes <stem>.level.wav
 // yt audio calibrate <voice> <words.json>          whisper's word starts against the voice's own onsets: the offset to set in audio.wordTiming
 // yt audio loudness <file> [--fix]                 measure against audio.targetLufs / peakDbtp; --fix normalizes
+// yt audio clicks <voice> [words.json] [--fix]     short clicks alone in the silence, under no word; --fix writes <stem>.declick.wav
 // yt audio mixcheck <export.mp4|wav> [--json]     the finished export as a whole: loudness, true peak, range, loudest 3 s, long silences, clipping,
 //                                                  and the cut's music: cues, cues under the voice, subscription tracks and their condition
 // yt audio transcribe <voice> [--glossary file]    words.json, srt and txt from whisper.cpp (audio.model)
@@ -45,6 +46,7 @@ import { formatReport, judge, parseLoudnorm } from './lib/loudness.mjs';
 import { baseStem, locate, locateWords, parsePositions, spanPositions } from './lib/lines.mjs';
 import { fmtDb, gainCurve, levelPlan, spreadDb } from './lib/level.mjs';
 import { RATE, decodeMono, lufsOf } from './lib/pcm.mjs';
+import { findClicks, muteClicks } from './lib/clicks.mjs';
 import { measureOffset, onsetAfterPause, windowLevels } from './lib/onset.mjs';
 import { checkShape, findShapePython, parsePace, runShape, shapePlan, shapedPositions } from './lib/shape.mjs';
 import { writeWav } from '../voice/lib/assemble.mjs';
@@ -72,7 +74,7 @@ import { shotView } from '../roughcut/lib/shot-view.mjs';
 import { ocrCache } from '../roughcut/lib/ocr.mjs';
 import { sampleText } from '../roughcut/verify.mjs';
 
-const USAGE = 'usage: yt audio script [cut.json] | cleanup <in> [--deess] | shape <file> [--tempo X] [--lift Y] [--pace pace.json] | level <file> | calibrate <voice> <words.json> | loudness <file> [--fix] | mixcheck <export> [--json] | transcribe <voice> [--glossary file] | script-check <words.json> [script.txt] | retime <words.json> [cut.json] [--write] | tighten [cut.json] [--write] | captions [words.json] [cut.json] | picture [cut.json] [--draft] | times [cut.json] [--draft] | sfx list|check [cut.json]|index|inbox|find <words...> [--limit N]|apply [cut.json] [--write]|studio [cut.json] [--port N] | music add|inbox|index|find|spots [cut.json] [--json]|apply [cut.json] [--write]|stems <id> [--from <bundle>] [--keep a,b]|extend <id> --sec S';
+const USAGE = 'usage: yt audio script [cut.json] | cleanup <in> [--deess] | shape <file> [--tempo X] [--lift Y] [--pace pace.json] | level <file> | calibrate <voice> <words.json> | loudness <file> [--fix] | clicks <voice> [words.json] [--fix] | mixcheck <export> [--json] | transcribe <voice> [--glossary file] | script-check <words.json> [script.txt] | retime <words.json> [cut.json] [--write] | tighten [cut.json] [--write] | captions [words.json] [cut.json] | picture [cut.json] [--draft] | times [cut.json] [--draft] | sfx list|check [cut.json]|index|inbox|find <words...> [--limit N]|apply [cut.json] [--write]|studio [cut.json] [--port N] | music add|inbox|index|find|spots [cut.json] [--json]|apply [cut.json] [--write]|stems <id> [--from <bundle>] [--keep a,b]|extend <id> --sec S';
 
 function fail(msg) {
   console.error(`yt audio: ${msg}`);
@@ -202,6 +204,34 @@ function loudness(ctx, argv) {
   process.exitCode = v2.pass ? 0 : 1;
 }
 
+// gta6, 2026-11-23, owner: "there are many outlier noise in the voice tracks, find all of them and remove". The words
+// file next to the voice (<stem>.words.json) is used when none is named, so a sound under a word is never taken.
+function clicks(ctx, argv) {
+  const { pos, opt } = parseArgs(argv, { fix: 'bool' });
+  if (pos.length < 1 || pos.length > 2) fail('usage: yt audio clicks <voice> [words.json] [--fix]');
+  const src = recording(ctx, pos[0]);
+  const sibling = path.join(path.dirname(src), `${stem(src)}.words.json`);
+  const wordsFile = pos[1] ? input(ctx, pos[1]) : fs.existsSync(sibling) ? sibling : null;
+  const words = wordsFile ? readWords(wordsFile) : null;
+  const x = decodeMono(src);
+  const found = findClicks(x, RATE, words);
+  if (!words) console.log('no words file: every short sound alone in the silence is listed, a short word too');
+  if (!found.length) {
+    console.log(`no clicks in ${src}`);
+    return;
+  }
+  console.log(`${found.length} click${found.length === 1 ? '' : 's'} in ${path.basename(src)}:`);
+  for (const c of found) console.log(`  at recording ${c.start.toFixed(2)} s, ${Math.round((c.end - c.start) * 1000)} ms, peak ${c.peakDb} dB`);
+  if (!opt.fix) {
+    console.log(`fix: yt audio clicks ${pos[0]}${pos[1] ? ` ${pos[1]}` : ''} --fix`);
+    process.exitCode = 1;
+    return;
+  }
+  const out = output(ctx, `${stem(src)}.declick.wav`, src);
+  writeWav(out, muteClicks(x, RATE, found));
+  console.log(`wrote ${out}: each click zeroed 30 ms either side. Transcribe it again before you time the cut to it.`);
+}
+
 function mixcheck(ctx, argv) {
   const { pos, opt } = parseArgs(argv, { json: 'bool' });
   if (pos.length !== 1) fail('usage: yt audio mixcheck <export.mp4|wav> [--json]');
@@ -287,6 +317,8 @@ function transcribe(ctx, argv) {
     writeSource(files.words, src);
     console.log(`${words.length} words, ${cues.length} captions, ${words[words.length - 1].end.toFixed(1)} s of recording`);
     console.log(`wrote ${files.words} (and .srt, .txt, and ${path.basename(sourceFile(files.words))}: which recording it is)`);
+    const found = findClicks(decodeMono(src), RATE, words);
+    if (found.length) console.log(`warning: ${found.length} click${found.length === 1 ? '' : 's'} alone in the silence (first at recording ${found[0].start.toFixed(2)} s). See them: yt audio clicks ${pos[0]}`);
     if (dtwOn(ctx.config.audio) && !wt.calibrated) console.log(`word times use DTW with an offset of ${wt.offsetSec ?? 0} s, a guess from a synthetic voice. Calibrate it on your own voice: see "Calibrate the word times" in docs/how-to/time-the-voice.md`);
     if (terms.length) {
       const g = checkGlossary(terms, words);
@@ -855,7 +887,7 @@ async function times(ctx, argv) {
   console.log(`yt audio times: ${words} word time(s) for ${Object.keys(shots).length} shot(s)${v.kind === 'draft' ? ' (draft voice, not a recording)' : ''}, wrote ${out}`);
 }
 
-const COMMANDS = { shape, level, calibrate, tighten, times, sfx: (ctx, argv) => sfx(ctx, argv, { fail, readCutFile, voiceFile }), music: (ctx, argv) => music(ctx, argv, { fail, readCutFile }), picture, script, retime, captions, cleanup, loudness, mixcheck, transcribe, 'script-check': scriptCheck };
+const COMMANDS = { shape, level, calibrate, tighten, times, sfx: (ctx, argv) => sfx(ctx, argv, { fail, readCutFile, voiceFile }), music: (ctx, argv) => music(ctx, argv, { fail, readCutFile }), picture, script, retime, captions, cleanup, loudness, clicks, mixcheck, transcribe, 'script-check': scriptCheck };
 
 const [cmd, ...rest] = process.argv.slice(2);
 if (!Object.hasOwn(COMMANDS, cmd ?? '')) {

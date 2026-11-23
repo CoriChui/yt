@@ -112,3 +112,16 @@ test('checkOwnVoice: a cloned voice passes; a stock voice and other kinds are re
   await assert.rejects(checkOwnVoice(replyWith('generated'), 'v'), /category generated.*only the owner's own clone/)
   await assert.rejects(checkOwnVoice(replyWith('cloned'), null), /voice\.clone\.voiceId is not set/)
 })
+
+test('checkOwnVoice: a professional voice is trained per model, so a model it is not trained for yet is refused before any line is read', async () => {
+  const replyWith = (state) => vendorClient({ keychain: { service: 's', account: null }, secret: () => FAKE, fetch: stubFetch(() => ({ status: 200, body: JSON.stringify({ voice_id: 'v', name: 'Owner', category: 'professional', fine_tuning: { state } }) })).fetch })
+  const ready = { eleven_multilingual_v2: 'fine_tuned', eleven_v4: 'fine_tuned' }
+  assert.deepEqual(await checkOwnVoice(replyWith(ready), 'v', 'eleven_v4'), { name: 'Owner', category: 'professional' })
+  await assert.rejects(checkOwnVoice(replyWith({ eleven_multilingual_v2: 'fine_tuned', eleven_v4: 'fine_tuning' }), 'v', 'eleven_v4'),
+    /voice v is not trained for eleven_v4 yet \(fine_tuning\)\. Ready: eleven_multilingual_v2\. Wait, or set the model in voice\.clone to a ready one/)
+  await assert.rejects(checkOwnVoice(replyWith({ eleven_v4: 'failed' }), 'v', 'eleven_v4'), /not trained for eleven_v4 yet \(failed\)\. Ready: none\./)
+  // a model with no entry, no model named, or a record with no training state: nothing to go on, so it passes
+  assert.equal((await checkOwnVoice(replyWith(ready), 'v', 'eleven_flash_v2_5')).category, 'professional')
+  assert.equal((await checkOwnVoice(replyWith({ eleven_v4: 'queued' }), 'v')).category, 'professional')
+  assert.equal((await checkOwnVoice(replyWith(undefined), 'v', 'eleven_v4')).category, 'professional')
+})
