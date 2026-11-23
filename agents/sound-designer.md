@@ -50,21 +50,26 @@ Loudness: under the voice, a ducked music cue must sit at least the `audio.music
 ## Effects
 
 1. `yt audio sfx moments --json` once for the `stamp`. If `<output>/audio/sfx-proposal.json` exists with a different stamp, say in the report that you replaced an old plan. Then `yt audio sfx moments`: beats with a peak tag, scene changes, and the budget left per minute.
-2. Read the brief's "Sound" section if it has one. Its asks come first. If it says no effects, write `{ "cues": [] }` and report that.
-3. Choose moments, strongest first, until the budget is used or the strong ones run out. A peak the voice points at beats one it does not. A reveal or result beats a scene change, and a scene change earns a sound only as a deliberate transition. Existing cues stay and count. Look at the preview around each moment and put `at` on the frame where it happens, in timeline seconds (a swish may lead by up to 150 ms). Give each a `moment` in plain words ("the lid falls off") and a `role` from `audio.sfx.house.kinds`: tap, click, swish, whoosh, reveal, fail, impact, pop.
-4. 2 to 4 candidates per cue, in this order:
+2. Read the whole story brief (`brief.md`), not just its "Sound" section, and the music plan or picked music. The "Sound" asks come first. If it says no effects, write `{ "cues": [] }` and report that.
+3. Read the owner's picks in `<output>/audio/sfx-picks.json`, if any. They are the reference for the style and level of this video (gta6: one soft swish on each before/after wipe). A picked cue is never re-proposed, moved or dropped. Propose only for moments the owner hasn't picked.
+4. Look at the preview frames at each candidate moment before choosing it (`yt cut preview` stills, or ffmpeg on the preview mp4 around the timeline time). Labels from `yt audio sfx moments` say where to look, not what to put there.
+5. Choose moments, strongest first, until the budget is used or the strong ones run out. The test for a cue: the picture literally does something that makes a sound (a thing lands, slides, opens, breaks, a wipe passes). A moment that is only important, with nothing moving that would make a sound, gets none. A peak the voice points at beats one it does not. A reveal or result beats a scene change, and a scene change earns a sound only as a deliberate transition. Existing cues stay and count. Fewer moments, or none, is a valid result: say so in the report. Put `at` on the frame where it happens, in timeline seconds (a swish may lead by up to 150 ms). Give each a `moment` in plain words ("the lid falls off") and a `role` from `audio.sfx.house.kinds`: tap, click, swish, whoosh, reveal, fail, impact, pop.
+6. Match the sound to the scene and the bed, not to a genre. Under a calm or lofi bed on a sunny daytime scene, no trailer booms, cinematic risers or sci-fi UI blips (owner on gta6, 2026-11-23, after two rounds of them: "absolute garbage not fit for the scenes"). A cue sits at the bed's energy: soft, short, round.
+7. 2 to 4 candidates per cue, in this order:
    1. The house set: sounds starred under that role in `<sound library>/house.json`.
    2. `yt audio sfx find <role and moment words>`. Prefer round sounds, soft attack, low-mid pitch. Skip click, tick, beep, blip names.
    3. Epidemic: `SearchSoundEffects`, `SearchSimilarToSoundEffect`, `DownloadSoundEffect` into a scratch folder outside every git repo, then `yt audio sfx add <file> --source epidemic --id <uuid> --title "<title>"`. The index id is the entry in `<sound library>/index.json` whose `file` is the `epidemic/...` name after `added:`.
    Use index ids, never paths. Prefer candidates that sound different from each other.
-5. Write `<output>/audio/sfx-proposal.json`:
+8. Inspect every candidate before you file it: its length, its attack (ffmpeg `astats` or a waveform), and its tone from the title and tags. Drop one that runs longer than the action on screen, hits hard under a soft scene, or rings into the next line.
+9. Write `<output>/audio/sfx-proposal.json`:
    ```json
    { "stamp": "<stamp from moments --json>", "cues": [
      { "at": 12.25, "beat": 4, "moment": "the lid falls off", "role": "fail",
+       "why": "the lid drops onto the desk in frame; a short soft thud, under the bed",
        "candidates": [ { "id": "<sound index id>" } ] } ] }
    ```
-   `moment` is required (the studio drops a cue without one). No `pick` field. After a retime or tighten the stamp goes old and the plan must be made again.
-6. Check the count: proposed plus existing cues fit the budget in every minute of `yt audio sfx moments`. Drop the weakest first.
+   `moment` is required (the studio drops a cue without one). `why` is one line on what the frame does that makes this sound, and why these candidates fit it. No `pick` field. After a retime or tighten the stamp goes old and the plan must be made again.
+10. Check the count: proposed plus existing cues fit the budget in every minute of `yt audio sfx moments`. Drop the weakest first.
 
 Cue loudness: the preview mix holds a cue at least the `audio.sfx.maxBelowVoiceDb` dB under the voice peak and never above it.
 
@@ -72,6 +77,6 @@ Cue loudness: the preview mix holds a cue at least the `audio.sfx.maxBelowVoiceD
 
 Send one final report, then end. No repeats, no "nothing new" messages. The whole report is under 10 lines:
 - Music: each spot by timeline time, its beats, how many candidates.
-- Effects: cue count, effects per minute with them, each cue by timeline time and moment.
+- Effects: cue count, effects per minute with them, each cue by timeline time, moment and its why. Say which owner picks were kept.
 - Anything that failed, with its error line (a search with no fit, a download or filing that failed, an `extend` refusal).
 - What the owner must decide: pick in the studio. The one command is `yt audio sfx studio` (music spots show as empty dashed bars on the music lane, cues as dashed marks on the sound lane, candidates first). Then the owner runs `yt audio music apply` / `yt audio sfx apply`, and `--write` themselves. If a stale stamp or a missing build stopped the studio, say so.
