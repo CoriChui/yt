@@ -48,7 +48,7 @@ settings, so a second run sends nothing. `--beats` makes only those beats' lines
 is cached. With a saved reading in the same voice (`voice-clone.json`), `--beats 20` edits it: a line you name is made again only
 if its text changed (or it has no take), every other line keeps the take it has (its neighbours are not re-read, whatever they now
 say), and the new line is spliced in with the later lines shifted. The reading and `voice-clone.json` are written at once, so a
-one-line edit costs one line. A line you did not name keeps its old text in the sidecar even if the cut's text changed.
+one-line edit costs one line. A line you did not name keeps its old text in the sidecar even if the cut's text changed. Kept lines are cut from the saved `voice-clone.wav` itself (by the exact sample positions the sidecar records), so they stay as they are; the new line gets the usual 10 ms edge fades. The sidecar gets a `splice` note naming the beats made.
 
 It writes `<output>/audio/voice-clone.wav`: the lines in script order, the model's own silence trimmed, `voice.assemble.gapSec`
 between lines. `voice-clone.json` next to it says which beat, line and cached file each stretch is.

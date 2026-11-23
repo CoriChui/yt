@@ -48,6 +48,7 @@ function toneWav(sec) {
 /** The decoder stub: a 16-bit mono WAV file to float samples. */
 const decode = (file) => {
   const b = fs.readFileSync(file)
+  if (b.readUInt16LE(34) === 24) return Float32Array.from({ length: (b.length - 44) / 3 }, (_, i) => b.readIntLE(44 + i * 3, 3) / 8388607)
   const n = (b.length - 44) / 2
   return Float32Array.from({ length: n }, (_, i) => b.readInt16LE(44 + i * 2) / 32767)
 }
@@ -282,6 +283,9 @@ test('runRead --beats on a saved reading: a one-line edit makes one line, the ne
   const { cfg: c, outDir } = setup()
   await runRead({ lines, cfg: c, voiceId: 'v1', pron: {}, outDir, client: stubClient().client, decode, gapSec: 0.6 })
   const before = JSON.parse(fs.readFileSync(path.join(outDir, 'voice-clone.json'), 'utf8'))
+  before.wavCopy = path.join(outDir, 'before.wav')
+  fs.copyFileSync(path.join(outDir, 'voice-clone.wav'), before.wavCopy)
+  const decode2 = decode
   const edited = lines.map((l) => (l.beat === 3 ? { ...l, text: 'A longer second line.' } : l))
   const long = { calls: [], client: null }
   long.client = {
@@ -308,6 +312,12 @@ test('runRead --beats on a saved reading: a one-line edit makes one line, the ne
   assert.equal(after.sec, after.lines[2].end)
   const wav = fs.readFileSync(path.join(outDir, 'voice-clone.wav'))
   assert.ok(Math.abs((wav.length - 44) / 3 / RATE - after.sec) < 0.002)
+  assert.deepEqual(after.splice, { beats: [3] })
+  // kept lines are cut from the saved reading itself: the last line's samples are the same before and after, just later
+  const oldWav = decode2(before.wavCopy)
+  const newWav = decode2(path.join(outDir, 'voice-clone.wav'))
+  const seg = (w, l) => w.subarray(l.samples[0], l.samples[1])
+  assert.deepEqual(Array.from(seg(newWav, after.lines[2]).slice(0, 2000)), Array.from(seg(oldWav, before.lines[2]).slice(0, 2000)))
   // the same edit again costs nothing
   const again = await runRead({ lines: edited, cfg: c, voiceId: 'v1', pron: {}, outDir, client: long.client, decode, only: new Set([3]), gapSec: 0.6 })
   assert.equal(again.made, 0)
