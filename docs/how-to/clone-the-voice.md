@@ -17,11 +17,17 @@ episode 1's item, looked up by service only while the account is null). It is re
 written. If it is missing, the tool prints the one `security add-generic-password` command to run; type the key yourself
 when it asks.
 
-Put the id of your cloned voice in `video.json`:
+Put the id of your cloned voice in the channel's `config.json` (`channels/<id>/config.json`), so every video on the
+channel reads with it, or in one video's `video.json`:
 
 ```json
 { "voice": { "clone": { "voiceId": "<your clone's id>" } } }
 ```
+
+A video's own value wins over the channel's; `"voiceId": null` there switches the channel's voice off for that video.
+Agent Devlog sets the owner's professional voice on `eleven_v4` at stability 0.5, similarity 0.85, style 0 (owner,
+2026-11-23). On a trained professional voice the v4 sliders barely change the read, so pick by ear on a few lines and
+don't spend long on them. The older models read lower and flatter with that voice.
 
 It comes only from config, never from a flag. Before the first call the tool reads the voice's record and refuses
 anything but a clone (category `cloned` or `professional`); a stock voice is refused.

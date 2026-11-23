@@ -1,11 +1,13 @@
 // The voice clone's vendor client with a stubbed fetch and a stubbed Keychain: no network, no real key.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { readFileSync } from 'node:fs'
 
 import { loadConfig } from '../../core/lib/project.mjs'
 import { checkOwnVoice, cloneConfig, keyMissingMessage, vendorClient } from '../lib/clone-vendor.mjs'
 
 const { config } = loadConfig(null)
+const defaults = JSON.parse(readFileSync(new URL('../../../config/defaults.json', import.meta.url), 'utf8'))
 const FAKE = 'stub-key-0000'
 
 /** A fetch stub: replies come from `reply(url, init)`; every call is kept. */
@@ -30,10 +32,10 @@ function stubFetch(reply) {
 test('cloneConfig: the defaults from the spec, the cache expanded', () => {
   const c = cloneConfig(config)
   assert.equal(c.vendor, 'elevenlabs')
-  assert.equal(c.voiceId, null)
+  assert.equal(defaults.voice.clone.voiceId, null, 'the foundation default names no voice')
   assert.deepEqual(c.keychain, { service: 'elevenlabs-api-key', account: null })
   assert.equal(c.read.model, 'eleven_v4')
-  assert.deepEqual(c.read.settings, { stability: 0.45, similarity_boost: 0.8, style: 0.3, use_speaker_boost: true })
+  assert.deepEqual(defaults.voice.clone.read.settings, { stability: 0.45, similarity_boost: 0.8, style: 0.3, use_speaker_boost: true })
   assert.equal(c.revoice.model, 'eleven_multilingual_sts_v2')
   assert.deepEqual(c.revoice.settings, { stability: 0.65, similarity_boost: 0.55, style: 0, use_speaker_boost: false })
   assert.equal(c.revoice.maxGainDb, 12)
@@ -43,6 +45,13 @@ test('cloneConfig: the defaults from the spec, the cache expanded', () => {
   assert.ok(!c.cache.startsWith('~'))
   assert.match(c.cache, /Library\/Caches\/yt\/voice\/clone$/)
   for (const k of ['vendor', 'voiceId', 'keychain', 'read', 'revoice', 'cache', 'format']) assert.ok(config.voice.clone.why[k], `why.${k}`)
+})
+
+test('the agent-devlog channel gives its videos the owner\'s professional voice on v4 (owner, 2026-11-23: "use this voice")', () => {
+  const c = cloneConfig(config)
+  assert.equal(c.voiceId, '0NqsNF4249vmfvET4hi3')
+  assert.equal(c.read.model, 'eleven_v4')
+  assert.deepEqual(c.read.settings, { stability: 0.5, similarity_boost: 0.85, style: 0, use_speaker_boost: true })
 })
 
 test('no key: one line naming service and account and the command, with no value in it', () => {

@@ -212,7 +212,7 @@ test('the CLI: --dry-run counts with no key and no network; no voiceId names the
   const video = (clone) => fs.writeFileSync(path.join(root, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'p1' }, paths: { output: path.join(dir, 'out') }, voice: { clone } }))
   fs.writeFileSync(path.join(root, 'cut.json'), JSON.stringify(cut))
   const run = (...a) => spawnSync(process.execPath, [yt, 'voice', 'clone', ...a], { cwd: root, encoding: 'utf8', env: { ...process.env, YT_PROJECT: '' } })
-  video({ cache: path.join(dir, 'cache') })
+  video({ voiceId: null, cache: path.join(dir, 'cache') }) // null: the channel's voice is switched off for this video
   const none = run('read', '--dry-run')
   assert.equal(none.status, 1)
   assert.match(none.stderr, /voice\.clone\.voiceId is not set/)

@@ -77,5 +77,23 @@
       "sponsorPhrases": "same bakeoff: a sponsor mention in the first 20 s is a warning",
       "bannedPhrases": "stock lines forum complaints name as the sound of an AI-written script; a warning after the opening, kept only on purpose"
     }
+  },
+  "voice": {
+    "clone": {
+      "voiceId": "0NqsNF4249vmfvET4hi3",
+      "read": {
+        "model": "eleven_v4",
+        "settings": {
+          "stability": 0.5,
+          "similarity_boost": 0.85,
+          "style": 0,
+          "use_speaker_boost": true
+        }
+      },
+      "why": {
+        "voiceId": "owner 2026-11-23, gta6-style-city: \"I generated a professional voice\", then \"use this voice\" and \"add this voice configuration to the shared configuration\". The owner's professional voice clone (category professional), trained on eleven_v4. Every video on the channel reads with it unless its video.json says otherwise",
+        "settings": "picked by ear from a 5-line test: v4 at stability 0/0.5/1 and style 0/1, against multilingual v2, turbo 2.5 and flash 2.5. On v4 the sliders barely changed the read (pitch spread 10.7 to 12.4 semitones); the older models read lower and flatter (6 to 7 semitones). Style 0 keeps a long script even"
+      }
+    }
   }
 }
