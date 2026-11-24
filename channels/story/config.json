@@ -59,5 +59,79 @@
         "capsAllow": "story channel: build-video evidence, not yet researched for this channel (spec 2026-11-18)"
       }
     }
+  },
+  "look": {
+    "motion": {
+      "colors": {
+        "bg": "#F7F5EF",
+        "panel": "#EFECE4",
+        "line": "#D9D5CB",
+        "ink": "#252525",
+        "dim": "#A6A6A6",
+        "match": "#252525",
+        "fail": "#252525",
+        "accent": "#F45B32"
+      },
+      "highlight": {
+        "fail": "#252525",
+        "point": "#252525",
+        "pass": "#252525",
+        "quote": "#252525",
+        "number": "#252525"
+      },
+      "stage": "#F7F5EF",
+      "light": null,
+      "glow": null,
+      "shadow": null,
+      "backdrop": {
+        "centre": "#F7F5EF",
+        "edge": "#F7F5EF"
+      },
+      "font": "Inter, -apple-system, 'Helvetica Neue', Arial, sans-serif",
+      "mono": "'JetBrains Mono', Menlo, monospace",
+      "paper": {
+        "sheet": "#F7F5EF",
+        "ink": "#252525",
+        "graphite": "#A6A6A6",
+        "rule": "#D9D5CB"
+      },
+      "hf": {
+        "colors": {
+          "bg": "#F7F5EF",
+          "panel": "#EFECE4",
+          "line": "#D9D5CB",
+          "ink": "#252525",
+          "dim": "#A6A6A6",
+          "match": "#252525",
+          "fail": "#252525",
+          "accent": "#F45B32",
+          "panelHi": "#E8E4DA",
+          "muted": "#A6A6A6"
+        },
+        "highlight": {
+          "fail": "#252525",
+          "point": "#252525",
+          "pass": "#252525",
+          "quote": "#252525",
+          "number": "#252525"
+        },
+        "font": "Inter, -apple-system, 'Helvetica Neue', Arial, sans-serif",
+        "mono": "'JetBrains Mono', Menlo, monospace",
+        "onStage": "#252525",
+        "number": "#252525",
+        "owner": "#252525",
+        "light": null,
+        "glow": null,
+        "shadow": null,
+        "grain": 0,
+        "dimRest": false,
+        "backdrop": {
+          "centre": "#F7F5EF",
+          "edge": "#F7F5EF"
+        },
+        "why": "story channel (owner's Dot brief, 2026-11-25): one orange Dot in a black-and-white world of ink on paper. Laid over look.motion for kit shots, so the dark 06 stage never applies here"
+      },
+      "why": "story channel (owner's Dot brief, 2026-11-25): paper #F7F5EF, ink #252525, grey #A6A6A6; Dot's orange #F45B32 is the accent and nowhere else (spec workspace/features/dot-rig/spec.md)"
+    }
   }
 }

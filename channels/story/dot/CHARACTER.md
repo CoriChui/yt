@@ -33,9 +33,14 @@ In HyperFrames scene code these come from the channel's look file, never as lite
 - Ink stroke about 5 px at the canonical size, round caps and joins.
 - A wobble filter (`feTurbulence` + `feDisplacementMap`, scale about 5) gives the hand-drawn line. Changing its seed every few frames gives line boil.
 
-## Expressions drawn so far
+## Approved shapes
 
-Neutral, sceptical, shocked, eye roll, exhausted, awkward smile. They were drawn before the collar, diamond tie and wide stance were added (see `explorations/eyes-compare.png`), so redraw them on the canonical Dot when the rig is built.
+Approved by the owner on 2026-11-25, on the final Dot (collar, diamond tie, mug with a handle, wide stance):
+
+- `sheets/expressions.png`: neutral, sceptical, shocked (mug in the air), eye roll, exhausted (mug hanging low), awkward smile.
+- `sheets/moves.png`: sip (mug at the mouth, eyes half shut); walk in three poses (heel down, passing with the body up and a knee lifted, the other foot); melt at half (sagging, dripping) and full (a puddle with eyes, the tie lying in it, the mug left standing); mouths for talking: closed, small, wide.
+
+The SVG next to each PNG is the source. A shape not on these sheets is drawn on a new sheet and approved before the rig uses it.
 
 ## Why this Dot
 
