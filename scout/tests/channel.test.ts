@@ -204,8 +204,9 @@ describe('what each channel reads', () => {
   it('loadSources reads the active channel own sources.yaml', () => {
     setActiveChannel(resolveChannel(['--channel', 'story'], {}, REAL_ROOT));
     const s = loadSources();
-    expect(s.discoveryQueries).toEqual([]);
-    expect(s.subreddits).toEqual([]);
+    expect(s.discoveryQueries).toContain('jobs ai will replace');
+    expect(s.discoveryQueries).not.toContain('AI builds a game');
+    expect(s.subreddits).toContain('Futurology');
     expect(JSON.stringify(s)).not.toMatch(/not decided/i);
     expect(loadChannels()).toEqual([]);
     expect(loadEvents().events).toEqual([]);

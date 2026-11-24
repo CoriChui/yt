@@ -28,6 +28,9 @@ import { collectSuggestions } from '../src/hooks/suggest.js';
 import { collectAll } from '../src/collect.js';
 import { syncOwnUploads } from '../src/yt/own.js';
 import { syncOwnAnalytics } from '../src/yt/analytics.js';
+import { collectHn } from '../src/hooks/hn.js';
+import { collectGithub } from '../src/hooks/github.js';
+import { loadSources } from '../src/config.js';
 
 const NOW = new Date('2026-11-06T00:00:00Z'); // 05:00 local, before discovery hours
 let db: Db;
@@ -72,5 +75,17 @@ describe('collectAll', () => {
     const res = await collectAll(NOW);
     expect(res.find((r) => r.name === 'suggest')).toEqual({ name: 'suggest', ok: false, error: '429' });
     expect(res.find((r) => r.name === 'comments')?.ok).toBe(true);
+  });
+
+  it('skips the collectors the channel turned off and records no run for them', async () => {
+    vi.mocked(collectHn).mockClear();
+    vi.mocked(collectGithub).mockClear();
+    const sources = { ...loadSources('tests/fixtures/sources.yaml'), collectorsOff: ['hn', 'github'] };
+    const res = await collectAll(NOW, sources);
+    expect(collectHn).not.toHaveBeenCalled();
+    expect(collectGithub).not.toHaveBeenCalled();
+    expect(res.map((r) => r.name)).not.toEqual(expect.arrayContaining(['hn']));
+    expect(res.map((r) => r.name)).not.toContain('github');
+    expect(res.map((r) => r.name)).toContain('watchlist');
   });
 });

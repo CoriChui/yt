@@ -1,4 +1,4 @@
-import { config } from './config.js';
+import { config, loadSources, type Sources } from './config.js';
 import { getState, setState } from './db.js';
 import { localHourMinute } from './time.js';
 import { collectWatchlist } from './yt/watchlist.js';
@@ -48,11 +48,11 @@ async function settle(name: string, fn: (note: (n: string) => void) => Promise<u
 }
 
 /**
- * Every collector, shared by the scheduled pass and the session scout. Comments run after the others so they
+ * Every collector, shared by the scheduled pass and the session scout, minus the ones the channel turns off (collectorsOff). Comments run after the others so they
  * read the outliers this pass just refreshed; analytics last, after own uploads are synced. Never throws; each result is recorded in `runs`.
  */
-export async function collectAll(now: Date): Promise<CollectResult[]> {
-  const collectors: Array<[string, (note: (n: string) => void) => Promise<unknown>]> = [
+export async function collectAll(now: Date, sources: Sources = loadSources()): Promise<CollectResult[]> {
+  const all: Array<[string, (note: (n: string) => void) => Promise<unknown>]> = [
     ['watchlist', () => collectWatchlist(now)],
     ['hn', () => collectHn(undefined, now)],
     ['reddit', (note) => collectReddit(undefined, { now, onNote: note })],
@@ -65,6 +65,8 @@ export async function collectAll(now: Date): Promise<CollectResult[]> {
     ['own', () => syncOwnUploads()],
     ['suggest', () => collectSuggestions(now)],
   ];
+  const off = new Set(sources.collectorsOff ?? []);
+  const collectors = all.filter(([name]) => !off.has(name));
   if (discoveryDue(now)) {
     collectors.push(['discovery', () => collectDiscovery(now)]);
     setState('last_discovery', now.toISOString());

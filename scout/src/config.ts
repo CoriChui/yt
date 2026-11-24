@@ -158,6 +158,8 @@ export interface Sources {
   discoveryQueries: string[];
   /** The YouTube sweep's broad searches (`yt scout sweep`), each run for this week and this month. */
   sweepQueries: string[];
+  /** Collectors this channel turns off (`collectorsOff` in sources.yaml), so a channel off the tech lane gets no HN or GitHub signals. */
+  collectorsOff?: string[];
   subreddits: string[];
   feeds: Feed[];
   hnMinPoints: number;
@@ -192,9 +194,23 @@ function loadWikipedia(raw: unknown): WikipediaConfig | undefined {
   };
 }
 
+/** The collectors a channel may turn off. The YouTube ones (watchlist, discovery, own, comments, analytics) always run. */
+export const OPTIONAL_COLLECTORS = ['hn', 'reddit', 'github', 'releases', 'huggingface', 'games', 'events', 'wikipedia', 'suggest'];
+
+function loadCollectorsOff(raw: unknown, path: string): string[] {
+  const names = ((raw as unknown[]) ?? []).map(String);
+  for (const n of names) {
+    if (!OPTIONAL_COLLECTORS.includes(n)) {
+      throw new Error(`${path}: collectorsOff: "${n}" is not a collector that can be turned off (one of ${OPTIONAL_COLLECTORS.join(', ')})`);
+    }
+  }
+  return names;
+}
+
 export function loadSources(path = configFile('sources')): Sources {
   const y = readYaml(path);
   return {
+    collectorsOff: loadCollectorsOff(y.collectorsOff, path),
     discoveryQueries: (y.discoveryQueries as string[]) ?? [],
     sweepQueries: ((y.sweepQueries as unknown[]) ?? []).map(String).filter((q) => q.trim() !== ''),
     subreddits: (y.subreddits as string[]) ?? [],

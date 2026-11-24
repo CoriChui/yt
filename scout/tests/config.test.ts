@@ -42,6 +42,18 @@ describe('yaml config', () => {
     expect(loadSources('tests/fixtures/sources-sweep.yaml').sweepQueries).toEqual(['i made a game in', 'for 24 hours']);
   });
 
+  it('loadSources reads collectorsOff, [] when absent, and refuses a name it does not know', () => {
+    expect(loadSources('tests/fixtures/sources.yaml').collectorsOff).toEqual([]);
+    expect(loadSources('tests/fixtures/sources-off.yaml').collectorsOff).toEqual(['hn', 'github']);
+    expect(() => loadSources('tests/fixtures/sources-off-bad.yaml')).toThrow(/collectorsOff: "hackernews" is not a collector that can be turned off/);
+  });
+
+  it('the story channel turns off the tech and game collectors', () => {
+    const off = loadSources('../channels/story/scout/sources.yaml').collectorsOff;
+    expect(off).toEqual(expect.arrayContaining(['hn', 'github', 'releases', 'huggingface', 'games']));
+    expect(loadSources('../channels/agent-devlog/scout/sources.yaml').collectorsOff).toEqual([]);
+  });
+
   it('agent-devlog sweep searches are broad', () => {
     const q = loadSources('../channels/agent-devlog/scout/sources.yaml').sweepQueries;
     expect(q.length).toBeGreaterThanOrEqual(25);

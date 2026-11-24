@@ -1,0 +1,4 @@
+discoveryQueries: []
+collectorsOff:
+  - hn
+  - github

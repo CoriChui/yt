@@ -43,3 +43,12 @@ subreddits:
   - cscareerquestions
 
 feeds: []
+
+# Collectors turned off for this channel: Hacker News, GitHub trending, lab releases, Hugging Face and the game
+# charts are tech and game signals, off this channel's lane. They also fed the rotating discovery searches.
+collectorsOff:
+  - hn
+  - github
+  - releases
+  - huggingface
+  - games

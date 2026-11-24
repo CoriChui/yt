@@ -69,6 +69,8 @@ It is a range, not a promise. Search results favour videos that did well, so the
 
 It runs every search in `sweepQueries` (in `channels/<id>/scout/sources.yaml`) twice: first for this month's uploads, then for this week's, both sorted by views. Month alone tends to return bigger channels; the week adds the fresh small ones. The two run one after the other, so the week reuses the channels the month already fetched. While a sweep runs, a second one refuses to start (`a sweep is running since <time>`), with `--fresh` too. A sweep that started over 3 hours ago and never finished counts as failed and no longer blocks. The list is broad on purpose (games, making things, hacks, experiments, challenges, AI builds). Edit it freely.
 
+A channel off the tech lane can turn collectors off with `collectorsOff` in the same `sources.yaml`. The story channel turns off `hn`, `github`, `releases`, `huggingface` and `games`, so its pack shows no Hacker News, GitHub or game-chart signals, and those titles no longer feed its rotating discovery searches. The names that can go in the list are `OPTIONAL_COLLECTORS` in `scout/src/config.ts`. Any other name stops the scout with a message that lists them. The YouTube collectors always run.
+
 Each hit is scored the way the outlier finder scores any video: its views over its channel's usual views. The hit itself is left out of its own channel's baseline, so one big video does not pull its channel's usual views up. A hit is kept as a breakout only when all of these hold (the `sweep` block in `idea.yaml`, with its reason):
 
 - uploaded in the last 30 days (`maxAgeDays`), the same span as the month search;
