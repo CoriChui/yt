@@ -108,8 +108,8 @@ export function analyzeCut(raw, { config, file, root }) {
   const readText = {}
   beats.forEach((b, i) => {
     const n = i + 1
-    shownText[n] = `${shotText(shots, n)} ${ocr[n] ?? ''}`
-    readText[n] = beatReadText(b, n, shots)
+    shownText[n] = `${shotText(shots, n, { beats, media: raw.media })} ${ocr[n] ?? ''}`
+    readText[n] = beatReadText(b, n, shots, { beats, media: raw.media })
   })
   // free take: the trimmed transcript is the voice, read by picture time, and the checks only warn (voice.mode "free")
   const freeMap = isFree(config) ? readFreeMap(config) : null

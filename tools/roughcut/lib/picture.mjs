@@ -36,7 +36,7 @@ export function linePicture(cut, { config, ocrByBeat = null, shots = [], portrai
       return
     }
     const source = vertical ? [] : [...strings(b.verify), ...strings(b.fx?.target)]
-    const shown = [...strings(b.numbersShown), ...source, shotText(shots, i + 1), ocrByBeat?.[i + 1] ?? ''].join(' ')
+    const shown = [...strings(b.numbersShown), ...source, shotText(shots, i + 1, { beats: cut.beats, media: cut.media }), ocrByBeat?.[i + 1] ?? ''].join(' ')
     const shownNumbers = new Set(numbersIn(shown, { codes: true }))
     const numbers = [...new Set(numbersIn(withoutAllowed(voice, allowRes)))].filter(n => !shownNumbers.has(n))
     const lower = shown.toLowerCase()

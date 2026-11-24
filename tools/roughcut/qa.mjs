@@ -30,6 +30,7 @@ import { fileURLToPath } from 'node:url';
 import { draftVoiceProblems } from '../core/lib/draft-voice.mjs';
 import { expandHome } from '../core/lib/project.mjs';
 import { errorsByRule, writeStepStats } from '../core/lib/timings.mjs';
+import { beatShotItems } from '../core/lib/beat-shots.mjs';
 import { motionListFor, shotsByBeat } from './lib/shot-beats.mjs';
 import { shotView } from './lib/shot-view.mjs';
 import { qaForCut, readSize, scalePlan } from './lib/qa-config.mjs';
@@ -45,7 +46,7 @@ import { leakFrames, mergeRuns, scanLines, scanProps, textPatterns } from './lib
 import * as gl from './lib/qa-glyphs.mjs';
 import { isHf, lateElement, lateFootage, loudnessSteps, sameGraphic, shotStaggerSets } from './lib/qa-guards.mjs';
 import * as mk from './lib/qa-marks.mjs';
-import { checkPlan } from './lib/qa-plan.mjs';
+import { checkPlan, planPanels } from './lib/qa-plan.mjs';
 import * as px from './lib/qa-pixels.mjs';
 import {
   CORNERS, checkCornerText, checkCropScale, checkEdgeText, checkEncode, checkEndsOnResult, checkShortRender, checkFirstFrame, checkFollowMoves, checkFootageShare, checkHoldMotion,
@@ -346,10 +347,8 @@ function overlayChecks(I, flag) {
  */
 function wordChecks(I, flag, byN) {
   const words = I.config.story?.bannedWords ?? [];
-  const items = (I.motion?.shots ?? []).flatMap((shot) => {
-    const n = [...shotsByBeat([shot], I.beats, I.raw?.media).keys()][0];
-    return n === undefined ? [] : [{ beat: n, shot }];
-  });
+  // a Short shot comes once per beat, with that beat's pieces as its props (core/lib/beat-shots.mjs)
+  const items = beatShotItems(I.motion?.shots ?? [], I.beats, I.raw?.media);
   const found = [...checkDesignWords(items, words), ...checkVoiceWords(I.beats, words), ...checkIllustrations(I.beats, items, I.th.illustration.words), ...checkQuoteSources(items, I.motion?.defaults ?? {})];
   for (const f of found) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
   // the text of every designed shot's props: cheap, so it runs on every build (lib/qa-leaks.mjs)
@@ -634,11 +633,13 @@ function planChecks(I, flag, byN) {
     let props = null;
     if (I.picks.get(b.n)) props = readJson(`${I.picks.get(b.n).file}.props.json`, null);
     props = props ?? planFor(I.shots, b, I.focus);
-    if (!props) {
+    // a stack render holds one plan per panel: the top is the beat's own view (what the Shorts rules read), and both are checked
+    const panels = props ? planPanels(props) : [];
+    if (!panels.length) {
       if (I.picks.get(b.n)) flag(b, 'plan-missing', 'warn', 'no shot plan for this render (run yt cut focus --plan)');
       continue;
     }
-    plans.set(b.n, props);
+    plans.set(b.n, panels[0].plan);
     let targets = [];
     try {
       targets = readFx(b.fx, b.verify).targets;
@@ -647,8 +648,14 @@ function planChecks(I, flag, byN) {
     }
     fxTargets.set(b.n, targets);
     // plan pixels were tuned on 4K: a 1080x1920 plan takes half; a portrait reframe's planned follow moves are not drift
-    const moves = (props.reframe?.windows ?? []).filter((w) => w.move).map((w) => w.t);
-    for (const f of checkPlan(props.samples, { spot: props.spot, spotAt: props.spotAt, targets: targets.length, camFrom: props.camFrom, th: scalePlan(th.plan, frame), frame, moves })) flag(b, f.rule, f.severity, f.evidence, b.start + f.t);
+    for (const { panel, plan } of panels) {
+      const moves = (plan.reframe?.windows ?? []).filter((w) => w.move).map((w) => w.t);
+      // the bottom panel is its own recording: its one target is its follow target, if it has one
+      const want = panel === 'bottom' ? (I.raw.beats?.[b.i]?.frame?.bottom?.follow?.target ? 1 : 0) : targets.length;
+      for (const f of checkPlan(plan.samples, { spot: plan.spot, spotAt: plan.spotAt, targets: want, camFrom: plan.camFrom, th: scalePlan(th.plan, frame), frame, moves })) {
+        flag(b, f.rule, f.severity, panel ? `the stack's ${panel} panel: ${f.evidence}` : f.evidence, b.start + f.t);
+      }
+    }
   }
   for (const f of xt.cameraPump(beats, plans, { frame })) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
   return { plans, fxTargets };

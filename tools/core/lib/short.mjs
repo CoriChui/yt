@@ -1,5 +1,5 @@
 // The Short context. A cut list at <video>/shorts/<name>/cut.json is a Short: it builds into its own
-// output folder at its own size, with its own story thresholds, captions, voice and approvals, so no
+// output folder at its own size, with its own story thresholds, captions, voice, approvals and claim file, so no
 // output of the long video is ever overwritten. Every entry point that takes a cut list applies
 // listConfig right after it knows the list file; the rest of the code reads config as before.
 import fs from 'node:fs'
@@ -63,7 +63,7 @@ export function listConfig(config, { root, file, exists = fs.existsSync }) {
   const out = deepMerge(config, {
     timeline: { fps: sh.fps, width: sh.size.width, height: sh.size.height },
     captions: { srt: rel('captions.srt') },
-    voice: { changes: rel('voice-changes.json'), approved: rel('voice-approved.json') },
+    voice: { changes: rel('voice-changes.json'), approved: rel('voice-approved.json'), claims: rel('voice-claims.json') },
   })
   out.paths = { ...config.paths, output: path.join(longOutput, 'shorts', s.name) }
   out.story = { ...config.story, thresholds: { ...config.story.thresholds, ...sh.story.thresholds, lengthSec: sh.lengthSec } }

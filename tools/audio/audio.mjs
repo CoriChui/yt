@@ -69,7 +69,8 @@ import { judgeMix, measureMix, musicChecks, musicIndexNote, musicRoots, unindexe
 import { loadMusicIndex, musicLibrary, musicSettings } from './lib/music-library.mjs';
 import { shotWordTimes, wordTimesFile, writeWordTimes } from './lib/word-times.mjs';
 import { checkVoicePicture, draftLines, draftSpeech, linesHash } from './lib/picture-sync.mjs';
-import { motionListFor, shotsByBeat } from '../roughcut/lib/shot-beats.mjs';
+import { beatShotItems } from '../core/lib/beat-shots.mjs';
+import { motionListFor } from '../roughcut/lib/shot-beats.mjs';
 import { shotView } from '../roughcut/lib/shot-view.mjs';
 import { ocrCache } from '../roughcut/lib/ocr.mjs';
 import { sampleText } from '../roughcut/verify.mjs';
@@ -829,8 +830,9 @@ async function picture(ctx, argv) {
   }
   const { read, beats, byBeat, heard } = placeVoice(ctx, raw, v);
   const motion = motionListFor(file, ctx.root)?.list ?? {};
-  const shots = (motion.shots ?? []).map((shot) => ({ shot, n: [...shotsByBeat([shot], raw.beats).keys()][0] }));
-  const shotsOf = (b) => shots.filter((x) => x.n === b.n).map((x) => shotView(motion, x.shot, { config }));
+  // a Short shot comes once per beat, with that beat's pieces as its props (core/lib/beat-shots.mjs)
+  const shots = beatShotItems(motion.shots ?? [], raw.beats).map(({ beat, shot }) => ({ shot, n: beat }));
+  const shotsOf = (b) => shots.filter((x) => x.n === b.n).map((x) => (x.shot.composition === 'Short' ? x.shot : shotView(motion, x.shot, { config })));
   // footage: OCR of the source frames under the window, read through the verify step's cache
   const step = a.pictureSync?.ocrStepSec ?? 0.5;
   const languages = ctx.config.privacy?.ocrLanguages ?? [];

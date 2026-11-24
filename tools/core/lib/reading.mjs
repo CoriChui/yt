@@ -2,6 +2,7 @@
 // readingSec(words) is a base plus one second per `readWordsPerSec` words. Provisional until the
 // channel's own data replaces it. The settings live in config story.thresholds (readBaseSec,
 // readWordsPerSec); a video.json or a cut's own story.thresholds overrides them.
+import { beatShotProps } from './beat-shots.mjs'
 import { strings } from './strings.mjs'
 
 export const READING = { readBaseSec: 2, readWordsPerSec: 3 }
@@ -34,10 +35,11 @@ export function shownTexts(props) {
 }
 
 /**
- * The words a viewer has to read in beat `n`: a graphic's drawn text (all its shots in motion.json), a footage
- * beat's `held` label. Never `verify` (proof text for the OCR check, not words the viewer must read) and never the voice.
+ * The words a viewer has to read in beat `n`: a graphic's drawn text (all its shots in motion.json, or a Short shot's
+ * pieces for it, core/lib/beat-shots.mjs), a footage beat's `held` label. Never `verify` (proof text for the OCR check,
+ * not words the viewer must read) and never the voice. opts: { beats, media } of the cut, for shots that name a label.
  */
-export function beatReadText(beat, n, shots = []) {
-  if (beat.type === 'graphic') return [...new Set((shots ?? []).filter(s => s.beat === n).flatMap(s => shownTexts(s.props)))].join(' ')
+export function beatReadText(beat, n, shots = [], opts = {}) {
+  if (beat.type === 'graphic') return [...new Set(beatShotProps(shots, n, opts).flatMap(p => shownTexts(p)))].join(' ')
   return strings(beat.held).join(' ')
 }

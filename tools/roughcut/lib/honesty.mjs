@@ -4,11 +4,15 @@
 import { rawPlacer } from './lint.mjs'
 import { beatFrames, fmtTimeline, rawStarts } from './timeline.mjs'
 
+import { beatShotText } from '../../core/lib/beat-shots.mjs'
 import { strings } from '../../core/lib/strings.mjs'
 export { strings }
 
-/** The text a motion shot draws for beat n (1-based), from the motion list. */
-export const shotText = (shots, n) => (shots ?? []).filter(s => s.beat === n).flatMap(s => strings(s.props)).join(' ')
+/**
+ * The text the motion shots draw on beat n (1-based): a long cut's shots for that beat, or a Short shot's pieces for it
+ * (core/lib/beat-shots.mjs). opts: { beats, media } of the cut, for shots that name a label or no beat.
+ */
+export const shotText = (shots, n, opts = {}) => beatShotText(shots, n, opts)
 
 const hasWord = (text, words) => words.some(w => new RegExp(`\\b${w.replace(/[.*+?^${}()|[\]\\]/g, c => `\\${c}`)}\\b`, 'i').test(text))
 
@@ -33,7 +37,7 @@ export function honesty(cut, { config, shots = [] }) {
     if (b?.placeholder !== undefined || b?.meme !== undefined) return
     const voice = String(b.voice ?? '')
     if (!b.evidence) out.push(`${where(i)}: needs evidence (footage, cast, log, report, render, illustration or demo-later): what is this picture, really?`)
-    if (b.evidence === 'illustration' && !/illustration/i.test(`${shotText(shots, i + 1)} ${voice}`)) {
+    if (b.evidence === 'illustration' && !/illustration/i.test(`${shotText(shots, i + 1, { beats: cut.beats, media: cut.media })} ${voice}`)) {
       out.push(`${where(i)}: an illustration must say "illustration" in its own heading or in the voice line`)
     }
     if (b.evidence === 'demo-later' && !hasWord(voice, config.honesty.laterWords)) {
