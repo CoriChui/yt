@@ -85,3 +85,21 @@ export function withList(ctx, file) {
 export function listDir(file, root) {
   return shortOf(file, root)?.dir ?? root
 }
+
+/**
+ * The Short a file belongs to, as its cut.json, or null: a file under <root>/shorts/<name>/ (its reading) or under the
+ * long output's shorts/<name>/ (what its build and clone read made), when <root>/shorts/<name>/cut.json exists. A
+ * folder that is not a Short (no cut.json, or a name a Short can't have) gives null, so its files go where they went.
+ */
+export function shortOfFile(file, { root, output }) {
+  const f = realish(file)
+  for (const base of [root, output]) {
+    if (!base) continue
+    const rel = path.relative(realish(path.join(base, 'shorts')), f)
+    const parts = rel.split(path.sep)
+    if (rel.startsWith('..') || path.isAbsolute(rel) || parts.length < 2 || !SHORT_NAME.test(parts[0])) continue
+    const cut = path.join(path.resolve(root), 'shorts', parts[0], 'cut.json')
+    if (fs.existsSync(cut)) return cut
+  }
+  return null
+}

@@ -9,7 +9,7 @@ import { expandHome } from '../../core/lib/project.mjs'
 import { captionBoxes } from '../../motion/lib/captions-layout.mjs'
 import { coverRect, heroBox } from '../../motion/lib/short-hero.mjs'
 import { counterShows, typeLayout, typeShows } from '../../motion/lib/short-type.mjs'
-import { sidecarFor } from '../../voice/lib/clone.mjs'
+import { readingLines, unmarkedCloned } from '../../voice/lib/clone-mark.mjs'
 import { transitionCount } from './short-lint.mjs'
 
 const real = (p) => { try { return fs.realpathSync(p) } catch { return path.resolve(p) } }
@@ -70,19 +70,24 @@ export function checkCornerText(cornerLines, config) {
 }
 
 /**
- * shorts-no-synthetic, error, never waivable: the Short's reading (voice.file, and every piece of shorts/<name>/voice.json
- * { pieces: [{ file }] } that plan 3's yt shorts voice writes) has no clone sidecar that says clone: true. No reading yet:
- * nothing. Files are absolute.
+ * shorts-synthetic-unmarked, error, never waivable: a Short may be read by the owner's clone (owner, 2026-11-25), and then
+ * every cloned beat carries `synthetic`, the same rule lint holds on the long cut (voice/lib/clone-mark.mjs). The reading
+ * is voice.file and every piece of shorts/<name>/voice.json { pieces: [{ file }] }; a file whose sidecar says clone: true
+ * names its cloned beats. No reading, or the owner's own: nothing. Files are absolute; list is the Short's cut list as the
+ * fix names it.
  */
-export function checkNoSynthetic({ voiceFile = null, pieces = [], exists = fs.existsSync, read = (f) => JSON.parse(fs.readFileSync(f, 'utf8')) }) {
+export function checkSyntheticMarked(raw, { voiceFile = null, pieces = [], list = 'shorts/<name>/cut.json', exists = fs.existsSync, read = (f) => JSON.parse(fs.readFileSync(f, 'utf8')) }) {
   const out = []
+  const seen = new Set()
   for (const f of [voiceFile, ...pieces].filter(Boolean)) {
-    const sc = sidecarFor(f)
-    let clone = false
-    try { clone = exists(sc) && read(sc)?.clone === true } catch { clone = false }
-    if (clone) out.push({ beat: 1, rule: 'shorts-no-synthetic', severity: 'error', evidence: `the Short's reading uses ${f}, a cloned voice; a Short is the owner's own voice only` })
+    const lines = readingLines(f, { read: (sc) => { if (!exists(sc)) throw new Error('no sidecar'); return read(sc) } })
+    for (const i of unmarkedCloned(raw, lines)) {
+      if (seen.has(i)) continue
+      seen.add(i)
+      out.push({ beat: i + 1, rule: 'shorts-synthetic-unmarked', severity: 'error', evidence: `the line is in the owner's cloned voice (${f}) and has no synthetic mark; run yt voice clone mark ${list} --write, and tick the synthetic box at upload` })
+    }
   }
-  return out
+  return out.sort((a, b) => a.beat - b.beat)
 }
 
 /** The reading of a Short: { voiceFile, pieces } from config voice.file (against the root) and <short dir>/voice.json. */

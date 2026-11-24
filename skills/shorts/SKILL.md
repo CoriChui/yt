@@ -48,6 +48,8 @@ Read the channel's voice file first: `yt channel path voice` prints `voice.md` (
 
 7. **The phone look check and Resolve, after the owner's yes.** `yt cut review --copy shorts/<name>/cut.json` writes `review.mp4`, the full render at a constant 12 Mbps. The owner watches it on their phone (gate 6) for the first Short of the video and for any Short with a layout they have not seen. Then `yt build shorts/<name>/cut.json --resolve`, and name the timeline to open (gate 7).
 
+The Short's reading is the owner's clone: `yt voice clone read shorts/<name>/cut.json` (a dry run first), then the steps in `docs/how-to/clone-the-voice.md` (A Short) up to `yt voice clone mark shorts/<name>/cut.json --write`. Every cloned beat carries `synthetic`, and the owner ticks the synthetic box at upload. A Short has no booth.
+
 Heavy steps (the build, the strip, the review copy, the stills) wait while OBS records. Check `yt rec status` first. At most two heavy jobs at once, and one render.
 
 ## Owner gates for Shorts
@@ -55,13 +57,13 @@ Heavy steps (the build, the strip, the review copy, the stills) wait while OBS r
 In order. Each needs a named yes, recorded with the owner's words.
 
 1. The pick: 2 or 3 of the 3 to 5 candidates, each shown in full with its score.
-2. Each hook line, with its stranger test, before the booth.
+2. Each hook line, with its stranger test, before it is read.
 3. The video's Shorts style: the 2 or 3 directions of step 2. Once per video.
 4. Each Short's storyboard: the strip and the beat list of step 6.
-5. The hook takes, in the booth.
+5. The hook as read: the clone's reading of the hook line, or the owner's own take.
 6. The look check on the phone: `review.mp4` of step 7. Art call: the entrance, the type sizes, the word slot, the colours.
 7. Each Short's timeline in Resolve. Notes go through the usual round (`/yt:build`): the editor for the cut, the motion designer for the motion.
-8. Packaging per Short: title, Reels caption, tags, question, cover.
+8. Packaging per Short: title, Reels caption, tags, question, cover, and the synthetic box when a beat is cloned.
 9. Posting, by the owner, after the long video is public.
 
 ## Report, under 10 lines

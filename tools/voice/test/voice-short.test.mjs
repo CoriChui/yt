@@ -8,7 +8,8 @@ import { fileURLToPath } from 'node:url'
 
 const yt = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'yt', 'yt.mjs')
 
-// A video folder with a long cut and a Short. yt voice works on the long cut only, until the Short booth lands.
+// A video folder with a long cut and a Short. The booth, approve and claims work on the long cut only: a Short has no
+// booth, and its lines would land in the long video's booth state and approvals. The clone reads a Short (clone-short.test.mjs).
 function folder() {
   const dir = mkdtempSync(join(tmpdir(), 'yt-voice-short-'))
   const base = join(dir, 'Movies')
@@ -20,18 +21,17 @@ function folder() {
   return { dir, out: join(base, 'tiny') }
 }
 
-for (const args of [
-  ['booth', 'shorts/demo/cut.json'],
-  ['approve', '--base', 'shorts/demo/cut.json'],
-  ['claims', '--cut', 'shorts/demo/cut.json'],
-  ['clone', 'read', 'shorts/demo/cut.json', '--dry-run'],
-  ['clone', 'mark', 'shorts/demo/cut.json'],
+for (const [cmd, args] of [
+  ['booth', ['booth', 'shorts/demo/cut.json']],
+  ['approve', ['approve', '--base', 'shorts/demo/cut.json']],
+  ['claims', ['claims', '--cut', 'shorts/demo/cut.json']],
 ]) {
-  test(`yt voice ${args.join(' ')} refuses a Short and writes nothing`, () => {
+  test(`yt voice ${args.join(' ')} refuses a Short, names the clone path, and writes nothing`, () => {
     const { dir, out } = folder()
     const r = spawnSync(process.execPath, [yt, 'voice', ...args], { cwd: dir, encoding: 'utf8', timeout: 20000, env: { ...process.env, YT_PROJECT: '' } })
     assert.equal(r.status, 1, r.stdout + r.stderr)
-    assert.match(r.stderr, /is a Short; yt voice works on the long cut only for now \(a Short's lines and hooks come in a later plan\)/)
+    assert.ok(r.stderr.includes(`shorts/demo/cut.json is a Short; yt voice ${cmd} works on the long cut only, since a Short has no booth. Its reading is shorts/demo/voice.wav: yt voice clone read shorts/demo/cut.json makes one in the owner's clone (docs/how-to/clone-the-voice.md)`), r.stderr)
+    assert.doesNotMatch(r.stderr, /for now|later plan/)
     assert.ok(!existsSync(join(out, 'audio', 'booth.json')))
     assert.ok(!existsSync(join(dir, 'voice-approved.json')))
   })

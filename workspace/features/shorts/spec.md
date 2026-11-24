@@ -13,7 +13,7 @@ The yt tools today make one 16:9 timeline per video. Nothing in them makes a ver
 These are the owner's calls and are not reopened here.
 
 - Shorts are rebuilt from moments of a finished long video, not cut from its 16:9 export.
-- The owner's own voice reads a new hook line per Short. The owner records it in the booth, then it goes through the voice filters and enhancements. No cloned voice, so no synthetic box.
+- The owner's own voice reads a new hook line per Short. The owner records it in the booth, then it goes through the voice filters and enhancements. Changed 2026-11-25 (owner: "Yes, everywhere"): a Short may be read by the owner's professional clone (`yt voice clone read shorts/<name>/cut.json`). Its cloned beats carry `synthetic` and the owner ticks the synthetic box at upload, as on the long cut.
 - Vertical-native picture: zoom into or follow the action, or stack the result above the process. Big burned-in captions in the video's own Shorts style.
 - 15 to 40 seconds. It ends on the result. No "watch the full video".
 - The owner posts to YouTube Shorts and Instagram Reels, the same file. Agents never upload.
@@ -58,7 +58,7 @@ These count as failures even if the code works.
 - A spoken number or name that the vertical crop cut out of the picture.
 - A crop that makes private text readable that was too small to read at 16:9, and no QA rule catches it.
 - Building a Short overwrites or confuses any output of the long video: its preview, FCPXML, import file, QA report, voice timing, booth state or export record.
-- A cloned or generated voice anywhere in a Short.
+- A cloned voice in a Short with a cloned beat left unmarked, or any voice that is not the owner's or the owner's clone (2026-11-25).
 - A second stranger test, written apart from the one feature/breakout-odds adds.
 
 ## Constraints from AGENTS.md that bite
@@ -128,7 +128,7 @@ The measurement of 50 top Shorts (2026-11-16, `top-50-shorts-measured.md` in the
 - Per beat, `from`: the long beat it comes from (its number and label). The footage may reach past the seconds the long cut used: more of the same recording, or another real recording of the same moment (owner, 2026-11-17, replacing the 2026-11-16 answer). Lint checks that `src` is an original recording or a render from real code, never generated media; that a beat whose `src`, `in` and `dur` lie outside its `from` beat's span carries `reach: { moment }`, one line naming the moment it shows; and that the Short's beats keep real order (their `from` beats never go backwards). No fact the long video did not show.
 - Per beat, `frame`: the reframe (see 3). Required on every footage beat of a portrait cut. Refused on a landscape cut.
 - The hook beat: the first beat, `hookEnd: true`, with the new hook line as its `voice`.
-- `synthetic` is refused in a Short (the owner said no cloned voice).
+- `synthetic` works on a Short beat as on the long cut (2026-11-25; it was refused before, when a Short had no cloned voice).
 - `story.thresholds` for Shorts come from config, not from each list: the artifact by 2 s, at least 1 peak, ends on the artifact, no end card, length 15 to 40 s.
 
 Lead's call, owner can overturn: after the hook, the Short reuses the long video's voice lines, re-cut to fit. A line is a whole long line or a run of whole sentences from one. A cut inside a sentence needs the owner's approval in the Short's `voice-changes.json`, with their words, like any other line change.
@@ -188,7 +188,7 @@ Lead's call, owner can overturn. The style holds every look decision: the face a
 
 How a video gets its style: a short reference study for that video's topic, then a designer bakeoff of 2 or 3 distinct directions, each rendered on one real beat of that video at 1080x1920. The lead looks at the frames before the owner does. The owner picks at the style gate (Owner gates for Shorts). The pick and the owner's words go in the video's scratchpad Decisions. Code builders never set a style on their own.
 
-Plan 2 pieces that stay: the frame modes (3), the design box, the captions overlay with alpha (5), portrait QA and the vertical honesty, privacy and line-vs-picture reads (7, 8), no watermark and no synthetic, and the Short context (2). Demoted: portrait Card and Lines. Their code stays, the drafting agent does not offer them; a one-line hold is a type column phrase. Stack is one hero panel layout among others. The 06 devices stay out of Shorts.
+Plan 2 pieces that stay: the frame modes (3), the design box, the captions overlay with alpha (5), portrait QA and the vertical honesty, privacy and line-vs-picture reads (7, 8), no watermark and the synthetic mark on a cloned beat, and the Short context (2). Demoted: portrait Card and Lines. Their code stays, the drafting agent does not offer them; a one-line hold is a type column phrase. Stack is one hero panel layout among others. The 06 devices stay out of Shorts.
 
 ### 5. Captions (`tools/audio/lib/final-captions.mjs`, `tools/audio/lib/captions.mjs`, `tools/roughcut/lib/captions.mjs`)
 

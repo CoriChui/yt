@@ -118,6 +118,42 @@ test('transcribe writes words, captions and text to <out>/audio and passes the v
   assert.match(r.stdout, /3 words/)
 })
 
+// A Short's reading lives in its own folder (shorts/<name>/voice.wav) and its clone read in its own output folder: what
+// yt audio makes from either goes into <out>/shorts/<name>/audio, so the long video's voice-clone.loud.wav or words
+// file is never written over.
+test('transcribe on a Short\'s voice.wav writes into the Short\'s own audio folder', () => {
+  const v = videoFolder()
+  const short = join(v.root, 'shorts', 'demo')
+  mkdirSync(short, { recursive: true })
+  writeFileSync(join(short, 'cut.json'), '{}')
+  writeFileSync(join(short, 'voice.wav'), 'not really audio')
+  const made = join(v.dir, 'out', 'shorts', 'demo', 'audio')
+  const tr = v.run('transcribe', 'shorts/demo/voice.wav')
+  assert.equal(tr.status, 0, tr.stderr)
+  assert.ok(existsSync(join(made, 'voice.words.json')) && existsSync(join(made, 'voice.srt')))
+  assert.ok(!existsSync(join(v.out, 'voice.words.json')))
+  // a folder under shorts/ that is not a Short (no cut.json) writes where the long video's files go
+  mkdirSync(join(v.root, 'shorts', 'loose'), { recursive: true })
+  writeFileSync(join(v.root, 'shorts', 'loose', 'take.wav'), 'not really audio')
+  assert.equal(v.run('transcribe', 'shorts/loose/take.wav').status, 0)
+  assert.ok(existsSync(join(v.out, 'take.words.json')))
+})
+
+test('loudness --fix on a Short\'s clone read writes next to it, not into the long video\'s audio folder', { skip: !has('ffmpeg') && 'no ffmpeg' }, () => {
+  const dir = mkdtempSync(join(tmpdir(), 'yt-audio-short-loud-'))
+  const root = join(dir, 'video')
+  mkdirSync(join(root, 'shorts', 'demo'), { recursive: true })
+  writeFileSync(join(root, 'video.json'), JSON.stringify({ slug: 'v', title: 'V', pitch: { id: 'p1' }, paths: { output: join(dir, 'out') } }))
+  writeFileSync(join(root, 'shorts', 'demo', 'cut.json'), '{}')
+  const made = join(dir, 'out', 'shorts', 'demo', 'audio')
+  mkdirSync(made, { recursive: true })
+  assert.equal(spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'sine=f=220:d=4', '-ar', '48000', join(made, 'voice-clone.wav')]).status, 0)
+  const r = spawnSync(process.execPath, [cli, 'loudness', join(made, 'voice-clone.wav'), '--fix'], { cwd: root, encoding: 'utf8', env: { ...process.env, YT_PROJECT: '' } })
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  assert.ok(existsSync(join(made, 'voice-clone.loud.wav')))
+  assert.ok(!existsSync(join(dir, 'out', 'audio')))
+})
+
 test('cleanup writes next to the other outputs, never into voice/', () => {
   const v = videoFolder()
   const r = v.run('cleanup', 'voice/take1.wav', '--deess')

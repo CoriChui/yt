@@ -49,7 +49,7 @@ import { checkPlan } from './lib/qa-plan.mjs';
 import * as px from './lib/qa-pixels.mjs';
 import {
   CORNERS, checkCornerText, checkCropScale, checkEdgeText, checkEncode, checkEndsOnResult, checkShortRender, checkFirstFrame, checkFollowMoves, checkFootageShare, checkHoldMotion,
-  checkCaptionType, checkIllustrationRun, checkInsetText, checkLength, checkMediaOrigin, checkNoSynthetic, checkPanelFill, checkSafeZone, checkTextSize, checkVoiceStart, checkWhiteFlash, shortReading,
+  checkCaptionType, checkIllustrationRun, checkInsetText, checkLength, checkMediaOrigin, checkPanelFill, checkSyntheticMarked, checkSafeZone, checkTextSize, checkVoiceStart, checkWhiteFlash, shortReading,
 } from './lib/qa-shorts.mjs';
 import { shortRender } from './lib/short-render.mjs';
 import { shortCaptionsJson } from '../audio/lib/chunks.mjs';
@@ -225,7 +225,7 @@ export function bandOnScreen(samples, t, { th, frame } = {}) {
 }
 
 /** Rules whose flags belong to the cut as a whole; a --changed run works them out again instead of carrying them over. */
-const GLOBAL_RULES = new Set(['stale-preview', 'length', 'markers', 'offline', 'gap', 'no-render', 'structure', 'continuity', 'same-graphic', 'loudness-step', 'waiver', 'hook-audio', 'voice-approved', 'banned-design-word', 'banned-voice-word', 'one-stagger', 'illustration-label', 'replayed-footage', 'card-row', 'real-footage-count', 'privacy-props', 'privacy-final', 'draft-voice-in-final', 'standin-in-final', 'shorts-no-synthetic', 'shorts-length', 'shorts-follow-moves', 'shorts-ends-on-result', 'shorts-render']);
+const GLOBAL_RULES = new Set(['stale-preview', 'length', 'markers', 'offline', 'gap', 'no-render', 'structure', 'continuity', 'same-graphic', 'loudness-step', 'waiver', 'hook-audio', 'voice-approved', 'banned-design-word', 'banned-voice-word', 'one-stagger', 'illustration-label', 'replayed-footage', 'card-row', 'real-footage-count', 'privacy-props', 'privacy-final', 'draft-voice-in-final', 'standin-in-final', 'shorts-synthetic-unmarked', 'shorts-length', 'shorts-follow-moves', 'shorts-ends-on-result', 'shorts-render']);
 
 /**
  * The key of what a beat shows: the render's key, or for raw footage the clip, its cut and the recording
@@ -413,7 +413,7 @@ async function finalLeakScan(I, flag, existing) {
 
 /**
  * The Shorts rules on a portrait cut (lib/qa-shorts.mjs): only original recordings (media under raw, casts, voice or the
- * output folder; no platform word in a corner of the preview), only the owner's own voice, and the phone rules from the
+ * output folder; no platform word in a corner of the preview), a synthetic mark on every line in the owner's clone, and the phone rules from the
  * layout (safe zone, length, voice start, crop scale, text size, ...) and the preview (frame 0, white flashes, cut text,
  * the review copy's bitrate). Nothing on a landscape cut.
  */
@@ -422,7 +422,7 @@ async function shortsChecks(I, flag, plans = new Map()) {
   const byN = new Map(I.beats.map((b) => [b.n, b]));
   const put = (f) => flag(byN.get(f.beat) ?? I.beats[0], f.rule, f.severity, f.evidence, f.t ?? null);
   for (const f of checkMediaOrigin(I.raw, { root: I.root, config: I.config })) put(f);
-  for (const f of checkNoSynthetic(shortReading({ root: I.root, config: I.config, file: I.file }))) put(f);
+  for (const f of checkSyntheticMarked(I.raw, { ...shortReading({ root: I.root, config: I.config, file: I.file }), list: path.relative(I.root, I.file) })) put(f);
   const data = shortsData(I, plans);
   for (const f of shortsLayoutFlags(I, data)) put(f);
   if (!fs.existsSync(I.previewFile) || I.opts.layoutOnly) return;

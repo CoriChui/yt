@@ -5,7 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { configRoot, loadConfig } from '../lib/project.mjs'
-import { defaultList, listConfig, listDir, shortOf, withList } from '../lib/short.mjs'
+import { defaultList, listConfig, listDir, shortOf, shortOfFile, withList } from '../lib/short.mjs'
 import { validate } from '../lib/validate.mjs'
 
 const root = '/v/my-video'
@@ -117,4 +117,23 @@ test('a loaded config knows its video folder without printing it, and a Short co
   assert.equal(configRoot(listConfig(c, { root: tmp, file: path.join(tmp, 'shorts', 'x', 'cut.json'), exists: () => false })), tmp)
   assert.equal(configRoot(loadConfig(null).config), null)
   assert.equal(configRoot({}), null)
+})
+
+test('shortOfFile: a file in a Short\'s folder or its output folder belongs to that Short, when its cut.json is there', () => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'yt-shortfile-')))
+  const root = path.join(tmp, 'video')
+  const out = path.join(tmp, 'out')
+  fs.mkdirSync(path.join(root, 'shorts', 'demo'), { recursive: true })
+  fs.mkdirSync(path.join(root, 'shorts', 'loose'), { recursive: true })
+  const cut = path.join(root, 'shorts', 'demo', 'cut.json')
+  fs.writeFileSync(cut, '{}')
+  assert.equal(shortOfFile(path.join(root, 'shorts', 'demo', 'voice.wav'), { root, output: out }), cut)
+  assert.equal(shortOfFile(path.join(out, 'shorts', 'demo', 'audio', 'voice-clone.wav'), { root, output: out }), cut)
+  for (const f of [path.join(root, 'voice', 'take.wav'), path.join(out, 'audio', 'voice-clone.wav'), path.join(root, 'shorts', 'loose', 'take.wav'), path.join(out, 'shorts', 'loose', 'a.wav'), path.join(root, 'shorts', 'x.wav')]) {
+    assert.equal(shortOfFile(f, { root, output: out }), null, f)
+  }
+  // a badly named folder is not a Short here: the file goes where the long video's files go
+  fs.mkdirSync(path.join(root, 'shorts', 'Bad'), { recursive: true })
+  fs.writeFileSync(path.join(root, 'shorts', 'Bad', 'cut.json'), '{}')
+  assert.equal(shortOfFile(path.join(root, 'shorts', 'Bad', 'voice.wav'), { root, output: out }), null)
 })

@@ -71,7 +71,7 @@ Everything a build writes for a Short lands in `<output>/shorts/<name>/`: the pr
 
 Its own files sit in its folder, next to its `cut.json`:
 
-- `voice.wav`, its reading. Until that file exists a Short has no voice at all; it never borrows the long video's.
+- `voice.wav`, its reading. Until that file exists a Short has no voice at all; it never borrows the long video's. The owner's clone can make it ([clone-the-voice.md](clone-the-voice.md#a-short)); then `voice.json` next to it is the clone's note, every cloned beat is marked `synthetic`, and the owner ticks the synthetic box at upload.
 - `captions.srt` and `captions.json` (see Captions below), `voice-changes.json`, `voice-approved.json`.
 - `motion.json`, if it has designed shots. The long video's `motion.json` is never read for a Short.
 - `paper-edit.md`, written by `yt cut paper` and `yt storyboard`.
@@ -137,9 +137,10 @@ On top of those, a Short gets its own phone rules (the `shorts-...` rules in `sk
 
 A stack's bottom panel is not held to the safe box. Voice start is read from the first caption chunk, so a Short with no captions yet gets "no voice yet" (an error with `--final`). A type line is never taller than the word slot: `fitSize` caps it at the slot's height, so a short key phrase stays inside the safe box.
 
+## The reading
+
+A Short's lines are read by the owner's clone: `yt voice clone read shorts/<name>/cut.json`, then the steps in [clone-the-voice.md](clone-the-voice.md#a-short). The cloned beats carry `synthetic` and the owner ticks the synthetic box at upload (QA rule `shorts-synthetic-unmarked`). The booth, `yt voice approve` and `yt voice claims` work on the long cut only and refuse a Short's list, so a Short never writes its lines into the long video's booth state or approvals.
+
 ## Not here yet
 
-`yt voice` (the booth, approve, claims, clone) works on the long cut only and refuses a Short's list for now, so a Short never writes its lines into the long video's booth state or approvals.
-
-
-Picking the moments, testing a Short's hook, the Short's own reading, the export and the packaging come in later steps.
+Picking the moments, testing a Short's hook, the export and the packaging come in later steps.
