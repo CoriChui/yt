@@ -47,8 +47,8 @@ export const RULES = [
   'draft-voice-in-final',
   // a stand-in or a placeholder in a final (never waivable)
   'standin-in-final',
-  // a Short: only original recordings, only the owner's own voice (never waivable)
-  'shorts-no-watermark', 'shorts-no-synthetic',
+  // a Short: only original recordings; a line in the owner's clone is marked synthetic (never waivable)
+  'shorts-no-watermark', 'shorts-synthetic-unmarked',
   'shorts-safe-zone', 'shorts-caption-type', 'shorts-length', 'shorts-voice-start', 'shorts-first-frame', 'shorts-ends-on-result', 'shorts-crop-scale',
   'shorts-text-size', 'shorts-follow-moves', 'shorts-edge-text', 'shorts-white-flash', 'shorts-inset-text',
   'shorts-illustration-run', 'shorts-footage-share', 'shorts-panel-fill', 'shorts-hold-motion', 'shorts-encode', 'shorts-render',
@@ -57,11 +57,12 @@ export const RULES = [
 ];
 
 /** Rules that no longer exist: an old waiver naming one is accepted and does nothing. */
-const RETIRED = ['dead-stretch', 'hf-props'];
+// shorts-no-synthetic went when a Short could be read by the clone (owner, 2026-11-25)
+const RETIRED = ['dead-stretch', 'hf-props', 'shorts-no-synthetic'];
 const waives = (allow, rule) => allow.some((a) => rule === a || rule.startsWith(`${a}-`));
 const isPrivacy = (name) => name === 'privacy' || name.startsWith('privacy-');
 /** Rules that can never be waived, by exact name or by a family that covers them ("draft", "draft-voice", "standin"). */
-export const NEVER_WAIVABLE = ['draft-voice-in-final', 'standin-in-final', 'shorts-no-synthetic'];
+export const NEVER_WAIVABLE = ['draft-voice-in-final', 'standin-in-final', 'shorts-synthetic-unmarked'];
 export const isNeverWaivable = (name) => isPrivacy(name) || NEVER_WAIVABLE.some((r) => r === name || r.startsWith(`${name}-`));
 const isKnown = (name) => RETIRED.includes(name) || RULES.some((r) => r === name || r.startsWith(`${name}-`));
 
@@ -74,6 +75,7 @@ export function checkWaivers(beats) {
     if (!String(b.why ?? '').trim()) err(b, `waives ${b.allow.map((a) => `"${a}"`).join(', ')} with no "why": a waiver needs a written reason in qa.why`);
     for (const a of b.allow) {
       if (isPrivacy(a)) err(b, `waives "${a}": privacy rules cannot be waived; fix what is on screen`);
+      else if (isNeverWaivable(a) && a.startsWith('shorts')) err(b, `waives "${a}": a line in the cloned voice is always marked synthetic; run yt voice clone mark --write`);
       else if (isNeverWaivable(a)) err(b, `waives "${a}": a draft voice or stand-in cannot be waived into a final; use the real voice and real shots`);
       else if (!isKnown(a)) err(b, `waives "${a}", which is no known rule or family (a typo?)`);
     }

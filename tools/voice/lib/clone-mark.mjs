@@ -19,10 +19,17 @@ const isMarked = (b) => typeof b?.synthetic === 'string' && b.synthetic.trim() !
 /** The cloned lines from the sidecar of voice.file, [{ beat, label, line }], or [] when voice.file is not a clone reading. */
 export function clonedLines({ config, root = null }) {
   if (!config.voice?.file) return []
-  const side = sidecarFor(path.resolve(root ?? '.', expandHome(config.voice.file)))
+  return readingLines(path.resolve(root ?? '.', expandHome(config.voice.file)))
+}
+
+/**
+ * The cloned lines of one reading file (absolute), from its sidecar: [{ beat, label, line }], or [] when the reading is
+ * not a clone (no sidecar, one that does not read, or no clone: true). read is injectable for tests.
+ */
+export function readingLines(file, { read = (f) => JSON.parse(fs.readFileSync(f, 'utf8')) } = {}) {
   let j
   try {
-    j = JSON.parse(fs.readFileSync(side, 'utf8'))
+    j = read(sidecarFor(file))
   } catch {
     return []
   }

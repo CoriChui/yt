@@ -9,10 +9,10 @@ import { loadConfig } from '../../core/lib/project.mjs'
 import { plainStyle, steppedStyle } from '../../motion/test/helpers/styles.mjs'
 import {
   checkCornerText, checkCropScale, checkEdgeText, checkEncode, checkEndsOnResult, checkShortRender, checkFirstFrame, checkFollowMoves, checkFootageShare,
-  checkHoldMotion, checkIllustrationRun, checkInsetText, checkLength, checkMediaOrigin, checkNoSynthetic, checkPanelFill, checkSafeZone,
+  checkHoldMotion, checkIllustrationRun, checkInsetText, checkLength, checkMediaOrigin, checkPanelFill, checkSyntheticMarked, checkSafeZone,
   checkCaptionType, checkTextSize, checkVoiceStart, checkWhiteFlash, shortReading,
 } from '../lib/qa-shorts.mjs'
-import { RULES, isNeverWaivable } from '../lib/qa-waivers.mjs'
+import { RULES, checkWaivers, isNeverWaivable } from '../lib/qa-waivers.mjs'
 
 const { config: base } = loadConfig(null)
 
@@ -38,14 +38,22 @@ test('shorts-no-watermark: a platform word in a corner warns', () => {
   assert.deepEqual(r, [{ beat: 2, rule: 'shorts-no-watermark', severity: 'warn', t: 3.25, evidence: '"tiktok" in the bottom right corner at 3.3 s: a platform\'s watermark?' }])
 })
 
-test('shorts-no-synthetic: a piece with a clone sidecar fails; clone false or no sidecar passes; no reading is fine', () => {
-  const files = { '/s/voice.json': { clone: false }, '/s/p1.json': { clone: true } }
+// 2026-11-25, owner: "Yes, everywhere": a Short may be read by the clone. Its cloned beats carry synthetic, as on the long cut.
+test('shorts-synthetic-unmarked: a cloned beat with no mark fails; marked, booth or no reading passes', () => {
+  const side = { clone: true, mode: 'read', lines: [{ n: 1, beat: 1, label: 'Hook', line: 'It failed.' }, { n: 2, beat: 2, label: 'Fail', line: 'Then it broke.' }] }
+  const files = { '/s/voice.json': side, '/s/p1.json': { clone: false } }
   const exists = (f) => f in files
   const read = (f) => files[f]
-  assert.deepEqual(checkNoSynthetic({ voiceFile: '/s/voice.wav', pieces: ['/s/p2.wav'], exists, read }), [])
-  const r = checkNoSynthetic({ voiceFile: '/s/voice.wav', pieces: ['/s/p1.loud.wav'], exists, read })
-  assert.deepEqual(r.map(f => [f.rule, f.severity, f.evidence]), [['shorts-no-synthetic', 'error', "the Short's reading uses /s/p1.loud.wav, a cloned voice; a Short is the owner's own voice only"]])
-  assert.deepEqual(checkNoSynthetic({}), [])
+  const raw = { beats: [{ label: 'Hook', voice: 'It failed.' }, { label: 'Fail', voice: 'Then it broke.', synthetic: "a line in the owner's cloned voice" }, { label: 'Win' }] }
+  const r = checkSyntheticMarked(raw, { voiceFile: '/s/voice.wav', pieces: ['/s/p1.wav'], list: 'shorts/demo/cut.json', exists, read })
+  assert.deepEqual(r.map(f => [f.beat, f.rule, f.severity, f.evidence]), [[1, 'shorts-synthetic-unmarked', 'error', "the line is in the owner's cloned voice (/s/voice.wav) and has no synthetic mark; run yt voice clone mark shorts/demo/cut.json --write, and tick the synthetic box at upload"]])
+  // a piece read by the clone counts too
+  const piece = checkSyntheticMarked(raw, { voiceFile: null, pieces: ['/s/voice.loud.wav'], exists, read })
+  assert.deepEqual(piece.map(f => f.beat), [1])
+  raw.beats[0].synthetic = "a line in the owner's cloned voice"
+  assert.deepEqual(checkSyntheticMarked(raw, { voiceFile: '/s/voice.wav', exists, read }), [])
+  assert.deepEqual(checkSyntheticMarked({ beats: [{ voice: 'x' }] }, { voiceFile: '/s/p1.wav', exists, read }), [])
+  assert.deepEqual(checkSyntheticMarked(raw, {}), [])
 })
 
 test('the Short reading is voice.file and the pieces of voice.json next to the list', () => {
@@ -58,12 +66,16 @@ test('the Short reading is voice.file and the pieces of voice.json next to the l
   assert.deepEqual(shortReading({ root, config: { ...base, voice: { file: null } }, file: path.join(root, 'shorts', 'none', 'cut.json') }), { voiceFile: null, pieces: [] })
 })
 
-test('the Shorts rules are known to the waiver check; a cloned voice can never be waived', () => {
-  for (const r of ['shorts-no-watermark', 'shorts-no-synthetic']) assert.ok(RULES.includes(r), r)
-  assert.equal(isNeverWaivable('shorts-no-synthetic'), true)
+test('the Shorts rules are known to the waiver check; an unmarked cloned beat can never be waived', () => {
+  for (const r of ['shorts-no-watermark', 'shorts-synthetic-unmarked']) assert.ok(RULES.includes(r), r)
+  assert.equal(isNeverWaivable('shorts-synthetic-unmarked'), true)
   assert.equal(isNeverWaivable('shorts-no-watermark'), false)
+  assert.ok(!RULES.includes('shorts-no-synthetic'))
+  assert.deepEqual(checkWaivers([{ n: 1, label: 'Hook', allow: ['shorts-no-synthetic'], why: 'an old waiver' }]), [])
+  assert.deepEqual(checkWaivers([{ n: 2, label: 'Fail', allow: ['shorts-synthetic-unmarked'], why: 'x' }]).map(w => w.evidence), ['waives "shorts-synthetic-unmarked": a line in the cloned voice is always marked synthetic; run yt voice clone mark --write'])
   const skill = fs.readFileSync(new URL('../../../skills/video-qa/SKILL.md', import.meta.url), 'utf8')
-  for (const r of ['shorts-no-watermark', 'shorts-no-synthetic']) assert.ok(skill.includes(`\`${r}\``), r)
+  for (const r of ['shorts-no-watermark', 'shorts-synthetic-unmarked']) assert.ok(skill.includes(`\`${r}\``), r)
+  assert.ok(!skill.includes('shorts-no-synthetic'))
 })
 
 // ---- the rules from the layout and the plans (Task 11) ----
