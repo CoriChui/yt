@@ -136,11 +136,15 @@ test('AGENTS.md opens with the channel-rules line', () => {
   assert.equal(lines[2], "A rule that only fits one channel goes in that channel's rules file.")
 })
 
-test('the story rules are marked draft and carry the three rules and three placeholders', () => {
+test('the story rules are marked draft, keep the shared view rule and list what is not decided', () => {
   const text = read('channels/story/rules.md')
   assert.match(text, /Draft until the owner edits it\./)
-  assert.equal(story.length, 6)
-  assert.equal(story.filter(b => b.includes('not decided')).length, 3)
+  assert.ok(story.some(b => b.includes("Predictions and what-ifs are labelled as the owner's view")))
+  const open = text.split('## Not decided')[1]
+  assert.ok(open, 'a Not decided section')
+  const openBullets = bullets(open)
+  assert.ok(openBullets.length >= 1)
+  assert.equal(openBullets.filter(b => !b.includes('not decided')).length, 0)
 })
 
 test('the profiles are in place and the old scout path is gone', () => {
