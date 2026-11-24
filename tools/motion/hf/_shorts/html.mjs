@@ -30,7 +30,10 @@ export const typeStyle = (px, roleName) => `font-family:var(--s-face);font-weigh
 /** The style's optional soft shadow under type (typeShadow: blur, dy, opacity), as a CSS tail; empty when the style has none. */
 export const shadowCss = (style) => {
   const t = style.typeShadow
-  return t ? `;text-shadow:0 ${r2(t.dy)}px ${r2(t.blur)}px rgba(0,0,0,${r2(t.opacity)})` : ''
+  if (!t) return ''
+  // the shade is the style's own stage colour, so no colour is written here
+  const [r, g, b] = [1, 3, 5].map((k) => parseInt(style.palette.stage.slice(k, k + 2), 16))
+  return `;text-shadow:0 ${r2(t.dy)}px ${r2(t.blur)}px rgba(${r}, ${g}, ${b}, ${r2(t.opacity)})`
 }
 
 /**

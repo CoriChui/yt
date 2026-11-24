@@ -125,6 +125,6 @@ test('typeShadow: off by default, and a style that has one puts a soft text-shad
   const on = typeHtml({ lines, until: 3 }, ctxOf({ ...plain, typeShadow: { blur: 28, dy: 4, opacity: 0.4 } }))
   const texts = framed(on).filter((e) => e.text === 'ITS OWN' || e.text === 'DEBUGGER')
   assert.equal(texts.length, 2)
-  for (const t of texts) assert.match(t.style, /;text-shadow:0 4px 28px rgba\(0,0,0,0\.4\)$/)
-  assert.equal(on.replace(/;text-shadow:0 4px 28px rgba\(0,0,0,0\.4\)/g, ''), off)
+  for (const t of texts) assert.match(t.style, /;text-shadow:0 4px 28px rgba\(16, 20, 24, 0\.4\)$/)
+  assert.equal(on.replace(/;text-shadow:0 4px 28px rgba\(16, 20, 24, 0\.4\)/g, ''), off)
 })
