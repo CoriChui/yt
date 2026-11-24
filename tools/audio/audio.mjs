@@ -36,7 +36,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { expandHome, loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs';
-import { withList } from '../core/lib/short.mjs';
+import { shortOfFile, withList } from '../core/lib/short.mjs';
 import { SHAPE_FIX, checkWhisperModel } from '../doctor/lib/checks.mjs';
 import { compare, formatCompare } from './lib/align.mjs';
 import { isFree } from '../core/lib/free-voice.mjs';
@@ -153,10 +153,15 @@ function ffmpegInto(out, args) {
   fs.renameSync(part, out);
 }
 
-/** An output file in <output>/audio, refused when it would land in a raw folder or on its input. */
+/**
+ * An output file in <output>/audio, refused when it would land in a raw folder or on its input. Made from a Short's
+ * file (its shorts/<name>/voice.wav, or its clone read in <output>/shorts/<name>/), it goes into that Short's own audio
+ * folder, so the long video's files are never written over.
+ */
 function output(ctx, name, from = null) {
   if (!ctx.config.paths?.output) fail('no output folder: video.json needs a slug (or paths.output)');
-  const dir = audioDir(ctx.config);
+  const short = from && !ctx.config.short ? shortOfFile(from, { root: ctx.root, output: ctx.config.paths.output }) : null;
+  const dir = audioDir(short ? listCtx(ctx, short).config : ctx.config);
   const file = path.join(dir, name);
   const bad = outputProblem(file, ctx);
   if (bad) fail(bad);
@@ -293,7 +298,7 @@ function transcribe(ctx, argv) {
   let terms = [];
   if (opt.glossary) terms = parseGlossary(fs.readFileSync(input(ctx, opt.glossary), 'utf8'));
   const name = stem(src);
-  const files = { words: output(ctx, `${name}.words.json`), srt: output(ctx, `${name}.srt`), txt: output(ctx, `${name}.txt`) };
+  const files = { words: output(ctx, `${name}.words.json`, src), srt: output(ctx, `${name}.srt`, src), txt: output(ctx, `${name}.txt`, src) };
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-audio-'));
   try {
     const wav = path.join(tmp, 'voice.wav');
@@ -617,7 +622,7 @@ function shape(ctx, argv) {
   if (!python) fail(`Praat needs parselmouth, and no Python here has it.\nfix: ${SHAPE_FIX}`);
   const src = recording(ctx, pos[0]);
   const out = output(ctx, `${stem(src)}.shape.wav`, src);
-  const lines = output(ctx, `${stem(src)}.shape.lines.json`);
+  const lines = output(ctx, `${stem(src)}.shape.lines.json`, src);
   const total = seconds(src);
   const { file: from, positions } = linesOf(ctx, src, opt, total);
   const unknown = Object.keys(pace).filter((n) => !positions.lines.some((l) => String(l.n) === n));
