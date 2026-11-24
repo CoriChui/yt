@@ -1,0 +1,75 @@
+// The checks on a Short read the Short's own things: its stack plans (yt cut qa), its own claim file (yt cut honesty)
+// and the per-beat type of its one Short shot (story, honesty, picture). Fixture shaped like a real two-Short video.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { basename, join } from 'node:path'
+
+import { loadConfig } from '../../core/lib/project.mjs'
+import { listConfig } from '../../core/lib/short.mjs'
+import { focusDir, focusFile } from '../focus.mjs'
+import { layout, qa } from '../qa.mjs'
+
+const crop = (x) => ({ crop: [x, 400, 1920, 1700] })
+const stackBeat = (label, voice, extra = {}) => ({
+  label, scene: 'Side by side', shows: 'artifact', src: 'A', in: 0, dur: 6, evidence: 'render', mute: true, voice,
+  frame: { mode: 'stack', top: crop(0), bottom: { src: 'B', in: 0, ...crop(1920) } }, ...extra,
+})
+
+// a video folder with a long cut (and its claim file) and one stack Short at shorts/side/
+function video() {
+  const dir = mkdtempSync(join(tmpdir(), 'yt-short-checks-'))
+  const clip = join(dir, 'a.mp4')
+  writeFileSync(clip, 'x')
+  writeFileSync(join(dir, 'video.json'), JSON.stringify({ slug: 'sc', title: 'SC', pitch: { id: '5a3c9e21-7b4d-4f10-9c2e-8d1f0a6b2c77' }, paths: { outputBase: join(dir, 'out') } }))
+  writeFileSync(join(dir, 'cut.json'), JSON.stringify({ name: 'Long', fps: 30, width: 1920, height: 1080, media: { A: clip, B: clip }, beats: [
+    { label: 'Long opener', src: 'A', in: 0, dur: 4, evidence: 'footage', voice: 'The long video opens here.' },
+    { label: 'Long ending', src: 'A', in: 4, dur: 4, evidence: 'footage', voice: 'And it ends here.' },
+  ] }))
+  writeFileSync(join(dir, 'voice-claims.json'), JSON.stringify({
+    'Long opener': [{ says: 'opens here', basis: 'observed', source: { file: 'cut.json', quote: 'Long opener' } }],
+    'Long ending': [{ says: 'ends here', basis: 'observed', source: { file: 'cut.json', quote: 'Long ending' } }],
+  }))
+  const sdir = join(dir, 'shorts', 'side')
+  mkdirSync(sdir, { recursive: true })
+  const raw = { name: 'Side', fps: 30, width: 1080, height: 1920, media: { A: clip, B: clip }, short: { from: '../../cut.json', fromStamp: 'x' }, beats: [
+    stackBeat('Real and ours', 'Here are 2 cities side by side.'),
+    stackBeat('Labelled maps', 'Its own Rome, in the Rome style.', { evidence: 'illustration', in: 6 }),
+  ] }
+  const file = join(sdir, 'cut.json')
+  writeFileSync(file, JSON.stringify(raw))
+  writeFileSync(join(sdir, 'motion.json'), JSON.stringify({ cut: 'cut.json', shots: [{ name: 'short', composition: 'Short', idea: 'Real above, ours below.', props: { beats: {
+    1: { type: [{ text: 'FROM ABOVE', at: 0 }, { text: '2 CITIES', at: 1.4, role: 'accent' }] },
+    2: { type: [{ text: 'ITS OWN ROME', at: 0.2 }, { text: 'ILLUSTRATION', at: 1.9 }] },
+  } } }] }))
+  const config = listConfig(loadConfig(dir).config, { root: dir, file })
+  return { dir, file, raw, config, shots: [{ name: 'short', composition: 'Short', props: { beats: {
+    1: { type: [{ text: 'FROM ABOVE', at: 0 }, { text: '2 CITIES', at: 1.4, role: 'accent' }] },
+    2: { type: [{ text: 'ITS OWN ROME', at: 0.2 }, { text: 'ILLUSTRATION', at: 1.9 }] },
+  } } }] }
+}
+
+// a panel plan as yt cut focus writes it for a stack (Stack props top and bottom)
+const sample = (t, cam = { s: 1, tx: 0, ty: 0 }) => ({ t, target: null, seen: false, blur: [], hide: [], cam })
+const panel = (samples) => ({ fit: { x: 0, y: 0, w: 2160, h: 1215 }, rate: 1, seconds: 6, samples, mute: true, reframe: { mode: 'crop', windows: [{ t: 0, x: 0, y: 400, w: 1920, h: 1700, move: false }], upscale: 0.56, found: true, sharp: false } })
+
+test('yt cut qa reads a stack beat plan by panel: no crash, and a bottom panel glitch is named on its panel', async () => {
+  const { dir, file, raw, config } = video()
+  try {
+    const lay = layout({ raw, config })
+    const focus = focusDir(config)
+    mkdirSync(focus, { recursive: true })
+    const shots = lay.beats.map((b, i) => ({
+      name: basename(focusFile(focus, b.b), '.mp4'),
+      props: { top: panel([sample(0), sample(0.5), sample(1)]), bottom: panel(i === 0 ? [sample(0), sample(0.5, null), sample(1)] : [sample(0), sample(0.5)]), rule: { y: 958, h: 4 } },
+    }))
+    writeFileSync(join(focus, 'shots.json'), JSON.stringify({ shots }))
+    const r = await qa({ root: dir, config, file, raw }, { beats: [1, 2], layoutOnly: true })
+    const scale = r.flags.filter((f) => f.rule === 'camera-scale')
+    assert.ok(scale.length >= 1, JSON.stringify(r.flags))
+    assert.ok(scale.every((f) => f.beat === 1 && /bottom panel/.test(f.evidence)), JSON.stringify(scale))
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

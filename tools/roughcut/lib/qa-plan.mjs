@@ -295,6 +295,16 @@ export function checkGlide(samples, camFrom, { frame = DEFAULT_FRAME } = {}) {
   return [{ rule: 'glide-off-target', severity: 'error', t: 0, evidence: `opens on the earlier shot's camera, which shows ${Math.round(share * 100)}% of this shot's target (needs ${Math.round(GLIDE_TARGET_IN * 100)}%): the first frames pan across the wrong part of the screen` }];
 }
 
+/**
+ * The panel plans in a focus render's props: a stack render holds one plan per panel ({ top, bottom, rule }, the Stack
+ * scene's props), any other render's props are its plan. [{ panel: 'top' | 'bottom' | null, plan }]; a panel with no
+ * samples is left out, so an empty list means there is no plan to read.
+ */
+export function planPanels(props) {
+  if (Array.isArray(props?.samples)) return [{ panel: null, plan: props }];
+  return ['top', 'bottom'].filter((k) => Array.isArray(props?.[k]?.samples)).map((k) => ({ panel: k, plan: props[k] }));
+}
+
 /** All plan checks for one shot. Sorted by time, then rule. opts.camFrom: the plan's glide start, if any. */
 export function checkPlan(samples, opts = {}) {
   const flags = [...checkSpot(samples, opts), ...checkSpotSlide(samples, opts), ...checkCamera(samples, opts), ...checkScale(samples, opts), ...checkPanel(samples, opts), ...checkPaneFlicker(samples), ...checkGlide(samples, opts.camFrom, opts)];
