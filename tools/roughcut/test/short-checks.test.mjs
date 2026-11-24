@@ -10,6 +10,7 @@ import { loadConfig } from '../../core/lib/project.mjs'
 import { listConfig } from '../../core/lib/short.mjs'
 import { focusDir, focusFile } from '../focus.mjs'
 import { layout, qa } from '../qa.mjs'
+import { runClaims } from '../lib/claims-run.mjs'
 
 const crop = (x) => ({ crop: [x, 400, 1920, 1700] })
 const stackBeat = (label, voice, extra = {}) => ({
@@ -69,6 +70,21 @@ test('yt cut qa reads a stack beat plan by panel: no crash, and a bottom panel g
     const scale = r.flags.filter((f) => f.rule === 'camera-scale')
     assert.ok(scale.length >= 1, JSON.stringify(r.flags))
     assert.ok(scale.every((f) => f.beat === 1 && /bottom panel/.test(f.evidence)), JSON.stringify(scale))
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('a Short reads its own claim file, never the long video\'s; with none it is checked like a long cut with none', () => {
+  const { dir, raw, config } = video()
+  try {
+    assert.equal(config.voice.claims, 'shorts/side/voice-claims.json')
+    const none = runClaims(dir, config, raw)
+    assert.deepEqual(none.errors.filter((e) => /no voice line/.test(e)), [], none.errors.join('\n'))
+    assert.deepEqual(none.claims, {})
+    writeFileSync(join(dir, 'shorts/side/voice-claims.json'), JSON.stringify({ 'Gone beat': [{ says: 'x', basis: 'observed', source: { file: 'cut.json', quote: 'Long' } }] }))
+    const own = runClaims(dir, config, raw)
+    assert.deepEqual(own.errors, ['Gone beat: no voice line for this beat, but the claim file has claims for it'])
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

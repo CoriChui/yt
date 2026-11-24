@@ -73,6 +73,7 @@ Its own files sit in its folder, next to its `cut.json`:
 
 - `voice.wav`, its reading. Until that file exists a Short has no voice at all; it never borrows the long video's. The owner's clone can make it ([clone-the-voice.md](clone-the-voice.md#a-short)); then `voice.json` next to it is the clone's note, every cloned beat is marked `synthetic`, and the owner ticks the synthetic box at upload.
 - `captions.srt` and `captions.json` (see Captions below), `voice-changes.json`, `voice-approved.json`.
+- `voice-claims.json`, the claims behind its voice lines, read by `yt cut honesty` on the Short. The long video's claim file is never read for a Short. With none, a number or a name in a line with no claim is a warning, the same as a long cut with no claim file.
 - `motion.json`, if it has designed shots. The long video's `motion.json` is never read for a Short.
 - `paper-edit.md`, written by `yt cut paper` and `yt storyboard`.
 - `storyboard/approvals.jsonl`, the owner's yes for this Short's storyboard. Approving a Short leaves the long video's approval live, and the other way round. `yt build --final` needs the Short's own approval. `yt storyboard approve --clear shorts/<name>/cut.json` clears the Short's; without a list it clears the long video's.
