@@ -1,11 +1,14 @@
 // yt voice clone read [cut.json] [--beats 3,7-9] [--dry-run]
 //   The owner's cloned voice reads the voice lines (text to speech), one cached file per line with its neighbours as
 //   context, then one reading in script order to <output>/audio/voice-clone.wav with voice-clone.json next to it.
+//   A Short (shorts/<name>/cut.json, or no list inside shorts/<name>/) reads its own lines into its own output folder,
+//   <output>/shorts/<name>/audio/, never the long video's (owner, 2026-11-25: a Short may be read by the clone).
 // yt voice clone revoice [file] [--dry-run]
 //   The owner's booth reading (default <output>/audio/voice-assembled.wav) re-voiced piece by piece in the clone (speech
 //   to speech), keeping each piece's place, length and level, to voice-revoiced.wav with voice-revoiced.json.
 // yt voice clone mark [cut.json] [--write]
 //   Lists every beat whose line is in the clone (the sidecar of voice.file) and has no `synthetic`; --write adds it.
+//   A Short's voice.file is its own shorts/<name>/voice.wav, so its sidecar is shorts/<name>/voice.json.
 // Only the owner's clone (voice.clone.voiceId, from config only). The key is read from the Keychain at call time and
 // never printed. --dry-run says what would be sent and sends nothing. Read and revoice refuse while OBS records.
 // See docs/how-to/clone-the-voice.md.
@@ -15,7 +18,7 @@ import path from 'node:path'
 import { isRecording } from '../../hooks/lib/context.mjs'
 import { expandHome, loadConfigOrExit, resolveProjectRoot } from '../core/lib/project.mjs'
 import { boothLines } from './lib/booth-lines.mjs'
-import { shortRefusal } from './lib/short-guard.mjs'
+import { defaultList, listConfig } from '../core/lib/short.mjs'
 import { decodeFile, parseBeats, runRead, runRevoice, sidecarFor } from './lib/clone.mjs'
 import { cloneConfig, vendorClient } from './lib/clone-vendor.mjs'
 import { clonedLines, markCloned, SYNTHETIC_CLONE, unmarkedCloned } from './lib/clone-mark.mjs'
@@ -72,31 +75,50 @@ function needVoiceId(cfg) {
 
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`
 
+/**
+ * The cut list a command works on and its own config: the named list (against the folder it runs in), else the Short
+ * whose folder it runs in, else the long cut. A Short's config has its own output folder and voice.file (core/lib/short.mjs).
+ */
+function listOf(root, config, named) {
+  const file = named ? path.resolve(expandHome(named)) : defaultList(root, process.cwd())
+  try {
+    return { file, lc: listConfig(config, { root, file }) }
+  } catch (e) {
+    return fail(e.message)
+  }
+}
+
+/** What to run after a read for a Short: the reading goes into the Short's folder, where its voice.file picks it up. */
+function shortNext(root, lc, outDir) {
+  const rel = path.relative(root, lc.short.dir)
+  const list = path.join(rel, 'cut.json')
+  return `next: yt audio loudness ${path.join(outDir, 'voice-clone.wav')} --fix, then copy voice-clone.loud.wav to ${path.join(rel, 'voice.wav')} and voice-clone.json to ${path.join(rel, 'voice.json')} (the Short's voice.file and its clone note), then yt voice clone mark ${list} --write, yt audio transcribe ${path.join(rel, 'voice.wav')}, yt audio retime ${path.join(outDir, 'voice.words.json')} ${list} --write and yt audio captions ${list}. The cloned beats are marked synthetic, so tick the synthetic box at upload (docs/how-to/clone-the-voice.md)`
+}
+
 async function read(args) {
   const { opt, pos } = parseArgs(args, ['--beats'], ['--dry-run'])
   const { root, config } = project()
-  const noShort = shortRefusal(path.resolve(root, pos[0] ?? 'cut.json'), root)
-  if (noShort) fail(noShort)
-  const cfg = cloneConfig(config)
+  const { file: cutFile, lc } = listOf(root, config, pos[0])
+  const cfg = cloneConfig(lc)
   needVoiceId(cfg)
   const dryRun = !!opt['--dry-run']
+  // the recording state is the video's, also for a Short
   if (!dryRun && isRecording(config, root)) fail(RECORDING)
-  const cutFile = path.resolve(root, pos[0] ?? 'cut.json')
   if (!fs.existsSync(cutFile)) fail(`no cut list at ${cutFile}`)
   let only = null
   let lines
   try {
     if (opt['--beats']) only = parseBeats(opt['--beats'])
-    lines = boothLines(readJson(cutFile, 'the cut list'), { config })
+    lines = boothLines(readJson(cutFile, 'the cut list'), { config: lc })
   } catch (e) {
     fail(e.message)
   }
   if (!lines.length) fail(`no voice lines in ${cutFile}`)
-  const outDir = path.join(config.paths.output, 'audio')
+  const outDir = path.join(lc.paths.output, 'audio')
   const client = vendorClient({ keychain: cfg.keychain })
   let r
   try {
-    r = await runRead({ lines, cfg, voiceId: cfg.voiceId, pron: pronounce(root, config), only, outDir, dryRun, client, gapSec: config.voice?.assemble?.gapSec ?? 0.6, log: (m) => console.log(m) })
+    r = await runRead({ lines, cfg, voiceId: cfg.voiceId, pron: pronounce(root, lc), only, outDir, dryRun, client, gapSec: lc.voice?.assemble?.gapSec ?? 0.6, log: (m) => console.log(m) })
   } catch (e) {
     fail(e.message)
   }
@@ -110,7 +132,8 @@ async function read(args) {
     return
   }
   console.log(`wrote ${r.wrote} and its sidecar voice-clone.json`)
-  console.log('next: yt audio loudness --fix, yt audio transcribe, yt audio script-check, yt audio retime, then point voice.file at the .loud.wav and run yt voice clone mark --write (docs/how-to/clone-the-voice.md)')
+  if (lc.short) console.log(shortNext(root, lc, outDir))
+  else console.log('next: yt audio loudness --fix, yt audio transcribe, yt audio script-check, yt audio retime, then point voice.file at the .loud.wav and run yt voice clone mark --write (docs/how-to/clone-the-voice.md)')
 }
 
 async function revoice(args) {
@@ -150,12 +173,14 @@ async function revoice(args) {
 function mark(args) {
   const { opt, pos } = parseArgs(args, [], ['--write'])
   const { root, config } = project()
-  const cutFile = path.resolve(root, pos[0] ?? 'cut.json')
-  const noShort = shortRefusal(cutFile, root)
-  if (noShort) fail(noShort)
+  const { file: cutFile, lc } = listOf(root, config, pos[0])
   if (!fs.existsSync(cutFile)) fail(`no cut list at ${cutFile}`)
   const raw = readJson(cutFile, 'the cut list')
-  const lines = clonedLines({ config, root })
+  if (lc.short && !lc.voice.file) {
+    console.log(`the Short has no reading yet (no ${path.join(path.relative(root, lc.short.dir), 'voice.wav')}): nothing to mark`)
+    return
+  }
+  const lines = clonedLines({ config: lc, root })
   if (!lines.length) {
     console.log('voice.file is not a cloned reading (no clone sidecar next to it): nothing to mark')
     return
@@ -165,7 +190,7 @@ function mark(args) {
     console.log('every beat in the cloned voice is marked synthetic')
     return
   }
-  const where = rawPlacer(raw, config)
+  const where = rawPlacer(raw, lc)
   if (!opt['--write']) {
     console.log(`${plural(idx.length, 'beat')} in the cloned voice ${idx.length === 1 ? 'has' : 'have'} no synthetic mark:\n${idx.map((i) => `  ${where(i)}`).join('\n')}\nyt voice clone mark --write adds synthetic: "${SYNTHETIC_CLONE}" to ${idx.length === 1 ? 'it' : 'them'}`)
     return
