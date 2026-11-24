@@ -127,3 +127,13 @@ test('standInHtml holds a heading that says illustration, and at most standInMax
   assert.throws(() => standInHtml({ heading: 'the save file', at: 1, until: 3 }, ctxOf(pl)), /a stand-in's heading says "illustration"/)
   assert.throws(() => standInHtml({ heading: 'illustration', at: 1, until: 6 }, ctxOf(pl)), /a stand-in holds at most 4 s; this one holds 5 s/)
 })
+
+test('counterHtml: a typePlate makes each shown value its own plate with tabular digits; none without it', () => {
+  const st = { ...plainStyle(), typePlate: { opacity: 0.85, padX: 24, padY: 8, radius: 8 } }
+  const off = counterHtml({ to: 42, at: 1, sec: 2, until: 5 }, ctxOf(plainStyle()))
+  const on = counterHtml({ to: 42, at: 1, sec: 2, until: 5 }, ctxOf(st))
+  assert.ok(!off.includes('border-radius'))
+  const tail = /;width:max-content;padding:8px 24px;margin:-8px -24px;background:rgba\(16, 20, 24, 0\.85\);border-radius:8px;font-variant-numeric:tabular-nums/g
+  assert.ok(on.match(tail).length > 10)
+  assert.equal(on.replace(tail, ''), off)
+})

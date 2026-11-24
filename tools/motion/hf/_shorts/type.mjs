@@ -9,7 +9,7 @@
 //   exit cut:      the earlier line is gone on the frame the next one starts
 import { anim, ease, frameOf, steps } from '../../lib/short-time.mjs'
 import { typeLayout } from '../../lib/short-type.mjs'
-import { H, W, between, coverHtml, fr, pos, r2, role, shadowCss, typeStyle } from './html.mjs'
+import { H, W, between, coverBox, coverHtml, fr, plateCss, pos, r2, role, shadowCss, typeStyle } from './html.mjs'
 
 // how far a set line rises into place, as a share of its size
 const SET_RISE = 0.25
@@ -55,7 +55,7 @@ export function typeHtml({ lines, until }, ctx) {
       }
     } else gone = next
     const top = box.y - box.size * style.face.capsOffset
-    const text = (roleName, frames) => `<div style="${pos(box.x, top, box.w)};${typeStyle(box.size, roleName)}${shadowCss(style)}"${fr(frames)}>${esc(l.text)}</div>`
+    const text = (roleName, frames) => `<div style="${pos(box.x, top, box.w)};${typeStyle(box.size, roleName)}${shadowCss(style)}${plateCss(style)}"${fr(frames)}>${esc(l.text)}</div>`
     const inkUntil = style.exit === 'climb' ? Math.min(next, gone) : gone
     let enter = []
     if (style.entrance === 'set') {
@@ -66,7 +66,7 @@ export function typeHtml({ lines, until }, ctx) {
     if (style.exit === 'climb' && next < gone) inner += text('dim', between(next, gone))
     if (style.entrance === 'slam') {
       const pre = l.pre ?? (a <= 0 ? HOOK_OPEN : 0)
-      inner += coverHtml({ x: box.x - 6, y: box.y - 4, w: box.w + 12, h: box.h + 8 }, l.at, { block: Math.max(10, Math.round(box.size / 6)), n: enterSteps, seed: seed + 7 * i, pre, from: a, fps, clockFps: m.clockFps })
+      inner += coverHtml(coverBox(style, box, top, l.text, style.face.advance), l.at, { block: Math.max(10, Math.round(box.size / 6)), n: enterSteps, seed: seed + 7 * i, pre, from: a, fps, clockFps: m.clockFps })
     }
     html += style.exit === 'climb' ? `<div style="${pos(0, 0, W, H)}"${fr(climb)}>${inner}</div>` : inner
   })

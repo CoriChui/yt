@@ -27,13 +27,45 @@ export function role(name) {
 /** The style's face at `px` in a palette role, one line, no wrap. */
 export const typeStyle = (px, roleName) => `font-family:var(--s-face);font-weight:var(--s-weight);font-stretch:var(--s-stretch,100%);font-size:${r2(px)}px;line-height:1;color:${role(roleName)};white-space:pre;letter-spacing:0`
 
+// the stage colour of a style as its channels, so a tail of CSS can carry it with an alpha and no colour is written here
+const stageRgb = (style) => [1, 3, 5].map((k) => parseInt(style.palette.stage.slice(k, k + 2), 16))
+
 /** The style's optional soft shadow under type (typeShadow: blur, dy, opacity), as a CSS tail; empty when the style has none. */
 export const shadowCss = (style) => {
   const t = style.typeShadow
   if (!t) return ''
   // the shade is the style's own stage colour, so no colour is written here
-  const [r, g, b] = [1, 3, 5].map((k) => parseInt(style.palette.stage.slice(k, k + 2), 16))
+  const [r, g, b] = stageRgb(style)
   return `;text-shadow:0 ${r2(t.dy)}px ${r2(t.blur)}px rgba(${r}, ${g}, ${b}, ${r2(t.opacity)})`
+}
+
+/**
+ * The style's optional plate behind a type line (typePlate: opacity, padX, padY, radius), as a CSS tail for the line's own
+ * div; empty when the style has none. The plate is the line's own background: the div shrinks to its text (the browser
+ * measures it, so the plate hugs the real ink, and the captions' plate does the same job with the face's advance), grows by
+ * the padding, and a negative margin of the same size keeps the text exactly where it was. Because it is the same element,
+ * the plate enters, rises, fades and leaves on the line's own frames. Digits are tabular so a counting number keeps its width.
+ */
+export const plateCss = (style) => {
+  const t = style.typePlate
+  if (!t) return ''
+  const [r, g, b] = stageRgb(style)
+  return `;width:max-content;padding:${r2(t.padY)}px ${r2(t.padX)}px;margin:${r2(-t.padY)}px ${r2(-t.padX)}px;background:rgba(${r}, ${g}, ${b}, ${r2(t.opacity)});border-radius:${r2(t.radius)}px;font-variant-numeric:tabular-nums`
+}
+
+/**
+ * The box a slam's blocks cover for a line: the ink box with a margin, and the whole plate when the style has one. With a
+ * plate the width is the line's estimate (characters x advance x size, an upper bound), so blocks do not spill across the
+ * empty column beside a plate that hugs its text.
+ */
+export const coverBox = (style, box, top, text, advance) => {
+  const t = style.typePlate
+  const w = t ? Math.min(box.w, text.length * advance * box.size) : box.w
+  const x0 = box.x - Math.max(6, t?.padX ?? 0)
+  const x1 = box.x + w + Math.max(6, t?.padX ?? 0)
+  const y0 = Math.min(box.y - 4, t ? top - t.padY : Infinity)
+  const y1 = Math.max(box.y + box.h + 4, t ? top + box.size + t.padY : -Infinity)
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }
 }
 
 /**

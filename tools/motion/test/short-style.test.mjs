@@ -96,3 +96,16 @@ test('typeShadow is optional and checked by the schema', async () => {
   assert.ok(styleProblems({ ...plain, typeShadow: { blur: 28, dy: 4 } }).length > 0)
   assert.ok(styleProblems({ ...plain, typeShadow: { blur: 28, dy: 4, opacity: 0.4, spread: 2 } }).length > 0)
 })
+
+test('typePlate is optional, needs every key, and is checked by the schema', async () => {
+  const { styleProblems } = await import('../lib/short-style.mjs')
+  const { plainStyle } = await import('./helpers/styles.mjs')
+  const plain = plainStyle()
+  const ok = { opacity: 0.85, padX: 24, padY: 10, radius: 8 }
+  assert.deepEqual(styleProblems({ ...plain, typePlate: ok }), [])
+  for (const k of Object.keys(ok)) assert.ok(styleProblems({ ...plain, typePlate: { ...ok, [k]: undefined } }).length > 0, k)
+  assert.ok(styleProblems({ ...plain, typePlate: { ...ok, opacity: 0 } }).length > 0)
+  assert.ok(styleProblems({ ...plain, typePlate: { ...ok, opacity: 1.2 } }).length > 0)
+  assert.ok(styleProblems({ ...plain, typePlate: { ...ok, padX: 200 } }).length > 0)
+  assert.ok(styleProblems({ ...plain, typePlate: { ...ok, glow: 1 } }).length > 0)
+})

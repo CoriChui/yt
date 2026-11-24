@@ -128,3 +128,48 @@ test('typeShadow: off by default, and a style that has one puts a soft text-shad
   for (const t of texts) assert.match(t.style, /;text-shadow:0 4px 28px rgba\(16, 20, 24, 0\.4\)$/)
   assert.equal(on.replace(/;text-shadow:0 4px 28px rgba\(16, 20, 24, 0\.4\)/g, ''), off)
 })
+
+const PLATE = { opacity: 0.85, padX: 24, padY: 8, radius: 8 }
+const PLATE_TAIL = /;width:max-content;padding:8px 24px;margin:-8px -24px;background:rgba\(16, 20, 24, 0\.85\);border-radius:8px;font-variant-numeric:tabular-nums/g
+
+test('typePlate: off by default; a style that has one makes each line its own plate, with the text kept in place', () => {
+  const lines = [{ text: 'ITS OWN', at: 0 }, { text: 'DEBUGGER', at: 1 }]
+  const plain = plainStyle()
+  const off = typeHtml({ lines, until: 3 }, ctxOf(plain))
+  assert.ok(!off.includes('border-radius') && !off.includes('max-content'))
+  const on = typeHtml({ lines, until: 3 }, ctxOf({ ...plain, typePlate: PLATE }))
+  const texts = framed(on).filter((e) => e.text === 'ITS OWN' || e.text === 'DEBUGGER')
+  assert.equal(texts.length, 2)
+  for (const t of texts) assert.match(t.style, /color:var\(--s-ink\)/)
+  // the plate is the line's own div, so it shares the line's frames; nothing else changes
+  assert.equal(on.match(PLATE_TAIL).length, 2)
+  assert.equal(on.replace(PLATE_TAIL, ''), off)
+  // no colour literal: the colour is the style's stage channels with the plate's alpha
+  assert.ok(!/#[0-9a-fA-F]{3,8}\b/.test(on))
+})
+
+test('typePlate under set: the plate rises and fades with its line, because it is the line', () => {
+  const st = { ...plainStyle(), typePlate: PLATE }
+  const html = typeHtml({ lines: [{ text: 'SPEEDRUN', at: 0.5 }], until: 3 }, ctxOf(st))
+  const el = framed(html).find((e) => e.text === 'SPEEDRUN')
+  assert.match(el.style, /background:rgba\(16, 20, 24, 0\.85\)/)
+  assert.equal(stateAt(el.frames, 0).opacity, 0)
+  assert.equal(stateAt(el.frames, frameOf(0.5 + st.motion.enterSec)).opacity, 1)
+})
+
+test('typePlate under slam: the blocks cover the whole plate, so it is built with its line', () => {
+  const st = { ...steppedStyle(), typePlate: PLATE }
+  const html = typeHtml({ lines: [{ text: 'GO', at: 1 }], until: 3 }, ctxOf(st))
+  const box = typeLayout([{ text: 'GO' }], kit, st)[0]
+  const top = box.y - box.size * st.face.capsOffset
+  const blocks = framed(html).filter((e) => e.style.includes('background:var(--s-stage)'))
+  const num = (b, k) => Number(new RegExp(`${k}:([-\\d.]+)px`).exec(b.style)[1])
+  assert.ok(Math.min(...blocks.map((b) => num(b, 'left'))) <= box.x - 24 + 0.01, 'blocks reach the left edge of the plate')
+  assert.ok(Math.max(...blocks.map((b) => num(b, 'left') + num(b, 'width'))) >= box.x + 2 * st.face.advance * box.size + 24 - 1, 'and the right (the line\'s estimated width, not the column)')
+  assert.ok(Math.max(...blocks.map((b) => num(b, 'left') + num(b, 'width'))) < box.x + box.w, 'no blocks across the empty column')
+  assert.ok(Math.min(...blocks.map((b) => num(b, 'top'))) <= top - 8 + 0.01, 'and the top')
+  assert.ok(Math.max(...blocks.map((b) => num(b, 'top') + num(b, 'height'))) >= top + box.size + 8 - 1, 'and the bottom')
+  // hidden before the line starts
+  const text = framed(html).find((e) => e.text === 'GO')
+  assert.equal(stateAt(text.frames, 29).display, 'none')
+})
