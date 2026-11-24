@@ -30,6 +30,7 @@ import { fileURLToPath } from 'node:url';
 import { draftVoiceProblems } from '../core/lib/draft-voice.mjs';
 import { expandHome } from '../core/lib/project.mjs';
 import { errorsByRule, writeStepStats } from '../core/lib/timings.mjs';
+import { beatShotItems } from '../core/lib/beat-shots.mjs';
 import { motionListFor, shotsByBeat } from './lib/shot-beats.mjs';
 import { shotView } from './lib/shot-view.mjs';
 import { qaForCut, readSize, scalePlan } from './lib/qa-config.mjs';
@@ -346,10 +347,8 @@ function overlayChecks(I, flag) {
  */
 function wordChecks(I, flag, byN) {
   const words = I.config.story?.bannedWords ?? [];
-  const items = (I.motion?.shots ?? []).flatMap((shot) => {
-    const n = [...shotsByBeat([shot], I.beats, I.raw?.media).keys()][0];
-    return n === undefined ? [] : [{ beat: n, shot }];
-  });
+  // a Short shot comes once per beat, with that beat's pieces as its props (core/lib/beat-shots.mjs)
+  const items = beatShotItems(I.motion?.shots ?? [], I.beats, I.raw?.media);
   const found = [...checkDesignWords(items, words), ...checkVoiceWords(I.beats, words), ...checkIllustrations(I.beats, items, I.th.illustration.words), ...checkQuoteSources(items, I.motion?.defaults ?? {})];
   for (const f of found) flag(byN.get(f.beat), f.rule, f.severity, f.evidence);
   // the text of every designed shot's props: cheap, so it runs on every build (lib/qa-leaks.mjs)

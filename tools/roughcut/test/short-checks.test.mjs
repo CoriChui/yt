@@ -7,10 +7,15 @@ import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 
 import { loadConfig } from '../../core/lib/project.mjs'
+import { beatShotItems } from '../../core/lib/beat-shots.mjs'
+import { beatReadText } from '../../core/lib/reading.mjs'
 import { listConfig } from '../../core/lib/short.mjs'
 import { focusDir, focusFile } from '../focus.mjs'
 import { layout, qa } from '../qa.mjs'
 import { runClaims } from '../lib/claims-run.mjs'
+import { honesty, shotText } from '../lib/honesty.mjs'
+import { linePicture } from '../lib/picture.mjs'
+import { analyzeCut } from '../lib/story-inputs.mjs'
 
 const crop = (x) => ({ crop: [x, 400, 1920, 1700] })
 const stackBeat = (label, voice, extra = {}) => ({
@@ -35,7 +40,7 @@ function video() {
   const sdir = join(dir, 'shorts', 'side')
   mkdirSync(sdir, { recursive: true })
   const raw = { name: 'Side', fps: 30, width: 1080, height: 1920, media: { A: clip, B: clip }, short: { from: '../../cut.json', fromStamp: 'x' }, beats: [
-    stackBeat('Real and ours', 'Here are 2 cities side by side.'),
+    stackBeat('Real and ours', 'Now look from above. 2 totally different cities.'),
     stackBeat('Labelled maps', 'Its own Rome, in the Rome style.', { evidence: 'illustration', in: 6 }),
   ] }
   const file = join(sdir, 'cut.json')
@@ -88,4 +93,50 @@ test('a Short reads its own claim file, never the long video\'s; with none it is
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+test('a Short shot\'s per-beat type is that beat\'s shot text, and only that beat\'s', () => {
+  const { shots } = video()
+  assert.match(shotText(shots, 1), /2 CITIES/)
+  assert.doesNotMatch(shotText(shots, 1), /ROME/)
+  assert.match(shotText(shots, 2), /ITS OWN ROME/)
+  assert.equal(shotText(shots, 3), '')
+  // the long cut's way still holds: a shot that names its beat by number or by the start of its label
+  const long = [{ name: 'card', beat: 2, props: { heading: 'BY NUMBER' } }, { name: 'end', beat: 'Long end', props: { heading: 'BY LABEL' } }]
+  const beats = [{ label: 'Long opener' }, { label: 'Middle' }, { label: 'Long ending' }]
+  assert.equal(shotText(long, 2, { beats }), 'BY NUMBER')
+  assert.equal(shotText(long, 3, { beats }), 'BY LABEL')
+  // a graphic beat of a Short reads its type for reading time
+  assert.equal(beatReadText({ type: 'graphic' }, 1, shots), 'FROM ABOVE 2 CITIES')
+})
+
+test('story, honesty and picture count a Short\'s type as on screen', () => {
+  const { dir, file, raw, config, shots } = video()
+  try {
+    const story = analyzeCut(raw, { config, file, root: dir }).result.findings.filter((f) => f.rule === 'number-without-picture')
+    assert.deepEqual(story, [], JSON.stringify(story))
+    assert.deepEqual(honesty(raw, { config, shots }), [])
+    const ocrByBeat = { 1: '', 2: '' }
+    assert.deepEqual(linePicture(raw, { config, shots, ocrByBeat, portrait: true }), [])
+    // without the type, the same lines are not on screen (the check still bites)
+    const bare = linePicture(raw, { config, shots: [], ocrByBeat, portrait: true })
+    assert.ok(bare.some((p) => /said but not on screen: 2/.test(p)) && bare.some((p) => /named but not on screen: Rome/.test(p)), bare.join('\n'))
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('yt cut qa word rules read a Short\'s type beat by beat', async () => {
+  const { dir, file, raw, config } = video()
+  try {
+    const cfg = { ...config, story: { ...config.story, bannedWords: ['cities'] } }
+    const r = await qa({ root: dir, config: cfg, file, raw }, { beats: [1, 2], layoutOnly: true })
+    const words = r.flags.filter((f) => ['illustration-label', 'banned-design-word'].includes(f.rule))
+    // beat 2's type says ILLUSTRATION; the banned word is in beat 1's type only
+    assert.deepEqual(words.map((f) => [f.rule, f.beat]), [['banned-design-word', 1]], JSON.stringify(words))
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+  const items = beatShotItems([{ name: 'short', composition: 'Short', props: { beats: { 2: { type: [{ text: 'TWO' }] }, 9: { type: [] } } } }, { name: 'card', beat: 1, props: {} }], [{ label: 'a' }, { label: 'b' }])
+  assert.deepEqual(items.map((x) => [x.beat, x.shot.name, x.shot.props]), [[2, 'short', { type: [{ text: 'TWO' }] }], [1, 'card', {}]])
 })

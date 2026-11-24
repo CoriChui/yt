@@ -2,9 +2,13 @@
 // number (1-based) or by the start of its label, the way the motion tool reads it (tools/motion/lib/shots.mjs). A shot with no
 // beat is found by its output: the beat whose media file is <name>.mp4 or <name>.draft.mp4 (the cut's media map is needed for that).
 import { existsSync, readFileSync } from 'node:fs'
-import { basename, dirname, join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 
+import { shotBeatIndex } from '../../core/lib/beat-shots.mjs'
 import { shortOf } from '../../core/lib/short.mjs'
+
+// the shot-to-beat rule is shared with the shot text the checks read (core/lib/beat-shots.mjs)
+export { shotBeatIndex }
 
 /**
  * Map of beat number to the motion shot that draws it. beats: raw or read beats; `n` is used when a beat has it. media: the cut's
@@ -19,19 +23,6 @@ export function shotsByBeat(shots, beats, media = null) {
     if (b && !out.has(n)) out.set(n, s)
   }
   return out
-}
-
-/**
- * The 0-based index in `beats` of the beat a shot draws: its number (1-based), the start of a label, or with no beat its output
- * file (the beat whose media file is <name>.mp4 or <name>.draft.mp4, which needs the cut's media map). -1 when none.
- */
-export function shotBeatIndex(s, beats, media = null) {
-  if (s?.beat === undefined) {
-    if (typeof s?.name !== 'string' || !media) return -1
-    return beats.findIndex((x) => typeof media[x?.src] === 'string' && ['.mp4', '.draft.mp4'].some((e) => basename(media[x.src]) === `${s.name}${e}`))
-  }
-  if (typeof s.beat === 'number') return Number.isInteger(s.beat) && s.beat >= 1 && s.beat <= beats.length ? s.beat - 1 : -1
-  return beats.findIndex((x) => String(x?.label ?? '').startsWith(s.beat ?? '\u0000'))
 }
 
 /**
