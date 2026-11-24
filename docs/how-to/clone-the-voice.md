@@ -81,6 +81,37 @@ and names the piece instead of lifting its noise (`voice.clone.revoice.maxGainDb
 
 Read and revoice refuse while OBS records.
 
+## A Short
+
+A Short may be read by the clone too (owner, 2026-11-25: "Yes, everywhere"). It is disclosed the same way: every cloned
+beat carries `synthetic`, and the owner ticks the synthetic box when the Short is uploaded. A Short has no booth, so
+`read` is the way in; `revoice` works on the booth's reading and stays on the long cut.
+
+Name the Short's list, or run from its folder with no list:
+
+```
+yt voice clone read shorts/<name>/cut.json --dry-run
+yt voice clone read shorts/<name>/cut.json
+yt audio loudness <output>/shorts/<name>/audio/voice-clone.wav --fix
+cp <output>/shorts/<name>/audio/voice-clone.loud.wav shorts/<name>/voice.wav
+cp <output>/shorts/<name>/audio/voice-clone.json shorts/<name>/voice.json
+yt voice clone mark shorts/<name>/cut.json --write
+yt audio transcribe shorts/<name>/voice.wav
+yt audio retime <output>/shorts/<name>/audio/voice.words.json shorts/<name>/cut.json --write
+yt audio captions shorts/<name>/cut.json
+```
+
+The read takes the Short's own `voice` lines and writes into the Short's output folder,
+`<output>/shorts/<name>/audio/`, never the long video's. The same cache serves both, so a line the long cut already
+read costs nothing. A Short's reading is always `shorts/<name>/voice.wav`, and the sidecar next to it is
+`shorts/<name>/voice.json`: that is why the clone's note is copied there, and `mark` reads it from there. Until
+`voice.wav` exists, `mark` says there is nothing to mark. `yt audio` writes what it makes from either file
+(the `.loud.wav`, the words file) into the Short's audio folder too. `yt cut lint` and `yt cut qa` stop on a cloned
+Short beat with no mark (`shorts-synthetic-unmarked`, never waivable).
+
+`yt voice booth`, `approve` and `claims` still refuse a Short's list: they hold the long video's booth state and
+approvals.
+
 ## Then
 
 The usual chain, as for the booth ([record-the-voice.md](record-the-voice.md)): `yt audio loudness <file> --fix`,
