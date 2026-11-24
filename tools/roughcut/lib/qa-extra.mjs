@@ -8,6 +8,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 
 import { GLIDE_TARGET_IN, glideShows } from './focus.mjs';
+import { mergeRanges, nestedSum } from './ff-sum.mjs';
 import { ffmpeg } from './ffpool.mjs';
 import { DEFAULT_FRAME, DEFAULT_QA } from './qa-config.mjs';
 
@@ -52,29 +53,11 @@ import { DEFAULT_FRAME, DEFAULT_QA } from './qa-config.mjs';
 // qa.inBeat.sparseMaxLines = 6
 // Footage beats whose source time jumps by more than this many seconds inside one recording are unrelated for the continuity list.
 // qa.inBeat.continuityGapSec = 120
-/** Ranges [[from, to]] sorted, with touching or overlapping ones joined (the same frames pass the select either way). */
-export function mergeRanges(ranges) {
-  const out = [];
-  for (const [a, b] of [...ranges].sort((x, y) => x[0] - y[0])) {
-    const last = out[out.length - 1];
-    if (last && a <= last[1] + 1e-6) last[1] = Math.max(last[1], b);
-    else out.push([a, b]);
-  }
-  return out;
-}
+export { mergeRanges };
 
-/**
- * The select expression for these ranges: one between() per merged range, nested in brackets of at most 50 terms.
- * ffmpeg refuses a sum of more than 100 terms ("Cannot allocate memory", bug 7ab2); brackets reset the count.
- */
+/** The select expression for these ranges: one between() per merged range, nested so ffmpeg takes any number (bug 7ab2). */
 export function selectExpr(ranges, group = 50) {
-  let terms = mergeRanges(ranges).map(([a, b]) => `between(t\\,${a.toFixed(3)}\\,${b.toFixed(3)})`);
-  while (terms.length > group) {
-    const next = [];
-    for (let i = 0; i < terms.length; i += group) next.push(`(${terms.slice(i, i + group).join('+')})`);
-    terms = next;
-  }
-  return terms.join('+');
+  return nestedSum(mergeRanges(ranges).map(([a, b]) => `between(t\\,${a.toFixed(3)}\\,${b.toFixed(3)})`), group);
 }
 
 /**

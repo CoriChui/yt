@@ -11,6 +11,7 @@ import { envelopeExpr } from '../../audio/lib/music-duck.mjs';
 import { changedLines, loadTiming, matchSpans, timingFile, voicePieces } from '../../audio/lib/retime.mjs';
 import { fmtTimeline, timelineStarts } from './timeline.mjs';
 import { voiceRuns } from './voice-runs.mjs';
+import { mergeRanges, nestedSum } from './ff-sum.mjs';
 
 /** An audio file's length, channels and rate. */
 export function probeAudio(file) {
@@ -76,7 +77,8 @@ export function piecePlaces(pieces, { fps, previewStarts, timelineStarts: startF
 /** The filter that lowers the artifact's sound by db while a voice piece plays; anull with no pieces. Used with audio.clipSound off. */
 export function duckFilter(places, db) {
   if (!places.length || !db) return 'anull';
-  return `volume=${db}dB:enable='${places.map((p) => `between(t,${num(p.at)},${num(p.at + p.dur)})`).join('+')}'`;
+  const spans = mergeRanges(places.map((p) => [p.at, p.at + p.dur]));
+  return `volume=${db}dB:enable='${nestedSum(spans.map(([a, b]) => `between(t,${num(a)},${num(b)})`))}'`;
 }
 
 /** The filter that plays the clip sound's curve (lib/clip-sound.mjs); anull when it never leaves 0 dB. */
