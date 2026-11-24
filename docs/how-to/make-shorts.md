@@ -16,7 +16,7 @@ The list is 1080x1920 at 30 fps (`shorts.size` and `shorts.fps` in config). Its 
 
 A Short has no house look. The kit (`tools/motion/hf/_shorts/`) holds the mechanics: the type column, the hero panel, the counter, the spine, the depth move, the stand-in, captions in the word slot. Their geometry and limits are config `shorts.kit` (the column x 68 to 886, the word slot y 300 to 440, the hero panel from y 470, type capped at 188 px and never under 36 px).
 
-Every look decision is the video's `shorts.style` in `video.json`: the face, its weight and measured `advance`, the palette roles (`stage`, `ink`, `dim`, `accent`, `panel`, `line`, `pass`, `fail`, each `#rrggbb`), the backdrop, the entrance (`slam` or `set`) and exit (`climb` or `cut`), the motion timings and easings, and the caption treatment. The schema is `definitions.shortStyle` in `schema/video.schema.json`.
+Every look decision is the video's `shorts.style` in `video.json`: the face, its weight and measured `advance`, the palette roles (`stage`, `ink`, `dim`, `accent`, `panel`, `line`, `pass`, `fail`, each `#rrggbb`), the backdrop, the entrance (`slam` or `set`) and exit (`climb` or `cut`), the motion timings and easings, and the caption treatment. One option is off unless the style sets it: `typeShadow`, a soft shadow under the type column and the counter, for light type over light footage (`"typeShadow": { "blur": 28, "dy": 4, "opacity": 0.4 }`: blur 16 to 40 px, offset 2 to 8 px, the stage colour at 0.25 to 0.55, so it reads as a soft shade and not a drop shadow). Captions are not shaded. The schema is `definitions.shortStyle` in `schema/video.schema.json`.
 
 `config/defaults.json` has no style. Without one, `yt cut lint` on a Short (the first step of `yt build`) says so and stops:
 

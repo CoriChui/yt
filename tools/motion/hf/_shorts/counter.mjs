@@ -5,7 +5,7 @@ import { ease, frameOf, steps } from '../../lib/short-time.mjs'
 import { fitSize } from '../../lib/short-type.mjs'
 import { heroBox } from '../../lib/short-hero.mjs'
 import { wordSlot } from '../../lib/short-style.mjs'
-import { between, fr, pos, r2, typeStyle } from './html.mjs'
+import { between, fr, pos, r2, shadowCss, typeStyle } from './html.mjs'
 
 const FILLS = ['trace', 'bar', 'grid', 'checks']
 const MAX_CELLS = 400
@@ -37,7 +37,7 @@ export function counterHtml({ to, from = 0, at, sec, until, fill, data, box }, c
   const top = slot.y1 - size * style.face.lineBox
   const values = changes.map(([k, v], i) => {
     const next = changes[i + 1]?.[0] ?? end
-    return `<div style="${pos(kit.column.x0, top - size * style.face.capsOffset, kit.column.x1 - kit.column.x0)};${typeStyle(size, 'ink')}"${fr(between(k, next))}>${v}</div>`
+    return `<div style="${pos(kit.column.x0, top - size * style.face.capsOffset, kit.column.x1 - kit.column.x0)};${typeStyle(size, 'ink')}${shadowCss(style)}"${fr(between(k, next))}>${v}</div>`
   }).join('')
   const p = steps((k1 + 1) / fps, m.punch.length, { fps, clockFps: m.clockFps })
   const punch = [[0, { scale: 1 }], ...m.punch.map((s, i) => [p[i], { scale: s }])]

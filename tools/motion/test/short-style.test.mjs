@@ -86,3 +86,13 @@ test('styleCss writes one variable per palette role and the face rule', () => {
   assert.deepEqual(styleProblems(st), [])
   assert.match(styleCss(st), /--s-stretch:112\.5%/)
 })
+
+test('typeShadow is optional and checked by the schema', async () => {
+  const { styleProblems } = await import('../lib/short-style.mjs')
+  const { plainStyle } = await import('./helpers/styles.mjs')
+  const plain = plainStyle()
+  assert.deepEqual(styleProblems(plain), [])
+  assert.deepEqual(styleProblems({ ...plain, typeShadow: { blur: 28, dy: 4, opacity: 0.4 } }), [])
+  assert.ok(styleProblems({ ...plain, typeShadow: { blur: 28, dy: 4 } }).length > 0)
+  assert.ok(styleProblems({ ...plain, typeShadow: { blur: 28, dy: 4, opacity: 0.4, spread: 2 } }).length > 0)
+})
