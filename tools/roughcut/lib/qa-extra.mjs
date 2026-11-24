@@ -52,6 +52,31 @@ import { DEFAULT_FRAME, DEFAULT_QA } from './qa-config.mjs';
 // qa.inBeat.sparseMaxLines = 6
 // Footage beats whose source time jumps by more than this many seconds inside one recording are unrelated for the continuity list.
 // qa.inBeat.continuityGapSec = 120
+/** Ranges [[from, to]] sorted, with touching or overlapping ones joined (the same frames pass the select either way). */
+export function mergeRanges(ranges) {
+  const out = [];
+  for (const [a, b] of [...ranges].sort((x, y) => x[0] - y[0])) {
+    const last = out[out.length - 1];
+    if (last && a <= last[1] + 1e-6) last[1] = Math.max(last[1], b);
+    else out.push([a, b]);
+  }
+  return out;
+}
+
+/**
+ * The select expression for these ranges: one between() per merged range, nested in brackets of at most 50 terms.
+ * ffmpeg refuses a sum of more than 100 terms ("Cannot allocate memory", bug 7ab2); brackets reset the count.
+ */
+export function selectExpr(ranges, group = 50) {
+  let terms = mergeRanges(ranges).map(([a, b]) => `between(t\\,${a.toFixed(3)}\\,${b.toFixed(3)})`);
+  while (terms.length > group) {
+    const next = [];
+    for (let i = 0; i < terms.length; i += group) next.push(`(${terms.slice(i, i + group).join('+')})`);
+    terms = next;
+  }
+  return terms.join('+');
+}
+
 /**
  * The preview in one decode: every frame as a small gray picture (returned), a jpg every 1 / jpgFps seconds
  * (written to dir as 00001.jpg ...), and the stretches where the picture is frozen or black (ffmpeg's own
@@ -60,7 +85,7 @@ import { DEFAULT_FRAME, DEFAULT_QA } from './qa-config.mjs';
  */
 export function readPreview(video, dir, { jpgFps = 4, ranges = null, freezeNoise = 0.001, freezeMin = 1.5, blackMin = 0.2, blackPix = 0.06, duration = null, cfg = DEFAULT_QA, fps = cfg.inBeat.grayFps, w = cfg.inBeat.grayW, h = cfg.inBeat.grayH } = {}) {
   fs.mkdirSync(dir, { recursive: true });
-  const sel = ranges ? `select='${ranges.map(([a, b]) => `between(t\\,${a.toFixed(3)}\\,${b.toFixed(3)})`).join('+')}',` : '';
+  const sel = ranges ? `select='${selectExpr(ranges)}',` : '';
   const graph = `[0:v]split=4[a][b][c][d];[a]fps=${jpgFps}[ja];[b]fps=${fps},scale=${w}:${h}:flags=area,format=gray[gb];[c]${sel}freezedetect=n=${freezeNoise}:d=${freezeMin}[cz];[d]blackdetect=d=${blackMin}:pix_th=${blackPix}[dz]`;
   const r = spawnSync('ffmpeg', ['-nostdin', '-hide_banner', '-nostats', '-v', 'info', '-i', video, '-an', '-filter_complex', graph, '-map', '[ja]', '-q:v', '3', '-y', `${dir}/%05d.jpg`, '-map', '[gb]', '-f', 'rawvideo', '-', '-map', '[cz]', '-f', 'null', '-', '-map', '[dz]', '-f', 'null', '-'], { maxBuffer: 2 * 1024 * 1024 * 1024 });
   if (r.error) throw new Error(`ffmpeg not found: ${r.error.message}`);
