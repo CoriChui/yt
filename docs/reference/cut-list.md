@@ -82,7 +82,8 @@ A Short's list sits at `shorts/<name>/cut.json` in the video folder. It is a nor
 - `reach` (per beat, and on a stack's `bottom`): `{ "moment": "<one line>" }`. A beat may play more of the same recording than its long beat used, or another real recording of the same moment (owner, 2026-11-17). Then it says which moment it shows. Without `reach`, a beat that plays another file, or a span past the long beat's (read the way the build reads it: `pad`, `out`, `dur`), is a lint error. A stack's bottom needs its own `reach`.
 - Media in a Short: every file is an original recording (under `paths.raw`) or a render from real code (under the video's output folder). Anything else is a lint error, and the same rule runs in QA.
 - The first beat is the hook. It alone has `hookEnd: true`, and it has its hook line as `voice`.
-- Refused in a Short: a size or rate that is not `shorts.size` and `shorts.fps` (1080x1920 at 30 fps), `synthetic` on any beat (the owner reads every line, no cloned voice), and `story.thresholds` in the list.
+- Refused in a Short: a size or rate that is not `shorts.size` and `shorts.fps` (1080x1920 at 30 fps), and `story.thresholds` in the list.
+- `synthetic` works on a Short beat as on the long cut. A Short read by the owner's clone marks every cloned beat, and the owner ticks the synthetic box when the Short is uploaded (see [clone-the-voice.md](../how-to/clone-the-voice.md#a-short)).
 - Warnings: the long cut's stamp moved since the Short was planned (check every `from`).
 
 ### Portrait frames

@@ -137,11 +137,34 @@ test('the hook is the first beat, with hookEnd and a voice line', () => {
   assert.match(problemsOf(silent, s), /beat 1 "Hook" at .*: the hook beat needs its hook line as voice/)
 })
 
-test('synthetic, story.thresholds, a landscape size or a missing short object are refused in a Short', () => {
+// 2026-11-25, owner: "Yes, everywhere": a Short may be read by the owner's clone, marked synthetic like the long cut.
+test('synthetic on a Short beat is valid with the long cut\'s values; a non-string mark is the schema\'s problem', () => {
   const s = setup()
   const syn = good(s.stamp)
+  syn.beats[0].synthetic = "a line in the owner's cloned voice"
+  assert.doesNotMatch(problemsOf(syn, s), /synthetic/)
   syn.beats[2].synthetic = true
-  assert.match(problemsOf(syn, s), /beat 3 "Win" at .*: a Short has no synthetic media \(the owner reads every line, no cloned voice\)/)
+  assert.doesNotMatch(problemsOf(syn, s), /a Short has no synthetic media/)
+  assert.match(problemsOf(syn, s), /synthetic/)
+})
+
+test('a Short read by the clone: a voiced beat with no synthetic mark is a lint problem, as on the long cut', () => {
+  const s = setup()
+  const dir = join(s.root, 'shorts', 'fast-fail')
+  writeFileSync(join(dir, 'voice.wav'), '')
+  writeFileSync(join(dir, 'voice.json'), JSON.stringify({ clone: true, mode: 'read', lines: [{ n: 1, beat: 1, label: 'Hook', line: 'It failed in nine seconds flat.' }] }))
+  const sc = listConfig(lc, { root: s.root, file: s.file })
+  assert.equal(sc.voice.file, 'shorts/fast-fail/voice.wav')
+  const raw = good(s.stamp)
+  const p = lint(raw, { config: sc, root: s.root, file: s.file }).problems.join('\n')
+  assert.match(p, /beat 1 "Hook" at .*: the line is in the owner's cloned voice and has no synthetic mark; run yt voice clone mark --write \(this cannot be waived\)/)
+  raw.beats[0].synthetic = "a line in the owner's cloned voice"
+  assert.doesNotMatch(lint(raw, { config: sc, root: s.root, file: s.file }).problems.join('\n'), /cloned voice|synthetic/)
+  rmSync(s.root, { recursive: true, force: true })
+})
+
+test('story.thresholds, a landscape size or a missing short object are refused in a Short', () => {
+  const s = setup()
   const th = { ...good(s.stamp), story: { thresholds: { minPeaks: 0 } } }
   assert.match(problemsOf(th, s), /a Short takes its story thresholds from config shorts\.story; remove story\.thresholds/)
   const wide = { ...good(s.stamp), width: 1920, height: 1080, fps: 60 }

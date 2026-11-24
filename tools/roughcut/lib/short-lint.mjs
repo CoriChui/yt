@@ -189,7 +189,6 @@ export function shortLint(raw, { config, root, file, motion = null, probe = prob
   if (raw?.story?.thresholds) problems.push('a Short takes its story thresholds from config shorts.story; remove story.thresholds')
   beats.forEach((b, i) => {
     if ((i === 0) !== (b?.hookEnd === true)) problems.push(`${where(i)}: the first beat is the hook: it alone has hookEnd: true`)
-    if (b?.synthetic !== undefined) problems.push(`${where(i)}: a Short has no synthetic media (the owner reads every line, no cloned voice)`)
   })
   if (beats.length && !String(beats[0]?.voice ?? '').trim()) problems.push(`${where(0)}: the hook beat needs its hook line as voice`)
   // one Short shot draws the whole Short (Ruling 28); its moves count against the transition budget (Ruling 31)
