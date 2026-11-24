@@ -27,6 +27,12 @@ export function role(name) {
 /** The style's face at `px` in a palette role, one line, no wrap. */
 export const typeStyle = (px, roleName) => `font-family:var(--s-face);font-weight:var(--s-weight);font-stretch:var(--s-stretch,100%);font-size:${r2(px)}px;line-height:1;color:${role(roleName)};white-space:pre;letter-spacing:0`
 
+/** The style's optional soft shadow under type (typeShadow: blur, dy, opacity), as a CSS tail; empty when the style has none. */
+export const shadowCss = (style) => {
+  const t = style.typeShadow
+  return t ? `;text-shadow:0 ${r2(t.dy)}px ${r2(t.blur)}px rgba(0,0,0,${r2(t.opacity)})` : ''
+}
+
 /**
  * Blocks in the stage colour over a box, removed in a seeded order in `n` steps of the stepped clock from second `t`.
  * `pre` is the share already open on the start frame. Blocks show from frame `from` (0: from the start of the shot).

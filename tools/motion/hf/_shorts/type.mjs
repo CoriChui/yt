@@ -9,7 +9,7 @@
 //   exit cut:      the earlier line is gone on the frame the next one starts
 import { anim, ease, frameOf, steps } from '../../lib/short-time.mjs'
 import { typeLayout } from '../../lib/short-type.mjs'
-import { H, W, between, coverHtml, fr, pos, r2, role, typeStyle } from './html.mjs'
+import { H, W, between, coverHtml, fr, pos, r2, role, shadowCss, typeStyle } from './html.mjs'
 
 // how far a set line rises into place, as a share of its size
 const SET_RISE = 0.25
@@ -55,7 +55,7 @@ export function typeHtml({ lines, until }, ctx) {
       }
     } else gone = next
     const top = box.y - box.size * style.face.capsOffset
-    const text = (roleName, frames) => `<div style="${pos(box.x, top, box.w)};${typeStyle(box.size, roleName)}"${fr(frames)}>${esc(l.text)}</div>`
+    const text = (roleName, frames) => `<div style="${pos(box.x, top, box.w)};${typeStyle(box.size, roleName)}${shadowCss(style)}"${fr(frames)}>${esc(l.text)}</div>`
     const inkUntil = style.exit === 'climb' ? Math.min(next, gone) : gone
     let enter = []
     if (style.entrance === 'set') {

@@ -116,3 +116,15 @@ test('a line the column cannot hold at 36 px is refused before any HTML', () => 
   assert.throws(() => typeHtml({ lines: [{ text: 'A'.repeat(40), at: 0 }], until: 1 }, ctxOf(plainStyle())), /reads under 36 px/)
   assert.throws(() => typeHtml({ lines: [{ text: 'GO', at: 0, role: 'gold' }], until: 1 }, ctxOf(plainStyle())), /role "gold" is not a palette role/)
 })
+
+test('typeShadow: off by default, and a style that has one puts a soft text-shadow on every type line', () => {
+  const lines = [{ text: 'ITS OWN', at: 0 }, { text: 'DEBUGGER', at: 1 }]
+  const plain = plainStyle()
+  const off = typeHtml({ lines, until: 3 }, ctxOf(plain))
+  assert.ok(!off.includes('text-shadow'))
+  const on = typeHtml({ lines, until: 3 }, ctxOf({ ...plain, typeShadow: { blur: 28, dy: 4, opacity: 0.4 } }))
+  const texts = framed(on).filter((e) => e.text === 'ITS OWN' || e.text === 'DEBUGGER')
+  assert.equal(texts.length, 2)
+  for (const t of texts) assert.match(t.style, /;text-shadow:0 4px 28px rgba\(0,0,0,0\.4\)$/)
+  assert.equal(on.replace(/;text-shadow:0 4px 28px rgba\(0,0,0,0\.4\)/g, ''), off)
+})
