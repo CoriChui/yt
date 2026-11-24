@@ -22,7 +22,7 @@ Read the channel's voice file first: `yt channel path voice` prints `voice.md` (
 
 2. **The style.** The look of every Short of this video is `shorts.style` in `video.json`. With no style, the Short build refuses. Never write one yourself. Get one with the style bakeoff, once per video:
    - A short reference study for this video's topic: what strong Shorts on the same ground do with type, colour and motion.
-   - 2 or 3 distinct directions, each a full `shorts.style` (face, weight and its measured `advance`, palette roles, backdrop, entrance and exit, motion, captions, and `typeShadow` when white type has to read over light footage), each rendered on one real beat of this video at 1080x1920.
+   - 2 or 3 distinct directions, each a full `shorts.style` (face, weight and its measured `advance`, palette roles, backdrop, entrance and exit, motion, captions, and, when white type has to read over light footage, `typeShadow` for mid-tone footage or `typePlate` (`{ "opacity": 0.85, "padX": 22, "padY": 6, "radius": 8 }`, a stage-colour box hugging each line and the counter) for bright footage), each rendered on one real beat of this video at 1080x1920.
    - The lead looks at the frames first. Then the owner picks at the style gate (gate 3), seeing every direction as frames and a clip.
    - The pick goes in `video.json` `shorts.style`. The owner's words go in the scratchpad Decisions.
    - A video uses another video's style only when the owner says so, with their words recorded.
