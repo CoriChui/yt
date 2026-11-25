@@ -1,6 +1,6 @@
 # Report a foundation bug
 
-A yt tool fails, or does something wrong, while you work on a video. Do not patch the foundation and do not wait for a foundation session. Record the bug and go on with the video.
+A yt tool fails, or does something wrong, while you work on a video. If the video needs the fix now, the video session makes it itself: the lead briefs one of its own agents to change the foundation on a feature branch in a worktree under `~/Desktop/web/youtube/yt-worktrees/`, with the related tests, and every commit and merge waits for the owner's yes (owner, 2026-11-26). A bug that can wait gets a report, and the video goes on.
 
 ## In a video folder
 
@@ -14,11 +14,11 @@ yt bug report "yt build says beat 4 has no voice, but the voice file is there" -
 
 Secrets, home paths, model names and the owner's private words are replaced with `[removed]` before the report is written. Check with `yt bug show <id>` if you doubt it.
 
-Then carry on. If the bug blocks the video, work around it in the video folder only and say so in the scratchpad. Never edit the foundation repo from a video session.
+Then carry on. If you work around it in the video folder, say so in the scratchpad. Never edit the main foundation checkout directly; foundation changes go through a worktree branch as above.
 
 Where reports live: `~/.local/share/yt/bugs/`, one JSON file each, outside every git repo. `YT_BUG_QUEUE` points the tools at another folder (the tests do this).
 
-## In a foundation session
+## Fixing reports
 
 `yt doctor` shows a `bug reports` line. With open reports it warns and gives the count and the oldest id.
 
