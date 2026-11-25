@@ -33,7 +33,7 @@ import { errorsByRule, writeStepStats } from '../core/lib/timings.mjs';
 import { beatShotItems } from '../core/lib/beat-shots.mjs';
 import { motionListFor, shotsByBeat } from './lib/shot-beats.mjs';
 import { shotView } from './lib/shot-view.mjs';
-import { qaForCut, readSize, scalePlan } from './lib/qa-config.mjs';
+import { qaForCut, readSize, scalePlan, skipsCaptionZone } from './lib/qa-config.mjs';
 import { focusDir, focusFile, pickFocus } from './focus.mjs';
 import { readCut } from './lib/cut.mjs';
 import { readFx, privatePatterns, GLIDE_AT, GLIDE_DUR } from './lib/focus.mjs';
