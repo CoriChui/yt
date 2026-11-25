@@ -45,34 +45,22 @@ The first builder compacted, so a fresh one takes over here. Read `spec.md` and 
   one fail is the known one, "yt rec status with OBS out of reach says why and exits 1": OBS is running on this
   machine, so status exits 0. Not ours.
 
-## Next
+## Done by the third builder
 
-1. Task 4, the rest: `yt moment flag "<what>" [--card R3] [--storyboard]`, `yt moment yes F2`, `yt moment list` as
-   `tools/capture/moment.mjs` (dispatch name `moment`). Store: `readFlags`, `nextFlagId`, `writeFlags` in
-   `tools/capture/lib/store.mjs`. Call `exitIfOff()` first, like the other capture entries, and set `card.flag` when
-   `--card` is given (take the lock with `takeLock`, release before any `process.exit`). Add it to
-   `tools/capture/test/final.test.mjs`'s list of capture commands.
-2. Tasks 5 and 7 to 11 as in the plan. Pointers:
-   - Replay: freezes are `<out>/capture/freezes/<id>-<side>/` with `files/<base name>` and `freeze.json`
-     (`paths[].as`, `nodeModules`, `commits[].head|patch`). `captureContext(config, root)` in `flow.mjs` gives
-     `{ settings, paths }`; `paths.replays` is the build folder. Heavy lock: `tools/core/lib/heavy-lock.mjs`
-     (`withHeavy`); recording: `isRecording` in `hooks/lib/context.mjs`.
-   - Moments: `tools/moments/lib/sources.mjs` `collectMoments`, ids from `momentId`; cards from `readCards`, flags
-     from `readFlags`.
-   - Coverage: `tools/roughcut/lib/coverage.mjs`, run from `runCoverage` in `tools/roughcut/cut.mjs`. Story:
-     `analyzeStory` in `tools/roughcut/lib/story.mjs`, called from `tools/roughcut/lib/story-inputs.mjs` `analyzeCut`.
-   - Doctor: `tools/doctor/lib/checks.mjs`, video checks pushed in `tools/doctor/doctor.mjs`; gitignore template
-     `templates/project/gitignore` (add `capture/prompts.jsonl`). The doctor's hook wiring check reads
-     `hooks/hooks.json`; it could also check the prompt event entry is there.
-   - Docs: `docs/how-to/capture-a-build.md` is already named in the headers of every capture file, so it must exist.
-     Pointer in `docs/how-to/record-a-session.md`, Changes row format in `templates/project/scratchpad.md`, voice
-     notes in `channels/agent-devlog/voice.md`.
-3. Full `taskpolicy -c utility npm test` at 6 workers.
-4. For the lead after the merge: `hooks/hooks.json` is generated and untracked, so `yt install` must run again for the
-   prompt event to fire.
+- 5222eb3: the prompt hook skips prompts the owner did not type (cross-session and teammate messages, task
+  notifications, system notes, any leading hyphenated tag, a `[SYSTEM NOTIFICATION` line). This answers the old open
+  question about teammate prompts landing on cards.
+- 3a9e119: `yt moment flag|yes|list` (`tools/capture/moment.mjs`).
+- 4c269fe: `yt replay build|serve` (`tools/capture/replay.mjs`, `tools/capture/lib/replay.mjs`).
+- 818ed16: `yt moments` reads cards and flags.
+- 01577c1: coverage reads the card id on Changes rows; scratchpad template shows the form.
+- 7306f78: story warnings `replay-unsaid`, `replay-order`, `replay-card`.
+- de2c530: yt doctor capture line; `capture/prompts.jsonl` in the video gitignore template.
+- 7bbb8c7: `docs/how-to/capture-a-build.md`, pointer from record-a-session, voice notes in the Agent Devlog voice file.
+- Calls: plan.md, "Third builder's calls".
 
-## Open question for the lead
+## State: done
 
-Teammate sessions in a video folder may get the lead's messages as prompts, and those would land on cards as the
-owner's words. Not checked. If it happens, the prompt hook could skip sessions other than the owner's (the session id
-is already logged with each prompt).
+Everything in the spec but the Roll-out is built. Left for the lead: the Roll-out (channel configs, the three
+videos), the merge, and `yt install` after it: `hooks/hooks.json` is generated and untracked, so the prompt event
+fires only after a new install and a new session.
