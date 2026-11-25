@@ -2,7 +2,8 @@
 // level is 'ok', 'warn' or 'fail'. All inputs are injected so tests stay offline.
 import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { dirname, join, sep } from 'node:path'
+import { dirname, isAbsolute, join, resolve, sep } from 'node:path'
+import { captureSettings } from '../../capture/lib/settings.mjs'
 import { DEFAULT_CHANNEL, scoutDataFor } from '../../core/lib/channel.mjs'
 import { draftVoiceProblems } from '../../core/lib/draft-voice.mjs'
 import { hasRulesImport, hasVoiceImport } from '../../channel/lib/link.mjs'
@@ -279,6 +280,38 @@ export function checkDraftVoice(config, root) {
   if (!problems.length) return { ...ok('draft voice', 'voice.file is not a draft voice'), ok: true, message: 'voice.file is not a draft voice' }
   const message = problems.join('; ')
   return { ...fail('draft voice', message, 'set voice.file in video.json to the recorded voice (a draft voice is for the storyboard draft only)'), ok: false, message }
+}
+
+// The capture switch (docs/how-to/capture-a-build.md). final: off, nothing to check. build: the tracked paths must be
+// set and there, a static kind needs its build command, and the prompt hook must be wired (hooks.json from ./install)
+// or no card ever opens. hooksText is hooks.json as text, or null when there is none.
+export function checkCapture(config, root, { exists = existsSync, hooksText = null } = {}) {
+  const s = captureSettings(config)
+  if (s.mode === 'final') return ok('capture', 'off (capture: final)')
+  const problems = []
+  const fixes = []
+  const paths = s.freeze.paths ?? []
+  if (!paths.length) {
+    problems.push('capture.freeze.paths is empty, so no card freezes a before or after')
+    fixes.push('set capture.freeze.paths in video.json to what the build changes, or capture: "final" for a video with no build')
+  }
+  const missing = paths.filter((p) => !exists(isAbsolute(p) ? resolve(p) : resolve(root, p)))
+  if (missing.length) {
+    problems.push(`${missing.map((p) => `${p} is not there`).join(', ')}`)
+    fixes.push('fix the path in capture.freeze.paths (relative paths start at the video folder)')
+  }
+  if (s.freeze.kind === 'static' && !s.freeze.build) {
+    problems.push('the static kind but capture.freeze.build is not set, so yt replay build cannot build a replay')
+    fixes.push('set capture.freeze.build, like "npx vite build {src} --outDir {out} --base ./"')
+  }
+  let wiredPrompt = false
+  try { wiredPrompt = (JSON.parse(hooksText ?? 'null')?.hooks?.UserPromptSubmit ?? []).some((h) => (h.hooks ?? []).some((x) => /\bprompt\b/.test(x.command ?? ''))) } catch { /* broken: not wired */ }
+  if (!wiredPrompt) {
+    problems.push('the prompt hook is not wired, so no card opens')
+    fixes.push('run ./install again (it writes the hook wiring), then open a new session')
+  }
+  if (problems.length) return warn('capture', `build: ${problems.join('; ')}`, fixes.join('; '))
+  return ok('capture', `build: ${s.freeze.kind} freezes of ${paths.join(', ')}`)
 }
 
 // The up-arrow guard is live: run() lists an interactive zsh's zshaddhistory hooks.

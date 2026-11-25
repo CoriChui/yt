@@ -9,3 +9,4 @@ hook/outliers/sheet.png
 hook/outliers/outliers.json
 hook/outliers/outliers.md
 redact-terms.txt
+capture/prompts.jsonl
