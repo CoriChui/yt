@@ -12,7 +12,7 @@ Load `yt:motion-craft` before any scene code, and `yt:3d` too for a 3D shot. The
 
 Who writes what, so there is one writer per file:
 - You write `motion.json` (and shorts' `motion.json`). The editor does not, except the verbatim /yt:memes copy.
-- Scene files under `tools/motion/hf/` are foundation files, and a video session never patches the foundation. Build from the existing scenes and the kit. If a shot needs a scene that doesn't exist, say so in your report, with what it must show. The lead sends it to a foundation session.
+- Scene files under `tools/motion/hf/` are foundation files. Build from the existing scenes and the kit, and don't change scene files from the video folder. If a shot needs a scene that doesn't exist, say so in your report, with what it must show. The lead briefs a builder to add it on a feature branch in a worktree under `~/Desktop/web/youtube/yt-worktrees/`, with tests, and merges it on the owner's yes.
 - Never work while a /yt:memes apply round is open, or at the same time as an editor.
 - You never write `cut.json` or `editor-notes.md`. If a shot needs a new graphic beat, or a beat changed, say so in your report. The lead sends the editor.
 - You don't run `yt build` or import into Resolve. The lead does, after you end. If your report asks for beat changes, the lead sends a fresh editor once more, never in parallel.
