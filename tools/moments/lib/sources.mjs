@@ -1,7 +1,7 @@
 // Where moments come from. Each source reads one kind of record; the pure find.mjs functions turn it
 // into moments. Sources: the agent panes' session transcripts, the marker log (voided markers left
-// out), rec.log, the git history of the repos the agents work in, and the footage on disk (OBS files
-// and terminal casts) that says where each moment can be seen.
+// out), rec.log, the git history of the repos the agents work in, the capture cards and flags (with their
+// R and F ids), and the footage on disk (OBS files and terminal casts) that says where each moment can be seen.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -11,6 +11,7 @@ import { runtimeName } from '../../core/lib/foundation.mjs';
 import { expandHome } from '../../core/lib/project.mjs';
 import { readMarkers } from '../../marker/lib/log.mjs';
 import { statePaths } from '../../rec/lib/state.mjs';
+import { capturePaths, readCards, readFlags } from '../../capture/lib/store.mjs';
 import { locate, markerMoments, recMoments, sortMoments, transcriptMoments } from './find.mjs';
 import { momentId } from './ids.mjs';
 
@@ -132,6 +133,8 @@ export function collectMoments({ config, root, since, until, run = defaultRun, h
   const voidedMarkers = new Set(markerText.split('\n').flatMap((l) => { try { const e = JSON.parse(l); return e?.void ? [e.void] : []; } catch { return []; } }));
   if (existsSync(paths.log)) moments.push(...recMoments(readFileSync(paths.log, 'utf8')));
 
+  moments.push(...captureMoments(capturePaths(config, root)));
+
   const repos = new Set();
   for (const pane of panes) {
     const top = run('git', ['-C', resolve(root, pane.cwd ?? '.'), 'rev-parse', '--show-toplevel']);
@@ -154,9 +157,33 @@ export function collectMoments({ config, root, since, until, run = defaultRun, h
     .filter((m) => m.at >= since && m.at <= until)
     .map((m) => {
       const out = { at: new Date(m.at).toISOString(), side: m.side, kind: m.kind, text: m.text };
-      return { id: momentId(out), ...out, ...(m.marker ? { marker: m.marker } : {}), where: locate(m.at, footage) };
+      const refs = { ...(m.marker ? { marker: m.marker } : {}), ...(m.card ? { card: m.card } : {}), ...(m.flag ? { flag: m.flag } : {}) };
+      return { id: momentId(out), ...out, ...refs, where: locate(m.at, footage) };
     });
   return { moments, sessions, footage, skipped, voidedMarkers, nonInteractive };
+}
+
+const oneLine = (s, max = 120) => {
+  const t = String(s ?? '').replace(/\s+/g, ' ').trim();
+  return t.length > max ? `${t.slice(0, max)}...` : t;
+};
+
+/**
+ * The capture cards (an owner request, at the time it was asked) and the moment flags, each with its card or flag
+ * id. The text is only what never changes (the id and the owner's words or the flag's words), so moment ids stay put
+ * when a card gets its note or a flag its yes.
+ */
+export function captureMoments(paths) {
+  const out = [];
+  for (const c of readCards(paths)) {
+    const at = Date.parse(c.promptAt);
+    if (Number.isFinite(at)) out.push({ at, side: 'owner', kind: 'card', card: c.id, text: `${c.id}: ${oneLine(c.words)}` });
+  }
+  for (const f of readFlags(paths)) {
+    const at = Date.parse(f.at);
+    if (Number.isFinite(at)) out.push({ at, side: 'capture', kind: 'flag', flag: f.id, ...(f.card ? { card: f.card } : {}), text: `${f.id}: ${oneLine(f.what)}${f.storyboard ? ' (on the storyboard)' : ''}` });
+  }
+  return out;
 }
 
 const cell = (s) => String(s).replace(/\|/g, '\\|').replace(/\n/g, ' ');

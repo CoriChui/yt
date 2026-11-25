@@ -101,3 +101,6 @@ Third builder's calls (the honesty fix, tasks 4 to 11):
   listing where a folder has no index.html, and the index at `/`, written fresh on every visit so new cards show.
   Cards are sorted by `promptAt`. A commit card shows its commit, whether it had uncommitted changes, and
   `freeze.serve` with `{commit}` filled in. No new settings: the entry page of a version is its folder's index.html.
+- `yt moments`: a card is a moment at its `promptAt` (side `owner`, kind `card`, `card: "R3"`, text `R3: <the
+  words on one line, cut at 120>`), a flag one at its time (side `capture`, kind `flag`, `flag`, and `card` when tied).
+  The text holds only what never changes, so the moment id stays when a card gets its note or a flag its yes.
