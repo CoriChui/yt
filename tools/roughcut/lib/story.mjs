@@ -21,6 +21,7 @@ export const STORY_RULES = [
   'story-missing', 'bad-field', 'untagged', 'artifact-share', 'artifact-first', 'built-first', 'artifact-last', 'end-card',
   'ends-on-artifact', 'length', 'goal-early', 'peaks', 'status-line', 'connectives', 'number-without-picture',
   'plain-footage-narration', 'explain-designed', 'reading-time', 'hook-phrase', 'promise-first', 'ending-phrase', 'long-sentence', 'reading-level', 'voice-stock', 'speech-opening', 'speech-banned', 'shot-length',
+  'replay-unsaid', 'replay-order', 'replay-card',
 ];
 
 import { fmtTimeline } from './timeline.mjs';
