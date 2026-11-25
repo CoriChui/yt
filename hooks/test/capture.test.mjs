@@ -130,3 +130,34 @@ test('the raw folder deny still wins over capture', () => {
   assert.equal(context(r).permissionDecision, 'deny')
   assert.equal(existsSync(join(v.dir, 'capture', 'cards.jsonl')), false)
 })
+
+// Shapes taken from real session transcripts: a message from another session comes with a lead line, then the tag.
+const WRAPPED = [
+  'Another agent session sent a message:\n<cross-session-message from="uds:/tmp/cc-socks/1.sock" from-name="gta6-ab" from-mode="bypass">\nmake the road wider\n</cross-session-message>',
+  '<cross-session-message from="x">make the road wider</cross-session-message>',
+  '<teammate-message teammate_id="team-lead" summary="next">\nmake the road wider\n</teammate-message>',
+  '<task-notification>\n<task-id>b22xofvam</task-id>\n<status>completed</status>\n</task-notification>',
+  '<system-reminder>\n[SYSTEM NOTIFICATION - NOT USER INPUT]\nThis is an automated background-task event.\n</system-reminder>',
+  '[SYSTEM NOTIFICATION - NOT USER INPUT]\nA background task finished.',
+  '  \n<local-command-stdout>done</local-command-stdout>',
+]
+
+test('a prompt that is a wrapped message from another session or agent is not the owner: no log, no card opened or closed', () => {
+  const v = video()
+  prompt(v, 'one')
+  edit(v, join(v.dir, 'world', 'index.html'))
+  writeFileSync(join(v.dir, 'world', 'index.html'), 'v2')
+  for (const words of WRAPPED) {
+    const p = prompt(v, words)
+    assert.equal(p.status, 0)
+    assert.equal(p.stdout, '', words)
+  }
+  assert.equal(readFileSync(join(v.dir, 'capture', 'prompts.jsonl'), 'utf8').trim().split('\n').length, 1, 'only the owner\'s prompt is logged')
+  assert.deepEqual(v.state(), { pending: [], open: 'R1' }, 'R1 stays open, nothing waits')
+  assert.equal(v.cards().length, 1)
+  assert.equal(v.cards()[0].words, 'one')
+  // the owner's own words that only mention a tag, or start with plain html, still count
+  for (const words of ['why did <teammate-message> show up?', '<div> is too wide, make it narrower']) prompt(v, words)
+  assert.equal(v.cards()[0].state, 'closed')
+  assert.deepEqual(v.state().pending.map((x) => x.words), ['why did <teammate-message> show up?', '<div> is too wide, make it narrower'])
+})

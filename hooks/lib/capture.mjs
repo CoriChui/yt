@@ -1,5 +1,5 @@
 // The capture side of the guard hook, build mode in a video folder only. Final mode and other folders get nothing.
-//   prompt     logs the owner's prompt, marks it waiting, and closes the open card (after-freeze when it changed)
+//   prompt     logs the owner's prompt (never a wrapped message from another session or agent), marks it waiting, and closes the open card (after-freeze when it changed)
 //   pre-write  the first edit in a tracked path after a waiting prompt opens a card and freezes before
 // Each returns one line for the agent's context, or null. Neither ever throws: a capture problem is a line, never a
 // blocked prompt or edit. How-to: docs/how-to/capture-a-build.md.
@@ -9,6 +9,22 @@ import { basename, dirname, join, resolve } from 'node:path'
 import { isTracked } from '../../tools/capture/lib/freeze.mjs'
 import { addLogRow, captureContext, closeCard, openCard } from '../../tools/capture/lib/flow.mjs'
 import { appendPrompt, localIso, readState, takeLock, writeState } from '../../tools/capture/lib/store.mjs'
+
+// A prompt the owner did not type: a message from another session or agent, a task notification, a system note.
+// They come as a leading tag (<cross-session-message ...>, <teammate-message ...>, <task-notification>,
+// <system-reminder>, or any tag whose name has a hyphen, which plain html never has), a [SYSTEM NOTIFICATION line,
+// or a lead line like "Another ... session sent a message:" before the tag. Only the start counts: the owner's own
+// words may mention a tag.
+const WRAPPED_TAG = /^<\/?[a-z][a-z0-9]*(?:[-_][a-z0-9]+)+(?:[\s>\/]|$)/i
+const KNOWN_TAG = /^<(?:cross-session-message|teammate-message|task-notification|system-reminder)\b/i
+const LEAD_LINE = /^Another\b[^\n]{0,60}\bsent (?:a |you a )?message:?[ \t]*\n/i
+
+export function isWrappedPrompt(words) {
+  let s = String(words ?? '').trimStart()
+  const lead = s.match(LEAD_LINE)
+  if (lead) s = s.slice(lead[0].length).trimStart()
+  return /^\[SYSTEM NOTIFICATION\b/i.test(s) || KNOWN_TAG.test(s) || WRAPPED_TAG.test(s)
+}
 
 function buildCx(ctx) {
   if (ctx?.kind !== 'video') return null
@@ -50,7 +66,7 @@ export function capturePrompt(input, ctx, { lockWaitMs = 1000 } = {}) {
     cx = buildCx(ctx)
     if (!cx) return null
     const words = String(input?.prompt ?? '')
-    if (!words.trim()) return null
+    if (!words.trim() || isWrappedPrompt(words)) return null
     const at = localIso()
     const release = takeLock(cx.paths, { waitMs: lockWaitMs })
     try {

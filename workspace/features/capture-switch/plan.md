@@ -80,3 +80,10 @@ Second builder's calls (tasks 2 to 4 and 6):
   their imports. Its test only uses calls that stop at a usage error without the gate, so a broken gate can't reach OBS.
 - `yt card beat` takes a beat number (from 1) or a label and warns when cut.json has neither. `yt card list` shows the
   first line of the words cut at 70 characters; `show` and cards.md keep them whole.
+
+Third builder's calls (the honesty fix, tasks 4 to 11):
+- The prompt hook skips a prompt the owner did not type: one that starts (after blanks) with a known wrapper tag
+  (`<cross-session-message`, `<teammate-message`, `<task-notification`, `<system-reminder`), any tag whose name has a
+  hyphen or underscore (plain html never has one, so `<div> is too wide` still counts), or a `[SYSTEM NOTIFICATION`
+  line, also after a lead line like "Another ... session sent a message:" (the real shape of a cross-session message).
+  Only the start counts. A skipped prompt is not logged and opens or closes no card.
