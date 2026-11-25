@@ -35,7 +35,7 @@ Recording an agent's own terminal window (one `yt session start` did not open, w
 
 Recording from a tab, or from a session inside zellij, is the case this does not cover. The nes-rebuild route does: start a fresh lead inside a recording pane of `yt session start`'s own window, where the capture is already pointed.
 
-While the build runs, the lead watches it against the storyboard and says in one line when a moment worth recording is coming (a first run, a likely fail, a reveal), including one the storyboard lacks, and offers to start the recording or adjust the storyboard. It starts a recording on its own only at a moment the storyboard already holds. An off-storyboard moment waits for the owner's yes.
+While the build runs, the lead watches it against the storyboard and says in one line when a moment worth recording is coming (a first run, a likely fail, a reveal), including one the storyboard lacks, and offers to start the recording or adjust the storyboard. It starts a recording on its own only at a moment the storyboard already holds. An off-storyboard moment waits for the owner's yes. `yt moment flag` notes each such moment and `yt moment yes` the owner's answer. In a build video, capture also keeps a card, a before and an after for every owner request, so a version nobody filmed can be replayed and recorded later: see `docs/how-to/capture-a-build.md`.
 
 Still needs a human, once per machine:
 

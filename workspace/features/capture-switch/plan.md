@@ -104,3 +104,13 @@ Third builder's calls (the honesty fix, tasks 4 to 11):
 - `yt moments`: a card is a moment at its `promptAt` (side `owner`, kind `card`, `card: "R3"`, text `R3: <the
   words on one line, cut at 120>`), a flag one at its time (side `capture`, kind `flag`, `flag`, and `card` when tied).
   The text holds only what never changes, so the moment id stays when a card gets its note or a flag its yes.
+- Coverage reads `## Changes` rows `- C4 (date, R3): ...`. Card ids are the `R<n>` parts in the brackets, so one row
+  may name two cards. Only a card id that is not in `capture/cards.jsonl` is a problem; a row with none is fine.
+- Story: `replay-unsaid`, `replay-order` and `replay-card` are warnings. Back-to-back beats with the same `replayOf`
+  are one replay, and one voice line in it saying "replay" or "again" (word edges, so "replayable" does not count)
+  is enough. Card order is the cards' id order; with no card list (no root) it falls back to the id number and no
+  card is called unknown. analyzeCut reads the cards only when a beat has `replayOf`.
+- yt doctor: one `capture` line from `checkCapture` in tools/doctor/lib/checks.mjs. Final is ok "off". Build warns,
+  all problems in one line: no paths, missing paths, static with no build, and the prompt hook not wired (read from
+  the installed hooks/hooks.json; none counts as not wired).
+- The voice notes went into channels/agent-devlog/voice.md as "In a build video", from the session's handoff report.

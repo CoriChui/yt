@@ -30,6 +30,13 @@ This is for the planned first line, for any line the owner asks an agent to writ
 
 Where this comes from (2026-11-23): the auto-captions of 22 outlier videos on AI building and playing, about 59,000 words. Per 1,000 words, they say a model name 6.8 times, "AI" 4.6 times and "agent" 0.5 times. 17 of the 22 name a model, and once one is acting, they repeat its name. "Agent" is frequent in only 3, where agents are the premise. The titles of 1,582 outliers found by AI searches since 2025 point the same way: a model name scored 3.8x the channel's usual views against 2.9x without, and "AI" scored 2.6x against 3.7x. Winners only and a small sample, so this is a lead, not proof.
 
+## In a build video
+
+- The voice is a free take (`yt voice free`, `docs/how-to/talk-over-the-picture.md`).
+- The owner is not a native speaker and not an emotional talker. Never plan the voice around live or acted emotion. The reactions come from the owner's typed words to the agents (on the record, with times, on the capture cards), the picture, the game's own sound and the cut's timing. A calm short verdict is fine. The voice bakeoff that settled this is in the nes-rebuild ep2 folder, `bakeoffs/2026-11-26-voice-capture.md` (free take over a hybrid and a live voice).
+- The same sound from one session to the next: normal volume with the mic close (ep1 sounded muffled from mic distance). Never push louder; `yt audio level` and `yt audio loudness --fix` set the level. Don't force the pronunciation: redo the one line, not the take. Same mic spot, chair and gain, and one sitting per video.
+- Follow-up, untested: `yt voice clone revoice` with the channel's clone would make every session sound the same. `docs/how-to/clone-the-voice.md` covers `read` and the booth's `revoice` only, not a free take. It needs a test of 3 or 4 lines first. Any cloned line is marked `synthetic`.
+
 ## What the tools say
 
 `yt hook score` and `yt cut story` only warn, and only about the first 20 s: a hello, a subscribe ask, "in this video", a sponsor mention, or an opening that runs far past 20 s. A warning is a prompt to look, not a refusal. The owner decides.
