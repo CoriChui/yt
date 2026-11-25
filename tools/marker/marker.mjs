@@ -7,6 +7,10 @@ import { loadConfig, resolveProjectRoot } from '../core/lib/project.mjs'
 import { createChapter } from '../obs/lib/obs.mjs'
 import { statePaths } from '../rec/lib/state.mjs'
 import { addMarker, undoMarker } from './lib/log.mjs'
+import { exitIfOff } from '../capture/lib/settings.mjs'
+
+// a final video records nothing: the off line before any argument or OBS call
+exitIfOff()
 
 const args = process.argv.slice(2)
 const name = args.join(' ').trim()
