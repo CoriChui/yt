@@ -57,6 +57,12 @@ export function qaForCut(config, frame, { spine = false, typed = false } = {}) {
   return out;
 }
 
+/**
+ * Whether the OCR caption-zone check skips a Short beat: only when it has a type column and the zone is the word slot the
+ * type shares (a kit with no captionSlot). With a caption slot the zone is clear of the type, so the beat is read.
+ */
+export const skipsCaptionZone = (shortShot, kit, n) => !kit?.captionSlot && (shortShot?.props?.beats?.[n]?.type?.length ?? 0) > 0;
+
 /** The plan pixels of a frame against the 4K plan they were tuned on: 0.5 on 1080x1920, 1 on 3840x2160. */
 export const planScale = (frame) => Math.max(frame.width, frame.height) / 3840;
 

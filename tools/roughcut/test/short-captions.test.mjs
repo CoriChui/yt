@@ -149,3 +149,14 @@ test('a Short with no type column or counter gets exactly the old caption spec a
   assert.deepEqual(qaForCut(cfg, frame, { typed: false }).captionZone, qaForCut(cfg, frame).captionZone)
   assert.equal(qaForCut(cfg, frame, { typed: true }).captionZone.top, 1070 / 1920)
 })
+
+test('the OCR caption-zone check reads a type beat when captions have their own slot, and skips it only when they share the word slot', async () => {
+  const { skipsCaptionZone } = await import('../lib/qa-config.mjs')
+  const kit = loadConfig(null).config.shorts.kit
+  const { captionSlot: _c, ...shared } = kit
+  const shot = { props: { beats: { 1: { type: [{ text: 'GO' }] }, 2: { hero: 'full' } } } }
+  assert.equal(skipsCaptionZone(shot, kit, 1), false, 'the zone is the caption slot: type is not in it, read it')
+  assert.equal(skipsCaptionZone(shot, shared, 1), true, 'shared slot: the type column is meant to be there')
+  assert.equal(skipsCaptionZone(shot, shared, 2), false)
+  assert.equal(skipsCaptionZone(null, shared, 1), false)
+})
