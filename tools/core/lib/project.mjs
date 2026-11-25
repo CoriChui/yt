@@ -47,7 +47,7 @@ export function deepMerge(base, over, { emptyClears = false } = {}) {
 }
 
 function readDefaults() {
-  return JSON.parse(readFileSync(join(FOUNDATION_ROOT, 'config', 'defaults.json'), 'utf8'))
+  return widenCapture(JSON.parse(readFileSync(join(FOUNDATION_ROOT, 'config', 'defaults.json'), 'utf8')))
 }
 
 function expandPaths(config, home) {
@@ -110,11 +110,16 @@ function unionRaw(paths, below, own) {
   return { ...paths, raw: [...new Set([...(below ?? []), ...own])] }
 }
 
+/** `capture` may be the bare string "build" or "final", short for { mode }. Each layer is widened before the merge, so a channel's "final" and a video's { freeze } combine. */
+export function widenCapture(layer) {
+  return typeof layer?.capture === 'string' ? { ...layer, capture: { mode: layer.capture } } : layer
+}
+
 /** The base config with one channel's layer merged on top and its identity block set. */
 function layerChannel(base, id, foundationRoot) {
   const { layer, errors } = loadChannelLayer(id, { foundationRoot })
   if (errors.length) return { errors }
-  const { channel, ...sections } = layer
+  const { channel, ...sections } = widenCapture(layer)
   const merged = deepMerge(base, sections, { emptyClears: true })
   merged.channel = { id, ...channel }
   merged.paths = unionRaw(merged.paths, base.paths?.raw, sections.paths?.raw)
@@ -155,7 +160,7 @@ export function loadConfig(root, { home = homedir(), lenient = false, foundation
   const layered = layerChannel(defaults, id, foundationRoot)
   if (layered.errors.length) return refuse(layered.errors, { defaults, home, lenient, foundationRoot })
   // The video's `channel` is the id string, already resolved above: it must not overwrite the channel block.
-  const { channel: _id, ...own } = local
+  const { channel: _id, ...own } = widenCapture(local)
   const merged = deepMerge(layered.merged, own)
   merged.paths = unionRaw(merged.paths, layered.merged.paths?.raw, own.paths?.raw)
   const config = expandPaths(merged, home)

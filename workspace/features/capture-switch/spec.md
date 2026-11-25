@@ -1,7 +1,7 @@
 # Capture switch: build videos and final-only videos
 
 Status: owner picked the approach on 2026-11-26 (handoff from the nes-rebuild session,
-`~/.claude/reports/2026-11-26-capture-switch-handoff.md`). The owner then said "implement all autonomously with
+`2026-11-26-capture-switch-handoff.md` in the owner's reports folder). The owner then said "implement all autonomously with
 your recommendations without blocking", so the calls marked "lead's call" below were made by the lead, not the owner.
 
 ## Why

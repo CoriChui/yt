@@ -280,3 +280,39 @@ test('a channel config may name its own OAuth client, API key and token items; h
   const bad = fakeFoundationChannel('story', { channel: { ...good, keychain: { ...good.keychain, youtube: { account: 'a', key: { service: 's' } } } } })
   assert.throws(() => loadConfig(root, { foundationRoot: bad }), e => e instanceof ConfigError && /key/.test(e.message))
 })
+
+// capture: "build" | "final", or the full object; the bare string is short for { mode } in every layer
+test('capture defaults to build with a copy freeze and the replay port', () => {
+  const { config } = loadConfig(null)
+  assert.equal(config.capture.mode, 'build')
+  assert.equal(config.capture.freeze.kind, 'copy')
+  assert.deepEqual(config.capture.freeze.paths, [])
+  assert.equal(config.capture.replay.port, 5299)
+})
+
+test('capture as a bare string in video.json is short for { mode }', () => {
+  const root = tmp(); video(root, { ...GOOD, capture: 'final' })
+  const { config, errors } = loadConfig(root)
+  assert.deepEqual(errors, [])
+  assert.equal(config.capture.mode, 'final')
+  assert.equal(config.capture.freeze.kind, 'copy')
+})
+
+test('a channel capture string and a video capture object combine', () => {
+  const foundationRoot = fakeFoundationChannel('story', { channel: CH_BLOCK, capture: 'final' })
+  const root = tmp(); video(root, { ...GOOD, channel: 'story', capture: { freeze: { kind: 'static', paths: ['game'], build: 'b {src} {out}' } } })
+  const { config, errors } = loadConfig(root, { foundationRoot })
+  assert.deepEqual(errors, [])
+  assert.equal(config.capture.mode, 'final')
+  assert.equal(config.capture.freeze.kind, 'static')
+  assert.deepEqual(config.capture.freeze.exclude, ['node_modules', '.git'])
+  const only = tmp(); video(only, { ...GOOD, channel: 'story', capture: 'build' })
+  assert.equal(loadConfig(only, { foundationRoot }).config.capture.mode, 'build')
+})
+
+test('a capture mode or freeze kind outside the lists is refused', () => {
+  assert.notDeepEqual(validate('video', { ...GOOD, capture: 'maybe' }), [])
+  assert.notDeepEqual(validate('video', { ...GOOD, capture: { freeze: { kind: 'zip' } } }), [])
+  assert.notDeepEqual(validate('channel', { channel: CH_BLOCK, capture: 'later' }), [])
+  assert.deepEqual(validate('video', { ...GOOD, capture: { mode: 'build', freeze: { kind: 'commit', paths: ['/a'], serve: 'npm start' }, replay: { port: 5300 } } }), [])
+})
