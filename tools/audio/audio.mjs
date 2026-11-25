@@ -707,7 +707,7 @@ function captions(ctx, argv) {
     r = portrait
       ? shortCues(words, raw, read, spans, { ...opts, shots }, ctx.config.shorts.look.captions)
       : finalCaptions(words, raw, read, spans, opts);
-    if (portrait && isBlock(ctx.config.shorts?.style)) blockWords = shortBlockWords(words, raw, read, spans, { ...opts, shots });
+    if (portrait && isBlock(ctx.config.shorts?.style)) blockWords = shortBlockWords(words, raw, read, spans, { ...opts, shots }, ctx.config.shorts.look.captions);
   } catch (e) {
     fail(e.message);
   }

@@ -42,6 +42,12 @@ test('the block reads every spoken word at its own timeline time, the type colum
   assert.deepEqual(words.map((w) => w.text), ['It', 'failed', 'in', 'nine', 'seconds.', 'Nine', 'tests', 'pass', 'now.'])
   for (const w of words) assert.ok(w.end > w.start && Object.keys(w).length === 3, JSON.stringify(w))
   for (let i = 1; i < words.length; i++) assert.ok(words[i].start >= words[i - 1].start)
+  // the first word starts within firstAtMaxSec of frame 0, so it is pulled there, as the first cue is
+  const look = loadConfig(null).config.shorts.look.captions
+  const pulled = shortBlockWords(WORDS, raw, readCut(raw), spans, { ...CFG, shots: SHOTS }, look)
+  assert.ok(words[0].start > 0 && words[0].start <= look.firstAtMaxSec)
+  assert.equal(pulled[0].start, 0)
+  assert.deepEqual(pulled.slice(1), words.slice(1))
 })
 
 function project(style) {
@@ -68,6 +74,7 @@ test('yt audio captions with the block on: the same srt and cues as without it, 
   assert.deepEqual(on.json.cues, off.json.cues)
   assert.deepEqual(Object.keys(off.json), ['cues'])
   assert.deepEqual(on.json.words.map((w) => w.text), ['It', 'failed', 'in', 'nine', 'seconds.', 'Nine', 'tests', 'pass', 'now.'])
+  assert.equal(on.json.words[0].start, on.json.cues[0].start)
   // the overlay reads the block's beats from the Short shot, on the cut's own clock
   const cfg = loadConfig(on.root).config
   const block = shortBlock(join(on.root, 'cut.json'), on.root, cfg)
