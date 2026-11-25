@@ -33,8 +33,8 @@ The first builder compacted, so a fresh one takes over here. Read `spec.md` and 
   `isTracked`, `readFreeze`). Test: `tools/capture/test/freeze.test.mjs`.
 - Task 3 (10ef8b6): `tools/capture/lib/flow.mjs` (`captureContext`, `openCard`, `closeCard`, `freezeCard`,
   `changedSinceBefore`, `addLogRow`) and `hooks/lib/capture.mjs` (`capturePrompt`, `capturePreWrite`), wired in
-  `hooks/guard.mjs` (`prompt` event; pre-write runs capture only after `decidePreWrite` allows). Install renders
-  `UserPromptSubmit`. Tests: `hooks/test/capture.test.mjs`, `tools/install/test/render.test.mjs`.
+  `hooks/guard.mjs` (`prompt` event; pre-write runs capture only after `decidePreWrite` allows). Install renders the
+  prompt event. Tests: `hooks/test/capture.test.mjs`, `tools/install/test/render.test.mjs`.
   Measured: an edit with no waiting prompt costs the same as main (147 ms against 145 ms, bare node 15 ms). The first
   edit after a prompt adds about 25 ms for 200 files and 180 ms for 2000 files of 2 KB.
 - Task 4 without `yt moment` (e9a8831): `tools/capture/capture.mjs`, `freeze.mjs`, `card.mjs`, shared bits in
@@ -63,7 +63,7 @@ The first builder compacted, so a fresh one takes over here. Read `spec.md` and 
      `analyzeStory` in `tools/roughcut/lib/story.mjs`, called from `tools/roughcut/lib/story-inputs.mjs` `analyzeCut`.
    - Doctor: `tools/doctor/lib/checks.mjs`, video checks pushed in `tools/doctor/doctor.mjs`; gitignore template
      `templates/project/gitignore` (add `capture/prompts.jsonl`). The doctor's hook wiring check reads
-     `hooks/hooks.json`; it could also check the `UserPromptSubmit` entry is there.
+     `hooks/hooks.json`; it could also check the prompt event entry is there.
    - Docs: `docs/how-to/capture-a-build.md` is already named in the headers of every capture file, so it must exist.
      Pointer in `docs/how-to/record-a-session.md`, Changes row format in `templates/project/scratchpad.md`, voice
      notes in `channels/agent-devlog/voice.md`.
