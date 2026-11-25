@@ -51,7 +51,8 @@ import { measureOffset, onsetAfterPause, windowLevels } from './lib/onset.mjs';
 import { checkShape, findShapePython, parsePace, runShape, shapePlan, shapedPositions } from './lib/shape.mjs';
 import { writeWav } from '../voice/lib/assemble.mjs';
 import { finalCaptions } from './lib/final-captions.mjs';
-import { shortCaptionsJson, shortCues } from './lib/chunks.mjs';
+import { shortBlockWords, shortCaptionsJson, shortCues } from './lib/chunks.mjs';
+import { isBlock } from '../motion/lib/short-block.mjs';
 import { tightenPlan, measureMovement } from './lib/tighten.mjs';
 import { loadTiming, matchSpans, retimePlan, timingFile, voicePieces, voiceSpans } from './lib/retime.mjs';
 import { readSource, sha256File, sourceFile, writeSource } from './lib/source.mjs';
@@ -695,15 +696,18 @@ function captions(ctx, argv) {
   const a = ctx.config.audio;
   let r;
   let portrait = false;
+  let blockWords = null;
   try {
     const read = readCut(raw, { config: ctx.config });
     const opts = { lead: timing.lead ?? a.lead, tail: timing.tail ?? a.tail, slack: a.captionSlack, joinGap: a.joinGapSec };
     const spans = matchSpans(raw, timing.spans, { config: ctx.config });
     // a portrait cut (a Short) gets word chunks, drawn by the caption overlay from captions.json (lib/chunks.mjs shortCues)
     portrait = read.height > read.width;
+    const shots = portrait ? motionListFor(file, ctx.root)?.list?.shots ?? [] : [];
     r = portrait
-      ? shortCues(words, raw, read, spans, { ...opts, shots: motionListFor(file, ctx.root)?.list?.shots ?? [] }, ctx.config.shorts.look.captions)
+      ? shortCues(words, raw, read, spans, { ...opts, shots }, ctx.config.shorts.look.captions)
       : finalCaptions(words, raw, read, spans, opts);
+    if (portrait && isBlock(ctx.config.shorts?.style)) blockWords = shortBlockWords(words, raw, read, spans, { ...opts, shots });
   } catch (e) {
     fail(e.message);
   }
@@ -723,7 +727,9 @@ function captions(ctx, argv) {
   console.log(`wrote ${srt}`);
   if (portrait) {
     const json = shortCaptionsJson(srt);
-    fs.writeFileSync(json, `${JSON.stringify({ cues: r.cues }, null, 2)}\n`);
+    // the text block (shorts.style.text mode block) reads every word's own time; the srt and the cues stay as they are
+    const block = blockWords ? { words: blockWords } : {};
+    fs.writeFileSync(json, `${JSON.stringify({ cues: r.cues, ...block }, null, 2)}\n`);
     console.log(`wrote ${json}`);
   }
 }

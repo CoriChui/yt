@@ -75,5 +75,18 @@ export function shortCues(words, raw, read, spans, opts, look) {
   return { cues, dropped: r.dropped }
 }
 
+/**
+ * Every spoken word of a Short on the timeline, for the text block (shorts.style.text mode block): [{ text, start, end }]
+ * in timeline seconds, the type column's words included (the block shows them in its key phrase, with the bar under
+ * them). Words over a Card or Lines beat are left out, as in shortCues. opts: finalCaptions' options plus `shots`.
+ */
+export function shortBlockWords(words, raw, read, spans, opts) {
+  const { shots = [], ...rest } = opts
+  const designed = shotsByBeat(shots, raw.beats)
+  const skipBeats = new Set([...designed].filter(([, s]) => ['Card', 'Lines'].includes(s.composition ?? 'Card')).map(([n]) => n))
+  const one = (ws) => ws.map((w) => ({ start: w.start, end: w.end, word: w.word, lines: [w.word] }))
+  return finalCaptions(words, raw, read, spans, { ...rest, split: one, skipBeats }).cues.map((c) => ({ text: c.word, start: c.start, end: c.end }))
+}
+
 /** Where a Short's caption cues for the overlay live: next to its srt, captions.json. */
 export const shortCaptionsJson = (srt) => srt.replace(/\.srt$/i, '') + '.json'

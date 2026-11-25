@@ -9,6 +9,8 @@ import { spawnSync } from 'node:child_process';
 import { capThreads } from '../../core/lib/ffthreads.mjs';
 import { fileURLToPath } from 'node:url';
 
+import { blockBeats, textOf } from '../../motion/lib/short-block.mjs';
+import { shortTiming } from '../../motion/lib/short-props.mjs';
 import { hasWordSlotPieces, styleOf } from '../../motion/lib/short-style.mjs';
 import { motionListFor } from './shot-beats.mjs';
 
@@ -61,19 +63,40 @@ const CAPTION_SCENE = [
   path.join(here, '..', '..', 'motion', 'lib', 'captions-layout.mjs'),
   path.join(here, '..', '..', 'motion', 'hf', '_shorts', 'page.mjs'),
 ];
+// the text block's code, hashed only when the block is on, so no other Short's overlay key moves
+const BLOCK_SCENE = [
+  path.join(here, '..', '..', 'motion', 'hf', '_shorts', 'block.mjs'),
+  path.join(here, '..', '..', 'motion', 'lib', 'short-block.mjs'),
+];
 
 /**
  * What the Captions scene draws for a Short: { props, width, height, fps }. The look is the video's shorts.style (no style
  * throws the NO_STYLE sentence), the place the kit's word slot, under the spine when the Short shot has one (opts.spine).
  */
-export function shortCaptionSpec(cues, config, { spine = false, typed = false } = {}) {
+export function shortCaptionSpec(cues, config, { spine = false, typed = false, block = null } = {}) {
   const t = config.timeline;
   const s = config.shorts;
+  const style = styleOf(config);
+  // the text block draws the spoken chunks and the word bar from the words' own times, not the cues
+  const text = block && textOf(style) ? { block, ...(config.motionStyle ? { motionStyle: config.motionStyle } : {}) } : {};
   return {
-    props: { cues, style: styleOf(config), kit: s.kit, safe: s.safeBox, spine: !!spine, ...(typed ? { typed: true } : {}), format: { width: t.width, height: t.height, fps: t.fps } },
+    props: { cues, style, kit: s.kit, safe: s.safeBox, spine: !!spine, ...(typed ? { typed: true } : {}), format: { width: t.width, height: t.height, fps: t.fps }, ...text },
     width: t.width, height: t.height, fps: t.fps,
   };
 }
+
+/**
+ * The beats the text block reads for a Short's overlay (lib/short-block.mjs blockBeats: each beat's timeline span and the
+ * Short shot's type lines as its key phrases), or null when the style does not use the block. raw: the Short's cut list.
+ */
+export function shortBlock(cutFile, root, config, raw = JSON.parse(fs.readFileSync(cutFile, 'utf8'))) {
+  if (!textOf(config.shorts?.style)) return null;
+  const short = (motionListFor(cutFile, root)?.list?.shots ?? []).find((sh) => sh.composition === 'Short');
+  return { beats: blockBeats(shortTiming(raw, raw.fps ?? config.timeline.fps), short?.props?.beats ?? {}) };
+}
+
+/** What a Short's overlay is placed by: { spine, typed, block } (block null unless the style uses the text block). */
+export const shortCaptionOpts = (cutFile, root, config, raw) => ({ spine: shortSpine(cutFile, root), typed: shortTyped(cutFile, root), block: shortBlock(cutFile, root, config, raw) });
 
 /** Whether the Short shot of a Short's motion list draws a spine (the captions then sit under it). */
 export function shortSpine(cutFile, root) {
@@ -88,9 +111,10 @@ export function shortTyped(cutFile, root) {
 
 /** The cache key of a Short's caption overlay: the cues, the length, the style, the kit, the spine and the scene code. */
 export function shortCaptionKey(jsonText, sec, spec) {
-  const code = CAPTION_SCENE.map((f) => fs.readFileSync(f, 'utf8')).join('\n');
   const p = spec.props;
-  return crypto.createHash('sha256').update(JSON.stringify([jsonText, sec.toFixed(3), p.style, p.kit, p.spine, ...(p.typed ? [true] : []), p.format, code])).digest('hex').slice(0, 16);
+  const code = [...CAPTION_SCENE, ...(p.block ? BLOCK_SCENE : [])].map((f) => fs.readFileSync(f, 'utf8')).join('\n');
+  const block = p.block ? [{ beats: p.block.beats, motionStyle: p.motionStyle ?? null }] : [];
+  return crypto.createHash('sha256').update(JSON.stringify([jsonText, sec.toFixed(3), p.style, p.kit, p.spine, ...(p.typed ? [true] : []), p.format, code, ...block])).digest('hex').slice(0, 16);
 }
 
 /**
@@ -100,7 +124,8 @@ export function shortCaptionKey(jsonText, sec, spec) {
  */
 export function shortCaptionOverlay(jsonFile, sec, config, out, opts = {}) {
   const text = fs.readFileSync(jsonFile, 'utf8');
-  const spec = shortCaptionSpec(JSON.parse(text).cues ?? [], config, opts);
+  const json = JSON.parse(text);
+  const spec = shortCaptionSpec(json.cues ?? [], config, { ...opts, block: opts.block ? { ...opts.block, words: json.words ?? [] } : null });
   const key = shortCaptionKey(text, sec, spec);
   const keyFile = `${out}.key`;
   const info = { file: out, sec, width: spec.width, height: spec.height, fps: spec.fps };
