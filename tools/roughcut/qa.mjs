@@ -34,6 +34,8 @@ import { beatShotItems } from '../core/lib/beat-shots.mjs';
 import { motionListFor, shotsByBeat } from './lib/shot-beats.mjs';
 import { shotView } from './lib/shot-view.mjs';
 import { qaForCut, readSize, scalePlan, skipsCaptionZone } from './lib/qa-config.mjs';
+import { blockWordsOf, blockZone, checkTextBlock, notBlockText, shortBlockPlan } from './lib/qa-block.mjs';
+import { H as DESIGN_H } from '../motion/hf/_shorts/html.mjs';
 import { focusDir, focusFile, pickFocus } from './focus.mjs';
 import { readCut } from './lib/cut.mjs';
 import { readFx, privatePatterns, GLIDE_AT, GLIDE_DUR } from './lib/focus.mjs';
@@ -263,7 +265,9 @@ export function collect({ root, config, file, raw }, opts = {}) {
   const shortShot = (motion?.shots ?? []).find((s) => s.composition === 'Short') ?? null;
   // previews and renders are read at the cut's aspect (a 16:9 cut reads exactly as configured); a portrait cut's caption
   // zone is the kit's word slot
-  const th = qaForCut(config, frame, { spine: !!shortShot?.props?.spine, typed: hasWordSlotPieces(shortShot) });
+  // the text block (shorts.style.text mode block): its plan from the Short shot and captions.json's words; its band is the zone
+  const block = frame.height > frame.width ? shortBlockPlan({ short: shortShot, beats: lay.beats.map((b) => ({ n: b.n, start: b.tlStart, end: b.tlEnd })), words: readJson(shortCaptionsJson(path.resolve(root, expandHome(config.captions?.srt ?? 'captions.srt'))), {}).words ?? [], config }) : null;
+  const th = qaForCut(config, frame, { spine: !!shortShot?.props?.spine, typed: hasWordSlotPieces(shortShot), zone: blockZone(block, DESIGN_H) });
   const cutBase = path.basename(file, '.json');
   const dir = qaDir(config);
   fs.mkdirSync(dir, { recursive: true });
@@ -295,7 +299,7 @@ export function collect({ root, config, file, raw }, opts = {}) {
   const captions = path.resolve(root, expandHome(config.captions?.srt ?? 'captions.srt'));
   return {
     stamp: cutStampOf({ raw, file, root }),
-    root, config, raw, th, frame, file, cutBase, dir, focus, motion, shortShot, shots, picks, keys, last, only, changed, statePath, previewFile, rules, rulesChanged,
+    root, config, raw, th, frame, file, cutBase, dir, focus, motion, shortShot, block, shots, picks, keys, last, only, changed, statePath, previewFile, rules, rulesChanged,
     captionsFile: captions, statePathBase: path.join(dir, `${cutBase}-qa`), ...lay, opts,
     shotFor: shotsByBeat(motion?.shots ?? [], lay.beats, raw?.media),
     sel: (b) => !only || only.has(b.n),
@@ -456,7 +460,9 @@ const isFootageBeat = (r) => r?.src !== undefined && r?.placeholder === undefine
 function shortsData(I, plans) {
   const { config, raw, beats } = I;
   const json = shortCaptionsJson(path.resolve(I.root, expandHome(config.captions?.srt ?? 'captions.srt')));
-  const cues = readJson(json, { cues: [] }).cues ?? [];
+  const read = readJson(json, { cues: [] });
+  // with the text block the words on screen are captions.json's words, one at a time, not the cues
+  const cues = I.block ? (read.words ?? []).map((w) => ({ start: w.start, end: w.end, words: [{ text: w.text, accent: false }] })) : read.cues ?? [];
   const W = I.frame.width;
   const H = I.frame.height;
   const sizes = new Map();
@@ -481,6 +487,7 @@ function shortsLayoutFlags(I, { cues, rows, W, H, recording, short }) {
   const out = [];
   out.push(...checkSafeZone({ items: planned.map((x) => ({ beat: x.n, start: x.b.start, text: x.r.fx?.target ?? x.r.frame?.follow?.target ?? x.b.label, props: x.plan })), cues, short, beats: rows.map((x) => ({ n: x.n, start: x.b.start, end: x.b.end })), config }));
   out.push(...checkCaptionType({ cues, short, beats: rows.map((x) => ({ n: x.n, start: x.b.start, end: x.b.end })), config }));
+  out.push(...checkTextBlock(I.block, config));
   out.push(...checkLength(I.tlTotal, config));
   out.push(...checkVoiceStart(cues[0]?.start ?? null, { final: !!I.opts.final, config }));
   out.push(...checkEndsOnResult(I.raw, short));
@@ -1041,8 +1048,10 @@ async function designedChecks(I, flag, pixels) {
   const picks = beats.flatMap((b) => [...new Set(Z.at.map((f) => frameOf(b, b.start + f * b.len - (f > 0.9 ? 0.05 : 0))))].map((k) => ({ b, k })));
   const lines = await readText(I, picks.map(({ k }) => ({ file: files[k] })));
   // with no caption slot, a Short beat whose type column draws in the shared word slot is checked by shorts-caption-type instead
-  const typeBeat = (n) => skipsCaptionZone(I.shortShot, I.config.shorts?.kit, n);
-  const zoneRows = picks.filter(({ b }) => !typeBeat(b.n)).map(({ b, k }) => ({ beat: b.n, at: k / fps, lines: linesInCaptionZone(lines.get(files[k]) ?? [], Z, I.th.pixels.labelStrip) })).filter((r) => r.lines.length);
+  const typeBeat = (n) => skipsCaptionZone(I.shortShot, I.config.shorts?.kit, n, { block: !!I.block });
+  // with the text block the zone is the block's band, and the block's own words there are not content
+  const own = (n, ls) => (I.block ? notBlockText(ls, blockWordsOf(I.block, n)) : ls);
+  const zoneRows = picks.filter(({ b }) => !typeBeat(b.n)).map(({ b, k }) => ({ beat: b.n, at: k / fps, lines: own(b.n, linesInCaptionZone(lines.get(files[k]) ?? [], Z, I.th.pixels.labelStrip)) })).filter((r) => r.lines.length);
   for (const f of checkCaptionZone(zoneRows, Z)) flag(I.beats[f.beat - 1], f.rule, f.severity, f.evidence, f.t);
   // each designed scene against the reference strip of its kind, when there is one (lib/ref-strip.mjs)
   const L = I.th.look;

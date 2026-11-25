@@ -7,6 +7,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 import { heroBox, heroFilter } from '../../lib/short-hero.mjs'
+import { blockBeats, blockFaces, blockMotion, blockPlan, textOf } from '../../lib/short-block.mjs'
 import { NO_STYLE } from '../../lib/short-style.mjs'
 import { frameOf } from '../../lib/short-time.mjs'
 import { clipInfo, pictureInfo } from '../_shared/clip.mjs'
@@ -14,6 +15,7 @@ import { counterHtml } from '../_shorts/counter.mjs'
 import { depthAttrs } from '../_shorts/depth.mjs'
 import { heroHtml } from '../_shorts/hero.mjs'
 import { shortPage } from '../_shorts/page.mjs'
+import { blockKeysHtml } from '../_shorts/block.mjs'
 import { between, fr, pos, W, H } from '../_shorts/html.mjs'
 import { spineHtml } from '../_shorts/spine.mjs'
 import { standInHtml } from '../_shorts/standin.mjs'
@@ -27,6 +29,8 @@ export async function build(props, ctx) {
   const { style } = props
   if (!style) throw new Error(NO_STYLE)
   const fps = ctx.fps
+  // shorts.style.text mode block: the type lines are the block's key phrases, drawn in one place over every beat
+  const text = textOf(style)
   // what each beat draws, refused before any frame is cut
   const plan = props.timing.map(({ beat, start, dur }) => {
     const spec = props.beats?.[beat] ?? {}
@@ -57,13 +61,16 @@ export async function build(props, ctx) {
     if (p.hero) inner += heroHtml({ id: p.beat, box: heroBox(p.hero.box, props.kit, props.safe), at: p.start, until }, c)
     if (p.spec.standIn) inner += standInHtml({ ...p.spec.standIn, at: p.start + (p.spec.standIn.at ?? 0), until: p.start + (p.spec.standIn.until ?? p.dur) }, c)
     if (p.spec.counter) inner += counterHtml({ ...p.spec.counter, at: p.start + (p.spec.counter.at ?? 0), until: p.end }, c)
-    if (p.spec.type) inner += typeHtml({ lines: p.spec.type.map((l) => ({ ...l, at: p.start + (l.at ?? 0) })), until: p.end }, c)
+    if (p.spec.type && !text) inner += typeHtml({ lines: p.spec.type.map((l) => ({ ...l, at: p.start + (l.at ?? 0) })), until: p.end }, c)
     const move = depthOut ?? depthIn
     if (move) inner = `<div ${(depthOut ? move.out : move.in).replace('style="', `style="${pos(0, 0, W, H)};`)}>${inner}</div>`
     return `<div data-beat="${p.beat}" style="${pos(0, 0, W, H)}"${fr(between(frameOf(p.start, fps), frameOf(until, fps)))}>${inner}</div>`
   })
   const spine = props.spine ? spineHtml({ steps: props.spine.steps.map((b) => plan[b - 1].end), current: 0, at: 0 }, pctx(0)) : ''
-  return { files: { ...(await shortPage(ctx, style, { body: `${layers.join('')}${spine}` })), ...files } }
+  if (!text) return { files: { ...(await shortPage(ctx, style, { body: `${layers.join('')}${spine}` })), ...files } }
+  // the block stays put through depth moves: it is not part of any beat's picture
+  const block = blockKeysHtml(blockPlan({ beats: blockBeats(props.timing, props.beats), text, safe: props.safe }), text, blockMotion(text, style, props.motionStyle), fps)
+  return { files: { ...(await shortPage(ctx, style, { body: `${layers.join('')}${block}${spine}`, faces: blockFaces(text) })), ...files } }
 }
 
 /** Cuts one beat's hero frames from its vertical render (heroFilter) into the scratch folder: { entry, files }. */

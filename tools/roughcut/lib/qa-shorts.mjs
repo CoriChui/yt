@@ -9,6 +9,7 @@ import { expandHome } from '../../core/lib/project.mjs'
 import { hasWordSlotPieces } from '../../motion/lib/short-style.mjs'
 import { captionBoxes } from '../../motion/lib/captions-layout.mjs'
 import { coverRect, heroBox } from '../../motion/lib/short-hero.mjs'
+import { isBlock } from '../../motion/lib/short-block.mjs'
 import { counterShows, typeLayout, typeShows } from '../../motion/lib/short-type.mjs'
 import { readingLines, unmarkedCloned } from '../../voice/lib/clone-mark.mjs'
 import { transitionCount } from './short-lint.mjs'
@@ -155,7 +156,8 @@ export function checkSafeZone({ items = [], cues = [], short = null, beats = [],
   }
   const style = config.shorts.style
   const kit = config.shorts.kit
-  if (style && kit) {
+  // the text block draws neither the cue cards nor the type column: shorts-text-block (lib/qa-block.mjs) holds it instead
+  if (style && kit && !isBlock(style)) {
     for (const c of cues) {
       const [card] = captionBoxes(c, style, kit, { spine, typed })
       const e = card && edgeOf(card, safe)
@@ -180,13 +182,14 @@ export function checkSafeZone({ items = [], cues = [], short = null, beats = [],
  * one shows lands on it. A type line shows from its beat's start plus its `at`; with exit "cut"
  * until the next line, with "climb" also dim and stepped up until it leaves the safe box (typeShows). The counter shows from
  * its `at` to the beat's end, punched up after the count lands (counterShows). cues: [{ start, end, words }]; short: the
- * Short shot; beats: [{ n, start, end }] in timeline seconds.
+ * Short shot; beats: [{ n, start, end }] in timeline seconds. Off with the text block (shorts.style.text mode block).
  */
 export function checkCaptionType({ cues = [], short = null, beats = [], config, spine = !!short?.props?.spine, typed = hasWordSlotPieces(short) }) {
   const style = config.shorts.style
   const kit = config.shorts.kit
   const out = []
-  if (!style || !kit || !short) return out
+  // the text block puts the key phrase and the spoken chunk in one block, so they never share space by design
+  if (!style || !kit || !short || isBlock(style)) return out
   const lap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
   const hit = (k, what, from, to, box) => {
     for (const c of cues) {
