@@ -59,5 +59,9 @@
         "capsAllow": "story channel: build-video evidence, not yet researched for this channel (spec 2026-11-18)"
       }
     }
+  },
+  "capture": {
+    "mode": "final",
+    "why": "owner 2026-11-26: \"animated channel publish only final videos\", \"all off, with only the finished video mattering\""
   }
 }
