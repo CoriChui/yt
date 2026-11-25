@@ -90,3 +90,14 @@ Third builder's calls (the honesty fix, tasks 4 to 11):
 - A flag is `{ id, at, what, card, storyboard, yesAt }`. `yt moment yes` on a storyboard flag says it needs none and
   changes nothing. `--card R3` sets `card.flag`; a second flag on the same card replaces the first there (both stay in
   flags.jsonl) and the command says so.
+- `yt replay build` builds `<card>-<side>` into `replays/<card>-<side>/` through a `.part-<pid>` folder renamed into
+  place, with `.yt-built.json` holding the freeze signature: a version is built when that matches, so a redone freeze
+  builds again. Two freezes with the same signature (R3's after is often R4's before) build once and the second is a
+  clone copy. Only the build command runs under `taskpolicy -c utility` (the copying is cheap); the whole run holds
+  one heavy slot. It checks recording before it starts and before each build, and stops if OBS started. `--card R3`
+  and `--again` limit and redo. On copy or commit it says it is not needed and exits 0. `{src}` and `{out}` are
+  written bare in the setting; yt quotes them.
+- `yt replay serve` serves `/<card>-<side>/` from the build (static) or the frozen `files/` (copy, commit), a plain
+  listing where a folder has no index.html, and the index at `/`, written fresh on every visit so new cards show.
+  Cards are sorted by `promptAt`. A commit card shows its commit, whether it had uncommitted changes, and
+  `freeze.serve` with `{commit}` filled in. No new settings: the entry page of a version is its folder's index.html.
