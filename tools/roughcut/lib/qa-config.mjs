@@ -44,13 +44,14 @@ export function qaForFrame(qa, frame) {
  * The qa settings for a cut: qaForFrame, and on a portrait frame the caption zone is the kit's word slot (config
  * shorts.kit.wordSlot, under the spine when the Short shot has one: opts.spine; the kit's caption slot when it has a type column or counter: opts.typed) as { top, bottom } shares of the height,
  * and the reference strips are read at the portrait shape (refW/refH by readSize, refBlocks turned). A landscape cut gets
- * exactly qaForFrame.
+ * exactly qaForFrame. opts.zone ({ top, bottom } shares): the text block's band, which replaces the slot.
  */
-export function qaForCut(config, frame, { spine = false, typed = false } = {}) {
+export function qaForCut(config, frame, { spine = false, typed = false, zone = null } = {}) {
   const out = qaForFrame(config.qa, frame);
   if (!frame || frame.width >= frame.height) return out;
+  // the text block's band (lib/qa-block.mjs blockZone) is where its words land, in place of the caption slot
   const slot = captionSlot(config.shorts.kit, { spine, typed });
-  out.captionZone = { ...out.captionZone, top: slot.y0 / frame.height, bottom: slot.y1 / frame.height };
+  out.captionZone = { ...out.captionZone, ...(zone ?? { top: slot.y0 / frame.height, bottom: slot.y1 / frame.height }) };
   const L = config.qa.look;
   const s = readSize({ w: L.refW, h: L.refH }, frame);
   out.look = { ...L, refW: s.w, refH: s.h, refBlocks: [L.refBlocks[1], L.refBlocks[0]] };
@@ -59,9 +60,10 @@ export function qaForCut(config, frame, { spine = false, typed = false } = {}) {
 
 /**
  * Whether the OCR caption-zone check skips a Short beat: only when it has a type column and the zone is the word slot the
- * type shares (a kit with no captionSlot). With a caption slot the zone is clear of the type, so the beat is read.
+ * type shares (a kit with no captionSlot). With a caption slot the zone is clear of the type, so the beat is read. With the
+ * text block (opts.block) every beat is read: the zone is the block's band and its own words are left out.
  */
-export const skipsCaptionZone = (shortShot, kit, n) => !kit?.captionSlot && (shortShot?.props?.beats?.[n]?.type?.length ?? 0) > 0;
+export const skipsCaptionZone = (shortShot, kit, n, { block = false } = {}) => !block && !kit?.captionSlot && (shortShot?.props?.beats?.[n]?.type?.length ?? 0) > 0;
 
 /** The plan pixels of a frame against the 4K plan they were tuned on: 0.5 on 1080x1920, 1 on 3840x2160. */
 export const planScale = (frame) => Math.max(frame.width, frame.height) / 3840;
