@@ -8,6 +8,7 @@ import { verifyDir } from '../verify.mjs'
 import { readCut } from './cut.mjs'
 import { shotText } from './honesty.mjs'
 import { motionFileFor, motionListFor } from './shot-beats.mjs'
+import { capturePaths, readCards } from '../../capture/lib/store.mjs'
 import { analyzeStory, storyOptions } from './story.mjs'
 import { timelineStarts } from './timeline.mjs'
 
@@ -114,7 +115,9 @@ export function analyzeCut(raw, { config, file, root }) {
   // free take: the trimmed transcript is the voice, read by picture time, and the checks only warn (voice.mode "free")
   const freeMap = isFree(config) ? readFreeMap(config) : null
   const spoken = freeMap ? voiceFromPhrases(raw, starts, freeMap) : raw
-  const found = analyzeStory(spoken, { ...storyOptions(config), starts, shownText, readText })
+  // the capture cards, when a beat replays one: a replayOf naming no card is said, and card order is the cards' order
+  const cardIds = beats.some(b => b?.replayOf) && root ? readCards(capturePaths(config, root)).map(c => c.id) : null
+  const found = analyzeStory(spoken, { ...storyOptions(config), starts, shownText, readText, cardIds })
   const result = isFree(config) ? warnOnly(found) : found
   // a cut that grows with no brief behind it is how a story drifts: say so, never block
   const open = unansweredSpine(root)

@@ -228,3 +228,16 @@ test('the brief-template warning never fails yt cut story', () => {
     assert.ok(!/ERROR brief-template/.test(r.stdout))
   } finally { fs.rmSync(dir, { recursive: true, force: true }) }
 })
+
+test('analyzeCut reads the capture cards for replay beats', () => {
+  const dir = video()
+  try {
+    fs.mkdirSync(path.join(dir, 'capture'))
+    fs.writeFileSync(path.join(dir, 'capture', 'cards.jsonl'), JSON.stringify({ id: 'R1', promptAt: '2026-11-25T10:00:00+05:00', words: 'wider road', state: 'closed' }) + '\n')
+    const { config } = loadConfig(dir)
+    const cut = { ...CUT, beats: [{ ...CUT.beats[0], replayOf: 'R1', voice: 'A replay of the road.' }, { ...CUT.beats[2], replayOf: 'R4', voice: 'Again.' }] }
+    const rules = analyzeCut(cut, { config, file: path.join(dir, 'cut.json'), root: dir }).result.findings.filter(f => f.rule.startsWith('replay'))
+    assert.deepEqual(rules.map(f => f.rule), ['replay-card'])
+    assert.match(rules[0].detail, /R4/)
+  } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+})
