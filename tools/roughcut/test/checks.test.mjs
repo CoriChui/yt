@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { loadConfig } from '../../core/lib/project.mjs'
 import { validate } from '../../core/lib/validate.mjs'
-import { coverage, decisionsFrom, unreadDecisionLines } from '../lib/coverage.mjs'
+import { changesFrom, coverage, decisionsFrom, unknownChangeCards, unreadDecisionLines } from '../lib/coverage.mjs'
 import { honesty } from '../lib/honesty.mjs'
 import { linePicture } from '../lib/picture.mjs'
 import { analyzeStory } from '../lib/story.mjs'
@@ -150,7 +150,7 @@ test('the connectives finding names the configured words', () => {
 })
 
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -204,4 +204,22 @@ test('honesty: one preview of the end result, inside the first 20 s, 5 s at most
 test('cut schema: preview is a boolean', () => {
   assert.deepEqual(validate('cut', cut([beat({ preview: true })])), [])
   assert.notDeepEqual(validate('cut', cut([beat({ preview: 'yes' })])), [])
+})
+
+test('Changes rows take an optional capture card id, and only a card id that is no card is a problem', () => {
+  const pad = '## Changes\n\n- C1 (2026-11-25): wider road, small\n- C2 (2026-11-25, R3): a bridge, medium\n- C3 (2026-11-26, R4, R9): two cards, small\n\n## Decisions\n- C9 (2026-11-26, R1): not a change, other heading\n'
+  const rows = changesFrom(pad)
+  assert.deepEqual(rows.map(c => [c.id, c.at, c.cards]), [['C1', '2026-11-25', []], ['C2', '2026-11-25', ['R3']], ['C3', '2026-11-26', ['R4', 'R9']]])
+  assert.deepEqual(unknownChangeCards(rows, ['R3', 'R4']), [{ id: 'C3', card: 'R9', line: 5 }])
+})
+
+test('yt cut coverage names a Changes row whose card id is not a capture card', () => {
+  const pad = scratchpad + '\n## Changes\n\n- C1 (2026-11-25, R1): a bridge, medium\n- C2 (2026-11-25, R7): typo, small\n- C3 (2026-11-25): no card, small\n'
+  const dir = video({ ...cut([beat({ decisions: ['D1', 'D2'] })]), cuts: [{ decision: 'D3', why: 'dull' }] }, { pad })
+  mkdirSync(join(dir, 'capture'))
+  writeFileSync(join(dir, 'capture', 'cards.jsonl'), JSON.stringify({ id: 'R1', promptAt: '2026-11-25T10:00:00+05:00', words: 'a bridge', state: 'closed' }) + '\n')
+  const r = run(dir, 'coverage')
+  assert.equal(r.status, 1)
+  assert.match(r.stdout, /C2 names card R7, which is not a capture card/)
+  assert.doesNotMatch(r.stdout, /C1|C3/)
 })

@@ -16,6 +16,14 @@ test('dispatch resolves bug', () => {
   assert.deepEqual(resolveTool('bug'), { entry: 'bug/bug.mjs' })
 })
 
+test('dispatch resolves the capture commands', () => {
+  assert.deepEqual(resolveTool('capture'), { entry: 'capture/capture.mjs' })
+  assert.deepEqual(resolveTool('freeze'), { entry: 'capture/freeze.mjs' })
+  assert.deepEqual(resolveTool('card'), { entry: 'capture/card.mjs' })
+  assert.deepEqual(resolveTool('moment'), { entry: 'capture/moment.mjs' })
+  assert.deepEqual(resolveTool('replay'), { entry: 'capture/replay.mjs' })
+})
+
 test('dispatch resolves meme', () => {
   assert.deepEqual(resolveTool('meme'), { entry: 'meme/meme.mjs' })
 })

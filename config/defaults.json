@@ -372,5 +372,6 @@
     "fontSize": 38, "fps": 30, "crf": 16, "maxRenderSec": 600
   },
   "memes": { "density": "medium", "media": "both", "bans": [], "maxBelowVoiceDb": 6, "soundMaxSec": 2, "vault": "~/MemeVault" },
+  "capture": { "mode": "build", "freeze": { "kind": "copy", "paths": [], "exclude": ["node_modules", ".git"], "build": null, "serve": null }, "replay": { "port": 5299 } },
   "doctor": { "binaries": ["ffmpeg", "ffprobe", "yt-dlp", "whisper-cli", "asciinema", "agg", "zellij", "just", "sqlite3", "xmllint", "swiftc", "deno"] }
 }

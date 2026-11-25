@@ -18,6 +18,10 @@ import { cleanForRender, cutCast, inRawFolder, lengthOf, readCastFile, serialize
 import { mask, scanCast, videoMatchers } from './lib/redact.mjs';
 import { aggArgs, renderPlan } from './lib/render.mjs';
 import { missingTermsMessage, REDACT_USAGE, redactMain, sidecarTerms, when } from './redact.mjs';
+import { exitIfOff } from '../capture/lib/settings.mjs';
+
+// a final video records nothing: the off line before any argument or OBS call
+exitIfOff();
 
 const USAGE = `usage: yt cast video <cast> [--from T] [--to T] [--all] [--out file.mp4] [--speed N] [--terms <file>] [--allow-unredacted]\n       ${REDACT_USAGE.replace('usage: ', '')}`;
 const [sub, ...args] = process.argv.slice(2);

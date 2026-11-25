@@ -27,7 +27,8 @@ import { expandHome, loadConfigOrExit, resolveProjectRoot } from '../core/lib/pr
 import { readCut } from './lib/cut.mjs'
 import { lint, rawPlacer } from './lib/lint.mjs'
 import { speechOf } from '../audio/lib/speech.mjs'
-import { coverage, decisionsFrom, unreadDecisionLines } from './lib/coverage.mjs'
+import { changesFrom, coverage, decisionsFrom, unknownChangeCards, unreadDecisionLines } from './lib/coverage.mjs'
+import { capturePaths, readCards } from '../capture/lib/store.mjs'
 import { honesty } from './lib/honesty.mjs'
 import { linePicture } from './lib/picture.mjs'
 import { runClaims } from './lib/claims-run.mjs'
@@ -149,6 +150,7 @@ function runCoverage(args) {
     ...unreadDecisionLines(padText).map(u => `scratchpad.md line ${u.line} is not read as a decision: "${u.text}"; write it as - D1 (YYYY-MM-DD HH:MM): what was decided`),
     ...uncovered.map(d => `${d.id} (${d.at}) "${d.text}" maps to no beat and no explicit cut; add it to a beat's decisions or to cuts with the reason`),
     ...unknown.map(u => `${u.beat ? where(u.beat - 1) : 'an explicit cut'} names ${u.id}, which is not in the Decisions list of scratchpad.md`),
+    ...unknownChangeCards(changesFrom(padText), readCards(capturePaths(config, root)).map(c => c.id)).map(u => `scratchpad.md line ${u.line}: ${u.id} names card ${u.card}, which is not a capture card (yt card list)`),
   ], file)
 }
 

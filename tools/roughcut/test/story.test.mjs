@@ -471,3 +471,25 @@ test('shot lengths: the config ships with the checks off', () => {
   assert.equal(config.story.thresholds.shortShotMinPct, null);
   assert.equal(config.story.thresholds.shortShotSec, 2);
 });
+
+test('replays: the voice must call a replay one, and replay beats keep card order', () => {
+  const opts = { ...config.story, cardIds: ['R1', 'R2', 'R3'] };
+  const said = (cut) => analyze(cut, opts);
+  // back-to-back beats of one card are one replay; one line saying it is enough
+  const ok = said({ story, beats: [clip({ replayOf: 'R1', voice: 'Here is a replay of the first road.' }), clip({ replayOf: 'R1', voice: 'Then the bridge.' }), clip({ replayOf: 'R3', voice: 'And again, the river.' })] });
+  assert.deepEqual(rules(ok).filter((r) => r.startsWith('replay')), []);
+  const unsaid = said({ story, beats: [clip({ replayOf: 'R2', voice: 'The road gets wider.' })] });
+  assert.equal(lvl(unsaid, 'replay-unsaid'), 'warn');
+  assert.match(find(unsaid, 'replay-unsaid').detail, /R2 at 0:00/);
+  const order = said({ story, beats: [clip({ replayOf: 'R3', voice: 'A replay.' }), clip({ voice: 'live' }), clip({ replayOf: 'R1', voice: 'Again.' })] });
+  assert.equal(lvl(order, 'replay-order'), 'warn');
+  assert.match(find(order, 'replay-order').detail, /R1 at 0:20\.0 comes after the replay of R3 at 0:00\.0/);
+  // a replayOf that names no card is a warning, and the replay word is not "replayable" by accident
+  const ghost = said({ story, beats: [clip({ replayOf: 'R9', voice: 'A replayable thing.' })] });
+  assert.equal(lvl(ghost, 'replay-card'), 'warn');
+  assert.equal(lvl(ghost, 'replay-unsaid'), 'warn');
+  // with no card list, order goes by the card number and no card is called unknown
+  const bare = analyze({ story, beats: [clip({ replayOf: 'R10', voice: 'replay' }), clip({ replayOf: 'R9', voice: 'replay' })] }, config.story);
+  assert.equal(lvl(bare, 'replay-order'), 'warn');
+  assert.equal(find(bare, 'replay-card'), undefined);
+});

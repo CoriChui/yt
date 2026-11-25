@@ -90,6 +90,8 @@ function normalize(config, foundation) {
     delete c.shorts.kit?.captionSlot
     delete c.shorts.why?.kit
   }
+  // the capture switch is a new section on purpose (docs/how-to/capture-a-build.md); build is what videos did by hand
+  delete c.capture
   if (c.youtube) {
     delete c.youtube.projectQuota
     delete c.youtube.reserve
@@ -150,7 +152,7 @@ test('the only keys the branch adds to the default channel config are channel an
     }
   }
   walk(old, now, '')
-  const allowed = ['channel', 'shorts.kit.captionSlot', 'preview.voice.engine', 'preview.voice.guideVoice', 'voice.free', 'voice.mode', 'youtube']
+  const allowed = ['capture', 'channel', 'shorts.kit.captionSlot', 'preview.voice.engine', 'preview.voice.guideVoice', 'voice.free', 'voice.mode', 'youtube']
   assert.deepEqual(added.filter((k) => !allowed.includes(k)), [])
   assert.deepEqual(Object.keys(now.youtube).sort(), ['projectQuota', 'why'])
 })

@@ -506,6 +506,11 @@
               "pattern": "^D\\d+$"
             }
           },
+          "replayOf": {
+            "type": "string",
+            "pattern": "^R\\d+$",
+            "description": "The requirement card this beat replays (capture/cards.jsonl). The voice must call it a replay, and replay beats keep card order (yt build: story)."
+          },
           "evidence": {
             "enum": [
               "footage",

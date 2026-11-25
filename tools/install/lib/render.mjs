@@ -45,6 +45,8 @@ export function renderHooks({ nodePath, guardPath }) {
         { matcher: 'Write|Edit|MultiEdit', hooks: [cmd('pre-write')] },
       ],
       SessionStart: [{ hooks: [cmd('session-start')] }],
+      // capture: logs the owner's prompt and closes the open requirement card (hooks/lib/capture.mjs)
+      UserPromptSubmit: [{ hooks: [cmd('prompt')] }],
     },
   }, null, 2) + '\n'
 }

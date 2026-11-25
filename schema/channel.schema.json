@@ -210,6 +210,9 @@
     },
     "recording": {
       "$ref": "video.schema.json#/properties/recording"
+    },
+    "capture": {
+      "$ref": "video.schema.json#/properties/capture"
     }
   },
   "additionalProperties": true
