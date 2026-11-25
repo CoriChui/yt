@@ -1,12 +1,14 @@
 #!/usr/bin/env node
-// Guard hook entry: node hooks/guard.mjs <pre-bash|pre-write|session-start>.
+// Guard hook entry: node hooks/guard.mjs <pre-bash|pre-write|session-start|prompt>.
 // Reads the hook's JSON from stdin. Prints nothing outside video folders and
 // this repo, so other projects are not touched. Inside a video folder an internal
 // error still denies a command that looks dangerous (see RISKY); a harmless one
 // goes through with a warning, so a parse bug in the guard never blocks plain work.
+// prompt (the UserPromptSubmit event) and the capture half of pre-write never block: see hooks/lib/capture.mjs.
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { capturePreWrite, capturePrompt } from './lib/capture.mjs'
 import { buildContext, videoRoot } from './lib/context.mjs'
 import { decidePreBash, decidePreWrite, sessionStartSummary, spinLoopDecision, youtubeWriteDecision } from './lib/decide.mjs'
 
@@ -20,6 +22,11 @@ function emit(result) {
   process.stdout.write(JSON.stringify({
     hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: result.decision, permissionDecisionReason: result.reason },
   }))
+}
+
+// One line for the agent's context, with no decision in it.
+function note(hookEventName, additionalContext) {
+  if (additionalContext) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName, additionalContext } }))
 }
 
 function git(args, cwd) {
@@ -52,7 +59,11 @@ try {
   if (ctx) {
     if (event === 'pre-bash' && process.env.YT_GUARD_FAIL_FOR_TEST) throw new Error('forced failure for the tests')
     if (event === 'pre-bash') emit(decidePreBash(input.tool_input?.command ?? '', ctx, commitDiff))
-    else if (event === 'pre-write') emit(decidePreWrite(input.tool_input?.file_path, ctx))
+    else if (event === 'pre-write') {
+      const verdict = decidePreWrite(input.tool_input?.file_path, ctx)
+      if (verdict.decision === 'allow') note('PreToolUse', capturePreWrite(input.tool_input?.file_path, ctx))
+      else emit(verdict)
+    } else if (event === 'prompt') note('UserPromptSubmit', capturePrompt(input, ctx))
     else if (event === 'session-start' && ctx.kind === 'video') {
       const pad = join(ctx.root, 'scratchpad.md')
       process.stdout.write(sessionStartSummary(ctx, existsSync(pad) ? readFileSync(pad, 'utf8') : ''))
@@ -66,6 +77,8 @@ try {
     if (held) emit(held)
   }
 } catch (e) {
+  // a prompt is never blocked
+  if (event === 'prompt') process.exit(0)
   let inVideo = false
   try { inVideo = Boolean(videoRoot({ cwd: input?.cwd ?? process.cwd(), env: process.env })) } catch { inVideo = true }
   if (inVideo) {
