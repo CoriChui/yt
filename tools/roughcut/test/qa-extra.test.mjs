@@ -1,6 +1,7 @@
 // Tests for the checks added to `yt cut qa`: marks drawn too early, outlined digits, numbered
 // sequences, hard cuts inside a beat, dropped frames, spotlight text, incremental runs. All on made-up data.
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -204,6 +205,22 @@ test('jumps: a few frames of something else and back is a flash', () => {
   const j = E.jumps(g, 10, 70);
   assert.equal(j.length, 1);
   assert.equal(j[0].kind, 'flash');
+});
+
+// 2026-11-25, gta6 Shorts: a preview shorter than its beats gave a beat's end frame past the last frame read, and
+// jumps spun there forever (100% CPU, no output). Run in a child so a hang fails in seconds instead of blocking the suite.
+test('jumps: a beat running past the frames read ends, and still finds the jump in the frames there are', () => {
+  const code = `import * as E from ${JSON.stringify(new URL('../lib/qa-extra.mjs', import.meta.url).href)};
+const n = 100, levels = [...Array(20).fill(50), ...Array(20).fill(200)];
+const buf = new Uint8Array(levels.length * n);
+levels.forEach((l, k) => buf.fill(l, k * n, (k + 1) * n));
+console.log(JSON.stringify(E.jumps({ buf, n, count: levels.length, w: 10, h: 10, fps: 30 }, 10, 70)));`;
+  const r = spawnSync(process.execPath, ['--input-type=module', '-e', code], { encoding: 'utf8', timeout: 10000 });
+  assert.equal(r.signal, null, 'jumps did not return within 10 s');
+  assert.equal(r.status, 0, r.stderr);
+  const j = JSON.parse(r.stdout);
+  assert.equal(j.length, 1);
+  assert.equal(j[0].k, 20);
 });
 
 test('jumps: a slow fade or a steady scroll is not a jump', () => {

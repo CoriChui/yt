@@ -127,8 +127,11 @@ export function jumps(g, k0, k1, { explained = [], fps = g.fps, cfg = DEFAULT_QA
   for (let k = lo; k < hi; k++) step[k] = changedShare(g, k - 1, k, level);
   const busy = (k) => (step[k] ?? 1) > cfg.inBeat.calmShare;
   const out = [];
+  // a frame past the last one read counts as busy and can't be advanced over: stop there, or a beat that runs past the end
+  // of a short preview spins on it forever (gta6 Shorts, 2026-11-25)
+  const end = Math.min(k1, hi);
   let k = Math.max(k0, lo + cfg.inBeat.calmFrames);
-  while (k < k1) {
+  while (k < end) {
     if (!busy(k)) {
       k++;
       continue;
@@ -156,7 +159,7 @@ export function jumps(g, k0, k1, { explained = [], fps = g.fps, cfg = DEFAULT_QA
       const net = changedShare(g, k - 1, e - 1, level);
       if (Math.max(peak, net) >= cfg.inBeat.jumpShare) out.push({ k, t, share: Math.max(peak, net), kind: net >= cfg.inBeat.jumpShare ? 'jump' : 'flash', frames: len });
     }
-    k = e;
+    k = Math.max(e, k + 1);
   }
   return out;
 }
