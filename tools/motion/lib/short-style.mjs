@@ -3,6 +3,7 @@
 // Short refuses to build (spec section 4). A style comes from the video's own bakeoff, picked by the owner.
 import { validatePart } from '../../core/lib/validate.mjs'
 import { faceOf } from '../hf/_shared/fonts.mjs'
+import { TEXT_DEFAULTS } from './short-block.mjs'
 
 export const NO_STYLE = 'this video has no shorts.style; a Short takes its look from the video\'s own style. Run the style bakeoff (skills/shorts/SKILL.md, step 2) and put the owner\'s pick in video.json shorts.style'
 
@@ -22,6 +23,25 @@ export function styleProblems(style) {
     if (!face.stretch) out.push(`shorts.style.face.stretch is ${stretch}; ${face.family} has no width axis`)
     else if (stretch < face.stretch[0] || stretch > face.stretch[1]) out.push(`shorts.style.face.stretch is ${stretch}; ${face.family} runs ${face.stretch[0]} to ${face.stretch[1]}`)
   }
+  if (style.text?.mode === 'block') out.push(...textFaceProblems(style.text))
+  return out
+}
+
+// the text block's face, weight and width, against the embedded face (defaults from lib/short-block.mjs TEXT_DEFAULTS)
+function textFaceProblems(t) {
+  const family = t.face ?? TEXT_DEFAULTS.face
+  const weight = t.weight ?? TEXT_DEFAULTS.weight
+  const stretch = t.stretch ?? TEXT_DEFAULTS.stretch
+  let face
+  try {
+    face = faceOf(family, 'text.face')
+  } catch (e) {
+    return [e.message.replace('look.motion.text.face', 'shorts.style.text.face')]
+  }
+  const out = []
+  if (weight < face.weight[0] || weight > face.weight[1]) out.push(`shorts.style.text.weight is ${weight}; ${face.family} runs ${face.weight[0]} to ${face.weight[1]}`)
+  if (face.stretch && (stretch < face.stretch[0] || stretch > face.stretch[1])) out.push(`shorts.style.text.stretch is ${stretch}; ${face.family} runs ${face.stretch[0]} to ${face.stretch[1]}`)
+  if (!face.stretch && t.stretch !== undefined) out.push(`shorts.style.text.stretch is ${stretch}; ${face.family} has no width axis`)
   return out
 }
 
