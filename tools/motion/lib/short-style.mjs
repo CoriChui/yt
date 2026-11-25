@@ -43,6 +43,23 @@ export function wordSlot(kit, { spine = false } = {}) {
   return spine ? { y0: Math.max(s.y0, kit.spine.y + kit.spine.h + 16), y1: s.y1 } : { ...s }
 }
 
+/**
+ * Whether a Short shot draws a type column or a counter: the kit pieces that sit in the word slot. Only then do captions
+ * move to their own slot (captionSlot).
+ */
+export function hasWordSlotPieces(short) {
+  return Object.values(short?.props?.beats ?? {}).some((b) => (b?.type?.length ?? 0) > 0 || !!b?.counter)
+}
+
+/**
+ * Where a caption cue sits. A Short with a type column or a counter (opts.typed) puts captions in the kit's own caption
+ * slot, a band under the hero panel's text and above the platform buttons, so they never share space with the type. A
+ * Short without one, or a kit with no caption slot, keeps the word slot exactly as before.
+ */
+export function captionSlot(kit, { spine = false, typed = false } = {}) {
+  return typed && kit.captionSlot ? { ...kit.captionSlot } : wordSlot(kit, { spine })
+}
+
 /** The style as CSS variables on :root: --s-<role> per palette role, the backdrop, the face, weight and stretch. */
 export function styleCss(style) {
   const v = Object.entries(style.palette).map(([k, c]) => `--s-${k}:${c}`)

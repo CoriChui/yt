@@ -33,7 +33,7 @@ import { errorsByRule, writeStepStats } from '../core/lib/timings.mjs';
 import { beatShotItems } from '../core/lib/beat-shots.mjs';
 import { motionListFor, shotsByBeat } from './lib/shot-beats.mjs';
 import { shotView } from './lib/shot-view.mjs';
-import { qaForCut, readSize, scalePlan } from './lib/qa-config.mjs';
+import { qaForCut, readSize, scalePlan, skipsCaptionZone } from './lib/qa-config.mjs';
 import { focusDir, focusFile, pickFocus } from './focus.mjs';
 import { readCut } from './lib/cut.mjs';
 import { readFx, privatePatterns, GLIDE_AT, GLIDE_DUR } from './lib/focus.mjs';
@@ -64,6 +64,7 @@ import { applyWaivers, changedWaivers, checkWaivers, sourceSignature } from './l
 import { measureStill } from './lib/still.mjs';
 import { checkSound, cuesOnPreview, soundRows } from './lib/qa-sound.mjs';
 import { checkCamera, checkCaptionZone, declaresCamera, fitMove, grayOfFile, linesInCaptionZone } from './lib/qa-camera.mjs';
+import { hasWordSlotPieces } from '../motion/lib/short-style.mjs';
 import { checkEdgeRows, checkEmptyEnd, checkEmptyStart, contentShare, edgeInk, rgbFrame } from './lib/qa-designed.mjs';
 import { checkCardRows, checkRealFootage } from './lib/qa-layout.mjs';
 import { checkOverlay, sampleOverlay } from './lib/qa-overlay.mjs';
@@ -262,7 +263,7 @@ export function collect({ root, config, file, raw }, opts = {}) {
   const shortShot = (motion?.shots ?? []).find((s) => s.composition === 'Short') ?? null;
   // previews and renders are read at the cut's aspect (a 16:9 cut reads exactly as configured); a portrait cut's caption
   // zone is the kit's word slot
-  const th = qaForCut(config, frame, { spine: !!shortShot?.props?.spine });
+  const th = qaForCut(config, frame, { spine: !!shortShot?.props?.spine, typed: hasWordSlotPieces(shortShot) });
   const cutBase = path.basename(file, '.json');
   const dir = qaDir(config);
   fs.mkdirSync(dir, { recursive: true });
@@ -1039,8 +1040,8 @@ async function designedChecks(I, flag, pixels) {
   const Z = I.th.captionZone;
   const picks = beats.flatMap((b) => [...new Set(Z.at.map((f) => frameOf(b, b.start + f * b.len - (f > 0.9 ? 0.05 : 0))))].map((k) => ({ b, k })));
   const lines = await readText(I, picks.map(({ k }) => ({ file: files[k] })));
-  // a Short beat whose type column draws in the word slot is checked against the captions by shorts-caption-type instead
-  const typeBeat = (n) => (I.shortShot?.props?.beats?.[n]?.type?.length ?? 0) > 0;
+  // with no caption slot, a Short beat whose type column draws in the shared word slot is checked by shorts-caption-type instead
+  const typeBeat = (n) => skipsCaptionZone(I.shortShot, I.config.shorts?.kit, n);
   const zoneRows = picks.filter(({ b }) => !typeBeat(b.n)).map(({ b, k }) => ({ beat: b.n, at: k / fps, lines: linesInCaptionZone(lines.get(files[k]) ?? [], Z, I.th.pixels.labelStrip) })).filter((r) => r.lines.length);
   for (const f of checkCaptionZone(zoneRows, Z)) flag(I.beats[f.beat - 1], f.rule, f.severity, f.evidence, f.t);
   // each designed scene against the reference strip of its kind, when there is one (lib/ref-strip.mjs)

@@ -81,6 +81,9 @@ test('the Shorts rules are known to the waiver check; an unmarked cloned beat ca
 // ---- the rules from the layout and the plans (Task 11) ----
 
 const cfg = { ...base, shorts: { ...base.shorts, style: plainStyle() } }
+// a kit with no caption slot: captions and the type column share the word slot, the shape the slot was added to fix
+const { captionSlot: _drop, ...kitShared } = base.shorts.kit
+const shared = { ...cfg, shorts: { ...cfg.shorts, kit: kitShared } }
 const Q = base.shorts.qa
 // a focus plan: target boxes in frame pixels, the camera as { s, tx, ty } (screen x = s * x + tx)
 const sample = (t, x, y, w = 300, h = 40, cam = { s: 1, tx: 0, ty: 0 }) => ({ t, seen: true, target: { x, y, w, h }, cam })
@@ -109,32 +112,59 @@ test('shorts-safe-zone: a target outside the safe box, a target never found, cap
   assert.ok(out.includes('the type "IT BOOTS" runs to x 20, past the safe box\'s left edge (65)'), out.join('\n'))
 })
 
+test('shorts-caption-type: the gta6 shape, a cue over each type line in one slot, is caught; the caption slot clears it', () => {
+  // beat 3 "ROADS RACE" at 0.7 s, beat 6 "PALMS, BENCHES": the other words of the voice land in the same band
+  const short = { composition: 'Short', props: { beats: { 1: { type: [{ text: 'ONE PROMPT', at: 1.1 }] }, 2: { type: [{ text: 'ROADS RACE', at: 0.7 }] } } } }
+  const beats = [{ n: 1, start: 0, end: 5 }, { n: 2, start: 5, end: 10 }]
+  const cues = [{ start: 1.5, end: 2, words: [{ text: 'Robot' }] }, { start: 6, end: 6.5, words: [{ text: 'roads' }, { text: 'race' }, { text: 'cars' }] }]
+  const shared3 = checkCaptionType({ cues, short, beats, config: shared })
+  assert.equal(shared3.length, 2)
+  assert.deepEqual(shared3.map((f) => f.rule), ['shorts-caption-type', 'shorts-caption-type'])
+  assert.deepEqual(checkCaptionType({ cues, short, beats, config: cfg }), [])
+  // a caption slot that reaches into the word slot is caught the same way
+  const bad = { ...cfg, shorts: { ...cfg.shorts, kit: { ...cfg.shorts.kit, captionSlot: { y0: 380, y1: 520 } } } }
+  assert.equal(checkCaptionType({ cues, short, beats, config: bad }).length, 2)
+  // a Short with no type or counter keeps the old slot: nothing to separate, nothing flagged
+  const plain = { composition: 'Short', props: { beats: { 1: { hero: 'full' } } } }
+  assert.deepEqual(checkCaptionType({ cues, short: plain, beats, config: cfg }), [])
+})
+
+test('shorts-caption-type: the caption slot is inside the safe box and clear of the word slot (kit geometry)', () => {
+  const { captionSlot, wordSlot } = base.shorts.kit
+  const safe = base.shorts.safeBox
+  assert.ok(captionSlot.y0 >= safe.y0 && captionSlot.y1 <= safe.y1)
+  assert.ok(captionSlot.y0 >= wordSlot.y1)
+  const short = { composition: 'Short', props: { beats: { 1: { type: [{ text: 'ONE PROMPT', at: 0 }] } } } }
+  const out = checkSafeZone({ items: [], cues: [{ start: 0, end: 1, words: [{ text: 'Robot' }] }], short, beats: [{ n: 1, start: 0, end: 3 }], config: cfg })
+  assert.deepEqual(out, [])
+})
+
 test('shorts-caption-type: a caption box over a type line while both show is an error, named on the beat and the time', () => {
   const short = { composition: 'Short', props: { beats: { 1: { type: [{ text: 'TIMER', at: 0 }] } } } }
   const beats = [{ n: 1, start: 0, end: 3 }, { n: 2, start: 3, end: 6 }]
   const stopped = { start: 0.4, end: 0.9, words: [{ text: 'stopped' }, { text: 'at' }] }
-  const [f] = checkCaptionType({ cues: [stopped], short, beats, config: cfg })
+  const [f] = checkCaptionType({ cues: [stopped], short, beats, config: shared })
   assert.equal(f.rule, 'shorts-caption-type')
   assert.equal(f.severity, 'error')
   assert.equal(f.beat, 1)
   assert.equal(f.t, 0.4)
   assert.match(f.evidence, /^the caption "stopped at" at 0\.4 s sits over the type "TIMER"/)
   // a cue after the beat's type line is gone (the beat ended), a cue on a beat with no type, and a cue before the line starts: clear
-  assert.deepEqual(checkCaptionType({ cues: [{ start: 3.2, end: 3.6, words: [{ text: 'boots' }] }], short, beats, config: cfg }), [])
+  assert.deepEqual(checkCaptionType({ cues: [{ start: 3.2, end: 3.6, words: [{ text: 'boots' }] }], short, beats, config: shared }), [])
   const later = { composition: 'Short', props: { beats: { 1: { type: [{ text: 'TIMER', at: 2 }] } } } }
-  assert.deepEqual(checkCaptionType({ cues: [stopped], short: later, beats, config: cfg }), [])
+  assert.deepEqual(checkCaptionType({ cues: [stopped], short: later, beats, config: shared }), [])
   // with exit cut a line ends when the next one starts; a cue after that clears the first line but meets the second
   const two = { composition: 'Short', props: { beats: { 1: { type: [{ text: 'TIMER', at: 0 }, { text: 'STOP', at: 1 }] } } } }
-  const cut = { ...cfg, shorts: { ...cfg.shorts, style: { ...cfg.shorts.style, exit: 'cut' } } }
+  const cut = { ...shared, shorts: { ...shared.shorts, style: { ...shared.shorts.style, exit: 'cut' } } }
   const r = checkCaptionType({ cues: [{ start: 1.2, end: 1.6, words: [{ text: 'stopped' }] }], short: two, beats, config: cut })
   assert.equal(r.length, 1)
   assert.match(r[0].evidence, /the type "STOP"/)
   // no Short shot, no style: nothing to check
-  assert.deepEqual(checkCaptionType({ cues: [stopped], short: null, beats, config: cfg }), [])
+  assert.deepEqual(checkCaptionType({ cues: [stopped], short: null, beats, config: shared }), [])
 })
 
 test('shorts-caption-type: with the climb exit the earlier line stays up, dim and stepped, until it leaves the safe box', () => {
-  const climb = { ...cfg, shorts: { ...cfg.shorts, style: steppedStyle() } }
+  const climb = { ...shared, shorts: { ...shared.shorts, style: steppedStyle() } }
   const beats = [{ n: 1, start: 0, end: 3 }]
   const stopped = (start, end) => ({ start, end, words: [{ text: 'stopped' }] })
   // small lines: the earlier one is stepped up 76 px, still inside the safe box, over where the caption is drawn
@@ -144,7 +174,7 @@ test('shorts-caption-type: with the climb exit the earlier line stays up, dim an
   assert.match(r[0].evidence, /the type "TIMER TWO"/)
   assert.equal(r[0].t, 1.5)
   // the same cue under exit cut: that line is gone from 1 s
-  const cut = { ...cfg, shorts: { ...cfg.shorts, style: plainStyle() } }
+  const cut = shared
   assert.deepEqual(checkCaptionType({ cues: [stopped(1.5, 1.8)], short: small, beats, config: cut }), [])
   // full-size lines: the earlier one climbs out of the safe box on the first step, so a late cue is clear
   const big = { props: { beats: { 1: { type: [{ text: 'TIMER TWO', at: 0 }, { text: 'GO', at: 1 }] } } } }
@@ -155,14 +185,14 @@ test('shorts-caption-type: a caption over the counter value, from its at to the 
   const short = { props: { beats: { 1: { counter: { to: 4242, at: 0.2 } } } } }
   const beats = [{ n: 1, start: 0, end: 3 }, { n: 2, start: 3, end: 6 }]
   const stopped = (start, end) => ({ start, end, words: [{ text: 'stopped' }] })
-  assert.deepEqual(checkCaptionType({ cues: [stopped(0, 0.15)], short, beats, config: cfg }), [])
-  const [f] = checkCaptionType({ cues: [stopped(1, 1.3)], short, beats, config: cfg })
+  assert.deepEqual(checkCaptionType({ cues: [stopped(0, 0.15)], short, beats, config: shared }), [])
+  const [f] = checkCaptionType({ cues: [stopped(1, 1.3)], short, beats, config: shared })
   assert.equal(f.rule, 'shorts-caption-type')
   assert.equal(f.beat, 1)
   assert.match(f.evidence, /sits over the counter 4242/)
   // after the count lands it still shows, to the beat's end; the next beat is clear
-  assert.equal(checkCaptionType({ cues: [stopped(2.5, 2.9)], short, beats, config: cfg }).length, 1)
-  assert.deepEqual(checkCaptionType({ cues: [stopped(3.2, 3.6)], short, beats, config: cfg }), [])
+  assert.equal(checkCaptionType({ cues: [stopped(2.5, 2.9)], short, beats, config: shared }).length, 1)
+  assert.deepEqual(checkCaptionType({ cues: [stopped(3.2, 3.6)], short, beats, config: shared }), [])
 })
 
 test('shorts-length: 15 to 40 s', () => {

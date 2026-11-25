@@ -35,7 +35,7 @@ import { memeBeatGains } from './lib/meme-levels.mjs';
 import { musicBed } from './lib/music.mjs';
 import { atempo } from './lib/retime.mjs';
 import { backdropOf, edgeHex } from '../motion/lib/backdrop.mjs';
-import { shortCaptionOverlay, shortSpine } from './lib/captions.mjs';
+import { shortCaptionOverlay, shortSpine, shortTyped } from './lib/captions.mjs';
 import { shortRender } from './lib/short-render.mjs';
 import { shortCaptionsJson } from '../audio/lib/chunks.mjs';
 import { slateFile } from './lib/slate.mjs';
@@ -53,7 +53,7 @@ export { capThreads };
 /** A Short's word-caption overlay (the one the timeline uses, same file and key), or null before yt audio captions made captions.json. */
 function shortCaptions({ root, config, file, sec, out }) {
   const json = shortCaptionsJson(path.resolve(root, expandHome(config.captions?.srt ?? 'captions.srt')));
-  return fs.existsSync(json) ? shortCaptionOverlay(json, sec, config, out, { spine: shortSpine(file, root) }) : null;
+  return fs.existsSync(json) ? shortCaptionOverlay(json, sec, config, out, { spine: shortSpine(file, root), typed: shortTyped(file, root) }) : null;
 }
 
 function defaultRun(args) {

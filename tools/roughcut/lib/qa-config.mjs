@@ -3,7 +3,7 @@
 // to these, so the numbers live in one place and a test can call a check with no config.
 import fs from 'node:fs';
 
-import { wordSlot } from '../../motion/lib/short-style.mjs';
+import { captionSlot } from '../../motion/lib/short-style.mjs';
 
 const defaults = JSON.parse(fs.readFileSync(new URL('../../../config/defaults.json', import.meta.url), 'utf8'));
 
@@ -42,20 +42,26 @@ export function qaForFrame(qa, frame) {
 
 /**
  * The qa settings for a cut: qaForFrame, and on a portrait frame the caption zone is the kit's word slot (config
- * shorts.kit.wordSlot, under the spine when the Short shot has one: opts.spine) as { top, bottom } shares of the height,
+ * shorts.kit.wordSlot, under the spine when the Short shot has one: opts.spine; the kit's caption slot when it has a type column or counter: opts.typed) as { top, bottom } shares of the height,
  * and the reference strips are read at the portrait shape (refW/refH by readSize, refBlocks turned). A landscape cut gets
  * exactly qaForFrame.
  */
-export function qaForCut(config, frame, { spine = false } = {}) {
+export function qaForCut(config, frame, { spine = false, typed = false } = {}) {
   const out = qaForFrame(config.qa, frame);
   if (!frame || frame.width >= frame.height) return out;
-  const slot = wordSlot(config.shorts.kit, { spine });
+  const slot = captionSlot(config.shorts.kit, { spine, typed });
   out.captionZone = { ...out.captionZone, top: slot.y0 / frame.height, bottom: slot.y1 / frame.height };
   const L = config.qa.look;
   const s = readSize({ w: L.refW, h: L.refH }, frame);
   out.look = { ...L, refW: s.w, refH: s.h, refBlocks: [L.refBlocks[1], L.refBlocks[0]] };
   return out;
 }
+
+/**
+ * Whether the OCR caption-zone check skips a Short beat: only when it has a type column and the zone is the word slot the
+ * type shares (a kit with no captionSlot). With a caption slot the zone is clear of the type, so the beat is read.
+ */
+export const skipsCaptionZone = (shortShot, kit, n) => !kit?.captionSlot && (shortShot?.props?.beats?.[n]?.type?.length ?? 0) > 0;
 
 /** The plan pixels of a frame against the 4K plan they were tuned on: 0.5 on 1080x1920, 1 on 3840x2160. */
 export const planScale = (frame) => Math.max(frame.width, frame.height) / 3840;
